@@ -313,6 +313,114 @@ namespace Neuralife.VirtualHand.PlayTests
 
         [UnityTest]
         [Category("CODEXH12005")]
+        public IEnumerator TrackingLossCancelsHeldShiftAndRecoveryDoesNotCreateGhostModifier()
+        {
+            EditorSceneManager.LoadSceneInPlayMode(ScenePath,
+                new LoadSceneParameters(LoadSceneMode.Single));
+            yield return null;
+            yield return null;
+            yield return null;
+
+            HostContactBatchRouter router = Object.FindObjectOfType<HostContactBatchRouter>(true);
+            IntegratedDexterousInputLabDriver driver =
+                Object.FindObjectOfType<IntegratedDexterousInputLabDriver>(true);
+            Assert.That(router, Is.Not.Null);
+            Assert.That(driver, Is.Not.Null);
+            Assert.That(driver.SoftwareReplayContactAuthorized, Is.True,
+                driver.SoftwareReplayContactRefusal);
+
+            KeyboardTargetDescriptor shiftDescriptor = router.keyboardTargetDescriptors
+                .Single(x => x.Label == "Shift");
+            GraspGeometryTarget shiftTarget = router.targets.Single(x => x != null &&
+                x.objectId == shiftDescriptor.ObjectId);
+            Assert.That(shiftTarget.TryProject(shiftTarget.transform.position,
+                out GraspGeometryTarget.Projection shiftProjection), Is.True);
+            Assert.That(shiftProjection.SignedDistanceM, Is.LessThanOrEqualTo(-0.005f));
+
+            driver.SetView(false);
+            driver.referenceText = "a";
+            driver.BeginTrial();
+            for (int i = 0; i < 4 && !driver.TrialStarted; i++) yield return null;
+            Assert.That(driver.TrialStarted, Is.True, "keyboard trial clock did not start");
+
+            long initialEpoch;
+            Assert.That(router.host.TryGetContactFrame(Neuralife.VirtualHand.SeatedHandSide.Left,
+                out _, out initialEpoch, out _), Is.True);
+
+            InteractiveHandPoseController.HandControls left = driver.softwarePoseSource.left;
+            ElenaSkinContactSampler leftSampler = router.handSamplers[(int)FingerContactHand.Left];
+            Vector3 shiftPoint = shiftTarget.transform.position;
+            Vector3 shiftApproach = shiftPoint + shiftProjection.SurfaceNormalWorld * 0.04f;
+            SetFingerPoseAtTarget(left, driver.softwarePoseSource.boardFrame,
+                shiftTarget, FingerContactHand.Left, FingerContactFinger.Thumb, true);
+            for (int i = 0; i < 4; i++) yield return null;
+            yield return MoveFingerTipToPoint(left, driver.softwarePoseSource.boardFrame,
+                leftSampler, FingerContactFinger.Thumb, shiftApproach);
+            for (int step = 1; step <= 4; step++)
+            {
+                Vector3 nextPoint = Vector3.Lerp(shiftApproach, shiftPoint, step / 4f);
+                yield return MoveFingerTipToPoint(left, driver.softwarePoseSource.boardFrame,
+                    leftSampler, FingerContactFinger.Thumb, nextPoint);
+            }
+            for (int i = 0; i < 8; i++) yield return null;
+
+            Assert.That(driver.keyboard.IsShiftHeld, Is.True,
+                "actual left-thumb contact with Shift did not latch the modifier");
+            Assert.That(driver.keyboard.ActiveEpisodeCount, Is.EqualTo(1));
+
+            driver.softwarePoseSource.enabled = false;
+            for (int i = 0; i < 12 && driver.keyboard.ActiveEpisodeCount != 0; i++)
+                yield return null;
+
+            Assert.That(driver.keyboard.IsShiftHeld, Is.False,
+                "loss of the replay source left Shift latched");
+            Assert.That(driver.keyboard.ActiveEpisodeCount, Is.Zero,
+                "loss of the replay source left a live keyboard episode");
+            Assert.That(router.ActiveObjectByActor.Count, Is.Zero,
+                "the Host adapter retained an actor after the Host cancelled its contact");
+            FingertipTextEvent shiftCancel = driver.keyboard.Trace.Single(x =>
+                x.Kind == "Cancel" && x.Target == "Shift");
+            Assert.That(shiftCancel.Tip.Side, Is.EqualTo(FingertipIdentity.HandSide.Left));
+            Assert.That(shiftCancel.Tip.Finger, Is.EqualTo(FingertipIdentity.Kind.Thumb));
+
+            driver.softwarePoseSource.enabled = true;
+            for (int i = 0; i < 20 && !driver.SoftwareReplayContactAuthorized; i++)
+                yield return null;
+            Assert.That(driver.SoftwareReplayContactAuthorized, Is.True,
+                driver.SoftwareReplayContactRefusal);
+
+            long recoveredEpoch = -1;
+            bool recoveredFrame = false;
+            for (int i = 0; i < 20 && !recoveredFrame; i++)
+            {
+                recoveredFrame = router.host.TryGetContactFrame(
+                    Neuralife.VirtualHand.SeatedHandSide.Left,
+                    out _, out recoveredEpoch, out _);
+                if (!recoveredFrame) yield return null;
+            }
+            Assert.That(recoveredFrame, Is.True, "replay source did not recover a current Host frame");
+            Assert.That(recoveredEpoch, Is.GreaterThan(initialEpoch),
+                "recovery must use a new source epoch");
+
+            yield return TapKeyboardTarget(driver, router, "A",
+                FingerContactHand.Right, FingerContactFinger.Little);
+            Assert.That(driver.keyboard.Text, Is.EqualTo("a"),
+                "the recovered source inherited the cancelled Shift modifier");
+            FingertipTextEvent letterDown = driver.keyboard.Trace.Last(x =>
+                x.Kind == "Down" && x.Target == "A");
+            Assert.That(letterDown.Key, Is.EqualTo('a'));
+            Assert.That(letterDown.Tip.Side, Is.EqualTo(FingertipIdentity.HandSide.Right));
+            Assert.That(letterDown.Tip.Finger, Is.EqualTo(FingertipIdentity.Kind.Pinky));
+            string screenshotPath = SaveCameraEvidence(driver.externalCamera,
+                "r22-tracking-loss-recovery.png");
+            TestContext.Progress.WriteLine("TrackingLossRecoveryScreenshot=" + screenshotPath);
+
+            driver.EndTrial();
+            SaveSessionEvidence(driver, "r22-tracking-loss-recovery.json");
+        }
+
+        [UnityTest]
+        [Category("CODEXH12005")]
         public IEnumerator AllTenFingerIdentitiesCanTypeTheSameSpatialKey()
         {
             EditorSceneManager.LoadSceneInPlayMode(ScenePath,
@@ -495,6 +603,152 @@ namespace Neuralife.VirtualHand.PlayTests
                 x.Type == FingerContactEventType.Up && x.Applied), Is.True);
             driver.EndTrial();
             SaveSessionEvidence(driver, "r21-piano-single-note.json");
+        }
+
+        [UnityTest]
+        [Category("CODEXH12005")]
+        public IEnumerator TrackingLossCancelsHeldPianoNoteAndStopsVoice()
+        {
+            EditorSceneManager.LoadSceneInPlayMode(ScenePath,
+                new LoadSceneParameters(LoadSceneMode.Single));
+            yield return null;
+            yield return null;
+            yield return null;
+
+            HostContactBatchRouter router = Object.FindObjectOfType<HostContactBatchRouter>(true);
+            IntegratedDexterousInputLabDriver driver =
+                Object.FindObjectOfType<IntegratedDexterousInputLabDriver>(true);
+            Assert.That(router, Is.Not.Null);
+            Assert.That(driver, Is.Not.Null);
+            Assert.That(driver.SoftwareReplayContactAuthorized, Is.True,
+                driver.SoftwareReplayContactRefusal);
+
+            driver.SetView(false);
+            driver.SetMode(DexterousInputLabMode.Piano);
+            for (int i = 0; i < 4; i++) yield return null;
+            driver.BeginTrial();
+            for (int i = 0; i < 4 && !driver.TrialStarted; i++) yield return null;
+            Assert.That(driver.TrialStarted, Is.True, "piano trial clock did not start");
+
+            Assert.That(router.host.TryGetContactFrame(Neuralife.VirtualHand.SeatedHandSide.Left,
+                out _, out long initialEpoch, out _), Is.True);
+
+            int c4ObjectId = driver.piano.KeyMap.Single(x => x.Value == "C4").Key;
+            GraspGeometryTarget target = router.targets.Single(x => x != null &&
+                x.objectId == c4ObjectId);
+            Assert.That(target.TryProject(target.transform.position,
+                out GraspGeometryTarget.Projection projection), Is.True);
+            Assert.That(projection.SignedDistanceM, Is.LessThanOrEqualTo(-0.005f));
+
+            InteractiveHandPoseController.HandControls left = driver.softwarePoseSource.left;
+            ElenaSkinContactSampler sampler = router.handSamplers[(int)FingerContactHand.Left];
+            Vector3 contactPoint = target.transform.position;
+            Vector3 approachPoint = contactPoint + projection.SurfaceNormalWorld * 0.04f;
+            SetFingerPoseAtTarget(left, driver.softwarePoseSource.boardFrame,
+                target, FingerContactHand.Left, FingerContactFinger.Ring, true);
+            for (int i = 0; i < 4; i++) yield return null;
+            yield return MoveFingerTipToPoint(left, driver.softwarePoseSource.boardFrame,
+                sampler, FingerContactFinger.Ring, approachPoint);
+            for (int step = 1; step <= 4; step++)
+            {
+                Vector3 nextPoint = Vector3.Lerp(approachPoint, contactPoint, step / 4f);
+                yield return MoveFingerTipToPoint(left, driver.softwarePoseSource.boardFrame,
+                    sampler, FingerContactFinger.Ring, nextPoint);
+            }
+            for (int i = 0; i < 8; i++) yield return null;
+
+            Assert.That(driver.piano.Player.OnsetCount, Is.EqualTo(1),
+                "actual left-ring contact did not start C4; router=" + router.LastRefusal +
+                ",activeNotes=" + driver.piano.Player.SummaryLine());
+            Assert.That(driver.piano.Player.IsNoteActive("C4"), Is.True);
+            AudioSource c4Voice = driver.piano.GetComponentsInChildren<AudioSource>()
+                .Single(x => x.clip != null && x.clip.name == "DexterousPiano_C4");
+            Assert.That(c4Voice.isPlaying, Is.True);
+            string heldScreenshot = SaveCameraEvidence(driver.externalCamera,
+                "r22-piano-held-contact.png");
+            Assert.That(heldScreenshot, Is.Not.Empty);
+            TestContext.Progress.WriteLine("PianoHeldContactScreenshot=" + heldScreenshot);
+
+            driver.softwarePoseSource.enabled = false;
+            for (int i = 0; i < 20 && driver.piano.Player.TerminalCount == 0; i++)
+                yield return null;
+
+            Assert.That(driver.piano.Player.TerminalCount, Is.EqualTo(1),
+                "tracking loss did not close the held piano episode");
+            Assert.That(driver.piano.Player.IsNoteActive("C4"), Is.False,
+                "tracking loss left C4 logically held");
+            Assert.That(c4Voice.isPlaying, Is.False,
+                "tracking loss left the synthesized piano voice playing");
+            PianoContactPlayer.NoteEvent cancelled = driver.piano.Player.Ledger.Single(
+                x => x.Kind == PianoContactPlayer.TerminalKind.Cancelled);
+            Assert.That(cancelled.Note, Is.EqualTo("C4"));
+            Assert.That(cancelled.Hand, Is.EqualTo(FingerContactHand.Left));
+            Assert.That(cancelled.Finger, Is.EqualTo(FingerContactFinger.Ring));
+            Assert.That(cancelled.DurationSeconds, Is.GreaterThan(0d));
+            Assert.That(driver.piano.Player.RawInput.Any(x =>
+                x.Type == FingerContactEventType.Cancel && x.Applied &&
+                x.Hand == FingerContactHand.Left && x.Finger == FingerContactFinger.Ring), Is.True,
+                "piano consumer did not record the Host Cancel event");
+
+            string lossScreenshot = SaveCameraEvidence(driver.externalCamera,
+                "r22-piano-tracking-loss.png");
+            Assert.That(lossScreenshot, Is.Not.Empty);
+            TestContext.Progress.WriteLine("PianoTrackingLossScreenshot=" + lossScreenshot);
+
+            yield return MoveFingerTipToPoint(left, driver.softwarePoseSource.boardFrame,
+                sampler, FingerContactFinger.Ring, approachPoint);
+            driver.softwarePoseSource.enabled = true;
+            for (int i = 0; i < 20 && !driver.SoftwareReplayContactAuthorized; i++)
+                yield return null;
+            Assert.That(driver.SoftwareReplayContactAuthorized, Is.True,
+                driver.SoftwareReplayContactRefusal);
+
+            long recoveredEpoch = -1;
+            bool recoveredFrame = false;
+            for (int i = 0; i < 20 && !recoveredFrame; i++)
+            {
+                recoveredFrame = router.host.TryGetContactFrame(
+                    Neuralife.VirtualHand.SeatedHandSide.Left,
+                    out _, out recoveredEpoch, out _);
+                if (!recoveredFrame) yield return null;
+            }
+            Assert.That(recoveredFrame, Is.True, "piano source did not recover a Host frame");
+            Assert.That(recoveredEpoch, Is.GreaterThan(initialEpoch),
+                "piano source recovery must use a fresh epoch");
+            for (int i = 0; i < 4; i++) yield return null;
+            Assert.That(driver.piano.Player.OnsetCount, Is.EqualTo(1),
+                "recovery while the finger is away from the key created a ghost note");
+            Assert.That(driver.piano.Player.IsNoteActive("C4"), Is.False);
+
+            for (int step = 1; step <= 4; step++)
+            {
+                Vector3 nextPoint = Vector3.Lerp(approachPoint, contactPoint, step / 4f);
+                yield return MoveFingerTipToPoint(left, driver.softwarePoseSource.boardFrame,
+                    sampler, FingerContactFinger.Ring, nextPoint);
+            }
+            for (int i = 0; i < 8; i++) yield return null;
+            Assert.That(driver.piano.Player.OnsetCount, Is.EqualTo(2),
+                "recovered fingertip contact did not create a fresh C4 onset");
+            Assert.That(driver.piano.Player.IsNoteActive("C4"), Is.True);
+            Assert.That(c4Voice.isPlaying, Is.True);
+
+            for (int step = 1; step <= 4; step++)
+            {
+                Vector3 nextPoint = Vector3.Lerp(contactPoint, approachPoint, step / 4f);
+                yield return MoveFingerTipToPoint(left, driver.softwarePoseSource.boardFrame,
+                    sampler, FingerContactFinger.Ring, nextPoint);
+            }
+            for (int i = 0; i < 8; i++) yield return null;
+            Assert.That(driver.piano.Player.TerminalCount, Is.EqualTo(2),
+                "expected one tracking-loss Cancel plus one recovered note release");
+            Assert.That(driver.piano.Player.IsNoteActive("C4"), Is.False);
+            Assert.That(c4Voice.isPlaying, Is.False);
+            Assert.That(driver.piano.Player.Ledger.Count(x =>
+                x.Kind == PianoContactPlayer.TerminalKind.Cancelled), Is.EqualTo(1));
+            Assert.That(driver.piano.Player.Ledger.Count(x =>
+                x.Kind == PianoContactPlayer.TerminalKind.NoteOff), Is.EqualTo(1));
+            driver.EndTrial();
+            SaveSessionEvidence(driver, "r22-piano-tracking-loss.json");
         }
 
         [UnityTest]

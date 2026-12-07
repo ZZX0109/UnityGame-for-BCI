@@ -1,0 +1,170 @@
+{
+  "schema_version": 1,
+  "task_id": "CODEX-H12-005",
+  "recorded_at": "2026-12-07T07:52:58.1078362+08:00",
+  "worktree": "C:\\Users\\Ait\\Desktop\\Neuralife-worktrees\\codex-h12-005-r22-20261207",
+  "branch": "codex/h12-005-r22-20261207",
+  "base_sha": "86cd907d38468b70097f029ec299fa752ac1105b",
+  "base_classification": "local R21 integration candidate; not REVIEW_PENDING or production-accepted",
+  "authorized_r20_ancestor": "a0fb6473cadd44de2255b57c502783893540dea2",
+  "source_base_relation": "a0fb6473cadd44de2255b57c502783893540dea2",
+  "r21_feature_commit": "988e3eae3e135bf0c6558cd0ec9ced0833175e90",
+  "r21_evidence_commit": "86cd907d38468b70097f029ec299fa752ac1105b",
+  "management_repo_head": "cbb76effb702b4d5c4c20e381b25a320d6308a09",
+  "management_repo_branch": "codex/virtual-hand",
+  "management_repo_dirty_line_count": 1125,
+  "blackboard": {
+    "path": "ops/virtual-hand-dev/blackboard.md",
+    "sha256": "4b3fa39cf7e0d4d35d66e515fdf7fa397255b2eb75ae75e12e8fe7c1110d5212",
+    "version": 3259,
+    "task_mapping_id": "CODEX-H12-005",
+    "task_state": "BLOCKED",
+    "task_mapping_version": 4,
+    "task_mapping_updated_at": "2026-12-06T19:51:05+08:00"
+  },
+  "formal_scheduler": {
+    "status": "SAFE_STOP",
+    "updated_at": "2026-12-03T10:55:05+08:00",
+    "formal_cycle_deadline": "2026-12-03T10:51:17+08:00",
+    "cycle_started_at": "2026-11-30T10:51:17+08:00"
+  },
+  "task_spec": {
+    "path": "ops/virtual-hand-dev/state/task_specs/CODEX-H12-005.v1.json",
+    "sha256": "ff5bc9e0089c05b277f86e072434a268d3b21ed1d7250cfc3648778e70b4a082",
+    "version": 1
+  },
+  "ownership": {
+    "allowed": [
+      "Assets/VirtualHand/Scripts/H12/DexterousInputLabBridge.cs",
+      "Assets/VirtualHand/Experiments/ContactGrasp/DexterousInputLab/IntegratedDexterousInputLabDriver.cs",
+      "Assets/VirtualHand/Experiments/ContactGrasp/DexterousInputLab/HostContactBatchRouter.cs",
+      "Assets/VirtualHand/Tests/PlayMode/CODEXH12005ScenePlayModeTests.cs",
+      "Assets/VirtualHand/Experiments/DexterousInputLab/Scenes/DexterousInputLab.unity"
+    ],
+    "protected": [
+      "Assets/VirtualHand/Scripts/Runtime/Integration/VirtualHandHost.cs",
+      "Assets/VirtualHand/Scripts/Runtime/Input/HandInputRouter.cs",
+      "Assets/VirtualHand/Scripts/Runtime/HandRigDriver.cs",
+      "Assets/VirtualHand/Scripts/Runtime/Interaction/FingerContactStateMachine.cs",
+      "Assets/VirtualHand/Scripts/Runtime/Interaction/FingerContactEvent.cs",
+      "Assets/VirtualHand/Prefabs/ElenaFF/ElenaHand_L.prefab",
+      "Assets/VirtualHand/Prefabs/ElenaFF/ElenaHand_R.prefab",
+      "Assets/VirtualHand/Prefabs/ElenaFF/FirstPersonHands.prefab"
+    ],
+    "single_host_drain": "HostContactBatchRouter",
+    "single_keyboard_text_consumer": "DexterousInputLabBridge",
+    "planned_changes": [
+      "Assets/VirtualHand/Experiments/ContactGrasp/DexterousInputLab/HostContactBatchRouter.cs",
+      "Assets/VirtualHand/Tests/PlayMode/CODEXH12005ScenePlayModeTests.cs",
+      "evidence/CODEX-H12-005/**"
+    ]
+  },
+  "accepted_dependencies": {
+    "h12_103": "3d327bd3952801664aade7cb69acd7c0a9715809",
+    "h12_106": "fefa2f442d4fde8c1df495d267d15ae08acf07c6",
+    "h12_151": "45afe8860903eca80546eae08fc5dd6597301ca3",
+    "h12_022": "f50280b581b775012a13b53b06b45be8b2b461d2",
+    "h12_020_reference_only": "832d683172ab9a169a92723bcdaf0e5e4e051ed3",
+    "h12_105_reference_only": "5d77a1418bda2953caacec7895ca68a5861a2d0d"
+  },
+  "file_fingerprints": [
+    {
+      "path": "Assets/VirtualHand/Scripts/H12/DexterousInputLabBridge.cs",
+      "role": "allowed_task_file",
+      "sha256": "6ef78e19c00d6fcbf0f5c77d51fc81fc2726fb1fcda6a6885c06564f4b5ac2ef",
+      "git_blob": "b8127f75ddb38d8cf480eb646789c84f4c86c8f7",
+      "unity_guid": "c6155cbf80d154c42be366889a77c42e",
+      "meta_sha256": "bd2429a03e992ef83c813a1e3d736e5823c3c5d8eb55de34c0c95298f082cbb4"
+    },
+    {
+      "path": "Assets/VirtualHand/Experiments/ContactGrasp/DexterousInputLab/IntegratedDexterousInputLabDriver.cs",
+      "role": "allowed_task_file",
+      "sha256": "c4b2fd158cf11c71ac4b2c8528fb4ef1584b469d35d2f18724393bbfcf069a0a",
+      "git_blob": "88976a850f62445a0850d418ba4bbfaae4457446",
+      "unity_guid": "6e489dea2b594ced919c01ad390f00e0",
+      "meta_sha256": "86187adae56d0cc9b2000f26092b534b26233fb9f1ee30ffea934efc14a7095b"
+    },
+    {
+      "path": "Assets/VirtualHand/Experiments/ContactGrasp/DexterousInputLab/HostContactBatchRouter.cs",
+      "role": "allowed_task_file",
+      "sha256": "7c877b7d9d51fcd08aec036a81822f728e7a232f2e889124d972385e87928b4f",
+      "git_blob": "84bb91f645f98543062d5e7fb0b6306147ac12c9",
+      "unity_guid": "25239e72852242dfa2e40154f0416591",
+      "meta_sha256": "837f9b0524687c40a3ab72529da5cb3321026c053235bfca24793ee7feedcec1"
+    },
+    {
+      "path": "Assets/VirtualHand/Tests/PlayMode/CODEXH12005ScenePlayModeTests.cs",
+      "role": "allowed_task_file",
+      "sha256": "df451d3adbc7369a5632988493e3d73a240fef6cdcd8453ec6bce02961bc39f4",
+      "git_blob": "7dca233fc18e30903af7208a40462b8d2fd6dec3",
+      "unity_guid": "c7f81d359a0e47f8a44cba5551200501",
+      "meta_sha256": "42a180d1c6ad8df77a4d8da8365c9600d156c9a3a9d3b8582fa88e9a9960d69a"
+    },
+    {
+      "path": "Assets/VirtualHand/Scripts/Runtime/Integration/VirtualHandHost.cs",
+      "role": "protected_file",
+      "sha256": "8590f06bfe63bbe54d8d5d4fcd57d5fab4e6a60bccf812a6388a8099f80caaa9",
+      "git_blob": "b659eb2fe30e04d4dc2e04d10729fe68cee916ea",
+      "unity_guid": "c7e730ab17a89cb48a858e714b1c7051",
+      "meta_sha256": "45980274a7bc60371c79600d43378b2105c767d0193bafa2f5e0bd30027e9070"
+    },
+    {
+      "path": "Assets/VirtualHand/Scripts/Runtime/Input/HandInputRouter.cs",
+      "role": "protected_file",
+      "sha256": "5e84dc59dcfe7a4a72a7a2519baedd6ffc3e4210d9ecece4ef41a56b8e196e31",
+      "git_blob": "9390208ce888095176a58330a4b23680b70f560f",
+      "unity_guid": "b393d3b6efe89ff4694dd89f6c48c4bc",
+      "meta_sha256": "3ddd2208e9bf6354fb004515b944525330dce5884ec6dc5268fe3f1e2096deeb"
+    },
+    {
+      "path": "Assets/VirtualHand/Scripts/Runtime/HandRigDriver.cs",
+      "role": "protected_file",
+      "sha256": "a0669aaaaf37c4711e693f0d6ed29b07ef5556a8cead10ea80b2c0e1af2c5059",
+      "git_blob": "32bfc301ab455808d780efe25d8c019c933d413a",
+      "unity_guid": "bbb18b175f55a4f4986a980237ceb7a8",
+      "meta_sha256": "5705b7a130a450fb9d76ab7ce00052f89fbf19f73737abf17fd0f6929f3bc02a"
+    },
+    {
+      "path": "Assets/VirtualHand/Scripts/Runtime/Interaction/FingerContactStateMachine.cs",
+      "role": "protected_file",
+      "sha256": "8d6601dd8e62500e3cc40f7125b07958431941c95f311450aa733a6cc75d6034",
+      "git_blob": "af97975c83bdf38ccab55cc1fa9de52036d72808",
+      "unity_guid": "753c4152e5670064f82fa0368f4ec8b7",
+      "meta_sha256": "c1e67c46bf70e920a278213c8949a5484ee11a4c7f093b52ff4ee359f3d6d1f0"
+    },
+    {
+      "path": "Assets/VirtualHand/Scripts/Runtime/Interaction/FingerContactEvent.cs",
+      "role": "protected_file",
+      "sha256": "f1746b3cb346c5926484f46701ca8d7991c564615a53a5fc8a50fd2a27021584",
+      "git_blob": "e9888c300e401be34028bc702c5f44324baf00c7",
+      "unity_guid": "58edf7efdc575d545bb04666c6863e5d",
+      "meta_sha256": "0dbf5feb2e1582f50991adc8d9ce65d9ffe9b79d79be3ca14b6b6a03d3519f1b"
+    },
+    {
+      "path": "Assets/VirtualHand/Prefabs/ElenaFF/ElenaHand_L.prefab",
+      "role": "protected_file",
+      "sha256": "5fc52c133b72ec7695ef59c9d4166f39d152a9cf84b0a6615eb94aaa172351e6",
+      "git_blob": "a0f47ee84465221cf2999b58e8b9767983a22f52",
+      "unity_guid": "714ae2fc76729e34b82899778196734d",
+      "meta_sha256": "f658e44361cb61cde32ce75942f3de01af5cb942fdae016bf6adcf6e7550fd90"
+    },
+    {
+      "path": "Assets/VirtualHand/Prefabs/ElenaFF/ElenaHand_R.prefab",
+      "role": "protected_file",
+      "sha256": "7f68d05e21cc7328574f220de51426c69f6e9be1340da19d6758cceaf36f7dbb",
+      "git_blob": "f5d40d4e9fc2931cf0756fc57b5bf63a4ca6b0a7",
+      "unity_guid": "eb7b1c39537c77148bc2751297aee97d",
+      "meta_sha256": "0e2bec594e1c04b4e60ac235408c4bdc5584e8fc6261b0b147bd0dce4f51fcd0"
+    },
+    {
+      "path": "Assets/VirtualHand/Prefabs/ElenaFF/FirstPersonHands.prefab",
+      "role": "protected_file",
+      "sha256": "102241bdf56bb22c274e693afff45b7ddf3915730f4a8ba4b02d9ff7811dc349",
+      "git_blob": "6a966ae8fd0e29105114f11b9d73fdb1a16d12c2",
+      "unity_guid": "aa867d323980c1349a248d1d48339d3f",
+      "meta_sha256": "1fcf0466a33b4baa7f09ef2b73637615314ab6e5d589e2dce109441d63e58f10"
+    }
+  ],
+  "new_test_path_baseline": "absent: no R22-specific test file added",
+  "evidence_scope": "existing task-owned evidence directory only"
+}
