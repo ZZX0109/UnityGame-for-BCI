@@ -59,6 +59,19 @@ namespace Neuralife.VirtualHand.Tracking
         bool TryGetJoints(Neuralife.VirtualHand.SeatedHandSide side, out TrackedJointSample[] samples);
     }
 
+    /// <summary>
+    /// Optional source-owned sequence for each side. A returned value identifies
+    /// the latest sample for that side and increases strictly for the source
+    /// lifetime; if it resets, the source must also provide and advance an epoch.
+    /// Return false when the source has no sequence; never synthesize one from
+    /// an observation or router revision.
+    /// </summary>
+    public interface ITrackedJointSequenceSource : ITrackedJointSource
+    {
+        /// <summary>Read the sequence attached to the latest source frame for one side.</summary>
+        bool TryGetSourceSequence(SeatedHandSide side, out long sequence);
+    }
+
     /// <summary>Optional explicit restart/relocalization generation, independent for each hand.</summary>
     public interface ITrackedJointEpochSource : ITrackedJointSource
     {

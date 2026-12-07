@@ -267,7 +267,7 @@ namespace Neuralife.VirtualHand.PlayTests
         }
 
         [UnityTest]
-        public IEnumerator MotionTraceCapturesRawTrackedJointFramesBeforeRetarget()
+        public IEnumerator MotionTraceCapturesRawTrackedJointFramesAndRecoveryBeforeRetarget()
         {
             yield return EditorSceneManager.LoadSceneInPlayMode(
                 LabScene, new LoadSceneParameters(LoadSceneMode.Single));
@@ -283,9 +283,15 @@ namespace Neuralife.VirtualHand.PlayTests
             var host = UnityEngine.Object.FindObjectOfType<VirtualHandHost>(true);
             Assert.That(host, Is.Not.Null);
             Assert.That(host.inputRouter, Is.Not.Null);
+            yield return WaitUntil(() => HasRoutedManual(host, SeatedHandSide.Left) &&
+                                         HasRoutedManual(host, SeatedHandSide.Right), 6f);
+            Assert.That(HasRoutedManual(host, SeatedHandSide.Left), Is.True);
+            Assert.That(HasRoutedManual(host, SeatedHandSide.Right), Is.True);
+            Assert.That(lab.TryBeginMotionTrace("synthetic-joint-validity-and-recovery",
+                SeatedHandSide.Left, -1, out string traceStartError), Is.True, traceStartError);
+
             var source = new SyntheticMotionTraceJointSource();
             host.SetTrackedSource(source);
-
             XRHandsPoseProvider provider = host.inputRouter.TrackedSource;
             yield return WaitUntil(() =>
             {
@@ -298,9 +304,16 @@ namespace Neuralife.VirtualHand.PlayTests
 
             Assert.That(provider.GetFrame(SeatedHandSide.Left).jointPoses, Has.Length.EqualTo(26));
             Assert.That(provider.GetFrame(SeatedHandSide.Right).jointPoses, Has.Length.EqualTo(26));
-            Assert.That(lab.TryBeginMotionTrace("synthetic-joint-validity",
-                SeatedHandSide.Left, -1, out string traceStartError), Is.True, traceStartError);
             yield return WaitUntil(() => lab.MotionTraceFrameCount >= 3, 5f);
+            int framesBeforeLoss = lab.MotionTraceFrameCount;
+            source.ProduceFrames = false;
+            yield return new WaitForSecondsRealtime(0.4f);
+            source.SourceEpoch = 8;
+            source.ProduceFrames = true;
+            yield return WaitUntil(() => lab.MotionTraceFrameCount >= framesBeforeLoss + 5 &&
+                                         provider.IsTypedPayloadValid(SeatedHandSide.Left) &&
+                                         provider.IsTypedPayloadValid(SeatedHandSide.Right), 5f);
+            yield return null;
             Assert.That(lab.TryEndMotionTrace(out string tracePath, out string traceSha256,
                 out string traceEndError), Is.True, traceEndError);
 
@@ -330,9 +343,20 @@ namespace Neuralife.VirtualHand.PlayTests
             Assert.That(frame.left.trackedJointInputSource, Is.EqualTo("SYNTHETIC_A6_TRACE_TEST"));
             Assert.That(frame.left.trackedJointTrackingOriginId, Is.EqualTo("SYNTHETIC_TRACE_ORIGIN"));
             Assert.That(frame.left.trackedJointSourceEpochAvailable, Is.True);
-            Assert.That(frame.left.trackedJointSourceEpoch, Is.EqualTo(7));
+            Assert.That(frame.left.trackedJointSourceEpoch, Is.EqualTo(8),
+                "fresh recovery data must carry the new epoch, not a cached-frame epoch");
+            Assert.That(frame.left.trackedJointSourceSequenceAvailable, Is.True);
+            Assert.That(frame.left.trackedJointSourceSequence, Is.GreaterThan(0));
             Assert.That(frame.left.trackedJointTimestampAvailable, Is.True);
             Assert.That(frame.left.trackedJointTimestampClockDomain, Does.Contain("ITrackedJointSource"));
+            Assert.That(frame.left.trackingRecoveryMetricAvailable, Is.True);
+            Assert.That(frame.left.trackedJointValidityWindowS, Is.EqualTo(0.25d).Within(1e-9d));
+            Assert.That(trace.frames.Any(item => item.left.trackingLossDetected), Is.True,
+                "the trace should mark expiry after the declared valid-frame window");
+            Assert.That(trace.frames.Any(item => item.left.trackingLossActive), Is.True);
+            var recovery = trace.frames.Last(item => item.left.trackingRecoveryEvent).left;
+            Assert.That(recovery.trackingRecoveryDurationObservedS, Is.GreaterThan(0d));
+            Assert.That(recovery.trackingRecoveryDurationObservedS, Is.LessThan(0.5d));
             Assert.That(trace.coordinateAndUnitRule, Does.Contain("does not declare position units"));
             Assert.That(frame.left.sourceSequenceAvailable, Is.False,
                 "the test provider has no source sequence; route revision must not be substituted");
@@ -446,6 +470,10 @@ namespace Neuralife.VirtualHand.PlayTests
             Assert.That(lastTraceFrame.right.oppositeHandControlDeviationDenominator, Is.EqualTo(20));
             Assert.That(lastTraceFrame.right.oppositeHandControlDeviationRmsNormalized, Is.LessThan(0.001f));
             Assert.That(lastTraceFrame.left.trackedJointValidity26Available, Is.False);
+            Assert.That(lastTraceFrame.left.trackedJointSourceSequenceAvailable, Is.False,
+                "manual-only input must not fabricate a tracking-source sequence");
+            Assert.That(lastTraceFrame.left.sourceSequenceAvailable, Is.False,
+                "router revision is not represented as a source sequence");
             Assert.That(lastTraceFrame.left.ikResultAvailable, Is.False);
             Assert.That(lab.TryGetAppliedWristPose(SeatedHandSide.Left,
                 out Vector3 leftWristAfter, out Quaternion leftWristRotationAfter), Is.True);
@@ -708,20 +736,40 @@ namespace Neuralife.VirtualHand.PlayTests
                    " lanes=[" + string.Join("; ", lanes) + "]";
         }
 
-        sealed class SyntheticMotionTraceJointSource : ITrackedJointEpochSource
+        sealed class SyntheticMotionTraceJointSource :
+            ITrackedJointEpochSource, ITrackedJointSequenceSource
         {
             double _timestamp;
+            readonly long[] _sourceSequences = new long[2];
 
+            public bool ProduceFrames = true;
+            public long SourceEpoch = 7;
             public double Timestamp => _timestamp;
             public bool IsRunning => true;
             public string TrackingOriginId => "SYNTHETIC_TRACE_ORIGIN";
             public string InputSource => "SYNTHETIC_A6_TRACE_TEST";
 
-            public long GetSourceEpoch(SeatedHandSide side) => 7;
+            public long GetSourceEpoch(SeatedHandSide side) => SourceEpoch;
+
+            public bool TryGetSourceSequence(SeatedHandSide side, out long sequence)
+            {
+                int sideIndex = side == SeatedHandSide.Left ? 0 :
+                    side == SeatedHandSide.Right ? 1 : -1;
+                sequence = sideIndex >= 0 ? _sourceSequences[sideIndex] : 0;
+                return sequence > 0;
+            }
 
             public bool TryGetJoints(SeatedHandSide side, out TrackedJointSample[] samples)
             {
+                if (!ProduceFrames)
+                {
+                    samples = null;
+                    return false;
+                }
+
                 _timestamp += 1d / 90d;
+                int sideIndex = side == SeatedHandSide.Left ? 0 : 1;
+                _sourceSequences[sideIndex]++;
                 samples = new TrackedJointSample[TrackedJointSourceSeam.JointCount];
                 for (int i = 0; i < samples.Length; i++)
                 {

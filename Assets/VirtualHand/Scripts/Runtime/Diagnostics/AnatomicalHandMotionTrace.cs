@@ -125,6 +125,14 @@ namespace Neuralife.VirtualHand.Diagnostics
             public float[] manualSynergyCoefficients;
             public bool trackedJointFrameAvailable;
             public bool trackedJointFrameFresh;
+            public bool trackedJointSourceRunning;
+            public bool trackingRecoveryMetricAvailable;
+            public double trackedJointValidityWindowS;
+            public bool trackingLossActive;
+            public bool trackingLossDetected;
+            public double trackingLossElapsedObservedS;
+            public bool trackingRecoveryEvent;
+            public double trackingRecoveryDurationObservedS;
             public bool trackedJointTimestampAvailable;
             public double trackedJointTimestampS;
             public string trackedJointTimestampClockDomain;
@@ -132,6 +140,8 @@ namespace Neuralife.VirtualHand.Diagnostics
             public string trackedJointInputSource;
             public bool trackedJointSourceEpochAvailable;
             public long trackedJointSourceEpoch;
+            public bool trackedJointSourceSequenceAvailable;
+            public long trackedJointSourceSequence;
             public bool trackedJointIsMirrored;
             public bool trackedJointValidity26Available;
             public bool[] trackedJointValidity26;
@@ -160,6 +170,14 @@ namespace Neuralife.VirtualHand.Diagnostics
         readonly long[] _motionTracePreviousEpoch = new long[2];
         readonly string[] _motionTracePreviousSourceId = new string[2];
         readonly AuthorizedHandInputSource[] _motionTracePreviousSource = new AuthorizedHandInputSource[2];
+        readonly ITrackedJointSource[] _motionTraceTrackedSourceIdentity = new ITrackedJointSource[2];
+        readonly string[] _motionTraceTrackedSourceLabels = new string[2];
+        readonly string[] _motionTraceTrackedOriginIds = new string[2];
+        readonly long[] _motionTraceTrackedSourceEpochs = new long[2];
+        readonly bool[] _motionTraceTrackedSourceEpochAvailable = new bool[2];
+        readonly double[] _motionTraceLastFreshObservedRealtimeS = { -1d, -1d };
+        readonly bool[] _motionTraceTrackingLossActive = new bool[2];
+        readonly double[] _motionTraceTrackingLossStartedRealtimeS = { -1d, -1d };
 
         bool _motionTraceRecording;
         bool _motionTracePanelExpanded;
@@ -229,6 +247,7 @@ namespace Neuralife.VirtualHand.Diagnostics
                 _motionTracePreviousEpoch[sideIndex] = 0;
                 _motionTracePreviousSourceId[sideIndex] = string.Empty;
                 _motionTracePreviousSource[sideIndex] = default;
+                ResetMotionTraceTrackingState(sideIndex, null);
 
                 for (int boneIndex = 0; boneIndex < rig.Bones.Length; boneIndex++)
                     _motionTraceBaselineRotations[sideIndex][boneIndex] = rig.Bones[boneIndex].Transform.localRotation;
@@ -313,13 +332,14 @@ namespace Neuralife.VirtualHand.Diagnostics
                 observedRealtimeS = observed,
                 elapsedRealtimeS = elapsed,
                 frameDeltaS = (float)delta,
-                left = CaptureMotionTraceSide(0, delta),
-                right = CaptureMotionTraceSide(1, delta),
+                left = CaptureMotionTraceSide(0, observed, delta),
+                right = CaptureMotionTraceSide(1, observed, delta),
             };
             _motionTraceFrames.Add(frame);
         }
 
-        MotionTraceSideFrame CaptureMotionTraceSide(int sideIndex, double deltaS)
+        MotionTraceSideFrame CaptureMotionTraceSide(int sideIndex,
+            double observedRealtimeS, double deltaS)
         {
             SeatedHandSide side = sideIndex == 0 ? SeatedHandSide.Left : SeatedHandSide.Right;
             SideRig rig = _sides[sideIndex];
@@ -367,6 +387,14 @@ namespace Neuralife.VirtualHand.Diagnostics
                 oppositeHandControlDeviationRmsNormalized = 0f,
                 trackedJointFrameAvailable = false,
                 trackedJointFrameFresh = false,
+                trackedJointSourceRunning = false,
+                trackingRecoveryMetricAvailable = false,
+                trackedJointValidityWindowS = 0d,
+                trackingLossActive = false,
+                trackingLossDetected = false,
+                trackingLossElapsedObservedS = 0d,
+                trackingRecoveryEvent = false,
+                trackingRecoveryDurationObservedS = 0d,
                 trackedJointTimestampAvailable = false,
                 trackedJointTimestampS = 0d,
                 trackedJointTimestampClockDomain = string.Empty,
@@ -374,6 +402,8 @@ namespace Neuralife.VirtualHand.Diagnostics
                 trackedJointInputSource = string.Empty,
                 trackedJointSourceEpochAvailable = false,
                 trackedJointSourceEpoch = 0,
+                trackedJointSourceSequenceAvailable = false,
+                trackedJointSourceSequence = 0,
                 trackedJointIsMirrored = false,
                 trackedJointValidity26Available = false,
                 trackedJointValidity26 = Array.Empty<bool>(),
@@ -396,7 +426,7 @@ namespace Neuralife.VirtualHand.Diagnostics
                 out sample.controlErrorRmsNormalized,
                 out sample.controlErrorDenominator);
             CaptureAuthorizedSourceLaneControls(sample, snapshot, routed);
-            CaptureTrackedJointFrame(sample, side);
+            CaptureTrackedJointFrame(sample, side, sideIndex, observedRealtimeS);
 
             bool sameSourceEpoch = routed && _motionTracePreviousRouteValid[sideIndex] &&
                 snapshot.Epoch == _motionTracePreviousEpoch[sideIndex] &&
@@ -448,38 +478,98 @@ namespace Neuralife.VirtualHand.Diagnostics
             return sample;
         }
 
-        void CaptureTrackedJointFrame(MotionTraceSideFrame sample, SeatedHandSide side)
+        void CaptureTrackedJointFrame(MotionTraceSideFrame sample, SeatedHandSide side,
+            int sideIndex, double observedRealtimeS)
         {
-            if (_host == null || !_host.inputRouter || !_host.inputRouter.TrackedSource)
+            XRHandsPoseProvider provider = _host != null && _host.inputRouter
+                ? _host.inputRouter.TrackedSource : null;
+            ITrackedJointSource attachedSource = _host != null
+                ? _host.AttachedTrackedSource : null;
+            if (!provider || attachedSource == null)
+            {
+                ResetMotionTraceTrackingState(sideIndex, null);
                 return;
+            }
 
-            XRHandsPoseProvider provider = _host.inputRouter.TrackedSource;
+            sample.trackedJointSourceRunning = attachedSource.IsRunning;
+            bool sourceEpochAvailable = false;
+            long sourceEpoch = 0;
+            if (attachedSource is ITrackedJointEpochSource epochSource)
+            {
+                sourceEpoch = epochSource.GetSourceEpoch(side);
+                sourceEpochAvailable = sourceEpoch >= 0;
+            }
+
+            bool sourceChanged = !ReferenceEquals(
+                _motionTraceTrackedSourceIdentity[sideIndex], attachedSource);
+            bool sourceEpochChanged = _motionTraceTrackedSourceEpochAvailable[sideIndex] !=
+                    sourceEpochAvailable ||
+                (sourceEpochAvailable &&
+                 _motionTraceTrackedSourceEpochs[sideIndex] != sourceEpoch);
+            if (sourceChanged)
+            {
+                ResetMotionTraceTrackingState(sideIndex, attachedSource);
+                _motionTraceTrackedSourceEpochAvailable[sideIndex] = sourceEpochAvailable;
+                _motionTraceTrackedSourceEpochs[sideIndex] = sourceEpoch;
+            }
+            else if (sourceEpochChanged)
+            {
+                // Preserve a pending timeout across a relocalization epoch change.
+                // The cached frame remains tagged with its prior epoch until fresh data arrives.
+                _motionTraceTrackedSourceEpochAvailable[sideIndex] = sourceEpochAvailable;
+                _motionTraceTrackedSourceEpochs[sideIndex] = sourceEpoch;
+            }
+
             HandTrackingFrame frame = provider.GetFrame(side);
-            if (frame.side != side || frame.jointPoses == null || frame.jointValidity == null ||
-                frame.jointPoses.Length != MotionTraceJointCount ||
-                frame.jointValidity.Length != MotionTraceJointCount)
+            bool frameAvailable = frame.side == side && frame.jointPoses != null &&
+                frame.jointValidity != null &&
+                frame.jointPoses.Length == MotionTraceJointCount &&
+                frame.jointValidity.Length == MotionTraceJointCount;
+            if (!frameAvailable)
+            {
+                CaptureTrackingRecoveryMetrics(sample, sideIndex, attachedSource,
+                    default, false, false, observedRealtimeS);
                 return;
+            }
+
+            string sourceLabel = frame.inputSource ?? string.Empty;
+            string originId = frame.trackingOriginId ?? string.Empty;
+            if (!string.Equals(_motionTraceTrackedSourceLabels[sideIndex],
+                    sourceLabel, StringComparison.Ordinal) ||
+                !string.Equals(_motionTraceTrackedOriginIds[sideIndex],
+                    originId, StringComparison.Ordinal))
+            {
+                ResetMotionTraceTrackingState(sideIndex, attachedSource);
+                _motionTraceTrackedSourceEpochAvailable[sideIndex] = sourceEpochAvailable;
+                _motionTraceTrackedSourceEpochs[sideIndex] = sourceEpoch;
+                _motionTraceTrackedSourceLabels[sideIndex] = sourceLabel;
+                _motionTraceTrackedOriginIds[sideIndex] = originId;
+            }
 
             sample.trackedJointFrameAvailable = true;
-            sample.trackedJointFrameFresh = provider.IsTypedPayloadValid(side);
+            sample.trackedJointFrameFresh = provider.IsTypedPayloadValid(side) &&
+                attachedSource.IsRunning;
+            if (sample.trackedJointFrameFresh && sourceEpochAvailable)
+            {
+                sample.trackedJointSourceEpochAvailable = true;
+                sample.trackedJointSourceEpoch = sourceEpoch;
+            }
+            if (sample.trackedJointFrameFresh &&
+                attachedSource is ITrackedJointSequenceSource sequenceSource &&
+                sequenceSource.TryGetSourceSequence(side, out long sourceSequence) &&
+                sourceSequence >= 0)
+            {
+                sample.trackedJointSourceSequenceAvailable = true;
+                sample.trackedJointSourceSequence = sourceSequence;
+            }
             sample.trackedJointTimestampAvailable =
                 TraceIsFinite(frame.timestamp) && frame.timestamp >= 0d;
             if (sample.trackedJointTimestampAvailable)
                 sample.trackedJointTimestampS = frame.timestamp;
             sample.trackedJointTimestampClockDomain =
                 "ITrackedJointSource monotonic seconds; source epoch is undeclared.";
-            sample.trackedJointTrackingOriginId = frame.trackingOriginId ?? string.Empty;
-            sample.trackedJointInputSource = frame.inputSource ?? string.Empty;
-            ITrackedJointSource attachedSource = _host.AttachedTrackedSource;
-            if (attachedSource is ITrackedJointEpochSource epochSource)
-            {
-                long sourceEpoch = epochSource.GetSourceEpoch(side);
-                if (sourceEpoch >= 0)
-                {
-                    sample.trackedJointSourceEpochAvailable = true;
-                    sample.trackedJointSourceEpoch = sourceEpoch;
-                }
-            }
+            sample.trackedJointTrackingOriginId = originId;
+            sample.trackedJointInputSource = sourceLabel;
             sample.trackedJointIsMirrored = frame.isMirrored;
             sample.trackedJointValidity26Available = true;
             sample.trackedJointValidity26 = (bool[])frame.jointValidity.Clone();
@@ -521,6 +611,71 @@ namespace Neuralife.VirtualHand.Diagnostics
 
             sample.trackedJointValidCount26 = validCount;
             sample.trackedJointValidityRatio = validCount / (float)MotionTraceJointCount;
+            CaptureTrackingRecoveryMetrics(sample, sideIndex, attachedSource,
+                frame, true, sample.trackedJointFrameFresh, observedRealtimeS);
+        }
+
+        void CaptureTrackingRecoveryMetrics(MotionTraceSideFrame sample, int sideIndex,
+            ITrackedJointSource source, HandTrackingFrame frame, bool frameAvailable,
+            bool fresh, double observedRealtimeS)
+        {
+            sample.trackedJointSourceRunning = source != null && source.IsRunning;
+            if (!frameAvailable || !TraceIsFinite(frame.validityWindow) ||
+                frame.validityWindow <= 0d)
+                return;
+
+            sample.trackingRecoveryMetricAvailable = true;
+            sample.trackedJointValidityWindowS = frame.validityWindow;
+            double lastFreshS = _motionTraceLastFreshObservedRealtimeS[sideIndex];
+            double lossDeadlineS = lastFreshS + frame.validityWindow;
+            bool hasTimedOut = lastFreshS >= 0d && observedRealtimeS >= lossDeadlineS;
+            bool hasFreshInput = fresh && sample.trackedJointSourceRunning;
+            if (hasFreshInput)
+            {
+                if (hasTimedOut)
+                {
+                    if (!_motionTraceTrackingLossActive[sideIndex])
+                        sample.trackingLossDetected = true;
+                    sample.trackingRecoveryEvent = true;
+                    sample.trackingRecoveryDurationObservedS =
+                        Math.Max(0d, observedRealtimeS - lossDeadlineS);
+                }
+                else if (_motionTraceTrackingLossActive[sideIndex])
+                {
+                    sample.trackingRecoveryEvent = true;
+                    sample.trackingRecoveryDurationObservedS = Math.Max(0d,
+                        observedRealtimeS - _motionTraceTrackingLossStartedRealtimeS[sideIndex]);
+                }
+
+                _motionTraceTrackingLossActive[sideIndex] = false;
+                _motionTraceTrackingLossStartedRealtimeS[sideIndex] = -1d;
+                _motionTraceLastFreshObservedRealtimeS[sideIndex] = observedRealtimeS;
+                return;
+            }
+
+            if (!hasTimedOut)
+                return;
+            if (!_motionTraceTrackingLossActive[sideIndex])
+            {
+                _motionTraceTrackingLossActive[sideIndex] = true;
+                _motionTraceTrackingLossStartedRealtimeS[sideIndex] = lossDeadlineS;
+                sample.trackingLossDetected = true;
+            }
+            sample.trackingLossActive = true;
+            sample.trackingLossElapsedObservedS = Math.Max(0d,
+                observedRealtimeS - _motionTraceTrackingLossStartedRealtimeS[sideIndex]);
+        }
+
+        void ResetMotionTraceTrackingState(int sideIndex, ITrackedJointSource source)
+        {
+            _motionTraceTrackedSourceIdentity[sideIndex] = source;
+            _motionTraceTrackedSourceLabels[sideIndex] = string.Empty;
+            _motionTraceTrackedOriginIds[sideIndex] = string.Empty;
+            _motionTraceTrackedSourceEpochs[sideIndex] = 0;
+            _motionTraceTrackedSourceEpochAvailable[sideIndex] = false;
+            _motionTraceLastFreshObservedRealtimeS[sideIndex] = -1d;
+            _motionTraceTrackingLossActive[sideIndex] = false;
+            _motionTraceTrackingLossStartedRealtimeS[sideIndex] = -1d;
         }
 
         void CaptureBoneMotion(MotionTraceSideFrame sample, int sideIndex, SideRig rig)
@@ -656,7 +811,10 @@ namespace Neuralife.VirtualHand.Diagnostics
                 metricDefinitions = new[]
                 {
                     "trackedJointValidityRatio: count(trackedJointValidity26 == true) / 26; denominator = official joint IDs 1..26 (Wrist through LittleTip); unit = dimensionless fraction; source = XRHandsPoseProvider.GetFrame before retarget; trackedJointFrameFresh separately reports the provider typed-payload freshness flag.",
-                    "trackedJointSourceEpoch: optional non-negative value from the attached ITrackedJointEpochSource for this side; route epoch/revision remain separately recorded and are not substituted for a hardware sequence.",
+                    "trackedJointSourceEpoch: optional non-negative value from ITrackedJointEpochSource, recorded only with a fresh accepted frame; route epoch/revision remain separate.",
+                    "trackedJointSourceSequence: optional non-negative per-side value from ITrackedJointSequenceSource, recorded only with a fresh accepted frame; it identifies raw tracking frames and is unavailable when the source does not provide it.",
+                    "sourceSequenceAvailable/sourceSequence refer to the authorized ingress route; routed revision is not substituted for a source-owned sequence.",
+                    "trackingRecoveryDurationObservedS: for the same source object/input label/tracking origin, unit = seconds; elapsed Time.realtimeSinceStartupAsDouble from the last fresh frame observation plus its validityWindow to the next fresh typed frame. A source epoch change during an active loss keeps the timer; source object/label/origin changes reset it. Denominator = recovery episodes; polling resolution is bounded by frameDeltaS.",
                     "trackedJointPositionsTrackingOriginSourceUnits and trackedJointRotationsTrackingOriginXyzw: 26 pre-retarget poses per hand, index 0 = official ID 1; positions are tracking-origin-local with units undeclared by ITrackedJointSource and preserved without conversion; rotations are raw XYZW quaternions; trackedJointPoseFinite26 marks numerically serializable poses.",
                     "controlErrorRmsNormalized: RMS(composedControls20 - appliedControls20) on an authorized routed frame; denominator = finite paired channels, maximum 20; Router-to-Driver boundary.",
                     "sourceLaneControls20: 20 controls submitted on the selected authorized source lane when exposed; this is the preferred Replay payload. Legacy or unauthorised-provider frames may omit it.",
@@ -667,7 +825,7 @@ namespace Neuralife.VirtualHand.Diagnostics
                 },
                 unavailableMetrics = new[]
                 {
-                    "ITrackedJointSource has no device sequence field; sourceSequenceAvailable remains false and routed revision is not substituted for a device sequence.",
+                    "The required ITrackedJointSource contract has no source sequence; trackedJointSourceSequenceAvailable stays false unless the optional sequenced-source contract is implemented. The authorized ingress sourceSequence fields also remain unavailable in the current snapshot, and Router revision is never substituted.",
                     "Fingertip targets/residuals and IK reachable/unreachable status are not exposed by this lab snapshot.",
                     "Latency is not calculated because source and observation clock domains are not declared as shared.",
                     "Synergy coefficients are recorded when present, but decoded-target error is not separately estimated.",
