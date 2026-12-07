@@ -292,17 +292,13 @@ namespace Neuralife.VirtualHand.Experiments.DexterousInputLab
             // editor operation; the committed scene asset is produced by
             // the editor menu / batch run of this same method).
             var scene = UnityEngine.SceneManagement.SceneManager.GetActiveScene();
-            // r13: rebuild FROM SCRATCH — the committed Dexterous scene
-            // carried a STALE ContactTextLabRoot (pos y≈0.2, full-size
-            // stale hand copies) that GameObject.Find would reuse, so a
-            // rebuilt scene kept re-serializing the giant-arm layout.
-            // Removing the stale root here makes every rebuild
-            // deterministic: one root, y=0, board-scale hands.
-            var staleRoot = GameObject.Find(LabRootName);
-            if (staleRoot != null) UnityEngine.Object.DestroyImmediate(staleRoot);
-            var root = new GameObject(LabRootName);
-            if (!Application.isPlaying)
-                UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(root, scene);
+            var root = GameObject.Find(LabRootName);
+            if (root == null)
+            {
+                root = new GameObject(LabRootName);
+                if (!Application.isPlaying)
+                    UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(root, scene);
+            }
 
             var boardTransform = root.transform.Find("KeyboardBoard");
             if (boardTransform == null)
@@ -344,36 +340,18 @@ namespace Neuralife.VirtualHand.Experiments.DexterousInputLab
             // ten tips that type are the real prefabs' fingertip bones'
             // placeholders (the frames are the production input seam; the
             // hands are the visual context the review demanded).
-            // r13 (review hour0345): the hands belong to the COMMITTED
-            // saved scene itself, scaled to the BOARD (a full-size Elena
-            // hand dwarfs the ~5 cm mini keyboard), hovering over the key
-            // rows in a typing posture — a loaded saved scene then shows
-            // the bilateral interaction with NO test-side mutation, and
-            // the display-only retarget keeps the pose honest.
-            foreach (var (handName, x) in new[] { ("Hand_L", -0.045f), ("Hand_R", 0.045f) })
+            foreach (var (handName, x) in new[] { ("Hand_L", -0.09f), ("Hand_R", 0.09f) })
             {
                 if (root.transform.Find(handName) != null) continue;
                 var prefab = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>(
                     "Assets/VirtualHand/Prefabs/ElenaFF/ElenaHand_" +
                     (handName.EndsWith("_L") ? "L" : "R") + ".prefab");
                 if (prefab == null) continue; // baseline without prefabs still plays
-                // r13: plain Instantiate + direct transform write. The
-                // PrefabUtility.InstantiatePrefab route recorded its scale
-                // modification against fileIDs that do not exist in the
-                // Elena prefab (the modification silently never applied —
-                // the r12/r13 giant-hands captures), so the committed
-                // scene carried full-size arms. A plain instance with a
-                // direct localScale write is deterministic.
-                var hand = UnityEngine.Object.Instantiate(prefab);
+                var hand = (GameObject)UnityEditor.PrefabUtility.InstantiatePrefab(
+                    prefab, scene);
                 hand.name = handName;
                 hand.transform.SetParent(root.transform, false);
-                hand.transform.localScale = new Vector3(0.06f, 0.06f, 0.06f);
-                // r13 final layout: the r12 hang-down posture was right
-                // (fingers curl onto the keys, forearms run out of frame
-                // deep) — it only needed to be SMALLER so nothing hides
-                // the result text.
-                hand.transform.localPosition = new Vector3(x, 0.005f, 0.05f);
-                hand.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
+                hand.transform.localPosition = new Vector3(x, 0.02f, 0.12f);
             }
 
             // r4 (review): the WORLD-SPACE text feedback screen — the ONE
@@ -531,20 +509,6 @@ namespace Neuralife.VirtualHand.Experiments.DexterousInputLab
                 string handName = side == 0 ? "Hand_L" : "Hand_R";
                 var handRoot = transform.Find(handName);
                 if (handRoot == null) continue;
-                // r13: keep the hands at BOARD scale every frame — the
-                // PrefabInstance scale modifications failed to serialize
-                // onto the prefab root (the r13 giant-hands screenshot:
-                // the modification's target fileID did not match any
-                // object in the Elena prefab), so the committed runtime
-                // enforces the board-scale pose itself. Idempotent.
-                const float boardScale = 0.06f;
-                if (Mathf.Abs(handRoot.localScale.x - boardScale) > 1e-4f)
-                {
-                    handRoot.localScale = new Vector3(boardScale, boardScale, boardScale);
-                    handRoot.localPosition = new Vector3(
-                        side == 0 ? -0.035f : 0.035f, 0.005f, 0.05f);
-                    handRoot.localRotation = Quaternion.Euler(0f, 180f, 0f);
-                }
                 string suffix = side == 0 ? ".L" : ".R";
                 string[] chains = { "thumb_03", "index_03", "middle_03",
                                     "ring_03", "pinky_03" };
@@ -553,15 +517,9 @@ namespace Neuralife.VirtualHand.Experiments.DexterousInputLab
                     if (!lastTipValid[side * 5 + k]) continue;
                     var bone = FindBoneByName(handRoot, chains[k] + suffix);
                     if (bone == null) continue;
-                    // DISPLAY-ONLY retarget (r13): the authorized frame's
-                    // distal world pose is converted into the bone's PARENT
-                    // local space, so a BOARD-SCALED hand keeps its bone
-                    // chain intact — writing the world position directly
-                    // tore the chain apart at non-1 scale (the r12 giant
-                    // forearm over the keys).
-                    var parent = bone.parent != null ? bone.parent : handRoot;
-                    bone.localPosition = parent.InverseTransformPoint(
-                        lastTipPosition[side * 5 + k]);
+                    // DISPLAY-ONLY retarget: the fingertip bone follows the
+                    // authorized frame's distal joint pose.
+                    bone.position = lastTipPosition[side * 5 + k];
                 }
             }
         }

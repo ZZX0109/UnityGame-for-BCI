@@ -137,10 +137,68 @@ namespace Neuralife.VirtualHand.Experiments.DexterousInputLab
             var frame = BuildManualFrame(side, tip, key, nowSeconds, down);
             bool accepted = _bridge.SubmitAuthorizedFrame(frame);
             if (!accepted) return false;
+            PoseLabTipFromFrame(frame, tip);
 
             _lastEventTime = nowSeconds;
             _keyActivations++;
             return true;
+        }
+
+        /// <summary>
+        /// r14 (review hour0445): DISPLAY-ONLY tip follow owned by THIS
+        /// task. The committed scene's hands are the task-built LabHand_*
+        /// roots (board scale); the shared bridge's baseline follower
+        /// looks for "Hand_L"/"Hand_R" and stays inert on the renamed
+        /// roots. The authorized frame's pressed-tip pose is reached by
+        /// BENDING the finger chain (_01 30%, _02 60%, _03 fully toward
+        /// the target) so the mesh never stretches into a rod (r14 capture
+        /// artifact) — all writes are world poses of the lab's own hand
+        /// bones; the 20-control route is never touched.
+        /// </summary>
+        void PoseLabTipFromFrame(HandTrackingFrame frame, FingertipIdentity tip)
+        {
+            if (frame.jointPoses == null) return;
+            int slot = DistalJointSlot(tip.Finger);
+            if (slot >= frame.jointPoses.Length) return;
+            if (frame.jointValidity == null || !frame.jointValidity[slot]) return;
+            bool left = tip.Side == FingertipIdentity.HandSide.Left;
+            var handRoot = transform.Find(left ? "LabHand_L" : "LabHand_R");
+            if (handRoot == null) return; // baseline without prefabs still plays
+            string prefix = FingerChainName(tip.Finger);
+            if (prefix == null) return;
+            string suffix = left ? ".L" : ".R";
+            var tipBone = FindLabBone(handRoot, prefix + "_03" + suffix);
+            if (tipBone == null) return;
+            Vector3 target = frame.jointPoses[slot].position;
+            Vector3 tipWorld = tipBone.position;
+            var b02 = FindLabBone(handRoot, prefix + "_02" + suffix);
+            var b01 = FindLabBone(handRoot, prefix + "_01" + suffix);
+            if (b01 != null)
+                b01.position = b01.position + (target - tipWorld) * 0.3f;
+            if (b02 != null)
+                b02.position = b02.position + (target - tipWorld) * 0.6f;
+            tipBone.position = target;
+        }
+
+        static string FingerChainName(FingertipIdentity.Kind kind)
+        {
+            switch (kind)
+            {
+                case FingertipIdentity.Kind.Thumb: return "thumb_03";
+                case FingertipIdentity.Kind.Index: return "index_03";
+                case FingertipIdentity.Kind.Middle: return "middle_03";
+                case FingertipIdentity.Kind.Ring: return "ring_03";
+                case FingertipIdentity.Kind.Pinky: return "pinky_03";
+                default: return null;
+            }
+        }
+
+        static Transform FindLabBone(Transform root, string prefix)
+        {
+            foreach (Transform t in root.GetComponentsInChildren<Transform>(true))
+                if (t.name.StartsWith(prefix, StringComparison.Ordinal))
+                    return t;
+            return null;
         }
 
         /// <summary>
@@ -228,6 +286,7 @@ namespace Neuralife.VirtualHand.Experiments.DexterousInputLab
             var frame = BuildManualFrameOnBoard(side, tip, boardLocalPressed, nowSeconds, down);
             bool accepted = _bridge.SubmitAuthorizedFrame(frame);
             if (!accepted) return false;
+            PoseLabTipFromFrame(frame, tip);
             _lastEventTime = nowSeconds;
             _keyActivations++;
             return true;
