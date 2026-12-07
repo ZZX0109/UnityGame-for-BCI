@@ -1,9 +1,9 @@
 # A6 逐帧运动质量轨迹覆盖审查
 
-审查日期：2026-12-08  
-生产基线：`a0fb6473cadd44de2255b57c502783893540dea2`  
-候选分支：[`codex/neuralife-a6-frame-trace-20261208`](https://github.com/ZZX0109/UnityGame-for-BCI/tree/codex/neuralife-a6-frame-trace-20261208) @ `864b1f8996e290ec7d01e6421c2ad177d207cdc3`  
-结论：该候选包含较完整的逐帧软件诊断实现，但仍未覆盖 IK/指尖误差与通用关节旋转误差；候选本身没有随附可对应的 PlayMode XML 或运行轨迹，因此不能判为 A6 完成。
+- 审查日期：2026-12-08
+- 生产基线：`a0fb6473cadd44de2255b57c502783893540dea2`
+- 候选分支：[`codex/neuralife-a6-frame-trace-20261208`](https://github.com/ZZX0109/UnityGame-for-BCI/tree/codex/neuralife-a6-frame-trace-20261208) @ `864b1f8996e290ec7d01e6421c2ad177d207cdc3`
+- 结论：该候选包含较完整的逐帧软件诊断实现，但仍未覆盖 IK/指尖误差与通用关节旋转误差；候选本身没有随附可对应的 PlayMode XML 或运行轨迹，因此不能判为 A6 完成。
 
 候选分支与固定生产 SHA 的 merge-base 是 `a0fb6473cadd44de2255b57c502783893540dea2`。本次只读检查涉及[逐帧轨迹实现](https://github.com/ZZX0109/UnityGame-for-BCI/blob/codex/neuralife-a6-frame-trace-20261208/Assets/VirtualHand/Scripts/Runtime/Diagnostics/AnatomicalHandMotionTrace.cs)、[EditMode 测试源码](https://github.com/ZZX0109/UnityGame-for-BCI/blob/codex/neuralife-a6-frame-trace-20261208/Assets/VirtualHand/Tests/AnatomicalHandResponseLabTests.cs)与[PlayMode 测试源码](https://github.com/ZZX0109/UnityGame-for-BCI/blob/codex/neuralife-a6-frame-trace-20261208/Assets/VirtualHand/Tests/PlayMode/AnatomicalHandResponseLabPlayModeTests.cs)。分支头远端可达，但其代码尚未进入固定生产提交。本审查没有运行测试或 Unity。
 
