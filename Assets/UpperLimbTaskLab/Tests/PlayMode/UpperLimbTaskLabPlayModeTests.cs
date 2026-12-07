@@ -47,6 +47,7 @@ namespace Neuralife.UpperLimbTaskLab.Tests
             public string captureMethod;
             public string externalViewCapturePath;
             public string externalViewCaptureMethod;
+            public string externalViewCapturePose;
             public string postureEvidenceLevel;
         }
 
@@ -185,12 +186,17 @@ namespace Neuralife.UpperLimbTaskLab.Tests
             Directory.CreateDirectory(evidenceRoot);
             string jsonPath = Path.Combine(evidenceRoot, "r72-playmode.json");
             File.WriteAllText(jsonPath, JsonUtility.ToJson(evidence, true));
-            string screenshotPath = Path.Combine(evidenceRoot, "upper-limb-task-lab.png");
+            string screenshotPath = Path.Combine(evidenceRoot, "upper-limb-task-lab-first-person.png");
             evidence.capturePath = screenshotPath;
             Assert.IsTrue(TryCaptureRuntimeCameraFrame(Camera.main, screenshotPath, out string captureError),
                 "The task-lab runtime camera could not be captured: " + captureError);
             evidence.captureMethod = "PlayMode camera RenderTexture; software scene rendering";
 
+            string poseBeforeEvidenceCapture = body.CurrentPoseName;
+            Assert.IsTrue(body.ApplyPose(FullBodyPoseController.PoseBothArmsForward),
+                "The existing bilateral arm pose could not be applied for the external inspection image.");
+            evidence.externalViewCapturePose = body.CurrentPoseName;
+            for (int frame = 0; frame < 3; frame++) yield return null;
             lab.ToggleView();
             yield return null;
             string externalViewPath = Path.Combine(evidenceRoot, "upper-limb-task-lab-external-body.png");
@@ -198,6 +204,8 @@ namespace Neuralife.UpperLimbTaskLab.Tests
                 "The task-lab external body view could not be captured: " + externalCaptureError);
             evidence.externalViewCapturePath = externalViewPath;
             evidence.externalViewCaptureMethod = "PlayMode diagnostic camera; actual bound Game03 body transforms";
+            Assert.IsTrue(body.ApplyPose(poseBeforeEvidenceCapture),
+                "The initial body pose could not be restored after the evidence capture.");
             File.WriteAllText(jsonPath, JsonUtility.ToJson(evidence, true));
             for (int frame = 0; frame < 3; frame++) yield return null;
         }
