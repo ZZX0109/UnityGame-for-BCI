@@ -44,6 +44,7 @@ namespace Neuralife.UpperLimbTaskLab.Tests
             public int traceLineCount;
             public string tracePath;
             public string capturePath;
+            public string captureMethod;
             public string postureEvidenceLevel;
         }
 
@@ -184,9 +185,56 @@ namespace Neuralife.UpperLimbTaskLab.Tests
             File.WriteAllText(jsonPath, JsonUtility.ToJson(evidence, true));
             string screenshotPath = Path.Combine(evidenceRoot, "upper-limb-task-lab.png");
             evidence.capturePath = screenshotPath;
-            ScreenCapture.CaptureScreenshot(screenshotPath, 1);
+            Assert.IsTrue(TryCaptureRuntimeCameraFrame(Camera.main, screenshotPath, out string captureError),
+                "The task-lab runtime camera could not be captured: " + captureError);
+            evidence.captureMethod = "PlayMode camera RenderTexture; software scene rendering";
             File.WriteAllText(jsonPath, JsonUtility.ToJson(evidence, true));
             for (int frame = 0; frame < 3; frame++) yield return null;
+        }
+
+        static bool TryCaptureRuntimeCameraFrame(Camera camera, string path, out string error)
+        {
+            error = null;
+            if (!camera || string.IsNullOrWhiteSpace(path))
+            {
+                error = "A runtime camera and output path are required.";
+                return false;
+            }
+
+            const int width = 1280;
+            const int height = 720;
+            var target = new RenderTexture(width, height, 24, RenderTextureFormat.ARGB32);
+            Texture2D pixels = null;
+            RenderTexture previousActive = RenderTexture.active;
+            RenderTexture previousTarget = camera.targetTexture;
+            float previousAspect = camera.aspect;
+            try
+            {
+                target.Create();
+                camera.targetTexture = target;
+                camera.aspect = (float)width / height;
+                camera.Render();
+                RenderTexture.active = target;
+                pixels = new Texture2D(width, height, TextureFormat.RGB24, false);
+                pixels.ReadPixels(new Rect(0, 0, width, height), 0, 0, false);
+                pixels.Apply(false, false);
+                File.WriteAllBytes(path, pixels.EncodeToPNG());
+                return new FileInfo(path).Length > 0;
+            }
+            catch (Exception exception)
+            {
+                error = exception.GetType().Name + ": " + exception.Message;
+                return false;
+            }
+            finally
+            {
+                camera.targetTexture = previousTarget;
+                camera.aspect = previousAspect;
+                RenderTexture.active = previousActive;
+                target.Release();
+                Object.Destroy(target);
+                if (pixels) Object.Destroy(pixels);
+            }
         }
 
         static IEnumerator WaitForSettled(BilateralUpperLimbController controller, SeatedHandSide side, int maxFrames)
