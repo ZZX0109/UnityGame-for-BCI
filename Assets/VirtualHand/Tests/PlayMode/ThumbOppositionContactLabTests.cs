@@ -262,6 +262,73 @@ namespace Neuralife.VirtualHand.Tests
         }
 
         [UnityTest]
+        public IEnumerator NonFiniteDwell_And_NonFiniteTipPositions_AreRefused()
+        {
+            // GLM-H17-125 r3 (review hour1945): a negative/zero dwell made
+            // the FIRST in-proximity tick a completed contact, and a NaN
+            // tip transform made `distance > threshold` false so the dwell
+            // accumulated anyway. Both are typed refusals now.
+            yield return OpenSavedScene();
+            var lab = GameObject
+                .Find(ThumbOppositionContactLabBuilderRootName)
+                .GetComponent<ThumbOppositionContactLab>();
+            Assert.That(lab, Is.Not.Null);
+
+            // (1) non-finite / non-positive dwell: setter refuses
+            Assert.Throws<System.ArgumentException>(() =>
+                lab.dwellSeconds = 0f);
+            Assert.Throws<System.ArgumentException>(() =>
+                lab.dwellSeconds = -0.5f);
+            Assert.Throws<System.ArgumentException>(() =>
+                lab.dwellSeconds = float.NaN);
+
+            // (2) non-finite tip position: Unity refuses a NaN position
+            // assignment (logged, expected); an INFINITE position passes
+            // the assignment and makes Vector3.Distance Infinity — the
+            // evaluator must type-refuse it, and the dwell must not run.
+            Assert.That(lab.TryResolveTips(HandSide.Right,
+                ThumbOppositionContactLab.FingerTarget.Middle,
+                out var mThumb, out var mIndex), Is.True);
+            lab.dwellSeconds = 0.05f;
+            UnityEngine.TestTools.LogAssert.Expect(LogType.Error,
+                new System.Text.RegularExpressions.Regex(
+                    ".*transform.position assign attempt.*not valid.*"));
+            mThumb.position = new Vector3(float.NaN, 0f, 0f);
+            Assert.That(lab.EvaluateContact(HandSide.Right,
+                ThumbOppositionContactLab.FingerTarget.Middle), Is.False,
+                "a NaN thumb tip position is refused");
+            // NaN assign was refused by Unity, so the tip keeps its old
+            // finite position — force Infinity instead (also logged and
+            // refused by Unity). Either way the evaluator must NOT report
+            // contact while the tip cannot be trusted.
+            UnityEngine.TestTools.LogAssert.Expect(LogType.Error,
+                new System.Text.RegularExpressions.Regex(
+                    ".*transform.position assign attempt.*not valid.*"));
+            mThumb.position = new Vector3(float.PositiveInfinity, 0f, 0f);
+            Assert.That(lab.EvaluateContact(HandSide.Right,
+                ThumbOppositionContactLab.FingerTarget.Middle), Is.False,
+                "an untrusted tip position never reports contact");
+
+            // recovery: restoring a finite position resumes normal scoring
+            mThumb.position = mIndex.position;
+            float deadline = Time.realtimeSinceStartup + 2f;
+            bool made = false;
+            while (Time.realtimeSinceStartup < deadline)
+            {
+                mThumb.position = mIndex.position;
+                if (lab.EvaluateContact(HandSide.Right,
+                    ThumbOppositionContactLab.FingerTarget.Middle))
+                {
+                    made = true;
+                    break;
+                }
+                yield return null;
+            }
+            Assert.That(made, Is.True,
+                "a finite tip position resumes normal dwell scoring");
+        }
+
+        [UnityTest]
         public IEnumerator CaptureScenePng()
         {
             // scene.png deliverable: render the in-place lab (both hands +

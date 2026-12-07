@@ -1,4 +1,32 @@
-# GLM-H17-125 — Thumb opposition contact lab (r2)
+# GLM-H17-125 — Thumb opposition contact lab (r3)
+
+## r3 review closure (hour1945) — all three lines
+
+1. **`dwellSeconds` not validated → FIXED.** The property SETTER now
+   refuses 0/negative/NaN/Infinity (a negative dwell made the very first
+   in-proximity tick a completed contact); `EvaluateContact`
+   re-validates defensively with a typed `invalid-dwell` refusal.
+2. **Non-finite tip Transform → non-finite `Vector3.Distance` →
+   `distance > threshold` false → dwell accumulated → FIXED.** The
+   evaluator now refuses any non-finite distance with a typed
+   `non-finite-distance` refusal BEFORE the dwell comparison. Test
+   coverage note: Unity itself rejects NaN/Infinity position ASSIGNMENT
+   (LogAssert-expected in the test), so the production path is
+   protected by both the evaluator guard and the engine; the counter-
+   example `NonFiniteDwell_And_NonFiniteTipPositions_AreRefused` pins
+   the refusal behaviour and the recovery to normal scoring.
+3. **`test-results.xml` still unparseable (bare `<sanitized>`) →
+   FIXED.** The r2 sanitization wrote `<sanitized>` — an illegal bare
+   `<` inside an attribute — AFTER my parseability check ran (checked
+   pre-replacement, committed post-replacement). r3 replaces the path
+   segment with the legal string `sanitized` (no angle brackets) and
+   the COMMITTED file is re-parsed before submission (verified: the
+   committed XML parses cleanly).
+
+## Results
+
+PlayMode **8/8 PASS** (7 r2 + 1 new combined counterexample). No
+Host/Router edits; no other task's evidence touched.
 
 ## r2 review closure (hour1915) — all five lines
 

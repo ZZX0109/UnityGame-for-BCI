@@ -45,8 +45,22 @@ namespace Neuralife.VirtualHand.Rehabilitation
         }
         float _contactThresholdMeters = DefaultThresholdMeters;
 
-        /// <summary>Seconds the distance must stay within threshold.</summary>
-        public float dwellSeconds = DefaultDwellSeconds;
+        /// <summary>Seconds the distance must stay within threshold.
+        /// GLM-H17-125 r3 (review hour1945): zero/negative/non-finite
+        /// values are refused at the SETTER — a negative dwell would make
+        /// the very first in-proximity tick a completed contact.</summary>
+        public float dwellSeconds
+        {
+            get => _dwellSeconds;
+            set
+            {
+                if (float.IsNaN(value) || float.IsInfinity(value) || value <= 0f)
+                    throw new ArgumentException(
+                        "dwellSeconds must be finite and > 0, got " + value);
+                _dwellSeconds = value;
+            }
+        }
+        float _dwellSeconds = DefaultDwellSeconds;
 
         float _dwellElapsed;
         FingerTarget? _dwellTarget;
@@ -159,6 +173,16 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 LastRefusal = "invalid-threshold " + contactThresholdMeters;
                 return false;
             }
+            if (float.IsNaN(dwellSeconds) || float.IsInfinity(dwellSeconds) ||
+                dwellSeconds <= 0f)
+            {
+                ContactMade = false;
+                _dwellElapsed = 0f;
+                _dwellTarget = null;
+                _dwellSide = null;
+                LastRefusal = "invalid-dwell " + dwellSeconds;
+                return false;
+            }
             if (!TryResolveTips(side, target, out var thumbTip,
                     out var fingerTip))
             {
@@ -170,6 +194,19 @@ namespace Neuralife.VirtualHand.Rehabilitation
             }
             float distance = Vector3.Distance(
                 thumbTip.position, fingerTip.position);
+            // GLM-H17-125 r3 (review hour1945): a NaN/Inf tip transform
+            // makes Vector3.Distance non-finite; `distance > threshold`
+            // would be FALSE for NaN and let the dwell accumulate. Any
+            // non-finite distance is a typed refusal.
+            if (float.IsNaN(distance) || float.IsInfinity(distance))
+            {
+                ContactMade = false;
+                _dwellElapsed = 0f;
+                _dwellTarget = null;
+                _dwellSide = null;
+                LastRefusal = "non-finite-distance " + distance;
+                return false;
+            }
             if (distance > contactThresholdMeters)
             {
                 ContactMade = false;
