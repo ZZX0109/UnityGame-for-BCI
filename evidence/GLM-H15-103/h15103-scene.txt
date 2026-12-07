@@ -1,2 +1,4 @@
 HandSynergyLab: saved scene, Elena hand + intent display; text=[seq,side,user_axis,assist_axis,authority,user_only_0,assistance_0,final_0,refusal | 1,Right,0.800,0.000,1.000,0.4777,0.0000,0.4777, | 2,Right,0.800,0.500,1.000,0.4777,-0.0129,0.4648, | 3,Right,0.800,0.500,0.700,0.4777,-0.0129,0.4687,]
 saved scene Assets/VirtualHand/Scenes/Diagnostics/HandSynergyLab.unity (software simulation only)
+gui panel screen rect (Game view): (x:8.00, y:8.00, width:260.00, height:190.00)
+OnGUI handlers driven by the test: OnGuiSideSelected, OnGuiIntentChanged (the SAME methods the IMGUI widgets forward to)

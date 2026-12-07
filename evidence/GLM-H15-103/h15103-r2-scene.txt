@@ -1,2 +1,4 @@
 HandSynergyLab r2: bilateral lab, readable four-way display; trace rows=3
 saved scene Assets/VirtualHand/Scenes/Diagnostics/HandSynergyLab.unity (software simulation only)
+gui panel screen rect (Game view): (x:8.00, y:8.00, width:260.00, height:190.00)
+OnGUI handlers driven by the test: OnGuiSideSelected, OnGuiIntentChanged (the SAME methods the IMGUI widgets forward to)

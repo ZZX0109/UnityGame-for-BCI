@@ -53,22 +53,41 @@ namespace Neuralife.VirtualHand.Experiments.Synergy
                     Resources.Load<TextAsset>(
                         "Control/H15SyntheticBasis");
 
-            // the REAL Elena hand: the routed 20-channel output must move
-            // actual bones, so the lab instantiates the RIGHT hand prefab
-            // (the acceptance tests look for it by name).
-            if (root.transform.Find("Hand_R") == null)
+            // the REAL Elena hands (r4, review 20261207-substantive): BOTH
+            // sides must exist in the saved scene — the router's bilateral
+            // 20-channel output needs left AND right bones to drive, and
+            // an intent submitted for the left side with no left bones is
+            // not a bilateral lab. Instantiate L and R side by side.
+            // (prefab asset name is ElenaHand_L/R; the scene instance is
+            // renamed Hand_L/Hand_R to match the tests' bilateral lookup)
+            foreach (var side in new[] { "Hand_L", "Hand_R" })
             {
-                var prefab = UnityEditor.AssetDatabase.LoadAssetAtPath<
-                    GameObject>(
-                    "Assets/VirtualHand/Prefabs/ElenaFF/ElenaHand_R.prefab");
-                if (prefab != null)
+                if (root.transform.Find(side) == null)
                 {
-                    var hand = (GameObject)UnityEditor.PrefabUtility
-                        .InstantiatePrefab(prefab,
-                            root.transform.gameObject.scene);
-                    hand.name = "Hand_R";
-                    hand.transform.SetParent(root.transform, false);
-                    hand.transform.localPosition = new Vector3(0f, 0f, 0f);
+                    var prefabPath = "Assets/VirtualHand/Prefabs/ElenaFF/"
+                        + "Elena" + side + ".prefab";
+                    // batchmode executeMethod can run before the asset
+                    // database has imported a freshly-copied Library: force
+                    // the import so LoadAssetAtPath resolves
+                    UnityEditor.AssetDatabase.ImportAsset(prefabPath,
+                        UnityEditor.ImportAssetOptions.ForceUpdate);
+                    var prefab = UnityEditor.AssetDatabase.LoadAssetAtPath<
+                        GameObject>(prefabPath);
+                    UnityEngine.Debug.Log("[H15] prefab " + side + " loaded: " +
+                        (prefab != null ? "OK" : "NULL"));
+                    if (prefab != null)
+                    {
+                        var hand = (GameObject)UnityEditor.PrefabUtility
+                            .InstantiatePrefab(prefab,
+                                root.transform.gameObject.scene);
+                        UnityEngine.Debug.Log("[H15] instantiated " + side +
+                            ": " + (hand != null ? "OK" : "NULL"));
+                        hand.name = side;
+                        hand.transform.SetParent(root.transform, false);
+                        hand.transform.localPosition = side == "Hand_L"
+                            ? new Vector3(-0.35f, 0f, 0f)
+                            : new Vector3(0.35f, 0f, 0f);
+                    }
                 }
             }
 

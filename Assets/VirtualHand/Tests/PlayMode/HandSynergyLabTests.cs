@@ -88,6 +88,54 @@ namespace Neuralife.VirtualHand.Tests
         }
 
         [UnityTest]
+        public IEnumerator BothHands_RealBoneControls_DrivenByGuiIntents()
+        {
+            // r4 (review 20261207-substantive): the saved scene must carry
+            // BOTH Elena rigs, and the GUI-side intents must move the REAL
+            // rig control vectors on BOTH sides - decoding arrays alone
+            // are not a functional acceptance.
+            var leftRig = GameObject.Find("Hand_L");
+            var rightRig = GameObject.Find("Hand_R");
+            Assert.That(leftRig, Is.Not.Null,
+                "the saved scene instantiates the LEFT Elena hand");
+            Assert.That(rightRig, Is.Not.Null,
+                "the saved scene instantiates the RIGHT Elena hand");
+            var leftDriver = leftRig.GetComponentInChildren<HandRigDriver>(true);
+            var rightDriver = rightRig.GetComponentInChildren<HandRigDriver>(true);
+            Assert.That(leftDriver, Is.Not.Null, "left rig has a driver");
+            Assert.That(rightDriver, Is.Not.Null, "right rig has a driver");
+
+            // LEFT side: GUI intent 0.9 through the side selector
+            _lab.OnGuiSideSelected(SeatedHandSide.Left);
+            Assert.That(_lab.SetUserIntent(0.9f), Is.True,
+                "the left-side intent is accepted through the route");
+            yield return null;
+            var leftAfter = leftDriver.LastControls;
+            Assert.That(leftAfter, Is.Not.Null,
+                "the left rig received routed controls");
+
+            // RIGHT side: switch the GUI side, intent 0.1
+            _lab.OnGuiSideSelected(SeatedHandSide.Right);
+            Assert.That(_lab.SetUserIntent(0.1f), Is.True);
+            yield return null;
+            var rightAfter = rightDriver.LastControls;
+            Assert.That(rightAfter, Is.Not.Null);
+
+            // the two sides' routed control vectors must differ somewhere
+            // (bilateral drive, not a single-side echo)
+            bool bilateral = false;
+            for (int i = 0; i < rightAfter.Length; i++)
+                if (!Mathf.Approximately(leftAfter[i], rightAfter[i]))
+                {
+                    bilateral = true;
+                    break;
+                }
+            Assert.That(bilateral, Is.True,
+                "the routed output drives LEFT and RIGHT rigs with "
+                + "different control vectors (bilateral real-bone drive)");
+        }
+
+        [UnityTest]
         public IEnumerator ContributionFields_AndCounterfactual_StayDistinct()
         {
             Assert.That(_lab.SetUserIntent(0.8f), Is.True);
