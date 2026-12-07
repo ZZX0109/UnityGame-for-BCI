@@ -89,3 +89,12 @@
 - 原始导出 r24-manual-two-finger-two-target.json：2 次接受 Down、0 拒绝、0 遗留 episode；原始序列 10,040 项，含 5,019 个接触候选。截图 r24-manual-two-finger-two-target.png，逐事件回执 r24-manual-two-finger-two-target-runtime.md。
 - 本次参考为 da、最终文本为 dc、CER=0.5。WPM 0.018 不作性能结果：试次持续 1,308.9 秒，其中包含较长的手位校准与界面观察。
 - 输入来源为 software_replay_slider_control，measured_device_input=false，automatic_assistance_participated=false。该记录证明操作者可在运行界面自由改变手指和目标，经公共接触链产生文本；不代表真实人体/设备输入或康复效果。
+
+## Windows x64 独立玩家构建
+
+- 只读核对 `ProjectSettings/EditorBuildSettings.asset` 后确认，默认构建列表仍只有 `NeuralifeDemoHub` 与 `PhysicalGraspLab`，没有 DexterousInputLab。该项目级共享文件不在本专项的授权修改路径内，因此保持原样。
+- 在专项自有路径 `Assets/VirtualHand/Experiments/DexterousInputLab/Editor/DexterousInputLabStandaloneBuildMenu.cs` 加入 `Neuralife > Experiments > Build Dexterous Input Lab Player...`。入口调用 `BuildPipeline.BuildPlayer` 并显式传入唯一实验室场景，未写共享 Build Settings。
+- Unity `2022.3.62f3c1` 导入并编译该 Editor 入口后，构建 `StandaloneWindows64` 成功。Unity Editor.log 回执记录总构建大小 `98,689,841` 字节；可执行文件 `666,624` 字节，SHA-256 `059C313352892718258A120B87BDC6FC7C23CE67181084ABE14F86F204F5DDDB`。
+- 构建输出位于工作树外：`C:/Users/Ait/Desktop/Neuralife-R24-build-20261208/DexterousInputLab_20261208_023635.exe`。该程序已启动为 `Game04-VirtualHand` 窗口；画面显示双侧 Elena 手、键盘/钢琴/自由练习/视角入口及输入 UI。玩家内置 Screenshot 操作成功写出 PNG，已复制为 `r24-windows-player-launch.png`（SHA-256 `9FCE18611C86DA21C3536FC8FFDE9CF9F3EAF6BDA67B457883EA1D7FA391DDB9`）。
+- 该玩家截图记录的是独立程序启动与交互界面就绪，不是玩家进程内的一次成功指尖键入；手动不同指/不同目标文本输入证据仍以 Editor PlayMode 的 `r24-manual-two-finger-two-target.json` 与截图为准。独立构建通过只证明本机 Windows x64 软件运行，不证明 HID、XR 手追踪或真实人体动作。
+- 构建与运行回执见 `r24-windows-player-build.md`。输出目录保留在工作树外，不纳入 Git。
