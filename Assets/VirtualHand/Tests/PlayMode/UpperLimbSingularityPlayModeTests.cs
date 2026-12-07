@@ -17,6 +17,7 @@ namespace Neuralife.VirtualHand.PlayTests
     {
         const string ScenePath = "Assets/VirtualHand/Experiments/UpperLimbCore/NeuralifeUpperLimbLab.unity";
         const string BaselineCommit = "b37e91da3302b8ab2c724442a2b3580a6c91436b";
+        const string EvidenceDirectory = "evidence/R58";
         const float SingularBandM = 0.005f;
 
         [UnityTest]
@@ -113,7 +114,7 @@ namespace Neuralife.VirtualHand.PlayTests
             if (!IsFinite(minReachRadialM) || minReachRadialM >= SingularBandM ||
                 !IsFinite(closestNonSingularAngleDeg))
                 evidence.failureReason = "FK ROM scan did not produce a near-extension sample and neighbor.";
-            SaveEvidence("evidence/R57/elena-near-extension-" + sideName + ".json", evidence);
+            SaveEvidence(EvidenceDirectory + "/elena-near-extension-" + sideName + ".json", evidence);
 
             Assert.That(IsFinite(minReachRadialM), Is.True,
                 sideName + " FK did not produce any finite ROM sample.");
@@ -239,7 +240,8 @@ namespace Neuralife.VirtualHand.PlayTests
                 {
                     string projectRoot = Directory.GetParent(Application.dataPath).FullName;
                     string screenshotPath = Path.Combine(projectRoot,
-                        "evidence", "R57", "elena-near-extension-" + sideName + ".png");
+                        EvidenceDirectory.Replace('/', Path.DirectorySeparatorChar),
+                        "elena-near-extension-" + sideName + ".png");
                     yield return new WaitForEndOfFrame();
                     ScreenCapture.CaptureScreenshot(screenshotPath);
                     yield return null;
@@ -269,8 +271,8 @@ namespace Neuralife.VirtualHand.PlayTests
 
             controller.MotionFrameProduced -= captureFrame;
             controller.ControlEventProduced -= captureEvent;
-            SaveTrace(traceLines, "evidence/R57/elena-near-extension-" + sideName + ".ndjson");
-            SaveEvidence("evidence/R57/elena-near-extension-" + sideName + ".json", evidence);
+            SaveTrace(traceLines, EvidenceDirectory + "/elena-near-extension-" + sideName + ".ndjson");
+            SaveEvidence(EvidenceDirectory + "/elena-near-extension-" + sideName + ".json", evidence);
 
             Assert.That(evidence.commandCount, Is.EqualTo(3), evidence.failureReason);
             Assert.That(evidence.acceptedCommandCount, Is.EqualTo(3), evidence.failureReason);

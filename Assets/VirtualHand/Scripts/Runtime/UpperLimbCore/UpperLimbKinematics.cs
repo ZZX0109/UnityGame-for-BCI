@@ -20,6 +20,23 @@ namespace Neuralife.VirtualHand.UpperLimb
         Assistance = 7
     }
 
+    public enum UpperLimbInputFrameStatus
+    {
+        None = 0,
+        Fresh = 1,
+        StaleHeld = 2
+    }
+
+    public enum UpperLimbInputFrameReceiptKind
+    {
+        Accepted = 0,
+        SourceChanged = 1,
+        Rejected = 2,
+        TrackingLost = 3,
+        TrackingRecovered = 4,
+        StreamEnded = 5
+    }
+
     public enum UpperLimbIkStatus
     {
         InvalidInput = 0,
@@ -60,7 +77,15 @@ namespace Neuralife.VirtualHand.UpperLimb
         SafeRecoveryRequested = 11,
         CollisionMotionLimited = 12,
         CollisionMotionReleased = 13,
-        AssistanceChanged = 14
+        AssistanceChanged = 14,
+        HandProviderRouteBound = 15,
+        HandProviderRouteReleased = 16,
+        InputFrameAccepted = 17,
+        InputFrameSourceChanged = 18,
+        InputFrameRejected = 19,
+        InputFrameTrackingLost = 20,
+        InputFrameTrackingRecovered = 21,
+        InputFrameEnded = 22
     }
 
     [Flags]
@@ -305,6 +330,114 @@ namespace Neuralife.VirtualHand.UpperLimb
         static bool IsFiniteValue(float value) => !float.IsNaN(value) && !float.IsInfinity(value);
     }
 
+    /// <summary>Canonical ten-joint input vector in radians; ordering matches the v1 identity schema.</summary>
+    [Serializable]
+    public struct UpperLimbJointAnglesRadians
+    {
+        public float shoulderFlexionRad;
+        public float shoulderAbductionRad;
+        public float shoulderRotationRad;
+        public float elbowFlexionRad;
+        public float forearmPronationRad;
+        public float wristFlexionRad;
+        public float wristDeviationRad;
+        public float clavicleProtractionRad;
+        public float clavicleElevationRad;
+        public float clavicleAxialRotationRad;
+
+        public bool IsFinite => IsFiniteValue(shoulderFlexionRad) && IsFiniteValue(shoulderAbductionRad) &&
+            IsFiniteValue(shoulderRotationRad) && IsFiniteValue(elbowFlexionRad) &&
+            IsFiniteValue(forearmPronationRad) && IsFiniteValue(wristFlexionRad) &&
+            IsFiniteValue(wristDeviationRad) && IsFiniteValue(clavicleProtractionRad) &&
+            IsFiniteValue(clavicleElevationRad) && IsFiniteValue(clavicleAxialRotationRad);
+
+        public UpperLimbJointAngles ToDegrees() => new UpperLimbJointAngles
+        {
+            shoulderFlexionDeg = shoulderFlexionRad * Mathf.Rad2Deg,
+            shoulderAbductionDeg = shoulderAbductionRad * Mathf.Rad2Deg,
+            shoulderRotationDeg = shoulderRotationRad * Mathf.Rad2Deg,
+            elbowFlexionDeg = elbowFlexionRad * Mathf.Rad2Deg,
+            forearmPronationDeg = forearmPronationRad * Mathf.Rad2Deg,
+            wristFlexionDeg = wristFlexionRad * Mathf.Rad2Deg,
+            wristDeviationDeg = wristDeviationRad * Mathf.Rad2Deg,
+            clavicleProtractionDeg = clavicleProtractionRad * Mathf.Rad2Deg,
+            clavicleElevationDeg = clavicleElevationRad * Mathf.Rad2Deg,
+            clavicleAxialRotationDeg = clavicleAxialRotationRad * Mathf.Rad2Deg
+        };
+
+        public static UpperLimbJointAnglesRadians FromDegrees(UpperLimbJointAngles degrees) =>
+            new UpperLimbJointAnglesRadians
+            {
+                shoulderFlexionRad = degrees.shoulderFlexionDeg * Mathf.Deg2Rad,
+                shoulderAbductionRad = degrees.shoulderAbductionDeg * Mathf.Deg2Rad,
+                shoulderRotationRad = degrees.shoulderRotationDeg * Mathf.Deg2Rad,
+                elbowFlexionRad = degrees.elbowFlexionDeg * Mathf.Deg2Rad,
+                forearmPronationRad = degrees.forearmPronationDeg * Mathf.Deg2Rad,
+                wristFlexionRad = degrees.wristFlexionDeg * Mathf.Deg2Rad,
+                wristDeviationRad = degrees.wristDeviationDeg * Mathf.Deg2Rad,
+                clavicleProtractionRad = degrees.clavicleProtractionDeg * Mathf.Deg2Rad,
+                clavicleElevationRad = degrees.clavicleElevationDeg * Mathf.Deg2Rad,
+                clavicleAxialRotationRad = degrees.clavicleAxialRotationDeg * Mathf.Deg2Rad
+            };
+
+        static bool IsFiniteValue(float value) => !float.IsNaN(value) && !float.IsInfinity(value);
+    }
+
+    /// <summary>
+    /// Versioned source frame for a single side's ten anatomical joint angles.
+    /// Source timestamps are meaningful only within clockId; maximum silence is
+    /// supplied by the caller from its frozen input specification.
+    /// </summary>
+    [Serializable]
+    public struct UpperLimbJointInputFrame
+    {
+        public const int CurrentSchemaVersion = 1;
+        public const string RecordTypeValue = "upper_limb_joint_input";
+        public const string CanonicalBodyFrame = "pelvis_bodySpace(+Y-up,+X-wearer-right,+Z-forward)";
+        public const string CanonicalJointIdentitySchema = "shoulder_flexion,shoulder_abduction,shoulder_rotation,elbow_flexion,forearm_pronation,wrist_flexion,wrist_deviation,clavicle_protraction,clavicle_elevation,clavicle_axial_rotation";
+
+        public string recordType;
+        public int schemaVersion;
+        public string bodyFrame;
+        public string angleUnit;
+        public int elbowFlexionConventionVersion;
+        public string jointIdentitySchema;
+        public SeatedHandSide side;
+        public long epoch;
+        public long revision;
+        public double timestampS;
+        public string clockId;
+        public UpperLimbInputProvenance provenance;
+        public string sourceId;
+        public bool hasOriginalInputMetadata;
+        public UpperLimbInputProvenance originalProvenance;
+        public string originalSourceId;
+        public bool hasConfidence;
+        public float confidence;
+        public UpperLimbJointAnglesRadians jointAnglesRad;
+    }
+
+    [Serializable]
+    public struct UpperLimbRawNumericField
+    {
+        public string fieldName;
+        public string rawValue;
+    }
+
+    [Serializable]
+    public struct UpperLimbInputFrameReceipt
+    {
+        public string recordType;
+        public int schemaVersion;
+        public UpperLimbInputFrameReceiptKind receiptKind;
+        public double receivedAtS;
+        public double maximumSilenceS;
+        public string reason;
+        public UpperLimbJointInputFrame frame;
+        // Non-finite raw numeric values are strings so the JSONL record remains valid JSON.
+        public UpperLimbRawNumericField[] rawNonFiniteValues;
+    }
+
     /// <summary>
     /// Composes a caller-supplied joint-space assistance offset with a user
     /// target. This is a control seam only; it does not define an assistance
@@ -402,6 +535,13 @@ namespace Neuralife.VirtualHand.UpperLimb
         public Vector3 wristFlexionAxisLocal;
         public Vector3 wristDeviationAxisLocal;
         public Vector3 stableElbowPoleBody;
+        public UpperLimbAxisCalibrationProvenance axisCalibrationProvenance;
+        public string axisCalibrationId;
+        public string axisCalibrationEvidenceReference;
+
+        public bool HasAnatomicallyCalibratedAxes =>
+            axisCalibrationProvenance == UpperLimbAxisCalibrationProvenance.AnatomicalLandmarks ||
+            axisCalibrationProvenance == UpperLimbAxisCalibrationProvenance.CalibratedMovement;
 
         public bool IsValid =>
             (side == SeatedHandSide.Left || side == SeatedHandSide.Right) &&
@@ -448,7 +588,10 @@ namespace Neuralife.VirtualHand.UpperLimb
                 forearmLongAxisLocal = Vector3.down,
                 wristFlexionAxisLocal = Vector3.left,
                 wristDeviationAxisLocal = Vector3.forward * sideSign,
-                stableElbowPoleBody = Vector3.back
+                stableElbowPoleBody = Vector3.back,
+                axisCalibrationProvenance = UpperLimbAxisCalibrationProvenance.PresentationOnlyDefault,
+                axisCalibrationId = "Neuralife.UpperLimbKinematics.PresentationOnlyDefault.v1",
+                axisCalibrationEvidenceReference = "Generic simulation geometry; not anatomical measurement."
             };
         }
 
@@ -458,6 +601,141 @@ namespace Neuralife.VirtualHand.UpperLimb
         static bool IsRotation(Quaternion value) =>
             IsFinite(value.x) && IsFinite(value.y) && IsFinite(value.z) && IsFinite(value.w) &&
             value.x * value.x + value.y * value.y + value.z * value.z + value.w * value.w > 0.000001f;
+    }
+
+    /// <summary>Where the joint-axis directions for an arm came from.</summary>
+    public enum UpperLimbAxisCalibrationProvenance
+    {
+        Unspecified = 0,
+        PresentationOnlyDefault = 1,
+        RigDerivedApproximation = 2,
+        ManualEdit = 3,
+        AnatomicalLandmarks = 4,
+        CalibratedMovement = 5
+    }
+
+    /// <summary>
+    /// Optional per-side axis calibration. Body-frame axes use the pelvis body
+    /// convention; local axes are expressed in the elbow or wrist Transform
+    /// frame named by the field. Existing rigs without this calibration continue
+    /// to use geometry-derived axes, which remain explicitly approximate.
+    /// </summary>
+    [Serializable]
+    public struct UpperLimbSideAxisCalibration
+    {
+        public bool enabled;
+        public UpperLimbAxisCalibrationProvenance provenance;
+        public string calibrationId;
+        public string evidenceReference;
+        public Vector3 shoulderFlexionAxisBody;
+        public Vector3 shoulderAbductionAxisBody;
+        public Vector3 shoulderRotationAxisBody;
+        public Vector3 elbowFlexionAxisBody;
+        public Vector3 forearmLongAxisLocal;
+        public Vector3 wristFlexionAxisLocal;
+        public Vector3 wristDeviationAxisLocal;
+        public Vector3 clavicleProtractionAxisBody;
+        public Vector3 clavicleElevationAxisBody;
+        public Vector3 clavicleAxialRotationAxisBody;
+
+        public bool TryNormalize(out UpperLimbSideAxisCalibration normalized, out string error)
+        {
+            normalized = default;
+            error = null;
+            if (!enabled)
+            {
+                error = "Axis calibration is disabled.";
+                return false;
+            }
+            if (provenance == UpperLimbAxisCalibrationProvenance.Unspecified ||
+                !Enum.IsDefined(typeof(UpperLimbAxisCalibrationProvenance), provenance))
+            {
+                error = "An explicit axis calibration provenance is required.";
+                return false;
+            }
+            if (string.IsNullOrWhiteSpace(calibrationId) || string.IsNullOrWhiteSpace(evidenceReference))
+            {
+                error = "Axis calibration ID and evidence reference are required.";
+                return false;
+            }
+            if (!TryNormalizeDirection(shoulderFlexionAxisBody, out Vector3 shoulderFlexion) ||
+                !TryNormalizeDirection(shoulderAbductionAxisBody, out Vector3 shoulderAbduction) ||
+                !TryNormalizeDirection(shoulderRotationAxisBody, out Vector3 shoulderRotation) ||
+                !TryNormalizeDirection(elbowFlexionAxisBody, out Vector3 elbowFlexion) ||
+                !TryNormalizeDirection(forearmLongAxisLocal, out Vector3 forearmLong) ||
+                !TryNormalizeDirection(wristFlexionAxisLocal, out Vector3 wristFlexion) ||
+                !TryNormalizeDirection(wristDeviationAxisLocal, out Vector3 wristDeviation) ||
+                !TryNormalizeDirection(clavicleProtractionAxisBody, out Vector3 clavicleProtraction) ||
+                !TryNormalizeDirection(clavicleElevationAxisBody, out Vector3 clavicleElevation) ||
+                !TryNormalizeDirection(clavicleAxialRotationAxisBody, out Vector3 clavicleAxial))
+            {
+                error = "Every calibrated axis must be finite and have a nonzero direction.";
+                return false;
+            }
+            if (Vector3.Cross(shoulderFlexion, shoulderAbduction).sqrMagnitude < 0.0025f ||
+                Vector3.Cross(wristFlexion, wristDeviation).sqrMagnitude < 0.0025f)
+            {
+                error = "Shoulder flexion/abduction and wrist flexion/deviation axes must be distinct.";
+                return false;
+            }
+
+            normalized = new UpperLimbSideAxisCalibration
+            {
+                enabled = true,
+                provenance = provenance,
+                calibrationId = calibrationId.Trim(),
+                evidenceReference = evidenceReference.Trim(),
+                shoulderFlexionAxisBody = shoulderFlexion,
+                shoulderAbductionAxisBody = shoulderAbduction,
+                shoulderRotationAxisBody = shoulderRotation,
+                elbowFlexionAxisBody = elbowFlexion,
+                forearmLongAxisLocal = forearmLong,
+                wristFlexionAxisLocal = wristFlexion,
+                wristDeviationAxisLocal = wristDeviation,
+                clavicleProtractionAxisBody = clavicleProtraction,
+                clavicleElevationAxisBody = clavicleElevation,
+                clavicleAxialRotationAxisBody = clavicleAxial
+            };
+            return true;
+        }
+
+        public bool TryApply(ref UpperLimbArmGeometry geometry, out string error)
+        {
+            if (!TryNormalize(out UpperLimbSideAxisCalibration normalized, out error))
+                return false;
+
+            geometry.shoulderFlexionAxisBody = normalized.shoulderFlexionAxisBody;
+            geometry.shoulderAbductionAxisBody = normalized.shoulderAbductionAxisBody;
+            geometry.shoulderRotationAxisBody = normalized.shoulderRotationAxisBody;
+            geometry.elbowFlexionAxisBody = normalized.elbowFlexionAxisBody;
+            geometry.forearmLongAxisLocal = normalized.forearmLongAxisLocal;
+            geometry.wristFlexionAxisLocal = normalized.wristFlexionAxisLocal;
+            geometry.wristDeviationAxisLocal = normalized.wristDeviationAxisLocal;
+            geometry.clavicleProtractionAxisBody = normalized.clavicleProtractionAxisBody;
+            geometry.clavicleElevationAxisBody = normalized.clavicleElevationAxisBody;
+            geometry.clavicleAxialRotationAxisBody = normalized.clavicleAxialRotationAxisBody;
+            geometry.axisCalibrationProvenance = normalized.provenance;
+            geometry.axisCalibrationId = normalized.calibrationId;
+            geometry.axisCalibrationEvidenceReference = normalized.evidenceReference;
+            error = null;
+            return true;
+        }
+
+        static bool TryNormalizeDirection(Vector3 value, out Vector3 normalized)
+        {
+            normalized = default;
+            float lengthSq = value.sqrMagnitude;
+            if (!IsFinite(value) || float.IsNaN(lengthSq) || float.IsInfinity(lengthSq) || lengthSq <= 0.000001f)
+                return false;
+            normalized = value / Mathf.Sqrt(lengthSq);
+            return true;
+        }
+
+        static bool IsFinite(Vector3 value) =>
+            IsFinite(value.x) && IsFinite(value.y) && IsFinite(value.z);
+
+        static bool IsFinite(float value) =>
+            !float.IsNaN(value) && !float.IsInfinity(value);
     }
 
     /// <summary>FK output in the pelvis/body coordinate frame, with metres and Unity XYZW rotations.</summary>
@@ -552,6 +830,9 @@ namespace Neuralife.VirtualHand.UpperLimb
         public string spatialFrame;
         public string positionUnit;
         public string angleUnit;
+        // Schema 5 adds canonical radians while retaining the degree-valued v4 fields below.
+        public string canonicalAngleUnit;
+        public string legacyAngleUnit;
         // 1: 0 degrees is full extension; positive values bend the elbow.
         // 0 means a legacy trace whose zero is the captured bound-pose angle.
         public int elbowFlexionConventionVersion;
@@ -564,6 +845,14 @@ namespace Neuralife.VirtualHand.UpperLimb
         public UpperLimbInputProvenance originalProvenance;
         public string sourceId;
         public string originalSourceId;
+        public UpperLimbInputFrameStatus inputFrameStatus;
+        public bool hasSourceInputFrame;
+        public bool hasFreshSourceInput;
+        public long sourceEpoch;
+        public long sourceRevision;
+        public double sourceTimestampS;
+        public string sourceClockId;
+        public double sourceArrivalAgeS;
         // False means this side has not supplied original input metadata (for example, before its first replay sample).
         public bool hasOriginalInputMetadata;
         // Confidence is source metadata, not controller validity; consumers must ignore confidence when false.
@@ -581,6 +870,12 @@ namespace Neuralife.VirtualHand.UpperLimb
         public UpperLimbJointAngles assistanceAngles;
         public string assistanceSourceId;
         public UpperLimbJointAngles finalOutputAngles;
+        public UpperLimbJointAnglesRadians userInputAnglesRad;
+        public UpperLimbJointAnglesRadians assistanceAnglesRad;
+        public UpperLimbJointAnglesRadians finalOutputAnglesRad;
+        public UpperLimbJointAnglesRadians jointAnglesRad;
+        public UpperLimbJointAnglesRadians jointVelocityRadS;
+        public UpperLimbJointAnglesRadians jointAccelerationRadS2;
         // Compatibility alias for consumers of the original v1 motion frame.
         // New readers should use finalOutputAngles.
         public UpperLimbJointAngles jointAngles;
