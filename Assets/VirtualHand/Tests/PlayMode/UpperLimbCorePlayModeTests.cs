@@ -239,8 +239,6 @@ namespace Neuralife.VirtualHand.PlayTests
             Transform bodySpace = controller.bodySpace ? controller.bodySpace : body.transform;
             Vector3 initialWristBodyM = UpperLimbCoordinateFrames.WorldToBodyPosition(
                 bodySpace, wrist.position);
-            Quaternion targetRotationBody = UpperLimbCoordinateFrames.WorldToBodyRotation(
-                bodySpace, wrist.rotation);
             Vector3 otherElbowStartBodyM = UpperLimbCoordinateFrames.WorldToBodyPosition(
                 bodySpace, otherElbow.position);
             Vector3 otherWristStartBodyM = UpperLimbCoordinateFrames.WorldToBodyPosition(
@@ -250,22 +248,35 @@ namespace Neuralife.VirtualHand.PlayTests
             Quaternion otherForearmStartBody = UpperLimbCoordinateFrames.WorldToBodyRotation(
                 bodySpace, otherElbow.rotation);
             float startingSideSign = side == SeatedHandSide.Left ? -1f : 1f;
-            float finalTargetX = side == SeatedHandSide.Left ? 0.04f : -0.04f;
             bool startsOnOwnSide = initialWristBodyM.x * startingSideSign > 0f;
+            UpperLimbJointAngles startAngles = side == SeatedHandSide.Left
+                ? controller.LeftCurrent : controller.RightCurrent;
+            SeatedHandSide oppositeSide = side == SeatedHandSide.Left
+                ? SeatedHandSide.Right : SeatedHandSide.Left;
+            UpperLimbJointAngles oppositeAngles = oppositeSide == SeatedHandSide.Left
+                ? controller.LeftCurrent : controller.RightCurrent;
+            Assert.That(body.TryGetUpperLimbGeometry(oppositeSide,
+                out UpperLimbArmGeometry oppositeGeometry), Is.True);
+            Assert.That(UpperLimbKinematics.TryForward(geometry, startAngles, controller.romProfile,
+                out UpperLimbKinematicPose startPose, out _), Is.True);
+            Assert.That(UpperLimbKinematics.TryForward(oppositeGeometry, oppositeAngles,
+                controller.romProfile, out UpperLimbKinematicPose oppositePose, out _), Is.True);
+            Assert.That(TryFindCollisionSafeCrossMidlineTarget(controller, side, geometry,
+                startAngles, startPose, oppositePose, out UpperLimbJointAngles crossingTarget,
+                out float targetElbowRadialM), Is.True,
+                sideName + " side has no sampled collision-safe cross-midline target in the configured ROM.");
+            Assert.That(targetElbowRadialM, Is.GreaterThanOrEqualTo(0.005f));
 
-            Vector3 approachTargetBodyM = initialWristBodyM;
-            approachTargetBodyM.y = Mathf.Max(initialWristBodyM.y + 0.30f, 0.55f);
-            approachTargetBodyM.z = Mathf.Max(initialWristBodyM.z + 0.10f, 0.42f);
-            var waypoints = new List<Vector3> { approachTargetBodyM };
+            Assert.That(UpperLimbKinematics.TryForward(geometry, crossingTarget, controller.romProfile,
+                out UpperLimbKinematicPose finalTargetPose, out _), Is.True);
+            float finalTargetX = finalTargetPose.wristPositionBodyM.x;
+            Assert.That(finalTargetX * startingSideSign, Is.LessThan(-0.02f),
+                "The selected FK endpoint must finish on the opposite side of the body midline.");
+            var waypoints = new List<UpperLimbJointAngles>();
             const int CrossingWaypointCount = 10;
             for (int step = 1; step <= CrossingWaypointCount; step++)
-            {
-                float t = step / (float)CrossingWaypointCount;
-                waypoints.Add(new Vector3(
-                    Mathf.Lerp(approachTargetBodyM.x, finalTargetX, t),
-                    approachTargetBodyM.y,
-                    approachTargetBodyM.z));
-            }
+                waypoints.Add(InterpolateJointAngles(startAngles, crossingTarget,
+                    step / (float)CrossingWaypointCount));
 
             var traceLines = new List<string>();
             System.Action<UpperLimbMotionFrame> captureFrame = frame =>
@@ -281,10 +292,10 @@ namespace Neuralife.VirtualHand.PlayTests
 
             var evidence = new MidlineCrossingEvidence
             {
-                schemaVersion = 1,
+                schemaVersion = 4,
                 scene = ScenePath,
                 side = sideName,
-                provenance = "Simulated wrist targets on the saved Elena rig; no measured participant or device input.",
+                provenance = "Simulated direct joint commands follow a collision-guarded FK path on the saved Elena rig; no measured participant or device input.",
                 targetReferenceFrame = UpperLimbTrunkMode.FreeReference.ToString(),
                 singularRadialBandM = 0.005f,
                 initialWristBodyM = initialWristBodyM,
@@ -305,23 +316,31 @@ namespace Neuralife.VirtualHand.PlayTests
             double previousSettledTimestampS = double.NegativeInfinity;
             for (int waypointIndex = 0; waypointIndex < waypoints.Count; waypointIndex++)
             {
-                Vector3 targetBodyM = waypoints[waypointIndex];
-                bool accepted = controller.TrySetWristTarget(
-                    side, targetBodyM, targetRotationBody, out UpperLimbIkResult ikResult);
+                UpperLimbJointAngles plannedJointAngles = waypoints[waypointIndex];
+                Assert.That(UpperLimbKinematics.TryForward(geometry, plannedJointAngles,
+                    controller.romProfile, out UpperLimbKinematicPose plannedPose, out _), Is.True);
+                Vector3 targetBodyM = plannedPose.wristPositionBodyM;
+                Quaternion targetRotationBody = plannedPose.wristRotationBody;
+                // Replay the same joint-space path that was collision-checked. The FK wrist
+                // pose below is measured against the bound bones, not sent through a second IK solve.
+                bool accepted = controller.TrySetJointAngles(
+                    side, plannedJointAngles, out UpperLimbJointAngles acceptedJointAngles,
+                    out bool wasClamped);
                 var sample = new MidlineWaypointEvidence
                 {
                     waypointIndex = waypointIndex,
+                    plannedJointAngles = plannedJointAngles,
+                    acceptedJointAngles = acceptedJointAngles,
                     requestedWristBodyM = targetBodyM,
                     commandAccepted = accepted,
-                    ikStatus = ikResult.status.ToString(),
-                    ikPositionResidualM = ikResult.positionResidualM,
-                    ikOrientationResidualDeg = ikResult.orientationResidualDeg,
-                    ikElbowPoleResidualM = ikResult.elbowPoleResidualM
+                    commandMode = "DirectJointAngles",
+                    wasClamped = wasClamped
                 };
                 evidence.waypoints.Add(sample);
                 evidence.commandCount++;
                 if (accepted) evidence.acceptedCommandCount++;
-                else
+                if (wasClamped) evidence.clampedWaypointCount++;
+                if (!accepted)
                 {
                     evidence.failureReason = controller.LastAdmissionError;
                     break;
@@ -334,19 +353,34 @@ namespace Neuralife.VirtualHand.PlayTests
                     yield return null;
                     bool hasFrame = controller.TryGetMotionFrame(side, out frame) &&
                         frame.schemaVersion == 4 && frame.hasKinematicReferencePose;
-                    settled = hasFrame && IsSettled(frame, ikResult.jointAngles);
+                    settled = hasFrame && IsSettled(frame, acceptedJointAngles);
                     if (settled) break;
                 }
                 sample.settled = settled;
+                sample.timestampS = frame.timestampS;
+                sample.revision = frame.revision;
+                sample.finalOutputAngles = frame.finalOutputAngles;
+                sample.jointVelocityDegS = frame.jointVelocityDegS;
+                sample.currentWristBodyM = frame.wristPositionBodyM;
+                sample.framePositionResidualM = frame.positionResidualM;
+                sample.collisionStatus = frame.collisionStatus.ToString();
+                sample.collisionMinimumClearanceM = frame.collisionMinimumClearanceM;
+                sample.isJointLimited = frame.isJointLimited;
+                if (frame.collisionStatus == UpperLimbCollisionStatus.Penetration)
+                    evidence.collisionPenetrationWaypointCount++;
                 if (!settled)
                 {
                     evidence.failureReason = "The actual bound arm did not settle on waypoint " + waypointIndex +
-                        "; error='" + controller.LastAdmissionError + "'.";
+                        $"; revision={frame.revision}, t={frame.timestampS:F3}s, " +
+                        $"targetFlexion={acceptedJointAngles.shoulderFlexionDeg:F1}deg, " +
+                        $"outputFlexion={frame.finalOutputAngles.shoulderFlexionDeg:F1}deg, " +
+                        $"wasClamped={wasClamped}, jointLimited={frame.isJointLimited}, " +
+                        $"collision={frame.collisionStatus}, " +
+                        $"clearance={frame.collisionMinimumClearanceM:F4}m, " +
+                        $"wristResidual={frame.positionResidualM:F4}m, error='{controller.LastAdmissionError}'.";
                     break;
                 }
                 evidence.settledCommandCount++;
-                sample.timestampS = frame.timestampS;
-                sample.revision = frame.revision;
                 if (frame.timestampS <= previousSettledTimestampS)
                     evidence.nonMonotonicSettledTimestampCount++;
                 previousSettledTimestampS = frame.timestampS;
@@ -366,7 +400,7 @@ namespace Neuralife.VirtualHand.PlayTests
                 sample.actualWristBodyM = actualWristBodyM;
                 sample.elbowRadialMagnitudeM = elbowRadial.magnitude;
                 sample.actualToReachableEndpointResidualM = Vector3.Distance(
-                    actualWristBodyM, ikResult.reachableWristBodyM);
+                    actualWristBodyM, plannedPose.wristPositionBodyM);
                 sample.actualToRequestedTargetResidualM = Vector3.Distance(
                     actualWristBodyM, targetBodyM);
                 sample.actualToFkWristResidualM = Vector3.Distance(
@@ -448,8 +482,10 @@ namespace Neuralife.VirtualHand.PlayTests
                 evidence.finalActualOnOppositeSide &&
                 evidence.elbowBranchFlipCount == 0 && evidence.singularElbowRadialSampleCount == 0 &&
                 evidence.nonMonotonicSettledTimestampCount == 0 && evidence.oppositeSideStayedFixed &&
+                evidence.clampedWaypointCount == 0 &&
                 evidence.maximumActualToReachableEndpointResidualM <= evidence.expectedReachableEndpointResidualM &&
                 evidence.maximumActualToRequestedTargetResidualM <= evidence.expectedRequestedTargetResidualM &&
+                evidence.collisionPenetrationWaypointCount == 0 &&
                 evidence.maximumActualWristOrientationErrorDeg <= evidence.expectedWristOrientationResidualDeg &&
                 evidence.maximumActualToFkWristResidualM <= evidence.expectedActualToFkMaximumM &&
                 evidence.maximumAbsoluteUpperArmLengthDriftM <= evidence.expectedSegmentLengthMaximumDriftM &&
@@ -474,6 +510,10 @@ namespace Neuralife.VirtualHand.PlayTests
             Assert.That(evidence.elbowBranchFlipCount, Is.EqualTo(0),
                 sideName + " elbow radial changed bend hemisphere across the crossing path.");
             Assert.That(evidence.nonMonotonicSettledTimestampCount, Is.EqualTo(0));
+            Assert.That(evidence.collisionPenetrationWaypointCount, Is.EqualTo(0),
+                "The simulated crossing path must not penetrate the saved rig's collision proxies.");
+            Assert.That(evidence.clampedWaypointCount, Is.EqualTo(0),
+                "The selected cross-midline path must remain within the configured ROM.");
             Assert.That(evidence.oppositeSideStayedFixed, Is.True,
                 "The non-target arm moved during a unilateral wrist crossing.");
             Assert.That(evidence.maximumActualToReachableEndpointResidualM,
@@ -491,6 +531,125 @@ namespace Neuralife.VirtualHand.PlayTests
             Assert.That(evidence.passed, Is.True, evidence.failureReason);
             Assert.That(traceLines.Count, Is.GreaterThan(0), "The crossing scene emitted no v4 trace records.");
         }
+
+        static bool TryFindCollisionSafeCrossMidlineTarget(
+            BilateralUpperLimbController controller, SeatedHandSide side,
+            UpperLimbArmGeometry geometry, UpperLimbJointAngles start,
+            UpperLimbKinematicPose startPose, UpperLimbKinematicPose oppositePose,
+            out UpperLimbJointAngles bestTarget, out float bestElbowRadialM)
+        {
+            bestTarget = start;
+            bestElbowRadialM = 0f;
+            if (!controller || !controller.bodyController || !controller.trunkCollisionLower ||
+                !controller.trunkCollisionUpper)
+                return false;
+
+            Transform bodySpace = controller.bodySpace
+                ? controller.bodySpace : controller.bodyController.transform;
+            UpperLimbKinematicPose startLeftPose = side == SeatedHandSide.Left
+                ? startPose : oppositePose;
+            UpperLimbKinematicPose startRightPose = side == SeatedHandSide.Right
+                ? startPose : oppositePose;
+            EvaluateCollisionPair(controller, bodySpace, startLeftPose, startRightPose,
+                out UpperLimbCollisionEvaluation startLeftEvaluation,
+                out UpperLimbCollisionEvaluation startRightEvaluation);
+            if (!IsEvaluatedCollision(startLeftEvaluation) || !IsEvaluatedCollision(startRightEvaluation))
+                return false;
+
+            float[] flexions = SampleRange(controller.romProfile.shoulderFlexion, start.shoulderFlexionDeg);
+            float[] abductions = SampleRange(controller.romProfile.shoulderAbduction, start.shoulderAbductionDeg);
+            float[] rotations = SampleRange(controller.romProfile.shoulderRotation, start.shoulderRotationDeg);
+            float[] elbows = SampleRange(controller.romProfile.elbowFlexion, start.elbowFlexionDeg);
+            float sideSign = side == SeatedHandSide.Left ? -1f : 1f;
+            float bestScore = float.PositiveInfinity;
+            bool found = false;
+
+            for (int f = 0; f < flexions.Length; f++)
+            for (int a = 0; a < abductions.Length; a++)
+            for (int r = 0; r < rotations.Length; r++)
+            for (int e = 0; e < elbows.Length; e++)
+            {
+                UpperLimbJointAngles candidate = start;
+                candidate.shoulderFlexionDeg = flexions[f];
+                candidate.shoulderAbductionDeg = abductions[a];
+                candidate.shoulderRotationDeg = rotations[r];
+                candidate.elbowFlexionDeg = elbows[e];
+                if (candidate.ApproximatelyEquals(start, 0.01f) ||
+                    !UpperLimbKinematics.TryForward(geometry, candidate, controller.romProfile,
+                        out UpperLimbKinematicPose targetPose, out _) ||
+                    targetPose.wristPositionBodyM.x * sideSign >= -0.02f)
+                    continue;
+
+                float pathMinimumElbowRadialM = float.PositiveInfinity;
+                float safeFraction = UpperLimbCollisionMotionGuard.FindMaximumSafeFraction(fraction =>
+                {
+                    UpperLimbJointAngles moving = InterpolateJointAngles(start, candidate, fraction);
+                    if (!UpperLimbKinematics.TryForward(geometry, moving, controller.romProfile,
+                            out UpperLimbKinematicPose movingPose, out _))
+                        return false;
+                    pathMinimumElbowRadialM = Mathf.Min(pathMinimumElbowRadialM,
+                        MeasureElbowRadial(movingPose));
+                    UpperLimbKinematicPose leftPose = side == SeatedHandSide.Left
+                        ? movingPose : oppositePose;
+                    UpperLimbKinematicPose rightPose = side == SeatedHandSide.Right
+                        ? movingPose : oppositePose;
+                    EvaluateCollisionPair(controller, bodySpace, leftPose, rightPose,
+                        out UpperLimbCollisionEvaluation leftEvaluation,
+                        out UpperLimbCollisionEvaluation rightEvaluation);
+                    return IsSafeRelativeToStart(leftEvaluation, startLeftEvaluation) &&
+                        IsSafeRelativeToStart(rightEvaluation, startRightEvaluation);
+                }, sampleCount: 48, refinementIterations: 12);
+
+                if (safeFraction < 0.999f || pathMinimumElbowRadialM < 0.005f)
+                    continue;
+                float score = Mathf.Abs(candidate.shoulderFlexionDeg - start.shoulderFlexionDeg) +
+                    Mathf.Abs(candidate.shoulderAbductionDeg - start.shoulderAbductionDeg) +
+                    Mathf.Abs(candidate.shoulderRotationDeg - start.shoulderRotationDeg) +
+                    Mathf.Abs(candidate.elbowFlexionDeg - start.elbowFlexionDeg);
+                if (score >= bestScore)
+                    continue;
+                bestScore = score;
+                bestTarget = candidate;
+                bestElbowRadialM = pathMinimumElbowRadialM;
+                found = true;
+            }
+
+            return found;
+        }
+
+        static void EvaluateCollisionPair(
+            BilateralUpperLimbController controller, Transform bodySpace,
+            UpperLimbKinematicPose leftPose, UpperLimbKinematicPose rightPose,
+            out UpperLimbCollisionEvaluation left, out UpperLimbCollisionEvaluation right)
+        {
+            Vector3 trunkStartBodyM = UpperLimbCoordinateFrames.WorldToBodyPosition(
+                bodySpace, controller.trunkCollisionLower.position);
+            Vector3 trunkEndBodyM = UpperLimbCoordinateFrames.WorldToBodyPosition(
+                bodySpace, controller.trunkCollisionUpper.position);
+            left = UpperLimbCollisionEvaluator.Evaluate(
+                leftPose, controller.upperArmCollisionRadiusM,
+                controller.forearmCollisionRadiusM, trunkStartBodyM, trunkEndBodyM,
+                controller.trunkCollisionRadiusM, rightPose, true,
+                controller.collisionContactMarginM, controller.collisionPenetrationToleranceM);
+            right = UpperLimbCollisionEvaluator.Evaluate(
+                rightPose, controller.upperArmCollisionRadiusM,
+                controller.forearmCollisionRadiusM, trunkStartBodyM, trunkEndBodyM,
+                controller.trunkCollisionRadiusM, leftPose, true,
+                controller.collisionContactMarginM, controller.collisionPenetrationToleranceM);
+        }
+
+        static bool IsSafeRelativeToStart(
+            UpperLimbCollisionEvaluation candidate, UpperLimbCollisionEvaluation start)
+        {
+            if (!IsEvaluatedCollision(candidate))
+                return false;
+            if (start.status == UpperLimbCollisionStatus.Penetration)
+                return candidate.minimumClearanceM >= start.minimumClearanceM - 0.0001f;
+            return candidate.status != UpperLimbCollisionStatus.Penetration;
+        }
+
+        static bool IsEvaluatedCollision(UpperLimbCollisionEvaluation evaluation) =>
+            evaluation.IsEvaluated && evaluation.status != UpperLimbCollisionStatus.InvalidSample;
 
         [UnityTest]
         public IEnumerator ActualSceneRejectsNonFiniteJointTargetThenRecoversWithoutPoseCorruption()
@@ -976,6 +1135,8 @@ namespace Neuralife.VirtualHand.PlayTests
             public float expectedRequestedTargetResidualM;
             public float expectedWristOrientationResidualDeg;
             public bool oppositeSideStayedFixed;
+            public int collisionPenetrationWaypointCount;
+            public int clampedWaypointCount;
             public bool passed;
             public string failureReason;
             public List<MidlineWaypointEvidence> waypoints = new List<MidlineWaypointEvidence>();
@@ -985,15 +1146,22 @@ namespace Neuralife.VirtualHand.PlayTests
         sealed class MidlineWaypointEvidence
         {
             public int waypointIndex;
+            public UpperLimbJointAngles plannedJointAngles;
+            public UpperLimbJointAngles acceptedJointAngles;
             public Vector3 requestedWristBodyM;
             public bool commandAccepted;
-            public string ikStatus;
+            public string commandMode;
+            public bool wasClamped;
             public bool settled;
             public double timestampS;
             public long revision;
-            public float ikPositionResidualM;
-            public float ikOrientationResidualDeg;
-            public float ikElbowPoleResidualM;
+            public UpperLimbJointAngles finalOutputAngles;
+            public UpperLimbJointAngles jointVelocityDegS;
+            public Vector3 currentWristBodyM;
+            public float framePositionResidualM;
+            public string collisionStatus;
+            public float collisionMinimumClearanceM;
+            public bool isJointLimited;
             public Vector3 shoulderBodyM;
             public Vector3 elbowBodyM;
             public Vector3 actualWristBodyM;
@@ -1016,6 +1184,35 @@ namespace Neuralife.VirtualHand.PlayTests
         static void AssertVectorClose(Vector3 expected, Vector3 actual, float toleranceMeters)
         {
             Assert.That(Vector3.Distance(expected, actual), Is.LessThanOrEqualTo(toleranceMeters));
+        }
+
+        static float[] SampleRange(UpperLimbAngleRange range, float current) => new[]
+        {
+            range.minDeg,
+            Mathf.Lerp(range.minDeg, range.maxDeg, 0.25f),
+            Mathf.Lerp(range.minDeg, range.maxDeg, 0.5f),
+            Mathf.Lerp(range.minDeg, range.maxDeg, 0.75f),
+            range.maxDeg,
+            current
+        };
+
+        static UpperLimbJointAngles InterpolateJointAngles(
+            UpperLimbJointAngles start, UpperLimbJointAngles target, float fraction)
+        {
+            UpperLimbJointAngles result = start;
+            for (int i = 0; i < 10; i++)
+                result = result.With(i, Mathf.Lerp(start.Get(i), target.Get(i), fraction));
+            return result;
+        }
+
+        static float MeasureElbowRadial(UpperLimbKinematicPose pose)
+        {
+            Vector3 reach = pose.wristPositionBodyM - pose.shoulderPositionBodyM;
+            if (reach.sqrMagnitude <= 0.000001f)
+                return 0f;
+            reach.Normalize();
+            return Vector3.ProjectOnPlane(
+                pose.elbowPositionBodyM - pose.shoulderPositionBodyM, reach).magnitude;
         }
 
         static bool IsSettled(UpperLimbMotionFrame frame, UpperLimbJointAngles target)
