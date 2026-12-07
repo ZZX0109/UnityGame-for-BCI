@@ -178,7 +178,31 @@ namespace Neuralife.VirtualHand.PlayTests
             Assert.That(evidence.right.overlayWristLandmarkRotationDriftDeg,
                 Is.LessThan(RotationToleranceDegrees));
 
-            evidence.fullCompositionScreenshotPath = CaptureRuntimeScreenshot("full-composition-prepared.png");
+            Renderer[] leftEmbeddedRenderers = leftEmbedded.GetComponentsInChildren<Renderer>(true);
+            Renderer[] rightEmbeddedRenderers = rightEmbedded.GetComponentsInChildren<Renderer>(true);
+            var embeddedRenderers = new Renderer[leftEmbeddedRenderers.Length + rightEmbeddedRenderers.Length];
+            Array.Copy(leftEmbeddedRenderers, 0, embeddedRenderers, 0, leftEmbeddedRenderers.Length);
+            Array.Copy(rightEmbeddedRenderers, 0, embeddedRenderers, leftEmbeddedRenderers.Length,
+                rightEmbeddedRenderers.Length);
+            bool[] embeddedEnabled = SaveAndHide(embeddedRenderers);
+            try
+            {
+                evidence.embeddedHandsHiddenForFullComposition = CountEnabledRenderers(embeddedRenderers) == 0;
+                evidence.overlayHandsVisibleForFullComposition =
+                    CountEnabledRenderers(leftOverlayVisual.GetComponentsInChildren<Renderer>(true)) +
+                    CountEnabledRenderers(rightOverlayVisual.GetComponentsInChildren<Renderer>(true)) > 0;
+                Assert.IsTrue(evidence.embeddedHandsHiddenForFullComposition,
+                    "The production overlay-authority composition must hide embedded body hands.");
+                Assert.IsTrue(evidence.overlayHandsVisibleForFullComposition,
+                    "The production overlay-authority composition must keep tracked overlay hands visible.");
+                evidence.fullCompositionScreenshotPath =
+                    CaptureRuntimeScreenshot("full-composition-overlay-authority-prepared.png");
+            }
+            finally
+            {
+                RestoreEnabled(embeddedRenderers, embeddedEnabled);
+            }
+
             Renderer[] leftOverlayRenderers = leftOverlayVisual.GetComponentsInChildren<Renderer>(true);
             Renderer[] rightOverlayRenderers = rightOverlayVisual.GetComponentsInChildren<Renderer>(true);
             bool[] leftEnabled = SaveAndHide(leftOverlayRenderers);
@@ -356,6 +380,15 @@ namespace Neuralife.VirtualHand.PlayTests
                 if (renderers[i]) renderers[i].enabled = enabled[i];
         }
 
+        static int CountEnabledRenderers(Renderer[] renderers)
+        {
+            int count = 0;
+            for (int i = 0; i < renderers.Length; i++)
+                if (renderers[i] && renderers[i].enabled)
+                    count++;
+            return count;
+        }
+
         static Transform FindNamed(Transform root, string name)
         {
             foreach (Transform item in root.GetComponentsInChildren<Transform>(true))
@@ -427,6 +460,8 @@ namespace Neuralife.VirtualHand.PlayTests
         public int embeddedRightRendererCount;
         public int overlayLeftRendererCount;
         public int overlayRightRendererCount;
+        public bool embeddedHandsHiddenForFullComposition;
+        public bool overlayHandsVisibleForFullComposition;
         public R67WristSideEvidence left;
         public R67WristSideEvidence right;
         public string fullCompositionScreenshotPath;
