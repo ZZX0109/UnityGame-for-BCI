@@ -39,6 +39,12 @@
 
 R20 不包含 StreetTrackedHands、FingertipIkPoseProvider 或 AnatomicalWristMotionMapper。
 
+### 实际 GLB 权重核对（2026-12-08）
+
+对生产基线的 `ElenaHand_R.glb` 做了独立只读解析：Git blob `0847a240524bf97e11ae9ff532d6109817229413`，文件 SHA256 `3eb51d0b612fb4b5f3b63c9e32ac145be191abcfd38ca7d3c5cf4fe0a7ee2d58`。该 blob 与 H01 审查工作树相同，网格源、69 个 skin joints、单 primitive、16,330 个顶点。`hand.R.001_011`（slot 14）没有正权重顶点；`hand.R_02`（slot 2）有 3,154 个，`pulse.R_01`（slot 1）有 2,619 个，后两者在 2,619 个顶点上均有正权重。
+
+这修正了仅看骨名映射会漏掉的权重事实：生产 Retargeter 的 Palm 名称表指向 `hand.R.001_011`，而这个 GLB joint 没有直接蒙皮权重。H01 候选也用 `hand.R.001*` 作为 seam 掩码的 palm 槽，故在源 GLB `JOINTS_0/WEIGHTS_0` 中，其 seam 掩码为 0；`seamMax: 0` 不能证明非空 seam 区域通过。该审计只测源 GLB accessor，没有确认 Unity 导入后的骨骼槽顺序或 `BakeMesh` 结果，不能据此断言运行时控制无效。可复算脚本和 JSON 在 [H01 审查分支](https://github.com/ZZX0109/UnityGame-for-BCI/tree/codex/review-h01-103-source-freeze-20261208/evidence/reviews)。管理分支最新检查点 `BCI-Game/codex/virtual-hand@4c6fedf24f2ae63f7b945bc4e386ed579092ac22` 仍将 H01 标为 `REVIEW_PENDING`；最新记录的 Unity 周期授权于 2026-12-03 10:51:17 +08 结束且不自动续期，本轮没有运行 Unity。
+
 ## 追踪参考与控制链
 
 50a69610 中相关文件的 Blob SHA：
