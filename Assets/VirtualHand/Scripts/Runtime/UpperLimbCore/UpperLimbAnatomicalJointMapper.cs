@@ -22,17 +22,19 @@ namespace Neuralife.VirtualHand.UpperLimb
     }
 
     /// <summary>
-    /// Per-side neutral calibration that decomposes humerus and forearm segment
-    /// frame changes into elbow flexion about the humerus Z axis and axial forearm
-    /// rotation about the forearm Y axis. It intentionally does not infer shoulder
-    /// or wrist channels from these two segment frames.
+    /// Per-side neutral calibration that tracks humerus segment motion with the
+    /// stable ISB option-1 frame, then decomposes elbow flexion around the neutral
+    /// option-2 humerus Z axis and forearm axial rotation around forearm Y. Option 2
+    /// is retained as a hinge reference; its pose-dependent frame delta is not used
+    /// as humerus motion. This version does not infer shoulder or wrist channels.
     /// </summary>
     [Serializable]
     public struct UpperLimbAnatomicalElbowCalibration
     {
         public int schemaVersion;
         public SeatedHandSide side;
-        public UpperLimbAnatomicalSegmentFrame neutralHumerusFrame;
+        public UpperLimbAnatomicalSegmentFrame neutralHumerusOption1Frame;
+        public UpperLimbAnatomicalSegmentFrame neutralHumerusOption2Frame;
         public UpperLimbAnatomicalSegmentFrame neutralForearmFrame;
         public UpperLimbJointAngles neutralJointAngles;
         public UpperLimbAxisCalibrationProvenance provenance;
@@ -45,7 +47,7 @@ namespace Neuralife.VirtualHand.UpperLimb
 
         public bool IsValid => schemaVersion == 1 &&
             (side == SeatedHandSide.Left || side == SeatedHandSide.Right) &&
-            neutralHumerusFrame.IsValid && neutralForearmFrame.IsValid &&
+            neutralHumerusOption1Frame.IsValid && neutralHumerusOption2Frame.IsValid && neutralForearmFrame.IsValid &&
             neutralJointAngles.IsFinite &&
             (provenance == UpperLimbAxisCalibrationProvenance.AnatomicalLandmarks ||
              provenance == UpperLimbAxisCalibrationProvenance.ManualEdit) &&
@@ -71,7 +73,8 @@ namespace Neuralife.VirtualHand.UpperLimb
             {
                 schemaVersion = 1,
                 side = neutralFrames.side,
-                neutralHumerusFrame = neutralFrames.humerus,
+                neutralHumerusOption1Frame = neutralFrames.humerusOption1,
+                neutralHumerusOption2Frame = neutralFrames.humerus,
                 neutralForearmFrame = neutralFrames.forearm,
                 neutralJointAngles = neutralJointAngles,
                 provenance = neutralFrames.provenance,
@@ -117,14 +120,17 @@ namespace Neuralife.VirtualHand.UpperLimb
                 return false;
             }
 
-            if (!currentFrames.humerus.TryGetDeltaFrom(
-                    neutralHumerusFrame, out Quaternion humerusDeltaBody, out error))
+            // Option 2 supplies the calibrated hinge axis below, but its Z axis is
+            // intentionally pose-dependent. Use stable option 1 to track the
+            // humerus segment so forearm rotation cannot masquerade as shoulder motion.
+            if (!currentFrames.humerusOption1.TryGetDeltaFrom(
+                    neutralHumerusOption1Frame, out Quaternion humerusDeltaBody, out error))
                 return false;
             if (!currentFrames.forearm.TryGetDeltaFrom(
                     neutralForearmFrame, out Quaternion forearmDeltaBody, out error))
                 return false;
 
-            Vector3 elbowFlexionAxisBody = neutralHumerusFrame.axisZBody.normalized;
+            Vector3 elbowFlexionAxisBody = neutralHumerusOption2Frame.axisZBody.normalized;
             Vector3 neutralForearmLongAxisBody = neutralForearmFrame.axisYBody.normalized;
             Vector3 currentForearmLongInNeutralBody =
                 (Quaternion.Inverse(humerusDeltaBody) * currentFrames.forearm.axisYBody).normalized;

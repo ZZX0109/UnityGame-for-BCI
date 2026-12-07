@@ -34,6 +34,7 @@ namespace Neuralife.VirtualHand.Tests
             AssertFrameAxes(frames.thorax);
             AssertFrameAxes(frames.clavicle);
             AssertFrameAxes(frames.scapula);
+            AssertFrameAxes(frames.humerusOption1);
             AssertFrameAxes(frames.humerus);
             AssertFrameAxes(frames.forearm);
             Assert.AreEqual(UpperLimbFrameHandedness.LeftHanded, frames.thorax.handedness);
@@ -57,6 +58,7 @@ namespace Neuralife.VirtualHand.Tests
             AssertMirrored(rightFrames.thorax, leftFrames.thorax);
             AssertMirrored(rightFrames.clavicle, leftFrames.clavicle);
             AssertMirrored(rightFrames.scapula, leftFrames.scapula);
+            AssertMirrored(rightFrames.humerusOption1, leftFrames.humerusOption1);
             AssertMirrored(rightFrames.humerus, leftFrames.humerus);
             AssertMirrored(rightFrames.forearm, leftFrames.forearm);
             Assert.AreEqual(rightFrames.humerusForearmReferenceAngleDeg,
@@ -84,8 +86,55 @@ namespace Neuralife.VirtualHand.Tests
                 AssertFrameDelta(Quaternion.identity, movedFrames.thorax, neutralFrames.thorax);
                 AssertFrameDelta(expected, movedFrames.clavicle, neutralFrames.clavicle);
                 AssertFrameDelta(expected, movedFrames.scapula, neutralFrames.scapula);
+                AssertFrameDelta(expected, movedFrames.humerusOption1, neutralFrames.humerusOption1);
                 AssertFrameDelta(expected, movedFrames.humerus, neutralFrames.humerus);
                 AssertFrameDelta(expected, movedFrames.forearm, neutralFrames.forearm);
+            }
+        }
+
+        [Test]
+        public void HumerusOption1IsStableWhenOption2ChangesWithForearmPose()
+        {
+            const float forearmReorientationDeg = 40f;
+            foreach (SeatedHandSide side in new[] { SeatedHandSide.Left, SeatedHandSide.Right })
+            {
+                UpperLimbAnatomicalLandmarkSet neutral = CreateFixture(
+                    side, Quaternion.identity, Vector3.zero);
+                UpperLimbAnatomicalLandmarkSet forearmMoved = CreateForearmReorientedFixture(
+                    side, forearmReorientationDeg);
+
+                Assert.IsTrue(UpperLimbAnatomicalFrameBuilder.TryBuild(
+                    neutral, out UpperLimbAnatomicalFrameSet neutralFrames, out string neutralError), neutralError);
+                Assert.IsTrue(UpperLimbAnatomicalFrameBuilder.TryBuild(
+                    forearmMoved, out UpperLimbAnatomicalFrameSet movedFrames, out string movedError), movedError);
+                AssertFrameDelta(Quaternion.identity,
+                    movedFrames.humerusOption1, neutralFrames.humerusOption1);
+                Assert.IsTrue(movedFrames.humerus.TryGetDeltaFrom(
+                    neutralFrames.humerus, out Quaternion option2Delta, out string option2Error), option2Error);
+                Assert.That(Quaternion.Angle(Quaternion.identity, option2Delta),
+                    Is.GreaterThan(forearmReorientationDeg * 0.5f),
+                    "Humerus option 2 is intentionally pose-dependent and cannot serve as the moving shoulder segment frame.");
+            }
+        }
+
+        [Test]
+        public void ElbowMapperDoesNotTreatOption2ForearmDependenceAsHumerusMotion()
+        {
+            foreach (SeatedHandSide side in new[] { SeatedHandSide.Left, SeatedHandSide.Right })
+            {
+                Assert.IsTrue(UpperLimbAnatomicalFrameBuilder.TryBuild(
+                    CreateFixture(side, Quaternion.identity, Vector3.zero),
+                    out UpperLimbAnatomicalFrameSet neutralFrames, out string neutralError), neutralError);
+                Assert.IsTrue(UpperLimbAnatomicalFrameBuilder.TryBuild(
+                    CreateForearmReorientedFixture(side, 40f),
+                    out UpperLimbAnatomicalFrameSet currentFrames, out string currentError), currentError);
+                Assert.IsTrue(UpperLimbAnatomicalElbowCalibration.TryCreate(
+                    neutralFrames, default, out UpperLimbAnatomicalElbowCalibration calibration,
+                    out string calibrationError), calibrationError);
+                Assert.IsTrue(calibration.TryMap(currentFrames,
+                    out UpperLimbAnatomicalElbowMapResult mapped, out string mapError), mapError);
+                Assert.That(mapped.commonHumerusRotationDeg, Is.LessThan(0.1f),
+                    "The stable option-1 frame must report no humerus segment rotation when only forearm landmarks move.");
             }
         }
 
@@ -333,6 +382,7 @@ namespace Neuralife.VirtualHand.Tests
                 thorax = neutralFrames.thorax,
                 clavicle = neutralFrames.clavicle,
                 scapula = neutralFrames.scapula,
+                humerusOption1 = RotateFrame(neutralFrames.humerusOption1, commonHumerusRotation),
                 humerus = RotateFrame(neutralFrames.humerus, commonHumerusRotation),
                 forearm = RotateFrame(neutralFrames.forearm, forearmMotion)
             };
@@ -403,6 +453,26 @@ namespace Neuralife.VirtualHand.Tests
                 sourceToBodyRotation = sourceToBody,
                 landmarks = observations
             };
+        }
+
+        static UpperLimbAnatomicalLandmarkSet CreateForearmReorientedFixture(
+            SeatedHandSide side, float reorientationDeg)
+        {
+            UpperLimbAnatomicalLandmarkSet landmarks = CreateFixture(
+                side, Quaternion.identity, Vector3.zero);
+            Vector3 elbowCenter = (GetPosition(landmarks, UpperLimbAnatomicalLandmarkId.EL) +
+                GetPosition(landmarks, UpperLimbAnatomicalLandmarkId.EM)) * 0.5f;
+            Vector3 humerusLongAxis =
+                (GetPosition(landmarks, UpperLimbAnatomicalLandmarkId.GH) - elbowCenter).normalized;
+            Quaternion forearmReorientation = Quaternion.AngleAxis(reorientationDeg, humerusLongAxis);
+            foreach (UpperLimbAnatomicalLandmarkId wristLandmark in new[]
+                     { UpperLimbAnatomicalLandmarkId.RS, UpperLimbAnatomicalLandmarkId.US })
+            {
+                Vector3 wristLandmarkPosition = GetPosition(landmarks, wristLandmark);
+                SetPosition(landmarks, wristLandmark,
+                    elbowCenter + forearmReorientation * (wristLandmarkPosition - elbowCenter));
+            }
+            return landmarks;
         }
 
         static void SetPosition(UpperLimbAnatomicalLandmarkSet landmarks,

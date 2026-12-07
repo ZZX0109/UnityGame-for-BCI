@@ -297,7 +297,7 @@ namespace Neuralife.VirtualHand.UpperLimb
     [Serializable]
     public sealed class UpperLimbAnatomicalFrameSet
     {
-        public int schemaVersion = 1;
+        public int schemaVersion = 2;
         public SeatedHandSide side;
         public string calibrationId;
         public string sourceId;
@@ -310,10 +310,11 @@ namespace Neuralife.VirtualHand.UpperLimb
         public UpperLimbAnatomicalSegmentFrame thorax;
         public UpperLimbAnatomicalSegmentFrame clavicle;
         public UpperLimbAnatomicalSegmentFrame scapula;
+        public UpperLimbAnatomicalSegmentFrame humerusOption1;
         public UpperLimbAnatomicalSegmentFrame humerus;
         public UpperLimbAnatomicalSegmentFrame forearm;
 
-        public bool IsValid => schemaVersion == 1 &&
+        public bool IsValid => schemaVersion == 2 &&
             (side == SeatedHandSide.Left || side == SeatedHandSide.Right) &&
             !string.IsNullOrWhiteSpace(calibrationId) && !string.IsNullOrWhiteSpace(sourceId) &&
             !string.IsNullOrWhiteSpace(sourceFrameId) && !string.IsNullOrWhiteSpace(calibrationPoseId) &&
@@ -322,7 +323,7 @@ namespace Neuralife.VirtualHand.UpperLimb
              provenance == UpperLimbAxisCalibrationProvenance.ManualEdit) &&
             (!syntheticFixture || provenance == UpperLimbAxisCalibrationProvenance.ManualEdit) &&
             IsFinite(humerusForearmReferenceAngleDeg) && thorax.IsValid && clavicle.IsValid &&
-            scapula.IsValid && humerus.IsValid && forearm.IsValid;
+            scapula.IsValid && humerusOption1.IsValid && humerus.IsValid && forearm.IsValid;
 
         static bool IsFinite(float value) => !float.IsNaN(value) && !float.IsInfinity(value);
     }
@@ -468,8 +469,8 @@ namespace Neuralife.VirtualHand.UpperLimb
     }
 
     /// <summary>
-    /// Builds the right-side ISB Part II thorax, clavicle, scapula, humerus option 2,
-    /// and forearm segment axes from a sourced 3-D landmark capture. Left captures
+    /// Builds the right-side ISB Part II thorax, clavicle, scapula, both humerus
+    /// coordinate-system options, and forearm segment axes from a sourced 3-D landmark capture. Left captures
     /// are mirrored into the canonical right-side definition, then the resulting
     /// axes are reflected back into the pelvis body frame. No joint angles or ROM
     /// are inferred here.
@@ -480,6 +481,7 @@ namespace Neuralife.VirtualHand.UpperLimb
         const string ThoraxFrameId = "ISB.Wu2005.PartII.Thorax";
         const string ClavicleFrameId = "ISB.Wu2005.PartII.Clavicle";
         const string ScapulaFrameId = "ISB.Wu2005.PartII.Scapula";
+        const string HumerusOption1FrameId = "ISB.Wu2005.PartII.Humerus.Option1";
         const string HumerusFrameId = "ISB.Wu2005.PartII.Humerus.Option2";
         const string ForearmFrameId = "ISB.Wu2005.PartII.Forearm";
 
@@ -519,6 +521,8 @@ namespace Neuralife.VirtualHand.UpperLimb
             if (!TryBuildThorax(ij, c7, t8, px, out UpperLimbAnatomicalSegmentFrame thorax, out error) ||
                 !TryBuildClavicle(sc, ac, thorax, out UpperLimbAnatomicalSegmentFrame clavicle, out error) ||
                 !TryBuildScapula(aa, ts, ai, thorax, out UpperLimbAnatomicalSegmentFrame scapula, out error) ||
+                !TryBuildHumerusOption1(gh, elbowCenter, el, em, thorax,
+                    out UpperLimbAnatomicalSegmentFrame humerusOption1, out error) ||
                 !TryBuildHumerus(gh, elbowCenter, us, thorax, out UpperLimbAnatomicalSegmentFrame humerus,
                     out float referenceAngleDeg, out error) ||
                 !TryBuildForearm(us, rs, elbowCenter, thorax,
@@ -531,12 +535,14 @@ namespace Neuralife.VirtualHand.UpperLimb
                 thorax = ReflectToBody(thorax);
                 clavicle = ReflectToBody(clavicle);
                 scapula = ReflectToBody(scapula);
+                humerusOption1 = ReflectToBody(humerusOption1);
                 humerus = ReflectToBody(humerus);
                 forearm = ReflectToBody(forearm);
             }
 
             frames = new UpperLimbAnatomicalFrameSet
             {
+                schemaVersion = 2,
                 side = landmarks.side,
                 calibrationId = landmarks.calibrationId.Trim(),
                 sourceId = landmarks.sourceId.Trim(),
@@ -549,6 +555,7 @@ namespace Neuralife.VirtualHand.UpperLimb
                 thorax = thorax,
                 clavicle = clavicle,
                 scapula = scapula,
+                humerusOption1 = humerusOption1,
                 humerus = humerus,
                 forearm = forearm
             };
@@ -614,6 +621,20 @@ namespace Neuralife.VirtualHand.UpperLimb
                 !TryOrient(Vector3.Cross(z, y), thorax.axisXBody, out Vector3 x))
                 return Fail(HumerusFrameId, out frame, out error);
             return MakeFrame(HumerusFrameId, gh, x, y, z, out frame, out error);
+        }
+
+        static bool TryBuildHumerusOption1(Vector3 gh, Vector3 elbowCenter,
+            Vector3 lateralEpicondyle, Vector3 medialEpicondyle,
+            UpperLimbAnatomicalSegmentFrame thorax,
+            out UpperLimbAnatomicalSegmentFrame frame, out string error)
+        {
+            frame = default;
+            if (!TryDirection(gh - elbowCenter, out Vector3 y) ||
+                !TryOrient(Vector3.Cross(lateralEpicondyle - medialEpicondyle,
+                    gh - elbowCenter), thorax.axisXBody, out Vector3 x) ||
+                !TryOrient(Vector3.Cross(y, x), Vector3.right, out Vector3 z))
+                return Fail(HumerusOption1FrameId, out frame, out error);
+            return MakeFrame(HumerusOption1FrameId, gh, x, y, z, out frame, out error);
         }
 
         static bool TryBuildForearm(Vector3 us, Vector3 rs, Vector3 elbowCenter,

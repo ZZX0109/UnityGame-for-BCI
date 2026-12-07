@@ -517,6 +517,7 @@ namespace Neuralife.VirtualHand.PlayTests
                 thorax = neutralFrames.thorax,
                 clavicle = neutralFrames.clavicle,
                 scapula = neutralFrames.scapula,
+                humerusOption1 = neutralFrames.humerusOption1,
                 humerus = neutralFrames.humerus,
                 forearm = RotateFrame(neutralFrames.forearm, forearmMotion)
             };
