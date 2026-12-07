@@ -1,0 +1,5 @@
+# baseline=a0fb6473cadd44de2255b57c502783893540dea2; source=Manual software input; source_id=r20.demo.manual; real_human=false; optical=false; tracking_replay=false; one NaN control is outside the normalized finite contract; software input only
+# route=NeuralifeDemoController.SubmitManual -> VirtualHandHost -> HandInputRouter -> JointCommandComposer -> HandRigDriver; no Transform writes by this test
+# revision is the authorized software input revision; device sequence is not supplied
+negative_case,control_index,requested_value,admitted,last_refusal,source_epoch_before,source_revision_before,routed_epoch_before,routed_revision_before,source_epoch_after,source_revision_after,routed_epoch_after,routed_revision_after,composed_controls_unchanged,actual_elena_transforms_unchanged
+non-finite-control,0,NaN,0,"InvalidControls",2,1,2,1,2,1,2,1,1,1

@@ -150,10 +150,7 @@ Transform:
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
-  m_Children:
-  - {fileID: 1939776109}
-  - {fileID: 1633536559}
-  - {fileID: 1695752748}
+  m_Children: []
   m_Father: {fileID: 550103637}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &117357885
@@ -367,6 +364,10 @@ MonoBehaviour:
   objectPositionToleranceM: 0.002
   objectRotationToleranceDeg: 2
   maxRecordCount: 8192
+  maxRelativeTargetStepM: 0.003
+  maxRelativeTargetStepDeg: 3
+  maxRelativeTargetEnvelopeM: 0.03
+  maxRelativeTargetEnvelopeDeg: 45
 --- !u!4 &166717168
 Transform:
   m_ObjectHideFlags: 0
@@ -603,6 +604,8 @@ MonoBehaviour:
   additionalPreviewCommandSink: {fileID: 166717167}
   repositionTargetsForReplay: 0
   configureReplayHandPlacement: 0
+  usePreferredReplayContactDepth: 0
+  preferredReplayContactDepthM: -0.0055
   autoRun: 0
   autoStepIntervalS: 0.12
   exportRelativePath: Assets/VirtualHand/Experiments/PhysicalGrasp/PhysicalGraspTrace.ndjson
@@ -1104,6 +1107,9 @@ Transform:
   - {fileID: 1234853322}
   - {fileID: 700523195}
   - {fileID: 793399491}
+  - {fileID: 1633536559}
+  - {fileID: 1695752748}
+  - {fileID: 1939776109}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &553440399
@@ -4146,6 +4152,7 @@ MonoBehaviour:
   - objectId: 303
     goalZone: {fileID: 852993657}
   autoRun: 1
+  externalExperimentControl: 0
   autoStepIntervalS: 0.12
   replaySourceStepS: 0.016666668
   resetSettleDelayS: 0.05
@@ -4158,7 +4165,7 @@ PrefabInstance:
   serializedVersion: 2
   m_Modification:
     serializedVersion: 3
-    m_TransformParent: {fileID: 105794018}
+    m_TransformParent: {fileID: 550103637}
     m_Modifications:
     - target: {fileID: 4046335679442426462, guid: 34efb8118c8223740bb5f3e68190dc12, type: 3}
       propertyPath: shape
@@ -4445,7 +4452,7 @@ PrefabInstance:
   serializedVersion: 2
   m_Modification:
     serializedVersion: 3
-    m_TransformParent: {fileID: 105794018}
+    m_TransformParent: {fileID: 550103637}
     m_Modifications:
     - target: {fileID: 4046335679442426462, guid: 34efb8118c8223740bb5f3e68190dc12, type: 3}
       propertyPath: shape
@@ -5105,7 +5112,7 @@ PrefabInstance:
   serializedVersion: 2
   m_Modification:
     serializedVersion: 3
-    m_TransformParent: {fileID: 105794018}
+    m_TransformParent: {fileID: 550103637}
     m_Modifications:
     - target: {fileID: 4046335679442426462, guid: 34efb8118c8223740bb5f3e68190dc12, type: 3}
       propertyPath: objectId
