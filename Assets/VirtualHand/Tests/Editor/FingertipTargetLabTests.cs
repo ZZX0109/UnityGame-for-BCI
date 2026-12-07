@@ -115,6 +115,57 @@ namespace Neuralife.VirtualHand.Tests
         }
 
         [Test]
+        public void Solve_PreservesUntargetedChannelsFromCurrentDriverPose()
+        {
+            var provider = StraightProvider(out var rig);
+            try
+            {
+                var current = new float[20];
+                for (int i = 0; i < current.Length; i++)
+                    current[i] = 0.2f + 0.01f * i;
+                var lab = new FingertipTargetLab(provider, "R", provider.SolverFrame,
+                    () => current);
+
+                lab.SetTarget(1, new Vector3(0.15f, 0.08f, 0f));
+
+                float[] proposal = lab.LastResult.Controls;
+                Assert.That(proposal[0], Is.EqualTo(current[0]).Within(1e-6f),
+                    "untargeted thumb flexion is preserved");
+                Assert.That(proposal[3], Is.EqualTo(current[3]).Within(1e-6f),
+                    "untargeted thumb opposition is preserved");
+                Assert.That(proposal[8], Is.EqualTo(current[8]).Within(1e-6f),
+                    "untargeted middle finger flexion is preserved");
+                Assert.That(proposal[11], Is.EqualTo(current[11]).Within(1e-6f),
+                    "untargeted middle finger spread is preserved");
+            }
+            finally { UnityEngine.Object.DestroyImmediate(rig); }
+        }
+
+        [Test]
+        public void SolveWithoutCurrentPose_UsesNeutralOpenControlFrame()
+        {
+            var provider = StraightProvider(out var rig);
+            try
+            {
+                var result = provider.SolveTargets(new[]
+                {
+                    new FingertipIkTarget
+                    {
+                        Digit = 1,
+                        Position = new Vector3(0.15f, 0.08f, 0f),
+                    },
+                }, null);
+
+                float[] proposal = result.Controls;
+                Assert.That(proposal[0], Is.EqualTo(0f).Within(1e-6f));
+                Assert.That(proposal[3], Is.EqualTo(0.5f).Within(1e-6f));
+                Assert.That(proposal[8], Is.EqualTo(0f).Within(1e-6f));
+                Assert.That(proposal[11], Is.EqualTo(0.5f).Within(1e-6f));
+            }
+            finally { UnityEngine.Object.DestroyImmediate(rig); }
+        }
+
+        [Test]
         public void ClearAll_LabContributesNothing()
         {
             var provider = StraightProvider(out var rig);

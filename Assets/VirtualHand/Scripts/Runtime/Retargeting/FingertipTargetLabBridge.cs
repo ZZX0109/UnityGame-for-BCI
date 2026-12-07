@@ -65,18 +65,38 @@ namespace Neuralife.VirtualHand
             var rightProfile = LoadProfileFromPath(RightProfilePath)
                 ?? throw new InvalidOperationException(
                     "missing profile asset " + RightProfilePath);
+            HandRigDriver rightDriver = FindHandRigDriver(rightRoot);
             var rightProvider = FingertipIkPoseProvider.BuildFromProfile(
                 rightProfile, rightRoot, "R", null);
-            _right = new FingertipTargetLab(rightProvider, "R", rightRoot);
+            _right = new FingertipTargetLab(rightProvider, "R", rightRoot,
+                () => CopyCurrentControls(rightDriver));
 
             // The left profile asset may not exist in this baseline; the
             // builder already solved that by binding the right geometry to
             // the left rig instance (the real left prefab). Same rule here.
             var leftProfile = LoadProfileFromPath(LeftProfilePath);
+            HandRigDriver leftDriver = FindHandRigDriver(leftRoot);
             var leftProvider = leftProfile != null
                 ? FingertipIkPoseProvider.BuildFromProfile(leftProfile, leftRoot, "L", null)
                 : FingertipIkPoseProvider.BuildFromProfile(rightProfile, leftRoot, "L", null);
-            _left = new FingertipTargetLab(leftProvider, "L", leftRoot);
+            _left = new FingertipTargetLab(leftProvider, "L", leftRoot,
+                () => CopyCurrentControls(leftDriver));
+        }
+
+        static HandRigDriver FindHandRigDriver(Transform handRoot)
+        {
+            if (handRoot == null) return null;
+            HandRigDriver driver = handRoot.GetComponent<HandRigDriver>();
+            return driver != null ? driver :
+                handRoot.GetComponentInChildren<HandRigDriver>(true);
+        }
+
+        static float[] CopyCurrentControls(HandRigDriver driver)
+        {
+            if (driver == null || driver.LastControls == null ||
+                driver.LastControls.Length != 20)
+                return null;
+            return (float[])driver.LastControls.Clone();
         }
 
         static ElenaNativeRigProfile LoadProfileFromPath(string path)

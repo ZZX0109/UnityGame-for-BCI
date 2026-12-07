@@ -38,6 +38,7 @@ namespace Neuralife.VirtualHand
     {
         readonly FingertipIkPoseProvider _provider;
         readonly string _side;
+        readonly Func<float[]> _currentControlsProvider;
         // r12 (review): the solver frame is the RIG-ROOT frame (the frozen
         // chain geometry is captured with InverseTransformPoint against the
         // rig root), while the lab API and HUD are WORLD-facing. Every
@@ -46,7 +47,7 @@ namespace Neuralife.VirtualHand
         readonly Dictionary<int, Vector3> _targets = new Dictionary<int, Vector3>();
 
         public FingertipTargetLab(FingertipIkPoseProvider provider, string side,
-            Transform frame)
+            Transform frame, Func<float[]> currentControlsProvider = null)
         {
             _provider = provider ?? throw new ArgumentNullException(nameof(provider));
             if (side != "L" && side != "R")
@@ -56,6 +57,7 @@ namespace Neuralife.VirtualHand
             _frame = (provider.SolverFrame != null ? provider.SolverFrame : frame)
                 ?? throw new ArgumentNullException(nameof(frame));
             _side = side;
+            _currentControlsProvider = currentControlsProvider;
         }
 
         public string Side => _side;
@@ -141,7 +143,11 @@ namespace Neuralife.VirtualHand
                 targets.Add(new FingertipIkTarget
                 { Digit = kv.Key, Position = solverFrame });
             }
-            var result = _provider.SolveTargets(targets, null);
+            float[] currentControls = _currentControlsProvider != null
+                ? _currentControlsProvider() : null;
+            if (currentControls != null && currentControls.Length == 20)
+                currentControls = (float[])currentControls.Clone();
+            var result = _provider.SolveTargets(targets, currentControls);
             LastResult = result;
 
             _lastStatuses = new List<FingertipTargetStatus>();

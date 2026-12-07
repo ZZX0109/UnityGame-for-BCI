@@ -133,11 +133,12 @@ namespace Neuralife.VirtualHand.H05
         readonly float _damping;
         readonly float _reachMarginM;
         readonly string _side;
+        readonly float[] _defaultControls20;
 
         FingertipIkPoseProvider(
             Vector3[][] chainLocalPos, int[] tipIndex, float[] chainReachM,
             int[] dofDigit, int[] dofChainIndex, int[] dofAxis,
-            FingertipIkRom rom, string side,
+            FingertipIkRom rom, string side, float[] defaultControls20,
             float toleranceM, int maxIterations, float damping, float reachMarginM)
         {
             _chainLocalPos = chainLocalPos;
@@ -154,6 +155,7 @@ namespace Neuralife.VirtualHand.H05
             _maxIterations = maxIterations;
             _damping = damping;
             _reachMarginM = reachMarginM;
+            _defaultControls20 = defaultControls20;
         }
 
         public string Side => _side;
@@ -303,10 +305,19 @@ namespace Neuralife.VirtualHand.H05
                 }
             }
 
-            // ROM: null = a symmetric ±90° envelope over the full DOF table;
-            // a caller-supplied table must cover every DOF exactly.
+            // The default is a modeled 0..90 degree flexion envelope. Zero
+            // angle maps to the open control value (0), not the midpoint of
+            // a symmetric interval (0.5). Calibrated callers may supply ROM.
             if (rom == null)
-                rom = FingertipIkRom.Symmetric(dofDigit.Count, Mathf.PI / 2f);
+            {
+                rom = new FingertipIkRom
+                {
+                    MinRad = new float[dofDigit.Count],
+                    MaxRad = new float[dofDigit.Count],
+                };
+                for (int i = 0; i < dofDigit.Count; i++)
+                    rom.MaxRad[i] = Mathf.PI / 2f;
+            }
             if (rom.MinRad.Length < dofDigit.Count || rom.MaxRad.Length < dofDigit.Count)
                 throw new ArgumentException(
                     $"the ROM table must declare at least {dofDigit.Count} DOFs "
@@ -316,7 +327,8 @@ namespace Neuralife.VirtualHand.H05
             var provider = new FingertipIkPoseProvider(
                 chainLocalPos, tipIndex, chainReachM,
                 dofDigit.ToArray(), dofChainIndex.ToArray(), dofAxis.ToArray(),
-                rom, side, toleranceM, maxIterations, damping, reachMarginM);
+                rom, side, BuildDefaultControls(profile.openControls),
+                toleranceM, maxIterations, damping, reachMarginM);
             provider._rigRoot = resolved;
             provider._tipBindWorld = tipBindWorld; // hour17 r2: frozen tip world positions
             return provider;
@@ -565,15 +577,24 @@ namespace Neuralife.VirtualHand.H05
             // copied through - the v3 contract requires every output
             // control inside the ROM, and a value like 2.0 would break
             // the downstream composer.
-            if (currentControls20 != null)
-            {
-                for (int i = 0; i < 20; i++)
-                    result._controls[i] = Mathf.Clamp01(currentControls20[i]);
-            }
+            float[] baselineControls = currentControls20 ?? _defaultControls20;
+            for (int i = 0; i < 20; i++)
+                result._controls[i] = Mathf.Clamp01(baselineControls[i]);
             for (int c = 0; c < _dofCount; c++)
                 if (solvedChannels.Contains(c))
                     MapDofToControls(result._controls, c, best[c]);
             return result;
+        }
+
+        static float[] BuildDefaultControls(float[] profileOpenControls)
+        {
+            if (profileOpenControls != null && profileOpenControls.Length == 20)
+                return (float[])profileOpenControls.Clone();
+
+            var controls = new float[20];
+            for (int i = 3; i < controls.Length; i += 4)
+                controls[i] = 0.5f;
+            return controls;
         }
 
         /// <summary>hour17 r2: the 20-channel slot a DOF maps to (the
