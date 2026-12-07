@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="1" result="Failed(Child)" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-07 00:32:53Z" end-time="2026-12-07 00:32:53Z" duration="0.2064294">
+  <test-suite type="TestSuite" id="1000" name="StreetCrossing" fullname="StreetCrossing" runstate="Runnable" testcasecount="190" result="Failed" site="Child" start-time="2026-12-07 00:32:53Z" end-time="2026-12-07 00:32:53Z" duration="0.206429" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <failure>
+      <message><![CDATA[One or more child tests had errors]]></message>
+    </failure>
+    <test-suite type="Assembly" id="1187" name="Neuralife.VirtualHand.PlayTests.dll" fullname="C:/Users/Ait/Desktop/Neuralife-worktrees/Game03-upper-limb-r68-wrist-seam-20261207/Library/ScriptAssemblies/Neuralife.VirtualHand.PlayTests.dll" runstate="Runnable" testcasecount="88" result="Failed" site="Child" start-time="2026-12-07 00:32:53Z" end-time="2026-12-07 00:32:53Z" duration="0.198765" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="53732" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <failure>
+        <message><![CDATA[One or more child tests had errors]]></message>
+      </failure>
+      <test-suite type="TestSuite" id="1188" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="84" result="Failed" site="Child" start-time="2026-12-07 00:32:53Z" end-time="2026-12-07 00:32:53Z" duration="0.197756" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <failure>
+          <message><![CDATA[One or more child tests had errors]]></message>
+        </failure>
+        <test-suite type="TestSuite" id="1189" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="84" result="Failed" site="Child" start-time="2026-12-07 00:32:53Z" end-time="2026-12-07 00:32:53Z" duration="0.197012" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <failure>
+            <message><![CDATA[One or more child tests had errors]]></message>
+          </failure>
+          <test-suite type="TestSuite" id="1190" name="PlayTests" fullname="Neuralife.VirtualHand.PlayTests" runstate="Runnable" testcasecount="69" result="Failed" site="Child" start-time="2026-12-07 00:32:53Z" end-time="2026-12-07 00:32:53Z" duration="0.196120" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <failure>
+              <message><![CDATA[One or more child tests had errors]]></message>
+            </failure>
+            <test-suite type="TestFixture" id="1162" name="UpperLimbR67WristSeamPlayModeTests" fullname="Neuralife.VirtualHand.PlayTests.UpperLimbR67WristSeamPlayModeTests" classname="Neuralife.VirtualHand.PlayTests.UpperLimbR67WristSeamPlayModeTests" runstate="Runnable" testcasecount="1" result="Failed" site="Child" start-time="2026-12-07 00:32:53Z" end-time="2026-12-07 00:32:53Z" duration="0.194434" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <failure>
+                <message><![CDATA[One or more child tests had errors]]></message>
+              </failure>
+              <test-case id="1163" name="ProductionPreparedSavedBodyShowsEmbeddedHandsAndOverlayAsSeparateVisualLayers" fullname="Neuralife.VirtualHand.PlayTests.UpperLimbR67WristSeamPlayModeTests.ProductionPreparedSavedBodyShowsEmbeddedHandsAndOverlayAsSeparateVisualLayers" methodname="ProductionPreparedSavedBodyShowsEmbeddedHandsAndOverlayAsSeparateVisualLayers" classname="Neuralife.VirtualHand.PlayTests.UpperLimbR67WristSeamPlayModeTests" runstate="Runnable" seed="1179030470" result="Failed" start-time="2026-12-07 00:32:53Z" end-time="2026-12-07 00:32:53Z" duration="0.189002" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <failure>
+                  <message><![CDATA[  Expected: less than 0.100000001f
+  But was:  117.566315f
+]]></message>
+                  <stack-trace><![CDATA[at Neuralife.VirtualHand.PlayTests.UpperLimbR67WristSeamPlayModeTests+<ProductionPreparedSavedBodyShowsEmbeddedHandsAndOverlayAsSeparateVisualLayers>d__17.MoveNext () [0x003b5] in C:\Users\Ait\Desktop\Neuralife-worktrees\Game03-upper-limb-r68-wrist-seam-20261207\Assets\VirtualHand\Tests\PlayMode\UpperLimbR67WristSeamPlayModeTests.cs:161
+at UnityEngine.TestTools.TestEnumerator+<Execute>d__7.MoveNext () [0x0003a] in .\Library\PackageCache\com.unity.test-framework@1.1.33\UnityEngine.TestRunner\NUnitExtensions\Attributes\TestEnumerator.cs:46
+]]></stack-trace>
+                </failure>
+                <output><![CDATA[[AvatarSkinQuality] Pinned 10 SkinnedMeshRenderer(s) to Bone4; global default skinWeights=Unlimited at quality level 5 ('Ultra'). Global settings untouched.
+[AvatarWristCuffFit] ElenaHand_L: samples 407/27, cuff 0.01924/0.02029, body 0.02448/0.02033
+[AvatarWristCuffFit] L width 0.0192->0.0245m depth 0.0203->0.0203m gains 1.27/1.00; changed 2129 vertices.
+[AvatarWristCuffFit] ElenaHand_R: samples 407/27, cuff 0.01924/0.02029, body 0.02448/0.02033
+[AvatarWristCuffFit] R width 0.0192->0.0245m depth 0.0203->0.0203m gains 1.27/1.00; changed 2129 vertices.
+[AvatarWristCuffFit] inspected 2 hand roots; fitted 2 meshes.
+]]></output>
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

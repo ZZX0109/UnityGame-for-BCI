@@ -1,0 +1,73 @@
+{
+    "schemaVersion": 1,
+    "baselineCommit": "52cb224c0f5ccd098202ed50b023d8a2d7045084",
+    "unityVersion": "2022.3.62f3c1",
+    "graphicsDeviceType": "Direct3D11",
+    "simulatedSoftwareOnly": true,
+    "bodyPrefabPath": "Assets/StreetCrossing/Resources/FirstPersonFullBody.prefab",
+    "handsPrefabPath": "Assets/VirtualHand/Prefabs/ElenaFF/FirstPersonHands.prefab",
+    "productionPreparationOrder": "ElenaWristAligner.HealBody -> AvatarSkinQuality.Apply -> AvatarWristCuffFit.Apply -> BodySkinTintApplier.Apply",
+    "skinQualityChangedRendererCount": 0,
+    "cuffFitChangedMeshCount": 2,
+    "cuffFitMeasurements": [
+        {
+            "side": "L",
+            "gainWidth": 1.2720911502838135,
+            "gainDepth": 1.0016775131225587,
+            "beforeWidth": 0.01924195885658264,
+            "beforeDepth": 0.020291326567530633,
+            "targetWidth": 0.024477526545524598,
+            "targetDepth": 0.02032536454498768,
+            "changedVertices": 2129
+        },
+        {
+            "side": "R",
+            "gainWidth": 1.2720947265625,
+            "gainDepth": 1.0016753673553467,
+            "beforeWidth": 0.019241921603679658,
+            "beforeDepth": 0.020291350781917573,
+            "targetWidth": 0.02447754703462124,
+            "targetDepth": 0.020325345918536187,
+            "changedVertices": 2129
+        }
+    ],
+    "runtimeWristToleranceM": 0.019999999552965165,
+    "embeddedLeftRendererCount": 1,
+    "embeddedRightRendererCount": 1,
+    "overlayLeftRendererCount": 2,
+    "overlayRightRendererCount": 2,
+    "left": {
+        "side": "Left",
+        "elenaAlignerToleranceM": 0.019999999552965165,
+        "embeddedElenaWristMarkerResidualM": 1.2013700256829908e-7,
+        "embeddedElenaWristMarkerRotationOffsetDeg": 45.65223693847656,
+        "embeddedElenaWristMarkerRotationDriftDeg": 0.0,
+        "embeddedElenaRootPositionResidualM": 0.027708150446414949,
+        "overlayWristRootPositionResidualM": 0.0,
+        "overlayWristRootRotationResidualDeg": 0.0,
+        "overlayWristLandmarkPositionResidualM": 0.0,
+        "overlayWristLandmarkRotationOffsetDeg": 117.56629943847656,
+        "overlayWristLandmarkRotationDriftDeg": 0.0,
+        "embeddedMeshRendererCount": 1,
+        "overlayMeshRendererCount": 2
+    },
+    "right": {
+        "side": "Right",
+        "elenaAlignerToleranceM": 0.019999999552965165,
+        "embeddedElenaWristMarkerResidualM": 2.9802322387695315e-8,
+        "embeddedElenaWristMarkerRotationOffsetDeg": 45.65227127075195,
+        "embeddedElenaWristMarkerRotationDriftDeg": 0.0,
+        "embeddedElenaRootPositionResidualM": 0.027708139270544053,
+        "overlayWristRootPositionResidualM": 0.0,
+        "overlayWristRootRotationResidualDeg": 0.0,
+        "overlayWristLandmarkPositionResidualM": 0.0,
+        "overlayWristLandmarkRotationOffsetDeg": 117.56629943847656,
+        "overlayWristLandmarkRotationDriftDeg": 0.0,
+        "embeddedMeshRendererCount": 1,
+        "overlayMeshRendererCount": 2
+    },
+    "fullCompositionScreenshotPath": "evidence/R68/visuals/full-composition-prepared.png",
+    "embeddedBodyHandsOnlyScreenshotPath": "evidence/R68/visuals/embedded-body-hands-only-prepared.png",
+    "runtimeWristRotationToleranceDeg": 0.10000000149011612,
+    "toleranceBasis": "0.02 m existing software seam reference; 0.1 deg accepted GLM-H06-111 software rotation target; neither is clinical"
+}

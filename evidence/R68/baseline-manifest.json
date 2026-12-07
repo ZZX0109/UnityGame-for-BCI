@@ -1,0 +1,204 @@
+{
+  "schema_version": 1,
+  "task": "Neuralife upper-limb A: saved-prefab wrist/forearm continuity verification",
+  "recorded_before_source_edit": true,
+  "recorded_at": "2026-12-07T08:22:00.4385924+08:00",
+  "worktree": "C:\\Users\\Ait\\Desktop\\Neuralife-worktrees\\Game03-upper-limb-r68-wrist-seam-20261207",
+  "branch": "codex/upper-limb-game03-r68-wrist-seam",
+  "base_sha": "52cb224c0f5ccd098202ed50b023d8a2d7045084",
+  "authorized_game03_clean_baseline": "50a69610f9e31c1f588e11db49360a1c883a38ef",
+  "authorized_unitygame_r20_reference": "a0fb6473cadd44de2255b57c502783893540dea2",
+  "history_relation": {
+    "commits_ahead": 20,
+    "merge_base": "50a69610f9e31c1f588e11db49360a1c883a38ef"
+  },
+  "worktree_state": "clean at creation",
+  "blackboard": {
+    "version": 3259,
+    "sha256": "4B3FA39CF7E0D4D35D66E515FDF7FA397255B2EB75AE75E12E8FE7C1110D5212"
+  },
+  "scheduler": {
+    "status": "SAFE_STOP",
+    "formal_cycle_started": false
+  },
+  "protected_user_worktree": {
+    "path": "C:\\Users\\Ait\\Desktop\\Neuralife\\Unity\\Game03-Integration",
+    "dirty_paths": 32,
+    "head": "b8fbd433c06519ba95c3847d489f25c5e634d4ac",
+    "access": "read_only"
+  },
+  "ownership": {
+    "read_write": [
+      "Assets/VirtualHand/Tests/PlayMode/UpperLimbR67WristSeamPlayModeTests.cs",
+      "Assets/VirtualHand/Tests/PlayMode/UpperLimbR67WristSeamPlayModeTests.cs.meta",
+      "evidence/R68/*"
+    ],
+    "rule": "Do not alter accepted hand assets, Host/Router, body prefab, or production integration worktree. Runtime edits only if saved-prefab test reproduces a specific defect.",
+    "conditional_runtime": [
+      "Assets/VirtualHand/Scripts/Runtime/Body/AvatarWristCuffFit.cs",
+      "Assets/VirtualHand/Scripts/Runtime/Body/FullBodyPoseController.UpperLimb.cs"
+    ],
+    "protected": [
+      "Assets/VirtualHand/Tests/PlayMode/UpperLimbR66ForearmPronationPlayModeTests.cs",
+      "Assets/VirtualHand/Scripts/Runtime/UpperLimbCore/BilateralUpperLimbController.cs",
+      "Assets/VirtualHand/Scripts/Runtime/UpperLimbCore/UpperLimbKinematics.cs",
+      "Assets/VirtualHand/Scripts/Runtime/Body/FullBodyPoseController.cs",
+      "Assets/VirtualHand/Scripts/Runtime/Body/FullBodyPoseController.UpperLimb.cs",
+      "Assets/VirtualHand/Scripts/Runtime/Body/ElenaWristAligner.cs",
+      "Assets/VirtualHand/Scripts/Runtime/Body/AvatarWristCuffFit.cs",
+      "Assets/VirtualHand/Scripts/Runtime/Body/AvatarSkinQuality.cs",
+      "Assets/VirtualHand/Scripts/Runtime/Body/BodySkinTintApplier.cs",
+      "Assets/VirtualHand/Scripts/Runtime/Body/FirstPersonVisibility.cs",
+      "Assets/StreetCrossing/Integration/StreetCrossingFullBodyBinding.cs",
+      "Assets/StreetCrossing/Resources/FirstPersonFullBody.prefab",
+      "Assets/VirtualHand/Prefabs/ElenaFF/FirstPersonHands.prefab",
+      "Assets/VirtualHand/Prefabs/ElenaFF/ElenaHand_L.prefab",
+      "Assets/VirtualHand/Prefabs/ElenaFF/ElenaHand_R.prefab",
+      "Assets/VirtualHand/Scripts/Runtime/Integration/VirtualHandHost.cs",
+      "Assets/VirtualHand/Scripts/Runtime/Input/HandInputRouter.cs"
+    ]
+  },
+  "planned_new_paths": [
+    {
+      "path": "Assets/VirtualHand/Tests/PlayMode/UpperLimbR67WristSeamPlayModeTests.cs",
+      "present_at_base": false,
+      "guid": null,
+      "reference_copy_sha256": "AA30BCA5D4C1BB8F09F7AAE19FFE5A375A7E73C7E2D65482CBEE70384A38A084",
+      "reference_worktree": "R67 read-only untracked source"
+    },
+    {
+      "path": "Assets/VirtualHand/Tests/PlayMode/UpperLimbR67WristSeamPlayModeTests.cs.meta",
+      "present_at_base": false,
+      "guid": null
+    },
+    {
+      "path": "evidence/R68/baseline-manifest.json",
+      "present_at_base": false
+    },
+    {
+      "path": "evidence/R68/*",
+      "present_at_base": false
+    }
+  ],
+  "protected_file_fingerprints": [
+    {
+      "path": "Assets/VirtualHand/Tests/PlayMode/UpperLimbR66ForearmPronationPlayModeTests.cs",
+      "role": "protected_read_only",
+      "sha256": "1E005E61C2636283BB72026E159A2C8F2DC001386DCB7F846CA91DECEE0FD7BC",
+      "unity_guid": "327ed104201140038b14b80e9612986e",
+      "meta_sha256": "44645A61B0BEF2185FB040D03F5450F5CC85A37AF428FCA6E451903734D62CE7"
+    },
+    {
+      "path": "Assets/VirtualHand/Scripts/Runtime/UpperLimbCore/BilateralUpperLimbController.cs",
+      "role": "protected_read_only",
+      "sha256": "37DAB94BBF7EA47A041CA7BDE144B6559802E7807D3D0B360BD3DBCA82F1CAC4",
+      "unity_guid": "e9d6d7287bce49dca02e928b8e26325f",
+      "meta_sha256": "7317C1FED081336A4A973ACACDC3382644326C59E4AF91A9899AF8D9F8D3D48B"
+    },
+    {
+      "path": "Assets/VirtualHand/Scripts/Runtime/UpperLimbCore/UpperLimbKinematics.cs",
+      "role": "protected_read_only",
+      "sha256": "AFAAC3B19F22190D2859B47B6BD41DA2A61F18BBA73A2E899580BAEEFA81E301",
+      "unity_guid": "3e922977a4a44f9e94e83bbf43dcda9e",
+      "meta_sha256": "3469388D9D5797EDCD5AE2B0DF488A041BA211BB49D659CB7E3214822E21319F"
+    },
+    {
+      "path": "Assets/VirtualHand/Scripts/Runtime/Body/FullBodyPoseController.cs",
+      "role": "protected_read_only",
+      "sha256": "9712B9454BF1D4363FB7C40941BA497BF627694C63AF9983A69128BA4AFA6396",
+      "unity_guid": "b2c3d4e5f6a74890b1c2d3e4f5a6b708",
+      "meta_sha256": "2F65371E79708840328E8B465426EB02EDC86D81BF87DD257947416E2538094B"
+    },
+    {
+      "path": "Assets/VirtualHand/Scripts/Runtime/Body/FullBodyPoseController.UpperLimb.cs",
+      "role": "protected_read_only",
+      "sha256": "F38D1FA69D8AF38802E559D6FC8A23AF01987D4D0FC0AA08BC32431DCAC909D2",
+      "unity_guid": "6b9e2b34a1244f18a95abfbdd23e11e2",
+      "meta_sha256": "A1BAA8E82075F210D035CFB7829EBE6C9F00832B54B5CE16D189C2766C22398E"
+    },
+    {
+      "path": "Assets/VirtualHand/Scripts/Runtime/Body/ElenaWristAligner.cs",
+      "role": "protected_read_only",
+      "sha256": "09B68B0001CBD82B3603B6BEA6A19E69ED3CA2C19F471CF433CB546919CD8E33",
+      "unity_guid": "f3d1fef9062507f44a646d1923d1bb8f",
+      "meta_sha256": "19C3D2D9DDCB8D1FAB3A3942E1AAF34FBF3842AC15D9FAC6D3269B5DF34CE89C"
+    },
+    {
+      "path": "Assets/VirtualHand/Scripts/Runtime/Body/AvatarWristCuffFit.cs",
+      "role": "protected_read_only",
+      "sha256": "C4B7601AD34D245D02B068EC088D22820BFD7654DDFACA6540817B65EC6C6221",
+      "unity_guid": "b7d1e3a5f9c24d6b8e0a2c4f6d8b1a93",
+      "meta_sha256": "23CFFE8C4D1D8C5198331B495862CB08570F27DB43CBB6AC163618CA2DB6E4D9"
+    },
+    {
+      "path": "Assets/VirtualHand/Scripts/Runtime/Body/AvatarSkinQuality.cs",
+      "role": "protected_read_only",
+      "sha256": "64570ED2E7336F2B1FAEFB42479974E144A12CEB8BADB57AF4642203E6407B1D",
+      "unity_guid": "c9d3f1e6a2b74c8f9e0a4d6b8f2c5e73",
+      "meta_sha256": "705559050CF48B964ADB72BEF742A9EF221DF4D5688BD701D1D8D4552AB990B3"
+    },
+    {
+      "path": "Assets/VirtualHand/Scripts/Runtime/Body/BodySkinTintApplier.cs",
+      "role": "protected_read_only",
+      "sha256": "20DA2D03A861CBCB310030DD27D60CE995982D1A54F7EDDC5770825DD85E174C",
+      "unity_guid": "5838461595b951f46b7ffa97d3048c52",
+      "meta_sha256": "DD7580A2B38A0421C300B652292DB03A2AC45A3877CE9FF50F7FDFDF91FDBB7D"
+    },
+    {
+      "path": "Assets/VirtualHand/Scripts/Runtime/Body/FirstPersonVisibility.cs",
+      "role": "protected_read_only",
+      "sha256": "7843A0860EC2CC0F6378C498CC3EAF627D7CA779843B1AEBEC014F7C97F7E58D",
+      "unity_guid": "d4e5f6a7b8c94a12d3e4f5a6b7c8d90a",
+      "meta_sha256": "8E8B1ED7A573B89ACA7C94F55F4D322FE0DAB9FBEBB07098E5085563A381EDA8"
+    },
+    {
+      "path": "Assets/StreetCrossing/Integration/StreetCrossingFullBodyBinding.cs",
+      "role": "protected_read_only",
+      "sha256": "DF35536D12EACC32F58705126E1D02BAD67F2E5681FEAF2488D7E3F28051C1C8",
+      "unity_guid": "3572fee58eba49b4680725e357615d5c",
+      "meta_sha256": "AC985647C39F6945514E27FFC09172C64F849B36B048B6F395F0F3D46402264A"
+    },
+    {
+      "path": "Assets/StreetCrossing/Resources/FirstPersonFullBody.prefab",
+      "role": "protected_read_only",
+      "sha256": "C891D5049174726D9404972FAEC8E3F7FA11DE485AC72BE5C3C196ACF51507DC",
+      "unity_guid": "a48935113e7af7840b0d62fac438835e",
+      "meta_sha256": "E7FDBE64ECF717645A74E47503DE7AB93C00013A277068B09CFC04280F0E6608"
+    },
+    {
+      "path": "Assets/VirtualHand/Prefabs/ElenaFF/FirstPersonHands.prefab",
+      "role": "protected_read_only",
+      "sha256": "52A339AD6D84186FDE728AB7D48C05848110716C4375BA7A10E444C9AE3A9905",
+      "unity_guid": "aa867d323980c1349a248d1d48339d3f",
+      "meta_sha256": "1FCF0466A33B4BAA7F09EF2B73637615314AB6E5D589E2DCE109441D63E58F10"
+    },
+    {
+      "path": "Assets/VirtualHand/Prefabs/ElenaFF/ElenaHand_L.prefab",
+      "role": "protected_read_only",
+      "sha256": "5FC52C133B72EC7695EF59C9D4166F39D152A9CF84B0A6615EB94AAA172351E6",
+      "unity_guid": "714ae2fc76729e34b82899778196734d",
+      "meta_sha256": "F658E44361CB61CDE32CE75942F3DE01AF5CB942FDAE016BF6ADCF6E7550FD90"
+    },
+    {
+      "path": "Assets/VirtualHand/Prefabs/ElenaFF/ElenaHand_R.prefab",
+      "role": "protected_read_only",
+      "sha256": "7F68D05E21CC7328574F220DE51426C69F6E9BE1340DA19D6758CCEAF36F7DBB",
+      "unity_guid": "eb7b1c39537c77148bc2751297aee97d",
+      "meta_sha256": "0E2BEC594E1C04B4E60AC235408C4BDC5584E8FC6261B0B147BD0DCE4F51FCD0"
+    },
+    {
+      "path": "Assets/VirtualHand/Scripts/Runtime/Integration/VirtualHandHost.cs",
+      "role": "protected_read_only",
+      "sha256": "95022FC9A1051702997F0362F0E869B72889A99A2B7A5CB89FB806AE3E79D70A",
+      "unity_guid": "c7e730ab17a89cb48a858e714b1c7051",
+      "meta_sha256": "45980274A7BC60371C79600D43378B2105C767D0193BAFA2F5E0BD30027E9070"
+    },
+    {
+      "path": "Assets/VirtualHand/Scripts/Runtime/Input/HandInputRouter.cs",
+      "role": "protected_read_only",
+      "sha256": "638E612878AB14CEAD8CF840C003A27509719883E15845E96A8779D2C7808E0C",
+      "unity_guid": "b393d3b6efe89ff4694dd89f6c48c4bc",
+      "meta_sha256": "3DDD2208E9BF6354FB004515B944525330DCE5884EC6DC5268FE3F1E2096DEEB"
+    }
+  ]
+}
