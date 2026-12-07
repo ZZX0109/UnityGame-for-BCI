@@ -57,12 +57,16 @@ namespace Neuralife.VirtualHand.Rehabilitation
 
             var labelGo = new GameObject("ProvenanceLabel");
             labelGo.transform.SetParent(root.transform, false);
-            labelGo.transform.position = new Vector3(0f, 0.55f, 0f);
+            // BELOW the hands (hands centred at y=0.06): LowerCenter
+            // anchor grows the text upward from y=-0.42 into the empty
+            // bottom band — never overlapping the hand geometry (r3
+            // review: the old top placement overlapped the status text).
+            labelGo.transform.position = new Vector3(0f, -0.42f, 0f);
             labelGo.transform.rotation = Quaternion.Euler(0f, 180f, 0f);
             var label = labelGo.AddComponent<TextMesh>();
             label.fontSize = 48;
             label.characterSize = 0.012f;
-            label.anchor = TextAnchor.UpperCenter;
+            label.anchor = TextAnchor.LowerCenter;
             label.color = Color.white;
             label.font = Resources.GetBuiltinResource<Font>(
                 "LegacyRuntime.ttf");

@@ -351,13 +351,57 @@ namespace Neuralife.VirtualHand.Rehabilitation
 
         TextMesh _display;
 
+        /// <summary>
+        /// One frame of the saved-scene USER ACTION: ramps the selected
+        /// finger's three flexion channels by direction×0.02 through the
+        /// authorized <see cref="HandJointLab.SetFlexionControl"/> seam.
+        /// direction +1 = curl, −1 = extend, 0 = no input this frame.
+        /// This is what the ArrowUp/ArrowDown keys drive while held — the
+        /// way a person actually performs a finger action inside an open
+        /// observation window (r3 review: without it the saved scene had
+        /// no input path at all). Works whether or not a window is open;
+        /// the window merely observes it.
+        /// </summary>
+        public bool ApplyUserRamp(float direction)
+        {
+            if (lab == null || !lab.IsBound)
+            {
+                LastRefusal = "lab-not-bound";
+                return false;
+            }
+            if (Mathf.Abs(direction) < 0.0001f) return true;
+            float step = Mathf.Clamp(direction, -1f, 1f) * 0.02f;
+            var channels = FingerChannels[
+                FingerNames[_selectedFingerIndex]];
+            foreach (int channel in channels)
+            {
+                float current = lab.GetFlexionControl(_selectedSide, channel);
+                if (!lab.SetFlexionControl(_selectedSide, channel,
+                        Mathf.Clamp01(current + step)))
+                {
+                    LastRefusal = "user-ramp-refused channel " + channel;
+                    return false;
+                }
+            }
+            LastRefusal = string.Empty;
+            return true;
+        }
+
         /// <summary>Operable keys: G opens a window, H evaluates it; Tab
-        /// toggles side, 1..4 pick the target finger, V toggles the goal.
-        /// Every frame the scene's own ProvenanceLabel is refreshed with
-        /// the live status (display absence never affects measurement).</summary>
+        /// toggles side, 1..4 pick the target finger, V toggles the goal;
+        /// HOLD ArrowUp/ArrowDown to curl/extend the selected finger
+        /// (the saved-scene user action). Every frame the scene's own
+        /// ProvenanceLabel is refreshed with the live status (display
+        /// absence never affects measurement).</summary>
         void Update()
         {
             if (lab == null || !lab.IsBound) return;
+
+            float ramp = 0f;
+            if (Input.GetKey(KeyCode.UpArrow)) ramp = 1f;
+            else if (Input.GetKey(KeyCode.DownArrow)) ramp = -1f;
+            if (ramp != 0f) ApplyUserRamp(ramp);
+
             if (Input.GetKeyDown(KeyCode.G))
                 BeginSpilloverWindow(_selectedSide, FingerNames[
                     _selectedFingerIndex], _selectedGoal);

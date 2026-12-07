@@ -1,21 +1,18 @@
 {
  "task": "GLM-H17-128",
- "round": "r2",
- "generated_utc": "2026-12-08T16:20:00.000000+00:00",
+ "round": "r3",
+ "generated_utc": "2026-12-08T01:20:00.000000+00:00",
  "suite": "Neuralife.VirtualHand.Rehabilitation.FingerIndependenceLabTests",
  "platform": "PlayMode",
  "unity": "2022.3.62f3c1 batchmode -runTests",
  "summary": {
-  "total": 8,
-  "passed": 8,
+  "total": 9,
+  "passed": 9,
   "failed": 0
  },
  "review_responses": {
-  "MSG-GLM-H17-128-R1-SYNTHETIC point 1 (self-driving evaluator)": "lab rewritten as an OBSERVER: BeginSpilloverWindow writes nothing (asserted: every reading stays at baseline), the user acts arbitrarily through the authorized HandJointLab manual seam between Begin and Evaluate, posture is preserved exactly (asserted control values unchanged after classification); no ResetControls anywhere in the lab",
-  "point 2 (missing bones scored as zero)": "SnapshotSide returns null on ANY invalid reading; Begin and Evaluate both refuse with typed actual-bone-unavailable (measured side and opposite observer side separately); MissingBones_RefuseWindow_NeverScoredAsZero covers both",
-  "point 3 (maxDeg only)": "per-finger delta is max over channels of |current - baseline| (absolute value of BOTH directions); RelaxationDelta_IsDetected_AsSpillover pre-couples ring, then relaxes it below baseline — ring is reported as the largest spillover",
-  "point 4 (NaturalCoupling unconditional pass)": "NaturalCoupling classifies against a configurable naturalCouplingBandDeg (8 default); NaturalCoupling_FailsOutsideItsBand proves FAIL beyond the band and PASS inside",
-  "point 5 (proxy cubes + hard-coded display)": "scene.png is the LOADED SAVED SCENE (LoadSceneInPlayMode) with its own real Elena hands and its own ProvenanceLabel refreshed every frame by the lab's Update with live FunctionalStatus (window state, refusal, target response, spillover, goalMet, source, honesty note); no test-created display"
+  "codex-review-20261208-hour0015 point 1 (no user action input in the saved scene)": "FingerIndependenceLab now exposes ApplyUserRamp(direction) — the exact call the ArrowUp/ArrowDown keys drive while HELD in Update — ramping the selected finger's three flexion channels by 0.02/frame through the authorized HandJointLab.SetFlexionControl seam (clamped at range ends, zero-direction writes nothing). UserRamp_MovesSelectedFinger_InsideOpenWindow proves: ramp moves controls AND real Elena bones past the response floor INSIDE an open observation window, clamps at 1, and the window classifies. The saved scene is now fully operable: G begin, HOLD ArrowUp/Down to curl/extend, Tab/1-4/V select side/finger/goal, H evaluate.",
+  "point 2 (status text overlapping hands in capture)": "builder moved the ProvenanceLabel to the empty band BELOW the hands (y=-0.42, LowerCenter anchor growing upward); the evidence camera re-framed orthographic (size 0.46, centred y=0) so the real Elena hands are large and the six-line live status never overlaps geometry nor clips at frame edge"
  },
  "artifacts": [
   "evidence/GLM-H17-128/test-results.xml",
