@@ -2226,6 +2226,7 @@ GameObject:
   - component: {fileID: 855395680}
   - component: {fileID: 855395678}
   - component: {fileID: 855395679}
+  - component: {fileID: 900000005}
   m_Layer: 0
   m_Name: Visual_Box
   m_TagString: Untagged
@@ -2233,6 +2234,33 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
+--- !u!54 &900000005
+Rigidbody:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 855395677}
+  serializedVersion: 4
+  m_Mass: 1
+  m_Drag: 0
+  m_AngularDrag: 0.05
+  m_CenterOfMass: {x: 0, y: 0, z: 0}
+  m_InertiaTensor: {x: 1, y: 1, z: 1}
+  m_InertiaRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ImplicitCom: 1
+  m_ImplicitTensor: 1
+  m_UseGravity: 1
+  m_IsKinematic: 0
+  m_Interpolate: 1
+  m_Constraints: 0
+  m_CollisionDetection: 0
 --- !u!65 &855395678
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -4253,9 +4281,6 @@ PrefabInstance:
     m_AddedComponents:
     - targetCorrespondingSourceObject: {fileID: 5979373250524795636, guid: 34efb8118c8223740bb5f3e68190dc12, type: 3}
       insertIndex: -1
-      addedObject: {fileID: 1633536561}
-    - targetCorrespondingSourceObject: {fileID: 5979373250524795636, guid: 34efb8118c8223740bb5f3e68190dc12, type: 3}
-      insertIndex: -1
       addedObject: {fileID: 1633536562}
   m_SourcePrefab: {fileID: 100100000, guid: 34efb8118c8223740bb5f3e68190dc12, type: 3}
 --- !u!114 &1633536558 stripped
@@ -4279,33 +4304,6 @@ GameObject:
   m_CorrespondingSourceObject: {fileID: 5979373250524795636, guid: 34efb8118c8223740bb5f3e68190dc12, type: 3}
   m_PrefabInstance: {fileID: 1633536557}
   m_PrefabAsset: {fileID: 0}
---- !u!54 &1633536561
-Rigidbody:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1633536560}
-  serializedVersion: 4
-  m_Mass: 0.32
-  m_Drag: 0
-  m_AngularDrag: 0.05
-  m_CenterOfMass: {x: 0, y: 0, z: 0}
-  m_InertiaTensor: {x: 1, y: 1, z: 1}
-  m_InertiaRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_IncludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_ExcludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_ImplicitCom: 1
-  m_ImplicitTensor: 1
-  m_UseGravity: 1
-  m_IsKinematic: 0
-  m_Interpolate: 1
-  m_Constraints: 0
-  m_CollisionDetection: 2
 --- !u!114 &1633536562
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -4319,7 +4317,7 @@ MonoBehaviour:
   m_Name:
   m_EditorClassIdentifier:
   objectId: 202
-  body: {fileID: 1633536561}
+  body: {fileID: 900000005}
   colliders:
   - {fileID: 855395678}
   massKg: 0.32
@@ -4346,6 +4344,7 @@ GameObject:
   - component: {fileID: 1638207869}
   - component: {fileID: 1638207867}
   - component: {fileID: 1638207868}
+  - component: {fileID: 900000000}
   m_Layer: 0
   m_Name: Visual_Sphere
   m_TagString: Untagged
@@ -4353,6 +4352,33 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
+--- !u!54 &900000000
+Rigidbody:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1638207866}
+  serializedVersion: 4
+  m_Mass: 1
+  m_Drag: 0
+  m_AngularDrag: 0.05
+  m_CenterOfMass: {x: 0, y: 0, z: 0}
+  m_InertiaTensor: {x: 1, y: 1, z: 1}
+  m_InertiaRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ImplicitCom: 1
+  m_ImplicitTensor: 1
+  m_UseGravity: 1
+  m_IsKinematic: 0
+  m_Interpolate: 1
+  m_Constraints: 0
+  m_CollisionDetection: 0
 --- !u!135 &1638207867
 SphereCollider:
   m_ObjectHideFlags: 0
@@ -4540,9 +4566,6 @@ PrefabInstance:
     m_AddedComponents:
     - targetCorrespondingSourceObject: {fileID: 5979373250524795636, guid: 34efb8118c8223740bb5f3e68190dc12, type: 3}
       insertIndex: -1
-      addedObject: {fileID: 1695752750}
-    - targetCorrespondingSourceObject: {fileID: 5979373250524795636, guid: 34efb8118c8223740bb5f3e68190dc12, type: 3}
-      insertIndex: -1
       addedObject: {fileID: 1695752751}
   m_SourcePrefab: {fileID: 100100000, guid: 34efb8118c8223740bb5f3e68190dc12, type: 3}
 --- !u!114 &1695752747 stripped
@@ -4566,33 +4589,6 @@ GameObject:
   m_CorrespondingSourceObject: {fileID: 5979373250524795636, guid: 34efb8118c8223740bb5f3e68190dc12, type: 3}
   m_PrefabInstance: {fileID: 1695752746}
   m_PrefabAsset: {fileID: 0}
---- !u!54 &1695752750
-Rigidbody:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1695752749}
-  serializedVersion: 4
-  m_Mass: 0.24
-  m_Drag: 0
-  m_AngularDrag: 0.05
-  m_CenterOfMass: {x: 0, y: 0, z: 0}
-  m_InertiaTensor: {x: 1, y: 1, z: 1}
-  m_InertiaRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_IncludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_ExcludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_ImplicitCom: 1
-  m_ImplicitTensor: 1
-  m_UseGravity: 1
-  m_IsKinematic: 0
-  m_Interpolate: 1
-  m_Constraints: 0
-  m_CollisionDetection: 2
 --- !u!114 &1695752751
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -4606,7 +4602,7 @@ MonoBehaviour:
   m_Name:
   m_EditorClassIdentifier:
   objectId: 303
-  body: {fileID: 1695752750}
+  body: {fileID: 900000010}
   colliders:
   - {fileID: 2128049084}
   massKg: 0.24
@@ -5196,9 +5192,6 @@ PrefabInstance:
     m_AddedComponents:
     - targetCorrespondingSourceObject: {fileID: 5979373250524795636, guid: 34efb8118c8223740bb5f3e68190dc12, type: 3}
       insertIndex: -1
-      addedObject: {fileID: 1939776111}
-    - targetCorrespondingSourceObject: {fileID: 5979373250524795636, guid: 34efb8118c8223740bb5f3e68190dc12, type: 3}
-      insertIndex: -1
       addedObject: {fileID: 1939776112}
   m_SourcePrefab: {fileID: 100100000, guid: 34efb8118c8223740bb5f3e68190dc12, type: 3}
 --- !u!114 &1939776108 stripped
@@ -5222,33 +5215,6 @@ GameObject:
   m_CorrespondingSourceObject: {fileID: 5979373250524795636, guid: 34efb8118c8223740bb5f3e68190dc12, type: 3}
   m_PrefabInstance: {fileID: 1939776107}
   m_PrefabAsset: {fileID: 0}
---- !u!54 &1939776111
-Rigidbody:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1939776110}
-  serializedVersion: 4
-  m_Mass: 0.18
-  m_Drag: 0
-  m_AngularDrag: 0.05
-  m_CenterOfMass: {x: 0, y: 0, z: 0}
-  m_InertiaTensor: {x: 1, y: 1, z: 1}
-  m_InertiaRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_IncludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_ExcludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_ImplicitCom: 1
-  m_ImplicitTensor: 1
-  m_UseGravity: 1
-  m_IsKinematic: 0
-  m_Interpolate: 1
-  m_Constraints: 0
-  m_CollisionDetection: 2
 --- !u!114 &1939776112
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -5262,7 +5228,7 @@ MonoBehaviour:
   m_Name:
   m_EditorClassIdentifier:
   objectId: 101
-  body: {fileID: 1939776111}
+  body: {fileID: 900000000}
   colliders:
   - {fileID: 1638207867}
   massKg: 0.18
@@ -5715,6 +5681,7 @@ GameObject:
   - component: {fileID: 2128049086}
   - component: {fileID: 2128049084}
   - component: {fileID: 2128049085}
+  - component: {fileID: 900000010}
   m_Layer: 0
   m_Name: Visual_Cylinder
   m_TagString: Untagged
@@ -5722,6 +5689,33 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
+--- !u!54 &900000010
+Rigidbody:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2128049083}
+  serializedVersion: 4
+  m_Mass: 1
+  m_Drag: 0
+  m_AngularDrag: 0.05
+  m_CenterOfMass: {x: 0, y: 0, z: 0}
+  m_InertiaTensor: {x: 1, y: 1, z: 1}
+  m_InertiaRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ImplicitCom: 1
+  m_ImplicitTensor: 1
+  m_UseGravity: 1
+  m_IsKinematic: 0
+  m_Interpolate: 1
+  m_Constraints: 0
+  m_CollisionDetection: 0
 --- !u!136 &2128049084
 CapsuleCollider:
   m_ObjectHideFlags: 0

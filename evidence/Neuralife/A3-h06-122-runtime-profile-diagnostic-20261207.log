@@ -1,0 +1,633 @@
+[Licensing::Module] Trying to connect to existing licensing client channel...
+[Licensing::IpcConnector] Successfully connected to: "LicenseClient-Ait" at "2026-12-07T09:54:22.3989459Z"
+[Licensing::Client] Code 10 while verifying Licensing Client signature (process Id: 10652, path: "D:/SoftwareManagement/Unity/2022.3.62f3c1/Editor/Data/Resources/Licensing/Client/Unity.Licensing.Client.exe")
+[Licensing::Module] LicensingClient has failed validation; ignoring
+[Licensing::Client] Handshaking with LicensingClient:
+  Version:                 1.16.2+bdef8f5
+  Session Id:              659dcea7bdc1483d8ff00711b0284001
+  Correlation Id:          7e03ea99067242ab7b7b4a78463b538c
+  External correlation Id: 6357086510937552664
+  Machine Id:              m0IoIR187AV0q7A3/drG4OWfZ+M=
+[Licensing::Module] Successfully connected to LicensingClient on channel: "LicenseClient-Ait" (connect: 0.00s, validation: 0.01s, handshake: 0.04s)
+[Licensing::IpcConnector] Successfully connected to: "LicenseClient-Ait-notifications" at "2026-12-07T09:54:22.4499348Z"
+[Licensing::Module] Error: Access token is unavailable; failed to update
+[Licensing::Client] Successfully updated license
+Built from '2022.3/china_unity/release' branch; Version is '2022.3.62f3c1 (1623fc0bbb97) revision 1451004'; Using compiler version '192829333'; Build Type 'Release'
+OS: 'Windows 11  (10.0.26200) 64bit Enterprise' Language: 'zh' Physical Memory: 63162 MB
+[Licensing::Client] Successfully resolved entitlement details
+[Licensing::Module] Serial number assigned to: "F4-X4QC-62M7-ZMJV-6H4E-XXXX"
+BatchMode: 1, IsHumanControllingUs: 0, StartBugReporterOnCrash: 0, Is64bit: 1, IsPro: 0
+[Licensing::Client] Successfully resolved entitlement details
+
+COMMAND LINE ARGUMENTS:
+D:\SoftwareManagement\Unity\2022.3.62f3c1\Editor\Unity.exe
+-batchmode
+-force-d3d11
+-projectPath
+C:\Users\Ait\Desktop\Neuralife-worktrees\Neuralife-A3-wrist-20261207
+-runTests
+-testPlatform
+PlayMode
+-assemblyNames
+Neuralife.VirtualHand.PlayTests
+-testFilter
+AnatomicalWristLabTests.ActualReadback_ComesFromAuthorizedChain_NotCommand
+-testResults
+C:\Users\Ait\Desktop\Neuralife-worktrees\Neuralife-A3-wrist-20261207\evidence\Neuralife\A3-h06-122-diagnostic-state-20261207.xml
+-logFile
+C:\Users\Ait\Desktop\Neuralife-worktrees\Neuralife-A3-wrist-20261207\evidence\Neuralife\A3-h06-122-diagnostic-state-20261207.log
+Successfully changed project path to: C:\Users\Ait\Desktop\Neuralife-worktrees\Neuralife-A3-wrist-20261207
+C:/Users/Ait/Desktop/Neuralife-worktrees/Neuralife-A3-wrist-20261207
+[UnityMemory] Configuration Parameters - Can be set up in boot.config
+    "memorysetup-bucket-allocator-granularity=16"
+    "memorysetup-bucket-allocator-bucket-count=8"
+    "memorysetup-bucket-allocator-block-size=33554432"
+    "memorysetup-bucket-allocator-block-count=8"
+    "memorysetup-main-allocator-block-size=16777216"
+    "memorysetup-thread-allocator-block-size=16777216"
+    "memorysetup-gfx-main-allocator-block-size=16777216"
+    "memorysetup-gfx-thread-allocator-block-size=16777216"
+    "memorysetup-cache-allocator-block-size=4194304"
+    "memorysetup-typetree-allocator-block-size=2097152"
+    "memorysetup-profiler-bucket-allocator-granularity=16"
+    "memorysetup-profiler-bucket-allocator-bucket-count=8"
+    "memorysetup-profiler-bucket-allocator-block-size=33554432"
+    "memorysetup-profiler-bucket-allocator-block-count=8"
+    "memorysetup-profiler-allocator-block-size=16777216"
+    "memorysetup-profiler-editor-allocator-block-size=1048576"
+    "memorysetup-temp-allocator-size-main=16777216"
+    "memorysetup-job-temp-allocator-block-size=2097152"
+    "memorysetup-job-temp-allocator-block-size-background=1048576"
+    "memorysetup-job-temp-allocator-reduction-small-platforms=262144"
+    "memorysetup-allocator-temp-initial-block-size-main=262144"
+    "memorysetup-allocator-temp-initial-block-size-worker=262144"
+    "memorysetup-temp-allocator-size-background-worker=32768"
+    "memorysetup-temp-allocator-size-job-worker=262144"
+    "memorysetup-temp-allocator-size-preload-manager=33554432"
+    "memorysetup-temp-allocator-size-nav-mesh-worker=65536"
+    "memorysetup-temp-allocator-size-audio-worker=65536"
+    "memorysetup-temp-allocator-size-cloud-worker=32768"
+    "memorysetup-temp-allocator-size-gi-baking-worker=262144"
+    "memorysetup-temp-allocator-size-gfx=262144"
+Player connection [55156]  Target information:
+
+Player connection [55156]  * "[IP] 172.24.192.1 [Port] 55506 [Flags] 2 [Guid] 4011824309 [EditorId] 4011824309 [Version] 1048832 [Id] WindowsEditor(7,AitSM1026C) [Debug] 1 [PackageName] WindowsEditor [ProjectName] Editor" 
+
+Player connection [55156]  * "[IP] 192.168.1.12 [Port] 55506 [Flags] 2 [Guid] 4011824309 [EditorId] 4011824309 [Version] 1048832 [Id] WindowsEditor(7,AitSM1026C) [Debug] 1 [PackageName] WindowsEditor [ProjectName] Editor" 
+
+Player connection [55156] Host joined multi-casting on [225.0.0.222:54997]...
+Player connection [55156] Host joined alternative multi-casting on [225.0.0.222:34997]...
+Input System module state changed to: Initialized.
+[PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+[Package Manager] UpmClient::Connect -- Connected to IPC stream "Upm-41100" after 0.2 seconds.
+[Package Manager] Restoring resolved packages state from cache
+[Licensing::Client] Successfully resolved entitlement details
+[Package Manager] Registered 26 packages:
+  Packages from [https://packages.unity.cn]:
+    com.unity.burst@1.8.21 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\Neuralife-A3-wrist-20261207\Library\PackageCache\com.unity.burst@1.8.21)
+    com.unity.test-framework@1.1.33 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\Neuralife-A3-wrist-20261207\Library\PackageCache\com.unity.test-framework@1.1.33)
+    com.unity.textmeshpro@3.0.6 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\Neuralife-A3-wrist-20261207\Library\PackageCache\com.unity.textmeshpro@3.0.6)
+    com.unity.inputsystem@1.7.0 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\Neuralife-A3-wrist-20261207\Library\PackageCache\com.unity.inputsystem@1.7.0)
+    com.unity.xr.management@4.4.1 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\Neuralife-A3-wrist-20261207\Library\PackageCache\com.unity.xr.management@4.4.1)
+    com.unity.xr.openxr@1.11.0 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\Neuralife-A3-wrist-20261207\Library\PackageCache\com.unity.xr.openxr@1.11.0)
+    com.unity.xr.legacyinputhelpers@2.1.12 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\Neuralife-A3-wrist-20261207\Library\PackageCache\com.unity.xr.legacyinputhelpers@2.1.12)
+    com.unity.xr.core-utils@2.5.2 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\Neuralife-A3-wrist-20261207\Library\PackageCache\com.unity.xr.core-utils@2.5.2)
+    com.unity.ext.nunit@1.0.6 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\Neuralife-A3-wrist-20261207\Library\PackageCache\com.unity.ext.nunit@1.0.6)
+    com.unity.mathematics@1.2.6 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\Neuralife-A3-wrist-20261207\Library\PackageCache\com.unity.mathematics@1.2.6)
+    com.unity.collections@1.2.4 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\Neuralife-A3-wrist-20261207\Library\PackageCache\com.unity.collections@1.2.4)
+  Built-in packages:
+    com.unity.ugui@1.0.0 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\Neuralife-A3-wrist-20261207\Library\PackageCache\com.unity.ugui@1.0.0)
+    com.unity.modules.audio@1.0.0 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\Neuralife-A3-wrist-20261207\Library\PackageCache\com.unity.modules.audio@1.0.0)
+    com.unity.modules.imageconversion@1.0.0 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\Neuralife-A3-wrist-20261207\Library\PackageCache\com.unity.modules.imageconversion@1.0.0)
+    com.unity.modules.screencapture@1.0.0 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\Neuralife-A3-wrist-20261207\Library\PackageCache\com.unity.modules.screencapture@1.0.0)
+    com.unity.modules.imgui@1.0.0 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\Neuralife-A3-wrist-20261207\Library\PackageCache\com.unity.modules.imgui@1.0.0)
+    com.unity.modules.jsonserialize@1.0.0 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\Neuralife-A3-wrist-20261207\Library\PackageCache\com.unity.modules.jsonserialize@1.0.0)
+    com.unity.modules.physics@1.0.0 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\Neuralife-A3-wrist-20261207\Library\PackageCache\com.unity.modules.physics@1.0.0)
+    com.unity.modules.ui@1.0.0 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\Neuralife-A3-wrist-20261207\Library\PackageCache\com.unity.modules.ui@1.0.0)
+    com.unity.modules.xr@1.0.0 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\Neuralife-A3-wrist-20261207\Library\PackageCache\com.unity.modules.xr@1.0.0)
+    com.unity.modules.uielements@1.0.0 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\Neuralife-A3-wrist-20261207\Library\PackageCache\com.unity.modules.uielements@1.0.0)
+    com.unity.modules.animation@1.0.0 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\Neuralife-A3-wrist-20261207\Library\PackageCache\com.unity.modules.animation@1.0.0)
+    com.unity.modules.subsystems@1.0.0 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\Neuralife-A3-wrist-20261207\Library\PackageCache\com.unity.modules.subsystems@1.0.0)
+    com.unity.modules.vr@1.0.0 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\Neuralife-A3-wrist-20261207\Library\PackageCache\com.unity.modules.vr@1.0.0)
+    com.unity.modules.unitywebrequest@1.0.0 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\Neuralife-A3-wrist-20261207\Library\PackageCache\com.unity.modules.unitywebrequest@1.0.0)
+  Local Tarball packages:
+    com.unity.cloud.gltfast@file:C:\Users\Ait\Desktop\Neuralife-worktrees\Neuralife-A3-wrist-20261207\Packages\com.unity.cloud.gltfast-6.13.1.tgz (location: C:\Users\Ait\Desktop\Neuralife-worktrees\Neuralife-A3-wrist-20261207\Library\PackageCache\com.unity.cloud.gltfast@b54c95539f6a)
+[Subsystems] Looking for new subsystems at path C:\Users\Ait\Desktop\Neuralife-worktrees\Neuralife-A3-wrist-20261207\Library\PackageCache\com.unity.xr.openxr@1.11.0
+[Subsystems] Novel subsystem found at Library/PackageCache/com.unity.xr.openxr@1.11.0/Runtime/UnitySubsystemsManifest.json
+[Subsystems] Discovering subsystems at path D:/SoftwareManagement/Unity/2022.3.62f3c1/Editor/Data/Resources/UnitySubsystems
+[Subsystems] Discovering subsystems at path C:/Users/Ait/Desktop/Neuralife-worktrees/Neuralife-A3-wrist-20261207/Assets
+[Subsystems] Discovering subsystems at path C:\Users\Ait\Desktop\Neuralife-worktrees\Neuralife-A3-wrist-20261207\Library\PackageCache\com.unity.xr.openxr@1.11.0
+[Subsystems] No descriptors matched for  examples in Library/PackageCache/com.unity.xr.openxr@1.11.0/Runtime/UnitySubsystemsManifest.json.
+[Subsystems] 1 'inputs' descriptors matched in Library/PackageCache/com.unity.xr.openxr@1.11.0/Runtime/UnitySubsystemsManifest.json
+[Subsystems] 1 'displays' descriptors matched in Library/PackageCache/com.unity.xr.openxr@1.11.0/Runtime/UnitySubsystemsManifest.json
+[Subsystems] No descriptors matched for  meshings in Library/PackageCache/com.unity.xr.openxr@1.11.0/Runtime/UnitySubsystemsManifest.json.
+Package Manager log level set to [2]
+[Package Manager] Done registering packages in 0.08 seconds
+Refreshing native plugins compatible for Editor in 60.88 ms, found 6 plugins.
+Preloading 0 native plugins for Editor in 0.00 ms.
+Initialize engine version: 2022.3.62f3c1 (1623fc0bbb97)
+[Subsystems] Discovering subsystems at path D:/SoftwareManagement/Unity/2022.3.62f3c1/Editor/Data/Resources/UnitySubsystems
+[Subsystems] Discovering subsystems at path C:/Users/Ait/Desktop/Neuralife-worktrees/Neuralife-A3-wrist-20261207/Assets
+[Subsystems] Discovering subsystems at path C:\Users\Ait\Desktop\Neuralife-worktrees\Neuralife-A3-wrist-20261207\Library\PackageCache\com.unity.xr.openxr@1.11.0
+[Subsystems] No descriptors matched for  examples in Library/PackageCache/com.unity.xr.openxr@1.11.0/Runtime/UnitySubsystemsManifest.json.
+[Subsystems] 1 'inputs' descriptors matched in Library/PackageCache/com.unity.xr.openxr@1.11.0/Runtime/UnitySubsystemsManifest.json
+[Subsystems] 1 'displays' descriptors matched in Library/PackageCache/com.unity.xr.openxr@1.11.0/Runtime/UnitySubsystemsManifest.json
+[Subsystems] No descriptors matched for  meshings in Library/PackageCache/com.unity.xr.openxr@1.11.0/Runtime/UnitySubsystemsManifest.json.
+Forcing GfxDevice: Direct3D 11
+GfxDevice: creating device client; threaded=0; jobified=0
+Direct3D:
+    Version:  Direct3D 11.0 [level 11.1]
+    Renderer: NVIDIA GeForce RTX 4060 (ID=0x2882)
+    Vendor:   NVIDIA
+    VRAM:     7956 MB
+    Driver:   32.0.16.1088
+[Licensing::Client] Successfully resolved entitlement details
+Initialize mono
+Mono path[0] = 'D:/SoftwareManagement/Unity/2022.3.62f3c1/Editor/Data/Managed'
+Mono path[1] = 'D:/SoftwareManagement/Unity/2022.3.62f3c1/Editor/Data/MonoBleedingEdge/lib/mono/unityjit-win32'
+Mono config path = 'D:/SoftwareManagement/Unity/2022.3.62f3c1/Editor/Data/MonoBleedingEdge/etc'
+Using monoOptions --debugger-agent=transport=dt_socket,embedding=1,server=y,suspend=n,address=127.0.0.1:56100
+Using cacheserver namespaces - metadata:defaultmetadata, artifacts:defaultartifacts
+Using cacheserver namespaces - metadata:defaultmetadata, artifacts:defaultartifacts
+ImportWorker Server TCP listen port: 0
+Begin MonoManager ReloadAssembly
+Registering precompiled unity dll's ...
+Register platform support module: D:/SoftwareManagement/Unity/2022.3.62f3c1/Editor/Data/PlaybackEngines/WebGLSupport/UnityEditor.WebGL.Extensions.dll
+Register platform support module: D:/SoftwareManagement/Unity/2022.3.62f3c1/Editor/Data/PlaybackEngines/WindowsStandaloneSupport/UnityEditor.WindowsStandalone.Extensions.dll
+Registered in 0.013257 seconds.
+- Loaded All Assemblies, in  0.278 seconds
+Native extension for WindowsStandalone target not found
+Native extension for WebGL target not found
+Mono: successfully reloaded assembly
+- Finished resetting the current domain, in  0.151 seconds
+Domain Reload Profiling: 423ms
+	BeginReloadAssembly (88ms)
+		ExecutionOrderSort (0ms)
+		DisableScriptedObjects (0ms)
+		BackupInstance (0ms)
+		ReleaseScriptingObjects (0ms)
+		CreateAndSetChildDomain (1ms)
+	RebuildCommonClasses (20ms)
+	RebuildNativeTypeToScriptingClass (6ms)
+	initialDomainReloadingComplete (59ms)
+	LoadAllAssembliesAndSetupDomain (99ms)
+		LoadAssemblies (83ms)
+		RebuildTransferFunctionScriptingTraits (0ms)
+		AnalyzeDomain (96ms)
+			TypeCache.Refresh (94ms)
+				TypeCache.ScanAssembly (84ms)
+			ScanForSourceGeneratedMonoScriptInfo (0ms)
+			ResolveRequiredComponents (0ms)
+	FinalizeReload (151ms)
+		ReleaseScriptCaches (0ms)
+		RebuildScriptCaches (0ms)
+		SetupLoadedEditorAssemblies (122ms)
+			LogAssemblyErrors (0ms)
+			InitializePlatformSupportModulesInManaged (7ms)
+			SetLoadedEditorAssemblies (3ms)
+			RefreshPlugins (0ms)
+			BeforeProcessingInitializeOnLoad (1ms)
+			ProcessInitializeOnLoadAttributes (81ms)
+			ProcessInitializeOnLoadMethodAttributes (28ms)
+			AfterProcessingInitializeOnLoad (0ms)
+			EditorAssembliesLoaded (0ms)
+		ExecutionOrderSort2 (0ms)
+		AwakeInstancesAfterBackupRestoration (0ms)
+[Licensing::Client] Successfully resolved entitlement details
+Application.AssetDatabase Initial Refresh Start
+[ScriptCompilation] Requested script compilation because: Assetdatabase observed changes in script compilation related files
+Starting: D:\SoftwareManagement\Unity\2022.3.62f3c1\Editor\Data\bee_backend.exe --ipc --defer-dag-verification --dagfile="Library/Bee/1900b0aE.dag" --continue-on-failure --profile="Library/Bee/backend1.traceevents" ScriptAssemblies
+WorkingDir: C:/Users/Ait/Desktop/Neuralife-worktrees/Neuralife-A3-wrist-20261207
+DisplayProgressbar: Compiling Scripts
+ExitCode: 0 Duration: 1s12ms
+[513/671    0s] ILPP-Configuration Library/ilpp-configuration.nevergeneratedoutput
+[667/671    0s] Csc Library/Bee/artifacts/1900b0aE.dag/Neuralife.VirtualHand.PlayTests.dll (+2 others)
+[668/671    0s] ILPostProcess Library/Bee/artifacts/1900b0aE.dag/post-processed/Neuralife.VirtualHand.PlayTests.dll (+pdb)
+Processing assembly Library/Bee/artifacts/1900b0aE.dag/Neuralife.VirtualHand.PlayTests.dll, with 121 defines and 195 references
+
+processors: zzzUnity.Burst.CodeGen.BurstILPostProcessor
+
+running zzzUnity.Burst.CodeGen.BurstILPostProcessor
+[669/671    0s] CopyFiles Library/ScriptAssemblies/Neuralife.VirtualHand.PlayTests.pdb
+[670/671    0s] CopyFiles Library/ScriptAssemblies/Neuralife.VirtualHand.PlayTests.dll
+*** Tundra build success (0.97 seconds), 5 items updated, 671 evaluated
+AssetDatabase: script compilation time: 1.405174s
+Begin MonoManager ReloadAssembly
+- Loaded All Assemblies, in  0.482 seconds
+Refreshing native plugins compatible for Editor in 46.24 ms, found 6 plugins.
+Preloading 0 native plugins for Editor in 0.00 ms.
+Start importing Assets/VirtualHand/Tests/PlayMode/AnatomicalWristLabTests.cs using Guid(730c510208819fa4a97efe9b6bcfadd2) Importer(-1,00000000000000000000000000000000) [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+ -> (artifact id: '62fa13caeb0211ae7ec780571d9a979d') in 0.010072 seconds
+Refreshing native plugins compatible for Editor in 44.34 ms, found 6 plugins.
+Native extension for WindowsStandalone target not found
+Native extension for WebGL target not found
+Mono: successfully reloaded assembly
+- Finished resetting the current domain, in  1.726 seconds
+Domain Reload Profiling: 2193ms
+	BeginReloadAssembly (123ms)
+		ExecutionOrderSort (0ms)
+		DisableScriptedObjects (3ms)
+		BackupInstance (0ms)
+		ReleaseScriptingObjects (0ms)
+		CreateAndSetChildDomain (25ms)
+	RebuildCommonClasses (23ms)
+	RebuildNativeTypeToScriptingClass (6ms)
+	initialDomainReloadingComplete (34ms)
+	LoadAllAssembliesAndSetupDomain (281ms)
+		LoadAssemblies (291ms)
+		RebuildTransferFunctionScriptingTraits (0ms)
+		AnalyzeDomain (55ms)
+			TypeCache.Refresh (42ms)
+				TypeCache.ScanAssembly (35ms)
+			ScanForSourceGeneratedMonoScriptInfo (10ms)
+			ResolveRequiredComponents (2ms)
+	FinalizeReload (1727ms)
+		ReleaseScriptCaches (0ms)
+		RebuildScriptCaches (0ms)
+		SetupLoadedEditorAssemblies (1660ms)
+			LogAssemblyErrors (0ms)
+			InitializePlatformSupportModulesInManaged (7ms)
+			SetLoadedEditorAssemblies (3ms)
+			RefreshPlugins (0ms)
+			BeforeProcessingInitializeOnLoad (52ms)
+			ProcessInitializeOnLoadAttributes (1499ms)
+			ProcessInitializeOnLoadMethodAttributes (86ms)
+			AfterProcessingInitializeOnLoad (13ms)
+			EditorAssembliesLoaded (0ms)
+		ExecutionOrderSort2 (0ms)
+		AwakeInstancesAfterBackupRestoration (5ms)
+Refreshing native plugins compatible for Editor in 23.19 ms, found 6 plugins.
+Preloading 0 native plugins for Editor in 0.00 ms.
+Asset Pipeline Refresh (id=fef81342f14930e41890ae10c1dda18f): Total: 5.335 seconds - Initiated by InitialRefreshV2(ForceSynchronousImport)
+	Summary:
+		Imports: total=1 (actual=1, local cache=0, cache server=0)
+		Asset DB Process Time: managed=2 ms, native=1426 ms
+		Asset DB Callback time: managed=75 ms, native=47 ms
+		Scripting: domain reloads=1, domain reload time=2344 ms, compile time=1407 ms, other=31 ms
+		Project Asset Count: scripts=2826, non-scripts=536
+		Asset File Changes: new=0, changed=1, moved=0, deleted=0
+		Scan Filter Count: 0
+	InvokeBeforeRefreshCallbacks: 3.196ms
+	ApplyChangesToAssetFolders: 0.033ms
+	Scan: 70.648ms
+	OnSourceAssetsModified: 1.824ms
+	GetAllGuidsForCategorization: 0.698ms
+	CategorizeAssets: 36.872ms
+	ImportOutOfDateAssets: 1842.995ms (404.652ms without children)
+		ImportManagerImport: 12.848ms (2.296ms without children)
+			ImportInProcess: 10.524ms
+			UpdateCategorizedAssets: 0.027ms
+		CompileScripts: 1407.022ms
+		ReloadNativeAssets: 0.004ms
+		UnloadImportedAssets: 16.191ms
+		ReloadImportedAssets: 0.487ms
+		EnsureUptoDateAssetsAreRegisteredWithGuidPM: 1.248ms
+		InitializingProgressBar: 0.001ms
+		PostProcessAllAssetNotificationsAddChangedAssets: 0.001ms
+		OnDemandSchedulerStart: 0.541ms
+	PostProcessAllAssets: 94.852ms
+	Hotreload: 23.817ms
+	GatherAllCurrentPrimaryArtifactRevisions: 0.001ms
+	UnloadStreamsBegin: 0.775ms
+	PersistCurrentRevisions: 0.260ms
+	UnloadStreamsEnd: 0.027ms
+	GenerateScriptTypeHashes: 3.941ms
+	Untracked: 3259.133ms
+Application.AssetDatabase Initial Refresh End
+Launched and connected shader compiler UnityShaderCompiler.exe after 0.06 seconds
+Scanning for USB devices : 44.517ms
+Initializing Unity extensions:
+[MODES] ModeService[none].Initialize
+[MODES] ModeService[none].LoadModes
+[MODES] Loading mode Default (0) for mode-current-id-Game04-VirtualHand
+[PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+ProgressiveSceneManager::Cancel()
+Unloading 3 Unused Serialized files (Serialized files now loaded: 0)
+Unloading 81 unused Assets / (492.9 KB). Loaded Objects now: 2769.
+Memory consumption went from 104.1 MB to 103.6 MB.
+Total: 4.141100 ms (FindLiveObjects: 0.210200 ms CreateObjectMapping: 0.028200 ms MarkObjects: 3.588200 ms  DeleteObjects: 0.313800 ms)
+
+[Project] Loading completed in 11.272 seconds
+	Project init time: 				7.017 seconds
+		Template init time: 		0.000 seconds
+		Package Manager init time: 		0.210 seconds
+		Asset Database init time: 		0.270 seconds
+		Global illumination init time: 	0.005 seconds
+		Assemblies load time: 			0.454 seconds
+		Unity extensions init time: 	0.003 seconds
+		Asset Database refresh time: 	0.000 seconds
+	Scene opening time: 			0.481 seconds
+##utp:{"type":"ProjectInfo","version":2,"phase":"Immediate","time":1796637273632,"processId":41100,"projectLoad":11.272435900000002,"projectInit":7.0171238,"templateInit":0.0,"packageManagerInit":0.210213,"assetDatabaseInit":0.2695355,"globalIlluminationInit":0.0054006,"assembliesLoad":0.4541417,"unityExtensionsInit":0.0028484,"assetDatabaseRefresh":0.0,"sceneOpening":0.481094}
+##utp:{"type":"EditorInfo","version":2,"phase":"Immediate","time":1796637273632,"processId":41100,"editorVersion":"2022.3.62f3c1 (1623fc0bbb97)","branch":"2022.3/china_unity/release","buildType":"Release","platform":"Windows"}
+Running tests for PlayMode
+With test filter: AnatomicalWristLabTests.ActualReadback_ComesFromAuthorizedChain_NotCommand
+Executing tests with settings: test mode = PlayMode
+UnityEngine.StackTraceUtility:ExtractStackTrace ()
+UnityEngine.DebugLogHandler:LogFormat (UnityEngine.LogType,UnityEngine.Object,string,object[])
+UnityEngine.Logger:Log (UnityEngine.LogType,object)
+UnityEngine.Debug:Log (object)
+UnityEditor.TestTools.TestRunner.CommandLineTest.Executer:InitializeAndExecuteRun (string[]) (at ./Library/PackageCache/com.unity.test-framework@1.1.33/UnityEditor.TestRunner/CommandLineTest/Executer.cs:47)
+UnityEditor.TestTools.TestRunner.CommandLineTest.TestStarter:UpdateWatch () (at ./Library/PackageCache/com.unity.test-framework@1.1.33/UnityEditor.TestRunner/CommandLineTest/TestStarter.cs:50)
+UnityEditor.EditorApplication:Internal_CallUpdateFunctions ()
+
+(Filename: ./Library/PackageCache/com.unity.test-framework@1.1.33/UnityEditor.TestRunner/CommandLineTest/Executer.cs Line: 47)
+
+[UnityConnectServicesConfig] config is NOT valid, switching to default
+Created GICache directory at C:/Users/Ait/AppData/LocalLow/Unity/Caches/GiCache. Took: 0.070s, timestamps: [11.280 - 11.350]
+gi::BakeBackendSwitch: switching bake backend from 3 to 1.
+[00:00:00] Builtin Sky manager started.
+[Licensing::Client] Successfully resolved entitlement details
+[00:00:00] Finished 1 Bake Ambient Probe job (0.00s execute, 0.00s integrate, 0.10s wallclock)
+[PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+Unloading 3 Unused Serialized files (Serialized files now loaded: 0)
+Unloading 0 unused Assets / (0 B). Loaded Objects now: 2789.
+Memory consumption went from 110.9 MB to 110.9 MB.
+Total: 4.459100 ms (FindLiveObjects: 0.120300 ms CreateObjectMapping: 0.027200 ms MarkObjects: 4.306600 ms  DeleteObjects: 0.004500 ms)
+
+Start importing Assets/XR/Settings/OpenXR Package Settings.asset using Guid(da54d11d6b969ea459be62e5971f8999) Importer(-1,00000000000000000000000000000000) [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+ -> (artifact id: 'cadafd4f066377f9cdcfd14b66789f1a') in 0.004431 seconds
+Refreshing native plugins compatible for Editor in 29.29 ms, found 6 plugins.
+Preloading 0 native plugins for Editor in 0.00 ms.
+Asset Pipeline Refresh (id=b32f879e40ad6c74aa621ccd071ab5f2): Total: 0.067 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
+Start importing Assets/InitTestScene639322628740046578.unity using Guid(6c84c9573ad8a754dae0d93414bbc64d) Importer(-1,00000000000000000000000000000000) [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+ -> (artifact id: '837e51f6f2f0f64c2565e9245089a884') in 0.001348 seconds
+Refreshing native plugins compatible for Editor in 23.67 ms, found 6 plugins.
+Preloading 0 native plugins for Editor in 0.00 ms.
+Asset Pipeline Refresh (id=30265e5bf03299f4698bcd55a438bc17): Total: 0.040 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
+[00:00:00] Finished 1 Bake Ambient Probe job (0.00s execute, 0.00s integrate, 0.10s wallclock)
+Reloading assemblies for play mode.
+Reloading assemblies after forced synchronous recompile.
+Begin MonoManager ReloadAssembly
+- Loaded All Assemblies, in  0.369 seconds
+Refreshing native plugins compatible for Editor in 41.93 ms, found 6 plugins.
+Native extension for WindowsStandalone target not found
+Native extension for WebGL target not found
+Mono: successfully reloaded assembly
+- Finished resetting the current domain, in  0.324 seconds
+Domain Reload Profiling: 685ms
+	BeginReloadAssembly (268ms)
+		ExecutionOrderSort (0ms)
+		DisableScriptedObjects (2ms)
+		BackupInstance (0ms)
+		ReleaseScriptingObjects (0ms)
+		CreateAndSetChildDomain (181ms)
+	RebuildCommonClasses (20ms)
+	RebuildNativeTypeToScriptingClass (6ms)
+	initialDomainReloadingComplete (26ms)
+	LoadAllAssembliesAndSetupDomain (41ms)
+		LoadAssemblies (101ms)
+		RebuildTransferFunctionScriptingTraits (0ms)
+		AnalyzeDomain (7ms)
+			TypeCache.Refresh (3ms)
+				TypeCache.ScanAssembly (0ms)
+			ScanForSourceGeneratedMonoScriptInfo (0ms)
+			ResolveRequiredComponents (2ms)
+	FinalizeReload (324ms)
+		ReleaseScriptCaches (0ms)
+		RebuildScriptCaches (0ms)
+		SetupLoadedEditorAssemblies (227ms)
+			LogAssemblyErrors (0ms)
+			InitializePlatformSupportModulesInManaged (5ms)
+			SetLoadedEditorAssemblies (4ms)
+			RefreshPlugins (0ms)
+			BeforeProcessingInitializeOnLoad (42ms)
+			ProcessInitializeOnLoadAttributes (134ms)
+			ProcessInitializeOnLoadMethodAttributes (29ms)
+			AfterProcessingInitializeOnLoad (13ms)
+			EditorAssembliesLoaded (0ms)
+		ExecutionOrderSort2 (0ms)
+		AwakeInstancesAfterBackupRestoration (4ms)
+Asset Pipeline Refresh (id=3ace93af0a144e548952745d5c59078e): Total: 0.853 seconds - Initiated by StopAssetImportingV2(ForceSynchronousImport | ForceDomainReload)
+	Summary:
+		Imports: total=0 (actual=0, local cache=0, cache server=0)
+		Asset DB Process Time: managed=0 ms, native=75 ms
+		Asset DB Callback time: managed=9 ms, native=2 ms
+		Scripting: domain reloads=1, domain reload time=763 ms, compile time=1 ms, other=0 ms
+		Project Asset Count: scripts=2826, non-scripts=537
+		Asset File Changes: new=0, changed=0, moved=0, deleted=0
+		Scan Filter Count: 0
+	InvokeBeforeRefreshCallbacks: 2.975ms
+	ApplyChangesToAssetFolders: 0.043ms
+	Scan: 0.002ms
+	OnSourceAssetsModified: 0.002ms
+	GetAllGuidsForCategorization: 0.469ms
+	CategorizeAssets: 29.715ms
+	ImportOutOfDateAssets: 380.681ms (377.714ms without children)
+		CompileScripts: 1.231ms
+		CollectScriptTypesHashes: 0.129ms
+		ReloadNativeAssets: 0.100ms
+		UnloadImportedAssets: 0.356ms
+		EnsureUptoDateAssetsAreRegisteredWithGuidPM: 0.508ms
+		InitializingProgressBar: 0.001ms
+		PostProcessAllAssetNotificationsAddChangedAssets: 0.001ms
+		OnDemandSchedulerStart: 0.640ms
+	PostProcessAllAssets: 9.569ms
+	GatherAllCurrentPrimaryArtifactRevisions: 0.093ms
+	UnloadStreamsBegin: 0.035ms
+	PersistCurrentRevisions: 0.078ms
+	UnloadStreamsEnd: 0.019ms
+	GenerateScriptTypeHashes: 1.402ms
+	Untracked: 428.873ms
+[PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+Loaded scene 'Temp/__Backupscenes/0.backup'
+	Deserialize:            0.891 ms
+	Integration:            167.018 ms
+	Integration of assets:  0.002 ms
+	Thread Wait Time:       0.009 ms
+	Total Operation Time:   167.920 ms
+[MODES] ModeService[none].Initialize
+[MODES] ModeService[none].LoadModes
+[MODES] Loading mode Default (0) for mode-current-id-Game04-VirtualHand
+Unloading 7 Unused Serialized files (Serialized files now loaded: 0)
+[PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+UnloadTime: 0.432800 ms
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+UnityEngine.StackTraceUtility:ExtractStackTrace ()
+UnityEngine.DebugLogHandler:LogFormat (UnityEngine.LogType,UnityEngine.Object,string,object[])
+UnityEngine.Logger:Log (UnityEngine.LogType,object)
+UnityEngine.Debug:Log (object)
+Neuralife.VirtualHand.HandRigDriver:ApplyProportionsOnce () (at Assets/VirtualHand/Scripts/Runtime/HandRigDriver.cs:242)
+Neuralife.VirtualHand.HandRigDriver:Awake () (at Assets/VirtualHand/Scripts/Runtime/HandRigDriver.cs:196)
+
+(Filename: Assets/VirtualHand/Scripts/Runtime/HandRigDriver.cs Line: 242)
+
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+UnityEngine.StackTraceUtility:ExtractStackTrace ()
+UnityEngine.DebugLogHandler:LogFormat (UnityEngine.LogType,UnityEngine.Object,string,object[])
+UnityEngine.Logger:Log (UnityEngine.LogType,object)
+UnityEngine.Debug:Log (object)
+Neuralife.VirtualHand.HandRigDriver:CacheNativeBones () (at Assets/VirtualHand/Scripts/Runtime/HandRigDriver.cs:432)
+Neuralife.VirtualHand.HandRigDriver:CacheBonesCore () (at Assets/VirtualHand/Scripts/Runtime/HandRigDriver.cs:250)
+Neuralife.VirtualHand.HandRigDriver:Awake () (at Assets/VirtualHand/Scripts/Runtime/HandRigDriver.cs:197)
+
+(Filename: Assets/VirtualHand/Scripts/Runtime/HandRigDriver.cs Line: 432)
+
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+UnityEngine.StackTraceUtility:ExtractStackTrace ()
+UnityEngine.DebugLogHandler:LogFormat (UnityEngine.LogType,UnityEngine.Object,string,object[])
+UnityEngine.Logger:Log (UnityEngine.LogType,object)
+UnityEngine.Debug:Log (object)
+Neuralife.VirtualHand.HandRigDriver:ApplyProportionsOnce () (at Assets/VirtualHand/Scripts/Runtime/HandRigDriver.cs:242)
+Neuralife.VirtualHand.HandRigDriver:Awake () (at Assets/VirtualHand/Scripts/Runtime/HandRigDriver.cs:196)
+
+(Filename: Assets/VirtualHand/Scripts/Runtime/HandRigDriver.cs Line: 242)
+
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+UnityEngine.StackTraceUtility:ExtractStackTrace ()
+UnityEngine.DebugLogHandler:LogFormat (UnityEngine.LogType,UnityEngine.Object,string,object[])
+UnityEngine.Logger:Log (UnityEngine.LogType,object)
+UnityEngine.Debug:Log (object)
+Neuralife.VirtualHand.HandRigDriver:CacheNativeBones () (at Assets/VirtualHand/Scripts/Runtime/HandRigDriver.cs:432)
+Neuralife.VirtualHand.HandRigDriver:CacheBonesCore () (at Assets/VirtualHand/Scripts/Runtime/HandRigDriver.cs:250)
+Neuralife.VirtualHand.HandRigDriver:Awake () (at Assets/VirtualHand/Scripts/Runtime/HandRigDriver.cs:197)
+
+(Filename: Assets/VirtualHand/Scripts/Runtime/HandRigDriver.cs Line: 432)
+
+Loaded scene 'Assets/VirtualHand/Scenes/Diagnostics/AnatomicalWristLab.unity'
+	Deserialize:            22.912 ms
+	Integration:            285.164 ms
+	Integration of assets:  10.790 ms
+	Thread Wait Time:       0.001 ms
+	Total Operation Time:   318.867 ms
+Unloading 588 unused Assets / (14.6 MB). Loaded Objects now: 3166.
+Memory consumption went from 151.1 MB to 136.5 MB.
+Total: 5.049300 ms (FindLiveObjects: 0.276300 ms CreateObjectMapping: 0.033800 ms MarkObjects: 4.389900 ms  DeleteObjects: 0.348400 ms)
+
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+UnityEngine.StackTraceUtility:ExtractStackTrace ()
+UnityEngine.DebugLogHandler:LogFormat (UnityEngine.LogType,UnityEngine.Object,string,object[])
+UnityEngine.Logger:Log (UnityEngine.LogType,object)
+UnityEngine.Debug:Log (object)
+Neuralife.VirtualHand.HandRigDriver:ApplyProportionsOnce () (at Assets/VirtualHand/Scripts/Runtime/HandRigDriver.cs:242)
+Neuralife.VirtualHand.HandRigDriver:Awake () (at Assets/VirtualHand/Scripts/Runtime/HandRigDriver.cs:196)
+Neuralife.VirtualHand.VirtualHandHost:ApplyHandActive (bool) (at Assets/VirtualHand/Scripts/Runtime/Integration/VirtualHandHost.cs:340)
+Neuralife.VirtualHand.VirtualHandHost:ApplyEnabled () (at Assets/VirtualHand/Scripts/Runtime/Integration/VirtualHandHost.cs:328)
+Neuralife.VirtualHand.VirtualHandHost:Awake () (at Assets/VirtualHand/Scripts/Runtime/Integration/VirtualHandHost.cs:128)
+
+(Filename: Assets/VirtualHand/Scripts/Runtime/HandRigDriver.cs Line: 242)
+
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+UnityEngine.StackTraceUtility:ExtractStackTrace ()
+UnityEngine.DebugLogHandler:LogFormat (UnityEngine.LogType,UnityEngine.Object,string,object[])
+UnityEngine.Logger:Log (UnityEngine.LogType,object)
+UnityEngine.Debug:Log (object)
+Neuralife.VirtualHand.HandRigDriver:CacheNativeBones () (at Assets/VirtualHand/Scripts/Runtime/HandRigDriver.cs:432)
+Neuralife.VirtualHand.HandRigDriver:CacheBonesCore () (at Assets/VirtualHand/Scripts/Runtime/HandRigDriver.cs:250)
+Neuralife.VirtualHand.HandRigDriver:Awake () (at Assets/VirtualHand/Scripts/Runtime/HandRigDriver.cs:197)
+Neuralife.VirtualHand.VirtualHandHost:ApplyHandActive (bool) (at Assets/VirtualHand/Scripts/Runtime/Integration/VirtualHandHost.cs:340)
+Neuralife.VirtualHand.VirtualHandHost:ApplyEnabled () (at Assets/VirtualHand/Scripts/Runtime/Integration/VirtualHandHost.cs:328)
+Neuralife.VirtualHand.VirtualHandHost:Awake () (at Assets/VirtualHand/Scripts/Runtime/Integration/VirtualHandHost.cs:128)
+
+(Filename: Assets/VirtualHand/Scripts/Runtime/HandRigDriver.cs Line: 432)
+
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+UnityEngine.StackTraceUtility:ExtractStackTrace ()
+UnityEngine.DebugLogHandler:LogFormat (UnityEngine.LogType,UnityEngine.Object,string,object[])
+UnityEngine.Logger:Log (UnityEngine.LogType,object)
+UnityEngine.Debug:Log (object)
+Neuralife.VirtualHand.HandRigDriver:ApplyProportionsOnce () (at Assets/VirtualHand/Scripts/Runtime/HandRigDriver.cs:242)
+Neuralife.VirtualHand.HandRigDriver:Awake () (at Assets/VirtualHand/Scripts/Runtime/HandRigDriver.cs:196)
+Neuralife.VirtualHand.VirtualHandHost:ApplyHandActive (bool) (at Assets/VirtualHand/Scripts/Runtime/Integration/VirtualHandHost.cs:342)
+Neuralife.VirtualHand.VirtualHandHost:ApplyEnabled () (at Assets/VirtualHand/Scripts/Runtime/Integration/VirtualHandHost.cs:328)
+Neuralife.VirtualHand.VirtualHandHost:Awake () (at Assets/VirtualHand/Scripts/Runtime/Integration/VirtualHandHost.cs:128)
+
+(Filename: Assets/VirtualHand/Scripts/Runtime/HandRigDriver.cs Line: 242)
+
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+UnityEngine.StackTraceUtility:ExtractStackTrace ()
+UnityEngine.DebugLogHandler:LogFormat (UnityEngine.LogType,UnityEngine.Object,string,object[])
+UnityEngine.Logger:Log (UnityEngine.LogType,object)
+UnityEngine.Debug:Log (object)
+Neuralife.VirtualHand.HandRigDriver:CacheNativeBones () (at Assets/VirtualHand/Scripts/Runtime/HandRigDriver.cs:432)
+Neuralife.VirtualHand.HandRigDriver:CacheBonesCore () (at Assets/VirtualHand/Scripts/Runtime/HandRigDriver.cs:250)
+Neuralife.VirtualHand.HandRigDriver:Awake () (at Assets/VirtualHand/Scripts/Runtime/HandRigDriver.cs:197)
+Neuralife.VirtualHand.VirtualHandHost:ApplyHandActive (bool) (at Assets/VirtualHand/Scripts/Runtime/Integration/VirtualHandHost.cs:342)
+Neuralife.VirtualHand.VirtualHandHost:ApplyEnabled () (at Assets/VirtualHand/Scripts/Runtime/Integration/VirtualHandHost.cs:328)
+Neuralife.VirtualHand.VirtualHandHost:Awake () (at Assets/VirtualHand/Scripts/Runtime/Integration/VirtualHandHost.cs:128)
+
+(Filename: Assets/VirtualHand/Scripts/Runtime/HandRigDriver.cs Line: 432)
+
+Loaded scene 'Assets/VirtualHand/Experiments/PhysicalGrasp/PhysicalGraspLab.unity'
+	Deserialize:            23.110 ms
+	Integration:            34.664 ms
+	Integration of assets:  3.392 ms
+	Thread Wait Time:       0.425 ms
+	Total Operation Time:   61.592 ms
+InvalidOperationException: MissingCollider: every collider must be non-null and attached to the declared Rigidbody
+  at Neuralife.VirtualHand.Interaction.Grasp.Physics.PhysicalGraspBody.ApplyProfile () [0x0015f] in C:\Users\Ait\Desktop\Neuralife-worktrees\Neuralife-A3-wrist-20261207\Assets\VirtualHand\Scripts\Runtime\Interaction\Grasp\Physics\PhysicalGraspBody.cs:130 
+  at Neuralife.VirtualHand.Experiments.PhysicalGrasp.PhysicalGraspLabDriver.ApplyProfile (Neuralife.VirtualHand.Interaction.Grasp.Physics.PhysicalGraspBody profile, System.Single massKg, System.Single staticFriction, System.Single dynamicFriction) [0x00016] in C:\Users\Ait\Desktop\Neuralife-worktrees\Neuralife-A3-wrist-20261207\Assets\VirtualHand\Experiments\PhysicalGrasp\PhysicalGraspLabDriver.cs:1064 
+  at Neuralife.VirtualHand.Experiments.PhysicalGrasp.PhysicalGraspLabDriver.RestoreBodies () [0x00066] in C:\Users\Ait\Desktop\Neuralife-worktrees\Neuralife-A3-wrist-20261207\Assets\VirtualHand\Experiments\PhysicalGrasp\PhysicalGraspLabDriver.cs:1026 
+  at Neuralife.VirtualHand.Experiments.PhysicalGrasp.PhysicalGraspLabDriver.ResetPipelineAndBodies (System.Boolean preserveEvidence) [0x0002c] in C:\Users\Ait\Desktop\Neuralife-worktrees\Neuralife-A3-wrist-20261207\Assets\VirtualHand\Experiments\PhysicalGrasp\PhysicalGraspLabDriver.cs:857 
+  at Neuralife.VirtualHand.Experiments.PhysicalGrasp.PhysicalGraspLabDriver.ResetLab () [0x00032] in C:\Users\Ait\Desktop\Neuralife-worktrees\Neuralife-A3-wrist-20261207\Assets\VirtualHand\Experiments\PhysicalGrasp\PhysicalGraspLabDriver.cs:374 
+  at Neuralife.VirtualHand.Experiments.PhysicalGrasp.NeuralifeDemoController.ClearModeState () [0x00085] in C:\Users\Ait\Desktop\Neuralife-worktrees\Neuralife-A3-wrist-20261207\Assets\VirtualHand\Experiments\PhysicalGrasp\NeuralifeDemoController.cs:276 
+  at Neuralife.VirtualHand.Experiments.PhysicalGrasp.NeuralifeDemoController.EnterMode (Neuralife.VirtualHand.Experiments.PhysicalGrasp.NeuralifeDemoController+DemoMode mode) [0x00012] in C:\Users\Ait\Desktop\Neuralife-worktrees\Neuralife-A3-wrist-20261207\Assets\VirtualHand\Experiments\PhysicalGrasp\NeuralifeDemoController.cs:203 
+  at Neuralife.VirtualHand.Experiments.PhysicalGrasp.NeuralifeDemoController+<Start>d__40.MoveNext () [0x0016b] in C:\Users\Ait\Desktop\Neuralife-worktrees\Neuralife-A3-wrist-20261207\Assets\VirtualHand\Experiments\PhysicalGrasp\NeuralifeDemoController.cs:106 
+  at UnityEngine.SetupCoroutine.InvokeMoveNext (System.Collections.IEnumerator enumerator, System.IntPtr returnValueAddress) [0x00026] in <8cdc7e7e8a17404287a8b220eb9eec72>:0 
+
+(Filename: Assets/VirtualHand/Scripts/Runtime/Interaction/Grasp/Physics/PhysicalGraspBody.cs Line: 130)
+
+[A3 diag] profile=object-202-cube valid=False refusal=MissingCollider reason=every collider must be non-null and attached to the declared Rigidbody body=Visual_Box bodyGo=22764 colliders=Visual_Box->no-rigidbody:colliderGo=22764:directRb=22792:enabled=True:active=False:bodyId=22792:bodyActive=False:match=False scene=PhysicalGraspLab
+UnityEngine.StackTraceUtility:ExtractStackTrace ()
+UnityEngine.DebugLogHandler:LogFormat (UnityEngine.LogType,UnityEngine.Object,string,object[])
+UnityEngine.Logger:Log (UnityEngine.LogType,object)
+UnityEngine.Debug:Log (object)
+Neuralife.VirtualHand.Tests.AnatomicalWristLabTests/<SetUp>d__2:MoveNext () (at Assets/VirtualHand/Tests/PlayMode/AnatomicalWristLabTests.cs:76)
+UnityEngine.TestTools.BeforeAfterTestCommandBase`1/<ExecuteEnumerable>d__15<System.Reflection.MethodInfo>:MoveNext () (at ./Library/PackageCache/com.unity.test-framework@1.1.33/UnityEngine.TestRunner/NUnitExtensions/Commands/BeforeAfterTestCommandBase.cs:129)
+UnityEngine.TestTools.BeforeAfterTestCommandBase`1/<ExecuteEnumerable>d__15<UnityEngine.TestTools.IOuterUnityTestAction>:MoveNext () (at ./Library/PackageCache/com.unity.test-framework@1.1.33/UnityEngine.TestRunner/NUnitExtensions/Commands/BeforeAfterTestCommandBase.cs:177)
+UnityEngine.SetupCoroutine:InvokeMoveNext (System.Collections.IEnumerator,intptr)
+
+(Filename: Assets/VirtualHand/Tests/PlayMode/AnatomicalWristLabTests.cs Line: 76)
+
+[A3 diag] profile=object-303-cylinder valid=False refusal=MissingCollider reason=every collider must be non-null and attached to the declared Rigidbody body=Visual_Cylinder bodyGo=23022 colliders=Visual_Cylinder->no-rigidbody:colliderGo=23022:directRb=22794:enabled=True:active=False:bodyId=22794:bodyActive=False:match=False scene=PhysicalGraspLab
+UnityEngine.StackTraceUtility:ExtractStackTrace ()
+UnityEngine.DebugLogHandler:LogFormat (UnityEngine.LogType,UnityEngine.Object,string,object[])
+UnityEngine.Logger:Log (UnityEngine.LogType,object)
+UnityEngine.Debug:Log (object)
+Neuralife.VirtualHand.Tests.AnatomicalWristLabTests/<SetUp>d__2:MoveNext () (at Assets/VirtualHand/Tests/PlayMode/AnatomicalWristLabTests.cs:76)
+UnityEngine.TestTools.BeforeAfterTestCommandBase`1/<ExecuteEnumerable>d__15<System.Reflection.MethodInfo>:MoveNext () (at ./Library/PackageCache/com.unity.test-framework@1.1.33/UnityEngine.TestRunner/NUnitExtensions/Commands/BeforeAfterTestCommandBase.cs:129)
+UnityEngine.TestTools.BeforeAfterTestCommandBase`1/<ExecuteEnumerable>d__15<UnityEngine.TestTools.IOuterUnityTestAction>:MoveNext () (at ./Library/PackageCache/com.unity.test-framework@1.1.33/UnityEngine.TestRunner/NUnitExtensions/Commands/BeforeAfterTestCommandBase.cs:177)
+UnityEngine.SetupCoroutine:InvokeMoveNext (System.Collections.IEnumerator,intptr)
+
+(Filename: Assets/VirtualHand/Tests/PlayMode/AnatomicalWristLabTests.cs Line: 76)
+
+[A3 diag] profile=object-101-sphere valid=False refusal=MissingCollider reason=every collider must be non-null and attached to the declared Rigidbody body=Visual_Sphere bodyGo=22928 colliders=Visual_Sphere->no-rigidbody:colliderGo=22928:directRb=22790:enabled=True:active=False:bodyId=22790:bodyActive=False:match=False scene=PhysicalGraspLab
+UnityEngine.StackTraceUtility:ExtractStackTrace ()
+UnityEngine.DebugLogHandler:LogFormat (UnityEngine.LogType,UnityEngine.Object,string,object[])
+UnityEngine.Logger:Log (UnityEngine.LogType,object)
+UnityEngine.Debug:Log (object)
+Neuralife.VirtualHand.Tests.AnatomicalWristLabTests/<SetUp>d__2:MoveNext () (at Assets/VirtualHand/Tests/PlayMode/AnatomicalWristLabTests.cs:76)
+UnityEngine.TestTools.BeforeAfterTestCommandBase`1/<ExecuteEnumerable>d__15<System.Reflection.MethodInfo>:MoveNext () (at ./Library/PackageCache/com.unity.test-framework@1.1.33/UnityEngine.TestRunner/NUnitExtensions/Commands/BeforeAfterTestCommandBase.cs:129)
+UnityEngine.TestTools.BeforeAfterTestCommandBase`1/<ExecuteEnumerable>d__15<UnityEngine.TestTools.IOuterUnityTestAction>:MoveNext () (at ./Library/PackageCache/com.unity.test-framework@1.1.33/UnityEngine.TestRunner/NUnitExtensions/Commands/BeforeAfterTestCommandBase.cs:177)
+UnityEngine.SetupCoroutine:InvokeMoveNext (System.Collections.IEnumerator,intptr)
+
+(Filename: Assets/VirtualHand/Tests/PlayMode/AnatomicalWristLabTests.cs Line: 76)
+
+Refreshing native plugins compatible for Editor in 21.44 ms, found 6 plugins.
+Preloading 0 native plugins for Editor in 0.00 ms.
+Asset Pipeline Refresh (id=93c726fcf8e12cd4086deb4fd7a88901): Total: 0.084 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
+Saving results to: C:\Users\Ait\Desktop\Neuralife-worktrees\Neuralife-A3-wrist-20261207\evidence\Neuralife\A3-h06-122-diagnostic-state-20261207.xml
+Start importing Assets/XR/Settings/OpenXR Package Settings.asset using Guid(da54d11d6b969ea459be62e5971f8999) Importer(-1,00000000000000000000000000000000) [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+ -> (artifact id: 'cadafd4f066377f9cdcfd14b66789f1a') in 0.006236 seconds
+Refreshing native plugins compatible for Editor in 21.84 ms, found 6 plugins.
+Preloading 0 native plugins for Editor in 0.00 ms.
+Asset Pipeline Refresh (id=4d7142f9869839d4aa0dafa83d38b90a): Total: 0.048 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
+[PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+Leftover web requests after shut down
+UnityEngine.StackTraceUtility:ExtractStackTrace ()
+UnityEditor.TestTools.TestRunner.CommandLineTest.ExitCallbacks:RunFinished (UnityEditor.TestTools.TestRunner.Api.ITestResultAdaptor) (at ./Library/PackageCache/com.unity.test-framework@1.1.33/UnityEditor.TestRunner/CommandLineTest/ExitCallbacks.cs:24)
+UnityEditor.TestTools.TestRunner.Api.CallbacksDelegator/<>c__DisplayClass8_0:<RunFinished>b__0 (UnityEditor.TestTools.TestRunner.Api.ICallbacks) (at ./Library/PackageCache/com.unity.test-framework@1.1.33/UnityEditor.TestRunner/Api/CallbacksDelegator.cs:52)
+UnityEditor.TestTools.TestRunner.Api.CallbacksDelegator:TryInvokeAllCallbacks (System.Action`1<UnityEditor.TestTools.TestRunner.Api.ICallbacks>) (at ./Library/PackageCache/com.unity.test-framework@1.1.33/UnityEditor.TestRunner/Api/CallbacksDelegator.cs:122)
+UnityEditor.TestTools.TestRunner.Api.CallbacksDelegator:RunFinished (NUnit.Framework.Interfaces.ITestResult) (at ./Library/PackageCache/com.unity.test-framework@1.1.33/UnityEditor.TestRunner/Api/CallbacksDelegator.cs:52)
+UnityEditor.TestTools.TestRunner.Api.CallbacksDelegatorListener:RunFinished (NUnit.Framework.Interfaces.ITestResult) (at ./Library/PackageCache/com.unity.test-framework@1.1.33/UnityEditor.TestRunner/Api/CallbacksDelegatorListener.cs:15)
+UnityEngine.Events.InvokableCall`1<NUnit.Framework.Interfaces.ITestResult>:Invoke (NUnit.Framework.Interfaces.ITestResult)
+UnityEngine.Events.UnityEvent`1<NUnit.Framework.Interfaces.ITestResult>:Invoke (NUnit.Framework.Interfaces.ITestResult)
+UnityEngine.TestTools.TestRunner.PlaymodeTestsController/<TestRunnerCoroutine>d__15:MoveNext () (at ./Library/PackageCache/com.unity.test-framework@1.1.33/UnityEngine.TestRunner/TestRunner/PlaymodeTestsController.cs:76)
+UnityEngine.SetupCoroutine:InvokeMoveNext (System.Collections.IEnumerator,intptr)
+
+[./Library/PackageCache/com.unity.test-framework@1.1.33/UnityEditor.TestRunner/CommandLineTest/ExitCallbacks.cs line 24]
+
+Input System module state changed to: ShutdownInProgress.
+Input System polling thread exited.
+Input System module state changed to: Shutdown.
+[Licensing::IpcConnector] LicenseClient-Ait-notifications channel disconnected successfully.
+[Licensing::IpcConnector] LicenseClient-Ait channel disconnected successfully.

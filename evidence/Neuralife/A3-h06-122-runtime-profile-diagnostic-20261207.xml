@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="1" result="Failed(Child)" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-07 09:54:35Z" end-time="2026-12-07 09:54:36Z" duration="0.6519907">
+  <test-suite type="TestSuite" id="1000" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="129" result="Failed" site="Child" start-time="2026-12-07 09:54:35Z" end-time="2026-12-07 09:54:36Z" duration="0.651991" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <failure>
+      <message><![CDATA[One or more child tests had errors]]></message>
+    </failure>
+    <test-suite type="Assembly" id="1164" name="Neuralife.VirtualHand.PlayTests.dll" fullname="C:/Users/Ait/Desktop/Neuralife-worktrees/Neuralife-A3-wrist-20261207/Library/ScriptAssemblies/Neuralife.VirtualHand.PlayTests.dll" runstate="Runnable" testcasecount="129" result="Failed" site="Child" start-time="2026-12-07 09:54:35Z" end-time="2026-12-07 09:54:36Z" duration="0.643205" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="41100" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <failure>
+        <message><![CDATA[One or more child tests had errors]]></message>
+      </failure>
+      <test-suite type="TestSuite" id="1165" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="125" result="Failed" site="Child" start-time="2026-12-07 09:54:35Z" end-time="2026-12-07 09:54:36Z" duration="0.641728" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <failure>
+          <message><![CDATA[One or more child tests had errors]]></message>
+        </failure>
+        <test-suite type="TestSuite" id="1166" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="125" result="Failed" site="Child" start-time="2026-12-07 09:54:35Z" end-time="2026-12-07 09:54:36Z" duration="0.640651" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <failure>
+            <message><![CDATA[One or more child tests had errors]]></message>
+          </failure>
+          <test-suite type="TestSuite" id="1169" name="Tests" fullname="Neuralife.VirtualHand.Tests" runstate="Runnable" testcasecount="25" result="Failed" site="Child" start-time="2026-12-07 09:54:35Z" end-time="2026-12-07 09:54:36Z" duration="0.639498" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <failure>
+              <message><![CDATA[One or more child tests had errors]]></message>
+            </failure>
+            <test-suite type="TestFixture" id="1130" name="AnatomicalWristLabTests" fullname="Neuralife.VirtualHand.Tests.AnatomicalWristLabTests" classname="Neuralife.VirtualHand.Tests.AnatomicalWristLabTests" runstate="Runnable" testcasecount="10" result="Failed" site="Child" start-time="2026-12-07 09:54:35Z" end-time="2026-12-07 09:54:36Z" duration="0.637888" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <failure>
+                <message><![CDATA[One or more child tests had errors]]></message>
+              </failure>
+              <test-case id="1136" name="ActualReadback_ComesFromAuthorizedChain_NotCommand" fullname="Neuralife.VirtualHand.Tests.AnatomicalWristLabTests.ActualReadback_ComesFromAuthorizedChain_NotCommand" methodname="ActualReadback_ComesFromAuthorizedChain_NotCommand" classname="Neuralife.VirtualHand.Tests.AnatomicalWristLabTests" runstate="Runnable" seed="1470622933" result="Failed" label="Error" start-time="2026-12-07 09:54:35Z" end-time="2026-12-07 09:54:36Z" duration="0.630247" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <failure>
+                  <message><![CDATA[SetUp : System.InvalidOperationException : MissingCollider: every collider must be non-null and attached to the declared Rigidbody]]></message>
+                  <stack-trace><![CDATA[--SetUp
+  at Neuralife.VirtualHand.Interaction.Grasp.Physics.PhysicalGraspBody.ApplyProfile () [0x0015f] in C:\Users\Ait\Desktop\Neuralife-worktrees\Neuralife-A3-wrist-20261207\Assets\VirtualHand\Scripts\Runtime\Interaction\Grasp\Physics\PhysicalGraspBody.cs:130 
+  at Neuralife.VirtualHand.Experiments.PhysicalGrasp.PhysicalGraspLabDriver.ApplyProfile (Neuralife.VirtualHand.Interaction.Grasp.Physics.PhysicalGraspBody profile, System.Single massKg, System.Single staticFriction, System.Single dynamicFriction) [0x00016] in C:\Users\Ait\Desktop\Neuralife-worktrees\Neuralife-A3-wrist-20261207\Assets\VirtualHand\Experiments\PhysicalGrasp\PhysicalGraspLabDriver.cs:1064 
+  at Neuralife.VirtualHand.Experiments.PhysicalGrasp.PhysicalGraspLabDriver.RestoreBodies () [0x00066] in C:\Users\Ait\Desktop\Neuralife-worktrees\Neuralife-A3-wrist-20261207\Assets\VirtualHand\Experiments\PhysicalGrasp\PhysicalGraspLabDriver.cs:1026 
+  at Neuralife.VirtualHand.Experiments.PhysicalGrasp.PhysicalGraspLabDriver.ResetPipelineAndBodies (System.Boolean preserveEvidence) [0x0002c] in C:\Users\Ait\Desktop\Neuralife-worktrees\Neuralife-A3-wrist-20261207\Assets\VirtualHand\Experiments\PhysicalGrasp\PhysicalGraspLabDriver.cs:857 
+  at Neuralife.VirtualHand.Experiments.PhysicalGrasp.PhysicalGraspLabDriver.ResetLab () [0x00032] in C:\Users\Ait\Desktop\Neuralife-worktrees\Neuralife-A3-wrist-20261207\Assets\VirtualHand\Experiments\PhysicalGrasp\PhysicalGraspLabDriver.cs:374 
+  at Neuralife.VirtualHand.Experiments.PhysicalGrasp.NeuralifeDemoController.ClearModeState () [0x00085] in C:\Users\Ait\Desktop\Neuralife-worktrees\Neuralife-A3-wrist-20261207\Assets\VirtualHand\Experiments\PhysicalGrasp\NeuralifeDemoController.cs:276 
+  at Neuralife.VirtualHand.Experiments.PhysicalGrasp.NeuralifeDemoController.EnterMode (Neuralife.VirtualHand.Experiments.PhysicalGrasp.NeuralifeDemoController+DemoMode mode) [0x00012] in C:\Users\Ait\Desktop\Neuralife-worktrees\Neuralife-A3-wrist-20261207\Assets\VirtualHand\Experiments\PhysicalGrasp\NeuralifeDemoController.cs:203 
+  at Neuralife.VirtualHand.Tests.AnatomicalWristLabTests+<SetUp>d__2.MoveNext () [0x00359] in C:\Users\Ait\Desktop\Neuralife-worktrees\Neuralife-A3-wrist-20261207\Assets\VirtualHand\Tests\PlayMode\AnatomicalWristLabTests.cs:85 
+  at UnityEngine.TestTools.BeforeAfterTestCommandBase`1+<ExecuteEnumerable>d__15[T].MoveNext () [0x00134] in .\Library\PackageCache\com.unity.test-framework@1.1.33\UnityEngine.TestRunner\NUnitExtensions\Commands\BeforeAfterTestCommandBase.cs:129 ]]></stack-trace>
+                </failure>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+InvalidOperationException: MissingCollider: every collider must be non-null and attached to the declared Rigidbody
+[A3 diag] profile=object-202-cube valid=False refusal=MissingCollider reason=every collider must be non-null and attached to the declared Rigidbody body=Visual_Box bodyGo=22764 colliders=Visual_Box->no-rigidbody:colliderGo=22764:directRb=22792:enabled=True:active=False:bodyId=22792:bodyActive=False:match=False scene=PhysicalGraspLab
+[A3 diag] profile=object-303-cylinder valid=False refusal=MissingCollider reason=every collider must be non-null and attached to the declared Rigidbody body=Visual_Cylinder bodyGo=23022 colliders=Visual_Cylinder->no-rigidbody:colliderGo=23022:directRb=22794:enabled=True:active=False:bodyId=22794:bodyActive=False:match=False scene=PhysicalGraspLab
+[A3 diag] profile=object-101-sphere valid=False refusal=MissingCollider reason=every collider must be non-null and attached to the declared Rigidbody body=Visual_Sphere bodyGo=22928 colliders=Visual_Sphere->no-rigidbody:colliderGo=22928:directRb=22790:enabled=True:active=False:bodyId=22790:bodyActive=False:match=False scene=PhysicalGraspLab
+]]></output>
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>
