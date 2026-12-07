@@ -1,0 +1,209 @@
+using System;
+using Neuralife.VirtualHand;
+using Neuralife.VirtualHand.UpperLimb;
+using NUnit.Framework;
+using UnityEngine;
+
+namespace Neuralife.VirtualHand.Tests
+{
+    public sealed class UpperLimbAnatomicalFrameBuilderTests
+    {
+        [Test]
+        public void BuildsSourcedFramesAfterMappingIntoPelvisBodyCoordinates()
+        {
+            Vector3 sourceOriginBodyM = new Vector3(0.24f, 0.76f, -0.18f);
+            Quaternion sourceToBody = Quaternion.Euler(13f, -29f, 7f);
+            UpperLimbAnatomicalLandmarkSet landmarks = CreateFixture(
+                SeatedHandSide.Right, sourceToBody, sourceOriginBodyM);
+
+            Assert.IsTrue(landmarks.TryGetBodyPosition(
+                UpperLimbAnatomicalLandmarkId.IJ, out Vector3 mappedIj, out string mapError), mapError);
+            AssertVector(new Vector3(0f, 1.4f, 0.02f), mappedIj);
+
+            Assert.IsTrue(UpperLimbAnatomicalFrameBuilder.TryBuild(
+                landmarks, out UpperLimbAnatomicalFrameSet frames, out string error), error);
+            Assert.IsTrue(frames.IsValid);
+            Assert.AreEqual(landmarks.calibrationId, frames.calibrationId);
+            Assert.AreEqual(landmarks.sourceFrameId, frames.sourceFrameId);
+            Assert.AreEqual(UpperLimbAxisCalibrationProvenance.ManualEdit, frames.provenance);
+            Assert.IsTrue(frames.syntheticFixture);
+            Assert.AreEqual(35.5f, frames.humerusForearmReferenceAngleDeg, 1f,
+                "The measured fixture angle is recorded, not coerced to 90 degrees.");
+
+            AssertVector(new Vector3(0f, 1.4f, 0.02f), frames.thorax.originBodyM);
+            AssertFrameAxes(frames.thorax);
+            AssertFrameAxes(frames.clavicle);
+            AssertFrameAxes(frames.scapula);
+            AssertFrameAxes(frames.humerus);
+            AssertFrameAxes(frames.forearm);
+            Assert.AreEqual(UpperLimbFrameHandedness.LeftHanded, frames.thorax.handedness);
+            Assert.IsFalse(frames.thorax.TryGetQuaternionBody(out _),
+                "An improper anatomical basis must not be silently represented by a quaternion.");
+        }
+
+        [Test]
+        public void MirrorsLeftLandmarksAcrossWearerRightAxisAndRetainsHandedness()
+        {
+            UpperLimbAnatomicalLandmarkSet right = CreateFixture(
+                SeatedHandSide.Right, Quaternion.identity, Vector3.zero);
+            UpperLimbAnatomicalLandmarkSet left = CreateFixture(
+                SeatedHandSide.Left, Quaternion.identity, Vector3.zero);
+
+            Assert.IsTrue(UpperLimbAnatomicalFrameBuilder.TryBuild(
+                right, out UpperLimbAnatomicalFrameSet rightFrames, out string rightError), rightError);
+            Assert.IsTrue(UpperLimbAnatomicalFrameBuilder.TryBuild(
+                left, out UpperLimbAnatomicalFrameSet leftFrames, out string leftError), leftError);
+
+            AssertMirrored(rightFrames.thorax, leftFrames.thorax);
+            AssertMirrored(rightFrames.clavicle, leftFrames.clavicle);
+            AssertMirrored(rightFrames.scapula, leftFrames.scapula);
+            AssertMirrored(rightFrames.humerus, leftFrames.humerus);
+            AssertMirrored(rightFrames.forearm, leftFrames.forearm);
+            Assert.AreEqual(rightFrames.humerusForearmReferenceAngleDeg,
+                leftFrames.humerusForearmReferenceAngleDeg, 0.001f);
+            Assert.AreEqual(UpperLimbFrameHandedness.LeftHanded, rightFrames.humerus.handedness);
+            Assert.AreEqual(UpperLimbFrameHandedness.RightHanded, leftFrames.humerus.handedness);
+            Assert.IsTrue(leftFrames.humerus.TryGetQuaternionBody(out _));
+        }
+
+        [Test]
+        public void SyntheticFixtureCannotClaimAnatomicalLandmarkProvenance()
+        {
+            UpperLimbAnatomicalLandmarkSet landmarks = CreateFixture(
+                SeatedHandSide.Right, Quaternion.identity, Vector3.zero);
+            Assert.IsTrue(landmarks.TryValidate(out string manualError), manualError);
+
+            landmarks.provenance = UpperLimbAxisCalibrationProvenance.AnatomicalLandmarks;
+            Assert.IsFalse(landmarks.TryValidate(out string error));
+            StringAssert.Contains("Synthetic fixtures", error);
+            Assert.IsFalse(UpperLimbAnatomicalFrameBuilder.TryBuild(landmarks, out _, out _));
+        }
+
+        [Test]
+        public void RejectsDuplicateLandmarksDegenerateAxesAndInvalidSourceTransforms()
+        {
+            UpperLimbAnatomicalLandmarkSet duplicate = CreateFixture(
+                SeatedHandSide.Right, Quaternion.identity, Vector3.zero);
+            Array.Resize(ref duplicate.landmarks, duplicate.landmarks.Length + 1);
+            duplicate.landmarks[duplicate.landmarks.Length - 1] = duplicate.landmarks[0];
+            Assert.IsFalse(duplicate.TryValidate(out string duplicateError));
+            StringAssert.Contains("occurs more than once", duplicateError);
+
+            UpperLimbAnatomicalLandmarkSet collinear = CreateFixture(
+                SeatedHandSide.Right, Quaternion.identity, Vector3.zero);
+            SetPosition(collinear, UpperLimbAnatomicalLandmarkId.AC,
+                GetPosition(collinear, UpperLimbAnatomicalLandmarkId.SC));
+            Assert.IsFalse(UpperLimbAnatomicalFrameBuilder.TryBuild(
+                collinear, out _, out string geometryError));
+            StringAssert.Contains("Clavicle", geometryError);
+
+            UpperLimbAnatomicalLandmarkSet invalidTransform = CreateFixture(
+                SeatedHandSide.Right, Quaternion.identity, Vector3.zero);
+            invalidTransform.sourceToBodyRotation = new Quaternion(0f, 0f, 0f, 0f);
+            Assert.IsFalse(invalidTransform.TryValidate(out string transformError));
+            StringAssert.Contains("rigid transform", transformError);
+        }
+
+        static UpperLimbAnatomicalLandmarkSet CreateFixture(
+            SeatedHandSide side, Quaternion sourceToBody, Vector3 sourceOriginBodyM)
+        {
+            Vector3[] pointsBodyM =
+            {
+                new Vector3(0f, 1.4f, -0.04f), // C7
+                new Vector3(0f, 0.95f, -0.03f), // T8
+                new Vector3(0f, 1.4f, 0.02f), // IJ
+                new Vector3(0f, 0.95f, 0.01f), // PX
+                new Vector3(0.04f, 1.34f, 0.01f), // SC
+                new Vector3(0.16f, 1.36f, 0.03f), // AC
+                new Vector3(0.06f, 1.3f, -0.04f), // TS
+                new Vector3(0.07f, 1.1f, -0.06f), // AI
+                new Vector3(0.17f, 1.33f, 0.02f), // AA
+                new Vector3(0.19f, 1.37f, 0.04f), // GH
+                new Vector3(0.27f, 1.08f, 0.06f), // EL
+                new Vector3(0.23f, 1.08f, 0.06f), // EM
+                new Vector3(0.28f, 1.02f, 0.11f), // RS
+                new Vector3(0.24f, 1.02f, 0.1f) // US
+            };
+            var observations = new UpperLimbAnatomicalLandmarkObservation[pointsBodyM.Length];
+            Quaternion bodyToSource = Quaternion.Inverse(sourceToBody);
+            for (int i = 0; i < pointsBodyM.Length; i++)
+            {
+                Vector3 pointBody = pointsBodyM[i];
+                if (side == SeatedHandSide.Left)
+                    pointBody.x = -pointBody.x;
+                observations[i] = new UpperLimbAnatomicalLandmarkObservation
+                {
+                    id = (UpperLimbAnatomicalLandmarkId)i,
+                    isValid = true,
+                    positionSourceM = bodyToSource * (pointBody - sourceOriginBodyM)
+                };
+            }
+
+            return new UpperLimbAnatomicalLandmarkSet
+            {
+                side = side,
+                provenance = UpperLimbAxisCalibrationProvenance.ManualEdit,
+                calibrationId = "B2.AnatomicalFrames.SyntheticFixture",
+                sourceId = "SyntheticGeometryFixture",
+                sourceFrameId = "FixtureSource/metres",
+                bodyFrameConventionId = UpperLimbAnatomicalLandmarkSet.ExpectedBodyFrameConventionId,
+                calibrationPoseId = "SyntheticElbowFlexionPose",
+                evidenceReference = "SyntheticFixture://upper-limb-anatomical-frames",
+                syntheticFixture = true,
+                sourceOriginBodyM = sourceOriginBodyM,
+                sourceToBodyRotation = sourceToBody,
+                landmarks = observations
+            };
+        }
+
+        static void SetPosition(UpperLimbAnatomicalLandmarkSet landmarks,
+            UpperLimbAnatomicalLandmarkId id, Vector3 positionBodyM)
+        {
+            for (int i = 0; i < landmarks.landmarks.Length; i++)
+            {
+                if (landmarks.landmarks[i].id != id)
+                    continue;
+                UpperLimbAnatomicalLandmarkObservation observation = landmarks.landmarks[i];
+                observation.positionSourceM = Quaternion.Inverse(landmarks.sourceToBodyRotation) *
+                    (positionBodyM - landmarks.sourceOriginBodyM);
+                landmarks.landmarks[i] = observation;
+                return;
+            }
+        }
+
+        static Vector3 GetPosition(UpperLimbAnatomicalLandmarkSet landmarks,
+            UpperLimbAnatomicalLandmarkId id)
+        {
+            Assert.IsTrue(landmarks.TryGetBodyPosition(id, out Vector3 position, out string error), error);
+            return position;
+        }
+
+        static void AssertFrameAxes(UpperLimbAnatomicalSegmentFrame frame)
+        {
+            Assert.IsTrue(frame.IsValid, frame.conventionId + " frame should be orthogonal and finite.");
+            Assert.AreEqual(1f, frame.axisXBody.magnitude, 0.001f);
+            Assert.AreEqual(1f, frame.axisYBody.magnitude, 0.001f);
+            Assert.AreEqual(1f, frame.axisZBody.magnitude, 0.001f);
+            Assert.AreEqual(0f, Vector3.Dot(frame.axisXBody, frame.axisYBody), 0.001f);
+            Assert.AreEqual(0f, Vector3.Dot(frame.axisXBody, frame.axisZBody), 0.001f);
+            Assert.AreEqual(0f, Vector3.Dot(frame.axisYBody, frame.axisZBody), 0.001f);
+        }
+
+        static void AssertMirrored(UpperLimbAnatomicalSegmentFrame right,
+            UpperLimbAnatomicalSegmentFrame left)
+        {
+            AssertVector(new Vector3(-right.originBodyM.x, right.originBodyM.y, right.originBodyM.z),
+                left.originBodyM);
+            AssertVector(new Vector3(-right.axisXBody.x, right.axisXBody.y, right.axisXBody.z),
+                left.axisXBody);
+            AssertVector(new Vector3(-right.axisYBody.x, right.axisYBody.y, right.axisYBody.z),
+                left.axisYBody);
+            AssertVector(new Vector3(-right.axisZBody.x, right.axisZBody.y, right.axisZBody.z),
+                left.axisZBody);
+            Assert.AreNotEqual(right.handedness, left.handedness);
+        }
+
+        static void AssertVector(Vector3 expected, Vector3 actual) =>
+            Assert.That(Vector3.Distance(expected, actual), Is.LessThan(0.0001f));
+    }
+}

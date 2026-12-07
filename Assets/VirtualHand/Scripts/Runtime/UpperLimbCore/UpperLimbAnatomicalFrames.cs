@@ -1,0 +1,524 @@
+using System;
+using Neuralife.VirtualHand;
+using UnityEngine;
+
+namespace Neuralife.VirtualHand.UpperLimb
+{
+    /// <summary>Landmarks used by the ISB Part II shoulder/elbow/forearm definitions.</summary>
+    public enum UpperLimbAnatomicalLandmarkId
+    {
+        C7 = 0,
+        T8 = 1,
+        IJ = 2,
+        PX = 3,
+        SC = 4,
+        AC = 5,
+        TS = 6,
+        AI = 7,
+        AA = 8,
+        GH = 9,
+        EL = 10,
+        EM = 11,
+        RS = 12,
+        US = 13
+    }
+
+    [Serializable]
+    public struct UpperLimbAnatomicalLandmarkObservation
+    {
+        public UpperLimbAnatomicalLandmarkId id;
+        public bool isValid;
+        public Vector3 positionSourceM;
+    }
+
+    /// <summary>
+    /// One sourced landmark capture. Positions use metres in sourceFrameId and are
+    /// rigidly mapped to the pelvis body frame by sourceToBodyRotation/sourceOriginBodyM.
+    /// </summary>
+    [Serializable]
+    public sealed class UpperLimbAnatomicalLandmarkSet
+    {
+        public const string ExpectedBodyFrameConventionId =
+            "pelvis-origin/metres/+X-wearer-right/+Y-up/+Z-forward";
+
+        public int schemaVersion = 1;
+        public SeatedHandSide side;
+        public UpperLimbAxisCalibrationProvenance provenance;
+        public string calibrationId;
+        public string sourceId;
+        public string sourceFrameId;
+        public string bodyFrameConventionId = ExpectedBodyFrameConventionId;
+        public string calibrationPoseId;
+        public string evidenceReference;
+        public bool syntheticFixture;
+        public Vector3 sourceOriginBodyM;
+        public Quaternion sourceToBodyRotation = Quaternion.identity;
+        public UpperLimbAnatomicalLandmarkObservation[] landmarks;
+
+        public bool TryValidate(out string error)
+        {
+            error = null;
+            if (schemaVersion != 1)
+            {
+                error = "Unsupported anatomical landmark schema version.";
+                return false;
+            }
+            if (side != SeatedHandSide.Left && side != SeatedHandSide.Right)
+            {
+                error = "A left or right side is required.";
+                return false;
+            }
+            if (provenance != UpperLimbAxisCalibrationProvenance.AnatomicalLandmarks &&
+                provenance != UpperLimbAxisCalibrationProvenance.ManualEdit)
+            {
+                error = "This landmark builder accepts AnatomicalLandmarks or ManualEdit provenance only.";
+                return false;
+            }
+            if (syntheticFixture && provenance != UpperLimbAxisCalibrationProvenance.ManualEdit)
+            {
+                error = "Synthetic fixtures must retain ManualEdit provenance.";
+                return false;
+            }
+            if (string.IsNullOrWhiteSpace(calibrationId) || string.IsNullOrWhiteSpace(sourceId) ||
+                string.IsNullOrWhiteSpace(sourceFrameId) || string.IsNullOrWhiteSpace(calibrationPoseId) ||
+                string.IsNullOrWhiteSpace(evidenceReference))
+            {
+                error = "Calibration ID, source ID/frame, capture pose, and evidence reference are required.";
+                return false;
+            }
+            if (bodyFrameConventionId != ExpectedBodyFrameConventionId)
+            {
+                error = "The landmark set must explicitly map to the pelvis body-frame convention.";
+                return false;
+            }
+            if (!IsFinite(sourceOriginBodyM) || !IsFinite(sourceToBodyRotation) ||
+                sourceToBodyRotation.x * sourceToBodyRotation.x +
+                sourceToBodyRotation.y * sourceToBodyRotation.y +
+                sourceToBodyRotation.z * sourceToBodyRotation.z +
+                sourceToBodyRotation.w * sourceToBodyRotation.w <= 0.000001f)
+            {
+                error = "The source-to-body rigid transform is invalid.";
+                return false;
+            }
+            if (landmarks == null || landmarks.Length == 0)
+            {
+                error = "No anatomical landmark observations were supplied.";
+                return false;
+            }
+            for (int i = 0; i < landmarks.Length; i++)
+            {
+                if (!Enum.IsDefined(typeof(UpperLimbAnatomicalLandmarkId), landmarks[i].id))
+                {
+                    error = "An observation contains an unknown anatomical landmark ID.";
+                    return false;
+                }
+                for (int j = 0; j < i; j++)
+                {
+                    if (landmarks[j].id == landmarks[i].id)
+                    {
+                        error = "Landmark " + landmarks[i].id + " occurs more than once.";
+                        return false;
+                    }
+                }
+                if (landmarks[i].isValid && !IsFinite(landmarks[i].positionSourceM))
+                {
+                    error = "Landmark " + landmarks[i].id + " contains a non-finite position.";
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        public bool TryGetBodyPosition(
+            UpperLimbAnatomicalLandmarkId id, out Vector3 positionBodyM, out string error)
+        {
+            positionBodyM = default;
+            if (!TryValidate(out error))
+                return false;
+
+            int found = -1;
+            for (int i = 0; i < landmarks.Length; i++)
+            {
+                if (landmarks[i].id != id)
+                    continue;
+                if (found >= 0)
+                {
+                    error = "Landmark " + id + " occurs more than once.";
+                    return false;
+                }
+                found = i;
+            }
+            if (found < 0 || !landmarks[found].isValid)
+            {
+                error = "Required landmark " + id + " is missing or invalid.";
+                return false;
+            }
+
+            Vector3 sourcePosition = landmarks[found].positionSourceM;
+            if (!IsFinite(sourcePosition))
+            {
+                error = "Landmark " + id + " contains a non-finite position.";
+                return false;
+            }
+            positionBodyM = sourceOriginBodyM + sourceToBodyRotation.normalized * sourcePosition;
+            if (!IsFinite(positionBodyM))
+            {
+                positionBodyM = default;
+                error = "Landmark " + id + " mapped to a non-finite body position.";
+                return false;
+            }
+            error = null;
+            return true;
+        }
+
+        static bool IsFinite(Vector3 value) =>
+            IsFinite(value.x) && IsFinite(value.y) && IsFinite(value.z);
+
+        static bool IsFinite(Quaternion value) =>
+            IsFinite(value.x) && IsFinite(value.y) && IsFinite(value.z) && IsFinite(value.w);
+
+        static bool IsFinite(float value) => !float.IsNaN(value) && !float.IsInfinity(value);
+    }
+
+    public enum UpperLimbFrameHandedness
+    {
+        Degenerate = 0,
+        RightHanded = 1,
+        LeftHanded = -1
+    }
+
+    /// <summary>
+    /// Anatomical segment frame as three explicit axes. The ISB Part II convention
+    /// can be left-handed, so it is intentionally not collapsed into a Quaternion.
+    /// </summary>
+    [Serializable]
+    public struct UpperLimbAnatomicalSegmentFrame
+    {
+        public string conventionId;
+        public Vector3 originBodyM;
+        public Vector3 axisXBody;
+        public Vector3 axisYBody;
+        public Vector3 axisZBody;
+        public UpperLimbFrameHandedness handedness;
+
+        public bool IsValid
+        {
+            get
+            {
+                if (string.IsNullOrWhiteSpace(conventionId) || !IsFinite(originBodyM) ||
+                    !IsUnit(axisXBody) || !IsUnit(axisYBody) || !IsUnit(axisZBody) ||
+                    Mathf.Abs(Vector3.Dot(axisXBody, axisYBody)) > 0.001f ||
+                    Mathf.Abs(Vector3.Dot(axisXBody, axisZBody)) > 0.001f ||
+                    Mathf.Abs(Vector3.Dot(axisYBody, axisZBody)) > 0.001f)
+                    return false;
+
+                float determinant = Vector3.Dot(Vector3.Cross(axisXBody, axisYBody), axisZBody);
+                UpperLimbFrameHandedness computed = Mathf.Abs(determinant) < 0.95f
+                    ? UpperLimbFrameHandedness.Degenerate
+                    : determinant > 0f
+                        ? UpperLimbFrameHandedness.RightHanded
+                        : UpperLimbFrameHandedness.LeftHanded;
+                return handedness == computed;
+            }
+        }
+
+        /// <summary>Converts only a proper right-handed frame to Unity's quaternion representation.</summary>
+        public bool TryGetQuaternionBody(out Quaternion rotationBody)
+        {
+            rotationBody = Quaternion.identity;
+            if (!IsValid || handedness != UpperLimbFrameHandedness.RightHanded)
+                return false;
+            rotationBody = Quaternion.LookRotation(axisZBody, axisYBody);
+            return IsFinite(rotationBody);
+        }
+
+        static bool IsUnit(Vector3 value) => IsFinite(value) && Mathf.Abs(value.sqrMagnitude - 1f) <= 0.001f;
+        static bool IsFinite(Vector3 value) =>
+            IsFinite(value.x) && IsFinite(value.y) && IsFinite(value.z);
+        static bool IsFinite(float value) => !float.IsNaN(value) && !float.IsInfinity(value);
+        static bool IsFinite(Quaternion value) =>
+            IsFinite(value.x) && IsFinite(value.y) && IsFinite(value.z) && IsFinite(value.w);
+    }
+
+    [Serializable]
+    public sealed class UpperLimbAnatomicalFrameSet
+    {
+        public int schemaVersion = 1;
+        public SeatedHandSide side;
+        public string calibrationId;
+        public string sourceId;
+        public string sourceFrameId;
+        public string calibrationPoseId;
+        public string evidenceReference;
+        public UpperLimbAxisCalibrationProvenance provenance;
+        public bool syntheticFixture;
+        public float humerusForearmReferenceAngleDeg;
+        public UpperLimbAnatomicalSegmentFrame thorax;
+        public UpperLimbAnatomicalSegmentFrame clavicle;
+        public UpperLimbAnatomicalSegmentFrame scapula;
+        public UpperLimbAnatomicalSegmentFrame humerus;
+        public UpperLimbAnatomicalSegmentFrame forearm;
+
+        public bool IsValid => schemaVersion == 1 &&
+            (side == SeatedHandSide.Left || side == SeatedHandSide.Right) &&
+            !string.IsNullOrWhiteSpace(calibrationId) && !string.IsNullOrWhiteSpace(sourceId) &&
+            !string.IsNullOrWhiteSpace(sourceFrameId) && !string.IsNullOrWhiteSpace(calibrationPoseId) &&
+            !string.IsNullOrWhiteSpace(evidenceReference) &&
+            (provenance == UpperLimbAxisCalibrationProvenance.AnatomicalLandmarks ||
+             provenance == UpperLimbAxisCalibrationProvenance.ManualEdit) &&
+            (!syntheticFixture || provenance == UpperLimbAxisCalibrationProvenance.ManualEdit) &&
+            IsFinite(humerusForearmReferenceAngleDeg) && thorax.IsValid && clavicle.IsValid &&
+            scapula.IsValid && humerus.IsValid && forearm.IsValid;
+
+        static bool IsFinite(float value) => !float.IsNaN(value) && !float.IsInfinity(value);
+    }
+
+    /// <summary>
+    /// Builds the right-side ISB Part II thorax, clavicle, scapula, humerus option 2,
+    /// and forearm segment axes from a sourced 3-D landmark capture. Left captures
+    /// are mirrored into the canonical right-side definition, then the resulting
+    /// axes are reflected back into the pelvis body frame. No joint angles or ROM
+    /// are inferred here.
+    /// </summary>
+    public static class UpperLimbAnatomicalFrameBuilder
+    {
+        const float DirectionEpsilon = 0.000001f;
+        const string ThoraxFrameId = "ISB.Wu2005.PartII.Thorax";
+        const string ClavicleFrameId = "ISB.Wu2005.PartII.Clavicle";
+        const string ScapulaFrameId = "ISB.Wu2005.PartII.Scapula";
+        const string HumerusFrameId = "ISB.Wu2005.PartII.Humerus.Option2";
+        const string ForearmFrameId = "ISB.Wu2005.PartII.Forearm";
+
+        public static bool TryBuild(
+            UpperLimbAnatomicalLandmarkSet landmarks,
+            out UpperLimbAnatomicalFrameSet frames,
+            out string error)
+        {
+            frames = null;
+            if (landmarks == null)
+            {
+                error = "An anatomical landmark set is required.";
+                return false;
+            }
+            if (!landmarks.TryValidate(out error))
+            {
+                return false;
+            }
+
+            if (!TryGetCanonical(landmarks, UpperLimbAnatomicalLandmarkId.IJ, out Vector3 ij, out error) ||
+                !TryGetCanonical(landmarks, UpperLimbAnatomicalLandmarkId.C7, out Vector3 c7, out error) ||
+                !TryGetCanonical(landmarks, UpperLimbAnatomicalLandmarkId.T8, out Vector3 t8, out error) ||
+                !TryGetCanonical(landmarks, UpperLimbAnatomicalLandmarkId.PX, out Vector3 px, out error) ||
+                !TryGetCanonical(landmarks, UpperLimbAnatomicalLandmarkId.SC, out Vector3 sc, out error) ||
+                !TryGetCanonical(landmarks, UpperLimbAnatomicalLandmarkId.AC, out Vector3 ac, out error) ||
+                !TryGetCanonical(landmarks, UpperLimbAnatomicalLandmarkId.TS, out Vector3 ts, out error) ||
+                !TryGetCanonical(landmarks, UpperLimbAnatomicalLandmarkId.AI, out Vector3 ai, out error) ||
+                !TryGetCanonical(landmarks, UpperLimbAnatomicalLandmarkId.AA, out Vector3 aa, out error) ||
+                !TryGetCanonical(landmarks, UpperLimbAnatomicalLandmarkId.GH, out Vector3 gh, out error) ||
+                !TryGetCanonical(landmarks, UpperLimbAnatomicalLandmarkId.EL, out Vector3 el, out error) ||
+                !TryGetCanonical(landmarks, UpperLimbAnatomicalLandmarkId.EM, out Vector3 em, out error) ||
+                !TryGetCanonical(landmarks, UpperLimbAnatomicalLandmarkId.RS, out Vector3 rs, out error) ||
+                !TryGetCanonical(landmarks, UpperLimbAnatomicalLandmarkId.US, out Vector3 us, out error))
+                return false;
+
+            Vector3 elbowCenter = (el + em) * 0.5f;
+            if (!TryBuildThorax(ij, c7, t8, px, out UpperLimbAnatomicalSegmentFrame thorax, out error) ||
+                !TryBuildClavicle(sc, ac, thorax, out UpperLimbAnatomicalSegmentFrame clavicle, out error) ||
+                !TryBuildScapula(aa, ts, ai, thorax, out UpperLimbAnatomicalSegmentFrame scapula, out error) ||
+                !TryBuildHumerus(gh, elbowCenter, us, thorax, out UpperLimbAnatomicalSegmentFrame humerus,
+                    out float referenceAngleDeg, out error) ||
+                !TryBuildForearm(us, rs, elbowCenter, thorax,
+                    out UpperLimbAnatomicalSegmentFrame forearm, out error))
+                return false;
+
+            bool mirrorBack = landmarks.side == SeatedHandSide.Left;
+            if (mirrorBack)
+            {
+                thorax = ReflectToBody(thorax);
+                clavicle = ReflectToBody(clavicle);
+                scapula = ReflectToBody(scapula);
+                humerus = ReflectToBody(humerus);
+                forearm = ReflectToBody(forearm);
+            }
+
+            frames = new UpperLimbAnatomicalFrameSet
+            {
+                side = landmarks.side,
+                calibrationId = landmarks.calibrationId.Trim(),
+                sourceId = landmarks.sourceId.Trim(),
+                sourceFrameId = landmarks.sourceFrameId.Trim(),
+                calibrationPoseId = landmarks.calibrationPoseId.Trim(),
+                evidenceReference = landmarks.evidenceReference.Trim(),
+                provenance = landmarks.provenance,
+                syntheticFixture = landmarks.syntheticFixture,
+                humerusForearmReferenceAngleDeg = referenceAngleDeg,
+                thorax = thorax,
+                clavicle = clavicle,
+                scapula = scapula,
+                humerus = humerus,
+                forearm = forearm
+            };
+            if (!frames.IsValid)
+            {
+                frames = null;
+                error = "The built anatomical frame set failed orthogonality or source validation.";
+                return false;
+            }
+            error = null;
+            return true;
+        }
+
+        static bool TryBuildThorax(Vector3 ij, Vector3 c7, Vector3 t8, Vector3 px,
+            out UpperLimbAnatomicalSegmentFrame frame, out string error)
+        {
+            Vector3 upperMidpoint = (ij + c7) * 0.5f;
+            Vector3 lowerMidpoint = (t8 + px) * 0.5f;
+            if (!TryDirection(upperMidpoint - lowerMidpoint, out Vector3 y))
+                return Fail(ThoraxFrameId, out frame, out error);
+            Vector3 planeNormal = Vector3.Cross(c7 - ij, lowerMidpoint - ij);
+            if (!TryOrient(planeNormal, Vector3.right, out Vector3 z))
+                return Fail(ThoraxFrameId, out frame, out error);
+            if (!TryOrient(Vector3.Cross(z, y), Vector3.forward, out Vector3 x) ||
+                !TryOrient(Vector3.Cross(x, z), Vector3.up, out y))
+                return Fail(ThoraxFrameId, out frame, out error);
+            return MakeFrame(ThoraxFrameId, ij, x, y, z, out frame, out error);
+        }
+
+        static bool TryBuildClavicle(Vector3 sc, Vector3 ac,
+            UpperLimbAnatomicalSegmentFrame thorax,
+            out UpperLimbAnatomicalSegmentFrame frame, out string error)
+        {
+            if (!TryOrient(ac - sc, Vector3.right, out Vector3 z) ||
+                !TryOrient(Vector3.Cross(z, thorax.axisYBody), Vector3.forward, out Vector3 x) ||
+                !TryOrient(Vector3.Cross(x, z), Vector3.up, out Vector3 y))
+                return Fail(ClavicleFrameId, out frame, out error);
+            return MakeFrame(ClavicleFrameId, sc, x, y, z, out frame, out error);
+        }
+
+        static bool TryBuildScapula(Vector3 aa, Vector3 ts, Vector3 ai,
+            UpperLimbAnatomicalSegmentFrame thorax,
+            out UpperLimbAnatomicalSegmentFrame frame, out string error)
+        {
+            if (!TryOrient(aa - ts, Vector3.right, out Vector3 z) ||
+                !TryOrient(Vector3.Cross(ai - ts, aa - ts), thorax.axisXBody, out Vector3 x) ||
+                !TryOrient(Vector3.Cross(x, z), Vector3.up, out Vector3 y))
+                return Fail(ScapulaFrameId, out frame, out error);
+            return MakeFrame(ScapulaFrameId, aa, x, y, z, out frame, out error);
+        }
+
+        static bool TryBuildHumerus(Vector3 gh, Vector3 elbowCenter, Vector3 ulnarStyloid,
+            UpperLimbAnatomicalSegmentFrame thorax,
+            out UpperLimbAnatomicalSegmentFrame frame, out float referenceAngleDeg, out string error)
+        {
+            frame = default;
+            referenceAngleDeg = 0f;
+            if (!TryDirection(gh - elbowCenter, out Vector3 y) ||
+                !TryDirection(elbowCenter - ulnarStyloid, out Vector3 forearmY))
+                return Fail(HumerusFrameId, out frame, out error);
+            referenceAngleDeg = Vector3.Angle(y, forearmY);
+            if (!TryOrient(Vector3.Cross(y, forearmY), Vector3.right, out Vector3 z) ||
+                !TryOrient(Vector3.Cross(z, y), thorax.axisXBody, out Vector3 x))
+                return Fail(HumerusFrameId, out frame, out error);
+            return MakeFrame(HumerusFrameId, gh, x, y, z, out frame, out error);
+        }
+
+        static bool TryBuildForearm(Vector3 us, Vector3 rs, Vector3 elbowCenter,
+            UpperLimbAnatomicalSegmentFrame thorax,
+            out UpperLimbAnatomicalSegmentFrame frame, out string error)
+        {
+            if (!TryDirection(elbowCenter - us, out Vector3 y) ||
+                !TryOrient(Vector3.Cross(rs - us, elbowCenter - us), thorax.axisXBody, out Vector3 x) ||
+                !TryOrient(Vector3.Cross(y, x), Vector3.right, out Vector3 z))
+                return Fail(ForearmFrameId, out frame, out error);
+            return MakeFrame(ForearmFrameId, us, x, y, z, out frame, out error);
+        }
+
+        static bool TryGetCanonical(UpperLimbAnatomicalLandmarkSet landmarks,
+            UpperLimbAnatomicalLandmarkId id, out Vector3 position, out string error)
+        {
+            if (!landmarks.TryGetBodyPosition(id, out position, out error))
+                return false;
+            if (landmarks.side == SeatedHandSide.Left)
+                position.x = -position.x;
+            return true;
+        }
+
+        static UpperLimbAnatomicalSegmentFrame ReflectToBody(UpperLimbAnatomicalSegmentFrame frame)
+        {
+            frame.originBodyM.x = -frame.originBodyM.x;
+            frame.axisXBody.x = -frame.axisXBody.x;
+            frame.axisYBody.x = -frame.axisYBody.x;
+            frame.axisZBody.x = -frame.axisZBody.x;
+            frame.handedness = GetHandedness(frame.axisXBody, frame.axisYBody, frame.axisZBody);
+            return frame;
+        }
+
+        static bool MakeFrame(string id, Vector3 origin, Vector3 x, Vector3 y, Vector3 z,
+            out UpperLimbAnatomicalSegmentFrame frame, out string error)
+        {
+            frame = new UpperLimbAnatomicalSegmentFrame
+            {
+                conventionId = id,
+                originBodyM = origin,
+                axisXBody = x,
+                axisYBody = y,
+                axisZBody = z,
+                handedness = GetHandedness(x, y, z)
+            };
+            if (!frame.IsValid)
+            {
+                frame = default;
+                error = id + " landmarks are degenerate or do not form an orthogonal frame.";
+                return false;
+            }
+            error = null;
+            return true;
+        }
+
+        static UpperLimbFrameHandedness GetHandedness(Vector3 x, Vector3 y, Vector3 z)
+        {
+            float determinant = Vector3.Dot(Vector3.Cross(x, y), z);
+            if (!IsFinite(determinant) || Mathf.Abs(determinant) < 0.95f)
+                return UpperLimbFrameHandedness.Degenerate;
+            return determinant > 0f
+                ? UpperLimbFrameHandedness.RightHanded
+                : UpperLimbFrameHandedness.LeftHanded;
+        }
+
+        static bool TryOrient(Vector3 candidate, Vector3 directionHint, out Vector3 normalized)
+        {
+            if (!TryDirection(candidate, out normalized) || !TryDirection(directionHint, out Vector3 hint))
+                return false;
+            float alignment = Vector3.Dot(normalized, hint);
+            if (Mathf.Abs(alignment) < 0.001f)
+            {
+                normalized = default;
+                return false;
+            }
+            if (alignment < 0f)
+                normalized = -normalized;
+            return true;
+        }
+
+        static bool TryDirection(Vector3 value, out Vector3 normalized)
+        {
+            normalized = default;
+            if (!IsFinite(value) || value.sqrMagnitude <= DirectionEpsilon)
+                return false;
+            normalized = value.normalized;
+            return true;
+        }
+
+        static bool Fail(string frameId, out UpperLimbAnatomicalSegmentFrame frame, out string error)
+        {
+            frame = default;
+            error = frameId + " landmark geometry is missing, collinear, or has an unresolved axis sign.";
+            return false;
+        }
+
+        static bool IsFinite(Vector3 value) =>
+            IsFinite(value.x) && IsFinite(value.y) && IsFinite(value.z);
+
+        static bool IsFinite(float value) => !float.IsNaN(value) && !float.IsInfinity(value);
+    }
+}
