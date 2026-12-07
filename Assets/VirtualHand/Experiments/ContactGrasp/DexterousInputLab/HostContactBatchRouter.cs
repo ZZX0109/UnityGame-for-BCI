@@ -52,7 +52,7 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
         public GraspGeometryTarget neutralTarget;
         public KeyboardTargetDescriptor[] keyboardTargetDescriptors = Array.Empty<KeyboardTargetDescriptor>();
         [Min(0.005f)] public float maximumCandidateDistanceM = 0.045f;
-        [Min(0.001f)] public float targetSwitchPenetrationM = 0.002f;
+        [Min(0.005f)] public float targetSwitchPenetrationM = 0.006f;
 
         private readonly Dictionary<int, TargetRoute> routeByObject = new Dictionary<int, TargetRoute>();
         private readonly Dictionary<int, int> activeObjectByActor = new Dictionary<int, int>();

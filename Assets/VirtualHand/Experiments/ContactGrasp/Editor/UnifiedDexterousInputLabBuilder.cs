@@ -30,10 +30,11 @@ namespace Neuralife.VirtualHand.Editor
         private const int NeutralObjectId = 2999;
         private const float BoardHeight = 0.79f;
         private const float KeyboardKeyHeight = 0.010f;
-        // The analytic contact volume extends above the visible cap so the
-        // Host's -5 mm enter threshold has room for ordinary spatial error.
-        private const float ContactTargetHeight = 0.020f;
-        private const float TargetSwitchPenetrationM = 0.002f;
+        // Keep the contact face just above the visible 10 mm keycap. This
+        // preserves a top-face approach for centered presses while leaving
+        // the shared Host enter threshold reachable.
+        private const float ContactTargetHeight = 0.012f;
+        private const float TargetSwitchPenetrationM = 0.006f;
         private const float PianoVisualCenterOffset = 0.001f;
         private const float BoardThickness = 0.018f;
 
