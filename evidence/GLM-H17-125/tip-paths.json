@@ -1,0 +1,14 @@
+{
+ "side_convention": "both Elena instances carry artist-authored .R bone suffixes (left hand has no hand.L_* bones \u2014 ElenaWristAligner.cs:173); side comes from which hand ROOT is searched, never the name suffix",
+ "thumb_tip_prefix": "thumb_tip.R_",
+ "targets": {
+  "index": "index_tip.R_",
+  "middle": "middle_tip.R_",
+  "ring": "ring_tip.R_",
+  "pinky": "pinky_tip.R_"
+ },
+ "excluded": "_end authoring frames",
+ "threshold_m": 0.02,
+ "dwell_s": 0.25,
+ "source": "GLB node names parsed from ElenaHand_R.glb JSON chunk"
+}
