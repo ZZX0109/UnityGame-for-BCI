@@ -1,0 +1,4 @@
+BimanualWristCoordinationLab (actual bone/observables read; MANUAL route; software simulation only)
+drive: authorized flexion -> demo.SubmitWrist MANUAL hasWrist frame; the deterministic completion evidence uses the router's own documented owning-loop seam (RouteInputForTesting + ApplyBeforeRenderWristSamples) because the shared execution-order integration (r7's [-6] demo patch) is REVERTED pending Codex owner review; the task DEPENDS on that integration for the ordinary loop
+capture: REAL Elena meshes, DISTINCT left/right wrists (top-down framing), live WristDisplay (cmd + auth-input wrist angles + MANUAL provenance) and BimanualDisplay (onset/lag/trace) in frame; props hidden for the capture
+state: synchronous completion scored; source=MANUAL; refusal=none

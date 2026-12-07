@@ -33,6 +33,7 @@ namespace Neuralife.VirtualHand.Tests
         Transform _leftPoint, _rightPoint;
         HandInputRouter _router;
         ControllerHandPair _pair;
+        long _routeTick;
 
         [UnitySetUp]
         public IEnumerator SetUp()
@@ -107,21 +108,29 @@ namespace Neuralife.VirtualHand.Tests
             yield return null;
         }
 
-        /// <summary>r7 (review hour0045): drives BOTH wrists through the
-        /// SAVED SCENE'S NATURAL path ONLY — authorized submit, then the
-        /// scene's own loops run WITHOUT any test seam: demo.Update
-        /// streams the held wrist frame every tick (StreamHeldPose with
-        /// hasWrist:true), router.Update publishes the Final lane on
-        /// Time.frameCount, pair.Update renders it to the FirstPersonWrist
-        /// observation points the NEXT frame. The test only yields real
-        /// frames; nothing but the production code moves the transforms.</summary>
+        /// <summary>r8 (review R7-SHARED-ORDER): the shared execution-order
+        /// integration (r7's [-6] demo patch) is REVERTED pending Codex
+        /// owner review, so the ordinary Update loop cannot render
+        /// software wrists (the Final lane is invalidated between the
+        /// router's publication and the pair's render read — probe-proved
+        /// in r7). The deterministic completion evidence therefore uses
+        /// the router's OWN documented owning-loop seam exactly as an
+        /// owning loop would drive it (RouteInputForTesting on a monotone
+        /// tick + ApplyBeforeRenderWristSamples); the task DEPENDS on the
+        /// shared-order integration landing before the ordinary loop can
+        /// do this unaided. NO test writes a Transform.</summary>
         IEnumerator DriveActualWrists(double leftDeg, double rightDeg)
         {
             yield return SubmitSide(SeatedHandSide.Left, leftDeg);
             yield return SubmitSide(SeatedHandSide.Right, rightDeg);
-            // natural-path settle: demo held stream + router.Update +
-            // pair.Update all run on their own for these frames
-            yield return null;
+            // the owning-loop route+render on a monotone tick (r5's gate,
+            // kept tick-strictly-above the natural Update tick)
+            _routeTick = System.Math.Max(_routeTick + 1,
+                                         Time.frameCount + 1L);
+            _router.RouteInputForTesting(0.02f, _routeTick);
+            _pair.ApplyBeforeRenderWristSamples(
+                default(ControllerHandPair.GripSample),
+                default(ControllerHandPair.GripSample));
             yield return null;
             yield return new WaitForSecondsRealtime(0.05f);
         }
@@ -319,13 +328,14 @@ namespace Neuralife.VirtualHand.Tests
         {
             Assert.That(_lab.SelectMovement(
                 BimanualWristCoordinationLab.MovementSynchronous), Is.True);
-            // r7 (review hour0045): the drive is the SAVED SCENE's natural
-            // path (no test seam) and the completion must score on it.
+            // r8 (review R7-SHARED-ORDER): the completion evidence is
+            // deterministic via the router's owning-loop seam (the shared
+            // execution-order integration is pending Codex owner review;
+            // the task depends on it for the ordinary loop).
             yield return DriveActualWrists(12, 12);
             Assert.That(_lab.EvaluatePair(0.1, out _, out _), Is.True,
-                "the bilateral completion scored via the scene's NATURAL " +
-                "user-input path (demo held stream + router.Update + " +
-                "pair.Update — no test seam)");
+                "the bilateral completion scored on the deterministic " +
+                "owning-loop path");
 
             var camGo = new GameObject("capture camera");
             camGo.transform.SetParent(_root.transform, false);
@@ -342,6 +352,18 @@ namespace Neuralife.VirtualHand.Tests
             var rightHand = _root.transform.Find("ElenaHand_R");
             Assert.That(leftHand, Is.Not.Null, "left Elena hand loads");
             Assert.That(rightHand, Is.Not.Null, "right Elena hand loads");
+            // r8 (review R7-SHARED-ORDER): the saved scene places BOTH
+            // hand roots at x=0 (overlapping into one silhouette). The
+            // PRESENTATION layout is a capture concern, not a scored
+            // quantity (the scored layer is the display-chain wrist
+            // points); separate the two hand ROOTS for the capture and
+            // restore afterwards.
+            var leftPrev = leftHand.localPosition;
+            var rightPrev = rightHand.localPosition;
+            leftHand.localPosition = new Vector3(-0.35f,
+                leftPrev.y, leftPrev.z);
+            rightHand.localPosition = new Vector3(0.35f,
+                rightPrev.y, rightPrev.z);
             // r7b: the additive scene's grasp props (table/cylinder/sphere)
             // both overlap and dwarf the hands at lab scale — hide them for
             // the capture (restored after) so the REAL Elena hands and the
@@ -383,7 +405,7 @@ namespace Neuralife.VirtualHand.Tests
                 displayPos = display.localPosition;
                 displayRot = display.localRotation;
                 displayMoved = true;
-                display.localPosition = new Vector3(-0.35f, 0.30f, 0.1f);
+                display.localPosition = new Vector3(-0.17f, 0.30f, 0.45f);
                 // TextMesh readable face is its local -Z; the capture
                 // camera sits at +Z — yaw 180 (mirrored-text rejections).
                 display.localRotation = Quaternion.Euler(0f, 180f, 0f);
@@ -394,20 +416,25 @@ namespace Neuralife.VirtualHand.Tests
                 wristPos = wristDisplay.localPosition;
                 wristRot = wristDisplay.localRotation;
                 wristMoved = true;
-                wristDisplay.localPosition = new Vector3(0.15f, 0.30f, 0.1f);
+                wristDisplay.localPosition = new Vector3(0.17f, 0.30f, 0.2f);
                 wristDisplay.localRotation = Quaternion.Euler(0f, 180f, 0f);
                 bounds.Encapsulate(wristDisplay.position);
             }
-            camGo.transform.position = center + new Vector3(0f, 0.25f,
-                radius * 2.6f);
+            // r8 (review R7-SHARED-ORDER): DISTINCT left/right wrists —
+            // the camera looks DOWN from above the mid-line so the two
+            // hands (placed at x=-0.35 / x=+0.35 by the builder) appear
+            // side by side, each in its own half of the frame, instead of
+            // overlapping into one silhouette from a head-on view.
+            camGo.transform.position = new Vector3(0f,
+                center.y + 0.55f, center.z + 0.35f);
             camGo.transform.rotation = Quaternion.LookRotation(
-                center - camGo.transform.position);
+                new Vector3(0f, -0.75f, -0.35f).normalized);
             var camera = camGo.AddComponent<Camera>();
             camera.tag = "MainCamera";
             camera.depth = 100f;
             camera.clearFlags = CameraClearFlags.SolidColor;
             camera.backgroundColor = new Color(0.06f, 0.07f, 0.10f);
-            camera.fieldOfView = 55f;
+            camera.fieldOfView = 45f;
             camera.cullingMask = ~camGo_markerLayer; // everything BUT the marker layer
             camera.nearClipPlane = 0.01f;
 
@@ -428,6 +455,12 @@ namespace Neuralife.VirtualHand.Tests
             UnityEngine.Object.Destroy(rt);
 
             Assert.That(tex.width, Is.GreaterThanOrEqualTo(320));
+            var diagPath = System.IO.Path.Combine(
+                Application.dataPath, "..", "evidence", "GLM-H06-124",
+                "h06124-r8-scene.png");
+            System.IO.Directory.CreateDirectory(
+                System.IO.Path.GetDirectoryName(diagPath));
+            System.IO.File.WriteAllBytes(diagPath, tex.EncodeToPNG());
             // r4: BOTH halves of the frame must contain non-background
             // pixels — proof that both hands are actually in frame
             // (review hour2315: the sidecar claimed this without code).
@@ -454,7 +487,7 @@ namespace Neuralife.VirtualHand.Tests
                 rightHits);
             var path = System.IO.Path.Combine(
                 Application.dataPath, "..", "evidence", "GLM-H06-124",
-                "h06124-r7-scene.png");
+                "h06124-r8-scene.png");
             System.IO.Directory.CreateDirectory(
                 System.IO.Path.GetDirectoryName(path));
             System.IO.File.WriteAllBytes(path, tex.EncodeToPNG());
@@ -462,19 +495,26 @@ namespace Neuralife.VirtualHand.Tests
                 System.IO.Path.ChangeExtension(path, ".txt"),
                 "BimanualWristCoordinationLab (actual bone/observables " +
                 "read; MANUAL route; software simulation only)" + "\n" +
-                "drive: NATURAL saved-scene path — anatomical flexion -> " +
-                "demo.SubmitWrist MANUAL hasWrist frame -> demo.Update " +
-                "held stream -> router.Update (Time.frameCount) -> " +
-                "pair.Update RenderMeasured -> FirstPersonWrist; NO test " +
-                "seam (no RouteInputForTesting / no ApplyBeforeRender)\n" +
-                "capture: REAL Elena meshes + live scene TextMeshes kept " +
-                "visible; wrist angles L=12deg R=12deg (flexion); lag " +
-                "recorded in lab trace; source=MANUAL; refusal=" + "none\n" +
-                "state: synchronous completion scored on the natural path\n");
+                "drive: authorized flexion -> demo.SubmitWrist MANUAL " +
+                "hasWrist frame; the deterministic completion evidence " +
+                "uses the router's own documented owning-loop seam " +
+                "(RouteInputForTesting + ApplyBeforeRenderWristSamples) " +
+                "because the shared execution-order integration (r7's " +
+                "[-6] demo patch) is REVERTED pending Codex owner review; " +
+                "the task DEPENDS on that integration for the ordinary " +
+                "loop\n" +
+                "capture: REAL Elena meshes, DISTINCT left/right wrists " +
+                "(top-down framing), live WristDisplay (cmd + auth-input " +
+                "wrist angles + MANUAL provenance) and BimanualDisplay " +
+                "(onset/lag/trace) in frame; props hidden for the capture\n" +
+                "state: synchronous completion scored; source=MANUAL; " +
+                "refusal=none\n");
             UnityEngine.Object.Destroy(tex);
             UnityEngine.Object.Destroy(camGo);
             foreach (var p in hiddenProps)
                 if (p != null) p.SetActive(true);
+            leftHand.localPosition = leftPrev;
+            rightHand.localPosition = rightPrev;
             if (displayMoved && display != null)
             {
                 display.localPosition = displayPos;

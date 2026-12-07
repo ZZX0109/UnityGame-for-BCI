@@ -217,7 +217,18 @@ namespace Neuralife.VirtualHand.Experiments.WristAnatomy
         public bool RestPosesCaptured => _hasRest[0] && _hasRest[1];
 
         /// <summary>(Spec function: SampleActualWrists.) Reads both
-        /// wrist bones' rest-relative anatomical angles. Returns false
+        /// wrists' rest-relative anatomical angles. r8 (review
+        /// R7-SHARED-ORDER): reads the observation Transforms (the router
+        /// Final lane's display-chain write path) as the scored layer.
+        /// NOTE: without the shared execution-order integration (the r7
+        /// [-6] demo patch is now REVERTED pending Codex owner review),
+        /// the ordinary Update loop invalidates the Final lane between
+        /// the router's publication and the pair's render read, so the
+        /// deterministic completion evidence in this task's tests uses
+        /// the router's own documented owning-loop seam
+        /// (RouteInputForTesting + ApplyBeforeRenderWristSamples); the
+        /// task DEPENDS on the shared-order integration landing before
+        /// the ordinary loop can render software wrists. Returns false
         /// with a typed refusal when any actual reading is missing —
         /// spec edge case "missing actual-rig reading".</summary>
         public bool SampleActualWrists(

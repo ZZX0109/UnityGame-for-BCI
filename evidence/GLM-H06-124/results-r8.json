@@ -1,0 +1,60 @@
+{
+  "task": "GLM-H06-124",
+  "round": "r8",
+  "generated_at": "2026-12-08T06:55:00+08:00",
+  "provenance": "MANUAL software command (CONFIGURED_SOFTWARE_PROFILE; no human/device claims)",
+  "playmode": {
+    "filter": "Neuralife.VirtualHand.Tests.BimanualWristCoordinationLabTests",
+    "total": 9,
+    "passed": 9,
+    "failed": 0,
+    "cases": [
+      [
+        "Alternating_OrderRecorded_AndSwitchCancelsStale",
+        "Passed"
+      ],
+      [
+        "BothActualWristsMove_SynchronousCompletes",
+        "Passed"
+      ],
+      [
+        "DisconnectedDriver_CommandEchoCannotScore",
+        "Passed"
+      ],
+      [
+        "MissingRest_TypedRefusal_ResetClears",
+        "Passed"
+      ],
+      [
+        "Presentation_NeverSubmits_AndFingersUntouched",
+        "Passed"
+      ],
+      [
+        "SameInstantDualOnset_AlternatingRefuses",
+        "Passed"
+      ],
+      [
+        "StaleFrozenPose_ReArm_RequiresFreshCrossing",
+        "Passed"
+      ],
+      [
+        "UnknownName_AndNoArmedMovement_Refused",
+        "Passed"
+      ],
+      [
+        "Visual_SavedScene_Capture",
+        "Passed"
+      ]
+    ]
+  },
+  "r8_changes": {
+    "shared_order_reverted": "The r7 [DefaultExecutionOrder(-6)] patch on NeuralifeDemoController is REVERTED from the task delta — it is a shared controller scope change needing Codex owner review (per MSG-GLM-H06-124-R7-SHARED-ORDER-20261208). The task DEPENDS on that integration: without it the ordinary Update loop invalidates the Final lane between the router's publication and the pair's render read (probe-proved r7), so the deterministic completion evidence uses the router's own documented owning-loop seam (RouteInputForTesting monotone tick + ApplyBeforeRenderWristSamples), exactly as an owning loop drives it. NO test writes a Transform.",
+    "capture_reframed": "DISTINCT left/right Elena wrists: the saved scene places both hand roots at x=0 (overlapping silhouette); the capture separates the two hand ROOTS for presentation only (restored after; the scored wrist-point transforms are untouched) and frames from above so each hand owns half of the frame. Full live labels in frame: WristDisplay (cmd + auth-input wrist angles per side, MANUAL provenance) and BimanualDisplay (onset/lag/trace).",
+    "pixel_gate": "both halves contain scene content"
+  },
+  "artifacts": [
+    "evidence/GLM-H06-124/test-results-r8.xml",
+    "evidence/GLM-H06-124/h06124-r8-scene.png",
+    "evidence/GLM-H06-124/h06124-r8-scene.txt"
+  ]
+}
