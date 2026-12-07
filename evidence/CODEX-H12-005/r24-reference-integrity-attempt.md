@@ -82,3 +82,10 @@
 - `XRHandsPoseProvider` 的直接 XR Hands 子系统轮询受 `com.unity.xr.hands` 依赖限制，当前本地包清单未安装该包，提供器测试也确认无包时保持非活动。可注入的关节源契约仍可供获准设备适配器接入；本次没有实际光学手追踪数据。
 - `HidTruthReplayAdapter` 是离线键盘 truth 回放契约，并刻意拒绝手指归因；它记录 HID 按键事实，不能替代空间手指输入或驱动虚拟指尖。EEG/EMG 侧有既有 `IIntentSource` 低维意图接口及离线回放实现，但没有本实验室的实时解码器或传感器接线。
 - 因而本轮仅确认复用已有接入抽象并记录了具体适配边界；真实 HID、PICO/OpenXR、光学手追踪和 EEG/EMG 接入仍需各自的获准数据源适配与设备验证。没有真实硬件、人体运动或康复效果主张。
+
+## 手动空间自由输入补充证据
+
+- 2026-12-08 在 R24 PlayMode 界面直接调节左右独立姿势控制：先用 Left.Middle 触发 D 并抬起，再改变手位并用 Left.Index 触发 C 并抬起。导出记录同一稳定身份/episode 的 Down→Up、不同目标、双指事件，无脚本事件序列。
+- 原始导出 r24-manual-two-finger-two-target.json：2 次接受 Down、0 拒绝、0 遗留 episode；原始序列 10,040 项，含 5,019 个接触候选。截图 r24-manual-two-finger-two-target.png，逐事件回执 r24-manual-two-finger-two-target-runtime.md。
+- 本次参考为 da、最终文本为 dc、CER=0.5。WPM 0.018 不作性能结果：试次持续 1,308.9 秒，其中包含较长的手位校准与界面观察。
+- 输入来源为 software_replay_slider_control，measured_device_input=false，automatic_assistance_participated=false。该记录证明操作者可在运行界面自由改变手指和目标，经公共接触链产生文本；不代表真实人体/设备输入或康复效果。
