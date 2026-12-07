@@ -444,7 +444,7 @@ namespace Neuralife.VirtualHand.Experiments.Synergy
         public Canvas PanelCanvas => _panelCanvas;
         Canvas _panelCanvas;
 
-        const float PanelX = 0.62f, PanelY = 0.40f;
+        const float PanelX = 0.72f, PanelY = 0.62f;
 
         /// <summary>
         /// Builds the operable world-space panel: three sliders (intent,
@@ -463,7 +463,7 @@ namespace Neuralife.VirtualHand.Experiments.Synergy
             _panelCanvas.renderMode = RenderMode.WorldSpace;
             rootGo.AddComponent<UnityEngine.UI.GraphicRaycaster>();
             var rt = rootGo.GetComponent<RectTransform>();
-            rt.sizeDelta = new Vector2(0.42f, 0.30f);
+            rt.sizeDelta = new Vector2(0.52f, 0.50f);
             // top-left of the lab root, facing the capture camera (+Z);
             // the TextMesh display face is yawed 180 (readable at -Z), so
             // the panel mirrors that orientation
@@ -484,32 +484,35 @@ namespace Neuralife.VirtualHand.Experiments.Synergy
 
             // panel backdrop — the visible operable-surface region
             PanelBox(rt, "panelBackdrop",
-                new Vector2(0.42f, 0.30f),
+                new Vector2(0.52f, 0.50f),
                 new Color(0.10f, 0.11f, 0.16f, 0.95f), Vector2.zero);
 
+            // r11 (review hour13): READABLE typography at capture
+            // resolution - every slider row carries its OWN caption line
+            // above the track (no caption/track overlap), sizes doubled
             BuildLabel(rt, "statusHeader", "Hand Synergy Lab (operable)",
-                0.012f, 0.028f, 0.055f);
-            BuildSlider(rt, "intentSlider", 0.062f, 0.5f,
-                v => OnGuiIntentChanged(v));
-            BuildSlider(rt, "assistSlider", 0.102f, 0f,
-                v => OnGuiAssistChanged(v));
-            BuildSlider(rt, "authoritySlider", 0.142f, 1f,
-                v => OnGuiAuthorityChanged(v));
+                0.014f, 0.022f, 0.085f);
+            BuildLabelledSlider(rt, "intentSlider", "user intent axis",
+                0.105f, 0.5f, v => OnGuiIntentChanged(v));
+            BuildLabelledSlider(rt, "assistSlider", "assistance axis",
+                0.195f, 0f, v => OnGuiAssistChanged(v));
+            BuildLabelledSlider(rt, "authoritySlider", "authority",
+                0.285f, 1f, v => OnGuiAuthorityChanged(v));
             // r10 (review 20261207-hour12): the two side toggles form a
             // single MUTUAL-EXCLUSIVE ToggleGroup — ticking one unticks
             // the other, and unticking the current side does NOT change
             // the side (a side stays selected while a session runs)
             _sideGroup = rootGo.AddComponent<UnityEngine.UI.ToggleGroup>();
-            BuildToggle(rt, "leftToggle", "left hand", 0.185f,
+            BuildToggle(rt, "leftToggle", "left hand", 0.335f,
                 isOn => { if (isOn) OnGuiSideSelected(SeatedHandSide.Left); });
-            BuildToggle(rt, "rightToggle", "right hand", 0.185f,
+            BuildToggle(rt, "rightToggle", "right hand", 0.335f,
                 isOn => { if (isOn) OnGuiSideSelected(SeatedHandSide.Right); });
-            BuildButton(rt, "applyButton", "apply", 0.232f,
+            BuildButton(rt, "applyButton", "apply", 0.395f,
                 () => OnGuiApplyClicked());
-            BuildButton(rt, "resetButton", "reset", 0.232f,
+            BuildButton(rt, "resetButton", "reset", 0.395f,
                 OnGuiResetClicked);
             _statusLabel = BuildLabel(rt, "statusLabel", "last submit: —",
-                0.012f, 0.262f, 0.048f);
+                0.014f, 0.445f, 0.070f);
             // r10: the GUI side state starts on the default side, so the
             // matching toggle is checked (the group stays consistent)
             SyncTogglesToGuiSide();
@@ -580,6 +583,17 @@ namespace Neuralife.VirtualHand.Experiments.Synergy
             return mesh;
         }
 
+        /// <summary>r11: a slider row with its OWN caption line above the
+        /// track — captions and tracks never overlap.</summary>
+        static void BuildLabelledSlider(RectTransform parent, string name,
+            string caption, float y, float value,
+            UnityEngine.Events.UnityAction<float> onChange)
+        {
+            BuildLabel(parent, name + "Caption", caption,
+                0.030f, y - 0.048f, 0.062f);
+            BuildSlider(parent, name, y, value, onChange);
+        }
+
         static void BuildSlider(RectTransform parent, string name,
             float y, float value, UnityEngine.Events.UnityAction<float> onChange)
         {
@@ -626,15 +640,15 @@ namespace Neuralife.VirtualHand.Experiments.Synergy
             if (name == "leftToggle") LeftToggle = toggle;
             else RightToggle = toggle;
             BuildLabel(parent, name + "Caption", label,
-                x + 0.03f, y + 0.004f, 0.036f);
+                x + 0.035f, y - 0.020f, 0.062f);
         }
 
         static void BuildButton(RectTransform parent, string name,
             string label, float y, UnityEngine.Events.UnityAction onClick)
         {
-            float x = name == "applyButton" ? -0.085f : 0.085f;
+            float x = name == "applyButton" ? -0.115f : 0.115f;
             var box = PanelBox(parent, name,
-                new Vector2(0.14f, 0.028f), new Color(0.3f, 0.32f, 0.4f),
+                new Vector2(0.19f, 0.052f), new Color(0.3f, 0.32f, 0.4f),
                 new Vector2(x, -y));
             var button = box.gameObject.AddComponent<UnityEngine.UI.Button>();
             button.interactable = true;
@@ -642,10 +656,10 @@ namespace Neuralife.VirtualHand.Experiments.Synergy
                 box.gameObject.GetComponent<UnityEngine.UI.Image>();
             button.onClick.AddListener(onClick);
             var caption = BuildLabel(box, name + "Caption", label,
-                0f, 0f, 0.020f);
+                0f, 0f, 0.055f);
             caption.anchor = TextAnchor.MiddleCenter;
             caption.transform.localPosition = new Vector3(
-                -0.028f, 0.006f, -0.001f);
+                -0.050f, 0.018f, -0.001f);
         }
 
         /// <summary>The scene's own display TextMesh (auto-found once).</summary>

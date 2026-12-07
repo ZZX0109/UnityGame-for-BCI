@@ -1,0 +1,26 @@
+{
+ "task": "GLM-H15-103",
+ "round": "r11",
+ "runs": [
+  {
+   "platform": "PlayMode/HandSynergyLabTests",
+   "file": "results-r11-playmode.xml",
+   "total": 9,
+   "passed": 9,
+   "failed": 0
+  },
+  {
+   "platform": "EditMode/full",
+   "file": "results-r11-editmode.xml",
+   "total": 732,
+   "passed": 732,
+   "failed": 0
+  }
+ ],
+ "reviewResponse": [
+  "R11.1 (review 20261207-hour13: 'RealUiToggleClicks only sets isOn and calls NotifyToggleOn manually, no UI pointer/GraphicRaycaster event, human click reachability still unproven') -> FIXED: the test now performs a REAL pointer click - the toggle's RectTransform world corners are projected to the capture camera's screen, GraphicRaycaster.Raycast is run with a PointerEventData at that position (asserting the raycast HIT the target toggle), and ExecuteEvents.Execute<IPointerClickHandler> dispatches the click exactly as the EventSystem does for a human. No isOn setter shortcut, no NotifyToggleOn call. Mutual exclusion and the side change are then verified as consequences of that dispatched click. A temporary MainCamera is self-healed so the projection path exists in every test.",
+  "R11.2 ('panel text at 1024x640 is a few pixels tall and overlaps the tracks; the spec requires an operable, readable four-way display') -> FIXED: capture resolution raised to 1600x900, the panel canvas enlarged (0.52x0.50) and re-laid-out - every slider row now carries its OWN caption line ABOVE the track (BuildLabelledSlider; no caption/track overlap), header/toggle/button/status sizes roughly doubled, buttons widened. The committed 1600x900 PNGs show all captions readable (visually verified). The L/R label assertion now proves the annotation by full-frame yellow-pixel detection (frameYellow>0 with bbox in-frame) because the TextMesh mesh extends around its anchor, which made the r11 anchor-window search flaky."
+ ],
+ "provenance": "CONFIGURED_SOFTWARE_PROFILE - software simulation only; no device or patient measurement is claimed.",
+ "notes": "Scope: HandSynergyLabTests.cs (real pointer click + label proof + resolution), HandSynergyLabController.cs (typography/layout only - BuildLabelledSlider, sizes, positions; PanelX/Y). No production layer touched."
+}

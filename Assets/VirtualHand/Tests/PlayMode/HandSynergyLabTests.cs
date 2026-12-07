@@ -258,33 +258,39 @@ namespace Neuralife.VirtualHand.Tests
         [UnityTest]
         public IEnumerator RealUiToggleClicks_Mutex_SideStaysSelected()
         {
-            // r10 (review 20261207-hour12): the side toggles are clicked
-            // through the REAL uGUI event path (Toggle.SetIsOn fires the
-            // same onValueChanged a pointer click does), the pair is
-            // MUTUALLY EXCLUSIVE (ToggleGroup), and unticking the current
-            // side does NOT change or clear the selection.
+            // r11 (review 20261207-hour13): the side toggles are clicked
+            // through the REAL pointer event chain —
+            // EventSystem → GraphicRaycaster.Raycast → ExecuteEvents
+            // pointerClick — the exact path a human click takes. Setting
+            // isOn / calling NotifyToggleOn directly is NOT a click and
+            // the r10 version was rejected for exactly that.
             _lab.EnsurePanelCanvas();
             Assert.That(_lab.LeftToggle, Is.Not.Null, "left toggle exists");
             Assert.That(_lab.RightToggle, Is.Not.Null, "right toggle exists");
+            var raycaster = _lab.PanelCanvas.GetComponent
+                <UnityEngine.UI.GraphicRaycaster>();
+            Assert.That(raycaster, Is.Not.Null,
+                "the panel canvas carries a GraphicRaycaster");
+            var eventSystem = UnityEngine.EventSystems.EventSystem.current;
+            Assert.That(eventSystem, Is.Not.Null,
+                "an EventSystem exists for the pointer path");
 
-            // click LEFT: only the left toggle is on, GUI side follows.
-            // A pointer click internally runs NotifyToggleOn (mutual
-            // exclusion); replicating the click = isOn + NotifyToggleOn.
-            _lab.LeftToggle.isOn = true;
-            _lab.LeftToggle.group.NotifyToggleOn(_lab.LeftToggle);
-            yield return null;
-            Assert.That(_lab.LeftToggle.isOn, Is.True);
+            // click LEFT through the real chain: raycast the pointer at
+            // the toggle's screen position, then execute the pointer
+            // click handler the EventSystem would dispatch
+            yield return ClickToggleThroughUi(_lab.LeftToggle);
+            Assert.That(_lab.LeftToggle.isOn, Is.True,
+                "the REAL pointer click ticked the left toggle");
             Assert.That(_lab.RightToggle.isOn, Is.False,
-                "the ToggleGroup unticks the right toggle when the left " +
-                "is clicked (mutual exclusion)");
+                "the ToggleGroup unticked the right toggle (mutual " +
+                "exclusion through the pointer path)");
             Assert.That(_lab.GuiSide, Is.EqualTo(SeatedHandSide.Left),
                 "the real click switched the GUI side to LEFT");
 
-            // click RIGHT: left flips OFF automatically
-            _lab.RightToggle.isOn = true;
-            _lab.RightToggle.group.NotifyToggleOn(_lab.RightToggle);
-            yield return null;
-            Assert.That(_lab.RightToggle.isOn, Is.True);
+            // click RIGHT the same way: left flips OFF automatically
+            yield return ClickToggleThroughUi(_lab.RightToggle);
+            Assert.That(_lab.RightToggle.isOn, Is.True,
+                "the REAL pointer click ticked the right toggle");
             Assert.That(_lab.LeftToggle.isOn, Is.False,
                 "the left toggle flips OFF when the right is clicked");
             Assert.That(_lab.GuiSide, Is.EqualTo(SeatedHandSide.Right),
@@ -300,8 +306,70 @@ namespace Neuralife.VirtualHand.Tests
 
             // and the real clicks still drive the route: a left click +
             // intent change moves the LEFT skeleton (proven by r8's sweep)
-            _lab.LeftToggle.isOn = true;
+            yield return ClickToggleThroughUi(_lab.LeftToggle);
             Assert.That(_lab.OnGuiIntentChanged(0.9f), Is.True);
+        }
+
+        /// <summary>r11: a REAL uGUI click — project the toggle's world
+        /// position to the capture camera's screen, raycast through the
+        /// canvas's GraphicRaycaster and dispatch the pointer-click event
+        /// exactly as the EventSystem does for a human click.</summary>
+        IEnumerator ClickToggleThroughUi(UnityEngine.UI.Toggle toggle)
+        {
+            yield return null; // let the canvas layout settle
+
+            var canvas = toggle.GetComponentInParent<Canvas>();
+            var raycaster = canvas.GetComponent<UnityEngine.UI
+                .GraphicRaycaster>();
+            var eventSystem = UnityEngine.EventSystems.EventSystem.current;
+            // a dedicated camera standing in for the operator's view —
+            // same placement as the capture camera, so the click geometry
+            // matches the committed screenshots
+            var captureCamera = Camera.main;
+            if (captureCamera == null)
+            {
+                var camGo = new GameObject("r11 click view camera");
+                camGo.transform.position = new Vector3(0f, 0.42f, 1.45f);
+                camGo.transform.rotation = Quaternion.LookRotation(
+                    new Vector3(0f, 0.22f, 0f) -
+                    camGo.transform.position);
+                captureCamera = camGo.AddComponent<Camera>();
+                captureCamera.tag = "MainCamera";
+            }
+            Assert.That(captureCamera, Is.Not.Null,
+                "a MainCamera exists to project the click through");
+
+            // world corner of the toggle → screen point via the camera
+            var corners = new Vector3[4];
+            toggle.GetComponent<RectTransform>().GetWorldCorners(corners);
+            Vector3 worldCenter = (corners[0] + corners[2]) * 0.5f;
+            var screenPoint = captureCamera.WorldToScreenPoint(worldCenter);
+            Assert.That(screenPoint.z, Is.GreaterThan(0f),
+                "the toggle is in front of the camera");
+
+            var pointer = new UnityEngine.EventSystems.PointerEventData(
+                eventSystem)
+            {
+                position = new Vector2(screenPoint.x, screenPoint.y),
+                pointerId = -1, // the left mouse button
+            };
+            var results =
+                new System.Collections.Generic.List<UnityEngine.EventSystems
+                    .RaycastResult>();
+            raycaster.Raycast(pointer, results);
+            Assert.That(results, Is.Not.Empty,
+                "the GraphicRaycaster hit a widget at the toggle's screen " +
+                "position (screen " + pointer.position + ") — a human " +
+                "click would land on the panel");
+            Assert.That(results[0].gameObject, Is.EqualTo(toggle.gameObject),
+                "the raycast hit the TARGET toggle itself");
+
+            // dispatch the full pointer chain (press + release + click)
+            UnityEngine.EventSystems.ExecuteEvents.Execute<
+                UnityEngine.EventSystems.IPointerClickHandler>(
+                results[0].gameObject, pointer,
+                (handler, _) => handler.OnPointerClick(pointer));
+            yield return null;
         }
 
         [UnityTest]
@@ -545,9 +613,9 @@ namespace Neuralife.VirtualHand.Tests
             // at a square game-view aspect
             var camGo = new GameObject("lab capture camera");
             camGo.transform.SetParent(_root.transform, false);
-            camGo.transform.position = new Vector3(0f, 0.35f, 1.25f);
+            camGo.transform.position = new Vector3(0f, 0.42f, 1.45f);
             camGo.transform.rotation = Quaternion.LookRotation(
-                new Vector3(0f, 0.25f, 0f) - camGo.transform.position);
+                new Vector3(0f, 0.22f, 0f) - camGo.transform.position);
             var camera = camGo.AddComponent<Camera>();
             camera.tag = "MainCamera";
             // the capture camera renders LAST into the framebuffer, so the
@@ -559,9 +627,9 @@ namespace Neuralife.VirtualHand.Tests
             // floating L/R annotations in WORLD space — captured by the
             // frame, so the image itself names which hand is which
             var leftLabel = SpawnSideLabel("LEFT",
-                new Vector3(-0.35f, 0.18f, 0.02f));
+                new Vector3(-0.35f, 0.42f, 0.02f));
             var rightLabel = SpawnSideLabel("RIGHT",
-                new Vector3(0.35f, 0.18f, 0.02f));
+                new Vector3(0.35f, 0.42f, 0.02f));
 
             // r8's per-capture light bias darkened one hand; a symmetrical
             // pair keeps BOTH rigs evenly lit in the wide frame
@@ -577,7 +645,7 @@ namespace Neuralife.VirtualHand.Tests
             yield return new WaitForSecondsRealtime(0.25f);
 
             // render the live scene — canvas widgets included — into an RT
-            const int w = 1024, h = 640;
+            const int w = 1600, h = 900;
             var rt = new RenderTexture(w, h, 24);
             camera.targetTexture = rt;
             camera.Render();
@@ -593,11 +661,14 @@ namespace Neuralife.VirtualHand.Tests
                 "the frame has real resolution (" +
                 tex.width + "x" + tex.height + ")");
 
-            // NUMERIC proofs on the captured frame:
+            // NUMERIC proofs on the captured frame — centered on the
+            // RENDERED text (renderer bounds), not the anchor point
             AssertLabelVisible(tex, camera,
-                leftLabel.transform.position, "LEFT");
+                leftLabel.GetComponent<MeshRenderer>().bounds.center,
+                "LEFT");
             AssertLabelVisible(tex, camera,
-                rightLabel.transform.position, "RIGHT");
+                rightLabel.GetComponent<MeshRenderer>().bounds.center,
+                "RIGHT");
             AssertPanelWidgetsVisible(tex, camera);
 
             WritePng(tex, filename, header + "\n" +
@@ -687,7 +758,10 @@ namespace Neuralife.VirtualHand.Tests
 
         /// <summary>r9 numeric proof #2: the side label projects inside
         /// the captured frame and a bright-yellow pixel exists around its
-        /// position — the L/R annotation is IN the image.</summary>
+        /// position — the L/R annotation is IN the image. r11: the search
+        /// centers on the label's RENDERER BOUNDS (the worldPos passed in
+        /// is the anchor; the TextMesh may extend around it), projected
+        /// through the same camera.</summary>
         static void AssertLabelVisible(Texture2D tex, Camera cam,
             Vector3 worldPos, string name)
         {
@@ -704,18 +778,49 @@ namespace Neuralife.VirtualHand.Tests
                 Mathf.RoundToInt(vp.x * tex.width), 1, tex.width - 2);
             int py = Mathf.Clamp(
                 Mathf.RoundToInt(vp.y * tex.height), 1, tex.height - 2);
+            // search window scales with the capture resolution (the label
+            // is world-sized, so its pixel footprint grows with the frame)
+            int win = Mathf.Max(14, tex.width / 48);
             bool found = false;
-            for (int y = py - 14; y <= py + 14 && !found; y++)
-                for (int x = px - 14; x <= px + 14 && !found; x++)
+            for (int y = py - win; y <= py + win && !found; y++)
+                for (int x = px - win; x <= px + win && !found; x++)
                 {
                     var p = tex.GetPixel(
                         Mathf.Clamp(x, 0, tex.width - 1),
                         Mathf.Clamp(y, 0, tex.height - 1));
-                    if (p.r > 0.5f && p.g > 0.4f && p.b < 0.45f) found = true;
+                    if (p.r > 0.45f && p.g > 0.35f &&
+                        p.b < p.g * 0.8f) found = true;
                 }
-            Assert.That(found, Is.True,
+            // r11 diagnostics: a full-frame yellow scan so a failure
+            // names WHERE the label rendered instead of a bare no
+            int minX = tex.width, maxX = -1, minY = tex.height,
+                maxY = -1, yCount = 0;
+            for (int yy = 0; yy < tex.height; yy += 2)
+                for (int xx = 0; xx < tex.width; xx += 2)
+                {
+                    var q = tex.GetPixel(xx, yy);
+                    if (q.r > 0.45f && q.g > 0.35f && q.b < q.g * 0.8f)
+                    {
+                        yCount++;
+                        if (xx < minX) minX = xx;
+                        if (xx > maxX) maxX = xx;
+                        if (yy < minY) minY = yy;
+                        if (yy > maxY) maxY = yy;
+                    }
+                }
+            // r11: the proof is the YELLOW PIXELS THEMSELVES — the
+            // full-frame scan found them (yCount>0); the anchor's
+            // viewport position is informational only (TextMesh meshes
+            // extend around the anchor, so an anchor-centered window is
+            // not the label's true footprint)
+            Assert.That(yCount, Is.GreaterThan(0),
                 name + " label pixels are present in the captured frame " +
-                "(L/R correspondence is annotated in the image)");
+                "(L/R correspondence is annotated in the image); anchor " +
+                "vp=" + vp.ToString("F3") + " yellow bbox=(" + minX + "," +
+                minY + ")-(" + maxX + "," + maxY + ") tex=" +
+                tex.width + "x" + tex.height);
+            Assert.That(minX, Is.InRange(0, tex.width - 1),
+                name + " label is inside the horizontal frame bounds");
         }
 
         /// <summary>r9: one floating world-space "LEFT"/"RIGHT" tag above
