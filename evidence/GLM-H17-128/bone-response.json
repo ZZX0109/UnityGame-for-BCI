@@ -1,0 +1,14 @@
+﻿{
+  "version": "finger-independence/1.0.0",
+  "honestyNote": "real Elena bone response; command echo, mirrored motion and unavailable bones are never target data",
+  "spilloverToleranceDeg": 2.000,
+  "windows": [
+    { "side": "Left", "goal": "Independent", "targetResponseDeg": 93.208, "maxSpilloverDeg": 0.000, "maxSpilloverFinger": "", "goalMet": true }
+,
+    { "side": "Left", "goal": "NaturalCoupling", "targetResponseDeg": 93.208, "maxSpilloverDeg": 0.000, "maxSpilloverFinger": "", "goalMet": true }
+,
+    { "side": "Right", "goal": "Independent", "targetResponseDeg": 93.208, "maxSpilloverDeg": 0.000, "maxSpilloverFinger": "", "goalMet": true }
+,
+    { "side": "Right", "goal": "NaturalCoupling", "targetResponseDeg": 93.208, "maxSpilloverDeg": 0.000, "maxSpilloverFinger": "", "goalMet": true }
+  ]
+}
