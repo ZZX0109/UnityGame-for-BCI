@@ -6,6 +6,7 @@
 
 - A3 精确基线：`48cbfc1a76da440c8b58ec41e2a9e7c8106bf73c`（A2 双手候选路由提交）。
 - 隔离分支：`codex/neuralife-a3-wrist-20261207`。
+- A3 候选实现提交：`776e486ac83c2613057ff329c5ffd092e2186215`。
 - Unity：`2022.3.62f3c1`。
 - 已验收来源：H06-111 `681bc06dfa2c37c940b2ae8c7591e00cfaf15ab9`；H06-122 `388d041128765b27f35d47ac33fcbdbd5b3bd6be`。候选及其原始测试 XML 的审计记录见 [A1 基线审计](A1-baseline-audit-20261207.md)。
 - `PhysicalGraspLab.unity` 的依赖修正取自 H06-122 精确候选的父提交 `b9f3d2f62112909373cf05134703d2189667ba78`；其场景 Blob 为 `552d29adb195d181ec567b92d030de15719163ad`。
