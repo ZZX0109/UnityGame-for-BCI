@@ -85,12 +85,14 @@ namespace Neuralife.VirtualHand.Rehabilitation
             return new HandExercisePattern(id, channels, open, closed);
         }
 
-        // H17-123 (spec: freeze the accepted HandJointLab labels): the
-        // 20-control contract is Thumb MCP/PIP/DIP/Opposition (0..3),
-        // then Index/Middle/Ring/Little MCP/PIP/DIP/Spread groups at
-        // (f+1)*4. The flexion channels are therefore 0,1,2 (thumb) and
-        // 4,5,6 / 8,9,10 / 12,13,14 / 16,17,18 (the four fingers' MCP/
-        // PIP/DIP) — index 14 (Little DIP) belongs to Little, NOT 11.
+        // H17-123 (frozen HandJointLab.ControlLabels): the 20-control
+        // contract is Thumb MCP/PIP/DIP/Opposition (0..3), then Index/
+        // Middle/Ring/Little MCP/PIP/DIP/Spread groups at (f+1)*4. The
+        // flexion channels are therefore 0,1,2 (thumb) and 4,5,6 /
+        // 8,9,10 / 12,13,14 / 16,17,18 (the four fingers' MCP/PIP/DIP):
+        // index 14 is RING DIP and index 18 is LITTLE DIP (review
+        // hour1845 — the earlier "14 = Little DIP" wording here was
+        // wrong; the ControlLabels are the authority).
         static readonly int[] Thumbs = { 0, 1, 2 };
         static readonly int[] IndexFinger = { 4, 5, 6 };
         static readonly int[] MiddleFinger = { 8, 9, 10 };

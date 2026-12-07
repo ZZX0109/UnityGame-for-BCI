@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="5" result="Passed" total="5" passed="5" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-07 10:50:42Z" end-time="2026-12-07 10:50:42Z" duration="0.0448826">
+  <test-suite type="TestSuite" id="1830" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="727" result="Passed" start-time="2026-12-07 10:50:42Z" end-time="2026-12-07 10:50:42Z" duration="0.044883" total="5" passed="5" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="2643" name="Neuralife.VirtualHand.Tests.dll" fullname="C:/Users/<sanitized>/Desktop/Neuralife-worktrees/VH72-dev-20261207/glm-h17-123/Library/ScriptAssemblies/Neuralife.VirtualHand.Tests.dll" runstate="Runnable" testcasecount="677" result="Passed" start-time="2026-12-07 10:50:42Z" end-time="2026-12-07 10:50:42Z" duration="0.034577" total="5" passed="5" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="708" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+      </properties>
+      <test-suite type="TestSuite" id="2644" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="675" result="Passed" start-time="2026-12-07 10:50:42Z" end-time="2026-12-07 10:50:42Z" duration="0.032013" total="5" passed="5" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="2645" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="675" result="Passed" start-time="2026-12-07 10:50:42Z" end-time="2026-12-07 10:50:42Z" duration="0.028254" total="5" passed="5" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="2647" name="Tests" fullname="Neuralife.VirtualHand.Tests" runstate="Runnable" testcasecount="650" result="Passed" start-time="2026-12-07 10:50:42Z" end-time="2026-12-07 10:50:42Z" duration="0.025672" total="5" passed="5" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="2387" name="HandExercisePatternSemanticsTests" fullname="Neuralife.VirtualHand.Tests.HandExercisePatternSemanticsTests" classname="Neuralife.VirtualHand.Tests.HandExercisePatternSemanticsTests" runstate="Runnable" testcasecount="5" result="Passed" start-time="2026-12-07 10:50:42Z" end-time="2026-12-07 10:50:42Z" duration="0.019870" total="5" passed="5" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="2388" name="AllFourGestures_CoverFlexionChannel14_LittleDip" fullname="Neuralife.VirtualHand.Tests.HandExercisePatternSemanticsTests.AllFourGestures_CoverFlexionChannel14_LittleDip" methodname="AllFourGestures_CoverFlexionChannel14_LittleDip" classname="Neuralife.VirtualHand.Tests.HandExercisePatternSemanticsTests" runstate="Runnable" seed="301402506" result="Passed" start-time="2026-12-07 10:50:42Z" end-time="2026-12-07 10:50:42Z" duration="0.008576" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2391" name="FingerGroupChannels_MatchAcceptedLabLabels" fullname="Neuralife.VirtualHand.Tests.HandExercisePatternSemanticsTests.FingerGroupChannels_MatchAcceptedLabLabels" methodname="FingerGroupChannels_MatchAcceptedLabLabels" classname="Neuralife.VirtualHand.Tests.HandExercisePatternSemanticsTests" runstate="Runnable" seed="506703291" result="Passed" start-time="2026-12-07 10:50:42Z" end-time="2026-12-07 10:50:42Z" duration="0.001816" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2392" name="FlatHand_IsAllZero_StillCoversAllFifteen" fullname="Neuralife.VirtualHand.Tests.HandExercisePatternSemanticsTests.FlatHand_IsAllZero_StillCoversAllFifteen" methodname="FlatHand_IsAllZero_StillCoversAllFifteen" classname="Neuralife.VirtualHand.Tests.HandExercisePatternSemanticsTests" runstate="Runnable" seed="219421509" result="Passed" start-time="2026-12-07 10:50:42Z" end-time="2026-12-07 10:50:42Z" duration="0.001364" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2389" name="HookFullTable_HaveDistinctClosedSignatures" fullname="Neuralife.VirtualHand.Tests.HandExercisePatternSemanticsTests.HookFullTable_HaveDistinctClosedSignatures" methodname="HookFullTable_HaveDistinctClosedSignatures" classname="Neuralife.VirtualHand.Tests.HandExercisePatternSemanticsTests" runstate="Runnable" seed="1509161618" result="Passed" start-time="2026-12-07 10:50:42Z" end-time="2026-12-07 10:50:42Z" duration="0.000451" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2390" name="KnownAnswer_PhaseInterpolation_IsContinuousAndBounded" fullname="Neuralife.VirtualHand.Tests.HandExercisePatternSemanticsTests.KnownAnswer_PhaseInterpolation_IsContinuousAndBounded" methodname="KnownAnswer_PhaseInterpolation_IsContinuousAndBounded" classname="Neuralife.VirtualHand.Tests.HandExercisePatternSemanticsTests" runstate="Runnable" seed="1529587923" result="Passed" start-time="2026-12-07 10:50:42Z" end-time="2026-12-07 10:50:42Z" duration="0.000380" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>
