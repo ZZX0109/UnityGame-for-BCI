@@ -128,3 +128,4 @@ R19 文件的 `source_type=REPLAY`、`physics_source=UNITY_SIMULATION`，坐标�
 3. R20 PlayMode 的真实 Elena 集成测试被基线已存在的 `MissingCollider` 阻断；本阶段没有改动受保护的公共控制器链去规避它。
 4. 多指 IK、Synergy、真实光学接入、腕部空间姿态、左右串扰、失追恢复指标和逐帧质量采集尚未完成。A3–A8 仍待实施。
 5. 新增的校准 20 通道写入合约及定向用例见 [A2-calibrated-pose-contract-followup-20261207.md](A2-calibrated-pose-contract-followup-20261207.md)，实现提交为 `6255291d034b0c804e7ef1400c652ca9c9d7f43a`。由于调度仍是 `SAFE_STOP`，该用例尚无执行结果或 XML。
+6. 独立模式现提供逐通道帧有效性，并在部分关节持续缺失时按已接受帧数渐退到中立姿态；实现提交为 `8f3b684a903e4a3da0dbd06d423195a2a6682c4d` 与 `9502b3e5b7fee17ee1793912fbd6d992a8b2e373`。详情和口径见 [A2-channel-validity-recovery-followup-20261207.md](A2-channel-validity-recovery-followup-20261207.md)。定向测试仍未运行，释放耗时尚未按真实设备时间戳校准。
