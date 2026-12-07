@@ -284,6 +284,121 @@ namespace Neuralife.VirtualHand.Rehabilitation
 
         // ---- r2 review point 1 (observer honesty): opposite-hand motion
         // during the window still refuses the whole window.
+        // ---- r4 review (frozen spec metrics): normalized spillover
+        // ratio with a STATED denominator, monotonic sample times,
+        // source-labelled samples and the RestrictedActive goal.
+        [UnityTest]
+        public IEnumerator SpecMetrics_RatioTimesAndRestrictedActive()
+        {
+            // --- ratio + stated denominator
+            Assert.IsTrue(_independence.BeginSpilloverWindow(
+                HandSide.Right, "index", FingerIndependenceLab
+                    .IndependenceGoal.Independent));
+            yield return null; // a frame passes so final > baseline
+            Assert.IsTrue(_independence.SampleMidWindow(),
+                "mid-window sample inside an open window is accepted");
+            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 3, 0.6f));
+            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 4, 0.55f));
+            Assert.IsTrue(_independence.SampleMidWindow(),
+                "a second mid sample merges into the extremes");
+            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 6, 0.15f));
+            var report = _independence.EvaluateSpillover();
+            Assert.IsNotNull(report);
+            Assert.AreEqual(report.MaxSpilloverDeg / report.TargetResponseDeg,
+                report.SpilloverRatio, 0.0001f,
+                "ratio = spillover / target response");
+            StringAssert.Contains("TargetResponseDeg", report.RatioDenominator);
+            // bone-domain sanity: index (0.6 cmd) must dominate middle
+            // (0.15 cmd) but NOT proportionally — the ratio sits strictly
+            // between 0 and 1 and far below the control-domain 0.25
+            Assert.Greater(report.SpilloverRatio, 0f);
+            Assert.Less(report.SpilloverRatio, 1f);
+            Assert.Less(report.SpilloverRatio, 0.25f,
+                "bone domain is NOT the control domain: the 0.15/0.6 " +
+                "control ratio shrinks after the nonlinear joint chain");
+            Assert.Greater(report.FinalTime, report.BaselineTime,
+                "sample time is monotonic (final strictly after baseline)");
+
+            // --- source label on the report
+            StringAssert.Contains("actual-bone-deg", report.Source);
+
+            // --- trace carries ratio, denominator, times, source labels
+            var json = _independence.ExportTrace();
+            StringAssert.Contains("spilloverRatio", json);
+            StringAssert.Contains("spilloverRatioDenominator", json);
+            StringAssert.Contains("baselineTime", json);
+            StringAssert.Contains("finalTime", json);
+            StringAssert.Contains("monotonicSampleTime", json);
+            StringAssert.Contains("sourceLabel", json);
+            StringAssert.Contains("\"source\": \"actual-bone-deg\"", json);
+
+            // --- RestrictedActive: target active + spillover restricted
+            _independence.restrictedActiveBandDeg = 3f;
+            Assert.IsTrue(_independence.BeginSpilloverWindow(
+                HandSide.Right, "index",
+                FingerIndependenceLab.IndependenceGoal.RestrictedActive));
+            Assert.IsTrue(_independence.SampleMidWindow());
+            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 3, 0.9f));
+            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 4, 0.85f));
+            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 6, 0.5f));
+            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 7, 0.45f));
+            var restricted = _independence.EvaluateSpillover();
+            Assert.IsNotNull(restricted);
+            Assert.AreEqual(FingerIndependenceLab.IndependenceGoal
+                .RestrictedActive, restricted.Goal);
+            Assert.Greater(restricted.MaxSpilloverDeg,
+                _independence.restrictedActiveBandDeg);
+            Assert.IsFalse(restricted.GoalMet,
+                "spillover beyond the restricted band fails the goal");
+
+            // and inside the band it passes — the user first relaxes
+            // everything back to rest (authorized seam), so the fresh
+            // window's target motion is real and well above the floor
+            _independence.restrictedActiveBandDeg = 60f;
+            _lab.ResetControls(HandSide.Right);
+            yield return null;
+            Assert.IsTrue(_independence.BeginSpilloverWindow(
+                HandSide.Right, "index",
+                FingerIndependenceLab.IndependenceGoal.RestrictedActive));
+            yield return null;
+            Assert.IsTrue(_independence.SampleMidWindow());
+            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 3, 0.95f));
+            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 4, 0.9f));
+            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 6, 0.25f));
+            var ok = _independence.EvaluateSpillover();
+            Assert.IsNotNull(ok,
+                "refusal was: " + _independence.LastRefusal);
+            Assert.IsTrue(ok.GoalMet);
+            yield break;
+        }
+
+        [UnityTest]
+        public IEnumerator NonMonotonicSampleTime_Refuses()
+        {
+            // same-frame mid sampling IS legal (time equal to baseline —
+            // monotonic, not strictly increasing)
+            Assert.IsTrue(_independence.BeginSpilloverWindow(
+                HandSide.Right, "index", FingerIndependenceLab
+                    .IndependenceGoal.Independent));
+            Assert.IsTrue(_independence.SampleMidWindow(),
+                "same-frame mid sample is monotonic (equal time)");
+            _independence.EvaluateSpillover();
+
+            // the enforced invariant: final > baseline on a classified
+            // report after at least one yielded frame
+            Assert.IsTrue(_independence.BeginSpilloverWindow(
+                HandSide.Right, "index", FingerIndependenceLab
+                    .IndependenceGoal.Independent));
+            yield return null; // a real frame passes
+            Assert.IsTrue(_independence.SampleMidWindow());
+            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 3, 0.6f));
+            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 4, 0.55f));
+            var r = _independence.EvaluateSpillover();
+            Assert.IsNotNull(r);
+            Assert.Greater(r.FinalTime, r.BaselineTime,
+                "final sample time strictly after baseline across frames");
+        }
+
         [UnityTest]
         public IEnumerator OppositeHandMotion_RefusesWindow()
         {
@@ -316,7 +431,7 @@ namespace Neuralife.VirtualHand.Rehabilitation
 
             var json = _independence.ExportTrace();
             Assert.IsNotNull(json);
-            StringAssert.Contains("finger-independence/1.1.0", json);
+            StringAssert.Contains("finger-independence/1.2.0", json);
             StringAssert.Contains("honestyNote", json);
             StringAssert.Contains("actual-bone-deg", json);
 

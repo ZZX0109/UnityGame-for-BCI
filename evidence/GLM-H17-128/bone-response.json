@@ -1,9 +1,11 @@
 ﻿{
-  "version": "finger-independence/1.1.0",
+  "version": "finger-independence/1.2.0",
   "honestyNote": "real Elena bone response; command echo, mirrored motion and unavailable bones are never target data",
   "source": "actual-bone-deg (baseline-relative)",
+  "sourceLabel": "actual-bone-deg",
   "spilloverToleranceDeg": 2.000,
   "naturalCouplingBandDeg": 8.000,
+  "restrictedActiveBandDeg": 4.000,
   "window": {
     "side": "Right",
     "targetFinger": "index",
@@ -11,6 +13,15 @@
     "targetResponseDeg": 51.264,
     "maxSpilloverDeg": 0.000,
     "maxSpilloverFinger": "",
+    "spilloverRatio": 0.000,
+    "spilloverRatioDenominator": "MaxSpilloverDeg / TargetResponseDeg (measured target bone degrees)",
+    "baselineTime": 1.415,
+    "finalTime": 1.415,
+    "monotonicSampleTime": false,
+    "samples": [
+      { "role": "baseline", "time": 1.415, "source": "actual-bone-deg" },
+      { "role": "final", "time": 1.415, "source": "actual-bone-deg" }
+    ],
     "goalMet": true
   }
 }

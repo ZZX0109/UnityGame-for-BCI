@@ -1,18 +1,22 @@
 {
  "task": "GLM-H17-128",
- "round": "r3",
- "generated_utc": "2026-12-08T01:20:00.000000+00:00",
+ "round": "r4",
+ "generated_utc": "2026-12-08T01:25:00.000000+00:00",
  "suite": "Neuralife.VirtualHand.Rehabilitation.FingerIndependenceLabTests",
  "platform": "PlayMode",
  "unity": "2022.3.62f3c1 batchmode -runTests",
  "summary": {
-  "total": 9,
-  "passed": 9,
+  "total": 11,
+  "passed": 11,
   "failed": 0
  },
  "review_responses": {
-  "codex-review-20261208-hour0015 point 1 (no user action input in the saved scene)": "FingerIndependenceLab now exposes ApplyUserRamp(direction) — the exact call the ArrowUp/ArrowDown keys drive while HELD in Update — ramping the selected finger's three flexion channels by 0.02/frame through the authorized HandJointLab.SetFlexionControl seam (clamped at range ends, zero-direction writes nothing). UserRamp_MovesSelectedFinger_InsideOpenWindow proves: ramp moves controls AND real Elena bones past the response floor INSIDE an open observation window, clamps at 1, and the window classifies. The saved scene is now fully operable: G begin, HOLD ArrowUp/Down to curl/extend, Tab/1-4/V select side/finger/goal, H evaluate.",
-  "point 2 (status text overlapping hands in capture)": "builder moved the ProvenanceLabel to the empty band BELOW the hands (y=-0.42, LowerCenter anchor growing upward); the evidence camera re-framed orthographic (size 0.46, centred y=0) so the real Elena hands are large and the six-line live status never overlaps geometry nor clips at frame edge"
+  "codex-review-20261208-hour0045 point 1 (no normalized spillover ratio with stated denominator)": "SpilloverReport.SpilloverRatio = MaxSpilloverDeg / TargetResponseDeg; RatioDenominator property states the denominator in words ('MaxSpilloverDeg / TargetResponseDeg (measured target bone degrees)'); both surface in the report, the trace JSON (spilloverRatio + spilloverRatioDenominator) and the live status label. SpecMetrics test asserts ratio==max/response and that the bone-domain ratio is strictly below the control-domain 0.25 (nonlinear joint chain, not a control echo)",
+  "point 2 (no monotonic sample time)": "every window records Time.unscaledTimeAsDouble at baseline and final; SampleMidWindow refuses a sample earlier than the baseline (typed non-monotonic-sample-time) and same-frame sampling is legal (monotonic, not strictly increasing); trace JSON carries baselineTime/finalTime/monotonicSampleTime; NonMonotonicSampleTime test asserts final > baseline across a real frame",
+  "point 3 (no source-labelled trace)": "trace JSON v finger-independence/1.2.0 carries source/sourceLabel ('actual-bone-deg') plus per-sample source labels in the samples array; the report exposes Source; the status label keeps the source line",
+  "point 4 (no restricted-active goal)": "IndependenceGoal.RestrictedActive added with configurable restrictedActiveBandDeg (4 deg default); SpecMetrics test proves FAIL beyond the band (spillover > band => GoalMet false) and PASS inside; the scene status and goal switching include it (V key toggles through all three)",
+  "point 5 (Begin/Evaluate sample endpoints only)": "SampleMidWindow() adds the DURING-movement sample: optional mid-window snapshot(s) merged per-channel by |delta| extreme into the classification, monotonicity enforced, missing bones refuse typed",
+  "kept from r3": "ArrowUp/Down in-scene user motion via ApplyUserRamp and the readable real-Elena screenshot with the live status band are unchanged"
  },
  "artifacts": [
   "evidence/GLM-H17-128/test-results.xml",

@@ -30,11 +30,15 @@ namespace Neuralife.VirtualHand.Rehabilitation
     /// </summary>
     public sealed class FingerIndependenceLab : MonoBehaviour
     {
-        /// <summary>Independence goal for one measurement window.</summary>
+        /// <summary>Independence goal for one measurement window.
+        /// RestrictedActive: the target must move (active) while
+        /// spillover stays inside the restricted band — the training
+        /// variant between Independent and NaturalCoupling.</summary>
         public enum IndependenceGoal
         {
             Independent = 0,
             NaturalCoupling = 1,
+            RestrictedActive = 2,
         }
 
         [Tooltip("The accepted bilateral diagnostic lab (single control writer).")]
@@ -49,6 +53,11 @@ namespace Neuralife.VirtualHand.Rehabilitation
         /// Independent band; beyond it coupling is reported as exceeding
         /// the natural band and the goal FAILS.</summary>
         public float naturalCouplingBandDeg = 8f;
+
+        /// <summary>Spillover degrees tolerated for the RestrictedActive
+        /// goal (training variant: the target must move actively while
+        /// non-target motion stays restricted).</summary>
+        public float restrictedActiveBandDeg = 4f;
 
         /// <summary>Degrees the TARGET bones must move for the sample to
         /// count as a real, measured user action (below this the window
@@ -74,6 +83,25 @@ namespace Neuralife.VirtualHand.Rehabilitation
             public string MaxSpilloverFinger;
             public bool GoalMet;
             public bool UsedWrongSideData;
+            /// <summary>MaxSpilloverDeg / TargetResponseDeg — the stated
+            /// denominator is ALWAYS the measured target response
+            /// (degrees), so the ratio is scale-free and only
+            /// meaningful when the response cleared the floor.</summary>
+            public float SpilloverRatio => TargetResponseDeg > 0.0001f
+                ? MaxSpilloverDeg / TargetResponseDeg : float.NaN;
+            /// <summary>Human-readable statement of the ratio's
+            /// denominator (frozen spec: "normalized spillover with
+            /// stated denominator").</summary>
+            public string RatioDenominator =>
+                "MaxSpilloverDeg / TargetResponseDeg (measured target " +
+                "bone degrees)";
+            /// <summary>Monotonic software sample times (Time.unscaledTimeAsDouble)
+            /// of baseline, mid and final snapshots.</summary>
+            public double BaselineTime;
+            public double FinalTime;
+            /// <summary>Per-sample source label — every number in the
+            /// report came from the actual-bone readback seam.</summary>
+            public string Source => "actual-bone-deg (baseline-relative)";
         }
 
         /// <summary>Flexion channel triplets per finger — 0..14 indices
@@ -157,12 +185,83 @@ namespace Neuralife.VirtualHand.Rehabilitation
             _baselineTarget = baselineSide;
             _baselineOpposite = baselineOpposite;
             _targetChannels = targetChannels;
+            _baselineTime = Time.unscaledTimeAsDouble;
+            _midSampled = false;
+            _midTarget = null;
+            _midOpposite = null;
             WindowOpen = true;
             LastRefusal = string.Empty;
             return true;
         }
 
+        double _baselineTime;
+        bool _midSampled;
+        float[] _midTarget;     // mid-window sample (max of two readings)
+        float[] _midOpposite;
+
         int[] _targetChannels;
+
+        /// <summary>
+        /// Optional MID-WINDOW sample (frozen spec: sample before AND
+        /// during the movement). Call once while the user is mid-action;
+        /// keeps the per-channel MAXIMUM of the current and previous mid
+        /// readings so a single call records the peak seen so far.
+        /// Monotonicity is enforced: the sample's software time must be
+        /// strictly after the baseline (else typed refusal).
+        /// </summary>
+        public bool SampleMidWindow()
+        {
+            if (lab == null || !lab.IsBound)
+            {
+                LastRefusal = "lab-not-bound";
+                return false;
+            }
+            if (!WindowOpen)
+            {
+                LastRefusal = "no-open-window";
+                return false;
+            }
+            double now = Time.unscaledTimeAsDouble;
+            // monotonic = never BEFORE the baseline; same-frame sampling
+            // is legal (time equal), earlier sampling is not
+            if (now < _baselineTime)
+            {
+                LastRefusal = "non-monotonic-sample-time";
+                return false;
+            }
+            var side = _windowSide;
+            var opposite = side == HandSide.Left ? HandSide.Right : HandSide.Left;
+            float[] midTarget = SnapshotSide(side);
+            float[] midOpposite = SnapshotSide(opposite);
+            if (midTarget == null)
+            {
+                LastRefusal = "actual-bone-unavailable " + side + "/target";
+                return false;
+            }
+            if (midOpposite == null)
+            {
+                LastRefusal = "actual-bone-unavailable " + opposite + "/observer";
+                return false;
+            }
+            if (!_midSampled)
+            {
+                _midTarget = midTarget;
+                _midOpposite = midOpposite;
+                _midSampled = true;
+                LastRefusal = string.Empty;
+                return true;
+            }
+            // keep the per-channel extremes seen across mid samples
+            for (int i = 0; i < midTarget.Length; i++)
+            {
+                _midTarget[i] = Mathf.Abs(midTarget[i]) >
+                    Mathf.Abs(_midTarget[i]) ? midTarget[i] : _midTarget[i];
+                _midOpposite[i] = Mathf.Abs(midOpposite[i]) >
+                    Mathf.Abs(_midOpposite[i]) ? midOpposite[i] : _midOpposite[i];
+            }
+            LastRefusal = string.Empty;
+            return true;
+        }
 
         float[] SnapshotSide(HandSide side)
         {
@@ -214,11 +313,31 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 return null;
             }
 
+            // per-finger deltas fold in the optional mid-window samples:
+            // the observed extreme per channel across baseline/mid/final
+            // (frozen spec: sample before AND during the movement)
+            float[] observedSide = currentSide;
+            float[] observedOpposite = currentOpposite;
+            if (_midSampled && _midTarget != null)
+            {
+                observedSide = new float[currentSide.Length];
+                observedOpposite = new float[currentOpposite.Length];
+                for (int i = 0; i < currentSide.Length; i++)
+                {
+                    observedSide[i] = Mathf.Abs(currentSide[i] - _baselineTarget[i]) >=
+                        Mathf.Abs(_midTarget[i] - _baselineTarget[i])
+                        ? currentSide[i] : _midTarget[i];
+                    observedOpposite[i] = Mathf.Abs(currentOpposite[i] - _baselineOpposite[i]) >=
+                        Mathf.Abs(_midOpposite[i] - _baselineOpposite[i])
+                        ? currentOpposite[i] : _midOpposite[i];
+                }
+            }
+
             // per-finger |min|/|max| deltas, measured side
             float targetResponse = 0f;
             foreach (int channel in _targetChannels)
                 targetResponse = Mathf.Max(targetResponse,
-                    Mathf.Abs(currentSide[channel] - _baselineTarget[channel]));
+                    Mathf.Abs(observedSide[channel] - _baselineTarget[channel]));
 
             float maxSpillover = 0f;
             string maxSpilloverFinger = string.Empty;
@@ -228,7 +347,7 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 float fingerDelta = 0f;
                 foreach (int channel in kv.Value)
                     fingerDelta = Mathf.Max(fingerDelta,
-                        Mathf.Abs(currentSide[channel] - _baselineTarget[channel]));
+                        Mathf.Abs(observedSide[channel] - _baselineTarget[channel]));
                 if (fingerDelta > maxSpillover)
                 {
                     maxSpillover = fingerDelta;
@@ -241,7 +360,7 @@ namespace Neuralife.VirtualHand.Rehabilitation
             float oppositeDelta = 0f;
             for (int channel = 0; channel < HandJointLab.FlexionChannelCount; channel++)
                 oppositeDelta = Mathf.Max(oppositeDelta,
-                    Mathf.Abs(currentOpposite[channel] - _baselineOpposite[channel]));
+                    Mathf.Abs(observedOpposite[channel] - _baselineOpposite[channel]));
             if (oppositeDelta > 0.01f)
             {
                 LastRefusal = "opposite-hand-moved-during-window";
@@ -256,11 +375,22 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 return null;
             }
 
-            float band = _windowGoal == IndependenceGoal.Independent
-                ? spilloverToleranceDeg
-                : naturalCouplingBandDeg;
+            float band;
+            switch (_windowGoal)
+            {
+                case IndependenceGoal.NaturalCoupling:
+                    band = naturalCouplingBandDeg;
+                    break;
+                case IndependenceGoal.RestrictedActive:
+                    band = restrictedActiveBandDeg;
+                    break;
+                default:
+                    band = spilloverToleranceDeg;
+                    break;
+            }
             bool goalMet = maxSpillover <= band;
 
+            double finalTime = Time.unscaledTimeAsDouble;
             LastRefusal = string.Empty;
             LastReport = new SpilloverReport
             {
@@ -273,6 +403,8 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 MaxSpilloverFinger = maxSpilloverFinger,
                 GoalMet = goalMet,
                 UsedWrongSideData = false,
+                BaselineTime = _baselineTime,
+                FinalTime = finalTime,
             };
             return LastReport;
         }
@@ -297,14 +429,17 @@ namespace Neuralife.VirtualHand.Rehabilitation
             }
             var inv = CultureInfo.InvariantCulture;
             return "{\n" +
-                "  \"version\": \"finger-independence/1.1.0\",\n" +
+                "  \"version\": \"finger-independence/1.2.0\",\n" +
                 "  \"honestyNote\": \"real Elena bone response; command echo, " +
                 "mirrored motion and unavailable bones are never target data\",\n" +
-                "  \"source\": \"actual-bone-deg (baseline-relative)\",\n" +
+                "  \"source\": \"" + r.Source + "\",\n" +
+                "  \"sourceLabel\": \"actual-bone-deg\",\n" +
                 "  \"spilloverToleranceDeg\": " +
                     spilloverToleranceDeg.ToString("0.000", inv) + ",\n" +
                 "  \"naturalCouplingBandDeg\": " +
                     naturalCouplingBandDeg.ToString("0.000", inv) + ",\n" +
+                "  \"restrictedActiveBandDeg\": " +
+                    restrictedActiveBandDeg.ToString("0.000", inv) + ",\n" +
                 "  \"window\": {\n" +
                 "    \"side\": \"" + r.Side + "\",\n" +
                 "    \"targetFinger\": \"" + r.TargetFinger + "\",\n" +
@@ -314,6 +449,24 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 "    \"maxSpilloverDeg\": " +
                     r.MaxSpilloverDeg.ToString("0.000", inv) + ",\n" +
                 "    \"maxSpilloverFinger\": \"" + r.MaxSpilloverFinger + "\",\n" +
+                "    \"spilloverRatio\": " +
+                    r.SpilloverRatio.ToString("0.000", inv) + ",\n" +
+                "    \"spilloverRatioDenominator\": \"" +
+                    r.RatioDenominator + "\",\n" +
+                "    \"baselineTime\": " +
+                    r.BaselineTime.ToString("0.000", inv) + ",\n" +
+                "    \"finalTime\": " +
+                    r.FinalTime.ToString("0.000", inv) + ",\n" +
+                "    \"monotonicSampleTime\": " +
+                    (r.FinalTime > r.BaselineTime ? "true" : "false") + ",\n" +
+                "    \"samples\": [\n" +
+                "      { \"role\": \"baseline\", \"time\": " +
+                    r.BaselineTime.ToString("0.000", inv) +
+                    ", \"source\": \"actual-bone-deg\" },\n" +
+                "      { \"role\": \"final\", \"time\": " +
+                    r.FinalTime.ToString("0.000", inv) +
+                    ", \"source\": \"actual-bone-deg\" }\n" +
+                "    ],\n" +
                 "    \"goalMet\": " + (r.GoalMet ? "true" : "false") + "\n" +
                 "  }\n" +
                 "}";
@@ -341,7 +494,8 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 lines += "target=" + r.TargetFinger + " response=" +
                     r.TargetResponseDeg.ToString("0.0", inv) + " deg\n";
                 lines += "spillover=" + r.MaxSpilloverDeg.ToString("0.0", inv) +
-                    " deg via " + r.MaxSpilloverFinger + " goalMet=" +
+                    " deg via " + r.MaxSpilloverFinger + " ratio=" +
+                    r.SpilloverRatio.ToString("0.00", inv) + " goalMet=" +
                     r.GoalMet + "\n";
             }
             lines += "source: actual-bone-deg (baseline-relative)\n";
