@@ -209,7 +209,16 @@ namespace Neuralife.VirtualHand.Diagnostics
             public int fingertipTargetCount;
             public int[] fingertipTargetDigits;
             public float[] fingertipTargetsWorldUnityUnits;
-            public float[] fingertipAchievedWorldUnityUnits;
+            public bool fingertipSolverPredictedAvailable;
+            public float[] fingertipSolverPredictedAchievedWorldUnityUnits;
+            public bool fingertipActualReadbackAvailable;
+            public string fingertipActualReadbackStatus;
+            public float[] fingertipActualAchievedWorldUnityUnits;
+            public float[] fingertipActualResidualWorldUnityUnits;
+            public bool ikActualResidualAvailable;
+            public int ikActualResidualDenominator;
+            public float ikActualResidualRmsWorldUnityUnits;
+            public float ikActualResidualMaxWorldUnityUnits;
             public string fingertipTargetCoordinateFrame;
             public string fingertipTargetPositionUnit;
             public string fingertipResidualCoordinateFrame;
@@ -625,7 +634,16 @@ namespace Neuralife.VirtualHand.Diagnostics
                 fingertipTargetCount = 0,
                 fingertipTargetDigits = Array.Empty<int>(),
                 fingertipTargetsWorldUnityUnits = Array.Empty<float>(),
-                fingertipAchievedWorldUnityUnits = Array.Empty<float>(),
+                fingertipSolverPredictedAvailable = false,
+                fingertipSolverPredictedAchievedWorldUnityUnits = Array.Empty<float>(),
+                fingertipActualReadbackAvailable = false,
+                fingertipActualReadbackStatus = "NOT_CAPTURED",
+                fingertipActualAchievedWorldUnityUnits = Array.Empty<float>(),
+                fingertipActualResidualWorldUnityUnits = Array.Empty<float>(),
+                ikActualResidualAvailable = false,
+                ikActualResidualDenominator = 0,
+                ikActualResidualRmsWorldUnityUnits = 0f,
+                ikActualResidualMaxWorldUnityUnits = 0f,
                 fingertipTargetCoordinateFrame = "UNITY_WORLD",
                 fingertipTargetPositionUnit = "Unity units; no metres conversion inferred",
                 fingertipResidualCoordinateFrame = "SOLVER_BIND_FRAME",
@@ -1113,6 +1131,7 @@ namespace Neuralife.VirtualHand.Diagnostics
             if (bridge == null)
             {
                 sample.ikStatus = "IK_BRIDGE_NOT_FOUND";
+                sample.fingertipActualReadbackStatus = "IK_BRIDGE_NOT_FOUND";
                 return;
             }
 
@@ -1121,6 +1140,7 @@ namespace Neuralife.VirtualHand.Diagnostics
             if (lab == null)
             {
                 sample.ikStatus = "IK_LAB_NOT_BOUND";
+                sample.fingertipActualReadbackStatus = "IK_LAB_NOT_BOUND";
                 return;
             }
 
@@ -1128,6 +1148,7 @@ namespace Neuralife.VirtualHand.Diagnostics
             if (result == null)
             {
                 sample.ikStatus = "NO_ACTIVE_TARGETS";
+                sample.fingertipActualReadbackStatus = "NO_ACTIVE_TARGETS";
                 return;
             }
 
@@ -1136,6 +1157,7 @@ namespace Neuralife.VirtualHand.Diagnostics
             if (statuses == null || statuses.Count == 0)
             {
                 sample.ikStatus = "IK_RESULT_WITHOUT_TARGET_STATUSES";
+                sample.fingertipActualReadbackStatus = "IK_RESULT_WITHOUT_TARGET_STATUSES";
                 return;
             }
 
@@ -1154,15 +1176,21 @@ namespace Neuralife.VirtualHand.Diagnostics
             sample.fingertipTargetCount = count;
             var digits = new int[count];
             var targets = new float[count * 3];
-            var achieved = new float[count * 3];
+            var solverPredicted = new float[count * 3];
+            var actualAchieved = new float[count * 3];
+            var actualResiduals = new float[count];
             var residuals = new float[count];
             var reached = new bool[count];
             var refusals = new string[count];
             bool targetPositionsFinite = true;
+            bool solverPredictedFinite = true;
+            bool actualReadbackFinite = true;
             bool residualsFinite = true;
             bool statusesValid = true;
             double residualSquares = 0d;
+            double actualResidualSquares = 0d;
             float residualMax = 0f;
+            float actualResidualMax = 0f;
             int reachedCount = 0;
             int refusalCount = 0;
             int unreachableCount = 0;
@@ -1185,21 +1213,63 @@ namespace Neuralife.VirtualHand.Diagnostics
                 previousDigit = status.Digit;
 
                 Vector3 target = status.TargetPosition;
-                Vector3 tip = status.AchievedPosition;
-                bool finitePositions = IsTraceFinite(target) && IsTraceFinite(tip);
+                Vector3 solverTip = status.AchievedPosition;
+                bool finiteTarget = IsTraceFinite(target);
+                bool finiteSolverTip = IsTraceFinite(solverTip);
                 bool finiteResidual = IsTraceFinite(status.ResidualM) &&
                     status.ResidualM >= 0f;
-                targetPositionsFinite &= finitePositions;
+                targetPositionsFinite &= finiteTarget;
+                solverPredictedFinite &= finiteSolverTip;
                 residualsFinite &= finiteResidual;
-                if (finitePositions)
+                if (finiteTarget)
                 {
                     int offset = i * 3;
                     targets[offset] = target.x;
                     targets[offset + 1] = target.y;
                     targets[offset + 2] = target.z;
-                    achieved[offset] = tip.x;
-                    achieved[offset + 1] = tip.y;
-                    achieved[offset + 2] = tip.z;
+                }
+                if (finiteSolverTip)
+                {
+                    int offset = i * 3;
+                    solverPredicted[offset] = solverTip.x;
+                    solverPredicted[offset + 1] = solverTip.y;
+                    solverPredicted[offset + 2] = solverTip.z;
+                }
+
+                if (!TryGetActualFingertipWorldPosition(side, status.Digit,
+                    out Vector3 actualTip))
+                {
+                    actualReadbackFinite = false;
+                    if (string.IsNullOrEmpty(sample.fingertipActualReadbackStatus) ||
+                        sample.fingertipActualReadbackStatus == "NOT_CAPTURED")
+                        sample.fingertipActualReadbackStatus =
+                            "ACTUAL_TIP_MISSING_OR_NONFINITE_DIGIT_" + status.Digit;
+                }
+                else if (!IsTraceFinite(actualTip) || !finiteTarget)
+                {
+                    actualReadbackFinite = false;
+                    sample.fingertipActualReadbackStatus =
+                        "NONFINITE_ACTUAL_TIP_OR_TARGET_DIGIT_" + status.Digit;
+                }
+                else
+                {
+                    int offset = i * 3;
+                    actualAchieved[offset] = actualTip.x;
+                    actualAchieved[offset + 1] = actualTip.y;
+                    actualAchieved[offset + 2] = actualTip.z;
+                    float actualResidual = Vector3.Distance(target, actualTip);
+                    if (!IsTraceFinite(actualResidual))
+                    {
+                        actualReadbackFinite = false;
+                        sample.fingertipActualReadbackStatus =
+                            "NONFINITE_ACTUAL_RESIDUAL_DIGIT_" + status.Digit;
+                    }
+                    else
+                    {
+                        actualResiduals[i] = actualResidual;
+                        actualResidualSquares += (double)actualResidual * actualResidual;
+                        actualResidualMax = Mathf.Max(actualResidualMax, actualResidual);
+                    }
                 }
                 if (finiteResidual)
                 {
@@ -1240,12 +1310,17 @@ namespace Neuralife.VirtualHand.Diagnostics
             {
                 sample.fingertipTargetsAvailable = true;
                 sample.fingertipTargetsWorldUnityUnits = targets;
-                sample.fingertipAchievedWorldUnityUnits = achieved;
             }
             else
             {
                 if (statusesValid)
                     sample.ikStatus = "INVALID_IK_WORLD_POSITION";
+            }
+
+            if (statusesValid && solverPredictedFinite)
+            {
+                sample.fingertipSolverPredictedAvailable = true;
+                sample.fingertipSolverPredictedAchievedWorldUnityUnits = solverPredicted;
             }
 
             if (statusesValid && residualsFinite)
@@ -1256,10 +1331,35 @@ namespace Neuralife.VirtualHand.Diagnostics
                 sample.ikResidualRmsM = (float)Math.Sqrt(residualSquares / count);
                 sample.ikResidualMaxM = residualMax;
             }
-            else
+            else if (statusesValid)
             {
-                if (statusesValid)
-                    sample.ikStatus = "INVALID_IK_RESIDUAL";
+                sample.ikStatus = "INVALID_IK_RESIDUAL";
+            }
+
+            if (statusesValid && targetPositionsFinite && actualReadbackFinite)
+            {
+                sample.fingertipActualReadbackAvailable = true;
+                sample.fingertipActualReadbackStatus = "OK";
+                sample.fingertipActualAchievedWorldUnityUnits = actualAchieved;
+                sample.fingertipActualResidualWorldUnityUnits = actualResiduals;
+                sample.ikActualResidualAvailable = true;
+                sample.ikActualResidualDenominator = count;
+                sample.ikActualResidualRmsWorldUnityUnits =
+                    (float)Math.Sqrt(actualResidualSquares / count);
+                sample.ikActualResidualMaxWorldUnityUnits = actualResidualMax;
+            }
+            else if (statusesValid && string.IsNullOrEmpty(sample.fingertipActualReadbackStatus))
+            {
+                sample.fingertipActualReadbackStatus = "ACTUAL_READBACK_UNAVAILABLE";
+            }
+            else if (!statusesValid && sample.fingertipActualReadbackStatus == "NOT_CAPTURED")
+            {
+                sample.fingertipActualReadbackStatus = "INVALID_IK_STATUS_ROWS";
+            }
+            else if (statusesValid && sample.fingertipActualReadbackStatus == "NOT_CAPTURED")
+            {
+                sample.fingertipActualReadbackStatus = targetPositionsFinite
+                    ? "ACTUAL_READBACK_UNAVAILABLE" : "INVALID_TARGET_POSITION";
             }
 
             bool expectedIkSource = routed &&
@@ -1303,6 +1403,41 @@ namespace Neuralife.VirtualHand.Diagnostics
 
         static bool IsTraceFinite(float value) =>
             !float.IsNaN(value) && !float.IsInfinity(value);
+
+        bool TryGetActualFingertipWorldPosition(SeatedHandSide side, int digit,
+            out Vector3 worldPosition)
+        {
+            worldPosition = Vector3.zero;
+            if (!TrySideIndex(side, out int sideIndex) ||
+                digit < 0 || digit > 4)
+                return false;
+
+            SideRig rig = _sides[sideIndex];
+            if (rig == null || rig.Bones == null)
+                return false;
+
+            string segment;
+            switch (digit)
+            {
+                case 0: segment = "thumb_03.R_end"; break;
+                case 1: segment = "index_03.R_end"; break;
+                case 2: segment = "middle_03.R_end"; break;
+                case 3: segment = "ring_03.R_end"; break;
+                case 4: segment = "pinky_03.R_end"; break;
+                default: return false;
+            }
+
+            for (int i = 0; i < rig.Bones.Length; i++)
+            {
+                BoneRef bone = rig.Bones[i];
+                if (bone == null || bone.Transform == null ||
+                    !ElenaNativeRigProfile.MatchesBone(bone.Name, segment))
+                    continue;
+                worldPosition = bone.Transform.position;
+                return IsTraceFinite(worldPosition);
+            }
+            return false;
+        }
 
         MotionTraceBundle BuildMotionTraceBundle()
         {
@@ -1360,7 +1495,7 @@ namespace Neuralife.VirtualHand.Diagnostics
 
             return new MotionTraceBundle
             {
-                schema = "neuralife.anatomical-hand.motion-trace.v1",
+                schema = "neuralife.anatomical-hand.motion-trace.v2",
                 evidenceGrade = "SOFTWARE_ELENA_SCENE",
                 interpretationLimit = "Software scene trace; not optical-device, human, patient, or clinical measurement.",
                 trialId = _motionTraceTrialId,
@@ -1372,8 +1507,8 @@ namespace Neuralife.VirtualHand.Diagnostics
                 sceneName = UnityEngine.SceneManagement.SceneManager.GetActiveScene().name,
                 observationClock = "Time.realtimeSinceStartupAsDouble; seconds from Unity process start",
                 sourceClockRule = "Router source timestamp is retained verbatim; its clock domain is undeclared. Raw tracked-frame timestamps are also retained in the ITrackedJointSource monotonic-seconds domain, with no shared epoch declared. Latency is not inferred by cross-clock subtraction.",
-                coordinateAndUnitRule = "Raw tracked joints are tracking-origin-local values; ITrackedJointSource does not declare position units, so values are preserved without conversion. Bone rotations are local XYZW quaternions; bone positions use Unity units; accepted wrist positions use the snapshot metres field. Fingertip target and achieved positions use Unity world coordinates in Unity units with no metres conversion inferred. IK residuals use the provider's solver bind frame and metres per its API contract. Applied wrist readback is ControllerHandPair tracking-origin-local; wrist error is emitted only for the anatomical lab MANUAL source or its hashed Replay source with matching wrist/control source, epoch, and revision.",
-                measurementLayer = "XRHandsPoseProvider.GetFrame / IsTypedPayloadValid for optional pre-retarget joint input, plus VirtualHandHost authorized snapshot / HandInputRouter source-lane controls / HandRigDriver.LastControls and actual Elena Transform readback, sampled in LateUpdate; IK status comes from the scene's FingertipTargetLabBridge after the accepted solver call.",
+                coordinateAndUnitRule = "Raw tracked joints are tracking-origin-local values; ITrackedJointSource does not declare position units, so values are preserved without conversion. Bone rotations are local XYZW quaternions; bone positions use Unity units; accepted wrist positions use the snapshot metres field. Fingertip targets, solver predictions, actual Elena tip positions, and measured target-to-tip residuals use Unity world coordinates in Unity units with no metres conversion inferred. Solver residuals use the provider's solver bind frame and metres per its API contract. Applied wrist readback is ControllerHandPair tracking-origin-local; wrist error is emitted only for the anatomical lab MANUAL source or its hashed Replay source with matching wrist/control source, epoch, and revision.",
+                measurementLayer = "XRHandsPoseProvider.GetFrame / IsTypedPayloadValid for optional pre-retarget joint input, plus VirtualHandHost authorized snapshot / HandInputRouter source-lane controls / HandRigDriver.LastControls and actual Elena Transform readback, sampled in LateUpdate; solver prediction comes from FingertipTargetLab.LastStatuses, while actual fingertip readback comes from the bound Elena *_03 tip-bone Transforms.",
                 metricDefinitions = new[]
                 {
                     "trackedJointValidityRatio: count(trackedJointValidity26 == true) / 26; denominator = official joint IDs 1..26 (Wrist through LittleTip); unit = dimensionless fraction; source = XRHandsPoseProvider.GetFrame before retarget; trackedJointFrameFresh separately reports the provider typed-payload freshness flag.",
@@ -1384,11 +1519,13 @@ namespace Neuralife.VirtualHand.Diagnostics
                     "trackedJointPositionsTrackingOriginSourceUnits and trackedJointRotationsTrackingOriginXyzw: 26 pre-retarget poses per hand, index 0 = official ID 1; positions are tracking-origin-local with units undeclared by ITrackedJointSource and preserved without conversion; rotations are raw XYZW quaternions; trackedJointPoseFinite26 marks numerically serializable poses.",
                     "controlErrorRmsNormalized: RMS(composedControls20 - appliedControls20) on an authorized routed frame; denominator = finite paired channels, maximum 20; Router-to-Driver boundary.",
                     "sourceLaneControls20: 20 controls submitted on the selected authorized source lane when exposed; this is the preferred Replay payload. Legacy or unauthorised-provider frames may omit it.",
-                    "fingertipTargetCount/fingertipTargetDigits/fingertipTargetsWorldUnityUnits/fingertipAchievedWorldUnityUnits: active target rows for digits 0=thumb, 1=index, 2=middle, 3=ring, 4=little, sorted by digit; flattened XYZ arrays contain three Unity world-coordinate Unity-unit values per row; denominator = target status rows, maximum 5; source = FingertipTargetLab.LastStatuses; layer = accepted IK solver result observed by the scene bridge and sampled in LateUpdate.",
-                    "fingertipResidualSolverFrameM/fingertipReached/fingertipRefusals: values align by index with the sorted fingertipTargetDigits rows; residual is one Euclidean target distance per active digit, in metres per the IK provider's solver bind-frame contract; denominator = finite residual rows per hand and frame, maximum 5; status source = accepted FingertipTargetLab.LastStatuses.",
+                    "fingertipTargetCount/fingertipTargetDigits/fingertipTargetsWorldUnityUnits/fingertipSolverPredictedAchievedWorldUnityUnits: active target rows for digits 0=thumb, 1=index, 2=middle, 3=ring, 4=little, sorted by digit; flattened XYZ arrays contain three Unity world-coordinate Unity-unit values per row; denominator = target status rows, maximum 5; targets and solver predictions come from FingertipTargetLab.LastStatuses and are sampled in LateUpdate.",
+                    "fingertipActualAchievedWorldUnityUnits: actual positions of the bound Elena thumb_03.R_end/index_03.R_end/middle_03.R_end/ring_03.R_end/pinky_03.R_end Transform origins in Unity world coordinates and Unity units; index-aligned with fingertipTargetDigits; source = the existing AHRL bone bindings; measurement layer = actual rig Transform readback in LateUpdate. fingertipActualReadbackAvailable/status reports whether all target rows have finite matching end-marker bones.",
+                    "fingertipResidualSolverFrameM/fingertipReached/fingertipRefusals: values align by index with the sorted fingertipTargetDigits rows; solver residual is one Euclidean target distance per active digit, in metres per the IK provider's solver bind-frame contract; denominator = finite residual rows per hand and frame, maximum 5; source = accepted FingertipTargetLab.LastStatuses.",
+                    "fingertipActualResidualWorldUnityUnits and ikActualResidualRmsWorldUnityUnits/ikActualResidualMaxWorldUnityUnits: Euclidean distance from each target world position to its actual Elena tip-bone Transform position; unit = Unity units; denominator = ikActualResidualDenominator finite target/tip pairs per hand and frame, maximum 5; measurement layer = actual Elena rig Transform readback in LateUpdate. No actual-reached threshold is inferred.",
                     "Legacy fingertipTargetsWorldM and fingertipResidualWorldM schema-v1 aliases remain empty; use the explicitly unit-labelled fields above.",
-                    "ikResidualRmsM/ikResidualMaxM: RMS and maximum of fingertipResidualSolverFrameM; unit = metres; denominator = ikResidualDenominator finite target residuals per hand and frame, maximum 5; source and measurement layer match fingertipResidualSolverFrameM.",
-                    "ikReachedCount/ikRefusalCount/ikUnreachableCount/ikReachedRate: denominator = active IK status rows (ikReachedRate = reached count / row count); refusalCount counts non-empty refusal codes; unreachableCount counts only UNREACHABLE_TARGET; source = FingertipTargetLab.LastStatuses.",
+                    "ikResidualRmsM/ikResidualMaxM: RMS and maximum of fingertipResidualSolverFrameM; unit = metres; denominator = ikResidualDenominator finite target residuals per hand and frame, maximum 5; these are solver predictions, distinct from actual world-space residuals.",
+                    "ikReachedCount/ikRefusalCount/ikUnreachableCount/ikReachedRate: solver-status denominator = active IK status rows (ikReachedRate = reached count / row count); refusalCount counts non-empty refusal codes; unreachableCount counts only UNREACHABLE_TARGET; source = FingertipTargetLab.LastStatuses. These fields do not assert that the actual Elena tip reached the target.",
                     "ikInputRouted: true only when the current authorized frame is routed MANUAL from sourceId fingertip-target-lab and all 20 source-lane controls match the current result.Controls within 1e-6 normalized units; this proves proposal consumption at the Host/Router source lane, not human or optical measurement.",
                     "ikFrameSequenceAvailable/ikFrameSequence: per-hand sequence allocated by FingertipTargetLabRunner and carried in that authorized frame's revision; it resets on a new authorization epoch and may have gaps after refused submissions. It is not a raw tracking-source sequence. sourceSequenceAvailable/sourceSequence remain reserved for explicitly source-owned ingress sequences.",
                     "manualSynergyDecodedControls20: the accepted MANUAL source-lane 20-vector while the lab's MANUAL_SYNERGY provenance is active; unit = normalized [0,1] controls; basis rank, coefficients, and basis SHA are recorded alongside it; pre-composition source input.",
@@ -1408,7 +1545,7 @@ namespace Neuralife.VirtualHand.Diagnostics
                 unavailableMetrics = new[]
                 {
                     "The required ITrackedJointSource contract has no source sequence; trackedJointSourceSequenceAvailable stays false unless the optional sequenced-source contract is implemented. The authorized ingress sourceSequence fields also remain unavailable in the current snapshot, and Router revision is never substituted.",
-                    "Fingertip target and IK fields remain unavailable when this scene has no bound FingertipTargetLabBridge/lab/result; invalid or non-finite rows are withheld from numeric arrays and marked in ikStatus.",
+                    "Fingertip solver fields remain unavailable without a bound FingertipTargetLabBridge/lab/result; actual-tip fields additionally require a bound finite Elena *_03.R_end Transform. Invalid rows are withheld from numeric arrays and marked in ikStatus or fingertipActualReadbackStatus.",
                     "Opposite-hand bone cross-talk is unavailable outside a one-sided routed MANUAL/REPLAY trial with an unchanged opposite-side source, epoch, and revision.",
                     "Latency is not calculated because source and observation clock domains are not declared as shared.",
                     "Wrist pose residuals are unavailable for other wrist sources until their coordinate frame and units are declared.",

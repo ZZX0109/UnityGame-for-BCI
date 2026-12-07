@@ -566,7 +566,7 @@ namespace Neuralife.VirtualHand.PlayTests
             TestContext.WriteLine("MOTION_TRACE_SHA256=" + traceSha256);
             var motionTrace = JsonUtility.FromJson<AnatomicalHandResponseLab.MotionTraceBundle>(
                 File.ReadAllText(tracePath));
-            Assert.That(motionTrace.schema, Is.EqualTo("neuralife.anatomical-hand.motion-trace.v1"));
+            Assert.That(motionTrace.schema, Is.EqualTo("neuralife.anatomical-hand.motion-trace.v2"));
             Assert.That(motionTrace.evidenceGrade, Is.EqualTo("SOFTWARE_ELENA_SCENE"));
             Assert.That(motionTrace.targetedSide, Is.EqualTo("Left"));
             Assert.That(motionTrace.targetedControlChannel, Is.EqualTo(-1));

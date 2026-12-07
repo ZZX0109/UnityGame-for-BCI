@@ -367,6 +367,10 @@ namespace Neuralife.VirtualHand.PlayTests
                 , "the scene label carries the target identity");
             Assert.That(rLabel.text, Does.Contain("REACHED"),
                 "the scene label carries the reached status: " + rLabel.text);
+            Assert.That(rLabel.text, Does.Contain("actualErr="),
+                "the scene label shows the real Elena tip-to-target residual");
+            Assert.That(rLabel.text, Does.Contain("A="),
+                "the scene label shows the actual Elena tip position");
             Assert.That(lLabel.text, Does.Contain("L_middle"),
                 "the scene label carries the target identity");
 
@@ -391,7 +395,17 @@ namespace Neuralife.VirtualHand.PlayTests
             Assert.That(ikFrame.left.fingertipTargetCount, Is.EqualTo(1));
             Assert.That(ikFrame.left.fingertipTargetDigits, Is.EqualTo(new[] { 2 }));
             Assert.That(ikFrame.left.fingertipTargetsWorldUnityUnits, Has.Length.EqualTo(3));
-            Assert.That(ikFrame.left.fingertipAchievedWorldUnityUnits, Has.Length.EqualTo(3));
+            Assert.That(ikFrame.left.fingertipSolverPredictedAvailable, Is.True);
+            Assert.That(ikFrame.left.fingertipSolverPredictedAchievedWorldUnityUnits,
+                Has.Length.EqualTo(3));
+            Assert.That(ikFrame.left.fingertipActualReadbackAvailable, Is.True);
+            Assert.That(ikFrame.left.fingertipActualReadbackStatus, Is.EqualTo("OK"));
+            Assert.That(ikFrame.left.fingertipActualAchievedWorldUnityUnits,
+                Has.Length.EqualTo(3));
+            Assert.That(ikFrame.left.fingertipActualResidualWorldUnityUnits,
+                Has.Length.EqualTo(1));
+            Assert.That(ikFrame.left.ikActualResidualAvailable, Is.True);
+            Assert.That(ikFrame.left.ikActualResidualDenominator, Is.EqualTo(1));
             Assert.That(ikFrame.left.fingertipResidualSolverFrameM, Has.Length.EqualTo(1));
             Assert.That(ikFrame.left.ikResidualDenominator, Is.EqualTo(1));
             Assert.That(ikFrame.left.ikReachedCount, Is.EqualTo(1));

@@ -383,11 +383,22 @@ namespace Neuralife.VirtualHand
                 }
                 mesh.gameObject.transform.position = status.TargetPosition
                     + new Vector3(0f, 0.07f, 0f);
+                Transform actualTip = FindActualTipTransform(side, status.Digit);
+                bool actualAvailable = actualTip != null &&
+                    IsFinite(actualTip.position) && IsFinite(status.TargetPosition);
+                string actualPosition = actualAvailable
+                    ? actualTip.position.ToString("F3") + "u" : "UNAVAILABLE";
+                string actualResidual = actualAvailable
+                    ? Vector3.Distance(status.TargetPosition, actualTip.position).ToString("F4") + "u"
+                    : "UNAVAILABLE";
                 mesh.text = id
-                    + " r=" + status.ResidualM.ToString("F4") + "m"
-                    + (status.Reached ? " REACHED" : "")
+                    + "\nT=" + status.TargetPosition.ToString("F3") + "u"
+                    + "\nP=" + status.AchievedPosition.ToString("F3") + "u"
+                    + " solverErr=" + status.ResidualM.ToString("F4") + "m"
+                    + (status.Reached ? " SOLVER_REACHED" : "")
                     + (string.IsNullOrEmpty(status.Refusal)
-                        ? "" : " [" + status.Refusal + "]");
+                        ? "" : " [" + status.Refusal + "]")
+                    + "\nA=" + actualPosition + " actualErr=" + actualResidual;
                 mesh.color = status.Reached ? Color.green : Color.white;
                 // face the (main) camera; batchmode captures use one
                 var cam = Camera.main;
@@ -398,6 +409,37 @@ namespace Neuralife.VirtualHand
                 }
             }
         }
+
+        Transform FindActualTipTransform(string side, int digit)
+        {
+            if (Bridge == null) return null;
+            string rootName = side == "L"
+                ? Bridge.LeftHandRootName : Bridge.RightHandRootName;
+            Transform handRoot = Bridge.transform.Find(rootName);
+            if (handRoot == null) return null;
+
+            string segment;
+            switch (digit)
+            {
+                case 0: segment = "thumb_03.R_end"; break;
+                case 1: segment = "index_03.R_end"; break;
+                case 2: segment = "middle_03.R_end"; break;
+                case 3: segment = "ring_03.R_end"; break;
+                case 4: segment = "pinky_03.R_end"; break;
+                default: return null;
+            }
+
+            foreach (Transform bone in handRoot.GetComponentsInChildren<Transform>(true))
+                if (bone != null && ElenaNativeRigProfile.MatchesBone(bone.name, segment))
+                    return bone;
+            return null;
+        }
+
+        static bool IsFinite(Vector3 value) =>
+            IsFinite(value.x) && IsFinite(value.y) && IsFinite(value.z);
+
+        static bool IsFinite(float value) =>
+            !float.IsNaN(value) && !float.IsInfinity(value);
 
         static void AppendSide(System.Text.StringBuilder sb, string side,
             FingertipTargetLab lab)
