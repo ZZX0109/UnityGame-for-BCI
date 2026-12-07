@@ -84,7 +84,7 @@
   }
  ],
  "receipts": {
-  "sourceSha": "ee908d5c3c7aebb6c0455d98d62a892c9c5c9884",
+  "sourceSha": "6e66da7985da73e4401186eab1ffca895d824abf",
   "sourceShaNote": "exact HEAD of the r10 commit, measured after commit (hour0145: r9 recorded the r8 SHA)",
   "unityExitCode": "0",
   "exitCodeSource": "measured by the runner, not hardcoded",
