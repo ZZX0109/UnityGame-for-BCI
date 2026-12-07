@@ -476,11 +476,11 @@ namespace Neuralife.VirtualHand.Rehabilitation
             bool hasSuccess = false, hasFailure = false;
             foreach (var line in _controller.Trace)
             {
-                if (line.Contains("observed-tracked")) hasSuccess = true;
+                if (line.Contains("software-match")) hasSuccess = true;
                 if (line.Contains("untracked")) hasFailure = true;
             }
             Assert.That(hasSuccess, Is.True,
-                "the non-preset tracked cycle counts as an observed success");
+                "the non-preset tracked cycle counts as a software match");
             Assert.That(hasFailure, Is.True,
                 "the non-following cycle is recorded as untracked (a failure)");
             Assert.That(_controller.ObservedSuccesses, Is.GreaterThanOrEqualTo(1));
@@ -503,11 +503,133 @@ namespace Neuralife.VirtualHand.Rehabilitation
             Assert.That(System.IO.File.Exists(tracePath), Is.True);
 
             // r3: the committed trace must show the NONZERO separation
+            // (GLM-H17-124: under the honest software-match labels)
             string committed = System.IO.File.ReadAllText(tracePath);
             StringAssert.Contains("targetCycles=" + _controller.TargetCycles, committed);
-            StringAssert.Contains("observedSuccesses=" + _controller.ObservedSuccesses, committed);
-            StringAssert.Contains("observed-tracked", committed);
+            StringAssert.Contains("softwareMatchedCycles=" + _controller.SoftwareMatchedCycles, committed);
+            StringAssert.Contains("software-match", committed);
             StringAssert.Contains("untracked", committed);
+        }
+
+        [UnityTest]
+        public IEnumerator ReplaySource_Match_IsSoftwareOnly_NeverVerifiedVoluntary()
+        {
+            // GLM-H17-124 (review 20261207-hour16): the false-credit vector —
+            // a REPLAY-driven lab output that matches the target used to be
+            // counted under the patient-sounding "observed success" label.
+            // The match still counts (software exercise output stays
+            // visible) but ONLY as a software-match; the verified voluntary
+            // count stays conservatively ZERO.
+            _controller.SetSourceLabel("REPLAY");
+            _controller.SelectPattern(
+                FlatProfile(RehabSide.Right), HandExercisePattern.FlatHand());
+            _controller.StartSession();
+
+            var pattern = HandExercisePattern.FlatHand();
+            float elapsed = 0f;
+            const float runSeconds = 4.5f;
+            while (elapsed < runSeconds)
+            {
+                float dt = Time.unscaledDeltaTime;
+                elapsed += dt;
+                float phaseLength = 60f / 60f; // 60 cpm -> 1 s cycle
+                float phase01 = (elapsed % phaseLength) / phaseLength;
+                float normalized = phase01 <= 0.5f ? phase01 * 2f : (1f - phase01) * 2f;
+                var target = pattern.TargetAt(normalized);
+                for (int i = 0; i < pattern.Channels.Count; i++)
+                    _lab.SetControl(Diagnostics.HandSide.Right,
+                        pattern.Channels[i], target[i]);
+                yield return null;
+            }
+
+            Assert.That(_controller.SoftwareMatchedCycles,
+                Is.GreaterThanOrEqualTo(1),
+                "a REPLAY-driven lab match is still counted — as SOFTWARE output; " +
+                "trace=" + string.Join(" | ", _controller.Trace) +
+                " reps=" + _controller.Recorder.CompletedRepetitions +
+                " counted=" + _controller.CountedRepetitions);
+            Assert.That(_controller.SoftwareMatchedCycles,
+                Is.EqualTo(_controller.CountedRepetitions),
+                "the software-match count and the internal counter agree");
+            Assert.That(_controller.VerifiedVoluntaryCycles, Is.EqualTo(0),
+                "a REPLAY match is NEVER verified voluntary contribution");
+
+            var record = _controller.FinishSession();
+            Assert.That(record, Is.Not.Null);
+            string json = _controller.ExportTraceJson();
+            StringAssert.Contains(
+                "\"softwareMatchedCycles\": " + _controller.SoftwareMatchedCycles, json);
+            StringAssert.Contains("\"verifiedVoluntaryCycles\": 0", json);
+            StringAssert.Contains("software-match src=REPLAY", json);
+            StringAssert.Contains("verifiedVoluntaryCycles=0", json);
+        }
+
+        [UnityTest]
+        public IEnumerator AssistanceMatch_AndSessionBoundarySourceSwitch_StayHonest()
+        {
+            // GLM-H17-124: ASSISTANCE matches are software output too, and a
+            // source switch across a session boundary is reflected in the
+            // new session's trace — with zero matches for an unoperated run.
+            _controller.SetSourceLabel("ASSISTANCE");
+            _controller.SelectPattern(
+                FlatProfile(RehabSide.Right), HandExercisePattern.FlatHand());
+            _controller.StartSession();
+
+            var pattern = HandExercisePattern.FlatHand();
+            float elapsed = 0f;
+            const float runSeconds = 4.5f;
+            while (elapsed < runSeconds)
+            {
+                float dt = Time.unscaledDeltaTime;
+                elapsed += dt;
+                float phaseLength = 60f / 60f;
+                float phase01 = (elapsed % phaseLength) / phaseLength;
+                float normalized = phase01 <= 0.5f ? phase01 * 2f : (1f - phase01) * 2f;
+                var target = pattern.TargetAt(normalized);
+                for (int i = 0; i < pattern.Channels.Count; i++)
+                    _lab.SetControl(Diagnostics.HandSide.Right,
+                        pattern.Channels[i], target[i]);
+                yield return null;
+            }
+            Assert.That(_controller.SoftwareMatchedCycles,
+                Is.GreaterThanOrEqualTo(1),
+                "an ASSISTANCE-driven match counts as software output");
+            Assert.That(_controller.VerifiedVoluntaryCycles, Is.EqualTo(0),
+                "an ASSISTANCE match is never verified voluntary");
+            _controller.FinishSession();
+
+            // session boundary: the label switches for the next session and
+            // the unoperated session adds NO matches of any kind. The lab
+            // controls are pushed to 1 (flexed) first — the flat-hand target
+            // is ~0 everywhere, so residual 0 values would trivially MATCH;
+            // 1 cannot match any flat-hand phase.
+            _controller.SetSourceLabel("MODEL_PREDICTION");
+            Assert.Throws<ArgumentException>(
+                () => _controller.SetSourceLabel("DEVICE"),
+                "a finished session does not relax the trusted-label gate");
+            foreach (var ch in HandExercisePattern.FlatHand().Channels)
+                _lab.SetControl(Diagnostics.HandSide.Right, ch, 1f);
+            _controller.SelectPattern(
+                FlatProfile(RehabSide.Right), HandExercisePattern.FlatHand());
+            _controller.StartSession();
+            yield return new WaitForSeconds(1.6f);
+            _controller.FinishSession();
+            Assert.That(_controller.SoftwareMatchedCycles, Is.EqualTo(0),
+                "an unoperated session adds no software matches");
+            Assert.That(_controller.VerifiedVoluntaryCycles, Is.EqualTo(0));
+            string json = _controller.ExportTraceJson();
+            StringAssert.Contains("source=MODEL_PREDICTION", json);
+        }
+
+        [Test]
+        public void MirrorExclusionPath_RemainsAvailableWithoutAdapter()
+        {
+            // GLM-H17-124 acceptance: the mirror-target exclusion stays
+            // effective. Without an adapter nothing is excluded (the
+            // deep mirror behaviour is covered by H17-122's own suite);
+            // the counting path is unchanged for non-mirror sessions.
+            Assert.That(_controller.VoluntaryExcludedSide(), Is.Null,
+                "no mirror adapter means no excluded side");
         }
     }
 }

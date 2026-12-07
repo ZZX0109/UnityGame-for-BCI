@@ -1,0 +1,39 @@
+{
+  "task": "GLM-H17-124",
+  "generated": "2026-12-07T17:20+08:00",
+  "baseline": "46e28b3 (H17-122 r10, ACCEPTED)",
+  "controller": "HandRehabSessionLabController",
+  "provenance_model": {
+    "principle": "Value equality between the lab output and the pattern target proves nothing about WHO wrote the lab. Every lane in TrustedSourceLabels (MANUAL, REPLAY, MODEL_PREDICTION, ASSISTANCE, FINAL_OUTPUT) is a SOFTWARE lane. Verified voluntary contribution stays ZERO until a causal authorized-frame -> observed-output link exists (owned downstream by Codex).",
+    "counts": {
+      "targetCycles": "pattern-animated cycles (recorder); never a success claim",
+      "softwareMatchedCycles": "cycles whose lab output matched the target through closing+holding; honest name for the r2 'ObservedSuccesses' counter; source-labelled per REP trace line",
+      "verifiedVoluntaryCycles": "independently proven voluntary patient contribution; conservatively 0 in this controller"
+    },
+    "per_source_semantics": [
+      {"source": "MANUAL", "match_counts_as": "software output (user-driven GUI/lab lane)", "verified_voluntary": 0},
+      {"source": "REPLAY", "match_counts_as": "software output (replay lane)", "verified_voluntary": 0},
+      {"source": "MODEL_PREDICTION", "match_counts_as": "software output (prediction lane)", "verified_voluntary": 0},
+      {"source": "ASSISTANCE", "match_counts_as": "software output (assistance lane)", "verified_voluntary": 0},
+      {"source": "FINAL_OUTPUT", "match_counts_as": "software output (composed lane)", "verified_voluntary": 0},
+      {"source": "MIRROR_DERIVED", "match_counts_as": "excluded entirely on the mirror target side (H17-122 r10)", "verified_voluntary": 0}
+    ],
+    "negative_controls": [
+      "REPLAY-driven match: counts as software-match only, verifiedVoluntary=0 (ReplaySource_Match_IsSoftwareOnly_NeverVerifiedVoluntary)",
+      "ASSISTANCE-driven match: same (AssistanceMatch_AndSessionBoundarySourceSwitch_StayHonest)",
+      "unoperated session: no matches of any kind even with source switched",
+      "mirror target side: excluded from scoring for the whole session (r10 behaviour preserved, exercised by H17-122's own suite)"
+    ]
+  },
+  "public_interface_changes": "NONE — no Host/Router/Driver/Composer edits; controller-internal counting/labels only (spec forbidden_scope respected; r7's Router/Host edit reverted upstream in r8/r9/r10).",
+  "tests": {
+    "suite": "Neuralife.VirtualHand.Rehabilitation.HandRehabSessionLabTests",
+    "result": "12/12 PASS",
+    "file": "test-results.xml",
+    "new_cases": [
+      "ReplaySource_Match_IsSoftwareOnly_NeverVerifiedVoluntary",
+      "AssistanceMatch_AndSessionBoundarySourceSwitch_StayHonest",
+      "MirrorExclusionPath_RemainsAvailableWithoutAdapter"
+    ]
+  }
+}

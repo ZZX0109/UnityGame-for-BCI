@@ -327,6 +327,10 @@ namespace Neuralife.VirtualHand.Rehabilitation
         /// controls currently in the lab, i.e. what the route/user actually
         /// drove) and checks it against the current phase's target. Called by
         /// the controller's own fixed update; public for tests.
+        /// GLM-H17-124: a match is recorded as SOFTWARE OUTPUT (the source
+        /// label goes into the REP trace line); it is never reported as
+        /// verified voluntary patient contribution — value equality with
+        /// the target proves nothing about who wrote the lab controls.
         /// </summary>
         public void RecordObservedPose()
         {
@@ -367,7 +371,9 @@ namespace Neuralife.VirtualHand.Rehabilitation
             if (_recorder == null)
                 throw new InvalidOperationException("no session to finish");
             _trace.Add("FINISH targetCycles=" + _recorder.CompletedRepetitions +
-                " observedSuccesses=" + _countedRepetitions +
+                " softwareMatchedCycles=" + _countedRepetitions +
+                " verifiedVoluntaryCycles=0" +
+                " (no causal authorized-frame link; conservative)" +
                 " source=" + _sourceLabel);
             _state = SessionState.Finished;
             var record = _recorder.BuildRecord();
@@ -383,8 +389,34 @@ namespace Neuralife.VirtualHand.Rehabilitation
         /// <summary>r2: target-animated cycles (never a success claim).</summary>
         public int TargetCycles { get; private set; }
 
-        /// <summary>r2: repetitions the OBSERVED hand output tracked.</summary>
+        /// <summary>r2: repetitions the OBSERVED hand output tracked.
+        /// GLM-H17-124 (review 20261207-hour16): this is a SOFTWARE-MATCH
+        /// count only — value equality with the pattern target proves
+        /// nothing about WHO drove the lab (any software caller can write
+        /// the controls). Use SoftwareMatchedCycles for the honest name.
+        /// </summary>
         public int ObservedSuccesses { get; private set; }
+
+        /// <summary>
+        /// GLM-H17-124: the honest name for the matched-cycle count — cycles
+        /// where the lab output matched the target. This is SOFTWARE
+        /// OUTPUT evidence (MANUAL, REPLAY, MODEL_PREDICTION, ASSISTANCE
+        /// and FINAL_OUTPUT are ALL software lanes); it is never a claim
+        /// about the patient. Reads the LIVE counter (ObservedSuccesses
+        /// only snapshots it at FinishSession).
+        /// </summary>
+        public int SoftwareMatchedCycles => _countedRepetitions;
+
+        /// <summary>
+        /// GLM-H17-124: independently proven voluntary patient
+        /// contribution. Conservatively ZERO — the controller has no
+        /// causal authorized-frame→observed-output link (that integration
+        /// is owned downstream by Codex), and value equality cannot
+        /// establish provenance. REPLAY, MODEL_PREDICTION, ASSISTANCE,
+        /// FINAL_OUTPUT and mirror-derived matches are never relabelled
+        /// voluntary.
+        /// </summary>
+        public int VerifiedVoluntaryCycles => 0;
 
         /// <summary>r5: the CURRENT target vector, exposed read-only so
         /// the on-scene UI (and tests driving the UI path) can track it —
@@ -427,7 +459,10 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 if (_closingObserved && _holdingObserved)
                 {
                     _countedRepetitions++;
-                    _trace.Add("REP " + _countedRepetitions + " observed-tracked" +
+                    // GLM-H17-124: the match is SOFTWARE output — the
+                    // trace never calls it a patient success.
+                    _trace.Add("REP " + _countedRepetitions +
+                        " software-match src=" + _sourceLabel +
                         " t=" + _recorder.SessionElapsedS.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture));
                 }
                 else
@@ -446,6 +481,10 @@ namespace Neuralife.VirtualHand.Rehabilitation
             var sb = new System.Text.StringBuilder();
             sb.Append("{\"source\": \"").Append(_sourceLabel).Append("\", ");
             sb.Append("\"provenance\": \"").Append(RehabSessionRecorder.SessionProvenance).Append("\", ");
+            sb.Append("\"targetCycles\": ").Append(TargetCycles).Append(", ");
+            sb.Append("\"softwareMatchedCycles\": ").Append(SoftwareMatchedCycles).Append(", ");
+            sb.Append("\"verifiedVoluntaryCycles\": ").Append(VerifiedVoluntaryCycles).Append(", ");
+            sb.Append("\"verifiedVoluntaryNote\": \"zero: no causal authorized-frame link; value equality is not provenance\", ");
             sb.Append("\"state\": \"").Append(_state.ToString()).Append("\", ");
             sb.Append("\"trace\": [");
             for (int i = 0; i < _trace.Count; i++)
@@ -576,13 +615,21 @@ namespace Neuralife.VirtualHand.Rehabilitation
                     guiValue, 0f, 1f, GUILayout.Width(280f));
                 ApplyObservedControlViaGui(_guiSide, ch, v);
             }
-            GUILayout.Label(State + "  counted=" + CountedRepetitions, _uiStyle);
+            GUILayout.Label(State + "  softwareMatched=" +
+                SoftwareMatchedCycles + "  verifiedVoluntary=" +
+                VerifiedVoluntaryCycles, _uiStyle);
             // r5 (review 20261207-hour10): the UI must not present the
             // software MANUAL lane as a real patient measurement — the
             // provenance stays on screen, every frame.
             GUILayout.Label("input source: " + _sourceLabel +
                 " (software simulation, not a patient measurement)",
                 _uiStyle);
+            // GLM-H17-124: the success counter itself is labelled honestly
+            // — a lab-output match is software output, and the verified
+            // voluntary count stays zero until a causal authorized-frame
+            // link exists.
+            GUILayout.Label("matches are software output; verified " +
+                "voluntary = 0 (no causal link yet)", _uiStyle);
             GUILayout.EndVertical();
         }
 
