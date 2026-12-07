@@ -39,6 +39,16 @@ namespace Neuralife.VirtualHand.PlayTests
             Assert.That(router.inputRouter, Is.Not.Null);
             Assert.That(router.keyboard, Is.Not.Null);
             Assert.That(router.piano, Is.Not.Null);
+            Assert.That(Object.FindObjectsOfType<DexterousInputLabBridge>(true).Length, Is.EqualTo(1),
+                "the R24 scene must have exactly one Host-event keyboard consumer");
+            Assert.That(Object.FindObjectsOfType<PianoLabSceneDriver>(true).Length, Is.EqualTo(1),
+                "the R24 scene must have exactly one piano event consumer");
+            Assert.That(Object.FindObjectsOfType<KeyboardContactIngress>(true).Length, Is.Zero,
+                "the older H12-101 ingress must not be attached beside the R24 ten-finger path");
+            Assert.That(Object.FindObjectsOfType<KeyboardContactBridge>(true).Length, Is.Zero,
+                "the older H12-101 bridge must not become a second Host consumer");
+            Assert.That(Object.FindObjectsOfType<KeyboardLabSceneDriver>(true).Length, Is.Zero,
+                "the scripted keyboard probe is test-only and must not drive R24 runtime input");
             Assert.That(Object.FindObjectsOfType<VirtualHandHost>(true).Length, Is.EqualTo(1));
             Assert.That(Object.FindObjectsOfType<HandInputRouter>(true).Length, Is.EqualTo(1));
             Assert.That(Object.FindObjectsOfType<HandRigDriver>(true).Length, Is.EqualTo(2));
