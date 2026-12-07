@@ -34,6 +34,10 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
         public PianoLabSceneDriver piano;
         public Camera firstPersonCamera;
         public Camera externalCamera;
+        [Tooltip("External observer position in the logical keyboard board frame.")]
+        public Vector3 externalViewOffset = new Vector3(0.42f, 1.65f, -0.46f);
+        [Tooltip("External observer aim point in the logical keyboard board frame.")]
+        public Vector3 externalViewLookAtOffset = new Vector3(0f, 0.01f, 0.045f);
         public KeyboardVisualKey[] keyboardVisuals = Array.Empty<KeyboardVisualKey>();
         public Transform[] keyboardModeVisualRoots = Array.Empty<Transform>();
         public Transform[] pianoModeVisualRoots = Array.Empty<Transform>();
@@ -57,6 +61,7 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
         private string _trialReferenceText = string.Empty;
         private int _lastRenderedMode = -1;
         private int _exportCount;
+        private string _samplerBindingStatus = "not_checked";
 
         public bool TrialStarted => _trialStarted;
         public bool TrialEnded => _trialEnded;
@@ -70,12 +75,63 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
         private void Awake()
         {
             _propertyBlock = new MaterialPropertyBlock();
+            BindSceneContactSamplers();
             if (trackedProvider != null && softwarePoseSource != null &&
                 trackedProvider.AttachedSource == null)
                 trackedProvider.SetSource(softwarePoseSource);
             RefreshSoftwareReplayContactAuthority();
             ApplyView();
             RefreshModeVisuals(force: true);
+        }
+
+        /// <summary>
+        /// Rebind the existing scene Elena samplers by their declared hand identity
+        /// if Unity deserializes either scene reference as null. This only repairs
+        /// references on the existing public contact router; it creates no sampler
+        /// and does not own contact state.
+        /// </summary>
+        private void BindSceneContactSamplers()
+        {
+            if (contactRouter == null) return;
+            Neuralife.VirtualHand.Interaction.Geometry.ElenaSkinContactSampler[] current =
+                contactRouter.handSamplers;
+            if (current != null && current.Length == 2 &&
+                current[0] != null && current[1] != null)
+            {
+                _samplerBindingStatus = "serialized_pair_present";
+                return;
+            }
+
+            Neuralife.VirtualHand.Interaction.Geometry.ElenaSkinContactSampler[] discovered =
+                FindObjectsOfType<Neuralife.VirtualHand.Interaction.Geometry.ElenaSkinContactSampler>(true);
+            Neuralife.VirtualHand.Interaction.Geometry.ElenaSkinContactSampler left = null;
+            Neuralife.VirtualHand.Interaction.Geometry.ElenaSkinContactSampler right = null;
+            int leftCount = 0;
+            int rightCount = 0;
+            for (int i = 0; i < discovered.Length; i++)
+            {
+                Neuralife.VirtualHand.Interaction.Geometry.ElenaSkinContactSampler sampler =
+                    discovered[i];
+                if (sampler == null) continue;
+                if (sampler.hand == Neuralife.VirtualHand.Interaction.FingerContactHand.Left)
+                {
+                    left = sampler;
+                    leftCount++;
+                }
+                else if (sampler.hand == Neuralife.VirtualHand.Interaction.FingerContactHand.Right)
+                {
+                    right = sampler;
+                    rightCount++;
+                }
+            }
+
+            _samplerBindingStatus = "found=" + discovered.Length +
+                " left=" + leftCount + " right=" + rightCount;
+            if (leftCount == 1 && rightCount == 1)
+            {
+                contactRouter.handSamplers = new[] { left, right };
+                _samplerBindingStatus += " rebound_by_identity";
+            }
         }
 
         private void Update()
@@ -147,7 +203,20 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
         {
             bool firstPerson = _view == "FirstPerson";
             if (firstPersonCamera != null) firstPersonCamera.enabled = firstPerson;
-            if (externalCamera != null) externalCamera.enabled = !firstPerson;
+            if (externalCamera != null)
+            {
+                if (!firstPerson && contactRouter != null && contactRouter.board != null)
+                {
+                    Transform board = contactRouter.board;
+                    Vector3 position = board.TransformPoint(externalViewOffset);
+                    Vector3 target = board.TransformPoint(externalViewLookAtOffset);
+                    Vector3 direction = target - position;
+                    if (direction.sqrMagnitude > 1e-8f)
+                        externalCamera.transform.SetPositionAndRotation(position,
+                            Quaternion.LookRotation(direction, board.up));
+                }
+                externalCamera.enabled = !firstPerson;
+            }
         }
 
         private void RefreshModeVisuals(bool force = false)
@@ -370,6 +439,7 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
             if (!string.IsNullOrEmpty(_uiError)) GUILayout.Label("Export error: " + _uiError);
             if (showDiagnostics)
             {
+                GUILayout.Label("Scene sampler binding: " + _samplerBindingStatus);
                 GUILayout.Label("Host drains/frame total: " + contactRouter.DrainCalls +
                     " · events: " + contactRouter.DrainedEventCount +
                     " · submit refusals: " + contactRouter.HostSubmitRefusals +
@@ -401,6 +471,10 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
                 GUILayout.Label("Routed L/R: " + routedLeft + "/" + routedRight +
                     " · fresh: " + freshLeft + "/" + freshRight +
                     " · Host contact frame: " + hostLeft + "/" + hostRight);
+                GUILayout.Label("Index tip board u/n/v L: " + TipBoardCoordinates(
+                    Neuralife.VirtualHand.Interaction.FingerContactHand.Left) +
+                    " · R: " + TipBoardCoordinates(
+                    Neuralife.VirtualHand.Interaction.FingerContactHand.Right));
                 GUILayout.Label("Contact samplers L/R present/resolved: " +
                     leftSampler + "/" + (leftSampler && samplers[0].IsResolved) + " · " +
                     rightSampler + "/" + (rightSampler && samplers[1].IsResolved) +
@@ -414,6 +488,25 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
                 GUILayout.Label(piano != null ? piano.SummaryLine() : "Piano unavailable");
             }
             GUILayout.EndArea();
+        }
+
+        private string TipBoardCoordinates(
+            Neuralife.VirtualHand.Interaction.FingerContactHand hand)
+        {
+            int handIndex = (int)hand;
+            Neuralife.VirtualHand.Interaction.Geometry.ElenaSkinContactSampler[] samplers = contactRouter != null
+                ? contactRouter.handSamplers : null;
+            if (samplers == null || (uint)handIndex >= (uint)samplers.Length ||
+                samplers[handIndex] == null || contactRouter.board == null)
+                return "unavailable";
+            if (!samplers[handIndex].TryGetTipTransform(
+                    Neuralife.VirtualHand.Interaction.FingerContactFinger.Index,
+                    out Transform tip, out _) || tip == null)
+                return "unavailable";
+            Vector3 local = contactRouter.board.InverseTransformPoint(tip.position);
+            return local.x.ToString("F3", CultureInfo.InvariantCulture) + "/" +
+                local.y.ToString("F3", CultureInfo.InvariantCulture) + "/" +
+                local.z.ToString("F3", CultureInfo.InvariantCulture);
         }
 
         private static string Escape(string value)
