@@ -1,0 +1,26 @@
+{
+ "task": "GLM-H17-122",
+ "round": "r10",
+ "runs": [
+  {
+   "platform": "PlayMode/MirrorExerciseLabTests",
+   "file": "results-r10-mirror-playmode.xml",
+   "total": 15,
+   "passed": 15,
+   "failed": 0
+  },
+  {
+   "platform": "EditMode/full",
+   "file": "results-r10-editmode.xml",
+   "total": 722,
+   "passed": 722,
+   "failed": 0
+  }
+ ],
+ "reviewResponse": [
+  "R10.1 (review 20261207-hour1545: 'value equality cannot prove the authorized frame CAUSED the lab motion; lab.SetControl is not wired to the sole authorized chain; choose conservatively disabling the optional active-patient scoring, keeping two-hand mirror training') -> CHOSEN OPTION (a), implemented exactly as the review offers: the optional active-patient scoring path is CONSERVATIVELY DISABLED. RegisterActivePatientInput now returns false unconditionally with an honest trace line (reason=causal-link-unprovable-without-frozen-api); VoluntaryExcludedSide keeps the mirror-side exclusion for the WHOLE session (never un-excludes); the trace no longer claims verified=authorized-frame-matches-target-motion anywhere. Both-hands mirror training is unchanged and fully working. The r8/r9 gates (labMoved, composed-differs, frameMatchesLab) are removed together with their unverifiable 'verified' claim; the frameMatchesLab helper is deleted. Re-enable only after the Codex-owned interface freeze lands (the review's option b).",
+  "Test impact: the 8 previously-positive registration assertions are now conservative refusals (Is.False with r10 notes), and the 9 previously-un-excluded assertions now assert the exclusion standing (Is.EqualTo(TargetSide)). The hour14/hour15 forgery counterexamples remain as regression documentation — under r10 they are refused by the disable itself, which is strictly stronger."
+ ],
+ "provenance": "CONFIGURED_SOFTWARE_PROFILE - software simulation only; no device or patient measurement is claimed.",
+ "notes": "Scope: HandRehabSessionLabController.cs (conservative disable), MirrorExerciseLabTests.cs (assertions updated). Public Router/Host untouched (still frozen r6 state)."
+}

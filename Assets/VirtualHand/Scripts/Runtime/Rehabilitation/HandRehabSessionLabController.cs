@@ -202,108 +202,31 @@ namespace Neuralife.VirtualHand.Rehabilitation
         static long _orderSeq;
 
         /// <summary>
-        /// r3+ (reviews 2026-12-07 substantive + hour12 + hour13):
-        /// registers ONE real active-patient input event on the mirror's
-        /// target side. The credential is ONE authorized snapshot that
-        /// must satisfy ALL of these, BOUND together:
-        ///   1. SIDE — the event claims the mirror's target side;
-        ///   2. FRESH + ALLOWED — a new (beyond the per-side session-start
-        ///      watermark and the last qualified one) publication from an
-        ///      allowed source (MANUAL/DEVICE only);
-        ///   3. MATCHING — the snapshot's OWN composed 20-channel content
-        ///      differs from what the mirror wrote (per-channel, beyond a
-        ///      1e-4 noise floor). r7 (review hour13): the old design kept
-        ///      the movement gate and the authorized-frame gate INDEPENDENT,
-        ///      so a caller could fabricate target-side motion with
-        ///      lab.SetControl and then submit ANY new MANUAL frame not
-        ///      matching that motion. Now the frame itself IS the movement
-        ///      evidence: the authorized content must differ from the
-        ///      mirrored pose, or the registration is refused.
-        /// Every accepted event restores voluntary scoring for the
-        /// excluded side only until the next mirror write revokes it.
+        /// r10 (review 20261207-hour1545): the OPTIONAL active-patient
+        /// scoring path is CONSERVATIVELY DISABLED. Value comparisons
+        /// (frame content vs lab state, r9) can never prove that the
+        /// authorized frame CAUSED the observed target-side motion:
+        /// lab.SetControl is not wired to the sole authorized input
+        /// chain, so any software caller can stage matching numbers and
+        /// the causal link is unverifiable from the outside. Until the
+        /// router owner freezes a public API that makes the authorized
+        /// frame the ONLY writer of the lab's target-side controls, this
+        /// lab keeps both-hands MIRROR training with the conservative
+        /// mirror-side exclusion standing for the whole session — no
+        /// voluntary credit is ever granted on unprovable evidence, and
+        /// every registration attempt is traced honestly as disabled.
+        /// Re-enable only after the Codex-owned interface freeze lands
+        /// (the review's option b).
         /// </summary>
         public bool RegisterActivePatientInput(HandSide side)
         {
-            if (MirrorAdapter == null) return false; // no mirror: normal
-                                                     // scoring needs no event
-            if (side != MirrorAdapter.TargetSide) return false;
-
-            // the ONE credential: a fresh, allowed-source authorized frame
-            // whose content itself carries the target-side movement
-            if (authorizedInputHost == null)
-            {
-                _trace.Add("ACTIVE_PATIENT refused side=" + side +
-                    " reason=no-authorized-input-host (conservative " +
-                    "exclusion stands) seq=" + _orderSeq);
-                return false;
-            }
-            var authSide = side == HandSide.Left
-                ? SeatedHandSide.Left : SeatedHandSide.Right;
-            if (!authorizedInputHost.TryGetAuthorizedInputSnapshot(
-                    authSide, out var snap) ||
-                !snap.Active || snap.Revision <= 0 ||
-                !ActivePatientSourceAllowed(snap.Source) ||
-                snap.Epoch < SessionStartEpoch(authSide) ||
-                snap.Epoch == SessionStartEpoch(authSide) &&
-                snap.Revision <= SessionStartRevision(authSide) ||
-                snap.Revision == _lastQualifiedRevision &&
-                snap.Epoch == _lastQualifiedEpoch)
-            {
-                _trace.Add("ACTIVE_PATIENT refused side=" + side +
-                    " reason=no-fresh-authorized-frame src=" + snap.Source +
-                    " (conservative exclusion stands) seq=" + _orderSeq);
-                return false;
-            }
-
-            // r8/r9 (reviews hour14+hour15): THREE honest gates that are
-            // jointly satisfiable only by a real patient action —
-            //   a) the composed frame content differs from the mirror
-            //      write: an echo of the mirrored pose is not action;
-            //   b) the target side really moved (lab-moved gate, r3);
-            //   c) r9 (hour15): the frame content MATCHES the target
-            //      side's actual live lab values (per-channel, small
-            //      tolerance for composer convergence residue). This
-            //      closes the hour15 forgery: mirror=0.5, forged
-            //      lab=0.2, fresh MANUAL frame=0.9 — gates (a) and (b)
-            //      both held, but the frame content (0.9) does not match
-            //      what the lab actually shows (0.2), so the frame did
-            //      NOT produce the observed motion and registration is
-            //      conservatively refused. When matching cannot be
-            //      proven (no composed vector, unbound lab), the refusal
-            //      is conservative too.
-            // The composed content is the composer's smoothly-converging
-            // display state, so callers wait for convergence (the tests'
-            // WaitUntilDriven) before registering.
-            const float FrameMatchTolerance = 0.05f;
-            var composed = snap.ComposedControls20;
-            var differsFromMirror = composed != null &&
-                composed.Length == MirrorExerciseLabAdapter.ChannelCount &&
-                MirrorAdapter.TargetSideDiffersFromLastWrite(composed);
-            var labMoved = MirrorAdapter.TargetSideMovedSinceLastWrite();
-            var frameMatchesLab = composed != null &&
-                composed.Length == MirrorExerciseLabAdapter.ChannelCount &&
-                lab != null && lab.IsBound &&
-                FrameMatchesTargetLab(composed, FrameMatchTolerance);
-            if (!differsFromMirror || !labMoved || !frameMatchesLab)
-            {
-                _trace.Add("ACTIVE_PATIENT refused side=" + side +
-                    " reason=frame-not-bound-to-real-target-motion" +
-                    " differs=" + differsFromMirror +
-                    " labMoved=" + labMoved +
-                    " frameMatchesLab=" + frameMatchesLab +
-                    " seq=" + _orderSeq);
-                return false;
-            }
-
-            // all gates passed: qualify and remember the credential bar
-            _lastQualifiedRevision = snap.Revision;
-            _lastQualifiedEpoch = snap.Epoch;
-            _activePatientInputSeq = ++_orderSeq;
-            _trace.Add("ACTIVE_PATIENT input side=" + side + " seq=" +
-                _activePatientInputSeq + " verified=authorized-frame-matches" +
-                "-target-motion epoch=" + snap.Epoch + " rev=" + snap.Revision +
-                " src=" + snap.Source);
-            return true;
+            var target = MirrorAdapter != null ? MirrorAdapter.TargetSide
+                : (HandSide?)null;
+            _trace.Add("ACTIVE_PATIENT disabled side=" + side +
+                " target=" + target +
+                " reason=causal-link-unprovable-without-frozen-api" +
+                " (conservative exclusion stands) seq=" + _orderSeq);
+            return false;
         }
 
         /// <summary>
@@ -324,28 +247,6 @@ namespace Neuralife.VirtualHand.Rehabilitation
 
         /// <summary>
         /// r9 (review 20261207-hour15): the frame-content-vs-lab match
-        /// gate. The authorized frame only counts as patient evidence if
-        /// its composed content is what the target side of the lab
-        /// ACTUALLY shows right now (per-channel, within tolerance) —
-        /// otherwise a caller can forge lab values and publish a fresh,
-        /// different MANUAL frame that satisfies both independent
-        /// boolean gates without the frame ever producing the observed
-        /// motion. Non-finite lab channels are skipped (the adapter's
-        /// own move gates skip them too).
-        /// </summary>
-        bool FrameMatchesTargetLab(float[] composed, float tolerance)
-        {
-            var target = MirrorAdapter.TargetSide;
-            for (int i = 0; i < MirrorExerciseLabAdapter.ChannelCount; i++)
-            {
-                float live = lab.GetControl(target, i);
-                if (float.IsNaN(live) || float.IsInfinity(live)) continue;
-                if (Mathf.Abs(live - composed[i]) > tolerance) return false;
-            }
-            return true;
-        }
-
-
         /// <summary>
         /// r5/r6 (reviews hour10+hour12): the session-start credential bar,
         /// PER SIDE. A snapshot at/below its OWN side's bar belongs to a
@@ -395,10 +296,12 @@ namespace Neuralife.VirtualHand.Rehabilitation
         /// </summary>
         public HandSide? VoluntaryExcludedSide()
         {
+            // r10 (review hour1545): the active-patient path is
+            // conservatively disabled — the mirror-side exclusion stands
+            // for the WHOLE session because no registration can prove
+            // its causal link yet.
             if (MirrorAdapter == null) return null;
-            var labSide = MirrorAdapter.TargetSide;
-            if (_activePatientInputSeq > _mirrorWriteSeq) return null;
-            return labSide;
+            return MirrorAdapter.TargetSide;
         }
 
         /// <summary>Pauses dose accounting (recorded by the recorder).</summary>

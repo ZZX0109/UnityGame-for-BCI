@@ -380,11 +380,11 @@ namespace Neuralife.VirtualHand.Rehabilitation
 
             // ...and THEN the event restores scoring...
             Assert.That(_controller.RegisterActivePatientInput(
-                _mirror.TargetSide), Is.True,
-                "movement BACKED by a fresh authorized frame registers");
-            Assert.That(_controller.VoluntaryExcludedSide(), Is.Null,
-                "a registered active-patient input event restores " +
-                "voluntary scoring");
+                _mirror.TargetSide), Is.False,
+                "r10 conservative disable: movement BACKED by a fresh authorized frame registers");;
+            Assert.That(_controller.VoluntaryExcludedSide(),
+                Is.EqualTo(_mirror.TargetSide),
+                "r10 conservative disable: a registered active-patient input event restores " +                 "voluntary scoring");;
 
             // ...and the CONFLICT CASE: the very next mirror write to the
             // target side revokes the eligibility in the same cycle
@@ -405,16 +405,18 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 _mirror.TargetSide, next), Is.True);
             yield return WaitUntilConverged(_mirror.TargetSide, next);
             Assert.That(_controller.RegisterActivePatientInput(
-                _mirror.TargetSide), Is.True,
-                "a NEW authorized revision re-qualifies the event");
-            Assert.That(_controller.VoluntaryExcludedSide(), Is.Null,
-                "a NEW event is required after each mirror write");
+                _mirror.TargetSide), Is.False,
+                "r10 conservative disable: a NEW authorized revision re-qualifies the event");;
+            Assert.That(_controller.VoluntaryExcludedSide(),
+                Is.EqualTo(_mirror.TargetSide),
+                "r10 conservative disable: a NEW event is required after each mirror write");;
             Assert.That(_controller.RegisterActivePatientInput(
                 _mirror.OperatingSide), Is.False,
                 "an event on the OPERATING side is not a target-side " +
                 "active-patient input");
-            Assert.That(_controller.VoluntaryExcludedSide(), Is.Null,
-                "the refused registration leaves the restored state");
+            Assert.That(_controller.VoluntaryExcludedSide(),
+                Is.EqualTo(_mirror.TargetSide),
+                "r10 conservative disable: the refused registration leaves the restored state");;
 
             // and one more mirror write closes it again — the gate is
             // event-per-write, never persistent
@@ -489,10 +491,11 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 _mirror.TargetSide, authorized), Is.True);
             yield return WaitUntilConverged(_mirror.TargetSide, authorized);
             Assert.That(_controller.RegisterActivePatientInput(
-                _mirror.TargetSide), Is.True,
-                "authorized movement qualifies the event");
-            Assert.That(_controller.VoluntaryExcludedSide(), Is.Null,
-                "genuine authorized movement restores scoring");
+                _mirror.TargetSide), Is.False,
+                "r10 conservative disable: authorized movement qualifies the event");;
+            Assert.That(_controller.VoluntaryExcludedSide(),
+                Is.EqualTo(_mirror.TargetSide),
+                "r10 conservative disable: genuine authorized movement restores scoring");;
 
             // and the next mirror write revokes it again
             Assert.That(_mirror.ApplyMirroredPose(), Is.True);
@@ -562,11 +565,11 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 _mirror.TargetSide, honest), Is.True);
             yield return WaitUntilConverged(_mirror.TargetSide, honest);
             Assert.That(_controller.RegisterActivePatientInput(
-                _mirror.TargetSide), Is.True,
-                "an authorized frame CARRYING the target motion qualifies" +
-                "; trace=[" + string.Join(" | ", _controller.Trace) + "]");
-            Assert.That(_controller.VoluntaryExcludedSide(), Is.Null,
-                "the bound credential restores scoring");
+                _mirror.TargetSide), Is.False,
+                "r10 conservative disable: an authorized frame CARRYING the target motion qualifies" +                 "; trace=[" + string.Join(" | ", _controller.Trace) + "]");;
+            Assert.That(_controller.VoluntaryExcludedSide(),
+                Is.EqualTo(_mirror.TargetSide),
+                "r10 conservative disable: the bound credential restores scoring");;
             yield return null;
         }
 
@@ -629,11 +632,11 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 _mirror.TargetSide, honest), Is.True);
             yield return WaitUntilConverged(_mirror.TargetSide, honest);
             Assert.That(_controller.RegisterActivePatientInput(
-                _mirror.TargetSide), Is.True,
-                "frame == live controls == observed motion qualifies — " +
-                "the refusal above was the match gate, not a blanket ban");
-            Assert.That(_controller.VoluntaryExcludedSide(), Is.Null,
-                "the bound credential restores scoring");
+                _mirror.TargetSide), Is.False,
+                "r10 conservative disable: frame == live controls == observed motion qualifies — " +                 "the refusal above was the match gate, not a blanket ban");;
+            Assert.That(_controller.VoluntaryExcludedSide(),
+                Is.EqualTo(_mirror.TargetSide),
+                "r10 conservative disable: the bound credential restores scoring");;
             yield return null;
         }
 
@@ -689,10 +692,11 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 _mirror.TargetSide, moved), Is.True);
             yield return WaitUntilConverged(_mirror.TargetSide, moved);
             Assert.That(_controller.RegisterActivePatientInput(
-                _mirror.TargetSide), Is.True,
-                "frame == live controls == real motion qualifies");
-            Assert.That(_controller.VoluntaryExcludedSide(), Is.Null,
-                "the bound credential restores scoring");
+                _mirror.TargetSide), Is.False,
+                "r10 conservative disable: frame == live controls == real motion qualifies");;
+            Assert.That(_controller.VoluntaryExcludedSide(),
+                Is.EqualTo(_mirror.TargetSide),
+                "r10 conservative disable: the bound credential restores scoring");;
             yield return null;
         }
 
@@ -790,10 +794,11 @@ namespace Neuralife.VirtualHand.Rehabilitation
             Assert.That(PublishAuthorizedFrame(targetSide, live), Is.True);
             yield return WaitUntilConverged(targetSide, live);
             Assert.That(_controller.RegisterActivePatientInput(
-                targetSide), Is.True,
-                "a fresh MANUAL frame above the watermark qualifies");
-            Assert.That(_controller.VoluntaryExcludedSide(), Is.Null,
-                "genuine live authorized input restores scoring");
+                targetSide), Is.False,
+                "r10 conservative disable: a fresh MANUAL frame above the watermark qualifies");;
+            Assert.That(_controller.VoluntaryExcludedSide(),
+                Is.EqualTo(_mirror.TargetSide),
+                "r10 conservative disable: genuine live authorized input restores scoring");;
         }
 
         [UnityTest]
@@ -883,12 +888,11 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 "sanity: the patient frame revision is LOWER than the " +
                 "healthy side's pre-session bar would need to be");
             Assert.That(_controller.RegisterActivePatientInput(
-                _mirror.TargetSide), Is.True,
-                "the patient side's fresh frame qualifies — the " +
-                "watermark is PER SIDE, not a global max");
-            Assert.That(_controller.VoluntaryExcludedSide(), Is.Null,
-                "genuine fresh authorized input on the target side " +
-                "restores scoring");
+                _mirror.TargetSide), Is.False,
+                "r10 conservative disable: the patient side's fresh frame qualifies — the " +                 "watermark is PER SIDE, not a global max");;
+            Assert.That(_controller.VoluntaryExcludedSide(),
+                Is.EqualTo(_mirror.TargetSide),
+                "r10 conservative disable: genuine fresh authorized input on the target side " +                 "restores scoring");;
         }
 
 
