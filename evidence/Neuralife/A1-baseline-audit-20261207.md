@@ -1,8 +1,8 @@
 # Neuralife A1：控制代码与资产 SHA 对账
 
 审计日期：2026-12-07
-当前状态：OPEN（H06-110/111/122 精确提交对象及历史 XML 已在本地对象库恢复并验证；GitHub 精确引用仍不可达；H05-104 仍为 REVIEW_PENDING。）
-方法：本地 Git 对象/树、公开 GitHub API、固定管理提交。未改 H02-110 工作树；本轮未运行 Unity。
+当前状态：OPEN（H06-110/111/122 精确提交对象及历史 XML 已核验；2026-12-07 后续远端复核确认 H06-122 精确 SHA 已公开，且 H06-110/111 是其祖先；这组提交尚未进入 R20。H05-104 精确候选仍未公开且仍为 REVIEW_PENDING。）
+方法：本地 Git 对象/树、公开 refs、提交祖先关系、固定管理提交。未改 H02-110 工作树；本轮未运行 Unity。
 
 ## 固定基线
 
@@ -79,14 +79,16 @@ R20 的 FillControls 并未从 26 个关节独立估计 20 个自由度：拇指
 
 | 任务 | 管理基线状态 | 本地候选 SHA | 公开远端核验 |
 | --- | --- | --- | --- |
-| GLM-H05-104 | REVIEW_PENDING | c1c86470e6e91a59f5b1160c374549228acde405 | Commit API 返回 422 No commit found。公开同名分支当前指向 3bf4e7faf08e1a4e32e4f9ce825347ac9e80a713，不是该候选 SHA。 |
-| GLM-H06-110 | ACCEPTED | b454bd60ea0d13323f372c9654fc060ba555802b | Commit API 返回 422。公开分支头 a32dd4afdf7f5999c5ab4ad8cc5252ac1f86e3fe 是其祖先，不是验收 SHA。 |
-| GLM-H06-111 | ACCEPTED | 681bc06dfa2c37c940b2ae8c7591e00cfaf15ab9 | Commit API 返回 422；精确 SHA 不在当前公开分支清单中。 |
-| GLM-H06-122 | ACCEPTED | 388d041128765b27f35d47ac33fcbdbd5b3bd6be | Commit API 返回 422；精确 SHA 不在当前公开分支清单中。 |
+| GLM-H05-104 | REVIEW_PENDING | c1c86470e6e91a59f5b1160c374549228acde405 | 公开同名分支头为 3bf4e7faf08e1a4e32e4f9ce825347ac9e80a713；本次祖先关系核验确认精确候选不是该分支头的祖先。 |
+| GLM-H06-110 | ACCEPTED | b454bd60ea0d13323f372c9654fc060ba555802b | 精确提交是公开 H06-122 分支头 388d041128765b27f35d47ac33fcbdbd5b3bd6be 的祖先；公开 H06-110 分支自身仍停在 a32dd4afdf7f5999c5ab4ad8cc5252ac1f86e3fe。 |
+| GLM-H06-111 | ACCEPTED | 681bc06dfa2c37c940b2ae8c7591e00cfaf15ab9 | 精确提交是公开 H06-122 分支头 388d041128765b27f35d47ac33fcbdbd5b3bd6be 的祖先。 |
+| GLM-H06-122 | ACCEPTED | 388d041128765b27f35d47ac33fcbdbd5b3bd6be | 公开 H06-122 分支头与验收 SHA 完全一致。 |
 
-c1c86470 的本地树包含 FingertipTargetLab.cs 和 FingertipTargetHandle.cs，R20 中没有这两个文件。公开 H05 分支头含 FingertipIkPoseProvider.cs，Blob 为 65f3f0715a94aaf47d06a363617949378834829d；该文件不能证明 c1c86470 的实验室源码已公开或验收。H06 精确候选对象在本地可读，但本地可读不等于公开远端可复现。未 cherry-pick 或合并候选代码。
+c1c86470 的本地树包含 FingertipTargetLab.cs 和 FingertipTargetHandle.cs，R20 中没有这两个文件。公开 H05 分支头含 FingertipIkPoseProvider.cs，Blob 为 65f3f0715a94aaf47d06a363617949378834829d；该文件不能证明 c1c86470 的实验室源码已公开或验收。H06 精确验收链现可从公开 H06-122 ref 复现，但尚未进入 R20。未 cherry-pick 或合并候选代码。
 
-### 追加核对：精确本地提交对象与历史 XML（2026-12-07）
+### 追加核对：精确本地提交对象与历史 XML（2026-12-07，较早远端快照）
+
+本节的远端结论是后续复核前的时间点快照；公开 refs 后来发生变化，见下方“远端复核补记”。提交对象和历史 XML 的核对结果仍有效。
 
 使用 `git cat-file`、提交 parent/tree 和 `git show <SHA>:<path>` 核对后，管理记录中的四个候选 SHA 均为本地可解析的 commit 对象。下表中的 refs 是本地引用，不代表 GitHub 已发布；测试结果来自提交自身保存的 XML，不代表当前 R20 场景或真人/光学追踪测量。
 
@@ -97,9 +99,17 @@ c1c86470 的本地树包含 FingertipTargetLab.cs 和 FingertipTargetHandle.cs�
 | H06-111（ACCEPTED） | `681bc06dfa2c37c940b2ae8c7591e00cfaf15ab9` (`fccbde45283c80211ad17853e962ee270645c4ae` / `ddecc77a7e53dcb464c42a32570d03c96762e382`) | `agent/codex-h02-110-control-modes-20261206` | EditMode 13/13 `7f647f5781c415a0941c752a400648a7c38e1f8b66ac8c7ebcffe5986135c726` |
 | H06-122（ACCEPTED） | `388d041128765b27f35d47ac33fcbdbd5b3bd6be` (`b9f3d2f62112909373cf05134703d2189667ba78` / `76ba1d51f8692d99f901b169e68f83246f1777a0`) | `agent/glm-h06-122-anatomical-wrist-lab-20261206` | EditMode 722/722 `144c999695715ee910573d68ccbfb1755fc63d202a4782a3b636709a3d3661b7`; PlayMode 10/10 `798abf8634847abc4c10ef196d2d84a0f67e15563bb41dc6f74f9b4e9c28d539` |
 
-公开远端核对仍为负：GitHub commit API 对这些 SHA 返回 422；公开 H05-104 与 H06-110 分支 tip 分别为 `3bf4e7faf08e1a4e32e4f9ce825347ac9e80a713`、`a32dd4afdf7f5999c5ab4ad8cc5252ac1f86e3fe`，二者都不是对应精确候选的后代；H06-111/122 的精确 SHA 也未在公开 refs 中恢复。故此项是“本地源恢复”，不是“公开远端恢复”。没有 cherry-pick 或生产合并。
+该较早轮次的公开远端核对为负：GitHub commit API 对这些 SHA 返回 422；当时记录的 H05-104 与 H06-110 分支 tip 分别为 `3bf4e7faf08e1a4e32e4f9ce825347ac9e80a713`、`a32dd4afdf7f5999c5ab4ad8cc5252ac1f86e3fe`，当时未在公开 refs 中恢复 H06-111/122。该结论已由下方后续复核更新。没有 cherry-pick 或生产合并。
 
 H06-110 的精确提交修改 `NeuralifeDemoController.cs` 和 R20 PlayMode 测试，属于另一执行者当前使用的受保护集成链；本审计只读，不改动其工作树。H06-111 只改 anatomical mapper 与 EditMode 测试；H06-122 只改 anatomical wrist lab controller 与 PlayMode 测试，但会调用 Host 既有的 `SubmitWrist` 接口。H05-104 即使历史 XML 通过，也因管理状态仍为 REVIEW_PENDING 而不作为已验收候选导入。
+
+### 远端复核补记（2026-12-07，较晚一轮）
+
+- 当前公开 refs：H05-104 分支 `3bf4e7faf08e1a4e32e4f9ce825347ac9e80a713`；H06-110 分支 `a32dd4afdf7f5999c5ab4ad8cc5252ac1f86e3fe`；H06-122 分支精确指向验收提交 `388d041128765b27f35d47ac33fcbdbd5b3bd6be`；R20 集成候选仍为 `a0fb6473cadd44de2255b57c502783893540dea2`。
+- `git merge-base --is-ancestor` 核验为真：H06-110 `b454bd60...` 和 H06-111 `681bc06...` 均是公开 H06-122 tip 的祖先。H05-104 精确候选 `c1c86470...` 不是公开 H05 tip 的祖先。H06-110/111/122 均不是当前 R20 tip 的祖先，因此这些 A3 腕部改动尚未进入 R20。
+- H06-122 r3 只改实验室控制器、PlayMode 测试和证据；其历史链包含 H06-110/111。任务规格 `GLM-H06-122.v1.json`（2026-12-06）将 H06-110、H06-111 标为 ACCEPTED 依赖。精确 H06-122 提交内 XML 解析结果为 EditMode 722/722、PlayMode 10/10；这是提交携带的历史结果，本轮没有重跑 Unity。
+- 该依赖链涉及 `NeuralifeDemoController` 与 Host 的 `SubmitWrist` 集成接口，且当前公共控制器文件冻结仍有效。为遵守 H02-110 的文件所有权，本轮没有 cherry-pick H06 链或改动生产代码。H06 候选公开可读不代表它已集成到 R20。
+- 本次提交只增加 A1 审计补记；没有运行 EditMode/PlayMode、没有 Elena 场景实机验证，也没有新增运动轨迹。旧 XML 不作为本轮新验证或真人测量。
 
 ## 已提交测试证据与限制
 
@@ -109,6 +119,6 @@ H06-110 的精确提交修改 `NeuralifeDemoController.cs` 和 R20 PlayMode 测�
 
 ## 后续
 
-1. 继续核清 H05/H06 公开远端与候选 SHA 的差异；公开分支头不能替代精确验收 SHA。
+1. H06 精确验收链已可从公开 H06-122 ref 复现，但仍需在解除共享文件冻结并获得集成窗口后评估是否纳入 R20；H05-104 仍需解决精确候选未公开及 REVIEW_PENDING 状态。
 2. A2 将 26 关节帧转换为逐侧 20 通道输入，并通过唯一 Router/Host 链驱动 Elena 骨骼，保留原始帧和重定向输出。
 3. 验证左右实际 Prefab 的骨骼绑定/旋转轴，补左右对照、负例、EditMode/PlayMode XML 和运行轨迹后再关闭阶段。
