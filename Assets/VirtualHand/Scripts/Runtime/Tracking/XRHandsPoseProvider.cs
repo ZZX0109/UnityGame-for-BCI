@@ -79,7 +79,7 @@ namespace Neuralife.VirtualHand
         public string SourceCategory => _source == null ? "device" : _source.InputSource;
 
         [Header("Tracking")]
-        [Tooltip("How many consecutive missing frames before the hand is marked lost.")]
+        [Tooltip("In IndependentJointAngles mode, how many accepted frames a missing channel holds before fading to neutral.")]
         [Range(1, 30)]
         public int maxMissingFrames = 5;
 
@@ -196,6 +196,12 @@ namespace Neuralife.VirtualHand
         private readonly float[] _rightLastControls = new float[20];
         private readonly bool[] _leftChannelValidity = new bool[20];
         private readonly bool[] _rightChannelValidity = new bool[20];
+        private readonly int[] _leftChannelMissingFrames = new int[20];
+        private readonly int[] _rightChannelMissingFrames = new int[20];
+        private readonly float[] _leftChannelRecoveryOrigins = new float[20];
+        private readonly float[] _rightChannelRecoveryOrigins = new float[20];
+        private readonly bool[] _leftChannelRecoveryActive = new bool[20];
+        private readonly bool[] _rightChannelRecoveryActive = new bool[20];
         private bool _leftControlsValid, _rightControlsValid;
         private HandJointRetargetingMode _leftLastRetargetingMode;
         private HandJointRetargetingMode _rightLastRetargetingMode;
@@ -282,6 +288,7 @@ namespace Neuralife.VirtualHand
                     _rightControlsValid = false;
                     Array.Clear(_rightChannelValidity, 0, 20);
                 }
+                ResetChannelRecovery(side);
                 return false;
             }
 
@@ -304,13 +311,18 @@ namespace Neuralife.VirtualHand
             var last = side == SeatedHandSide.Left ? _leftLastControls : _rightLastControls;
             var lastMode = side == SeatedHandSide.Left
                 ? _leftLastRetargetingMode : _rightLastRetargetingMode;
+            if (!havePrevious || lastMode != retargetingMode)
+                ResetChannelRecovery(side);
             var fallback = havePrevious && lastMode == retargetingMode ? last : null;
             var channelValidity = side == SeatedHandSide.Left
                 ? _leftChannelValidity : _rightChannelValidity;
             Array.Clear(channelValidity, 0, channelValidity.Length);
             if (retargetingMode == HandJointRetargetingMode.IndependentJointAngles)
+            {
                 HandJointRetargeter.FillIndependentControlsWithValidity(
                     controls, poses, validity, fallback, channelValidity);
+                ApplyMissingChannelRecovery(side, controls, channelValidity);
+            }
             else
                 HandJointRetargeter.FillControls(controls, poses, validity, fallback);
             if (!TrySetCalibratedPose(side, controls, out _))
@@ -320,6 +332,7 @@ namespace Neuralife.VirtualHand
                 else
                     _rightPayloadValid = _rightControlsValid = false;
                 Array.Clear(channelValidity, 0, channelValidity.Length);
+                ResetChannelRecovery(side);
                 return false;
             }
 
@@ -335,6 +348,57 @@ namespace Neuralife.VirtualHand
                 _rightLastRetargetingMode = retargetingMode;
             }
             return true;
+        }
+
+        void ResetChannelRecovery(SeatedHandSide side)
+        {
+            var missing = side == SeatedHandSide.Left
+                ? _leftChannelMissingFrames : _rightChannelMissingFrames;
+            var origins = side == SeatedHandSide.Left
+                ? _leftChannelRecoveryOrigins : _rightChannelRecoveryOrigins;
+            var active = side == SeatedHandSide.Left
+                ? _leftChannelRecoveryActive : _rightChannelRecoveryActive;
+            Array.Clear(missing, 0, missing.Length);
+            Array.Clear(origins, 0, origins.Length);
+            Array.Clear(active, 0, active.Length);
+        }
+
+        void ApplyMissingChannelRecovery(SeatedHandSide side, float[] controls,
+                                         bool[] channelValidity)
+        {
+            var missing = side == SeatedHandSide.Left
+                ? _leftChannelMissingFrames : _rightChannelMissingFrames;
+            var origins = side == SeatedHandSide.Left
+                ? _leftChannelRecoveryOrigins : _rightChannelRecoveryOrigins;
+            var active = side == SeatedHandSide.Left
+                ? _leftChannelRecoveryActive : _rightChannelRecoveryActive;
+            int holdFrames = Mathf.Clamp(maxMissingFrames, 1, 30);
+
+            for (int channel = 0; channel < 20; channel++)
+            {
+                if (channelValidity[channel])
+                {
+                    missing[channel] = 0;
+                    active[channel] = false;
+                    continue;
+                }
+
+                if (!active[channel])
+                {
+                    origins[channel] = controls[channel];
+                    active[channel] = true;
+                    missing[channel] = 0;
+                }
+                if (missing[channel] < int.MaxValue)
+                    missing[channel]++;
+                if (missing[channel] <= holdFrames)
+                    continue;
+
+                float release = Mathf.Clamp01((missing[channel] - holdFrames) /
+                                              (float)holdFrames);
+                float neutral = channel % 4 == 3 ? 0.5f : 0f;
+                controls[channel] = Mathf.Lerp(origins[channel], neutral, release);
+            }
         }
 
         /// <summary>

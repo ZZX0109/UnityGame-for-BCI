@@ -346,7 +346,8 @@ namespace Neuralife.VirtualHand.Tests
         {
             var provider = new XRHandsPoseProvider
             {
-                retargetingMode = HandJointRetargetingMode.IndependentJointAngles
+                retargetingMode = HandJointRetargetingMode.IndependentJointAngles,
+                maxMissingFrames = 2
             };
             var leftPoses = StraightHandPoses();
             BendIndexPip(leftPoses, 45f);
@@ -379,6 +380,24 @@ namespace Neuralife.VirtualHand.Tests
             Assert.IsTrue(leftValidity[4]);
             Assert.IsTrue(leftValidity[7]);
 
+            Assert.IsTrue(provider.SubmitTypedJointPayload(SeatedHandSide.Left,
+                TypedFrom(leftPoses, partialValidity, "left-index-distal-missing-2")));
+            Assert.IsTrue(provider.TryGetRetargetedControls(SeatedHandSide.Left, heldControls));
+            Assert.That(heldControls[5], Is.EqualTo(leftControls[5]).Within(1e-6f),
+                "the configured hold window retains the last valid PIP value");
+
+            Assert.IsTrue(provider.SubmitTypedJointPayload(SeatedHandSide.Left,
+                TypedFrom(leftPoses, partialValidity, "left-index-distal-missing-3")));
+            Assert.IsTrue(provider.TryGetRetargetedControls(SeatedHandSide.Left, heldControls));
+            Assert.That(heldControls[5], Is.EqualTo(leftControls[5] * 0.5f).Within(0.01f),
+                "after the hold window, the missing PIP channel fades toward extension");
+
+            Assert.IsTrue(provider.SubmitTypedJointPayload(SeatedHandSide.Left,
+                TypedFrom(leftPoses, partialValidity, "left-index-distal-missing-4")));
+            Assert.IsTrue(provider.TryGetRetargetedControls(SeatedHandSide.Left, heldControls));
+            Assert.That(heldControls[5], Is.EqualTo(0f).Within(0.01f),
+                "the missing flexion channel reaches its neutral value after the release window");
+
             var rightPoses = StraightHandPoses();
             Assert.IsTrue(provider.SubmitTypedJointPayload(SeatedHandSide.Right,
                 TypedFrom(rightPoses, fullValidity, "right-full")));
@@ -387,6 +406,14 @@ namespace Neuralife.VirtualHand.Tests
                 rightValidity));
             Assert.IsTrue(rightValidity[5], "right validity must reflect its own complete frame");
             Assert.IsFalse(leftValidity[5], "accepting the right frame must not change left validity");
+
+            Assert.IsTrue(provider.SubmitTypedJointPayload(SeatedHandSide.Left,
+                TypedFrom(leftPoses, fullValidity, "left-index-restored")));
+            Assert.IsTrue(provider.TryGetRetargetedChannelValidity(SeatedHandSide.Left,
+                leftValidity));
+            Assert.IsTrue(leftValidity[5], "valid input must restore the left PIP channel immediately");
+            Assert.IsTrue(provider.TryGetRetargetedControls(SeatedHandSide.Left, heldControls));
+            Assert.That(heldControls[5], Is.EqualTo(leftControls[5]).Within(1e-6f));
         }
 
         [Test]
