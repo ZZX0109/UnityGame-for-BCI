@@ -14,11 +14,11 @@
     "h08_003": "accepted per CODEX-H12-005 spec"
   },
   "blackboard": {
-    "canonical_version": null,
-    "canonical_updated_at": null,
+    "canonical_version": 3279,
+    "canonical_updated_at": "2026-12-07T10:42:52+08:00",
     "canonical_sha256": "fb1ac20fed67272ab92f95b4e37f53a1348d23b96a7dbbc2b5f5eb3b8870de06",
     "view_version": 3279,
-    "view_manifest_sha256": "fb1ac20fed67272ab92f95b4e37f53a1348d23b96a7dbbc2b5f5eb3b8870de06",
+    "view_manifest_sha256": "311dd8402c41d5c9ba3f598421a5083eac3d5b5bb4fff7f9bbac78127d34a268",
     "view_actual_sha256": "311dd8402c41d5c9ba3f598421a5083eac3d5b5bb4fff7f9bbac78127d34a268",
     "task_state": "BLOCKED",
     "scheduler_status": "SAFE_STOP",
@@ -31,7 +31,8 @@
     "active_workspace_audit_board_version": 2139,
     "long_term_pool_audit_board_version": 2210,
     "public_file_ownership_sha256": "b67bce9925aa5c4953d801659b4c0e4669f6ae270f855ca809bcd7009c31ea5f",
-    "task_spec_sha256": "ff5bc9e0089c05b277f86e072434a268d3b21ed1d7250cfc3648778e70b4a082"
+    "task_spec_sha256": "ff5bc9e0089c05b277f86e072434a268d3b21ed1d7250cfc3648778e70b4a082",
+    "functional_task_mapping_sha256": "b886f7a0cde881ac7bbf2266c072762b8786c97b51ae21f33878a99a4301731a"
   },
   "scope": "one PlayMode regression in CODEX-H12-005-owned lab tests: two different hands/fingers contact distinct keyboard targets concurrently and both release; do not modify shared runtime, scenes, prefabs, H12-020 or H12-105",
   "baseline_assets": [
