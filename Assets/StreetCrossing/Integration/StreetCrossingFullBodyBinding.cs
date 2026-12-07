@@ -318,27 +318,15 @@ namespace StreetCrossing.Integration
                 UpperLimbHandsInstance.transform.localScale = Vector3.one;
             }
 
-            VirtualHandHost handHost = UpperLimbHandsInstance.GetComponent<VirtualHandHost>();
-            HandInputRouter router = handHost
-                ? (handHost.inputRouter ? handHost.inputRouter : handHost.GetComponent<HandInputRouter>())
-                : null;
-            if (!handHost || !router)
+            if (!BilateralUpperLimbRuntimeInstaller.TryInstall(
+                    BodyInstance, UpperLimbHandsInstance, UpperLimbHandsInstance.transform,
+                    out BilateralUpperLimbController controller, out string bindingError))
             {
-                LogUpperLimbConfigurationError(
-                    "The referenced FirstPersonHands prefab must contain its existing VirtualHandHost and HandInputRouter; no replacements were created.");
+                LogUpperLimbConfigurationError(bindingError);
                 return false;
             }
 
-            if (!UpperLimbController)
-                UpperLimbController = BodyInstance.GetComponent<BilateralUpperLimbController>();
-            if (!UpperLimbController)
-                UpperLimbController = BodyInstance.AddComponent<BilateralUpperLimbController>();
-
-            UpperLimbController.bodyController = Adapter.poseController;
-            UpperLimbController.handHost = handHost;
-            UpperLimbController.trackingOrigin = UpperLimbHandsInstance.transform;
-            UpperLimbController.bodySpace = Adapter.poseController.bodySpace
-                ? Adapter.poseController.bodySpace : BodyInstance.transform;
+            UpperLimbController = controller;
             // The clean full-body prefab has no frozen torso-collision landmarks.
             // Keep the controller's ROM/kinematic constraints active and leave its
             // optional metric torso proxy disabled until such landmarks are specified.
