@@ -58,6 +58,19 @@ namespace Neuralife.VirtualHand.Rehabilitation
 
         public string LastRefusal { get; private set; } = string.Empty;
 
+        /// <summary>r2 (review NO-RUNTIME-UI): live status screen wired by
+        /// the builder. OperatorTick rewrites its text every frame with the
+        /// phase, per-joint actual depths, refusal and provenance banner,
+        /// so the SAVED scene is operable and readable without test code.</summary>
+        [SerializeField] TextMesh statusScreen;
+
+        /// <summary>TextMesh the live operator status is written to.</summary>
+        public TextMesh StatusScreen
+        {
+            get => statusScreen;
+            set => statusScreen = value;
+        }
+
         static int ControlIndex(Finger finger, int joint)
         {
             // frozen 20-control contract: each finger owns four controls
@@ -222,6 +235,75 @@ namespace Neuralife.VirtualHand.Rehabilitation
             _scored = false;
             _targetName = string.Empty;
             LastRefusal = "none";
+        }
+
+        // ---- r2 (review NO-RUNTIME-UI): runtime operator path ----------
+
+        /// <summary>Arms + starts ONE operator trial from the running
+        /// scene (the runtime equivalent of SelectSideAndTarget followed
+        /// by a first honest sample). Same typed refusals as the test
+        /// entry points; the trial then advances itself via OperatorTick
+        /// in Update — no test code needed to operate the saved scene.</summary>
+        public bool OperatorSelect(HandSide side, Finger finger)
+        {
+            if (!SelectSideAndTarget(side, finger)) return false;
+            // an honest first sample: refuse immediately when the bone
+            // read is unavailable so the operator sees it live
+            if (!SampleActualBones(out _)) return false;
+            return true;
+        }
+
+        /// <summary>One runtime operator step: evaluates the armed trial
+        /// from the ACTUAL bone readback and refreshes the live status
+        /// screen. Called from Update every frame; idempotent when idle.</summary>
+        public void OperatorTick()
+        {
+            if (_phase != TrialPhase.Idle && !_scored)
+                Evaluate();
+            RefreshStatusScreen();
+        }
+
+        void Update() => OperatorTick();
+
+        /// <summary>Builds the live operator status: phase, side+target,
+        /// per-joint honest depth record, typed refusal and the provenance
+        /// banner labelling every number as virtual-hand software output.</summary>
+        public string BuildStatusText()
+        {
+            var sb = new System.Text.StringBuilder();
+            sb.Append("FingerExtensionReleaseLab\n");
+            if (_phase == TrialPhase.Idle)
+            {
+                sb.Append("no armed trial\nselect side + finger to begin");
+            }
+            else
+            {
+                sb.Append(_targetName).Append("  phase: ").Append(_phase)
+                    .Append(_scored ? "  SCORED" : "").Append('\n');
+                if (_phase == TrialPhase.Flexing || _phase == TrialPhase.Flexed)
+                {
+                    sb.Append("flex depth MCP/PIP/DIP deg: ");
+                    for (int j = 0; j < 3; j++)
+                        sb.Append(float.IsNegativeInfinity(_maxFlexed[j])
+                            ? "-" : _maxFlexed[j].ToString("0.#")).Append(' ');
+                    sb.Append('\n');
+                }
+                sb.Append("refusal: ").Append(LastRefusal).Append('\n');
+            }
+            sb.Append("MANUAL software - virtual-hand simulation\n")
+              .Append("no human movement is measured");
+            return sb.ToString();
+        }
+
+        void RefreshStatusScreen()
+        {
+            if (statusScreen != null &&
+                statusScreen.text != null)
+            {
+                string next = BuildStatusText();
+                if (statusScreen.text != next)
+                    statusScreen.text = next;
+            }
         }
     }
 }

@@ -70,6 +70,10 @@ namespace Neuralife.VirtualHand.Editor
             mesh.font = font;
             mesh.GetComponent<MeshRenderer>().sharedMaterial = font.material;
 
+            // r2 (review NO-RUNTIME-UI): the lab owns the live status text —
+            // OperatorTick rewrites it every frame in the running scene
+            lab.StatusScreen = mesh;
+
             // capture camera
             var cameraGo = new GameObject("Main Camera");
             cameraGo.tag = "MainCamera";

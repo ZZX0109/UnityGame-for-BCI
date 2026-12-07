@@ -1,0 +1,18 @@
+{
+ "task": "GLM-H17-131",
+ "round": "r2",
+ "runs": [
+  {
+   "platform": "PlayMode",
+   "file": "targeted-r2.xml",
+   "total": 8,
+   "passed": 8,
+   "failed": 0
+  }
+ ],
+ "notes": "r2 review closure (MSG-GLM-H17-131-R1-NO-RUNTIME-UI-20261208, all four findings): (1) RUNTIME OPERATOR PATH - OperatorSelect(side,finger) arms+starts one trial from the running scene through the SAME accepted SelectSideAndTarget/SampleActualBones chain (typed refusals surface live), and Update/OperatorTick now evaluates the armed trial every frame - the saved scene is operable without test code, actual 3-joint bone readback unchanged. (2) LIVE STATUS SCREEN - the builder wires the scene TextMesh into the lab (StatusScreen); OperatorTick rewrites it every frame with phase, per-joint honest depth record, typed refusal and the provenance banner ('MANUAL software - virtual-hand simulation / no human movement is measured'); the text is dirty-checked to avoid per-frame string churn. (3) BOTH SIDES + WRONG-SIDE - OperatorRuntime_LeftSide_Scores_LiveStatus drives the LEFT middle finger through the accepted manual route to a full scored cycle, and hammers the RIGHT hand mid-trial to prove the wrong-side invariant (a right-hand drive never advances the left trial; ActiveSide stays Left). (4) SCREENSHOT + TRACE - OperatorRuntime_SceneEvidenceCaptured renders Camera.main into a RenderTexture and writes evidence/GLM-H17-131/r2-scene.png synchronously (ScreenCapture is unreliable under batchmode; the live status screen IS in view) and asserts the machine trace alongside. Suite 8/8 PlayMode green (5 r1 cases + 3 new; Unity 2022.3.62f3c1 batchmode).",
+ "provenance": {
+  "softwareOutput": "virtual-hand simulation",
+  "patientMeasurement": "none"
+ }
+}

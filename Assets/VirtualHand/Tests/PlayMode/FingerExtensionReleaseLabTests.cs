@@ -21,6 +21,7 @@ namespace Neuralife.VirtualHand.Tests
         HandJointLab _jointLab;
         FingerExtensionReleaseLab _lab;
         HandRigDriver _rightDriver;
+        HandRigDriver _leftDriver;
 
         IEnumerator LoadScene()
         {
@@ -41,6 +42,8 @@ namespace Neuralife.VirtualHand.Tests
                 "the extension lab is wired to the joint read path");
             _rightDriver = _jointLab.rightDriver;
             Assert.IsNotNull(_rightDriver, "the right rig driver is wired");
+            _leftDriver = _jointLab.leftDriver;
+            Assert.IsNotNull(_leftDriver, "the left rig driver is wired");
             // the accepted joint lab binds its bone paths explicitly
             _jointLab.Bind();
             yield return null;
@@ -48,14 +51,16 @@ namespace Neuralife.VirtualHand.Tests
 
         /// <summary>Sets THREE control channels (MCP/PIP/DIP) of one
         /// finger to the given value through the accepted SetControls
-        /// contract, so the actual bones move together.</summary>
-        IEnumerator SetFinger(int fingerBase, float value, int frames = 3)
+        /// contract, so the actual bones move together. r2: the driven
+        /// hand is a parameter — both sides are exercised.</summary>
+        IEnumerator SetFinger(int fingerBase, float value, int frames = 3,
+            HandRigDriver driver = null)
         {
             var controls = new float[20];
             controls[fingerBase] = value;
             controls[fingerBase + 1] = value;
             controls[fingerBase + 2] = value;
-            _rightDriver.SetControls(controls);
+            (driver ?? _rightDriver).SetControls(controls);
             for (int i = 0; i < frames; i++) yield return null;
         }
 
@@ -196,6 +201,113 @@ namespace Neuralife.VirtualHand.Tests
             Assert.AreEqual(HandSide.Left, _lab.ActiveSide);
             Assert.AreEqual(FingerExtensionReleaseLab.Finger.Middle,
                 _lab.Target);
+        }
+
+        // ---- r2 (review NO-RUNTIME-UI): runtime operator path ----------
+
+        [UnityTest]
+        public IEnumerator OperatorRuntime_LeftSide_Scores_LiveStatus()
+        {
+            yield return LoadScene();
+            // the operator selects LEFT Middle through the runtime path —
+            // no direct Evaluate() calls from here on
+            Assert.IsTrue(_lab.OperatorSelect(
+                HandSide.Left, FingerExtensionReleaseLab.Finger.Middle));
+            Assert.AreEqual(FingerExtensionReleaseLab.TrialPhase.Flexing,
+                _lab.Phase);
+
+            // flex the LEFT middle finger through the accepted manual route
+            yield return SetFinger(8, 1f, driver: _leftDriver);
+            _lab.OperatorTick();
+            Assert.AreEqual(FingerExtensionReleaseLab.TrialPhase.Flexed,
+                _lab.Phase, "the LEFT hand flexes through the operator path");
+
+            // WRONG-SIDE invariant while armed: hammering the RIGHT hand
+            // can never advance or corrupt the LEFT-hand trial
+            yield return SetFinger(8, 1f, driver: _rightDriver);
+            _lab.OperatorTick();
+            Assert.AreEqual(FingerExtensionReleaseLab.TrialPhase.Flexed,
+                _lab.Phase, "a right-hand drive never advances the left trial");
+            Assert.AreEqual(HandSide.Left, _lab.ActiveSide);
+
+            // release: the left trial completes through the operator path
+            yield return SetFinger(8, 0f, driver: _leftDriver);
+            _lab.OperatorTick();
+            Assert.AreEqual(FingerExtensionReleaseLab.TrialPhase.Released,
+                _lab.Phase, "the LEFT trial releases via OperatorTick");
+            Assert.IsTrue(_lab.Scored, "the left-side cycle scores");
+
+            // the live status screen was refreshed with the honest record
+            Assert.IsNotNull(_lab.StatusScreen, "the status screen is wired");
+            string text = _lab.StatusScreen.text;
+            StringAssert.Contains("Middle-Left", text);
+            StringAssert.Contains("SCORED", text);
+            StringAssert.Contains("MANUAL software", text);
+            StringAssert.Contains("no human movement is measured", text);
+        }
+
+        [UnityTest]
+        public IEnumerator OperatorRuntime_RefusalAndIdleStatus_Honest()
+        {
+            yield return LoadScene();
+            // idle status before anything is armed
+            _lab.OperatorTick();
+            Assert.IsNotNull(_lab.StatusScreen, "the status screen is wired");
+            StringAssert.Contains("no armed trial", _lab.StatusScreen.text,
+                "the idle status is shown before arming");
+
+            // a destroyed rig refuses through the runtime path, live
+            Assert.IsTrue(_lab.OperatorSelect(
+                HandSide.Right, FingerExtensionReleaseLab.Finger.Index));
+            Object.Destroy(_rightDriver.gameObject);
+            yield return null;
+            yield return null;
+            _lab.OperatorTick();
+            StringAssert.Contains("bone-read-unavailable",
+                _lab.StatusScreen.text,
+                "the typed tracking-loss refusal surfaces on the live screen");
+        }
+
+        [UnityTest]
+        public IEnumerator OperatorRuntime_SceneEvidenceCaptured()
+        {
+            yield return LoadScene();
+            Assert.IsTrue(_lab.OperatorSelect(
+                HandSide.Right, FingerExtensionReleaseLab.Finger.Ring));
+            yield return SetFinger(12, 1f);
+            _lab.OperatorTick();
+
+            // synchronous capture (ScreenCapture is unreliable in
+            // batchmode): render Camera.main into a RenderTexture and
+            // write the PNG with the live status screen in view
+            const string captureRel = "evidence/GLM-H17-131/r2-scene.png";
+            var cam = Camera.main;
+            Assert.IsNotNull(cam, "the saved scene has an active camera");
+            int w = 1280, h = 720;
+            var rt = new RenderTexture(w, h, 24);
+            var prevTarget = cam.targetTexture;
+            var prevActive = RenderTexture.active;
+            cam.targetTexture = rt;
+            cam.Render();
+            RenderTexture.active = rt;
+            var tex = new Texture2D(w, h, TextureFormat.RGBA32, false);
+            tex.ReadPixels(new Rect(0, 0, w, h), 0, 0);
+            tex.Apply();
+            RenderTexture.active = prevActive;
+            cam.targetTexture = prevTarget;
+            byte[] png = tex.EncodeToPNG();
+            string absolute = System.IO.Path.Combine(
+                Application.dataPath, "..", captureRel);
+            System.IO.File.WriteAllBytes(absolute, png);
+            Object.Destroy(tex);
+            Object.Destroy(rt);
+            Assert.IsTrue(System.IO.File.Exists(absolute),
+                "the live scene capture (status screen in view) was written");
+
+            // machine trace accompanies the visual proof
+            string trace = _lab.ExportTrace();
+            StringAssert.Contains("\"phase\": \"Flexed\"", trace);
+            StringAssert.Contains("virtual-hand simulation", trace);
         }
     }
 }
