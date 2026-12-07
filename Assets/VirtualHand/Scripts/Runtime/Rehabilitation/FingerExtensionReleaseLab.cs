@@ -337,10 +337,10 @@ namespace Neuralife.VirtualHand.Rehabilitation
         /// flex / release DRIVE for the selected finger, through the SAME
         /// accepted manual HandJointLab.SetControl route every other
         /// consumer uses (no direct Transform writes, no second writer).
-        /// While held, the finger's three controls ramp towards full
-        /// flexion; released, they return to the baseline pose. The trial's
-        /// Evaluate() then reads the ACTUAL bones like it always does —
-        /// the drive only moves the manual controls, never the score.</summary>
+        /// The control write is a STEP (0↔1 on the key transition) — any
+        /// smoothing is the driver's own concern; the trial's Evaluate()
+        /// reads the ACTUAL bones either way, so the score follows the
+        /// real motion, never the key state.</summary>
         public void OperatorDrive(bool held)
         {
             if (jointLab == null || _phase == TrialPhase.Idle)

@@ -328,10 +328,18 @@ namespace Neuralife.VirtualHand.Tests
             yield return SetFinger(12, 1f);
             _lab.OperatorTick();
 
+            // r5 (review hour0516): the evidence must show the COMPLETE
+            // cycle, not only the Flexed midpoint — release the finger
+            // back and let OperatorTick score it before capturing, so the
+            // screen reads Released + scored (the operator's full result).
+            yield return SetFinger(12, 0f);
+            _lab.OperatorTick();
+            Assert.IsTrue(_lab.Scored, "the full cycle scored before capture");
+
             // synchronous capture (ScreenCapture is unreliable in
             // batchmode): render Camera.main into a RenderTexture and
             // write the PNG with the live status screen in view
-            const string captureRel = "evidence/GLM-H17-131/r2-scene.png";
+            const string captureRel = "evidence/GLM-H17-131/r5-scene.png";
             var cam = Camera.main;
             Assert.IsNotNull(cam, "the saved scene has an active camera");
             int w = 1280, h = 720;
@@ -355,9 +363,10 @@ namespace Neuralife.VirtualHand.Tests
             Assert.IsTrue(System.IO.File.Exists(absolute),
                 "the live scene capture (status screen in view) was written");
 
-            // machine trace accompanies the visual proof
+            // machine trace accompanies the visual proof: the COMPLETE
+            // flex-release cycle, scored
             string trace = _lab.ExportTrace();
-            StringAssert.Contains("\"phase\": \"Flexed\"", trace);
+            StringAssert.Contains("\"scored\": true", trace);
             StringAssert.Contains("virtual-hand simulation", trace);
         }
     }

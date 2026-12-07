@@ -1,0 +1,56 @@
+{
+  "task": "GLM-H17-131",
+  "round": "r5",
+  "suite": "FingerExtensionReleaseLabTests (PlayMode)",
+  "total": 9,
+  "passed": 9,
+  "failed": 0,
+  "cases": [
+    {
+      "name": "InitiallyExtended_NeverScores",
+      "result": "Passed",
+      "duration": 0.311057
+    },
+    {
+      "name": "InvalidInputs_AndSideSwitch",
+      "result": "Passed",
+      "duration": 0.152381
+    },
+    {
+      "name": "OneJointOnly_NeverScores",
+      "result": "Passed",
+      "duration": 0.147343
+    },
+    {
+      "name": "OperatorInputHandler_DrivesFullLeftCycle",
+      "result": "Passed",
+      "duration": 0.149263
+    },
+    {
+      "name": "OperatorInputHandler_SelectsTogglesResets",
+      "result": "Passed",
+      "duration": 0.142828
+    },
+    {
+      "name": "OperatorRuntime_RefusalAndIdleStatus_Honest",
+      "result": "Passed",
+      "duration": 0.141093
+    },
+    {
+      "name": "OperatorRuntime_SceneEvidenceCaptured",
+      "result": "Passed",
+      "duration": 0.182629
+    },
+    {
+      "name": "TrackingLoss_RefusesHonestly",
+      "result": "Passed",
+      "duration": 0.14657
+    },
+    {
+      "name": "UnseenFinger_FlexThenRelease_Scores",
+      "result": "Passed",
+      "duration": 0.148026
+    }
+  ],
+  "note": "generated from the actual NUnit XML test run; evidence shows the COMPLETE flex-release cycle (Released + scored)"
+}
