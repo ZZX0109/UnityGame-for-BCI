@@ -1,0 +1,4 @@
+HandSynergy functional trajectory lab r4 (targets only; follow scored against the REAL Elena wrist bone read; software simulation only)
+non-preset posture deltas: left 12.0 deg, right 5.0 deg
+scoring trace: right hold=0s evals=1 refusal=out-of-band; left hold=0s evals=1 refusal=out-of-band
+capture: live scene through camera.Render -> RT

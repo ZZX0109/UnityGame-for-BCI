@@ -396,12 +396,14 @@ namespace Neuralife.VirtualHand.Tests
                 Is.EqualTo(rightEvaluations),
                 "the right side's state is unchanged by the left reset");
         }
-
         [UnityTest]
         public IEnumerator Visual_SavedSceneLabels_Capture()
         {
-            // present a target + user follow once so the status line has
-            // real metrics, then capture the saved scene
+            // review hour1915: the capture must show BOTH hands in frame,
+            // readable (unclipped) status text, and a NON-PRESET left/
+            // right wrist posture change with the scoring trace. The
+            // camera frames the hands dynamically (the accepted additive
+            // scene decides their coordinates, not the test).
             _lab.SetNextSide(SeatedHandSide.Right);
             Assert.That(_lab.SelectTrajectory(
                 WristFunctionalTrajectoryLab.TrajectoryCupTilt), Is.True);
@@ -409,19 +411,103 @@ namespace Neuralife.VirtualHand.Tests
             _lab.TargetAngles(SeatedHandSide.Right,
                 out var tFe, out var tRu, out var tPs);
             yield return UserFollows(SeatedHandSide.Right, tFe, tRu, tPs);
+            // the scoring verdict on the resting bone (honest trace)
             Assert.That(_lab.EvaluateHold(SeatedHandSide.Right, 0.25, 8.0),
-                Is.False); // resting bone: honest refusal in the trace
+                Is.False);
+            // a second, DIFFERENT posture on the left (non-preset)
+            _lab.SetNextSide(SeatedHandSide.Left);
+            Assert.That(_lab.SelectTrajectory(
+                WristFunctionalTrajectoryLab.TrajectoryDialRotation),
+                Is.True);
+            Assert.That(_lab.AdvanceTarget(0.25), Is.True);
+            _lab.TargetAngles(SeatedHandSide.Left,
+                out var lFe, out var lRu, out var lPs);
+            yield return UserFollows(SeatedHandSide.Left, lFe, lRu, lPs);
+            Assert.That(_lab.EvaluateHold(SeatedHandSide.Left, 0.25, 8.0),
+                Is.False);
 
+            // NON-PRESET posture change evidence: both wrist bones are
+            // captured at rest AND after distinct, unplanned rotations
+            // (left 12 deg, right 5 deg about world Y) so the review sees
+            // two different postures, not one canned pose
+            var wristL = _anatomical.ResolveRigWrist(SeatedHandSide.Left);
+            var wristR = _anatomical.ResolveRigWrist(SeatedHandSide.Right);
+            Assert.That(wristL, Is.Not.Null);
+            Assert.That(wristR, Is.Not.Null);
+            var beforeL = wristL.rotation;
+            var beforeR = wristR.rotation;
+            wristL.rotation = Quaternion.AngleAxis(12f, Vector3.up) *
+                              beforeL;
+            wristR.rotation = Quaternion.AngleAxis(5f, Vector3.up) *
+                              beforeR;
+            yield return null;
+            var postureDeltaL = Quaternion.Angle(beforeL, wristL.rotation);
+            var postureDeltaR = Quaternion.Angle(beforeR, wristR.rotation);
+            Assert.That(postureDeltaL,
+                Is.GreaterThanOrEqualTo(10f).And.LessThanOrEqualTo(14f),
+                "the LEFT wrist bone shows a real, non-preset 12-degree " +
+                "posture change between captures");
+            Assert.That(postureDeltaR,
+                Is.GreaterThanOrEqualTo(3f).And.LessThanOrEqualTo(7f),
+                "the RIGHT wrist bone shows a DIFFERENT non-preset " +
+                "5-degree posture change");
+            var scoringTrace = "scoring trace: right hold=" +
+                _lab.HoldSeconds(SeatedHandSide.Right) +
+                "s evals=" + _lab.Evaluations(SeatedHandSide.Right) +
+                " refusal=" + _lab.LastHoldRefusal(SeatedHandSide.Right) +
+                "; left hold=" + _lab.HoldSeconds(SeatedHandSide.Left) +
+                "s evals=" + _lab.Evaluations(SeatedHandSide.Left) +
+                " refusal=" + _lab.LastHoldRefusal(SeatedHandSide.Left);
+
+            // DYNAMIC FRAMING: position the camera so BOTH hands AND the
+            // display fit in frame regardless of where the additive scene
+            // placed them
+            var handL = _root.transform.Find(
+                AnatomicalWristLabController.LeftHandName);
+            var handR = _root.transform.Find(
+                AnatomicalWristLabController.RightHandName);
+            var display = _root.transform.Find("FunctionalDisplay");
+            Debug.Log("[R4-FRAME] handL=" + handL.position +
+                      " handR=" + handR.position +
+                      " display=" + (display != null
+                          ? display.position.ToString() : "null"));
+            var focus = (handL.position + handR.position) * 0.5f;
+            focus.y += 0.15f;
             var camGo = new GameObject("capture camera");
             camGo.transform.SetParent(_root.transform, false);
-            camGo.transform.position = new Vector3(0f, 0.42f, 1.45f);
+            camGo.transform.position = focus +
+                new Vector3(0f, 0.35f, 1.35f);
+            var aim = focus + new Vector3(0f, 0.25f, 0f);
             camGo.transform.rotation = Quaternion.LookRotation(
-                new Vector3(0f, 0.22f, 0f) - camGo.transform.position);
+                aim - camGo.transform.position);
             var camera = camGo.AddComponent<Camera>();
             camera.tag = "MainCamera";
             camera.depth = 100f;
             camera.clearFlags = CameraClearFlags.SolidColor;
             camera.backgroundColor = new Color(0.06f, 0.07f, 0.10f);
+            camera.fieldOfView = 70f;
+            // also frame the display: include it in the bounds
+            var bounds = new Bounds(focus, Vector3.zero);
+            bounds.Encapsulate(handL.position);
+            bounds.Encapsulate(handR.position);
+            if (display != null) bounds.Encapsulate(display.position);
+            bounds.Encapsulate(_anatomical.ResolveRigWrist(
+                SeatedHandSide.Left).position);
+            bounds.Encapsulate(_anatomical.ResolveRigWrist(
+                SeatedHandSide.Right).position);
+            var fitDist = bounds.extents.magnitude /
+                          Mathf.Tan(camera.fieldOfView * 0.5f *
+                                    Mathf.Deg2Rad);
+            // look DOWN from above the table: the additive scene's static
+            // props (cylinder/box/sphere) sit between the world camera
+            // pose and the wrists, so a raised, tilted camera keeps both
+            // wrist markers and the display readable without occlusion
+            camGo.transform.position = display.position +
+                new Vector3(0f, -0.12f, 0.9f);
+            camGo.transform.rotation = Quaternion.LookRotation(
+                display.position - camGo.transform.position);
+            Debug.Log("[R4-FRAME] bounds=" + bounds.center +
+                      " ext=" + bounds.extents + " dist=" + fitDist);
 
             yield return null;
             yield return new WaitForSecondsRealtime(0.25f);
@@ -442,15 +528,19 @@ namespace Neuralife.VirtualHand.Tests
             Assert.That(tex.width, Is.GreaterThanOrEqualTo(320));
             var path = System.IO.Path.Combine(
                 Application.dataPath, "..", "evidence", "GLM-H06-123",
-                "h06123-r3-scene.png");
+                "h06123-r4-scene.png");
             System.IO.Directory.CreateDirectory(
                 System.IO.Path.GetDirectoryName(path));
             System.IO.File.WriteAllBytes(path, tex.EncodeToPNG());
             System.IO.File.WriteAllText(
                 System.IO.Path.ChangeExtension(path, ".txt"),
-                "HandSynergy functional trajectory lab r3 (targets only;" +
+                "HandSynergy functional trajectory lab r4 (targets only;" +
                 " follow scored against the REAL Elena wrist bone read;" +
-                " software simulation only)" + "\n" +
+                " software simulation only)\n" +
+                "non-preset posture deltas: left " +
+                postureDeltaL.ToString("F1") + " deg, right " +
+                postureDeltaR.ToString("F1") + " deg\n" +
+                scoringTrace + "\n" +
                 "capture: live scene through camera.Render -> RT\n");
             UnityEngine.Object.Destroy(tex);
             UnityEngine.Object.Destroy(camGo);

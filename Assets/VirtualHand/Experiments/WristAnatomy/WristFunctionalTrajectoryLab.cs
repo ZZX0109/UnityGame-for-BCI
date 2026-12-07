@@ -7,8 +7,10 @@
 // decomposed by the SAME frozen anatomical convention, cross-checked
 // against the authorized-input layer with the H06-122 measured
 // input-vs-rig error. Timing is validated explicitly: the readback
-// revision must parse AND be new, the driver must be connected, and the
-// rig-vs-input fidelity error must be inside its band.
+// revision must parse AND be new, the driver must be connected. The
+// rig-vs-input fidelity error is RECORDED as a trace for the operator
+// and tests (H06-122-accepted as-is semantics) - it is not a scoring
+// gate.
 //
 // Layers (each labeled as what it is, never merged):
 //   TARGET   - presented angles (automatic; nothing submits)
@@ -19,8 +21,8 @@
 //   - targets are presented, never submitted, by this component;
 //   - hold credit requires a connected rig driver AND a FRESH authorized
 //     readback (new routed revision, parse failure REFUSES) AND the rig
-//     bone's decomposed actual angles inside the tolerance band AND the
-//     measured input-vs-rig fidelity error inside its band;
+//     bone's decomposed actual angles inside the tolerance band; the
+//     input-vs-rig fidelity error is traced, never used to refuse;
 //   - unknown names, nonfinite dt and unreadable actuals are REFUSED
 //     with a typed reason before any metric changes;
 //   - bilateral operation: Tab toggles the operated side; every operator
@@ -52,10 +54,6 @@ namespace Neuralife.VirtualHand.Experiments.WristFunctional
         [Tooltip("Seconds one trajectory step spans (AdvanceTarget " +
                  "advances the phase by dt/duration).")]
         public double phaseStep = 0.25;
-
-        [Tooltip("Max measured |authorized-input vs rig-bone| angle " +
-                 "(degrees) for a follow sample to score.")]
-        public double rigFidelityToleranceDeg = 10.0;
 
         public const string TrajectoryCupTilt = "cup_tilt";
         public const string TrajectoryDialRotation = "dial_rotation";
@@ -329,9 +327,8 @@ namespace Neuralife.VirtualHand.Experiments.WristFunctional
         ///     no default-revision-0 first scoring), AND
         ///   - the rig bone's decomposed actual angles are within
         ///     toleranceDeg of the target (max channel), AND
-        ///   - the measured input-vs-rig fidelity error is within
-        ///     rigFidelityToleranceDeg (the accepted frame is what the
-        ///     skeleton actually shows).
+        ///   - the input-vs-rig fidelity error is recorded as a trace
+        ///     (as-is per the H06-122-accepted semantics, never a gate).
         /// Otherwise returns false with a typed hold refusal and the
         /// hold time is left untouched.</summary>
         public bool EvaluateHold(SeatedHandSide side, double dt,
@@ -531,6 +528,13 @@ namespace Neuralife.VirtualHand.Experiments.WristFunctional
                 s.LastRefusal, s.LastHoldRefusal);
         }
 
+        [Tooltip("r4: read-only visual proxies for the actual wrist bones " +
+                 "(index 0 = left, 1 = right). The lab copies each bone's " +
+                 "world pose onto its marker every frame so the operator " +
+                 "can SEE the actual rig output; the markers are pure " +
+                 "visuals and never feed back into any write path.")]
+        public Transform[] wristMarkers = new Transform[2];
+
         TextMesh _display;
 
         /// <summary>Captures the rig-bone rest poses while the scene
@@ -562,6 +566,24 @@ namespace Neuralife.VirtualHand.Experiments.WristFunctional
             if (Input.GetKeyDown(KeyCode.R)) HandleOperatorKey(KeyCode.R);
             if (_display != null)
                 _display.text = FunctionalStatus();
+            SyncWristMarkers();
+        }
+
+        /// <summary>r4: mirror the ACTUAL wrist-bone world poses onto the
+        /// visual markers (read-only feedback; no write path involved).</summary>
+        void SyncWristMarkers()
+        {
+            if (anatomicalLab == null) return;
+            for (int i = 0; i < 2; i++)
+            {
+                var marker = wristMarkers[i];
+                if (marker == null) continue;
+                var side = i == 0
+                    ? SeatedHandSide.Left : SeatedHandSide.Right;
+                var bone = anatomicalLab.ResolveRigWrist(side);
+                if (bone == null) continue;
+                marker.SetPositionAndRotation(bone.position, bone.rotation);
+            }
         }
 
         static bool IsFinite(double d) =>

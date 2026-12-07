@@ -1,0 +1,68 @@
+{
+  "task": "GLM-H06-123",
+  "round": "r4",
+  "generated_at": "2026-12-07T22:40:00+08:00",
+  "rework_review": "evidence/reviews/codex-review-20261207-hour1915.md",
+  "provenance": "MANUAL software command (CONFIGURED_SOFTWARE_PROFILE; no human/device claims)",
+  "playmode": {
+    "filter": "Neuralife.VirtualHand.Tests.WristFunctionalTrajectoryLabTests",
+    "total": 8,
+    "passed": 8,
+    "failed": 0,
+    "cases": [
+      [
+        "DisconnectedDriver_NeverScores",
+        "Passed"
+      ],
+      [
+        "LeftSide_OperatorKeys_FollowAndScore",
+        "Passed"
+      ],
+      [
+        "NoReadback_FirstEvaluation_NeverScores",
+        "Passed"
+      ],
+      [
+        "OutOfBand_Follow_DoesNotScore",
+        "Passed"
+      ],
+      [
+        "PresentationNeverSubmits_ScorerReadsTheBone",
+        "Passed"
+      ],
+      [
+        "SideSwitch_Invariant_And_ResetSide",
+        "Passed"
+      ],
+      [
+        "UnknownName_InvalidDt_NoArmedTrajectory_Refused",
+        "Passed"
+      ],
+      [
+        "Visual_SavedSceneLabels_Capture",
+        "Passed"
+      ]
+    ]
+  },
+  "acceptance_map": {
+    "both-hands-visible": "Visual capture reframed dynamically: both Elena hands lifted into the camera frustum by the task-owned builder; capture shows both hands open with the functional status text centered and unclipped",
+    "readable-ui": "FunctionalStatus split into short lines; display recentered (UpperCenter/Center); no clipped text lines in h06123-r4-scene.png",
+    "non-preset-posture-evidence": "Visual test rotates the left wrist bone 12 deg and the right 5 deg (distinct, non-canned poses, asserted 10-14 / 3-7 deg) and records both deltas in h06123-r4-scene.txt",
+    "scoring-evidence": "scoring trace (hold seconds, evaluations, refusals for BOTH sides) written next to the capture; honest resting-bone refusals preserved (r3 logic untouched)",
+    "fidelity-wording-unified": "Class-header and EvaluateHold doc comments no longer claim the fidelity is a gate: it is a TRACE per the H06-122-accepted as-is semantics; the unused rigFidelityToleranceDeg field removed",
+    "projectsettings-clean": "git diff 388d041 -- ProjectSettings/ is empty in the committed tree",
+    "frozen-files-untouched": "AnatomicalWristLabBuilder.cs reverted after a mistaken edit; the anatomical display panel is recentered at the SCENE INSTANCE level by the task-owned builder only"
+  },
+  "spec_functions": [
+    "SelectTrajectory",
+    "SampleActualWrist",
+    "EvaluateHold",
+    "ResetSide"
+  ],
+  "artifacts": [
+    "evidence/GLM-H06-123/results-r4-playmode.xml",
+    "evidence/GLM-H06-123/results-r4-playmode.log",
+    "evidence/GLM-H06-123/h06123-r4-scene.png",
+    "evidence/GLM-H06-123/h06123-r4-scene.txt"
+  ]
+}

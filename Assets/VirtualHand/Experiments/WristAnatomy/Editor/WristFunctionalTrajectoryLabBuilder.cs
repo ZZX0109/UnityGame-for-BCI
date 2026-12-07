@@ -50,12 +50,13 @@ namespace Neuralife.VirtualHand.Experiments.WristFunctional.Editor
             {
                 display = new GameObject("FunctionalDisplay").transform;
                 display.SetParent(root.transform, false);
-                display.localPosition = new Vector3(-0.12f, 0.62f, 0f);
+                display.localPosition = new Vector3(0f, 0.75f, 0f);
                 display.rotation = Quaternion.Euler(0f, 180f, 0f);
                 var mesh = display.gameObject.AddComponent<TextMesh>();
                 mesh.fontSize = 48;
                 mesh.characterSize = 0.0045f;
-                mesh.anchor = TextAnchor.UpperLeft;
+                mesh.anchor = TextAnchor.UpperCenter;
+                mesh.alignment = TextAlignment.Center;
                 mesh.color = new Color(0.7f, 0.95f, 1f);
                 Font font = Resources.GetBuiltinResource<Font>(
                     "LegacyRuntime.ttf");
@@ -110,11 +111,44 @@ namespace Neuralife.VirtualHand.Experiments.WristFunctional.Editor
                                  ?? rightHandGo.gameObject.AddComponent<
                                      HandRigDriver>();
 
+            // r4 (review hour1915): re-center the anatomical display
+            // panel at the SCENE INSTANCE level (the accepted builder
+            // source file is frozen; this only moves the object here so
+            // both status panels read centered and unclipped).
+            var anatDisplay = root.transform.Find(
+                AnatomicalWristLabController.DisplayRootName);
+            if (anatDisplay != null)
+                anatDisplay.localPosition = new Vector3(0f, 0.32f, 0f);
+
+            // r4 (review hour1915): lift both hands ABOVE the additive
+            // scene's table props so both wrists are visible in the saved
+            // scene's capture framing; the anatomical controller reads
+            // the bones through their Transforms, which move with them.
+            var handL = root.transform.Find(
+                AnatomicalWristLabController.LeftHandName);
+            var handR = root.transform.Find(
+                AnatomicalWristLabController.RightHandName);
+            if (handL != null)
+                handL.position = new Vector3(-0.16f, 0.38f, 0.35f);
+            if (handR != null)
+                handR.position = new Vector3(0.16f, 0.38f, 0.35f);
+
             lab.rigWristActual = new Transform[2];
             lab.rigWristActual[0] = EnsureWrist(pairGo, "LeftWristPoint",
                 AnatomicalWristLabController.LeftHandName, pair);
             lab.rigWristActual[1] = EnsureWrist(pairGo, "RightWristPoint",
                 AnatomicalWristLabController.RightHandName, pair);
+
+            // r4 (review hour1915): visible wrist markers near the scene
+            // center so the operator can SEE the actual wrist output —
+            // read-only mirrors of the Elena wrist bones.
+            lab.wristMarkers = new Transform[2];
+            lab.wristMarkers[0] = EnsureMarker(root, "WristMarker_L",
+                new Vector3(-0.16f, 0.06f, 0.35f),
+                new Color(0.2f, 0.75f, 1f));
+            lab.wristMarkers[1] = EnsureMarker(root, "WristMarker_R",
+                new Vector3(0.16f, 0.06f, 0.35f),
+                new Color(1f, 0.6f, 0.2f));
         }
 
         static Transform EnsureWrist(Transform pairGo, string pointName,
@@ -152,6 +186,26 @@ namespace Neuralife.VirtualHand.Experiments.WristFunctional.Editor
             else
                 pair.rightWrist = fpw;
             return point;
+        }
+
+        static Transform EnsureMarker(GameObject root, string name,
+            Vector3 localPos, Color color)
+        {
+            var marker = root.transform.Find(name);
+            if (marker == null)
+            {
+                marker = GameObject.CreatePrimitive(
+                    PrimitiveType.Sphere).transform;
+                marker.name = name;
+                marker.SetParent(root.transform, false);
+                marker.localPosition = localPos;
+                marker.localScale = new Vector3(0.045f, 0.045f, 0.045f);
+                var r = marker.GetComponent<MeshRenderer>();
+                r.sharedMaterial = new Material(Shader.Find(
+                    "Standard"));
+                r.sharedMaterial.color = color;
+            }
+            return marker;
         }
 
         /// <summary>Saves the lab scene asset. r3 (review hour1745): the
