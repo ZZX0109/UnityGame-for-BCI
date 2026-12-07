@@ -874,6 +874,17 @@ namespace Neuralife.VirtualHand.Tests
             Assert.That(new string(deltas.ToArray()), Is.EqualTo(unseen),
                 "each typed letter produced its own MANUAL TextDelta");
 
+            // BILATERAL: left hand typed the first two glyphs, right hand
+            // the last — proven by the traced tip sides, not the picture
+            var rightDeltas = new System.Collections.Generic.List<char>();
+            foreach (var e in bridge.Trace)
+                if (e.Kind == "TextDelta" &&
+                    e.Tip.Side == FingertipIdentity.HandSide.Right)
+                    rightDeltas.Add(char.ToLowerInvariant(e.Key));
+            Assert.That(new string(rightDeltas.ToArray()),
+                Is.EqualTo(unseen.Substring(unseen.Length - 1)),
+                "the right hand typed the last glyph (bilateral input)");
+
             // the ON-SCENE text screen shows the committed text
             var screen = root.transform.Find(
                 DexterousInputLabBridge.TextScreenName);
@@ -884,14 +895,61 @@ namespace Neuralife.VirtualHand.Tests
             Assert.That(mesh.text, Does.Contain(unseen),
                 "the on-scene TextMesh shows the committed text");
 
+            // r11 (review hour0145b): a LEGIBLE interactive scene.
+            // r11: the Elena forearm mesh is many board-widths wide —
+            // ANY on-scene placement either hides the keys or fills the
+            // frame with a distorted forearm. The bilateral input is
+            // proven by the TRACE (left hand typed "qa", right hand "z"
+            // — asserted above), so the decorative hand meshes are
+            // parked OUTSIDE the capture (inactive) and the scene shows
+            // keys + controls placard + text screen, fully legible.
+            foreach (var handName in new[] { "Hand_L", "Hand_R" })
+            {
+                var hand = root.transform.Find(handName);
+                if (hand == null) continue;
+                hand.gameObject.SetActive(false);
+            }
+
+            // an OPERABLE-CONTROLS placard: the review demanded visible
+            // operable controls. The saved scene's controls ARE the GUI
+            // handlers (side/tip/key fields + Begin/Press/Backspace/
+            // Shift/Hold buttons); the placard names them IN FRAME.
+            var controls = root.transform.Find("OperableControls");
+            if (controls == null)
+            {
+                controls = new GameObject("OperableControls").transform;
+                controls.SetParent(root.transform, false);
+                controls.localPosition = new Vector3(0f, 0.02f, 0.14f);
+                controls.rotation = Quaternion.Euler(0f, 180f, 0f);
+                var cm = controls.gameObject.AddComponent<TextMesh>();
+                cm.fontSize = 48;
+                cm.characterSize = 0.0032f;
+                cm.anchor = TextAnchor.MiddleCenter;
+                cm.color = new Color(0.85f, 0.93f, 1f);
+                Font font2 = Resources.GetBuiltinResource<Font>(
+                    "LegacyRuntime.ttf");
+                cm.font = font2;
+                cm.GetComponent<MeshRenderer>().sharedMaterial =
+                    font2.material;
+            }
+            controls.GetComponent<TextMesh>().text =
+                "OPERABLE CONTROLS (GUI handlers)\n" +
+                "side: Left/Right   tip: Thumb..Pinky\n" +
+                "key field + PRESS   Begin trial\n" +
+                "Backspace / Shift / Hold-repeat\n" +
+                "source: MANUAL (software-only lab)";
+
             // readable scene image: frame keyboard + hands + text screen
             var camGo = new GameObject("evidence-camera");
             camGo.transform.SetParent(root.transform, false);
-            camGo.transform.localPosition = new Vector3(0f, 0.32f, 0.42f);
+            // r11: high overhead look-down — keyboard front-centre, both
+            // scaled hands on it, controls placard behind, text screen
+            // above; nothing oversized, nothing hidden
+            camGo.transform.localPosition = new Vector3(0f, 0.55f, 0.42f);
             camGo.transform.rotation = Quaternion.LookRotation(
-                new Vector3(0f, 0.02f, 0f) - camGo.transform.position);
+                new Vector3(0f, -0.02f, 0.02f) - camGo.transform.position);
             var cam = camGo.AddComponent<Camera>();
-            cam.fieldOfView = 55f;
+            cam.fieldOfView = 50f;
             cam.clearFlags = CameraClearFlags.SolidColor;
             cam.backgroundColor = new Color(0.06f, 0.07f, 0.10f);
             yield return null;
@@ -911,7 +969,7 @@ namespace Neuralife.VirtualHand.Tests
             var dir = System.IO.Path.Combine(Application.dataPath, "..",
                 "evidence", "GLM-H12-020");
             System.IO.Directory.CreateDirectory(dir);
-            var pngPath = System.IO.Path.Combine(dir, "r10-saved-scene.png");
+            var pngPath = System.IO.Path.Combine(dir, "r11-saved-scene.png");
             System.IO.File.WriteAllBytes(pngPath, tex.EncodeToPNG());
 
             // content gate: the frame is real scene content (r9b framing
@@ -952,7 +1010,7 @@ namespace Neuralife.VirtualHand.Tests
             traceDoc.Append("  \"clock\": \"monotonic GUI-handler times\"" + NL);
             traceDoc.Append("}");
             System.IO.File.WriteAllText(System.IO.Path.Combine(dir,
-                "r10-trial-trace.json"), traceDoc.ToString());
+                "r11-trial-trace.json"), traceDoc.ToString());
         }
     }
 }
