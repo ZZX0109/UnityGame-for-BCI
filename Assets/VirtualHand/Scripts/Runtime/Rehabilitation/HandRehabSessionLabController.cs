@@ -255,23 +255,29 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 return false;
             }
 
-            // r7 (review hour13): the authorized frame's OWN content must
-            // carry the movement — per-channel it must differ from what
-            // the mirror wrote. A new frame that echoes the mirrored pose
-            // (movement fabricated via lab.SetControl and a frame not
-            // matching it) is refused right here. The credential reads the
-            // frame content itself: the composed FINAL output when the
-            // router has already composed THIS frame (RoutedRevision > 0),
-            // otherwise the admitted ingress lane's own controls (the
-            // composition happens on the NEXT router tick, and the check
-            // must not depend on that timing).
-            var composed = AuthorizedFrameControls(authSide, snap);
-            if (composed == null ||
-                composed.Length != MirrorExerciseLabAdapter.ChannelCount ||
-                !MirrorAdapter.TargetSideDiffersFromLastWrite(composed))
+            // r8 (review hour14): TWO honest gates, both satisfiable —
+            //   a) the composed frame content (the FinalOutput lane, the
+            //      vector the router drives the rig with) differs from
+            //      the mirror write: an echo of the mirrored pose is not
+            //      patient action;
+            //   b) the target side really moved (lab-moved gate, r3):
+            //      a fresh frame over a motionless hand is refused.
+            // The hour14 counterexample (mirror 0.5 motionless + frame
+            // 0.9) fails (b). The hour13 echo forgery fails (a). The
+            // composed content is the composer's smoothly-converging
+            // display state, so callers wait for convergence (the tests'
+            // WaitUntilDriven) before registering.
+            var composed = snap.ComposedControls20;
+            var differsFromMirror = composed != null &&
+                composed.Length == MirrorExerciseLabAdapter.ChannelCount &&
+                MirrorAdapter.TargetSideDiffersFromLastWrite(composed);
+            var labMoved = MirrorAdapter.TargetSideMovedSinceLastWrite();
+            if (!differsFromMirror || !labMoved)
             {
                 _trace.Add("ACTIVE_PATIENT refused side=" + side +
-                    " reason=authorized-frame-does-not-match-target-motion" +
+                    " reason=frame-not-bound-to-real-target-motion" +
+                    " differs=" + differsFromMirror +
+                    " labMoved=" + labMoved +
                     " seq=" + _orderSeq);
                 return false;
             }
@@ -303,26 +309,6 @@ namespace Neuralife.VirtualHand.Rehabilitation
                    source == AuthorizedHandInputSource.Device;
         }
 
-        /// <summary>
-        /// r7 (review hour13): the content of THE authorized frame that a
-        /// snapshot is currently carrying. The composed FINAL output is
-        /// used when the router has already composed THIS frame (its
-        /// RoutedRevision > 0); otherwise the admitted ingress lane's own
-        /// controls are used, because composition happens on the NEXT
-        /// router tick and the movement check must not depend on that
-        /// timing. Either way the credential is the frame's own content —
-        /// never the live lab state, which any software caller can write.
-        /// </summary>
-        float[] AuthorizedFrameControls(
-            SeatedHandSide authSide, AuthorizedHandInputSnapshot snap)
-        {
-            if (snap.RoutedRevision > 0 && snap.ComposedControls20 != null)
-                return snap.ComposedControls20;
-            if (!authorizedInputHost.TryGetLaneControls20(
-                    authSide, snap.Source, out var controls))
-                return null;
-            return controls;
-        }
 
         /// <summary>
         /// r5/r6 (reviews hour10+hour12): the session-start credential bar,

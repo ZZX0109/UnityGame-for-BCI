@@ -153,6 +153,7 @@ namespace Neuralife.VirtualHand.Rehabilitation
             return true;
         }
 
+
         static RehabExerciseProfile MirrorProfile(RehabSide side)
         {
             return new RehabExerciseProfile(
@@ -162,6 +163,40 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 FingerControlProfileKind.Independent,
                 repetitions: 2, holdSeconds: 0.2f, restSeconds: 0.1f,
                 cadencePerMinute: 60f, difficultyMin: 0f, difficultyMax: 1f);
+        }
+
+        /// <summary>r8: poll until the target rig's driven pose converges
+        /// to the given vector (the composer's smooth approach settles),
+        /// bounded by realtime.</summary>
+        IEnumerator WaitUntilConverged(HandSide side, float[] vector)
+        {
+            var authSide = side == HandSide.Left
+                ? SeatedHandSide.Left : SeatedHandSide.Right;
+            float deadline = Time.realtimeSinceStartup + 8f;
+            bool settled = false;
+            while (Time.realtimeSinceStartup < deadline)
+            {
+                yield return null;
+                var drv = _rigDriverFor(side);
+                if (drv == null || drv.LastControls == null) continue;
+                settled = true;
+                for (int i = 0; i < 20 && settled; i++)
+                    if (Mathf.Abs(drv.LastControls[i] - vector[i]) > 1e-3f)
+                        settled = false;
+                if (settled) break;
+            }
+            Assert.That(settled, Is.True,
+                "the composed pose converged to the frame content within " +
+                "8 s");
+        }
+
+        HandRigDriver _rigDriverFor(HandSide side)
+        {
+            var rig = side == HandSide.Left
+                ? GameObject.Find("ElenaHand_L")
+                : GameObject.Find("ElenaHand_R");
+            return rig ? rig.GetComponentInChildren<HandRigDriver>(true)
+                       : null;
         }
 
         [UnityTest]
@@ -341,6 +376,7 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 authorized[i] = _lab.GetControl(_mirror.TargetSide, i);
             Assert.That(PublishAuthorizedFrame(
                 _mirror.TargetSide, authorized), Is.True);
+            yield return WaitUntilConverged(_mirror.TargetSide, authorized);
 
             // ...and THEN the event restores scoring...
             Assert.That(_controller.RegisterActivePatientInput(
@@ -367,6 +403,7 @@ namespace Neuralife.VirtualHand.Rehabilitation
             _lab.SetControl(_mirror.TargetSide, 5, next[5]);
             Assert.That(PublishAuthorizedFrame(
                 _mirror.TargetSide, next), Is.True);
+            yield return WaitUntilConverged(_mirror.TargetSide, next);
             Assert.That(_controller.RegisterActivePatientInput(
                 _mirror.TargetSide), Is.True,
                 "a NEW authorized revision re-qualifies the event");
@@ -425,15 +462,19 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 Is.EqualTo(_mirror.TargetSide),
                 "the patient cannot conjure eligibility out of inactivity");
 
-            // r4: movement alone STILL refuses — the credential needs a
-            // fresh authorized publication, not a bare lab write...
+            // r4 + r8: movement alone STILL refuses — the credential
+            // needs a fresh authorized publication. A bare lab write
+            // changes the lab STORE but the rig's driven pose
+            // (driver.LastControls) stays at the mirrored value, so both
+            // the movement gate AND the frame gate refuse it.
             float v = _lab.GetControl(_mirror.TargetSide, 6);
             _lab.SetControl(_mirror.TargetSide, 6,
                 v > 0.5f ? v - 0.4f : v + 0.4f);
             Assert.That(_controller.RegisterActivePatientInput(
                 _mirror.TargetSide), Is.False,
                 "a bare lab write is not patient evidence — no " +
-                "authorized frame, no qualification");
+                "authorized frame, no qualification (r8: the rig pose is " +
+                "read from the DRIVER, which the lab write does not touch)");
             Assert.That(_controller.VoluntaryExcludedSide(),
                 Is.EqualTo(_mirror.TargetSide),
                 "the conservative exclusion stands against unverified " +
@@ -446,6 +487,7 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 authorized[i] = _lab.GetControl(_mirror.TargetSide, i);
             Assert.That(PublishAuthorizedFrame(
                 _mirror.TargetSide, authorized), Is.True);
+            yield return WaitUntilConverged(_mirror.TargetSide, authorized);
             Assert.That(_controller.RegisterActivePatientInput(
                 _mirror.TargetSide), Is.True,
                 "authorized movement qualifies the event");
@@ -510,16 +552,78 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 "the exclusion stands — the frame content and the motion " +
                 "must be the SAME evidence");
 
-            // the honest path still qualifies: an authorized frame whose
-            // content IS the moved vector
+            // the honest path still qualifies: the forged lab motion is
+            // on record, and the fresh authorized frame carries exactly
+            // that moved vector
             var honest = new float[20];
             for (int i = 0; i < 20; i++)
                 honest[i] = _lab.GetControl(_mirror.TargetSide, i);
             Assert.That(PublishAuthorizedFrame(
                 _mirror.TargetSide, honest), Is.True);
+            yield return WaitUntilConverged(_mirror.TargetSide, honest);
             Assert.That(_controller.RegisterActivePatientInput(
                 _mirror.TargetSide), Is.True,
-                "an authorized frame CARRYING the target motion qualifies");
+                "an authorized frame CARRYING the target motion qualifies" +
+                "; trace=[" + string.Join(" | ", _controller.Trace) + "]");
+            Assert.That(_controller.VoluntaryExcludedSide(), Is.Null,
+                "the bound credential restores scoring");
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator MotionlessTarget_FreshFrame_NeverQualifies()
+        {
+            // r8 (review 20261207-hour14) counterexample: the mirror wrote
+            // 0.5; the target hand STAYS at 0.5 (no movement at all); a
+            // fresh MANUAL frame carrying 0.9 is submitted. The r7 gates
+            // only required the frame to DIFFER from the mirror write, so
+            // this fabricated pair passed. Now the lab-moved gate ALSO
+            // applies at registration: the target store never moved, so
+            // the fresh frame over a motionless hand is refused.
+            _mirror.SelectOperatingSide(HandSide.Right);
+            _controller.SelectPattern(MirrorProfile(RehabSide.Right),
+                HandExercisePattern.FlatHand());
+            _controller.StartSession();
+            yield return null;
+
+            // mirror writes 0.5 across the target side
+            for (int i = 0; i < 20; i++)
+                _lab.SetControl(HandSide.Left, i, 0.5f);
+            Assert.That(_mirror.ApplyMirroredPose(), Is.True);
+            Assert.That(_controller.VoluntaryExcludedSide(),
+                Is.EqualTo(_mirror.TargetSide));
+
+            // the target hand does NOT move — the fresh MANUAL frame
+            // carries 0.9, which matches nothing live
+            var fabricated = new float[20];
+            for (int i = 0; i < 20; i++) fabricated[i] = 0.9f;
+            Assert.That(PublishAuthorizedFrame(
+                _mirror.TargetSide, fabricated), Is.True,
+                "a fresh MANUAL frame is admitted by the chain (that " +
+                "alone proves nothing)");
+
+            Assert.That(_controller.RegisterActivePatientInput(
+                _mirror.TargetSide), Is.False,
+                "a fresh frame over a MOTIONLESS target is refused — the " +
+                "target store must actually have moved (review hour14)");
+            Assert.That(_controller.VoluntaryExcludedSide(),
+                Is.EqualTo(_mirror.TargetSide),
+                "the conservative exclusion stands");
+
+            // control case: moving the target hand to 0.9 through the
+            // authorized chain qualifies, proving the refusal above was
+            // the motion gate, not a blanket ban
+            for (int i = 0; i < 20; i++)
+                _lab.SetControl(_mirror.TargetSide, i, 0.9f);
+            var moved = new float[20];
+            for (int i = 0; i < 20; i++)
+                moved[i] = _lab.GetControl(_mirror.TargetSide, i);
+            Assert.That(PublishAuthorizedFrame(
+                _mirror.TargetSide, moved), Is.True);
+            yield return WaitUntilConverged(_mirror.TargetSide, moved);
+            Assert.That(_controller.RegisterActivePatientInput(
+                _mirror.TargetSide), Is.True,
+                "frame == live controls == real motion qualifies");
             Assert.That(_controller.VoluntaryExcludedSide(), Is.Null,
                 "the bound credential restores scoring");
             yield return null;
@@ -617,6 +721,7 @@ namespace Neuralife.VirtualHand.Rehabilitation
             for (int i = 0; i < 20; i++)
                 live[i] = _lab.GetControl(targetSide, i);
             Assert.That(PublishAuthorizedFrame(targetSide, live), Is.True);
+            yield return WaitUntilConverged(targetSide, live);
             Assert.That(_controller.RegisterActivePatientInput(
                 targetSide), Is.True,
                 "a fresh MANUAL frame above the watermark qualifies");
@@ -703,6 +808,7 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 patient[i] = _lab.GetControl(_mirror.TargetSide, i);
             Assert.That(PublishAuthorizedFrame(
                 _mirror.TargetSide, patient), Is.True);
+            yield return WaitUntilConverged(_mirror.TargetSide, patient);
             Assert.That(_host.TryGetAuthorizedInputSnapshot(
                 targetAuth, out var snapNow) && snapNow.Active, Is.True);
             Assert.That(

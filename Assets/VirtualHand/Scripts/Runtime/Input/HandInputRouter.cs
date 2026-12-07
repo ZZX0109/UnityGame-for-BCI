@@ -590,28 +590,6 @@ namespace Neuralife.VirtualHand
             return true;
         }
 
-        /// <summary>
-        /// r7 (H17-122): the admitted-but-not-yet-composed frame content
-        /// for ONE source lane. TryGetAuthorizedInputSnapshot exposes the
-        /// COMPOSED FINAL controls only after the router's next tick, but
-        /// an admitted frame already carries its own 20-channel content on
-        /// its ingress lane — the session controller needs that content in
-        /// the same tick to bind the active-patient credential to the
-        /// frame itself rather than to the live lab state.
-        /// </summary>
-        public bool TryGetLaneControls20(SeatedHandSide side,
-            AuthorizedHandInputSource source, out float[] controls20)
-        {
-            controls20 = null;
-            if (side != SeatedHandSide.Left && side != SeatedHandSide.Right)
-                return false;
-            LaneState lane = GetSide(side).Ingress.Lane(source);
-            if (lane == null || !lane.Active || lane.Controls == null)
-                return false;
-            controls20 = (float[])lane.Controls.Clone();
-            return true;
-        }
-
         internal void ClearIntentLanes(SeatedHandSide side)
         {
             if (side != SeatedHandSide.Left && side != SeatedHandSide.Right)

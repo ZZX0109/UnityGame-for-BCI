@@ -238,19 +238,6 @@ namespace Neuralife.VirtualHand
         }
 
         /// <summary>
-        /// r7 (H17-122): read access to an admitted lane's own 20-channel
-        /// frame content (pre-composition). See HandInputRouter.
-        /// </summary>
-        public bool TryGetLaneControls20(SeatedHandSide side,
-            AuthorizedHandInputSource source, out float[] controls20)
-        {
-            controls20 = null;
-            return inputRouter &&
-                   inputRouter.TryGetLaneControls20(side, source,
-                       out controls20);
-        }
-
-        /// <summary>
         /// Attach a source expressed in this host's tracking-origin space. Only the device
         /// integration may opt into contact by attesting a measured source.
         /// </summary>

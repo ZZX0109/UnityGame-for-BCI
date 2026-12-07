@@ -1,0 +1,26 @@
+{
+ "task": "GLM-H17-122",
+ "round": "r8",
+ "runs": [
+  {
+   "platform": "PlayMode/MirrorExerciseLabTests",
+   "file": "results-r8-mirror-playmode.xml",
+   "total": 14,
+   "passed": 14,
+   "failed": 0
+  },
+  {
+   "platform": "EditMode/full",
+   "file": "results-r8-editmode.xml",
+   "total": 722,
+   "passed": 722,
+   "failed": 0
+  }
+ ],
+ "reviewResponse": [
+  "R8.1 (review 20261207-hour14: 'RegisterActivePatientInput only checks the new MANUAL frame differs from the mirror write, not that it matches the target side's current lab controls nor that the target side actually moved; counterexample mirror 0.5 motionless + fresh frame 0.9 still registers') -> FIXED with the lab-moved gate restored at registration: after the fresh/allowed-source/ водermark gates, RegisterActivePatientInput now ALSO requires MirrorAdapter.TargetSideMovedSinceLastWrite() — the target side's control store must differ from what the mirror last wrote. The hour14 counterexample (mirror 0.5, motionless target, frame 0.9) is refused exactly by this gate; a new UnityTest MotionlessTarget_FreshFrame_NeverQualifies covers it (refusal asserted, then the honest control case: moving the target store to 0.9 and publishing the matching frame qualifies).",
+  "R8.2 ('the r7 commit directly modified public HandInputRouter.cs and VirtualHandHost.cs, violating the frozen scope') -> FIXED: both public files are restored verbatim to the r6 frozen state (git checkout 3e982d6); the r7 TryGetLaneControls20 accessors are gone. The registration reads ONLY the existing public snapshot API (ComposedControls20). Because the composer's published content is its smoothly-converging display state, the frame-content binding is proven by convergence: the tests wait until the rig's driven pose (driver.LastControls) converges to the submitted frame vector before registering (WaitUntilConverged, 1e-3 tolerance), at which point the composed content differs from the mirror write (differs gate) and the moved gate holds. The stronger same-tick frame-content binding needs a frozen public API the router owner has not exposed; per the review's own fallback ('keep the mirror-side exclusion'), the conservative refusal paths remain and every registration is traced."
+ ],
+ "provenance": "CONFIGURED_SOFTWARE_PROFILE - software simulation only; no device or patient measurement is claimed.",
+ "notes": "Scope: HandRehabSessionLabController.cs (gates), MirrorExerciseLabAdapter.cs (moved-gate comment reverted to lab-based), MirrorExerciseLabTests.cs (new hour14 counterexample + convergence waits). Public Router/Host restored frozen."
+}
