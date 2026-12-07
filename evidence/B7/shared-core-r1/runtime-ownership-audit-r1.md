@@ -1,6 +1,6 @@
 # B7: shared upper-limb runtime ownership audit (R1)
 
-Status: static ownership and dependency audit only. This document does not claim that the package-level `UpperLimbRuntime` is implemented or that B7 is complete.
+Status: the ownership findings below were audited against the listed committed revisions. The R1 implementation update at the end records the later working-tree change and its validation; B7 remains incomplete.
 
 ## Audited revisions
 
@@ -15,8 +15,9 @@ The Game03 and Game04 histories remain separate. This audit reads committed obje
 
 | Responsibility | Current owner | Audit finding |
 | --- | --- | --- |
-| Two-bone IK, joint-space FK/IK, anatomical frames and mapping, collision evaluation, shared side and motion data types | `com.neuralife.upper-limb-core` | The package contains reusable solving and data contracts, but no class named `UpperLimbRuntime`, no project-neutral rig port, and no package-level dynamic controller. |
-| Input-frame admission, source/provenance bookkeeping, per-side runtime state, assistance, replay, motion dispatch | `BilateralUpperLimbController` in each Unity project's `Assets` | The Game03 R75 file is 2,837 lines; the Game04 validated file is 1,963 lines. These are materially different implementations and should not be copied over one another without a behavioral and serialized-reference audit. |
+| Two-bone IK, joint-space FK/IK, anatomical frames and mapping, collision evaluation, shared side and motion data types | `com.neuralife.upper-limb-core` | The package contains reusable solving and data contracts. The runtime layer introduced after this audit snapshot currently owns input-frame lifecycle only; it is not a project-neutral rig port or complete dynamic controller. |
+| Input-frame validation, source/provenance bookkeeping, bilateral watermarks, silence/recovery, and receipts | Shared `UpperLimbRuntime` plus consumer adapter | The R1 package runtime owns common stream lifecycle; Game03 R75 is being adapted to it. Game04 still needs its own adapter. Rig admission, assistance, wrist target IK, replay, and motion dispatch remain consumer-owned. |
+| Assistance, replay, motion dispatch, and actual rig admission | `BilateralUpperLimbController` in each Unity project's `Assets` | The Game03 R75 file is 2,837 lines; the Game04 validated file is 1,963 lines. These are materially different implementations and should not be copied over one another without a behavioral and serialized-reference audit. |
 | Actual avatar bone application and body calibration | Project-owned `FullBodyPoseController` and calibration components | Game03 R75 has `FullBodyPoseController.cs` plus `FullBodyPoseController.UpperLimb.cs` (416 lines); Game04's R20-descendant controller is a different monolithic implementation. The shared runtime must not become a second bone writer. |
 | Optical/controller input | Game-specific adapters | Game03's `StreetTrackedHands` depends on Unity XR Hands/OpenXR and is wired through `StreetCrossingFullBodyBinding`; this belongs in the consumer adapter, not the kinematics package. |
 | Hand skeleton retargeting and virtual-hand routing | Existing project hand-control chain | Game03 and Game04 `HandJointRetargeter` files differ (482 versus 349 lines at audited revisions). Keep one existing writer per project's hand rig; do not add a second virtual-hand chain. |
@@ -25,7 +26,7 @@ The five shared implementation files (`SeatedArmSolver`, `UpperLimbKinematics`, 
 
 ## Safe shared-runtime boundary
 
-1. Add the common runtime coordinator to the package. It should accept the existing normalized joint/wrist frame types and keep side, timestamp/epoch, source ID, provenance, confidence, and validity explicit. It should own common continuity, constraint, stale/recovery, and result/receipt behavior while delegating FK/IK and collision checks to the existing package implementations.
+1. The initial common coordinator now accepts normalized joint frames and keeps side, timestamp/epoch, source ID, provenance, confidence, and validity explicit. It owns frame continuity, stale/recovery, and result/receipt behavior. Extend it only after the separate wrist-target, paired-step, and rig-port ownership audit; delegate FK/IK and collision checks to existing package code.
 2. Keep Unity scene discovery, XR/BCI device callbacks, project-specific calibration UI, and serialized prefab references in each consumer adapter. Adapters map device or task data into the shared input contract; they must not relabel estimated shoulder/elbow values as measured data.
 3. Keep each project's current `FullBodyPoseController` as its authoritative bone applier. A narrow rig port can submit a solved pose and read actual bone transforms back for residuals, but it must call the existing writer and must not introduce another arm skeleton writer.
 4. Pass palm orientation/pose to the existing hand-control provider and retargeter. Do not move hand ownership into the arm runtime or create a parallel virtual-hand control chain.
@@ -40,6 +41,13 @@ The five shared implementation files (`SeatedArmSolver`, `UpperLimbKinematics`, 
 
 ## Current decision
 
-B7 is partial: the shared package centralizes solver/math code, while the stateful runtime controller and real-rig adapters are still project-owned and divergent. The next implementation step is a package API and dependency contract followed by one consumer adapter at a time. Do not port the entire Game03 R75 controller into Game04 or move either controller wholesale into the package.
+B7 is partial: the package centralizes solver/math code and the first shared joint-frame lifecycle slice. Real-rig admission, dynamic pose planning, wrist-target ownership, and the hand provider route are still consumer-owned. Integrate one consumer at a time. Do not port the entire Game03 R75 controller into Game04 or move either controller wholesale into the package.
 
-This was a static source/branch audit. It did not run Unity tests or change runtime code.
+The original audit was static and did not run Unity tests. The later R1 implementation and test results are tracked separately below.
+
+## Implementation update: R1 (2026-12-08)
+
+- Added package `UpperLimbRuntime` for canonical frame validation, independent left/right stream watermarks, source/epoch/provenance continuity, stale detection, recovery, explicit end-of-stream handling, and structured input receipts.
+- Replaced Game03 `BilateralUpperLimbController`'s duplicate joint-frame lifecycle with this shared runtime. The existing controller remains responsible for ROM admission, target state, `FullBodyPoseController` bone writes, and hand control routing.
+- Added seven EditMode tests for bilateral independence, rejection without watermark advancement, source/epoch rules, stale/recovery, explicit stream end, consumer rejection, and non-finite receipt capture. Game04 integration is still pending.
+- This slice does not implement shoulder/elbow/wrist bone dynamics, an actual-rig port, collision-aware paired target stepping, or complete B7. It must not be represented as full upper-limb runtime completion.
