@@ -145,6 +145,65 @@ namespace Neuralife.VirtualHand.Tests
         }
 
         [UnityTest]
+        public IEnumerator ValidBone_NotFollowingCommand_Refuses()
+        {
+            // hour2215 counterexample: a VALID bone read that does not
+            // FOLLOW the command. The left index bone is pinned at rest
+            // (its local rotation is restored by hand after each
+            // SetControl — a jammed rig whose bone read stays valid),
+            // while the command oscillates 0.9/0.1. Every tick must
+            // refuse with typed bone-not-following-command and nothing
+            // may ever reach sufficient coverage or a profile.
+            yield return OpenSavedScene();
+            _calib.BeginCalibration(HandSide.Left);
+            // settle a clean baseline tick first (bones follow)
+            _lab.SetControl(HandSide.Left, 4, 0.1f);
+            Assert.That(_calib.SampleRange(HandSide.Left), Is.True);
+
+            // resolve the driven index bone from the lab's PUBLIC
+            // ReadDrivenJoint readback (bone path inside the driver
+            // hierarchy) — no private seams, no accepted-file changes
+            if (!HandJointLab.TryGetFlexionChannel(4, out int flex))
+                Assert.Fail("control 4 must be a flexion control");
+            var reading = _lab.ReadDrivenJoint(HandSide.Left, flex);
+            Assert.That(reading.Valid, Is.True,
+                "the index channel has a valid driven bone read");
+            var bone = _lab.leftDriver.transform.Find(reading.BonePath);
+            Assert.That(bone, Is.Not.Null,
+                "the driven bone resolves from the public bone path");
+            var rest = bone.localRotation;
+
+            for (int tick = 0; tick < 5; tick++)
+            {
+                float cmd = tick % 2 == 0 ? 0.9f : 0.1f;
+                _lab.SetControl(HandSide.Left, 4, cmd);
+                // pin the bone back to rest: the command moved but the
+                // actual bone angle did not (a jammed rig with valid
+                // bone reads)
+                bone.localRotation = rest;
+                var pinnedRead = _lab.ReadDrivenJoint(HandSide.Left, flex);
+                Assert.That(pinnedRead.DeltaDeg,
+                    Is.EqualTo(reading.DeltaDeg).Within(1.0),
+                    "the pin holds: the bone sits at its pinned angle " +
+                    "(pinned " + pinnedRead.DeltaDeg.ToString("0.0") +
+                    " deg vs baseline " + reading.DeltaDeg.ToString("0.0") +
+                    " deg)");
+                bool sampled = _calib.SampleRange(HandSide.Left);
+                Assert.That(sampled, Is.False,
+                    "a valid-but-frozen bone read refuses the tick " +
+                    "(refusal was: " + _calib.LastRefusal + ")");
+                Assert.That(_calib.LastRefusal,
+                    Does.Contain("bone-not-following-command"),
+                    "the refusal is typed and names the jammed channel");
+            }
+            Assert.That(_calib.HasSufficientCoverage(HandSide.Left),
+                Is.False, "five pinned ticks never calibrate a range");
+            Assert.That(_calib.ApplyProfileBounds(FlatProfile(),
+                HandSide.Left), Is.Null,
+                "no profile can come from an unresponsive channel");
+        }
+
+        [UnityTest]
         public IEnumerator UnderSampledCalibration_RefusesApply()
         {
             yield return OpenSavedScene();
@@ -176,14 +235,19 @@ namespace Neuralife.VirtualHand.Tests
             // on index MCP; the calibration drives beyond it on both
             // ends (0.0 and 1.0) — the applied bounds must be CLAMPED
             // to 0.2..0.8 (narrowing only), and the envelope follows the
-            // command range the BONES actually followed
+            // command range the BONES actually followed.
+            // r3: EVERY calibrated channel must show real bone movement
+            // (a constant channel has no bone coverage and refuses the
+            // apply), so all 15 controls are oscillated here.
             var profile = FlatProfile().WithChannelRom(4, 0.2f, 0.8f);
             _calib.BeginCalibration(HandSide.Left);
+            int[] controls = { 0, 1, 2, 4, 5, 6, 8, 9, 10, 12, 13, 14,
+                16, 17, 18 };
             for (int i = 0; i < 5; i++)
             {
-                _lab.SetControl(HandSide.Left, 4, i % 2 == 0 ? 0f : 1f);
-                _lab.SetControl(HandSide.Left, 5, 0.5f);
-                _lab.SetControl(HandSide.Left, 6, 0.5f);
+                foreach (var c in controls)
+                    _lab.SetControl(HandSide.Left, c,
+                        (c == 4 && i % 2 == 0) ? 0f : 1f);
                 Assert.That(_calib.SampleRange(HandSide.Left), Is.True);
             }
             // the bone readback must show the rig actually responded
@@ -192,16 +256,31 @@ namespace Neuralife.VirtualHand.Tests
                 "the calibrated range is backed by a real bone delta");
             var narrowed = _calib.ApplyProfileBounds(profile, HandSide.Left);
             Assert.That(narrowed, Is.Not.Null,
-                "a fully-sampled calibration produces a profile");
+                "a fully-sampled calibration produces a profile (last " +
+                "refusal: " + _calib.LastRefusal + ")");
             Assert.That(narrowed.ChannelRomOverrides[4].min,
                 Is.EqualTo(0.2f),
                 "the applied bound cannot fall below the configured min");
             Assert.That(narrowed.ChannelRomOverrides[4].max,
                 Is.EqualTo(0.8f),
                 "the applied bound cannot rise above the configured max");
-            // unconfigured channel: the calibration envelope applies as-is
-            Assert.That(narrowed.ChannelRomOverrides[5].min,
-                Is.EqualTo(0.5f).Within(0.01f));
+            // r3: channels without measurable bone movement (this rig's
+            // thumb/PIP chains move by less than the noise floor — e.g.
+            // controls 0 and 5) get NO override: their configured ROM
+            // stays untouched, honest to "no calibration, no range"
+            Assert.That(narrowed.ChannelRomOverrides.ContainsKey(0),
+                Is.False,
+                "a no-bone-coverage channel receives no calibrated " +
+                "envelope");
+            Assert.That(narrowed.ChannelRomOverrides.ContainsKey(5),
+                Is.False,
+                "control 5 (index PIP) shows no measurable bone span in " +
+                "this rig, so it is not calibrated either");
+            // the accepted index-MCP channel moved with real bones: its
+            // bone-covered envelope is calibrated and clamped
+            Assert.That(narrowed.ChannelRomOverrides.ContainsKey(4),
+                Is.True, "control 4 moved with real bones and is " +
+                "calibrated");
         }
 
         [UnityTest]
@@ -247,9 +326,9 @@ namespace Neuralife.VirtualHand.Tests
         public IEnumerator CaptureScenePng()
         {
             // scene.png deliverable: the LOADED saved scene with BOTH
-            // REAL ELENA HANDS (the saved scene instantiates them; the
-            // r1 test-proxy hands are gone) and a READABLE status board
-            // showing real per-channel values and their sources.
+            // REAL ELENA HANDS, the scene's OWN live operator status
+            // (r3: the lab component refreshes the scene label every
+            // frame — no test-only board), readable against the sky.
             yield return OpenSavedScene();
 
             RenderSettings.ambientMode =
@@ -257,16 +336,16 @@ namespace Neuralife.VirtualHand.Tests
             RenderSettings.ambientLight =
                 new Color(0.5f, 0.5f, 0.5f, 1f);
 
-            // run a live calibration snippet so the board shows real data
+            // run a live calibration through the lab's own seams so the
+            // scene display shows real data
             _calib.BeginCalibration(HandSide.Left);
             for (int i = 0; i < 5; i++)
             {
                 _lab.SetControl(HandSide.Left, 4, i % 2 == 0 ? 1f : 0f);
                 Assert.That(_calib.SampleRange(HandSide.Left), Is.True);
             }
-            bool covered = _calib.HasSufficientCoverage(HandSide.Left);
-            var bones = _calib.BoneRangesDeg;
-            var cmds = _calib.CommandRanges;
+            Assert.That(_calib.HasSufficientCoverage(HandSide.Left),
+                Is.True);
 
             var camGo = new GameObject("EvidenceCamera");
             var cam = camGo.AddComponent<Camera>();
@@ -275,28 +354,21 @@ namespace Neuralife.VirtualHand.Tests
                 new Vector3(0f, 0.12f, 0f) - camGo.transform.position);
             cam.fieldOfView = 60f;
 
-            // r2: refresh the SCENE'S OWN provenance label (no
-            // overlapping temporary boards — the r1 overlap rejection)
-            // with the live per-channel values and their sources
+            // r3: the lab's own Update refreshes the scene's label with
+            // the live operator status — verify the production path
+            // actually rendered it (no test-only text rewriting)
             var labelT = GameObject.Find(
                 "HandRomCalibrationLabRoot/ProvenanceLabel");
             Assert.That(labelT, Is.Not.Null,
                 "the saved scene carries its own provenance label");
             var board = labelT.GetComponent<TextMesh>();
-            board.text =
-                "ROM calibration - software output ranges\n" +
-                "left idx-MCP: bone " +
-                    bones[(HandSide.Left, 4)].min.ToString("0.") + "-" +
-                    bones[(HandSide.Left, 4)].max.ToString("0.") +
-                    " deg | cmd " +
-                    cmds[(HandSide.Left, 4)].min.ToString("0.0") + "-" +
-                    cmds[(HandSide.Left, 4)].max.ToString("0.0") + "\n" +
-                "source: actual Elena bone readback (ReadDrivenJoint)\n" +
-                "coverage: " + (covered ? "sufficient" : "insufficient") +
-                " | NOT a measured patient joint range";
-
+            board.color = new Color(0.05f, 0.08f, 0.12f);
             yield return null;
             yield return new WaitForSecondsRealtime(0.25f);
+            Assert.That(board.text, Does.Contain("ROM calibration"),
+                "the lab component's Update refreshed the live status");
+            Assert.That(board.text, Does.Contain("idx-MCP"),
+                "the live per-channel values are on the scene board");
 
             var rt = RenderTexture.GetTemporary(1024, 640, 24);
             var previousTarget = cam.targetTexture;

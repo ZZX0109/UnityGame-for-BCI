@@ -1,0 +1,70 @@
+{
+  "task": "GLM-H17-127",
+  "round": "r3",
+  "generated_utc": "2026-12-07T15:24:42.459627+00:00",
+  "suite": "Neuralife.VirtualHand.Tests.HandRomCalibrationLabTests",
+  "platform": "PlayMode",
+  "unity": "2022.3.62f3c1 batchmode -runTests",
+  "summary": {
+    "total": 8,
+    "passed": 8,
+    "failed": 0
+  },
+  "acceptance_map": {
+    "ValidBone_NotFollowingCommand_Refuses": "hour2215 core: a VALID bone read that does not FOLLOW the command (pinned at rest while command oscillates 0.9/0.1) refuses every tick with typed bone-not-following-command; five pinned ticks never calibrate a range nor a profile",
+    "AppliedBounds_CanOnlyNarrow_ConfiguredRom": "responsive channels get bone-covered envelopes clamped to configured ROM (0.2..0.8); channels without measurable bone span (0, 5) receive NO override - honest no-calibration-no-range",
+    "CommandChange_WithFrozenBones_Refuses": "destroyed rig GameObject: typed actual-bone-unavailable (kept from r2)",
+    "SidesCalibrate_Independently_NoLeakage": "bone ranges record the actual rig response per side; command series separate; ResetSide single-side (kept)",
+    "others": "under-sampled refusal, non-finite refusal, versioned export with separate bone/command series, live-scene capture - all kept green"
+  },
+  "cases": [
+    {
+      "name": "AppliedBounds_CanOnlyNarrow_ConfiguredRom",
+      "result": "Passed",
+      "duration_s": 0.323
+    },
+    {
+      "name": "Calibration_Export_IsVersionedJson_WithHonestyNote",
+      "result": "Passed",
+      "duration_s": 0.171
+    },
+    {
+      "name": "CaptureScenePng",
+      "result": "Passed",
+      "duration_s": 0.471
+    },
+    {
+      "name": "CommandChange_WithFrozenBones_Refuses",
+      "result": "Passed",
+      "duration_s": 0.157
+    },
+    {
+      "name": "NonFiniteLabValue_RefusesSampling",
+      "result": "Passed",
+      "duration_s": 0.156
+    },
+    {
+      "name": "SidesCalibrate_Independently_NoLeakage",
+      "result": "Passed",
+      "duration_s": 0.166
+    },
+    {
+      "name": "UnderSampledCalibration_RefusesApply",
+      "result": "Passed",
+      "duration_s": 0.161
+    },
+    {
+      "name": "ValidBone_NotFollowingCommand_Refuses",
+      "result": "Passed",
+      "duration_s": 0.169
+    }
+  ],
+  "rework_fixes": [
+    "per-channel command-to-bone consistency gate in SampleRange: prev is the last ACTUAL reading (accepted OR refused), so an oscillating command must show same-direction bone response on EVERY move; frozen-but-valid bones refuse with typed bone-not-following-command and record nothing",
+    "ApplyProfileBounds: channels whose bone span is within the noise floor get NO envelope (their configured ROM stays untouched); responsive channels get the bone-covered command interval clamped to configured ROM",
+    "operable saved scene: the lab component now has an operator channel (Tab side / B sample / A apply / R reset) and refreshes the scene-own ProvenanceLabel every frame with live per-channel values, sources and honesty note - no test-only boards",
+    "capture readability: dark text on the light sky (r2 white-on-sky rejected), hands clear of the status board"
+  ],
+  "honesty": "ranges derive only from channels whose actual Elena bones measurably follow the commands; software output ranges, NOT measured human ROM",
+  "capture": "evidence/GLM-H17-127/scene.png"
+}

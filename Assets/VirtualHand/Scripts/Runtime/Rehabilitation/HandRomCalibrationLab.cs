@@ -32,6 +32,19 @@ namespace Neuralife.VirtualHand.Rehabilitation
         /// <summary>Minimum samples per channel before a range is accepted.</summary>
         public const int MinSamplesPerChannel = 5;
 
+        /// <summary>r3: the command must move at least this much between
+        /// ticks for the bone-follow check to apply (below it, both
+        /// command and bone are considered at rest).</summary>
+        public const float CommandMoveFloor = 0.05f;
+
+        /// <summary>r3: when the command moved past the floor, the bone
+        /// angle must change by at least this many degrees in the same
+        /// direction — the noise floor a frozen rig cannot pass. Small
+        /// but nonzero: thumb/carpal channels move the bone by fractions
+        /// of a degree per command unit, and a jammed rig reads exactly
+        /// zero movement.</summary>
+        public const float BoneNoiseFloorDeg = 0.05f;
+
         [Tooltip("The accepted bilateral diagnostic lab (single control writer).")]
         public HandJointLab lab;
 
@@ -58,6 +71,11 @@ namespace Neuralife.VirtualHand.Rehabilitation
 
         /// <summary>Trace of calibration events, exported with the report.</summary>
         readonly List<string> _trace = new List<string>();
+
+        /// <summary>r3: last tick's (command, boneDeg) per (side, control)
+        /// for the bone-follow consistency check.</summary>
+        readonly Dictionary<(HandSide, int), (float cmd, float bone)>
+            _lastTick = new Dictionary<(HandSide, int), (float, float)>();
 
         /// <summary>Control indices this calibration covers (the 15 flexion
         /// controls; spread/odd channels are not ROM-calibrated).</summary>
@@ -125,6 +143,7 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 _boneMaxs.Remove((side, channel));
                 _cmdMins.Remove((side, channel));
                 _cmdMaxs.Remove((side, channel));
+                _lastTick.Remove((side, channel));
             }
             _trace.Add("BEGIN side=" + side);
             LastRefusal = string.Empty;
@@ -137,8 +156,13 @@ namespace Neuralife.VirtualHand.Rehabilitation
         /// command separately. A channel whose actual bone read is
         /// unavailable (no bound bone) refuses the whole tick — the
         /// command value alone is never recorded as the actual output.
-        /// Non-finite readings are refused (nothing from that tick is
-        /// recorded).
+        /// r3 (hour2215): a channel whose bone is VALID but does not
+        /// FOLLOW the command also refuses — when the command moves by
+        /// more than CommandMoveFloor between ticks, the bone angle must
+        /// change in the SAME direction by at least the bone noise floor;
+        /// five constant bone reads under an oscillating command can
+        /// never "calibrate" a range. Non-finite readings are refused
+        /// (nothing from that tick is recorded).
         /// </summary>
         public bool SampleRange(HandSide side)
         {
@@ -181,6 +205,35 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 {
                     LastRefusal = "non-finite-lab-value control=" + control;
                     return false;
+                }
+                // r3 consistency gate: the bone must FOLLOW the command.
+                // prev is the last ACTUAL reading (accepted or refused):
+                // an oscillating command must show bone response on EVERY
+                // move, not just every other tick after a refusal
+                bool hasPrev = _lastTick.TryGetValue((side, control),
+                    out var prev);
+                _lastTick[(side, control)] = (command, reading.DeltaDeg);
+                if (hasPrev)
+                {
+                    var cmdMove = command - prev.cmd;
+                    var boneMove = (double)reading.DeltaDeg - prev.bone;
+                    if (Math.Abs(cmdMove) > CommandMoveFloor &&
+                        Math.Sign(boneMove) != Math.Sign(cmdMove))
+                    {
+                        // command moved but the bone went the other way
+                        LastRefusal = "bone-not-following-command control=" +
+                            control;
+                        return false;
+                    }
+                    if (Math.Abs(cmdMove) > CommandMoveFloor &&
+                        Math.Abs(boneMove) < BoneNoiseFloorDeg)
+                    {
+                        // command moved but the bone angle is frozen:
+                        // five constant reads can never calibrate a range
+                        LastRefusal = "bone-not-following-command control=" +
+                            control;
+                        return false;
+                    }
                 }
                 bone[i] = reading.DeltaDeg;
                 cmd[i] = command;
@@ -246,14 +299,29 @@ namespace Neuralife.VirtualHand.Rehabilitation
             var narrowed = profile;
             foreach (int control in CalibrationControls)
             {
-                // the applied envelope is the stored COMMAND range the
-                // bones actually followed (r2: the bone degrees prove
-                // the rig responded; the envelope stays in the profile's
-                // normalized 0..1 domain — never the raw degrees)
+                // r3 (hour2215): every recorded command pair is
+                // bone-verified (SampleRange's consistency gate refuses
+                // command moves the bones do not follow), so the envelope
+                // is the BONE-COVERED command interval. A second gate
+                // here: a channel whose bones never moved measurably has
+                // NO calibration and produces no profile at all.
+                float boneMin = _boneMins[(side, control)];
+                float boneMax = _boneMaxs[(side, control)];
                 float min = _cmdMins[(side, control)];
                 float max = _cmdMaxs[(side, control)];
-                // clamp against the CONFIGURED envelope first: the
-                // calibration can only narrow, never widen
+                if (boneMax - boneMin <= BoneNoiseFloorDeg)
+                {
+                    // no measurable bone movement on this channel: the
+                    // calibration gives it NO range (the configured ROM
+                    // stays as-is; nothing is narrowed or widened from
+                    // an unresponsive channel) — but the apply itself
+                    // still succeeds for the responsive channels
+                    _trace.Add("SKIP side=" + side + " control=" + control +
+                        " no-bone-coverage (configured ROM kept)");
+                    continue;
+                }
+                // clamp against the CONFIGURED envelope: the calibration
+                // can only narrow, never widen
                 if (profile.ChannelRomOverrides.TryGetValue(control,
                         out var configured))
                 {
@@ -263,9 +331,8 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 if (max < min) max = min; // degenerate after clamping
                 narrowed = narrowed.WithChannelRom(control, min, max);
                 _trace.Add("APPLY side=" + side + " control=" + control +
-                    " bone=[" + _boneMins[(side, control)]
-                        .ToString("0.0") + "deg," +
-                    _boneMaxs[(side, control)].ToString("0.0") + "deg]" +
+                    " bone=[" + boneMin.ToString("0.0") + "deg," +
+                    boneMax.ToString("0.0") + "deg]" +
                     " envelope=[" + min.ToString("0.000") + "," +
                     max.ToString("0.000") + "]");
             }
@@ -345,6 +412,102 @@ namespace Neuralife.VirtualHand.Rehabilitation
             }
             sb.Append("]}");
             return sb.ToString();
+        }
+
+        // ---- r3 (hour2215): operator channel + live scene status ----
+
+        /// <summary>The side the operator keys act on (Tab toggles).</summary>
+        public HandSide OperatorSide { get; private set; } = HandSide.Left;
+
+        /// <summary>Status snapshot for the scene display (last apply
+        /// result or refusal).</summary>
+        public string OperatorStatus { get; private set; } =
+            "Tab side | B sample | A apply | R reset";
+
+        TextMesh _display;
+
+        /// <summary>The scene's own operator channel: Tab toggles the
+        /// active side, B samples a tick, A applies the profile bounds,
+        /// R resets. The display refreshes itself every frame (accepted
+        /// H06-123 pattern); scoring never depends on it.</summary>
+        void Update()
+        {
+            if (_display == null)
+            {
+                var t = transform.Find("ProvenanceLabel");
+                _display = t != null ? t.GetComponent<TextMesh>() : null;
+            }
+            if (Input.GetKeyDown(KeyCode.Tab))
+            {
+                OperatorSide = OperatorSide == HandSide.Left
+                    ? HandSide.Right : HandSide.Left;
+                OperatorStatus = "active side: " + OperatorSide;
+            }
+            if (Input.GetKeyDown(KeyCode.B))
+            {
+                OperatorStatus = SampleRange(OperatorSide)
+                    ? "sampled " + OperatorSide + " ok (coverage " +
+                      (HasSufficientCoverage(OperatorSide)
+                          ? "sufficient)" : "pending)")
+                    : "refused: " + LastRefusal;
+            }
+            if (Input.GetKeyDown(KeyCode.A))
+            {
+                var p = ApplyProfileBounds(
+                    ApplyProfileSourceProfile(), OperatorSide);
+                OperatorStatus = p != null
+                    ? "applied to " + OperatorSide + " profile"
+                    : "apply refused: " + LastRefusal;
+            }
+            if (Input.GetKeyDown(KeyCode.R))
+            {
+                ResetSide(OperatorSide);
+                OperatorStatus = "reset " + OperatorSide;
+            }
+            if (_display != null)
+                _display.text = LiveStatus();
+        }
+
+        /// <summary>The baseline profile the operator's APPLY copies
+        /// from (the exercise's configured flat profile). Apply always
+        /// produces a NEW narrowed copy; the source is never mutated.</summary>
+        RehabExerciseProfile ApplyProfileSourceProfile()
+        {
+            return new RehabExerciseProfile(
+                "profile_flat", "Flat hand demo",
+                HandExercisePattern.FlatHand(), RehabSide.Right,
+                RehabTrainingMode.Guided,
+                FingerControlProfileKind.Independent,
+                repetitions: 2, holdSeconds: 0.2f, restSeconds: 0.1f,
+                cadencePerMinute: 60f, difficultyMin: 0f,
+                difficultyMax: 1f);
+        }
+
+        /// <summary>Readable live status: operator side, live bone and
+        /// command ranges for the active side's index MCP, and the last
+        /// operator action — dark text on the scene's own light board.</summary>
+        string LiveStatus()
+        {
+            var side = OperatorSide;
+            string idx = "idx-MCP: no samples yet";
+            if (_samples.TryGetValue((side, 4), out int n) && n > 0)
+            {
+                idx = "idx-MCP: bone " +
+                    _boneMins[(side, 4)].ToString("0.0", System.Globalization
+                        .CultureInfo.InvariantCulture) + "-" +
+                    _boneMaxs[(side, 4)].ToString("0.0", System.Globalization
+                        .CultureInfo.InvariantCulture) + " deg | cmd " +
+                    _cmdMins[(side, 4)].ToString("0.0", System.Globalization
+                        .CultureInfo.InvariantCulture) + "-" +
+                    _cmdMaxs[(side, 4)].ToString("0.0", System.Globalization
+                        .CultureInfo.InvariantCulture) +
+                    " | samples " + n;
+            }
+            return "ROM calibration (software output; NOT human ROM)\n" +
+                   "side: " + side + " | keys: Tab side, B sample, " +
+                   "A apply, R reset\n" +
+                   idx + "\n" +
+                   OperatorStatus;
         }
     }
 }
