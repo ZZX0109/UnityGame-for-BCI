@@ -77,7 +77,24 @@ Retargeter 的 XR Hands 契约使用 Wrist=1、Palm=2、LittleTip=26；数组长
 | 12–15 | 无名指 MCP、PIP、DIP、展开 | ring_01.R_033；ring_02.R_034；ring_03.R_035；ring_01.R_033 |
 | 16–19 | 小指 MCP、PIP、DIP、展开 | pinky_01.R_041；pinky_02.R_042；pinky_03.R_043；pinky_01.R_041 |
 
-CSV 每侧有 21 条绑定记录、20 个唯一通道；拇指 MCP 通道绑到两个骨段。NativeRig ControlBinding 保存 bonePath、centered、influence，没有逐侧显式旋转轴。本次静态盘点不能证明左右侧的实际轴向、符号和姿态残差，需在实际 Prefab/场景验证。
+CSV 每侧有 21 条绑定记录、20 个唯一通道；拇指 MCP 通道绑到两个骨段。NativeRig ControlBinding 保存 bonePath、centered、influence，没有逐绑定显式旋转轴；运行时 HandRigDriver 会从 NativeRig 的开合姿态差分导出屈曲旋转，并从开掌腕/MCP/指端位置推导展开轴，拇指对掌则按当前指端向量动态对齐。各类算子的静态配置盘点见下节；左右侧实际姿态、局部旋转响应和误差仍需在实际 Prefab/场景验证。
+
+### Native pose profile 通道算子审计（2026-12-08）
+
+对固定生产提交 `a0fb6473cadd44de2255b57c502783893540dea2` 中的 `ElenaNativeRig_R.asset`（Git blob `049a45866c08af30d5ebc2960c0022fe26110007`，SHA256 `b4613801530dffa5517289bd058e979f6b8ef5109b26bda4bb15ff3af9606ef9`）运行只读解析。配置有 69 根骨骼、21 条绑定记录和 20 个唯一通道。可复算的[脚本](https://github.com/ZZX0109/UnityGame-for-BCI/blob/codex/neuralife-a1-audit-20261207/evidence/Neuralife/audit_native_pose_channels.py)与[完整 JSON 结果](https://github.com/ZZX0109/UnityGame-for-BCI/blob/codex/neuralife-a1-audit-20261207/evidence/Neuralife/native-pose-channel-audit.json)记录逐绑定路径、算子类型及配置可推导的姿态差分。
+
+| 通道 | 配置绑定 | 驱动算子 |
+| --- | --- | --- |
+| 0 | `thumb_base.R_03` | 开合姿态差分屈曲 |
+| 1 | `thumb_01.R_08`、`thumb_02.R_09` | 两骨段开合姿态差分屈曲 |
+| 2 | `thumb_03.R_010` | 开合姿态差分屈曲 |
+| 3 | `thumb_base.R_03` | 根据拇指/食指当前端点向量进行对掌对齐 |
+| 4–6、8–10、12–14、16–18 | 各指 MCP/PIP/DIP | 开合姿态差分屈曲 |
+| 7、11、15、19 | 各指 MCP | 绕开掌姿态推导的 MCP 局部展开轴旋转 |
+
+绑定统计为 16 条屈曲姿态差分、4 条展开和 1 条拇指对掌。屈曲差分按 `normalize(Inverse(openLocal) * closedLocal)` 求得；JSON 中轴为该四元数差分基底下的归一方向分量（无量纲），角度单位为度。输入权重经 `Clamp01` 限制在 0–1。展开轴由 `HandRigDriver.CacheNativeSpreadAxes` 根据开掌腕、MCP、指端的空间关系计算并转换到对应 MCP 的局部坐标；通道以 0.5 为中性值，实际角度随 `maxSpreadDeg` 缩放。通道 3 同样以 0.5 为中性值，对掌方向和幅度取决于当前端点、`nativeOppositionStrength` 与拇指基部姿态。
+
+展开通道与对应 MCP 屈曲通道作用于同一骨骼，但由不同算子组合；这只能说明代码保留了不同输入项，不能证明实际姿态中互不串扰或达到解剖独立。此项证据层级是固定基线的序列化配置加驱动源码公式，不是 Unity 运行时局部旋转/网格响应；不包含左手镜像轴、指尖误差、真实人体测量或临床活动范围。仍需对左右实际 Elena Prefab 做单通道扰动、运行轨迹和误差测量后才能评价响应与独立性。
 
 R20 的 FillControls 并未从 26 个关节独立估计 20 个自由度：拇指通道 0/1/2 复制同一 curl，通道 3 保留 fallback；其余手指的 MCP/PIP 使用同一 curl、DIP 是 0.9 倍；展开只从 index、ring、little 的关节方向计算，中指展开保留 fallback。当前可独立观测的主要是五个 curl 和三个展开值；拇指对掌和中指展开没有由此路径测量。 SetSpread 还对角度取绝对值再归一化，因此三个已计算的展开通道丢失方向符号，只表达非负张开量，不能表示带符号的外展/内收输入。
 

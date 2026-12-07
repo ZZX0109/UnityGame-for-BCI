@@ -1,0 +1,451 @@
+{
+  "schema": "neuralife.elena-native-pose-channel-audit/1.0.0",
+  "source_profile": "ElenaNativeRig_R.asset",
+  "source_profile_sha256": "b4613801530dffa5517289bd058e979f6b8ef5109b26bda4bb15ff3af9606ef9",
+  "profile_bone_count": 69,
+  "binding_count": 21,
+  "unique_control_count": 20,
+  "runtime_formula": "BindNative: delta = normalize(Inverse(openLocal) * closedLocal); ApplyNative: openLocal * Slerp(identity, delta, weight), then separate spread and thumb opposition operations.",
+  "bindings": [
+    {
+      "control": 0,
+      "bone_path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/thumb_base.R_03",
+      "centered": false,
+      "influence": 1.0,
+      "bone_name": "thumb_base.R_03",
+      "operation": "native_flexion_pose_delta",
+      "name_based_flex_control": 0,
+      "profile_delta_matches_binding_control": true,
+      "delta": {
+        "delta_quaternion_xyzw": [
+          -0.04350674,
+          0.0354422,
+          -0.07011879,
+          0.99595902
+        ],
+        "axis_in_runtime_delta_basis": [
+          -0.4844371,
+          0.39464032,
+          -0.78075586
+        ],
+        "angle_degrees": 10.305222
+      }
+    },
+    {
+      "control": 1,
+      "bone_path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/thumb_base.R_03/thumb_01.R_08",
+      "centered": false,
+      "influence": 1.0,
+      "bone_name": "thumb_01.R_08",
+      "operation": "native_flexion_pose_delta",
+      "name_based_flex_control": 1,
+      "profile_delta_matches_binding_control": true,
+      "delta": {
+        "delta_quaternion_xyzw": [
+          0.21200849,
+          0.42307072,
+          -0.46339349,
+          0.74921962
+        ],
+        "axis_in_runtime_delta_basis": [
+          0.32009899,
+          0.63876928,
+          -0.69965023
+        ],
+        "angle_degrees": 82.954352
+      }
+    },
+    {
+      "control": 1,
+      "bone_path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/thumb_base.R_03/thumb_01.R_08/thumb_02.R_09",
+      "centered": false,
+      "influence": 1.0,
+      "bone_name": "thumb_02.R_09",
+      "operation": "native_flexion_pose_delta",
+      "name_based_flex_control": 1,
+      "profile_delta_matches_binding_control": true,
+      "delta": {
+        "delta_quaternion_xyzw": [
+          0.16830443,
+          -0.12096054,
+          -0.2619325,
+          0.94256752
+        ],
+        "axis_in_runtime_delta_basis": [
+          0.50388183,
+          -0.36214032,
+          -0.78419225
+        ],
+        "angle_degrees": 39.025384
+      }
+    },
+    {
+      "control": 2,
+      "bone_path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/thumb_base.R_03/thumb_01.R_08/thumb_02.R_09/thumb_03.R_010",
+      "centered": false,
+      "influence": 1.0,
+      "bone_name": "thumb_03.R_010",
+      "operation": "native_flexion_pose_delta",
+      "name_based_flex_control": 2,
+      "profile_delta_matches_binding_control": true,
+      "delta": {
+        "delta_quaternion_xyzw": [
+          -0.00916927,
+          0.06184457,
+          -0.23662226,
+          0.9695881
+        ],
+        "axis_in_runtime_delta_basis": [
+          -0.03746498,
+          0.25269233,
+          -0.96682106
+        ],
+        "angle_degrees": 28.333241
+      }
+    },
+    {
+      "control": 3,
+      "bone_path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/thumb_base.R_03",
+      "centered": true,
+      "influence": 0.5,
+      "bone_name": "thumb_base.R_03",
+      "operation": "thumb_opposition_endpoint_alignment",
+      "name_based_flex_control": 0,
+      "profile_delta_matches_binding_control": false,
+      "axis_source": "HandRigDriver.ApplyNativeThumbOpposition from current thumb/index endpoints"
+    },
+    {
+      "control": 4,
+      "bone_path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/index_base.R_012/index_01.R_017",
+      "centered": false,
+      "influence": 1.0,
+      "bone_name": "index_01.R_017",
+      "operation": "native_flexion_pose_delta",
+      "name_based_flex_control": 4,
+      "profile_delta_matches_binding_control": true,
+      "delta": {
+        "delta_quaternion_xyzw": [
+          -0.01560678,
+          -0.01079947,
+          -0.41522084,
+          0.90952265
+        ],
+        "axis_in_runtime_delta_basis": [
+          -0.03754748,
+          -0.02598186,
+          -0.99895702
+        ],
+        "angle_degrees": 49.121063
+      }
+    },
+    {
+      "control": 5,
+      "bone_path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/index_base.R_012/index_01.R_017/index_02.R_018",
+      "centered": false,
+      "influence": 1.0,
+      "bone_name": "index_02.R_018",
+      "operation": "native_flexion_pose_delta",
+      "name_based_flex_control": 5,
+      "profile_delta_matches_binding_control": true,
+      "delta": {
+        "delta_quaternion_xyzw": [
+          -0.04393436,
+          -0.02334803,
+          -0.72491791,
+          0.68703614
+        ],
+        "axis_in_runtime_delta_basis": [
+          -0.06046374,
+          -0.03213224,
+          -0.99765307
+        ],
+        "angle_degrees": 93.208101
+      }
+    },
+    {
+      "control": 6,
+      "bone_path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/index_base.R_012/index_01.R_017/index_02.R_018/index_03.R_019",
+      "centered": false,
+      "influence": 1.0,
+      "bone_name": "index_03.R_019",
+      "operation": "native_flexion_pose_delta",
+      "name_based_flex_control": 6,
+      "profile_delta_matches_binding_control": true,
+      "delta": {
+        "delta_quaternion_xyzw": [
+          0.01918598,
+          0.0632352,
+          -0.65071316,
+          0.75644272
+        ],
+        "axis_in_runtime_delta_basis": [
+          0.02933368,
+          0.09668104,
+          -0.99488306
+        ],
+        "angle_degrees": 81.696816
+      }
+    },
+    {
+      "control": 7,
+      "bone_path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/index_base.R_012/index_01.R_017",
+      "centered": true,
+      "influence": 1.0,
+      "bone_name": "index_01.R_017",
+      "operation": "spread_about_open_pose_axis",
+      "name_based_flex_control": 4,
+      "profile_delta_matches_binding_control": false,
+      "axis_source": "HandRigDriver.CacheNativeSpreadAxes from open-pose wrist/MCP/end transforms"
+    },
+    {
+      "control": 8,
+      "bone_path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/middle_base.R_020/middle_01.R_025",
+      "centered": false,
+      "influence": 1.0,
+      "bone_name": "middle_01.R_025",
+      "operation": "native_flexion_pose_delta",
+      "name_based_flex_control": 8,
+      "profile_delta_matches_binding_control": true,
+      "delta": {
+        "delta_quaternion_xyzw": [
+          0.01416022,
+          -0.00594922,
+          -0.44861894,
+          0.89359115
+        ],
+        "axis_in_runtime_delta_basis": [
+          0.03154555,
+          -0.01325343,
+          -0.99941444
+        ],
+        "angle_degrees": 53.343926
+      }
+    },
+    {
+      "control": 9,
+      "bone_path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/middle_base.R_020/middle_01.R_025/middle_02.R_026",
+      "centered": false,
+      "influence": 1.0,
+      "bone_name": "middle_02.R_026",
+      "operation": "native_flexion_pose_delta",
+      "name_based_flex_control": 9,
+      "profile_delta_matches_binding_control": true,
+      "delta": {
+        "delta_quaternion_xyzw": [
+          0.00042028,
+          0.02251593,
+          -0.73540219,
+          0.67725658
+        ],
+        "axis_in_runtime_delta_basis": [
+          0.00057122,
+          0.03060281,
+          -0.99953146
+        ],
+        "angle_degrees": 94.740735
+      }
+    },
+    {
+      "control": 10,
+      "bone_path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/middle_base.R_020/middle_01.R_025/middle_02.R_026/middle_03.R_027",
+      "centered": false,
+      "influence": 1.0,
+      "bone_name": "middle_03.R_027",
+      "operation": "native_flexion_pose_delta",
+      "name_based_flex_control": 10,
+      "profile_delta_matches_binding_control": true,
+      "delta": {
+        "delta_quaternion_xyzw": [
+          0.06048448,
+          -0.03274194,
+          -0.56848951,
+          0.81981051
+        ],
+        "axis_in_runtime_delta_basis": [
+          0.10562487,
+          -0.05717768,
+          -0.99276085
+        ],
+        "angle_degrees": 69.868341
+      }
+    },
+    {
+      "control": 11,
+      "bone_path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/middle_base.R_020/middle_01.R_025",
+      "centered": true,
+      "influence": 1.0,
+      "bone_name": "middle_01.R_025",
+      "operation": "spread_about_open_pose_axis",
+      "name_based_flex_control": 8,
+      "profile_delta_matches_binding_control": false,
+      "axis_source": "HandRigDriver.CacheNativeSpreadAxes from open-pose wrist/MCP/end transforms"
+    },
+    {
+      "control": 12,
+      "bone_path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/ring_base.R_028/ring_01.R_033",
+      "centered": false,
+      "influence": 1.0,
+      "bone_name": "ring_01.R_033",
+      "operation": "native_flexion_pose_delta",
+      "name_based_flex_control": 12,
+      "profile_delta_matches_binding_control": true,
+      "delta": {
+        "delta_quaternion_xyzw": [
+          0.04936266,
+          0.03373324,
+          -0.51933332,
+          0.85247774
+        ],
+        "axis_in_runtime_delta_basis": [
+          0.09442638,
+          0.06452868,
+          -0.99343833
+        ],
+        "angle_degrees": 63.035613
+      }
+    },
+    {
+      "control": 13,
+      "bone_path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/ring_base.R_028/ring_01.R_033/ring_02.R_034",
+      "centered": false,
+      "influence": 1.0,
+      "bone_name": "ring_02.R_034",
+      "operation": "native_flexion_pose_delta",
+      "name_based_flex_control": 13,
+      "profile_delta_matches_binding_control": true,
+      "delta": {
+        "delta_quaternion_xyzw": [
+          0.00689144,
+          0.03219074,
+          -0.62690128,
+          0.77840288
+        ],
+        "axis_in_runtime_delta_basis": [
+          0.01097773,
+          0.05127832,
+          -0.99862407
+        ],
+        "angle_degrees": 77.770847
+      }
+    },
+    {
+      "control": 14,
+      "bone_path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/ring_base.R_028/ring_01.R_033/ring_02.R_034/ring_03.R_035",
+      "centered": false,
+      "influence": 1.0,
+      "bone_name": "ring_03.R_035",
+      "operation": "native_flexion_pose_delta",
+      "name_based_flex_control": 14,
+      "profile_delta_matches_binding_control": true,
+      "delta": {
+        "delta_quaternion_xyzw": [
+          -0.02122254,
+          -0.04223898,
+          -0.5496172,
+          0.83407818
+        ],
+        "axis_in_runtime_delta_basis": [
+          -0.03847128,
+          -0.07656896,
+          -0.99632181
+        ],
+        "angle_degrees": 66.960053
+      }
+    },
+    {
+      "control": 15,
+      "bone_path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/ring_base.R_028/ring_01.R_033",
+      "centered": true,
+      "influence": 1.0,
+      "bone_name": "ring_01.R_033",
+      "operation": "spread_about_open_pose_axis",
+      "name_based_flex_control": 12,
+      "profile_delta_matches_binding_control": false,
+      "axis_source": "HandRigDriver.CacheNativeSpreadAxes from open-pose wrist/MCP/end transforms"
+    },
+    {
+      "control": 16,
+      "bone_path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/pinky_base.R_036/pinky_01.R_041",
+      "centered": false,
+      "influence": 1.0,
+      "bone_name": "pinky_01.R_041",
+      "operation": "native_flexion_pose_delta",
+      "name_based_flex_control": 16,
+      "profile_delta_matches_binding_control": true,
+      "delta": {
+        "delta_quaternion_xyzw": [
+          0.056991,
+          0.08948896,
+          -0.59627024,
+          0.79574214
+        ],
+        "axis_in_runtime_delta_basis": [
+          0.09410114,
+          0.14776041,
+          -0.98453636
+        ],
+        "angle_degrees": 74.549182
+      }
+    },
+    {
+      "control": 17,
+      "bone_path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/pinky_base.R_036/pinky_01.R_041/pinky_02.R_042",
+      "centered": false,
+      "influence": 1.0,
+      "bone_name": "pinky_02.R_042",
+      "operation": "native_flexion_pose_delta",
+      "name_based_flex_control": 17,
+      "profile_delta_matches_binding_control": true,
+      "delta": {
+        "delta_quaternion_xyzw": [
+          0.17318111,
+          -0.01052796,
+          -0.44707049,
+          0.87751094
+        ],
+        "axis_in_runtime_delta_basis": [
+          0.36112755,
+          -0.02195353,
+          -0.93225798
+        ],
+        "angle_degrees": 57.312897
+      }
+    },
+    {
+      "control": 18,
+      "bone_path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/pinky_base.R_036/pinky_01.R_041/pinky_02.R_042/pinky_03.R_043",
+      "centered": false,
+      "influence": 1.0,
+      "bone_name": "pinky_03.R_043",
+      "operation": "native_flexion_pose_delta",
+      "name_based_flex_control": 18,
+      "profile_delta_matches_binding_control": true,
+      "delta": {
+        "delta_quaternion_xyzw": [
+          0.02464468,
+          0.04163249,
+          -0.33376781,
+          0.941413
+        ],
+        "axis_in_runtime_delta_basis": [
+          0.07307411,
+          0.12344478,
+          -0.98965729
+        ],
+        "angle_degrees": 39.419559
+      }
+    },
+    {
+      "control": 19,
+      "bone_path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/pinky_base.R_036/pinky_01.R_041",
+      "centered": true,
+      "influence": 1.0,
+      "bone_name": "pinky_01.R_041",
+      "operation": "spread_about_open_pose_axis",
+      "name_based_flex_control": 16,
+      "profile_delta_matches_binding_control": false,
+      "axis_source": "HandRigDriver.CacheNativeSpreadAxes from open-pose wrist/MCP/end transforms"
+    }
+  ],
+  "measurement_scope": "Serialized pose/profile plus source-code formula audit only; no Unity runtime transform, vertex response, left-hand axis, or clinical ROM measurement."
+}
