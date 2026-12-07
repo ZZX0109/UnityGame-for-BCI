@@ -80,3 +80,10 @@ The live task mapping was re-read from the main Blackboard on 2026-12-07 (versio
 - The latest canonical task-map audit available to this R24 worktree remains Blackboard v3470 with frozen spec hash `ff5bc9e0089c05b277f86e072434a268d3b21ed1d7250cfc3648778e70b4a082`, recorded above from 2026-12-07. Other local worktree mirrors top out at v1638 and report `NOT_INITIALIZED` / `BLOCKED_NOT_PROVISIONED`, so they are treated as stale and do not replace the canonical audit.
 - GitHub reads for the spec and `ops/virtual-hand-dev/blackboard.md` in `ZZX0109/BCI-Game` returned 404; code search returned no matches. Current explicit `SAFE_STOP` remains the governing constraint. No push, merge, task transition, or REVIEW_PENDING submission occurred.
 - Read-only GitLab search for `CODEX-H12-005` returned no matching work item or merge request, and the visible `virtual-hand` issue board showed zero open and zero closed items. That UI result does not supersede the Blackboard task state.
+
+## Post-audit GitHub update and evidence boundary (2026-12-08)
+
+- After the read-only audit above, the user explicitly requested a GitHub update. The R24 feature branch was refreshed and confirmed non-divergent (`0` commits behind, `7` ahead) before pushing the existing commits. `git ls-remote` verified `codex/h12-005-r24-interactive-input` at `8f6ebf5578f960cff55752613ab3c7e6431b0ec3`. The push changed no files and did not merge, transition Blackboard, or submit REVIEW_PENDING.
+- `Assets/VirtualHand/Experiments/DexterousInputLab/TempImportProbe/` and its `.meta` remain untracked and were not included.
+- A later standalone Shift-plus-letter pose calibration trial ended with zero accepted keyboard events; it was not exported or counted as evidence. `r24-shift-combination.*` and `r24-shift-case-switch.*` remain PlayMode test evidence. Manual standalone Shift-combination evidence is still missing.
+- This update supersedes only the earlier branch-ref snapshot. SAFE_STOP remains in effect; no commits after `8f6ebf55` have been pushed.
