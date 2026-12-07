@@ -1,0 +1,18 @@
+R74 targeted validation
+
+Unity Editor: 2022.3.62f3c1
+Unity executable: D:\SoftwareManagement\Unity\2022.3.62f3c1\Editor\Unity.exe
+Project/worktree: C:\Users\Ait\Desktop\Neuralife-worktrees\Game03-upper-limb-r73-runtime-metrics-20261207
+Base commit: 67f9a3ab05f868b7f27d763e72043b10d7eb7481
+
+EditMode command selection:
+  -runTests -testPlatform EditMode -assemblyNames UpperLimbMetrics.EditModeTests
+Result: 6 passed, 0 failed. See editmode-tests.xml.
+
+PlayMode command selection:
+  -runTests -testPlatform PlayMode -assemblyNames UpperLimbMetrics.PlayModeTests
+Result: 1 passed, 0 failed. See playmode-tests.xml and runtime-metrics.json.
+
+The initial EditMode invocation omitted the assembly filter and ran 593 project tests; 584 passed and 9 unrelated tests failed. The raw result is retained separately as unfiltered-project-editmode-unintended.xml. It is not the R74 acceptance result.
+
+No full suite was rerun. Runtime evidence is Unity software simulation, not human motion or clinical validation.

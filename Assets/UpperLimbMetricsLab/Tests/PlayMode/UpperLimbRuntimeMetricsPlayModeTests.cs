@@ -94,9 +94,19 @@ namespace Neuralife.UpperLimbMetricsLab.Tests
             Assert.Greater(document.right.sampleCount, 0, "No right-arm runtime metric frames were recorded.");
             Assert.AreEqual(0, document.invalidFrameCount, "Invalid frames must be rejected and counted.");
             Assert.Greater(document.samples.Count, 5);
+            Assert.Greater(document.left.elbowPoleContinuityPairCount, 0,
+                "Left arm runtime must produce consecutive nonsingular elbow-pole observations.");
+            Assert.Greater(document.right.elbowPoleContinuityPairCount, 0,
+                "Right arm runtime must produce consecutive nonsingular elbow-pole observations.");
+            Assert.AreEqual(0, document.left.elbowPoleDirectionFlipCount,
+                "The small left target excursion should not reverse the observed elbow pole.");
+            Assert.AreEqual(0, document.right.elbowPoleDirectionFlipCount,
+                "The small right target excursion should not reverse the observed elbow pole.");
+            Assert.AreEqual(document.left.sampleCount, document.left.elbowPoleSampleCount);
+            Assert.AreEqual(document.right.sampleCount, document.right.elbowPoleSampleCount);
             Assert.IsTrue(AllMetricsFinite(document), "The exported metric session contains NaN or Infinity.");
 
-            string evidenceDirectory = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "evidence", "R73"));
+            string evidenceDirectory = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "evidence", "R74"));
             Directory.CreateDirectory(evidenceDirectory);
             string evidencePath = Path.Combine(evidenceDirectory, "runtime-metrics.json");
             Assert.IsTrue(recorder.WriteJson(evidencePath, out string writeError), writeError);
@@ -121,6 +131,11 @@ namespace Neuralife.UpperLimbMetricsLab.Tests
                     !UpperLimbMetricMath.IsFinite(sample.forearmLengthDriftM) ||
                     !UpperLimbMetricMath.IsFinite(sample.wristPalmRelativePositionDriftM) ||
                     !UpperLimbMetricMath.IsFinite(sample.wristPalmRelativeRotationDriftDeg) ||
+                    !UpperLimbMetricMath.IsFinite(sample.elbowPoleRadiusM) ||
+                    !UpperLimbMetricMath.IsFinite(sample.elbowPoleDirectionWorld) ||
+                    !UpperLimbMetricMath.IsFinite(sample.elbowPoleDirectionBody) ||
+                    (sample.hasElbowPoleContinuity &&
+                     !UpperLimbMetricMath.IsFinite(sample.elbowPoleContinuityDot)) ||
                     !UpperLimbMetricMath.IsFinite(sample.wristSpeedMPerS) ||
                     !UpperLimbMetricMath.IsFinite(sample.wristAccelerationMPerS2))
                     return false;

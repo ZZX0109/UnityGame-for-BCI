@@ -61,6 +61,13 @@ namespace Neuralife.UpperLimbMetricsLab
             public Quaternion wristPalmRelativeRotation;
             public Vector3 wristPalmRelativePositionDriftM;
             public float wristPalmRelativeRotationDriftDeg;
+            public float elbowPoleRadiusM;
+            public Vector3 elbowPoleDirectionWorld;
+            public Vector3 elbowPoleDirectionBody;
+            public bool hasElbowPoleDirection;
+            public bool elbowPoleSingular;
+            public bool hasElbowPoleContinuity;
+            public float elbowPoleContinuityDot;
             public bool hasWristDynamics;
             public float wristSpeedMPerS;
             public float wristAccelerationMPerS2;
@@ -87,13 +94,21 @@ namespace Neuralife.UpperLimbMetricsLab
             public float maxWristPalmRelativeRotationDriftDeg;
             public float maxWristSpeedMPerS;
             public float maxWristAccelerationMPerS2;
+            public int elbowPoleSampleCount;
+            public int elbowPoleSingularSampleCount;
+            public int elbowPoleContinuityPairCount;
+            public int elbowPoleDirectionFlipCount;
+            public float minimumElbowPoleRadiusM;
+            public float minimumElbowPoleContinuityDot = 1f;
+            public bool hasElbowPoleContinuity;
         }
 
         [Serializable]
         public sealed class SessionDocument
         {
-            public int schemaVersion = 1;
+            public int schemaVersion = 2;
             public string baselineCommit = BaselineCommit;
+            public string collectorVersion = "R74 elbow pole continuity observer";
             public string scenePath = "Assets/UpperLimbMetricsLab/Scenes/UpperLimbMetricsLab.unity";
             public string environment = "Unity software simulation using the saved Game03 body and existing Game04 hand route; not human motion or clinical evidence.";
             public string startedUtc;
@@ -121,6 +136,8 @@ namespace Neuralife.UpperLimbMetricsLab
             public Vector3 previousWristPosition;
             public bool hasPreviousVelocity;
             public Vector3 previousVelocity;
+            public bool hasPreviousElbowPoleDirection;
+            public Vector3 previousElbowPoleDirectionBody;
         }
 
         readonly List<MotionSample> _samples = new List<MotionSample>();
@@ -209,6 +226,7 @@ namespace Neuralife.UpperLimbMetricsLab
             rig.bindWristPalmRotation = Quaternion.Inverse(overlayWrist.rotation) * hand.transform.rotation;
             rig.hasPreviousTime = false;
             rig.hasPreviousVelocity = false;
+            rig.hasPreviousElbowPoleDirection = false;
             return UpperLimbMetricMath.IsFinite(rig.bindWristPalmOffsetM) &&
                    UpperLimbMetricMath.IsFinite(rig.bindWristPalmRotation);
         }
@@ -219,6 +237,8 @@ namespace Neuralife.UpperLimbMetricsLab
             if (_recording) return Fail("Recording rejected: a metrics session is already active.");
             _samples.Clear();
             _pendingFrames.Clear();
+            ResetMeasurementHistory(_left);
+            ResetMeasurementHistory(_right);
             _invalidFrameCount = 0;
             _droppedFrameCount = 0;
             _startedUtc = DateTime.UtcNow.ToString("o");
@@ -308,6 +328,7 @@ namespace Neuralife.UpperLimbMetricsLab
                 double.IsNaN(frame.timestampS) || double.IsInfinity(frame.timestampS) ||
                 (rig.hasPreviousTime && frame.timestampS < rig.previousTimeS))
             {
+                if (rig != null) rig.hasPreviousElbowPoleDirection = false;
                 _invalidFrameCount++;
                 return;
             }
@@ -363,10 +384,40 @@ namespace Neuralife.UpperLimbMetricsLab
                     out sample.upperArmLengthDriftM) ||
                 !UpperLimbMetricMath.TryMeasureSegmentLengthDrift(rig.elbow.position, rig.wrist.position,
                     sample.calibratedForearmLengthM, out sample.actualForearmLengthM,
-                    out sample.forearmLengthDriftM))
+                    out sample.forearmLengthDriftM) ||
+                !UpperLimbMetricMath.TryMeasureElbowPole(rig.shoulder.position, rig.elbow.position,
+                    rig.wrist.position, out sample.elbowPoleRadiusM,
+                    out sample.elbowPoleDirectionWorld, out sample.elbowPoleSingular))
             {
+                rig.hasPreviousElbowPoleDirection = false;
                 _invalidFrameCount++;
                 return;
+            }
+            sample.hasElbowPoleDirection = !sample.elbowPoleSingular;
+            if (sample.hasElbowPoleDirection)
+            {
+                sample.elbowPoleDirectionBody = Quaternion.Inverse(bodySpace.rotation) *
+                                                sample.elbowPoleDirectionWorld;
+                if (!UpperLimbMetricMath.IsFinite(sample.elbowPoleDirectionBody))
+                {
+                    rig.hasPreviousElbowPoleDirection = false;
+                    _invalidFrameCount++;
+                    return;
+                }
+                if (rig.hasPreviousElbowPoleDirection)
+                {
+                    sample.elbowPoleContinuityDot = Mathf.Clamp(
+                        Vector3.Dot(rig.previousElbowPoleDirectionBody, sample.elbowPoleDirectionBody), -1f, 1f);
+                    sample.hasElbowPoleContinuity = UpperLimbMetricMath.IsFinite(sample.elbowPoleContinuityDot);
+                }
+                rig.previousElbowPoleDirectionBody = sample.elbowPoleDirectionBody;
+                rig.hasPreviousElbowPoleDirection = true;
+            }
+            else
+            {
+                // A near-collinear elbow has no stable pole direction. Break the
+                // pair so its next valid sample cannot create a false flip.
+                rig.hasPreviousElbowPoleDirection = false;
             }
 
             Vector3 currentRelativePosition = Quaternion.Inverse(rig.overlayWrist.rotation) *
@@ -451,9 +502,9 @@ namespace Neuralife.UpperLimbMetricsLab
         static string DefaultOutputPath()
         {
 #if UNITY_EDITOR
-            return Path.GetFullPath(Path.Combine(Application.dataPath, "..", "evidence", "R73", "runtime-metrics.json"));
+            return Path.GetFullPath(Path.Combine(Application.dataPath, "..", "evidence", "R74", "runtime-metrics.json"));
 #else
-            return Path.Combine(Application.persistentDataPath, "R73", "runtime-metrics.json");
+            return Path.Combine(Application.persistentDataPath, "R74", "runtime-metrics.json");
 #endif
         }
 
@@ -498,6 +549,20 @@ namespace Neuralife.UpperLimbMetricsLab
                 summary.maxWristSpeedMPerS = Mathf.Max(summary.maxWristSpeedMPerS, sample.wristSpeedMPerS);
                 summary.maxWristAccelerationMPerS2 = Mathf.Max(summary.maxWristAccelerationMPerS2,
                     sample.wristAccelerationMPerS2);
+                summary.elbowPoleSampleCount++;
+                summary.minimumElbowPoleRadiusM = summary.elbowPoleSampleCount == 1
+                    ? sample.elbowPoleRadiusM
+                    : Mathf.Min(summary.minimumElbowPoleRadiusM, sample.elbowPoleRadiusM);
+                if (sample.elbowPoleSingular) summary.elbowPoleSingularSampleCount++;
+                if (sample.hasElbowPoleContinuity)
+                {
+                    summary.hasElbowPoleContinuity = true;
+                    summary.elbowPoleContinuityPairCount++;
+                    summary.minimumElbowPoleContinuityDot = summary.elbowPoleContinuityPairCount == 1
+                        ? sample.elbowPoleContinuityDot
+                        : Mathf.Min(summary.minimumElbowPoleContinuityDot, sample.elbowPoleContinuityDot);
+                    if (sample.elbowPoleContinuityDot < 0f) summary.elbowPoleDirectionFlipCount++;
+                }
             }
 
             if (summary.sampleCount > 0)
@@ -513,6 +578,13 @@ namespace Neuralife.UpperLimbMetricsLab
         {
             _lastError = message;
             return false;
+        }
+
+        static void ResetMeasurementHistory(SideRig rig)
+        {
+            rig.hasPreviousTime = false;
+            rig.hasPreviousVelocity = false;
+            rig.hasPreviousElbowPoleDirection = false;
         }
 
         void OnDisable()

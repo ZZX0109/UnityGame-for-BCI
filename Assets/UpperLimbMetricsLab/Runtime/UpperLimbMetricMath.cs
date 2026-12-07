@@ -5,6 +5,10 @@ namespace Neuralife.UpperLimbMetricsLab
     /// <summary>Finite, unit-explicit calculations shared by the runtime recorder and its EditMode checks.</summary>
     public static class UpperLimbMetricMath
     {
+        // Numerical geometry epsilon in metres. This only prevents an undefined
+        // direction near collinearity; it is not an acceptance or clinical limit.
+        const float ElbowPoleSingularityEpsilonM = 0.000001f;
+
         public static bool TryMeasurePositionResidual(Vector3 actual, Vector3 reference, out float residualM)
         {
             residualM = 0f;
@@ -34,6 +38,37 @@ namespace Neuralife.UpperLimbMetricsLab
             if (!IsFinite(measuredLengthM)) return false;
             driftM = measuredLengthM - calibratedLengthM;
             return IsFinite(driftM);
+        }
+
+        public static bool TryMeasureElbowPole(
+            Vector3 shoulder, Vector3 elbow, Vector3 wrist,
+            out float radiusM, out Vector3 directionWorld, out bool isSingular)
+        {
+            radiusM = 0f;
+            directionWorld = Vector3.zero;
+            isSingular = false;
+            if (!IsFinite(shoulder) || !IsFinite(elbow) || !IsFinite(wrist)) return false;
+
+            Vector3 shoulderToWrist = wrist - shoulder;
+            float axisLengthSquared = shoulderToWrist.sqrMagnitude;
+            float epsilonSquared = ElbowPoleSingularityEpsilonM * ElbowPoleSingularityEpsilonM;
+            if (!IsFinite(axisLengthSquared) || axisLengthSquared <= epsilonSquared) return false;
+
+            Vector3 shoulderToElbow = elbow - shoulder;
+            float projection = Vector3.Dot(shoulderToElbow, shoulderToWrist) / axisLengthSquared;
+            if (!IsFinite(projection)) return false;
+            Vector3 radial = shoulderToElbow - shoulderToWrist * projection;
+            radiusM = radial.magnitude;
+            if (!IsFinite(radiusM)) return false;
+
+            if (radiusM <= ElbowPoleSingularityEpsilonM)
+            {
+                isSingular = true;
+                return true;
+            }
+
+            directionWorld = radial / radiusM;
+            return IsFinite(directionWorld);
         }
 
         public static bool IsFinite(Vector3 value) =>
