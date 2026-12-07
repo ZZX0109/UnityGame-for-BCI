@@ -344,7 +344,7 @@ namespace Neuralife.VirtualHand.PlayTests
             Assert.That(letterDown.InputSource, Is.EqualTo("replay"));
             Assert.That(letterDown.IsMeasured, Is.False);
             string screenshotPath = SaveCameraEvidence(driver.externalCamera,
-                "r21-keyboard-shift-combo.png");
+                "r24-shift-combination.png");
             TestContext.Progress.WriteLine("ShiftComboScreenshot=" + screenshotPath);
 
             for (int step = 1; step <= 4; step++)
@@ -368,7 +368,7 @@ namespace Neuralife.VirtualHand.PlayTests
             Assert.That(driver.keyboard.ActiveEpisodeCount, Is.Zero);
             Assert.That(driver.keyboard.Trace.Count(x => x.Kind == "Up"), Is.EqualTo(2));
             driver.EndTrial();
-            SaveSessionEvidence(driver, "r21-keyboard-shift-chord.json");
+            SaveSessionEvidence(driver, "r24-shift-combination.json");
         }
 
         [UnityTest]
@@ -472,11 +472,11 @@ namespace Neuralife.VirtualHand.PlayTests
             Assert.That(letterDown.Tip.Side, Is.EqualTo(FingertipIdentity.HandSide.Right));
             Assert.That(letterDown.Tip.Finger, Is.EqualTo(FingertipIdentity.Kind.Pinky));
             string screenshotPath = SaveCameraEvidence(driver.externalCamera,
-                "r22-tracking-loss-recovery.png");
+                "r24-shift-tracking-loss.png");
             TestContext.Progress.WriteLine("TrackingLossRecoveryScreenshot=" + screenshotPath);
 
             driver.EndTrial();
-            SaveSessionEvidence(driver, "r22-tracking-loss-recovery.json");
+            SaveSessionEvidence(driver, "r24-shift-tracking-loss.json");
         }
 
         [UnityTest]
@@ -769,7 +769,7 @@ namespace Neuralife.VirtualHand.PlayTests
                 x.Kind == Neuralife.VirtualHand.FunctionKeyEventKind.Down), Is.True);
             Assert.That(driver.keyboard.ActiveEpisodeCount, Is.Zero);
             driver.EndTrial();
-            SaveSessionEvidence(driver, "r21-keyboard-function-keys.json");
+            SaveSessionEvidence(driver, "r24-function-keys-repeat.json");
         }
 
         [UnityTest]
@@ -1055,7 +1055,7 @@ namespace Neuralife.VirtualHand.PlayTests
                 x.Kind == PianoContactPlayer.TerminalKind.NoteOff), Is.EqualTo(2));
             Assert.That(driver.piano.Player.IsNoteActive("C4"), Is.False);
             driver.EndTrial();
-            SaveSessionEvidence(driver, "r21-piano-repeated-note.json");
+            SaveSessionEvidence(driver, "r24-piano-repeat-interval.json");
         }
 
         [UnityTest]
