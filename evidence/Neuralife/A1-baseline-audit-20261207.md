@@ -138,6 +138,8 @@ c1c86470 的本地候选树包含 `FingertipTargetLab.cs` 和 `FingertipTargetHa
 
 H06-122 虽在管理板为 `ACCEPTED`，但该状态不代表 A3 已完成。独立静态追踪确认其 PS/FE/RU 合成四元数最终作用于 `FirstPersonWrist` 手部根变换；没有单独的前臂 PS 输出。左右默认轴也来自同一套 software-reference 值，现存测试没有规定 PS 到前臂的响应或目标误差阈值。完整的路由、边界和 XML SHA256 记录见 [A3 H06 解剖腕路径审查](https://github.com/ZZX0109/UnityGame-for-BCI/blob/codex/neuralife-a1-audit-20261207/evidence/Neuralife/A3-H06-anatomical-wrist-path-review-20261208.md)。
 
+A3 候选 `70f0622aca253539f93d33585505488cb205bdda` 另有双手持续状态问题：其 `NeuralifeDemoController` 与 R20 共用单个腕姿缓存，自动 held-pose 更新会把最后一次腕姿重新发送给左右两手；它没有带入 H06-110 已验收的逐侧缓存。候选还基于未验收 A2 提交 `48cbfc1a`。详细 blob 对账及持续帧测试缺口见 [A3 候选双手腕部状态审查](https://github.com/ZZX0109/UnityGame-for-BCI/blob/codex/neuralife-a1-audit-20261207/evidence/Neuralife/A3-bilateral-wrist-state-review-20261208.md)。
+
 ## 已提交测试证据与限制
 
 本地候选提交携带这些历史 XML：H05-104 r13 PlayMode 4/4、EditMode 611/611；H06-110 r5 PlayMode 15/15；H06-111 r3 PlayMode 13/13；H06-122 r3 PlayMode 10/10、EditMode 722/722。本轮没有重新运行这些测试；它们不证明实际 Elena 场景、真实人体输入或双手无串扰。A1 没有生成真实人体测量轨迹或新的轨迹 SHA256。
