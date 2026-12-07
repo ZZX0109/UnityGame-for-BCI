@@ -148,6 +148,12 @@ namespace Neuralife.VirtualHand.Diagnostics
             public bool manualSynergyBasisSynthetic;
             public string manualSynergyBasisSha256;
             public float[] manualSynergyCoefficients;
+            public bool manualSynergyDecodedControls20Available;
+            public float[] manualSynergyDecodedControls20;
+            public bool manualSynergyOutputErrorValid;
+            public int manualSynergyOutputErrorDenominator;
+            public float manualSynergyOutputErrorRmsNormalized;
+            public float[] manualSynergyOutputErrorByChannel20;
             public bool trackedJointFrameAvailable;
             public bool trackedJointFrameFresh;
             public bool trackedJointSourceRunning;
@@ -430,6 +436,12 @@ namespace Neuralife.VirtualHand.Diagnostics
                 oppositeHandControlDeviationRmsNormalized = 0f,
                 controlSlewRateRmsNormalizedPerSecond = 0f,
                 controlJitterProxyRmsNormalizedPerSecond2 = 0f,
+                manualSynergyDecodedControls20Available = false,
+                manualSynergyDecodedControls20 = Array.Empty<float>(),
+                manualSynergyOutputErrorValid = false,
+                manualSynergyOutputErrorDenominator = 0,
+                manualSynergyOutputErrorRmsNormalized = 0f,
+                manualSynergyOutputErrorByChannel20 = new float[MotionTraceChannelCount],
                 trackedJointFrameAvailable = false,
                 trackedJointFrameFresh = false,
                 trackedJointSourceRunning = false,
@@ -539,6 +551,23 @@ namespace Neuralife.VirtualHand.Diagnostics
                 sample.manualSynergyBasisSynthetic = synergy.IsSynthetic;
                 sample.manualSynergyBasisSha256 = synergy.BasisSha256 ?? string.Empty;
                 sample.manualSynergyCoefficients = TraceClone(synergy.Coefficients);
+
+                bool acceptedManualSynergyRoute = routed &&
+                    snapshot.Source == AuthorizedHandInputSource.Manual &&
+                    string.Equals(snapshot.SourceId, ManualSourceId, StringComparison.Ordinal) &&
+                    string.Equals(_acceptedControlModeProvenance[sideIndex],
+                        "MANUAL_SYNERGY", StringComparison.Ordinal) &&
+                    sample.sourceLaneControls20Available;
+                if (acceptedManualSynergyRoute)
+                {
+                    sample.manualSynergyDecodedControls20Available = true;
+                    sample.manualSynergyDecodedControls20 = TraceClone(sample.sourceLaneControls20);
+                    sample.manualSynergyOutputErrorValid = TryComputeControlError(
+                        sample.manualSynergyDecodedControls20, applied,
+                        sample.manualSynergyOutputErrorByChannel20,
+                        out sample.manualSynergyOutputErrorRmsNormalized,
+                        out sample.manualSynergyOutputErrorDenominator);
+                }
             }
             else
             {
@@ -898,6 +927,8 @@ namespace Neuralife.VirtualHand.Diagnostics
                     "trackedJointPositionsTrackingOriginSourceUnits and trackedJointRotationsTrackingOriginXyzw: 26 pre-retarget poses per hand, index 0 = official ID 1; positions are tracking-origin-local with units undeclared by ITrackedJointSource and preserved without conversion; rotations are raw XYZW quaternions; trackedJointPoseFinite26 marks numerically serializable poses.",
                     "controlErrorRmsNormalized: RMS(composedControls20 - appliedControls20) on an authorized routed frame; denominator = finite paired channels, maximum 20; Router-to-Driver boundary.",
                     "sourceLaneControls20: 20 controls submitted on the selected authorized source lane when exposed; this is the preferred Replay payload. Legacy or unauthorised-provider frames may omit it.",
+                    "manualSynergyDecodedControls20: the accepted MANUAL source-lane 20-vector while the lab's MANUAL_SYNERGY provenance is active; unit = normalized [0,1] controls; basis rank, coefficients, and basis SHA are recorded alongside it; pre-composition source input.",
+                    "manualSynergyOutputErrorRmsNormalized: RMS(manualSynergyDecodedControls20 - appliedControls20); unit = normalized control fraction; denominator = finite paired channels, maximum 20; source = decoded authorized MANUAL lane; measurement layer = source-lane to HandRigDriver output, only for the lab's active manual synergy source.",
                     "controlSlewRateRmsNormalizedPerSecond: in the 20-channel normalized control space, RMS(frame-to-frame applied control difference / observed frame delta seconds); unit = normalized control/s; denominator = finite paired channels, maximum 20; measurement layer = Driver output. Legacy schema-v1 controlJitterRmsNormalizedPerSecond mirrors this rate and is not a jitter value.",
                     "controlJitterProxyRmsNormalizedPerSecond2: in the 20-channel normalized control space, RMS of 2*(current control rate - previous control rate)/(current frame delta + previous frame delta); unit = normalized control/s^2; denominator = finite paired rates, maximum 20, requiring three consecutive frames in the same routed source epoch; measurement layer = Driver output. This discrete smoothness proxy does not isolate frequency-domain tremor.",
                     "targetBoneRotationDeltaRmsDeg: RMS geodesic local rotation change from trace-start baseline for bones bound to the selected channel; denominator = bound bones; actual rig readback.",
@@ -911,7 +942,6 @@ namespace Neuralife.VirtualHand.Diagnostics
                     "The required ITrackedJointSource contract has no source sequence; trackedJointSourceSequenceAvailable stays false unless the optional sequenced-source contract is implemented. The authorized ingress sourceSequence fields also remain unavailable in the current snapshot, and Router revision is never substituted.",
                     "Fingertip targets/residuals and IK reachable/unreachable status are not exposed by this lab snapshot.",
                     "Latency is not calculated because source and observation clock domains are not declared as shared.",
-                    "Synergy coefficients are recorded when present, but decoded-target error is not separately estimated.",
                     "Frequency-domain hand tremor is not measured; the control jitter proxy is a discrete second-difference smoothness indicator only.",
                 },
                 sides = metadata,

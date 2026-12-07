@@ -463,6 +463,14 @@ namespace Neuralife.VirtualHand.PlayTests
             Assert.That(lastTraceFrame.left.source, Is.EqualTo(AuthorizedHandInputSource.Manual.ToString()));
             Assert.That(lastTraceFrame.left.manualSynergyAvailable, Is.True);
             Assert.That(lastTraceFrame.left.manualSynergyCoefficients, Is.EqualTo(coefficients));
+            Assert.That(lastTraceFrame.left.manualSynergyDecodedControls20Available, Is.True);
+            Assert.That(ControlsNear(lastTraceFrame.left.manualSynergyDecodedControls20,
+                expectedControls, 1e-6f), Is.True,
+                "the trace should preserve the decoded MANUAL_SYNERGY vector before composition");
+            Assert.That(lastTraceFrame.left.manualSynergyOutputErrorValid, Is.True);
+            Assert.That(lastTraceFrame.left.manualSynergyOutputErrorDenominator, Is.EqualTo(20));
+            Assert.That(lastTraceFrame.left.manualSynergyOutputErrorRmsNormalized, Is.LessThan(0.003f),
+                "the decoded synergy target should be compared with actual HandRigDriver output");
             Assert.That(lastTraceFrame.left.appliedControls20, Has.Length.EqualTo(20));
             Assert.That(lastTraceFrame.left.boneLocalRotationsXyzw.Length, Is.GreaterThan(0));
             Assert.That(lastTraceFrame.left.controlErrorValid, Is.True);
