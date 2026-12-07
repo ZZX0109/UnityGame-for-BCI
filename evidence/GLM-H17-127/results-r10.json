@@ -1,0 +1,83 @@
+{
+ "task": "GLM-H17-127",
+ "round": "r10",
+ "suite": "Neuralife.VirtualHand.Tests.HandRomCalibrationLabTests",
+ "platform": "PlayMode",
+ "unity": "2022.3.62f3c1 batchmode -runTests",
+ "summary": {
+  "total": "13",
+  "passed": "13",
+  "failed": "0"
+ },
+ "cases": [
+  {
+   "name": "AppliedBounds_CanOnlyNarrow_ConfiguredRom",
+   "result": "Passed"
+  },
+  {
+   "name": "AppliedProfile_Constrains_ExerciseTargets",
+   "result": "Passed"
+  },
+  {
+   "name": "Calibration_Export_IsVersionedJson_WithHonestyNote",
+   "result": "Passed"
+  },
+  {
+   "name": "CaptureScenePng",
+   "result": "Passed"
+  },
+  {
+   "name": "CommandChange_WithFrozenBones_Refuses",
+   "result": "Passed"
+  },
+  {
+   "name": "NonFiniteLabValue_RefusesSampling",
+   "result": "Passed"
+  },
+  {
+   "name": "OperatorApply_PersistsPerSide_Independent",
+   "result": "Passed"
+  },
+  {
+   "name": "OperatorApply_Refused_LeavesPriorStateUnchanged",
+   "result": "Passed"
+  },
+  {
+   "name": "SidesCalibrate_Independently_NoLeakage",
+   "result": "Passed"
+  },
+  {
+   "name": "TargetFollow_PresentsOnly_UserMovesIndependently",
+   "result": "Passed"
+  },
+  {
+   "name": "TrackingVerdict_MissingBoneRefuses_TwoTargetCase",
+   "result": "Passed"
+  },
+  {
+   "name": "UnderSampledCalibration_RefusesApply",
+   "result": "Passed"
+  },
+  {
+   "name": "ValidBone_NotFollowingCommand_Refuses",
+   "result": "Passed"
+  }
+ ],
+ "receipts": {
+  "codeSha": "aae48bf3ff06e53119ce050805f1f28374bd4c18",
+  "codeShaNote": "the r10 code+evidence commit, measured from a clean tree BEFORE this receipts file exists",
+  "evidenceHeadSha": "final-HEAD-after-receipts-commit (documented in the receipt commit message; a file cannot contain its own committing SHA)",
+  "unityExitCode": "0",
+  "exitCodeSource": "measured by the runner, not hardcoded",
+  "captures": [
+   "scene.png (positive: evaluated on-target verdict)",
+   "scene-negative.png (missing-bone refusal verdict)"
+  ]
+ },
+ "review_responses": {
+  "hour0445 (committed scene.png still says tracking: not evaluated yet)": "CaptureScenePng now RUNS the full operator loop on the loaded saved scene before the screenshot: calibrate+apply the right side, present the envelope target, move the actual bones through the accepted manual SetControl route, evaluate, and let the lab's own Update refresh the board - scene.png shows 'tracking: tracking 11/11 controls within 25 deg (on target)' with TARGET 0.500 and ACTUAL 24.6 deg, eyeball-verified",
+  "hour0445 (no saved-scene evidence of operator movement followed by actual-bone target verdict)": "the same test now also captures the NEGATIVE verdict on the saved scene: after destroying the right rig the board shows 'tracking: refused: control 0 actual bone read missing (tracking loss?)' captured as scene-negative.png (the right hand is visibly gone; the left hand and board remain)",
+  "kept from r9": "the missing-bone fail-closed denominator gate and all 13 author tests stay green (13/13, EXIT=0)"
+ },
+ "result": "PASS"
+}
