@@ -9,6 +9,7 @@ using System.Collections;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.TestTools;
+using UnityEngine.SceneManagement;
 
 namespace Neuralife.VirtualHand.Rehabilitation
 {
@@ -23,10 +24,16 @@ namespace Neuralife.VirtualHand.Rehabilitation
         [UnitySetUp]
         public IEnumerator SetUp()
         {
-            // load the SAVED scene (registered in build settings by the
-            // accepted builder); play mode runs it as authored
-            yield return UnityEngine.SceneManagement.SceneManager
-                .LoadSceneAsync(ScenePath);
+            // load the SAVED scene file. EditorSceneManager.LoadSceneInPlayMode
+            // needs NO build-settings registration (review hour1945: the
+            // registration edit to ProjectSettings was out of task scope
+            // and is reverted), and unlike EditorSceneManager.OpenScene it
+            // is legal inside play mode.
+            UnityEditor.SceneManagement.EditorSceneManager
+                .LoadSceneInPlayMode(ScenePath,
+                    new LoadSceneParameters(LoadSceneMode.Single));
+            // let the scene objects' Awake/OnEnable run before lookups
+            yield return null;
             _controller = Object.FindAnyObjectByType<
                 HandRehabSessionLabController>();
             Assert.That(_controller, Is.Not.Null,
