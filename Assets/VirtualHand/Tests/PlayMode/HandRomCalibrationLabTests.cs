@@ -680,6 +680,38 @@ namespace Neuralife.VirtualHand.Tests
             Assert.That(board.text, Does.Contain("tracking:"),
                 "the independent-movement verdict line is on the board");
 
+            // r10 (review hour0445): the capture must show the EVALUATED
+            // verdict, never "not evaluated yet". The operator moves the
+            // actual RIGHT-hand bones to the presented target through the
+            // accepted manual route (the run stays presentation-only),
+            // then the verdict is evaluated ON the saved scene and the
+            // board refreshes with it BEFORE the screenshot.
+            _calib.SetOperatorSide(HandSide.Right);
+            _calib.BeginCalibration(HandSide.Right);
+            for (int i = 0; i < 5; i++)
+            {
+                _lab.SetControl(HandSide.Right, 4,
+                    i % 2 == 0 ? 0.7f : 0.3f);
+                Assert.That(_calib.SampleRange(HandSide.Right), Is.True);
+            }
+            Assert.That(_calib.ApplyOperatorAction(),
+                Does.Contain("applied"));
+            _calib.PresentTargetAtPhase(0.5f);
+            yield return null;
+            _lab.SetControl(HandSide.Right, 4, 0.5f); // the user's own move
+            yield return null;
+            yield return null;
+            Assert.That(_calib.EvaluateTargetTracking(25f), Is.True,
+                "the operator's independent motion reaches the presented " +
+                "target (verdict: " + _calib.LastTrackingVerdict + ")");
+            yield return null; // the lab's Update refreshes the board
+            Assert.That(board.text, Does.Contain("tracking: tracking"),
+                "the board shows the EVALUATED tracking verdict");
+            Assert.That(board.text, Does.Contain("(on target)"),
+                "the positive verdict is visible on the scene board");
+            Assert.That(board.text, Does.Not.Contain("not evaluated yet"),
+                "the stale not-evaluated line is gone");
+
             var rt = RenderTexture.GetTemporary(1024, 640, 24);
             var previousTarget = cam.targetTexture;
             cam.targetTexture = rt;
@@ -733,6 +765,67 @@ namespace Neuralife.VirtualHand.Tests
             Assert.That(rightHits, Is.GreaterThan(10),
                 "the right half shows real hand content");
             Object.Destroy(verify);
+
+            // r10 NEGATIVE (review hour0445): the missing-bone refusal is
+            // also a REAL saved-scene capture — destroy the whole right
+            // rig, re-present, and the board shows the explicit
+            // fail-closed refusal verdict (no silent denominator
+            // shrinkage), captured as scene-negative.png.
+            _calib.PresentTargetAtPhase(0.5f);
+            yield return null;
+            Object.Destroy(_lab.rightDriver.gameObject);
+            yield return null;
+            yield return null;
+            Assert.That(_calib.EvaluateTargetTracking(25f), Is.False,
+                "a missing bone read refuses the whole verdict");
+            yield return null; // the lab's Update refreshes the board
+            Assert.That(board.text, Does.Contain("refused"),
+                "the refusal verdict is on the scene board");
+            Assert.That(board.text, Does.Contain("bone read missing"),
+                "the missing-bone reason is on the scene board");
+
+            var rt2 = RenderTexture.GetTemporary(1024, 640, 24);
+            // the positive block destroyed ITS camera; the negative
+            // capture makes a fresh one at the same vantage
+            var cam2Go = new GameObject("EvidenceCameraNegative");
+            var cam2 = cam2Go.AddComponent<Camera>();
+            cam2Go.transform.position = new Vector3(0f, 0.45f, 1.35f);
+            cam2Go.transform.rotation = Quaternion.LookRotation(
+                new Vector3(0f, 0.12f, 0f) - cam2Go.transform.position);
+            cam2.fieldOfView = 60f;
+            cam2.targetTexture = rt2;
+            cam2.Render();
+            RenderTexture.active = rt2;
+            var tex2 = new Texture2D(rt2.width, rt2.height,
+                TextureFormat.RGB24, false);
+            tex2.ReadPixels(new Rect(0, 0, rt2.width, rt2.height), 0, 0);
+            tex2.Apply();
+            cam2.targetTexture = null;
+            RenderTexture.active = null;
+            RenderTexture.ReleaseTemporary(rt2);
+            System.IO.File.WriteAllBytes(System.IO.Path.Combine(dir,
+                "scene-negative.png"), tex2.EncodeToPNG());
+            Object.Destroy(cam2Go);
+            Object.Destroy(tex2);
+            yield return null;
+
+            // light content assert only: the right hand is destroyed in
+            // this negative capture, so the two-half assert does not apply
+            var verify2 = new Texture2D(2, 2);
+            verify2.LoadImage(System.IO.File.ReadAllBytes(
+                System.IO.Path.Combine(dir, "scene-negative.png")));
+            var p2 = verify2.GetPixels();
+            int lit2 = 0, total2 = 0;
+            for (int i = 0; i < p2.Length; i += 8)
+            {
+                float lum = p2[i].r * 0.299f + p2[i].g * 0.587f +
+                            p2[i].b * 0.114f;
+                if (lum > 0.15f) lit2++;
+                total2++;
+            }
+            Assert.That((float)lit2 / total2, Is.GreaterThan(0.02f),
+                "the negative capture still shows the board and left hand");
+            Object.Destroy(verify2);
         }
     }
 }
