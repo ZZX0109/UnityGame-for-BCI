@@ -507,14 +507,66 @@ namespace Neuralife.VirtualHand
         {
             normal = Vector3.zero;
             longitudinal = Vector3.zero;
-            if (!TryGetPosition(joints, validity, TrackedJoint.Palm, out var palm) ||
-                !TryGetPosition(joints, validity, TrackedJoint.IndexMetacarpal, out var indexBase) ||
-                !TryGetPosition(joints, validity, TrackedJoint.MiddleMetacarpal, out var middleBase) ||
-                !TryGetPosition(joints, validity, TrackedJoint.LittleMetacarpal, out var littleBase))
+            bool hasPalm = TryGetPosition(joints, validity, TrackedJoint.Palm, out var palm);
+            if (!hasPalm && !TryGetPosition(joints, validity, TrackedJoint.Wrist, out palm))
                 return false;
 
-            longitudinal = middleBase - palm;
-            Vector3 lateral = littleBase - indexBase;
+            // Keep the palm frame usable when one optical MCP landmark is lost.
+            // Prefer the middle base for the distal axis and the outermost valid
+            // MCP bases for the lateral axis. If the middle base is missing, use
+            // Wrist-to-Palm when available, then a lateral-projected base centroid.
+            Vector3 firstBase = Vector3.zero;
+            Vector3 lastBase = Vector3.zero;
+            Vector3 baseSum = Vector3.zero;
+            Vector3 middleBase = Vector3.zero;
+            int baseCount = 0;
+            bool hasMiddleBase = false;
+
+            if (TryGetPosition(joints, validity, TrackedJoint.IndexMetacarpal, out var indexBase))
+            {
+                firstBase = indexBase;
+                lastBase = indexBase;
+                baseSum += indexBase;
+                baseCount++;
+            }
+            if (TryGetPosition(joints, validity, TrackedJoint.MiddleMetacarpal, out middleBase))
+            {
+                if (baseCount == 0) firstBase = middleBase;
+                lastBase = middleBase;
+                baseSum += middleBase;
+                baseCount++;
+                hasMiddleBase = true;
+            }
+            if (TryGetPosition(joints, validity, TrackedJoint.RingMetacarpal, out var ringBase))
+            {
+                if (baseCount == 0) firstBase = ringBase;
+                lastBase = ringBase;
+                baseSum += ringBase;
+                baseCount++;
+            }
+            if (TryGetPosition(joints, validity, TrackedJoint.LittleMetacarpal, out var littleBase))
+            {
+                if (baseCount == 0) firstBase = littleBase;
+                lastBase = littleBase;
+                baseSum += littleBase;
+                baseCount++;
+            }
+            if (baseCount < 2)
+                return false;
+
+            Vector3 lateral = lastBase - firstBase;
+            if (hasMiddleBase)
+                longitudinal = middleBase - palm;
+            else if (hasPalm && TryGetPosition(joints, validity, TrackedJoint.Wrist, out var wrist))
+                longitudinal = palm - wrist;
+            else
+            {
+                // Remove any radial/ulnar offset from the remaining-base
+                // centroid so a missing middle MCP does not tilt the hand frame.
+                Vector3 lateralAxis = lateral.normalized;
+                Vector3 baseCentroid = baseSum / baseCount;
+                longitudinal = Vector3.ProjectOnPlane(baseCentroid - palm, lateralAxis);
+            }
             Vector3 cross = Vector3.Cross(longitudinal, lateral);
             if (longitudinal.sqrMagnitude < 1e-10f || cross.sqrMagnitude < 1e-10f ||
                 !IsFinite(longitudinal) || !IsFinite(cross))

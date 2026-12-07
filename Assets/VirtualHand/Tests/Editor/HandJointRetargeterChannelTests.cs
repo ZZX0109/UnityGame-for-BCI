@@ -123,6 +123,46 @@ namespace Neuralife.VirtualHand.Tests
         }
 
         [Test]
+        public void FillIndependentControls_UsesRemainingPalmLandmarksDuringPartialTracking()
+        {
+            int frame = 0;
+            var missingLandmarks = new[]
+            {
+                TrackedJoint.Palm,
+                TrackedJoint.MiddleMetacarpal,
+                TrackedJoint.LittleMetacarpal
+            };
+
+            foreach (bool mirrored in new[] { false, true })
+            foreach (TrackedJoint missing in missingLandmarks)
+            {
+                var poses = StraightHand(mirrored);
+                var validity = AllValid();
+                var indexChain = new[]
+                {
+                    TrackedJoint.IndexMetacarpal, TrackedJoint.IndexProximal,
+                    TrackedJoint.IndexIntermediate, TrackedJoint.IndexDistal,
+                    TrackedJoint.IndexTip
+                };
+                float angle = mirrored ? -8f : 8f;
+                RotateTail(poses, indexChain, 1, Vector3.forward, angle);
+                validity[(int)missing] = false;
+
+                var controls = new float[20];
+                HandJointRetargeter.FillIndependentControls(controls, poses, validity,
+                                                            null, maxSpreadAngleDeg: 20f);
+                WriteTrace("partial_palm_frame", mirrored ? "left_mirrored" : "right_reference",
+                           frame++, "index_splay_missing_" + missing, 7, angle, "deg",
+                           poses, validity, new float[20], controls);
+
+                Assert.That(controls[7], Is.EqualTo(0.7f).Within(0.01f),
+                    "remaining palm landmarks must preserve the measured index spread when " + missing + " is unavailable");
+                Assert.That(controls[4], Is.EqualTo(0f).Within(0.01f),
+                    "partial tracking must not reinterpret index lateral splay as MCP flexion");
+            }
+        }
+
+        [Test]
         public void FillIndependentControls_ThumbOppositionUsesSignedCenteredRangeForBothHands()
         {
             int frame = 0;
