@@ -123,7 +123,7 @@ R19 文件的 `source_type=REPLAY`、`physics_source=UNITY_SIMULATION`，坐标�
 
 ## 限制与下一步
 
-1. A1 已核实本地精确 H05/H06 候选对象及其测试证据；公开远端的精确 SHA 仍不可达。H05-104 仍是 REVIEW_PENDING；H06-110 触及另一执行者正在处理的 NeuralifeDemoController，暂不导入。
+1. A1 后续远端复核（见 [A1-baseline-audit-20261207.md](A1-baseline-audit-20261207.md)）确认 H06-122 精确验收 SHA 已公开，且 H06-110/111 是其祖先；这组提交仍未进入 R20 `a0fb6473`。H05-104 精确候选仍未出现在公开 H05 分支历史，且保持 REVIEW_PENDING。H06 链涉及另一执行者维护的 NeuralifeDemoController，公共文件冻结期间不导入。
 2. A2 的独立候选没有在真实左右 Elena Prefab 上校准轴向、符号、角度范围或指尖误差。当前的 Unity 回放/合成输入不能代替光学设备或真人。
 3. R20 PlayMode 的真实 Elena 集成测试被基线已存在的 `MissingCollider` 阻断；本阶段没有改动受保护的公共控制器链去规避它。
 4. 多指 IK、Synergy、真实光学接入、腕部空间姿态、左右串扰、失追恢复指标和逐帧质量采集尚未完成。A3–A8 仍待实施。
