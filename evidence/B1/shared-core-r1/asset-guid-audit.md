@@ -44,3 +44,9 @@ Game03 Prefab 位于 Assets/StreetCrossing/Resources/FirstPersonFullBody.prefab�
 ## 审计结论
 
 底层全身 FBX、左右手 Prefab、右手 GLB 和已存在的 Rig Profile 字节及 GUID 均保持一致；全身 Prefab 中上臂、肘、腕的骨骼对象引用也相同。需要继续统一的是 Prefab 序列化配置以及 Game04 对共享包旧版本的固定依赖。此审计没有修改 Elena 源网格、BindPose、皮肤或原始 GUID。
+
+## B7 后续复核
+
+共享运行时接入提交 37023949e21c21fe203f5584c25c21b2d11a41a0 后，Game03 当前包目录 tree 为 0d275c3f714cf369c413ca7b2c6113cdfced71b0，与 Game04 固定的 commit 30e9cb9d0f24db24e46d0aa003f8519fa5564829 的包目录 tree 完全相同；当前包版本恢复为 0.2.0，UpperLimbRuntime.cs 已纳入共享包。因此本报告审计基线上的包 API 差异已在共享核心中消除，Game04 仍固定旧提交，但包字节相同。
+
+此复核还确认 Game04 的 BilateralUpperLimbController 已调用共享状态机的 TrySubmitJointInputFrame、TryTickInputSilence 和 TryEndInputStream；该消费端在 403fdd11c41265d043bbf1afcd4361f1162c77d9 已接入。两项目 Prefab 序列化差异和腕掌视觉连续性仍是后续工作。Game03 当前共享状态机验证记录见 evidence/B7/shared-core-r1/README.md。

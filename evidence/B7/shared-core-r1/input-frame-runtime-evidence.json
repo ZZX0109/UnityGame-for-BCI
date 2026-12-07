@@ -1,0 +1,20 @@
+{
+    "schemaVersion": 1,
+    "baselineCommit": "a0bd69fd40bf8a6930a974717d0377c1678ff527",
+    "simulatedSoftwareOnly": true,
+    "inputSourceId": "stereo-left-01",
+    "inputClockId": "stereo-clock-left",
+    "inputProvenance": "SensorMeasured",
+    "sourceEpoch": 4,
+    "sourceRevision": 7,
+    "sourceTimestampS": 100.25,
+    "leftWristMoveM": 0.1629222333431244,
+    "rightOppositeWristDriftM": 0.0,
+    "upperArmLengthErrorM": 2.9802322387695315e-8,
+    "forearmLengthErrorM": 2.9802322387695315e-8,
+    "leftHandSourceCategory": "device_measured",
+    "outputAngleUnit": "rad",
+    "outputRadiansConversionResidual": 1.1175870895385743e-8,
+    "inputFrameStatus": "Fresh",
+    "runtimeScreenshotPath": "evidence/B7/shared-core-r1/visuals/input-frame-left-arm-runtime.png"
+}
