@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "project": "Game04-VirtualHand",
+  "scene": "Assets/VirtualHand/Experiments/UpperLimbCore/NeuralifeUpperLimbLab.unity",
+  "inputProvenance": "Simulated",
+  "softwareOnly": true,
+  "frameStatus": "Fresh",
+  "source": {
+    "sourceId": "game04-left-sim",
+    "clockId": "game04-test-clock",
+    "side": "Left",
+    "epoch": 1,
+    "revision": 4
+  },
+  "metrics": {
+    "leftWristMoveM": 0.00268073962,
+    "rightOppositeWristDriftM": 0.0,
+    "upperArmLengthErrorM": 4.47034836e-8,
+    "forearmLengthErrorM": 0.0
+  },
+  "verifiedTransitions": [
+    "fresh source-frame acceptance and metadata propagation",
+    "stale source transition and held pose",
+    "source recovery",
+    "stream end requires a new epoch",
+    "invalid nonfinite input receipt retains the raw value as a string",
+    "replay skips receipt records and consumes version-5 motion records"
+  ],
+  "limitations": [
+    "These are Unity software simulation results; no patient or physical tracking device was tested.",
+    "This measurement covers the existing saved rig and controller path, not a full anatomical shoulder-to-hand validation."
+  ]
+}

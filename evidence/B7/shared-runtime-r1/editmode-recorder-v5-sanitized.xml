@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="1" result="Passed" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-07 18:57:29Z" end-time="2026-12-07 18:57:30Z" duration="0.0653389">
+  <test-suite type="TestSuite" id="1887" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="779" result="Passed" start-time="2026-12-07 18:57:29Z" end-time="2026-12-07 18:57:30Z" duration="0.065339" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="2757" name="Neuralife.VirtualHand.Tests.dll" fullname="Neuralife.VirtualHand.Tests.dll" runstate="Runnable" testcasecount="729" result="Passed" start-time="2026-12-07 18:57:29Z" end-time="2026-12-07 18:57:30Z" duration="0.051130" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+
+
+        <property name="platform" value="EditMode" />
+      </properties>
+      <test-suite type="TestSuite" id="2758" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="727" result="Passed" start-time="2026-12-07 18:57:29Z" end-time="2026-12-07 18:57:30Z" duration="0.046522" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="2759" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="727" result="Passed" start-time="2026-12-07 18:57:29Z" end-time="2026-12-07 18:57:30Z" duration="0.042670" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="2761" name="Tests" fullname="Neuralife.VirtualHand.Tests" runstate="Runnable" testcasecount="702" result="Passed" start-time="2026-12-07 18:57:29Z" end-time="2026-12-07 18:57:30Z" duration="0.039033" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="2637" name="UpperLimbCoreTests" fullname="Neuralife.VirtualHand.Tests.UpperLimbCoreTests" classname="Neuralife.VirtualHand.Tests.UpperLimbCoreTests" runstate="Runnable" testcasecount="42" result="Passed" start-time="2026-12-07 18:57:29Z" end-time="2026-12-07 18:57:30Z" duration="0.032924" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="2680" name="RecorderPublishesOnlyCompletedNdjsonAfterCleanStop" fullname="Neuralife.VirtualHand.Tests.UpperLimbCoreTests.RecorderPublishesOnlyCompletedNdjsonAfterCleanStop" methodname="RecorderPublishesOnlyCompletedNdjsonAfterCleanStop" classname="Neuralife.VirtualHand.Tests.UpperLimbCoreTests" runstate="Runnable" seed="1639762333" result="Passed" start-time="2026-12-07 18:57:30Z" end-time="2026-12-07 18:57:30Z" duration="0.021760" asserts="0">
+                <properties />
+                <output><![CDATA[[UpperLimbTraceRecorder] Recording: <USERPROFILE>\AppData\Local\Temp\UpperLimbTraceRecorderTest-743a563172434f39a5bbc954e7787a5d\upper-limb-v5-20261207T185730008Z-88fbea6de436429cbd310a3935534bba.ndjson.partial
+]]></output>
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

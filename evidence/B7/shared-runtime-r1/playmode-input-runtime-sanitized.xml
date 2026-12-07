@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="2" result="Passed" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-07 18:51:45Z" end-time="2026-12-07 18:51:46Z" duration="0.722243">
+  <test-suite type="TestSuite" id="1000" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="125" result="Passed" start-time="2026-12-07 18:51:45Z" end-time="2026-12-07 18:51:46Z" duration="0.722243" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1163" name="Neuralife.VirtualHand.PlayTests.dll" fullname="Neuralife.VirtualHand.PlayTests.dll" runstate="Runnable" testcasecount="125" result="Passed" start-time="2026-12-07 18:51:45Z" end-time="2026-12-07 18:51:46Z" duration="0.715298" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+
+
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1164" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="121" result="Passed" start-time="2026-12-07 18:51:45Z" end-time="2026-12-07 18:51:46Z" duration="0.714275" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1165" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="121" result="Passed" start-time="2026-12-07 18:51:45Z" end-time="2026-12-07 18:51:46Z" duration="0.713458" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1167" name="PlayTests" fullname="Neuralife.VirtualHand.PlayTests" runstate="Runnable" testcasecount="106" result="Passed" start-time="2026-12-07 18:51:45Z" end-time="2026-12-07 18:51:46Z" duration="0.712476" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="1134" name="UpperLimbRuntimeInputFramePlayModeTests" fullname="Neuralife.VirtualHand.PlayTests.UpperLimbRuntimeInputFramePlayModeTests" classname="Neuralife.VirtualHand.PlayTests.UpperLimbRuntimeInputFramePlayModeTests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-12-07 18:51:45Z" end-time="2026-12-07 18:51:46Z" duration="0.710806" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1135" name="JointFramesDriveSavedRigWithIndependentSourcesStaleHoldAndRecovery" fullname="Neuralife.VirtualHand.PlayTests.UpperLimbRuntimeInputFramePlayModeTests.JointFramesDriveSavedRigWithIndependentSourcesStaleHoldAndRecovery" methodname="JointFramesDriveSavedRigWithIndependentSourcesStaleHoldAndRecovery" classname="Neuralife.VirtualHand.PlayTests.UpperLimbRuntimeInputFramePlayModeTests" runstate="Runnable" seed="1242616680" result="Passed" start-time="2026-12-07 18:51:45Z" end-time="2026-12-07 18:51:45Z" duration="0.522498" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[UpperLimbTraceRecorder] Recording: <GAME04_WORKTREE>\evidence\B7\shared-runtime-r1\game04-traces\upper-limb-v5-20261207T185145542Z-5f1dd88c78d74e2e82e8975615fbb6cc.ndjson.partial
+leftWristMoveM=0.00268073962; rightDriftM=0; upperArmLengthErrorM=4.47034836E-08; forearmLengthErrorM=0
+]]></output>
+              </test-case>
+              <test-case id="1136" name="RecorderKeepsReceiptsJsonSafeAndReplaySkipsThem" fullname="Neuralife.VirtualHand.PlayTests.UpperLimbRuntimeInputFramePlayModeTests.RecorderKeepsReceiptsJsonSafeAndReplaySkipsThem" methodname="RecorderKeepsReceiptsJsonSafeAndReplaySkipsThem" classname="Neuralife.VirtualHand.PlayTests.UpperLimbRuntimeInputFramePlayModeTests" runstate="Runnable" seed="111241702" result="Passed" start-time="2026-12-07 18:51:45Z" end-time="2026-12-07 18:51:46Z" duration="0.181334" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[UpperLimbTraceRecorder] Recording: <GAME04_WORKTREE>\evidence\B7\shared-runtime-r1\game04-traces\upper-limb-v5-20261207T185145996Z-5d6f3217ab5b4938b0de60caf2b8c92d.ndjson.partial
+[UpperLimbTraceRecorder] Recording: <GAME04_WORKTREE>\evidence\B7\shared-runtime-r1\game04-traces\upper-limb-v5-20261207T185146000Z-e26d58f7718e4abd8de6539d23c66a7c.ndjson.partial
+]]></output>
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

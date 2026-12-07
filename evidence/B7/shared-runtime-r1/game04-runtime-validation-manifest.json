@@ -1,0 +1,107 @@
+{
+  "schemaVersion": 1,
+  "stage": "B7-R1 Game04 shared source-frame lifecycle integration",
+  "recordedDate": "2026-12-08",
+  "baseCommit": "f2d2f564a67a558a5ba78b2ac92c48a00d3e0e9a",
+  "consumerCommit": "906c1e64ae7794e8f0eca5f42ed96fb731132b9e",
+  "package": {
+    "repository": "ZZX0109/UnityGame-for-BCI",
+    "path": "Packages/com.neuralife.upper-limb-core",
+    "version": "0.2.0",
+    "commit": "30e9cb9d0f24db24e46d0aa003f8519fa5564829",
+    "implemented": [
+      "canonical joint-frame validation",
+      "independent left/right source watermarks",
+      "source, clock, provenance, epoch, and revision continuity",
+      "silence detection, held-pose transition, recovery, and explicit stream end",
+      "structured source-frame receipts"
+    ]
+  },
+  "consumer": {
+    "project": "Game04-VirtualHand",
+    "adapter": "Assets/VirtualHand/Scripts/Runtime/UpperLimbCore/BilateralUpperLimbController.cs",
+    "motionFrameSchema": 5,
+    "angleUnits": "radians canonical with legacy degree fields",
+    "boneWriter": "Existing Game04 controller and saved rig path",
+    "handRoute": "Existing authorized hand grant and 20 hand channels remain independent"
+  },
+  "environment": {
+    "unity": "2022.3.62f3c1",
+    "mode": "Windows batchmode, nographics",
+    "noPhysicalSensorOrPatient": true
+  },
+  "tests": [
+    {
+      "name": "Shared runtime EditMode",
+      "filter": "UpperLimbRuntimeInputFrameTests",
+      "result": "passed",
+      "total": 7,
+      "passed": 7,
+      "failed": 0,
+      "xml": "evidence/B7/shared-runtime-r1/editmode-input-runtime-sanitized.xml",
+      "xmlSha256": "b3e9849b5924693b5eaea5d9ce5bdb853afa2925d13600bff063a88fb478b8a7"
+    },
+    {
+      "name": "Game04 saved-scene source-frame PlayMode",
+      "filter": "UpperLimbRuntimeInputFramePlayModeTests",
+      "result": "passed",
+      "total": 2,
+      "passed": 2,
+      "failed": 0,
+      "xml": "evidence/B7/shared-runtime-r1/playmode-input-runtime-sanitized.xml",
+      "xmlSha256": "498378ca789f46ec45ca5ae234df192b411b054c503c4145eacc6080d61c5c8b"
+    },
+    {
+      "name": "Version-5 recorder finalization EditMode",
+      "filter": "UpperLimbCoreTests.RecorderPublishesOnlyCompletedNdjsonAfterCleanStop",
+      "result": "passed",
+      "total": 1,
+      "passed": 1,
+      "failed": 0,
+      "xml": "evidence/B7/shared-runtime-r1/editmode-recorder-v5-sanitized.xml",
+      "xmlSha256": "d7ce9e78327a942bb25d93819009e637e4b49175e5f7974be138cc123b26499a"
+    },
+    {
+      "name": "Existing upper-limb saved-scene PlayMode regression",
+      "filter": "UpperLimbCorePlayModeTests",
+      "result": "partial_with_known_existing_scene_settling_failures",
+      "total": 4,
+      "passed": 2,
+      "failed": 2,
+      "xml": "evidence/B7/shared-runtime-r1/playmode-legacy-upper-limb-sanitized.xml",
+      "xmlSha256": "68d418d72617b7404514021468fd9c093e311f7a2541a6d0b8b59bd306be8f2b",
+      "failedTests": [
+        "ActualLeftAndRightWristsCrossMidlineWithoutElbowBranchFlip: actual bound arm did not settle on waypoint 0",
+        "ActualScenePublishesV4FkTraceForBilateralIndependentMotion: target angle reached, but the pose-settled assertion remained false"
+      ],
+      "failureClassification": "The same two upper-limb scene-settling failures were present in the earlier Game04 baseline validation."
+    },
+    {
+      "name": "Full Game04 EditMode attempt",
+      "result": "aborted_by_nographics_camera_render_native_crash",
+      "xml": null,
+      "note": "evidence/B7/shared-runtime-r1/game04-full-editmode-abort.txt",
+      "noteSha256": "88d360e9a8157e0f419698d2610be7b1fc65f1067de997cd6365af53a22c79fa"
+    }
+  ],
+  "savedRigEvidence": {
+    "scene": "Assets/VirtualHand/Experiments/UpperLimbCore/NeuralifeUpperLimbLab.unity",
+    "inputProvenance": "Simulated",
+    "runtimeMetrics": "evidence/B7/shared-runtime-r1/game04-runtime-metrics.json",
+    "runtimeMetricsSha256": "d4188265dee79cebb161c36cc820e973f70bae1de600fbfc62577139c796ce47",
+    "trace": "evidence/B7/shared-runtime-r1/game04-traces/upper-limb-v5-20261207T185146000Z-e26d58f7718e4abd8de6539d23c66a7c.ndjson",
+    "traceRecords": 8,
+    "traceSha256": "fed0258615cc95e768f3fb755eaa02bfa9d0e8b3c04e52ca8706446a592ed6ed",
+    "traceContains": [
+      "version-5 motion frames",
+      "accepted and rejected source-frame control events and receipts",
+      "finite JSON receipt with raw NaN preserved as the string NaN"
+    ]
+  },
+  "limitations": [
+    "This increment integrates the shared joint-frame lifecycle only. It does not complete anatomical shoulder-axis calibration, shared FK/IK ownership, or full shoulder-to-hand runtime behavior.",
+    "The Game04 PlayMode evidence is software simulation; no patient or physical tracking device was tested.",
+    "A runtime screenshot was not captured in the nographics run.",
+    "The full EditMode suite did not complete because its scene-rendering test called Camera.Render in nographics mode."
+  ]
+}

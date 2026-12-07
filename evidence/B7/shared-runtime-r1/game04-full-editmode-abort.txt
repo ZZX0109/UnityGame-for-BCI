@@ -1,0 +1,15 @@
+Game04 full EditMode run note
+
+Unity: 2022.3.62f3c1
+Invocation: batchmode + nographics + RunTests + EditMode
+Result: Unity native crash; no NUnit XML was produced.
+
+The managed stack trace entered UnityEngine.Camera.Render from
+AvatarBlueOutlineRenderTestHelper.Capture while running
+AvatarBlueOutlineRenderTests.BlueStyleRendersSceneOcclusionAndRestoresOriginalMaterial.
+The failure is in the scene-rendering test path under nographics. The shared
+upper-limb runtime tests were run separately and produced passing XML results.
+
+The raw Unity log was left out because it contains machine-local paths and
+process metadata. The crash type and stack frames above were copied from that
+log before it was discarded.
