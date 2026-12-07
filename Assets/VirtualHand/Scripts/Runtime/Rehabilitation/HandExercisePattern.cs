@@ -85,28 +85,77 @@ namespace Neuralife.VirtualHand.Rehabilitation
             return new HandExercisePattern(id, channels, open, closed);
         }
 
-        static readonly int[] AllFingers = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13 };
+        // H17-123 (spec: freeze the accepted HandJointLab labels): the
+        // 20-control contract is Thumb MCP/PIP/DIP/Opposition (0..3),
+        // then Index/Middle/Ring/Little MCP/PIP/DIP/Spread groups at
+        // (f+1)*4. The flexion channels are therefore 0,1,2 (thumb) and
+        // 4,5,6 / 8,9,10 / 12,13,14 / 16,17,18 (the four fingers' MCP/
+        // PIP/DIP) — index 14 (Little DIP) belongs to Little, NOT 11.
         static readonly int[] Thumbs = { 0, 1, 2 };
-        static readonly int[] IndexFinger = { 3, 4, 5 };
-        static readonly int[] MiddleFinger = { 6, 7, 8 };
-        static readonly int[] RingFinger = { 9, 10, 11 };
-        static readonly int[] LittleFinger = { 12, 13, 14 };
+        static readonly int[] IndexFinger = { 4, 5, 6 };
+        static readonly int[] MiddleFinger = { 8, 9, 10 };
+        static readonly int[] RingFinger = { 12, 13, 14 };
+        static readonly int[] LittleFinger = { 16, 17, 18 };
+        static readonly int[] AllFingers =
+            { 0, 1, 2, 4, 5, 6, 8, 9, 10, 12, 13, 14, 16, 17, 18 };
+        static readonly int[] McpChannels = { 0, 4, 8, 12, 16 };
+        static readonly int[] PipChannels = { 1, 5, 9, 13, 17 };
+        static readonly int[] DipChannels = { 2, 6, 10, 14, 18 };
 
-        /// <summary>Flat hand: everything extended (hook-fist start pose).</summary>
+        /// <summary>
+        /// Flat hand: every flexion channel extended (0 at every phase) —
+        /// the hook-fist start pose.
+        /// </summary>
         public static HandExercisePattern FlatHand() =>
             Flexion("flat_hand", AllFingers, 0f, 0f);
 
-        /// <summary>Hook fist: MCPs extended, IPs flexed (intrinsic-plus).</summary>
+        /// <summary>
+        /// Hook fist: MCPs stay extended while PIPs and DIPs curl fully
+        /// (intrinsic-plus) — anatomically distinct from a full fist.
+        /// </summary>
         public static HandExercisePattern HookFist() =>
-            Flexion("hook_fist", AllFingers, 0f, 1f);
+            ByJointGroup("hook_fist", McpOpen: 0f, PipClosed: 1f, DipClosed: 1f);
 
-        /// <summary>Full fist: every finger channel fully flexed.</summary>
+        /// <summary>Full fist: every finger joint channel fully flexed.</summary>
         public static HandExercisePattern FullFist() =>
-            Flexion("full_fist", AllFingers, 0f, 1f);
+            ByJointGroup("full_fist", McpOpen: 0f, PipClosed: 1f, DipClosed: 1f,
+                McpClosed: 1f);
 
-        /// <summary>Table hand: MCPs flexed, IPs extended.</summary>
+        /// <summary>
+        /// Table hand: MCPs flexed halfway, IPs stay extended (the hand
+        /// flat on the table lifting only at the knuckles).
+        /// </summary>
         public static HandExercisePattern TableHand() =>
-            Flexion("table_hand", AllFingers, 0f, 0.5f);
+            ByJointGroup("table_hand", McpOpen: 0f, PipClosed: 0f, DipClosed: 0f,
+                McpClosed: 0.5f);
+
+        /// <summary>
+        /// H17-123: builds a whole-hand gesture by joint group so the four
+        /// named therapeutic movements get distinct anatomical signatures.
+        /// The thumb follows the same MCP/IP scheme (channels 0,1,2).
+        /// </summary>
+        static HandExercisePattern ByJointGroup(
+            string id, float McpOpen, float PipClosed, float DipClosed,
+            float McpClosed = 0f)
+        {
+            var channels = AllFingers;
+            var open = new float[channels.Length];
+            var closed = new float[channels.Length];
+            for (int i = 0; i < channels.Length; i++)
+            {
+                int c = channels[i];
+                float closedValue;
+                if (c == 0 || c == 4 || c == 8 || c == 12 || c == 16)
+                    closedValue = McpClosed;                     // MCP chain
+                else if (c == 1 || c == 5 || c == 9 || c == 13 || c == 17)
+                    closedValue = PipClosed;                     // PIP chain
+                else
+                    closedValue = DipClosed;                     // DIP chain
+                open[i] = McpOpen;
+                closed[i] = closedValue;
+            }
+            return new HandExercisePattern(id, channels, open, closed);
+        }
 
         /// <summary>Single finger flexion/extension by finger name.</summary>
         public static HandExercisePattern SingleFinger(string finger)
