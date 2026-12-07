@@ -1,0 +1,2 @@
+HandSynergy bimanual finger coordination lab (two independent actual channels; MANUAL route; software simulation only)
+capture: live scene through camera.Render -> RT

@@ -1,0 +1,73 @@
+{
+  "task": "GLM-H17-126",
+  "round": "r1",
+  "generated_utc": "2026-12-07T13:08:48.885424Z",
+  "suite": "Neuralife.VirtualHand.Tests.BimanualCoordinationLabTests",
+  "platform": "PlayMode",
+  "unity": "2022.3.62f3c1 batchmode -runTests",
+  "summary": {
+    "total": 9,
+    "passed": 9,
+    "failed": 0
+  },
+  "acceptance_map": {
+    "Synchronous_Pair_Completes": "both actual channels cross within the lag window -> one synchronous completion",
+    "Alternating_Order_Recorded_And_Enforced": "distinct sequential onsets complete in either order; order recorded side-labelled",
+    "Alternating_TooClose_Onsets_Rejected": "onsets closer than the min separation refuse onsets-too-close; no credit",
+    "OneSided_NeverCompletes": "a one-sided sequence never completes a bilateral pair",
+    "MirrorDerived_DisplayOnly_CannotComplete": "MIRROR_DERIVED side is display-only: pair rejected even though both channels moved",
+    "ModeSwitch_ClearsStaleOnsets": "mode switch clears stale onsets; no duplicate credit",
+    "UnknownMode_And_NullName_Refused": "unknown / null mode names refuse with typed reasons",
+    "NonFiniteThreshold_Refused": "NaN/Inf thresholds refuse invalid-threshold",
+    "Visual_SavedScene_Capture": "saved scene loads, pair completes, capture shows both hands + readable status"
+  },
+  "cases": [
+    {
+      "name": "Alternating_Order_Recorded_And_Enforced",
+      "result": "Passed",
+      "duration_s": 0.366
+    },
+    {
+      "name": "Alternating_TooClose_Onsets_Rejected",
+      "result": "Passed",
+      "duration_s": 0.17
+    },
+    {
+      "name": "MirrorDerived_DisplayOnly_CannotComplete",
+      "result": "Passed",
+      "duration_s": 0.167
+    },
+    {
+      "name": "ModeSwitch_ClearsStaleOnsets",
+      "result": "Passed",
+      "duration_s": 0.182
+    },
+    {
+      "name": "NonFiniteThreshold_Refused",
+      "result": "Passed",
+      "duration_s": 0.169
+    },
+    {
+      "name": "OneSided_NeverCompletes",
+      "result": "Passed",
+      "duration_s": 0.18
+    },
+    {
+      "name": "Synchronous_Pair_Completes",
+      "result": "Passed",
+      "duration_s": 0.184
+    },
+    {
+      "name": "UnknownMode_And_NullName_Refused",
+      "result": "Passed",
+      "duration_s": 0.173
+    },
+    {
+      "name": "Visual_SavedScene_Capture",
+      "result": "Passed",
+      "duration_s": 0.541
+    }
+  ],
+  "honesty": "scores derive from two independent ACTUAL control channels read from the accepted HandJointLab state; MIRROR_DERIVED is display-only; software simulation only, no clinical claims",
+  "capture": "evidence/GLM-H17-126/h17126-r1-scene.png"
+}
