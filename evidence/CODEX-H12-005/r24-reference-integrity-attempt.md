@@ -10,6 +10,12 @@
 - 沿用 [R23 基线清单](r23-baseline-manifest.json) 中的场景 GUID 和专属文件归属；没有触碰 H12-020/H12-105 文件、共享 Host/Router/接触状态机或人体 Prefab。
 - 正式周期仍为 `SAFE_STOP`；没有启动周期、推送、合并或提交 `REVIEW_PENDING`。
 
+## Blackboard 任务映射与状态
+
+- [R23 基线清单](r23-baseline-manifest.json) 记录的 Blackboard canonical/view 为 v3279；本专项会话的最新权限核对仍为 `CODEX-H12-005=BLOCKED`、调度器 `SAFE_STOP`、`GLM-H12-020=REVIEW_PENDING`、`GLM-H12-105=BLOCKED`。本地 R24 实现未改变这些板项。
+- 本轮范围对应 `CODEX-H12-005` 的独立实验室增量；复用已接受的 H12-022 键盘接入、H12-103 功能键运行时及 H12-106 十指身份依赖。没有改动这些依赖的归属、公共输入代码或 H12-020/H12-105 文件。
+- R24 测试和提交仅是独立工作区软件证据，不解除 `BLOCKED` 或启动正式周期；保留管理员指定的后续验收步骤。
+
 ## 本轮实现
 
 - 键盘试次请求时冻结参考文本，运行期间显示只读快照，导出使用冻结值；最终文本改为只读，避免跳过空间接触事件直接改结果。
