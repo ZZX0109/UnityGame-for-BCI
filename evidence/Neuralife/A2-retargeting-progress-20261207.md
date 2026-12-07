@@ -71,6 +71,8 @@ A1 的文件树、Blob SHA、候选提交 SHA 和追踪输入链审计见 [A1-ba
 
 相同的 17 项基线失败为：9 项 Demo 未注册 Build Settings；1 项 R12 source epoch 预期状态不符；1 项 R19 `FingerTransfer_RebasesOnceAndKeepsOneBinding`；6 项 R20 场景因 `MissingCollider` 无法完成初始化。特别是 `JointControlAuthorizedInputMovesRealElenaBone` 受相同 `MissingCollider` 阻塞，故本轮没有证明真实 Elena 场景下的骨骼驱动验收。
 
+R20 PlayMode 的堆栈将异常定位在 Hub 启动复位路径：`NeuralifeDemoController.Start → EnterMode → ClearModeState → PhysicalGraspLabDriver.ResetLab → RestoreBodies → ApplyProfile`。EditMode `PhysicalGraspSceneTests` 已验证 3 个序列化刚体/碰撞体 profile 有效；尚未确认为什么运行时复位阶段的 collider/Rigidbody 校验失败，因此不把它描述成已定位的静态场景引用缺失。
+
 ### 候选算法的同输入对照
 
 - 单通道路由：PlayMode 合成追踪将 IndexIntermediate 旋转输入送入候选 Provider，断言仅 Index PIP 通道变化、其余 Index 屈曲通道不动，且场景只有一个 Router。该测试通过；它验证注入数据的软件链路，不是光学设备或真人测量。
