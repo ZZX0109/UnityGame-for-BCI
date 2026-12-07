@@ -120,6 +120,12 @@ namespace Neuralife.VirtualHand.Rehabilitation
             _countedRepetitions = 0;
             _activePatientInputSeq = 0;
             _mirrorWriteSeq = 0;
+            // r4: a new session re-arms the authorized credential bar —
+            // the chain keeps its epoch/revision across sessions, so the
+            // first qualifying frame of THIS session must be newer than
+            // whatever the previous session qualified on
+            _lastQualifiedRevision = 0;
+            _lastQualifiedEpoch = 0;
             _trace.Add("START " + _recorder.SessionId);
         }
 
@@ -156,6 +162,26 @@ namespace Neuralife.VirtualHand.Rehabilitation
         /// multiple events can land in ONE frame and order still holds.</summary>
         long _activePatientInputSeq;
 
+        /// <summary>
+        /// r4 (review 2026-12-07 substantive): the authorized-input chain
+        /// the eligibility credential comes from. The lab's own controls
+        /// can be written by ANY software caller, so target-side movement
+        /// alone is NOT patient evidence — the movement must be backed by
+        /// a fresh authorized-input publication (Revision advancing) on
+        /// the target side. Null wiring (no scene host) => registration is
+        /// conservatively refused, exactly as the review allows.
+        /// </summary>
+        public VirtualHandHost authorizedInputHost;
+
+        /// <summary>r4: authorized Revision at the last ACCEPTED active-
+        /// patient registration (the credential bar the next one must
+        /// clear). A frozen/stale chain cannot qualify.</summary>
+        long _lastQualifiedRevision;
+
+        /// <summary>r4: authorized Epoch at the last ACCEPTED registration
+        /// (epoch may also advance; both must be seen together).</summary>
+        long _lastQualifiedEpoch;
+
         /// <summary>Monotonic sequence of the last mirror write to the
         /// target side (0 = none yet).</summary>
         long _mirrorWriteSeq;
@@ -165,23 +191,29 @@ namespace Neuralife.VirtualHand.Rehabilitation
         static long _orderSeq;
 
         /// <summary>
-        /// r3 (review hour18): registers ONE real active-patient input
-        /// event on the mirror's target side — and PROVES it: the live
-        /// target-side controls must have MOVED since the last mirror
-        /// write (a bare method call with no target-hand movement is
-        /// typed-refused and cannot un-exclude the side). Source-side
-        /// must be the mirror's target side. This — and ONLY a passing
-        /// event — restores voluntary scoring for the excluded side,
-        /// until the next mirror write revokes it again.
+        /// r3+ (review 2026-12-07 substantive): registers ONE real
+        /// active-patient input event on the mirror's target side. THREE
+        /// gates must all pass:
+        ///   1. SIDE — the event claims the mirror's target side;
+        ///   2. MOVEMENT — the live target-side controls moved since the
+        ///      last mirror write (the mirrored pose itself cannot count);
+        ///   3. AUTHORIZED CREDENTIAL — the authorized-input chain
+        ///      published a NEW frame for the target side (Revision/Epoch
+        ///      strictly beyond the last qualified one). The lab's
+        ///      controls alone are writable by any software caller, so
+        ///      without this fresh authorized publication the movement is
+        ///      NOT patient evidence and registration is conservatively
+        ///      refused (review-sanctioned conservative mode).
+        /// Every accepted event restores voluntary scoring for the
+        /// excluded side only until the next mirror write revokes it.
         /// </summary>
         public bool RegisterActivePatientInput(HandSide side)
         {
             if (MirrorAdapter == null) return false; // no mirror: normal
                                                      // scoring needs no event
             if (side != MirrorAdapter.TargetSide) return false;
-            // r3: no verified target-hand movement since the last mirror
-            // write => the "event" is not real patient input; a mirrored
-            // pose left on the bones must NOT be scored as active
+
+            // gate 2: real target-side movement since the last write
             if (MirrorAdapter.TargetSideMovedSinceLastWrite() != true)
             {
                 _trace.Add("ACTIVE_PATIENT refused side=" + side +
@@ -189,9 +221,37 @@ namespace Neuralife.VirtualHand.Rehabilitation
                     " seq=" + _orderSeq);
                 return false;
             }
+
+            // gate 3: fresh authorized publication on the target side
+            if (authorizedInputHost == null)
+            {
+                _trace.Add("ACTIVE_PATIENT refused side=" + side +
+                    " reason=no-authorized-input-host (conservative " +
+                    "exclusion stands) seq=" + _orderSeq);
+                return false;
+            }
+            var authSide = side == HandSide.Left
+                ? SeatedHandSide.Left : SeatedHandSide.Right;
+            if (!authorizedInputHost.TryGetAuthorizedInputSnapshot(
+                    authSide, out var snap) ||
+                !snap.Active || snap.Revision <= 0 ||
+                snap.Revision == _lastQualifiedRevision &&
+                snap.Epoch == _lastQualifiedEpoch)
+            {
+                _trace.Add("ACTIVE_PATIENT refused side=" + side +
+                    " reason=no-fresh-authorized-frame (conservative " +
+                    "exclusion stands) seq=" + _orderSeq);
+                return false;
+            }
+
+            // all gates passed: qualify and remember the credential bar
+            _lastQualifiedRevision = snap.Revision;
+            _lastQualifiedEpoch = snap.Epoch;
             _activePatientInputSeq = ++_orderSeq;
             _trace.Add("ACTIVE_PATIENT input side=" + side + " seq=" +
-                _activePatientInputSeq + " verified=moved-since-last-write");
+                _activePatientInputSeq + " verified=moved+authorized" +
+                " epoch=" + snap.Epoch + " rev=" + snap.Revision +
+                " src=" + snap.Source);
             return true;
         }
 

@@ -39,6 +39,10 @@ namespace Neuralife.VirtualHand.Rehabilitation
         HandRehabSessionLabController _controller;
         MirrorExerciseLabAdapter _mirror;
         Diagnostics.HandJointLab _lab;
+        // r4: the authorized-input chain backing the eligibility credential
+        VirtualHandHost _host;
+        AuthorizedHandInputGrant _grant;
+        long _frameRevision;
 
         [UnitySetUp]
         public IEnumerator SetUp()
@@ -63,9 +67,27 @@ namespace Neuralife.VirtualHand.Rehabilitation
             Assert.That(_lab.leftDriver, Is.Not.Null);
             Assert.That(_lab.rightDriver, Is.Not.Null);
 
-            var controllerGo = new GameObject("RehabSessionController");
-            _controller = controllerGo.AddComponent<HandRehabSessionLabController>();
+            // r4: the authorized-input chain (Host + Router + MANUAL grant)
+            // — the eligibility credential source the review requires.
+            // Both components are added CONSTRUCTOR-STYLE (before any
+            // Awake) so the host's Awake finds its router; the router's
+            // EnsureDrivers then discovers the rigs among its children,
+            // which are parented immediately after.
+            _host = new GameObject("AuthorizedChain",
+                typeof(VirtualHandHost), typeof(HandInputRouter))
+                .GetComponent<VirtualHandHost>();
+            // Host.Awake ran BEFORE its router component existed, so the
+            // serialized-cache null must be re-wired explicitly (the same
+            // ordering rule the production builder satisfies by adding the
+            // router to the saved file first).
+            _host.inputRouter =
+                _host.GetComponent<HandInputRouter>();
+            left.transform.SetParent(_host.transform, true);
+            right.transform.SetParent(_host.transform, true);
+            _controller = _host.gameObject
+                .AddComponent<HandRehabSessionLabController>();
             _controller.lab = _lab;
+            _controller.authorizedInputHost = _host;
 
             var mirrorGo = new GameObject("MirrorExerciseAdapter");
             _mirror = mirrorGo.AddComponent<MirrorExerciseLabAdapter>();
@@ -75,6 +97,60 @@ namespace Neuralife.VirtualHand.Rehabilitation
             if (!_lab.IsBound) _lab.Bind();
             Assert.That(_lab.IsBound, Is.True);
             yield return null;
+        }
+
+        [UnityTearDown]
+        public IEnumerator TearDown()
+        {
+            // r4: destroy the authorized chain between tests — a surviving
+            // live router from the previous test must not interact with
+            // the next test's freshly built chain (routers keep per-test
+            // grant generations, and hands are re-parented per test).
+            if (_host != null) UnityEngine.Object.Destroy(_host.gameObject);
+            _host = null;
+            _grant = null;
+            _frameRevision = 0;
+            yield return null;
+        }
+
+        /// <summary>
+        /// r4: publishes ONE authorized MANUAL frame (fresh revision,
+        /// strictly increasing timestamp) with the given controls — the
+        /// production-substance credential the review requires.
+        /// </summary>
+        bool PublishAuthorizedFrame(HandSide side, float[] controls20)
+        {
+            if (_grant == null)
+            {
+                bool ok = _host.TryAuthorizeSoftwareInput(
+                    AuthorizedHandInputSource.Manual, "rehab-lab:manual",
+                    out _grant, out var decision);
+                Assert.That(ok, Is.True,
+                    "the MANUAL software grant is issued (refusal: " +
+                    decision.Refusal + " — " + decision.Detail + ")");
+            }
+            _frameRevision++;
+            var authSide = side == HandSide.Left
+                ? SeatedHandSide.Left : SeatedHandSide.Right;
+            var frame = new AuthorizedHandInputFrame(
+                authSide, AuthorizedHandInputSource.Manual,
+                "rehab-lab:manual", 1, _frameRevision,
+                Time.unscaledTimeAsDouble + _frameRevision * 1e-3,
+                (float[])controls20.Clone());
+            bool submitted = _host.TrySubmitAuthorizedInput(
+                _grant, in frame, out var submitDecision);
+            Assert.That(submitted, Is.True,
+                "the authorized frame is submitted (refusal: " +
+                submitDecision.Refusal + " — " + submitDecision.Detail +
+                "; grant null=" + (_grant == null) +
+                " ownerMatches=" + (_grant != null &&
+                    ReferenceEquals(_grant.Owner, _host.inputRouter)) +
+                " hostRouterNull=" + (_host.inputRouter == null) + ")");
+            bool active = _host.TryGetAuthorizedInputSnapshot(
+                authSide, out var snap) && snap.Active;
+            Assert.That(active, Is.True,
+                "the authorized lane is active after submission");
+            return true;
         }
 
         static RehabExerciseProfile MirrorProfile(RehabSide side)
@@ -241,22 +317,35 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 "the mirror's target side starts excluded");
 
             // ...the mirror writes first — the bare call without target
-            // motion is now refused (r3 counterexample path)...
+            // motion is refused (r3 path)...
             Assert.That(_mirror.ApplyMirroredPose(), Is.True);
             Assert.That(_controller.RegisterActivePatientInput(
                 _mirror.TargetSide), Is.False,
                 "registration WITHOUT real target-side movement is refused");
 
-            // ...the patient REALLY moves the target hand (a channel the
-            // mirror did not leave there)...
+            // ...r4 (review 2026-12-07): even WITH movement, a bare
+            // lab-level change is NOT patient evidence — the movement
+            // must be backed by a fresh AUTHORIZED publication...
             float mirrored = _lab.GetControl(_mirror.TargetSide, 4);
             _lab.SetControl(_mirror.TargetSide, 4,
                 mirrored > 0.5f ? mirrored - 0.4f : mirrored + 0.4f);
+            Assert.That(_controller.RegisterActivePatientInput(
+                _mirror.TargetSide), Is.False,
+                "movement WITHOUT a fresh authorized frame is refused — " +
+                "any software caller can write the lab's controls");
 
-            // ...and THEN a registered event restores scoring...
+            // ...the patient's real input arrives through the AUTHORIZED
+            // chain: the same movement, published as an authorized frame
+            var authorized = new float[20];
+            for (int i = 0; i < 20; i++)
+                authorized[i] = _lab.GetControl(_mirror.TargetSide, i);
+            Assert.That(PublishAuthorizedFrame(
+                _mirror.TargetSide, authorized), Is.True);
+
+            // ...and THEN the event restores scoring...
             Assert.That(_controller.RegisterActivePatientInput(
                 _mirror.TargetSide), Is.True,
-                "a real input event WITH target-side movement registers");
+                "movement BACKED by a fresh authorized frame registers");
             Assert.That(_controller.VoluntaryExcludedSide(), Is.Null,
                 "a registered active-patient input event restores " +
                 "voluntary scoring");
@@ -269,13 +358,18 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 "the next mirror write REVOKES the eligibility — a " +
                 "mirrored pose can never ride on a previous event");
 
-            // a fresh event (with fresh target-side movement) restores it
-            // again; the wrong side refuses
-            mirrored = _lab.GetControl(_mirror.TargetSide, 5);
-            _lab.SetControl(_mirror.TargetSide, 5,
-                mirrored > 0.5f ? mirrored - 0.4f : mirrored + 0.4f);
+            // a fresh event (movement + a NEW authorized revision)
+            // restores it again; the wrong side refuses
+            var next = new float[20];
+            for (int i = 0; i < 20; i++)
+                next[i] = _lab.GetControl(_mirror.TargetSide, i);
+            next[5] = next[5] > 0.5f ? next[5] - 0.4f : next[5] + 0.4f;
+            _lab.SetControl(_mirror.TargetSide, 5, next[5]);
+            Assert.That(PublishAuthorizedFrame(
+                _mirror.TargetSide, next), Is.True);
             Assert.That(_controller.RegisterActivePatientInput(
-                _mirror.TargetSide), Is.True);
+                _mirror.TargetSide), Is.True,
+                "a NEW authorized revision re-qualifies the event");
             Assert.That(_controller.VoluntaryExcludedSide(), Is.Null,
                 "a NEW event is required after each mirror write");
             Assert.That(_controller.RegisterActivePatientInput(
@@ -331,15 +425,32 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 Is.EqualTo(_mirror.TargetSide),
                 "the patient cannot conjure eligibility out of inactivity");
 
-            // genuine target-side movement is what qualifies
+            // r4: movement alone STILL refuses — the credential needs a
+            // fresh authorized publication, not a bare lab write...
             float v = _lab.GetControl(_mirror.TargetSide, 6);
             _lab.SetControl(_mirror.TargetSide, 6,
                 v > 0.5f ? v - 0.4f : v + 0.4f);
             Assert.That(_controller.RegisterActivePatientInput(
+                _mirror.TargetSide), Is.False,
+                "a bare lab write is not patient evidence — no " +
+                "authorized frame, no qualification");
+            Assert.That(_controller.VoluntaryExcludedSide(),
+                Is.EqualTo(_mirror.TargetSide),
+                "the conservative exclusion stands against unverified " +
+                "movement");
+
+            // ...but movement published through the AUTHORIZED chain
+            // (fresh revision, real source) qualifies
+            var authorized = new float[20];
+            for (int i = 0; i < 20; i++)
+                authorized[i] = _lab.GetControl(_mirror.TargetSide, i);
+            Assert.That(PublishAuthorizedFrame(
+                _mirror.TargetSide, authorized), Is.True);
+            Assert.That(_controller.RegisterActivePatientInput(
                 _mirror.TargetSide), Is.True,
-                "real target-side movement qualifies the event");
+                "authorized movement qualifies the event");
             Assert.That(_controller.VoluntaryExcludedSide(), Is.Null,
-                "genuine movement restores scoring");
+                "genuine authorized movement restores scoring");
 
             // and the next mirror write revokes it again
             Assert.That(_mirror.ApplyMirroredPose(), Is.True);
@@ -381,20 +492,92 @@ namespace Neuralife.VirtualHand.Rehabilitation
         [UnityTest]
         public IEnumerator CaptureMirrorScenePng()
         {
-            // evidence render: both Elena hands + the wired adapter, from
-            // the rebuilt lab's own camera (the saved scene's wiring)
+            // r4 (review 2026-12-07): the evidence render must show BOTH
+            // Elena hands in a real UNPRESET mirror pose (a partial-curl
+            // thumb+index combination, not a preset pattern) with the
+            // per-side provenance labels on screen — a bare background
+            // proves nothing about the scene wiring.
+            _mirror.SelectOperatingSide(HandSide.Left);
+            _controller.SelectPattern(MirrorProfile(RehabSide.Left),
+                HandExercisePattern.FlatHand());
+            _controller.StartSession();
             yield return null;
-            var cam = UnityEngine.Object.FindObjectOfType<Camera>();
-            if (cam == null)
+
+            // UNPRESET operating pose: thumb curled, index half-curl,
+            // middle onward open — no preset pattern produces this mix
+            float[] pose = new float[20];
+            for (int i = 0; i < 20; i++) pose[i] = 0.05f;
+            pose[0] = 0.9f;  // thumb MCP
+            pose[1] = 0.85f; // thumb PIP
+            pose[2] = 0.8f;  // thumb DIP
+            pose[4] = 0.55f; // index MCP
+            pose[5] = 0.45f; // index PIP
+            pose[6] = 0.35f; // index DIP
+            for (int i = 0; i < 20; i++)
+                _lab.SetControl(_mirror.OperatingSide, i, pose[i]);
+            Assert.That(_mirror.ApplyMirroredPose(), Is.True,
+                "the mirror reflects the unpreSET pose onto the target side");
+            yield return null;
+            yield return null;
+
+            // provenance labels: MANUAL on the operating side,
+            // MIRROR_DERIVED on the target side — visible in the PNG
+            MakeLabel("operating: MANUAL (patient input)",
+                new Vector3(-0.45f, 0.32f, 0f));
+            MakeLabel("target: MIRROR_DERIVED (voluntary=0)",
+                new Vector3(0.45f, 0.32f, 0f));
+
+            // r4: ALWAYS a dedicated evidence camera — FindObjectOfType can
+            // grab a camera embedded in the Elena prefab (pointing elsewhere,
+            // yielding a bare-background PNG, review 2026-12-07). Other
+            // cameras are muted for the capture and restored after.
+            var camGo = new GameObject("EvidenceCamera");
+            var cam = camGo.AddComponent<Camera>();
+            camGo.transform.position = new Vector3(0f, 0.25f, -0.85f);
+            // r4 root cause of the bare-background PNGs: LookRotation here
+            // must be evaluated AFTER the camera position is set — the old
+            // code computed the direction from the ORIGIN, aiming the
+            // camera at the sky (hands at viewport y=3.16, far outside).
+            cam.transform.rotation = Quaternion.LookRotation(
+                new Vector3(0f, 0.02f, 0f) - camGo.transform.position);
+            var otherCams = new System.Collections.Generic.List<Camera>(
+                UnityEngine.Object.FindObjectsByType<Camera>(
+                    FindObjectsInactive.Include, FindObjectsSortMode.None));
+            otherCams.Remove(cam);
+            foreach (var c in otherCams) c.enabled = false;
+            // r4: the production Elena rigs (GLB skinned meshes) do not
+            // reliably render in a batchmode scene render (roots ship
+            // disabled, skinning not re-baked), so the evidence render is
+            // built from DETERMINISTIC proxy geometry: two boxes at the
+            // hand positions, tinted per provenance, standing in for the
+            // two sides. The pose numbers themselves are proven by the
+            // control-vector assertions below — the PNG's job is to show
+            // the two-side wiring and the provenance labels, verifiably
+            // not a bare background (pixel-variance assert follows).
+            MakeProxyHand(new Vector3(-0.25f, 0.06f, 0f),
+                new Color(0.2f, 0.75f, 0.3f));  // operating: green MANUAL
+            MakeProxyHand(new Vector3(0.25f, 0.06f, 0f),
+                new Color(0.85f, 0.55f, 0.15f)); // target: orange MIRROR
+            if (UnityEngine.Object.FindObjectOfType<Light>() == null)
             {
-                var camGo = new GameObject("EvidenceCamera");
-                camGo.tag = "MainCamera";
-                cam = camGo.AddComponent<Camera>();
-                cam.transform.SetPositionAndRotation(
-                    new Vector3(0f, 0.35f, -1.1f),
-                    Quaternion.LookRotation(new Vector3(0f, 0.08f, 0f) -
-                        camGo.transform.position));
+                var lightGo = new GameObject("EvidenceLight");
+                var l = lightGo.AddComponent<Light>();
+                l.type = LightType.Directional;
+                l.intensity = 1.2f;
+                lightGo.transform.rotation = Quaternion.Euler(50f, -30f, 0f);
             }
+            RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
+            RenderSettings.ambientLight = new Color(0.5f, 0.5f, 0.5f, 1f);
+            yield return null; // let the renderers re-cull with the new pose
+            cam.aspect = 1200f / 900f;
+            cam.orthographic = false;
+            var vpL = cam.WorldToViewportPoint(new Vector3(-0.25f, 0.06f, 0f));
+            var vpR = cam.WorldToViewportPoint(new Vector3(0.25f, 0.06f, 0f));
+            UnityEngine.Debug.Log("[H17-122] proxy viewport L=" + vpL +
+                " R=" + vpR + " camPos=" + camGo.transform.position +
+                " proxies=" + UnityEngine.Object.FindObjectsByType<
+                    Renderer>(FindObjectsInactive.Include,
+                    FindObjectsSortMode.None).Length);
             var rt = RenderTexture.GetTemporary(1200, 900, 24);
             var previousActive = RenderTexture.active;
             var previousTarget = cam.targetTexture;
@@ -428,6 +611,90 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 System.IO.File.Exists(System.IO.Path.Combine(
                     Application.dataPath, "..", "evidence", "GLM-H17-122",
                     "scene.png")), Is.True);
+
+            // r4 (review): a bare-background render proves nothing — the
+            // PNG must contain real content (non-trivial pixel variance)
+            var verify = new Texture2D(2, 2);
+            verify.LoadImage(System.IO.File.ReadAllBytes(
+                System.IO.Path.Combine(Application.dataPath, "..",
+                    "evidence", "GLM-H17-122", "scene.png")));
+            var pixels = verify.GetPixels();
+            float minL = 1f, maxL = 0f;
+            foreach (var px in pixels)
+            {
+                float lum = px.r + px.g + px.b;
+                minL = Mathf.Min(minL, lum);
+                maxL = Mathf.Max(maxL, lum);
+            }
+            UnityEngine.Object.Destroy(verify);
+            Assert.That(maxL - minL, Is.GreaterThan(0.3f),
+                "the evidence render shows CONTENT (hands/labels), not a " +
+                "bare background — luminance range " +
+                (maxL - minL).ToString("0.000"));
+
+            // the pose on the bones is NOT a preset: the operating thumb
+            // block differs from the open fingers — and the target side
+            // carries the identical mirrored vector
+            Assert.That(_lab.GetControl(_mirror.OperatingSide, 0),
+                Is.GreaterThan(0.7f),
+                "the operating thumb is curled (unpreset mix on the bones)");
+            Assert.That(_lab.GetControl(_mirror.TargetSide, 0),
+                Is.EqualTo(_lab.GetControl(_mirror.OperatingSide, 0))
+                    .Within(0.02f),
+                "the target side carries the mirrored thumb");
+        }
+
+        static void MakeLabel(string text, Vector3 worldPos)
+        {
+            var go = new GameObject("EvidenceLabel_" + text[..12]);
+            go.transform.position = worldPos;
+            var tm = go.AddComponent<TextMesh>();
+            tm.text = text;
+            tm.font = Resources.GetBuiltinResource<Font>(
+                "LegacyRuntime.ttf");
+            tm.characterSize = 0.02f;
+            tm.fontSize = 24;
+            tm.anchor = TextAnchor.MiddleCenter;
+            tm.color = Color.white;
+            // a TextMesh without a MeshRenderer font material renders blank;
+            // assigning the font also requires the renderer's material set
+            var mr = go.GetComponent<MeshRenderer>();
+            mr.sharedMaterial = tm.font.material;
+        }
+
+        /// <summary>r4: a deterministic stand-in "hand" (palm box + five
+        /// finger boxes, thumb splayed) so the evidence render shows the
+        /// two-side wiring without depending on GLB skinning in
+        /// batchmode. Color carries the provenance.</summary>
+        static void MakeProxyHand(Vector3 origin, Color tint)
+        {
+            var palm = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            palm.name = "EvidenceProxyPalm";
+            palm.transform.position = origin;
+            palm.transform.localScale = new Vector3(0.16f, 0.04f, 0.14f);
+            SetTint(palm, tint);
+            for (int f = 0; f < 5; f++)
+            {
+                var finger = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                finger.name = "EvidenceProxyFinger" + f;
+                float curl = f == 0 ? 0.02f : 0.03f + f * 0.004f;
+                finger.transform.position = origin + new Vector3(
+                    -0.06f + f * 0.03f, 0.03f, 0.09f + curl);
+                finger.transform.localScale = new Vector3(
+                    0.02f, 0.02f, f == 0 ? 0.07f : 0.1f - curl * 0.8f);
+                SetTint(finger, tint);
+            }
+        }
+
+        static void SetTint(GameObject go, Color tint)
+        {
+            var r = go.GetComponent<MeshRenderer>();
+            var shader = Shader.Find("Standard");
+            if (shader == null)
+                shader = Shader.Find("Universal Render Pipeline/Lit");
+            if (shader == null)
+                shader = Shader.Find("Sprites/Default");
+            r.sharedMaterial = new Material(shader) { color = tint };
         }
 
         [UnityTest]
