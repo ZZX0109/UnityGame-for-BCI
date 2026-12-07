@@ -491,10 +491,11 @@ namespace Neuralife.VirtualHand.PlayTests
                 evidence.maximumAbsoluteUpperArmLengthDriftM <= evidence.expectedSegmentLengthMaximumDriftM &&
                 evidence.maximumAbsoluteForearmLengthDriftM <= evidence.expectedSegmentLengthMaximumDriftM;
 
+            evidence.runtimeScreenshotPath = CaptureExternalBodyView(controller, sideName);
             controller.MotionFrameProduced -= captureFrame;
             controller.ControlEventProduced -= captureEvent;
-            SaveTrace(traceLines, "evidence/R55/scene-midline-" + sideName + "-v4.ndjson");
-            SaveJson("evidence/R55/scene-midline-" + sideName + "-runtime.json", evidence);
+            SaveTrace(traceLines, "evidence/B7/shared-core-r2/game04-scene-midline-" + sideName + "-v4.ndjson");
+            SaveJson("evidence/B7/shared-core-r2/game04-scene-midline-" + sideName + "-runtime.json", evidence);
 
             Assert.That(evidence.startsOnOwnSide, Is.True,
                 sideName + " wrist did not begin on its assigned side of the midline.");
@@ -922,6 +923,101 @@ namespace Neuralife.VirtualHand.PlayTests
             File.WriteAllText(path, JsonUtility.ToJson(value, true));
         }
 
+        static string CaptureExternalBodyView(
+            BilateralUpperLimbController controller, string sideName)
+        {
+            Assert.That(controller && controller.bodyController, Is.True);
+            Transform bodySpace = controller.bodySpace
+                ? controller.bodySpace : controller.bodyController.transform;
+            Renderer[] renderers = controller.bodyController.GetComponentsInChildren<Renderer>(true);
+            bool hasBounds = false;
+            Bounds subjectBounds = default;
+            foreach (Renderer subjectRenderer in renderers)
+            {
+                if (!subjectRenderer || !subjectRenderer.enabled)
+                    continue;
+                if (!hasBounds)
+                {
+                    subjectBounds = subjectRenderer.bounds;
+                    hasBounds = true;
+                }
+                else
+                {
+                    subjectBounds.Encapsulate(subjectRenderer.bounds);
+                }
+            }
+            Assert.That(hasBounds, Is.True,
+                "The saved Game04 body produced no visible renderer bounds.");
+
+            const int width = 1280;
+            const int height = 720;
+            var cameraObject = new GameObject("B7 shared-core evidence camera");
+            var lightObject = new GameObject("B7 shared-core evidence light");
+            Camera camera = cameraObject.AddComponent<Camera>();
+            Light light = lightObject.AddComponent<Light>();
+            var renderTexture = new RenderTexture(width, height, 24, RenderTextureFormat.ARGB32);
+            Texture2D image = null;
+            RenderTexture previousActive = RenderTexture.active;
+            try
+            {
+                Vector3 viewCenter = subjectBounds.center - bodySpace.up * 0.12f;
+                camera.clearFlags = CameraClearFlags.SolidColor;
+                camera.backgroundColor = new Color(0.08f, 0.10f, 0.14f, 1f);
+                camera.fieldOfView = 40f;
+                camera.aspect = width / (float)height;
+                camera.nearClipPlane = 0.05f;
+                camera.farClipPlane = 20f;
+                camera.cullingMask = ~0;
+                camera.targetTexture = renderTexture;
+                camera.transform.position = viewCenter + bodySpace.forward * 3.2f + bodySpace.up * 0.15f;
+                camera.transform.rotation = Quaternion.LookRotation(
+                    viewCenter - camera.transform.position, bodySpace.up);
+
+                light.type = LightType.Directional;
+                light.intensity = 1.25f;
+                light.transform.rotation = Quaternion.LookRotation(-bodySpace.forward, bodySpace.up);
+                camera.Render();
+
+                RenderTexture.active = renderTexture;
+                image = new Texture2D(width, height, TextureFormat.RGB24, false);
+                image.ReadPixels(new Rect(0, 0, width, height), 0, 0, false);
+                image.Apply(false, false);
+                Color32 background = image.GetPixel(0, 0);
+                Color32[] pixels = image.GetPixels32();
+                int foregroundSamples = 0;
+                for (int i = 0; i < pixels.Length; i += 64)
+                {
+                    Color32 pixel = pixels[i];
+                    if (Mathf.Abs(pixel.r - background.r) > 12 ||
+                        Mathf.Abs(pixel.g - background.g) > 12 ||
+                        Mathf.Abs(pixel.b - background.b) > 12)
+                        foregroundSamples++;
+                }
+                Assert.That(foregroundSamples, Is.GreaterThan(100),
+                    "The diagnostic camera rendered only its clear color.");
+
+                const string relativeDirectory = "evidence/B7/shared-core-r2/visuals";
+                string projectRoot = Directory.GetParent(Application.dataPath).FullName;
+                string directory = Path.Combine(projectRoot,
+                    relativeDirectory.Replace('/', Path.DirectorySeparatorChar));
+                Directory.CreateDirectory(directory);
+                string fileName = "game04-" + sideName + "-cross-midline.png";
+                string path = Path.Combine(directory, fileName);
+                File.WriteAllBytes(path, image.EncodeToPNG());
+                return relativeDirectory + "/" + fileName;
+            }
+            finally
+            {
+                RenderTexture.active = previousActive;
+                camera.targetTexture = null;
+                renderTexture.Release();
+                if (image) Object.DestroyImmediate(image);
+                Object.DestroyImmediate(renderTexture);
+                Object.DestroyImmediate(cameraObject);
+                Object.DestroyImmediate(lightObject);
+            }
+        }
+
         static WristPalmSeamEvidence MeasureWristPalmSeam(
             FullBodyPoseController body, SeatedHandSide side)
         {
@@ -1139,6 +1235,7 @@ namespace Neuralife.VirtualHand.PlayTests
             public int clampedWaypointCount;
             public bool passed;
             public string failureReason;
+            public string runtimeScreenshotPath;
             public List<MidlineWaypointEvidence> waypoints = new List<MidlineWaypointEvidence>();
         }
 

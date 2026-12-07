@@ -141,11 +141,6 @@ namespace Neuralife.VirtualHand.UpperLimb
         bool _leftCollisionMotionLimited;
         bool _rightCollisionMotionLimited;
         bool _collisionGuardUnavailable;
-        Func<float, bool> _collisionPathSafetyPredicate;
-        UpperLimbJointAngles _collisionPathStartLeft;
-        UpperLimbJointAngles _collisionPathStartRight;
-        UpperLimbJointAngles _collisionPathGoalLeft;
-        UpperLimbJointAngles _collisionPathGoalRight;
         UpperLimbArmGeometry _collisionPathLeftGeometry;
         UpperLimbArmGeometry _collisionPathRightGeometry;
         UpperLimbCollisionEvaluation _collisionPathStartLeftEvaluation;
@@ -216,7 +211,6 @@ namespace Neuralife.VirtualHand.UpperLimb
             _rightCurrent = romProfile.Clamp(rightTarget, out _);
             _leftUserInputTarget = _leftCurrent;
             _rightUserInputTarget = _rightCurrent;
-            _collisionPathSafetyPredicate = IsCollisionPathSampleSafe;
             _leftReady = _rightReady = true;
             _started = true;
             TryAcquireGrant();
@@ -1703,21 +1697,16 @@ namespace Neuralife.VirtualHand.UpperLimb
 
             _collisionGuardUnavailable = false;
 
-            _collisionPathStartLeft = _leftCurrent;
-            _collisionPathStartRight = _rightCurrent;
-            _collisionPathGoalLeft = requestedLeft;
-            _collisionPathGoalRight = requestedRight;
-            int sampleCount = GetCollisionPathSampleCount(
-                _collisionPathStartLeft, _collisionPathStartRight,
-                _collisionPathGoalLeft, _collisionPathGoalRight);
-            float safeFraction = UpperLimbCollisionMotionGuard.FindMaximumSafeFraction(
-                _collisionPathSafetyPredicate, sampleCount,
-                collisionPathRefinementIterations);
-
-            safeLeft = InterpolateAngles(
-                _collisionPathStartLeft, _collisionPathGoalLeft, safeFraction);
-            safeRight = InterpolateAngles(
-                _collisionPathStartRight, _collisionPathGoalRight, safeFraction);
+            _collisionGuardUnavailable = false;
+            if (!UpperLimbBilateralMotionGuard.TryFindMaximumSafeTargets(
+                    _leftCurrent, _rightCurrent, requestedLeft, requestedRight,
+                    collisionPathAngularSampleDeg, collisionPathRefinementIterations,
+                    IsCollisionPathSampleSafe, out _, out safeLeft, out safeRight))
+            {
+                _collisionGuardUnavailable = true;
+                safeLeft = _leftCurrent;
+                safeRight = _rightCurrent;
+            }
             SetCollisionMotionLimited(
                 !safeLeft.ApproximatelyEquals(requestedLeft, 0.01f),
                 !safeRight.ApproximatelyEquals(requestedRight, 0.01f));
@@ -1761,22 +1750,24 @@ namespace Neuralife.VirtualHand.UpperLimb
             }
 
             _collisionGuardUnavailable = false;
-            _collisionPathStartLeft = startLeft;
-            _collisionPathStartRight = startRight;
-            _collisionPathGoalLeft = plannedLeft;
-            _collisionPathGoalRight = plannedRight;
-            int sampleCount = GetCollisionPathSampleCount(
-                startLeft, startRight, plannedLeft, plannedRight);
-            float safeFraction = UpperLimbCollisionMotionGuard.FindMaximumSafeFraction(
-                _collisionPathSafetyPredicate, sampleCount,
-                collisionPathRefinementIterations);
+            if (!UpperLimbBilateralMotionGuard.TryFindMaximumSafeTargets(
+                    startLeft, startRight, plannedLeft, plannedRight,
+                    collisionPathAngularSampleDeg, collisionPathRefinementIterations,
+                    IsCollisionPathSampleSafe, out float safeFraction,
+                    out UpperLimbJointAngles safeLeft, out UpperLimbJointAngles safeRight))
+            {
+                _collisionGuardUnavailable = true;
+                HoldAtCollisionPathStart(startLeft, startRight,
+                    plannedLeft, plannedRight, deltaTimeSeconds);
+                return;
+            }
             if (safeFraction >= 0.999999f)
                 return;
 
             UpperLimbJointAngles previousLeftVelocity = _leftVelocity;
             UpperLimbJointAngles previousRightVelocity = _rightVelocity;
-            _leftCurrent = InterpolateAngles(startLeft, plannedLeft, safeFraction);
-            _rightCurrent = InterpolateAngles(startRight, plannedRight, safeFraction);
+            _leftCurrent = safeLeft;
+            _rightCurrent = safeRight;
             _leftVelocity = _rightVelocity = default;
             _leftAcceleration = ScaleAngles(previousLeftVelocity, -1f / deltaTimeSeconds);
             _rightAcceleration = ScaleAngles(previousRightVelocity, -1f / deltaTimeSeconds);
@@ -1813,17 +1804,6 @@ namespace Neuralife.VirtualHand.UpperLimb
             collisionPathRefinementIterations >= 1 &&
             collisionPathRefinementIterations <= 16;
 
-        int GetCollisionPathSampleCount(
-            UpperLimbJointAngles startLeft, UpperLimbJointAngles startRight,
-            UpperLimbJointAngles goalLeft, UpperLimbJointAngles goalRight)
-        {
-            float maximumJointDelta = Mathf.Max(
-                MaximumAbsoluteDifference(startLeft, goalLeft),
-                MaximumAbsoluteDifference(startRight, goalRight));
-            return Mathf.Max(1, Mathf.CeilToInt(
-                maximumJointDelta / collisionPathAngularSampleDeg));
-        }
-
         static UpperLimbJointAngles ScaleAngles(UpperLimbJointAngles angles, float scale)
         {
             UpperLimbJointAngles result = default;
@@ -1832,12 +1812,9 @@ namespace Neuralife.VirtualHand.UpperLimb
             return result;
         }
 
-        bool IsCollisionPathSampleSafe(float fraction)
+        bool IsCollisionPathSampleSafe(
+            UpperLimbJointAngles leftAngles, UpperLimbJointAngles rightAngles)
         {
-            UpperLimbJointAngles leftAngles = InterpolateAngles(
-                _collisionPathStartLeft, _collisionPathGoalLeft, fraction);
-            UpperLimbJointAngles rightAngles = InterpolateAngles(
-                _collisionPathStartRight, _collisionPathGoalRight, fraction);
             if (!UpperLimbKinematics.TryForward(_collisionPathLeftGeometry, leftAngles,
                     romProfile, out UpperLimbKinematicPose leftPose, out _) ||
                 !UpperLimbKinematics.TryForward(_collisionPathRightGeometry, rightAngles,
@@ -1936,25 +1913,6 @@ namespace Neuralife.VirtualHand.UpperLimb
 
         static bool IsEvaluatedCollision(UpperLimbCollisionEvaluation evaluation) =>
             evaluation.IsEvaluated && evaluation.status != UpperLimbCollisionStatus.InvalidSample;
-
-        static UpperLimbJointAngles InterpolateAngles(
-            UpperLimbJointAngles start, UpperLimbJointAngles end, float fraction)
-        {
-            UpperLimbJointAngles result = default;
-            for (int dof = 0; dof < 10; dof++)
-                result = result.With(dof, Mathf.LerpUnclamped(
-                    start.Get(dof), end.Get(dof), fraction));
-            return result;
-        }
-
-        static float MaximumAbsoluteDifference(
-            UpperLimbJointAngles first, UpperLimbJointAngles second)
-        {
-            float maximum = 0f;
-            for (int dof = 0; dof < 10; dof++)
-                maximum = Mathf.Max(maximum, Mathf.Abs(second.Get(dof) - first.Get(dof)));
-            return maximum;
-        }
 
         static UpperLimbJointAngles StepMotion(
             UpperLimbJointAngles current, UpperLimbJointAngles target,
