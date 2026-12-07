@@ -1,0 +1,64 @@
+{
+  "task": "GLM-H06-124",
+  "round": "r1",
+  "generated_at": "2026-12-07T20:30:00+08:00",
+  "provenance": "MANUAL software command (CONFIGURED_SOFTWARE_PROFILE; no human/device claims)",
+  "playmode": {
+    "filter": "Neuralife.VirtualHand.Tests.BimanualWristCoordinationLabTests",
+    "total": 7,
+    "passed": 7,
+    "failed": 0,
+    "cases": [
+      [
+        "Alternating_OrderRecorded_AndSwitchCancelsStale",
+        "Passed"
+      ],
+      [
+        "BothActualWristsMove_SynchronousCompletes",
+        "Passed"
+      ],
+      [
+        "DisconnectedDriver_CommandEchoCannotScore",
+        "Passed"
+      ],
+      [
+        "MissingRest_TypedRefusal_ResetClears",
+        "Passed"
+      ],
+      [
+        "Presentation_NeverSubmits_AndFingersUntouched",
+        "Passed"
+      ],
+      [
+        "UnknownName_AndNoArmedMovement_Refused",
+        "Passed"
+      ],
+      [
+        "Visual_SavedScene_Capture",
+        "Passed"
+      ]
+    ]
+  },
+  "acceptance_map": {
+    "both-actual-wrists-move": "BothActualWristsMove_SynchronousCompletes: one-sided actual movement never completes; the second onset completes the pair synchronously (~zero lag, side-labelled first mover, trace recorded)",
+    "disconnected-driver-no-score": "DisconnectedDriver_CommandEchoCannotScore: the ingress admits the wrist submit with the driver off, but the rendered observable stays at rest - no onset, no completion, honest refusal none (no fabricated credit)",
+    "alternating-order-and-stale-onset": "Alternating_OrderRecorded_AndSwitchCancelsStale: order recorded side-labelled; a mode switch clears stale onsets so nothing carries over",
+    "missing-actual-read": "MissingRest_TypedRefusal_ResetClears: a fresh component refuses rig-rest-uncaptured with a typed reason; Reset clears armed movement",
+    "typed-refusals": "unknown-movement-*/null-movement-name/no-armed-movement",
+    "no-auto-submit-fingers-untouched": "Presentation_NeverSubmits_AndFingersUntouched: anatomical Targets stay (0,0,0) while armed; no channel writer exists (structural); PS stays its own labelled channel",
+    "actual-read-source": "SampleActualWrists reads the display-chain wrist observation points wired by the task-owned builder (the accepted router Final-lane write path, H06-123 r3 pattern); rest-relative decomposition by the frozen convention",
+    "projectsettings-clean": "git diff 388d041 -- ProjectSettings/ is empty in the committed tree"
+  },
+  "spec_functions": [
+    "SelectMovement",
+    "SampleActualWrists",
+    "EvaluatePair",
+    "Reset"
+  ],
+  "artifacts": [
+    "evidence/GLM-H06-124/results-r1-playmode.xml",
+    "evidence/GLM-H06-124/results-r1-playmode.log",
+    "evidence/GLM-H06-124/h06124-r1-scene.png",
+    "evidence/GLM-H06-124/h06124-r1-scene.txt"
+  ]
+}
