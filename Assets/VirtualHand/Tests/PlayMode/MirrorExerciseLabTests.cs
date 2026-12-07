@@ -460,6 +460,105 @@ namespace Neuralife.VirtualHand.Rehabilitation
         }
 
         [UnityTest]
+        public IEnumerator ReplaySource_AndPreSessionSnapshot_NeverQualify()
+        {
+            // r5 (review 20261207-hour10): the router AUTHORIZES Replay,
+            // so a live Revision/Epoch/Active check alone lets a replayed
+            // frame register as an ACTIVE_PATIENT action. Two negative
+            // proofs, both on the TARGET side with gate-2 movement
+            // already satisfied so the refusal is genuinely gate-3:
+            //   (a) a MANUAL snapshot already live BEFORE StartSession
+            //       cannot qualify (session-start watermark: its revision
+            //       is AT the bar, not above it);
+            //   (b) a Replay-source authorized frame is refused even
+            //       though it is fresh, active and moving.
+            _mirror.SelectOperatingSide(HandSide.Left);
+            _controller.SelectPattern(MirrorProfile(RehabSide.Left),
+                HandExercisePattern.FlatHand());
+
+            // (a) setup: a MANUAL frame goes live on the TARGET side
+            // BEFORE the session starts.
+            var targetSide = _mirror.TargetSide;
+            var pre = new float[20];
+            for (int i = 0; i < 20; i++) pre[i] = 0.4f;
+            Assert.That(PublishAuthorizedFrame(targetSide, pre),
+                Is.True, "the pre-session MANUAL frame publishes");
+            _controller.StartSession();
+            yield return null;
+
+            // the pre-session snapshot is STILL live (the lane survives
+            // StartSession) — so the upcoming refusal is the watermark,
+            // not a missing frame.
+            var authSide = targetSide == HandSide.Left
+                ? SeatedHandSide.Left : SeatedHandSide.Right;
+            Assert.That(_host.TryGetAuthorizedInputSnapshot(
+                authSide, out var preSnap) && preSnap.Active, Is.True,
+                "the pre-session lane is still live after StartSession");
+
+            // establish gate 2: ONE real mirror write, then real target-
+            // side movement away from the mirrored pose.
+            Assert.That(_mirror.ApplyMirroredPose(), Is.True,
+                "the mirror writes the target pose");
+            float moved = _lab.GetControl(targetSide, 4);
+            _lab.SetControl(targetSide, 4,
+                moved > 0.5f ? moved - 0.4f : moved + 0.4f);
+
+            // (a) the pre-session frame is at the watermark — refused.
+            Assert.That(_controller.RegisterActivePatientInput(
+                targetSide), Is.False,
+                "the PRE-SESSION snapshot cannot be this session's " +
+                "first patient input — its revision is at the " +
+                "session-start watermark, not above it");
+            Assert.That(_controller.VoluntaryExcludedSide(),
+                Is.EqualTo(targetSide),
+                "the exclusion stands against the stale snapshot");
+
+            // (b) a REPLAY-source frame, freshly published through the
+            // authorized chain on the target side (its own grant: frame
+            // provenance must match the grant exactly)...
+            var replay = new float[20];
+            for (int i = 0; i < 20; i++)
+                replay[i] = _lab.GetControl(targetSide, i);
+            _frameRevision++;
+            var frame = new AuthorizedHandInputFrame(
+                authSide, AuthorizedHandInputSource.Replay,
+                "rehab-lab:replay", 1, _frameRevision,
+                Time.unscaledTimeAsDouble + _frameRevision * 1e-3,
+                (float[])replay.Clone());
+            Assert.That(_host.TryAuthorizeSoftwareInput(
+                AuthorizedHandInputSource.Replay, "rehab-lab:replay",
+                out var replayGrant, out var authDecision), Is.True,
+                "the router ISSUES a replay grant (refusal: " +
+                authDecision.Refusal + ")");
+            Assert.That(_host.TrySubmitAuthorizedInput(
+                replayGrant, in frame, out var submitDecision), Is.True,
+                "the router AUTHORIZES the replay frame (refusal: " +
+                submitDecision.Refusal + ") — the SOURCE gate, not the " +
+                "router, is what keeps replay out of patient evidence");
+            Assert.That(_controller.RegisterActivePatientInput(
+                targetSide), Is.False,
+                "a REPLAY frame is not a live patient action — the " +
+                "source gate refuses it even though it is fresh, " +
+                "active and backed by real movement");
+            Assert.That(_controller.VoluntaryExcludedSide(),
+                Is.EqualTo(targetSide),
+                "replay theater cannot restore voluntary scoring");
+
+            // ...while a NEW MANUAL frame above the watermark still
+            // qualifies — the refusals above were source/watermark
+            // specific, not a broken chain.
+            var live = new float[20];
+            for (int i = 0; i < 20; i++)
+                live[i] = _lab.GetControl(targetSide, i);
+            Assert.That(PublishAuthorizedFrame(targetSide, live), Is.True);
+            Assert.That(_controller.RegisterActivePatientInput(
+                targetSide), Is.True,
+                "a fresh MANUAL frame above the watermark qualifies");
+            Assert.That(_controller.VoluntaryExcludedSide(), Is.Null,
+                "genuine live authorized input restores scoring");
+        }
+
+        [UnityTest]
         public IEnumerator PauseResume_MirrorReArmAndTraceExport()
         {
             _mirror.SelectOperatingSide(HandSide.Right);

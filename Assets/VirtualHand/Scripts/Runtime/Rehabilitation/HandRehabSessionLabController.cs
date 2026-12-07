@@ -126,7 +126,18 @@ namespace Neuralife.VirtualHand.Rehabilitation
             // whatever the previous session qualified on
             _lastQualifiedRevision = 0;
             _lastQualifiedEpoch = 0;
-            _trace.Add("START " + _recorder.SessionId);
+            // r5 (review 20261207-hour10): resetting the bar to 0 would
+            // let a snapshot that was ALREADY live before the session
+            // started qualify as this session's first patient input. The
+            // session-start watermark records the chain's current
+            // revision so only frames published AT or AFTER the session
+            // can qualify.
+            _sessionStartEpoch = 0;
+            _sessionStartRevision = 0;
+            CaptureSessionStartWatermark();
+            _trace.Add("START " + _recorder.SessionId +
+                " watermarkEpoch=" + _sessionStartEpoch +
+                " watermarkRev=" + _sessionStartRevision);
         }
 
         // ---- r? GLM-H17-122: mirror contribution isolation -----------------
@@ -182,6 +193,16 @@ namespace Neuralife.VirtualHand.Rehabilitation
         /// (epoch may also advance; both must be seen together).</summary>
         long _lastQualifiedEpoch;
 
+        /// <summary>r5 (review 20261207-hour10): the authorized-chain
+        /// (epoch, revision) at StartSession — a snapshot at or below
+        /// this bar belongs to a previous session (or to a pre-session
+        /// replay) and cannot qualify as THIS session's patient input,
+        /// even though the r4 qualified bar itself resets to 0.</summary>
+        long _sessionStartEpoch;
+
+        /// <summary>r5: see _sessionStartEpoch.</summary>
+        long _sessionStartRevision;
+
         /// <summary>Monotonic sequence of the last mirror write to the
         /// target side (0 = none yet).</summary>
         long _mirrorWriteSeq;
@@ -235,6 +256,20 @@ namespace Neuralife.VirtualHand.Rehabilitation
             if (!authorizedInputHost.TryGetAuthorizedInputSnapshot(
                     authSide, out var snap) ||
                 !snap.Active || snap.Revision <= 0 ||
+                // r5 (review 20261207-hour10): the SOURCE lane matters —
+                // the router authorizes Replay too, and a replayed frame
+                // is NOT a live patient action. Only MANUAL (and the
+                // DEVICE/Inference/Assistance lanes, when the host grants
+                // them) prove live input; Replay is theater.
+                snap.Source == AuthorizedHandInputSource.Replay ||
+                // r5: a snapshot from BEFORE this session started cannot
+                // qualify — StartSession re-arms the bar at the live
+                // chain's current (epoch, revision), so a stale
+                // pre-session frame is refused even though the last
+                // qualified bar was reset.
+                snap.Epoch < _sessionStartEpoch ||
+                snap.Epoch == _sessionStartEpoch &&
+                snap.Revision <= _sessionStartRevision ||
                 snap.Revision == _lastQualifiedRevision &&
                 snap.Epoch == _lastQualifiedEpoch)
             {
@@ -253,6 +288,34 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 " epoch=" + snap.Epoch + " rev=" + snap.Revision +
                 " src=" + snap.Source);
             return true;
+        }
+
+        /// <summary>
+        /// r5 (review 20261207-hour10): the session-start credential bar —
+        /// the highest authorized (epoch, revision) LIVE on the chain
+        /// right now, so a pre-session snapshot (still active from a
+        /// previous session or a replay preparation) cannot qualify as
+        /// this session's first patient input. No host wiring => (0, 0)
+        /// (gate 3 then refuses through the null-host path anyway).
+        /// </summary>
+        void CaptureSessionStartWatermark()
+        {
+            _sessionStartEpoch = 0;
+            _sessionStartRevision = 0;
+            if (authorizedInputHost == null) return;
+            foreach (SeatedHandSide s in new[]
+                { SeatedHandSide.Left, SeatedHandSide.Right })
+            {
+                if (!authorizedInputHost.TryGetAuthorizedInputSnapshot(
+                        s, out var s0) || !s0.Active) continue;
+                if (s0.Epoch > _sessionStartEpoch ||
+                    s0.Epoch == _sessionStartEpoch &&
+                    s0.Revision > _sessionStartRevision)
+                {
+                    _sessionStartEpoch = s0.Epoch;
+                    _sessionStartRevision = s0.Revision;
+                }
+            }
         }
 
         /// <summary>Called by the adapter after EVERY mirror write to the
@@ -550,6 +613,12 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 ApplyObservedControlViaGui(_guiSide, ch, v);
             }
             GUILayout.Label(State + "  counted=" + CountedRepetitions, _uiStyle);
+            // r5 (review 20261207-hour10): the UI must not present the
+            // software MANUAL lane as a real patient measurement — the
+            // provenance stays on screen, every frame.
+            GUILayout.Label("input source: " + _sourceLabel +
+                " (software simulation, not a patient measurement)",
+                _uiStyle);
             GUILayout.EndVertical();
         }
 

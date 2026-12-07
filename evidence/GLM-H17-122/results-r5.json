@@ -1,0 +1,14 @@
+{
+ "task": "GLM-H17-122",
+ "round": "r5",
+ "runs": [
+  {
+   "platform": "PlayMode",
+   "file": "r5-final-playmode.xml",
+   "total": "11",
+   "passed": "11",
+   "failed": "0"
+  }
+ ],
+ "notes": "r5 (review 20261207-hour10): 1) SOURCE gate - RegisterActivePatientInput now refuses snap.Source==Replay (the router authorizes Replay, so only the eligibility gate keeps replay out of patient evidence); 2) session-start watermark - StartSession captures the authorized chains live (epoch,revision) and a snapshot at/below the bar cannot qualify as this sessions first patient input (the r4 reset-to-0 hole); 3) new UnityTest ReplaySource_AndPreSessionSnapshot_NeverQualify proves both negatives on the TARGET side with gate-2 movement satisfied (refusals are genuinely gate-3) plus the MANUAL positive control; 4) OnGUI states \"software simulation, not a patient measurement\". 11/11 PlayMode PASS."
+}
