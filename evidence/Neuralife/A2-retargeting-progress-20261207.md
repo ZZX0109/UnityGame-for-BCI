@@ -12,7 +12,7 @@
 | 管理基线 | `ZZX0109/BCI-Game` `1cb689992dc5201bf4270dc0ecc9c94c66c58833` |
 | A2 工作分支父提交 | `a0fb6473cadd44de2255b57c502783893540dea2` |
 
-A1 的文件树、Blob SHA、候选提交 SHA 和追踪输入链审计见 [A1-baseline-audit-20261207.md](A1-baseline-audit-20261207.md)。H05/H06 的若干验收 SHA 无法在公开远端精确复现，因此没有 cherry-pick。此项仍未关闭。
+A1 的本地精确候选对象复核见 [A1-baseline-audit-20261207.md](A1-baseline-audit-20261207.md)：H05/H06 提交 SHA 与随提交测试 XML 已从 Git 对象库验证；GitHub 精确引用仍未找到，因此未导入候选提交。
 
 ## 变更范围
 
@@ -67,7 +67,7 @@ A1 的文件树、Blob SHA、候选提交 SHA 和追踪输入链审计见 [A1-ba
 
 ### PlayMode
 
-完整 A/B 回归记录对应提交 `d8c3bf9caa2b708b781968598e8068373b49352d`：最终代码 118 项，101 通过、17 失败；生产基线 117 项，100 通过、17 失败，失败测试名称完全一致。本次新增的双手候选路由测试另行定向运行，1/1 通过；当前提交的完整 PlayMode 全量套件尚未重跑。结果见 [A2-playmode-ab-verified.xml](A2-playmode-ab-verified.xml)、基线 [A1-playmode-baseline.xml](A1-playmode-baseline.xml) 和新测试 [A2-bilateral-candidate-playmode.xml](A2-bilateral-candidate-playmode.xml)。
+当前完整回归在提交 `2e8ae0ea651c3714a3f2a95d14b921f775239d27` 上执行（Unity 2022.3.62f3c1，PlayMode 全程序集）：119 项，102 通过、17 失败。生产基线 `a0fb6473cadd44de2255b57c502783893540dea2` 为 117 项，100 通过、17 失败；失败用例名称集合 SHA256 均为 `84f7d609d67691430a0d41e226f471d5e0cb6b0782ca9e199774d2197f98e449`（将失败用例 fullname 按字典序以 LF 拼接、不附加末尾换行后计算），新增/消除失败均为 0。新增双手候选路由与单关节候选路由用例均通过。结果见 [A2-playmode-full-rerun-20261207.xml](A2-playmode-full-rerun-20261207.xml)，基线见 [A1-playmode-baseline.xml](A1-playmode-baseline.xml)。
 
 相同的 17 项基线失败为：9 项 Demo 未注册 Build Settings；1 项 R12 source epoch 预期状态不符；1 项 R19 `FingerTransfer_RebasesOnceAndKeepsOneBinding`；6 项 R20 场景因 `MissingCollider` 无法完成初始化。特别是 `JointControlAuthorizedInputMovesRealElenaBone` 受相同 `MissingCollider` 阻塞，故本轮没有证明真实 Elena 场景下的骨骼驱动验收。
 
@@ -93,6 +93,7 @@ R19 文件的 `source_type=REPLAY`、`physics_source=UNITY_SIMULATION`，坐标�
 | `A2-editmode-editor-final.xml` | `d7c4c6baba850807e8eb9f8ec27dae3afe35c7e21f3d822f4734b9773f6e04a0` |
 | `A2-editmode-avatar-final.xml` | `c434cd29722115fc70e19c92c8ac2376ccd7669c7cd0ac40e928bc089e6e9208` |
 | `A2-playmode-ab-verified.xml` | `1d626ae44f3d7e99181f44c8d1f3299fb93d076f415718c47ff26d5353fc5dbd` |
+| `A2-playmode-full-rerun-20261207.xml` | `dcb8d7f77171318849c736daad738f4857ca7790f55593c54cbfad213ea3ac8f` |
 | `A2-synthetic-control-trace.ndjson` | `857bb2fb0ae3dbc36d37be4992d65004cb7efbe4cdf42d0d6b5db19e9f6c054a` |
 | `A1-fingergait-isolated.ndjson` | `5facfcfa12d4816f427acae41c3675035cae52b00d71335ff87250a89df8a4b1` |
 | `A2-fingergait-isolated.ndjson` | `0598e946ca81583de55aa22e51437f6c8c0993ac1dd8ab339a56ea8bfb950e51` |
@@ -122,7 +123,7 @@ R19 文件的 `source_type=REPLAY`、`physics_source=UNITY_SIMULATION`，坐标�
 
 ## 限制与下一步
 
-1. A1 仍需解决 H05/H06 候选验收 SHA 的远端复现问题；不能仅因管理状态为 ACCEPTED 就导入候选代码。
+1. A1 已核实本地精确 H05/H06 候选对象及其测试证据；公开远端的精确 SHA 仍不可达。H05-104 仍是 REVIEW_PENDING；H06-110 触及另一执行者正在处理的 NeuralifeDemoController，暂不导入。
 2. A2 的独立候选没有在真实左右 Elena Prefab 上校准轴向、符号、角度范围或指尖误差。当前的 Unity 回放/合成输入不能代替光学设备或真人。
 3. R20 PlayMode 的真实 Elena 集成测试被基线已存在的 `MissingCollider` 阻断；本阶段没有改动受保护的公共控制器链去规避它。
 4. 多指 IK、Synergy、真实光学接入、腕部空间姿态、左右串扰、失追恢复指标和逐帧质量采集尚未完成。A3–A8 仍待实施。
