@@ -1,0 +1,51 @@
+{
+  "task": "GLM-H17-129",
+  "round": "r1",
+  "suite": "SequentialFingerTapLabTests (PlayMode)",
+  "total": 8,
+  "passed": 8,
+  "failed": 0,
+  "cases": [
+    {
+      "name": "CaptureScene",
+      "result": "Passed",
+      "duration": 0.353301
+    },
+    {
+      "name": "HeldFinger_YieldsOneTap_UntilRelease",
+      "result": "Passed",
+      "duration": 0.151846
+    },
+    {
+      "name": "InvalidInputs_AreRefused",
+      "result": "Passed",
+      "duration": 0.156363
+    },
+    {
+      "name": "LateAndRepeated_Outcomes_Explicit",
+      "result": "Passed",
+      "duration": 0.151155
+    },
+    {
+      "name": "SavedScene_UnseenOrder_Completes",
+      "result": "Passed",
+      "duration": 0.150837
+    },
+    {
+      "name": "SideSwitch_ResetsTrial_InvalidSideRefused",
+      "result": "Passed",
+      "duration": 0.157208
+    },
+    {
+      "name": "TrackingLoss_RefusesHonestly_NoPhantomTaps",
+      "result": "Passed",
+      "duration": 0.163364
+    },
+    {
+      "name": "WrongFinger_IsReported_NotSilent",
+      "result": "Passed",
+      "duration": 0.169526
+    }
+  ],
+  "note": "generated from the actual NUnit XML test run"
+}
