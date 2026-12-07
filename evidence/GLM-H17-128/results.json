@@ -1,33 +1,27 @@
 {
  "task": "GLM-H17-128",
- "round": "r1",
- "generated_utc": "2026-12-07T15:40:00.000000+00:00",
+ "round": "r2",
+ "generated_utc": "2026-12-08T16:20:00.000000+00:00",
  "suite": "Neuralife.VirtualHand.Rehabilitation.FingerIndependenceLabTests",
  "platform": "PlayMode",
  "unity": "2022.3.62f3c1 batchmode -runTests",
  "summary": {
-  "total": 7,
-  "passed": 7,
+  "total": 8,
+  "passed": 8,
   "failed": 0
  },
- "acceptance_map": {
-  "SavedScene_Exists_WithExpectedWiring": "the SAVED FingerIndependenceLab.unity carries the evaluator wiring (FingerIndependenceLab), both real Elena hands and the provenance label, asserted at the YAML file level (Play mode cannot OpenScene a saved asset)",
-  "IndependentGoal_TargetCurl_KeepsSpilloverInNoiseBand": "a full index curl on the RIGHT hand reports real target bone response above the floor, max non-target spillover inside the 2deg band, GoalMet=true, UsedWrongSideData=false; the same window passes on the LEFT hand for middle (bilateral coverage)",
-  "NaturalCouplingGoal_ReportsSpillover_WithoutFailing": "with tolerance tightened to 0.001deg the NaturalCoupling window still reports GoalMet=true and names the max-spillover finger — coupling is reported, never scored as failure",
-  "WrongSideCommand_IsNeverScored_AsTargetOrSpillover": "a full LEFT Index-MCP curl before the RIGHT-hand window leaves the report untouched (UsedWrongSideData=false, target response measured-side) and the evaluator never writes the opposite side's controls",
-  "MissingTargetBones_RefuseConservatively": "destroying the three bound index bones (deepest first) refuses the whole window with typed target-response-below-floor; an unknown finger refuses with typed unknown-finger — no fabricated report",
-  "BoneResponseExport_IsVersionedJson_WithHonestyNote": "finger-independence/1.0.0 JSON with honestyNote ('real Elena bone response; command echo, mirrored motion and unavailable bones are never target data') and 4 windows (side x goal) round-trips through JsonUtility",
-  "CaptureScenePng": "deterministic proxy hands (Elena meshes do not draw in this environment — H17-122/H17-125 precedent): readable status board, both proxy hands and 8 colour-coded fingers, in-test pixel gates (variance > 0.2, lit share > 5%) pass"
+ "review_responses": {
+  "MSG-GLM-H17-128-R1-SYNTHETIC point 1 (self-driving evaluator)": "lab rewritten as an OBSERVER: BeginSpilloverWindow writes nothing (asserted: every reading stays at baseline), the user acts arbitrarily through the authorized HandJointLab manual seam between Begin and Evaluate, posture is preserved exactly (asserted control values unchanged after classification); no ResetControls anywhere in the lab",
+  "point 2 (missing bones scored as zero)": "SnapshotSide returns null on ANY invalid reading; Begin and Evaluate both refuse with typed actual-bone-unavailable (measured side and opposite observer side separately); MissingBones_RefuseWindow_NeverScoredAsZero covers both",
+  "point 3 (maxDeg only)": "per-finger delta is max over channels of |current - baseline| (absolute value of BOTH directions); RelaxationDelta_IsDetected_AsSpillover pre-couples ring, then relaxes it below baseline — ring is reported as the largest spillover",
+  "point 4 (NaturalCoupling unconditional pass)": "NaturalCoupling classifies against a configurable naturalCouplingBandDeg (8 default); NaturalCoupling_FailsOutsideItsBand proves FAIL beyond the band and PASS inside",
+  "point 5 (proxy cubes + hard-coded display)": "scene.png is the LOADED SAVED SCENE (LoadSceneInPlayMode) with its own real Elena hands and its own ProvenanceLabel refreshed every frame by the lab's Update with live FunctionalStatus (window state, refusal, target response, spillover, goalMet, source, honesty note); no test-created display"
  },
- "honesty_guarantees": [
-  "target response = baseline-relative REAL Elena bone degrees via HandJointLab.ReadDrivenJoint; commanded control values are never substituted",
-  "command echo and mirrored/wrong-side motion are structurally excluded: the evaluator writes only the measured side and the metric reads only the measured side",
-  "unavailable bone readings refuse the window instead of being scored as zero response"
- ],
  "artifacts": [
   "evidence/GLM-H17-128/test-results.xml",
   "evidence/GLM-H17-128/bone-response.json",
-  "evidence/GLM-H17-128/scene.png"
+  "evidence/GLM-H17-128/scene.png",
+  "evidence/GLM-H17-128/report.md"
  ],
  "result": "PASS"
 }
