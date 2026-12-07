@@ -6,7 +6,8 @@
         "Neuralife.PicoXR",
         "Neuralife.VirtualHand.Runtime",
         "Unity.InputSystem",
-        "Unity.XR.Hands"
+        "Unity.XR.Hands",
+        "Neuralife.UpperLimb.Core"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

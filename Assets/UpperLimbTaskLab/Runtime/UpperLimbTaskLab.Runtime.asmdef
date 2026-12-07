@@ -4,7 +4,8 @@
   "references": [
     "StreetCrossing.Integration",
     "Neuralife.VirtualHand.Runtime",
-    "Unity.InputSystem"
+    "Unity.InputSystem",
+    "Neuralife.UpperLimb.Core"
   ],
   "includePlatforms": [],
   "excludePlatforms": [],

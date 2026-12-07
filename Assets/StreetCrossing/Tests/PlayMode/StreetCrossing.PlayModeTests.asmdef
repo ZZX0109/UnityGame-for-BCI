@@ -11,7 +11,8 @@
     "Unity.ugui",
     "Neuralife.PicoXR",
     "Unity.XR.Hands",
-    "Unity.Collections"
+    "Unity.Collections",
+    "Neuralife.UpperLimb.Core"
   ],
   "includePlatforms": [],
   "excludePlatforms": [],

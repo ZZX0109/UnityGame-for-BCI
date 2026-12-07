@@ -5,7 +5,8 @@
         "Neuralife.VirtualHand.Runtime",
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner",
-        "Unity.InputSystem"
+        "Unity.InputSystem",
+        "Neuralife.UpperLimb.Core"
     ],
     "includePlatforms": [
         "Editor"

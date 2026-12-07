@@ -4,12 +4,6 @@ using UnityEngine;
 
 namespace Neuralife.VirtualHand
 {
-    public enum SeatedHandSide
-    {
-        Unspecified = 0,
-        Left = 1,
-        Right = 2
-    }
 
     /// <summary>Requested presentation mode. Mirror is stored as a setting; rendering behavior is host-owned.</summary>
     public enum SeatedHandDisplayMode

@@ -4,7 +4,8 @@
   "references": [
     "Neuralife.VirtualHand.Runtime",
     "UnityEngine.TestRunner",
-    "UnityEditor.TestRunner"
+    "UnityEditor.TestRunner",
+    "Neuralife.UpperLimb.Core"
   ],
   "includePlatforms": [],
   "excludePlatforms": [],

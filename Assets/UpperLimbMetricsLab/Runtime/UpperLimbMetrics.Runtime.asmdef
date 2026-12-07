@@ -3,7 +3,8 @@
   "rootNamespace": "Neuralife.UpperLimbMetricsLab",
   "references": [
     "StreetCrossing.Integration",
-    "Neuralife.VirtualHand.Runtime"
+    "Neuralife.VirtualHand.Runtime",
+    "Neuralife.UpperLimb.Core"
   ],
   "includePlatforms": [],
   "excludePlatforms": [],

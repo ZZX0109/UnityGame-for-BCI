@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="9" result="Passed" total="9" passed="9" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-07 16:24:24Z" end-time="2026-12-07 16:24:24Z" duration="0.0458412">
+  <test-suite type="TestSuite" id="1778" name="StreetCrossing" fullname="StreetCrossing" runstate="Runnable" testcasecount="615" result="Passed" start-time="2026-12-07 16:24:24Z" end-time="2026-12-07 16:24:24Z" duration="0.045841" total="9" passed="9" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="2162" name="Neuralife.VirtualHand.Tests.dll" fullname="C:/Users/Ait/Desktop/Neuralife-worktrees/Game03-upper-limb-shared-core-r1-20261208/Library/ScriptAssemblies/Neuralife.VirtualHand.Tests.dll" runstate="Runnable" testcasecount="197" result="Passed" start-time="2026-12-07 16:24:24Z" end-time="2026-12-07 16:24:24Z" duration="0.033010" total="9" passed="9" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="22144" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+      </properties>
+      <test-suite type="TestSuite" id="2163" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="195" result="Passed" start-time="2026-12-07 16:24:24Z" end-time="2026-12-07 16:24:24Z" duration="0.031704" total="9" passed="9" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="2164" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="195" result="Passed" start-time="2026-12-07 16:24:24Z" end-time="2026-12-07 16:24:24Z" duration="0.028248" total="9" passed="9" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="2166" name="Tests" fullname="Neuralife.VirtualHand.Tests" runstate="Runnable" testcasecount="152" result="Passed" start-time="2026-12-07 16:24:24Z" end-time="2026-12-07 16:24:24Z" duration="0.025235" total="9" passed="9" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="2141" name="SeatedHandSettingsTests" fullname="Neuralife.VirtualHand.Tests.SeatedHandSettingsTests" classname="Neuralife.VirtualHand.Tests.SeatedHandSettingsTests" runstate="Runnable" testcasecount="9" result="Passed" start-time="2026-12-07 16:24:24Z" end-time="2026-12-07 16:24:24Z" duration="0.021541" total="9" passed="9" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="2145" name="CorruptJsonReturnsDefaultsWithoutRewritingStoredValue" fullname="Neuralife.VirtualHand.Tests.SeatedHandSettingsTests.CorruptJsonReturnsDefaultsWithoutRewritingStoredValue" methodname="CorruptJsonReturnsDefaultsWithoutRewritingStoredValue" classname="Neuralife.VirtualHand.Tests.SeatedHandSettingsTests" runstate="Runnable" seed="984077399" result="Passed" start-time="2026-12-07 16:24:24Z" end-time="2026-12-07 16:24:24Z" duration="0.008203" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2142" name="FreshDefaultsAreUnspecifiedMeasuredAndZeroed" fullname="Neuralife.VirtualHand.Tests.SeatedHandSettingsTests.FreshDefaultsAreUnspecifiedMeasuredAndZeroed" methodname="FreshDefaultsAreUnspecifiedMeasuredAndZeroed" classname="Neuralife.VirtualHand.Tests.SeatedHandSettingsTests" runstate="Runnable" seed="96224050" result="Passed" start-time="2026-12-07 16:24:24Z" end-time="2026-12-07 16:24:24Z" duration="0.000276" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2148" name="FutureVersionLoadsDefaultsAndCannotBeOverwrittenBySavingLoadedResult" fullname="Neuralife.VirtualHand.Tests.SeatedHandSettingsTests.FutureVersionLoadsDefaultsAndCannotBeOverwrittenBySavingLoadedResult" methodname="FutureVersionLoadsDefaultsAndCannotBeOverwrittenBySavingLoadedResult" classname="Neuralife.VirtualHand.Tests.SeatedHandSettingsTests" runstate="Runnable" seed="763941773" result="Passed" start-time="2026-12-07 16:24:24Z" end-time="2026-12-07 16:24:24Z" duration="0.000706" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2146" name="InvalidEnumValuesReturnDefaultsWithoutRewritingStoredValue" fullname="Neuralife.VirtualHand.Tests.SeatedHandSettingsTests.InvalidEnumValuesReturnDefaultsWithoutRewritingStoredValue" methodname="InvalidEnumValuesReturnDefaultsWithoutRewritingStoredValue" classname="Neuralife.VirtualHand.Tests.SeatedHandSettingsTests" runstate="Runnable" seed="916386587" result="Passed" start-time="2026-12-07 16:24:24Z" end-time="2026-12-07 16:24:24Z" duration="0.000404" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2150" name="LoadingSettingsDoesNotMutateALiveWrist" fullname="Neuralife.VirtualHand.Tests.SeatedHandSettingsTests.LoadingSettingsDoesNotMutateALiveWrist" methodname="LoadingSettingsDoesNotMutateALiveWrist" classname="Neuralife.VirtualHand.Tests.SeatedHandSettingsTests" runstate="Runnable" seed="1077782863" result="Passed" start-time="2026-12-07 16:24:24Z" end-time="2026-12-07 16:24:24Z" duration="0.001421" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2144" name="MissingJsonFieldsUseHarmlessDefaults" fullname="Neuralife.VirtualHand.Tests.SeatedHandSettingsTests.MissingJsonFieldsUseHarmlessDefaults" methodname="MissingJsonFieldsUseHarmlessDefaults" classname="Neuralife.VirtualHand.Tests.SeatedHandSettingsTests" runstate="Runnable" seed="573015334" result="Passed" start-time="2026-12-07 16:24:24Z" end-time="2026-12-07 16:24:24Z" duration="0.000719" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2149" name="ResetChangesOnlyTheRequestedPreferenceKey" fullname="Neuralife.VirtualHand.Tests.SeatedHandSettingsTests.ResetChangesOnlyTheRequestedPreferenceKey" methodname="ResetChangesOnlyTheRequestedPreferenceKey" classname="Neuralife.VirtualHand.Tests.SeatedHandSettingsTests" runstate="Runnable" seed="71910746" result="Passed" start-time="2026-12-07 16:24:24Z" end-time="2026-12-07 16:24:24Z" duration="0.000426" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2143" name="SaveAndLoadRoundTripKeepSidesOffsetsAndDisplayModeSeparate" fullname="Neuralife.VirtualHand.Tests.SeatedHandSettingsTests.SaveAndLoadRoundTripKeepSidesOffsetsAndDisplayModeSeparate" methodname="SaveAndLoadRoundTripKeepSidesOffsetsAndDisplayModeSeparate" classname="Neuralife.VirtualHand.Tests.SeatedHandSettingsTests" runstate="Runnable" seed="1948007225" result="Passed" start-time="2026-12-07 16:24:24Z" end-time="2026-12-07 16:24:24Z" duration="0.001409" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2147" name="SaveRejectsNonFiniteValuesInvalidEnumsAndUnsupportedVersions" fullname="Neuralife.VirtualHand.Tests.SeatedHandSettingsTests.SaveRejectsNonFiniteValuesInvalidEnumsAndUnsupportedVersions" methodname="SaveRejectsNonFiniteValuesInvalidEnumsAndUnsupportedVersions" classname="Neuralife.VirtualHand.Tests.SeatedHandSettingsTests" runstate="Runnable" seed="2063034766" result="Passed" start-time="2026-12-07 16:24:24Z" end-time="2026-12-07 16:24:24Z" duration="0.000403" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>
