@@ -495,6 +495,11 @@ namespace Neuralife.VirtualHand.PlayTests
             Assert.That(lastTraceFrame.right.oppositeHandControlDeviationValid, Is.True);
             Assert.That(lastTraceFrame.right.oppositeHandControlDeviationDenominator, Is.EqualTo(20));
             Assert.That(lastTraceFrame.right.oppositeHandControlDeviationRmsNormalized, Is.LessThan(0.001f));
+            Assert.That(lastTraceFrame.right.oppositeHandBoneCrossTalkValid, Is.True,
+                "an unchanged routed right-hand lane should expose actual bone-level cross-talk during left-hand input");
+            Assert.That(lastTraceFrame.right.oppositeHandBoneCrossTalkDenominator, Is.GreaterThan(0));
+            Assert.That(lastTraceFrame.right.oppositeHandBoneCrossTalkRotationRmsDeg, Is.LessThan(0.1f),
+                "left-hand synergy input should leave mapped right-hand Elena bones at their trace-start rotations");
             Assert.That(lastTraceFrame.left.trackedJointValidity26Available, Is.False);
             Assert.That(lastTraceFrame.left.trackedJointSourceSequenceAvailable, Is.False,
                 "manual-only input must not fabricate a tracking-source sequence");

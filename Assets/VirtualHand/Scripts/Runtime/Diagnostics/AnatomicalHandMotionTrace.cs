@@ -149,6 +149,9 @@ namespace Neuralife.VirtualHand.Diagnostics
             public bool oppositeHandControlDeviationValid;
             public int oppositeHandControlDeviationDenominator;
             public float oppositeHandControlDeviationRmsNormalized;
+            public bool oppositeHandBoneCrossTalkValid;
+            public int oppositeHandBoneCrossTalkDenominator;
+            public float oppositeHandBoneCrossTalkRotationRmsDeg;
             public float[] boneLocalRotationsXyzw;
             public float[] boneLocalPositionsUnityUnits;
             public float[] boneWorldPositionsUnityUnits;
@@ -205,6 +208,11 @@ namespace Neuralife.VirtualHand.Diagnostics
         readonly float[][] _motionTraceBaselineControls = new float[2][];
         readonly Quaternion[][] _motionTraceBaselineRotations = new Quaternion[2][];
         readonly bool[][] _motionTraceTargetBoneMasks = new bool[2][];
+        readonly bool[][] _motionTraceCrossTalkBoneMasks = new bool[2][];
+        readonly AuthorizedHandInputSource[] _motionTraceBaselineSources = new AuthorizedHandInputSource[2];
+        readonly string[] _motionTraceBaselineSourceIds = new string[2];
+        readonly long[] _motionTraceBaselineEpochs = new long[2];
+        readonly long[] _motionTraceBaselineRevisions = new long[2];
         readonly float[][] _motionTracePreviousControls = new float[2][];
         readonly float[][] _motionTracePreviousControlRates =
         {
@@ -281,6 +289,10 @@ namespace Neuralife.VirtualHand.Diagnostics
                     !snapshot.Active || snapshot.Epoch != snapshot.RoutedEpoch ||
                     snapshot.Revision != snapshot.RoutedRevision)
                     return TraceFail("The " + side + " side has no currently routed authorized frame.", out error);
+                _motionTraceBaselineSources[sideIndex] = snapshot.Source;
+                _motionTraceBaselineSourceIds[sideIndex] = snapshot.SourceId ?? string.Empty;
+                _motionTraceBaselineEpochs[sideIndex] = snapshot.Epoch;
+                _motionTraceBaselineRevisions[sideIndex] = snapshot.Revision;
                 if (!HasTraceControlFrame(snapshot.ComposedControls20) ||
                     !HasTraceControlFrame(rig.Driver.LastControls))
                     return TraceFail("The " + side + " side does not expose exactly 20 controls at the route and driver boundaries.", out error);
@@ -300,6 +312,9 @@ namespace Neuralife.VirtualHand.Diagnostics
                 _motionTraceBaselineControls[sideIndex] = TraceClone(rig.Driver.LastControls);
                 _motionTraceBaselineRotations[sideIndex] = new Quaternion[rig.Bones.Length];
                 _motionTraceTargetBoneMasks[sideIndex] = new bool[rig.Bones.Length];
+                _motionTraceCrossTalkBoneMasks[sideIndex] = new bool[rig.Bones.Length];
+                BuildTargetBoneMask(rig, targetedControlChannel,
+                    _motionTraceCrossTalkBoneMasks[sideIndex]);
                 _motionTracePreviousControls[sideIndex] = null;
                 _motionTracePreviousRouteValid[sideIndex] = false;
                 _motionTracePreviousEpoch[sideIndex] = 0;
@@ -393,7 +408,66 @@ namespace Neuralife.VirtualHand.Diagnostics
                 left = CaptureMotionTraceSide(0, observed, delta),
                 right = CaptureMotionTraceSide(1, observed, delta),
             };
+            CaptureOppositeHandBoneCrossTalk(frame);
             _motionTraceFrames.Add(frame);
+        }
+
+        void CaptureOppositeHandBoneCrossTalk(MotionTraceFrame frame)
+        {
+            if (frame == null || frame.left == null || frame.right == null)
+                return;
+
+            int targetIndex = _motionTraceTargetSideIndex;
+            int oppositeIndex = targetIndex == 0 ? 1 : 0;
+            MotionTraceSideFrame target = targetIndex == 0 ? frame.left : frame.right;
+            MotionTraceSideFrame opposite = oppositeIndex == 0 ? frame.left : frame.right;
+            string targetSourceId = _motionTraceBaselineSourceIds[targetIndex] ?? string.Empty;
+            string oppositeSourceId = _motionTraceBaselineSourceIds[oppositeIndex] ?? string.Empty;
+            string targetSource = _motionTraceBaselineSources[targetIndex].ToString();
+            string oppositeSource = _motionTraceBaselineSources[oppositeIndex].ToString();
+
+            bool softwareTargetAdvanced = target.routed &&
+                (target.source == AuthorizedHandInputSource.Manual.ToString() ||
+                 target.source == AuthorizedHandInputSource.Replay.ToString()) &&
+                target.source == targetSource &&
+                string.Equals(target.sourceId, targetSourceId, StringComparison.Ordinal) &&
+                target.epoch == _motionTraceBaselineEpochs[targetIndex] &&
+                target.routedEpoch == target.epoch && target.routedRevision == target.revision &&
+                target.revision > _motionTraceBaselineRevisions[targetIndex];
+            bool oppositeStayedAtBaseline = opposite.routed &&
+                opposite.source == oppositeSource &&
+                string.Equals(opposite.sourceId, oppositeSourceId, StringComparison.Ordinal) &&
+                opposite.epoch == _motionTraceBaselineEpochs[oppositeIndex] &&
+                opposite.revision == _motionTraceBaselineRevisions[oppositeIndex] &&
+                opposite.routedEpoch == opposite.epoch && opposite.routedRevision == opposite.revision;
+            if (!softwareTargetAdvanced || !oppositeStayedAtBaseline)
+                return;
+
+            SideRig rig = _sides[oppositeIndex];
+            bool[] mask = _motionTraceCrossTalkBoneMasks[oppositeIndex];
+            Quaternion[] baseline = _motionTraceBaselineRotations[oppositeIndex];
+            if (rig == null || rig.Bones == null || mask == null || baseline == null)
+                return;
+
+            double squaredDegrees = 0d;
+            int denominator = 0;
+            int count = Math.Min(rig.Bones.Length, Math.Min(mask.Length, baseline.Length));
+            for (int i = 0; i < count; i++)
+            {
+                if (!mask[i] || rig.Bones[i].Transform == null)
+                    continue;
+                float deltaDegrees = Quaternion.Angle(
+                    baseline[i], rig.Bones[i].Transform.localRotation);
+                if (!TraceIsFinite(deltaDegrees))
+                    continue;
+                squaredDegrees += deltaDegrees * deltaDegrees;
+                denominator++;
+            }
+
+            opposite.oppositeHandBoneCrossTalkDenominator = denominator;
+            opposite.oppositeHandBoneCrossTalkValid = denominator > 0;
+            opposite.oppositeHandBoneCrossTalkRotationRmsDeg = denominator > 0
+                ? (float)Math.Sqrt(squaredDegrees / denominator) : 0f;
         }
 
         MotionTraceSideFrame CaptureMotionTraceSide(int sideIndex,
@@ -453,6 +527,9 @@ namespace Neuralife.VirtualHand.Diagnostics
                 targetBoneRotationDeltaRmsDeg = 0f,
                 nonTargetBoneRotationDeltaRmsDeg = 0f,
                 oppositeHandControlDeviationRmsNormalized = 0f,
+                oppositeHandBoneCrossTalkValid = false,
+                oppositeHandBoneCrossTalkDenominator = 0,
+                oppositeHandBoneCrossTalkRotationRmsDeg = 0f,
                 controlSlewRateRmsNormalizedPerSecond = 0f,
                 controlJitterProxyRmsNormalizedPerSecond2 = 0f,
                 manualSynergyDecodedControls20Available = false,
@@ -999,6 +1076,7 @@ namespace Neuralife.VirtualHand.Diagnostics
                     "targetBoneRotationDeltaRmsDeg: RMS geodesic local rotation change from trace-start baseline for bones bound to the selected channel; denominator = bound bones; actual rig readback.",
                     "nonTargetBoneRotationDeltaRmsDeg: RMS geodesic local rotation change from trace-start baseline for bones not bound to the selected channel; denominator = unbound bones; actual rig readback.",
                     "oppositeHandControlDeviationRmsNormalized: RMS opposite-hand applied controls from trace-start baseline; denominator = finite channels, maximum 20; bilateral output.",
+                    "oppositeHandBoneCrossTalkRotationRmsDeg: RMS Quaternion.Angle from trace-start baseline for opposite-hand Elena bones mapped to the selected control (all bones for whole-hand trials); unit = degrees in each bone's local rotation frame; denominator = finite mapped bones; actual rig Transform readback. Valid only while the target side has a newer routed MANUAL/REPLAY revision in its original epoch and the opposite side remains at its exact routed source/epoch/revision baseline.",
                     "replayTimingSamples.submissionLatenessS: max(0, submitObservedRealtimeS - scheduledRealtimeS); unit = seconds on Time.realtimeSinceStartupAsDouble; denominator = attempted replay frames; source = replay scheduler and Host submission boundary.",
                     "replayTimingSamples.bilateralRouteLatenessS: max(0, bilateralRouteObservedRealtimeS - scheduledRealtimeS); unit = seconds on the same Unity-process monotonic clock; denominator = frames confirmed routed for both hands; source = authorized Host/Router snapshots. This is schedule-to-route deviation, not device or human input latency.",
                 },
@@ -1006,6 +1084,7 @@ namespace Neuralife.VirtualHand.Diagnostics
                 {
                     "The required ITrackedJointSource contract has no source sequence; trackedJointSourceSequenceAvailable stays false unless the optional sequenced-source contract is implemented. The authorized ingress sourceSequence fields also remain unavailable in the current snapshot, and Router revision is never substituted.",
                     "Fingertip targets/residuals and IK reachable/unreachable status are not exposed by this lab snapshot.",
+                    "Opposite-hand bone cross-talk is unavailable outside a one-sided routed MANUAL/REPLAY trial with an unchanged opposite-side source, epoch, and revision.",
                     "Latency is not calculated because source and observation clock domains are not declared as shared.",
                     "Wrist pose residuals are unavailable for other wrist sources until their coordinate frame and units are declared.",
                     "Frequency-domain hand tremor is not measured; the control jitter proxy is a discrete second-difference smoothness indicator only.",
