@@ -19,7 +19,7 @@ namespace Neuralife.VirtualHand.PlayTests
         const string BodyPrefabPath = "Assets/StreetCrossing/Resources/FirstPersonFullBody.prefab";
         const string HandsPrefabPath = "Assets/VirtualHand/Prefabs/ElenaFF/FirstPersonHands.prefab";
         const string BaselineCommit = "a81d91da6f3ee6b8f5246f19b437a3178a0f04cd";
-        const string EvidenceDirectoryName = "R85";
+        const string EvidenceDirectoryName = "B7/shared-core-r2";
         const float MinimumCrossMidlineDepthM = 0.03f;
 
         GameObject _root;
