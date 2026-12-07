@@ -79,6 +79,19 @@ Retargeter 的 XR Hands 契约使用 Wrist=1、Palm=2、LittleTip=26；数组长
 
 CSV 每侧有 21 条绑定记录、20 个唯一通道；拇指 MCP 通道绑到两个骨段。NativeRig ControlBinding 保存 bonePath、centered、influence，没有逐绑定显式旋转轴；运行时 HandRigDriver 会从 NativeRig 的开合姿态差分导出屈曲旋转，并从开掌腕/MCP/指端位置推导展开轴，拇指对掌则按当前指端向量动态对齐。各类算子的静态配置盘点见下节；左右侧实际姿态、局部旋转响应和误差仍需在实际 Prefab/场景验证。
 
+### 左右 Prefab 的 NativeRig 绑定（2026-12-08）
+
+在固定生产 SHA 中，左右 Elena Prefab 均引用 NativeRig GUID `4bb3abbb17fc02447b5fbfb277dc3ce0`，其唯一资产是 `ElenaNativeRig_R.asset`（blob `049a45866c08af30d5ebc2960c0022fe26110007`；`.meta` blob `4f9581f84f40496e07075d1be22054c4c2d3df6d`）。未发现独立的 `ElenaNativeRig_L.asset`。
+
+| 侧 | Prefab blob | `nativeProfile` | `_isMirrored` |
+| --- | --- | --- | ---: |
+| Left | `a0f47ee84465221cf2999b58e8b9767983a22f52` | 共用 R profile GUID | 1 |
+| Right | `f5d40d4e9fc2931cf0756fc57b5bf63a4ca6b0a7` | 共用 R profile GUID | 0 |
+
+`HandInputRouter.BindDrivers` 要求 left driver 的 `IsMirrored` 为真、right 为假，两个 Prefab 序列化值符合该侧别约定。但 `HandRigDriver.ApplyPose` 在 native bones 已绑定时直接调用 `ApplyNative` 并返回；该算子使用同一份 `openLocal`/`closedLocal` 姿态差分，未读取 `IsMirrored`。因此固定配置为左右屈曲复用同一 R profile 差分，而不是分别校准的左右屈曲轴。展开轴仍在 `CacheNativeSpreadAxes` 中按每个实例的开掌几何动态计算；拇指对掌也按各自当前端点动态计算。
+
+判定：左右通道标签和路由侧别已在静态配置中区分；左手 native 屈曲差分是否因 Elena 左右骨架局部坐标而正确镜像，**尚未验证**。这不是单凭源码就能判为 UNSUPPORTED；需要在真实左右 Prefab 上记录同输入下的局部旋转/指尖位移和非目标骨骼变化。当前没有运行时姿态轨迹或左右响应对照。
+
 ### Native pose profile 通道算子审计（2026-12-08）
 
 对固定生产提交 `a0fb6473cadd44de2255b57c502783893540dea2` 中的 `ElenaNativeRig_R.asset`（Git blob `049a45866c08af30d5ebc2960c0022fe26110007`，SHA256 `b4613801530dffa5517289bd058e979f6b8ef5109b26bda4bb15ff3af9606ef9`）运行只读解析。配置有 69 根骨骼、21 条绑定记录和 20 个唯一通道。可复算的[脚本](https://github.com/ZZX0109/UnityGame-for-BCI/blob/codex/neuralife-a1-audit-20261207/evidence/Neuralife/audit_native_pose_channels.py)与[完整 JSON 结果](https://github.com/ZZX0109/UnityGame-for-BCI/blob/codex/neuralife-a1-audit-20261207/evidence/Neuralife/native-pose-channel-audit.json)记录逐绑定路径、算子类型及配置可推导的姿态差分。
