@@ -23,6 +23,17 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
     /// only) and is explicitly not ten-finger typing.
     /// </summary>
     [DisallowMultipleComponent]
+    // H06-124 r7 (review hour0045): run BEFORE the router's Update (-5).
+    // The demo's held stream accepts a fresh wrist frame EVERY tick and
+    // the router invalidates its Final lane on each acceptance ("the sole
+    // rig write occurs on the next router tick"). At the default order
+    // (0) the demo ran AFTER the router (-5), so the lane was
+    // invalidated between the router's publication and the pair's
+    // onBeforeRender read — authorized wrist changes never reached
+    // FirstPersonWrist in the ordinary saved-scene loop. At -6 the
+    // accepted frame is published by the router on the SAME tick,
+    // before the render read.
+    [DefaultExecutionOrder(-6)]
     public sealed class NeuralifeDemoController : MonoBehaviour
     {
         public enum DemoMode

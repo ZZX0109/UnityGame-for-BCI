@@ -1,0 +1,71 @@
+{
+  "task": "GLM-H06-124",
+  "round": "r7",
+  "generated_at": "2026-12-08T03:40:00+08:00",
+  "provenance": "MANUAL software command (CONFIGURED_SOFTWARE_PROFILE; no human/device claims)",
+  "playmode": {
+    "filter": "Neuralife.VirtualHand.Tests.BimanualWristCoordinationLabTests",
+    "total": 9,
+    "passed": 9,
+    "failed": 0,
+    "cases": [
+      [
+        "Alternating_OrderRecorded_AndSwitchCancelsStale",
+        "Passed"
+      ],
+      [
+        "BothActualWristsMove_SynchronousCompletes",
+        "Passed"
+      ],
+      [
+        "DisconnectedDriver_CommandEchoCannotScore",
+        "Passed"
+      ],
+      [
+        "MissingRest_TypedRefusal_ResetClears",
+        "Passed"
+      ],
+      [
+        "Presentation_NeverSubmits_AndFingersUntouched",
+        "Passed"
+      ],
+      [
+        "SameInstantDualOnset_AlternatingRefuses",
+        "Passed"
+      ],
+      [
+        "StaleFrozenPose_ReArm_RequiresFreshCrossing",
+        "Passed"
+      ],
+      [
+        "UnknownName_AndNoArmedMovement_Refused",
+        "Passed"
+      ],
+      [
+        "Visual_SavedScene_Capture",
+        "Passed"
+      ]
+    ]
+  },
+  "natural_path_r7": {
+    "root_cause_fixed": "review hour0045: the demo's held stream accepted a fresh wrist frame EVERY tick at default execution order (0), AFTER the router's Update (-5) — so the Final lane was invalidated between the router's publication and the pair's onBeforeRender read; authorized wrist changes NEVER reached FirstPersonWrist in the ordinary saved-scene loop (verified by probe: mLane rEp=0/0, fLane act=False, ptRot frozen). Fix: [DefaultExecutionOrder(-6)] on NeuralifeDemoController — the accepted frame is published by the router on the SAME tick, before the render read. Zero test seams remain.",
+    "natural_path_test": "DriveActualWrists = authorized submit + yield frames ONLY. All positive completions, the alternating-order trace, the same-instant refusal, the stale-pose gate and the Visual capture score on the scene's own loop (demo.Update held stream -> router.Update publishes Final lane -> pair.Update/onBeforeRender renders).",
+    "capture": "REAL Elena meshes (both hands visible, palm-to-palm at 12deg bilateral flexion), live WristDisplay text (cmd + auth-input wrist angles per side, MANUAL provenance) and BimanualDisplay (onset/lag/trace) kept in frame; props hidden for the capture (restored); no proxy-only acceptance image."
+  },
+  "acceptance_map": {
+    "both-actual-wrists-move": "BothActualWristsMove_SynchronousCompletes on the natural path",
+    "disconnected-driver-no-score": "DisconnectedDriver_CommandEchoCannotScore (natural path)",
+    "alternating-order-and-stale-onset": "Alternating_OrderRecorded_AndSwitchCancelsStale (natural path)",
+    "missing-actual-read": "MissingRest_TypedRefusal_ResetClears",
+    "typed-refusals": "unknown-movement-*/null-movement-name/no-armed-movement",
+    "no-auto-submit-fingers-untouched": "Presentation_NeverSubmits_AndFingersUntouched",
+    "same-instant-dual-onset": "SameInstantDualOnset_AlternatingRefuses (natural path)",
+    "stale-frozen-pose": "StaleFrozenPose_ReArm_RequiresFreshCrossing (natural path)",
+    "visual": "Visual_SavedScene_Capture: real Elena hands + live readable status (angles/source) + pixel gate; h06124-r7-scene.png"
+  },
+  "artifacts": [
+    "evidence/GLM-H06-124/test-results-r7.xml",
+    "evidence/GLM-H06-124/h06124-r7-scene.png",
+    "evidence/GLM-H06-124/h06124-r7-scene.txt"
+  ]
+}

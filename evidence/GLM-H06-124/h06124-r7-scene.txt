@@ -1,0 +1,4 @@
+BimanualWristCoordinationLab (actual bone/observables read; MANUAL route; software simulation only)
+drive: NATURAL saved-scene path — anatomical flexion -> demo.SubmitWrist MANUAL hasWrist frame -> demo.Update held stream -> router.Update (Time.frameCount) -> pair.Update RenderMeasured -> FirstPersonWrist; NO test seam (no RouteInputForTesting / no ApplyBeforeRender)
+capture: REAL Elena meshes + live scene TextMeshes kept visible; wrist angles L=12deg R=12deg (flexion); lag recorded in lab trace; source=MANUAL; refusal=none
+state: synchronous completion scored on the natural path

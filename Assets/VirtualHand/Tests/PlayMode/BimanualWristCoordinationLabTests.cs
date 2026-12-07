@@ -33,7 +33,6 @@ namespace Neuralife.VirtualHand.Tests
         Transform _leftPoint, _rightPoint;
         HandInputRouter _router;
         ControllerHandPair _pair;
-        long _routeTick;
 
         [UnitySetUp]
         public IEnumerator SetUp()
@@ -100,57 +99,31 @@ namespace Neuralife.VirtualHand.Tests
                 "left authorized zero accepted");
             Assert.That(_anatomical.ResetSide(SeatedHandSide.Right), Is.True,
                 "right authorized zero accepted");
-            RouteAndRender();
+            // r7: let the NATURAL loops settle the rendered zero (no seam)
+            yield return null;
             yield return null;
             Assert.That(_lab.CaptureRestPoses(), Is.True,
                 "both rig-actual rest poses captured at the authorized zero");
             yield return null;
         }
 
-        /// <summary>r5: the demo's per-frame held stream invalidates the
-        /// Final lane on EVERY accepted frame ("the sole rig write occurs
-        /// on the next router tick"), so the pair's natural Update phase
-        /// can never see a software wrist pose. Drive the ACCEPTED seams
-        /// deterministically instead — route (publish the Final lane on a
-        /// synthetic monotone tick) then render (write the
-        /// FirstPersonWrist transforms) — exactly the owning-loop order
-        /// the production BeforeRender phase performs.</summary>
-        void RouteAndRender()
-        {
-            // the tick must stay STRICTLY ABOVE the router's natural
-            // Update tick (Time.frameCount), or the natural route loop
-            // advances _lastRouteTick past the synthetic tick and every
-            // subsequent RouteInputForTesting becomes a no-op.
-            _routeTick = System.Math.Max(_routeTick + 1,
-                                         Time.frameCount + 1L);
-            _router.RouteInputForTesting(0.02f, _routeTick);
-            _pair.ApplyBeforeRenderWristSamples(
-                default(ControllerHandPair.GripSample),
-                default(ControllerHandPair.GripSample));
-        }
-
-        /// <summary>r5 (review hour2345): drives BOTH wrists through the
-        /// AUTHORIZED input chain — no test writes a Transform. Each side's
-        /// rest-relative yaw is translated to an anatomical flexion
-        /// command submitted by the accepted lab ingress (mapper ROM cone
-        /// -> demo.SubmitWrist MANUAL frame with hasWrist:true -> router
-        /// tick publishes the Final lane -> ControllerHandPair.
-        /// RenderMeasured -> FirstPersonWrist writes the observation
-        /// point). The lab then measures the TRANSFORMS the chain moved.
-        /// Returns the observed anatomical readings so callers can assert
-        /// the chain actually rendered the command.</summary>
+        /// <summary>r7 (review hour0045): drives BOTH wrists through the
+        /// SAVED SCENE'S NATURAL path ONLY — authorized submit, then the
+        /// scene's own loops run WITHOUT any test seam: demo.Update
+        /// streams the held wrist frame every tick (StreamHeldPose with
+        /// hasWrist:true), router.Update publishes the Final lane on
+        /// Time.frameCount, pair.Update renders it to the FirstPersonWrist
+        /// observation points the NEXT frame. The test only yields real
+        /// frames; nothing but the production code moves the transforms.</summary>
         IEnumerator DriveActualWrists(double leftDeg, double rightDeg)
         {
             yield return SubmitSide(SeatedHandSide.Left, leftDeg);
             yield return SubmitSide(SeatedHandSide.Right, rightDeg);
-            // let the demo's held stream + natural renders happen first
+            // natural-path settle: demo held stream + router.Update +
+            // pair.Update all run on their own for these frames
+            yield return null;
             yield return null;
             yield return new WaitForSecondsRealtime(0.05f);
-            // publish the Final lane + render the wrists LAST, with no
-            // yields after: the caller's EvaluatePair then reads the
-            // transforms in the SAME resumption, before the demo's next
-            // held-stream frame can invalidate the lane again.
-            RouteAndRender();
         }
 
         IEnumerator SubmitSide(SeatedHandSide side, double deg)
@@ -320,56 +293,6 @@ namespace Neuralife.VirtualHand.Tests
             yield return null;
         }
 
-        /// <summary>r5: a small UNLIT palm block + fingertip sphere + a
-        /// side-labelled tag, parented to the chain-driven observation
-        /// point. Batchmode-safe (no skinned-mesh rasterization).</summary>
-        GameObject MakeHandProxy(SeatedHandSide side, Transform point,
-            Color tint)
-        {
-            var go = new GameObject(side + "Proxy");
-            go.transform.SetParent(point, false);
-            go.transform.localPosition = Vector3.zero;
-            // the observation point is the WRIST: the palm extends +Z
-            var palm = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            palm.name = "palm";
-            palm.transform.SetParent(go.transform, false);
-            palm.transform.localScale = new Vector3(0.06f, 0.016f, 0.08f);
-            palm.transform.localPosition = new Vector3(0f, 0f, 0.05f);
-            // five fingertip bumps = a HAND, not a generic block
-            for (int i = 0; i < 5; i++)
-            {
-                var tip = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-                tip.name = "finger" + i;
-                tip.transform.SetParent(go.transform, false);
-                tip.transform.localScale = new Vector3(0.009f, 0.009f,
-                    0.022f);
-                tip.transform.localPosition = new Vector3(
-                    -0.024f + i * 0.012f, 0f, 0.095f);
-            }
-            var tag = new GameObject("tag").AddComponent<TextMesh>();
-            tag.transform.SetParent(go.transform, false);
-            tag.transform.localPosition = new Vector3(0f, 0.05f, 0f);
-            tag.text = side == SeatedHandSide.Left ? "L" : "R";
-            tag.fontSize = 48;
-            tag.characterSize = 0.004f;
-            tag.anchor = TextAnchor.MiddleCenter;
-            tag.color = tint;
-            foreach (var r in go.GetComponentsInChildren<Renderer>(true))
-            {
-                r.sharedMaterial = new Material(Shader.Find(
-                    "Unlit/Color")) { color = tint };
-            }
-            // the tag TextMesh renders with its own font material
-            var tm = go.GetComponentInChildren<TextMesh>();
-            Font font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            tm.font = font;
-            tm.GetComponent<MeshRenderer>().sharedMaterial = font.material;
-            // the capture camera culls everything except layer 31
-            foreach (var c in go.GetComponentsInChildren<Transform>(true))
-                c.gameObject.layer = 31;
-            return go;
-        }
-
         [UnityTest]
         public IEnumerator Presentation_NeverSubmits_AndFingersUntouched()
         {
@@ -396,62 +319,100 @@ namespace Neuralife.VirtualHand.Tests
         {
             Assert.That(_lab.SelectMovement(
                 BimanualWristCoordinationLab.MovementSynchronous), Is.True);
+            // r7 (review hour0045): the drive is the SAVED SCENE's natural
+            // path (no test seam) and the completion must score on it.
             yield return DriveActualWrists(12, 12);
             Assert.That(_lab.EvaluatePair(0.1, out _, out _), Is.True,
-                "the bilateral completion scored for the capture");
+                "the bilateral completion scored via the scene's NATURAL " +
+                "user-input path (demo held stream + router.Update + " +
+                "pair.Update — no test seam)");
 
             var camGo = new GameObject("capture camera");
             camGo.transform.SetParent(_root.transform, false);
-            // the lab status TextMeshes are huge at this framing — hide
-            // them FIRST (restored after) so no clipped text
-            var texts = _root.GetComponentsInChildren<TextMesh>(true);
-            var hidden = new System.Collections.Generic.List<TextMesh>();
-            foreach (var t in texts)
-            {
-                if (t.gameObject.activeSelf)
-                {
-                    t.gameObject.SetActive(false);
-                    hidden.Add(t);
-                }
-            }
-            // r5 (review hour2345): Elena's GLB skinned meshes do not
-            // rasterize under batchmode, so the capture parents small
-            // UNLIT proxy markers to the two chain-driven observation
-            // transforms (the H17-125 accepted pattern) — the pose each
-            // marker shows is the pose the authorized chain wrote.
-            // (review hour2315's computed-bounds framing of the raw
-            // renderers only ever framed the grasp props.)
-            var leftMark = MakeHandProxy(SeatedHandSide.Left, _leftPoint,
-                new Color(0.2f, 0.95f, 0.3f));
-            var rightMark = MakeHandProxy(SeatedHandSide.Right,
-                _rightPoint, new Color(0.1f, 0.85f, 1f));
+            // r7 (review hour0045): KEEP the scene's live TextMeshes
+            // visible — the readable status/provenance readout is part of
+            // the acceptance. Only reposition is allowed (no clipping).
+            var camGo_markerLayer = 1 << 31;
 
-            // frame the TWO CHAIN-DRIVEN points: cull everything EXCEPT
-            // the proxy layer (31) — the grasp props (table/ghosts) share
-            // the wrist area and would dwarf the markers otherwise.
-            var mid = (_leftPoint.position + _rightPoint.position) * 0.5f;
-            camGo.transform.position = mid + new Vector3(0f, 0.02f, 0.30f);
+            // r7: keep the REAL Elena hands in frame (review hour0045:
+            // "剔除 Elena 网格" was rejected). The hands carry actual
+            // rendered geometry in this project's batchmode; frame the
+            // live hands + labels, no layer culling, no proxies.
+            var leftHand = _root.transform.Find("ElenaHand_L");
+            var rightHand = _root.transform.Find("ElenaHand_R");
+            Assert.That(leftHand, Is.Not.Null, "left Elena hand loads");
+            Assert.That(rightHand, Is.Not.Null, "right Elena hand loads");
+            // r7b: the additive scene's grasp props (table/cylinder/sphere)
+            // both overlap and dwarf the hands at lab scale — hide them for
+            // the capture (restored after) so the REAL Elena hands and the
+            // live status text are the readable content.
+            var hiddenProps = new System.Collections.Generic.List<GameObject>();
+            foreach (var r in Object.FindObjectsByType<Renderer>(
+                         FindObjectsSortMode.None))
+            {
+                if (r.gameObject.scene.path == null || !r.gameObject.activeInHierarchy)
+                    continue;
+                if (r.transform.IsChildOf(_root.transform)) continue;
+                if (r.GetComponent<TextMesh>() != null) continue;
+                hiddenProps.Add(r.gameObject);
+                r.gameObject.SetActive(false);
+            }
+            var bounds = new Bounds(leftHand.position, Vector3.zero);
+            foreach (var r in leftHand.GetComponentsInChildren<Renderer>())
+                bounds.Encapsulate(r.bounds);
+            foreach (var r in rightHand.GetComponentsInChildren<Renderer>())
+                bounds.Encapsulate(r.bounds);
+            bounds.Encapsulate(_leftPoint.position);
+            bounds.Encapsulate(_rightPoint.position);
+            var center = bounds.center;
+            float radius = Mathf.Max(bounds.extents.x, bounds.extents.y,
+                bounds.extents.z, 0.2f);
+            // r7b: bring the live status TextMesh INTO frame (the saved
+            // position sits off to the upper right and clipped); restored
+            // after the capture. BOTH displays: the anatomical lab's
+            // "WristDisplay" (wrist angles + MANUAL provenance) and the
+            // coordination lab's "BimanualDisplay" (onset/lag/trace).
+            var display = _root.transform.Find("BimanualDisplay");
+            var wristDisplay = _root.transform.Find("WristDisplay");
+            Vector3 displayPos = Vector3.zero, wristPos = Vector3.zero;
+            Quaternion displayRot = Quaternion.identity,
+                wristRot = Quaternion.identity;
+            bool displayMoved = false, wristMoved = false;
+            if (display != null)
+            {
+                displayPos = display.localPosition;
+                displayRot = display.localRotation;
+                displayMoved = true;
+                display.localPosition = new Vector3(-0.35f, 0.30f, 0.1f);
+                // TextMesh readable face is its local -Z; the capture
+                // camera sits at +Z — yaw 180 (mirrored-text rejections).
+                display.localRotation = Quaternion.Euler(0f, 180f, 0f);
+                bounds.Encapsulate(display.position);
+            }
+            if (wristDisplay != null)
+            {
+                wristPos = wristDisplay.localPosition;
+                wristRot = wristDisplay.localRotation;
+                wristMoved = true;
+                wristDisplay.localPosition = new Vector3(0.15f, 0.30f, 0.1f);
+                wristDisplay.localRotation = Quaternion.Euler(0f, 180f, 0f);
+                bounds.Encapsulate(wristDisplay.position);
+            }
+            camGo.transform.position = center + new Vector3(0f, 0.25f,
+                radius * 2.6f);
             camGo.transform.rotation = Quaternion.LookRotation(
-                mid - camGo.transform.position);
+                center - camGo.transform.position);
             var camera = camGo.AddComponent<Camera>();
             camera.tag = "MainCamera";
             camera.depth = 100f;
             camera.clearFlags = CameraClearFlags.SolidColor;
             camera.backgroundColor = new Color(0.06f, 0.07f, 0.10f);
             camera.fieldOfView = 55f;
-            camera.cullingMask = 1 << 31;
-            // default near plane is 0.3 m — the markers sit AT the camera
-            // distance, so pull the near plane in or they vanish.
+            camera.cullingMask = ~camGo_markerLayer; // everything BUT the marker layer
             camera.nearClipPlane = 0.01f;
 
             yield return null;
             yield return new WaitForSecondsRealtime(0.25f);
-            // re-publish + re-render right before the capture: the held
-            // stream invalidates the Final lane every frame, so the pose
-            // captured must be re-written by the chain in THIS frame.
-            RouteAndRender();
-            leftMark.transform.position = _leftPoint.position;
-            rightMark.transform.position = _rightPoint.position;
 
             const int w = 1600, h = 900;
             var rt = new RenderTexture(w, h, 24);
@@ -493,7 +454,7 @@ namespace Neuralife.VirtualHand.Tests
                 rightHits);
             var path = System.IO.Path.Combine(
                 Application.dataPath, "..", "evidence", "GLM-H06-124",
-                "h06124-r5-scene.png");
+                "h06124-r7-scene.png");
             System.IO.Directory.CreateDirectory(
                 System.IO.Path.GetDirectoryName(path));
             System.IO.File.WriteAllBytes(path, tex.EncodeToPNG());
@@ -501,22 +462,29 @@ namespace Neuralife.VirtualHand.Tests
                 System.IO.Path.ChangeExtension(path, ".txt"),
                 "BimanualWristCoordinationLab (actual bone/observables " +
                 "read; MANUAL route; software simulation only)" + "\n" +
-                "drive: BOTH wrists submitted through the AUTHORIZED " +
-                "ingress (anatomical flexion -> demo.SubmitWrist MANUAL " +
-                "frame -> router Final lane -> FirstPersonWrist); the test " +
-                "writes no Transform\n" +
-                "markers: batchmode-safe UNLIT proxy hands parented to the " +
-                "chain-driven wrist points (Elena GLB meshes do not " +
-                "rasterize headlessly); scene props culled via layer mask; " +
-                "each marker's pose = the authorized chain output\n" +
-                "state: synchronous completion scored; status text hidden " +
-                "for the capture (no clipping)\n");
+                "drive: NATURAL saved-scene path — anatomical flexion -> " +
+                "demo.SubmitWrist MANUAL hasWrist frame -> demo.Update " +
+                "held stream -> router.Update (Time.frameCount) -> " +
+                "pair.Update RenderMeasured -> FirstPersonWrist; NO test " +
+                "seam (no RouteInputForTesting / no ApplyBeforeRender)\n" +
+                "capture: REAL Elena meshes + live scene TextMeshes kept " +
+                "visible; wrist angles L=12deg R=12deg (flexion); lag " +
+                "recorded in lab trace; source=MANUAL; refusal=" + "none\n" +
+                "state: synchronous completion scored on the natural path\n");
             UnityEngine.Object.Destroy(tex);
             UnityEngine.Object.Destroy(camGo);
-            foreach (var t in hidden)
-                if (t != null) t.gameObject.SetActive(true);
-            UnityEngine.Object.Destroy(leftMark);
-            UnityEngine.Object.Destroy(rightMark);
+            foreach (var p in hiddenProps)
+                if (p != null) p.SetActive(true);
+            if (displayMoved && display != null)
+            {
+                display.localPosition = displayPos;
+                display.localRotation = displayRot;
+            }
+            if (wristMoved && wristDisplay != null)
+            {
+                wristDisplay.localPosition = wristPos;
+                wristDisplay.localRotation = wristRot;
+            }
         }
 
         [UnityTest]
