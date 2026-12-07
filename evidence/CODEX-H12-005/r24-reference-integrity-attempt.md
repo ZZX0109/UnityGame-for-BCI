@@ -63,7 +63,9 @@
 - 早期附带 `-quit` 的 PlayMode 启动在测试运行器开始前退出，不计作测试。后续有效运行均有各自 XML 回执。
 - 截图是在 Unity PlayMode 用软件控制姿势生成的运行相机画面；尚无真人自由练习录像或真实 HID/PICO/OpenXR/手追踪/EEG/EMG 输入数据。
 - 另在 Unity Editor 打开该场景并进入 Play Mode，观察到左右手模型、键盘文本栏及左右独立逐指控制面板。后续由操作者在该运行界面手动调整左手腕/手指姿势滑块，把左食指移至空间 Q 并抬起、再次触键后抬起；试次结束时文本为 `qq`。原始导出与运行截图为 `r24-manual-spatial-q-trial.json` 和 `r24-manual-spatial-q-trial.png`。导出含 14,330 条原始记录、2 次 Down 和 2 次 Up、0 次键盘拒绝、0 个遗留 episode；最大并发为 1。第一触键持续 31.232 秒，第二次 0.819 秒；参考文本是 `q`，最终 `qq`，故该试次 CER 为 1，WPM 为 0.511。上述时长和指标来自软件重放试次，不能解释为真人表现数据。虽然滑块由操作者手动控制，姿势源仍是 `software_replay_slider_control`、接触权威为 `software_replay`，不是实际人体骨骼跟踪或设备输入。
-- 本次复核的桌面 Unity 窗口属于 R73 场景，未切换或操作；Unity Hub 可见但两次窗口状态读取均返回 `Accessibility state unavailable for window 1901954`，因此没有新增 GUI 手动操作证据。
+- 随后的目标深度校准记录在 `r24-expanded-contact-preview.png`、`r24-expanded-target-trial.png` 与 `r24-expanded-target-trial.json`。校准截图显示左右手十指关节均有效、帧新鲜且 Host 接收了有效样本；所试右食指预览为 H@−0.001 m、右中指为 K@−0.001 m。公共 `FingerContactStateMachine` 的实际进入/退出阈值为 −0.005/+0.005 m，并需 2 个新鲜样本，因此该姿势只接近目标表面，没有跨过按下阈值。截图里的 Host 累计事件数发生在试次重置前；导出发生在试次重置后，确认为空文本、0 候选、0 Down，不是一次成功触键试次。此前临时面板记录的 504 次 typed refusal 与此重置后的空试次并非同一计数窗口，其逐事件拒绝原因没有导出，随后一次 live diagnostics 已显示最近拒绝原因为 `missing_routed_frame:Left`，同一屏当前 keyboard candidates=0、accepted downs=0；旧 504 次计数没有逐事件 trace，因此不能把该原因外推到全部历史拒绝。此负结果不推翻先前单指 Q 软件运行证据，但也不能扩展为多指自由输入证据。
+- 为让下一次校准能定位拒绝分支，本轮将可选诊断区改为随 Game 视口滚动，并在源码中加入共享 Host 阈值提示、最近键盘拒绝原因和最近 Host 事件行。随后用当前 Unity Bee 响应文件及绑定的 Roslyn 编译器，在系统临时目录依次成功编译 Runtime、ContactGrasp、ContactGrasp.Editor 和 PlayTests 源码程序集，回执为 `r24-isolated-compile.md`；没有错误，Runtime 源码保留三个既有警告。之后通过 CUA 对 R24 窗口 `28448522` 的 `getAXStateAndScreenshot` 成功读取，确认新诊断面板已在 PlayMode 显示 Host 5 mm 进入/释放阈值、最近拒绝 `missing_routed_frame:Left`，以及当前键盘候选/按下均为 0。这确认编辑器运行时载入了更新后的诊断 UI，但没有产生新的成功触键或额外试次截图。隔离程序集编译仍不等同于本轮 PlayMode 自动回归通过。
+- 较早一次 CUA 复核误选了 R73 场景，未操作该项目；随后已明确选择 R24 窗口并成功观察到 PlayMode 诊断面板。未在本次观察中额外操作手指或键盘目标。
 - 为核对生产消费者映射，本次尝试只读获取现有 GitLab 任务页；重试后仍分别返回 `js execution timed out; kernel reset` 与 `Debugger unattached`。没有编辑 BlackBoard；状态依据仍为本地 v3279 基线快照及本专项此前保存的权限核对。
 - 本增量不替代管理员验收；不据此宣称当前冻结任务或其他阻塞任务已解锁。
 

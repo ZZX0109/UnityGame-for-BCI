@@ -47,6 +47,7 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
         public bool showDiagnostics;
 
         private MaterialPropertyBlock _propertyBlock;
+        private Vector2 _diagnosticsScrollPosition;
         private string _lastExportPath = string.Empty;
         private string _lastScreenshotPath = string.Empty;
         private string _uiError = string.Empty;
@@ -400,9 +401,11 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
         {
             if (contactRouter == null || keyboard == null) return;
             // Keep the optional contact, fingertip and consumer counters in
-            // view at the lab's 16:9 runtime scale. At 320 logical pixels the
-            // final keyboard and piano diagnostics were clipped below the box.
-            float panelHeight = showDiagnostics ? 460f : 200f;
+            // view at the lab's 16:9 runtime scale. The diagnostic details can
+            // exceed smaller Game views, so only that optional section scrolls.
+            float panelHeight = showDiagnostics
+                ? Mathf.Max(280f, Screen.height - 20f)
+                : 200f;
             GUILayout.BeginArea(new Rect(Mathf.Max(300, Screen.width * 0.24f), 10,
                 Mathf.Min(650, Screen.width * 0.52f), panelHeight), GUI.skin.box);
             GUILayout.BeginHorizontal();
@@ -462,10 +465,16 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
             if (!string.IsNullOrEmpty(_uiError)) GUILayout.Label("Export error: " + _uiError);
             if (showDiagnostics)
             {
+                _diagnosticsScrollPosition = GUILayout.BeginScrollView(
+                    _diagnosticsScrollPosition, false, true,
+                    GUILayout.Height(Mathf.Max(120f, panelHeight - 165f)));
                 GUILayout.Label("Scene sampler binding: " + _samplerBindingStatus);
                 GUILayout.Label("Host drains/frame total: " + contactRouter.DrainCalls +
                     " · events: " + contactRouter.DrainedEventCount +
                     " · submit refusals: " + contactRouter.HostSubmitRefusals +
+                    " · valid submits ok/refused: " + contactRouter.ValidSampleSubmitAccepts + "/" +
+                    contactRouter.ValidSampleSubmitRefusals +
+                    " · invalid refused: " + contactRouter.InvalidSampleSubmitRefusals +
                     " · missing fresh frames: " + contactRouter.MissingFrameCount);
                 if (trackedProvider != null)
                     GUILayout.Label("Provider accepted frames L/R: " +
@@ -494,10 +503,23 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
                 GUILayout.Label("Routed L/R: " + routedLeft + "/" + routedRight +
                     " · fresh: " + freshLeft + "/" + freshRight +
                     " · Host contact frame: " + hostLeft + "/" + hostRight);
-                GUILayout.Label("Index tip board u/n/v L: " + TipBoardCoordinates(
-                    Neuralife.VirtualHand.Interaction.FingerContactHand.Left) +
-                    " · R: " + TipBoardCoordinates(
-                    Neuralife.VirtualHand.Interaction.FingerContactHand.Right));
+                GUILayout.Label("Host contact-joint eligibility (thumb→little): " +
+                    ContactJointMask(SeatedHandSide.Left) + " / " +
+                    ContactJointMask(SeatedHandSide.Right));
+                GUILayout.Label("Shared Host gate: enter ≤ -0.005 m · release ≥ +0.005 m · 2 fresh samples");
+                GUILayout.Label("Tip board u/n/v (m) · selected target@signed distance (m), left / right:");
+                for (int fingerIndex = 0; fingerIndex < 5; fingerIndex++)
+                {
+                    var finger = (Neuralife.VirtualHand.Interaction.FingerContactFinger)fingerIndex;
+                    GUILayout.Label(finger + "  " +
+                        TipBoardCoordinates(Neuralife.VirtualHand.Interaction.FingerContactHand.Left, finger) +
+                        " / " +
+                        TipBoardCoordinates(Neuralife.VirtualHand.Interaction.FingerContactHand.Right, finger) +
+                        "  · " +
+                        ContactPreview(Neuralife.VirtualHand.Interaction.FingerContactHand.Left, finger) +
+                        " / " +
+                        ContactPreview(Neuralife.VirtualHand.Interaction.FingerContactHand.Right, finger));
+                }
                 GUILayout.Label("Contact samplers L/R present/resolved: " +
                     leftSampler + "/" + (leftSampler && samplers[0].IsResolved) + " · " +
                     rightSampler + "/" + (rightSampler && samplers[1].IsResolved) +
@@ -508,13 +530,29 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
                     " · accepted downs: " + keyboard.AcceptedDownCount +
                     " · typed refusals: " + keyboard.RefusedCount +
                     " · live episodes: " + keyboard.ActiveEpisodeCount);
+                GUILayout.Label("Keyboard last refusal: " +
+                    (string.IsNullOrEmpty(keyboard.LastRefusal)
+                        ? "none" : keyboard.LastRefusal));
+                var textTrace = keyboard.Trace;
+                if (textTrace.Count > 0)
+                {
+                    FingertipTextEvent latest = textTrace[textTrace.Count - 1];
+                    GUILayout.Label("Keyboard latest Host event: " + latest.Kind +
+                        " · " + latest.Tip + " · " + latest.Target +
+                        " · seq=" + latest.HostSequence + " ep=" + latest.EpisodeId +
+                        " · accepted/applied=" + latest.Accepted + "/" + latest.Applied +
+                        " · " + (string.IsNullOrEmpty(latest.RefusalReason)
+                            ? "none" : latest.RefusalReason));
+                }
                 GUILayout.Label(piano != null ? piano.SummaryLine() : "Piano unavailable");
+                GUILayout.EndScrollView();
             }
             GUILayout.EndArea();
         }
 
         private string TipBoardCoordinates(
-            Neuralife.VirtualHand.Interaction.FingerContactHand hand)
+            Neuralife.VirtualHand.Interaction.FingerContactHand hand,
+            Neuralife.VirtualHand.Interaction.FingerContactFinger finger)
         {
             int handIndex = (int)hand;
             Neuralife.VirtualHand.Interaction.Geometry.ElenaSkinContactSampler[] samplers = contactRouter != null
@@ -523,13 +561,44 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
                 samplers[handIndex] == null || contactRouter.board == null)
                 return "unavailable";
             if (!samplers[handIndex].TryGetTipTransform(
-                    Neuralife.VirtualHand.Interaction.FingerContactFinger.Index,
-                    out Transform tip, out _) || tip == null)
+                    finger, out Transform tip, out _) || tip == null)
                 return "unavailable";
             Vector3 local = contactRouter.board.InverseTransformPoint(tip.position);
             return local.x.ToString("F3", CultureInfo.InvariantCulture) + "/" +
                 local.y.ToString("F3", CultureInfo.InvariantCulture) + "/" +
                 local.z.ToString("F3", CultureInfo.InvariantCulture);
+        }
+
+        private string ContactPreview(
+            Neuralife.VirtualHand.Interaction.FingerContactHand hand,
+            Neuralife.VirtualHand.Interaction.FingerContactFinger finger)
+        {
+            if (contactRouter == null ||
+                !contactRouter.TryGetContactPreview(hand, finger,
+                    out string target, out float signedDistanceM))
+                return "no target";
+
+            return target + "@" + signedDistanceM.ToString(
+                "+0.000;-0.000;0.000", CultureInfo.InvariantCulture);
+        }
+
+        private string ContactJointMask(SeatedHandSide side)
+        {
+            if (inputRouter == null || !inputRouter.TryGetRoutedFrame(side,
+                    out HandTrackingFrame frame, out _, out _, out _))
+                return "stale";
+            var mask = new StringBuilder(5);
+            for (int finger = 0; finger < 5; finger++)
+            {
+                int tip = (int)TrackedJoint.ThumbTip + 5 * finger;
+                bool eligible = frame.wristPositionValid && frame.wristRotationValid &&
+                    frame.jointValidity != null && frame.jointValidity.Length >= tip &&
+                    frame.jointValidity[tip - 2] && frame.jointValidity[tip - 1];
+                mask.Append(eligible ? '1' : '0');
+            }
+            return (frame.wristPositionValid ? "w1" : "w0") +
+                (frame.wristRotationValid ? "r1" : "r0") + ":" + mask +
+                "/n=" + (frame.jointValidity == null ? 0 : frame.jointValidity.Length);
         }
 
         private static string Escape(string value)

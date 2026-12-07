@@ -845,7 +845,7 @@ MonoBehaviour:
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03
-  boxSizeM: {x: 0.02, y: 0.012, z: 0.108}
+  boxSizeM: {x: 0.02, y: 0.02, z: 0.108}
   cylinderRadiusM: 0.02
   cylinderHeightM: 0.08
   planeSizeM: {x: 0.1, y: 0.1}
@@ -1267,7 +1267,7 @@ MonoBehaviour:
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03
-  boxSizeM: {x: 0.047, y: 0.012, z: 0.018}
+  boxSizeM: {x: 0.047, y: 0.02, z: 0.018}
   cylinderRadiusM: 0.02
   cylinderHeightM: 0.08
   planeSizeM: {x: 0.1, y: 0.1}
@@ -1487,7 +1487,7 @@ MonoBehaviour:
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03
-  boxSizeM: {x: 0.017, y: 0.012, z: 0.017}
+  boxSizeM: {x: 0.017, y: 0.02, z: 0.017}
   cylinderRadiusM: 0.02
   cylinderHeightM: 0.08
   planeSizeM: {x: 0.1, y: 0.1}
@@ -1886,7 +1886,7 @@ MonoBehaviour:
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03
-  boxSizeM: {x: 0.02, y: 0.012, z: 0.108}
+  boxSizeM: {x: 0.02, y: 0.02, z: 0.108}
   cylinderRadiusM: 0.02
   cylinderHeightM: 0.08
   planeSizeM: {x: 0.1, y: 0.1}
@@ -2548,7 +2548,7 @@ MonoBehaviour:
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03
-  boxSizeM: {x: 0.02, y: 0.012, z: 0.108}
+  boxSizeM: {x: 0.02, y: 0.02, z: 0.108}
   cylinderRadiusM: 0.02
   cylinderHeightM: 0.08
   planeSizeM: {x: 0.1, y: 0.1}
@@ -2881,7 +2881,7 @@ MonoBehaviour:
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03
-  boxSizeM: {x: 0.017, y: 0.012, z: 0.017}
+  boxSizeM: {x: 0.017, y: 0.02, z: 0.017}
   cylinderRadiusM: 0.02
   cylinderHeightM: 0.08
   planeSizeM: {x: 0.1, y: 0.1}
@@ -3019,7 +3019,7 @@ MonoBehaviour:
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03
-  boxSizeM: {x: 0.017, y: 0.012, z: 0.017}
+  boxSizeM: {x: 0.017, y: 0.02, z: 0.017}
   cylinderRadiusM: 0.02
   cylinderHeightM: 0.08
   planeSizeM: {x: 0.1, y: 0.1}
@@ -3252,7 +3252,7 @@ MonoBehaviour:
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03
-  boxSizeM: {x: 0.017, y: 0.012, z: 0.017}
+  boxSizeM: {x: 0.017, y: 0.02, z: 0.017}
   cylinderRadiusM: 0.02
   cylinderHeightM: 0.08
   planeSizeM: {x: 0.1, y: 0.1}
@@ -3666,7 +3666,7 @@ MonoBehaviour:
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03
-  boxSizeM: {x: 0.017, y: 0.012, z: 0.017}
+  boxSizeM: {x: 0.017, y: 0.02, z: 0.017}
   cylinderRadiusM: 0.02
   cylinderHeightM: 0.08
   planeSizeM: {x: 0.1, y: 0.1}
@@ -3883,7 +3883,7 @@ MonoBehaviour:
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03
-  boxSizeM: {x: 0.02, y: 0.012, z: 0.108}
+  boxSizeM: {x: 0.02, y: 0.02, z: 0.108}
   cylinderRadiusM: 0.02
   cylinderHeightM: 0.08
   planeSizeM: {x: 0.1, y: 0.1}
@@ -4037,7 +4037,7 @@ MonoBehaviour:
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03
-  boxSizeM: {x: 0.017, y: 0.012, z: 0.017}
+  boxSizeM: {x: 0.017, y: 0.02, z: 0.017}
   cylinderRadiusM: 0.02
   cylinderHeightM: 0.08
   planeSizeM: {x: 0.1, y: 0.1}
@@ -4076,7 +4076,7 @@ MonoBehaviour:
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03
-  boxSizeM: {x: 0.013, y: 0.012, z: 0.072}
+  boxSizeM: {x: 0.013, y: 0.02, z: 0.072}
   cylinderRadiusM: 0.02
   cylinderHeightM: 0.08
   planeSizeM: {x: 0.1, y: 0.1}
@@ -4131,7 +4131,7 @@ MonoBehaviour:
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03
-  boxSizeM: {x: 0.02, y: 0.012, z: 0.108}
+  boxSizeM: {x: 0.02, y: 0.02, z: 0.108}
   cylinderRadiusM: 0.02
   cylinderHeightM: 0.08
   planeSizeM: {x: 0.1, y: 0.1}
@@ -4939,7 +4939,7 @@ MonoBehaviour:
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03
-  boxSizeM: {x: 0.017, y: 0.012, z: 0.017}
+  boxSizeM: {x: 0.017, y: 0.02, z: 0.017}
   cylinderRadiusM: 0.02
   cylinderHeightM: 0.08
   planeSizeM: {x: 0.1, y: 0.1}
@@ -5162,7 +5162,7 @@ MonoBehaviour:
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03
-  boxSizeM: {x: 0.017, y: 0.012, z: 0.017}
+  boxSizeM: {x: 0.017, y: 0.02, z: 0.017}
   cylinderRadiusM: 0.02
   cylinderHeightM: 0.08
   planeSizeM: {x: 0.1, y: 0.1}
@@ -6850,7 +6850,7 @@ MonoBehaviour:
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03
-  boxSizeM: {x: 0.02, y: 0.012, z: 0.108}
+  boxSizeM: {x: 0.02, y: 0.02, z: 0.108}
   cylinderRadiusM: 0.02
   cylinderHeightM: 0.08
   planeSizeM: {x: 0.1, y: 0.1}
@@ -7661,7 +7661,7 @@ MonoBehaviour:
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03
-  boxSizeM: {x: 0.017, y: 0.012, z: 0.017}
+  boxSizeM: {x: 0.017, y: 0.02, z: 0.017}
   cylinderRadiusM: 0.02
   cylinderHeightM: 0.08
   planeSizeM: {x: 0.1, y: 0.1}
@@ -7781,7 +7781,7 @@ MonoBehaviour:
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03
-  boxSizeM: {x: 0.02, y: 0.012, z: 0.108}
+  boxSizeM: {x: 0.02, y: 0.02, z: 0.108}
   cylinderRadiusM: 0.02
   cylinderHeightM: 0.08
   planeSizeM: {x: 0.1, y: 0.1}
@@ -8141,7 +8141,7 @@ MonoBehaviour:
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03
-  boxSizeM: {x: 0.02, y: 0.012, z: 0.108}
+  boxSizeM: {x: 0.02, y: 0.02, z: 0.108}
   cylinderRadiusM: 0.02
   cylinderHeightM: 0.08
   planeSizeM: {x: 0.1, y: 0.1}
@@ -8293,7 +8293,7 @@ MonoBehaviour:
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03
-  boxSizeM: {x: 0.02, y: 0.012, z: 0.108}
+  boxSizeM: {x: 0.02, y: 0.02, z: 0.108}
   cylinderRadiusM: 0.02
   cylinderHeightM: 0.08
   planeSizeM: {x: 0.1, y: 0.1}
@@ -8431,7 +8431,7 @@ MonoBehaviour:
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03
-  boxSizeM: {x: 0.02, y: 0.012, z: 0.108}
+  boxSizeM: {x: 0.02, y: 0.02, z: 0.108}
   cylinderRadiusM: 0.02
   cylinderHeightM: 0.08
   planeSizeM: {x: 0.1, y: 0.1}
@@ -8502,7 +8502,7 @@ MonoBehaviour:
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03
-  boxSizeM: {x: 0.105, y: 0.012, z: 0.018}
+  boxSizeM: {x: 0.105, y: 0.02, z: 0.018}
   cylinderRadiusM: 0.02
   cylinderHeightM: 0.08
   planeSizeM: {x: 0.1, y: 0.1}
@@ -10712,7 +10712,7 @@ MonoBehaviour:
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03
-  boxSizeM: {x: 0.017, y: 0.012, z: 0.017}
+  boxSizeM: {x: 0.017, y: 0.02, z: 0.017}
   cylinderRadiusM: 0.02
   cylinderHeightM: 0.08
   planeSizeM: {x: 0.1, y: 0.1}
@@ -10948,7 +10948,7 @@ MonoBehaviour:
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03
-  boxSizeM: {x: 0.017, y: 0.012, z: 0.017}
+  boxSizeM: {x: 0.017, y: 0.02, z: 0.017}
   cylinderRadiusM: 0.02
   cylinderHeightM: 0.08
   planeSizeM: {x: 0.1, y: 0.1}
@@ -11380,7 +11380,7 @@ MonoBehaviour:
     Letter: 0
     Function: 3
   maximumCandidateDistanceM: 0.045
-  targetSwitchPenetrationM: 0.006
+  targetSwitchPenetrationM: 0.002
 --- !u!4 &1123572751
 Transform:
   m_ObjectHideFlags: 0
@@ -11446,7 +11446,7 @@ MonoBehaviour:
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03
-  boxSizeM: {x: 0.017, y: 0.012, z: 0.017}
+  boxSizeM: {x: 0.017, y: 0.02, z: 0.017}
   cylinderRadiusM: 0.02
   cylinderHeightM: 0.08
   planeSizeM: {x: 0.1, y: 0.1}
@@ -11569,7 +11569,7 @@ MonoBehaviour:
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03
-  boxSizeM: {x: 0.013, y: 0.012, z: 0.072}
+  boxSizeM: {x: 0.013, y: 0.02, z: 0.072}
   cylinderRadiusM: 0.02
   cylinderHeightM: 0.08
   planeSizeM: {x: 0.1, y: 0.1}
@@ -11917,7 +11917,7 @@ MonoBehaviour:
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03
-  boxSizeM: {x: 0.017, y: 0.012, z: 0.017}
+  boxSizeM: {x: 0.017, y: 0.02, z: 0.017}
   cylinderRadiusM: 0.02
   cylinderHeightM: 0.08
   planeSizeM: {x: 0.1, y: 0.1}
@@ -12247,7 +12247,7 @@ MonoBehaviour:
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03
-  boxSizeM: {x: 0.017, y: 0.012, z: 0.017}
+  boxSizeM: {x: 0.017, y: 0.02, z: 0.017}
   cylinderRadiusM: 0.02
   cylinderHeightM: 0.08
   planeSizeM: {x: 0.1, y: 0.1}
@@ -12286,7 +12286,7 @@ MonoBehaviour:
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03
-  boxSizeM: {x: 0.02, y: 0.012, z: 0.108}
+  boxSizeM: {x: 0.02, y: 0.02, z: 0.108}
   cylinderRadiusM: 0.02
   cylinderHeightM: 0.08
   planeSizeM: {x: 0.1, y: 0.1}
@@ -12865,7 +12865,7 @@ MonoBehaviour:
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03
-  boxSizeM: {x: 0.013, y: 0.012, z: 0.072}
+  boxSizeM: {x: 0.013, y: 0.02, z: 0.072}
   cylinderRadiusM: 0.02
   cylinderHeightM: 0.08
   planeSizeM: {x: 0.1, y: 0.1}
@@ -13281,7 +13281,7 @@ MonoBehaviour:
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03
-  boxSizeM: {x: 0.02, y: 0.012, z: 0.108}
+  boxSizeM: {x: 0.02, y: 0.02, z: 0.108}
   cylinderRadiusM: 0.02
   cylinderHeightM: 0.08
   planeSizeM: {x: 0.1, y: 0.1}
@@ -13417,7 +13417,7 @@ MonoBehaviour:
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03
-  boxSizeM: {x: 0.013, y: 0.012, z: 0.072}
+  boxSizeM: {x: 0.013, y: 0.02, z: 0.072}
   cylinderRadiusM: 0.02
   cylinderHeightM: 0.08
   planeSizeM: {x: 0.1, y: 0.1}
@@ -13637,7 +13637,7 @@ MonoBehaviour:
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03
-  boxSizeM: {x: 0.013, y: 0.012, z: 0.072}
+  boxSizeM: {x: 0.013, y: 0.02, z: 0.072}
   cylinderRadiusM: 0.02
   cylinderHeightM: 0.08
   planeSizeM: {x: 0.1, y: 0.1}
@@ -13894,7 +13894,7 @@ MonoBehaviour:
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03
-  boxSizeM: {x: 0.013, y: 0.012, z: 0.072}
+  boxSizeM: {x: 0.013, y: 0.02, z: 0.072}
   cylinderRadiusM: 0.02
   cylinderHeightM: 0.08
   planeSizeM: {x: 0.1, y: 0.1}
@@ -13949,7 +13949,7 @@ MonoBehaviour:
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03
-  boxSizeM: {x: 0.013, y: 0.012, z: 0.072}
+  boxSizeM: {x: 0.013, y: 0.02, z: 0.072}
   cylinderRadiusM: 0.02
   cylinderHeightM: 0.08
   planeSizeM: {x: 0.1, y: 0.1}
@@ -14700,7 +14700,7 @@ MonoBehaviour:
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03
-  boxSizeM: {x: 0.017, y: 0.012, z: 0.017}
+  boxSizeM: {x: 0.017, y: 0.02, z: 0.017}
   cylinderRadiusM: 0.02
   cylinderHeightM: 0.08
   planeSizeM: {x: 0.1, y: 0.1}
@@ -15168,7 +15168,7 @@ MonoBehaviour:
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03
-  boxSizeM: {x: 0.017, y: 0.012, z: 0.017}
+  boxSizeM: {x: 0.017, y: 0.02, z: 0.017}
   cylinderRadiusM: 0.02
   cylinderHeightM: 0.08
   planeSizeM: {x: 0.1, y: 0.1}
@@ -15223,7 +15223,7 @@ MonoBehaviour:
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03
-  boxSizeM: {x: 0.044, y: 0.012, z: 0.018}
+  boxSizeM: {x: 0.044, y: 0.02, z: 0.018}
   cylinderRadiusM: 0.02
   cylinderHeightM: 0.08
   planeSizeM: {x: 0.1, y: 0.1}
@@ -15262,7 +15262,7 @@ MonoBehaviour:
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03
-  boxSizeM: {x: 0.02, y: 0.012, z: 0.108}
+  boxSizeM: {x: 0.02, y: 0.02, z: 0.108}
   cylinderRadiusM: 0.02
   cylinderHeightM: 0.08
   planeSizeM: {x: 0.1, y: 0.1}
@@ -15430,7 +15430,7 @@ MonoBehaviour:
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03
-  boxSizeM: {x: 0.017, y: 0.012, z: 0.017}
+  boxSizeM: {x: 0.017, y: 0.02, z: 0.017}
   cylinderRadiusM: 0.02
   cylinderHeightM: 0.08
   planeSizeM: {x: 0.1, y: 0.1}
@@ -16046,7 +16046,7 @@ MonoBehaviour:
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03
-  boxSizeM: {x: 0.017, y: 0.012, z: 0.017}
+  boxSizeM: {x: 0.017, y: 0.02, z: 0.017}
   cylinderRadiusM: 0.02
   cylinderHeightM: 0.08
   planeSizeM: {x: 0.1, y: 0.1}
@@ -16446,7 +16446,7 @@ MonoBehaviour:
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03
-  boxSizeM: {x: 0.017, y: 0.012, z: 0.017}
+  boxSizeM: {x: 0.017, y: 0.02, z: 0.017}
   cylinderRadiusM: 0.02
   cylinderHeightM: 0.08
   planeSizeM: {x: 0.1, y: 0.1}
@@ -16615,7 +16615,7 @@ MonoBehaviour:
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03
-  boxSizeM: {x: 0.013, y: 0.012, z: 0.072}
+  boxSizeM: {x: 0.013, y: 0.02, z: 0.072}
   cylinderRadiusM: 0.02
   cylinderHeightM: 0.08
   planeSizeM: {x: 0.1, y: 0.1}
@@ -16783,7 +16783,7 @@ MonoBehaviour:
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03
-  boxSizeM: {x: 0.017, y: 0.012, z: 0.017}
+  boxSizeM: {x: 0.017, y: 0.02, z: 0.017}
   cylinderRadiusM: 0.02
   cylinderHeightM: 0.08
   planeSizeM: {x: 0.1, y: 0.1}
@@ -17083,7 +17083,7 @@ MonoBehaviour:
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03
-  boxSizeM: {x: 0.02, y: 0.012, z: 0.108}
+  boxSizeM: {x: 0.02, y: 0.02, z: 0.108}
   cylinderRadiusM: 0.02
   cylinderHeightM: 0.08
   planeSizeM: {x: 0.1, y: 0.1}
@@ -17211,7 +17211,7 @@ MonoBehaviour:
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03
-  boxSizeM: {x: 0.017, y: 0.012, z: 0.017}
+  boxSizeM: {x: 0.017, y: 0.02, z: 0.017}
   cylinderRadiusM: 0.02
   cylinderHeightM: 0.08
   planeSizeM: {x: 0.1, y: 0.1}
@@ -17698,7 +17698,7 @@ MonoBehaviour:
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03
-  boxSizeM: {x: 0.017, y: 0.012, z: 0.017}
+  boxSizeM: {x: 0.017, y: 0.02, z: 0.017}
   cylinderRadiusM: 0.02
   cylinderHeightM: 0.08
   planeSizeM: {x: 0.1, y: 0.1}
@@ -18817,7 +18817,7 @@ MonoBehaviour:
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03
-  boxSizeM: {x: 0.017, y: 0.012, z: 0.017}
+  boxSizeM: {x: 0.017, y: 0.02, z: 0.017}
   cylinderRadiusM: 0.02
   cylinderHeightM: 0.08
   planeSizeM: {x: 0.1, y: 0.1}
@@ -18937,7 +18937,7 @@ MonoBehaviour:
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03
-  boxSizeM: {x: 0.013, y: 0.012, z: 0.072}
+  boxSizeM: {x: 0.013, y: 0.02, z: 0.072}
   cylinderRadiusM: 0.02
   cylinderHeightM: 0.08
   planeSizeM: {x: 0.1, y: 0.1}
@@ -19254,7 +19254,7 @@ MonoBehaviour:
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03
-  boxSizeM: {x: 0.017, y: 0.012, z: 0.017}
+  boxSizeM: {x: 0.017, y: 0.02, z: 0.017}
   cylinderRadiusM: 0.02
   cylinderHeightM: 0.08
   planeSizeM: {x: 0.1, y: 0.1}
@@ -19640,7 +19640,7 @@ MonoBehaviour:
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03
-  boxSizeM: {x: 0.044, y: 0.012, z: 0.018}
+  boxSizeM: {x: 0.044, y: 0.02, z: 0.018}
   cylinderRadiusM: 0.02
   cylinderHeightM: 0.08
   planeSizeM: {x: 0.1, y: 0.1}
@@ -20270,7 +20270,7 @@ MonoBehaviour:
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03
-  boxSizeM: {x: 0.013, y: 0.012, z: 0.072}
+  boxSizeM: {x: 0.013, y: 0.02, z: 0.072}
   cylinderRadiusM: 0.02
   cylinderHeightM: 0.08
   planeSizeM: {x: 0.1, y: 0.1}
@@ -20425,7 +20425,7 @@ MonoBehaviour:
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03
-  boxSizeM: {x: 0.017, y: 0.012, z: 0.017}
+  boxSizeM: {x: 0.017, y: 0.02, z: 0.017}
   cylinderRadiusM: 0.02
   cylinderHeightM: 0.08
   planeSizeM: {x: 0.1, y: 0.1}
@@ -21604,7 +21604,7 @@ MonoBehaviour:
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03
-  boxSizeM: {x: 0.017, y: 0.012, z: 0.017}
+  boxSizeM: {x: 0.017, y: 0.02, z: 0.017}
   cylinderRadiusM: 0.02
   cylinderHeightM: 0.08
   planeSizeM: {x: 0.1, y: 0.1}

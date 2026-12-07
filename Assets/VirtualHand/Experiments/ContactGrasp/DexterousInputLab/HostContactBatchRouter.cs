@@ -52,7 +52,7 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
         public GraspGeometryTarget neutralTarget;
         public KeyboardTargetDescriptor[] keyboardTargetDescriptors = Array.Empty<KeyboardTargetDescriptor>();
         [Min(0.005f)] public float maximumCandidateDistanceM = 0.045f;
-        [Min(0.005f)] public float targetSwitchPenetrationM = 0.006f;
+        [Min(0.001f)] public float targetSwitchPenetrationM = 0.002f;
 
         private readonly Dictionary<int, TargetRoute> routeByObject = new Dictionary<int, TargetRoute>();
         private readonly Dictionary<int, int> activeObjectByActor = new Dictionary<int, int>();
@@ -71,6 +71,9 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
         public DexterousInputLabMode Mode { get; private set; } = DexterousInputLabMode.Keyboard;
         public int SubmitAttempts { get; private set; }
         public int HostSubmitRefusals { get; private set; }
+        public int ValidSampleSubmitAccepts { get; private set; }
+        public int ValidSampleSubmitRefusals { get; private set; }
+        public int InvalidSampleSubmitRefusals { get; private set; }
         public int DrainCalls { get; private set; }
         public int DrainedEventCount { get; private set; }
         public int SourceChangeCount { get; private set; }
@@ -141,6 +144,43 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
         public void CancelContactsForModeChange()
         {
             pendingCancelFrames = Math.Max(pendingCancelFrames, 1);
+        }
+
+        /// <summary>
+        /// Preview the same routed target and signed-distance calculation used
+        /// by the live submission path. This is read-only and grants no contact
+        /// authority; it lets an operator align a fingertip without guessing
+        /// which target volume currently owns the candidate.
+        /// </summary>
+        public bool TryGetContactPreview(FingerContactHand hand, FingerContactFinger finger,
+            out string targetLabel, out float signedDistanceM)
+        {
+            targetLabel = string.Empty;
+            signedDistanceM = 0f;
+            if ((uint)hand > (uint)FingerContactHand.Right ||
+                (uint)finger > (uint)FingerContactFinger.Little ||
+                handSamplers == null || (uint)hand >= (uint)handSamplers.Length ||
+                handSamplers[(int)hand] == null ||
+                !handSamplers[(int)hand].TryGetTipTransform(finger, out Transform tip, out _) ||
+                tip == null)
+                return false;
+
+            int actor = (int)hand * 5 + (int)finger;
+            TargetRoute route = SelectTarget(actor, tip.position,
+                out GraspGeometryTarget.Projection projection);
+            if (route == null || !projection.GeometryValid)
+                return false;
+
+            if (route.Keyboard)
+                targetLabel = string.IsNullOrWhiteSpace(route.KeyboardDescriptor.Label)
+                    ? route.Geometry.targetId : route.KeyboardDescriptor.Label;
+            else if (route.Piano)
+                targetLabel = route.Geometry.targetId;
+            else
+                targetLabel = "neutral";
+
+            signedDistanceM = projection.SignedDistanceM;
+            return true;
         }
 
         private void Update()
@@ -259,8 +299,13 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
                 if (!host.SubmitFingerContact(sample, epoch, revision))
                 {
                     HostSubmitRefusals++;
+                    if (sample.Valid) ValidSampleSubmitRefusals++;
                     lastRefusal = "host_contact_submit_refused:" + hand + "." + finger +
                         ":epoch=" + epoch + ":revision=" + revision;
+                }
+                else if (sample.Valid)
+                {
+                    ValidSampleSubmitAccepts++;
                 }
             }
         }
@@ -324,7 +369,10 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
             };
             SubmitAttempts++;
             if (!host.SubmitFingerContact(sample, epoch, revision))
+            {
                 HostSubmitRefusals++;
+                InvalidSampleSubmitRefusals++;
+            }
         }
 
         private void RecordContext(int actor, double time, FingertipEventContext context)

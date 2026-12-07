@@ -30,7 +30,10 @@ namespace Neuralife.VirtualHand.Editor
         private const int NeutralObjectId = 2999;
         private const float BoardHeight = 0.79f;
         private const float KeyboardKeyHeight = 0.010f;
-        private const float ContactTargetHeight = 0.012f;
+        // The analytic contact volume extends above the visible cap so the
+        // Host's -5 mm enter threshold has room for ordinary spatial error.
+        private const float ContactTargetHeight = 0.020f;
+        private const float TargetSwitchPenetrationM = 0.002f;
         private const float PianoVisualCenterOffset = 0.001f;
         private const float BoardThickness = 0.018f;
 
@@ -273,6 +276,7 @@ namespace Neuralife.VirtualHand.Editor
             contactRouter.targets = targets.ToArray();
             contactRouter.neutralTarget = neutral;
             contactRouter.keyboardTargetDescriptors = descriptors.ToArray();
+            contactRouter.targetSwitchPenetrationM = TargetSwitchPenetrationM;
             contactRouter.RebuildTargetRoutes();
 
             var cameras = CreateCameras(root.transform, boardObject.transform);
