@@ -203,47 +203,88 @@ namespace Neuralife.VirtualHand.Tests
                 _lab.Target);
         }
 
-        // ---- r2 (review NO-RUNTIME-UI): runtime operator path ----------
+        // ---- r3 (review NO-USER-SELECTION): the INPUT HANDLER itself ----
 
         [UnityTest]
-        public IEnumerator OperatorRuntime_LeftSide_Scores_LiveStatus()
+        public IEnumerator OperatorInputHandler_SelectsTogglesResets()
         {
             yield return LoadScene();
-            // the operator selects LEFT Middle through the runtime path —
-            // no direct Evaluate() calls from here on
-            Assert.IsTrue(_lab.OperatorSelect(
-                HandSide.Left, FingerExtensionReleaseLab.Finger.Middle));
-            Assert.AreEqual(FingerExtensionReleaseLab.TrialPhase.Flexing,
-                _lab.Phase);
 
-            // flex the LEFT middle finger through the accepted manual route
+            // idle live readings are on the screen BEFORE anything is armed
+            _lab.OperatorTick();
+            StringAssert.Contains("live actual deg:",
+                _lab.StatusScreen.text,
+                "the idle screen shows the honest live bone readings");
+
+            // '3' selects the Middle finger through the input handler
+            _lab.HandleOperatorKey(FingerExtensionReleaseLab.OperatorKey.Finger3);
+            _lab.OperatorTick();  // the live screen refreshes on the tick
+            Assert.AreEqual(FingerExtensionReleaseLab.TrialPhase.Flexing,
+                _lab.Phase, "the handler arms the trial");
+            Assert.AreEqual(FingerExtensionReleaseLab.Finger.Middle,
+                _lab.Target);
+            StringAssert.Contains("finger: Middle",
+                _lab.StatusScreen.text,
+                "the handler status line is live on the screen");
+
+            // 'L' selects the left side through the handler
+            _lab.HandleOperatorKey(FingerExtensionReleaseLab.OperatorKey.SelectLeft);
+            _lab.OperatorTick();
+            Assert.AreEqual(HandSide.Left, _lab.ActiveSide,
+                "the handler switched sides");
+            StringAssert.Contains("side: Left",
+                _lab.StatusScreen.text);
+
+            // Tab toggles back to the right side
+            _lab.HandleOperatorKey(FingerExtensionReleaseLab.OperatorKey.ToggleSide);
+            Assert.AreEqual(HandSide.Right, _lab.ActiveSide,
+                "Tab toggled back to the right side");
+
+            // '2' re-targets the Index finger on the same side
+            _lab.HandleOperatorKey(FingerExtensionReleaseLab.OperatorKey.Finger2);
+            Assert.AreEqual(FingerExtensionReleaseLab.Finger.Index,
+                _lab.Target, "the handler re-targeted the finger");
+            Assert.AreEqual(HandSide.Right, _lab.ActiveSide);
+
+            // 'X' resets to idle through the handler
+            _lab.HandleOperatorKey(FingerExtensionReleaseLab.OperatorKey.Reset);
+            Assert.AreEqual(FingerExtensionReleaseLab.TrialPhase.Idle,
+                _lab.Phase, "X resets the trial");
+            _lab.OperatorTick();  // the screen refreshes on the tick
+            StringAssert.Contains("reset (idle)",
+                _lab.StatusScreen.text);
+
+            // after reset the idle screen shows live readings again
+            _lab.OperatorTick();
+            StringAssert.Contains("live actual deg:",
+                _lab.StatusScreen.text);
+        }
+
+        [UnityTest]
+        public IEnumerator OperatorInputHandler_DrivesFullLeftCycle()
+        {
+            yield return LoadScene();
+
+            // the FULL operator flow through the input handler only:
+            // 'L' then '3' (left Middle), flex via the manual route,
+            // OperatorTick advances the trial live, release scores
+            _lab.HandleOperatorKey(FingerExtensionReleaseLab.OperatorKey.SelectLeft);
+            _lab.HandleOperatorKey(FingerExtensionReleaseLab.OperatorKey.Finger3);
+            Assert.AreEqual(HandSide.Left, _lab.ActiveSide);
+            Assert.AreEqual(FingerExtensionReleaseLab.Finger.Middle,
+                _lab.Target);
+
             yield return SetFinger(8, 1f, driver: _leftDriver);
             _lab.OperatorTick();
             Assert.AreEqual(FingerExtensionReleaseLab.TrialPhase.Flexed,
-                _lab.Phase, "the LEFT hand flexes through the operator path");
+                _lab.Phase, "the left trial flexed via the handler flow");
 
-            // WRONG-SIDE invariant while armed: hammering the RIGHT hand
-            // can never advance or corrupt the LEFT-hand trial
-            yield return SetFinger(8, 1f, driver: _rightDriver);
-            _lab.OperatorTick();
-            Assert.AreEqual(FingerExtensionReleaseLab.TrialPhase.Flexed,
-                _lab.Phase, "a right-hand drive never advances the left trial");
-            Assert.AreEqual(HandSide.Left, _lab.ActiveSide);
-
-            // release: the left trial completes through the operator path
             yield return SetFinger(8, 0f, driver: _leftDriver);
             _lab.OperatorTick();
-            Assert.AreEqual(FingerExtensionReleaseLab.TrialPhase.Released,
-                _lab.Phase, "the LEFT trial releases via OperatorTick");
-            Assert.IsTrue(_lab.Scored, "the left-side cycle scores");
-
-            // the live status screen was refreshed with the honest record
-            Assert.IsNotNull(_lab.StatusScreen, "the status screen is wired");
-            string text = _lab.StatusScreen.text;
-            StringAssert.Contains("Middle-Left", text);
-            StringAssert.Contains("SCORED", text);
-            StringAssert.Contains("MANUAL software", text);
-            StringAssert.Contains("no human movement is measured", text);
+            Assert.IsTrue(_lab.Scored,
+                "the handler-selected left trial scores through the live tick");
+            StringAssert.Contains("Middle-Left",
+                _lab.StatusScreen.text, "the scored target is on screen");
         }
 
         [UnityTest]

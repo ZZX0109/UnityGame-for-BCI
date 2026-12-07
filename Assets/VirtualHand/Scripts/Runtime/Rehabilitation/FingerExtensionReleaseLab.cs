@@ -263,7 +263,104 @@ namespace Neuralife.VirtualHand.Rehabilitation
             RefreshStatusScreen();
         }
 
-        void Update() => OperatorTick();
+        void Update()
+        {
+#if ENABLE_INPUT_SYSTEM
+            PollOperatorKeyboard();
+#endif
+            OperatorTick();
+        }
+
+        // ---- r3 (review NO-USER-SELECTION): task-owned input handler ----
+
+        /// <summary>r3: operator key enum, decoupled from any input
+        /// package so tests and hosts can drive the handler without an
+        /// InputSystem reference.</summary>
+        public enum OperatorKey
+        {
+            SelectLeft, SelectRight, ToggleSide,
+            Finger1, Finger2, Finger3, Finger4, Finger5,
+            Reset
+        }
+
+        /// <summary>The task-owned operator key handler. The keyboard
+        /// poller maps device keys onto this; tests drive it directly —
+        /// the mapping logic itself is the tested handler. Shared
+        /// Host/Router untouched: keys are consumed only here.</summary>
+        public void HandleOperatorKey(OperatorKey key)
+        {
+            switch (key)
+            {
+                case OperatorKey.SelectLeft:
+                    if (SelectSideAndTarget(HandSide.Left, _target) ||
+                        _phase == TrialPhase.Idle)
+                        OperatorStatusLine = "side: Left (re-armed)";
+                    break;
+                case OperatorKey.SelectRight:
+                    if (SelectSideAndTarget(HandSide.Right, _target) ||
+                        _phase == TrialPhase.Idle)
+                        OperatorStatusLine = "side: Right (re-armed)";
+                    break;
+                case OperatorKey.ToggleSide:
+                    {
+                        var other = activeSide == HandSide.Left
+                            ? HandSide.Right : HandSide.Left;
+                        if (SelectSideAndTarget(other, _target) ||
+                            _phase == TrialPhase.Idle)
+                            OperatorStatusLine = "side toggled to " + other;
+                        break;
+                    }
+                case OperatorKey.Finger1: SelectFingerFromKey(Finger.Thumb); break;
+                case OperatorKey.Finger2: SelectFingerFromKey(Finger.Index); break;
+                case OperatorKey.Finger3: SelectFingerFromKey(Finger.Middle); break;
+                case OperatorKey.Finger4: SelectFingerFromKey(Finger.Ring); break;
+                case OperatorKey.Finger5: SelectFingerFromKey(Finger.Little); break;
+                case OperatorKey.Reset:
+                    Reset();
+                    OperatorStatusLine = "reset (idle)";
+                    break;
+            }
+        }
+
+        void SelectFingerFromKey(Finger finger)
+        {
+            if (SelectSideAndTarget(activeSide, finger))
+                OperatorStatusLine = "finger: " + finger + " on " + activeSide;
+            else if (LastRefusal == "joint-lab-missing" ||
+                     LastRefusal == "joint-lab-unbound")
+                OperatorStatusLine = "refused: " + LastRefusal;
+        }
+
+        /// <summary>r3: the last input-handler status line, surfaced on
+        /// the live screen (distinct from the trial's typed refusals).</summary>
+        public string OperatorStatusLine { get; private set; } =
+            "keys: L/R side, Tab toggle, 1-5 finger, X reset";
+
+#if ENABLE_INPUT_SYSTEM
+        void PollOperatorKeyboard()
+        {
+            var kb = UnityEngine.InputSystem.Keyboard.current;
+            if (kb == null) return;
+            if (kb.lKey.wasPressedThisFrame)
+                HandleOperatorKey(OperatorKey.SelectLeft);
+            if (kb.rKey.wasPressedThisFrame)
+                HandleOperatorKey(OperatorKey.SelectRight);
+            if (kb.tabKey.wasPressedThisFrame)
+                HandleOperatorKey(OperatorKey.ToggleSide);
+            if (kb.digit1Key.wasPressedThisFrame || kb.numpad1Key.wasPressedThisFrame)
+                HandleOperatorKey(OperatorKey.Finger1);
+            if (kb.digit2Key.wasPressedThisFrame || kb.numpad2Key.wasPressedThisFrame)
+                HandleOperatorKey(OperatorKey.Finger2);
+            if (kb.digit3Key.wasPressedThisFrame || kb.numpad3Key.wasPressedThisFrame)
+                HandleOperatorKey(OperatorKey.Finger3);
+            if (kb.digit4Key.wasPressedThisFrame || kb.numpad4Key.wasPressedThisFrame)
+                HandleOperatorKey(OperatorKey.Finger4);
+            if (kb.digit5Key.wasPressedThisFrame || kb.numpad5Key.wasPressedThisFrame)
+                HandleOperatorKey(OperatorKey.Finger5);
+            if (kb.xKey.wasPressedThisFrame)
+                HandleOperatorKey(OperatorKey.Reset);
+        }
+#endif
 
         /// <summary>Builds the live operator status: phase, side+target,
         /// per-joint honest depth record, typed refusal and the provenance
@@ -274,7 +371,11 @@ namespace Neuralife.VirtualHand.Rehabilitation
             sb.Append("FingerExtensionReleaseLab\n");
             if (_phase == TrialPhase.Idle)
             {
-                sb.Append("no armed trial\nselect side + finger to begin");
+                sb.Append("no armed trial\n");
+                // r3: live ACTUAL readings are visible even when idle —
+                // the operator sees the honest bone state before arming
+                sb.Append(BuildLiveReadingsLine());
+                sb.Append('\n');
             }
             else
             {
@@ -290,8 +391,33 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 }
                 sb.Append("refusal: ").Append(LastRefusal).Append('\n');
             }
+            sb.Append(OperatorStatusLine).Append('\n');
             sb.Append("MANUAL software - virtual-hand simulation\n")
               .Append("no human movement is measured");
+            return sb.ToString();
+        }
+
+        /// <summary>r3: one line of live ACTUAL flexion readings for the
+        /// target finger's MCP/PIP/DIP (or dashes when unreadable) — the
+        /// honest bone state, visible before and during any trial.</summary>
+        string BuildLiveReadingsLine()
+        {
+            if (jointLab == null) return "live readings: (no joint lab)";
+            if (!jointLab.IsBound) return "live readings: (not bound)";
+            var sb = new System.Text.StringBuilder("live actual deg: ");
+            for (int joint = 0; joint < 3; joint++)
+            {
+                int channel;
+                if (!HandJointLab.TryGetFlexionChannel(
+                        ControlIndex(_target, joint), out channel))
+                {
+                    sb.Append("- ");
+                    continue;
+                }
+                var reading = jointLab.ReadDrivenJoint(activeSide, channel);
+                sb.Append(reading.Valid
+                    ? reading.DeltaDeg.ToString("0.#") : "-").Append(' ');
+            }
             return sb.ToString();
         }
 
