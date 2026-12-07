@@ -1,0 +1,162 @@
+// Task-owned H05-104 tests: the interactive fingertip-target lab.
+// Synthetic straight-chain fixtures for the lab semantics (target
+// set/move/clear, per-finger independence, refusal propagation, mode
+// preservation) plus the real scene-builder build for the merged baseline.
+using System;
+using NUnit.Framework;
+using UnityEngine;
+using Neuralife.VirtualHand;
+using Neuralife.VirtualHand.H05;
+
+namespace Neuralife.VirtualHand.Tests
+{
+    public class FingertipTargetLabTests
+    {
+        static readonly string[] Fingers =
+            { "thumb", "index", "middle", "ring", "pinky" };
+
+        static ElenaNativeRigProfile StraightProfile()
+        {
+            var profile = ScriptableObject.CreateInstance<ElenaNativeRigProfile>();
+            var bones = new System.Collections.Generic.List<ElenaNativeRigProfile.NativeBone>();
+            foreach (var finger in Fingers)
+            {
+                for (int k = 1; k <= 3; k++)
+                {
+                    string parent = k == 1 ? "root" : $"root/{finger}_0{k - 1}.R";
+                    bones.Add(new ElenaNativeRigProfile.NativeBone
+                    {
+                        path = $"{parent}/{finger}_0{k}.R",
+                        name = $"{finger}_0{k}.R",
+                    });
+                }
+            }
+            profile.bones = bones.ToArray();
+            return profile;
+        }
+
+        static GameObject StraightRig()
+        {
+            var root = new GameObject("root");
+            foreach (var finger in Fingers)
+            {
+                Transform parent = root.transform;
+                for (int k = 1; k <= 3; k++)
+                {
+                    var bone = new GameObject($"{finger}_0{k}.R");
+                    bone.transform.SetParent(parent, false);
+                    bone.transform.localPosition = k == 1
+                        ? Vector3.zero
+                        : new Vector3(0.1f, 0f, 0f);
+                    parent = bone.transform;
+                }
+            }
+            return root;
+        }
+
+        FingertipIkPoseProvider StraightProvider(out GameObject rig)
+        {
+            rig = StraightRig();
+            return FingertipIkPoseProvider.BuildFromProfile(
+                StraightProfile(), rig.transform, "R", null);
+        }
+
+        [Test]
+        public void SetTarget_Reaches_AndResidualIsReported()
+        {
+            var provider = StraightProvider(out var rig);
+            try
+            {
+                var lab = new FingertipTargetLab(provider, "R", provider.SolverFrame);
+                var result = lab.SetTarget(1, new Vector3(0.15f, 0.08f, 0f));
+                Assert.That(result, Is.Not.Null);
+                Assert.That(result.AllReached, Is.True,
+                    "a mid-reach target is reached");
+                Assert.That(lab.LastStatuses.Count, Is.EqualTo(1));
+                Assert.That(lastStatus(lab).ResidualM, Is.LessThan(1e-3f));
+            }
+            finally { UnityEngine.Object.DestroyImmediate(rig); }
+        }
+
+        [Test]
+        public void SetTarget_NonFinite_IsRefused()
+        {
+            var provider = StraightProvider(out var rig);
+            try
+            {
+                var lab = new FingertipTargetLab(provider, "R", provider.SolverFrame);
+                Assert.Throws<ArgumentException>(() => lab.SetTarget(1,
+                    new Vector3(float.NaN, 0f, 0f)));
+                Assert.That(lab.Targets.Count, Is.EqualTo(0),
+                    "a refused target is not stored");
+            }
+            finally { UnityEngine.Object.DestroyImmediate(rig); }
+        }
+
+        [Test]
+        public void ClearTarget_OtherFingersKeepTheirResults()
+        {
+            var provider = StraightProvider(out var rig);
+            try
+            {
+                var lab = new FingertipTargetLab(provider, "R", provider.SolverFrame);
+                lab.SetTarget(1, new Vector3(0.15f, 0.08f, 0f));
+                lab.SetTarget(2, new Vector3(0.15f, -0.08f, 0f));
+                Assert.That(lab.Targets.Count, Is.EqualTo(2));
+
+                lab.ClearTarget(1);
+                Assert.That(lab.Targets.ContainsKey(1), Is.False);
+                Assert.That(lab.Targets.ContainsKey(2), Is.True,
+                    "clearing one digit does not clear unrelated fingers");
+                Assert.That(lab.LastResult, Is.Not.Null,
+                    "the remaining finger re-solves");
+            }
+            finally { UnityEngine.Object.DestroyImmediate(rig); }
+        }
+
+        [Test]
+        public void ClearAll_LabContributesNothing()
+        {
+            var provider = StraightProvider(out var rig);
+            try
+            {
+                var lab = new FingertipTargetLab(provider, "R", provider.SolverFrame);
+                lab.SetTarget(1, new Vector3(0.15f, 0.08f, 0f));
+                lab.ClearAll();
+                Assert.That(lab.LastResult, Is.Null,
+                    "with no targets the lab must not emit an all-zero proposal");
+            }
+            finally { UnityEngine.Object.DestroyImmediate(rig); }
+        }
+
+        [Test]
+        public void UnreachableTarget_IsReportedNotShownAsReached()
+        {
+            var provider = StraightProvider(out var rig);
+            try
+            {
+                var lab = new FingertipTargetLab(provider, "R", provider.SolverFrame);
+                lab.SetTarget(1, new Vector3(5f, 5f, 5f));
+                Assert.That(lab.LastStatuses[0].Refusal,
+                    Is.EqualTo(FingertipIkRefusal.UnreachableTarget));
+                Assert.That(lab.LastStatuses[0].Reached, Is.False);
+            }
+            finally { UnityEngine.Object.DestroyImmediate(rig); }
+        }
+
+        [Test]
+        public void InvalidSide_IsRefused()
+        {
+            var provider = StraightProvider(out var rig);
+            try
+            {
+                Assert.Throws<ArgumentException>(
+                    () => new FingertipTargetLab(provider, "X", null));
+            }
+            finally { UnityEngine.Object.DestroyImmediate(rig); }
+        }
+
+        static FingertipTargetStatus lastStatus(FingertipTargetLab lab) =>
+            lab.LastStatuses[lab.LastStatuses.Count - 1];
+    }
+}

@@ -3,6 +3,7 @@
     "rootNamespace": "Neuralife.VirtualHand.Tests",
     "references": [
         "Neuralife.VirtualHand.Runtime",
+        "Neuralife.VirtualHand.Editor",
         "Neuralife.VirtualHand.ContactGrasp",
         "Neuralife.VirtualHand.PhysicalGrasp",
         "UnityEngine.TestRunner",

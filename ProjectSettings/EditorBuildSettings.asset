@@ -11,6 +11,9 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/VirtualHand/Experiments/PhysicalGrasp/PhysicalGraspLab.unity
     guid: 8675aed9bc7489d4fa636dcbb6dd872b
+  - enabled: 1
+    path: Assets/VirtualHand/Scenes/FingertipTargetLab.unity
+    guid: e7d26bb663a31b34db1f79c8b023d3e0
   m_configObjects:
     com.unity.xr.management.loader_settings: {fileID: 11400000, guid: 28a7eb0e6c44eb24eb55e5bd4119c83f, type: 2}
     com.unity.xr.openxr.settings4: {fileID: 11400000, guid: da54d11d6b969ea459be62e5971f8999, type: 2}
