@@ -6,6 +6,7 @@ using System.Reflection;
 using UnityEngine;
 using Neuralife.VirtualHand;
 using Neuralife.VirtualHand.H05;
+using Neuralife.VirtualHand.Diagnostics;
 using Neuralife.VirtualHand.EditorTools;
 
 namespace Neuralife.VirtualHand.Tests
@@ -47,6 +48,12 @@ namespace Neuralife.VirtualHand.Tests
                 Assert.That(runner.Host, Is.SameAs(host),
                     "the runner submits through the existing Host");
                 Assert.That(runner.Bridge, Is.EqualTo(bridge));
+
+                var motionTrace = root.GetComponent<AnatomicalHandResponseLab>();
+                Assert.That(motionTrace, Is.Not.Null,
+                    "the existing A6 motion trace is attached to the IK lab");
+                Assert.That(motionTrace.readOnlyObserver, Is.True,
+                    "the IK lab observer cannot authorize or submit input");
 
                 // 5 draggable handles per hand
                 Assert.That(

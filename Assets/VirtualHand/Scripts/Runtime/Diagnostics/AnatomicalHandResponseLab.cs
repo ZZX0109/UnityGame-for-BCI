@@ -27,6 +27,7 @@ namespace Neuralife.VirtualHand.Diagnostics
         const int ControlChannelCount = 20;
 
         [SerializeField] bool showBoneAxes;
+        [SerializeField] public bool readOnlyObserver;
         [SerializeField, Min(0.001f)] float boneAxisLengthMetres = 0.012f;
         [SerializeField, Min(1)] int maxDisplayedBones = 6;
 
@@ -270,6 +271,12 @@ namespace Neuralife.VirtualHand.Diagnostics
         {
             if (_motionTraceReplayActive)
             {
+                if (readOnlyObserver)
+                {
+                    StopMotionTraceReplayCore(false,
+                        "Replay stopped because this component is a read-only observer.");
+                    return;
+                }
                 TickMotionTraceReplay();
                 return;
             }
@@ -279,6 +286,11 @@ namespace Neuralife.VirtualHand.Diagnostics
                 TryBindExistingChain();
                 return;
             }
+
+            // This mode binds and observes the existing Host/Router/rigs but
+            // never requests a MANUAL grant or submits any input frame.
+            if (readOnlyObserver)
+                return;
 
             if (_grant == null)
             {
@@ -1335,6 +1347,15 @@ namespace Neuralife.VirtualHand.Diagnostics
             GUILayout.Label("ANATOMICAL HAND RESPONSE  |  software scene", GUI.skin.box);
             GUILayout.Label("20 normalized channels per hand; frames use the existing Host / Router / single-writer path.");
             GUILayout.Label(_ready ? "Host / Router / Elena rigs: ready" : "Host / Router / Elena rigs: waiting");
+            if (readOnlyObserver)
+            {
+                GUILayout.Label("READ-ONLY OBSERVER: no input grant, control submission, or replay.", GUI.skin.box);
+                DrawRoutedSideStatus(0, SeatedHandSide.Left);
+                DrawRoutedSideStatus(1, SeatedHandSide.Right);
+                DrawReadOnlyMotionTraceControls();
+                GUILayout.EndArea();
+                return;
+            }
             DrawRoutedSideStatus(0, SeatedHandSide.Left);
             DrawRoutedSideStatus(1, SeatedHandSide.Right);
             GUILayout.BeginHorizontal();

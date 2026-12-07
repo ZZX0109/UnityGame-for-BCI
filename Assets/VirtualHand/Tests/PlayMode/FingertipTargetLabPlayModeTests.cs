@@ -22,6 +22,7 @@ using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 using Neuralife.VirtualHand;
 using Neuralife.VirtualHand.H05;
+using Neuralife.VirtualHand.Diagnostics;
 
 namespace Neuralife.VirtualHand.PlayTests
 {
@@ -54,10 +55,18 @@ namespace Neuralife.VirtualHand.PlayTests
             _runner = _root.GetComponent<FingertipTargetLabRunner>();
             _router = _root.GetComponent<HandInputRouter>();
             _host = _root.GetComponent<VirtualHandHost>();
+            var motionTrace = _root.GetComponent<AnatomicalHandResponseLab>();
             Assert.That(_bridge, Is.Not.Null, "saved scene carries the bridge");
             Assert.That(_runner, Is.Not.Null, "saved scene carries the runner");
             Assert.That(_router, Is.Not.Null, "saved scene carries the router");
             Assert.That(_host, Is.Not.Null, "saved scene carries the existing Host");
+            Assert.That(motionTrace, Is.Not.Null,
+                "saved scene carries the existing A6 motion trace");
+            Assert.That(motionTrace.readOnlyObserver, Is.True,
+                "the motion trace is a read-only observer in this scene");
+            Assert.That(motionTrace.TryBeginMotionTraceReplay(string.Empty,
+                string.Empty, out string replayError), Is.False,
+                "the observer API refuses replay: " + replayError);
             Assert.That(_host.inputRouter, Is.SameAs(_router),
                 "the sole Host is bound to the sole Router");
             Assert.That(typeof(IHandPoseProvider).IsAssignableFrom(
@@ -360,6 +369,40 @@ namespace Neuralife.VirtualHand.PlayTests
                 "the scene label carries the reached status: " + rLabel.text);
             Assert.That(lLabel.text, Does.Contain("L_middle"),
                 "the scene label carries the target identity");
+
+            // The existing A6 trace observes these same routed proposals
+            // without acquiring another Host grant or writing either rig.
+            var motionTrace = _root.GetComponent<AnatomicalHandResponseLab>();
+            Assert.That(motionTrace.IsReady, Is.True,
+                "the read-only observer has bound the existing Host and rigs");
+            Assert.That(motionTrace.TryBeginMotionTrace("ik-trace-route-proof",
+                SeatedHandSide.Left, -1, out string traceStartError), Is.True,
+                traceStartError);
+            yield return RunRoute(3);
+            Assert.That(motionTrace.TryEndMotionTrace(out string tracePath,
+                out string traceSha256, out string traceEndError), Is.True,
+                traceEndError);
+            Assert.That(traceSha256, Has.Length.EqualTo(64));
+            var trace = JsonUtility.FromJson<AnatomicalHandResponseLab.MotionTraceBundle>(
+                File.ReadAllText(tracePath));
+            Assert.That(trace.frames, Is.Not.Empty);
+            var ikFrame = trace.frames[trace.frames.Length - 1];
+            Assert.That(ikFrame.left.ikResultAvailable, Is.True);
+            Assert.That(ikFrame.left.fingertipTargetCount, Is.EqualTo(1));
+            Assert.That(ikFrame.left.fingertipTargetDigits, Is.EqualTo(new[] { 2 }));
+            Assert.That(ikFrame.left.fingertipTargetsWorldUnityUnits, Has.Length.EqualTo(3));
+            Assert.That(ikFrame.left.fingertipAchievedWorldUnityUnits, Has.Length.EqualTo(3));
+            Assert.That(ikFrame.left.fingertipResidualSolverFrameM, Has.Length.EqualTo(1));
+            Assert.That(ikFrame.left.ikResidualDenominator, Is.EqualTo(1));
+            Assert.That(ikFrame.left.ikReachedCount, Is.EqualTo(1));
+            Assert.That(ikFrame.left.ikInputRouted, Is.True,
+                "the Host's authorized IK source lane consumed the same 20-control proposal");
+            Assert.That(ikFrame.left.ikFrameSequenceAvailable, Is.True);
+            Assert.That(ikFrame.left.ikFrameSequence, Is.GreaterThan(0));
+            Assert.That(ikFrame.left.sourceSequenceAvailable, Is.False,
+                "IK software frame numbering does not fabricate a tracking-source sequence");
+            Assert.That(ikFrame.right.ikInputRouted, Is.True);
+            Assert.That(ikFrame.right.fingertipTargetDigits, Is.EqualTo(new[] { 1 }));
 
             Capture("h05104-r12-savedscene-handles.png",
                 "H05-104 r12: SAVED FingertipTargetLab.unity; targets applied through " +

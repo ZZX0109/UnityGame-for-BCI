@@ -11,6 +11,7 @@ using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine.SceneManagement;
 using Neuralife.VirtualHand.H05;
+using Neuralife.VirtualHand.Diagnostics;
 
 namespace Neuralife.VirtualHand.EditorTools
 {
@@ -117,6 +118,13 @@ namespace Neuralife.VirtualHand.EditorTools
             var runner = root.GetComponent<FingertipTargetLabRunner>()
                          ?? root.AddComponent<FingertipTargetLabRunner>();
             runner.Bridge = bridge;
+
+            // Reuse the existing A6 recorder as a passive observer. This
+            // instance binds the same runtime chain but never requests an
+            // input grant, submits a frame, or replays controls.
+            var motionTrace = root.GetComponent<AnatomicalHandResponseLab>()
+                              ?? root.AddComponent<AnatomicalHandResponseLab>();
+            motionTrace.readOnlyObserver = true;
 
             // The PRODUCTION router lives on the root and binds both hand
             // drivers (left prefab is mirrored, right is not). IK proposals

@@ -52,6 +52,8 @@ namespace Neuralife.VirtualHand.Diagnostics
             error = string.Empty;
             if (_motionTraceReplayActive)
                 return ReplayFail("A motion trace replay is already active.", out error);
+            if (readOnlyObserver)
+                return ReplayFail("Replay is unavailable in read-only observer mode.", out error);
             if (!_ready || !_host || !_host.inputRouter || !_host.inputRouter.isActiveAndEnabled)
                 return ReplayFail("The existing Host and Router must be ready and enabled.", out error);
             if (_host.AttachedTrackedSource != null)
