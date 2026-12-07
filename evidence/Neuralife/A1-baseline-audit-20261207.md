@@ -80,9 +80,9 @@ R20 的 FillControls 并未从 26 个关节独立估计 20 个自由度：拇指
 | 任务 | 管理基线状态 | 本地候选 SHA | 公开远端核验 |
 | --- | --- | --- | --- |
 | GLM-H05-104 | REVIEW_PENDING | c1c86470e6e91a59f5b1160c374549228acde405 | Commit API 返回 422 No commit found。公开同名分支当前指向 3bf4e7faf08e1a4e32e4f9ce825347ac9e80a713，不是该候选 SHA。 |
-| GLM-H06-110 | ACCEPTED | b454bd60ea0d13323f372c9654fc060ba555802b | Commit API 返回 422。公开分支头 a32dd4afdf7f5999c5ab4ad8cc5252ac1f86e3fe 是其祖先，不是验收 SHA。 |
-| GLM-H06-111 | ACCEPTED | 681bc06dfa2c37c940b2ae8c7591e00cfaf15ab9 | Commit API 返回 422；精确 SHA 不在当前公开分支清单中。 |
-| GLM-H06-122 | ACCEPTED | 388d041128765b27f35d47ac33fcbdbd5b3bd6be | Commit API 返回 422；精确 SHA 不在当前公开分支清单中。 |
+| GLM-H06-110 | ACCEPTED | b454bd60ea0d13323f372c9654fc060ba555802b | 精确候选 SHA 可从公开分支 `agent/glm-h06-122-anatomical-wrist-lab-20261206` 到达（作为祖先）；单独 H06-110 分支头为 a32dd4afdf7f5999c5ab4ad8cc5252ac1f86e3fe。 |
+| GLM-H06-111 | ACCEPTED | 681bc06dfa2c37c940b2ae8c7591e00cfaf15ab9 | 精确 SHA 已核验为公开分支 `agent/glm-h06-122-anatomical-wrist-lab-20261206` 的祖先。 |
+| GLM-H06-122 | ACCEPTED | 388d041128765b27f35d47ac33fcbdbd5b3bd6be | 与公开分支 `agent/glm-h06-122-anatomical-wrist-lab-20261206` 的分支头完全一致（已用 `git ls-remote` 核验）。 |
 
 c1c86470 的本地树包含 FingertipTargetLab.cs 和 FingertipTargetHandle.cs，R20 中没有这两个文件。公开 H05 分支头含 FingertipIkPoseProvider.cs，Blob 为 65f3f0715a94aaf47d06a363617949378834829d；该文件不能证明 c1c86470 的实验室源码已公开或验收。H06 精确候选对象在本地可读，但本地可读不等于公开远端可复现。未 cherry-pick 或合并候选代码。
 
