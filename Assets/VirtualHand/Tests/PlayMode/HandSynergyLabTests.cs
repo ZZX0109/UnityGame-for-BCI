@@ -61,6 +61,16 @@ namespace Neuralife.VirtualHand.Tests
                        ?? GameObject.Find("Hand_L");
             Assert.That(hand, Is.Not.Null,
                 "the saved scene instantiates a REAL Elena hand");
+            // r8 (review 20261207-hour10): the BINDING must be valid —
+            // pick a REAL driven finger bone (index_01 chain) from the rig
+            var driver = hand.GetComponentInChildren<HandRigDriver>(true);
+            Assert.That(driver, Is.Not.Null, "the rig has a driver");
+            Assert.That(driver.CacheBones() || driver.HasNativeProfileBindings,
+                Is.True, "the driver's bone cache is valid");
+            Transform drivenBone = FindBone(hand, "index_01");
+            Assert.That(drivenBone, Is.Not.Null,
+                "a REAL driven bone (index_01) exists in the rig");
+            Quaternion boneBefore = drivenBone.localRotation;
 
             Assert.That(_lab.SetUserIntent(0.9f), Is.True,
                 "intent 0.9 accepted through the authorized route");
@@ -85,6 +95,15 @@ namespace Neuralife.VirtualHand.Tests
             Assert.That(differs, Is.True,
                 "CHANGING the low-dimensional intent changes the routed " +
                 "20-channel output (the lab surface is operable)");
+
+            // r8 (review 20261207-hour10): the REAL BONE must move — a
+            // before/after localRotation comparison on the driven bone,
+            // not just the routed arrays
+            Quaternion boneAfter = drivenBone.localRotation;
+            Assert.That(Quaternion.Angle(boneBefore, boneAfter),
+                Is.GreaterThanOrEqualTo(1.0f),
+                "the intent change moved the REAL bone's localRotation (" +
+                drivenBone.name + "): the routed pose reaches the skeleton");
         }
 
         [UnityTest]
@@ -104,22 +123,52 @@ namespace Neuralife.VirtualHand.Tests
             var rightDriver = rightRig.GetComponentInChildren<HandRigDriver>(true);
             Assert.That(leftDriver, Is.Not.Null, "left rig has a driver");
             Assert.That(rightDriver, Is.Not.Null, "right rig has a driver");
+            // r8 (review 20261207-hour10): snapshot the WHOLE skeletons —
+            // the rank-1 latent may command any channel, so the proof of
+            // real-bone response is a before/after sweep over every bone
+            var leftBefore = SnapshotBones(leftRig);
+            var rightBefore = SnapshotBones(rightRig);
 
-            // LEFT side: GUI intent 0.9 through the side selector
+            // LEFT side: the REAL GUI path — OnGuiSideSelected sets the
+            // GUI side, OnGuiIntentChanged applies it (SetNextSide inside
+            // ApplyRuntimeInput) and re-publishes per frame for the 0.25 s
+            // lane freshness gate (batchmode frames are slower).
             _lab.OnGuiSideSelected(SeatedHandSide.Left);
-            Assert.That(_lab.SetUserIntent(0.9f), Is.True,
-                "the left-side intent is accepted through the route");
-            yield return null;
+            float leftDeadline = Time.realtimeSinceStartup + 10f;
+            while (MaxBoneMove(leftRig, leftBefore) < 1.0f &&
+                   Time.realtimeSinceStartup < leftDeadline)
+            {
+                Assert.That(_lab.OnGuiIntentChanged(0.9f), Is.True);
+                yield return null;
+            }
             var leftAfter = leftDriver.LastControls;
             Assert.That(leftAfter, Is.Not.Null,
                 "the left rig received routed controls");
 
-            // RIGHT side: switch the GUI side, intent 0.1
+            // RIGHT side: same real GUI path for the other hand
             _lab.OnGuiSideSelected(SeatedHandSide.Right);
-            Assert.That(_lab.SetUserIntent(0.1f), Is.True);
-            yield return null;
+            float rightDeadline = Time.realtimeSinceStartup + 10f;
+            while (MaxBoneMove(rightRig, rightBefore) < 1.0f &&
+                   Time.realtimeSinceStartup < rightDeadline)
+            {
+                Assert.That(_lab.OnGuiIntentChanged(0.1f), Is.True);
+                yield return null;
+            }
             var rightAfter = rightDriver.LastControls;
             Assert.That(rightAfter, Is.Not.Null);
+
+            // r8: the REAL BONES moved on BOTH sides — sweep the whole
+            // skeleton for the largest localRotation change (the rank-1
+            // latent may command any of the 20 channels, so the moved
+            // bone is whatever the routed vector actually commands)
+            float leftMove = MaxBoneMove(leftRig, leftBefore);
+            float rightMove = MaxBoneMove(rightRig, rightBefore);
+            Assert.That(leftMove, Is.GreaterThanOrEqualTo(1.0f),
+                "the left intent moved a REAL left bone (max localRotation " +
+                "change " + leftMove.ToString("0.00") + " deg)");
+            Assert.That(rightMove, Is.GreaterThanOrEqualTo(1.0f),
+                "the right intent moved a REAL right bone (max localRotation " +
+                "change " + rightMove.ToString("0.00") + " deg)");
 
             // the two sides' routed control vectors must differ somewhere
             // (bilateral drive, not a single-side echo)
@@ -133,6 +182,14 @@ namespace Neuralife.VirtualHand.Tests
             Assert.That(bilateral, Is.True,
                 "the routed output drives LEFT and RIGHT rigs with "
                 + "different control vectors (bilateral real-bone drive)");
+
+            // r8 (review 20261207-hour10): same-screen visual evidence —
+            // both hands + the operable GUI panel rect in ONE capture
+            CaptureLab("h15103-r8-bilateral.png",
+                "HandSynergyLab r8: BOTH Elena hands driven by GUI intents " +
+                "through the Router; real-bone localRotation moved on each " +
+                "side (left max " + leftMove.ToString("0.00") + " deg, " +
+                "right max " + rightMove.ToString("0.00") + " deg)");
         }
 
         [UnityTest]
@@ -455,6 +512,47 @@ namespace Neuralife.VirtualHand.Tests
             }
             result.Apply();
             return result;
+        }
+
+        /// <summary>r8: snapshot every bone's localRotation in a rig.</summary>
+        static System.Collections.Generic.Dictionary<Transform, Quaternion>
+            SnapshotBones(GameObject rig)
+        {
+            var snap =
+                new System.Collections.Generic.Dictionary<Transform, Quaternion>();
+            foreach (var t in rig.GetComponentsInChildren<Transform>(true))
+                if (t != null && t != rig.transform)
+                    snap[t] = t.localRotation;
+            return snap;
+        }
+
+        /// <summary>r8: the largest localRotation change between the
+        /// snapshot and now (degrees) — REAL skeleton response.</summary>
+        static float MaxBoneMove(
+            GameObject rig,
+            System.Collections.Generic.Dictionary<Transform, Quaternion> before)
+        {
+            float max = 0f;
+            foreach (var t in rig.GetComponentsInChildren<Transform>(true))
+            {
+                if (t == null || !before.TryGetValue(t, out var was))
+                    continue;
+                max = Mathf.Max(max,
+                    Quaternion.Angle(was, t.localRotation));
+            }
+            return max;
+        }
+
+        /// <summary>r8: resolves a REAL driven bone by semantic segment
+        /// (ElenaNativeRigProfile.MatchesBone handles the glTFast numeric
+        /// suffixes, e.g. "index_01_R_001").</summary>
+        static Transform FindBone(GameObject rig, string segment)
+        {
+            foreach (var t in rig.GetComponentsInChildren<Transform>(true))
+                if (t != null && ElenaNativeRigProfile.MatchesBone(
+                        t.name, segment))
+                    return t;
+            return null;
         }
     }
 }

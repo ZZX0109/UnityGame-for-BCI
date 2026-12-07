@@ -1,0 +1,4 @@
+HandSynergyLab r8: BOTH Elena hands driven by GUI intents through the Router; real-bone localRotation moved on each side (left max 52.68 deg, right max 48.45 deg)
+saved scene Assets/VirtualHand/Scenes/Diagnostics/HandSynergyLab.unity (software simulation only)
+gui panel screen rect (Game view): (x:8.00, y:8.00, width:260.00, height:190.00)
+OnGUI handlers driven by the test: OnGuiSideSelected, OnGuiIntentChanged (the SAME methods the IMGUI widgets forward to)
