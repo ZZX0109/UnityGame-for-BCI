@@ -402,6 +402,60 @@ namespace Neuralife.VirtualHand.Tests
         }
 
         [UnityTest]
+        public IEnumerator AppliedProfile_Constrains_ExerciseTargets()
+        {
+            // hour0015: the applied profile must be the ACTIVE training
+            // target — TryGetExerciseTarget clamps per-control targets to
+            // the applied envelope, and before APPLY no envelope exists.
+            yield return OpenSavedScene();
+
+            // fresh session: no applied profile -> raw pattern targets
+            // (FlatHand = 0 everywhere), no clamping to any envelope
+            Assert.That(_calib.ActiveTargetProfile(HandSide.Right)
+                .ChannelRomOverrides.ContainsKey(4), Is.False,
+                "a fresh session has no applied envelope on control 4");
+            Assert.That(_calib.TryGetExerciseTarget(HandSide.Right, 0.5f,
+                out var before, out var r1), Is.True);
+            Assert.That(before[4], Is.EqualTo(0f).Within(0.01f),
+                "before APPLY the target is the raw pattern value");
+
+            // calibrate + APPLY through the operator path: the bone-backed
+            // command envelope on control 4 is 0.3..0.7 (oscillated
+            // driven range — a constant command yields a constant bone
+            // span, which the no-bone-coverage gate skips), so the
+            // applied envelope is distinguishable from the raw FlatHand
+            // target 0
+            _calib.SetOperatorSide(HandSide.Right);
+            _calib.BeginCalibration(HandSide.Right);
+            for (int i = 0; i < 5; i++)
+            {
+                _lab.SetControl(HandSide.Right, 4,
+                    i % 2 == 0 ? 0.7f : 0.3f);
+                Assert.That(_calib.SampleRange(HandSide.Right), Is.True);
+            }
+            Assert.That(_calib.ApplyOperatorAction(),
+                Does.Contain("applied"));
+
+            // the SAME target query is now constrained by the envelope:
+            // FlatHand's raw 0 clamps up to the applied min 0.3
+            Assert.That(_calib.TryGetExerciseTarget(HandSide.Right, 0.5f,
+                out var after, out var r2), Is.True);
+            Assert.That(after[4], Is.EqualTo(0.3f).Within(0.01f),
+                "after APPLY the target clamps to the applied envelope " +
+                "min (0.3)");
+            Assert.That(_calib.TryGetExerciseTarget(HandSide.Right, 1f,
+                out var closed, out _), Is.True);
+            Assert.That(closed[4], Is.EqualTo(0.3f).Within(0.01f),
+                "the whole pattern clamps into the applied envelope");
+            // LEFT never applied: its targets stay unconstrained by the
+            // right calibration (per-side independence end-to-end)
+            Assert.That(_calib.TryGetExerciseTarget(HandSide.Left, 0.5f,
+                out var left, out _), Is.True);
+            Assert.That(left[4], Is.EqualTo(0f).Within(0.01f),
+                "the left side keeps raw targets: no left apply exists");
+        }
+
+        [UnityTest]
         public IEnumerator CaptureScenePng()
         {
             // scene.png deliverable: the LOADED saved scene with BOTH
@@ -503,19 +557,5 @@ namespace Neuralife.VirtualHand.Tests
                 "the right half shows real hand content");
             Object.Destroy(verify);
         }
-        [UnityTest]
-        public IEnumerator Apply_PersistsNarrowedProfile_ForTargetPath()
-        {
-            // r4 (hour2315): a fresh session has no applied profiles on
-            // either side; the APPLY path stores them per side through
-            // the operator seam (full flow covered by the OperatorApply
-            // tests above).
-            Assert.That(_calib.AppliedProfileLeft, Is.Null,
-                "no APPLY has happened yet in this fresh session");
-            Assert.That(_calib.AppliedProfileRight, Is.Null,
-                "no APPLY has happened yet in this fresh session");
-            yield return null;
-        }
-
     }
 }

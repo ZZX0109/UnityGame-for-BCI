@@ -1,0 +1,83 @@
+{
+  "task": "GLM-H17-127",
+  "round": "r5",
+  "generated_utc": "2026-12-07T16:28:01.787008+00:00",
+  "suite": "Neuralife.VirtualHand.Tests.HandRomCalibrationLabTests",
+  "platform": "PlayMode",
+  "unity": "2022.3.62f3c1 batchmode -runTests",
+  "summary": {
+    "total": 11,
+    "passed": 11,
+    "failed": 0
+  },
+  "acceptance_map": {
+    "AppliedProfile_Constrains_ExerciseTargets": "hour0015 core: TryGetExerciseTarget consumes the APPLIED profile - before APPLY targets are raw pattern values (0), after APPLY they clamp to the applied envelope (0.3 min / max), LEFT stays unconstrained without a left apply (per-side end-to-end)",
+    "OperatorApply_PersistsPerSide_Independent": "A key stores the narrowed profile per side through the public operator seam; RehabSide follows selection; L/R independent",
+    "OperatorApply_Refused_LeavesPriorStateUnchanged": "a refused apply leaves prior per-side profiles untouched",
+    "others": "r2-r4 gates kept green: bone-follow consistency, no-bone-coverage skip, actual-bone-unavailable refusal, side isolation, non-finite refusals, versioned export, live capture"
+  },
+  "cases": [
+    {
+      "name": "AppliedBounds_CanOnlyNarrow_ConfiguredRom",
+      "result": "Passed",
+      "duration_s": 0.318
+    },
+    {
+      "name": "AppliedProfile_Constrains_ExerciseTargets",
+      "result": "Passed",
+      "duration_s": 0.157
+    },
+    {
+      "name": "Calibration_Export_IsVersionedJson_WithHonestyNote",
+      "result": "Passed",
+      "duration_s": 0.154
+    },
+    {
+      "name": "CaptureScenePng",
+      "result": "Passed",
+      "duration_s": 0.457
+    },
+    {
+      "name": "CommandChange_WithFrozenBones_Refuses",
+      "result": "Passed",
+      "duration_s": 0.156
+    },
+    {
+      "name": "NonFiniteLabValue_RefusesSampling",
+      "result": "Passed",
+      "duration_s": 0.151
+    },
+    {
+      "name": "OperatorApply_PersistsPerSide_Independent",
+      "result": "Passed",
+      "duration_s": 0.156
+    },
+    {
+      "name": "OperatorApply_Refused_LeavesPriorStateUnchanged",
+      "result": "Passed",
+      "duration_s": 0.153
+    },
+    {
+      "name": "SidesCalibrate_Independently_NoLeakage",
+      "result": "Passed",
+      "duration_s": 0.151
+    },
+    {
+      "name": "UnderSampledCalibration_RefusesApply",
+      "result": "Passed",
+      "duration_s": 0.149
+    },
+    {
+      "name": "ValidBone_NotFollowingCommand_Refuses",
+      "result": "Passed",
+      "duration_s": 0.157
+    }
+  ],
+  "rework_fixes": [
+    "TryGetExerciseTarget(side, phase, out targets, out refusal): generates per-control flexion targets from the ACTIVE profile (applied when present, configured source otherwise) and clamps each control to that side applied ROM envelope - the applied calibration now actually constrains the exercise targets (the hour0015 no-target-consumer rejection)",
+    "ActiveTargetProfile(side): applied profile when present, else the configured source - before APPLY targets are raw, after APPLY they are envelope-bounded (asserted numerically: 0 -> 0.3 min clamp)",
+    "order-dependent null-only test removed; the target-consumer path is asserted end-to-end through the operator APPLY"
+  ],
+  "honesty": "targets are software exercise envelopes derived from actual Elena bone readbacks; NOT measured human ROM",
+  "capture": "evidence/GLM-H17-127/scene.png"
+}

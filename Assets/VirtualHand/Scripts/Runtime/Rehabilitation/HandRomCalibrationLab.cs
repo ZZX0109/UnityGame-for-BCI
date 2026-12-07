@@ -436,6 +436,56 @@ namespace Neuralife.VirtualHand.Rehabilitation
             side == HandSide.Left
                 ? AppliedProfileLeft : AppliedProfileRight;
 
+        // ---- r5 (hour0015): the applied profile CONSUMES as the
+        // active exercise target ----
+
+        /// <summary>r5: the ACTIVE training target for one side. Before
+        /// any APPLY this is the configured source profile; after APPLY
+        /// it is the applied narrowed profile — so the user-selected
+        /// calibration actually constrains the exercise targets (the
+        /// hour0015 "no target consumer" rejection).</summary>
+        public RehabExerciseProfile ActiveTargetProfile(HandSide side) =>
+            AppliedProfileFor(side) ?? ApplyProfileSourceProfile();
+
+        /// <summary>r5: generates the per-control flexion TARGETS for one
+        /// side at the pattern phase (0..1), clamped channel-by-channel
+        /// to that side's applied ROM envelope. Returns false with a
+        /// typed refusal when the active profile has no pattern for the
+        /// requested controls. This is the consumer of the applied
+        /// profile: targets outside the envelope can never be produced.
+        /// The returned dictionary is keyed by CONTROL INDEX (the
+        /// profile's ROM-override key space).</summary>
+        public bool TryGetExerciseTarget(HandSide side, float phase,
+            out Dictionary<int, float> targets, out string refusal)
+        {
+            var profile = ActiveTargetProfile(side);
+            var pattern = profile.Pattern;
+            if (pattern == null || pattern.Channels.Count == 0)
+            {
+                refusal = "no-active-pattern";
+                targets = null;
+                return false;
+            }
+            var raw = pattern.TargetAt(Mathf.Clamp01(phase));
+            var overrides = profile.ChannelRomOverrides;
+            targets = new Dictionary<int, float>();
+            for (int i = 0; i < pattern.Channels.Count; i++)
+            {
+                int control = pattern.Channels[i];
+                var v = raw[i];
+                if (overrides.TryGetValue(control, out var rom))
+                {
+                    // the applied envelope IS the constraint: a target
+                    // outside it clamps to the nearest bound
+                    if (v < rom.min) v = rom.min;
+                    if (v > rom.max) v = rom.max;
+                }
+                targets[control] = Mathf.Clamp01(v);
+            }
+            refusal = "none";
+            return true;
+        }
+
         public string OperatorStatus { get; private set; } =
             "Tab side | B sample | A apply | R reset";
 
