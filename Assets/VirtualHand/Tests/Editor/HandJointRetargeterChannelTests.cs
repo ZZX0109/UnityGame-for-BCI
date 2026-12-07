@@ -54,6 +54,113 @@ namespace Neuralife.VirtualHand.Tests
         }
 
         [Test]
+        public void Provider_NeutralCaptureWaitsForCompleteOpenPoseAndRebasesPerSide()
+        {
+            var host = new GameObject("A2 neutral capture test");
+            try
+            {
+                var provider = host.AddComponent<XRHandsPoseProvider>();
+                Assert.IsFalse(provider.RequestIndependentRetargetingNeutralCapture(
+                    SeatedHandSide.Right), "neutral capture is only available in the opt-in independent mode");
+
+                provider.retargetingMode = HandJointRetargetingMode.IndependentJointAngles;
+                Assert.IsTrue(provider.RequestIndependentRetargetingNeutralCapture(
+                    SeatedHandSide.Right));
+
+                var poses = StraightHand(false);
+                var validity = AllValid();
+                BendChannel(poses, 5, 80f);
+                validity[(int)TrackedJoint.IndexDistal] = false;
+                Assert.IsTrue(provider.SubmitTypedJointPayload(
+                    SeatedHandSide.Right, ToTypedPayload(poses, validity)));
+                Assert.AreEqual(IndependentRetargetingCalibrationState.WaitingForCompleteChannels,
+                    provider.GetIndependentRetargetingCalibrationState(SeatedHandSide.Right));
+
+                validity = AllValid();
+                Assert.IsTrue(provider.SubmitTypedJointPayload(
+                    SeatedHandSide.Right, ToTypedPayload(poses, validity)));
+                Assert.AreEqual(IndependentRetargetingCalibrationState.WaitingForNeutralPose,
+                    provider.GetIndependentRetargetingCalibrationState(SeatedHandSide.Right),
+                    "a strongly flexed capture pose must not consume the neutral calibration request");
+
+                poses = StraightHand(false);
+                BendChannel(poses, 5, 18f);
+                Assert.IsTrue(provider.SubmitTypedJointPayload(
+                    SeatedHandSide.Right, ToTypedPayload(poses, AllValid())));
+                Assert.AreEqual(IndependentRetargetingCalibrationState.Captured,
+                    provider.GetIndependentRetargetingCalibrationState(SeatedHandSide.Right));
+                Assert.IsTrue(provider.HasIndependentRetargetingNeutralCapture(
+                    SeatedHandSide.Right));
+                Assert.AreEqual(IndependentRetargetingCalibrationState.NotCaptured,
+                    provider.GetIndependentRetargetingCalibrationState(SeatedHandSide.Left),
+                    "left and right calibration state must remain independent");
+
+                var controls = new float[20];
+                Assert.IsTrue(provider.TryGetRetargetedControls(SeatedHandSide.Right, controls));
+                Assert.That(controls[5], Is.EqualTo(0f).Within(0.01f),
+                    "the captured PIP angle maps to neutral flexion");
+                Assert.That(controls[7], Is.EqualTo(0.5f).Within(0.01f),
+                    "the captured index fan maps to centered spread");
+                Assert.That(controls[3], Is.EqualTo(0.5f).Within(0.01f),
+                    "the captured thumb ray maps to centered opposition");
+
+                Assert.IsTrue(provider.RequestIndependentRetargetingNeutralCapture(
+                    SeatedHandSide.Left));
+                var leftPose = StraightHand(true);
+                BendChannel(leftPose, 5, 36f);
+                Assert.IsTrue(provider.SubmitTypedJointPayload(
+                    SeatedHandSide.Left, ToTypedPayload(leftPose, AllValid())));
+                Assert.IsTrue(provider.HasIndependentRetargetingNeutralCapture(
+                    SeatedHandSide.Left));
+                Assert.AreEqual(IndependentRetargetingCalibrationState.Captured,
+                    provider.GetIndependentRetargetingCalibrationState(SeatedHandSide.Right),
+                    "capturing the left side must not replace the right reference");
+
+                poses = StraightHand(false);
+                BendChannel(poses, 5, 54f);
+                Assert.IsTrue(provider.SubmitTypedJointPayload(
+                    SeatedHandSide.Right, ToTypedPayload(poses, AllValid())));
+                Assert.IsTrue(provider.TryGetRetargetedControls(SeatedHandSide.Right, controls));
+                Assert.That(controls[5], Is.EqualTo(0.5f).Within(0.02f),
+                    "closing from the captured 18 degree baseline to 54 degrees uses the remaining input range");
+
+                leftPose = StraightHand(true);
+                BendChannel(leftPose, 5, 54f);
+                Assert.IsTrue(provider.SubmitTypedJointPayload(
+                    SeatedHandSide.Left, ToTypedPayload(leftPose, AllValid())));
+                Assert.IsTrue(provider.TryGetRetargetedControls(SeatedHandSide.Left, controls));
+                Assert.That(controls[5], Is.EqualTo(1f / 3f).Within(0.02f),
+                    "left calibration uses its own 36 degree neutral reference");
+
+                validity = AllValid();
+                validity[(int)TrackedJoint.IndexDistal] = false;
+                Assert.IsTrue(provider.SubmitTypedJointPayload(
+                    SeatedHandSide.Right, ToTypedPayload(poses, validity)));
+                Assert.IsTrue(provider.TryGetRetargetedControls(SeatedHandSide.Right, controls));
+                Assert.That(controls[5], Is.EqualTo(0.5f).Within(0.02f),
+                    "an invalid calibrated channel holds its last mapped output without applying the neutral transform twice");
+
+                Assert.IsTrue(provider.ClearIndependentRetargetingNeutralCapture(
+                    SeatedHandSide.Right));
+                Assert.IsFalse(provider.HasIndependentRetargetingNeutralCapture(
+                    SeatedHandSide.Right));
+                Assert.IsTrue(provider.HasIndependentRetargetingNeutralCapture(
+                    SeatedHandSide.Left));
+                Assert.AreEqual(IndependentRetargetingCalibrationState.NotCaptured,
+                    provider.GetIndependentRetargetingCalibrationState(SeatedHandSide.Right));
+                Assert.IsTrue(provider.SubmitTypedJointPayload(
+                    SeatedHandSide.Right, ToTypedPayload(poses, AllValid())));
+                Assert.IsTrue(provider.TryGetRetargetedControls(SeatedHandSide.Right, controls));
+                Assert.That(controls[5], Is.EqualTo(0.6f).Within(0.02f),
+                    "clearing calibration restores the uncalibrated candidate mapping");
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(host);
+            }
+        }
+
+        [Test]
         public void FillIndependentControlsWithValidity_MarksHeldChannelsAsUnmeasured()
         {
             var poses = StraightHand(false);
@@ -442,6 +549,15 @@ namespace Neuralife.VirtualHand.Tests
             for (int i = 1; i <= (int)TrackedJoint.LittleTip; i++)
                 validity[i] = true;
             return validity;
+        }
+
+        static PublicJointSample[] ToTypedPayload(Pose[] poses, bool[] validity)
+        {
+            var payload = new PublicJointSample[(int)TrackedJoint.LittleTip];
+            for (int jointId = 1; jointId <= (int)TrackedJoint.LittleTip; jointId++)
+                payload[jointId - 1] = new PublicJointSample((TrackedJoint)jointId,
+                    poses[jointId], validity[jointId], "synthetic-neutral-calibration");
+            return payload;
         }
 
         static void ResetRotations(Pose[] poses)

@@ -58,6 +58,16 @@ namespace Neuralife.VirtualHand
         OutOfNormalizedRange = 4
     }
 
+    /// <summary>Progress for the opt-in per-side independent retargeting neutral capture.</summary>
+    public enum IndependentRetargetingCalibrationState
+    {
+        NotCaptured = 0,
+        CapturePending = 1,
+        WaitingForCompleteChannels = 2,
+        WaitingForNeutralPose = 3,
+        Captured = 4
+    }
+
     /// <summary>
     /// Optical hand-tracking provider that reads
     /// <c>XRHandSubsystem.updatedHands</c> and maps XRHandJoint poses
@@ -202,6 +212,11 @@ namespace Neuralife.VirtualHand
         private readonly float[] _rightChannelRecoveryOrigins = new float[20];
         private readonly bool[] _leftChannelRecoveryActive = new bool[20];
         private readonly bool[] _rightChannelRecoveryActive = new bool[20];
+        private readonly float[] _leftNeutralReferenceControls = new float[20];
+        private readonly float[] _rightNeutralReferenceControls = new float[20];
+        private bool _leftNeutralReferenceValid, _rightNeutralReferenceValid;
+        private IndependentRetargetingCalibrationState _leftNeutralCalibrationState;
+        private IndependentRetargetingCalibrationState _rightNeutralCalibrationState;
         private bool _leftControlsValid, _rightControlsValid;
         private HandJointRetargetingMode _leftLastRetargetingMode;
         private HandJointRetargetingMode _rightLastRetargetingMode;
@@ -252,6 +267,187 @@ namespace Neuralife.VirtualHand
                 return false;
             Array.Copy(channelValidity, destination, 20);
             return true;
+        }
+
+        /// <summary>
+        /// Requests a per-side neutral-pose capture from the next frame where all
+        /// 20 channels are computable in IndependentJointAngles mode. Hold the
+        /// hand relaxed and open until the state becomes Captured. Flexion must
+        /// be below 75% of the input range so the pose leaves usable closing range.
+        /// A previous reference remains active while a replacement is pending;
+        /// query HasIndependentRetargetingNeutralCapture to inspect that state.
+        /// </summary>
+        public bool RequestIndependentRetargetingNeutralCapture(SeatedHandSide side)
+        {
+            if ((side != SeatedHandSide.Left && side != SeatedHandSide.Right) ||
+                retargetingMode != HandJointRetargetingMode.IndependentJointAngles)
+                return false;
+
+            SetNeutralCalibrationState(side,
+                IndependentRetargetingCalibrationState.CapturePending);
+            return true;
+        }
+
+        /// <summary>Returns the latest neutral-capture state for one side.</summary>
+        public IndependentRetargetingCalibrationState GetIndependentRetargetingCalibrationState(
+            SeatedHandSide side)
+        {
+            if (side == SeatedHandSide.Left) return _leftNeutralCalibrationState;
+            if (side == SeatedHandSide.Right) return _rightNeutralCalibrationState;
+            return IndependentRetargetingCalibrationState.NotCaptured;
+        }
+
+        /// <summary>Whether one side currently has an active neutral reference.</summary>
+        public bool HasIndependentRetargetingNeutralCapture(SeatedHandSide side)
+            => side == SeatedHandSide.Left
+                ? _leftNeutralReferenceValid
+                : side == SeatedHandSide.Right && _rightNeutralReferenceValid;
+
+        /// <summary>
+        /// Clears one side's captured neutral reference. Subsequent independent
+        /// frames use the uncalibrated candidate mapping until another capture.
+        /// </summary>
+        public bool ClearIndependentRetargetingNeutralCapture(SeatedHandSide side)
+        {
+            if (side != SeatedHandSide.Left && side != SeatedHandSide.Right)
+                return false;
+
+            var reference = side == SeatedHandSide.Left
+                ? _leftNeutralReferenceControls : _rightNeutralReferenceControls;
+            Array.Clear(reference, 0, reference.Length);
+            if (side == SeatedHandSide.Left) _leftNeutralReferenceValid = false;
+            else _rightNeutralReferenceValid = false;
+            SetNeutralCalibrationState(side,
+                IndependentRetargetingCalibrationState.NotCaptured);
+            ResetChannelRecovery(side);
+            return true;
+        }
+
+        bool HasNeutralReference(SeatedHandSide side)
+            => side == SeatedHandSide.Left
+                ? _leftNeutralReferenceValid : _rightNeutralReferenceValid;
+
+        float[] NeutralReference(SeatedHandSide side)
+            => side == SeatedHandSide.Left
+                ? _leftNeutralReferenceControls : _rightNeutralReferenceControls;
+
+        void SetNeutralReferenceValid(SeatedHandSide side, bool valid)
+        {
+            if (side == SeatedHandSide.Left) _leftNeutralReferenceValid = valid;
+            else _rightNeutralReferenceValid = valid;
+        }
+
+        void SetNeutralCalibrationState(SeatedHandSide side,
+            IndependentRetargetingCalibrationState state)
+        {
+            if (side == SeatedHandSide.Left) _leftNeutralCalibrationState = state;
+            else _rightNeutralCalibrationState = state;
+        }
+
+        static bool IsNeutralCapturePending(IndependentRetargetingCalibrationState state)
+            => state == IndependentRetargetingCalibrationState.CapturePending ||
+               state == IndependentRetargetingCalibrationState.WaitingForCompleteChannels ||
+               state == IndependentRetargetingCalibrationState.WaitingForNeutralPose;
+
+        void ResetNeutralCalibrationForInputChange(SeatedHandSide side)
+        {
+            bool preserveRequest = IsNeutralCapturePending(
+                GetIndependentRetargetingCalibrationState(side));
+            var reference = NeutralReference(side);
+            Array.Clear(reference, 0, reference.Length);
+            SetNeutralReferenceValid(side, false);
+            SetNeutralCalibrationState(side, preserveRequest
+                ? IndependentRetargetingCalibrationState.CapturePending
+                : IndependentRetargetingCalibrationState.NotCaptured);
+            ResetChannelRecovery(side);
+        }
+
+        void ApplyIndependentNeutralCalibration(SeatedHandSide side,
+            float[] controls, bool[] channelValidity)
+        {
+            var state = GetIndependentRetargetingCalibrationState(side);
+            if (IsNeutralCapturePending(state))
+            {
+                bool complete = channelValidity != null && channelValidity.Length == 20;
+                if (complete)
+                    for (int channel = 0; channel < 20; channel++)
+                        if (!channelValidity[channel])
+                        {
+                            complete = false;
+                            break;
+                        }
+
+                if (!complete)
+                {
+                    SetNeutralCalibrationState(side,
+                        IndependentRetargetingCalibrationState.WaitingForCompleteChannels);
+                }
+                else if (!IsNeutralCapturePose(controls))
+                {
+                    SetNeutralCalibrationState(side,
+                        IndependentRetargetingCalibrationState.WaitingForNeutralPose);
+                }
+                else
+                {
+                    Array.Copy(controls, NeutralReference(side), 20);
+                    SetNeutralReferenceValid(side, true);
+                    SetNeutralCalibrationState(side,
+                        IndependentRetargetingCalibrationState.Captured);
+                    ApplyNeutralReference(controls, channelValidity, NeutralReference(side));
+                    return;
+                }
+            }
+
+            if (HasNeutralReference(side))
+                ApplyNeutralReference(controls, channelValidity, NeutralReference(side));
+        }
+
+        static bool IsNeutralCapturePose(float[] controls)
+        {
+            if (controls == null || controls.Length != 20) return false;
+            for (int channel = 0; channel < 20; channel++)
+            {
+                float value = controls[channel];
+                if (float.IsNaN(value) || float.IsInfinity(value) || value < 0f || value > 1f)
+                    return false;
+                if (channel % 4 != 3 && value > 0.75f)
+                    return false;
+            }
+            return true;
+        }
+
+        static void ApplyNeutralReference(float[] controls, bool[] channelValidity,
+            float[] neutralReference)
+        {
+            if (controls == null || controls.Length != 20 ||
+                channelValidity == null || channelValidity.Length != 20 ||
+                neutralReference == null || neutralReference.Length != 20)
+                return;
+
+            for (int channel = 0; channel < 20; channel++)
+            {
+                // Missing channels already contain the last accepted output pose.
+                // Leave those output values alone; only newly measured values are
+                // transformed from input-relative to neutral-relative controls.
+                if (!channelValidity[channel]) continue;
+
+                float measured = controls[channel];
+                float reference = neutralReference[channel];
+                if (channel % 4 == 3)
+                {
+                    // Spread and opposition are centered controls. Preserve the
+                    // candidate's angular sensitivity while zeroing the neutral
+                    // input offset instead of exaggerating the remaining range.
+                    controls[channel] = Mathf.Clamp01(0.5f + measured - reference);
+                }
+                else
+                {
+                    // Flexion closes from neutral to the input's full-flexion
+                    // endpoint. Normalize only the remaining measured range.
+                    float availableRange = Mathf.Max(1e-4f, 1f - reference);
+                    controls[channel] = Mathf.Clamp01((measured - reference) / availableRange);
+                }
+            }
         }
 
         /// <summary>
@@ -321,6 +517,7 @@ namespace Neuralife.VirtualHand
             {
                 HandJointRetargeter.FillIndependentControlsWithValidity(
                     controls, poses, validity, fallback, channelValidity);
+                ApplyIndependentNeutralCalibration(side, controls, channelValidity);
                 ApplyMissingChannelRecovery(side, controls, channelValidity);
             }
             else
@@ -629,6 +826,8 @@ namespace Neuralife.VirtualHand
             if (ReferenceEquals(_source, source) && _measuredSource == measured) return;
             _source = source;
             _measuredSource = measured;
+            ResetNeutralCalibrationForInputChange(SeatedHandSide.Left);
+            ResetNeutralCalibrationForInputChange(SeatedHandSide.Right);
             ResetStream(_leftStream);
             ResetStream(_rightStream);
             _leftStream.Segment = new SegmentController(_clock, 0.25);
@@ -794,8 +993,13 @@ namespace Neuralife.VirtualHand
 
             if (frame.trackingOriginId != stream.Origin || frame.inputSource != stream.Source)
             {
+                bool inputSpaceChanged = !string.IsNullOrEmpty(stream.Source) &&
+                    (frame.inputSource != stream.Source ||
+                     frame.trackingOriginId != stream.Origin);
                 ResetStream(stream);
                 ResetSourceSequence(stream);
+                if (inputSpaceChanged)
+                    ResetNeutralCalibrationForInputChange(side);
                 stream.Origin = frame.trackingOriginId;
                 stream.Source = frame.inputSource;
                 stream.LatestSeen = double.NegativeInfinity;
