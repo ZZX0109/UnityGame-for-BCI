@@ -1,12 +1,16 @@
 {
   "task": "GLM-H17-124",
-  "generated": "2026-12-07T17:50+08:00",
-  "round": "r2",
-  "r2_review_closure": {
-    "R1_h17_121_evidence_rewrite": "FIXED - the five accepted H17-121 evidence files restored to baseline 46e28b3 state; this round's receipts live only under evidence/GLM-H17-124/",
-    "R2_mutable_source_rebranding": "FIXED - per-cycle source snapshot frozen at the cycle's first Closing observation; REP lines report the snapshot; a mid-cycle label change marks the line mixed-source; counterexample test MidCycleSourceSwitch_CannotRebrandSamples_MixedSourceMarked (REPLAY->MANUAL flip: early cycles stay REPLAY, spanning cycle mixed-source, post-flip cycles MANUAL)"
+  "generated": "2026-12-07T18:25+08:00",
+  "round": "r3",
+  "r3_review_closure": {
+    "R1_h17_121_not_restored": "FIXED - restore is the LAST step before staging; git diff 46e28b3 -- evidence/GLM-H17-121/ asserted EMPTY before commit; only explicitly listed files staged (no add -A); post-commit H17-121 tree is byte-identical to the accepted baseline",
+    "R2_freeze_too_late": "FIXED - source snapshot now freezes at the cycle's FIRST SCORING SAMPLE (any phase, not only Closing); every later sample compares the live label against the frozen one and any difference marks the whole cycle mixed-source; new counterexample PreClosingSourceSwitch_IsAlsoMarkedMixedSource flips inside cycle 1's Holding phase (driven by the recorder's own phase, clock-offset-immune)"
   },
-  "baseline": "46e28b3 (H17-122 r10, ACCEPTED); r1 was 34d41dd",
+  "r2_review_closure": {
+    "R1_h17_121_evidence_rewrite": "accepted H17-121 evidence is history; new receipts live only under evidence/GLM-H17-124/",
+    "R2_mutable_source_rebranding": "per-cycle source snapshot + mixed-source marking (see r3 for the tightened freeze point)"
+  },
+  "baseline": "46e28b3 (H17-122 r10, ACCEPTED); r1 34d41dd, r2 f24339a",
   "controller": "HandRehabSessionLabController",
   "provenance_model": {
     "principle": "Value equality between the lab output and the pattern target proves nothing about WHO wrote the lab. Every lane in TrustedSourceLabels (MANUAL, REPLAY, MODEL_PREDICTION, ASSISTANCE, FINAL_OUTPUT) is a SOFTWARE lane. Verified voluntary contribution stays ZERO until a causal authorized-frame -> observed-output link exists (owned downstream by Codex).",
@@ -33,13 +37,14 @@
   "public_interface_changes": "NONE — no Host/Router/Driver/Composer edits; controller-internal counting/labels only (spec forbidden_scope respected; r7's Router/Host edit reverted upstream in r8/r9/r10).",
   "tests": {
     "suite": "Neuralife.VirtualHand.Rehabilitation.HandRehabSessionLabTests",
-    "result": "13/13 PASS",
+    "result": "14/14 PASS",
     "file": "test-results.xml",
     "new_cases": [
       "ReplaySource_Match_IsSoftwareOnly_NeverVerifiedVoluntary",
       "AssistanceMatch_AndSessionBoundarySourceSwitch_StayHonest",
       "MirrorExclusionPath_RemainsAvailableWithoutAdapter",
-      "MidCycleSourceSwitch_CannotRebrandSamples_MixedSourceMarked"
+      "MidCycleSourceSwitch_CannotRebrandSamples_MixedSourceMarked",
+      "PreClosingSourceSwitch_IsAlsoMarkedMixedSource"
     ]
   }
 }

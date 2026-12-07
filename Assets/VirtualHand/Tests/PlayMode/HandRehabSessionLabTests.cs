@@ -707,5 +707,77 @@ namespace Neuralife.VirtualHand.Rehabilitation
             string json = _controller.ExportTraceJson();
             StringAssert.Contains("mixed-source", json);
         }
+
+        [UnityTest]
+        public IEnumerator PreClosingSourceSwitch_IsAlsoMarkedMixedSource()
+        {
+            // GLM-H17-124 r3 (review hour1745): freezing at the first
+            // Closing sample still let a caller flip the label BEFORE the
+            // Closing phase — samples from the same cycle recorded under
+            // REPLAY would be attributed to MANUAL with no mixed-source
+            // mark. The freeze now happens at the cycle's FIRST scoring
+            // sample (any phase); this test flips during the pre-Closing
+            // window of cycle 2 and asserts the whole cycle carries
+            // mixed-source with the pre-flip frozen source.
+            _controller.SetSourceLabel("REPLAY");
+            _controller.SelectPattern(
+                FlatProfile(RehabSide.Right), HandExercisePattern.FlatHand());
+            _controller.StartSession();
+
+            var pattern = HandExercisePattern.FlatHand();
+            float elapsed = 0f;
+            bool switched = false;
+            int countedBeforeFlip = 0;
+            const float runSeconds = 2.6f;
+            while (elapsed < runSeconds)
+            {
+                float dt = Time.unscaledDeltaTime;
+                elapsed += dt;
+                float phaseLength = 60f / 60f; // 60 cpm -> 1 s cycle
+                float phase01 = (elapsed % phaseLength) / phaseLength;
+                float normalized = phase01 <= 0.5f ? phase01 * 2f : (1f - phase01) * 2f;
+                var target = pattern.TargetAt(normalized);
+                for (int i = 0; i < pattern.Channels.Count; i++)
+                    _lab.SetControl(Diagnostics.HandSide.Right,
+                        pattern.Channels[i], target[i]);
+                // Flip INSIDE cycle 1's Holding phase: cycle 1's first
+                // scoring sample froze its source under REPLAY; the label
+                // change while the cycle is still open must mark the whole
+                // cycle mixed-source (and its REP line must stay
+                // src=REPLAY — no re-branding). The controller's own phase
+                // drives the timing, so recorder/test clock offsets don't
+                // matter.
+                if (!switched &&
+                    _controller.Recorder.Phase ==
+                    RehabSessionRecorder.RepetitionPhase.Holding &&
+                    _controller.Recorder.CompletedRepetitions < 1)
+                {
+                    _controller.SetSourceLabel("MANUAL");
+                    switched = true;
+                }
+                if (_controller.CountedRepetitions >= 1 && countedBeforeFlip == 0)
+                    countedBeforeFlip = _controller.CountedRepetitions;
+                yield return null;
+            }
+            Assert.That(switched, Is.True, "the mid-cycle-2 flip happened");
+
+            _controller.FinishSession();
+            var repLines = new System.Collections.Generic.List<string>();
+            foreach (var line in _controller.Trace)
+                if (line.StartsWith("REP ") && line.Contains("software-match"))
+                    repLines.Add(line);
+            Assert.That(repLines.Count, Is.GreaterThanOrEqualTo(2),
+                "at least two matched cycles exist");
+            // cycle 1 (frozen under REPLAY, label flipped during its
+            // Holding phase): attributed to REPLAY and explicitly marked
+            // mixed-source — it must NOT be a clean src=MANUAL line
+            StringAssert.Contains("src=REPLAY", repLines[0]);
+            StringAssert.Contains("mixed-source", repLines[0]);
+            // later cycles started cleanly under MANUAL: no mixed marker
+            StringAssert.Contains("src=MANUAL", repLines[1]);
+            StringAssert.DoesNotContain("mixed-source", repLines[1]);
+            string json = _controller.ExportTraceJson();
+            StringAssert.Contains("mixed-source", json);
+        }
     }
 }

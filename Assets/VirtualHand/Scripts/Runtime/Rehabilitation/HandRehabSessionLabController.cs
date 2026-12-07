@@ -356,13 +356,14 @@ namespace Neuralife.VirtualHand.Rehabilitation
             var target = CurrentTarget();
             // the observed hand state: every pattern channel read from the lab
             float worst = 0f;
-            // GLM-H17-124 r2 (review hour1715): freeze the cycle's source
-            // attribution ONCE, when the cycle's Closing phase is first
-            // observed. Samples already recorded keep their label even if
-            // the session-wide label changes mid-cycle; a change DURING the
-            // cycle marks the whole cycle mixed-source.
-            if (phase == RehabSessionRecorder.RepetitionPhase.Closing &&
-                !_cycleSourceFrozen)
+            // GLM-H17-124 r3 (review hour1745): freeze the cycle's source
+            // attribution at the cycle's FIRST SCORING SAMPLE — any phase,
+            // not only Closing (a caller could switch labels before Closing
+            // and escape the mixed-source marking). Afterwards, every
+            // sample compares the live label against the frozen one: any
+            // difference inside the cycle marks the whole cycle
+            // mixed-source, and earlier samples can never be re-branded.
+            if (!_cycleSourceFrozen)
             {
                 _cycleSource = _sourceLabel;
                 _cycleSourceChanged = false;

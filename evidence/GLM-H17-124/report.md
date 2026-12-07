@@ -1,11 +1,39 @@
-# GLM-H17-124 — Provenance-safe session scoring (r2)
+# GLM-H17-124 — Provenance-safe session scoring (r3)
 
 Task: `GLM-H17-124` (P0-REHAB-PROVENANCE-SCORING, parent H17-121).
-Baseline `46e28b3` (H17-122 r10, ACCEPTED); r1 was `34d41dd` (12/12) —
-reviewed REWORK (hour1715). This round closes both review lines.
-Worktree `glm-h17-124`, single writer.
+Baseline `46e28b3` (H17-122 r10, ACCEPTED); r1 `34d41dd` (hour1715
+REWORK), r2 `f24339a` (hour1745 REWORK). This round closes both
+hour1745 lines. Worktree `glm-h17-124`, single writer.
 
-## r2 review closure (hour1715)
+## r3 review closure (hour1745)
+
+- **R-1 "`evidence/GLM-H17-121/` still differs from the accepted
+  baseline despite the 'restored' claim" → FIXED, verified by
+  construction.** The r2 `git add -A` had re-staged the suite-rewritten
+  files over the checkout-restore. This round: the restore
+  (`git checkout 46e28b3 -- evidence/GLM-H17-121/`) is the LAST step
+  before staging, `git diff 46e28b3 -- evidence/GLM-H17-121/` is
+  asserted EMPTY before commit, and only explicitly listed files are
+  staged (no `-A`). After this commit, the H17-121 tree is
+  byte-identical to the accepted baseline.
+- **R-2 "`_cycleSource` freezes at the first Closing sample; a flip
+  before Closing escapes the mixed-source mark" → FIXED.** The freeze
+  now happens at the cycle's FIRST SCORING SAMPLE (any phase); every
+  subsequent sample compares the live label against the frozen one, and
+  any difference marks the whole cycle `mixed-source`. New
+  counterexample `PreClosingSourceSwitch_IsAlsoMarkedMixedSource`
+  flips MANUAL↔REPLAY inside cycle 1's Holding phase (driven by the
+  controller's own recorder phase, immune to test-clock offsets):
+  cycle 1 stays `src=REPLAY` + `mixed-source`, later cycles are
+  honestly `src=MANUAL`.
+
+## r2 review closure (hour1715) — kept from r2, still in force
+
+- Accepted H17-121 evidence is history, not this task's output; new
+  receipts live ONLY under `evidence/GLM-H17-124/`.
+- Per-cycle frozen source attribution + `mixed-source` marking.
+
+## r1 content (unchanged in substance)
 
 - **R-1 "rewrote accepted H17-121 evidence outside the task's write
   scope" → FIXED.** The five files under `evidence/GLM-H17-121/` are
@@ -25,8 +53,6 @@ Worktree `glm-h17-124`, single writer.
   (REPLAY→MANUAL flip mid-session: early cycles stay `src=REPLAY`, the
   spanning cycle is `mixed-source`, post-flip cycles are honestly
   `src=MANUAL`).
-
-## r1 content (unchanged in substance)
 
 Task: `GLM-H17-124` (P0-REHAB-PROVENANCE-SCORING, parent H17-121).
 Baseline `46e28b3` (H17-122 r10, ACCEPTED). Worktree `glm-h17-124`, single writer.
