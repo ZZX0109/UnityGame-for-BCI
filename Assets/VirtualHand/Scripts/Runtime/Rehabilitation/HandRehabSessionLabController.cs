@@ -255,29 +255,42 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 return false;
             }
 
-            // r8 (review hour14): TWO honest gates, both satisfiable —
-            //   a) the composed frame content (the FinalOutput lane, the
-            //      vector the router drives the rig with) differs from
-            //      the mirror write: an echo of the mirrored pose is not
-            //      patient action;
-            //   b) the target side really moved (lab-moved gate, r3):
-            //      a fresh frame over a motionless hand is refused.
-            // The hour14 counterexample (mirror 0.5 motionless + frame
-            // 0.9) fails (b). The hour13 echo forgery fails (a). The
-            // composed content is the composer's smoothly-converging
+            // r8/r9 (reviews hour14+hour15): THREE honest gates that are
+            // jointly satisfiable only by a real patient action —
+            //   a) the composed frame content differs from the mirror
+            //      write: an echo of the mirrored pose is not action;
+            //   b) the target side really moved (lab-moved gate, r3);
+            //   c) r9 (hour15): the frame content MATCHES the target
+            //      side's actual live lab values (per-channel, small
+            //      tolerance for composer convergence residue). This
+            //      closes the hour15 forgery: mirror=0.5, forged
+            //      lab=0.2, fresh MANUAL frame=0.9 — gates (a) and (b)
+            //      both held, but the frame content (0.9) does not match
+            //      what the lab actually shows (0.2), so the frame did
+            //      NOT produce the observed motion and registration is
+            //      conservatively refused. When matching cannot be
+            //      proven (no composed vector, unbound lab), the refusal
+            //      is conservative too.
+            // The composed content is the composer's smoothly-converging
             // display state, so callers wait for convergence (the tests'
             // WaitUntilDriven) before registering.
+            const float FrameMatchTolerance = 0.05f;
             var composed = snap.ComposedControls20;
             var differsFromMirror = composed != null &&
                 composed.Length == MirrorExerciseLabAdapter.ChannelCount &&
                 MirrorAdapter.TargetSideDiffersFromLastWrite(composed);
             var labMoved = MirrorAdapter.TargetSideMovedSinceLastWrite();
-            if (!differsFromMirror || !labMoved)
+            var frameMatchesLab = composed != null &&
+                composed.Length == MirrorExerciseLabAdapter.ChannelCount &&
+                lab != null && lab.IsBound &&
+                FrameMatchesTargetLab(composed, FrameMatchTolerance);
+            if (!differsFromMirror || !labMoved || !frameMatchesLab)
             {
                 _trace.Add("ACTIVE_PATIENT refused side=" + side +
                     " reason=frame-not-bound-to-real-target-motion" +
                     " differs=" + differsFromMirror +
                     " labMoved=" + labMoved +
+                    " frameMatchesLab=" + frameMatchesLab +
                     " seq=" + _orderSeq);
                 return false;
             }
@@ -307,6 +320,29 @@ namespace Neuralife.VirtualHand.Rehabilitation
         {
             return source == AuthorizedHandInputSource.Manual ||
                    source == AuthorizedHandInputSource.Device;
+        }
+
+        /// <summary>
+        /// r9 (review 20261207-hour15): the frame-content-vs-lab match
+        /// gate. The authorized frame only counts as patient evidence if
+        /// its composed content is what the target side of the lab
+        /// ACTUALLY shows right now (per-channel, within tolerance) —
+        /// otherwise a caller can forge lab values and publish a fresh,
+        /// different MANUAL frame that satisfies both independent
+        /// boolean gates without the frame ever producing the observed
+        /// motion. Non-finite lab channels are skipped (the adapter's
+        /// own move gates skip them too).
+        /// </summary>
+        bool FrameMatchesTargetLab(float[] composed, float tolerance)
+        {
+            var target = MirrorAdapter.TargetSide;
+            for (int i = 0; i < MirrorExerciseLabAdapter.ChannelCount; i++)
+            {
+                float live = lab.GetControl(target, i);
+                if (float.IsNaN(live) || float.IsInfinity(live)) continue;
+                if (Mathf.Abs(live - composed[i]) > tolerance) return false;
+            }
+            return true;
         }
 
 

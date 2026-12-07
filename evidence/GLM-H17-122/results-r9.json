@@ -1,0 +1,14 @@
+{
+ "task": "GLM-H17-122",
+ "round": "r9",
+ "runs": [
+  {
+   "platform": "PlayMode",
+   "file": "r9-final-playmode.xml",
+   "total": "15",
+   "passed": "15",
+   "failed": "0"
+  }
+ ],
+ "notes": "r9 (review 20261207-hour15): THIRD gate - the authorized frame content must MATCH the target-side actual lab values per-channel (tolerance 0.05 for composer convergence residue). Closes the hour15 forgery mirror=0.5/forged-lab=0.2/fresh-MANUAL-frame=0.9 where both r8 booleans (differs + labMoved) held but the frame never produced the observed motion. Conservative refusal when matching cannot be proven (no composed vector / unbound lab). New UnityTest ForgedLabValue_MismatchedFreshFrame_NeverQualifies covers exactly the hour15 triple plus the honest positive control (frame==lab==motion qualifies). No public Router/Host changes. 15/15 PlayMode PASS."
+}

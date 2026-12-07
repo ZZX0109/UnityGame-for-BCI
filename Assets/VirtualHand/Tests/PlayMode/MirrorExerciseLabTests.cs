@@ -571,6 +571,73 @@ namespace Neuralife.VirtualHand.Rehabilitation
         }
 
         [UnityTest]
+        public IEnumerator ForgedLabValue_MismatchedFreshFrame_NeverQualifies()
+        {
+            // r9 (review 20261207-hour15) counterexample: the r8 gates are
+            // BOTH boolean-independent — the mirror wrote 0.5, a forger
+            // sets the lab target to 0.2 (labMoved=true, differs=true),
+            // then publishes a fresh MANUAL frame of 0.9 (differs from
+            // the mirror too). Under r8 both gates held and the forgery
+            // un-excluded the mirror side. Now the frame content must
+            // MATCH what the target lab actually shows (0.2 vs 0.9 ->
+            // refused); the honest path (frame == lab == motion) still
+            // qualifies.
+            _mirror.SelectOperatingSide(HandSide.Right);
+            _controller.SelectPattern(MirrorProfile(RehabSide.Right),
+                HandExercisePattern.FlatHand());
+            _controller.StartSession();
+            yield return null;
+
+            // mirror writes 0.5 across the target side
+            for (int i = 0; i < 20; i++)
+                _lab.SetControl(HandSide.Left, i, 0.5f);
+            Assert.That(_mirror.ApplyMirroredPose(), Is.True);
+            Assert.That(_controller.VoluntaryExcludedSide(),
+                Is.EqualTo(_mirror.TargetSide));
+
+            // the forgery: lab target moved to 0.2 (real movement,
+            // differs from the mirror write) ...
+            for (int i = 0; i < 20; i++)
+                _lab.SetControl(_mirror.TargetSide, i, 0.2f);
+
+            // ... but the fresh MANUAL frame carries 0.9 — matching
+            // NEITHER the mirror (0.5) NOR the live lab (0.2)
+            var fabricated = new float[20];
+            for (int i = 0; i < 20; i++) fabricated[i] = 0.9f;
+            Assert.That(PublishAuthorizedFrame(
+                _mirror.TargetSide, fabricated), Is.True,
+                "a fresh MANUAL frame is admitted by the chain (that " +
+                "alone proves nothing)");
+
+            Assert.That(_controller.RegisterActivePatientInput(
+                _mirror.TargetSide), Is.False,
+                "frame 0.9 vs lab 0.2: BOTH r8 gates hold but the frame " +
+                "content does not match the target lab's actual values — " +
+                "the frame did not produce the observed motion and the " +
+                "registration is refused (review hour15)");
+            Assert.That(_controller.VoluntaryExcludedSide(),
+                Is.EqualTo(_mirror.TargetSide),
+                "the conservative exclusion stands against the " +
+                "mismatched pair");
+
+            // honest path: publish a frame CARRYING the forged lab pose
+            // (0.2) — frame == lab == motion qualifies
+            var honest = new float[20];
+            for (int i = 0; i < 20; i++)
+                honest[i] = _lab.GetControl(_mirror.TargetSide, i);
+            Assert.That(PublishAuthorizedFrame(
+                _mirror.TargetSide, honest), Is.True);
+            yield return WaitUntilConverged(_mirror.TargetSide, honest);
+            Assert.That(_controller.RegisterActivePatientInput(
+                _mirror.TargetSide), Is.True,
+                "frame == live controls == observed motion qualifies — " +
+                "the refusal above was the match gate, not a blanket ban");
+            Assert.That(_controller.VoluntaryExcludedSide(), Is.Null,
+                "the bound credential restores scoring");
+            yield return null;
+        }
+
+        [UnityTest]
         public IEnumerator MotionlessTarget_FreshFrame_NeverQualifies()
         {
             // r8 (review 20261207-hour14) counterexample: the mirror wrote
