@@ -41,10 +41,13 @@ namespace Neuralife.VirtualHand.Rehabilitation
         /// 2 s of physical time at ANY frame pacing.</summary>
         public const float SamplerStepSeconds = 0.05f;
 
-        /// <summary>r6: upper bound on the reported smoothness. A
-        /// dimensionless jerk cost above this is reported UNAVAILABLE
-        /// rather than an astronomical number.</summary>
-        public const float SmoothnessUnbounded = 1000f;
+        /// <summary>r7: upper bound on the reported smoothness, in the
+        /// RMS(jerk)·T³/|displacement| convention (units 1/deg). A measured
+        /// clean rig ramp scores O(10^4) here (the r6 bound of 1000 was
+        /// calibrated for the old displacement-SQUARED denominator, whose
+        /// values are O(disp) smaller); a cost above the bound is reported
+        /// UNAVAILABLE rather than an astronomical number.</summary>
+        public const float SmoothnessUnbounded = 100000f;
 
         float _tickerAccumulator;
 
@@ -330,18 +333,29 @@ namespace Neuralife.VirtualHand.Rehabilitation
             // tolerance — steps smaller than the tolerance never flip
             ReversalCount = CountReversals(_samples, reversalToleranceDeg);
 
-            // smoothness proxy: normalized jerk — the mean squared third
-            // derivative of the (uniformly resampled) angle series, in
-            // (deg/s^3), scaled by duration^2 per离散 jerk-snap literature.
+            // smoothness proxy: normalized jerk cost, convention
+            // RMS(jerk)·T³/|displacement| (units 1/deg, scale-invariant).
+            // r7: fewer than 4 effective samples or a near-zero
+            // displacement is a TYPED smoothness-unavailable refusal
+            // (never a fake perfect 0).
             SmoothnessProxy = ComputeNormalizedJerk(_samples, DurationSeconds);
-            // r6: a smoothness beyond the bound is reported UNAVAILABLE
-            // rather than an astronomical number - the metric stays
-            // interpretable for the operator.
-            if (float.IsNaN(SmoothnessProxy) ||
-                SmoothnessProxy >= SmoothnessUnbounded)
+            // r6/r7: NaN (too few samples, no displacement) or a value
+            // beyond the bound is reported UNAVAILABLE with the exact
+            // reason - the metric stays interpretable.
+            if (float.IsNaN(SmoothnessProxy))
             {
                 SmoothnessProxy = float.NaN;
-                LastRefusal = "smoothness-unavailable window-too-energetic";
+                LastRefusal =
+                    "smoothness-unavailable insufficient-effective-samples";
+                return false;
+            }
+            if (SmoothnessProxy >= SmoothnessUnbounded)
+            {
+                float raw = SmoothnessProxy;
+                SmoothnessProxy = float.NaN;
+                LastRefusal = "smoothness-unavailable window-too-energetic " +
+                    "(score=" + raw.ToString("0.0##") +
+                    ", bound=" + SmoothnessUnbounded.ToString("0") + ")";
                 return false;
             }
 
@@ -377,18 +391,30 @@ namespace Neuralife.VirtualHand.Rehabilitation
             return reversals;
         }
 
-        /// <summary>Discrete smoothness proxy: the DIMENSIONLESS normalized
-        /// jerk cost (standard normalization: RMS jerk multiplied by
-        /// T^3 / displacement^2). Sampling-density independent - a densely
-        /// sampled smooth ramp and a sparsely sampled one yield comparable
-        /// numbers - and bounded in practice. Few samples (n<4) or zero
-        /// displacement yield 0 honestly.</summary>
+        /// <summary>Discrete smoothness proxy: the normalized jerk cost
+        /// with the EXPLICIT convention RMS(jerk) · T³ / |displacement|,
+        /// units 1/deg (r7, review hour0715: the previous
+        /// RMS·T³/displacement² form had units 1/deg² and HALVED when the
+        /// same trajectory was angle-scaled 2x, violating scale
+        /// invariance; the first-power displacement makes the score a
+        /// true scale-invariant jerk-cost-per-degree-of-travel: an
+        /// amplitude-scaled copy of a trajectory scores the SAME within
+        /// float tolerance). Sampling-density independent. Typed
+        /// unavailable: fewer than 4 effective samples (no jerk estimate
+        /// — r7: a three-sample trial can no longer score a fake perfect
+        /// 0) and near-zero displacement return NaN, never a fake
+        /// 0.</summary>
         public static float ComputeNormalizedJerk(IReadOnlyList<Sample> samples, float duration)
         {
-            if (samples.Count < 4 || duration <= 0f) return 0f;
+            // r7: NaN = typed smoothness-unavailable; 4 samples are the
+            // minimum a third finite difference needs (n-3 jerk estimates)
+            if (samples == null || samples.Count < 4 || duration <= 0f)
+                return float.NaN;
             float displacement = Mathf.Abs(
                 samples[samples.Count - 1].AngleDeg - samples[0].AngleDeg);
-            if (displacement < 1e-3f) return 0f;
+            // r7: near-zero displacement is typed unavailable (the
+            // normalization denominator would explode or vanish)
+            if (displacement < 1e-3f) return float.NaN;
             int n = samples.Count;
             float dt = duration / (n - 1);
             // uniform resample of the angle series
@@ -415,11 +441,13 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 sum += jerk * jerk;
                 jerkCount++;
             }
-            if (jerkCount == 0) return 0f;
+            if (jerkCount == 0) return float.NaN;
             double rmsJerk = Math.Sqrt(sum / jerkCount);
-            // dimensionless normalization (jerk-cost convention)
+            // r7 convention (units 1/deg): RMS(jerk) · T³ / |Δangle|
+            // — scale-invariant: both numerator and displacement scale
+            // linearly with the trajectory amplitude
             return (float)(rmsJerk * duration * duration * duration /
-                           (displacement * displacement));
+                           displacement);
         }
 
         /// <summary>(Spec function: ExportTrace.) The machine-readable
@@ -444,7 +472,7 @@ namespace Neuralife.VirtualHand.Rehabilitation
             sb.Append(", \"displacementDeg\": ").Append(DisplacementDeg.ToString("0.#"));
             sb.Append(", \"peakOvershootDeg\": ").Append(PeakOvershootDeg.ToString("0.#"));
             sb.Append(", \"reversals\": ").Append(ReversalCount);
-            sb.Append(", \"smoothnessProxyDegPerS3\": ")
+            sb.Append(", \"normalizedJerkPerDeg\": ")
                 .Append(SmoothnessProxy.ToString("0.0##"));
             sb.Append(", \"refusal\": \"").Append(LastRefusal).Append('"');
             sb.Append(", \"softwareOutput\": \"virtual-hand simulation\"");

@@ -344,6 +344,80 @@ namespace Neuralife.VirtualHand.Tests
                 "(hand-computed from the extreme-tracking filter)");
         }
 
+        [Test]
+        public void NormalizedJerk_ScaleInvariant_AmplitudeNegative()
+        {
+            // r7 (review hour0715 AMPLITUDE-SCALING negative): the
+            // smoothness score must be invariant under amplitude scaling —
+            // a 2x angle-scaled copy of the same trajectory scores the
+            // SAME (the old RMS*T^3/displacement^2 form halved, units
+            // 1/deg^2, violating the scale-invariance claim).
+            var original = new System.Collections.Generic.List<
+                FingerTrajectoryQualityLab.Sample>();
+            var scaled = new System.Collections.Generic.List<
+                FingerTrajectoryQualityLab.Sample>();
+            // a smooth accelerating-then-decelerating ramp (non-trivial
+            // jerk series), 1 s duration, 30 deg of travel
+            float[] angles = { 0f, 4f, 9f, 15f, 21f, 26f, 30f };
+            foreach (var a in angles)
+            {
+                original.Add(new FingerTrajectoryQualityLab.Sample
+                    { TimeSeconds = original.Count * 1.0 / (angles.Length - 1),
+                      AngleDeg = a });
+                scaled.Add(new FingerTrajectoryQualityLab.Sample
+                    { TimeSeconds = scaled.Count * 1.0 / (angles.Length - 1),
+                      AngleDeg = a * 2f });
+            }
+            float s1 = FingerTrajectoryQualityLab.ComputeNormalizedJerk(
+                original, 1f);
+            float s2 = FingerTrajectoryQualityLab.ComputeNormalizedJerk(
+                scaled, 1f);
+            Assert.That(s2, Is.EqualTo(s1).Within(0.01f),
+                "a 2x angle-scaled copy scores the SAME (s1=" + s1 +
+                ", s2=" + s2 + "); the convention is RMS(jerk)*T^3/|disp| " +
+                "with explicit 1/deg units");
+            Assert.That(s1, Is.GreaterThan(0f),
+                "the non-trivial ramp has a positive jerk cost");
+        }
+
+        [Test]
+        public void NormalizedJerk_ThreeSamples_TypedUnavailable_Negative()
+        {
+            // r7 (review hour0715 THREE-SAMPLE negative): a three-sample
+            // trial yields NO jerk estimate (the third finite difference
+            // needs n >= 4); it must be typed UNAVAILABLE (NaN), never a
+            // fake perfect 0 (the old code returned 0 for n < 4 while
+            // MinimumSamples still allowed a 3-sample window to score).
+            var three = new System.Collections.Generic.List<
+                FingerTrajectoryQualityLab.Sample>();
+            foreach (var a in new[] { 0f, 15f, 30f })
+                three.Add(new FingerTrajectoryQualityLab.Sample
+                    { TimeSeconds = three.Count * 0.5, AngleDeg = a });
+            Assert.That(FingerTrajectoryQualityLab.ComputeNormalizedJerk(
+                three, 1f), Is.NaN,
+                "a three-sample window is typed smoothness-unavailable");
+
+            // the four-sample minimum DOES estimate (n-3 = 1)
+            var four = new System.Collections.Generic.List<
+                FingerTrajectoryQualityLab.Sample>();
+            foreach (var a in new[] { 0f, 10f, 20f, 30f })
+                four.Add(new FingerTrajectoryQualityLab.Sample
+                    { TimeSeconds = four.Count * 1.0 / 3, AngleDeg = a });
+            Assert.That(FingerTrajectoryQualityLab.ComputeNormalizedJerk(
+                four, 1f), Is.Not.NaN,
+                "a four-sample window yields a jerk estimate");
+
+            // near-zero displacement is typed unavailable too
+            var flat = new System.Collections.Generic.List<
+                FingerTrajectoryQualityLab.Sample>();
+            foreach (var a in new[] { 5f, 5.0001f, 5f, 5.0001f, 5f })
+                flat.Add(new FingerTrajectoryQualityLab.Sample
+                    { TimeSeconds = flat.Count * 0.25, AngleDeg = a });
+            Assert.That(FingerTrajectoryQualityLab.ComputeNormalizedJerk(
+                flat, 1f), Is.NaN,
+                "a near-zero-displacement window is typed unavailable");
+        }
+
         // ---- r2 (review): the saved scene must be OPERABLE through its
         // own runtime input path, with a live on-screen status ---------
 
