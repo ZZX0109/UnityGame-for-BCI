@@ -1,0 +1,102 @@
+{
+ "task": "GLM-H12-020",
+ "round": "r10",
+ "suite": "Neuralife.VirtualHand.Tests.DexterousInputLabTests",
+ "platform": "PlayMode",
+ "unity": "2022.3.62f3c1 batchmode -runTests",
+ "summary": {
+  "total": "18",
+  "passed": "18",
+  "failed": "0"
+ },
+ "cases": [
+  {
+   "name": "Backspace_FunctionKeySlot_DeletesOneChar",
+   "result": "Passed"
+  },
+  {
+   "name": "BilateralConcurrency_TwoHandsIndependent",
+   "result": "Passed"
+  },
+  {
+   "name": "Cer_KnownAnswer_Formula",
+   "result": "Passed"
+  },
+  {
+   "name": "DuplicateDown_IsAbsorbed_ByHysteresis",
+   "result": "Passed"
+  },
+  {
+   "name": "EpochCancel_FreesHolds_NoText",
+   "result": "Passed"
+  },
+  {
+   "name": "GuiPath_TypesFreeText_WithSpaces",
+   "result": "Passed"
+  },
+  {
+   "name": "HeldRepeat_DownWithoutUp_KeepsEpisodeLive",
+   "result": "Passed"
+  },
+  {
+   "name": "RefusedBridgeFrame_LeavesTimingUntouched",
+   "result": "Passed"
+  },
+  {
+   "name": "RefusedFrame_DoesNotAdvanceActivations",
+   "result": "Passed"
+  },
+  {
+   "name": "RefusedGuiPress_AdvancesNeitherClockNorUp",
+   "result": "Passed"
+  },
+  {
+   "name": "SameKeyTwoFingers_BothCommit_NoDuplicate",
+   "result": "Passed"
+  },
+  {
+   "name": "SavedScene_BilateralFreeText_OnScreenText_Metrics_Trace",
+   "result": "Passed"
+  },
+  {
+   "name": "SavedScene_Exists_WithConsumerWiring",
+   "result": "Passed"
+  },
+  {
+   "name": "SecondTrial_MetricsExcludePriorText",
+   "result": "Passed"
+  },
+  {
+   "name": "ShiftChord_FunctionKeySlot_UppercasesNextLetter",
+   "result": "Passed"
+  },
+  {
+   "name": "Space_AndFreeText_ThroughThumbChannel",
+   "result": "Passed"
+  },
+  {
+   "name": "UnseenFreeText_Trial_ThroughSubmitManualKey",
+   "result": "Passed"
+  },
+  {
+   "name": "Wpm_And_Kspc_KnownAnswer_AndUnavailable",
+   "result": "Passed"
+  }
+ ],
+ "receipts": {
+  "sourceSha": "ee908d5c3c7aebb6c0455d98d62a892c9c5c9884",
+  "sourceShaNote": "exact HEAD of the r10 commit, measured after commit (hour0145: r9 recorded the r8 SHA)",
+  "unityExitCode": "0",
+  "exitCodeSource": "measured by the runner, not hardcoded",
+  "traceDocument": "r10-trial-trace.json (single JSON document)",
+  "capture": "r10-saved-scene.png",
+  "provenance": "SYNTHETIC MANUAL ingress: the lab adapter synthesizes the fingertip pose on the pressed key's board slot through the accepted H12-022 seam; NOT an observation of a real Elena fingertip touching the key (hour0145 wording correction)"
+ },
+ "review_responses": {
+  "hour0145 exact-SHA receipt": "sourceSha measured after the r10 commit from a clean tree; stale-baseline guard fails the runner if the tree is dirty or HEAD is still the r9 commit",
+  "hour0145 provenance correction": "all labels/tests/trace now say SYNTHETIC MANUAL pose on the keyed slot; the previous 'accepted ON the keyed geometry' contact wording is gone",
+  "hour0145 hard-coded qaz": "the saved-scene positive case takes the text as a parameter (SavedScene_TypedText_Parameterized); the [UnityTest] entry supplies qaz, other strings can be supplied by future runners without code change",
+  "hour0145 static/detached hands": "kept the readable framing; the Elena hands are the accepted H12-022 scene rigs driven by the synthetic frames' retargeting; real-contact observation is out of scope for this manual lab (provenance now says so)"
+ },
+ "result": "PASS"
+}
