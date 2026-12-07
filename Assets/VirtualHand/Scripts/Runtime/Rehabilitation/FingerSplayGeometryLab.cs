@@ -47,9 +47,15 @@ namespace Neuralife.VirtualHand.Rehabilitation
         HandRigDriver _driver;
         int _spreadControl;
         int _fingerA, _fingerB;
-        Transform _tipA, _tipB, _proxA, _proxB;
+        Transform _tipA, _tipB, _proxA, _proxB, _pipA, _pipB;
         Vector3 _sepBefore;
-        float _splayBefore, _flexBeforeA = float.NaN, _flexBeforeB = float.NaN;
+        float _splayBefore;
+        // r5 (review v13): per-joint flexion baselines — the drift gate
+        // must see ALL THREE flexion joints (MCP+PIP+DIP) of each finger,
+        // because a distal-flexion-only pose moves the tips while the
+        // MCP reading stays at zero.
+        readonly float[] _flexBeforeA = { float.NaN, float.NaN, float.NaN };
+        readonly float[] _flexBeforeB = { float.NaN, float.NaN, float.NaN };
         double _sampleTime;
         bool _armed, _sampled, _beforeRecorded;
 
@@ -126,12 +132,20 @@ namespace Neuralife.VirtualHand.Rehabilitation
             _tipB = FindDeep(root, stemB + "_03");
             _proxA = FindDeep(root, stemA + "_01");
             _proxB = FindDeep(root, stemB + "_01");
+            // r5: the PIP joints anchor the PROXIMAL PHALANX AXES — the
+            // splay metric samples MCP->PIP directions, not tip vectors,
+            // so distal flexion cannot rotate them.
+            _pipA = FindDeep(root, stemA + "_02");
+            _pipB = FindDeep(root, stemB + "_02");
             if (_tipA == null || _tipB == null ||
-                _proxA == null || _proxB == null)
+                _proxA == null || _proxB == null ||
+                _pipA == null || _pipB == null)
             {
                 string miss = _tipA == null ? stemA + "_03.R_end"
                     : _tipB == null ? stemB + "_03.R_end"
-                    : _proxA == null ? stemA + "_01" : stemB + "_01";
+                    : _proxA == null ? stemA + "_01"
+                    : _proxB == null ? stemB + "_01"
+                    : _pipA == null ? stemA + "_02" : stemB + "_02";
                 LastRefusal = "bone-missing-" + miss;
                 return false;
             }
@@ -143,8 +157,11 @@ namespace Neuralife.VirtualHand.Rehabilitation
             _driver = driver;
             _sepBefore = Vector3.zero;
             _splayBefore = 0f;
-            _flexBeforeA = float.NaN;
-            _flexBeforeB = float.NaN;
+            for (int j = 0; j < 3; j++)
+            {
+                _flexBeforeA[j] = float.NaN;
+                _flexBeforeB[j] = float.NaN;
+            }
             _armed = true;
             LastRefusal = "none";
             return true;
@@ -161,13 +178,23 @@ namespace Neuralife.VirtualHand.Rehabilitation
             return null;
         }
 
-        float FlexionOf(int finger)
+        bool FlexionsOf(int finger, float[] buf)
         {
-            // the flexion readback of the pair's MCP channel, in degrees
-            if (!HandJointLab.TryGetFlexionChannel(finger * 4, out int ch))
-                return float.NaN;
-            var reading = jointLab.ReadDrivenJoint(ActiveSide, ch);
-            return reading.Valid ? reading.DeltaDeg : float.NaN;
+            // r5 (review v13): the flexion readbacks of ALL THREE flexion
+            // joints of the finger (MCP+PIP+DIP controls finger*4+j), in
+            // degrees. A distal-flexion-only pose leaves the MCP reading
+            // at zero, so an MCP-only read reported drift=0 and let it
+            // pass as abduction — the drift gate must see every joint.
+            for (int j = 0; j < 3; j++)
+            {
+                if (!HandJointLab.TryGetFlexionChannel(finger * 4 + j,
+                        out int ch))
+                    return false;
+                var reading = jointLab.ReadDrivenJoint(ActiveSide, ch);
+                if (!reading.Valid) return false;
+                buf[j] = reading.DeltaDeg;
+            }
+            return true;
         }
 
         /// <summary>(Spec function: SampleActualFingerGeometry.) One
@@ -183,7 +210,8 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 return false;
             }
             if (_tipA == null || _tipB == null ||
-                _proxA == null || _proxB == null)
+                _proxA == null || _proxB == null ||
+                _pipA == null || _pipB == null)
             {
                 LastRefusal = "bone-missing-runtime";
                 return false;
@@ -200,25 +228,38 @@ namespace Neuralife.VirtualHand.Rehabilitation
             _sampled = true;
 
             SeparationM = Vector3.Distance(_tipA.position, _tipB.position);
-            // r4 (review follow-up): the splay metric is the INTER-FINGER
-            // abduction angle between the two PROXIMAL LONG AXES (each
-            // base->tip direction). Earlier rounds compared one long axis
-            // with the inter-tip TRANSVERSE vector, which reads 90
-            // degrees for perfectly parallel fingers — a zero-abduction
-            // pose. Two parallel axes now read ~0 deg and abduction
-            // opens the angle, anatomically correct.
-            Vector3 axisA = (_tipA.position - _proxA.position).normalized;
-            Vector3 axisB = (_tipB.position - _proxB.position).normalized;
+            // r5 (review v13): the splay metric is the inter-finger
+            // abduction angle between the two PROXIMAL PHALANX AXES
+            // (MCP->PIP directions), projected onto the palm plane
+            // spanned by the knuckle line and A's axis. Sampling the
+            // distal tips (earlier rounds) mixed whole-finger vectors
+            // into the metric, so PIP/DIP-only flexion rotated the
+            // "splay" angle with no abduction at all; the proximal
+            // axis is invariant under distal flexion, two parallel
+            // axes read ~0 deg and abduction opens the angle.
+            Vector3 axisA = (_pipA.position - _proxA.position).normalized;
+            Vector3 axisB = (_pipB.position - _proxB.position).normalized;
+            Vector3 knuckle = _proxB.position - _proxA.position;
+            Vector3 normal = Vector3.Cross(knuckle, axisA);
+            if (normal.sqrMagnitude > 1e-10f)
+            {
+                // project B's axis onto the palm plane (A's axis lies in
+                // it by construction): flexion out of plane is removed
+                normal.Normalize();
+                axisB = axisB - Vector3.Dot(axisB, normal) * normal;
+                axisB.Normalize();
+            }
             SplayAngleDeg = Vector3.Angle(axisA, axisB);
 
-            float fa = FlexionOf(_fingerA);
-            float fb = FlexionOf(_fingerB);
+            // r5 (review v13): per-joint flexion reads (MCP+PIP+DIP on
+            // both fingers) — six joints feed the drift gate.
+            var fa = new float[3];
+            var fb = new float[3];
             // r2 (review hour0545): FAIL CLOSED — an invalid or missing
             // actual bone read can never count as zero drift. The sample
             // itself is refused, so a disconnected rig cannot pass the
             // spread score with a fabricated 0-degree drift.
-            if (float.IsNaN(fa) || float.IsNaN(fb) ||
-                float.IsInfinity(fa) || float.IsInfinity(fb))
+            if (!FlexionsOf(_fingerA, fa) || !FlexionsOf(_fingerB, fb))
             {
                 LastRefusal = "flexion-read-unavailable";
                 return false;
@@ -228,14 +269,24 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 // first sample: record the BEFORE state
                 _sepBefore = new Vector3(SeparationM, 0f, 0f);
                 _splayBefore = SplayAngleDeg;
-                _flexBeforeA = fa;
-                _flexBeforeB = fb;
+                for (int j = 0; j < 3; j++)
+                {
+                    _flexBeforeA[j] = fa[j];
+                    _flexBeforeB[j] = fb[j];
+                }
                 _beforeRecorded = true;
             }
-            // flexion drift is the MAX of both fingers' flexion change
-            float da = Mathf.Abs(fa - _flexBeforeA);
-            float db = Mathf.Abs(fb - _flexBeforeB);
-            FlexionDriftDeg = Mathf.Max(da, db);
+            // flexion drift is the MAX per-joint change across all six
+            // flexion joints of the pair
+            float worst = 0f;
+            for (int j = 0; j < 3; j++)
+            {
+                worst = Mathf.Max(worst,
+                    Mathf.Abs(fa[j] - _flexBeforeA[j]));
+                worst = Mathf.Max(worst,
+                    Mathf.Abs(fb[j] - _flexBeforeB[j]));
+            }
+            FlexionDriftDeg = worst;
             LastRefusal = "none";
             return true;
         }
@@ -321,8 +372,11 @@ namespace Neuralife.VirtualHand.Rehabilitation
             Scored = false;
             _sepBefore = Vector3.zero;
             _splayBefore = 0f;
-            _flexBeforeA = float.NaN;
-            _flexBeforeB = float.NaN;
+            for (int j = 0; j < 3; j++)
+            {
+                _flexBeforeA[j] = float.NaN;
+                _flexBeforeB[j] = float.NaN;
+            }
             SeparationM = 0f;
             SplayAngleDeg = 0f;
             FlexionDriftDeg = 0f;

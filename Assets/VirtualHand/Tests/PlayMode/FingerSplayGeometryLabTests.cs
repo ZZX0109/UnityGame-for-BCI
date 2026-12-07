@@ -213,6 +213,60 @@ namespace Neuralife.VirtualHand.Tests
         }
 
         [UnityTest]
+        public IEnumerator DistalFlexionOnly_NeverMasksAsSplay()
+        {
+            // r5 (review v13 counterexample): a PIP/DIP-only flexed pose
+            // moves the tips while the MCP read stays at zero — the r4
+            // code sampled whole-finger tip vectors for the splay angle
+            // and read only the MCP channel for drift, so such a pose
+            // could change the "splay" angle and tip separation yet
+            // report drift=0 and pass. Now: (a) the splay metric uses
+            // the MCP->PIP proximal axes, invariant under distal
+            // flexion; (b) the drift gate sees all three flexion joints
+            // of each finger.
+            yield return LoadScene();
+            Assert.IsTrue(_lab.SelectSideAndSpreadPair(HandSide.Right, 11));
+            yield return null;
+            Assert.IsTrue(_lab.SampleActualFingerGeometry());
+            float splayBefore = _lab.SplayAngleDeg;
+
+            // flex ONLY the PIP+DIP joints of middle (controls 9,10) and
+            // ring (controls 13,14) — MCPs 8/12 stay at zero
+            var ctr = new float[20];
+            ctr[9] = 1f;   // middle PIP
+            ctr[10] = 1f;  // middle DIP
+            ctr[13] = 1f;  // ring PIP
+            ctr[14] = 1f;  // ring DIP
+            _rightDriver.SetControls(ctr);
+            for (int i = 0; i < 6; i++) yield return null;
+            Assert.IsTrue(_lab.SampleActualFingerGeometry(),
+                "the distal-flexion sample reads fine");
+
+            // the proximal-axis splay angle is essentially unmoved —
+            // distal flexion must not rotate the inter-finger metric
+            float splayDelta = Mathf.Abs(_lab.SplayAngleDeg - splayBefore);
+            Assert.That(splayDelta, Is.LessThan(2f),
+                "PIP/DIP-only flexion leaves the proximal-axis splay " +
+                "angle unchanged (delta " +
+                splayDelta.ToString("0.##") + " deg)");
+
+            // the drift gate now SEES the distal joints: whatever the
+            // separation did, the pose must never score as abduction
+            bool result = _lab.EvaluateAbduction();
+            Assert.IsFalse(result,
+                "distal-flexion-only motion can never score as splay " +
+                "(drift " + _lab.FlexionDriftDeg.ToString("0.#") + " deg)");
+            Assert.That(_lab.LastRefusal, Does.StartWith("flexion-drift")
+                .Or.StartsWith("no-splay-response"),
+                "the refusal is the drift gate or the no-response gate, " +
+                "got: " + _lab.LastRefusal);
+            Assert.That(_lab.FlexionDriftDeg, Is.GreaterThan(5f),
+                "the six-joint drift gate caught the distal flexion " +
+                "(the MCP-only read reported 0 here before the fix)");
+            Assert.IsFalse(_lab.Scored);
+        }
+
+        [UnityTest]
         public IEnumerator OperatorPath_FullCycle_SceneCaptureAndTrace()
         {
             // r2 (review hour0545): the saved scene is operable through
@@ -273,9 +327,9 @@ namespace Neuralife.VirtualHand.Tests
                 "evidence", "GLM-H17-132");
             System.IO.Directory.CreateDirectory(dir);
             System.IO.File.WriteAllBytes(System.IO.Path.Combine(dir,
-                "r4-scene.png"), tex.EncodeToPNG());
+                "r5-scene.png"), tex.EncodeToPNG());
             System.IO.File.WriteAllText(System.IO.Path.Combine(dir,
-                "r4-trace.json"), _lab.ExportTrace());
+                "r5-trace.json"), _lab.ExportTrace());
 
             // r4: a BLANK capture must never pass — a uniform frame
             // (e.g. a graphics-less run) satisfies any single-channel

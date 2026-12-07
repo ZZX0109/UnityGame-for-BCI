@@ -1,0 +1,46 @@
+{
+  "task": "GLM-H17-132",
+  "round": "r5",
+  "suite": "FingerSplayGeometryLabTests (PlayMode)",
+  "total": 7,
+  "passed": 7,
+  "failed": 0,
+  "cases": [
+    {
+      "name": "DistalFlexionOnly_NeverMasksAsSplay",
+      "result": "Passed",
+      "duration": 0.317561
+    },
+    {
+      "name": "FlexionOnly_NeverPasses",
+      "result": "Passed",
+      "duration": 0.144091
+    },
+    {
+      "name": "InvalidBoneRead_FailsClosed_NeverZeroDrift",
+      "result": "Passed",
+      "duration": 0.145576
+    },
+    {
+      "name": "InvalidInputs_RefuseWithTypedReasons",
+      "result": "Passed",
+      "duration": 0.145506
+    },
+    {
+      "name": "LeftRight_BothSides_WorkWithOwnRig",
+      "result": "Passed",
+      "duration": 0.148835
+    },
+    {
+      "name": "OperatorPath_FullCycle_SceneCaptureAndTrace",
+      "result": "Passed",
+      "duration": 0.195174
+    },
+    {
+      "name": "UnseenPair_SpreadCommand_ShowsActualSplay",
+      "result": "Passed",
+      "duration": 0.149663
+    }
+  ],
+  "note": "generated from the actual NUnit XML test run; review-v13 counterexample closed: splay metric = palm-plane-projected MCP->PIP proximal phalanx axes (invariant under distal flexion), drift gate = all six MCP+PIP+DIP joints of the pair; DistalFlexionOnly_NeverMasksAsSplay added as the regression negative"
+}
