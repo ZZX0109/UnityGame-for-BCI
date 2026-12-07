@@ -1,0 +1,72 @@
+{
+ "task": "GLM-H17-133",
+ "round": "r7",
+ "suite": "Neuralife.VirtualHand.Tests.FingerTrajectoryQualityLabTests",
+ "platform": "PlayMode",
+ "unity": "2022.3.62f3c1 batchmode -runTests",
+ "summary": {
+  "total": "11",
+  "passed": "11",
+  "failed": "0"
+ },
+ "cases": [
+  {
+   "name": "BothSides_UnseenChannels_ScoreIndependently",
+   "result": "Passed"
+  },
+  {
+   "name": "BurstSampling_Refused_AndSmoothnessBounded",
+   "result": "Passed"
+  },
+  {
+   "name": "JerkyOvershoot_Detected_EvenThoughEndpointReached",
+   "result": "Passed"
+  },
+  {
+   "name": "NonMonotonicAndInvalid_RefuseHonestly",
+   "result": "Passed"
+  },
+  {
+   "name": "NormalizedJerk_ScaleInvariant_AmplitudeNegative",
+   "result": "Passed"
+  },
+  {
+   "name": "NormalizedJerk_ThreeSamples_TypedUnavailable_Negative",
+   "result": "Passed"
+  },
+  {
+   "name": "OperatorRamp_AndLiveStatus_WorkInScene",
+   "result": "Passed"
+  },
+  {
+   "name": "ReversalTolerance_AbsorbsNoise",
+   "result": "Passed"
+  },
+  {
+   "name": "SmoothFlexion_Scores_WithHonestMetrics",
+   "result": "Passed"
+  },
+  {
+   "name": "StationaryBone_AndCommandEcho_NeverScore",
+   "result": "Passed"
+  },
+  {
+   "name": "SubFrameWindow_RefusesWithTypedMinimumDuration",
+   "result": "Passed"
+  }
+ ],
+ "receipts": {
+  "codeSha": "9e10007fb93b0727b88bb717b40adf5a522df349",
+  "codeShaNote": "the r7 code+evidence commit, measured from a clean tree BEFORE this receipts file exists",
+  "evidenceHeadSha": "final-HEAD-after-receipts-commit (documented in the receipt commit message; a file cannot contain its own committing SHA)",
+  "unityExitCode": "0",
+  "exitCodeSource": "measured by the runner, not hardcoded",
+  "capture": "r3-scene.png (regenerated under the new convention: board shows smoothness=16049.450 for the clean rig ramp, identical to the evaluate-time proxy)"
+ },
+ "review_responses": {
+  "hour0715 point 1 (units 1/deg, not dimensionless; a 2x angle-scaled copy halves the score)": "the convention is now EXPLICIT: RMS(jerk) * T^3 / |displacement|, units 1/deg — numerator and displacement both scale linearly with amplitude, so the score is scale-invariant; the new NormalizedJerk_ScaleInvariant_AmplitudeNegative test proves a 2x angle-scaled copy scores EQUAL within 0.01 (s1 == s2)",
+  "hour0715 point 2 (MinimumSamples 3 vs ComputeNormalizedJerk returning 0 for n<4: a three-sample trial scores perfect smoothness)": "ComputeNormalizedJerk now returns typed NaN for n<4 AND for near-zero displacement, and EvaluateTrajectory maps NaN to the typed refusal smoothness-unavailable-insufficient-effective-samples — a three-sample window can no longer score; the new NormalizedJerk_ThreeSamples_TypedUnavailable_Negative test pins NaN@3-samples, a real estimate @4-samples, and NaN for near-zero displacement",
+  "hour0715 point 3 (keep physical cadence/duration evidence)": "the r6 sampler cadence gate, physical window floor and typed window-too-short refusal are untouched; the bound is recalibrated to 100000 for the new first-power-displacement convention (measured clean ramp 16049; the old 1000 was for the displacement-squared form), and the trace field is renamed normalizedJerkPerDeg to state its units"
+ },
+ "result": "PASS"
+}
