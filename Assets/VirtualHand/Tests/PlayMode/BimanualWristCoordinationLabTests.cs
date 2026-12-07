@@ -321,10 +321,12 @@ namespace Neuralife.VirtualHand.Tests
             System.IO.File.WriteAllBytes(path, tex.EncodeToPNG());
             System.IO.File.WriteAllText(
                 System.IO.Path.ChangeExtension(path, ".txt"),
-                "HandSynergy bimanual wrist coordination lab (actual " +
-                "bone/observables read; MANUAL route; software " +
-                "simulation only)" + "\n" +
-                "capture: live scene through camera.Render -> RT\n");
+                "BimanualWristCoordinationLab (actual bone/observables " +
+                "read; MANUAL route; software simulation only)" + "\n" +
+                "capture: live scene, both Elena hands framed by computed " +
+                "bounds; camera.Render -> RT\n" +
+                "state: synchronous completion scored; full status line " +
+                "kept OUT of frame (no clipping)\n");
             UnityEngine.Object.Destroy(tex);
             UnityEngine.Object.Destroy(camGo);
         }

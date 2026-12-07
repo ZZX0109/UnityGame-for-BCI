@@ -1,2 +1,3 @@
-HandSynergy bimanual wrist coordination lab (actual bone/observables read; MANUAL route; software simulation only)
-capture: live scene through camera.Render -> RT
+BimanualWristCoordinationLab (actual bone/observables read; MANUAL route; software simulation only)
+capture: live scene, both Elena hands framed by computed bounds; camera.Render -> RT
+state: synchronous completion scored; full status line kept OUT of frame (no clipping)
