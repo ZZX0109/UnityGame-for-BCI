@@ -129,3 +129,4 @@ R19 文件的 `source_type=REPLAY`、`physics_source=UNITY_SIMULATION`，坐标�
 4. 多指 IK、Synergy、真实光学接入、腕部空间姿态、左右串扰、失追恢复指标和逐帧质量采集尚未完成。A3–A8 仍待实施。
 5. 新增的校准 20 通道写入合约及定向用例见 [A2-calibrated-pose-contract-followup-20261207.md](A2-calibrated-pose-contract-followup-20261207.md)，实现提交为 `6255291d034b0c804e7ef1400c652ca9c9d7f43a`。由于调度仍是 `SAFE_STOP`，该用例尚无执行结果或 XML。
 6. 独立模式现提供逐通道帧有效性，并在部分关节持续缺失时按已接受帧数渐退到中立姿态；实现提交为 `8f3b684a903e4a3da0dbd06d423195a2a6682c4d` 与 `9502b3e5b7fee17ee1793912fbd6d992a8b2e373`。详情和口径见 [A2-channel-validity-recovery-followup-20261207.md](A2-channel-validity-recovery-followup-20261207.md)。定向测试仍未运行，释放耗时尚未按真实设备时间戳校准。
+7. 独立候选现在可逐侧采集输入中立姿态，将屈曲归零并把展开/对掌中心化；参考按通道完整度、source 和 tracking-origin 生命周期管理。代码与未运行的定向用例见 [A2-neutral-pose-calibration-followup-20261207.md](A2-neutral-pose-calibration-followup-20261207.md)，实现提交为 `3b6f27867fe782049d3ad56da6ffd8068a9bfb6e`。这仍是软件候选，尚无 Unity XML 或实际 Elena 场景证据。
