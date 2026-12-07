@@ -465,6 +465,124 @@ namespace Neuralife.VirtualHand.PlayTests
 
         [UnityTest]
         [Category("CODEXH12005")]
+        public IEnumerator TwoHandsTypeDifferentLettersWithConcurrentSpatialContacts()
+        {
+            EditorSceneManager.LoadSceneInPlayMode(ScenePath,
+                new LoadSceneParameters(LoadSceneMode.Single));
+            yield return null;
+            yield return null;
+            yield return null;
+
+            HostContactBatchRouter router = Object.FindObjectOfType<HostContactBatchRouter>(true);
+            IntegratedDexterousInputLabDriver driver =
+                Object.FindObjectOfType<IntegratedDexterousInputLabDriver>(true);
+            Assert.That(driver, Is.Not.Null);
+            Assert.That(router, Is.Not.Null);
+            Assert.That(driver.SoftwareReplayContactAuthorized, Is.True,
+                driver.SoftwareReplayContactRefusal);
+
+            driver.SetMode(DexterousInputLabMode.Keyboard);
+            driver.SetView(false);
+            driver.referenceText = "al";
+            driver.BeginTrial();
+            for (int i = 0; i < 4 && !driver.TrialStarted; i++) yield return null;
+            Assert.That(driver.TrialStarted, Is.True);
+
+            KeyboardTargetDescriptor aDescriptor = router.keyboardTargetDescriptors
+                .Single(x => x.Label == "A");
+            KeyboardTargetDescriptor bDescriptor = router.keyboardTargetDescriptors
+                .Single(x => x.Label == "L");
+            GraspGeometryTarget aTarget = router.targets.Single(x => x != null &&
+                x.objectId == aDescriptor.ObjectId);
+            GraspGeometryTarget bTarget = router.targets.Single(x => x != null &&
+                x.objectId == bDescriptor.ObjectId);
+            Assert.That(aTarget.TryProject(aTarget.transform.position,
+                out GraspGeometryTarget.Projection aProjection), Is.True);
+            Assert.That(bTarget.TryProject(bTarget.transform.position,
+                out GraspGeometryTarget.Projection bProjection), Is.True);
+            Assert.That(aProjection.SignedDistanceM, Is.LessThanOrEqualTo(-0.005f));
+            Assert.That(bProjection.SignedDistanceM, Is.LessThanOrEqualTo(-0.005f));
+
+            InteractiveHandPoseController.HandControls left = driver.softwarePoseSource.left;
+            InteractiveHandPoseController.HandControls right = driver.softwarePoseSource.right;
+            Transform board = driver.softwarePoseSource.boardFrame;
+            ElenaSkinContactSampler leftSampler = router.handSamplers[(int)FingerContactHand.Left];
+            ElenaSkinContactSampler rightSampler = router.handSamplers[(int)FingerContactHand.Right];
+            SetFingerPoseAtTarget(left, board, aTarget, FingerContactHand.Left,
+                FingerContactFinger.Index, true);
+            SetFingerPoseAtTarget(right, board, bTarget, FingerContactHand.Right,
+                FingerContactFinger.Middle, true);
+            for (int i = 0; i < 4; i++) yield return null;
+
+            Vector3 aPoint = aTarget.transform.position;
+            Vector3 bPoint = bTarget.transform.position;
+            Vector3 aApproach = aPoint + aProjection.SurfaceNormalWorld * 0.04f;
+            Vector3 bApproach = bPoint + bProjection.SurfaceNormalWorld * 0.04f;
+            yield return MoveTwoFingerTipsToPoints(left, leftSampler,
+                FingerContactFinger.Index, aApproach,
+                right, rightSampler, FingerContactFinger.Middle, bApproach, board);
+
+            // Correct both real fingertip transforms together so rig smoothing
+            // cannot leave one target short of the frozen contact threshold.
+            yield return MoveTwoFingerTipsToPoints(left, leftSampler,
+                FingerContactFinger.Index, aPoint,
+                right, rightSampler, FingerContactFinger.Middle, bPoint, board);
+            for (int i = 0; i < 8; i++) yield return null;
+
+            FingertipTextEvent[] downs = router.keyboard.Trace
+                .Where(x => x.Kind == "Down" && x.Applied &&
+                    (x.Target == "A" || x.Target == "L"))
+                .ToArray();
+            Assert.That(downs.Length, Is.EqualTo(2),
+                "each hand must submit one independent spatial key-down");
+            Assert.That(downs.Select(x => x.Target), Is.EquivalentTo(new[] { "A", "L" }));
+            Assert.That(downs.Select(x => x.Tip), Is.EquivalentTo(new[]
+            {
+                new FingertipIdentity(FingertipIdentity.HandSide.Left,
+                    FingertipIdentity.Kind.Index),
+                new FingertipIdentity(FingertipIdentity.HandSide.Right,
+                    FingertipIdentity.Kind.Middle),
+            }));
+            Assert.That(downs.All(x => x.InputSource == "replay" &&
+                x.PoseControlSource == "software_replay_slider_control" && !x.IsMeasured &&
+                !x.AssistanceActive && x.HasFrameContext && x.Epoch > 0 && x.Revision > 0),
+                Is.True, "each accepted letter must retain software provenance and frame identity");
+            Assert.That(System.Math.Abs(downs[0].Timestamp - downs[1].Timestamp),
+                Is.LessThanOrEqualTo(0.12d), "the two contacts must overlap in time");
+            Assert.That(router.keyboard.Text.OrderBy(x => x),
+                Is.EquivalentTo(new[] { 'a', 'l' }));
+            Assert.That(router.ActiveObjectByActor.Values,
+                Is.EquivalentTo(new[] { aTarget.objectId, bTarget.objectId }));
+
+            SaveCameraEvidence(driver.externalCamera,
+                "r23-keyboard-bilateral-concurrent-contact.png");
+
+            for (int step = 1; step <= 4; step++)
+            {
+                left.wristLocalPosition += board.InverseTransformVector(
+                    (aApproach - aPoint) * 0.25f);
+                right.wristLocalPosition += board.InverseTransformVector(
+                    (bApproach - bPoint) * 0.25f);
+                yield return null;
+            }
+            for (int i = 0; i < 8; i++) yield return null;
+            Assert.That(router.ActiveObjectByActor, Is.Empty,
+                "both concurrent contacts must release without leaving a held key");
+            Assert.That(router.keyboard.Trace.Count(x => x.Kind == "Up" &&
+                (x.Target == "A" || x.Target == "L")), Is.EqualTo(2));
+
+            driver.EndTrial();
+            string exportedPath = driver.ExportNow();
+            Assert.That(File.Exists(exportedPath), Is.True);
+            string exported = File.ReadAllText(exportedPath);
+            Assert.That(exported, Does.Contain("\"max_concurrent_episodes\":2"));
+            Assert.That(exported, Does.Not.Contain("\"concurrent_input_frames\":0"));
+            Assert.That(exported, Does.Contain("\"measured_device_input\":false"));
+            CopyEvidenceFile(exportedPath, "r23-keyboard-concurrent-input.json");
+        }
+
+        [UnityTest]
+        [Category("CODEXH12005")]
         public IEnumerator SpatialFunctionKeysAppendDeleteRepeatAndConfirm()
         {
             EditorSceneManager.LoadSceneInPlayMode(ScenePath,

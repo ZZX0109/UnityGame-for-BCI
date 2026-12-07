@@ -30,6 +30,8 @@ namespace Neuralife.VirtualHand.Editor
         private const int NeutralObjectId = 2999;
         private const float BoardHeight = 0.79f;
         private const float KeyboardKeyHeight = 0.010f;
+        private const float ContactTargetHeight = 0.012f;
+        private const float PianoVisualCenterOffset = 0.001f;
         private const float BoardThickness = 0.018f;
 
         [MenuItem("Neuralife/Experiments/Build Dexterous Input Lab")]
@@ -110,7 +112,7 @@ namespace Neuralife.VirtualHand.Editor
                 int id = FirstKeyboardObjectId + letter - 'A';
                 GraspGeometryTarget target = CreateTarget(targetRoot.transform,
                     "Keyboard_" + letter, id, "keyboard-letter-" + letter,
-                    new Vector3(0.017f, KeyboardKeyHeight, 0.017f),
+                    new Vector3(0.017f, ContactTargetHeight, 0.017f),
                     new Vector3(center.x, -KeyboardKeyHeight * 0.5f, center.y),
                     new Color(0.78f, 0.82f, 0.86f), letter.ToString(),
                     out Renderer hitRenderer);
@@ -135,19 +137,19 @@ namespace Neuralife.VirtualHand.Editor
             AddFunctionTarget(targetRoot.transform, targets, descriptors, keyboardVisualFeedback,
                 SpaceObjectId, "Space", KeyboardTargetKind.Space, FunctionKey.Space,
                 new Vector3(0.113f, -KeyboardKeyHeight * 0.5f, 0.080f),
-                new Vector3(0.105f, KeyboardKeyHeight, 0.018f));
+                new Vector3(0.105f, ContactTargetHeight, 0.018f));
             AddFunctionTarget(targetRoot.transform, targets, descriptors, keyboardVisualFeedback,
                 BackspaceObjectId, "Backspace", KeyboardTargetKind.Function, FunctionKey.Backspace,
                 new Vector3(0.251f, -KeyboardKeyHeight * 0.5f, 0.003f),
-                new Vector3(0.044f, KeyboardKeyHeight, 0.018f));
+                new Vector3(0.044f, ContactTargetHeight, 0.018f));
             AddFunctionTarget(targetRoot.transform, targets, descriptors, keyboardVisualFeedback,
                 EnterObjectId, "Enter", KeyboardTargetKind.Function, FunctionKey.Enter,
                 new Vector3(0.251f, -KeyboardKeyHeight * 0.5f, 0.027f),
-                new Vector3(0.044f, KeyboardKeyHeight, 0.018f));
+                new Vector3(0.044f, ContactTargetHeight, 0.018f));
             AddFunctionTarget(targetRoot.transform, targets, descriptors, keyboardVisualFeedback,
                 ShiftObjectId, "Shift", KeyboardTargetKind.Function, FunctionKey.Shift,
                 new Vector3(-0.055f, -KeyboardKeyHeight * 0.5f, 0.080f),
-                new Vector3(0.047f, KeyboardKeyHeight, 0.018f));
+                new Vector3(0.047f, ContactTargetHeight, 0.018f));
 
             var pianoRoot = new GameObject("PianoAnalyticContactTargets");
             pianoRoot.transform.SetParent(root.transform, false);
@@ -168,9 +170,9 @@ namespace Neuralife.VirtualHand.Editor
                     : new Color(0.84f, 0.86f, 0.88f);
                 targets.Add(CreateTarget(pianoRoot.transform, "Key_" + entry.Value + "_" + entry.Key,
                     entry.Key, "piano-key-" + entry.Value,
-                    new Vector3(width, KeyboardKeyHeight, depth),
-                    new Vector3(x, -KeyboardKeyHeight * 0.5f, z), color,
-                    entry.Value, out _));
+                    new Vector3(width, ContactTargetHeight, depth),
+                    new Vector3(x, -ContactTargetHeight * 0.5f, z), color,
+                    entry.Value, out _, PianoVisualCenterOffset));
             }
             AddPianoHeader(pianoRoot.transform);
 
@@ -288,7 +290,7 @@ namespace Neuralife.VirtualHand.Editor
 
         private static GraspGeometryTarget CreateTarget(Transform parent, string objectName,
             int objectId, string targetId, Vector3 dimensions, Vector3 localPosition,
-            Color color, string label, out Renderer visualRenderer)
+            Color color, string label, out Renderer visualRenderer, float visualOffsetY = 0f)
         {
             var root = new GameObject(objectName);
             root.transform.SetParent(parent, false);
@@ -305,9 +307,9 @@ namespace Neuralife.VirtualHand.Editor
             visual.name = "Visual";
             UnityEngine.Object.DestroyImmediate(visual.GetComponent<Collider>());
             visual.transform.SetParent(root.transform, false);
-            visual.transform.localPosition = Vector3.zero;
+            visual.transform.localPosition = new Vector3(0f, visualOffsetY, 0f);
             visual.transform.localRotation = Quaternion.identity;
-            visual.transform.localScale = dimensions;
+            visual.transform.localScale = new Vector3(dimensions.x, KeyboardKeyHeight, dimensions.z);
             visualRenderer = visual.GetComponent<Renderer>();
             visualRenderer.sharedMaterial = MakeMaterial("Material_" + targetId, color);
             if (!string.IsNullOrEmpty(label)) AddSurfaceLabel(visual.transform, dimensions, label, color);
