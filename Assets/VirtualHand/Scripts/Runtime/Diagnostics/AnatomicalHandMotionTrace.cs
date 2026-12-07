@@ -92,6 +92,9 @@ namespace Neuralife.VirtualHand.Diagnostics
             public float[] wristPositionM;
             public float[] wristRotationXyzw;
             public float[] composedControls20;
+            public string sourceLane;
+            public bool sourceLaneControls20Available;
+            public float[] sourceLaneControls20;
             public float[] appliedControls20;
             public float[] controlErrorByChannel20;
             public bool controlErrorValid;
@@ -258,6 +261,8 @@ namespace Neuralife.VirtualHand.Diagnostics
                 jsonPath = path;
                 _motionTraceLastPath = path;
                 _motionTraceLastSha256 = sha256;
+                _motionTraceReplayPath = path;
+                _motionTraceReplayExpectedSha256 = sha256;
                 _motionTraceStatus = "Saved " + path + " (SHA256 " + sha256 + ")";
                 error = string.Empty;
                 return true;
@@ -335,6 +340,9 @@ namespace Neuralife.VirtualHand.Diagnostics
                 wristRotationXyzw = snapshotAvailable && snapshot.HasWrist
                     ? TraceQuaternion(snapshot.WristRotationXyzw) : Array.Empty<float>(),
                 composedControls20 = composed,
+                sourceLane = string.Empty,
+                sourceLaneControls20Available = false,
+                sourceLaneControls20 = Array.Empty<float>(),
                 appliedControls20 = applied,
                 controlErrorByChannel20 = new float[MotionTraceChannelCount],
                 targetBoneRotationDeltaRmsDeg = 0f,
@@ -355,6 +363,7 @@ namespace Neuralife.VirtualHand.Diagnostics
                 composed, applied, sample.controlErrorByChannel20,
                 out sample.controlErrorRmsNormalized,
                 out sample.controlErrorDenominator);
+            CaptureAuthorizedSourceLaneControls(sample, snapshot, routed);
 
             bool sameSourceEpoch = routed && _motionTracePreviousRouteValid[sideIndex] &&
                 snapshot.Epoch == _motionTracePreviousEpoch[sideIndex] &&
@@ -460,6 +469,25 @@ namespace Neuralife.VirtualHand.Diagnostics
                 ? (float)Math.Sqrt(nonTargetSquares / nonTargetCount) : 0f;
         }
 
+        static void CaptureAuthorizedSourceLaneControls(MotionTraceSideFrame sample,
+            AuthorizedHandInputSnapshot snapshot, bool routed)
+        {
+            if (!routed || snapshot.Lanes == null)
+                return;
+            for (int i = 0; i < snapshot.Lanes.Length; i++)
+            {
+                var lane = snapshot.Lanes[i];
+                if (!lane.Active || !lane.Routed || lane.Source != snapshot.Source ||
+                    !string.Equals(lane.SourceId, snapshot.SourceId, StringComparison.Ordinal) ||
+                    !HasTraceControlFrame(lane.Controls20))
+                    continue;
+                sample.sourceLane = lane.Source.ToString();
+                sample.sourceLaneControls20 = TraceClone(lane.Controls20);
+                sample.sourceLaneControls20Available = true;
+                return;
+            }
+        }
+
         MotionTraceBundle BuildMotionTraceBundle()
         {
             var metadata = new MotionTraceSideMetadata[2];
@@ -520,6 +548,7 @@ namespace Neuralife.VirtualHand.Diagnostics
                 metricDefinitions = new[]
                 {
                     "controlErrorRmsNormalized: RMS(composedControls20 - appliedControls20) on an authorized routed frame; denominator = finite paired channels, maximum 20; Router-to-Driver boundary.",
+                    "sourceLaneControls20: 20 controls submitted on the selected authorized source lane when exposed; this is the preferred Replay payload. Legacy or unauthorised-provider frames may omit it.",
                     "controlJitterRmsNormalizedPerSecond: RMS(frame-to-frame applied control difference / observed frame delta seconds); denominator = finite paired channel differences, maximum 20; Driver output.",
                     "targetBoneRotationDeltaRmsDeg: RMS geodesic local rotation change from trace-start baseline for bones bound to the selected channel; denominator = bound bones; actual rig readback.",
                     "nonTargetBoneRotationDeltaRmsDeg: RMS geodesic local rotation change from trace-start baseline for bones not bound to the selected channel; denominator = unbound bones; actual rig readback.",
@@ -589,6 +618,7 @@ namespace Neuralife.VirtualHand.Diagnostics
                 GUILayout.Label(_motionTraceStatus, GUI.skin.box);
             if (!string.IsNullOrEmpty(_motionTraceLastPath))
                 GUILayout.Label("Last trace SHA256: " + _motionTraceLastSha256);
+            DrawMotionTraceReplayControls();
             GUILayout.EndVertical();
         }
 

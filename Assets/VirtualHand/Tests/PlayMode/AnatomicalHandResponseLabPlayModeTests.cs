@@ -381,6 +381,54 @@ namespace Neuralife.VirtualHand.PlayTests
             Assert.That(Vector3.Distance(rightWristAfter, rightWristBefore), Is.LessThan(0.001f));
             Assert.That(Quaternion.Angle(rightWristRotationAfter, rightWristRotationBefore), Is.LessThan(0.1f));
 
+            Assert.That(lab.TryBeginMotionTraceReplay(tracePath, new string('0', 64),
+                out string badReplayHashError), Is.False,
+                "a trace with a mismatched SHA256 must be refused before taking the input route");
+            Assert.That(badReplayHashError, Does.Contain("SHA256"));
+            Assert.That(HasRoutedManual(host, SeatedHandSide.Left) &&
+                        HasRoutedManual(host, SeatedHandSide.Right), Is.True,
+                "hash refusal must leave both accepted manual routes intact");
+            float[] traceStartLeft = motionTrace.frames[0].left.appliedControls20;
+            float[] traceStartRight = motionTrace.frames[0].right.appliedControls20;
+            Assert.That(lab.TrySetControlFrame(SeatedHandSide.Left, traceStartLeft), Is.True, lab.Status);
+            Assert.That(lab.TrySetControlFrame(SeatedHandSide.Right, traceStartRight), Is.True, lab.Status);
+            yield return WaitUntil(() => ControlsNear(leftDriver.LastControls, traceStartLeft, 0.03f) &&
+                                         ControlsNear(rightDriver.LastControls, traceStartRight, 0.03f) &&
+                                         HasRoutedManual(host, SeatedHandSide.Left) &&
+                                         HasRoutedManual(host, SeatedHandSide.Right), 8f);
+            Assert.That(ControlsNear(leftDriver.LastControls, traceStartLeft, 0.03f) &&
+                        ControlsNear(rightDriver.LastControls, traceStartRight, 0.03f), Is.True,
+                "replay begins only after both Elena rigs are restored to the trace's first applied controls");
+            Assert.That(lab.TryBeginMotionTrace("hashed-replay", SeatedHandSide.Left,
+                -1, out string replayTraceStartError), Is.True, replayTraceStartError);
+            Assert.That(lab.TryBeginMotionTraceReplay(tracePath, traceSha256,
+                out string replayStartError), Is.True, replayStartError);
+            yield return WaitUntil(() => !lab.IsMotionTraceReplayActive, 10f);
+            Assert.That(lab.IsMotionTraceReplayActive, Is.False, lab.MotionTraceReplayStatus);
+            Assert.That(lab.MotionTraceReplayStatus, Does.Contain("Replay completed"),
+                lab.MotionTraceReplayStatus);
+            yield return null;
+            Assert.That(lab.TryEndMotionTrace(out string replayTracePath,
+                out string replayTraceSha256, out string replayTraceEndError), Is.True,
+                replayTraceEndError);
+            var replayTrace = JsonUtility.FromJson<AnatomicalHandResponseLab.MotionTraceBundle>(
+                File.ReadAllText(replayTracePath));
+            var replayedFrames = replayTrace.frames.Where(frame =>
+                frame.left != null && frame.right != null && frame.left.routed && frame.right.routed &&
+                frame.left.source == AuthorizedHandInputSource.Replay.ToString() &&
+                frame.right.source == AuthorizedHandInputSource.Replay.ToString()).ToArray();
+            Assert.That(replayedFrames.Length, Is.GreaterThan(0),
+                "recorded replay samples must show both hands routed as REPLAY");
+            Assert.That(replayTraceSha256, Has.Length.EqualTo(64));
+            Assert.That(lastTraceFrame.left.sourceLaneControls20Available, Is.True);
+            Assert.That(replayedFrames[replayedFrames.Length - 1].left.sourceLaneControls20Available, Is.True);
+            Assert.That(ControlsNear(replayedFrames[replayedFrames.Length - 1].left.sourceLaneControls20,
+                lastTraceFrame.left.sourceLaneControls20, 1e-6f), Is.True,
+                "replay must re-submit the captured authorized source-lane controls, not its already-filtered readback");
+            Assert.That(ControlsNear(replayedFrames[replayedFrames.Length - 1].left.appliedControls20,
+                lastTraceFrame.left.appliedControls20, 0.03f), Is.True,
+                "replaying the captured applied controls must reproduce the bilateral trace endpoint");
+
             Assert.That(lab.TryCapturePose(out string posePath), Is.True, lab.Status);
             TestContext.WriteLine("SYNERGY_POSE_JSON=" + posePath);
             const int screenshotWidth = 1280;

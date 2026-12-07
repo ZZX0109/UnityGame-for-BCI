@@ -268,6 +268,12 @@ namespace Neuralife.VirtualHand.Diagnostics
 
         void Update()
         {
+            if (_motionTraceReplayActive)
+            {
+                TickMotionTraceReplay();
+                return;
+            }
+
             if (!_ready)
             {
                 TryBindExistingChain();
@@ -305,6 +311,8 @@ namespace Neuralife.VirtualHand.Diagnostics
 
         void OnDisable()
         {
+            if (_motionTraceReplayActive)
+                StopMotionTraceReplayCore(false, "Replay stopped because the lab component was disabled.");
             if (_motionTraceRecording)
                 TryEndMotionTrace(out _, out _, out _);
             if (_host != null && _grant != null)
@@ -1337,6 +1345,12 @@ namespace Neuralife.VirtualHand.Diagnostics
             showBoneAxes = GUILayout.Toggle(showBoneAxes, "Bone axes", "Button", GUILayout.Width(100f));
             GUILayout.EndHorizontal();
             DrawMotionTraceControls();
+            if (_motionTraceReplayActive)
+            {
+                GUILayout.Label("Manual sliders and wrist controls are paused during replay.", GUI.skin.box);
+                GUILayout.EndArea();
+                return;
+            }
             _selectedSideIndex = GUILayout.Toolbar(_selectedSideIndex, new[] { "LEFT HAND", "RIGHT HAND" });
             SeatedHandSide selectedSide = _selectedSideIndex == 0 ? SeatedHandSide.Left : SeatedHandSide.Right;
             GUILayout.BeginHorizontal();
