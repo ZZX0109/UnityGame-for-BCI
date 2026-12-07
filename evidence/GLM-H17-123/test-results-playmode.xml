@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="4" result="Passed" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-07 10:33:00Z" end-time="2026-12-07 10:33:05Z" duration="4.8970169">
+  <test-suite type="TestSuite" id="1000" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="145" result="Passed" start-time="2026-12-07 10:33:00Z" end-time="2026-12-07 10:33:05Z" duration="4.897017" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1183" name="Neuralife.VirtualHand.PlayTests.dll" fullname="C:/Users/Ait/Desktop/Neuralife-worktrees/VH72-dev-20261207/glm-h17-123/Library/ScriptAssemblies/Neuralife.VirtualHand.PlayTests.dll" runstate="Runnable" testcasecount="145" result="Passed" start-time="2026-12-07 10:33:00Z" end-time="2026-12-07 10:33:05Z" duration="4.889947" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="65732" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1184" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="141" result="Passed" start-time="2026-12-07 10:33:00Z" end-time="2026-12-07 10:33:05Z" duration="4.888797" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1185" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="141" result="Passed" start-time="2026-12-07 10:33:00Z" end-time="2026-12-07 10:33:05Z" duration="4.887953" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1186" name="Rehabilitation" fullname="Neuralife.VirtualHand.Rehabilitation" runstate="Runnable" testcasecount="28" result="Passed" start-time="2026-12-07 10:33:00Z" end-time="2026-12-07 10:33:05Z" duration="4.886863" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="1006" name="HandExercisePatternSessionSmokeTests" fullname="Neuralife.VirtualHand.Rehabilitation.HandExercisePatternSessionSmokeTests" classname="Neuralife.VirtualHand.Rehabilitation.HandExercisePatternSessionSmokeTests" runstate="Runnable" testcasecount="4" result="Passed" start-time="2026-12-07 10:33:00Z" end-time="2026-12-07 10:33:05Z" duration="4.886182" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="ParameterizedMethod" id="1011" name="CorrectedPatterns_DriveTheAcceptedSessionLab" fullname="Neuralife.VirtualHand.Rehabilitation.HandExercisePatternSessionSmokeTests.CorrectedPatterns_DriveTheAcceptedSessionLab" classname="Neuralife.VirtualHand.Rehabilitation.HandExercisePatternSessionSmokeTests" runstate="Runnable" testcasecount="4" result="Passed" start-time="2026-12-07 10:33:00Z" end-time="2026-12-07 10:33:05Z" duration="4.884843" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <test-case id="1007" name="CorrectedPatterns_DriveTheAcceptedSessionLab(&quot;flat_hand&quot;)" fullname="Neuralife.VirtualHand.Rehabilitation.HandExercisePatternSessionSmokeTests.CorrectedPatterns_DriveTheAcceptedSessionLab(&quot;flat_hand&quot;)" methodname="CorrectedPatterns_DriveTheAcceptedSessionLab" classname="Neuralife.VirtualHand.Rehabilitation.HandExercisePatternSessionSmokeTests" runstate="Runnable" seed="1530489598" result="Passed" start-time="2026-12-07 10:33:00Z" end-time="2026-12-07 10:33:01Z" duration="1.242220" asserts="0">
+                  <properties />
+                  <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L(Clone).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R(Clone).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+                </test-case>
+                <test-case id="1008" name="CorrectedPatterns_DriveTheAcceptedSessionLab(&quot;hook_fist&quot;)" fullname="Neuralife.VirtualHand.Rehabilitation.HandExercisePatternSessionSmokeTests.CorrectedPatterns_DriveTheAcceptedSessionLab(&quot;hook_fist&quot;)" methodname="CorrectedPatterns_DriveTheAcceptedSessionLab" classname="Neuralife.VirtualHand.Rehabilitation.HandExercisePatternSessionSmokeTests" runstate="Runnable" seed="1589090956" result="Passed" start-time="2026-12-07 10:33:01Z" end-time="2026-12-07 10:33:02Z" duration="1.212057" asserts="0">
+                  <properties />
+                  <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L(Clone).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R(Clone).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+                </test-case>
+                <test-case id="1009" name="CorrectedPatterns_DriveTheAcceptedSessionLab(&quot;full_fist&quot;)" fullname="Neuralife.VirtualHand.Rehabilitation.HandExercisePatternSessionSmokeTests.CorrectedPatterns_DriveTheAcceptedSessionLab(&quot;full_fist&quot;)" methodname="CorrectedPatterns_DriveTheAcceptedSessionLab" classname="Neuralife.VirtualHand.Rehabilitation.HandExercisePatternSessionSmokeTests" runstate="Runnable" seed="330413888" result="Passed" start-time="2026-12-07 10:33:02Z" end-time="2026-12-07 10:33:04Z" duration="1.211829" asserts="0">
+                  <properties />
+                  <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L(Clone).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R(Clone).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+                </test-case>
+                <test-case id="1010" name="CorrectedPatterns_DriveTheAcceptedSessionLab(&quot;table_hand&quot;)" fullname="Neuralife.VirtualHand.Rehabilitation.HandExercisePatternSessionSmokeTests.CorrectedPatterns_DriveTheAcceptedSessionLab(&quot;table_hand&quot;)" methodname="CorrectedPatterns_DriveTheAcceptedSessionLab" classname="Neuralife.VirtualHand.Rehabilitation.HandExercisePatternSessionSmokeTests" runstate="Runnable" seed="1608144060" result="Passed" start-time="2026-12-07 10:33:04Z" end-time="2026-12-07 10:33:05Z" duration="1.212536" asserts="0">
+                  <properties />
+                  <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L(Clone).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R(Clone).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+                </test-case>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

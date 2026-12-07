@@ -110,8 +110,11 @@ namespace Neuralife.VirtualHand.Rehabilitation
             Flexion("flat_hand", AllFingers, 0f, 0f);
 
         /// <summary>
-        /// Hook fist: MCPs stay extended while PIPs and DIPs curl fully
-        /// (intrinsic-plus) — anatomically distinct from a full fist.
+        /// Hook fist: MCPs stay extended while PIPs and DIPs curl fully —
+        /// the claw/hook position. Anatomically DISTINCT from
+        /// intrinsic-plus (which is the opposite: MCPs flexed with the
+        /// interossei/lumbricals keeping the IP joints extended — the
+        /// table-hand position below).
         /// </summary>
         public static HandExercisePattern HookFist() =>
             ByJointGroup("hook_fist", McpOpen: 0f, PipClosed: 1f, DipClosed: 1f);
@@ -123,7 +126,8 @@ namespace Neuralife.VirtualHand.Rehabilitation
 
         /// <summary>
         /// Table hand: MCPs flexed halfway, IPs stay extended (the hand
-        /// flat on the table lifting only at the knuckles).
+        /// flat on the table lifting only at the knuckles) — the safe
+        /// approximation of the intrinsic-plus safe position.
         /// </summary>
         public static HandExercisePattern TableHand() =>
             ByJointGroup("table_hand", McpOpen: 0f, PipClosed: 0f, DipClosed: 0f,

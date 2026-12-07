@@ -1,95 +1,29 @@
 {
- "contract": "frozen 20-control; flexion = {0,1,2,4,5,6,8,9,10,12,13,14,16,17,18}; channel 14 = Ring DIP per ControlLabels; Little DIP = 18",
- "flat_hand": {
-  "0": 0,
-  "4": 0,
-  "8": 0,
-  "12": 0,
-  "16": 0,
-  "1": 0,
-  "5": 0,
-  "9": 0,
-  "13": 0,
-  "17": 0,
-  "2": 0,
-  "6": 0,
-  "10": 0,
-  "14": 0,
-  "18": 0
+ "task": "GLM-H17-123",
+ "contract": "HandJointLab.ControlLabels (accepted): flexion channels sparse 0,1,2,4,5,6,8,9,10,12,13,14,16,17,18; Ring DIP=14, Little DIP=18",
+ "gestures": {
+  "flat_hand": {
+   "all 15 flexion channels": "open 0 -> closed 0 (extended everywhere)"
+  },
+  "hook_fist": {
+   "MCP chain (0,4,8,12,16)": "open 0 -> closed 0 (extended)",
+   "PIP chain (1,5,9,13,17)": "open 0 -> closed 1",
+   "DIP chain (2,6,10,14,18)": "open 0 -> closed 1",
+   "signature": "MCPs extended, IPs fully curled (claw/hook)"
+  },
+  "full_fist": {
+   "MCP chain": "open 0 -> closed 1",
+   "PIP chain": "open 0 -> closed 1",
+   "DIP chain": "open 0 -> closed 1",
+   "signature": "every joint fully flexed"
+  },
+  "table_hand": {
+   "MCP chain": "open 0 -> closed 0.5",
+   "PIP chain": "open 0 -> closed 0",
+   "DIP chain": "open 0 -> closed 0",
+   "signature": "MCPs half-flexed, IPs extended (intrinsic-plus safe position)"
+  }
  },
- "hook_fist": {
-  "0": 0,
-  "4": 0,
-  "8": 0,
-  "12": 0,
-  "16": 0,
-  "1": 1,
-  "5": 1,
-  "9": 1,
-  "13": 1,
-  "17": 1,
-  "2": 1,
-  "6": 1,
-  "10": 1,
-  "14": 1,
-  "18": 1
- },
- "full_fist": {
-  "0": 1,
-  "4": 1,
-  "8": 1,
-  "12": 1,
-  "16": 1,
-  "1": 1,
-  "5": 1,
-  "9": 1,
-  "13": 1,
-  "17": 1,
-  "2": 1,
-  "6": 1,
-  "10": 1,
-  "14": 1,
-  "18": 1
- },
- "table_hand": {
-  "0": 0.5,
-  "4": 0.5,
-  "8": 0.5,
-  "12": 0.5,
-  "16": 0.5,
-  "1": 0,
-  "5": 0,
-  "9": 0,
-  "13": 0,
-  "17": 0,
-  "2": 0,
-  "6": 0,
-  "10": 0,
-  "14": 0,
-  "18": 0
- },
- "labels": {
-  "0": "Thumb MCP",
-  "1": "Thumb PIP",
-  "2": "Thumb DIP",
-  "4": "Index MCP",
-  "5": "Index PIP",
-  "6": "Index DIP",
-  "8": "Middle MCP",
-  "9": "Middle PIP",
-  "10": "Middle DIP",
-  "12": "Ring MCP",
-  "13": "Ring PIP",
-  "14": "Ring DIP",
-  "16": "Little MCP",
-  "17": "Little PIP",
-  "18": "Little DIP"
- },
- "distinct_signatures": true,
- "index_14_covered_by": [
-  "flat_hand",
-  "hook_fist",
-  "full_fist",
-  "table_hand"
- ]
+ "distinct_signatures_verified_by": "HandExercisePatternSemanticsTests (EditMode 5/5)",
+ "saved_session_smoke": "HandExercisePatternSessionSmokeTests (PlayMode 4/4, one per gesture id, drives the accepted H17-121 session lab)"
 }
