@@ -397,6 +397,16 @@ namespace Neuralife.VirtualHand.PlayTests
                 out Vector3 leftWristBefore, out Quaternion leftWristRotationBefore), Is.True);
             Assert.That(lab.TryGetAppliedWristPose(SeatedHandSide.Right,
                 out Vector3 rightWristBefore, out Quaternion rightWristRotationBefore), Is.True);
+            Assert.That(lab.TrySetWristPose(SeatedHandSide.Left,
+                leftWristBefore, leftWristRotationBefore), Is.True, lab.Status);
+            yield return WaitUntil(() => HasAcceptedWristPose(lab, SeatedHandSide.Left,
+                                             leftWristBefore, leftWristRotationBefore) &&
+                                         HasAppliedWristPose(lab, SeatedHandSide.Left,
+                                             leftWristBefore, leftWristRotationBefore) &&
+                                         HasRoutedManual(host, SeatedHandSide.Left), 8f);
+            Assert.That(HasAppliedWristPose(lab, SeatedHandSide.Left,
+                leftWristBefore, leftWristRotationBefore), Is.True,
+                "the same-frame wrist target must be accepted before recording its residual");
             Assert.That(lab.TryGetAcceptedRevision(SeatedHandSide.Left, out long revisionBefore), Is.True);
 
             var basis = HandSynergyBasis.Load(Resources.Load<TextAsset>("Control/H15SyntheticBasis"));
@@ -471,6 +481,13 @@ namespace Neuralife.VirtualHand.PlayTests
             Assert.That(lastTraceFrame.left.manualSynergyOutputErrorDenominator, Is.EqualTo(20));
             Assert.That(lastTraceFrame.left.manualSynergyOutputErrorRmsNormalized, Is.LessThan(0.003f),
                 "the decoded synergy target should be compared with actual HandRigDriver output");
+            Assert.That(lastTraceFrame.left.wristTargetCoordinateFrame, Is.EqualTo("TRACKING_ORIGIN_LOCAL"));
+            Assert.That(lastTraceFrame.left.appliedWristReadbackAvailable, Is.True);
+            Assert.That(lastTraceFrame.left.wristPoseErrorAvailable, Is.True);
+            Assert.That(lastTraceFrame.left.wristPoseErrorDenominator, Is.EqualTo(1));
+            Assert.That(lastTraceFrame.left.wristPositionResidualTrackingOriginM, Has.Length.EqualTo(3));
+            Assert.That(lastTraceFrame.left.wristPositionErrorMagnitudeM, Is.LessThan(0.001f));
+            Assert.That(lastTraceFrame.left.wristRotationErrorDeg, Is.LessThan(0.1f));
             Assert.That(lastTraceFrame.left.appliedControls20, Has.Length.EqualTo(20));
             Assert.That(lastTraceFrame.left.boneLocalRotationsXyzw.Length, Is.GreaterThan(0));
             Assert.That(lastTraceFrame.left.controlErrorValid, Is.True);

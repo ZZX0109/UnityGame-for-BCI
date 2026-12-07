@@ -110,6 +110,15 @@ namespace Neuralife.VirtualHand.Diagnostics
             public bool hasWrist;
             public float[] wristPositionM;
             public float[] wristRotationXyzw;
+            public string wristTargetCoordinateFrame;
+            public bool appliedWristReadbackAvailable;
+            public float[] appliedWristPositionTrackingOriginM;
+            public float[] appliedWristRotationTrackingOriginXyzw;
+            public bool wristPoseErrorAvailable;
+            public float[] wristPositionResidualTrackingOriginM;
+            public float wristPositionErrorMagnitudeM;
+            public float wristRotationErrorDeg;
+            public int wristPoseErrorDenominator;
             public float[] composedControls20;
             public string sourceLane;
             public bool sourceLaneControls20Available;
@@ -425,6 +434,16 @@ namespace Neuralife.VirtualHand.Diagnostics
                     ? TraceVector(snapshot.WristPositionM) : Array.Empty<float>(),
                 wristRotationXyzw = snapshotAvailable && snapshot.HasWrist
                     ? TraceQuaternion(snapshot.WristRotationXyzw) : Array.Empty<float>(),
+                wristTargetCoordinateFrame = snapshotAvailable && snapshot.HasWrist
+                    ? "UNDECLARED_BY_CURRENT_WRIST_SOURCE" : "NOT_PROVIDED",
+                appliedWristReadbackAvailable = false,
+                appliedWristPositionTrackingOriginM = Array.Empty<float>(),
+                appliedWristRotationTrackingOriginXyzw = Array.Empty<float>(),
+                wristPoseErrorAvailable = false,
+                wristPositionResidualTrackingOriginM = Array.Empty<float>(),
+                wristPositionErrorMagnitudeM = 0f,
+                wristRotationErrorDeg = 0f,
+                wristPoseErrorDenominator = 0,
                 composedControls20 = composed,
                 sourceLane = string.Empty,
                 sourceLaneControls20Available = false,
@@ -482,6 +501,7 @@ namespace Neuralife.VirtualHand.Diagnostics
                 composed, applied, sample.controlErrorByChannel20,
                 out sample.controlErrorRmsNormalized,
                 out sample.controlErrorDenominator);
+            CaptureWristPoseMetrics(sample, side, snapshot, routed);
             CaptureAuthorizedSourceLaneControls(sample, snapshot, routed);
             CaptureTrackedJointFrame(sample, side, sideIndex, observedRealtimeS);
 
@@ -724,6 +744,49 @@ namespace Neuralife.VirtualHand.Diagnostics
                 frame, true, sample.trackedJointFrameFresh, observedRealtimeS);
         }
 
+        void CaptureWristPoseMetrics(MotionTraceSideFrame sample, SeatedHandSide side,
+            AuthorizedHandInputSnapshot snapshot, bool routed)
+        {
+            bool appliedAvailable = TryGetAppliedWristPose(side,
+                out Vector3 appliedPositionM, out Quaternion appliedRotation);
+            sample.appliedWristReadbackAvailable = appliedAvailable;
+            if (appliedAvailable)
+            {
+                sample.appliedWristPositionTrackingOriginM = TraceVector(appliedPositionM);
+                sample.appliedWristRotationTrackingOriginXyzw = TraceQuaternion(appliedRotation);
+            }
+
+            bool declaredTrackingOriginSource = snapshot.Source == AuthorizedHandInputSource.Manual
+                ? string.Equals(snapshot.SourceId, ManualSourceId, StringComparison.Ordinal)
+                : snapshot.Source == AuthorizedHandInputSource.Replay &&
+                  !string.IsNullOrEmpty(snapshot.SourceId) &&
+                  snapshot.SourceId.StartsWith(MotionTraceReplaySourceIdPrefix, StringComparison.Ordinal);
+            bool sameWristFrameAsControls = routed && snapshot.HasWrist &&
+                snapshot.WristSource == snapshot.Source &&
+                snapshot.WristEpoch == snapshot.Epoch &&
+                snapshot.WristRevision == snapshot.Revision;
+            if (declaredTrackingOriginSource && sameWristFrameAsControls)
+                sample.wristTargetCoordinateFrame = "TRACKING_ORIGIN_LOCAL";
+
+            if (!appliedAvailable || !declaredTrackingOriginSource || !sameWristFrameAsControls ||
+                !TraceIsFinite(snapshot.WristPositionM) ||
+                !TryNormalizeQuaternion(snapshot.WristRotationXyzw, out Quaternion targetRotation))
+                return;
+
+            Vector3 residual = appliedPositionM - snapshot.WristPositionM;
+            float positionError = residual.magnitude;
+            float rotationError = Quaternion.Angle(targetRotation, appliedRotation);
+            if (!TraceIsFinite(residual) || !TraceIsFinite(positionError) ||
+                !TraceIsFinite(rotationError))
+                return;
+
+            sample.wristPoseErrorAvailable = true;
+            sample.wristPositionResidualTrackingOriginM = TraceVector(residual);
+            sample.wristPositionErrorMagnitudeM = positionError;
+            sample.wristRotationErrorDeg = rotationError;
+            sample.wristPoseErrorDenominator = 1;
+        }
+
         void CaptureTrackingRecoveryMetrics(MotionTraceSideFrame sample, int sideIndex,
             ITrackedJointSource source, HandTrackingFrame frame, bool frameAvailable,
             bool fresh, double observedRealtimeS)
@@ -915,7 +978,7 @@ namespace Neuralife.VirtualHand.Diagnostics
                 sceneName = UnityEngine.SceneManagement.SceneManager.GetActiveScene().name,
                 observationClock = "Time.realtimeSinceStartupAsDouble; seconds from Unity process start",
                 sourceClockRule = "Router source timestamp is retained verbatim; its clock domain is undeclared. Raw tracked-frame timestamps are also retained in the ITrackedJointSource monotonic-seconds domain, with no shared epoch declared. Latency is not inferred by cross-clock subtraction.",
-                coordinateAndUnitRule = "Raw tracked joints are tracking-origin-local values; ITrackedJointSource does not declare position units, so values are preserved without conversion. Bone rotations are local XYZW quaternions; bone positions use Unity units; wrist positions use the snapshot meters field; controls are normalized [0,1].",
+                coordinateAndUnitRule = "Raw tracked joints are tracking-origin-local values; ITrackedJointSource does not declare position units, so values are preserved without conversion. Bone rotations are local XYZW quaternions; bone positions use Unity units; accepted wrist positions use the snapshot metres field. Applied wrist readback is ControllerHandPair tracking-origin-local; wrist error is emitted only for the anatomical lab MANUAL source or its hashed Replay source with matching wrist/control source, epoch, and revision.",
                 measurementLayer = "XRHandsPoseProvider.GetFrame / IsTypedPayloadValid for optional pre-retarget joint input, plus VirtualHandHost authorized snapshot / HandInputRouter composed controls / HandRigDriver.LastControls and actual Elena Transform readback, sampled in LateUpdate.",
                 metricDefinitions = new[]
                 {
@@ -929,6 +992,8 @@ namespace Neuralife.VirtualHand.Diagnostics
                     "sourceLaneControls20: 20 controls submitted on the selected authorized source lane when exposed; this is the preferred Replay payload. Legacy or unauthorised-provider frames may omit it.",
                     "manualSynergyDecodedControls20: the accepted MANUAL source-lane 20-vector while the lab's MANUAL_SYNERGY provenance is active; unit = normalized [0,1] controls; basis rank, coefficients, and basis SHA are recorded alongside it; pre-composition source input.",
                     "manualSynergyOutputErrorRmsNormalized: RMS(manualSynergyDecodedControls20 - appliedControls20); unit = normalized control fraction; denominator = finite paired channels, maximum 20; source = decoded authorized MANUAL lane; measurement layer = source-lane to HandRigDriver output, only for the lab's active manual synergy source.",
+                    "wristPositionErrorMagnitudeM: magnitude of appliedWristPositionTrackingOriginM - wristPositionM; unit = metres in the ControllerHandPair tracking-origin-local frame; denominator = one pose per valid frame, aggregated over valid same-source/same-epoch/same-revision frames; source = accepted anatomical lab MANUAL or hashed Replay wrist frame; measurement layer = Host snapshot to actual FirstPersonWrist Transform.",
+                    "wristRotationErrorDeg: Quaternion.Angle(wristRotationXyzw, appliedWristRotationTrackingOriginXyzw); unit = degrees; denominator = one pose per valid frame, aggregated over valid same-source/same-epoch/same-revision frames; source and measurement layer match wristPositionErrorMagnitudeM.",
                     "controlSlewRateRmsNormalizedPerSecond: in the 20-channel normalized control space, RMS(frame-to-frame applied control difference / observed frame delta seconds); unit = normalized control/s; denominator = finite paired channels, maximum 20; measurement layer = Driver output. Legacy schema-v1 controlJitterRmsNormalizedPerSecond mirrors this rate and is not a jitter value.",
                     "controlJitterProxyRmsNormalizedPerSecond2: in the 20-channel normalized control space, RMS of 2*(current control rate - previous control rate)/(current frame delta + previous frame delta); unit = normalized control/s^2; denominator = finite paired rates, maximum 20, requiring three consecutive frames in the same routed source epoch; measurement layer = Driver output. This discrete smoothness proxy does not isolate frequency-domain tremor.",
                     "targetBoneRotationDeltaRmsDeg: RMS geodesic local rotation change from trace-start baseline for bones bound to the selected channel; denominator = bound bones; actual rig readback.",
@@ -942,6 +1007,7 @@ namespace Neuralife.VirtualHand.Diagnostics
                     "The required ITrackedJointSource contract has no source sequence; trackedJointSourceSequenceAvailable stays false unless the optional sequenced-source contract is implemented. The authorized ingress sourceSequence fields also remain unavailable in the current snapshot, and Router revision is never substituted.",
                     "Fingertip targets/residuals and IK reachable/unreachable status are not exposed by this lab snapshot.",
                     "Latency is not calculated because source and observation clock domains are not declared as shared.",
+                    "Wrist pose residuals are unavailable for other wrist sources until their coordinate frame and units are declared.",
                     "Frequency-domain hand tremor is not measured; the control jitter proxy is a discrete second-difference smoothness indicator only.",
                 },
                 sides = metadata,
