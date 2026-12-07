@@ -38,6 +38,23 @@ namespace Neuralife.VirtualHand.Diagnostics
             public string[] unavailableMetrics;
             public MotionTraceSideMetadata[] sides;
             public MotionTraceFrame[] frames;
+            public MotionTraceReplayTimingSample[] replayTimingSamples;
+        }
+
+        [Serializable]
+        public sealed class MotionTraceReplayTimingSample
+        {
+            public int sourceFrameIndex;
+            public double sourceElapsedRealtimeS;
+            public double sourceFrameDeltaS;
+            public double scheduledRealtimeS;
+            public double submitObservedRealtimeS;
+            public double submissionLatenessS;
+            public bool leftAdmitted;
+            public bool rightAdmitted;
+            public bool bilateralRouted;
+            public double bilateralRouteObservedRealtimeS;
+            public double bilateralRouteLatenessS;
         }
 
         [Serializable]
@@ -822,6 +839,8 @@ namespace Neuralife.VirtualHand.Diagnostics
                     "targetBoneRotationDeltaRmsDeg: RMS geodesic local rotation change from trace-start baseline for bones bound to the selected channel; denominator = bound bones; actual rig readback.",
                     "nonTargetBoneRotationDeltaRmsDeg: RMS geodesic local rotation change from trace-start baseline for bones not bound to the selected channel; denominator = unbound bones; actual rig readback.",
                     "oppositeHandControlDeviationRmsNormalized: RMS opposite-hand applied controls from trace-start baseline; denominator = finite channels, maximum 20; bilateral output.",
+                    "replayTimingSamples.submissionLatenessS: max(0, submitObservedRealtimeS - scheduledRealtimeS); unit = seconds on Time.realtimeSinceStartupAsDouble; denominator = attempted replay frames; source = replay scheduler and Host submission boundary.",
+                    "replayTimingSamples.bilateralRouteLatenessS: max(0, bilateralRouteObservedRealtimeS - scheduledRealtimeS); unit = seconds on the same Unity-process monotonic clock; denominator = frames confirmed routed for both hands; source = authorized Host/Router snapshots. This is schedule-to-route deviation, not device or human input latency.",
                 },
                 unavailableMetrics = new[]
                 {
@@ -832,6 +851,7 @@ namespace Neuralife.VirtualHand.Diagnostics
                 },
                 sides = metadata,
                 frames = _motionTraceFrames.ToArray(),
+                replayTimingSamples = _motionTraceReplayTimingSamples.ToArray(),
             };
         }
 

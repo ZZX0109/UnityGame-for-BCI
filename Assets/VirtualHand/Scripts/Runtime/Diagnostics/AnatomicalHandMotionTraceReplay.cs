@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using Neuralife.VirtualHand;
 using UnityEngine;
@@ -23,11 +25,21 @@ namespace Neuralife.VirtualHand.Diagnostics
         int _motionTraceReplayRouteWaitFrames;
         long _motionTraceReplayExpectedRevision;
         double _motionTraceReplayTimestampOffsetS;
+        double _motionTraceReplayMaxSubmissionLatenessS;
+        double _motionTraceReplayMaxBilateralRouteLatenessS;
+        readonly List<MotionTraceReplayTimingSample> _motionTraceReplayTimingSamples =
+            new List<MotionTraceReplayTimingSample>();
+        MotionTraceReplayTimingSample _motionTraceReplayPendingTimingSample;
 
         public bool IsMotionTraceReplayActive => _motionTraceReplayActive;
         public int MotionTraceReplayFrameIndex => _motionTraceReplayNextFrameIndex;
         public int MotionTraceReplayFrameCount => _motionTraceReplayBundle?.frames?.Length ?? 0;
         public string MotionTraceReplayStatus => _motionTraceReplayStatus;
+        public int MotionTraceReplayTimingSampleCount => _motionTraceReplayTimingSamples.Count;
+        public double MotionTraceReplayMaxSubmissionLatenessS =>
+            _motionTraceReplayMaxSubmissionLatenessS;
+        public double MotionTraceReplayMaxBilateralRouteLatenessS =>
+            _motionTraceReplayMaxBilateralRouteLatenessS;
 
         /// <summary>
         /// Replays the applied bilateral control vectors from a hashed software
@@ -158,6 +170,10 @@ namespace Neuralife.VirtualHand.Diagnostics
             }
 
             _motionTraceReplayTimestampOffsetS = replayTimestampOffsetS;
+            _motionTraceReplayTimingSamples.Clear();
+            _motionTraceReplayPendingTimingSample = null;
+            _motionTraceReplayMaxSubmissionLatenessS = 0d;
+            _motionTraceReplayMaxBilateralRouteLatenessS = 0d;
 
             _motionTraceReplayPath = jsonPath;
             _motionTraceReplayExpectedSha256 = expectedSha.Trim();
@@ -201,14 +217,30 @@ namespace Neuralife.VirtualHand.Diagnostics
 
             if (_motionTraceReplayAwaitingRoute)
             {
-                if (!IsMotionTraceReplayRevisionRouted(0) ||
-                    !IsMotionTraceReplayRevisionRouted(1))
+                bool leftRouted = IsMotionTraceReplayRevisionRouted(0);
+                bool rightRouted = IsMotionTraceReplayRevisionRouted(1);
+                if (!leftRouted || !rightRouted)
                 {
                     _motionTraceReplayRouteWaitFrames++;
                     if (_motionTraceReplayRouteWaitFrames > 8)
                         StopMotionTraceReplayCore(false,
                             "Replay stopped because both sides did not route the admitted frame within eight Unity updates.");
                     return;
+                }
+
+                if (_motionTraceReplayPendingTimingSample != null)
+                {
+                    double routeObservedRealtimeS = Time.realtimeSinceStartupAsDouble;
+                    _motionTraceReplayPendingTimingSample.bilateralRouted = true;
+                    _motionTraceReplayPendingTimingSample.bilateralRouteObservedRealtimeS =
+                        routeObservedRealtimeS;
+                    _motionTraceReplayPendingTimingSample.bilateralRouteLatenessS = Math.Max(
+                        0d, routeObservedRealtimeS -
+                            _motionTraceReplayPendingTimingSample.scheduledRealtimeS);
+                    _motionTraceReplayMaxBilateralRouteLatenessS = Math.Max(
+                        _motionTraceReplayMaxBilateralRouteLatenessS,
+                        _motionTraceReplayPendingTimingSample.bilateralRouteLatenessS);
+                    _motionTraceReplayPendingTimingSample = null;
                 }
 
                 _motionTraceReplayAwaitingRoute = false;
@@ -220,6 +252,19 @@ namespace Neuralife.VirtualHand.Diagnostics
                     return;
                 }
             }
+
+            if (_motionTraceReplayNextFrameIndex < 0 ||
+                _motionTraceReplayNextFrameIndex >= _motionTraceReplayBundle.frames.Length)
+            {
+                StopMotionTraceReplayCore(false,
+                    "Replay stopped because the next sample index is outside the validated trace.");
+                return;
+            }
+
+            double nextScheduledRealtimeS = _motionTraceReplayTimestampOffsetS +
+                _motionTraceReplayBundle.frames[_motionTraceReplayNextFrameIndex].elapsedRealtimeS;
+            if (Time.realtimeSinceStartupAsDouble < nextScheduledRealtimeS)
+                return;
 
             if (!TrySubmitMotionTraceReplayFrame(_motionTraceReplayNextFrameIndex,
                     out string submitError))
@@ -245,6 +290,24 @@ namespace Neuralife.VirtualHand.Diagnostics
                 return false;
             }
 
+            double submitObservedRealtimeS = Time.realtimeSinceStartupAsDouble;
+            if (submitObservedRealtimeS < timestampS)
+            {
+                error = "Replay scheduler attempted to submit a sample before its recorded interval.";
+                return false;
+            }
+
+            var timingSample = new MotionTraceReplayTimingSample
+            {
+                sourceFrameIndex = frameIndex,
+                sourceElapsedRealtimeS = traceFrame.elapsedRealtimeS,
+                sourceFrameDeltaS = frameIndex == 0 ? 0d : traceFrame.elapsedRealtimeS -
+                    _motionTraceReplayBundle.frames[frameIndex - 1].elapsedRealtimeS,
+                scheduledRealtimeS = timestampS,
+                submitObservedRealtimeS = submitObservedRealtimeS,
+                submissionLatenessS = Math.Max(0d, submitObservedRealtimeS - timestampS),
+            };
+
             AuthorizedHandInputFrame left = BuildReplayInputFrame(traceFrame.left,
                 SeatedHandSide.Left, _motionTraceReplayEpochs[0], revision, timestampS);
             AuthorizedHandInputFrame right = BuildReplayInputFrame(traceFrame.right,
@@ -252,18 +315,33 @@ namespace Neuralife.VirtualHand.Diagnostics
             if (!_host.TrySubmitAuthorizedInput(_motionTraceReplayGrant, in left,
                     out var leftDecision) || !leftDecision.Accepted)
             {
+                _motionTraceReplayTimingSamples.Add(timingSample);
+                _motionTraceReplayMaxSubmissionLatenessS = Math.Max(
+                    _motionTraceReplayMaxSubmissionLatenessS,
+                    timingSample.submissionLatenessS);
                 error = "Left REPLAY frame refused (" + leftDecision.Refusal + "): " + leftDecision.Detail;
                 return false;
             }
+            timingSample.leftAdmitted = true;
             if (!_host.TrySubmitAuthorizedInput(_motionTraceReplayGrant, in right,
                     out var rightDecision) || !rightDecision.Accepted)
             {
+                _motionTraceReplayTimingSamples.Add(timingSample);
+                _motionTraceReplayMaxSubmissionLatenessS = Math.Max(
+                    _motionTraceReplayMaxSubmissionLatenessS,
+                    timingSample.submissionLatenessS);
                 error = "Right REPLAY frame refused after left admission (" + rightDecision.Refusal + "): " + rightDecision.Detail;
                 return false;
             }
+            timingSample.rightAdmitted = true;
+            _motionTraceReplayTimingSamples.Add(timingSample);
+            _motionTraceReplayMaxSubmissionLatenessS = Math.Max(
+                _motionTraceReplayMaxSubmissionLatenessS,
+                timingSample.submissionLatenessS);
 
             _motionTraceReplayExpectedRevision = revision;
             _motionTraceReplayAwaitingRoute = true;
+            _motionTraceReplayPendingTimingSample = timingSample;
             _motionTraceReplayStatus = "Submitted frame " + (frameIndex + 1) + "/" +
                 _motionTraceReplayBundle.frames.Length + "; waiting for bilateral route confirmation.";
             return true;
@@ -313,6 +391,7 @@ namespace Neuralife.VirtualHand.Diagnostics
             _motionTraceReplayAwaitingRoute = false;
             _motionTraceReplayRouteWaitFrames = 0;
             _motionTraceReplaySourceId = string.Empty;
+            _motionTraceReplayPendingTimingSample = null;
             _controlsDirty[0] = _controlsDirty[1] = true;
             _nextFrameAttemptS[0] = _nextFrameAttemptS[1] = -1d;
             _motionTraceReplayStatus = completed ? "COMPLETED: " + reason : reason;
@@ -339,6 +418,15 @@ namespace Neuralife.VirtualHand.Diagnostics
             }
             if (!string.IsNullOrEmpty(_motionTraceReplayStatus))
                 GUILayout.Label(_motionTraceReplayStatus, GUI.skin.box);
+            if (_motionTraceReplayTimingSamples.Count > 0)
+            {
+                GUILayout.Label("Replay timing: " + _motionTraceReplayTimingSamples.Count +
+                    " frame attempts; max schedule-to-submit " +
+                    _motionTraceReplayMaxSubmissionLatenessS.ToString("F3", CultureInfo.InvariantCulture) +
+                    " s; max schedule-to-bilateral-route " +
+                    _motionTraceReplayMaxBilateralRouteLatenessS.ToString("F3", CultureInfo.InvariantCulture) +
+                    " s.");
+            }
         }
 
         static bool ValidateMotionTraceReplayBundle(MotionTraceBundle bundle, out string error)

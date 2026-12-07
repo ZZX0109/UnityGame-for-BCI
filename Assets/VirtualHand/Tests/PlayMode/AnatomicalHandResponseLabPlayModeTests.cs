@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.IO;
 using System.Linq;
+using System.Security.Cryptography;
 using NUnit.Framework;
 using Neuralife.VirtualHand;
 using Neuralife.VirtualHand.Control.Synergy;
@@ -504,12 +505,34 @@ namespace Neuralife.VirtualHand.PlayTests
                 "replay begins only after both Elena rigs are restored to the trace's first applied controls");
             Assert.That(lab.TryBeginMotionTrace("hashed-replay", SeatedHandSide.Left,
                 -1, out string replayTraceStartError), Is.True, replayTraceStartError);
-            Assert.That(lab.TryBeginMotionTraceReplay(tracePath, traceSha256,
+            var pacedReplayBundle = JsonUtility.FromJson<AnatomicalHandResponseLab.MotionTraceBundle>(
+                JsonUtility.ToJson(motionTrace));
+            Assert.That(pacedReplayBundle.frames, Has.Length.GreaterThanOrEqualTo(2));
+            var sourceFrames = pacedReplayBundle.frames;
+            pacedReplayBundle.frames = sourceFrames.Length >= 3
+                ? new[] { sourceFrames[0], sourceFrames[sourceFrames.Length / 2], sourceFrames[sourceFrames.Length - 1] }
+                : new[] { sourceFrames[0], sourceFrames[sourceFrames.Length - 1] };
+            const double replayIntervalS = 0.35d;
+            for (int i = 0; i < pacedReplayBundle.frames.Length; i++)
+                pacedReplayBundle.frames[i].elapsedRealtimeS = i * replayIntervalS;
+            string pacedReplayPath = Path.Combine(Path.GetTempPath(),
+                "neuralife-paced-motion-trace-" + Guid.NewGuid().ToString("N") + ".json");
+            File.WriteAllText(pacedReplayPath, JsonUtility.ToJson(pacedReplayBundle));
+            string pacedReplaySha256 = ComputeSha256(File.ReadAllBytes(pacedReplayPath));
+            Assert.That(lab.TryBeginMotionTraceReplay(pacedReplayPath, pacedReplaySha256,
                 out string replayStartError), Is.True, replayStartError);
+            yield return WaitUntil(() => lab.MotionTraceReplayFrameIndex >= 1, 3f);
+            Assert.That(lab.MotionTraceReplayFrameIndex, Is.EqualTo(1),
+                "the first sample should route before the scheduler considers the next timestamp");
+            yield return new WaitForSecondsRealtime(0.05f);
+            Assert.That(lab.MotionTraceReplayFrameIndex, Is.EqualTo(1),
+                "a later sample must wait for its recorded interval instead of advancing once per Unity update");
             yield return WaitUntil(() => !lab.IsMotionTraceReplayActive, 10f);
             Assert.That(lab.IsMotionTraceReplayActive, Is.False, lab.MotionTraceReplayStatus);
             Assert.That(lab.MotionTraceReplayStatus, Does.Contain("Replay completed"),
                 lab.MotionTraceReplayStatus);
+            Assert.That(lab.MotionTraceReplayFrameIndex, Is.EqualTo(pacedReplayBundle.frames.Length));
+            Assert.That(lab.MotionTraceReplayTimingSampleCount, Is.EqualTo(pacedReplayBundle.frames.Length));
             yield return null;
             Assert.That(lab.TryEndMotionTrace(out string replayTracePath,
                 out string replayTraceSha256, out string replayTraceEndError), Is.True,
@@ -523,6 +546,15 @@ namespace Neuralife.VirtualHand.PlayTests
             Assert.That(replayedFrames.Length, Is.GreaterThan(0),
                 "recorded replay samples must show both hands routed as REPLAY");
             Assert.That(replayTraceSha256, Has.Length.EqualTo(64));
+            Assert.That(replayTrace.replayTimingSamples, Has.Length.EqualTo(pacedReplayBundle.frames.Length));
+            Assert.That(replayTrace.replayTimingSamples.All(sample => sample.bilateralRouted), Is.True,
+                "replay timing evidence must confirm both authorized routes for every recorded sample");
+            Assert.That(replayTrace.replayTimingSamples[1].submitObservedRealtimeS -
+                        replayTrace.replayTimingSamples[0].submitObservedRealtimeS,
+                Is.GreaterThanOrEqualTo(replayIntervalS - 0.05d),
+                "actual submissions must preserve the trace's scheduled frame interval within one Unity update");
+            Assert.That(replayTrace.metricDefinitions.Any(definition =>
+                    definition.Contains("replayTimingSamples.bilateralRouteLatenessS")), Is.True);
             Assert.That(lastTraceFrame.left.sourceLaneControls20Available, Is.True);
             Assert.That(replayedFrames[replayedFrames.Length - 1].left.sourceLaneControls20Available, Is.True);
             Assert.That(ControlsNear(replayedFrames[replayedFrames.Length - 1].left.sourceLaneControls20,
@@ -792,6 +824,15 @@ namespace Neuralife.VirtualHand.PlayTests
             float deadline = Time.realtimeSinceStartup + seconds;
             while (!condition() && Time.realtimeSinceStartup < deadline)
                 yield return null;
+        }
+
+        static string ComputeSha256(byte[] bytes)
+        {
+            using (var sha = SHA256.Create())
+            {
+                byte[] hash = sha.ComputeHash(bytes);
+                return BitConverter.ToString(hash).Replace("-", string.Empty).ToLowerInvariant();
+            }
         }
     }
 }
