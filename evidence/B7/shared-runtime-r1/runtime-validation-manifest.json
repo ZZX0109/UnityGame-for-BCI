@@ -1,0 +1,96 @@
+{
+  "schemaVersion": 1,
+  "stage": "B7-R1 shared source-frame lifecycle slice",
+  "recordedDate": "2026-12-08",
+  "baseCommit": "d75f0bcfa4f8afa8773b6b9143e04a4b74718883",
+  "package": {
+    "path": "Packages/com.neuralife.upper-limb-core",
+    "version": "0.2.0",
+    "commit": "30e9cb9d0f24db24e46d0aa003f8519fa5564829",
+    "implemented": [
+      "canonical joint-frame validation",
+      "independent left/right source watermarks",
+      "source, clock, provenance, epoch, and revision continuity",
+      "silence detection, held-pose transition, and recovery",
+      "explicit stream-end handling and structured receipts"
+    ]
+  },
+  "consumer": {
+    "project": "Game03",
+    "commit": "0bc1570c3dc23c9349cb7480f5c44778b00a1ef7",
+    "adapter": "Assets/VirtualHand/Scripts/Runtime/UpperLimbCore/BilateralUpperLimbController.cs",
+    "boneWriter": "Existing FullBodyPoseController",
+    "handRoute": "Existing hand provider and retargeter"
+  },
+  "environment": {
+    "unity": "2022.3.62f3c1",
+    "mode": "Windows batchmode, nographics",
+    "noPhysicalSensorOrPatient": true
+  },
+  "tests": [
+    {
+      "name": "Shared runtime EditMode",
+      "filter": "UpperLimbRuntimeInputFrameTests",
+      "result": "passed",
+      "total": 7,
+      "passed": 7,
+      "failed": 0,
+      "xml": "evidence/B7/shared-runtime-r1/editmode-input-runtime-r1.xml",
+      "xmlSha256": "763217255e286d64e35b48710bbdb2f8139af75344d3dbc902d6d0f9e9b3cbe2"
+    },
+    {
+      "name": "Game03 saved-prefab input-frame PlayMode",
+      "filter": "UpperLimbR59InputFrameIntegrationTests",
+      "result": "passed",
+      "total": 5,
+      "passed": 5,
+      "failed": 0,
+      "xml": "evidence/B7/shared-runtime-r1/playmode-r59-runtime-integration-r1.xml",
+      "xmlSha256": "bfca36c2af02f5955817f2f08e18ce7152958a6a334768c29c36ae93636f9e62"
+    },
+    {
+      "name": "Full project EditMode regression",
+      "result": "completed_with_unrelated_failures",
+      "total": 622,
+      "passed": 613,
+      "failed": 9,
+      "xml": "evidence/B7/shared-runtime-r1/editmode-full-r1.xml",
+      "xmlSha256": "be4436711e1d8e2b11a44f8fd9114704ef8a9d24bba7a99ca7138bca1528ca71",
+      "failedTests": [
+        "AvatarBlueOutlineRenderTests.BlueStyleRendersSceneOcclusionAndRestoresOriginalMaterial",
+        "Neuralife.VirtualHand.EditorTests.BodyAppearanceTests.SetModeIsIdempotentAndRoundTrips",
+        "StreetCrossing.Tests.EditMode.BlueNativeBodyAssetAuditTests.BuilderCreatesIndependentBlueBodyWithNativeHandsAndPreservesSource",
+        "StreetCrossing.Tests.EditMode.StreetArtImportTests.ReusableModulesImportRealMeshSubassetsAndSupportedMaterials(SedanModule)",
+        "StreetCrossing.Tests.EditMode.StreetArtImportTests.ReusableModulesImportRealMeshSubassetsAndSupportedMaterials(HatchbackModule)",
+        "StreetCrossing.Tests.EditMode.StreetArtImportTests.ReusableModulesImportRealMeshSubassetsAndSupportedMaterials(VanModule)",
+        "StreetCrossing.Tests.EditMode.StreetArtImportTests.ReusableModulesImportRealMeshSubassetsAndSupportedMaterials(ResidentialModule)",
+        "StreetCrossing.Tests.EditMode.StreetImportedAssetPlacementTests.ImportedModelMeasuresWithinPlacementProfile(modular_fire_escape,6.4f)",
+        "StreetCrossing.Tests.EditMode.StreetTurnShoulderTests.ExistingLargestTurningVehicleFootprintHasContinuousRoadCoverageAndCurbClearance"
+      ],
+      "changedRuntimeTestsFailed": false
+    }
+  ],
+  "savedRigEvidence": {
+    "bodyPrefab": "Assets/StreetCrossing/Resources/FirstPersonFullBody.prefab",
+    "handsPrefab": "Assets/VirtualHand/Prefabs/ElenaFF/FirstPersonHands.prefab",
+    "simulatedSoftwareOnly": true,
+    "runtimeMetrics": "evidence/R59/runtime-evidence.json",
+    "runtimeMetricsSha256": "7b098ff2352cc03b7e33c298041cb7e881211787ad37d47b2b8cced1109bdbc3",
+    "trace": "evidence/R59/traces/upper-limb-v5-20261207T182451991Z-318093e447ca43cc80a2448c4354d741.ndjson",
+    "traceRecords": 8,
+    "traceSha256": "13d11db453c68f0fff705135eb3c88dadfe2483ccfe6b1816a2ba2b519c901b3",
+    "metrics": {
+      "leftWristMoveM": 0.1629222333431244,
+      "rightOppositeWristDriftM": 0.0,
+      "upperArmLengthErrorM": 2.9802322387695315e-8,
+      "forearmLengthErrorM": 2.9802322387695315e-8,
+      "outputRadiansConversionResidual": 1.1175870895385743e-8,
+      "inputFrameStatus": "Fresh"
+    }
+  },
+  "limitations": [
+    "The sensor-measured provenance label is a synthetic test input; no physical device or patient was tested.",
+    "This stage implements joint-frame lifecycle only. Wrist-target ownership, shared rig ports, paired target stepping, and complete B7 remain unfinished.",
+    "No runtime screenshot was captured in the nographics test run."
+  ]
+}

@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="7" result="Passed" total="7" passed="7" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-07 18:24:24Z" end-time="2026-12-07 18:24:24Z" duration="0.0674634">
+  <test-suite type="TestSuite" id="1786" name="StreetCrossing" fullname="StreetCrossing" runstate="Runnable" testcasecount="622" result="Passed" start-time="2026-12-07 18:24:24Z" end-time="2026-12-07 18:24:24Z" duration="0.067463" total="7" passed="7" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="2178" name="Neuralife.VirtualHand.Tests.dll" fullname="[WORKTREE]/Library/ScriptAssemblies/Neuralife.VirtualHand.Tests.dll" runstate="Runnable" testcasecount="204" result="Passed" start-time="2026-12-07 18:24:24Z" end-time="2026-12-07 18:24:24Z" duration="0.034022" total="7" passed="7" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="62616" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+      </properties>
+      <test-suite type="TestSuite" id="2179" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="202" result="Passed" start-time="2026-12-07 18:24:24Z" end-time="2026-12-07 18:24:24Z" duration="0.032562" total="7" passed="7" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="2180" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="202" result="Passed" start-time="2026-12-07 18:24:24Z" end-time="2026-12-07 18:24:24Z" duration="0.030142" total="7" passed="7" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="2182" name="Tests" fullname="Neuralife.VirtualHand.Tests" runstate="Runnable" testcasecount="159" result="Passed" start-time="2026-12-07 18:24:24Z" end-time="2026-12-07 18:24:24Z" duration="0.026393" total="7" passed="7" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="2055" name="UpperLimbRuntimeInputFrameTests" fullname="Neuralife.VirtualHand.Tests.UpperLimbRuntimeInputFrameTests" classname="Neuralife.VirtualHand.Tests.UpperLimbRuntimeInputFrameTests" runstate="Runnable" testcasecount="7" result="Passed" start-time="2026-12-07 18:24:24Z" end-time="2026-12-07 18:24:24Z" duration="0.021425" total="7" passed="7" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="2061" name="ConsumerRigRejectionDoesNotAdvanceStreamWatermark" fullname="Neuralife.VirtualHand.Tests.UpperLimbRuntimeInputFrameTests.ConsumerRigRejectionDoesNotAdvanceStreamWatermark" methodname="ConsumerRigRejectionDoesNotAdvanceStreamWatermark" classname="Neuralife.VirtualHand.Tests.UpperLimbRuntimeInputFrameTests" runstate="Runnable" seed="1937143761" result="Passed" start-time="2026-12-07 18:24:24Z" end-time="2026-12-07 18:24:24Z" duration="0.009013" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2060" name="ExplicitEndRequiresANewerEpochToResume" fullname="Neuralife.VirtualHand.Tests.UpperLimbRuntimeInputFrameTests.ExplicitEndRequiresANewerEpochToResume" methodname="ExplicitEndRequiresANewerEpochToResume" classname="Neuralife.VirtualHand.Tests.UpperLimbRuntimeInputFrameTests" runstate="Runnable" seed="1045516742" result="Passed" start-time="2026-12-07 18:24:24Z" end-time="2026-12-07 18:24:24Z" duration="0.000530" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2056" name="LeftAndRightStreamsKeepIndependentWatermarks" fullname="Neuralife.VirtualHand.Tests.UpperLimbRuntimeInputFrameTests.LeftAndRightStreamsKeepIndependentWatermarks" methodname="LeftAndRightStreamsKeepIndependentWatermarks" classname="Neuralife.VirtualHand.Tests.UpperLimbRuntimeInputFrameTests" runstate="Runnable" seed="1141485060" result="Passed" start-time="2026-12-07 18:24:24Z" end-time="2026-12-07 18:24:24Z" duration="0.000221" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2062" name="NonFiniteFrameIsRejectedAndRecordedAsRawText" fullname="Neuralife.VirtualHand.Tests.UpperLimbRuntimeInputFrameTests.NonFiniteFrameIsRejectedAndRecordedAsRawText" methodname="NonFiniteFrameIsRejectedAndRecordedAsRawText" classname="Neuralife.VirtualHand.Tests.UpperLimbRuntimeInputFrameTests" runstate="Runnable" seed="1154829706" result="Passed" start-time="2026-12-07 18:24:24Z" end-time="2026-12-07 18:24:24Z" duration="0.001081" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2057" name="RejectedWatermarkDoesNotConsumeTheNextValidRevision" fullname="Neuralife.VirtualHand.Tests.UpperLimbRuntimeInputFrameTests.RejectedWatermarkDoesNotConsumeTheNextValidRevision" methodname="RejectedWatermarkDoesNotConsumeTheNextValidRevision" classname="Neuralife.VirtualHand.Tests.UpperLimbRuntimeInputFrameTests" runstate="Runnable" seed="2089390736" result="Passed" start-time="2026-12-07 18:24:24Z" end-time="2026-12-07 18:24:24Z" duration="0.000651" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2059" name="SilenceAndRecoveryAffectOnlyTheTimedOutSide" fullname="Neuralife.VirtualHand.Tests.UpperLimbRuntimeInputFrameTests.SilenceAndRecoveryAffectOnlyTheTimedOutSide" methodname="SilenceAndRecoveryAffectOnlyTheTimedOutSide" classname="Neuralife.VirtualHand.Tests.UpperLimbRuntimeInputFrameTests" runstate="Runnable" seed="1502739587" result="Passed" start-time="2026-12-07 18:24:24Z" end-time="2026-12-07 18:24:24Z" duration="0.000312" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2058" name="SourceChangeRequiresANewerEpoch" fullname="Neuralife.VirtualHand.Tests.UpperLimbRuntimeInputFrameTests.SourceChangeRequiresANewerEpoch" methodname="SourceChangeRequiresANewerEpoch" classname="Neuralife.VirtualHand.Tests.UpperLimbRuntimeInputFrameTests" runstate="Runnable" seed="1184927443" result="Passed" start-time="2026-12-07 18:24:24Z" end-time="2026-12-07 18:24:24Z" duration="0.000142" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>
