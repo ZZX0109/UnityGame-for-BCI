@@ -194,6 +194,232 @@ namespace Neuralife.VirtualHand.PlayTests
             });
         }
 
+        [UnityTest]
+        public IEnumerator AnatomicalElbowJcsDrivesSavedBilateralRigThroughJointInputFrames()
+        {
+            GameObject prefab = Resources.Load<GameObject>(BodyResource);
+            Assert.IsNotNull(prefab, "The saved FirstPersonFullBody resource is required.");
+            _bodyObject = Object.Instantiate(prefab);
+            FullBodyPoseController body = _bodyObject.GetComponentInChildren<FullBodyPoseController>(true);
+            Assert.IsNotNull(body);
+            Assert.IsTrue(body.ApplyPose(FullBodyPoseController.PoseNaturalSeated));
+
+            _handRigObject = new GameObject("B2.AnatomicalElbowJcs.TestHandRig");
+            HandInputRouter router = _handRigObject.AddComponent<HandInputRouter>();
+            VirtualHandHost host = _handRigObject.AddComponent<VirtualHandHost>();
+            host.inputRouter = router;
+            Assert.IsTrue(BilateralUpperLimbRuntimeInstaller.TryInstall(
+                _bodyObject, _handRigObject, _handRigObject.transform,
+                out BilateralUpperLimbController runtime, out string installError), installError);
+            Assert.IsNotNull(runtime);
+            runtime.preventProxyPenetration = false;
+            runtime.maximumJointSpeedDegPerSecond = 1000f;
+            runtime.maximumJointAccelerationDegPerSecondSquared = 10000f;
+
+            yield return null;
+            Assert.IsTrue(runtime.IsReady, "The saved full-body prefab must initialize the production runtime.");
+            yield return null;
+
+            Assert.IsTrue(body.TryGetUpperLimbGeometry(
+                SeatedHandSide.Left, out UpperLimbArmGeometry leftGeometry));
+            Assert.IsTrue(body.TryGetUpperLimbGeometry(
+                SeatedHandSide.Right, out UpperLimbArmGeometry rightGeometry));
+            UpperLimbAnatomicalFrameSet neutralLeft = BuildFrames(SeatedHandSide.Left, Vector3.zero);
+            UpperLimbAnatomicalFrameSet neutralRight = BuildFrames(SeatedHandSide.Right, Vector3.zero);
+            Assert.IsTrue(UpperLimbAnatomicalElbowCalibration.TryCreate(
+                neutralLeft, runtime.LeftCurrent,
+                out UpperLimbAnatomicalElbowCalibration leftCalibration, out string leftCalibrationError),
+                leftCalibrationError);
+            Assert.IsTrue(UpperLimbAnatomicalElbowCalibration.TryCreate(
+                neutralRight, runtime.RightCurrent,
+                out UpperLimbAnatomicalElbowCalibration rightCalibration, out string rightCalibrationError),
+                rightCalibrationError);
+
+            const float elbowFlexionDeltaDeg = 24f;
+            const float anatomicalPronationDeltaDeg = 28f;
+            UpperLimbAnatomicalFrameSet leftFlexionOnlyFrames = CreateKnownElbowMotion(
+                neutralLeft, elbowFlexionDeltaDeg, 0f);
+            UpperLimbAnatomicalFrameSet rightFlexionOnlyFrames = CreateKnownElbowMotion(
+                neutralRight, elbowFlexionDeltaDeg, 0f);
+            UpperLimbAnatomicalFrameSet leftMovedFrames = CreateKnownElbowMotion(
+                neutralLeft, elbowFlexionDeltaDeg, anatomicalPronationDeltaDeg);
+            UpperLimbAnatomicalFrameSet rightMovedFrames = CreateKnownElbowMotion(
+                neutralRight, elbowFlexionDeltaDeg, anatomicalPronationDeltaDeg);
+            Assert.IsTrue(leftCalibration.TryCreateJointInputFrame(
+                leftFlexionOnlyFrames, 1, 1, 1d, "SyntheticAnatomicalClock",
+                out UpperLimbJointInputFrame leftFlexionOnlyInput,
+                out UpperLimbAnatomicalElbowMapResult leftFlexionOnlyMapped,
+                out string leftFlexionOnlyMapError), leftFlexionOnlyMapError);
+            Assert.IsTrue(leftCalibration.TryCreateJointInputFrame(
+                leftMovedFrames, 1, 2, 2d, "SyntheticAnatomicalClock",
+                out UpperLimbJointInputFrame leftInput,
+                out UpperLimbAnatomicalElbowMapResult leftMapped, out string leftMapError), leftMapError);
+            Assert.IsTrue(rightCalibration.TryCreateJointInputFrame(
+                rightFlexionOnlyFrames, 1, 1, 1d, "SyntheticAnatomicalClock",
+                out UpperLimbJointInputFrame rightFlexionOnlyInput,
+                out UpperLimbAnatomicalElbowMapResult rightFlexionOnlyMapped,
+                out string rightFlexionOnlyMapError), rightFlexionOnlyMapError);
+            Assert.IsTrue(rightCalibration.TryCreateJointInputFrame(
+                rightMovedFrames, 1, 2, 2d, "SyntheticAnatomicalClock",
+                out UpperLimbJointInputFrame rightInput,
+                out UpperLimbAnatomicalElbowMapResult rightMapped, out string rightMapError), rightMapError);
+
+            ArmSnapshot leftNeutral = CaptureArm(body, SeatedHandSide.Left);
+            ArmSnapshot rightNeutral = CaptureArm(body, SeatedHandSide.Right);
+            Assert.IsTrue(runtime.TrySetJointInputFrame(
+                leftFlexionOnlyInput, 5d, out UpperLimbJointAngles leftFlexionOnlyAccepted,
+                out bool leftFlexionOnlyClamped),
+                runtime.LastAdmissionError);
+            Assert.IsFalse(leftFlexionOnlyClamped,
+                "The synthetic test target is expected to remain inside the configured model limits.");
+            AssertJointAngle(leftFlexionOnlyMapped.jointAngles, leftFlexionOnlyAccepted, 0.001f);
+
+            for (int i = 0; i < 90; i++)
+                yield return null;
+
+            ArmSnapshot leftAfterFlexionOnly = CaptureArm(body, SeatedHandSide.Left);
+            ArmSnapshot rightAfterLeftFlexion = CaptureArm(body, SeatedHandSide.Right);
+            Vector3 leftForearmAxisBeforePronationWorld = body.leftElbow.TransformDirection(
+                leftGeometry.forearmLongAxisLocal).normalized;
+            Assert.That(MeasurePositionDrift(leftNeutral, leftAfterFlexionOnly), Is.GreaterThan(0.01f));
+            Assert.That(MeasurePositionDrift(rightNeutral, rightAfterLeftFlexion),
+                Is.LessThanOrEqualTo(PositionToleranceM));
+            Assert.That(MeasureRotationDrift(rightNeutral, rightAfterLeftFlexion),
+                Is.LessThanOrEqualTo(RotationToleranceDeg));
+            Assert.That(runtime.LeftCurrent.elbowFlexionDeg,
+                Is.EqualTo(leftFlexionOnlyMapped.jointAngles.elbowFlexionDeg).Within(0.2f));
+            Assert.That(runtime.LeftCurrent.forearmPronationDeg,
+                Is.EqualTo(leftFlexionOnlyMapped.jointAngles.forearmPronationDeg).Within(0.2f));
+
+            Assert.IsTrue(runtime.TrySetJointInputFrame(
+                leftInput, 5d, out UpperLimbJointAngles leftAccepted, out bool leftClamped),
+                runtime.LastAdmissionError);
+            Assert.IsFalse(leftClamped);
+            AssertJointAngle(leftMapped.jointAngles, leftAccepted, 0.001f);
+
+            for (int i = 0; i < 90; i++)
+                yield return null;
+
+            ArmSnapshot leftAfterLeftInput = CaptureArm(body, SeatedHandSide.Left);
+            ArmSnapshot rightAfterLeftInput = CaptureArm(body, SeatedHandSide.Right);
+            float leftWristTwistDeg = MeasureSignedWristTwistDeg(
+                leftAfterFlexionOnly.wristRotation, leftAfterLeftInput.wristRotation,
+                leftForearmAxisBeforePronationWorld);
+            float leftMovementDuringLeftInputM = MeasurePositionDrift(leftNeutral, leftAfterLeftInput);
+            float rightDriftDuringLeftInputM = MeasurePositionDrift(rightNeutral, rightAfterLeftInput);
+            float rightRotationDriftDuringLeftInputDeg = MeasureRotationDrift(rightNeutral, rightAfterLeftInput);
+            float leftUpperLengthM = Vector3.Distance(body.leftUpperArm.position, body.leftElbow.position);
+            float leftForearmLengthM = Vector3.Distance(body.leftElbow.position, body.leftWrist.position);
+            Assert.That(leftMovementDuringLeftInputM, Is.GreaterThan(0.01f));
+            Assert.That(Mathf.Abs(leftWristTwistDeg), Is.EqualTo(anatomicalPronationDeltaDeg).Within(0.75f));
+            Assert.That(leftWristTwistDeg,
+                Is.EqualTo(leftMapped.runtimeForearmPronationDeltaDeg * -1f).Within(0.75f),
+                "The saved left wrist bone must twist with the existing FK side convention.");
+            Assert.That(rightDriftDuringLeftInputM, Is.LessThanOrEqualTo(PositionToleranceM));
+            Assert.That(rightRotationDriftDuringLeftInputDeg, Is.LessThanOrEqualTo(RotationToleranceDeg));
+            Assert.That(runtime.LeftCurrent.elbowFlexionDeg,
+                Is.EqualTo(leftMapped.jointAngles.elbowFlexionDeg).Within(0.2f));
+            Assert.That(runtime.LeftCurrent.forearmPronationDeg,
+                Is.EqualTo(leftMapped.jointAngles.forearmPronationDeg).Within(0.2f));
+            Assert.That(leftUpperLengthM, Is.EqualTo(leftGeometry.upperArmLengthM).Within(PositionToleranceM));
+            Assert.That(leftForearmLengthM, Is.EqualTo(leftGeometry.forearmLengthM).Within(PositionToleranceM));
+
+            Assert.IsTrue(runtime.TrySetJointInputFrame(
+                rightFlexionOnlyInput, 5d, out UpperLimbJointAngles rightFlexionOnlyAccepted,
+                out bool rightFlexionOnlyClamped),
+                runtime.LastAdmissionError);
+            Assert.IsFalse(rightFlexionOnlyClamped);
+            AssertJointAngle(rightFlexionOnlyMapped.jointAngles, rightFlexionOnlyAccepted, 0.001f);
+
+            for (int i = 0; i < 90; i++)
+                yield return null;
+
+            ArmSnapshot leftAfterRightFlexion = CaptureArm(body, SeatedHandSide.Left);
+            ArmSnapshot rightAfterFlexionOnly = CaptureArm(body, SeatedHandSide.Right);
+            Vector3 rightForearmAxisBeforePronationWorld = body.rightElbow.TransformDirection(
+                rightGeometry.forearmLongAxisLocal).normalized;
+            Assert.That(MeasurePositionDrift(leftAfterLeftInput, leftAfterRightFlexion),
+                Is.LessThanOrEqualTo(PositionToleranceM));
+            Assert.That(MeasureRotationDrift(leftAfterLeftInput, leftAfterRightFlexion),
+                Is.LessThanOrEqualTo(RotationToleranceDeg));
+
+            Assert.IsTrue(runtime.TrySetJointInputFrame(
+                rightInput, 5d, out UpperLimbJointAngles rightAccepted, out bool rightClamped),
+                runtime.LastAdmissionError);
+            Assert.IsFalse(rightClamped);
+            AssertJointAngle(rightMapped.jointAngles, rightAccepted, 0.001f);
+
+            for (int i = 0; i < 90; i++)
+                yield return null;
+
+            ArmSnapshot leftAfterRightInput = CaptureArm(body, SeatedHandSide.Left);
+            ArmSnapshot rightAfterRightInput = CaptureArm(body, SeatedHandSide.Right);
+            float rightWristTwistDeg = MeasureSignedWristTwistDeg(
+                rightAfterFlexionOnly.wristRotation, rightAfterRightInput.wristRotation,
+                rightForearmAxisBeforePronationWorld);
+            float rightMovementDuringRightInputM = MeasurePositionDrift(rightNeutral, rightAfterRightInput);
+            float leftDriftDuringRightInputM = MeasurePositionDrift(leftAfterLeftInput, leftAfterRightInput);
+            float leftRotationDriftDuringRightInputDeg = MeasureRotationDrift(leftAfterLeftInput, leftAfterRightInput);
+            float rightUpperLengthM = Vector3.Distance(body.rightUpperArm.position, body.rightElbow.position);
+            float rightForearmLengthM = Vector3.Distance(body.rightElbow.position, body.rightWrist.position);
+            Assert.That(rightMovementDuringRightInputM, Is.GreaterThan(0.01f));
+            Assert.That(Mathf.Abs(rightWristTwistDeg), Is.EqualTo(anatomicalPronationDeltaDeg).Within(0.75f));
+            Assert.That(rightWristTwistDeg,
+                Is.EqualTo(rightMapped.runtimeForearmPronationDeltaDeg).Within(0.75f),
+                "The saved right wrist bone must twist with the existing FK side convention.");
+            Assert.That(leftDriftDuringRightInputM, Is.LessThanOrEqualTo(PositionToleranceM));
+            Assert.That(leftRotationDriftDuringRightInputDeg, Is.LessThanOrEqualTo(RotationToleranceDeg));
+            Assert.That(runtime.RightCurrent.elbowFlexionDeg,
+                Is.EqualTo(rightMapped.jointAngles.elbowFlexionDeg).Within(0.2f));
+            Assert.That(runtime.RightCurrent.forearmPronationDeg,
+                Is.EqualTo(rightMapped.jointAngles.forearmPronationDeg).Within(0.2f));
+            Assert.That(rightUpperLengthM, Is.EqualTo(rightGeometry.upperArmLengthM).Within(PositionToleranceM));
+            Assert.That(rightForearmLengthM, Is.EqualTo(rightGeometry.forearmLengthM).Within(PositionToleranceM));
+
+            Assert.IsTrue(runtime.TryGetMotionFrame(SeatedHandSide.Left, out UpperLimbMotionFrame leftMotion));
+            Assert.IsTrue(runtime.TryGetMotionFrame(SeatedHandSide.Right, out UpperLimbMotionFrame rightMotion));
+            Assert.AreEqual(UpperLimbInputProvenance.KinematicInference, leftMotion.provenance);
+            Assert.AreEqual(UpperLimbInputProvenance.KinematicInference, rightMotion.provenance);
+            Assert.AreEqual(SyntheticSourceId, leftMotion.sourceId);
+            Assert.AreEqual(SyntheticSourceId, rightMotion.sourceId);
+
+            WriteAnatomicalJcsEvidence(new AnatomicalJcsEvidence
+            {
+                testName = nameof(AnatomicalElbowJcsDrivesSavedBilateralRigThroughJointInputFrames),
+                bodyPrefabPath = BodyPrefabPath,
+                runtimeInstaller = nameof(BilateralUpperLimbRuntimeInstaller.TryInstall),
+                syntheticFixture = true,
+                inputProvenance = UpperLimbInputProvenance.KinematicInference.ToString(),
+                metricTrunkCollisionProxyEnabled = runtime.preventProxyPenetration,
+                sourceId = SyntheticSourceId,
+                sourceClockId = leftMotion.sourceClockId,
+                anatomicalElbowFlexionDeltaDeg = elbowFlexionDeltaDeg,
+                anatomicalPronationDeltaDeg = anatomicalPronationDeltaDeg,
+                leftRuntimePronationDeltaDeg = leftMapped.runtimeForearmPronationDeltaDeg,
+                rightRuntimePronationDeltaDeg = rightMapped.runtimeForearmPronationDeltaDeg,
+                leftElbowFlexionTargetDeg = leftMapped.jointAngles.elbowFlexionDeg,
+                leftElbowFlexionActualDeg = runtime.LeftCurrent.elbowFlexionDeg,
+                rightElbowFlexionTargetDeg = rightMapped.jointAngles.elbowFlexionDeg,
+                rightElbowFlexionActualDeg = runtime.RightCurrent.elbowFlexionDeg,
+                leftPronationTargetDeg = leftMapped.jointAngles.forearmPronationDeg,
+                leftPronationActualDeg = runtime.LeftCurrent.forearmPronationDeg,
+                leftMeasuredWristTwistDeg = leftWristTwistDeg,
+                rightPronationTargetDeg = rightMapped.jointAngles.forearmPronationDeg,
+                rightPronationActualDeg = runtime.RightCurrent.forearmPronationDeg,
+                rightMeasuredWristTwistDeg = rightWristTwistDeg,
+                leftMovingArmDisplacementM = leftMovementDuringLeftInputM,
+                rightOppositeSideDriftDuringLeftInputM = rightDriftDuringLeftInputM,
+                rightOppositeSideRotationDriftDuringLeftInputDeg = rightRotationDriftDuringLeftInputDeg,
+                rightMovingArmDisplacementM = rightMovementDuringRightInputM,
+                leftOppositeSideDriftDuringRightInputM = leftDriftDuringRightInputM,
+                leftOppositeSideRotationDriftDuringRightInputDeg = leftRotationDriftDuringRightInputDeg,
+                leftUpperArmLengthM = leftUpperLengthM,
+                leftForearmLengthM = leftForearmLengthM,
+                rightUpperArmLengthM = rightUpperLengthM,
+                rightForearmLengthM = rightForearmLengthM
+            });
+        }
+
         [UnityTearDown]
         public IEnumerator TearDown()
         {
@@ -266,6 +492,70 @@ namespace Neuralife.VirtualHand.PlayTests
             return frames;
         }
 
+        static UpperLimbAnatomicalFrameSet CreateKnownElbowMotion(
+            UpperLimbAnatomicalFrameSet neutralFrames,
+            float elbowFlexionDeltaDeg,
+            float forearmPronationDeltaDeg)
+        {
+            Vector3 flexionAxis = neutralFrames.humerus.axisZBody.normalized;
+            Quaternion elbowFlexion = Quaternion.AngleAxis(elbowFlexionDeltaDeg, flexionAxis);
+            Vector3 forearmLongAxis = elbowFlexion * neutralFrames.forearm.axisYBody;
+            Quaternion forearmPronation = Quaternion.AngleAxis(forearmPronationDeltaDeg, forearmLongAxis);
+            Quaternion forearmMotion = forearmPronation * elbowFlexion;
+            return new UpperLimbAnatomicalFrameSet
+            {
+                schemaVersion = neutralFrames.schemaVersion,
+                side = neutralFrames.side,
+                calibrationId = neutralFrames.calibrationId,
+                sourceId = neutralFrames.sourceId,
+                sourceFrameId = neutralFrames.sourceFrameId,
+                calibrationPoseId = neutralFrames.calibrationPoseId,
+                evidenceReference = neutralFrames.evidenceReference,
+                provenance = neutralFrames.provenance,
+                syntheticFixture = neutralFrames.syntheticFixture,
+                humerusForearmReferenceAngleDeg = neutralFrames.humerusForearmReferenceAngleDeg,
+                thorax = neutralFrames.thorax,
+                clavicle = neutralFrames.clavicle,
+                scapula = neutralFrames.scapula,
+                humerus = neutralFrames.humerus,
+                forearm = RotateFrame(neutralFrames.forearm, forearmMotion)
+            };
+        }
+
+        static UpperLimbAnatomicalSegmentFrame RotateFrame(
+            UpperLimbAnatomicalSegmentFrame frame, Quaternion rotation)
+        {
+            frame.axisXBody = rotation * frame.axisXBody;
+            frame.axisYBody = rotation * frame.axisYBody;
+            frame.axisZBody = rotation * frame.axisZBody;
+            return frame;
+        }
+
+        static void AssertJointAngle(UpperLimbJointAngles expected, UpperLimbJointAngles actual, float toleranceDeg)
+        {
+            Assert.That(actual.shoulderFlexionDeg, Is.EqualTo(expected.shoulderFlexionDeg).Within(toleranceDeg));
+            Assert.That(actual.shoulderAbductionDeg, Is.EqualTo(expected.shoulderAbductionDeg).Within(toleranceDeg));
+            Assert.That(actual.shoulderRotationDeg, Is.EqualTo(expected.shoulderRotationDeg).Within(toleranceDeg));
+            Assert.That(actual.elbowFlexionDeg, Is.EqualTo(expected.elbowFlexionDeg).Within(toleranceDeg));
+            Assert.That(actual.forearmPronationDeg, Is.EqualTo(expected.forearmPronationDeg).Within(toleranceDeg));
+            Assert.That(actual.wristFlexionDeg, Is.EqualTo(expected.wristFlexionDeg).Within(toleranceDeg));
+            Assert.That(actual.wristDeviationDeg, Is.EqualTo(expected.wristDeviationDeg).Within(toleranceDeg));
+            Assert.That(actual.clavicleProtractionDeg, Is.EqualTo(expected.clavicleProtractionDeg).Within(toleranceDeg));
+            Assert.That(actual.clavicleElevationDeg, Is.EqualTo(expected.clavicleElevationDeg).Within(toleranceDeg));
+            Assert.That(actual.clavicleAxialRotationDeg, Is.EqualTo(expected.clavicleAxialRotationDeg).Within(toleranceDeg));
+        }
+
+        static float MeasureSignedWristTwistDeg(
+            Quaternion beforeWristRotation, Quaternion afterWristRotation, Vector3 forearmAxisWorld)
+        {
+            Vector3 axis = forearmAxisWorld.normalized;
+            Vector3 beforeReference = Vector3.ProjectOnPlane(beforeWristRotation * Vector3.up, axis);
+            Vector3 afterReference = Vector3.ProjectOnPlane(afterWristRotation * Vector3.up, axis);
+            if (beforeReference.sqrMagnitude <= 0.0001f || afterReference.sqrMagnitude <= 0.0001f)
+                Assert.Fail("Wrist twist measurement is singular because the wrist reference axis aligns with the forearm axis.");
+            return Vector3.SignedAngle(beforeReference.normalized, afterReference.normalized, axis);
+        }
+
         static ArmSnapshot CaptureArm(FullBodyPoseController body, SeatedHandSide side)
         {
             bool left = side == SeatedHandSide.Left;
@@ -297,6 +587,14 @@ namespace Neuralife.VirtualHand.PlayTests
         {
             string path = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "evidence", "B2",
                 "anatomical-frames", "prefab-playmode.json"));
+            Directory.CreateDirectory(Path.GetDirectoryName(path));
+            File.WriteAllText(path, JsonUtility.ToJson(evidence, true));
+        }
+
+        static void WriteAnatomicalJcsEvidence(AnatomicalJcsEvidence evidence)
+        {
+            string path = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "evidence", "B2",
+                "anatomical-frames", "anatomical-jcs-playmode.json"));
             Directory.CreateDirectory(Path.GetDirectoryName(path));
             File.WriteAllText(path, JsonUtility.ToJson(evidence, true));
         }
@@ -333,6 +631,43 @@ namespace Neuralife.VirtualHand.PlayTests
             public float rightForearmLengthM;
             public Vector3 leftFinalWristWorld;
             public Vector3 rightFinalWristWorld;
+        }
+
+        [Serializable]
+        sealed class AnatomicalJcsEvidence
+        {
+            public string testName;
+            public string bodyPrefabPath;
+            public string runtimeInstaller;
+            public bool syntheticFixture;
+            public string inputProvenance;
+            public bool metricTrunkCollisionProxyEnabled;
+            public string sourceId;
+            public string sourceClockId;
+            public float anatomicalElbowFlexionDeltaDeg;
+            public float anatomicalPronationDeltaDeg;
+            public float leftRuntimePronationDeltaDeg;
+            public float rightRuntimePronationDeltaDeg;
+            public float leftElbowFlexionTargetDeg;
+            public float leftElbowFlexionActualDeg;
+            public float rightElbowFlexionTargetDeg;
+            public float rightElbowFlexionActualDeg;
+            public float leftPronationTargetDeg;
+            public float leftPronationActualDeg;
+            public float leftMeasuredWristTwistDeg;
+            public float rightPronationTargetDeg;
+            public float rightPronationActualDeg;
+            public float rightMeasuredWristTwistDeg;
+            public float leftMovingArmDisplacementM;
+            public float rightOppositeSideDriftDuringLeftInputM;
+            public float rightOppositeSideRotationDriftDuringLeftInputDeg;
+            public float rightMovingArmDisplacementM;
+            public float leftOppositeSideDriftDuringRightInputM;
+            public float leftOppositeSideRotationDriftDuringRightInputDeg;
+            public float leftUpperArmLengthM;
+            public float leftForearmLengthM;
+            public float rightUpperArmLengthM;
+            public float rightForearmLengthM;
         }
 
         struct ArmSnapshot

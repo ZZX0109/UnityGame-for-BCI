@@ -1,6 +1,6 @@
-# B2 progress: sourced anatomical frames and shared wrist-target bridge
+# B2 progress: sourced anatomical frames, shared wrist target, and elbow JCS subset
 
-**Status:** partial implementation. The anatomical landmark builder now feeds a calibrated, bilateral wrist-target adapter that submits through the existing shared IK path and drives the saved full-body rig. This does not complete B2 or the full upper-limb runtime; current motion inputs are synthetic fixtures and do not establish anatomical or clinical validity.
+**Status:** partial implementation. The anatomical landmark builder feeds a calibrated bilateral wrist-target adapter through the existing shared IK path. A second adapter now separates elbow flexion from forearm axial rotation and submits both through the existing versioned joint-input path to the saved full-body rig. This does not complete B2 or the full upper-limb runtime; current motion inputs are synthetic fixtures and do not establish anatomical or clinical validity.
 
 ## Implementation
 
@@ -11,23 +11,28 @@
 - `UpperLimbAnatomicalWristTargetCalibration` stores the sourced neutral forearm frame, avatar wrist offset/orientation, and named avatar pose. It maps current forearm-frame motion to a wrist target and refuses changed side/source/frame/calibration metadata.
 - `BilateralUpperLimbController.TryCalibrateAnatomicalWristTarget` and `TrySetAnatomicalWristTarget` use independent left/right calibrations. The adapter submits the mapped target through `TrySetWristTargetWorld`; the existing `FullBodyPoseController` remains the sole arm-bone writer and the existing hand provider/router remains the only hand-control route.
 - A named avatar-pose change invalidates the saved wrist calibration until it is recalibrated. Synthetic anatomical frames must retain `KinematicInference` input provenance.
+- `UpperLimbAnatomicalElbowCalibration` maps humerus-frame-relative flexion about the calibrated humerus Z axis and forearm twist about the calibrated forearm Y axis into the existing elbow-flexion and pronation channels. Per-side neutral angles and source metadata are retained.
+- Carrying-angle deviation and remaining non-axial forearm swing are returned as explicit residuals rather than folded into hinge flexion or pronation. Common humerus rotation is reported as a metric; this mapper does not yet assign it to shoulder channels.
+- The mapper creates the existing v1 `UpperLimbJointInputFrame` in radians, labels inferred angles `KinematicInference`, and leaves source clock, epoch, revision, and timestamp supplied by the caller. The existing `BilateralUpperLimbController` and `FullBodyPoseController` remain the joint-frame route and sole arm-bone writer.
 - The optional metric trunk-collision proxy is disabled in the PlayMode fixture, matching `StreetCrossingFullBodyBinding`: the clean saved prefab has no authored torso-proxy landmarks. This test does not verify collision-safe paths.
 - The builder does not force the humerus reference angle to 90 degrees, infer clinical ROM, or certify that a supplied capture pose met the ISB reference pose. GH is an estimated rotation centre; clavicle axial rotation is not observable from SC/AC palpation alone.
 
 ## Verification
 
-- Unity `2022.3.62f3c1` EditMode: `UpperLimbAnatomicalFrameBuilderTests`, **8 passed / 0 failed**.
+- Unity `2022.3.62f3c1` EditMode: `UpperLimbAnatomicalFrameBuilderTests`, **10 passed / 0 failed**. The added cases verify bilateral flexion/pronation separation, v1 frame metadata and provenance, source mismatch rejection, and singular-axis rejection.
 - Unity `2022.3.62f3c1` PlayMode: `BilateralAnatomicalFramesDriveSavedRigThroughSharedIk`, **1 passed / 0 failed**, using `Assets/StreetCrossing/Resources/FirstPersonFullBody.prefab` through `BilateralUpperLimbRuntimeInstaller.TryInstall`.
+- Unity `2022.3.62f3c1` PlayMode: `AnatomicalElbowJcsDrivesSavedBilateralRigThroughJointInputFrames`, **1 passed / 0 failed**, using the same saved prefab and production installer. It first changes elbow flexion, then changes pronation alone; it checks the actual wrist bone twist against each side's existing runtime sign, independent side motion, unchanged opposite-side bones, and measured segment lengths.
 - The PlayMode fixture verifies named-pose invalidation, left/right independent targets, actual movement of the saved upper-arm/elbow/wrist transforms, opposite-side position and rotation drift, segment lengths, target residuals, and input provenance.
 - Recorded actual wrist position residuals: left **0.00072 m**, right **0.00104 m**. Wrist orientation residuals: left **0.547°**, right **0.708°**. Opposite-side drift while the other arm moves: **0 m** in the fixture. Upper-arm lengths: **0.2460 m** per side; forearm lengths: **0.2424 m** per side.
-- XML results: `editmode-results.xml` and `playmode-results.xml`. Runtime metrics: `prefab-playmode.json`.
-- Fixtures use synthetic landmark coordinates, manual axis-calibration provenance, and `KinematicInference` motion provenance. These tests verify software integration and bone response only; they do not establish human landmark accuracy, patient performance, clinical ROM, or real-device tracking accuracy.
+- In the sequential elbow-JCS fixture, actual wrist twist is **−28.000° left** and **−28.000° right** for the same positive synthetic anatomical pronation change. Opposite-side position/rotation drift is **0 m / 0°** during each side's input. Upper-arm lengths are **0.2460 m** and forearm lengths **0.2424 m** per side. These are fixture-to-rig software residuals, not patient measurements.
+- XML results: baseline `editmode-results.xml` and wrist-target `playmode-results.xml`; current elbow-JCS results `elbow-jcs-editmode-results.xml` and `anatomical-jcs-playmode-results.xml`. Runtime metrics: `prefab-playmode.json` and `anatomical-jcs-playmode.json`.
+- Fixtures use synthetic landmark coordinates, manual axis-calibration provenance, and `KinematicInference` motion provenance. The metric trunk collision proxy is disabled because the prefab lacks authored torso landmarks. These tests verify software integration and bone response only; they do not establish human landmark accuracy, patient performance, clinical ROM, or real-device tracking accuracy.
 
 ## Remaining B2 work
 
 1. Acquire bilateral anatomical landmark or tracked-motion data with documented capture pose, measurement source, and evidence. Validate the ISB reference-pose assumptions independently.
-2. Decompose measured shoulder, elbow, forearm, and wrist frame changes into the intended anatomical joint channels. The current bridge maps a forearm-frame change to one wrist target; it does not yet independently recover anatomical shoulder rotation, forearm pronation/supination, and wrist flexion/deviation.
+2. Add and validate a shoulder-channel decomposition from measured humerus/scapula/clavicle frames. Current common humerus rotation is only reported; the elbow adapter maps flexion and forearm axial rotation, while anatomical wrist flexion/extension and radial/ulnar deviation remain unmapped.
 3. Configure and verify torso-proxy landmarks before enabling the optional collision path; test collision-limited motion and out-of-range rejection with the real scene setup.
-4. Verify the adapter in the running Game03 scene and other target postures, including loss/recovery and coordinate-frame changes. Capture scene evidence and compare residuals against an independently sourced reference.
+4. Verify both adapters in the running Game03 scene and other target postures, including loss/recovery and coordinate-frame changes. Capture scene evidence and compare residuals against an independently sourced reference.
 
 The definitions used here follow the ISB recommendation for shoulder, elbow, forearm, wrist, and hand coordinate systems. The paper specifies left-side mirroring, landmark definitions, the pose-dependent humerus option 2, and the limitations around GH and clavicle measurements: [Wu et al. (2005), ISB Part II](https://isbweb.org/images/documents/standards/Wu%20et%20al%20J%20Biomech%2038%20%282005%29%20981%E2%80%93992.pdf).

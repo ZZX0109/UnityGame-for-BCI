@@ -165,6 +165,96 @@ namespace Neuralife.VirtualHand.Tests
         }
 
         [Test]
+        public void AnatomicalElbowMapperSeparatesFlexionAndPronationForBothSides()
+        {
+            const float commonHumerusRotationDeg = 17f;
+            const float elbowFlexionDeltaDeg = 22f;
+            const float forearmPronationDeltaDeg = 31f;
+            foreach (SeatedHandSide side in new[] { SeatedHandSide.Left, SeatedHandSide.Right })
+            {
+                Assert.IsTrue(UpperLimbAnatomicalFrameBuilder.TryBuild(
+                    CreateFixture(side, Quaternion.identity, Vector3.zero),
+                    out UpperLimbAnatomicalFrameSet neutralFrames, out string neutralError), neutralError);
+                var neutralJoints = new UpperLimbJointAngles
+                {
+                    shoulderFlexionDeg = 9f,
+                    elbowFlexionDeg = 46f,
+                    forearmPronationDeg = 7f,
+                    wristFlexionDeg = -4f
+                };
+                Assert.IsTrue(UpperLimbAnatomicalElbowCalibration.TryCreate(
+                    neutralFrames, neutralJoints,
+                    out UpperLimbAnatomicalElbowCalibration calibration, out string calibrationError),
+                    calibrationError);
+
+                UpperLimbAnatomicalFrameSet currentFrames = CreateKnownElbowMotion(
+                    neutralFrames, commonHumerusRotationDeg,
+                    elbowFlexionDeltaDeg, forearmPronationDeltaDeg);
+                Assert.IsTrue(calibration.TryMap(currentFrames,
+                    out UpperLimbAnatomicalElbowMapResult mapped, out string mapError), mapError);
+
+                Assert.That(mapped.commonHumerusRotationDeg,
+                    Is.EqualTo(commonHumerusRotationDeg).Within(0.1f));
+                Assert.That(mapped.elbowFlexionDeltaDeg,
+                    Is.EqualTo(elbowFlexionDeltaDeg).Within(0.1f));
+                Assert.That(mapped.forearmPronationDeltaDeg,
+                    Is.EqualTo(forearmPronationDeltaDeg).Within(0.1f));
+                float sideSign = side == SeatedHandSide.Right ? 1f : -1f;
+                Assert.That(mapped.runtimeForearmPronationDeltaDeg,
+                    Is.EqualTo(-sideSign * forearmPronationDeltaDeg).Within(0.1f));
+                Assert.That(mapped.jointAngles.shoulderFlexionDeg,
+                    Is.EqualTo(neutralJoints.shoulderFlexionDeg).Within(0.001f),
+                    "Common humerus rotation is reported without being mislabeled as elbow flexion.");
+                Assert.That(mapped.jointAngles.elbowFlexionDeg,
+                    Is.EqualTo(neutralJoints.elbowFlexionDeg + elbowFlexionDeltaDeg).Within(0.1f));
+                Assert.That(mapped.jointAngles.forearmPronationDeg,
+                    Is.EqualTo(neutralJoints.forearmPronationDeg - sideSign * forearmPronationDeltaDeg).Within(0.1f));
+                Assert.That(mapped.jointAngles.wristFlexionDeg,
+                    Is.EqualTo(neutralJoints.wristFlexionDeg).Within(0.001f));
+                Assert.That(mapped.carryingAngleResidualDeg, Is.LessThan(0.1f));
+                Assert.That(mapped.forearmNonAxialResidualDeg, Is.LessThan(0.1f));
+
+                Assert.IsTrue(calibration.TryCreateJointInputFrame(
+                    currentFrames, 1, 1, 1.25d, "SyntheticAnatomicalClock",
+                    out UpperLimbJointInputFrame inputFrame,
+                    out UpperLimbAnatomicalElbowMapResult frameMap, out string frameError), frameError);
+                Assert.AreEqual(side, inputFrame.side);
+                Assert.AreEqual(UpperLimbInputProvenance.KinematicInference, inputFrame.provenance);
+                Assert.AreEqual(currentFrames.sourceId, inputFrame.sourceId);
+                Assert.That(frameMap.jointAngles.elbowFlexionDeg,
+                    Is.EqualTo(mapped.jointAngles.elbowFlexionDeg).Within(0.001f));
+                Assert.That(inputFrame.jointAnglesRad.ToDegrees().forearmPronationDeg,
+                    Is.EqualTo(mapped.jointAngles.forearmPronationDeg).Within(0.001f));
+            }
+        }
+
+        [Test]
+        public void AnatomicalElbowMapperRejectsMismatchedSourcesAndSingularFlexionAxes()
+        {
+            Assert.IsTrue(UpperLimbAnatomicalFrameBuilder.TryBuild(
+                CreateFixture(SeatedHandSide.Right, Quaternion.identity, Vector3.zero),
+                out UpperLimbAnatomicalFrameSet neutralFrames, out string neutralError), neutralError);
+            Assert.IsTrue(UpperLimbAnatomicalElbowCalibration.TryCreate(
+                neutralFrames, default, out UpperLimbAnatomicalElbowCalibration calibration,
+                out string calibrationError), calibrationError);
+
+            UpperLimbAnatomicalFrameSet changedSource = CreateKnownElbowMotion(
+                neutralFrames, 0f, 10f, 12f);
+            changedSource.sourceId = "DifferentAnatomicalSource";
+            Assert.IsFalse(calibration.TryMap(changedSource, out _, out string sourceError));
+            StringAssert.Contains("do not match", sourceError);
+
+            UpperLimbAnatomicalFrameSet singular = CreateKnownElbowMotion(
+                neutralFrames, 0f, 10f, 12f);
+            Quaternion alignWithHinge = Quaternion.FromToRotation(
+                singular.forearm.axisYBody, neutralFrames.humerus.axisZBody);
+            singular.forearm = RotateFrame(singular.forearm, alignWithHinge);
+            Assert.IsTrue(singular.IsValid);
+            Assert.IsFalse(calibration.TryMap(singular, out _, out string singularError));
+            StringAssert.Contains("singular", singularError);
+        }
+
+        [Test]
         public void SyntheticFixtureCannotClaimAnatomicalLandmarkProvenance()
         {
             UpperLimbAnatomicalLandmarkSet landmarks = CreateFixture(
@@ -206,6 +296,55 @@ namespace Neuralife.VirtualHand.Tests
             SeatedHandSide side, Quaternion sourceToBody, Vector3 sourceOriginBodyM)
         {
             return CreateFixture(side, sourceToBody, sourceOriginBodyM, Quaternion.identity);
+        }
+
+        static UpperLimbAnatomicalFrameSet CreateKnownElbowMotion(
+            UpperLimbAnatomicalFrameSet neutralFrames,
+            float commonHumerusRotationDeg,
+            float elbowFlexionDeltaDeg,
+            float forearmPronationDeltaDeg)
+        {
+            Quaternion commonHumerusRotation = Quaternion.AngleAxis(
+                commonHumerusRotationDeg, Vector3.up);
+            Quaternion elbowAxisCurrentBody = commonHumerusRotation;
+            Vector3 elbowFlexionAxisCurrentBody =
+                elbowAxisCurrentBody * neutralFrames.humerus.axisZBody;
+            Quaternion elbowFlexion = Quaternion.AngleAxis(
+                elbowFlexionDeltaDeg, elbowFlexionAxisCurrentBody);
+            Quaternion forearmBeforePronation = elbowFlexion * commonHumerusRotation;
+            Vector3 forearmLongAxisCurrentBody =
+                forearmBeforePronation * neutralFrames.forearm.axisYBody;
+            Quaternion forearmPronation = Quaternion.AngleAxis(
+                forearmPronationDeltaDeg, forearmLongAxisCurrentBody);
+            Quaternion forearmMotion = forearmPronation * forearmBeforePronation;
+
+            return new UpperLimbAnatomicalFrameSet
+            {
+                schemaVersion = neutralFrames.schemaVersion,
+                side = neutralFrames.side,
+                calibrationId = neutralFrames.calibrationId,
+                sourceId = neutralFrames.sourceId,
+                sourceFrameId = neutralFrames.sourceFrameId,
+                calibrationPoseId = neutralFrames.calibrationPoseId,
+                evidenceReference = neutralFrames.evidenceReference,
+                provenance = neutralFrames.provenance,
+                syntheticFixture = neutralFrames.syntheticFixture,
+                humerusForearmReferenceAngleDeg = neutralFrames.humerusForearmReferenceAngleDeg,
+                thorax = neutralFrames.thorax,
+                clavicle = neutralFrames.clavicle,
+                scapula = neutralFrames.scapula,
+                humerus = RotateFrame(neutralFrames.humerus, commonHumerusRotation),
+                forearm = RotateFrame(neutralFrames.forearm, forearmMotion)
+            };
+        }
+
+        static UpperLimbAnatomicalSegmentFrame RotateFrame(
+            UpperLimbAnatomicalSegmentFrame frame, Quaternion rotation)
+        {
+            frame.axisXBody = rotation * frame.axisXBody;
+            frame.axisYBody = rotation * frame.axisYBody;
+            frame.axisZBody = rotation * frame.axisZBody;
+            return frame;
         }
 
         static UpperLimbAnatomicalLandmarkSet CreateFixture(
