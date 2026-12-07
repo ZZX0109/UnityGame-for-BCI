@@ -74,4 +74,4 @@ The 5 mm band defines where this engineering test samples the extension singular
 
 **Not ready for the unified production version.** The implementation and focused evidence are complete on the isolated branch, but the administrator-visible formal scheduler is `SAFE_STOP`. Keep the increment isolated for independent review; do not promote or merge it until the formal cycle is authorized and the review accepts the convention migration and singular-pose orientation limitation.
 
-New commit SHA: to be filled after the local evidence commit.
+Implementation/evidence commit: `10feb1a62dea89160c8570dbb1bcfacdf23d96d3`.
