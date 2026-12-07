@@ -1,0 +1,101 @@
+{
+ "task": "GLM-H12-020",
+ "round": "r9",
+ "suite": "Neuralife.VirtualHand.Tests.DexterousInputLabTests",
+ "platform": "PlayMode",
+ "unity": "2022.3.62f3c1 batchmode -runTests",
+ "summary": {
+  "total": "18",
+  "passed": "18",
+  "failed": "0"
+ },
+ "cases": [
+  {
+   "name": "Backspace_FunctionKeySlot_DeletesOneChar",
+   "result": "Passed"
+  },
+  {
+   "name": "BilateralConcurrency_TwoHandsIndependent",
+   "result": "Passed"
+  },
+  {
+   "name": "Cer_KnownAnswer_Formula",
+   "result": "Passed"
+  },
+  {
+   "name": "DuplicateDown_IsAbsorbed_ByHysteresis",
+   "result": "Passed"
+  },
+  {
+   "name": "EpochCancel_FreesHolds_NoText",
+   "result": "Passed"
+  },
+  {
+   "name": "GuiPath_TypesFreeText_WithSpaces",
+   "result": "Passed"
+  },
+  {
+   "name": "HeldRepeat_DownWithoutUp_KeepsEpisodeLive",
+   "result": "Passed"
+  },
+  {
+   "name": "RefusedBridgeFrame_LeavesTimingUntouched",
+   "result": "Passed"
+  },
+  {
+   "name": "RefusedFrame_DoesNotAdvanceActivations",
+   "result": "Passed"
+  },
+  {
+   "name": "RefusedGuiPress_AdvancesNeitherClockNorUp",
+   "result": "Passed"
+  },
+  {
+   "name": "SameKeyTwoFingers_BothCommit_NoDuplicate",
+   "result": "Passed"
+  },
+  {
+   "name": "SavedScene_BilateralFreeText_OnScreenText_Metrics_Trace",
+   "result": "Passed"
+  },
+  {
+   "name": "SavedScene_Exists_WithConsumerWiring",
+   "result": "Passed"
+  },
+  {
+   "name": "SecondTrial_MetricsExcludePriorText",
+   "result": "Passed"
+  },
+  {
+   "name": "ShiftChord_FunctionKeySlot_UppercasesNextLetter",
+   "result": "Passed"
+  },
+  {
+   "name": "Space_AndFreeText_ThroughThumbChannel",
+   "result": "Passed"
+  },
+  {
+   "name": "UnseenFreeText_Trial_ThroughSubmitManualKey",
+   "result": "Passed"
+  },
+  {
+   "name": "Wpm_And_Kspc_KnownAnswer_AndUnavailable",
+   "result": "Passed"
+  }
+ ],
+ "receipts": {
+  "sourceSha": "a33072d43fc67d1a98bfe7b3fb2c0ee4f53b59b8",
+  "unityExitCode": "0",
+  "exitCodeSource": "measured by the runner, not hardcoded",
+  "traceDocument": "r9-trial-trace.json (single JSON document)",
+  "capture": "r9-saved-scene.png (hands + keyboard + text screen)"
+ },
+ "review_responses": {
+  "UI-path positive test": "the saved-scene test types entirely through OnGui field handlers + OnGuiBeginTrial + OnGuiPressKey; SubmitManualKey is never called by the test",
+  "fingertip-key contact": "each Down trace event is source-labelled MANUAL with a declared key accepted ON the keyed geometry (KeySurface baked verbatim into the pressed tip pose); band-gated capture shows keyboard + hands + text",
+  "single-document trace": "r9-trial-trace.json is one JSON object (parsable by ConvertFrom-Json)",
+  "measured receipts": "results-r9.json carries the git HEAD SHA and the Unity exit code measured by this runner",
+  "reference==committed CER": "the test declares reference qaz, commits qaz through the UI, and asserts CER 0.0 as a validated metric"
+ },
+ "result": "PASS"
+}

@@ -1,0 +1,131 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="18" result="Passed" total="18" passed="18" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-07 17:36:29Z" end-time="2026-12-07 17:36:30Z" duration="0.4771181">
+  <test-suite type="TestSuite" id="1000" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="95" result="Passed" start-time="2026-12-07 17:36:29Z" end-time="2026-12-07 17:36:30Z" duration="0.477118" total="18" passed="18" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1120" name="Neuralife.VirtualHand.PlayTests.dll" fullname="C:/Users/Ait/Desktop/Neuralife-worktrees/VH72-dev-20261206/glm-h12-020/Library/ScriptAssemblies/Neuralife.VirtualHand.PlayTests.dll" runstate="Runnable" testcasecount="95" result="Passed" start-time="2026-12-07 17:36:29Z" end-time="2026-12-07 17:36:30Z" duration="0.470159" total="18" passed="18" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="11516" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1121" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="91" result="Passed" start-time="2026-12-07 17:36:29Z" end-time="2026-12-07 17:36:30Z" duration="0.468950" total="18" passed="18" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1122" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="91" result="Passed" start-time="2026-12-07 17:36:29Z" end-time="2026-12-07 17:36:30Z" duration="0.468268" total="18" passed="18" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1124" name="Tests" fullname="Neuralife.VirtualHand.Tests" runstate="Runnable" testcasecount="39" result="Passed" start-time="2026-12-07 17:36:29Z" end-time="2026-12-07 17:36:30Z" duration="0.467617" total="18" passed="18" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="1077" name="DexterousInputLabTests" fullname="Neuralife.VirtualHand.Tests.DexterousInputLabTests" classname="Neuralife.VirtualHand.Tests.DexterousInputLabTests" runstate="Runnable" testcasecount="18" result="Passed" start-time="2026-12-07 17:36:29Z" end-time="2026-12-07 17:36:30Z" duration="0.466163" total="18" passed="18" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1091" name="Backspace_FunctionKeySlot_DeletesOneChar" fullname="Neuralife.VirtualHand.Tests.DexterousInputLabTests.Backspace_FunctionKeySlot_DeletesOneChar" methodname="Backspace_FunctionKeySlot_DeletesOneChar" classname="Neuralife.VirtualHand.Tests.DexterousInputLabTests" runstate="Runnable" seed="108752598" result="Passed" start-time="2026-12-07 17:36:29Z" end-time="2026-12-07 17:36:29Z" duration="0.021007" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[You are trying to create a MonoBehaviour using the 'new' keyword.  This is not allowed.  MonoBehaviours can only be added using AddComponent(). Alternatively, your script can inherit from ScriptableObject or no base class at all
+]]></output>
+              </test-case>
+              <test-case id="1086" name="BilateralConcurrency_TwoHandsIndependent" fullname="Neuralife.VirtualHand.Tests.DexterousInputLabTests.BilateralConcurrency_TwoHandsIndependent" methodname="BilateralConcurrency_TwoHandsIndependent" classname="Neuralife.VirtualHand.Tests.DexterousInputLabTests" runstate="Runnable" seed="1675412864" result="Passed" start-time="2026-12-07 17:36:29Z" end-time="2026-12-07 17:36:29Z" duration="0.175208" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[You are trying to create a MonoBehaviour using the 'new' keyword.  This is not allowed.  MonoBehaviours can only be added using AddComponent(). Alternatively, your script can inherit from ScriptableObject or no base class at all
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+              </test-case>
+              <test-case id="1079" name="Cer_KnownAnswer_Formula" fullname="Neuralife.VirtualHand.Tests.DexterousInputLabTests.Cer_KnownAnswer_Formula" methodname="Cer_KnownAnswer_Formula" classname="Neuralife.VirtualHand.Tests.DexterousInputLabTests" runstate="Runnable" seed="1266922395" result="Passed" start-time="2026-12-07 17:36:29Z" end-time="2026-12-07 17:36:29Z" duration="0.001919" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1087" name="DuplicateDown_IsAbsorbed_ByHysteresis" fullname="Neuralife.VirtualHand.Tests.DexterousInputLabTests.DuplicateDown_IsAbsorbed_ByHysteresis" methodname="DuplicateDown_IsAbsorbed_ByHysteresis" classname="Neuralife.VirtualHand.Tests.DexterousInputLabTests" runstate="Runnable" seed="434428323" result="Passed" start-time="2026-12-07 17:36:29Z" end-time="2026-12-07 17:36:29Z" duration="0.002280" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+              </test-case>
+              <test-case id="1088" name="EpochCancel_FreesHolds_NoText" fullname="Neuralife.VirtualHand.Tests.DexterousInputLabTests.EpochCancel_FreesHolds_NoText" methodname="EpochCancel_FreesHolds_NoText" classname="Neuralife.VirtualHand.Tests.DexterousInputLabTests" runstate="Runnable" seed="363440423" result="Passed" start-time="2026-12-07 17:36:29Z" end-time="2026-12-07 17:36:29Z" duration="0.002613" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+              </test-case>
+              <test-case id="1089" name="GuiPath_TypesFreeText_WithSpaces" fullname="Neuralife.VirtualHand.Tests.DexterousInputLabTests.GuiPath_TypesFreeText_WithSpaces" methodname="GuiPath_TypesFreeText_WithSpaces" classname="Neuralife.VirtualHand.Tests.DexterousInputLabTests" runstate="Runnable" seed="1872386705" result="Passed" start-time="2026-12-07 17:36:29Z" end-time="2026-12-07 17:36:29Z" duration="0.009174" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[[DexterousInputLabDriver] CER=0.00 WPM=30.9 KSPC=2.00 committed='hi hi'
+]]></output>
+              </test-case>
+              <test-case id="1092" name="HeldRepeat_DownWithoutUp_KeepsEpisodeLive" fullname="Neuralife.VirtualHand.Tests.DexterousInputLabTests.HeldRepeat_DownWithoutUp_KeepsEpisodeLive" methodname="HeldRepeat_DownWithoutUp_KeepsEpisodeLive" classname="Neuralife.VirtualHand.Tests.DexterousInputLabTests" runstate="Runnable" seed="481219033" result="Passed" start-time="2026-12-07 17:36:29Z" end-time="2026-12-07 17:36:29Z" duration="0.003089" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+              </test-case>
+              <test-case id="1084" name="RefusedBridgeFrame_LeavesTimingUntouched" fullname="Neuralife.VirtualHand.Tests.DexterousInputLabTests.RefusedBridgeFrame_LeavesTimingUntouched" methodname="RefusedBridgeFrame_LeavesTimingUntouched" classname="Neuralife.VirtualHand.Tests.DexterousInputLabTests" runstate="Runnable" seed="966905582" result="Passed" start-time="2026-12-07 17:36:29Z" end-time="2026-12-07 17:36:29Z" duration="0.002410" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+              </test-case>
+              <test-case id="1082" name="RefusedFrame_DoesNotAdvanceActivations" fullname="Neuralife.VirtualHand.Tests.DexterousInputLabTests.RefusedFrame_DoesNotAdvanceActivations" methodname="RefusedFrame_DoesNotAdvanceActivations" classname="Neuralife.VirtualHand.Tests.DexterousInputLabTests" runstate="Runnable" seed="1213925912" result="Passed" start-time="2026-12-07 17:36:29Z" end-time="2026-12-07 17:36:29Z" duration="0.001691" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+              </test-case>
+              <test-case id="1094" name="RefusedGuiPress_AdvancesNeitherClockNorUp" fullname="Neuralife.VirtualHand.Tests.DexterousInputLabTests.RefusedGuiPress_AdvancesNeitherClockNorUp" methodname="RefusedGuiPress_AdvancesNeitherClockNorUp" classname="Neuralife.VirtualHand.Tests.DexterousInputLabTests" runstate="Runnable" seed="950716835" result="Passed" start-time="2026-12-07 17:36:29Z" end-time="2026-12-07 17:36:29Z" duration="0.002169" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[[DexterousInputLabDriver] key refused: '1' (off-grid / not typeable)
+]]></output>
+              </test-case>
+              <test-case id="1093" name="SameKeyTwoFingers_BothCommit_NoDuplicate" fullname="Neuralife.VirtualHand.Tests.DexterousInputLabTests.SameKeyTwoFingers_BothCommit_NoDuplicate" methodname="SameKeyTwoFingers_BothCommit_NoDuplicate" classname="Neuralife.VirtualHand.Tests.DexterousInputLabTests" runstate="Runnable" seed="678698876" result="Passed" start-time="2026-12-07 17:36:29Z" end-time="2026-12-07 17:36:29Z" duration="0.001926" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+              </test-case>
+              <test-case id="1095" name="SavedScene_BilateralFreeText_OnScreenText_Metrics_Trace" fullname="Neuralife.VirtualHand.Tests.DexterousInputLabTests.SavedScene_BilateralFreeText_OnScreenText_Metrics_Trace" methodname="SavedScene_BilateralFreeText_OnScreenText_Metrics_Trace" classname="Neuralife.VirtualHand.Tests.DexterousInputLabTests" runstate="Runnable" seed="1226486418" result="Passed" start-time="2026-12-07 17:36:29Z" end-time="2026-12-07 17:36:29Z" duration="0.212511" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[You are trying to create a MonoBehaviour using the 'new' keyword.  This is not allowed.  MonoBehaviours can only be added using AddComponent(). Alternatively, your script can inherit from ScriptableObject or no base class at all
+[HandRigDriver] HandProportions applied to 20 bones on Hand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on Hand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+              </test-case>
+              <test-case id="1078" name="SavedScene_Exists_WithConsumerWiring" fullname="Neuralife.VirtualHand.Tests.DexterousInputLabTests.SavedScene_Exists_WithConsumerWiring" methodname="SavedScene_Exists_WithConsumerWiring" classname="Neuralife.VirtualHand.Tests.DexterousInputLabTests" runstate="Runnable" seed="1337122335" result="Passed" start-time="2026-12-07 17:36:29Z" end-time="2026-12-07 17:36:29Z" duration="0.003923" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+              </test-case>
+              <test-case id="1083" name="SecondTrial_MetricsExcludePriorText" fullname="Neuralife.VirtualHand.Tests.DexterousInputLabTests.SecondTrial_MetricsExcludePriorText" methodname="SecondTrial_MetricsExcludePriorText" classname="Neuralife.VirtualHand.Tests.DexterousInputLabTests" runstate="Runnable" seed="646552612" result="Passed" start-time="2026-12-07 17:36:29Z" end-time="2026-12-07 17:36:29Z" duration="0.003560" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+              </test-case>
+              <test-case id="1090" name="ShiftChord_FunctionKeySlot_UppercasesNextLetter" fullname="Neuralife.VirtualHand.Tests.DexterousInputLabTests.ShiftChord_FunctionKeySlot_UppercasesNextLetter" methodname="ShiftChord_FunctionKeySlot_UppercasesNextLetter" classname="Neuralife.VirtualHand.Tests.DexterousInputLabTests" runstate="Runnable" seed="2118388863" result="Passed" start-time="2026-12-07 17:36:29Z" end-time="2026-12-07 17:36:29Z" duration="0.003538" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[You are trying to create a MonoBehaviour using the 'new' keyword.  This is not allowed.  MonoBehaviours can only be added using AddComponent(). Alternatively, your script can inherit from ScriptableObject or no base class at all
+]]></output>
+              </test-case>
+              <test-case id="1085" name="Space_AndFreeText_ThroughThumbChannel" fullname="Neuralife.VirtualHand.Tests.DexterousInputLabTests.Space_AndFreeText_ThroughThumbChannel" methodname="Space_AndFreeText_ThroughThumbChannel" classname="Neuralife.VirtualHand.Tests.DexterousInputLabTests" runstate="Runnable" seed="2046284694" result="Passed" start-time="2026-12-07 17:36:29Z" end-time="2026-12-07 17:36:29Z" duration="0.004512" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+              </test-case>
+              <test-case id="1081" name="UnseenFreeText_Trial_ThroughSubmitManualKey" fullname="Neuralife.VirtualHand.Tests.DexterousInputLabTests.UnseenFreeText_Trial_ThroughSubmitManualKey" methodname="UnseenFreeText_Trial_ThroughSubmitManualKey" classname="Neuralife.VirtualHand.Tests.DexterousInputLabTests" runstate="Runnable" seed="1443271971" result="Passed" start-time="2026-12-07 17:36:29Z" end-time="2026-12-07 17:36:30Z" duration="0.005372" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+              </test-case>
+              <test-case id="1080" name="Wpm_And_Kspc_KnownAnswer_AndUnavailable" fullname="Neuralife.VirtualHand.Tests.DexterousInputLabTests.Wpm_And_Kspc_KnownAnswer_AndUnavailable" methodname="Wpm_And_Kspc_KnownAnswer_AndUnavailable" classname="Neuralife.VirtualHand.Tests.DexterousInputLabTests" runstate="Runnable" seed="611730822" result="Passed" start-time="2026-12-07 17:36:30Z" end-time="2026-12-07 17:36:30Z" duration="0.000525" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

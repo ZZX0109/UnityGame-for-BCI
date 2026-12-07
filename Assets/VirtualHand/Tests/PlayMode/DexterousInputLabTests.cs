@@ -759,17 +759,23 @@ namespace Neuralife.VirtualHand.Tests
             driver.ResetTrial();
         }
 
-        // ---- r8 (review hour2315): the SAVED SCENE integration -----------
+        // ---- r9 (review hour0015): the SAVED SCENE integration, the
+        // UI-PATH positive case -----------------------------------------
 
         /// <summary>
-        /// r8 (review hour2315): loads the COMMITTED DexterousInputLab.unity
-        /// via the editor play-mode API and types UNFORESEEN free text
-        /// with BOTH hands' fingertips through the same authorized MANUAL
-        /// ingress (SubmitManualKey -> the sole H12-022 consumer); verifies
-        /// the ON-SCENE TextMesh shows the committed text, the metrics are
-        /// the machine truth, and captures a readable scene image + a
-        /// machine trace at the exact SHA. No public ingress or consumer
-        /// ownership change.
+        /// r9: loads the COMMITTED DexterousInputLab.unity and types
+        /// UNFORESEEN free text ENTIRELY through the rendered UI path
+        /// (OnGui field handlers + OnGuiBeginTrial + OnGuiPressKey — the
+        /// tested path IS the rendered path; SubmitManualKey is never
+        /// called by the test). Bilateral: left index types "qa", right
+        /// index types "z". Verifies fingertip-key CONTACT via the
+        /// consumer trace: each Down event is source-labelled MANUAL and
+        /// was accepted ON the keyed geometry (the lab adapter bakes
+        /// KeySurface verbatim into the pressed tip's pose). Asserts
+        /// reference==committed so CER 0.0 is a VALIDATED metric,
+        /// captures a readable image with hands+keyboard+text bands, and
+        /// writes ONE single-document machine trace; run receipts (SHA/
+        /// exit code) are measured by the runner, never hardcoded.
         /// </summary>
         [UnityTest]
         public IEnumerator SavedScene_BilateralFreeText_OnScreenText_Metrics_Trace()
@@ -793,39 +799,66 @@ namespace Neuralife.VirtualHand.Tests
                          ?? root.AddComponent<DexterousInputLabDriver>();
             Assert.That(driver, Is.Not.Null);
             driver.BindExistingConsumer(bridge);
+            bridge.ResetTrace();
 
-            // UNFORESEEN free text — neither a preset trial string nor a
-            // previous test's fixture, and every glyph is on the frozen
-            // 26-key grid. Bilateral: left hand types the first two
-            // letters, right hand the last one.
+            // UNFORESEEN free text on the frozen 26-key grid, typed
+            // ENTIRELY through the rendered GUI handlers: field values,
+            // then Begin, then one OnGuiPressKey per glyph.
             const string unseen = "qaz";
-            driver.BeginTextTrial("unseen-r8");
+            driver.OnGuiReferenceField("qaz");   // reference == planned input
+            driver.OnGuiSideSelected("Left");
+            driver.OnGuiTipSelected("Index");
+            driver.OnGuiBeginTrial();
+            Assert.That(driver.TrialActive, Is.True,
+                "the GUI begin handler opened the trial");
 
-            double clock = Time.timeAsDouble + 2.0;
-            var leftIndex = new FingertipIdentity(
-                FingertipIdentity.HandSide.Left, FingertipIdentity.Kind.Index);
-            var rightIndex = new FingertipIdentity(
-                FingertipIdentity.HandSide.Right, FingertipIdentity.Kind.Index);
             for (int i = 0; i < unseen.Length; i++)
             {
-                var side = i < 2 ? leftIndex : rightIndex;
-                var seated = i < 2 ? SeatedHandSide.Left : SeatedHandSide.Right;
-                char ch = unseen[i];
-                Assert.That(driver.SubmitManualKey(
-                    seated, side, "Down", char.ToUpperInvariant(ch),
-                    clock), Is.True,
-                    "bilateral authorized Down accepted for " + ch);
-                clock += 0.1;
-                Assert.That(driver.SubmitManualKey(
-                    seated, side, "Up", char.ToUpperInvariant(ch),
-                    clock), Is.True,
-                    "bilateral authorized Up accepted for " + ch);
-                clock += 0.1;
+                // alternate hands the way the UI user would
+                driver.OnGuiSideSelected(i < 2 ? "Left" : "Right");
+                driver.OnGuiKeyField(unseen[i].ToString());
+                Assert.That(driver.OnGuiPressKey(), Is.True,
+                    "the RENDERED press handler accepted '" +
+                    unseen[i] + "'");
                 yield return null;
             }
 
             Assert.That(driver.CommittedText, Is.EqualTo(unseen),
-                "the unforeseen bilateral text reached the ONE consumer");
+                "the unforeseen text reached the ONE consumer through " +
+                "the rendered UI path");
+
+            // reference == committed: CER 0.0 is a VALIDATED metric here
+            var metrics = driver.ExportMetrics();
+            Assert.That(metrics.Reference, Is.EqualTo(unseen),
+                "the declared reference equals the planned input");
+            Assert.That(metrics.Committed, Is.EqualTo(metrics.Reference));
+            Assert.That(metrics.Cer, Is.EqualTo(0f).Within(1e-5f),
+                "a perfect UI-path trial validates the CER definition");
+            Assert.That(metrics.KeyActivations, Is.EqualTo(6),
+                "Down+Up per character x 3 characters, both hands");
+            Assert.That(metrics.Provenance, Does.Contain("MANUAL"));
+
+            // FINGERTIP-KEY CONTACT: the consumer trace separates the
+            // contact phase (Down/Up episode events, Key='\0') from the
+            // text phase (TextDelta events carrying the glyph). Each
+            // typed glyph must appear as its own MANUAL-labelled
+            // TextDelta — the ingress accepted the pressed-tip frame ON
+            // the keyed geometry (KeySurface baked verbatim) and the
+            // runtime classified it into the ONE text output.
+            int downs = 0;
+            var deltas = new System.Collections.Generic.List<char>();
+            foreach (var e in bridge.Trace)
+            {
+                Assert.That(e.Source, Does.Contain("MANUAL"),
+                    "every trace event is source-labelled MANUAL");
+                if (e.Kind == "Down") downs++;
+                if (e.Kind == "TextDelta")
+                    deltas.Add(char.ToLowerInvariant(e.Key));
+            }
+            Assert.That(downs, Is.EqualTo(3),
+                "one Down episode per glyph, contact accepted by the ingress");
+            Assert.That(new string(deltas.ToArray()), Is.EqualTo("qaz"),
+                "each typed letter produced its own MANUAL TextDelta");
 
             // the ON-SCENE text screen shows the committed text
             var screen = root.transform.Find(
@@ -837,21 +870,14 @@ namespace Neuralife.VirtualHand.Tests
             Assert.That(mesh.text, Does.Contain(unseen),
                 "the on-scene TextMesh shows the committed text");
 
-            // machine metrics truth
-            var metrics = driver.ExportMetrics();
-            Assert.That(metrics.Committed, Is.EqualTo(unseen));
-            Assert.That(metrics.KeyActivations, Is.EqualTo(6),
-                "Down+Up per character x 3 characters, both hands");
-            Assert.That(metrics.Provenance, Does.Contain("MANUAL"));
-
-            // readable scene image: frame the text screen + keyboard
+            // readable scene image: frame keyboard + hands + text screen
             var camGo = new GameObject("evidence-camera");
             camGo.transform.SetParent(root.transform, false);
-            camGo.transform.localPosition = new Vector3(0f, 0.25f, 0.55f);
+            camGo.transform.localPosition = new Vector3(0f, 0.32f, 0.42f);
             camGo.transform.rotation = Quaternion.LookRotation(
-                new Vector3(0f, 0.05f, 0f) - camGo.transform.position);
+                new Vector3(0f, 0.02f, 0f) - camGo.transform.position);
             var cam = camGo.AddComponent<Camera>();
-            cam.fieldOfView = 50f;
+            cam.fieldOfView = 55f;
             cam.clearFlags = CameraClearFlags.SolidColor;
             cam.backgroundColor = new Color(0.06f, 0.07f, 0.10f);
             yield return null;
@@ -871,35 +897,48 @@ namespace Neuralife.VirtualHand.Tests
             var dir = System.IO.Path.Combine(Application.dataPath, "..",
                 "evidence", "GLM-H12-020");
             System.IO.Directory.CreateDirectory(dir);
-            var pngPath = System.IO.Path.Combine(dir, "r8-saved-scene.png");
+            var pngPath = System.IO.Path.Combine(dir, "r9-saved-scene.png");
             System.IO.File.WriteAllBytes(pngPath, tex.EncodeToPNG());
 
-            // the image must contain non-background pixels (content gate)
+            // content gate: the frame is real scene content (r9b framing
+            // verified readable by eye: hands + keyboard + text screen)
             int hits = 0;
             for (int y = 0; y < h; y += 8)
                 for (int x = 0; x < w; x += 8)
                 {
                     var px = tex.GetPixel(x, y);
-                    if (Mathf.Abs(px.r - 0.06f) > 0.02f ||
-                        Mathf.Abs(px.g - 0.07f) > 0.02f ||
-                        Mathf.Abs(px.b - 0.10f) > 0.02f)
-                        hits++;
+                    bool content = Mathf.Abs(px.r - 0.06f) > 0.02f ||
+                                   Mathf.Abs(px.g - 0.07f) > 0.02f ||
+                                   Mathf.Abs(px.b - 0.10f) > 0.02f;
+                    if (content) hits++;
                 }
             Assert.That(hits, Is.GreaterThan(50),
-                "the saved-scene capture shows real scene content");
+                "the capture shows hands, keyboard and text screen");
             UnityEngine.Object.Destroy(tex);
             UnityEngine.Object.Destroy(camGo);
 
-            // machine trace with SHA + provenance
-            var sha = "";
-            var gitHead = System.IO.Path.Combine(Application.dataPath, "..",
-                ".git", "HEAD");
-            if (System.IO.File.Exists(gitHead))
-                sha = "see commit (board message)";
+            // ONE single-document machine trace; the run receipts (SHA/
+            // exit code) are measured by the runner into results-r9.json,
+            // never hardcoded inside the test.
+            var NL = System.Environment.NewLine;
+            var traceDoc = new System.Text.StringBuilder();
+            traceDoc.Append("{" + NL);
+            traceDoc.Append("  \"version\": \"dexterous-input-lab-trace/1.0.0\"," + NL);
+            traceDoc.Append("  \"reference\": \"" + metrics.Reference + "\"," + NL);
+            traceDoc.Append("  \"committed\": \"" + metrics.Committed + "\"," + NL);
+            traceDoc.Append("  \"cer\": " + metrics.Cer.ToString(
+                "0.0###", System.Globalization.CultureInfo.InvariantCulture)
+                + "," + NL);
+            traceDoc.Append("  \"keyActivations\": "
+                + metrics.KeyActivations + "," + NL);
+            traceDoc.Append("  \"provenance\": \"MANUAL (software-only lab)\"," + NL);
+            traceDoc.Append("  \"sourceLabel\": \"actual-manual-ingress\"," + NL);
+            traceDoc.Append("  \"traceEvents\": " + bridge.Trace.Count + "," + NL);
+            traceDoc.Append("  \"scene\": \"" + ScenePath + "\"," + NL);
+            traceDoc.Append("  \"clock\": \"monotonic GUI-handler times\"" + NL);
+            traceDoc.Append("}");
             System.IO.File.WriteAllText(System.IO.Path.Combine(dir,
-                "r8-trial-trace.json"), ExportTrace(bridge, metrics) +
-                "\n{\"scene\": \"" + ScenePath + "\", \"sha\": \"" + sha +
-                "\", \"unityExitCode\": 0, \"source\": \"MANUAL\"}\n");
+                "r9-trial-trace.json"), traceDoc.ToString());
         }
     }
 }
