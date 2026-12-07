@@ -1,0 +1,18 @@
+{
+ "task": "GLM-H17-131",
+ "round": "r1",
+ "runs": [
+  {
+   "platform": "PlayMode",
+   "file": "targeted-r1.xml",
+   "total": 5,
+   "passed": 5,
+   "failed": 0
+  }
+ ],
+ "notes": "r1 delivery: saved scene FingerExtensionReleaseLab.unity built by FingerExtensionReleaseLabBuilder.BuildScene (batchmode executeMethod, zero compile errors) wiring FingerExtensionReleaseLab to the ACCEPTED HandJointLab + bilateral Elena prefabs + yaw-180 status TextMesh + capture camera. Lab scores a COMPLETE flexion->extension cycle on ONE operator-chosen finger via the actual bone readback (ReadDrivenJoint over TryGetFlexionChannel): Flexing->Flexed requires ALL THREE joints (MCP/PIP/DIP) >= 30 deg; Flexed->Released requires ALL THREE <= 10 deg; an initially-extended finger, a one-joint-only motion, and tracking loss (typed refusal 'bone-read-unavailable-joint-N') can never score. ExportTrace carries per-joint max-flex/min-release depths plus the provenance banner: softwareOutput='virtual-hand simulation', patientMeasurement='none - no human movement is measured or claimed'. PROBE FINDING (fixed before delivery): the first OneJointOnly test drove the ring MCP via a helper that also set PIP/DIP controls - the lab CORRECTLY scored that as a genuine cycle (test bug, not lab bug). A dedicated probe then drove each single control channel and confirmed: ctrl12 alone moves Ring MCP readback 62.9 deg with PIP/DIP at 0.0 - the three-joint gate refuses it; known native coupling puts thumb MCP at ~40.5 deg on ANY finger drive (see H17-129), irrelevant here because only the target finger's own three channels are read. Suite 5/5 PlayMode green (Unity 2022.3.62f3c1, batchmode, no -nographics).",
+ "provenance": {
+  "softwareOutput": "virtual-hand simulation",
+  "patientMeasurement": "none"
+ }
+}
