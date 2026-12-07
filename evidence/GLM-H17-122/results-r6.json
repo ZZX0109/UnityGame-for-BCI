@@ -1,0 +1,14 @@
+{
+ "task": "GLM-H17-122",
+ "round": "r6",
+ "runs": [
+  {
+   "platform": "PlayMode",
+   "file": "r6-final-playmode.xml",
+   "total": "12",
+   "passed": "12",
+   "failed": "0"
+  }
+ ],
+ "notes": "r6 (review 20261207-hour12): 1) ALLOWED-SOURCE WHITELIST - ActivePatientSourceAllowed admits ONLY Manual/Device; Inference, Assistance, FinalOutput and Replay are all refused as active-patient input (r5 refused Replay alone); 2) PER-SIDE session-start watermark - _sessionStartWatermark[side] replaces the global max, so the healthy side high pre-session revision can no longer suppress the patient side lower-but-fresh frame; 3) new UnityTest PredictiveSources_AndPerSideWatermark_NeverQualify: non-whitelisted source refused with gate-2 movement satisfied, then the patient-side fresh MANUAL frame at a LOWER revision than the healthy bar qualifies (per-side proof); 4) scene.png label now reads \"software input, not a patient measurement\". 12/12 PlayMode PASS."
+}

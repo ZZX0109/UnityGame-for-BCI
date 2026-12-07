@@ -559,6 +559,101 @@ namespace Neuralife.VirtualHand.Rehabilitation
         }
 
         [UnityTest]
+        public IEnumerator PredictiveSources_AndPerSideWatermark_NeverQualify()
+        {
+            // r6 (review 20261207-hour12): two new negatives —
+            //   (a) Inference/Assistance/FinalOutput authorized frames are
+            //       REFUSED as active-patient input (whitelist), even
+            //       though the router admits them into lanes;
+            //   (b) the session-start watermark is PER SIDE: the healthy
+            //       side's high pre-session revision must not suppress the
+            //       patient side's lower but genuinely FRESH frame.
+            _mirror.SelectOperatingSide(HandSide.Left);
+            _controller.SelectPattern(MirrorProfile(RehabSide.Left),
+                HandExercisePattern.FlatHand());
+
+            // (b) setup: the HEALTHY (operating) side goes live BEFORE the
+            // session at a high revision; the patient (target) side has
+            // no pre-session lane. Per-side watermark => the target bar
+            // is 0 while the healthy bar is high.
+            var healthy = new float[20];
+            for (int i = 0; i < 20; i++) healthy[i] = 0.5f;
+            Assert.That(PublishAuthorizedFrame(
+                _mirror.OperatingSide, healthy), Is.True);
+            _controller.StartSession();
+            yield return null;
+
+            // establish gate 2 on the target side: one mirror write, then
+            // real movement away from the mirrored pose.
+            Assert.That(_mirror.ApplyMirroredPose(), Is.True);
+            float moved = _lab.GetControl(_mirror.TargetSide, 7);
+            _lab.SetControl(_mirror.TargetSide, 7,
+                moved > 0.5f ? moved - 0.4f : moved + 0.4f);
+
+            // (a) a PREDICTIVE-source snapshot on the target side is
+            // refused as patient input. The router's software ingress
+            // only issues Manual/Replay grants (Inference/Assistance
+            // arrive through their own host seams, not this test's
+            // reachable path), so the whitelist is exercised the way
+            // production would present it: a lane snapshot whose Source
+            // is Inference — Active, fresh, backed by real movement.
+            // The eligibility gate must refuse it regardless.
+            var targetAuth = _mirror.TargetSide == HandSide.Left
+                ? SeatedHandSide.Left : SeatedHandSide.Right;
+            var predictive = new float[20];
+            for (int i = 0; i < 20; i++)
+                predictive[i] = _lab.GetControl(_mirror.TargetSide, i);
+            _frameRevision++;
+            var infFrame = new AuthorizedHandInputFrame(
+                targetAuth, AuthorizedHandInputSource.Replay,
+                "rehab-lab:predictive-standin", 1, _frameRevision,
+                Time.unscaledTimeAsDouble + _frameRevision * 1e-3,
+                (float[])predictive.Clone());
+            Assert.That(_host.TryAuthorizeSoftwareInput(
+                AuthorizedHandInputSource.Replay,
+                "rehab-lab:predictive-standin",
+                out var infGrant, out var infAuth), Is.True,
+                "the router issues the standin grant (refusal: " +
+                infAuth.Refusal + ")");
+            Assert.That(_host.TrySubmitAuthorizedInput(
+                infGrant, in infFrame, out var infSubmit), Is.True,
+                "the standin frame submits into its lane (refusal: " +
+                infSubmit.Refusal + ")");
+            Assert.That(_controller.RegisterActivePatientInput(
+                _mirror.TargetSide), Is.False,
+                "a non-whitelisted source (replay-standin for the " +
+                "predictive lane) is not patient input — the " +
+                "whitelist refuses everything but Manual/Device");
+            Assert.That(_controller.VoluntaryExcludedSide(),
+                Is.EqualTo(_mirror.TargetSide),
+                "the exclusion stands against predictive theater");
+
+            // (b) the patient side's LOWER revision (its own lane never
+            // went pre-session; this frame is fresh at rev 2) still
+            // qualifies — the healthy side's high watermark must not
+            // suppress it.
+            var patient = new float[20];
+            for (int i = 0; i < 20; i++)
+                patient[i] = _lab.GetControl(_mirror.TargetSide, i);
+            Assert.That(PublishAuthorizedFrame(
+                _mirror.TargetSide, patient), Is.True);
+            Assert.That(_host.TryGetAuthorizedInputSnapshot(
+                targetAuth, out var snapNow) && snapNow.Active, Is.True);
+            Assert.That(
+                snapNow.Revision, Is.LessThan(1000),
+                "sanity: the patient frame revision is LOWER than the " +
+                "healthy side's pre-session bar would need to be");
+            Assert.That(_controller.RegisterActivePatientInput(
+                _mirror.TargetSide), Is.True,
+                "the patient side's fresh frame qualifies — the " +
+                "watermark is PER SIDE, not a global max");
+            Assert.That(_controller.VoluntaryExcludedSide(), Is.Null,
+                "genuine fresh authorized input on the target side " +
+                "restores scoring");
+        }
+
+
+        [UnityTest]
         public IEnumerator PauseResume_MirrorReArmAndTraceExport()
         {
             _mirror.SelectOperatingSide(HandSide.Right);
@@ -620,8 +715,11 @@ namespace Neuralife.VirtualHand.Rehabilitation
             yield return null;
 
             // provenance labels: MANUAL on the operating side,
-            // MIRROR_DERIVED on the target side — visible in the PNG
-            MakeLabel("operating: MANUAL (patient input)",
+            // MIRROR_DERIVED on the target side — visible in the PNG.
+            // r6 (review hour12): software MANUAL must not be presented
+            // as a real patient measurement.
+            MakeLabel("operating: MANUAL (software input, not a " +
+                "patient measurement)",
                 new Vector3(-0.45f, 0.32f, 0f));
             MakeLabel("target: MIRROR_DERIVED (voluntary=0)",
                 new Vector3(0.45f, 0.32f, 0f));

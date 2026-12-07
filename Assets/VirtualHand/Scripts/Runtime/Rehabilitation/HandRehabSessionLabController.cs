@@ -126,18 +126,18 @@ namespace Neuralife.VirtualHand.Rehabilitation
             // whatever the previous session qualified on
             _lastQualifiedRevision = 0;
             _lastQualifiedEpoch = 0;
-            // r5 (review 20261207-hour10): resetting the bar to 0 would
+            // r5/r6 (reviews hour10+hour12): resetting the bar to 0 would
             // let a snapshot that was ALREADY live before the session
             // started qualify as this session's first patient input. The
-            // session-start watermark records the chain's current
-            // revision so only frames published AT or AFTER the session
-            // can qualify.
-            _sessionStartEpoch = 0;
-            _sessionStartRevision = 0;
+            // per-side session-start watermark records each side's chain
+            // position so only frames published AT or AFTER the session
+            // — on that side — can qualify.
             CaptureSessionStartWatermark();
             _trace.Add("START " + _recorder.SessionId +
-                " watermarkEpoch=" + _sessionStartEpoch +
-                " watermarkRev=" + _sessionStartRevision);
+                " watermarkL=(" + SessionStartEpoch(SeatedHandSide.Left) +
+                "," + SessionStartRevision(SeatedHandSide.Left) + ")" +
+                " watermarkR=(" + SessionStartEpoch(SeatedHandSide.Right) +
+                "," + SessionStartRevision(SeatedHandSide.Right) + ")");
         }
 
         // ---- r? GLM-H17-122: mirror contribution isolation -----------------
@@ -193,16 +193,6 @@ namespace Neuralife.VirtualHand.Rehabilitation
         /// (epoch may also advance; both must be seen together).</summary>
         long _lastQualifiedEpoch;
 
-        /// <summary>r5 (review 20261207-hour10): the authorized-chain
-        /// (epoch, revision) at StartSession — a snapshot at or below
-        /// this bar belongs to a previous session (or to a pre-session
-        /// replay) and cannot qualify as THIS session's patient input,
-        /// even though the r4 qualified bar itself resets to 0.</summary>
-        long _sessionStartEpoch;
-
-        /// <summary>r5: see _sessionStartEpoch.</summary>
-        long _sessionStartRevision;
-
         /// <summary>Monotonic sequence of the last mirror write to the
         /// target side (0 = none yet).</summary>
         long _mirrorWriteSeq;
@@ -256,26 +246,25 @@ namespace Neuralife.VirtualHand.Rehabilitation
             if (!authorizedInputHost.TryGetAuthorizedInputSnapshot(
                     authSide, out var snap) ||
                 !snap.Active || snap.Revision <= 0 ||
-                // r5 (review 20261207-hour10): the SOURCE lane matters —
-                // the router authorizes Replay too, and a replayed frame
-                // is NOT a live patient action. Only MANUAL (and the
-                // DEVICE/Inference/Assistance lanes, when the host grants
-                // them) prove live input; Replay is theater.
-                snap.Source == AuthorizedHandInputSource.Replay ||
-                // r5: a snapshot from BEFORE this session started cannot
-                // qualify — StartSession re-arms the bar at the live
-                // chain's current (epoch, revision), so a stale
-                // pre-session frame is refused even though the last
-                // qualified bar was reset.
-                snap.Epoch < _sessionStartEpoch ||
-                snap.Epoch == _sessionStartEpoch &&
-                snap.Revision <= _sessionStartRevision ||
+                // r6 (review 20261207-hour12): ALLOWED-SOURCE WHITELIST —
+                // only a live manual action or a real device measurement
+                // proves patient input. Replay is theater, Inference and
+                // Assistance are PREDICTIVE/assisted (not the patient's
+                // own action), and FinalOutput is a composed lane — all
+                // refused, not just Replay.
+                !ActivePatientSourceAllowed(snap.Source) ||
+                // r6: the watermark is per-side now (see the field docs) —
+                // a snapshot at/below ITS OWN side's session-start bar
+                // cannot qualify even if the other side's bar is higher.
+                snap.Epoch < SessionStartEpoch(authSide) ||
+                snap.Epoch == SessionStartEpoch(authSide) &&
+                snap.Revision <= SessionStartRevision(authSide) ||
                 snap.Revision == _lastQualifiedRevision &&
                 snap.Epoch == _lastQualifiedEpoch)
             {
                 _trace.Add("ACTIVE_PATIENT refused side=" + side +
-                    " reason=no-fresh-authorized-frame (conservative " +
-                    "exclusion stands) seq=" + _orderSeq);
+                    " reason=no-fresh-authorized-frame src=" + snap.Source +
+                    " (conservative exclusion stands) seq=" + _orderSeq);
                 return false;
             }
 
@@ -291,30 +280,51 @@ namespace Neuralife.VirtualHand.Rehabilitation
         }
 
         /// <summary>
-        /// r5 (review 20261207-hour10): the session-start credential bar —
-        /// the highest authorized (epoch, revision) LIVE on the chain
-        /// right now, so a pre-session snapshot (still active from a
-        /// previous session or a replay preparation) cannot qualify as
-        /// this session's first patient input. No host wiring => (0, 0)
-        /// (gate 3 then refuses through the null-host path anyway).
+        /// r6 (review 20261207-hour12): the whitelist of authorized
+        /// sources that may count as ACTIVE patient input. Only MANUAL
+        /// (a deliberate live software action in this lab) and DEVICE (a
+        /// real tracked measurement, when the host grants it) qualify.
+        /// Replay is theater; Inference/Assistance are predictive or
+        /// machine-assisted, not the patient's own action; FinalOutput
+        /// is a composed lane, never a provenance of voluntary motion.
         /// </summary>
+        static bool ActivePatientSourceAllowed(
+            AuthorizedHandInputSource source)
+        {
+            return source == AuthorizedHandInputSource.Manual ||
+                   source == AuthorizedHandInputSource.Device;
+        }
+
+        /// <summary>
+        /// r5/r6 (reviews hour10+hour12): the session-start credential bar,
+        /// PER SIDE. A snapshot at/below its OWN side's bar belongs to a
+        /// previous session (or a pre-session replay) and cannot qualify
+        /// as this session's patient input. Per-side matters: a global
+        /// max would let the HEALTHY side's high revision suppress the
+        /// patient side's lower but genuinely FRESH frame.
+        /// </summary>
+        readonly Dictionary<SeatedHandSide, (long epoch, long revision)>
+            _sessionStartWatermark = new
+            Dictionary<SeatedHandSide, (long, long)>();
+
+        long SessionStartEpoch(SeatedHandSide side) =>
+            _sessionStartWatermark.TryGetValue(side, out var w)
+                ? w.epoch : 0;
+
+        long SessionStartRevision(SeatedHandSide side) =>
+            _sessionStartWatermark.TryGetValue(side, out var w)
+                ? w.revision : 0;
+
         void CaptureSessionStartWatermark()
         {
-            _sessionStartEpoch = 0;
-            _sessionStartRevision = 0;
+            _sessionStartWatermark.Clear();
             if (authorizedInputHost == null) return;
             foreach (SeatedHandSide s in new[]
                 { SeatedHandSide.Left, SeatedHandSide.Right })
             {
                 if (!authorizedInputHost.TryGetAuthorizedInputSnapshot(
                         s, out var s0) || !s0.Active) continue;
-                if (s0.Epoch > _sessionStartEpoch ||
-                    s0.Epoch == _sessionStartEpoch &&
-                    s0.Revision > _sessionStartRevision)
-                {
-                    _sessionStartEpoch = s0.Epoch;
-                    _sessionStartRevision = s0.Revision;
-                }
+                _sessionStartWatermark[s] = (s0.Epoch, s0.Revision);
             }
         }
 
