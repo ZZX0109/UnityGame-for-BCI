@@ -89,12 +89,17 @@
 - 原始导出 r24-manual-two-finger-two-target.json：2 次接受 Down、0 拒绝、0 遗留 episode；原始序列 10,040 项，含 5,019 个接触候选。截图 r24-manual-two-finger-two-target.png，逐事件回执 r24-manual-two-finger-two-target-runtime.md。
 - 本次参考为 da、最终文本为 dc、CER=0.5。WPM 0.018 不作性能结果：试次持续 1,308.9 秒，其中包含较长的手位校准与界面观察。
 - 输入来源为 software_replay_slider_control，measured_device_input=false，automatic_assistance_participated=false。该记录证明操作者可在运行界面自由改变手指和目标，经公共接触链产生文本；不代表真实人体/设备输入或康复效果。
+- 2026-12-08 03:34–03:35 在新构建的独立 Windows 玩家中完成另一条空间键入链：`Left.Middle` 接触 `D`，同一 episode 持续保持后抬起。Down 已接受并应用、Up 已接受；导出最终文本 `d`、参考 `d`、CER 0、导出时活动 episode 0。完整原始导出含 13,749 条 ContactCandidate/Held/Down/Up 记录，保留来源、时间、epoch、revision、身份和目标；Down→Up 持续 132.269 秒。
+- 独立玩家证据为 `r24-standalone-keyboard-held.png`（Down 已应用且 episode 保持）和 `r24-standalone-keyboard-released.png`（trial 结束、Host Up 已接受且 episode 清零），完整未改写导出为 `r24-standalone-keyboard-down-held-up.json`，说明见 `r24-standalone-keyboard-runtime.md`。WPM 虽由导出器标记为 available（0.0302），但本次包含手位校准与长按，不作为性能结果。
+- 来源仍为 `software_replay_slider_control` / `software_replay`，`measured_device_input=false`，`automatic_assistance_participated=false`。这证明独立程序实际经过共享 Host 到键盘文本消费者的空间接触链，不证明真实硬件或人体输入。
+- 同一独立玩家随后在 Piano / FirstPerson 模式由 `Left.Middle` 空间触碰 D5（object 2014）。未改写导出记录 2 个 NoteOn、2 个终止事件（1 次 Cancelled、1 次 NoteOff）、0 拒绝、0 遗留/活动音符；完整 NoteOff 音长 16.349 秒。两次 onset 间的 127.097 秒包含调试停留，不作重复速度结果。
+- 钢琴原始导出 `r24-standalone-piano-D5-contact.json` 共 3,606 条记录；`r24-standalone-piano-D5-held.png` 显示 D5 正保持且活动音符为 1，`r24-standalone-piano-D5-released.png` 显示 NoteOff 后 open/active 均为 0；来源为 software Replay，`measured=false`。
 
 ## Windows x64 独立玩家构建
 
 - 只读核对 `ProjectSettings/EditorBuildSettings.asset` 后确认，默认构建列表仍只有 `NeuralifeDemoHub` 与 `PhysicalGraspLab`，没有 DexterousInputLab。该项目级共享文件不在本专项的授权修改路径内，因此保持原样。
 - 在专项自有路径 `Assets/VirtualHand/Experiments/DexterousInputLab/Editor/DexterousInputLabStandaloneBuildMenu.cs` 加入 `Neuralife > Experiments > Build Dexterous Input Lab Player...`。入口调用 `BuildPipeline.BuildPlayer` 并显式传入唯一实验室场景，未写共享 Build Settings。
-- Unity `2022.3.62f3c1` 导入并编译该 Editor 入口后，构建 `StandaloneWindows64` 成功。Unity Editor.log 回执记录总构建大小 `98,689,841` 字节；可执行文件 `666,624` 字节，SHA-256 `059C313352892718258A120B87BDC6FC7C23CE67181084ABE14F86F204F5DDDB`。
+- Unity `2022.3.62f3c1` 导入并编译该 Editor 入口后，构建 `StandaloneWindows64` 成功。初始构建总大小为 `98,689,841` 字节；包含细步进姿势控件的最新构建总大小为 `98,690,353` 字节。Unity Windows 启动器 `.exe` 为 `666,624` 字节（SHA-256 `059C313352892718258A120B87BDC6FC7C23CE67181084ABE14F86F204F5DDDB`）；实际变更的 `Neuralife.VirtualHand.ContactGrasp.dll` 为 `99,840` 字节（SHA-256 `71EF612075CD23D9ED5F0F115D055AAFDD4E20EF8E7DC31F8092B93B65C47D69`）。
 - 构建输出位于工作树外：`C:/Users/Ait/Desktop/Neuralife-R24-build-20261208/DexterousInputLab_20261208_023635.exe`。该程序已启动为 `Game04-VirtualHand` 窗口；画面显示双侧 Elena 手、键盘/钢琴/自由练习/视角入口及输入 UI。玩家内置 Screenshot 操作成功写出 PNG，已复制为 `r24-windows-player-launch.png`（SHA-256 `9FCE18611C86DA21C3536FC8FFDE9CF9F3EAF6BDA67B457883EA1D7FA391DDB9`）。
-- 该玩家截图记录的是独立程序启动与交互界面就绪，不是玩家进程内的一次成功指尖键入；手动不同指/不同目标文本输入证据仍以 Editor PlayMode 的 `r24-manual-two-finger-two-target.json` 与截图为准。独立构建通过只证明本机 Windows x64 软件运行，不证明 HID、XR 手追踪或真实人体动作。
+- `r24-windows-player-launch.png` 记录独立程序启动与交互界面就绪；独立程序内的空间键盘 Down/Held/Up 及钢琴 NoteOn/NoteOff 另见上述 standalone 运行证据。不同手指/不同目标的双指文本操作仍由 Editor PlayMode 的 `r24-manual-two-finger-two-target.json` 记录。独立构建只证明本机 Windows x64 软件运行，不证明 HID、XR 手追踪或真实人体动作。
 - 构建与运行回执见 `r24-windows-player-build.md`。输出目录保留在工作树外，不纳入 Git。

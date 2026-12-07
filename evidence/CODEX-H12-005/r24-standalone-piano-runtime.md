@@ -1,0 +1,8 @@
+# R24 standalone spatial piano contact evidence
+
+- Captured: 2026-12-08 03:42–03:48 Asia/Shanghai in the R24 standalone Windows player, Piano / FirstPerson.
+- The operator moved the software replay pose until `Left.Middle` was above piano target D5 (object ID 2014), pressed the key through the shared contact gate, held it, and lifted to release. The held screenshot shows one active note; the released screenshot shows zero open or active notes.
+- Export summary: 2 NoteOn events, 2 terminal events, 0 refusals, 0 open notes, 0 active notes; 1,804 consumed batches and 3,606 raw records. Both onsets identify D5 / Left.Middle with source `replay` and pose source `software_replay_slider_control`.
+- The first D5 episode ended as `Cancelled` across an epoch transition (62.479 s). The next D5 episode completed with `NoteOff` after 16.349 s. The exported interval between onsets is 127.097 s because this was a manual calibration/debug session; it is not a repetition-speed result.
+- The full player export is preserved unmodified in `r24-standalone-piano-D5-contact.json`. `r24-standalone-piano-D5-held.png` captures the second D5 note while active; `r24-standalone-piano-D5-released.png` captures the completed NoteOff state and counters.
+- Provenance: `contact_authority=software_replay`, `measured_device_input=false`, and `automatic_assistance_participated=false`. This demonstrates software spatial piano input and cancellation/release bookkeeping only, not physical keyboard action, human performance, or rehabilitation effect.
