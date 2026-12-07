@@ -456,6 +456,56 @@ namespace Neuralife.VirtualHand.Tests
         }
 
         [UnityTest]
+        public IEnumerator TargetFollow_DrivesBones_InsideAppliedEnvelope()
+        {
+            // hour0045: the saved scene's motion must BE the constrained
+            // target — TargetFollowRunning drives the calibrated channel
+            // through SetControl toward TryGetExerciseTarget values, so
+            // the actual bone command stays inside the applied envelope.
+            yield return OpenSavedScene();
+
+            // calibrate + APPLY on the right: envelope 0.3..0.7 (oscillated)
+            _calib.SetOperatorSide(HandSide.Right);
+            _calib.BeginCalibration(HandSide.Right);
+            for (int i = 0; i < 5; i++)
+            {
+                _lab.SetControl(HandSide.Right, 4,
+                    i % 2 == 0 ? 0.7f : 0.3f);
+                Assert.That(_calib.SampleRange(HandSide.Right), Is.True);
+            }
+            Assert.That(_calib.ApplyOperatorAction(),
+                Does.Contain("applied"));
+
+            // arm the target-follow run through the public seam
+            _calib.SetTargetFollowRunning(true);
+            float minCmd = 1f, maxCmd = 0f;
+            for (int frame = 0; frame < 30; frame++)
+            {
+                float cmd = _lab.GetControl(HandSide.Right, 4);
+                if (cmd < minCmd) minCmd = cmd;
+                if (cmd > maxCmd) maxCmd = cmd;
+                yield return null;
+            }
+            Assert.That(minCmd, Is.GreaterThanOrEqualTo(0.29f),
+                "the driven command never leaves the applied envelope " +
+                "min (observed " + minCmd.ToString("0.000") + ")");
+            Assert.That(maxCmd, Is.LessThanOrEqualTo(0.71f),
+                "the driven command never leaves the applied envelope " +
+                "max (observed " + maxCmd.ToString("0.000") + ")");
+            Assert.That(_calib.TargetFollowRunning, Is.True);
+
+            // the LEFT side was never calibrated nor armed: its command
+            // stays at rest (per-side independence through the real path)
+            Assert.That(_lab.GetControl(HandSide.Left, 4),
+                Is.EqualTo(0f).Within(0.01f),
+                "the un-armed left side is not driven");
+
+            // disarm through the public seam: commands stop changing
+            _calib.SetTargetFollowRunning(false);
+            yield return null;
+        }
+
+        [UnityTest]
         public IEnumerator CaptureScenePng()
         {
             // scene.png deliverable: the LOADED saved scene with BOTH

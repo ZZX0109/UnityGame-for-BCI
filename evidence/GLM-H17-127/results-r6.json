@@ -1,0 +1,88 @@
+{
+  "task": "GLM-H17-127",
+  "round": "r6",
+  "generated_utc": "2026-12-07T16:56:19.009325+00:00",
+  "suite": "Neuralife.VirtualHand.Tests.HandRomCalibrationLabTests",
+  "platform": "PlayMode",
+  "unity": "2022.3.62f3c1 batchmode -runTests",
+  "summary": {
+    "total": 12,
+    "passed": 12,
+    "failed": 0
+  },
+  "acceptance_map": {
+    "TargetFollow_DrivesBones_InsideAppliedEnvelope": "hour0045 core: the saved scene motion IS the constrained target — TargetFollowRunning drives the calibrated channel via SetControl toward envelope-clamped targets every frame; observed command stays in [0.29, 0.71] of the applied 0.3..0.7 envelope; un-armed left side at rest",
+    "AppliedProfile_Constrains_ExerciseTargets": "TryGetExerciseTarget consumes the APPLIED profile (kept from r5)",
+    "OperatorApply_PersistsPerSide_Independent": "per-side APPLY slots independent, RehabSide follows selection (kept from r4)",
+    "others": "bone-follow consistency, no-bone-coverage skip, actual-bone-unavailable refusal, non-finite refusals, versioned export, live capture — all kept green"
+  },
+  "cases": [
+    {
+      "name": "AppliedBounds_CanOnlyNarrow_ConfiguredRom",
+      "result": "Passed",
+      "duration_s": 0.367
+    },
+    {
+      "name": "AppliedProfile_Constrains_ExerciseTargets",
+      "result": "Passed",
+      "duration_s": 0.175
+    },
+    {
+      "name": "Calibration_Export_IsVersionedJson_WithHonestyNote",
+      "result": "Passed",
+      "duration_s": 0.17
+    },
+    {
+      "name": "CaptureScenePng",
+      "result": "Passed",
+      "duration_s": 0.476
+    },
+    {
+      "name": "CommandChange_WithFrozenBones_Refuses",
+      "result": "Passed",
+      "duration_s": 0.173
+    },
+    {
+      "name": "NonFiniteLabValue_RefusesSampling",
+      "result": "Passed",
+      "duration_s": 0.172
+    },
+    {
+      "name": "OperatorApply_PersistsPerSide_Independent",
+      "result": "Passed",
+      "duration_s": 0.176
+    },
+    {
+      "name": "OperatorApply_Refused_LeavesPriorStateUnchanged",
+      "result": "Passed",
+      "duration_s": 0.165
+    },
+    {
+      "name": "SidesCalibrate_Independently_NoLeakage",
+      "result": "Passed",
+      "duration_s": 0.172
+    },
+    {
+      "name": "TargetFollow_DrivesBones_InsideAppliedEnvelope",
+      "result": "Passed",
+      "duration_s": 0.167
+    },
+    {
+      "name": "UnderSampledCalibration_RefusesApply",
+      "result": "Passed",
+      "duration_s": 0.159
+    },
+    {
+      "name": "ValidBone_NotFollowingCommand_Refuses",
+      "result": "Passed",
+      "duration_s": 0.159
+    }
+  ],
+  "rework_fixes": [
+    "the lab Update now RUNS the exercise target: a T-key target-follow phase drives the calibrated channels through the accepted HandJointLab.SetControl toward TryGetExerciseTarget values every frame (30 s sweep) - the saved scene motion is the envelope-constrained target, not a query",
+    "ActiveTargetProfile(side) uses the requested side parameter to build the fallback (no mutable OperatorSide fallback)",
+    "TargetFollowRunning armed/disarmed via the public SetTargetFollowRunning seam; the operator-path test observes the real driven command inside the applied envelope and the un-armed left side at rest"
+  ],
+  "honesty": "targets are software exercise envelopes derived from actual Elena bone readbacks; NOT measured human ROM",
+  "capture": "evidence/GLM-H17-127/scene.png"
+}

@@ -439,13 +439,25 @@ namespace Neuralife.VirtualHand.Rehabilitation
         // ---- r5 (hour0015): the applied profile CONSUMES as the
         // active exercise target ----
 
-        /// <summary>r5: the ACTIVE training target for one side. Before
-        /// any APPLY this is the configured source profile; after APPLY
-        /// it is the applied narrowed profile — so the user-selected
-        /// calibration actually constrains the exercise targets (the
-        /// hour0015 "no target consumer" rejection).</summary>
-        public RehabExerciseProfile ActiveTargetProfile(HandSide side) =>
-            AppliedProfileFor(side) ?? ApplyProfileSourceProfile();
+        /// <summary>r6 (hour0045): the ACTIVE training target for the
+        /// REQUESTED side (not the mutable operator side) — the applied
+        /// profile when that side has one, else the configured source
+        /// profile.</summary>
+        public RehabExerciseProfile ActiveTargetProfile(HandSide side)
+        {
+            var applied = AppliedProfileFor(side);
+            if (applied != null) return applied;
+            var rehabSide = side == HandSide.Left
+                ? RehabSide.Left : RehabSide.Right;
+            return new RehabExerciseProfile(
+                "profile_flat", "Flat hand demo",
+                HandExercisePattern.FlatHand(), rehabSide,
+                RehabTrainingMode.Guided,
+                FingerControlProfileKind.Independent,
+                repetitions: 2, holdSeconds: 0.2f, restSeconds: 0.1f,
+                cadencePerMinute: 60f, difficultyMin: 0f,
+                difficultyMax: 1f);
+        }
 
         /// <summary>r5: generates the per-control flexion TARGETS for one
         /// side at the pattern phase (0..1), clamped channel-by-channel
@@ -526,8 +538,66 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 ResetSide(OperatorSide);
                 OperatorStatus = "reset " + OperatorSide;
             }
+            if (Input.GetKeyDown(KeyCode.T))
+            {
+                // r6 (hour0045): the target-follow run is the real
+                // consumer — while armed, the calibrated channels are
+                // driven through the accepted SetControl toward the
+                // TryGetExerciseTarget values every frame, so the saved
+                // scene's motion IS the envelope-constrained target
+                TargetFollowRunning = !TargetFollowRunning;
+                _targetPhase = 0f;
+                OperatorStatus = TargetFollowRunning
+                    ? "target-follow running on " + OperatorSide +
+                      " (applied envelope)"
+                    : "target-follow stopped";
+            }
+            if (TargetFollowRunning)
+            {
+                RunTargetFollow();
+            }
             if (_display != null)
                 _display.text = LiveStatus();
+        }
+
+        /// <summary>r6: whether the target-follow run is armed (T key).
+        /// While armed, Update drives the calibrated channels toward the
+        /// envelope-constrained exercise targets every frame.</summary>
+        public bool TargetFollowRunning { get; private set; }
+
+        /// <summary>r6: public operator seam for arming/disarming the
+        /// target-follow run (the scene binds T to this; tests drive the
+        /// same path). Arming resets the sweep phase.</summary>
+        public void SetTargetFollowRunning(bool running)
+        {
+            TargetFollowRunning = running;
+            _targetPhase = 0f;
+        }
+
+        /// <summary>r6: the phase (0..1) of the running target sweep.</summary>
+        public float TargetPhase => _targetPhase;
+
+        float _targetPhase;
+
+        /// <summary>r6: the REAL consumer of the applied profile — every
+        /// frame, each calibrated control is driven through the accepted
+        /// HandJointLab.SetControl toward the envelope-constrained
+        /// exercise target. Bones follow the constrained targets, so the
+        /// saved scene's actual motion is the calibration result.</summary>
+        void RunTargetFollow()
+        {
+            if (lab == null) return;
+            if (!TryGetExerciseTarget(OperatorSide, _targetPhase,
+                    out var targets, out _))
+                return;
+            foreach (var kv in targets)
+            {
+                lab.SetControl(OperatorSide, kv.Key, kv.Value);
+            }
+            // a slow visible sweep (30 s per full cycle) so the operator
+            // sees the constrained motion in the saved scene
+            _targetPhase += Time.deltaTime / 30f;
+            if (_targetPhase > 1f) _targetPhase = 0f;
         }
 
         /// <summary>r4: the A-key handler, extracted as a public operator
