@@ -626,46 +626,74 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 LastTrackingVerdict = "no target presented";
                 return false;
             }
-            int hits = 0, checkedControls = 0;
+            // r9 (review MISSING-DENOMINATOR): EVERY presented flexion
+            // target must have a valid, finite actual bone read. Any
+            // missing/nonfinite read is an explicit refusal of the whole
+            // verdict — no silent denominator shrinkage, no partial
+            // credit from a subset of controls.
+            if (float.IsNaN(tolDeg) || float.IsInfinity(tolDeg) || tolDeg < 0f)
+            {
+                LastTrackingVerdict = "invalid tolerance";
+                return false;
+            }
+            var reads = new Dictionary<int, float>();
             foreach (var kv in _lastPresentedTargets)
             {
+                // r9: spread/opposition controls (3,7,11,15,19) are legal
+                // presented targets but are not flexion channels — they
+                // are skipped entirely (never shrink the denominator,
+                // never refuse). The refusal gate applies to flexion
+                // controls only.
                 if (!HandJointLab.TryGetFlexionChannel(kv.Key, out int ch))
                     continue;
                 var reading = lab.ReadDrivenJoint(OperatorSide, ch);
-                if (!reading.Valid) continue;
-                checkedControls++;
+                if (!reading.Valid)
+                {
+                    LastTrackingVerdict = "refused: control " + kv.Key +
+                        " actual bone read missing (tracking loss?)";
+                    return false;
+                }
+                if (float.IsNaN(reading.DeltaDeg) ||
+                    float.IsInfinity(reading.DeltaDeg))
+                {
+                    LastTrackingVerdict = "refused: control " + kv.Key +
+                        " actual bone read nonfinite";
+                    return false;
+                }
+                reads[kv.Key] = reading.DeltaDeg;
+            }
+            int hits = 0;
+            foreach (var kv in reads)
+            {
                 // expected bone delta for the presented command value:
                 // linear through the calibrated cmd->bone range when the
-                // profile bounds exist, else the raw value is already the
-                // normalized command and the bone scale is unknown — the
-                // check then requires the bone to have MOVED (non-frozen)
+                // profile bounds exist, else the raw value scaled by the
+                // nominal 90-degree joint span
                 float targetCmd = kv.Value;
-                float boneRange = 90f;
-                if (AppliedProfileFor(OperatorSide) is RehabExerciseProfile p &&
-                    _cmdMins.TryGetValue((OperatorSide, kv.Key), out float cMin) &&
+                float boneRange;
+                if (_cmdMins.TryGetValue((OperatorSide, kv.Key), out float cMin) &&
                     _cmdMaxs.TryGetValue((OperatorSide, kv.Key), out float cMax) &&
                     _boneMins.TryGetValue((OperatorSide, kv.Key), out float bMin) &&
                     _boneMaxs.TryGetValue((OperatorSide, kv.Key), out float bMax) &&
                     cMax > cMin)
                 {
                     float frac = Mathf.InverseLerp(cMin, cMax, targetCmd);
-                    float bone = Mathf.Lerp(bMin, bMax, frac);
-                    boneRange = bone;
+                    boneRange = Mathf.Lerp(bMin, bMax, frac);
                 }
                 else
                 {
                     boneRange = targetCmd * 90f;
                 }
-                if (Mathf.Abs(reading.DeltaDeg - boneRange) <= tolDeg)
+                if (Mathf.Abs(reads[kv.Key] - boneRange) <= tolDeg)
                     hits++;
             }
+            int checkedControls = reads.Count;
             bool all = checkedControls > 0 && hits == checkedControls;
             LastTrackingVerdict = "tracking " + hits + "/" + checkedControls +
                 " controls within " + tolDeg.ToString("0.#") + " deg" +
                 (all ? " (on target)" : " (user: move the hand to the target)");
             return all;
         }
-
         /// <summary>r8: the last EvaluateTargetTracking verdict line for
         /// the live status.</summary>
         public string LastTrackingVerdict { get; private set; } = string.Empty;

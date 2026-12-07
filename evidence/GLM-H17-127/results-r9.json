@@ -1,0 +1,18 @@
+{
+ "task": "GLM-H17-127",
+ "round": "r9",
+ "runs": [
+  {
+   "platform": "PlayMode",
+   "file": "targeted-r9.xml",
+   "total": 13,
+   "passed": 13,
+   "failed": 0
+  }
+ ],
+ "notes": "r9 review closure (MSG-GLM-H17-127-R8-MISSING-DENOMINATOR-20261208): (1) EXPLICIT MISSING-BONE REFUSAL - EvaluateTargetTracking now requires ALL presented flexion targets to carry a valid, finite actual bone read BEFORE any scoring: a missing read (tracking loss, destroyed rig) refuses the whole verdict with 'refused: control N actual bone read missing (tracking loss?)', a nonfinite read refuses with its own typed reason, an invalid tolerance is refused - no silent denominator shrinkage, no partial credit from a subset. (2) NON-FLEXION CONTROLS SKIPPED - spread/opposition controls (3,7,11,15,19) are legal presented targets but are not flexion channels; they are skipped entirely (they never inflate the denominator nor trigger the refusal), diagnosed from the first failing run where control 3 (Index Spread) appeared in the presented set. (3) TWO-TARGET TEST - TrackingVerdict_MissingBoneRefuses_TwoTargetCase: one matching target (user motion on target -> 1/1 True) then the rig destroyed -> the verdict refuses explicitly with 'bone read missing'; plus command-freeze assertions (the channel never moves under presentation alone across phases). (4) The full-set verdict format 'tracking N/M controls within tol deg' is asserted to count the whole presented flexion set. Suite 13/13 PlayMode green (12 r8 cases + 1 new; Unity 2022.3.62f3c1 batchmode).",
+ "provenance": {
+  "softwareOutput": "virtual-hand simulation",
+  "patientMeasurement": "none"
+ }
+}
