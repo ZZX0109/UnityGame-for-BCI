@@ -1,29 +1,44 @@
-# R24 试次文本完整性增量记录
+# R24 Dexterous Input Lab 增量实现与验证
 
-## 基线与提交
+## 基线与范围
 
 - 独立工作区：`C:\Users\Ait\Desktop\Neuralife-worktrees\codex-h12-005-r24-interactive-input-20261207`
 - 分支：`codex/h12-005-r24-interactive-input`
-- R24 代码起点：`ef52701dfbee79d3ed179e7ed00fe92a5d4acdc8`
+- R24 基线：`ef52701dfbee79d3ed179e7ed00fe92a5d4acdc8`
 - 授权 R20 基线祖先：`a0fb6473cadd44de2255b57c502783893540dea2`
-- 本地实现提交：`72e6389add19236f30334a438b91c1dadd91d4b6`
-- 资产 GUID 与文件归属记录：沿用 [R23 基线清单](r23-baseline-manifest.json)
+- 既有本地提交：`72e6389`（试次参考文本快照和只读结果）及 `3336900`（早期验证记录）。
+- 沿用 [R23 基线清单](r23-baseline-manifest.json) 中的场景 GUID 和专属文件归属；没有触碰 H12-020/H12-105 文件、共享 Host/Router/接触状态机或人体 Prefab。
+- 正式周期仍为 `SAFE_STOP`；没有启动周期、推送、合并或提交 `REVIEW_PENDING`。
 
-## 实现改动
+## 本轮实现
 
-只修改实验室专属 `IntegratedDexterousInputLabDriver` 及其 PlayMode 场景回归用例。trial 请求时冻结参考文本；等待旧接触 episode 清空后启动时保留该快照；运行期间界面显示只读参考值；结束后可编辑下一次的参考文本。导出始终使用当前 trial 的冻结参考文本。输入结果文本改为只读显示，避免绕开指尖接触事件直接编辑最终文本。
+- 键盘试次请求时冻结参考文本，运行期间显示只读快照，导出使用冻结值；最终文本改为只读，避免跳过空间接触事件直接改结果。
+- 键盘与钢琴模式分别显隐各自渲染器；自由练习同时显示两者。只切换 `Renderer.enabled`，不关闭接触目标及其 Collider。
+- 构建器为键盘网格/接触目标和钢琴目标序列化模式可视根。场景保留原对象 ID，仅增加 5 行引用，GUID 仍为 `5053926e37dd97a4fa50a582b95bf0e9`。
 
-现有空间 Q 键回归现在会在 trial 开始后故意改写可编辑字段，再通过右手中指的实际 Elena 指尖空间接触输入 Q，最后断言导出仍为 `reference_text="q"`、`final_text="q"` 且 CER 为 0。新测试成功运行后写入 `r24-reference-frozen-keyboard.png` 和 `r24-reference-frozen-keyboard.json`；目前两项运行产物尚未生成。
+## 定向验证
 
-## 验证状态与限制
+使用 Unity `2022.3.62f3c1` 的 R24 PlayMode 定向运行；所有下列项目均为 1/1 通过。
 
-- `git diff --check`：通过。
-- Unity 2022.3.62f3c1 编译：未完成验证。
-- 定向 PlayMode 测试 `Neuralife.VirtualHand.PlayTests.CODEXH12005ScenePlayModeTests.UserControlledArbitraryFingerTypesSpatialTargetAndReleases`：未运行，因此没有本增量的 XML 回执。
-- R24 Editor 在尝试打开场景时进入持续超过 14 分钟的 `Hold on` 状态。关闭请求未结束该进程后，只终止了本轮启动的 R24 Editor PID 41380；R72 Editor 未操作。R24 工作树仍在 `72e6389...` 保持干净。
-- 同期可见 Windows Explorer 正在执行按 `Library` 搜索结果的批量删除。查询明确排除了 Game03 与 R23 路径，但未排除 R24 路径；实际受影响目录未独立确认。为避免与该操作争用，本轮没有重启 Unity 或重建缓存。
-- R23 已验收截图和 XML 属于旧基线证据，不能作为本修复的运行证明。本轮没有实际人工自由输入记录，也没有真实硬件或人体实验。
+| 能力 | 定向用例 | 结果 |
+|---|---|---|
+| 单一 Host 链、模式显隐、视角切换 | `IntegratedSceneHasOneSharedHostChainAndSupportsLabModesAndViews` | 键盘/钢琴/自由练习渲染器状态及两种相机通过；`r24-mode-visual-minimal-scene-playmode.xml` |
+| 双手空间键盘及试次文本快照 | `TwoHandsTypeDifferentLettersWithConcurrentSpatialContacts` | 左食指 A + 右中指 L；中途修改可编辑字段不改变导出参考 `al`；最终文本 `al`、CER 0、最大并发 episode 2；`r24-final-keyboard-playmode.xml` |
+| 十指身份 | `AllTenFingerIdentitiesCanTypeTheSameSpatialKey` | 十种手指身份分别触及 Q，共 10 次接受按下；导出 `qqqqqqqqqq`；`r24-final-ten-finger-playmode.xml` |
+| Shift 组合键 | `SpatialShiftAndLetterUseTwoIndependentFingerEpisodes` | Shift 与字母由不同指尖 episode 组合；通过；`r24-shift-combination-playmode.xml` |
+| 功能键、长按重复 | `SpatialFunctionKeysAppendDeleteRepeatAndConfirm` | Space、Backspace 长按/自动重复、Enter 独立目标均通过；`r24-function-keys-repeat-playmode.xml` |
+| 失追取消 | `TrackingLossCancelsHeldShiftAndRecoveryDoesNotCreateGhostModifier` | 失追清除 Shift，恢复后无幽灵修饰键；通过；`r24-shift-tracking-loss-playmode.xml` |
+| 钢琴快速重复 | `RepeatedSpatialPianoContactsRecordInterstrikeTiming` | 快速重复触键记录正的音符间隔；通过；`r24-piano-repeat-interval-playmode.xml` |
+| 双手钢琴和弦 | `TwoHandsPlayConcurrentPianoChordFromSpatialContacts` | 左手 E4、右手 C4 并发；两路软件音源同时播放，NoteOn/NoteOff 配对；`r24-final-piano-chord-playmode.xml` |
 
-## 当前结论
+上述 XML 和配套 Unity 日志均保存在本目录。最终双手键盘截图为 `r24-reference-frozen-concurrent-contact.png`，钢琴和弦截图为 `r24-piano-bimanual-chord.png`；输入序列分别为 `r24-reference-frozen-concurrent-input.json`、`r24-ten-finger-identities.json`、`r24-piano-bimanual-chord.json`。
 
-参考文本与输出文本的完整性修复已形成可审查的本地代码提交，但尚未编译、定向运行或形成新鲜人体 Prefab 运行截图。该增量不能据此声明验收或进入统一生产版本。未修改公共 Host/Router/接触状态机、H12-020/H12-105 所属文件、受保护人体资产；未启动 SAFE_STOP 正式周期、未推送、未合并、未提交 `REVIEW_PENDING`。
+所有输入事件由既有 `software_replay_slider_control` 驱动 Elena 指尖和共享空间接触链产生。导出 `measured_device_input=false`；这是软件运行与回归证据，不是人工人体运动、硬件输入或康复效果数据。测试中的 WPM/CER 等仅是合成试次软件指标。
+
+## 已知失败与能力边界
+
+- `UserControlledArbitraryFingerTypesSpatialTargetAndReleases` 的一次历史定向运行失败：既有用例预期释放事件为 `Up`，实际 trace 为 `Cancel`，因此该用例中的导出断言未执行。回执为 `r24-reference-frozen-playmode-final.xml`。本轮将参考快照回归放入已通过的双手并发用例；没有声称修复此释放用例，也没有重新运行全量套件。
+- 早期附带 `-quit` 的 PlayMode 启动在测试运行器开始前退出，不计作测试。后续有效运行均有各自 XML 回执。
+- 截图是在 Unity PlayMode 用软件控制姿势生成的运行相机画面；尚无真人自由练习录像或真实 HID/PICO/OpenXR/手追踪/EEG/EMG 输入数据。
+- 另在 Unity Editor 打开该场景并进入 Play Mode，实际观察到左右手模型、键盘文本栏及左右独立逐指控制面板；切换 Game View 为 16:9 后面板完整可见。该全界面截图仅显示在本次运行会话中，未复制为仓库图片；仓库所列 PNG 仍是 PlayMode 相机截图。没有完成人工拖动指尖控制的记录。
+- 本增量不替代管理员验收；不据此宣称当前冻结任务或其他阻塞任务已解锁。

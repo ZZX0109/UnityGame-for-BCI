@@ -263,6 +263,12 @@ namespace Neuralife.VirtualHand.Editor
             integrated.firstPersonCamera = cameras[0];
             integrated.externalCamera = cameras[1];
             integrated.keyboardVisuals = keyboardVisualFeedback.ToArray();
+            integrated.keyboardModeVisualRoots = new[]
+            {
+                boardVisual.transform,
+                targetRoot.transform,
+            };
+            integrated.pianoModeVisualRoots = new[] { pianoRoot.transform };
 
             var audioListener = integratedObject.AddComponent<AudioListener>();
             audioListener.transform.position = boardObject.transform.position;

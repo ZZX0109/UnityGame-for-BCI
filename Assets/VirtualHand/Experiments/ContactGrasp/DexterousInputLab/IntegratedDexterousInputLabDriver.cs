@@ -35,6 +35,8 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
         public Camera firstPersonCamera;
         public Camera externalCamera;
         public KeyboardVisualKey[] keyboardVisuals = Array.Empty<KeyboardVisualKey>();
+        public Transform[] keyboardModeVisualRoots = Array.Empty<Transform>();
+        public Transform[] pianoModeVisualRoots = Array.Empty<Transform>();
 
         [TextArea(1, 3)] public string referenceText = "neuralife";
         public string exportDirectory = "DexterousInputLab";
@@ -53,6 +55,7 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
         private bool _pendingSessionReset;
         private string _pendingTrialReferenceText = string.Empty;
         private string _trialReferenceText = string.Empty;
+        private int _lastRenderedMode = -1;
         private int _exportCount;
 
         public bool TrialStarted => _trialStarted;
@@ -72,11 +75,13 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
                 trackedProvider.SetSource(softwarePoseSource);
             RefreshSoftwareReplayContactAuthority();
             ApplyView();
+            RefreshModeVisuals(force: true);
         }
 
         private void Update()
         {
             RefreshSoftwareReplayContactAuthority();
+            RefreshModeVisuals();
             RefreshKeyboardFeedback();
         }
 
@@ -129,6 +134,7 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
         {
             if (contactRouter == null || !Enum.IsDefined(typeof(DexterousInputLabMode), mode)) return;
             contactRouter.SetMode(mode);
+            RefreshModeVisuals(force: true);
         }
 
         public void SetView(bool firstPerson)
@@ -142,6 +148,32 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
             bool firstPerson = _view == "FirstPerson";
             if (firstPersonCamera != null) firstPersonCamera.enabled = firstPerson;
             if (externalCamera != null) externalCamera.enabled = !firstPerson;
+        }
+
+        private void RefreshModeVisuals(bool force = false)
+        {
+            if (contactRouter == null) return;
+            int mode = (int)contactRouter.Mode;
+            if (!force && mode == _lastRenderedMode) return;
+
+            SetModeVisualRoots(keyboardModeVisualRoots,
+                contactRouter.Mode != DexterousInputLabMode.Piano);
+            SetModeVisualRoots(pianoModeVisualRoots,
+                contactRouter.Mode != DexterousInputLabMode.Keyboard);
+            _lastRenderedMode = mode;
+        }
+
+        private static void SetModeVisualRoots(Transform[] roots, bool visible)
+        {
+            if (roots == null) return;
+            for (int i = 0; i < roots.Length; i++)
+            {
+                Transform root = roots[i];
+                if (root == null) continue;
+                Renderer[] renderers = root.GetComponentsInChildren<Renderer>(true);
+                for (int j = 0; j < renderers.Length; j++)
+                    if (renderers[j] != null) renderers[j].enabled = visible;
+            }
         }
 
         public void BeginTrial()

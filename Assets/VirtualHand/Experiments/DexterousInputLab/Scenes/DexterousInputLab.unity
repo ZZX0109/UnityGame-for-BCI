@@ -18834,6 +18834,11 @@ MonoBehaviour:
     KeyRenderer: {fileID: 1940540184}
   - ObjectId: 1033
     KeyRenderer: {fileID: 1528500694}
+  keyboardModeVisualRoots:
+  - {fileID: 1900947356}
+  - {fileID: 295528947}
+  pianoModeVisualRoots:
+  - {fileID: 1194452357}
   referenceText: neuralife
   exportDirectory: DexterousInputLab
   showDiagnostics: 0

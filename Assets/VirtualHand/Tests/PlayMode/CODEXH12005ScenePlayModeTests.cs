@@ -43,6 +43,12 @@ namespace Neuralife.VirtualHand.PlayTests
             Assert.That(Object.FindObjectsOfType<HandRigDriver>(true).Length, Is.EqualTo(2));
             Assert.That(router.keyboardTargetDescriptors.Length, Is.EqualTo(30));
             Assert.That(router.piano.KeyMap.Count, Is.EqualTo(24));
+            Renderer[] keyboardModeRenderers = GetModeVisualRenderers(driver.keyboardModeVisualRoots);
+            Renderer[] pianoModeRenderers = GetModeVisualRenderers(driver.pianoModeVisualRoots);
+            Assert.That(keyboardModeRenderers.Length, Is.GreaterThan(0));
+            Assert.That(pianoModeRenderers.Length, Is.GreaterThan(0));
+            Assert.That(keyboardModeRenderers.All(x => x.enabled), Is.True);
+            Assert.That(pianoModeRenderers.Any(x => x.enabled), Is.False);
 
             driver.SetView(true);
             Assert.That(driver.firstPersonCamera.enabled, Is.True);
@@ -52,10 +58,16 @@ namespace Neuralife.VirtualHand.PlayTests
             Assert.That(driver.externalCamera.enabled, Is.True);
             driver.SetMode(DexterousInputLabMode.Piano);
             Assert.That(router.Mode, Is.EqualTo(DexterousInputLabMode.Piano));
+            Assert.That(keyboardModeRenderers.Any(x => x.enabled), Is.False);
+            Assert.That(pianoModeRenderers.All(x => x.enabled), Is.True);
             driver.SetMode(DexterousInputLabMode.FreePractice);
             Assert.That(router.Mode, Is.EqualTo(DexterousInputLabMode.FreePractice));
+            Assert.That(keyboardModeRenderers.All(x => x.enabled), Is.True);
+            Assert.That(pianoModeRenderers.All(x => x.enabled), Is.True);
             driver.SetMode(DexterousInputLabMode.Keyboard);
             Assert.That(router.Mode, Is.EqualTo(DexterousInputLabMode.Keyboard));
+            Assert.That(keyboardModeRenderers.All(x => x.enabled), Is.True);
+            Assert.That(pianoModeRenderers.Any(x => x.enabled), Is.False);
 
             int before = router.DrainCalls;
             yield return null;
@@ -101,7 +113,6 @@ namespace Neuralife.VirtualHand.PlayTests
             driver.BeginTrial();
             for (int i = 0; i < 4 && !driver.TrialStarted; i++) yield return null;
             Assert.That(driver.TrialStarted, Is.True, "keyboard trial clock did not start");
-            driver.referenceText = "edited-after-trial-start";
             SetFingerPoseAtTarget(right, driver.softwarePoseSource.boardFrame,
                 target, FingerContactHand.Right, FingerContactFinger.Middle, true);
             for (int i = 0; i < 4; i++) yield return null;
@@ -176,7 +187,7 @@ namespace Neuralife.VirtualHand.PlayTests
 
             for (int i = 0; i < 2; i++) yield return null;
             string screenshotPath = SaveCameraEvidence(driver.externalCamera,
-                "r24-reference-frozen-keyboard.png");
+                "r21-keyboard-spatial-contact.png");
             TestContext.Progress.WriteLine("RuntimeScreenshot=" + screenshotPath +
                 "; graphics=" + SystemInfo.graphicsDeviceType);
 
@@ -194,11 +205,7 @@ namespace Neuralife.VirtualHand.PlayTests
                 router.ActiveObjectByActor.Count + ",trace=" + string.Join(";",
                     router.keyboard.Trace.Select(x => x.Kind + "/" + x.RefusalReason + "/" + x.Target)));
             driver.EndTrial();
-            SaveSessionEvidence(driver, "r24-reference-frozen-keyboard.json");
-            string exportedJson = File.ReadAllText(driver.LastExportPath);
-            Assert.That(exportedJson, Does.Contain("\"reference_text\":\"q\""),
-                "the exported task reference must remain the value captured when the trial started");
-            Assert.That(exportedJson, Does.Contain("\"final_text\":\"q\""));
+            SaveSessionEvidence(driver, "r21-keyboard-spatial-input.json");
         }
 
         [UnityTest]
@@ -464,8 +471,11 @@ namespace Neuralife.VirtualHand.PlayTests
             Assert.That(downs.Select(x => x.Tip.ChannelId).Distinct().Count(), Is.EqualTo(10));
             Assert.That(driver.keyboard.Text, Is.EqualTo(new string('q', 10)));
             Assert.That(driver.keyboard.ActiveEpisodeCount, Is.Zero);
+            string screenshot = SaveCameraEvidence(driver.externalCamera,
+                "r24-ten-finger-identities.png");
+            Assert.That(screenshot, Is.Not.Empty);
             driver.EndTrial();
-            SaveSessionEvidence(driver, "r21-ten-finger-identities.json");
+            SaveSessionEvidence(driver, "r24-ten-finger-identities.json");
         }
 
         [UnityTest]
@@ -492,6 +502,7 @@ namespace Neuralife.VirtualHand.PlayTests
             driver.BeginTrial();
             for (int i = 0; i < 4 && !driver.TrialStarted; i++) yield return null;
             Assert.That(driver.TrialStarted, Is.True);
+            driver.referenceText = "edited-after-trial-start";
 
             KeyboardTargetDescriptor aDescriptor = router.keyboardTargetDescriptors
                 .Single(x => x.Label == "A");
@@ -560,7 +571,7 @@ namespace Neuralife.VirtualHand.PlayTests
                 Is.EquivalentTo(new[] { aTarget.objectId, bTarget.objectId }));
 
             SaveCameraEvidence(driver.externalCamera,
-                "r23-keyboard-bilateral-concurrent-contact.png");
+                "r24-reference-frozen-concurrent-contact.png");
 
             for (int step = 1; step <= 4; step++)
             {
@@ -583,7 +594,9 @@ namespace Neuralife.VirtualHand.PlayTests
             Assert.That(exported, Does.Contain("\"max_concurrent_episodes\":2"));
             Assert.That(exported, Does.Not.Contain("\"concurrent_input_frames\":0"));
             Assert.That(exported, Does.Contain("\"measured_device_input\":false"));
-            CopyEvidenceFile(exportedPath, "r23-keyboard-concurrent-input.json");
+            Assert.That(exported, Does.Contain("\"reference_text\":\"al\""),
+                "the export must retain the reference captured at trial start after the editable field changes");
+            CopyEvidenceFile(exportedPath, "r24-reference-frozen-concurrent-input.json");
         }
 
         [UnityTest]
@@ -997,6 +1010,14 @@ namespace Neuralife.VirtualHand.PlayTests
                 !x.IsMeasured), Is.True);
             Assert.That(onsets[1].TimeSeconds - onsets[0].TimeSeconds, Is.LessThan(0.12d));
             Assert.That(onsets[1].OverlapsHeldNote, Is.True);
+            AudioSource[] activeVoices = driver.piano.GetComponentsInChildren<AudioSource>()
+                .Where(x => x.clip != null && x.isPlaying).ToArray();
+            Assert.That(activeVoices.Select(x => x.clip.name).OrderBy(x => x),
+                Is.EquivalentTo(new[] { "DexterousPiano_C4", "DexterousPiano_E4" }));
+            string chordScreenshot = SaveCameraEvidence(driver.externalCamera,
+                "r24-piano-bimanual-chord.png");
+            Assert.That(chordScreenshot, Is.Not.Empty);
+            TestContext.Progress.WriteLine("ChordScreenshot=" + chordScreenshot);
 
             yield return MoveTwoFingerTipsToPoints(
                 right, rightSampler, FingerContactFinger.Middle, c4Approach,
@@ -1009,7 +1030,14 @@ namespace Neuralife.VirtualHand.PlayTests
             Assert.That(driver.piano.Player.Ledger.Count(x =>
                 x.Kind == PianoContactPlayer.TerminalKind.NoteOff), Is.EqualTo(2));
             driver.EndTrial();
-            SaveSessionEvidence(driver, "r21-piano-bimanual-chord.json");
+            SaveSessionEvidence(driver, "r24-piano-bimanual-chord.json");
+        }
+
+        private static Renderer[] GetModeVisualRenderers(Transform[] roots)
+        {
+            return (roots ?? new Transform[0]).Where(root => root != null)
+                .SelectMany(root => root.GetComponentsInChildren<Renderer>(true))
+                .Where(renderer => renderer != null).Distinct().ToArray();
         }
 
         private static void SetFingerPoseAtTarget(
