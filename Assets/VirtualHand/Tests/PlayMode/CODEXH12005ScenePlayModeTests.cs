@@ -45,8 +45,13 @@ namespace Neuralife.VirtualHand.PlayTests
             Assert.That(router.piano.KeyMap.Count, Is.EqualTo(24));
             Renderer[] keyboardModeRenderers = GetModeVisualRenderers(driver.keyboardModeVisualRoots);
             Renderer[] pianoModeRenderers = GetModeVisualRenderers(driver.pianoModeVisualRoots);
+            TextMesh keyboardHeader = Object.FindObjectsOfType<TextMesh>(true)
+                .Single(x => x.text.StartsWith("A-Z"));
+            Renderer keyboardHeaderRenderer = keyboardHeader.GetComponent<Renderer>();
             Assert.That(keyboardModeRenderers.Length, Is.GreaterThan(0));
             Assert.That(pianoModeRenderers.Length, Is.GreaterThan(0));
+            Assert.That(keyboardModeRenderers, Does.Contain(keyboardHeaderRenderer),
+                "the standalone keyboard caption must follow keyboard mode visibility");
             Assert.That(keyboardModeRenderers.All(x => x.enabled), Is.True);
             Assert.That(pianoModeRenderers.Any(x => x.enabled), Is.False);
 
@@ -709,7 +714,7 @@ namespace Neuralife.VirtualHand.PlayTests
             Assert.That(c4Voice.isPlaying, Is.True,
                 "accepted spatial C4 contact did not start the software piano voice");
             string pianoScreenshot = SaveCameraEvidence(driver.externalCamera,
-                "r21-piano-spatial-contact.png");
+                "r24-piano-spatial-contact.png");
             Assert.That(pianoScreenshot, Is.Not.Empty);
             PianoContactPlayer.NoteEvent noteOn = driver.piano.Player.Ledger.Single(
                 x => x.Kind == PianoContactPlayer.TerminalKind.NoteOn);
@@ -738,7 +743,7 @@ namespace Neuralife.VirtualHand.PlayTests
             Assert.That(driver.piano.Player.RawInput.Any(x =>
                 x.Type == FingerContactEventType.Up && x.Applied), Is.True);
             driver.EndTrial();
-            SaveSessionEvidence(driver, "r21-piano-single-note.json");
+            SaveSessionEvidence(driver, "r24-piano-single-note.json");
         }
 
         [UnityTest]
@@ -801,7 +806,7 @@ namespace Neuralife.VirtualHand.PlayTests
                 .Single(x => x.clip != null && x.clip.name == "DexterousPiano_C4");
             Assert.That(c4Voice.isPlaying, Is.True);
             string heldScreenshot = SaveCameraEvidence(driver.externalCamera,
-                "r22-piano-held-contact.png");
+                "r24-piano-held-contact.png");
             Assert.That(heldScreenshot, Is.Not.Empty);
             TestContext.Progress.WriteLine("PianoHeldContactScreenshot=" + heldScreenshot);
 
@@ -827,7 +832,7 @@ namespace Neuralife.VirtualHand.PlayTests
                 "piano consumer did not record the Host Cancel event");
 
             string lossScreenshot = SaveCameraEvidence(driver.externalCamera,
-                "r22-piano-tracking-loss.png");
+                "r24-piano-tracking-loss.png");
             Assert.That(lossScreenshot, Is.Not.Empty);
             TestContext.Progress.WriteLine("PianoTrackingLossScreenshot=" + lossScreenshot);
 
@@ -884,7 +889,7 @@ namespace Neuralife.VirtualHand.PlayTests
             Assert.That(driver.piano.Player.Ledger.Count(x =>
                 x.Kind == PianoContactPlayer.TerminalKind.NoteOff), Is.EqualTo(1));
             driver.EndTrial();
-            SaveSessionEvidence(driver, "r22-piano-tracking-loss.json");
+            SaveSessionEvidence(driver, "r24-piano-tracking-loss.json");
         }
 
         [UnityTest]

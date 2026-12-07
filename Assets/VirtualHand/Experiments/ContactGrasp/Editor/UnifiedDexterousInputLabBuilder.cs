@@ -98,7 +98,7 @@ namespace Neuralife.VirtualHand.Editor
             UnityEngine.Object.DestroyImmediate(meshBuilder);
 
             CreateSlab(boardObject.transform);
-            CreateKeyboardBorders(boardObject.transform);
+            Transform keyboardHeaderVisual = CreateKeyboardBorders(boardObject.transform);
 
             var targets = new List<GraspGeometryTarget>();
             var descriptors = new List<KeyboardTargetDescriptor>();
@@ -267,6 +267,7 @@ namespace Neuralife.VirtualHand.Editor
             {
                 boardVisual.transform,
                 targetRoot.transform,
+                keyboardHeaderVisual,
             };
             integrated.pianoModeVisualRoots = new[] { pianoRoot.transform };
 
@@ -363,9 +364,9 @@ namespace Neuralife.VirtualHand.Editor
             slab.GetComponent<Renderer>().sharedMaterial = MakeMaterial("KeyboardBoard", new Color(0.15f, 0.19f, 0.23f));
         }
 
-        private static void CreateKeyboardBorders(Transform board)
+        private static Transform CreateKeyboardBorders(Transform board)
         {
-            AddWorldLabel(board, "A-Z  ·  Space  ·  Backspace  ·  Enter  ·  Shift",
+            return AddWorldLabel(board, "A-Z  ·  Space  ·  Backspace  ·  Enter  ·  Shift",
                 new Vector3(0.113f, 0.004f, -0.015f), 0.007f, new Color(0.07f, 0.12f, 0.17f));
         }
 
@@ -375,7 +376,7 @@ namespace Neuralife.VirtualHand.Editor
                 0.010f, new Color(0.05f, 0.13f, 0.17f));
         }
 
-        private static void AddWorldLabel(Transform parent, string text, Vector3 position,
+        private static Transform AddWorldLabel(Transform parent, string text, Vector3 position,
             float characterSize, Color color)
         {
             var labelObject = new GameObject("Label_" + text.Replace(" ", "_"));
@@ -393,6 +394,7 @@ namespace Neuralife.VirtualHand.Editor
             label.anchor = TextAnchor.MiddleCenter;
             label.alignment = TextAlignment.Center;
             label.color = color;
+            return labelObject.transform;
         }
 
         private static Camera[] CreateCameras(Transform parent, Transform board)

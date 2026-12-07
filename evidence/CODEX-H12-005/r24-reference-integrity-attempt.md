@@ -13,25 +13,28 @@
 ## 本轮实现
 
 - 键盘试次请求时冻结参考文本，运行期间显示只读快照，导出使用冻结值；最终文本改为只读，避免跳过空间接触事件直接改结果。
-- 键盘与钢琴模式分别显隐各自渲染器；自由练习同时显示两者。只切换 `Renderer.enabled`，不关闭接触目标及其 Collider。
+- 键盘与钢琴模式分别显隐各自渲染器；自由练习同时显示两者。键盘功能说明文字也纳入键盘可视根，切换到钢琴模式时不再残留在琴键下方。只切换 `Renderer.enabled`，不关闭接触目标及其 Collider。
 - 构建器为键盘网格/接触目标和钢琴目标序列化模式可视根。场景保留原对象 ID，仅增加 5 行引用，GUID 仍为 `5053926e37dd97a4fa50a582b95bf0e9`。
 
 ## 定向验证
 
-使用 Unity `2022.3.62f3c1` 的 R24 PlayMode 定向运行；所有下列项目均为 1/1 通过。
+使用 Unity `2022.3.62f3c1` 的 R24 PlayMode 与 EditMode 定向运行；所有下列项目均为 1/1 通过。
 
 | 能力 | 定向用例 | 结果 |
 |---|---|---|
-| 单一 Host 链、模式显隐、视角切换 | `IntegratedSceneHasOneSharedHostChainAndSupportsLabModesAndViews` | 键盘/钢琴/自由练习渲染器状态及两种相机通过；`r24-mode-visual-minimal-scene-playmode.xml` |
+| 单一 Host 链、模式显隐、视角切换 | `IntegratedSceneHasOneSharedHostChainAndSupportsLabModesAndViews` | 键盘/钢琴/自由练习渲染器状态、键盘说明归属及两种相机通过；最新回执 `r24-mode-visual-caption-playmode.xml` |
 | 双手空间键盘及试次文本快照 | `TwoHandsTypeDifferentLettersWithConcurrentSpatialContacts` | 左食指 A + 右中指 L；中途修改可编辑字段不改变导出参考 `al`；最终文本 `al`、CER 0、最大并发 episode 2；`r24-final-keyboard-playmode.xml` |
 | 十指身份 | `AllTenFingerIdentitiesCanTypeTheSameSpatialKey` | 十种手指身份分别触及 Q，共 10 次接受按下；导出 `qqqqqqqqqq`；`r24-final-ten-finger-playmode.xml` |
+| 键盘拒绝边界 | `KeyboardRejectsMalformedAndRepeatedHostEventsWithoutPoisoningRecovery` | 非法事件类型/手及指/键位枚举、非法字符、重复序列及非单调时间均留下拒绝记录；文本和 episode 状态不受污染，后续 A/B 空间输入正常恢复；`r24-keyboard-rejection-boundary-editmode.xml` |
 | Shift 组合键 | `SpatialShiftAndLetterUseTwoIndependentFingerEpisodes` | Shift 与字母由不同指尖 episode 组合；通过；`r24-shift-combination-playmode.xml` |
 | 功能键、长按重复 | `SpatialFunctionKeysAppendDeleteRepeatAndConfirm` | Space、Backspace 长按/自动重复、Enter 独立目标均通过；`r24-function-keys-repeat-playmode.xml` |
 | 失追取消 | `TrackingLossCancelsHeldShiftAndRecoveryDoesNotCreateGhostModifier` | 失追清除 Shift，恢复后无幽灵修饰键；通过；`r24-shift-tracking-loss-playmode.xml` |
+| 钢琴单音释放 | `UserControlledArbitraryFingerPlaysPianoNoteAndReleases` | 左手无名指 C4 NoteOn → Host Up/NoteOff，音长约 65.8 ms；通过；`r24-piano-single-note-playmode.xml` |
+| 钢琴失追取消与恢复 | `TrackingLossCancelsHeldPianoNoteAndStopsVoice` | 失追产生 Cancelled 并停止音源；新 epoch 恢复后可重新触键并正常 NoteOff；通过；`r24-piano-tracking-loss-playmode.xml` |
 | 钢琴快速重复 | `RepeatedSpatialPianoContactsRecordInterstrikeTiming` | 快速重复触键记录正的音符间隔；通过；`r24-piano-repeat-interval-playmode.xml` |
-| 双手钢琴和弦 | `TwoHandsPlayConcurrentPianoChordFromSpatialContacts` | 左手 E4、右手 C4 并发；两路软件音源同时播放，NoteOn/NoteOff 配对；`r24-final-piano-chord-playmode.xml` |
+| 双手钢琴和弦 | `TwoHandsPlayConcurrentPianoChordFromSpatialContacts` | 左手 E4、右手 C4 并发；两路软件音源同时播放，NoteOn/NoteOff 配对；最新回执 `r24-final-piano-chord-playmode.xml` |
 
-上述 XML 和配套 Unity 日志均保存在本目录。最终双手键盘截图为 `r24-reference-frozen-concurrent-contact.png`，钢琴和弦截图为 `r24-piano-bimanual-chord.png`；输入序列分别为 `r24-reference-frozen-concurrent-input.json`、`r24-ten-finger-identities.json`、`r24-piano-bimanual-chord.json`。
+上述 XML 和已屏蔽许可客户端凭据、去除尾随空格的 Unity 日志均保存在本目录。最新模式显隐回归为 `r24-mode-visual-caption-playmode.xml`；键盘拒绝边界回执为 `r24-keyboard-rejection-boundary-editmode.xml`；最新双手钢琴和弦回归刷新了 `r24-piano-bimanual-chord.png` 与 `r24-piano-bimanual-chord.json`。截图显示钢琴模式只呈现琴键标题，键盘模式保留独立功能键说明。最终双手键盘截图为 `r24-reference-frozen-concurrent-contact.png`，钢琴单音截图为 `r24-piano-spatial-contact.png`，失追前后截图为 `r24-piano-held-contact.png`、`r24-piano-tracking-loss.png`。输入导出示例为 `r24-reference-frozen-concurrent-input.json`、`r24-ten-finger-identities.json`、`r24-piano-single-note.json`、`r24-piano-tracking-loss.json`、`r24-piano-bimanual-chord.json`。
 
 所有输入事件由既有 `software_replay_slider_control` 驱动 Elena 指尖和共享空间接触链产生。导出 `measured_device_input=false`；这是软件运行与回归证据，不是人工人体运动、硬件输入或康复效果数据。测试中的 WPM/CER 等仅是合成试次软件指标。
 
@@ -41,4 +44,5 @@
 - 早期附带 `-quit` 的 PlayMode 启动在测试运行器开始前退出，不计作测试。后续有效运行均有各自 XML 回执。
 - 截图是在 Unity PlayMode 用软件控制姿势生成的运行相机画面；尚无真人自由练习录像或真实 HID/PICO/OpenXR/手追踪/EEG/EMG 输入数据。
 - 另在 Unity Editor 打开该场景并进入 Play Mode，实际观察到左右手模型、键盘文本栏及左右独立逐指控制面板；切换 Game View 为 16:9 后面板完整可见。该全界面截图仅显示在本次运行会话中，未复制为仓库图片；仓库所列 PNG 仍是 PlayMode 相机截图。没有完成人工拖动指尖控制的记录。
+- 本次复核的桌面 Unity 窗口属于 R73 场景，未切换或操作；Unity Hub 可见但两次窗口状态读取均返回 `Accessibility state unavailable for window 1901954`，因此没有新增 GUI 手动操作证据。
 - 本增量不替代管理员验收；不据此宣称当前冻结任务或其他阻塞任务已解锁。

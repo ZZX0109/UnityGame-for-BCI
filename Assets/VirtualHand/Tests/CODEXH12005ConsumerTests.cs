@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab;
 using Neuralife.VirtualHand.Experiments.DexterousInputLab;
 using Neuralife.VirtualHand.Interaction;
@@ -250,6 +251,100 @@ namespace Neuralife.VirtualHand.Tests
                 Assert.That(json, Does.Contain("\"reference_text\":\"r\\n\\u0001\""));
                 Assert.That(json, Does.Contain("\"input_source\":\"fixture\\tinput\""));
                 Assert.That(json, Does.Not.Contain("NaN"));
+            }
+            finally
+            {
+                Object.DestroyImmediate(root);
+                Object.DestroyImmediate(board);
+            }
+        }
+
+        [Test]
+        public void KeyboardRejectsMalformedAndRepeatedHostEventsWithoutPoisoningRecovery()
+        {
+            var root = new GameObject("CODEXH12005_KeyboardRejectionBoundaryTest");
+            var board = new GameObject("Board");
+            try
+            {
+                FingertipFrameIngress ingress = root.AddComponent<FingertipFrameIngress>();
+                ingress.board = board.transform;
+                DexterousInputLabBridge bridge = root.AddComponent<DexterousInputLabBridge>();
+                bridge.frameIngress = ingress;
+                bridge.board = board.transform;
+
+                KeyboardTargetDescriptor a = Letter('A', 1001);
+                KeyboardTargetDescriptor invalidKind = a;
+                invalidKind.Kind = (KeyboardTargetKind)99;
+                KeyboardTargetDescriptor invalidLetter = Letter('?', 1002);
+                KeyboardTargetDescriptor invalidFunction = Function(1099,
+                    "InvalidFunction", (FunctionKey)99);
+                KeyboardTargetDescriptor b = Letter('B', 1002);
+
+                bridge.ConsumeHostEvent(Contact((FingerContactEventType)99,
+                    FingerContactHand.Left, FingerContactFinger.Index, 1001, 1, 1.00d),
+                    a, Context(1.00d, 1));
+                bridge.ConsumeHostEvent(Contact(FingerContactEventType.Down,
+                    (FingerContactHand)99, FingerContactFinger.Index, 1001, 1, 1.00d),
+                    a, Context(1.00d, 1));
+                bridge.ConsumeHostEvent(Contact(FingerContactEventType.Down,
+                    FingerContactHand.Left, (FingerContactFinger)99, 1001, 1, 1.00d),
+                    a, Context(1.00d, 1));
+                bridge.ConsumeHostEvent(Contact(FingerContactEventType.Down,
+                    FingerContactHand.Left, FingerContactFinger.Index, 1001, 1, 1.00d),
+                    invalidKind, Context(1.00d, 1));
+                bridge.ConsumeHostEvent(Contact(FingerContactEventType.Down,
+                    FingerContactHand.Left, FingerContactFinger.Index, 1002, 2, 1.01d),
+                    invalidLetter, Context(1.01d, 2));
+                bridge.ConsumeHostEvent(Contact(FingerContactEventType.Down,
+                    FingerContactHand.Left, FingerContactFinger.Index, 1099, 3, 1.02d),
+                    invalidFunction, Context(1.02d, 3));
+
+                Assert.That(bridge.Text, Is.Empty);
+                Assert.That(bridge.AcceptedDownCount, Is.Zero);
+                Assert.That(bridge.ActiveEpisodeCount, Is.Zero);
+
+                var validA = Contact(FingerContactEventType.Down,
+                    FingerContactHand.Left, FingerContactFinger.Index, 1001, 4, 1.03d);
+                validA.Point = LetterPoint(board.transform, 'A');
+                bridge.ConsumeHostEvent(validA, a, Context(1.03d, 4));
+                bridge.ConsumeHostEvent(Contact(FingerContactEventType.Down,
+                    FingerContactHand.Right, FingerContactFinger.Middle, 1001, 4, 1.04d),
+                    a, Context(1.04d, 4));
+                bridge.ConsumeHostEvent(Contact(FingerContactEventType.Down,
+                    FingerContactHand.Right, FingerContactFinger.Middle, 1002, 5, 1.02d),
+                    b, Context(1.02d, 5));
+
+                Assert.That(bridge.Text, Is.EqualTo("a"),
+                    "duplicate and non-monotonic events must not append text");
+                Assert.That(bridge.AcceptedDownCount, Is.EqualTo(1));
+                Assert.That(bridge.ActiveEpisodeCount, Is.EqualTo(1));
+
+                var validB = Contact(FingerContactEventType.Down,
+                    FingerContactHand.Right, FingerContactFinger.Middle, 1002, 5, 1.04d);
+                validB.Point = LetterPoint(board.transform, 'B');
+                bridge.ConsumeHostEvent(validB, b, Context(1.04d, 5));
+                Assert.That(bridge.Text, Is.EqualTo("ab"),
+                    "a valid higher sequence after rejection must still be accepted");
+                Assert.That(bridge.AcceptedDownCount, Is.EqualTo(2));
+                Assert.That(bridge.ActiveEpisodeCount, Is.EqualTo(2));
+
+                bridge.ConsumeHostEvent(Contact(FingerContactEventType.Up,
+                    FingerContactHand.Left, FingerContactFinger.Index, 1001, 6, 1.05d),
+                    a, Context(1.05d, 6));
+                bridge.ConsumeHostEvent(Contact(FingerContactEventType.Up,
+                    FingerContactHand.Right, FingerContactFinger.Middle, 1002, 7, 1.06d),
+                    b, Context(1.06d, 7));
+
+                Assert.That(bridge.RefusedCount, Is.EqualTo(8));
+                Assert.That(bridge.ActiveEpisodeCount, Is.Zero);
+                Assert.That(bridge.Trace.Any(x => x.RefusalReason == "invalid_event_type"), Is.True);
+                Assert.That(bridge.Trace.Any(x => x.RefusalReason == "invalid_hand"), Is.True);
+                Assert.That(bridge.Trace.Any(x => x.RefusalReason == "invalid_finger"), Is.True);
+                Assert.That(bridge.Trace.Any(x => x.RefusalReason == "invalid_keyboard_target_kind"), Is.True);
+                Assert.That(bridge.Trace.Any(x => x.RefusalReason == "invalid_letter_target"), Is.True);
+                Assert.That(bridge.Trace.Any(x => x.RefusalReason == "invalid_function_key"), Is.True);
+                Assert.That(bridge.Trace.Any(x => x.RefusalReason == "duplicate_or_stale_sequence"), Is.True);
+                Assert.That(bridge.Trace.Any(x => x.RefusalReason == "invalid_or_non_monotonic_time"), Is.True);
             }
             finally
             {
@@ -594,6 +689,34 @@ namespace Neuralife.VirtualHand.Tests
                 AssistanceActive = false,
             });
         }
+
+        private static FingerContactEvent Contact(FingerContactEventType type,
+            FingerContactHand hand, FingerContactFinger finger, int objectId,
+            ulong sequence, double time) => new FingerContactEvent
+            {
+                Type = type,
+                Hand = hand,
+                Finger = finger,
+                ObjectId = objectId,
+                Point = Vector3.zero,
+                Normal = Vector3.up,
+                Time = time,
+                Sequence = sequence,
+                TruthSource = FingerContactTruthSource.InferredContact,
+            };
+
+        private static FingertipEventContext Context(double time, long revision) =>
+            new FingertipEventContext
+            {
+                HasFrameContext = true,
+                Timestamp = time,
+                Epoch = 3,
+                Revision = revision,
+                InputSource = "replay",
+                PoseControlSource = "test_software_replay",
+                IsMeasured = false,
+                AssistanceActive = false,
+            };
 
         private static FingerContactEvent NoteEvent(FingerContactEventType type,
             FingerContactHand hand, FingerContactFinger finger, int objectId,

@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="1" result="Passed" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-07 08:05:21Z" end-time="2026-12-07 08:05:21Z" duration="0.0444223">
+  <test-suite type="TestSuite" id="1822" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="720" result="Passed" start-time="2026-12-07 08:05:21Z" end-time="2026-12-07 08:05:21Z" duration="0.044422" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="2627" name="Neuralife.VirtualHand.Tests.dll" fullname="C:/Users/Ait/Desktop/Neuralife-worktrees/codex-h12-005-r24-interactive-input-20261207/Library/ScriptAssemblies/Neuralife.VirtualHand.Tests.dll" runstate="Runnable" testcasecount="670" result="Passed" start-time="2026-12-07 08:05:21Z" end-time="2026-12-07 08:05:21Z" duration="0.035209" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="58512" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+      </properties>
+      <test-suite type="TestSuite" id="2628" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="668" result="Passed" start-time="2026-12-07 08:05:21Z" end-time="2026-12-07 08:05:21Z" duration="0.034531" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="2629" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="668" result="Passed" start-time="2026-12-07 08:05:21Z" end-time="2026-12-07 08:05:21Z" duration="0.032152" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="2631" name="Tests" fullname="Neuralife.VirtualHand.Tests" runstate="Runnable" testcasecount="643" result="Passed" start-time="2026-12-07 08:05:21Z" end-time="2026-12-07 08:05:21Z" duration="0.029047" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="1934" name="CODEXH12005ConsumerTests" fullname="Neuralife.VirtualHand.Tests.CODEXH12005ConsumerTests" classname="Neuralife.VirtualHand.Tests.CODEXH12005ConsumerTests" runstate="Runnable" testcasecount="11" result="Passed" start-time="2026-12-07 08:05:21Z" end-time="2026-12-07 08:05:21Z" duration="0.023938" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties>
+                <property name="Category" value="CODEXH12005" />
+              </properties>
+              <test-case id="1939" name="KeyboardRejectsMalformedAndRepeatedHostEventsWithoutPoisoningRecovery" fullname="Neuralife.VirtualHand.Tests.CODEXH12005ConsumerTests.KeyboardRejectsMalformedAndRepeatedHostEventsWithoutPoisoningRecovery" methodname="KeyboardRejectsMalformedAndRepeatedHostEventsWithoutPoisoningRecovery" classname="Neuralife.VirtualHand.Tests.CODEXH12005ConsumerTests" runstate="Runnable" seed="247662706" result="Passed" start-time="2026-12-07 08:05:21Z" end-time="2026-12-07 08:05:21Z" duration="0.016587" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>
