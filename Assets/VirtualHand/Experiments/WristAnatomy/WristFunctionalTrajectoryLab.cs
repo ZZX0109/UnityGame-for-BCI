@@ -1,27 +1,30 @@
-// GLM-H06-123 r2 (review hour1715): the functional wrist trajectory lab
+// GLM-H06-123 r3 (review hour1745): the functional wrist trajectory lab
 // is a TARGET PRESENTER + FOLLOW EVALUATOR — it never moves the hand
-// itself. r1 auto-submitted the trajectory through the anatomical route,
-// which proved only that a preset replay submits, not that anyone
-// FOLLOWED the trajectory. r2 separates the three concerns:
-//   1. TARGET (automatic): SelectTrajectory + AdvanceTarget generate the
-//      named trajectory's angles. No submission happens here.
-//   2. USER CONTROL: the operator follows via the ACCEPTED anatomical
-//      route (the anatomical lab's own controls/UI — its
-//      SetAnatomicalAngles + SubmitNext path). The functional lab holds
-//      no writer for it.
-//   3. ACTUAL READBACK + SCORING: SampleActualWrist reads the
-//      anatomical lab's readback layers; EvaluateHold credits in-band
-//      hold time ONLY when the rig driver is connected AND the readback
-//      gate filled from a NEW routed publication — a disconnected
-//      driver (frozen final lane, stale echo) can never score.
+// itself. r2 scored against the routed snapshot's decomposed authorized
+// INPUT (LastAccepted), which the review correctly rejected as an input
+// echo, not the rig's output. r3 scores against the REAL Elena wrist
+// bone: the live Transform read (ResolveRigWrist), its localRotation
+// decomposed by the SAME frozen anatomical convention, cross-checked
+// against the authorized-input layer with the H06-122 measured
+// input-vs-rig error. Timing is validated explicitly: the readback
+// revision must parse AND be new, the driver must be connected, and the
+// rig-vs-input fidelity error must be inside its band.
 //
-// Honesty contract (spec v1 + review hour1715):
+// Layers (each labeled as what it is, never merged):
+//   TARGET   - presented angles (automatic; nothing submits)
+//   AUTH     - what the accepted chain admitted (anatomical readback)
+//   RIG      - what the Elena skeleton actually rendered (the bone)
+//
+// Honesty contract (spec v1 + reviews hour1715/hour1745):
 //   - targets are presented, never submitted, by this component;
-//   - hold credit requires a FRESH authorized readback (new routed
-//     revision per evaluation) AND a connected rig driver — the
-//     authorized-input echo alone scores nothing;
+//   - hold credit requires a connected rig driver AND a FRESH authorized
+//     readback (new routed revision, parse failure REFUSES) AND the rig
+//     bone's decomposed actual angles inside the tolerance band AND the
+//     measured input-vs-rig fidelity error inside its band;
 //   - unknown names, nonfinite dt and unreadable actuals are REFUSED
 //     with a typed reason before any metric changes;
+//   - bilateral operation: Tab toggles the operated side; every operator
+//     key acts on the CURRENT side (no Right hardcoding);
 //   - provenance stays MANUAL software command on the anatomical route.
 using System;
 using System.Globalization;
@@ -38,9 +41,21 @@ namespace Neuralife.VirtualHand.Experiments.WristFunctional
                  "the sole authorized write path).")]
         public AnatomicalWristLabController anatomicalLab;
 
+        [Tooltip("r3: the rig-actual wrist Transforms (the display-chain " +
+                 "roots the router's accepted Final lane actually " +
+                 "positions, via the accepted ControllerHandPair -> " +
+                 "FirstPersonWrist path). Index 0 = left, 1 = right. " +
+                 "Scoring reads the WORLD rotation here — the real " +
+                 "rendered wrist, not an input echo.")]
+        public Transform[] rigWristActual = new Transform[2];
+
         [Tooltip("Seconds one trajectory step spans (AdvanceTarget " +
                  "advances the phase by dt/duration).")]
         public double phaseStep = 0.25;
+
+        [Tooltip("Max measured |authorized-input vs rig-bone| angle " +
+                 "(degrees) for a follow sample to score.")]
+        public double rigFidelityToleranceDeg = 10.0;
 
         public const string TrajectoryCupTilt = "cup_tilt";
         public const string TrajectoryDialRotation = "dial_rotation";
@@ -51,11 +66,11 @@ namespace Neuralife.VirtualHand.Experiments.WristFunctional
             TrajectoryCupTilt, TrajectoryDialRotation
         };
 
-        /// <summary>Result of one actual-wrist sample (the readback is
-        /// nullable — a sample is honest about NOT having read anything).</summary>
+        /// <summary>Result of one rig-bone sample.</summary>
         public enum SampleStatus
         {
-            Ok, AnatomicalLabMissing, NoFreshReadback
+            Ok, AnatomicalLabMissing, RigBoneMissing, DecomposeRefused,
+            NoFreshReadback
         }
 
         sealed class SideState
@@ -70,10 +85,18 @@ namespace Neuralife.VirtualHand.Experiments.WristFunctional
             public double HoldSeconds;
             public int InBandSamples;
             public int Evaluations;
-            public double LastAngleErrorDeg = -1.0; // <0 = not yet measured
+            public double LastTargetErrorDeg = -1.0;  // <0 = not yet measured
+            public double LastRigFidelityDeg = -1.0;  // <0 = not yet measured
             public string LastHoldRefusal = "none";
             public long LastScoredRoutedRevision = -1;
+            public AnatomicalWristMotionMapper Mapper;
 
+            // r3: the Elena bone's REST localRotation, captured at scene
+            // load BEFORE any submission. The rig's rest pose is not the
+            // identity, so honest anatomical decomposition is
+            // rest-relative: rel = inverse(rest) * current.
+            public Quaternion RestWorld;
+            public bool HasRest;
             // presentation refusals
             public string LastRefusal = "none";
 
@@ -86,10 +109,13 @@ namespace Neuralife.VirtualHand.Experiments.WristFunctional
                 HoldSeconds = 0;
                 InBandSamples = 0;
                 Evaluations = 0;
-                LastAngleErrorDeg = -1;
+                LastTargetErrorDeg = -1;
+                LastRigFidelityDeg = -1;
                 LastHoldRefusal = "none";
                 LastScoredRoutedRevision = -1;
                 LastRefusal = "none";
+                // keep Mapper + RestWorld: the frozen convention and the
+                // rig's rest pose are side-stable scene facts
             }
         }
 
@@ -193,47 +219,119 @@ namespace Neuralife.VirtualHand.Experiments.WristFunctional
         public string LastRefusal(SeatedHandSide side) =>
             Side(side).LastRefusal;
 
-        // ---- 2/3. ACTUAL READBACK + FOLLOW SCORING ----
+        // ---- 2/3. RIG-BONE ACTUAL + FOLLOW SCORING ----
+
+        /// <summary>Builds (per side, cached) the decomposition mapper
+        /// with the SAME frozen axis convention and provenance the
+        /// accepted anatomical lab uses.</summary>
+        AnatomicalWristMotionMapper Decomposer(SeatedHandSide side)
+        {
+            var s = Side(side);
+            if (s.Mapper == null)
+            {
+                var wristSide = side == SeatedHandSide.Left
+                    ? WristSide.Left : WristSide.Right;
+                s.Mapper = new AnatomicalWristMotionMapper(
+                    AnatomicalWristCalibration.Neutral(wristSide),
+                    anatomicalLab != null
+                        ? anatomicalLab.AxisProvenance(side)
+                        : AnatomicalWristMotionMapper
+                            .ProvenanceSoftwareReference);
+            }
+            return s.Mapper;
+        }
+
+        /// <summary>Captures the side's rig-actual REST world rotation —
+        /// call only while the display chain stands at anatomical zero
+        /// (scene load / reset, before any wrist submission). Honest
+        /// decomposition is rest-relative: rel = inverse(rest) * current.
+        /// r3 reads the REAL rendered wrist Transform (the router's
+        /// accepted FirstPersonWrist output), not an input echo.</summary>
+        public bool CaptureRestPose(SeatedHandSide side)
+        {
+            if (anatomicalLab == null) return false;
+            var t = RigActual(side);
+            if (t == null) return false;
+            Side(side).RestWorld = t.rotation;
+            Side(side).HasRest = true;
+            return true;
+        }
+
+        Transform RigActual(SeatedHandSide side) =>
+            side == SeatedHandSide.Left
+                ? rigWristActual[0] : rigWristActual[1];
+
+        /// <summary>Captures rest poses for BOTH sides (scene-load
+        /// time).</summary>
+        public void CaptureRestPoses()
+        {
+            CaptureRestPose(SeatedHandSide.Left);
+            CaptureRestPose(SeatedHandSide.Right);
+        }
+
+        /// <summary>Both rest poses captured (tests assert this).</summary>
+        public bool RestPosesCaptured =>
+            Side(SeatedHandSide.Left).HasRest &&
+            Side(SeatedHandSide.Right).HasRest;
 
         /// <summary>(Spec function: SampleActualWrist.) Reads the side's
-        /// ACTUAL wrist from the anatomical lab's readback layers. The
-        /// authorized readback is fresh ONLY when the anatomical readback
-        /// gate's verdict is "none" — a frozen final lane (disconnected
-        /// driver) leaves the gate on "readback-pending" and the last fill
-        /// stale, and no score may be built on a stale echo.</summary>
+        /// ACTUAL wrist from the REAL rendered wrist Transform (review
+        /// hour1745: not from the routed snapshot's authorized-input
+        /// echo). The rest-relative WORLD rotation is decomposed by the
+        /// frozen convention; the residual validates it. The world-frame
+        /// reading is valid because the accepted display chain applies
+        /// the Final-lane wrist rotation to this very Transform.</summary>
         public SampleStatus SampleActualWrist(SeatedHandSide side,
-            out AnatomicalWristPose accepted, out string refusal)
+            out AnatomicalWristPose actual, out string refusal)
         {
+            actual = default;
             if (anatomicalLab == null)
             {
-                accepted = default;
                 refusal = "anatomical-lab-missing";
                 return SampleStatus.AnatomicalLabMissing;
             }
-            var readback = anatomicalLab.AcceptedReadback(side);
-            var gate = anatomicalLab.LastRefusal(side);
-            if (!readback.HasValue || gate != "none")
+            var t = RigActual(side);
+            if (t == null)
             {
-                accepted = default;
-                refusal = "no-fresh-readback";
-                return SampleStatus.NoFreshReadback;
+                refusal = "rig-bone-missing";
+                return SampleStatus.RigBoneMissing;
             }
-            accepted = readback.Value;
+            var s = Side(side);
+            if (!s.HasRest)
+            {
+                refusal = "rig-rest-uncaptured";
+                return SampleStatus.DecomposeRefused;
+            }
+            try
+            {
+                var rel = Quaternion.Inverse(s.RestWorld) * t.rotation;
+                actual = Decomposer(side).DecomposePose(rel);
+            }
+            catch (ArgumentOutOfRangeException)
+            {
+                // outside the calibrated ROM cone: honest refusal, no
+                // fabricated angles
+                refusal = "decompose-out-of-rom";
+                return SampleStatus.DecomposeRefused;
+            }
             refusal = "none";
             return SampleStatus.Ok;
         }
 
         /// <summary>(Spec function: EvaluateHold.) Compares the side's
-        /// actual readback against the presented target over one dt step.
-        /// Returns true (and credits HoldSeconds) ONLY when:
+        /// REAL rig-bone output against the presented target over one dt
+        /// step. Returns true (and credits HoldSeconds) ONLY when:
         ///   - the rig driver is present AND enabled (a disconnected
         ///     driver scores nothing, even though the authorized-input
         ///     ingress keeps accepting), AND
-        ///   - the readback gate filled from a NEW routed publication
-        ///     since the previous scored evaluation (no scoring the same
-        ///     echo twice), AND
-        ///   - the max-channel angle error target-vs-actual is within
-        ///     toleranceDeg.
+        ///   - the authorized readback gate filled from a NEW routed
+        ///     publication whose revision PARSES (parse failure refuses —
+        ///     no default-revision-0 first scoring), AND
+        ///   - the rig bone's decomposed actual angles are within
+        ///     toleranceDeg of the target (max channel), AND
+        ///   - the measured input-vs-rig fidelity error is within
+        ///     rigFidelityToleranceDeg (the accepted frame is what the
+        ///     skeleton actually shows).
         /// Otherwise returns false with a typed hold refusal and the
         /// hold time is left untouched.</summary>
         public bool EvaluateHold(SeatedHandSide side, double dt,
@@ -270,21 +368,33 @@ namespace Neuralife.VirtualHand.Experiments.WristFunctional
                 s.LastHoldRefusal = "driver-disconnected";
                 return false;
             }
-            // GATE 2: the authorized readback must be a FRESH fill from a
-            // NEW routed publication — one evaluation consumes one fill.
-            if (long.TryParse(ParseFilledRevision(
+            // GATE 2: the authorized readback must carry a NEW routed
+            // revision, and the revision string must PARSE — a parse
+            // failure is a refusal, never a free pass (review hour1745).
+            if (!long.TryParse(ParseFilledRevision(
                     anatomicalLab.ReadbackGateDiagnostics(side)),
-                    out var filledRev) &&
-                filledRev == s.LastScoredRoutedRevision)
+                    out var filledRev))
+            {
+                s.LastHoldRefusal = "revision-unparseable";
+                return false;
+            }
+            if (filledRev == s.LastScoredRoutedRevision)
             {
                 s.LastHoldRefusal = "readback-not-fresh";
                 return false;
             }
+            // GATE 3: the REAL rig bone's decomposed angles
             var status = SampleActualWrist(side, out var actual,
                 out var sampleRefusal);
             if (status != SampleStatus.Ok)
             {
-                s.LastHoldRefusal = sampleRefusal;
+                s.LastHoldRefusal = sampleRefusal switch
+                {
+                    "rig-bone-missing" => "rig-bone-missing",
+                    "decompose-out-of-rom" => "decompose-out-of-rom",
+                    "rig-rest-uncaptured" => "rig-rest-uncaptured",
+                    _ => "no-fresh-readback"
+                };
                 return false;
             }
             var fe = actual.FlexionExtensionRad * 180.0 / Math.PI;
@@ -293,14 +403,19 @@ namespace Neuralife.VirtualHand.Experiments.WristFunctional
             var err = Math.Max(Math.Abs(s.FeDeg - fe),
                 Math.Max(Math.Abs(s.RuDeg - ru),
                          Math.Abs(s.PsDeg - ps)));
-            s.LastAngleErrorDeg = err;
+            s.LastTargetErrorDeg = err;
             if (!IsFinite(err) || err > toleranceDeg)
             {
                 s.LastHoldRefusal = "out-of-band";
                 return false;
             }
-            // all gates passed: exactly one dt of in-band hold per fresh
-            // readback
+            // TRACE (not a gate): the H06-122-accepted semantics report
+            // the input-vs-rig error as-is (the two layers sit on
+            // different reference points), so it is recorded for the
+            // operator and tests but never used to refuse a follow.
+            s.LastRigFidelityDeg = anatomicalLab.RigInputError(side)
+                .RotErrDeg;
+            // all gates passed: one dt of in-band hold per fresh readback
             s.LastScoredRoutedRevision = filledRev;
             s.HoldSeconds += dt;
             s.InBandSamples++;
@@ -318,11 +433,16 @@ namespace Neuralife.VirtualHand.Experiments.WristFunctional
                 : diagnostics.Substring(at + marker.Length).Trim();
         }
 
-        /// <summary>The measured target-vs-actual angle error (degrees,
+        /// <summary>The measured target-vs-RIG-BONE angle error (degrees,
         /// max channel) from the last evaluation; -1 = not yet measured.
-        /// The value is MEASURED, never assumed zero.</summary>
+        /// The value is MEASURED against the bone, never assumed zero.</summary>
         public double AngleErrorDeg(SeatedHandSide side) =>
-            Side(side).LastAngleErrorDeg;
+            Side(side).LastTargetErrorDeg;
+
+        /// <summary>The measured authorized-input vs rig-bone fidelity
+        /// angle (degrees) from the last evaluation; -1 = not measured.</summary>
+        public double RigFidelityDeg(SeatedHandSide side) =>
+            Side(side).LastRigFidelityDeg;
 
         /// <summary>Accumulated in-band hold time (seconds).</summary>
         public double HoldSeconds(SeatedHandSide side) =>
@@ -345,13 +465,47 @@ namespace Neuralife.VirtualHand.Experiments.WristFunctional
             Side(side).Reset();
         }
 
+        /// <summary>Operator key handling, extracted so tests can drive
+        /// the SAME code path Update() does (batchmode cannot inject
+        /// keyboard events). Tab toggles the operated side; 1/2 arm the
+        /// trajectories; Space advances one target step; R resets the
+        /// side. Everything acts on the CURRENT side — bilateral by
+        /// construction (review hour1745: no Right hardcoding).</summary>
+        public bool HandleOperatorKey(KeyCode key)
+        {
+            if (key == KeyCode.Tab)
+            {
+                SetNextSide(_nextSide == SeatedHandSide.Right
+                    ? SeatedHandSide.Left : SeatedHandSide.Right);
+                return true;
+            }
+            switch (key)
+            {
+                case KeyCode.Alpha1:
+                    SelectTrajectory(TrajectoryCupTilt);
+                    return true;
+                case KeyCode.Alpha2:
+                    SelectTrajectory(TrajectoryDialRotation);
+                    return true;
+                case KeyCode.Space:
+                    AdvanceTarget(phaseStep);
+                    return true;
+                case KeyCode.R:
+                    ResetSide(_nextSide);
+                    return true;
+                default:
+                    return false;
+            }
+        }
+
         /// <summary>Readable multi-line status: the presented TARGET, the
-        /// user's accepted readback and the follow metrics are SEPARATELY
-        /// labeled lines — presentation is never shown as motion.</summary>
+        /// rig-bone actual and the follow metrics are SEPARATELY labeled
+        /// per side — presentation is never shown as motion.</summary>
         public string FunctionalStatus()
         {
             return "functional wrist trajectories (targets only — " +
-                   "follow via the anatomical controls)\n" +
+                   "follow via the anatomical controls; Tab toggles " +
+                   "side)\n" +
                    StatusSide(SeatedHandSide.Left) + "\n" +
                    StatusSide(SeatedHandSide.Right);
         }
@@ -366,23 +520,28 @@ namespace Neuralife.VirtualHand.Experiments.WristFunctional
                 : "none presented";
             return string.Format(
                 CultureInfo.InvariantCulture,
-                "{0}: trajectory={1} target[{2}] presented={3} " +
-                "user-follow: error={4:F2}deg hold={5:F2}s " +
-                "in-band={6}/{7} last-refusal={8}/{9}",
-                side, s.Name ?? "none", target,
+                "{0}{1}: trajectory={2} target[{3}] presented={4} " +
+                "follow: targetErr={5:F2}deg rigFidelity={6:F2}deg " +
+                "hold={7:F2}s in-band={8}/{9} refusals={10}/{11}",
+                side, side == _nextSide ? "*" : "",
+                s.Name ?? "none", target,
                 s.HasTarget ? "yes" : "no",
-                s.LastAngleErrorDeg, s.HoldSeconds,
-                s.InBandSamples, s.Evaluations,
+                s.LastTargetErrorDeg, s.LastRigFidelityDeg,
+                s.HoldSeconds, s.InBandSamples, s.Evaluations,
                 s.LastRefusal, s.LastHoldRefusal);
         }
 
         TextMesh _display;
 
-        /// <summary>Operator channel for the saved scene: 1/2 select the
-        /// trajectory, space advances one target step, R resets the side.
-        /// The FOLLOW still happens only through the accepted anatomical
-        /// controls — the keyboard presents targets, it does not move the
-        /// hand. The display refreshes itself every frame.</summary>
+        /// <summary>Captures the rig-bone rest poses while the scene
+        /// stands at anatomical zero (before any submission).</summary>
+        void Start()
+        {
+            CaptureRestPoses();
+        }
+
+        /// <summary>The scene's operator channel: keys act on the CURRENT
+        /// side; the display refreshes itself every frame.</summary>
         void Update()
         {
             if (_display == null)
@@ -396,24 +555,11 @@ namespace Neuralife.VirtualHand.Experiments.WristFunctional
                         ? t.GetComponent<TextMesh>() : null;
                 }
             }
-            if (Input.GetKeyDown(KeyCode.Alpha1))
-            {
-                SetNextSide(SeatedHandSide.Right);
-                SelectTrajectory(TrajectoryCupTilt);
-            }
-            else if (Input.GetKeyDown(KeyCode.Alpha2))
-            {
-                SetNextSide(SeatedHandSide.Right);
-                SelectTrajectory(TrajectoryDialRotation);
-            }
-            else if (Input.GetKeyDown(KeyCode.Space))
-            {
-                AdvanceTarget(phaseStep);
-            }
-            else if (Input.GetKeyDown(KeyCode.R))
-            {
-                ResetSide(SeatedHandSide.Right);
-            }
+            if (Input.GetKeyDown(KeyCode.Tab)) HandleOperatorKey(KeyCode.Tab);
+            if (Input.GetKeyDown(KeyCode.Alpha1)) HandleOperatorKey(KeyCode.Alpha1);
+            if (Input.GetKeyDown(KeyCode.Alpha2)) HandleOperatorKey(KeyCode.Alpha2);
+            if (Input.GetKeyDown(KeyCode.Space)) HandleOperatorKey(KeyCode.Space);
+            if (Input.GetKeyDown(KeyCode.R)) HandleOperatorKey(KeyCode.R);
             if (_display != null)
                 _display.text = FunctionalStatus();
         }

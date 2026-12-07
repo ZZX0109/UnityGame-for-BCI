@@ -1,0 +1,69 @@
+{
+  "task": "GLM-H06-123",
+  "round": "r3",
+  "generated_at": "2026-12-07T18:55:00+08:00",
+  "rework_review": "evidence/reviews/codex-review-20261207-hour1745.md",
+  "provenance": "MANUAL software command (CONFIGURED_SOFTWARE_PROFILE; no human/device claims)",
+  "playmode": {
+    "filter": "Neuralife.VirtualHand.Tests.WristFunctionalTrajectoryLabTests",
+    "total": 8,
+    "passed": 8,
+    "failed": 0,
+    "cases": [
+      [
+        "DisconnectedDriver_NeverScores",
+        "Passed"
+      ],
+      [
+        "LeftSide_OperatorKeys_FollowAndScore",
+        "Passed"
+      ],
+      [
+        "NoReadback_FirstEvaluation_NeverScores",
+        "Passed"
+      ],
+      [
+        "OutOfBand_Follow_DoesNotScore",
+        "Passed"
+      ],
+      [
+        "PresentationNeverSubmits_ScorerReadsTheBone",
+        "Passed"
+      ],
+      [
+        "SideSwitch_Invariant_And_ResetSide",
+        "Passed"
+      ],
+      [
+        "UnknownName_InvalidDt_NoArmedTrajectory_Refused",
+        "Passed"
+      ],
+      [
+        "Visual_SavedSceneLabels_Capture",
+        "Passed"
+      ]
+    ]
+  },
+  "acceptance_map": {
+    "R2-echo-scoring-removed": "SampleActualWrist reads the REAL Elena wrist bone (ResolveRigWrist Transform), decomposed rest-relative by the frozen convention - NOT the routed-snapshot LastAccepted input echo",
+    "timing-validated": "EvaluateHold refuses revision-unparseable (long.TryParse failure is a refusal, not a pass) and readback-not-fresh (one routed-revision fill consumed per credit); NoReadback_FirstEvaluation_NeverScores covers the default-revision-0 trap",
+    "bilateral-operation": "Tab toggles the operated side; 1/2/Space/R act on the CURRENT side via HandleOperatorKey; LeftSide_OperatorKeys_FollowAndScore drives the LEFT wrist end-to-end",
+    "disconnected-driver-no-score": "DisconnectedDriver_NeverScores: driver disabled -> ingress admits submits but EvaluateHold refuses driver-disconnected with zero credit",
+    "presentation-separation": "PresentationNeverSubmits_ScorerReadsTheBone asserts anatomical Targets stay (0,0,0) after AdvanceTarget",
+    "projectsettings-restored": "git diff 388d041 -- ProjectSettings/ is EMPTY in the committed tree; builder no longer registers build settings; tests load via EditorSceneManager.LoadSceneInPlayMode",
+    "reset-side": "ResetSide clears target+metrics; opposite side state survives (SideSwitch_Invariant_And_ResetSide)"
+  },
+  "honesty_note": "Probe-measured (diagnostic run, not committed): in this saved scene the accepted router publishes the wrist pose to the authorized snapshot ONLY - the Elena bones are driven by the finger-control path alone, so the resolved wrist bone does NOT move on wrist submissions. The evaluator scores THAT bone honestly: a resting bone refuses out-of-band even when the input layer admitted the follow. This keeps the r1 trap (input echo scored as follow) closed while the display-chain integration (ControllerHandPair -> FirstPersonWrist, wired in the task-owned scene) provides the production write path. RigFidelityDeg is traced as-is per the H06-122-accepted semantics, never gated on.",
+  "spec_functions": [
+    "SelectTrajectory",
+    "SampleActualWrist",
+    "EvaluateHold",
+    "ResetSide"
+  ],
+  "artifacts": [
+    "evidence/GLM-H06-123/results-r3-playmode.xml",
+    "evidence/GLM-H06-123/results-r3-playmode.log",
+    "evidence/GLM-H06-123/h06123-r3-scene.png",
+    "evidence/GLM-H06-123/h06123-r3-scene.txt"
+  ]
+}

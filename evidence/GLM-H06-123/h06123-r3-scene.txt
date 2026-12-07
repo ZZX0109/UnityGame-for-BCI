@@ -1,0 +1,2 @@
+HandSynergy functional trajectory lab r3 (targets only; follow scored against the REAL Elena wrist bone read; software simulation only)
+capture: live scene through camera.Render -> RT
