@@ -1,0 +1,18 @@
+{
+ "task": "GLM-H17-133",
+ "round": "r1",
+ "runs": [
+  {
+   "platform": "PlayMode",
+   "file": "targeted-r1.xml",
+   "total": 6,
+   "passed": 6,
+   "failed": 0
+  }
+ ],
+ "notes": "r1 delivery: FingerTrajectoryQualityLab scores the SHAPE of one actual Elena driven-joint time series (spec functions SelectSideAndJoint/BeginTrial/SampleActualJoint/EvaluateTrajectory/ExportTrace all present). Scoring requires the actual bone to ENTER the user target band (target-band-not-reached refusal otherwise) — a command echo or a stationary bone can never complete; metrics are duration (first band entry), peak overshoot beyond target+band (transient overshoot still detected after later correction), sign reversals after the stated tolerance (extreme-tracking dead-zone filter, hand-computed known-answer test 1@2.5deg vs 6@0.5deg on the noisy sawtooth), and a discrete smoothness proxy (mean RMS jerk of the uniformly resampled trace, deg/s^3, stated as a SOFTWARE shape metric — never a patient smoothness claim). PROBE/FIX findings fixed before delivery: (1) DateTime.UtcNow.Ticks clock is too coarse on Windows Mono (~1ms) — batchmode frames are FASTER, consecutive samples tied and the monotonic gate ate the whole series (non-monotonic-time); switched to a Stopwatch elapsed clock. (2) BeginTrial originally primed the origin THROUGH SampleActualJoint before resetting the clock baseline, so the first real sample regressed behind the huge pre-baseline timestamp — origin is now read directly before the baseline is set. (3) The smoothing rig (0.08 lerp/tick) keeps converging after the last command: a ramp aiming AT the band edge (control 1.0 -> ~63 deg actual) genuinely overshoots target+band by ~18 deg; the no-overshoot test aims inside the band (control 0.35 -> ~22 deg vs 20+5 band) and the jerk/overshoot test exploits the coast deliberately. (4) ScreenCapture.CaptureScreenshot never wrote under batchmode PlayMode; the test renders Camera.main into a RenderTexture and writes the PNG synchronously (evidence/GLM-H17-133/r1-scene.png, both real hands + status screen). Saved scene FingerTrajectoryQualityLab.unity built by batchmode executeMethod (zero compile errors), wired to the ACCEPTED HandJointLab with bilateral Elena prefabs. Both sides tested on unseen legal channels (R ch9 Ring MCP, L ch4 Index MCP, R ch13 Little PIP, R ch5 Index PIP). Suite 6/6 PlayMode green (Unity 2022.3.62f3c1, batchmode).",
+ "provenance": {
+  "softwareOutput": "virtual-hand simulation",
+  "patientMeasurement": "none"
+ }
+}
