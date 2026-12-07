@@ -1,6 +1,6 @@
 # A4 H05-104 source integration
 
-- Integration base: `52a57c4de0584d769f4af49e4392ad5d81111a97` (A6 candidate on the fixed R20 lineage).
+- Integration branch: `codex/neuralife-a4-h05-ik-integration-20261208` (local only).\n- Integration code commit: `ecd6933ec9e1f963130d0bcde5ea52f2752e96fb`, parent `52a57c4de0584d769f4af49e4392ad5d81111a97` (A6 candidate on the fixed R20 lineage).
 - Source: exact accepted `GLM-H05-104` candidate `c1c86470e6e91a59f5b1160c374549228acde405`; its independent acceptance and source reconciliation are recorded by A1 at `a29f1b03efe8ec49c88790b93d4cf60cbeb4b3b6`.
 - Method: selected files were copied from the clean source worktree at that exact SHA. Each imported file's Git blob was checked against `c1c8647`; the task branch itself was not cherry-picked, merged, modified, or pushed.
 - Added: accepted fingertip IK provider and target lab bridge/runner/handles, the Elena bilateral lab scene and editor builder, and their focused Editor/PlayMode tests.
