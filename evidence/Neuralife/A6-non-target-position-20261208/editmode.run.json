@@ -1,0 +1,19 @@
+{
+  "testedCodeSha": "0ba23ed6ffe0951f257b532fb212825a5eb2e35b",
+  "candidateBaseSha": "864b1f8996e290ec7d01e6421c2ad177d207cdc3",
+  "productionBaselineSha": "a0fb6473cadd44de2255b57c502783893540dea2",
+  "unityVersion": "2022.3.62f3c1",
+  "platform": "EditMode",
+  "assembly": "Neuralife.VirtualHand.Tests",
+  "filter": "MotionTrace_NonTargetPositionDisplacement",
+  "resultsXml": "editmode.xml",
+  "exitCode": 0,
+  "result": "Passed",
+  "total": 2,
+  "passed": 2,
+  "failed": 0,
+  "skipped": 0,
+  "durationSeconds": 0.0392363,
+  "startedLocal": "2026-12-08T05:42:39.0577671+08:00",
+  "finishedLocal": "2026-12-08T05:42:53.3515564+08:00"
+}

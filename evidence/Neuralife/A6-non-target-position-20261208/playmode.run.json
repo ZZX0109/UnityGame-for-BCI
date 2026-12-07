@@ -1,0 +1,19 @@
+{
+  "testedCodeSha": "0ba23ed6ffe0951f257b532fb212825a5eb2e35b",
+  "candidateBaseSha": "864b1f8996e290ec7d01e6421c2ad177d207cdc3",
+  "productionBaselineSha": "a0fb6473cadd44de2255b57c502783893540dea2",
+  "unityVersion": "2022.3.62f3c1",
+  "platform": "PlayMode",
+  "assembly": "Neuralife.VirtualHand.PlayTests",
+  "filter": "MotionTraceMeasuresWristLocalNonTargetBoneDisplacementOnActualElenaRigs",
+  "resultsXml": "playmode.xml",
+  "exitCode": 0,
+  "result": "Passed",
+  "total": 1,
+  "passed": 1,
+  "failed": 0,
+  "skipped": 0,
+  "durationSeconds": 2.2197209,
+  "startedLocal": "2026-12-08T05:37:14.1366963+08:00",
+  "finishedLocal": "2026-12-08T05:37:31.5920445+08:00"
+}

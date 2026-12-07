@@ -1,0 +1,31 @@
+{
+  "schema": "neuralife.a6.motion-trace-integrity.v1",
+  "traceFileName": "AnatomicalHandMotion-20261207T213729053Z-single-channel-non-target-position.json",
+  "archiveFile": "motion-trace.json.gz",
+  "archiveSha256": "af497e3970eea22e43a604f32960c529ab2d861179205b227b90eb2c816bb2f1",
+  "archiveBytes": 12131211,
+  "uncompressedJsonSha256": "297622f3cac351962d1a7c3e8c16608e464802a922f2c0891cedc6843eceec80",
+  "uncompressedJsonBytes": 78242117,
+  "gzipDecompressionVerified": true,
+  "unityVersion": "2022.3.62f3c1",
+  "evidenceGrade": "SOFTWARE_ELENA_SCENE",
+  "trialId": "single-channel-non-target-position",
+  "targetedSide": "Left",
+  "targetedControlChannel": 0,
+  "frameCount": 822,
+  "coordinateFrame": "FirstPersonWrist.transform-local; recomputed from each current wrist root per frame",
+  "unit": "Unity units; no metres conversion inferred",
+  "denominator": "Finite baseline/current bone-origin pairs after excluding selected target bone paths on target side; all bones on opposite side for this unilateral trial",
+  "left": {
+    "boneCount": 69,
+    "nonTargetDenominator": 68,
+    "nonTargetPositionDisplacementRmsUnityUnits": 0.005291064735502005
+  },
+  "right": {
+    "boneCount": 69,
+    "nonTargetDenominator": 69,
+    "nonTargetPositionDisplacementRmsUnityUnits": 0.0
+  },
+  "sourceScope": "MANUAL software input routed through the existing Host/Router/Drivers to actual Elena transforms in the Unity scene; not human or optical tracking",
+  "testedCodeSha": "0ba23ed6ffe0951f257b532fb212825a5eb2e35b"
+}
