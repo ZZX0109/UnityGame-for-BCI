@@ -67,7 +67,7 @@ A1 的文件树、Blob SHA、候选提交 SHA 和追踪输入链审计见 [A1-ba
 
 ### PlayMode
 
-最终代码全量结果：118 项，101 通过、17 失败。生产基线全量结果：117 项，100 通过、17 失败。按完整失败测试名称比较，A2-only 与 baseline-only 均为空；新增的 `IndependentRetargetingModeRoutesOneJointToItsOwnControl` 通过。结果见 [A2-playmode-ab-verified.xml](A2-playmode-ab-verified.xml) 和基线 [A1-playmode-baseline.xml](A1-playmode-baseline.xml)。
+完整 A/B 回归记录对应提交 `d8c3bf9caa2b708b781968598e8068373b49352d`：最终代码 118 项，101 通过、17 失败；生产基线 117 项，100 通过、17 失败，失败测试名称完全一致。本次新增的双手候选路由测试另行定向运行，1/1 通过；当前提交的完整 PlayMode 全量套件尚未重跑。结果见 [A2-playmode-ab-verified.xml](A2-playmode-ab-verified.xml)、基线 [A1-playmode-baseline.xml](A1-playmode-baseline.xml) 和新测试 [A2-bilateral-candidate-playmode.xml](A2-bilateral-candidate-playmode.xml)。
 
 相同的 17 项基线失败为：9 项 Demo 未注册 Build Settings；1 项 R12 source epoch 预期状态不符；1 项 R19 `FingerTransfer_RebasesOnceAndKeepsOneBinding`；6 项 R20 场景因 `MissingCollider` 无法完成初始化。特别是 `JointControlAuthorizedInputMovesRealElenaBone` 受相同 `MissingCollider` 阻塞，故本轮没有证明真实 Elena 场景下的骨骼驱动验收。
 
@@ -76,6 +76,7 @@ R20 PlayMode 的堆栈将异常定位在 Hub 启动复位路径：`NeuralifeDemo
 ### 候选算法的同输入对照
 
 - 单通道路由：PlayMode 合成追踪将 IndexIntermediate 旋转输入送入候选 Provider，断言仅 Index PIP 通道变化、其余 Index 屈曲通道不动，且场景只有一个 Router。该测试通过；它验证注入数据的软件链路，不是光学设备或真人测量。
+- 双手候选路由：定向 PlayMode 用例加载 `Assets/VirtualHand/Prefabs/ElenaFF/FirstPersonHands.prefab`，用合成输入同时驱动左 IndexIntermediate 45° 与右 MiddleIntermediate 36°。同一 `XRHandsPoseProvider → VirtualHandHost → HandInputRouter → HandRigDriver` 链路中，左通道 5 输出 0.50 并使实际 `index_02` 骨骼转动，右通道 9 输出 0.40 并使实际 `middle_02` 骨骼转动；跨侧目标通道为 0，每侧每帧最多一次 Router 写入，场景仅有一个 Router。定向 XML 为 1/1 通过。输入是 Unity 合成夹具，不是真人、光学设备或完整 NeuralifeDemo 场景测量。
 - R19 `FingerGaiting` 隔离回放：生产基线 1/1 通过；早期候选替代默认映射时 0/1，通过同一 Unity replay 输入的回放轨迹显示姿态控制数组改变并触发 `FingerGaiting_TwoCyclesKeepOneBindingAndExactMasks` 失败。此结果促使保留旧映射为默认；当前候选实现保留为显式模式，尚未证明通过该场景验收。
 - R19 `CylinderRotationX` 候选隔离测试 1/1 通过。
 
@@ -98,6 +99,7 @@ R19 文件的 `source_type=REPLAY`、`physics_source=UNITY_SIMULATION`，坐标�
 | `A2-isolated-CylinderRotationX.ndjson` | `13983e8fd07f998dbfa47d4e4fb2d4e7833c3b2d30cbf1638db8836d8681547f` |
 | `A2-r19-gait-isolated.xml` | `220bed2902927ce098b30f9c2e9d09f90710699f41ddbf2f214e3dc994e42bbe` |
 | `A2-candidate-route-isolated.xml` | `1698788f1c3a4955191ae97b595b07fe5b95ea18107aca51bc960b44b9695d0d` |
+| `A2-bilateral-candidate-playmode.xml` | `1bb360c770b3eb2fce1b06900150dcff319b9b07405d56248f272a8a93399830` |
 
 ## 运动质量指标状态与口径
 

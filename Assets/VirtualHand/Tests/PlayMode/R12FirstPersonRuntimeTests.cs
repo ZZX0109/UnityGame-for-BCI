@@ -122,6 +122,52 @@ namespace Neuralife.VirtualHand.PlayTests
         }
 
         [UnityTest]
+        public IEnumerator IndependentRetargetingModeDrivesBothElenaHandsWithoutCrossTalk()
+        {
+            using var h = new StandardHands();
+            h.Provider.retargetingMode = HandJointRetargetingMode.IndependentJointAngles;
+            h.Host.SetTrackedSource(h.Source);
+            h.Source.EmitJointRotation(21, SeatedHandSide.Left,
+                (int)TrackedJoint.IndexIntermediate, 45f);
+            h.Source.EmitJointRotation(21, SeatedHandSide.Right,
+                (int)TrackedJoint.MiddleIntermediate, 36f);
+
+            Transform leftPip = h.Pair.leftHand.GetComponentsInChildren<Transform>(true)
+                .First(joint => ElenaNativeRigProfile.MatchesBone(joint.name, "index_02"));
+            Transform rightPip = h.Pair.rightHand.GetComponentsInChildren<Transform>(true)
+                .First(joint => ElenaNativeRigProfile.MatchesBone(joint.name, "middle_02"));
+            Quaternion leftBefore = leftPip.localRotation;
+            Quaternion rightBefore = rightPip.localRotation;
+
+            float deadline = Time.realtimeSinceStartup + 5f;
+            while ((Quaternion.Angle(leftBefore, leftPip.localRotation) <= 0.05f ||
+                    Quaternion.Angle(rightBefore, rightPip.localRotation) <= 0.05f) &&
+                   Time.realtimeSinceStartup < deadline)
+            {
+                long leftWrites = h.Router.ControlWrites(SeatedHandSide.Left);
+                long rightWrites = h.Router.ControlWrites(SeatedHandSide.Right);
+                yield return null;
+                Assert.That(h.Router.ControlWrites(SeatedHandSide.Left) - leftWrites,
+                    Is.InRange(0, 1), "left production writer exceeded one call in a frame");
+                Assert.That(h.Router.ControlWrites(SeatedHandSide.Right) - rightWrites,
+                    Is.InRange(0, 1), "right production writer exceeded one call in a frame");
+            }
+
+            Assert.That(h.Router.ActiveProviderLeft, Is.SameAs(h.Provider));
+            Assert.That(h.Router.ActiveProviderRight, Is.SameAs(h.Provider));
+            Assert.That(h.Provider.AcceptedSamples(SeatedHandSide.Left), Is.EqualTo(1));
+            Assert.That(h.Provider.AcceptedSamples(SeatedHandSide.Right), Is.EqualTo(1));
+            Assert.That(h.Pair.leftHand.LastControls[5], Is.EqualTo(0.5f).Within(0.02f));
+            Assert.That(h.Pair.leftHand.LastControls[9], Is.EqualTo(0f).Within(0.02f));
+            Assert.That(h.Pair.rightHand.LastControls[5], Is.EqualTo(0f).Within(0.02f));
+            Assert.That(h.Pair.rightHand.LastControls[9], Is.EqualTo(0.4f).Within(0.02f));
+            Assert.That(Quaternion.Angle(leftBefore, leftPip.localRotation), Is.GreaterThan(0.05f));
+            Assert.That(Quaternion.Angle(rightBefore, rightPip.localRotation), Is.GreaterThan(0.05f));
+            Assert.That(UnityEngine.Object.FindObjectsByType<HandInputRouter>(
+                FindObjectsSortMode.None), Has.Length.EqualTo(1));
+        }
+
+        [UnityTest]
         public IEnumerator MeasuredContactOnlyCancelsOnceAndRequiresSeparationAfterLoss()
         {
             using var h = new StandardHands();
@@ -360,21 +406,30 @@ namespace Neuralife.VirtualHand.PlayTests
             }
 
             public void EmitJointRotation(double time, int jointId, float angleDeg)
+                => EmitJointRotation(time, SeatedHandSide.Left, jointId, angleDeg);
+
+            public void EmitJointRotation(double time, SeatedHandSide side,
+                                          int jointId, float angleDeg)
             {
                 if (jointId < HandJointRetargeter.FirstRealJointId ||
                     jointId > HandJointRetargeter.LastRealJointId)
                     throw new System.ArgumentOutOfRangeException(nameof(jointId));
                 Timestamp = time;
-                _left = Make(1, -.15f, true);
-                for (int i = 0; i < _left.Length; i++)
+                TrackedJointSample[] joints = side == SeatedHandSide.Left
+                    ? Make(1, -.15f, true) : Make(2, .15f, true);
+                for (int i = 0; i < joints.Length; i++)
                 {
-                    Pose neutral = _left[i].Pose;
+                    Pose neutral = joints[i].Pose;
                     neutral.rotation = Quaternion.identity;
-                    _left[i].Pose = neutral;
+                    joints[i].Pose = neutral;
                 }
-                Pose pose = _left[jointId - 1].Pose;
+                Pose pose = joints[jointId - 1].Pose;
                 pose.rotation = Quaternion.Euler(angleDeg, 0f, 0f);
-                _left[jointId - 1].Pose = pose;
+                joints[jointId - 1].Pose = pose;
+                if (side == SeatedHandSide.Left)
+                    _left = joints;
+                else
+                    _right = joints;
             }
 
             public bool TryGetJoints(SeatedHandSide side, out TrackedJointSample[] samples)
