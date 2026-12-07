@@ -51,6 +51,8 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
         private double _trialEndTime;
         private bool _pendingTrialStart;
         private bool _pendingSessionReset;
+        private string _pendingTrialReferenceText = string.Empty;
+        private string _trialReferenceText = string.Empty;
         private int _exportCount;
 
         public bool TrialStarted => _trialStarted;
@@ -106,8 +108,11 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
             if (_pendingTrialStart && contactRouter != null &&
                 contactRouter.ActiveObjectByActor.Count == 0)
             {
+                string referenceSnapshot = _pendingTrialReferenceText;
                 _pendingTrialStart = false;
                 ResetSessionData();
+                _trialReferenceText = referenceSnapshot;
+                _pendingTrialReferenceText = string.Empty;
                 _trialStartTime = Time.realtimeSinceStartupAsDouble;
                 _trialStarted = true;
                 _trialEnded = false;
@@ -143,6 +148,7 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
         {
             if (contactRouter != null)
                 contactRouter.CancelContactsForModeChange();
+            _pendingTrialReferenceText = referenceText ?? string.Empty;
             _pendingTrialStart = true;
             _pendingSessionReset = false;
         }
@@ -158,6 +164,7 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
         {
             if (contactRouter != null)
                 contactRouter.CancelContactsForModeChange();
+            _pendingTrialReferenceText = string.Empty;
             _pendingSessionReset = true;
             _pendingTrialStart = false;
         }
@@ -170,6 +177,8 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
             _trialEnded = false;
             _trialStartTime = 0d;
             _trialEndTime = 0d;
+            _trialReferenceText = string.Empty;
+            _pendingTrialReferenceText = string.Empty;
             _lastExportPath = string.Empty;
             _uiError = string.Empty;
         }
@@ -186,7 +195,10 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
                 ? Math.Max(0d, end - _trialStartTime) : double.NaN;
             bool keyboardMetricsApplicable = contactRouter == null ||
                 contactRouter.Mode == DexterousInputLabMode.Keyboard;
-            string textJson = keyboard.ExportTrace(referenceText,
+            string referenceForExport = _trialStarted
+                ? _trialReferenceText
+                : _pendingTrialStart ? _pendingTrialReferenceText : referenceText;
+            string textJson = keyboard.ExportTrace(referenceForExport,
                 keyboard.Text, elapsed, keyboardMetricsApplicable);
             string pianoJson = piano.ExportTrace();
             var document = new StringBuilder(textJson.Length + pianoJson.Length + 320)
@@ -277,8 +289,21 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
             GUILayout.EndHorizontal();
 
             GUILayout.BeginHorizontal();
-            GUILayout.Label("Reference", GUILayout.Width(65));
-            referenceText = GUILayout.TextField(referenceText ?? string.Empty, GUILayout.MinWidth(120));
+            bool referenceLocked = _pendingTrialStart || (_trialStarted && !_trialEnded);
+            GUILayout.Label(_trialEnded || _pendingTrialStart ? "Next reference" : "Reference",
+                GUILayout.Width(95));
+            if (referenceLocked)
+            {
+                string visibleReference = _pendingTrialStart
+                    ? _pendingTrialReferenceText : _trialReferenceText;
+                GUILayout.Label(visibleReference ?? string.Empty, GUI.skin.textField,
+                    GUILayout.MinWidth(120));
+            }
+            else
+            {
+                referenceText = GUILayout.TextField(referenceText ?? string.Empty,
+                    GUILayout.MinWidth(120));
+            }
             if (!_trialStarted || _trialEnded)
             {
                 if (GUILayout.Button(_trialEnded ? "New trial" : "Start trial", GUILayout.Width(95))) BeginTrial();
@@ -294,7 +319,8 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
             if (contactRouter.Mode != DexterousInputLabMode.Piano)
             {
                 GUILayout.Label("Input text", GUI.skin.label);
-                GUILayout.TextArea(keyboard.Text, GUILayout.Height(48));
+                GUILayout.Label(keyboard.Text ?? string.Empty, GUI.skin.textArea,
+                    GUILayout.Height(48));
             }
             string status = contactRouter.Mode + " · " + _view + " · " + PoseSourceLabel();
             if (SoftwareReplayContactAuthorized)

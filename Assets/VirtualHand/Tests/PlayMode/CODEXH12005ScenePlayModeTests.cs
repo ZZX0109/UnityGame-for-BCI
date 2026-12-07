@@ -101,6 +101,7 @@ namespace Neuralife.VirtualHand.PlayTests
             driver.BeginTrial();
             for (int i = 0; i < 4 && !driver.TrialStarted; i++) yield return null;
             Assert.That(driver.TrialStarted, Is.True, "keyboard trial clock did not start");
+            driver.referenceText = "edited-after-trial-start";
             SetFingerPoseAtTarget(right, driver.softwarePoseSource.boardFrame,
                 target, FingerContactHand.Right, FingerContactFinger.Middle, true);
             for (int i = 0; i < 4; i++) yield return null;
@@ -175,7 +176,7 @@ namespace Neuralife.VirtualHand.PlayTests
 
             for (int i = 0; i < 2; i++) yield return null;
             string screenshotPath = SaveCameraEvidence(driver.externalCamera,
-                "r21-keyboard-spatial-contact.png");
+                "r24-reference-frozen-keyboard.png");
             TestContext.Progress.WriteLine("RuntimeScreenshot=" + screenshotPath +
                 "; graphics=" + SystemInfo.graphicsDeviceType);
 
@@ -193,7 +194,11 @@ namespace Neuralife.VirtualHand.PlayTests
                 router.ActiveObjectByActor.Count + ",trace=" + string.Join(";",
                     router.keyboard.Trace.Select(x => x.Kind + "/" + x.RefusalReason + "/" + x.Target)));
             driver.EndTrial();
-            SaveSessionEvidence(driver, "r21-keyboard-spatial-input.json");
+            SaveSessionEvidence(driver, "r24-reference-frozen-keyboard.json");
+            string exportedJson = File.ReadAllText(driver.LastExportPath);
+            Assert.That(exportedJson, Does.Contain("\"reference_text\":\"q\""),
+                "the exported task reference must remain the value captured when the trial started");
+            Assert.That(exportedJson, Does.Contain("\"final_text\":\"q\""));
         }
 
         [UnityTest]
