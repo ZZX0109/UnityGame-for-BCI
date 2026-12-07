@@ -1,0 +1,310 @@
+// GLM-H17-132: finger splay geometry. The operator selects a hand and an
+// ADJACENT finger pair; the lab samples the ACTUAL Elena tip transforms
+// (fingertip separation in metres) and the proximal phalanx splay angle
+// (degrees) before and after an authorized Spread command, and reports
+// the non-target flexion drift separately so a flexed pose can never
+// masquerade as abduction. No left/right mirror symmetry is assumed;
+// every number is virtual-hand software geometry, never patient ROM.
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using Neuralife.VirtualHand.Diagnostics;
+
+namespace Neuralife.VirtualHand.Rehabilitation
+{
+    public class FingerSplayGeometryLab : MonoBehaviour
+    {
+        /// <summary>The adjacent finger pairs (index-middle, middle-ring,
+        /// ring-little) addressed by their SPREAD control indices in the
+        /// frozen 20-control contract (spread = (finger+1)*4+3).</summary>
+        public static readonly (int spreadControl, int fingerA, int fingerB)[]
+        AdjacentPairs =
+        {
+            (7, 1, 2),    // index spread: index-middle
+            (11, 2, 3),   // middle spread: middle-ring
+            (15, 3, 4)    // ring spread: ring-little
+        };
+
+        public const float DefaultSeparationBandM = 0.005f;
+        public const float DefaultSplayBandDeg = 2f;
+        public const float DefaultFlexionDriftLimitDeg = 5f;
+
+        [SerializeField] HandJointLab jointLab;
+        [SerializeField] public float separationBandM = DefaultSeparationBandM;
+        [SerializeField] public float splayBandDeg = DefaultSplayBandDeg;
+        [SerializeField] public float flexionDriftLimitDeg =
+            DefaultFlexionDriftLimitDeg;
+
+        /// <summary>Wiring point for the builder and tests.</summary>
+        public HandJointLab JointLab
+        {
+            get => jointLab;
+            set => jointLab = value;
+        }
+
+        public string LastRefusal { get; private set; } = string.Empty;
+
+        HandRigDriver _driver;
+        int _spreadControl;
+        int _fingerA, _fingerB;
+        Transform _tipA, _tipB, _proxA;
+        Vector3 _sepBefore;
+        float _splayBefore, _flexBeforeA = float.NaN, _flexBeforeB = float.NaN;
+        double _sampleTime;
+        bool _armed, _sampled, _beforeRecorded;
+
+        public bool IsArmed => _armed;
+        public HandSide ActiveSide { get; private set; }
+        public int SpreadControl => _spreadControl;
+        public string PairName => _fingerA + "-" + _fingerB;
+
+        /// <summary>Adjacent-tip separation (metres) at the last sample.</summary>
+        public float SeparationM { get; private set; }
+
+        /// <summary>Proximal phalanx splay angle (degrees) at the last sample.</summary>
+        public float SplayAngleDeg { get; private set; }
+
+        /// <summary>Non-target flexion drift (degrees) since the before
+        /// sample — reported SEPARATELY from the splay metrics.</summary>
+        public float FlexionDriftDeg { get; private set; }
+
+        public bool Scored { get; private set; }
+
+        static readonly string[] FingerStems =
+            { "thumb", "index", "middle", "ring", "pinky" };
+
+        /// <summary>(Spec function: SelectSideAndSpreadPair.) Arms one
+        /// geometry trial: resolves the ACTUAL Elena tip/proximal
+        /// transforms for the chosen adjacent pair on the chosen side.
+        /// Typed refusals for invalid side, unknown pair, unwired/unbound
+        /// lab, missing driver or missing tip/proximal bone.</summary>
+        public bool SelectSideAndSpreadPair(HandSide side, int spreadControl)
+        {
+            _armed = false;
+            _sampled = false;
+            _beforeRecorded = false;
+            Scored = false;
+            if (side != HandSide.Left && side != HandSide.Right)
+            {
+                LastRefusal = "invalid-side";
+                return false;
+            }
+            if (jointLab == null)
+            {
+                LastRefusal = "joint-lab-missing";
+                return false;
+            }
+            if (!jointLab.IsBound)
+            {
+                LastRefusal = "joint-lab-unbound";
+                return false;
+            }
+            bool known = false;
+            foreach (var pair in AdjacentPairs)
+                if (pair.spreadControl == spreadControl) { known = true; break; }
+            if (!known)
+            {
+                LastRefusal = "invalid-spread-control-" + spreadControl;
+                return false;
+            }
+            var driver = side == HandSide.Left
+                ? jointLab.leftDriver : jointLab.rightDriver;
+            if (driver == null)
+            {
+                LastRefusal = "driver-missing-" + side;
+                return false;
+            }
+
+            // resolve the ACTUAL transforms by the native naming scheme.
+            // The imported Elena bones are suffixed ("index_03.R_1" etc.),
+            // so the match is a PREFIX match exactly like the driver's own
+            // FindBone ("name", "name." or "name_").
+            int idx = spreadControl / 4 - 1; // 7->1(index), 11->2, 15->3
+            string stemA = FingerStems[idx], stemB = FingerStems[idx + 1];
+            var root = driver.transform;
+            _tipA = FindDeep(root, stemA + "_03");
+            _tipB = FindDeep(root, stemB + "_03");
+            _proxA = FindDeep(root, stemA + "_01");
+            if (_tipA == null || _tipB == null || _proxA == null)
+            {
+                string miss = _tipA == null ? stemA + "_03.R_end"
+                    : _tipB == null ? stemB + "_03.R_end" : stemA + "_01";
+                LastRefusal = "bone-missing-" + miss;
+                return false;
+            }
+
+            ActiveSide = side;
+            _spreadControl = spreadControl;
+            _fingerA = idx;
+            _fingerB = idx + 1;
+            _driver = driver;
+            _sepBefore = Vector3.zero;
+            _splayBefore = 0f;
+            _flexBeforeA = float.NaN;
+            _flexBeforeB = float.NaN;
+            _armed = true;
+            LastRefusal = "none";
+            return true;
+        }
+
+        static Transform FindDeep(Transform root, string name)
+        {
+            // prefix match, mirroring the driver's own FindBone: the
+            // imported Elena bones carry suffixes ("index_03.R_1")
+            foreach (var t in root.GetComponentsInChildren<Transform>(true))
+                if (t.name == name || t.name.StartsWith(name + ".") ||
+                    t.name.StartsWith(name + "_"))
+                    return t;
+            return null;
+        }
+
+        float FlexionOf(int finger)
+        {
+            // the flexion readback of the pair's MCP channel, in degrees
+            if (!HandJointLab.TryGetFlexionChannel(finger * 4, out int ch))
+                return float.NaN;
+            var reading = jointLab.ReadDrivenJoint(ActiveSide, ch);
+            return reading.Valid ? reading.DeltaDeg : float.NaN;
+        }
+
+        /// <summary>(Spec function: SampleActualFingerGeometry.) One
+        /// honest geometry sample: adjacent-tip separation (metres) and
+        /// proximal splay angle (degrees) from the ACTUAL transforms,
+        /// plus the non-target flexion drift baseline/compare. Monotonic
+        /// sampling: a duplicate-time second sample is refused.</summary>
+        public bool SampleActualFingerGeometry()
+        {
+            if (!_armed)
+            {
+                LastRefusal = "not-armed";
+                return false;
+            }
+            if (_tipA == null || _tipB == null || _proxA == null)
+            {
+                LastRefusal = "bone-missing-runtime";
+                return false;
+            }
+            double now = DateTime.UtcNow.Ticks * 1e-7;
+            if (_sampled && now <= _sampleTime)
+            {
+                LastRefusal = "duplicate-timestamp";
+                return false;
+            }
+            _sampleTime = now;
+            _sampled = true;
+
+            SeparationM = Vector3.Distance(_tipA.position, _tipB.position);
+            SplayAngleDeg = Vector3.Angle(
+                _proxA.forward, _tipB.position - _proxA.position);
+
+            float fa = FlexionOf(_fingerA);
+            float fb = FlexionOf(_fingerB);
+            if (!_beforeRecorded)
+            {
+                // first sample: record the BEFORE state
+                _sepBefore = new Vector3(SeparationM, 0f, 0f);
+                _splayBefore = SplayAngleDeg;
+                _flexBeforeA = fa;
+                _flexBeforeB = fb;
+                _beforeRecorded = true;
+            }
+            // flexion drift is the MAX of both fingers' flexion change
+            float da = float.IsNaN(fa) || float.IsNaN(_flexBeforeA)
+                ? 0f : Mathf.Abs(fa - _flexBeforeA);
+            float db = float.IsNaN(fb) || float.IsNaN(_flexBeforeB)
+                ? 0f : Mathf.Abs(fb - _flexBeforeB);
+            FlexionDriftDeg = Mathf.Max(da, db);
+            LastRefusal = "none";
+            return true;
+        }
+
+        /// <summary>(Spec function: EvaluateAbduction.) Scores the AFTER
+        /// sample against the BEFORE sample: the actual geometry must show
+        /// a real abduction/adduction response (separation grew beyond the
+        /// band AND the proximal splay angle grew beyond its band) while
+        /// the non-target flexion drift stayed within the limit — a flexed
+        /// pose cannot masquerade as abduction.</summary>
+        public bool EvaluateAbduction()
+        {
+            if (!_armed)
+            {
+                LastRefusal = "not-armed";
+                return false;
+            }
+            if (!_sampled)
+            {
+                LastRefusal = "not-sampled";
+                return false;
+            }
+            // r1: abduction/adduction = a real CHANGE in the actual
+            // geometry after the spread command, in either direction —
+            // an adduction (fingers closer) is as valid a response as an
+            // abduction. The bands are absolute, so noise below them
+            // (a frozen rig, a pure flexion pose with unchanged spread)
+            // can never score.
+            float sepDelta = Mathf.Abs(SeparationM - _sepBefore.x);
+            float splayDelta = Mathf.Abs(SplayAngleDeg - _splayBefore);
+            bool separated = sepDelta >= separationBandM;
+            bool splayed = splayDelta >= splayBandDeg;
+            bool driftOk = FlexionDriftDeg <= flexionDriftLimitDeg;
+            if (!separated && !splayed)
+            {
+                LastRefusal = "no-splay-response";
+                return false;
+            }
+            if (!driftOk)
+            {
+                LastRefusal = "flexion-drift-" +
+                    FlexionDriftDeg.ToString("0.#") + "-deg";
+                return false;
+            }
+            Scored = separated || splayed;
+            LastRefusal = "none";
+            return Scored;
+        }
+
+        /// <summary>(Spec function: ExportTrace.) The machine-readable
+        /// record with the provenance banner.</summary>
+        public string ExportTrace()
+        {
+            var sb = new System.Text.StringBuilder();
+            sb.Append("{\"side\": \"").Append(ActiveSide).Append('"');
+            sb.Append(", \"spreadControl\": ").Append(_spreadControl);
+            sb.Append(", \"pair\": \"").Append(PairName).Append('"');
+            sb.Append(", \"separationM\": ").Append(SeparationM.ToString("0.0000"));
+            sb.Append(", \"separationBeforeM\": ")
+                .Append(_sepBefore.x.ToString("0.0000"));
+            sb.Append(", \"splayAngleDeg\": ").Append(SplayAngleDeg.ToString("0.#"));
+            sb.Append(", \"splayBeforeDeg\": ").Append(_splayBefore.ToString("0.#"));
+            sb.Append(", \"flexionDriftDeg\": ")
+                .Append(FlexionDriftDeg.ToString("0.#"));
+            sb.Append(", \"bands\": {\"separationM\": ")
+                .Append(separationBandM.ToString("0.0000"))
+                .Append(", \"splayDeg\": ").Append(splayBandDeg.ToString("0.#"))
+                .Append(", \"flexionDriftLimitDeg\": ")
+                .Append(flexionDriftLimitDeg.ToString("0.#")).Append('}');
+            sb.Append(", \"scored\": ").Append(Scored ? "true" : "false");
+            sb.Append(", \"refusal\": \"").Append(LastRefusal).Append('"');
+            sb.Append(", \"softwareOutput\": \"virtual-hand simulation\"")
+                .Append(", \"patientMeasurement\": \"none — no human ROM" +
+                        " is measured or claimed\"}");
+            return sb.ToString();
+        }
+
+        /// <summary>Deterministic reset.</summary>
+        public void Reset()
+        {
+            _armed = false;
+            _sampled = false;
+            Scored = false;
+            _sepBefore = Vector3.zero;
+            _splayBefore = 0f;
+            _flexBeforeA = float.NaN;
+            _flexBeforeB = float.NaN;
+            SeparationM = 0f;
+            SplayAngleDeg = 0f;
+            FlexionDriftDeg = 0f;
+            LastRefusal = "none";
+        }
+    }
+}

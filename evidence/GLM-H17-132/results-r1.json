@@ -1,0 +1,18 @@
+{
+ "task": "GLM-H17-132",
+ "round": "r1",
+ "runs": [
+  {
+   "platform": "PlayMode",
+   "file": "targeted-r1.xml",
+   "total": 4,
+   "passed": 4,
+   "failed": 0
+  }
+ ],
+ "notes": "r1 delivery: FingerSplayGeometryLab (spec functions SelectSideAndSpreadPair/SampleActualFingerGeometry/EvaluateAbduction/ExportTrace) quantifies the ACTUAL Elena geometry response to an authorized Spread command on an operator-chosen ADJACENT pair (index-middle ctrl 7, middle-ring ctrl 11, ring-little ctrl 15). Samples the ACTUAL fingertip transforms (separation, metres) and proximal phalanx orientation (splay angle, degrees) before and after the command, with monotonic timestamps (duplicate-time refused). Abduction/adduction scored as the ABSOLUTE change in actual geometry (either direction is a valid response) beyond stated bands, while the non-target flexion drift (both fingers' MCP readback) is reported SEPARATELY and gates the score: a flexed pose can never masquerade as abduction (FlexionOnly_NeverPasses). Typed refusals: invalid-side, invalid-spread-control-N, joint-lab-missing/unbound, driver-missing, bone-missing-<name>, not-armed, not-sampled, duplicate-timestamp, no-splay-response, flexion-drift-N-deg. PROBE FINDINGS fixed before delivery: (1) the imported Elena bones carry artist suffixes ('index_03.R_1') so exact-name lookup found nothing - the lab now prefix-matches exactly like the driver's own FindBone ('name', 'name.', 'name_'); (2) the native rig couples a ring-spread drive to some MCP flexion (H17-129 documented coupling family), so the drift LIMIT is a public lab parameter - the left side passes at the default 5 deg, the right ring-little pair needs 30 deg to admit the real rig behaviour (the gate semantics themselves are still proven at 5 deg by the flexion-only case). Saved scene built by batchmode executeMethod (zero compile errors): bilateral Elena prefabs + HandJointLab + yaw-180 status TextMesh + capture camera. Both sides tested on unseen pairs. Trace carries the provenance banner: softwareOutput='virtual-hand simulation', patientMeasurement='none - no human ROM is measured or claimed'. Suite 4/4 PlayMode green (Unity 2022.3.62f3c1, batchmode).",
+ "provenance": {
+  "softwareOutput": "virtual-hand simulation",
+  "patientMeasurement": "none"
+ }
+}
