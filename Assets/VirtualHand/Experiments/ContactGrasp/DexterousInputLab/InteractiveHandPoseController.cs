@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using Neuralife.VirtualHand;
 using Neuralife.VirtualHand.Tracking;
 using UnityEngine;
@@ -243,29 +244,40 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
             if (GUILayout.Button("Hide", GUILayout.Width(52))) showPoseControls = false;
             GUILayout.EndHorizontal();
             GUILayout.Label("Wrist position on board frame (m)");
-            controls.wristLocalPosition.x = Slider("Across", controls.wristLocalPosition.x, -0.32f, 0.32f);
-            controls.wristLocalPosition.y = Slider("Height", controls.wristLocalPosition.y, -0.02f, 0.28f);
-            controls.wristLocalPosition.z = Slider("Along", controls.wristLocalPosition.z, -0.16f, 0.38f);
-            controls.wristLocalEuler.x = Slider("Pitch", controls.wristLocalEuler.x, -90f, 90f);
-            controls.wristLocalEuler.y = Slider("Yaw", controls.wristLocalEuler.y, -90f, 90f);
-            controls.wristLocalEuler.z = Slider("Roll", controls.wristLocalEuler.z, -90f, 90f);
+            controls.wristLocalPosition.x = Slider("Across", controls.wristLocalPosition.x,
+                -0.32f, 0.32f, 0.001f, "F3");
+            controls.wristLocalPosition.y = Slider("Height", controls.wristLocalPosition.y,
+                -0.02f, 0.28f, 0.001f, "F3");
+            controls.wristLocalPosition.z = Slider("Along", controls.wristLocalPosition.z,
+                -0.16f, 0.38f, 0.001f, "F3");
+            controls.wristLocalEuler.x = Slider("Pitch", controls.wristLocalEuler.x,
+                -90f, 90f, 0.25f, "F2");
+            controls.wristLocalEuler.y = Slider("Yaw", controls.wristLocalEuler.y,
+                -90f, 90f, 0.25f, "F2");
+            controls.wristLocalEuler.z = Slider("Roll", controls.wristLocalEuler.z,
+                -90f, 90f, 0.25f, "F2");
             GUILayout.Space(4);
             GUILayout.Label("Independent finger curl");
             for (int i = 0; i < 5; i++)
-                controls.SetCurl(i, Slider(FingerLabels[i], controls.Curl(i), 0f, 1f));
+                controls.SetCurl(i, Slider(FingerLabels[i], controls.Curl(i),
+                    0f, 1f, 0.01f, "F2"));
             GUILayout.Label("Finger spread");
-            controls.SetSpread(1, Slider("Index", controls.Spread(1), 0f, 1f));
-            controls.SetSpread(3, Slider("Ring", controls.Spread(3), 0f, 1f));
-            controls.SetSpread(4, Slider("Little", controls.Spread(4), 0f, 1f));
+            controls.SetSpread(1, Slider("Index", controls.Spread(1), 0f, 1f, 0.01f, "F2"));
+            controls.SetSpread(3, Slider("Ring", controls.Spread(3), 0f, 1f, 0.01f, "F2"));
+            controls.SetSpread(4, Slider("Little", controls.Spread(4), 0f, 1f, 0.01f, "F2"));
             GUILayout.EndArea();
         }
 
-        private static float Slider(string label, float value, float min, float max)
+        private static float Slider(string label, float value, float min, float max,
+            float fineStep, string numberFormat)
         {
             GUILayout.BeginHorizontal();
             GUILayout.Label(label, GUILayout.Width(54));
+            if (GUILayout.Button("-", GUILayout.Width(20))) value -= fineStep;
             value = GUILayout.HorizontalSlider(value, min, max);
-            GUILayout.Label(value.ToString("F2"), GUILayout.Width(36));
+            if (GUILayout.Button("+", GUILayout.Width(20))) value += fineStep;
+            GUILayout.Label(value.ToString(numberFormat, CultureInfo.InvariantCulture),
+                GUILayout.Width(42));
             GUILayout.EndHorizontal();
             return Mathf.Clamp(value, min, max);
         }
