@@ -123,34 +123,67 @@ namespace Neuralife.VirtualHand.Tests
         }
 
         [Test]
-        public void FillIndependentControls_ThumbOppositionUsesCenteredPositiveDirection()
+        public void FillIndependentControls_ThumbOppositionUsesSignedCenteredRangeForBothHands()
         {
-            var poses = StraightHand(false);
-            var validity = AllValid();
-            var controls = new float[20];
+            int frame = 0;
+            foreach (bool mirrored in new[] { false, true })
+            {
+                var poses = StraightHand(mirrored);
+                var validity = AllValid();
+                var controls = new float[20];
+                var legacyControls = new float[20];
+                string hand = mirrored ? "left_mirrored" : "right_reference";
 
-            HandJointRetargeter.FillIndependentControls(controls, poses, validity, null);
-            var legacyControls = new float[20];
-            HandJointRetargeter.FillControls(legacyControls, poses, validity, null);
-            WriteTrace("thumb_opposition", "right_reference", 0,
-                       "neutral_reference_pose", 3, 0f, "deg",
-                       poses, validity, legacyControls, controls);
-            Assert.That(controls[3], Is.EqualTo(0.5f).Within(0.01f),
-                "the unopposed reference pose must leave centered opposition neutral");
+                HandJointRetargeter.FillIndependentControls(controls, poses, validity, null);
+                HandJointRetargeter.FillControls(legacyControls, poses, validity, null);
+                WriteTrace("thumb_opposition", hand, frame++,
+                           "unopposed_reference_pose", 3, 0f, "deg",
+                           poses, validity, legacyControls, controls);
+                Assert.That(controls[3], Is.EqualTo(0.5f).Within(0.01f),
+                    "the unopposed reference pose must leave centered opposition neutral");
 
-            Vector3 thumbBase = poses[(int)TrackedJoint.ThumbMetacarpal].position;
-            Vector3 indexBase = poses[(int)TrackedJoint.IndexMetacarpal].position;
-            poses[(int)TrackedJoint.ThumbProximal] = new Pose(
-                indexBase, Quaternion.identity);
+                Vector3 palm = poses[(int)TrackedJoint.Palm].position;
+                Vector3 thumbBase = poses[(int)TrackedJoint.ThumbMetacarpal].position;
+                Vector3 indexBase = poses[(int)TrackedJoint.IndexMetacarpal].position;
+                Vector3 longitudinal = poses[(int)TrackedJoint.MiddleMetacarpal].position - palm;
+                Vector3 lateral = poses[(int)TrackedJoint.LittleMetacarpal].position - indexBase;
+                Vector3 palmNormal = Vector3.Cross(longitudinal, lateral).normalized;
+                Vector3 awayFromIndex = thumbBase - indexBase;
+                float oppositionSign = Mathf.Sign(Vector3.SignedAngle(
+                    awayFromIndex, longitudinal, palmNormal));
+                Vector3 neutralRay = poses[(int)TrackedJoint.ThumbProximal].position - thumbBase;
+                float thumbLength = neutralRay.magnitude;
+                neutralRay.Normalize();
 
-            HandJointRetargeter.FillIndependentControls(controls, poses, validity, null);
-            HandJointRetargeter.FillControls(legacyControls, poses, validity, null);
-            WriteTrace("thumb_opposition", "right_reference", 1,
-                       "thumb_ray_aligned_to_index_base", 3, 0f, "deg",
-                       poses, validity, legacyControls, controls);
-            Assert.That(controls[3], Is.EqualTo(1f).Within(0.01f),
-                "a thumb ray aligned toward the index base must use the positive opposition half-range");
-            Assert.That(thumbBase, Is.Not.EqualTo(indexBase));
+                Quaternion towardWristHalfRange = Quaternion.AngleAxis(
+                    -oppositionSign * 90f, palmNormal);
+                poses[(int)TrackedJoint.ThumbProximal] = new Pose(
+                    thumbBase + towardWristHalfRange * neutralRay * thumbLength,
+                    Quaternion.identity);
+                HandJointRetargeter.FillIndependentControls(controls, poses, validity, null);
+                Assert.That(controls[3], Is.EqualTo(0.25f).Within(0.01f),
+                    "motion opposite the distal-palm opposition direction must use the lower half-range");
+
+                Quaternion towardFingertipsHalfRange = Quaternion.AngleAxis(
+                    oppositionSign * 90f, palmNormal);
+                poses[(int)TrackedJoint.ThumbProximal] = new Pose(
+                    thumbBase + towardFingertipsHalfRange * neutralRay * thumbLength,
+                    Quaternion.identity);
+                HandJointRetargeter.FillIndependentControls(controls, poses, validity, null);
+                Assert.That(controls[3], Is.EqualTo(0.75f).Within(0.01f),
+                    "motion along the distal-palm opposition direction must use the upper half-range");
+
+                poses[(int)TrackedJoint.ThumbProximal] = new Pose(indexBase,
+                                                                  Quaternion.identity);
+                HandJointRetargeter.FillIndependentControls(controls, poses, validity, null);
+                HandJointRetargeter.FillControls(legacyControls, poses, validity, null);
+                WriteTrace("thumb_opposition", hand, frame++,
+                           "thumb_ray_aligned_to_index_base", 3, 180f, "deg",
+                           poses, validity, legacyControls, controls);
+                Assert.That(controls[3], Is.EqualTo(1f).Within(0.01f),
+                    "a thumb ray aligned toward the index base must reach the opposition endpoint");
+                Assert.That(thumbBase, Is.Not.EqualTo(indexBase));
+            }
         }
 
         [Test]

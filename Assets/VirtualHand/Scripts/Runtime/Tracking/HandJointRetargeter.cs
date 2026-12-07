@@ -413,7 +413,8 @@ namespace Neuralife.VirtualHand
             {
                 ApplySpread(destination, joints, validity, palmNormal,
                             palmLongitudinal, maxSpread);
-                SetThumbOpposition(destination, joints, validity, palmNormal);
+                SetThumbOpposition(destination, joints, validity, palmNormal,
+                                   palmLongitudinal);
             }
         }
 
@@ -573,28 +574,48 @@ namespace Neuralife.VirtualHand
         }
 
         static void SetThumbOpposition(float[] controls, Pose[] joints,
-                                       bool[] validity, Vector3 palmNormal)
+                                       bool[] validity, Vector3 palmNormal,
+                                       Vector3 palmLongitudinal)
         {
             if (!TryGetPosition(joints, validity, TrackedJoint.ThumbMetacarpal, out var thumbBase) ||
                 !TryGetPosition(joints, validity, TrackedJoint.ThumbProximal, out var thumbProximal) ||
                 !TryGetPosition(joints, validity, TrackedJoint.IndexMetacarpal, out var indexBase))
                 return;
 
+            // The thumb's radial reference points away from the index base.
+            // Measure its signed turn in the palm plane, with motion toward the
+            // distal palm direction assigned to opposition. This preserves both
+            // halves of the centered control instead of clamping every pose to
+            // 0.5 or above. The signal remains a geometric proxy, not contact.
+            Vector3 awayFromIndex = Vector3.ProjectOnPlane(thumbBase - indexBase,
+                                                           palmNormal);
             Vector3 thumbRay = thumbProximal - thumbBase;
-            Vector3 towardIndex = indexBase - thumbBase;
-            thumbRay -= Vector3.Project(thumbRay, palmNormal);
-            towardIndex -= Vector3.Project(towardIndex, palmNormal);
-            if (thumbRay.sqrMagnitude < 1e-10f || towardIndex.sqrMagnitude < 1e-10f)
+            thumbRay = Vector3.ProjectOnPlane(thumbRay, palmNormal);
+            Vector3 distal = Vector3.ProjectOnPlane(palmLongitudinal, palmNormal);
+            if (awayFromIndex.sqrMagnitude < 1e-10f || thumbRay.sqrMagnitude < 1e-10f ||
+                distal.sqrMagnitude < 1e-10f || !IsFinite(awayFromIndex) ||
+                !IsFinite(thumbRay) || !IsFinite(distal))
                 return;
 
-            float angle = Vector3.Angle(thumbRay, towardIndex);
-            if (!IsFinite(angle))
+            awayFromIndex.Normalize();
+            thumbRay.Normalize();
+            distal.Normalize();
+            float oppositionDirection = Vector3.SignedAngle(awayFromIndex, distal,
+                                                              palmNormal);
+            if (!IsFinite(oppositionDirection) || Mathf.Abs(oppositionDirection) < 1e-4f)
                 return;
 
-            // Approximate opposition from the first thumb segment's direction
-            // toward the index base. This does not claim fingertip contact.
-            float alignment = Mathf.Clamp01(1f - angle / 90f);
-            controls[3] = 0.5f + alignment * 0.5f;
+            float measuredAngle = Vector3.SignedAngle(awayFromIndex, thumbRay,
+                                                       palmNormal) *
+                                  Mathf.Sign(oppositionDirection);
+            // At the exactly antipodal target, the cross product has no sign;
+            // resolve it to the defined opposition endpoint deterministically.
+            if (Vector3.Dot(awayFromIndex, thumbRay) < -0.99999f)
+                measuredAngle = 180f;
+            if (!IsFinite(measuredAngle))
+                return;
+
+            controls[3] = Mathf.Clamp01(0.5f + measuredAngle / 360f);
         }
 
         static bool TrySegmentDirection(Pose[] joints, bool[] validity,
