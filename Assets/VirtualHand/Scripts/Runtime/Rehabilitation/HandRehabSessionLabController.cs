@@ -202,19 +202,23 @@ namespace Neuralife.VirtualHand.Rehabilitation
         static long _orderSeq;
 
         /// <summary>
-        /// r3+ (review 2026-12-07 substantive): registers ONE real
-        /// active-patient input event on the mirror's target side. THREE
-        /// gates must all pass:
+        /// r3+ (reviews 2026-12-07 substantive + hour12 + hour13):
+        /// registers ONE real active-patient input event on the mirror's
+        /// target side. The credential is ONE authorized snapshot that
+        /// must satisfy ALL of these, BOUND together:
         ///   1. SIDE — the event claims the mirror's target side;
-        ///   2. MOVEMENT — the live target-side controls moved since the
-        ///      last mirror write (the mirrored pose itself cannot count);
-        ///   3. AUTHORIZED CREDENTIAL — the authorized-input chain
-        ///      published a NEW frame for the target side (Revision/Epoch
-        ///      strictly beyond the last qualified one). The lab's
-        ///      controls alone are writable by any software caller, so
-        ///      without this fresh authorized publication the movement is
-        ///      NOT patient evidence and registration is conservatively
-        ///      refused (review-sanctioned conservative mode).
+        ///   2. FRESH + ALLOWED — a new (beyond the per-side session-start
+        ///      watermark and the last qualified one) publication from an
+        ///      allowed source (MANUAL/DEVICE only);
+        ///   3. MATCHING — the snapshot's OWN composed 20-channel content
+        ///      differs from what the mirror wrote (per-channel, beyond a
+        ///      1e-4 noise floor). r7 (review hour13): the old design kept
+        ///      the movement gate and the authorized-frame gate INDEPENDENT,
+        ///      so a caller could fabricate target-side motion with
+        ///      lab.SetControl and then submit ANY new MANUAL frame not
+        ///      matching that motion. Now the frame itself IS the movement
+        ///      evidence: the authorized content must differ from the
+        ///      mirrored pose, or the registration is refused.
         /// Every accepted event restores voluntary scoring for the
         /// excluded side only until the next mirror write revokes it.
         /// </summary>
@@ -224,16 +228,8 @@ namespace Neuralife.VirtualHand.Rehabilitation
                                                      // scoring needs no event
             if (side != MirrorAdapter.TargetSide) return false;
 
-            // gate 2: real target-side movement since the last write
-            if (MirrorAdapter.TargetSideMovedSinceLastWrite() != true)
-            {
-                _trace.Add("ACTIVE_PATIENT refused side=" + side +
-                    " reason=no-target-motion-since-last-mirror-write" +
-                    " seq=" + _orderSeq);
-                return false;
-            }
-
-            // gate 3: fresh authorized publication on the target side
+            // the ONE credential: a fresh, allowed-source authorized frame
+            // whose content itself carries the target-side movement
             if (authorizedInputHost == null)
             {
                 _trace.Add("ACTIVE_PATIENT refused side=" + side +
@@ -246,16 +242,7 @@ namespace Neuralife.VirtualHand.Rehabilitation
             if (!authorizedInputHost.TryGetAuthorizedInputSnapshot(
                     authSide, out var snap) ||
                 !snap.Active || snap.Revision <= 0 ||
-                // r6 (review 20261207-hour12): ALLOWED-SOURCE WHITELIST —
-                // only a live manual action or a real device measurement
-                // proves patient input. Replay is theater, Inference and
-                // Assistance are PREDICTIVE/assisted (not the patient's
-                // own action), and FinalOutput is a composed lane — all
-                // refused, not just Replay.
                 !ActivePatientSourceAllowed(snap.Source) ||
-                // r6: the watermark is per-side now (see the field docs) —
-                // a snapshot at/below ITS OWN side's session-start bar
-                // cannot qualify even if the other side's bar is higher.
                 snap.Epoch < SessionStartEpoch(authSide) ||
                 snap.Epoch == SessionStartEpoch(authSide) &&
                 snap.Revision <= SessionStartRevision(authSide) ||
@@ -268,13 +255,34 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 return false;
             }
 
+            // r7 (review hour13): the authorized frame's OWN content must
+            // carry the movement — per-channel it must differ from what
+            // the mirror wrote. A new frame that echoes the mirrored pose
+            // (movement fabricated via lab.SetControl and a frame not
+            // matching it) is refused right here. The credential reads the
+            // frame content itself: the composed FINAL output when the
+            // router has already composed THIS frame (RoutedRevision > 0),
+            // otherwise the admitted ingress lane's own controls (the
+            // composition happens on the NEXT router tick, and the check
+            // must not depend on that timing).
+            var composed = AuthorizedFrameControls(authSide, snap);
+            if (composed == null ||
+                composed.Length != MirrorExerciseLabAdapter.ChannelCount ||
+                !MirrorAdapter.TargetSideDiffersFromLastWrite(composed))
+            {
+                _trace.Add("ACTIVE_PATIENT refused side=" + side +
+                    " reason=authorized-frame-does-not-match-target-motion" +
+                    " seq=" + _orderSeq);
+                return false;
+            }
+
             // all gates passed: qualify and remember the credential bar
             _lastQualifiedRevision = snap.Revision;
             _lastQualifiedEpoch = snap.Epoch;
             _activePatientInputSeq = ++_orderSeq;
             _trace.Add("ACTIVE_PATIENT input side=" + side + " seq=" +
-                _activePatientInputSeq + " verified=moved+authorized" +
-                " epoch=" + snap.Epoch + " rev=" + snap.Revision +
+                _activePatientInputSeq + " verified=authorized-frame-matches" +
+                "-target-motion epoch=" + snap.Epoch + " rev=" + snap.Revision +
                 " src=" + snap.Source);
             return true;
         }
@@ -293,6 +301,27 @@ namespace Neuralife.VirtualHand.Rehabilitation
         {
             return source == AuthorizedHandInputSource.Manual ||
                    source == AuthorizedHandInputSource.Device;
+        }
+
+        /// <summary>
+        /// r7 (review hour13): the content of THE authorized frame that a
+        /// snapshot is currently carrying. The composed FINAL output is
+        /// used when the router has already composed THIS frame (its
+        /// RoutedRevision > 0); otherwise the admitted ingress lane's own
+        /// controls are used, because composition happens on the NEXT
+        /// router tick and the movement check must not depend on that
+        /// timing. Either way the credential is the frame's own content —
+        /// never the live lab state, which any software caller can write.
+        /// </summary>
+        float[] AuthorizedFrameControls(
+            SeatedHandSide authSide, AuthorizedHandInputSnapshot snap)
+        {
+            if (snap.RoutedRevision > 0 && snap.ComposedControls20 != null)
+                return snap.ComposedControls20;
+            if (!authorizedInputHost.TryGetLaneControls20(
+                    authSide, snap.Source, out var controls))
+                return null;
+            return controls;
         }
 
         /// <summary>

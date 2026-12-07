@@ -460,6 +460,72 @@ namespace Neuralife.VirtualHand.Rehabilitation
         }
 
         [UnityTest]
+        public IEnumerator ForgedMotionWithMismatchedFrame_NeverQualifies()
+        {
+            // r7 (review hour13) counterexample: the two OLD gates were
+            // independent — a caller could fabricate target-side motion
+            // with lab.SetControl and then submit ANY new MANUAL frame
+            // NOT matching that motion, unlocking voluntary scoring.
+            // Now the authorized frame's OWN content must BE the movement:
+            // a frame whose composed vector differs from the fabricated
+            // lab state is refused.
+            _mirror.SelectOperatingSide(HandSide.Right);
+            _controller.SelectPattern(MirrorProfile(RehabSide.Right),
+                HandExercisePattern.FlatHand());
+            _controller.StartSession();
+            yield return null;
+
+            // mirror writes the reference pose onto the target side
+            for (int i = 0; i < 20; i++) _lab.SetControl(HandSide.Left, i, 0.6f);
+            Assert.That(_mirror.ApplyMirroredPose(), Is.True);
+            Assert.That(_controller.VoluntaryExcludedSide(),
+                Is.EqualTo(_mirror.TargetSide));
+
+            // FORGERY: fabricate target-side motion via a bare lab write...
+            float v = _lab.GetControl(_mirror.TargetSide, 3);
+            _lab.SetControl(_mirror.TargetSide, 3,
+                v > 0.5f ? v - 0.4f : v + 0.4f);
+
+            // ...then submit a fresh MANUAL authorized frame that does NOT
+            // carry that motion (it echoes the MIRRORED pose instead —
+            // exactly what the mirror last wrote to the target side, read
+            // back from the operating side the mirror copied from):
+            var mirroredVector = new float[20];
+            for (int i = 0; i < 20; i++)
+                mirroredVector[i] = _lab.GetControl(
+                    _mirror.OperatingSide, i);
+            Assert.That(PublishAuthorizedFrame(
+                _mirror.TargetSide, mirroredVector), Is.True,
+                "a fresh MANUAL frame echoing the mirrored pose is admitted " +
+                "by the chain (that alone proves nothing)");
+
+            // the registration MUST refuse: the frame's composed content
+            // does not match the fabricated target-side motion
+            Assert.That(_controller.RegisterActivePatientInput(
+                _mirror.TargetSide), Is.False,
+                "a MANUAL frame NOT matching the fabricated target motion " +
+                "cannot unlock voluntary scoring (review hour13)");
+            Assert.That(_controller.VoluntaryExcludedSide(),
+                Is.EqualTo(_mirror.TargetSide),
+                "the exclusion stands — the frame content and the motion " +
+                "must be the SAME evidence");
+
+            // the honest path still qualifies: an authorized frame whose
+            // content IS the moved vector
+            var honest = new float[20];
+            for (int i = 0; i < 20; i++)
+                honest[i] = _lab.GetControl(_mirror.TargetSide, i);
+            Assert.That(PublishAuthorizedFrame(
+                _mirror.TargetSide, honest), Is.True);
+            Assert.That(_controller.RegisterActivePatientInput(
+                _mirror.TargetSide), Is.True,
+                "an authorized frame CARRYING the target motion qualifies");
+            Assert.That(_controller.VoluntaryExcludedSide(), Is.Null,
+                "the bound credential restores scoring");
+            yield return null;
+        }
+
+        [UnityTest]
         public IEnumerator ReplaySource_AndPreSessionSnapshot_NeverQualify()
         {
             // r5 (review 20261207-hour10): the router AUTHORIZES Replay,
@@ -718,11 +784,16 @@ namespace Neuralife.VirtualHand.Rehabilitation
             // MIRROR_DERIVED on the target side — visible in the PNG.
             // r6 (review hour12): software MANUAL must not be presented
             // as a real patient measurement.
-            MakeLabel("operating: MANUAL (software input, not a " +
-                "patient measurement)",
-                new Vector3(-0.45f, 0.32f, 0f));
-            MakeLabel("target: MIRROR_DERIVED (voluntary=0)",
-                new Vector3(0.45f, 0.32f, 0f));
+            // r7 (review hour13): minimal typography — short single-line
+            // labels, tighter inset so nothing clips at the frame edge or
+            // overlaps the opposite side (the MANUAL caveat moves to a
+            // third, centered line lower down)
+            MakeLabel("operating: MANUAL",
+                new Vector3(-0.28f, 0.34f, 0f));
+            MakeLabel("target: MIRROR_DERIVED",
+                new Vector3(0.28f, 0.34f, 0f));
+            MakeLabel("MANUAL = software input; voluntary = 0",
+                new Vector3(0f, 0.29f, 0f));
 
             // r4: ALWAYS a dedicated evidence camera — FindObjectOfType can
             // grab a camera embedded in the Elena prefab (pointing elsewhere,

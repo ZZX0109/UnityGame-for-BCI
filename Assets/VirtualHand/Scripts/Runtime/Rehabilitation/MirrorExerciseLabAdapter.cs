@@ -87,6 +87,30 @@ namespace Neuralife.VirtualHand.Rehabilitation
             return false;
         }
 
+        /// <summary>
+        /// r7 (review hour13): the authorized-frame binding check — the
+        /// GIVEN vector (the authorized snapshot's own composed 20-channel
+        /// content) must differ per-channel from what the mirror wrote.
+        /// This binds the credential to ONE frame: a fresh authorized
+        /// publication that merely echoes the mirrored pose does not
+        /// qualify, and fabricated lab-side motion without a matching
+        /// frame does not qualify either.
+        /// </summary>
+        public bool TargetSideDiffersFromLastWrite(float[] vector)
+        {
+            if (!HasWrittenTarget || vector == null ||
+                vector.Length != ChannelCount)
+                return false;
+            for (int i = 0; i < ChannelCount; i++)
+            {
+                float v = vector[i];
+                if (float.IsNaN(v) || float.IsInfinity(v)) continue;
+                if (Mathf.Abs(v - _lastWrittenTarget[i]) > 1e-4f)
+                    return true;
+            }
+            return false;
+        }
+
         /// <summary>True after SelectOperatingSide/ResetMirror until the
         /// next mapping update — side swaps clear stale derived state.</summary>
         public bool TargetSideClean { get; private set; }
