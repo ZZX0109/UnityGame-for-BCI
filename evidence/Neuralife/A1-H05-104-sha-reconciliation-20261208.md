@@ -29,7 +29,7 @@ SHA256 values below identify the local manager evidence read for this follow-up:
 
 | Evidence | SHA256 |
 | --- | --- |
-| `ops/virtual-hand-dev/boards/A_BLACKBOARD.md` | `B3B68FCF436352AFF925F810B2C471AEBB684D5F9F009E15146C097AD57705BC` |
+| `ops/virtual-hand-dev/boards/A_BLACKBOARD.md` | `C406D615FE9D1D595BE5B854F67911844F44945CA9F88B50746DC67A11311CFB` |
 | `ops/virtual-hand-dev/evidence/reviews/codex-review-20261207-hour2315.md` | `0A499B04F953F74A6EE08F5277E7F451A6CA5EC596F0BBC6427D391B7B471F4F` |
 | `ops/virtual-hand-dev/evidence/reviews/codex-h05-104-r13-independent-playmode-20261207.xml` | `966FF243C414D16E7504855764C350734E5ADF08389319413C5626A838C93B35` |
 | `ops/virtual-hand-dev/evidence/reviews/codex-h05-104-r13-independent-scene-20261207.png` | `91D74A09BD28D314DCC552D0029691F2B9FEB62CA0B35C1ED38FC51FFA461121` |
