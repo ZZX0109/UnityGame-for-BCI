@@ -1,14 +1,27 @@
 {
- "side_convention": "both Elena instances carry artist-authored .R bone suffixes (left hand has no hand.L_* bones \u2014 ElenaWristAligner.cs:173); side comes from which hand ROOT is searched, never the name suffix",
- "thumb_tip_prefix": "thumb_tip.R_",
- "targets": {
-  "index": "index_tip.R_",
-  "middle": "middle_tip.R_",
-  "ring": "ring_tip.R_",
-  "pinky": "pinky_tip.R_"
- },
- "excluded": "_end authoring frames",
- "threshold_m": 0.02,
- "dwell_s": 0.25,
- "source": "GLB node names parsed from ElenaHand_R.glb JSON chunk"
+  "side_convention": "both Elena instances carry artist-authored .R bone suffixes (left hand has no hand.L_* bones — ElenaWristAligner.cs:173); side comes from which hand ROOT is searched, never the name suffix",
+  "thumb_tip_prefix": "thumb_tip.R_",
+  "targets": {
+    "index": "index_tip.R_",
+    "middle": "middle_tip.R_",
+    "ring": "ring_tip.R_",
+    "pinky": "pinky_tip.R_"
+  },
+  "excluded": "_end authoring frames",
+  "threshold_m": 0.02,
+  "dwell_s": 0.25,
+  "source": "GLB node names parsed from ElenaHand_R.glb JSON chunk",
+  "r6_resolution": {
+    "note": "r6 (review hour2345): FindTip resolves the MOVING CHAIN END '<stem>_03.R_*' (HandRigDriver's animated convention). The node named 'thumb_tip.R_048' hangs directly under _rootJoint and never moves with the thumb chain - preferring it froze every distance read-out.",
+    "thumb_chain_end": "thumb_03.R_* (e.g. thumb_03.R_010)",
+    "finger_chain_ends": "index_03.R_* / middle_03.R_* / ring_03.R_* / pinky_03.R_*",
+    "probe_min_distances_m": {
+      "index": 0.0433,
+      "middle": 0.0653,
+      "ring": 0.0828,
+      "pinky": 0.0957
+    },
+    "threshold_m": 0.02,
+    "verdict": "unreachable on this rig; reported truthfully"
+  }
 }

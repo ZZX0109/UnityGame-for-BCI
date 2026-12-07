@@ -1,0 +1,71 @@
+{
+  "task": "GLM-H17-125",
+  "round": "r6",
+  "generated_at": "2026-12-08T02:20:00+08:00",
+  "provenance": "MANUAL software input frames (host.TryAuthorizeSoftwareInput -> TrySubmitAuthorizedInput); software geometry only - no force, no verified patient activity",
+  "playmode": {
+    "filter": "Neuralife.VirtualHand.Tests.ThumbOppositionContactLabTests",
+    "total": 10,
+    "passed": 10,
+    "failed": 0,
+    "cases": [
+      [
+        "AuthorizedDrive_TargetsReportMinDistances_Truthfully",
+        "Passed"
+      ],
+      [
+        "CaptureScenePng",
+        "Passed"
+      ],
+      [
+        "CurlWithoutProximity_NeverCountsContact",
+        "Passed"
+      ],
+      [
+        "InvalidTargets_Thresholds_AndCrossHandDwell_AreRefused",
+        "Passed"
+      ],
+      [
+        "MissingHandRoot_RefusesConservatively",
+        "Passed"
+      ],
+      [
+        "NonFiniteDwell_And_NonFiniteTipPositions_AreRefused",
+        "Passed"
+      ],
+      [
+        "SavedScene_BothSides_TargetSwitch_AndRefusals_ThroughEvaluator",
+        "Passed"
+      ],
+      [
+        "SavedScene_Exists_WithBothHands",
+        "Passed"
+      ],
+      [
+        "SavedScene_ResolvesAllTips_BothSides_NoCrossSwap",
+        "Passed"
+      ],
+      [
+        "SpatialProximity_WithDwell_MakesContact",
+        "Passed"
+      ]
+    ]
+  },
+  "drive_path_r6": "Positive acceptance now drives the thumb chain through the AUTHORIZED lane (channels 0-2 flexion, centered opposition channel 3, target-finger curl, wrist yaw via hasWrist frames) -> host.TrySubmitAuthorizedInput -> router.RouteInputForTesting. ZERO test Transform writes on rig chains; evaluator-semantics tests use OWNED marker transforms injected through the internal SetProbeTips seam.",
+  "root_cause_fixed": "review hour2345: (1) positive cases teleported real tip Transforms - replaced by authorized-lane driving + marker seams; (2) evaluator FindTip resolved 'thumb_tip.R_*' which hangs DIRECTLY under _rootJoint and never moves with the posed chain - it now resolves the moving chain end '<stem>_03.R_*' (the same _01/_02/_03 convention HandRigDriver animates), so distances reflect the real pose.",
+  "reachability finding": "Exhaustive authorized sweep (thumb 3ch x opposition {0,0.33,0.66,1} x target curl {0,0.5,1} x wrist yaw {-60..60}) shows the real thumb chain end CANNOT reach any fingertip within the 0.02 m threshold on this rig: min distances Index 0.043 m / Middle 0.065 m / Ring 0.083 m / Pinky 0.096 m. Reported truthfully per the review directive ('do not simulate success'); reaching targets needs anatomical opposition repair (upstream) or a Codex scope revision.",
+  "acceptance_map": {
+    "four-targets-both-sides": "SavedScene_ResolvesAllTips_BothSides_NoCrossSwap resolves all tips both sides without cross-swap; AuthorizedDrive_... truthfully reports each target's min distance",
+    "curl-without-proximity": "CurlWithoutProximity_NeverCountsContact: commanded curl without thumb proximity never counts as contact",
+    "spatial-dwell": "SpatialProximity_WithDwell_MakesContact: proximity+dwell semantics proven on owned markers (no rig teleport)",
+    "conservative-refusals": "MissingHandRoot_RefusesConservatively + NonFiniteDwell_And_NonFiniteTipPositions_AreRefused",
+    "saved-scene-integration": "SavedScene_BothSides_TargetSwitch_AndRefusals_ThroughEvaluator loads the committed scene; marker-seamed buckets; no rig teleport",
+    "readable-ui": "CaptureScenePng: real Elena hands + live label (side/target/dist/contact/refusal/provenance) all readable; honest contact=none"
+  },
+  "artifacts": [
+    "evidence/GLM-H17-125/test-results.xml",
+    "evidence/GLM-H17-125/scene.png",
+    "evidence/GLM-H17-125/tip-paths.json",
+    "evidence/GLM-H17-125/report.md"
+  ]
+}

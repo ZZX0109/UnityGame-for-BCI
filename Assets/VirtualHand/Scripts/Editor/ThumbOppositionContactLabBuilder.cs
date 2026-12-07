@@ -74,6 +74,11 @@ namespace Neuralife.VirtualHand.Rehabilitation.EditorTools
             }
             labelGo.transform.SetParent(root.transform, false);
             labelGo.transform.localPosition = new Vector3(-0.12f, 0.30f, 0f);
+            // r6 (review hour2345 readable-UI gate): the TextMesh readable
+            // face is its local -Z; the evidence camera sits at +Z, so
+            // yaw 180 or the capture shows mirrored text (the SAME
+            // mirrored-text rejection H15-103 r3 received).
+            labelGo.transform.rotation = Quaternion.Euler(0f, 180f, 0f);
             var mesh = labelGo.GetComponent<TextMesh>();
             if (mesh == null) mesh = labelGo.AddComponent<TextMesh>();
             mesh.fontSize = 48;

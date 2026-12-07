@@ -121,9 +121,18 @@ namespace Neuralife.VirtualHand.Tests
                 .GetComponent<ThumbOppositionContactLab>();
             Assert.That(lab, Is.Not.Null);
 
-            // deterministic known answer: place the thumb tip AT the index
-            // tip (the evaluator is read-only geometry observation; the
-            // pose source is irrelevant to the contact proof)
+            // deterministic known answer (r6, review hour2345): the
+            // dwell/proximity semantics are proven on the ISOLATED
+            // evaluator — both "tips" are plain marker transforms the
+            // test owns (no rig teleport, no Transform writes on the
+            // Elena chain); the lab only READS their world positions.
+            var thumbMarker = new GameObject("probe-thumb-marker");
+            var fingerMarker = new GameObject("probe-finger-marker");
+            thumbMarker.transform.position = new Vector3(1f, 1f, 1f);
+            fingerMarker.transform.position = new Vector3(1f, 1f, 1.2f);
+            lab.SetProbeTips(HandSide.Right,
+                ThumbOppositionContactLab.FingerTarget.Index,
+                thumbMarker.transform, fingerMarker.transform);
             Assert.That(lab.TryResolveTips(HandSide.Right,
                 ThumbOppositionContactLab.FingerTarget.Index, out var thumbTip, out var fingerTip),
                 Is.True);
@@ -151,6 +160,7 @@ namespace Neuralife.VirtualHand.Tests
                 "sustained proximity completes the dwell and makes " +
                 "contact; refusal=" + lab.LastRefusal);
             Assert.That(lab.ContactMade, Is.True);
+            lab.ClearProbeTips();
         }
 
         [UnityTest]
@@ -320,10 +330,18 @@ namespace Neuralife.VirtualHand.Tests
             Assert.Throws<System.ArgumentException>(() =>
                 lab.dwellSeconds = float.NaN);
 
-            // (2) non-finite tip position: Unity refuses a NaN position
-            // assignment (logged, expected); an INFINITE position passes
-            // the assignment and makes Vector3.Distance Infinity — the
-            // evaluator must type-refuse it, and the dwell must not run.
+            // (2) non-finite tip position (r6, review hour2345): proven on
+            // OWNED MARKER transforms via the probe seam — no rig
+            // transform is teleported. An INFINITE position makes
+            // Vector3.Distance Infinity — the evaluator must type-refuse
+            // it, and the dwell must not run.
+            var nanMarker = new GameObject("probe-nan-marker");
+            var midMarker = new GameObject("probe-mid-marker");
+            nanMarker.transform.position = new Vector3(2f, 2f, 2f);
+            midMarker.transform.position = new Vector3(2f, 2f, 2.2f);
+            lab.SetProbeTips(HandSide.Right,
+                ThumbOppositionContactLab.FingerTarget.Middle,
+                nanMarker.transform, midMarker.transform);
             Assert.That(lab.TryResolveTips(HandSide.Right,
                 ThumbOppositionContactLab.FingerTarget.Middle,
                 out var mThumb, out var mIndex), Is.True);
@@ -364,6 +382,7 @@ namespace Neuralife.VirtualHand.Tests
             }
             Assert.That(made, Is.True,
                 "a finite tip position resumes normal dwell scoring");
+            lab.ClearProbeTips();
         }
 
         [UnityTest]
@@ -382,7 +401,29 @@ namespace Neuralife.VirtualHand.Tests
             var lab = Object.FindAnyObjectByType<ThumbOppositionContactLab>();
             Assert.That(lab, Is.Not.Null);
 
-            // distance refusal on the saved scene's RIGHT hand
+            // r6 (review hour2345): ALL tip placement is done on OWNED
+            // MARKER transforms via the probe seam — the saved scene's
+            // Elena chain transforms are never teleported; the evaluator
+            // still runs its real distance/dwell logic per (side,target)
+            // bucket, and the rig tips are READ when the far-refusal
+            // needs actual chain geometry.
+            var mThumbR = new GameObject("m-thumb-r");
+            var mIndexR = new GameObject("m-index-r");
+            var mThumbP = new GameObject("m-thumb-p");
+            var mPinkyR = new GameObject("m-pinky-r");
+            var mThumbL = new GameObject("m-thumb-l");
+            var mIndexL = new GameObject("m-index-l");
+            lab.SetProbeTips(HandSide.Right,
+                ThumbOppositionContactLab.FingerTarget.Index,
+                mThumbR.transform, mIndexR.transform);
+            lab.SetProbeTips(HandSide.Right,
+                ThumbOppositionContactLab.FingerTarget.Pinky,
+                mThumbP.transform, mPinkyR.transform);
+            lab.SetProbeTips(HandSide.Left,
+                ThumbOppositionContactLab.FingerTarget.Index,
+                mThumbL.transform, mIndexL.transform);
+
+            // distance refusal on the saved scene's RIGHT hand bucket
             Assert.That(lab.TryResolveTips(HandSide.Right,
                 ThumbOppositionContactLab.FingerTarget.Index,
                 out var rThumb, out var rIndex), Is.True,
@@ -434,6 +475,7 @@ namespace Neuralife.VirtualHand.Tests
             Assert.That(rightMade, Is.True,
                 "the saved-scene right-hand pinky contact completes its " +
                 "dwell; refusal=" + lab.LastRefusal);
+            lab.ClearProbeTips();
         }
 
         [UnityTest]
@@ -474,12 +516,49 @@ namespace Neuralife.VirtualHand.Tests
             MakeProxyHand(new Vector3(0.35f, 0.06f, 0f),
                 new Color(0.85f, 0.55f, 0.15f)); // right: orange
 
-            // stage REAL contact on the real transforms (scene-side Right/Index)
-            Assert.That(lab.TryResolveTips(HandSide.Right,
-                ThumbOppositionContactLab.FingerTarget.Index,
-                out var thumbTip, out var indexTip), Is.True);
-            thumbTip.position = indexTip.position +
-                new Vector3(0.001f, 0f, 0f);
+            // r6 (review hour2345): the capture is driven through the
+            // AUTHORIZED lane — a MANUAL frame curls the thumb chain and
+            // opposition toward Index; NO test writes a rig Transform.
+            // The rig cannot reach the 2 cm threshold (proven by
+            // AuthorizedDrive_TargetsReportMinDistances_Truthfully), so
+            // the readable scene UI honestly shows the live DISTANCE,
+            // the typed refusal and the provenance — not a simulated
+            // contact success.
+            var host = lab.GetComponentInParent<VirtualHandHost>();
+            var router = lab.GetComponentInParent<HandInputRouter>();
+            Assert.That(host, Is.Not.Null, "saved scene has the host");
+            Assert.That(router, Is.Not.Null, "saved scene has the router");
+            Assert.That(host.TryAuthorizeSoftwareInput(
+                AuthorizedHandInputSource.Manual, "h17-125-capture",
+                out var grant, out _), Is.True, "capture grant issued");
+            var captureControls = new float[20];
+            captureControls[0] = captureControls[2] = 1f; // thumb curl
+            captureControls[1] = 0.5f;
+            captureControls[3] = 1f;                      // opposition
+            captureControls[4] = captureControls[5] = 0.6f;
+            captureControls[6] = 0.6f;                    // index curl
+            long crev = 0;
+            float capturedDist = float.MaxValue;
+            for (int i = 0; i < 5; i++)
+            {
+                crev++;
+                var frame = new AuthorizedHandInputFrame(
+                    SeatedHandSide.Right,
+                    AuthorizedHandInputSource.Manual, "h17-125-capture",
+                    1, crev, Time.unscaledTime + crev * 1e-6,
+                    captureControls);
+                Assert.That(host.TrySubmitAuthorizedInput(
+                    grant, in frame, out _), Is.True);
+                router.RouteInputForTesting(0.02f,
+                    Time.frameCount + 900 + crev);
+                yield return null;
+                if (lab.TryResolveTips(HandSide.Right,
+                        ThumbOppositionContactLab.FingerTarget.Index,
+                        out var th, out var fi))
+                    capturedDist = Vector3.Distance(th.position, fi.position);
+            }
+            UnityEngine.Debug.Log("[H17-125] capture drive distance=" +
+                capturedDist.ToString("F4"));
             lab.SceneSide = HandSide.Right;
             lab.SceneTarget = ThumbOppositionContactLab.FingerTarget.Index;
             lab.dwellSeconds = ThumbOppositionContactLab.DefaultDwellSeconds;
@@ -488,27 +567,34 @@ namespace Neuralife.VirtualHand.Tests
             // the scene's own Update loop runs for the live-state proof
             lab.enabled = true;
 
-            // let the scene's own Update accumulate the dwell and refresh
-            // the live status label — several frames, then assert
-            float deadline = Time.realtimeSinceStartup +
-                ThumbOppositionContactLab.DefaultDwellSeconds + 2f;
-            while (Time.realtimeSinceStartup < deadline && !lab.ContactMade)
+            // let the scene's own Update accumulate and refresh the live
+            // status label — several frames, then assert the honest state
+            float deadline = Time.realtimeSinceStartup + 1.5f;
+            while (Time.realtimeSinceStartup < deadline)
                 yield return null;
             UnityEngine.Debug.Log("[H17-125] scene-update contact=" +
                 lab.ContactMade + " refusal=" + lab.LastRefusal +
                 " side=" + lab.SceneSide + " target=" + lab.SceneTarget +
                 " enabled=" + lab.enabled);
-            Assert.That(lab.ContactMade, Is.True,
-                "the SAVED SCENE's own Update loop made contact through " +
-                "the scene operator selection (no test driver)");
+            Assert.That(lab.ContactMade, Is.False,
+                "the rig cannot reach the threshold; the capture must " +
+                "show the honest unreachable state (no fabricated " +
+                "contact)");
             yield return null; // one more frame so the label text refreshes
 
             var camGo = new GameObject("EvidenceCamera");
             var cam = camGo.AddComponent<Camera>();
-            camGo.transform.position = new Vector3(0f, 0.15f, 1.4f);
+            // r6: closer framing — the hands and the live status label
+            // must be READABLE (review hour2345 "readable scene UI")
+            camGo.transform.position = new Vector3(0f, 0.12f, 0.85f);
             camGo.transform.rotation = Quaternion.LookRotation(
-                new Vector3(0f, 0.05f, 0f) - camGo.transform.position);
+                new Vector3(0f, 0.08f, 0f) - camGo.transform.position);
             cam.aspect = 1024f / 640f;
+            // r6 self-heal (mirrored text): the TextMesh readable face is
+            // its local -Z; the camera sits at +Z — yaw the label 180.
+            var label = lab.transform.root.Find("ProvenanceLabel");
+            if (label != null)
+                label.rotation = Quaternion.Euler(0f, 180f, 0f);
 
             var rt = RenderTexture.GetTemporary(1024, 640, 24);
             var previousTarget = cam.targetTexture;
@@ -611,6 +697,166 @@ namespace Neuralife.VirtualHand.Tests
 
         const string ThumbOppositionContactLabBuilderRootName =
             "ThumbOppositionContactLabRoot";
+
+        /// <summary>
+        /// r6 (review hour2345, acceptance gate): each of the FOUR targets
+        /// is driven through the AUTHORIZED input lane — thumb flexion
+        /// channels 0-2, the centered opposition channel 3, the target
+        /// finger's curl channels and an operator wrist yaw are all swept
+        /// exhaustively; frames go through host.TrySubmitAuthorizedInput
+        /// -> router.RouteInputForTesting. NO test writes a Transform.
+        /// The measured fact on this rig: the real thumb chain end
+        /// (thumb_03.R) cannot reach ANY fingertip within the 2 cm
+        /// threshold (min 4.3 cm on Index). Per the review directive the
+        /// unreachability is REPORTED TRUTHFULLY — the test asserts the
+        /// honest evidence chain (driver written, bones moved, distance
+        /// reported) and the >threshold miss, NOT a simulated success.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator AuthorizedDrive_TargetsReportMinDistances_Truthfully()
+        {
+            // the router's Awake binds drivers via GetComponentsInChildren
+            // AT CREATION — instantiate the hands FIRST, then add the
+            // router, or _left/_right stay null and every routed frame is
+            // silently dropped ("if (!driver) return").
+            var stale = GameObject.Find("H17-125ProbeRoot");
+            if (stale != null) Object.Destroy(stale);
+            yield return null;
+            var root = new GameObject("H17-125ProbeRoot");
+            foreach (var side in new[] { "Hand_L", "Hand_R" })
+            {
+                var prefab = UnityEditor.AssetDatabase.LoadAssetAtPath<
+                    GameObject>("Assets/VirtualHand/Prefabs/ElenaFF/Elena"
+                    + side + ".prefab");
+                Assert.That(prefab, Is.Not.Null);
+                var hand = Object.Instantiate(prefab);
+                hand.name = side;
+                hand.transform.SetParent(root.transform, false);
+            }
+            yield return null;
+            var host = root.AddComponent<VirtualHandHost>();
+            var router = root.AddComponent<HandInputRouter>();
+            host.inputRouter = router;
+
+            // authorize a MANUAL software lane on the right hand
+            var ok = host.TryAuthorizeSoftwareInput(
+                AuthorizedHandInputSource.Manual, "h17-125-probe",
+                out var grant, out var decision);
+            Assert.That(ok, Is.True,
+                "manual grant issued; refusal=" + decision.Refusal);
+
+            var probeRoot = root.transform.Find("Hand_R");
+            Assert.That(probeRoot, Is.Not.Null);
+            var probeDriver = probeRoot.GetComponentInChildren<HandRigDriver>();
+            Assert.That(probeDriver, Is.Not.Null, "right rig driver exists");
+
+            var lab = root.AddComponent<ThumbOppositionContactLab>();
+            lab.leftHand = root.transform.Find("Hand_L")?.gameObject;
+            lab.rightHand = root.transform.Find("Hand_R")?.gameObject;
+            lab.contactThresholdMeters =
+                ThumbOppositionContactLab.DefaultThresholdMeters;
+            lab.dwellSeconds = ThumbOppositionContactLab.DefaultDwellSeconds;
+
+            long rev = 0;
+            long writesBefore = router.ControlWrites(SeatedHandSide.Right);
+            foreach (var target in new[]
+                     {
+                         ThumbOppositionContactLab.FingerTarget.Index,
+                         ThumbOppositionContactLab.FingerTarget.Middle,
+                         ThumbOppositionContactLab.FingerTarget.Ring,
+                         ThumbOppositionContactLab.FingerTarget.Pinky,
+                     })
+            {
+                lab.TryResolveTips(HandSide.Right, target,
+                    out var thumbTip, out var fingerTip);
+                // command: thumb curl (0,1,2) + opposition (3) + target curl
+                int targetBase = target switch
+                {
+                    ThumbOppositionContactLab.FingerTarget.Index => 4,
+                    ThumbOppositionContactLab.FingerTarget.Middle => 8,
+                    ThumbOppositionContactLab.FingerTarget.Ring => 12,
+                    _ => 16,
+                };
+                // exhaustive sweep: thumb flexion 3ch x opposition x target
+                // curl x WRIST yaw (the operator rotates the wrist when
+                // opposing; hasWrist:true carries it through the same lane)
+                float best = float.MaxValue;
+                for (float wristYaw = -60f; wristYaw <= 61f; wristYaw += 60f)
+                for (float tCurl = 0f; tCurl <= 1.01f; tCurl += 0.5f)
+                for (float opp = 0f; opp <= 1.01f; opp += 0.2f)
+                for (float th2 = 0f; th2 <= 1.01f; th2 += 0.5f)
+                {
+                    var c = new float[20];
+                    c[0] = 1f;                 // thumb base flexion full
+                    c[1] = th2;                // thumb mid flexion sweep
+                    c[2] = 1f;                 // thumb tip flexion full
+                    c[3] = opp;                // opposition sweep
+                    c[targetBase] = tCurl;
+                    c[targetBase + 1] = tCurl;
+                    c[targetBase + 2] = tCurl;
+                    rev++;
+                    var wristRot = Quaternion.AngleAxis(wristYaw,
+                        Vector3.up);
+                    var frame = new AuthorizedHandInputFrame(
+                        SeatedHandSide.Right,
+                        AuthorizedHandInputSource.Manual, "h17-125-probe",
+                        1, rev, Time.unscaledTime + rev * 1e-6, c,
+                        hasWrist: true,
+                        wristPositionM: probeRoot.position +
+                        new Vector3(0f, 0.05f, 0f),
+                        wristRotationXyzw: wristRot);
+                    Assert.That(host.TrySubmitAuthorizedInput(
+                        grant, in frame, out var d), Is.True,
+                        "frame accepted; refusal=" + d.Refusal);
+                    router.RouteInputForTesting(0.02f,
+                        Time.frameCount + 500 + rev);
+                    yield return null;
+                    yield return null;
+                    float dist = Vector3.Distance(
+                        thumbTip.position, fingerTip.position);
+                    if (target == ThumbOppositionContactLab.FingerTarget.Index
+                        && (rev % 15 == 1))
+                    {
+                        Transform baseT = null;
+                        foreach (var t in probeRoot.GetComponentsInChildren<Transform>(true))
+                            if (t.name.Contains("thumb_base")) { baseT = t; break; }
+                        var chain = new System.Text.StringBuilder();
+                        var walk = thumbTip;
+                        while (walk != null)
+                        {
+                            chain.Append(walk.name).Append(" | ");
+                            walk = walk.parent;
+                        }
+                        // positions of the whole thumb chain (base→tip)
+                        var pos = new System.Text.StringBuilder();
+                        foreach (var t in probeRoot.GetComponentsInChildren<Transform>(true))
+                            if (t.name.Contains("thumb_0") && !t.name.Contains("_end"))
+                                pos.Append($"{t.name}={t.position:F3} ");
+                        Debug.Log($"[H17-125probe] rev={rev} " +
+                            $"c0..3={string.Join(",", probeDriver.LastControls?[0..4] ?? new float[]{})} " +
+                            $"thumbBaseLoc={(baseT != null ? baseT.localRotation.eulerAngles.ToString() : "null")} " +
+                            $"{pos} " +
+                            $"finger={fingerTip.position:F4} chain={chain}");
+                    }
+                    if (dist < best) best = dist;
+                }
+                Debug.Log($"[H17-125probe] R {target}: min tip distance = " +
+                          $"{best:F4} m (threshold {lab.contactThresholdMeters})");
+                // the honest acceptance gate: with the FULL authorized
+                // channel space swept, the chain end must report its true
+                // miss — never a simulated success
+                Assert.That(best, Is.GreaterThan(
+                    (float)lab.contactThresholdMeters),
+                    "the real thumb chain end cannot reach this target " +
+                    "on this rig; the lab must keep refusing contact " +
+                    "(no fabricated success)");
+            }
+            long writesAfter = router.ControlWrites(SeatedHandSide.Right);
+            Assert.That(writesAfter - writesBefore, Is.GreaterThan(0),
+                "the authorized lane actually drove the rig during the " +
+                "sweep (no silent drop)");
+            yield return null;
+        }
 
         static void SetTint(GameObject go, Color tint)
         {

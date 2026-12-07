@@ -1,22 +1,59 @@
 <?xml version="1.0" encoding="utf-8"?>
-<test-run id="2" testcasecount="9" result="Passed" total="9" passed="9" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-07 12:33:28Z" end-time="2026-12-07 12:33:30Z" duration="1.5694394">
-  <test-suite type="TestSuite" id="1000" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="150" result="Passed" start-time="2026-12-07 12:33:28Z" end-time="2026-12-07 12:33:30Z" duration="1.569439" total="9" passed="9" failed="0" inconclusive="0" skipped="0" asserts="0">
+<test-run id="2" testcasecount="10" result="Passed" total="10" passed="10" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-07 16:49:37Z" end-time="2026-12-07 16:49:41Z" duration="3.6639718">
+  <test-suite type="TestSuite" id="1000" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="151" result="Passed" start-time="2026-12-07 16:49:37Z" end-time="2026-12-07 16:49:41Z" duration="3.663972" total="10" passed="10" failed="0" inconclusive="0" skipped="0" asserts="0">
     <properties />
-    <test-suite type="Assembly" id="1187" name="Neuralife.VirtualHand.PlayTests.dll" fullname="C:/Users/sanitized/Desktop/Neuralife-worktrees/VH72-dev-20261207/glm-h17-125/Library/ScriptAssemblies/Neuralife.VirtualHand.PlayTests.dll" runstate="Runnable" testcasecount="150" result="Passed" start-time="2026-12-07 12:33:28Z" end-time="2026-12-07 12:33:30Z" duration="1.561270" total="9" passed="9" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <test-suite type="Assembly" id="1188" name="Neuralife.VirtualHand.PlayTests.dll" fullname="sanitized-worktree/Library/ScriptAssemblies/Neuralife.VirtualHand.PlayTests.dll" runstate="Runnable" testcasecount="151" result="Passed" start-time="2026-12-07 16:49:37Z" end-time="2026-12-07 16:49:41Z" duration="3.655320" total="10" passed="10" failed="0" inconclusive="0" skipped="0" asserts="0">
       <properties>
-        <property name="_PID" value="73232" />
+        <property name="_PID" value="42620" />
         <property name="_APPDOMAIN" value="Unity Child Domain" />
         <property name="platform" value="PlayMode" />
       </properties>
-      <test-suite type="TestSuite" id="1188" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="146" result="Passed" start-time="2026-12-07 12:33:28Z" end-time="2026-12-07 12:33:30Z" duration="1.559699" total="9" passed="9" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <test-suite type="TestSuite" id="1189" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="147" result="Passed" start-time="2026-12-07 16:49:37Z" end-time="2026-12-07 16:49:41Z" duration="3.653750" total="10" passed="10" failed="0" inconclusive="0" skipped="0" asserts="0">
         <properties />
-        <test-suite type="TestSuite" id="1189" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="146" result="Passed" start-time="2026-12-07 12:33:28Z" end-time="2026-12-07 12:33:30Z" duration="1.558505" total="9" passed="9" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <test-suite type="TestSuite" id="1190" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="147" result="Passed" start-time="2026-12-07 16:49:37Z" end-time="2026-12-07 16:49:41Z" duration="3.652468" total="10" passed="10" failed="0" inconclusive="0" skipped="0" asserts="0">
           <properties />
-          <test-suite type="TestSuite" id="1191" name="Tests" fullname="Neuralife.VirtualHand.Tests" runstate="Runnable" testcasecount="24" result="Passed" start-time="2026-12-07 12:33:28Z" end-time="2026-12-07 12:33:30Z" duration="1.557157" total="9" passed="9" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <test-suite type="TestSuite" id="1192" name="Tests" fullname="Neuralife.VirtualHand.Tests" runstate="Runnable" testcasecount="25" result="Passed" start-time="2026-12-07 16:49:37Z" end-time="2026-12-07 16:49:41Z" duration="3.651127" total="10" passed="10" failed="0" inconclusive="0" skipped="0" asserts="0">
             <properties />
-            <test-suite type="TestFixture" id="1055" name="ThumbOppositionContactLabTests" fullname="Neuralife.VirtualHand.Tests.ThumbOppositionContactLabTests" classname="Neuralife.VirtualHand.Tests.ThumbOppositionContactLabTests" runstate="Runnable" testcasecount="9" result="Passed" start-time="2026-12-07 12:33:28Z" end-time="2026-12-07 12:33:30Z" duration="1.555949" total="9" passed="9" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <test-suite type="TestFixture" id="1055" name="ThumbOppositionContactLabTests" fullname="Neuralife.VirtualHand.Tests.ThumbOppositionContactLabTests" classname="Neuralife.VirtualHand.Tests.ThumbOppositionContactLabTests" runstate="Runnable" testcasecount="10" result="Passed" start-time="2026-12-07 16:49:37Z" end-time="2026-12-07 16:49:41Z" duration="3.649910" total="10" passed="10" failed="0" inconclusive="0" skipped="0" asserts="0">
               <properties />
-              <test-case id="1064" name="CaptureScenePng" fullname="Neuralife.VirtualHand.Tests.ThumbOppositionContactLabTests.CaptureScenePng" methodname="CaptureScenePng" classname="Neuralife.VirtualHand.Tests.ThumbOppositionContactLabTests" runstate="Runnable" seed="1059663045" result="Passed" start-time="2026-12-07 12:33:28Z" end-time="2026-12-07 12:33:29Z" duration="0.372233" asserts="0">
+              <test-case id="1065" name="AuthorizedDrive_TargetsReportMinDistances_Truthfully" fullname="Neuralife.VirtualHand.Tests.ThumbOppositionContactLabTests.AuthorizedDrive_TargetsReportMinDistances_Truthfully" methodname="AuthorizedDrive_TargetsReportMinDistances_Truthfully" classname="Neuralife.VirtualHand.Tests.ThumbOppositionContactLabTests" runstate="Runnable" seed="357470114" result="Passed" start-time="2026-12-07 16:49:37Z" end-time="2026-12-07 16:49:38Z" duration="0.506933" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L(Clone).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R(Clone).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[H17-125probe] rev=1 c0..3=0.016,0,0.016,0.484 thumbBaseLoc=(43.30, 329.70, 312.47) thumb_01.R_08=(0.020, 0.081, 0.064) thumb_02.R_09=(0.011, 0.100, 0.086) thumb_03.R_010=(0.014, 0.119, 0.103)  finger=(-0.0178, 0.2183, 0.0689) chain=thumb_03.R_010 | thumb_02.R_09 | thumb_01.R_08 | thumb_base.R_03 | hand.R_02 | pulse.R_01 | _rootJoint | Object_11 | Armature | RootNode | Object_2 | f02ee8bcd0644bfa96313f17aa2cca59.fbx | Sketchfab_model | Hand_R | H17-125ProbeRoot | 
+[H17-125probe] rev=16 c0..3=0.9971358,0.6691337,0.9971358,0.689629 thumbBaseLoc=(42.46, 355.99, 337.99) thumb_01.R_08=(0.015, 0.093, 0.058) thumb_02.R_09=(0.023, 0.116, 0.078) thumb_03.R_010=(0.036, 0.137, 0.073)  finger=(-0.0171, 0.2194, 0.0540) chain=thumb_03.R_010 | thumb_02.R_09 | thumb_01.R_08 | thumb_base.R_03 | hand.R_02 | pulse.R_01 | _rootJoint | Object_11 | Armature | RootNode | Object_2 | f02ee8bcd0644bfa96313f17aa2cca59.fbx | Sketchfab_model | Hand_R | H17-125ProbeRoot | 
+[H17-125probe] rev=31 c0..3=1,0.6619689,1,0.6141318 thumbBaseLoc=(41.96, 343.02, 316.37) thumb_01.R_08=(0.027, 0.085, 0.058) thumb_02.R_09=(0.042, 0.104, 0.078) thumb_03.R_010=(0.060, 0.122, 0.073)  finger=(0.0505, 0.1964, 0.0505) chain=thumb_03.R_010 | thumb_02.R_09 | thumb_01.R_08 | thumb_base.R_03 | hand.R_02 | pulse.R_01 | _rootJoint | Object_11 | Armature | RootNode | Object_2 | f02ee8bcd0644bfa96313f17aa2cca59.fbx | Sketchfab_model | Hand_R | H17-125ProbeRoot | 
+[H17-125probe] rev=46 c0..3=1,0.4962443,1,0.6 thumbBaseLoc=(42.27, 340.83, 314.32) thumb_01.R_08=(0.027, 0.084, 0.059) thumb_02.R_09=(0.037, 0.103, 0.081) thumb_03.R_010=(0.055, 0.121, 0.083)  finger=(0.0705, 0.1447, 0.0485) chain=thumb_03.R_010 | thumb_02.R_09 | thumb_01.R_08 | thumb_base.R_03 | hand.R_02 | pulse.R_01 | _rootJoint | Object_11 | Armature | RootNode | Object_2 | f02ee8bcd0644bfa96313f17aa2cca59.fbx | Sketchfab_model | Hand_R | H17-125ProbeRoot | 
+[H17-125probe] rev=61 c0..3=1,0.519474,1,0.8556063 thumbBaseLoc=(37.58, 350.92, 322.78) thumb_01.R_08=(0.026, 0.092, 0.053) thumb_02.R_09=(0.036, 0.114, 0.073) thumb_03.R_010=(0.053, 0.133, 0.071)  finger=(0.0552, 0.1912, 0.0502) chain=thumb_03.R_010 | thumb_02.R_09 | thumb_01.R_08 | thumb_base.R_03 | hand.R_02 | pulse.R_01 | _rootJoint | Object_11 | Armature | RootNode | Object_2 | f02ee8bcd0644bfa96313f17aa2cca59.fbx | Sketchfab_model | Hand_R | H17-125ProbeRoot | 
+[H17-125probe] rev=76 c0..3=1,0.4975785,1,0.9671602 thumbBaseLoc=(30.21, 7.60, 354.73) thumb_01.R_08=(0.003, 0.104, 0.050) thumb_02.R_09=(0.000, 0.130, 0.067) thumb_03.R_010=(0.006, 0.155, 0.065)  finger=(0.0071, 0.2187, 0.0528) chain=thumb_03.R_010 | thumb_02.R_09 | thumb_01.R_08 | thumb_base.R_03 | hand.R_02 | pulse.R_01 | _rootJoint | Object_11 | Armature | RootNode | Object_2 | f02ee8bcd0644bfa96313f17aa2cca59.fbx | Sketchfab_model | Hand_R | H17-125ProbeRoot | 
+[H17-125probe] rev=91 c0..3=1,0.521089,1,0.9347144 thumbBaseLoc=(35.99, 354.53, 327.01) thumb_01.R_08=(0.025, 0.095, 0.052) thumb_02.R_09=(0.033, 0.118, 0.071) thumb_03.R_010=(0.048, 0.138, 0.068)  finger=(0.0520, 0.1949, 0.0504) chain=thumb_03.R_010 | thumb_02.R_09 | thumb_01.R_08 | thumb_base.R_03 | hand.R_02 | pulse.R_01 | _rootJoint | Object_11 | Armature | RootNode | Object_2 | f02ee8bcd0644bfa96313f17aa2cca59.fbx | Sketchfab_model | Hand_R | H17-125ProbeRoot | 
+[H17-125probe] rev=106 c0..3=1,0.4963673,1,0.7599998 thumbBaseLoc=(42.20, 343.71, 319.00) thumb_01.R_08=(0.025, 0.086, 0.058) thumb_02.R_09=(0.034, 0.106, 0.081) thumb_03.R_010=(0.050, 0.125, 0.083)  finger=(0.0703, 0.1432, 0.0485) chain=thumb_03.R_010 | thumb_02.R_09 | thumb_01.R_08 | thumb_base.R_03 | hand.R_02 | pulse.R_01 | _rootJoint | Object_11 | Armature | RootNode | Object_2 | f02ee8bcd0644bfa96313f17aa2cca59.fbx | Sketchfab_model | Hand_R | H17-125ProbeRoot | 
+[H17-125probe] rev=121 c0..3=1,0.5177585,1,0.616 thumbBaseLoc=(41.43, 348.52, 325.95) thumb_01.R_08=(0.022, 0.090, 0.058) thumb_02.R_09=(0.029, 0.111, 0.079) thumb_03.R_010=(0.044, 0.131, 0.080)  finger=(-0.0072, 0.2199, 0.0535) chain=thumb_03.R_010 | thumb_02.R_09 | thumb_01.R_08 | thumb_base.R_03 | hand.R_02 | pulse.R_01 | _rootJoint | Object_11 | Armature | RootNode | Object_2 | f02ee8bcd0644bfa96313f17aa2cca59.fbx | Sketchfab_model | Hand_R | H17-125ProbeRoot | 
+[H17-125probe] rev=136 c0..3=1,0.4959878,1,0.6320525 thumbBaseLoc=(40.52, 344.65, 317.30) thumb_01.R_08=(0.027, 0.087, 0.057) thumb_02.R_09=(0.037, 0.107, 0.078) thumb_03.R_010=(0.055, 0.125, 0.079)  finger=(0.0489, 0.1980, 0.0506) chain=thumb_03.R_010 | thumb_02.R_09 | thumb_01.R_08 | thumb_base.R_03 | hand.R_02 | pulse.R_01 | _rootJoint | Object_11 | Armature | RootNode | Object_2 | f02ee8bcd0644bfa96313f17aa2cca59.fbx | Sketchfab_model | Hand_R | H17-125ProbeRoot | 
+[H17-125probe] rev=151 c0..3=1,0.5177786,1,0.8556063 thumbBaseLoc=(40.91, 344.47, 317.60) thumb_01.R_08=(0.027, 0.087, 0.057) thumb_02.R_09=(0.037, 0.107, 0.079) thumb_03.R_010=(0.055, 0.125, 0.079)  finger=(0.0705, 0.1554, 0.0487) chain=thumb_03.R_010 | thumb_02.R_09 | thumb_01.R_08 | thumb_base.R_03 | hand.R_02 | pulse.R_01 | _rootJoint | Object_11 | Armature | RootNode | Object_2 | f02ee8bcd0644bfa96313f17aa2cca59.fbx | Sketchfab_model | Hand_R | H17-125ProbeRoot | 
+[H17-125probe] R Index: min tip distance = 0.0433 m (threshold 0.02)
+[H17-125probe] R Middle: min tip distance = 0.0655 m (threshold 0.02)
+[H17-125probe] R Ring: min tip distance = 0.0828 m (threshold 0.02)
+[H17-125probe] R Pinky: min tip distance = 0.0957 m (threshold 0.02)
+]]></output>
+              </test-case>
+              <test-case id="1064" name="CaptureScenePng" fullname="Neuralife.VirtualHand.Tests.ThumbOppositionContactLabTests.CaptureScenePng" methodname="CaptureScenePng" classname="Neuralife.VirtualHand.Tests.ThumbOppositionContactLabTests" runstate="Runnable" seed="1413545411" result="Passed" start-time="2026-12-07 16:49:38Z" end-time="2026-12-07 16:49:40Z" duration="1.855433" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on Hand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on Hand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[H17-125] capture drive distance=0.0772
+[H17-125] scene-update contact=False refusal= side=Right target=Index enabled=True
+]]></output>
+              </test-case>
+              <test-case id="1058" name="CurlWithoutProximity_NeverCountsContact" fullname="Neuralife.VirtualHand.Tests.ThumbOppositionContactLabTests.CurlWithoutProximity_NeverCountsContact" methodname="CurlWithoutProximity_NeverCountsContact" classname="Neuralife.VirtualHand.Tests.ThumbOppositionContactLabTests" runstate="Runnable" seed="341696945" result="Passed" start-time="2026-12-07 16:49:40Z" end-time="2026-12-07 16:49:40Z" duration="0.188244" asserts="0">
                 <properties>
                   <property name="_JOINTYPE" value="UnityCombinatorial" />
                 </properties>
@@ -26,7 +63,7 @@
 [HandRigDriver] native profile active (69 bones, 21 control bindings).
 ]]></output>
               </test-case>
-              <test-case id="1058" name="CurlWithoutProximity_NeverCountsContact" fullname="Neuralife.VirtualHand.Tests.ThumbOppositionContactLabTests.CurlWithoutProximity_NeverCountsContact" methodname="CurlWithoutProximity_NeverCountsContact" classname="Neuralife.VirtualHand.Tests.ThumbOppositionContactLabTests" runstate="Runnable" seed="1769329471" result="Passed" start-time="2026-12-07 12:33:29Z" end-time="2026-12-07 12:33:29Z" duration="0.147471" asserts="0">
+              <test-case id="1061" name="InvalidTargets_Thresholds_AndCrossHandDwell_AreRefused" fullname="Neuralife.VirtualHand.Tests.ThumbOppositionContactLabTests.InvalidTargets_Thresholds_AndCrossHandDwell_AreRefused" methodname="InvalidTargets_Thresholds_AndCrossHandDwell_AreRefused" classname="Neuralife.VirtualHand.Tests.ThumbOppositionContactLabTests" runstate="Runnable" seed="2012137774" result="Passed" start-time="2026-12-07 16:49:40Z" end-time="2026-12-07 16:49:40Z" duration="0.173954" asserts="0">
                 <properties>
                   <property name="_JOINTYPE" value="UnityCombinatorial" />
                 </properties>
@@ -36,7 +73,7 @@
 [HandRigDriver] native profile active (69 bones, 21 control bindings).
 ]]></output>
               </test-case>
-              <test-case id="1061" name="InvalidTargets_Thresholds_AndCrossHandDwell_AreRefused" fullname="Neuralife.VirtualHand.Tests.ThumbOppositionContactLabTests.InvalidTargets_Thresholds_AndCrossHandDwell_AreRefused" methodname="InvalidTargets_Thresholds_AndCrossHandDwell_AreRefused" classname="Neuralife.VirtualHand.Tests.ThumbOppositionContactLabTests" runstate="Runnable" seed="1158250530" result="Passed" start-time="2026-12-07 12:33:29Z" end-time="2026-12-07 12:33:29Z" duration="0.161452" asserts="0">
+              <test-case id="1060" name="MissingHandRoot_RefusesConservatively" fullname="Neuralife.VirtualHand.Tests.ThumbOppositionContactLabTests.MissingHandRoot_RefusesConservatively" methodname="MissingHandRoot_RefusesConservatively" classname="Neuralife.VirtualHand.Tests.ThumbOppositionContactLabTests" runstate="Runnable" seed="100469569" result="Passed" start-time="2026-12-07 16:49:40Z" end-time="2026-12-07 16:49:40Z" duration="0.153506" asserts="0">
                 <properties>
                   <property name="_JOINTYPE" value="UnityCombinatorial" />
                 </properties>
@@ -46,7 +83,19 @@
 [HandRigDriver] native profile active (69 bones, 21 control bindings).
 ]]></output>
               </test-case>
-              <test-case id="1060" name="MissingHandRoot_RefusesConservatively" fullname="Neuralife.VirtualHand.Tests.ThumbOppositionContactLabTests.MissingHandRoot_RefusesConservatively" methodname="MissingHandRoot_RefusesConservatively" classname="Neuralife.VirtualHand.Tests.ThumbOppositionContactLabTests" runstate="Runnable" seed="448407996" result="Passed" start-time="2026-12-07 12:33:29Z" end-time="2026-12-07 12:33:29Z" duration="0.140336" asserts="0">
+              <test-case id="1062" name="NonFiniteDwell_And_NonFiniteTipPositions_AreRefused" fullname="Neuralife.VirtualHand.Tests.ThumbOppositionContactLabTests.NonFiniteDwell_And_NonFiniteTipPositions_AreRefused" methodname="NonFiniteDwell_And_NonFiniteTipPositions_AreRefused" classname="Neuralife.VirtualHand.Tests.ThumbOppositionContactLabTests" runstate="Runnable" seed="1728370078" result="Passed" start-time="2026-12-07 16:49:40Z" end-time="2026-12-07 16:49:40Z" duration="0.195193" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on Hand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on Hand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+transform.position assign attempt for 'probe-nan-marker' is not valid. Input position is { NaN, 0.000000, 0.000000 }.
+transform.position assign attempt for 'probe-nan-marker' is not valid. Input position is { Infinity, 0.000000, 0.000000 }.
+]]></output>
+              </test-case>
+              <test-case id="1063" name="SavedScene_BothSides_TargetSwitch_AndRefusals_ThroughEvaluator" fullname="Neuralife.VirtualHand.Tests.ThumbOppositionContactLabTests.SavedScene_BothSides_TargetSwitch_AndRefusals_ThroughEvaluator" methodname="SavedScene_BothSides_TargetSwitch_AndRefusals_ThroughEvaluator" classname="Neuralife.VirtualHand.Tests.ThumbOppositionContactLabTests" runstate="Runnable" seed="968396255" result="Passed" start-time="2026-12-07 16:49:40Z" end-time="2026-12-07 16:49:41Z" duration="0.181344" asserts="0">
                 <properties>
                   <property name="_JOINTYPE" value="UnityCombinatorial" />
                 </properties>
@@ -56,32 +105,10 @@
 [HandRigDriver] native profile active (69 bones, 21 control bindings).
 ]]></output>
               </test-case>
-              <test-case id="1062" name="NonFiniteDwell_And_NonFiniteTipPositions_AreRefused" fullname="Neuralife.VirtualHand.Tests.ThumbOppositionContactLabTests.NonFiniteDwell_And_NonFiniteTipPositions_AreRefused" methodname="NonFiniteDwell_And_NonFiniteTipPositions_AreRefused" classname="Neuralife.VirtualHand.Tests.ThumbOppositionContactLabTests" runstate="Runnable" seed="45548" result="Passed" start-time="2026-12-07 12:33:29Z" end-time="2026-12-07 12:33:29Z" duration="0.178047" asserts="0">
-                <properties>
-                  <property name="_JOINTYPE" value="UnityCombinatorial" />
-                </properties>
-                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on Hand_L.
-[HandRigDriver] native profile active (69 bones, 21 control bindings).
-[HandRigDriver] HandProportions applied to 20 bones on Hand_R.
-[HandRigDriver] native profile active (69 bones, 21 control bindings).
-transform.position assign attempt for 'thumb_tip.R_048' is not valid. Input position is { NaN, 0.000000, 0.000000 }.
-transform.position assign attempt for 'thumb_tip.R_048' is not valid. Input position is { Infinity, 0.000000, 0.000000 }.
-]]></output>
-              </test-case>
-              <test-case id="1063" name="SavedScene_BothSides_TargetSwitch_AndRefusals_ThroughEvaluator" fullname="Neuralife.VirtualHand.Tests.ThumbOppositionContactLabTests.SavedScene_BothSides_TargetSwitch_AndRefusals_ThroughEvaluator" methodname="SavedScene_BothSides_TargetSwitch_AndRefusals_ThroughEvaluator" classname="Neuralife.VirtualHand.Tests.ThumbOppositionContactLabTests" runstate="Runnable" seed="1209921091" result="Passed" start-time="2026-12-07 12:33:29Z" end-time="2026-12-07 12:33:29Z" duration="0.174905" asserts="0">
-                <properties>
-                  <property name="_JOINTYPE" value="UnityCombinatorial" />
-                </properties>
-                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on Hand_R.
-[HandRigDriver] native profile active (69 bones, 21 control bindings).
-[HandRigDriver] HandProportions applied to 20 bones on Hand_L.
-[HandRigDriver] native profile active (69 bones, 21 control bindings).
-]]></output>
-              </test-case>
-              <test-case id="1056" name="SavedScene_Exists_WithBothHands" fullname="Neuralife.VirtualHand.Tests.ThumbOppositionContactLabTests.SavedScene_Exists_WithBothHands" methodname="SavedScene_Exists_WithBothHands" classname="Neuralife.VirtualHand.Tests.ThumbOppositionContactLabTests" runstate="Runnable" seed="2044250182" result="Passed" start-time="2026-12-07 12:33:29Z" end-time="2026-12-07 12:33:29Z" duration="0.002281" asserts="0">
+              <test-case id="1056" name="SavedScene_Exists_WithBothHands" fullname="Neuralife.VirtualHand.Tests.ThumbOppositionContactLabTests.SavedScene_Exists_WithBothHands" methodname="SavedScene_Exists_WithBothHands" classname="Neuralife.VirtualHand.Tests.ThumbOppositionContactLabTests" runstate="Runnable" seed="660014528" result="Passed" start-time="2026-12-07 16:49:41Z" end-time="2026-12-07 16:49:41Z" duration="0.002769" asserts="0">
                 <properties />
               </test-case>
-              <test-case id="1057" name="SavedScene_ResolvesAllTips_BothSides_NoCrossSwap" fullname="Neuralife.VirtualHand.Tests.ThumbOppositionContactLabTests.SavedScene_ResolvesAllTips_BothSides_NoCrossSwap" methodname="SavedScene_ResolvesAllTips_BothSides_NoCrossSwap" classname="Neuralife.VirtualHand.Tests.ThumbOppositionContactLabTests" runstate="Runnable" seed="1093848611" result="Passed" start-time="2026-12-07 12:33:29Z" end-time="2026-12-07 12:33:29Z" duration="0.011360" asserts="0">
+              <test-case id="1057" name="SavedScene_ResolvesAllTips_BothSides_NoCrossSwap" fullname="Neuralife.VirtualHand.Tests.ThumbOppositionContactLabTests.SavedScene_ResolvesAllTips_BothSides_NoCrossSwap" methodname="SavedScene_ResolvesAllTips_BothSides_NoCrossSwap" classname="Neuralife.VirtualHand.Tests.ThumbOppositionContactLabTests" runstate="Runnable" seed="405498219" result="Passed" start-time="2026-12-07 16:49:41Z" end-time="2026-12-07 16:49:41Z" duration="0.011905" asserts="0">
                 <properties>
                   <property name="_JOINTYPE" value="UnityCombinatorial" />
                 </properties>
@@ -91,13 +118,13 @@ transform.position assign attempt for 'thumb_tip.R_048' is not valid. Input posi
 [HandRigDriver] native profile active (69 bones, 21 control bindings).
 ]]></output>
               </test-case>
-              <test-case id="1059" name="SpatialProximity_WithDwell_MakesContact" fullname="Neuralife.VirtualHand.Tests.ThumbOppositionContactLabTests.SpatialProximity_WithDwell_MakesContact" methodname="SpatialProximity_WithDwell_MakesContact" classname="Neuralife.VirtualHand.Tests.ThumbOppositionContactLabTests" runstate="Runnable" seed="464658854" result="Passed" start-time="2026-12-07 12:33:29Z" end-time="2026-12-07 12:33:30Z" duration="0.360014" asserts="0">
+              <test-case id="1059" name="SpatialProximity_WithDwell_MakesContact" fullname="Neuralife.VirtualHand.Tests.ThumbOppositionContactLabTests.SpatialProximity_WithDwell_MakesContact" methodname="SpatialProximity_WithDwell_MakesContact" classname="Neuralife.VirtualHand.Tests.ThumbOppositionContactLabTests" runstate="Runnable" seed="919853130" result="Passed" start-time="2026-12-07 16:49:41Z" end-time="2026-12-07 16:49:41Z" duration="0.372485" asserts="0">
                 <properties>
                   <property name="_JOINTYPE" value="UnityCombinatorial" />
                 </properties>
-                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on Hand_L.
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on Hand_R.
 [HandRigDriver] native profile active (69 bones, 21 control bindings).
-[HandRigDriver] HandProportions applied to 20 bones on Hand_R.
+[HandRigDriver] HandProportions applied to 20 bones on Hand_L.
 [HandRigDriver] native profile active (69 bones, 21 control bindings).
 ]]></output>
               </test-case>

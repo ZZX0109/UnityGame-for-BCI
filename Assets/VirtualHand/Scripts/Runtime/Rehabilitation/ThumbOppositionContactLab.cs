@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 using Neuralife.VirtualHand.Diagnostics;
 
@@ -128,12 +129,24 @@ namespace Neuralife.VirtualHand.Rehabilitation
             if (_statusLabel == null)
                 _statusLabel = GetComponentInChildren<TextMesh>(true);
             if (_statusLabel == null) return;
+            // r6 (review hour2345): the LIVE tip distance is part of the
+            // honest read-out — the operator sees how far the thumb is
+            // from the target, not only the boolean verdict.
+            string distanceText = "n/a";
+            if (TryResolveTips(SceneSide, SceneTarget,
+                out var th, out var fi))
+            {
+                float d = Vector3.Distance(th.position, fi.position);
+                distanceText = d.ToString("F3") + " m";
+            }
             _statusLabel.text = "side=" + SceneSide +
                 " target=" + SceneTarget +
+                " dist=" + distanceText +
                 " contact=" + (ContactMade ? "MADE" : "none") +
                 "\n" + (string.IsNullOrEmpty(LastRefusal)
                     ? "within threshold, dwelling"
-                    : LastRefusal);
+                    : LastRefusal) +
+                "\nMANUAL software geometry; not force, not patient activity";
         }
 
         TextMesh _statusLabel;
@@ -149,6 +162,22 @@ namespace Neuralife.VirtualHand.Rehabilitation
         /// list is used for both sides; the SIDE distinction comes from
         /// which hand root is searched, never from the name suffix.
         /// </summary>
+        // r6 test seam (InternalsVisibleTo PlayTests): marker-injected
+        // tip sources for the isolated evaluator-semantics tests. The
+        // production scene path never sets these.
+        Dictionary<(HandSide, FingerTarget), (Transform thumb, Transform finger)> _probeTips;
+
+        internal void SetProbeTips(HandSide side, FingerTarget target,
+            Transform thumb, Transform finger)
+        {
+            _probeTips ??=
+                new Dictionary<(HandSide, FingerTarget),
+                    (Transform thumb, Transform finger)>();
+            _probeTips[(side, target)] = (thumb, finger);
+        }
+
+        internal void ClearProbeTips() => _probeTips = null;
+
         public bool TryResolveTips(HandSide side, FingerTarget target,
             out Transform thumbTip, out Transform fingerTip)
         {
@@ -158,6 +187,19 @@ namespace Neuralife.VirtualHand.Rehabilitation
             {
                 LastRefusal = "invalid-target " + (int)target;
                 return false;
+            }
+            // r6 test seam (InternalsVisibleTo PlayTests): an injected
+            // pair of marker transforms REPLACES the rig lookup — the
+            // dwell/proximity semantics tests prove evaluator semantics
+            // on markers they own, without teleporting rig transforms.
+            if (_probeTips != null &&
+                _probeTips.TryGetValue((side, target),
+                    out var injected))
+            {
+                thumbTip = injected.thumb;
+                fingerTip = injected.finger;
+                LastRefusal = string.Empty;
+                return true;
             }
             var root = side == HandSide.Left ? leftHand : rightHand;
             if (root == null)
@@ -181,16 +223,55 @@ namespace Neuralife.VirtualHand.Rehabilitation
 
         static Transform FindTip(GameObject root, string stem)
         {
-            // exact "stem_tip.R_*" prefix match, any instance suffix
+            // r6 (review hour2345): resolve the MOVING CHAIN END, not a
+            // name containing "_tip". On the Elena rig the node called
+            // "thumb_tip.R_*" hangs DIRECTLY under _rootJoint (a skinned-
+            // mesh node that never moves with the thumb chain), while the
+            // posed chain ends at "thumb_03.R_*" / "<stem>_03.R_*" — the
+            // same _01/_02/_03 convention HandRigDriver's native flexion
+            // map animates. Preferring "_tip" names made every distance
+            // read-out frozen regardless of the authorized pose.
+            // "stem_03.R_*" (or "<stem>_tip" when a rig DOES pose it under
+            // the chain) match, any instance suffix; "_end" frames excluded.
             Transform best = null;
             foreach (var t in root.GetComponentsInChildren<Transform>(true))
             {
                 var n = t.name;
-                if (!n.ToLowerInvariant().Contains(stem + "_tip")) continue;
                 if (n.Contains("_end")) continue; // authoring end-frame
+                bool chainEnd =
+                    MatchesChainEnd(n, stem + "_03") ||
+                    (stem == "thumb"
+                        ? MatchesChainEnd(n, "thumb_03")
+                        : MatchesChainEnd(n, stem + "_03"));
+                if (!chainEnd) continue;
+                if (best == null || n.Length < best.name.Length) best = t;
+            }
+            if (best != null) return best;
+            // legacy fallback: a posed "<stem>_tip" UNDER its stem chain
+            foreach (var t in root.GetComponentsInChildren<Transform>(true))
+            {
+                var n = t.name;
+                if (!n.ToLowerInvariant().Contains(stem + "_tip")) continue;
+                if (n.Contains("_end") || n.Contains("_03")) continue;
+                if (n.Contains(stem + "_01") || n.Contains(stem + "_02"))
+                    continue;
                 if (best == null || n.Length < best.name.Length) best = t;
             }
             return best;
+        }
+
+        static bool MatchesChainEnd(string name, string stem03)
+        {
+            // case-insensitive prefix+digits match ("thumb_03.R_010",
+            // "index_03.R_019", ...), excluding "_end" frames
+            var lower = name.ToLowerInvariant();
+            var prefix = stem03.ToLowerInvariant() + ".";
+            if (!lower.StartsWith(prefix)) return false;
+            for (int i = prefix.Length; i < name.Length; i++)
+                if (!char.IsDigit(name[i]) && name[i] != '_' &&
+                    !char.IsLetter(name[i]))
+                    return false;
+            return true;
         }
 
         /// <summary>
