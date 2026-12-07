@@ -1,5 +1,6 @@
 #if UNITY_EDITOR
 using System.Collections;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
@@ -107,6 +108,11 @@ namespace Neuralife.VirtualHand.PlayTests
             Assert.That(driver.SoftwareReplayContactAuthorized, Is.True,
                 driver.SoftwareReplayContactRefusal);
 
+            GameObject eventCaptureObject = new GameObject("R24_HostEventCapture");
+            CODEXH12005HostEventCapture eventCapture =
+                eventCaptureObject.AddComponent<CODEXH12005HostEventCapture>();
+            eventCapture.router = router;
+
             KeyboardTargetDescriptor q = router.keyboardTargetDescriptors.Single(x => x.Label == "Q");
             GraspGeometryTarget target = router.targets.Single(x => x != null &&
                 x.objectId == q.ObjectId);
@@ -192,7 +198,7 @@ namespace Neuralife.VirtualHand.PlayTests
 
             for (int i = 0; i < 2; i++) yield return null;
             string screenshotPath = SaveCameraEvidence(driver.externalCamera,
-                "r21-keyboard-spatial-contact.png");
+                "r24-arbitrary-release-contact.png");
             TestContext.Progress.WriteLine("RuntimeScreenshot=" + screenshotPath +
                 "; graphics=" + SystemInfo.graphicsDeviceType);
 
@@ -203,14 +209,29 @@ namespace Neuralife.VirtualHand.PlayTests
                     sampler, FingerContactFinger.Middle, nextPoint);
             }
             for (int i = 0; i < 8; i++) yield return null;
+            string terminalHistory = string.Join(";", eventCapture.Events
+                .Where(x => x.Hand == FingerContactHand.Right &&
+                    x.Finger == FingerContactFinger.Middle &&
+                    x.ObjectId == q.ObjectId &&
+                    (x.Type == FingerContactEventType.Up ||
+                     x.Type == FingerContactEventType.Cancel))
+                .Select(x => x.Type + ":" + x.CancelReason + "@" + x.Time.ToString("R")));
             Assert.That(router.keyboard.ActiveEpisodeCount, Is.Zero);
+            Assert.That(eventCapture.Events.Any(x =>
+                x.Hand == FingerContactHand.Right &&
+                x.Finger == FingerContactFinger.Middle &&
+                x.ObjectId == q.ObjectId &&
+                x.Type == FingerContactEventType.Up), Is.True,
+                "the public Host must emit a clean Up for the same arbitrary finger and target; terminals=" +
+                terminalHistory);
             Assert.That(router.keyboard.Trace.Any(x => x.Kind == "Up"), Is.True,
                 "release did not produce Up; active=" + router.keyboard.ActiveEpisodeCount +
                 ",hostEvents=" + router.DrainedEventCount + ",activeActors=" +
                 router.ActiveObjectByActor.Count + ",trace=" + string.Join(";",
-                    router.keyboard.Trace.Select(x => x.Kind + "/" + x.RefusalReason + "/" + x.Target)));
+                    router.keyboard.Trace.Select(x => x.Kind + "/" + x.RefusalReason + "/" + x.Target)) +
+                ",terminals=" + terminalHistory);
             driver.EndTrial();
-            SaveSessionEvidence(driver, "r21-keyboard-spatial-input.json");
+            SaveSessionEvidence(driver, "r24-arbitrary-release-input.json");
         }
 
         [UnityTest]
@@ -1248,6 +1269,20 @@ namespace Neuralife.VirtualHand.PlayTests
                 renderTarget.Release();
                 Object.Destroy(renderTarget);
             }
+        }
+    }
+
+    [DefaultExecutionOrder(30)]
+    public sealed class CODEXH12005HostEventCapture : MonoBehaviour
+    {
+        public HostContactBatchRouter router;
+        public List<FingerContactEvent> Events { get; } = new List<FingerContactEvent>();
+
+        private void LateUpdate()
+        {
+            if (router == null) return;
+            IReadOnlyList<FingerContactEvent> frame = router.LastDrainedEvents;
+            for (int i = 0; i < frame.Count; i++) Events.Add(frame[i]);
         }
     }
 }

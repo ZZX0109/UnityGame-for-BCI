@@ -23,6 +23,7 @@
 | 能力 | 定向用例 | 结果 |
 |---|---|---|
 | 单一 Host 链、模式显隐、视角切换 | `IntegratedSceneHasOneSharedHostChainAndSupportsLabModesAndViews` | 键盘/钢琴/自由练习渲染器状态、键盘说明归属及两种相机通过；最新回执 `r24-mode-visual-caption-playmode.xml` |
+| 任意空间指尖按压与释放 | `UserControlledArbitraryFingerTypesSpatialTargetAndReleases` | 右中指空间触碰 Q；直接捕获并断言公共 Host 发出对应 `Up`，事件序列 `Down → Held… → Up`，最终文本 `q`、活动 episode 0；`r24-arbitrary-release-diagnostic-playmode.xml` |
 | 双手空间键盘及试次文本快照 | `TwoHandsTypeDifferentLettersWithConcurrentSpatialContacts` | 左食指 A + 右中指 L；中途修改可编辑字段不改变导出参考 `al`；最终文本 `al`、CER 0、最大并发 episode 2；`r24-final-keyboard-playmode.xml` |
 | 十指身份 | `AllTenFingerIdentitiesCanTypeTheSameSpatialKey` | 十种手指身份分别触及 Q，共 10 次接受按下；导出 `qqqqqqqqqq`；`r24-final-ten-finger-playmode.xml` |
 | 键盘拒绝边界 | `KeyboardRejectsMalformedAndRepeatedHostEventsWithoutPoisoningRecovery` | 非法事件类型/手及指/键位枚举、非法字符、重复序列及非单调时间均留下拒绝记录；文本和 episode 状态不受污染，后续 A/B 空间输入正常恢复；`r24-keyboard-rejection-boundary-editmode.xml` |
@@ -34,13 +35,13 @@
 | 钢琴快速重复 | `RepeatedSpatialPianoContactsRecordInterstrikeTiming` | 快速重复触键记录正的音符间隔；通过；`r24-piano-repeat-interval-playmode.xml` |
 | 双手钢琴和弦 | `TwoHandsPlayConcurrentPianoChordFromSpatialContacts` | 左手 E4、右手 C4 并发；两路软件音源同时播放，NoteOn/NoteOff 配对；最新回执 `r24-final-piano-chord-playmode.xml` |
 
-上述 XML 和已屏蔽许可客户端凭据、去除尾随空格的 Unity 日志均保存在本目录。最新模式显隐回归为 `r24-mode-visual-caption-playmode.xml`；键盘拒绝边界回执为 `r24-keyboard-rejection-boundary-editmode.xml`；最新双手钢琴和弦回归刷新了 `r24-piano-bimanual-chord.png` 与 `r24-piano-bimanual-chord.json`。截图显示钢琴模式只呈现琴键标题，键盘模式保留独立功能键说明。最终双手键盘截图为 `r24-reference-frozen-concurrent-contact.png`，钢琴单音截图为 `r24-piano-spatial-contact.png`，失追前后截图为 `r24-piano-held-contact.png`、`r24-piano-tracking-loss.png`。输入导出示例为 `r24-reference-frozen-concurrent-input.json`、`r24-ten-finger-identities.json`、`r24-piano-single-note.json`、`r24-piano-tracking-loss.json`、`r24-piano-bimanual-chord.json`。
+上述 XML 和已屏蔽许可客户端凭据、去除尾随空格的 Unity 日志均保存在本目录。最新模式显隐回归为 `r24-mode-visual-caption-playmode.xml`；任意指尖释放回归、截图和导出分别为 `r24-arbitrary-release-diagnostic-playmode.xml`、`r24-arbitrary-release-contact.png`、`r24-arbitrary-release-input.json`；键盘拒绝边界回执为 `r24-keyboard-rejection-boundary-editmode.xml`；最新双手钢琴和弦回归刷新了 `r24-piano-bimanual-chord.png` 与 `r24-piano-bimanual-chord.json`。截图显示钢琴模式只呈现琴键标题，键盘模式保留独立功能键说明。最终双手键盘截图为 `r24-reference-frozen-concurrent-contact.png`，钢琴单音截图为 `r24-piano-spatial-contact.png`，失追前后截图为 `r24-piano-held-contact.png`、`r24-piano-tracking-loss.png`。输入导出示例为 `r24-reference-frozen-concurrent-input.json`、`r24-ten-finger-identities.json`、`r24-piano-single-note.json`、`r24-piano-tracking-loss.json`、`r24-piano-bimanual-chord.json`。
 
 所有输入事件由既有 `software_replay_slider_control` 驱动 Elena 指尖和共享空间接触链产生。导出 `measured_device_input=false`；这是软件运行与回归证据，不是人工人体运动、硬件输入或康复效果数据。测试中的 WPM/CER 等仅是合成试次软件指标。
 
 ## 已知失败与能力边界
 
-- `UserControlledArbitraryFingerTypesSpatialTargetAndReleases` 的一次历史定向运行失败：既有用例预期释放事件为 `Up`，实际 trace 为 `Cancel`，因此该用例中的导出断言未执行。回执为 `r24-reference-frozen-playmode-final.xml`。本轮将参考快照回归放入已通过的双手并发用例；没有声称修复此释放用例，也没有重新运行全量套件。
+- `UserControlledArbitraryFingerTypesSpatialTargetAndReleases` 曾在历史回执 `r24-reference-frozen-playmode-final.xml` 中出现一次 `Cancel`，未满足该次运行的正常抬指 `Up` 断言。当前 R24 重跑通过，并从共享 Host 输出捕获到同手指、同 Q 目标的 `Up`；导出为最终文本 `q`、0 活动 episode。本轮没有修改公共接触状态机，因此保留并标明该历史间歇失败，没有据此声称底层公共实现已修复，也没有运行全量套件。
 - 早期附带 `-quit` 的 PlayMode 启动在测试运行器开始前退出，不计作测试。后续有效运行均有各自 XML 回执。
 - 截图是在 Unity PlayMode 用软件控制姿势生成的运行相机画面；尚无真人自由练习录像或真实 HID/PICO/OpenXR/手追踪/EEG/EMG 输入数据。
 - 另在 Unity Editor 打开该场景并进入 Play Mode，实际观察到左右手模型、键盘文本栏及左右独立逐指控制面板；切换 Game View 为 16:9 后面板完整可见。该全界面截图仅显示在本次运行会话中，未复制为仓库图片；仓库所列 PNG 仍是 PlayMode 相机截图。没有完成人工拖动指尖控制的记录。
