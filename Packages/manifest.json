@@ -18,6 +18,6 @@
     "com.unity.inputsystem": "1.7.0",
     "com.unity.xr.management": "4.4.1",
     "com.unity.xr.openxr": "1.11.0",
-    "com.neuralife.upper-limb-core": "https://github.com/ZZX0109/UnityGame-for-BCI.git?path=/Packages/com.neuralife.upper-limb-core#434b8f6ee7eb8cae3082c18e46334cc056ea43b5"
+    "com.neuralife.upper-limb-core": "https://github.com/ZZX0109/UnityGame-for-BCI.git?path=/Packages/com.neuralife.upper-limb-core#30e9cb9d0f24db24e46d0aa003f8519fa5564829"
   }
 }

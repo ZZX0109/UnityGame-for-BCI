@@ -1521,7 +1521,7 @@ namespace Neuralife.VirtualHand.Tests
                 Assert.That(System.IO.File.Exists(completedPath), Is.True);
                 Assert.That(System.IO.File.Exists(activePath), Is.False);
                 Assert.That(System.IO.Directory.GetFiles(testDirectory,
-                    "upper-limb-v4-*.ndjson").Length, Is.EqualTo(1));
+                    "upper-limb-v5-*.ndjson").Length, Is.EqualTo(1));
             }
             finally
             {
