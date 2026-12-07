@@ -1,0 +1,68 @@
+{
+  "schemaVersion": 1,
+  "stage": "B7-shared-core-r2",
+  "unityVersion": "2022.3.62f3c1",
+  "graphicsDevice": "Direct3D11",
+  "simulatedSoftwareOnly": true,
+  "sharedPackage": {
+    "name": "com.neuralife.upper-limb-core",
+    "version": "0.3.0",
+    "sourceCommit": "49143f0b8c3b893e768ac0fb9d17e22c34b61ce3"
+  },
+  "consumers": [
+    {
+      "name": "Game03",
+      "branch": "codex/upper-limb-shared-core-r1-20261208",
+      "testedCommit": "49143f0b8c3b893e768ac0fb9d17e22c34b61ce3",
+      "editMode": {
+        "test": "Neuralife.VirtualHand.Tests.UpperLimbBilateralMotionGuardTests",
+        "passed": 3,
+        "failed": 0,
+        "resultPath": "editmode-results.xml"
+      },
+      "playMode": {
+        "test": "Neuralife.VirtualHand.PlayTests.UpperLimbR64RuntimeReachContinuityPlayModeTests.SavedPrefabsCrossBodyMidlineOnBothSidesWithStableElbowBranchAndLengths",
+        "passed": 1,
+        "failed": 0,
+        "collisionGuardEnabled": false,
+        "resultPath": "playmode-results.xml",
+        "metricsPath": "midline-runtime.json",
+        "screenshots": [
+          "visuals/left-cross-midline.png",
+          "visuals/bilateral-cross-midline.png"
+        ]
+      }
+    },
+    {
+      "name": "Game04",
+      "branch": "codex/upper-limb-game04-shared-core-r1-20261208",
+      "testedCommit": "c6df54e20dbc6959a9e4c953b73b382775cfb39e",
+      "packagePinCommit": "49143f0b8c3b893e768ac0fb9d17e22c34b61ce3",
+      "editMode": {
+        "test": "Neuralife.VirtualHand.Tests.UpperLimbRuntimeInputFrameTests",
+        "passed": 7,
+        "failed": 0,
+        "resultPath": "game04-editmode-results.xml"
+      },
+      "playMode": {
+        "test": "Neuralife.VirtualHand.PlayTests.UpperLimbCorePlayModeTests.ActualLeftAndRightWristsCrossMidlineWithoutElbowBranchFlip",
+        "passed": 1,
+        "failed": 0,
+        "collisionGuardEnabled": true,
+        "resultPath": "game04-collision-playmode-results.xml",
+        "metricsPaths": [
+          "game04-scene-midline-left-runtime.json",
+          "game04-scene-midline-right-runtime.json"
+        ],
+        "tracePaths": [
+          "game04-scene-midline-left-v4.ndjson.gz",
+          "game04-scene-midline-right-v4.ndjson.gz"
+        ],
+        "screenshots": [
+          "visuals/game04-left-cross-midline.png",
+          "visuals/game04-right-cross-midline.png"
+        ]
+      }
+    }
+  ]
+}
