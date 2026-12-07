@@ -320,7 +320,8 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
                 .Append(Escape(SoftwareReplayContactRefusal)).Append("\"")
                 .Append(",\"measured_device_input\":")
                 .Append(trackedProvider != null && trackedProvider.SourceCategory == "device" ? "true" : "false")
-                .Append(",\"automatic_assistance_active\":false")
+                .Append(",\"automatic_assistance_participated\":")
+                .Append(HasAutomaticAssistanceParticipation() ? "true" : "false")
                 .Append(",\"keyboard\":").Append(textJson)
                 .Append(",\"piano\":").Append(pianoJson)
                 .Append('}');
@@ -336,6 +337,25 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
             _uiError = string.Empty;
             _exportCount++;
             return path;
+        }
+
+        private bool HasAutomaticAssistanceParticipation()
+        {
+            if (keyboard != null)
+            {
+                var keyboardEvents = keyboard.Trace;
+                for (int i = 0; i < keyboardEvents.Count; i++)
+                    if (keyboardEvents[i].AssistanceActive) return true;
+            }
+
+            if (piano != null && piano.Player != null)
+            {
+                var pianoEvents = piano.Player.RawInput;
+                for (int i = 0; i < pianoEvents.Count; i++)
+                    if (pianoEvents[i].AssistanceActive) return true;
+            }
+
+            return false;
         }
 
         /// <summary>Saves the current live Game view image beside this run's data exports.</summary>
@@ -379,7 +399,10 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
         private void OnGUI()
         {
             if (contactRouter == null || keyboard == null) return;
-            float panelHeight = showDiagnostics ? 320f : 200f;
+            // Keep the optional contact, fingertip and consumer counters in
+            // view at the lab's 16:9 runtime scale. At 320 logical pixels the
+            // final keyboard and piano diagnostics were clipped below the box.
+            float panelHeight = showDiagnostics ? 460f : 200f;
             GUILayout.BeginArea(new Rect(Mathf.Max(300, Screen.width * 0.24f), 10,
                 Mathf.Min(650, Screen.width * 0.52f), panelHeight), GUI.skin.box);
             GUILayout.BeginHorizontal();

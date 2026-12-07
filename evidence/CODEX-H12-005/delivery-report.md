@@ -1,5 +1,7 @@
 # CODEX-H12-005 delivery snapshot
 
+> **Historical snapshot — superseded by R24.** This report records the earlier R20/R21 checkpoint and its then-current Replay/contact authorization gap. The later R24 implementation enables the existing task-scoped software Replay contact seam through `DexterousInputLabBridge` and verifies spatial input through the shared Host chain; see [r24-reference-integrity-attempt.md](r24-reference-integrity-attempt.md) and its linked run evidence. This change does not add a second Host or bypass the shared contact state machine. R24 evidence is still software Replay evidence (`measured_device_input=false`), not live hand tracking or device input. The earlier checkpoint details below remain as historical provenance.
+
 ## Baseline and scope
 
 - Authorized R20 base: `a0fb6473cadd44de2255b57c502783893540dea2`.

@@ -37,11 +37,17 @@ namespace Neuralife.VirtualHand.Editor
         [MenuItem("Neuralife/Experiments/Build Dexterous Input Lab")]
         public static void BuildScene()
         {
+            BuildScene(24, 60);
+        }
+
+        public static void BuildScene(int pianoKeyCount, int firstMidiNote)
+        {
+            ValidatePianoLayout(pianoKeyCount, firstMidiNote);
             EnsureFolders();
             Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene,
                 NewSceneMode.Single);
             scene.name = "DexterousInputLab";
-            BuildContents(scene);
+            BuildContents(scene, pianoKeyCount, firstMidiNote);
             EditorSceneManager.MarkSceneDirty(scene);
             if (!EditorSceneManager.SaveScene(scene, ScenePath))
                 throw new InvalidOperationException("Could not save " + ScenePath);
@@ -51,8 +57,11 @@ namespace Neuralife.VirtualHand.Editor
 
         public static void BuildSceneFromCommandLine() => BuildScene();
 
-        public static void BuildContents(Scene scene)
+        public static void BuildContents(Scene scene) => BuildContents(scene, 24, 60);
+
+        public static void BuildContents(Scene scene, int pianoKeyCount, int firstMidiNote)
         {
+            ValidatePianoLayout(pianoKeyCount, firstMidiNote);
             GameObject handsAsset = AssetDatabase.LoadAssetAtPath<GameObject>(HandsPrefabPath);
             if (handsAsset == null)
                 throw new InvalidOperationException("Missing authorized FirstPersonHands prefab: " + HandsPrefabPath);
@@ -156,15 +165,17 @@ namespace Neuralife.VirtualHand.Editor
             pianoRoot.transform.SetPositionAndRotation(
                 boardObject.transform.position + boardObject.transform.forward * 0.205f,
                 boardObject.transform.rotation);
-            Dictionary<int, string> pianoMap = VirtualPianoLabDriver.DefaultKeyMap();
+            Dictionary<int, string> pianoMap =
+                VirtualPianoLabDriver.DefaultKeyMap(pianoKeyCount, firstMidiNote);
+            float pianoPitch = Mathf.Min(0.022f, 0.84f / Mathf.Max(1, pianoKeyCount - 1));
             foreach (KeyValuePair<int, string> entry in pianoMap)
             {
                 int index = entry.Key - FirstPianoObjectId;
                 bool sharp = entry.Value.Contains("#");
-                float pitch = 0.022f;
-                float x = (index - 11.5f) * pitch;
+                float x = (index - (pianoKeyCount - 1) * 0.5f) * pianoPitch;
                 float depth = sharp ? 0.072f : 0.108f;
-                float width = sharp ? 0.013f : 0.020f;
+                float width = sharp ? Mathf.Min(0.013f, pianoPitch * 0.62f)
+                    : pianoPitch * 0.91f;
                 float z = sharp ? 0.018f : 0f;
                 Color color = sharp ? new Color(0.13f, 0.15f, 0.18f)
                     : new Color(0.84f, 0.86f, 0.88f);
@@ -174,7 +185,9 @@ namespace Neuralife.VirtualHand.Editor
                     new Vector3(x, -ContactTargetHeight * 0.5f, z), color,
                     entry.Value, out _, PianoVisualCenterOffset));
             }
-            AddPianoHeader(pianoRoot.transform);
+            AddPianoHeader(pianoRoot.transform,
+                pianoMap[FirstPianoObjectId],
+                pianoMap[FirstPianoObjectId + pianoKeyCount - 1], pianoKeyCount);
 
             GraspGeometryTarget neutral = CreateTarget(root.transform,
                 "NeutralContactPlane", NeutralObjectId, "neutral-sample-plane",
@@ -187,6 +200,10 @@ namespace Neuralife.VirtualHand.Editor
             if (neutralVisual != null) neutralVisual.enabled = false;
 
             GameObject hands = (GameObject)PrefabUtility.InstantiatePrefab(handsAsset, scene);
+            if (hands == null)
+                throw new InvalidOperationException("Could not instantiate the authorized Elena hands prefab.");
+            PrefabUtility.UnpackPrefabInstance(hands, PrefabUnpackMode.Completely,
+                InteractionMode.AutomatedAction);
             hands.name = "FirstPersonHands_AuthorizedR20Prefab";
             hands.transform.SetParent(root.transform, false);
             VirtualHandHost host = hands.GetComponent<VirtualHandHost>();
@@ -197,14 +214,23 @@ namespace Neuralife.VirtualHand.Editor
                 throw new InvalidOperationException("FirstPersonHands prefab lost its Host/Router/Provider chain.");
 
             var samplers = new ElenaSkinContactSampler[2];
+            SkinnedMeshRenderer[] skinRenderers =
+                hands.GetComponentsInChildren<SkinnedMeshRenderer>(true);
+            var samplerRoot = new GameObject("SceneOwnedElenaContactSamplers");
+            samplerRoot.transform.SetParent(root.transform, false);
             foreach (HandRigDriver driver in hands.GetComponentsInChildren<HandRigDriver>(true))
             {
                 FingerContactHand hand = driver.IsMirrored
                     ? FingerContactHand.Left : FingerContactHand.Right;
-                var sampler = driver.GetComponent<ElenaSkinContactSampler>();
-                if (sampler == null) sampler = driver.gameObject.AddComponent<ElenaSkinContactSampler>();
+                if (samplers[(int)hand] != null)
+                    throw new InvalidOperationException("Multiple Elena hand rigs resolve as " + hand + ".");
+
+                var samplerObject = new GameObject("ElenaSkinContactSampler_" + hand);
+                samplerObject.transform.SetParent(samplerRoot.transform, false);
+                var sampler = samplerObject.AddComponent<ElenaSkinContactSampler>();
                 sampler.hand = hand;
                 sampler.handDriver = driver;
+                sampler.skinRenderer = FindSkinRendererForRig(driver, skinRenderers);
                 if (!sampler.TryResolve(out string reason))
                     throw new InvalidOperationException(hand + " Elena skin sampler failed: " + reason);
                 samplers[(int)hand] = sampler;
@@ -276,6 +302,49 @@ namespace Neuralife.VirtualHand.Editor
             EditorSceneManager.MarkSceneDirty(scene);
         }
 
+        private static SkinnedMeshRenderer FindSkinRendererForRig(
+            HandRigDriver driver, SkinnedMeshRenderer[] renderers)
+        {
+            SkinnedMeshRenderer best = null;
+            int bestScore = 0;
+            bool ambiguous = false;
+            foreach (SkinnedMeshRenderer renderer in renderers)
+            {
+                if (renderer == null || renderer.sharedMesh == null) continue;
+                int score = 0;
+                Transform rootBone = renderer.rootBone;
+                if (rootBone != null &&
+                    (rootBone == driver.transform || rootBone.IsChildOf(driver.transform)))
+                    score += 1000;
+
+                Transform[] bones = renderer.bones;
+                for (int i = 0; i < bones.Length; i++)
+                {
+                    Transform bone = bones[i];
+                    if (bone != null &&
+                        (bone == driver.transform || bone.IsChildOf(driver.transform)))
+                        score++;
+                }
+
+                if (score > bestScore)
+                {
+                    best = renderer;
+                    bestScore = score;
+                    ambiguous = false;
+                }
+                else if (score > 0 && score == bestScore)
+                {
+                    ambiguous = true;
+                }
+            }
+
+            if (bestScore == 0 || ambiguous)
+                throw new InvalidOperationException("Could not uniquely bind a skinned mesh to " +
+                    driver.name + "; matching bones=" + bestScore +
+                    ", renderers=" + renderers.Length + ".");
+            return best;
+        }
+
         private static void AddFunctionTarget(Transform parent, List<GraspGeometryTarget> targets,
             List<KeyboardTargetDescriptor> descriptors, List<KeyboardVisualKey> visuals,
             int objectId, string label, KeyboardTargetKind kind, FunctionKey function,
@@ -332,7 +401,7 @@ namespace Neuralife.VirtualHand.Editor
             var label = labelObject.AddComponent<TextMesh>();
             label.text = text;
             label.fontSize = 42;
-            label.characterSize = Mathf.Clamp(dimensions.x * 0.22f, 0.003f, 0.010f);
+            label.characterSize = Mathf.Clamp(dimensions.x * 0.22f, 0.0015f, 0.010f);
             label.anchor = TextAnchor.MiddleCenter;
             label.alignment = TextAlignment.Center;
             label.color = color.maxColorComponent > 0.55f ? Color.black : Color.white;
@@ -370,10 +439,62 @@ namespace Neuralife.VirtualHand.Editor
                 new Vector3(0.113f, 0.004f, -0.015f), 0.007f, new Color(0.07f, 0.12f, 0.17f));
         }
 
-        private static void AddPianoHeader(Transform pianoRoot)
+        private static void AddPianoHeader(Transform pianoRoot, string firstNote,
+            string lastNote, int keyCount)
         {
-            AddWorldLabel(pianoRoot, "SOFTWARE PIANO  ·  C4–B5", new Vector3(0f, 0.006f, -0.066f),
+            AddWorldLabel(pianoRoot,
+                "SOFTWARE PIANO  ·  " + firstNote + "–" + lastNote + "  ·  " + keyCount + " KEYS",
+                new Vector3(0f, 0.006f, -0.066f),
                 0.010f, new Color(0.05f, 0.13f, 0.17f));
+        }
+
+        private static void ValidatePianoLayout(int keyCount, int firstMidiNote)
+        {
+            if (keyCount < 12 || keyCount > 88)
+                throw new ArgumentOutOfRangeException(nameof(keyCount), keyCount,
+                    "The lab piano layout must contain 12 through 88 keys.");
+            if (firstMidiNote < 0 || firstMidiNote + keyCount > 128)
+                throw new ArgumentOutOfRangeException(nameof(firstMidiNote), firstMidiNote,
+                    "The configured piano range must stay within MIDI note numbers 0 through 127.");
+        }
+
+        [MenuItem("Neuralife/Experiments/Configure Dexterous Input Piano...")]
+        private static void OpenPianoLayoutWindow()
+        {
+            PianoLayoutWindow window = EditorWindow.GetWindow<PianoLayoutWindow>(true,
+                "Dexterous Input Piano", true);
+            window.minSize = new Vector2(330f, 210f);
+            window.Show();
+        }
+
+        private sealed class PianoLayoutWindow : EditorWindow
+        {
+            private int _keyCount = 24;
+            private int _firstMidiNote = 60;
+
+            private void OnGUI()
+            {
+                EditorGUILayout.HelpBox(
+                    "Choose the authored piano range for the DexterousInputLab scene. " +
+                    "The shared Host and contact consumers remain unchanged.",
+                    MessageType.Info);
+                _keyCount = EditorGUILayout.IntSlider("Semitone keys", _keyCount, 12, 88);
+                int maxFirstMidiNote = 128 - _keyCount;
+                _firstMidiNote = Mathf.Clamp(_firstMidiNote, 0, maxFirstMidiNote);
+                _firstMidiNote = EditorGUILayout.IntSlider("First MIDI note", _firstMidiNote,
+                    0, maxFirstMidiNote);
+                string first = VirtualPianoLabDriver.NoteNameFromMidi(_firstMidiNote);
+                string last = VirtualPianoLabDriver.NoteNameFromMidi(_firstMidiNote + _keyCount - 1);
+                EditorGUILayout.LabelField("Range", first + " – " + last);
+                EditorGUILayout.Space();
+                if (!GUILayout.Button("Build lab with this piano layout")) return;
+                if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+                if (!EditorUtility.DisplayDialog("Rebuild Dexterous Input Lab",
+                        "This replaces the saved DexterousInputLab scene with the selected piano range.",
+                        "Rebuild", "Cancel")) return;
+                BuildScene(_keyCount, _firstMidiNote);
+                Close();
+            }
         }
 
         private static Transform AddWorldLabel(Transform parent, string text, Vector3 position,

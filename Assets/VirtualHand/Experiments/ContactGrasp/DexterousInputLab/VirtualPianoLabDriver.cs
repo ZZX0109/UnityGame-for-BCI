@@ -19,13 +19,35 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
     public sealed class VirtualPianoLabDriver
     {
         /// <summary>Default 24-semitone layout, C4 through B5.</summary>
-        public static Dictionary<int, string> DefaultKeyMap()
+        public static Dictionary<int, string> DefaultKeyMap() => DefaultKeyMap(24, 60);
+
+        /// <summary>
+        /// Creates a contiguous semitone layout with stable object IDs. The
+        /// scene builder uses this to author piano ranges without changing
+        /// the event consumer or contact routing.
+        /// </summary>
+        public static Dictionary<int, string> DefaultKeyMap(int keyCount, int firstMidiNote)
         {
+            if (keyCount < 1 || keyCount > 88)
+                throw new ArgumentOutOfRangeException(nameof(keyCount), keyCount,
+                    "A piano layout must contain between 1 and 88 semitone keys.");
+            if (firstMidiNote < 0 || firstMidiNote + keyCount > 128)
+                throw new ArgumentOutOfRangeException(nameof(firstMidiNote), firstMidiNote,
+                    "The configured piano notes must stay within MIDI note numbers 0 through 127.");
+
             var map = new Dictionary<int, string>();
-            string[] pitchNames = { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };
-            for (int i = 0; i < 24; i++)
-                map[2000 + i] = pitchNames[i % 12] + (4 + i / 12).ToString(CultureInfo.InvariantCulture);
+            for (int i = 0; i < keyCount; i++)
+                map[2000 + i] = NoteNameFromMidi(firstMidiNote + i);
             return map;
+        }
+
+        public static string NoteNameFromMidi(int midiNote)
+        {
+            if (midiNote < 0 || midiNote > 127)
+                throw new ArgumentOutOfRangeException(nameof(midiNote), midiNote,
+                    "MIDI note numbers must be within 0 through 127.");
+            string[] pitchNames = { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };
+            return pitchNames[midiNote % 12] + (midiNote / 12 - 1).ToString(CultureInfo.InvariantCulture);
         }
 
         public const string RunId = "CODEX-H12-005-dexterous-input-lab";
@@ -167,7 +189,7 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
             return sb.ToString();
         }
 
-        static string JsonEscape(string value)
+        internal static string JsonEscape(string value)
         {
             if (string.IsNullOrEmpty(value)) return string.Empty;
             var escaped = new StringBuilder(value.Length + 8);
@@ -193,7 +215,7 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
             return escaped.ToString();
         }
 
-        static string NumberOrNull(double value) => double.IsNaN(value) || double.IsInfinity(value)
+        internal static string NumberOrNull(double value) => double.IsNaN(value) || double.IsInfinity(value)
             ? "null" : value.ToString("R", CultureInfo.InvariantCulture);
 
         static void AppendVector(StringBuilder sb, UnityEngine.Vector3 value)

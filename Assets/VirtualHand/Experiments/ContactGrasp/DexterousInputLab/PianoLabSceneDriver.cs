@@ -114,7 +114,8 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
                     Time = e.Time,
                     TruthSource = Enum.IsDefined(typeof(FingerContactTruthSource), e.TruthSource)
                         ? e.TruthSource.ToString() : "InvalidEnum",
-                    CancelReason = e.CancelReason.ToString(),
+                    CancelReason = Enum.IsDefined(typeof(FingerContactCancelReason), e.CancelReason)
+                        ? e.CancelReason.ToString() : "InvalidEnum",
                     Point = e.Point,
                     HasFrameContext = contexts != null && i < contexts.Count && contexts[i].HasFrameContext,
                     FrameTimestamp = contexts != null && i < contexts.Count ? contexts[i].Timestamp : 0d,
@@ -202,8 +203,10 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
         private static double FrequencyOf(string note)
         {
             if (string.IsNullOrEmpty(note)) return 440d;
-            string pitch = note.Substring(0, note.Length - 1);
-            if (!int.TryParse(note.Substring(note.Length - 1), NumberStyles.Integer,
+            int pitchLength = note.Length > 1 && note[1] == '#' ? 2 : 1;
+            if (note.Length <= pitchLength) return 440d;
+            string pitch = note.Substring(0, pitchLength);
+            if (!int.TryParse(note.Substring(pitchLength), NumberStyles.Integer,
                     CultureInfo.InvariantCulture, out int octave)) return 440d;
             int semitone;
             switch (pitch)
@@ -235,19 +238,20 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
                     .Append(",\"finger\":\"").Append(Escape(e.Finger)).Append("\"")
                     .Append(",\"object_id\":").Append(e.ObjectId)
                     .Append(",\"seq\":").Append(e.Sequence)
-                    .Append(",\"t\":").Append(e.Time.ToString("R", CultureInfo.InvariantCulture))
+                    .Append(",\"t\":").Append(VirtualPianoLabDriver.NumberOrNull(e.Time))
                     .Append(",\"truth_source\":\"").Append(Escape(e.TruthSource)).Append("\"")
                     .Append(",\"cancel_reason\":\"").Append(Escape(e.CancelReason)).Append("\"")
                     .Append(",\"point\":[")
-                    .Append(e.Point.x.ToString("R", CultureInfo.InvariantCulture)).Append(',')
-                    .Append(e.Point.y.ToString("R", CultureInfo.InvariantCulture)).Append(',')
-                    .Append(e.Point.z.ToString("R", CultureInfo.InvariantCulture)).Append(']')
+                    .Append(VirtualPianoLabDriver.NumberOrNull(e.Point.x)).Append(',')
+                    .Append(VirtualPianoLabDriver.NumberOrNull(e.Point.y)).Append(',')
+                    .Append(VirtualPianoLabDriver.NumberOrNull(e.Point.z)).Append(']')
                     .Append(",\"has_frame_context\":").Append(e.HasFrameContext ? "true" : "false")
-                    .Append(",\"frame_t\":").Append(e.HasFrameContext ? e.FrameTimestamp.ToString("R", CultureInfo.InvariantCulture) : "null")
+                    .Append(",\"frame_t\":").Append(e.HasFrameContext
+                        ? VirtualPianoLabDriver.NumberOrNull(e.FrameTimestamp) : "null")
                     .Append(",\"epoch\":").Append(e.HasFrameContext ? e.Epoch.ToString(CultureInfo.InvariantCulture) : "null")
                     .Append(",\"revision\":").Append(e.HasFrameContext ? e.Revision.ToString(CultureInfo.InvariantCulture) : "null")
-                    .Append(",\"input_source\":\"").Append(Escape(e.InputSource)).Append('"')
-                    .Append(",\"pose_source\":\"").Append(Escape(e.PoseControlSource)).Append('"')
+                    .Append(",\"input_source\":\"").Append(VirtualPianoLabDriver.JsonEscape(e.InputSource)).Append('"')
+                    .Append(",\"pose_source\":\"").Append(VirtualPianoLabDriver.JsonEscape(e.PoseControlSource)).Append('"')
                     .Append(",\"measured\":").Append(e.IsMeasured ? "true" : "false")
                     .Append(",\"assistance_active\":").Append(e.AssistanceActive ? "true" : "false")
                     .Append('}');
@@ -255,9 +259,7 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
             return json.Append("]}").ToString();
         }
 
-        private static string Escape(string value) => string.IsNullOrEmpty(value) ? string.Empty :
-            value.Replace("\\", "\\\\").Replace("\"", "\\\"")
-                .Replace("\r", "\\r").Replace("\n", "\\n");
+        private static string Escape(string value) => VirtualPianoLabDriver.JsonEscape(value);
 
         public string SummaryLine() => "batches=" + _batchesConsumed + " raw=" + _rawEvents.Count +
             " " + (_runtime != null ? _runtime.Player.SummaryLine() : "uninitialized");

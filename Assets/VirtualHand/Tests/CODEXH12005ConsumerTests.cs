@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab;
 using Neuralife.VirtualHand.Experiments.DexterousInputLab;
 using Neuralife.VirtualHand.Interaction;
@@ -13,6 +14,61 @@ namespace Neuralife.VirtualHand.Tests
     [Category("CODEXH12005")]
     public sealed class CODEXH12005ConsumerTests
     {
+        [Test]
+        public void PianoLayoutSupportsConfigurableKeyCountAndMidiRange()
+        {
+            Dictionary<int, string> octave = VirtualPianoLabDriver.DefaultKeyMap(12, 60);
+            Assert.That(octave.Count, Is.EqualTo(12));
+            Assert.That(octave[2000], Is.EqualTo("C4"));
+            Assert.That(octave[2011], Is.EqualTo("B4"));
+
+            Dictionary<int, string> customRange = VirtualPianoLabDriver.DefaultKeyMap(37, 57);
+            Assert.That(customRange.Count, Is.EqualTo(37));
+            Assert.That(customRange[2000], Is.EqualTo("A3"));
+            Assert.That(customRange[2036], Is.EqualTo("A6"));
+
+            Dictionary<int, string> fullRange = VirtualPianoLabDriver.DefaultKeyMap(88, 21);
+            Assert.That(fullRange.Count, Is.EqualTo(88));
+            Assert.That(fullRange[2000], Is.EqualTo("A0"));
+            Assert.That(fullRange[2087], Is.EqualTo("C8"));
+            Dictionary<int, string> lowestRange = VirtualPianoLabDriver.DefaultKeyMap(12, 0);
+            Assert.That(lowestRange[2000], Is.EqualTo("C-1"));
+            Assert.That(lowestRange[2011], Is.EqualTo("B0"));
+
+            MethodInfo frequencyOf = typeof(PianoLabSceneDriver).GetMethod("FrequencyOf",
+                BindingFlags.NonPublic | BindingFlags.Static);
+            Assert.That(frequencyOf, Is.Not.Null);
+            double cMinusOne = (double)frequencyOf.Invoke(null, new object[] { "C-1" });
+            Assert.That(cMinusOne, Is.EqualTo(440d * System.Math.Pow(2d, -69d / 12d))
+                .Within(1e-9d));
+            Assert.Throws<System.ArgumentOutOfRangeException>(
+                () => VirtualPianoLabDriver.DefaultKeyMap(89, 21));
+            Assert.Throws<System.ArgumentOutOfRangeException>(
+                () => VirtualPianoLabDriver.DefaultKeyMap(12, 120));
+
+            var pianoObject = new GameObject("CODEXH12005_ConfiguredPianoConsumerTest");
+            pianoObject.SetActive(false);
+            try
+            {
+                foreach (KeyValuePair<int, string> entry in octave)
+                {
+                    var key = new GameObject("Key_" + entry.Value + "_" + entry.Key);
+                    key.transform.SetParent(pianoObject.transform, false);
+                }
+                PianoLabSceneDriver sceneDriver = pianoObject.AddComponent<PianoLabSceneDriver>();
+                sceneDriver.keysRoot = pianoObject.transform;
+                pianoObject.SetActive(true);
+                sceneDriver.Initialize();
+                Assert.That(sceneDriver.KeyMap.Count, Is.EqualTo(12));
+                Assert.That(sceneDriver.KeyMap[2000], Is.EqualTo("C4"));
+                Assert.That(sceneDriver.KeyMap[2011], Is.EqualTo("B4"));
+            }
+            finally
+            {
+                Object.DestroyImmediate(pianoObject);
+            }
+        }
+
         [Test]
         public void TenFingerBridgeSupportsShiftEnterSpaceAndBackspaceRepeat()
         {
@@ -610,6 +666,70 @@ namespace Neuralife.VirtualHand.Tests
         }
 
         [Test]
+        public void PianoSceneExportKeepsRejectedNonFiniteEventsValidJson()
+        {
+            var pianoObject = new GameObject("CODEXH12005_PianoExportSerializationTest");
+            pianoObject.SetActive(false);
+            try
+            {
+                var key = new GameObject("Key_C4_2000");
+                key.transform.SetParent(pianoObject.transform, false);
+                PianoLabSceneDriver sceneDriver = pianoObject.AddComponent<PianoLabSceneDriver>();
+                sceneDriver.keysRoot = pianoObject.transform;
+                pianoObject.SetActive(true);
+                sceneDriver.Initialize();
+
+                string inputSource = "source\tquote\"\u0001";
+                var malformed = new FingerContactEvent
+                {
+                    Type = (FingerContactEventType)99,
+                    Hand = FingerContactHand.Left,
+                    Finger = FingerContactFinger.Index,
+                    ObjectId = 2000,
+                    Point = new Vector3(float.NaN, float.PositiveInfinity, 0f),
+                    Normal = Vector3.up,
+                    Time = double.NaN,
+                    Sequence = 1,
+                    TruthSource = FingerContactTruthSource.EngineCollision,
+                    CancelReason = (FingerContactCancelReason)99,
+                };
+                var context = new FingertipEventContext
+                {
+                    HasFrameContext = true,
+                    Timestamp = double.NegativeInfinity,
+                    Epoch = 2,
+                    Revision = 1,
+                    InputSource = inputSource,
+                    PoseControlSource = "manual\nfixture",
+                    IsMeasured = false,
+                };
+                sceneDriver.ConsumeAuthorizedBatch(
+                    new[] { malformed }, new[] { context });
+
+                string json = sceneDriver.ExportTrace();
+                Assert.That(json, Does.Contain("\"t\":null"));
+                Assert.That(json, Does.Contain("\"frame_t\":null"));
+                Assert.That(json, Does.Contain("\"point\":[null,null,0]"));
+                Assert.That(json, Does.Contain("\"cancel_reason\":\"InvalidEnum\""));
+                Assert.That(json, Does.Contain("source\\tquote\\\"\\u0001"));
+                Assert.That(json, Does.Not.Contain("NaN"));
+                Assert.That(json, Does.Not.Contain("Infinity"));
+
+                PianoSceneExportProbe parsed = JsonUtility.FromJson<PianoSceneExportProbe>(json);
+                Assert.That(parsed, Is.Not.Null);
+                Assert.That(parsed.raw_events, Has.Length.EqualTo(1));
+                Assert.That(parsed.raw_events[0].cancel_reason, Is.EqualTo("InvalidEnum"));
+                Assert.That(parsed.raw_events[0].input_source, Is.EqualTo(inputSource));
+                Assert.That(sceneDriver.Player.OnsetCount, Is.Zero);
+                Assert.That(sceneDriver.Player.Refusals, Has.Count.EqualTo(1));
+            }
+            finally
+            {
+                Object.DestroyImmediate(pianoObject);
+            }
+        }
+
+        [Test]
         public void PianoRefusesInferredAndMalformedEventsWithoutCreatingNotes()
         {
             var piano = new VirtualPianoLabDriver(acceptsInferredContacts: false);
@@ -732,5 +852,18 @@ namespace Neuralife.VirtualHand.Tests
                 Sequence = sequence,
                 TruthSource = FingerContactTruthSource.InferredContact,
             };
+
+        [System.Serializable]
+        public sealed class PianoSceneExportProbe
+        {
+            public PianoSceneRawEventProbe[] raw_events;
+        }
+
+        [System.Serializable]
+        public sealed class PianoSceneRawEventProbe
+        {
+            public string cancel_reason;
+            public string input_source;
+        }
     }
 }

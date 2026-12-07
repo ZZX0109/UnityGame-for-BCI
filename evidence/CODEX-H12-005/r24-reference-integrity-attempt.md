@@ -8,7 +8,7 @@
 - 授权 R20 基线祖先：`a0fb6473cadd44de2255b57c502783893540dea2`
 - 既有本地提交：`72e6389`（试次参考文本快照和只读结果）及 `3336900`（早期验证记录）。
 - 沿用 [R23 基线清单](r23-baseline-manifest.json) 中的场景 GUID 和专属文件归属；没有触碰 H12-020/H12-105 文件、共享 Host/Router/接触状态机或人体 Prefab。
-- 正式周期仍为 `SAFE_STOP`；没有启动周期、推送、合并或提交 `REVIEW_PENDING`。
+- 正式周期仍为 `SAFE_STOP`；按用户请求仅更新既有 R24 功能分支，不启动周期、不合并，也不提交 `REVIEW_PENDING`。
 
 ## Blackboard 任务映射与状态
 
@@ -28,6 +28,7 @@
 
 - 键盘试次请求时冻结参考文本，运行期间显示只读快照，导出使用冻结值；最终文本改为只读，避免跳过空间接触事件直接改结果。
 - 键盘与钢琴模式分别显隐各自渲染器；自由练习同时显示两者。键盘功能说明文字也纳入键盘可视根，切换到钢琴模式时不再残留在琴键下方。只切换 `Renderer.enabled`，不关闭接触目标及其 Collider。
+- 钢琴不再只能固定生成 C4–B5 的 24 个半音键。Unity 菜单 `Neuralife > Experiments > Configure Dexterous Input Piano...` 可配置 12–88 键及首个 MIDI 音高；构建器按音域创建相应空间目标和视觉键，并在标题标注音域/键数。键盘消费者、对象 ID 序列及共享接触链保持单一。
 - 构建器为键盘网格/接触目标和钢琴目标序列化模式可视根。场景保留原对象 ID，仅增加 5 行引用，GUID 仍为 `5053926e37dd97a4fa50a582b95bf0e9`。
 
 ## 定向验证
@@ -45,11 +46,14 @@
 | 功能键、长按重复 | `SpatialFunctionKeysAppendDeleteRepeatAndConfirm` | Space、Backspace 长按/自动重复、Enter 独立目标均通过；`r24-function-keys-repeat-playmode.xml` |
 | 失追取消 | `TrackingLossCancelsHeldShiftAndRecoveryDoesNotCreateGhostModifier` | 失追清除 Shift，恢复后无幽灵修饰键；通过；`r24-shift-tracking-loss-playmode.xml` |
 | 钢琴单音释放 | `UserControlledArbitraryFingerPlaysPianoNoteAndReleases` | 左手无名指 C4 NoteOn → Host Up/NoteOff，音长约 65.8 ms；通过；`r24-piano-single-note-playmode.xml` |
+| 钢琴音域/键数配置 | `PianoLayoutSupportsConfigurableKeyCountAndMidiRange` | EditMode 单项通过（1/1）；校验 12 键 C4–B4、37 键 A3–A6、88 键 A0–C8、无效数量/越界 MIDI 拒绝及 C−1 音频频率解析；Unity 配置窗口显示 24 键 C4–B5 默认值；`r24-configurable-piano-layout-test.md` |
+| 钢琴场景导出 JSON 容错 | `PianoSceneExportKeepsRejectedNonFiniteEventsValidJson` | EditMode 单项通过（1/1）；坏枚举、NaN/Infinity、控制字符和来源字段经场景层导出后仍可解析；事件被拒绝且没有 NoteOn；`r24-piano-export-json-safety-test.md` |
+| 自动辅助参与汇总 | `IntegratedExportReportsAssistanceSeenInPianoRawEvents` | PlayMode 单项通过（1/1）；带辅助标记的钢琴原始事件使顶层参与字段变为 true，并保留逐事件标记；无辅助的键盘导出断言为 false；`r24-assistance-participation-export-test.md` |
 | 钢琴失追取消与恢复 | `TrackingLossCancelsHeldPianoNoteAndStopsVoice` | 失追产生 Cancelled 并停止音源；新 epoch 恢复后可重新触键并正常 NoteOff；通过；`r24-piano-tracking-loss-playmode.xml` |
 | 钢琴快速重复 | `RepeatedSpatialPianoContactsRecordInterstrikeTiming` | 快速重复触键记录正的音符间隔；通过；`r24-piano-repeat-interval-playmode.xml` |
 | 双手钢琴和弦 | `TwoHandsPlayConcurrentPianoChordFromSpatialContacts` | 左手 E4、右手 C4 并发；两路软件音源同时播放，NoteOn/NoteOff 配对；最新回执 `r24-final-piano-chord-playmode.xml` |
 
-上述 XML 和已屏蔽许可客户端凭据、去除尾随空格的 Unity 日志均保存在本目录。最新唯一消费者/模式显隐回归为 `r24-consumer-uniqueness-playmode.xml`；任意指尖释放回归、截图和导出分别为 `r24-arbitrary-release-diagnostic-playmode.xml`、`r24-arbitrary-release-contact.png`、`r24-arbitrary-release-input.json`；键盘拒绝边界回执为 `r24-keyboard-rejection-boundary-editmode.xml`；最新双手钢琴和弦回归刷新了 `r24-piano-bimanual-chord.png` 与 `r24-piano-bimanual-chord.json`。截图显示钢琴模式只呈现琴键标题，键盘模式保留独立功能键说明。最终双手键盘截图为 `r24-reference-frozen-concurrent-contact.png`，钢琴单音截图为 `r24-piano-spatial-contact.png`，失追前后截图为 `r24-piano-held-contact.png`、`r24-piano-tracking-loss.png`。输入导出示例为 `r24-reference-frozen-concurrent-input.json`、`r24-ten-finger-identities.json`、`r24-piano-single-note.json`、`r24-piano-tracking-loss.json`、`r24-piano-bimanual-chord.json`。
+上述 XML 和已屏蔽许可客户端凭据、去除尾随空格的 Unity 日志均保存在本目录。最新唯一消费者/模式显隐回归为 `r24-consumer-uniqueness-playmode.xml`；任意指尖释放回归、截图和导出分别为 `r24-arbitrary-release-diagnostic-playmode.xml`、`r24-arbitrary-release-contact.png`、`r24-arbitrary-release-input.json`；键盘拒绝边界回执为 `r24-keyboard-rejection-boundary-editmode.xml`；最新双手钢琴和弦回归刷新了 `r24-piano-bimanual-chord.png` 与 `r24-piano-bimanual-chord.json`。音域配置运行时消费者的回执为 `r24-configurable-piano-layout-test.md`；钢琴场景层 JSON 容错回执为 `r24-piano-export-json-safety-test.md`；自动辅助参与汇总 GUI 回执为 `r24-assistance-participation-export-test.md`（无 XML）。截图显示钢琴模式只呈现琴键标题，键盘模式保留独立功能键说明。最终双手键盘截图为 `r24-reference-frozen-concurrent-contact.png`，钢琴单音截图为 `r24-piano-spatial-contact.png`，失追前后截图为 `r24-piano-held-contact.png`、`r24-piano-tracking-loss.png`。输入导出示例为 `r24-reference-frozen-concurrent-input.json`、`r24-ten-finger-identities.json`、`r24-piano-single-note.json`、`r24-piano-tracking-loss.json`、`r24-piano-bimanual-chord.json`。
 
 所有输入事件由既有 `software_replay_slider_control` 驱动 Elena 指尖和共享空间接触链产生。导出 `measured_device_input=false`；这是软件运行与回归证据，不是人工人体运动、硬件输入或康复效果数据。测试中的 WPM/CER 等仅是合成试次软件指标。
 
@@ -58,7 +62,15 @@
 - `UserControlledArbitraryFingerTypesSpatialTargetAndReleases` 曾在历史回执 `r24-reference-frozen-playmode-final.xml` 中出现一次 `Cancel`，未满足该次运行的正常抬指 `Up` 断言。当前 R24 重跑通过，并从共享 Host 输出捕获到同手指、同 Q 目标的 `Up`；导出为最终文本 `q`、0 活动 episode。本轮没有修改公共接触状态机，因此保留并标明该历史间歇失败，没有据此声称底层公共实现已修复，也没有运行全量套件。
 - 早期附带 `-quit` 的 PlayMode 启动在测试运行器开始前退出，不计作测试。后续有效运行均有各自 XML 回执。
 - 截图是在 Unity PlayMode 用软件控制姿势生成的运行相机画面；尚无真人自由练习录像或真实 HID/PICO/OpenXR/手追踪/EEG/EMG 输入数据。
-- 另在 Unity Editor 打开该场景并进入 Play Mode，实际观察到左右手模型、键盘文本栏及左右独立逐指控制面板；切换 Game View 为 16:9 后面板完整可见。该全界面截图仅显示在本次运行会话中，未复制为仓库图片；仓库所列 PNG 仍是 PlayMode 相机截图。没有完成人工拖动指尖控制的记录。
+- 另在 Unity Editor 打开该场景并进入 Play Mode，观察到左右手模型、键盘文本栏及左右独立逐指控制面板。后续由操作者在该运行界面手动调整左手腕/手指姿势滑块，把左食指移至空间 Q 并抬起、再次触键后抬起；试次结束时文本为 `qq`。原始导出与运行截图为 `r24-manual-spatial-q-trial.json` 和 `r24-manual-spatial-q-trial.png`。导出含 14,330 条原始记录、2 次 Down 和 2 次 Up、0 次键盘拒绝、0 个遗留 episode；最大并发为 1。第一触键持续 31.232 秒，第二次 0.819 秒；参考文本是 `q`，最终 `qq`，故该试次 CER 为 1，WPM 为 0.511。上述时长和指标来自软件重放试次，不能解释为真人表现数据。虽然滑块由操作者手动控制，姿势源仍是 `software_replay_slider_control`、接触权威为 `software_replay`，不是实际人体骨骼跟踪或设备输入。
 - 本次复核的桌面 Unity 窗口属于 R73 场景，未切换或操作；Unity Hub 可见但两次窗口状态读取均返回 `Accessibility state unavailable for window 1901954`，因此没有新增 GUI 手动操作证据。
 - 为核对生产消费者映射，本次尝试只读获取现有 GitLab 任务页；重试后仍分别返回 `js execution timed out; kernel reset` 与 `Debugger unattached`。没有编辑 BlackBoard；状态依据仍为本地 v3279 基线快照及本专项此前保存的权限核对。
 - 本增量不替代管理员验收；不据此宣称当前冻结任务或其他阻塞任务已解锁。
+
+## 设备与模态接口边界
+
+- 十指位姿入口复用既有 `IHandPoseProvider` / `XRHandsPoseProvider` 及既有逐关节 `ITrackedJointEpochSource` 桥接；软件滑块当前通过该共享链产生空间接触，不另建手部路由或骨骼驱动器。
+- 代码中有 `ControllerGripPoseProvider`，它把外部提供的单一握持量映射为整手握拳并读取外部绑定的腕部 Transform；注释说明可由 PICO XR 填充，但本工作区没有验证真实 PICO/OpenXR 设备接入，也不能提供独立十指关节输入。
+- `XRHandsPoseProvider` 的直接 XR Hands 子系统轮询受 `com.unity.xr.hands` 依赖限制，当前本地包清单未安装该包，提供器测试也确认无包时保持非活动。可注入的关节源契约仍可供获准设备适配器接入；本次没有实际光学手追踪数据。
+- `HidTruthReplayAdapter` 是离线键盘 truth 回放契约，并刻意拒绝手指归因；它记录 HID 按键事实，不能替代空间手指输入或驱动虚拟指尖。EEG/EMG 侧有既有 `IIntentSource` 低维意图接口及离线回放实现，但没有本实验室的实时解码器或传感器接线。
+- 因而本轮仅确认复用已有接入抽象并记录了具体适配边界；真实 HID、PICO/OpenXR、光学手追踪和 EEG/EMG 接入仍需各自的获准数据源适配与设备验证。没有真实硬件、人体运动或康复效果主张。

@@ -35,6 +35,18 @@ namespace Neuralife.VirtualHand.PlayTests
                 Object.FindObjectOfType<IntegratedDexterousInputLabDriver>(true);
             Assert.That(router, Is.Not.Null);
             Assert.That(driver, Is.Not.Null);
+            Assert.That(router.handSamplers, Has.Length.EqualTo(2),
+                "the saved R24 scene must serialize both contact samplers on scene-owned objects");
+            Assert.That(router.handSamplers.All(sampler => sampler != null), Is.True,
+                "the saved R24 scene must not rely on nested hand-prefab component overrides");
+            Assert.That(router.handSamplers.Select(sampler => sampler.hand),
+                Is.EqualTo(new[] { FingerContactHand.Left, FingerContactHand.Right }));
+            Assert.That(router.handSamplers.All(sampler => sampler.IsResolved &&
+                sampler.handDriver != null && sampler.skinRenderer != null &&
+                sampler.skinRenderer.sharedMesh != null), Is.True,
+                "each scene sampler must resolve its existing Elena hand rig");
+            Assert.That(Object.FindObjectsOfType<ElenaSkinContactSampler>(true).Length, Is.EqualTo(2),
+                "the integrated scene must have one sampler per hand");
             Assert.That(router.host, Is.Not.Null);
             Assert.That(router.inputRouter, Is.Not.Null);
             Assert.That(router.keyboard, Is.Not.Null);
@@ -630,9 +642,85 @@ namespace Neuralife.VirtualHand.PlayTests
             Assert.That(exported, Does.Contain("\"max_concurrent_episodes\":2"));
             Assert.That(exported, Does.Not.Contain("\"concurrent_input_frames\":0"));
             Assert.That(exported, Does.Contain("\"measured_device_input\":false"));
+            Assert.That(exported, Does.Contain("\"automatic_assistance_participated\":false"));
             Assert.That(exported, Does.Contain("\"reference_text\":\"al\""),
                 "the export must retain the reference captured at trial start after the editable field changes");
             CopyEvidenceFile(exportedPath, "r24-reference-frozen-concurrent-input.json");
+        }
+
+        [Test]
+        [Category("CODEXH12005")]
+        public void IntegratedExportReportsAssistanceSeenInPianoRawEvents()
+        {
+            string exportDirectory = "DexterousInputLabTest_" +
+                System.Guid.NewGuid().ToString("N");
+            string absoluteDirectory = Path.Combine(Application.persistentDataPath, exportDirectory);
+            string exportedPath = string.Empty;
+            var pianoObject = new GameObject("CODEXH12005_AssistancePianoTest");
+            var keyboardObject = new GameObject("CODEXH12005_AssistanceKeyboardTest");
+            var labObject = new GameObject("CODEXH12005_AssistanceExportTest");
+            try
+            {
+                pianoObject.SetActive(false);
+                var key = new GameObject("Key_C4_2000");
+                key.transform.SetParent(pianoObject.transform, false);
+                PianoLabSceneDriver piano = pianoObject.AddComponent<PianoLabSceneDriver>();
+                piano.keysRoot = pianoObject.transform;
+                piano.audioFeedback = false;
+                pianoObject.SetActive(true);
+                piano.Initialize();
+
+                var noteDown = new FingerContactEvent
+                {
+                    Type = FingerContactEventType.Down,
+                    Hand = FingerContactHand.Left,
+                    Finger = FingerContactFinger.Index,
+                    ObjectId = 2000,
+                    Point = Vector3.zero,
+                    Normal = Vector3.up,
+                    Time = 1d,
+                    Sequence = 1,
+                    TruthSource = FingerContactTruthSource.InferredContact,
+                };
+                FingertipEventContext assistedContext = new FingertipEventContext
+                {
+                    HasFrameContext = true,
+                    Timestamp = 1d,
+                    Epoch = 1,
+                    Revision = 1,
+                    InputSource = "replay",
+                    PoseControlSource = "assisted_test_fixture",
+                    IsMeasured = false,
+                    AssistanceActive = true,
+                };
+                piano.ConsumeAuthorizedBatch(new[] { noteDown }, new[] { assistedContext });
+                Assert.That(piano.Player.OnsetCount, Is.EqualTo(1));
+
+                DexterousInputLabBridge keyboard =
+                    keyboardObject.AddComponent<DexterousInputLabBridge>();
+                labObject.SetActive(false);
+                IntegratedDexterousInputLabDriver lab =
+                    labObject.AddComponent<IntegratedDexterousInputLabDriver>();
+                lab.keyboard = keyboard;
+                lab.piano = piano;
+                lab.exportDirectory = exportDirectory;
+                labObject.SetActive(true);
+
+                exportedPath = lab.ExportNow();
+                Assert.That(File.Exists(exportedPath), Is.True);
+                string exported = File.ReadAllText(exportedPath);
+                Assert.That(exported, Does.Contain("\"automatic_assistance_participated\":true"));
+                Assert.That(exported, Does.Contain("\"assistance_active\":true"));
+            }
+            finally
+            {
+                if (!string.IsNullOrEmpty(exportedPath) && File.Exists(exportedPath))
+                    File.Delete(exportedPath);
+                if (Directory.Exists(absoluteDirectory)) Directory.Delete(absoluteDirectory);
+                Object.DestroyImmediate(labObject);
+                Object.DestroyImmediate(keyboardObject);
+                Object.DestroyImmediate(pianoObject);
+            }
         }
 
         [UnityTest]
