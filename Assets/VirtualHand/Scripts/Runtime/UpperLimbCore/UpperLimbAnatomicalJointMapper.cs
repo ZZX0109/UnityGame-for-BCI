@@ -17,6 +17,7 @@ namespace Neuralife.VirtualHand.UpperLimb
         public float humerothoracicRotationDeg;
         public float shoulderOrientationResidualDeg;
         public float shoulderJacobianRankMetric;
+        public float shoulderSeedDeltaDeg;
         public int shoulderSolverIterations;
         public bool shoulderMapped;
         public bool shoulderRomLimited;
@@ -164,10 +165,25 @@ namespace Neuralife.VirtualHand.UpperLimb
             out UpperLimbAnatomicalElbowMapResult result,
             out string error)
         {
+            return TryMap(currentFrames, neutralJointAngles, out result, out error);
+        }
+
+        /// <summary>
+        /// Maps one sample while seeding the shoulder inverse fit from the last
+        /// accepted joint state. Streaming callers should pass their previous
+        /// accepted state to preserve the local shoulder solution branch.
+        /// </summary>
+        public bool TryMap(
+            UpperLimbAnatomicalFrameSet currentFrames,
+            UpperLimbJointAngles shoulderContinuitySeed,
+            out UpperLimbAnatomicalElbowMapResult result,
+            out string error)
+        {
             result = default;
-            if (!IsValid || currentFrames == null || !currentFrames.IsValid)
+            if (!IsValid || currentFrames == null || !currentFrames.IsValid ||
+                (hasShoulderCalibration && !shoulderContinuitySeed.IsFinite))
             {
-                error = "A valid neutral elbow calibration and current anatomical frames are required.";
+                error = "A valid neutral calibration, current anatomical frames, and finite shoulder continuity seed are required.";
                 return false;
             }
             if (currentFrames.side != side ||
@@ -198,6 +214,7 @@ namespace Neuralife.VirtualHand.UpperLimb
             float humerothoracicRotationDeg = 0f;
             float shoulderResidualDeg = 0f;
             float shoulderRankMetric = 1f;
+            float shoulderSeedDeltaDeg = 0f;
             int shoulderIterations = 0;
             bool shoulderRomLimited = false;
             if (hasShoulderCalibration)
@@ -214,8 +231,12 @@ namespace Neuralife.VirtualHand.UpperLimb
                 humerothoracicRotationDeg = Quaternion.Angle(Quaternion.identity, humerothoracicDelta);
                 Quaternion targetUpperRotationBody =
                     (humerothoracicDelta * neutralAvatarUpperRotationBody).normalized;
+                UpperLimbJointAngles shoulderSeed = neutralJointAngles;
+                shoulderSeed.shoulderFlexionDeg = shoulderContinuitySeed.shoulderFlexionDeg;
+                shoulderSeed.shoulderAbductionDeg = shoulderContinuitySeed.shoulderAbductionDeg;
+                shoulderSeed.shoulderRotationDeg = shoulderContinuitySeed.shoulderRotationDeg;
                 if (!UpperLimbAnatomicalShoulderSolver.TrySolve(
-                        shoulderGeometry, shoulderRomProfile, neutralJointAngles,
+                        shoulderGeometry, shoulderRomProfile, shoulderSeed,
                         targetUpperRotationBody, out UpperLimbJointAngles shoulderJoints,
                         out shoulderResidualDeg, out shoulderRankMetric, out shoulderIterations,
                         out shoulderRomLimited, out error))
@@ -237,6 +258,10 @@ namespace Neuralife.VirtualHand.UpperLimb
                 mappedJoints.shoulderFlexionDeg = shoulderJoints.shoulderFlexionDeg;
                 mappedJoints.shoulderAbductionDeg = shoulderJoints.shoulderAbductionDeg;
                 mappedJoints.shoulderRotationDeg = shoulderJoints.shoulderRotationDeg;
+                shoulderSeedDeltaDeg = Mathf.Max(
+                    Mathf.Abs(shoulderJoints.shoulderFlexionDeg - shoulderSeed.shoulderFlexionDeg),
+                    Mathf.Abs(shoulderJoints.shoulderAbductionDeg - shoulderSeed.shoulderAbductionDeg),
+                    Mathf.Abs(shoulderJoints.shoulderRotationDeg - shoulderSeed.shoulderRotationDeg));
                 shoulderMapped = true;
             }
 
@@ -300,6 +325,7 @@ namespace Neuralife.VirtualHand.UpperLimb
                 humerothoracicRotationDeg = humerothoracicRotationDeg,
                 shoulderOrientationResidualDeg = shoulderResidualDeg,
                 shoulderJacobianRankMetric = shoulderRankMetric,
+                shoulderSeedDeltaDeg = shoulderSeedDeltaDeg,
                 shoulderSolverIterations = shoulderIterations,
                 shoulderMapped = shoulderMapped,
                 shoulderRomLimited = shoulderRomLimited,
@@ -325,6 +351,23 @@ namespace Neuralife.VirtualHand.UpperLimb
             out UpperLimbAnatomicalElbowMapResult result,
             out string error)
         {
+            return TryCreateJointInputFrame(currentFrames, neutralJointAngles,
+                epoch, revision, timestampS, clockId, out frame, out result, out error);
+        }
+
+        /// <summary>
+        /// Creates a versioned input frame using a caller-supplied previous state
+        /// as the shoulder inverse-fit seed. Preserve the caller's stream clock,
+        /// epoch, revision, and timestamp in the emitted frame.
+        /// </summary>
+        public bool TryCreateJointInputFrame(
+            UpperLimbAnatomicalFrameSet currentFrames,
+            UpperLimbJointAngles shoulderContinuitySeed,
+            long epoch, long revision, double timestampS, string clockId,
+            out UpperLimbJointInputFrame frame,
+            out UpperLimbAnatomicalElbowMapResult result,
+            out string error)
+        {
             frame = default;
             if (epoch < 1 || revision < 1 || !IsFinite(timestampS) || timestampS <= 0d ||
                 string.IsNullOrWhiteSpace(clockId) || clockId != clockId.Trim())
@@ -333,7 +376,7 @@ namespace Neuralife.VirtualHand.UpperLimb
                 error = "A positive epoch, revision, timestamp, and trimmed source clock ID are required.";
                 return false;
             }
-            if (!TryMap(currentFrames, out result, out error))
+            if (!TryMap(currentFrames, shoulderContinuitySeed, out result, out error))
                 return false;
 
             frame = new UpperLimbJointInputFrame

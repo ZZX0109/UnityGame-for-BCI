@@ -522,6 +522,35 @@ namespace Neuralife.VirtualHand.PlayTests
                 leftInput, 5d, out UpperLimbJointAngles leftAccepted, out bool leftClamped),
                 runtime.LastAdmissionError);
             Assert.IsFalse(leftClamped);
+
+            // Feed a second nearby sample using the controller's previous accepted
+            // state as the shoulder inverse-fit seed, then verify the same saved
+            // rig receives that continuous update through its production route.
+            UpperLimbJointAngles leftNextRequested = leftRequested;
+            leftNextRequested.shoulderFlexionDeg = Mathf.Clamp(leftNextRequested.shoulderFlexionDeg + 2.5f,
+                rom.shoulderFlexion.minDeg, rom.shoulderFlexion.maxDeg);
+            leftNextRequested.shoulderAbductionDeg = Mathf.Clamp(leftNextRequested.shoulderAbductionDeg + 1.5f,
+                rom.shoulderAbduction.minDeg, rom.shoulderAbduction.maxDeg);
+            leftNextRequested.shoulderRotationDeg = Mathf.Clamp(leftNextRequested.shoulderRotationDeg - 1.5f,
+                rom.shoulderRotation.minDeg, rom.shoulderRotation.maxDeg);
+            Assert.IsTrue(UpperLimbKinematics.TryForward(leftGeometry, leftNextRequested, rom,
+                out UpperLimbKinematicPose leftNextPose, out bool leftNextClamped));
+            Assert.IsFalse(leftNextClamped);
+            leftShoulderDelta = leftNextPose.upperArmRotationBody *
+                Quaternion.Inverse(leftNeutralPose.upperArmRotationBody);
+            UpperLimbAnatomicalFrameSet leftNextFrames = CreateSegmentMotion(
+                neutralLeftFrames, leftShoulderDelta, Quaternion.identity);
+            Assert.IsTrue(leftCalibration.TryCreateJointInputFrame(
+                leftNextFrames, leftAccepted, 1, 2, 1.5d, "SyntheticShoulderClock",
+                out leftInput, out leftMapped, out string leftNextMapError), leftNextMapError);
+            Assert.AreEqual(2, leftInput.revision);
+            Assert.That(leftMapped.shoulderSeedDeltaDeg, Is.LessThan(4f));
+            Assert.That(leftMapped.jointAngles.shoulderFlexionDeg,
+                Is.EqualTo(leftNextRequested.shoulderFlexionDeg).Within(0.5f));
+            Assert.IsTrue(runtime.TrySetJointInputFrame(
+                leftInput, 5d, out UpperLimbJointAngles leftNextAccepted, out bool leftNextInputClamped),
+                runtime.LastAdmissionError);
+            Assert.IsFalse(leftNextInputClamped);
             for (int i = 0; i < 90; i++)
                 yield return null;
             ArmSnapshot leftAfterLeftInput = CaptureArm(body, SeatedHandSide.Left);
@@ -536,7 +565,7 @@ namespace Neuralife.VirtualHand.PlayTests
             Assert.That(leftActualRotationResidualDeg, Is.LessThanOrEqualTo(3f));
             Assert.That(rightDriftDuringLeftM, Is.LessThanOrEqualTo(PositionToleranceM));
             Assert.That(rightRotationDriftDuringLeftDeg, Is.LessThanOrEqualTo(RotationToleranceDeg));
-            Assert.That(leftAccepted.shoulderFlexionDeg,
+            Assert.That(leftNextAccepted.shoulderFlexionDeg,
                 Is.EqualTo(leftMapped.jointAngles.shoulderFlexionDeg).Within(0.5f));
 
             Assert.IsTrue(runtime.TrySetJointInputFrame(
@@ -590,6 +619,8 @@ namespace Neuralife.VirtualHand.PlayTests
                 rightActualUpperRotationResidualDeg = rightActualRotationResidualDeg,
                 leftJacobianRankMetric = leftMapped.shoulderJacobianRankMetric,
                 rightJacobianRankMetric = rightMapped.shoulderJacobianRankMetric,
+                leftShoulderSeedDeltaDeg = leftMapped.shoulderSeedDeltaDeg,
+                rightShoulderSeedDeltaDeg = rightMapped.shoulderSeedDeltaDeg,
                 leftSolverIterations = leftMapped.shoulderSolverIterations,
                 rightSolverIterations = rightMapped.shoulderSolverIterations,
                 leftMovingArmDisplacementM = MeasurePositionDrift(leftBefore, leftAfterLeftInput),
@@ -958,6 +989,8 @@ namespace Neuralife.VirtualHand.PlayTests
             public float rightActualUpperRotationResidualDeg;
             public float leftJacobianRankMetric;
             public float rightJacobianRankMetric;
+            public float leftShoulderSeedDeltaDeg;
+            public float rightShoulderSeedDeltaDeg;
             public int leftSolverIterations;
             public int rightSolverIterations;
             public float leftMovingArmDisplacementM;

@@ -388,6 +388,73 @@ namespace Neuralife.VirtualHand.Tests
         }
 
         [Test]
+        public void AnatomicalShoulderMapperCanSeedEachSampleFromPreviousAcceptedState()
+        {
+            foreach (SeatedHandSide side in new[] { SeatedHandSide.Left, SeatedHandSide.Right })
+            {
+                UpperLimbAnatomicalFrameSet neutralFrames = BuildFrames(side);
+                UpperLimbArmGeometry geometry = UpperLimbArmGeometry.CreateLaboratoryDefault(
+                    side, new Vector3(side == SeatedHandSide.Right ? 0.2f : -0.2f, 1.2f, 0f));
+                UpperLimbRomProfile rom = UpperLimbRomProfile.LabDefault;
+                var neutral = new UpperLimbJointAngles
+                {
+                    shoulderFlexionDeg = 4f,
+                    shoulderAbductionDeg = 3f,
+                    shoulderRotationDeg = -2f,
+                    elbowFlexionDeg = 40f,
+                    wristFlexionDeg = -5f
+                };
+                var firstTarget = neutral;
+                firstTarget.shoulderFlexionDeg = 28f;
+                firstTarget.shoulderAbductionDeg = 21f;
+                firstTarget.shoulderRotationDeg = -16f;
+                var nextTarget = firstTarget;
+                nextTarget.shoulderFlexionDeg += 2.5f;
+                nextTarget.shoulderAbductionDeg += 1.5f;
+                nextTarget.shoulderRotationDeg -= 1.5f;
+
+                Assert.IsTrue(UpperLimbKinematics.TryForward(geometry, neutral, rom,
+                    out UpperLimbKinematicPose neutralPose, out bool neutralClamped));
+                Assert.IsFalse(neutralClamped);
+                Assert.IsTrue(UpperLimbKinematics.TryForward(geometry, firstTarget, rom,
+                    out UpperLimbKinematicPose firstPose, out bool firstClamped));
+                Assert.IsFalse(firstClamped);
+                Quaternion firstDelta = firstPose.upperArmRotationBody *
+                    Quaternion.Inverse(neutralPose.upperArmRotationBody);
+                UpperLimbAnatomicalFrameSet firstFrames = CreateSegmentMotion(
+                    neutralFrames, firstDelta, Quaternion.identity);
+
+                Assert.IsTrue(UpperLimbAnatomicalElbowCalibration.TryCreate(
+                    neutralFrames, neutral, geometry, rom,
+                    out UpperLimbAnatomicalElbowCalibration calibration, out string calibrationError),
+                    calibrationError);
+                Assert.IsTrue(calibration.TryMap(firstFrames,
+                    out UpperLimbAnatomicalElbowMapResult firstMapped, out string firstError), firstError);
+
+                Assert.IsTrue(UpperLimbKinematics.TryForward(geometry, nextTarget, rom,
+                    out UpperLimbKinematicPose nextPose, out bool nextClamped));
+                Assert.IsFalse(nextClamped);
+                Quaternion nextDelta = nextPose.upperArmRotationBody *
+                    Quaternion.Inverse(neutralPose.upperArmRotationBody);
+                UpperLimbAnatomicalFrameSet nextFrames = CreateSegmentMotion(
+                    neutralFrames, nextDelta, Quaternion.identity);
+                Assert.IsTrue(calibration.TryMap(nextFrames, firstMapped.jointAngles,
+                    out UpperLimbAnatomicalElbowMapResult nextMapped, out string nextError), nextError);
+
+                AssertJointAngles(nextTarget, nextMapped.jointAngles, 0.3f);
+                Assert.That(nextMapped.shoulderSeedDeltaDeg, Is.LessThan(3f));
+                Assert.That(nextMapped.shoulderOrientationResidualDeg, Is.LessThanOrEqualTo(0.25f));
+                Assert.IsTrue(calibration.TryCreateJointInputFrame(
+                    nextFrames, firstMapped.jointAngles, 1, 2, 2.5d, "SyntheticShoulderClock",
+                    out UpperLimbJointInputFrame input, out UpperLimbAnatomicalElbowMapResult frameMapped,
+                    out string frameError), frameError);
+                Assert.AreEqual(2, input.revision);
+                Assert.That(input.jointAnglesRad.ToDegrees().shoulderFlexionDeg,
+                    Is.EqualTo(frameMapped.jointAngles.shoulderFlexionDeg).Within(0.001f));
+            }
+        }
+
+        [Test]
         public void AnatomicalElbowMapperRejectsMismatchedSourcesAndSingularFlexionAxes()
         {
             Assert.IsTrue(UpperLimbAnatomicalFrameBuilder.TryBuild(
@@ -666,6 +733,14 @@ namespace Neuralife.VirtualHand.Tests
             AssertVector(new Vector3(-right.axisZBody.x, right.axisZBody.y, right.axisZBody.z),
                 left.axisZBody);
             Assert.AreNotEqual(right.handedness, left.handedness);
+        }
+
+        static void AssertJointAngles(
+            UpperLimbJointAngles expected, UpperLimbJointAngles actual, float toleranceDeg)
+        {
+            for (int i = 0; i < 10; i++)
+                Assert.That(actual.Get(i), Is.EqualTo(expected.Get(i)).Within(toleranceDeg),
+                    "Joint channel " + i + " differs.");
         }
 
         static void AssertVector(Vector3 expected, Vector3 actual) =>

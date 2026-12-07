@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="3" result="Passed" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-07 12:34:48Z" end-time="2026-12-07 12:34:48Z" duration="0.3798378">
+  <test-suite type="TestSuite" id="1000" name="StreetCrossing" fullname="StreetCrossing" runstate="Runnable" testcasecount="200" result="Passed" start-time="2026-12-07 12:34:48Z" end-time="2026-12-07 12:34:48Z" duration="0.379838" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1193" name="Neuralife.VirtualHand.PlayTests.dll" fullname="C:/Users/Ait/Desktop/Neuralife-worktrees/Game03-upper-limb-r73-runtime-metrics-20261207/Library/ScriptAssemblies/Neuralife.VirtualHand.PlayTests.dll" runstate="Runnable" testcasecount="92" result="Passed" start-time="2026-12-07 12:34:48Z" end-time="2026-12-07 12:34:48Z" duration="0.371992" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="14904" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1194" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="88" result="Passed" start-time="2026-12-07 12:34:48Z" end-time="2026-12-07 12:34:48Z" duration="0.371152" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1195" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="88" result="Passed" start-time="2026-12-07 12:34:48Z" end-time="2026-12-07 12:34:48Z" duration="0.370552" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1196" name="PlayTests" fullname="Neuralife.VirtualHand.PlayTests" runstate="Runnable" testcasecount="73" result="Passed" start-time="2026-12-07 12:34:48Z" end-time="2026-12-07 12:34:48Z" duration="0.369788" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="1138" name="UpperLimbAnatomicalWristTargetPlayModeTests" fullname="Neuralife.VirtualHand.PlayTests.UpperLimbAnatomicalWristTargetPlayModeTests" classname="Neuralife.VirtualHand.PlayTests.UpperLimbAnatomicalWristTargetPlayModeTests" runstate="Runnable" testcasecount="3" result="Passed" start-time="2026-12-07 12:34:48Z" end-time="2026-12-07 12:34:48Z" duration="0.368053" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1140" name="AnatomicalElbowJcsDrivesSavedBilateralRigThroughJointInputFrames" fullname="Neuralife.VirtualHand.PlayTests.UpperLimbAnatomicalWristTargetPlayModeTests.AnatomicalElbowJcsDrivesSavedBilateralRigThroughJointInputFrames" methodname="AnatomicalElbowJcsDrivesSavedBilateralRigThroughJointInputFrames" classname="Neuralife.VirtualHand.PlayTests.UpperLimbAnatomicalWristTargetPlayModeTests" runstate="Runnable" seed="1845571883" result="Passed" start-time="2026-12-07 12:34:48Z" end-time="2026-12-07 12:34:48Z" duration="0.169222" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+              </test-case>
+              <test-case id="1141" name="AnatomicalShoulderChannelsDriveSavedBilateralRigThroughJointInputFrames" fullname="Neuralife.VirtualHand.PlayTests.UpperLimbAnatomicalWristTargetPlayModeTests.AnatomicalShoulderChannelsDriveSavedBilateralRigThroughJointInputFrames" methodname="AnatomicalShoulderChannelsDriveSavedBilateralRigThroughJointInputFrames" classname="Neuralife.VirtualHand.PlayTests.UpperLimbAnatomicalWristTargetPlayModeTests" runstate="Runnable" seed="1720643615" result="Passed" start-time="2026-12-07 12:34:48Z" end-time="2026-12-07 12:34:48Z" duration="0.129144" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+              </test-case>
+              <test-case id="1139" name="BilateralAnatomicalFramesDriveSavedRigThroughSharedIk" fullname="Neuralife.VirtualHand.PlayTests.UpperLimbAnatomicalWristTargetPlayModeTests.BilateralAnatomicalFramesDriveSavedRigThroughSharedIk" methodname="BilateralAnatomicalFramesDriveSavedRigThroughSharedIk" classname="Neuralife.VirtualHand.PlayTests.UpperLimbAnatomicalWristTargetPlayModeTests" runstate="Runnable" seed="150235512" result="Passed" start-time="2026-12-07 12:34:48Z" end-time="2026-12-07 12:34:48Z" duration="0.062310" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>
