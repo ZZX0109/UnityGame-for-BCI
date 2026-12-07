@@ -80,8 +80,11 @@ namespace Neuralife.VirtualHand.Rehabilitation.EditorTools
             mesh.characterSize = 0.0045f;
             mesh.anchor = TextAnchor.UpperLeft;
             mesh.color = Color.white;
-            mesh.text = "ThumbOppositionContactLab — software geometry only\n"
-                + "not force, not verified patient activity";
+            // r5: the label seeds the LIVE state text - UpdateStatusLabel
+            // overwrites it every frame from the real evaluator state
+            mesh.text = "side=Right target=Index contact=none\n"
+                + "software geometry only - not force, not verified "
+                + "patient activity";
             var font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             mesh.font = font;
             mesh.GetComponent<MeshRenderer>().sharedMaterial = font.material;

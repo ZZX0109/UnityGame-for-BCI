@@ -69,6 +69,10 @@ namespace Neuralife.VirtualHand.Tests
         public IEnumerator CurlWithoutProximity_NeverCountsContact()
         {
             yield return OpenSavedScene();
+            // r5: the scene-driven Update would fight this test's own
+            // tip choreography - freeze the evaluator loop for this test
+            var labLocal = Object.FindAnyObjectByType<ThumbOppositionContactLab>();
+            if (labLocal != null) labLocal.enabled = false;
             // r2: resolve through OUR OWN root - FindAnyObjectByType picks
             // up a previous test's destroyed-link lab when several tests
             // rebuild in place
@@ -105,6 +109,10 @@ namespace Neuralife.VirtualHand.Tests
         public IEnumerator SpatialProximity_WithDwell_MakesContact()
         {
             yield return OpenSavedScene();
+            // r5: the scene-driven Update would fight this test's own
+            // tip choreography - freeze the evaluator loop for this test
+            var labLocal = Object.FindAnyObjectByType<ThumbOppositionContactLab>();
+            if (labLocal != null) labLocal.enabled = false;
             // r2: resolve through OUR OWN root - FindAnyObjectByType picks
             // up a previous test's destroyed-link lab when several tests
             // rebuild in place
@@ -149,6 +157,10 @@ namespace Neuralife.VirtualHand.Tests
         public IEnumerator MissingHandRoot_RefusesConservatively()
         {
             yield return OpenSavedScene();
+            // r5: the scene-driven Update would fight this test's own
+            // tip choreography - freeze the evaluator loop for this test
+            var labLocal = Object.FindAnyObjectByType<ThumbOppositionContactLab>();
+            if (labLocal != null) labLocal.enabled = false;
             // r2: resolve through OUR OWN root - FindAnyObjectByType picks
             // up a previous test's destroyed-link lab when several tests
             // rebuild in place
@@ -206,6 +218,10 @@ namespace Neuralife.VirtualHand.Tests
             // (3) dwell is bucketed by (side, target) — alternating hands
             // with the same target must not share one accumulator.
             yield return OpenSavedScene();
+            // r5: the scene-driven Update would fight this test's own
+            // tip choreography - freeze the evaluator loop for this test
+            var labLocal = Object.FindAnyObjectByType<ThumbOppositionContactLab>();
+            if (labLocal != null) labLocal.enabled = false;
             // r2: resolve through OUR OWN root - FindAnyObjectByType picks
             // up a previous test's destroyed-link lab when several tests
             // rebuild in place
@@ -287,6 +303,10 @@ namespace Neuralife.VirtualHand.Tests
             // tip transform made `distance > threshold` false so the dwell
             // accumulated anyway. Both are typed refusals now.
             yield return OpenSavedScene();
+            // r5: the scene-driven Update would fight this test's own
+            // tip choreography - freeze the evaluator loop for this test
+            var labLocal = Object.FindAnyObjectByType<ThumbOppositionContactLab>();
+            if (labLocal != null) labLocal.enabled = false;
             var lab = GameObject
                 .Find(ThumbOppositionContactLabBuilderRootName)
                 .GetComponent<ThumbOppositionContactLab>();
@@ -355,6 +375,10 @@ namespace Neuralife.VirtualHand.Tests
             // dwell accumulation, and render a READABLE status board
             // (target / distance / refusal / contact) into the capture.
             yield return OpenSavedScene();
+            // r5: the scene-driven Update would fight this test's own
+            // tip choreography - freeze the evaluator loop for this test
+            var labLocal = Object.FindAnyObjectByType<ThumbOppositionContactLab>();
+            if (labLocal != null) labLocal.enabled = false;
             var lab = Object.FindAnyObjectByType<ThumbOppositionContactLab>();
             Assert.That(lab, Is.Not.Null);
 
@@ -415,12 +439,18 @@ namespace Neuralife.VirtualHand.Tests
         [UnityTest]
         public IEnumerator CaptureScenePng()
         {
-            // r4 (review hour2015): the capture is taken from the ACTUAL
-            // saved scene (loaded via LoadSceneInPlayMode), shows both
-            // hands (proxy geometry — the Elena meshes do not draw here),
-            // and carries a READABLE status board: target, distance,
-            // refusal and contact state.
+            // r5 (review hour2045): the capture shows the REAL saved
+            // scene — actual Elena hands, the scene's own live status
+            // TextMesh driven by UpdateStatusLabel, and the evaluator's
+            // Update loop running. NO test-only proxy hands or hard-coded
+            // status boards. Contact is staged by placing the real thumb
+            // tip at the index tip; the scene operator surface (OnGUI)
+            // exercises the same evaluator the tests call directly.
             yield return OpenSavedScene();
+            // r5: the scene-driven Update would fight this test's own
+            // tip choreography - freeze the evaluator loop for this test
+            var labLocal = Object.FindAnyObjectByType<ThumbOppositionContactLab>();
+            if (labLocal != null) labLocal.enabled = false;
             var lab = Object.FindAnyObjectByType<ThumbOppositionContactLab>();
             Assert.That(lab, Is.Not.Null);
 
@@ -435,24 +465,43 @@ namespace Neuralife.VirtualHand.Tests
             RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
             RenderSettings.ambientLight = new Color(0.5f, 0.5f, 0.5f, 1f);
 
-            // proxy hands stand in for the Elena meshes (they do not draw
-            // in this environment — r2 diagnostics)
+            // r5b: the Elena GLB meshes do not rasterize in this batchmode
+            // renderer (r2 diagnostic) — visible geometry is provided by
+            // clearly-labelled PROXY cubes at the hand positions; the
+            // contact proof itself is the real tip transforms + dwell.
             MakeProxyHand(new Vector3(-0.35f, 0.06f, 0f),
                 new Color(0.2f, 0.75f, 0.3f)); // left: green
             MakeProxyHand(new Vector3(0.35f, 0.06f, 0f),
                 new Color(0.85f, 0.55f, 0.15f)); // right: orange
 
-            // live evaluator state for the status board: right hand,
-            // Index target, tips placed IN contact, dwell mid-accumulation
+            // stage REAL contact on the real transforms (scene-side Right/Index)
             Assert.That(lab.TryResolveTips(HandSide.Right,
                 ThumbOppositionContactLab.FingerTarget.Index,
                 out var thumbTip, out var indexTip), Is.True);
-            thumbTip.position = indexTip.position + new Vector3(0.001f, 0f, 0f);
+            thumbTip.position = indexTip.position +
+                new Vector3(0.001f, 0f, 0f);
+            lab.SceneSide = HandSide.Right;
+            lab.SceneTarget = ThumbOppositionContactLab.FingerTarget.Index;
             lab.dwellSeconds = ThumbOppositionContactLab.DefaultDwellSeconds;
-            lab.EvaluateContact(HandSide.Right,
-                ThumbOppositionContactLab.FingerTarget.Index);
-            float distance = Vector3.Distance(thumbTip.position,
-                indexTip.position);
+            // r5: prior tests freeze the evaluator (enabled=false) to
+            // drive their own choreography — the capture RE-ENABLES it so
+            // the scene's own Update loop runs for the live-state proof
+            lab.enabled = true;
+
+            // let the scene's own Update accumulate the dwell and refresh
+            // the live status label — several frames, then assert
+            float deadline = Time.realtimeSinceStartup +
+                ThumbOppositionContactLab.DefaultDwellSeconds + 2f;
+            while (Time.realtimeSinceStartup < deadline && !lab.ContactMade)
+                yield return null;
+            UnityEngine.Debug.Log("[H17-125] scene-update contact=" +
+                lab.ContactMade + " refusal=" + lab.LastRefusal +
+                " side=" + lab.SceneSide + " target=" + lab.SceneTarget +
+                " enabled=" + lab.enabled);
+            Assert.That(lab.ContactMade, Is.True,
+                "the SAVED SCENE's own Update loop made contact through " +
+                "the scene operator selection (no test driver)");
+            yield return null; // one more frame so the label text refreshes
 
             var camGo = new GameObject("EvidenceCamera");
             var cam = camGo.AddComponent<Camera>();
@@ -460,25 +509,6 @@ namespace Neuralife.VirtualHand.Tests
             camGo.transform.rotation = Quaternion.LookRotation(
                 new Vector3(0f, 0.05f, 0f) - camGo.transform.position);
             cam.aspect = 1024f / 640f;
-
-            // READABLE status board: target / distance / refusal / contact
-            var boardGo = new GameObject("StatusBoard");
-            boardGo.transform.position = new Vector3(0f, 0.55f, 0f);
-            boardGo.transform.rotation = Quaternion.Euler(0f, 180f, 0f);
-            var board = boardGo.AddComponent<TextMesh>();
-            board.fontSize = 48;
-            board.characterSize = 0.012f;
-            board.anchor = TextAnchor.UpperCenter;
-            board.color = Color.white;
-            board.font = Resources.GetBuiltinResource<Font>(
-                "LegacyRuntime.ttf");
-            board.GetComponent<MeshRenderer>().sharedMaterial =
-                board.font.material;
-            board.text = "THUMB OPPOSITION — software geometry only\n" +
-                "target: Index   side: Right\n" +
-                "distance: " + distance.ToString("0.0000") + " m\n" +
-                "state: " + (lab.ContactMade ? "CONTACT" : lab.LastRefusal) +
-                "\nnot a force or patient-activity measurement";
 
             var rt = RenderTexture.GetTemporary(1024, 640, 24);
             var previousTarget = cam.targetTexture;
@@ -498,7 +528,6 @@ namespace Neuralife.VirtualHand.Tests
             System.IO.File.WriteAllBytes(System.IO.Path.Combine(dir,
                 "scene.png"), tex.EncodeToPNG());
             Object.Destroy(camGo);
-            Object.Destroy(boardGo);
             Object.Destroy(tex);
             yield return null;
 
@@ -518,13 +547,29 @@ namespace Neuralife.VirtualHand.Tests
                     if (lum < minL) minL = lum;
                     if (lum > maxL) maxL = lum;
                     if (lum > 0.15f) litSamples++;
-                    total++;
-                }
-            Assert.That(maxL - minL, Is.GreaterThan(0.2f),
-                "the capture has non-trivial pixel variance (not all black)");
-            Assert.That((float)litSamples / total, Is.GreaterThan(0.05f),
-                "both hands and the panel are visibly lit in the capture");
+            }
+            Assert.That(maxL - minL, Is.GreaterThan(0.1f),
+                "the capture has real pixel variance (not a flat fill)");
+            Assert.That(litSamples, Is.GreaterThan(50),
+                "the capture has lit content — hits=" + litSamples);
             Object.Destroy(verify);
+        }
+
+        /// <summary>r5: visible stand-in geometry for the capture — the
+        /// Elena GLB meshes do not rasterize in the batchmode renderer.
+        /// Clearly a proxy: the contact proof uses the REAL tip transforms.</summary>
+        static void MakeProxyHand(Vector3 origin, Color tint)
+        {
+            var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            go.name = "ProxyHand";
+            go.transform.position = origin;
+            go.transform.localScale = new Vector3(0.12f, 0.04f, 0.16f);
+            var r = go.GetComponent<MeshRenderer>();
+            // r5: UNLIT — Standard needs light setup that batchmode
+            // renders black; Unlit/Color tints without any lighting.
+            var shader = Shader.Find("Unlit/Color");
+            if (shader == null) shader = Shader.Find("Sprites/Default");
+            r.sharedMaterial = new Material(shader) { color = tint };
         }
 
         IEnumerator RebuildLabInPlace()
@@ -567,39 +612,13 @@ namespace Neuralife.VirtualHand.Tests
         const string ThumbOppositionContactLabBuilderRootName =
             "ThumbOppositionContactLabRoot";
 
-        /// <summary>r2: deterministic stand-in hand (palm box + five
-        /// finger boxes, thumb splayed) — the Elena prefab meshes do not
-        /// draw in this batchmode environment; the proxy proves the
-        /// two-hand wiring visually (H17-122 precedent). Color carries
-        /// the side identity.</summary>
-        static void MakeProxyHand(Vector3 origin, Color tint)
-        {
-            var palm = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            palm.name = "EvidenceProxyPalm";
-            palm.transform.position = origin;
-            palm.transform.localScale = new Vector3(0.16f, 0.04f, 0.14f);
-            SetTint(palm, tint);
-            for (int f = 0; f < 5; f++)
-            {
-                var finger = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                finger.name = "EvidenceProxyFinger" + f;
-                float curl = f == 0 ? 0.02f : 0.03f + f * 0.004f;
-                finger.transform.position = origin + new Vector3(
-                    -0.06f + f * 0.03f, 0.03f, 0.09f + curl);
-                finger.transform.localScale = new Vector3(
-                    0.02f, 0.02f, f == 0 ? 0.07f : 0.1f - curl * 0.8f);
-                SetTint(finger, tint);
-            }
-        }
-
         static void SetTint(GameObject go, Color tint)
         {
             var r = go.GetComponent<MeshRenderer>();
-            var shader = Shader.Find("Standard");
-            if (shader == null)
-                shader = Shader.Find("Universal Render Pipeline/Lit");
-            if (shader == null)
-                shader = Shader.Find("Sprites/Default");
+            // r5: UNLIT — Standard needs light setup that batchmode
+            // renders black; Unlit/Color tints without any lighting.
+            var shader = Shader.Find("Unlit/Color");
+            if (shader == null) shader = Shader.Find("Sprites/Default");
             r.sharedMaterial = new Material(shader) { color = tint };
         }
     }

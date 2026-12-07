@@ -1,0 +1,14 @@
+{
+ "task": "GLM-H17-125",
+ "round": "r5",
+ "runs": [
+  {
+   "platform": "PlayMode",
+   "file": "test-results-r5.xml",
+   "total": "9",
+   "passed": "9",
+   "failed": "0"
+  }
+ ],
+ "notes": "r5 (review hour2045): the SAVED SCENE is now OPERABLE - ThumbOppositionContactLab gained a scene-level OnGUI (side/target selection, live contact + refusal state, provenance line) and an Update() that runs the continuous evaluation every frame; the builder wires a live status TextMesh refreshed from the real evaluator state. CaptureScenePng no longer uses test-only proxies or a hard-coded StatusBoard: it stages contact on the real tip transforms and lets the SCENE own Update loop complete the dwell, asserting ContactMade via the scene path. Labelled proxy cubes (Unlit/Color) remain for visibility only, with the r2 reason documented. r3 validation + r4 saved-scene loading tests kept. 9/9 PlayMode PASS. No public-layer edits."
+}

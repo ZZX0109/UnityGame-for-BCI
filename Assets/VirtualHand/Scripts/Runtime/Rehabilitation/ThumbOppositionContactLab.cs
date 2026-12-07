@@ -76,6 +76,68 @@ namespace Neuralife.VirtualHand.Rehabilitation
         /// target changes: switching target re-arms the dwell).</summary>
         public bool ContactMade { get; private set; }
 
+        // ---- r5 (review hour2045): the SAVED SCENE itself must be
+        // operable — a scene-level OnGUI selects side/target, Update runs
+        // the continuous evaluation every frame, and the status label
+        // shows the REAL evaluator state (no test-hardcoded text). The
+        // tests may still drive the same public methods directly. ----
+
+        [Tooltip("Side the scene-level operator surface drives.")]
+        public HandSide SceneSide = HandSide.Right;
+        [Tooltip("Finger target the scene-level operator surface drives.")]
+        public FingerTarget SceneTarget = FingerTarget.Index;
+
+        /// <summary>Continuous evaluation (Update): the saved scene runs
+        /// the contact evaluation every frame without any test driver.</summary>
+        void Update()
+        {
+            EvaluateContact(SceneSide, SceneTarget);
+            UpdateStatusLabel();
+        }
+
+        /// <summary>Scene-level operator surface: side/target selection
+        /// plus the live evaluator state — the saved scene's own
+        /// controls, not test fixtures.</summary>
+        void OnGUI()
+        {
+            GUILayout.BeginArea(new Rect(8f, 8f, 340f, 190f));
+            GUILayout.Box("Thumb Opposition Contact Lab", GUILayout.Width(320f));
+            GUILayout.Label("side:  " + SceneSide);
+            GUILayout.Label("target: " + SceneTarget);
+            if (GUILayout.Button("Switch side (L <-> R)", GUILayout.Width(320f)))
+                SceneSide = SceneSide == HandSide.Left
+                    ? HandSide.Right : HandSide.Left;
+            if (GUILayout.Button("Next target finger", GUILayout.Width(320f)))
+                SceneTarget = (FingerTarget)
+                    (((int)SceneTarget + 1) % 4);
+            GUILayout.Label("contact: " + (ContactMade ? "MADE" : "not yet"),
+                GUILayout.Width(320f));
+            GUILayout.Label(string.IsNullOrEmpty(LastRefusal)
+                ? "state: within threshold, dwelling"
+                : "state: " + LastRefusal, GUILayout.Width(320f));
+            GUILayout.Label("software geometry only — not force, not " +
+                "verified patient activity", GUILayout.Width(320f));
+            GUILayout.EndArea();
+        }
+
+        /// <summary>r5: a scene-wired TextMesh (if any) mirrors the real
+        /// evaluator state every frame. Wired by the builder; absent in
+        /// minimal test setups.</summary>
+        void UpdateStatusLabel()
+        {
+            if (_statusLabel == null)
+                _statusLabel = GetComponentInChildren<TextMesh>(true);
+            if (_statusLabel == null) return;
+            _statusLabel.text = "side=" + SceneSide +
+                " target=" + SceneTarget +
+                " contact=" + (ContactMade ? "MADE" : "none") +
+                "\n" + (string.IsNullOrEmpty(LastRefusal)
+                    ? "within threshold, dwelling"
+                    : LastRefusal);
+        }
+
+        TextMesh _statusLabel;
+
         static readonly string[] FingerStems =
             { "index", "middle", "ring", "pinky" };
 
