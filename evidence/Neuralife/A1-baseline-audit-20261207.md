@@ -53,6 +53,12 @@ R20 不包含 StreetTrackedHands、FingertipIkPoseProvider 或 AnatomicalWristMo
 
 StreetTrackedHands 位于 Assets/StreetCrossing/Integration/StreetTrackedHands.cs，tracking Blob 为 658dea48713f7f7f0cbc0dc2e50d910a618d0df9。它直接调用 HandRigDriver.UpdateControls，并设置 WristBone.rotation；腕部还走 poseController.ApplyTrackedWrist。该代码不是统一授权 Router/Host 输入链的即插即用来源，生产复用前需改为向现有 Router 提交追踪输入。
 
+R20 本身已有一个可注入的追踪数据入口，不能与上述 StreetTrackedHands 直接写 Driver 的旧链混为一谈。生产树 Blob：ITrackedJointSource.cs `5127cc2035c1d41a53978c20485bdbbfd633f697`、TrackedJointSample.cs（含 TrackedJointSourceSeam）`625a6ad54a95e86dcf8b5396e14dcef5fdbd82f3`、HandTrackingFrame.cs `a49bf6c2ec76df572c66fa63270404edbfac4d56`、XRHandsPoseProvider.cs `49ab9e1257a0ba4227cb0bc4d963c4f9488f6fd5`。
+
+入口链为 `VirtualHandHost.SetTrackedSource` → `HandInputRouter.TrackedSource` (`XRHandsPoseProvider`) → `ITrackedJointSource.TryGetJoints` → `TrackedJointSourceSeam.BuildFrame` → provider 每侧消费/校验/滤波并调用 `HandJointRetargeter.FillControls` → Router `ApplySide` → `HandRigDriver.ApplyRoutedControls`。Router 在 `BindDrivers` 中独占认领左右 Driver，且同一更新 tick 每侧至多生产写入一次。故 A2 应沿用这条既有写入链，只改 Retargeter 和对应验证，不另建 Host/Router/Driver 写入器。
+
+这只是包无关的 source seam，不是已接通的真实光学设备实现：`ITrackedJointSource` 暴露时间戳、运行状态、追踪原点、来源标签和每侧关节样本，但没有设备原始帧序号；可选 `ITrackedJointEpochSource` 只提供重启/重定位代次。`HandTrackingFrame` 也没有序号字段。provider 使用源时间戳拒绝重复/倒退帧，并用本地 `Accepted` 计数作为路由 revision，不能把该计数称作源设备序号。另，R20 的 `Packages/manifest.json` 和 `packages-lock.json` 均无 `com.unity.xr.hands`，`XRHandsPoseProvider` 的 `HAS_XR_HANDS` 宏仍被注释；其原生 XR Hands 分支为空桩。当前可审计的是注入源到骨骼控制的链，不能据此声称已完成真实光学追踪接入或真实人体测量。
+
 ## 26 关节、20 通道与 Elena 绑定
 
 Retargeter 的 XR Hands 契约使用 Wrist=1、Palm=2、LittleTip=26；数组长 27，0 是 Invalid 哨兵。20 通道定义如下，左右两侧的 CSV 记录使用同一套 R 后缀骨骼路径：
