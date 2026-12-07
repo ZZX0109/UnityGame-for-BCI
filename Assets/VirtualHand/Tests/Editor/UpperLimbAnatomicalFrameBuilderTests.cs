@@ -67,6 +67,52 @@ namespace Neuralife.VirtualHand.Tests
         }
 
         [Test]
+        public void FrameDeltasRecoverKnownBodyRotationForBothSides()
+        {
+            Quaternion expected = Quaternion.AngleAxis(17f, Vector3.up);
+            foreach (SeatedHandSide side in new[] { SeatedHandSide.Left, SeatedHandSide.Right })
+            {
+                UpperLimbAnatomicalLandmarkSet neutral = CreateFixture(
+                    side, Quaternion.identity, Vector3.zero);
+                UpperLimbAnatomicalLandmarkSet moved = CreateFixture(
+                    side, Quaternion.identity, Vector3.zero, expected);
+                Assert.IsTrue(UpperLimbAnatomicalFrameBuilder.TryBuild(
+                    neutral, out UpperLimbAnatomicalFrameSet neutralFrames, out string neutralError), neutralError);
+                Assert.IsTrue(UpperLimbAnatomicalFrameBuilder.TryBuild(
+                    moved, out UpperLimbAnatomicalFrameSet movedFrames, out string movedError), movedError);
+
+                AssertFrameDelta(Quaternion.identity, movedFrames.thorax, neutralFrames.thorax);
+                AssertFrameDelta(expected, movedFrames.clavicle, neutralFrames.clavicle);
+                AssertFrameDelta(expected, movedFrames.scapula, neutralFrames.scapula);
+                AssertFrameDelta(expected, movedFrames.humerus, neutralFrames.humerus);
+                AssertFrameDelta(expected, movedFrames.forearm, neutralFrames.forearm);
+            }
+        }
+
+        [Test]
+        public void FrameDeltasRejectDifferentConventionsAndHandedness()
+        {
+            UpperLimbAnatomicalLandmarkSet right = CreateFixture(
+                SeatedHandSide.Right, Quaternion.identity, Vector3.zero);
+            UpperLimbAnatomicalLandmarkSet left = CreateFixture(
+                SeatedHandSide.Left, Quaternion.identity, Vector3.zero);
+            Assert.IsTrue(UpperLimbAnatomicalFrameBuilder.TryBuild(
+                right, out UpperLimbAnatomicalFrameSet rightFrames, out string rightError), rightError);
+            Assert.IsTrue(UpperLimbAnatomicalFrameBuilder.TryBuild(
+                left, out UpperLimbAnatomicalFrameSet leftFrames, out string leftError), leftError);
+
+            Assert.IsFalse(leftFrames.humerus.TryGetDeltaFrom(
+                rightFrames.humerus, out _, out string handednessError));
+            StringAssert.Contains("handedness", handednessError);
+
+            UpperLimbAnatomicalSegmentFrame mismatchedConvention = rightFrames.humerus;
+            mismatchedConvention.conventionId += ".Different";
+            Assert.IsFalse(rightFrames.humerus.TryGetDeltaFrom(
+                mismatchedConvention, out _, out string conventionError));
+            StringAssert.Contains("convention IDs", conventionError);
+        }
+
+        [Test]
         public void SyntheticFixtureCannotClaimAnatomicalLandmarkProvenance()
         {
             UpperLimbAnatomicalLandmarkSet landmarks = CreateFixture(
@@ -107,6 +153,13 @@ namespace Neuralife.VirtualHand.Tests
         static UpperLimbAnatomicalLandmarkSet CreateFixture(
             SeatedHandSide side, Quaternion sourceToBody, Vector3 sourceOriginBodyM)
         {
+            return CreateFixture(side, sourceToBody, sourceOriginBodyM, Quaternion.identity);
+        }
+
+        static UpperLimbAnatomicalLandmarkSet CreateFixture(
+            SeatedHandSide side, Quaternion sourceToBody, Vector3 sourceOriginBodyM,
+            Quaternion limbPoseRotationBody)
+        {
             Vector3[] pointsBodyM =
             {
                 new Vector3(0f, 1.4f, -0.04f), // C7
@@ -131,6 +184,11 @@ namespace Neuralife.VirtualHand.Tests
                 Vector3 pointBody = pointsBodyM[i];
                 if (side == SeatedHandSide.Left)
                     pointBody.x = -pointBody.x;
+                if (i >= (int)UpperLimbAnatomicalLandmarkId.SC)
+                {
+                    Vector3 pivotBodyM = new Vector3(0f, 1.3f, 0f);
+                    pointBody = pivotBodyM + limbPoseRotationBody * (pointBody - pivotBodyM);
+                }
                 observations[i] = new UpperLimbAnatomicalLandmarkObservation
                 {
                     id = (UpperLimbAnatomicalLandmarkId)i,
@@ -205,5 +263,13 @@ namespace Neuralife.VirtualHand.Tests
 
         static void AssertVector(Vector3 expected, Vector3 actual) =>
             Assert.That(Vector3.Distance(expected, actual), Is.LessThan(0.0001f));
+
+        static void AssertFrameDelta(Quaternion expected,
+            UpperLimbAnatomicalSegmentFrame current,
+            UpperLimbAnatomicalSegmentFrame reference)
+        {
+            Assert.IsTrue(current.TryGetDeltaFrom(reference, out Quaternion delta, out string error), error);
+            Assert.That(Quaternion.Angle(expected, delta), Is.LessThan(0.1f), current.conventionId);
+        }
     }
 }

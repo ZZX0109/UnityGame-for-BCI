@@ -232,6 +232,60 @@ namespace Neuralife.VirtualHand.UpperLimb
             return IsFinite(rotationBody);
         }
 
+        /// <summary>
+        /// Computes the proper body-space rotation from a reference anatomical frame
+        /// to this frame. A fixed Z-axis reflection is applied to both frames when
+        /// their convention is left-handed; the relative rotation remains proper.
+        /// </summary>
+        public bool TryGetDeltaFrom(
+            UpperLimbAnatomicalSegmentFrame referenceFrame,
+            out Quaternion deltaRotationBody,
+            out string error)
+        {
+            deltaRotationBody = Quaternion.identity;
+            if (!IsValid || !referenceFrame.IsValid)
+            {
+                error = "Both anatomical segment frames must be valid.";
+                return false;
+            }
+            if (!string.Equals(conventionId, referenceFrame.conventionId, StringComparison.Ordinal))
+            {
+                error = "Segment frame convention IDs do not match.";
+                return false;
+            }
+            if (handedness != referenceFrame.handedness)
+            {
+                error = "Segment frame handedness changed; the reference cannot be used for a rotation delta.";
+                return false;
+            }
+            if (!TryGetProperQuaternion(this, out Quaternion currentRotation) ||
+                !TryGetProperQuaternion(referenceFrame, out Quaternion referenceRotation))
+            {
+                error = "Anatomical segment axes could not be mapped to a proper orientation.";
+                return false;
+            }
+
+            deltaRotationBody = (currentRotation * Quaternion.Inverse(referenceRotation)).normalized;
+            if (!IsFinite(deltaRotationBody))
+            {
+                deltaRotationBody = Quaternion.identity;
+                error = "The anatomical frame rotation delta is non-finite.";
+                return false;
+            }
+            error = null;
+            return true;
+        }
+
+        static bool TryGetProperQuaternion(
+            UpperLimbAnatomicalSegmentFrame frame, out Quaternion rotation)
+        {
+            rotation = Quaternion.identity;
+            Vector3 properForward = frame.handedness == UpperLimbFrameHandedness.LeftHanded
+                ? -frame.axisZBody : frame.axisZBody;
+            rotation = Quaternion.LookRotation(properForward, frame.axisYBody);
+            return IsFinite(rotation) && Vector3.Dot(rotation * Vector3.right, frame.axisXBody) >= 0.999f;
+        }
+
         static bool IsUnit(Vector3 value) => IsFinite(value) && Mathf.Abs(value.sqrMagnitude - 1f) <= 0.001f;
         static bool IsFinite(Vector3 value) =>
             IsFinite(value.x) && IsFinite(value.y) && IsFinite(value.z);
