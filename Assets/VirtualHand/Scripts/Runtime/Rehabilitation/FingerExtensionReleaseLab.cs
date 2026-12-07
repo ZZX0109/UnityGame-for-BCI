@@ -280,7 +280,12 @@ namespace Neuralife.VirtualHand.Rehabilitation
         {
             SelectLeft, SelectRight, ToggleSide,
             Finger1, Finger2, Finger3, Finger4, Finger5,
-            Reset
+            Reset,
+            /// <summary>r4: hold-to-flex — the operator's FLEX input. A
+            /// key HOLD, not a press: the finger curls while held.</summary>
+            FlexHold,
+            /// <summary>r4: releasing the hold — the finger extends back.</summary>
+            ReleaseHold
         }
 
         /// <summary>The task-owned operator key handler. The keyboard
@@ -319,7 +324,46 @@ namespace Neuralife.VirtualHand.Rehabilitation
                     Reset();
                     OperatorStatusLine = "reset (idle)";
                     break;
+                case OperatorKey.FlexHold:
+                    OperatorDrive(true);
+                    break;
+                case OperatorKey.ReleaseHold:
+                    OperatorDrive(false);
+                    break;
             }
+        }
+
+        /// <summary>r4 (review NO-MOTION-INPUT): the operator's hold-to-
+        /// flex / release DRIVE for the selected finger, through the SAME
+        /// accepted manual HandJointLab.SetControl route every other
+        /// consumer uses (no direct Transform writes, no second writer).
+        /// While held, the finger's three controls ramp towards full
+        /// flexion; released, they return to the baseline pose. The trial's
+        /// Evaluate() then reads the ACTUAL bones like it always does —
+        /// the drive only moves the manual controls, never the score.</summary>
+        public void OperatorDrive(bool held)
+        {
+            if (jointLab == null || _phase == TrialPhase.Idle)
+            {
+                OperatorStatusLine = held
+                    ? "refused: no armed trial (select a finger first)"
+                    : string.Empty;
+                return;
+            }
+            float value = held ? 1f : 0f;
+            bool routed = false;
+            // SetControl takes the CONTROL index directly (frozen 20-control
+            // contract): finger*4 + joint. No flexion-channel remapping
+            // here — TryGetFlexionChannel would convert the other way and
+            // the r4 draft wrote the wrong finger's controls.
+            for (int joint = 0; joint < 3; joint++)
+                routed = jointLab.SetControl(
+                    activeSide, ControlIndex(_target, joint), value) || routed;
+            OperatorStatusLine = held
+                ? "driving flex (hold SPACE)…"
+                : "released — extend back to rest";
+            if (!routed)
+                OperatorStatusLine = "refused: joint lab not bound";
         }
 
         void SelectFingerFromKey(Finger finger)
@@ -334,7 +378,8 @@ namespace Neuralife.VirtualHand.Rehabilitation
         /// <summary>r3: the last input-handler status line, surfaced on
         /// the live screen (distinct from the trial's typed refusals).</summary>
         public string OperatorStatusLine { get; private set; } =
-            "keys: L/R side, Tab toggle, 1-5 finger, X reset";
+            "keys: L/R side, Tab toggle, 1-5 finger, " +
+            "HOLD SPACE flex, X reset";
 
 #if ENABLE_INPUT_SYSTEM
         void PollOperatorKeyboard()
@@ -359,6 +404,13 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 HandleOperatorKey(OperatorKey.Finger5);
             if (kb.xKey.wasPressedThisFrame)
                 HandleOperatorKey(OperatorKey.Reset);
+            // r4: SPACE is the HOLD-to-flex drive — press-and-hold curls
+            // the selected finger through the manual SetControl route,
+            // releasing extends it back (a HOLD, not a press)
+            if (kb.spaceKey.wasPressedThisFrame)
+                HandleOperatorKey(OperatorKey.FlexHold);
+            if (kb.spaceKey.wasReleasedThisFrame)
+                HandleOperatorKey(OperatorKey.ReleaseHold);
         }
 #endif
 

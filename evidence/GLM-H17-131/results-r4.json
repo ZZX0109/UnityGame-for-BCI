@@ -1,0 +1,56 @@
+{
+  "task": "GLM-H17-131",
+  "round": "r4",
+  "suite": "FingerExtensionReleaseLabTests (PlayMode)",
+  "total": 9,
+  "passed": 9,
+  "failed": 0,
+  "cases": [
+    {
+      "name": "InitiallyExtended_NeverScores",
+      "result": "Passed",
+      "duration": 0.306249
+    },
+    {
+      "name": "InvalidInputs_AndSideSwitch",
+      "result": "Passed",
+      "duration": 0.138389
+    },
+    {
+      "name": "OneJointOnly_NeverScores",
+      "result": "Passed",
+      "duration": 0.140858
+    },
+    {
+      "name": "OperatorInputHandler_DrivesFullLeftCycle",
+      "result": "Passed",
+      "duration": 0.145941
+    },
+    {
+      "name": "OperatorInputHandler_SelectsTogglesResets",
+      "result": "Passed",
+      "duration": 0.136216
+    },
+    {
+      "name": "OperatorRuntime_RefusalAndIdleStatus_Honest",
+      "result": "Passed",
+      "duration": 0.13696
+    },
+    {
+      "name": "OperatorRuntime_SceneEvidenceCaptured",
+      "result": "Passed",
+      "duration": 0.179635
+    },
+    {
+      "name": "TrackingLoss_RefusesHonestly",
+      "result": "Passed",
+      "duration": 0.141548
+    },
+    {
+      "name": "UnseenFinger_FlexThenRelease_Scores",
+      "result": "Passed",
+      "duration": 0.141277
+    }
+  ],
+  "note": "generated from the actual NUnit XML test run; the full flex-release cycle runs through OperatorDrive (the SPACE hold path) over the accepted HandJointLab.SetControl route \u2014 no direct driver.SetControls in the positive saved-scene test"
+}

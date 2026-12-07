@@ -266,23 +266,33 @@ namespace Neuralife.VirtualHand.Tests
             yield return LoadScene();
 
             // the FULL operator flow through the input handler only:
-            // 'L' then '3' (left Middle), flex via the manual route,
-            // OperatorTick advances the trial live, release scores
+            // 'L' then '3' (left Middle), then the r4 hold-to-flex DRIVE:
+            // OperatorDrive pushes the three manual controls through the
+            // accepted HandJointLab.SetControl route — the same path a
+            // player's SPACE hold takes — and OperatorTick advances the
+            // trial live from the ACTUAL bone readback. No direct
+            // driver.SetControls call anywhere (the r3 rejection).
             _lab.HandleOperatorKey(FingerExtensionReleaseLab.OperatorKey.SelectLeft);
             _lab.HandleOperatorKey(FingerExtensionReleaseLab.OperatorKey.Finger3);
             Assert.AreEqual(HandSide.Left, _lab.ActiveSide);
             Assert.AreEqual(FingerExtensionReleaseLab.Finger.Middle,
                 _lab.Target);
 
-            yield return SetFinger(8, 1f, driver: _leftDriver);
-            _lab.OperatorTick();
+            // HOLD: the drive ramps the three controls, frames pass so
+            // the bones actually move, OperatorTick scores the flexion
+            _lab.HandleOperatorKey(FingerExtensionReleaseLab.OperatorKey.FlexHold);
+            for (int i = 0; i < 12; i++) { yield return null; _lab.OperatorTick(); }
             Assert.AreEqual(FingerExtensionReleaseLab.TrialPhase.Flexed,
-                _lab.Phase, "the left trial flexed via the handler flow");
+                _lab.Phase, "the SPACE hold curled the finger past the " +
+                "threshold through the authorized route");
 
-            yield return SetFinger(8, 0f, driver: _leftDriver);
-            _lab.OperatorTick();
+            // RELEASE: controls return to baseline, the bones extend,
+            // the trial scores the complete cycle
+            _lab.HandleOperatorKey(FingerExtensionReleaseLab.OperatorKey.ReleaseHold);
+            for (int i = 0; i < 12; i++) { yield return null; _lab.OperatorTick(); }
             Assert.IsTrue(_lab.Scored,
-                "the handler-selected left trial scores through the live tick");
+                "the release completed the cycle — a user-operable " +
+                "scene needs no test code");
             StringAssert.Contains("Middle-Left",
                 _lab.StatusScreen.text, "the scored target is on screen");
         }
