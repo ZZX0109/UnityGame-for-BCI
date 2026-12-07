@@ -136,6 +136,8 @@ R20 的 FillControls 并未从 26 个关节独立估计 20 个自由度：拇指
 
 c1c86470 的本地候选树包含 `FingertipTargetLab.cs` 和 `FingertipTargetHandle.cs`，固定 R20 中没有这两个文件。候选 SHA 由 2026-12-07 独立复核回执明确记录，回执报告 PlayMode 4/4 和双手目标场景截图；其验收范围仅为软件 Elena 骨架和目标实验室，不包括光学设备、真实人体或临床表现。当前公开同名分支仍指向 `3bf4e7f...`，因此不能把公开分支头误当作已验收候选；任务规格还禁止 push 或 main merge，本审计没有导入 H05 代码。H06-110、H06-111 和 H06-122 的精确候选 SHA 均可从上述公开 H06-122 分支到达。审计分支没有 cherry-pick 或合并候选代码。
 
+H06-122 虽在管理板为 `ACCEPTED`，但该状态不代表 A3 已完成。独立静态追踪确认其 PS/FE/RU 合成四元数最终作用于 `FirstPersonWrist` 手部根变换；没有单独的前臂 PS 输出。左右默认轴也来自同一套 software-reference 值，现存测试没有规定 PS 到前臂的响应或目标误差阈值。完整的路由、边界和 XML SHA256 记录见 [A3 H06 解剖腕路径审查](https://github.com/ZZX0109/UnityGame-for-BCI/blob/codex/neuralife-a1-audit-20261207/evidence/Neuralife/A3-H06-anatomical-wrist-path-review-20261208.md)。
+
 ## 已提交测试证据与限制
 
 本地候选提交携带这些历史 XML：H05-104 r13 PlayMode 4/4、EditMode 611/611；H06-110 r5 PlayMode 15/15；H06-111 r3 PlayMode 13/13；H06-122 r3 PlayMode 10/10、EditMode 722/722。本轮没有重新运行这些测试；它们不证明实际 Elena 场景、真实人体输入或双手无串扰。A1 没有生成真实人体测量轨迹或新的轨迹 SHA256。
