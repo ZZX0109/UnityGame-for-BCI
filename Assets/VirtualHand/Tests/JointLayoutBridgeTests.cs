@@ -702,7 +702,7 @@ namespace Neuralife.VirtualHand.Tests
         /// id - 1, IsRunning/Timestamp/origin/provenance declared by the
         /// source itself.
         /// </summary>
-        sealed class FakeH03Source : Neuralife.VirtualHand.Tracking.ITrackedJointSource
+        class FakeH03Source : Neuralife.VirtualHand.Tracking.ITrackedJointSource
         {
             public bool Running = true;
             public double Timestamp_ = 10.0;
@@ -714,12 +714,13 @@ namespace Neuralife.VirtualHand.Tests
             // a fresh TryGetJoints that returns a null sample array or a
             // short (partial) array
             public bool RightNull = false, RightShort = false;
+            public string InputSource_ = "replay";
             public Neuralife.VirtualHand.Tracking.TrackedJointSample[] Samples = BuildSamples();
 
             public bool IsRunning => Running;
             public double Timestamp => Timestamp_;
             public string TrackingOriginId => "test-origin";
-            public string InputSource => "replay";
+            public string InputSource => InputSource_;
 
             public bool TryGetJoints(Neuralife.VirtualHand.SeatedHandSide side,
                 out Neuralife.VirtualHand.Tracking.TrackedJointSample[] samples)
@@ -760,6 +761,157 @@ namespace Neuralife.VirtualHand.Tests
                     };
                 return s;
             }
+        }
+
+        sealed class SequencedFakeH03Source : FakeH03Source,
+            Neuralife.VirtualHand.Tracking.ITrackedJointEpochSource,
+            Neuralife.VirtualHand.ITrackedJointSequenceSource
+        {
+            public long LeftSequence = 101;
+            public long RightSequence = 201;
+            public long LeftEpoch = 4;
+            public long RightEpoch = 8;
+            public bool LeftSequenceAvailable = true;
+            public bool RightSequenceAvailable = true;
+
+            public bool TryGetSourceSequence(SeatedHandSide side, out long sequence)
+            {
+                if (side == SeatedHandSide.Left)
+                {
+                    sequence = LeftSequence;
+                    return LeftSequenceAvailable;
+                }
+                if (side == SeatedHandSide.Right)
+                {
+                    sequence = RightSequence;
+                    return RightSequenceAvailable;
+                }
+                sequence = -1;
+                return false;
+            }
+
+            public long GetSourceEpoch(SeatedHandSide side)
+                => side == SeatedHandSide.Left ? LeftEpoch
+                 : side == SeatedHandSide.Right ? RightEpoch : -1;
+        }
+
+        [Test]
+        public void Rework9_PollFromSource_PreservesPerHandEpochAndSequence()
+        {
+            var receiverGo = TrackNGO(new GameObject("sequenced receiver"));
+            var receiver = receiverGo.AddComponent<XRHandsPoseProvider>();
+            var source = new SequencedFakeH03Source();
+            receiver.SetSource(source);
+
+            Assert.IsTrue(receiver.PollFromSource());
+            Assert.IsTrue(receiver.TryGetAcceptedSourceFrameIdentity(
+                SeatedHandSide.Left, out var leftIdentity));
+            Assert.IsTrue(receiver.TryGetAcceptedSourceFrameIdentity(
+                SeatedHandSide.Right, out var rightIdentity));
+            Assert.AreEqual((long?)101, leftIdentity.sourceSequence);
+            Assert.AreEqual((long?)201, rightIdentity.sourceSequence);
+            Assert.AreEqual((long?)4, leftIdentity.sourceEpoch);
+            Assert.AreEqual((long?)8, rightIdentity.sourceEpoch);
+            Assert.AreEqual(SeatedHandSide.Left, leftIdentity.hand);
+            Assert.AreEqual("replay", leftIdentity.source);
+            Assert.AreEqual("test-origin", leftIdentity.trackingOriginId);
+            Assert.AreEqual(10.0, leftIdentity.timestamp);
+            Assert.AreEqual("replay", leftIdentity.provenance);
+            Assert.IsTrue(leftIdentity.isValid);
+            Assert.AreEqual(1, leftIdentity.revision);
+            Assert.AreEqual(1, rightIdentity.revision);
+
+            source.Timestamp_ += 0.01;
+            source.LeftSequence++;
+            source.RightSequence++;
+            Assert.IsTrue(receiver.PollFromSource());
+            Assert.AreEqual(2, receiver.AcceptedSamples(SeatedHandSide.Left));
+            Assert.AreEqual(2, receiver.AcceptedSamples(SeatedHandSide.Right));
+
+            // A newer timestamp cannot make a duplicate source sequence fresh.
+            source.Timestamp_ += 0.01;
+            source.RightSequence++;
+            Assert.IsTrue(receiver.PollFromSource());
+            Assert.AreEqual(2, receiver.AcceptedSamples(SeatedHandSide.Left));
+            Assert.AreEqual(3, receiver.AcceptedSamples(SeatedHandSide.Right));
+
+            // A source that advertises sequences but omits one frame's identity
+            // is rejected for that side; the other hand remains independent.
+            source.Timestamp_ += 0.01;
+            source.LeftSequenceAvailable = false;
+            source.RightSequence++;
+            Assert.IsTrue(receiver.PollFromSource());
+            Assert.AreEqual(2, receiver.AcceptedSamples(SeatedHandSide.Left));
+            Assert.IsFalse(receiver.TryGetAcceptedSourceFrameIdentity(
+                SeatedHandSide.Left, out _));
+            Assert.AreEqual(4, receiver.AcceptedSamples(SeatedHandSide.Right));
+
+            // Missing identity must not clear the last source-owned sequence
+            // watermark inside the same epoch.
+            source.Timestamp_ += 0.01;
+            source.LeftSequenceAvailable = true;
+            source.LeftSequence = 102;
+            source.RightSequence++;
+            Assert.IsTrue(receiver.PollFromSource());
+            Assert.AreEqual(2, receiver.AcceptedSamples(SeatedHandSide.Left));
+            Assert.IsFalse(receiver.TryGetAcceptedSourceFrameIdentity(
+                SeatedHandSide.Left, out _));
+
+            source.Timestamp_ += 0.01;
+            source.LeftSequence = 103;
+            source.RightSequence++;
+            Assert.IsTrue(receiver.PollFromSource());
+            Assert.AreEqual(3, receiver.AcceptedSamples(SeatedHandSide.Left));
+            Assert.IsTrue(receiver.TryGetAcceptedSourceFrameIdentity(
+                SeatedHandSide.Left, out leftIdentity));
+            Assert.AreEqual((long?)103, leftIdentity.sourceSequence);
+            Assert.AreEqual(3, leftIdentity.revision);
+
+            // A declared source epoch change permits the source sequence to restart.
+            source.Timestamp_ += 0.01;
+            source.LeftEpoch++;
+            source.LeftSequence = 1;
+            source.RightSequence++;
+            Assert.IsTrue(receiver.PollFromSource());
+            Assert.AreEqual(4, receiver.AcceptedSamples(SeatedHandSide.Left));
+            Assert.IsTrue(receiver.TryGetAcceptedSourceFrameIdentity(
+                SeatedHandSide.Left, out leftIdentity));
+            Assert.AreEqual((long?)source.LeftEpoch, leftIdentity.sourceEpoch);
+            Assert.AreEqual((long?)1, leftIdentity.sourceSequence);
+        }
+
+        [Test]
+        public void Rework9_MeasuredFrameRequiresNonNegativeSourceIdentity()
+        {
+            var receiverGo = TrackNGO(new GameObject("measured sequenced receiver"));
+            var receiver = receiverGo.AddComponent<XRHandsPoseProvider>();
+            var source = new SequencedFakeH03Source { InputSource_ = "device" };
+            receiver.SetMeasuredSource(source);
+
+            Assert.IsTrue(receiver.PollFromSource());
+            Assert.IsTrue(receiver.IsMeasuredFrame(
+                receiver.GetFrame(SeatedHandSide.Left)));
+            Assert.IsTrue(receiver.TryGetAcceptedSourceFrameIdentity(
+                SeatedHandSide.Left, out var measuredIdentity));
+            Assert.IsTrue(measuredIdentity.isValid);
+
+            source.Timestamp_ += 0.01;
+            source.LeftSequenceAvailable = false;
+            source.RightSequence++;
+            Assert.IsTrue(receiver.PollFromSource());
+            Assert.IsFalse(receiver.IsMeasuredFrame(
+                receiver.GetFrame(SeatedHandSide.Left)));
+            Assert.IsFalse(receiver.TryGetAcceptedSourceFrameIdentity(
+                SeatedHandSide.Left, out _));
+
+            source.Timestamp_ += 0.01;
+            source.LeftSequenceAvailable = true;
+            source.LeftSequence++;
+            source.LeftEpoch = -1;
+            source.RightSequence++;
+            Assert.IsTrue(receiver.PollFromSource());
+            Assert.IsFalse(receiver.IsMeasuredFrame(
+                receiver.GetFrame(SeatedHandSide.Left)));
         }
 
         [Test]
