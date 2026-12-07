@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="21" result="Passed" total="21" passed="21" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-07 15:00:07Z" end-time="2026-12-07 15:00:07Z" duration="0.0980076">
+  <test-suite type="TestSuite" id="1879" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="772" result="Passed" start-time="2026-12-07 15:00:07Z" end-time="2026-12-07 15:00:07Z" duration="0.098008" total="21" passed="21" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="2741" name="Neuralife.VirtualHand.Tests.dll" fullname="C:/Users/Ait/Desktop/Neuralife-worktrees/Game04-upper-limb-r58-anatomical-jcs-20261207/Library/ScriptAssemblies/Neuralife.VirtualHand.Tests.dll" runstate="Runnable" testcasecount="722" result="Passed" start-time="2026-12-07 15:00:07Z" end-time="2026-12-07 15:00:07Z" duration="0.081477" total="21" passed="21" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="65980" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+      </properties>
+      <test-suite type="TestSuite" id="2742" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="720" result="Passed" start-time="2026-12-07 15:00:07Z" end-time="2026-12-07 15:00:07Z" duration="0.077495" total="21" passed="21" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="2743" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="720" result="Passed" start-time="2026-12-07 15:00:07Z" end-time="2026-12-07 15:00:07Z" duration="0.073665" total="21" passed="21" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="2745" name="Tests" fullname="Neuralife.VirtualHand.Tests" runstate="Runnable" testcasecount="695" result="Passed" start-time="2026-12-07 15:00:07Z" end-time="2026-12-07 15:00:07Z" duration="0.069712" total="21" passed="21" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="2135" name="UpperLimbAnatomicalFrameBuilderTests" fullname="Neuralife.VirtualHand.Tests.UpperLimbAnatomicalFrameBuilderTests" classname="Neuralife.VirtualHand.Tests.UpperLimbAnatomicalFrameBuilderTests" runstate="Runnable" testcasecount="18" result="Passed" start-time="2026-12-07 15:00:07Z" end-time="2026-12-07 15:00:07Z" duration="0.057888" total="18" passed="18" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="2151" name="AnatomicalElbowMapperRejectsMismatchedSourcesAndSingularFlexionAxes" fullname="Neuralife.VirtualHand.Tests.UpperLimbAnatomicalFrameBuilderTests.AnatomicalElbowMapperRejectsMismatchedSourcesAndSingularFlexionAxes" methodname="AnatomicalElbowMapperRejectsMismatchedSourcesAndSingularFlexionAxes" classname="Neuralife.VirtualHand.Tests.UpperLimbAnatomicalFrameBuilderTests" runstate="Runnable" seed="423392011" result="Passed" start-time="2026-12-07 15:00:07Z" end-time="2026-12-07 15:00:07Z" duration="0.013026" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2145" name="AnatomicalElbowMapperSeparatesFlexionAndPronationForBothSides" fullname="Neuralife.VirtualHand.Tests.UpperLimbAnatomicalFrameBuilderTests.AnatomicalElbowMapperSeparatesFlexionAndPronationForBothSides" methodname="AnatomicalElbowMapperSeparatesFlexionAndPronationForBothSides" classname="Neuralife.VirtualHand.Tests.UpperLimbAnatomicalFrameBuilderTests" runstate="Runnable" seed="1036463530" result="Passed" start-time="2026-12-07 15:00:07Z" end-time="2026-12-07 15:00:07Z" duration="0.005813" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2148" name="AnatomicalShoulderMapperCanSeedEachSampleFromPreviousAcceptedState" fullname="Neuralife.VirtualHand.Tests.UpperLimbAnatomicalFrameBuilderTests.AnatomicalShoulderMapperCanSeedEachSampleFromPreviousAcceptedState" methodname="AnatomicalShoulderMapperCanSeedEachSampleFromPreviousAcceptedState" classname="Neuralife.VirtualHand.Tests.UpperLimbAnatomicalFrameBuilderTests" runstate="Runnable" seed="129949476" result="Passed" start-time="2026-12-07 15:00:07Z" end-time="2026-12-07 15:00:07Z" duration="0.007055" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2147" name="AnatomicalShoulderMapperRejectsSingularAxesAndRomLimitedTargets" fullname="Neuralife.VirtualHand.Tests.UpperLimbAnatomicalFrameBuilderTests.AnatomicalShoulderMapperRejectsSingularAxesAndRomLimitedTargets" methodname="AnatomicalShoulderMapperRejectsSingularAxesAndRomLimitedTargets" classname="Neuralife.VirtualHand.Tests.UpperLimbAnatomicalFrameBuilderTests" runstate="Runnable" seed="177877587" result="Passed" start-time="2026-12-07 15:00:07Z" end-time="2026-12-07 15:00:07Z" duration="0.001869" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2146" name="AnatomicalShoulderMapperRoundTripsFkAndCancelsCommonThoraxMotion" fullname="Neuralife.VirtualHand.Tests.UpperLimbAnatomicalFrameBuilderTests.AnatomicalShoulderMapperRoundTripsFkAndCancelsCommonThoraxMotion" methodname="AnatomicalShoulderMapperRoundTripsFkAndCancelsCommonThoraxMotion" classname="Neuralife.VirtualHand.Tests.UpperLimbAnatomicalFrameBuilderTests" runstate="Runnable" seed="839915430" result="Passed" start-time="2026-12-07 15:00:07Z" end-time="2026-12-07 15:00:07Z" duration="0.002101" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2150" name="AnatomicalWristMapperRejectsTargetsOutsideSuppliedRom" fullname="Neuralife.VirtualHand.Tests.UpperLimbAnatomicalFrameBuilderTests.AnatomicalWristMapperRejectsTargetsOutsideSuppliedRom" methodname="AnatomicalWristMapperRejectsTargetsOutsideSuppliedRom" classname="Neuralife.VirtualHand.Tests.UpperLimbAnatomicalFrameBuilderTests" runstate="Runnable" seed="1228826328" result="Passed" start-time="2026-12-07 15:00:07Z" end-time="2026-12-07 15:00:07Z" duration="0.001593" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2149" name="AnatomicalWristMapperSeparatesFlexionDeviationFromForearmPronationForBothSides" fullname="Neuralife.VirtualHand.Tests.UpperLimbAnatomicalFrameBuilderTests.AnatomicalWristMapperSeparatesFlexionDeviationFromForearmPronationForBothSides" methodname="AnatomicalWristMapperSeparatesFlexionDeviationFromForearmPronationForBothSides" classname="Neuralife.VirtualHand.Tests.UpperLimbAnatomicalFrameBuilderTests" runstate="Runnable" seed="1084018682" result="Passed" start-time="2026-12-07 15:00:07Z" end-time="2026-12-07 15:00:07Z" duration="0.001807" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2143" name="AnatomicalWristTargetCalibrationMapsForearmMotionForBothSides" fullname="Neuralife.VirtualHand.Tests.UpperLimbAnatomicalFrameBuilderTests.AnatomicalWristTargetCalibrationMapsForearmMotionForBothSides" methodname="AnatomicalWristTargetCalibrationMapsForearmMotionForBothSides" classname="Neuralife.VirtualHand.Tests.UpperLimbAnatomicalFrameBuilderTests" runstate="Runnable" seed="758417145" result="Passed" start-time="2026-12-07 15:00:07Z" end-time="2026-12-07 15:00:07Z" duration="0.002359" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2144" name="AnatomicalWristTargetCalibrationRejectsSourceChanges" fullname="Neuralife.VirtualHand.Tests.UpperLimbAnatomicalFrameBuilderTests.AnatomicalWristTargetCalibrationRejectsSourceChanges" methodname="AnatomicalWristTargetCalibrationRejectsSourceChanges" classname="Neuralife.VirtualHand.Tests.UpperLimbAnatomicalFrameBuilderTests" runstate="Runnable" seed="524719811" result="Passed" start-time="2026-12-07 15:00:07Z" end-time="2026-12-07 15:00:07Z" duration="0.000656" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2136" name="BuildsSourcedFramesAfterMappingIntoPelvisBodyCoordinates" fullname="Neuralife.VirtualHand.Tests.UpperLimbAnatomicalFrameBuilderTests.BuildsSourcedFramesAfterMappingIntoPelvisBodyCoordinates" methodname="BuildsSourcedFramesAfterMappingIntoPelvisBodyCoordinates" classname="Neuralife.VirtualHand.Tests.UpperLimbAnatomicalFrameBuilderTests" runstate="Runnable" seed="1350768853" result="Passed" start-time="2026-12-07 15:00:07Z" end-time="2026-12-07 15:00:07Z" duration="0.002501" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2141" name="ElbowMapperDoesNotTreatOption2ForearmDependenceAsHumerusMotion" fullname="Neuralife.VirtualHand.Tests.UpperLimbAnatomicalFrameBuilderTests.ElbowMapperDoesNotTreatOption2ForearmDependenceAsHumerusMotion" methodname="ElbowMapperDoesNotTreatOption2ForearmDependenceAsHumerusMotion" classname="Neuralife.VirtualHand.Tests.UpperLimbAnatomicalFrameBuilderTests" runstate="Runnable" seed="840733357" result="Passed" start-time="2026-12-07 15:00:07Z" end-time="2026-12-07 15:00:07Z" duration="0.001363" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2138" name="FrameDeltasRecoverKnownBodyRotationForBothSides" fullname="Neuralife.VirtualHand.Tests.UpperLimbAnatomicalFrameBuilderTests.FrameDeltasRecoverKnownBodyRotationForBothSides" methodname="FrameDeltasRecoverKnownBodyRotationForBothSides" classname="Neuralife.VirtualHand.Tests.UpperLimbAnatomicalFrameBuilderTests" runstate="Runnable" seed="910223478" result="Passed" start-time="2026-12-07 15:00:07Z" end-time="2026-12-07 15:00:07Z" duration="0.000932" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2142" name="FrameDeltasRejectDifferentConventionsAndHandedness" fullname="Neuralife.VirtualHand.Tests.UpperLimbAnatomicalFrameBuilderTests.FrameDeltasRejectDifferentConventionsAndHandedness" methodname="FrameDeltasRejectDifferentConventionsAndHandedness" classname="Neuralife.VirtualHand.Tests.UpperLimbAnatomicalFrameBuilderTests" runstate="Runnable" seed="505819646" result="Passed" start-time="2026-12-07 15:00:07Z" end-time="2026-12-07 15:00:07Z" duration="0.000455" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2140" name="HumerusOption1IsStableWhenOption2ChangesWithForearmPose" fullname="Neuralife.VirtualHand.Tests.UpperLimbAnatomicalFrameBuilderTests.HumerusOption1IsStableWhenOption2ChangesWithForearmPose" methodname="HumerusOption1IsStableWhenOption2ChangesWithForearmPose" classname="Neuralife.VirtualHand.Tests.UpperLimbAnatomicalFrameBuilderTests" runstate="Runnable" seed="680233771" result="Passed" start-time="2026-12-07 15:00:07Z" end-time="2026-12-07 15:00:07Z" duration="0.000936" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2139" name="LegacyLandmarkSchemaRemainsUsableWithoutHandFrameAndSchemaTwoRequiresAllHandMarkers" fullname="Neuralife.VirtualHand.Tests.UpperLimbAnatomicalFrameBuilderTests.LegacyLandmarkSchemaRemainsUsableWithoutHandFrameAndSchemaTwoRequiresAllHandMarkers" methodname="LegacyLandmarkSchemaRemainsUsableWithoutHandFrameAndSchemaTwoRequiresAllHandMarkers" classname="Neuralife.VirtualHand.Tests.UpperLimbAnatomicalFrameBuilderTests" runstate="Runnable" seed="59772451" result="Passed" start-time="2026-12-07 15:00:07Z" end-time="2026-12-07 15:00:07Z" duration="0.000457" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2137" name="MirrorsLeftLandmarksAcrossWearerRightAxisAndRetainsHandedness" fullname="Neuralife.VirtualHand.Tests.UpperLimbAnatomicalFrameBuilderTests.MirrorsLeftLandmarksAcrossWearerRightAxisAndRetainsHandedness" methodname="MirrorsLeftLandmarksAcrossWearerRightAxisAndRetainsHandedness" classname="Neuralife.VirtualHand.Tests.UpperLimbAnatomicalFrameBuilderTests" runstate="Runnable" seed="602581060" result="Passed" start-time="2026-12-07 15:00:07Z" end-time="2026-12-07 15:00:07Z" duration="0.002446" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2153" name="RejectsDuplicateLandmarksDegenerateAxesAndInvalidSourceTransforms" fullname="Neuralife.VirtualHand.Tests.UpperLimbAnatomicalFrameBuilderTests.RejectsDuplicateLandmarksDegenerateAxesAndInvalidSourceTransforms" methodname="RejectsDuplicateLandmarksDegenerateAxesAndInvalidSourceTransforms" classname="Neuralife.VirtualHand.Tests.UpperLimbAnatomicalFrameBuilderTests" runstate="Runnable" seed="1318535772" result="Passed" start-time="2026-12-07 15:00:07Z" end-time="2026-12-07 15:00:07Z" duration="0.000631" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2152" name="SyntheticFixtureCannotClaimAnatomicalLandmarkProvenance" fullname="Neuralife.VirtualHand.Tests.UpperLimbAnatomicalFrameBuilderTests.SyntheticFixtureCannotClaimAnatomicalLandmarkProvenance" methodname="SyntheticFixtureCannotClaimAnatomicalLandmarkProvenance" classname="Neuralife.VirtualHand.Tests.UpperLimbAnatomicalFrameBuilderTests" runstate="Runnable" seed="974098160" result="Passed" start-time="2026-12-07 15:00:07Z" end-time="2026-12-07 15:00:07Z" duration="0.000189" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+            <test-suite type="TestFixture" id="2154" name="UpperLimbR59InputFrameSchemaTests" fullname="Neuralife.VirtualHand.Tests.UpperLimbR59InputFrameSchemaTests" classname="Neuralife.VirtualHand.Tests.UpperLimbR59InputFrameSchemaTests" runstate="Runnable" testcasecount="3" result="Passed" start-time="2026-12-07 15:00:07Z" end-time="2026-12-07 15:00:07Z" duration="0.001875" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="2156" name="InputFrameSchemaNamesItsBodyAxesAndCanonicalJointOrder" fullname="Neuralife.VirtualHand.Tests.UpperLimbR59InputFrameSchemaTests.InputFrameSchemaNamesItsBodyAxesAndCanonicalJointOrder" methodname="InputFrameSchemaNamesItsBodyAxesAndCanonicalJointOrder" classname="Neuralife.VirtualHand.Tests.UpperLimbR59InputFrameSchemaTests" runstate="Runnable" seed="19234126" result="Passed" start-time="2026-12-07 15:00:07Z" end-time="2026-12-07 15:00:07Z" duration="0.000157" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2157" name="NonFiniteRadiansAreRejectedByTheValueContract" fullname="Neuralife.VirtualHand.Tests.UpperLimbR59InputFrameSchemaTests.NonFiniteRadiansAreRejectedByTheValueContract" methodname="NonFiniteRadiansAreRejectedByTheValueContract" classname="Neuralife.VirtualHand.Tests.UpperLimbR59InputFrameSchemaTests" runstate="Runnable" seed="1934644521" result="Passed" start-time="2026-12-07 15:00:07Z" end-time="2026-12-07 15:00:07Z" duration="0.000181" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2155" name="TenJointVectorRoundTripsThroughCanonicalRadians" fullname="Neuralife.VirtualHand.Tests.UpperLimbR59InputFrameSchemaTests.TenJointVectorRoundTripsThroughCanonicalRadians" methodname="TenJointVectorRoundTripsThroughCanonicalRadians" classname="Neuralife.VirtualHand.Tests.UpperLimbR59InputFrameSchemaTests" runstate="Runnable" seed="1848769333" result="Passed" start-time="2026-12-07 15:00:07Z" end-time="2026-12-07 15:00:07Z" duration="0.000273" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

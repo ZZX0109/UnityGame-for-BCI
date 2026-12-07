@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="2" result="Failed(Child)" total="2" passed="1" failed="1" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-07 15:01:02Z" end-time="2026-12-07 15:04:05Z" duration="183.1877285">
+  <test-suite type="TestSuite" id="1000" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="123" result="Failed" site="Child" start-time="2026-12-07 15:01:02Z" end-time="2026-12-07 15:04:05Z" duration="183.187729" total="2" passed="1" failed="1" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <failure>
+      <message><![CDATA[One or more child tests had errors]]></message>
+    </failure>
+    <test-suite type="Assembly" id="1160" name="Neuralife.VirtualHand.PlayTests.dll" fullname="C:/Users/Ait/Desktop/Neuralife-worktrees/Game04-upper-limb-r58-anatomical-jcs-20261207/Library/ScriptAssemblies/Neuralife.VirtualHand.PlayTests.dll" runstate="Runnable" testcasecount="123" result="Failed" site="Child" start-time="2026-12-07 15:01:02Z" end-time="2026-12-07 15:04:05Z" duration="183.180322" total="2" passed="1" failed="1" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="36748" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <failure>
+        <message><![CDATA[One or more child tests had errors]]></message>
+      </failure>
+      <test-suite type="TestSuite" id="1161" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="119" result="Failed" site="Child" start-time="2026-12-07 15:01:02Z" end-time="2026-12-07 15:04:05Z" duration="183.179086" total="2" passed="1" failed="1" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <failure>
+          <message><![CDATA[One or more child tests had errors]]></message>
+        </failure>
+        <test-suite type="TestSuite" id="1162" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="119" result="Failed" site="Child" start-time="2026-12-07 15:01:02Z" end-time="2026-12-07 15:04:05Z" duration="183.178208" total="2" passed="1" failed="1" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <failure>
+            <message><![CDATA[One or more child tests had errors]]></message>
+          </failure>
+          <test-suite type="TestSuite" id="1164" name="PlayTests" fullname="Neuralife.VirtualHand.PlayTests" runstate="Runnable" testcasecount="104" result="Failed" site="Child" start-time="2026-12-07 15:01:02Z" end-time="2026-12-07 15:04:05Z" duration="183.177022" total="2" passed="1" failed="1" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <failure>
+              <message><![CDATA[One or more child tests had errors]]></message>
+            </failure>
+            <test-suite type="TestFixture" id="1132" name="UpperLimbForearmMotionPlayModeTests" fullname="Neuralife.VirtualHand.PlayTests.UpperLimbForearmMotionPlayModeTests" classname="Neuralife.VirtualHand.PlayTests.UpperLimbForearmMotionPlayModeTests" runstate="Runnable" testcasecount="1" result="Passed" start-time="2026-12-07 15:01:02Z" end-time="2026-12-07 15:01:05Z" duration="3.171642" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1133" name="SavedElenaRigAppliesSignedBilateralForearmPronationAndSupination" fullname="Neuralife.VirtualHand.PlayTests.UpperLimbForearmMotionPlayModeTests.SavedElenaRigAppliesSignedBilateralForearmPronationAndSupination" methodname="SavedElenaRigAppliesSignedBilateralForearmPronationAndSupination" classname="Neuralife.VirtualHand.PlayTests.UpperLimbForearmMotionPlayModeTests" runstate="Runnable" seed="1234889545" result="Passed" start-time="2026-12-07 15:01:02Z" end-time="2026-12-07 15:01:05Z" duration="3.164977" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[UpperLimbTraceRecorder] Recording: C:/Users/Ait/AppData/LocalLow/DefaultCompany/Game04-VirtualHand\NeuralifeUpperLimb\upper-limb-v4-20261207T150102481Z-3d228d1a1e4a48bcaff4dfe8cfff5e02.ndjson.partial
+]]></output>
+              </test-case>
+            </test-suite>
+            <test-suite type="TestFixture" id="1134" name="UpperLimbSingularityPlayModeTests" fullname="Neuralife.VirtualHand.PlayTests.UpperLimbSingularityPlayModeTests" classname="Neuralife.VirtualHand.PlayTests.UpperLimbSingularityPlayModeTests" runstate="Runnable" testcasecount="1" result="Failed" site="Child" start-time="2026-12-07 15:01:05Z" end-time="2026-12-07 15:04:05Z" duration="180.002690" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <failure>
+                <message><![CDATA[One or more child tests had errors]]></message>
+              </failure>
+              <test-case id="1135" name="ActualBoundElenaRigEntersAndRecoversFromNearExtensionWithoutBranchFlip" fullname="Neuralife.VirtualHand.PlayTests.UpperLimbSingularityPlayModeTests.ActualBoundElenaRigEntersAndRecoversFromNearExtensionWithoutBranchFlip" methodname="ActualBoundElenaRigEntersAndRecoversFromNearExtensionWithoutBranchFlip" classname="Neuralife.VirtualHand.PlayTests.UpperLimbSingularityPlayModeTests" runstate="Runnable" seed="1562640631" result="Failed" start-time="2026-12-07 15:01:05Z" end-time="2026-12-07 15:04:05Z" duration="180.001319" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <failure>
+                  <message><![CDATA[Timeout value of 180000ms was exceeded]]></message>
+                </failure>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[UpperLimbTraceRecorder] Recording: C:/Users/Ait/AppData/LocalLow/DefaultCompany/Game04-VirtualHand\NeuralifeUpperLimb\upper-limb-v4-20261207T150105580Z-319da82200dd4f61b8dab536153bc969.ndjson.partial
+]]></output>
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>
