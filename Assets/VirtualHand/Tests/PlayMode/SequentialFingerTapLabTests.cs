@@ -49,20 +49,39 @@ namespace Neuralife.VirtualHand.Tests
         }
 
         /// <summary>Drives ONE flexion cycle on a finger CONTROL channel of
-        /// the right hand through the accepted SetControls contract: curls
-        /// to full flexion then back to open, so the actual bone angle
-        /// crosses the tap threshold up and the release threshold down.</summary>
-        IEnumerator CurlCycle(int controlChannel)
+        /// a given hand through the accepted SetControls contract: curls to
+        /// full flexion then back to open, so the actual bone angle crosses
+        /// the tap threshold up and the release threshold down.</summary>
+        IEnumerator CurlCycle(int controlChannel, HandRigDriver driver = null)
         {
+            var d = driver != null ? driver : _rightDriver;
             var curl = new float[20];
             curl[controlChannel] = 1f;
             var open = new float[20];
             for (int phase = 0; phase < 4; phase++)
             {
-                _rightDriver.SetControls(phase < 2 ? curl : open);
+                d.SetControls(phase < 2 ? curl : open);
                 yield return null;
             }
         }
+
+        /// <summary>The five UNSEEN order entries used for acceptance: a
+        /// full five-finger sequence no preset pattern contains, not a
+        /// palindrome, both hands get their own order.</summary>
+        static readonly SequentialFingerTapLab.Finger[] FiveOrder =
+        {
+            SequentialFingerTapLab.Finger.Ring,
+            SequentialFingerTapLab.Finger.Thumb,
+            SequentialFingerTapLab.Finger.Little,
+            SequentialFingerTapLab.Finger.Index,
+            SequentialFingerTapLab.Finger.Middle,
+        };
+
+        /// <summary>The frozen per-finger MCP/PIP control channels matching
+        /// FlexionChannel (thumb is scored on PIP control 1 — this rig's
+        /// thumb MCP control 0 has no bone travel, H17-127 measured).</summary>
+        static readonly int[] ControlOf =
+            { 1, 4, 8, 12, 16 };
 
         [UnityTest]
         public IEnumerator SavedScene_UnseenOrder_Completes()
@@ -70,52 +89,83 @@ namespace Neuralife.VirtualHand.Tests
             yield return LoadScene();
             _lab.refractorySeconds = 0.02f;
 
-            // UNSEEN order (not a preset pattern): Little, Middle, Thumb
-            Assert.IsTrue(_lab.SetOrder(new[]
-                {
-                    SequentialFingerTapLab.Finger.Little,
-                    SequentialFingerTapLab.Finger.Middle,
-                    SequentialFingerTapLab.Finger.Thumb,
-                }),
-                "an unseen order arms");
+            // UNSEEN FIVE-FINGER order (not a preset pattern)
+            Assert.IsTrue(_lab.SetOrder(FiveOrder), "an unseen order arms");
             Assert.IsTrue(_lab.OrderArmed);
+            Assert.AreEqual(5, _lab.OrderLength, "the order has five steps");
 
-            // perform the order with the actual bones; the lab's own Update
-            // evaluates every frame, so taps score as the bones really move.
-            // The thumb is driven through its PIP control: this Elena rig's
-            // thumb MCP control (0) has no bone travel (H17-127 measured
-            // span 0), the PIP (control 1) is the honest moving thumb bone.
-            yield return CurlCycle(16); // little MCP control
-            yield return CurlCycle(8);  // middle MCP control
-            yield return CurlCycle(1);  // thumb PIP control
+            // perform the whole order with the actual bones; the lab's own
+            // Update evaluates every frame, so taps score as the bones move
+            for (int i = 0; i < FiveOrder.Length; i++)
+                yield return CurlCycle(ControlOf[(int)FiveOrder[i]]);
 
             Assert.IsTrue(_lab.OrderCompleted,
-                "the unseen order completes by operating the actual " +
-                "Elena controls; refusal=" + _lab.LastRefusal +
+                "the unseen FIVE-finger order completes by operating the " +
+                "actual Elena controls; refusal=" + _lab.LastRefusal +
                 " trace=" + _lab.ExportTrace());
-            Assert.AreEqual(3, _lab.OrderPosition,
-                "all three order steps matched");
+            Assert.AreEqual(5, _lab.OrderPosition,
+                "all five order steps matched");
             Assert.AreEqual(0, _lab.WrongCount, "no wrong fingers");
             Assert.AreEqual(0, _lab.RepeatCount, "no repeated fingers");
-            Assert.AreEqual(1, _lab.TapCount(SequentialFingerTapLab.Finger.Little));
-            Assert.AreEqual(1, _lab.TapCount(SequentialFingerTapLab.Finger.Middle));
-            Assert.AreEqual(1, _lab.TapCount(SequentialFingerTapLab.Finger.Thumb));
+            for (int f = 0; f < 5; f++)
+                Assert.AreEqual(1, _lab.TapCount((SequentialFingerTapLab.Finger)f),
+                    ((SequentialFingerTapLab.Finger)f).ToString() + " tapped once");
 
-            // the trace records the tap sequence
-            Assert.That(_lab.Trace, Does.Contain("tap:Little"));
-            Assert.That(_lab.Trace, Does.Contain("tap:Middle"));
-            Assert.That(_lab.Trace, Does.Contain("tap:Thumb"));
+            // the trace records the exact five-tap sequence
+            for (int i = 0; i < FiveOrder.Length; i++)
+                Assert.That(_lab.Trace, Does.Contain("tap:" + FiveOrder[i]));
 
-            // two inter-tap intervals between three correct taps, both real
-            Assert.AreEqual(2, _lab.InterTapIntervals.Count,
+            // four inter-tap intervals between five correct taps, all real
+            Assert.AreEqual(4, _lab.InterTapIntervals.Count,
                 "one interval per correct tap after the first");
-            Assert.That(_lab.InterTapIntervals[0], Is.GreaterThan(0f));
-            Assert.That(_lab.InterTapIntervals[1], Is.GreaterThan(0f));
+            for (int i = 0; i < 4; i++)
+                Assert.That(_lab.InterTapIntervals[i], Is.GreaterThan(0f));
 
             // the machine trace carries the manual provenance banner
             string trace = _lab.ExportTrace();
             StringAssert.Contains("MANUAL software geometry", trace);
             StringAssert.DoesNotContain("patient movement measured", trace);
+        }
+
+        [UnityTest]
+        public IEnumerator LeftHand_UnseenOrder_Completes_Bilaterally()
+        {
+            yield return LoadScene();
+            _lab.refractorySeconds = 0.02f;
+
+            // the LEFT hand is a first-class operator: a distinct unseen
+            // five-finger order completes on the left side's own bones
+            var leftOrder = new[]
+            {
+                SequentialFingerTapLab.Finger.Middle,
+                SequentialFingerTapLab.Finger.Index,
+                SequentialFingerTapLab.Finger.Ring,
+                SequentialFingerTapLab.Finger.Little,
+                SequentialFingerTapLab.Finger.Thumb,
+            };
+            Assert.IsTrue(_lab.SetActiveSide(HandSide.Left),
+                "the left side activates");
+            Assert.IsTrue(_lab.SetOrder(leftOrder), "the left order arms");
+
+            var leftDriver = _jointLab.leftDriver;
+            Assert.IsNotNull(leftDriver, "the left rig driver is wired");
+            for (int i = 0; i < leftOrder.Length; i++)
+                yield return CurlCycle(ControlOf[(int)leftOrder[i]], leftDriver);
+
+            Assert.IsTrue(_lab.OrderCompleted,
+                "the LEFT hand completes its own unseen five-finger order; " +
+                "refusal=" + _lab.LastRefusal + " trace=" + _lab.ExportTrace());
+            Assert.AreEqual(5, _lab.OrderPosition);
+            Assert.AreEqual(0, _lab.WrongCount);
+            Assert.That(_lab.Trace, Does.Contain("tap:Middle"));
+            Assert.That(_lab.Trace, Does.Contain("tap:Thumb"),
+                "the first and last left taps both scored");
+
+            // bilateral independence: switching back to the right side
+            // resets the trial — the left completion never leaks right
+            Assert.IsTrue(_lab.SetActiveSide(HandSide.Right));
+            Assert.AreEqual(0, _lab.OrderPosition,
+                "the side switch reset the completed left trial");
         }
 
         [UnityTest]
@@ -284,9 +334,11 @@ namespace Neuralife.VirtualHand.Tests
         {
             yield return LoadScene();
             _lab.refractorySeconds = 0f;
-            Assert.IsTrue(_lab.SetOrder(new[]
-                { SequentialFingerTapLab.Finger.Index }));
-            yield return CurlCycle(4);
+            // the capture shows a COMPLETED five-finger trial: every finger
+            // tapped once so the board counters and the trace are legible
+            Assert.IsTrue(_lab.SetOrder(FiveOrder), "the five order arms");
+            for (int i = 0; i < FiveOrder.Length; i++)
+                yield return CurlCycle(ControlOf[(int)FiveOrder[i]]);
             Assert.IsTrue(_lab.OrderCompleted, "the capture trial completed");
             yield return null; // one frame so the live board shows the result
 
@@ -314,9 +366,9 @@ namespace Neuralife.VirtualHand.Tests
                 "evidence", "GLM-H17-129");
             System.IO.Directory.CreateDirectory(dir);
             System.IO.File.WriteAllBytes(System.IO.Path.Combine(dir,
-                "r1-scene.png"), tex.EncodeToPNG());
+                "r2-scene.png"), tex.EncodeToPNG());
             System.IO.File.WriteAllText(System.IO.Path.Combine(dir,
-                "r1-trace.json"), _lab.ExportTrace());
+                "r2-trace.json"), _lab.ExportTrace());
 
             // content gate: the capture shows the scene (not the clear color)
             int hits = 0;
