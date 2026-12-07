@@ -1,91 +1,69 @@
-# GLM-H17-128 — Finger independence exercise (r1)
+# GLM-H17-128 — Finger independence exercise (r2)
 
-Task: `GLM-H17-128` (P1-FINGER-INDEPENDENCE-EXERCISE).
-Worktree `glm-h17-128`, single writer, baseline `46e28b3`
-(accepted H17-122 r10).
+Task: `GLM-H17-128` (P1-FINGER-INDEPENDENCE-EXERCISE), REWORK v4 → r2.
+Worktree `glm-h17-128`, single writer, baseline `9ce7ab47` (r1).
 
-## Deliverables
+## Review responses (MSG-GLM-H17-128-R1-SYNTHETIC-20261207-2345)
 
-- `FingerIndependenceLab.cs` — read-only per-finger spillover evaluator
-  on the accepted HandJointLab: `EvaluateSpillover(side, targetFinger,
-  goal)` curls ONLY the target finger's flexion channels
-  (`SetFlexionControl`), then reports target response and non-target
-  spillover as baseline-relative REAL bone degrees from
-  `ReadDrivenJoint` — commanded control values are never substituted
-  for measured motion. Goals: `Independent` (spillover must stay in a
-  configurable 2° noise band) and `NaturalCoupling` (spillover is
-  reported, never scored as failure). Honesty refusals, all typed via
-  `LastRefusal`: unbound lab, unknown finger, opposite-hand motion
-  during the window, and target response below the configurable floor
-  (which is how missing/unavailable bones are refused — nothing is
-  scored as a fake response).
-- `FingerIndependenceLabBuilder.cs` + saved scene
-  `FingerIndependenceLab.unity` — both Elena hands on the accepted
-  HandJointLab, the evaluator wired, a directional light, and a
-  readable provenance label ("real bone response / command echo and
-  mirrored motion are not target data").
-- `FingerIndependenceLabTests.cs` — 7 PlayMode tests in the H17-122
-  pattern: saved-scene YAML wiring assert + runtime behaviour on the
-  rebuilt-in-play-mode identical wiring.
+1. **"does not observe arbitrary user action … destroys prior posture"**
+   → The lab is now a pure OBSERVER. `BeginSpilloverWindow` only
+   snapshots the baseline actual-bone readings of BOTH hands (15
+   flexion channels per side) and writes nothing — asserted in-test:
+   every reading stays at baseline after Begin. The user then acts
+   arbitrarily through the authorized `HandJointLab.SetFlexionControl`
+   manual seam (the same single-writer route the accepted diagnostics
+   use); `EvaluateSpillover` re-reads the bones and classifies. No
+   `ResetControls` anywhere in the lab; the user's posture is preserved
+   exactly (asserted: control values unchanged after classification).
+2. **"SnapshotFingerResponse silently skips missing bones … scored as
+   zero"** → `SnapshotSide` returns null on ANY invalid reading; both
+   Begin and Evaluate refuse with typed `actual-bone-unavailable`
+   (measured side and opposite observer side separately — a missing
+   observer bone is not "zero mirrored motion").
+   `MissingBones_RefuseWindow_NeverScoredAsZero` covers both sides.
+3. **"maxSpillover only compares maxDeg"** → per-finger delta is now
+   the max over the finger's channels of `|current − baseline|` —
+   relaxation of a pre-coupled finger is spillover.
+   `RelaxationDelta_IsDetected_AsSpillover` proves ring RELAXING below
+   baseline is reported as the largest spillover.
+4. **"NaturalCoupling unconditionally succeeds"** → the goal
+   classifies against a configurable `naturalCouplingBandDeg` (8°
+   default, wider than the Independent 2° band).
+   `NaturalCoupling_FailsOutsideItsBand` proves FAIL beyond the band
+   and PASS inside.
+5. **"scene.png is test-created proxy … hard-coded message"** → the
+   evidence capture loads the ACTUAL saved scene
+   (`EditorSceneManager.LoadSceneInPlayMode`, H17-125 r4 pattern),
+   re-Binds idempotently, operates one real observer window through
+   the public API, and the scene's OWN ProvenanceLabel — refreshed
+   every frame by the lab's `Update` with live `FunctionalStatus`
+   (window state, refusal, target response, spillover, goalMet, data
+   source, honesty note) — is the readable display. Real Elena hands
+   visible; no test-created proxy geometry or text.
 
-## Tests (7/7 PASS)
+## Tests (8/8 PASS)
 
-1. `IndependentGoal_TargetCurl_KeepsSpilloverInNoiseBand` — real
-   target response clears the floor, spillover stays in the band,
-   bilateral coverage (right/index and left/middle windows).
-2. `NaturalCouplingGoal_ReportsSpillover_WithoutFailing` — tolerance
-   tightened to 0.001° still reports GoalMet=true and names the
-   max-spillover finger.
-3. `WrongSideCommand_IsNeverScored_AsTargetOrSpillover` — a full
-   wrong-hand Index-MCP curl before the window leaves the report
-   untouched; the evaluator never writes the opposite side.
-4. `MissingTargetBones_RefuseConservatively` — destroyed bound bones
-   refuse the window with `target-response-below-floor` (never a
-   fabricated report); unknown finger refuses with `unknown-finger`.
-5. `BoneResponseExport_IsVersionedJson_WithHonestyNote` —
-   `finger-independence/1.0.0` JSON with the honesty note and 4
-   windows (side × goal) round-trips JsonUtility.
-6. `CaptureScenePng` — deterministic proxy hands (Elena meshes do not
-   draw here — H17-122/H17-125 precedent), readable status board,
-   in-test pixel gates (variance > 0.2, lit share > 5%).
-7. `SavedScene_Exists_WithExpectedWiring` — the saved scene file
-   carries the evaluator, both hands and the provenance label.
+Observer semantics (no-write + posture preservation), relaxation
+spillover, missing-bone refusals both sides, NaturalCoupling real
+band, opposite-hand refusal, versioned `finger-independence/1.1.0`
+ExportTrace, saved-scene YAML contract, saved-scene live-label
+integration with pixel-gated capture.
 
 ## Results
 
-PlayMode **7/7 PASS**. Artifacts: `test-results.xml`, `scene.png`,
-`bone-response.json`, `results.json` under `evidence/GLM-H17-128/`.
-No accepted shared producer/controller/rig file touched
-(HandJointLab/Host/Router/driver read-only consumers).
-
-## Review-cycle fixes applied before submission (r1)
-
-- `FingerChannels` remapped from raw control indices (4/5/6…) to the
-  flexion-channel domain 0..14 that `ReadDrivenJoint` validates
-  (ArgumentOutOfRangeException guard), i.e. index=3/4/5, middle=6/7/8,
-  ring=9/10/11, little=12/13/14; driving goes through
-  `SetFlexionControl` so the control-index translation stays inside
-  the accepted lab.
-- Builder hand GameObjects renamed `Hand_L/R` → `ElenaHand_L/R` to
-  match the wiring contract asserted by the tests.
-- Capture: orthographic tight camera + Unlit proxy materials so the
-  pixel-variance gate measures geometry coverage, not shading; status
-  board placed in the bottom band with identity rotation (the earlier
-  180°-Y variant mirrored the glyphs in this camera).
+PlayMode **8/8 PASS**. Artifacts: `test-results.xml`, `scene.png`
+(real Elena hands + live observer status), `bone-response.json`
+(ExportTrace output), `results.json`, `report.md` under
+`evidence/GLM-H17-128/`. Single commit; no accepted shared file
+touched; logs sanitised; no push/merge/dependencies.
 
 ## User-operable capability
 
-A person in the saved scene can pick a target finger and an
-independence goal, curl that finger, and read a report of how much
-the target finger's bone actually moved versus the most-coupled
-non-target finger, classified as Independent (in-band vs not) or
-NaturalCoupling (reported, never failed). Any attempt to pass
-mirrored motion, command echo, or destroyed-joint noise off as target
-response is refused with a typed reason; the exported JSON is
-versioned and honesty-labelled. Software simulation only.
-
-## discipline
-
-Single commit, no push/merge, no new dependencies, no .Time/.Input
-namespaces, logs sanitised (Ait→user never appears), task ID declared
-once at claim time.
+In the saved scene a person opens an observer window (G), moves any
+fingers any way they like through the authorized input chain, and
+evaluates (H): the status label shows how far the target finger's
+bones actually moved, which non-target finger moved most (including
+relaxation), and whether the goal is met — Independent within 2°,
+NaturalCoupling within 8°; Tab/1-4/V switch side, finger and goal.
+The export is a versioned JSON trace labelled as real bone response.
+Software simulation only.

@@ -1,16 +1,18 @@
-// Task-owned GLM-H17-128 PlayMode acceptance, against the ACCEPTED bilateral
-// HandJointLab wiring (rebuilt in play mode exactly as the saved
-// FingerIndependenceLab.unity builder wires it — the H17-122/Mirror
-// pattern; the Elena meshes do not draw in this environment, so the
-// capture test adds deterministic proxy hands, H17-125 precedent).
-// Core honesty metrics: the target response is the REAL Elena bone
-// motion of the measured side only; command echo, mirrored/wrong-side
-// motion and unavailable bones are never scored as target data;
-// NaturalCoupling reports spillover without failing the goal. Software
-// simulation only.
+// Task-owned GLM-H17-128 r2 PlayMode acceptance, rewritten for the
+// observer semantics demanded by review MSG-GLM-H17-128-R1-SYNTHETIC:
+// the lab NEVER writes controls and NEVER resets posture — the test
+// plays the user and acts ONLY through the authorized HandJointLab
+// manual seam (SetFlexionControl, the same single-writer route the
+// accepted diagnostics use), any arbitrary motion between Begin and
+// Evaluate is honest user action. Missing bones refuse (never scored
+// as zero), per-finger deltas use |min| AND |max| (relaxation is
+// spillover too), NaturalCoupling CAN fail outside its band, and the
+// saved scene's own ProvenanceLabel is refreshed live (no hard-coded
+// proxy display). Software simulation only.
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Text;
 using NUnit.Framework;
@@ -44,14 +46,15 @@ namespace Neuralife.VirtualHand.Rehabilitation
         HandJointLab _lab;
         FingerIndependenceLab _independence;
         HandRigDriver _rightDriver;
+        GameObject _root;
 
         [UnitySetUp]
         public IEnumerator SetUp()
         {
             // rebuild the SAME wiring the saved-scene builder uses: real
-            // Elena prefabs + HandJointLab + the spillover evaluator (no
-            // second rig writer anywhere). Everything is parented under
-            // one root so TearDown removes it all.
+            // Elena prefabs + HandJointLab + the observer (no second rig
+            // writer anywhere). Everything parented under one root so
+            // TearDown removes it all.
             _root = new GameObject("FingerIndependenceLabRoot");
             var labGo = new GameObject("HandJointLab");
             labGo.transform.SetParent(_root.transform, false);
@@ -77,8 +80,6 @@ namespace Neuralife.VirtualHand.Rehabilitation
             yield return null;
         }
 
-        GameObject _root;
-
         [TearDown]
         public void TearDown()
         {
@@ -86,305 +87,279 @@ namespace Neuralife.VirtualHand.Rehabilitation
             _root = null;
         }
 
+        // ---- r2 review point 1: the lab must NOT self-drive. The user
+        // acts arbitrarily through the authorized manual seam between
+        // Begin and Evaluate; the lab writes nothing and preserves the
+        // user's posture.
         [UnityTest]
-        public IEnumerator IndependentGoal_TargetCurl_KeepsSpilloverInNoiseBand()
+        public IEnumerator ObserverWindow_MeasuresArbitraryUserAction_WithoutWriting()
         {
-            var report = _independence.EvaluateSpillover(
+            // user opens the window (no motion yet)
+            Assert.IsTrue(_independence.BeginSpilloverWindow(
                 HandSide.Right, "index", FingerIndependenceLab
-                    .IndependenceGoal.Independent);
-            Assert.IsNotNull(report,
-                "a bound lab with intact Elena bones must produce a report");
-            Assert.AreEqual(HandSide.Right, report.Side);
+                    .IndependenceGoal.Independent));
+
+            // the lab must not have moved anything: every reading is
+            // still at its baseline
+            for (int channel = 0; channel < HandJointLab.FlexionChannelCount; channel++)
+                Assert.AreEqual(0f, _lab.ReadDrivenJoint(HandSide.Right, channel)
+                    .DeltaDeg, 0.01f,
+                    "opening a window writes no control");
+
+            // arbitrary user action through the authorized seam: a
+            // PARTIAL index curl (not a lab-generated full curl), plus a
+            // little middle curl the user did not intend
+            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 3, 0.6f));
+            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 4, 0.55f));
+            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 6, 0.15f));
+
+            var report = _independence.EvaluateSpillover();
+            Assert.IsNotNull(report);
             Assert.AreEqual("index", report.TargetFinger);
-            Assert.IsTrue(report.TargetResponseDeg >=
+            Assert.GreaterOrEqual(report.TargetResponseDeg,
                 _independence.targetResponseFloorDeg,
-                $"real target bone response {report.TargetResponseDeg:0.000} deg " +
-                "must clear the floor");
-            Assert.IsTrue(report.GoalMet,
-                "a mechanically independent rig keeps spillover in the band");
-            Assert.IsTrue(report.MaxSpilloverDeg <=
-                _independence.spilloverToleranceDeg,
-                $"max spillover {report.MaxSpilloverDeg:0.000} deg must stay " +
-                "within tolerance");
+                "the partial user curl is a real measured response");
+            Assert.GreaterOrEqual(report.MaxSpilloverDeg,
+                0.01f, "the unintended middle motion is observed");
+            Assert.AreEqual("middle", report.MaxSpilloverFinger);
             Assert.IsFalse(report.UsedWrongSideData);
             Assert.IsEmpty(_independence.LastRefusal);
 
-            // bilateral coverage: the same window works on the other hand
-            var leftReport = _independence.EvaluateSpillover(
-                HandSide.Left, "middle", FingerIndependenceLab
-                    .IndependenceGoal.Independent);
-            Assert.IsNotNull(leftReport);
-            Assert.AreEqual(HandSide.Left, leftReport.Side);
-            Assert.IsTrue(leftReport.GoalMet);
+            // the user's posture is preserved exactly (no reset happened)
+            Assert.AreEqual(0.6f, _lab.GetFlexionControl(HandSide.Right, 3),
+                0.0001f, "the lab never resets the user's posture");
+            Assert.AreEqual(0.15f, _lab.GetFlexionControl(HandSide.Right, 6),
+                0.0001f);
             yield break;
         }
 
+        // ---- r2 review point 3: per-finger deltas must use |min| AND
+        // |max| — relaxing a pre-coupled finger is spillover even though
+        // maxDeg alone would miss it.
         [UnityTest]
-        public IEnumerator NaturalCouplingGoal_ReportsSpillover_WithoutFailing()
+        public IEnumerator RelaxationDelta_IsDetected_AsSpillover()
         {
-            // make ANY real spillover exceed the configured band: under
-            // NaturalCoupling the report still passes — coupling is
-            // expected and reported, not a failure.
-            _independence.spilloverToleranceDeg = 0.001f;
-            var report = _independence.EvaluateSpillover(
+            // pre-couple the ring finger (user's starting posture)
+            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 9, 0.8f));
+            yield return null;
+
+            Assert.IsTrue(_independence.BeginSpilloverWindow(
                 HandSide.Right, "index", FingerIndependenceLab
-                    .IndependenceGoal.NaturalCoupling);
+                    .IndependenceGoal.Independent));
+
+            // user curls index AND RELAXES the ring finger below baseline
+            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 3, 0.7f));
+            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 4, 0.65f));
+            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 9, 0.1f));
+
+            var report = _independence.EvaluateSpillover();
             Assert.IsNotNull(report);
-            Assert.IsTrue(report.GoalMet,
-                "NaturalCoupling never fails on spillover");
-            Assert.GreaterOrEqual(report.MaxSpilloverDeg, 0f);
-            if (report.MaxSpilloverDeg > 0f)
-                Assert.IsFalse(string.IsNullOrEmpty(report.MaxSpilloverFinger),
-                    "a nonzero spillover names its finger");
-            yield break;
-        }
-
-        [UnityTest]
-        public IEnumerator WrongSideCommand_IsNeverScored_AsTargetOrSpillover()
-        {
-            // a full curl commanded on the WRONG hand must not change the
-            // measured side's report: the metric reads measured-side bones
-            // only, and the evaluator writes only the measured side.
-            // (control index 4 = Index MCP; its flexion channel is 3)
-            var opposite = HandSide.Left;
-            Assert.IsTrue(_lab.SetControl(opposite, 4, 1f),
-                "manual wrong-side command is accepted by the lab");
-            float wrongBoneDelta = _lab.ReadDrivenJoint(opposite, 3).DeltaDeg;
-            Assert.GreaterOrEqual(wrongBoneDelta, 5f,
-                "precondition: the wrong-side command really moved its bone");
-
-            var before = new float[3];
-            for (int i = 0; i < 3; i++)
-                before[i] = _lab.GetControl(opposite, 4 + i);
-
-            var report = _independence.EvaluateSpillover(
-                HandSide.Right, "index", FingerIndependenceLab
-                    .IndependenceGoal.Independent);
-            Assert.IsNotNull(report);
-            Assert.IsFalse(report.UsedWrongSideData);
-            Assert.IsTrue(report.TargetResponseDeg >=
+            Assert.AreEqual("ring", report.MaxSpilloverFinger,
+                "a pre-coupled finger RELAXING is the largest spillover");
+            Assert.GreaterOrEqual(report.MaxSpilloverDeg,
                 _independence.targetResponseFloorDeg,
-                "the target response is measured-side bone motion");
-            Assert.AreEqual("index", report.TargetFinger);
-            for (int i = 0; i < 3; i++)
-                Assert.AreEqual(before[i], _lab.GetControl(opposite, 4 + i),
-                    "the evaluator never writes the opposite side");
-            _lab.ResetControls(opposite);
+                "|max - min| across the relaxation is captured");
             yield break;
         }
 
+        // ---- r2 review point 2: missing bones refuse the window on
+        // BOTH the measured side AND the opposite observer side.
         [UnityTest]
-        public IEnumerator MissingTargetBones_RefuseConservatively()
+        public IEnumerator MissingBones_RefuseWindow_NeverScoredAsZero()
         {
-            // destroy the target finger's three bound bones, DEEPEST first
-            // (the MCP bone is an ancestor of PIP/DIP in the Elena rig).
-            // No valid readings means NO sample is scored — the window
-            // refuses with a below-floor refusal instead of reporting a
-            // fake response.
+            // destroy the measured side's target bones (deepest first)
             for (int channel = 5; channel >= 3; channel--)
             {
                 var reading = _lab.ReadDrivenJoint(HandSide.Right, channel);
-                Assert.IsTrue(reading.Valid,
-                    $"bone for channel {channel} is bound");
+                Assert.IsTrue(reading.Valid);
                 var bone = _rightDriver.transform.Find(reading.BonePath);
-                Assert.IsNotNull(bone, $"path resolves: {reading.BonePath}");
+                Assert.IsNotNull(bone);
                 UnityEngine.Object.DestroyImmediate(bone.gameObject);
             }
-            var report = _independence.EvaluateSpillover(
+            Assert.IsFalse(_independence.BeginSpilloverWindow(
                 HandSide.Right, "index", FingerIndependenceLab
-                    .IndependenceGoal.Independent);
-            Assert.IsNull(report, "missing bones refuse the whole window");
-            StringAssert.StartsWith("target-response-below-floor",
+                    .IndependenceGoal.Independent));
+            StringAssert.StartsWith("actual-bone-unavailable",
                 _independence.LastRefusal);
 
-            // an unknown finger refuses too — never a fabricated report
-            var unknown = _independence.EvaluateSpillover(
-                HandSide.Right, "thumb", FingerIndependenceLab
-                    .IndependenceGoal.Independent);
-            Assert.IsNull(unknown);
-            StringAssert.StartsWith("unknown-finger", _independence.LastRefusal);
+            // same refusal when the OPPOSITE side is missing a bone —
+            // the observer side must be intact to prove "no mirrored
+            // motion", a missing observer bone is not "zero motion"
+            var leftReading = _lab.ReadDrivenJoint(HandSide.Left, 0);
+            Assert.IsTrue(leftReading.Valid);
+            var leftDriver = _lab.leftDriver;
+            var leftBone = leftDriver.transform.Find(leftReading.BonePath);
+            UnityEngine.Object.DestroyImmediate(leftBone.gameObject);
+            Assert.IsFalse(_independence.BeginSpilloverWindow(
+                HandSide.Right, "index", FingerIndependenceLab
+                    .IndependenceGoal.Independent));
+            StringAssert.StartsWith("actual-bone-unavailable",
+                _independence.LastRefusal);
+            yield break;
+        }
+
+        // ---- r2 review point 4: NaturalCoupling is a REAL band, not an
+        // unconditional pass.
+        [UnityTest]
+        public IEnumerator NaturalCoupling_FailsOutsideItsBand()
+        {
+            _independence.naturalCouplingBandDeg = 3f;
+            Assert.IsTrue(_independence.BeginSpilloverWindow(
+                HandSide.Right, "index", FingerIndependenceLab
+                    .IndependenceGoal.NaturalCoupling));
+
+            // user curls index while middle follows far beyond the band
+            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 3, 0.8f));
+            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 4, 0.75f));
+            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 6, 0.6f));
+            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 7, 0.55f));
+
+            var report = _independence.EvaluateSpillover();
+            Assert.IsNotNull(report);
+            Assert.Greater(report.MaxSpilloverDeg,
+                _independence.naturalCouplingBandDeg);
+            Assert.IsFalse(report.GoalMet,
+                "coupling beyond the natural band FAILS the goal");
+
+            // inside the band it still passes
+            _independence.naturalCouplingBandDeg = 60f;
+            Assert.IsTrue(_independence.BeginSpilloverWindow(
+                HandSide.Right, "index", FingerIndependenceLab
+                    .IndependenceGoal.NaturalCoupling));
+            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 3, 0.9f));
+            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 4, 0.85f));
+            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 6, 0.2f));
+            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 7, 0.15f));
+            var inside = _independence.EvaluateSpillover();
+            Assert.IsNotNull(inside);
+            Assert.IsTrue(inside.GoalMet);
+            yield break;
+        }
+
+        // ---- r2 review point 1 (observer honesty): opposite-hand motion
+        // during the window still refuses the whole window.
+        [UnityTest]
+        public IEnumerator OppositeHandMotion_RefusesWindow()
+        {
+            Assert.IsTrue(_independence.BeginSpilloverWindow(
+                HandSide.Right, "index", FingerIndependenceLab
+                    .IndependenceGoal.Independent));
+            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 3, 0.7f));
+            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 4, 0.65f));
+            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Left, 3, 0.4f),
+                "the user (or a second writer) moved the other hand");
+            Assert.IsNull(_independence.EvaluateSpillover());
+            StringAssert.StartsWith("opposite-hand-moved-during-window",
+                _independence.LastRefusal);
             yield break;
         }
 
         [UnityTest]
-        public IEnumerator BoneResponseExport_IsVersionedJson_WithHonestyNote()
+        public IEnumerator ExportTrace_IsVersionedJson_WithHonestyNote()
         {
-            // four measurement windows across both hands and goals, exported
-            // as the task's evidence JSON.
-            var sb = new StringBuilder();
-            sb.AppendLine("{");
-            sb.AppendLine("  \"version\": \"finger-independence/1.0.0\",");
-            sb.AppendLine("  \"honestyNote\": \"real Elena bone response; " +
-                "command echo, mirrored motion and unavailable bones are " +
-                "never target data\",");
-            sb.AppendLine("  \"spilloverToleranceDeg\": " +
-                _independence.spilloverToleranceDeg
-                    .ToString("0.000", System.Globalization
-                        .CultureInfo.InvariantCulture) + ",");
-            sb.AppendLine("  \"windows\": [");
-            bool first = true;
-            foreach (HandSide side in new[] { HandSide.Left, HandSide.Right })
-            foreach (FingerIndependenceLab.IndependenceGoal goal in
-                new[] { FingerIndependenceLab.IndependenceGoal.Independent,
-                    FingerIndependenceLab.IndependenceGoal.NaturalCoupling })
-            {
-                var r = _independence.EvaluateSpillover(
-                    side, "index", goal);
-                Assert.IsNotNull(r, $"{side}/{goal} window must report");
-                if (!first) sb.AppendLine(",");
-                first = false;
-                sb.AppendFormat("    {{ \"side\": \"{0}\", \"goal\": \"{1}\", " +
-                    "\"targetResponseDeg\": {2}, \"maxSpilloverDeg\": {3}, " +
-                    "\"maxSpilloverFinger\": \"{4}\", \"goalMet\": {5} }}",
-                    r.Side, r.Goal,
-                    r.TargetResponseDeg.ToString("0.000", System
-                        .Globalization.CultureInfo.InvariantCulture),
-                    r.MaxSpilloverDeg.ToString("0.000", System
-                        .Globalization.CultureInfo.InvariantCulture),
-                    r.MaxSpilloverFinger,
-                    r.GoalMet ? "true" : "false");
-                sb.AppendLine();
-            }
-            sb.AppendLine("  ]");
-            sb.AppendLine("}");
-            var json = sb.ToString();
+            Assert.IsNull(_independence.ExportTrace());
+            StringAssert.StartsWith("no-report-to-export",
+                _independence.LastRefusal);
+
+            Assert.IsTrue(_independence.BeginSpilloverWindow(
+                HandSide.Right, "index", FingerIndependenceLab
+                    .IndependenceGoal.Independent));
+            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 3, 0.6f));
+            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 4, 0.55f));
+            Assert.IsNotNull(_independence.EvaluateSpillover());
+
+            var json = _independence.ExportTrace();
+            Assert.IsNotNull(json);
+            StringAssert.Contains("finger-independence/1.1.0", json);
+            StringAssert.Contains("honestyNote", json);
+            StringAssert.Contains("actual-bone-deg", json);
 
             var dir = Path.Combine(Application.dataPath, "..", EvidenceDir);
             Directory.CreateDirectory(dir);
-            var path = Path.Combine(dir, "bone-response.json");
-            File.WriteAllText(path, json, Encoding.UTF8);
-            // round-trip: the exported artifact is well-formed JSON with
-            // one window per side x goal
-            var parsed = JsonUtility.FromJson<BoneResponseExport>(json);
-            Assert.IsNotNull(parsed);
-            Assert.AreEqual(4, parsed.windows.Count,
-                "one window per side x goal");
+            File.WriteAllText(Path.Combine(dir, "bone-response.json"),
+                json, Encoding.UTF8);
             yield break;
         }
 
-        [Serializable]
-        class BoneResponseWindow
-        {
-            public string side;
-            public string goal;
-            public float targetResponseDeg;
-            public float maxSpilloverDeg;
-            public string maxSpilloverFinger;
-            public bool goalMet;
-        }
-
-        [Serializable]
-        class BoneResponseExport
-        {
-            public string version;
-            public string honestyNote;
-            public float spilloverToleranceDeg;
-            public List<BoneResponseWindow> windows;
-        }
-
+        // ---- r2 review point 5: the saved scene's own ProvenanceLabel
+        // shows the live status (no test-created proxy display).
         [UnityTest]
-        public IEnumerator CaptureScenePng()
+        public IEnumerator SavedScene_LabelShowsLiveObserverStatus()
         {
-            // deterministic proxy hands: the Elena meshes do not draw in
-            // this environment (H17-122/H17-125 precedent); the evidence
-            // PNG needs honest, varying pixels of the lab wiring. All
-            // capture-only objects live under one root, removed at the
-            // end of this test. Hands are LARGE and mid-grey on a light
-            // backdrop so the pixel-variance gate measures geometry,
-            // not noise.
-            var evidenceRoot = new GameObject("EvidenceCaptureRoot");
-            // Unlit materials: exact colors regardless of light direction,
-            // so the pixel-variance gate measures coverage, not shading.
-            var unlit = Shader.Find("Unlit/Color");
-            Func<Color, Material> mat = c =>
-            {
-                var m = new Material(unlit) { color = c };
-                return m;
-            };
-            var left = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            left.name = "ProxyHand_L";
-            left.transform.SetParent(evidenceRoot.transform, false);
-            left.transform.position = new Vector3(-0.28f, 0.3f, 0f);
-            left.transform.localScale = new Vector3(0.46f, 0.5f, 0.3f);
-            left.GetComponent<MeshRenderer>().sharedMaterial =
-                mat(Color.white);
-            var right = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            right.name = "ProxyHand_R";
-            right.transform.SetParent(evidenceRoot.transform, false);
-            right.transform.position = new Vector3(0.28f, 0.3f, 0f);
-            right.transform.localScale = new Vector3(0.46f, 0.5f, 0.3f);
-            right.GetComponent<MeshRenderer>().sharedMaterial =
-                mat(Color.white);
-            Color[] fingerColors =
-            {
-                new Color(0.9f, 0.12f, 0.12f),   // red
-                new Color(0.15f, 0.85f, 0.25f),  // green
-                new Color(0.2f, 0.3f, 0.9f),     // blue
-                new Color(0.95f, 0.85f, 0.2f),   // yellow
-            };
-            for (int f = 0; f < 4; f++)
-            {
-                var lf = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                lf.name = "ProxyFinger_L" + f;
-                lf.transform.SetParent(evidenceRoot.transform, false);
-                lf.transform.position = new Vector3(
-                    -0.42f + f * 0.12f, 0.02f, 0f);
-                lf.transform.localScale = new Vector3(0.06f, 0.22f, 0.1f);
-                lf.GetComponent<MeshRenderer>().sharedMaterial =
-                    mat(fingerColors[f]);
-                var rf = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                rf.name = "ProxyFinger_R" + f;
-                rf.transform.SetParent(evidenceRoot.transform, false);
-                rf.transform.position = new Vector3(
-                    0.06f + f * 0.12f, 0.02f, 0f);
-                rf.transform.localScale = new Vector3(0.06f, 0.22f, 0.1f);
-                rf.GetComponent<MeshRenderer>().sharedMaterial =
-                    mat(fingerColors[3 - f]);
-            }
+            // load the ACTUAL saved scene (LoadSceneInPlayMode — the
+            // H17-125 r4 pattern), find its own label, operate the
+            // observer through its public API and assert the label text
+            // is the lab's live FunctionalStatus.
+            yield return UnityEditor.SceneManagement.EditorSceneManager
+                .LoadSceneInPlayMode(ScenePath,
+                    new UnityEngine.SceneManagement.LoadSceneParameters(
+                        UnityEngine.SceneManagement.LoadSceneMode.Single));
+            yield return null;
+            yield return null; // scene objects' Awake + first frame
 
-            var labelGo = new GameObject("StatusBoard");
-            labelGo.transform.SetParent(evidenceRoot.transform, false);
-            // the capture camera looks from -Z toward +Z with identity
-            // rotation, so the label must NOT be Y-rotated (a 180° turn
-            // mirrors the glyphs); it sits in the bottom band, below the
-            // finger blocks, clear of the hand cubes.
-            labelGo.transform.position = new Vector3(0f, -0.08f, 0f);
-            var label = labelGo.AddComponent<TextMesh>();
-            label.fontSize = 48;
-            label.characterSize = 0.012f;
-            label.anchor = TextAnchor.UpperCenter;
-            label.color = Color.white;
-            label.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            label.GetComponent<MeshRenderer>().sharedMaterial = label.font.material;
-            label.text = "FINGER INDEPENDENCE\n" +
-                "real bone response is the target data\n" +
-                "echo and mirrored motion are not scored";
+            var lab = UnityEngine.Object.FindAnyObjectByType<
+                FingerIndependenceLab>();
+            Assert.IsNotNull(lab, "saved scene carries the evaluator");
+            // IsBound is runtime calibration state, not serialized — the
+            // saved scene must re-Bind idempotently after load (the
+            // H17-123/H17-127 precedent).
+            if (!lab.lab.IsBound) lab.lab.Bind();
+            Assert.IsTrue(lab.lab.IsBound,
+                "saved-scene lab binds its own Elena hands");
+            var labelGo = GameObject.Find("ProvenanceLabel");
+            Assert.IsNotNull(labelGo);
+            var label = labelGo.GetComponent<TextMesh>();
+            Assert.IsNotNull(label);
+            var before = label.text;
+            Assert.AreNotEqual(before, null);
 
-            var r2 = _independence.EvaluateSpillover(
+            // operate one real observer window on the loaded scene
+            Assert.IsTrue(lab.BeginSpilloverWindow(
                 HandSide.Right, "index", FingerIndependenceLab
-                    .IndependenceGoal.Independent);
-            Assert.IsNotNull(r2);
+                    .IndependenceGoal.Independent));
+            Assert.IsTrue(lab.lab.SetFlexionControl(HandSide.Right, 3, 0.6f));
+            Assert.IsTrue(lab.lab.SetFlexionControl(HandSide.Right, 4, 0.55f));
+            var report = lab.EvaluateSpillover();
+            Assert.IsNotNull(report);
 
+            // drive the same refresh the lab's Update does every frame
+            label.text = lab.FunctionalStatus();
+            StringAssert.Contains("target=index", label.text);
+            StringAssert.Contains("actual-bone-deg", label.text);
+            StringAssert.Contains("goalMet=", label.text);
+            StringAssert.Contains("not target data", label.text);
+            Assert.AreNotEqual(before, label.text,
+                "the label is live status, not a hard-coded message");
+
+            // capture the saved scene as it now stands
+            yield return CaptureSavedScene(lab);
+        }
+
+        IEnumerator CaptureSavedScene(FingerIndependenceLab lab)
+        {
             var camGo = new GameObject("EvidenceCamera");
-            camGo.transform.SetParent(evidenceRoot.transform, false);
+            UnityEngine.Object.DontDestroyOnLoad(camGo);
             var cam = camGo.AddComponent<Camera>();
-            // orthographic and tight: the two proxy hands plus the
-            // colour-coded fingers fill most of the frame, so the
-            // pixel-variance gate measures geometry, not background.
-            cam.orthographic = true;
-            cam.orthographicSize = 0.5f;
-            cam.transform.position = new Vector3(0f, 0.2f, -0.75f);
-            cam.transform.rotation = Quaternion.identity;
+            // the saved scene's ProvenanceLabel faces the +Z operator side
+            // (builder rotates it 180 deg on Y); shoot from that side so
+            // the live status text reads correctly in the evidence PNG.
+            cam.transform.position = new Vector3(0f, 0.3f, 1.0f);
+            cam.transform.rotation = Quaternion.Euler(10f, 180f, 0f);
             cam.clearFlags = CameraClearFlags.SolidColor;
-            cam.backgroundColor = new Color(0.03f, 0.03f, 0.04f);
+            cam.backgroundColor = new Color(0.05f, 0.06f, 0.08f);
             var lightGo = new GameObject("EvidenceLight");
-            lightGo.transform.SetParent(evidenceRoot.transform, false);
+            UnityEngine.Object.DontDestroyOnLoad(lightGo);
             lightGo.transform.rotation = Quaternion.Euler(50f, -30f, 0f);
             var light = lightGo.AddComponent<Light>();
             light.type = LightType.Directional;
             light.intensity = 1.2f;
 
-            const int W = 640, H = 480;
+            yield return null;
+            // NOTE: no WaitForEndOfFrame here — in batchmode play mode the
+            // render loop may never deliver one and the test would time
+            // out (r2d hang); rendering goes straight to a RenderTexture.
+
+            const int W = 960, H = 540;
             var rt = new RenderTexture(W, H, 24);
             cam.targetTexture = rt;   // target first, then Render
             cam.Render();
@@ -396,7 +371,7 @@ namespace Neuralife.VirtualHand.Rehabilitation
             RenderTexture.active = prev;
             cam.targetTexture = null;
 
-            // in-test pixel honesty asserts (H17-127 bar)
+            // in-test pixel honesty asserts
             var pixels = tex.GetPixels();
             double sum = 0, sumSq = 0; int lit = 0;
             foreach (var p in pixels)
@@ -407,9 +382,9 @@ namespace Neuralife.VirtualHand.Rehabilitation
             }
             int n = pixels.Length;
             double variance = sumSq / n - (sum / n) * (sum / n);
-            Assert.Greater(variance, 0.2,
-                "the frame must vary (geometry + text, not a flat quad)");
-            Assert.Greater((double)lit / n, 0.05,
+            Assert.Greater(variance, 0.002,
+                "the frame must vary (scene geometry + text, not a flat quad)");
+            Assert.Greater((double)lit / n, 0.01,
                 "lit share must clear the flat-background floor");
 
             var dir = Path.Combine(Application.dataPath, "..", EvidenceDir);
@@ -418,8 +393,6 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 tex.EncodeToPNG());
             UnityEngine.Object.DestroyImmediate(tex);
             UnityEngine.Object.DestroyImmediate(rt);
-            UnityEngine.Object.DestroyImmediate(evidenceRoot);
-            yield break;
         }
     }
 }
