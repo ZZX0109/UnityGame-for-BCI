@@ -450,6 +450,54 @@ namespace Neuralife.VirtualHand.Tests
         }
 
         [Test]
+        public void SolverFrameConversionsAndReachUseMetersForScaledRig()
+        {
+            var rig = StraightRig();
+            var profile = StraightProfile();
+            try
+            {
+                rig.transform.position = new Vector3(0.4f, -0.2f, 0.7f);
+                rig.transform.rotation = Quaternion.Euler(17f, 31f, -12f);
+                rig.transform.localScale = Vector3.one * 0.1f;
+                var provider = FingertipIkPoseProvider.BuildFromProfile(
+                    profile, rig.transform, "R", null);
+                Transform endpoint = rig.transform.Find(
+                    "index_01.R/index_02.R/index_03.R/index_03.R_end");
+                Assert.That(endpoint, Is.Not.Null);
+
+                Vector3 targetFrameM = provider.WorldToSolverFramePoint(endpoint.position);
+                Assert.That(targetFrameM.x, Is.EqualTo(0.03f).Within(1e-5f));
+                Assert.That(targetFrameM.y, Is.EqualTo(0f).Within(1e-5f));
+                Assert.That(targetFrameM.z, Is.EqualTo(0f).Within(1e-5f));
+                Assert.That(Vector3.Distance(
+                    provider.SolverFramePointToWorld(targetFrameM), endpoint.position),
+                    Is.LessThan(1e-5f));
+                Assert.That(Vector3.Distance(provider.TipBindPosition(1), targetFrameM),
+                    Is.LessThan(1e-5f));
+                Assert.That(provider.ChainReach(1), Is.EqualTo(0.03f).Within(1e-5f));
+
+                var result = provider.SolveTargets(new[]
+                {
+                    new FingertipIkTarget { Digit = 1, Position = targetFrameM },
+                }, null);
+                Assert.That(result.AllReached, Is.True);
+                Assert.That(result.Tips[0].ResidualM, Is.LessThan(1e-5f));
+
+                var lab = new FingertipTargetLab(provider, "R", provider.SolverFrame);
+                lab.SetTarget(1, endpoint.position);
+                Assert.That(Vector3.Distance(
+                    lab.LastStatuses[0].TargetPosition, endpoint.position), Is.LessThan(1e-5f));
+                Assert.That(Vector3.Distance(
+                    lab.LastStatuses[0].AchievedPosition, endpoint.position), Is.LessThan(1e-5f));
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(rig);
+                UnityEngine.Object.DestroyImmediate(profile);
+            }
+        }
+
+        [Test]
         public void SetTarget_NonFinite_IsRefused()
         {
             var provider = StraightProvider(out var rig);

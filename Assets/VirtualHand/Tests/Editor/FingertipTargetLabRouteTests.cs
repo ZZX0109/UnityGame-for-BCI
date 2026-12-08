@@ -159,16 +159,18 @@ namespace Neuralife.VirtualHand.Tests
                         "the real Elena Driver must accept the independent control probe");
 
                 var targets = new FingertipIkTarget[4];
+                var actualTipsBeforeWorldM = new Vector3[4];
                 string[] endpoints =
                     { "index_03.R_end", "middle_03.R_end", "ring_03.R_end", "pinky_03.R_end" };
                 for (int i = 0; i < endpoints.Length; i++)
                 {
                     Transform endpoint = FindSegment(root.transform, endpoints[i]);
                     Assert.That(endpoint, Is.Not.Null, endpoints[i] + " exists on Elena");
+                    actualTipsBeforeWorldM[i] = endpoint.position;
                     targets[i] = new FingertipIkTarget
                     {
                         Digit = i + 1,
-                        Position = provider.SolverFrame.InverseTransformPoint(endpoint.position),
+                        Position = provider.WorldToSolverFramePoint(endpoint.position),
                     };
                 }
 
@@ -190,18 +192,47 @@ namespace Neuralife.VirtualHand.Tests
                     goalControls[block + 2] = Mathf.Clamp01(goalControls[block + 2] + 0.14f);
                     goalControls[block + 3] = Mathf.Clamp01(goalControls[block + 3] + 0.1f);
                 }
+                string[] indexBoneNames =
+                    { "index_01.R_017", "index_02.R_018", "index_03.R_019" };
+                var indexBones = new Transform[indexBoneNames.Length];
+                var indexRotationsBefore = new Quaternion[indexBoneNames.Length];
+                for (int i = 0; i < indexBoneNames.Length; i++)
+                {
+                    indexBones[i] = FindSegment(root.transform, indexBoneNames[i]);
+                    Assert.That(indexBones[i], Is.Not.Null, indexBoneNames[i] + " exists on Elena");
+                    indexRotationsBefore[i] = indexBones[i].localRotation;
+                }
                 driver.SetControls(goalControls);
                 var goalTargets = new FingertipIkTarget[4];
+                var actualGoalDeltasM = new float[4];
                 for (int i = 0; i < endpoints.Length; i++)
                 {
                     Transform endpoint = FindSegment(root.transform, endpoints[i]);
                     goalTargets[i] = new FingertipIkTarget
                     {
                         Digit = i + 1,
-                        Position = provider.SolverFrame.InverseTransformPoint(endpoint.position),
+                        Position = provider.WorldToSolverFramePoint(endpoint.position),
                     };
-                    Assert.That(Vector3.Distance(
-                        targets[i].Position, goalTargets[i].Position),
+                    actualGoalDeltasM[i] = Vector3.Distance(
+                        actualTipsBeforeWorldM[i], endpoint.position);
+                    TestContext.WriteLine(string.Format(
+                        "H05 actual response digit={0} control={1:F3}->{2:F3} tipDeltaM={3:F6}",
+                        i + 1,
+                        appliedControls[(i + 1) * 4],
+                        goalControls[(i + 1) * 4],
+                        actualGoalDeltasM[i]));
+                }
+                TestContext.WriteLine(string.Format(
+                    "H05 index-chain driver={0} active={1} rootScale={2} localRotationDeltaDeg={3:F4}/{4:F4}/{5:F4}",
+                    driver.name,
+                    driver.isActiveAndEnabled,
+                    provider.SolverFrame.lossyScale,
+                    Quaternion.Angle(indexRotationsBefore[0], indexBones[0].localRotation),
+                    Quaternion.Angle(indexRotationsBefore[1], indexBones[1].localRotation),
+                    Quaternion.Angle(indexRotationsBefore[2], indexBones[2].localRotation)));
+                for (int i = 0; i < actualGoalDeltasM.Length; i++)
+                {
+                    Assert.That(actualGoalDeltasM[i],
                         Is.GreaterThan(1e-3f),
                         "the goal pose must differ from the current fingertips by more than tolerance");
                 }
@@ -216,10 +247,11 @@ namespace Neuralife.VirtualHand.Tests
                 for (int i = 0; i < endpoints.Length; i++)
                 {
                     Transform endpoint = FindSegment(root.transform, endpoints[i]);
-                    Vector3 actual = provider.SolverFrame.InverseTransformPoint(endpoint.position);
-                    Assert.That(Vector3.Distance(actual, goalTargets[i].Position),
+                    Vector3 targetWorldM = provider.SolverFramePointToWorld(
+                        goalTargets[i].Position);
+                    Assert.That(Vector3.Distance(endpoint.position, targetWorldM),
                         Is.LessThan(1e-3f),
-                        "the sole production Driver must reproduce the solved fingertip target");
+                        "the sole production Driver must reproduce the solved fingertip target within 1 mm in world metres");
                 }
             }
             finally

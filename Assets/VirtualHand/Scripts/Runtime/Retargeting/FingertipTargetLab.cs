@@ -39,10 +39,8 @@ namespace Neuralife.VirtualHand
         readonly FingertipIkPoseProvider _provider;
         readonly string _side;
         readonly Func<float[]> _currentControlsProvider;
-        // r12 (review): the solver frame is the RIG-ROOT frame (the frozen
-        // chain geometry is captured with InverseTransformPoint against the
-        // rig root), while the lab API and HUD are WORLD-facing. Every
-        // target passes through this frame boundary on the way in and out.
+        // FK is captured in rig-root local Unity units. The provider owns the
+        // conversion to its rotation-aligned SI frame used by targets/results.
         readonly Transform _frame;
         readonly Dictionary<int, Vector3> _targets = new Dictionary<int, Vector3>();
         // The solver consumes targets synchronously and does not retain this list.
@@ -115,7 +113,7 @@ namespace Neuralife.VirtualHand
         {
             Vector3 curlDirWorld = _frame.TransformVector(
                 new Vector3(0f, -1f, 0f)).normalized;
-            Vector3 tipWorld = _frame.TransformPoint(
+            Vector3 tipWorld = _provider.SolverFramePointToWorld(
                 _provider.TipBindPosition(digit));
             return tipWorld + curlDirWorld * pullWorldM;
         }
@@ -143,10 +141,9 @@ namespace Neuralife.VirtualHand
         /// Re-runs the accepted solver over the current target set and
         /// records per-target status. Returns null when no targets are set
         /// (the lab must not emit an all-zero proposal in that case).
-        /// r12: world targets are converted INTO the solver's rig-root
-        /// frame on the way in, and the achieved positions convert BACK to
-        /// world for the status/HUD — the solver's own residual stays the
-        /// single source of truth for "reached".
+        /// World targets convert into the provider's metric solver frame;
+        /// achieved positions convert back to world for the HUD. The solver's
+        /// residual stays the single source of truth for "reached".
         /// </summary>
         FingertipIkResult Resolve(bool reuseInteractiveResult)
         {
@@ -160,8 +157,8 @@ namespace Neuralife.VirtualHand
             targets.Clear();
             foreach (var kv in _targets)
             {
-                // world -> rig-root frame (the solver's target frame)
-                Vector3 solverFrame = _frame.InverseTransformPoint(kv.Value);
+                // World metres -> root-rotation-aligned metric frame.
+                Vector3 solverFrame = _provider.WorldToSolverFramePoint(kv.Value);
                 targets.Add(new FingertipIkTarget
                 { Digit = kv.Key, Position = solverFrame });
             }
@@ -195,9 +192,9 @@ namespace Neuralife.VirtualHand
                 status.Digit = tip.Digit;
                 // the stored target IS the world position (r12)
                 status.TargetPosition = _targets[tip.Digit];
-                // achieved: rig-root frame -> world for the HUD
+                // achieved: metric solver frame -> world for the HUD
                 status.AchievedPosition =
-                    _frame.TransformPoint(tip.AchievedPosition);
+                    _provider.SolverFramePointToWorld(tip.AchievedPosition);
                 status.ResidualM = tip.ResidualM;
                 status.Reached = tip.Reached;
                 status.Refusal = tip.Refusal;

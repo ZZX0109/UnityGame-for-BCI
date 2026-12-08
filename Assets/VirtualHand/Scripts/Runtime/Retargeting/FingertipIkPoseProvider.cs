@@ -30,12 +30,12 @@ namespace Neuralife.VirtualHand.H05
         public const string IterationLimit = "ITERATION_LIMIT";
     }
 
-    /// <summary>One fingertip target: which digit and where (provider bind frame, metres).</summary>
+    /// <summary>One fingertip target in the provider's rig-root rotation-aligned frame, metres.</summary>
     public struct FingertipIkTarget
     {
         /// <summary>0=thumb, 1=index, 2=middle, 3=ring, 4=little.</summary>
         public int Digit;
-        /// <summary>Target in the provider's rig-root local bind frame, metres.</summary>
+        /// <summary>Target relative to the rig-root origin in its rotation-aligned frame, metres.</summary>
         public Vector3 Position;
     }
 
@@ -43,6 +43,7 @@ namespace Neuralife.VirtualHand.H05
     public sealed class FingertipIkTipResult
     {
         public int Digit;
+        /// <summary>Solver prediction relative to the rig-root origin, in its rotation-aligned frame, metres.</summary>
         public Vector3 AchievedPosition;
         /// <summary>Distance from achieved to target, metres.</summary>
         public float ResidualM;
@@ -203,7 +204,7 @@ namespace Neuralife.VirtualHand.H05
         readonly Vector3[] _liveFingertipEndpointOffsetsRoot = new Vector3[5];
         readonly bool[] _liveFingertipEndpointOffsetAvailable = new bool[5];
 
-        readonly float[] _chainReachM;       // sum of |offsets|, per chain
+        readonly float[] _chainReachM;       // world-space chain length in metres
         readonly int _dofCount;
         readonly float _toleranceM;
         readonly int _maxIterations;
@@ -278,6 +279,8 @@ namespace Neuralife.VirtualHand.H05
             public readonly float[] ProbeParameters;
             public readonly Vector3[][] RunPositions;
             public readonly Vector3[][] ProbePositions;
+            public readonly FingertipIkTarget[] LocalTargets =
+                new FingertipIkTarget[MaxTargets];
 
             public readonly float[][] JacobianColumns;
             public readonly float[] Residual;
@@ -380,12 +383,11 @@ namespace Neuralife.VirtualHand.H05
         public string Side => _side;
         public int DofCount => _dofCount;
 
-        /// <summary>Bind-pose position of a chain's terminal tip point in
-        /// the SAME rig-root frame the solver and targets use (frozen at
-        /// construction; uses the *_03.R_end marker when available).</summary>
-        Vector3[] _tipBindWorld = new Vector3[5];
+        /// <summary>Bind-pose tip position relative to the rig-root origin,
+        /// in the solver frame's rotation-aligned metric coordinates.</summary>
+        Vector3[] _tipBindFrameMeters = new Vector3[5];
 
-        public Vector3 TipBindPosition(int digit) => _tipBindWorld[digit];
+        public Vector3 TipBindPosition(int digit) => _tipBindFrameMeters[digit];
 
         // hour17 r2: parity-export accessors (the Python oracle replays
         // the same FK from the same frozen geometry + controls).
@@ -636,16 +638,17 @@ namespace Neuralife.VirtualHand.H05
                 tipIndex[digit] = chainLocalPos[digit].Length - 1;
                 float reach = 0f;
                 for (int k = 1; k < chainLocalPos[digit].Length; k++)
-                    reach += Vector3.Distance(
-                        chainLocalPos[digit][k], chainLocalPos[digit][k - 1]);
+                    reach += resolved.TransformVector(
+                        chainLocalPos[digit][k] - chainLocalPos[digit][k - 1]).magnitude;
                 chainReachM[digit] = reach;
             }
-            // hour17 r2: the tip positions in the RIG-ROOT frame (the FK
-            // and target frame) are read from the frozen chain geometry.
-            var tipBindWorld = new Vector3[5];
+            // Freeze bind tip positions in the metric solver frame. FK stays
+            // in root-local Unity units; the public target/result API uses SI.
+            var tipBindFrameMeters = new Vector3[5];
             for (int digit = 0; digit < 5; digit++)
-                tipBindWorld[digit] =
-                    chainLocalPos[digit][chainLocalPos[digit].Length - 1];
+                tipBindFrameMeters[digit] = ToMetricFrameVector(
+                    resolved,
+                    chainLocalPos[digit][chainLocalPos[digit].Length - 1]);
 
             // Match HandRigDriver's native spread geometry: derive the palm
             // normal from the wrist→middle MCP and index→little MCP vectors,
@@ -799,7 +802,7 @@ namespace Neuralife.VirtualHand.H05
                 rom, side, BuildDefaultControls(profile.openControls),
                 toleranceM, maxIterations, damping, reachMarginM);
             provider._rigRoot = resolved;
-            provider._tipBindWorld = tipBindWorld; // hour17 r2: frozen tip world positions
+            provider._tipBindFrameMeters = tipBindFrameMeters;
             return provider;
         }
 
@@ -1090,12 +1093,41 @@ namespace Neuralife.VirtualHand.H05
         internal Transform _rigRoot;
 
         /// <summary>
-        /// r12: the frame the solver and targets actually live in (the
-        /// resolved common ancestor, which may differ from the rigRoot
-        /// argument when the caller hands in the skeleton root itself).
-        /// World-facing callers (the target lab) convert through this.
+        /// The resolved common ancestor for FK. FK geometry remains in this
+        /// Transform's local Unity units; use the point converters below for
+        /// the solver's rotation-aligned SI frame.
         /// </summary>
         public Transform SolverFrame => _rigRoot;
+
+        /// <summary>Converts a world position in metres to the solver frame:
+        /// metres relative to the rig-root origin and aligned to its rotation.</summary>
+        public Vector3 WorldToSolverFramePoint(Vector3 worldPositionM)
+        {
+            if (_rigRoot == null)
+                throw new InvalidOperationException("the solver frame is not bound");
+            return Quaternion.Inverse(_rigRoot.rotation) *
+                (worldPositionM - _rigRoot.position);
+        }
+
+        /// <summary>Converts a solver-frame point in metres to a world position.</summary>
+        public Vector3 SolverFramePointToWorld(Vector3 framePositionM)
+        {
+            if (_rigRoot == null)
+                throw new InvalidOperationException("the solver frame is not bound");
+            return _rigRoot.position + _rigRoot.rotation * framePositionM;
+        }
+
+        Vector3 SolverFramePointToRootLocal(Vector3 framePositionM)
+        {
+            return _rigRoot.InverseTransformVector(
+                _rigRoot.rotation * framePositionM);
+        }
+
+        static Vector3 ToMetricFrameVector(Transform rigRoot, Vector3 rootLocalVector)
+        {
+            return Quaternion.Inverse(rigRoot.rotation) *
+                rigRoot.TransformVector(rootLocalVector);
+        }
 
         static Transform FindByLeaf(Transform root, string leaf)
         {
@@ -1505,11 +1537,22 @@ namespace Neuralife.VirtualHand.H05
                 }
             }
 
+            // Public points are SI metres in a root-rotation-aligned frame.
+            // Convert once into the FK's root-local Unity units so all solver
+            // geometry remains in its native frame without per-iteration allocs.
+            SolveScratch scratch = _solveScratch;
+            FingertipIkTarget[] solverTargets = scratch.LocalTargets;
+            for (int targetIndex = 0; targetIndex < targetCount; targetIndex++)
+            {
+                var target = targets[targetIndex];
+                target.Position = SolverFramePointToRootLocal(target.Position);
+                solverTargets[targetIndex] = target;
+            }
+
             if (result == null)
                 result = new FingertipIkResult();
             result.PrepareForSolve(targetCount);
 
-            SolveScratch scratch = _solveScratch;
             float[] prm = scratch.SolveParameters;
             float[] seedControls = currentControls20 ?? _defaultControls20;
             Array.Copy(seedControls, scratch.BaseControls20, 20);
@@ -1531,7 +1574,7 @@ namespace Neuralife.VirtualHand.H05
             int includedTargetCount = 0;
             for (int targetIndex = 0; targetIndex < targetCount; targetIndex++)
             {
-                var t = targets[targetIndex];
+                var t = solverTargets[targetIndex];
                 bool includeTarget = !IsCertifiedUnreachable(t);
                 scratch.IncludedTargets[targetIndex] = includeTarget;
                 if (!includeTarget)
@@ -1605,7 +1648,7 @@ namespace Neuralife.VirtualHand.H05
 
             ForwardKinematics(prm, positions, opposition);
             float bestResidual = MaxResidual(
-                positions, targets, scratch.IncludedTargets);
+                positions, solverTargets, scratch.IncludedTargets);
             float[] best = scratch.SolveBestParameters;
             Array.Copy(prm, best, _dofCount);
 
@@ -1621,7 +1664,7 @@ namespace Neuralife.VirtualHand.H05
                 {
                     if (!scratch.IncludedTargets[targetIndex])
                         continue;
-                    var target = targets[targetIndex];
+                    var target = solverTargets[targetIndex];
                     int firstFlex = FindDofIndex(target.Digit, 1, 0);
                     int secondFlex = FindDofIndex(target.Digit, 2, 0);
                     if (firstFlex >= 0) starts[1][firstFlex] = 0.6f;
@@ -1639,7 +1682,7 @@ namespace Neuralife.VirtualHand.H05
 
                 for (int startIndex = 0; startIndex < starts.Length; startIndex++)
                 {
-                    RunDls(starts[startIndex], targets, scratch.IncludedTargets,
+                    RunDls(starts[startIndex], solverTargets, scratch.IncludedTargets,
                            scratch.SolvedDofMask,
                            unopposedPrm,
                            indexEndpointOffsetRoot, out float runResidual,
@@ -1667,16 +1710,17 @@ namespace Neuralife.VirtualHand.H05
             result.ThumbOppositionAxisRoot = opposition.AxisRoot;
             result.ThumbOppositionLimitRad = opposition.CurrentLimitRad;
 
-            for (int i = 0; i < targets.Count; i++)
+            for (int i = 0; i < targetCount; i++)
             {
-                var t = targets[i];
+                var t = solverTargets[i];
                 bool certified = !scratch.IncludedTargets[i];
                 FingertipIkTipResult tipResult = tips[i];
                 tipResult.Digit = t.Digit;
-                tipResult.AchievedPosition =
+                Vector3 achievedRootLocal =
                     positions[t.Digit][_tipIndex[t.Digit]];
-                tipResult.ResidualM = Vector3.Distance(
-                    tipResult.AchievedPosition, t.Position);
+                tipResult.AchievedPosition = ToMetricFrameVector(achievedRootLocal);
+                tipResult.ResidualM = ToMetricFrameVector(
+                    achievedRootLocal - t.Position).magnitude;
                 if (certified)
                 {
                     tipResult.Refusal = FingertipIkRefusal.UnreachableTarget;
@@ -1823,7 +1867,8 @@ namespace Neuralife.VirtualHand.H05
                         continue;
                     }
                     var t = targets[targetIndex];
-                    Vector3 err = positions[t.Digit][_tipIndex[t.Digit]] - t.Position;
+                    Vector3 err = ToMetricFrameVector(
+                        positions[t.Digit][_tipIndex[t.Digit]] - t.Position);
                     residual[w++] = err.x; residual[w++] = err.y; residual[w++] = err.z;
                 }
 
@@ -1893,8 +1938,8 @@ namespace Neuralife.VirtualHand.H05
                 if (!includedTargets[targetIndex])
                     continue;
                 var t = targets[targetIndex];
-                float d = Vector3.Distance(
-                    positions[t.Digit][_tipIndex[t.Digit]], t.Position);
+                float d = ToMetricFrameVector(
+                    positions[t.Digit][_tipIndex[t.Digit]] - t.Position).magnitude;
                 if (d > max) max = d;
             }
             return max;
@@ -1911,11 +1956,22 @@ namespace Neuralife.VirtualHand.H05
                 // reach bound; this can admit a stalled target, never reject
                 // one solely because the thumb base can move.
                 origin = _thumbBasePivotRoot;
-                reach += Vector3.Distance(
-                    _chainLocalPos[0][0], _thumbBasePivotRoot);
+                reach += ToMetricFrameVector(
+                    _chainLocalPos[0][0] - _thumbBasePivotRoot).magnitude;
             }
-            return Vector3.Distance(target.Position, origin) > reach + _reachMarginM;
+            return ToMetricFrameVector(target.Position - origin).magnitude >
+                reach + _reachMarginM;
         }
+
+        /// <summary>
+        /// Converts an FK vector in rig-root local Unity units to the solver's
+        /// rotation-aligned metric frame. The root's scale is applied before
+        /// removing its rotation, so distances stay in metres with scaled rigs.
+        /// </summary>
+        Vector3 ToMetricFrameVector(Vector3 rootLocalVector) =>
+            _rigRoot != null
+                ? ToMetricFrameVector(_rigRoot, rootLocalVector)
+                : rootLocalVector;
 
         int FindDofIndex(int digit, int chainIndex, int axis)
         {
@@ -1977,6 +2033,7 @@ namespace Neuralife.VirtualHand.H05
                     _dofAxis[c] == 3 ? opposition.AxisRoot : Vector3.forward;
                 Vector3 j = Vector3.Cross(axis, r);
                 if (_dofAxis[c] == 3) j *= opposition.AngleScale;
+                j = ToMetricFrameVector(j);
                 Vector3 thumbJ = digit <= 1 && hasThumbTarget
                     ? FiniteDifferenceThumbTip(
                         prm, c, probePrm, probePositions,
@@ -2041,8 +2098,8 @@ namespace Neuralife.VirtualHand.H05
             {
                 if (!includedTargets[t])
                     continue;
-                Vector3 tip = probePositions[targets[t].Digit][
-                    _tipIndex[targets[t].Digit]];
+                Vector3 tip = ToMetricFrameVector(
+                    probePositions[targets[t].Digit][_tipIndex[targets[t].Digit]]);
                 int offset = t * 3;
                 column[offset] = tip.x;
                 column[offset + 1] = tip.y;
@@ -2068,8 +2125,8 @@ namespace Neuralife.VirtualHand.H05
             }
             for (int t = 0; t < targets.Count; t++)
             {
-                Vector3 minusTip = probePositions[targets[t].Digit][
-                    _tipIndex[targets[t].Digit]];
+                Vector3 minusTip = ToMetricFrameVector(
+                    probePositions[targets[t].Digit][_tipIndex[targets[t].Digit]]);
                 int offset = t * 3;
                 column[offset] = (column[offset] - minusTip.x) / parameterDelta;
                 column[offset + 1] = (column[offset + 1] - minusTip.y) / parameterDelta;
@@ -2111,7 +2168,7 @@ namespace Neuralife.VirtualHand.H05
             probePrm[dof] = original;
             float parameterDelta = plusParameter - minusParameter;
             if (Mathf.Abs(parameterDelta) <= 1e-9f) return Vector3.zero;
-            return (plus - minus) / parameterDelta;
+            return ToMetricFrameVector(plus - minus) / parameterDelta;
         }
 
         internal static bool SolveSymmetric(
