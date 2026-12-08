@@ -112,10 +112,13 @@ namespace Neuralife.VirtualHand.Tests
         {
             // This symmetric positive-definite system requires a first-column
             // row pivot. Its exact solution is [1, -1].
-            float[] solution = FingertipIkPoseProvider.SolveSymmetric(
-                new[] { 1f, 2f, 2f, 10f }, new[] { -1f, -8f }, 2);
+            var augmented = new float[2, 3];
+            var solution = new float[2];
+            bool solved = FingertipIkPoseProvider.SolveSymmetric(
+                new[] { 1f, 2f, 2f, 10f }, new[] { -1f, -8f },
+                2, augmented, solution);
 
-            Assert.That(solution, Is.Not.Null);
+            Assert.That(solved, Is.True);
             Assert.That(solution[0], Is.EqualTo(1f).Within(1e-6f));
             Assert.That(solution[1], Is.EqualTo(-1f).Within(1e-6f));
         }

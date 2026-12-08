@@ -416,3 +416,10 @@ See [results](../RESULTS.md) and `BuildOutput/Game04-render-gate-20261122/run-04
 - 消元现在使用交换后位于当前列的主元行。添加确定性 EditMode 回归用例，使用正定矩阵 `[[1,2],[2,10]]` 与右侧 `[-1,-8]` 验证结果 `[1,-1]`。
 - 只修改现有 IK 数值求解器、其 Editor 测试和进度/证据记录；IK 仍通过同一 provider 生成控制提案，不增加骨骼写入器。
 - 正式调度仍为 `SAFE_STOP`，Unity/Editor 未运行，未生成 XML、编译或 Elena 实际骨骼结果；静态审查结果和具体限制见 `evidence/Neuralife/A4-dls-pivot-fix-20261208.md`。
+
+## 2026-12-08｜A4 指尖 IK 求解缓冲区复用
+
+- 在现有 `FingertipIkPoseProvider` 内为每个 Provider 建立一次 DLS 工作缓冲区，复用求解参数、重启起点、FK 位置、雅可比列、残差、Gram 矩阵及线性求解矩阵；移除求解调用/迭代中的临时 List/HashSet、数组克隆和矩阵/位置数组分配。
+- 求解入口用 Provider 私有锁保护这些可复用缓冲区；返回结果对象、指尖结果数组和显式读取 `Controls` 时的副本仍按既有 API 保持独立。源码检查未见求解内层循环新建数组；未做 Profiler 或运行时耗时测量，因此不宣称实测帧时收益。
+- 只修改 A4 现有 IK Provider 和对应 Editor 测试以适配线性求解器复用参数；不改 Host、Router、Composer、Driver 或骨骼写入链。
+- `git diff --check` 通过。正式调度仍为 `SAFE_STOP`，当前 H02-110 任务约束禁止 Unity 验证，因此未运行编译、EditMode/PlayMode、构建；没有新增 XML、场景运行或 Elena 实骨结果。详情见 `evidence/Neuralife/A4-ik-scratch-reuse-20261208.md`。
