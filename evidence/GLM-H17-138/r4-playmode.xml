@@ -1,0 +1,287 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="16" result="Passed" total="16" passed="16" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-08 05:34:03Z" end-time="2026-12-08 05:34:04Z" duration="1.304247">
+  <test-suite type="TestSuite" id="1000" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="168" result="Passed" start-time="2026-12-08 05:34:03Z" end-time="2026-12-08 05:34:04Z" duration="1.304247" total="16" passed="16" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1206" name="Neuralife.VirtualHand.PlayTests.dll" fullname="sanitized" runstate="Runnable" testcasecount="168" result="Passed" start-time="2026-12-08 05:34:03Z" end-time="2026-12-08 05:34:04Z" duration="1.296492" total="16" passed="16" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="3616" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1207" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="164" result="Passed" start-time="2026-12-08 05:34:03Z" end-time="2026-12-08 05:34:04Z" duration="1.295387" total="16" passed="16" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1208" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="164" result="Passed" start-time="2026-12-08 05:34:03Z" end-time="2026-12-08 05:34:04Z" duration="1.294470" total="16" passed="16" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1209" name="Rehabilitation" fullname="Neuralife.VirtualHand.Rehabilitation" runstate="Runnable" testcasecount="51" result="Passed" start-time="2026-12-08 05:34:03Z" end-time="2026-12-08 05:34:04Z" duration="1.293289" total="16" passed="16" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="1006" name="FingerHoldStabilityLabTests" fullname="Neuralife.VirtualHand.Rehabilitation.FingerHoldStabilityLabTests" classname="Neuralife.VirtualHand.Rehabilitation.FingerHoldStabilityLabTests" runstate="Runnable" testcasecount="16" result="Passed" start-time="2026-12-08 05:34:03Z" end-time="2026-12-08 05:34:04Z" duration="1.291885" total="16" passed="16" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1019" name="AuthorizedGapBeyondCap_RestartsDwell" fullname="Neuralife.VirtualHand.Rehabilitation.FingerHoldStabilityLabTests.AuthorizedGapBeyondCap_RestartsDwell" methodname="AuthorizedGapBeyondCap_RestartsDwell" classname="Neuralife.VirtualHand.Rehabilitation.FingerHoldStabilityLabTests" runstate="Runnable" seed="2063085584" result="Passed" start-time="2026-12-08 05:34:03Z" end-time="2026-12-08 05:34:03Z" duration="0.335029" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L(Clone).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R(Clone).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 0 bones on AuthorizedIngressDrivers.
+[HandRigDriver] Missing finger bones under AuthorizedIngressDrivers. Expected names like Index1/Index2/Index3 (optionally .R/.L suffix).
+[HandRigDriver] HandProportions applied to 0 bones on AuthorizedIngressDrivers.
+[HandRigDriver] Missing finger bones under AuthorizedIngressDrivers. Expected names like Index1/Index2/Index3 (optionally .R/.L suffix).
+]]></output>
+              </test-case>
+              <test-case id="1018" name="CallerTimeJump_CannotMintDwell" fullname="Neuralife.VirtualHand.Rehabilitation.FingerHoldStabilityLabTests.CallerTimeJump_CannotMintDwell" methodname="CallerTimeJump_CannotMintDwell" classname="Neuralife.VirtualHand.Rehabilitation.FingerHoldStabilityLabTests" runstate="Runnable" seed="35491170" result="Passed" start-time="2026-12-08 05:34:03Z" end-time="2026-12-08 05:34:03Z" duration="0.014308" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L(Clone).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R(Clone).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 0 bones on AuthorizedIngressDrivers.
+[HandRigDriver] Missing finger bones under AuthorizedIngressDrivers. Expected names like Index1/Index2/Index3 (optionally .R/.L suffix).
+[HandRigDriver] HandProportions applied to 0 bones on AuthorizedIngressDrivers.
+[HandRigDriver] Missing finger bones under AuthorizedIngressDrivers. Expected names like Index1/Index2/Index3 (optionally .R/.L suffix).
+]]></output>
+              </test-case>
+              <test-case id="1015" name="Dropout_InterruptsAndRestartsDwell" fullname="Neuralife.VirtualHand.Rehabilitation.FingerHoldStabilityLabTests.Dropout_InterruptsAndRestartsDwell" methodname="Dropout_InterruptsAndRestartsDwell" classname="Neuralife.VirtualHand.Rehabilitation.FingerHoldStabilityLabTests" runstate="Runnable" seed="1972712664" result="Passed" start-time="2026-12-08 05:34:03Z" end-time="2026-12-08 05:34:04Z" duration="0.136400" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L(Clone).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R(Clone).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 0 bones on AuthorizedIngressDrivers.
+[HandRigDriver] Missing finger bones under AuthorizedIngressDrivers. Expected names like Index1/Index2/Index3 (optionally .R/.L suffix).
+[HandRigDriver] HandProportions applied to 0 bones on AuthorizedIngressDrivers.
+[HandRigDriver] Missing finger bones under AuthorizedIngressDrivers. Expected names like Index1/Index2/Index3 (optionally .R/.L suffix).
+]]></output>
+              </test-case>
+              <test-case id="1021" name="ExportTrace_MachineReadable_WithProvenance" fullname="Neuralife.VirtualHand.Rehabilitation.FingerHoldStabilityLabTests.ExportTrace_MachineReadable_WithProvenance" methodname="ExportTrace_MachineReadable_WithProvenance" classname="Neuralife.VirtualHand.Rehabilitation.FingerHoldStabilityLabTests" runstate="Runnable" seed="2135257531" result="Passed" start-time="2026-12-08 05:34:04Z" end-time="2026-12-08 05:34:04Z" duration="0.016077" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L(Clone).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R(Clone).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 0 bones on AuthorizedIngressDrivers.
+[HandRigDriver] Missing finger bones under AuthorizedIngressDrivers. Expected names like Index1/Index2/Index3 (optionally .R/.L suffix).
+[HandRigDriver] HandProportions applied to 0 bones on AuthorizedIngressDrivers.
+[HandRigDriver] Missing finger bones under AuthorizedIngressDrivers. Expected names like Index1/Index2/Index3 (optionally .R/.L suffix).
+]]></output>
+              </test-case>
+              <test-case id="1012" name="FreshTrial_StartsClean_NoStaleStateLeak" fullname="Neuralife.VirtualHand.Rehabilitation.FingerHoldStabilityLabTests.FreshTrial_StartsClean_NoStaleStateLeak" methodname="FreshTrial_StartsClean_NoStaleStateLeak" classname="Neuralife.VirtualHand.Rehabilitation.FingerHoldStabilityLabTests" runstate="Runnable" seed="1898445172" result="Passed" start-time="2026-12-08 05:34:04Z" end-time="2026-12-08 05:34:04Z" duration="0.133467" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L(Clone).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R(Clone).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 0 bones on AuthorizedIngressDrivers.
+[HandRigDriver] Missing finger bones under AuthorizedIngressDrivers. Expected names like Index1/Index2/Index3 (optionally .R/.L suffix).
+[HandRigDriver] HandProportions applied to 0 bones on AuthorizedIngressDrivers.
+[HandRigDriver] Missing finger bones under AuthorizedIngressDrivers. Expected names like Index1/Index2/Index3 (optionally .R/.L suffix).
+]]></output>
+              </test-case>
+              <test-case id="1013" name="FrozenBone_NeverAchieves" fullname="Neuralife.VirtualHand.Rehabilitation.FingerHoldStabilityLabTests.FrozenBone_NeverAchieves" methodname="FrozenBone_NeverAchieves" classname="Neuralife.VirtualHand.Rehabilitation.FingerHoldStabilityLabTests" runstate="Runnable" seed="50689094" result="Passed" start-time="2026-12-08 05:34:04Z" end-time="2026-12-08 05:34:04Z" duration="0.013522" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L(Clone).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R(Clone).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 0 bones on AuthorizedIngressDrivers.
+[HandRigDriver] Missing finger bones under AuthorizedIngressDrivers. Expected names like Index1/Index2/Index3 (optionally .R/.L suffix).
+[HandRigDriver] HandProportions applied to 0 bones on AuthorizedIngressDrivers.
+[HandRigDriver] Missing finger bones under AuthorizedIngressDrivers. Expected names like Index1/Index2/Index3 (optionally .R/.L suffix).
+]]></output>
+              </test-case>
+              <test-case id="1008" name="Hold_UnseenTargetAndDwell_ScoresActualBone" fullname="Neuralife.VirtualHand.Rehabilitation.FingerHoldStabilityLabTests.Hold_UnseenTargetAndDwell_ScoresActualBone" methodname="Hold_UnseenTargetAndDwell_ScoresActualBone" classname="Neuralife.VirtualHand.Rehabilitation.FingerHoldStabilityLabTests" runstate="Runnable" seed="1078591119" result="Passed" start-time="2026-12-08 05:34:04Z" end-time="2026-12-08 05:34:04Z" duration="0.172683" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L(Clone).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R(Clone).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 0 bones on AuthorizedIngressDrivers.
+[HandRigDriver] Missing finger bones under AuthorizedIngressDrivers. Expected names like Index1/Index2/Index3 (optionally .R/.L suffix).
+[HandRigDriver] HandProportions applied to 0 bones on AuthorizedIngressDrivers.
+[HandRigDriver] Missing finger bones under AuthorizedIngressDrivers. Expected names like Index1/Index2/Index3 (optionally .R/.L suffix).
+]]></output>
+              </test-case>
+              <test-case id="1016" name="InvalidConfigurations_TypedRefusals" fullname="Neuralife.VirtualHand.Rehabilitation.FingerHoldStabilityLabTests.InvalidConfigurations_TypedRefusals" methodname="InvalidConfigurations_TypedRefusals" classname="Neuralife.VirtualHand.Rehabilitation.FingerHoldStabilityLabTests" runstate="Runnable" seed="992431686" result="Passed" start-time="2026-12-08 05:34:04Z" end-time="2026-12-08 05:34:04Z" duration="0.013892" asserts="0">
+                <properties />
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L(Clone).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R(Clone).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 0 bones on AuthorizedIngressDrivers.
+[HandRigDriver] Missing finger bones under AuthorizedIngressDrivers. Expected names like Index1/Index2/Index3 (optionally .R/.L suffix).
+[HandRigDriver] HandProportions applied to 0 bones on AuthorizedIngressDrivers.
+[HandRigDriver] Missing finger bones under AuthorizedIngressDrivers. Expected names like Index1/Index2/Index3 (optionally .R/.L suffix).
+]]></output>
+              </test-case>
+              <test-case id="1017" name="NonMonotonicTimestamp_TypedInterruption" fullname="Neuralife.VirtualHand.Rehabilitation.FingerHoldStabilityLabTests.NonMonotonicTimestamp_TypedInterruption" methodname="NonMonotonicTimestamp_TypedInterruption" classname="Neuralife.VirtualHand.Rehabilitation.FingerHoldStabilityLabTests" runstate="Runnable" seed="1483345784" result="Passed" start-time="2026-12-08 05:34:04Z" end-time="2026-12-08 05:34:04Z" duration="0.012527" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L(Clone).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R(Clone).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 0 bones on AuthorizedIngressDrivers.
+[HandRigDriver] Missing finger bones under AuthorizedIngressDrivers. Expected names like Index1/Index2/Index3 (optionally .R/.L suffix).
+[HandRigDriver] HandProportions applied to 0 bones on AuthorizedIngressDrivers.
+[HandRigDriver] Missing finger bones under AuthorizedIngressDrivers. Expected names like Index1/Index2/Index3 (optionally .R/.L suffix).
+]]></output>
+              </test-case>
+              <test-case id="1010" name="ReplayedEpoch_FailsClosed_BeforeScoring" fullname="Neuralife.VirtualHand.Rehabilitation.FingerHoldStabilityLabTests.ReplayedEpoch_FailsClosed_BeforeScoring" methodname="ReplayedEpoch_FailsClosed_BeforeScoring" classname="Neuralife.VirtualHand.Rehabilitation.FingerHoldStabilityLabTests" runstate="Runnable" seed="1675537307" result="Passed" start-time="2026-12-08 05:34:04Z" end-time="2026-12-08 05:34:04Z" duration="0.071727" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L(Clone).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R(Clone).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 0 bones on AuthorizedIngressDrivers.
+[HandRigDriver] Missing finger bones under AuthorizedIngressDrivers. Expected names like Index1/Index2/Index3 (optionally .R/.L suffix).
+[HandRigDriver] HandProportions applied to 0 bones on AuthorizedIngressDrivers.
+[HandRigDriver] Missing finger bones under AuthorizedIngressDrivers. Expected names like Index1/Index2/Index3 (optionally .R/.L suffix).
+]]></output>
+              </test-case>
+              <test-case id="1011" name="ReplaySource_Refused_EvenWhenGeometryMoves" fullname="Neuralife.VirtualHand.Rehabilitation.FingerHoldStabilityLabTests.ReplaySource_Refused_EvenWhenGeometryMoves" methodname="ReplaySource_Refused_EvenWhenGeometryMoves" classname="Neuralife.VirtualHand.Rehabilitation.FingerHoldStabilityLabTests" runstate="Runnable" seed="781078055" result="Passed" start-time="2026-12-08 05:34:04Z" end-time="2026-12-08 05:34:04Z" duration="0.011651" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L(Clone).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R(Clone).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 0 bones on AuthorizedIngressDrivers.
+[HandRigDriver] Missing finger bones under AuthorizedIngressDrivers. Expected names like Index1/Index2/Index3 (optionally .R/.L suffix).
+[HandRigDriver] HandProportions applied to 0 bones on AuthorizedIngressDrivers.
+[HandRigDriver] Missing finger bones under AuthorizedIngressDrivers. Expected names like Index1/Index2/Index3 (optionally .R/.L suffix).
+]]></output>
+              </test-case>
+              <test-case id="1007" name="SavedScene_Exists_WithExpectedWiring" fullname="Neuralife.VirtualHand.Rehabilitation.FingerHoldStabilityLabTests.SavedScene_Exists_WithExpectedWiring" methodname="SavedScene_Exists_WithExpectedWiring" classname="Neuralife.VirtualHand.Rehabilitation.FingerHoldStabilityLabTests" runstate="Runnable" seed="317204370" result="Passed" start-time="2026-12-08 05:34:04Z" end-time="2026-12-08 05:34:04Z" duration="0.012758" asserts="0">
+                <properties />
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L(Clone).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R(Clone).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 0 bones on AuthorizedIngressDrivers.
+[HandRigDriver] Missing finger bones under AuthorizedIngressDrivers. Expected names like Index1/Index2/Index3 (optionally .R/.L suffix).
+[HandRigDriver] HandProportions applied to 0 bones on AuthorizedIngressDrivers.
+[HandRigDriver] Missing finger bones under AuthorizedIngressDrivers. Expected names like Index1/Index2/Index3 (optionally .R/.L suffix).
+]]></output>
+              </test-case>
+              <test-case id="1020" name="SpoofedFrameTimestampGap_CannotMintDwell" fullname="Neuralife.VirtualHand.Rehabilitation.FingerHoldStabilityLabTests.SpoofedFrameTimestampGap_CannotMintDwell" methodname="SpoofedFrameTimestampGap_CannotMintDwell" classname="Neuralife.VirtualHand.Rehabilitation.FingerHoldStabilityLabTests" runstate="Runnable" seed="1337695027" result="Passed" start-time="2026-12-08 05:34:04Z" end-time="2026-12-08 05:34:04Z" duration="0.011218" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L(Clone).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R(Clone).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 0 bones on AuthorizedIngressDrivers.
+[HandRigDriver] Missing finger bones under AuthorizedIngressDrivers. Expected names like Index1/Index2/Index3 (optionally .R/.L suffix).
+[HandRigDriver] HandProportions applied to 0 bones on AuthorizedIngressDrivers.
+[HandRigDriver] Missing finger bones under AuthorizedIngressDrivers. Expected names like Index1/Index2/Index3 (optionally .R/.L suffix).
+]]></output>
+              </test-case>
+              <test-case id="1009" name="StaleEpoch_AfterRevoke_CannotScore" fullname="Neuralife.VirtualHand.Rehabilitation.FingerHoldStabilityLabTests.StaleEpoch_AfterRevoke_CannotScore" methodname="StaleEpoch_AfterRevoke_CannotScore" classname="Neuralife.VirtualHand.Rehabilitation.FingerHoldStabilityLabTests" runstate="Runnable" seed="1144177529" result="Passed" start-time="2026-12-08 05:34:04Z" end-time="2026-12-08 05:34:04Z" duration="0.012081" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L(Clone).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R(Clone).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 0 bones on AuthorizedIngressDrivers.
+[HandRigDriver] Missing finger bones under AuthorizedIngressDrivers. Expected names like Index1/Index2/Index3 (optionally .R/.L suffix).
+[HandRigDriver] HandProportions applied to 0 bones on AuthorizedIngressDrivers.
+[HandRigDriver] Missing finger bones under AuthorizedIngressDrivers. Expected names like Index1/Index2/Index3 (optionally .R/.L suffix).
+]]></output>
+              </test-case>
+              <test-case id="1022" name="VisualCapture_BilateralScene_Legible" fullname="Neuralife.VirtualHand.Rehabilitation.FingerHoldStabilityLabTests.VisualCapture_BilateralScene_Legible" methodname="VisualCapture_BilateralScene_Legible" classname="Neuralife.VirtualHand.Rehabilitation.FingerHoldStabilityLabTests" runstate="Runnable" seed="2136885705" result="Passed" start-time="2026-12-08 05:34:04Z" end-time="2026-12-08 05:34:04Z" duration="0.292514" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L(Clone).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R(Clone).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 0 bones on AuthorizedIngressDrivers.
+[HandRigDriver] Missing finger bones under AuthorizedIngressDrivers. Expected names like Index1/Index2/Index3 (optionally .R/.L suffix).
+[HandRigDriver] HandProportions applied to 0 bones on AuthorizedIngressDrivers.
+[HandRigDriver] Missing finger bones under AuthorizedIngressDrivers. Expected names like Index1/Index2/Index3 (optionally .R/.L suffix).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 0 bones on AuthorizedIngressDrivers.
+[HandRigDriver] Missing finger bones under AuthorizedIngressDrivers. Expected names like Index1/Index2/Index3 (optionally .R/.L suffix).
+[HandRigDriver] HandProportions applied to 0 bones on AuthorizedIngressDrivers.
+[HandRigDriver] Missing finger bones under AuthorizedIngressDrivers. Expected names like Index1/Index2/Index3 (optionally .R/.L suffix).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+              </test-case>
+              <test-case id="1014" name="WrongSide_MotionCannotScore" fullname="Neuralife.VirtualHand.Rehabilitation.FingerHoldStabilityLabTests.WrongSide_MotionCannotScore" methodname="WrongSide_MotionCannotScore" classname="Neuralife.VirtualHand.Rehabilitation.FingerHoldStabilityLabTests" runstate="Runnable" seed="159044932" result="Passed" start-time="2026-12-08 05:34:04Z" end-time="2026-12-08 05:34:04Z" duration="0.023145" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L(Clone).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R(Clone).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 0 bones on AuthorizedIngressDrivers.
+[HandRigDriver] Missing finger bones under AuthorizedIngressDrivers. Expected names like Index1/Index2/Index3 (optionally .R/.L suffix).
+[HandRigDriver] HandProportions applied to 0 bones on AuthorizedIngressDrivers.
+[HandRigDriver] Missing finger bones under AuthorizedIngressDrivers. Expected names like Index1/Index2/Index3 (optionally .R/.L suffix).
+]]></output>
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

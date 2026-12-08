@@ -342,15 +342,18 @@ namespace Neuralife.VirtualHand.Rehabilitation
                               " (stale/replayed frame)";
                 return false;
             }
-            // r3: the authorized snapshot's own clock — the ONLY dwell
-            // time source. A nonfinite/stale authorized timestamp refuses
-            // before any dwell math.
-            var authorizedTime = snap.TimestampS;
-            if (double.IsNaN(authorizedTime) ||
-                double.IsInfinity(authorizedTime) ||
-                authorizedTime <= 0 ||
-                (_lastAuthorizedTime > 0 &&
-                 authorizedTime < _lastAuthorizedTime))
+            // r4 (review 2026-12-08-1315): the DWELL clock is the lab's
+            // OWN trusted monotonic RECEIPT clock — Time.
+            // realtimeSinceStartupAsDouble at the moment the sample is
+            // consumed. The frame's TimestampS comes from a producer
+            // clock domain the lab cannot trust: two back-to-back
+            // admitted frames may carry spoofed timestamps separated by
+            // the whole required dwell. The frame timestamp is therefore
+            // only CROSS-VALIDATED against the receipt clock (domain
+            // skew beyond MaxSampleGapSeconds refuses); it never
+            // contributes to dwell math.
+            var frameTime = snap.TimestampS;
+            if (double.IsNaN(frameTime) || double.IsInfinity(frameTime))
             {
                 var rt = LastReport;
                 rt.Reason = InterruptionReason.NonMonotonicTimestamp;
@@ -358,7 +361,41 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 rt.InterruptionCount++;
                 RestartDwell(0);
                 LastRefusal = "refused: invalid authorized timestamp " +
+                              frameTime;
+                return false;
+            }
+            var authorizedTime = Time.realtimeSinceStartupAsDouble;
+            if (authorizedTime <= 0 ||
+                (_lastAuthorizedTime > 0 &&
+                 authorizedTime < _lastAuthorizedTime))
+            {
+                var rt2 = LastReport;
+                rt2.Reason = InterruptionReason.NonMonotonicTimestamp;
+                rt2.Interrupted = true;
+                rt2.InterruptionCount++;
+                RestartDwell(0);
+                LastRefusal = "refused: non-monotonic receipt clock " +
                               authorizedTime;
+                return false;
+            }
+            // r4 cross-validation: |frame clock − receipt clock| beyond
+            // the cap means the producer clock domain is unusable for
+            // this hold (spoofed or drifting) — fail closed
+            var skew = frameTime > authorizedTime
+                ? frameTime - authorizedTime
+                : authorizedTime - frameTime;
+            if (skew > MaxSampleGapSeconds)
+            {
+                var rs = LastReport;
+                rs.Reason = InterruptionReason.NonMonotonicTimestamp;
+                rs.Interrupted = true;
+                rs.InterruptionCount++;
+                RestartDwell(0);
+                LastRefusal = "refused: authorized frame clock skew " +
+                              skew.ToString("0.###",
+                                  CultureInfo.InvariantCulture) +
+                              "s exceeds cap " + MaxSampleGapSeconds +
+                              "s (untrusted producer clock domain)";
                 return false;
             }
             // r3: a gap beyond the cap means the finger state in between

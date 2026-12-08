@@ -1,0 +1,19 @@
+{
+ "task": "GLM-H17-138",
+ "round": "r4",
+ "runs": [
+  {
+   "platform": "PlayMode",
+   "file": "r4-playmode.xml",
+   "total": 16,
+   "passed": 16,
+   "failed": 0,
+   "skipped": 0
+  }
+ ],
+ "notes": "r4 rework closure for review MSG-CODEX-H17-138-R3-REWORK-20261208-1315. (1) TRUSTED RECEIPT CLOCK: the dwell is now clocked by the lab's OWN monotonic receipt clock (Time.realtimeSinceStartupAsDouble at the moment the sample is consumed) — NOT by the frame's producer-supplied TimestampS, which the router only validates as finite/strictly-increasing within its own lane and which two back-to-back admitted MANUAL frames can therefore separate by any spoofed gap. (2) PRODUCER-CLOCK CROSS-VALIDATION: the frame TimestampS is still consumed but only cross-validated against the receipt clock — |frame clock − receipt clock| beyond MaxSampleGapSeconds refuses typed (NonMonotonicTimestamp + dwell restart, 'untrusted producer clock domain'), so a producer clock that is spoofed far away or drifting cannot poison the hold either. (3) SPOOF NEGATIVE (the review's exact counterexample): SpoofedFrameTimestampGap_CannotMintDwell admits two accepted MANUAL frames back-to-back whose frame timestamps are spoofed +2.5 s apart (below MaxSampleGapSeconds=3) — both frames admit, both observations succeed, and the spoofed gap mints ZERO dwell: ValidDwellSeconds < required 0.5 s and the hold is NOT achieved, because the receipt clock saw two contiguous instants. (4) The r3 gap-cap check now also runs on the receipt clock (the unobserved-interval restart semantics retained), and the source/epoch gates are untouched (typed MANUAL + strictly advancing epoch still gate every sample). Suite 16/16 PlayMode green (Unity 2022.3.62f3c1 batchmode, EXIT=0); XML/log sanitized (parse-verified); all values virtual-hand software geometry, no patient measurement or clinical claim.",
+ "provenance": {
+  "softwareOutput": "virtual-hand simulation",
+  "patientMeasurement": "none"
+ }
+}

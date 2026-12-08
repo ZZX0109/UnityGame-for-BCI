@@ -613,6 +613,54 @@ namespace Neuralife.VirtualHand.Rehabilitation
         }
 
         [UnityTest]
+        public IEnumerator SpoofedFrameTimestampGap_CannotMintDwell()
+        {
+            // r4 (review 2026-12-08-1315): TWO accepted MANUAL frames
+            // admitted back-to-back whose frame TimestampS values are
+            // spoofed to a gap just below MaxSampleGapSeconds — the
+            // dwell clock is the lab's OWN receipt clock, so the spoofed
+            // producer-clock gap mints NO dwell and the hold cannot be
+            // met instantly
+            _hold.MaxSampleGapSeconds = 3f; // spoofed gap 2.5s fits under
+            var target = MeasureTargetDeg(HandSide.Right, 3, 0.5f);
+            Assert.IsTrue(_hold.ConfigureTarget(HandSide.Right, "index",
+                target, 8f, 0.5f));
+            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 3, 0.5f));
+            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 4, 0.5f));
+            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 5, 0.5f));
+
+            double realNow = Time.realtimeSinceStartupAsDouble;
+            _epoch++;
+            var frame1 = new AuthorizedHandInputFrame(
+                SeatedHandSide.Right, AuthorizedHandInputSource.Manual,
+                "hold-test.manual", _epoch, _epoch,
+                realNow, new float[20]); // trusted-domain timestamp
+            Assert.IsTrue(_host.TrySubmitAuthorizedInput(_grant, in frame1,
+                out var d1) && d1.Accepted);
+            Assert.IsTrue(_hold.ObserveActual(200.0), "frame 1 observes");
+
+            _epoch++;
+            var frame2 = new AuthorizedHandInputFrame(
+                SeatedHandSide.Right, AuthorizedHandInputSource.Manual,
+                "hold-test.manual", _epoch, _epoch,
+                realNow + 2.5, new float[20]); // SPOOFED +2.5 s frame clock
+            Assert.IsTrue(_host.TrySubmitAuthorizedInput(_grant, in frame2,
+                out var d2) && d2.Accepted,
+                "frame 2 admits (the spoofed gap is under the cap)");
+            Assert.IsTrue(_hold.ObserveActual(200.01),
+                "the observation itself is legal (epoch advanced, skew " +
+                "within cap)");
+
+            var report = _hold.EvaluateHold();
+            Assert.That(report.ValidDwellSeconds, Is.LessThan(0.5f),
+                "the spoofed producer-clock gap mints NO dwell — the " +
+                "receipt clock saw two back-to-back samples");
+            Assert.IsFalse(report.Achieved,
+                "the hold cannot be met by a spoofed frame-clock gap");
+            yield return null;
+        }
+
+        [UnityTest]
         public IEnumerator ExportTrace_MachineReadable_WithProvenance()
         {
             var target = MeasureTargetDeg(HandSide.Right, 3, 0.5f);
