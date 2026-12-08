@@ -5,7 +5,8 @@
         "Neuralife.VirtualHand.Runtime",
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner",
-        "Neuralife.VirtualHand.Experiments.DexterousInputLab"
+        "Neuralife.VirtualHand.Experiments.DexterousInputLab",
+        "Neuralife.VirtualHand.Experiments.SpatialKeyboardCalibration"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

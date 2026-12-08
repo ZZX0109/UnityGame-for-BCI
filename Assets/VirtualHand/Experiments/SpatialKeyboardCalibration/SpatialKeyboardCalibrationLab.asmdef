@@ -1,0 +1,17 @@
+{
+    "name": "Neuralife.VirtualHand.Experiments.SpatialKeyboardCalibration",
+    "rootNamespace": "Neuralife.VirtualHand.Experiments.SpatialKeyboardCalibration",
+    "references": [
+        "Neuralife.VirtualHand.Runtime",
+        "Neuralife.VirtualHand.Experiments.DexterousInputLab"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

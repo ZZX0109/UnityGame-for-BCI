@@ -3,7 +3,8 @@
     "rootNamespace": "Neuralife.VirtualHand.Editor",
     "references": [
         "Neuralife.VirtualHand.Runtime",
-        "Neuralife.VirtualHand.Experiments.DexterousInputLab"
+        "Neuralife.VirtualHand.Experiments.DexterousInputLab",
+        "Neuralife.VirtualHand.Experiments.SpatialKeyboardCalibration"
     ],
     "includePlatforms": [
         "Editor"

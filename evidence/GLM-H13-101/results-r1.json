@@ -1,0 +1,35 @@
+{
+  "task": "GLM-H13-101",
+  "round": "r1",
+  "suite": "Neuralife.VirtualHand.Tests.SpatialKeyboardCalibrationLabTests",
+  "platform": "PlayMode",
+  "unity": "2022.3.62f3c1 batchmode -runTests",
+  "summary": {
+    "total": "5",
+    "passed": "5",
+    "failed": "0"
+  },
+  "cases": [
+    {
+      "name": "InvalidProfiles_TypedRefusals_NoCalibrationChange",
+      "result": "Passed"
+    },
+    {
+      "name": "Mapping_KnownAnswers_AndRefusals",
+      "result": "Passed"
+    },
+    {
+      "name": "Reset_MidEpisodeSwitch_TypedRefusal",
+      "result": "Passed"
+    },
+    {
+      "name": "SameKey_TwoPoses_Scales_YieldSameText_NoDuplicates",
+      "result": "Passed"
+    },
+    {
+      "name": "StatusCapture_Legible",
+      "result": "Passed"
+    }
+  ],
+  "note": "generated from the actual NUnit XML test run; the calibration adapter maps a world probe through the inverse rigid pose and the personal factor (double precision) into the frozen H12-151 canonical metres; submitted frames carry RIGID-only world points so the accepted ingress board.InverseTransformPoint path re-derives the exact canonical probe; accepted-chain verification: two unseen poses/scales yield the same key identity and text, invalid scales/quaternions/stale frames are typed refusals, two-hand concurrent episodes commit once each on the accepted single ledger (letters ordered by episode Up, lowercase without a Shift latch)"
+}
