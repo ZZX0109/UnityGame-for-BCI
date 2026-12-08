@@ -85,6 +85,38 @@ namespace Neuralife.VirtualHand.EditorTools
             feed.probeLeft = probeLeft;
             feed.probeRight = probeRight;
 
+            // r5 (review v15): the spec bilateral HANDS — real Elena
+            // prefabs hovering above the board (editor-time
+            // instantiation; the saved scene keeps the live rigs and
+            // the capture shows hands, not just markers)
+            if (root.transform.Find("ElenaHand_L") == null &&
+                root.transform.Find("ElenaHand_R") == null)
+            {
+                var lPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(
+                    "Assets/VirtualHand/Prefabs/ElenaFF/ElenaHand_L.prefab");
+                var rPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(
+                    "Assets/VirtualHand/Prefabs/ElenaFF/ElenaHand_R.prefab");
+                if (lPrefab != null && rPrefab != null)
+                {
+                    var l = (GameObject)PrefabUtility.InstantiatePrefab(
+                        lPrefab);
+                    l.name = "ElenaHand_L";
+                    l.transform.SetPositionAndRotation(
+                        boardT.position - boardT.right * 0.10f +
+                        boardT.up * 0.08f,
+                        Quaternion.LookRotation(boardT.forward,
+                                                boardT.up));
+                    var r = (GameObject)PrefabUtility.InstantiatePrefab(
+                        rPrefab);
+                    r.name = "ElenaHand_R";
+                    r.transform.SetPositionAndRotation(
+                        boardT.position + boardT.right * 0.10f +
+                        boardT.up * 0.08f,
+                        Quaternion.LookRotation(boardT.forward,
+                                                boardT.up));
+                }
+            }
+
             // visible reference geometry: a board slab + three colored
             // key blocks so the evidence capture shows real content
             if (boardT.Find("KeyVisual") == null)
@@ -128,11 +160,11 @@ namespace Neuralife.VirtualHand.EditorTools
             {
                 var statusGo = new GameObject("StatusScreen");
                 statusGo.transform.SetParent(root.transform, false);
-                statusGo.transform.position = new Vector3(0f, 0.09f, 0.28f);
-                statusGo.transform.rotation = Quaternion.Euler(15f, 180f, 0f);
+                statusGo.transform.position = new Vector3(-0.24f, 0.13f, 0.30f);
+                statusGo.transform.rotation = Quaternion.Euler(0f, 180f, 0f);
                 var mesh = statusGo.AddComponent<TextMesh>();
                 mesh.fontSize = 48;
-                mesh.characterSize = 0.0045f;
+                mesh.characterSize = 0.0032f;
                 mesh.anchor = TextAnchor.UpperCenter;
                 mesh.color = Color.white;
                 Font font = Resources.GetBuiltinResource<Font>(
@@ -148,11 +180,11 @@ namespace Neuralife.VirtualHand.EditorTools
             {
                 var screenGo = new GameObject("ProbeStatusScreen");
                 screenGo.transform.SetParent(root.transform, false);
-                screenGo.transform.position = new Vector3(0f, 0.16f, 0.28f);
-                screenGo.transform.rotation = Quaternion.Euler(15f, 180f, 0f);
+                screenGo.transform.position = new Vector3(0.24f, -0.02f, 0.30f);
+                screenGo.transform.rotation = Quaternion.Euler(0f, 180f, 0f);
                 var mesh = screenGo.AddComponent<TextMesh>();
                 mesh.fontSize = 48;
-                mesh.characterSize = 0.0045f;
+                mesh.characterSize = 0.0032f;
                 mesh.anchor = TextAnchor.UpperCenter;
                 mesh.color = Color.white;
                 Font font2 = Resources.GetBuiltinResource<Font>(
@@ -168,12 +200,12 @@ namespace Neuralife.VirtualHand.EditorTools
             {
                 var camGo = new GameObject("CaptureCamera");
                 camGo.transform.SetParent(root.transform, false);
-                camGo.transform.position = new Vector3(0f, 0.25f, 0.7f);
+                camGo.transform.position = new Vector3(0f, 0.22f, 0.85f);
                 camGo.transform.rotation = Quaternion.LookRotation(
-                    new Vector3(0f, 0f, 0.35f) -
-                    new Vector3(0f, 0.25f, 0.7f));
+                    new Vector3(0f, 0.05f, 0.35f) -
+                    new Vector3(0f, 0.22f, 0.85f));
                 var cam = camGo.AddComponent<Camera>();
-                cam.fieldOfView = 45f;
+                cam.fieldOfView = 58f;
                 cam.clearFlags = CameraClearFlags.SolidColor;
                 cam.backgroundColor = new Color(0.03f, 0.05f, 0.08f, 1f);
             }

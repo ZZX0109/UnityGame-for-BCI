@@ -147,7 +147,8 @@ namespace Neuralife.VirtualHand.Experiments
             {
                 timestamp = NextStamp(),
                 side = side,
-                trackingOriginId = "hover-press-lab",
+                // r5 (review v15): provenance declares SIMULATED probes
+                trackingOriginId = "SIMULATED-PROBES:hover-press-lab",
                 inputSource = "MANUAL", // explicit provenance, never DEVICE
                 validityWindow = 1.0,
                 jointPoses = new Pose[32],
@@ -233,23 +234,12 @@ namespace Neuralife.VirtualHand.Experiments
         {
             if (probeStatusScreen == null) return;
             var inv = System.Globalization.CultureInfo.InvariantCulture;
-            string s = "HOVER PRESS LAB - bilateral live feed";
+            string s = "SIMULATED PROBES - not hand tracking";
             s += "\nactive hand=" + ActiveHand +
                  " depth=" + ActiveDepthM.ToString("F4", inv) + "m" +
-                 " direction=" + Direction;
-            s += "\nsource=MANUAL calibRev=" +
-                 (calibrationLab != null
-                     ? calibrationLab.Profile.Revision.ToString(inv)
-                     : "0");
+                 " dir=" + Direction;
             s += "\ntext=" + (bridge != null ? bridge.Text : "");
-            if (gate != null)
-            {
-                s += "\nsuppressed: firstBelow=" + gate.SuppressedFirstBelow +
-                     " teleport=" + gate.SuppressedTeleport +
-                     " deepThrough=" + gate.SuppressedDeepThrough +
-                     " stale=" + gate.SuppressedStale;
-            }
-            s += "\nTab=hand arrows=move PgUp/PgDn=height Space=dive";
+            s += "\nTab=hand arrows=move Space=dive";
             s += "\nsoftware output only - no human input measured";
             probeStatusScreen.text = s;
         }

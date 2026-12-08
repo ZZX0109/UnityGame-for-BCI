@@ -374,8 +374,8 @@ namespace Neuralife.VirtualHand.Tests
             yield return null;
             var screen = _feed.probeStatusScreen.text;
             StringAssert.Contains("depth=", screen);
-            StringAssert.Contains("direction=", screen);
-            StringAssert.Contains("source=MANUAL", screen);
+            StringAssert.Contains("dir=", screen);
+            StringAssert.Contains("SIMULATED PROBES", screen);
             StringAssert.Contains("text=q", screen);
             StringAssert.Contains("no human input measured", screen);
             yield return null;
