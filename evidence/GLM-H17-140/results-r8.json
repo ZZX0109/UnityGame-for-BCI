@@ -1,0 +1,93 @@
+{
+  "task": "GLM-H17-140",
+  "round": "r8",
+  "generatedAt": "2026-12-08",
+  "source": "NUnit XML results-r8.xml (Unity 2022.3.62f3c1 PlayMode, -testFilter Neuralife.VirtualHand.Rehabilitation.GradedJointTargetLabTests)",
+  "summary": {
+    "total": 14,
+    "passed": 14,
+    "failed": 0,
+    "inconclusive": 0,
+    "skipped": 0
+  },
+  "tests": [
+    {
+      "name": "AcceptedNotRouted_Frame_CannotScore_ThenRoutedRecovers",
+      "result": "Passed",
+      "duration": "0.248471"
+    },
+    {
+      "name": "Dropout_RestartsDwell",
+      "result": "Passed",
+      "duration": "0.333103"
+    },
+    {
+      "name": "ExportTrace_MachineReadable_WithProvenance",
+      "result": "Passed",
+      "duration": "0.138780"
+    },
+    {
+      "name": "FreshFrameRecovery_AfterDuplicateRefusal",
+      "result": "Passed",
+      "duration": "0.171681"
+    },
+    {
+      "name": "InvalidConfigurations_TypedRefusals",
+      "result": "Passed",
+      "duration": "0.011564"
+    },
+    {
+      "name": "KnownAnswer_Errors_AndDwell",
+      "result": "Passed",
+      "duration": "0.393594"
+    },
+    {
+      "name": "OneFrame_ManyObservations_DoesNotScore",
+      "result": "Passed",
+      "duration": "0.256587"
+    },
+    {
+      "name": "OperatorPanel_UnseenGoal_EndToEndOnSavedScene",
+      "result": "Passed",
+      "duration": "0.732351"
+    },
+    {
+      "name": "Reset_ClearsConfiguration",
+      "result": "Passed",
+      "duration": "0.015088"
+    },
+    {
+      "name": "SavedScene_Exists_WithExpectedWiring",
+      "result": "Passed",
+      "duration": "0.014120"
+    },
+    {
+      "name": "SpoofedClockAndSource_CannotScore",
+      "result": "Passed",
+      "duration": "0.011894"
+    },
+    {
+      "name": "VisualCapture_BilateralScene_Legible",
+      "result": "Passed",
+      "duration": "0.216129"
+    },
+    {
+      "name": "WrongDistribution_CannotPass",
+      "result": "Passed",
+      "duration": "0.270239"
+    },
+    {
+      "name": "WrongSide_MotionCannotScore",
+      "result": "Passed",
+      "duration": "0.265989"
+    }
+  ],
+  "review_R7_items_addressed": [
+    "BindDrivers handedness: drivers sorted by IsMirrored (left/right) and the bind RETURN VALUE asserted - a silent bind drop was the r7 actual=[0,0,0] bug",
+    "unseen authorized routed target {12,30,7}: the hold command per channel derives from a measured deg-per-command slope THROUGH the saved-scene authorized lane (MeasureTargetDegRouted: submit -> route/converge -> real bone readback -> uncurl), so the three Elena local joints actually move to the configured partial angles",
+    "Achieved true after finite sampled dwell asserted (8 frames x 0.03s real cadence), plus per-joint numeric agreement actual==goal within 4 deg",
+    "wrong-distribution negative preserved in the suite (WrongDistribution_CannotPass on the same routed algorithm)",
+    "configured capture (scene-configured.png) shows achieved=True with three-joint target/actual/errors + source + refusal; readable refusal state = scene-reset.png (refusal=reset line); no clipped text (normalized layout from r6)",
+    "accepted router/epoch algorithm unchanged; no shared Host/Router/Driver edits (BindDrivers is task-owned test-side reflection only)"
+  ]
+}

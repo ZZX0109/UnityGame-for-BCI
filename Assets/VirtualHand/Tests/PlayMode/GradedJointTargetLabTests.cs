@@ -748,12 +748,21 @@ namespace Neuralife.VirtualHand.Rehabilitation
             StringAssert.Contains("source=actual-bone-deg", readout,
                 "the live readout shows the provenance source");
 
-            // hold the pose through the authorized lane: the routed
-            // frames carry a half curl on the configured finger
-            for (int i = 0; i < 6; i++)
+            // r8 (review R7): drive the UNSEEN goal itself — measure the
+            // per-channel deg-per-command slope THROUGH THE AUTHORIZED
+            // LANE on the saved scene's own lab (the fixture lab died
+            // with the scene load), then command the fraction each joint
+            // needs to sit at the configured partial angles
+            var measured = MeasureTargetDegRouted(lab.lab,
+                HandSide.Right, 3);
+            var holdCommands = new float[3];
+            for (int i = 0; i < 3; i++)
+                holdCommands[i] = Mathf.Clamp01(
+                    unseen[i] / Mathf.Max(1f, measured[i]) * 0.5f);
+            for (int i = 0; i < 8; i++)
             {
-                RouteToConvergence(200, ServoRight(3, 0.5f,
-                    new[] { 0.5f, 0.5f, 0.5f }));
+                RouteToConvergence(200, ServoRight(3,
+                    holdCommands[0], holdCommands));
                 Assert.IsTrue(lab.ObserveActual(),
                     "routed observation on the saved scene: " +
                     lab.LastRefusal);
@@ -763,7 +772,18 @@ namespace Neuralife.VirtualHand.Rehabilitation
             StringAssert.Contains("dwell=", readout,
                 "the live readout shows the dwell");
 
-            // r6 (review R6): capture the CONFIGURED state BEFORE the
+            // r8: numeric agreement — the routed bones sit AT the unseen
+            // goal (within the configured tolerance) and the hold ACHIEVES
+            var reportNow = lab.Evaluate();
+            for (int i = 0; i < 3; i++)
+            {
+                Assert.That(reportNow.ActualDeg[i], Is.EqualTo(unseen[i])
+                    .Within(4f), "joint " + i +
+                    " actually reached the unseen goal");
+            }
+            Assert.IsTrue(reportNow.Achieved,
+                "the unseen hold ACHIEVES on the saved scene after the " +
+                "sampled dwell");
             // reset — target/actual/error per joint, dwell, source and
             // refusal must be visible in the Game view
             yield return CaptureScene("scene-configured.png");
@@ -809,13 +829,48 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 var drivers = rootGo.GetComponentsInChildren<HandRigDriver>();
                 Assert.AreEqual(2, drivers.Length,
                     "the saved scene carries both drivers");
-                bind.Invoke(_inputRouter, new object[]
-                    { drivers[0], drivers[1] });
+                // r8 (review R7): BindDrivers(left, right) does NOT
+                // validate handedness and returns false on a failed
+                // claim — sort by the mirror flag and FAIL the test if
+                // the bind silently drops (the r7 actual=[0,0,0] bug)
+                var leftDriver = drivers[0].IsMirrored ? drivers[0] : drivers[1];
+                var rightDriver = drivers[0].IsMirrored ? drivers[1] : drivers[0];
+                Assert.IsTrue((bool)bind.Invoke(_inputRouter,
+                    new object[] { leftDriver, rightDriver }),
+                    "both Elena drivers claim the saved router");
                 Assert.IsTrue(_inputHost.TryAuthorizeSoftwareInput(
                     AuthorizedHandInputSource.Manual, OperatorSourceId,
                     out _grant, out var dec),
                     "manual grant on the saved scene: " + dec.Detail);
             }
+        }
+
+        /// <summary>r8: measure the per-channel bone deltas of a half
+        /// curl through the SAVED scene's authorized lane (submit -> route
+        /// -> converge -> read the real bones -> uncurl), leaving the
+        /// hand open afterwards so the operator neutral capture is the
+        /// open pose.</summary>
+        float[] MeasureTargetDegRouted(HandJointLab savedLab,
+            HandSide side, int firstChannel)
+        {
+            var open = new float[20];
+            open[3] = 0.5f; open[7] = 0.5f; open[11] = 0.5f;
+            open[15] = 0.5f; open[19] = 0.5f;
+            var curl = (float[])open.Clone();
+            for (int i = 0; i < 3; i++)
+                curl[HandJointLab.FlexionControlIndices[firstChannel + i]] =
+                    0.5f;
+            RouteToConvergence(200, curl);
+            var targets = new float[3];
+            for (int i = 0; i < 3; i++)
+            {
+                var reading = savedLab.ReadDrivenJoint(side,
+                    firstChannel + i);
+                Assert.IsTrue(reading.Valid, "routed bone readback missing");
+                targets[i] = reading.DeltaDeg;
+            }
+            RouteToConvergence(200, open);
+            return targets;
         }
 
         IEnumerator CaptureScene(string evidenceFile)
