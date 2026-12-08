@@ -48,22 +48,11 @@ namespace Neuralife.VirtualHand.Experiments.WristAnatomy
         public const string ScenePath =
             "Assets/VirtualHand/Scenes/Diagnostics/AnatomicalWristRomLab.unity";
 
-        /// <summary>Idempotent build-settings registration for the ROM
-        /// lab scene (runtime-visible so PlayMode tests can self-heal).</summary>
-        public static void EnsureInSceneBuildSettings()
-        {
-#if UNITY_EDITOR
-            var enabled = new System.Collections.Generic.List<
-                UnityEditor.EditorBuildSettingsScene>(
-                UnityEditor.EditorBuildSettings.scenes);
-            if (!enabled.Exists(s => s.path == ScenePath))
-            {
-                enabled.Add(new UnityEditor.EditorBuildSettingsScene(
-                    ScenePath, true));
-                UnityEditor.EditorBuildSettings.scenes = enabled.ToArray();
-            }
-#endif
-        }
+        // r2 (review v4): the r1 EnsureInSceneBuildSettings() global
+        // mutation is REMOVED — the task must not touch global build
+        // settings from runtime code; scene registration is an editor/
+        // operator concern and was never needed to load the scene
+        // explicitly by path in tests.
 
         /// <summary>The Elena wrist bone segment (accepted H06-122
         /// provenance; MatchesBone tolerates the glTFast numeric suffix).</summary>
@@ -98,6 +87,12 @@ namespace Neuralife.VirtualHand.Experiments.WristAnatomy
             public long LastSampleFrame = -1;
             public string LastRefusal = "none";
             public string PsRefusal = "none";
+
+            // r2 presentation-reader gate: the routed revision the bone
+            // was last written from (mirrors the accepted controller's
+            // readback-fill discipline)
+            public bool SnapshotRoutedApplied;
+            public long LastAppliedRoutedRevision = -1;
         }
 
         readonly SideState _left = new SideState();
@@ -107,6 +102,191 @@ namespace Neuralife.VirtualHand.Experiments.WristAnatomy
         [Tooltip("When true the lab samples both sides every Update tick; "
                  + "tests may disable it to drive sampling manually.")]
         public bool autoSample = true;
+
+        // ---- r2 (review v4): task-owned operator layer -----------------
+        // The saved scene becomes USER-operable without touching any
+        // accepted file: keyboard commands go through the accepted
+        // H06-122 route (SetNextSide -> SetAnatomicalAngles -> SubmitNext
+        // -> Host snapshot), and a task-owned presentation reader applies
+        // the AUTHORIZED snapshot rotation to the actual rig wrist bone —
+        // the same data path the accepted route publishes, so the lab
+        // stays a passive observer of actual bone output.
+        SeatedHandSide _opSide = SeatedHandSide.Right;
+
+        /// <summary>Which side the operator keyboard currently drives
+        /// (the ROM lab's own selection display, distinct from the
+        /// accepted controller's internal next-side).</summary>
+        public SeatedHandSide OperatorSide => _opSide;
+
+        /// <summary>Operator keyboard keys (PollOperatorKeyboard):
+        /// N neutral capture, X reset active side, L/R select side,
+        /// 1..4 FE angle, Q/E RU angle, Z/C PS angle, SPACE submit.
+        /// Angle keys edit the draft, SPACE commits through the
+        /// accepted route.</summary>
+        public double OpFe, OpRu, OpPs;
+
+        /// <summary>Last operator action string for the status line
+        /// (also the test seam for the keyboard path).</summary>
+        public string OperatorStatusLine = "operator: L/R side, 1-4 FE, " +
+            "Q/E RU, Z/C PS, SPACE submit, N neutral, R reset";
+
+        /// <summary>The draft angles for the operator side.</summary>
+        public void OperatorSetDraft(double fe, double ru, double ps)
+        {
+            OpFe = fe; OpRu = ru; OpPs = ps;
+        }
+
+        /// <summary>Applies the draft to the ACTIVE side through the
+        /// accepted route's submission chain (no direct bone writes).</summary>
+        public bool OperatorSubmitActive()
+        {
+            if (route == null) return false;
+            route.SetNextSide(_opSide);
+            if (!route.SetAnatomicalAngles(OpFe, OpRu, OpPs))
+                return false;
+            return route.SubmitNext();
+        }
+
+        /// <summary>Captures the neutral for the ACTIVE side only.</summary>
+        public bool OperatorCaptureNeutralActive()
+        {
+            // the route must hold the side the operator is driving, so
+            // the capture and the next submit agree on the side
+            if (route != null) route.SetNextSide(_opSide);
+            return CaptureNeutralSidePublic(_opSide);
+        }
+
+        /// <summary>Resets the ACTIVE side's route pose to neutral
+        /// (through the accepted route).</summary>
+        public bool OperatorResetActive()
+        {
+            if (route == null) return false;
+            bool ok = route.ResetSide(_opSide);
+            if (ok) { OpFe = OpRu = OpPs = 0; }
+            return ok;
+        }
+
+        /// <summary>Applies the side's AUTHORIZED wrist rotation to the
+        /// actual rig wrist bone through the accepted controller's OWN
+        /// readback gate — the r3 discipline proven in H06-122: the raw
+        /// snapshot is racy while a held stream re-invalidates the final
+        /// lane every admitted frame, so MarkReadbackPending +
+        /// RefreshReadback fill ONLY from a NEW routed publication that
+        /// carries a wrist (typed readback-pending otherwise). The lab
+        /// never fabricates a rotation the route did not publish, and a
+        /// frozen final lane can never masquerade as fresh operator
+        /// output. Presentation only; the sampler still reads the BONE.
+        /// This is what makes the saved scene user-operable end to end
+        /// (keyboard -> accepted route -> routed publication -> readback
+        /// gate -> rig bone -> actual-bone sampler).</summary>
+        public bool ApplyAuthorizedSnapshotToRig(SeatedHandSide side)
+        {
+            var s = Side(side);
+            if (s == null || route == null) return false;
+            if (route.demo == null) return false;
+            var wrist = s.WristBone;
+            if (wrist == null) return false;
+            // keep the accepted controller's readback gate asking for the
+            // freshest routed publication on this side
+            route.MarkReadbackPending(side);
+            if (route.LastRefusal(side) == "readback-pending")
+                return false; // the gate is still waiting for a publication
+            if (!route.HasAcceptedRotation(side))
+                return false;
+            // NEW routed content since our last application only
+            long routed = route.ReadbackRoutedRevision(side);
+            if (s.SnapshotRoutedApplied &&
+                routed == s.LastAppliedRoutedRevision)
+                return true; // already presented; nothing new
+            // ANGLE-DELTA gate on top: the composer's smoothing writes
+            // this same bone every frame on its way to the published
+            // target — an unconditional per-revision overwrite would
+            // fight the smoother and clamp the steady state short of
+            // the command. Write only when the published pose is
+            // materially NEW (>= 0.5 deg from the bone's current pose).
+            var target = route.LastAcceptedRotation(side);
+            // RECOMPOSE through THIS lab's own frozen mapper: the
+            // accepted readback stores the pose in the H06-122
+            // calibration's angle space; recomposing it here re-expresses
+            // the same anatomical angles in THIS side's own frozen
+            // neutral frame, so the bone pose and the sampler's
+            // decomposition agree by construction.
+            var pose = route.AcceptedReadback(side);
+            if (pose.HasValue &&
+                ComposeActualLocal(side, pose.Value.FlexionExtensionRad *
+                    180.0 / Math.PI,
+                    pose.Value.RadialUlnarRad * 180.0 / Math.PI,
+                    pose.Value.PronationSupinationRad * 180.0 / Math.PI,
+                    out var recomposed))
+                target = recomposed;
+            // FOREARM PS presentation: the wrist bone's parent carries the
+            // forearm twist — a wrist-bone write can never present it. The
+            // accepted readback's PS angle is applied around the frozen PS
+            // axis as the forearm segment's own rotation (the sampler reads
+            // exactly this bone, so the PS channel stays honest).
+            if (pose.HasValue && s.ForearmBone != null && s.PsSupported)
+            {
+                double psDeg = pose.Value.PronationSupinationRad *
+                               180.0 / Math.PI;
+                Vector3 axisWorld = PsAxisWorld(side);
+                if (axisWorld.sqrMagnitude > 0.5f)
+                {
+                    s.ForearmNeutralWorld.ToAngleAxis(out float aw, out var aa);
+                    var twist = Quaternion.AngleAxis(
+                        (float)psDeg, axisWorld);
+                    // rotate the forearm from its FROZEN NEUTRAL by the
+                    // commanded PS angle (deterministic, not incremental)
+                    s.ForearmBone.rotation =
+                        twist * s.ForearmNeutralWorld;
+                }
+            }
+            if (s.SnapshotRoutedApplied &&
+                Quaternion.Angle(target, wrist.localRotation) < 0.5f)
+            {
+                s.LastAppliedRoutedRevision = routed;
+                return true;
+            }
+            wrist.localRotation = target;
+            s.SnapshotRoutedApplied = true;
+            s.LastAppliedRoutedRevision = routed;
+            return true;
+        }
+
+        /// <summary>Poll the operator keyboard once per frame (Update
+        /// path). Uses the legacy Input Manager keys — batchmode-safe,
+        /// no Input System assets required.</summary>
+        public void PollOperatorKeyboard()
+        {
+            if (Input.GetKeyDown(KeyCode.L)) _opSide = SeatedHandSide.Left;
+            if (Input.GetKeyDown(KeyCode.R)) _opSide = SeatedHandSide.Right;
+            if (Input.GetKeyDown(KeyCode.Alpha1)) OpFe = 10;
+            if (Input.GetKeyDown(KeyCode.Alpha2)) OpFe = 20;
+            if (Input.GetKeyDown(KeyCode.Alpha3)) OpFe = 30;
+            if (Input.GetKeyDown(KeyCode.Alpha4)) OpFe = 40;
+            if (Input.GetKeyDown(KeyCode.Q)) OpRu = -10;
+            if (Input.GetKeyDown(KeyCode.E)) OpRu = 10;
+            if (Input.GetKeyDown(KeyCode.Z)) OpPs = -30;
+            if (Input.GetKeyDown(KeyCode.C)) OpPs = 30;
+            if (Input.GetKeyDown(KeyCode.N))
+            {
+                if (OperatorCaptureNeutralActive())
+                    OperatorStatusLine = "neutral captured: " + _opSide;
+            }
+            if (Input.GetKeyDown(KeyCode.X))
+            {
+                if (OperatorResetActive())
+                    OperatorStatusLine = "reset: " + _opSide;
+            }
+            if (Input.GetKeyDown(KeyCode.Space))
+            {
+                if (OperatorSubmitActive())
+                    OperatorStatusLine = "submitted: " + _opSide +
+                        " FE " + OpFe.ToString("0.#") + " RU " +
+                        OpRu.ToString("0.#") + " PS " + OpPs.ToString("0.#");
+                else
+                    OperatorStatusLine = "submit refused: " + _opSide;
+            }
+        }
 
         /// <summary>Composes the anatomical angles (degrees) into the
         /// wrist bone's LOCAL rotation through the side's frozen accepted
@@ -212,6 +392,16 @@ namespace Neuralife.VirtualHand.Experiments.WristAnatomy
             return ok;
         }
 
+        /// <summary>r2: single-side neutral capture for the operator
+        /// layer — resetting one side must not erase the other side's
+        /// active calibration (spec edge case).</summary>
+        public bool CaptureNeutralSidePublic(SeatedHandSide side)
+        {
+            var s = Side(side);
+            if (s == null) return false;
+            return CaptureNeutralSide(side, s);
+        }
+
         bool CaptureNeutralSide(SeatedHandSide side, SideState s)
         {
             if (s.WristBone == null && !AutoResolveBones(side))
@@ -262,6 +452,16 @@ namespace Neuralife.VirtualHand.Experiments.WristAnatomy
 
         void Update()
         {
+            // r2: the task-owned operator layer — keyboard -> accepted
+            // route; then the authorized Host snapshot is applied to the
+            // actual rig bones BEFORE this frame's sampling, so the
+            // envelopes observe the operator's real software output.
+            PollOperatorKeyboard();
+            if (route != null && route.demo != null)
+            {
+                ApplyAuthorizedSnapshotToRig(SeatedHandSide.Left);
+                ApplyAuthorizedSnapshotToRig(SeatedHandSide.Right);
+            }
             if (autoSample && (_left.Calibrated || _right.Calibrated))
                 SampleNow();
         }
@@ -528,11 +728,16 @@ namespace Neuralife.VirtualHand.Experiments.WristAnatomy
         // ---- display ---------------------------------------------------
 
         /// <summary>One readable block per side: observed envelope, target
-        /// copy, freshness and refusal, with the source labeled.</summary>
+        /// copy, freshness and refusal, with the source labeled — plus
+        /// the r2 operator line (side, draft angles, last action).</summary>
         public string ReadableStatus()
         {
             return "anatomical wrist ROM lab (observer; source: actual " +
                    "rig bones via the accepted route)\n" +
+                   "operator: side " + _opSide + ", draft FE " +
+                   OpFe.ToString("0.#") + " RU " + OpRu.ToString("0.#") +
+                   " PS " + OpPs.ToString("0.#") + " | " + OperatorStatusLine +
+                   "\n" +
                    ReadableSide(SeatedHandSide.Left, _left) + "\n" +
                    ReadableSide(SeatedHandSide.Right, _right);
         }

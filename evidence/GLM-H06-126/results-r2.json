@@ -1,0 +1,47 @@
+{
+  "task": "GLM-H06-126",
+  "round": "r2",
+  "suite": "Neuralife.VirtualHand.Tests.AnatomicalWristRomLabTests",
+  "platform": "PlayMode",
+  "unity": "2022.3.62f3c1 batchmode -runTests",
+  "summary": {
+    "total": "8",
+    "passed": "8",
+    "failed": "0"
+  },
+  "cases": [
+    {
+      "name": "DisconnectedRig_ChangingCommands_FrozenEnvelopes",
+      "result": "Passed"
+    },
+    {
+      "name": "ForearmPs_NeverConfused_WithWristJointTwist",
+      "result": "Passed"
+    },
+    {
+      "name": "KnownAnswer_SignedEnvelopes_UnseenBilateralOrder",
+      "result": "Passed"
+    },
+    {
+      "name": "MissingPsReference_ConservativeRefusal",
+      "result": "Passed"
+    },
+    {
+      "name": "OperatorKeyboard_EndToEnd_ThroughAcceptedRoute",
+      "result": "Passed"
+    },
+    {
+      "name": "ScoredScene_Capture_PixelDiverse",
+      "result": "Passed"
+    },
+    {
+      "name": "TargetEnvelope_NarrowingOnly_WideningRefused",
+      "result": "Passed"
+    },
+    {
+      "name": "WrongSide_Nonfinite_DuplicateTime_TypedRefusals",
+      "result": "Passed"
+    }
+  ],
+  "note": "generated from the actual NUnit XML test run; review-v4 four findings closed: (1) no test writes a Transform - all known-answer motion goes through the accepted route (SetNextSide -> SetAnatomicalAngles -> SubmitNext -> routed publication -> readback gate -> task-owned presentation reader -> rig bone); (2) the saved scene is user-operable via the task-owned operator keyboard layer (side select, draft angles, submit, neutral capture, single-side reset) with a live status line; (3) ProjectSettings/EditorBuildSettings.asset restored to the baseline; (4) the runtime EnsureInSceneBuildSettings global mutation is removed and tests open the scene asset directly via LoadSceneInPlayMode; the presentation reader is gated by the accepted controller readback gate (RoutedRevision freshness + angle-delta) and re-composes the published pose through the lab own frozen mapper; forearm PS is presented on the forearm bone around the frozen PS axis"
+}
