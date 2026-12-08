@@ -139,7 +139,10 @@ namespace Neuralife.VirtualHand
             out Transform middle, out Transform index, out Transform pinky,
             out SkinnedMeshRenderer skinRenderer, out Material skinMaterial)
         {
-            mount = visualRoot ? visualRoot.parent : null;
+            // Most callers provide a visual mount above the rig. Standalone
+            // diagnostic hands are scene roots, so use the rig root itself as
+            // the coordinate mount when no wrapper exists.
+            mount = visualRoot ? (visualRoot.parent ? visualRoot.parent : visualRoot) : null;
             wrist = middle = index = pinky = null;
             skinRenderer = null;
             skinMaterial = null;

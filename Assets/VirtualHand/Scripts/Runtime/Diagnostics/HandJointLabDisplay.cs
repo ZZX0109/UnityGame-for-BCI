@@ -43,6 +43,13 @@ namespace Neuralife.VirtualHand.Diagnostics
             try
             {
                 if (!lab.IsBound) lab.Bind();
+                // The standalone joint lab uses the Elena rig prefabs directly,
+                // outside FirstPersonWrist. Reuse the same skin forearm visual
+                // so this development scene stays bare-armed as well.
+                if (lab.leftDriver != null)
+                    FirstPersonBareForearmVisual.EnsureRuntimeVisual(lab.leftDriver.transform);
+                if (lab.rightDriver != null)
+                    FirstPersonBareForearmVisual.EnsureRuntimeVisual(lab.rightDriver.transform);
                 ApplyPreset(JointDemoPreset.Rest);
                 _status = "Ready - 20 controls per hand / 40 total";
             }
@@ -52,6 +59,15 @@ namespace Neuralife.VirtualHand.Diagnostics
                 Debug.LogException(exception, this);
                 enabled = false;
             }
+        }
+
+        private void OnDestroy()
+        {
+            if (lab == null) return;
+            if (lab.leftDriver != null)
+                FirstPersonBareForearmVisual.DestroyRuntimeVisual(lab.leftDriver.transform);
+            if (lab.rightDriver != null)
+                FirstPersonBareForearmVisual.DestroyRuntimeVisual(lab.rightDriver.transform);
         }
 
         private void Update()

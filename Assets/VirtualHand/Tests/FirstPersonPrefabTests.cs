@@ -63,6 +63,30 @@ namespace Neuralife.VirtualHand.Tests
             finally { UnityEngine.Object.DestroyImmediate(root); }
         }
 
+        [Test]
+        public void BareForearmVisualSupportsStandaloneElenaRigRoots()
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/VirtualHand/Prefabs/ElenaFF/ElenaHand_L.prefab");
+            Assert.IsNotNull(prefab);
+            var root = UnityEngine.Object.Instantiate(prefab);
+            try
+            {
+                Assert.IsNull(root.transform.parent);
+                FirstPersonBareForearmVisual.EnsureRuntimeVisual(root.transform);
+                Transform forearm = root.transform.Find(FirstPersonBareForearmVisual.VisualObjectName);
+                Assert.IsNotNull(forearm, "A standalone Elena root should receive the same bare forearm visual.");
+                var renderer = forearm.GetComponent<MeshRenderer>();
+                Assert.IsNotNull(renderer);
+                Assert.IsNotNull(renderer.sharedMaterial);
+                StringAssert.Contains("skin", renderer.sharedMaterial.name.ToLowerInvariant());
+            }
+            finally
+            {
+                FirstPersonBareForearmVisual.DestroyRuntimeVisual(root.transform);
+                UnityEngine.Object.DestroyImmediate(root);
+            }
+        }
+
         private static void AssertBareForearm(FirstPersonWrist wrist)
         {
             Assert.IsNotNull(wrist);
