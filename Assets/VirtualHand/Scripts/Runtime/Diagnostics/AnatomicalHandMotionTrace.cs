@@ -218,6 +218,8 @@ namespace Neuralife.VirtualHand.Diagnostics
         readonly float[][] _motionTraceBaselineControls = new float[2][];
         readonly Quaternion[][] _motionTraceBaselineRotations = new Quaternion[2][];
         readonly Vector3[][] _motionTraceBaselineWristLocalPositions = new Vector3[2][];
+        // Scratch for metric calculation; serialized frame arrays remain per-sample snapshots.
+        readonly Vector3[][] _motionTraceCurrentWristLocalPositionScratch = new Vector3[2][];
         readonly bool[][] _motionTraceBaselineWristLocalPositionValid = new bool[2][];
         readonly bool[][] _motionTraceTargetBoneMasks = new bool[2][];
         readonly bool[][] _motionTraceCrossTalkBoneMasks = new bool[2][];
@@ -327,6 +329,7 @@ namespace Neuralife.VirtualHand.Diagnostics
                 _motionTraceBaselineControls[sideIndex] = TraceClone(rig.Driver.LastControls);
                 _motionTraceBaselineRotations[sideIndex] = new Quaternion[rig.Bones.Length];
                 _motionTraceBaselineWristLocalPositions[sideIndex] = new Vector3[rig.Bones.Length];
+                _motionTraceCurrentWristLocalPositionScratch[sideIndex] = new Vector3[rig.Bones.Length];
                 _motionTraceBaselineWristLocalPositionValid[sideIndex] = new bool[rig.Bones.Length];
                 _motionTraceTargetBoneMasks[sideIndex] = new bool[rig.Bones.Length];
                 _motionTraceCrossTalkBoneMasks[sideIndex] = new bool[rig.Bones.Length];
@@ -975,7 +978,12 @@ namespace Neuralife.VirtualHand.Diagnostics
             Quaternion[] baseline = _motionTraceBaselineRotations[sideIndex];
             Vector3[] baselineWristLocalPositions = _motionTraceBaselineWristLocalPositions[sideIndex];
             bool[] baselineWristLocalPositionValid = _motionTraceBaselineWristLocalPositionValid[sideIndex];
-            Vector3[] currentWristLocalPositions = new Vector3[count];
+            Vector3[] currentWristLocalPositions = _motionTraceCurrentWristLocalPositionScratch[sideIndex];
+            if (currentWristLocalPositions == null || currentWristLocalPositions.Length != count)
+            {
+                currentWristLocalPositions = new Vector3[count];
+                _motionTraceCurrentWristLocalPositionScratch[sideIndex] = currentWristLocalPositions;
+            }
             Transform wristFrame = rig.Wrist != null ? rig.Wrist.transform : null;
             sample.boneWristLocalPositionsAvailable = wristFrame != null;
 
