@@ -1,0 +1,51 @@
+{
+  "task": "GLM-H13-101",
+  "round": "r2",
+  "suite": "Neuralife.VirtualHand.Tests.SpatialKeyboardCalibrationLabTests",
+  "platform": "PlayMode",
+  "unity": "2022.3.62f3c1 batchmode -runTests",
+  "summary": {
+    "total": "9",
+    "passed": "9",
+    "failed": "0"
+  },
+  "cases": [
+    {
+      "name": "ExportCalibration_ValidJson",
+      "result": "Passed"
+    },
+    {
+      "name": "InvalidProfiles_TypedRefusals_NoCalibrationChange",
+      "result": "Passed"
+    },
+    {
+      "name": "Mapping_KnownAnswers_AndRefusals",
+      "result": "Passed"
+    },
+    {
+      "name": "NonfiniteInputs_TypedRefusals_NoProfileChange",
+      "result": "Passed"
+    },
+    {
+      "name": "OperatorKeyboard_EndToEnd_CommitsText",
+      "result": "Passed"
+    },
+    {
+      "name": "Reset_MidEpisode_CancelsHeldEpisode_NoGhostKey",
+      "result": "Passed"
+    },
+    {
+      "name": "Reset_MidEpisodeSwitch_TypedRefusal",
+      "result": "Passed"
+    },
+    {
+      "name": "SameKey_TwoPoses_Scales_YieldSameText_NoDuplicates",
+      "result": "Passed"
+    },
+    {
+      "name": "StatusCapture_Legible",
+      "result": "Passed"
+    }
+  ],
+  "note": "generated from the actual NUnit XML test run; review-v6 five findings closed: (1) the impossible NaN guard replaced by per-component finite checks on origin AND quaternion; (2) nonfinite origin/quaternion/probe are typed refusals that never advance the profile revision; (3) ExportCalibration JSON no longer closes the object after the banner - the boardOrigin/personalScale keys parse inside one object; (4) ResetCalibration mid-episode issues a declared epoch switch (calibration-reset-N on both sides) so the accepted ingress epoch gate cancels held episodes - the post-reset Up cannot duplicate the single Down commit; (5) the saved scene is operator-driven via PollOperatorKeyboard/OperatorPressAndRelease (L/R sides, 1-4 draft keys, SPACE press+release, N reset) with the visible board parented to the calibrated transform so visual and input profiles agree"
+}

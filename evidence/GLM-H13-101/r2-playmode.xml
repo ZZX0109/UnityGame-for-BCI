@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="9" result="Passed" total="9" passed="9" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-08 02:11:19Z" end-time="2026-12-08 02:11:21Z" duration="1.3691319">
+  <test-suite type="TestSuite" id="1000" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="104" result="Passed" start-time="2026-12-08 02:11:19Z" end-time="2026-12-08 02:11:21Z" duration="1.369132" total="9" passed="9" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1130" name="Neuralife.VirtualHand.PlayTests.dll" fullname="C:/Users/&lt;user&gt;/Desktop/Neuralife-worktrees/VH72-dev-20261208/glm-h13-101/Library/ScriptAssemblies/Neuralife.VirtualHand.PlayTests.dll" runstate="Runnable" testcasecount="104" result="Passed" start-time="2026-12-08 02:11:19Z" end-time="2026-12-08 02:11:21Z" duration="1.361729" total="9" passed="9" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="71456" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1131" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="100" result="Passed" start-time="2026-12-08 02:11:19Z" end-time="2026-12-08 02:11:21Z" duration="1.360580" total="9" passed="9" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1132" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="100" result="Passed" start-time="2026-12-08 02:11:19Z" end-time="2026-12-08 02:11:21Z" duration="1.359759" total="9" passed="9" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1134" name="Tests" fullname="Neuralife.VirtualHand.Tests" runstate="Runnable" testcasecount="48" result="Passed" start-time="2026-12-08 02:11:19Z" end-time="2026-12-08 02:11:21Z" duration="1.358688" total="9" passed="9" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="1120" name="SpatialKeyboardCalibrationLabTests" fullname="Neuralife.VirtualHand.Tests.SpatialKeyboardCalibrationLabTests" classname="Neuralife.VirtualHand.Tests.SpatialKeyboardCalibrationLabTests" runstate="Runnable" testcasecount="9" result="Passed" start-time="2026-12-08 02:11:19Z" end-time="2026-12-08 02:11:21Z" duration="1.357355" total="9" passed="9" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1127" name="ExportCalibration_ValidJson" fullname="Neuralife.VirtualHand.Tests.SpatialKeyboardCalibrationLabTests.ExportCalibration_ValidJson" methodname="ExportCalibration_ValidJson" classname="Neuralife.VirtualHand.Tests.SpatialKeyboardCalibrationLabTests" runstate="Runnable" seed="582298470" result="Passed" start-time="2026-12-08 02:11:19Z" end-time="2026-12-08 02:11:20Z" duration="0.272316" asserts="0">
+                <properties />
+                <output><![CDATA[You are trying to create a MonoBehaviour using the 'new' keyword.  This is not allowed.  MonoBehaviours can only be added using AddComponent(). Alternatively, your script can inherit from ScriptableObject or no base class at all
+[r2-json] {"source": "MANUAL software calibration - virtual-hand simulation, not patient measurement", "boardOrigin": [0.1, 0.2, 0
+]]></output>
+              </test-case>
+              <test-case id="1122" name="InvalidProfiles_TypedRefusals_NoCalibrationChange" fullname="Neuralife.VirtualHand.Tests.SpatialKeyboardCalibrationLabTests.InvalidProfiles_TypedRefusals_NoCalibrationChange" methodname="InvalidProfiles_TypedRefusals_NoCalibrationChange" classname="Neuralife.VirtualHand.Tests.SpatialKeyboardCalibrationLabTests" runstate="Runnable" seed="805735127" result="Passed" start-time="2026-12-08 02:11:20Z" end-time="2026-12-08 02:11:20Z" duration="0.130683" asserts="0">
+                <properties />
+                <output><![CDATA[You are trying to create a MonoBehaviour using the 'new' keyword.  This is not allowed.  MonoBehaviours can only be added using AddComponent(). Alternatively, your script can inherit from ScriptableObject or no base class at all
+]]></output>
+              </test-case>
+              <test-case id="1121" name="Mapping_KnownAnswers_AndRefusals" fullname="Neuralife.VirtualHand.Tests.SpatialKeyboardCalibrationLabTests.Mapping_KnownAnswers_AndRefusals" methodname="Mapping_KnownAnswers_AndRefusals" classname="Neuralife.VirtualHand.Tests.SpatialKeyboardCalibrationLabTests" runstate="Runnable" seed="300418896" result="Passed" start-time="2026-12-08 02:11:20Z" end-time="2026-12-08 02:11:20Z" duration="0.129707" asserts="0">
+                <properties />
+                <output><![CDATA[You are trying to create a MonoBehaviour using the 'new' keyword.  This is not allowed.  MonoBehaviours can only be added using AddComponent(). Alternatively, your script can inherit from ScriptableObject or no base class at all
+]]></output>
+              </test-case>
+              <test-case id="1126" name="NonfiniteInputs_TypedRefusals_NoProfileChange" fullname="Neuralife.VirtualHand.Tests.SpatialKeyboardCalibrationLabTests.NonfiniteInputs_TypedRefusals_NoProfileChange" methodname="NonfiniteInputs_TypedRefusals_NoProfileChange" classname="Neuralife.VirtualHand.Tests.SpatialKeyboardCalibrationLabTests" runstate="Runnable" seed="402747750" result="Passed" start-time="2026-12-08 02:11:20Z" end-time="2026-12-08 02:11:20Z" duration="0.129814" asserts="0">
+                <properties />
+                <output><![CDATA[You are trying to create a MonoBehaviour using the 'new' keyword.  This is not allowed.  MonoBehaviours can only be added using AddComponent(). Alternatively, your script can inherit from ScriptableObject or no base class at all
+]]></output>
+              </test-case>
+              <test-case id="1129" name="OperatorKeyboard_EndToEnd_CommitsText" fullname="Neuralife.VirtualHand.Tests.SpatialKeyboardCalibrationLabTests.OperatorKeyboard_EndToEnd_CommitsText" methodname="OperatorKeyboard_EndToEnd_CommitsText" classname="Neuralife.VirtualHand.Tests.SpatialKeyboardCalibrationLabTests" runstate="Runnable" seed="1598559387" result="Passed" start-time="2026-12-08 02:11:20Z" end-time="2026-12-08 02:11:20Z" duration="0.137714" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[You are trying to create a MonoBehaviour using the 'new' keyword.  This is not allowed.  MonoBehaviours can only be added using AddComponent(). Alternatively, your script can inherit from ScriptableObject or no base class at all
+]]></output>
+              </test-case>
+              <test-case id="1128" name="Reset_MidEpisode_CancelsHeldEpisode_NoGhostKey" fullname="Neuralife.VirtualHand.Tests.SpatialKeyboardCalibrationLabTests.Reset_MidEpisode_CancelsHeldEpisode_NoGhostKey" methodname="Reset_MidEpisode_CancelsHeldEpisode_NoGhostKey" classname="Neuralife.VirtualHand.Tests.SpatialKeyboardCalibrationLabTests" runstate="Runnable" seed="119980894" result="Passed" start-time="2026-12-08 02:11:20Z" end-time="2026-12-08 02:11:20Z" duration="0.126750" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[You are trying to create a MonoBehaviour using the 'new' keyword.  This is not allowed.  MonoBehaviours can only be added using AddComponent(). Alternatively, your script can inherit from ScriptableObject or no base class at all
+]]></output>
+              </test-case>
+              <test-case id="1124" name="Reset_MidEpisodeSwitch_TypedRefusal" fullname="Neuralife.VirtualHand.Tests.SpatialKeyboardCalibrationLabTests.Reset_MidEpisodeSwitch_TypedRefusal" methodname="Reset_MidEpisodeSwitch_TypedRefusal" classname="Neuralife.VirtualHand.Tests.SpatialKeyboardCalibrationLabTests" runstate="Runnable" seed="1397676081" result="Passed" start-time="2026-12-08 02:11:20Z" end-time="2026-12-08 02:11:20Z" duration="0.122344" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[You are trying to create a MonoBehaviour using the 'new' keyword.  This is not allowed.  MonoBehaviours can only be added using AddComponent(). Alternatively, your script can inherit from ScriptableObject or no base class at all
+]]></output>
+              </test-case>
+              <test-case id="1123" name="SameKey_TwoPoses_Scales_YieldSameText_NoDuplicates" fullname="Neuralife.VirtualHand.Tests.SpatialKeyboardCalibrationLabTests.SameKey_TwoPoses_Scales_YieldSameText_NoDuplicates" methodname="SameKey_TwoPoses_Scales_YieldSameText_NoDuplicates" classname="Neuralife.VirtualHand.Tests.SpatialKeyboardCalibrationLabTests" runstate="Runnable" seed="573435751" result="Passed" start-time="2026-12-08 02:11:20Z" end-time="2026-12-08 02:11:20Z" duration="0.126977" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[You are trying to create a MonoBehaviour using the 'new' keyword.  This is not allowed.  MonoBehaviours can only be added using AddComponent(). Alternatively, your script can inherit from ScriptableObject or no base class at all
+]]></output>
+              </test-case>
+              <test-case id="1125" name="StatusCapture_Legible" fullname="Neuralife.VirtualHand.Tests.SpatialKeyboardCalibrationLabTests.StatusCapture_Legible" methodname="StatusCapture_Legible" classname="Neuralife.VirtualHand.Tests.SpatialKeyboardCalibrationLabTests" runstate="Runnable" seed="237245516" result="Passed" start-time="2026-12-08 02:11:20Z" end-time="2026-12-08 02:11:21Z" duration="0.173842" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[You are trying to create a MonoBehaviour using the 'new' keyword.  This is not allowed.  MonoBehaviours can only be added using AddComponent(). Alternatively, your script can inherit from ScriptableObject or no base class at all
+]]></output>
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

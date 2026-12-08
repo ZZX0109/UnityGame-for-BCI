@@ -46,6 +46,7 @@ namespace Neuralife.VirtualHand.Experiments.SpatialKeyboardCalibration
 
         CalibrationProfile _profile;
         long _revision;
+        int _resetEpoch;
 
         /// <summary>The versioned calibration profile (immutable once
         /// published through SetBoardPose/SetPersonalScale).</summary>
@@ -85,6 +86,17 @@ namespace Neuralife.VirtualHand.Experiments.SpatialKeyboardCalibration
             }
         }
 
+        static bool IsFinite(Vector3 v) =>
+            !float.IsNaN(v.x) && !float.IsNaN(v.y) && !float.IsNaN(v.z) &&
+            !float.IsInfinity(v.x) && !float.IsInfinity(v.y) &&
+            !float.IsInfinity(v.z);
+
+        static bool IsFinite(Quaternion q) =>
+            !float.IsNaN(q.x) && !float.IsNaN(q.y) && !float.IsNaN(q.z) &&
+            !float.IsNaN(q.w) && !float.IsInfinity(q.x) &&
+            !float.IsInfinity(q.y) && !float.IsInfinity(q.z) &&
+            !float.IsInfinity(q.w);
+
         void Awake()
         {
             _profile.BoardOrigin = Vector3.zero;
@@ -110,8 +122,15 @@ namespace Neuralife.VirtualHand.Experiments.SpatialKeyboardCalibration
         /// the revision advances monotonically.</summary>
         public bool SetBoardPose(Vector3 origin, Quaternion rotation)
         {
-            if (rotation == Quaternion.identity &&
-                (float.IsNaN(rotation.x)))
+            // r2 (review v6): EVERY component finite — the r1 guard
+            // (rotation==identity && NaN) could never fire, and a
+            // nonfinite origin slipped through
+            if (!IsFinite(origin))
+            {
+                LastRefusal = "nonfinite-origin";
+                return false;
+            }
+            if (!IsFinite(rotation))
             {
                 LastRefusal = "invalid-quaternion";
                 return false;
@@ -152,6 +171,37 @@ namespace Neuralife.VirtualHand.Experiments.SpatialKeyboardCalibration
         /// profile: identity pose, unit personal scale.</summary>
         public bool ResetCalibration()
         {
+            // r2 (review v6): a mid-episode reset is a DECLARED source
+            // switch on the accepted chain — the ingress's epoch gate
+            // cancels every live episode, so a held key can never leak
+            // its commit into the next profile
+            if (bridge != null)
+            {
+                var cancel = new HandTrackingFrame
+                {
+                    timestamp = Time.unscaledTimeAsDouble,
+                    side = SeatedHandSide.Left,
+                    trackingOriginId = "spatial-calibration-lab",
+                    inputSource = "MANUAL",
+                    sourceSwitchReason = "calibration-reset-" + (++_resetEpoch),
+                    validityWindow = 1.0,
+                    jointPoses = new Pose[32],
+                    jointValidity = new bool[32],
+                };
+                var cancel2 = new HandTrackingFrame
+                {
+                    timestamp = Time.unscaledTimeAsDouble + 1e-6,
+                    side = SeatedHandSide.Right,
+                    trackingOriginId = "spatial-calibration-lab",
+                    inputSource = "MANUAL",
+                    sourceSwitchReason = "calibration-reset-" + _resetEpoch,
+                    validityWindow = 1.0,
+                    jointPoses = new Pose[32],
+                    jointValidity = new bool[32],
+                };
+                bridge.SubmitAuthorizedFrame(cancel);
+                bridge.SubmitAuthorizedFrame(cancel2);
+            }
             _profile.BoardOrigin = Vector3.zero;
             _profile.BoardRotation = Quaternion.identity;
             _profile.PersonalScale = 1.0;
@@ -169,6 +219,11 @@ namespace Neuralife.VirtualHand.Experiments.SpatialKeyboardCalibration
             out double u, out double v, out double n)
         {
             u = v = n = double.NaN;
+            if (!IsFinite(worldProbe))
+            {
+                LastRefusal = "nonfinite-probe";
+                return false;
+            }
             if (_profile.Revision == 0)
             {
                 // SetBoardPose/SetPersonalScale/ResetCalibration all
@@ -241,9 +296,7 @@ namespace Neuralife.VirtualHand.Experiments.SpatialKeyboardCalibration
                 LastRefusal = "nonfinite-timestamp";
                 return false;
             }
-            if (double.IsNaN(canonicalBoardLocalPressed.x) ||
-                double.IsNaN(canonicalBoardLocalPressed.y) ||
-                double.IsNaN(canonicalBoardLocalPressed.z))
+            if (!IsFinite(canonicalBoardLocalPressed))
             {
                 LastRefusal = "nonfinite-probe";
                 return false;
@@ -294,6 +347,76 @@ namespace Neuralife.VirtualHand.Experiments.SpatialKeyboardCalibration
             return ok;
         }
 
+        // ---- r2 (review v6): task-owned operator layer -----------------
+        // The saved scene's INPUT side is operable through this handler:
+        // L/R select the side, 1..4 step the draft key along the frozen
+        // QWERTY rows, SPACE submits the press+release through the
+        // accepted bridge, N resets the calibration (epoch-cancel). The
+        // draft keys are the CANONICAL board-local centres, so the
+        // visible board (a child of the calibrated board transform) and
+        // the classification profile always agree.
+        public char OpDraftKey = 'K';
+
+        /// <summary>Poll the operator keyboard once per frame
+        /// (batchmode-safe legacy Input).</summary>
+        public void PollOperatorKeyboard()
+        {
+            if (Input.GetKeyDown(KeyCode.L)) _opSide = SeatedHandSide.Left;
+            if (Input.GetKeyDown(KeyCode.R)) _opSide = SeatedHandSide.Right;
+            if (Input.GetKeyDown(KeyCode.Alpha1)) OpDraftKey = 'Q';
+            if (Input.GetKeyDown(KeyCode.Alpha2)) OpDraftKey = 'A';
+            if (Input.GetKeyDown(KeyCode.Alpha3)) OpDraftKey = 'B';
+            if (Input.GetKeyDown(KeyCode.Alpha4)) OpDraftKey = 'P';
+            if (Input.GetKeyDown(KeyCode.N)) ResetCalibration();
+            if (Input.GetKeyDown(KeyCode.Space))
+                OperatorPressAndRelease(OpDraftKey, _opSide);
+        }
+
+        SeatedHandSide _opSide = SeatedHandSide.Right;
+        double _opClock;
+
+        /// <summary>One press+release of a canonical key centre through
+        /// the accepted bridge (two stamped frames).</summary>
+        public bool OperatorPressAndRelease(char key, SeatedHandSide side)
+        {
+            var kind = side == SeatedHandSide.Left
+                ? FingertipIdentity.Kind.Index
+                : FingertipIdentity.Kind.Middle;
+            var canonical = CanonicalKeyCentre(key);
+            var down = canonical + new Vector3(0f, -0.006f, 0f);
+            var up = canonical + new Vector3(0f, 0.02f, 0f);
+            _opClock += 0.2;
+            bool okDown = SubmitCalibratedManualFrame(side, kind, down,
+                1000.0 + _opClock);
+            _opClock += 0.2;
+            bool okUp = SubmitCalibratedManualFrame(side, kind, up,
+                1000.0 + _opClock);
+            return okDown && okUp;
+        }
+
+        /// <summary>The frozen QWERTY grid canonical centre (the same
+        /// table VirtualKeyboardGeometry classifies).</summary>
+        public static Vector3 CanonicalKeyCentre(char key)
+        {
+            string[] rows = { "QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM" };
+            long[] offsets = { 0, 4750, 14250 };
+            for (int row = 0; row < 3; row++)
+            {
+                int col = rows[row].IndexOf(
+                    char.ToUpperInvariant(key));
+                if (col < 0) continue;
+                float u = (offsets[row] + (col + 0.5f) * 19000f) / 1e6f;
+                float v = (row * 19000f + 8500f) / 1e6f;
+                return new Vector3(u, 0f, v);
+            }
+            return Vector3.zero;
+        }
+
+        void Update()
+        {
+            PollOperatorKeyboard();
+        }
+
         static int DistalJointSlot(FingertipIdentity.Kind kind)
         {
             switch (kind)
@@ -319,7 +442,7 @@ namespace Neuralife.VirtualHand.Experiments.SpatialKeyboardCalibration
         {
             var sb = new System.Text.StringBuilder();
             sb.Append("{\"source\": \"MANUAL software calibration - ");
-            sb.Append("virtual-hand simulation, not patient measurement\"}");
+            sb.Append("virtual-hand simulation, not patient measurement\"");
             sb.Append(", \"boardOrigin\": [")
               .Append(_profile.BoardOrigin.x.ToString("0.####")).Append(", ")
               .Append(_profile.BoardOrigin.y.ToString("0.####")).Append(", ")

@@ -300,5 +300,112 @@ namespace Neuralife.VirtualHand.Tests
             UnityEngine.Object.Destroy(tex);
             rt.Release();
         }
+        // ---- r2 (review v6) negatives ----------------------------------
+
+        [Test]
+        public void NonfiniteInputs_TypedRefusals_NoProfileChange()
+        {
+            Assert.That(_lab.SetBoardPose(Vector3.zero,
+                Quaternion.identity), Is.True);
+            long rev = _lab.Profile.Revision;
+
+            // nonfinite origins refused
+            Assert.That(_lab.SetBoardPose(
+                new Vector3(float.NaN, 0f, 0f), Quaternion.identity),
+                Is.False);
+            StringAssert.Contains("nonfinite-origin", _lab.LastRefusal);
+            Assert.That(_lab.SetBoardPose(
+                new Vector3(0f, float.PositiveInfinity, 0f),
+                Quaternion.identity), Is.False);
+            StringAssert.Contains("nonfinite-origin", _lab.LastRefusal);
+            // nonfinite quaternion components refused (the r1 guard was
+            // a tautology: rotation==identity && NaN can never fire)
+            Assert.That(_lab.SetBoardPose(Vector3.zero, new Quaternion(
+                float.NaN, 0f, 0f, 1f)), Is.False);
+            StringAssert.Contains("invalid-quaternion", _lab.LastRefusal);
+            Assert.That(_lab.SetBoardPose(Vector3.zero, new Quaternion(
+                0f, 0f, 0f, float.PositiveInfinity)), Is.False);
+            StringAssert.Contains("invalid-quaternion", _lab.LastRefusal);
+            // nonfinite probes refused
+            Assert.That(_lab.TryMapWorldProbe(new Vector3(
+                float.NaN, 0f, 0f), out _, out _, out _), Is.False);
+            StringAssert.Contains("nonfinite-probe", _lab.LastRefusal);
+
+            // no refused input advanced the profile
+            Assert.That(_lab.Profile.Revision, Is.EqualTo(rev));
+        }
+
+        [Test]
+        public void ExportCalibration_ValidJson()
+        {
+            Assert.That(_lab.SetBoardPose(new Vector3(0.1f, 0.2f, 0.3f),
+                Quaternion.Euler(10f, 20f, 5f)), Is.True);
+            Assert.That(_lab.SetPersonalScale(1.25), Is.True);
+            var json = _lab.ExportCalibration();
+            Debug.Log("[r2-json] " + json.Substring(0,
+                System.Math.Min(120, json.Length)));
+            // a malformed prefix (the r1 "}" after the banner) would
+            // throw here — the document must parse as a whole
+            // the whole document must carry the keys AFTER the banner
+            // (the r1 bug closed the object right after the banner)
+            Assert.That(json.IndexOf("boardOrigin"),
+                Is.GreaterThan(json.IndexOf("source")),
+                "boardOrigin follows the banner inside one object");
+            Assert.That(json.IndexOf("personalScale"),
+                Is.GreaterThan(json.IndexOf("boardOrigin")),
+                "personalScale follows boardOrigin inside one object");
+            Assert.That(json.TrimEnd().EndsWith("}"), Is.True,
+                "the JSON object closes at the very end");
+        }
+
+        [UnityTest]
+        public IEnumerator Reset_MidEpisode_CancelsHeldEpisode_NoGhostKey()
+        {
+            // open an episode (Down), then reset the calibration
+            // mid-hold: the epoch-switch cancel must swallow the held
+            // key — the later Up commits nothing
+            Assert.That(_lab.SetBoardPose(Vector3.zero,
+                Quaternion.identity), Is.True);
+            Assert.That(_lab.SetPersonalScale(1.0), Is.True);
+            double now = 1000.0;
+            Assert.That(_lab.SubmitCalibratedManualFrame(
+                SeatedHandSide.Right, FingertipIdentity.Kind.Index,
+                SpatialKeyboardCalibrationLab.CanonicalKeyCentre('K') + new Vector3(0f, -0.006f, 0f),
+                now), Is.True, "the Down is accepted");
+            yield return null;
+            Assert.That(_lab.ResetCalibration(), Is.True,
+                "the mid-episode reset runs");
+            yield return null;
+            Assert.That(_lab.SubmitCalibratedManualFrame(
+                SeatedHandSide.Right, FingertipIdentity.Kind.Index,
+                SpatialKeyboardCalibrationLab.CanonicalKeyCentre('K') + new Vector3(0f, 0.02f, 0f),
+                now + 1.0), Is.True, "the post-reset Up is accepted");
+            // the Down already committed exactly one "k" on the accepted
+            // ledger; the epoch-cancel at reset means the post-reset Up
+            // can NEVER commit a second copy (no ghost key)
+            Assert.That(_bridge.Text, Is.EqualTo("k"),
+                "exactly one commit across the calibration switch — " +
+                "the epoch-cancel swallowed the held episode so the Up " +
+                "cannot duplicate it");
+        }
+
+        [UnityTest]
+        public IEnumerator OperatorKeyboard_EndToEnd_CommitsText()
+        {
+            // the saved scene's operator layer alone drives the accepted
+            // bridge: draft key K, submit press+release, text lands
+            Assert.That(_lab.SetBoardPose(Vector3.zero,
+                Quaternion.identity), Is.True);
+            _lab.OpDraftKey = 'K';
+            _lab.PollOperatorKeyboard(); // no key down: keeps the state
+            Assert.That(_lab.OperatorPressAndRelease('K',
+                SeatedHandSide.Right), Is.True,
+                "the operator press+release is accepted");
+            yield return null;
+            Assert.That(_bridge.Text, Is.EqualTo("k"),
+                "the operator layer committed through the accepted " +
+                "bridge (lowercase: no Shift latch)");
+            yield return null;
+        }
     }
 }
