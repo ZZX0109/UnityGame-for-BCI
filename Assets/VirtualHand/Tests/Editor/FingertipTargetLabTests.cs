@@ -108,6 +108,32 @@ namespace Neuralife.VirtualHand.Tests
         }
 
         [Test]
+        public void IdentityOnlySyntheticProfileRetainsGenericFingerFk()
+        {
+            var rig = StraightRig();
+            var profile = StraightProfile();
+            try
+            {
+                foreach (var bone in profile.bones)
+                {
+                    bone.openLocal = Quaternion.identity;
+                    bone.closedLocal = Quaternion.identity;
+                }
+
+                var provider = FingertipIkPoseProvider.BuildFromProfile(
+                    profile, rig.transform, "R", null);
+
+                Assert.That(provider.DofCount, Is.EqualTo(15),
+                    "identity-only synthetic profiles have no native control deltas and use the generic solver model");
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(rig);
+                UnityEngine.Object.DestroyImmediate(profile);
+            }
+        }
+
+        [Test]
         public void DlsLinearSolve_UsesTheSwappedPivotRow()
         {
             // This symmetric positive-definite system requires a first-column

@@ -653,6 +653,16 @@ namespace Neuralife.VirtualHand.H05
             Vector3[] spreadAxisRoot = BuildSpreadAxes(resolved, chainLocalPos, hasEndpoint);
             var nativeFingerForwardModels = BuildNativeFingerForwardModels(
                 profile, resolved, tipTransforms, tipIndex, spreadAxisRoot, maxSpreadDeg);
+            if (nativeThumbFlexion.Valid)
+            {
+                for (int digit = 1; digit < 5; digit++)
+                    if (nativeFingerForwardModels[digit] == null ||
+                        !nativeFingerForwardModels[digit].Valid)
+                        throw new ArgumentException(
+                            "The native Elena profile must provide usable authored FK for " +
+                            fingers[digit] + "; refusing a generic-axis fallback on a native rig.",
+                            nameof(profile));
+            }
             Vector3 thumbBasePivotRoot;
             Vector3 thumbOppositionAxisRoot;
             float thumbOppositionLimitRad;
@@ -965,7 +975,9 @@ namespace Neuralife.VirtualHand.H05
             for (int i = 0; i < foundChainPoints.Length; i++)
                 if (!foundChainPoints[i]) return null;
             for (int i = 0; i < flexRangeRadBySlot.Length; i++)
-                if (!IsFinite(flexRangeRadBySlot[i])) return null;
+                if (!IsFinite(flexRangeRadBySlot[i]) ||
+                    flexRangeRadBySlot[i] <= 1e-5f)
+                    return null;
 
             bool hasSpread = false;
             for (int i = 0; i < nodes.Length; i++)
