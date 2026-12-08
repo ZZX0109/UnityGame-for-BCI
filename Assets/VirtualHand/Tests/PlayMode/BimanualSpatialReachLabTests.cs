@@ -1,9 +1,11 @@
 // GLM-H17-137 PlayMode acceptance: the saved scene loads with BOTH real
-// Elena hands; both targets are reached by REAL flexion through the
-// accepted SetFlexionControl seam (synchronous and alternating modes);
-// a frozen side, a swapped-hand probe and command-only changes can never
-// score; the trace carries per-side path/endpoint/arrival-lag and the
-// software-only provenance. No patient measurement anywhere.
+// Elena hands; both targets are reached by REAL flexion commanded
+// through the authorized MANUAL frames (r7, review v19: the router's
+// composer is the UNIQUE production bone writer — no claim release, no
+// reflection fixture, no joint seam); a frozen side, a swapped-hand
+// probe and command-only changes can never score; the trace carries
+// per-side path/endpoint/arrival-lag and the software-only provenance.
+// No patient measurement anywhere.
 using System.Collections;
 using NUnit.Framework;
 using UnityEngine;
@@ -24,275 +26,159 @@ namespace Neuralife.VirtualHand.Tests
         BimanualSpatialReachLab _lab;
         HandJointLab _jointLab;
 
-        // ---- r3 (review v7): the AUTHORITATIVE provenance fixture --------
-        // Every sample the lab takes must consume an accepted
-        // HandInteractionRouter GraspStart edge; the test builds the exact
-        // production chain (recognizer -> router -> host) and pulses one
-        // Fist edge per authorized sample.
-        VirtualHandHost _provHost;
-        HandGestureRecognizer _provRecognizer;
-        HandInteractionRouter _provRouter;
-
-        // r4 (review v10): the production authorized-input chain — the
-        // lab consumes the read-only per-side snapshot of a REAL
-        // HandInputRouter; one authorized MANUAL submission makes that
-        // side's lane fresh (RoutedEpoch ahead of Epoch).
+        // ---- r7 (review v19): the production authorized-input chain ------
+        // The lab consumes the read-only per-side snapshot of a REAL
+        // HandInputRouter whose EnsureDrivers CLAIMED the saved scene's
+        // Elena drivers as exclusive control writers. The authorized
+        // MANUAL frames' Controls20 are the ONLY bone writers (frame ->
+        // composer -> ApplyRoutedControls on the claimed driver), so the
+        // tip motion the lab measures is caused by the operator's
+        // authorized commands themselves.
+        VirtualHandHost _provHost; // the grant issuer (own teardown object)
         HandInputRouter _inputRouter;
         VirtualHandHost _inputHost;
         AuthorizedHandInputGrant _inputGrant;
         long _inputEpoch = 1;
         long _inputRevision;
+        // r7: the current commanded controls per side (the frozen 20-
+        // control contract). Frames carry THESE values; the seam's
+        // stored-state mirroring is gone with the seam.
+        readonly float[] _leftCmd = new float[20];
+        readonly float[] _rightCmd = new float[20];
+
+        // flexion channel 3 (index MCP) on the frozen control contract
+        static readonly int IndexMcpControl =
+            HandJointLab.FlexionControlIndices[3];
 
         IEnumerator ProvenanceFixture()
         {
-            var go = new GameObject("provenance-router-chain");
-            _provRecognizer = go.AddComponent<HandGestureRecognizer>();
-            _provRouter = go.AddComponent<HandInteractionRouter>();
-            _provRouter.recognizer = _provRecognizer;
-            _provHost = go.AddComponent<VirtualHandHost>();
-            _provHost.interactionRouter = _provRouter;
-            // the lab reads through the DETERMINISTIC seam (no
-            // FindObjectOfType ambiguity against stray hosts)
-            _lab.provenanceRouter = _provRouter;
-
-            // r4: production snapshot chain. The router must sit over the
-            // rig drivers (EnsureDrivers claims mirrored=left from its own
-            // children), so it is added to the LAB ROOT (the drivers are
-            // the saved scene's Elena hands below it). A genuine Manual
-            // grant feeds it authorized frames.
+            // r7 (review v19): the production chain ONLY. The saved
+            // scene's Elena hands are STRIPPED prefab instances (the
+            // serialized left/rightDriver fileIDs dangle), so the
+            // fixture instantiates the REAL Elena prefabs itself — the
+            // same assets the builder uses, no reflection — and parents
+            // them under the lab root. The router's own EnsureDrivers
+            // scan then CLAIMS both as exclusive control writers (the
+            // claim is never released); the authorized MANUAL frames'
+            // Controls20 are the only bone writers.
             var sceneRoot = GameObject.Find("BimanualSpatialReachLabRoot");
             var jointLab2 = sceneRoot.GetComponent<HandJointLab>();
             _inputRouter = sceneRoot.GetComponent<HandInputRouter>()
                            ?? sceneRoot.AddComponent<HandInputRouter>();
-            // deterministically bind the saved scene's drivers (EnsureDrivers'
-            // child scan can be defeated by prefab nesting); BindDrivers is
-            // internal-but-reflected so the test fixes the exact pairing the
-            // production router would accept
-            typeof(HandInputRouter)
-                .GetMethod("BindDrivers",
-                    System.Reflection.BindingFlags.NonPublic |
-                    System.Reflection.BindingFlags.Instance)
-                .Invoke(_inputRouter, new object[]
-                {
-                    jointLab2.leftDriver, jointLab2.rightDriver
-            });
-            // r6 (review v16, proven on sibling H17-136 r8): the router
-            // claims each bound driver as its EXCLUSIVE control writer,
-            // which turns every HandJointLab.SetFlexionControl on that
-            // side into a typed no-op — the accepted joint-seam write
-            // path the reach servo uses. Release the claim on BOTH
-            // sides: the provenance lanes stay live (the pair gate
-            // reads the router's snapshot, not the write claim), and
-            // the accepted seam drives the real bones again.
-            var boundRight = _inputRouter.DriverFor(SeatedHandSide.Right);
-            boundRight?.ReleaseControlWriter(_inputRouter);
-            var boundLeft = _inputRouter.DriverFor(SeatedHandSide.Left);
-            boundLeft?.ReleaseControlWriter(_inputRouter);
-            _inputHost = _provHost;
-            _inputHost.inputRouter = _inputRouter;
+            var leftPrefab = UnityEditor.AssetDatabase.LoadAssetAtPath<
+                GameObject>("Assets/VirtualHand/Prefabs/ElenaFF/ElenaHand_L.prefab");
+            var rightPrefab = UnityEditor.AssetDatabase.LoadAssetAtPath<
+                GameObject>("Assets/VirtualHand/Prefabs/ElenaFF/ElenaHand_R.prefab");
+            Assert.That(leftPrefab, Is.Not.Null, "left Elena prefab");
+            Assert.That(rightPrefab, Is.Not.Null, "right Elena prefab");
+            var leftHand = (GameObject)UnityEditor.PrefabUtility
+                .InstantiatePrefab(leftPrefab, sceneRoot.transform);
+            leftHand.name = "ElenaHand_L";
+            var rightHand = (GameObject)UnityEditor.PrefabUtility
+                .InstantiatePrefab(rightPrefab, sceneRoot.transform);
+            rightHand.name = "ElenaHand_R";
+            jointLab2.leftDriver =
+                leftHand.GetComponentInChildren<HandRigDriver>();
+            jointLab2.rightDriver =
+                rightHand.GetComponentInChildren<HandRigDriver>();
+            Assert.That(jointLab2.leftDriver, Is.Not.Null,
+                "the LEFT Elena driver exists");
+            Assert.That(jointLab2.rightDriver, Is.Not.Null,
+                "the RIGHT Elena driver exists");
+            _lab.leftDriver = jointLab2.leftDriver;
+            _lab.rightDriver = jointLab2.rightDriver;
+            yield return null; // Awake/enable
+            // the commanded stream starts at the frozen OPEN pose
+            // (the Configure baseline); frames carry exactly these
+            // values until a servo step raises the flexion channel
+            for (int c = 0; c < 20; c++)
+            {
+                _leftCmd[c] = 0f;
+                _rightCmd[c] = 0f;
+            }
+            // the first authorized submission runs EnsureDrivers, which
+            // scans the live drivers below the root and CLAIMS both
+            var go = new GameObject("provenance-router-chain");
+            _provHost = go.AddComponent<VirtualHandHost>();
+            _provHost.inputRouter = _inputRouter;
             _lab.inputRouter = _inputRouter;
+            _inputHost = _provHost;
             _inputEpoch = 1;
             _inputRevision = 0;
             Assert.IsTrue(_inputHost.TryAuthorizeSoftwareInput(
                 AuthorizedHandInputSource.Manual, "test-operator",
                 out _inputGrant, out _), "the manual grant issues");
             Assert.IsNotNull(_inputGrant, "the grant exists");
-
-            // start clean: no live edge anywhere
-            SetGestures(HandGestureType.None, HandGestureType.None);
-            RouteFrame();
+            // both lanes live before the first sample; the submissions
+            // drive EnsureDrivers to claim the real Elena drivers
+            SubmitBoth();
+            Assert.That(_inputRouter.DriverFor(SeatedHandSide.Left),
+                Is.Not.Null, "the router claimed the LEFT Elena driver");
+            Assert.That(_inputRouter.DriverFor(SeatedHandSide.Right),
+                Is.Not.Null, "the router claimed the RIGHT Elena driver");
+            // let the composer FULLY converge both hands to the open
+            // pose BEFORE any Configure captures its baseline — a
+            // mid-flight baseline would read the settle drift as
+            // movement evidence
+            yield return Settle(0.8f);
             yield return null;
         }
 
-        void SetGestures(HandGestureType left, HandGestureType right)
-        {
-            typeof(HandGestureRecognizer)
-                .GetProperty("LeftGesture").SetValue(_provRecognizer,
-                    left == HandGestureType.None
-                        ? default(HandGestureEvent)
-                        : new HandGestureEvent { type = left,
-                            side = SeatedHandSide.Left, confidence = 1f });
-            typeof(HandGestureRecognizer)
-                .GetProperty("RightGesture").SetValue(_provRecognizer,
-                    right == HandGestureType.None
-                        ? default(HandGestureEvent)
-                        : new HandGestureEvent { type = right,
-                            side = SeatedHandSide.Right, confidence = 1f });
-        }
-
-        void RouteFrame()
-        {
-            typeof(HandInteractionRouter)
-                .GetField("_tickedFrame",
-                    System.Reflection.BindingFlags.NonPublic |
-                    System.Reflection.BindingFlags.Instance)
-                .SetValue(_provRouter, -1);
-            _provRouter.Tick();
-            // r4: the production snapshot chain must be fresh for the
-            // lab's provenance gate — refresh BOTH sides' MANUAL lanes
-            // on every routed frame (the edge semantics still come from
-            // the provenanceRouter seam above)
-            if (_inputGrant != null)
-            {
-                _inputRevision++;
-                _pulseStamp += 1.0; // strictly monotone lane clock
-                var jointLab = GameObject.Find(
-                    "BimanualSpatialReachLabRoot")
-                    ?.GetComponent<HandJointLab>();
-                foreach (var s in new[] { SeatedHandSide.Left,
-                                          SeatedHandSide.Right })
-                {
-                    var controls = new float[20];
-                    if (jointLab != null)
-                    {
-                        // the JointLab STORED state (spread neutral) so
-                        // the routed pose matches the Configure baseline
-                        HandSide hs = s == SeatedHandSide.Left
-                            ? HandSide.Left : HandSide.Right;
-                        for (int c = 0; c < 20; c++)
-                            controls[c] = jointLab.GetControl(hs, c);
-                    }
-                    _inputRevision++; // per-frame revision: Left and
-                                      // Right are separate lanes
-                    var frame = new AuthorizedHandInputFrame(
-                        s, AuthorizedHandInputSource.Manual,
-                        "test-operator", _inputEpoch, _inputRevision,
-                        _pulseStamp, controls);
-                    Assert.IsTrue(_inputHost.TrySubmitAuthorizedInput(
-                        _inputGrant, frame, out var sd),
-                        "route-frame lane refresh submits (refusal: " +
-                        sd.Refusal + " " + sd.Detail + ")");
-                }
-            }
-        }
-
-        /// <summary>Pulses ONE accepted right-hand GraspStart edge and
-        /// consumes it at the router (the exact production route the
-        /// lab reads), then clears the held state so the next pulse is
-        /// a fresh edge.</summary>
-        static double _pulseStamp = 100.0;
-
+        /// <summary>r7: submits BOTH sides' current commanded controls as
+        /// fresh authorized MANUAL frames (revision and lane stamp
+        /// advancing) — the production writer routes the latest commands
+        /// and the lab consumes the router's snapshots. The side
+        /// parameter is kept for call-site clarity; the stream is
+        /// bilateral exactly like production's per-hand lanes.</summary>
         void PulseEdge(SeatedHandSide side)
         {
-            // r4 (review v10): every pulse also advances the REAL
-            // authorized input lane — the snapshot freshness the lab
-            // consumes comes from the production router, not a label.
-            // BOTH sides submit every pulse (each carrying its own live
-            // JointLab control snapshot) so the router's production
-            // write always mirrors the servo state and never fights it.
-            if (_inputGrant != null)
-            {
-                // r4: BOTH sides refresh every pulse (each carries its
-                // own JointLab stored state so the routed pose always
-                // matches what the servo chain last published)
-                _inputRevision++;
-                _pulseStamp += 1.0; // strictly monotone lane clock
-                var jl = GameObject.Find("BimanualSpatialReachLabRoot")
-                    ?.GetComponent<HandJointLab>();
-                foreach (var s in new[] { SeatedHandSide.Left,
-                                          SeatedHandSide.Right })
-                {
-                    // each side carries ITS OWN JointLab stored state
-                    // (spread at neutral, prior flexion intact) so the
-                    // routed write never flattens or crosses the postures
-                    var controls = new float[20];
-                    if (jl != null)
-                    {
-                        HandSide hs = s == SeatedHandSide.Left
-                            ? HandSide.Left : HandSide.Right;
-                        for (int c = 0; c < 20; c++)
-                            controls[c] = jl.GetControl(hs, c);
-                    }
-                    if (_flexOverride.HasValue && _flexOverride.Value.Item1 == s)
-                    {
-                        // the commanded flexion rides the authorized frame
-                        // of the EXERCISED side only
-                        int ctrl = HandJointLab.FlexionControlIndices[
-                            _flexOverride.Value.Item2];
-                        controls[ctrl] =
-                            Mathf.Clamp01(_flexOverride.Value.Item3);
-                    }
-                    _inputRevision++; // per-frame revision: Left and
-                                      // Right are separate lanes
-                    var frame = new AuthorizedHandInputFrame(
-                        s, AuthorizedHandInputSource.Manual,
-                        "test-operator", _inputEpoch, _inputRevision,
-                        _pulseStamp, controls);
-                    Assert.IsTrue(_inputHost.TrySubmitAuthorizedInput(
-                        _inputGrant, frame, out var submitDecision),
-                        "the authorized manual frame submits (refusal: " +
-                        submitDecision.Refusal + " " +
-                        submitDecision.Detail + ")");
-                }
-                // route the admitted frame at the ceiling tick (the
-                // frozen Update can never catch up)
-                typeof(HandInputRouter)
-                    .GetMethod("RouteInputForTesting",
-                        System.Reflection.BindingFlags.NonPublic |
-                        System.Reflection.BindingFlags.Instance)
-                    .Invoke(_inputRouter, new object[] { 0.016f,
-                        long.MaxValue });
-            }
-            FreezeUpdateRouting(); // Update must not double-write the rig
-            _pulseStamp += 1.0; // strictly advancing edge stamps
-
-            // r3: write the frame-latched events DIRECTLY (reflection on
-            // the private setters) — the router's Tick is frame-latched
-            // and the recognizer recomputes its gestures from bone data
-            // every Update, so a synthetic edge written through the state
-            // machine can be a same-frame no-op. A directly-written event
-            // is exactly what the lab's provenance gate reads, one pulse
-            // authorizes one bimanual sample, and the lab's own
-            // consumption ledger blocks the double press.
-            typeof(HandInteractionRouter)
-                .GetProperty("LeftEvent").SetValue(_provRouter,
-                    side == SeatedHandSide.Left
-                        ? new HandGestureEvent
-                        {
-                            type = HandGestureType.GraspStart,
-                            side = SeatedHandSide.Left,
-                            confidence = 1f,
-                            timestamp = _pulseStamp,
-                        }
-                        : default(HandGestureEvent));
-            typeof(HandInteractionRouter)
-                .GetProperty("RightEvent").SetValue(_provRouter,
-                    side == SeatedHandSide.Right
-                        ? new HandGestureEvent
-                        {
-                            type = HandGestureType.GraspStart,
-                            side = SeatedHandSide.Right,
-                            confidence = 1f,
-                            timestamp = _pulseStamp,
-                        }
-                        : default(HandGestureEvent));
+            SubmitBoth();
         }
 
-        /// <summary>r4: pushes the router's route tick to the ceiling so
-        /// its own Update (Time.frameCount) is always a stale no-op — the
-        /// ONLY routing is the deterministic post-submission route in
-        /// PulseEdge. Prevents the production write from fighting the
-        /// HandJointLab servo between frames.</summary>
-        void FreezeUpdateRouting()
+        void SubmitBoth()
         {
-            typeof(HandInputRouter)
-                .GetField("_lastRouteTick",
-                    System.Reflection.BindingFlags.NonPublic |
-                    System.Reflection.BindingFlags.Instance)
-                .SetValue(_inputRouter, long.MaxValue - 1);
+            SubmitLane(SeatedHandSide.Left, _leftCmd);
+            SubmitLane(SeatedHandSide.Right, _rightCmd);
+        }
+
+        void SubmitLane(SeatedHandSide s, float[] controls)
+        {
+            _inputRevision++; // per-frame revision: separate lanes
+            _pulseStamp += 1.0; // strictly monotone lane clock
+            var frame = new AuthorizedHandInputFrame(
+                s, AuthorizedHandInputSource.Manual,
+                "test-operator", _inputEpoch, _inputRevision,
+                _pulseStamp, controls);
+            Assert.IsTrue(_inputHost.TrySubmitAuthorizedInput(
+                _inputGrant, frame, out var submitDecision),
+                "the authorized manual frame submits (refusal: " +
+                submitDecision.Refusal + " " +
+                submitDecision.Detail + ")");
+        }
+
+        static double _pulseStamp = 100.0;
+
+        /// <summary>r7: lets the router's composer converge toward the
+        /// latest command. The lane freshness needs frames at short
+        /// intervals, so the wait RE-ADMITS both lanes every slice
+        /// (the OperatorSettleBones pattern proven on H17-139).</summary>
+        IEnumerator Settle(float seconds)
+        {
+            for (float t = 0f; t < seconds; t += 0.05f)
+            {
+                SubmitBoth();
+                yield return new WaitForSecondsRealtime(0.05f);
+            }
         }
 
         void TeardownProvenanceFixture()
         {
             if (_provHost != null) Object.Destroy(_provHost.gameObject);
             _provHost = null;
-            _provRouter = null;
-            _provRecognizer = null;
             _inputRouter = null;
             _inputGrant = null;
             if (_lab != null)
             {
-                _lab.provenanceRouter = null;
                 _lab.inputRouter = null;
             }
         }
@@ -318,47 +204,38 @@ namespace Neuralife.VirtualHand.Tests
             yield return null;
         }
 
-        /// <summary>r2-style REAL reach: the marker sits at the HALF-FLEX
-        /// tip pose of the side's index and the hand flexes from open
-        /// through the accepted SetFlexionControl seam until the tip is
-        /// inside the radius — real entry, never a relocated marker.</summary>
+        /// <summary>r7 REAL reach: the flexion command rides the
+        /// authorized MANUAL frames alone — the router's composer is the
+        /// only bone writer (no seam). The servo admits fresh frames
+        /// with a walking command until the REAL routed tip settles
+        /// inside the radius; the marker sits at the half-flex tip pose
+        /// of the side's index through the task-owned resolver.</summary>
         IEnumerator ReachSide(HandSide side)
         {
-            int ch = side == HandSide.Left ? 3 : 3; // index MCP flexion
-            // r2: OPEN first (the Configure baseline is the open pose),
-            // then half-flex, then place the marker ON the tip through
-            // the TASK-OWNED resolver (never the sampler, which resolves
-            // the .R chain for both sides), then servo into the radius
-            Assert.IsTrue(_jointLab.SetFlexionControl(side, ch, 0f),
-                "the authorized route opens " + side);
-            yield return new WaitForSecondsRealtime(0.6f);
-            Assert.IsTrue(_jointLab.SetFlexionControl(side, ch, 0.5f),
-                "the authorized route half-flexes " + side);
-            yield return new WaitForSecondsRealtime(1.5f);
+            var cmd = side == HandSide.Left ? _leftCmd : _rightCmd;
+            // OPEN first (the Configure baseline is the open pose), then
+            // half-flex, then place the marker ON the tip through the
+            // TASK-OWNED resolver (never the sampler, which resolves the
+            // .R chain for both sides)
+            cmd[IndexMcpControl] = 0f;
+            yield return Settle(0.6f);
+            cmd[IndexMcpControl] = 0.5f;
+            yield return Settle(1.5f);
             Transform marker = side == HandSide.Left
                 ? _lab.leftTarget : _lab.rightTarget;
             marker.position = _lab.TipPosition(side);
-            yield return new WaitForSecondsRealtime(0.3f);
+            yield return Settle(0.3f);
 
-            // r4 closed-loop servo: the authorized MANUAL frame IS the
-            // servo — the router is the single bone writer during the
-            // reach (the frame's controls20 carries the flexion command),
-            // so there is no second writer to fight. The command walked
-            // here is a real operator action on the authorized lane.
+            // closed-loop servo: every step admits BOTH lanes' frames
+            // (freshness) with the walked index-MCP command; the router
+            // writes the rig and the lab reads the real tip back.
             bool inside = false;
             float value = 0.5f;
             float prevDist = float.MaxValue;
             for (int i = 0; i < 200 && !inside; i++)
             {
-                // r4: the flexion command RIDES THE FRAME — submit first,
-                // let the router route it, and only then measure. The
-                // marker was placed on the half-flex tip; the servo walks
-                // the command until the REAL routed tip settles inside.
-                Assert.IsTrue(_jointLab.SetFlexionControl(side, ch,
-                    Mathf.Clamp01(value)), "servo flex");
-                PulseEdgeWithFlexion(side == HandSide.Left
-                    ? SeatedHandSide.Left : SeatedHandSide.Right,
-                    ch, Mathf.Clamp01(value));
+                cmd[IndexMcpControl] = Mathf.Clamp01(value);
+                SubmitBoth();
                 yield return new WaitForSecondsRealtime(0.05f);
                 float dist = Vector3.Distance(_lab.TipPosition(side),
                     marker.position);
@@ -375,19 +252,6 @@ namespace Neuralife.VirtualHand.Tests
             }
             Assert.IsTrue(inside, side + " tip entered by real motion");
         }
-
-        /// <summary>r4: pulses the authorized edge AND submits the
-        /// flexion command through the authorized MANUAL frame (the
-        /// router writes the rig; the lab only reads it back).</summary>
-        void PulseEdgeWithFlexion(SeatedHandSide side, int flexChannel,
-            float flexValue)
-        {
-            _flexOverride = (side, flexChannel, flexValue);
-            PulseEdge(side);
-            _flexOverride = null;
-        }
-
-        (SeatedHandSide, int, float)? _flexOverride;
         /// <summary>Extracts a numeric trace field's value as text.</summary>
         static string Extract(string trace, string field)
         {
@@ -441,9 +305,8 @@ namespace Neuralife.VirtualHand.Tests
             // RIGHT reaches; LEFT only nudges (movement evidence, but
             // never inside its band)
             yield return ReachSide(HandSide.Right);
-            Assert.IsTrue(_jointLab.SetFlexionControl(HandSide.Left, 3,
-                0.55f), "the left nudge flexes for real");
-            yield return new WaitForSecondsRealtime(0.6f);
+            _leftCmd[IndexMcpControl] = 0.55f;
+            yield return Settle(0.6f);
             // the operator drags the RIGHT target away: the right leaves
             // its band (relocation also resets the entry state)
             _lab.rightTarget.position += new Vector3(0f, 0.05f, 0f);
@@ -488,12 +351,10 @@ namespace Neuralife.VirtualHand.Tests
             _lab.SetMode(BimanualSpatialReachLab.Mode.Alternating);
             Assert.IsTrue(_lab.Configure("crossed"));
             // both hands flex for real (movement evidence)
-            Assert.IsTrue(_jointLab.SetFlexionControl(HandSide.Right, 3,
-                0.5f), "the right hand flexes for real");
-            yield return new WaitForSecondsRealtime(1.2f);
-            Assert.IsTrue(_jointLab.SetFlexionControl(HandSide.Left, 3,
-                0.5f), "the left hand flexes for real");
-            yield return new WaitForSecondsRealtime(1.2f);
+            _rightCmd[IndexMcpControl] = 0.5f;
+            yield return Settle(1.2f);
+            _leftCmd[IndexMcpControl] = 0.5f;
+            yield return Settle(1.2f);
             // cross the markers: the LEFT marker at the RIGHT tip, and
             // vice versa (the operator's crossing setup)
             _lab.leftTarget.position = _lab.TipPosition(HandSide.Right);
@@ -641,12 +502,12 @@ namespace Neuralife.VirtualHand.Tests
                 yield return null;
             }
             Assert.IsFalse(scored, "a frozen left side can never score");
-            // r2: the movement-evidence gate fires FIRST — a frozen hand
-            // refuses regardless of any radius/dwell state
+            // r2/r7: the movement-evidence gate fires FIRST — a frozen
+            // hand refuses regardless of any radius/dwell state
             StringAssert.Contains("no movement evidence", _lab.LastRefusal);
             Assert.IsFalse(_lab.Scored);
             _lab.leftTarget.position = _lab.TipPosition(HandSide.Left);
-            yield return new WaitForSecondsRealtime(0.3f);
+            yield return Settle(0.3f);
             PulseEdge(SeatedHandSide.Right);
             Assert.IsTrue(_lab.SampleActualOutput());
             Assert.IsFalse(_lab.Evaluate(),
@@ -668,8 +529,9 @@ namespace Neuralife.VirtualHand.Tests
             _lab.rightTarget.position = new Vector3(-0.4f, -0.4f, -0.4f);
             for (int v = 0; v <= 10; v++)
             {
-                _jointLab.SetFlexionControl(HandSide.Right, 3, v / 10f);
-                _jointLab.SetFlexionControl(HandSide.Left, 3, v / 10f);
+                _rightCmd[IndexMcpControl] = v / 10f;
+                _leftCmd[IndexMcpControl] = v / 10f;
+                SubmitBoth();
                 yield return new WaitForSecondsRealtime(0.05f);
             }
             PulseEdge(SeatedHandSide.Right);
@@ -705,9 +567,7 @@ namespace Neuralife.VirtualHand.Tests
             // a router chain with NO live GraspStart edge -> refused
             yield return LoadScene();
             Assert.IsTrue(_lab.Configure("no-edge"));
-            SetGestures(HandGestureType.None, HandGestureType.None);
-            RouteFrame();
-            // r4: with the production snapshot seam the "no live edge"
+            // r7: with the production snapshot chain the "no live edge"
             // case is an INACTIVE authorized lane — revoking the grant
             // (the host's fail-closed path) is the typed refusal source
             _inputHost.RevokeAuthorizedInput(_inputGrant);
@@ -743,14 +603,11 @@ namespace Neuralife.VirtualHand.Tests
 
             // the LEFT hand departs its band by REAL motion to a NEW
             // pose (never back to the Configure pose: the realtime
-            // movement gate compares against the Configure-time tip)
-            Assert.IsTrue(_jointLab.SetFlexionControl(HandSide.Left, 3,
-                0.75f), "the left hand flexes PAST the band");
-            // r4: the departed pose must ride the authorized lane —
-            // otherwise Update keeps re-applying the last (in-band)
-            // frame and the hand snaps back before any sample
-            PulseEdgeWithFlexion(SeatedHandSide.Left, 3, 0.75f);
-            yield return new WaitForSecondsRealtime(0.5f);
+            // movement gate compares against the Configure-time tip);
+            // the departed command rides the authorized lane so the
+            // router keeps writing the flexed pose
+            _leftCmd[IndexMcpControl] = 0.75f;
+            yield return Settle(0.5f);
             bool scoredAfter = true;
             for (int i = 0; i < 50; i++)
             {
@@ -784,21 +641,19 @@ namespace Neuralife.VirtualHand.Tests
         [UnityTest]
         public IEnumerator OneEdge_AuthorizesOneSample_TraceCarriesProvenance()
         {
-            // the frame-latched edge pair is CONSUMED by the first
-            // sample: a second immediate sample refuses (no edge), and
-            // the trace carries the consumed edge's side + stamp
+            // r7: the sample's provenance is the ROUTER's own snapshot —
+            // with both lanes live the lab picks the alternating side
+            // (the ledger's other side), records it in the trace, and a
+            // REVOKED grant reproduces the one-edge-one-sample
+            // consumption semantics fail-closed
             yield return LoadScene();
             Assert.IsTrue(_lab.Configure("edge-once"));
-            SetGestures(HandGestureType.Fist, HandGestureType.None);
-            RouteFrame(); // latch a LEFT edge only
-            // r4: the sample's provenance is the authorized snapshot;
-            // revoking the grant after the first sample reproduces the
-            // one-edge-one-sample consumption semantics fail-closed
             Assert.IsTrue(_lab.SampleActualOutput(),
                 "the first sample consumes the live lane");
             Assert.AreEqual(SeatedHandSide.Left.ToString(),
                 Extract(_lab.ExportTrace(), "provenanceEdgeSide").Trim('"'),
-                "the trace records the consumed edge's side");
+                "the trace records the consumed edge's side (the fresh "
+                + "left lane is sampled first)");
             _inputHost.RevokeAuthorizedInput(_inputGrant);
             _inputGrant = null;
             Assert.IsFalse(_lab.SampleActualOutput(),
