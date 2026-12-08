@@ -1,0 +1,23 @@
+{
+ "task": "GLM-H17-138",
+ "round": "r7",
+ "runs": [
+  {
+   "platform": "PlayMode",
+   "file": "r7-playmode.xml",
+   "total": 19,
+   "passed": 19,
+   "failed": 0,
+   "skipped": 0
+  }
+ ],
+ "artifacts": [
+  "evidence/GLM-H17-138/scene.png",
+  "evidence/GLM-H17-138/trace.json"
+ ],
+ "notes": "r7 closure for review 2026-12-08T19:19:58. (1) SERIALIZED PAIR WIRING, NO DUMMY WRITER: the builder wires the scored Elena drivers into the ControllerHandPair and the scene SERIALIZES them - the r6 test-side manual rewiring is gone; the saved-scene test now asserts the serialized wiring equals the scored drivers. With the wiring serialized, the router's Awake (-5) would claim the drivers before an explicit lab Bind, so the lab carries [DefaultExecutionOrder(-20)] + an Awake auto-bind: calibration always precedes the claim, the CacheBones public gate stays intact and NO shared Host/Router/Driver line changed. (2) L AND R SELECT SIDES: HandleKey(L) and HandleKey(R) both select sides now (reset moved to ESC/reset key), each pick cancels a running trial first. (3) OPERATOR-SPECIFIED PLAN: SetOperatorPlan(channelTargetDeg, toleranceDeg, dwellSeconds) - a legal operator-defined plan replaces the hardcoded 8/0.3 (the measured half-curl remains the no-plan default); the ENTER branch starts a TRACKED, cancelable coroutine (StartOperatorTrial/StopCoroutine + generation token), typed 'trial-already-running' on re-entry. (4) CANCELLATION: ESC, side change, finger change and Reset all route through CancelTrial - it stops the coroutine, bumps the generation token, REVOKES the operator grant (no further routing) and resets the observer (no further scoring); OperatorTrial checks the generation after EVERY yield and before every admit/observe/trace write, so a cancelled trial can never ACHIEVE or commit a success trace. (5) NEW NEGATIVE SavedSceneKeyboard_EscMidTrial_StopsRoutingScoring drives the actual HandleKey path in the saved scene (L -> Alpha2 -> SetOperatorPlan -> RETURN -> running -> ESC) and asserts the trial stopped, the observer reset and the cancelled grant admits no further frames. Suite 19/19 PlayMode green (Unity 2022.3.62f3c1 batchmode EXIT=0); XML/log sanitized parse-verified; shared Host/Router/Driver NOT edited; software simulation only, no patient measurement.",
+ "provenance": {
+  "softwareOutput": "virtual-hand simulation",
+  "patientMeasurement": "none"
+ }
+}

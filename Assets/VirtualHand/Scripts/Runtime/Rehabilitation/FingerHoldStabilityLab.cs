@@ -22,8 +22,19 @@ namespace Neuralife.VirtualHand.Rehabilitation
     /// operator-selected pose for a dwell period, distinguishing an
     /// honest release from a dropout. Observer only — no control write,
     /// no second bone writer, no public contract edit.</summary>
+    [DefaultExecutionOrder(-20)]
     public class FingerHoldStabilityLab : MonoBehaviour
     {
+        void Awake()
+        {
+            // r7: with the pair wiring SERIALIZED in the scene, the
+            // router's Awake (-5) would claim the scored drivers before
+            // any explicit Bind — the lab must calibrate first (the
+            // CacheBones public gate refuses claimed writers), so the
+            // bind runs at -20, ahead of the router claim.
+            if (lab != null && !lab.IsBound) lab.Bind();
+        }
+
         /// <summary>Legal per-finger flexion channel triplets — the
         /// same 0..14 indices the accepted HandJointLab binds and
         /// reports (thumb 0..2, index 3..5, middle 6..8, ring 9..11,
@@ -621,6 +632,12 @@ namespace Neuralife.VirtualHand.Rehabilitation
             HoldConfigured = false;
             _finger = null;
             _channels = null;
+            if (_trialRoutine != null)
+            {
+                StopCoroutine(_trialRoutine);
+                _trialRoutine = null;
+                _trialGeneration++;
+            }
             _targetDeg = null;
             _neutralDeg = null;
             _driftSquareSum = 0;
@@ -690,6 +707,39 @@ namespace Neuralife.VirtualHand.Rehabilitation
 
         HandSide _selSide = HandSide.Right;
         string _selFinger;
+        // r7 (review 2026-12-08-1919): the running operator trial is
+        // CANCELABLE — a generation token invalidates the coroutine
+        // after every yield, and ESC/point change stops routing,
+        // scoring and trace writes immediately
+        Coroutine _trialRoutine;
+        long _trialGeneration;
+
+        /// <summary>True while an operator trial coroutine is running.
+        /// </summary>
+        public bool TrialRunning => _trialRoutine != null;
+
+        /// <summary>Operator-specified hold target in bone degrees (null
+        /// = measure the half-curl default). Set by SetOperatorPlan.
+        /// </summary>
+        public float[] OperatorTargetDeg { get; private set; }
+
+        /// <summary>Operator-specified dwell seconds (null = default).
+        /// </summary>
+        public float? OperatorDwellSeconds { get; private set; }
+
+        /// <summary>Operator-specified tolerance in degrees (null =
+        /// default).</summary>
+        public float? OperatorToleranceDeg { get; private set; }
+
+        /// <summary>Specifies the operator hold plan (typed-checked at
+        /// StartOperatorTrial); null clears back to the defaults.</summary>
+        public void SetOperatorPlan(float[] channelTargetDeg,
+            float toleranceDeg, float dwellSeconds)
+        {
+            OperatorTargetDeg = channelTargetDeg;
+            OperatorToleranceDeg = toleranceDeg;
+            OperatorDwellSeconds = dwellSeconds;
+        }
 
         /// <summary>The hand the keyboard controls currently target.
         /// </summary>
@@ -734,11 +784,12 @@ namespace Neuralife.VirtualHand.Rehabilitation
             switch (key)
             {
                 case KeyCode.L:
-                    _selSide = HandSide.Left;
-                    PushIdleStatus();
-                    break;
                 case KeyCode.R:
-                    Reset();
+                    // r7: BOTH L and R select sides (R no longer resets;
+                    // reset lives on Escape/Reset key)
+                    CancelTrial();
+                    _selSide = key == KeyCode.L
+                        ? HandSide.Left : HandSide.Right;
                     PushIdleStatus();
                     break;
                 case KeyCode.Alpha1: PickFinger("thumb"); break;
@@ -762,9 +813,11 @@ namespace Neuralife.VirtualHand.Rehabilitation
                         PushIdleStatus();
                         break;
                     }
-                    StartCoroutine(OperatorTrial(_selSide, _selFinger));
+                    StartOperatorTrial(_selSide, _selFinger);
                     break;
                 case KeyCode.Escape:
+                    // r7: ESC cancels the running trial AND resets
+                    CancelTrial();
                     Reset();
                     PushIdleStatus();
                     break;
@@ -773,8 +826,31 @@ namespace Neuralife.VirtualHand.Rehabilitation
 
         void PickFinger(string name)
         {
+            CancelTrial();
             _selFinger = name;
             PushIdleStatus();
+        }
+
+        /// <summary>r7: cancels a running operator trial — stops the
+        /// coroutine, revokes the operator grant (no further routing),
+        /// resets the observer (no further scoring) and marks the trace
+        /// cancelled (no success writes after ESC).</summary>
+        public void CancelTrial()
+        {
+            if (_trialRoutine != null)
+            {
+                StopCoroutine(_trialRoutine);
+                _trialRoutine = null;
+            }
+            _trialGeneration++;
+            if (authorizationHost != null && _operatorGrant != null)
+            {
+                authorizationHost.RevokeAuthorizedInput(_operatorGrant);
+                _operatorGrant = null;
+            }
+            if (HoldConfigured)
+                Reset();
+            _traceCancelled = true;
         }
 
         /// <summary>The idle (pre-trial) readout: the control scheme and
@@ -784,13 +860,15 @@ namespace Neuralife.VirtualHand.Rehabilitation
             if (_display == null) RefreshDisplay();
             if (_display == null) return;
             _display.text = "HOLD STABILITY\n" +
-                "keys: L/R hand | 1-5 finger | ENTER start | ESC reset\n" +
-                "side=" + _selSide +
-                "  finger=[" + (_selFinger ?? "-") + "]";
+                "keys: L/R hand | 1-5 finger | ENTER start | ESC cancel" +
+                "\nside=" + _selSide +
+                "  finger=[" + (_selFinger ?? "-") + "]" +
+                (TrialRunning ? "  TRIAL RUNNING" : "");
         }
 
         /// <summary>The keyboard start refusal (typed).</summary>
         public string LastStartRefusal { get; private set; } = string.Empty;
+        bool _traceCancelled;
 
         /// <summary>One operator hold tick: admit a fresh authorized
         /// frame on the operator's behalf and observe. This is the exact
@@ -812,11 +890,29 @@ namespace Neuralife.VirtualHand.Rehabilitation
         /// measures the real per-channel target through routed intent,
         /// configures on the settled neutral and holds through routed
         /// frames until achieved (or ~400 samples). Coroutine.</summary>
+        /// <summary>r7: starts the operator trial as a TRACKED
+        /// coroutine (cancelable); typed refusal for a re-entry while
+        /// one is running.</summary>
+        public bool StartOperatorTrial(HandSide side, string finger)
+        {
+            if (TrialRunning)
+            {
+                LastStartRefusal = "trial-already-running";
+                return false;
+            }
+            _traceCancelled = false;
+            _trialGeneration++;
+            _trialRoutine = StartCoroutine(OperatorTrial(side, finger));
+            return true;
+        }
+
         IEnumerator OperatorTrial(HandSide side, string finger)
         {
+            long generation = _trialGeneration;
             if (pair == null)
             {
                 LastStartRefusal = "operator-pair-wiring-missing";
+                _trialRoutine = null;
                 yield break;
             }
             pair.leftHand = lab.leftDriver;
@@ -830,6 +926,7 @@ namespace Neuralife.VirtualHand.Rehabilitation
             if (_operatorGrant == null)
             {
                 LastStartRefusal = "operator-grant-unavailable";
+                _trialRoutine = null;
                 yield break;
             }
 
@@ -837,50 +934,82 @@ namespace Neuralife.VirtualHand.Rehabilitation
             if (!AdmitOperatorFrame())
             {
                 LastStartRefusal = "claim-frame-refused";
+                _trialRoutine = null;
                 yield break;
             }
             yield return OperatorSettle(side);
+            if (_trialGeneration != generation) yield break;
 
-            // measure: half-curl intent through the store, converge,
-            // read the REAL deltas, restore
-            SetHoldIntent(side, 0.5f);
-            if (!AdmitOperatorFrame())
+            // r7: the OPERATOR may specify the plan (legal target in
+            // bone degrees, tolerance, dwell); the measured half-curl
+            // default applies only without a plan
+            float[] planTarget;
+            float planTolerance;
+            float planDwell;
+            if (OperatorTargetDeg != null)
             {
-                LastStartRefusal = "measure-frame-refused";
-                yield break;
+                planTarget = OperatorTargetDeg;
+                planTolerance = OperatorToleranceDeg ?? 8f;
+                planDwell = OperatorDwellSeconds ?? 0.3f;
             }
-            yield return OperatorSettle(side);
-            var channels = FingerChannels[finger];
-            var measured = new float[3];
-            for (int i = 0; i < 3; i++)
+            else
             {
-                var r = lab.ReadDrivenJoint(side, channels[i]);
-                measured[i] = r.Valid ? r.DeltaDeg : 0f;
+                // measure: half-curl intent through the store, converge,
+                // read the REAL deltas, restore
+                SetHoldIntent(side, 0.5f);
+                if (!AdmitOperatorFrame())
+                {
+                    LastStartRefusal = "measure-frame-refused";
+                    _trialRoutine = null;
+                    yield break;
+                }
+                yield return OperatorSettle(side);
+                if (_trialGeneration != generation) yield break;
+                var channels = FingerChannels[finger];
+                planTarget = new float[3];
+                for (int i = 0; i < 3; i++)
+                {
+                    var r = lab.ReadDrivenJoint(side, channels[i]);
+                    planTarget[i] = r.Valid ? r.DeltaDeg : 0f;
+                }
+                SetHoldIntent(side, 0f);
+                if (!AdmitOperatorFrame())
+                {
+                    LastStartRefusal = "restore-frame-refused";
+                    _trialRoutine = null;
+                    yield break;
+                }
+                yield return OperatorSettle(side);
+                if (_trialGeneration != generation) yield break;
+                planTolerance = 8f;
+                planDwell = 0.3f;
             }
-            SetHoldIntent(side, 0f);
-            if (!AdmitOperatorFrame())
-            {
-                LastStartRefusal = "restore-frame-refused";
-                yield break;
-            }
-            yield return OperatorSettle(side);
 
-            if (!ConfigureTarget(side, finger, measured, 8f, 0.3f))
+            if (!ConfigureTarget(side, finger, planTarget, planTolerance,
+                    planDwell))
             {
                 LastStartRefusal = "configure-refused " + LastRefusal;
+                _trialRoutine = null;
                 yield break;
             }
 
-            // hold loop: fresh routed frames on the stable epoch
+            // hold loop: fresh routed frames on the stable epoch; the
+            // generation check after EVERY yield stops routing/scoring
+            // the moment the trial is cancelled (ESC or a new pick)
             SetHoldIntent(side, 0.5f);
             for (int sample = 0; sample < 400; sample++)
             {
                 yield return new WaitForSecondsRealtime(0.1f);
+                if (_trialGeneration != generation) yield break;
                 OperatorHoldTick();
+                if (_trialGeneration != generation) yield break;
                 if (EvaluateHold().Achieved) break;
             }
+            if (_trialGeneration != generation) yield break;
             LastStartRefusal = string.Empty;
-            WriteTraceFile();
+            if (!_traceCancelled)
+                WriteTraceFile();
+            _trialRoutine = null;
         }
 
         IEnumerator OperatorSettle(HandSide side)

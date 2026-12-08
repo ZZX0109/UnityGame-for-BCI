@@ -981,23 +981,16 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 lab.lab.Bind(); // idempotent baseline bind after scene load
             Assert.IsTrue(lab.lab.IsBound, "the saved lab binds both rigs");
 
-            // r6: the scene pair must be wired to the SCORED drivers
-            // (the builder ships them NULL, production wires at runtime)
+            // r7: the scene SERIALIZES the scored-driver wiring — the
+            // review rejected the r6 test-side manual rewiring
             var scenePair = rootGo.transform.Find("AuthorizedIngress")
                 ?.GetComponent<ControllerHandPair>();
             Assert.IsNotNull(scenePair,
                 "the saved scene carries the ControllerHandPair wiring");
-            scenePair.leftHand = lab.lab.leftDriver;
-            scenePair.rightHand = lab.lab.rightDriver;
-            Assert.IsTrue(lab.AdmitOperatorFrame(),
-                "the claim frame admits (the router claims the scored " +
-                "drivers)");
-            yield return new WaitForSecondsRealtime(0.12f);
-            // r6: measure the target through the ROUTED intent — the
-            // claimed drivers ignore the lab's direct writes, so every
-            // measurement pose goes store -> frame -> converge -> read.
-            scenePair.leftHand = lab.lab.leftDriver;
-            scenePair.rightHand = lab.lab.rightDriver;
+            Assert.AreEqual(lab.lab.leftDriver, scenePair.leftHand,
+                "the saved scene carries the LEFT scored driver wiring");
+            Assert.AreEqual(lab.lab.rightDriver, scenePair.rightHand,
+                "the saved scene carries the RIGHT scored driver wiring");
             Assert.IsTrue(lab.AdmitOperatorFrame(), "claim frame admits");
             yield return new WaitForSecondsRealtime(0.12f);
             // settle the loaded pose to neutral FIRST (the scene may
@@ -1109,6 +1102,39 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 else stable = 0;
                 last = s;
             }
+        }
+
+        [UnityTest]
+        public IEnumerator SavedSceneKeyboard_EscMidTrial_StopsRoutingScoring()
+        {
+            // r7 (review 2026-12-08-1919): ESC mid-trial must cancel the
+            // coroutine so no further routing/scoring/trace success.
+            yield return LoadSavedScene();
+            var rootGo = GameObject.Find("FingerHoldStabilityLabRoot");
+            Assert.IsNotNull(rootGo, "the saved scene root loads");
+            var lab = rootGo.GetComponent<FingerHoldStabilityLab>();
+            Assert.IsNotNull(lab);
+            if (!lab.lab.IsBound) lab.lab.Bind();
+            Assert.IsTrue(lab.lab.IsBound, "the saved lab binds");
+
+            // keyboard path: LEFT hand (unseen), finger 2 = index, and
+            // an OPERATOR-SPECIFIED plan (not the hardcoded defaults)
+            lab.HandleKey(KeyCode.L);
+            Assert.AreEqual(HandSide.Left, lab.SelectedSide);
+            lab.HandleKey(KeyCode.Alpha2);
+            Assert.AreEqual("index", lab.SelectedFinger);
+            lab.SetOperatorPlan(new[] { 30f, 30f, 30f }, 6f, 0.2f);
+            lab.HandleKey(KeyCode.Return);
+            Assert.IsTrue(lab.TrialRunning, "the trial is running");
+
+            yield return new WaitForSecondsRealtime(0.5f);
+            lab.HandleKey(KeyCode.Escape);
+            Assert.IsFalse(lab.TrialRunning,
+                "ESC stopped the trial coroutine");
+            Assert.IsNull(lab.EvaluateHold(),
+                "the observer reset after ESC");
+            Assert.IsFalse(lab.AdmitOperatorFrame(),
+                "a cancelled trial admits no further frames");
         }
 
         IEnumerator LoadSavedScene()

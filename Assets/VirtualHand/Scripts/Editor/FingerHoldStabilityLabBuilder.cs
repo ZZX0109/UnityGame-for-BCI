@@ -70,6 +70,7 @@ namespace Neuralife.VirtualHand.Rehabilitation
             host.inputRouter = router;
             hold.authorizedRouter = router;
             hold.authorizationHost = host;
+            hold.pair = pair;
 
             // wire the scored drivers through the production pair wiring
             // and admit the neutral claim frame so the causal chain is
@@ -117,12 +118,13 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 "measurement)\n" +
                 "HOLD Space to observe - Tab switch side - R reset";
 
-            // the pair wiring is RUNTIME state only: serializing the
-            // hand references would make the router claim the scored
-            // drivers at scene load (Awake), dead-ending the lab's
-            // calibration bind. Production wires them the same way.
-            pair.leftHand = null;
-            pair.rightHand = null;
+            // r7 (review 2026-12-08-1919): the pair references are
+            // SERIALIZED in the saved scene — the runtime wires the
+            // scored drivers before the operator trial without any
+            // dummy writer, and the review explicitly rejected the
+            // test-side manual rewiring of r6.
+            pair.leftHand = lab.leftDriver;
+            pair.rightHand = lab.rightDriver;
 
             EditorSceneManager.SaveScene(scene, ScenePath);
             Debug.Log("[H17-138] built " + ScenePath);
