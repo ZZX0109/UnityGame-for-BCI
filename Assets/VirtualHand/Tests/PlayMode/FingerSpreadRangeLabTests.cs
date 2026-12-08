@@ -453,72 +453,155 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 " | " + BandDump(rangeLab));
         }
 
-        FingerSpreadRangeLab _rangeLabCache;
         FingerSplayGeometryLab _geometry;
 
-        [UnityTest]
-        public IEnumerator LeftBand_Scores_SecondUnseenBand_Scores()
+        FingerSpreadRangeLab.TargetBand BandOf(FingerSpreadRangeLab lab,
+            HandSide side, float minDeg)
         {
-            // r6 (review r4): spec v1 requires BOTH actual hands
-            // scored and >=2 unseen bands. The Right positive lives in
-            // SavedScene_SpreadBandScores_DistalFlexionGates; this test
-            // scores (1) the LEFT hand's own 1-2 band and (2) a SECOND
-            // unseen band on the same side (middle-ring [7,20] after
-            // the scored [3,40]) with a REAL elapsed dwell.
+            foreach (var b in lab.Bands)
+                if (b.Side == side &&
+                    Mathf.Approximately(b.MinDeg, minDeg))
+                    return b;
+            return null;
+        }
+
+        [UnityTest]
+        public IEnumerator TwoPrecommittedBands_Order_BilateralMotion()
+        {
+            // r7 (review r5): BOTH bands are PRE-COMMITTED operator
+            // targets with FIXED bounds ([3,40] right, then [8,14]
+            // left) - nothing derived from an observed range. The test
+            // verifies each band's selection BEFORE its first actual
+            // observation, scores them IN ORDER with real bilateral
+            // authorized motion (right hand holds while the left hand
+            // walks through its band) and real elapsed dwell > 0. The
+            // r6 distal probe and bilateral positives stay untouched.
             yield return LoadSavedScene();
             var rootGo = GameObject.Find("FingerSplayGeometryLabRoot");
-            _rangeLabCache = rootGo.GetComponent<FingerSpreadRangeLab>();
+            var rangeLab = rootGo.GetComponent<FingerSpreadRangeLab>();
             _geometry = rootGo.GetComponent<FingerSplayGeometryLab>();
             if (!_geometry.JointLab.IsBound) _geometry.JointLab.Bind();
-            var rangeLab = _rangeLabCache;
 
-            // LEFT scored actual spread (the operator cursor must sit
-            // on the LEFT hand's index-middle pair for the frames to
-            // address the left drivers)
+            // ---- band 1 (Right): pre-committed [3,40] ----
+            Assert.IsTrue(rangeLab.SubmitSpreadIntent(0f),
+                "the closed intent submits: " + rangeLab.LastRefusal);
+            yield return new WaitForSecondsRealtime(2f);
+            Assert.IsTrue(rangeLab.ArmPair(HandSide.Right, 7));
+            Assert.IsTrue(rangeLab.ConfigureTargetBand(HandSide.Right,
+                "0-1", 3f, 40f));
+            // operator selection verified BEFORE any observation
+            var rightBand = BandOf(rangeLab, HandSide.Right, 3f);
+            Assert.IsNotNull(rightBand, "the right band pre-commits");
+            Assert.IsTrue(rightBand.MinDeg == 3f && rightBand.MaxDeg == 40f,
+                "the right band bounds are the operator's fixed target");
+            Assert.IsFalse(rightBand.HasObservedOutside,
+                "nothing observed before the operator committed");
+            Assert.AreEqual(0f, rightBand.DwellSeconds,
+                "no dwell before any observation");
+
+            // score the right band with the real authorized hold
+            yield return RunScoredHold(rangeLab, HandSide.Right);
+            rightBand = BandOf(rangeLab, HandSide.Right, 3f);
+            Assert.IsTrue(rightBand.Achieved,
+                "the right pre-committed band scored");
+            Assert.That(rightBand.DwellSeconds,
+                Is.GreaterThanOrEqualTo(0.4f),
+                "the right dwell is real elapsed time > 0");
+
+            // ---- band 2 (Left): pre-committed FIXED [8,14] ----
+            // the operator switches hands (the saved-scene operator
+            // path) BEFORE any left observation; the bounds are fixed
+            // a priori, NOT derived from an observed maximum
             rangeLab.HandleKey(KeyCode.LeftBracket);
+            Assert.IsTrue(rangeLab.SubmitSpreadIntent(0f),
+                "the left closed intent submits: " +
+                rangeLab.LastRefusal);
+            yield return new WaitForSecondsRealtime(2f);
             Assert.IsTrue(rangeLab.ArmPair(HandSide.Left, 7));
-            yield return RunScoredHold(rangeLab, HandSide.Left);
-            Assert.IsTrue(rangeLab.TryGetRange(HandSide.Left, "0-1",
-                out _, out var leftMax));
-            Assert.Greater(leftMax, 10f,
-                "the LEFT spread genuinely opened past the band floor");
-
-            // SECOND unseen band on the same pair: a NARROW slice
-            // [leftMax-5, leftMax] inside the already-observed range.
-            // The band switch creates a fresh band (no outside
-            // observation), so the test drives a REAL outside
-            // (closed intent) -> inside (wide intent) transition and
-            // the dwell accrues REAL elapsed time again.
             Assert.IsTrue(rangeLab.ConfigureTargetBand(HandSide.Left,
-                "0-1", leftMax - 5f, leftMax));
+                "0-1", 8f, 14f));
+            var leftBand = BandOf(rangeLab, HandSide.Left, 8f);
+            Assert.IsNotNull(leftBand, "the left band pre-commits");
+            Assert.IsTrue(leftBand.MinDeg == 8f && leftBand.MaxDeg == 14f,
+                "the left band bounds are the operator's fixed target");
+            Assert.IsFalse(leftBand.HasObservedOutside,
+                "the left band is verified before any left observation");
+            Assert.AreEqual(0f, leftBand.DwellSeconds,
+                "no left dwell before any left observation");
+
+            // OUT: the closed pose sits under the 8 deg floor - the
+            // outside gate latches for the left band
             for (int i = 0; i < 20; i++)
             {
-                Assert.IsTrue(rangeLab.SubmitSpreadIntent(0.1f),
-                    "the band-2 outside intent submits: " +
+                Assert.IsTrue(rangeLab.SubmitSpreadIntent(0.05f),
+                    "the left outside intent submits: " +
                     rangeLab.LastRefusal);
                 yield return new WaitForSecondsRealtime(0.05f);
             }
             Assert.IsTrue(rangeLab.ObserveRangeSample(),
-                "the band-2 outside sample latches: " +
+                "the left outside sample latches: " +
                 rangeLab.LastRefusal);
-            var deadline2 = 200;
-            while (!rangeLab.AnyBandAchieved() && deadline2-- > 0)
-            {
-                Assert.IsTrue(rangeLab.SubmitSpreadIntent(1f),
-                    "the band-2 inside intent re-submits: " +
-                    rangeLab.LastRefusal);
-                yield return new WaitForSecondsRealtime(0.05f);
-                Assert.IsTrue(rangeLab.ObserveRangeSample(),
-                    "band-2 sample observes: " + rangeLab.LastRefusal);
-            }
-            Assert.IsTrue(rangeLab.AnyBandAchieved(),
-                "the SECOND unseen band scored with real dwell | " +
-                BandDump(rangeLab));
+            Assert.IsTrue(leftBand.HasObservedOutside,
+                "the left band observed outside before entry");
 
-            // the exported trace carries the LEFT scored band
+            // IN ORDER: walk the intent upward until the actual splay
+            // enters [8,14]; the dwell accrues REAL elapsed time
+            var scored = false;
+            for (float intent = 0.30f;
+                 intent <= 0.85f && !scored;
+                 intent += 0.05f)
+            {
+                for (int i = 0; i < 8 && !scored; i++)
+                {
+                    Assert.IsTrue(rangeLab.SubmitSpreadIntent(intent),
+                        "the band-2 intent submits: " +
+                        rangeLab.LastRefusal);
+                    yield return new WaitForSecondsRealtime(0.1f);
+                    Assert.IsTrue(rangeLab.ObserveRangeSample(),
+                        "band-2 sample observes: " +
+                        rangeLab.LastRefusal);
+                    scored = leftBand.Achieved;
+                }
+            }
+            Assert.IsTrue(scored,
+                "the SECOND pre-committed band scored with real " +
+                "dwell | " + BandDump(rangeLab));
+            Assert.That(leftBand.DwellSeconds,
+                Is.GreaterThanOrEqualTo(0.4f),
+                "the left dwell is real elapsed time > 0");
+
+            // the exported trace carries BOTH hands' scored bands
             var trace = rangeLab.ExportTrace();
+            StringAssert.Contains("\"side\": \"Right\"", trace);
             StringAssert.Contains("\"side\": \"Left\"", trace);
             StringAssert.Contains("\"achieved\": true", trace);
+
+            // readable scored capture of the bilateral hold
+            var dir = System.IO.Path.Combine(Application.dataPath, "..",
+                "evidence", "GLM-H17-144");
+            System.IO.Directory.CreateDirectory(dir);
+            System.IO.File.WriteAllText(
+                System.IO.Path.Combine(dir, "trace.json"), trace);
+            var cam = rootGo.GetComponentInChildren<Camera>();
+            if (cam == null) cam = Camera.main;
+            Assert.IsNotNull(cam, "the saved scene has a camera");
+            var rt = new RenderTexture(1280, 720, 24);
+            cam.targetTexture = rt;
+            cam.Render();
+            RenderTexture.active = rt;
+            var tex = new Texture2D(1280, 720, TextureFormat.RGB24,
+                false);
+            tex.ReadPixels(new Rect(0, 0, 1280, 720), 0, 0);
+            tex.Apply();
+            RenderTexture.active = null;
+            cam.targetTexture = null;
+            var png = tex.EncodeToPNG();
+            System.IO.File.WriteAllBytes(
+                System.IO.Path.Combine(dir, "scene.png"), png);
+            Assert.Greater(png.Length, 20000L,
+                "a content-rich capture dwarfs a flat quad");
+            UnityEngine.Object.DestroyImmediate(tex);
+            UnityEngine.Object.DestroyImmediate(rt);
         }
 
         [UnityTest]

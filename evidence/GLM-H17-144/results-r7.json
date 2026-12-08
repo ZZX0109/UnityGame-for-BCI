@@ -1,0 +1,60 @@
+{
+  "task": "GLM-H17-144",
+  "round": "r7",
+  "platform": "PlayMode",
+  "editor": "2022.3.62f3c1 batchmode",
+  "summary": {
+    "total": 9,
+    "passed": 9,
+    "failed": 0,
+    "skipped": 0
+  },
+  "cases": [
+    {
+      "name": "DistalProbe_HoldsSpread_PipAndDip_NeverScores",
+      "result": "Passed",
+      "duration_ms": "7.153467"
+    },
+    {
+      "name": "InvalidConfiguration_TypedRefusals",
+      "result": "Passed",
+      "duration_ms": "0.001509"
+    },
+    {
+      "name": "LeftRight_SameNamePairs_StayDistinct",
+      "result": "Passed",
+      "duration_ms": "0.138375"
+    },
+    {
+      "name": "NeutralSeries_PastDwellSeconds_StaysUnachieved",
+      "result": "Passed",
+      "duration_ms": "2.134894"
+    },
+    {
+      "name": "RapidDistinctSamples_UnderDwellSeconds_StaysUnachieved",
+      "result": "Passed",
+      "duration_ms": "0.542699"
+    },
+    {
+      "name": "RapidRepeatedCalls_NeverScore_DwellRestart",
+      "result": "Passed",
+      "duration_ms": "0.231342"
+    },
+    {
+      "name": "SavedScene_SpreadBandScores_DistalFlexionGates",
+      "result": "Passed",
+      "duration_ms": "6.443598"
+    },
+    {
+      "name": "SavedScene_ValidateBeforeCommit_NeutralOnly",
+      "result": "Passed",
+      "duration_ms": "0.743222"
+    },
+    {
+      "name": "TwoPrecommittedBands_Order_BilateralMotion",
+      "result": "Passed",
+      "duration_ms": "13.020486"
+    }
+  ],
+  "notes": "R5 rework closed: BOTH bands pre-committed as fixed operator targets BEFORE any observation ([3,40] Right, [8,14] Left) - bounds verified at commit time (min/max/no-outside/no-dwell), then scored IN ORDER with real bilateral authorized motion and real elapsed dwell 0.5s each; nothing derived from an observed range; trace.json has both achieved bands, scene.png from the scored bilateral state. Software simulation only - no patient measurement."
+}
