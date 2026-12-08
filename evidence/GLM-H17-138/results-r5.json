@@ -1,0 +1,114 @@
+{
+  "task": "GLM-H17-138",
+  "round": "r5",
+  "generatedAt": "2026-12-08",
+  "source": "NUnit XML results-r5.xml (Unity 2022.3.62f3c1 PlayMode, -testFilter Neuralife.VirtualHand.Rehabilitation.FingerHoldStabilityLabTests)",
+  "summary": {
+    "total": 18,
+    "passed": 18,
+    "failed": 0,
+    "inconclusive": 0,
+    "skipped": 0
+  },
+  "tests": [
+    {
+      "name": "AuthorizedGapBeyondCap_RestartsDwell",
+      "result": "Passed",
+      "duration": "0.339162"
+    },
+    {
+      "name": "CallerTimeJump_CannotMintDwell",
+      "result": "Passed",
+      "duration": "0.012306"
+    },
+    {
+      "name": "Dropout_InterruptsAndRestartsDwell",
+      "result": "Passed",
+      "duration": "0.133314"
+    },
+    {
+      "name": "ExportTrace_MachineReadable_WithProvenance",
+      "result": "Passed",
+      "duration": "0.014210"
+    },
+    {
+      "name": "FreshTrial_StartsClean_NoStaleStateLeak",
+      "result": "Passed",
+      "duration": "0.130904"
+    },
+    {
+      "name": "FrozenBone_NeverAchieves",
+      "result": "Passed",
+      "duration": "0.012158"
+    },
+    {
+      "name": "Hold_UnseenTargetAndDwell_ScoresActualBone",
+      "result": "Passed",
+      "duration": "0.173293"
+    },
+    {
+      "name": "InvalidConfigurations_TypedRefusals",
+      "result": "Passed",
+      "duration": "0.012574"
+    },
+    {
+      "name": "MultiFrameCadence_ActualDurationPositive",
+      "result": "Passed",
+      "duration": "0.363126"
+    },
+    {
+      "name": "NonMonotonicTimestamp_TypedInterruption",
+      "result": "Passed",
+      "duration": "0.011595"
+    },
+    {
+      "name": "ReplayedEpoch_FailsClosed_BeforeScoring",
+      "result": "Passed",
+      "duration": "0.071776"
+    },
+    {
+      "name": "ReplaySource_Refused_EvenWhenGeometryMoves",
+      "result": "Passed",
+      "duration": "0.011929"
+    },
+    {
+      "name": "SavedScene_Exists_WithExpectedWiring",
+      "result": "Passed",
+      "duration": "0.012454"
+    },
+    {
+      "name": "SpoofedFrameTimestampGap_CannotMintDwell",
+      "result": "Passed",
+      "duration": "0.011890"
+    },
+    {
+      "name": "StaleEpoch_AfterRevoke_CannotScore",
+      "result": "Passed",
+      "duration": "0.011760"
+    },
+    {
+      "name": "TwoEndpointOneSecondGap_CannotScore",
+      "result": "Passed",
+      "duration": "1.027803"
+    },
+    {
+      "name": "VisualCapture_BilateralScene_Legible",
+      "result": "Passed",
+      "duration": "0.281294"
+    },
+    {
+      "name": "WrongSide_MotionCannotScore",
+      "result": "Passed",
+      "duration": "0.017338"
+    }
+  ],
+  "review_R4_items_addressed": [
+    "bounded sample cadence: MaxSampleGapSeconds now DERIVES from the required dwell (max(0.1s floor, 20% of requiredDwellSeconds)) and is recomputed on ConfigureTarget \u2014 an endpoint-only 1s gap can never pass a 0.5s hold",
+    "finite/positive config validation: requiredDwellSeconds must now be finite AND > 0 (0-dwell is vacuous), tolerance/targets unchanged",
+    "dwell resets when no fresh sample within cap: existing receipt-gap gate now operates on the derived bounded cap",
+    "two-endpoint 1s-gap negative: TwoEndpointOneSecondGap_CannotScore (1s real unobserved interval -> typed exceeds-cap refusal, zero dwell, not achieved)",
+    "multi-frame actual-duration positive: MultiFrameCadence_ActualDurationPositive (7 frames x 0.05s real cadence inside the cap -> 0.25-0.5s REAL dwell, achieved)",
+    "local receipt clock and source gates preserved (r4 unchanged); spoofed frame-clock negative now refuses typed via the derived cap",
+    "existing cap-forcing test hacks removed (MaxSampleGapSeconds is now derived read-only)"
+  ]
+}

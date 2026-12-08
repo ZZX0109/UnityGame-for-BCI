@@ -142,10 +142,27 @@ namespace Neuralife.VirtualHand.Rehabilitation
         // r3: the authorized snapshot's own clock is the dwell clock
         double _lastAuthorizedTime;
         double _lastCallerTime;
-        /// <summary>Maximum authorized-sample gap (seconds) that a
-        /// contiguous hold may jump; beyond it the interval is unobserved
-        /// and the dwell restarts.</summary>
-        public float MaxSampleGapSeconds = 2f;
+        /// <summary>r5 (review R4): the sampling cadence is BOUNDED —
+        /// the maximum authorized-sample gap is a fraction of the
+        /// required dwell (a hold proven only at endpoints is not a
+        /// continuous hold), floored at an absolute 100 ms so very
+        /// short dwells still observe a realistic frame cadence.
+        /// Recomputed on ConfigureTarget.</summary>
+        public float MaxSampleGapSeconds { get; private set; } = 0.1f;
+
+        /// <summary>Absolute cadence floor (seconds): even a sub-second
+        /// hold must be sampled at least this often.</summary>
+        public const float MinSampleGapSeconds = 0.1f;
+
+        /// <summary>Maximum gap as a fraction of the required dwell.</summary>
+        public const float MaxGapDwellFraction = 0.2f;
+
+        void RecomputeSampleCap()
+        {
+            MaxSampleGapSeconds = Mathf.Max(
+                MinSampleGapSeconds, RequiredDwellSeconds *
+                MaxGapDwellFraction);
+        }
         float _driftSquareSum;
         int _driftSamples;
 
@@ -199,7 +216,8 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 return false;
             }
             if (float.IsNaN(requiredDwellSeconds) ||
-                requiredDwellSeconds < 0f)
+                float.IsInfinity(requiredDwellSeconds) ||
+                requiredDwellSeconds <= 0f)
             {
                 LastRefusal = "invalid-dwell";
                 return false;
@@ -225,6 +243,8 @@ namespace Neuralife.VirtualHand.Rehabilitation
             _targetDeg = (float[])channelTargetDeg.Clone();
             ToleranceDeg = toleranceDeg;
             RequiredDwellSeconds = requiredDwellSeconds;
+            // r5 (review R4): bound the sampling cadence to this hold
+            RecomputeSampleCap();
 
             // r2 (review 2026-12-08-1115): a fresh trial starts from ZERO
             // observational state — the prior trial's last sample time,

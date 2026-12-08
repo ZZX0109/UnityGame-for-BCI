@@ -588,10 +588,13 @@ namespace Neuralife.VirtualHand.Rehabilitation
             // two authorized frames with a REAL gap beyond the cap: the
             // in-between finger state is unobserved, so the contiguous
             // dwell restarts (typed ToleranceExceeded-style interruption)
-            _hold.MaxSampleGapSeconds = 0.03f;
+            // r5: the cap now DERIVES from the dwell (20%, floored at
+            // 100 ms) — configure a 0.5 s hold so the cap is 0.1 s
             var target = MeasureTargetDeg(HandSide.Right, 3, 0.5f);
             Assert.IsTrue(_hold.ConfigureTarget(HandSide.Right, "index",
-                target, 8f, 0.02f));
+                target, 8f, 0.5f));
+            Assert.AreEqual(0.1f, _hold.MaxSampleGapSeconds, 1e-5,
+                "the cap is max(0.1, 20% of the required dwell)");
             Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 3, 0.5f));
             Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 4, 0.5f));
             Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 5, 0.5f));
@@ -621,10 +624,12 @@ namespace Neuralife.VirtualHand.Rehabilitation
             // dwell clock is the lab's OWN receipt clock, so the spoofed
             // producer-clock gap mints NO dwell and the hold cannot be
             // met instantly
-            _hold.MaxSampleGapSeconds = 3f; // spoofed gap 2.5s fits under
+            // r5: the derived cap is 0.1 s — the +2.5 s spoofed frame
+            // clock is now far beyond it and the skew gate refuses
             var target = MeasureTargetDeg(HandSide.Right, 3, 0.5f);
             Assert.IsTrue(_hold.ConfigureTarget(HandSide.Right, "index",
                 target, 8f, 0.5f));
+            Assert.AreEqual(0.1f, _hold.MaxSampleGapSeconds, 1e-5);
             Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 3, 0.5f));
             Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 4, 0.5f));
             Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 5, 0.5f));
@@ -647,9 +652,9 @@ namespace Neuralife.VirtualHand.Rehabilitation
             Assert.IsTrue(_host.TrySubmitAuthorizedInput(_grant, in frame2,
                 out var d2) && d2.Accepted,
                 "frame 2 admits (the spoofed gap is under the cap)");
-            Assert.IsTrue(_hold.ObserveActual(200.01),
-                "the observation itself is legal (epoch advanced, skew " +
-                "within cap)");
+            Assert.IsFalse(_hold.ObserveActual(200.01),
+                "r5: the spoofed frame clock is beyond the derived cap " +
+                "— typed refusal, fail closed");
 
             var report = _hold.EvaluateHold();
             Assert.That(report.ValidDwellSeconds, Is.LessThan(0.5f),
@@ -657,6 +662,79 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 "receipt clock saw two back-to-back samples");
             Assert.IsFalse(report.Achieved,
                 "the hold cannot be met by a spoofed frame-clock gap");
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator TwoEndpointOneSecondGap_CannotScore()
+        {
+            // r5 (review R4): TWO in-tolerance endpoint samples ~1 s
+            // apart with NO observations in between must NOT pass a
+            // 0.5 s hold — the derived cap (0.1 s) refuses the second
+            // endpoint outright and the dwell stays zero
+            var target = MeasureTargetDeg(HandSide.Right, 3, 0.5f);
+            Assert.IsTrue(_hold.ConfigureTarget(HandSide.Right, "index",
+                target, 8f, 0.5f), "configure: " + _hold.LastRefusal);
+            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 3, 0.5f));
+            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 4, 0.5f));
+            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 5, 0.5f));
+
+            // endpoint 1: in tolerance at t0
+            Assert.IsTrue(Observe(100.0), "endpoint 1 observes");
+            var report1 = _hold.EvaluateHold();
+            Assert.AreEqual(0f, report1.ValidDwellSeconds, 1e-6,
+                "the window opens at the first endpoint with no dwell");
+
+            // ~1 s of REAL unobserved time, then endpoint 2: also in
+            // tolerance, but the 1 s receipt gap is far beyond the
+            // 0.1 s derived cap — fail closed
+            yield return new WaitForSecondsRealtime(1f);
+            Assert.IsTrue(Admit(), "endpoint 2 frame admits");
+            Assert.IsFalse(_hold.ObserveActual(100.02),
+                "endpoint 2 beyond the cap refuses: " +
+                _hold.LastRefusal);
+            StringAssert.Contains("exceeds cap", _hold.LastRefusal);
+
+            var report = _hold.EvaluateHold();
+            Assert.AreEqual(0f, report.ValidDwellSeconds, 1e-6,
+                "two endpoints alone cannot mint the 1 s interval");
+            Assert.IsFalse(report.Achieved,
+                "a 1 s unobserved interval is not a continuous hold");
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator MultiFrameCadence_ActualDurationPositive()
+        {
+            // r5 (review R4): a cadence WITHIN the derived cap accrues
+            // REAL receipt-clock dwell and completes the hold — the
+            // positive counterpart of the endpoint negative
+            var target = MeasureTargetDeg(HandSide.Right, 3, 0.5f);
+            Assert.IsTrue(_hold.ConfigureTarget(HandSide.Right, "index",
+                target, 8f, 0.3f), "configure: " + _hold.LastRefusal);
+            Assert.AreEqual(0.1f, _hold.MaxSampleGapSeconds, 1e-5,
+                "the cap derives from the 0.3 s dwell");
+            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 3, 0.5f));
+            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 4, 0.5f));
+            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 5, 0.5f));
+
+            // hold at target sampled every ~0.05 s (inside the 0.1 s
+            // cap): ~7 frames × 0.05 s ≈ 0.3 s of REAL elapsed hold
+            Assert.IsTrue(Observe(300.0), "frame 0 observes");
+            for (int i = 0; i < 7; i++)
+            {
+                yield return new WaitForSecondsRealtime(0.05f);
+                Assert.IsTrue(Observe(300.01 + i * 0.01),
+                    "frame " + (i + 1) + " observes: " +
+                    _hold.LastRefusal);
+            }
+            var report = _hold.EvaluateHold();
+            Assert.Greater(report.ValidDwellSeconds, 0.25f,
+                "the dwell is the REAL elapsed sampled duration");
+            Assert.That(report.ValidDwellSeconds, Is.LessThan(0.5f),
+                "and it never exceeds the actually observed span");
+            Assert.IsTrue(report.Achieved,
+                "the hold completes on multi-frame cadence evidence");
             yield return null;
         }
 
