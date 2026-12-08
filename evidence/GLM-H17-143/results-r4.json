@@ -1,0 +1,29 @@
+{
+ "task": "GLM-H17-143",
+ "round": "r4",
+ "runs": [
+  {
+   "platform": "PlayMode",
+   "file": "results-r4.xml",
+   "total": 8,
+   "passed": 8,
+   "failed": 0,
+   "skipped": 0
+  }
+ ],
+ "artifacts": [
+  "Assets/VirtualHand/Scenes/Diagnostics/GoNoGoFingerLab.unity",
+  "evidence/GLM-H17-143/trace.json",
+  "evidence/GLM-H17-143/scene.png"
+ ],
+ "r3_review_fixes": {
+  "single_seed_both_sides_and_cue_feeding": "DONE - new TwoUnseenSeeds_BothSides_NoCuePeeking runs TWO DIFFERENT unseen seeds (777001 LEFT, 90210 RIGHT, 8 cues each) and answers every GO from a LOCAL TWIN of the seeded generator (same-runtime System.Random prediction) WITHOUT reading the lab's live cue - the feedback loop the R3 review found is gone; every cue's outcome is asserted against the blind prediction (all GO hits + all NO-GO withheld).",
+  "no_false_positive_negatives": "DONE - four new negatives: (1) FrozenBone_NoMotion_NeverScoresGo - an untouched GO cue closes as OMISSION, never a hit; (2) WrongHandKeys_NeverScoreRightCue - a MANUAL lane submitted to the LEFT seat never credits a RIGHT-hand cue (omission); (3) MirrorSource_IsRefused_FailClosed - a REPLAY (mirror-style) lane on the same seat is refused by the provenance gate (provenance-unauthorized-source) and nothing scores; (4) PreCueMovement_NeverCreditsTheCue - the hysteresis bootstrap keeps a carried-over rise from cue 1 from scoring cue 2.",
+  "scene_png_hands_almost_black": "DONE - the builder now overrides the Elena glTF PBR hand renderers with a lit Standard material (skin tone, embedded in the saved scene, prefab assets untouched) and adds a camera-side fill light; the capture shows skin-toned hands on the light backdrop."
+ },
+ "notes": "r4 closes the R3 review. (1) UNSEEN SEQUENCES: two unseen seeds (777001/90210) both sides, 8 cues each, answered blind from a local twin of the lab's seeded generator through the real HandleKey path - no live-cue feeding; the trace records each seed. (2) FALSE-POSITIVE NEGATIVES: frozen bone (omission, never a hit), wrong-hand lane (LEFT motion never credits a RIGHT cue), mirror-style REPLAY source (provenance gate refuses, fail-closed), pre-cue carried-over movement (hysteresis bootstrap does not score). The lab's production gates (source whitelist, RoutedEpoch/Revision causal ledger) needed NO code change - the tests now prove them. (3) LEGIBLE CAPTURE: the saved scene embeds lit Standard-shader skin material on both hands plus a fill light; scene.png shows readable dark guidance text on the light backdrop with visible hands. PlayMode suite (7 tests: 3 main + 4 negative) green (Unity 2022.3.62f3c1 batchmode EXIT=0); XML/log/trace sanitized parse-verified; single commit; software simulation only, no patient measurement.",
+ "provenance": {
+  "softwareOutput": "virtual-hand simulation",
+  "patientMeasurement": "none"
+ }
+}

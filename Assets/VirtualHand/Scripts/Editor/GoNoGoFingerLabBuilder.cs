@@ -74,6 +74,27 @@ namespace Neuralife.VirtualHand.Rehabilitation
             light.intensity = 1.2f;
             lightGo.transform.rotation = Quaternion.Euler(50f, -30f, 0f);
 
+            // r4 (review R3): the hands rendered almost black in the
+            // capture — the Elena glTF PBR shader needs environment
+            // light batchmode lacks. Override the hand renderers with
+            // a plain lit Standard material (embedded in the saved
+            // scene; the prefab and its .mat assets stay untouched)
+            // and add a camera-side fill light.
+            var skin = new Material(Shader.Find("Standard"));
+            skin.color = new Color(0.86f, 0.70f, 0.58f);
+            skin.SetFloat("_Metallic", 0f);
+            skin.SetFloat("_Glossiness", 0.35f);
+            foreach (var r in left.GetComponentsInChildren<Renderer>(true))
+                r.sharedMaterial = skin;
+            foreach (var r in right.GetComponentsInChildren<Renderer>(true))
+                r.sharedMaterial = skin;
+            var fillGo = new GameObject("FillLight");
+            fillGo.transform.SetParent(root.transform, false);
+            var fill = fillGo.AddComponent<Light>();
+            fill.type = LightType.Directional;
+            fill.intensity = 0.7f;
+            fillGo.transform.rotation = Quaternion.Euler(40f, 180f, 0f);
+
             var camGo = new GameObject("FramingCamera");
             var cam = camGo.AddComponent<Camera>();
             cam.tag = "MainCamera";

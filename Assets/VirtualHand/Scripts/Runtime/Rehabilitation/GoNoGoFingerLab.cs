@@ -409,7 +409,14 @@ namespace Neuralife.VirtualHand.Rehabilitation
 
             if (!runtimeSampling) return;
             RefreshGuidanceScreen();
-            var now = Time.realtimeSinceStartupAsDouble;
+            // r4 (review R3): the auto-close clock MUST be the same
+            // monotonic domain as PresentCue's _liveCueTime stamp
+            // (Now(), the Stopwatch domain) — mixing it with
+            // Time.realtimeSinceStartupAsDouble made the elapsed
+            // window cross-domain (a negative elapsed never auto-
+            // closes a frozen-hand cue, and a positive drift
+            // auto-closes cues early)
+            var now = Now();
             // the live cue window auto-closes: a cue that times out
             // scores as a MISS at its deadline and the NEXT cue
             // presents automatically - the exercise runs unattended
