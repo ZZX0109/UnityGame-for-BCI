@@ -100,13 +100,6 @@ namespace Neuralife.VirtualHand.Tests
             return root;
         }
 
-        static Transform FindTransform(GameObject root, string name)
-        {
-            foreach (Transform candidate in root.GetComponentsInChildren<Transform>(true))
-                if (candidate.name == name) return candidate;
-            return null;
-        }
-
         FingertipIkPoseProvider StraightProvider(out GameObject rig)
         {
             rig = StraightRig();
@@ -158,7 +151,7 @@ namespace Neuralife.VirtualHand.Tests
         }
 
         [Test]
-        public void Provider_UsesThumbBasePivotForOppositionChannel()
+        public void Provider_RebuildsThumbOppositionFromCurrentIndexPose()
         {
             var rig = ThumbOppositionRig();
             try
@@ -172,23 +165,34 @@ namespace Neuralife.VirtualHand.Tests
                 Vector3 pivot = rig.transform.InverseTransformPoint(
                     rig.transform.Find("thumb_base.R_03").position);
                 Vector3 thumbVector = provider.TipBindPosition(0) - pivot;
-                Vector3 indexTip = rig.transform.InverseTransformPoint(
-                    FindTransform(rig, "index_03.R_end").position);
+                Vector3 indexMcp = rig.transform.InverseTransformPoint(
+                    rig.transform.Find("index_01.R").position);
+                Vector3 indexTipBind = provider.TipBindPosition(1);
+                // This fixture's native index spread axis is -Y. Build the
+                // target from the current 10-degree spread pose, not bind pose.
+                Vector3 indexTip = indexMcp + Quaternion.AngleAxis(
+                    10f, Vector3.down) * (indexTipBind - indexMcp);
                 Quaternion align = Quaternion.FromToRotation(
                     thumbVector, indexTip - pivot);
                 align.ToAngleAxis(out float alignDeg, out Vector3 axis);
                 Vector3 target = pivot + Quaternion.AngleAxis(
                     alignDeg * 0.5f, axis) * thumbVector;
+                var currentControls = new float[20];
+                for (int c = 3; c < currentControls.Length; c += 4)
+                    currentControls[c] = 0.5f;
+                currentControls[7] = 1f; // index spread is already active
 
                 var result = provider.SolveTargets(new[]
                 {
                     new FingertipIkTarget { Digit = 0, Position = target },
-                }, null);
+                }, currentControls);
 
                 Assert.That(result.Tips[0].Reached, Is.True,
                     "a target along the native thumb alignment arc should be reachable");
                 Assert.That(result.Controls[3], Is.EqualTo(0.75f).Within(0.02f),
                     "half opposition angle maps to a centered control value of 0.75");
+                Assert.That(result.Controls[7], Is.EqualTo(1f).Within(1e-6f),
+                    "untargeted current index spread is preserved");
             }
             finally { UnityEngine.Object.DestroyImmediate(rig); }
         }

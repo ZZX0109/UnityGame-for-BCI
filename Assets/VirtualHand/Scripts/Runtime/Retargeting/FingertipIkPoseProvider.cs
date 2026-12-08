@@ -127,6 +127,8 @@ namespace Neuralife.VirtualHand.H05
         readonly Vector3[] _spreadAxisRoot;   // palm-normal axes in the frozen rig-root frame
         readonly Vector3 _thumbBasePivotRoot;
         readonly Vector3 _thumbOppositionAxisRoot;
+        readonly float _thumbOppositionLimitRad;
+        readonly float _thumbOppositionStrength;
 
         readonly float[] _chainReachM;       // sum of |offsets|, per chain
         readonly int _dofCount;
@@ -137,10 +139,20 @@ namespace Neuralife.VirtualHand.H05
         readonly string _side;
         readonly float[] _defaultControls20;
 
+        struct ThumbOppositionModel
+        {
+            public Vector3 AxisRoot;
+            public float ParameterCenterRad;
+            // Converts the opposition parameter's ROM offset to the current
+            // alignment angle. Rebuilt from the baseline each SolveTargets.
+            public float AngleScale;
+        }
+
         FingertipIkPoseProvider(
             Vector3[][] chainLocalPos, int[] tipIndex, float[] chainReachM,
             Vector3[] spreadAxisRoot,
             Vector3 thumbBasePivotRoot, Vector3 thumbOppositionAxisRoot,
+            float thumbOppositionLimitRad, float thumbOppositionStrength,
             int[] dofDigit, int[] dofChainIndex, int[] dofAxis,
             FingertipIkRom rom, string side, float[] defaultControls20,
             float toleranceM, int maxIterations, float damping, float reachMarginM)
@@ -151,6 +163,8 @@ namespace Neuralife.VirtualHand.H05
             _spreadAxisRoot = spreadAxisRoot;
             _thumbBasePivotRoot = thumbBasePivotRoot;
             _thumbOppositionAxisRoot = thumbOppositionAxisRoot;
+            _thumbOppositionLimitRad = thumbOppositionLimitRad;
+            _thumbOppositionStrength = thumbOppositionStrength;
             _dofDigit = dofDigit;
             _dofChainIndex = dofChainIndex;
             _dofAxis = dofAxis;
@@ -391,15 +405,24 @@ namespace Neuralife.VirtualHand.H05
                     rom.MaxRad[i] = defaultMaxRad[i];
                 }
             }
-            if (rom.MinRad.Length < dofDigit.Count || rom.MaxRad.Length < dofDigit.Count)
+            if (rom.MinRad == null || rom.MaxRad == null ||
+                rom.MinRad.Length < dofDigit.Count || rom.MaxRad.Length < dofDigit.Count)
                 throw new ArgumentException(
                     $"the ROM table must declare at least {dofDigit.Count} DOFs "
-                    + $"(got min={rom.MinRad.Length}, max={rom.MaxRad.Length})",
+                    + $"(got min={rom.MinRad?.Length ?? 0}, max={rom.MaxRad?.Length ?? 0})",
                     nameof(rom));
+            for (int i = 0; i < dofDigit.Count; i++)
+                if (float.IsNaN(rom.MinRad[i]) || float.IsInfinity(rom.MinRad[i]) ||
+                    float.IsNaN(rom.MaxRad[i]) || float.IsInfinity(rom.MaxRad[i]) ||
+                    rom.MaxRad[i] < rom.MinRad[i])
+                    throw new ArgumentException(
+                        $"ROM DOF {i} must have finite min/max with max >= min",
+                        nameof(rom));
 
             var provider = new FingertipIkPoseProvider(
                 chainLocalPos, tipIndex, chainReachM, spreadAxisRoot,
                 thumbBasePivotRoot, thumbOppositionAxisRoot,
+                thumbOppositionLimitRad, Mathf.Clamp01(thumbOppositionStrength),
                 dofDigit.ToArray(), dofChainIndex.ToArray(), dofAxis.ToArray(),
                 rom, side, BuildDefaultControls(profile.openControls),
                 toleranceM, maxIterations, damping, reachMarginM);
@@ -522,16 +545,17 @@ namespace Neuralife.VirtualHand.H05
         /// cached bind offset rotated by the accumulated chain rotation,
         /// never scaled. The chain root is the origin.
         /// </summary>
-        void ForwardKinematics(float[] prm, Vector3[][] outPositions)
+        void ForwardKinematics(
+            float[] prm, Vector3[][] outPositions, ThumbOppositionModel opposition)
         {
             for (int digit = 0; digit < 5; digit++)
             {
                 Vector3[] pos = outPositions[digit];
                 Quaternion acc = Quaternion.identity;
-                if (digit == 0 && _thumbOppositionAxisRoot.sqrMagnitude > 1e-8f)
+                if (digit == 0 && opposition.AxisRoot.sqrMagnitude > 1e-8f)
                 {
                     acc = Quaternion.AngleAxis(
-                        ThumbOppositionDeg(prm), _thumbOppositionAxisRoot);
+                        ThumbOppositionDeg(prm, opposition), opposition.AxisRoot);
                     pos[0] = _thumbBasePivotRoot +
                         acc * (_chainLocalPos[digit][0] - _thumbBasePivotRoot);
                 }
@@ -571,12 +595,66 @@ namespace Neuralife.VirtualHand.H05
             return 0f;
         }
 
-        float ThumbOppositionDeg(float[] prm)
+        float ThumbOppositionDeg(float[] prm, ThumbOppositionModel opposition)
         {
             for (int i = 0; i < _dofCount; i++)
                 if (_dofDigit[i] == 0 && _dofAxis[i] == 3)
-                    return prm[i] * Mathf.Rad2Deg;
+                    return (prm[i] - opposition.ParameterCenterRad) *
+                        opposition.AngleScale * Mathf.Rad2Deg;
             return 0f;
+        }
+
+        ThumbOppositionModel BuildThumbOppositionModel(
+            float[] baselinePrm, Vector3[][] scratchPositions)
+        {
+            var model = new ThumbOppositionModel
+            {
+                AxisRoot = _thumbOppositionAxisRoot,
+                AngleScale = 1f,
+            };
+            int oppositionDof = FindDofIndex(0, 0, 3);
+            if (oppositionDof < 0 || _thumbOppositionLimitRad <= 1e-6f ||
+                _thumbOppositionStrength <= 1e-6f)
+                return model;
+            float minRad = _minRad[oppositionDof];
+            float maxRad = _maxRad[oppositionDof];
+            float parameterHalfRangeRad = (maxRad - minRad) * 0.5f;
+            model.ParameterCenterRad = (minRad + maxRad) * 0.5f;
+            if (parameterHalfRangeRad <= 1e-8f)
+            {
+                model.AngleScale = 0f;
+                return model;
+            }
+
+            // HandRigDriver resets the thumb base to the flexed, unopposed
+            // pose before it measures the current index endpoint. Use that
+            // same baseline: all 20 input channels are seeded before this FK.
+            var unopposed = (float[])baselinePrm.Clone();
+            unopposed[oppositionDof] = model.ParameterCenterRad;
+            ForwardKinematics(unopposed, scratchPositions, model);
+            Vector3 thumbVector =
+                scratchPositions[0][_tipIndex[0]] - _thumbBasePivotRoot;
+            Vector3 indexVector =
+                scratchPositions[1][_tipIndex[1]] - _thumbBasePivotRoot;
+            if (thumbVector.sqrMagnitude < 1e-8f || indexVector.sqrMagnitude < 1e-8f)
+            {
+                model.AngleScale = 0f;
+                return model;
+            }
+
+            Quaternion align = Quaternion.FromToRotation(thumbVector, indexVector);
+            align.ToAngleAxis(out float angleDeg, out Vector3 axisRoot);
+            if (axisRoot.sqrMagnitude < 1e-8f || angleDeg < 1e-3f ||
+                float.IsNaN(angleDeg) || float.IsInfinity(angleDeg))
+            {
+                model.AngleScale = 0f;
+                return model;
+            }
+
+            model.AxisRoot = axisRoot.normalized;
+            float currentLimitRad = angleDeg * Mathf.Deg2Rad * _thumbOppositionStrength;
+            model.AngleScale = currentLimitRad / parameterHalfRangeRad;
+            return model;
         }
 
         void Project(float[] prm)
@@ -629,7 +707,17 @@ namespace Neuralife.VirtualHand.H05
                             "currentControls20 values must all be finite", nameof(currentControls20));
             }
 
-            var prm = new float[_dofCount]; // rest start, deterministic
+            var prm = new float[_dofCount];
+            float[] seedControls = currentControls20 ?? _defaultControls20;
+            for (int dof = 0; dof < _dofCount; dof++)
+            {
+                // Seed every modeled DOF so coupled thumb opposition sees the
+                // current index endpoint. Only target-owned DOFs are allowed
+                // to change during DLS and to overwrite the output channels.
+                float span = _maxRad[dof] - _minRad[dof];
+                prm[dof] = _minRad[dof] +
+                    Mathf.Clamp01(seedControls[ChannelOf(dof)]) * span;
+            }
             Project(prm);
 
             // hour17 r2: seed the solve from the CURRENT pose when given,
@@ -640,25 +728,13 @@ namespace Neuralife.VirtualHand.H05
                 for (int c = 0; c < _dofCount; c++)
                     if (_dofDigit[c] == t.Digit)
                         solvedChannels.Add(c);
-            if (currentControls20 != null)
-            {
-                for (int dof = 0; dof < _dofCount; dof++)
-                {
-                    if (!solvedChannels.Contains(dof)) continue;
-                    // current channels are 0..1 normalised; the DOF table
-                    // is radians - de-normalise into the ROM window.
-                    float span = _maxRad[dof] - _minRad[dof];
-                    prm[dof] = _minRad[dof] +
-                        Mathf.Clamp01(currentControls20[ChannelOf(dof)]) * span;
-                }
-                Project(prm);
-            }
-
             var positions = AllocPositions();
+            ThumbOppositionModel opposition =
+                BuildThumbOppositionModel(prm, positions);
             var result = new FingertipIkResult();
             var tips = new FingertipIkTipResult[targets.Count];
 
-            ForwardKinematics(prm, positions);
+            ForwardKinematics(prm, positions, opposition);
             float bestResidual = MaxResidual(positions, targets);
             float[] best = (float[])prm.Clone();
 
@@ -702,7 +778,7 @@ namespace Neuralife.VirtualHand.H05
 
                 foreach (var start in starts)
                 {
-                    var outcome = RunDls(start, targets);
+                    var outcome = RunDls(start, targets, opposition);
                     if (outcome.residual <= _toleranceM)
                     {
                         best = outcome.prm;
@@ -720,7 +796,7 @@ namespace Neuralife.VirtualHand.H05
             }
 
             // ---- final measurement on the BEST pose ----------------------
-            ForwardKinematics(best, positions);
+            ForwardKinematics(best, positions, opposition);
 
             for (int i = 0; i < targets.Count; i++)
             {
@@ -762,9 +838,8 @@ namespace Neuralife.VirtualHand.H05
             // copied through - the v3 contract requires every output
             // control inside the ROM, and a value like 2.0 would break
             // the downstream composer.
-            float[] baselineControls = currentControls20 ?? _defaultControls20;
             for (int i = 0; i < 20; i++)
-                result._controls[i] = Mathf.Clamp01(baselineControls[i]);
+                result._controls[i] = Mathf.Clamp01(seedControls[i]);
             for (int c = 0; c < _dofCount; c++)
                 if (solvedChannels.Contains(c))
                     MapDofToControls(result._controls, c, best[c]);
@@ -803,12 +878,13 @@ namespace Neuralife.VirtualHand.H05
         /// improving steps advance the iterate; a spent model bumps the
         /// Levenberg-Marquardt damping and retries the same pose.</summary>
         (float[] prm, float residual, int iterations) RunDls(
-            float[] start, IList<FingertipIkTarget> targets)
+            float[] start, IList<FingertipIkTarget> targets,
+            ThumbOppositionModel opposition)
         {
             var prm = (float[])start.Clone();
             Project(prm);
             var positions = AllocPositions();
-            ForwardKinematics(prm, positions);
+            ForwardKinematics(prm, positions, opposition);
             float bestResidual = MaxResidual(positions, targets);
             float[] best = (float[])prm.Clone();
             float damping = _damping;
@@ -817,8 +893,8 @@ namespace Neuralife.VirtualHand.H05
             for (int iter = 0; iter < _maxIterations; iter++)
             {
                 iterations = iter + 1;
-                ForwardKinematics(prm, positions);
-                float[][] columns = BuildJacobian(positions, targets);
+                ForwardKinematics(prm, positions, opposition);
+                float[][] columns = BuildJacobian(positions, targets, opposition);
 
                 int m = targets.Count * 3;
                 var residual = new float[m];
@@ -854,7 +930,7 @@ namespace Neuralife.VirtualHand.H05
                 }
                 Project(candidate);
 
-                ForwardKinematics(candidate, positions);
+                ForwardKinematics(candidate, positions, opposition);
                 float trial = MaxResidual(positions, targets);
                 if (trial >= bestResidual)
                 {
@@ -912,7 +988,9 @@ namespace Neuralife.VirtualHand.H05
             return -1;
         }
 
-        float[][] BuildJacobian(Vector3[][] positions, IList<FingertipIkTarget> targets)
+        float[][] BuildJacobian(
+            Vector3[][] positions, IList<FingertipIkTarget> targets,
+            ThumbOppositionModel opposition)
         {
             int m = targets.Count * 3;
             var columns = new float[_dofCount][];
@@ -927,8 +1005,9 @@ namespace Neuralife.VirtualHand.H05
                     ? _thumbBasePivotRoot : positions[digit][chainIndex - 1];
                 Vector3 r = tip - pivot;
                 Vector3 axis = _dofAxis[c] == 2 ? _spreadAxisRoot[digit] :
-                    _dofAxis[c] == 3 ? _thumbOppositionAxisRoot : Vector3.forward;
+                    _dofAxis[c] == 3 ? opposition.AxisRoot : Vector3.forward;
                 Vector3 j = Vector3.Cross(axis, r);
+                if (_dofAxis[c] == 3) j *= opposition.AngleScale;
                 for (int t = 0; t < targets.Count; t++)
                 {
                     if (targets[t].Digit != digit) continue;
