@@ -1,0 +1,76 @@
+{
+  "task": "GLM-H13-101",
+  "round": "r3",
+  "source": "results-r3.xml (actual Unity NUnit XML output, parser-verified)",
+  "platform": "PlayMode",
+  "filter": "Neuralife.VirtualHand.Tests.SpatialKeyboardCalibrationLabTests",
+  "total": 12,
+  "passed": 12,
+  "failed": 0,
+  "inconclusive": 0,
+  "skipped": 0,
+  "duration_seconds": 1.6716239,
+  "test_cases": [
+    {
+      "name": "ExportCalibration_ValidJson",
+      "result": "Passed",
+      "duration": 0.264808
+    },
+    {
+      "name": "InvalidProfiles_TypedRefusals_NoCalibrationChange",
+      "result": "Passed",
+      "duration": 0.121593
+    },
+    {
+      "name": "Mapping_KnownAnswers_AndRefusals",
+      "result": "Passed",
+      "duration": 0.119197
+    },
+    {
+      "name": "NonfiniteInputs_TypedRefusals_NoProfileChange",
+      "result": "Passed",
+      "duration": 0.120944
+    },
+    {
+      "name": "OperatorKeyboard_EndToEnd_CommitsText",
+      "result": "Passed",
+      "duration": 0.125175
+    },
+    {
+      "name": "OperatorRuntimeControls_MoveTiltSize",
+      "result": "Passed",
+      "duration": 0.118926
+    },
+    {
+      "name": "PersonalScale_ScalesWorldFrameGeometry",
+      "result": "Passed",
+      "duration": 0.12108
+    },
+    {
+      "name": "PoseAndScaleChange_MidEpisode_CancelsAndReopens",
+      "result": "Passed",
+      "duration": 0.124291
+    },
+    {
+      "name": "Reset_MidEpisode_CancelsHeldEpisode_NoGhostKey",
+      "result": "Passed",
+      "duration": 0.123982
+    },
+    {
+      "name": "Reset_MidEpisodeSwitch_TypedRefusal",
+      "result": "Passed",
+      "duration": 0.13114
+    },
+    {
+      "name": "SameKey_TwoPoses_Scales_YieldSameText_NoDuplicates",
+      "result": "Passed",
+      "duration": 0.117931
+    },
+    {
+      "name": "StatusCapture_Legible",
+      "result": "Passed",
+      "duration": 0.164221
+    }
+  ],
+  "notes": "r3 (review v9): (1) ALL mid-episode profile changes (SetBoardPose, SetPersonalScale, ResetCalibration) publish a declared epoch switch first (CancelLiveEpisodesViaEpochSwitch, calibration-change-N on both sides); (2) the reset test now PROVES the cancel by re-open \u2014 a still-pressed tip commits a fresh episode (kk), so zero old-episode commit is real, and PoseAndScaleChange extends the same proof to both setters; (3) the personal factor now lives IN the calibrated board transform (localScale=s) so committed frame geometry and the visible board are personally sized while the accepted ingress InverseTransformPoint divides it back out exactly (the frozen seam still classifies canonical metres; the lossyScale-refusing world-space overload is never on the commit path); (4) operator runtime controls: IJKL/UO move, arrows tilt, -/+ resize (clamped to the supported interval) with a live status display. EXIT=0, 12/12 passed."
+}

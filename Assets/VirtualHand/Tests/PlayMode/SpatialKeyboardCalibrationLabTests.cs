@@ -112,6 +112,11 @@ namespace Neuralife.VirtualHand.Tests
                 out var candidate3), Is.True);
             Assert.That(candidate3.Key, Is.EqualTo('K'));
             Assert.That(candidate3.Column, Is.EqualTo(candidate.Column));
+            // r3 (review v9): the personal factor lives IN the calibrated
+            // transform — the visible, committed geometry is personal-sized
+            Assert.That(_lab.calibratedBoard.localScale.x,
+                Is.EqualTo(2f).Within(1e-5),
+                "the calibrated board carries the personal size");
 
             // off-board probe: typed refusal, no candidate
             Assert.That(_lab.TryClassifyWorldProbe(
@@ -361,9 +366,13 @@ namespace Neuralife.VirtualHand.Tests
         [UnityTest]
         public IEnumerator Reset_MidEpisode_CancelsHeldEpisode_NoGhostKey()
         {
-            // open an episode (Down), then reset the calibration
-            // mid-hold: the epoch-switch cancel must swallow the held
-            // key — the later Up commits nothing
+            // r3 (review v9): the cancel must be PROVEN, not assumed.
+            // Letters commit at Down, so a post-switch Up committing
+            // nothing proves nothing — an Up NEVER commits. The proof is
+            // the RE-OPEN: with the tip still below the plane across the
+            // switch, a cancelled episode lets the ingress open a FRESH
+            // one (second commit), while a surviving episode would
+            // suppress that Down and keep the text at one "k".
             Assert.That(_lab.SetBoardPose(Vector3.zero,
                 Quaternion.identity), Is.True);
             Assert.That(_lab.SetPersonalScale(1.0), Is.True);
@@ -376,17 +385,138 @@ namespace Neuralife.VirtualHand.Tests
             Assert.That(_lab.ResetCalibration(), Is.True,
                 "the mid-episode reset runs");
             yield return null;
+            // the tip NEVER lifts: a fresh Down of the same key — only
+            // possible if the old episode was really cancelled
+            Assert.That(_lab.SubmitCalibratedManualFrame(
+                SeatedHandSide.Right, FingertipIdentity.Kind.Index,
+                SpatialKeyboardCalibrationLab.CanonicalKeyCentre('K') + new Vector3(0f, -0.006f, 0f),
+                now + 1.0), Is.True,
+                "the still-pressed Down is accepted");
+            Assert.That(_bridge.Text, Is.EqualTo("kk"),
+                "the re-open commit PROVES the held episode was really " +
+                "cancelled by the epoch switch");
+            // and the OLD episode's Up commits nothing extra (no ghost)
             Assert.That(_lab.SubmitCalibratedManualFrame(
                 SeatedHandSide.Right, FingertipIdentity.Kind.Index,
                 SpatialKeyboardCalibrationLab.CanonicalKeyCentre('K') + new Vector3(0f, 0.02f, 0f),
-                now + 1.0), Is.True, "the post-reset Up is accepted");
-            // the Down already committed exactly one "k" on the accepted
-            // ledger; the epoch-cancel at reset means the post-reset Up
-            // can NEVER commit a second copy (no ghost key)
-            Assert.That(_bridge.Text, Is.EqualTo("k"),
-                "exactly one commit across the calibration switch — " +
-                "the epoch-cancel swallowed the held episode so the Up " +
-                "cannot duplicate it");
+                now + 2.0), Is.True, "the old episode's Up is accepted");
+            Assert.That(_bridge.Text, Is.EqualTo("kk"),
+                "zero old-episode commit after the switch");
+        }
+
+        [UnityTest]
+        public IEnumerator PoseAndScaleChange_MidEpisode_CancelsAndReopens()
+        {
+            // r3 (review v9): SetBoardPose and SetPersonalScale are ALSO
+            // declared epoch switches mid-hold — same re-open proof
+            Assert.That(_lab.SetBoardPose(Vector3.zero,
+                Quaternion.identity), Is.True);
+            double now = 2000.0;
+            Assert.That(_lab.SubmitCalibratedManualFrame(
+                SeatedHandSide.Right, FingertipIdentity.Kind.Index,
+                SpatialKeyboardCalibrationLab.CanonicalKeyCentre('K') + new Vector3(0f, -0.006f, 0f),
+                now), Is.True, "the first Down is accepted");
+            yield return null;
+
+            // a POSE change mid-hold cancels: the still-pressed tip
+            // re-opens a fresh episode under the new pose
+            Assert.That(_lab.SetBoardPose(
+                new Vector3(0.3f, 0.1f, -0.2f),
+                Quaternion.Euler(10f, 25f, 0f)), Is.True,
+                "the mid-hold pose change publishes");
+            yield return null;
+            Assert.That(_lab.SubmitCalibratedManualFrame(
+                SeatedHandSide.Right, FingertipIdentity.Kind.Index,
+                SpatialKeyboardCalibrationLab.CanonicalKeyCentre('K') + new Vector3(0f, -0.006f, 0f),
+                now + 1.0), Is.True, "the re-pressed Down is accepted");
+            Assert.That(_bridge.Text, Is.EqualTo("kk"),
+                "the pose change really cancelled the held episode");
+
+            // a SCALE change mid-hold cancels the same way
+            Assert.That(_lab.SetPersonalScale(1.5), Is.True,
+                "the mid-hold scale change publishes");
+            yield return null;
+            Assert.That(_lab.SubmitCalibratedManualFrame(
+                SeatedHandSide.Right, FingertipIdentity.Kind.Index,
+                SpatialKeyboardCalibrationLab.CanonicalKeyCentre('K') + new Vector3(0f, -0.006f, 0f),
+                now + 2.0), Is.True, "the scale-re-open Down is accepted");
+            Assert.That(_bridge.Text, Is.EqualTo("kkk"),
+                "the scale change really cancelled the held episode");
+
+            // the final Up adds nothing (zero old-episode leak)
+            Assert.That(_lab.SubmitCalibratedManualFrame(
+                SeatedHandSide.Right, FingertipIdentity.Kind.Index,
+                SpatialKeyboardCalibrationLab.CanonicalKeyCentre('K') + new Vector3(0f, 0.02f, 0f),
+                now + 3.0), Is.True, "the last Up is accepted");
+            Assert.That(_bridge.Text, Is.EqualTo("kkk"),
+                "zero old-episode commit after each switch");
+        }
+
+        [Test]
+        public void PersonalScale_ScalesWorldFrameGeometry()
+        {
+            // r3 (review v9): the personal factor is IN the committed
+            // frame geometry — the pressed tip lands at the scaled world
+            // point, and the accepted seam still classifies the SAME key
+            Assert.That(_lab.SetBoardPose(Vector3.zero,
+                Quaternion.identity), Is.True);
+            Assert.That(_lab.SetPersonalScale(1.5), Is.True);
+            var pressed = SpatialKeyboardCalibrationLab.CanonicalKeyCentre('Q')
+                          + new Vector3(0f, -0.006f, 0f);
+            Assert.That(_lab.SubmitCalibratedManualFrame(
+                SeatedHandSide.Right, FingertipIdentity.Kind.Index,
+                pressed, 3000.0), Is.True,
+                "the scaled Down is accepted (refusal: " +
+                _lab.LastRefusal + ")");
+            Assert.That(_lab.LastSubmittedTipWorld,
+                Is.EqualTo(pressed * 1.5f).Within(1e-5),
+                "the committed tip sits at the personally-sized world " +
+                "point (1.5x canonical)");
+            Assert.That(_bridge.Text, Is.EqualTo("q"),
+                "the key identity survives the scaled geometry");
+        }
+
+        [Test]
+        public void OperatorRuntimeControls_MoveTiltSize()
+        {
+            // r3 (review v9): the frozen acceptance wants runtime
+            // position, tilt and size control on the operator layer
+            Assert.That(_lab.SetBoardPose(Vector3.zero,
+                Quaternion.identity), Is.True);
+
+            Assert.That(_lab.ApplyOperatorNudge(KeyCode.L), Is.True,
+                "L moves the board right");
+            Assert.That(_lab.Profile.BoardOrigin.x,
+                Is.EqualTo(0.01f).Within(1e-4));
+            Assert.That(_lab.ApplyOperatorNudge(KeyCode.U), Is.True,
+                "U raises the board");
+            Assert.That(_lab.Profile.BoardOrigin.y,
+                Is.EqualTo(0.01f).Within(1e-4));
+
+            Assert.That(_lab.ApplyOperatorNudge(KeyCode.UpArrow), Is.True,
+                "the up arrow tilts the board");
+            Assert.That(_lab.Profile.BoardRotation.eulerAngles.x,
+                Is.EqualTo(358f).Within(0.1f),
+                "a 2-degree nose-down tilt");
+
+            Assert.That(_lab.ApplyOperatorNudge(KeyCode.Equals), Is.True,
+                "+ resizes up");
+            Assert.That(_lab.Profile.PersonalScale,
+                Is.EqualTo(1.05).Within(1e-9));
+            Assert.That(_lab.ApplyOperatorNudge(KeyCode.Minus), Is.True,
+                "- resizes down");
+            Assert.That(_lab.Profile.PersonalScale,
+                Is.EqualTo(1.0).Within(1e-9));
+
+            // holding + clamps at the supported ceiling, never beyond
+            for (int i = 0; i < 60; i++)
+                _lab.ApplyOperatorNudge(KeyCode.Equals);
+            Assert.That(_lab.Profile.PersonalScale,
+                Is.EqualTo(2.0).Within(1e-9),
+                "the supported interval clamps the runtime resize");
+
+            // side-select keys are not nudge keys: a no-op step
+            Assert.That(_lab.ApplyOperatorNudge(KeyCode.F), Is.False);
         }
 
         [UnityTest]

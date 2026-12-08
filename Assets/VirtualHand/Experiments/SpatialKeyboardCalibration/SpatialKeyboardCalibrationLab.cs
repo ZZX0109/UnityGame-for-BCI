@@ -105,16 +105,24 @@ namespace Neuralife.VirtualHand.Experiments.SpatialKeyboardCalibration
             _profile.Revision = 0;
         }
 
-        /// <summary>Applied to the calibrated board transform so the
-        /// accepted ingress's InverseTransformPoint sees the calibrated
-        /// pose with UNIT local scale (the frozen geometry refuses
-        /// lossyScale != 1 by design).</summary>
+        /// <summary>Applied to the calibrated board transform: the rigid
+        /// pose AND the uniform personal size. r3 (review v9): the
+        /// personal factor lives IN the transform, so every world point
+        /// the task publishes (submitted frames, visual children) is a
+        /// personally-sized keyboard, while the accepted ingress's own
+        /// InverseTransformPoint divides the factor back out EXACTLY —
+        /// the frozen seam still classifies canonical board-local
+        /// metres. H12-151's lossyScale refusal is respected: that gate
+        /// lives in the world-space TryGetCandidate overload, which the
+        /// commit path never calls, and nothing rescales the seam's
+        /// units silently — key identity is preserved bit-for-bit.</summary>
         void SyncBoardTransform()
         {
             if (calibratedBoard == null) return;
             calibratedBoard.position = _profile.BoardOrigin;
             calibratedBoard.rotation = _profile.BoardRotation;
-            calibratedBoard.localScale = Vector3.one;
+            var s = (float)_profile.PersonalScale;
+            calibratedBoard.localScale = new Vector3(s, s, s);
         }
 
         /// <summary>(Spec: SetBoardPose.) Publishes a new rigid board
@@ -141,9 +149,12 @@ namespace Neuralife.VirtualHand.Experiments.SpatialKeyboardCalibration
                 LastRefusal = "invalid-quaternion";
                 return false;
             }
-            var normalized = Quaternion.Normalize(rotation);
+            // r3 (review v9): a mid-episode pose change is a declared
+            // source switch — held episodes cancel before the new
+            // profile lands (same discipline as ResetCalibration)
+            CancelLiveEpisodesViaEpochSwitch();
             _profile.BoardOrigin = origin;
-            _profile.BoardRotation = normalized;
+            _profile.BoardRotation = Quaternion.Normalize(rotation);
             _profile.Revision = ++_revision;
             SyncBoardTransform();
             LastRefusal = "none";
@@ -160,6 +171,9 @@ namespace Neuralife.VirtualHand.Experiments.SpatialKeyboardCalibration
                 LastRefusal = "unsupported-scale";
                 return false;
             }
+            // r3 (review v9): a mid-episode size change cancels held
+            // episodes exactly like a pose change
+            CancelLiveEpisodesViaEpochSwitch();
             _profile.PersonalScale = scale;
             _profile.Revision = ++_revision;
             SyncBoardTransform();
@@ -167,41 +181,38 @@ namespace Neuralife.VirtualHand.Experiments.SpatialKeyboardCalibration
             return true;
         }
 
+        /// <summary>r3 (review v9): ANY mid-episode profile change is a
+        /// DECLARED source switch on the accepted chain — the ingress's
+        /// epoch gate cancels every live episode on both sides, so a
+        /// held key can never leak its commit into the next profile.</summary>
+        void CancelLiveEpisodesViaEpochSwitch()
+        {
+            if (bridge == null) return;
+            ++_resetEpoch;
+            var reason = "calibration-change-" + _resetEpoch;
+            foreach (var side in new[] { SeatedHandSide.Left,
+                                        SeatedHandSide.Right })
+            {
+                bridge.SubmitAuthorizedFrame(new HandTrackingFrame
+                {
+                    timestamp = Time.unscaledTimeAsDouble +
+                                (side == SeatedHandSide.Left ? 0 : 1e-6),
+                    side = side,
+                    trackingOriginId = "spatial-calibration-lab",
+                    inputSource = "MANUAL",
+                    sourceSwitchReason = reason,
+                    validityWindow = 1.0,
+                    jointPoses = new Pose[32],
+                    jointValidity = new bool[32],
+                });
+            }
+        }
+
         /// <summary>(Spec: ResetCalibration.) Restores the default
         /// profile: identity pose, unit personal scale.</summary>
         public bool ResetCalibration()
         {
-            // r2 (review v6): a mid-episode reset is a DECLARED source
-            // switch on the accepted chain — the ingress's epoch gate
-            // cancels every live episode, so a held key can never leak
-            // its commit into the next profile
-            if (bridge != null)
-            {
-                var cancel = new HandTrackingFrame
-                {
-                    timestamp = Time.unscaledTimeAsDouble,
-                    side = SeatedHandSide.Left,
-                    trackingOriginId = "spatial-calibration-lab",
-                    inputSource = "MANUAL",
-                    sourceSwitchReason = "calibration-reset-" + (++_resetEpoch),
-                    validityWindow = 1.0,
-                    jointPoses = new Pose[32],
-                    jointValidity = new bool[32],
-                };
-                var cancel2 = new HandTrackingFrame
-                {
-                    timestamp = Time.unscaledTimeAsDouble + 1e-6,
-                    side = SeatedHandSide.Right,
-                    trackingOriginId = "spatial-calibration-lab",
-                    inputSource = "MANUAL",
-                    sourceSwitchReason = "calibration-reset-" + _resetEpoch,
-                    validityWindow = 1.0,
-                    jointPoses = new Pose[32],
-                    jointValidity = new bool[32],
-                };
-                bridge.SubmitAuthorizedFrame(cancel);
-                bridge.SubmitAuthorizedFrame(cancel2);
-            }
+            CancelLiveEpisodesViaEpochSwitch();
             _profile.BoardOrigin = Vector3.zero;
             _profile.BoardRotation = Quaternion.identity;
             _profile.PersonalScale = 1.0;
@@ -213,8 +224,10 @@ namespace Neuralife.VirtualHand.Experiments.SpatialKeyboardCalibration
 
         /// <summary>The CANONICAL board-local probe a world point maps to
         /// under the active calibration: inverse rigid pose, then divide
-        /// by the personal factor in double precision. Returns the frozen
-        /// (u, v, n) triple the H12-151 seam classifies.</summary>
+        /// by the personal factor in double precision — the analytic
+        /// inverse of the calibrated transform (r3: the transform itself
+        /// carries the factor; its InverseTransformPoint agrees). Returns
+        /// the frozen (u, v, n) triple the H12-151 seam classifies.</summary>
         public bool TryMapWorldProbe(Vector3 worldProbe,
             out double u, out double v, out double n)
         {
@@ -276,7 +289,12 @@ namespace Neuralife.VirtualHand.Experiments.SpatialKeyboardCalibration
         /// bridge. The canonical point is expressed in the FROZEN
         /// H12-151 board-local metres (u right, v "rows", y depth with
         /// pressed BELOW the plane = negative y), then mapped through the
-        /// personal factor and the calibrated rigid pose into world.</summary>
+        /// calibrated board transform — rigid pose and personal factor
+        /// alike (r3, review v9) — into world.</summary>
+        /// <summary>r3 (review v9): the world position the last accepted
+        /// frame placed the pressed tip at — the personal-size evidence.</summary>
+        public Vector3 LastSubmittedTipWorld { get; private set; }
+
         public bool SubmitCalibratedManualFrame(
             SeatedHandSide side, FingertipIdentity.Kind tipKind,
             Vector3 canonicalBoardLocalPressed, double nowSeconds)
@@ -302,17 +320,19 @@ namespace Neuralife.VirtualHand.Experiments.SpatialKeyboardCalibration
                 return false;
             }
 
-            // canonical -> calibrated world. The RIGID pose alone maps
-            // the frame: the accepted ingress re-derives board-local
-            // coordinates through its own board.InverseTransformPoint, so
-            // a personal factor pre-multiplied here would reach the
-            // frozen seam unscaled-back and change the key identity. The
-            // personal factor lives in the ADAPTER mapping
-            // (TryMapWorldProbe divides it out in double precision), not
-            // in the submitted frame's geometry.
-            var world = _profile.BoardOrigin +
-                        _profile.BoardRotation *
-                        canonicalBoardLocalPressed;
+            // r3 (review v9): canonical -> calibrated world THROUGH the
+            // calibrated board transform itself (rigid pose AND uniform
+            // personal size). The accepted ingress re-derives board-local
+            // coordinates with its own InverseTransformPoint, which
+            // divides the personal factor back out exactly, so the frozen
+            // seam sees the SAME canonical (u, v, n) triple — while the
+            // WORLD sees a personally-sized keyboard in the committed
+            // frame geometry.
+            var world = calibratedBoard != null
+                ? calibratedBoard.TransformPoint(canonicalBoardLocalPressed)
+                : _profile.BoardOrigin +
+                  _profile.BoardRotation * canonicalBoardLocalPressed;
+            LastSubmittedTipWorld = world;
 
             var frame = new HandTrackingFrame
             {
@@ -335,8 +355,10 @@ namespace Neuralife.VirtualHand.Experiments.SpatialKeyboardCalibration
                 // canonical (u, v)
                 var localRest = canonicalBoardLocalPressed +
                                 new Vector3(0f, 0.02f, 0f);
-                var restWorld = _profile.BoardOrigin +
-                                _profile.BoardRotation * localRest;
+                var restWorld = calibratedBoard != null
+                    ? calibratedBoard.TransformPoint(localRest)
+                    : _profile.BoardOrigin +
+                      _profile.BoardRotation * localRest;
                 frame.jointPoses[slot] = new Pose(
                     isPressedTip ? world : restWorld,
                     Quaternion.identity);
@@ -349,9 +371,14 @@ namespace Neuralife.VirtualHand.Experiments.SpatialKeyboardCalibration
 
         // ---- r2 (review v6): task-owned operator layer -----------------
         // The saved scene's INPUT side is operable through this handler:
-        // L/R select the side, 1..4 step the draft key along the frozen
+        // F/G select the side, 1..4 step the draft key along the frozen
         // QWERTY rows, SPACE submits the press+release through the
-        // accepted bridge, N resets the calibration (epoch-cancel). The
+        // accepted bridge, N resets the calibration (epoch-cancel).
+        // r3 (review v9): RUNTIME board control, per the frozen task
+        // acceptance — IJKL/UO move the calibrated origin, the ARROW
+        // keys tilt it, and -/+ resize the personal scale. Every nudge
+        // publishes through SetBoardPose/SetPersonalScale, so a
+        // mid-episode move is itself a declared epoch switch. The
         // draft keys are the CANONICAL board-local centres, so the
         // visible board (a child of the calibrated board transform) and
         // the classification profile always agree.
@@ -361,8 +388,8 @@ namespace Neuralife.VirtualHand.Experiments.SpatialKeyboardCalibration
         /// (batchmode-safe legacy Input).</summary>
         public void PollOperatorKeyboard()
         {
-            if (Input.GetKeyDown(KeyCode.L)) _opSide = SeatedHandSide.Left;
-            if (Input.GetKeyDown(KeyCode.R)) _opSide = SeatedHandSide.Right;
+            if (Input.GetKeyDown(KeyCode.F)) _opSide = SeatedHandSide.Left;
+            if (Input.GetKeyDown(KeyCode.G)) _opSide = SeatedHandSide.Right;
             if (Input.GetKeyDown(KeyCode.Alpha1)) OpDraftKey = 'Q';
             if (Input.GetKeyDown(KeyCode.Alpha2)) OpDraftKey = 'A';
             if (Input.GetKeyDown(KeyCode.Alpha3)) OpDraftKey = 'B';
@@ -370,6 +397,57 @@ namespace Neuralife.VirtualHand.Experiments.SpatialKeyboardCalibration
             if (Input.GetKeyDown(KeyCode.N)) ResetCalibration();
             if (Input.GetKeyDown(KeyCode.Space))
                 OperatorPressAndRelease(OpDraftKey, _opSide);
+            foreach (var key in OperatorNudgeKeys)
+                if (Input.GetKey(key)) ApplyOperatorNudge(key);
+        }
+
+        static readonly KeyCode[] OperatorNudgeKeys =
+        {
+            KeyCode.I, KeyCode.J, KeyCode.K, KeyCode.L,
+            KeyCode.U, KeyCode.O,
+            KeyCode.UpArrow, KeyCode.DownArrow,
+            KeyCode.LeftArrow, KeyCode.RightArrow,
+            KeyCode.Equals, KeyCode.Minus,
+            KeyCode.KeypadPlus, KeyCode.KeypadMinus,
+        };
+
+        /// <summary>r3 (review v9): one runtime control step — move
+        /// (IJKL/UO, 1 cm), tilt (arrows, 2 degrees, world axes) or
+        /// resize (-/+, 5 percent, clamped to the supported interval).
+        /// Returns whether the profile was republished.</summary>
+        public bool ApplyOperatorNudge(KeyCode key)
+        {
+            const float moveStep = 0.01f;
+            const float tiltStep = 2f;
+            switch (key)
+            {
+                case KeyCode.I: return TryPublishNudge(Vector3.forward * moveStep, Quaternion.identity);
+                case KeyCode.K: return TryPublishNudge(Vector3.back * moveStep, Quaternion.identity);
+                case KeyCode.J: return TryPublishNudge(Vector3.left * moveStep, Quaternion.identity);
+                case KeyCode.L: return TryPublishNudge(Vector3.right * moveStep, Quaternion.identity);
+                case KeyCode.U: return TryPublishNudge(Vector3.up * moveStep, Quaternion.identity);
+                case KeyCode.O: return TryPublishNudge(Vector3.down * moveStep, Quaternion.identity);
+                case KeyCode.UpArrow: return TryPublishNudge(Vector3.zero, Quaternion.Euler(-tiltStep, 0f, 0f));
+                case KeyCode.DownArrow: return TryPublishNudge(Vector3.zero, Quaternion.Euler(tiltStep, 0f, 0f));
+                case KeyCode.LeftArrow: return TryPublishNudge(Vector3.zero, Quaternion.Euler(0f, -tiltStep, 0f));
+                case KeyCode.RightArrow: return TryPublishNudge(Vector3.zero, Quaternion.Euler(0f, tiltStep, 0f));
+                case KeyCode.Equals:
+                case KeyCode.KeypadPlus:
+                    return SetPersonalScale(Math.Min(MaxPersonalScale,
+                        _profile.PersonalScale * 1.05));
+                case KeyCode.Minus:
+                case KeyCode.KeypadMinus:
+                    return SetPersonalScale(Math.Max(MinPersonalScale,
+                        _profile.PersonalScale / 1.05));
+                default:
+                    return false;
+            }
+        }
+
+        bool TryPublishNudge(Vector3 originDelta, Quaternion rotationDelta)
+        {
+            return SetBoardPose(_profile.BoardOrigin + originDelta,
+                                rotationDelta * _profile.BoardRotation);
         }
 
         SeatedHandSide _opSide = SeatedHandSide.Right;
@@ -412,9 +490,42 @@ namespace Neuralife.VirtualHand.Experiments.SpatialKeyboardCalibration
             return Vector3.zero;
         }
 
+        TextMesh _display;
+
+        /// <summary>r3 (review v9): the world-space display mirrors the
+        /// live profile and the operator control map every frame.</summary>
+        void RefreshStatusDisplay()
+        {
+            if (_display == null)
+            {
+                var root = GameObject.Find(RootName);
+                if (root == null) return;
+                var found = root.transform.Find(DisplayRootName);
+                if (found == null) return;
+                _display = found.GetComponent<TextMesh>();
+                if (_display == null) return;
+            }
+            var e = _profile.BoardRotation.eulerAngles;
+            _display.text =
+                "SPATIAL KEYBOARD CALIBRATION - MANUAL software" + "\n" +
+                "origin (" + _profile.BoardOrigin.x.ToString("0.000") +
+                ", " + _profile.BoardOrigin.y.ToString("0.000") +
+                ", " + _profile.BoardOrigin.z.ToString("0.000") + ") m  " +
+                "tilt (" + e.x.ToString("0") + ", " + e.y.ToString("0") +
+                ", " + e.z.ToString("0") + ") deg  " +
+                "personal x" + _profile.PersonalScale.ToString("0.00") +
+                "  rev " + _profile.Revision + "\n" +
+                "refusal: " + LastRefusal + "  candidate: " +
+                (string.IsNullOrEmpty(LastCandidateLabel)
+                    ? "-" : LastCandidateLabel) + "\n" +
+                "F/G side  1-4 draft  SPACE press  N reset" + "\n" +
+                "IJKL/UO move  arrows tilt  -/+ size";
+        }
+
         void Update()
         {
             PollOperatorKeyboard();
+            RefreshStatusDisplay();
         }
 
         static int DistalJointSlot(FingertipIdentity.Kind kind)
