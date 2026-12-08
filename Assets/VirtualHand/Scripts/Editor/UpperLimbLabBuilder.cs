@@ -101,6 +101,11 @@ namespace Neuralife.VirtualHand.Editor
             host.inputRouter = router;
             host.IsEnabled = true;
 
+            XRHandsPoseProvider trackedProvider = avatar.GetComponent<XRHandsPoseProvider>();
+            if (!trackedProvider) trackedProvider = avatar.AddComponent<XRHandsPoseProvider>();
+            trackedProvider.trackingOrigin = coordinateRoot.transform;
+            router.ConfigureTrackedSource(trackedProvider);
+
             BilateralUpperLimbController armController = avatar.AddComponent<BilateralUpperLimbController>();
             armController.bodyController = poseController;
             armController.handHost = host;

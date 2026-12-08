@@ -177,6 +177,7 @@ MonoBehaviour:
   - {fileID: 3060141071152060455}
   - {fileID: -653244004789816657}
   - {fileID: -8207298319816346807}
+  - {fileID: 7318443110159900762}
   - {fileID: -7736424882889961009}
   - {fileID: -4703690481125598780}
   - {fileID: -4064142496924518182}
@@ -404,6 +405,26 @@ MonoBehaviour:
   extensionStrings:
   - XR_KHR_binding_modification
   - XR_EXT_dpad_binding
+--- !u!114 &7318443110159900762
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4e314dfef9af0904e80129bcc0a79361, type: 3}
+  m_Name: HandTracking Standalone
+  m_EditorClassIdentifier:
+  m_enabled: 1
+  nameUi: Hand Tracking Subsystem
+  version: 0.0.1
+  featureIdInternal: com.unity.openxr.feature.input.handtracking
+  openxrExtensionStrings: XR_EXT_hand_tracking
+  company: Unity
+  priority: -100
+  required: 0
 --- !u!114 &8877129252292169133
 MonoBehaviour:
   m_ObjectHideFlags: 0

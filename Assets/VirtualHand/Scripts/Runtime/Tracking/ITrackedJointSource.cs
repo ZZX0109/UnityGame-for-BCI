@@ -6,8 +6,7 @@ namespace Neuralife.VirtualHand.Tracking
     /// <summary>
     /// One per-joint input sample expressed with official XR Hands joint ids
     /// (1..26, Wrist=1, Palm=2). Used with <see cref="ITrackedJointSource"/>
-    /// so a test fake — or later a real XR Hands adapter — can feed the
-    /// provider without installing the package.
+    /// so the OpenXR adapter or a deterministic test fake can feed the provider.
     /// </summary>
     public struct TrackedJointSample
     {
@@ -22,10 +21,9 @@ namespace Neuralife.VirtualHand.Tracking
     }
 
     /// <summary>
-    /// Injectable seam between hand-tracking sources and the pose provider.
-    /// A fake implementation backs the EditMode tests; a future real XR Hands
-    /// adapter would implement the same seam. Nothing here claims device or
-    /// package capability that is not actually installed.
+    /// Source seam between hand-tracking inputs and the pose provider. The
+    /// OpenXR Hands provider implements this contract for measured device
+    /// frames; EditMode tests use clearly labeled synthetic fakes.
     /// </summary>
     public interface ITrackedJointSource
     {

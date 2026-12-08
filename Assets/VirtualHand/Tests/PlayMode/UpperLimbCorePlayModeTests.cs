@@ -17,6 +17,37 @@ namespace Neuralife.VirtualHand.PlayTests
         const string ScenePath = "Assets/VirtualHand/Experiments/UpperLimbCore/NeuralifeUpperLimbLab.unity";
 
         [UnityTest]
+        public IEnumerator SavedLabRoutesOpenXrHandsThroughSingleExistingProvider()
+        {
+            yield return EditorSceneManager.LoadSceneInPlayMode(
+                ScenePath, new LoadSceneParameters(LoadSceneMode.Single));
+            yield return null;
+
+            XRHandsPoseProvider[] providers = Object.FindObjectsOfType<XRHandsPoseProvider>(true);
+            HandInputRouter[] routers = Object.FindObjectsOfType<HandInputRouter>(true);
+            VirtualHandHost[] hosts = Object.FindObjectsOfType<VirtualHandHost>(true);
+            BilateralUpperLimbController[] controllers =
+                Object.FindObjectsOfType<BilateralUpperLimbController>(true);
+            Assert.That(providers.Length, Is.EqualTo(1));
+            Assert.That(routers.Length, Is.EqualTo(1));
+            Assert.That(hosts.Length, Is.EqualTo(1));
+            Assert.That(controllers.Length, Is.EqualTo(1));
+            Assert.That(routers[0].TrackedSource, Is.SameAs(providers[0]));
+            Assert.That(hosts[0].AttachedTrackedSource, Is.SameAs(providers[0]));
+            Assert.That(providers[0].TrackingOriginId, Is.EqualTo("OpenXR.LocalTrackingSpace"));
+            Debug.Log($"[B5] OpenXR subsystem running={providers[0].IsRunning}; origin={providers[0].TrackingOriginId}; this structural test does not assert a physical 26-joint frame.");
+
+            HandRigDriver[] drivers = Object.FindObjectsOfType<HandRigDriver>(true);
+            Assert.That(drivers.Length, Is.EqualTo(2));
+            Assert.That(System.Array.Exists(drivers, driver => driver.IsMirrored), Is.True,
+                "The existing left-hand rig must remain on the shared router.");
+            Assert.That(System.Array.Exists(drivers, driver => !driver.IsMirrored), Is.True,
+                "The existing right-hand rig must remain on the shared router.");
+            Assert.That(Object.FindObjectsOfType<FullBodyPoseController>(true).Length, Is.EqualTo(1),
+                "The avatar must retain one upper-limb skeleton writer.");
+        }
+
+        [UnityTest]
         public IEnumerator ActualScenePublishesV4FkTraceForBilateralIndependentMotion()
         {
             yield return EditorSceneManager.LoadSceneInPlayMode(

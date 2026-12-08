@@ -4,6 +4,8 @@
     "references": [
         "UnityEngine.UI",
         "Unity.InputSystem",
+        "Unity.XR.Hands",
+        "Unity.XR.Management",
         "Neuralife.UpperLimb.Core"
     ],
     "includePlatforms": [],

@@ -8,12 +8,11 @@ using Neuralife.VirtualHand.Tracking;
 namespace Neuralife.VirtualHand.Tests
 {
     /// <summary>
-    /// GLM-H03-011: package-free injectable 26-joint source seam tests.
+    /// GLM-H03-011: injectable 26-joint source seam tests.
     /// Official XR Hands semantics: Wrist=1, Palm=2, ..., LittleTip=26;
     /// Invalid=0 and EndMarker=27 are sentinels and must be rejected, along
-    /// with negative and out-of-range values. No XR package installed; all
-    /// inputs are synthetic fake sources. Real device capability remains
-    /// BLOCKED/UNVERIFIED.
+    /// with negative and out-of-range values. Test inputs are synthetic fake
+    /// sources; this suite does not verify a physical headset or hand tracker.
     /// </summary>
     public class TrackedJointSourceTests
     {

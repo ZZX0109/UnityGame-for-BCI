@@ -623,6 +623,26 @@ namespace Neuralife.VirtualHand
             trackedSource = provider;
         }
 
+        /// <summary>Configure the single existing tracked-source route for a full-body avatar with hand drivers in its hierarchy.</summary>
+        public void ConfigureTrackedSource(XRHandsPoseProvider provider)
+        {
+            if (!provider || controllerPair || (trackedSource && trackedSource != provider))
+                throw new ArgumentException("Expected a full-body router with one tracked provider and no controller-pair route.");
+            if (trackedSource == provider)
+                return;
+
+            bool hasLeft = false, hasRight = false;
+            foreach (var driver in GetComponentsInChildren<HandRigDriver>(true))
+            {
+                if (driver.IsMirrored) hasLeft = true;
+                else hasRight = true;
+            }
+            if (!hasLeft || !hasRight)
+                throw new InvalidOperationException("Tracked full-body input requires distinct left and right hand drivers.");
+
+            trackedSource = provider;
+        }
+
         void Awake() => EnsureDrivers();
 
         void OnDisable()

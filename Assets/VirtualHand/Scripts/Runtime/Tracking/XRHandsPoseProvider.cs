@@ -3,42 +3,38 @@ using Neuralife.VirtualHand.StreamTime;
 using System.Collections.Generic;
 using Neuralife.VirtualHand.Tracking;
 using UnityEngine;
-
-// Unity XR Hands 1.4.2 was NOT found in the Unity China Package Manager registry
-// (packages.unity.cn) as of 2026-11-24.  The XR Management (4.4.1) and OpenXR
-// (1.11.0) packages resolved correctly, so OpenXR-dependent controller tracking
-// is available via ControllerGripPoseProvider.  Optical hand tracking through
-// XRHandSubsystem remains blocked until the XR Hands package is available from
-// a compatible registry.
-//
-// When the package becomes available, uncomment the using and the #if block
-// below, then populate HandJointRetargeter.JointToElenaName with the calibrated
-// mapping from XRHandJointID to Elena-native bone names.
-
-// #define HAS_XR_HANDS  // uncomment when com.unity.xr.hands is installed
-// using UnityEngine.XR.Hands;
+using UnityEngine.XR.Hands;
+using UnityEngine.XR.Management;
 
 namespace Neuralife.VirtualHand
 {
     /// <summary>
-    /// Optical hand-tracking provider that reads
-    /// <c>XRHandSubsystem.updatedHands</c> and maps XRHandJoint poses
-    /// to the Elena-native rig bones via a calibrated retargeter.
-    ///
-    /// When the XR Hands package is not installed, IsActive always returns
-    /// false and the provider is inert 鈥?the hand system falls back to
-    /// the next lower-priority provider (controller or keyboard).
+    /// Reads OpenXR-backed XR Hands and feeds official 26-joint samples into
+    /// this provider's existing validated source seam. HandInputRouter remains
+    /// the only hand-control writer; FullBodyPoseController remains the only
+    /// upper-limb skeleton writer.
     /// </summary>
     [AddComponentMenu("Neuralife/Virtual Hand/XR Hands Pose Provider")]
     [DisallowMultipleComponent]
     [DefaultExecutionOrder(-20)]
-    public sealed class XRHandsPoseProvider : MonoBehaviour, IHandPoseProvider
+    public sealed class XRHandsPoseProvider : MonoBehaviour, IHandPoseProvider, ITrackedJointEpochSource
     {
         public string ProviderName => "XR Hands";
         public bool IsActive => isActiveAndEnabled && (_source != null
             ? _source.IsRunning && (HasAuthority(_leftStream) || HasAuthority(_rightStream))
             : _subsystemRunning);
         public string SourceCategory => _source == null ? "device" : _source.InputSource;
+        public bool IsRunning => isActiveAndEnabled && _subsystemRunning;
+        public double Timestamp => _sourceFrameTimestamp;
+        public string TrackingOriginId => string.IsNullOrWhiteSpace(trackingOriginId)
+            ? "OpenXR.LocalTrackingSpace" : trackingOriginId;
+        public string InputSource => "device";
+
+        [Header("OpenXR source")]
+        [Tooltip("Stable identifier for the XR Hands tracking space. Change it when the source coordinate frame changes.")]
+        public string trackingOriginId = "OpenXR.LocalTrackingSpace";
+        [Tooltip("Transform that maps XR tracking-space poses into Unity world coordinates.")]
+        public Transform trackingOrigin;
 
         [Header("Tracking")]
         [Tooltip("How many consecutive missing frames before the hand is marked lost.")]
@@ -55,8 +51,17 @@ namespace Neuralife.VirtualHand
         [Tooltip("Euler offset applied to the tracked wrist rotation.")]
         public Vector3 wristRotationOffsetEuler = Vector3.zero;
 
+        const int XrJointCount = Tracking.TrackedJointSourceSeam.JointCount;
+
         bool _subsystemRunning;
-        int _leftMissing, _rightMissing;
+        XRHandSubsystem _subsystem;
+        VirtualHandHost _host;
+        double _sourceFrameTimestamp = double.NegativeInfinity;
+        readonly Tracking.TrackedJointSample[] _leftSourceSamples = new Tracking.TrackedJointSample[XrJointCount];
+        readonly Tracking.TrackedJointSample[] _rightSourceSamples = new Tracking.TrackedJointSample[XrJointCount];
+        readonly bool[] _sourceFresh = new bool[2];
+        readonly bool[] _sourceTracked = new bool[2];
+        readonly long[] _sourceEpoch = new long[2];
 
         Vector3 _lastLeftWrist, _lastRightWrist;
         Quaternion _lastLeftRot = Quaternion.identity, _lastRightRot = Quaternion.identity;
@@ -80,30 +85,46 @@ namespace Neuralife.VirtualHand
                                 out Vector3 worldPosition,
                                 out Quaternion worldRotation)
         {
+            if (_source != null)
+            {
+                if ((side != SeatedHandSide.Left && side != SeatedHandSide.Right) ||
+                    !TryGetAcceptedFrame(side, out HandTrackingFrame frame, out _, out _) ||
+                    !frame.wristPositionValid || !frame.wristRotationValid)
+                {
+                    worldPosition = Vector3.zero;
+                    worldRotation = Quaternion.identity;
+                    return false;
+                }
+
+                Transform origin = ResolveTrackingOrigin();
+                if (!origin || !HasUnitScale(origin.lossyScale))
+                {
+                    worldPosition = Vector3.zero;
+                    worldRotation = Quaternion.identity;
+                    return false;
+                }
+                worldRotation = (origin.rotation * frame.wristRotation).normalized;
+                worldPosition = origin.TransformPoint(frame.wristPosition);
+                worldRotation = (worldRotation * Quaternion.Euler(wristRotationOffsetEuler)).normalized;
+                worldPosition += worldRotation * wristPositionOffset;
+                return IsFinite(worldPosition) && IsValidRotation(worldRotation);
+            }
+
             worldPosition = side == SeatedHandSide.Left ? _lastLeftWrist : _lastRightWrist;
             worldRotation = side == SeatedHandSide.Left ? _lastLeftRot : _lastRightRot;
             return _subsystemRunning;
         }
 
-        void Start()
+        void OnEnable()
         {
-#if HAS_XR_HANDS
-            var subsystem = XRHandSubsystem.GetSubsystemsInManager();
-            // On first valid subsystem we latch and poll.
-            // (full implementation polls updatedHands)
-#endif
-            // When the package is absent we stay dormant.
+            BindHost();
+            BindSubsystem();
         }
 
         void Update()
         {
-#if HAS_XR_HANDS
-            // Poll XRHandSubsystem.updatedHands, extract XRHandJoint poses,
-            // retarget to Elena bones, and produce 20-control arrays.
-            //
-            // Stub: the real implementation requires the XR Hands package
-            // and a concrete device.  Until then this provider is inert.
-#endif
+            BindHost();
+            BindSubsystem();
             // GLM-H02-021 rework 7: the production consumer of the injectable
             // source seam. Every real Unity tick polls the attached H03
             // source once and routes fresh-per-side frames through the checked
@@ -124,6 +145,179 @@ namespace Neuralife.VirtualHand
                 _leftPose[i]  = Mathf.Lerp(_leftPose[i],  _leftTarget[i],  k);
                 _rightPose[i] = Mathf.Lerp(_rightPose[i], _rightTarget[i], k);
             }
+        }
+
+        void BindHost()
+        {
+            if (!_host) _host = GetComponent<VirtualHandHost>();
+            if (!_host || !_host.inputRouter || _host.inputRouter.TrackedSource != this)
+                return;
+
+            ITrackedJointSource attached = _host.AttachedTrackedSource;
+            if (attached == null)
+                _host.SetTrackedSource(this, trustedDevice: true);
+        }
+
+        void BindSubsystem()
+        {
+            XRHandSubsystem current = null;
+            XRGeneralSettings settings = XRGeneralSettings.Instance;
+            XRManagerSettings manager = settings ? settings.Manager : null;
+            if (manager != null && manager.activeLoader != null)
+                current = manager.activeLoader.GetLoadedSubsystem<XRHandSubsystem>();
+
+            if (_subsystem != current)
+            {
+                MarkSourceMissing(SeatedHandSide.Left);
+                MarkSourceMissing(SeatedHandSide.Right);
+                UnbindSubsystem();
+                _subsystem = current;
+                if (_subsystem != null)
+                    _subsystem.updatedHands += OnUpdatedHands;
+            }
+
+            bool running = _subsystem != null && _subsystem.running;
+            if (_subsystemRunning && !running)
+            {
+                MarkSourceMissing(SeatedHandSide.Left);
+                MarkSourceMissing(SeatedHandSide.Right);
+            }
+            _subsystemRunning = running;
+        }
+
+        void UnbindSubsystem()
+        {
+            if (_subsystem != null)
+                _subsystem.updatedHands -= OnUpdatedHands;
+            _subsystem = null;
+            _subsystemRunning = false;
+        }
+
+        void OnDisable()
+        {
+            UnbindSubsystem();
+            MarkSourceMissing(SeatedHandSide.Left);
+            MarkSourceMissing(SeatedHandSide.Right);
+            if (ReferenceEquals(_source, this))
+                SetSource(null);
+            ResetStream(_leftStream);
+            ResetStream(_rightStream);
+            _leftTypedValid = _rightTypedValid = _leftControlsValid = _rightControlsValid = false;
+        }
+
+        void OnUpdatedHands(
+            XRHandSubsystem subsystem,
+            XRHandSubsystem.UpdateSuccessFlags flags,
+            XRHandSubsystem.UpdateType updateType)
+        {
+            if (!isActiveAndEnabled || updateType != XRHandSubsystem.UpdateType.Dynamic)
+                return;
+
+            _subsystemRunning = subsystem != null && subsystem.running;
+            if (!_subsystemRunning)
+            {
+                MarkSourceMissing(SeatedHandSide.Left);
+                MarkSourceMissing(SeatedHandSide.Right);
+                return;
+            }
+
+            double timestamp = Time.realtimeSinceStartupAsDouble;
+            if (timestamp <= _sourceFrameTimestamp)
+                timestamp = _sourceFrameTimestamp + 0.000001d;
+            _sourceFrameTimestamp = timestamp;
+
+            ProcessHand(subsystem.leftHand, SeatedHandSide.Left, flags,
+                XRHandSubsystem.UpdateSuccessFlags.LeftHandRootPose,
+                XRHandSubsystem.UpdateSuccessFlags.LeftHandJoints);
+            ProcessHand(subsystem.rightHand, SeatedHandSide.Right, flags,
+                XRHandSubsystem.UpdateSuccessFlags.RightHandRootPose,
+                XRHandSubsystem.UpdateSuccessFlags.RightHandJoints);
+        }
+
+        void ProcessHand(
+            XRHand hand, SeatedHandSide side,
+            XRHandSubsystem.UpdateSuccessFlags flags,
+            XRHandSubsystem.UpdateSuccessFlags rootFlag,
+            XRHandSubsystem.UpdateSuccessFlags jointsFlag)
+        {
+            int sideIndex = SideIndex(side);
+            if (!hand.isTracked || (flags & rootFlag) == 0 || (flags & jointsFlag) == 0)
+            {
+                MarkSourceMissing(side);
+                return;
+            }
+
+            Tracking.TrackedJointSample[] samples = SourceSamples(side);
+            bool wristValid = false;
+            for (int i = 0; i < XrJointCount; i++)
+            {
+                XRHandJointID id = XRHandJointIDUtility.FromIndex(i);
+                bool valid = hand.GetJoint(id).TryGetPose(out Pose pose) &&
+                    IsFinite(pose.position) && IsValidRotation(pose.rotation);
+                if (!valid) pose = new Pose(Vector3.zero, Quaternion.identity);
+                samples[i] = new Tracking.TrackedJointSample
+                {
+                    JointId = (int)id,
+                    Pose = pose,
+                    IsValid = valid
+                };
+                if ((int)id == (int)XRHandJointID.Wrist)
+                    wristValid = valid;
+            }
+
+            if (!wristValid)
+            {
+                MarkSourceMissing(side);
+                return;
+            }
+
+            _sourceFresh[sideIndex] = true;
+            _sourceTracked[sideIndex] = true;
+        }
+
+        void MarkSourceMissing(SeatedHandSide side)
+        {
+            int sideIndex = SideIndex(side);
+            if (sideIndex < 0) return;
+            _sourceFresh[sideIndex] = false;
+            if (_sourceTracked[sideIndex])
+            {
+                _sourceTracked[sideIndex] = false;
+                _sourceEpoch[sideIndex]++;
+            }
+        }
+
+        Tracking.TrackedJointSample[] SourceSamples(SeatedHandSide side) =>
+            side == SeatedHandSide.Left ? _leftSourceSamples : _rightSourceSamples;
+
+        static int SideIndex(SeatedHandSide side) =>
+            side == SeatedHandSide.Left ? 0 : side == SeatedHandSide.Right ? 1 : -1;
+
+        Transform ResolveTrackingOrigin()
+        {
+            if (trackingOrigin) return trackingOrigin;
+            if (transform.parent) return transform.parent;
+            return transform;
+        }
+
+        public long GetSourceEpoch(SeatedHandSide side)
+        {
+            int index = SideIndex(side);
+            return index < 0 ? -1 : _sourceEpoch[index];
+        }
+
+        public bool TryGetJoints(SeatedHandSide side, out Tracking.TrackedJointSample[] samples)
+        {
+            int index = SideIndex(side);
+            if (index < 0 || !IsRunning || !_sourceFresh[index])
+            {
+                samples = null;
+                return false;
+            }
+
+            _sourceFresh[index] = false;
+            samples = SourceSamples(side);
+            return true;
         }
 
         // ------------------------------------------------------------------
@@ -382,13 +576,6 @@ namespace Neuralife.VirtualHand
             _leftTypedValid = _rightTypedValid = _leftControlsValid = _rightControlsValid = false;
         }
 
-        void OnDisable()
-        {
-            ResetStream(_leftStream);
-            ResetStream(_rightStream);
-            _leftTypedValid = _rightTypedValid = _leftControlsValid = _rightControlsValid = false;
-        }
-
         /// <summary>
         /// Pull the latest data from the attached source once and store the
         /// resulting HandTrackingFrame snapshot. Returns false (and leaves the
@@ -594,6 +781,20 @@ namespace Neuralife.VirtualHand
             return true;
         }
 
+        static bool IsFinite(Vector3 value) =>
+            IsFinite(value.x) && IsFinite(value.y) && IsFinite(value.z);
+
+        static bool IsValidRotation(Quaternion value) =>
+            IsFinite(value.x) && IsFinite(value.y) && IsFinite(value.z) && IsFinite(value.w) &&
+            value.x * value.x + value.y * value.y + value.z * value.z + value.w * value.w > 0.000001f;
+
+        static bool HasUnitScale(Vector3 scale) =>
+            IsFinite(scale.x) && IsFinite(scale.y) && IsFinite(scale.z) &&
+            Mathf.Abs(scale.x - 1f) <= 0.0001f &&
+            Mathf.Abs(scale.y - 1f) <= 0.0001f &&
+            Mathf.Abs(scale.z - 1f) <= 0.0001f;
+
+        static bool IsFinite(float value) => !float.IsNaN(value) && !float.IsInfinity(value);
         static bool Finite(double value) => !double.IsNaN(value) && !double.IsInfinity(value);
     }
 }
