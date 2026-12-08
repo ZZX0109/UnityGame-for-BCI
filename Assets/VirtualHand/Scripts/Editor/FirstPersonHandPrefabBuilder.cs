@@ -29,6 +29,7 @@ namespace Neuralife.VirtualHand.Editor
                 router.ConfigureControllerSource(pair, root.AddComponent<XRHandsPoseProvider>());
                 pair.inputRouter = router;
                 root.AddComponent<VirtualHandHost>().inputRouter = router;
+                ElenaBareForearmBuilder.ApplyToPair(root);
 
                 PrefabUtility.SaveAsPrefabAsset(root, PrefabPath, out bool saved);
                 if (!saved) throw new InvalidOperationException("Could not save first-person hand prefab.");
@@ -87,7 +88,6 @@ namespace Neuralife.VirtualHand.Editor
             anatomy = new ControllerIndexPointer.IndexAnatomy {
                 baseJoint = Bone("index_03"), tip = Bone("index_03.R_end")
             };
-            FirstPersonWristCuffBuilder.Build(visual.transform, pivot, Bone("middle_01"), Bone("index_01"), Bone("pinky_01"), left);
         }
     }
 }
