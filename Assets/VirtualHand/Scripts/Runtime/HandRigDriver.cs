@@ -677,7 +677,7 @@ namespace Neuralife.VirtualHand
             }
             ApplyNativeThumbOpposition(v);        }
 
-        float NativeFlexWeight(int control, float[] v)
+        internal static float NativeFlexWeight(int control, float[] v)
         {
             if (control >= 0) return Mathf.Clamp01(v[control]);
             if (control == -2)
@@ -773,8 +773,9 @@ namespace Neuralife.VirtualHand
             return index < 0 ? null : _nativeTransforms[index];
         }
 
-        static int NativeFlexControlForName(string name)
+        internal static int NativeFlexControlForName(string name)
         {
+            if (string.IsNullOrEmpty(name)) return -1;
             int id = name.IndexOf(".R_", StringComparison.Ordinal);
             if (id >= 0) name = name.Substring(0, id);
             if (NativeNameHas(name, "hand.R.001")) return -2; // artist-authored palm closure

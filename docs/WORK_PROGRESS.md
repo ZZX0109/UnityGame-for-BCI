@@ -2,6 +2,15 @@
 
 所有时间使用 Asia/Shanghai（UTC+08:00）。本文件按检查轮次追加，保留历史，不将作者报告自动记为验收通过。
 
+## 2026-12-08｜Elena 原生 FK 与 Driver 控制映射对齐
+
+- 开始前重新读取远端：生产 R20 `a0fb6473cadd44de2255b57c502783893540dea2`；A2 `48cbfc1a76da440c8b58ec41e2a9e7c8106bf73c`；A4 `b78677d60ba27173694f6fa8e46895936e1d4ab2`；A6 `39d722e28f55e9ae4a1c9340ba16af35fc952a7b`。本次在 A4 隔离工作树继续，未合并生产分支。
+- 确认旧非拇指 FK 用统一前向轴和每节 90°范围，与真实 Elena profile 的局部开合旋转、`hand.R.001` 掌部联动、Driver 每骨控制权重及 MCP centered spread 绑定不一致。现在缓存真实 profile 的指骨层级、局部变换、开合 delta，并复用 `HandRigDriver` 的控制映射与权重；IK 参数范围按各自 profile delta 推导，合成或不完整 profile 继续走既有通用 FK。
+- 原生模型的 DLS 列现在用复用的 probe 缓冲做有限差分，包含 profile 实际转轴、MCP 展开以及共享掌部骨骼带来的跨指影响；合成模型保留原解析雅可比。
+- 单一骨骼写入链保持不变：Provider 只预测/提议 20 通道，实际 Transform 仍由既有 `HandRigDriver` 写入。新增 Elena prefab 对照用 EditMode 用例，检查独立屈曲/展开下原生 FK 起始姿态，并要求 DLS 从真实起点到达另一组四指目标，再让同一 Driver 应用提案后回读指尖；未执行此测试。
+- 裸露手腕和前臂、禁用旧袖口对象的实现继续作为开发/演示外观约束；本次 IK 改动未引入袖子或服装视觉。
+- 静态 `git diff --check` 通过。当前调度为 `SAFE_STOP`，未运行 Unity、编译、测试、场景、XML 或 profiler；没有新的运行时残差、Elena 轨迹或帧时数据。本次只在隔离 A4 分支形成本地提交，未推送、未合并。
+
 ## 2026-12-08｜IK 指尖实际基线校准与已达标短路
 
 - 开始前复查远端 HEAD：生产 R20 a0fb6473cadd44de2255b57c502783893540dea2；A2 48cbfc1a76da440c8b58ec41e2a9e7c8106bf73c；A4 13af4a8be44230161c5028403339ed10c4c0d437；A6 39d722e28f55e9ae4a1c9340ba16af35fc952a7b。修改基线时 A4 工作树干净。BCI-Game 的 codex/game03-integrated-repair 远端查询仍无匹配分支输出。

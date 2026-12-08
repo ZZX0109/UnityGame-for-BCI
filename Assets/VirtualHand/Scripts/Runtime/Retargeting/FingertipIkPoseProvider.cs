@@ -191,6 +191,8 @@ namespace Neuralife.VirtualHand.H05
         readonly Vector3 _thumbEndpointLocalPosition;
         readonly Quaternion _thumbEndpointLocalRotation;
         readonly Vector3 _thumbEndpointLocalScale;
+        readonly NativeFingerForwardModel[] _nativeFingerForwardModels;
+        readonly float _maxSpreadDeg;
         readonly Vector3[] _spreadAxisRoot;   // palm-normal axes in the frozen rig-root frame
         readonly Vector3 _thumbBasePivotRoot;
         readonly Vector3 _thumbOppositionAxisRoot;
@@ -234,6 +236,27 @@ namespace Neuralife.VirtualHand.H05
             public Vector3 EndpointLocalPosition;
             public Quaternion EndpointLocalRotation;
             public Vector3 EndpointLocalScale;
+            public float[] FlexRangeRadByControl;
+        }
+
+        struct NativeFingerForwardNode
+        {
+            public Vector3 LocalPosition;
+            public Vector3 LocalScale;
+            public Quaternion OpenLocalRotation;
+            public Quaternion FlexDelta;
+            public int FlexControl;
+            public int SpreadControl;
+            public Vector3 SpreadAxisLocal;
+            public int ChainPointIndex;
+        }
+
+        sealed class NativeFingerForwardModel
+        {
+            public NativeFingerForwardNode[] Nodes;
+            public float[] FlexRangeRadBySlot;
+            public bool HasSpreadControl;
+            public bool Valid;
         }
 
         sealed class SolveScratch
@@ -260,6 +283,8 @@ namespace Neuralife.VirtualHand.H05
             public readonly float[] Gram;
             public readonly float[] Solution;
             public readonly float[,] AugmentedMatrix;
+            public readonly float[] BaseControls20 = new float[20];
+            public readonly float[] ForwardControls20 = new float[20];
 
             public SolveScratch(int dofCount, Vector3[][] chainLocalPositions)
             {
@@ -301,6 +326,8 @@ namespace Neuralife.VirtualHand.H05
         FingertipIkPoseProvider(
             Vector3[][] chainLocalPos, int[] tipIndex, float[] chainReachM,
             Transform[] tipTransforms, NativeThumbFlexionModel nativeThumbFlexion,
+            NativeFingerForwardModel[] nativeFingerForwardModels,
+            float maxSpreadDeg,
             Vector3[] spreadAxisRoot,
             Vector3 thumbBasePivotRoot, Vector3 thumbOppositionAxisRoot,
             float thumbOppositionLimitRad, float thumbOppositionStrength,
@@ -324,6 +351,8 @@ namespace Neuralife.VirtualHand.H05
             _thumbEndpointLocalPosition = nativeThumbFlexion.EndpointLocalPosition;
             _thumbEndpointLocalRotation = nativeThumbFlexion.EndpointLocalRotation;
             _thumbEndpointLocalScale = nativeThumbFlexion.EndpointLocalScale;
+            _nativeFingerForwardModels = nativeFingerForwardModels;
+            _maxSpreadDeg = maxSpreadDeg;
             _spreadAxisRoot = spreadAxisRoot;
             _thumbBasePivotRoot = thumbBasePivotRoot;
             _thumbOppositionAxisRoot = thumbOppositionAxisRoot;
@@ -451,6 +480,7 @@ namespace Neuralife.VirtualHand.H05
             var localScales = new Vector3[bones.Length];
             var openRotations = new Quaternion[bones.Length];
             var deltas = new Quaternion[bones.Length];
+            var flexRangeRadByControl = new float[3];
             for (int i = 0; i < bones.Length; i++)
             {
                 ElenaNativeRigProfile.NativeBone source =
@@ -470,6 +500,11 @@ namespace Neuralife.VirtualHand.H05
                 localScales[i] = bones[i].localScale;
                 openRotations[i] = open;
                 deltas[i] = delta.normalized;
+                int control = HandRigDriver.NativeFlexControlForName(
+                    source.name ?? Leaf(source.path ?? string.Empty));
+                if (control >= 0 && control < flexRangeRadByControl.Length)
+                    flexRangeRadByControl[control] +=
+                        Quaternion.Angle(Quaternion.identity, deltas[i]) * Mathf.Deg2Rad;
                 if (!IsFinite(localPositions[i]) || !IsFinite(localScales[i]))
                     return false;
             }
@@ -488,6 +523,7 @@ namespace Neuralife.VirtualHand.H05
                 EndpointLocalPosition = endpoint.localPosition,
                 EndpointLocalRotation = endpoint.localRotation,
                 EndpointLocalScale = endpoint.localScale,
+                FlexRangeRadByControl = flexRangeRadByControl,
             };
             bool valid = IsFinite(parentMatrixRoot) &&
                 Mathf.Abs(parentMatrixRoot.determinant) > 1e-10f &&
@@ -615,12 +651,17 @@ namespace Neuralife.VirtualHand.H05
             // from its neighbour. Without the authored wrist/end markers we
             // omit spread DOFs rather than inventing a coordinate axis.
             Vector3[] spreadAxisRoot = BuildSpreadAxes(resolved, chainLocalPos, hasEndpoint);
+            var nativeFingerForwardModels = BuildNativeFingerForwardModels(
+                profile, resolved, tipTransforms, tipIndex, spreadAxisRoot, maxSpreadDeg);
             Vector3 thumbBasePivotRoot;
             Vector3 thumbOppositionAxisRoot;
             float thumbOppositionLimitRad;
             bool hasThumbOpposition = TryBuildThumbOpposition(
                 resolved, out thumbBasePivotRoot, out thumbOppositionAxisRoot,
                 out thumbOppositionLimitRad);
+            if (nativeThumbFlexion.Valid &&
+                !HasCenteredBoneBinding(profile, 3, "thumb_base"))
+                hasThumbOpposition = false;
             thumbOppositionLimitRad *= Mathf.Clamp01(thumbOppositionStrength);
             if (thumbOppositionLimitRad <= 1e-6f)
             {
@@ -660,24 +701,40 @@ namespace Neuralife.VirtualHand.H05
                     {
                         int k = thumbControlChainIndices[i];
                         if (k >= chainLen) continue;
+                        int control = i;
+                        float maxFlexRad = nativeThumbFlexion.FlexRangeRadByControl != null &&
+                            control < nativeThumbFlexion.FlexRangeRadByControl.Length
+                                ? nativeThumbFlexion.FlexRangeRadByControl[control]
+                                : 0f;
+                        if (maxFlexRad <= 1e-5f) continue;
                         dofDigit.Add(0);
                         dofChainIndex.Add(k);
                         dofAxis.Add(0);
                         defaultMinRad.Add(0f);
-                        defaultMaxRad.Add(Mathf.PI / 2f);
+                        defaultMaxRad.Add(maxFlexRad);
                     }
                     continue;
                 }
                 for (int k = 1; k < chainLen; k++)
                 {
+                    NativeFingerForwardModel nativeModel =
+                        digit > 0 && nativeFingerForwardModels != null
+                            ? nativeFingerForwardModels[digit] : null;
+                    int slot = Mathf.Clamp(k - 1, 0, 2);
+                    float maxFlexRad = nativeModel != null && nativeModel.Valid
+                        ? nativeModel.FlexRangeRadBySlot[slot]
+                        : Mathf.PI / 2f;
+                    if (nativeModel != null && nativeModel.Valid && maxFlexRad <= 1e-5f)
+                        continue;
                     dofDigit.Add(digit);
                     dofChainIndex.Add(k);
                     dofAxis.Add(0);
                     defaultMinRad.Add(0f);
-                    defaultMaxRad.Add(Mathf.PI / 2f);
+                    defaultMaxRad.Add(maxFlexRad);
 
                     if (digit > 0 && k == 1 && maxSpreadDeg > 0f &&
-                        spreadAxisRoot[digit].sqrMagnitude > 1e-8f)
+                        spreadAxisRoot[digit].sqrMagnitude > 1e-8f &&
+                        (nativeModel == null || !nativeModel.Valid || nativeModel.HasSpreadControl))
                     {
                         dofDigit.Add(digit);
                         dofChainIndex.Add(k);
@@ -688,9 +745,10 @@ namespace Neuralife.VirtualHand.H05
                 }
             }
 
-            // Default flexion is modeled as 0..90 degrees. Spread is centered
-            // at 0 degrees and maps to the driver's neutral 0.5 control. A
-            // calibrated caller may supply a full ROM table for this DOF list.
+            // A native profile's authored flexion angles scale each normalized
+            // driver channel into a solver parameter range. Synthetic rigs
+            // without valid profile rotations retain the 0..90 degree fallback.
+            // Spread is centered at 0 degrees and maps to control 0.5.
             if (rom == null)
             {
                 rom = new FingertipIkRom
@@ -720,7 +778,8 @@ namespace Neuralife.VirtualHand.H05
 
             var provider = new FingertipIkPoseProvider(
                 chainLocalPos, tipIndex, chainReachM, tipTransforms,
-                nativeThumbFlexion, spreadAxisRoot,
+                nativeThumbFlexion, nativeFingerForwardModels, maxSpreadDeg,
+                spreadAxisRoot,
                 thumbBasePivotRoot, thumbOppositionAxisRoot,
                 thumbOppositionLimitRad, Mathf.Clamp01(thumbOppositionStrength),
                 useLiveIndexEndpointReadback, calibrateLiveFingertipEndpoints,
@@ -770,6 +829,214 @@ namespace Neuralife.VirtualHand.H05
                 axes[digit] = palmNormal * sign;
             }
             return axes;
+        }
+
+        static NativeFingerForwardModel[] BuildNativeFingerForwardModels(
+            ElenaNativeRigProfile profile, Transform rigRoot,
+            Transform[] tipTransforms, int[] tipIndices,
+            Vector3[] spreadAxisRoot, float maxSpreadDeg)
+        {
+            var models = new NativeFingerForwardModel[5];
+            if (profile == null || rigRoot == null || tipTransforms == null ||
+                tipIndices == null || spreadAxisRoot == null)
+                return models;
+
+            for (int digit = 1; digit < 5; digit++)
+            {
+                Transform endpoint = tipTransforms[digit] ?? FindBySegment(
+                    rigRoot, new[] { "", "index", "middle", "ring", "pinky" }[digit] + "_03");
+                models[digit] = TryBuildNativeFingerForwardModel(
+                    profile, rigRoot, endpoint, digit, tipIndices[digit],
+                    spreadAxisRoot[digit], maxSpreadDeg);
+            }
+            return models;
+        }
+
+        static NativeFingerForwardModel TryBuildNativeFingerForwardModel(
+            ElenaNativeRigProfile profile, Transform rigRoot, Transform endpoint,
+            int digit, int tipIndex, Vector3 spreadAxisRoot, float maxSpreadDeg)
+        {
+            if (profile == null || rigRoot == null || endpoint == null ||
+                digit < 1 || digit > 4 || tipIndex < 2)
+                return null;
+
+            var path = new List<Transform>(8);
+            Transform cursor = endpoint;
+            while (cursor != null && cursor != rigRoot)
+            {
+                path.Add(cursor);
+                cursor = cursor.parent;
+            }
+            if (cursor != rigRoot || path.Count == 0)
+                return null;
+            path.Reverse();
+
+            string stem = digit == 1 ? "index" : digit == 2 ? "middle" :
+                digit == 3 ? "ring" : "pinky";
+            int spreadControl = maxSpreadDeg > 0f
+                ? FindCenteredSpreadControl(profile, digit, stem) : -1;
+            var nodes = new NativeFingerForwardNode[path.Count];
+            var foundChainPoints = new bool[tipIndex + 1];
+            var flexRangeRadBySlot = new float[3];
+            Matrix4x4 parentOpenMatrix = Matrix4x4.identity;
+
+            for (int i = 0; i < path.Count; i++)
+            {
+                Transform transform = path[i];
+                ElenaNativeRigProfile.NativeBone source =
+                    FindNativeProfileBone(profile, transform);
+                Vector3 localPosition = transform.localPosition;
+                Vector3 localScale = transform.localScale;
+                Quaternion openLocal = transform.localRotation;
+                Quaternion delta = Quaternion.identity;
+                int flexControl = -1;
+
+                if (source != null)
+                {
+                    if (!IsFinite(source.openLocal) || !IsFinite(source.closedLocal) ||
+                        Quaternion.Dot(source.openLocal, source.openLocal) < 1e-8f ||
+                        Quaternion.Dot(source.closedLocal, source.closedLocal) < 1e-8f)
+                        return null;
+
+                    openLocal = source.openLocal.normalized;
+                    Quaternion closedLocal = source.closedLocal.normalized;
+                    delta = Quaternion.Inverse(openLocal) * closedLocal;
+                    if (Quaternion.Dot(delta, Quaternion.identity) < 0f)
+                        delta = new Quaternion(-delta.x, -delta.y, -delta.z, -delta.w);
+                    delta = delta.normalized;
+                    flexControl = HandRigDriver.NativeFlexControlForName(
+                        source.name ?? Leaf(source.path ?? string.Empty));
+                    if (flexControl == -1 &&
+                        Quaternion.Angle(Quaternion.identity, delta) > 0.01f)
+                        flexControl = -3;
+                }
+
+                if (!IsFinite(localPosition) || !IsFinite(localScale) ||
+                    !IsFinite(openLocal) || !IsFinite(delta))
+                    return null;
+
+                int chainPoint = NativeChainPointIndex(transform.name, digit, tipIndex);
+                if (chainPoint >= 0)
+                    foundChainPoints[chainPoint] = true;
+
+                Matrix4x4 openMatrix = parentOpenMatrix *
+                    Matrix4x4.TRS(localPosition, openLocal, localScale);
+                int nodeSpreadControl = -1;
+                Vector3 nodeSpreadAxis = Vector3.zero;
+                if (spreadControl >= 0 && chainPoint == 0 &&
+                    spreadAxisRoot.sqrMagnitude > 1e-8f)
+                {
+                    Vector3 axis = openMatrix.inverse.MultiplyVector(spreadAxisRoot).normalized;
+                    if (IsFinite(axis) && axis.sqrMagnitude > 1e-8f)
+                    {
+                        nodeSpreadControl = spreadControl;
+                        nodeSpreadAxis = axis;
+                    }
+                }
+
+                nodes[i] = new NativeFingerForwardNode
+                {
+                    LocalPosition = localPosition,
+                    LocalScale = localScale,
+                    OpenLocalRotation = openLocal,
+                    FlexDelta = delta,
+                    FlexControl = flexControl,
+                    SpreadControl = nodeSpreadControl,
+                    SpreadAxisLocal = nodeSpreadAxis,
+                    ChainPointIndex = chainPoint,
+                };
+
+                float angleRad = Quaternion.Angle(
+                    Quaternion.identity, delta) * Mathf.Deg2Rad;
+                for (int slot = 0; slot < 3; slot++)
+                {
+                    int control = digit * 4 + slot;
+                    if (flexControl == control)
+                        flexRangeRadBySlot[slot] += angleRad;
+                    else if (flexControl == -2 && slot == 0)
+                        flexRangeRadBySlot[slot] += angleRad * 0.25f;
+                    else if (flexControl == -3)
+                        flexRangeRadBySlot[slot] += angleRad / 15f;
+                }
+
+                parentOpenMatrix = openMatrix;
+            }
+
+            for (int i = 0; i < foundChainPoints.Length; i++)
+                if (!foundChainPoints[i]) return null;
+            for (int i = 0; i < flexRangeRadBySlot.Length; i++)
+                if (!IsFinite(flexRangeRadBySlot[i])) return null;
+
+            bool hasSpread = false;
+            for (int i = 0; i < nodes.Length; i++)
+                hasSpread |= nodes[i].SpreadControl >= 0;
+            return new NativeFingerForwardModel
+            {
+                Nodes = nodes,
+                FlexRangeRadBySlot = flexRangeRadBySlot,
+                HasSpreadControl = hasSpread,
+                Valid = true,
+            };
+        }
+
+        static int NativeChainPointIndex(string boneName, int digit, int tipIndex)
+        {
+            string stem = digit == 1 ? "index" : digit == 2 ? "middle" :
+                digit == 3 ? "ring" : digit == 4 ? "pinky" : null;
+            if (stem == null) return -1;
+            if (ElenaNativeRigProfile.MatchesBone(boneName, stem + "_01")) return 0;
+            if (ElenaNativeRigProfile.MatchesBone(boneName, stem + "_02")) return 1;
+            if (ElenaNativeRigProfile.MatchesBone(boneName, stem + "_03")) return 2;
+            if (tipIndex > 2 && ElenaNativeRigProfile.MatchesBone(
+                    boneName, stem + "_03.R_end")) return tipIndex;
+            return -1;
+        }
+
+        static int FindCenteredSpreadControl(
+            ElenaNativeRigProfile profile, int digit, string stem)
+        {
+            if (profile == null || profile.bindings == null || profile.bones == null)
+                return -1;
+            int expectedControl = digit * 4 + 3;
+            for (int i = 0; i < profile.bindings.Length; i++)
+            {
+                ElenaNativeRigProfile.ControlBinding binding = profile.bindings[i];
+                if (binding == null || !binding.centered ||
+                    binding.control != expectedControl)
+                    continue;
+                for (int b = 0; b < profile.bones.Length; b++)
+                {
+                    ElenaNativeRigProfile.NativeBone bone = profile.bones[b];
+                    if (bone == null || bone.path != binding.bonePath) continue;
+                    string leaf = Leaf(bone.path ?? "");
+                    if (ElenaNativeRigProfile.MatchesBone(leaf, stem + "_base") ||
+                        ElenaNativeRigProfile.MatchesBone(leaf, stem + "_01"))
+                        return binding.control;
+                }
+            }
+            return -1;
+        }
+
+        static bool HasCenteredBoneBinding(
+            ElenaNativeRigProfile profile, int control, string semanticBone)
+        {
+            if (profile == null || profile.bindings == null || profile.bones == null)
+                return false;
+            for (int i = 0; i < profile.bindings.Length; i++)
+            {
+                ElenaNativeRigProfile.ControlBinding binding = profile.bindings[i];
+                if (binding == null || !binding.centered || binding.control != control)
+                    continue;
+                for (int b = 0; b < profile.bones.Length; b++)
+                {
+                    ElenaNativeRigProfile.NativeBone bone = profile.bones[b];
+                    if (bone != null && bone.path == binding.bonePath &&
+                        ElenaNativeRigProfile.MatchesBone(
+                            Leaf(bone.path ?? ""), semanticBone))
+                        return true;
+                }
+            }
+            return false;
         }
 
         static bool TryBuildThumbOpposition(
@@ -842,21 +1109,39 @@ namespace Neuralife.VirtualHand.H05
 
         /// <summary>
         /// Chain-frame positions of every chain point under the DOF
-        /// parameters. Non-thumb links use fixed bind offsets and accumulated
-        /// rotations; the native thumb follows the profile's local bone
-        /// rotations and transform matrices. The chain root is in rig-root
-        /// coordinates.
+        /// parameters. Valid native profiles use their authored local bone
+        /// transforms and the driver's control map for all digits; synthetic
+        /// or incomplete profiles use fixed bind offsets and accumulated
+        /// rotations. The chain root is in rig-root coordinates.
         /// </summary>
         void ForwardKinematics(
             float[] prm, Vector3[][] outPositions, ThumbOppositionModel opposition,
             bool applyLiveEndpointOffsets = true)
         {
+            float[] controls = _solveScratch.ForwardControls20;
+            float[] baseControls = _solveScratch.BaseControls20;
+            for (int control = 0; control < controls.Length; control++)
+                controls[control] = Mathf.Clamp01(baseControls[control]);
+            for (int dof = 0; dof < _dofCount; dof++)
+                MapDofToControls(controls, dof, prm[dof]);
+
             for (int digit = 0; digit < 5; digit++)
             {
                 Vector3[] pos = outPositions[digit];
                 if (digit == 0 && _hasNativeThumbFlexionModel)
                 {
                     ForwardNativeThumbFlexion(prm, pos, opposition);
+                    if (applyLiveEndpointOffsets)
+                        ApplyLiveFingertipEndpointOffset(digit, pos);
+                    continue;
+                }
+
+                NativeFingerForwardModel nativeFinger =
+                    digit > 0 && _nativeFingerForwardModels != null
+                        ? _nativeFingerForwardModels[digit] : null;
+                if (nativeFinger != null && nativeFinger.Valid)
+                {
+                    ForwardNativeFinger(controls, pos, nativeFinger);
                     if (applyLiveEndpointOffsets)
                         ApplyLiveFingertipEndpointOffset(digit, pos);
                     continue;
@@ -889,6 +1174,38 @@ namespace Neuralife.VirtualHand.H05
                 }
                 if (applyLiveEndpointOffsets)
                     ApplyLiveFingertipEndpointOffset(digit, pos);
+            }
+        }
+
+        void ForwardNativeFinger(
+            float[] controls, Vector3[] positions,
+            NativeFingerForwardModel model)
+        {
+            Matrix4x4 matrix = Matrix4x4.identity;
+            for (int i = 0; i < model.Nodes.Length; i++)
+            {
+                NativeFingerForwardNode node = model.Nodes[i];
+                float weight = HandRigDriver.NativeFlexWeight(
+                    node.FlexControl, controls);
+                Quaternion rotation = node.OpenLocalRotation;
+                if (node.SpreadControl >= 0 &&
+                    node.SpreadAxisLocal.sqrMagnitude > 1e-8f)
+                {
+                    float centeredSpread =
+                        (Mathf.Clamp01(controls[node.SpreadControl]) - 0.5f) * 2f;
+                    rotation *= Quaternion.AngleAxis(
+                        centeredSpread * _maxSpreadDeg, node.SpreadAxisLocal);
+                }
+                if (Mathf.Abs(weight) >= 1e-5f)
+                    rotation *= Quaternion.SlerpUnclamped(
+                        Quaternion.identity, node.FlexDelta, weight);
+
+                matrix = matrix * Matrix4x4.TRS(
+                    node.LocalPosition, rotation, node.LocalScale);
+                if (node.ChainPointIndex >= 0 &&
+                    node.ChainPointIndex < positions.Length)
+                    positions[node.ChainPointIndex] =
+                        matrix.MultiplyPoint3x4(Vector3.zero);
             }
         }
 
@@ -1181,6 +1498,7 @@ namespace Neuralife.VirtualHand.H05
             SolveScratch scratch = _solveScratch;
             float[] prm = scratch.SolveParameters;
             float[] seedControls = currentControls20 ?? _defaultControls20;
+            Array.Copy(seedControls, scratch.BaseControls20, 20);
             for (int dof = 0; dof < _dofCount; dof++)
             {
                 // Seed every modeled DOF so coupled thumb opposition sees the
@@ -1460,16 +1778,8 @@ namespace Neuralife.VirtualHand.H05
             Array.Copy(prm, best, _dofCount);
             float damping = _damping;
             int iterations = 0;
-            bool hasThumbTarget = false;
-            for (int t = 0; t < targets.Count; t++)
-                if (targets[t].Digit == 0)
-                {
-                    hasThumbTarget = true;
-                    break;
-                }
-            float[] probePrm = hasThumbTarget ? scratch.ProbeParameters : null;
-            Vector3[][] probePositions =
-                hasThumbTarget ? scratch.ProbePositions : null;
+            float[] probePrm = scratch.ProbeParameters;
+            Vector3[][] probePositions = scratch.ProbePositions;
 
             for (int iter = 0; iter < _maxIterations; iter++)
             {
@@ -1594,7 +1904,13 @@ namespace Neuralife.VirtualHand.H05
             Vector3 indexEndpointOffsetRoot, float[][] columns)
         {
             int m = targets.Count * 3;
-            bool hasThumbTarget = probePrm != null;
+            bool hasThumbTarget = false;
+            for (int t = 0; t < targets.Count; t++)
+                if (targets[t].Digit == 0)
+                {
+                    hasThumbTarget = true;
+                    break;
+                }
             if (hasThumbTarget)
                 Array.Copy(prm, probePrm, _dofCount);
 
@@ -1603,6 +1919,20 @@ namespace Neuralife.VirtualHand.H05
                 Array.Clear(columns[c], 0, m);
                 int digit = _dofDigit[c];
                 int chainIndex = _dofChainIndex[c];
+                NativeFingerForwardModel nativeFinger = digit > 0 &&
+                    _nativeFingerForwardModels != null
+                        ? _nativeFingerForwardModels[digit] : null;
+                bool nativeFlexModel = (nativeFinger != null && nativeFinger.Valid) ||
+                    (digit == 0 && _hasNativeThumbFlexionModel && _dofAxis[c] == 0);
+                if (nativeFlexModel)
+                {
+                    FiniteDifferenceNativeColumn(
+                        prm, c, targets, opposition, probePrm, probePositions,
+                        unopposedPrmScratch, indexEndpointOffsetRoot,
+                        hasThumbTarget, columns[c]);
+                    continue;
+                }
+
                 // analytic: d(tip)/d(angle) = axis × (tip - pivot)
                 Vector3 tip = positions[digit][_tipIndex[digit]];
                 Vector3 pivot = _dofAxis[c] == 3
@@ -1638,6 +1968,72 @@ namespace Neuralife.VirtualHand.H05
                     columns[c][t * 3 + 1] = targetJacobian.y;
                     columns[c][t * 3 + 2] = targetJacobian.z;
                 }
+            }
+        }
+
+        void FiniteDifferenceNativeColumn(
+            float[] prm, int dof, IList<FingertipIkTarget> targets,
+            ThumbOppositionModel opposition,
+            float[] probePrm, Vector3[][] probePositions,
+            float[] unopposedPrmScratch, Vector3 indexEndpointOffsetRoot,
+            bool hasThumbTarget, float[] column)
+        {
+            float span = _maxRad[dof] - _minRad[dof];
+            float step = Mathf.Min(
+                JacobianFiniteDifferenceStepRad, span * 0.25f);
+            int columnLength = targets.Count * 3;
+            if (step <= 1e-8f)
+            {
+                Array.Clear(column, 0, columnLength);
+                return;
+            }
+
+            float original = prm[dof];
+            Array.Copy(prm, probePrm, _dofCount);
+            probePrm[dof] = original + step;
+            Project(probePrm);
+            float plusParameter = probePrm[dof];
+            ThumbOppositionModel plusOpposition = hasThumbTarget
+                ? BuildThumbOppositionModel(
+                    probePrm, unopposedPrmScratch, probePositions,
+                    indexEndpointOffsetRoot)
+                : opposition;
+            ForwardKinematics(probePrm, probePositions, plusOpposition);
+            for (int t = 0; t < targets.Count; t++)
+            {
+                Vector3 tip = probePositions[targets[t].Digit][
+                    _tipIndex[targets[t].Digit]];
+                int offset = t * 3;
+                column[offset] = tip.x;
+                column[offset + 1] = tip.y;
+                column[offset + 2] = tip.z;
+            }
+
+            Array.Copy(prm, probePrm, _dofCount);
+            probePrm[dof] = original - step;
+            Project(probePrm);
+            float minusParameter = probePrm[dof];
+            ThumbOppositionModel minusOpposition = hasThumbTarget
+                ? BuildThumbOppositionModel(
+                    probePrm, unopposedPrmScratch, probePositions,
+                    indexEndpointOffsetRoot)
+                : opposition;
+            ForwardKinematics(probePrm, probePositions, minusOpposition);
+
+            float parameterDelta = plusParameter - minusParameter;
+            if (Mathf.Abs(parameterDelta) <= 1e-9f)
+            {
+                Array.Clear(column, 0, columnLength);
+                return;
+            }
+            for (int t = 0; t < targets.Count; t++)
+            {
+                Vector3 minusTip = probePositions[targets[t].Digit][
+                    _tipIndex[targets[t].Digit]];
+                int offset = t * 3;
+                column[offset] = (column[offset] - minusTip.x) / parameterDelta;
+                column[offset + 1] = (column[offset + 1] - minusTip.y) / parameterDelta;
+                column[offset + 2] = (column[offset + 2] - minusTip.z) / parameterDelta;
             }
         }
 

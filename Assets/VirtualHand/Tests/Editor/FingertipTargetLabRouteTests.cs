@@ -104,6 +104,120 @@ namespace Neuralife.VirtualHand.Tests
             return default;
         }
 
+        static Transform FindSegment(Transform root, string segment)
+        {
+            Transform[] transforms = root.GetComponentsInChildren<Transform>(true);
+            for (int i = 0; i < transforms.Length; i++)
+                if (ElenaNativeRigProfile.MatchesBone(transforms[i].name, segment))
+                    return transforms[i];
+            return null;
+        }
+
+        [Test]
+        public void NativeForwardKinematicsMatchesDriverForIndependentFingerControls()
+        {
+            var profile = UnityEditor.AssetDatabase.LoadAssetAtPath<
+                ElenaNativeRigProfile>(RigPath);
+            var prefab = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>(PrefabPath);
+            Assert.That(profile, Is.Not.Null);
+            Assert.That(prefab, Is.Not.Null);
+
+            GameObject root = (GameObject)UnityEngine.Object.Instantiate(prefab);
+            try
+            {
+                var driver = root.GetComponentInChildren<HandRigDriver>(true);
+                Assert.That(driver, Is.Not.Null);
+                var provider = FingertipIkPoseProvider.BuildFromProfile(
+                    profile, root.transform, "R", null,
+                    maxSpreadDeg: Mathf.Abs(driver.maxSpreadDeg),
+                    thumbOppositionStrength: driver.nativeOppositionStrength,
+                    toleranceM: 1e-3f);
+
+                float[] controls = profile.openControls != null &&
+                    profile.openControls.Length == 20
+                    ? (float[])profile.openControls.Clone()
+                    : new float[20];
+                controls[3] = 0.5f;
+                for (int digit = 1; digit < 5; digit++)
+                {
+                    int block = digit * 4;
+                    controls[block] = 0.18f + digit * 0.09f;
+                    controls[block + 1] = 0.24f + digit * 0.07f;
+                    controls[block + 2] = 0.12f + digit * 0.06f;
+                    controls[block + 3] = 0.35f + digit * 0.1f;
+                }
+                driver.SetControls(controls);
+                float[] appliedControls = (float[])driver.LastControls.Clone();
+                for (int i = 0; i < controls.Length; i++)
+                    Assert.That(appliedControls[i], Is.EqualTo(controls[i]).Within(1e-6f),
+                        "the real Elena Driver must accept the independent control probe");
+
+                var targets = new FingertipIkTarget[4];
+                string[] endpoints =
+                    { "index_03.R_end", "middle_03.R_end", "ring_03.R_end", "pinky_03.R_end" };
+                for (int i = 0; i < endpoints.Length; i++)
+                {
+                    Transform endpoint = FindSegment(root.transform, endpoints[i]);
+                    Assert.That(endpoint, Is.Not.Null, endpoints[i] + " exists on Elena");
+                    targets[i] = new FingertipIkTarget
+                    {
+                        Digit = i + 1,
+                        Position = provider.SolverFrame.InverseTransformPoint(endpoint.position),
+                    };
+                }
+
+                var result = provider.SolveTargets(targets, appliedControls);
+                Assert.That(result.AllReached, Is.True,
+                    "the profile FK must start at the same four actual Elena endpoints");
+                Assert.That(result.IterationsUsed, Is.Zero,
+                    "an already achieved actual pose must not need IK correction");
+                foreach (var tip in result.Tips)
+                    Assert.That(tip.ResidualM, Is.LessThan(1e-3f),
+                        "actual-driver endpoint prediction error is measured in metres");
+
+                var goalControls = (float[])controls.Clone();
+                for (int digit = 1; digit < 5; digit++)
+                {
+                    int block = digit * 4;
+                    goalControls[block] = Mathf.Clamp01(goalControls[block] + 0.04f);
+                    goalControls[block + 1] = Mathf.Clamp01(goalControls[block + 1] + 0.03f);
+                    goalControls[block + 2] = Mathf.Clamp01(goalControls[block + 2] + 0.02f);
+                    goalControls[block + 3] = Mathf.Clamp01(goalControls[block + 3] + 0.06f);
+                }
+                driver.SetControls(goalControls);
+                var goalTargets = new FingertipIkTarget[4];
+                for (int i = 0; i < endpoints.Length; i++)
+                {
+                    Transform endpoint = FindSegment(root.transform, endpoints[i]);
+                    goalTargets[i] = new FingertipIkTarget
+                    {
+                        Digit = i + 1,
+                        Position = provider.SolverFrame.InverseTransformPoint(endpoint.position),
+                    };
+                }
+
+                driver.SetControls(controls);
+                var moved = provider.SolveTargets(goalTargets, appliedControls);
+                Assert.That(moved.AllReached, Is.True,
+                    "native-model finite differences should solve a nearby real Elena pose");
+                Assert.That(moved.IterationsUsed, Is.GreaterThan(0),
+                    "the changed multi-finger targets require a DLS correction");
+                driver.SetControls(moved.Controls);
+                for (int i = 0; i < endpoints.Length; i++)
+                {
+                    Transform endpoint = FindSegment(root.transform, endpoints[i]);
+                    Vector3 actual = provider.SolverFrame.InverseTransformPoint(endpoint.position);
+                    Assert.That(Vector3.Distance(actual, goalTargets[i].Position),
+                        Is.LessThan(1e-3f),
+                        "the sole production Driver must reproduce the solved fingertip target");
+                }
+            }
+            finally
+            {
+                if (root != null) UnityEngine.Object.DestroyImmediate(root);
+            }
+        }
+
         [Test]
         public void Runner_SubmitsVersionedHostFrame_AndRouterAttributesAuthorizedSource()
         {
