@@ -890,6 +890,111 @@ namespace Neuralife.VirtualHand.PlayTests
 
         [UnityTest]
         [Category("CODEXH12005")]
+        public IEnumerator EveryDirectFingerJointAndSpreadMovesOnlyItsOwnSkinTip()
+        {
+            EditorSceneManager.LoadSceneInPlayMode(ScenePath,
+                new LoadSceneParameters(LoadSceneMode.Single));
+            for (int frame = 0; frame < 6; frame++) yield return null;
+
+            HostContactBatchRouter router = Object.FindObjectOfType<HostContactBatchRouter>(true);
+            IntegratedDexterousInputLabDriver driver =
+                Object.FindObjectOfType<IntegratedDexterousInputLabDriver>(true);
+            Assert.That(router, Is.Not.Null);
+            Assert.That(driver, Is.Not.Null);
+            Assert.That(driver.trackedProvider.allowDirectControlPoseFromSource, Is.True,
+                "the R24 software source must drive the existing rig with all 20 independent controls");
+            router.enabled = false;
+
+            var fingers = new[]
+            {
+                FingerContactFinger.Thumb,
+                FingerContactFinger.Index,
+                FingerContactFinger.Middle,
+                FingerContactFinger.Ring,
+                FingerContactFinger.Little,
+            };
+
+            foreach (FingerContactHand hand in new[] { FingerContactHand.Left, FingerContactHand.Right })
+            {
+                SeatedHandSide side = hand == FingerContactHand.Left
+                    ? SeatedHandSide.Left : SeatedHandSide.Right;
+                InteractiveHandPoseController.HandControls controls = hand == FingerContactHand.Left
+                    ? driver.softwarePoseSource.left : driver.softwarePoseSource.right;
+                ElenaSkinContactSampler sampler = router.handSamplers[(int)hand];
+
+                for (int activeFinger = 0; activeFinger < 5; activeFinger++)
+                for (int activeJoint = 0; activeJoint < 4; activeJoint++)
+                {
+                    for (int finger = 0; finger < 5; finger++)
+                    {
+                        for (int joint = 0; joint < 3; joint++)
+                            controls.SetJointCurl(finger, joint, 0f);
+                        controls.SetSpread(finger, 0.5f);
+                    }
+                    controls.SetSpread(0, 0.5f);
+                    driver.softwarePoseSource.BeginNewEpoch();
+                    for (int settle = 0; settle < 5; settle++) yield return null;
+
+                    var baseline = new Vector3[5];
+                    for (int finger = 0; finger < fingers.Length; finger++)
+                    {
+                        Assert.That(sampler.TryGetTipTransform(fingers[finger],
+                            out Transform tip, out _), Is.True);
+                        baseline[finger] = tip.position;
+                    }
+
+                    float expected;
+                    int channel = activeFinger * 4 + activeJoint;
+                    if (activeJoint < 3)
+                    {
+                        expected = 0.5f;
+                        controls.SetJointCurl(activeFinger, activeJoint, expected);
+                    }
+                    else
+                    {
+                        expected = 1f;
+                        controls.SetSpread(activeFinger, expected);
+                    }
+
+                    driver.softwarePoseSource.BeginNewEpoch();
+                    for (int settle = 0; settle < 12; settle++) yield return null;
+
+                    var mapped = new float[20];
+                    Assert.That(driver.trackedProvider.TryGetRetargetedControls(side, mapped), Is.True);
+                    Assert.That(mapped[channel], Is.EqualTo(expected).Within(0.02f),
+                        hand + " direct channel " + channel + " must retain its individual value");
+
+                    var displacement = new float[5];
+                    for (int finger = 0; finger < fingers.Length; finger++)
+                    {
+                        Assert.That(sampler.TryGetTipTransform(fingers[finger],
+                            out Transform tip, out _), Is.True);
+                        displacement[finger] = Vector3.Distance(baseline[finger], tip.position);
+                    }
+
+                    float activeMm = displacement[activeFinger] * 1000f;
+                    string summary = string.Join(",", fingers.Select((finger, index) =>
+                        finger + "=" + (displacement[index] * 1000f).ToString("F2",
+                            System.Globalization.CultureInfo.InvariantCulture)));
+                    Debug.Log("[CODEX-H12-005] DirectControlIsolation=" + hand +
+                        " finger=" + fingers[activeFinger] + " joint=" + activeJoint +
+                        " activeMm=" + activeMm.ToString("F2",
+                            System.Globalization.CultureInfo.InvariantCulture) + " tips=" + summary);
+                    Assert.That(activeMm, Is.GreaterThan(1f),
+                        hand + " control " + channel + " must move its actual Elena fingertip");
+                    for (int finger = 0; finger < fingers.Length; finger++)
+                    {
+                        if (finger == activeFinger) continue;
+                        Assert.That(displacement[finger], Is.LessThan(0.005f),
+                            hand + " " + fingers[activeFinger] + " control must not drag " +
+                            fingers[finger] + " fingertip; " + summary);
+                    }
+                }
+            }
+        }
+
+        [UnityTest]
+        [Category("CODEXH12005")]
         public IEnumerator IndependentSpreadInputsRetargetToTheirOwnChannels()
         {
             EditorSceneManager.LoadSceneInPlayMode(ScenePath,

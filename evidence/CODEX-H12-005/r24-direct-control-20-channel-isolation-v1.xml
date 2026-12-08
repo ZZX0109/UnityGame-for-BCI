@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="1" result="Passed" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-08 06:54:18Z" end-time="2026-12-08 06:54:19Z" duration="0.6130443">
+  <test-suite type="TestSuite" id="1000" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="138" result="Passed" start-time="2026-12-08 06:54:18Z" end-time="2026-12-08 06:54:19Z" duration="0.613044" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1175" name="Neuralife.VirtualHand.PlayTests.dll" fullname="C:/Users/Ait/Desktop/Neuralife-worktrees/codex-h12-005-r24-finger-isolation-20261208/Library/ScriptAssemblies/Neuralife.VirtualHand.PlayTests.dll" runstate="Runnable" testcasecount="138" result="Passed" start-time="2026-12-08 06:54:18Z" end-time="2026-12-08 06:54:19Z" duration="0.606578" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="66208" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1176" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="134" result="Passed" start-time="2026-12-08 06:54:18Z" end-time="2026-12-08 06:54:19Z" duration="0.606075" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1177" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="134" result="Passed" start-time="2026-12-08 06:54:18Z" end-time="2026-12-08 06:54:19Z" duration="0.605844" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1179" name="PlayTests" fullname="Neuralife.VirtualHand.PlayTests" runstate="Runnable" testcasecount="119" result="Passed" start-time="2026-12-08 06:54:18Z" end-time="2026-12-08 06:54:19Z" duration="0.605426" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="1034" name="CODEXH12005ScenePlayModeTests" fullname="Neuralife.VirtualHand.PlayTests.CODEXH12005ScenePlayModeTests" classname="Neuralife.VirtualHand.PlayTests.CODEXH12005ScenePlayModeTests" runstate="Runnable" testcasecount="19" result="Passed" start-time="2026-12-08 06:54:18Z" end-time="2026-12-08 06:54:19Z" duration="0.602626" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1044" name="EveryDirectFingerJointAndSpreadMovesOnlyItsOwnSkinTip" fullname="Neuralife.VirtualHand.PlayTests.CODEXH12005ScenePlayModeTests.EveryDirectFingerJointAndSpreadMovesOnlyItsOwnSkinTip" methodname="EveryDirectFingerJointAndSpreadMovesOnlyItsOwnSkinTip" classname="Neuralife.VirtualHand.PlayTests.CODEXH12005ScenePlayModeTests" runstate="Runnable" seed="1498900693" result="Passed" start-time="2026-12-08 06:54:18Z" end-time="2026-12-08 06:54:19Z" duration="0.594603" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                  <property name="Category" value="CODEXH12005" />
+                </properties>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[CODEX-H12-005] DirectControlIsolation=Left finger=Thumb joint=0 activeMm=9.82 tips=Thumb=9.82,Index=0.00,Middle=0.00,Ring=0.00,Little=0.00
+[CODEX-H12-005] DirectControlIsolation=Left finger=Thumb joint=1 activeMm=50.20 tips=Thumb=50.20,Index=0.00,Middle=0.00,Ring=0.00,Little=0.00
+[CODEX-H12-005] DirectControlIsolation=Left finger=Thumb joint=2 activeMm=8.12 tips=Thumb=8.12,Index=0.00,Middle=0.00,Ring=0.00,Little=0.00
+[CODEX-H12-005] DirectControlIsolation=Left finger=Thumb joint=3 activeMm=86.84 tips=Thumb=86.84,Index=0.00,Middle=0.00,Ring=0.00,Little=0.00
+[CODEX-H12-005] DirectControlIsolation=Left finger=Index joint=0 activeMm=70.83 tips=Thumb=0.00,Index=70.83,Middle=3.14,Ring=2.95,Little=2.32
+[CODEX-H12-005] DirectControlIsolation=Left finger=Index joint=1 activeMm=46.64 tips=Thumb=0.00,Index=46.64,Middle=0.00,Ring=0.00,Little=0.00
+[CODEX-H12-005] DirectControlIsolation=Left finger=Index joint=2 activeMm=21.66 tips=Thumb=0.00,Index=21.66,Middle=0.00,Ring=0.00,Little=0.00
+[CODEX-H12-005] DirectControlIsolation=Left finger=Index joint=3 activeMm=20.95 tips=Thumb=0.00,Index=20.95,Middle=0.00,Ring=0.00,Little=0.00
+[CODEX-H12-005] DirectControlIsolation=Left finger=Middle joint=0 activeMm=78.95 tips=Thumb=0.00,Index=2.92,Middle=78.95,Ring=2.95,Little=2.32
+[CODEX-H12-005] DirectControlIsolation=Left finger=Middle joint=1 activeMm=53.94 tips=Thumb=0.00,Index=0.00,Middle=53.94,Ring=0.00,Little=0.00
+[CODEX-H12-005] DirectControlIsolation=Left finger=Middle joint=2 activeMm=24.68 tips=Thumb=0.00,Index=0.00,Middle=24.68,Ring=0.00,Little=0.00
+[CODEX-H12-005] DirectControlIsolation=Left finger=Middle joint=3 activeMm=22.09 tips=Thumb=0.00,Index=0.00,Middle=22.09,Ring=0.00,Little=0.00
+[CODEX-H12-005] DirectControlIsolation=Left finger=Ring joint=0 activeMm=84.06 tips=Thumb=0.00,Index=2.92,Middle=3.14,Ring=84.06,Little=2.32
+[CODEX-H12-005] DirectControlIsolation=Left finger=Ring joint=1 activeMm=40.76 tips=Thumb=0.00,Index=0.00,Middle=0.00,Ring=40.76,Little=0.00
+[CODEX-H12-005] DirectControlIsolation=Left finger=Ring joint=2 activeMm=20.17 tips=Thumb=0.00,Index=0.00,Middle=0.00,Ring=20.17,Little=0.00
+[CODEX-H12-005] DirectControlIsolation=Left finger=Ring joint=3 activeMm=20.93 tips=Thumb=0.00,Index=0.00,Middle=0.00,Ring=20.93,Little=0.00
+[CODEX-H12-005] DirectControlIsolation=Left finger=Little joint=0 activeMm=73.17 tips=Thumb=0.00,Index=2.92,Middle=3.14,Ring=2.95,Little=73.17
+[CODEX-H12-005] DirectControlIsolation=Left finger=Little joint=1 activeMm=20.55 tips=Thumb=0.00,Index=0.00,Middle=0.00,Ring=0.00,Little=20.55
+[CODEX-H12-005] DirectControlIsolation=Left finger=Little joint=2 activeMm=7.92 tips=Thumb=0.00,Index=0.00,Middle=0.00,Ring=0.00,Little=7.92
+[CODEX-H12-005] DirectControlIsolation=Left finger=Little joint=3 activeMm=15.93 tips=Thumb=0.00,Index=0.00,Middle=0.00,Ring=0.00,Little=15.93
+[CODEX-H12-005] DirectControlIsolation=Right finger=Thumb joint=0 activeMm=9.82 tips=Thumb=9.82,Index=0.00,Middle=0.00,Ring=0.00,Little=0.00
+[CODEX-H12-005] DirectControlIsolation=Right finger=Thumb joint=1 activeMm=50.20 tips=Thumb=50.20,Index=0.00,Middle=0.00,Ring=0.00,Little=0.00
+[CODEX-H12-005] DirectControlIsolation=Right finger=Thumb joint=2 activeMm=8.12 tips=Thumb=8.12,Index=0.00,Middle=0.00,Ring=0.00,Little=0.00
+[CODEX-H12-005] DirectControlIsolation=Right finger=Thumb joint=3 activeMm=86.84 tips=Thumb=86.84,Index=0.00,Middle=0.00,Ring=0.00,Little=0.00
+[CODEX-H12-005] DirectControlIsolation=Right finger=Index joint=0 activeMm=70.83 tips=Thumb=0.00,Index=70.83,Middle=3.14,Ring=2.95,Little=2.32
+[CODEX-H12-005] DirectControlIsolation=Right finger=Index joint=1 activeMm=46.64 tips=Thumb=0.00,Index=46.64,Middle=0.00,Ring=0.00,Little=0.00
+[CODEX-H12-005] DirectControlIsolation=Right finger=Index joint=2 activeMm=21.66 tips=Thumb=0.00,Index=21.66,Middle=0.00,Ring=0.00,Little=0.00
+[CODEX-H12-005] DirectControlIsolation=Right finger=Index joint=3 activeMm=20.95 tips=Thumb=0.00,Index=20.95,Middle=0.00,Ring=0.00,Little=0.00
+[CODEX-H12-005] DirectControlIsolation=Right finger=Middle joint=0 activeMm=78.95 tips=Thumb=0.00,Index=2.92,Middle=78.95,Ring=2.95,Little=2.32
+[CODEX-H12-005] DirectControlIsolation=Right finger=Middle joint=1 activeMm=53.94 tips=Thumb=0.00,Index=0.00,Middle=53.94,Ring=0.00,Little=0.00
+[CODEX-H12-005] DirectControlIsolation=Right finger=Middle joint=2 activeMm=24.68 tips=Thumb=0.00,Index=0.00,Middle=24.68,Ring=0.00,Little=0.00
+[CODEX-H12-005] DirectControlIsolation=Right finger=Middle joint=3 activeMm=22.09 tips=Thumb=0.00,Index=0.00,Middle=22.09,Ring=0.00,Little=0.00
+[CODEX-H12-005] DirectControlIsolation=Right finger=Ring joint=0 activeMm=84.06 tips=Thumb=0.00,Index=2.92,Middle=3.14,Ring=84.06,Little=2.32
+[CODEX-H12-005] DirectControlIsolation=Right finger=Ring joint=1 activeMm=40.76 tips=Thumb=0.00,Index=0.00,Middle=0.00,Ring=40.76,Little=0.00
+[CODEX-H12-005] DirectControlIsolation=Right finger=Ring joint=2 activeMm=20.17 tips=Thumb=0.00,Index=0.00,Middle=0.00,Ring=20.17,Little=0.00
+[CODEX-H12-005] DirectControlIsolation=Right finger=Ring joint=3 activeMm=20.93 tips=Thumb=0.00,Index=0.00,Middle=0.00,Ring=20.93,Little=0.00
+[CODEX-H12-005] DirectControlIsolation=Right finger=Little joint=0 activeMm=73.17 tips=Thumb=0.00,Index=2.92,Middle=3.14,Ring=2.95,Little=73.17
+[CODEX-H12-005] DirectControlIsolation=Right finger=Little joint=1 activeMm=20.55 tips=Thumb=0.00,Index=0.00,Middle=0.00,Ring=0.00,Little=20.55
+[CODEX-H12-005] DirectControlIsolation=Right finger=Little joint=2 activeMm=7.92 tips=Thumb=0.00,Index=0.00,Middle=0.00,Ring=0.00,Little=7.92
+[CODEX-H12-005] DirectControlIsolation=Right finger=Little joint=3 activeMm=15.93 tips=Thumb=0.00,Index=0.00,Middle=0.00,Ring=0.00,Little=15.93
+]]></output>
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>
