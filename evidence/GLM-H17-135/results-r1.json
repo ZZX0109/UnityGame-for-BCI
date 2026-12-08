@@ -1,0 +1,46 @@
+{
+ "task": "GLM-H17-135",
+ "round": "r1",
+ "suite": "Neuralife.VirtualHand.Tests.SpatialFingertipTargetLabTests",
+ "platform": "PlayMode",
+ "unity": "2022.3.62f3c1 batchmode -runTests",
+ "summary": {
+  "total": "4",
+  "passed": "4",
+  "failed": "0"
+ },
+ "cases": [
+  {
+   "name": "FrozenTip_CannotComplete",
+   "result": "Passed"
+  },
+  {
+   "name": "OperatorLayer_Status_Trace_Screenshot",
+   "result": "Passed"
+  },
+  {
+   "name": "ThreeUnplannedTargets_BothSides_Complete",
+   "result": "Passed"
+  },
+  {
+   "name": "WrongFingerProbe_Counts_ButDoesNotComplete",
+   "result": "Passed"
+  }
+ ],
+ "receipts": {
+  "codeSha": "1d10db277c97244f5635044b4e71a5cd3b89ac72",
+  "codeShaNote": "the r1 code+evidence commit, measured from a clean tree BEFORE this receipts file exists",
+  "evidenceHeadSha": "final-HEAD-after-receipts-commit (documented in the receipt commit message; a file cannot contain its own committing SHA)",
+  "unityExitCode": "0",
+  "exitCodeSource": "measured by the runner, not hardcoded",
+  "capture": "r1-scene.png (bilateral Elena hands + live operator status screen + orange target marker)",
+  "sceneBuildLog": "r1-buildscene.log"
+ },
+ "review_responses": {
+  "spec step: operable saved scene with side/finger selection and arbitrary target": "the task-owned SpatialFingertipTargetLab gives the committed scene an operator layer (1-5 finger, Tab side, IJKL+UO 1 cm target steps, H evaluate, R reset) plus a public SelectForTest seam that routes the SAME state change; the target marker is an operator-movable 3D sphere",
+  "spec acceptance: three unplanned targets on both sides": "ThreeUnplannedTargets_BothSides_Complete drops the marker on the RESOLVED ACTUAL tip of Index/Middle/Little per side (coordinates come from the live rig, not a script) with a 5 mm distinct waypoint offset and completes all six waypoints through the dwell gate",
+  "spec acceptance: frozen/missing/wrong cannot complete": "FrozenTip_CannotComplete holds a far marker 200 evaluates with zero completions and the typed out-of-touch-radius refusal; WrongFingerProbe_Counts_ButDoesNotComplete puts the marker on the ring tip while index is configured — counted, never scored",
+  "spec acceptance: visible target/tip, measured distance, trace": "r1-scene.png eyeball-verified; ExportTrace carries side/finger/waypoint/completed/distanceM/dwellS/wrongFinger/wrongSide/refusal plus the software-only provenance banner"
+ },
+ "result": "PASS"
+}
