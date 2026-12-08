@@ -95,6 +95,14 @@ namespace Neuralife.VirtualHand.Rehabilitation
         float _errorSquareSum;
         int _errorSamples;
 
+        // r3 (review R2): the consumed-frame receipt — the epoch and the
+        // revision of the last routed frame a scoring sample consumed,
+        // so the SAME frame can never score twice
+        long _consumedEpoch;
+        long _consumedRevision;
+        double _consumedTimestampS;
+        bool _haveReceipt;
+
         /// <summary>(Spec: ConfigureJointTargets.) Sets a graded
         /// MCP/PIP/DIP goal in ACTUAL BONE DEGREES from the neutral
         /// captured at this instant. The neutral is measured from the
@@ -172,6 +180,10 @@ namespace Neuralife.VirtualHand.Rehabilitation
             _lastSource = string.Empty;
             _errorSquareSum = 0;
             _errorSamples = 0;
+            _haveReceipt = false;
+            _consumedEpoch = 0;
+            _consumedRevision = 0;
+            _consumedTimestampS = 0;
 
             LastReport = new GradedReport
             {
@@ -256,6 +268,33 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 LastRefusal = "source-switch";
                 RestartDwell();
             }
+            if (_haveReceipt && snap.Epoch == _consumedEpoch &&
+                snap.Revision <= _consumedRevision)
+            {
+                // r3 (review R2): a scoring sample must consume a NEWLY
+                // routed per-side revision in the current epoch —
+                // re-observing an already-consumed frame must not accrue
+                // dwell on the local clock alone
+                LastRefusal = "provenance-stale-revision";
+                RestartDwell();
+                return false;
+            }
+            if (_haveReceipt && snap.Epoch == _consumedEpoch &&
+                snap.TimestampS < _consumedTimestampS)
+            {
+                // an OLDER frame timestamp inside the same epoch is a
+                // replay of stale input
+                LastRefusal = "provenance-stale-timestamp";
+                RestartDwell();
+                return false;
+            }
+            // r3 (review R2): remember the consumed receipt so the same
+            // frame can never score twice (out-of-band samples consume
+            // too; a NEW epoch is a fresh authorized session)
+            _haveReceipt = true;
+            _consumedEpoch = snap.Epoch;
+            _consumedRevision = snap.Revision;
+            _consumedTimestampS = snap.TimestampS;
             return ObserveActual(Now(), snap.SourceId);
         }
 
@@ -425,6 +464,10 @@ namespace Neuralife.VirtualHand.Rehabilitation
             _lastSource = string.Empty;
             _errorSquareSum = 0;
             _errorSamples = 0;
+            _haveReceipt = false;
+            _consumedEpoch = 0;
+            _consumedRevision = 0;
+            _consumedTimestampS = 0;
             LastTraceSample = null;
             LastReport = null;
             LastRefusal = "reset";

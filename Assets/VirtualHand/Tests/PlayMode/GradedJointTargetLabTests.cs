@@ -386,6 +386,71 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 "fresh contiguous dwell after re-hold");
         }
 
+        [UnityTest]
+        public IEnumerator OneFrame_ManyObservations_DoesNotScore()
+        {
+            // r3 (review R2): ONE routed frame observed MANY times must
+            // not accrue dwell on the local monotonic clock alone
+            var target = MeasureTargetDeg(HandSide.Right, 3, 0.5f);
+            Assert.IsTrue(_graded.ConfigureJointTargets(HandSide.Right,
+                "index", target, 8f, 0.05f));
+
+            // a single fresh authorized frame carrying the held pose
+            RouteToConvergence(200, ServoRight(3, 0.5f,
+                new[] { 0.5f, 0.5f, 0.5f }));
+            Assert.IsTrue(_graded.ObserveActual(),
+                "the first consume of a fresh frame scores: " +
+                _graded.LastRefusal);
+
+            // MANY observations of the SAME frame: every one is a typed
+            // refusal and RESETS the dwell, even while real time passes
+            for (int i = 0; i < 8; i++)
+            {
+                Assert.IsFalse(_graded.ObserveActual(),
+                    "a duplicate observation must be refused");
+                StringAssert.Contains("provenance-stale-revision",
+                    _graded.LastRefusal);
+                yield return new WaitForSecondsRealtime(0.03f);
+            }
+            var report = _graded.Evaluate();
+            Assert.IsFalse(report.Achieved,
+                "no instant completion without new routed input");
+            Assert.AreEqual(0f, report.ValidDwellSeconds, 1e-6,
+                "duplicate observations contribute zero dwell");
+        }
+
+        [UnityTest]
+        public IEnumerator FreshFrameRecovery_AfterDuplicateRefusal()
+        {
+            // r3 (review R2): after a duplicate refusal, a NEWLY routed
+            // frame recovers the sample stream and the dwell accrues
+            var target = MeasureTargetDeg(HandSide.Right, 3, 0.5f);
+            Assert.IsTrue(_graded.ConfigureJointTargets(HandSide.Right,
+                "index", target, 8f, 0.05f));
+
+            RouteToConvergence(200, ServoRight(3, 0.5f,
+                new[] { 0.5f, 0.5f, 0.5f }));
+            Assert.IsTrue(_graded.ObserveActual());
+            Assert.IsFalse(_graded.ObserveActual(),
+                "the immediate re-observe is a duplicate");
+
+            // fresh frames recover: each new routed revision is consumed
+            for (int i = 0; i < 5; i++)
+            {
+                RouteToConvergence(200, ServoRight(3, 0.5f,
+                    new[] { 0.5f, 0.5f, 0.5f }));
+                Assert.IsTrue(_graded.ObserveActual(),
+                    "fresh-frame recovery: " + _graded.LastRefusal);
+                yield return new WaitForSecondsRealtime(0.03f);
+            }
+            Assert.Greater(_graded.Evaluate().ValidDwellSeconds, 0f,
+                "fresh routed frames accrue a valid dwell after the " +
+                "duplicate refusal");
+            Assert.IsTrue(_graded.Evaluate().Achieved,
+                "the later valid completion after duplicate refusals " +
+                "(no instant scoring, only real new input)");
+        }
+
         [Test]
         public void InvalidConfigurations_TypedRefusals()
         {

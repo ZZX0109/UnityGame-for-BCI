@@ -1,0 +1,86 @@
+{
+  "task": "GLM-H17-140",
+  "round": "r3",
+  "generatedAt": "2026-12-08",
+  "source": "NUnit XML results-r3.xml (Unity 2022.3.62f3c1 PlayMode, -testFilter Neuralife.VirtualHand.Rehabilitation.GradedJointTargetLabTests)",
+  "summary": {
+    "total": 12,
+    "passed": 12,
+    "failed": 0,
+    "inconclusive": 0,
+    "skipped": 0
+  },
+  "tests": [
+    {
+      "name": "Dropout_RestartsDwell",
+      "result": "Passed",
+      "duration": "0.376804"
+    },
+    {
+      "name": "ExportTrace_MachineReadable_WithProvenance",
+      "result": "Passed",
+      "duration": "0.140111"
+    },
+    {
+      "name": "FreshFrameRecovery_AfterDuplicateRefusal",
+      "result": "Passed",
+      "duration": "0.174188"
+    },
+    {
+      "name": "InvalidConfigurations_TypedRefusals",
+      "result": "Passed",
+      "duration": "0.011676"
+    },
+    {
+      "name": "KnownAnswer_Errors_AndDwell",
+      "result": "Passed",
+      "duration": "0.394655"
+    },
+    {
+      "name": "OneFrame_ManyObservations_DoesNotScore",
+      "result": "Passed",
+      "duration": "0.255882"
+    },
+    {
+      "name": "Reset_ClearsConfiguration",
+      "result": "Passed",
+      "duration": "0.010366"
+    },
+    {
+      "name": "SavedScene_Exists_WithExpectedWiring",
+      "result": "Passed",
+      "duration": "0.011235"
+    },
+    {
+      "name": "SpoofedClockAndSource_CannotScore",
+      "result": "Passed",
+      "duration": "0.009481"
+    },
+    {
+      "name": "VisualCapture_BilateralScene_Legible",
+      "result": "Passed",
+      "duration": "0.326070"
+    },
+    {
+      "name": "WrongDistribution_CannotPass",
+      "result": "Passed",
+      "duration": "0.270541"
+    },
+    {
+      "name": "WrongSide_MotionCannotScore",
+      "result": "Passed",
+      "duration": "0.018396"
+    }
+  ],
+  "review_R2_items_addressed": [
+    "per-scoring-sample consumes a newly routed per-side revision in the current epoch: _consumedEpoch/_consumedRevision receipt; duplicate observation -> typed provenance-stale-revision refusal + dwell restart",
+    "snapshot timestamp freshness validated: older TimestampS inside the same epoch -> typed provenance-stale-timestamp refusal + dwell restart",
+    "loss (no authorized lane) and source switch still restart dwell (r2 gates preserved)",
+    "one-frame-many-observations negative: OneFrame_ManyObservations_DoesNotScore (8 duplicate observations on real elapsed time, dwell stays 0, no instant completion)",
+    "fresh-frame recovery positive: FreshFrameRecovery_AfterDuplicateRefusal (duplicate refusal then 5 fresh routed frames -> dwell accrues and Achieved)",
+    "caller-supplied overload stays compile-gated test-only (#if UNITY_INCLUDE_TESTS); no shared Host/Router/Driver edits"
+  ],
+  "implementation": [
+    "GradedJointTargetLab: consumed-frame receipt (epoch/revision/timestamp) recorded on every sample consumed through the parameterless ObserveActual (including out-of-band ones); same-epoch duplicate/stale-timestamp frames are typed refusals that restart the dwell; new epoch is a fresh authorized session; receipt cleared on ConfigureJointTargets and Reset"
+  ]
+}
