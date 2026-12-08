@@ -60,6 +60,24 @@ namespace Neuralife.VirtualHand.Rehabilitation
         bool _syncDwellMet;          // r2: dwell window completed
         bool _leftInBand;            // r2: CURRENT in-radius state
         bool _rightInBand;
+        SeatedHandSide _lastConsumedSide; // r3: consumption ledger
+        double _lastConsumedStampS = -1;
+
+        [Tooltip("r3: deterministic provenance router seam (tests/partial " +
+                 "scenes); the host's router is resolved when null.")]
+        public HandInteractionRouter provenanceRouter;
+
+        [Tooltip("r3: deterministic provenance EDGE seam (tests/partial " +
+                 "scenes): when set, this edge IS the accepted " +
+                 "provenance for the next sample (one consume).")]
+        public HandGestureEvent? provenanceEdgeOverride;
+
+        [Tooltip("r3: when true, a provenanceEdgeOverride consumption " +
+                 "clears it (one edge = one sample).")]
+        public bool provenanceEdgeOverrideConsumable;
+
+        SeatedHandSide _provenanceSide;
+        double _provenanceStampS = -1;
         float _leftPathLength;
         float _rightPathLength;
         Vector3? _leftPrevTip;
@@ -158,6 +176,8 @@ namespace Neuralife.VirtualHand.Rehabilitation
             _firstSampleTime = -1;
             _lastSampleTime = -1;
             _sampleCount = 0;
+            _lastConsumedSide = default;
+            _lastConsumedStampS = -1;
             _wrongSideContacts = 0;
             _leftDistM = -1f;
             _rightDistM = -1f;
@@ -190,15 +210,18 @@ namespace Neuralife.VirtualHand.Rehabilitation
         }
 
         /// <summary>(Spec function: SampleActualOutput.) One BOTH-hands
-        /// sample tick. r2 (review v4): the sample is DERIVED, not
-        /// caller-labelled — tips resolve only from the wired driver
-        /// subtrees (missing rig refuses), the clock is the shared
-        /// monotonic one, duplicate timestamps and stale sample gaps
-        /// fail closed, and a target relocation resets that side's
-        /// entry. Synchronous arrival is a DWELL WINDOW (both hands in
-        /// their assigned radii for DwellSecondsRequired continuously),
-        /// never a forever-latch; alternating latches per hand in any
-        /// order and reports the lag.</summary>
+        /// sample tick. r3 (review v7): every sample CONSUMES an accepted
+        /// HandInteractionRouter edge as its authoritative provenance —
+        /// the lab never self-declares a constant source. No router
+        /// (typed provenance-router-missing) or no live accepted edge
+        /// (provenance-no-accepted-edge) fails closed; the edge's side
+        /// must match the exercised hand; the edge's own timestamp is
+        /// the sample's provenance stamp. Tips resolve only from the
+        /// wired driver subtrees, the clock is the shared monotonic one,
+        /// duplicate timestamps and stale sample gaps fail closed, and
+        /// a target relocation resets that side's entry. Synchronous
+        /// arrival is a DWELL WINDOW whose verdict DECAYS on departure
+        /// (r3), never a forever-latch.</summary>
         public bool SampleActualOutput()
         {
             if (leftDriver == null || rightDriver == null)
@@ -206,6 +229,83 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 // spec edge case: missing actual rig fails closed
                 LastRefusal = "missing-actual-rig";
                 return false;
+            }
+            // r3 (review v7): the AUTHORITATIVE provenance gate — read
+            // one accepted GraspStart edge from the wired router chain.
+            // provenanceRouter (when wired by the builder/tests) is the
+            // deterministic seam; otherwise resolve the host's router.
+            SeatedHandSide edgeSide;
+            double edgeStamp;
+            if (provenanceEdgeOverride.HasValue)
+            {
+                // deterministic test/partial-scene seam: the injected
+                // edge IS the accepted provenance (one consume)
+                var e = provenanceEdgeOverride.Value;
+                edgeSide = e.side;
+                edgeStamp = e.timestamp;
+                bool dup = edgeStamp == _lastConsumedStampS &&
+                           edgeSide == _lastConsumedSide &&
+                           _lastConsumedStampS >= 0;
+                if (provenanceEdgeOverrideConsumable)
+                    provenanceEdgeOverride = null;
+                if (dup)
+                {
+                    LastRefusal = "provenance-duplicate-edge";
+                    return false;
+                }
+                _provenanceSide = edgeSide;
+                _provenanceStampS = edgeStamp;
+                _lastConsumedSide = edgeSide;
+                _lastConsumedStampS = edgeStamp;
+            }
+            else
+            {
+                var router = provenanceRouter;
+                if (router == null)
+                {
+                    var host = FindObjectOfType<VirtualHandHost>();
+                    if (host == null)
+                    {
+                        LastRefusal = "provenance-router-missing";
+                        return false;
+                    }
+                    if (host.interactionRouter == null)
+                        host.interactionRouter =
+                            host.GetComponent<HandInteractionRouter>();
+                    router = host.interactionRouter;
+                }
+                if (router == null)
+                {
+                    LastRefusal = "provenance-router-missing";
+                    return false;
+                }
+                bool leftEdge =
+                    router.LeftEvent.type == HandGestureType.GraspStart;
+                bool rightEdge =
+                    router.RightEvent.type == HandGestureType.GraspStart;
+                if (!leftEdge && !rightEdge)
+                {
+                    LastRefusal = "provenance-no-accepted-edge";
+                    return false;
+                }
+                edgeSide = leftEdge ? SeatedHandSide.Left
+                    : SeatedHandSide.Right;
+                edgeStamp = leftEdge
+                    ? router.LeftEvent.timestamp
+                    : router.RightEvent.timestamp;
+                bool dupEdge = edgeStamp == _lastConsumedStampS &&
+                               edgeSide == _lastConsumedSide &&
+                               _lastConsumedStampS >= 0;
+                if (dupEdge)
+                {
+                    LastRefusal = "provenance-duplicate-edge";
+                    return false;
+                }
+                _provenanceSide = edgeSide;
+                _provenanceStampS = edgeStamp;
+                _lastConsumedSide = edgeSide;
+                _lastConsumedStampS = edgeStamp;
+                router.ResetHeldState();
             }
             double now = Now();
             if (_lastSampleTime >= 0 && now <= _lastSampleTime)
@@ -297,7 +397,16 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 }
                 else
                 {
-                    _dwellSeconds = 0f; // the window is broken
+                    // r3 (review v7): DEPARTURE DECAYS THE VERDICT — a
+                    // hand leaving its band clears the dwell window, the
+                    // met-verdict, the per-hand arrival latches and the
+                    // trial latch, so the full window must be
+                    // re-established before Evaluate can pass again.
+                    _dwellSeconds = 0f;
+                    _syncDwellMet = false;
+                    _scored = false;
+                    _leftArrived = false;
+                    _rightArrived = false;
                 }
             }
             else // Alternating: per-hand latch in either order
@@ -412,6 +521,8 @@ namespace Neuralife.VirtualHand.Rehabilitation
             _firstSampleTime = -1;
             _lastSampleTime = -1;
             _sampleCount = 0;
+            _lastConsumedSide = default;
+            _lastConsumedStampS = -1;
             _wrongSideContacts = 0;
             _leftDistM = -1f;
             _rightDistM = -1f;
@@ -431,6 +542,11 @@ namespace Neuralife.VirtualHand.Rehabilitation
             var tipR = TipTransform(HandSide.Right);
             return "{\"mode\": \"" + _mode + "\"" +
                    ", \"source\": \"" + SampleSource + "\"" +
+                   ", \"provenanceEdgeSide\": \"" + _provenanceSide + "\"" +
+                   ", \"provenanceStampS\": " +
+                   (_provenanceStampS < 0
+                       ? "null"
+                       : _provenanceStampS.ToString("0.000", inv)) +
                    ", \"leftTargetFor\": \"" + _leftTargetFor + "\"" +
                    ", \"leftTipM\": " + V(tipL, inv) +
                    ", \"rightTipM\": " + V(tipR, inv) +

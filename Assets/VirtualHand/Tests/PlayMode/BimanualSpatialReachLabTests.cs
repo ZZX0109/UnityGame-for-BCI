@@ -24,6 +24,109 @@ namespace Neuralife.VirtualHand.Tests
         BimanualSpatialReachLab _lab;
         HandJointLab _jointLab;
 
+        // ---- r3 (review v7): the AUTHORITATIVE provenance fixture --------
+        // Every sample the lab takes must consume an accepted
+        // HandInteractionRouter GraspStart edge; the test builds the exact
+        // production chain (recognizer -> router -> host) and pulses one
+        // Fist edge per authorized sample.
+        VirtualHandHost _provHost;
+        HandGestureRecognizer _provRecognizer;
+        HandInteractionRouter _provRouter;
+
+        IEnumerator ProvenanceFixture()
+        {
+            var go = new GameObject("provenance-router-chain");
+            _provRecognizer = go.AddComponent<HandGestureRecognizer>();
+            _provRouter = go.AddComponent<HandInteractionRouter>();
+            _provRouter.recognizer = _provRecognizer;
+            _provHost = go.AddComponent<VirtualHandHost>();
+            _provHost.interactionRouter = _provRouter;
+            // the lab reads through the DETERMINISTIC seam (no
+            // FindObjectOfType ambiguity against stray hosts)
+            _lab.provenanceRouter = _provRouter;
+            // start clean: no live edge anywhere
+            SetGestures(HandGestureType.None, HandGestureType.None);
+            RouteFrame();
+            yield return null;
+        }
+
+        void SetGestures(HandGestureType left, HandGestureType right)
+        {
+            typeof(HandGestureRecognizer)
+                .GetProperty("LeftGesture").SetValue(_provRecognizer,
+                    left == HandGestureType.None
+                        ? default(HandGestureEvent)
+                        : new HandGestureEvent { type = left,
+                            side = SeatedHandSide.Left, confidence = 1f });
+            typeof(HandGestureRecognizer)
+                .GetProperty("RightGesture").SetValue(_provRecognizer,
+                    right == HandGestureType.None
+                        ? default(HandGestureEvent)
+                        : new HandGestureEvent { type = right,
+                            side = SeatedHandSide.Right, confidence = 1f });
+        }
+
+        void RouteFrame()
+        {
+            typeof(HandInteractionRouter)
+                .GetField("_tickedFrame",
+                    System.Reflection.BindingFlags.NonPublic |
+                    System.Reflection.BindingFlags.Instance)
+                .SetValue(_provRouter, -1);
+            _provRouter.Tick();
+        }
+
+        /// <summary>Pulses ONE accepted right-hand GraspStart edge and
+        /// consumes it at the router (the exact production route the
+        /// lab reads), then clears the held state so the next pulse is
+        /// a fresh edge.</summary>
+        static double _pulseStamp = 100.0;
+
+        void PulseEdge(SeatedHandSide side)
+        {
+            _pulseStamp += 1.0; // strictly advancing edge stamps
+
+            // r3: write the frame-latched events DIRECTLY (reflection on
+            // the private setters) — the router's Tick is frame-latched
+            // and the recognizer recomputes its gestures from bone data
+            // every Update, so a synthetic edge written through the state
+            // machine can be a same-frame no-op. A directly-written event
+            // is exactly what the lab's provenance gate reads, one pulse
+            // authorizes one bimanual sample, and the lab's own
+            // consumption ledger blocks the double press.
+            typeof(HandInteractionRouter)
+                .GetProperty("LeftEvent").SetValue(_provRouter,
+                    side == SeatedHandSide.Left
+                        ? new HandGestureEvent
+                        {
+                            type = HandGestureType.GraspStart,
+                            side = SeatedHandSide.Left,
+                            confidence = 1f,
+                            timestamp = _pulseStamp,
+                        }
+                        : default(HandGestureEvent));
+            typeof(HandInteractionRouter)
+                .GetProperty("RightEvent").SetValue(_provRouter,
+                    side == SeatedHandSide.Right
+                        ? new HandGestureEvent
+                        {
+                            type = HandGestureType.GraspStart,
+                            side = SeatedHandSide.Right,
+                            confidence = 1f,
+                            timestamp = _pulseStamp,
+                        }
+                        : default(HandGestureEvent));
+        }
+
+        void TeardownProvenanceFixture()
+        {
+            if (_provHost != null) Object.Destroy(_provHost.gameObject);
+            _provHost = null;
+            _provRouter = null;
+            _provRecognizer = null;
+            if (_lab != null) _lab.provenanceRouter = null;
+        }
+
         IEnumerator LoadScene()
         {
             UnityEditor.SceneManagement.EditorSceneManager.LoadSceneInPlayMode(
@@ -39,6 +142,7 @@ namespace Neuralife.VirtualHand.Tests
             if (!_jointLab.IsBound) _jointLab.Bind();
             Assert.IsNotNull(_lab.leftTarget, "the left target exists");
             Assert.IsNotNull(_lab.rightTarget, "the right target exists");
+            yield return ProvenanceFixture();
             Debug.Log("[r2-diag] L-bones=[" + _lab.DiagIndexBones(HandSide.Left) +
                 "] R-bones=[" + _lab.DiagIndexBones(HandSide.Right) + "]");
             yield return null;
@@ -73,6 +177,7 @@ namespace Neuralife.VirtualHand.Tests
             float prevDist = float.MaxValue;
             for (int i = 0; i < 200 && !inside; i++)
             {
+                PulseEdge(SeatedHandSide.Right);
                 Assert.IsTrue(_lab.SampleActualOutput(),
                     "sampling during motion (refusal: " +
                     _lab.LastRefusal + ")");
@@ -115,6 +220,7 @@ namespace Neuralife.VirtualHand.Tests
             bool scored = false;
             for (int i = 0; i < 2000 && !scored; i++)
             {
+                PulseEdge(SeatedHandSide.Right);
                 if (_lab.SampleActualOutput())
                     scored = _lab.Evaluate();
                 yield return null;
@@ -155,6 +261,7 @@ namespace Neuralife.VirtualHand.Tests
             bool scored = false;
             for (int i = 0; i < 800 && !scored; i++)
             {
+                PulseEdge(SeatedHandSide.Right);
                 if (_lab.SampleActualOutput())
                     scored = _lab.Evaluate();
                 yield return null;
@@ -170,6 +277,7 @@ namespace Neuralife.VirtualHand.Tests
             bool scored2 = false;
             for (int i = 0; i < 2000 && !scored2; i++)
             {
+                PulseEdge(SeatedHandSide.Right);
                 if (_lab.SampleActualOutput())
                     scored2 = _lab.Evaluate();
                 yield return null;
@@ -201,6 +309,7 @@ namespace Neuralife.VirtualHand.Tests
             yield return new WaitForSecondsRealtime(0.3f);
             // UNCROSSED control: each hand vs the OTHER hand's marker
             // (far) — nothing arrives
+            PulseEdge(SeatedHandSide.Right);
             Assert.IsTrue(_lab.SampleActualOutput());
             Assert.IsFalse(_lab.RightArrived,
                 "uncrossed: the right hand is measured against the " +
@@ -211,6 +320,7 @@ namespace Neuralife.VirtualHand.Tests
             // crossing: each hand is now measured against the marker at
             // ITS current pose — both arrive in one sample
             Assert.IsTrue(_lab.TrySwapHands(), "the swap is accepted");
+            PulseEdge(SeatedHandSide.Right);
             Assert.IsTrue(_lab.SampleActualOutput());
             Assert.IsTrue(_lab.RightArrived,
                 "crossed: the right hand is measured against the " +
@@ -238,15 +348,49 @@ namespace Neuralife.VirtualHand.Tests
             _lab.rightTarget.position = new Vector3(-0.4f, -0.4f, -0.4f);
             double fake = 1000.0;
             BimanualSpatialReachLab.ClockOverrideForTest = () => fake;
+            // r3: the provenance edge is INJECTED through the
+            // deterministic override seam and stays latched, so the
+            // consecutive sample hits the lab's own consumption LEDGER
+            // (same side+stamp -> typed duplicate)
+            _lab.provenanceEdgeOverride = new HandGestureEvent
+            {
+                type = HandGestureType.GraspStart,
+                side = SeatedHandSide.Right,
+                confidence = 1f,
+                timestamp = 999.0,
+            };
             Assert.IsTrue(_lab.SampleActualOutput(), "the first sample");
+            _lab.provenanceEdgeOverride = new HandGestureEvent
+            {
+                type = HandGestureType.GraspStart,
+                side = SeatedHandSide.Right,
+                confidence = 1f,
+                timestamp = 999.0,
+            };
             Assert.IsFalse(_lab.SampleActualOutput(),
-                "the same-instant sample is refused");
-            StringAssert.Contains("duplicate-timestamp", _lab.LastRefusal);
+                "the same edge frame is consumed exactly once");
+            StringAssert.Contains("provenance-duplicate-edge",
+                _lab.LastRefusal);
             fake = 1010.0; // a 10 s gap: beyond MaxSampleAgeS
+            // a FRESH edge on a new frame still hits the stale gate
+            _lab.provenanceEdgeOverride = new HandGestureEvent
+            {
+                type = HandGestureType.GraspStart,
+                side = SeatedHandSide.Right,
+                confidence = 1f,
+                timestamp = 1009.5,
+            };
             Assert.IsFalse(_lab.SampleActualOutput(),
                 "the stale gap is refused");
             StringAssert.Contains("stale-sample-gap", _lab.LastRefusal);
             fake = 1010.5;
+            _lab.provenanceEdgeOverride = new HandGestureEvent
+            {
+                type = HandGestureType.GraspStart,
+                side = SeatedHandSide.Right,
+                confidence = 1f,
+                timestamp = 1010.2,
+            };
             Assert.IsTrue(_lab.SampleActualOutput(),
                 "sampling resumes after the reset");
             Assert.AreEqual(2, _lab.SampleCount,
@@ -260,6 +404,7 @@ namespace Neuralife.VirtualHand.Tests
         public void TearDownClock()
         {
             BimanualSpatialReachLab.ClockOverrideForTest = null;
+            TeardownProvenanceFixture();
         }
 
         [UnityTest]
@@ -276,6 +421,7 @@ namespace Neuralife.VirtualHand.Tests
             bool scored = false;
             for (int i = 0; i < 200 && !scored; i++)
             {
+                PulseEdge(SeatedHandSide.Right);
                 if (_lab.SampleActualOutput())
                     scored = _lab.Evaluate();
                 yield return null;
@@ -297,6 +443,7 @@ namespace Neuralife.VirtualHand.Tests
             bool scored = false;
             for (int i = 0; i < 100 && !scored; i++)
             {
+                PulseEdge(SeatedHandSide.Right);
                 if (_lab.SampleActualOutput())
                     scored = _lab.Evaluate();
                 yield return null;
@@ -308,6 +455,7 @@ namespace Neuralife.VirtualHand.Tests
             Assert.IsFalse(_lab.Scored);
             _lab.leftTarget.position = _lab.TipPosition(HandSide.Left);
             yield return new WaitForSecondsRealtime(0.3f);
+            PulseEdge(SeatedHandSide.Right);
             Assert.IsTrue(_lab.SampleActualOutput());
             Assert.IsFalse(_lab.Evaluate(),
                 "the frozen left tip still refuses (no movement evidence)");
@@ -332,12 +480,124 @@ namespace Neuralife.VirtualHand.Tests
                 _jointLab.SetFlexionControl(HandSide.Left, 3, v / 10f);
                 yield return new WaitForSecondsRealtime(0.05f);
             }
+            PulseEdge(SeatedHandSide.Right);
             Assert.IsTrue(_lab.SampleActualOutput());
             Assert.IsFalse(_lab.Evaluate(),
                 "markers far from both tips never score");
             StringAssert.Contains("must be in their radii",
                 _lab.LastRefusal);
             Assert.IsFalse(_lab.Scored);
+        }
+
+        // ---- r3 (review v7): provenance + departure negatives -----------
+
+        [UnityTest]
+        public IEnumerator NoRouter_FailsClosed_Typed()
+        {
+            // no VirtualHandHost in the scene -> the lab must refuse with
+            // a typed provenance refusal, never self-authorize a sample
+            yield return LoadScene();
+            TeardownProvenanceFixture(); // remove the fixture chain
+            yield return null; // let any stray host Update tick
+            Assert.IsTrue(_lab.Configure("no-router"));
+            Assert.IsFalse(_lab.SampleActualOutput(),
+                "a sample without an accepted router chain is refused");
+            StringAssert.Contains("provenance-router-missing",
+                _lab.LastRefusal);
+            Assert.AreEqual(0, _lab.SampleCount, "nothing was sampled");
+        }
+
+        [UnityTest]
+        public IEnumerator NoLiveEdge_FailsClosed_Typed()
+        {
+            // a router chain with NO live GraspStart edge -> refused
+            yield return LoadScene();
+            Assert.IsTrue(_lab.Configure("no-edge"));
+            SetGestures(HandGestureType.None, HandGestureType.None);
+            RouteFrame();
+            Assert.IsFalse(_lab.SampleActualOutput(),
+                "a sample without a live accepted edge is refused");
+            StringAssert.Contains("provenance-no-accepted-edge",
+                _lab.LastRefusal);
+            Assert.AreEqual(0, _lab.SampleCount, "nothing was sampled");
+        }
+
+        [UnityTest]
+        public IEnumerator Departure_DecaysVerdict_ReestablishDwell()
+        {
+            // r3 review v7: after the verdict lands, ONE hand departing
+            // its band must clear the met-verdict AND the trial latch;
+            // Evaluate refuses until the full dwell re-establishes
+            yield return LoadScene();
+            _lab.SetMode(BimanualSpatialReachLab.Mode.Synchronous);
+            Assert.IsTrue(_lab.Configure("departure"));
+            yield return ReachSide(HandSide.Right);
+            yield return ReachSide(HandSide.Left);
+            bool scored = false;
+            for (int i = 0; i < 2000 && !scored; i++)
+            {
+                PulseEdge(SeatedHandSide.Right);
+                if (_lab.SampleActualOutput())
+                    scored = _lab.Evaluate();
+                yield return null;
+            }
+            Assert.IsTrue(scored, "the first window completes");
+            Assert.IsTrue(_lab.Scored, "the verdict is latched");
+
+            // the LEFT hand departs its band by REAL motion to a NEW
+            // pose (never back to the Configure pose: the realtime
+            // movement gate compares against the Configure-time tip)
+            Assert.IsTrue(_jointLab.SetFlexionControl(HandSide.Left, 3,
+                0.75f), "the left hand flexes PAST the band");
+            yield return new WaitForSecondsRealtime(0.5f);
+            bool scoredAfter = true;
+            for (int i = 0; i < 50; i++)
+            {
+                PulseEdge(SeatedHandSide.Right);
+                if (_lab.SampleActualOutput())
+                    scoredAfter &= _lab.Evaluate();
+                yield return null;
+            }
+            Assert.IsFalse(_lab.Scored,
+                "the verdict DECAYED after departure");
+            Assert.IsFalse(scoredAfter,
+                "Evaluate refuses while a hand is out of its band");
+            StringAssert.Contains("synchronous", _lab.LastRefusal);
+
+            // re-establish the window: servo the left tip back inside
+            yield return ReachSide(HandSide.Left);
+            bool scored2 = false;
+            for (int i = 0; i < 2000 && !scored2; i++)
+            {
+                PulseEdge(SeatedHandSide.Right);
+                if (_lab.SampleActualOutput())
+                    scored2 = _lab.Evaluate();
+                yield return null;
+            }
+            Assert.IsTrue(scored2,
+                "the dwell re-establishes and scores again (refusal: " +
+                _lab.LastRefusal + ")");
+        }
+
+        [UnityTest]
+        public IEnumerator OneEdge_AuthorizesOneSample_TraceCarriesProvenance()
+        {
+            // the frame-latched edge pair is CONSUMED by the first
+            // sample: a second immediate sample refuses (no edge), and
+            // the trace carries the consumed edge's side + stamp
+            yield return LoadScene();
+            Assert.IsTrue(_lab.Configure("edge-once"));
+            SetGestures(HandGestureType.Fist, HandGestureType.None);
+            RouteFrame(); // latch a LEFT edge only
+            Assert.IsTrue(_lab.SampleActualOutput(),
+                "the first sample consumes the left edge");
+            Assert.AreEqual(SeatedHandSide.Left.ToString(),
+                Extract(_lab.ExportTrace(), "provenanceEdgeSide").Trim('"'),
+                "the trace records the consumed edge's side");
+            Assert.IsFalse(_lab.SampleActualOutput(),
+                "the consumed edges cannot authorize a second sample");
+            StringAssert.Contains("provenance-no-accepted-edge",
+                _lab.LastRefusal);
         }
 
         [UnityTest]
@@ -351,6 +611,7 @@ namespace Neuralife.VirtualHand.Tests
             bool scored = false;
             for (int i = 0; i < 2000 && !scored; i++)
             {
+                PulseEdge(SeatedHandSide.Right);
                 if (_lab.SampleActualOutput())
                     scored = _lab.Evaluate();
                 yield return null;
