@@ -179,18 +179,15 @@ namespace Neuralife.VirtualHand.Rehabilitation
             // passes through — stretch the dwell so the skip gate is
             // the ONLY gate that can classify this run
             pathLab.dwellSecondsRequired = 1.5f;
-            // the staleness gate is DISARMED for this test (a limit
-            // no run can reach): the probe's settle windows are static
-            // by design and would fire frozen long before the shortcut
-            // burst lands — the skip/reverse gate must be the ONLY
-            // gate that classifies this run
-            pathLab.frozenTipSampleLimit = int.MaxValue;
-            // the corridor is WIDENED to operator scale (a public lab
-            // parameter): the probe's burst landing is a mid-slew
+            // r4: the corridor is WIDENED to operator scale (a public
+            // lab parameter): the probe's burst landing is a mid-slew
             // reading and the routed tip coasts past it, so a tight
             // 3 cm ball never sees the crossing; a 15 cm ball makes
-            // the skip gate (same radius) the classifier
-            pathLab.corridorRadiusM = 0.15f;
+            // the skip gate (same radius) the classifier. The speed
+            // gate needs NO disarming: the probe's settle windows sit
+            // INSIDE the (widened) waypoint balls = not transit, and
+            // the shortcut bursts themselves move the tip fast enough
+            // to stay above the frozen speed floor.
 
             // start the trial and drive the fingertip with the probe's
             // OWN pacing (3 bursts + settle, 5 bursts + settle) — the
@@ -271,11 +268,14 @@ namespace Neuralife.VirtualHand.Rehabilitation
             for (int i = 0; i < 60 && !frozenFired; i++)
             {
                 yield return new WaitForSecondsRealtime(0.05f);
-                frozenFired = pathLab.LastRefusal.Contains("frozen");
+                frozenFired = !string.IsNullOrEmpty(pathLab.FrozenRefusal);
             }
             Assert.IsTrue(frozenFired,
                 "the frozen-tip gate fired (r: " +
                 pathLab.LastRefusal + ")");
+            StringAssert.Contains("actual-tip frozen",
+                pathLab.FrozenRefusal,
+                "the speed gate's receipt names the frozen tip");
             Assert.IsFalse(pathLab.PathAchieved,
                 "a frozen tip never achieves the path");
             pathLab.HandleKey(KeyCode.Space);
@@ -341,16 +341,6 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 "the corridor keeps the saved-scene default width");
             Assert.AreEqual(0.5f, pathLab.maxSampleGapSeconds,
                 "the sample gap keeps the DEFAULT freshness cap");
-            // r3: batchmode runs ~1000 fps, so a per-FRAME threshold of
-            // 0.5 mm flags normal slewing as frozen (0.1 flexion step
-            // spans ~50 frames at ~0.4 mm/frame). The positive tunes
-            // the gate to the frame rate it runs at: a 0.1 mm per-frame
-            // threshold still clears on real slewing (0.4 mm/frame),
-            // and a 200-frame static window (0.2 s at 1 kHz) still
-            // refuses a genuinely frozen rig. The FrozenTip negative
-            // keeps its own coarse settings and still fires.
-            pathLab.frozenTipThresholdM = 0.0001f;
-            pathLab.frozenTipSampleLimit = 200;
 
             // ---- LEFT index: pick the side with [, cycle T to index
             pathLab.HandleKey(KeyCode.LeftBracket);

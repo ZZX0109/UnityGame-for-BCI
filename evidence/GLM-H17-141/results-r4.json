@@ -1,0 +1,22 @@
+{
+ "task": "GLM-H17-141",
+ "round": "r4",
+ "runs": [
+  {
+   "platform": "PlayMode",
+   "file": "results-r4.xml",
+   "total": 6,
+   "passed": 6,
+   "failed": 0,
+   "skipped": 0
+  }
+ ],
+ "artifacts": [
+  "Assets/VirtualHand/Scenes/Diagnostics/FingertipPathTraceLab.unity"
+ ],
+ "notes": "r4 closes the R3 refusal (2026-12-08-2255): the frozen-tip staleness gate is now SPEED-BASED and frame-rate independent, and the both-side unseen-path positive runs on the UNCHANGED saved-scene defaults. (1) SPEED GATE: the per-frame threshold/limit pair (frozenTipThresholdM 0.0005 / frozenTipSampleLimit 3, which falsely flagged real composer slewing at batchmode ~1 kHz) is replaced by frozenTipSpeedMps (default 0.01 m/s) over a frozenTipSeconds sliding window (default 1 s) \u2014 the gate averages the actual tip speed across the transit trail (a list of (receipt-time, position) samples, trimmed to the window) and refuses typed when the window has enough span AND the average speed is below the floor; the gate counts only in TRANSIT (outside the current waypoint radius \u2014 a waypoint-ball hold is the sustained dwell being scored) and the trail clears on any waypoint-ball entry, on StartTrial, and on ConfigurePath/ResetProgress, so the accepted anti-cheat semantics stay intact within a trial. (2) UNCHANGED DEFAULTS: every test-side gate tuning is deleted \u2014 the positive KeyboardTrial_IndependentPath_BothSides_Achieve runs BOTH sides to PATH ACHIEVED with corridorRadiusM/dwellSecondsRequired/maxSampleGapSeconds/frozen parameters all at their serialized saved-scene values; the shortcut negative keeps only its documented operator-scale dwell/corridor widening for the skip classifier (the speed gate needs no disarming: probe settles sit inside the waypoint balls = not transit, and the bursts move faster than the floor). (3) PERSISTENT RECEIPTS: the speed gate fires and clears its window within one frame, so the lab now also records the typed receipt in a FrozenRefusal property (alongside the r3 ShortcutRefusal) that later lateral-escape refusal lines cannot overwrite; the negative asserts on it. The frozen negative keeps its fail-closed semantics: trial runs, no drive keys, waypoints far off-rest keep the tip in transit, the speed gate refuses typed and the path never achieves. Shared Host/Router/Driver untouched. Suite 6/6 PlayMode green (Unity 2022.3.62f3c1 batchmode EXIT=0); XML/log sanitized parse-verified; single commit; software simulation only, no patient measurement.",
+ "provenance": {
+  "softwareOutput": "virtual-hand simulation",
+  "patientMeasurement": "none"
+ }
+}

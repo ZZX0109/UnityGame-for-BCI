@@ -167,6 +167,13 @@ namespace Neuralife.VirtualHand.Rehabilitation
         public string LastRefusal { get; private set; } = string.Empty;
         public string LastTraceSource { get; private set; } = string.Empty;
 
+        /// <summary>r4: the LAST frozen-tip receipt this lab issued
+        /// (the speed gate fires and clears its window in one frame;
+        /// later lateral-escape lines would otherwise overwrite the
+        /// transient refusal before a slow caller can read it).</summary>
+        public string FrozenRefusal { get; private set; } =
+            string.Empty;
+
         /// <summary>r3: the LAST skip/reverse receipt this lab issued
         /// (never overwritten by later refusals — a test that stops the
         /// trial on the gate's fire must still be able to assert the
@@ -289,7 +296,7 @@ namespace Neuralife.VirtualHand.Rehabilitation
             _lastAuthorizedTime = 0;
             _lastCallerTime = 0;
             _lastTipPos = null;
-            _frozenSamples = 0;
+            _transitTrail.Clear();
             LastTraceSource = string.Empty;
             LastRefusal = string.Empty;
             return true;
@@ -341,7 +348,7 @@ namespace Neuralife.VirtualHand.Rehabilitation
             _lastConsumedRevision = -1;
             _lastEpoch = -1;
             _lastAuthorizedTime = 0;
-            // r2: _lastTipPos/_frozenSamples intentionally SURVIVE the
+            // r2: _lastTipPos/_transitTrail intentionally SURVIVE the
             // reset — a tip held still across a reset must keep counting
             // toward the staleness gate, or a frozen rig would restart
             // its count forever and never refuse
@@ -471,36 +478,57 @@ namespace Neuralife.VirtualHand.Rehabilitation
             // pose INSIDE the waypoint radius is the sustained dwell the
             // lab asks for, not a frozen rig; a frozen rig still cannot
             // TRACE because every segment transition requires real
-            // in-corridor motion. The gate keeps the accepted semantics
-            // elsewhere: consecutive sub-threshold displacement with the
-            // frames advancing fires typed and resets.
+            // in-corridor motion.
+            // r4 (review 2026-12-08-2255): the gate is SPEED-BASED — the
+            // average tip speed over the sliding window must stay above
+            // frozenTipSpeedMps for at most frozenTipSeconds before the
+            // typed refusal fires. Frame-rate independent: batchmode at
+            // ~1 kHz and a 60 fps editor now see identical semantics
+            // with the UNCHANGED saved-scene defaults.
             var holdWaypoint = _waypoints[Mathf.Min(
                 _currentSegment + 1, _waypoints.Count - 1)];
             var inTransit = Vector3.Distance(pos, holdWaypoint) >
                             corridorRadiusM;
+            var now = receipt;
             if (_lastTipPos.HasValue && inTransit)
             {
-                var moved = Vector3.Distance(pos, _lastTipPos.Value);
-                if (moved < frozenTipThresholdM)
+                _transitTrail.Add((now, pos));
+                // trim the window
+                while (_transitTrail.Count > 1 &&
+                       now - _transitTrail[0].t > frozenTipSeconds)
+                    _transitTrail.RemoveAt(0);
+                var span = now - _transitTrail[0].t;
+                var travel = Vector3.Distance(
+                    pos, _transitTrail[0].pos);
+                var speed = span > 1e-4 ? travel / span : float.MaxValue;
+                if (span >= frozenTipSeconds * 0.5f &&
+                    speed < frozenTipSpeedMps)
                 {
-                    _frozenSamples++;
-                    if (_frozenSamples >= frozenTipSampleLimit)
-                    {
-                        ResetProgress();
-                        // r2: the typed reason AFTER the reset
-                        // (ResetProgress writes its own reset refusal)
-                        LastRefusal = "refused: actual-tip frozen over " +
-                                      _frozenSamples + " samples (" +
-                                      moved.ToString("0.####",
+                    ResetProgress();
+                    _transitTrail.Clear();
+                    // r2: the typed reason AFTER the reset
+                    // (ResetProgress writes its own reset refusal)
+                    LastRefusal = "refused: actual-tip frozen " +
+                                  (speed * 1000f).ToString("0.#",
+                                      CultureInfo.InvariantCulture) +
+                                  " mm/s < " +
+                                  (frozenTipSpeedMps * 1000f)
+                                      .ToString("0.#",
                                           CultureInfo.InvariantCulture) +
-                                      " m)";
-                        return false;
-                    }
+                                  " mm/s over " +
+                                  span.ToString("0.##",
+                                      CultureInfo.InvariantCulture) + " s";
+                    FrozenRefusal = LastRefusal;
+                    return false;
                 }
-                else
-                {
-                    _frozenSamples = 0;
-                }
+            }
+            else if (inTransit)
+            {
+                _transitTrail.Add((now, pos));
+            }
+            else
+            {
+                _transitTrail.Clear();
             }
             _lastTipPos = pos;
 
@@ -598,15 +626,18 @@ namespace Neuralife.VirtualHand.Rehabilitation
             return true;
         }
 
-        [Tooltip("r2: a tip displacement below this threshold (metres) " +
-                 "counts as frozen in the staleness gate.")]
-        public float frozenTipThresholdM = 0.0005f;
+        [Tooltip("r4 (review 2026-12-08-2255): a tip moving slower " +
+                 "than this (metres/second) in transit counts as " +
+                 "frozen — a SPEED gate, frame-rate independent.")]
+        public float frozenTipSpeedMps = 0.01f;
 
-        [Tooltip("r2: consecutive frozen samples tolerated before the " +
+        [Tooltip("r4: the sliding window (seconds) over which the " +
+                 "transit tip speed is averaged before the " +
                  "frozen-tip refusal fires.")]
-        public int frozenTipSampleLimit = 3;
+        public float frozenTipSeconds = 1f;
         Vector3? _lastTipPos;
-        int _frozenSamples;
+        List<(double t, Vector3 pos)> _transitTrail =
+            new List<(double, Vector3)>();
         string _shortSource = string.Empty;
         double gapCarry;
 
@@ -762,7 +793,7 @@ namespace Neuralife.VirtualHand.Rehabilitation
             }
             _trialRunning = true;
             _tipTrace.Clear();
-            _frozenSamples = 0;
+            _transitTrail.Clear();
             LastRefusal = "trial-started";
             return true;
         }
