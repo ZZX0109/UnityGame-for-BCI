@@ -622,19 +622,120 @@ namespace Neuralife.VirtualHand.Tests
             Assert.AreEqual(0, _lab.SuccessStreak,
                 "the streak never advanced");
         }
-        /// <summary>r7 (review v19): the authorized frame carries
-        /// controls[4] = value on the SAME epoch (revision advances) —
-        /// the pair gate accepts the continuous stream; the bone pose the
-        /// lab derives from is set through the accepted H02-151 joint
-        /// seam on the bound Elena driver.</summary>
+        /// <summary>r8 (review v22): an authorized frame keeps the
+        /// provenance lane alive (same epoch, revision advancing - the
+        /// pair gate accepts the stream), and the accepted H02-151
+        /// manual joint seam drives the REAL Elena bone to the target -
+        /// the pose the lab derives from is the actually driven bone.</summary>
         IEnumerator AwaitAuthorizedBone(float value)
         {
+            // the authorized frame carries the SAME target on channel 4
+            // (the composer then holds the pose instead of pulling it
+            // back to the last zero-controls frame)
             var controls = new float[20];
             controls[4] = value;
             Assert.IsTrue(SubmitAuthorizedFrame(controls),
-                "authorized frame with controls[4]=" + value.ToString("0.0") +
-                " admitted");
+                "authorized frame with controls[4]=" +
+                value.ToString("0.0") + " admitted");
+            Assert.IsTrue(_lab.jointLab.SetFlexionControl(HandSide.Right,
+                4, value), "the accepted joint seam drives the real bone");
             yield return new WaitForSecondsRealtime(2.0f);
+        }
+
+        [UnityTest]
+        public IEnumerator A8_SceneAndTrace_Evidence()
+        {
+            // r8 (review v22): the v1 spec operable visual gate. The
+            // drive is IDENTICAL to DerivedOutcome_ActualBoneRep_Promotes
+            // (3 real actual-bone successes through authorized frames);
+            // this test adds the evidence pair scene.png + trace.json
+            // and pins the difficulty delta after the successes.
+            yield return WireAuthorizedIngress();
+            Assert.That(_host.TryAuthorizeSoftwareInput(
+                AuthorizedHandInputSource.Manual, "dose-test.manual",
+                out _grant, out var decision), Is.True,
+                "the MANUAL grant is issued");
+            _jointLab = _lab.jointLab;
+            if (!_jointLab.IsBound) _jointLab.Bind();
+            Assert.IsTrue(_lab.SetExercisedChannelForTest(4));
+
+            // r8: release the router's exclusive control-writer claim so
+            // the accepted H02-151 joint seam can drive the REAL Elena
+            // bones through SetFlexionControl (the proven bone-motion
+            // path); the provenance lane stays live - the epoch/revision
+            // pair gate reads the router's snapshot, not the write claim
+            var rDriver = _router.DriverFor(SeatedHandSide.Right);
+            if (rDriver != null) rDriver.ReleaseControlWriter(_router);
+            var lDriver = _router.DriverFor(SeatedHandSide.Left);
+            if (lDriver != null) lDriver.ReleaseControlWriter(_router);
+
+            float difficultyBefore = _session.Difficulty;
+            for (int rep = 0; rep < 3; rep++)
+            {
+                yield return DriveOneRealRep(rep);
+            }
+            Assert.That(_lab.CompletedReps, Is.EqualTo(3),
+                "three real actual-bone successes completed");
+            Assert.That(_session.Difficulty, Is.EqualTo(0.1f).Within(0.01f),
+                "3 derived successes promoted the difficulty one step (" +
+                difficultyBefore + " -> " + _session.Difficulty + ")");
+
+            // capture the operator view of the saved scene
+            var cameraGo = GameObject.Find(
+                ObservedDosePolicyLab.CaptureCameraName);
+            Assert.That(cameraGo, Is.Not.Null,
+                "the saved scene carries the capture camera");
+            var camera = cameraGo.GetComponent<Camera>();
+            const int w = 1024, h = 640;
+            var rt = new RenderTexture(w, h, 24);
+            camera.targetTexture = rt;
+            camera.Render();
+            RenderTexture.active = rt;
+            var tex = new Texture2D(w, h, TextureFormat.RGB24, false);
+            tex.ReadPixels(new Rect(0, 0, w, h), 0, 0);
+            tex.Apply();
+            RenderTexture.active = null;
+            camera.targetTexture = null;
+
+            var dir = Path.Combine(Application.dataPath, "..",
+                "evidence", "GLM-H17-136");
+            Directory.CreateDirectory(dir);
+            string pngPath = Path.Combine(dir, "scene.png");
+            File.WriteAllBytes(pngPath, tex.EncodeToPNG());
+            Object.Destroy(tex);
+            rt.Release();
+            Assert.That(new FileInfo(pngPath).Length, Is.GreaterThan(10000),
+                "scene.png is a real capture");
+
+            // the source-labelled decision trace, exported as trace.json
+            string trace = _lab.ExportTrace();
+            string jsonPath = Path.Combine(dir, "trace.json");
+            File.WriteAllText(jsonPath, trace);
+            Assert.That(new FileInfo(jsonPath).Length, Is.GreaterThan(200),
+                "trace.json holds the decision trace");
+            StringAssert.Contains("virtual-hand simulation", trace);
+            StringAssert.Contains("no human ROM", trace);
+            yield return null;
+        }
+
+        /// <summary>r8: ONE full open->target->release rep - the
+        /// authorized frame keeps the provenance lane alive while the
+        /// accepted H02-151 joint seam drives the REAL Elena bone (the
+        /// pose the lab derives from is the actually driven bone).</summary>
+        IEnumerator DriveOneRealRep(int rep)
+        {
+            yield return AwaitAuthorizedBone(0.0f);
+            Assert.IsTrue(_lab.ReportObservedRep(Now()),
+                "the open-pose sample lands (refusal: " +
+                _lab.LastRefusal + ")");
+            yield return AwaitAuthorizedBone(0.95f);
+            Assert.IsTrue(_lab.ReportObservedRep(Now()),
+                "the in-band sample lands (refusal: " +
+                _lab.LastRefusal + ")");
+            yield return AwaitAuthorizedBone(0.0f);
+            Assert.IsTrue(_lab.ReportObservedRep(Now()),
+                "the release completes rep " + rep + " (refusal: " +
+                _lab.LastRefusal + ")");
         }
 
         [UnityTest]
@@ -671,27 +772,7 @@ namespace Neuralife.VirtualHand.Tests
             // fixture drove a separate empty driver and read Elena).
             for (int rep = 0; rep < 3; rep++)
             {
-                // OPEN pose sample (rep starts at open)
-                yield return AwaitAuthorizedBone(0.0f);
-                Assert.IsTrue(_lab.ReportObservedRep(Now()),
-                    "the open-pose sample lands (refusal: " +
-                    _lab.LastRefusal + ")");
-
-                // TARGET pose: well past the 0.8 achieved threshold.
-                // r6: the composer lerps at ~0.08/tick (75 ticks to
-                // converge) — 0.4 s leaves the bone at ~0.78 BELOW the
-                // band, so wait for full convergence (2 s).
-                yield return AwaitAuthorizedBone(0.95f);
-                Assert.IsTrue(_lab.ReportObservedRep(Now()),
-                    "the in-band sample lands (refusal: " +
-                    _lab.LastRefusal + ")");
-
-                // RELEASE back to open: THIS completes the rep (the
-                // bone must be back under 0.25 — wait for convergence)
-                yield return AwaitAuthorizedBone(0.0f);
-                Assert.IsTrue(_lab.ReportObservedRep(Now()),
-                    "the release completes rep " + rep + " (refusal: " +
-                    _lab.LastRefusal + ")");
+                yield return DriveOneRealRep(rep);
             }
             // r7 (review v19): the pin of THIS fix - every Report in the
             // loop above consumed a same-epoch, advancing-revision
