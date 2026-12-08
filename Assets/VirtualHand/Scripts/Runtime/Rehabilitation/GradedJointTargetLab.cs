@@ -1,0 +1,345 @@
+// GLM-H17-140: GRADED per-joint target lab on the accepted actual-bone
+// readback seam (HandJointLab.ReadDrivenJoint, the single-writer route
+// the accepted diagnostics use). The operator picks a finger on either
+// actual Elena hand and a THREE-ANGLE goal (MCP / PIP / DIP, in actual
+// bone degrees measured against the neutral captured at configure time);
+// the lab scores the per-joint angular error of the REAL bones and the
+// contiguous dwell inside a per-joint tolerance. An aggregate bend with
+// the WRONG joint distribution fails even when the summed angle matches,
+// command echo is never an outcome, and missing bones / wrong sides fail
+// closed. Software simulation only - no patient measurement.
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using UnityEngine;
+using Neuralife.VirtualHand.Diagnostics;
+
+namespace Neuralife.VirtualHand.Rehabilitation
+{
+    public class GradedJointTargetLab : MonoBehaviour
+    {
+        static readonly Dictionary<string, int[]> FingerChannels =
+            new Dictionary<string, int[]>(StringComparer.Ordinal)
+            {
+                { "thumb", new[] { 0, 1, 2 } },
+                { "index", new[] { 3, 4, 5 } },
+                { "middle", new[] { 6, 7, 8 } },
+                { "ring", new[] { 9, 10, 11 } },
+                { "little", new[] { 12, 13, 14 } },
+            };
+
+        static readonly string[] FingerNames =
+            { "thumb", "index", "middle", "ring", "little" };
+
+        public IReadOnlyList<string> FingerNamesAvailable => FingerNames;
+
+        [Tooltip("The accepted manual joint lab (actual-bone readback).")]
+        public HandJointLab lab;
+
+        [Tooltip("Maximum |per-joint target| from the measured neutral, " +
+                 "in degrees of actual local-bone motion.")]
+        public float maxTargetDeg = 120f;
+
+        public string LastRefusal { get; private set; } = string.Empty;
+
+        /// <summary>One graded trial: the configured goal plus the live
+        /// per-joint score. Every number came from the actual-bone
+        /// readback seam.</summary>
+        public sealed class GradedReport
+        {
+            public HandSide Side;
+            public string Finger;
+            public float[] TargetDeg;        // MCP/PIP/DIP goal, degrees
+            public float ToleranceDeg;       // per-joint band
+            public float RequiredDwellSeconds;
+
+            public float[] ActualDeg;        // measured neutral-relative
+            public float[] ErrorDeg;         // actual - target (signed)
+            public float PeakJointErrorDeg;  // max |error| across joints
+            public float RmsJointErrorDeg;
+            public bool DistributionMatched;
+            public bool Achieved;
+            public float ValidDwellSeconds;
+
+            public double FirstSampleTime;
+            public double LastSampleTime;
+
+            public string Source => "actual-bone-deg (per-joint)";
+        }
+
+        /// <summary>One per-sample trace row (machine-readable export).</summary>
+        public sealed class TraceSample
+        {
+            public double Timestamp;
+            public HandSide Side;
+            public string Finger;
+            public float[] TargetDeg;
+            public float[] ActualDeg;
+            public float[] ErrorDeg;
+            public bool InsidePerJoint;
+            public string Source;
+        }
+
+        public GradedReport LastReport { get; private set; }
+        public TraceSample LastTraceSample { get; private set; }
+        public bool Configured { get; private set; }
+
+        HandSide _side;
+        string _finger;
+        int[] _channels;
+        float[] _neutralDeg;
+        float _toleranceDeg = 8f;
+        float _requiredDwell = 1f;
+        double _lastSampleTime;
+        string _lastSource = string.Empty;
+        float _errorSquareSum;
+        int _errorSamples;
+
+        /// <summary>(Spec: ConfigureJointTargets.) Sets a graded
+        /// MCP/PIP/DIP goal in ACTUAL BONE DEGREES from the neutral
+        /// captured at this instant. The neutral is measured from the
+        /// real Elena bones - commands are not part of that
+        /// measurement.</summary>
+        public bool ConfigureJointTargets(HandSide side, string finger,
+            float[] channelTargetDeg, float toleranceDeg,
+            float requiredDwellSeconds)
+        {
+            if (lab == null || !lab.IsBound)
+            {
+                LastRefusal = "lab-not-bound";
+                return false;
+            }
+            if (side != HandSide.Left && side != HandSide.Right)
+            {
+                LastRefusal = "invalid-side " + side;
+                return false;
+            }
+            if (string.IsNullOrEmpty(finger) ||
+                !FingerChannels.TryGetValue(
+                    finger.Trim().ToLowerInvariant(), out var channels))
+            {
+                LastRefusal = "unknown-finger " + (finger ?? "null");
+                return false;
+            }
+            if (channelTargetDeg == null ||
+                channelTargetDeg.Length != channels.Length)
+            {
+                LastRefusal = "targets-must-match-channels";
+                return false;
+            }
+            foreach (var t in channelTargetDeg)
+            {
+                if (float.IsNaN(t) || float.IsInfinity(t) ||
+                    Mathf.Abs(t) > maxTargetDeg)
+                {
+                    LastRefusal = "target-out-of-range-deg " +
+                        t.ToString("0.###", CultureInfo.InvariantCulture);
+                    return false;
+                }
+            }
+            if (float.IsNaN(toleranceDeg) || toleranceDeg <= 0f)
+            {
+                LastRefusal = "invalid-tolerance";
+                return false;
+            }
+            if (float.IsNaN(requiredDwellSeconds) ||
+                requiredDwellSeconds < 0f)
+            {
+                LastRefusal = "invalid-dwell";
+                return false;
+            }
+
+            _neutralDeg = new float[channels.Length];
+            for (int i = 0; i < channels.Length; i++)
+            {
+                var reading = lab.ReadDrivenJoint(side, channels[i]);
+                if (!reading.Valid)
+                {
+                    LastRefusal = "actual-bone-unavailable " + side +
+                                  "/" + channels[i];
+                    return false;
+                }
+                _neutralDeg[i] = reading.DeltaDeg;
+            }
+
+            _side = side;
+            _finger = finger.Trim().ToLowerInvariant();
+            _channels = (int[])channels.Clone();
+            _toleranceDeg = toleranceDeg;
+            _requiredDwell = requiredDwellSeconds;
+            Configured = true;
+            _lastSampleTime = 0;
+            _lastSource = string.Empty;
+            _errorSquareSum = 0;
+            _errorSamples = 0;
+
+            LastReport = new GradedReport
+            {
+                Side = side,
+                Finger = _finger,
+                TargetDeg = (float[])channelTargetDeg.Clone(),
+                ToleranceDeg = toleranceDeg,
+                RequiredDwellSeconds = requiredDwellSeconds,
+                ActualDeg = new float[3],
+                ErrorDeg = new float[3],
+            };
+            LastRefusal = string.Empty;
+            return true;
+        }
+
+        /// <summary>(Spec: ObserveActual.) Reads the REAL per-joint bone
+        /// angles once on a monotone clock and updates the per-joint
+        /// error statistics. Returns false with a typed refusal when the
+        /// observation is structurally invalid; measurement refusals
+        /// (missing bone, non-monotone time, source switch) are typed on
+        /// LastRefusal and reset the dwell.</summary>
+        public bool ObserveActual(double timestampSeconds, string source)
+        {
+            if (!Configured)
+            {
+                LastRefusal = "not-configured";
+                return false;
+            }
+            if (double.IsNaN(timestampSeconds) ||
+                double.IsInfinity(timestampSeconds) ||
+                (_lastSampleTime > 0 && timestampSeconds < _lastSampleTime))
+            {
+                LastRefusal = "non-monotonic-timestamp";
+                return false;
+            }
+            if (string.IsNullOrEmpty(source))
+                source = "unlabelled";
+
+            var report = LastReport;
+            var actual = new float[3];
+            var errors = new float[3];
+            bool allInside = true;
+            float peak = 0f;
+
+            for (int i = 0; i < _channels.Length; i++)
+            {
+                var reading = lab.ReadDrivenJoint(_side, _channels[i]);
+                if (!reading.Valid)
+                {
+                    LastRefusal = "actual-bone-unavailable " + _side +
+                                  "/" + _channels[i];
+                    report.ValidDwellSeconds = 0f;
+                    _errorSquareSum = 0;
+                    _errorSamples = 0;
+                    return false;
+                }
+                actual[i] = reading.DeltaDeg - _neutralDeg[i];
+                errors[i] = actual[i] - report.TargetDeg[i];
+                float abs = Mathf.Abs(errors[i]);
+                peak = Mathf.Max(peak, abs);
+                if (abs > _toleranceDeg) allInside = false;
+            }
+            if (!allInside)
+            {
+                // an out-of-band observation BREAKS the contiguous dwell
+                // — the graded hold must be contiguous by design. The
+                // sample itself is VALID (recorded in the trace) and the
+                // call succeeds; only the dwell restarts.
+                report.ValidDwellSeconds = 0f;
+                _errorSquareSum = 0;
+                _errorSamples = 0;
+                _lastSampleTime = timestampSeconds;
+                _lastSource = source;
+                LastTraceSample = new TraceSample
+                {
+                    Timestamp = timestampSeconds,
+                    Side = _side,
+                    Finger = _finger,
+                    TargetDeg = (float[])report.TargetDeg.Clone(),
+                    ActualDeg = actual,
+                    ErrorDeg = errors,
+                    InsidePerJoint = false,
+                    Source = report.Source,
+                };
+                LastRefusal = "tolerance-exceeded";
+                return true;
+            }
+
+            if (_errorSamples > 0 && _lastSource != source)
+            {
+                // a provenance switch resets the contiguous dwell
+                report.ValidDwellSeconds = 0f;
+                _errorSquareSum = 0;
+                _errorSamples = 0;
+                LastRefusal = "source-switch";
+                _lastSampleTime = timestampSeconds;
+                _lastSource = source;
+                return false;
+            }
+
+            if (_errorSamples == 0)
+            {
+                report.FirstSampleTime = timestampSeconds;
+                report.ValidDwellSeconds = 0f;
+            }
+            else
+            {
+                report.ValidDwellSeconds += (float)(timestampSeconds -
+                                                    _lastSampleTime);
+            }
+            report.ActualDeg = actual;
+            report.ErrorDeg = errors;
+            report.PeakJointErrorDeg = peak;
+            float sumSq = 0f;
+            for (int i = 0; i < 3; i++) sumSq += errors[i] * errors[i];
+            _errorSquareSum += sumSq;
+            _errorSamples++;
+            report.RmsJointErrorDeg = Mathf.Sqrt(sumSq / 3f);
+            report.LastSampleTime = timestampSeconds;
+            report.DistributionMatched = allInside;
+            report.Achieved = allInside &&
+                              report.ValidDwellSeconds >= _requiredDwell;
+
+            _lastSampleTime = timestampSeconds;
+            _lastSource = source;
+            LastRefusal = string.Empty;
+            LastTraceSample = new TraceSample
+            {
+                Timestamp = timestampSeconds,
+                Side = _side,
+                Finger = _finger,
+                TargetDeg = (float[])report.TargetDeg.Clone(),
+                ActualDeg = actual,
+                ErrorDeg = errors,
+                InsidePerJoint = allInside,
+                Source = report.Source,
+            };
+            return true;
+        }
+
+        /// <summary>(Spec: Evaluate.) Read-only score: the graded goal is
+        /// achieved only when EVERY joint sits inside its tolerance band
+        /// for the contiguous dwell - an aggregate bend with the wrong
+        /// MCP/PIP/DIP distribution cannot pass.</summary>
+        public GradedReport Evaluate()
+        {
+            if (!Configured)
+            {
+                LastRefusal = "not-configured";
+                return null;
+            }
+            return LastReport;
+        }
+
+        /// <summary>(Spec: Reset.) Clears the configuration and score.</summary>
+        public void Reset()
+        {
+            Configured = false;
+            _finger = null;
+            _channels = null;
+            _neutralDeg = null;
+            _lastSampleTime = 0;
+            _lastSource = string.Empty;
+            _errorSquareSum = 0;
+            _errorSamples = 0;
+            LastTraceSample = null;
+            LastReport = null;
+            LastRefusal = "reset";
+        }
+    }
+}

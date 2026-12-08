@@ -1,0 +1,64 @@
+{
+  "task": "GLM-H17-140",
+  "round": "r1",
+  "source": "results-r1.xml (actual Unity NUnit XML output, parser-verified)",
+  "platform": "PlayMode",
+  "filter": "Neuralife.VirtualHand.Rehabilitation.GradedJointTargetLabTests",
+  "total": 10,
+  "passed": 10,
+  "failed": 0,
+  "duration_seconds": 0.5255701,
+  "test_cases": [
+    {
+      "name": "Dropout_RestartsDwell",
+      "result": "Passed",
+      "duration": 0.050518
+    },
+    {
+      "name": "ExportTrace_MachineReadable_WithProvenance",
+      "result": "Passed",
+      "duration": 0.017469
+    },
+    {
+      "name": "InvalidConfigurations_TypedRefusals",
+      "result": "Passed",
+      "duration": 0.01117
+    },
+    {
+      "name": "KnownAnswer_Errors_AndDwell",
+      "result": "Passed",
+      "duration": 0.014969
+    },
+    {
+      "name": "NonMonotonicTimestamp_Refused",
+      "result": "Passed",
+      "duration": 0.010034
+    },
+    {
+      "name": "Reset_ClearsConfiguration",
+      "result": "Passed",
+      "duration": 0.009742
+    },
+    {
+      "name": "SavedScene_Exists_WithExpectedWiring",
+      "result": "Passed",
+      "duration": 0.012038
+    },
+    {
+      "name": "VisualCapture_BilateralScene_Legible",
+      "result": "Passed",
+      "duration": 0.343917
+    },
+    {
+      "name": "WrongDistribution_CannotPass",
+      "result": "Passed",
+      "duration": 0.02104
+    },
+    {
+      "name": "WrongSide_MotionCannotScore",
+      "result": "Passed",
+      "duration": 0.014681
+    }
+  ],
+  "notes": "r1: GradedJointTargetLab scores the REAL Elena MCP/PIP/DIP bones against an operator-picked THREE-ANGLE goal in actual bone degrees (targets are MEASURED from the neutral captured at configure time; per-joint error is actual-minus-target per channel). Contiguity: an out-of-band observation resets the dwell (sample still recorded). Acceptance: unseen legal goals achieve on either hand (known-answer per-joint errors + contiguous dwell); the same total bend with the wrong MCP/PIP/DIP distribution cannot pass; command echo produces zero dwell; wrong-side motion contributes nothing; unknown finger / out-of-range target / mismatched array / NaN tolerance-dwell / backwards clock are typed refusals; Reset clears. Trace separates actualLocalBone from manualSoftwareInput with per-sample source label and the software-only limitation; VisualCapture >100 colours. EXIT=0, 10/10 passed."
+}

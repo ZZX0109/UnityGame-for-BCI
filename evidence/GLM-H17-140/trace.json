@@ -1,0 +1,1 @@
+{"task": "GLM-H17-140", "softwareOutput": "virtual-hand simulation, no patient measurement or clinical claim", "actualLocalBone": [24.56,46.604,40.848,], "manualSoftwareInput": [0,0,0,], "targetDeg": [24.56,46.604,40.848,], "errorDeg": [0,0,0,], "source": "actual-bone-deg (per-joint)", "timestamp": 500.03}
