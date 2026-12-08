@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Text;
 using UnityEngine;
 using UnityEngine.UI;
+using Neuralife.VirtualHand;
 using Neuralife.VirtualHand.Diagnostics;
 
 namespace Neuralife.VirtualHand.Rehabilitation
@@ -20,6 +21,25 @@ namespace Neuralife.VirtualHand.Rehabilitation
     {
         [Tooltip("The graded per-joint target lab (task-owned).")]
         public GradedJointTargetLab lab;
+
+        [Header("Runtime bootstrap (saved scene; review R8)")]
+        [Tooltip("The saved scene ships the authorized router DISABLED " +
+                 "(its Awake claims both drivers exclusively, which " +
+                 "would break the JointLab bind). The panel activates it " +
+                 "at runtime AFTER the bind, then issues the MANUAL " +
+                 "grant — no test reflection needed.")]
+        public GameObject routerObject;
+        [Tooltip("The saved scene's authorized ingress host.")]
+        public VirtualHandHost authorizationHost;
+
+        AuthorizedHandInputGrant _runtimeGrant;
+        long _frameRevision;
+        float[] _heldControls;
+        int _holdChannel = -1;
+
+        /// <summary>True once the runtime bootstrap issued the MANUAL
+        /// grant (UI-driven holds can be submitted).</summary>
+        public bool RuntimeGrantActive => _runtimeGrant != null;
 
         [Header("UI bindings (saved scene)")]
         public Dropdown sideDropdown;
@@ -234,9 +254,124 @@ namespace Neuralife.VirtualHand.Rehabilitation
             return sb.ToString();
         }
 
+        /// <summary>r8 (review R8): runtime bootstrap of the accepted
+        /// authorized MANUAL path — bind the JointLab FIRST (the router
+        /// claim would break CacheBones), then activate the shipped-
+        /// disabled router and issue the grant. Called from Start on the
+        /// saved scene, no test reflection involved.</summary>
+        public void BootstrapAuthorizedInput()
+        {
+            if (lab == null || authorizationHost == null ||
+                routerObject == null)
+                return;
+            if (!lab.lab.IsBound) lab.lab.Bind();
+            if (!routerObject.activeSelf) routerObject.SetActive(true);
+            var router = authorizationHost.inputRouter;
+            if (router != null)
+                router.RouteInputForTesting(0.016f, 1L); // wake the tick
+
+            if (_runtimeGrant == null &&
+                authorizationHost.TryAuthorizeSoftwareInput(
+                    AuthorizedHandInputSource.Manual, "operator-panel",
+                    out _runtimeGrant, out _))
+            {
+                lab.inputRouter = authorizationHost.inputRouter;
+            }
+        }
+
+        void Start() => BootstrapAuthorizedInput();
+
+        /// <summary>r8 (review R8): bounded finger-control input through
+        /// the authorized lane. The three flexion channels of the
+        /// configured finger are commanded directly from the UI; the
+        /// router's own Update tick routes the frame and drives the REAL
+        /// Elena bones — no second bone writer, no direct Transform
+        /// writes. Returns false with a typed refusal outside [0,1].</summary>
+        public bool HoldFinger(int firstChannel, float[] flexions)
+        {
+            LastOperatorRefusal = string.Empty;
+            if (_runtimeGrant == null || authorizationHost == null)
+            {
+                LastOperatorRefusal = "operator-lane-not-bootstrapped";
+                return false;
+            }
+            if (flexions == null || flexions.Length != 3)
+            {
+                LastOperatorRefusal = "operator-hold-needs-3-values";
+                return false;
+            }
+            foreach (var f in flexions)
+            {
+                if (float.IsNaN(f) || f < 0f || f > 1f)
+                {
+                    LastOperatorRefusal =
+                        "operator-hold-out-of-range " +
+                        f.ToString("0.###",
+                            CultureInfo.InvariantCulture) +
+                        " (bounded 0..1)";
+                    return false;
+                }
+            }
+            var controls = new float[20];
+            controls[3] = 0.5f; controls[7] = 0.5f;
+            controls[11] = 0.5f; controls[15] = 0.5f;
+            controls[19] = 0.5f;
+            for (int i = 0; i < 3; i++)
+                controls[HandJointLab.FlexionControlIndices[
+                    firstChannel + i]] = flexions[i];
+            _heldControls = controls;
+            _holdChannel = firstChannel;
+            bool submitted = SubmitHeldFrame();
+            if (submitted && authorizationHost.inputRouter != null)
+            {
+                // route NOW so the snapshot is causally routed before any
+                // consumer (UI readout, lab observation) sees it
+                authorizationHost.inputRouter.RouteInputForTesting(
+                    0.016f, _frameRevision + 1000000L);
+            }
+            return submitted;
+        }
+
+        bool SubmitHeldFrame()
+        {
+            _frameRevision++;
+            var frame = new AuthorizedHandInputFrame(
+                SeatedHandSide.Right, AuthorizedHandInputSource.Manual,
+                "operator-panel", 1, _frameRevision,
+                Time.realtimeSinceStartupAsDouble, _heldControls);
+            bool ok = authorizationHost.TrySubmitAuthorizedInput(
+                _runtimeGrant, frame, out var decision);
+            if (!ok)
+                LastOperatorRefusal = "operator-frame-refused " +
+                    decision.Refusal + " " + decision.Detail;
+            return ok;
+        }
+
         void Update()
         {
             if (liveText != null) liveText.text = BuildReadout();
+            // the held pose STAYS as the last submitted lane frame; the
+            // router's own Update tick keeps routing it to the rig every
+            // frame — no per-frame resubmission (a fresh revision each
+            // tick would keep the composer identity flapping)
+        }
+
+        /// <summary>r9: route the just-submitted held frame NOW (same
+        /// assembly) — consumers (lab observation, UI readout) must only
+        /// see causally routed snapshots, so they call this first.</summary>
+        public void RouteHeldFrameNow()
+        {
+            if (_heldControls == null ||
+                authorizationHost == null ||
+                authorizationHost.inputRouter == null)
+                return;
+            if (!SubmitHeldFrame())
+                return;
+            // normal cadence: one 0.016 s composer tick per submitted
+            // frame — once the bones are at the held pose the composer
+            // target equals the routed output and stays there
+            authorizationHost.inputRouter.RouteInputForTesting(
+                0.016f, _frameRevision + 1000000L);
         }
     }
 }

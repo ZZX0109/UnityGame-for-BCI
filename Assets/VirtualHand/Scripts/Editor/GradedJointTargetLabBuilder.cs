@@ -88,6 +88,8 @@ namespace Neuralife.VirtualHand.Rehabilitation
             BuildFramingCamera();
             var ui = BuildOperatorCanvas(panel, root.transform);
 
+            panel.routerObject = routerGo;
+            panel.authorizationHost = host;
             panel.sideDropdown = ui.sideDropdown;
             panel.fingerDropdown = ui.fingerDropdown;
             panel.mcpField = ui.mcpField;
@@ -213,11 +215,13 @@ namespace Neuralife.VirtualHand.Rehabilitation
             var liveRect = RectTransformExtensions
                 .Ensure(liveGo);
             liveRect.Stretch();
-            liveRect.offsetMin = new Vector2(20f, -300f);
+            // r9 (review R8): taller banner + smaller glyphs so the
+            // trailing source/refusal lines never clip in 960x540
+            liveRect.offsetMin = new Vector2(20f, -420f);
             liveRect.offsetMax = new Vector2(-20f, -14f);
             var outline = liveGo.AddComponent<Outline>();
             outline.effectColor = Color.black;
-            var liveText = MakeText("LiveText", "", 30,
+            var liveText = MakeText("LiveText", "", 24,
                 TextAnchor.UpperLeft, Color.white);
             liveText.transform.SetParent(liveGo.transform, false);
 
