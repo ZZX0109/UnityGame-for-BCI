@@ -606,7 +606,8 @@ namespace Neuralife.VirtualHand.H05
         }
 
         ThumbOppositionModel BuildThumbOppositionModel(
-            float[] baselinePrm, Vector3[][] scratchPositions)
+            float[] baselinePrm, float[] unopposedPrm,
+            Vector3[][] scratchPositions)
         {
             var model = new ThumbOppositionModel
             {
@@ -630,9 +631,9 @@ namespace Neuralife.VirtualHand.H05
             // HandRigDriver resets the thumb base to the flexed, unopposed
             // pose before it measures the current index endpoint. Use that
             // same baseline: all 20 input channels are seeded before this FK.
-            var unopposed = (float[])baselinePrm.Clone();
-            unopposed[oppositionDof] = model.ParameterCenterRad;
-            ForwardKinematics(unopposed, scratchPositions, model);
+            Array.Copy(baselinePrm, unopposedPrm, _dofCount);
+            unopposedPrm[oppositionDof] = model.ParameterCenterRad;
+            ForwardKinematics(unopposedPrm, scratchPositions, model);
             Vector3 thumbVector =
                 scratchPositions[0][_tipIndex[0]] - _thumbBasePivotRoot;
             Vector3 indexVector =
@@ -730,8 +731,9 @@ namespace Neuralife.VirtualHand.H05
                     if (_dofDigit[c] == t.Digit)
                         solvedChannels.Add(c);
             var positions = AllocPositions();
+            var unopposedPrm = new float[_dofCount];
             ThumbOppositionModel opposition =
-                BuildThumbOppositionModel(prm, positions);
+                BuildThumbOppositionModel(prm, unopposedPrm, positions);
             var result = new FingertipIkResult();
             var tips = new FingertipIkTipResult[targets.Count];
 
@@ -779,7 +781,7 @@ namespace Neuralife.VirtualHand.H05
 
                 foreach (var start in starts)
                 {
-                    var outcome = RunDls(start, targets);
+                    var outcome = RunDls(start, targets, unopposedPrm);
                     if (outcome.residual <= _toleranceM)
                     {
                         best = outcome.prm;
@@ -797,7 +799,7 @@ namespace Neuralife.VirtualHand.H05
             }
 
             // ---- final measurement on the BEST pose ----------------------
-            opposition = BuildThumbOppositionModel(best, positions);
+            opposition = BuildThumbOppositionModel(best, unopposedPrm, positions);
             ForwardKinematics(best, positions, opposition);
 
             for (int i = 0; i < targets.Count; i++)
@@ -880,25 +882,37 @@ namespace Neuralife.VirtualHand.H05
         /// improving steps advance the iterate; a spent model bumps the
         /// Levenberg-Marquardt damping and retries the same pose.</summary>
         (float[] prm, float residual, int iterations) RunDls(
-            float[] start, IList<FingertipIkTarget> targets)
+            float[] start, IList<FingertipIkTarget> targets,
+            float[] unopposedPrmScratch)
         {
             var prm = (float[])start.Clone();
             Project(prm);
             var positions = AllocPositions();
             ThumbOppositionModel opposition =
-                BuildThumbOppositionModel(prm, positions);
+                BuildThumbOppositionModel(prm, unopposedPrmScratch, positions);
             ForwardKinematics(prm, positions, opposition);
             float bestResidual = MaxResidual(positions, targets);
             float[] best = (float[])prm.Clone();
             float damping = _damping;
             int iterations = 0;
+            bool hasThumbTarget = false;
+            for (int t = 0; t < targets.Count; t++)
+                if (targets[t].Digit == 0)
+                {
+                    hasThumbTarget = true;
+                    break;
+                }
+            float[] probePrm = hasThumbTarget ? new float[_dofCount] : null;
+            Vector3[][] probePositions =
+                hasThumbTarget ? AllocPositions() : null;
 
             for (int iter = 0; iter < _maxIterations; iter++)
             {
                 iterations = iter + 1;
                 ForwardKinematics(prm, positions, opposition);
                 float[][] columns = BuildJacobian(
-                    prm, positions, targets, opposition);
+                    prm, positions, targets, opposition,
+                    probePrm, probePositions, unopposedPrmScratch);
 
                 int m = targets.Count * 3;
                 var residual = new float[m];
@@ -935,7 +949,8 @@ namespace Neuralife.VirtualHand.H05
                 Project(candidate);
 
                 ThumbOppositionModel candidateOpposition =
-                    BuildThumbOppositionModel(candidate, positions);
+                    BuildThumbOppositionModel(
+                        candidate, unopposedPrmScratch, positions);
                 ForwardKinematics(candidate, positions, candidateOpposition);
                 float trial = MaxResidual(positions, targets);
                 if (trial >= bestResidual)
@@ -998,19 +1013,15 @@ namespace Neuralife.VirtualHand.H05
         float[][] BuildJacobian(
             float[] prm, Vector3[][] positions,
             IList<FingertipIkTarget> targets,
-            ThumbOppositionModel opposition)
+            ThumbOppositionModel opposition,
+            float[] probePrm, Vector3[][] probePositions,
+            float[] unopposedPrmScratch)
         {
             int m = targets.Count * 3;
             var columns = new float[_dofCount][];
-            bool hasThumbTarget = false;
-            for (int t = 0; t < targets.Count; t++)
-                if (targets[t].Digit == 0)
-                {
-                    hasThumbTarget = true;
-                    break;
-                }
-            float[] probePrm = hasThumbTarget ? (float[])prm.Clone() : null;
-            Vector3[][] probePositions = hasThumbTarget ? AllocPositions() : null;
+            bool hasThumbTarget = probePrm != null;
+            if (hasThumbTarget)
+                Array.Copy(prm, probePrm, _dofCount);
 
             for (int c = 0; c < _dofCount; c++)
             {
@@ -1028,7 +1039,8 @@ namespace Neuralife.VirtualHand.H05
                 if (_dofAxis[c] == 3) j *= opposition.AngleScale;
                 Vector3 thumbJ = digit <= 1 && hasThumbTarget
                     ? FiniteDifferenceThumbTip(
-                        prm, c, probePrm, probePositions)
+                        prm, c, probePrm, probePositions,
+                        unopposedPrmScratch)
                     : Vector3.zero;
                 for (int t = 0; t < targets.Count; t++)
                 {
@@ -1057,7 +1069,7 @@ namespace Neuralife.VirtualHand.H05
 
         Vector3 FiniteDifferenceThumbTip(
             float[] prm, int dof, float[] probePrm,
-            Vector3[][] probePositions)
+            Vector3[][] probePositions, float[] unopposedPrmScratch)
         {
             float span = _maxRad[dof] - _minRad[dof];
             float step = Mathf.Min(
@@ -1069,7 +1081,8 @@ namespace Neuralife.VirtualHand.H05
             Project(probePrm);
             float plusParameter = probePrm[dof];
             ThumbOppositionModel plusModel =
-                BuildThumbOppositionModel(probePrm, probePositions);
+                BuildThumbOppositionModel(
+                    probePrm, unopposedPrmScratch, probePositions);
             ForwardKinematics(probePrm, probePositions, plusModel);
             Vector3 plus = probePositions[0][_tipIndex[0]];
 
@@ -1077,7 +1090,8 @@ namespace Neuralife.VirtualHand.H05
             Project(probePrm);
             float minusParameter = probePrm[dof];
             ThumbOppositionModel minusModel =
-                BuildThumbOppositionModel(probePrm, probePositions);
+                BuildThumbOppositionModel(
+                    probePrm, unopposedPrmScratch, probePositions);
             ForwardKinematics(probePrm, probePositions, minusModel);
             Vector3 minus = probePositions[0][_tipIndex[0]];
 
