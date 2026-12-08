@@ -65,6 +65,11 @@ namespace Neuralife.VirtualHand.Rehabilitation
             var routerGo = new GameObject("AuthorizedInputRouter");
             routerGo.transform.SetParent(root.transform, false);
             routerGo.SetActive(false);
+            // r10: EnsureDrivers resolves the drivers through this pair
+            // when the router awakes (the router node itself is empty)
+            var pair = routerGo.AddComponent<ControllerHandPair>();
+            pair.leftHand = lab.leftDriver;
+            pair.rightHand = lab.rightDriver;
             var router = routerGo.AddComponent<HandInputRouter>();
             var hostGo = new GameObject("VirtualHandHost");
             hostGo.transform.SetParent(root.transform, false);

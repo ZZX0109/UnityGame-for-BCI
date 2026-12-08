@@ -769,19 +769,44 @@ namespace Neuralife.VirtualHand.Rehabilitation
             // lab (the fixture lab died with the scene load), then
             // command the fraction each joint needs to sit at the
             // configured partial angles
-            var measured = MeasureTargetDegRouted(lab.lab,
+            yield return MeasureTargetDegRouted(panel, lab.lab,
                 HandSide.Right, 3);
+            var measured = _measuredTargets;
             var holdCommands = new float[3];
             for (int i = 0; i < 3; i++)
                 holdCommands[i] = Mathf.Clamp01(
                     unseen[i] / Mathf.Max(1f, measured[i]) * 0.5f);
-            for (int i = 0; i < 8; i++)
+
+            // r10 (review R9): the POSITIVE is the OPERATOR path — the
+            // panel's bounded HoldFinger submits the unseen-goal frame
+            // ONCE, and the router's own Update tick routes it every
+            // frame while the composer slews the REAL bones to the goal
+            Assert.IsTrue(panel.HoldFinger(3, holdCommands),
+                "the bounded hold admits the unseen-goal commands: " +
+                panel.LastOperatorRefusal);
+            var settled = false;
+            for (int i = 0; i < 600 && !settled; i++)
             {
-                RouteToConvergence(200, ServoRight(3,
-                    holdCommands[0], holdCommands));
+                yield return new WaitForSecondsRealtime(0.05f);
+                var r0 = lab.lab.ReadDrivenJoint(HandSide.Right, 3);
+                var r1 = lab.lab.ReadDrivenJoint(HandSide.Right, 4);
+                var r2 = lab.lab.ReadDrivenJoint(HandSide.Right, 5);
+                settled = r0.Valid &&
+                          Mathf.Abs(r0.DeltaDeg - unseen[0]) < 2f &&
+                          Mathf.Abs(r1.DeltaDeg - unseen[1]) < 2f &&
+                          Mathf.Abs(r2.DeltaDeg - unseen[2]) < 2f;
+            }
+            Assert.IsTrue(settled,
+                "the routed bones settled AT the unseen goal through the " +
+                "UI hold");
+
+            // route-then-observe: each sample consumes a causally routed
+            // snapshot and the contiguous dwell accumulates to achievement
+            for (int i = 0; i < 10; i++)
+            {
+                panel.RouteHeldFrameNow();
                 Assert.IsTrue(lab.ObserveActual(),
-                    "routed observation on the saved scene: " +
-                    lab.LastRefusal);
+                    "settle observe " + i + ": " + lab.LastRefusal);
                 yield return new WaitForSecondsRealtime(0.03f);
             }
             readout = panel.BuildReadout();
@@ -822,27 +847,49 @@ namespace Neuralife.VirtualHand.Rehabilitation
         /// -> converge -> read the real bones -> uncurl), leaving the
         /// hand open afterwards so the operator neutral capture is the
         /// open pose.</summary>
-        float[] MeasureTargetDegRouted(HandJointLab savedLab,
-            HandSide side, int firstChannel)
+        float[] _measuredTargets;
+
+        IEnumerator MeasureTargetDegRouted(GradedJointTargetOperatorPanel
+            panel, HandJointLab savedLab, HandSide side, int firstChannel)
         {
-            var open = new float[20];
-            open[3] = 0.5f; open[7] = 0.5f; open[11] = 0.5f;
-            open[15] = 0.5f; open[19] = 0.5f;
-            var curl = (float[])open.Clone();
-            for (int i = 0; i < 3; i++)
-                curl[HandJointLab.FlexionControlIndices[firstChannel + i]] =
-                    0.5f;
-            RouteToConvergence(200, curl);
+            // r10 (review R9): the slope measurement rides the PANEL's
+            // bounded UI hold — the same operator path the positive uses
+            Assert.IsTrue(panel.HoldFinger(firstChannel,
+                new[] { 0.5f, 0.5f, 0.5f }), "measure hold admits: " +
+                panel.LastOperatorRefusal);
             var targets = new float[3];
-            for (int i = 0; i < 3; i++)
+            var settled = false;
+            float lastSum = float.NaN;
+            for (int i = 0; i < 600 && !settled; i++)
             {
-                var reading = savedLab.ReadDrivenJoint(side,
-                    firstChannel + i);
-                Assert.IsTrue(reading.Valid, "routed bone readback missing");
-                targets[i] = reading.DeltaDeg;
+                yield return new WaitForSecondsRealtime(0.05f);
+                var r0 = savedLab.ReadDrivenJoint(side, firstChannel);
+                var r1 = savedLab.ReadDrivenJoint(side, firstChannel + 1);
+                var r2 = savedLab.ReadDrivenJoint(side, firstChannel + 2);
+                if (!(r0.Valid && r1.Valid && r2.Valid)) continue;
+                targets[0] = r0.DeltaDeg;
+                targets[1] = r1.DeltaDeg;
+                targets[2] = r2.DeltaDeg;
+                float sum = r0.DeltaDeg + r1.DeltaDeg + r2.DeltaDeg;
+                // stable for 3 consecutive polls = composer converged
+                if (!float.IsNaN(lastSum) && Mathf.Abs(sum - lastSum) < 0.05f)
+                    settled = true;
+                lastSum = sum;
             }
-            RouteToConvergence(200, open);
-            return targets;
+            Assert.IsTrue(settled,
+                "the measured half curl settled on the real bones");
+            Assert.IsTrue(targets[2] > 1f,
+                "the measured half curl moved the real bones");
+            // release to the open pose through the same UI path
+            Assert.IsTrue(panel.HoldFinger(firstChannel,
+                new[] { 0f, 0f, 0f }), "measure release admits");
+            for (int i = 0; i < 600; i++)
+            {
+                yield return new WaitForSecondsRealtime(0.05f);
+                var r0 = savedLab.ReadDrivenJoint(side, firstChannel);
+                if (r0.Valid && r0.DeltaDeg < 2f) break;
+            }
+            _measuredTargets = targets;
         }
 
         /// <summary>r5: the saved scene ships the router DISABLED (its

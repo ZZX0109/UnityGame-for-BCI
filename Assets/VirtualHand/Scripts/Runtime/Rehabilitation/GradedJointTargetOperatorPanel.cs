@@ -321,22 +321,21 @@ namespace Neuralife.VirtualHand.Rehabilitation
                     firstChannel + i]] = flexions[i];
             _heldControls = controls;
             _holdChannel = firstChannel;
-            bool submitted = SubmitHeldFrame();
-            if (submitted && authorizationHost.inputRouter != null)
-            {
-                // route NOW so the snapshot is causally routed before any
-                // consumer (UI readout, lab observation) sees it
-                authorizationHost.inputRouter.RouteInputForTesting(
-                    0.016f, _frameRevision + 1000000L);
-            }
-            return submitted;
+            // r10 (review R9): submit ONCE — the router's own Update tick
+            // then routes the lane every frame and the composer slews
+            // naturally to the commanded pose (no per-frame
+            // resubmission, no foreign tick domain, no overshoot)
+            return SubmitHeldFrame();
         }
 
         bool SubmitHeldFrame()
         {
             _frameRevision++;
+            var seat = lab != null && lab.Configured &&
+                       lab.ConfiguredSide == HandSide.Left
+                ? SeatedHandSide.Left : SeatedHandSide.Right;
             var frame = new AuthorizedHandInputFrame(
-                SeatedHandSide.Right, AuthorizedHandInputSource.Manual,
+                seat, AuthorizedHandInputSource.Manual,
                 "operator-panel", 1, _frameRevision,
                 Time.realtimeSinceStartupAsDouble, _heldControls);
             bool ok = authorizationHost.TrySubmitAuthorizedInput(
@@ -365,13 +364,14 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 authorizationHost == null ||
                 authorizationHost.inputRouter == null)
                 return;
-            if (!SubmitHeldFrame())
-                return;
-            // normal cadence: one 0.016 s composer tick per submitted
-            // frame — once the bones are at the held pose the composer
-            // target equals the routed output and stays there
-            authorizationHost.inputRouter.RouteInputForTesting(
-                0.016f, _frameRevision + 1000000L);
+            // r10 (review R9): each scoring sample consumes a FRESH
+            // revision — submit the held pose again (new revision) and
+            // route one production tick on the router's OWN frameCount
+            // domain; the composer target is unchanged so the bones
+            // stay at the held pose (no overshoot)
+            if (SubmitHeldFrame())
+                authorizationHost.inputRouter.RouteInputForTesting(
+                    0.016f, Time.frameCount + 1L);
         }
     }
 }

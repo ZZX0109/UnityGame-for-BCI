@@ -1,0 +1,93 @@
+{
+  "task": "GLM-H17-140",
+  "round": "r10",
+  "generatedAt": "2026-12-08",
+  "source": "NUnit XML results-r10.xml (Unity 2022.3.62f3c1 PlayMode, -testFilter Neuralife.VirtualHand.Rehabilitation.GradedJointTargetLabTests)",
+  "summary": {
+    "total": "14",
+    "passed": "14",
+    "failed": "0",
+    "inconclusive": "0",
+    "skipped": "0"
+  },
+  "tests": [
+    {
+      "name": "AcceptedNotRouted_Frame_CannotScore_ThenRoutedRecovers",
+      "result": "Passed",
+      "duration": "0.246111"
+    },
+    {
+      "name": "Dropout_RestartsDwell",
+      "result": "Passed",
+      "duration": "0.333199"
+    },
+    {
+      "name": "ExportTrace_MachineReadable_WithProvenance",
+      "result": "Passed",
+      "duration": "0.139668"
+    },
+    {
+      "name": "FreshFrameRecovery_AfterDuplicateRefusal",
+      "result": "Passed",
+      "duration": "0.172078"
+    },
+    {
+      "name": "InvalidConfigurations_TypedRefusals",
+      "result": "Passed",
+      "duration": "0.011464"
+    },
+    {
+      "name": "KnownAnswer_Errors_AndDwell",
+      "result": "Passed",
+      "duration": "0.393107"
+    },
+    {
+      "name": "OneFrame_ManyObservations_DoesNotScore",
+      "result": "Passed",
+      "duration": "0.255448"
+    },
+    {
+      "name": "OperatorPanel_UnseenGoal_EndToEndOnSavedScene",
+      "result": "Passed",
+      "duration": "1.412186"
+    },
+    {
+      "name": "Reset_ClearsConfiguration",
+      "result": "Passed",
+      "duration": "0.013701"
+    },
+    {
+      "name": "SavedScene_Exists_WithExpectedWiring",
+      "result": "Passed",
+      "duration": "0.013502"
+    },
+    {
+      "name": "SpoofedClockAndSource_CannotScore",
+      "result": "Passed",
+      "duration": "0.010336"
+    },
+    {
+      "name": "VisualCapture_BilateralScene_Legible",
+      "result": "Passed",
+      "duration": "0.215835"
+    },
+    {
+      "name": "WrongDistribution_CannotPass",
+      "result": "Passed",
+      "duration": "0.269888"
+    },
+    {
+      "name": "WrongSide_MotionCannotScore",
+      "result": "Passed",
+      "duration": "0.266215"
+    }
+  ],
+  "review_R9_items_addressed": [
+    "positive path is now the operator path: e2e presses saved-UI APPLY (persistent UnityEvent -> ApplyFromUi), calls panel.HoldFinger for the unseen goal, polls real Elena MCP/PIP/DIP bone transforms until |delta-unseen| < 2 deg, then routes the held frame 10x and asserts actual==goal within 4 deg + Achieved; no test-only servo, no EnableSavedRouter scoring, no RouteToConvergence in the positive",
+    "seat no longer hardcoded: SubmitHeldFrame picks SeatedHandSide from lab.ConfiguredSide (Left stays Left, everything else Right); WrongSide negative still verifies a Right-held command cannot score on a Left-configured lab",
+    "route-then-observe without foreign tick domains: RouteHeldFrameNow submits ONE fresh revision then routes with a single frameCount-domain tick (0.016f, Time.frameCount+1); panel no longer self-ticks every Update, eliminating the composer reset fight seen in r9",
+    "builder re-adds ControllerHandPair wired to lab drivers before the router activates, so EnsureDrivers resolves inside Awake and CacheBones succeeds on the saved scene",
+    "slope calibration in MeasureTargetDegRouted now also runs through panel.HoldFinger (hold 0.5 -> poll settle -> read bone -> release -> poll back), reusing the same production submission path"
+  ],
+  "known_gap": "composer overshoot interaction (r9 note) remains open for a Codex-side look at JointCommandComposer semantics; r10 avoids it by single-submit + natural router.Update routing instead of per-frame resubmit at dt=1"
+}
