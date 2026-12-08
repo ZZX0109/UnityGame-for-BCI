@@ -1,0 +1,134 @@
+{
+    "samples": [
+        {
+            "receiptS": 1.652717299999999,
+            "epoch": 1,
+            "revision": 2,
+            "source": "authorized:Manual",
+            "bilateralDwellS": 0.0,
+            "achieved": false,
+            "leftMaxErrorDeg": 0.0,
+            "rightMaxErrorDeg": 0.0
+        },
+        {
+            "receiptS": 1.703502199999999,
+            "epoch": 1,
+            "revision": 4,
+            "source": "authorized:Manual",
+            "bilateralDwellS": 0.0,
+            "achieved": false,
+            "leftMaxErrorDeg": 5.323803424835205,
+            "rightMaxErrorDeg": 5.411325931549072
+        },
+        {
+            "receiptS": 1.753952,
+            "epoch": 1,
+            "revision": 6,
+            "source": "authorized:Manual",
+            "bilateralDwellS": 0.0,
+            "achieved": false,
+            "leftMaxErrorDeg": 20.133583068847658,
+            "rightMaxErrorDeg": 18.112804412841798
+        },
+        {
+            "receiptS": 1.8045855999999994,
+            "epoch": 1,
+            "revision": 8,
+            "source": "authorized:Manual",
+            "bilateralDwellS": 0.0,
+            "achieved": false,
+            "leftMaxErrorDeg": 37.684051513671878,
+            "rightMaxErrorDeg": 23.65460205078125
+        },
+        {
+            "receiptS": 1.854967499999999,
+            "epoch": 1,
+            "revision": 10,
+            "source": "authorized:Manual",
+            "bilateralDwellS": 0.0,
+            "achieved": false,
+            "leftMaxErrorDeg": 45.9411735534668,
+            "rightMaxErrorDeg": 23.68517303466797
+        },
+        {
+            "receiptS": 1.9053433999999996,
+            "epoch": 1,
+            "revision": 12,
+            "source": "authorized:Manual",
+            "bilateralDwellS": 0.0,
+            "achieved": false,
+            "leftMaxErrorDeg": 46.60404968261719,
+            "rightMaxErrorDeg": 23.68517303466797
+        },
+        {
+            "receiptS": 1.9556367999999989,
+            "epoch": 1,
+            "revision": 14,
+            "source": "authorized:Manual",
+            "bilateralDwellS": 0.0,
+            "achieved": false,
+            "leftMaxErrorDeg": 46.60404968261719,
+            "rightMaxErrorDeg": 0.0
+        },
+        {
+            "receiptS": 2.0059892999999997,
+            "epoch": 1,
+            "revision": 16,
+            "source": "authorized:Manual",
+            "bilateralDwellS": 0.05035129934549332,
+            "achieved": false,
+            "leftMaxErrorDeg": 0.0,
+            "rightMaxErrorDeg": 0.0
+        },
+        {
+            "receiptS": 2.0563506999999996,
+            "epoch": 1,
+            "revision": 18,
+            "source": "authorized:Manual",
+            "bilateralDwellS": 0.10072469711303711,
+            "achieved": false,
+            "leftMaxErrorDeg": 0.0,
+            "rightMaxErrorDeg": 0.0
+        },
+        {
+            "receiptS": 2.1066602000000005,
+            "epoch": 1,
+            "revision": 20,
+            "source": "authorized:Manual",
+            "bilateralDwellS": 0.15102899074554444,
+            "achieved": false,
+            "leftMaxErrorDeg": 0.0,
+            "rightMaxErrorDeg": 0.0
+        },
+        {
+            "receiptS": 2.157138099999999,
+            "epoch": 1,
+            "revision": 22,
+            "source": "authorized:Manual",
+            "bilateralDwellS": 0.20151019096374513,
+            "achieved": false,
+            "leftMaxErrorDeg": 0.0,
+            "rightMaxErrorDeg": 0.0
+        },
+        {
+            "receiptS": 2.207470899999999,
+            "epoch": 1,
+            "revision": 24,
+            "source": "authorized:Manual",
+            "bilateralDwellS": 0.2518383860588074,
+            "achieved": false,
+            "leftMaxErrorDeg": 0.0,
+            "rightMaxErrorDeg": 0.0
+        },
+        {
+            "receiptS": 2.2579218999999997,
+            "epoch": 1,
+            "revision": 26,
+            "source": "authorized:Manual",
+            "bilateralDwellS": 0.30229678750038149,
+            "achieved": true,
+            "leftMaxErrorDeg": 0.0,
+            "rightMaxErrorDeg": 0.0
+        }
+    ]
+}

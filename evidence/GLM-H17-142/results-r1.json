@@ -1,0 +1,29 @@
+{
+  "task": "GLM-H17-142",
+  "round": "r1",
+  "generatedUtc": "2026-12-08T14:53:19.617787Z",
+  "platform": "PlayMode",
+  "unity": "2022.3.62f3c1",
+  "filter": "Neuralife.VirtualHand.Rehabilitation.BilateralAsymmetricPoseLabTests",
+  "total": 3,
+  "passed": 3,
+  "failed": 0,
+  "cases": [
+    {
+      "name": "Neuralife.VirtualHand.Rehabilitation.BilateralAsymmetricPoseLabTests.InvalidPlans_TypedRefusals",
+      "result": "Passed",
+      "durationS": 0.010237
+    },
+    {
+      "name": "Neuralife.VirtualHand.Rehabilitation.BilateralAsymmetricPoseLabTests.SavedScene_TracesIndependentBilateralPose",
+      "result": "Passed",
+      "durationS": 1.277784
+    },
+    {
+      "name": "Neuralife.VirtualHand.Rehabilitation.BilateralAsymmetricPoseLabTests.WrongSideFrame_CannotScore",
+      "result": "Passed",
+      "durationS": 1.169619
+    }
+  ],
+  "notes": "Bilateral asymmetric pose lab: independent per-side plans, mirror refusal, bilateral dwell on authorized actual-bone snapshots, one-side-cannot-score negative, same-tick replay refusal, pixel-checked game capture."
+}
