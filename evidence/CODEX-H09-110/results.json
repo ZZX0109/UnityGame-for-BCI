@@ -1,0 +1,32 @@
+{
+  "task_id": "CODEX-H09-110",
+  "status": "implemented_local_not_pushed",
+  "baseline_sha": "27bd2433afd9c4fcc7141f44984202db266a1b39",
+  "code_commit": "d3b0c4e8",
+  "remote_refs_checked": {
+    "agent/codex-h09-110-policy-integration": "27bd2433afd9c4fcc7141f44984202db266a1b39",
+    "agent/glm-h09-110-geometric-policy": "27bd2433afd9c4fcc7141f44984202db266a1b39"
+  },
+  "checks": {
+    "git_diff_check": "PASS",
+    "new_file_whitespace_scan": "PASS",
+    "unity_edit_mode": "NOT_RUN_PER_TASK_SPEC",
+    "unity_play_mode": "NOT_RUN_PER_TASK_SPEC",
+    "unity_compilation": "NOT_RUN"
+  },
+  "unity_artifacts": {
+    "editmode_xml": null,
+    "playmode_xml": null,
+    "logs": null,
+    "screenshots": null
+  },
+  "limitations": [
+    "No Unity compiler or test execution evidence in this management turn.",
+    "Source epoch changes still require the existing caller to invoke ResetHand.",
+    "No physical-device, human, or clinical performance claim."
+  ],
+  "github": {
+    "pushed": false,
+    "reason": "The task specification forbids push and merge."
+  }
+}
