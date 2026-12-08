@@ -925,17 +925,36 @@ namespace Neuralife.VirtualHand.Rehabilitation
         [UnityTest]
         public IEnumerator SceneLevel_ConflictingKeys_NeverDoubleTrigger()
         {
-            // r3 (review R2): a scene-level negative - with BOTH labs
-            // live in the saved scene, the geometry lab's keys (E, X,
-            // W, Space) must NOT drive any range-lab action, and the
-            // range lab's remapped keys (F, V, C, G) must NOT disturb
-            // the geometry lab's operator state. One key = one action.
+            // r3/r4 (reviews R2/R3): a scene-level negative - with
+            // BOTH labs live in the saved scene, EVERY accepted
+            // geometry-lab key (L/R/1-3/Space/E/X/W) must NOT drive
+            // any range-lab action, and the range lab's remapped keys
+            // must NOT disturb the geometry lab's operator state.
+            // One key = one action.
             yield return LoadSavedScene();
             var rootGo = GameObject.Find("FingerSplayGeometryLabRoot");
             _rangeLab = rootGo.GetComponent<FingerSpreadRangeLab>();
             var geometry = rootGo.GetComponent<FingerSplayGeometryLab>();
             if (!geometry.JointLab.IsBound) geometry.JointLab.Bind();
             var rangeLab = _rangeLab;
+
+            // ---- STATIC INTERSECTION ASSERTION (review R3): the
+            // range lab's OperatorKeys map and the accepted geometry
+            // lab's keyboard scheme (PollOperatorKeyboard binds
+            // L/R/1-3/Space/E/X/W) must be fully disjoint. This
+            // catches a future key collision at test time, not in a
+            // scene screenshot.
+            var geometryKeys = new[]
+            {
+                KeyCode.L, KeyCode.R,
+                KeyCode.Alpha1, KeyCode.Alpha2, KeyCode.Alpha3,
+                KeyCode.Space, KeyCode.E, KeyCode.X, KeyCode.W,
+            };
+            foreach (var rangeKey in FingerSpreadRangeLab.OperatorKeys)
+                Assert.IsFalse(
+                    System.Array.IndexOf(geometryKeys, rangeKey) >= 0,
+                    "range key " + rangeKey + " collides with the " +
+                    "accepted geometry-lab scheme");
 
             // commit a right band through the keyed path first
             rangeLab.HandleKey(KeyCode.RightBracket);
@@ -946,23 +965,24 @@ namespace Neuralife.VirtualHand.Rehabilitation
             var geometryStatusBefore = geometry.OperatorStatusLine;
             var geometryPairBefore = geometry.PairName;
 
-            // the GEOMETRY keys flow through the range lab's pump
+            // EVERY geometry key flows through the range lab's pump
             // (as the real keyboard would reach both components):
-            // E, X, W, Space produce NO range-lab action - the band
-            // bounds, width and runtime state are untouched
-            PressKeys(KeyCode.E);
-            PressKeys(KeyCode.X);
-            PressKeys(KeyCode.W);
-            PressKeys(KeyCode.Space);
+            // ALL of them produce NO range-lab action - including R,
+            // which the r3 build still bound to reset
+            foreach (var geometryKey in geometryKeys)
+                PressKeys(geometryKey);
             var after = FindBand(rangeLab, HandSide.Right, -7.5f);
             Assert.IsNotNull(after,
-                "the default band survives the geometry keys");
+                "the default band survives every geometry key");
             Assert.AreEqual(before.MinDeg, after.MinDeg, 0.01f,
                 "E (geometry evaluate) did not move the lower bound");
             Assert.AreEqual(before.MaxDeg, after.MaxDeg, 0.01f,
                 "X/W/Space did not move the upper bound");
             Assert.IsFalse(rangeLab.RuntimeRunning,
                 "Space (geometry sample) did not start the runtime");
+            Assert.That(rangeLab.Bands.Count, Is.EqualTo(1),
+                "R (geometry SelectRight) did not reset the bands - " +
+                "the range reset moved off R to T");
 
             // and the RANGE keys flow through the same pump without
             // disturbing the geometry lab's operator state
@@ -975,10 +995,41 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 rangeLab.LastRefusal);
 
             // the key legend in the readout documents the disjoint
-            // mapping for the operator
+            // mapping for the operator (T reset, not R)
             StringAssert.Contains("keys:", rangeLab.BuildReadout());
             StringAssert.Contains("F/D lower bound",
                 rangeLab.BuildReadout());
+            StringAssert.Contains("T reset", rangeLab.BuildReadout());
+        }
+
+        [UnityTest]
+        public IEnumerator ResetKey_T_Resets_R_DoesNot()
+        {
+            // r4 (review R3): the range reset lives on T. R must be a
+            // no-op for the range lab (it is the geometry lab's
+            // SelectRight), and T must actually clear bands/ranges.
+            yield return LoadSavedScene();
+            var rootGo = GameObject.Find("FingerSplayGeometryLabRoot");
+            _rangeLab = rootGo.GetComponent<FingerSpreadRangeLab>();
+            var geometry = rootGo.GetComponent<FingerSplayGeometryLab>();
+            if (!geometry.JointLab.IsBound) geometry.JointLab.Bind();
+            var rangeLab = _rangeLab;
+
+            rangeLab.HandleKey(KeyCode.RightBracket);
+            Assert.IsTrue(rangeLab.ArmPair(HandSide.Right, 7));
+            rangeLab.HandleKey(KeyCode.N);
+            Assert.That(rangeLab.Bands.Count, Is.EqualTo(1),
+                "the band exists before the reset");
+
+            // R is NOT the range reset: the band survives
+            rangeLab.HandleKey(KeyCode.R);
+            Assert.That(rangeLab.Bands.Count, Is.EqualTo(1),
+                "R (geometry SelectRight) never resets the range lab");
+
+            // T IS the range reset: bands and ranges clear
+            rangeLab.HandleKey(KeyCode.T);
+            Assert.That(rangeLab.Bands.Count, Is.EqualTo(0),
+                "T resets the range lab");
         }
     }
 }

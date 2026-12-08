@@ -497,7 +497,7 @@ namespace Neuralife.VirtualHand.Rehabilitation
             // r3 (review R2): the visible key legend - this lab's
             // keys are disjoint from the geometry lab's scheme
             sb.AppendLine("keys: [ ] side | Q/C pair | F/D lower bound" +
-                " | up/down upper bound | Z/V width | N new | G run | R reset");
+                " | up/down upper bound | Z/V width | N new | G run | T reset");
             foreach (var r in _ranges)
             {
                 sb.Append(r.Side).Append("/").Append(r.PairName);
@@ -674,7 +674,11 @@ namespace Neuralife.VirtualHand.Rehabilitation
                     LastRefusal = _runtimeRunning
                         ? "runtime-started" : "runtime-stopped";
                     return;
-                case KeyCode.R:
+                // r4 (review R3): T replaces R for reset - R is the
+                // accepted geometry lab's SelectRight in the SAME
+                // saved scene, and one key must never drive two
+                // actions
+                case KeyCode.T:
                     Reset();
                     return;
             }
@@ -797,17 +801,18 @@ namespace Neuralife.VirtualHand.Rehabilitation
         }
 
         /// <summary>The operator key map, in the documented order.
-        /// r3 (review R2): every key is DISJOINT from the accepted
-        /// geometry lab's keyboard scheme (L/R/1-3/Space/E/X/W) so
-        /// one key can never drive two scene actions.</summary>
-        static readonly KeyCode[] OperatorKeys =
+        /// r3/r4 (reviews R2/R3): every key is DISJOINT from the
+        /// accepted geometry lab's keyboard scheme (L/R/1-3/Space/E/
+        /// X/W) so one key can never drive two scene actions. Public
+        /// so the acceptance suite can assert the disjointness.</summary>
+        public static readonly KeyCode[] OperatorKeys =
         {
             KeyCode.LeftBracket, KeyCode.RightBracket,
             KeyCode.Q, KeyCode.C,
             KeyCode.F, KeyCode.D,
             KeyCode.UpArrow, KeyCode.DownArrow,
             KeyCode.Z, KeyCode.V,
-            KeyCode.N, KeyCode.G, KeyCode.R,
+            KeyCode.N, KeyCode.G, KeyCode.T,
         };
 
         void SubmitHeldPosture()

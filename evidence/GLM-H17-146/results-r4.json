@@ -1,0 +1,80 @@
+{
+  "task": "GLM-H17-146",
+  "round": "r4",
+  "platform": "PlayMode",
+  "editor": "2022.3.62f3c1 batchmode",
+  "summary": {
+    "total": 13,
+    "passed": 13,
+    "failed": 0,
+    "skipped": 0
+  },
+  "cases": [
+    {
+      "name": "DistalProbe_HoldsSpread_PipAndDip_NeverScores",
+      "result": "Passed",
+      "duration_ms": "7.153347"
+    },
+    {
+      "name": "InvalidConfiguration_TypedRefusals",
+      "result": "Passed",
+      "duration_ms": "0.001599"
+    },
+    {
+      "name": "LeftRight_SameNamePairs_StayDistinct",
+      "result": "Passed",
+      "duration_ms": "0.141983"
+    },
+    {
+      "name": "NeutralSeries_PastDwellSeconds_StaysUnachieved",
+      "result": "Passed",
+      "duration_ms": "2.138513"
+    },
+    {
+      "name": "Nudge_InvertedBounds_TypedRefusal_BandUnchanged",
+      "result": "Passed",
+      "duration_ms": "0.136058"
+    },
+    {
+      "name": "OperatorKeys_SelectBothBounds_NonHardcodedOrder",
+      "result": "Passed",
+      "duration_ms": "12.404800"
+    },
+    {
+      "name": "RapidDistinctSamples_UnderDwellSeconds_StaysUnachieved",
+      "result": "Passed",
+      "duration_ms": "0.536734"
+    },
+    {
+      "name": "RapidRepeatedCalls_NeverScore_DwellRestart",
+      "result": "Passed",
+      "duration_ms": "0.237573"
+    },
+    {
+      "name": "ResetKey_T_Resets_R_DoesNot",
+      "result": "Passed",
+      "duration_ms": "0.138913"
+    },
+    {
+      "name": "SavedScene_SpreadBandScores_DistalFlexionGates",
+      "result": "Passed",
+      "duration_ms": "6.418857"
+    },
+    {
+      "name": "SavedScene_ValidateBeforeCommit_NeutralOnly",
+      "result": "Passed",
+      "duration_ms": "0.744888"
+    },
+    {
+      "name": "SceneLevel_ConflictingKeys_NeverDoubleTrigger",
+      "result": "Passed",
+      "duration_ms": "0.139551"
+    },
+    {
+      "name": "TwoPrecommittedBands_Order_BilateralMotion",
+      "result": "Passed",
+      "duration_ms": "13.020988"
+    }
+  ],
+  "notes": "R3 rework closed: range reset remapped R->T (R is the accepted geometry lab SelectRight); OperatorKeys made public; STATIC key-set intersection assertion - every range key is asserted absent from the geometry scheme (L/R/1-3/Space/E/X/W); the scene-level negative pumps ALL geometry keys including R and asserts zero range-lab reaction (bands survive); new ResetKey_T_Resets_R_DoesNot proves R is a range no-op and T clears; legend updated to T reset. Software simulation only - no patient measurement."
+}
