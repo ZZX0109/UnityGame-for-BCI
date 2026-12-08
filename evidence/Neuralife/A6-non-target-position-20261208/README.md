@@ -55,6 +55,18 @@ The focused PlayMode case covers the real imported Elena transforms, mapping met
 - Test XML hashes: EditMode `405927329bc328fd67d26ccda0ec623a3159cedeeef00b6e040682c22d8b73d0`; PlayMode `1a3df33f56a205a99fde3d24b68113963695e67f2170e9cfa75c3ab9a7ca770d`.
 - [motion-trace.integrity.json](motion-trace.integrity.json) records the frame count, coordinate frame, units, denominators, side results, and hashes.
 
+## Independent offline recomputation
+
+`recompute_motion_trace.py` independently reads the compressed trace and integrity receipt, verifies the archive and decompressed JSON hashes/byte counts, maps each side's target bone paths to the recorded bone path table, then recomputes the finite-pair non-target RMS for every side and frame from the baseline and wrist-local positions. It does not call Unity or the C# metric implementation.
+
+Command:
+
+```powershell
+python evidence\Neuralife\A6-non-target-position-20261208\recompute_motion_trace.py evidence\Neuralife\A6-non-target-position-20261208\motion-trace.json.gz
+```
+
+Result: 822 frames × 2 sides, 0 per-frame metric mismatches at a `1e-6` Unity-unit tolerance; maximum recomputed-versus-recorded RMS difference was `2.312898249659523e-10` Unity units. The recomputed final-frame values match the integrity receipt: Left denominator 68 and RMS `0.005291064826405839`; Right denominator 69 and RMS `0`. The script writes the machine-readable result to [motion-trace.independent-recompute.json](motion-trace.independent-recompute.json).
+
 ## Remaining A6 work
 
 This slice does not establish the 26-joint tracking-to-20-control mapping, IK fingertip residuals, optical input, true source-to-bone latency, or the rest of the A6 quality metrics. The metric's Unity-unit values are not physical distances until the rig scale is independently validated. Production was not merged or changed.
