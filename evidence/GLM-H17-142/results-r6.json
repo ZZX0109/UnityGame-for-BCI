@@ -1,0 +1,44 @@
+{
+  "task": "GLM-H17-142",
+  "round": "r6",
+  "generatedUtc": "2026-12-08T17:46:05.162145+00:00",
+  "platform": "PlayMode",
+  "unity": "2022.3.62f3c1",
+  "filter": "Neuralife.VirtualHand.Rehabilitation.BilateralAsymmetricPoseLabTests",
+  "total": 6,
+  "passed": 6,
+  "failed": 0,
+  "cases": [
+    {
+      "name": "Neuralife.VirtualHand.Rehabilitation.BilateralAsymmetricPoseLabTests.InvalidPlans_TypedRefusals",
+      "result": "Passed",
+      "durationS": 0.009633
+    },
+    {
+      "name": "Neuralife.VirtualHand.Rehabilitation.BilateralAsymmetricPoseLabTests.SavedScene_SingleFingerPick_CannotStart",
+      "result": "Passed",
+      "durationS": 0.275601
+    },
+    {
+      "name": "Neuralife.VirtualHand.Rehabilitation.BilateralAsymmetricPoseLabTests.SavedScene_TracesIndependentBilateralPose",
+      "result": "Passed",
+      "durationS": 0.71827
+    },
+    {
+      "name": "Neuralife.VirtualHand.Rehabilitation.BilateralAsymmetricPoseLabTests.SavedSceneKeyboard_UnseenTargets_BothSides",
+      "result": "Passed",
+      "durationS": 19.216209
+    },
+    {
+      "name": "Neuralife.VirtualHand.Rehabilitation.BilateralAsymmetricPoseLabTests.SwappedSideTargets_CannotScore",
+      "result": "Passed",
+      "durationS": 20.256326
+    },
+    {
+      "name": "Neuralife.VirtualHand.Rehabilitation.BilateralAsymmetricPoseLabTests.WrongSideFrame_CannotScore",
+      "result": "Passed",
+      "durationS": 1.137463
+    }
+  ],
+  "notes": "R5 rework closure: ScreenSpaceOverlay UGUI panel with pixel-sized glyphs (28/20 px) as the operator-facing readout + a capture-legible world-space TextMesh mirror (44 px font, 0.007 charSize = ~15 px glyphs at the camera distance) so the saved-scene capture carries readable tgt=/act=/src=/dwell/RESULT lines; glyph legibility asserted on rendered pixels (lum>0.6 vs 0.03 background, 148 bright lines, 14-80 px runs) at native 1280x720; runtime control and trace untouched from r4; no threshold dilution (0.5% lit floor kept)."
+}

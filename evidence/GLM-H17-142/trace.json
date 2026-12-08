@@ -1,7 +1,7 @@
 {
     "samples": [
         {
-            "receiptS": 20.687478499999999,
+            "receiptS": 20.6127238,
             "epoch": 1,
             "revision": 24,
             "source": "authorized:Manual",
@@ -11,41 +11,41 @@
             "rightMaxErrorDeg": 20.73858642578125
         },
         {
-            "receiptS": 20.7809296,
+            "receiptS": 20.7107387,
             "epoch": 1,
             "revision": 26,
             "source": "authorized:Manual",
             "bilateralDwellS": 0.0,
             "achieved": false,
-            "leftMaxErrorDeg": 19.972755432128908,
-            "rightMaxErrorDeg": 5.514992713928223
+            "leftMaxErrorDeg": 19.86037254333496,
+            "rightMaxErrorDeg": 5.427634239196777
         },
         {
-            "receiptS": 20.880997299999998,
+            "receiptS": 20.8108306,
             "epoch": 1,
             "revision": 28,
             "source": "authorized:Manual",
-            "bilateralDwellS": 0.10006749629974365,
+            "bilateralDwellS": 0.10009250044822693,
             "achieved": false,
-            "leftMaxErrorDeg": 0.7250518798828125,
+            "leftMaxErrorDeg": 0.6994552612304688,
             "rightMaxErrorDeg": 0.00007915496826171875
         },
         {
-            "receiptS": 20.981133399999999,
+            "receiptS": 20.9109915,
             "epoch": 1,
             "revision": 30,
             "source": "authorized:Manual",
-            "bilateralDwellS": 0.2002030909061432,
+            "bilateralDwellS": 0.2002522051334381,
             "achieved": false,
             "leftMaxErrorDeg": 0.0000896453857421875,
             "rightMaxErrorDeg": 0.00007915496826171875
         },
         {
-            "receiptS": 21.0812071,
+            "receiptS": 21.011080400000006,
             "epoch": 1,
             "revision": 32,
             "source": "authorized:Manual",
-            "bilateralDwellS": 0.3002761900424957,
+            "bilateralDwellS": 0.3003422021865845,
             "achieved": true,
             "leftMaxErrorDeg": 0.0000896453857421875,
             "rightMaxErrorDeg": 0.00007915496826171875

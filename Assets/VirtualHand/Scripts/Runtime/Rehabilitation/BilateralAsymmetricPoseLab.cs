@@ -39,6 +39,14 @@ namespace Neuralife.VirtualHand.Rehabilitation
         [Tooltip("World-space readout for the live bilateral results.")]
         public TextMesh statusText;
 
+        [Tooltip("r5 (review R5): screen-space readout panel (pixel-" +
+                 "sized glyphs, always legible). Takes priority over " +
+                 "the legacy world-space TextMesh.")]
+        public UnityEngine.UI.Text statusLabel;
+
+        [Tooltip("r5 (review R5): screen-space provenance line.")]
+        public UnityEngine.UI.Text provenanceLabel;
+
         [Tooltip("r3: the authorized host used by the runtime " +
                  "operator loop (scene wiring).")]
         public VirtualHandHost authorizationHost;
@@ -1065,6 +1073,22 @@ namespace Neuralife.VirtualHand.Rehabilitation
             {
                 foreach (var k in _keys)
                     if (Input.GetKeyDown(k)) HandleKey(k);
+            }
+            // r5: the screen-space panel is the primary readout; the
+            // legacy world-space TextMesh (if wired) is kept in sync
+            if (statusLabel != null)
+            {
+                statusLabel.text = StatusText;
+                if (provenanceLabel != null)
+                {
+                    // the provenance line shows the LATEST refusal
+                    // under the readout so nothing hides behind hands
+                    provenanceLabel.text = string.IsNullOrEmpty(LastRefusal)
+                        ? "authorized MANUAL actual-bone " +
+                          "(CONFIGURED_SOFTWARE_PROFILE, no patient " +
+                          "measurement)"
+                        : LastRefusal;
+                }
             }
             if (statusText != null) statusText.text = StatusText;
             if (State != OperatorState.Running) return;
