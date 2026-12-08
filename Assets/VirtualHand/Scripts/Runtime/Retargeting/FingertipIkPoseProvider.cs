@@ -175,6 +175,7 @@ namespace Neuralife.VirtualHand.H05
         readonly Transform[] _tipTransforms;  // live authored endpoints, when available
         readonly bool _hasNativeThumbFlexionModel;
         readonly Matrix4x4 _thumbParentMatrixRoot;
+        readonly Matrix4x4 _thumbParentMatrixRootInverse;
         readonly Vector3[] _thumbLocalPosition;
         readonly Vector3[] _thumbLocalScale;
         readonly Quaternion[] _thumbOpenLocalRotation;
@@ -202,6 +203,7 @@ namespace Neuralife.VirtualHand.H05
         struct ThumbOppositionModel
         {
             public Vector3 AxisRoot;
+            public Vector3 AxisParent; // native thumb_base parent's local frame
             public float ParameterCenterRad;
             public float CurrentLimitRad;
             // Converts the opposition parameter's ROM offset to the current
@@ -213,6 +215,7 @@ namespace Neuralife.VirtualHand.H05
         {
             public bool Valid;
             public Matrix4x4 ParentMatrixRoot;
+            public Matrix4x4 ParentMatrixRootInverse;
             public Vector3[] BoneLocalPosition;
             public Vector3[] BoneLocalScale;
             public Quaternion[] OpenLocalRotation;
@@ -301,6 +304,7 @@ namespace Neuralife.VirtualHand.H05
             _tipTransforms = tipTransforms;
             _hasNativeThumbFlexionModel = nativeThumbFlexion.Valid;
             _thumbParentMatrixRoot = nativeThumbFlexion.ParentMatrixRoot;
+            _thumbParentMatrixRootInverse = nativeThumbFlexion.ParentMatrixRootInverse;
             _thumbLocalPosition = nativeThumbFlexion.BoneLocalPosition;
             _thumbLocalScale = nativeThumbFlexion.BoneLocalScale;
             _thumbOpenLocalRotation = nativeThumbFlexion.OpenLocalRotation;
@@ -459,9 +463,11 @@ namespace Neuralife.VirtualHand.H05
 
             Matrix4x4 parentMatrixRoot =
                 rigRoot.worldToLocalMatrix * thumbBase.parent.localToWorldMatrix;
+            Matrix4x4 parentMatrixRootInverse = parentMatrixRoot.inverse;
             model = new NativeThumbFlexionModel
             {
                 ParentMatrixRoot = parentMatrixRoot,
+                ParentMatrixRootInverse = parentMatrixRootInverse,
                 BoneLocalPosition = localPositions,
                 BoneLocalScale = localScales,
                 OpenLocalRotation = openRotations,
@@ -471,6 +477,8 @@ namespace Neuralife.VirtualHand.H05
                 EndpointLocalScale = endpoint.localScale,
             };
             bool valid = IsFinite(parentMatrixRoot) &&
+                Mathf.Abs(parentMatrixRoot.determinant) > 1e-10f &&
+                IsFinite(parentMatrixRootInverse) &&
                 IsFinite(model.EndpointLocalPosition) &&
                 IsFinite(model.EndpointLocalScale) &&
                 IsFinite(model.EndpointLocalRotation);
@@ -833,15 +841,7 @@ namespace Neuralife.VirtualHand.H05
                 Vector3[] pos = outPositions[digit];
                 if (digit == 0 && _hasNativeThumbFlexionModel)
                 {
-                    ForwardNativeThumbFlexion(prm, pos);
-                    if (opposition.AxisRoot.sqrMagnitude > 1e-8f)
-                    {
-                        Quaternion oppositionRotation = Quaternion.AngleAxis(
-                            ThumbOppositionDeg(prm, opposition), opposition.AxisRoot);
-                        for (int k = 1; k < pos.Length; k++)
-                            pos[k] = _thumbBasePivotRoot + oppositionRotation *
-                                (pos[k] - _thumbBasePivotRoot);
-                    }
+                    ForwardNativeThumbFlexion(prm, pos, opposition);
                     continue;
                 }
 
@@ -873,7 +873,8 @@ namespace Neuralife.VirtualHand.H05
             }
         }
 
-        void ForwardNativeThumbFlexion(float[] prm, Vector3[] positions)
+        void ForwardNativeThumbFlexion(
+            float[] prm, Vector3[] positions, ThumbOppositionModel opposition)
         {
             Matrix4x4 boneMatrix = _thumbParentMatrixRoot;
             for (int bone = 0; bone < _thumbOpenLocalRotation.Length; bone++)
@@ -888,8 +889,15 @@ namespace Neuralife.VirtualHand.H05
                         weight = Mathf.Clamp01((prm[dof] - _minRad[dof]) / span);
                 }
 
-                Quaternion localRotation = _thumbOpenLocalRotation[bone] *
-                    Quaternion.SlerpUnclamped(
+                Quaternion oppositionRotation = Quaternion.identity;
+                if (bone == 0 && opposition.AxisParent.sqrMagnitude > 1e-8f)
+                {
+                    oppositionRotation = Quaternion.AngleAxis(
+                        ThumbOppositionDeg(prm, opposition), opposition.AxisParent);
+                }
+
+                Quaternion localRotation = oppositionRotation *
+                    _thumbOpenLocalRotation[bone] * Quaternion.SlerpUnclamped(
                         Quaternion.identity, _thumbFlexDelta[bone], weight);
                 boneMatrix = boneMatrix * Matrix4x4.TRS(
                     _thumbLocalPosition[bone], localRotation, _thumbLocalScale[bone]);
@@ -977,7 +985,39 @@ namespace Neuralife.VirtualHand.H05
             }
 
             model.AxisRoot = axisRoot.normalized;
-            float currentLimitRad = angleDeg * Mathf.Deg2Rad * _thumbOppositionStrength;
+            float alignmentAngleDeg = angleDeg;
+            if (_hasNativeThumbFlexionModel)
+            {
+                // HandRigDriver measures and applies opposition in the
+                // thumb_base parent frame. Recover those vectors from the
+                // provider frame so mirrored roots follow the same local axis.
+                Vector3 thumbVectorParent =
+                    _thumbParentMatrixRootInverse.MultiplyVector(thumbVector);
+                Vector3 indexVectorParent =
+                    _thumbParentMatrixRootInverse.MultiplyVector(indexVector);
+                if (thumbVectorParent.sqrMagnitude < 1e-8f ||
+                    indexVectorParent.sqrMagnitude < 1e-8f)
+                {
+                    model.AngleScale = 0f;
+                    return model;
+                }
+
+                Quaternion parentAlign = Quaternion.FromToRotation(
+                    thumbVectorParent, indexVectorParent);
+                parentAlign.ToAngleAxis(
+                    out alignmentAngleDeg, out Vector3 axisParent);
+                if (axisParent.sqrMagnitude < 1e-8f ||
+                    alignmentAngleDeg < 1e-3f ||
+                    float.IsNaN(alignmentAngleDeg) ||
+                    float.IsInfinity(alignmentAngleDeg))
+                {
+                    model.AngleScale = 0f;
+                    return model;
+                }
+                model.AxisParent = axisParent.normalized;
+            }
+
+            float currentLimitRad = alignmentAngleDeg * Mathf.Deg2Rad * _thumbOppositionStrength;
             model.CurrentLimitRad = currentLimitRad;
             model.AngleScale = currentLimitRad / parameterHalfRangeRad;
             return model;
