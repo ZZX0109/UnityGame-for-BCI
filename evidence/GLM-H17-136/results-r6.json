@@ -1,0 +1,19 @@
+{
+ "task": "GLM-H17-136",
+ "round": "r6",
+ "runs": [
+  {
+   "platform": "PlayMode",
+   "file": "r6-playmode.xml",
+   "total": 11,
+   "passed": 11,
+   "failed": 0,
+   "skipped": 0
+  }
+ ],
+ "notes": "r6 rework closure for review MSG-CODEX-H17-136-R5-REWORK-20261208-1348. (1) TARGET-BAND LATCH: the r5 rep phase machine transitioned Open->InTarget on ANY bend above 0.25 and scored TargetReached/Achieved=1 on release, so a subthreshold partial bend (open 0.0 -> 0.3 -> release) cycled three times could promote difficulty without the bone ever reaching the target band. Now a per-rep latch (_targetBandReached) is set when (and only when) the actual bone crosses >= MinAchieved (0.8) — either by the crossing sample itself (Open->InTarget transition samples can already be in-band: the composer converges between polls) or by any in-band sample while in the InTarget phase. The release scores ONLY a latched rep; a subthreshold partial bend/release cycle is a valid authorized observation but mints ZERO score and a typed refusal ('released without ever reaching the target band'). (2) THE REVIEW'S EXACT COUNTEREXAMPLE IS A NEW NEGATIVE: PartialBendCycles_NeverMintSuccess — three 0.0 -> 0.3 -> 0.0 cycles all through authorized frames + actual bone reads mint zero reps and leave the difficulty untouched. (3) The full-range positive (DerivedOutcome_ActualBoneRep_Promotes) still promotes: the tests now wait for composer CONVERGENCE (2 s per phase; the composer lerps ~0.08/tick so 0.4 s left the bone below the band — which is exactly why the old suite never noticed the missing latch: the partial bends were hidden by unconverged waits). (4) The static-bone/full-range positives and all prior negatives are retained. Suite 11/11 PlayMode green (Unity 2022.3.62f3c1 batchmode, EXIT=0); XML/log sanitized (parse-verified); authorized-snapshot provenance and receipt discipline untouched; all values virtual-hand software geometry, no patient measurement or clinical claim.",
+ "provenance": {
+  "softwareOutput": "virtual-hand simulation",
+  "patientMeasurement": "none"
+ }
+}

@@ -562,27 +562,31 @@ namespace Neuralife.VirtualHand.Tests
                 // OPEN pose sample (rep starts at open)
                 Assert.IsTrue(_jointLab.SetFlexionControl(HandSide.Right,
                     4, 0.0f), "the authorized seam opens the finger");
-                yield return new WaitForSecondsRealtime(0.4f);
+                yield return new WaitForSecondsRealtime(2.0f);
                 Assert.IsTrue(SubmitAuthorizedFrame(),
                     "authorized frame " + _frameEpoch + " admitted");
                 Assert.IsTrue(_lab.ReportObservedRep(Now()),
                     "the open-pose sample lands (refusal: " +
                     _lab.LastRefusal + ")");
 
-                // TARGET pose: well past the 0.8 achieved threshold
+                // TARGET pose: well past the 0.8 achieved threshold.
+                // r6: the composer lerps at ~0.08/tick (75 ticks to
+                // converge) — 0.4 s leaves the bone at ~0.78 BELOW the
+                // band, so wait for full convergence (2 s).
                 Assert.IsTrue(_jointLab.SetFlexionControl(HandSide.Right,
                     4, 0.95f), "the authorized seam curls the finger");
-                yield return new WaitForSecondsRealtime(0.4f);
+                yield return new WaitForSecondsRealtime(2.0f);
                 Assert.IsTrue(SubmitAuthorizedFrame(),
                     "authorized frame " + _frameEpoch + " admitted");
                 Assert.IsTrue(_lab.ReportObservedRep(Now()),
                     "the in-band sample lands (refusal: " +
                     _lab.LastRefusal + ")");
 
-                // RELEASE back to open: THIS completes the rep
+                // RELEASE back to open: THIS completes the rep (the
+                // bone must be back under 0.25 — wait for convergence)
                 Assert.IsTrue(_jointLab.SetFlexionControl(HandSide.Right,
                     4, 0.0f), "the authorized seam opens the finger");
-                yield return new WaitForSecondsRealtime(0.4f);
+                yield return new WaitForSecondsRealtime(2.0f);
                 Assert.IsTrue(SubmitAuthorizedFrame(),
                     "authorized frame " + _frameEpoch + " admitted");
                 Assert.IsTrue(_lab.ReportObservedRep(Now()),
@@ -595,6 +599,70 @@ namespace Neuralife.VirtualHand.Tests
                 "the streak restarted after the promote");
             Assert.That(_session.Difficulty, Is.EqualTo(0.1f).Within(0.01f),
                 "3 derived successes promoted the difficulty one step");
+        }
+
+        [UnityTest]
+        public IEnumerator PartialBendCycles_NeverMintSuccess()
+        {
+            // r6 (review 2026-12-08-1348): the review's exact
+            // counterexample — Open(0.0) -> partial bend (achieved 0.3,
+            // NEVER >= 0.8) -> release, cycled three times, all through
+            // authorized frames + actual bone reads. The phase machine
+            // leaves Open on any bend, but the target-band latch was
+            // never set, so no rep scores and the difficulty stays flat.
+            yield return WireAuthorizedIngress();
+            Assert.That(_host.TryAuthorizeSoftwareInput(
+                AuthorizedHandInputSource.Manual, "dose-test.manual",
+                out _grant, out var decision), Is.True,
+                "the MANUAL grant is issued (refusal: " +
+                decision.Refusal + " " + decision.Detail + ")");
+            _jointLab = _lab.jointLab;
+            if (!_jointLab.IsBound) _jointLab.Bind();
+            Assert.IsTrue(_lab.SetExercisedChannelForTest(4),
+                "the index MCP channel is selectable");
+
+            double difficultyBefore = _session.Difficulty;
+            for (int cycle = 0; cycle < 3; cycle++)
+            {
+                // OPEN pose sample
+                Assert.IsTrue(_jointLab.SetFlexionControl(HandSide.Right,
+                    4, 0.0f), "the authorized seam opens the finger");
+                yield return new WaitForSecondsRealtime(0.4f);
+                Assert.IsTrue(SubmitAuthorizedFrame(),
+                    "authorized frame " + _frameEpoch + " admitted");
+                Assert.IsTrue(_lab.ReportObservedRep(Now()),
+                    "the open-pose sample lands (refusal: " +
+                    _lab.LastRefusal + ")");
+
+                // PARTIAL bend: above open (0.25) but NEVER >= 0.8
+                Assert.IsTrue(_jointLab.SetFlexionControl(HandSide.Right,
+                    4, 0.3f), "the authorized seam half-bends the finger");
+                yield return new WaitForSecondsRealtime(0.4f);
+                Assert.IsTrue(SubmitAuthorizedFrame(),
+                    "authorized frame " + _frameEpoch + " admitted");
+                Assert.IsTrue(_lab.ReportObservedRep(Now()),
+                    "the partial-bend sample lands (refusal: " +
+                    _lab.LastRefusal + ")");
+                Assert.IsFalse(
+                    _lab.LastRefusal.Contains("holding in the target band"),
+                    "a 0.3 bend must not read as the target band");
+
+                // RELEASE: a valid observation minting NO success
+                Assert.IsTrue(_jointLab.SetFlexionControl(HandSide.Right,
+                    4, 0.0f), "the authorized seam opens the finger");
+                yield return new WaitForSecondsRealtime(0.4f);
+                Assert.IsTrue(SubmitAuthorizedFrame(),
+                    "authorized frame " + _frameEpoch + " admitted");
+                Assert.IsTrue(_lab.ReportObservedRep(Now()),
+                    "the release lands (refusal: " +
+                    _lab.LastRefusal + ")");
+            }
+            Assert.That(_lab.CompletedReps, Is.EqualTo(0),
+                "three subthreshold bend/release cycles mint zero reps");
+            Assert.That(_session.Difficulty,
+                Is.EqualTo(difficultyBefore).Within(1e-9),
+                "no partial-bend cycle moved the difficulty");
+            yield return null;
         }
 
         [Test]

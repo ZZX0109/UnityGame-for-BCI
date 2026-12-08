@@ -1,0 +1,157 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="11" result="Passed" total="11" passed="11" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-08 06:44:29Z" end-time="2026-12-08 06:44:56Z" duration="26.240554">
+  <test-suite type="TestSuite" id="1000" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="162" result="Passed" start-time="2026-12-08 06:44:29Z" end-time="2026-12-08 06:44:56Z" duration="26.240554" total="11" passed="11" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1200" name="Neuralife.VirtualHand.PlayTests.dll" fullname="sanitized" runstate="Runnable" testcasecount="162" result="Passed" start-time="2026-12-08 06:44:29Z" end-time="2026-12-08 06:44:56Z" duration="26.231456" total="11" passed="11" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="17608" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1201" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="158" result="Passed" start-time="2026-12-08 06:44:29Z" end-time="2026-12-08 06:44:56Z" duration="26.229790" total="11" passed="11" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1202" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="158" result="Passed" start-time="2026-12-08 06:44:29Z" end-time="2026-12-08 06:44:56Z" duration="26.228236" total="11" passed="11" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1204" name="Tests" fullname="Neuralife.VirtualHand.Tests" runstate="Runnable" testcasecount="36" result="Passed" start-time="2026-12-08 06:44:29Z" end-time="2026-12-08 06:44:56Z" duration="26.226947" total="11" passed="11" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="1052" name="ObservedDosePolicyLabTests" fullname="Neuralife.VirtualHand.Tests.ObservedDosePolicyLabTests" classname="Neuralife.VirtualHand.Tests.ObservedDosePolicyLabTests" runstate="Runnable" testcasecount="11" result="Passed" start-time="2026-12-08 06:44:29Z" end-time="2026-12-08 06:44:56Z" duration="26.225679" total="11" passed="11" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1058" name="AuthorizedProvenance_ConsumedFromIngress_EpochGate" fullname="Neuralife.VirtualHand.Tests.ObservedDosePolicyLabTests.AuthorizedProvenance_ConsumedFromIngress_EpochGate" methodname="AuthorizedProvenance_ConsumedFromIngress_EpochGate" classname="Neuralife.VirtualHand.Tests.ObservedDosePolicyLabTests" runstate="Runnable" seed="1245722236" result="Passed" start-time="2026-12-08 06:44:29Z" end-time="2026-12-08 06:44:30Z" duration="0.353477" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 0 bones on DoseTestDriver_L.
+[HandRigDriver] Missing finger bones under DoseTestDriver_L. Expected names like Index1/Index2/Index3 (optionally .R/.L suffix).
+[HandRigDriver] HandProportions applied to 0 bones on DoseTestDriver_R.
+[HandRigDriver] Missing finger bones under DoseTestDriver_R. Expected names like Index1/Index2/Index3 (optionally .R/.L suffix).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+              </test-case>
+              <test-case id="1061" name="DerivedOutcome_ActualBoneRep_Promotes" fullname="Neuralife.VirtualHand.Tests.ObservedDosePolicyLabTests.DerivedOutcome_ActualBoneRep_Promotes" methodname="DerivedOutcome_ActualBoneRep_Promotes" classname="Neuralife.VirtualHand.Tests.ObservedDosePolicyLabTests" runstate="Runnable" seed="1978554882" result="Passed" start-time="2026-12-08 06:44:30Z" end-time="2026-12-08 06:44:48Z" duration="18.167708" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 0 bones on DoseTestDriver_L.
+[HandRigDriver] Missing finger bones under DoseTestDriver_L. Expected names like Index1/Index2/Index3 (optionally .R/.L suffix).
+[HandRigDriver] HandProportions applied to 0 bones on DoseTestDriver_R.
+[HandRigDriver] Missing finger bones under DoseTestDriver_R. Expected names like Index1/Index2/Index3 (optionally .R/.L suffix).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+              </test-case>
+              <test-case id="1057" name="DifficultyBounds_Clamped_RecorderDoseAdvances" fullname="Neuralife.VirtualHand.Tests.ObservedDosePolicyLabTests.DifficultyBounds_Clamped_RecorderDoseAdvances" methodname="DifficultyBounds_Clamped_RecorderDoseAdvances" classname="Neuralife.VirtualHand.Tests.ObservedDosePolicyLabTests" runstate="Runnable" seed="1849395824" result="Passed" start-time="2026-12-08 06:44:48Z" end-time="2026-12-08 06:44:48Z" duration="0.147222" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+              </test-case>
+              <test-case id="1054" name="Exclusions_FailClosed_NeverScore" fullname="Neuralife.VirtualHand.Tests.ObservedDosePolicyLabTests.Exclusions_FailClosed_NeverScore" methodname="Exclusions_FailClosed_NeverScore" classname="Neuralife.VirtualHand.Tests.ObservedDosePolicyLabTests" runstate="Runnable" seed="1533891929" result="Passed" start-time="2026-12-08 06:44:48Z" end-time="2026-12-08 06:44:48Z" duration="0.146714" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+              </test-case>
+              <test-case id="1063" name="ForgedSources_AndTimestamps_FailClosed" fullname="Neuralife.VirtualHand.Tests.ObservedDosePolicyLabTests.ForgedSources_AndTimestamps_FailClosed" methodname="ForgedSources_AndTimestamps_FailClosed" classname="Neuralife.VirtualHand.Tests.ObservedDosePolicyLabTests" runstate="Runnable" seed="1677674193" result="Passed" start-time="2026-12-08 06:44:48Z" end-time="2026-12-08 06:44:48Z" duration="0.160816" asserts="0">
+                <properties />
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+              </test-case>
+              <test-case id="1056" name="ImmediateStop_NoGhostScoring_ResumesCleanly" fullname="Neuralife.VirtualHand.Tests.ObservedDosePolicyLabTests.ImmediateStop_NoGhostScoring_ResumesCleanly" methodname="ImmediateStop_NoGhostScoring_ResumesCleanly" classname="Neuralife.VirtualHand.Tests.ObservedDosePolicyLabTests" runstate="Runnable" seed="1505477475" result="Passed" start-time="2026-12-08 06:44:48Z" end-time="2026-12-08 06:44:48Z" duration="0.159674" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+              </test-case>
+              <test-case id="1062" name="PartialBendCycles_NeverMintSuccess" fullname="Neuralife.VirtualHand.Tests.ObservedDosePolicyLabTests.PartialBendCycles_NeverMintSuccess" methodname="PartialBendCycles_NeverMintSuccess" classname="Neuralife.VirtualHand.Tests.ObservedDosePolicyLabTests" runstate="Runnable" seed="1180565855" result="Passed" start-time="2026-12-08 06:44:48Z" end-time="2026-12-08 06:44:52Z" duration="3.770351" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 0 bones on DoseTestDriver_L.
+[HandRigDriver] Missing finger bones under DoseTestDriver_L. Expected names like Index1/Index2/Index3 (optionally .R/.L suffix).
+[HandRigDriver] HandProportions applied to 0 bones on DoseTestDriver_R.
+[HandRigDriver] Missing finger bones under DoseTestDriver_R. Expected names like Index1/Index2/Index3 (optionally .R/.L suffix).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+              </test-case>
+              <test-case id="1055" name="RestWindow_Enforced_ThenRecounts" fullname="Neuralife.VirtualHand.Tests.ObservedDosePolicyLabTests.RestWindow_Enforced_ThenRecounts" methodname="RestWindow_Enforced_ThenRecounts" classname="Neuralife.VirtualHand.Tests.ObservedDosePolicyLabTests" runstate="Runnable" seed="960793667" result="Passed" start-time="2026-12-08 06:44:52Z" end-time="2026-12-08 06:44:55Z" duration="2.343562" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+              </test-case>
+              <test-case id="1059" name="ScoredScene_Capture_PixelDiverse" fullname="Neuralife.VirtualHand.Tests.ObservedDosePolicyLabTests.ScoredScene_Capture_PixelDiverse" methodname="ScoredScene_Capture_PixelDiverse" classname="Neuralife.VirtualHand.Tests.ObservedDosePolicyLabTests" runstate="Runnable" seed="1863040147" result="Passed" start-time="2026-12-08 06:44:55Z" end-time="2026-12-08 06:44:55Z" duration="0.250017" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+              </test-case>
+              <test-case id="1060" name="StaticBone_UnrelatedFrames_NeverCompleteRep" fullname="Neuralife.VirtualHand.Tests.ObservedDosePolicyLabTests.StaticBone_UnrelatedFrames_NeverCompleteRep" methodname="StaticBone_UnrelatedFrames_NeverCompleteRep" classname="Neuralife.VirtualHand.Tests.ObservedDosePolicyLabTests" runstate="Runnable" seed="623786725" result="Passed" start-time="2026-12-08 06:44:55Z" end-time="2026-12-08 06:44:55Z" duration="0.567763" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 0 bones on DoseTestDriver_L.
+[HandRigDriver] Missing finger bones under DoseTestDriver_L. Expected names like Index1/Index2/Index3 (optionally .R/.L suffix).
+[HandRigDriver] HandProportions applied to 0 bones on DoseTestDriver_R.
+[HandRigDriver] Missing finger bones under DoseTestDriver_R. Expected names like Index1/Index2/Index3 (optionally .R/.L suffix).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+              </test-case>
+              <test-case id="1053" name="SuccessStreak_Promotes_FailureStreak_Demotes" fullname="Neuralife.VirtualHand.Tests.ObservedDosePolicyLabTests.SuccessStreak_Promotes_FailureStreak_Demotes" methodname="SuccessStreak_Promotes_FailureStreak_Demotes" classname="Neuralife.VirtualHand.Tests.ObservedDosePolicyLabTests" runstate="Runnable" seed="843238288" result="Passed" start-time="2026-12-08 06:44:55Z" end-time="2026-12-08 06:44:56Z" duration="0.149422" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

@@ -161,6 +161,13 @@ namespace Neuralife.VirtualHand.Rehabilitation
         RepPhase _repPhase = RepPhase.Open;
         double _repStartStamp = -1;
         int _completedReps;
+        // r6 (review 2026-12-08-1348): latched when the bone ACTUALLY
+        // crosses the target band (>= MinAchieved) during the current
+        // rep — only a latched rep may score on release
+        bool _targetBandReached;
+        /// <summary>r6: whether the CURRENT rep's bone actually crossed
+        /// the target band (diagnostics).</summary>
+        public bool TargetBandReached => _targetBandReached;
         /// <summary>Bone fraction below which the finger counts OPEN
         /// (the start/end pose of a voluntary rep).</summary>
         public const double OpenAchieved = 0.25;
@@ -442,6 +449,7 @@ namespace Neuralife.VirtualHand.Rehabilitation
             }
             double achieved = reading.DeltaDeg / 90.0;
 
+
             // r5 (review v13): the per-rep TRANSITION machine. The
             // authorized snapshot and the bone read happen in the SAME
             // poll, so every observation is frame-linked; only the full
@@ -449,10 +457,34 @@ namespace Neuralife.VirtualHand.Rehabilitation
             switch (_repPhase)
             {
                 case RepPhase.Open:
+                    // r6: the previous rep latched the target band but its
+                    // release sample was still decelerating (above the
+                    // open band) when observed — THIS open-pose sample is
+                    // the release completing that rep. Score it here.
+                    if (_targetBandReached && achieved < OpenAchieved)
+                    {
+                        _targetBandReached = false;
+                        _completedReps++;
+                        _repStartStamp = timestampS;
+                        var ePrev = new DoseEvent
+                        {
+                            Kind = DoseEventKind.TargetReached,
+                            Side = exercisedSide,
+                            Source = "MANUAL actual-bone",
+                            TimestampS = timestampS,
+                            Achieved = 1.0,
+                        };
+                        LastRefusal = "none";
+                        return Report(ePrev);
+                    }
                     if (achieved >= OpenAchieved)
                     {
-                        // leaving the open pose: the target phase begins
+                        // leaving the open pose: the target phase begins.
+                        // r6: the crossing sample ITSELF may already be in
+                        // the target band (the composer can converge between
+                        // polls) — latch it immediately.
                         _repPhase = RepPhase.InTarget;
+                        _targetBandReached = achieved >= MinAchieved;
                         _repStartStamp = timestampS;
                         LastRefusal = "none";
                         return true;
@@ -466,6 +498,13 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 case RepPhase.InTarget:
                     if (achieved >= MinAchieved)
                     {
+                        // r6 (review 2026-12-08-1348): LATCH the target
+                        // band — the rep may only score if the bone
+                        // ACTUALLY reached >= MinAchieved at least once
+                        // during this rep. A subthreshold partial bend
+                        // (open 0.25 -> 0.3 -> release) can never mint a
+                        // success even though the phase machine left Open.
+                        _targetBandReached = true;
                         // in the target band: WAIT for the release — a
                         // held pose is still the same rep, not a new one
                         LastRefusal = "rep: holding in the target band " +
@@ -475,17 +514,29 @@ namespace Neuralife.VirtualHand.Rehabilitation
                     if (achieved >= OpenAchieved)
                     {
                         // below the target band but above open: the
-                        // release is in progress (a valid observation;
-                        // the rep completes only on the full release)
-                        LastRefusal = "none";
+                        // release is in progress. r6: whether this rep
+                        // CAN score was latched when (and only when) the
+                        // bone crossed the target band.
+                        LastRefusal = _targetBandReached
+                            ? "none"
+                            : "rep: partial bend below the target band";
                         return true;
                     }
-                    // RELEASED back to the open pose after having been in
-                    // the target band: the FULL transition completed —
-                    // exactly one voluntary rep scores, here.
+                    // RELEASED back to the open pose. r6: score ONLY if
+                    // the target band was actually reached during this
+                    // rep — a subthreshold partial bend/release cycle is
+                    // a valid observation but mints NO success.
                     _repPhase = RepPhase.Open;
-                    _completedReps++;
+                    var bandWasReached = _targetBandReached;
+                    _targetBandReached = false;
+                    _completedReps += bandWasReached ? 1 : 0;
                     _repStartStamp = timestampS;
+                    if (!bandWasReached)
+                    {
+                        LastRefusal = "rep: released without ever reaching " +
+                            "the target band (partial bend does not score)";
+                        return true; // valid observation, zero score
+                    }
                     var e = new DoseEvent
                     {
                         Kind = DoseEventKind.TargetReached,
