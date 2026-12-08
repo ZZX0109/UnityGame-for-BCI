@@ -1,0 +1,70 @@
+{
+  "task": "GLM-H17-146",
+  "round": "r1",
+  "platform": "PlayMode",
+  "editor": "2022.3.62f3c1 batchmode",
+  "summary": {
+    "total": 11,
+    "passed": 11,
+    "failed": 0,
+    "skipped": 0
+  },
+  "cases": [
+    {
+      "name": "DistalProbe_HoldsSpread_PipAndDip_NeverScores",
+      "result": "Passed",
+      "duration_ms": "7.157561"
+    },
+    {
+      "name": "InvalidConfiguration_TypedRefusals",
+      "result": "Passed",
+      "duration_ms": "0.001454"
+    },
+    {
+      "name": "LeftRight_SameNamePairs_StayDistinct",
+      "result": "Passed",
+      "duration_ms": "0.141898"
+    },
+    {
+      "name": "NeutralSeries_PastDwellSeconds_StaysUnachieved",
+      "result": "Passed",
+      "duration_ms": "2.143619"
+    },
+    {
+      "name": "Nudge_InvertedBounds_TypedRefusal_BandUnchanged",
+      "result": "Passed",
+      "duration_ms": "0.141573"
+    },
+    {
+      "name": "OperatorKeys_SelectBothBounds_NonHardcodedOrder",
+      "result": "Passed",
+      "duration_ms": "12.409258"
+    },
+    {
+      "name": "RapidDistinctSamples_UnderDwellSeconds_StaysUnachieved",
+      "result": "Passed",
+      "duration_ms": "0.544385"
+    },
+    {
+      "name": "RapidRepeatedCalls_NeverScore_DwellRestart",
+      "result": "Passed",
+      "duration_ms": "0.247077"
+    },
+    {
+      "name": "SavedScene_SpreadBandScores_DistalFlexionGates",
+      "result": "Passed",
+      "duration_ms": "6.425152"
+    },
+    {
+      "name": "SavedScene_ValidateBeforeCommit_NeutralOnly",
+      "result": "Passed",
+      "duration_ms": "0.747615"
+    },
+    {
+      "name": "TwoPrecommittedBands_Order_BilateralMotion",
+      "result": "Passed",
+      "duration_ms": "13.030860"
+    }
+  ],
+  "notes": "Operator band-bound entry: E/D move the lower bound, up/down arrows move the upper bound (+-1 deg through the existing ConfigureTargetBand validation); committed bounds, side/pair and attempt order visible in readout and trace; a replaced band keeps its attempt number and restarts dwell; inverted/degenerate bounds are typed invalid-band refusals leaving the committed band untouched; two keyed bands (Right [3.5,15.5] then Left [1.5,10.5]) score with real outside->inside holds and 0.5s elapsed dwell. Software simulation only - no patient measurement."
+}

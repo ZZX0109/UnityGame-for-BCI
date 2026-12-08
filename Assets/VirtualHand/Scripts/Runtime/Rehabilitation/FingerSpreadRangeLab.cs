@@ -81,6 +81,9 @@ namespace Neuralife.VirtualHand.Rehabilitation
             // OUT-OF-BAND sample was observed for THIS side+pair+band -
             // an always-inside sequence from arm time never scores
             public bool HasObservedOutside;
+            // H17-146: the operator attempt order (1-based) - which
+            // committed target this band is in the operator's script
+            public int Attempt;
         }
 
         readonly List<PairRange> _ranges = new List<PairRange>();
@@ -173,6 +176,20 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 LastRefusal = "invalid-band";
                 return false;
             }
+            // H17-146: a replaced band KEEPS its attempt order (the
+            // operator nudging the bounds is the same target being
+            // refined, not a new attempt); a fresh band appends as a
+            // new attempt. Either way the dwell restarts from zero -
+            // the old band object (with its accrued dwell) is gone.
+            TargetBand previous = null;
+            foreach (var b in _bands)
+                if (b.Side == side && b.PairName == pairName)
+                {
+                    previous = b;
+                    break;
+                }
+            var attempt = previous != null ? previous.Attempt
+                : NextAttempt(side);
             _bands.RemoveAll(b => b.Side == side &&
                                   b.PairName == pairName);
             _bands.Add(new TargetBand
@@ -182,9 +199,46 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 MinDeg = minDeg,
                 MaxDeg = maxDeg,
                 Armed = false,
+                Attempt = attempt,
             });
             LastRefusal = string.Empty;
             return true;
+        }
+
+        int NextAttempt(HandSide side)
+        {
+            // 1-based operator attempt order per side
+            int max = 0;
+            foreach (var b in _bands)
+                if (b.Side == side && b.Attempt > max)
+                    max = b.Attempt;
+            return max + 1;
+        }
+
+        /// <summary>H17-146: live operator band-bound entry. The E/D
+        /// keys move the LOWER bound, the up/down arrows move the
+        /// UPPER bound of the current side+pair's band by +-1 degree,
+        /// clamped to [-90,90] and validated min&lt;max through the
+        /// existing ConfigureTargetBand (typed refusals on inverted or
+        /// out-of-limit bounds). A nudge replaces the band object, so
+        /// any accrued dwell restarts - a target change can never
+        /// carry dwell credit across.</summary>
+        public bool NudgeBand(float lowerDelta, float upperDelta)
+        {
+            var side = _operatorSide;
+            var pairName = CurrentPairName();
+            var band = BandOf(side, pairName);
+            if (band == null)
+            {
+                // no band yet: open a 15-degree band around neutral,
+                // then apply the nudge to it
+                if (!ConfigureTargetBand(side, pairName, -7.5f, 7.5f))
+                    return false;
+                band = BandOf(side, pairName);
+            }
+            var min = Mathf.Clamp(band.MinDeg + lowerDelta, -90f, 90f);
+            var max = Mathf.Clamp(band.MaxDeg + upperDelta, -90f, 90f);
+            return ConfigureTargetBand(side, pairName, min, max);
         }
 
         /// <summary>r3 (review R2): submits ONE authorized MANUAL
@@ -448,7 +502,8 @@ namespace Neuralife.VirtualHand.Rehabilitation
             }
             foreach (var b in _bands)
             {
-                sb.Append("band ").Append(b.Side).Append("/")
+                sb.Append("attempt ").Append(b.Attempt).Append(": band ")
+                    .Append(b.Side).Append("/")
                     .Append(b.PairName).Append(" [")
                     .Append(b.MinDeg.ToString("0.#",
                         CultureInfo.InvariantCulture));
@@ -495,7 +550,8 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 var b = _bands[i];
                 sb.Append("    {\"side\": \"").Append(b.Side)
                     .Append("\", \"pair\": \"").Append(b.PairName)
-                    .Append("\", \"minDeg\": ").Append(b.MinDeg
+                    .Append("\", \"attempt\": ").Append(b.Attempt)
+                    .Append(", \"minDeg\": ").Append(b.MinDeg
                         .ToString("0.#", CultureInfo
                             .InvariantCulture))
                     .Append(", \"maxDeg\": ").Append(b.MaxDeg
@@ -579,6 +635,20 @@ namespace Neuralife.VirtualHand.Rehabilitation
                     return;
                 case KeyCode.X:
                     AdjustBand(5f);
+                    return;
+                // H17-146: live operator band-bound entry - E/D move
+                // the LOWER bound, the arrows move the UPPER bound
+                case KeyCode.E:
+                    NudgeBand(1f, 0f);
+                    return;
+                case KeyCode.D:
+                    NudgeBand(-1f, 0f);
+                    return;
+                case KeyCode.UpArrow:
+                    NudgeBand(0f, 1f);
+                    return;
+                case KeyCode.DownArrow:
+                    NudgeBand(0f, -1f);
                     return;
                 case KeyCode.N:
                     ArmBand();

@@ -682,5 +682,213 @@ namespace Neuralife.VirtualHand.Rehabilitation
             yield return null;
             yield return null;
         }
+
+        static FingerSpreadRangeLab.TargetBand FindBand(
+            FingerSpreadRangeLab lab, HandSide side, float minDeg)
+        {
+            foreach (var b in lab.Bands)
+                if (b.Side == side &&
+                    Mathf.Approximately(b.MinDeg, minDeg))
+                    return b;
+            return null;
+        }
+
+        /// <summary>H17-146: a scored hold that does NOT touch the
+        /// band configuration - the keyed band stays exactly as the
+        /// operator entered it. Latches the outside gate at the
+        /// closed pose, then walks the intent up until the actual
+        /// splay enters the keyed band and the dwell accrues.</summary>
+        IEnumerator RunHoldUntilScored(FingerSpreadRangeLab rangeLab,
+            FingerSpreadRangeLab.TargetBand band)
+        {
+            // OUT: the closed pose sits below the keyed floor
+            for (int i = 0; i < 20; i++)
+            {
+                Assert.IsTrue(rangeLab.SubmitSpreadIntent(0.05f),
+                    "the outside intent submits: " +
+                    rangeLab.LastRefusal);
+                yield return new WaitForSecondsRealtime(0.05f);
+            }
+            Assert.IsTrue(rangeLab.ObserveRangeSample(),
+                "the outside sample latches: " + rangeLab.LastRefusal);
+            Assert.IsTrue(band.HasObservedOutside,
+                "the keyed band observed outside first");
+
+            // IN: walk the intent upward until the actual splay sits
+            // in the keyed band for the full dwell
+            var scored = false;
+            for (float intent = 0.25f;
+                 intent <= 0.95f && !scored;
+                 intent += 0.05f)
+            {
+                for (int i = 0; i < 10 && !scored; i++)
+                {
+                    Assert.IsTrue(rangeLab.SubmitSpreadIntent(intent),
+                        "the keyed-band intent submits: " +
+                        rangeLab.LastRefusal);
+                    yield return new WaitForSecondsRealtime(0.1f);
+                    Assert.IsTrue(rangeLab.ObserveRangeSample(),
+                        "the keyed-band sample observes: " +
+                        rangeLab.LastRefusal);
+                    scored = band.Achieved;
+                }
+            }
+            Assert.IsTrue(scored,
+                "the keyed band scored | " + BandDump(rangeLab));
+            Assert.That(band.DwellSeconds,
+                Is.GreaterThanOrEqualTo(0.4f),
+                "the dwell is real elapsed time");
+        }
+
+        [UnityTest]
+        public IEnumerator OperatorKeys_SelectBothBounds_NonHardcodedOrder()
+        {
+            // H17-146: the operator chooses the band bounds live via
+            // the saved-scene keyboard path (E/D = lower, arrows =
+            // upper), NOT via direct ConfigureTargetBand calls for
+            // target selection. Two keyed bands score in a
+            // NON-HARDCODED order (right first, then left), each with
+            // a real outside->inside hold and real elapsed dwell; the
+            // readout carries the committed bounds and attempt order.
+            yield return LoadSavedScene();
+            var rootGo = GameObject.Find("FingerSplayGeometryLabRoot");
+            var rangeLab = rootGo.GetComponent<FingerSpreadRangeLab>();
+            var geometry = rootGo.GetComponent<FingerSplayGeometryLab>();
+            if (!geometry.JointLab.IsBound) geometry.JointLab.Bind();
+
+            // ---- operator commits band 1 on the RIGHT via keys ----
+            Assert.IsTrue(rangeLab.SubmitSpreadIntent(0f),
+                "the closed intent submits: " + rangeLab.LastRefusal);
+            yield return new WaitForSecondsRealtime(2f);
+            rangeLab.HandleKey(KeyCode.RightBracket);
+            Assert.IsTrue(rangeLab.ArmPair(HandSide.Right, 7));
+            // open the default band, then key the bounds: E x11
+            // (lower -7.5 -> 3.5), Up x8 (upper 7.5 -> 15.5) - a
+            // positive window the neutral pose sits OUTSIDE of
+            rangeLab.HandleKey(KeyCode.N);
+            for (int i = 0; i < 11; i++) rangeLab.HandleKey(KeyCode.E);
+            for (int i = 0; i < 8; i++)
+                rangeLab.HandleKey(KeyCode.UpArrow);
+            var rightBand = FindBand(rangeLab, HandSide.Right, 3.5f);
+            Assert.IsNotNull(rightBand,
+                "the keyed lower bound committed: " +
+                rangeLab.LastRefusal + " | " + rangeLab.BuildReadout());
+            Assert.AreEqual(15.5f, rightBand.MaxDeg, 0.01f,
+                "the keyed upper bound committed");
+            Assert.AreEqual(1, rightBand.Attempt,
+                "the first keyed band is attempt 1");
+            StringAssert.Contains("attempt 1: band Right/0-1 [3.5,15.5]",
+                rangeLab.BuildReadout(),
+                "the readout shows the committed bounds and order");
+
+            // score the right keyed band (the band is never
+            // reconfigured by the test)
+            yield return RunHoldUntilScored(rangeLab, rightBand);
+            Assert.IsTrue(rightBand.Achieved,
+                "the right keyed band scored | " + BandDump(rangeLab));
+
+            // ---- operator commits band 2 on the LEFT via keys ----
+            rangeLab.HandleKey(KeyCode.LeftBracket);
+            Assert.IsTrue(rangeLab.ArmPair(HandSide.Left, 7));
+            rangeLab.HandleKey(KeyCode.N);
+            // left band: E x9 raises the lower -7.5 -> 1.5, Up x3
+            // raises the upper 7.5 -> 10.5 -> a narrow [1.5,10.5]
+            // window distinct from the right band
+            for (int i = 0; i < 9; i++) rangeLab.HandleKey(KeyCode.E);
+            for (int i = 0; i < 3; i++)
+                rangeLab.HandleKey(KeyCode.UpArrow);
+            var leftBand = FindBand(rangeLab, HandSide.Left, 1.5f);
+            Assert.IsNotNull(leftBand,
+                "the left keyed band committed: " +
+                rangeLab.LastRefusal);
+            Assert.AreEqual(10.5f, leftBand.MaxDeg, 0.01f,
+                "the left keyed upper bound committed");
+            Assert.AreEqual(1, leftBand.Attempt,
+                "the left band is attempt 1 ON ITS OWN SIDE");
+
+            // score the left keyed band the same way
+            yield return RunHoldUntilScored(rangeLab, leftBand);
+            Assert.IsTrue(leftBand.Achieved,
+                "the LEFT keyed band scored | " + BandDump(rangeLab));
+
+            // the trace carries both keyed bands with attempts
+            var trace = rangeLab.ExportTrace();
+            StringAssert.Contains("\"attempt\": 1", trace);
+            StringAssert.Contains("\"side\": \"Right\"", trace);
+            StringAssert.Contains("\"side\": \"Left\"", trace);
+
+            // scored artifacts land in the task evidence dir
+            var dir = System.IO.Path.Combine(Application.dataPath, "..",
+                "evidence", "GLM-H17-146");
+            System.IO.Directory.CreateDirectory(dir);
+            System.IO.File.WriteAllText(
+                System.IO.Path.Combine(dir, "trace.json"), trace);
+            var cam = rootGo.GetComponentInChildren<Camera>();
+            if (cam == null) cam = Camera.main;
+            Assert.IsNotNull(cam, "the saved scene has a camera");
+            var rt = new RenderTexture(1280, 720, 24);
+            cam.targetTexture = rt;
+            cam.Render();
+            RenderTexture.active = rt;
+            var tex = new Texture2D(1280, 720, TextureFormat.RGB24,
+                false);
+            tex.ReadPixels(new Rect(0, 0, 1280, 720), 0, 0);
+            tex.Apply();
+            RenderTexture.active = null;
+            cam.targetTexture = null;
+            var png = tex.EncodeToPNG();
+            System.IO.File.WriteAllBytes(
+                System.IO.Path.Combine(dir, "scene.png"), png);
+            Assert.Greater(png.Length, 20000L,
+                "a content-rich capture dwarfs a flat quad");
+            UnityEngine.Object.DestroyImmediate(tex);
+            UnityEngine.Object.DestroyImmediate(rt);
+        }
+
+        [UnityTest]
+        public IEnumerator Nudge_InvertedBounds_TypedRefusal_BandUnchanged()
+        {
+            // H17-146: an inverted keyed band (lower pushed above the
+            // upper) is a typed refusal and leaves the committed band
+            // untouched; a later valid nudge keeps the SAME attempt
+            // number (refining one target, not a new attempt)
+            yield return LoadSavedScene();
+            var rootGo = GameObject.Find("FingerSplayGeometryLabRoot");
+            var rangeLab = rootGo.GetComponent<FingerSpreadRangeLab>();
+            var geometry = rootGo.GetComponent<FingerSplayGeometryLab>();
+            if (!geometry.JointLab.IsBound) geometry.JointLab.Bind();
+
+            rangeLab.HandleKey(KeyCode.RightBracket);
+            Assert.IsTrue(rangeLab.ArmPair(HandSide.Right, 7));
+            rangeLab.HandleKey(KeyCode.N);   // default [-7.5,7.5]
+            // 14 E presses take the lower bound -7.5 -> 6.5 (all
+            // valid); the 15th press makes lower 7.5 == upper 7.5,
+            // which ConfigureTargetBand refuses (maxDeg <= minDeg)
+            for (int i = 0; i < 14; i++) rangeLab.HandleKey(KeyCode.E);
+            var band = FindBand(rangeLab, HandSide.Right, 6.5f);
+            Assert.IsNotNull(band,
+                "the committed band walked to lower 6.5: " +
+                rangeLab.LastRefusal);
+            rangeLab.HandleKey(KeyCode.E);   // lower 7.5 == upper
+            StringAssert.Contains("invalid-band", rangeLab.LastRefusal,
+                "the degenerate/inverted bound is a typed refusal");
+            Assert.IsNotNull(FindBand(rangeLab, HandSide.Right, 6.5f),
+                "the refused nudge left the committed band in place");
+            Assert.AreEqual(1, band.Attempt,
+                "the band keeps its attempt across refusals");
+
+            // a VALID nudge (upper up past the lower) keeps the same
+            // attempt number: 3 Up presses take upper 7.5 -> 10.5,
+            // above the lower 6.5, so the band is valid again
+            rangeLab.HandleKey(KeyCode.UpArrow);
+            rangeLab.HandleKey(KeyCode.UpArrow);
+            rangeLab.HandleKey(KeyCode.UpArrow);
+            var refined = FindBand(rangeLab, HandSide.Right, 6.5f);
+            Assert.IsNotNull(refined, "the refined band exists");
+            Assert.AreEqual(10.5f, refined.MaxDeg, 0.01f,
+                "the upper bound moved to 10.5");
+            Assert.AreEqual(1, refined.Attempt,
+                "refining the same target keeps attempt 1");
+        }
     }
 }
