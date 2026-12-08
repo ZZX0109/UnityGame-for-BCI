@@ -82,6 +82,25 @@ namespace Neuralife.VirtualHand.Rehabilitation
 
         /// <summary>Why the current/last hold was interrupted — typed,
         /// inspectable, and reset-driving.</summary>
+        /// <summary>r9 (review R8): mutually exclusive terminal
+        /// outcomes. Achieved holds are not flipped by later
+        /// post-completion samples; interrupted holds are not
+        /// Achieved.</summary>
+        public enum TerminalOutcome
+        {
+            None = 0,
+            /// <summary>dwell completed inside tolerance (terminal).</summary>
+            Achieved,
+            /// <summary>the operator released after ACHIEVED - a
+            /// post-completion event, never an in-trial interruption.
+            /// </summary>
+            ReleasedAfterAchieved,
+            /// <summary>the hold was interrupted before ACHIEVED
+            /// (dropout/authorization loss/frozen - reason carries
+            /// which).</summary>
+            Interrupted,
+        }
+
         public enum InterruptionReason
         {
             None = 0,
@@ -109,6 +128,12 @@ namespace Neuralife.VirtualHand.Rehabilitation
             public bool Achieved;
             public bool Interrupted;
             public InterruptionReason Reason = InterruptionReason.None;
+
+            // r9 (review R8): the TERMINAL outcome is immutable once
+            // set - Achieved and Interrupted are mutually exclusive for
+            // a scored trial, and the reason that ended the trial is
+            // frozen against later post-terminal samples
+            public TerminalOutcome Terminal = TerminalOutcome.None;
 
             public float ValidDwellSeconds;
             public float PeakDriftDeg;
@@ -345,8 +370,18 @@ namespace Neuralife.VirtualHand.Rehabilitation
             {
                 LastRefusal = "non-monotonic-timestamp";
                 var r = LastReport;
-                r.Reason = InterruptionReason.NonMonotonicTimestamp;
-                r.Interrupted = true;
+                if (r.Achieved)
+                                {
+                                // r9: post-completion samples never flip an
+                                // achieved hold into an interruption
+                                r.Terminal = TerminalOutcome.ReleasedAfterAchieved;
+                }
+                else
+                                {
+                                r.Reason = InterruptionReason.NonMonotonicTimestamp;
+                                r.Interrupted = true;
+                                r.Terminal = TerminalOutcome.Interrupted;
+                }
                 r.InterruptionCount++;
                 RestartDwell(0);
                 return false;
@@ -355,8 +390,18 @@ namespace Neuralife.VirtualHand.Rehabilitation
             {
                 LastRefusal = "non-monotonic-timestamp";
                 var r0 = LastReport;
-                r0.Reason = InterruptionReason.NonMonotonicTimestamp;
-                r0.Interrupted = true;
+                if (r0.Achieved)
+                                {
+                                // r9: post-completion samples never flip an
+                                // achieved hold into an interruption
+                                r0.Terminal = TerminalOutcome.ReleasedAfterAchieved;
+                }
+                else
+                                {
+                                r0.Reason = InterruptionReason.NonMonotonicTimestamp;
+                                r0.Interrupted = true;
+                                r0.Terminal = TerminalOutcome.Interrupted;
+                }
                 r0.InterruptionCount++;
                 RestartDwell(0);
                 return false;
@@ -375,8 +420,18 @@ namespace Neuralife.VirtualHand.Rehabilitation
                     seatedSide, out var snap) || !snap.Active)
             {
                 var ra = LastReport;
-                ra.Reason = InterruptionReason.AuthorizationLost;
-                ra.Interrupted = true;
+                if (ra.Achieved)
+                                {
+                                // r9: post-completion samples never flip an
+                                // achieved hold into an interruption
+                                ra.Terminal = TerminalOutcome.ReleasedAfterAchieved;
+                }
+                else
+                                {
+                                ra.Reason = InterruptionReason.AuthorizationLost;
+                                ra.Interrupted = true;
+                                ra.Terminal = TerminalOutcome.Interrupted;
+                }
                 ra.InterruptionCount++;
                 RestartDwell(0);
                 LastRefusal = "refused: no active authorized ingress";
@@ -385,8 +440,18 @@ namespace Neuralife.VirtualHand.Rehabilitation
             if (snap.Source != AuthorizedHandInputSource.Manual)
             {
                 var rs = LastReport;
-                rs.Reason = InterruptionReason.SourceSwitch;
-                rs.Interrupted = true;
+                if (rs.Achieved)
+                                {
+                                // r9: post-completion samples never flip an
+                                // achieved hold into an interruption
+                                rs.Terminal = TerminalOutcome.ReleasedAfterAchieved;
+                }
+                else
+                                {
+                                rs.Reason = InterruptionReason.SourceSwitch;
+                                rs.Interrupted = true;
+                                rs.Terminal = TerminalOutcome.Interrupted;
+                }
                 rs.InterruptionCount++;
                 RestartDwell(0);
                 LastRefusal = "refused: authorized source is " + snap.Source +
@@ -442,8 +507,18 @@ namespace Neuralife.VirtualHand.Rehabilitation
             if (double.IsNaN(frameTime) || double.IsInfinity(frameTime))
             {
                 var rt = LastReport;
-                rt.Reason = InterruptionReason.NonMonotonicTimestamp;
-                rt.Interrupted = true;
+                if (rt.Achieved)
+                                {
+                                // r9: post-completion samples never flip an
+                                // achieved hold into an interruption
+                                rt.Terminal = TerminalOutcome.ReleasedAfterAchieved;
+                }
+                else
+                                {
+                                rt.Reason = InterruptionReason.NonMonotonicTimestamp;
+                                rt.Interrupted = true;
+                                rt.Terminal = TerminalOutcome.Interrupted;
+                }
                 rt.InterruptionCount++;
                 RestartDwell(0);
                 LastRefusal = "refused: invalid authorized timestamp " +
@@ -456,8 +531,18 @@ namespace Neuralife.VirtualHand.Rehabilitation
                  authorizedTime < _lastAuthorizedTime))
             {
                 var rt2 = LastReport;
-                rt2.Reason = InterruptionReason.NonMonotonicTimestamp;
-                rt2.Interrupted = true;
+                if (rt2.Achieved)
+                                {
+                                // r9: post-completion samples never flip an
+                                // achieved hold into an interruption
+                                rt2.Terminal = TerminalOutcome.ReleasedAfterAchieved;
+                }
+                else
+                                {
+                                rt2.Reason = InterruptionReason.NonMonotonicTimestamp;
+                                rt2.Interrupted = true;
+                                rt2.Terminal = TerminalOutcome.Interrupted;
+                }
                 rt2.InterruptionCount++;
                 RestartDwell(0);
                 LastRefusal = "refused: non-monotonic receipt clock " +
@@ -473,8 +558,18 @@ namespace Neuralife.VirtualHand.Rehabilitation
             if (skew > MaxSampleGapSeconds)
             {
                 var rs = LastReport;
-                rs.Reason = InterruptionReason.NonMonotonicTimestamp;
-                rs.Interrupted = true;
+                if (rs.Achieved)
+                                {
+                                // r9: post-completion samples never flip an
+                                // achieved hold into an interruption
+                                rs.Terminal = TerminalOutcome.ReleasedAfterAchieved;
+                }
+                else
+                                {
+                                rs.Reason = InterruptionReason.NonMonotonicTimestamp;
+                                rs.Interrupted = true;
+                                rs.Terminal = TerminalOutcome.Interrupted;
+                }
                 rs.InterruptionCount++;
                 RestartDwell(0);
                 LastRefusal = "refused: authorized frame clock skew " +
@@ -490,8 +585,18 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 authorizedTime - _lastAuthorizedTime > MaxSampleGapSeconds)
             {
                 var rg = LastReport;
-                rg.Reason = InterruptionReason.ToleranceExceeded;
-                rg.Interrupted = true;
+                if (rg.Achieved)
+                                {
+                                // r9: post-completion samples never flip an
+                                // achieved hold into an interruption
+                                rg.Terminal = TerminalOutcome.ReleasedAfterAchieved;
+                }
+                else
+                                {
+                                rg.Reason = InterruptionReason.ToleranceExceeded;
+                                rg.Interrupted = true;
+                                rg.Terminal = TerminalOutcome.Interrupted;
+                }
                 rg.InterruptionCount++;
                 RestartDwell(0);
                 LastRefusal = "refused: authorized-sample gap " +
@@ -520,6 +625,7 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 {
                     report.Reason = InterruptionReason.BoneUnavailable;
                     report.Interrupted = true;
+                    report.Terminal = TerminalOutcome.Interrupted;
                     report.InterruptionCount++;
                     RestartDwell(timestampSeconds);
                     LastRefusal = "actual-bone-unavailable " + _side +
@@ -552,15 +658,56 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 report.RmsDriftDeg = Mathf.Sqrt(
                     _driftSquareSum / _driftSamples);
                 report.LastSampleTime = dwellNow;
-                report.Achieved = report.ValidDwellSeconds >=
-                                  RequiredDwellSeconds;
+                // r9: ACHIEVED is a LATCH - once true it stays true for
+                // the trial (RestartDwell zeroes the live dwell counter
+                // but can never un-achieve a completed hold)
+                if (!report.Achieved)
+                    report.Achieved = report.ValidDwellSeconds >=
+                                      RequiredDwellSeconds;
+                if (report.Achieved)
+                {
+                    // r9: ACHIEVED is TERMINAL - the dwell threshold is
+                    // crossed inside tolerance, so the trial ends here
+                    // and later samples can never flip the outcome.
+                    // An earlier in-trial dropout is superseded: the
+                    // recovered hold completed, so the terminal reads
+                    // Achieved, never Interrupted
+                    report.Terminal = TerminalOutcome.Achieved;
+                    report.Interrupted = false;
+                    report.Reason = InterruptionReason.None;
+                }
                 LastRefusal = string.Empty;
+            }
+            else if (report.Terminal == TerminalOutcome.Achieved)
+            {
+                // r9: a post-completion release (the operator opened
+                // the finger after ACHIEVED) - recorded as a distinct
+                // terminal outcome, never as an in-trial interruption:
+                // Achieved && Interrupted is impossible for a scored
+                // trial
+                report.Terminal = TerminalOutcome.ReleasedAfterAchieved;
+                LastRefusal = "released-after-achieved";
+            }
+            else if (report.Achieved)
+            {
+                // r9 (review R8): a tolerance exit AFTER the dwell
+                // threshold was crossed is a POST-COMPLETION RELEASE -
+                // the terminal stays Achieved, never Interrupted
+                report.Terminal = TerminalOutcome.ReleasedAfterAchieved;
+                LastRefusal = "released-after-achieved";
             }
             else
             {
-                // dropout: outside tolerance — interrupt, restart dwell
+                // dropout: outside tolerance BEFORE achievement -
+                // interrupt, restart dwell (recoverable: a later
+                // in-tolerance streak re-accrues the dwell; the
+                // Interrupted flag marks the trial history)
                 report.Reason = InterruptionReason.ToleranceExceeded;
-                report.Interrupted = true;
+                if (!report.Interrupted)
+                {
+                    report.Interrupted = true;
+                    report.Terminal = TerminalOutcome.Interrupted;
+                }
                 report.InterruptionCount++;
                 RestartDwell(timestampSeconds);
                 LastRefusal = "tolerance-exceeded " +
@@ -1298,9 +1445,18 @@ namespace Neuralife.VirtualHand.Rehabilitation
                         r.ValidDwellSeconds.ToString("0.00") +
                         "/" + r.RequiredDwellSeconds.ToString("0.0") +
                         "s drift " + r.PeakDriftDeg.ToString("0.0") +
-                        " deg" + (r.Achieved ? " ACHIEVED" : "") +
-                        (r.Interrupted
-                            ? " interrupted:" + r.Reason : "") +
+                        " deg" +
+                        // r9 (review R8): mutually exclusive terminal
+                        // outcomes - Achieved && Interrupted cannot
+                        // both show for a scored trial
+                        (r.Terminal == TerminalOutcome.Achieved
+                            ? " ACHIEVED"
+                            : r.Terminal ==
+                              TerminalOutcome.ReleasedAfterAchieved
+                                ? " ACHIEVED released-after"
+                                : r.Interrupted
+                                    ? " interrupted:" + r.Reason
+                                    : "") +
                         "\nsource=" + _lastSource + " (routed)";
             }
             _display.text = state + "\nprovenance: authorized MANUAL " +

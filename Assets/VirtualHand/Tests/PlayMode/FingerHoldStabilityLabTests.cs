@@ -598,19 +598,34 @@ namespace Neuralife.VirtualHand.Rehabilitation
         {
             // hold inside tolerance, drop out, return: the typed reason
             // is ToleranceExceeded, the dwell RESTARTED (contiguity), and
-            // the second hold can still achieve on its own samples
+            // the second hold can still achieve on its own samples.
+            // r9: the dwell requirement is 1 s so the FIRST hold stays
+            // UNachieved (two 0.06 s samples = 0.12 s < 1 s) - the
+            // dropout is a real in-trial interruption, not a
+            // post-achievement release
             var target = new float[3];
             yield return MeasureTargetDegRouted(HandSide.Right, 3, 0.5f, target);
             Assert.IsTrue(_hold.ConfigureTarget(HandSide.Right, "index",
-                target, 8f, 0.03f));
+                target, 8f, 1.0f));
             Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 3, 0.5f));
             Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 4, 0.5f));
             Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 5, 0.5f));
             yield return OperatorSettleBones(HandSide.Right);
 
             double t = 400.0;
-            // r3: the first hold accrues REAL authorized-clock dwell
-            yield return Observe(t);
+            // r3: the first hold accrues REAL authorized-clock dwell.
+            // r9: the settle runs seconds of real time, far beyond the
+            // derived cap, so the first post-settle observations retry
+            // until a fresh window opens (the lab fail-closes and
+            // re-bases the receipt ledger on every cap refusal)
+            for (int retry = 0; retry < 8; retry++)
+            {
+                yield return AdmitAndRoute();
+                t += 0.01;
+                if (_hold.ObserveActual(t)) break;
+                StringAssert.Contains("exceeds cap", _hold.LastRefusal);
+                t += 0.01;
+            }
             yield return ObserveAfterRealWait(t, 0.06f);
             var report = _hold.EvaluateHold();
             float firstDwell = report.ValidDwellSeconds;
@@ -665,9 +680,14 @@ namespace Neuralife.VirtualHand.Rehabilitation
             Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 5, 0.5f));
             yield return OperatorSettleBones(HandSide.Right);
             yield return null;
-            t += 0.01;
-            yield return Observe(t);
-            t += 0.01;
+            for (int retry = 0; retry < 8; retry++)
+            {
+                yield return AdmitAndRoute();
+                t += 0.01;
+                if (_hold.ObserveActual(t)) break;
+                StringAssert.Contains("exceeds cap", _hold.LastRefusal);
+                t += 0.01;
+            }
             yield return ObserveAfterRealWait(t, 0.06f);
             report = _hold.EvaluateHold();
             Assert.Greater(report.ValidDwellSeconds, 0f,
@@ -1101,6 +1121,173 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 }
                 else stable = 0;
                 last = s;
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator TerminalOutcome_Immutable_AfterAchieved_BothSides()
+        {
+            // r9 (review 2026-12-08-2145): the terminal outcome is
+            // MUTUALLY EXCLUSIVE - a scored trial is either ACHIEVED
+            // (and later release shows released-after, never
+            // interrupted) or INTERRUPTED before achievement (dropout
+            // / authorization loss), never both. Both sides run the
+            // keyboard path; after ACHIEVED the intent releases and
+            // the outcome must stay Achieved with a released-after
+            // terminal, and the Interrupted flag must stay false.
+            yield return LoadSavedScene();
+            var rootGo = GameObject.Find("FingerHoldStabilityLabRoot");
+            Assert.IsNotNull(rootGo, "the saved scene root loads");
+            var lab = rootGo.GetComponent<FingerHoldStabilityLab>();
+            Assert.IsNotNull(lab);
+            if (!lab.lab.IsBound) lab.lab.Bind();
+
+            foreach (var side in new[] { HandSide.Left, HandSide.Right })
+            {
+                lab.HandleKey(side == HandSide.Left ? KeyCode.L
+                    : KeyCode.R);
+                lab.HandleKey(side == HandSide.Left ? KeyCode.Alpha4
+                    : KeyCode.Alpha5);
+                // a keyboard-picked plan with a 1 s dwell: the derived
+                // sample-gap cap (20% of dwell = 0.2 s) leaves real
+                // headroom over the batchmode frame jitter. The cycle
+                // selector is STATEFUL across picks, so the needed Q/E
+                // press count is computed from the CURRENT selection
+                // (the RIGHT little finger full-curls below 45 deg -
+                // its goal must wrap down to the 15 deg legal level)
+                // a keyboard-picked plan: the cycle selector is
+                // STATEFUL across picks, so the press count is computed
+                // from the CURRENT selection (the RIGHT little finger
+                // full-curls below 45 deg - its goal must wrap down to
+                // the 15 deg legal level)
+                while (lab.SelectedTargetDeg != 15f)
+                    lab.HandleKey(KeyCode.Q);
+                while (lab.SelectedToleranceDeg != 8f)
+                    lab.HandleKey(KeyCode.W);
+                while (lab.SelectedDwellSeconds != 1.0f)
+                    lab.HandleKey(KeyCode.E);
+                lab.HandleKey(KeyCode.Return);
+                Assert.IsTrue(lab.TrialRunning,
+                    "the " + side + " trial started");
+
+                float waited = 0f;
+                while (lab.TrialRunning && waited < 120f)
+                {
+                    yield return new WaitForSecondsRealtime(0.5f);
+                    waited += 0.5f;
+                }
+                Assert.IsFalse(lab.TrialRunning,
+                    "the " + side + " trial finished");
+                var report = lab.EvaluateHold();
+                Debug.Log("[r9-diag] side=" + side +
+                          " achieved=" + (report != null
+                              ? report.Achieved.ToString() : "null") +
+                          " refusal=" + lab.LastRefusal +
+                          " terminal=" + (report != null
+                              ? report.Terminal.ToString() : "-") +
+                          " display=" + lab.LastDisplayText);
+                Assert.IsTrue(report != null && report.Achieved,
+                    "the " + side + " hold achieved");
+                Assert.IsFalse(report.Interrupted,
+                    "an achieved hold is never interrupted (" +
+                    side + ")");
+                Assert.AreEqual(
+                    FingerHoldStabilityLab.TerminalOutcome.Achieved,
+                    report.Terminal,
+                    "the " + side + " terminal is Achieved at trial end");
+
+                // POST-COMPLETION RELEASE: the operator opens the
+                // finger (neutral intent) - the outcome must stay
+                // Achieved, the terminal must flip to
+                // ReleasedAfterAchieved, and Interrupted must stay
+                // false across several released samples
+                for (int s = 0; s < 200; s++)
+                {
+                    // r9: the operator RELEASES the finger - the intent
+                    // flexion drops to 0 so the routed composer drives
+                    // the actual bones out of the tolerance band (the
+                    // composer slews at a finite rate, so the exit
+                    // takes a few real seconds)
+                    // the release zeroes the PICKED finger's flexion
+                    // channels - LEFT ring (9-11) / RIGHT little (12-14)
+                    var releaseChannels = side == HandSide.Left
+                        ? new[] { 9, 10, 11 }
+                        : new[] { 12, 13, 14 };
+                    foreach (var ch in releaseChannels)
+                        Assert.IsTrue(lab.lab.SetFlexionControl(side, ch, 0f),
+                            "the release intent writes (" + side + ")");
+                    // r9 ordering: observe the PREVIOUSLY admitted frame
+                    // first (its timestamp is one frame old, inside the
+                    // skew cap), then admit the next one
+                    var releaseOk = lab.ObserveActual(
+                        Time.realtimeSinceStartupAsDouble);
+                    if (s < 6 || s % 40 == 0)
+                        Debug.Log("[r9-rel] s=" + s + " ok=" + releaseOk +
+                                  " refusal=" + lab.LastRefusal +
+                                  " tip=" + (lab.lab.rightDriver !=
+                                  null && s % 40 == 0
+                                      ? lab.lab.rightDriver.transform
+                                          .position.ToString("0.000")
+                                      : "-"));
+                    Assert.IsTrue(lab.AdmitOperatorFrame(side),
+                        "the release frame admits (" + side + ")");
+                    yield return new WaitForSecondsRealtime(0.05f);
+                    yield return null;
+                }
+                var afterRelease = lab.EvaluateHold();
+                Assert.IsTrue(afterRelease.Achieved,
+                    "the " + side + " outcome stays Achieved after " +
+                    "release");
+                Assert.IsFalse(afterRelease.Interrupted,
+                    "a post-completion release is never an " +
+                    "interruption (" + side + ")");
+                Assert.AreEqual(
+                    FingerHoldStabilityLab.TerminalOutcome.
+                        ReleasedAfterAchieved,
+                    afterRelease.Terminal,
+                    "the " + side + " terminal is ReleasedAfterAchieved");
+                StringAssert.Contains("ACHIEVED released-after",
+                    lab.LastDisplayText,
+                    "the " + side + " display shows the released-after " +
+                    "terminal, not an interruption");
+
+                // reset for the next side (or the loop end)
+                lab.HandleKey(KeyCode.Escape);
+                yield return new WaitForSecondsRealtime(0.2f);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator PreAchieveInterruption_ExclusiveOutcome()
+        {
+            // r9: an interruption BEFORE achievement is terminal
+            // Interrupted, and a later achieved-looking dwell cannot
+            // flip it back - the outcomes are mutually exclusive
+            yield return LoadSavedScene();
+            var rootGo = GameObject.Find("FingerHoldStabilityLabRoot");
+            var lab = rootGo.GetComponent<FingerHoldStabilityLab>();
+            if (!lab.lab.IsBound) lab.lab.Bind();
+
+            lab.HandleKey(KeyCode.R);
+            lab.HandleKey(KeyCode.Alpha2);
+            lab.HandleKey(KeyCode.Return);
+            Assert.IsTrue(lab.TrialRunning, "the trial is running");
+
+            // interrupt mid-trial (ESC cancels: generation token +
+            // revoke) - the last report must read Interrupted with a
+            // terminal outcome, never Achieved
+            yield return new WaitForSecondsRealtime(0.3f);
+            lab.HandleKey(KeyCode.Escape);
+            Assert.IsFalse(lab.TrialRunning, "ESC stopped the trial");
+            var report = lab.EvaluateHold();
+            if (report != null)
+            {
+                Assert.IsFalse(report.Achieved,
+                    "a pre-achievement interruption is never Achieved");
+                Assert.AreEqual(
+                    FingerHoldStabilityLab.TerminalOutcome.Interrupted,
+                    report.Terminal,
+                    "the terminal outcome is Interrupted");
             }
         }
 

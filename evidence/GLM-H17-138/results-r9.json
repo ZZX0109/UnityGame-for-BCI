@@ -1,0 +1,133 @@
+{
+  "task": "GLM-H17-138",
+  "round": "r9",
+  "generatedAt": "2026-12-09",
+  "source": "NUnit XML results-r9.xml (Unity 2022.3.62f3c1 PlayMode WITH graphics, -testFilter Neuralife.VirtualHand.Rehabilitation.FingerHoldStabilityLabTests)",
+  "summary": {
+    "total": "22",
+    "passed": "22",
+    "failed": "0",
+    "inconclusive": "0",
+    "skipped": "0"
+  },
+  "tests": [
+    {
+      "name": "AuthorizedGapBeyondCap_RestartsDwell",
+      "result": "Passed",
+      "duration": "2.291973"
+    },
+    {
+      "name": "CallerTimeJump_CannotMintDwell",
+      "result": "Passed",
+      "duration": "1.816435"
+    },
+    {
+      "name": "Dropout_InterruptsAndRestartsDwell",
+      "result": "Passed",
+      "duration": "3.822318"
+    },
+    {
+      "name": "ExportTrace_MachineReadable_WithProvenance",
+      "result": "Passed",
+      "duration": "1.820512"
+    },
+    {
+      "name": "FreshTrial_StartsClean_NoStaleStateLeak",
+      "result": "Passed",
+      "duration": "3.471218"
+    },
+    {
+      "name": "FrozenBone_NeverAchieves",
+      "result": "Passed",
+      "duration": "0.135750"
+    },
+    {
+      "name": "Hold_UnseenTargetAndDwell_ScoresActualBone",
+      "result": "Passed",
+      "duration": "1.936029"
+    },
+    {
+      "name": "InvalidConfigurations_TypedRefusals",
+      "result": "Passed",
+      "duration": "0.132217"
+    },
+    {
+      "name": "MultiFrameCadence_ActualDurationPositive",
+      "result": "Passed",
+      "duration": "2.167771"
+    },
+    {
+      "name": "NonMonotonicTimestamp_TypedInterruption",
+      "result": "Passed",
+      "duration": "0.131551"
+    },
+    {
+      "name": "PreAchieveInterruption_ExclusiveOutcome",
+      "result": "Passed",
+      "duration": "0.593760"
+    },
+    {
+      "name": "ReplayedRevision_FailsClosed_BeforeScoring",
+      "result": "Passed",
+      "duration": "2.120876"
+    },
+    {
+      "name": "ReplaySource_Refused_EvenWhenGeometryMoves",
+      "result": "Passed",
+      "duration": "1.818029"
+    },
+    {
+      "name": "SavedScene_Exists_WithExpectedWiring",
+      "result": "Passed",
+      "duration": "0.132931"
+    },
+    {
+      "name": "SavedSceneKeyboard_EscMidTrial_StopsRoutingScoring",
+      "result": "Passed",
+      "duration": "0.764666"
+    },
+    {
+      "name": "SavedSceneKeyboard_PlanKeys_QWE_BothSides",
+      "result": "Passed",
+      "duration": "6.360282"
+    },
+    {
+      "name": "SpoofedFrameTimestampGap_CannotMintDwell",
+      "result": "Passed",
+      "duration": "1.819563"
+    },
+    {
+      "name": "StaleEpoch_AfterRevoke_CannotScore",
+      "result": "Passed",
+      "duration": "1.819349"
+    },
+    {
+      "name": "TerminalOutcome_Immutable_AfterAchieved_BothSides",
+      "result": "Passed",
+      "duration": "26.841181"
+    },
+    {
+      "name": "TwoEndpointOneSecondGap_CannotScore",
+      "result": "Passed",
+      "duration": "3.820050"
+    },
+    {
+      "name": "VisualCapture_BilateralScene_Legible",
+      "result": "Passed",
+      "duration": "2.291011"
+    },
+    {
+      "name": "WrongSide_MotionCannotScore",
+      "result": "Passed",
+      "duration": "1.185165"
+    }
+  ],
+  "review_R8_items_addressed": [
+    "terminal outcome is IMMUTABLE: a new TerminalOutcome enum (None/Achieved/ReleasedAfterAchieved/Interrupted) latches on the report; the Achieved latch can never be un-achieved by later samples (RestartDwell zeroes the live dwell counter but the latch holds)",
+    "Achieved && Interrupted is impossible: the achieved sample clears any earlier in-trial dropout flag (Interrupted=false, Reason=None) and every interrupt site (skew/gap/no-ingress/source-switch/bone-unavailable) guards on report.Achieved - a post-completion sample flips the terminal to ReleasedAfterAchieved instead of Interrupted",
+    "distinct outcomes: normal release after ACHIEVED -> ReleasedAfterAchieved (typed released-after-achieved, Interrupted stays false); dropout BEFORE achievement -> Interrupted=true with ToleranceExceeded and a RECOVERABLE dwell restart (a later in-tolerance streak re-achieves and supersedes); authorization loss / lane loss -> Interrupted with AuthorizationLost",
+    "display is mutually exclusive: the readout shows ACHIEVED, or ACHIEVED released-after, or interrupted:<reason> - never two at once",
+    "tests: both-side keyboard successes (LEFT ring 45 deg / RIGHT little 15 deg via the stateful Q/W/E selector) each release to neutral intent after ACHIEVED and assert the terminal turns ReleasedAfterAchieved with Interrupted false across 200 released samples; the Dropout test now keeps the first hold UNachieved (1 s dwell) so its dropout is a real in-trial interruption; a pre-achievement ESC test asserts the Interrupted terminal"
+  ],
+  "known_gap": "none new; QWE route and r8 behavior preserved (20 prior tests green)"
+}
