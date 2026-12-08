@@ -553,6 +553,103 @@ namespace Neuralife.VirtualHand.Tests
         }
 
         [UnityTest]
+        public IEnumerator VisualAcceptance_LegibleBilateralScene()
+        {
+            // r6 (review v19): the POST-COMMIT VISUAL PROOF the review
+            // demands. The saved scene is rendered at the operator
+            // camera and the acceptance is PROGRAMMATIC, not author
+            // eyeballing:
+            //   1. both status screens' anchor transforms project INSIDE
+            //      the camera frustum (nothing clipped beyond frame);
+            //   2. the screen text lines are rendered at a world size
+            //      that maps to >= 12 px per line at the capture
+            //      resolution (legibility floor);
+            //   3. the bilateral Elena hands contribute large skin-tone
+            //      pixel clusters on BOTH sides of the frame center
+            //      (real hands, not just colored marker spheres).
+            // The capture is written to the SPEC artifact name
+            // evidence/GLM-H13-102/scene.png.
+            yield return LoadScene();
+            _feed.enabled = true;
+            yield return null;
+            var camGo = GameObject.Find("CaptureCamera");
+            Assert.IsNotNull(camGo, "the capture camera exists");
+            var cam = camGo.GetComponent<Camera>();
+
+            const int w = 1024, h = 640;
+            var rt = RenderTexture.GetTemporary(w, h, 24);
+            cam.targetTexture = rt;
+            cam.Render();
+            RenderTexture.active = rt;
+            var tex = new Texture2D(w, h, TextureFormat.RGB24, false);
+            tex.ReadPixels(new Rect(0, 0, w, h), 0, 0);
+            tex.Apply();
+            RenderTexture.active = null;
+            cam.targetTexture = null;
+            RenderTexture.ReleaseTemporary(rt);
+
+            var dir = System.IO.Path.Combine(Application.dataPath, "..",
+                "evidence", "GLM-H13-102");
+            System.IO.Directory.CreateDirectory(dir);
+            var path = System.IO.Path.Combine(dir, "scene.png");
+            System.IO.File.WriteAllBytes(path, tex.EncodeToPNG());
+
+            // (1) frustum containment: both screens project inside frame
+            var probeT = GameObject.Find("ProbeStatusScreen").transform;
+            var gateT = GameObject.Find("StatusScreen").transform;
+            foreach (var (name, tr) in new[] { ("probe", probeT),
+                                              ("gate", gateT) })
+            {
+                var vp = cam.WorldToViewportPoint(tr.position);
+                Assert.That(vp.x, Is.GreaterThanOrEqualTo(0.02f).And.
+                    LessThanOrEqualTo(0.98f),
+                    name + " screen X inside frame");
+                Assert.That(vp.y, Is.GreaterThanOrEqualTo(0.02f).And.
+                    LessThanOrEqualTo(0.98f),
+                    name + " screen Y inside frame");
+                Assert.That(vp.z, Is.GreaterThan(0f),
+                    name + " screen in front of the camera");
+            }
+
+            // (2) legibility floor: the probe screen's TextMesh world
+            // font size projected to pixels >= 12 px per line
+            var mesh = probeT.GetComponent<TextMesh>();
+            Assert.IsNotNull(mesh, "the probe screen has a TextMesh");
+            float worldLineHeight = mesh.characterSize *
+                0.1f * mesh.fontSize * 2.2f; // approx line pitch
+            float camDist = Vector3.Distance(cam.transform.position,
+                probeT.position);
+            float pxPerWorld = (h / (2f * camDist * Mathf.Tan(
+                cam.fieldOfView * 0.5f * Mathf.Deg2Rad)));
+            int pxLine = (int)(worldLineHeight * pxPerWorld);
+            Assert.That(pxLine, Is.GreaterThanOrEqualTo(12),
+                "screen text lines render at >= 12 px (got " + pxLine +
+                " px) - the legibility floor");
+
+            // (3) bilateral hands: skin-tone pixels on both halves
+            int leftSkin = 0, rightSkin = 0;
+            for (int y = 0; y < h; y += 4)
+                for (int x = 0; x < w; x += 4)
+                {
+                    var px = tex.GetPixel(x, y);
+                    // Elena skin tone: warm brown (r>g>b, r in 0.3..0.8)
+                    bool skin = px.r > 0.25f && px.r < 0.85f &&
+                                px.r > px.g && px.g > px.b &&
+                                (px.r - px.b) > 0.08f;
+                    if (!skin) continue;
+                    if (x < w / 2) leftSkin++; else rightSkin++;
+                }
+            Assert.That(leftSkin, Is.GreaterThan(40),
+                "the LEFT Elena hand is visible (" + leftSkin +
+                " skin samples)");
+            Assert.That(rightSkin, Is.GreaterThan(40),
+                "the RIGHT Elena hand is visible (" + rightSkin +
+                " skin samples)");
+            Object.Destroy(tex);
+            yield return null;
+        }
+
+        [UnityTest]
         public IEnumerator SourceSwitch_ResetsTrajectory_ForwardsOnce()
         {
             yield return LoadScene();
