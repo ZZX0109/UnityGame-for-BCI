@@ -1,0 +1,53 @@
+{
+  "artifact": "bilateral-control-to-bone-axis-map",
+  "mappingSourceCandidateCommit": "34da1ca85d51a718e18f111e78d2e8012b9ecfc0",
+  "generatorSha256": "be3b5d33c1132f79801c15ceac0e741293511bcdafb3b37f7239cfd40a956f23",
+  "productionBaseline": "a0fb6473cadd44de2255b57c502783893540dea2",
+  "profileAsset": "Assets/VirtualHand/Resources/Rig/ElenaFF/ElenaNativeRig_R.asset",
+  "profileAssetSha256": "b4613801530dffa5517289bd058e979f6b8ef5109b26bda4bb15ff3af9606ef9",
+  "profileAssetGuid": "4bb3abbb17fc02447b5fbfb277dc3ce0",
+  "handRigDriver": "Assets/VirtualHand/Scripts/Runtime/HandRigDriver.cs",
+  "handRigDriverSha256": "a0669aaaaf37c4711e693f0d6ed29b07ef5556a8cead10ea80b2c0e1af2c5059",
+  "leftPrefabSha256": "5fc52c133b72ec7695ef59c9d4166f39d152a9cf84b0a6615eb94aaa172351e6",
+  "rightPrefabSha256": "7f68d05e21cc7328574f220de51426c69f6e9be1340da19d6758cceaf36f7dbb",
+  "sharedProfileGuid": "4bb3abbb17fc02447b5fbfb277dc3ce0",
+  "profileBindingInfluenceReferencedByDriver": false,
+  "driverMappingLogicSignaturesPresent": true,
+  "traceFile": "evidence/Neuralife/A6-non-target-position-20261208/motion-trace.json.gz",
+  "traceGzipSha256": "af497e3970eea22e43a604f32960c529ab2d861179205b227b90eb2c816bb2f1",
+  "traceJsonSha256": "297622f3cac351962d1a7c3e8c16608e464802a922f2c0891cedc6843eceec80",
+  "traceIntegrityRecordSha256": "b745e6053168c2177f6818333d42a249a2d1b8ab757cb3d779f8c896c5028f30",
+  "playModeRunRecordSha256": "a39be5afd63760b9353a6683418fb24eeff2a28654b1bcf095a8790de7499c32",
+  "traceTestedCodeCommit": "0ba23ed6ffe0951f257b532fb212825a5eb2e35b",
+  "tracePlayModeTestFilter": "MotionTraceMeasuresWristLocalNonTargetBoneDisplacementOnActualElenaRigs",
+  "tracePlayModeTestResult": "Passed",
+  "tracePlayModeTestExitCode": 0,
+  "traceUnityVersion": "2022.3.62f3c1",
+  "traceFrameCount": 822,
+  "traceTestedRigInputsMatchCurrentHead": true,
+  "traceScene": "AnatomicalHandLab",
+  "traceCapturedUtc": "2026-12-07T21:37:29.0517505Z",
+  "traceMeasurementLayer": "XRHandsPoseProvider.GetFrame / IsTypedPayloadValid for optional pre-retarget joint input, plus VirtualHandHost authorized snapshot / HandInputRouter composed controls / HandRigDriver.LastControls and actual Elena Transform readback, sampled in LateUpdate.",
+  "traceInterpretationLimit": "Software scene trace; not optical-device, human, patient, or clinical measurement.",
+  "profileBoneCount": 69,
+  "profileBindingCount": 21,
+  "generatedCsvRows": 138,
+  "generatedCsvSha256": "016a535fac1d5888633265cbe1e02cc6ab1a19868f5bbe93bcbbe9b62d62f5cf",
+  "traceSideChecks": [
+    {
+      "side": "Left",
+      "boneCount": 69,
+      "bindingCount": 21,
+      "profileBindingsMatch": true,
+      "profileBonePathsMatch": true
+    },
+    {
+      "side": "Right",
+      "boneCount": 69,
+      "bindingCount": 21,
+      "profileBindingsMatch": true,
+      "profileBonePathsMatch": true
+    }
+  ],
+  "unityRunPerformedByThisGenerator": false
+}

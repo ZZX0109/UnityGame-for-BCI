@@ -386,3 +386,10 @@ See [results](../RESULTS.md) and `BuildOutput/Game04-render-gate-20261122/run-04
 - In isolated branch `codex/neuralife-a4-h05-ik-integration-20261208`, the IK lab bridge now opts into a per-solve readback of the matching software rig's live index endpoint when its existing `HandRigDriver` is present. The provider uses that root-frame endpoint offset to anchor the current thumb-opposition axis and limit; candidate motion remains modeled FK and no transform write path was added.
 - Added a synthetic EditMode regression case for the opt-in and default paths. Static diff review only; the test and Unity compilation were not run because the formal scheduler is `SAFE_STOP`. No EditMode/PlayMode XML, Elena scene run, optical input, or human measurement was produced.
 - Protected `NeuralifeDemoController`, `VirtualHandHost`, `HandInputRouter`, and `HandRigDriver` remain unmodified. A4 and the overall runtime goal remain incomplete; see `evidence/Neuralife/A4-H05-104-integration-20261208/SOURCE_IMPORT.md` for baseline, limitations, and outstanding evidence.
+
+## 2026-12-08｜A2 双侧控制—骨骼轴映射来源对账
+
+- 在 A4 隔离分支 `34da1ca85d51a718e18f111e78d2e8012b9ecfc0` 上新增静态映射证据 `evidence/Neuralife/A2-control-bone-map-20261208/`。生成器解析当前 Elena Native Rig Profile，并验证现有 PlayMode 轨迹的左/右骨骼路径、20 通道绑定、轨迹 SHA256 及测试代码 SHA；两侧各 69 条路径、21 条绑定，均与 Profile 完全匹配，输出138行骨骼映射表。
+- 为每根骨骼计算 `inverse(openLocal) * closedLocal` 的 bone-local 开合四元数轴/角度；另记录四个 MCP 展开轴的动态几何公式和拇指对掌的动态指尖对齐轴。确认两 Prefab 共用同一个 `ElenaNativeRig_R.asset`，没有独立 Left Profile；`ControlBinding.influence` 当前未被 `HandRigDriver` 读取；掌弓没有独立控制通道，`hand.R.001` 由四指 MCP 屈曲均值驱动，故独立掌弓标记 UNSUPPORTED。
+- 数据只用于映射和源码行为对账。已有轨迹是 Unity 软件场景记录，不是光学/人体测量。本轮未运行 Unity；旧轨迹也没有记录逐侧展开/对掌数值轴，因此该轴读回仍待补。
+- 输出：`CONTROL_BONE_AXIS_MAPPING.csv` SHA256 `016a535fac1d5888633265cbe1e02cc6ab1a19868f5bbe93bcbbe9b62d62f5cf`，含基线/源文件/轨迹哈希的 `audit-manifest.json`，以及可复现脚本和范围说明。A2/A4 与总目标仍未验收通过。
