@@ -622,24 +622,50 @@ namespace Neuralife.VirtualHand.Tests
             Assert.AreEqual(0, _lab.SuccessStreak,
                 "the streak never advanced");
         }
-        /// <summary>r8 (review v22): an authorized frame keeps the
-        /// provenance lane alive (same epoch, revision advancing - the
-        /// pair gate accepts the stream), and the accepted H02-151
-        /// manual joint seam drives the REAL Elena bone to the target -
-        /// the pose the lab derives from is the actually driven bone.</summary>
+        /// <summary>r9 (review v25): the authorized control frame itself
+        /// drives the scored Elena bone through the UNIQUE production
+        /// writer — the router holds the exclusive control-writer claim,
+        /// composes the frame's Controls20 and applies them with
+        /// HandRigDriver.ApplyRoutedControls (which refuses any writer
+        /// but the router). No claim release and no test seam anywhere.
+        /// The command frames STREAM every tick (production-like) and
+        /// the wait is tick-based, not wall-clock: the phase ends only
+        /// when the production writer's own readback (LastControls)
+        /// has CONVERGED to the commanded value, so a cold-start frame
+        /// rate hitch can never leave the bone below the target band.</summary>
         IEnumerator AwaitAuthorizedBone(float value)
         {
-            // the authorized frame carries the SAME target on channel 4
-            // (the composer then holds the pose instead of pulling it
-            // back to the last zero-controls frame)
+            const float Tolerance = 0.05f;
+            const int MaxTicks = 3000; // ~50 s of ticks; convergence is ~75
+            bool converged = false;
+            for (int tick = 0; tick < MaxTicks && !converged; tick++)
+            {
+                Assert.IsTrue(SubmitAuthorizedFrame(Command(value)),
+                    "authorized frame commanding flexion channel 4=" +
+                    value.ToString("0.0") + " admitted");
+                yield return null;
+                float applied = _router.DriverFor(SeatedHandSide.Right)
+                    .LastControls[
+                        HandJointLab.FlexionControlIndices[4]];
+                converged = Mathf.Abs(applied - value) <= Tolerance;
+            }
+            Assert.IsTrue(converged,
+                "flexion channel 4 reached " + value +
+                " through the router");
+            yield return null; // let the driven bone settle on the pose
+            yield return null;
+        }
+
+        static float[] Command(float value)
+        {
             var controls = new float[20];
-            controls[4] = value;
-            Assert.IsTrue(SubmitAuthorizedFrame(controls),
-                "authorized frame with controls[4]=" +
-                value.ToString("0.0") + " admitted");
-            Assert.IsTrue(_lab.jointLab.SetFlexionControl(HandSide.Right,
-                4, value), "the accepted joint seam drives the real bone");
-            yield return new WaitForSecondsRealtime(2.0f);
+            // r9 root cause of the zero-rep drives: the lab scores
+            // FLEXION channel 4, which the frozen map puts on control
+            // index FlexionControlIndices[4] (5) - NOT control 4. The
+            // r8 seam path used SetFlexionControl and hit the mapped
+            // index; the frames must ride the SAME frozen contract.
+            controls[HandJointLab.FlexionControlIndices[4]] = value;
+            return controls;
         }
 
         [UnityTest]
@@ -659,15 +685,12 @@ namespace Neuralife.VirtualHand.Tests
             if (!_jointLab.IsBound) _jointLab.Bind();
             Assert.IsTrue(_lab.SetExercisedChannelForTest(4));
 
-            // r8: release the router's exclusive control-writer claim so
-            // the accepted H02-151 joint seam can drive the REAL Elena
-            // bones through SetFlexionControl (the proven bone-motion
-            // path); the provenance lane stays live - the epoch/revision
-            // pair gate reads the router's snapshot, not the write claim
-            var rDriver = _router.DriverFor(SeatedHandSide.Right);
-            if (rDriver != null) rDriver.ReleaseControlWriter(_router);
-            var lDriver = _router.DriverFor(SeatedHandSide.Left);
-            if (lDriver != null) lDriver.ReleaseControlWriter(_router);
+            // r9 (review v25): NO claim release and NO test seam - the
+            // router keeps its exclusive control-writer claim and the
+            // authorized frames' Controls20 themselves drive the scored
+            // Elena bones through ApplyRoutedControls (the unique
+            // production writer), exactly like
+            // DerivedOutcome_ActualBoneRep_Promotes.
 
             float difficultyBefore = _session.Difficulty;
             for (int rep = 0; rep < 3; rep++)
@@ -718,10 +741,12 @@ namespace Neuralife.VirtualHand.Tests
             yield return null;
         }
 
-        /// <summary>r8: ONE full open->target->release rep - the
-        /// authorized frame keeps the provenance lane alive while the
-        /// accepted H02-151 joint seam drives the REAL Elena bone (the
-        /// pose the lab derives from is the actually driven bone).</summary>
+        /// <summary>r8: ONE full open->target->release rep - r9 (review
+        /// v25): the authorized frames' Controls20 drive the REAL Elena
+        /// bone through the router's production writer while the same
+        /// frames keep the provenance lane alive (same epoch, revision
+        /// advancing), so the pose the lab derives from is caused by the
+        /// authorized command itself.</summary>
         IEnumerator DriveOneRealRep(int rep)
         {
             yield return AwaitAuthorizedBone(0.0f);
@@ -742,10 +767,10 @@ namespace Neuralife.VirtualHand.Tests
         public IEnumerator DerivedOutcome_ActualBoneRep_Promotes()
         {
             // r2 (review hour0950): the outcome is DERIVED from the
-            // actual Elena bone (ReadDrivenJoint) — the test only bends
-            // the finger through the authorized seam; the lab reads and
-            // classifies the rep itself. 3 successes promote the
-            // difficulty by one step.
+            // actual Elena bone (ReadDrivenJoint) — r9 (review v25): the
+            // authorized frames bend the finger through the router's
+            // production writer; the lab reads and classifies the rep
+            // itself. 3 successes promote the difficulty by one step.
             // r3 (review hour1859): each rep is also gated on a live
             // authorized MANUAL lane with an advancing epoch, so the
             // ingress fixture is wired exactly like the builder does.
@@ -838,6 +863,72 @@ namespace Neuralife.VirtualHand.Tests
                 Is.EqualTo(difficultyBefore).Within(1e-9),
                 "no partial-bend cycle moved the difficulty");
             yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator CommandOnly_FrozenBone_NeverScore()
+        {
+            // r9 (review v25): the command lane alone cannot mint a rep.
+            // The authorized frames stream and are ADMITTED (same epoch,
+            // revision advancing), but the unique production writer is
+            // severed - the claimed Elena driver is disabled, so
+            // ApplyRoutedControls refuses every write and the native
+            // bones never move. Full open->target->release command
+            // cycles over a frozen bone score ZERO reps: only the
+            // ACTUAL bone transition counts, never the command ledger.
+            yield return WireAuthorizedIngress();
+            Assert.That(_host.TryAuthorizeSoftwareInput(
+                AuthorizedHandInputSource.Manual, "dose-test.manual",
+                out _grant, out var decision), Is.True,
+                "the MANUAL grant is issued (refusal: " +
+                decision.Refusal + " " + decision.Detail + ")");
+            _jointLab = _lab.jointLab;
+            if (!_jointLab.IsBound) _jointLab.Bind();
+            Assert.IsTrue(_lab.SetExercisedChannelForTest(4),
+                "the index MCP channel is selectable");
+
+            var rDriver = _router.DriverFor(SeatedHandSide.Right);
+            Assert.That(rDriver, Is.Not.Null,
+                "the router claimed the RIGHT Elena driver");
+            rDriver.enabled = false; // sever the production bone writer
+
+            double difficultyBefore = _session.Difficulty;
+            for (int cycle = 0; cycle < 2; cycle++)
+            {
+                // full open->target->release COMMAND cycles; each sample
+                // lands on the authorized lane (fresh snapshot) while
+                // the bone itself is frozen
+                yield return FrozenCommand(0.0f);
+                Assert.IsTrue(_lab.ReportObservedRep(Now()),
+                    "the open-pose sample lands on the live lane " +
+                    "(refusal: " + _lab.LastRefusal + ")");
+                yield return FrozenCommand(0.95f);
+                Assert.IsTrue(_lab.ReportObservedRep(Now()),
+                    "the target-pose sample lands on the live lane " +
+                    "(refusal: " + _lab.LastRefusal + ")");
+                yield return FrozenCommand(0.0f);
+                Assert.IsTrue(_lab.ReportObservedRep(Now()),
+                    "the release sample lands on the live lane " +
+                    "(refusal: " + _lab.LastRefusal + ")");
+            }
+            Assert.That(_lab.CompletedReps, Is.EqualTo(0),
+                "command-only cycles over a frozen bone mint zero reps");
+            Assert.That(_session.Difficulty,
+                Is.EqualTo(difficultyBefore).Within(1e-9),
+                "no command-only cycle moved the difficulty");
+            yield return null;
+        }
+
+        /// <summary>r9: one authorized command frame over the frozen
+        /// bone - admitted by the ingress, bone guaranteed motionless
+        /// (the disabled driver refuses every production write).</summary>
+        IEnumerator FrozenCommand(float value)
+        {
+            Assert.IsTrue(SubmitAuthorizedFrame(Command(value)),
+                "command frame commanding flexion channel 4=" +
+                value.ToString("0.0") + " admitted while the bone is " +
+                "frozen");
+            yield return new WaitForSecondsRealtime(0.3f);
         }
 
         // (the r6 positive rep-scoring coverage lives in the accepted
