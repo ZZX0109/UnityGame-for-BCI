@@ -1,0 +1,80 @@
+{
+  "task": "GLM-H17-140",
+  "round": "r2",
+  "generatedAt": "2026-12-08",
+  "source": "NUnit XML results-r2.xml (Unity 2022.3.62f3c1 PlayMode, -testFilter Neuralife.VirtualHand.Rehabilitation.GradedJointTargetLabTests)",
+  "summary": {
+    "total": 10,
+    "passed": 10,
+    "failed": 0,
+    "inconclusive": 0,
+    "skipped": 0
+  },
+  "tests": [
+    {
+      "name": "Dropout_RestartsDwell",
+      "result": "Passed",
+      "duration": "0.380628"
+    },
+    {
+      "name": "ExportTrace_MachineReadable_WithProvenance",
+      "result": "Passed",
+      "duration": "0.142605"
+    },
+    {
+      "name": "InvalidConfigurations_TypedRefusals",
+      "result": "Passed",
+      "duration": "0.012172"
+    },
+    {
+      "name": "KnownAnswer_Errors_AndDwell",
+      "result": "Passed",
+      "duration": "0.398329"
+    },
+    {
+      "name": "Reset_ClearsConfiguration",
+      "result": "Passed",
+      "duration": "0.012804"
+    },
+    {
+      "name": "SavedScene_Exists_WithExpectedWiring",
+      "result": "Passed",
+      "duration": "0.014571"
+    },
+    {
+      "name": "SpoofedClockAndSource_CannotScore",
+      "result": "Passed",
+      "duration": "0.013475"
+    },
+    {
+      "name": "VisualCapture_BilateralScene_Legible",
+      "result": "Passed",
+      "duration": "0.385300"
+    },
+    {
+      "name": "WrongDistribution_CannotPass",
+      "result": "Passed",
+      "duration": "0.275746"
+    },
+    {
+      "name": "WrongSide_MotionCannotScore",
+      "result": "Passed",
+      "duration": "0.020809"
+    }
+  ],
+  "implementation": [
+    "GradedJointTargetLab: parameterless ObserveActual() production entry - read-only per-side authorized snapshot provenance (Active+Epoch>0+Revision>0), MANUAL-source-only (fail-closed provenance-unauthorized-source), sourceId switch restarts dwell, Stopwatch monotonic clock, MaxSampleGapS=0.5 stale-sample-gap cap",
+    "Legacy ObserveActual(double,string) compile-gated behind UNITY_INCLUDE_TESTS",
+    "Out-of-band observation (allInside=false) is a LEGAL sample: trace recorded, dwell restarted, returns true",
+    "No shared Host/Router/Driver edits"
+  ],
+  "fixtureProtocol": "Router-claimed right side: all poses ride authorized frames (ServoRight + RouteToConvergence(200) for composer slew); neutral RefreshLane frames removed from hold/observe loops; exported trace.json shows the converged held pose with the monotonic local timestamp",
+  "review_v4_items_addressed": [
+    "snapshot provenance consumption",
+    "local monotonic observation time",
+    "fresh epoch/source enforcement + sample-gap cap",
+    "per-joint actual-bone read kept",
+    "spoofed time/source negatives",
+    "no shared Host/Router/Driver edits"
+  ]
+}

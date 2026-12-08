@@ -58,7 +58,59 @@ namespace Neuralife.VirtualHand.Rehabilitation
             _graded = _root.AddComponent<GradedJointTargetLab>();
             _graded.lab = _lab;
             _lab.Bind();
+
+            // r2 (review v4): the graded lab consumes the READ-ONLY
+            // authorized per-side snapshot of a real HandInputRouter;
+            // bind ONLY the right hand (the exercised side) so the
+            // router never silences the JointLab servo on the left.
+            _inputRouter = _root.AddComponent<HandInputRouter>();
+            typeof(HandInputRouter)
+                .GetMethod("BindDrivers",
+                    System.Reflection.BindingFlags.NonPublic |
+                    System.Reflection.BindingFlags.Instance)
+                .Invoke(_inputRouter, new object[]
+                {
+                    null, _lab.rightDriver
+                });
+            _inputHost = _root.AddComponent<VirtualHandHost>();
+            _inputHost.inputRouter = _inputRouter;
+            _graded.inputRouter = _inputRouter;
+            Assert.IsTrue(_inputHost.TryAuthorizeSoftwareInput(
+                AuthorizedHandInputSource.Manual, "test-operator",
+                out _grant, out var d), "manual grant: " + d.Detail);
             yield return null;
+        }
+
+        HandInputRouter _inputRouter;
+        VirtualHandHost _inputHost;
+        AuthorizedHandInputGrant _grant;
+        long _revision;
+        double _stamp = 1000.0;
+
+        /// <summary>r2: submits ONE authorized MANUAL frame carrying the
+        /// right hand's current JointLab stored state (fresh revision,
+        /// monotone stamp) and routes it deterministically, so the
+        /// snapshot provenance is fresh for the next observation.</summary>
+        void RefreshLane()
+        {
+            _revision++;
+            _stamp += 0.05;
+            var controls = new float[20];
+            controls[3] = 0.5f; controls[7] = 0.5f;
+            controls[11] = 0.5f; controls[15] = 0.5f;
+            controls[19] = 0.5f;
+            var frame = new AuthorizedHandInputFrame(
+                SeatedHandSide.Right, AuthorizedHandInputSource.Manual,
+                "test-operator", 1, _revision, _stamp, controls);
+            Assert.IsTrue(_inputHost.TrySubmitAuthorizedInput(
+                _grant, frame, out var dec),
+                "lane submit: " + dec.Refusal + " " + dec.Detail);
+            typeof(HandInputRouter)
+                .GetMethod("RouteInputForTesting",
+                    System.Reflection.BindingFlags.NonPublic |
+                    System.Reflection.BindingFlags.Instance)
+                .Invoke(_inputRouter, new object[] { 0.016f,
+                    1000000000L + _revision });
         }
 
         [TearDown]
@@ -75,20 +127,112 @@ namespace Neuralife.VirtualHand.Rehabilitation
         float[] MeasureTargetDeg(HandSide side, int firstChannel,
             float command)
         {
-            var targets = new float[3];
+            // r2: the right driver is router-claimed — the curl MUST
+            // ride the authorized frame (JointLab writes are silenced
+            // by the exclusive control-writer claim on that side)
+            var controls = new float[20];
+            controls[3] = 0.5f; controls[7] = 0.5f;
+            controls[11] = 0.5f; controls[15] = 0.5f;
+            controls[19] = 0.5f;
             for (int i = 0; i < 3; i++)
-                Assert.IsTrue(_lab.SetFlexionControl(side,
-                    firstChannel + i, command), "curl command refused");
+                controls[HandJointLab.FlexionControlIndices[
+                    firstChannel + i]] = command;
+            _revision++;
+            _stamp += 0.05;
+            var frame = new AuthorizedHandInputFrame(
+                SeatedHandSide.Right, AuthorizedHandInputSource.Manual,
+                "test-operator", 1, _revision, _stamp, controls);
+            Assert.IsTrue(_inputHost.TrySubmitAuthorizedInput(
+                _grant, frame, out var dec),
+                "curl frame: " + dec.Refusal + " " + dec.Detail);
+            RouteToConvergence(200, frame.Controls20);
+            var targets = new float[3];
             for (int i = 0; i < 3; i++)
             {
                 var reading = _lab.ReadDrivenJoint(side, firstChannel + i);
                 Assert.IsTrue(reading.Valid, "bone readback missing");
                 targets[i] = reading.DeltaDeg;
             }
+            Debug.Log("[r2-measure] cmd=" + command.ToString("0.000") +
+                      " deltas=[" + targets[0].ToString("0.000") + "," +
+                      targets[1].ToString("0.000") + "," +
+                      targets[2].ToString("0.000") + "]");
             for (int i = 0; i < 3; i++)
-                Assert.IsTrue(_lab.SetFlexionControl(side,
-                    firstChannel + i, 0f), "uncurl command refused");
+                controls[HandJointLab.FlexionControlIndices[
+                    firstChannel + i]] = 0f;
+            _revision++;
+            _stamp += 0.05;
+            var frame2Controls = (float[])controls.Clone();
+            var frame2 = new AuthorizedHandInputFrame(
+                SeatedHandSide.Right, AuthorizedHandInputSource.Manual,
+                "test-operator", 1, _revision, _stamp, controls);
+            Assert.IsTrue(_inputHost.TrySubmitAuthorizedInput(
+                _grant, frame2, out _), "uncurl frame refused");
+            RouteToConvergence(200, frame2Controls);
             return targets;
+        }
+
+        /// <summary>r2: route ENOUGH composer ticks for the slewed
+        /// composition to converge on the submitted target (the composer
+        /// applies a per-second slew, so one 0.016 s tick barely moves).
+        /// Each call uses a fresh revision+stamp (duplicate-revision and
+        /// monotone-clock gates).</summary>
+        void RouteToConvergence(int ticks, float[] targetControls)
+        {
+            for (int i = 0; i < ticks; i++)
+            {
+                _revision++;
+                _stamp += 0.016;
+                var frame = new AuthorizedHandInputFrame(
+                    SeatedHandSide.Right,
+                    AuthorizedHandInputSource.Manual,
+                    "test-operator", 1, _revision, _stamp, targetControls);
+                Assert.IsTrue(_inputHost.TrySubmitAuthorizedInput(
+                    _grant, frame, out var dec),
+                    "convergence submit: " + dec.Refusal + " " +
+                    dec.Detail);
+                typeof(HandInputRouter)
+                    .GetMethod("RouteInputForTesting",
+                        System.Reflection.BindingFlags.NonPublic |
+                        System.Reflection.BindingFlags.Instance)
+                    .Invoke(_inputRouter, new object[] { 0.016f,
+                        1000000000L + _revision + 100000 });
+            }
+        }
+
+        /// <summary>r2: the servo write for the ROUTER-CLAIMED right
+        /// hand rides the authorized frame (the JointLab write is
+        /// silenced by the claim on that side).</summary>
+        float[] ServoRight(int channel, float value, float[] flexions = null)
+        {
+            // r2: EXPLICIT controls (all flexions 0 except the given
+            // values, spreads at the 0.5 neutral) — GetControl reads the
+            // JointLab ledger, which is a PARALLEL book under the
+            // router claim and never reflects the routed pose
+            var controls = new float[20];
+            controls[3] = 0.5f; controls[7] = 0.5f;
+            controls[11] = 0.5f; controls[15] = 0.5f;
+            controls[19] = 0.5f;
+            if (flexions != null)
+                for (int i = 0; i < 3; i++)
+                    controls[HandJointLab.FlexionControlIndices[
+                        channel + i]] = Mathf.Clamp01(flexions[i]);
+            controls[HandJointLab.FlexionControlIndices[channel]] = value;
+            _revision++;
+            _stamp += 0.05;
+            var frame = new AuthorizedHandInputFrame(
+                SeatedHandSide.Right, AuthorizedHandInputSource.Manual,
+                "test-operator", 1, _revision, _stamp, controls);
+            Assert.IsTrue(_inputHost.TrySubmitAuthorizedInput(
+                _grant, frame, out var dec),
+                "servo frame: " + dec.Refusal + " " + dec.Detail);
+            typeof(HandInputRouter)
+                .GetMethod("RouteInputForTesting",
+                    System.Reflection.BindingFlags.NonPublic |
+                    System.Reflection.BindingFlags.Instance)
+                .Invoke(_inputRouter, new object[] { 0.016f,
+                    1000000000L + _revision });
+            return controls;
         }
 
         [UnityTest]
@@ -104,25 +248,35 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 "configure refuses: " + _graded.LastRefusal);
 
             // command echo alone is NOT a sample: no observation, no dwell
-            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 3, 0.5f));
-            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 4, 0.5f));
-            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 5, 0.5f));
+            ServoRight(3, 0.5f, new[] { 0.5f, 0.5f, 0.5f });
             var report = _graded.Evaluate();
             Assert.IsNotNull(report);
             Assert.AreEqual(0f, report.ValidDwellSeconds, 1e-6,
                 "command echo produced zero dwell");
             Assert.IsFalse(report.Achieved);
 
-            // observe the REAL bones across several frames
-            double t = 100.0;
+            // observe the REAL bones across several frames; the lane
+            // frames keep carrying the held flexion pose AND CONVERGE
+            // (the composer slew needs many ticks - one barely moves,
+            // and a neutral refresh frame would route the hand open)
             for (int i = 0; i < 12; i++)
             {
-                Assert.IsTrue(_graded.ObserveActual(t, "manual-test"),
+                RouteToConvergence(200, ServoRight(3, 0.5f,
+                    new[] { 0.5f, 0.5f, 0.5f }));
+                Assert.IsTrue(_graded.ObserveActual(),
                     "observe refuses: " + _graded.LastRefusal);
-                t += 0.01;
-                yield return null;
+                yield return new WaitForSecondsRealtime(0.03f);
             }
             report = _graded.Evaluate();
+            Debug.Log("[r2-ka] actual=[" +
+                      string.Join(",", System.Array.ConvertAll(
+                          report.ActualDeg, v => v.ToString("0.00"))) +
+                      "] target=[" +
+                      string.Join(",", System.Array.ConvertAll(
+                          report.TargetDeg, v => v.ToString("0.00"))) +
+                      "] err=[" +
+                      string.Join(",", System.Array.ConvertAll(
+                          report.ErrorDeg, v => v.ToString("0.00"))) + "]");
             // KNOWN-ANSWER per-joint error: the real bones are at the
             // target (they were measured FROM this pose), so every joint
             // error is inside the band
@@ -152,16 +306,12 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 "index", target, 8f, 0.02f));
 
             // aggregate-only bend: every command through the MCP channel
-            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 3,
-                Mathf.Clamp01(total / 90f)));
-            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 4, 0f));
-            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 5, 0f));
-            double t = 200.0;
             for (int i = 0; i < 8; i++)
             {
-                Assert.IsTrue(_graded.ObserveActual(t, "manual-test"));
-                t += 0.01;
-                yield return null;
+                RouteToConvergence(200, ServoRight(3,
+                    Mathf.Clamp01(total / 90f), new[] { 0f, 0f, 0f }));
+                Assert.IsTrue(_graded.ObserveActual());
+                yield return new WaitForSecondsRealtime(0.03f);
             }
             var report = _graded.Evaluate();
             Assert.IsFalse(report.Achieved,
@@ -185,7 +335,8 @@ namespace Neuralife.VirtualHand.Rehabilitation
             double t = 300.0;
             for (int i = 0; i < 8; i++)
             {
-                Assert.IsTrue(_graded.ObserveActual(t, "manual-test"));
+                RefreshLane();
+                Assert.IsTrue(_graded.ObserveActual());
                 t += 0.01;
                 yield return null;
             }
@@ -202,40 +353,34 @@ namespace Neuralife.VirtualHand.Rehabilitation
             var target = MeasureTargetDeg(HandSide.Right, 3, 0.5f);
             Assert.IsTrue(_graded.ConfigureJointTargets(HandSide.Right,
                 "index", target, 8f, 0.03f));
-            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 3, 0.5f));
-            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 4, 0.5f));
-            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 5, 0.5f));
-
-            double t = 400.0;
             for (int i = 0; i < 5; i++)
             {
-                Assert.IsTrue(_graded.ObserveActual(t, "manual-test"));
-                t += 0.01;
+                RouteToConvergence(200, ServoRight(3, 0.5f,
+                    new[] { 0.5f, 0.5f, 0.5f }));
+                Assert.IsTrue(_graded.ObserveActual());
+                // the local monotonic clock needs REAL elapsed time for
+                // the dwell to accumulate
+                yield return new WaitForSecondsRealtime(0.03f);
             }
             float first = _graded.Evaluate().ValidDwellSeconds;
             Assert.Greater(first, 0f, "dwell accumulated");
 
-            // dropout: release the finger to neutral
-            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 3, 0f));
-            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 4, 0f));
-            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 5, 0f));
-            yield return null;
-            Assert.IsTrue(_graded.ObserveActual(t, "manual-test"));
+            // dropout: release the finger to neutral (converged, so the
+            // out-of-band sample is the REAL open pose, not slew residue)
+            RouteToConvergence(200, ServoRight(3, 0f,
+                new[] { 0f, 0f, 0f }));
+            Assert.IsTrue(_graded.ObserveActual());
             Assert.AreEqual(0f, _graded.Evaluate().ValidDwellSeconds, 1e-6,
                 "the dwell restarted after the dropout");
 
             // re-hold accumulates fresh
-            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 3, 0.5f));
-            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 4, 0.5f));
-            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 5, 0.5f));
-            yield return null;
-            t += 0.01;
             for (int i = 0; i < 5; i++)
             {
-                Assert.IsTrue(_graded.ObserveActual(t, "manual-test"),
+                RouteToConvergence(200, ServoRight(3, 0.5f,
+                    new[] { 0.5f, 0.5f, 0.5f }));
+                Assert.IsTrue(_graded.ObserveActual(),
                     "re-hold observe refuses: " + _graded.LastRefusal);
-                t += 0.01;
-                yield return null;
+                yield return new WaitForSecondsRealtime(0.03f);
             }
             Assert.Greater(_graded.Evaluate().ValidDwellSeconds, 0f,
                 "fresh contiguous dwell after re-hold");
@@ -266,20 +411,33 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 "index", new[] { 10f, 10f, 10f }, 8f, float.NaN));
             StringAssert.Contains("invalid-dwell", _graded.LastRefusal);
 
-            Assert.IsFalse(_graded.ObserveActual(1.0, "manual-test"));
+            Assert.IsFalse(_graded.ObserveActual());
             StringAssert.Contains("not-configured", _graded.LastRefusal);
             Assert.IsNull(_graded.Evaluate(),
                 "evaluation without configuration is a typed null");
         }
 
         [Test]
-        public void NonMonotonicTimestamp_Refused()
+        public void SpoofedClockAndSource_CannotScore()
         {
+            // r2 (review v4): the caller cannot forge the clock or the
+            // source - the parameterless entry reads the router snapshot
+            // and the local monotonic clock. Without a submitted lane
+            // the observation is refused (no authorized provenance).
             Assert.IsTrue(_graded.ConfigureJointTargets(HandSide.Right,
                 "index", new[] { 45f, 45f, 45f }, 8f, 1f));
-            Assert.IsTrue(_graded.ObserveActual(100.0, "manual-test"));
-            Assert.IsFalse(_graded.ObserveActual(99.0, "manual-test"));
+
+            // a spoofed CLOCK through the caller-supplied entry (tests
+            // only) is a typed refusal - NaN is never a monotone sample
+            Assert.IsFalse(_graded.ObserveActual(double.NaN,
+                "manual-test"));
             StringAssert.Contains("non-monotonic-timestamp",
+                _graded.LastRefusal);
+
+            // a spoofed SOURCE cannot score either: with no authorized
+            // lane snapshot the production entry fails closed
+            Assert.IsFalse(_graded.ObserveActual());
+            StringAssert.Contains("provenance-no-authorized-lane",
                 _graded.LastRefusal);
         }
 
@@ -301,16 +459,17 @@ namespace Neuralife.VirtualHand.Rehabilitation
             var target = MeasureTargetDeg(HandSide.Right, 3, 0.5f);
             Assert.IsTrue(_graded.ConfigureJointTargets(HandSide.Right,
                 "index", target, 8f, 0.01f));
-            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 3, 0.5f));
-            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 4, 0.5f));
-            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 5, 0.5f));
-            double t = 500.0;
+            // r2: hold a CONVERGED pose so the exported trace sample
+            // shows the REAL held bones (single servo ticks only take
+            // the first slew step and neutral refreshes press open)
+            var hold = ServoRight(3, 0.5f, new[] { 0.5f, 0.5f, 0.5f });
+            RouteToConvergence(200, hold);
             for (int i = 0; i < 4; i++)
             {
-                Assert.IsTrue(_graded.ObserveActual(t, "manual-test"),
+                RouteToConvergence(20, hold);
+                Assert.IsTrue(_graded.ObserveActual(),
                     "observe refuses: " + _graded.LastRefusal);
-                t += 0.01;
-                yield return null;
+                yield return new WaitForSecondsRealtime(0.03f);
             }
 
             // machine-readable trace: actual vs manual input, per-joint

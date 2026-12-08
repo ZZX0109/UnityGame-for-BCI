@@ -193,6 +193,84 @@ namespace Neuralife.VirtualHand.Rehabilitation
         /// observation is structurally invalid; measurement refusals
         /// (missing bone, non-monotone time, source switch) are typed on
         /// LastRefusal and reset the dwell.</summary>
+        [Tooltip("r2 (review v4): the production HandInputRouter whose " +
+                 "read-only authorized per-side snapshot IS the sample " +
+                 "provenance; the host's router is resolved when null.")]
+        public HandInputRouter inputRouter;
+
+        /// <summary>r2 (review v4): local trusted monotonic observation
+        /// clock (Stopwatch-based, unaffected by caller-supplied times).</summary>
+        static double Now()
+        {
+            return (double)System.Diagnostics.Stopwatch.GetTimestamp() /
+                   System.Diagnostics.Stopwatch.Frequency;
+        }
+
+        /// <summary>Maximum gap between two observations before the
+        /// dwell restarts (a stale sample stream is not a hold).</summary>
+        public const float MaxSampleGapS = 0.5f;
+
+        /// <summary>r2 (review v4): THE observation entry. The caller
+        /// supplies no time and no source: the local monotonic clock
+        /// stamps the sample and the provenance comes from the
+        /// read-only authorized per-side snapshot of the production
+        /// router (fresh epoch, MANUAL source), fail-closed.</summary>
+        public bool ObserveActual()
+        {
+            if (!Configured)
+            {
+                LastRefusal = "not-configured";
+                return false;
+            }
+            if (inputRouter == null)
+            {
+                var host = FindObjectOfType<VirtualHandHost>();
+                if (host == null || host.inputRouter == null)
+                {
+                    LastRefusal = "provenance-router-missing";
+                    return false;
+                }
+                inputRouter = host.inputRouter;
+            }
+            var seatedSide = _side == HandSide.Left
+                ? SeatedHandSide.Left : SeatedHandSide.Right;
+            if (!inputRouter.TryGetAuthorizedInputSnapshot(seatedSide,
+                    out var snap) || !snap.Active ||
+                snap.Epoch <= 0 || snap.Revision <= 0)
+            {
+                LastRefusal = "provenance-no-authorized-lane";
+                RestartDwell();
+                return false;
+            }
+            if (snap.Source != AuthorizedHandInputSource.Manual)
+            {
+                // REPLAY/MIRROR/PREDICTED/ASSISTANCE/DEVICE cannot score
+                LastRefusal = "provenance-unauthorized-source " + snap.Source;
+                RestartDwell();
+                return false;
+            }
+            if (_lastSource != string.Empty &&
+                snap.SourceId != _lastSource)
+            {
+                // a provenance switch restarts the contiguous dwell
+                LastRefusal = "source-switch";
+                RestartDwell();
+            }
+            return ObserveActual(Now(), snap.SourceId);
+        }
+
+        private void RestartDwell()
+        {
+            if (LastReport != null) LastReport.ValidDwellSeconds = 0f;
+            _errorSquareSum = 0;
+            _errorSamples = 0;
+        }
+
+#if UNITY_INCLUDE_TESTS
+        /// <summary>Legacy entry (r1): a caller-supplied clock/source.
+        /// Compile-gated behind UNITY_INCLUDE_TESTS (r2, review v4) so
+        /// no production caller can forge the clock or the source
+        /// label; production MUST use the parameterless ObserveActual.</summary>
         public bool ObserveActual(double timestampSeconds, string source)
         {
             if (!Configured)
@@ -205,6 +283,15 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 (_lastSampleTime > 0 && timestampSeconds < _lastSampleTime))
             {
                 LastRefusal = "non-monotonic-timestamp";
+                return false;
+            }
+            if (_lastSampleTime > 0 &&
+                timestampSeconds - _lastSampleTime > MaxSampleGapS)
+            {
+                // a stale sample stream is not a contiguous hold
+                LastRefusal = "stale-sample-gap";
+                RestartDwell();
+                _lastSampleTime = timestampSeconds;
                 return false;
             }
             if (string.IsNullOrEmpty(source))
@@ -311,6 +398,7 @@ namespace Neuralife.VirtualHand.Rehabilitation
             };
             return true;
         }
+#endif
 
         /// <summary>(Spec: Evaluate.) Read-only score: the graded goal is
         /// achieved only when EVERY joint sits inside its tolerance band
