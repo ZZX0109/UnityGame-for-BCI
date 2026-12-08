@@ -442,6 +442,14 @@ namespace Neuralife.VirtualHand.PlayTests
             Assert.That(trace.metricDefinitions.Any(definition =>
                 definition.Contains("boneWristLocalOriginLinearAccelerationRmsUnityUnitsPerSecond2") &&
                 definition.Contains("wrist-relative linear acceleration") && definition.Contains("actual Elena Transform")), Is.True);
+            Assert.That(trace.metricDefinitions.Any(definition =>
+                definition.Contains("boneLocalAngularVelocityRmsDegreesPerSecond") &&
+                definition.Contains("degrees/s") && definition.Contains("parent-local") &&
+                definition.Contains("actual Elena Transform")), Is.True);
+            Assert.That(trace.metricDefinitions.Any(definition =>
+                definition.Contains("boneLocalAngularAccelerationRmsDegreesPerSecondSquared") &&
+                definition.Contains("degrees/s^2") && definition.Contains("parent-local") &&
+                definition.Contains("actual Elena Transform")), Is.True);
             Assert.That(trace.frames, Has.Length.GreaterThanOrEqualTo(3));
 
             var leftMetadata = trace.sides[0];
@@ -502,6 +510,19 @@ namespace Neuralife.VirtualHand.PlayTests
                 !float.IsNaN(frame.left.boneWristLocalOriginLinearAccelerationRmsUnityUnitsPerSecond2) &&
                 !float.IsInfinity(frame.left.boneWristLocalOriginLinearAccelerationRmsUnityUnitsPerSecond2)), Is.True,
                 "the trace must measure bone-origin acceleration from three actual samples");
+            Assert.That(trace.frames.Any(frame => frame.left != null &&
+                frame.left.boneLocalAngularVelocityValid &&
+                frame.left.boneLocalAngularVelocityDenominator > 0 &&
+                !float.IsNaN(frame.left.boneLocalAngularVelocityRmsDegreesPerSecond) &&
+                !float.IsInfinity(frame.left.boneLocalAngularVelocityRmsDegreesPerSecond) &&
+                frame.left.boneLocalAngularVelocityRmsDegreesPerSecond > 0f), Is.True,
+                "the selected control must produce actual parent-relative Elena angular motion");
+            Assert.That(trace.frames.Any(frame => frame.left != null &&
+                frame.left.boneLocalAngularAccelerationValid &&
+                frame.left.boneLocalAngularAccelerationDenominator > 0 &&
+                !float.IsNaN(frame.left.boneLocalAngularAccelerationRmsDegreesPerSecondSquared) &&
+                !float.IsInfinity(frame.left.boneLocalAngularAccelerationRmsDegreesPerSecondSquared)), Is.True,
+                "the trace must derive angular acceleration from three actual quaternion samples");
             Assert.That(sample.right.boneWristLocalPositionValid, Has.Length.EqualTo(rightMetadata.boneCount));
             Assert.That(sample.right.boneWristLocalPositionsUnityUnits,
                 Has.Length.EqualTo(rightMetadata.boneCount * 3));

@@ -170,6 +170,12 @@ namespace Neuralife.VirtualHand.Diagnostics
             public float[] boneLocalRotationsXyzw;
             public float[] boneLocalPositionsUnityUnits;
             public float[] boneWorldPositionsUnityUnits;
+            public bool boneLocalAngularVelocityValid;
+            public int boneLocalAngularVelocityDenominator;
+            public float boneLocalAngularVelocityRmsDegreesPerSecond;
+            public bool boneLocalAngularAccelerationValid;
+            public int boneLocalAngularAccelerationDenominator;
+            public float boneLocalAngularAccelerationRmsDegreesPerSecondSquared;
             public bool boneWristLocalPositionsAvailable;
             public bool[] boneWristLocalPositionValid;
             public float[] boneWristLocalPositionsUnityUnits;
@@ -606,6 +612,12 @@ namespace Neuralife.VirtualHand.Diagnostics
                 boneWristLocalPositionsAvailable = false,
                 boneWristLocalPositionValid = Array.Empty<bool>(),
                 boneWristLocalPositionsUnityUnits = Array.Empty<float>(),
+                boneLocalAngularVelocityValid = false,
+                boneLocalAngularVelocityDenominator = 0,
+                boneLocalAngularVelocityRmsDegreesPerSecond = 0f,
+                boneLocalAngularAccelerationValid = false,
+                boneLocalAngularAccelerationDenominator = 0,
+                boneLocalAngularAccelerationRmsDegreesPerSecondSquared = 0f,
                 nonTargetBonePositionDisplacementValid = false,
                 nonTargetBonePositionDisplacementDenominator = 0,
                 nonTargetBonePositionDisplacementRmsUnityUnits = 0f,
@@ -755,6 +767,7 @@ namespace Neuralife.VirtualHand.Diagnostics
             if (rig != null && rig.Bones != null)
                 CaptureBoneMotion(sample, sideIndex, rig);
             CaptureBoneOriginKinematics(sample, sideIndex, deltaS);
+            CaptureBoneLocalAngularKinematics(sample, sideIndex, deltaS);
 
             if (sideIndex != _motionTraceTargetSideIndex &&
                 _motionTraceBaselineControls[sideIndex] != null)
@@ -855,6 +868,46 @@ namespace Neuralife.VirtualHand.Diagnostics
                     previousDeltaS, deltaS,
                     out sample.boneWristLocalOriginLinearAccelerationRmsUnityUnitsPerSecond2,
                     out sample.boneWristLocalOriginLinearAccelerationDenominator);
+        }
+
+        void CaptureBoneLocalAngularKinematics(MotionTraceSideFrame sample, int sideIndex,
+            double deltaS)
+        {
+            if (sample == null || sample.boneLocalRotationsXyzw == null ||
+                _motionTraceFrames.Count == 0)
+                return;
+
+            MotionTraceFrame previousFrame = _motionTraceFrames[_motionTraceFrames.Count - 1];
+            MotionTraceSideFrame previous = sideIndex == 0
+                ? previousFrame?.left : previousFrame?.right;
+            if (previous == null)
+                return;
+
+            sample.boneLocalAngularVelocityValid = TryComputeBoneLocalAngularVelocity(
+                previous.boneLocalRotationsXyzw, sample.boneLocalRotationsXyzw,
+                deltaS, out sample.boneLocalAngularVelocityRmsDegreesPerSecond,
+                out sample.boneLocalAngularVelocityDenominator);
+
+            if (_motionTraceFrames.Count < 2)
+                return;
+
+            MotionTraceFrame previousPreviousFrame =
+                _motionTraceFrames[_motionTraceFrames.Count - 2];
+            MotionTraceSideFrame previousPrevious = sideIndex == 0
+                ? previousPreviousFrame?.left : previousPreviousFrame?.right;
+            if (previousPrevious == null)
+                return;
+
+            double previousDeltaS = previousFrame.observedRealtimeS -
+                previousPreviousFrame.observedRealtimeS;
+            sample.boneLocalAngularAccelerationValid =
+                TryComputeBoneLocalAngularAcceleration(
+                    previousPrevious.boneLocalRotationsXyzw,
+                    previous.boneLocalRotationsXyzw,
+                    sample.boneLocalRotationsXyzw,
+                    previousDeltaS, deltaS,
+                    out sample.boneLocalAngularAccelerationRmsDegreesPerSecondSquared,
+                    out sample.boneLocalAngularAccelerationDenominator);
         }
 
         void CaptureTrackedJointFrame(MotionTraceSideFrame sample, SeatedHandSide side,
@@ -1640,6 +1693,8 @@ namespace Neuralife.VirtualHand.Diagnostics
                     "nonTargetBonePositionDisplacementRmsUnityUnits: per-bone-origin Euclidean displacement RMS from the trace-start baseline after expressing each actual bone position in that side's current FirstPersonWrist.transform-local frame; unit = Unity units (no metres conversion inferred); denominator = finite baseline/current position pairs for non-target bones, maximum = that side's boneCount; target-side selected-control bindings are excluded and opposite-side paths are non-target for a unilateral trial; baseline and per-frame positions plus validity masks are exported for recomputation; measurement layer = actual Elena Transform readback.",
                     "boneWristLocalOriginLinearVelocityRmsUnityUnitsPerSecond: RMS magnitude of (current - previous) actual bone-origin position / observedRealtimeS interval after expressing both positions in FirstPersonWrist.transform-local coordinates; unit = Unity units/s; denominator = finite, valid matching-bone position pairs per side and frame, maximum = boneCount; measured from actual Elena Transform readback. This is wrist-relative linear motion of bone origins, not angular joint velocity.",
                     "boneWristLocalOriginLinearAccelerationRmsUnityUnitsPerSecond2: RMS magnitude of 2*(current interval bone-origin velocity - previous interval velocity)/(previous frame interval + current frame interval); unit = Unity units/s^2; denominator = finite, valid matching-bone position triplets per side and frame, maximum = boneCount; intervals use observedRealtimeS midpoint spacing and wrist-local actual Elena Transform positions. This is wrist-relative linear acceleration, not angular joint acceleration.",
+                    "boneLocalAngularVelocityRmsDegreesPerSecond: RMS magnitude of the shortest-arc relative quaternion rotation vector q_current * inverse(q_previous) divided by observedRealtimeS interval; unit = degrees/s; denominator = finite, non-zero matching-bone quaternion pairs per side and frame, maximum = boneCount; each Transform.localRotation is relative to its parent and the delta vector is expressed in that parent-local basis; source = actual Elena Transform readback.",
+                    "boneLocalAngularAccelerationRmsDegreesPerSecondSquared: RMS magnitude of the difference between successive parent-local angular-velocity vectors divided by the interval between their sample midpoints; unit = degrees/s^2; denominator = finite, non-zero matching-bone quaternion triplets per side and frame, maximum = boneCount; observedRealtimeS handles nonuniform intervals; source = actual Elena Transform.localRotation readback.",
                     "oppositeHandControlDeviationRmsNormalized: RMS opposite-hand applied controls from trace-start baseline; denominator = finite channels, maximum 20; bilateral output.",
                     "oppositeHandBoneCrossTalkRotationRmsDeg: RMS Quaternion.Angle from trace-start baseline for the opposite-side paths listed in bilateralCrossTalkBonePaths (mapped to the selected control; all bones for whole-hand trials); unit = degrees in each bone's local rotation frame; denominator = finite mapped bones; actual rig Transform readback. Valid only while the target side has a newer routed MANUAL/REPLAY revision in its original epoch and the opposite side remains at its exact routed source/epoch/revision baseline.",
                     "replayTimingSamples.submissionLatenessS: max(0, submitObservedRealtimeS - scheduledRealtimeS); unit = seconds on Time.realtimeSinceStartupAsDouble; denominator = attempted replay frames; source = replay scheduler and Host submission boundary.",
@@ -1981,6 +2036,215 @@ namespace Neuralife.VirtualHand.Diagnostics
             rmsUnityUnitsPerSecondSquared =
                 (float)Math.Sqrt(squaredAccelerationTotal / denominator);
             return TraceIsFinite(rmsUnityUnitsPerSecondSquared);
+        }
+
+        public static bool TryComputeBoneLocalAngularVelocity(
+            float[] previousRotationsXyzw,
+            float[] currentRotationsXyzw,
+            double deltaSeconds,
+            out float rmsDegreesPerSecond,
+            out int denominator)
+        {
+            rmsDegreesPerSecond = 0f;
+            denominator = 0;
+            int valueCount = previousRotationsXyzw != null
+                ? previousRotationsXyzw.Length : -1;
+            if (valueCount <= 0 || valueCount % 4 != 0 ||
+                currentRotationsXyzw == null || currentRotationsXyzw.Length != valueCount ||
+                double.IsNaN(deltaSeconds) || double.IsInfinity(deltaSeconds) ||
+                deltaSeconds <= 0d)
+                return false;
+
+            int boneCount = valueCount / 4;
+            double squaredVelocityTotal = 0d;
+            for (int bone = 0; bone < boneCount; bone++)
+            {
+                int offset = bone * 4;
+                if (!TryComputeBoneLocalAngularVelocityVector(
+                        previousRotationsXyzw, currentRotationsXyzw, offset,
+                        deltaSeconds, out double velocityX, out double velocityY,
+                        out double velocityZ))
+                    continue;
+
+                double squaredVelocity = velocityX * velocityX +
+                    velocityY * velocityY + velocityZ * velocityZ;
+                if (double.IsNaN(squaredVelocity) || double.IsInfinity(squaredVelocity))
+                    continue;
+                squaredVelocityTotal += squaredVelocity;
+                if (double.IsNaN(squaredVelocityTotal) ||
+                    double.IsInfinity(squaredVelocityTotal))
+                    return false;
+                denominator++;
+            }
+
+            if (denominator == 0)
+                return false;
+            rmsDegreesPerSecond = (float)Math.Sqrt(squaredVelocityTotal / denominator);
+            return TraceIsFinite(rmsDegreesPerSecond);
+        }
+
+        public static bool TryComputeBoneLocalAngularAcceleration(
+            float[] previousPreviousRotationsXyzw,
+            float[] previousRotationsXyzw,
+            float[] currentRotationsXyzw,
+            double previousDeltaSeconds,
+            double currentDeltaSeconds,
+            out float rmsDegreesPerSecondSquared,
+            out int denominator)
+        {
+            rmsDegreesPerSecondSquared = 0f;
+            denominator = 0;
+            int valueCount = previousPreviousRotationsXyzw != null
+                ? previousPreviousRotationsXyzw.Length : -1;
+            if (valueCount <= 0 || valueCount % 4 != 0 ||
+                previousRotationsXyzw == null || previousRotationsXyzw.Length != valueCount ||
+                currentRotationsXyzw == null || currentRotationsXyzw.Length != valueCount ||
+                double.IsNaN(previousDeltaSeconds) || double.IsInfinity(previousDeltaSeconds) ||
+                previousDeltaSeconds <= 0d || double.IsNaN(currentDeltaSeconds) ||
+                double.IsInfinity(currentDeltaSeconds) || currentDeltaSeconds <= 0d)
+                return false;
+
+            double intervalBetweenVelocityMidpoints =
+                previousDeltaSeconds + currentDeltaSeconds;
+            if (double.IsNaN(intervalBetweenVelocityMidpoints) ||
+                double.IsInfinity(intervalBetweenVelocityMidpoints) ||
+                intervalBetweenVelocityMidpoints <= 0d)
+                return false;
+
+            int boneCount = valueCount / 4;
+            double scale = 2d / intervalBetweenVelocityMidpoints;
+            double squaredAccelerationTotal = 0d;
+            for (int bone = 0; bone < boneCount; bone++)
+            {
+                int offset = bone * 4;
+                if (!TryComputeBoneLocalAngularVelocityVector(
+                        previousPreviousRotationsXyzw, previousRotationsXyzw, offset,
+                        previousDeltaSeconds, out double previousVelocityX,
+                        out double previousVelocityY, out double previousVelocityZ) ||
+                    !TryComputeBoneLocalAngularVelocityVector(
+                        previousRotationsXyzw, currentRotationsXyzw, offset,
+                        currentDeltaSeconds, out double currentVelocityX,
+                        out double currentVelocityY, out double currentVelocityZ))
+                    continue;
+
+                double accelerationX = (currentVelocityX - previousVelocityX) * scale;
+                double accelerationY = (currentVelocityY - previousVelocityY) * scale;
+                double accelerationZ = (currentVelocityZ - previousVelocityZ) * scale;
+                double squaredAcceleration = accelerationX * accelerationX +
+                    accelerationY * accelerationY + accelerationZ * accelerationZ;
+                if (double.IsNaN(squaredAcceleration) ||
+                    double.IsInfinity(squaredAcceleration))
+                    continue;
+                squaredAccelerationTotal += squaredAcceleration;
+                if (double.IsNaN(squaredAccelerationTotal) ||
+                    double.IsInfinity(squaredAccelerationTotal))
+                    return false;
+                denominator++;
+            }
+
+            if (denominator == 0)
+                return false;
+            rmsDegreesPerSecondSquared =
+                (float)Math.Sqrt(squaredAccelerationTotal / denominator);
+            return TraceIsFinite(rmsDegreesPerSecondSquared);
+        }
+
+        static bool TryComputeBoneLocalAngularVelocityVector(
+            float[] previousRotationsXyzw,
+            float[] currentRotationsXyzw,
+            int offset,
+            double deltaSeconds,
+            out double velocityX,
+            out double velocityY,
+            out double velocityZ)
+        {
+            velocityX = velocityY = velocityZ = 0d;
+            if (previousRotationsXyzw == null || currentRotationsXyzw == null ||
+                offset < 0 || offset + 3 >= previousRotationsXyzw.Length ||
+                offset + 3 >= currentRotationsXyzw.Length ||
+                double.IsNaN(deltaSeconds) || double.IsInfinity(deltaSeconds) ||
+                deltaSeconds <= 0d ||
+                !TryReadTraceQuaternion(previousRotationsXyzw, offset,
+                    out double previousX, out double previousY,
+                    out double previousZ, out double previousW) ||
+                !TryReadTraceQuaternion(currentRotationsXyzw, offset,
+                    out double currentX, out double currentY,
+                    out double currentZ, out double currentW))
+                return false;
+
+            double deltaX = -currentW * previousX + currentX * previousW -
+                currentY * previousZ + currentZ * previousY;
+            double deltaY = -currentW * previousY + currentX * previousZ +
+                currentY * previousW - currentZ * previousX;
+            double deltaZ = -currentW * previousZ - currentX * previousY +
+                currentY * previousX + currentZ * previousW;
+            double deltaW = currentW * previousW + currentX * previousX +
+                currentY * previousY + currentZ * previousZ;
+            double deltaNormSquared = deltaX * deltaX + deltaY * deltaY +
+                deltaZ * deltaZ + deltaW * deltaW;
+            if (double.IsNaN(deltaNormSquared) || double.IsInfinity(deltaNormSquared) ||
+                deltaNormSquared <= 1e-24d)
+                return false;
+            double inverseDeltaNorm = 1d / Math.Sqrt(deltaNormSquared);
+            deltaX *= inverseDeltaNorm;
+            deltaY *= inverseDeltaNorm;
+            deltaZ *= inverseDeltaNorm;
+            deltaW *= inverseDeltaNorm;
+            if (deltaW < 0d)
+            {
+                deltaX = -deltaX;
+                deltaY = -deltaY;
+                deltaZ = -deltaZ;
+                deltaW = -deltaW;
+            }
+
+            double axisMagnitudeSquared = deltaX * deltaX +
+                deltaY * deltaY + deltaZ * deltaZ;
+            if (double.IsNaN(axisMagnitudeSquared) ||
+                double.IsInfinity(axisMagnitudeSquared))
+                return false;
+            if (axisMagnitudeSquared <= 1e-24d)
+                return true;
+
+            double axisMagnitude = Math.Sqrt(axisMagnitudeSquared);
+            double inverseAxisMagnitude = 1d / axisMagnitude;
+            double shortestArcW = Math.Min(1d, Math.Max(0d, deltaW));
+            double angleRadians = 2d * Math.Atan2(axisMagnitude, shortestArcW);
+            double degreesPerSecond = angleRadians * (180d / Math.PI) / deltaSeconds;
+            velocityX = deltaX * inverseAxisMagnitude * degreesPerSecond;
+            velocityY = deltaY * inverseAxisMagnitude * degreesPerSecond;
+            velocityZ = deltaZ * inverseAxisMagnitude * degreesPerSecond;
+            return !double.IsNaN(velocityX) && !double.IsInfinity(velocityX) &&
+                !double.IsNaN(velocityY) && !double.IsInfinity(velocityY) &&
+                !double.IsNaN(velocityZ) && !double.IsInfinity(velocityZ);
+        }
+
+        static bool TryReadTraceQuaternion(float[] rotationsXyzw, int offset,
+            out double x, out double y, out double z, out double w)
+        {
+            x = y = z = w = 0d;
+            if (rotationsXyzw == null || offset < 0 || offset + 3 >= rotationsXyzw.Length)
+                return false;
+
+            float qx = rotationsXyzw[offset];
+            float qy = rotationsXyzw[offset + 1];
+            float qz = rotationsXyzw[offset + 2];
+            float qw = rotationsXyzw[offset + 3];
+            if (!TraceIsFinite(qx) || !TraceIsFinite(qy) ||
+                !TraceIsFinite(qz) || !TraceIsFinite(qw))
+                return false;
+
+            double normSquared = (double)qx * qx + (double)qy * qy +
+                (double)qz * qz + (double)qw * qw;
+            if (double.IsNaN(normSquared) || double.IsInfinity(normSquared) ||
+                normSquared <= 1e-12d)
+                return false;
+            double inverseNorm = 1d / Math.Sqrt(normSquared);
+            x = qx * inverseNorm;
+            y = qy * inverseNorm;
+            z = qz * inverseNorm;
+            w = qw * inverseNorm;
+            return true;
         }
 
         public static bool TryComputeControlRate(float[] previous, float[] current,

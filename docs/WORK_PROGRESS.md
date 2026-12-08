@@ -2,6 +2,15 @@
 
 所有时间使用 Asia/Shanghai（UTC+08:00）。本文件按检查轮次追加，保留历史，不将作者报告自动记为验收通过。
 
+## 2026-12-08｜A6 父骨局部关节角速度与角加速度
+
+- 开始前远端 HEAD 已复查：生产 R20 `a0fb6473cadd44de2255b57c502783893540dea2`；A2 `48cbfc1a76da440c8b58ec41e2a9e7c8106bf73c`；A4 `a350699606e8448c341db6db924d4dd09e6e3d7b`；A6 `39d722e28f55e9ae4a1c9340ba16af35fc952a7b`；人体追踪参考 `50a69610f9e31c1f588e11db49360a1c883a38ef`。仅改隔离 A4 工作树。
+- 复用现有每帧实际 `Transform.localRotation` XYZW 数组，为每根骨骼计算 `q_current * inverse(q_previous)` 的最短弧角速度向量；四元数归一化与相对旋转计算使用 double 精度。角速度单位 degrees/s，RMS 分母是每侧每帧有效有限四元数对，最多 `boneCount`。角加速度按相邻父骨局部角速度向量在各采样区间中点间的差分计算，单位 degrees/s²，分母为有效四元数三元组，适配不均匀帧间隔。坐标明确为各骨骼父级局部基底，不声称是世界坐标角加速度。
+- 首轮整轨迹复算发现 `Quaternion.ToAngleAxis` 会把小于约 0.01° 的逐帧旋转量化成零；现改用四元数向量部和 `atan2` 计算小角度，增加小增量回归测试。实现复用原始旋转数组，无新增逐帧缓冲数组。
+- 定向验证：EditMode 最短弧/四元数正负等价/微小旋转/无效四元数及非均匀加速度测试通过（3/3）；真实 Elena 骨架 PlayMode 轨迹测试通过（1/1）。软件场景 trace 为 633 帧；从保存的原始局部四元数及 `observedRealtimeS` 独立复算每侧 632 帧角速度与 631 帧角加速度，分母无差异，最大绝对差分别为 `2.80e-7 degrees/s` 和 `1.83e-4 degrees/s²`。左手软件控制轨迹范围约 `0..11.2013 degrees/s`、`1.0523..6563.81 degrees/s²`；右手保持零变化。trace SHA-256：`82d5d3b952fa4929a4105a916eaa0b0bc7e960bb8dceafa6fc27e6b131b21c5c`。XML：`evidence/CODEX-H05-IK/codex-neuralife-a4-joint-angular-kinematics-editmode-20261208.xml`、`evidence/CODEX-H05-IK/codex-neuralife-a4-joint-angular-kinematics-playmode-20261208.xml`。
+- 证据等级仍是 `SOFTWARE_ELENA_SCENE`：该记录证明代码能从实际 Elena Transform 局部四元数读回并重算，不代表人体、光学设备、患者或临床测量；软件轨迹的角加速度范围不作为真实运动质量结论。裸露手腕/前臂继续沿用现有实现，没有添加袖子。未启动正式实验或合并生产分支。
+- `git diff --check` 通过；本轮代码与 XML 尚未提交。
+
 ## 2026-12-08｜A6 实际骨原点速度与加速度轨迹
 
 - 开始前重新读取远端分支 HEAD：生产 R20 `a0fb6473cadd44de2255b57c502783893540dea2`；A2 `48cbfc1a76da440c8b58ec41e2a9e7c8106bf73c`；A4 `570f0186173c3dbea979e20ddecd62a65f0e2590`；A6 `39d722e28f55e9ae4a1c9340ba16af35fc952a7b`；人体追踪参考 `50a69610f9e31c1f588e11db49360a1c883a38ef`。本轮只在隔离 A4 工作树修改。

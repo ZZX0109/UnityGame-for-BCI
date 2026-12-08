@@ -9,6 +9,20 @@ namespace Neuralife.VirtualHand.Tests
     {
         static readonly int[] Triangle = { 0, 1, 2 };
 
+        static float[] PackRotations(params Quaternion[] rotations)
+        {
+            var packed = new float[rotations.Length * 4];
+            for (int i = 0; i < rotations.Length; i++)
+            {
+                int offset = i * 4;
+                packed[offset] = rotations[i].x;
+                packed[offset + 1] = rotations[i].y;
+                packed[offset + 2] = rotations[i].z;
+                packed[offset + 3] = rotations[i].w;
+            }
+            return packed;
+        }
+
         [Test]
         public void MotionTrace_ControlErrorUsesFinitePairsAndDeclaresItsDenominator()
         {
@@ -155,6 +169,77 @@ namespace Neuralife.VirtualHand.Tests
                 previous, previousValid, current, currentValid,
                 0.5d, 1d, out _, out int missingTripleDenominator), Is.False);
             Assert.That(missingTripleDenominator, Is.Zero);
+        }
+
+        [Test]
+        public void MotionTrace_BoneLocalAngularVelocityUsesShortestQuaternionArc()
+        {
+            float[] previous = PackRotations(
+                Quaternion.Euler(0f, 0f, 170f),
+                Quaternion.identity,
+                new Quaternion(0f, 0f, 0f, 0f),
+                new Quaternion(float.NaN, 0f, 0f, 1f));
+            float[] current = PackRotations(
+                Quaternion.Euler(0f, 0f, -170f),
+                new Quaternion(0f, 0f, 0f, -1f),
+                Quaternion.identity,
+                Quaternion.identity);
+
+            bool computed = AnatomicalHandResponseLab.TryComputeBoneLocalAngularVelocity(
+                previous, current, 0.5d,
+                out float rmsDegreesPerSecond, out int denominator);
+
+            Assert.That(computed, Is.True);
+            Assert.That(denominator, Is.EqualTo(2),
+                "zero and non-finite quaternions are excluded while sign-equivalent identity is valid");
+            Assert.That(rmsDegreesPerSecond,
+                Is.EqualTo(Mathf.Sqrt(800f)).Within(1e-3f),
+                "170 to -170 degrees is a 20-degree shortest arc, not a 340-degree turn");
+            Assert.That(AnatomicalHandResponseLab.TryComputeBoneLocalAngularVelocity(
+                previous, current, 0d, out _, out int zeroDeltaDenominator), Is.False);
+            Assert.That(zeroDeltaDenominator, Is.Zero);
+        }
+
+        [Test]
+        public void MotionTrace_BoneLocalAngularVelocityRetainsTinyPerFrameRotation()
+        {
+            float[] previous = PackRotations(Quaternion.identity);
+            float[] current = PackRotations(Quaternion.Euler(0f, 0f, 0.005f));
+
+            bool computed = AnatomicalHandResponseLab.TryComputeBoneLocalAngularVelocity(
+                previous, current, 0.0005d,
+                out float rmsDegreesPerSecond, out int denominator);
+
+            Assert.That(computed, Is.True);
+            Assert.That(denominator, Is.EqualTo(1));
+            Assert.That(rmsDegreesPerSecond, Is.EqualTo(10f).Within(0.02f),
+                "small local rotations must survive when the quaternion w component rounds near one");
+        }
+
+        [Test]
+        public void MotionTrace_BoneLocalAngularAccelerationUsesNonuniformIntervals()
+        {
+            float[] previousPrevious = PackRotations(
+                Quaternion.identity, new Quaternion(0f, 0f, 0f, 0f));
+            float[] previous = PackRotations(
+                Quaternion.Euler(0f, 0f, 10f), Quaternion.identity);
+            float[] current = PackRotations(
+                Quaternion.Euler(0f, 0f, 50f), Quaternion.identity);
+
+            bool computed = AnatomicalHandResponseLab.TryComputeBoneLocalAngularAcceleration(
+                previousPrevious, previous, current, 0.5d, 1d,
+                out float rmsDegreesPerSecondSquared, out int denominator);
+
+            Assert.That(computed, Is.True);
+            Assert.That(denominator, Is.EqualTo(1),
+                "only the bone with three valid parent-relative rotations enters the denominator");
+            Assert.That(rmsDegreesPerSecondSquared,
+                Is.EqualTo(80f / 3f).Within(1e-3f),
+                "angular acceleration uses successive shortest-arc rates and their midpoint spacing");
+            Assert.That(AnatomicalHandResponseLab.TryComputeBoneLocalAngularAcceleration(
+                previousPrevious, previous, current, 0.5d, 0d,
+                out _, out int invalidIntervalDenominator), Is.False);
+            Assert.That(invalidIntervalDenominator, Is.Zero);
         }
 
         [Test]

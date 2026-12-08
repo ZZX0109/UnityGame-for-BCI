@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="3" result="Passed" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-08 10:53:55Z" end-time="2026-12-08 10:53:55Z" duration="0.056288">
+  <test-suite type="TestSuite" id="1865" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="758" result="Passed" start-time="2026-12-08 10:53:55Z" end-time="2026-12-08 10:53:55Z" duration="0.056288" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="2713" name="Neuralife.VirtualHand.Tests.dll" fullname="C:/Users/Ait/Desktop/Neuralife-worktrees/codex-neuralife-a4-h05-ik-integration-20261208/Library/ScriptAssemblies/Neuralife.VirtualHand.Tests.dll" runstate="Runnable" testcasecount="708" result="Passed" start-time="2026-12-08 10:53:55Z" end-time="2026-12-08 10:53:55Z" duration="0.046795" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="74696" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+      </properties>
+      <test-suite type="TestSuite" id="2714" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="706" result="Passed" start-time="2026-12-08 10:53:55Z" end-time="2026-12-08 10:53:55Z" duration="0.045981" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="2715" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="706" result="Passed" start-time="2026-12-08 10:53:55Z" end-time="2026-12-08 10:53:55Z" duration="0.042813" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="2717" name="Tests" fullname="Neuralife.VirtualHand.Tests" runstate="Runnable" testcasecount="681" result="Passed" start-time="2026-12-08 10:53:55Z" end-time="2026-12-08 10:53:55Z" duration="0.039625" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="1961" name="AnatomicalHandResponseLabTests" fullname="Neuralife.VirtualHand.Tests.AnatomicalHandResponseLabTests" classname="Neuralife.VirtualHand.Tests.AnatomicalHandResponseLabTests" runstate="Runnable" testcasecount="16" result="Passed" start-time="2026-12-08 10:53:55Z" end-time="2026-12-08 10:53:55Z" duration="0.019780" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1969" name="MotionTrace_BoneLocalAngularAccelerationUsesNonuniformIntervals" fullname="Neuralife.VirtualHand.Tests.AnatomicalHandResponseLabTests.MotionTrace_BoneLocalAngularAccelerationUsesNonuniformIntervals" methodname="MotionTrace_BoneLocalAngularAccelerationUsesNonuniformIntervals" classname="Neuralife.VirtualHand.Tests.AnatomicalHandResponseLabTests" runstate="Runnable" seed="1343076625" result="Passed" start-time="2026-12-08 10:53:55Z" end-time="2026-12-08 10:53:55Z" duration="0.009707" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1968" name="MotionTrace_BoneLocalAngularVelocityRetainsTinyPerFrameRotation" fullname="Neuralife.VirtualHand.Tests.AnatomicalHandResponseLabTests.MotionTrace_BoneLocalAngularVelocityRetainsTinyPerFrameRotation" methodname="MotionTrace_BoneLocalAngularVelocityRetainsTinyPerFrameRotation" classname="Neuralife.VirtualHand.Tests.AnatomicalHandResponseLabTests" runstate="Runnable" seed="177893316" result="Passed" start-time="2026-12-08 10:53:55Z" end-time="2026-12-08 10:53:55Z" duration="0.000397" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1967" name="MotionTrace_BoneLocalAngularVelocityUsesShortestQuaternionArc" fullname="Neuralife.VirtualHand.Tests.AnatomicalHandResponseLabTests.MotionTrace_BoneLocalAngularVelocityUsesShortestQuaternionArc" methodname="MotionTrace_BoneLocalAngularVelocityUsesShortestQuaternionArc" classname="Neuralife.VirtualHand.Tests.AnatomicalHandResponseLabTests" runstate="Runnable" seed="1821494601" result="Passed" start-time="2026-12-08 10:53:55Z" end-time="2026-12-08 10:53:55Z" duration="0.000318" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>
