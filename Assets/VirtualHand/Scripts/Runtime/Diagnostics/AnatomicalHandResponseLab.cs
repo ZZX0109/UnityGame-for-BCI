@@ -374,7 +374,18 @@ namespace Neuralife.VirtualHand.Diagnostics
             }
 
             _ready = true;
-            _status = "Ready. MANUAL input uses this lab's authorized source through the existing Host/Router.";
+            if (readOnlyObserver)
+            {
+                bool wristReadbackAvailable = _sides[0].Wrist && _sides[1].Wrist &&
+                    _sides[0].WristTrackingSpace && _sides[1].WristTrackingSpace;
+                _status = wristReadbackAvailable
+                    ? "Ready. Read-only observer is bound to the existing Host/Router and both wrists."
+                    : "Ready. Read-only observer is bound to the existing Host/Router; wrist readback is unavailable.";
+            }
+            else
+            {
+                _status = "Ready. MANUAL input uses this lab's authorized source through the existing Host/Router.";
+            }
             return true;
         }
 
@@ -467,13 +478,23 @@ namespace Neuralife.VirtualHand.Diagnostics
             {
                 // The lab prefab can be placed at the scene root. In that case
                 // its existing pair transform is the only stable tracking frame;
-                // set the existing writer's origin explicitly so it consumes the
-                // same authorized pose that this lab captures and displays.
+                // the interactive lab configures the existing writer's origin;
+                // a read-only observer infers the same frame without mutating it.
                 if (!pair.trackingOrigin)
-                    pair.trackingOrigin = pair.transform.parent ? pair.transform.parent : pair.transform;
-                trackingSpace = pair.trackingOrigin;
+                {
+                    trackingSpace = pair.transform.parent
+                        ? pair.transform.parent : pair.transform;
+                    if (!readOnlyObserver)
+                        pair.trackingOrigin = trackingSpace;
+                }
+                else
+                {
+                    trackingSpace = pair.trackingOrigin;
+                }
             }
-            if (!wrist || !trackingSpace || !wrist.transform.IsChildOf(trackingSpace))
+            bool hasWristReadback = wrist && trackingSpace &&
+                wrist.transform.IsChildOf(trackingSpace);
+            if (!hasWristReadback && !readOnlyObserver)
             {
                 error = driver.name + " has no existing FirstPersonWrist under the ControllerHandPair tracking origin.";
                 return false;
@@ -481,12 +502,14 @@ namespace Neuralife.VirtualHand.Diagnostics
 
             _sides[sideIndex].Driver = driver;
             _sides[sideIndex].Renderer = renderer;
-            _sides[sideIndex].Wrist = wrist;
-            _sides[sideIndex].WristTrackingSpace = trackingSpace;
-            _sides[sideIndex].NeutralWristPositionM =
-                trackingSpace.InverseTransformPoint(wrist.transform.position);
-            _sides[sideIndex].NeutralWristRotation =
-                Quaternion.Inverse(trackingSpace.rotation) * wrist.transform.rotation;
+            _sides[sideIndex].Wrist = hasWristReadback ? wrist : null;
+            _sides[sideIndex].WristTrackingSpace = hasWristReadback ? trackingSpace : null;
+            _sides[sideIndex].NeutralWristPositionM = hasWristReadback
+                ? trackingSpace.InverseTransformPoint(wrist.transform.position)
+                : Vector3.zero;
+            _sides[sideIndex].NeutralWristRotation = hasWristReadback
+                ? Quaternion.Inverse(trackingSpace.rotation) * wrist.transform.rotation
+                : Quaternion.identity;
             _sides[sideIndex].Bones = bones.ToArray();
             Array.Copy(profile.openControls, _controls[sideIndex], ControlChannelCount);
             _acceptedControls[sideIndex] = null;

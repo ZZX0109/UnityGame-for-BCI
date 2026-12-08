@@ -1,0 +1,2 @@
+H05-104 r12: SAVED scene, out-of-plane R_index target — the scene's own label shows the typed refusal (ITERATION_LIMIT, residual 0.0040 m) instead of a fake reach
+captured from the SAVED Assets/VirtualHand/Scenes/FingertipTargetLab.unity by GLM-H05-104 r10 PlayMode acceptance; software simulation only, no device/clinical validation

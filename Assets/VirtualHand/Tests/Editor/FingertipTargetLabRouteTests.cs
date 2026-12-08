@@ -268,6 +268,17 @@ namespace Neuralife.VirtualHand.Tests
         [Test]
         public void Runner_SubmitsVersionedHostFrame_AndRouterAttributesAuthorizedSource()
         {
+            var runnerOrder = (DefaultExecutionOrder)Attribute.GetCustomAttribute(
+                typeof(FingertipTargetLabRunner), typeof(DefaultExecutionOrder));
+            var routerOrder = (DefaultExecutionOrder)Attribute.GetCustomAttribute(
+                typeof(HandInputRouter), typeof(DefaultExecutionOrder));
+            Assert.That(runnerOrder, Is.Not.Null,
+                "the IK proposal publisher declares its execution order");
+            Assert.That(routerOrder, Is.Not.Null,
+                "the production Router declares its execution order");
+            Assert.That(runnerOrder.order, Is.LessThan(routerOrder.order),
+                "the runner must publish each IK frame before the Router Update");
+
             using (var h = CreateHarness())
             {
                 h.Lab.SetTarget(1, h.Lab.CurlPlaneTargetWorld(1, 0.002f));

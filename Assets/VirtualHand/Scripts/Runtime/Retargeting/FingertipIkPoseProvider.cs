@@ -1651,7 +1651,7 @@ namespace Neuralife.VirtualHand.H05
 
             ForwardKinematics(prm, positions, opposition);
             float bestResidual = MaxResidual(
-                positions, solverTargets, scratch.IncludedTargets);
+                positions, solverTargets, targetCount, scratch.IncludedTargets);
             float[] best = scratch.SolveBestParameters;
             Array.Copy(prm, best, _dofCount);
 
@@ -1685,7 +1685,8 @@ namespace Neuralife.VirtualHand.H05
 
                 for (int startIndex = 0; startIndex < starts.Length; startIndex++)
                 {
-                    RunDls(starts[startIndex], solverTargets, scratch.IncludedTargets,
+                    RunDls(starts[startIndex], solverTargets, targetCount,
+                           scratch.IncludedTargets,
                            scratch.SolvedDofMask,
                            unopposedPrm,
                            indexEndpointOffsetRoot, out float runResidual,
@@ -1822,7 +1823,7 @@ namespace Neuralife.VirtualHand.H05
         /// improving steps advance the iterate; a spent model bumps the
         /// Levenberg-Marquardt damping and retries the same pose.</summary>
         void RunDls(
-            float[] start, IList<FingertipIkTarget> targets,
+            float[] start, IList<FingertipIkTarget> targets, int targetCount,
             bool[] includedTargets,
             bool[] solvedDofMask,
             float[] unopposedPrmScratch, Vector3 indexEndpointOffsetRoot,
@@ -1838,7 +1839,7 @@ namespace Neuralife.VirtualHand.H05
                     prm, unopposedPrmScratch, positions, indexEndpointOffsetRoot);
             ForwardKinematics(prm, positions, opposition);
             float bestResidual = MaxResidual(
-                positions, targets, includedTargets);
+                positions, targets, targetCount, includedTargets);
             float[] best = scratch.RunBestParameters;
             Array.Copy(prm, best, _dofCount);
             float damping = _damping;
@@ -1852,15 +1853,15 @@ namespace Neuralife.VirtualHand.H05
                 ForwardKinematics(prm, positions, opposition);
                 float[][] columns = scratch.JacobianColumns;
                 BuildJacobian(
-                    prm, positions, targets, includedTargets, solvedDofMask,
+                    prm, positions, targets, targetCount, includedTargets, solvedDofMask,
                     opposition,
                     probePrm, probePositions, unopposedPrmScratch,
                     indexEndpointOffsetRoot, columns);
 
-                int m = targets.Count * 3;
+                int m = targetCount * 3;
                 float[] residual = scratch.Residual;
                 int w = 0;
-                for (int targetIndex = 0; targetIndex < targets.Count; targetIndex++)
+                for (int targetIndex = 0; targetIndex < targetCount; targetIndex++)
                 {
                     if (!includedTargets[targetIndex])
                     {
@@ -1911,7 +1912,8 @@ namespace Neuralife.VirtualHand.H05
                         candidate, unopposedPrmScratch, positions,
                         indexEndpointOffsetRoot);
                 ForwardKinematics(candidate, positions, candidateOpposition);
-                float trial = MaxResidual(positions, targets, includedTargets);
+                float trial = MaxResidual(
+                    positions, targets, targetCount, includedTargets);
                 if (trial >= bestResidual)
                 {
                     // Levenberg-Marquardt: a spent model means too little
@@ -1933,10 +1935,11 @@ namespace Neuralife.VirtualHand.H05
         }
 
         float MaxResidual(Vector3[][] positions, IList<FingertipIkTarget> targets,
+            int targetCount,
             bool[] includedTargets)
         {
             float max = 0f;
-            for (int targetIndex = 0; targetIndex < targets.Count; targetIndex++)
+            for (int targetIndex = 0; targetIndex < targetCount; targetIndex++)
             {
                 if (!includedTargets[targetIndex])
                     continue;
@@ -1987,16 +1990,17 @@ namespace Neuralife.VirtualHand.H05
 
         void BuildJacobian(
             float[] prm, Vector3[][] positions,
-            IList<FingertipIkTarget> targets, bool[] includedTargets,
+            IList<FingertipIkTarget> targets, int targetCount,
+            bool[] includedTargets,
             bool[] solvedDofMask,
             ThumbOppositionModel opposition,
             float[] probePrm, Vector3[][] probePositions,
             float[] unopposedPrmScratch,
             Vector3 indexEndpointOffsetRoot, float[][] columns)
         {
-            int m = targets.Count * 3;
+            int m = targetCount * 3;
             bool hasThumbTarget = false;
-            for (int t = 0; t < targets.Count; t++)
+            for (int t = 0; t < targetCount; t++)
                 if (includedTargets[t] && targets[t].Digit == 0)
                 {
                     hasThumbTarget = true;
@@ -2020,7 +2024,7 @@ namespace Neuralife.VirtualHand.H05
                 if (nativeFlexModel)
                 {
                     FiniteDifferenceNativeColumn(
-                        prm, c, targets, includedTargets, opposition,
+                        prm, c, targets, targetCount, includedTargets, opposition,
                         probePrm, probePositions,
                         unopposedPrmScratch, indexEndpointOffsetRoot,
                         hasThumbTarget, columns[c]);
@@ -2042,7 +2046,7 @@ namespace Neuralife.VirtualHand.H05
                         prm, c, probePrm, probePositions,
                         unopposedPrmScratch, indexEndpointOffsetRoot)
                     : Vector3.zero;
-                for (int t = 0; t < targets.Count; t++)
+                for (int t = 0; t < targetCount; t++)
                 {
                     if (!includedTargets[t])
                         continue;
@@ -2069,7 +2073,7 @@ namespace Neuralife.VirtualHand.H05
         }
 
         void FiniteDifferenceNativeColumn(
-            float[] prm, int dof, IList<FingertipIkTarget> targets,
+            float[] prm, int dof, IList<FingertipIkTarget> targets, int targetCount,
             bool[] includedTargets,
             ThumbOppositionModel opposition,
             float[] probePrm, Vector3[][] probePositions,
@@ -2079,7 +2083,7 @@ namespace Neuralife.VirtualHand.H05
             float span = _maxRad[dof] - _minRad[dof];
             float step = Mathf.Min(
                 JacobianFiniteDifferenceStepRad, span * 0.25f);
-            int columnLength = targets.Count * 3;
+            int columnLength = targetCount * 3;
             if (step <= 1e-8f)
             {
                 Array.Clear(column, 0, columnLength);
@@ -2097,7 +2101,7 @@ namespace Neuralife.VirtualHand.H05
                     indexEndpointOffsetRoot)
                 : opposition;
             ForwardKinematics(probePrm, probePositions, plusOpposition);
-            for (int t = 0; t < targets.Count; t++)
+            for (int t = 0; t < targetCount; t++)
             {
                 if (!includedTargets[t])
                     continue;
@@ -2126,7 +2130,7 @@ namespace Neuralife.VirtualHand.H05
                 Array.Clear(column, 0, columnLength);
                 return;
             }
-            for (int t = 0; t < targets.Count; t++)
+            for (int t = 0; t < targetCount; t++)
             {
                 Vector3 minusTip = ToMetricFrameVector(
                     probePositions[targets[t].Digit][_tipIndex[targets[t].Digit]]);

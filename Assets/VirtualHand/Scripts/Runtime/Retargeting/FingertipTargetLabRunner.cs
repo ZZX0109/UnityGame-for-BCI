@@ -15,6 +15,9 @@ namespace Neuralife.VirtualHand
     /// the existing Host authorization seam, and refreshes the per-target
     /// status readout. It never writes a bone or calls Router.RouteInput.
     /// </summary>
+    // Publish at -6 so HandInputRouter (-5) consumes this frame's proposal
+    // before LateUpdate reads back the resulting Elena pose.
+    [DefaultExecutionOrder(-6)]
     public class FingertipTargetLabRunner : MonoBehaviour
     {
         [Tooltip("Bridge whose status is shown. Auto-resolved from this object when empty.")]
