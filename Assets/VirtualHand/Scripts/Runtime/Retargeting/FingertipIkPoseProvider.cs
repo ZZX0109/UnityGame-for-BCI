@@ -160,18 +160,28 @@ namespace Neuralife.VirtualHand.H05
 
         // ---- geometry frozen at construction ---------------------------
         // DOF table, deterministic digit-major order (0=thumb..4=little),
-        // chain root→tip. Flexion DOFs cover each followed joint, including
-        // distal _03 links; spread/opposition DOFs are added when their
-        // authored landmarks exist.
+        // chain root→tip. Native thumb flexion has one DOF per control
+        // channel; the other fingers use one flexion DOF per followed link.
+        // Spread/opposition DOFs are added when their authored landmarks exist.
         readonly int[] _dofDigit;
         readonly int[] _dofChainIndex;   // chain bone index (0 = chain root)
         readonly int[] _dofAxis;         // 0 = flexion; 2 = spread; 3 = thumb opposition
         readonly float[] _minRad, _maxRad;
 
-        // Per-chain fixed geometry (frozen prefab bind localPositions).
+        // Per-chain fixed geometry (frozen prefab bind positions). Native
+        // thumb FK additionally evaluates its authored local pose quaternions.
         readonly Vector3[][] _chainLocalPos; // chain joints followed by the terminal tip point when present
         readonly int[] _tipIndex;            // index of the terminal point in the FK chain
         readonly Transform[] _tipTransforms;  // live authored endpoints, when available
+        readonly bool _hasNativeThumbFlexionModel;
+        readonly Matrix4x4 _thumbParentMatrixRoot;
+        readonly Vector3[] _thumbLocalPosition;
+        readonly Vector3[] _thumbLocalScale;
+        readonly Quaternion[] _thumbOpenLocalRotation;
+        readonly Quaternion[] _thumbFlexDelta;
+        readonly Vector3 _thumbEndpointLocalPosition;
+        readonly Quaternion _thumbEndpointLocalRotation;
+        readonly Vector3 _thumbEndpointLocalScale;
         readonly Vector3[] _spreadAxisRoot;   // palm-normal axes in the frozen rig-root frame
         readonly Vector3 _thumbBasePivotRoot;
         readonly Vector3 _thumbOppositionAxisRoot;
@@ -197,6 +207,19 @@ namespace Neuralife.VirtualHand.H05
             // Converts the opposition parameter's ROM offset to the current
             // alignment angle. Rebuilt from the baseline pose per DLS state.
             public float AngleScale;
+        }
+
+        struct NativeThumbFlexionModel
+        {
+            public bool Valid;
+            public Matrix4x4 ParentMatrixRoot;
+            public Vector3[] BoneLocalPosition;
+            public Vector3[] BoneLocalScale;
+            public Quaternion[] OpenLocalRotation;
+            public Quaternion[] FlexDelta;
+            public Vector3 EndpointLocalPosition;
+            public Quaternion EndpointLocalRotation;
+            public Vector3 EndpointLocalScale;
         }
 
         sealed class SolveScratch
@@ -263,7 +286,8 @@ namespace Neuralife.VirtualHand.H05
 
         FingertipIkPoseProvider(
             Vector3[][] chainLocalPos, int[] tipIndex, float[] chainReachM,
-            Transform[] tipTransforms, Vector3[] spreadAxisRoot,
+            Transform[] tipTransforms, NativeThumbFlexionModel nativeThumbFlexion,
+            Vector3[] spreadAxisRoot,
             Vector3 thumbBasePivotRoot, Vector3 thumbOppositionAxisRoot,
             float thumbOppositionLimitRad, float thumbOppositionStrength,
             bool useLiveIndexEndpointReadback,
@@ -275,6 +299,15 @@ namespace Neuralife.VirtualHand.H05
             _tipIndex = tipIndex;
             _chainReachM = chainReachM;
             _tipTransforms = tipTransforms;
+            _hasNativeThumbFlexionModel = nativeThumbFlexion.Valid;
+            _thumbParentMatrixRoot = nativeThumbFlexion.ParentMatrixRoot;
+            _thumbLocalPosition = nativeThumbFlexion.BoneLocalPosition;
+            _thumbLocalScale = nativeThumbFlexion.BoneLocalScale;
+            _thumbOpenLocalRotation = nativeThumbFlexion.OpenLocalRotation;
+            _thumbFlexDelta = nativeThumbFlexion.FlexDelta;
+            _thumbEndpointLocalPosition = nativeThumbFlexion.EndpointLocalPosition;
+            _thumbEndpointLocalRotation = nativeThumbFlexion.EndpointLocalRotation;
+            _thumbEndpointLocalScale = nativeThumbFlexion.EndpointLocalScale;
             _spreadAxisRoot = spreadAxisRoot;
             _thumbBasePivotRoot = thumbBasePivotRoot;
             _thumbOppositionAxisRoot = thumbOppositionAxisRoot;
@@ -316,13 +349,6 @@ namespace Neuralife.VirtualHand.H05
         /// <summary>Fixed root→tip reach per digit (0..4), metres.</summary>
         public float ChainReach(int digit) => _chainReachM[digit];
 
-        static bool SideIsRight(string side)
-        {
-            if (string.IsNullOrEmpty(side)) return false;
-            string s = side.Trim().ToLowerInvariant();
-            return s == "r" || s == "right" || s.Contains(".r_") || s.Contains("_r");
-        }
-
         static string Leaf(string path)
         {
             int slash = path.LastIndexOf('/');
@@ -348,10 +374,120 @@ namespace Neuralife.VirtualHand.H05
             return found.ToArray();
         }
 
+        static int[] CollectThumbChain(ElenaNativeRigProfile profile)
+        {
+            int[] flexionBones = CollectChain(profile, "thumb");
+            int baseIndex = -1;
+            for (int i = 0; i < profile.bones.Length; i++)
+            {
+                string leaf = Leaf(profile.bones[i].path ?? "");
+                if (ElenaNativeRigProfile.MatchesBone(leaf, "thumb_base"))
+                {
+                    baseIndex = i;
+                    break;
+                }
+            }
+            if (baseIndex < 0) return flexionBones;
+
+            var chain = new int[flexionBones.Length + 1];
+            chain[0] = baseIndex;
+            Array.Copy(flexionBones, 0, chain, 1, flexionBones.Length);
+            return chain;
+        }
+
+        static ElenaNativeRigProfile.NativeBone FindNativeProfileBone(
+            ElenaNativeRigProfile profile, Transform boneTransform)
+        {
+            if (profile == null || profile.bones == null || boneTransform == null)
+                return null;
+            for (int i = 0; i < profile.bones.Length; i++)
+            {
+                ElenaNativeRigProfile.NativeBone bone = profile.bones[i];
+                if (bone == null) continue;
+                string pathLeaf = Leaf(bone.path ?? "");
+                if ((!string.IsNullOrEmpty(bone.name) &&
+                     ElenaNativeRigProfile.MatchesBone(boneTransform.name, bone.name)) ||
+                    ElenaNativeRigProfile.MatchesBone(boneTransform.name, pathLeaf))
+                    return bone;
+            }
+            return null;
+        }
+
+        static bool TryBuildNativeThumbFlexionModel(
+            ElenaNativeRigProfile profile, Transform rigRoot,
+            out NativeThumbFlexionModel model)
+        {
+            model = default;
+            Transform thumbBase = FindBySegment(rigRoot, "thumb_base");
+            Transform thumb01 = FindBySegment(rigRoot, "thumb_01");
+            Transform thumb02 = FindBySegment(rigRoot, "thumb_02");
+            Transform thumb03 = FindBySegment(rigRoot, "thumb_03");
+            Transform endpoint = FindBySegment(rigRoot, "thumb_03.R_end");
+            if (thumbBase == null || thumb01 == null || thumb02 == null ||
+                thumb03 == null || endpoint == null || thumbBase.parent == null ||
+                thumb01.parent != thumbBase || thumb02.parent != thumb01 ||
+                thumb03.parent != thumb02 || endpoint.parent != thumb03)
+                return false;
+
+            Transform[] bones = { thumbBase, thumb01, thumb02, thumb03 };
+            var localPositions = new Vector3[bones.Length];
+            var localScales = new Vector3[bones.Length];
+            var openRotations = new Quaternion[bones.Length];
+            var deltas = new Quaternion[bones.Length];
+            for (int i = 0; i < bones.Length; i++)
+            {
+                ElenaNativeRigProfile.NativeBone source =
+                    FindNativeProfileBone(profile, bones[i]);
+                if (source == null || !IsFinite(source.openLocal) ||
+                    !IsFinite(source.closedLocal) ||
+                    Quaternion.Dot(source.openLocal, source.openLocal) < 1e-8f ||
+                    Quaternion.Dot(source.closedLocal, source.closedLocal) < 1e-8f)
+                    return false;
+
+                Quaternion open = source.openLocal.normalized;
+                Quaternion closed = source.closedLocal.normalized;
+                Quaternion delta = Quaternion.Inverse(open) * closed;
+                if (Quaternion.Dot(delta, Quaternion.identity) < 0f)
+                    delta = new Quaternion(-delta.x, -delta.y, -delta.z, -delta.w);
+                localPositions[i] = bones[i].localPosition;
+                localScales[i] = bones[i].localScale;
+                openRotations[i] = open;
+                deltas[i] = delta.normalized;
+                if (!IsFinite(localPositions[i]) || !IsFinite(localScales[i]))
+                    return false;
+            }
+
+            Matrix4x4 parentMatrixRoot =
+                rigRoot.worldToLocalMatrix * thumbBase.parent.localToWorldMatrix;
+            model = new NativeThumbFlexionModel
+            {
+                ParentMatrixRoot = parentMatrixRoot,
+                BoneLocalPosition = localPositions,
+                BoneLocalScale = localScales,
+                OpenLocalRotation = openRotations,
+                FlexDelta = deltas,
+                EndpointLocalPosition = endpoint.localPosition,
+                EndpointLocalRotation = endpoint.localRotation,
+                EndpointLocalScale = endpoint.localScale,
+            };
+            bool valid = IsFinite(parentMatrixRoot) &&
+                IsFinite(model.EndpointLocalPosition) &&
+                IsFinite(model.EndpointLocalScale) &&
+                IsFinite(model.EndpointLocalRotation);
+            if (!valid)
+            {
+                model = default;
+                return false;
+            }
+            model.Valid = true;
+            return true;
+        }
+
         /// <summary>
         /// Builds the provider from the REAL prefab transforms + profile
-        /// paths. Chains use thumb_01..03 and index/middle/ring/pinky_01..03;
-        /// when an Elena *_03.R_end marker exists, it is appended as the true
+        /// paths. Native thumb chains include thumb_base, followed by
+        /// thumb_01..03; other digits use index/middle/ring/pinky_01..03.
+        /// When available, each *_03.R_end marker is appended as the true
         /// terminal point so the distal joint can move the measured tip.
         /// Bind positions freeze the fixed segment lengths.
         /// </summary>
@@ -390,8 +526,8 @@ namespace Neuralife.VirtualHand.H05
                 resolved = rigRoot.parent != null ? rigRoot.parent : rigRoot;
             }
 
-            bool isRight = SideIsRight(side);
-            var sideSfx = isRight ? ".R_" : ".L_";
+            NativeThumbFlexionModel nativeThumbFlexion = default;
+            TryBuildNativeThumbFlexionModel(profile, resolved, out nativeThumbFlexion);
 
             string[] fingers = { "thumb", "index", "middle", "ring", "pinky" };
             string[] endpointSegments =
@@ -408,7 +544,9 @@ namespace Neuralife.VirtualHand.H05
 
             for (int digit = 0; digit < 5; digit++)
             {
-                boneIndexes[digit] = CollectChain(profile, fingers[digit]);
+                boneIndexes[digit] = digit == 0 && nativeThumbFlexion.Valid
+                    ? CollectThumbChain(profile)
+                    : CollectChain(profile, fingers[digit]);
                 if (boneIndexes[digit].Length < 3)
                     throw new ArgumentException(
                         $"no full {fingers[digit]} chain (_01/_02/_03) in the profile",
@@ -489,6 +627,25 @@ namespace Neuralife.VirtualHand.H05
                     defaultMaxRad.Add(+thumbOppositionLimitRad);
                 }
                 int chainLen = chainLocalPos[digit].Length;
+                if (digit == 0 && nativeThumbFlexion.Valid)
+                {
+                    // One solver variable per native thumb flex control:
+                    // CMC drives thumb_base, MCP drives both thumb_01 and
+                    // thumb_02, and IP drives thumb_03. The exact profile
+                    // FK applies each control to every bone it owns.
+                    int[] thumbControlChainIndices = { 1, 2, 4 };
+                    for (int i = 0; i < thumbControlChainIndices.Length; i++)
+                    {
+                        int k = thumbControlChainIndices[i];
+                        if (k >= chainLen) continue;
+                        dofDigit.Add(0);
+                        dofChainIndex.Add(k);
+                        dofAxis.Add(0);
+                        defaultMinRad.Add(0f);
+                        defaultMaxRad.Add(Mathf.PI / 2f);
+                    }
+                    continue;
+                }
                 for (int k = 1; k < chainLen; k++)
                 {
                     dofDigit.Add(digit);
@@ -540,7 +697,8 @@ namespace Neuralife.VirtualHand.H05
                         nameof(rom));
 
             var provider = new FingertipIkPoseProvider(
-                chainLocalPos, tipIndex, chainReachM, tipTransforms, spreadAxisRoot,
+                chainLocalPos, tipIndex, chainReachM, tipTransforms,
+                nativeThumbFlexion, spreadAxisRoot,
                 thumbBasePivotRoot, thumbOppositionAxisRoot,
                 thumbOppositionLimitRad, Mathf.Clamp01(thumbOppositionStrength),
                 useLiveIndexEndpointReadback,
@@ -661,10 +819,11 @@ namespace Neuralife.VirtualHand.H05
         // ---- forward kinematics (bind-frame, fixed lengths) -------------
 
         /// <summary>
-        /// Chain-frame positions of every chain bone under the DOF
-        /// parameters. Bone lengths are FIXED: each child offset is the
-        /// cached bind offset rotated by the accumulated chain rotation,
-        /// never scaled. The chain root is the origin.
+        /// Chain-frame positions of every chain point under the DOF
+        /// parameters. Non-thumb links use fixed bind offsets and accumulated
+        /// rotations; the native thumb follows the profile's local bone
+        /// rotations and transform matrices. The chain root is in rig-root
+        /// coordinates.
         /// </summary>
         void ForwardKinematics(
             float[] prm, Vector3[][] outPositions, ThumbOppositionModel opposition)
@@ -672,6 +831,20 @@ namespace Neuralife.VirtualHand.H05
             for (int digit = 0; digit < 5; digit++)
             {
                 Vector3[] pos = outPositions[digit];
+                if (digit == 0 && _hasNativeThumbFlexionModel)
+                {
+                    ForwardNativeThumbFlexion(prm, pos);
+                    if (opposition.AxisRoot.sqrMagnitude > 1e-8f)
+                    {
+                        Quaternion oppositionRotation = Quaternion.AngleAxis(
+                            ThumbOppositionDeg(prm, opposition), opposition.AxisRoot);
+                        for (int k = 1; k < pos.Length; k++)
+                            pos[k] = _thumbBasePivotRoot + oppositionRotation *
+                                (pos[k] - _thumbBasePivotRoot);
+                    }
+                    continue;
+                }
+
                 Quaternion acc = Quaternion.identity;
                 if (digit == 0 && opposition.AxisRoot.sqrMagnitude > 1e-8f)
                 {
@@ -698,6 +871,35 @@ namespace Neuralife.VirtualHand.H05
                     pos[k] = pos[k - 1] + acc * offset;
                 }
             }
+        }
+
+        void ForwardNativeThumbFlexion(float[] prm, Vector3[] positions)
+        {
+            Matrix4x4 boneMatrix = _thumbParentMatrixRoot;
+            for (int bone = 0; bone < _thumbOpenLocalRotation.Length; bone++)
+            {
+                int chainIndex = bone == 0 ? 1 : bone == 3 ? 4 : 2;
+                int dof = FindDofIndex(0, chainIndex, 0);
+                float weight = 0f;
+                if (dof >= 0)
+                {
+                    float span = _maxRad[dof] - _minRad[dof];
+                    if (span > 1e-9f)
+                        weight = Mathf.Clamp01((prm[dof] - _minRad[dof]) / span);
+                }
+
+                Quaternion localRotation = _thumbOpenLocalRotation[bone] *
+                    Quaternion.SlerpUnclamped(
+                        Quaternion.identity, _thumbFlexDelta[bone], weight);
+                boneMatrix = boneMatrix * Matrix4x4.TRS(
+                    _thumbLocalPosition[bone], localRotation, _thumbLocalScale[bone]);
+                positions[bone] = boneMatrix.MultiplyPoint3x4(Vector3.zero);
+            }
+
+            boneMatrix = boneMatrix * Matrix4x4.TRS(
+                _thumbEndpointLocalPosition, _thumbEndpointLocalRotation,
+                _thumbEndpointLocalScale);
+            positions[_tipIndex[0]] = boneMatrix.MultiplyPoint3x4(Vector3.zero);
         }
 
         float FlexDeg(float[] prm, int digit, int chainIndex)
@@ -1063,19 +1265,32 @@ namespace Neuralife.VirtualHand.H05
 
         /// <summary>hour17 r2: the 20-channel slot a DOF maps to (the
         /// exact inverse of MapDofToControls). thumb block = CMC flexion,
-        /// MCP flexion, IP flexion, opposition; other blocks = MCP, PIP,
+        /// MCP flexion, IP flexion, opposition; the native thumb MCP DOF
+        /// controls both thumb_01 and thumb_02. Other blocks = MCP, PIP,
         /// DIP, spread.</summary>
         internal int ChannelOf(int dof)
         {
             int digit = _dofDigit[dof];
-            int chainIndex = _dofChainIndex[dof];
             int axis = _dofAxis[dof];
             int blockBase = digit * 4;
             if (axis == 2 || axis == 3) return blockBase + 3; // spread/opposition channel
+            return blockBase + FlexSlotOfDof(dof);
+        }
+
+        int FlexSlotOfDof(int dof)
+        {
+            int chainIndex = _dofChainIndex[dof];
+            if (_dofDigit[dof] == 0 && _hasNativeThumbFlexionModel)
+            {
+                if (chainIndex == 1) return 0; // CMC: thumb_base
+                if (chainIndex == 2) return 1; // MCP: thumb_01 and thumb_02
+                if (chainIndex == 4) return 2; // IP: thumb_03
+            }
+
             int slot = chainIndex - 1;
             if (slot < 0) slot = 0;
             if (slot > 2) slot = 2;
-            return blockBase + slot;
+            return slot;
         }
 
         /// <summary>One full DLS run from a given start. Monotone: only
@@ -1366,14 +1581,13 @@ namespace Neuralife.VirtualHand.H05
         /// <summary>
         /// Maps one DOF onto the 20-channel finger-major control vector:
         /// thumb block = CMC flexion, MCP flexion, IP flexion, opposition;
-        /// other blocks = MCP, PIP, DIP, spread. The flexion DOF of chain
-        /// bone k maps to the (k-1)-th flexion channel of the digit block;
-        /// spread and opposition map to the block's fourth channel.
+        /// other blocks = MCP, PIP, DIP, spread. Native thumb MCP flexion
+        /// drives both thumb_01 and thumb_02; spread and opposition map to
+        /// the block's fourth channel.
         /// </summary>
         void MapDofToControls(float[] controls, int dof, float valueRad)
         {
             int digit = _dofDigit[dof];
-            int chainIndex = _dofChainIndex[dof];
             int axis = _dofAxis[dof];
             float span = _maxRad[dof] - _minRad[dof];
             float norm = span > 1e-9f ? (valueRad - _minRad[dof]) / span : 0f;
@@ -1386,9 +1600,7 @@ namespace Neuralife.VirtualHand.H05
                 controls[blockBase + 3] = norm; // spread or thumb opposition
                 return;
             }
-            int slot = chainIndex - 1; // _02 -> slot 0 (MCP), _03 -> slot 1 (PIP)
-            if (slot < 0) slot = 0;
-            if (slot > 2) slot = 2;
+            int slot = FlexSlotOfDof(dof);
             controls[blockBase + slot] = norm;
         }
 
@@ -1396,6 +1608,30 @@ namespace Neuralife.VirtualHand.H05
             !float.IsNaN(v.x) && !float.IsNaN(v.y) && !float.IsNaN(v.z)
             && !float.IsInfinity(v.x) && !float.IsInfinity(v.y)
             && !float.IsInfinity(v.z);
+
+        static bool IsFinite(Quaternion q) =>
+            !float.IsNaN(q.x) && !float.IsNaN(q.y) &&
+            !float.IsNaN(q.z) && !float.IsNaN(q.w) &&
+            !float.IsInfinity(q.x) && !float.IsInfinity(q.y) &&
+            !float.IsInfinity(q.z) && !float.IsInfinity(q.w);
+
+        static bool IsFinite(Matrix4x4 m) =>
+            !float.IsNaN(m.m00) && !float.IsNaN(m.m01) &&
+            !float.IsNaN(m.m02) && !float.IsNaN(m.m03) &&
+            !float.IsNaN(m.m10) && !float.IsNaN(m.m11) &&
+            !float.IsNaN(m.m12) && !float.IsNaN(m.m13) &&
+            !float.IsNaN(m.m20) && !float.IsNaN(m.m21) &&
+            !float.IsNaN(m.m22) && !float.IsNaN(m.m23) &&
+            !float.IsNaN(m.m30) && !float.IsNaN(m.m31) &&
+            !float.IsNaN(m.m32) && !float.IsNaN(m.m33) &&
+            !float.IsInfinity(m.m00) && !float.IsInfinity(m.m01) &&
+            !float.IsInfinity(m.m02) && !float.IsInfinity(m.m03) &&
+            !float.IsInfinity(m.m10) && !float.IsInfinity(m.m11) &&
+            !float.IsInfinity(m.m12) && !float.IsInfinity(m.m13) &&
+            !float.IsInfinity(m.m20) && !float.IsInfinity(m.m21) &&
+            !float.IsInfinity(m.m22) && !float.IsInfinity(m.m23) &&
+            !float.IsInfinity(m.m30) && !float.IsInfinity(m.m31) &&
+            !float.IsInfinity(m.m32) && !float.IsInfinity(m.m33);
 
     }
 }
