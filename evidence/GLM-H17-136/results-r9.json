@@ -1,0 +1,82 @@
+{
+ "task": "GLM-H17-136",
+ "round": "r9",
+ "suite": "Neuralife.VirtualHand.Tests.ObservedDosePolicyLabTests",
+ "platform": "PlayMode",
+ "unity": "2022.3.62f3c1 batchmode -runTests",
+ "summary": {
+  "total": "13",
+  "passed": "13",
+  "failed": "0"
+ },
+ "cases": [
+  {
+   "name": "A8_SceneAndTrace_Evidence",
+   "result": "Passed"
+  },
+  {
+   "name": "AuthorizedProvenance_ConsumedFromIngress_EpochGate",
+   "result": "Passed"
+  },
+  {
+   "name": "CommandOnly_FrozenBone_NeverScore",
+   "result": "Passed"
+  },
+  {
+   "name": "DerivedOutcome_ActualBoneRep_Promotes",
+   "result": "Passed"
+  },
+  {
+   "name": "DifficultyBounds_Clamped_RecorderDoseAdvances",
+   "result": "Passed"
+  },
+  {
+   "name": "Exclusions_FailClosed_NeverScore",
+   "result": "Passed"
+  },
+  {
+   "name": "ForgedSources_AndTimestamps_FailClosed",
+   "result": "Passed"
+  },
+  {
+   "name": "ImmediateStop_NoGhostScoring_ResumesCleanly",
+   "result": "Passed"
+  },
+  {
+   "name": "PartialBendCycles_NeverMintSuccess",
+   "result": "Passed"
+  },
+  {
+   "name": "RestWindow_Enforced_ThenRecounts",
+   "result": "Passed"
+  },
+  {
+   "name": "ScoredScene_Capture_PixelDiverse",
+   "result": "Passed"
+  },
+  {
+   "name": "StaticBone_UnrelatedFrames_NeverCompleteRep",
+   "result": "Passed"
+  },
+  {
+   "name": "SuccessStreak_Promotes_FailureStreak_Demotes",
+   "result": "Passed"
+  }
+ ],
+ "receipts": {
+  "codeSha": "9ca3f950f89e7969d3382cf144b61f319bda3e0c",
+  "codeShaNote": "the r9 code+evidence commit, measured from a clean tree BEFORE this receipts file exists",
+  "evidenceHeadSha": "final-HEAD-after-receipts-commit (documented in the receipt commit message; a file cannot contain its own committing SHA)",
+  "unityExitCode": "0",
+  "exitCodeSource": "measured by the runner, not hardcoded",
+  "capture": "scene.png (r9, regenerated): bilateral Elena hands in frame with the operator screen (side=Right channel=4 policy v3, MANUAL actual-bone only, software-output disclaimer); trace.json - difficulty 0.10 after three successes, 3 decisions"
+ },
+ "review_responses": {
+  "review_v25_saved_scene_positive_must_ride_production_writer": "A8_SceneAndTrace_Evidence now drives the scored Elena bones with the authorized control frames THEMSELVES: the router keeps its exclusive control-writer claim, composes the frames' Controls20 and applies them through HandRigDriver.ApplyRoutedControls - the unique production writer (refuses any writer but the router). The claim-release block is DELETED; two full open->target->release positive reps complete and the difficulty RISES 0 -> 0.10 with the scene/trace pair regenerated",
+  "review_v25_no_release_or_seam_manufactured_positive": "grep-verified zero SetFlexionControl and zero ReleaseControlWriter references remain in the test file; the phase helper waits until the production writer's OWN readback (driver.LastControls on the frozen mapped control index) converges to the commanded value, tick-based, so the bone pose the lab derives from is frame-caused",
+  "review_v25_command_only_negative": "NEW CommandOnly_FrozenBone_NeverScore: the claimed RIGHT Elena driver is disabled (the production bone writer is severed) while authorized frames stream and are admitted; two full open->target->release command cycles score ZERO reps and leave the difficulty exactly unchanged - only the actual bone transition counts, never the command ledger",
+  "review_v25_root_cause_channel_map": "WHY r8 needed the seam: the frames put the command on controls[4], but the frozen flexion map puts flexion channel 4 on control index FlexionControlIndices[4] = 5; the r8 commands never landed on the scored channel, the claimed-claim SetControls was a typed no-op, and the seam call was the only real writer. r9 rides the SAME frozen contract (Command() indexes FlexionControlIndices[4]) so the frame alone moves the bone",
+  "scope_discipline": "task-owned test file + evidence only; no production code changed this round (pair gate and policy lab stay as delivered in r7)"
+ },
+ "result": "PASS"
+}
