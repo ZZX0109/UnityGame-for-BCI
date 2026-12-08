@@ -472,3 +472,8 @@ See [results](../RESULTS.md) and `BuildOutput/Game04-render-gate-20261122/run-04
 - 过滤后姿态经 `JointLayoutBridge` 内部重载生成 legacy 快照，复用既有验证与深拷贝逻辑，避免再建临时 `PublicJointSample[]` 及 26 个中间对象；每个快照仍为每关节创建独立不可变 `PublicJointSample`，保持 `GetLegacySlots` 的快照隔离和 fail-closed 校验。上游 `TrackedJointSourceSeam.BuildFrame` 的独立帧快照分配未改变。
 - 左右手缓冲区互相独立；缺失关节的位置仍显式归零、旋转仍置单位四元数，以维持旧数组新建时的默认值行为。没有改 Host、Router、Composer、Driver 或唯一骨写入链。
 - 静态检查通过；正式调度仍是 `SAFE_STOP`，未运行 Unity 编译/测试/构建，也未测 Profiler 帧时。因此只报告源码分配点减少，不报告运行时性能提升。范围与未测项见 `evidence/Neuralife/A4-xr-pose-buffer-reuse-20261208.md`。
+
+## 2026-12-08｜A4 裸露腕前臂场景预览
+
+- IK 实验场景生成器附加 Elena 肤色的裸前臂网格后，调用现有 `FirstPersonBareForearmVisual.EnsureRuntimeVisual`；若旧 prefab 实例带有编织腕口，也会在编辑器场景中隐藏，运行时沿用同一辅助逻辑。
+- 未添加新骨骼写入路径。只执行 `git diff --check` 与源码审查；正式调度仍为 `SAFE_STOP`，没有运行 Unity/Editor、测试、构建，也未生成 XML 或 Elena 实际画面结果。

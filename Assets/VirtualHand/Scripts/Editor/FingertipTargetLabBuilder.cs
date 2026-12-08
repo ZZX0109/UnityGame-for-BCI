@@ -220,6 +220,10 @@ namespace Neuralife.VirtualHand.EditorTools
                     handRoot.transform, persistentMesh, skinMaterial))
                 throw new InvalidOperationException(
                     "Could not attach a bare Elena forearm for " + side + ".");
+
+            // Hide any legacy woven cuff in the authored lab scene as well as
+            // in the runtime fallback path.
+            FirstPersonBareForearmVisual.EnsureRuntimeVisual(handRoot.transform);
         }
 
         static ElenaNativeRigProfile LoadProfile(string path)
