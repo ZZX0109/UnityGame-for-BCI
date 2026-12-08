@@ -1,0 +1,78 @@
+{
+ "task": "GLM-H17-137",
+ "round": "r7",
+ "suite": "Neuralife.VirtualHand.Tests.BimanualSpatialReachLabTests",
+ "platform": "PlayMode",
+ "unity": "2022.3.62f3c1 batchmode -runTests",
+ "summary": {
+  "total": "12",
+  "passed": "12",
+  "failed": "0"
+ },
+ "cases": [
+  {
+   "name": "AlternatingReach_EitherOrder_LagReported",
+   "result": "Passed"
+  },
+  {
+   "name": "CommandOnly_Change_CannotScore",
+   "result": "Passed"
+  },
+  {
+   "name": "CrossedHands_MappingIsLive",
+   "result": "Passed"
+  },
+  {
+   "name": "Departure_DecaysVerdict_ReestablishDwell",
+   "result": "Passed"
+  },
+  {
+   "name": "NoLiveEdge_FailsClosed_Typed",
+   "result": "Passed"
+  },
+  {
+   "name": "NoRouter_FailsClosed_Typed",
+   "result": "Passed"
+  },
+  {
+   "name": "OneEdge_AuthorizesOneSample_TraceCarriesProvenance",
+   "result": "Passed"
+  },
+  {
+   "name": "OneFrozenSide_CannotScore",
+   "result": "Passed"
+  },
+  {
+   "name": "SavedScene_Status_Trace_Screenshot",
+   "result": "Passed"
+  },
+  {
+   "name": "StaleGap_AndDuplicateTimestamp_FailClosed",
+   "result": "Passed"
+  },
+  {
+   "name": "Synchronous_RequiresSimultaneousDwell",
+   "result": "Passed"
+  },
+  {
+   "name": "SynchronousReach_BothSides_Scores",
+   "result": "Passed"
+  }
+ ],
+ "receipts": {
+  "codeSha": "59e290c17888a8c5aec2cd64f4072c330be22930",
+  "codeShaNote": "the r7 code+evidence commit, measured from a clean tree BEFORE this receipts file exists",
+  "evidenceHeadSha": "final-HEAD-after-receipts-commit (documented in the receipt commit message; a file cannot contain its own committing SHA)",
+  "unityExitCode": "0",
+  "exitCodeSource": "measured by the runner, not hardcoded",
+  "capture": "r2-scene.png regenerated POST-COMMIT by the SavedScene test: bilateral Elena hands + status screen (scored=YES) with luminance-based left/right-half coverage asserted"
+ },
+ "review_responses": {
+  "review_v19_no_release_or_reflection_or_seam": "grep-verified ZERO SetFlexionControl, ReleaseControlWriter, HandInputRouter reflection (BindDrivers/RouteInputForTesting/_lastRouteTick), HandInteractionRouter event writes and SetGestures/RouteFrame helpers remain in the test file; the fixture instantiates the REAL Elena prefabs (the saved scene's hands are stripped instances with dangling driver fileIDs), the router's own EnsureDrivers claims both drivers and the claim is never released",
+  "review_v19_authorized_bilateral_production_input": "the flexion commands ride the authorized MANUAL frames' 20-channel Controls20 (index MCP on the frozen FlexionControlIndices[3] control index) submitted per tick for BOTH lanes; the router's composer applies them through ApplyRoutedControls on the claimed drivers - the UNIQUE production writer - and the lab measures the real tip motion those frames cause",
+  "review_v19_unseen_targets_real_arrival": "ReachSide servos an unseen walking command until the real routed tip settles inside the target radius (open -> half-flex -> servo), synchronous AND alternating orders score, the dwell window is the shared 0.1 s both-tips-in-band requirement, and the SavedScene test drives the full scored trial with the status screen showing scored=YES",
+  "review_v19_negatives_kept": "frozen side (movement-evidence typed refusal), wrong-side/crossed-hand mapping, command-only over a far marker, stale-gap/duplicate-timestamp, revoked-lane (provenance-no-accepted-edge) and no-router (provenance-router-missing) negatives all retained green",
+  "scope_discipline": "task-owned test file + evidence only; no production code changed this round"
+ },
+ "result": "PASS"
+}
