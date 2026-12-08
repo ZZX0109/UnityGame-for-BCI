@@ -1,0 +1,45 @@
+{
+  "task": "GLM-H17-145",
+  "round": "r5",
+  "platform": "PlayMode",
+  "editor": "2022.3.62f3c1 batchmode",
+  "summary": {
+    "total": 6,
+    "passed": 6,
+    "failed": 0,
+    "skipped": 0
+  },
+  "cases": [
+    {
+      "name": "Ghost_CarriesZeroAuthority_BothClones",
+      "result": "Passed",
+      "duration_ms": "0.615925"
+    },
+    {
+      "name": "GhostKey_GOnly_OtherKeysIgnored",
+      "result": "Passed",
+      "duration_ms": "0.145970"
+    },
+    {
+      "name": "GuidanceToggle_ActualBonesAndScore_Unchanged",
+      "result": "Passed",
+      "duration_ms": "0.651079"
+    },
+    {
+      "name": "ScoredHold_Bilateral_ExportsParsedArtifacts",
+      "result": "Passed",
+      "duration_ms": "1.415813"
+    },
+    {
+      "name": "SideSwitch_And_LostClone_Negatives",
+      "result": "Passed",
+      "duration_ms": "0.363096"
+    },
+    {
+      "name": "VerifierOwnedInput_MirrorParity_BothSides",
+      "result": "Passed",
+      "duration_ms": "0.152340"
+    }
+  ],
+  "notes": "R4 rework closed: trace.json (Right full_fist) and trace-left.json (Left hook_fist) exported ONLY from genuinely scored nonzero holds (holdSeconds 0.50, actualDeg 41.5/14.2/...), scene.png captured from the scored bilateral state, exported files asserted to parse with scored=true. Software display only - no patient measurement."
+}

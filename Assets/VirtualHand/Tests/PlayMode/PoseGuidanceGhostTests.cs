@@ -207,6 +207,9 @@ namespace Neuralife.VirtualHand.Tests
             }
 
             // the guidance screen carries reference + provenance
+            // (in-memory only: ARTIFACTS are exported exclusively by
+            // the scored-hold test so unscored state never overwrites
+            // them - the R4 finding)
             var screen = GameObject.Find("PoseGuidanceLabRoot/" +
                 "GuidanceScreen");
             Assert.IsNotNull(screen, "the guidance screen exists");
@@ -218,36 +221,6 @@ namespace Neuralife.VirtualHand.Tests
             string trace = _lab.ExportTrace();
             StringAssert.Contains("softwareOutput", trace);
             StringAssert.Contains("patientMeasurement", trace);
-
-            // deliverables: source-labelled trace + a readable capture
-            var dir = System.IO.Path.Combine(Application.dataPath, "..",
-                "evidence", "GLM-H17-145");
-            System.IO.Directory.CreateDirectory(dir);
-            System.IO.File.WriteAllText(
-                System.IO.Path.Combine(dir, "trace.json"), trace);
-            RenderSettings.ambientMode =
-                UnityEngine.Rendering.AmbientMode.Flat;
-            RenderSettings.ambientLight =
-                new Color(0.5f, 0.5f, 0.5f, 1f);
-            var cam = Camera.main;
-            Assert.IsNotNull(cam, "the saved scene has a camera");
-            int w = 1024, h = 640;
-            var rt = RenderTexture.GetTemporary(w, h, 24);
-            cam.targetTexture = rt;
-            cam.Render();
-            RenderTexture.active = rt;
-            var tex = new Texture2D(w, h, TextureFormat.RGB24, false);
-            tex.ReadPixels(new Rect(0, 0, w, h), 0, 0);
-            tex.Apply();
-            cam.targetTexture = null;
-            RenderTexture.active = null;
-            RenderTexture.ReleaseTemporary(rt);
-            var png = tex.EncodeToPNG();
-            System.IO.File.WriteAllBytes(System.IO.Path.Combine(dir,
-                "scene.png"), png);
-            Object.Destroy(tex);
-            Assert.Greater(png.Length, 20000L,
-                "a content-rich capture dwarfs a flat quad");
         }
 
         [UnityTest]
@@ -333,39 +306,19 @@ namespace Neuralife.VirtualHand.Tests
         }
 
         [UnityTest]
-        public IEnumerator SideSwitch_And_LostClone_Negatives_ScoredTrace()
+        public IEnumerator SideSwitch_And_LostClone_Negatives()
         {
-            // R3: source-switch + lost-display negatives, and a
-            // NONTRIVIAL SCORED trace (scored=true after a real
-            // out-of-band->in-band 0.5 s+ hold)
+            // R3 retained: source-switch + lost-display negatives;
+            // artifacts are NOT exported here (nothing this test does
+            // is scored, so it must never overwrite scored evidence)
             yield return LoadScene();
             yield return ArmCalibrateSample(
                 HandExercisePattern.FullFist(), HandSide.Right);
             yield return RampRealToTarget(HandExercisePattern.FullFist(),
                 HandSide.Right, 0.5f);
 
-            // sustained real hold: repeated evaluates across real time
-            // until the accepted hold door (>= 0.5 s in band) opens
-            int guard = 0;
-            while (!_lab.Scored && guard < 40)
-            {
-                _lab.EvaluateHold();
-                yield return new WaitForSecondsRealtime(0.1f);
-                guard++;
-            }
-            Assert.IsTrue(_lab.Scored,
-                "the sustained hold scores: " + _lab.LastRefusal);
-
-            // the trace now records a REAL scored verdict, not the r3
-            // all-zeros unscored display
-            string trace = _lab.ExportTrace();
-            StringAssert.Contains("\"scored\": true", trace);
-            StringAssert.Contains("\"pattern\": \"full_fist\"", trace);
-            StringAssert.Contains("\"side\": \"Right\"", trace);
-
             // SOURCE-SWITCH negative: re-arming the OTHER side moves
-            // the ghost mirror; the scored verifier record above is
-            // untouched and no ghost writes reach either real hand
+            // the ghost mirror; no ghost write reaches either real hand
             var rightThumbBefore =
                 _jointLab.ReadDrivenJoint(HandSide.Right, 0);
             yield return ArmCalibrateSample(
@@ -397,6 +350,110 @@ namespace Neuralife.VirtualHand.Tests
             StringAssert.StartsWith("ghost-root-missing",
                 _ghost.LastRefusal,
                 "the lost clone degrades with a typed refusal");
+        }
+
+        /// <summary>Writes the verifier's CURRENT trace to the evidence
+        /// dir and asserts the EXPORTED FILE (not just memory) records
+        /// a scored verdict with nonzero actual joint values - the R4
+        /// finding: artifacts must come from a genuinely scored,
+        /// nonzero real-hand hold and must never be overwritten by
+        /// earlier unscored tests.</summary>
+        void ExportAndAssertScored(string fileName,
+            string patternId, HandSide side)
+        {
+            var dir = System.IO.Path.Combine(Application.dataPath, "..",
+                "evidence", "GLM-H17-145");
+            System.IO.Directory.CreateDirectory(dir);
+            var path = System.IO.Path.Combine(dir, fileName);
+            System.IO.File.WriteAllText(path, _lab.ExportTrace());
+
+            // the EXPORTED artifact is what gets asserted
+            var text = System.IO.File.ReadAllText(path);
+            StringAssert.Contains("\"scored\": true", text,
+                fileName + " records the scored verdict");
+            StringAssert.Contains("\"pattern\": \"" + patternId + "\"",
+                text, fileName + " records the held pattern");
+            StringAssert.Contains("\"side\": \"" + side + "\"", text,
+                fileName + " records the holding side");
+            StringAssert.Contains("\"holdSeconds\": ", text,
+                fileName + " records the hold duration");
+            Assert.IsTrue(System.Text.RegularExpressions.Regex.IsMatch(
+                    text, "actualDeg\": [1-9]"),
+                fileName + " carries nonzero actual joint values " +
+                "(a real hold, not a neutral display)");
+        }
+
+        [UnityTest]
+        public IEnumerator ScoredHold_Bilateral_ExportsParsedArtifacts()
+        {
+            // R4: screenshot + JSON exported from a GENUINELY SCORED
+            // nonzero real-hand hold - bilateral (both sides), with
+            // score/hold/source/actual joint values in the trace and
+            // the visible ghost/actual distinction in the capture
+            yield return LoadScene();
+
+            // RIGHT full fist: ramp + sustained hold until scored
+            yield return ArmCalibrateSample(
+                HandExercisePattern.FullFist(), HandSide.Right);
+            yield return RampRealToTarget(HandExercisePattern.FullFist(),
+                HandSide.Right, 0.5f);
+            int guard = 0;
+            while (!_lab.Scored && guard < 40)
+            {
+                _lab.EvaluateHold();
+                yield return new WaitForSecondsRealtime(0.1f);
+                guard++;
+            }
+            Assert.IsTrue(_lab.Scored,
+                "the RIGHT sustained hold scores: " + _lab.LastRefusal);
+            ExportAndAssertScored("trace.json",
+                "full_fist", HandSide.Right);
+
+            // LEFT hook fist: the bilateral scored hold
+            yield return ArmCalibrateSample(
+                HandExercisePattern.HookFist(), HandSide.Left);
+            yield return RampRealToTarget(HandExercisePattern.HookFist(),
+                HandSide.Left, 0.5f);
+            guard = 0;
+            while (!_lab.Scored && guard < 40)
+            {
+                _lab.EvaluateHold();
+                yield return new WaitForSecondsRealtime(0.1f);
+                guard++;
+            }
+            Assert.IsTrue(_lab.Scored,
+                "the LEFT sustained hold scores: " + _lab.LastRefusal);
+            ExportAndAssertScored("trace-left.json",
+                "hook_fist", HandSide.Left);
+
+            // capture the scored scene: real hands hold BOTH scored
+            // poses beside their tinted display clones
+            RenderSettings.ambientMode =
+                UnityEngine.Rendering.AmbientMode.Flat;
+            RenderSettings.ambientLight =
+                new Color(0.5f, 0.5f, 0.5f, 1f);
+            var cam = Camera.main;
+            Assert.IsNotNull(cam, "the saved scene has a camera");
+            int w = 1024, h = 640;
+            var rt = RenderTexture.GetTemporary(w, h, 24);
+            cam.targetTexture = rt;
+            cam.Render();
+            RenderTexture.active = rt;
+            var tex = new Texture2D(w, h, TextureFormat.RGB24, false);
+            tex.ReadPixels(new Rect(0, 0, w, h), 0, 0);
+            tex.Apply();
+            cam.targetTexture = null;
+            RenderTexture.active = null;
+            RenderTexture.ReleaseTemporary(rt);
+            var png = tex.EncodeToPNG();
+            var pngPath = System.IO.Path.Combine(Application.dataPath,
+                "..", "evidence", "GLM-H17-145", "scene.png");
+            System.IO.File.WriteAllBytes(pngPath, png);
+            Object.Destroy(tex);
+            Assert.Greater(png.Length, 20000L,
+                "a content-rich capture dwarfs a flat quad");
+            Assert.IsTrue(System.IO.File.Exists(pngPath),
+                "the scored screenshot lands in the evidence dir");
         }
     }
 }
