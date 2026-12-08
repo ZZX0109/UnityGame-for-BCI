@@ -224,16 +224,27 @@ namespace Neuralife.VirtualHand
             return true;
         }
 
-        // The source payload was validated before filtering. Revalidate here
-        // before replacing the visible deep-copied legacy snapshot, matching
-        // ToLegacySlots' fail-closed behavior if the source array changed.
+        // The source payload was validated before filtering. Keep snapshot
+        // validation, alias handling, and deep-copy semantics in the existing
+        // bridge while supplying filtered poses from the reusable ID buffer.
         bool RetargetFilteredPayload(
             SeatedHandSide side, PublicJointSample[] declared, StreamSide stream)
         {
             var target = side == SeatedHandSide.Left ? _leftLegacySlots : _rightLegacySlots;
-            var check = ReferenceEquals(declared, target)
-                ? LayoutBridgeResult.Fail("ALIAS", "source and destination are the same array")
-                : JointLayoutBridge.ValidatePayload(declared);
+            var poses = stream.RetargetPoses;
+            var validity = stream.RetargetValidity;
+            poses[0] = default;
+            validity[0] = false;
+            for (int i = 0; i < JointLayoutBridge.PublicCount; i++)
+            {
+                var joint = declared[i];
+                poses[i + 1] = joint.Valid
+                    ? new Pose(stream.Filter.FilteredPosition(i), stream.Filter.FilteredRotation(i))
+                    : joint.Value;
+            }
+
+            var check = JointLayoutBridge.ToLegacySlotsWithPoseOverrides(
+                declared, target, poses);
             if (side == SeatedHandSide.Left) _leftPayloadValid = check.Ok;
             else _rightPayloadValid = check.Ok;
             if (!check.Ok)
@@ -243,26 +254,8 @@ namespace Neuralife.VirtualHand
                 return false;
             }
 
-            // Keep a fresh immutable sample per legacy slot, as the bridge
-            // did, while avoiding the temporary filtered sample array and
-            // its second set of 26 sample objects.
-            Array.Clear(target, 0, target.Length);
-            var poses = stream.RetargetPoses;
-            var validity = stream.RetargetValidity;
-            poses[0] = default;
-            validity[0] = false;
-            for (int i = 0; i < JointLayoutBridge.PublicCount; i++)
-            {
-                var joint = declared[i];
-                Pose pose = joint.Valid
-                    ? new Pose(stream.Filter.FilteredPosition(i), stream.Filter.FilteredRotation(i))
-                    : joint.Value;
-                target[i + 1] = new PublicJointSample(
-                    joint.Id, pose, joint.Valid, joint.Provenance);
-                poses[i + 1] = pose;
-                validity[i + 1] = joint.Valid;
-            }
-
+            for (int slot = 1; slot <= JointLayoutBridge.PublicCount; slot++)
+                validity[slot] = target[slot].Valid;
             ApplyRetargetedControls(side, stream, poses, validity);
             return true;
         }

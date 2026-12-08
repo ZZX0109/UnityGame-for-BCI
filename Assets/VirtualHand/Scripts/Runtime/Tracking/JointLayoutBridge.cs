@@ -99,6 +99,27 @@ namespace Neuralife.VirtualHand.Tracking
         /// a distinct 27-element array (aliasing is refused).
         /// </summary>
         public static LayoutBridgeResult ToLegacySlots(PublicJointSample[] payload, PublicJointSample[] legacySlots)
+            => ToLegacySlotsCore(payload, legacySlots, null);
+
+        /// <summary>
+        /// Public payload -> legacy snapshot, replacing valid samples' poses
+        /// from a 27-slot ID-indexed buffer. Invalid samples keep their source
+        /// pose. The standard payload validation, alias refusal and deep-copy
+        /// semantics are shared with <see cref="ToLegacySlots"/>.
+        /// </summary>
+        internal static LayoutBridgeResult ToLegacySlotsWithPoseOverrides(
+            PublicJointSample[] payload, PublicJointSample[] legacySlots,
+            Pose[] posesByLegacyId)
+        {
+            if (posesByLegacyId == null || posesByLegacyId.Length != LegacySlotCount)
+                return LayoutBridgeResult.Fail("POSES_LENGTH",
+                    $"pose overrides must have exactly {LegacySlotCount} slots, got {posesByLegacyId?.Length ?? 0}");
+            return ToLegacySlotsCore(payload, legacySlots, posesByLegacyId);
+        }
+
+        static LayoutBridgeResult ToLegacySlotsCore(
+            PublicJointSample[] payload, PublicJointSample[] legacySlots,
+            Pose[] posesByLegacyId)
         {
             if (legacySlots == null || legacySlots.Length != LegacySlotCount)
                 return LayoutBridgeResult.Fail("SLOTS_LENGTH",
@@ -112,7 +133,12 @@ namespace Neuralife.VirtualHand.Tracking
 
             Array.Clear(legacySlots, 0, LegacySlotCount);
             for (int id = 1; id <= PublicCount; id++)
-                legacySlots[id] = Copy(payload[id - 1]);
+            {
+                var sample = payload[id - 1];
+                legacySlots[id] = posesByLegacyId != null && sample.Valid
+                    ? Copy(sample, posesByLegacyId[id])
+                    : Copy(sample);
+            }
             return LayoutBridgeResult.Success;
         }
 
@@ -162,5 +188,8 @@ namespace Neuralife.VirtualHand.Tracking
 
         private static PublicJointSample Copy(PublicJointSample sample)
             => new PublicJointSample(sample.Id, sample.Value, sample.Valid, sample.Provenance);
+
+        private static PublicJointSample Copy(PublicJointSample sample, Pose pose)
+            => new PublicJointSample(sample.Id, pose, sample.Valid, sample.Provenance);
     }
 }

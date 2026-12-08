@@ -427,6 +427,6 @@ See [results](../RESULTS.md) and `BuildOutput/Game04-render-gate-20261122/run-04
 ## 2026-12-08｜A4 光学输入姿态转换缓冲区复用
 
 - 在现有 `XRHandsPoseProvider` 每手 `StreamSide` 内一次性创建并复用位置、旋转、Retarget Pose、Validity 和 20 通道输出缓冲区，消除每个新追踪帧在过滤/重定向路径中的 5 个定长数组分配；另取消第 6 个临时 `PublicJointSample[]`。
-- 过滤后直接构造公开的 legacy 快照对象，避免再建一个临时 `PublicJointSample[]` 及 26 个中间对象；每个快照仍为每关节创建独立不可变 `PublicJointSample`，保持 `GetLegacySlots` 的快照隔离和 fail-closed 校验。上游 `TrackedJointSourceSeam.BuildFrame` 的独立帧快照分配未改变。
+- 过滤后姿态经 `JointLayoutBridge` 内部重载生成 legacy 快照，复用既有验证与深拷贝逻辑，避免再建临时 `PublicJointSample[]` 及 26 个中间对象；每个快照仍为每关节创建独立不可变 `PublicJointSample`，保持 `GetLegacySlots` 的快照隔离和 fail-closed 校验。上游 `TrackedJointSourceSeam.BuildFrame` 的独立帧快照分配未改变。
 - 左右手缓冲区互相独立；缺失关节的位置仍显式归零、旋转仍置单位四元数，以维持旧数组新建时的默认值行为。没有改 Host、Router、Composer、Driver 或唯一骨写入链。
 - 静态检查通过；正式调度仍是 `SAFE_STOP`，未运行 Unity 编译/测试/构建，也未测 Profiler 帧时。因此只报告源码分配点减少，不报告运行时性能提升。范围与未测项见 `evidence/Neuralife/A4-xr-pose-buffer-reuse-20261208.md`。
