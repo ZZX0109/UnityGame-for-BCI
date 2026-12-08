@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Text.RegularExpressions;
 using NUnit.Framework;
@@ -272,6 +273,77 @@ namespace Neuralife.VirtualHand.Tests.Cycle01Kimi
 
         [Test]
         [Order(3)]
+        public void NativeBindingInfluenceScalesFlexSpreadAndOppositionOnRealBones()
+        {
+            using var h = new ElenaControlAuditHarness();
+            var halfProfile = h.CloneProfile();
+            SetBindingInfluence(halfProfile, 5, centered: false, influence: 0.5f);
+            SetBindingInfluence(halfProfile, 7, centered: true, influence: 0.5f);
+            SetBindingInfluence(halfProfile, 3, centered: true, influence: 0.5f);
+            h.RebindBoth(halfProfile);
+            var halfResponses = new Dictionary<string, float[]>();
+            foreach (string side in Sides)
+            {
+                var neutral = h.Apply(side, h.Neutral(), "Influence half neutral");
+                halfResponses[side] = new[]
+                {
+                    MeasureInfluencedChannel(h, side, neutral, 5, "index_02", "Flex influence half"),
+                    MeasureInfluencedChannel(h, side, neutral, 7, "index_01", "Spread influence half"),
+                    MeasureInfluencedChannel(h, side, neutral, 3, "thumb_base", "Opposition influence half")
+                };
+            }
+
+            var fullProfile = h.CloneProfile();
+            SetBindingInfluence(fullProfile, 5, centered: false, influence: 1f);
+            SetBindingInfluence(fullProfile, 7, centered: true, influence: 1f);
+            SetBindingInfluence(fullProfile, 3, centered: true, influence: 1f);
+            h.RebindBoth(fullProfile);
+            foreach (string side in Sides)
+            {
+                var neutral = h.Apply(side, h.Neutral(), "Influence full neutral");
+                float[] fullResponses =
+                {
+                    MeasureInfluencedChannel(h, side, neutral, 5, "index_02", "Flex influence full"),
+                    MeasureInfluencedChannel(h, side, neutral, 7, "index_01", "Spread influence full"),
+                    MeasureInfluencedChannel(h, side, neutral, 3, "thumb_base", "Opposition influence full")
+                };
+
+                AssertHalfScale(side + " index PIP flexion", halfResponses[side][0], fullResponses[0]);
+                AssertHalfScale(side + " index spread", halfResponses[side][1], fullResponses[1]);
+                AssertHalfScale(side + " thumb opposition", halfResponses[side][2], fullResponses[2]);
+                TestContext.WriteLine(string.Format(CultureInfo.InvariantCulture,
+                    "{0}: actual local-rotation delta (deg) PIP={1:F4}/{2:F4}, spread={3:F4}/{4:F4}, " +
+                    "opposition={5:F4}/{6:F4}; half/full ratios={7:F4}/{8:F4}/{9:F4}",
+                    side, halfResponses[side][0], fullResponses[0], halfResponses[side][1], fullResponses[1],
+                    halfResponses[side][2], fullResponses[2], halfResponses[side][0] / fullResponses[0],
+                    halfResponses[side][1] / fullResponses[1], halfResponses[side][2] / fullResponses[2]));
+            }
+        }
+
+        static float MeasureInfluencedChannel(ElenaControlAuditHarness h, string side,
+            ElenaControlAuditHarness.PoseSnapshot neutral, int control, string bone, string label)
+        {
+            float[] controls = h.Neutral();
+            controls[control] = 1f;
+            var posed = h.Apply(side, controls, label);
+            return ElenaControlAuditHarness.LocalDelta(neutral, posed, h.BoneIndex(bone));
+        }
+
+        static void SetBindingInfluence(ElenaNativeRigProfile profile, int control, bool centered, float influence)
+        {
+            var binding = profile.bindings.Single(b => b.control == control && b.centered == centered);
+            binding.influence = influence;
+        }
+
+        static void AssertHalfScale(string channel, float halfResponse, float fullResponse)
+        {
+            Assert.That(fullResponse, Is.GreaterThan(0.1f), channel + " must move the actual Elena bone");
+            Assert.That(halfResponse / fullResponse, Is.EqualTo(0.5f).Within(0.03f),
+                channel + " must apply ControlBinding.influence proportionally");
+        }
+
+        [Test]
+        [Order(4)]
         public void LeftAndRightUseTheDocumentedAnatomicalMirror()
         {
             using var h = new ElenaControlAuditHarness();
@@ -311,7 +383,7 @@ namespace Neuralife.VirtualHand.Tests.Cycle01Kimi
         }
 
         [Test]
-        [Order(4)]
+        [Order(5)]
         public void NegativeControlsDetectDeliberateMappingFaultsAndRejectInvalidInput()
         {
             using var h = new ElenaControlAuditHarness();
@@ -434,7 +506,7 @@ namespace Neuralife.VirtualHand.Tests.Cycle01Kimi
         }
 
         [Test]
-        [Order(5)]
+        [Order(6)]
         public void ActualAssetRunsAreDeterministic()
         {
             using var first = new ElenaControlAuditHarness();

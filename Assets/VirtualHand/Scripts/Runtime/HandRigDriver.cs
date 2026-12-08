@@ -173,10 +173,13 @@ namespace Neuralife.VirtualHand
         Quaternion[] _nativeOpen;
         Quaternion[] _nativeDelta;
         int[] _nativeFlexControl;
+        float[] _nativeFlexInfluence;
         int[] _nativeSpreadControl;
+        float[] _nativeSpreadInfluence;
         Vector3[] _nativeSpreadAxisLocal;
         int _nativeThumbBaseIndex = -1;
         int _nativeOppositionControl = -1;
+        float _nativeOppositionInfluence = 1f;
         Transform _nativeThumbEndpoint;
         Transform _nativeIndexEndpoint;
 
@@ -360,10 +363,13 @@ namespace Neuralife.VirtualHand
             _nativeOpen = open.ToArray();
             _nativeDelta = delta.ToArray();
             _nativeFlexControl = new int[_nativeTransforms.Length];
+            _nativeFlexInfluence = new float[_nativeTransforms.Length];
             _nativeSpreadControl = new int[_nativeTransforms.Length];
+            _nativeSpreadInfluence = new float[_nativeTransforms.Length];
             _nativeSpreadAxisLocal = new Vector3[_nativeTransforms.Length];
             _nativeThumbBaseIndex = -1;
             _nativeOppositionControl = -1;
+            _nativeOppositionInfluence = 1f;
             for (int b = 0; b < _nativeTransforms.Length; b++)
             {
                 string boneName = nativeProfile.bones[b].name;
@@ -374,7 +380,9 @@ namespace Neuralife.VirtualHand
                 if (control == -1 && Quaternion.Angle(Quaternion.identity, _nativeDelta[b]) > 0.01f)
                     control = -3;
                 _nativeFlexControl[b] = control;
+                _nativeFlexInfluence[b] = 1f;
                 _nativeSpreadControl[b] = -1;
+                _nativeSpreadInfluence[b] = 1f;
                 if (ElenaNativeRigProfile.MatchesBone(boneName, "thumb_base")) _nativeThumbBaseIndex = b;
             }
 
@@ -391,11 +399,20 @@ namespace Neuralife.VirtualHand
                     Debug.LogWarning("[HandRigDriver] native binding has unknown bone: " + binding.bonePath);
                     return false;
                 }
-                if (!binding.centered) continue;
+                float influence = Mathf.Clamp(binding.influence, 0f, 2f);
+                if (!binding.centered)
+                {
+                    // The profile binding table is authoritative when present;
+                    // the name map above remains a fallback for unbound native bones.
+                    _nativeFlexControl[found] = binding.control;
+                    _nativeFlexInfluence[found] = influence;
+                    continue;
+                }
                 string boneName = nativeProfile.bones[found].name;
                 if (ElenaNativeRigProfile.MatchesBone(boneName, "thumb_base"))
                 {
                     _nativeOppositionControl = binding.control;
+                    _nativeOppositionInfluence = influence;
                     continue;
                 }
                 // Older generated profiles reference the metacarpal base.
@@ -406,7 +423,11 @@ namespace Neuralife.VirtualHand
                 if (!ElenaNativeRigProfile.MatchesBone(boneName, stem + "_base") &&
                     !ElenaNativeRigProfile.MatchesBone(boneName, stem + "_01")) continue;
                 int mcp = FindNativeIndex(stem + "_01");
-                if (mcp >= 0) _nativeSpreadControl[mcp] = binding.control;
+                if (mcp >= 0)
+                {
+                    _nativeSpreadControl[mcp] = binding.control;
+                    _nativeSpreadInfluence[mcp] = influence;
+                }
             }
 
             _nativeThumbEndpoint = FindNativeSegmentTransform("thumb_03.R_end");
@@ -660,7 +681,7 @@ namespace Neuralife.VirtualHand
                 var t = _nativeTransforms[i];
                 if (t == null) continue;
 
-                float weight = NativeFlexWeight(_nativeFlexControl[i], v);
+                float weight = NativeFlexWeight(_nativeFlexControl[i], v) * _nativeFlexInfluence[i];
                 Quaternion rotation = _nativeOpen[i];
 
                 int spreadControl = _nativeSpreadControl[i];
@@ -668,7 +689,7 @@ namespace Neuralife.VirtualHand
                 if (spreadControl >= 0 && spreadAxis.sqrMagnitude > 1e-8f)
                 {
                     float centeredSpread = (Mathf.Clamp01(v[spreadControl]) - 0.5f) * 2f;
-                    rotation *= Quaternion.AngleAxis(centeredSpread * maxSpreadDeg, spreadAxis);
+                    rotation *= Quaternion.AngleAxis(centeredSpread * maxSpreadDeg * _nativeSpreadInfluence[i], spreadAxis);
                 }
                 // Spread turns the plane of flexion around the open-palm normal.
                 if (Mathf.Abs(weight) >= 1e-5f)
@@ -699,7 +720,7 @@ namespace Neuralife.VirtualHand
                 _nativeThumbEndpoint == null || _nativeIndexEndpoint == null) return;
 
             float centered = (Mathf.Clamp01(v[_nativeOppositionControl]) - 0.5f) * 2f;
-            float amount = Mathf.Clamp01(Mathf.Abs(centered) * nativeOppositionStrength);
+            float amount = Mathf.Clamp01(Mathf.Abs(centered) * nativeOppositionStrength * _nativeOppositionInfluence);
             if (amount < 1e-5f) return;
 
             var thumbBase = _nativeTransforms[_nativeThumbBaseIndex];

@@ -1,0 +1,13 @@
+side,channel,control_id,influence,actual_local_rotation_delta_deg,half_to_full_ratio
+left,Index.PIP.flexion,5,0.5,46.6041,0.5000
+left,Index.PIP.flexion,5,1.0,93.2081,0.5000
+left,Index.spread,7,0.5,5.0000,0.5000
+left,Index.spread,7,1.0,10.0000,0.5000
+left,Thumb.opposition,3,0.5,17.9627,0.5000
+left,Thumb.opposition,3,1.0,35.9255,0.5000
+right,Index.PIP.flexion,5,0.5,46.6041,0.5000
+right,Index.PIP.flexion,5,1.0,93.2081,0.5000
+right,Index.spread,7,0.5,5.0000,0.5000
+right,Index.spread,7,1.0,10.0000,0.5000
+right,Thumb.opposition,3,0.5,17.9627,0.5000
+right,Thumb.opposition,3,1.0,35.9255,0.5000

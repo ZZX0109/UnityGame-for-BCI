@@ -81,7 +81,7 @@ Positive high away-dot and negative low away-dot mean the endpoint moves away fr
 
 | Side | Neutral tip distance m | Low m | High m | Neutral separation deg | Low deg | High deg |
 |---|---:|---:|---:|---:|---:|---:|
-| left | 0.106160 | 0.181338 | 0.054945 | 35.925560 | 71.851110 | 0.000000 |
-| right | 0.106160 | 0.181338 | 0.054945 | 35.925560 | 71.851110 | 0.000000 |
+| left | 0.106160 | 0.144328 | 0.071647 | 35.925560 | 53.888350 | 17.962780 |
+| right | 0.106160 | 0.144328 | 0.071647 | 35.925560 | 53.888350 | 17.962780 |
 
-Opposition is evaluated by actual thumb/index endpoint geometry, not by a thumb quaternion alone.
+Opposition is evaluated by actual thumb/index endpoint geometry, not by a thumb quaternion alone. The high response uses the authored `ControlBinding.influence = 0.5` and is measured from actual Elena Transform readback.

@@ -231,8 +231,18 @@ namespace Neuralife.VirtualHand.Tests.Cycle01Kimi
 
         internal ElenaNativeRigProfile CloneProfileWithSwappedPaths(string first, string second)
         {
-            var clone = ScriptableObject.CreateInstance<ElenaNativeRigProfile>();
+            var clone = CloneProfile();
             clone.name = "K12 deliberately corrupted mapping";
+            int a = BoneIndex(first);
+            int b = BoneIndex(second);
+            (clone.bones[a].path, clone.bones[b].path) = (clone.bones[b].path, clone.bones[a].path);
+            return clone;
+        }
+
+        internal ElenaNativeRigProfile CloneProfile()
+        {
+            var clone = ScriptableObject.CreateInstance<ElenaNativeRigProfile>();
+            clone.name = "K12 cloned native profile";
             clone.modelName = Profile.modelName;
             clone.license = Profile.license;
             clone.bones = Profile.bones.Select(b => new ElenaNativeRigProfile.NativeBone
@@ -247,9 +257,6 @@ namespace Neuralife.VirtualHand.Tests.Cycle01Kimi
             clone.fistControls = (float[])Profile.fistControls.Clone();
             clone.pinchControls = (float[])Profile.pinchControls.Clone();
             clone.fingerSpheres = (ElenaNativeRigProfile.FingerSphere[])Profile.fingerSpheres.Clone();
-            int a = BoneIndex(first);
-            int b = BoneIndex(second);
-            (clone.bones[a].path, clone.bones[b].path) = (clone.bones[b].path, clone.bones[a].path);
             _extraObjects.Add(clone);
             return clone;
         }
@@ -261,6 +268,15 @@ namespace Neuralife.VirtualHand.Tests.Cycle01Kimi
             Assert.That(Right.HasNativeProfileBindings, Is.True);
             RightBones = ResolveBones(Right);
             Right.ResetControls();
+        }
+
+        internal void RebindBoth(ElenaNativeRigProfile profile)
+        {
+            Left.nativeProfile = profile;
+            Assert.That(Left.CacheBones(), Is.True);
+            Assert.That(Left.HasNativeProfileBindings, Is.True);
+            Left.ResetControls();
+            RebindRight(profile);
         }
 
         internal static string OutputRoot

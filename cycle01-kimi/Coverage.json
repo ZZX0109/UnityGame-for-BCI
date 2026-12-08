@@ -61,8 +61,8 @@
             "directBindingCount": 1,
             "directBindingsWithLocalReadback": 1,
             "respondingLocalBoneCount": 1,
-            "maxLocalDegrees": 35.925540924072269,
-            "maxWorldDegrees": 35.925498962402347,
+            "maxLocalDegrees": 17.962703704833986,
+            "maxWorldDegrees": 17.962703704833986,
             "nonTargetFingerMaxLocalDegrees": 0.0,
             "unlistedLocalCouplings": "",
             "active": true
@@ -361,8 +361,8 @@
             "directBindingCount": 1,
             "directBindingsWithLocalReadback": 1,
             "respondingLocalBoneCount": 1,
-            "maxLocalDegrees": 35.925540924072269,
-            "maxWorldDegrees": 35.925498962402347,
+            "maxLocalDegrees": 17.962703704833986,
+            "maxWorldDegrees": 17.962703704833986,
             "nonTargetFingerMaxLocalDegrees": 0.0,
             "unlistedLocalCouplings": "",
             "active": true
