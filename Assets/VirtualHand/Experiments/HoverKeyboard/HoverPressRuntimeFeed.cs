@@ -235,9 +235,13 @@ namespace Neuralife.VirtualHand.Experiments
             if (probeStatusScreen == null) return;
             var inv = System.Globalization.CultureInfo.InvariantCulture;
             string s = "SIMULATED PROBES - not hand tracking";
-            s += "\nactive hand=" + ActiveHand +
-                 " depth=" + ActiveDepthM.ToString("F4", inv) + "m" +
-                 " dir=" + Direction;
+            s += "\nhand=" + ActiveHand +
+                 " depth=" + ActiveDepthM.ToString("F3", inv) + "m" +
+                 " dir=" + Direction +
+                 " calibRev=" + (calibrationLab != null
+                     ? calibrationLab.Profile.Revision.ToString(inv)
+                     : "0");
+            s += "\nsource=SIMULATED-PROBES";
             s += "\ntext=" + (bridge != null ? bridge.Text : "");
             s += "\nTab=hand arrows=move Space=dive";
             s += "\nsoftware output only - no human input measured";

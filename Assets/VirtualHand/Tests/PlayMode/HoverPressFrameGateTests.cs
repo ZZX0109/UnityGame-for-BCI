@@ -376,6 +376,7 @@ namespace Neuralife.VirtualHand.Tests
             StringAssert.Contains("depth=", screen);
             StringAssert.Contains("dir=", screen);
             StringAssert.Contains("SIMULATED PROBES", screen);
+            StringAssert.Contains("no human input measured", screen);
             StringAssert.Contains("text=q", screen);
             StringAssert.Contains("no human input measured", screen);
             yield return null;
@@ -558,20 +559,53 @@ namespace Neuralife.VirtualHand.Tests
             // r6 (review v19): the POST-COMMIT VISUAL PROOF the review
             // demands. The saved scene is rendered at the operator
             // camera and the acceptance is PROGRAMMATIC, not author
-            // eyeballing:
-            //   1. both status screens' anchor transforms project INSIDE
-            //      the camera frustum (nothing clipped beyond frame);
-            //   2. the screen text lines are rendered at a world size
-            //      that maps to >= 12 px per line at the capture
-            //      resolution (legibility floor);
-            //   3. the bilateral Elena hands contribute large skin-tone
-            //      pixel clusters on BOTH sides of the frame center
-            //      (real hands, not just colored marker spheres).
-            // The capture is written to the SPEC artifact name
-            // evidence/GLM-H13-102/scene.png.
+            // eyeballing.
+            // r7 (review v22): the capture is a POST-COMMIT state, not a
+            // hovering pre-press one: the runtime feed first drives the
+            // right probe index through a real Q commit (text=q), and
+            // the spec field list (depth/direction/source/calibration)
+            // is back on the probe screen. The camera is framed so both
+            // Elena hands are fully inside the view (no top cut-off).
             yield return LoadScene();
             _feed.enabled = true;
             yield return null;
+
+            // ---- drive a REAL commit through the runtime feed ----
+            var bridge = _gate.GetComponent<DexterousInputLabBridge>();
+            Assert.IsTrue(_lab.SetBoardPose(new Vector3(0f, 0f, 0.35f),
+                Quaternion.identity), "flat pose accepted");
+            Assert.IsTrue(_lab.SetPersonalScale(1.0), "unit scale");
+            _feed.SynthesizeAndQueue();
+            yield return null;
+            _gate.ResetDiagnostics();
+
+            var canonical = SpatialKeyboardCalibrationLab
+                .CanonicalKeyCentre('Q');
+            var right = _probeRight;
+            right.rotation = Quaternion.identity;
+            // the anchor goes where the INDEX tip must be minus the
+            // feed's own per-tip offsets (spread -12 mm along
+            // anchor.right, lift 0 along anchor.up for the index) - or
+            // the tip lands 12 mm off the key centre in the gap
+            right.position = _board.TransformPoint(
+                canonical + new Vector3(0, 0.03f, 0)) -
+                right.right * HoverPressRuntimeFeed.TipSpreadX[1];
+            // the calibration change is consumed by ONE flush frame (the
+            // masked reset forward records no trajectory), then the dive
+            // starts from a clean prior-above state
+            _feed.SynthesizeAndQueue();
+            yield return null;
+            _gate.ResetDiagnostics();
+            for (int i = 0; i < 6; i++)
+            {
+                _feed.SynthesizeAndQueue();
+                yield return null; // the gate Update drains
+                if (i < 5) right.position -= _board.up * 0.007f;
+            }
+            // the commit is REAL and NONEMPTY before the capture
+            Assert.AreEqual("q", bridge.Text,
+                "the feed drove a real Q commit before the capture");
+
             var camGo = GameObject.Find("CaptureCamera");
             Assert.IsNotNull(camGo, "the capture camera exists");
             var cam = camGo.GetComponent<Camera>();
@@ -645,6 +679,39 @@ namespace Neuralife.VirtualHand.Tests
             Assert.That(rightSkin, Is.GreaterThan(40),
                 "the RIGHT Elena hand is visible (" + rightSkin +
                 " skin samples)");
+
+            // (4) r7 (review v22): the screens' TEXT is verified
+            // nonempty and spec-complete at capture time - the probe
+            // screen carries depth/direction/source/calibration fields
+            // and the committed text, the gate screen the counter
+            // fields; and the hands are FULLY inside frame (the top of
+            // the highest Elena transform is below the frame top edge)
+            string probeText = mesh.text;
+            StringAssert.Contains("text=q", probeText);
+            StringAssert.Contains("source=SIMULATED-PROBES", probeText);
+            StringAssert.Contains("depth=", probeText);
+            StringAssert.Contains("dir=", probeText);
+            StringAssert.Contains("calibRev=", probeText);
+            string gateText = gateT.GetComponent<TextMesh>().text;
+            StringAssert.Contains("forwarded=", gateText);
+
+            foreach (var handName in new[] { "ElenaHand_L", "ElenaHand_R" })
+            {
+                var hand = GameObject.Find(handName);
+                Assert.IsNotNull(hand, handName + " exists");
+                foreach (var rend in hand.GetComponentsInChildren<
+                    Renderer>())
+                {
+                    var top = cam.WorldToViewportPoint(
+                        rend.bounds.center + rend.bounds.extents);
+                    var bottom = cam.WorldToViewportPoint(
+                        rend.bounds.center - rend.bounds.extents);
+                    Assert.That(top.y, Is.LessThanOrEqualTo(1.0f),
+                        handName + " is not cut off at the frame top");
+                    Assert.That(bottom.y, Is.GreaterThanOrEqualTo(0.0f),
+                        handName + " is not cut off at the frame bottom");
+                }
+            }
             Object.Destroy(tex);
             yield return null;
         }

@@ -102,16 +102,14 @@ namespace Neuralife.VirtualHand.EditorTools
                         lPrefab);
                     l.name = "ElenaHand_L";
                     l.transform.SetPositionAndRotation(
-                        boardT.position - boardT.right * 0.10f +
-                        boardT.up * 0.08f,
+                        boardT.position - boardT.right * 0.10f,
                         Quaternion.LookRotation(boardT.forward,
                                                 boardT.up));
                     var r = (GameObject)PrefabUtility.InstantiatePrefab(
                         rPrefab);
                     r.name = "ElenaHand_R";
                     r.transform.SetPositionAndRotation(
-                        boardT.position + boardT.right * 0.10f +
-                        boardT.up * 0.08f,
+                        boardT.position + boardT.right * 0.10f,
                         Quaternion.LookRotation(boardT.forward,
                                                 boardT.up));
                 }
@@ -200,12 +198,12 @@ namespace Neuralife.VirtualHand.EditorTools
             {
                 var camGo = new GameObject("CaptureCamera");
                 camGo.transform.SetParent(root.transform, false);
-                camGo.transform.position = new Vector3(0f, 0.22f, 0.85f);
+                camGo.transform.position = new Vector3(0f, 0.30f, 1.00f);
                 camGo.transform.rotation = Quaternion.LookRotation(
-                    new Vector3(0f, 0.05f, 0.35f) -
-                    new Vector3(0f, 0.22f, 0.85f));
+                    new Vector3(0f, 0.10f, 0.35f) -
+                    new Vector3(0f, 0.30f, 1.00f));
                 var cam = camGo.AddComponent<Camera>();
-                cam.fieldOfView = 58f;
+                cam.fieldOfView = 62f;
                 cam.clearFlags = CameraClearFlags.SolidColor;
                 cam.backgroundColor = new Color(0.03f, 0.05f, 0.08f, 1f);
             }
