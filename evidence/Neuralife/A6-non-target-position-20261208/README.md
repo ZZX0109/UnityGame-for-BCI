@@ -57,7 +57,7 @@ The focused PlayMode case covers the real imported Elena transforms, mapping met
 
 ## Independent offline recomputation
 
-`recompute_motion_trace.py` independently reads the compressed trace and integrity receipt, verifies the archive and decompressed JSON hashes/byte counts, maps each side's target bone paths to the recorded bone path table, then recomputes the finite-pair non-target RMS for every side and frame from the baseline and wrist-local positions. It does not call Unity or the C# metric implementation.
+`recompute_motion_trace.py` independently reads the compressed trace and integrity receipt, verifies the archive and decompressed JSON hashes/byte counts, maps each side's target bone paths to the recorded bone path table, and recomputes the finite-pair non-target RMS for every side and frame from the baseline and wrist-local positions. It also recomputes four recorded control metrics from the stored 20-channel arrays and observed frame times. It does not call Unity or the C# metric implementation.
 
 Command:
 
@@ -65,7 +65,11 @@ Command:
 python evidence\Neuralife\A6-non-target-position-20261208\recompute_motion_trace.py evidence\Neuralife\A6-non-target-position-20261208\motion-trace.json.gz
 ```
 
-Result: 822 frames × 2 sides, 0 per-frame metric mismatches at a `1e-6` Unity-unit tolerance; maximum recomputed-versus-recorded RMS difference was `2.312898249659523e-10` Unity units. The recomputed final-frame values match the integrity receipt: Left denominator 68 and RMS `0.005291064826405839`; Right denominator 69 and RMS `0`. The script writes the machine-readable result to [motion-trace.independent-recompute.json](motion-trace.independent-recompute.json).
+Result: 822 frames × 2 sides, 0 non-target displacement mismatches at a `1e-6` Unity-unit tolerance; maximum recomputed-versus-recorded RMS difference was `2.312898249659523e-10` Unity units. The recomputed final-frame values match the integrity receipt: Left denominator 68 and RMS `0.005291064826405839`; Right denominator 69 and RMS `0`.
+
+For each side, all 822 rows also match for control error, control slew rate, the legacy control-jitter fields, and the control-jitter proxy (6,576 side/metric rows total, 0 mismatches). Control error is the RMS difference between composed and applied normalized controls. Slew rate uses applied-control deltas divided by the elapsed observed time, and is only valid across consecutive routed frames with the same source, source ID, and epoch. The legacy `controlJitter*` fields store that same slew rate for schema compatibility; they are not a jitter measure. `controlJitterProxy` is the RMS change in per-channel control rate across adjacent rate midpoints, in normalized control units/s². Treat it as a smoothness proxy, not a frequency-domain tremor measurement. The comparison tolerances are `1e-6` for control error, `1e-5` for slew rate and legacy fields, and `1e-3` for the proxy, each with a `1e-6` relative allowance. The largest absolute differences were `3.725290298461914e-09` for slew rate and `3.814697265625e-06` for the proxy; all differences were within tolerance.
+
+The script writes the machine-readable result to [motion-trace.independent-recompute.json](motion-trace.independent-recompute.json).
 
 ## Remaining A6 work
 
