@@ -562,6 +562,68 @@ namespace Neuralife.VirtualHand.PlayTests
 
         [UnityTest]
         [Category("CODEXH12005")]
+        public IEnumerator SceneReplayFingerCurlMovesTheSampledIndexTip()
+        {
+            EditorSceneManager.LoadSceneInPlayMode(ScenePath,
+                new LoadSceneParameters(LoadSceneMode.Single));
+            for (int i = 0; i < 5; i++) yield return null;
+
+            HostContactBatchRouter router = Object.FindObjectOfType<HostContactBatchRouter>(true);
+            IntegratedDexterousInputLabDriver driver =
+                Object.FindObjectOfType<IntegratedDexterousInputLabDriver>(true);
+            Assert.That(router, Is.Not.Null);
+            Assert.That(driver, Is.Not.Null);
+            Assert.That(driver.softwarePoseSource, Is.Not.Null);
+            ElenaSkinContactSampler sampler = router.handSamplers.Single(x =>
+                x != null && x.hand == FingerContactHand.Right);
+
+            var fingers = new[]
+            {
+                FingerContactFinger.Thumb,
+                FingerContactFinger.Index,
+                FingerContactFinger.Middle,
+                FingerContactFinger.Ring,
+                FingerContactFinger.Little,
+            };
+            var baseline = new Vector3[fingers.Length];
+            for (int i = 0; i < fingers.Length; i++)
+            {
+                Assert.That(sampler.TryGetTipTransform(fingers[i], out Transform tip, out _), Is.True);
+                baseline[i] = tip.position;
+            }
+
+            driver.softwarePoseSource.right.SetCurl(1, 0.5f);
+            for (int i = 0; i < 5; i++) yield return null;
+
+            var displacement = new float[fingers.Length];
+            for (int i = 0; i < fingers.Length; i++)
+            {
+                Assert.That(sampler.TryGetTipTransform(fingers[i], out Transform tip, out _), Is.True);
+                displacement[i] = Vector3.Distance(baseline[i], tip.position);
+            }
+
+            string displacementSummary = string.Join(", ", fingers.Select((finger, index) =>
+                finger + "=" + displacement[index].ToString("R",
+                    System.Globalization.CultureInfo.InvariantCulture)));
+            Debug.Log("[CODEX-H12-005] SceneReplayFingerTipDisplacementsM=" +
+                displacementSummary);
+            Assert.That(displacement[(int)FingerContactFinger.Index], Is.GreaterThan(0.01f),
+                "the scene contact sampler must read the moved right index tip; " + displacementSummary);
+            for (int i = 0; i < displacement.Length; i++)
+            {
+                if (i == (int)FingerContactFinger.Index) continue;
+                Assert.That(driver.softwarePoseSource.right.Curl(i), Is.Zero,
+                    "the software pose source must leave non-index curl channels unchanged");
+                float allowedCoupledDisplacement = i == (int)FingerContactFinger.Thumb
+                    ? 0.025f : 0.005f;
+                Assert.That(displacement[i], Is.LessThan(allowedCoupledDisplacement),
+                    "the existing native Elena profile has limited palm coupling; unexpected " +
+                    "movement was observed; " + displacementSummary);
+            }
+        }
+
+        [UnityTest]
+        [Category("CODEXH12005")]
         public IEnumerator AllTenFingerIdentitiesCanTypeTheSameSpatialKey()
         {
             EditorSceneManager.LoadSceneInPlayMode(ScenePath,
