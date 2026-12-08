@@ -57,6 +57,7 @@ namespace Neuralife.VirtualHand.Rehabilitation
         public bool MovedSinceConfigure => _movedSinceConfigure;
         public bool EnteredThisTrial => _enteredThisTrial;
 
+
         /// <summary>Dwell seconds accumulated near the current target.</summary>
         public float DwellSeconds => _dwellSeconds;
 
@@ -65,6 +66,20 @@ namespace Neuralife.VirtualHand.Rehabilitation
         // r2 freshness contract state
         Vector3? _prevTipPosition;
         string _tipSourcePath = string.Empty;
+
+        // r3 (review v7): SOURCE/EPOCH/TIMESTAMP freshness gate — the
+        // read is consumable only while the declared provenance triple
+        // matches the live sampler read; a movement-only heuristic is
+        // NOT freshness (a relocated rig replays motion faithfully).
+        string _lastSourceLabel = string.Empty;
+        long _lastSourceEpoch;
+        double _lastSourceTimestamp = double.NaN;
+        string _activeSourceLabel = "MANUAL";
+        long _activeSourceEpoch;
+        // duplicate-timestamp ledger of the last accepted sample
+        double _lastAcceptedTimestamp = double.NaN;
+        // target position when the current dwell attempt started
+        Vector3? _dwellTargetPosition;
 
         /// <summary>r2: the sampler-relative bone path of the last actual
         /// tip read (provenance for the trace).</summary>
@@ -121,6 +136,53 @@ namespace Neuralife.VirtualHand.Rehabilitation
         /// frozen reads.</summary>
         public bool SampleActualOutput()
         {
+            return SampleActualOutput(Time.unscaledTimeAsDouble);
+        }
+
+        /// <summary>r3 (review v7): overload with an EXPLICIT source
+        /// stamp — (sourceLabel, epoch, timestamp) must advance; a
+        /// duplicate (epoch, timestamp) pair is a typed refusal because
+        /// a replayed frame would otherwise double-count dwell.</summary>
+        public bool SampleActualOutput(string sourceLabel, long epoch,
+            double timestamp)
+        {
+            if (string.IsNullOrEmpty(sourceLabel))
+            {
+                LastRefusal = "source-label-missing";
+                return false;
+            }
+            if (epoch <= 0)
+            {
+                LastRefusal = "source-epoch-invalid";
+                return false;
+            }
+            if (double.IsNaN(timestamp) || double.IsInfinity(timestamp))
+            {
+                LastRefusal = "source-timestamp-invalid";
+                return false;
+            }
+            if (epoch == _lastSourceEpoch &&
+                timestamp <= _lastSourceTimestamp)
+            {
+                LastRefusal = "duplicate-source-timestamp";
+                return false;
+            }
+            _activeSourceLabel = sourceLabel;
+            _activeSourceEpoch = epoch;
+            _lastSourceTimestamp = timestamp;
+            _lastSourceEpoch = epoch;
+            return SampleActualOutput(timestamp);
+        }
+
+        bool SampleActualOutput(double timestamp)
+        {
+            // duplicate/monotonic timestamp ledger for ALL sample paths
+            if (!double.IsNaN(_lastAcceptedTimestamp) &&
+                timestamp <= _lastAcceptedTimestamp)
+            {
+                LastRefusal = "duplicate-sample-timestamp";
+                return false;
+            }
             var sampler = _side == HandSide.Left ? leftSampler : rightSampler;
             if (sampler == null)
             {
@@ -144,6 +206,8 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 return false;
             }
             _tipSourcePath = path;
+            _lastAcceptedTimestamp = timestamp;
+            _lastSourceLabel = _activeSourceLabel;
             _distanceM = Vector3.Distance(tip.position,
                 targetMarker.position);
             // r2 freshness (review hour0845): MOVEMENT EVIDENCE — the tip
@@ -194,6 +258,7 @@ namespace Neuralife.VirtualHand.Rehabilitation
                     _enteredThisTrial = true;
                     _dwellSeconds = 0f;
                     _dwellStarted = true;
+                    _dwellTargetPosition = targetMarker.position;
                     _lastTouchTime = Time.unscaledTime;
                     LastRefusal = "entered; dwell 0.00 s (min " +
                         DwellSecondsRequired.ToString("0.00",
@@ -201,7 +266,21 @@ namespace Neuralife.VirtualHand.Rehabilitation
                                 .InvariantCulture) + " s)";
                     return false;
                 }
-                float delta = Time.unscaledTime - _lastTouchTime;
+                // r3 (review v7): the target MOVING mid-dwell resets the
+            // dwell even when the tip stays inside the radius — the old
+            // "target move within radius does not reset dwell" leak
+            if (_dwellTargetPosition.HasValue &&
+                (targetMarker.position - _dwellTargetPosition.Value)
+                    .sqrMagnitude >= 4e-6f)
+            {
+                _dwellSeconds = 0f;
+                _dwellStarted = true;
+                _lastTouchTime = Time.unscaledTime;
+                _dwellTargetPosition = targetMarker.position;
+                LastRefusal = "target-moved; dwell reset";
+                return false;
+            }
+            float delta = Time.unscaledTime - _lastTouchTime;
                 _lastTouchTime = Time.unscaledTime;
                 _dwellSeconds += Mathf.Min(delta, 0.5f);
                 if (_dwellSeconds >= DwellSecondsRequired)
@@ -226,6 +305,7 @@ namespace Neuralife.VirtualHand.Rehabilitation
             _insideRadius = false;
             _dwellStarted = false;
             _dwellSeconds = 0f;
+            _dwellTargetPosition = null;
             _lastTouchTime = -1f;
             LastRefusal = "out-of-touch-radius " +
                 _distanceM.ToString("0.000",
@@ -292,6 +372,28 @@ namespace Neuralife.VirtualHand.Rehabilitation
 
         /// <summary>Machine-readable record: provenance banner, waypoint
         /// state and every metric the spec lists.</summary>
+        /// <summary>r3 test seam: the same trial reset the operator Tab
+        /// route triggers (no separate write path).</summary>
+        public void ResetTrialStateForTest() => ResetTrialState("test");
+
+        /// <summary>r3: one trial-state reset shared by Configure, the
+        /// operator R key and the Tab side switch (reason labels the
+        /// status line honestly).</summary>
+        void ResetTrialState(string reason)
+        {
+            _dwellStarted = false;
+            _dwellSeconds = 0f;
+            _lastTouchTime = -1f;
+            _insideRadius = false;
+            _enteredThisTrial = false;
+            _completedThisTrial = false;
+            _movedSinceConfigure = false;
+            _configureTipPosition = null;
+            _prevTipPosition = null;
+            _dwellTargetPosition = null;
+            LastRefusal = "trial-reset: " + reason;
+        }
+
         public string ExportTrace()
         {
             var inv = System.Globalization.CultureInfo.InvariantCulture;
@@ -342,8 +444,13 @@ namespace Neuralife.VirtualHand.Rehabilitation
             if (Input.GetKeyDown(KeyCode.Alpha5))
                 _finger = FingerContactFinger.Little;
             if (Input.GetKeyDown(KeyCode.Tab))
+            {
                 _side = _side == HandSide.Left
                     ? HandSide.Right : HandSide.Left;
+                // r3 (review v7): switching sides mid-trial resets the
+                // trial state — dwell/completion never leak across sides
+                ResetTrialState("side-switch");
+            }
             if (targetMarker != null)
             {
                 const float step = 0.01f;
@@ -362,7 +469,11 @@ namespace Neuralife.VirtualHand.Rehabilitation
             }
             if (Input.GetKeyDown(KeyCode.H))
             {
-                if (SampleActualOutput()) Evaluate();
+                // operator path: MANUAL provenance with a monotonic
+                // frame stamp (r3 gate: source/epoch/timestamp)
+                if (SampleActualOutput("MANUAL", 1,
+                        Time.unscaledTimeAsDouble) && Evaluate())
+                    _completedCount += 0; // latched inside Evaluate
             }
             if (Input.GetKeyDown(KeyCode.R))
                 Reset();

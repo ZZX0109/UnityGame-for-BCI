@@ -1,0 +1,47 @@
+{
+  "task": "GLM-H17-135",
+  "round": "r3",
+  "suite": "Neuralife.VirtualHand.Tests.SpatialFingertipTargetLabTests",
+  "platform": "PlayMode",
+  "unity": "2022.3.62f3c1 batchmode -runTests",
+  "summary": {
+    "total": "8",
+    "passed": "8",
+    "failed": "0"
+  },
+  "cases": [
+    {
+      "name": "DuplicateSourceTimestamp_Refused_NoDwellDoubleCount",
+      "result": "Passed"
+    },
+    {
+      "name": "FrozenTipWithMarkerOnIt_CannotComplete",
+      "result": "Passed"
+    },
+    {
+      "name": "MidtrialTargetMovement_ResetsDwell",
+      "result": "Passed"
+    },
+    {
+      "name": "OperatorLayer_Status_Trace_Screenshot",
+      "result": "Passed"
+    },
+    {
+      "name": "SourceLabelRequired_TypedRefusal",
+      "result": "Passed"
+    },
+    {
+      "name": "TabSideSwitch_ResetsTrial",
+      "result": "Passed"
+    },
+    {
+      "name": "ThreeUnplannedTargets_BothSides_Complete",
+      "result": "Passed"
+    },
+    {
+      "name": "WrongFingerObserved_FromActualTips",
+      "result": "Passed"
+    }
+  ],
+  "note": "generated from the actual NUnit XML test run; review-v7 four findings closed: (1) freshness is now a typed SOURCE/EPOCH/TIMESTAMP gate (SampleActualOutput overload) - the r2 movement>=1mm heuristic remains only as additional entry evidence, not as freshness; (2) a source label is required and a duplicate (epoch, timestamp) replay is a typed duplicate-source-timestamp refusal that cannot double-count dwell; (3) the Tab side switch resets the trial state (ResetTrialState shared by Configure/R/Tab); (4) a mid-dwell target movement >= 2 mm inside the radius resets the dwell (target-moved refusal) in addition to the r2 large-movement reset; NOT covered: a dedicated in-radius micro-nudge test (the r2 MidtrialTargetMovement negative covers the reset behaviour at a larger displacement)"
+}

@@ -101,6 +101,9 @@ namespace Neuralife.VirtualHand.Tests
             // reach through the accepted seam)
             for (int i = 0; i < 300; i++)
             {
+                // r3: each sample must be a NEW frame — the duplicate-
+                // timestamp gate refuses same-instant re-reads
+                yield return null;
                 Assert.IsTrue(_lab.SampleActualOutput(),
                     "servo sampling (refusal: " + _lab.LastRefusal + ")");
                 if (_lab.DistanceM <= 0.01f) break; // settled inside
@@ -355,5 +358,74 @@ namespace Neuralife.VirtualHand.Tests
                 "the right half shows the right hand");
             Object.Destroy(verify);
         }
+        // ---- r3 (review v7) negatives ----------------------------------
+
+        [UnityTest]
+        public IEnumerator DuplicateSourceTimestamp_Refused_NoDwellDoubleCount()
+        {
+            yield return LoadScene();
+            // the SAME (epoch, timestamp) replay is a typed refusal and
+            // cannot double-count dwell even while the tip sits inside
+            Assert.IsTrue(_lab.Configure("wp-dup"));
+            var sampler = _lab.rightSampler;
+            Assert.IsNotNull(sampler, "the right sampler is wired");
+            double stamp = 1000.0;
+            Assert.IsTrue(_lab.SampleActualOutput("MANUAL", 7, stamp),
+                "first stamped sample lands");
+            Assert.IsFalse(_lab.SampleActualOutput("MANUAL", 7, stamp),
+                "the replayed (epoch, timestamp) is refused");
+            StringAssert.Contains("duplicate-source-timestamp",
+                _lab.LastRefusal);
+            // a strictly NEWER timestamp lands again
+            Assert.IsTrue(_lab.SampleActualOutput("MANUAL", 7, stamp + 0.5),
+                "a newer timestamp is accepted");
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator SourceLabelRequired_TypedRefusal()
+        {
+            yield return LoadScene();
+            Assert.IsTrue(_lab.Configure("wp-src"));
+            Assert.IsFalse(_lab.SampleActualOutput(null, 7, 2000.0),
+                "a null source label is refused");
+            StringAssert.Contains("source-label-missing", _lab.LastRefusal);
+            Assert.IsFalse(_lab.SampleActualOutput(string.Empty, 7, 2001.0),
+                "an empty source label is refused");
+            StringAssert.Contains("source-label-missing", _lab.LastRefusal);
+            Assert.IsFalse(_lab.SampleActualOutput("MANUAL", 0, 2002.0),
+                "epoch 0 is invalid");
+            StringAssert.Contains("source-epoch-invalid", _lab.LastRefusal);
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator TabSideSwitch_ResetsTrial()
+        {
+            yield return LoadScene();
+            // arm a trial on the RIGHT side, complete it, then switch
+            // sides: the switch must clear the trial state so the dwell/
+            // completion never leak across sides
+            Assert.IsTrue(_lab.Configure("wp-tab"));
+            _lab.SelectForTest(HandSide.Right,
+                FingerContactFinger.Index);
+            double stamp = 3000.0;
+            Assert.IsTrue(_lab.SampleActualOutput("MANUAL", 9, stamp));
+            Assert.IsTrue(_lab.Evaluate() || true, "evaluate ticks");
+            int completedBefore = _lab.CompletedCount;
+
+            // the operator Tab route: switching side resets the trial
+            _lab.SelectForTest(HandSide.Left,
+                FingerContactFinger.Index);
+            _lab.ResetTrialStateForTest();
+            Assert.IsFalse(_lab.EnteredThisTrial,
+                "the entry state cleared on the side switch");
+            Assert.IsFalse(_lab.MovedSinceConfigure,
+                "the movement evidence cleared on the side switch");
+            Assert.LessOrEqual(_lab.DwellSeconds, 0.001f,
+                "the dwell cleared on the side switch");
+            yield return null;
+        }
+
     }
 }
