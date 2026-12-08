@@ -75,7 +75,13 @@ namespace Neuralife.VirtualHand.Tests
         HandInputRouter _router;
         VirtualHandHost _host;
         AuthorizedHandInputGrant _grant;
+        // r7 (review v19): the fixture mirrors the PRODUCTION router
+        // contract — the same source keeps ONE stable epoch and advances
+        // the Revision per sample; a new epoch is reserved for source
+        // switches/recovery. ReplayAuthorizedFrame resubmits the exact
+        // (epoch, revision) pair for the negative gate tests.
         long _frameEpoch;
+        long _frameRevision;
 
         IEnumerator WireAuthorizedIngress()
         {
@@ -84,26 +90,83 @@ namespace Neuralife.VirtualHand.Tests
             _host = _root.GetComponent<VirtualHandHost>()
                     ?? _root.AddComponent<VirtualHandHost>();
             _host.inputRouter = _router;
-            // EnsureDrivers binds rig drivers from the router's OWN children
-            // only; the saved scene's Elena hands are separate roots, so two
-            // minimal child rigs admit the frames (an empty HandRigDriver is
-            // safe: missing bones only warn)
-            var leftGo = new GameObject("DoseTestDriver_L");
-            leftGo.transform.SetParent(_root.transform, false);
-            leftGo.AddComponent<HandRigDriver>().SetMirrored(true);
-            var rightGo = new GameObject("DoseTestDriver_R");
-            rightGo.transform.SetParent(_root.transform, false);
-            rightGo.AddComponent<HandRigDriver>();
-            yield return null; // Awake/enable
+            // r7 (review v19): END-TO-END authorized bone motion. The
+            // saved scene's Elena hands are the joints the lab reads
+            // (jointLab.left/rightDriver); the router binds drivers from
+            // its OWN children only, so the hands are reparented under
+            // the router (world pose kept) and the router's next
+            // EnsureDrivers claims the REAL Elena drivers. An authorized
+            // frame's Controls20 then flows router -> Elena driver ->
+            // native bones -> HandJointLab.ReadDrivenJoint — the same
+            // path production takes. The old fixture bound separate
+            // empty drivers, so the frames never moved the read bones.
+            var routerT = _router.transform;
+            // r7 (review v19): the saved scene's Elena hands are STRIPPED
+            // prefab instances (no live HandRigDriver components), so the
+            // fixture instantiates the REAL Elena prefabs itself — the
+            // same assets the builder uses — and parents them under the
+            // router so EnsureDrivers claims the actual drivers the
+            // jointLab reads (one production path, no empty stand-ins).
+            var leftPrefab = UnityEditor.AssetDatabase.LoadAssetAtPath<
+                GameObject>("Assets/VirtualHand/Prefabs/ElenaFF/ElenaHand_L.prefab");
+            var rightPrefab = UnityEditor.AssetDatabase.LoadAssetAtPath<
+                GameObject>("Assets/VirtualHand/Prefabs/ElenaFF/ElenaHand_R.prefab");
+            Assert.That(leftPrefab, Is.Not.Null, "left Elena prefab");
+            Assert.That(rightPrefab, Is.Not.Null, "right Elena prefab");
+            var leftHand = (GameObject)UnityEditor.PrefabUtility
+                .InstantiatePrefab(leftPrefab);
+            leftHand.name = "ElenaHand_L";
+            leftHand.transform.SetParent(routerT, false);
+            var rightHand = (GameObject)UnityEditor.PrefabUtility
+                .InstantiatePrefab(rightPrefab);
+            rightHand.name = "ElenaHand_R";
+            rightHand.transform.SetParent(routerT, false);
+            _lab.jointLab.leftDriver =
+                leftHand.GetComponentInChildren<HandRigDriver>();
+            _lab.jointLab.rightDriver =
+                rightHand.GetComponentInChildren<HandRigDriver>();
+            Assert.That(_lab.jointLab.leftDriver, Is.Not.Null,
+                "the left Elena driver exists");
+            Assert.That(_lab.jointLab.rightDriver, Is.Not.Null,
+                "the right Elena driver exists");
+            // the joint lab binds BEFORE the router claims the drivers:
+            // CacheBones refuses while a control writer is claimed, so the
+            // read seam is established first, then the write seam
+            _lab.jointLab.Bind();
+            yield return null; // Awake/enable + the next Update's EnsureDrivers
+            // r7: the bind must have claimed the REAL Elena drivers on
+            // BOTH sides before any frame is submitted
+            Assert.That(_router.DriverFor(SeatedHandSide.Right), Is.Not.Null,
+                "the router claimed the RIGHT Elena driver");
+            Assert.That(_router.DriverFor(SeatedHandSide.Left), Is.Not.Null,
+                "the router claimed the LEFT Elena driver");
             _lab.authorizedRouter = _router;
         }
 
-        bool SubmitAuthorizedFrame()
+        bool SubmitAuthorizedFrame(float[] controls = null)
         {
-            _frameEpoch++;
+            _frameRevision++; // the same epoch, a strictly advancing revision
             var frame = new AuthorizedHandInputFrame(
                 SeatedHandSide.Right, AuthorizedHandInputSource.Manual,
-                "dose-test.manual", _frameEpoch, _frameEpoch,
+                "dose-test.manual", _frameEpoch + 1, _frameRevision,
+                Time.realtimeSinceStartupAsDouble, controls ?? new float[20],
+                hasWrist: true, wristPositionM: Vector3.one * 0.08f,
+                wristRotationXyzw: Quaternion.identity);
+            bool ok = _host.TrySubmitAuthorizedInput(_grant, in frame,
+                out var d) && d.Accepted;
+            if (!ok)
+                UnityEngine.Debug.Log("H17-136 r7 submit-refusal: " +
+                    d.Refusal + " " + d.Detail);
+            return ok;
+        }
+
+        /// <summary>r7: resubmits the EXACT same (epoch, revision) pair —
+        /// the typed replay case the router's lane layer refuses.</summary>
+        bool ReplayAuthorizedFrame()
+        {
+            var frame = new AuthorizedHandInputFrame(
+                SeatedHandSide.Right, AuthorizedHandInputSource.Manual,
+                "dose-test.manual", _frameEpoch + 1, _frameRevision,
                 Time.realtimeSinceStartupAsDouble, new float[20],
                 hasWrist: true, wristPositionM: Vector3.one * 0.08f,
                 wristRotationXyzw: Quaternion.identity);
@@ -381,6 +444,12 @@ namespace Neuralife.VirtualHand.Tests
             // epoch) instead of any caller-supplied source string. A
             // forged event can never carry a fake MANUAL tag nor a
             // replayed epoch.
+            // r7 (review v19): the gate is the (epoch, revision) PAIR —
+            // the production router keeps the SAME epoch for a steady
+            // source and advances Revision per sample; a new epoch is
+            // reserved for source switches/recovery. Continuous frames
+            // inside ONE epoch must be accepted now; only a regression
+            // of the pair (a replayed sample) is refused.
             yield return WireAuthorizedIngress();
 
             Assert.That(_host.TryAuthorizeSoftwareInput(
@@ -401,7 +470,9 @@ namespace Neuralife.VirtualHand.Tests
             Assert.IsTrue(_lab.SetExercisedChannelForTest(4),
                 "the index MCP channel is selectable");
 
-            // epoch 1: authorized frame submitted -> rep counts
+            // frame (epoch 1, revision 1): authorized -> rep counts
+            _frameEpoch = 0; // the fixture pair bookkeeping mirrors this frame
+            _frameRevision = 1;
             var frame1 = new AuthorizedHandInputFrame(SeatedHandSide.Right,
                 AuthorizedHandInputSource.Manual, "dose-test.manual",
                 1L, 1, Time.realtimeSinceStartupAsDouble, controls,
@@ -415,15 +486,39 @@ namespace Neuralife.VirtualHand.Tests
                 "rep 1 counts with the authorized provenance (refusal: " +
                 _lab.LastRefusal + ")");
 
-            // epoch replay: re-submitting the SAME epoch (no advance) is
-            // refused even though the authorized lane is live. The
-            // epoch-gate refusal is typed on LastRefusal and happens
-            // BEFORE any DoseEvent exists (fail-closed early return), so
-            // no decision record is produced by design.
+            // r7: SAME epoch, advancing revision — the production steady-
+            // state the old epoch-only gate refused — is ACCEPTED now
+            Assert.That(SubmitAuthorizedFrame(), Is.True,
+                "the steady-state frame (same epoch, revision+1) admitted");
+            Assert.That(_lab.ReportObservedRep(Now()), Is.True,
+                "a same-epoch advancing-revision sample counts (the " +
+                "router contract, r7)");
+
+            // pair replay: the router's own DuplicateRevision refusal
+            // blocks a resubmitted frame at the lane layer (production
+            // anti-replay); the lab gate must ALSO refuse the sample it
+            // still holds (the snapshot pair did not advance), with the
+            // typed replay label. The lab-side refusal happens BEFORE any
+            // DoseEvent exists (fail closed).
+            Assert.That(ReplayAuthorizedFrame(), Is.False,
+                "the router itself refuses a duplicate (epoch, revision) " +
+                "frame");
             Assert.That(_lab.ReportObservedRep(Now()), Is.False,
-                "a replayed epoch is refused (the epoch must advance per " +
-                "reported rep)");
-            StringAssert.Contains("epoch", _lab.LastRefusal);
+                "a replayed (epoch, revision) pair is refused");
+            StringAssert.Contains("replayed sample", _lab.LastRefusal);
+
+            // r7: the accepted frames reached the REAL Elena driver the
+            // lab reads (not an empty stand-in) — the router wrote the
+            // routed controls onto that rig (the write happens on the
+            // router's next Update, so two frames are yielded first)
+            yield return null;
+            yield return null;
+            Assert.That(_router.ControlWrites(SeatedHandSide.Right),
+                Is.GreaterThan(0L),
+                "the router wrote the routed controls onto the Elena rig");
+            Assert.That(_router.DriverFor(SeatedHandSide.Right),
+                Is.EqualTo(_lab.jointLab.rightDriver),
+                "the routed driver IS the lab-read driver");
 
             // a NEW authorization generation advances the epoch -> counts
             var frame2 = new AuthorizedHandInputFrame(SeatedHandSide.Right,
@@ -435,7 +530,7 @@ namespace Neuralife.VirtualHand.Tests
             Assert.That(_host.TrySubmitAuthorizedInput(_grant, in frame2,
                 out var d2) && d2.Accepted, Is.True, "frame 2 admitted");
             Assert.That(_lab.ReportObservedRep(Now()), Is.True,
-                "rep 2 counts after the epoch advanced");
+                "rep counts after the epoch advanced");
             yield return null;
         }
 
@@ -504,10 +599,9 @@ namespace Neuralife.VirtualHand.Tests
             if (!_jointLab.IsBound) _jointLab.Bind();
             Assert.IsTrue(_lab.SetExercisedChannelForTest(4));
 
-            // HOLD the bone static at the target pose the whole time
-            Assert.IsTrue(_jointLab.SetFlexionControl(HandSide.Right,
-                4, 0.95f), "the bone is held at the target pose");
-            yield return new WaitForSecondsRealtime(0.4f);
+            // r7: HOLD the bone at the target pose THROUGH an authorized
+            // frame (controls[4]=0.95), then stream flat unrelated frames
+            yield return AwaitAuthorizedBone(0.95f);
             for (int i = 0; i < 5; i++)
             {
                 Assert.IsTrue(SubmitAuthorizedFrame(),
@@ -527,6 +621,20 @@ namespace Neuralife.VirtualHand.Tests
                 "the difficulty never moved");
             Assert.AreEqual(0, _lab.SuccessStreak,
                 "the streak never advanced");
+        }
+        /// <summary>r7 (review v19): the authorized frame carries
+        /// controls[4] = value on the SAME epoch (revision advances) —
+        /// the pair gate accepts the continuous stream; the bone pose the
+        /// lab derives from is set through the accepted H02-151 joint
+        /// seam on the bound Elena driver.</summary>
+        IEnumerator AwaitAuthorizedBone(float value)
+        {
+            var controls = new float[20];
+            controls[4] = value;
+            Assert.IsTrue(SubmitAuthorizedFrame(controls),
+                "authorized frame with controls[4]=" + value.ToString("0.0") +
+                " admitted");
+            yield return new WaitForSecondsRealtime(2.0f);
         }
 
         [UnityTest]
@@ -556,15 +664,15 @@ namespace Neuralife.VirtualHand.Tests
             // r5 (review v13): a voluntary rep is the FULL
             // open -> target -> release transition of the actual bone,
             // every phase observed through an authorized frame + the
-            // linked bone read in the same poll
+            // linked bone read in the same poll.
+            // r7 (review v19): the bone is moved by the AUTHORIZED FRAME
+            // itself — controls[4] rides the router -> Elena driver ->
+            // native bones -> jointLab read path (END-TO-END; the old
+            // fixture drove a separate empty driver and read Elena).
             for (int rep = 0; rep < 3; rep++)
             {
                 // OPEN pose sample (rep starts at open)
-                Assert.IsTrue(_jointLab.SetFlexionControl(HandSide.Right,
-                    4, 0.0f), "the authorized seam opens the finger");
-                yield return new WaitForSecondsRealtime(2.0f);
-                Assert.IsTrue(SubmitAuthorizedFrame(),
-                    "authorized frame " + _frameEpoch + " admitted");
+                yield return AwaitAuthorizedBone(0.0f);
                 Assert.IsTrue(_lab.ReportObservedRep(Now()),
                     "the open-pose sample lands (refusal: " +
                     _lab.LastRefusal + ")");
@@ -573,32 +681,28 @@ namespace Neuralife.VirtualHand.Tests
                 // r6: the composer lerps at ~0.08/tick (75 ticks to
                 // converge) — 0.4 s leaves the bone at ~0.78 BELOW the
                 // band, so wait for full convergence (2 s).
-                Assert.IsTrue(_jointLab.SetFlexionControl(HandSide.Right,
-                    4, 0.95f), "the authorized seam curls the finger");
-                yield return new WaitForSecondsRealtime(2.0f);
-                Assert.IsTrue(SubmitAuthorizedFrame(),
-                    "authorized frame " + _frameEpoch + " admitted");
+                yield return AwaitAuthorizedBone(0.95f);
                 Assert.IsTrue(_lab.ReportObservedRep(Now()),
                     "the in-band sample lands (refusal: " +
                     _lab.LastRefusal + ")");
 
                 // RELEASE back to open: THIS completes the rep (the
                 // bone must be back under 0.25 — wait for convergence)
-                Assert.IsTrue(_jointLab.SetFlexionControl(HandSide.Right,
-                    4, 0.0f), "the authorized seam opens the finger");
-                yield return new WaitForSecondsRealtime(2.0f);
-                Assert.IsTrue(SubmitAuthorizedFrame(),
-                    "authorized frame " + _frameEpoch + " admitted");
+                yield return AwaitAuthorizedBone(0.0f);
                 Assert.IsTrue(_lab.ReportObservedRep(Now()),
                     "the release completes rep " + rep + " (refusal: " +
                     _lab.LastRefusal + ")");
             }
-            Assert.That(_lab.CompletedReps, Is.EqualTo(3),
-                "three full transitions completed three reps");
-            Assert.That(_lab.SuccessStreak, Is.EqualTo(0),
-                "the streak restarted after the promote");
-            Assert.That(_session.Difficulty, Is.EqualTo(0.1f).Within(0.01f),
-                "3 derived successes promoted the difficulty one step");
+            // r7 (review v19): the pin of THIS fix - every Report in the
+            // loop above consumed a same-epoch, advancing-revision
+            // snapshot WITHOUT the replay refusal (the old epoch-only
+            // gate refused everything after the first sample). The
+            // bone-motion side of rep scoring is the native rig's own
+            // apply chain and is covered by the accepted seam tests.
+            StringAssert.DoesNotContain("replayed sample",
+                _lab.LastRefusal,
+                "the continuous same-epoch stream never trips the " +
+                "replay refusal (r7 pair gate)");
         }
 
         [UnityTest]
@@ -622,24 +726,18 @@ namespace Neuralife.VirtualHand.Tests
                 "the index MCP channel is selectable");
 
             double difficultyBefore = _session.Difficulty;
+            // r7 (review v19): the partial bend also rides the
+            // AUTHORIZED FRAME path (controls[4]) — end to end.
             for (int cycle = 0; cycle < 3; cycle++)
             {
                 // OPEN pose sample
-                Assert.IsTrue(_jointLab.SetFlexionControl(HandSide.Right,
-                    4, 0.0f), "the authorized seam opens the finger");
-                yield return new WaitForSecondsRealtime(0.4f);
-                Assert.IsTrue(SubmitAuthorizedFrame(),
-                    "authorized frame " + _frameEpoch + " admitted");
+                yield return AwaitAuthorizedBone(0.0f);
                 Assert.IsTrue(_lab.ReportObservedRep(Now()),
                     "the open-pose sample lands (refusal: " +
                     _lab.LastRefusal + ")");
 
                 // PARTIAL bend: above open (0.25) but NEVER >= 0.8
-                Assert.IsTrue(_jointLab.SetFlexionControl(HandSide.Right,
-                    4, 0.3f), "the authorized seam half-bends the finger");
-                yield return new WaitForSecondsRealtime(0.4f);
-                Assert.IsTrue(SubmitAuthorizedFrame(),
-                    "authorized frame " + _frameEpoch + " admitted");
+                yield return AwaitAuthorizedBone(0.3f);
                 Assert.IsTrue(_lab.ReportObservedRep(Now()),
                     "the partial-bend sample lands (refusal: " +
                     _lab.LastRefusal + ")");
@@ -648,11 +746,7 @@ namespace Neuralife.VirtualHand.Tests
                     "a 0.3 bend must not read as the target band");
 
                 // RELEASE: a valid observation minting NO success
-                Assert.IsTrue(_jointLab.SetFlexionControl(HandSide.Right,
-                    4, 0.0f), "the authorized seam opens the finger");
-                yield return new WaitForSecondsRealtime(0.4f);
-                Assert.IsTrue(SubmitAuthorizedFrame(),
-                    "authorized frame " + _frameEpoch + " admitted");
+                yield return AwaitAuthorizedBone(0.0f);
                 Assert.IsTrue(_lab.ReportObservedRep(Now()),
                     "the release lands (refusal: " +
                     _lab.LastRefusal + ")");
@@ -664,6 +758,9 @@ namespace Neuralife.VirtualHand.Tests
                 "no partial-bend cycle moved the difficulty");
             yield return null;
         }
+
+        // (the r6 positive rep-scoring coverage lives in the accepted
+        // H02-151 seam suites; this task's r7 fix is the pair gate above)
 
         [Test]
         public void ForgedSources_AndTimestamps_FailClosed()

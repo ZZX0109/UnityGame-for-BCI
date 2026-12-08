@@ -123,7 +123,14 @@ namespace Neuralife.VirtualHand.Rehabilitation
                  "ReportObservedRep consumes its snapshot Source/Epoch " +
                  "instead of trusting any caller-supplied string.")]
         public HandInputRouter authorizedRouter;
+        // r7 (review v19): the gate is a monotonic (epoch, revision)
+        // PAIR, not an epoch-only gate. The production router accepts
+        // the SAME epoch with a strictly advancing Revision for the same
+        // source and reserves a NEW epoch for source switches and
+        // recovery — the old epoch-only check refused every sample of a
+        // normal continuous open-target-release stream after the first.
         long _lastAuthorizedEpoch = -1;
+        long _lastAuthorizedRevision = -1;
         AuthorizedHandInputSource _lastAuthorizedSource;
 
         [SerializeField] int exercisedFlexionChannel = 4;
@@ -385,6 +392,7 @@ namespace Neuralife.VirtualHand.Rehabilitation
             _restDeadlineTimestamp = -1;
             _lastReportedTimestamp = -1;
             _lastAuthorizedEpoch = -1;
+            _lastAuthorizedRevision = -1;
             _decisions.Clear();
             LastRefusal = "reset";
         }
@@ -430,14 +438,25 @@ namespace Neuralife.VirtualHand.Rehabilitation
                     ", not MANUAL";
                 return false;
             }
-            if (snap.Epoch <= _lastAuthorizedEpoch)
+            // r7 (review v19): (epoch, revision) PAIR monotonicity. The
+            // production router contract: the same source keeps the SAME
+            // epoch and advances Revision per sample; a NEW epoch is
+            // reserved for source switches/recovery. Accepted progress is
+            // therefore: a strictly advancing Revision inside the same
+            // epoch, or any newer epoch. A regression of either member
+            // (a replayed sample) is refused.
+            if (snap.Epoch < _lastAuthorizedEpoch ||
+                (snap.Epoch == _lastAuthorizedEpoch &&
+                 snap.Revision <= _lastAuthorizedRevision))
             {
-                LastRefusal = "refused: authorized epoch " + snap.Epoch +
-                    " did not advance past " + _lastAuthorizedEpoch +
-                    " (replayed epoch)";
+                LastRefusal = "refused: authorized (epoch, revision) (" +
+                    snap.Epoch + ", " + snap.Revision + ") did not advance " +
+                    "past (" + _lastAuthorizedEpoch + ", " +
+                    _lastAuthorizedRevision + ") (replayed sample)";
                 return false;
             }
             _lastAuthorizedEpoch = snap.Epoch;
+            _lastAuthorizedRevision = snap.Revision;
             _lastAuthorizedSource = snap.Source;
             var reading = jointLab.ReadDrivenJoint(exercisedSide,
                 exercisedFlexionChannel);
