@@ -718,11 +718,28 @@ namespace Neuralife.VirtualHand.Rehabilitation
             Assert.IsFalse(lab.Configured,
                 "refused operator input never reached the lab");
 
-            // the unseen legal goal applies and shows in the live readout
-            Assert.IsTrue(panel.ApplyOperatorSelection(1, 1, unseen,
-                8f, 0.05f), "the unseen legal goal applies: " +
+            // the unseen legal goal applies through the REAL button path:
+            // the UI controls are set, then APPLY"s onClick fires
+            panel.sideDropdown.value = 1; // right
+            panel.sideDropdown.RefreshShownValue();
+            panel.fingerDropdown.value = 1; // index
+            panel.fingerDropdown.RefreshShownValue();
+            panel.mcpField.text = unseen[0].ToString(
+                System.Globalization.CultureInfo.InvariantCulture);
+            panel.pipField.text = unseen[1].ToString(
+                System.Globalization.CultureInfo.InvariantCulture);
+            panel.dipField.text = unseen[2].ToString(
+                System.Globalization.CultureInfo.InvariantCulture);
+            panel.toleranceField.text = "8";
+            panel.dwellField.text = "0.05";
+            Assert.AreEqual("8", panel.toleranceField.text,
+                "the tolerance field carries the typed value");
+            Assert.IsNotNull(panel.applyButton.onClick,
+                "the apply button has a click handler");
+            panel.applyButton.onClick.Invoke();
+            Assert.IsTrue(lab.Configured,
+                "the APPLY button configured the lab: " +
                 panel.LastOperatorRefusal);
-            Assert.IsTrue(lab.Configured);
             Assert.AreEqual(HandSide.Right, lab.ConfiguredSide,
                 "the operator side selector reached the lab");
             var readout = panel.BuildReadout();
@@ -818,16 +835,31 @@ namespace Neuralife.VirtualHand.Rehabilitation
             var pixels = tex.GetPixels();
             var colors = new System.Collections.Generic.HashSet<Color>();
             int lit = 0;
+            int uiPixels = 0;
+            var applyGreen = new Color(0.15f, 0.45f, 0.25f);
+            var resetRed = new Color(0.45f, 0.2f, 0.15f);
             foreach (var p in pixels)
             {
                 colors.Add(p);
                 float lum = p.r * 0.3f + p.g * 0.59f + p.b * 0.11f;
                 if (lum > 0.25f) lit++;
+                // r6 (review R5): the operator controls are ON the frame
+                if (Vector2.Distance(new Vector2(p.r, p.g),
+                        new Vector2(applyGreen.r, applyGreen.g)) < 0.06f &&
+                    Mathf.Abs(p.b - applyGreen.b) < 0.1f)
+                    uiPixels++;
+                if (Vector2.Distance(new Vector2(p.r, p.g),
+                        new Vector2(resetRed.r, resetRed.g)) < 0.06f &&
+                    Mathf.Abs(p.b - resetRed.b) < 0.1f)
+                    uiPixels++;
             }
             Assert.Greater(colors.Count, 100,
                 "the capture shows real scene content, not a flat quad");
             Assert.Greater((double)lit / pixels.Length, 0.01,
                 "lit share clears the flat-background floor");
+            Assert.Greater(uiPixels, 50,
+                "the APPLY/RESET operator controls are visible in the " +
+                "captured Game view");
 
             var dir = System.IO.Path.Combine(Application.dataPath, "..",
                 "evidence/GLM-H17-140");

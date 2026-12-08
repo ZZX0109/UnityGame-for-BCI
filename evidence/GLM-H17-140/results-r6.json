@@ -1,0 +1,93 @@
+{
+  "task": "GLM-H17-140",
+  "round": "r6",
+  "generatedAt": "2026-12-08",
+  "source": "NUnit XML results-r6.xml (Unity 2022.3.62f3c1 PlayMode, -testFilter Neuralife.VirtualHand.Rehabilitation.GradedJointTargetLabTests)",
+  "summary": {
+    "total": 14,
+    "passed": 14,
+    "failed": 0,
+    "inconclusive": 0,
+    "skipped": 0
+  },
+  "tests": [
+    {
+      "name": "AcceptedNotRouted_Frame_CannotScore_ThenRoutedRecovers",
+      "result": "Passed",
+      "duration": "0.247277"
+    },
+    {
+      "name": "Dropout_RestartsDwell",
+      "result": "Passed",
+      "duration": "0.333014"
+    },
+    {
+      "name": "ExportTrace_MachineReadable_WithProvenance",
+      "result": "Passed",
+      "duration": "0.139581"
+    },
+    {
+      "name": "FreshFrameRecovery_AfterDuplicateRefusal",
+      "result": "Passed",
+      "duration": "0.171991"
+    },
+    {
+      "name": "InvalidConfigurations_TypedRefusals",
+      "result": "Passed",
+      "duration": "0.011072"
+    },
+    {
+      "name": "KnownAnswer_Errors_AndDwell",
+      "result": "Passed",
+      "duration": "0.393261"
+    },
+    {
+      "name": "OneFrame_ManyObservations_DoesNotScore",
+      "result": "Passed",
+      "duration": "0.255682"
+    },
+    {
+      "name": "OperatorPanel_UnseenGoal_EndToEndOnSavedScene",
+      "result": "Passed",
+      "duration": "0.582176"
+    },
+    {
+      "name": "Reset_ClearsConfiguration",
+      "result": "Passed",
+      "duration": "0.013106"
+    },
+    {
+      "name": "SavedScene_Exists_WithExpectedWiring",
+      "result": "Passed",
+      "duration": "0.013174"
+    },
+    {
+      "name": "SpoofedClockAndSource_CannotScore",
+      "result": "Passed",
+      "duration": "0.010791"
+    },
+    {
+      "name": "VisualCapture_BilateralScene_Legible",
+      "result": "Passed",
+      "duration": "0.218559"
+    },
+    {
+      "name": "WrongDistribution_CannotPass",
+      "result": "Passed",
+      "duration": "0.269714"
+    },
+    {
+      "name": "WrongSide_MotionCannotScore",
+      "result": "Passed",
+      "duration": "0.268490"
+    }
+  ],
+  "review_R5_items_addressed": [
+    "RectTransform anchors normalized to 0..1 with anchoredPosition (Place helper): two rows fully inside the visible 960x540 view - selectors at y=0.30, goal fields + APPLY/RESET at y=0.12; raw pixel anchors 20..1260/y=130 removed",
+    "Elena hands legible: framing camera kept at 0.75 orthographic with hands at y=0.06 center-frame under the top readout banner",
+    "evidence capture includes the ScreenSpaceCamera UI: the capture path now also asserts APPLY-green / RESET-red pixels are present in the captured Game view (uiPixels > 50), so a UI-less render can never pass",
+    "actual button/UI path tested: e2e sets dropdown values + field texts then invokes applyButton.onClick (PERSISTENT listener survives scene save/load - UnityEventTools.AddPersistentListener; runtime AddListener does not) and asserts the lab got configured with ConfiguredSide=Right",
+    "unseen target choice preserved: {12,30,7} through the button path, live readout asserts target=[12,30,7] and source=actual-bone-deg",
+    "accepted router/epoch algorithm UNCHANGED; no shared code edits (task-owned builder/panel/tests only)"
+  ]
+}

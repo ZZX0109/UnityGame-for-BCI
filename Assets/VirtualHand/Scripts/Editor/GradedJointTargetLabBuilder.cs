@@ -183,15 +183,25 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 TextAnchor.UpperLeft, Color.white);
             liveText.transform.SetParent(liveGo.transform, false);
 
+            // r6 (review R5): normalized 0..1 anchors + anchoredPosition
+            // inside a 960x540 reference view — raw pixel anchors put the
+            // whole control row OFF the visible canvas
+            void Place(GameObject go, float nx, float ny)
+            {
+                var rect = RectTransformExtensions.Ensure(go);
+                rect.anchorMin = new Vector2(nx, ny);
+                rect.anchorMax = new Vector2(nx, ny);
+                rect.pivot = new Vector2(0f, 0.5f);
+                rect.anchoredPosition = Vector2.zero;
+            }
+
             InputField MakeField(string name, Vector2 anchor, string label)
             {
                 var go = new GameObject(name);
                 go.transform.SetParent(canvasGo.transform, false);
                 var rect = RectTransformExtensions.Ensure(go);
-                rect.anchorMin = anchor;
-                rect.anchorMax = anchor;
-                rect.pivot = new Vector2(0f, 0.5f);
-                rect.sizeDelta = new Vector2(120f, 44f);
+                Place(go, anchor.x, anchor.y);
+                rect.sizeDelta = new Vector2(110f, 44f);
                 var img = go.AddComponent<Image>();
                 img.color = new Color(0.15f, 0.17f, 0.2f);
                 var textGo = new GameObject("Text");
@@ -230,9 +240,7 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 var go = new GameObject(name);
                 go.transform.SetParent(canvasGo.transform, false);
                 var rect = RectTransformExtensions.Ensure(go);
-                rect.anchorMin = anchor;
-                rect.anchorMax = anchor;
-                rect.pivot = new Vector2(0f, 0.5f);
+                Place(go, anchor.x, anchor.y);
                 rect.sizeDelta = new Vector2(150f, 44f);
                 var img = go.AddComponent<Image>();
                 img.color = new Color(0.2f, 0.24f, 0.3f);
@@ -263,10 +271,8 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 var go = new GameObject(name);
                 go.transform.SetParent(canvasGo.transform, false);
                 var rect = RectTransformExtensions.Ensure(go);
-                rect.anchorMin = anchor;
-                rect.anchorMax = anchor;
-                rect.pivot = new Vector2(0f, 0.5f);
-                rect.sizeDelta = new Vector2(160f, 48f);
+                Place(go, anchor.x, anchor.y);
+                rect.sizeDelta = new Vector2(130f, 48f);
                 var img = go.AddComponent<Image>();
                 img.color = color;
                 var textGo = new GameObject("Text");
@@ -282,29 +288,37 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 return go.AddComponent<Button>();
             }
 
-            // controls row along the bottom
-            float y = 130f;
+            // r6: two NORMALIZED rows inside the visible view —
+            // row 1 the selectors, row 2 the goal fields and actions
             var sideDropdown = MakeDropdown("SideDropdown",
-                new Vector2(20f, y), new[] { "left", "right" });
+                new Vector2(0.03f, 0.30f), new[] { "left", "right" });
             var fingerDropdown = MakeDropdown("FingerDropdown",
-                new Vector2(190f, y),
+                new Vector2(0.24f, 0.30f),
                 new[] { "thumb", "index", "middle", "ring", "little" });
-            var mcpField = MakeField("McpField", new Vector2(360f, y), "45");
-            var pipField = MakeField("PipField", new Vector2(500f, y), "45");
-            var dipField = MakeField("DipField", new Vector2(640f, y), "45");
+            var mcpField = MakeField("McpField", new Vector2(0.03f, 0.12f),
+                "45");
+            var pipField = MakeField("PipField", new Vector2(0.16f, 0.12f),
+                "45");
+            var dipField = MakeField("DipField", new Vector2(0.29f, 0.12f),
+                "45");
             var toleranceField = MakeField("TolField",
-                new Vector2(780f, y), "8");
+                new Vector2(0.42f, 0.12f), "8");
             var dwellField = MakeField("DwellField",
-                new Vector2(920f, y), "1");
+                new Vector2(0.55f, 0.12f), "1");
             var applyButton = MakeButton("ApplyButton",
-                new Vector2(1080f, y), "APPLY",
+                new Vector2(0.68f, 0.12f), "APPLY",
                 new Color(0.15f, 0.45f, 0.25f));
             var resetButton = MakeButton("ResetButton",
-                new Vector2(1260f, y), "RESET",
+                new Vector2(0.85f, 0.12f), "RESET",
                 new Color(0.45f, 0.2f, 0.15f));
 
-            applyButton.onClick.AddListener(panel.ApplyFromUi);
-            resetButton.onClick.AddListener(panel.ResetOperator);
+            // r6: RUNTIME listeners do not survive a scene save/load —
+            // persist the calls so the saved scene is operable in the
+            // editor too (Button Invoke -> panel methods)
+            UnityEditor.Events.UnityEventTools.AddPersistentListener(
+                applyButton.onClick, panel.ApplyFromUi);
+            UnityEditor.Events.UnityEventTools.AddPersistentListener(
+                resetButton.onClick, panel.ResetOperator);
 
             return (sideDropdown, fingerDropdown, mcpField, pipField,
                 dipField, toleranceField, dwellField, applyButton,
