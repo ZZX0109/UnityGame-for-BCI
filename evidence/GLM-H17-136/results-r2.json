@@ -1,0 +1,77 @@
+{
+ "task": "GLM-H17-136",
+ "round": "r2",
+ "suite": "Neuralife.VirtualHand.Tests.ObservedDosePolicyLabTests",
+ "platform": "PlayMode",
+ "unity": "2022.3.62f3c1 batchmode -runTests",
+ "summary": {
+  "total": "8",
+  "passed": "8",
+  "failed": "0"
+ },
+ "cases": [
+  {
+   "name": "DerivedOutcome_ActualBoneRep_Promotes",
+   "result": "Passed"
+  },
+  {
+   "name": "DifficultyBounds_Clamped_RecorderDoseAdvances",
+   "result": "Passed"
+  },
+  {
+   "name": "Exclusions_FailClosed_NeverScore",
+   "result": "Passed"
+  },
+  {
+   "name": "ForgedSources_AndTimestamps_FailClosed",
+   "result": "Passed"
+  },
+  {
+   "name": "ImmediateStop_NoGhostScoring_ResumesCleanly",
+   "result": "Passed"
+  },
+  {
+   "name": "RestWindow_Enforced_ThenRecounts",
+   "result": "Passed"
+  },
+  {
+   "name": "ScoredScene_Capture_PixelDiverse",
+   "result": "Passed"
+  },
+  {
+   "name": "SuccessStreak_Promotes_FailureStreak_Demotes",
+   "result": "Passed"
+  }
+ ],
+ "receipts": {
+  "codeSha": "a1014a73f2c1ebfb3d5959c795c4daa38f709859",
+  "codeShaNote": "the r2 code+evidence commit, measured from a clean tree BEFORE this receipts file exists",
+  "evidenceHeadSha": "final-HEAD-after-receipts-commit (documented in the receipt commit message; a file cannot contain its own committing SHA)",
+  "unityExitCode": "0",
+  "exitCodeSource": "measured by the runner, not hardcoded",
+  "capture": "r2-scene.png (bilateral real Elena hands, three colored stands, live operator board: side=Right channel=4 policy v3, streaks, difficulty, keys, provenance banner)",
+  "sceneBuildLog": "r2-buildscene.log"
+ },
+ "review_responses": {
+  "demand_real_hand_not_cubes": "the builder instantiates BOTH real Elena prefabs (ElenaHand_L/R) and wires their HandRigDrivers into the accepted HandJointLab; the capture shows the actual hands the policy observes",
+  "demand_derived_outcome": "ReportObservedRep derives the outcome itself: it reads the actual bone through the accepted HandJointLab.ReadDrivenJoint seam (DeltaDeg / 90 deg nominal) and hardcodes the source to MANUAL actual-bone; caller-supplied Kind/Achieved are never trusted",
+  "demand_failclosed_source_whitelist": "Classify accepts ONLY the 'MANUAL actual-bone' lane (Ordinal); null/DEVICE/inference/mirror/replay/assisted all exclude; pinned by ForgedSources_AndTimestamps_FailClosed",
+  "demand_timestamp_validation": "nonfinite/negative/future timestamps refuse with a typed reason before any state changes; the event clock domain is UTC epoch seconds so age comparisons are uptime-independent",
+  "demand_no_global_mutation": "BuildAndSaveScene no longer registers the scene in ProjectSettings/EditorBuildSettings.asset; consumers load by path via the task-owned LoadSceneInPlayMode fixture; RehabSessionRecorder.cs and EditorBuildSettings.asset are byte-identical to baseline 1185c6c5 (git diff empty)",
+  "demand_operable_saved_scene": "operator layer on the scene's own keyboard route: O observes one derived rep, Tab toggles the exercised side, and the scene's display carries the live FunctionalStatus board"
+ },
+ "design_notes": {
+  "sharedFiles": "RehabSessionRecorder.cs reverted to the accepted baseline; the policy clamps through the recorder's own ApplyDifficultyPolicy (the Difficulty readback IS the clamped value) and reads rest seconds from a task-owned profile reference - zero shared-file edits",
+  "movementEvidence": "the derived rep outcome comes from the real bone readback; a forged event (wrong source, stale, duplicate, future) never scores",
+  "clockDomain": "Now() = UTC epoch seconds in both the lab and the tests (the previous Stopwatch-uptime domain made '31 s old' negative at low uptime and trip the future gate)"
+ },
+ "spec_metrics_covered": [
+  "difficulty promotion/demotion streaks with clamped envelope",
+  "rest window enforcement + extension semantics",
+  "immediate stop with no ghost scoring, clean resume",
+  "fail-closed exclusions (source/side/finiteness/freshness)",
+  "derived actual-bone rep outcome via ReadDrivenJoint",
+  "pixel-diverse bilateral capture with live status board"
+ ],
+ "result": "PASS"
+}
