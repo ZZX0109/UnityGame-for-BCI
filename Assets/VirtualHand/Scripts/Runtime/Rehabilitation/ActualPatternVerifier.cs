@@ -248,7 +248,14 @@ namespace Neuralife.VirtualHand.Rehabilitation
                     expected = (FullFlexionDeg[ch] - (NeutralDeg?[ch] ?? 0f))
                         * target[IndexInPattern(ch)];
                 else
-                    expected = target[IndexInPattern(ch)] * 90f;
+                {
+                    // r2 (review hour0745): the fabricated
+                    // expected=target*90 fallback is GONE — a pattern
+                    // channel without a valid calibration refuses the
+                    // sample (fail closed), it never invents geometry
+                    LastRefusal = "uncalibrated-pattern-joint-" + ch;
+                    return false;
+                }
                 LastExpectedDeg[ch] = expected;
                 LastErrorDeg[ch] = Math.Abs(actual - expected);
             }
@@ -283,13 +290,27 @@ namespace Neuralife.VirtualHand.Rehabilitation
             if (!SampleAllFifteenBones())
                 return false; // typed refusal from the sampler
 
+            // r2 (review hour0745 FAIL-CLOSED): every REQUIRED pattern
+            // joint must have a valid non-degenerate calibration. A
+            // commanded required finger with zero/invalid actual range
+            // REFUSES the whole hold verdict — silent omission (the r1
+            // exclusion) would let a broken calibration score.
             _requiredJoints = new bool[FlexionJointCount];
             for (int ch = 0; ch < FlexionJointCount; ch++)
             {
                 bool inPattern = IndexInPattern(ch) >= 0;
                 bool degenerate = FullFlexionDeg == null ||
                                   float.IsNaN(FullFlexionDeg[ch]);
-                _requiredJoints[ch] = inPattern && !degenerate;
+                if (inPattern && degenerate)
+                {
+                    _holding = false;
+                    _holdSeconds = 0f;
+                    _lastEvalTime = 0;
+                    LastRefusal = "refused: required joint channel-" + ch +
+                        " has zero/invalid actual calibration";
+                    return false;
+                }
+                _requiredJoints[ch] = inPattern;
             }
 
             bool allInBand = true;
@@ -356,6 +377,121 @@ namespace Neuralife.VirtualHand.Rehabilitation
             LastRefusal = "none";
         }
 
+        // ---- r2 (review hour0745): the task-owned OPERATOR LAYER — the
+        // saved scene's own keyboard route for side/pattern selection,
+        // manual joint drive and hold evaluation, all through the
+        // accepted HandJointLab seams. The scene is operable as
+        // committed; tests drive the SAME public seams (no test-only
+        // SetFlexionControl). ----
+
+        /// <summary>r11-style manual ramp step per key press.</summary>
+        const float OperatorRampStep = 0.05f;
+
+        /// <summary>r2: the operator's manual ramp on ONE flexion channel
+        /// of the ACTIVE side through the accepted SetFlexionControl
+        /// seam (ArrowUp/ArrowDown while held in Update). The channel is
+        /// the LAST pattern channel (the verifier's own exercise
+        /// target-phase driver stays authoritative for the pattern
+        /// sweep).</summary>
+        public bool RampOperatorChannel(int channel, float delta)
+        {
+            if (jointLab == null || !jointLab.IsBound)
+            {
+                LastRefusal = "joint-lab-unbound";
+                return false;
+            }
+            float current = jointLab.GetFlexionControl(_side, channel);
+            float next = Mathf.Clamp01(current + delta);
+            if (!jointLab.SetFlexionControl(_side, channel, next))
+            {
+                LastRefusal = "operator-ramp-refused-channel-" + channel;
+                return false;
+            }
+            LastRefusal = "none";
+            return true;
+        }
+
+        /// <summary>r2: keyboard route — 1..4 select the named pattern
+        /// (flat/hook/full-fist/table) at the armed phase 0.5, Tab
+        /// toggles the side, C captures the actual-bone calibration, H
+        /// evaluates the hold once, ArrowUp/ArrowDown ramp the FIRST
+        /// pattern channel of the active side (the operator's own
+        /// movement). A status refresh is the caller's display concern;
+        /// scoring never depends on it.</summary>
+        void Update()
+        {
+            if (Input.GetKeyDown(KeyCode.Alpha1))
+                SelectPatternAndSide(HandExercisePattern.FlatHand(),
+                    _side, 0.5f);
+            if (Input.GetKeyDown(KeyCode.Alpha2))
+                SelectPatternAndSide(HandExercisePattern.HookFist(),
+                    _side, 0.5f);
+            if (Input.GetKeyDown(KeyCode.Alpha3))
+                SelectPatternAndSide(HandExercisePattern.FullFist(),
+                    _side, 0.5f);
+            if (Input.GetKeyDown(KeyCode.Alpha4))
+                SelectPatternAndSide(HandExercisePattern.TableHand(),
+                    _side, 0.5f);
+            if (Input.GetKeyDown(KeyCode.Tab))
+                _side = _side == HandSide.Left
+                    ? HandSide.Right : HandSide.Left;
+            if (Input.GetKeyDown(KeyCode.C))
+                CaptureActualNeutral();
+            if (Input.GetKeyDown(KeyCode.H))
+                EvaluateHold();
+            float ramp = 0f;
+            if (Input.GetKeyDown(KeyCode.UpArrow)) ramp = OperatorRampStep;
+            else if (Input.GetKeyDown(KeyCode.DownArrow))
+                ramp = -OperatorRampStep;
+            if (ramp != 0f && _patternFlexChannels != null &&
+                _patternFlexChannels.Length > 0 &&
+                _patternFlexChannels[0] >= 0)
+                RampOperatorChannel(_patternFlexChannels[0], ramp);
+
+            // the scene's own StatusScreen carries the live operator
+            // status every frame (display absence never affects scoring)
+            if (_display == null)
+            {
+                var t = transform.Find("StatusScreen");
+                _display = t != null ? t.GetComponent<TextMesh>() : null;
+            }
+            if (_display != null) _display.text = FunctionalStatus();
+        }
+
+        TextMesh _display;
+
+        /// <summary>r2: multi-line status for the scene's own
+        /// StatusScreen — side, pattern, calibration summary, hold
+        /// state, per-joint verdict and the typed refusal. Derived from
+        /// the actual verifier state, never hard-coded.</summary>
+        public string FunctionalStatus()
+        {
+            var inv = System.Globalization.CultureInfo.InvariantCulture;
+            string s = "ACTUAL PATTERN VERIFIER - operator";
+            s += "\nside=" + _side + " pattern=" +
+                (_pattern != null ? _pattern.PatternId : "none") +
+                " phase=" + _targetPhase.ToString("0.00", inv);
+            s += "\narmed=" + (IsArmed ? "yes" : "no") +
+                 " calibrated=" + (IsCalibrated ? "yes" : "no");
+            if (IsCalibrated)
+            {
+                int valid = 0;
+                for (int ch = 0; ch < FlexionJointCount; ch++)
+                    if (FullFlexionDeg != null &&
+                        !float.IsNaN(FullFlexionDeg[ch])) valid++;
+                s += " valid-channels=" + valid + "/" + FlexionJointCount;
+            }
+            s += "\nhold=" + (_holding ? "HOLDING " : "") +
+                 _holdSeconds.ToString("0.00", inv) + " s scored=" +
+                 (Scored ? "YES" : "not yet");
+            if (!string.IsNullOrEmpty(LastRefusal) && LastRefusal != "none")
+                s += "\nrefusal: " + LastRefusal;
+            s += "\nkeys: 1-4 pattern, Tab side, C calibrate, " +
+                 "H hold, arrows ramp";
+            s += "\nsoftware output only - no human ROM measured";
+            return s;
+        }
+
         /// <summary>Machine-readable record with the provenance banner.</summary>
         public string ExportTrace()
         {
@@ -371,6 +507,32 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 .Append(_holdSeconds.ToString("0.00", inv));
             sb.Append(", \"maxErrorDeg\": ")
                 .Append(MaxErrorDeg.ToString("0.0", inv));
+            // r2 (review hour0745): the COMMITTED per-joint trace — all
+            // 15 actual/expected/error values in one record
+            if (LastActualDeg != null)
+            {
+                sb.Append(", \"joints\": [");
+                for (int ch = 0; ch < FlexionJointCount; ch++)
+                {
+                    if (ch > 0) sb.Append(", ");
+                    sb.Append("{\"j").Append(ch).Append("\": {\"actualDeg\": ")
+                        .Append(LastActualDeg != null &&
+                                ch < LastActualDeg.Length
+                            ? LastActualDeg[ch].ToString("0.0", inv)
+                            : "null");
+                    sb.Append(", \"expectedDeg\": ")
+                        .Append(LastExpectedDeg != null &&
+                                ch < LastExpectedDeg.Length
+                            ? LastExpectedDeg[ch].ToString("0.0", inv)
+                            : "null");
+                    sb.Append(", \"errorDeg\": ")
+                        .Append(LastErrorDeg != null && ch < LastErrorDeg.Length
+                            ? LastErrorDeg[ch].ToString("0.0", inv)
+                            : "null");
+                    sb.Append("}}");
+                }
+                sb.Append(']');
+            }
             sb.Append(", \"refusal\": \"").Append(LastRefusal).Append('"');
             sb.Append(", \"softwareOutput\": \"virtual-hand simulation\"");
             sb.Append(", \"patientMeasurement\": \"none - no human ROM " +

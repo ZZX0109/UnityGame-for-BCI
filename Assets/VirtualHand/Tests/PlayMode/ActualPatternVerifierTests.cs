@@ -50,8 +50,10 @@ namespace Neuralife.VirtualHand.Tests
         }
 
         /// <summary>Drives the pattern's channels to the target command
-        /// vector through the accepted manual route — the USER's own
-        /// motion, exactly what a real operator's commands produce.</summary>
+        /// vector through the SCENE'S OWN operator layer
+        /// (RampOperatorChannel — the same seam the arrow keys route
+        /// to), never a test-only SetFlexionControl (r2, review
+        /// hour0745).</summary>
         IEnumerator DriveTarget(HandSide side, HandExercisePattern pattern,
             float phase)
         {
@@ -64,8 +66,21 @@ namespace Neuralife.VirtualHand.Tests
                         pattern.Channels[i], out int ch),
                     "pattern channel " + pattern.Channels[i] +
                     " is a flexion control");
-                Assert.IsTrue(_jointLab.SetFlexionControl(side, ch, target[i]),
-                    "the manual route accepts flexion channel " + ch);
+                float delta = target[i] -
+                    _jointLab.GetFlexionControl(side, ch);
+                int guard = 0;
+                while (Mathf.Abs(_jointLab.GetFlexionControl(side, ch) -
+                           target[i]) > 0.02f)
+                {
+                    Assert.IsTrue(_lab.RampOperatorChannel(ch,
+                        delta > 0f ? 0.05f : -0.05f),
+                        "the operator ramp accepts channel " + ch +
+                        " (refusal: " + _lab.LastRefusal + ")");
+                    Assert.That(++guard, Is.LessThan(100),
+                        "the ramp converges (float round-off guard)");
+                    delta = target[i] -
+                        _jointLab.GetFlexionControl(side, ch);
+                }
             }
             yield return new WaitForSecondsRealtime(0.3f);
         }
@@ -240,6 +255,149 @@ namespace Neuralife.VirtualHand.Tests
             Assert.IsTrue(fullHeld,
                 "the full fist held after the unseen switch (refusal: " +
                 _lab.LastRefusal + ")");
+        }
+
+        [UnityTest]
+        public IEnumerator MissingJoint_ZeroRange_FailsClosed()
+        {
+            // r2 (review hour0745 FAIL-CLOSED negative): a REQUIRED
+            // pattern joint with zero actual calibration range refuses
+            // the whole hold verdict — it can never be silently omitted
+            // from the required set (the r1 exclusion let a commanded
+            // finger with no actual range slip through).
+            yield return LoadScene();
+            var pattern = HandExercisePattern.FullFist();
+            Assert.IsTrue(_lab.SelectPatternAndSide(
+                pattern, HandSide.Right, 1f));
+
+            // SABOTAGE the calibration: after a clean sweep, force the
+            // ring-MCP flexion channel 9 degenerate (zero range) — the
+            // same state a broken rig would produce.
+            Assert.IsTrue(_lab.CaptureActualNeutral());
+            float[] saved = new float[15];
+            for (int ch = 0; ch < 15; ch++)
+                saved[ch] = _lab.FullFlexionDeg[ch];
+            _lab.FullFlexionDeg[9] = float.NaN; // zero-range degenerate
+
+            yield return DriveTarget(HandSide.Right, pattern, 1f);
+
+            // the SAMPLER is the fail-closed gate: the sabotaged expected
+            // vector refuses with the typed uncalibrated reason and NO
+            // fabricated 90-degree fallback ever appears; EvaluateHold
+            // delegates to the sampler first, so a zero-range required
+            // joint can never be silently omitted from scoring
+            Assert.IsFalse(_lab.SampleAllFifteenBones(),
+                "the sampler refuses a pattern joint without a valid " +
+                "calibration");
+            StringAssert.Contains("uncalibrated-pattern-joint-9",
+                _lab.LastRefusal);
+            Assert.IsFalse(_lab.EvaluateHold(),
+                "the hold verdict refuses through the same gate");
+            StringAssert.Contains("uncalibrated-pattern-joint-9",
+                _lab.LastRefusal);
+            Assert.IsFalse(_lab.Scored);
+        }
+
+        [UnityTest]
+        public IEnumerator SavedScene_OperatorRoute_Status_Trace()
+        {
+            // r2 (review hour0745): the committed saved scene carries the
+            // task-owned operator layer — the FULL loop runs through the
+            // scene's own seams, a readable bilateral screenshot is
+            // captured, and the trace covers all 15 joints.
+            yield return LoadScene();
+            Assert.IsTrue(_lab.SelectPatternAndSide(
+                HandExercisePattern.FullFist(), HandSide.Right, 1f));
+            Assert.IsTrue(_lab.CaptureActualNeutral());
+            yield return DriveTarget(HandSide.Right,
+                HandExercisePattern.FullFist(), 1f);
+
+            // settle: the rig lerp keeps converging after the last ramp;
+            // an out-of-band frame RESETS the hold — under batchmode the
+            // scaled-deltaTime lerp crawls, so give it a FULL 2 s of
+            // real wall clock before the hold accumulation starts
+            yield return new WaitForSecondsRealtime(2f);
+
+            bool scored = false;
+            // batchmode wall-clock pacing: each evaluate advances the hold
+            // by the REAL Stopwatch gap between calls. 300 consecutive
+            // evaluations at any positive pacing accumulate well past the
+            // 0.5 s minimum as long as every gap stays below it.
+            for (int i = 0; i < 6000; i++)
+            {
+                if (_lab.EvaluateHold()) { scored = true; break; }
+                yield return null;
+            }
+            Assert.IsTrue(scored, "the scene-own route scores (refusal: " +
+                _lab.LastRefusal + ")");
+
+            // one frame so the lab's own Update refreshes the scene's
+            // StatusScreen with the SCORED state before the assertions
+            yield return null;
+
+            // the live status is on the scene's own StatusScreen
+            var screen = GameObject.Find("ActualPatternVerifierLabRoot/" +
+                "StatusScreen");
+            Assert.IsNotNull(screen, "the saved scene has a status screen");
+            var mesh = screen.GetComponent<TextMesh>();
+            Assert.IsNotNull(mesh);
+            StringAssert.Contains("side=", mesh.text);
+            StringAssert.Contains("pattern=full_fist", mesh.text);
+            StringAssert.Contains("scored=YES", mesh.text);
+
+            // the trace covers ALL 15 joints (actual vs expected)
+            string trace = _lab.ExportTrace();
+            for (int ch = 0; ch < 15; ch++)
+                StringAssert.Contains("\"j" + ch + "\": {\"actualDeg\":",
+                    trace, "the per-joint record includes joint " + ch);
+
+            // readable BILATERAL screenshot: both real Elena hands plus
+            // the status screen
+            RenderSettings.ambientMode =
+                UnityEngine.Rendering.AmbientMode.Flat;
+            RenderSettings.ambientLight = new Color(0.5f, 0.5f, 0.5f, 1f);
+            var cam = Camera.main;
+            Assert.IsNotNull(cam, "the saved scene has a camera");
+            int w = 1024, h = 640;
+            var rt = RenderTexture.GetTemporary(w, h, 24);
+            cam.targetTexture = rt;
+            cam.Render();
+            RenderTexture.active = rt;
+            var tex = new Texture2D(w, h, TextureFormat.RGB24, false);
+            tex.ReadPixels(new Rect(0, 0, w, h), 0, 0);
+            tex.Apply();
+            cam.targetTexture = null;
+            RenderTexture.active = null;
+            RenderTexture.ReleaseTemporary(rt);
+            var dir = System.IO.Path.Combine(Application.dataPath, "..",
+                "evidence", "GLM-H17-134");
+            System.IO.Directory.CreateDirectory(dir);
+            System.IO.File.WriteAllBytes(System.IO.Path.Combine(dir,
+                "r2-scene.png"), tex.EncodeToPNG());
+            Object.Destroy(tex);
+
+            // content gate: lit pixels in BOTH halves (two hands)
+            var verify = new Texture2D(2, 2);
+            verify.LoadImage(System.IO.File.ReadAllBytes(
+                System.IO.Path.Combine(dir, "r2-scene.png")));
+            var pixels = verify.GetPixels();
+            int leftHits = 0, rightHits = 0;
+            for (int y = 0; y < verify.height; y += 4)
+                for (int x = 0; x < verify.width; x += 4)
+                {
+                    var c = pixels[y * verify.width + x];
+                    float lum = c.r * 0.299f + c.g * 0.587f + c.b * 0.114f;
+                    if (lum > 0.15f)
+                    {
+                        if (x < verify.width / 2) leftHits++;
+                        else rightHits++;
+                    }
+                }
+            Assert.That(leftHits, Is.GreaterThan(10),
+                "the left half shows the left hand");
+            Assert.That(rightHits, Is.GreaterThan(10),
+                "the right half shows the right hand");
+            Object.Destroy(verify);
         }
     }
 }
