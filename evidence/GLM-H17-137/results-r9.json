@@ -1,0 +1,82 @@
+{
+ "task": "GLM-H17-137",
+ "round": "r9",
+ "suite": "Neuralife.VirtualHand.Tests.BimanualSpatialReachLabTests",
+ "platform": "PlayMode",
+ "unity": "2022.3.62f3c1 batchmode -runTests",
+ "summary": {
+  "total": "13",
+  "passed": "13",
+  "failed": "0"
+ },
+ "cases": [
+  {
+   "name": "AlternatingReach_EitherOrder_LagReported",
+   "result": "Passed"
+  },
+  {
+   "name": "CommandOnly_Change_CannotScore",
+   "result": "Passed"
+  },
+  {
+   "name": "CrossedHands_MappingIsLive",
+   "result": "Passed"
+  },
+  {
+   "name": "Departure_DecaysVerdict_ReestablishDwell",
+   "result": "Passed"
+  },
+  {
+   "name": "NoLiveEdge_FailsClosed_Typed",
+   "result": "Passed"
+  },
+  {
+   "name": "NoRouter_FailsClosed_Typed",
+   "result": "Passed"
+  },
+  {
+   "name": "OneEdge_AuthorizesOneSample_TraceCarriesProvenance",
+   "result": "Passed"
+  },
+  {
+   "name": "OneFrozenSide_CannotScore",
+   "result": "Passed"
+  },
+  {
+   "name": "SavedScene_Status_Trace_Screenshot",
+   "result": "Passed"
+  },
+  {
+   "name": "StaleGap_AndDuplicateTimestamp_FailClosed",
+   "result": "Passed"
+  },
+  {
+   "name": "Synchronous_RequiresSimultaneousDwell",
+   "result": "Passed"
+  },
+  {
+   "name": "SynchronousReach_BothSides_Scores",
+   "result": "Passed"
+  },
+  {
+   "name": "SynchronousReach_SceneDriven_NoFixtureInputs",
+   "result": "Passed"
+  }
+ ],
+ "receipts": {
+  "codeSha": "ea6a431b6a1ce6a377183a1a22688ec457dec733",
+  "codeShaNote": "the r9 code+evidence commit, measured from a clean tree BEFORE this receipts file exists",
+  "evidenceHeadSha": "final-HEAD-after-receipts-commit (documented in the receipt commit message)",
+  "unityExitCode": "0",
+  "exitCodeSource": "measured by the runner, not hardcoded",
+  "capture": "r2-scene.png regenerated: bilateral reaches with scored=YES, source=MANUAL actual-bone, samples=222"
+ },
+ "review_responses": {
+  "review_v25_no_operator_grant_in_runtime": "the task-owned lab now BOOTSTRAPS ITS OWN operator lane at Start: TryAuthorizeSoftwareInput on the scene's OWN host (operatorHost serialized by the builder) - grep shows TryAuthorizeSoftwareInput/TrySubmitAuthorizedInput in the TASK-OWNED runtime, not only tests",
+  "review_v25_authorized_hand_controls_in_scene": "OperatorDriveTick submits BOTH sides' authorized MANUAL frames every tick from the scene's command properties; OperatorKeyDrive (F/V right, G/B left) gives a keyboard operator continuous hand control; the scene runs a CONTINUOUS sampling loop (0.1 s cadence SampleActualOutput + Evaluate) instead of the one-shot H key",
+  "review_v25_test_without_fixture_hand_inputs": "NEW SynchronousReach_SceneDriven_NoFixtureInputs: a static gate disables EVERY fixture hand input; the test sets only the scene's flexion command properties and the scene drives both hands to the unseen targets and scores itself - the positive path is proven on the unchanged saved scene",
+  "review_v25_single_operator_identity": "the scene has exactly ONE grant/sourceId; the tests ride the scene's own grant (a second identity would demand a new epoch and starve the operator lane)",
+  "scope_discipline": "task-owned lab/builder/test files + rebuilt scene and evidence; no public Host/Router/Driver source changes"
+ },
+ "result": "PASS"
+}
