@@ -1,0 +1,60 @@
+{
+  "task": "GLM-H17-144",
+  "round": "r6",
+  "platform": "PlayMode",
+  "editor": "2022.3.62f3c1 batchmode",
+  "summary": {
+    "total": 9,
+    "passed": 9,
+    "failed": 0,
+    "skipped": 0
+  },
+  "cases": [
+    {
+      "name": "DistalProbe_HoldsSpread_PipAndDip_NeverScores",
+      "result": "Passed",
+      "duration_ms": "7.157156"
+    },
+    {
+      "name": "InvalidConfiguration_TypedRefusals",
+      "result": "Passed",
+      "duration_ms": "0.001557"
+    },
+    {
+      "name": "LeftBand_Scores_SecondUnseenBand_Scores",
+      "result": "Passed",
+      "duration_ms": "7.500462"
+    },
+    {
+      "name": "LeftRight_SameNamePairs_StayDistinct",
+      "result": "Passed",
+      "duration_ms": "0.141102"
+    },
+    {
+      "name": "NeutralSeries_PastDwellSeconds_StaysUnachieved",
+      "result": "Passed",
+      "duration_ms": "2.135264"
+    },
+    {
+      "name": "RapidDistinctSamples_UnderDwellSeconds_StaysUnachieved",
+      "result": "Passed",
+      "duration_ms": "0.534382"
+    },
+    {
+      "name": "RapidRepeatedCalls_NeverScore_DwellRestart",
+      "result": "Passed",
+      "duration_ms": "0.239123"
+    },
+    {
+      "name": "SavedScene_SpreadBandScores_DistalFlexionGates",
+      "result": "Passed",
+      "duration_ms": "6.449018"
+    },
+    {
+      "name": "SavedScene_ValidateBeforeCommit_NeutralOnly",
+      "result": "Passed",
+      "duration_ms": "0.738566"
+    }
+  ],
+  "notes": "R4 rework closed: (1) distal probe now holds the IDENTICAL raw spread the held intent maps to (_heldSpread01; the old hardcoded raw 0.5 silently changed the spread when held intent was 1->raw 0); (2) LEFT hand scores its own real outside->inside 0.5s+ dwell band and a SECOND unseen band [leftMax-5,leftMax] re-drives a real out->in transition; (3) index PIP (5) and DIP (6) probed SEPARATELY, each drift-gates and never widens the range; both hands scored across the suite. Software simulation only - no patient measurement."
+}

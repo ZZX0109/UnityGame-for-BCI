@@ -223,6 +223,9 @@ namespace Neuralife.VirtualHand.Rehabilitation
             // 1 (fully closed).
             controls[SpreadControls[_pairCursor]] =
                 1f - Mathf.Clamp01(spread01);
+            // r6 (review r4): remember the intent so the distal probe
+            // holds the identical raw spread control
+            _heldSpread01 = Mathf.Clamp01(spread01);
             _revision++;
             var seat = _operatorSide == HandSide.Left
                 ? SeatedHandSide.Left : SeatedHandSide.Right;
@@ -266,8 +269,12 @@ namespace Neuralife.VirtualHand.Rehabilitation
             for (int i = 3; i < 20; i += 4)
                 controls[i] = 0.5f;
             controls[19] = 0.5f;
-            controls[SpreadControls[_pairCursor]] =
-                0.5f * (1f - 0f); // hold the armed baseline spread
+            // r6 (review r4): hold the IDENTICAL raw spread value the
+            // held intent maps to (intent i maps to raw 1-i). The old
+            // hardcoded 0.5 silently CHANGED the spread whenever the
+            // held intent was not 0.5 - the "distal-only" probe was
+            // not distal-only.
+            controls[SpreadControls[_pairCursor]] = 1f - _heldSpread01;
             controls[controlIndex] = Mathf.Clamp01(value);
             _revision++;
             var seat = _operatorSide == HandSide.Left
@@ -540,6 +547,11 @@ namespace Neuralife.VirtualHand.Rehabilitation
         HandSide _operatorSide = HandSide.Right;
         AuthorizedHandInputGrant _grant;
         long _revision;
+        // r6 (review r4): the last submitted spread INTENT - the
+        // distal probe must hold the SAME raw control value the held
+        // intent maps to, or the "distal-only" negative silently
+        // changes the spread too
+        float _heldSpread01 = 0.5f;
 
         static readonly int[] SpreadControls = { 7, 11, 15 };
 

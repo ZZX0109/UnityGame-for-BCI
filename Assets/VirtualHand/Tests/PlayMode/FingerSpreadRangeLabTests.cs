@@ -398,6 +398,177 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 "elapsed-time dwell");
         }
 
+        /// <summary>r6 (review r4): a full scored hold on ONE side -
+        /// arm at the closed pose, latch the outside gate, then hold
+        /// the wide spread continuously until the band scores. Shared
+        /// by the Right positive and the new LEFT scored spread.</summary>
+        IEnumerator RunScoredHold(FingerSpreadRangeLab rangeLab,
+            HandSide side)
+        {
+            Assert.IsTrue(rangeLab.SubmitSpreadIntent(0f),
+                "the pre-arm closed intent submits: " +
+                rangeLab.LastRefusal);
+            yield return new WaitForSecondsRealtime(2f);
+            float lastSplay = float.MaxValue;
+            for (int i = 0; i < 300; i++)
+            {
+                Assert.IsTrue(rangeLab.SubmitSpreadIntent(0f),
+                    "the closed re-submit: " + rangeLab.LastRefusal);
+                yield return new WaitForSecondsRealtime(0.05f);
+                if (Mathf.Abs(_geometry.SplayAngleDeg - lastSplay) <
+                    0.05f)
+                    break;
+                lastSplay = _geometry.SplayAngleDeg;
+            }
+
+            Assert.IsTrue(rangeLab.ArmPair(side, 7));
+            Assert.IsTrue(rangeLab.ConfigureTargetBand(side, "0-1",
+                3f, 40f));
+
+            // OUT: a barely-open intent settles inside the drift gate
+            // but under the 3 deg band floor - the outside latches
+            for (int i = 0; i < 60; i++)
+            {
+                Assert.IsTrue(rangeLab.SubmitSpreadIntent(0.1f),
+                    "the barely-open intent submits: " +
+                    rangeLab.LastRefusal);
+                yield return new WaitForSecondsRealtime(0.05f);
+            }
+            Assert.IsTrue(rangeLab.ObserveRangeSample(),
+                "the out sample scores: " + rangeLab.LastRefusal);
+
+            // IN: the wide spread held CONTINUOUSLY with real gaps
+            var deadline = 200;
+            while (!rangeLab.AnyBandAchieved() && deadline-- > 0)
+            {
+                Assert.IsTrue(rangeLab.SubmitSpreadIntent(1f),
+                    "the intent re-submits: " + rangeLab.LastRefusal);
+                yield return new WaitForSecondsRealtime(0.05f);
+                Assert.IsTrue(rangeLab.ObserveRangeSample(),
+                    "hold sample observes: " + rangeLab.LastRefusal);
+            }
+            Assert.IsTrue(rangeLab.AnyBandAchieved(),
+                side + " real outside->inside sustained hold scored | " +
+                "splayNow=" + _geometry.SplayAngleDeg.ToString("0.0") +
+                " | " + BandDump(rangeLab));
+        }
+
+        FingerSpreadRangeLab _rangeLabCache;
+        FingerSplayGeometryLab _geometry;
+
+        [UnityTest]
+        public IEnumerator LeftBand_Scores_SecondUnseenBand_Scores()
+        {
+            // r6 (review r4): spec v1 requires BOTH actual hands
+            // scored and >=2 unseen bands. The Right positive lives in
+            // SavedScene_SpreadBandScores_DistalFlexionGates; this test
+            // scores (1) the LEFT hand's own 1-2 band and (2) a SECOND
+            // unseen band on the same side (middle-ring [7,20] after
+            // the scored [3,40]) with a REAL elapsed dwell.
+            yield return LoadSavedScene();
+            var rootGo = GameObject.Find("FingerSplayGeometryLabRoot");
+            _rangeLabCache = rootGo.GetComponent<FingerSpreadRangeLab>();
+            _geometry = rootGo.GetComponent<FingerSplayGeometryLab>();
+            if (!_geometry.JointLab.IsBound) _geometry.JointLab.Bind();
+            var rangeLab = _rangeLabCache;
+
+            // LEFT scored actual spread (the operator cursor must sit
+            // on the LEFT hand's index-middle pair for the frames to
+            // address the left drivers)
+            rangeLab.HandleKey(KeyCode.LeftBracket);
+            Assert.IsTrue(rangeLab.ArmPair(HandSide.Left, 7));
+            yield return RunScoredHold(rangeLab, HandSide.Left);
+            Assert.IsTrue(rangeLab.TryGetRange(HandSide.Left, "0-1",
+                out _, out var leftMax));
+            Assert.Greater(leftMax, 10f,
+                "the LEFT spread genuinely opened past the band floor");
+
+            // SECOND unseen band on the same pair: a NARROW slice
+            // [leftMax-5, leftMax] inside the already-observed range.
+            // The band switch creates a fresh band (no outside
+            // observation), so the test drives a REAL outside
+            // (closed intent) -> inside (wide intent) transition and
+            // the dwell accrues REAL elapsed time again.
+            Assert.IsTrue(rangeLab.ConfigureTargetBand(HandSide.Left,
+                "0-1", leftMax - 5f, leftMax));
+            for (int i = 0; i < 20; i++)
+            {
+                Assert.IsTrue(rangeLab.SubmitSpreadIntent(0.1f),
+                    "the band-2 outside intent submits: " +
+                    rangeLab.LastRefusal);
+                yield return new WaitForSecondsRealtime(0.05f);
+            }
+            Assert.IsTrue(rangeLab.ObserveRangeSample(),
+                "the band-2 outside sample latches: " +
+                rangeLab.LastRefusal);
+            var deadline2 = 200;
+            while (!rangeLab.AnyBandAchieved() && deadline2-- > 0)
+            {
+                Assert.IsTrue(rangeLab.SubmitSpreadIntent(1f),
+                    "the band-2 inside intent re-submits: " +
+                    rangeLab.LastRefusal);
+                yield return new WaitForSecondsRealtime(0.05f);
+                Assert.IsTrue(rangeLab.ObserveRangeSample(),
+                    "band-2 sample observes: " + rangeLab.LastRefusal);
+            }
+            Assert.IsTrue(rangeLab.AnyBandAchieved(),
+                "the SECOND unseen band scored with real dwell | " +
+                BandDump(rangeLab));
+
+            // the exported trace carries the LEFT scored band
+            var trace = rangeLab.ExportTrace();
+            StringAssert.Contains("\"side\": \"Left\"", trace);
+            StringAssert.Contains("\"achieved\": true", trace);
+        }
+
+        [UnityTest]
+        public IEnumerator DistalProbe_HoldsSpread_PipAndDip_NeverScores()
+        {
+            // r6 (review r4): the distal-only negative must hold the
+            // IDENTICAL raw spread control the held intent maps to.
+            // The r4 probe hardcoded raw 0.5 while held intent 1 maps
+            // to raw 0, so the "negative" also changed the spread.
+            // The index finger's PIP (control 5) and DIP (control 6)
+            // are probed SEPARATELY - each must drift-gate without
+            // the observed splay/range moving.
+            yield return LoadSavedScene();
+            var rootGo = GameObject.Find("FingerSplayGeometryLabRoot");
+            var rangeLab = rootGo.GetComponent<FingerSpreadRangeLab>();
+            _geometry = rootGo.GetComponent<FingerSplayGeometryLab>();
+            if (!_geometry.JointLab.IsBound) _geometry.JointLab.Bind();
+
+            // score the Right hold first (r4 positive, retained)
+            yield return RunScoredHold(rangeLab, HandSide.Right);
+            Assert.IsTrue(rangeLab.TryGetRange(HandSide.Right, "0-1",
+                out var minDeg, out var maxDeg));
+
+            foreach (var probeControl in new[] { 5, 6 })
+            {
+                // re-hold the scored spread, then bend ONLY the probe
+                Assert.IsTrue(rangeLab.SubmitDistalFlexionProbe(
+                    probeControl, 1f));
+                yield return new WaitForSecondsRealtime(0.5f);
+                bool refused = false;
+                for (int i = 0; i < 8 && !refused; i++)
+                {
+                    Assert.IsTrue(rangeLab.SubmitDistalFlexionProbe(
+                        probeControl, 1f));
+                    yield return new WaitForSecondsRealtime(0.1f);
+                    refused = !rangeLab.ObserveRangeSample();
+                }
+                Assert.IsTrue(refused,
+                    "control " + probeControl + " drift-gated: " +
+                    rangeLab.LastRefusal);
+                StringAssert.Contains("drift-exceeded",
+                    rangeLab.LastRefusal);
+                rangeLab.TryGetRange(HandSide.Right, "0-1",
+                    out _, out var maxAfter);
+                Assert.AreEqual(maxDeg, maxAfter, 0.5f,
+                    "the " + (probeControl == 5 ? "PIP" : "DIP") +
+                    "-only probe never widens the range");
+            }
+        }
+
         static string BandDump(FingerSpreadRangeLab lab)
         {
             var sb = new System.Text.StringBuilder();
