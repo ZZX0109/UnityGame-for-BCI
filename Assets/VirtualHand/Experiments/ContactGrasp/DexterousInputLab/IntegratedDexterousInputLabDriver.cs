@@ -42,6 +42,8 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
         public KeyboardVisualKey[] keyboardVisuals = Array.Empty<KeyboardVisualKey>();
         public Transform[] keyboardModeVisualRoots = Array.Empty<Transform>();
         public Transform[] pianoModeVisualRoots = Array.Empty<Transform>();
+        [HideInInspector] public Font surfaceLabelFont;
+        [HideInInspector] public Material surfaceLabelMaterial;
 
         [TextArea(1, 3)] public string referenceText = "neuralife";
         public string exportDirectory = "DexterousInputLab";
@@ -84,6 +86,19 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
             RefreshSoftwareReplayContactAuthority();
             ApplyView();
             RefreshModeVisuals(force: true);
+        }
+
+        private void OnEnable()
+        {
+            if (surfaceLabelFont == null || surfaceLabelMaterial == null) return;
+            Font.textureRebuilt += RefreshSurfaceLabelAtlas;
+            RefreshSurfaceLabelAtlas(surfaceLabelFont);
+        }
+
+        private void RefreshSurfaceLabelAtlas(Font font)
+        {
+            if (font == surfaceLabelFont && surfaceLabelMaterial != null)
+                surfaceLabelMaterial.mainTexture = font.material.mainTexture;
         }
 
         /// <summary>
@@ -145,6 +160,7 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
 
         private void OnDisable()
         {
+            Font.textureRebuilt -= RefreshSurfaceLabelAtlas;
             if (keyboard != null && host != null)
                 keyboard.ConfigureSoftwareReplayContactAuthority(host, trackedProvider,
                     softwarePoseSource, false, out _);

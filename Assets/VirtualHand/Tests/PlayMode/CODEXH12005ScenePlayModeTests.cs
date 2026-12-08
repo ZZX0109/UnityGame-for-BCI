@@ -299,8 +299,8 @@ namespace Neuralife.VirtualHand.PlayTests
                 Is.EqualTo(board.position.y).Within(0.0002f),
                 "letter keycaps must sit above the board slab instead of being hidden below it");
             Assert.That(letterLabel.transform.position.y - letterCap.bounds.max.y,
-                Is.EqualTo(0.0006f).Within(0.0002f),
-                "letter labels must be just above the visible keycap face");
+                Is.EqualTo(0f).Within(0.0002f),
+                "letter labels must share the keycap plane for correct hand occlusion");
 
             var tipHeights = new List<string>();
             var tipHeightChecks = new List<KeyValuePair<string, float>>();

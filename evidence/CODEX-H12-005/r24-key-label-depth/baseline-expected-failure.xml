@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="1" result="Failed(Child)" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-08 05:27:25Z" end-time="2026-12-08 05:27:26Z" duration="0.825027">
+  <test-suite type="TestSuite" id="1000" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="137" result="Failed" site="Child" start-time="2026-12-08 05:27:25Z" end-time="2026-12-08 05:27:26Z" duration="0.825027" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <failure>
+      <message><![CDATA[One or more child tests had errors]]></message>
+    </failure>
+    <test-suite type="Assembly" id="1174" name="Neuralife.VirtualHand.PlayTests.dll" fullname="C:/Users/Ait/Desktop/Neuralife-worktrees/Game04-r24-bare-wrist-20261208/Library/ScriptAssemblies/Neuralife.VirtualHand.PlayTests.dll" runstate="Runnable" testcasecount="137" result="Failed" site="Child" start-time="2026-12-08 05:27:25Z" end-time="2026-12-08 05:27:26Z" duration="0.816830" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="66168" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <failure>
+        <message><![CDATA[One or more child tests had errors]]></message>
+      </failure>
+      <test-suite type="TestSuite" id="1175" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="133" result="Failed" site="Child" start-time="2026-12-08 05:27:25Z" end-time="2026-12-08 05:27:26Z" duration="0.815511" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <failure>
+          <message><![CDATA[One or more child tests had errors]]></message>
+        </failure>
+        <test-suite type="TestSuite" id="1176" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="133" result="Failed" site="Child" start-time="2026-12-08 05:27:25Z" end-time="2026-12-08 05:27:26Z" duration="0.814484" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <failure>
+            <message><![CDATA[One or more child tests had errors]]></message>
+          </failure>
+          <test-suite type="TestSuite" id="1178" name="PlayTests" fullname="Neuralife.VirtualHand.PlayTests" runstate="Runnable" testcasecount="118" result="Failed" site="Child" start-time="2026-12-08 05:27:25Z" end-time="2026-12-08 05:27:26Z" duration="0.813311" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <failure>
+              <message><![CDATA[One or more child tests had errors]]></message>
+            </failure>
+            <test-suite type="TestFixture" id="1134" name="R24KeyLabelOcclusionPlayModeTests" fullname="Neuralife.VirtualHand.PlayTests.R24KeyLabelOcclusionPlayModeTests" classname="Neuralife.VirtualHand.PlayTests.R24KeyLabelOcclusionPlayModeTests" runstate="Runnable" testcasecount="1" result="Failed" site="Child" start-time="2026-12-08 05:27:25Z" end-time="2026-12-08 05:27:26Z" duration="0.811155" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <failure>
+                <message><![CDATA[One or more child tests had errors]]></message>
+              </failure>
+              <test-case id="1135" name="KeyLabelsUseHandDepthInBothSceneViews" fullname="Neuralife.VirtualHand.PlayTests.R24KeyLabelOcclusionPlayModeTests.KeyLabelsUseHandDepthInBothSceneViews" methodname="KeyLabelsUseHandDepthInBothSceneViews" classname="Neuralife.VirtualHand.PlayTests.R24KeyLabelOcclusionPlayModeTests" runstate="Runnable" seed="1621081090" result="Failed" start-time="2026-12-08 05:27:25Z" end-time="2026-12-08 05:27:26Z" duration="0.804449" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <failure>
+                  <message><![CDATA[  Each view must show exposed glyphs and hide glyphs behind the hands.
+  Expected: <empty>
+  But was:  < "first-person: covered 2659, visible 4719, leaked 2521", "third-person: covered 865, visible 3541, leaked 774" >
+]]></message>
+                  <stack-trace><![CDATA[at Neuralife.VirtualHand.PlayTests.R24KeyLabelOcclusionPlayModeTests+<KeyLabelsUseHandDepthInBothSceneViews>d__3.MoveNext () [0x0032c] in C:\Users\Ait\Desktop\Neuralife-worktrees\Game04-r24-bare-wrist-20261208\Assets\VirtualHand\Tests\PlayMode\R24KeyLabelOcclusionPlayModeTests.cs:60
+at UnityEngine.TestTools.TestEnumerator+<Execute>d__7.MoveNext () [0x0003a] in .\Library\PackageCache\com.unity.test-framework@1.1.33\UnityEngine.TestRunner\NUnitExtensions\Attributes\TestEnumerator.cs:46
+]]></stack-trace>
+                </failure>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[R24 key label depth] first-person covered=2659 visible=4719 leaked=2521
+[R24 key label depth] third-person covered=865 visible=3541 leaked=774
+]]></output>
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

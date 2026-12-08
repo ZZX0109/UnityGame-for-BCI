@@ -344,10 +344,36 @@ namespace Neuralife.VirtualHand.Editor
                 keyboardHeaderVisual,
             };
             integrated.pianoModeVisualRoots = new[] { pianoRoot.transform };
+            ConfigureSurfaceLabels(integrated);
 
             var audioListener = integratedObject.AddComponent<AudioListener>();
             audioListener.transform.position = boardObject.transform.position;
             EditorSceneManager.MarkSceneDirty(scene);
+        }
+
+        internal static void ConfigureSurfaceLabels(IntegratedDexterousInputLabDriver driver)
+        {
+            Font font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            Shader shader = AssetDatabase.LoadAssetAtPath<Shader>(
+                "Assets/VirtualHand/Experiments/DexterousInputLab/SurfaceLabels.shader");
+            if (font == null || shader == null)
+                throw new InvalidOperationException("The R24 surface label font or shader is unavailable.");
+
+            // Reuse one material that tests world depth and reads the glyph vertex colors.
+            Material material = driver.surfaceLabelMaterial;
+            if (material == null || material.shader != shader)
+                material = new Material(shader) { name = "Dexterous Input Key Labels" };
+            foreach (var roots in new[] { driver.keyboardModeVisualRoots, driver.pianoModeVisualRoots })
+            foreach (Transform root in roots)
+            foreach (TextMesh label in root.GetComponentsInChildren<TextMesh>(true))
+            {
+                label.font = font;
+                label.GetComponent<MeshRenderer>().sharedMaterial = material;
+            }
+
+            material.mainTexture = font.material.mainTexture;
+            driver.surfaceLabelFont = font;
+            driver.surfaceLabelMaterial = material;
         }
 
         private static SkinnedMeshRenderer FindSkinRendererForRig(
@@ -451,7 +477,7 @@ namespace Neuralife.VirtualHand.Editor
             var labelObject = new GameObject("Label_" + text.Replace("#", "Sharp"));
             labelObject.transform.SetParent(parent, false);
             labelObject.transform.localPosition = new Vector3(0f,
-                visualOffsetY + KeyboardKeyHeight * 0.5f + 0.0006f, 0f);
+                visualOffsetY + KeyboardKeyHeight * 0.5f, 0f);
             labelObject.transform.localRotation = Quaternion.Euler(-90f, 0f, 0f);
             labelObject.transform.localScale = new Vector3(1f, -1f, 1f);
             var label = labelObject.AddComponent<TextMesh>();
@@ -470,8 +496,7 @@ namespace Neuralife.VirtualHand.Editor
         {
             var labelObject = new GameObject("KeyLabel_" + text);
             labelObject.transform.SetParent(labelsRoot, false);
-            labelObject.transform.localPosition = new Vector3(keyCenter.x, keyCenter.y,
-                -0.0006f);
+            labelObject.transform.localPosition = new Vector3(keyCenter.x, keyCenter.y, 0f);
             labelObject.transform.localRotation = Quaternion.Euler(180f, 0f, 0f);
             labelObject.transform.localScale = new Vector3(1f, -1f, 1f);
             var label = labelObject.AddComponent<TextMesh>();
@@ -527,7 +552,7 @@ namespace Neuralife.VirtualHand.Editor
             GetKeyboardTargetBounds(board, keyboardTargets,
                 out float minX, out float maxX, out float minZ, out _);
             return AddWorldLabel(board, "QWERTY",
-                new Vector3((minX + maxX) * 0.5f, 0.003f, minZ - 0.010f),
+                new Vector3((minX + maxX) * 0.5f, -KeyboardKeyHeight, minZ - 0.010f),
                 0.004f, new Color(0.93f, 0.95f, 0.97f));
         }
 

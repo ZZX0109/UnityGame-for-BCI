@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="6" result="Passed" total="6" passed="6" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-08 05:27:41Z" end-time="2026-12-08 05:27:43Z" duration="2.5786364">
+  <test-suite type="TestSuite" id="1000" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="137" result="Passed" start-time="2026-12-08 05:27:41Z" end-time="2026-12-08 05:27:43Z" duration="2.578636" total="6" passed="6" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1174" name="Neuralife.VirtualHand.PlayTests.dll" fullname="C:/Users/Ait/Desktop/Neuralife-worktrees/Game04-r24-bare-wrist-20261208/Library/ScriptAssemblies/Neuralife.VirtualHand.PlayTests.dll" runstate="Runnable" testcasecount="137" result="Passed" start-time="2026-12-08 05:27:41Z" end-time="2026-12-08 05:27:43Z" duration="2.570260" total="6" passed="6" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="10652" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1175" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="133" result="Passed" start-time="2026-12-08 05:27:41Z" end-time="2026-12-08 05:27:43Z" duration="2.568874" total="6" passed="6" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1176" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="133" result="Passed" start-time="2026-12-08 05:27:41Z" end-time="2026-12-08 05:27:43Z" duration="2.567859" total="6" passed="6" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1178" name="PlayTests" fullname="Neuralife.VirtualHand.PlayTests" runstate="Runnable" testcasecount="118" result="Passed" start-time="2026-12-08 05:27:41Z" end-time="2026-12-08 05:27:43Z" duration="2.565720" total="6" passed="6" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="1034" name="CODEXH12005ScenePlayModeTests" fullname="Neuralife.VirtualHand.PlayTests.CODEXH12005ScenePlayModeTests" classname="Neuralife.VirtualHand.PlayTests.CODEXH12005ScenePlayModeTests" runstate="Runnable" testcasecount="18" result="Passed" start-time="2026-12-08 05:27:41Z" end-time="2026-12-08 05:27:42Z" duration="1.341586" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1045" name="AllTenFingerIdentitiesCanTypeTheSameSpatialKey" fullname="Neuralife.VirtualHand.PlayTests.CODEXH12005ScenePlayModeTests.AllTenFingerIdentitiesCanTypeTheSameSpatialKey" methodname="AllTenFingerIdentitiesCanTypeTheSameSpatialKey" classname="Neuralife.VirtualHand.PlayTests.CODEXH12005ScenePlayModeTests" runstate="Runnable" seed="1618985771" result="Passed" start-time="2026-12-08 05:27:41Z" end-time="2026-12-08 05:27:41Z" duration="0.718970" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                  <property name="Category" value="CODEXH12005" />
+                </properties>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+              </test-case>
+              <test-case id="1037" name="IntegratedSceneHasOneSharedHostChainAndSupportsLabModesAndViews" fullname="Neuralife.VirtualHand.PlayTests.CODEXH12005ScenePlayModeTests.IntegratedSceneHasOneSharedHostChainAndSupportsLabModesAndViews" methodname="IntegratedSceneHasOneSharedHostChainAndSupportsLabModesAndViews" classname="Neuralife.VirtualHand.PlayTests.CODEXH12005ScenePlayModeTests" runstate="Runnable" seed="1744538671" result="Passed" start-time="2026-12-08 05:27:41Z" end-time="2026-12-08 05:27:42Z" duration="0.176625" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                  <property name="Category" value="CODEXH12005" />
+                </properties>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+              </test-case>
+              <test-case id="1038" name="KeyboardCapsMatchContactGeometryAndTypingStartsWithoutCalibrationPanels" fullname="Neuralife.VirtualHand.PlayTests.CODEXH12005ScenePlayModeTests.KeyboardCapsMatchContactGeometryAndTypingStartsWithoutCalibrationPanels" methodname="KeyboardCapsMatchContactGeometryAndTypingStartsWithoutCalibrationPanels" classname="Neuralife.VirtualHand.PlayTests.CODEXH12005ScenePlayModeTests" runstate="Runnable" seed="455774785" result="Passed" start-time="2026-12-08 05:27:42Z" end-time="2026-12-08 05:27:42Z" duration="0.228884" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                  <property name="Category" value="CODEXH12005" />
+                </properties>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[CODEX-H12-005] HomeRowControls=Left sourceSpread=0.5,0.5,0.5,0.5 mappedSpread=0.50,0.50,0.50,0.50
+[CODEX-H12-005] HomeRowControls=Right sourceSpread=0.5,0.5,0.5,0.5 mappedSpread=0.50,0.50,0.50,0.50
+[CODEX-H12-005] DefaultHomeRowTipHeightsM=Left.Thumb=0.020@u0.053v-0.082:gap,Left.Index=0.001@u0.044v0.032:D,Left.Middle=-0.002@u0.014v0.037:gap,Left.Ring=0.006@u-0.024v0.019:gap,Left.Little=0.039@u-0.051v-0.007:gap,Right.Thumb=0.020@u0.147v-0.082:gap,Right.Index=0.001@u0.156v0.032:gap,Right.Middle=-0.002@u0.186v0.037:gap,Right.Ring=0.006@u0.224v0.019:gap,Right.Little=0.039@u0.251v-0.007:gap
+]]></output>
+              </test-case>
+              <test-case id="1046" name="TwoHandsTypeDifferentLettersWithConcurrentSpatialContacts" fullname="Neuralife.VirtualHand.PlayTests.CODEXH12005ScenePlayModeTests.TwoHandsTypeDifferentLettersWithConcurrentSpatialContacts" methodname="TwoHandsTypeDifferentLettersWithConcurrentSpatialContacts" classname="Neuralife.VirtualHand.PlayTests.CODEXH12005ScenePlayModeTests" runstate="Runnable" seed="415322150" result="Passed" start-time="2026-12-08 05:27:42Z" end-time="2026-12-08 05:27:42Z" duration="0.206889" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                  <property name="Category" value="CODEXH12005" />
+                </properties>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+              </test-case>
+            </test-suite>
+            <test-suite type="TestFixture" id="1132" name="R24BareForearmScenePlayModeTests" fullname="Neuralife.VirtualHand.PlayTests.R24BareForearmScenePlayModeTests" classname="Neuralife.VirtualHand.PlayTests.R24BareForearmScenePlayModeTests" runstate="Runnable" testcasecount="1" result="Passed" start-time="2026-12-08 05:27:42Z" end-time="2026-12-08 05:27:43Z" duration="0.696513" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1133" name="BothSceneViewsShowJoinedWristsDuringBilateralFingerMotion" fullname="Neuralife.VirtualHand.PlayTests.R24BareForearmScenePlayModeTests.BothSceneViewsShowJoinedWristsDuringBilateralFingerMotion" methodname="BothSceneViewsShowJoinedWristsDuringBilateralFingerMotion" classname="Neuralife.VirtualHand.PlayTests.R24BareForearmScenePlayModeTests" runstate="Runnable" seed="642909197" result="Passed" start-time="2026-12-08 05:27:42Z" end-time="2026-12-08 05:27:43Z" duration="0.694965" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[R24 bare forearms] first-person gaps_m=1.81433492E-07/1.49754811E-07 tips_m=0.06950694/0.0616555437 wrists_deg=11.9999123/11.9998465
+[R24 bare forearms] third-person gaps_m=1.81433492E-07/1.49754811E-07 tips_m=0.06950694/0.0616555437 wrists_deg=11.9999123/11.9998465
+]]></output>
+              </test-case>
+            </test-suite>
+            <test-suite type="TestFixture" id="1134" name="R24KeyLabelOcclusionPlayModeTests" fullname="Neuralife.VirtualHand.PlayTests.R24KeyLabelOcclusionPlayModeTests" classname="Neuralife.VirtualHand.PlayTests.R24KeyLabelOcclusionPlayModeTests" runstate="Runnable" testcasecount="1" result="Passed" start-time="2026-12-08 05:27:43Z" end-time="2026-12-08 05:27:43Z" duration="0.519233" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1135" name="KeyLabelsUseHandDepthInBothSceneViews" fullname="Neuralife.VirtualHand.PlayTests.R24KeyLabelOcclusionPlayModeTests.KeyLabelsUseHandDepthInBothSceneViews" methodname="KeyLabelsUseHandDepthInBothSceneViews" classname="Neuralife.VirtualHand.PlayTests.R24KeyLabelOcclusionPlayModeTests" runstate="Runnable" seed="2088739318" result="Passed" start-time="2026-12-08 05:27:43Z" end-time="2026-12-08 05:27:43Z" duration="0.518052" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[R24 key label depth] first-person covered=2771 visible=4620 leaked=0
+[R24 key label depth] third-person covered=882 visible=3520 leaked=0
+]]></output>
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>
