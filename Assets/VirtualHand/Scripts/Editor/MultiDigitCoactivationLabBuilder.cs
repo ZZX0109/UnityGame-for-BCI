@@ -70,15 +70,16 @@ namespace Neuralife.VirtualHand.Rehabilitation
             co.authorizedRouter = authRouter;
             lab.Bind();
 
-            // r4: the live per-digit result readout, positioned so BOTH
-            // hands and the text are inside one camera frame
+            // r4/r5: the live per-digit result readout — large enough to
+            // read in a 1280x720 Game-view capture (the r4 review found
+            // the r4 text tiny); sits close to the camera plane
             var statusGo = new GameObject("StatusDisplay");
             statusGo.transform.SetParent(root.transform, false);
-            statusGo.transform.position = new Vector3(0f, -0.3f, 0.4f);
+            statusGo.transform.position = new Vector3(0f, -0.24f, 0.45f);
             // identity: readable from the evidence camera at -z
             var status = statusGo.AddComponent<TextMesh>();
-            status.fontSize = 36;
-            status.characterSize = 0.008f;
+            status.fontSize = 60;
+            status.characterSize = 0.006f;
             status.anchor = TextAnchor.UpperCenter;
             status.color = Color.white;
             status.font = Resources.GetBuiltinResource<Font>(
@@ -119,11 +120,13 @@ namespace Neuralife.VirtualHand.Rehabilitation
 
             var labelGo = new GameObject("ProvenanceLabel");
             labelGo.transform.SetParent(root.transform, false);
-            labelGo.transform.position = new Vector3(0f, -0.42f, 0f);
+            // r5: lower + smaller so the capture never clips it; sits
+            // BELOW the StatusDisplay block (no overlap in the capture)
+            labelGo.transform.position = new Vector3(0f, -0.62f, 0.45f);
             // identity: readable from the evidence camera at -z
             var label = labelGo.AddComponent<TextMesh>();
-            label.fontSize = 48;
-            label.characterSize = 0.012f;
+            label.fontSize = 40;
+            label.characterSize = 0.0045f;
             label.anchor = TextAnchor.LowerCenter;
             label.color = Color.white;
             label.font = Resources.GetBuiltinResource<Font>(

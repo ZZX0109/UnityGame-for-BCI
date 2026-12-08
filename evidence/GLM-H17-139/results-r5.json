@@ -1,0 +1,24 @@
+{
+ "task": "GLM-H17-139",
+ "round": "r5",
+ "runs": [
+  {
+   "platform": "PlayMode",
+   "file": "r5-playmode.xml",
+   "total": 1,
+   "passed": 1,
+   "failed": 0,
+   "skipped": 0,
+   "note": "new/changed test only: SavedSceneKeyboardControls_UnseenChoice_GameViewCapture (per review: do not re-run unchanged tests; r4 1/1 at dbb3eb2d + r3 13/13 at dc754b3c cover the unchanged gates)"
+  }
+ ],
+ "artifacts": [
+  "evidence/GLM-H17-139/scene.png",
+  "evidence/GLM-H17-139/trace.json"
+ ],
+ "notes": "r5 closure for review MSG-CODEX-H17-139-R4-REWORK-20261208-1648 (no human input path, tiny status text, clipped provenance label). RETAINED: routed per-revision causal chain, trace and bilateral hands untouched; shared Host/Router/Driver not edited. (1) DOCUMENTED KEYBOARD CONTROLS: the operator now owns a scene input layer - L/R selects the hand, keys 1-5 toggle thumb/index/middle/ring/little (max 3), ENTER starts the trial, ESC clears; Update() maps Input.GetKeyDown 1:1 onto the public HandleKey, which is the exact path the acceptance test drives (batchmode has no native input stack, so the test exercises the real key handler, not a StartTrial shortcut; the idle readout documents the scheme in-scene). An incomplete pick refuses typed ('pick-2-or-3-fingers...'). (2) ACTUAL KEY-PATH TEST: SavedSceneKeyboardControls_UnseenChoice_GameViewCapture drives L -> 4 -> 5 -> ESC -> ENTER(refused) -> 4 -> 5 -> ENTER(starts) and reaches ACHIEVED on the unseen LEFT ring+little choice - no direct StartTrial call anywhere in the flow. (3) READABLE DISPLAY: the status readout now shows per-digit TARGET vs ACTUAL vs ERROR (tgt=/act=/err= in real bone degrees), leakage, onset skew, dwell progress, the Manual routed provenance and the final verdict; the r4 'tiny status text' is fixed (fontSize 36->60, characterSize retuned, display moved toward the camera plane). (4) NEW GAME-VIEW SCREENSHOT: scene.png re-captured from the scene's own EvidenceCamera at Game-view aspect (1280x720) with the provenance label shrunken and moved below the display block (no more clipping) - legible hands, per-digit target/actual/error rows, source=Manual epoch=1 rev=8 routed=yes, leak/skew/dwell and ACHIEVED. Trace recorded through the key path (per-digit actual bone deltas + receipts). Suite 1/1 PlayMode green (Unity 2022.3.62f3c1 batchmode EXIT=0); XML/log sanitized (parse-verified); software simulation only, no patient measurement.",
+ "provenance": {
+  "softwareOutput": "virtual-hand simulation",
+  "patientMeasurement": "none"
+ }
+}

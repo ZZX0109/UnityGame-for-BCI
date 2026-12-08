@@ -13,6 +13,7 @@
 // negatives all fail closed. Software simulation only — no patient
 // measurement.
 using System.Collections;
+using System.Collections.Generic;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -850,6 +851,108 @@ namespace Neuralife.VirtualHand.Tests
             Assert.Greater(new System.IO.FileInfo(pngPath).Length, 1000L,
                 "the scene.png capture is non-trivial");
             Debug.Log("[r4-diag] captured " + pngPath.Length + " bytes");
+        }
+
+        [UnityTest]
+        public IEnumerator SavedSceneKeyboardControls_UnseenChoice_GameViewCapture()
+        {
+            // r5 (review MSG-CODEX-H17-139-R4-REWORK-20261208-1648): a
+            // human operator must be able to make the unseen choice IN
+            // the saved scene. The documented keyboard scheme (L/R hand,
+            // 1-5 toggle fingers, ENTER start, ESC clear) is driven
+        // through the ACTUAL key path (HandleKey, the exact method
+            // Update() maps Input.GetKeyDown onto) — no direct
+            // StartTrial call. The capture comes from the GAME VIEW
+            // camera (the scene's own EvidenceCamera renders it).
+            yield return LoadSavedScene();
+            var rootGo = GameObject.Find("MultiDigitCoactivationLabRoot");
+            Assert.IsNotNull(rootGo, "the saved scene root loads");
+            var op = rootGo.GetComponentInChildren<MultiDigitCoactivationOperator>(
+                true);
+            Assert.IsNotNull(op, "the saved scene carries the operator");
+            if (!op.lab.IsBound) op.lab.Bind();
+            Assert.IsTrue(op.lab.IsBound, "the saved lab binds");
+            var cam = rootGo.GetComponentInChildren<Camera>();
+            Assert.IsNotNull(cam, "the saved scene has a Game-view camera");
+
+            // --- the real key path: pick LEFT hand, toggle ring(4) +
+            // little(5), start with ENTER (an unseen choice again:
+            // no prior test or capture used LEFT ring+little via KEYS)
+            op.HandleKey(KeyCode.L);
+            Assert.AreEqual(HandSide.Left, op.SelectedSide,
+                "the L key selects the left hand");
+            op.HandleKey(KeyCode.Alpha4);
+            op.HandleKey(KeyCode.Alpha5);
+            Assert.AreEqual(2, op.SelectedFingers.Count,
+                "keys 4+5 pick two fingers");
+            CollectionAssert.AreEqual(
+                new[] { "ring", "little" },
+                new List<string>(op.SelectedFingers).ToArray(),
+                "keys 4/5 map to ring/little");
+            // an early ENTER with an incomplete pick refuses typed
+            op.HandleKey(KeyCode.Escape);
+            Assert.AreEqual(0, op.SelectedFingers.Count,
+                "ESC clears the pick");
+            op.HandleKey(KeyCode.Return);
+            StringAssert.Contains("pick-2-or-3-fingers", op.LastStartRefusal,
+                "an incomplete pick refuses typed");
+            op.HandleKey(KeyCode.Alpha4);
+            op.HandleKey(KeyCode.Alpha5);
+            op.HandleKey(KeyCode.Return);
+            Assert.IsFalse(op.LastStartRefusal.Contains(
+                "pick-2-or-3-fingers"), "the complete pick starts: " +
+                op.LastStartRefusal);
+            Assert.IsTrue(op.TrialRunning, "the trial is running");
+
+            // idle readout already shows the control scheme
+            var idle = op.statusText.text;
+            StringAssert.Contains("keys:", idle);
+            StringAssert.Contains("side=Left", idle);
+
+            float waited = 0f;
+            while (op.TrialRunning && waited < 120f)
+            {
+                yield return new WaitForSecondsRealtime(0.5f);
+                waited += 0.5f;
+            }
+            Assert.IsFalse(op.TrialRunning, "the trial finished");
+            Assert.IsTrue(op.observer.Report.Achieved,
+                "the keyboard-driven unseen choice achieves (r: " +
+                op.observer.LastRefusal + ")");
+
+            // readable per-digit target/actual/error + source + refusal
+            var text = op.statusText.text;
+            StringAssert.Contains("tgt=", text);
+            StringAssert.Contains("act=", text);
+            StringAssert.Contains("err=", text);
+            StringAssert.Contains("leak=", text);
+            StringAssert.Contains("source=Manual", text);
+            StringAssert.Contains("ACHIEVED", text);
+
+            // trace through the key path is recorded
+            Assert.IsNotEmpty(op.Trace, "the key-path trial traced");
+            Assert.IsNotEmpty(op.WriteTrace(), "the trace wrote");
+
+            // GAME-VIEW capture: render the scene's own camera exactly
+            // as the Game view would (aspect from a 1280x720 view)
+            cam.aspect = 1280f / 720f;
+            var rt = new RenderTexture(1280, 720, 24);
+            cam.targetTexture = rt;
+            cam.Render();
+            RenderTexture.active = rt;
+            var tex = new Texture2D(1280, 720, TextureFormat.RGB24, false);
+            tex.ReadPixels(new Rect(0, 0, 1280, 720), 0, 0);
+            tex.Apply();
+            RenderTexture.active = null;
+            cam.targetTexture = null;
+            var png = tex.EncodeToPNG();
+            var dir = System.IO.Path.Combine(Application.dataPath, "..",
+                "evidence", "GLM-H17-139");
+            if (!System.IO.Directory.Exists(dir))
+                System.IO.Directory.CreateDirectory(dir);
+            System.IO.File.WriteAllBytes(
+                System.IO.Path.Combine(dir, "scene.png"), png);
+            Assert.Greater(png.Length, 1000L, "the capture is non-trivial");
         }
     }
 }

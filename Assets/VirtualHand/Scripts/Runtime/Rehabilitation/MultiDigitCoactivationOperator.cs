@@ -84,6 +84,103 @@ namespace Neuralife.VirtualHand.Rehabilitation
         public bool TrialRunning { get; private set; }
         public string LastStartRefusal { get; private set; } = string.Empty;
 
+        // ---- r5 (review MSG-CODEX-H17-139-R4-REWORK-20261208-1648):
+        // documented scene keyboard controls so a human operator can
+        // make the unseen side + 2/3-finger choice IN the saved scene
+        //
+        //   L / R ......... select LEFT / RIGHT hand
+        //   1 2 3 4 5 ..... toggle thumb/index/middle/ring/little
+        //   Return ........ start the trial with the current pick
+        //   Escape ........ clear the pick (and stop a running trial)
+        //
+        // Update() maps Input.GetKeyDown 1:1 onto HandleKey; HandleKey
+        // is the public key path the acceptance test drives (batchmode
+        // has no native input stack, so the test cannot inject real
+        // key events — the mapping itself is a thin literal table).
+
+        static readonly KeyCode[] FingerKeys =
+        {
+            KeyCode.Alpha1, KeyCode.Alpha2, KeyCode.Alpha3,
+            KeyCode.Alpha4, KeyCode.Alpha5,
+        };
+        static readonly string[] FingerKeyNames =
+            { "thumb", "index", "middle", "ring", "little" };
+
+        HandSide _selSide = HandSide.Right;
+        readonly List<string> _selFingers = new List<string>();
+
+        /// <summary>The hand the keyboard controls currently target.
+        /// </summary>
+        public HandSide SelectedSide => _selSide;
+
+        /// <summary>The fingers picked so far (keyboard order).</summary>
+        public IReadOnlyList<string> SelectedFingers => _selFingers;
+
+        void Update()
+        {
+            if (Input.GetKeyDown(KeyCode.L)) HandleKey(KeyCode.L);
+            if (Input.GetKeyDown(KeyCode.R)) HandleKey(KeyCode.R);
+            foreach (var k in FingerKeys)
+                if (Input.GetKeyDown(k)) HandleKey(k);
+            if (Input.GetKeyDown(KeyCode.Return) ||
+                Input.GetKeyDown(KeyCode.KeypadEnter))
+                HandleKey(KeyCode.Return);
+            if (Input.GetKeyDown(KeyCode.Escape)) HandleKey(KeyCode.Escape);
+        }
+
+        /// <summary>Processes one key press through the documented
+        /// control scheme. Typed refusal lands in LastStartRefusal.
+        /// </summary>
+        public void HandleKey(KeyCode key)
+        {
+            if (key == KeyCode.L || key == KeyCode.R)
+            {
+                _selSide = key == KeyCode.L ? HandSide.Left : HandSide.Right;
+                PushIdleStatus();
+                return;
+            }
+            for (int i = 0; i < FingerKeys.Length; i++)
+            {
+                if (key != FingerKeys[i]) continue;
+                var name = FingerKeyNames[i];
+                if (_selFingers.Contains(name)) _selFingers.Remove(name);
+                else if (_selFingers.Count < 3) _selFingers.Add(name);
+                PushIdleStatus();
+                return;
+            }
+            if (key == KeyCode.Escape)
+            {
+                _selFingers.Clear();
+                TrialRunning = false;
+                PushIdleStatus();
+                return;
+            }
+            if (key == KeyCode.Return)
+            {
+                if (TrialRunning) return;
+                if (_selFingers.Count < 2 || _selFingers.Count > 3)
+                {
+                    LastStartRefusal =
+                        "pick-2-or-3-fingers-with-1-to-5 first";
+                    PushIdleStatus();
+                    return;
+                }
+                StartTrial(_selSide, _selFingers.ToArray());
+            }
+        }
+
+        void PushIdleStatus()
+        {
+            if (statusText == null) return;
+            statusText.text =
+                "COACTIVATION\n" +
+                "keys: L/R hand | 1-5 finger | ENTER start | ESC clear\n" +
+                "side=" + (_selSide == HandSide.Left ? "Left" : "Right") +
+                "  picked=[" + string.Join(",", _selFingers) + "]";
+        }
+
+        void OnEnable() => PushIdleStatus();
+
         static readonly string[] FingerBlockStart = { "thumb", "index",
             "middle", "ring", "little" };
 
@@ -380,11 +477,31 @@ namespace Neuralife.VirtualHand.Rehabilitation
               .Append("  ").AppendLine(string.Join("+", targets));
             sb.AppendLine("source=Manual epoch=1 rev=" + _revision +
                           " routed=yes");
+            // r5: per-digit target/actual/error as the review requires
             foreach (var t in rep.Targets)
+            {
+                var channels = FlexionChannels(t.Finger);
+                var sbAct = new System.Text.StringBuilder();
+                for (int i = 0; i < channels.Length; i++)
+                {
+                    var r = lab.ReadDrivenJoint(side, channels[i]);
+                    var actual = r.Valid
+                        ? r.DeltaDeg - t.NeutralDeg[i]
+                        : float.NaN;
+                    if (i > 0) sbAct.Append('/');
+                    sbAct.Append(actual.ToString("0.0",
+                        CultureInfo.InvariantCulture));
+                }
+                var tgt = string.Join("/", Array.ConvertAll(
+                    t.TargetDeg, v => v.ToString("0.0",
+                        CultureInfo.InvariantCulture)));
                 sb.AppendLine(t.Finger +
-                              " err=" + t.LastErrorDeg.ToString("0.0",
-                                  CultureInfo.InvariantCulture) +
-                              "deg " + (t.Reached ? "REACHED" : "moving"));
+                    " tgt=" + tgt +
+                    " act=" + sbAct.ToString() +
+                    " err=" + t.LastErrorDeg.ToString("0.0",
+                        CultureInfo.InvariantCulture) +
+                    "deg " + (t.Reached ? "REACHED" : "moving"));
+            }
             sb.AppendLine("leak=" + rep.NonTargetLeakageDeg.ToString("0.0",
                               CultureInfo.InvariantCulture) +
                           " skew=" + rep.OnsetSkewSeconds.ToString("0.00",
