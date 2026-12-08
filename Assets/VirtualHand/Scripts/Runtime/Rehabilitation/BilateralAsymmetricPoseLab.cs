@@ -663,15 +663,20 @@ namespace Neuralife.VirtualHand.Rehabilitation
         }
 
         // ---- r3 (review R2): RUNTIME OPERATOR - the saved scene is
-        // operable WITHOUT any test driving the scoring API. Keys:
-        //   L/R pick one MORE finger for LEFT/RIGHT (2+ required)
-        //   1..5 cycle the picked LEFT finger's MCP/PIP/DIP command
-        //   Q..%  cycle the picked RIGHT finger's MCP/PIP/DIP command
-        //   Space arm (freeze targets, measure neutral) + start
-        //   Esc   cancel
-        // The 1-5/Q-E key sets set the per-CHANNEL command of the LAST
-        // picked finger on that side; every press re-freezes nothing -
-        // the frozen DEGREE targets are COMPUTED from the live
+        // operable WITHOUT any test driving the scoring API.
+        // r4 (review R3): ARBITRARY per-side finger sets - a fixed
+        // prefix picker cannot express every asymmetric choice.
+        // Keys:
+        //   B       toggle the ACTIVE side (LEFT <-> RIGHT)
+        //   1..5    toggle pick/unpick thumb..little on the ACTIVE
+        //           side (2+ fingers per side required to arm)
+        //   Tab     move the EDIT CURSOR across the active side's
+        //           picked fingers
+        //   G/H/J   cycle the edit-cursor finger's MCP/PIP/DIP
+        //           command by +0.25 (0 -> 0.25 -> 0.5 -> 0.75 -> 0)
+        //   Space   arm (calibrate + freeze targets) + start
+        //   Esc     cancel
+        // The frozen DEGREE targets are COMPUTED from the live
         // full-curl calibration at arm time (operator commands, real
         // bones, no circularity: the targets come from the commanded
         // fractions of the measured per-joint arc, before motion).
@@ -684,14 +689,27 @@ namespace Neuralife.VirtualHand.Rehabilitation
         public OperatorState State { get; private set; } =
             OperatorState.Idle;
 
-        /// <summary>Display readout of the operator state.</summary>
+        /// <summary>The side the picker keys act on.</summary>
+        public HandSide ActiveSide { get; private set; } =
+            HandSide.Left;
+
+        /// <summary>Index into the active side's picked list that the
+        /// G/H/J command keys edit (-1 = none).</summary>
+        public int EditCursor { get; private set; } = -1;
+
+        /// <summary>Display readout of the operator state, including
+        /// the live per-side per-finger per-joint target/actual lines
+        /// while a trial runs (review R3: readable scored Game
+        // view).</summary>
         public string StatusText
         {
             get
             {
-                var s = "BILATERAL ASYMMETRIC POSE - " + State;
+                var s = "BILATERAL ASYMMETRIC POSE - " + State +
+                        "  (active: " + ActiveSide + ")";
                 if (_picked[HandSide.Left].Count > 0 ||
                     _picked[HandSide.Right].Count > 0)
+                {
                     s += "\nLEFT: " +
                         (_picked[HandSide.Left].Count > 0
                             ? string.Join("+",
@@ -702,11 +720,45 @@ namespace Neuralife.VirtualHand.Rehabilitation
                             ? string.Join("+",
                                 _picked[HandSide.Right].ToArray())
                             : "-");
-                if (State == OperatorState.Running)
+                }
+                // live per-finger per-joint readout while scoring
+                if (State == OperatorState.Running ||
+                    State == OperatorState.Achieved ||
+                    State == OperatorState.Failed)
+                {
+                    foreach (var side in new[]
+                             { HandSide.Left, HandSide.Right })
+                    {
+                        if (!_fingers.TryGetValue(side, out var fs))
+                            continue;
+                        var errs = _errorDeg[side];
+                        for (int f = 0; f < fs.Length; f++)
+                        {
+                            var ch = FingerChannels[fs[f]];
+                            for (int j = 0; j < 3; j++)
+                            {
+                                var tgt = _targetDeg[side][f][j];
+                                var r = lab.ReadDrivenJoint(side, ch[j]);
+                                var act = r.Valid
+                                    ? r.DeltaDeg -
+                                      _neutralDeg[side][f][j]
+                                    : float.NaN;
+                                s += "\n" + side + " " + fs[f] + " " +
+                                     (j == 0 ? "MCP" : j == 1 ? "PIP" : "DIP") +
+                                     " tgt=" + tgt.ToString("0.0",
+                                         CultureInfo.InvariantCulture) +
+                                     " act=" + act.ToString("0.0",
+                                         CultureInfo.InvariantCulture) +
+                                     " src=" + _lastSource;
+                            }
+                        }
+                    }
                     s += "\ndwell " +
                         _bilateralDwell.ToString("0.00",
                             CultureInfo.InvariantCulture) + " / " +
-                        dwellSecondsRequired + "s";
+                        dwellSecondsRequired + "s" +
+                        (BilateralAchieved ? "  ACHIEVED" : "");
+                }
                 if (!string.IsNullOrEmpty(LastRefusal))
                     s += "\n" + LastRefusal;
                 return s;
@@ -731,9 +783,7 @@ namespace Neuralife.VirtualHand.Rehabilitation
         VirtualHandHost _opHost;
         float _opNextSample;
 
-        static readonly string[] _leftKeyFingers =
-            { "thumb", "index", "middle", "ring", "little" };
-        static readonly string[] _rightKeyFingers =
+        static readonly string[] _fingerPool =
             { "thumb", "index", "middle", "ring", "little" };
 
         /// <summary>Feeds ONE operator key event (the runtime Update
@@ -743,36 +793,41 @@ namespace Neuralife.VirtualHand.Rehabilitation
         {
             switch (key)
             {
-                case KeyCode.L:
+                case KeyCode.B:
                     if (State == OperatorState.Idle ||
                         State == OperatorState.Picking)
                     {
-                        State = OperatorState.Picking;
-                        Pick(HandSide.Left);
-                    }
-                    break;
-                case KeyCode.R:
-                    if (State == OperatorState.Idle ||
-                        State == OperatorState.Picking)
-                    {
-                        State = OperatorState.Picking;
-                        Pick(HandSide.Right);
+                        ActiveSide = ActiveSide == HandSide.Left
+                            ? HandSide.Right : HandSide.Left;
+                        EditCursor = -1;
+                        if (State == OperatorState.Idle)
+                            State = OperatorState.Picking;
                     }
                     break;
                 case KeyCode.Alpha1:
                 case KeyCode.Alpha2:
                 case KeyCode.Alpha3:
                 case KeyCode.Alpha4:
-                    if (State == OperatorState.Picking)
-                        CycleCommand(HandSide.Left,
-                            JointIndex(key));
+                case KeyCode.Alpha5:
+                    if (State == OperatorState.Idle ||
+                        State == OperatorState.Picking)
+                    {
+                        State = OperatorState.Picking;
+                        TogglePick(DigitFinger(key));
+                    }
                     break;
-                case KeyCode.Q:
-                case KeyCode.W:
-                case KeyCode.E:
+                case KeyCode.Tab:
+                    if (State == OperatorState.Picking &&
+                        _picked[ActiveSide].Count > 0)
+                        EditCursor = (EditCursor + 1) %
+                                     _picked[ActiveSide].Count;
+                    break;
+                case KeyCode.G:
+                case KeyCode.H:
+                case KeyCode.J:
                     if (State == OperatorState.Picking)
-                        CycleCommand(HandSide.Right,
-                            JointIndex(key));
+                        CycleCommand(key == KeyCode.G ? 0
+                            : key == KeyCode.H ? 1 : 2);
                     break;
                 case KeyCode.Space:
                     if (State == OperatorState.Picking)
@@ -784,60 +839,55 @@ namespace Neuralife.VirtualHand.Rehabilitation
             }
         }
 
-        /// <summary>MCP/PIP/DIP joint index for the command-cycle keys
-        /// (1..4 for the LEFT hand, Q/W/E for the RIGHT hand).</summary>
-        int JointIndex(KeyCode key)
+        /// <summary>1..5 -> thumb..little (explicit map: KeyCode has
+        /// no subtraction operator).</summary>
+        string DigitFinger(KeyCode key)
         {
             switch (key)
             {
-                case KeyCode.Alpha1: case KeyCode.Q: return 0;
-                case KeyCode.Alpha2: case KeyCode.W: return 1;
-                case KeyCode.Alpha3: case KeyCode.E: return 2;
-                default: return 0;
+                case KeyCode.Alpha1: return _fingerPool[0];
+                case KeyCode.Alpha2: return _fingerPool[1];
+                case KeyCode.Alpha3: return _fingerPool[2];
+                case KeyCode.Alpha4: return _fingerPool[3];
+                default: return _fingerPool[4];
             }
         }
 
-        void Pick(HandSide side)
+        /// <summary>Toggles one finger on the ACTIVE side: picking
+        /// gives it a fresh neutral command triplet and moves the
+        /// edit cursor to it; unpicking clears the cursor.</summary>
+        void TogglePick(string finger)
         {
-            var pool = side == HandSide.Left
-                ? _leftKeyFingers : _rightKeyFingers;
-            var picked = _picked[side];
-            // stateful cycle through the finger pool (H17-139 r7
-            // pattern): the next finger AFTER the last picked one
-            var next = 0;
-            if (picked.Count > 0)
+            var picked = _picked[ActiveSide];
+            if (picked.Contains(finger))
             {
-                var last = picked[picked.Count - 1];
-                next = (System.Array.IndexOf(pool, last) + 1) %
-                       pool.Length;
+                picked.Remove(finger);
+                _opCommands[ActiveSide].Remove(finger);
+                EditCursor = -1;
             }
-            var name = pool[next];
-            // a side may pick each finger at most once
-            if (!picked.Contains(name)) picked.Add(name);
-            // r3: keep earlier command triplets; only the newly picked
-            // finger gets a fresh neutral one
-            if (_opCommands[side] == null)
-                _opCommands[side] =
-                    new Dictionary<string, float[]>();
-            if (!_opCommands[side].ContainsKey(name))
-                _opCommands[side][name] = new float[3];
+            else
+            {
+                picked.Add(finger);
+                _opCommands[ActiveSide][finger] = new float[3];
+                EditCursor = picked.Count - 1;
+            }
         }
 
-        /// <summary>Cycles one joint's command of the LAST picked
-        /// finger on the side by +0.15 through the legal 0..1 range
-        /// (MCP, PIP, DIP in order).</summary>
-        void CycleCommand(HandSide side, int joint)
+        /// <summary>Cycles one joint's command of the EDIT CURSOR
+        /// finger on the ACTIVE side by +0.25 through 0..1 (MCP, PIP,
+        /// DIP in order) - each finger's joints are independent.</summary>
+        void CycleCommand(int joint)
         {
-            var picked = _picked[side];
-            if (picked.Count == 0) return;
-            var name = picked[picked.Count - 1];
-            var cmds = _opCommands[side];
+            var picked = _picked[ActiveSide];
+            if (EditCursor < 0 || EditCursor >= picked.Count) return;
+            var name = picked[EditCursor];
+            var cmds = _opCommands[ActiveSide];
             if (!cmds.TryGetValue(name, out var c))
             {
                 c = new float[3];
                 cmds[name] = c;
             }
-            c[joint] = Mathf.Repeat(c[joint] + 0.15f, 1.05f);
+            c[joint] = Mathf.Repeat(c[joint] + 0.25f, 1.25f);
             if (c[joint] > 1f) c[joint] = 0f;
         }
 
@@ -990,8 +1040,12 @@ namespace Neuralife.VirtualHand.Rehabilitation
             {
                 Reset();
                 State = OperatorState.Idle;
+                ActiveSide = HandSide.Left;
+                EditCursor = -1;
                 _picked[HandSide.Left].Clear();
                 _picked[HandSide.Right].Clear();
+                _opCommands[HandSide.Left].Clear();
+                _opCommands[HandSide.Right].Clear();
             }
         }
 
@@ -1021,9 +1075,9 @@ namespace Neuralife.VirtualHand.Rehabilitation
 
         static readonly KeyCode[] _keys =
         {
-            KeyCode.L, KeyCode.R, KeyCode.Alpha1, KeyCode.Alpha2,
-            KeyCode.Alpha3, KeyCode.Alpha4, KeyCode.Q, KeyCode.W,
-            KeyCode.E, KeyCode.Space, KeyCode.Escape,
+            KeyCode.B, KeyCode.Alpha1, KeyCode.Alpha2, KeyCode.Alpha3,
+            KeyCode.Alpha4, KeyCode.Alpha5, KeyCode.Tab, KeyCode.G,
+            KeyCode.H, KeyCode.J, KeyCode.Space, KeyCode.Escape,
         };
     }
 }

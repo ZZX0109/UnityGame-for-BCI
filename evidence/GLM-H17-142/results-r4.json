@@ -1,0 +1,44 @@
+{
+  "task": "GLM-H17-142",
+  "round": "r4",
+  "generatedUtc": "2026-12-08T16:25:53.895082+00:00",
+  "platform": "PlayMode",
+  "unity": "2022.3.62f3c1",
+  "filter": "Neuralife.VirtualHand.Rehabilitation.BilateralAsymmetricPoseLabTests",
+  "total": 6,
+  "passed": 6,
+  "failed": 0,
+  "cases": [
+    {
+      "name": "Neuralife.VirtualHand.Rehabilitation.BilateralAsymmetricPoseLabTests.InvalidPlans_TypedRefusals",
+      "result": "Passed",
+      "durationS": 0.009962
+    },
+    {
+      "name": "Neuralife.VirtualHand.Rehabilitation.BilateralAsymmetricPoseLabTests.SavedScene_SingleFingerPick_CannotStart",
+      "result": "Passed",
+      "durationS": 0.27187
+    },
+    {
+      "name": "Neuralife.VirtualHand.Rehabilitation.BilateralAsymmetricPoseLabTests.SavedScene_TracesIndependentBilateralPose",
+      "result": "Passed",
+      "durationS": 0.745154
+    },
+    {
+      "name": "Neuralife.VirtualHand.Rehabilitation.BilateralAsymmetricPoseLabTests.SavedSceneKeyboard_UnseenTargets_BothSides",
+      "result": "Passed",
+      "durationS": 19.20028
+    },
+    {
+      "name": "Neuralife.VirtualHand.Rehabilitation.BilateralAsymmetricPoseLabTests.SwappedSideTargets_CannotScore",
+      "result": "Passed",
+      "durationS": 20.305058
+    },
+    {
+      "name": "Neuralife.VirtualHand.Rehabilitation.BilateralAsymmetricPoseLabTests.WrongSideFrame_CannotScore",
+      "result": "Passed",
+      "durationS": 1.139089
+    }
+  ],
+  "notes": "R3 rework closure: ARBITRARY per-side finger sets (B toggles active side, 1-5 toggle pick/unpick thumb..little, Tab moves the edit cursor, G/H/J cycle the cursor finger MCP/PIP/DIP command +0.25 - no fixed-prefix picker, no KeyCode fallthrough); test narrative now asserts the exact picked sets LEFT index+ring vs RIGHT thumb+middle+little; StatusText carries live per-side per-finger per-joint tgt=/act=/src= lines + dwell + ACHIEVED; scene.png captured in the ACHIEVED scored state (131 KB)."
+}

@@ -270,11 +270,14 @@ namespace Neuralife.VirtualHand.Rehabilitation
         [UnityTest]
         public IEnumerator SavedSceneKeyboard_UnseenTargets_BothSides()
         {
-            // r3 (review R2): the SAVED SCENE is operable through the
-            // RUNTIME KEYBOARD path alone - the test NEVER calls
-            // ConfigureIndependentTargets/ApplyIntents/AdmitBoth/
-            // ObserveActualBones. UNSEEN operator choices: LEFT
-            // middle+ring, RIGHT index+little, asymmetric commands.
+            // r4 (review R3): ARBITRARY finger sets through the toggle
+            // picker - THIS RUN CHOOSES LEFT index+ring and RIGHT
+            // thumb+middle+little (asserted below, so the narrative
+            // cannot drift from the key sequence again). Commands are
+            // cycled on the edit cursor: LEFT ring DIP x2 (0.5), LEFT
+            // index MCP x1 (0.25); RIGHT little DIP x1, middle PIP x1,
+            // thumb MCP x1 (each 0.25). The test NEVER calls the
+            // scoring API.
             yield return LoadSavedScene();
             var rootGo = GameObject.Find(
                 "BilateralAsymmetricPoseLabRoot");
@@ -285,31 +288,41 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 "the saved scene wires the operator host");
             if (!lab.lab.IsBound) lab.lab.Bind();
 
-            // pick LEFT thumb+index (L picks statefully from thumb)
-            lab.HandleKey(KeyCode.L);          // picks thumb
-            lab.HandleKey(KeyCode.L);          // picks index
-            // LEFT command: index MCP cycles x2 (0.3)
+            // LEFT (the default active side): index (2), ring (4);
+            // picking moves the edit cursor to the new finger
+            lab.HandleKey(KeyCode.Alpha2);
+            lab.HandleKey(KeyCode.Alpha4);
+            // cursor on ring (last picked): DIP x2 -> 0.5
+            lab.HandleKey(KeyCode.J);
+            lab.HandleKey(KeyCode.J);
+            // Tab back to index: MCP x1 -> 0.25
+            lab.HandleKey(KeyCode.Tab);
+            lab.HandleKey(KeyCode.G);
+            // RIGHT: B toggles the active side; thumb (1), middle (3),
+            // little (5)
+            lab.HandleKey(KeyCode.B);
             lab.HandleKey(KeyCode.Alpha1);
-            lab.HandleKey(KeyCode.Alpha1);
-            // pick RIGHT thumb+index+middle (R cycles statefully)
-            lab.HandleKey(KeyCode.R);          // picks thumb
-            lab.HandleKey(KeyCode.R);          // picks index
-            lab.HandleKey(KeyCode.R);          // picks middle
-            // RIGHT commands: middle MCP x1 + PIP x1 (0.15/0.15)
-            lab.HandleKey(KeyCode.Q);
-            lab.HandleKey(KeyCode.W);
+            lab.HandleKey(KeyCode.Alpha3);
+            lab.HandleKey(KeyCode.Alpha5);
+            // cursor on little (last picked): DIP x1
+            lab.HandleKey(KeyCode.J);
+            // Tab to middle: PIP x1; Tab to thumb: MCP x1
+            lab.HandleKey(KeyCode.Tab);
+            lab.HandleKey(KeyCode.H);
+            lab.HandleKey(KeyCode.Tab);
+            lab.HandleKey(KeyCode.G);
 
             Assert.AreEqual(
                 BilateralAsymmetricPoseLab.OperatorState.Picking,
                 lab.State, "the operator is picking");
-            Assert.AreEqual(2, lab.PickedCount(HandSide.Left),
-                "the LEFT side picked two fingers");
-            Assert.AreEqual(3, lab.PickedCount(HandSide.Right),
-                "the RIGHT side picked three fingers");
-            CollectionAssert.AreNotEquivalent(
+            CollectionAssert.AreEqual(
+                new[] { "index", "ring" },
                 lab.PickedFingers(HandSide.Left),
+                "the LEFT side picked index+ring (narrative check)");
+            CollectionAssert.AreEqual(
+                new[] { "thumb", "middle", "little" },
                 lab.PickedFingers(HandSide.Right),
-                "the two sides picked different finger sets");
+                "the RIGHT side picked thumb+middle+little");
 
             // SPACE arms: frozen calibration + neutral baseline + run;
             // the calibration coroutine needs REAL seconds (full-curl
@@ -344,6 +357,54 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 lab.dwellSecondsRequired - 1e-3f,
                 "the dwell accrued through the production loop");
             Assert.IsNotEmpty(lab.WriteTrace(), "the trace wrote");
+
+            // r4 (review R3): the readout carries the live per-joint
+            // lines - assert every legible element BEFORE capture
+            var readout = lab.StatusText;
+            StringAssert.Contains("tgt=", readout);
+            StringAssert.Contains("act=", readout);
+            StringAssert.Contains("src=", readout);
+            StringAssert.Contains("dwell", readout);
+            StringAssert.Contains("ACHIEVED", readout);
+
+            // SCORED LIVE GAME VIEW captured in the achieved state
+            var cam = rootGo.GetComponentInChildren<Camera>();
+            Assert.IsNotNull(cam, "the saved scene has a camera");
+            cam.aspect = 1280f / 720f;
+            var rt = new RenderTexture(1280, 720, 24);
+            cam.targetTexture = rt;
+            cam.Render();
+            RenderTexture.active = rt;
+            var tex = new Texture2D(1280, 720, TextureFormat.RGB24,
+                false);
+            tex.ReadPixels(new Rect(0, 0, 1280, 720), 0, 0);
+            tex.Apply();
+            RenderTexture.active = null;
+            cam.targetTexture = null;
+            var pixels = tex.GetPixels();
+            var colors = new System.Collections.Generic.HashSet<Color>();
+            int lit = 0;
+            foreach (var p in pixels)
+            {
+                colors.Add(p);
+                float lum = p.r * 0.3f + p.g * 0.59f + p.b * 0.11f;
+                if (lum > 0.25f) lit++;
+            }
+            Assert.Greater(colors.Count, 100,
+                "the capture shows real scene content");
+            Assert.Greater((double)lit / pixels.Length, 0.01,
+                "lit share clears the flat-background floor");
+            var png = tex.EncodeToPNG();
+            var dir = System.IO.Path.Combine(Application.dataPath, "..",
+                "evidence", "GLM-H17-142");
+            if (!System.IO.Directory.Exists(dir))
+                System.IO.Directory.CreateDirectory(dir);
+            System.IO.File.WriteAllBytes(
+                System.IO.Path.Combine(dir, "scene.png"), png);
+            Assert.Greater(png.Length, 20000L,
+                "a content-rich capture dwarfs a flat quad");
+            UnityEngine.Object.DestroyImmediate(tex);
+            UnityEngine.Object.DestroyImmediate(rt);
         }
 
         [UnityTest]
@@ -355,10 +416,12 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 "BilateralAsymmetricPoseLabRoot");
             var lab = rootGo.GetComponent<BilateralAsymmetricPoseLab>();
             if (!lab.lab.IsBound) lab.lab.Bind();
-            lab.HandleKey(KeyCode.L);
-            lab.HandleKey(KeyCode.L);   // LEFT has 2, RIGHT has 0
+            // LEFT (default active side): index only (2) -> arming
+            // fails on the LEFT side first (the checker iterates
+            // LEFT then RIGHT) - one picked finger is not enough
+            lab.HandleKey(KeyCode.Alpha2);
             lab.HandleKey(KeyCode.Space);
-            StringAssert.Contains("Right-needs-two-fingers",
+            StringAssert.Contains("Left-needs-two-fingers",
                 lab.LastRefusal);
             Assert.AreNotEqual(
                 BilateralAsymmetricPoseLab.OperatorState.Running,

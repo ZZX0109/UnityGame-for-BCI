@@ -1,54 +1,54 @@
 {
     "samples": [
         {
-            "receiptS": 20.773571299999998,
+            "receiptS": 20.6701379,
             "epoch": 1,
             "revision": 24,
             "source": "authorized:Manual",
             "bilateralDwellS": 0.0,
             "achieved": false,
-            "leftMaxErrorDeg": 14.736319541931153,
-            "rightMaxErrorDeg": 14.21111011505127
+            "leftMaxErrorDeg": 33.480018615722659,
+            "rightMaxErrorDeg": 20.73858642578125
         },
         {
-            "receiptS": 20.8732954,
+            "receiptS": 20.7698093,
             "epoch": 1,
             "revision": 26,
             "source": "authorized:Manual",
-            "bilateralDwellS": 0.09971590340137482,
+            "bilateralDwellS": 0.0,
             "achieved": false,
-            "leftMaxErrorDeg": 5.231808662414551,
-            "rightMaxErrorDeg": 0.9438648223876953
+            "leftMaxErrorDeg": 19.943689346313478,
+            "rightMaxErrorDeg": 5.508702278137207
         },
         {
-            "receiptS": 20.97344,
+            "receiptS": 20.869831,
             "epoch": 1,
             "revision": 28,
             "source": "authorized:Manual",
-            "bilateralDwellS": 0.19986191391944886,
+            "bilateralDwellS": 0.10002139955759049,
             "achieved": false,
-            "leftMaxErrorDeg": 0.0000782012939453125,
-            "rightMaxErrorDeg": 0.0000476837158203125
+            "leftMaxErrorDeg": 0.8029441833496094,
+            "rightMaxErrorDeg": 0.00007915496826171875
         },
         {
-            "receiptS": 21.073523499999998,
+            "receiptS": 20.9700614,
             "epoch": 1,
             "revision": 30,
             "source": "authorized:Manual",
-            "bilateralDwellS": 0.2999442219734192,
+            "bilateralDwellS": 0.20025070011615754,
             "achieved": false,
-            "leftMaxErrorDeg": 0.0000782012939453125,
-            "rightMaxErrorDeg": 0.0000476837158203125
+            "leftMaxErrorDeg": 0.0000896453857421875,
+            "rightMaxErrorDeg": 0.00007915496826171875
         },
         {
-            "receiptS": 21.173618100000004,
+            "receiptS": 21.0702118,
             "epoch": 1,
             "revision": 32,
             "source": "authorized:Manual",
-            "bilateralDwellS": 0.40003421902656557,
+            "bilateralDwellS": 0.3003996014595032,
             "achieved": true,
-            "leftMaxErrorDeg": 0.0000782012939453125,
-            "rightMaxErrorDeg": 0.0000476837158203125
+            "leftMaxErrorDeg": 0.0000896453857421875,
+            "rightMaxErrorDeg": 0.00007915496826171875
         }
     ]
 }
