@@ -12,8 +12,9 @@ namespace Neuralife.VirtualHand.Tests
     /// Official XR Hands semantics: Wrist=1, Palm=2, ..., LittleTip=26;
     /// Invalid=0 and EndMarker=27 are sentinels and must be rejected, along
     /// with negative and out-of-range values. No XR package installed; all
-    /// inputs are synthetic fake sources. Real device capability remains
-    /// BLOCKED/UNVERIFIED.
+    /// inputs are synthetic fake sources except for the attachment contract,
+    /// which verifies wiring only. A native runtime/device run remains
+    /// UNVERIFIED.
     /// </summary>
     public class TrackedJointSourceTests
     {
@@ -59,6 +60,33 @@ namespace Neuralife.VirtualHand.Tests
                     sample.Pose.position += Vector3.right * PositionOffset;
                     samples[id - 1] = sample;
                 }
+                return true;
+            }
+        }
+
+        private sealed class PerSideTimestampSource : ITrackedJointPerSideTimestampSource
+        {
+            public double Timestamp => Math.Max(LeftTimestamp, RightTimestamp);
+            public double LeftTimestamp = 12.0d;
+            public double RightTimestamp = 27.0d;
+            public bool IsRunning => true;
+            public string TrackingOriginId => "per-side-origin";
+            public string InputSource => "synthetic-per-side-clock";
+            readonly TrackedJointSample[] _left = new TrackedJointSample[TrackedJointSourceSeam.JointCount];
+            readonly TrackedJointSample[] _right = new TrackedJointSample[TrackedJointSourceSeam.JointCount];
+
+            public double GetSourceTimestamp(SeatedHandSide side) =>
+                side == SeatedHandSide.Left ? LeftTimestamp :
+                side == SeatedHandSide.Right ? RightTimestamp : -1d;
+
+            public bool TryGetJoints(SeatedHandSide side, out TrackedJointSample[] samples)
+            {
+                samples = side == SeatedHandSide.Left ? _left :
+                    side == SeatedHandSide.Right ? _right : null;
+                if (samples == null)
+                    return false;
+                for (int id = 1; id <= TrackedJointSourceSeam.JointCount; id++)
+                    samples[id - 1] = J(id);
                 return true;
             }
         }
@@ -158,6 +186,68 @@ namespace Neuralife.VirtualHand.Tests
             finally
             {
                 UnityEngine.Object.DestroyImmediate(providerGo);
+            }
+        }
+
+        [Test]
+        public void Provider_UsesIndependentPerSideSourceTimestamps()
+        {
+            var source = new PerSideTimestampSource();
+            var providerGo = new GameObject("provider");
+            try
+            {
+                var provider = providerGo.AddComponent<XRHandsPoseProvider>();
+                provider.SetSource(source);
+
+                Assert.That(provider.UpdateFromSource(), Is.True);
+                Assert.AreEqual(12.0d, provider.GetFrame(SeatedHandSide.Left).timestamp,
+                    "a newer right-hand callback must not relabel the left-hand frame");
+                Assert.AreEqual(27.0d, provider.GetFrame(SeatedHandSide.Right).timestamp);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(providerGo);
+            }
+        }
+
+        [Test]
+        public void Host_AttachesNativeSourceToExistingProviderAndDetachesByIdentity()
+        {
+            var origin = new GameObject("Tracking Origin");
+            var hostObject = new GameObject("Neuralife Host");
+            hostObject.transform.SetParent(origin.transform, false);
+            try
+            {
+                var pair = hostObject.AddComponent<ControllerHandPair>();
+                pair.trackingOrigin = origin.transform;
+                var provider = hostObject.AddComponent<XRHandsPoseProvider>();
+                var router = hostObject.AddComponent<HandInputRouter>();
+                router.ConfigureControllerSource(pair, provider);
+                pair.inputRouter = router;
+                var host = hostObject.AddComponent<VirtualHandHost>();
+
+                XRHandsTrackedJointSource source = host.AttachXRHandsTracking();
+                Assert.AreSame(source, host.AttachXRHandsTracking(),
+                    "XR Hands attachment is idempotent for its existing source");
+                Assert.AreSame(source, host.AttachedTrackedSource,
+                    "the Host attaches the native source through its existing provider");
+                Assert.AreSame(provider, router.TrackedSource);
+                Assert.AreEqual(1, hostObject.GetComponents<XRHandsPoseProvider>().Length,
+                    "optical tracking reuses the sole provider");
+                Assert.AreEqual(1, hostObject.GetComponents<XRHandsTrackedJointSource>().Length,
+                    "repeated setup does not add another native sampler");
+                Assert.AreEqual("Tracking Origin", source.TrackingOriginId);
+
+                Assert.That(host.DetachXRHandsTracking(), Is.True,
+                    "the Host can release the exact source it attached");
+                Assert.IsNull(host.AttachedTrackedSource);
+                Assert.AreSame(provider, router.TrackedSource,
+                    "detaching leaves the existing route objects in place");
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(hostObject);
+                UnityEngine.Object.DestroyImmediate(origin);
             }
         }
 
@@ -503,10 +593,10 @@ namespace Neuralife.VirtualHand.Tests
             }
         }
 
-        // ---------- Provider still inert without XR Hands (BLOCKED/UNVERIFIED marker) ----------
+        // ---------- Provider remains dormant until it receives a live source ----------
 
         [Test]
-        public void ProviderNameAndCategory_Unchanged()
+        public void ProviderNameAndCategory_WithoutAnAttachedSubsystem_AreUnchanged()
         {
             var go = new GameObject("provider");
             try
@@ -514,7 +604,7 @@ namespace Neuralife.VirtualHand.Tests
                 var provider = go.AddComponent<XRHandsPoseProvider>();
                 Assert.AreEqual("XR Hands", provider.ProviderName);
                 Assert.AreEqual("device", provider.SourceCategory);
-                Assert.IsFalse(provider.IsActive, "no XR Hands package: provider stays inactive");
+                Assert.IsFalse(provider.IsActive, "without an attached source the provider stays inactive");
             }
             finally
             {

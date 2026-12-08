@@ -9,8 +9,8 @@ namespace Neuralife.VirtualHand.Tracking
     ///
     /// Invalid=0, EndMarker=27, negative and out-of-range ids are rejected
     /// (never silently aliased). Wrist=1 and Palm=2 semantics follow the
-    /// official XR Hands 1.4.3 layout fixed in GLM-H02-003.
-    /// Real XR package and device capability remain BLOCKED/UNVERIFIED.
+    /// official XR Hands joint-ID contract. Native runtime/device behavior
+    /// still requires an OpenXR loader, enabled hand-tracking feature and run.
     /// </summary>
     public static class TrackedJointSourceSeam
     {

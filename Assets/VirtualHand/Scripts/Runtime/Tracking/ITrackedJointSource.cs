@@ -6,8 +6,8 @@ namespace Neuralife.VirtualHand.Tracking
     /// <summary>
     /// One per-joint input sample expressed with official XR Hands joint ids
     /// (1..26, Wrist=1, Palm=2). Used with <see cref="ITrackedJointSource"/>
-    /// so a test fake — or later a real XR Hands adapter — can feed the
-    /// provider without installing the package.
+    /// so test fakes and native XR Hands adapters feed the provider through
+    /// the same validated ingress.
     /// </summary>
     public struct TrackedJointSample
     {
@@ -23,9 +23,8 @@ namespace Neuralife.VirtualHand.Tracking
 
     /// <summary>
     /// Injectable seam between hand-tracking sources and the pose provider.
-    /// A fake implementation backs the EditMode tests; a future real XR Hands
-    /// adapter would implement the same seam. Nothing here claims device or
-    /// package capability that is not actually installed.
+    /// A fake implementation backs the EditMode tests, and the native XR
+    /// Hands adapter implements this same seam for device data.
     /// </summary>
     public interface ITrackedJointSource
     {
@@ -60,6 +59,16 @@ namespace Neuralife.VirtualHand.Tracking
         /// allocate a new array for every poll.
         /// </summary>
         bool TryGetJoints(Neuralife.VirtualHand.SeatedHandSide side, out TrackedJointSample[] samples);
+    }
+
+    /// <summary>
+    /// Optional per-hand measurement time for sources whose hands can update
+    /// asynchronously. The timestamp is monotonic seconds in the source's
+    /// declared clock domain and belongs only to the requested side.
+    /// </summary>
+    public interface ITrackedJointPerSideTimestampSource : ITrackedJointSource
+    {
+        double GetSourceTimestamp(SeatedHandSide side);
     }
 
     /// <summary>

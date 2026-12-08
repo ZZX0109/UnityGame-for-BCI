@@ -253,6 +253,53 @@ namespace Neuralife.VirtualHand
             SynchronizeContacts();
         }
 
+        /// <summary>
+        /// Attach native XR Hands sampling to the provider already owned by
+        /// this Host and Router. The component emits 26 joints into that
+        /// provider's existing retargeting path; it never writes bones itself.
+        /// </summary>
+        public XRHandsTrackedJointSource AttachXRHandsTracking()
+        {
+            if (!inputRouter || !inputRouter.TrackedSource)
+                throw new InvalidOperationException("The host has no tracked input provider.");
+
+            ControllerHandPair pair = inputRouter.controllerPair;
+            if (!pair)
+                throw new InvalidOperationException("XR Hands requires the Host's existing ControllerHandPair.");
+
+            Transform origin = pair.trackingOrigin ? pair.trackingOrigin : pair.transform.parent;
+            if (!origin)
+                throw new InvalidOperationException("Assign the XR Origin to ControllerHandPair before attaching XR Hands.");
+
+            ITrackedJointSource attached = AttachedTrackedSource;
+            XRHandsTrackedJointSource source = GetComponent<XRHandsTrackedJointSource>();
+            if (attached != null && (source == null || !ReferenceEquals(attached, source)))
+                throw new InvalidOperationException("Another tracked source already owns this Host's input route.");
+
+            if (!source)
+                source = gameObject.AddComponent<XRHandsTrackedJointSource>();
+            source.ConfigureTrackingOrigin(origin);
+            if (!source.enabled)
+                source.enabled = true;
+
+            SetTrackedSource(source, trustedDevice: true);
+            return source;
+        }
+
+        /// <summary>Release the XR Hands component only when it owns this Host's tracked route.</summary>
+        public bool DetachXRHandsTracking()
+        {
+            if (!inputRouter || !inputRouter.TrackedSource)
+                return false;
+            XRHandsTrackedJointSource source = GetComponent<XRHandsTrackedJointSource>();
+            if (!source || !ReferenceEquals(AttachedTrackedSource, source))
+                return false;
+
+            SetTrackedSource(null, trustedDevice: false);
+            source.enabled = false;
+            return true;
+        }
+
         /// <summary>The tracked source currently attached, or null.</summary>
         public ITrackedJointSource AttachedTrackedSource =>
             inputRouter && inputRouter.TrackedSource
