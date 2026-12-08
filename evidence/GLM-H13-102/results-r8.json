@@ -1,0 +1,72 @@
+{
+ "task": "GLM-H13-102",
+ "round": "r8 (v4-spec candidate resubmission)",
+ "suite": "Neuralife.VirtualHand.Tests.HoverPressFrameGateTests",
+ "platform": "PlayMode",
+ "unity": "2022.3.62f3c1 batchmode -runTests",
+ "summary": {
+  "total": "11",
+  "passed": "11",
+  "failed": "0"
+ },
+ "cases": [
+  {
+   "name": "BilateralLiveFeed_CommitsAndShowsOutcome",
+   "result": "Passed"
+  },
+  {
+   "name": "CalibrationChange_CancelsLiveHold",
+   "result": "Passed"
+  },
+  {
+   "name": "FirstBelow_Teleport_Lateral_NeverPress",
+   "result": "Passed"
+  },
+  {
+   "name": "NullArrays_RefusedTyped_NeverDereferenced",
+   "result": "Passed"
+  },
+  {
+   "name": "SavedScene_CapturePng",
+   "result": "Passed"
+  },
+  {
+   "name": "SourceSwitch_ResetsTrajectory_ForwardsOnce",
+   "result": "Passed"
+  },
+  {
+   "name": "StaleReplay_NeverPresses",
+   "result": "Passed"
+  },
+  {
+   "name": "ThreeUnseenCases_CommitThroughBridge",
+   "result": "Passed"
+  },
+  {
+   "name": "TiltedAndScaledBoards_CommitExactlyOnce",
+   "result": "Passed"
+  },
+  {
+   "name": "UnseenApproach_CommitsExactlyOneKey",
+   "result": "Passed"
+  },
+  {
+   "name": "VisualAcceptance_LegibleBilateralScene",
+   "result": "Passed"
+  }
+ ],
+ "receipts": {
+  "codeSha": "7459ecc91ac38641a4ec6edc42edf3a8411f8736",
+  "codeShaNote": "the r8 evidence commit - zero code changes vs the reviewed candidate (r7 state f700f8d0 + receipts bd04b4c7)",
+  "evidenceHeadSha": "final-HEAD-after-receipts-commit (documented in the receipt commit message; a file cannot contain its own committing SHA)",
+  "unityExitCode": "0",
+  "exitCodeSource": "measured by the runner, not hardcoded",
+  "capture": "scene.png (r7, unchanged) - post-commit bilateral capture: text=q, Elena hands fully in frame, both screens legible"
+ },
+ "review_responses": {
+  "review_v26_v4_freeze_and_resubmission": "the worktree is EXACTLY the reviewed candidate: HEAD carries the r7 state (f700f8d0) + receipts (bd04b4c7) with a clean tree; this round adds only the fresh post-commit evidence chain requested for the v4 candidate review",
+  "review_v26_asmdef_freeze_compliance": "re-verified programmatically this round: HoverKeyboard.asmdef adds exactly the two existing assembly references (Neuralife.VirtualHand.Experiments.DexterousInputLab and .SpatialKeyboardCalibration); each of the three shared asmdefs (VirtualHand.Editor, VirtualHand.PlayTests, VirtualHand.Tests) adds exactly ONE HoverKeyboard reference; no flags, platforms, runtime seam or accepted-file edits anywhere in ef2afa99..HEAD",
+  "review_v26_functional_and_visual_gates_unchanged": "fresh full PlayMode suite 11/11 EXIT 0 including VisualAcceptance_LegibleBilateralScene (post-commit text=q, bilateral hands fully framed, screen legibility floor) - the reviewer's own independent 1/1 exit0 result is reproduced on the resubmitted candidate"
+ },
+ "result": "PASS"
+}
