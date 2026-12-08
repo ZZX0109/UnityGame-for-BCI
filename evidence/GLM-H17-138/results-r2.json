@@ -1,0 +1,19 @@
+{
+ "task": "GLM-H17-138",
+ "round": "r2",
+ "runs": [
+  {
+   "platform": "PlayMode",
+   "file": "r2-playmode.xml",
+   "total": 13,
+   "passed": 13,
+   "failed": 0,
+   "skipped": 0
+  }
+ ],
+ "notes": "r2 rework closure for review MSG-CODEX-H17-138-REWORK-20261208-1115. (1) CALLER-SOURCE TRUST REMOVED: ObserveActual no longer takes a caller label - the ONLY accepted provenance is the authorized router's own snapshot (authorizedRouter.TryGetAuthorizedInputSnapshot): a sample scores only when the snapshot is Active, its typed Source enum is MANUAL (a live REPLAY lane refuses with typed SourceSwitch even when the actual geometry moves - proved by ReplaySource_Refused_EvenWhenGeometryMoves), and its Epoch strictly ADVANCES past the last consumed epoch (a replayed/stale frame refuses with typed AuthorizationLost and the dwell restarts - ReplayedEpoch_FailsClosed_BeforeScoring). The consumed frame identity (authorized:Manual@epoch=N) is what the trace stores as provenance, never a caller string. (2) STALE PRIOR-TRIAL STATE PURGED: ConfigureTarget now resets _lastSampleTime/_lastSource/_lastAuthorizedEpoch/drift statistics/trace before opening a new trial, so a fresh trial at an EARLIER clock domain observes cleanly and starts at zero dwell (FreshTrial_StartsClean_NoStaleStateLeak). (3) OPERABLE SAVED SCENE: the builder instantiates the approved authorized ingress on the lab root (HandInputRouter + VirtualHandHost wired to the hold lab + two minimal child HandRigDriver rigs for EnsureDrivers binding, placed BEFORE the router component - router Awake runs EnsureDrivers immediately and without dummies it claims the Elena rig drivers, silently dead-ending HandJointLab writes); the scene keyboard route (Space held = one fresh admitted authorized MANUAL frame per tick + observe, Tab side switch, R reset) drives a live display of dwell/drift/refusal/provenance; the visual test operates the saved scene through its OWN operator route (AdmitOperatorFrame) and scores a real hold (VisualCapture_BilateralScene_Legible). (4) SUCCESS TESTS NO LONGER BYPASS: the visual/positive path runs the scene's own ingress; fixture tests admit real frames via TryAuthorizeSoftwareInput + TrySubmitAuthorizedInput with advancing epochs. (5) NEW NEGATIVES: revoke-then-observe (StaleEpoch_AfterRevoke_CannotScore), replayed epoch, REPLAY lane, fresh-trial staleness - all fail closed with typed reasons and zero dwell credit. Prior r1 negatives retained (frozen bone, command-only change, wrong-side motion, dropout restart, invalid configurations, non-monotonic clock). Suite 13/13 PlayMode green (Unity 2022.3.62f3c1 batchmode, EXIT=0); XML/log sanitized (no user paths); scene capture refreshed by the suite itself. All values virtual-hand software geometry; no patient measurement or clinical claim.",
+ "provenance": {
+  "softwareOutput": "virtual-hand simulation",
+  "patientMeasurement": "none"
+ }
+}

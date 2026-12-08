@@ -45,6 +45,16 @@ namespace Neuralife.VirtualHand.Rehabilitation
         [Tooltip("The accepted manual joint lab (actual-bone readback).")]
         public HandJointLab lab;
 
+        [Tooltip("r2 (review 2026-12-08-1115): the approved authorized " +
+                 "ingress whose snapshot is the ONLY accepted provenance " +
+                 "for a scored sample.")]
+        public HandInputRouter authorizedRouter;
+
+        [Tooltip("r2 scene operation: the host used by the keyboard route " +
+                 "to admit one fresh authorized MANUAL frame per observed " +
+                 "tick while the operator holds the hold key.")]
+        public VirtualHandHost authorizationHost;
+
         [Tooltip("Maximum |target offset| from the measured neutral, in " +
                  "DEGREES of actual local-bone drift, for a legal hold " +
                  "target per channel.")]
@@ -69,6 +79,10 @@ namespace Neuralife.VirtualHand.Rehabilitation
             SourceSwitch,
             SideSwitch,
             Reset,
+            /// <summary>r2: the authorized lane went inactive, was
+            /// revoked, or stopped advancing epochs (a stale/replayed
+            /// frame can never score).</summary>
+            AuthorizationLost,
         }
 
         /// <summary>The configured hold plus its live score.</summary>
@@ -123,6 +137,8 @@ namespace Neuralife.VirtualHand.Rehabilitation
         float[] _neutralDeg;
         double _lastSampleTime;
         string _lastSource = string.Empty;
+        // r2: the last consumed authorized epoch (samples must advance it)
+        long _lastAuthorizedEpoch = -1;
         float _driftSquareSum;
         int _driftSamples;
 
@@ -202,6 +218,17 @@ namespace Neuralife.VirtualHand.Rehabilitation
             _targetDeg = (float[])channelTargetDeg.Clone();
             ToleranceDeg = toleranceDeg;
             RequiredDwellSeconds = requiredDwellSeconds;
+
+            // r2 (review 2026-12-08-1115): a fresh trial starts from ZERO
+            // observational state — the prior trial's last sample time,
+            // source and authorized epoch must never leak in (a stale
+            // timestamp from trial A must not gate or seed trial B).
+            _lastSampleTime = 0;
+            _lastSource = string.Empty;
+            _driftSquareSum = 0f;
+            _driftSamples = 0;
+            _lastAuthorizedEpoch = -1;
+            LastTraceSample = null;
             HoldConfigured = true;
 
             LastReport = NewReport();
@@ -226,14 +253,18 @@ namespace Neuralife.VirtualHand.Rehabilitation
             };
 
         /// <summary>Observes ONE actual-bone sample on a monotonic clock.
-        /// A sample inside tolerance extends the contiguous dwell and is
-        /// folded into the drift statistics; a sample outside tolerance,
-        /// a missing bone, a non-monotonic timestamp or a source switch
-        /// interrupts the hold (typed reason, dwell restarts). Returns
-        /// false only for structurally invalid calls (nothing configured
-        /// / nonfinite source label misuse); observation refusals are
-        /// typed on the report and through LastRefusal.</summary>
-        public bool ObserveActual(double timestampSeconds, string source)
+        /// r2 (review 2026-12-08-1115): the caller can no longer label the
+        /// sample — the ONLY accepted provenance is the authorized
+        /// router's own snapshot, and every scored sample consumes a
+        /// FRESH authorized MANUAL frame: the snapshot must be Active,
+        /// its typed Source must be MANUAL (REPLAY/MIRROR/PREDICTED/
+        /// ASSISTANCE refuse even when the geometry moves), and its
+        /// epoch must strictly advance past the last consumed epoch (a
+        /// stale or replayed frame can never score). A refusal here is
+        /// a typed interruption and the contiguous dwell restarts.
+        /// Returns false for structurally invalid calls and for every
+        /// observation refusal (typed on the report/LastRefusal).</summary>
+        public bool ObserveActual(double timestampSeconds)
         {
             if (!HoldConfigured)
             {
@@ -250,9 +281,6 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 r.InterruptionCount++;
                 return false;
             }
-            if (string.IsNullOrEmpty(source))
-                source = "unlabelled";
-
             if (_lastSampleTime > 0 && timestampSeconds < _lastSampleTime)
             {
                 LastRefusal = "non-monotonic-timestamp";
@@ -263,20 +291,52 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 return false;
             }
 
-            var report = LastReport;
-
-            // source/side discipline: a switch is an interruption and
-            // resets the contiguous dwell (fail closed, never scored)
-            if (_driftSamples > 0 && _lastSource != source)
+            // ---- authorized provenance gate (r2) ----
+            if (authorizedRouter == null)
             {
-                report.Reason = InterruptionReason.SourceSwitch;
-                report.Interrupted = true;
-                report.InterruptionCount++;
-                RestartDwell(timestampSeconds);
-                _lastSource = source;
-                LastRefusal = "source-switch";
+                LastRefusal = "authorized-router-missing";
                 return false;
             }
+            var seatedSide = _side == HandSide.Left
+                ? SeatedHandSide.Left
+                : SeatedHandSide.Right;
+            if (!authorizedRouter.TryGetAuthorizedInputSnapshot(
+                    seatedSide, out var snap) || !snap.Active)
+            {
+                var ra = LastReport;
+                ra.Reason = InterruptionReason.AuthorizationLost;
+                ra.Interrupted = true;
+                ra.InterruptionCount++;
+                RestartDwell(timestampSeconds);
+                LastRefusal = "refused: no active authorized ingress";
+                return false;
+            }
+            if (snap.Source != AuthorizedHandInputSource.Manual)
+            {
+                var rs = LastReport;
+                rs.Reason = InterruptionReason.SourceSwitch;
+                rs.Interrupted = true;
+                rs.InterruptionCount++;
+                RestartDwell(timestampSeconds);
+                LastRefusal = "refused: authorized source is " + snap.Source +
+                              ", not MANUAL";
+                return false;
+            }
+            if (snap.Epoch <= _lastAuthorizedEpoch)
+            {
+                var re = LastReport;
+                re.Reason = InterruptionReason.AuthorizationLost;
+                re.Interrupted = true;
+                re.InterruptionCount++;
+                RestartDwell(timestampSeconds);
+                LastRefusal = "refused: authorized epoch " + snap.Epoch +
+                              " did not advance past " + _lastAuthorizedEpoch +
+                              " (stale/replayed frame)";
+                return false;
+            }
+            _lastAuthorizedEpoch = snap.Epoch;
+            _lastSource = snap.Source.ToString();
+            var report = LastReport;
 
             // read the REAL bones, per channel
             var actual = new float[_channels.Length];
@@ -336,7 +396,6 @@ namespace Neuralife.VirtualHand.Rehabilitation
             }
 
             _lastSampleTime = timestampSeconds;
-            _lastSource = source;
             LastTraceSample = new TraceSample
             {
                 Timestamp = timestampSeconds,
@@ -346,7 +405,10 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 ActualDeltaDeg = actual,
                 DriftDeg = drift,
                 InsideTolerance = inside,
-                Source = source,
+                // r2: provenance is the CONSUMED authorized frame identity,
+                // never a caller label
+                Source = "authorized:" + snap.Source + "@epoch=" +
+                         snap.Epoch,
             };
             return true;
         }
@@ -398,9 +460,119 @@ namespace Neuralife.VirtualHand.Rehabilitation
             _driftSamples = 0;
             _lastSampleTime = 0;
             _lastSource = string.Empty;
+            _lastAuthorizedEpoch = -1;
+            _sceneEpoch = 0;
             LastTraceSample = null;
             LastReport = null;
             LastRefusal = "reset";
+        }
+
+        // ---- r2 operator layer: the saved scene's own keyboard route ----
+        // Space held = the operator's CONTINUOUS voluntary authorization:
+        // each tick admits one fresh authorized MANUAL frame (advancing
+        // epoch) and observes. Releasing the key stops fresh frames, so
+        // scoring fail-closes on the next tick (stale epoch) — an honest
+        // release can never be mistaken for a scored hold.
+        long _sceneEpoch;
+
+        TextMesh _display;
+
+        /// <summary>Admits one fresh authorized MANUAL frame on the
+        /// operator's behalf (scene keyboard route). Returns false when
+        /// the ingress is not wired or the frame is refused.</summary>
+        public bool AdmitOperatorFrame()
+        {
+            if (authorizationHost == null || authorizedRouter == null)
+            {
+                LastRefusal = "authorized-ingress-not-wired";
+                return false;
+            }
+            _sceneEpoch++;
+            var frame = new AuthorizedHandInputFrame(
+                _side == HandSide.Left ? SeatedHandSide.Left
+                    : SeatedHandSide.Right,
+                AuthorizedHandInputSource.Manual,
+                "hold-stability.operator", _sceneEpoch, _sceneEpoch,
+                Time.realtimeSinceStartupAsDouble, new float[20]);
+            return authorizationHost.TrySubmitAuthorizedInput(
+                _operatorGrant, in frame, out var _);
+        }
+
+        AuthorizedHandInputGrant _operatorGrant;
+
+        void Update()
+        {
+            // (re)issue the operator grant lazily — the ingress may be
+            // wired at build time or by a test at any point
+            if (_operatorGrant == null && authorizationHost != null)
+            {
+                authorizationHost.TryAuthorizeSoftwareInput(
+                    AuthorizedHandInputSource.Manual,
+                    "hold-stability.operator", out _operatorGrant, out _);
+            }
+
+            if (Input.GetKeyDown(KeyCode.Tab) && HoldConfigured)
+            {
+                // re-configure for the other side at the same target
+                var other = _side == HandSide.Right
+                    ? HandSide.Left : HandSide.Right;
+                ConfigureTarget(other, _finger, _targetDeg,
+                    ToleranceDeg, RequiredDwellSeconds);
+            }
+            if (Input.GetKeyDown(KeyCode.R))
+                Reset();
+
+            if (Input.GetKey(KeyCode.Space) && HoldConfigured &&
+                _operatorGrant != null && AdmitOperatorFrame())
+            {
+                ObserveActual(Time.realtimeSinceStartupAsDouble);
+            }
+
+            RefreshDisplay();
+        }
+
+        void RefreshDisplay()
+        {
+            if (_display == null)
+            {
+                var go = transform.Find("HoldDisplay");
+                if (go == null)
+                {
+                    var created = new GameObject("HoldDisplay");
+                    created.transform.SetParent(transform, false);
+                    created.transform.localPosition =
+                        new Vector3(0f, 0.25f, 0f);
+                    var mesh = created.AddComponent<TextMesh>();
+                    mesh.fontSize = 48;
+                    mesh.characterSize = 0.0045f;
+                    mesh.anchor = TextAnchor.UpperCenter;
+                    mesh.color = Color.white;
+                    created.transform.rotation =
+                        Quaternion.Euler(0f, 180f, 0f);
+                    _display = mesh;
+                }
+                else
+                {
+                    _display = go.GetComponent<TextMesh>();
+                }
+            }
+            if (_display == null) return;
+            var r = LastReport;
+            string state;
+            if (!HoldConfigured || r == null)
+                state = "hold: not configured";
+            else
+                state = "hold: " + _side + "/" + _finger +
+                        " dwell " + r.ValidDwellSeconds.ToString("0.00") +
+                        "/" + r.RequiredDwellSeconds.ToString("0.0") +
+                        "s drift " + r.PeakDriftDeg.ToString("0.0") +
+                        " deg" + (r.Achieved ? " ACHIEVED" : "") +
+                        (r.Interrupted
+                            ? " interrupted:" + r.Reason : "");
+            _display.text = state + "\nprovenance: authorized MANUAL " +
+                            "actual-bone (software only, no patient " +
+                            "measurement)\n" + LastRefusal +
+                            "\nSpace=hold Tab=side R=reset";
         }
     }
 }

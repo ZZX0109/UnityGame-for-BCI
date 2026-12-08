@@ -1,17 +1,19 @@
 // Task-owned GLM-H17-138 PlayMode acceptance: the static hold lab scores
 // ACTUAL Elena bone dwell against an operator-selected target — never
-// command values. Targets are MEASURED: the test curls through the
-// authorized manual seam, reads the real per-channel bone deltas, and
-// uses those as the hold target (the spec's "measured neutral offset"
-// option — command ratios are per-joint scaled, never assumed).
-// Negatives: frozen bones, command-only change, wrong-side motion,
-// tolerance dropout and unknown configurations all fail closed.
-// Software simulation only — no patient measurement.
+// command values. r2 (review 2026-12-08-1115): every scored sample's
+// provenance is PROVED, not labelled — the lab consumes the authorized
+// router's own snapshot (Active + typed MANUAL source + strictly
+// advancing epoch), so a stale/replayed frame, a REPLAY lane, or a
+// revoked grant can never score, even when the geometry moves. Targets
+// are MEASURED actual-bone deltas; commands drive the finger the way the
+// operator's hand does, but are never outcomes. Software simulation only
+// — no patient measurement.
 using System.Collections;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.TestTools;
 using UnityEngine.SceneManagement;
+using Neuralife.VirtualHand;
 using Neuralife.VirtualHand.Diagnostics;
 
 namespace Neuralife.VirtualHand.Rehabilitation
@@ -27,25 +29,31 @@ namespace Neuralife.VirtualHand.Rehabilitation
             // the spec deliverable is the SAVED scene file (batchmode-built
             // by FingerHoldStabilityLabBuilder.BuildScene); its wiring is
             // asserted at the file level, runtime behaviour in the
-            // rebuilt-lab tests below
+            // rebuilt-lab tests below. r2: the scene carries the approved
+            // authorized ingress (router + host on the lab root).
             var yaml = System.IO.File.ReadAllText(System.IO.Path.Combine(
                 Application.dataPath, "..", ScenePath));
             StringAssert.Contains("FingerHoldStabilityLab", yaml);
             StringAssert.Contains("ElenaHand_L", yaml);
             StringAssert.Contains("ElenaHand_R", yaml);
             StringAssert.Contains("ProvenanceLabel", yaml);
+            StringAssert.Contains("AuthorizedIngressDrivers", yaml);
         }
 
         HandJointLab _lab;
         FingerHoldStabilityLab _hold;
         GameObject _root;
+        HandInputRouter _router;
+        VirtualHandHost _host;
+        AuthorizedHandInputGrant _grant;
+        long _epoch;
 
         [UnitySetUp]
         public IEnumerator SetUp()
         {
             // rebuild the SAME wiring the saved-scene builder uses: real
-            // Elena prefabs + HandJointLab + the hold observer (no second
-            // rig writer anywhere), all under one teardown-able root
+            // Elena prefabs + HandJointLab + the hold observer + the
+            // approved authorized ingress (router/host/minimal child rigs)
             _root = new GameObject("FingerHoldStabilityLabRoot");
             var labGo = new GameObject("HandJointLab");
             labGo.transform.SetParent(_root.transform, false);
@@ -67,7 +75,7 @@ namespace Neuralife.VirtualHand.Rehabilitation
             _hold = _root.AddComponent<FingerHoldStabilityLab>();
             _hold.lab = _lab;
             _lab.Bind();
-            yield return null;
+            yield return WireAuthorizedIngress();
         }
 
         [TearDown]
@@ -75,6 +83,60 @@ namespace Neuralife.VirtualHand.Rehabilitation
         {
             if (_root != null) UnityEngine.Object.DestroyImmediate(_root);
             _root = null;
+        }
+
+        // ---- r2 authorized-ingress fixture (the review's demanded
+        // provenance): one MANUAL grant + fresh advancing-epoch frames ----
+
+        IEnumerator WireAuthorizedIngress()
+        {
+            _router = _root.GetComponent<HandInputRouter>();
+            if (_router == null)
+            {
+                // the dummy rigs MUST be created BEFORE the router: router
+                // Awake runs EnsureDrivers immediately, and without
+                // dummies it would claim the ELENA rig drivers, silently
+                // dead-ending HandJointLab's SetControls writes (the
+                // last mirrored/unmirrored children win the bind)
+                var ingressGo = _root.transform.Find(
+                    "AuthorizedIngressDrivers");
+                if (ingressGo == null)
+                {
+                    var created = new GameObject("AuthorizedIngressDrivers");
+                    created.transform.SetParent(_root.transform, false);
+                    created.AddComponent<HandRigDriver>().SetMirrored(true);
+                    created.AddComponent<HandRigDriver>();
+                }
+                _router = _root.AddComponent<HandInputRouter>();
+            }
+            _host = _root.GetComponent<VirtualHandHost>()
+                    ?? _root.AddComponent<VirtualHandHost>();
+            _host.inputRouter = _router;
+            _hold.authorizedRouter = _router;
+            _hold.authorizationHost = _host;
+            yield return null; // Awake/enable
+            Assert.IsTrue(_host.TryAuthorizeSoftwareInput(
+                AuthorizedHandInputSource.Manual, "hold-test.manual",
+                out _grant, out var decision),
+                "the MANUAL grant is issued (refusal: " +
+                decision.Refusal + " " + decision.Detail + ")");
+        }
+
+        bool Admit()
+        {
+            _epoch++;
+            var frame = new AuthorizedHandInputFrame(
+                SeatedHandSide.Right, AuthorizedHandInputSource.Manual,
+                "hold-test.manual", _epoch, _epoch,
+                Time.realtimeSinceStartupAsDouble, new float[20]);
+            return _host.TrySubmitAuthorizedInput(_grant, in frame,
+                out var d) && d.Accepted;
+        }
+
+        /// <summary>One admitted + observed sample at time t.</summary>
+        bool Observe(double t)
+        {
+            return Admit() && _hold.ObserveActual(t);
         }
 
         /// <summary>MEASURED target: command the finger, read the REAL
@@ -130,11 +192,12 @@ namespace Neuralife.VirtualHand.Rehabilitation
             Assert.IsFalse(report.Achieved,
                 "a hold with zero observed actual samples is not achieved");
 
-            // now observe the REAL bones across several frames
+            // now observe the REAL bones across several samples, each one
+            // gated on a FRESH authorized MANUAL frame
             double t = 100.0;
             for (int i = 0; i < 12; i++)
             {
-                Assert.IsTrue(_hold.ObserveActual(t, "manual-test"),
+                Assert.IsTrue(Observe(t),
                     "observe refuses: " + _hold.LastRefusal);
                 t += 0.01;
                 yield return null;
@@ -151,6 +214,183 @@ namespace Neuralife.VirtualHand.Rehabilitation
             Assert.That(report.RmsDriftDeg,
                 Is.LessThanOrEqualTo(report.PeakDriftDeg + 1e-3),
                 "RMS is mathematically bounded by the peak");
+            // provenance on the trace row names the consumed authorized
+            // frame, never a caller label
+            StringAssert.StartsWith("authorized:",
+                _hold.LastTraceSample.Source);
+            StringAssert.Contains("Manual", _hold.LastTraceSample.Source);
+        }
+
+        [UnityTest]
+        public IEnumerator StaleEpoch_AfterRevoke_CannotScore()
+        {
+            // hold for a while, then REVOKE the grant: the snapshot goes
+            // inactive, the typed interruption is AuthorizationLost and
+            // the dwell restarts — an un-authorized sample can never score
+            var target = MeasureTargetDeg(HandSide.Right, 3, 0.5f);
+            Assert.IsTrue(_hold.ConfigureTarget(HandSide.Right, "index",
+                target, 8f, 0.02f));
+            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 3, 0.5f));
+            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 4, 0.5f));
+            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 5, 0.5f));
+
+            double t = 100.0;
+            for (int i = 0; i < 5; i++)
+            {
+                Assert.IsTrue(Observe(t),
+                    "authorized observe refuses: " + _hold.LastRefusal);
+                t += 0.01;
+                yield return null;
+            }
+            var report = _hold.EvaluateHold();
+            Assert.Greater(report.ValidDwellSeconds, 0f,
+                "the authorized hold accumulated dwell");
+
+            Assert.IsTrue(_host.RevokeAuthorizedInput(_grant),
+                "the grant revokes");
+            // WITHOUT admitting a new frame the next observation is also
+            // a STALE-EPOCH refusal (the snapshot epoch cannot advance);
+            // revoke first makes the snapshot inactive outright
+            Assert.IsFalse(_hold.ObserveActual(t),
+                "an observation without a fresh authorized frame refuses");
+            StringAssert.Contains("no active authorized ingress",
+                _hold.LastRefusal);
+            report = _hold.EvaluateHold();
+            Assert.AreEqual(
+                FingerHoldStabilityLab.InterruptionReason.AuthorizationLost,
+                report.Reason,
+                "the authorization loss is typed");
+            Assert.AreEqual(0f, report.ValidDwellSeconds, 1e-6,
+                "the dwell restarted after the authorization was lost");
+        }
+
+        [UnityTest]
+        public IEnumerator ReplayedEpoch_FailsClosed_BeforeScoring()
+        {
+            // the REVIEW's replay counterexample: re-observing with the
+            // SAME snapshot epoch (no fresh frame) must refuse even
+            // though the authorized lane is still live and the finger is
+            // inside tolerance
+            var target = MeasureTargetDeg(HandSide.Right, 3, 0.5f);
+            Assert.IsTrue(_hold.ConfigureTarget(HandSide.Right, "index",
+                target, 8f, 0.02f));
+            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 3, 0.5f));
+            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 4, 0.5f));
+            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 5, 0.5f));
+
+            Assert.IsTrue(Observe(100.0),
+                "the first sample admits and observes");
+            // the first inside sample OPENS the dwell window and
+            // contributes no elapsed time — a second (and third) fresh
+            // frame must accumulate real dwell
+            Assert.IsTrue(Observe(100.01));
+            Assert.IsTrue(Observe(100.02));
+            var firstDwell = _hold.EvaluateHold().ValidDwellSeconds;
+            Assert.Greater(firstDwell, 0f);
+
+            // NO new frame: the epoch did not advance, but the clock DID
+            // move forward — the epoch gate must refuse before any dwell
+            Assert.IsFalse(_hold.ObserveActual(100.03),
+                "a replayed epoch is refused (the epoch must advance per " +
+                "scored sample)");
+            StringAssert.Contains("did not advance",
+                _hold.LastRefusal);
+            StringAssert.Contains("stale/replayed", _hold.LastRefusal);
+            var report = _hold.EvaluateHold();
+            Assert.AreEqual(
+                FingerHoldStabilityLab.InterruptionReason.AuthorizationLost,
+                report.Reason);
+            Assert.AreEqual(0f, report.ValidDwellSeconds, 1e-6,
+                "the dwell restarted: a replayed epoch cannot extend it");
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator ReplaySource_Refused_EvenWhenGeometryMoves()
+        {
+            // a live REPLAY lane is not a MANUAL hold: the typed source
+            // enum refuses before any dwell is credited
+            var target = MeasureTargetDeg(HandSide.Right, 3, 0.5f);
+            Assert.IsTrue(_hold.ConfigureTarget(HandSide.Right, "index",
+                target, 8f, 0.02f));
+            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 3, 0.5f));
+            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 4, 0.5f));
+            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 5, 0.5f));
+
+            Assert.IsTrue(_host.TryAuthorizeSoftwareInput(
+                AuthorizedHandInputSource.Replay, "hold-test.replay",
+                out var replayGrant, out var gd),
+                "the REPLAY grant issues (the refusal happens at the " +
+                "snapshot gate, not the grant)");
+            _epoch++;
+            var frame = new AuthorizedHandInputFrame(
+                SeatedHandSide.Right, AuthorizedHandInputSource.Replay,
+                "hold-test.replay", _epoch, _epoch,
+                Time.realtimeSinceStartupAsDouble, new float[20]);
+            Assert.IsTrue(_host.TrySubmitAuthorizedInput(replayGrant,
+                in frame, out var d) && d.Accepted,
+                "the REPLAY frame is admitted to the lane");
+
+            Assert.IsFalse(_hold.ObserveActual(100.0),
+                "a REPLAY-source sample is refused");
+            StringAssert.Contains("not MANUAL", _hold.LastRefusal);
+            var report = _hold.EvaluateHold();
+            Assert.AreEqual(
+                FingerHoldStabilityLab.InterruptionReason.SourceSwitch,
+                report.Reason);
+            Assert.AreEqual(0f, report.ValidDwellSeconds, 1e-6,
+                "no dwell for non-MANUAL provenance");
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator FreshTrial_StartsClean_NoStaleStateLeak()
+        {
+            // the REVIEW's stale-state counterexample: trial A observed
+            // samples at t≈100; trial B configures and observes at t≈1 —
+            // a leaked _lastSampleTime would type trial B's first sample
+            // as non-monotonic (or let A's dwell seed B)
+            var targetA = MeasureTargetDeg(HandSide.Right, 3, 0.5f);
+            Assert.IsTrue(_hold.ConfigureTarget(HandSide.Right, "index",
+                targetA, 8f, 0.02f));
+            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 3, 0.5f));
+            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 4, 0.5f));
+            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 5, 0.5f));
+            double t = 100.0;
+            for (int i = 0; i < 4; i++)
+            {
+                Assert.IsTrue(Observe(t));
+                t += 0.01;
+                yield return null;
+            }
+            Assert.Greater(_hold.EvaluateHold().ValidDwellSeconds, 0f,
+                "trial A accumulated dwell");
+
+            // trial B: fresh target, EARLIER clock domain
+            var targetB = MeasureTargetDeg(HandSide.Right, 6, 0.4f);
+            Assert.IsTrue(_hold.ConfigureTarget(HandSide.Right, "middle",
+                targetB, 8f, 0.02f),
+                "configure refuses: " + _hold.LastRefusal);
+            Assert.AreEqual(0f, _hold.EvaluateHold().ValidDwellSeconds,
+                1e-6, "a fresh trial starts at zero dwell");
+            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 6, 0.4f));
+            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 7, 0.4f));
+            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 8, 0.4f));
+            double tb = 1.0; // EARLIER than trial A's last timestamp
+            for (int i = 0; i < 5; i++)
+            {
+                Assert.IsTrue(Observe(tb),
+                    "trial B's fresh clock domain must not be gated by " +
+                    "trial A's timestamps (refusal: " +
+                    _hold.LastRefusal + ")");
+                tb += 0.01;
+                yield return null;
+            }
+            var report = _hold.EvaluateHold();
+            Assert.Greater(report.ValidDwellSeconds, 0f,
+                "trial B scored on its own fresh contiguous samples");
+            Assert.AreEqual("middle", report.Finger,
+                "the report describes trial B, not trial A");
         }
 
         [UnityTest]
@@ -165,7 +405,7 @@ namespace Neuralife.VirtualHand.Rehabilitation
             double t = 200.0;
             for (int i = 0; i < 6; i++)
             {
-                Assert.IsTrue(_hold.ObserveActual(t, "manual-test"),
+                Assert.IsTrue(Observe(t),
                     "observe refuses: " + _hold.LastRefusal);
                 t += 0.01;
                 yield return null;
@@ -195,7 +435,7 @@ namespace Neuralife.VirtualHand.Rehabilitation
             double t = 300.0;
             for (int i = 0; i < 6; i++)
             {
-                Assert.IsTrue(_hold.ObserveActual(t, "manual-test"));
+                Assert.IsTrue(Observe(t));
                 t += 0.01;
                 yield return null;
             }
@@ -222,7 +462,7 @@ namespace Neuralife.VirtualHand.Rehabilitation
             double t = 400.0;
             for (int i = 0; i < 5; i++)
             {
-                Assert.IsTrue(_hold.ObserveActual(t, "manual-test"),
+                Assert.IsTrue(Observe(t),
                     "hold observe refuses: " + _hold.LastRefusal);
                 t += 0.01;
             }
@@ -237,7 +477,7 @@ namespace Neuralife.VirtualHand.Rehabilitation
             Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 4, 0.0f));
             Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 5, 0.0f));
             yield return null;
-            Assert.IsTrue(_hold.ObserveActual(t, "manual-test"),
+            Assert.IsTrue(Observe(t),
                 "the dropout sample is still a valid observation");
             report = _hold.EvaluateHold();
             Assert.AreEqual(FingerHoldStabilityLab.InterruptionReason
@@ -257,7 +497,7 @@ namespace Neuralife.VirtualHand.Rehabilitation
             t += 0.01;
             for (int i = 0; i < 5; i++)
             {
-                Assert.IsTrue(_hold.ObserveActual(t, "manual-test"),
+                Assert.IsTrue(Observe(t),
                     "re-hold observe refuses: " + _hold.LastRefusal);
                 t += 0.01;
                 yield return null;
@@ -293,26 +533,27 @@ namespace Neuralife.VirtualHand.Rehabilitation
             StringAssert.Contains("invalid-dwell", _hold.LastRefusal);
 
             // observation without configuration refuses too
-            Assert.IsFalse(_hold.ObserveActual(1.0, "manual-test"));
+            Assert.IsFalse(_hold.ObserveActual(1.0));
             StringAssert.Contains("hold-not-configured",
                 _hold.LastRefusal);
             Assert.IsNull(_hold.EvaluateHold(),
                 "evaluation without configuration is a typed null");
         }
 
-        [Test]
-        public void NonMonotonicTimestamp_TypedInterruption()
+        [UnityTest]
+        public IEnumerator NonMonotonicTimestamp_TypedInterruption()
         {
             Assert.IsTrue(_hold.ConfigureTarget(HandSide.Right, "index",
                 new[] { 45f, 45f, 45f }, 8f, 1f));
-            Assert.IsTrue(_hold.ObserveActual(100.0, "manual-test"));
+            Assert.IsTrue(Observe(100.0));
             // a backwards clock must never extend a measurement
-            Assert.IsFalse(_hold.ObserveActual(99.0, "manual-test"));
+            Assert.IsFalse(_hold.ObserveActual(99.0));
             StringAssert.Contains("non-monotonic-timestamp",
                 _hold.LastRefusal);
             var report = _hold.EvaluateHold();
             Assert.AreEqual(FingerHoldStabilityLab.InterruptionReason
                 .NonMonotonicTimestamp, report.Reason);
+            yield return null;
         }
 
         [UnityTest]
@@ -327,19 +568,19 @@ namespace Neuralife.VirtualHand.Rehabilitation
             double t = 500.0;
             for (int i = 0; i < 4; i++)
             {
-                Assert.IsTrue(_hold.ObserveActual(t, "manual-test"),
+                Assert.IsTrue(Observe(t),
                     "observe refuses: " + _hold.LastRefusal);
                 t += 0.01;
                 yield return null;
             }
 
             // the machine-readable trace: every row carries the actual
-            // rotation, the target, the source and the software-only
-            // limitation; the JSON parses
+            // rotation, the target, the CONSUMED authorized frame
+            // identity, and the software-only limitation; the JSON parses
             var trace = BuildTraceJson();
             Assert.IsFalse(string.IsNullOrEmpty(trace));
             StringAssert.Contains("\"source\"", trace);
-            StringAssert.Contains("manual-test", trace);
+            StringAssert.Contains("authorized:Manual@epoch=", trace);
             StringAssert.Contains("\"softwareOutput\"", trace);
             StringAssert.Contains("no patient measurement", trace);
             StringAssert.Contains("\"driftDeg\"", trace);
@@ -349,12 +590,16 @@ namespace Neuralife.VirtualHand.Rehabilitation
         public IEnumerator VisualCapture_BilateralScene_Legible()
         {
             // load the SAVED scene (spec visual deliverable) and operate
-            // one real hold through the authorized seam
+            // one real hold through its own authorized operator route
             yield return LoadSavedScene();
             var rootGo = GameObject.Find("FingerHoldStabilityLabRoot");
             Assert.IsNotNull(rootGo, "the saved scene root loads");
             var lab = rootGo.GetComponent<FingerHoldStabilityLab>();
             Assert.IsNotNull(lab);
+            Assert.IsNotNull(lab.authorizedRouter,
+                "the saved scene wires the authorized router");
+            Assert.IsNotNull(lab.authorizationHost,
+                "the saved scene wires the authorized host");
             if (!lab.lab.IsBound)
                 lab.lab.Bind(); // idempotent baseline bind after scene load
             Assert.IsTrue(lab.lab.IsBound, "the saved lab binds both rigs");
@@ -369,10 +614,15 @@ namespace Neuralife.VirtualHand.Rehabilitation
             double t = 600.0;
             for (int i = 0; i < 4; i++)
             {
-                Assert.IsTrue(lab.ObserveActual(t, "manual-test"));
+                Assert.IsTrue(lab.AdmitOperatorFrame(),
+                    "the scene's own operator route admits a fresh " +
+                    "authorized frame");
+                Assert.IsTrue(lab.ObserveActual(t));
                 t += 0.01;
                 yield return null;
             }
+            Assert.Greater(lab.EvaluateHold().ValidDwellSeconds, 0f,
+                "the saved scene's operator route scores a real hold");
             yield return CaptureSavedScene(rootGo);
         }
 

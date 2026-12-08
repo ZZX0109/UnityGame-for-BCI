@@ -1,6 +1,7 @@
 using UnityEngine;
 using UnityEditor;
 using UnityEditor.SceneManagement;
+using Neuralife.VirtualHand;
 using Neuralife.VirtualHand.Diagnostics;
 using Neuralife.VirtualHand.Rehabilitation;
 
@@ -49,6 +50,28 @@ namespace Neuralife.VirtualHand.Rehabilitation
             hold.lab = lab;
             lab.Bind();
 
+            // r2 (review 2026-12-08-1115): the approved authorized ingress
+            // lives on the lab root — router + host + two minimal child
+            // rigs (EnsureDrivers binds from the router's own children;
+            // an empty HandRigDriver is safe: missing bones only warn).
+            // ORDER MATTERS: the dummy rigs MUST exist before the router
+            // component is added — router Awake runs EnsureDrivers
+            // immediately, and without dummies it would claim the ELENA
+            // rig drivers, silently dead-ending HandJointLab's
+            // SetControls writes (the last mirrored/unmirrored children
+            // win, so the dummies added last take the bind).
+            var ingressGo = new GameObject("AuthorizedIngressDrivers");
+            ingressGo.transform.SetParent(root.transform, false);
+            ingressGo.AddComponent<HandRigDriver>().SetMirrored(true);
+            ingressGo.AddComponent<HandRigDriver>();
+            var router = root.GetComponent<HandInputRouter>()
+                         ?? root.AddComponent<HandInputRouter>();
+            var host = root.GetComponent<VirtualHandHost>()
+                       ?? root.AddComponent<VirtualHandHost>();
+            host.inputRouter = router;
+            hold.authorizedRouter = router;
+            hold.authorizationHost = host;
+
             var lightGo = new GameObject("SceneLight");
             lightGo.transform.SetParent(root.transform, false);
             var light = lightGo.AddComponent<Light>();
@@ -70,8 +93,9 @@ namespace Neuralife.VirtualHand.Rehabilitation
             label.GetComponent<MeshRenderer>().sharedMaterial =
                 label.font.material;
             label.text = "FINGER HOLD STABILITY - actual bone dwell\n" +
-                "MANUAL software - virtual-hand simulation, no patient " +
-                "measurement; command echo is not an outcome";
+                "authorized MANUAL actual-bone (software only, no patient " +
+                "measurement)\n" +
+                "HOLD Space to observe - Tab switch side - R reset";
 
             EditorSceneManager.SaveScene(scene, ScenePath);
             Debug.Log("[H17-138] built " + ScenePath);
