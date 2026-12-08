@@ -81,6 +81,8 @@ namespace Neuralife.VirtualHand.Interaction.Grasp
         /// <summary>Fingers participating in the grasp that caused this transition.</summary>
         public FingerContactFinger[] ParticipatingFingers;
         public GraspMode Mode;
+        /// <summary>Exact geometric classification when the optional candidate gate is enabled; None in legacy mode.</summary>
+        public GraspCandidateMode CandidateMode;
         public GraspTransitionReason Reason;
         /// <summary>Coordinator-internal monotonic transition counter (1-based).</summary>
         public ulong TransitionSequence;
@@ -219,20 +221,26 @@ namespace Neuralife.VirtualHand.Interaction.Grasp
     {
         /// <summary>Raised for every emitted transition (after the consume call returns the same list).</summary>
         public event Action<GraspTransition> TransitionEmitted;
+        /// <summary>Raised after a batch for each otherwise eligible grasp candidate refused by the optional geometry gate.</summary>
+        public event Action<GraspCandidate> GeometricCandidateRefused;
 
         readonly GraspModePolicy[] _policies;
         readonly HandState[] _hands = { new HandState(), new HandState() };
         readonly List<GraspTransition> _output = new List<GraspTransition>();
+        readonly List<GraspCandidate> _geometricRefusals = new List<GraspCandidate>();
+        readonly bool _useGeometricCandidateGate;
         ulong _transitionSequence, _lastContactSequence;
         bool _busy;
         IReadOnlyList<FingerContactEvent> _frame;
         int _frameIndex;
 
-        public BimanualGraspCoordinator(GraspModePolicy[] policies = null)
+        public BimanualGraspCoordinator(GraspModePolicy[] policies = null,
+                                        bool useGeometricCandidateGate = false)
         {
             _policies = policies == null ? GraspModePolicy.Defaults() : (GraspModePolicy[])policies.Clone();
             if (_policies.Length == 0 || Array.Exists(_policies, policy => policy == null))
                 throw new ArgumentException("configure at least one valid grasp policy", nameof(policies));
+            _useGeometricCandidateGate = useGeometricCandidateGate;
         }
 
         public bool TryGetOwner(int objectId, out FingerContactHand owner)
@@ -309,6 +317,7 @@ namespace Neuralife.VirtualHand.Interaction.Grasp
                     Emit(GraspTransitionType.GraspCancelled, hand, grasp, GraspTransitionReason.HandReset, context, false);
                 }
                 Array.Clear(state.Contacts, 0, state.Contacts.Length);
+                Array.Clear(state.GeometryContacts, 0, state.GeometryContacts.Length);
                 return Publish();
             }
             finally { _busy = false; }
@@ -319,6 +328,7 @@ namespace Neuralife.VirtualHand.Interaction.Grasp
             if (_busy) throw new InvalidOperationException("grasp callbacks cannot re-enter the coordinator");
             _busy = true;
             _output.Clear();
+            _geometricRefusals.Clear();
         }
 
         IReadOnlyList<GraspTransition> Publish()
@@ -326,6 +336,8 @@ namespace Neuralife.VirtualHand.Interaction.Grasp
             var result = _output.ToArray();
             foreach (var transition in result)
                 TransitionEmitted?.Invoke(transition);
+            foreach (var candidate in _geometricRefusals)
+                GeometricCandidateRefused?.Invoke(candidate);
             return result;
         }
 
@@ -345,6 +357,7 @@ namespace Neuralife.VirtualHand.Interaction.Grasp
                     if (previous.HasValue)
                         EndContact(e, previous.Value, cancelled: true, objectChanged: true);
                     state.Contacts[finger] = e.ObjectId;
+                    state.GeometryContacts[finger] = e;
                     ReconcileDown(e, state);
                     break;
                 case FingerContactEventType.Up:
@@ -353,7 +366,12 @@ namespace Neuralife.VirtualHand.Interaction.Grasp
                         EndContact(e, e.ObjectId, e.Type == FingerContactEventType.Cancel,
                             e.CancelReason == FingerContactCancelReason.ObjectSwitch);
                     break;
-                // Held confirms an existing episode. It cannot seed a grasp after reset.
+                case FingerContactEventType.Held:
+                    // Held can refresh geometry only for the already active episode.
+                    // It cannot seed a grasp after ResetHand or stale state loss.
+                    if (previous == e.ObjectId)
+                        state.GeometryContacts[finger] = e;
+                    break;
             }
         }
 
@@ -393,6 +411,7 @@ namespace Neuralife.VirtualHand.Interaction.Grasp
         {
             var state = State(e.Hand);
             state.Contacts[(int)e.Finger] = null;
+            state.GeometryContacts[(int)e.Finger] = null;
             var otherHand = Other(e.Hand);
             var other = State(otherHand);
 
@@ -449,7 +468,8 @@ namespace Neuralife.VirtualHand.Interaction.Grasp
 
         void Maintain(in FingerContactEvent e, HandState state, ActiveGrasp candidate)
         {
-            if (state.Grasp.Mode == candidate.Mode && state.Grasp.Mask == candidate.Mask)
+            if (state.Grasp.Mode == candidate.Mode && state.Grasp.Mask == candidate.Mask &&
+                state.Grasp.CandidateMode == candidate.CandidateMode)
                 return;
             state.Grasp = candidate;
             Emit(GraspTransitionType.GraspMaintained, e.Hand, candidate,
@@ -509,7 +529,29 @@ namespace Neuralife.VirtualHand.Interaction.Grasp
                      state.Receiver != null))
                     continue;
                 if (policy.IsSatisfied(mask))
-                    return new ActiveGrasp(objectId, policy.Mode, bits);
+                {
+                    var candidateMode = GraspCandidateMode.None;
+                    if (_useGeometricCandidateGate)
+                    {
+                        var contacts = new GraspContactSet { ObjectId = objectId };
+                        for (int i = 0; i < state.GeometryContacts.Length; i++)
+                            if ((bits & (1 << i)) != 0 && state.GeometryContacts[i].HasValue)
+                                contacts.Contacts.Add(state.GeometryContacts[i].Value);
+
+                        var candidate = GeometricGraspPolicy.EvaluateCandidate(contacts);
+                        if (!candidate.IsGrasp)
+                        {
+                            _geometricRefusals.Add(candidate);
+                            return null;
+                        }
+                        candidateMode = candidate.CandidateMode;
+                    }
+
+                    // Keep the established coarse GraspMode for existing mappers
+                    // and executors. The candidate mode adds detail without
+                    // widening their enum or changing their validation contract.
+                    return new ActiveGrasp(objectId, policy.Mode, bits, candidateMode);
+                }
             }
             return null;
         }
@@ -525,7 +567,8 @@ namespace Neuralife.VirtualHand.Interaction.Grasp
             _output.Add(new GraspTransition
             {
                 Type = type, ObjectId = grasp.ObjectId, OwnerHand = owner, HasOwner = hasOwner,
-                ParticipatingFingers = fingers.ToArray(), Mode = grasp.Mode, Reason = reason,
+                ParticipatingFingers = fingers.ToArray(), Mode = grasp.Mode,
+                CandidateMode = grasp.CandidateMode, Reason = reason,
                 TransitionSequence = ++_transitionSequence, TriggeringEventSequence = source.Sequence,
                 Time = source.Time, ReceiverHand = receiver,
             });
@@ -538,6 +581,7 @@ namespace Neuralife.VirtualHand.Interaction.Grasp
         sealed class HandState
         {
             public readonly int?[] Contacts = new int?[5];
+            public readonly FingerContactEvent?[] GeometryContacts = new FingerContactEvent?[5];
             public ActiveGrasp Grasp, Receiver;
             public int? AbortedObject;
         }
@@ -546,11 +590,14 @@ namespace Neuralife.VirtualHand.Interaction.Grasp
         {
             public readonly int ObjectId, Mask;
             public readonly GraspMode Mode;
-            public ActiveGrasp(int objectId, GraspMode mode, int mask)
+            public readonly GraspCandidateMode CandidateMode;
+            public ActiveGrasp(int objectId, GraspMode mode, int mask,
+                               GraspCandidateMode candidateMode)
             {
                 ObjectId = objectId;
                 Mode = mode;
                 Mask = mask;
+                CandidateMode = candidateMode;
             }
         }
     }
