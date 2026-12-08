@@ -112,6 +112,9 @@ namespace Neuralife.VirtualHand.Rehabilitation
             status.GetComponent<MeshRenderer>().sharedMaterial =
                 status.font.material;
             status.text = "FINGERTIP PATH - awaiting operator trial";
+            // r2: wire the live readout + marker into the lab
+            pathLab.statusText = status;
+            pathLab.targetMarker = markerGo.transform;
 
             var lightGo = new GameObject("SceneLight");
             lightGo.transform.SetParent(root.transform, false);

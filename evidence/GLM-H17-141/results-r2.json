@@ -1,0 +1,57 @@
+{
+  "task": "GLM-H17-141",
+  "round": "r2",
+  "generatedAt": "2026-12-08",
+  "source": "NUnit XML results-r2.xml (Unity 2022.3.62f3c1 PlayMode WITH graphics, -testFilter Neuralife.VirtualHand.Rehabilitation.FingertipPathTraceLabTests)",
+  "summary": {
+    "total": "6",
+    "passed": "6",
+    "failed": "0",
+    "inconclusive": "0",
+    "skipped": "0"
+  },
+  "tests": [
+    {
+      "name": "EndpointShortcut_CannotScore",
+      "result": "Passed",
+      "duration": "0.835795"
+    },
+    {
+      "name": "FrozenTip_CannotScore",
+      "result": "Passed",
+      "duration": "0.452474"
+    },
+    {
+      "name": "InvalidConfigurations_TypedRefusals",
+      "result": "Passed",
+      "duration": "0.002361"
+    },
+    {
+      "name": "SavedScene_TracesThreeWaypointPath_Causally",
+      "result": "Passed",
+      "duration": "0.203581"
+    },
+    {
+      "name": "UnseenPath_KeyboardRoute_BothSides_AchieveAndCapture",
+      "result": "Passed",
+      "duration": "10.009837"
+    },
+    {
+      "name": "WrongSideFrame_CannotScore",
+      "result": "Passed",
+      "duration": "0.154816"
+    }
+  ],
+  "review_R1_items_addressed": [
+    "3+ FINITE DISTINCT waypoints: ConfigurePath refuses 2-point paths (path-needs-at-least-3-waypoints), non-finite values (waypoint-not-finite), duplicates within 1e-4 m (duplicate-waypoint) and >MaxWaypoints sets (path-needs-3-or-fewer-waypoints)",
+    "dwell from the PRIOR observed receipt: the r1 math read receipt-_lastAuthorizedTime AFTER overwriting the timestamp (always zero); r2 reads priorReceipt first and accrues the real covered interval",
+    "lateral escape refused: a tip outside the corridor while the segment is in progress restarts the segment dwell (typed lateral-escape refusal); monotonic progress preserved - completed segments stay completed",
+    "skip/reverse refused: a tip at a LATER waypoint while the current segment is incomplete resets the traced progress (typed skip/reverse refusal)",
+    "stale/frozen actual tip refused: consecutive samples with sub-threshold tip displacement (frozenTipThresholdM/frozenTipSampleLimit) fire a typed frozen-tip refusal and reset; the frozen counter survives progress resets so a held rig cannot outrun the gate",
+    "operator marker + controls wired: the movable marker is positioned through the documented keyboard route (arrows/J/K steps, 1/2/3 commit, Backspace clear, Return arm) and the StatusDisplay is WIRED in the builder with a live per-segment readout (marker/committed/seg/completed/dwell/maxDev/meanDev/source-tail/refusal)",
+    "unseen 3-point LEFT and RIGHT paths armed through the ACTUAL HandleKey route, traced to PATH ACHIEVED through routed intent frames calibrated against the real tip flexion arc (waypoints measured at flex 0/0.3/0.6), with a legible scene.png capture",
+    "refusal-order bug fixed en route: ResetProgress overwrote the typed refusal (gap/no-ingress/frozen/skip refusals all showed as reset); every reset branch now writes its typed reason AFTER the reset",
+    "Router/Host/Driver untouched; one clean commit for independent review"
+  ],
+  "known_gap": "none new; the r1 causal chain (stable epoch, advancing routed revisions, MANUAL-only source) is preserved and re-verified"
+}

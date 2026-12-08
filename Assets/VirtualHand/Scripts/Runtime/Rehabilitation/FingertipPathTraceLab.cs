@@ -27,6 +27,43 @@ namespace Neuralife.VirtualHand.Rehabilitation
     [DefaultExecutionOrder(-20)]
     public class FingertipPathTraceLab : MonoBehaviour
     {
+        void Update()
+        {
+            // r2: the documented marker keys map 1:1 onto HandleKey -
+            // the tested path IS the human key path
+            foreach (var k in new[]
+                     {
+                         KeyCode.UpArrow, KeyCode.DownArrow,
+                         KeyCode.LeftArrow, KeyCode.RightArrow,
+                         KeyCode.J, KeyCode.K,
+                         KeyCode.Alpha1, KeyCode.Alpha2, KeyCode.Alpha3,
+                         KeyCode.Backspace, KeyCode.Return,
+                     })
+                if (Input.GetKeyDown(k)) HandleKey(k);
+            if (statusText != null)
+            {
+                statusText.text =
+                    "FINGERTIP PATH\n" +
+                    "marker=(" +
+                    MarkerPosition.x.ToString("0.000", CultureInfo.InvariantCulture) + "," +
+                    MarkerPosition.y.ToString("0.000", CultureInfo.InvariantCulture) + "," +
+                    MarkerPosition.z.ToString("0.000", CultureInfo.InvariantCulture) + ")" +
+                    " committed=" + _committed.Count +
+                    "  seg=" + CurrentSegment + "/" +
+                    (_waypoints.Count - 1) + "\n" +
+                    "completed=" + CompletedSegments +
+                    " dwell=" + SegmentDwellSeconds.ToString("0.00", CultureInfo.InvariantCulture) +
+                    " maxDev=" + MaxDeviationM.ToString("0.000", CultureInfo.InvariantCulture) +
+                    " meanDev=" + MeanDeviationM.ToString("0.000", CultureInfo.InvariantCulture) +
+                    "\nsource=" +
+                    (string.IsNullOrEmpty(_shortSource) ? "-" : _shortSource) +
+                    "\n" +
+                    (string.IsNullOrEmpty(LastRefusal)
+                        ? (PathAchieved ? "PATH ACHIEVED" : "-")
+                        : LastRefusal);
+            }
+        }
+
         void Awake()
         {
             // r-acceptance: with the pair wiring SERIALIZED in the
@@ -114,16 +151,38 @@ namespace Neuralife.VirtualHand.Rehabilitation
         ElenaSkinContactSampler Sampler =>
             _side == HandSide.Left ? leftSampler : rightSampler;
 
-        /// <summary>Arms a path of 2-3 world-space waypoints (typed
-        /// refusal for any illegal shape).</summary>
+        /// <summary>Arms a path of 3+ finite DISTINCT world-space
+        /// waypoints (typed refusal for any illegal shape) — r2 review:
+        /// two points are a single segment (endpoint-only reach, the
+        /// H17-135 capability this lab extends), so the floor is three.
+        /// </summary>
         public bool ConfigurePath(IReadOnlyList<Vector3> waypoints)
         {
             // shape first (the purest typed contract), wiring second
-            if (waypoints == null || waypoints.Count < 2 ||
+            if (waypoints == null || waypoints.Count < 3 ||
                 waypoints.Count > MaxWaypoints)
             {
-                LastRefusal = "path-needs-2-or-3-waypoints";
+                LastRefusal = waypoints != null && waypoints.Count < 3
+                    ? "path-needs-at-least-3-waypoints"
+                    : "path-needs-3-or-fewer-waypoints";
                 return false;
+            }
+            for (int i = 0; i < waypoints.Count; i++)
+            {
+                var wp = waypoints[i];
+                if (!wp.IsFinite() || wp.sqrMagnitude > 1e6f)
+                {
+                    LastRefusal = "waypoint-not-finite index " + i;
+                    return false;
+                }
+                for (int j = 0; j < i; j++)
+                {
+                    if (Vector3.Distance(wp, waypoints[j]) < 1e-4f)
+                    {
+                        LastRefusal = "duplicate-waypoint " + j + "-" + i;
+                        return false;
+                    }
+                }
             }
             if (leftSampler == null || rightSampler == null)
             {
@@ -144,6 +203,8 @@ namespace Neuralife.VirtualHand.Rehabilitation
             _lastEpoch = -1;
             _lastAuthorizedTime = 0;
             _lastCallerTime = 0;
+            _lastTipPos = null;
+            _frozenSamples = 0;
             LastTraceSource = string.Empty;
             LastRefusal = string.Empty;
             return true;
@@ -195,6 +256,10 @@ namespace Neuralife.VirtualHand.Rehabilitation
             _lastConsumedRevision = -1;
             _lastEpoch = -1;
             _lastAuthorizedTime = 0;
+            // r2: _lastTipPos/_frozenSamples intentionally SURVIVE the
+            // reset — a tip held still across a reset must keep counting
+            // toward the staleness gate, or a frozen rig would restart
+            // its count forever and never refuse
             LastRefusal = "reset";
         }
 
@@ -227,8 +292,10 @@ namespace Neuralife.VirtualHand.Rehabilitation
             if (!authorizedRouter.TryGetAuthorizedInputSnapshot(
                     seatedSide, out var snap) || !snap.Active)
             {
-                LastRefusal = "refused: no active authorized ingress";
                 ResetProgress();
+                // r2: the typed reason AFTER the reset (ResetProgress
+                // writes its own reset refusal)
+                LastRefusal = "refused: no active authorized ingress";
                 return false;
             }
             if (snap.Source != AuthorizedHandInputSource.Manual)
@@ -265,16 +332,23 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 return false;
             }
             _lastConsumedRevision = snap.Revision;
+            // r2 (review): the dwell delta comes from the PRIOR observed
+            // receipt BEFORE this sample overwrites it - the r1 math
+            // read receipt-_lastAuthorizedTime after the assignment,
+            // which is always zero plus a fragile carry
+            double priorReceipt = _lastAuthorizedTime;
             var receipt = Time.realtimeSinceStartupAsDouble;
-            if (_lastAuthorizedTime > 0 &&
-                receipt - _lastAuthorizedTime > maxSampleGapSeconds)
+            if (priorReceipt > 0 &&
+                receipt - priorReceipt > maxSampleGapSeconds)
             {
+                ResetProgress();
+                // r2: the typed reason AFTER the reset (ResetProgress
+                // writes its own 'reset' refusal)
                 LastRefusal = "refused: authorized-sample gap " +
-                              (receipt - _lastAuthorizedTime)
+                              (receipt - priorReceipt)
                               .ToString("0.###",
                                   CultureInfo.InvariantCulture) +
                               "s exceeds cap";
-                ResetProgress();
                 _lastAuthorizedTime = receipt;
                 return false;
             }
@@ -294,11 +368,48 @@ namespace Neuralife.VirtualHand.Rehabilitation
             LastTraceSource = "authorized:" + _lastSource + "@epoch=" +
                               snap.Epoch + "/rev=" + snap.Revision +
                               "/" + tipPath;
+            // r2: the on-screen readout shows only the tail of the bone
+            // path so the StatusDisplay never clips the frame
+            _shortSource = "authorized:" + _lastSource +
+                           "@epoch=" + snap.Epoch +
+                           "/rev=" + snap.Revision +
+                           "/..." + tipPath.Substring(
+                               Math.Max(0, tipPath.Length - 24));
+
+            // r2 (review): a STALE/FROZEN actual tip cannot trace a
+            // path - the fingertip must actually move between samples
+            // while the routed frames advance (a frozen bone with live
+            // frames is exactly the failure the causal gates miss)
+            var pos = tip.position;
+            if (_lastTipPos.HasValue)
+            {
+                var moved = Vector3.Distance(pos, _lastTipPos.Value);
+                if (moved < frozenTipThresholdM)
+                {
+                    _frozenSamples++;
+                    if (_frozenSamples >= frozenTipSampleLimit)
+                    {
+                        ResetProgress();
+                        // r2: the typed reason AFTER the reset
+                        // (ResetProgress writes its own reset refusal)
+                        LastRefusal = "refused: actual-tip frozen over " +
+                                      _frozenSamples + " samples (" +
+                                      moved.ToString("0.####",
+                                          CultureInfo.InvariantCulture) +
+                                      " m)";
+                        return false;
+                    }
+                }
+                else
+                {
+                    _frozenSamples = 0;
+                }
+            }
+            _lastTipPos = pos;
 
             // corridor deviation from the CURRENT segment (start -> end)
             var segStart = _waypoints[_currentSegment];
             var segEnd = _waypoints[_currentSegment + 1];
-            var pos = tip.position;
             var seg = segEnd - segStart;
             var segLen2 = Vector3.Dot(seg, seg);
             float t = segLen2 > 1e-8f
@@ -309,6 +420,41 @@ namespace Neuralife.VirtualHand.Rehabilitation
             _maxDeviationM = Mathf.Max(_maxDeviationM, deviation);
             _deviationSum += deviation;
             _deviationSamples++;
+
+            // r2 (review): a LATERAL ESCAPE - the tip outside the
+            // corridor while the segment is in progress - cannot
+            // score; the segment dwell restarts (monotonic progress
+            // preserved: completed segments stay completed)
+            if (deviation > corridorRadiusM && !_segmentInside &&
+                _deviationSamples > 1)
+            {
+                _dwellSeconds = 0f;
+                LastRefusal = "refused: lateral escape " +
+                              deviation.ToString("0.###",
+                                  CultureInfo.InvariantCulture) +
+                              " m exceeds corridor " +
+                              corridorRadiusM.ToString("0.###",
+                                  CultureInfo.InvariantCulture) + " m";
+                return true;
+            }
+
+            // r2 (review): a REVERSE/SKIP jump - the tip appears at a
+            // LATER waypoint while the current segment is incomplete -
+            // cannot score; the reversal would let endpoint-only
+            // success hide the route
+            for (int w = _currentSegment + 2; w < _waypoints.Count; w++)
+            {
+                if (Vector3.Distance(pos, _waypoints[w]) <=
+                    corridorRadiusM)
+                {
+                    ResetProgress();
+                    // r2: the typed reason AFTER the reset
+                    LastRefusal = "refused: skip/reverse to waypoint " +
+                                  w + " while segment " +
+                                  _currentSegment + " is incomplete";
+                    return true;
+                }
+            }
 
             // waypoint proximity for the segment-endpoint dwell
             var waypoint = _waypoints[_currentSegment + 1];
@@ -321,10 +467,13 @@ namespace Neuralife.VirtualHand.Rehabilitation
                     _segmentInside = true;
                     _dwellSeconds = 0f;
                 }
+                // r2: dwell accrues from the PRIOR receipt delta (the
+                // interval the sample actually covers), capped by the
+                // sample-gap contract
                 _dwellSeconds += Mathf.Min(
                     maxSampleGapSeconds,
-                    (float)(receipt - _lastAuthorizedTime + gapCarry));
-                gapCarry = receipt - _lastAuthorizedTime;
+                    priorReceipt > 0 ? (float)(receipt - priorReceipt)
+                                     : 0f);
                 if (_dwellSeconds >= dwellSecondsRequired)
                 {
                     CompletedSegments++;
@@ -351,6 +500,16 @@ namespace Neuralife.VirtualHand.Rehabilitation
             return true;
         }
 
+        [Tooltip("r2: a tip displacement below this threshold (metres) " +
+                 "counts as frozen in the staleness gate.")]
+        public float frozenTipThresholdM = 0.0005f;
+
+        [Tooltip("r2: consecutive frozen samples tolerated before the " +
+                 "frozen-tip refusal fires.")]
+        public int frozenTipSampleLimit = 3;
+        Vector3? _lastTipPos;
+        int _frozenSamples;
+        string _shortSource = string.Empty;
         double gapCarry;
 
         /// <summary>Admits ONE operator frame carrying the lab's current
@@ -388,5 +547,70 @@ namespace Neuralife.VirtualHand.Rehabilitation
 
         AuthorizedHandInputGrant _operatorGrant;
         long _operatorRevision;
+
+        // ---- r2 (review 2026-12-08-2115): OPERATOR MARKER CONTROLS —
+        // the operator positions the movable waypoint marker along the
+        // documented keyboard route (J/K/L move the marker on X/Y/Z,
+        // arrows on the complementary axes, 1/2/3 commit waypoints,
+        // ENTER arms the path). The unseen left/right paths are typed
+        // in through the SAME public key path the PlayMode tests drive
+        // (batchmode has no native input stack).
+        //
+        //   ArrowUp/Down ... marker +Y / -Y
+        //   ArrowLeft/Right  marker -X / +X
+        //   J / K ........... marker -Z / +Z
+        //   1 / 2 / 3 ....... commit waypoint 1/2/3 at the marker
+        //   Backspace ....... clear the pick
+        //   Return .......... arm the committed path
+        //   Lft/Rgt hand .... [ / ] keys
+
+        [Tooltip("World-space positions committed with keys 1/2/3.")]
+        public Vector3[] CommittedWaypoints => _committed.ToArray();
+
+        readonly List<Vector3> _committed = new List<Vector3>();
+
+        /// <summary>Current marker position (readout/test seam).</summary>
+        public Vector3 MarkerPosition =>
+            targetMarker != null ? targetMarker.position : Vector3.zero;
+
+        /// <summary>Processes one key press through the documented
+        /// marker control scheme (Update maps Input.GetKeyDown 1:1).
+        /// MARKER_STEP is coarse enough to reach an Elena-scale
+        /// waypoint in a few presses.</summary>
+        public const float MarkerStepM = 0.025f;
+
+        public void HandleKey(KeyCode key)
+        {
+            if (targetMarker == null) return;
+            var p = targetMarker.position;
+            switch (key)
+            {
+                case KeyCode.UpArrow: p.y += MarkerStepM; break;
+                case KeyCode.DownArrow: p.y -= MarkerStepM; break;
+                case KeyCode.RightArrow: p.x += MarkerStepM; break;
+                case KeyCode.LeftArrow: p.x -= MarkerStepM; break;
+                case KeyCode.K: p.z += MarkerStepM; break;
+                case KeyCode.J: p.z -= MarkerStepM; break;
+                case KeyCode.Alpha1:
+                case KeyCode.Alpha2:
+                case KeyCode.Alpha3:
+                    _committed.Add(p);
+                    LastRefusal = "waypoint-committed " +
+                                  _committed.Count;
+                    break;
+                case KeyCode.Backspace:
+                    _committed.Clear();
+                    LastRefusal = "waypoints-cleared";
+                    break;
+                case KeyCode.Return:
+                    if (_committed.Count >= 3 &&
+                        ConfigurePath(_committed))
+                    {
+                        _committed.Clear();
+                    }
+                    break;
+            }
+            targetMarker.position = p;
+        }
     }
 }
