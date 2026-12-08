@@ -33,14 +33,39 @@ namespace Neuralife.VirtualHand.Rehabilitation
             var lab = root.AddComponent<BimanualSpatialReachLab>();
             var jointLab = root.AddComponent<HandJointLab>();
 
+            // r8 (review v22): the saved scene carries its own PRODUCTION
+            // authorized-input chain - VirtualHandHost + HandInputRouter
+            // live in the scene, the router's EnsureDrivers claims the
+            // real Elena drivers below the root, and the lab reads the
+            // router's snapshots. Tests consume the scene's own chain
+            // instead of building a fixture twin.
+            var host = root.AddComponent<VirtualHandHost>();
+            var router = root.AddComponent<HandInputRouter>();
+            host.inputRouter = router;
+            lab.inputRouter = router;
+
             var left = (GameObject)PrefabUtility.InstantiatePrefab(
                 AssetDatabase.LoadAssetAtPath<GameObject>(LeftPrefab), scene);
             left.name = "ElenaHand_L";
+            // r8 (review v22): FULLY unpack so the drivers become NATIVE
+            // scene components - a nested prefab instance is saved as
+            // stripped stubs whose serialized references dangle after
+            // reload, which left the router with no drivers to claim.
+            PrefabUtility.UnpackPrefabInstance(left,
+                PrefabUnpackMode.Completely,
+                InteractionMode.AutomatedAction);
+            // r8: parent BOTH hands under the lab root so the router's
+            // EnsureDrivers child scan (and the whole chain) sees them
+            left.transform.SetParent(root.transform, true);
             left.transform.SetPositionAndRotation(
                 new Vector3(-0.25f, 0.06f, 0f), Quaternion.identity);
             var right = (GameObject)PrefabUtility.InstantiatePrefab(
                 AssetDatabase.LoadAssetAtPath<GameObject>(RightPrefab), scene);
             right.name = "ElenaHand_R";
+            PrefabUtility.UnpackPrefabInstance(right,
+                PrefabUnpackMode.Completely,
+                InteractionMode.AutomatedAction);
+            right.transform.SetParent(root.transform, true);
             right.transform.SetPositionAndRotation(
                 new Vector3(0.25f, 0.06f, 0f), Quaternion.identity);
 

@@ -13,8 +13,26 @@ using UnityEngine;
 
 namespace Neuralife.VirtualHand.Rehabilitation
 {
+    // r8 (review v22): execution order -30 puts this lab's Awake BEFORE
+    // the scene router's (-5): the lab binds the accepted joint seam
+    // (CacheBones refuses while a control writer is claimed) on the
+    // saved scene's own drivers, and only then does the router claim
+    // them as its exclusive production writers.
+    [DefaultExecutionOrder(-30)]
     public class BimanualSpatialReachLab : MonoBehaviour
     {
+        // r8 (review v22): bind the accepted joint seam BEFORE the scene
+        // router's Awake (-5) claims the drivers - CacheBones refuses
+        // while a control writer is claimed, so this is the one window
+        // where the saved scene's own joint lab can bind.
+        void Awake()
+        {
+            var jointLab = GetComponent<HandJointLab>();
+            if (jointLab != null && !jointLab.IsBound && leftDriver != null
+                && rightDriver != null)
+                jointLab.Bind();
+        }
+
         [Tooltip("Per-side samplers (right resolves natively; the left tip " +
                  "comes from the task-owned resolver below).")]
         public ElenaSkinContactSampler leftSampler;

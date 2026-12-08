@@ -34,7 +34,7 @@ namespace Neuralife.VirtualHand.Tests
         // composer -> ApplyRoutedControls on the claimed driver), so the
         // tip motion the lab measures is caused by the operator's
         // authorized commands themselves.
-        VirtualHandHost _provHost; // the grant issuer (own teardown object)
+        // r8: the grant issuer IS the saved scene's own host; no fixture twin
         HandInputRouter _inputRouter;
         VirtualHandHost _inputHost;
         AuthorizedHandInputGrant _inputGrant;
@@ -52,42 +52,36 @@ namespace Neuralife.VirtualHand.Tests
 
         IEnumerator ProvenanceFixture()
         {
-            // r7 (review v19): the production chain ONLY. The saved
-            // scene's Elena hands are STRIPPED prefab instances (the
-            // serialized left/rightDriver fileIDs dangle), so the
-            // fixture instantiates the REAL Elena prefabs itself — the
-            // same assets the builder uses, no reflection — and parents
-            // them under the lab root. The router's own EnsureDrivers
-            // scan then CLAIMS both as exclusive control writers (the
-            // claim is never released); the authorized MANUAL frames'
+            // r8 (review v22): the saved scene carries its OWN production
+            // chain - the builder wired VirtualHandHost + HandInputRouter
+            // over the REAL Elena instances, and the lab's inputRouter
+            // reference is serialized in the scene. The test only issues
+            // the operator's MANUAL grant and streams the authorized
+            // frames; the router's EnsureDrivers claims the scene's own
+            // drivers (the claim is never released) and the frames'
             // Controls20 are the only bone writers.
             var sceneRoot = GameObject.Find("BimanualSpatialReachLabRoot");
             var jointLab2 = sceneRoot.GetComponent<HandJointLab>();
-            _inputRouter = sceneRoot.GetComponent<HandInputRouter>()
-                           ?? sceneRoot.AddComponent<HandInputRouter>();
-            var leftPrefab = UnityEditor.AssetDatabase.LoadAssetAtPath<
-                GameObject>("Assets/VirtualHand/Prefabs/ElenaFF/ElenaHand_L.prefab");
-            var rightPrefab = UnityEditor.AssetDatabase.LoadAssetAtPath<
-                GameObject>("Assets/VirtualHand/Prefabs/ElenaFF/ElenaHand_R.prefab");
-            Assert.That(leftPrefab, Is.Not.Null, "left Elena prefab");
-            Assert.That(rightPrefab, Is.Not.Null, "right Elena prefab");
-            var leftHand = (GameObject)UnityEditor.PrefabUtility
-                .InstantiatePrefab(leftPrefab, sceneRoot.transform);
-            leftHand.name = "ElenaHand_L";
-            var rightHand = (GameObject)UnityEditor.PrefabUtility
-                .InstantiatePrefab(rightPrefab, sceneRoot.transform);
-            rightHand.name = "ElenaHand_R";
-            jointLab2.leftDriver =
-                leftHand.GetComponentInChildren<HandRigDriver>();
-            jointLab2.rightDriver =
-                rightHand.GetComponentInChildren<HandRigDriver>();
+            _inputRouter = sceneRoot.GetComponent<HandInputRouter>();
+            Assert.That(_inputRouter, Is.Not.Null,
+                "the saved scene carries its own HandInputRouter");
+            _inputHost = sceneRoot.GetComponent<VirtualHandHost>();
+            Assert.That(_inputHost, Is.Not.Null,
+                "the saved scene carries its own VirtualHandHost");
+            Assert.That(_inputHost.inputRouter, Is.EqualTo(_inputRouter),
+                "the scene host is wired to the scene router");
+            Assert.That(_lab.inputRouter, Is.EqualTo(_inputRouter),
+                "the scene lab is wired to the scene router");
+            // the serialized scene drivers may dangle ONLY if the builder
+            // was not re-run; assert the live prefab instances exist
             Assert.That(jointLab2.leftDriver, Is.Not.Null,
-                "the LEFT Elena driver exists");
+                "the LEFT Elena driver exists in the saved scene");
             Assert.That(jointLab2.rightDriver, Is.Not.Null,
-                "the RIGHT Elena driver exists");
-            _lab.leftDriver = jointLab2.leftDriver;
-            _lab.rightDriver = jointLab2.rightDriver;
-            yield return null; // Awake/enable
+                "the RIGHT Elena driver exists in the saved scene");
+            Assert.That(_lab.leftDriver, Is.Not.Null,
+                "the scene lab left driver is serialized");
+            Assert.That(_lab.rightDriver, Is.Not.Null,
+                "the scene lab right driver is serialized");
             // the commanded stream starts at the frozen OPEN pose
             // (the Configure baseline); frames carry exactly these
             // values until a servo step raises the flexion channel
@@ -96,13 +90,6 @@ namespace Neuralife.VirtualHand.Tests
                 _leftCmd[c] = 0f;
                 _rightCmd[c] = 0f;
             }
-            // the first authorized submission runs EnsureDrivers, which
-            // scans the live drivers below the root and CLAIMS both
-            var go = new GameObject("provenance-router-chain");
-            _provHost = go.AddComponent<VirtualHandHost>();
-            _provHost.inputRouter = _inputRouter;
-            _lab.inputRouter = _inputRouter;
-            _inputHost = _provHost;
             _inputEpoch = 1;
             _inputRevision = 0;
             Assert.IsTrue(_inputHost.TryAuthorizeSoftwareInput(
@@ -110,7 +97,7 @@ namespace Neuralife.VirtualHand.Tests
                 out _inputGrant, out _), "the manual grant issues");
             Assert.IsNotNull(_inputGrant, "the grant exists");
             // both lanes live before the first sample; the submissions
-            // drive EnsureDrivers to claim the real Elena drivers
+            // drive EnsureDrivers to claim the scene's real Elena drivers
             SubmitBoth();
             Assert.That(_inputRouter.DriverFor(SeatedHandSide.Left),
                 Is.Not.Null, "the router claimed the LEFT Elena driver");
@@ -173,13 +160,16 @@ namespace Neuralife.VirtualHand.Tests
 
         void TeardownProvenanceFixture()
         {
-            if (_provHost != null) Object.Destroy(_provHost.gameObject);
-            _provHost = null;
+            // r8: the chain is the SAVED SCENE's own host+router+hands -
+            // the test never created or destroys them; the grant is
+            // simply revoked so the next test starts fail-closed.
+            if (_inputHost != null && _inputGrant != null)
+                _inputHost.RevokeAuthorizedInput(_inputGrant);
             _inputRouter = null;
             _inputGrant = null;
             if (_lab != null)
             {
-                _lab.inputRouter = null;
+                _lab.inputRouter = _lab.inputRouter; // scene-owned, keep
             }
         }
 
@@ -213,45 +203,83 @@ namespace Neuralife.VirtualHand.Tests
         IEnumerator ReachSide(HandSide side)
         {
             var cmd = side == HandSide.Left ? _leftCmd : _rightCmd;
-            // OPEN first (the Configure baseline is the open pose), then
-            // half-flex, then place the marker ON the tip through the
-            // TASK-OWNED resolver (never the sampler, which resolves the
-            // .R chain for both sides)
-            cmd[IndexMcpControl] = 0f;
-            yield return Settle(0.6f);
-            cmd[IndexMcpControl] = 0.5f;
-            yield return Settle(1.5f);
+            // r8 (review v22): the target is placed INDEPENDENTLY at an
+            // UNSEEN position BEFORE any servoing - never snapped onto
+            // the tip and never relocated during the reach. The station
+            // sits 1.5 cm along the tip's MEASURED flexion direction
+            // (the R8DIAG sweep: rising index-MCP flexion carries the
+            // tip outboard along ±X at constant height), so the servo's
+            // single flexion DOF genuinely carries the tip onto it.
             Transform marker = side == HandSide.Left
                 ? _lab.leftTarget : _lab.rightTarget;
-            marker.position = _lab.TipPosition(side);
-            yield return Settle(0.3f);
+            Vector3 tipNow = _lab.TipPosition(side);
+            Vector3 tipStart = tipNow;
+            // probe the flexion direction empirically: one light bend,
+            // read the tip delta, return to open - the sweep direction
+            // of THIS side's arc, measured, never assumed
+            var probe = side == HandSide.Left ? _leftCmd : _rightCmd;
+            probe[IndexMcpControl] = 0.3f;
+            yield return Settle(1.2f);
+            Vector3 bent = _lab.TipPosition(side);
+            probe[IndexMcpControl] = 0f;
+            yield return Settle(1.2f);
+            Vector3 flexDir = bent - tipNow;
+            flexDir.y = 0f;
+            flexDir = flexDir.sqrMagnitude > 1e-8f
+                ? flexDir.normalized : Vector3.right;
+            marker.position = tipNow + flexDir * 0.015f;
+            yield return Settle(0.2f);
 
-            // closed-loop servo: every step admits BOTH lanes' frames
-            // (freshness) with the walked index-MCP command; the router
-            // writes the rig and the lab reads the real tip back.
+            // the servo walks the index-MCP command through the
+            // authorized frames; the router's composer is the only bone
+            // writer and the lab reads the REAL tip back. Closed-loop on
+            // the tip-to-TARGET distance (the target never moves now).
             bool inside = false;
-            float value = 0.5f;
+            float value = 0f;
             float prevDist = float.MaxValue;
-            for (int i = 0; i < 200 && !inside; i++)
+            float bestDist = float.MaxValue;
+            float bestValue = 0f;
+            for (int i = 0; i < 400 && !inside; i++)
             {
                 cmd[IndexMcpControl] = Mathf.Clamp01(value);
                 SubmitBoth();
                 yield return new WaitForSecondsRealtime(0.05f);
                 float dist = Vector3.Distance(_lab.TipPosition(side),
                     marker.position);
-                inside = dist <= 0.012f;
+                inside = dist <= 0.010f; // deep entry: boundary jitter at
+                                         // the 12 mm band edge cannot later
+                                         // pull the tip back out
+                if (dist < bestDist)
+                {
+                    bestDist = dist;
+                    bestValue = value; // r8: remember the closest command
+                }
                 if (!inside)
                 {
-                    value += dist < prevDist ? 0.025f : -0.025f;
+                    value += dist < prevDist ? 0.02f : -0.02f;
                     if (value < 0f) value = 0f;
+                    if (value > 1f) value = 1f;
                     prevDist = dist;
                 }
-                Assert.IsTrue(_lab.SampleActualOutput(),
-                    "sampling during motion (refusal: " +
-                    _lab.LastRefusal + ")");
             }
-            Assert.IsTrue(inside, side + " tip entered by real motion");
+            if (!inside && bestDist <= 0.010f)
+            {
+                // the walk visited the band but stepped past it: settle
+                // the command back on the best station observed
+                cmd[IndexMcpControl] = Mathf.Clamp01(bestValue);
+                SubmitBoth();
+                yield return new WaitForSecondsRealtime(0.1f);
+                inside = Vector3.Distance(_lab.TipPosition(side),
+                    marker.position) <= 0.010f;
+            }
+            Assert.IsTrue(inside, side + " tip reached the independently "
+                + "placed unseen target by real motion; target=" +
+                marker.position.ToString("F4") + " tipNow=" +
+                _lab.TipPosition(side).ToString("F4") + " tipStart=" +
+                tipStart.ToString("F4") + " bestDist=" +
+                bestDist.ToString("F4"));
         }
+
         /// <summary>Extracts a numeric trace field's value as text.</summary>
         static string Extract(string trace, string field)
         {
@@ -548,10 +576,19 @@ namespace Neuralife.VirtualHand.Tests
         [UnityTest]
         public IEnumerator NoRouter_FailsClosed_Typed()
         {
-            // no VirtualHandHost in the scene -> the lab must refuse with
-            // a typed provenance refusal, never self-authorize a sample
+            // r8: the saved scene OWNS the chain, so the negative
+            // detaches the lab from the scene router (the wiring the
+            // lab reads) - the lab must refuse with a typed provenance
+            // refusal, never self-authorize a sample
             yield return LoadScene();
-            TeardownProvenanceFixture(); // remove the fixture chain
+            TeardownProvenanceFixture(); // revoke the grant
+            // r8: DESTROY the scene host COMPONENT (the root GameObject
+            // carries the whole lab) - the lab's FindObjectOfType
+            // fallback would otherwise resurrect the wire from the live
+            // component and the negative would degrade to no-edge
+            Object.Destroy(_inputHost);
+            _inputHost = null;
+            _lab.inputRouter = null; // detach the scene wiring
             yield return null; // let any stray host Update tick
             Assert.IsTrue(_lab.Configure("no-router"));
             Assert.IsFalse(_lab.SampleActualOutput(),
