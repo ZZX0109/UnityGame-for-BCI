@@ -1,0 +1,15 @@
+{
+  "result": "Passed",
+  "total": "2",
+  "passed": "2",
+  "failed": "0",
+  "start-time": "2026-12-08 02:57:10Z",
+  "end-time": "2026-12-08 02:57:10Z",
+  "duration": "0.5456288",
+  "unity": "2022.3.62f3c1",
+  "tests": [
+    "Neuralife.VirtualHand.PlayTests.CODEXH12005ScenePlayModeTests.IntegratedSceneHasOneSharedHostChainAndSupportsLabModesAndViews",
+    "Neuralife.VirtualHand.PlayTests.CODEXH12005ScenePlayModeTests.SceneReplayFingerCurlMovesTheSampledIndexTip"
+  ],
+  "exit_code": 0
+}
