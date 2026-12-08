@@ -91,6 +91,17 @@ namespace Neuralife.VirtualHand.Tests
             }
             Assert.IsTrue(inside, side + " tip entered by real motion");
         }
+        /// <summary>Extracts a numeric trace field's value as text.</summary>
+        static string Extract(string trace, string field)
+        {
+            int i = trace.IndexOf("\"" + field + "\": ");
+            Assert.That(i, Is.GreaterThanOrEqualTo(0),
+                field + " present in the trace");
+            int start = i + field.Length + 4;
+            int e = trace.IndexOfAny(new[] { ',', '}' }, start);
+            return trace.Substring(start, e - start).Trim();
+        }
+
         [UnityTest]
         public IEnumerator SynchronousReach_BothSides_Scores()
         {
@@ -98,29 +109,11 @@ namespace Neuralife.VirtualHand.Tests
             _lab.SetMode(BimanualSpatialReachLab.Mode.Synchronous);
             Assert.IsTrue(_lab.Configure("sync-trial"));
             yield return ReachSide(HandSide.Right);
-            Debug.Log("[r2-diag] afterRight leftTip=" +
-                _lab.TipPosition(HandSide.Left).ToString("0.000") +
-                " baseline=" + (_lab.LeftBaseline?.ToString("0.000") ?? "null"));
             yield return ReachSide(HandSide.Left);
-            Debug.Log("[r2-diag] afterLeft leftTip=" +
-                _lab.TipPosition(HandSide.Left).ToString("0.000") +
-                " travel=" + _lab.LeftTravelM.ToString("0.000"));
-            // hard probe A: full flexion on EVERY left channel
-            for (int c = 0; c < 15; c++)
-                _jointLab.SetFlexionControl(HandSide.Left, c, 1f);
-            yield return new WaitForSecondsRealtime(1f);
-            Debug.Log("[r2-diag] afterAllFlex leftTip=" +
-                _lab.TipPosition(HandSide.Left).ToString("0.000"));
-            // hard probe B: ONLY channel 3 (index MCP)
-            for (int c = 0; c < 15; c++)
-                _jointLab.SetFlexionControl(HandSide.Left, c, 0f);
-            _jointLab.SetFlexionControl(HandSide.Left, 3, 1f);
-            yield return new WaitForSecondsRealtime(1f);
-            Debug.Log("[r2-diag] afterCh3Only leftTip=" +
-                _lab.TipPosition(HandSide.Left).ToString("0.000"));
-
+            // r2: the verdict needs the shared DWELL WINDOW (0.10 s of
+            // both tips in band together) — hold long enough in batch
             bool scored = false;
-            for (int i = 0; i < 200 && !scored; i++)
+            for (int i = 0; i < 2000 && !scored; i++)
             {
                 if (_lab.SampleActualOutput())
                     scored = _lab.Evaluate();
@@ -128,10 +121,145 @@ namespace Neuralife.VirtualHand.Tests
             }
             Assert.IsTrue(scored, "the synchronous reach scores (refusal: " +
                 _lab.LastRefusal + ")");
+            Assert.That(_lab.DwellSecondsAccumulated,
+                Is.GreaterThanOrEqualTo(
+                    BimanualSpatialReachLab.DwellSecondsRequired),
+                "the dwell window completed");
             string trace = _lab.ExportTrace();
             StringAssert.Contains("\"scored\": true", trace);
             StringAssert.Contains("softwareOutput", trace);
             StringAssert.Contains("no human ROM", trace);
+        }
+
+        [UnityTest]
+        public IEnumerator Synchronous_RequiresSimultaneousDwell()
+        {
+            // r2 review v4: sequential one-hand-at-a-time arrivals must
+            // NEVER score synchronous — the verdict needs the shared
+            // dwell window, not two independent latches
+            yield return LoadScene();
+            _lab.SetMode(BimanualSpatialReachLab.Mode.Synchronous);
+            Assert.IsTrue(_lab.Configure("seq-no-overlap"));
+            // RIGHT reaches; LEFT only nudges (movement evidence, but
+            // never inside its band)
+            yield return ReachSide(HandSide.Right);
+            Assert.IsTrue(_jointLab.SetFlexionControl(HandSide.Left, 3,
+                0.55f), "the left nudge flexes for real");
+            yield return new WaitForSecondsRealtime(0.6f);
+            // the operator drags the RIGHT target away: the right leaves
+            // its band (relocation also resets the entry state)
+            _lab.rightTarget.position += new Vector3(0f, 0.05f, 0f);
+            yield return new WaitForSecondsRealtime(0.3f);
+            // NOW the left hand reaches — but the right is out
+            yield return ReachSide(HandSide.Left);
+            bool scored = false;
+            for (int i = 0; i < 800 && !scored; i++)
+            {
+                if (_lab.SampleActualOutput())
+                    scored = _lab.Evaluate();
+                yield return null;
+            }
+            Assert.IsFalse(scored,
+                "one hand out of band: the dwell can never complete");
+            StringAssert.Contains("synchronous", _lab.LastRefusal);
+            StringAssert.Contains("dwell=0.000", _lab.LastRefusal);
+
+            // the operator brings the right target back onto the right
+            // tip: BOTH tips share the window and the dwell completes
+            _lab.rightTarget.position = _lab.TipPosition(HandSide.Right);
+            bool scored2 = false;
+            for (int i = 0; i < 2000 && !scored2; i++)
+            {
+                if (_lab.SampleActualOutput())
+                    scored2 = _lab.Evaluate();
+                yield return null;
+            }
+            Assert.IsTrue(scored2,
+                "the dwell completes once both tips share the window " +
+                "(refusal: " + _lab.LastRefusal + ")");
+        }
+
+        [UnityTest]
+        public IEnumerator CrossedHands_MappingIsLive()
+        {
+            // r2 review v4: TrySwapHands must actually reassign which
+            // hand is measured against which marker
+            yield return LoadScene();
+            _lab.SetMode(BimanualSpatialReachLab.Mode.Alternating);
+            Assert.IsTrue(_lab.Configure("crossed"));
+            // both hands flex for real (movement evidence)
+            Assert.IsTrue(_jointLab.SetFlexionControl(HandSide.Right, 3,
+                0.5f), "the right hand flexes for real");
+            yield return new WaitForSecondsRealtime(1.2f);
+            Assert.IsTrue(_jointLab.SetFlexionControl(HandSide.Left, 3,
+                0.5f), "the left hand flexes for real");
+            yield return new WaitForSecondsRealtime(1.2f);
+            // cross the markers: the LEFT marker at the RIGHT tip, and
+            // vice versa (the operator's crossing setup)
+            _lab.leftTarget.position = _lab.TipPosition(HandSide.Right);
+            _lab.rightTarget.position = _lab.TipPosition(HandSide.Left);
+            yield return new WaitForSecondsRealtime(0.3f);
+            // UNCROSSED control: each hand vs the OTHER hand's marker
+            // (far) — nothing arrives
+            Assert.IsTrue(_lab.SampleActualOutput());
+            Assert.IsFalse(_lab.RightArrived,
+                "uncrossed: the right hand is measured against the " +
+                "right marker (far away)");
+            Assert.IsFalse(_lab.LeftArrived,
+                "uncrossed: the left hand is measured against the " +
+                "left marker (far away)");
+            // crossing: each hand is now measured against the marker at
+            // ITS current pose — both arrive in one sample
+            Assert.IsTrue(_lab.TrySwapHands(), "the swap is accepted");
+            Assert.IsTrue(_lab.SampleActualOutput());
+            Assert.IsTrue(_lab.RightArrived,
+                "crossed: the right hand is measured against the " +
+                "LEFT marker");
+            Assert.IsTrue(_lab.LeftArrived,
+                "crossed: the left hand is measured against the " +
+                "RIGHT marker");
+            Assert.IsTrue(_lab.Evaluate(),
+                "the crossed trial scores (refusal: " +
+                _lab.LastRefusal + ")");
+            StringAssert.Contains("\"leftTargetFor\": \"Right\"",
+                _lab.ExportTrace());
+        }
+
+        [UnityTest]
+        public IEnumerator StaleGap_AndDuplicateTimestamp_FailClosed()
+        {
+            // r2 review v4: source freshness — duplicate timestamps and
+            // stale sample gaps fail closed (test-only clock seam)
+            yield return LoadScene();
+            _lab.SetMode(BimanualSpatialReachLab.Mode.Alternating);
+            Assert.IsTrue(_lab.Configure("clock"));
+            // both markers far from both tips: no in-band, no contact
+            _lab.leftTarget.position = new Vector3(0.4f, 0.4f, 0.4f);
+            _lab.rightTarget.position = new Vector3(-0.4f, -0.4f, -0.4f);
+            double fake = 1000.0;
+            BimanualSpatialReachLab.ClockOverrideForTest = () => fake;
+            Assert.IsTrue(_lab.SampleActualOutput(), "the first sample");
+            Assert.IsFalse(_lab.SampleActualOutput(),
+                "the same-instant sample is refused");
+            StringAssert.Contains("duplicate-timestamp", _lab.LastRefusal);
+            fake = 1010.0; // a 10 s gap: beyond MaxSampleAgeS
+            Assert.IsFalse(_lab.SampleActualOutput(),
+                "the stale gap is refused");
+            StringAssert.Contains("stale-sample-gap", _lab.LastRefusal);
+            fake = 1010.5;
+            Assert.IsTrue(_lab.SampleActualOutput(),
+                "sampling resumes after the reset");
+            Assert.AreEqual(2, _lab.SampleCount,
+                "refused samples never count");
+            Assert.AreEqual(0, _lab.WrongSideContacts,
+                "no wrong-side contact occurred in this scenario");
+            BimanualSpatialReachLab.ClockOverrideForTest = null;
+        }
+
+        [TearDown]
+        public void TearDownClock()
+        {
+            BimanualSpatialReachLab.ClockOverrideForTest = null;
         }
 
         [UnityTest]
@@ -174,10 +302,9 @@ namespace Neuralife.VirtualHand.Tests
                 yield return null;
             }
             Assert.IsFalse(scored, "a frozen left side can never score");
-            // the synchronous radii gate fires FIRST (left=out right=in);
-            // even if the operator later drags the marker onto the frozen
-            // tip, the movement-evidence gate still refuses (zero travel)
-            StringAssert.Contains("left=out", _lab.LastRefusal);
+            // r2: the movement-evidence gate fires FIRST — a frozen hand
+            // refuses regardless of any radius/dwell state
+            StringAssert.Contains("no movement evidence", _lab.LastRefusal);
             Assert.IsFalse(_lab.Scored);
             _lab.leftTarget.position = _lab.TipPosition(HandSide.Left);
             yield return new WaitForSecondsRealtime(0.3f);
@@ -222,7 +349,7 @@ namespace Neuralife.VirtualHand.Tests
             yield return ReachSide(HandSide.Right);
             yield return ReachSide(HandSide.Left);
             bool scored = false;
-            for (int i = 0; i < 200 && !scored; i++)
+            for (int i = 0; i < 2000 && !scored; i++)
             {
                 if (_lab.SampleActualOutput())
                     scored = _lab.Evaluate();
@@ -244,7 +371,31 @@ namespace Neuralife.VirtualHand.Tests
             StringAssert.Contains("leftPathM", trace);
             StringAssert.Contains("rightPathM", trace);
             StringAssert.Contains("arrivalLagS", trace);
+            // r2 review v4: the trace retains the actual per-side tip
+            // positions, the derived source, distances, dwell, sample
+            // count/timestamps and wrong-side contacts
+            StringAssert.Contains("leftTipM", trace);
+            StringAssert.Contains("rightTipM", trace);
+            StringAssert.Contains("\"source\": \"MANUAL actual-bone\"",
+                trace);
+            StringAssert.Contains("leftDistM", trace);
+            StringAssert.Contains("rightDistM", trace);
+            StringAssert.Contains("dwellS", trace);
+            StringAssert.Contains("sampleCount", trace);
+            StringAssert.Contains("firstSampleS", trace);
+            StringAssert.Contains("lastSampleS", trace);
+            StringAssert.Contains("wrongSideContacts", trace);
             StringAssert.Contains("\"scored\": true", trace);
+
+            // the machine trace is self-consistent: the sample timestamps
+            // are ordered (no Newtonsoft dependency — parse the two
+            // numeric fields directly)
+            double firstS = double.Parse(Extract(trace, "firstSampleS"),
+                System.Globalization.CultureInfo.InvariantCulture);
+            double lastS = double.Parse(Extract(trace, "lastSampleS"),
+                System.Globalization.CultureInfo.InvariantCulture);
+            Assert.That(lastS, Is.GreaterThanOrEqualTo(firstS),
+                "the sample timestamps are ordered");
 
             RenderSettings.ambientMode =
                 UnityEngine.Rendering.AmbientMode.Flat;
@@ -266,12 +417,12 @@ namespace Neuralife.VirtualHand.Tests
                 "evidence", "GLM-H17-137");
             System.IO.Directory.CreateDirectory(dir);
             System.IO.File.WriteAllBytes(System.IO.Path.Combine(dir,
-                "r1-scene.png"), tex.EncodeToPNG());
+                "r2-scene.png"), tex.EncodeToPNG());
             Object.Destroy(tex);
 
             var verify = new Texture2D(2, 2);
             verify.LoadImage(System.IO.File.ReadAllBytes(
-                System.IO.Path.Combine(dir, "r1-scene.png")));
+                System.IO.Path.Combine(dir, "r2-scene.png")));
             var pixels = verify.GetPixels();
             int leftHits = 0, rightHits = 0;
             for (int y = 0; y < verify.height; y += 4)

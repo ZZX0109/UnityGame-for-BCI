@@ -30,25 +30,56 @@ namespace Neuralife.VirtualHand.Rehabilitation
         public const float TouchRadiusM = 0.01f;
         public const float MinTravelM = 0.001f;
 
+        // r2 (review v4): sample provenance is BY CONSTRUCTION — the lab
+        // resolves tips only from its wired driver subtrees and never
+        // accepts a caller label; the clock is the shared monotonic one.
+        public const string SampleSource = "MANUAL actual-bone";
+        /// <summary>A sample gap longer than this resets the entry
+        /// state (stale observations fail closed).</summary>
+        public const float MaxSampleAgeS = 5.0f;
+        /// <summary>A target moved further than this between samples
+        /// resets that side's entry (reset on target relocation).</summary>
+        public const float RelocationResetM = 0.001f;
+
+        /// <summary>Test-only clock override (null in production; the
+        /// shared monotonic clock is used when null).</summary>
+        public static System.Func<double> ClockOverrideForTest;
+
+        static double Now() =>
+            ClockOverrideForTest != null
+                ? ClockOverrideForTest()
+                : (double)System.Diagnostics.Stopwatch.GetTimestamp()
+                  / System.Diagnostics.Stopwatch.Frequency;
+
         public enum Mode { Synchronous, Alternating }
 
         Mode _mode = Mode.Synchronous;
         HandSide _leftTargetFor = HandSide.Left;  // crossing-hand identity
         bool _leftArrived;
         bool _rightArrived;
+        bool _syncDwellMet;          // r2: dwell window completed
+        bool _leftInBand;            // r2: CURRENT in-radius state
+        bool _rightInBand;
         float _leftPathLength;
         float _rightPathLength;
         Vector3? _leftPrevTip;
         Vector3? _rightPrevTip;
         Vector3? _leftBaseline;
         Vector3? _rightBaseline;
-        float _leftArrivalTime = -1f;
-        float _rightArrivalTime = -1f;
+        Vector3? _lastLeftTargetPos; // r2: relocation detection
+        Vector3? _lastRightTargetPos;
+        double _leftArrivalTime = -1;   // r2: double (float loses ms at uptime)
+        double _rightArrivalTime = -1;
         float _leftEndpointError = float.NaN;
         float _rightEndpointError = float.NaN;
         string _trialId = "none";
-        float _lastDwellTick = -1f;
         float _dwellSeconds;
+        float _leftDistM = -1f;      // r2: last-sample assigned-target dists
+        float _rightDistM = -1f;
+        double _firstSampleTime = -1;
+        double _lastSampleTime = -1;
+        int _sampleCount;
+        int _wrongSideContacts;
         bool _scored;
 
         public const float DwellSecondsRequired = 0.10f;
@@ -66,10 +97,22 @@ namespace Neuralife.VirtualHand.Rehabilitation
         public float RightPathLength => _rightPathLength;
         public float LeftEndpointError => _leftEndpointError;
         public float RightEndpointError => _rightEndpointError;
-        public float ArrivalLagSeconds => Mathf.Abs(
+        public double ArrivalLagSeconds => Mathf.Abs(
             _leftArrivalTime < 0f || _rightArrivalTime < 0f
-                ? 0f : _leftArrivalTime - _rightArrivalTime);
+                ? 0f : (float)(_leftArrivalTime - _rightArrivalTime));
         public bool Scored => _scored;
+
+        // ---- r2 diag properties (one-round localization) ----
+        /// <summary>r2: dwell accumulated in the current window (s).</summary>
+        public float DwellSecondsAccumulated => _dwellSeconds;
+        /// <summary>r2: the CURRENT in-radius state of each hand.</summary>
+        public bool LeftInBand => _leftInBand;
+        public bool RightInBand => _rightInBand;
+        /// <summary>r2: per-sample strikes of a hand inside the OTHER
+        /// hand's assigned target.</summary>
+        public int WrongSideContacts => _wrongSideContacts;
+        /// <summary>r2: samples taken since Configure.</summary>
+        public int SampleCount => _sampleCount;
 
         /// <summary>r1 diag: the Configure-time left tip baseline.</summary>
         public Vector3? LeftBaseline => _leftBaseline;
@@ -95,17 +138,29 @@ namespace Neuralife.VirtualHand.Rehabilitation
             _trialId = trialId ?? "trial";
             _leftArrived = false;
             _rightArrived = false;
+            _syncDwellMet = false;
+            _leftInBand = false;
+            _rightInBand = false;
             _leftPathLength = 0f;
             _rightPathLength = 0f;
-            _leftArrivalTime = -1f;
-            _rightArrivalTime = -1f;
+            _leftArrivalTime = -1;
+            _rightArrivalTime = -1;
             _leftEndpointError = float.NaN;
             _rightEndpointError = float.NaN;
             _scored = false;
             _dwellSeconds = 0f;
-            _lastDwellTick = -1f;
             _leftBaseline = TipOf(HandSide.Left);
             _rightBaseline = TipOf(HandSide.Right);
+            _lastLeftTargetPos = leftTarget != null
+                ? leftTarget.position : (Vector3?)null;
+            _lastRightTargetPos = rightTarget != null
+                ? rightTarget.position : (Vector3?)null;
+            _firstSampleTime = -1;
+            _lastSampleTime = -1;
+            _sampleCount = 0;
+            _wrongSideContacts = 0;
+            _leftDistM = -1f;
+            _rightDistM = -1f;
             LastRefusal = "none";
             return true;
         }
@@ -127,46 +182,158 @@ namespace Neuralife.VirtualHand.Rehabilitation
             }
             _leftTargetFor = _leftTargetFor == HandSide.Left
                 ? HandSide.Right : HandSide.Left;
+            // r2: the dwell window's geometry is re-assigned — reset it
+            _dwellSeconds = 0f;
+            _syncDwellMet = false;
             LastRefusal = "none";
             return true;
         }
 
         /// <summary>(Spec function: SampleActualOutput.) One BOTH-hands
-        /// sample tick: measures each reaching tip's distance to ITS
-        /// target, accumulates the per-side path length and flags the
-        /// arrivals. Movement evidence accumulates from the baselines.</summary>
+        /// sample tick. r2 (review v4): the sample is DERIVED, not
+        /// caller-labelled — tips resolve only from the wired driver
+        /// subtrees (missing rig refuses), the clock is the shared
+        /// monotonic one, duplicate timestamps and stale sample gaps
+        /// fail closed, and a target relocation resets that side's
+        /// entry. Synchronous arrival is a DWELL WINDOW (both hands in
+        /// their assigned radii for DwellSecondsRequired continuously),
+        /// never a forever-latch; alternating latches per hand in any
+        /// order and reports the lag.</summary>
         public bool SampleActualOutput()
         {
+            if (leftDriver == null || rightDriver == null)
+            {
+                // spec edge case: missing actual rig fails closed
+                LastRefusal = "missing-actual-rig";
+                return false;
+            }
+            double now = Now();
+            if (_lastSampleTime >= 0 && now <= _lastSampleTime)
+            {
+                LastRefusal = "duplicate-timestamp";
+                return false;
+            }
+            if (_lastSampleTime >= 0 &&
+                now - _lastSampleTime > MaxSampleAgeS)
+            {
+                // a broken observation window resets the entry state
+                _leftArrived = _rightArrived = false;
+                _syncDwellMet = false;
+                _dwellSeconds = 0f;
+                _leftPrevTip = _rightPrevTip = null;
+                _lastSampleTime = now;
+                LastRefusal = "stale-sample-gap";
+                return false;
+            }
             float leftDist = MeasureSide(HandSide.Left);
             float rightDist = MeasureSide(HandSide.Right);
             if (leftDist < 0f || rightDist < 0f) return false; // typed refusal set
+
+            // r2: target relocation since the last sample resets that
+            // side's entry (the old geometry's verdict is void)
+            bool relocated = false;
+            if (_lastLeftTargetPos.HasValue && leftTarget != null &&
+                Vector3.Distance(leftTarget.position,
+                    _lastLeftTargetPos.Value) > RelocationResetM)
+            {
+                _leftArrived = false;
+                relocated = true;
+            }
+            if (_lastRightTargetPos.HasValue && rightTarget != null &&
+                Vector3.Distance(rightTarget.position,
+                    _lastRightTargetPos.Value) > RelocationResetM)
+            {
+                _rightArrived = false;
+                relocated = true;
+            }
+            if (relocated)
+            {
+                _dwellSeconds = 0f;
+                _syncDwellMet = false;
+            }
+            _lastLeftTargetPos = leftTarget != null
+                ? leftTarget.position : (Vector3?)null;
+            _lastRightTargetPos = rightTarget != null
+                ? rightTarget.position : (Vector3?)null;
 
             // per-side path accumulation from the previous tip positions
             _leftPathLength += Step(HandSide.Left, _leftPrevTip);
             _rightPathLength += Step(HandSide.Right, _rightPrevTip);
 
-            // arrivals: the tip inside its own target's radius
-            if (!_leftArrived && leftDist <= TouchRadiusM)
+            _leftInBand = leftDist <= TouchRadiusM;
+            _rightInBand = rightDist <= TouchRadiusM;
+
+            // wrong-side contact: a hand inside the target assigned to
+            // the OTHER hand (recorded, never scored)
+            var tipL = TipTransform(HandSide.Left);
+            var tipR = TipTransform(HandSide.Right);
+            if (tipL != null &&
+                Vector3.Distance(tipL.position,
+                    TargetForHand(HandSide.Right).position) <= TouchRadiusM)
+                _wrongSideContacts++;
+            if (tipR != null &&
+                Vector3.Distance(tipR.position,
+                    TargetForHand(HandSide.Left).position) <= TouchRadiusM)
+                _wrongSideContacts++;
+
+            float dt = _lastSampleTime >= 0
+                ? (float)(now - _lastSampleTime) : 0f;
+            if (_mode == Mode.Synchronous)
             {
-                _leftArrived = true;
-                _leftArrivalTime = Time.unscaledTime;
-                _leftEndpointError = leftDist;
+                if (_leftInBand && _rightInBand)
+                {
+                    // r2: the dwell window — both hands in their
+                    // assigned radii CONTINUOUSLY for the required time
+                    if (!relocated) _dwellSeconds += dt;
+                    if (!_leftArrived &&
+                        _dwellSeconds >= DwellSecondsRequired)
+                    {
+                        _leftArrived = _rightArrived = true;
+                        _syncDwellMet = true;
+                        _leftArrivalTime = _rightArrivalTime = now;
+                        _leftEndpointError = leftDist;
+                        _rightEndpointError = rightDist;
+                    }
+                }
+                else
+                {
+                    _dwellSeconds = 0f; // the window is broken
+                }
             }
-            if (!_rightArrived && rightDist <= TouchRadiusM)
+            else // Alternating: per-hand latch in either order
             {
-                _rightArrived = true;
-                _rightArrivalTime = Time.unscaledTime;
-                _rightEndpointError = rightDist;
+                if (!_leftArrived && _leftInBand)
+                {
+                    _leftArrived = true;
+                    _leftArrivalTime = now;
+                    _leftEndpointError = leftDist;
+                }
+                if (!_rightArrived && _rightInBand)
+                {
+                    _rightArrived = true;
+                    _rightArrivalTime = now;
+                    _rightEndpointError = rightDist;
+                }
             }
+
+            _sampleCount++;
+            if (_firstSampleTime < 0) _firstSampleTime = now;
+            _lastSampleTime = now;
+            _leftDistM = leftDist;
+            _rightDistM = rightDist;
+            LastRefusal = "none";
             return true;
         }
 
         /// <summary>(Spec function: Evaluate.) The trial verdict per the
-        /// reach mode. Synchronous: both tips inside their radii during
-        /// the SAME dwell window. Alternating: both arrived in ANY order,
-        /// lag reported. Movement evidence (per-side tip travel since
-        /// Configure) is REQUIRED — a frozen or swapped hand can never
-        /// complete. One completion is latched per trial.</summary>
+        /// reach mode. r2 (review v4): the movement-evidence gate fires
+        /// FIRST (a frozen or swapped hand can never score even in
+        /// band), and the SYNCHRONOUS gate is the dwell window — both
+        /// hands simultaneously in their assigned radii for
+        /// DwellSecondsRequired — so sequential one-hand-at-a-time
+        /// arrivals can never score synchronous. Alternating: both
+        /// arrived in ANY order, lag reported. One completion per
+        /// trial.</summary>
         public bool Evaluate()
         {
             if (_scored)
@@ -174,30 +341,11 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 LastRefusal = "none";
                 return true; // latched
             }
+            var inv = System.Globalization.CultureInfo.InvariantCulture;
             bool leftMoved = _leftBaseline.HasValue &&
                 Travelled(_leftBaseline.Value, HandSide.Left);
             bool rightMoved = _rightBaseline.HasValue &&
                 Travelled(_rightBaseline.Value, HandSide.Right);
-
-            if (_mode == Mode.Synchronous)
-            {
-                if (!_leftArrived || !_rightArrived)
-                {
-                    LastRefusal = "synchronous: both tips must be in their " +
-                        "radii together (left=" + (_leftArrived ? "in" : "out") +
-                        ", right=" + (_rightArrived ? "in" : "out") + ")";
-                    return false;
-                }
-            }
-            else // Alternating: both must have arrived, any order
-            {
-                if (!_leftArrived || !_rightArrived)
-                {
-                    LastRefusal = "alternating: leftArrived=" + _leftArrived +
-                        " rightArrived=" + _rightArrived;
-                    return false;
-                }
-            }
             if (!leftMoved)
             {
                 LastRefusal = "refused: LEFT tip has no movement evidence " +
@@ -210,6 +358,30 @@ namespace Neuralife.VirtualHand.Rehabilitation
                     "since Configure (frozen or swapped hand)";
                 return false;
             }
+
+            if (_mode == Mode.Synchronous)
+            {
+                if (!_syncDwellMet)
+                {
+                    LastRefusal = "synchronous: both tips must be in their " +
+                        "radii together (left=" +
+                        (_leftInBand ? "in" : "out") +
+                        ", right=" + (_rightInBand ? "in" : "out") +
+                        "), dwell=" +
+                        _dwellSeconds.ToString("0.000", inv) + "s of " +
+                        DwellSecondsRequired.ToString("0.0", inv) + "s";
+                    return false;
+                }
+            }
+            else // Alternating: both must have arrived, any order
+            {
+                if (!_leftArrived || !_rightArrived)
+                {
+                    LastRefusal = "alternating: leftArrived=" + _leftArrived +
+                        " rightArrived=" + _rightArrived;
+                    return false;
+                }
+            }
             _scored = true;
             LastRefusal = "none";
             return true;
@@ -220,39 +392,82 @@ namespace Neuralife.VirtualHand.Rehabilitation
         {
             _leftArrived = false;
             _rightArrived = false;
+            _syncDwellMet = false;
+            _leftInBand = false;
+            _rightInBand = false;
             _leftPathLength = 0f;
             _rightPathLength = 0f;
-            _leftArrivalTime = -1f;
-            _rightArrivalTime = -1f;
+            _leftArrivalTime = -1;
+            _rightArrivalTime = -1;
             _leftEndpointError = float.NaN;
             _rightEndpointError = float.NaN;
             _scored = false;
             _dwellSeconds = 0f;
-            _lastDwellTick = -1f;
             _leftBaseline = null;
             _rightBaseline = null;
             _leftPrevTip = null;
             _rightPrevTip = null;
+            _lastLeftTargetPos = null;
+            _lastRightTargetPos = null;
+            _firstSampleTime = -1;
+            _lastSampleTime = -1;
+            _sampleCount = 0;
+            _wrongSideContacts = 0;
+            _leftDistM = -1f;
+            _rightDistM = -1f;
+            _leftTargetFor = HandSide.Left; // deterministic mapping
             LastRefusal = "none";
         }
 
         /// <summary>Machine-readable record: provenance, mode, per-side
-        /// path/endpoint/arrival metrics and the refusal.</summary>
+        /// path/endpoint/arrival metrics and the refusal. r2 (review v4):
+        /// carries the ACTUAL per-side tip positions, the derived source
+        /// label, the sample timestamps/count, dwell, distances and
+        /// wrong-side contacts.</summary>
         public string ExportTrace()
         {
             var inv = System.Globalization.CultureInfo.InvariantCulture;
+            var tipL = TipTransform(HandSide.Left);
+            var tipR = TipTransform(HandSide.Right);
             return "{\"mode\": \"" + _mode + "\"" +
+                   ", \"source\": \"" + SampleSource + "\"" +
                    ", \"leftTargetFor\": \"" + _leftTargetFor + "\"" +
+                   ", \"leftTipM\": " + V(tipL, inv) +
+                   ", \"rightTipM\": " + V(tipR, inv) +
+                   ", \"leftDistM\": " + Fmt(_leftDistM, inv) +
+                   ", \"rightDistM\": " + Fmt(_rightDistM, inv) +
                    ", \"leftPathM\": " + _leftPathLength.ToString("0.000", inv) +
                    ", \"rightPathM\": " + _rightPathLength.ToString("0.000", inv) +
                    ", \"leftEndpointErrM\": " + Fmt(_leftEndpointError, inv) +
                    ", \"rightEndpointErrM\": " + Fmt(_rightEndpointError, inv) +
                    ", \"arrivalLagS\": " + ArrivalLagSeconds.ToString("0.000", inv) +
+                   ", \"dwellS\": " + _dwellSeconds.ToString("0.000", inv) +
+                   ", \"dwellRequiredS\": " +
+                   DwellSecondsRequired.ToString("0.0", inv) +
+                   ", \"sampleCount\": " + _sampleCount +
+                   ", \"firstSampleS\": " +
+                   (_firstSampleTime < 0
+                       ? "null"
+                       : _firstSampleTime.ToString("0.000", inv)) +
+                   ", \"lastSampleS\": " +
+                   (_lastSampleTime < 0
+                       ? "null"
+                       : _lastSampleTime.ToString("0.000", inv)) +
+                   ", \"wrongSideContacts\": " + _wrongSideContacts +
                    ", \"scored\": " + (_scored ? "true" : "false") +
                    ", \"refusal\": \"" + LastRefusal + "\"" +
                    ", \"softwareOutput\": \"virtual-hand simulation\"" +
                    ", \"patientMeasurement\": \"none - no human ROM " +
                    "is measured or claimed\"}";
+        }
+
+        static string V(Transform t, System.Globalization.CultureInfo inv)
+        {
+            if (t == null) return "null";
+            var v = t.position;
+            return "[\"" + v.x.ToString("0.000", inv) + "\", " +
+                   v.y.ToString("0.000", inv) + ", " +
+                   v.z.ToString("0.000", inv) + "]";
         }
 
         string Fmt(float v, System.Globalization.CultureInfo inv) =>
@@ -304,23 +519,34 @@ namespace Neuralife.VirtualHand.Rehabilitation
             return sb.ToString();
         }
 
-        float MeasureSide(HandSide side)
+        /// <summary>r2 (review v4): the target a HAND reaches — the
+        /// crossing-hand identity is LIVE here (TrySwapHands reassigns
+        /// which hand reaches which marker).</summary>
+        Transform TargetForHand(HandSide hand)
         {
-            var target = side == HandSide.Left ? leftTarget : rightTarget;
+            bool crossed = _leftTargetFor == HandSide.Right;
+            if (hand == HandSide.Left)
+                return crossed ? rightTarget : leftTarget;
+            return crossed ? leftTarget : rightTarget;
+        }
+
+        float MeasureSide(HandSide hand)
+        {
+            var target = TargetForHand(hand);
             if (target == null)
             {
-                LastRefusal = "target-missing-" + side;
+                LastRefusal = "target-missing-" + hand;
                 return -1f;
             }
-            var tip = TipTransform(side);
+            var tip = TipTransform(hand);
             if (tip == null)
             {
-                LastRefusal = "tip-unresolved-" + side;
+                LastRefusal = "tip-unresolved-" + hand;
                 return -1f;
             }
             if (!tip.position.IsFiniteVector())
             {
-                LastRefusal = "nonfinite-tip-" + side;
+                LastRefusal = "nonfinite-tip-" + hand;
                 return -1f;
             }
             return Vector3.Distance(tip.position, target.position);
@@ -435,12 +661,20 @@ namespace Neuralife.VirtualHand.Rehabilitation
             var inv = System.Globalization.CultureInfo.InvariantCulture;
             string s = "BIMANUAL SPATIAL REACH - operator";
             s += "\nmode=" + _mode + " trial=" + _trialId;
+            s += "\nleftTargetFor=" + _leftTargetFor +
+                 " dwell=" + _dwellSeconds.ToString("0.00", inv) + "/" +
+                 DwellSecondsRequired.ToString("0.00", inv) + "s";
             s += "\nleft arrived=" + (_leftArrived ? "YES" : "no") +
+                 " inBand=" + (_leftInBand ? "in" : "out") +
                  " path=" + _leftPathLength.ToString("0.000", inv) + " m";
             s += "\nright arrived=" + (_rightArrived ? "YES" : "no") +
+                 " inBand=" + (_rightInBand ? "in" : "out") +
                  " path=" + _rightPathLength.ToString("0.000", inv) + " m";
             s += "\narrivalLag=" + ArrivalLagSeconds.ToString("0.000", inv) +
                  " s scored=" + (_scored ? "YES" : "not yet");
+            s += "\nsamples=" + _sampleCount +
+                 " wrongSideContacts=" + _wrongSideContacts +
+                 " source=" + SampleSource;
             if (!string.IsNullOrEmpty(LastRefusal) && LastRefusal != "none")
                 s += "\nrefusal: " + LastRefusal;
             s += "\nkeys: M mode, C configure, H evaluate, R reset, " +
