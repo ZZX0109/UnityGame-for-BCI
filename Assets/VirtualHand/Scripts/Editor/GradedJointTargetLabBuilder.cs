@@ -131,6 +131,44 @@ namespace Neuralife.VirtualHand.Rehabilitation
             cam.transform.rotation = Quaternion.Euler(0f, 180f, 0f);
             cam.clearFlags = CameraClearFlags.SolidColor;
             cam.backgroundColor = new Color(0.05f, 0.06f, 0.08f);
+
+            // r7 (review R6): the hands must be DISTINGUISHABLE — a
+            // front key light through the camera plus a cool rim light
+            // so the silhouettes get shape, and a tinted ground panel
+            // under each hand (blue = left, orange = right)
+            var frontGo = new GameObject("FrontLight");
+            frontGo.transform.SetParent(camGo.transform, false);
+            var front = frontGo.AddComponent<Light>();
+            front.type = LightType.Directional;
+            front.intensity = 1.6f;
+            front.color = new Color(1f, 0.97f, 0.9f);
+            frontGo.transform.rotation = Quaternion.Euler(0f, 180f, 0f);
+
+            var rimGo = new GameObject("RimLight");
+            rimGo.transform.SetParent(camGo.transform, false);
+            var rim = rimGo.AddComponent<Light>();
+            rim.type = LightType.Directional;
+            rim.intensity = 1.1f;
+            rim.color = new Color(0.5f, 0.75f, 1f);
+            rimGo.transform.rotation = Quaternion.Euler(20f, 140f, 0f);
+
+            MakeHandPanel("LeftHandPanel", new Vector3(-0.35f, -0.13f, 0f),
+                new Color(0.25f, 0.4f, 0.65f));
+            MakeHandPanel("RightHandPanel", new Vector3(0.35f, -0.13f, 0f),
+                new Color(0.65f, 0.4f, 0.25f));
+        }
+
+        static void MakeHandPanel(string name, Vector3 pos, Color color)
+        {
+            var go = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            go.name = name;
+            go.transform.position = pos;
+            go.transform.rotation = Quaternion.Euler(0f, 180f, 0f);
+            go.transform.localScale = new Vector3(0.3f, 0.22f, 1f);
+            var renderer = go.GetComponent<Renderer>();
+            var material = new Material(Shader.Find("Unlit/Color"));
+            material.color = color;
+            renderer.sharedMaterial = material;
         }
 
         static (Dropdown sideDropdown, Dropdown fingerDropdown,

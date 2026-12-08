@@ -1,0 +1,93 @@
+{
+  "task": "GLM-H17-140",
+  "round": "r7",
+  "generatedAt": "2026-12-08",
+  "source": "NUnit XML results-r7.xml (Unity 2022.3.62f3c1 PlayMode, -testFilter Neuralife.VirtualHand.Rehabilitation.GradedJointTargetLabTests)",
+  "summary": {
+    "total": 14,
+    "passed": 14,
+    "failed": 0,
+    "inconclusive": 0,
+    "skipped": 0
+  },
+  "tests": [
+    {
+      "name": "AcceptedNotRouted_Frame_CannotScore_ThenRoutedRecovers",
+      "result": "Passed",
+      "duration": "0.245198"
+    },
+    {
+      "name": "Dropout_RestartsDwell",
+      "result": "Passed",
+      "duration": "0.331723"
+    },
+    {
+      "name": "ExportTrace_MachineReadable_WithProvenance",
+      "result": "Passed",
+      "duration": "0.138929"
+    },
+    {
+      "name": "FreshFrameRecovery_AfterDuplicateRefusal",
+      "result": "Passed",
+      "duration": "0.171843"
+    },
+    {
+      "name": "InvalidConfigurations_TypedRefusals",
+      "result": "Passed",
+      "duration": "0.011312"
+    },
+    {
+      "name": "KnownAnswer_Errors_AndDwell",
+      "result": "Passed",
+      "duration": "0.393479"
+    },
+    {
+      "name": "OneFrame_ManyObservations_DoesNotScore",
+      "result": "Passed",
+      "duration": "0.255738"
+    },
+    {
+      "name": "OperatorPanel_UnseenGoal_EndToEndOnSavedScene",
+      "result": "Passed",
+      "duration": "0.686151"
+    },
+    {
+      "name": "Reset_ClearsConfiguration",
+      "result": "Passed",
+      "duration": "0.012960"
+    },
+    {
+      "name": "SavedScene_Exists_WithExpectedWiring",
+      "result": "Passed",
+      "duration": "0.012292"
+    },
+    {
+      "name": "SpoofedClockAndSource_CannotScore",
+      "result": "Passed",
+      "duration": "0.010290"
+    },
+    {
+      "name": "VisualCapture_BilateralScene_Legible",
+      "result": "Passed",
+      "duration": "0.207177"
+    },
+    {
+      "name": "WrongDistribution_CannotPass",
+      "result": "Passed",
+      "duration": "0.269749"
+    },
+    {
+      "name": "WrongSide_MotionCannotScore",
+      "result": "Passed",
+      "duration": "0.266538"
+    }
+  ],
+  "review_R6_items_addressed": [
+    "persistent buttons PRESERVED (UnityEventTools.AddPersistentListener), routed gate UNCHANGED",
+    "separate CONFIGURED capture BEFORE reset: scene-configured.png shows the three-joint target/actual/errors, dwell, achieved, source and refusal in the live readout (asserted achieved= present in the readout text)",
+    "reset capture kept SEPARATELY: scene-reset.png shows the not-configured state (asserted), so it can never overwrite the configured trace view",
+    "task-owned camera/lighting improved: front key light (1.6, warm) through the camera + cool rim light (1.1) give the hand silhouettes shape; tinted ground panels under each hand (blue=left, orange=right) make the two hands distinguishable at a glance",
+    "visual state asserted in the saved scene: UI pixel assertions (APPLY-green/RESET-red) plus multi-capture coverage remain in the test suite",
+    "unseen target {12,30,7} through the REAL button path unchanged; no shared Host/Router/Driver edits"
+  ]
+}

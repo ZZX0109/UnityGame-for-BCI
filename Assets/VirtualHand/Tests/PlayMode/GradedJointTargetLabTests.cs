@@ -674,7 +674,7 @@ namespace Neuralife.VirtualHand.Rehabilitation
             Assert.IsNotNull(panel.resetButton, "reset control present");
             Assert.IsNotNull(panel.liveText, "live readout present");
 
-            yield return CaptureScene();
+            yield return CaptureScene("scene.png");
         }
 
         [UnityTest]
@@ -763,12 +763,22 @@ namespace Neuralife.VirtualHand.Rehabilitation
             StringAssert.Contains("dwell=", readout,
                 "the live readout shows the dwell");
 
-            // reset through the operator path clears the configuration
+            // r6 (review R6): capture the CONFIGURED state BEFORE the
+            // reset — target/actual/error per joint, dwell, source and
+            // refusal must be visible in the Game view
+            yield return CaptureScene("scene-configured.png");
+            var configuredReadout = panel.BuildReadout();
+            StringAssert.Contains("achieved=", configuredReadout,
+                "the configured capture carries the score state");
+
+            // reset through the operator path clears the configuration;
+            // that state is captured SEPARATELY so it cannot overwrite
+            // the configured trace view
             panel.ResetOperator();
             Assert.IsFalse(lab.Configured, "operator reset clears");
-
-            // evidence capture with the VISIBLE readings
-            yield return CaptureScene();
+            yield return CaptureScene("scene-reset.png");
+            StringAssert.Contains("not configured", panel.BuildReadout(),
+                "the reset capture shows the cleared state");
         }
 
         /// <summary>r5 (review R4): the saved scene ships the router
@@ -808,7 +818,7 @@ namespace Neuralife.VirtualHand.Rehabilitation
             }
         }
 
-        IEnumerator CaptureScene()
+        IEnumerator CaptureScene(string evidenceFile)
         {
             // r5 (review R4): capture through the SAVED scene's own
             // framing camera — the operator UI (ScreenSpaceCamera) and
@@ -865,7 +875,7 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 "evidence/GLM-H17-140");
             System.IO.Directory.CreateDirectory(dir);
             System.IO.File.WriteAllBytes(System.IO.Path.Combine(dir,
-                "scene.png"), tex.EncodeToPNG());
+                evidenceFile), tex.EncodeToPNG());
             UnityEngine.Object.DestroyImmediate(tex);
             UnityEngine.Object.DestroyImmediate(rt);
         }
