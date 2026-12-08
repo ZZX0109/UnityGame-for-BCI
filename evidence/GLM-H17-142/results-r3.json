@@ -1,0 +1,44 @@
+{
+  "task": "GLM-H17-142",
+  "round": "r3",
+  "generatedUtc": "2026-12-08T15:59:48.797003+00:00",
+  "platform": "PlayMode",
+  "unity": "2022.3.62f3c1",
+  "filter": "Neuralife.VirtualHand.Rehabilitation.BilateralAsymmetricPoseLabTests",
+  "total": 6,
+  "passed": 6,
+  "failed": 0,
+  "cases": [
+    {
+      "name": "Neuralife.VirtualHand.Rehabilitation.BilateralAsymmetricPoseLabTests.InvalidPlans_TypedRefusals",
+      "result": "Passed",
+      "durationS": 0.0105
+    },
+    {
+      "name": "Neuralife.VirtualHand.Rehabilitation.BilateralAsymmetricPoseLabTests.SavedScene_SingleFingerPick_CannotStart",
+      "result": "Passed",
+      "durationS": 0.285415
+    },
+    {
+      "name": "Neuralife.VirtualHand.Rehabilitation.BilateralAsymmetricPoseLabTests.SavedScene_TracesIndependentBilateralPose",
+      "result": "Passed",
+      "durationS": 0.754017
+    },
+    {
+      "name": "Neuralife.VirtualHand.Rehabilitation.BilateralAsymmetricPoseLabTests.SavedSceneKeyboard_UnseenTargets_BothSides",
+      "result": "Passed",
+      "durationS": 19.154777
+    },
+    {
+      "name": "Neuralife.VirtualHand.Rehabilitation.BilateralAsymmetricPoseLabTests.SwappedSideTargets_CannotScore",
+      "result": "Passed",
+      "durationS": 20.271889
+    },
+    {
+      "name": "Neuralife.VirtualHand.Rehabilitation.BilateralAsymmetricPoseLabTests.WrongSideFrame_CannotScore",
+      "result": "Passed",
+      "durationS": 1.136383
+    }
+  ],
+  "notes": "R2 rework closure: runtime keyboard operator on the saved scene (L/R pick statefully, 1-4/Q-W-E cycle per-joint MCP/PIP/DIP commands of the last picked finger, Space arms via a routed full-curl calibration coroutine that FREEZES per-joint degree targets from the measured arc times the operator fraction, production Update loop admits+observes on a 0.1s cadence); positive test feeds keys only and NEVER calls ConfigureIndependentTargets/ApplyIntents/AdmitBoth/ObserveActualBones; unseen choices LEFT thumb+index vs RIGHT thumb+index+middle; single-finger arm refusal negative. R1/R2 frozen-angle non-circularity (r2) preserved."
+}

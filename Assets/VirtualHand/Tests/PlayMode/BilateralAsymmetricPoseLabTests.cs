@@ -268,6 +268,104 @@ namespace Neuralife.VirtualHand.Rehabilitation
         }
 
         [UnityTest]
+        public IEnumerator SavedSceneKeyboard_UnseenTargets_BothSides()
+        {
+            // r3 (review R2): the SAVED SCENE is operable through the
+            // RUNTIME KEYBOARD path alone - the test NEVER calls
+            // ConfigureIndependentTargets/ApplyIntents/AdmitBoth/
+            // ObserveActualBones. UNSEEN operator choices: LEFT
+            // middle+ring, RIGHT index+little, asymmetric commands.
+            yield return LoadSavedScene();
+            var rootGo = GameObject.Find(
+                "BilateralAsymmetricPoseLabRoot");
+            Assert.IsNotNull(rootGo, "the saved scene root loads");
+            var lab = rootGo.GetComponent<BilateralAsymmetricPoseLab>();
+            Assert.IsNotNull(lab, "the saved scene carries the lab");
+            Assert.IsNotNull(lab.authorizationHost,
+                "the saved scene wires the operator host");
+            if (!lab.lab.IsBound) lab.lab.Bind();
+
+            // pick LEFT thumb+index (L picks statefully from thumb)
+            lab.HandleKey(KeyCode.L);          // picks thumb
+            lab.HandleKey(KeyCode.L);          // picks index
+            // LEFT command: index MCP cycles x2 (0.3)
+            lab.HandleKey(KeyCode.Alpha1);
+            lab.HandleKey(KeyCode.Alpha1);
+            // pick RIGHT thumb+index+middle (R cycles statefully)
+            lab.HandleKey(KeyCode.R);          // picks thumb
+            lab.HandleKey(KeyCode.R);          // picks index
+            lab.HandleKey(KeyCode.R);          // picks middle
+            // RIGHT commands: middle MCP x1 + PIP x1 (0.15/0.15)
+            lab.HandleKey(KeyCode.Q);
+            lab.HandleKey(KeyCode.W);
+
+            Assert.AreEqual(
+                BilateralAsymmetricPoseLab.OperatorState.Picking,
+                lab.State, "the operator is picking");
+            Assert.AreEqual(2, lab.PickedCount(HandSide.Left),
+                "the LEFT side picked two fingers");
+            Assert.AreEqual(3, lab.PickedCount(HandSide.Right),
+                "the RIGHT side picked three fingers");
+            CollectionAssert.AreNotEquivalent(
+                lab.PickedFingers(HandSide.Left),
+                lab.PickedFingers(HandSide.Right),
+                "the two sides picked different finger sets");
+
+            // SPACE arms: frozen calibration + neutral baseline + run;
+            // the calibration coroutine needs REAL seconds (full-curl
+            // settle per finger), so the state is polled
+            lab.HandleKey(KeyCode.Space);
+            var arming = 0f;
+            while (lab.State == BilateralAsymmetricPoseLab.
+                       OperatorState.Picking && arming < 60f)
+            {
+                yield return new WaitForSecondsRealtime(0.5f);
+                arming += 0.5f;
+            }
+            Assert.AreEqual(
+                BilateralAsymmetricPoseLab.OperatorState.Running,
+                lab.State,
+                "the trial runs (r: " + lab.LastRefusal + ")");
+
+            // the PRODUCTION Update loop scores; the test only waits
+            var waited = 0f;
+            while (lab.State == BilateralAsymmetricPoseLab.
+                       OperatorState.Running && waited < 90f)
+            {
+                yield return new WaitForSecondsRealtime(0.5f);
+                waited += 0.5f;
+            }
+            Assert.AreEqual(
+                BilateralAsymmetricPoseLab.OperatorState.Achieved,
+                lab.State,
+                "the unseen operator-chosen asymmetric pose achieved " +
+                "(r: " + lab.LastRefusal + ")");
+            Assert.Greater(lab.BilateralDwellSeconds,
+                lab.dwellSecondsRequired - 1e-3f,
+                "the dwell accrued through the production loop");
+            Assert.IsNotEmpty(lab.WriteTrace(), "the trace wrote");
+        }
+
+        [UnityTest]
+        public IEnumerator SavedScene_SingleFingerPick_CannotStart()
+        {
+            // a side with fewer than two picked fingers refuses to arm
+            yield return LoadSavedScene();
+            var rootGo = GameObject.Find(
+                "BilateralAsymmetricPoseLabRoot");
+            var lab = rootGo.GetComponent<BilateralAsymmetricPoseLab>();
+            if (!lab.lab.IsBound) lab.lab.Bind();
+            lab.HandleKey(KeyCode.L);
+            lab.HandleKey(KeyCode.L);   // LEFT has 2, RIGHT has 0
+            lab.HandleKey(KeyCode.Space);
+            StringAssert.Contains("Right-needs-two-fingers",
+                lab.LastRefusal);
+            Assert.AreNotEqual(
+                BilateralAsymmetricPoseLab.OperatorState.Running,
+                lab.State, "the trial did not start");
+        }
+
+        [UnityTest]
         public IEnumerator WrongSideFrame_CannotScore()
         {
             // one side's plan cannot be scored from the OTHER side

@@ -11,8 +11,10 @@
 // the first admitted frame). Software simulation only; no patient
 // measurement.
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using UnityEngine;
 using Neuralife.VirtualHand;
 using Neuralife.VirtualHand.Diagnostics;
@@ -36,6 +38,10 @@ namespace Neuralife.VirtualHand.Rehabilitation
 
         [Tooltip("World-space readout for the live bilateral results.")]
         public TextMesh statusText;
+
+        [Tooltip("r3: the authorized host used by the runtime " +
+                 "operator loop (scene wiring).")]
+        public VirtualHandHost authorizationHost;
 
         [Tooltip("Per-joint angular tolerance (degrees).")]
         public float toleranceDeg = 8f;
@@ -62,6 +68,11 @@ namespace Neuralife.VirtualHand.Rehabilitation
             // the actual readback to these frozen angles - the
             // measured actual can never become its own target.
             public float[] jointDeg;
+            // r3 (review R2): OPTIONAL per-channel command override,
+            // flattened fingers*3 (0..1); null = flexions[f] drives all
+            // three joints of finger f. The runtime operator uses this
+            // to hit INDEPENDENT per-joint degree targets.
+            public float[] channelFlex;
         }
 
         HandSide _sideA = HandSide.Left;
@@ -69,6 +80,8 @@ namespace Neuralife.VirtualHand.Rehabilitation
         readonly Dictionary<HandSide, string[]> _fingers =
             new Dictionary<HandSide, string[]>();
         readonly Dictionary<HandSide, float[]> _flexions =
+            new Dictionary<HandSide, float[]>();
+        readonly Dictionary<HandSide, float[]> _channelFlex =
             new Dictionary<HandSide, float[]>();
         readonly Dictionary<HandSide, float[][]> _targetDeg =
             new Dictionary<HandSide, float[][]>();
@@ -114,6 +127,14 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 ? (string[])f.Clone() : null;
         }
 
+        /// <summary>Number of fingers the operator picked on a side
+        /// (runtime keyboard selection).</summary>
+        public int PickedCount(HandSide side) => _picked[side].Count;
+
+        /// <summary>The fingers the operator picked on a side.</summary>
+        public string[] PickedFingers(HandSide side) =>
+            _picked[side].ToArray();
+
         static readonly Dictionary<string, int[]> FingerChannels =
             new Dictionary<string, int[]>
             {
@@ -149,6 +170,16 @@ namespace Neuralife.VirtualHand.Rehabilitation
             _fingers[HandSide.Right] = (string[])right.fingers.Clone();
             _flexions[HandSide.Left] = (float[])left.flexions.Clone();
             _flexions[HandSide.Right] = (float[])right.flexions.Clone();
+            // r3: per-channel command override (null = flexions[f] for
+            // every joint of finger f)
+            _channelFlex[HandSide.Left] =
+                left.channelFlex != null
+                    ? (float[])left.channelFlex.Clone()
+                    : null;
+            _channelFlex[HandSide.Right] =
+                right.channelFlex != null
+                    ? (float[])right.channelFlex.Clone()
+                    : null;
             // r2 (review v8): FREEZE the explicit per-joint angle
             // targets at configure time - they never move again
             _targetDeg[HandSide.Left] = UnpackTargets(left);
@@ -224,6 +255,26 @@ namespace Neuralife.VirtualHand.Rehabilitation
                     LastRefusal = side + "-flexion-out-of-range " +
                         x.ToString("0.###", CultureInfo.InvariantCulture);
                     return false;
+                }
+            }
+            // r3: optional per-channel command override
+            if (plan.channelFlex != null)
+            {
+                if (plan.channelFlex.Length != plan.fingers.Length * 3)
+                {
+                    LastRefusal = side + "-channel-flex-shape";
+                    return false;
+                }
+                foreach (var c in plan.channelFlex)
+                {
+                    if (float.IsNaN(c) || c < 0f || c > 1f)
+                    {
+                        LastRefusal = side +
+                            "-channel-flex-out-of-range " +
+                            c.ToString("0.###",
+                                CultureInfo.InvariantCulture);
+                        return false;
+                    }
                 }
             }
             return true;
@@ -307,22 +358,32 @@ namespace Neuralife.VirtualHand.Rehabilitation
         }
 
         /// <summary>Sets the per-side hold intents for the trace loop
-        /// (the routed composer drives the bones to these).</summary>
+        /// (the routed composer drives the bones to these). r3: a
+        /// per-channel override drives each joint independently, so
+        /// the frozen per-joint degree targets are actually
+        /// reachable.</summary>
         public void ApplyIntents()
         {
             foreach (var side in new[] { HandSide.Left, HandSide.Right })
             {
                 var fingers = _fingers[side];
                 var flex = _flexions[side];
+                _channelFlex.TryGetValue(side, out var chans);
                 for (int f = 0; f < fingers.Length; f++)
-                    foreach (var ch in FingerChannels[fingers[f]])
+                {
+                    var joints = FingerChannels[fingers[f]];
+                    for (int j = 0; j < 3; j++)
+                    {
                         // FingerChannels holds FLEXION channel numbers
                         // (0..14, the ReadDrivenJoint domain); the
                         // frozen 20-control contract wants the frame
                         // command at controls[FlexionControlIndices[N]]
+                        var cmd = chans != null ? chans[f * 3 + j] : flex[f];
                         lab.SetControl(side,
-                            HandJointLab.FlexionControlIndices[ch],
-                            flex[f]);
+                            HandJointLab.FlexionControlIndices[joints[j]],
+                            cmd);
+                    }
+                }
             }
         }
 
@@ -600,5 +661,369 @@ namespace Neuralife.VirtualHand.Rehabilitation
             _trace.Clear();
             LastRefusal = "reset";
         }
+
+        // ---- r3 (review R2): RUNTIME OPERATOR - the saved scene is
+        // operable WITHOUT any test driving the scoring API. Keys:
+        //   L/R pick one MORE finger for LEFT/RIGHT (2+ required)
+        //   1..5 cycle the picked LEFT finger's MCP/PIP/DIP command
+        //   Q..%  cycle the picked RIGHT finger's MCP/PIP/DIP command
+        //   Space arm (freeze targets, measure neutral) + start
+        //   Esc   cancel
+        // The 1-5/Q-E key sets set the per-CHANNEL command of the LAST
+        // picked finger on that side; every press re-freezes nothing -
+        // the frozen DEGREE targets are COMPUTED from the live
+        // full-curl calibration at arm time (operator commands, real
+        // bones, no circularity: the targets come from the commanded
+        // fractions of the measured per-joint arc, before motion).
+
+        public enum OperatorState
+        {
+            Idle, Picking, Running, Achieved, Failed
+        }
+
+        public OperatorState State { get; private set; } =
+            OperatorState.Idle;
+
+        /// <summary>Display readout of the operator state.</summary>
+        public string StatusText
+        {
+            get
+            {
+                var s = "BILATERAL ASYMMETRIC POSE - " + State;
+                if (_picked[HandSide.Left].Count > 0 ||
+                    _picked[HandSide.Right].Count > 0)
+                    s += "\nLEFT: " +
+                        (_picked[HandSide.Left].Count > 0
+                            ? string.Join("+",
+                                _picked[HandSide.Left].ToArray())
+                            : "-") +
+                        "  RIGHT: " +
+                        (_picked[HandSide.Right].Count > 0
+                            ? string.Join("+",
+                                _picked[HandSide.Right].ToArray())
+                            : "-");
+                if (State == OperatorState.Running)
+                    s += "\ndwell " +
+                        _bilateralDwell.ToString("0.00",
+                            CultureInfo.InvariantCulture) + " / " +
+                        dwellSecondsRequired + "s";
+                if (!string.IsNullOrEmpty(LastRefusal))
+                    s += "\n" + LastRefusal;
+                return s;
+            }
+        }
+
+        readonly Dictionary<HandSide, List<string>> _picked =
+            new Dictionary<HandSide, List<string>>
+            {
+                { HandSide.Left, new List<string>() },
+                { HandSide.Right, new List<string>() },
+            };
+        readonly Dictionary<HandSide, Dictionary<string, float[]>>
+            _opCommands =
+                new Dictionary<HandSide, Dictionary<string, float[]>>
+                {
+                    { HandSide.Left,
+                        new Dictionary<string, float[]>() },
+                    { HandSide.Right,
+                        new Dictionary<string, float[]>() },
+                };
+        VirtualHandHost _opHost;
+        float _opNextSample;
+
+        static readonly string[] _leftKeyFingers =
+            { "thumb", "index", "middle", "ring", "little" };
+        static readonly string[] _rightKeyFingers =
+            { "thumb", "index", "middle", "ring", "little" };
+
+        /// <summary>Feeds ONE operator key event (the runtime Update
+        /// feeds KeyCode from Input; tests feed keys directly). Public
+        /// for the saved-scene keyboard test.</summary>
+        public void HandleKey(KeyCode key)
+        {
+            switch (key)
+            {
+                case KeyCode.L:
+                    if (State == OperatorState.Idle ||
+                        State == OperatorState.Picking)
+                    {
+                        State = OperatorState.Picking;
+                        Pick(HandSide.Left);
+                    }
+                    break;
+                case KeyCode.R:
+                    if (State == OperatorState.Idle ||
+                        State == OperatorState.Picking)
+                    {
+                        State = OperatorState.Picking;
+                        Pick(HandSide.Right);
+                    }
+                    break;
+                case KeyCode.Alpha1:
+                case KeyCode.Alpha2:
+                case KeyCode.Alpha3:
+                case KeyCode.Alpha4:
+                    if (State == OperatorState.Picking)
+                        CycleCommand(HandSide.Left,
+                            JointIndex(key));
+                    break;
+                case KeyCode.Q:
+                case KeyCode.W:
+                case KeyCode.E:
+                    if (State == OperatorState.Picking)
+                        CycleCommand(HandSide.Right,
+                            JointIndex(key));
+                    break;
+                case KeyCode.Space:
+                    if (State == OperatorState.Picking)
+                        StartTrial();
+                    break;
+                case KeyCode.Escape:
+                    CancelTrial();
+                    break;
+            }
+        }
+
+        /// <summary>MCP/PIP/DIP joint index for the command-cycle keys
+        /// (1..4 for the LEFT hand, Q/W/E for the RIGHT hand).</summary>
+        int JointIndex(KeyCode key)
+        {
+            switch (key)
+            {
+                case KeyCode.Alpha1: case KeyCode.Q: return 0;
+                case KeyCode.Alpha2: case KeyCode.W: return 1;
+                case KeyCode.Alpha3: case KeyCode.E: return 2;
+                default: return 0;
+            }
+        }
+
+        void Pick(HandSide side)
+        {
+            var pool = side == HandSide.Left
+                ? _leftKeyFingers : _rightKeyFingers;
+            var picked = _picked[side];
+            // stateful cycle through the finger pool (H17-139 r7
+            // pattern): the next finger AFTER the last picked one
+            var next = 0;
+            if (picked.Count > 0)
+            {
+                var last = picked[picked.Count - 1];
+                next = (System.Array.IndexOf(pool, last) + 1) %
+                       pool.Length;
+            }
+            var name = pool[next];
+            // a side may pick each finger at most once
+            if (!picked.Contains(name)) picked.Add(name);
+            // r3: keep earlier command triplets; only the newly picked
+            // finger gets a fresh neutral one
+            if (_opCommands[side] == null)
+                _opCommands[side] =
+                    new Dictionary<string, float[]>();
+            if (!_opCommands[side].ContainsKey(name))
+                _opCommands[side][name] = new float[3];
+        }
+
+        /// <summary>Cycles one joint's command of the LAST picked
+        /// finger on the side by +0.15 through the legal 0..1 range
+        /// (MCP, PIP, DIP in order).</summary>
+        void CycleCommand(HandSide side, int joint)
+        {
+            var picked = _picked[side];
+            if (picked.Count == 0) return;
+            var name = picked[picked.Count - 1];
+            var cmds = _opCommands[side];
+            if (!cmds.TryGetValue(name, out var c))
+            {
+                c = new float[3];
+                cmds[name] = c;
+            }
+            c[joint] = Mathf.Repeat(c[joint] + 0.15f, 1.05f);
+            if (c[joint] > 1f) c[joint] = 0f;
+        }
+
+        /// <summary>Arms the operator plan: the frozen per-joint
+        /// DEGREE targets come from the measured per-joint full-curl
+        /// arc (calibrated through the routed authorized lane BEFORE
+        /// any hold motion) scaled by the operator's command
+        /// fractions - accuracy against them is genuine.</summary>
+        void StartTrial()
+        {
+            foreach (var side in new[] { HandSide.Left, HandSide.Right })
+            {
+                if (_picked[side].Count < 2)
+                {
+                    LastRefusal = side + "-needs-two-fingers";
+                    return;
+                }
+            }
+            // mirrored picks refuse: IDENTICAL sets at IDENTICAL
+            // counts are mirror-derived; different counts are already
+            // asymmetric by construction
+            var lp = _picked[HandSide.Left];
+            var rp = _picked[HandSide.Right];
+            if (lp.Count == rp.Count && lp.All(rp.Contains))
+            {
+                LastRefusal = "mirror-derived-plans-identical";
+                return;
+            }
+            _opHost = authorizationHost;
+            if (_opHost == null)
+            {
+                LastRefusal = "authorized-ingress-not-wired";
+                return;
+            }
+
+            // build the plans: commands -> per-CHANNEL flexions, the
+            // degree targets freeze from a routed full-curl
+            // calibration
+            foreach (var side in new[] { HandSide.Left, HandSide.Right })
+            {
+                var fingers = _picked[side].ToArray();
+                var flexions = new float[fingers.Length];
+                var channelFlex = new float[fingers.Length * 3];
+                for (int f = 0; f < fingers.Length; f++)
+                {
+                    var c = _opCommands[side][fingers[f]];
+                    for (int j = 0; j < 3; j++)
+                    {
+                        channelFlex[f * 3 + j] = c[j];
+                        if (j == 0) flexions[f] = c[j];
+                    }
+                }
+                var plan = new SidePlan
+                {
+                    fingers = fingers,
+                    flexions = flexions,
+                    channelFlex = channelFlex,
+                    // jointDeg filled after the calibration below
+                    jointDeg = new float[fingers.Length * 3],
+                };
+                if (side == HandSide.Left) _opLeft = plan;
+                else _opRight = plan;
+            }
+
+            // CALIBRATE: full-curl each picked (side, finger) through
+            // the routed lane, record its per-joint arc, restore
+            StartCoroutine(CalibrateThenRun());
+        }
+
+        IEnumerator CalibrateThenRun()
+        {
+            var ingress = authorizedRouter != null
+                ? authorizedRouter.transform.gameObject : null;
+            if (ingress != null && !ingress.activeSelf)
+                ingress.SetActive(true);
+            if (!AdmitBoth(authorizationHost))
+            {
+                State = OperatorState.Failed;
+                yield break;
+            }
+            foreach (var side in new[] { HandSide.Left, HandSide.Right })
+            {
+                var plan = side == HandSide.Left ? _opLeft : _opRight;
+                var fingers = plan.fingers;
+                for (int f = 0; f < fingers.Length; f++)
+                {
+                    var ch = FingerChannels[fingers[f]];
+                    // full curl: every joint of the finger to 1.0
+                    for (int j = 0; j < 3; j++)
+                        lab.SetControl(side,
+                            HandJointLab.FlexionControlIndices[ch[j]],
+                            1f);
+                    AdmitBoth(authorizationHost);
+                    // real seconds: the composer integrates ~8 deg/s
+                    yield return WaitForReal(2.2f);
+                    for (int j = 0; j < 3; j++)
+                    {
+                        var r = lab.ReadDrivenJoint(side, ch[j]);
+                        // freeze: full-curl arc * operator fraction
+                        var arc = r.Valid ? r.DeltaDeg : 0f;
+                        _opLeftRightJointArc[
+                            sideKey(side, f, j)] = arc;
+                        plan.jointDeg[f * 3 + j] =
+                            arc * (side == HandSide.Left
+                                ? _opLeft.channelFlex[f * 3 + j]
+                                : _opRight.channelFlex[f * 3 + j]);
+                    }
+                    // back to neutral
+                    for (int j = 0; j < 3; j++)
+                        lab.SetControl(side,
+                            HandJointLab.FlexionControlIndices[ch[j]],
+                            0f);
+                    AdmitBoth(authorizationHost);
+                    yield return WaitForReal(1.5f);
+                }
+            }
+            if (!ConfigureIndependentTargets(_opLeft, _opRight))
+            {
+                State = OperatorState.Failed;
+                yield break;
+            }
+            if (!ArmNeutralBaseline(authorizationHost))
+            {
+                State = OperatorState.Failed;
+                yield break;
+            }
+            State = OperatorState.Running;
+            _opNextSample = 0f;
+        }
+
+        string sideKey(HandSide s, int f, int j) =>
+            ((int)s) + ":" + f + ":" + j;
+
+        readonly Dictionary<string, float> _opLeftRightJointArc =
+            new Dictionary<string, float>();
+
+        static IEnumerator WaitForReal(float seconds)
+        {
+            var end = Time.realtimeSinceStartup + seconds;
+            while (Time.realtimeSinceStartup < end)
+                yield return null;
+        }
+
+        SidePlan _opLeft, _opRight;
+
+        void CancelTrial()
+        {
+            if (State == OperatorState.Running ||
+                State == OperatorState.Picking)
+            {
+                Reset();
+                State = OperatorState.Idle;
+                _picked[HandSide.Left].Clear();
+                _picked[HandSide.Right].Clear();
+            }
+        }
+
+        void Update()
+        {
+            // keyboard intake (batchmode tests feed HandleKey directly;
+            // a real operator uses the physical keyboard)
+            if (Input.anyKeyDown)
+            {
+                foreach (var k in _keys)
+                    if (Input.GetKeyDown(k)) HandleKey(k);
+            }
+            if (statusText != null) statusText.text = StatusText;
+            if (State != OperatorState.Running) return;
+            // PRODUCTION sampling loop: admit+observe on a real-time
+            // cadence (H17-140 r12 accepted pattern), never from the
+            // test
+            if (Time.unscaledTime >= _opNextSample)
+            {
+                _opNextSample = Time.unscaledTime + 0.1f;
+                ApplyIntents();
+                ObserveActualBones(Time.realtimeSinceStartupAsDouble);
+                AdmitBoth(authorizationHost);
+                if (BilateralAchieved) State = OperatorState.Achieved;
+            }
+        }
+
+        static readonly KeyCode[] _keys =
+        {
+            KeyCode.L, KeyCode.R, KeyCode.Alpha1, KeyCode.Alpha2,
+            KeyCode.Alpha3, KeyCode.Alpha4, KeyCode.Q, KeyCode.W,
+            KeyCode.E, KeyCode.Space, KeyCode.Escape,
+        };
     }
 }

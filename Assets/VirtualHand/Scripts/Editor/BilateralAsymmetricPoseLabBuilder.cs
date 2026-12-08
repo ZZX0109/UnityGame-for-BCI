@@ -67,6 +67,8 @@ namespace Neuralife.VirtualHand.Rehabilitation
             pathLab.authorizedRouter = router;
             pathLab.host = host;
             pathLab.pair = pair;
+            // r3: the runtime operator loop drives the authorized host
+            pathLab.authorizationHost = host;
 
             lab.Bind();
 
@@ -101,6 +103,7 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 status.font.material;
             status.text = "BILATERAL ASYMMETRIC POSE - awaiting plan";
             pathLab.statusText = status;
+            pathLab.statusText.text = pathLab.StatusText;
 
             var labelGo = new GameObject("ProvenanceLabel");
             labelGo.transform.SetParent(root.transform, false);
