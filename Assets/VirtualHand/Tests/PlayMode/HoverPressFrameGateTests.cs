@@ -13,6 +13,7 @@ using Neuralife.VirtualHand;
 using Neuralife.VirtualHand.Diagnostics;
 using Neuralife.VirtualHand.Experiments;
 using Neuralife.VirtualHand.Experiments.DexterousInputLab;
+using Neuralife.VirtualHand.Experiments.SpatialKeyboardCalibration;
 
 namespace Neuralife.VirtualHand.Tests
 {
@@ -24,6 +25,10 @@ namespace Neuralife.VirtualHand.Tests
         HoverPressFrameGate _gate;
         FingertipFrameIngress _ingress;
         Transform _board;
+        HoverPressRuntimeFeed _feed;
+        SpatialKeyboardCalibrationLab _lab;
+        Transform _probeLeft;
+        Transform _probeRight;
 
         IEnumerator LoadScene()
         {
@@ -39,6 +44,31 @@ namespace Neuralife.VirtualHand.Tests
             Assert.IsNotNull(_ingress, "the accepted ingress exists");
             _board = _gate.board;
             Assert.IsNotNull(_board, "the calibrated board exists");
+            // r4 (review v12): the saved scene wires the ACCEPTED H13-101
+            // calibration lab, the bilateral runtime feed and BOTH hand
+            // probes — the operator-usable composition.
+            _lab = root.GetComponent<SpatialKeyboardCalibrationLab>();
+            Assert.IsNotNull(_lab,
+                "the accepted H13-101 calibration lab is wired");
+            Assert.AreEqual(_board, _lab.calibratedBoard,
+                "the lab owns the calibrated board transform");
+            _feed = root.GetComponent<HoverPressRuntimeFeed>();
+            Assert.IsNotNull(_feed,
+                "the bilateral runtime feed exists in the saved scene");
+            _probeLeft = _feed.probeLeft;
+            _probeRight = _feed.probeRight;
+            Assert.IsNotNull(_probeLeft, "the left probe anchor exists");
+            Assert.IsNotNull(_probeRight, "the right probe anchor exists");
+            Assert.IsNotNull(_probeRight.GetChild(0).GetComponent<
+                MeshRenderer>(),
+                "the probe tips are VISIBLE (rendered spheres)");
+            // the synthetic gate tests below drive SubmitPreflightFrame
+            // directly with their own stamps; the auto-running live feed
+            // is only enabled in the bilateral integration test. The
+            // feed DID run its two load-frame Updates before this line,
+            // so the diagnostic slate is cleaned for each test.
+            _feed.enabled = false;
+            _gate.ResetDiagnostics();
         }
 
         static Pose TipPose(Vector3 world) => new Pose(world, Quaternion.identity);
@@ -170,6 +200,184 @@ namespace Neuralife.VirtualHand.Tests
             }
             Assert.Greater(_gate.ForwardedFrames, 0,
                 "trajectory-legal frames were forwarded");
+            yield return null;
+        }
+
+        /// <summary>r4 (review v12): a full legal approach on the CURRENT
+        /// board transform, landing on the canonical key centre the
+        /// H13-101 lab itself publishes — the same geometry under every
+        /// calibration variant (tilt/scale).</summary>
+        IEnumerator ApproachCommitRelease(char key, SeatedHandSide side,
+            double stampBase, string expectedText)
+        {
+            var bridge = _gate.GetComponent<DexterousInputLabBridge>();
+            var canonical = SpatialKeyboardCalibrationLab
+                .CanonicalKeyCentre(key);
+            var tip = new FingertipIdentity(
+                side == SeatedHandSide.Left
+                    ? FingertipIdentity.HandSide.Left
+                    : FingertipIdentity.HandSide.Right,
+                FingertipIdentity.Kind.Index);
+            double t = stampBase;
+            // (0) the calibration-reset path consumes ONE frame (the
+            // masked cancel forward records no trajectory), so a
+            // sacrificial frame absorbs it before the real approach
+            _gate.SubmitPreflightFrame(Frame(side,
+                _board.TransformPoint(canonical + new Vector3(0, 0.02f, 0)),
+                t));
+            t += 0.03;
+            // (1) prior above-plane sample at the key centre
+            _gate.SubmitPreflightFrame(Frame(side,
+                _board.TransformPoint(canonical + new Vector3(0, 0.02f, 0)),
+                t));
+            // (2) descent in 1 mm steps through 4 mm, inside the window
+            float depth = 0f;
+            while (depth < 0.0045f)
+            {
+                depth = Mathf.Min(depth + 0.001f, 0.0045f);
+                t += 0.03;
+                _gate.SubmitPreflightFrame(Frame(side,
+                    _board.TransformPoint(
+                        canonical + new Vector3(0, -depth, 0)), t));
+            }
+            Assert.IsTrue(_ingress.IsHeld(tip),
+                "key " + key + " (" + side + "): held through the gate");
+            // (3) release above the exit threshold; the commit is exact
+            t += 0.1;
+            _gate.SubmitPreflightFrame(Frame(side,
+                _board.TransformPoint(canonical + new Vector3(0, 0.02f, 0)),
+                t));
+            Assert.IsFalse(_ingress.IsHeld(tip),
+                "key " + key + " (" + side + "): released");
+            Assert.AreEqual(expectedText, bridge.Text,
+                "key " + key + " (" + side + "): the H12-022 text is exact");
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator TiltedAndScaledBoards_CommitExactlyOnce()
+        {
+            // r4 (review v12): the three unseen cases must vary
+            // APPROACH, TILT and SCALE — not only the Q/W/E column. Each
+            // variant runs a legal approach through the ACCEPTED H13-101
+            // lab's own SetBoardPose/SetPersonalScale (the production
+            // calibration events), and the exact single commit is
+            // asserted per variant.
+            yield return LoadScene();
+            var bridge = _gate.GetComponent<DexterousInputLabBridge>();
+
+            // variant A — TILT 15 degrees about X (an unseen board tilt)
+            Assert.IsTrue(_lab.SetBoardPose(new Vector3(0f, 0f, 0.35f),
+                Quaternion.Euler(15f, 0f, 0f)), "tilt accepted");
+            _gate.NotifyCalibrationChanged(); // the feed forwards this
+            yield return ApproachCommitRelease('Q', SeatedHandSide.Right,
+                300.0, "q");
+
+            // variant B — TILT about Y + Z (unseen orientation)
+            Assert.IsTrue(_lab.SetBoardPose(new Vector3(0f, 0f, 0.35f),
+                Quaternion.Euler(0f, 12f, 8f)), "y/z tilt accepted");
+            _gate.NotifyCalibrationChanged();
+            yield return ApproachCommitRelease('P', SeatedHandSide.Right,
+                400.0, "qp");
+
+            // variant C — PERSONAL SCALE 1.5 (an unseen size; the lab's
+            // supported interval is 0.5..2.0)
+            Assert.IsTrue(_lab.SetBoardPose(new Vector3(0f, 0f, 0.35f),
+                Quaternion.identity), "flat pose accepted");
+            Assert.IsTrue(_lab.SetPersonalScale(1.5), "scale accepted");
+            _gate.NotifyCalibrationChanged();
+            yield return ApproachCommitRelease('W', SeatedHandSide.Left,
+                500.0, "qpw");
+
+            // the lab published every calibration event the feed watches
+            Assert.Greater(_lab.Profile.Revision, 0,
+                "the lab revision advanced through the variants");
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator BilateralLiveFeed_CommitsAndShowsOutcome()
+        {
+            // r4 (review v12): the SAVED SCENE integration — the
+            // bilateral runtime feed (the production caller of
+            // QueueRuntimeFrame) drives BOTH probe hands; a right-hand
+            // dive commits through the accepted bridge and the probe
+            // screen shows depth, direction, source and text live.
+            yield return LoadScene();
+            _feed.enabled = true; // the auto Update drain runs for real
+            var bridge = _gate.GetComponent<DexterousInputLabBridge>();
+            _lab.SetBoardPose(new Vector3(0f, 0f, 0.35f),
+                Quaternion.identity);
+            _lab.SetPersonalScale(1.0);
+            // the feed's Start published the initial revision; sync from
+            // a clean slate, then a change must reach the gate
+            _feed.SynthesizeAndQueue();
+            yield return null; // the gate's own Update drains the queue
+            _gate.ResetTrajectory();
+            long revBefore = _gate.CalibrationRevision;
+            _lab.SetPersonalScale(1.2);
+            _feed.SynthesizeAndQueue(); // must forward the revision event
+            Assert.AreEqual(revBefore + 1, _gate.CalibrationRevision,
+                "the runtime feed forwards the lab revision change to " +
+                "the gate (production caller of NotifyCalibrationChanged)");
+
+            // park the RIGHT probe so its INDEX tip (kind 1; the feed
+            // lifts the other tips 12-20 mm higher) rides the canonical
+            // Q centre 30 mm above the plane, then DIVE through it.
+            // Unit scale first: a scaled board divides the world dive
+            // step, and the revision change re-arms the reset path.
+            Assert.IsTrue(_lab.SetPersonalScale(1.0), "unit scale");
+            _feed.SynthesizeAndQueue();
+            yield return null; // flush the pending calibration reset
+            _gate.ResetDiagnostics();
+            var canonical = SpatialKeyboardCalibrationLab
+                .CanonicalKeyCentre('Q');
+            var right = _probeRight;
+            right.rotation = Quaternion.identity;
+            // the anchor goes where the INDEX tip must be minus the
+            // feed's own index offset (TipSpreadX[1] = -12 mm): the tip
+            // rides the canonical key centre exactly
+            right.position = _board.TransformPoint(
+                canonical + new Vector3(0, 0.03f, 0)) -
+                (right.right * HoverPressRuntimeFeed.TipSpreadX[1] +
+                 right.up * HoverPressRuntimeFeed.TipLiftY[1]);
+            // submit-then-move 7 mm per tick: the feed submits the index
+            // at +30, +23, +16, +9, +2 mm ABOVE (the prior-above
+            // contract) and finally 5 mm BELOW the plane - past the
+            // 4 mm enter threshold, inside the 6 mm slab
+            for (int i = 0; i < 6; i++)
+            {
+                _feed.SynthesizeAndQueue();
+                yield return null; // the gate Update drains
+                if (i < 5) right.position -= _board.up * 0.007f;
+            }
+            var tip = new FingertipIdentity(
+                FingertipIdentity.HandSide.Right,
+                FingertipIdentity.Kind.Index);
+            UnityEngine.Debug.Log("H13-102 r4 diag: depth=" +
+                _gate.DepthOf(HoverPressRuntimeFeed.TipWorld(right, 1)) +
+                " held=" + _ingress.IsHeld(tip) +
+                " fwd=" + _gate.ForwardedFrames +
+                " firstBelow=" + _gate.SuppressedFirstBelow +
+                " teleport=" + _gate.SuppressedTeleport +
+                " deep=" + _gate.SuppressedDeepThrough +
+                " stale=" + _gate.SuppressedStale +
+                " text=" + bridge.Text);
+            Assert.IsTrue(_ingress.IsHeld(tip),
+                "the live bilateral feed drove a real dive commit");
+            Assert.AreEqual("q", bridge.Text,
+                "the accepted bridge committed exactly the Q key");
+
+            // the live outcome screen shows depth, direction, source,
+            // revision and text (the operator-usable display)
+            _feed.SynthesizeAndQueue();
+            yield return null;
+            var screen = _feed.probeStatusScreen.text;
+            StringAssert.Contains("depth=", screen);
+            StringAssert.Contains("direction=", screen);
+            StringAssert.Contains("source=MANUAL", screen);
+            StringAssert.Contains("text=q", screen);
+            StringAssert.Contains("no human input measured", screen);
             yield return null;
         }
 
@@ -325,7 +533,7 @@ namespace Neuralife.VirtualHand.Tests
                 "evidence", "GLM-H13-102");
             System.IO.Directory.CreateDirectory(dir);
             System.IO.File.WriteAllBytes(System.IO.Path.Combine(dir,
-                "r1-scene.png"), tex.EncodeToPNG());
+                "r4-scene.png"), tex.EncodeToPNG());
 
             // content gate: real rendered content, not a flat color
             var reference = tex.GetPixel(0, h - 1);

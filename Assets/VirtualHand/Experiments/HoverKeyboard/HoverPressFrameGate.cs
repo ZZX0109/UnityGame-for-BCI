@@ -86,6 +86,21 @@ namespace Neuralife.VirtualHand.Experiments
             SuppressedFirstBelow + SuppressedTeleport +
             SuppressedDeepThrough + SuppressedStale;
 
+        /// <summary>r4: zeroes the typed counters AND the per-tip
+        /// trajectories (the saved scene's live feed runs two Updates
+        /// before the tests can disable it; each test starts from a
+        /// clean diagnostic slate).</summary>
+        public void ResetDiagnostics()
+        {
+            SuppressedFirstBelow = 0;
+            SuppressedTeleport = 0;
+            SuppressedDeepThrough = 0;
+            SuppressedStale = 0;
+            ForwardedFrames = 0;
+            ResetCount = 0;
+            _trajectories.Clear();
+        }
+
         /// <summary>The board-local signed depth of a world point
         /// (depth = -local.y; positive INTO the virtual plane).</summary>
         public float DepthOf(Vector3 world)
@@ -302,29 +317,37 @@ namespace Neuralife.VirtualHand.Experiments
 
         public string LastRefusal { get; private set; } = "none";
 
-        // ---- r2 (review hour1415): runtime feed ------------------------
-        // A queued runtime frame (set by the composition/owner each time
-        // the accepted upstream produces one) is consumed ONCE per Update
-        // through the same preflight path the tests drive.
-        HandTrackingFrame _queuedFrame;
-        bool _hasQueued;
+        // ---- r2 (review hour1415) / r4 (review v12): runtime feed ------
+        // Queued runtime frames (bilateral: BOTH hands per Update from
+        // the saved lab's HoverPressRuntimeFeed) are consumed through the
+        // same preflight path the tests drive.
+        readonly Queue<HandTrackingFrame> _queued =
+            new Queue<HandTrackingFrame>();
 
         /// <summary>Queues ONE frame for the gate's own Update feed
         /// (the runtime composition path; tests drive
-        /// SubmitPreflightFrame directly).</summary>
+        /// SubmitPreflightFrame directly). The feed queues the left and
+        /// the right hand per tick; the drain order is Left, Right.</summary>
         public void QueueRuntimeFrame(HandTrackingFrame frame)
         {
-            _queuedFrame = frame;
-            _hasQueued = true;
+            _queued.Enqueue(frame);
         }
 
-        void Update()
+        /// <summary>Drains every queued runtime frame through the same
+        /// preflight path (the Update loop calls this; tests call it
+        /// directly for determinism when driving the runtime feed).</summary>
+        public void DrainRuntimeFrames()
         {
-            if (!_hasQueued) return;
-            _hasQueued = false;
-            SubmitPreflightFrame(_queuedFrame);
-            RefreshStatusScreen();
+            bool any = false;
+            while (_queued.Count > 0)
+            {
+                SubmitPreflightFrame(_queued.Dequeue());
+                any = true;
+            }
+            if (any) RefreshStatusScreen();
         }
+
+        void Update() => DrainRuntimeFrames();
 
         TextMesh _statusScreen;
 

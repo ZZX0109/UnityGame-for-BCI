@@ -1,15 +1,18 @@
 // GLM-H13-102 (P0): builds the SAVED bilateral hover-keyboard lab
 // scene — the accepted H12-106 FingertipFrameIngress, the accepted
-// H12-022 DexterousInputLabBridge, the accepted H13-101 calibrated board
-// pose and the task-owned HoverPressFrameGate preflight, wired exactly
-// as the runtime composition does (gate -> ingress -> bridge). Editor
-// persistence only; idempotent for tests.
+// H12-022 DexterousInputLabBridge, the accepted H13-101 calibration lab
+// (the board pose / personal-scale owner) and the task-owned
+// HoverPressFrameGate preflight + HoverPressRuntimeFeed bilateral live
+// frame source, wired exactly as the runtime composition does
+// (feed -> gate -> ingress -> bridge). Editor persistence only;
+// idempotent for tests.
 using UnityEngine;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using Neuralife.VirtualHand;
 using Neuralife.VirtualHand.Experiments;
 using Neuralife.VirtualHand.Experiments.DexterousInputLab;
+using Neuralife.VirtualHand.Experiments.SpatialKeyboardCalibration;
 
 namespace Neuralife.VirtualHand.EditorTools
 {
@@ -46,11 +49,41 @@ namespace Neuralife.VirtualHand.EditorTools
                 boardT.rotation = Quaternion.Euler(15f, 0f, 0f);
             }
 
+            // r4 (review v12): the ACCEPTED H13-101 calibration lab owns
+            // the board pose / personal scale; its Profile.Revision is
+            // the calibration event the gate resets on.
+            var lab = root.GetComponent<SpatialKeyboardCalibrationLab>()
+                      ?? root.AddComponent<SpatialKeyboardCalibrationLab>();
+            lab.bridge = bridge;
+            lab.calibratedBoard = boardT;
+
             ingress.board = boardT;
             bridge.frameIngress = ingress;
             bridge.board = boardT;
             gate.ingress = ingress;
             gate.board = boardT;
+
+            // r4 (review v12): the bilateral probe anchors — five visible
+            // tip markers per hand the operator drives over the board.
+            var probeLeft = EnsureProbe(root.transform, "ProbeLeft",
+                new Color(0.30f, 0.55f, 0.95f),
+                boardT.position - boardT.right * 0.06f +
+                boardT.up * 0.03f);
+            var probeRight = EnsureProbe(root.transform, "ProbeRight",
+                new Color(0.95f, 0.55f, 0.20f),
+                boardT.position + boardT.right * 0.06f +
+                boardT.up * 0.03f);
+
+            // r4 (review v12): the live frame source — queues bilateral
+            // MANUAL frames through the gate's QueueRuntimeFrame and
+            // forwards the lab's Profile.Revision changes to the gate.
+            var feed = root.GetComponent<HoverPressRuntimeFeed>()
+                       ?? root.AddComponent<HoverPressRuntimeFeed>();
+            feed.gate = gate;
+            feed.calibrationLab = lab;
+            feed.bridge = bridge;
+            feed.probeLeft = probeLeft;
+            feed.probeRight = probeRight;
 
             // visible reference geometry: a board slab + three colored
             // key blocks so the evidence capture shows real content
@@ -89,15 +122,14 @@ namespace Neuralife.VirtualHand.EditorTools
                 }
             }
 
-            // r2 (review hour1415): the live outcome display — the
-            // gate's typed suppression counters + the bridge's text,
-            // refreshed by the gate's own Update
+            // r2 (review hour1415): the gate's typed suppression counter
+            // screen, refreshed by the gate's own Update
             if (root.transform.Find("StatusScreen") == null)
             {
                 var statusGo = new GameObject("StatusScreen");
                 statusGo.transform.SetParent(root.transform, false);
                 statusGo.transform.position = new Vector3(0f, 0.09f, 0.28f);
-                statusGo.transform.rotation = Quaternion.Euler(15f, 0f, 0f);
+                statusGo.transform.rotation = Quaternion.Euler(15f, 180f, 0f);
                 var mesh = statusGo.AddComponent<TextMesh>();
                 mesh.fontSize = 48;
                 mesh.characterSize = 0.0045f;
@@ -108,6 +140,27 @@ namespace Neuralife.VirtualHand.EditorTools
                 mesh.font = font;
                 mesh.GetComponent<MeshRenderer>().sharedMaterial =
                     font.material;
+            }
+
+            // r4 (review v12): the live depth / direction / source /
+            // text screen (the feed refreshes it every Update).
+            if (root.transform.Find("ProbeStatusScreen") == null)
+            {
+                var screenGo = new GameObject("ProbeStatusScreen");
+                screenGo.transform.SetParent(root.transform, false);
+                screenGo.transform.position = new Vector3(0f, 0.16f, 0.28f);
+                screenGo.transform.rotation = Quaternion.Euler(15f, 180f, 0f);
+                var mesh = screenGo.AddComponent<TextMesh>();
+                mesh.fontSize = 48;
+                mesh.characterSize = 0.0045f;
+                mesh.anchor = TextAnchor.UpperCenter;
+                mesh.color = Color.white;
+                Font font2 = Resources.GetBuiltinResource<Font>(
+                    "LegacyRuntime.ttf");
+                mesh.font = font2;
+                mesh.GetComponent<MeshRenderer>().sharedMaterial =
+                    font2.material;
+                feed.probeStatusScreen = mesh;
             }
 
             // a capture camera for the evidence screenshot
@@ -125,6 +178,41 @@ namespace Neuralife.VirtualHand.EditorTools
                 cam.backgroundColor = new Color(0.03f, 0.05f, 0.08f, 1f);
             }
             return gate;
+        }
+
+        /// <summary>r4: creates (or completes) a bilateral probe anchor
+        /// with five visible unlit tip markers; idempotent.</summary>
+        static Transform EnsureProbe(Transform parent, string name,
+            Color color, Vector3 worldPos)
+        {
+            var anchor = parent.Find(name);
+            if (anchor == null)
+            {
+                var go = new GameObject(name);
+                go.transform.SetParent(parent, false);
+                anchor = go.transform;
+                for (int i = 0; i < 5; i++)
+                {
+                    var tip = GameObject.CreatePrimitive(
+                        PrimitiveType.Sphere);
+                    tip.name = "Tip" + i;
+                    tip.transform.SetParent(anchor, false);
+                    tip.transform.localScale =
+                        new Vector3(0.006f, 0.006f, 0.006f);
+                    tip.transform.localPosition =
+                        new Vector3(-0.024f + i * 0.012f, 0f, 0f);
+                    Object.Destroy(tip.GetComponent<Collider>());
+                    var mr = tip.GetComponent<MeshRenderer>();
+                    var unlit = Shader.Find("Unlit/Color")
+                                ?? Shader.Find("Universal Render Pipeline/Unlit");
+                    var mat = new Material(unlit);
+                    mat.color = color;
+                    mr.sharedMaterial = mat;
+                }
+            }
+            anchor.position = worldPos;
+            anchor.rotation = Quaternion.identity;
+            return anchor;
         }
 
         /// <summary>Builds a fresh scene with the lab and SAVES it. No
