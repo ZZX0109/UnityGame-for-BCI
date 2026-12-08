@@ -130,16 +130,42 @@ namespace Neuralife.VirtualHand.Tests
         }
 
         [Test]
+        public void ElenaNativeRigProfile_RejectsCrossFingerControlBinding()
+        {
+            var profile = CreateValidNativeProfileForValidation();
+            try
+            {
+                profile.bindings[4].bonePath = profile.bones
+                    .Single(bone => bone.name == "middle_01").path;
+
+                Assert.IsFalse(profile.TryValidate(out string reason));
+                StringAssert.Contains("control 4", reason);
+                StringAssert.Contains("middle_01", reason);
+                StringAssert.Contains("expected flex channel 4", reason);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(profile);
+            }
+        }
+
+        [Test]
         public void ElenaNativeRigProfile_RejectsUnmappedControlsAndNonFiniteSamples()
         {
             var profile = CreateValidNativeProfileForValidation();
             try
             {
-                profile.bindings[19].control = 18;
+                profile.bindings[19].control = 16;
+                profile.bindings[19].centered = false;
+                profile.bindings[19].bonePath = profile.bones
+                    .Single(bone => bone.name == "pinky_base").path;
                 Assert.IsFalse(profile.TryValidate(out string bindingError));
                 StringAssert.Contains("control 19 has no Elena bone binding", bindingError);
 
                 profile.bindings[19].control = 19;
+                profile.bindings[19].centered = true;
+                profile.bindings[19].bonePath = profile.bones
+                    .Single(bone => bone.name == "pinky_01").path;
                 profile.openControls[0] = float.NaN;
                 Assert.IsFalse(profile.TryValidate(out string sampleError));
                 StringAssert.Contains("finite controls", sampleError);
@@ -158,21 +184,48 @@ namespace Neuralife.VirtualHand.Tests
             profile.openControls = new float[20];
             profile.fistControls = Enumerable.Repeat(0.5f, 20).ToArray();
             profile.pinchControls = Enumerable.Repeat(0.25f, 20).ToArray();
+            string[] fingerNames = { "index", "middle", "ring", "pinky" };
+            string[] controlBoneNames =
+            {
+                "thumb_base", "thumb_01", "thumb_02", "thumb_03",
+                "index_base", "index_01", "index_02", "index_03",
+                "middle_base", "middle_01", "middle_02", "middle_03",
+                "ring_base", "ring_01", "ring_02", "ring_03",
+                "pinky_base", "pinky_01", "pinky_02", "pinky_03",
+            };
 
             for (int i = 0; i < 20; i++)
             {
                 string path = "rig/bone_" + i;
+                string boneName = controlBoneNames[i];
                 profile.bones[i] = new ElenaNativeRigProfile.NativeBone
                 {
                     path = path,
-                    name = "bone_" + i,
+                    name = boneName,
                     openLocal = Quaternion.identity,
                     closedLocal = Quaternion.AngleAxis(10f, Vector3.right),
                 };
+            }
+
+            for (int i = 0; i < 20; i++)
+            {
+                string boundBoneName;
+                if (i < 4)
+                    boundBoneName = i == 0 || i == 3 ? "thumb_base" :
+                        i == 1 ? "thumb_01" : "thumb_03";
+                else
+                {
+                    string finger = fingerNames[i / 4 - 1];
+                    int slot = i % 4;
+                    boundBoneName = finger + (slot == 0 || slot == 3 ? "_01" :
+                        slot == 1 ? "_02" : "_03");
+                }
+                string boundPath = profile.bones
+                    .First(bone => bone.name == boundBoneName).path;
                 profile.bindings[i] = new ElenaNativeRigProfile.ControlBinding
                 {
                     control = i,
-                    bonePath = path,
+                    bonePath = boundPath,
                     centered = i % 4 == 3,
                     influence = 1f,
                 };

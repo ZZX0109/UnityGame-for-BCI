@@ -79,7 +79,7 @@ namespace Neuralife.VirtualHand
                 !IsControlVector(pinchControls))
                 return Fail("open, fist, and pinch samples must each contain 20 finite controls in [0, 1]", out error);
 
-            var paths = new HashSet<string>(StringComparer.Ordinal);
+            var boneNamesByPath = new Dictionary<string, string>(StringComparer.Ordinal);
             var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             for (int i = 0; i < bones.Length; i++)
             {
@@ -87,8 +87,9 @@ namespace Neuralife.VirtualHand
                 if (bone == null || string.IsNullOrWhiteSpace(bone.path) ||
                     string.IsNullOrWhiteSpace(bone.name))
                     return Fail("native bone " + i + " is missing its path or name", out error);
-                if (!paths.Add(bone.path))
+                if (boneNamesByPath.ContainsKey(bone.path))
                     return Fail("duplicate native bone path: " + bone.path, out error);
+                boneNamesByPath.Add(bone.path, bone.name);
                 if (!names.Add(bone.name))
                     return Fail("ambiguous native bone name: " + bone.name, out error);
                 if (!IsUnitRotation(bone.openLocal) || !IsUnitRotation(bone.closedLocal))
@@ -104,12 +105,23 @@ namespace Neuralife.VirtualHand
                     return Fail("control binding " + i + " is null", out error);
                 if (binding.control < 0 || binding.control >= mappedControls.Length)
                     return Fail("control binding index is outside 0..19", out error);
-                if (string.IsNullOrWhiteSpace(binding.bonePath) || !paths.Contains(binding.bonePath))
+                if (string.IsNullOrWhiteSpace(binding.bonePath) ||
+                    !boneNamesByPath.TryGetValue(binding.bonePath, out string bindingBoneName))
                     return Fail("control binding references an unknown bone path: " + binding.bonePath, out error);
                 if (!IsFinite(binding.influence) || binding.influence < 0f || binding.influence > 2f)
                     return Fail("control binding influence must be finite and in [0, 2]", out error);
                 if (binding.centered != (binding.control % 4 == 3))
                     return Fail("centered binding flag does not match the 20-channel control layout", out error);
+
+                // Reuse the production driver's semantic name-to-flex mapping. A centered
+                // channel is the fourth slot in its finger block, so its anatomical bone
+                // must resolve to that block's first flex channel (control - 3).
+                int mappedFlexControl = HandRigDriver.NativeFlexControlForName(bindingBoneName);
+                int expectedFlexControl = binding.centered ? binding.control - 3 : binding.control;
+                if (mappedFlexControl != expectedFlexControl)
+                    return Fail("control " + binding.control + " is bound to " + bindingBoneName +
+                                " (flex channel " + mappedFlexControl + ", expected flex channel " +
+                                expectedFlexControl + ")", out error);
 
                 string pair = binding.control + "\u001f" + binding.bonePath;
                 if (!bindingPairs.Add(pair))
