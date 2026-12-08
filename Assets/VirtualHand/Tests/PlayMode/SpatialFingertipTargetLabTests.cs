@@ -25,6 +25,94 @@ namespace Neuralife.VirtualHand.Tests
         HandJointLab _jointLab;
         Transform _marker;
 
+        // ---- r5 (review v13): the authoritative provenance fixture -----
+        // Every sample the lab takes must consume an accepted
+        // HandInteractionRouter GraspStart edge; the test writes the
+        // frame-latched events DIRECTLY (strictly advancing stamps) —
+        // the same deterministic seam pattern accepted on H17-137 r3.
+        VirtualHandHost _provHost;
+        HandGestureRecognizer _provRecognizer;
+        HandInteractionRouter _provRouter;
+        static double _pulseStamp = 5000.0;
+
+        IEnumerator ProvenanceFixture()
+        {
+            var go = new GameObject("provenance-router-chain");
+            _provRecognizer = go.AddComponent<HandGestureRecognizer>();
+            _provRouter = go.AddComponent<HandInteractionRouter>();
+            _provRouter.recognizer = _provRecognizer;
+            _provHost = go.AddComponent<VirtualHandHost>();
+            _provHost.interactionRouter = _provRouter;
+            _lab.provenanceRouter = _provRouter;
+            yield return null;
+        }
+
+        void TeardownProvenanceFixture()
+        {
+            if (_provHost != null) Object.Destroy(_provHost.gameObject);
+            _provHost = null;
+            _provRouter = null;
+            _provRecognizer = null;
+            if (_lab != null) _lab.provenanceRouter = null;
+        }
+
+        /// <summary>Writes ONE accepted GraspStart edge matching the
+        /// lab's ACTIVE side (direct property write; strictly advancing
+        /// stamp). The explicit-side variant exists for wrong-side
+        /// negatives.</summary>
+        void PulseEdge() => PulseEdge(
+            _lab.ActiveSide == HandSide.Left
+                ? SeatedHandSide.Left : SeatedHandSide.Right);
+
+        void PulseEdge(SeatedHandSide side)
+        {
+            _pulseStamp += 1.0;
+            typeof(HandInteractionRouter)
+                .GetProperty(side == SeatedHandSide.Left
+                    ? "LeftEvent" : "RightEvent")
+                .SetValue(_provRouter, new HandGestureEvent
+                {
+                    type = HandGestureType.GraspStart,
+                    side = side,
+                    confidence = 1f,
+                    timestamp = _pulseStamp,
+                });
+        }
+
+        static readonly System.Reflection.MethodInfo _sampleCore =
+            typeof(SpatialFingertipTargetLab).GetMethod(
+                "SampleActualOutput",
+                System.Reflection.BindingFlags.NonPublic |
+                System.Reflection.BindingFlags.Instance,
+                null, new[] { typeof(string), typeof(long), typeof(double) },
+                null);
+
+        /// <summary>r5: reaches the PRIVATE classification core
+        /// reflectively — negative/duplicate/epoch-switch coverage keeps
+        /// its old semantics while production callers can only sample
+        /// through the accepted router-edge seam.</summary>
+        bool SampleCore(string label, long epoch, double stamp)
+        {
+            return (bool)_sampleCore.Invoke(_lab, new object[]
+            { label, epoch, stamp });
+        }
+
+        void SetGesturesNone()
+        {
+            typeof(HandInteractionRouter)
+                .GetProperty("LeftEvent")
+                .SetValue(_provRouter, default(HandGestureEvent));
+            typeof(HandInteractionRouter)
+                .GetProperty("RightEvent")
+                .SetValue(_provRouter, default(HandGestureEvent));
+        }
+
+        [TearDown]
+        public void TeardownProvenance()
+        {
+            TeardownProvenanceFixture();
+        }
+
         IEnumerator LoadScene()
         {
             UnityEditor.SceneManagement.EditorSceneManager.LoadSceneInPlayMode(
@@ -39,7 +127,7 @@ namespace Neuralife.VirtualHand.Tests
             if (_jointLab != null && !_jointLab.IsBound) _jointLab.Bind();
             _marker = _lab.targetMarker;
             Assert.IsNotNull(_marker, "the target marker exists");
-            yield return null;
+            yield return ProvenanceFixture();
         }
 
         /// <summary>r2 (review hour0845): the marker sits AHEAD of the
@@ -84,6 +172,7 @@ namespace Neuralife.VirtualHand.Tests
                     flexionChannel, value),
                     "the authorized route flexes the finger");
                 yield return new WaitForSecondsRealtime(0.15f);
+                PulseEdge();
                 Assert.IsTrue(_lab.SampleActualOutput(),
                     "sampling during the motion (refusal: " +
                     _lab.LastRefusal + ")");
@@ -104,6 +193,7 @@ namespace Neuralife.VirtualHand.Tests
                 // r3: each sample must be a NEW frame — the duplicate-
                 // timestamp gate refuses same-instant re-reads
                 yield return null;
+                PulseEdge();
                 Assert.IsTrue(_lab.SampleActualOutput(),
                     "servo sampling (refusal: " + _lab.LastRefusal + ")");
                 if (_lab.DistanceM <= 0.01f) break; // settled inside
@@ -113,6 +203,7 @@ namespace Neuralife.VirtualHand.Tests
                         (i % 2 == 0 ? -0.01f : 0.01f)));
                 Assert.IsTrue(tooFar, "the servo route accepts");
                 yield return new WaitForSecondsRealtime(0.1f);
+                PulseEdge();
                 Assert.IsTrue(_lab.SampleActualOutput(),
                     "servo re-sample (refusal: " + _lab.LastRefusal + ")");
                 if (_lab.DistanceM <= 0.01f) break;
@@ -153,6 +244,7 @@ namespace Neuralife.VirtualHand.Tests
                 bool completed = false;
                 for (int i = 0; i < 6000 && !completed; i++)
                 {
+                    PulseEdge();
                     if (_lab.SampleActualOutput() && _lab.Evaluate())
                         completed = true;
                     if (i % 500 == 0)
@@ -203,6 +295,7 @@ namespace Neuralife.VirtualHand.Tests
             // >= 1 mm since Configure, so the entry (and any dwell)
             // refuses with the typed no-entry-evidence reason even
             // though the marker sits exactly on the tip
+            PulseEdge();
             Assert.IsTrue(_lab.SampleActualOutput(),
                 "the frozen tip itself samples fine (refusal: " +
                 _lab.LastRefusal + ")");
@@ -236,6 +329,7 @@ namespace Neuralife.VirtualHand.Tests
             float accumulated = 0f;
             for (int i = 0; i < 100; i++)
             {
+                PulseEdge();
                 if (_lab.SampleActualOutput() && _lab.Evaluate())
                     break;
                 accumulated = _lab.DwellSeconds;
@@ -248,6 +342,7 @@ namespace Neuralife.VirtualHand.Tests
             // the next out-of-radius sample resets the dwell to zero
             _marker.position += new Vector3(0.15f, 0f, 0f);
             yield return new WaitForSecondsRealtime(0.2f);
+            PulseEdge();
             Assert.IsTrue(_lab.SampleActualOutput());
             Assert.IsFalse(_lab.Evaluate(),
                 "the out-of-radius sample after movement fails");
@@ -269,6 +364,7 @@ namespace Neuralife.VirtualHand.Tests
                 FingerContactFinger.Ring, out Transform ringTip, out _));
             _marker.position = ringTip.position;
             yield return new WaitForSecondsRealtime(0.3f);
+            PulseEdge();
             Assert.IsTrue(_lab.SampleActualOutput());
             int observed = _lab.ObserveWrongFingers();
             Assert.That(observed, Is.GreaterThanOrEqualTo(1),
@@ -370,15 +466,61 @@ namespace Neuralife.VirtualHand.Tests
             var sampler = _lab.rightSampler;
             Assert.IsNotNull(sampler, "the right sampler is wired");
             double stamp = 1000.0;
-            Assert.IsTrue(_lab.SampleActualOutput("MANUAL actual-bone", 7, stamp),
+            Assert.IsTrue(SampleCore("MANUAL actual-bone", 7, stamp),
                 "first stamped sample lands");
-            Assert.IsFalse(_lab.SampleActualOutput("MANUAL actual-bone", 7, stamp),
+            Assert.IsFalse(SampleCore("MANUAL actual-bone", 7, stamp),
                 "the replayed (epoch, timestamp) is refused");
             StringAssert.Contains("duplicate-source-timestamp",
                 _lab.LastRefusal);
             // a strictly NEWER timestamp lands again
-            Assert.IsTrue(_lab.SampleActualOutput("MANUAL actual-bone", 7, stamp + 0.5),
+            Assert.IsTrue(SampleCore("MANUAL actual-bone", 7, stamp + 0.5),
                 "a newer timestamp is accepted");
+            yield return null;
+        }
+
+        // ---- r5 (review v13): the accepted provenance seam --------------
+
+        [UnityTest]
+        public IEnumerator RouterEdge_IsTheAuthoritativeProvenance()
+        {
+            // the ONLY public sample path consumes an accepted router
+            // edge: wrong-side and no-edge fail closed with typed
+            // refusals, and a fresh actual-bone read scores when the
+            // edge matches the exercised side
+            yield return LoadScene();
+            _lab.SelectForTest(HandSide.Right, FingerContactFinger.Index);
+            Assert.IsTrue(_lab.Configure("provenance"));
+
+            // 1) NO live edge -> typed refusal, zero samples
+            SetGesturesNone();
+            Assert.IsFalse(_lab.SampleActualOutput(),
+                "no accepted edge -> refused");
+            StringAssert.Contains("provenance-no-accepted-edge",
+                _lab.LastRefusal);
+
+            // 2) WRONG-SIDE edge -> typed refusal (the edge side must
+            // match the exercised side)
+            PulseEdge(SeatedHandSide.Left);
+            Assert.IsFalse(_lab.SampleActualOutput(),
+                "a left edge never authorizes a right-side sample");
+            StringAssert.Contains("provenance-wrong-side-edge",
+                _lab.LastRefusal);
+            Assert.AreEqual(0, _lab.CompletedCount,
+                "refused provenance completes nothing");
+
+            // 3) a fresh MATCHING edge authorizes the actual-bone read
+            PulseEdge();
+            Assert.IsTrue(_lab.SampleActualOutput(),
+                "the matching right edge authorizes the sample (r: " +
+                _lab.LastRefusal + ")");
+
+            // 4) the consumed edge is DEAD: no second sample without a
+            // fresh edge (the frame-latched event was cleared)
+            SetGesturesNone();
+            Assert.IsFalse(_lab.SampleActualOutput(),
+                "a consumed edge cannot authorize twice");
+            StringAssert.Contains("provenance-no-accepted-edge",
+                _lab.LastRefusal);
             yield return null;
         }
 
@@ -387,28 +529,27 @@ namespace Neuralife.VirtualHand.Tests
         {
             yield return LoadScene();
             Assert.IsTrue(_lab.Configure("wp-src"));
-            Assert.IsFalse(_lab.SampleActualOutput(null, 7, 2000.0),
+            Assert.IsFalse(SampleCore(null, 7, 2000.0),
                 "a null source label is refused");
             StringAssert.Contains("source-label-missing", _lab.LastRefusal);
-            Assert.IsFalse(_lab.SampleActualOutput(string.Empty, 7, 2001.0),
+            Assert.IsFalse(SampleCore(string.Empty, 7, 2001.0),
                 "an empty source label is refused");
             StringAssert.Contains("source-label-missing", _lab.LastRefusal);
-            Assert.IsFalse(_lab.SampleActualOutput("MANUAL actual-bone", 0, 2002.0),
+            Assert.IsFalse(SampleCore("MANUAL actual-bone", 0, 2002.0),
                 "epoch 0 is invalid");
             StringAssert.Contains("source-epoch-invalid", _lab.LastRefusal);
             // r4 (review v10): the whitelist is EXACT — any other label
             // (REPLAY, DEVICE, free text) is a typed refusal, so a
             // caller can never smuggle a replayed frame in
-            Assert.IsFalse(_lab.SampleActualOutput("REPLAY", 7, 2003.0),
+            Assert.IsFalse(SampleCore("REPLAY", 7, 2003.0),
                 "a REPLAY label is refused");
             StringAssert.Contains("source-label-unauthorized",
                 _lab.LastRefusal);
-            Assert.IsFalse(_lab.SampleActualOutput("DEVICE", 7, 2004.0),
+            Assert.IsFalse(SampleCore("DEVICE", 7, 2004.0),
                 "a DEVICE label is refused");
             StringAssert.Contains("source-label-unauthorized",
                 _lab.LastRefusal);
-            Assert.IsFalse(_lab.SampleActualOutput("manual actual-bone",
-                7, 2005.0), "case-sensitivity: the whitelist is Ordinal");
+            Assert.IsFalse(SampleCore("manual actual-bone", 7, 2005.0), "case-sensitivity: the whitelist is Ordinal");
             StringAssert.Contains("source-label-unauthorized",
                 _lab.LastRefusal);
             yield return null;
@@ -424,13 +565,11 @@ namespace Neuralife.VirtualHand.Tests
             _lab.SelectForTest(HandSide.Right,
                 FingerContactFinger.Index);
             // arm real trial state on epoch 7
-            Assert.IsTrue(_lab.SampleActualOutput("MANUAL actual-bone",
-                7, 4000.0), "the epoch-7 sample lands");
+            Assert.IsTrue(SampleCore("MANUAL actual-bone", 7, 4000.0), "the epoch-7 sample lands");
             Assert.IsTrue(_lab.Evaluate() || true, "evaluate ticks");
 
             // switch to epoch 8: the trial state resets (typed)
-            Assert.IsTrue(_lab.SampleActualOutput("MANUAL actual-bone",
-                8, 4000.5), "the epoch-8 sample lands after the reset");
+            Assert.IsTrue(SampleCore("MANUAL actual-bone", 8, 4000.5), "the epoch-8 sample lands after the reset");
             StringAssert.Contains("source-epoch-changed",
                 _lab.LastRefusal);
             Assert.IsFalse(_lab.EnteredThisTrial,
@@ -442,13 +581,11 @@ namespace Neuralife.VirtualHand.Tests
             // and the GLOBAL ledger still guards replay: the (epoch=7,
             // timestamp=4000.0) frame was already consumed, so re-using
             // it — even after a valid epoch switch — is a typed refusal
-            Assert.IsFalse(_lab.SampleActualOutput("MANUAL actual-bone",
-                7, 4000.0),
+            Assert.IsFalse(SampleCore("MANUAL actual-bone", 7, 4000.0),
                 "the consumed (epoch, timestamp) frame cannot replay");
             StringAssert.Contains("duplicate-", _lab.LastRefusal);
             // a strictly NEWER epoch-7 frame lands again
-            Assert.IsTrue(_lab.SampleActualOutput("MANUAL actual-bone",
-                7, 4000.6), "a fresh epoch-7 frame lands");
+            Assert.IsTrue(SampleCore("MANUAL actual-bone", 7, 4000.6), "a fresh epoch-7 frame lands");
             yield return null;
         }
 
@@ -463,7 +600,7 @@ namespace Neuralife.VirtualHand.Tests
             _lab.SelectForTest(HandSide.Right,
                 FingerContactFinger.Index);
             double stamp = 3000.0;
-            Assert.IsTrue(_lab.SampleActualOutput("MANUAL actual-bone", 9, stamp));
+            Assert.IsTrue(SampleCore("MANUAL actual-bone", 9, stamp));
             Assert.IsTrue(_lab.Evaluate() || true, "evaluate ticks");
             int completedBefore = _lab.CompletedCount;
 

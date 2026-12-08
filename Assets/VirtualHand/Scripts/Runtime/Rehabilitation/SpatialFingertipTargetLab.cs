@@ -7,6 +7,7 @@
 // refuse with typed reasons. Software output only — no human measurement
 // is claimed.
 using System.Collections.Generic;
+using Neuralife.VirtualHand;
 using Neuralife.VirtualHand.Diagnostics;
 using Neuralife.VirtualHand.Interaction;
 using Neuralife.VirtualHand.Interaction.Geometry;
@@ -76,6 +77,10 @@ namespace Neuralife.VirtualHand.Rehabilitation
         double _lastSourceTimestamp = double.NaN;
         string _activeSourceLabel = "MANUAL";
         double _derivedTimestamp = -1;  // r4: the parameterless ledger
+
+        [Tooltip("r5: deterministic provenance router seam (tests/partial" +
+                 " scenes); when null the lab refuses to sample.")]
+        public HandInteractionRouter provenanceRouter;
         long _activeSourceEpoch;
         // duplicate-timestamp ledger of the last accepted sample
         double _lastAcceptedTimestamp = double.NaN;
@@ -129,22 +134,49 @@ namespace Neuralife.VirtualHand.Rehabilitation
 
         /// <summary>(Spec function: SampleActualOutput.) Reads the
         /// ACTUAL tip world position of the active side/finger through
-        /// the accepted sampler seam. r4 (review v10): there is NO
-        /// unlabeled bypass — the parameterless path DERIVES its stamp
-        /// through the same authorized (label, epoch, timestamp) gate
-        /// the operator route uses, from the lab's own monotonic
-        /// sample ledger.</summary>
+        /// the accepted sampler seam. r5 (review v13): the authoritative
+        /// provenance is an ACCEPTED HandInteractionRouter GraspStart
+        /// edge consumed per sample — the lab never self-declares a
+        /// source/epoch. No router (typed provenance-router-missing) or
+        /// no live accepted edge (provenance-no-accepted-edge) fails
+        /// closed; the edge's side must match the exercised side and its
+        /// own timestamp is the sample stamp (the approved source epoch
+        /// is consumed per edge); the edge is then cleared via the
+        /// router's ResetHeldState so one edge = one sample.</summary>
         public bool SampleActualOutput()
         {
-            // derived provenance: the lab vouches for its own readback
-            // (the accepted sampler seam), with a strictly advancing
-            // (epoch, timestamp) pair from the shared wall clock
-            double now = Time.unscaledTimeAsDouble;
-            if (now <= _derivedTimestamp)
-                now = _derivedTimestamp + 1e-3; // monotonic, never repeats
-            _derivedTimestamp = now;
+            var router = provenanceRouter;
+            if (router == null)
+            {
+                LastRefusal = "provenance-router-missing";
+                return false;
+            }
+            bool leftEdge =
+                router.LeftEvent.type == HandGestureType.GraspStart;
+            bool rightEdge =
+                router.RightEvent.type == HandGestureType.GraspStart;
+            if (!leftEdge && !rightEdge)
+            {
+                LastRefusal = "provenance-no-accepted-edge";
+                return false;
+            }
+            var expectedSide = _side == HandSide.Left
+                ? SeatedHandSide.Left : SeatedHandSide.Right;
+            // r5: the edge matching the EXERCISED side wins — a stale
+            // opposite-side event on the frame never starves the real one
+            bool matchingEdge = expectedSide == SeatedHandSide.Left
+                ? leftEdge : rightEdge;
+            if (!matchingEdge)
+            {
+                LastRefusal = "provenance-wrong-side-edge";
+                return false;
+            }
+            double stamp = expectedSide == SeatedHandSide.Left
+                ? router.LeftEvent.timestamp
+                : router.RightEvent.timestamp;
+            router.ResetHeldState();
             return SampleActualOutput(DerivedSourceLabel,
-                DerivedSourceEpoch, now);
+                DerivedSourceEpoch, stamp);
         }
 
         /// <summary>r4 (review v10): the ONLY authorized provenance
@@ -157,13 +189,14 @@ namespace Neuralife.VirtualHand.Rehabilitation
         /// (the operator route reads this instead of hardcoding).</summary>
         public const long DerivedSourceEpoch = 1;
 
-        /// <summary>r4 (review v10): the stamped gate — the label must be
-        /// EXACTLY the authorized MANUAL actual-bone class (whitelist,
-        /// Ordinal), the epoch positive, the timestamp finite and
+        /// <summary>r5 (review v13): PRIVATE stamped gate — the label
+        /// must be EXACTLY the authorized MANUAL actual-bone class
+        /// (Ordinal), the epoch positive, the timestamp finite and
         /// strictly advancing per (epoch, timestamp). An EPOCH CHANGE
         /// invalidates the whole trial (dwell/entry/movement evidence)
-        /// as a typed reset — a new observation epoch is a new trial.</summary>
-        public bool SampleActualOutput(string sourceLabel, long epoch,
+        /// as a typed reset. NOT callable from production callers: the
+        /// only public sample path consumes an accepted router edge.</summary>
+        private bool SampleActualOutput(string sourceLabel, long epoch,
             double timestamp)
         {
             if (string.IsNullOrEmpty(sourceLabel))
