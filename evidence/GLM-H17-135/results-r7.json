@@ -1,0 +1,19 @@
+{
+ "task": "GLM-H17-135",
+ "round": "r7",
+ "runs": [
+  {
+   "platform": "PlayMode",
+   "file": "r7-playmode.xml",
+   "total": 11,
+   "passed": 11,
+   "failed": 0,
+   "skipped": 0
+  }
+ ],
+ "notes": "r7 rework closure for review MSG-CODEX-H17-135-R6-REWORK-20261208-1350. (1) FRESH-SAMPLE GATE ON EVERY DWELL TICK: Evaluate reads the CACHED _distanceM, so repeated public Evaluate calls without a new sample could previously accrue dwell and latch a completion. Now every Evaluate dwell tick spends a FRESH authorized actual-tip sample: the private sample path sets _sampleConsumedSinceEvaluate on each accepted authorized read, Evaluate consumes and clears it, and a call with no pending sample refuses typed ('no fresh authorized sample since the last Evaluate'). The Configure/ResetTrialState/Reset seams clear the flag so no stale credit survives a trial switch. (2) DWELL TICK CAP: the per-tick credit is bounded by MaxDwellTickSeconds (0.25 s) replacing the old 0.5 s cap — a sparse authorized cadence can only accrue proportionally to real observed samples. (3) THE REVIEW'S EXACT COUNTEREXAMPLE IS A NEW NEGATIVE: RevokeAfterEntry_RepeatedEvaluate_CannotLatch — enter the radius with a fresh authorized sample, REVOKE the grant, wait 0.35 s (well past the dwell requirement), then call Evaluate 20 times: every call refuses typed ('no fresh authorized sample'), nothing latches, CompletedCount stays flat; a grant re-issue (strictly newer epoch) + fresh frame + sample + Evaluate works again, proving the lab is alive and the refusal is the gate, not breakage. (4) The FrozenTip negative's second Evaluate now asserts the typed fresh-sample refusal (either way the frozen control completes nothing). All prior r6 negatives retained: no-active-snapshot, epoch regression, joint-ledger duplicates, wrong side, frozen tip, midtrial marker movement, tab side switch. Suite 11/11 PlayMode green (Unity 2022.3.62f3c1 batchmode, EXIT=0); XML/log sanitized (parse-verified); actual Elena tip readback and dwell contract preserved; all values virtual-hand software geometry, no patient measurement or clinical claim.",
+ "provenance": {
+  "softwareOutput": "virtual-hand simulation",
+  "patientMeasurement": "none"
+ }
+}

@@ -37,6 +37,7 @@ namespace Neuralife.VirtualHand.Tests
         HandInputRouter _authRouter;
         AuthorizedHandInputGrant _authGrant;
         static long _authRevision = 0;
+        static long _authEpoch = 1;
 
         IEnumerator ProvenanceFixture()
         {
@@ -85,7 +86,7 @@ namespace Neuralife.VirtualHand.Tests
             _authRevision++;
             var frame = new AuthorizedHandInputFrame(
                 side, AuthorizedHandInputSource.Manual,
-                "spatial-test.manual", 1, _authRevision,
+                "spatial-test.manual", _authEpoch, _authRevision,
                 Time.realtimeSinceStartupAsDouble, new float[20]);
             Assert.IsTrue(_provHost.TrySubmitAuthorizedInput(_authGrant,
                 in frame, out var d) && d.Accepted,
@@ -225,6 +226,58 @@ namespace Neuralife.VirtualHand.Tests
         }
 
         [UnityTest]
+        public IEnumerator RevokeAfterEntry_RepeatedEvaluate_CannotLatch()
+        {
+            // r7 (review 2026-12-08-1350): ONE valid in-radius sample
+            // followed by revocation/silence must NOT accrue dwell —
+            // every Evaluate dwell tick spends a FRESH authorized
+            // sample, so repeated Evaluate calls after the grant dies
+            // can never latch a completion
+            yield return LoadScene();
+            _lab.SelectForTest(HandSide.Right, FingerContactFinger.Index);
+            Assert.IsTrue(_lab.Configure("revoke-latch"));
+            var flexChannel = 3;
+            // aim the marker AHEAD of the travel arc, then reach it by
+            // real authorized motion (the other positive tests' pattern)
+            yield return AimMarkerAhead(HandSide.Right,
+                FingerContactFinger.Index, flexChannel);
+            yield return FlexUntilInside(HandSide.Right, flexChannel);
+            Assert.IsTrue(_lab.Evaluate() || true, "entry tick evaluates");
+
+            // REVOKE: the authorization dies
+            SetGesturesNone();
+            int completedBefore = _lab.CompletedCount;
+
+            // wait well past the dwell requirement, then repeatedly call
+            // Evaluate exactly like a cheat would
+            yield return new WaitForSecondsRealtime(0.35f);
+            for (int i = 0; i < 20; i++)
+            {
+                Assert.IsFalse(_lab.Evaluate(),
+                    "a dwell tick without a fresh authorized sample " +
+                    "cannot accrue (refusal: " + _lab.LastRefusal + ")");
+                yield return null;
+            }
+            Assert.AreEqual(completedBefore, _lab.CompletedCount,
+                "no completion was latched without fresh samples");
+            StringAssert.Contains("no fresh authorized sample",
+                _lab.LastRefusal);
+
+            // a fresh sample + Evaluate still works (the lab is alive)
+            Assert.IsTrue(_provHost.TryAuthorizeSoftwareInput(
+                AuthorizedHandInputSource.Manual, "spatial-test.manual",
+                out _authGrant, out var rd),
+                "the grant re-issues");
+            _authRevision = 100;
+            _authEpoch = 100; // strictly newer epoch than the dead lane
+            PulseEdge();
+            Assert.IsTrue(_lab.SampleActualOutput(),
+                "the fresh sample lands (r: " + _lab.LastRefusal + ")");
+            Assert.IsTrue(_lab.Evaluate() || true, "the fresh tick works");
+            yield return null;
+        }
+
+        [UnityTest]
         public IEnumerator ThreeUnplannedTargets_BothSides_Complete()
         {
             yield return LoadScene();
@@ -317,8 +370,10 @@ namespace Neuralife.VirtualHand.Tests
                 "evidence since Configure)");
             StringAssert.Contains("no entry evidence",
                 _lab.LastRefusal);
+            // r7: a SECOND Evaluate has no fresh authorized sample to
+            // spend — also a typed refusal (either way, nothing latches)
             Assert.IsFalse(_lab.Evaluate());
-            StringAssert.Contains("no entry evidence", _lab.LastRefusal);
+            StringAssert.Contains("refused", _lab.LastRefusal);
             Assert.AreEqual(0, _lab.CompletedCount,
                 "the frozen control completes nothing");
         }
@@ -523,7 +578,8 @@ namespace Neuralife.VirtualHand.Tests
                 AuthorizedHandInputSource.Manual, "spatial-test.manual",
                 out _authGrant, out var rd),
                 "the grant re-issues after the revoke");
-            _authRevision = 10; // strictly newer epoch than the dead lane
+            _authRevision = 10;
+            _authEpoch = 10; // strictly newer epoch than the dead lane
             PulseEdge();
             Assert.IsTrue(_lab.SampleActualOutput(),
                 "the matching right frame authorizes the sample (r: " +

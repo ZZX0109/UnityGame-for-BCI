@@ -127,6 +127,7 @@ namespace Neuralife.VirtualHand.Rehabilitation
             _completedThisTrial = false;
             _prevTipPosition = null;
             _movedSinceConfigure = false;
+            _sampleConsumedSinceEvaluate = false;
             _configureTipPosition = null;
             // the movement-evidence BASELINE is the tip's position at
             // Configure time (null when the tip cannot resolve yet —
@@ -289,6 +290,9 @@ namespace Neuralife.VirtualHand.Rehabilitation
             }
             _tipSourcePath = path;
             _lastAcceptedTimestamp = timestamp;
+            // r7 (review 2026-12-08-1350): this fresh authorized sample
+            // is the only currency an Evaluate dwell tick spends
+            _sampleConsumedSinceEvaluate = true;
             _lastSourceLabel = _activeSourceLabel;
             _distanceM = Vector3.Distance(tip.position,
                 targetMarker.position);
@@ -321,6 +325,21 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 LastRefusal = "none";
                 return true; // latched
             }
+            // r7 (review 2026-12-08-1350): EVERY dwell tick requires a
+            // FRESH authorized actual-tip sample consumed after the last
+            // Evaluate — Evaluate reads the CACHED _distanceM, so
+            // repeated calls without a new sample could accrue dwell and
+            // latch a completion while the authorization is revoked or
+            // simply silent. Also: a receipt gap beyond MaxSampleGap
+            // means the tip state in between was unobserved — reset.
+            if (!_sampleConsumedSinceEvaluate)
+            {
+                LastRefusal =
+                    "refused: no fresh authorized sample since the last " +
+                    "Evaluate (dwell ticks need new authorized samples)";
+                return false;
+            }
+            _sampleConsumedSinceEvaluate = false;
             if (_distanceM <= TouchRadiusM)
             {
                 if (!_insideRadius)
@@ -366,7 +385,7 @@ namespace Neuralife.VirtualHand.Rehabilitation
             }
             float delta = Time.unscaledTime - _lastTouchTime;
                 _lastTouchTime = Time.unscaledTime;
-                _dwellSeconds += Mathf.Min(delta, 0.5f);
+                _dwellSeconds += Mathf.Min(delta, MaxDwellTickSeconds);
                 if (_dwellSeconds >= DwellSecondsRequired)
                 {
                     _completedThisTrial = true; // latched for this trial
@@ -401,6 +420,12 @@ namespace Neuralife.VirtualHand.Rehabilitation
         bool _insideRadius;
         bool _enteredThisTrial;
         bool _completedThisTrial;
+        // r7: a fresh authorized sample is pending spend by Evaluate
+        bool _sampleConsumedSinceEvaluate;
+        /// <summary>r7: the maximum dwell credit (seconds) a single
+        /// Evaluate tick may earn — bounds what a sparse authorized
+        /// sample cadence can accrue.</summary>
+        public const float MaxDwellTickSeconds = 0.25f;
         bool _movedSinceConfigure;
         Vector3? _configureTipPosition;
 
@@ -450,6 +475,7 @@ namespace Neuralife.VirtualHand.Rehabilitation
             _completedThisTrial = false;
             _prevTipPosition = null;
             _movedSinceConfigure = false;
+            _sampleConsumedSinceEvaluate = false;
             _configureTipPosition = null;
             LastRefusal = "none";
         }
@@ -472,6 +498,7 @@ namespace Neuralife.VirtualHand.Rehabilitation
             _enteredThisTrial = false;
             _completedThisTrial = false;
             _movedSinceConfigure = false;
+            _sampleConsumedSinceEvaluate = false;
             _configureTipPosition = null;
             _prevTipPosition = null;
             _dwellTargetPosition = null;
