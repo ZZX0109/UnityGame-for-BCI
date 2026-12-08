@@ -5,6 +5,7 @@
 // prescribed rest and the repetition limit, stops immediately with no
 // ghost scoring, and resumes cleanly. Unseen event order everywhere.
 using System.Collections;
+using System.Linq;
 using System.IO;
 using NUnit.Framework;
 using UnityEngine;
@@ -110,17 +111,29 @@ namespace Neuralife.VirtualHand.Tests
                 out var d) && d.Accepted;
         }
 
+        // r4 (review v10): Report is now PRIVATE — the classification
+        // core is reached reflectively so the negative/duplicate/stale
+        // semantics keep their old coverage, while no PRODUCTION caller
+        // can score a forged event any more.
+        static readonly System.Reflection.MethodInfo _reportCore =
+            typeof(ObservedDosePolicyLab).GetMethod("Report",
+                System.Reflection.BindingFlags.NonPublic |
+                System.Reflection.BindingFlags.Instance);
+
         bool Report(ObservedDosePolicyLab lab, DoseEventKind kind,
             string source, HandSide side, double achieved)
         {
             _stamp += 0.5; // strictly advancing stamps
-            return lab.Report(new DoseEvent
+            return (bool)_reportCore.Invoke(lab, new object[]
             {
-                Kind = kind,
-                Side = side,
-                Source = source,
-                TimestampS = _stamp,
-                Achieved = achieved,
+                new DoseEvent
+                {
+                    Kind = kind,
+                    Side = side,
+                    Source = source,
+                    TimestampS = _stamp,
+                    Achieved = achieved,
+                },
             });
         }
 
@@ -210,20 +223,24 @@ namespace Neuralife.VirtualHand.Tests
                 TimestampS = _stamp,
                 Achieved = 1.0,
             };
-            Assert.That(_lab.Report(dup), Is.True, "the event counts");
-            Assert.That(_lab.Report(dup), Is.False,
-                "the same-stamp event is refused");
+            Assert.That((bool)_reportCore.Invoke(_lab, new object[] { dup }),
+                Is.True, "the event counts");
+            Assert.That((bool)_reportCore.Invoke(_lab, new object[] { dup }),
+                Is.False, "the same-stamp event is refused");
             StringAssert.Contains("duplicate-timestamp", _lab.LastRefusal);
 
             // stale event: 31 s old
             _stamp += 0.5;
-            Assert.That(_lab.Report(new DoseEvent
+            Assert.That((bool)_reportCore.Invoke(_lab, new object[]
             {
-                Kind = DoseEventKind.TargetReached,
-                Side = HandSide.Right,
-                Source = "MANUAL actual-bone",
-                TimestampS = _stamp - 31.0,
-                Achieved = 1.0,
+                new DoseEvent
+                {
+                    Kind = DoseEventKind.TargetReached,
+                    Side = HandSide.Right,
+                    Source = "MANUAL actual-bone",
+                    TimestampS = _stamp - 31.0,
+                    Achieved = 1.0,
+                },
             }), Is.False, "the stale event is refused (ts=" +
                 (_stamp - 31.0).ToString("0.000") + " now=" +
                 Now().ToString("0.000") + " refusal=" +
@@ -542,17 +559,46 @@ namespace Neuralife.VirtualHand.Tests
 
             // future timestamp: typed refusal
             _stamp = Now() + 999.0;
-            Assert.IsFalse(_lab.Report(new DoseEvent
+            Assert.IsFalse((bool)_reportCore.Invoke(_lab, new object[]
             {
-                Kind = DoseEventKind.TargetReached,
-                Side = HandSide.Right,
-                Source = "MANUAL actual-bone",
-                TimestampS = _stamp,
-                Achieved = 1.0,
+                new DoseEvent
+                {
+                    Kind = DoseEventKind.TargetReached,
+                    Side = HandSide.Right,
+                    Source = "MANUAL actual-bone",
+                    TimestampS = _stamp,
+                    Achieved = 1.0,
+                },
             }), "a future timestamp is refused");
             StringAssert.Contains("invalid timestamp", _lab.LastRefusal);
             Assert.AreEqual(0, _session.Difficulty, 0.001f,
                 "nothing moved the difficulty");
+
+            // r4 (review v10): NO public production path scores a forged
+            // event any more — Report is private, so even a perfectly
+            // forged TargetReached/MANUAL DoseEvent cannot reach the
+            // streak/difficulty through the public surface. The public
+            // scoring boundary is ONLY ReportObservedRep (authorized
+            // ingress snapshot + actual ReadDrivenJoint read).
+            var forged = new DoseEvent
+            {
+                Kind = DoseEventKind.TargetReached,
+                Side = HandSide.Right,
+                Source = "MANUAL actual-bone",
+                TimestampS = Now(),
+                Achieved = 1.0,
+            };
+            var scorePath = typeof(ObservedDosePolicyLab)
+                .GetMethods(System.Reflection.BindingFlags.Public |
+                            System.Reflection.BindingFlags.Instance)
+                .Where(m => m.Name == "Report")
+                .Count();
+            Assert.AreEqual(0, scorePath,
+                "no public Report(DoseEvent) overload exists");
+            Assert.AreEqual(0, _session.Difficulty, 0.001f,
+                "the forged event moved nothing");
+            Assert.AreEqual(0, _lab.SuccessStreak,
+                "the forged event never reached the streaks");
         }
     }
 }

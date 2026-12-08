@@ -206,8 +206,15 @@ namespace Neuralife.VirtualHand.Rehabilitation
         /// records the full decision. Fail-closed: stale, duplicate,
         /// nonfinite, wrong-side, mirror/replay/assisted events and
         /// events during a stop are refused WITHOUT touching difficulty.
-        /// Returns true when the event COUNTED as voluntary.</summary>
-        public bool Report(DoseEvent e)
+        /// Returns true when the event COUNTED as voluntary.
+        /// r4 (review v10): PRIVATE — this is the internal
+        /// classification core, NOT a public scoring boundary. The only
+        /// public scoring path is <see cref="ReportObservedRep"/>, which
+        /// derives the event from the authorized ingress snapshot and the
+        /// actual ReadDrivenJoint bone read; a caller constructing a
+        /// DoseEvent with TargetReached/Achieved=1/MANUAL source has no
+        /// production route into the streak/difficulty any more.</summary>
+        private bool Report(DoseEvent e)
         {
             if (_stopped)
             {
