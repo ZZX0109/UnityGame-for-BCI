@@ -1,0 +1,60 @@
+{
+ "task": "GLM-H13-102",
+ "round": "r1",
+ "suite": "Neuralife.VirtualHand.Tests.HoverPressFrameGateTests",
+ "platform": "PlayMode",
+ "unity": "2022.3.62f3c1 batchmode -runTests",
+ "summary": {
+  "total": "6",
+  "passed": "6",
+  "failed": "0"
+ },
+ "cases": [
+  {
+   "name": "FirstBelow_Teleport_Lateral_NeverPress",
+   "result": "Passed"
+  },
+  {
+   "name": "SavedScene_CapturePng",
+   "result": "Passed"
+  },
+  {
+   "name": "SourceSwitch_ResetsTrajectory_ForwardsOnce",
+   "result": "Passed"
+  },
+  {
+   "name": "StaleReplay_NeverPresses",
+   "result": "Passed"
+  },
+  {
+   "name": "ThreeUnseenCases_CommitThroughBridge",
+   "result": "Passed"
+  },
+  {
+   "name": "UnseenApproach_CommitsExactlyOneKey",
+   "result": "Passed"
+  }
+ ],
+ "receipts": {
+  "codeSha": "d980d70261281d66e305773c788bede6008469cb",
+  "codeShaNote": "the r1 code+evidence commit, measured from a clean tree BEFORE this receipts file exists",
+  "evidenceHeadSha": "final-HEAD-after-receipts-commit (documented in the receipt commit message; a file cannot contain its own committing SHA)",
+  "unityExitCode": "0",
+  "exitCodeSource": "measured by the runner, not hardcoded",
+  "capture": "r1-scene.png (saved bilateral hover lab: calibrated board slab + three colored key visuals rendered by the scene's capture camera)"
+ },
+ "spec_acceptance_covered": {
+  "three_unseen_commit_cases": "ThreeUnseenCases_CommitThroughBridge (three unseen columns, above->below->release each, forwarded through the accepted bridge path)",
+  "teleport_never_ghost_key": "FirstBelow_Teleport_Lateral_NeverPress (beyond-window and beyond-displacement descents suppressed)",
+  "first_below_never_ghost_key": "same test, first-below counter pinned",
+  "depth_beyond_6mm_never_ghost_key": "deep-through counter pinned (unconditional anti-through)",
+  "stale_replay_never_ghost_key": "StaleReplay_NeverPresses (a replayed source stamp is suppressed as stale)",
+  "source_switch_resets_and_forwards_once": "SourceSwitch_ResetsTrajectory_ForwardsOnce (ResetCount+1, first-below starts over, original frame forwarded for ingress-owned cancellation)",
+  "saved_scene_visual": "SavedScene_CapturePng (pixel-diverse content gate over the rendered lab)"
+ },
+ "boundaries": {
+  "sharedFilesEdited": "VirtualHand.Editor.asmdef / VirtualHand.Tests.asmdef / VirtualHand.PlayTests.asmdef references ONLY (additive; the new gate asmdef must be reachable) + HoverKeyboard.asmdef (task-owned, new)",
+  "ingressClassifierTextConsumer": "UNTOUCHED (H12-106 / H12-151 / H12-022 / H13-101 calibration all read-only)"
+ },
+ "result": "PASS"
+}
