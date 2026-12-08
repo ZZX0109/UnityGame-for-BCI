@@ -197,6 +197,7 @@ namespace Neuralife.VirtualHand
         bool RetargetTypedPayload(SeatedHandSide side, PublicJointSample[] typedPayload)
         {
             var target = side == SeatedHandSide.Left ? _leftLegacySlots : _rightLegacySlots;
+            var stream = Stream(side);
 
             var check = JointLayoutBridge.ToLegacySlots(typedPayload, target);
             if (side == SeatedHandSide.Left) _leftPayloadValid = check.Ok;
@@ -209,16 +210,68 @@ namespace Neuralife.VirtualHand
             }
 
             // production wiring: enum-indexed consumption of the bridged table
-            var poses = new Pose[(int)TrackedJointLayout.JointCount];
-            var validity = new bool[(int)TrackedJointLayout.JointCount];
+            var poses = stream.RetargetPoses;
+            var validity = stream.RetargetValidity;
+            poses[0] = default;
+            validity[0] = false;
             for (int slot = 1; slot <= JointLayoutBridge.PublicCount; slot++)
             {
                 poses[slot] = target[slot].Value;
                 validity[slot] = target[slot].Valid;
             }
 
-            var controls = new float[20];
-            var fallback = _source == null || !Finite(Stream(side).LastAccepted) ? null
+            ApplyRetargetedControls(side, stream, poses, validity);
+            return true;
+        }
+
+        // The source payload was validated before filtering. Revalidate here
+        // before replacing the visible deep-copied legacy snapshot, matching
+        // ToLegacySlots' fail-closed behavior if the source array changed.
+        bool RetargetFilteredPayload(
+            SeatedHandSide side, PublicJointSample[] declared, StreamSide stream)
+        {
+            var target = side == SeatedHandSide.Left ? _leftLegacySlots : _rightLegacySlots;
+            var check = ReferenceEquals(declared, target)
+                ? LayoutBridgeResult.Fail("ALIAS", "source and destination are the same array")
+                : JointLayoutBridge.ValidatePayload(declared);
+            if (side == SeatedHandSide.Left) _leftPayloadValid = check.Ok;
+            else _rightPayloadValid = check.Ok;
+            if (!check.Ok)
+            {
+                if (side == SeatedHandSide.Left) _leftControlsValid = false;
+                else _rightControlsValid = false;
+                return false;
+            }
+
+            // Keep a fresh immutable sample per legacy slot, as the bridge
+            // did, while avoiding the temporary filtered sample array and
+            // its second set of 26 sample objects.
+            Array.Clear(target, 0, target.Length);
+            var poses = stream.RetargetPoses;
+            var validity = stream.RetargetValidity;
+            poses[0] = default;
+            validity[0] = false;
+            for (int i = 0; i < JointLayoutBridge.PublicCount; i++)
+            {
+                var joint = declared[i];
+                Pose pose = joint.Valid
+                    ? new Pose(stream.Filter.FilteredPosition(i), stream.Filter.FilteredRotation(i))
+                    : joint.Value;
+                target[i + 1] = new PublicJointSample(
+                    joint.Id, pose, joint.Valid, joint.Provenance);
+                poses[i + 1] = pose;
+                validity[i + 1] = joint.Valid;
+            }
+
+            ApplyRetargetedControls(side, stream, poses, validity);
+            return true;
+        }
+
+        void ApplyRetargetedControls(
+            SeatedHandSide side, StreamSide stream, Pose[] poses, bool[] validity)
+        {
+            var controls = stream.RetargetControls;
+            var fallback = _source == null || !Finite(stream.LastAccepted) ? null
                 : side == SeatedHandSide.Left ? _leftLastControls : _rightLastControls;
             if (retargetingMode == HandJointRetargetingMode.IndependentJointAngles)
                 HandJointRetargeter.FillIndependentControls(controls, poses, validity, fallback);
@@ -230,7 +283,6 @@ namespace Neuralife.VirtualHand
             Array.Copy(controls, last, 20);
             if (side == SeatedHandSide.Left) _leftControlsValid = true;
             else _rightControlsValid = true;
-            return true;
         }
 
         /// <summary>
@@ -304,6 +356,15 @@ namespace Neuralife.VirtualHand
 
         sealed class StreamSide
         {
+            internal readonly Vector3[] PositionScratch =
+                new Vector3[JointLayoutBridge.PublicCount];
+            internal readonly Quaternion[] RotationScratch =
+                new Quaternion[JointLayoutBridge.PublicCount];
+            internal readonly Pose[] RetargetPoses =
+                new Pose[(int)TrackedJointLayout.JointCount];
+            internal readonly bool[] RetargetValidity =
+                new bool[(int)TrackedJointLayout.JointCount];
+            internal readonly float[] RetargetControls = new float[20];
             internal SegmentController Segment;
             internal TrackingStabilityFilter Filter;
             internal double LatestSeen = double.NegativeInfinity;
@@ -545,13 +606,14 @@ namespace Neuralife.VirtualHand
                 return false;
             }
 
-            var positions = new Vector3[JointLayoutBridge.PublicCount];
-            var rotations = new Quaternion[JointLayoutBridge.PublicCount];
+            var positions = stream.PositionScratch;
+            var rotations = stream.RotationScratch;
             for (int i = 0; i < declared.Length; i++)
             {
                 var joint = declared[i];
                 if (!joint.Valid)
                 {
+                    positions[i] = Vector3.zero;
                     rotations[i] = Quaternion.identity;
                     continue;
                 }
@@ -574,16 +636,7 @@ namespace Neuralife.VirtualHand
             stream.Filter ??= new TrackingStabilityFilter(JointLayoutBridge.PublicCount);
             stream.Filter.ProcessWithRotations(positions, rotations, frame.jointValidity, dt);
 
-            var filtered = new PublicJointSample[declared.Length];
-            for (int i = 0; i < declared.Length; i++)
-            {
-                var joint = declared[i];
-                var pose = joint.Valid
-                    ? new Pose(stream.Filter.FilteredPosition(i), stream.Filter.FilteredRotation(i))
-                    : joint.Value;
-                filtered[i] = new PublicJointSample(joint.Id, pose, joint.Valid, joint.Provenance);
-            }
-            if (!RetargetTypedPayload(side, filtered))
+            if (!RetargetFilteredPayload(side, declared, stream))
             {
                 ResetStream(stream);
                 return false;
