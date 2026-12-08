@@ -107,6 +107,137 @@ namespace Neuralife.VirtualHand.Rehabilitation
             if (Application.isPlaying) Tint(_tintColor);
         }
 
+        // ---- r2 (review r1): the RUNTIME operator layer - the scene
+        // is operable without touching test code: 1-4 select the
+        // pattern (applied to the ghost AND armed on the accepted
+        // verifier), Tab switches the mirrored side, G toggles the
+        // guidance display off/on. Batchmode drives the same public
+        // methods the keys map to (the accepted H17-134 pattern). ----
+
+        /// <summary>Guidance display state (the G key toggles it).
+        /// True while the PRESET_REFERENCE ghost is visible.</summary>
+        public bool GuidanceEnabled { get; private set; } = true;
+
+        /// <summary>The phase the operator layer applies (arrow keys
+        /// ramp it 0..1 in steps).</summary>
+        public float OperatorPhase { get; private set; } = 1f;
+
+        /// <summary>Typed refusal of the last operator action.</summary>
+        public string LastOperatorRefusal { get; private set; } =
+            string.Empty;
+
+        /// <summary>Applies one operator key press (Update maps
+        /// Input.GetKeyDown 1:1; batchmode drives this directly).
+        /// Alpha1..4 select the accepted patterns, Tab switches the
+        /// mirrored side, G toggles the guidance display.</summary>
+        public void OperatorKey(KeyCode key)
+        {
+            switch (key)
+            {
+                case KeyCode.Alpha1:
+                    OperatorSelect(HandExercisePattern.FlatHand());
+                    break;
+                case KeyCode.Alpha2:
+                    OperatorSelect(HandExercisePattern.HookFist());
+                    break;
+                case KeyCode.Alpha3:
+                    OperatorSelect(HandExercisePattern.FullFist());
+                    break;
+                case KeyCode.Alpha4:
+                    OperatorSelect(HandExercisePattern.TableHand());
+                    break;
+                case KeyCode.Tab:
+                    side = side == HandSide.Left
+                        ? HandSide.Right : HandSide.Left;
+                    LastOperatorRefusal = string.Empty;
+                    break;
+                case KeyCode.G:
+                    GuidanceEnabled = !GuidanceEnabled;
+                    ApplyGuidanceVisibility();
+                    LastOperatorRefusal = string.Empty;
+                    break;
+                case KeyCode.UpArrow:
+                    OperatorPhase = Mathf.Clamp01(OperatorPhase + 0.25f);
+                    ReapplyCurrentPattern();
+                    break;
+                case KeyCode.DownArrow:
+                    OperatorPhase = Mathf.Clamp01(OperatorPhase - 0.25f);
+                    ReapplyCurrentPattern();
+                    break;
+            }
+        }
+
+        void OperatorSelect(HandExercisePattern pattern)
+        {
+            // the same selection arms the accepted verifier (the real
+            // hand's scoring path) and drives the ghost display
+            if (verifier != null &&
+                !verifier.SelectPatternAndSide(pattern, side,
+                    OperatorPhase))
+            {
+                LastOperatorRefusal = "verifier: " +
+                                      verifier.LastRefusal;
+                return;
+            }
+            if (!ApplyPatternToGhost(pattern, OperatorPhase))
+            {
+                LastOperatorRefusal = "ghost: " + LastRefusal;
+                return;
+            }
+            LastOperatorRefusal = string.Empty;
+        }
+
+        void ReapplyCurrentPattern()
+        {
+            // the operator ramped the phase: re-display the same
+            // pattern at the new phase (the verifier re-arms too)
+            if (PatternId == "none" || PatternId == null) return;
+            if (verifier != null && verifier.ActiveSide != side) return;
+            // the accepted pattern factory by id keeps the operator
+            // layer free of a second pattern registry
+            switch (PatternId)
+            {
+                case "flat_hand":
+                    OperatorSelect(HandExercisePattern.FlatHand());
+                    break;
+                case "hook_fist":
+                    OperatorSelect(HandExercisePattern.HookFist());
+                    break;
+                case "full_fist":
+                    OperatorSelect(HandExercisePattern.FullFist());
+                    break;
+                case "table_hand":
+                    OperatorSelect(HandExercisePattern.TableHand());
+                    break;
+            }
+        }
+
+        void ApplyGuidanceVisibility()
+        {
+            if (GhostRoot == null) return;
+            GhostRoot.SetActive(GuidanceEnabled);
+        }
+
+        void Update()
+        {
+            EnsureGhostRoot();
+            if (Input.GetKeyDown(KeyCode.Alpha1))
+                OperatorKey(KeyCode.Alpha1);
+            if (Input.GetKeyDown(KeyCode.Alpha2))
+                OperatorKey(KeyCode.Alpha2);
+            if (Input.GetKeyDown(KeyCode.Alpha3))
+                OperatorKey(KeyCode.Alpha3);
+            if (Input.GetKeyDown(KeyCode.Alpha4))
+                OperatorKey(KeyCode.Alpha4);
+            if (Input.GetKeyDown(KeyCode.Tab)) OperatorKey(KeyCode.Tab);
+            if (Input.GetKeyDown(KeyCode.G)) OperatorKey(KeyCode.G);
+            if (Input.GetKeyDown(KeyCode.UpArrow))
+                OperatorKey(KeyCode.UpArrow);
+            if (Input.GetKeyDown(KeyCode.DownArrow))
+                OperatorKey(KeyCode.DownArrow);
+            RefreshStatus();
+        }
+
         /// <summary>Resolves the ghost hierarchy when the component
         /// was loaded from a saved scene (GhostRoot is a runtime
         /// reference): the builder names the clone

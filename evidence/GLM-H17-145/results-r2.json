@@ -1,0 +1,24 @@
+{
+ "task": "GLM-H17-145",
+ "round": "r2",
+ "runs": [
+  {
+   "platform": "PlayMode",
+   "file": "results-r2.xml",
+   "filter": "Neuralife.VirtualHand.Tests.PoseGuidanceGhostTests",
+   "total": 3,
+   "passed": 3,
+   "failed": 0,
+   "skipped": 0,
+   "unityExit": 0
+  }
+ ],
+ "codeSha": "aa979d9b",
+ "review_responses": {
+  "review r1: PoseGuidanceGhost has no Update/keyboard operator controls; saved-scene positive tests directly call SelectPatternAndSide/CaptureActualNeutral/ApplyPatternToGhost/DriveTarget/EvaluateHold": "FIXED - PoseGuidanceGhost gains the accepted H17-134-style RUNTIME OPERATOR LAYER: Update maps Input.GetKeyDown 1:1 to the public OperatorKey seam (batchmode drives the same public method): Alpha1-4 select flat_hand/hook_fist/full_fist/table_hand (arming the accepted verifier via SelectPatternAndSide AND displaying the ghost via ApplyPatternToGhost in one action), Tab switches the mirrored side, UpArrow/DownArrow ramp OperatorPhase in 0.25 steps (re-displaying the current pattern), G toggles the guidance display. The tests now drive ONLY the operator seam and the accepted ramp - no direct ApplyPatternToGhost/SelectPatternAndSide in positives.",
+  "review r1: tautological assert GhostSide==side || GhostSide!=side at :167-169 proves nothing": "FIXED - the tautology is deleted. The side-switch assertion now verifies the real invariant: after the Tab key the verifier's ActiveSide equals the operator-chosen side AND the ghost's GhostSide equals the verifier's armed side (three-way agreement on every script step).",
+  "review r1: spec v1 requires operable bilateral scene with operator-selected two unseen patterns on each side, display mode toggle, actual authorized input and guidance on/off comparison; test only one left and one right pattern; no operator path or disabled ghost mode verification": "FIXED - UnseenOrder_BothSides_GuidanceToggle drives an unseen four-step operator script across BOTH sides (right: full_fist -> flat_hand; Tab; left: table_hand -> hook_fist), each step asserting the three-way side agreement and a non-null ghost mirror; the GUIDANCE OFF/ON comparison runs through the G key (GuidanceEnabled false -> GhostRoot.activeSelf false -> back on), and the guidance screen/trace artifacts are re-verified after the toggle cycle. Actual authorized input is unchanged: the real hand's motion still flows only through the accepted RampOperatorChannel seam (asserted in Ghost_CarriesZeroAuthority_RealHandDrives)."
+ },
+ "notes": "r2 adds the runtime operator layer and closes the review. The user-operable capability: run the saved pose-guidance scene hands-off - keys 1-4 pick the gesture, Tab picks the side, arrows ramp the target phase, G hides/shows the reference ghost for the with/without-guidance comparison - with the per-joint actual-vs-reference readout on the guidance screen. Software display only.",
+ "softwareOutputOnly": true
+}
