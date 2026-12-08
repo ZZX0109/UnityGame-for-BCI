@@ -2,6 +2,14 @@
 
 所有时间使用 Asia/Shanghai（UTC+08:00）。本文件按检查轮次追加，保留历史，不将作者报告自动记为验收通过。
 
+## 2026-12-08｜A4 裸露腕部和前臂
+
+- 开始前确认 A4 远端 HEAD `fa9d9a51bb16c569e7dd1faeb62a4e6e57099655`；实现提交 `9a994360`（`Use bare skin forearms in first-person hands`）。修改只在 A4 开发分支，没有合并生产分支。
+- 第一人称手部构建器现生成并保存基于 Elena 腕部网格截面的裸皮肤前臂；运行时兼容路径在 `FirstPersonWrist.Awake` 创建一次性网格，并禁用旧编织腕口。前臂取现有 Elena 皮肤材质和手部贴图的掌面肤色区域，向近端延伸 0.24 m，腕部向手掌重叠 0.002 m。
+- 身体预览的连续手臂组件已由 `ContinuousArmSleeve` 改为 `ContinuousBareArmVisual`，从肩、肘、腕锚点生成皮肤材质手臂。对应装配器、PlayMode 测试文件和集成预览断言已改名；新增 `FirstPersonHandsUseBareSkinForearmsAndDisableLegacyCuffs` 定向回归用例。
+- 当前序列化 `FirstPersonHands.prefab` 中的两个旧 `Woven wrist cuff` 对象已设为 inactive；构建器输出新的裸皮肤网格。该 Unity 生成网格本轮未生成，因为正式调度仍为 `SAFE_STOP`。
+- 静态 `git diff --cached --check` 通过；未运行 Unity 编译、EditMode/PlayMode、场景或 XML，也没有运行时外观截图。新的网格/贴图接缝、左右手外观和首帧执行顺序仍待解除 SAFE_STOP 后验证。详见 `evidence/Neuralife/A4-bare-forearm-20261208.md`。
+
 ## 2026-12-08｜A4 指尖目标拖动缓冲复用
 
 - 针对 `FingertipTargetHandle.OnMouseDrag → ApplyPosition → FingertipTargetLab.Resolve` 每次拖动都执行 IK 的实际热路径，增加每手可复用的结果缓冲。拖动时重复使用结果对象、稳定目标数对应的 Tip 数组/对象，以及按索引复用的状态行；Driver 的只读 `LastControls` 直接同步读取，删除此前额外的 20 通道克隆。
