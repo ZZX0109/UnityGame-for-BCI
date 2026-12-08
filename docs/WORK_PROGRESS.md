@@ -2,6 +2,13 @@
 
 所有时间使用 Asia/Shanghai（UTC+08:00）。本文件按检查轮次追加，保留历史，不将作者报告自动记为验收通过。
 
+## 2026-12-08｜Neuralife A4 指尖 IK 展开自由度
+
+- 从 GitHub 已同步基线 `b58ecc7d46722f31232daa7768e88b9241cd3cfe` 继续，在隔离分支加入四个非拇指的掌面展开 DOF。展开轴和正向沿用 `HandRigDriver` 的腕部、MCP、指尖几何规则；ROM 使用各侧 Driver 配置的 `maxSpreadDeg`，中性通道值为 0.5。
+- 修改范围：`FingertipIkPoseProvider`、`FingertipTargetLabBridge`、既有 EditMode 测试、A4 来源与进度记录。没有改 `VirtualHandHost`、`HandInputRouter`、`HandRigDriver`、`NeuralifeDemoController`，也没有覆盖其他工作区。
+- 新增合成掌型断言：目标由 5° index 展开生成，预期 19 DOF 且 index spread 输出到20通道索引7。因正式调度仍为 SAFE_STOP，本轮未运行 Unity 测试；没有 XML、实际 Elena 场景运行或轨迹证据。`git diff --check` 通过只代表补丁空白格式检查，不代表编译或运动验收。
+- 该提交只推进 A4 算法，不构成阶段验收。拇指对掌、真实运行时残差、左右手独立性、双模式/追踪输入和运动质量 XML仍待完成；不把合成目标称为人体测量。
+
 ## 固定协作约定（2026-11-17）
 
 - 每30分钟在当前Codex聊天检查并推进一次，自动化名称“虚拟手协作调度”，ID `automation-2`，状态已启用。

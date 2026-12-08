@@ -67,7 +67,9 @@ namespace Neuralife.VirtualHand
                     "missing profile asset " + RightProfilePath);
             HandRigDriver rightDriver = FindHandRigDriver(rightRoot);
             var rightProvider = FingertipIkPoseProvider.BuildFromProfile(
-                rightProfile, rightRoot, "R", null);
+                rightProfile, rightRoot, "R", null,
+                maxSpreadDeg: rightDriver != null
+                    ? Mathf.Abs(rightDriver.maxSpreadDeg) : 10f);
             _right = new FingertipTargetLab(rightProvider, "R", rightRoot,
                 () => CopyCurrentControls(rightDriver));
 
@@ -77,8 +79,12 @@ namespace Neuralife.VirtualHand
             var leftProfile = LoadProfileFromPath(LeftProfilePath);
             HandRigDriver leftDriver = FindHandRigDriver(leftRoot);
             var leftProvider = leftProfile != null
-                ? FingertipIkPoseProvider.BuildFromProfile(leftProfile, leftRoot, "L", null)
-                : FingertipIkPoseProvider.BuildFromProfile(rightProfile, leftRoot, "L", null);
+                ? FingertipIkPoseProvider.BuildFromProfile(leftProfile, leftRoot, "L", null,
+                    maxSpreadDeg: leftDriver != null
+                        ? Mathf.Abs(leftDriver.maxSpreadDeg) : 10f)
+                : FingertipIkPoseProvider.BuildFromProfile(rightProfile, leftRoot, "L", null,
+                    maxSpreadDeg: leftDriver != null
+                        ? Mathf.Abs(leftDriver.maxSpreadDeg) : 10f);
             _left = new FingertipTargetLab(leftProvider, "L", leftRoot,
                 () => CopyCurrentControls(leftDriver));
         }

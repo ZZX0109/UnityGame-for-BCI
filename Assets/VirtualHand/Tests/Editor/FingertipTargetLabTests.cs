@@ -57,6 +57,37 @@ namespace Neuralife.VirtualHand.Tests
             return root;
         }
 
+        static GameObject SpreadRig()
+        {
+            var root = new GameObject("root");
+            var wrist = new GameObject("hand.R_02");
+            wrist.transform.SetParent(root.transform, false);
+            Vector3[] mcpPositions =
+            {
+                new Vector3(0.06f, 0f, 0.06f),
+                new Vector3(0.10f, 0f, 0.03f),
+                new Vector3(0.10f, 0f, 0.01f),
+                new Vector3(0.10f, 0f, -0.01f),
+                new Vector3(0.10f, 0f, -0.03f),
+            };
+            for (int digit = 0; digit < Fingers.Length; digit++)
+            {
+                Transform parent = root.transform;
+                for (int k = 1; k <= 3; k++)
+                {
+                    var bone = new GameObject($"{Fingers[digit]}_0{k}.R");
+                    bone.transform.SetParent(parent, false);
+                    bone.transform.localPosition = k == 1
+                        ? mcpPositions[digit] : new Vector3(0.1f, 0f, 0f);
+                    parent = bone.transform;
+                }
+                var end = new GameObject($"{Fingers[digit]}_03.R_end");
+                end.transform.SetParent(parent, false);
+                end.transform.localPosition = new Vector3(0.1f, 0f, 0f);
+            }
+            return root;
+        }
+
         FingertipIkPoseProvider StraightProvider(out GameObject rig)
         {
             rig = StraightRig();
@@ -75,6 +106,34 @@ namespace Neuralife.VirtualHand.Tests
                     "the true tip includes the *_03.R_end offset");
                 Assert.That(provider.DofCount, Is.EqualTo(15),
                     "the five terminal joints each contribute a distal flexion DOF");
+            }
+            finally { UnityEngine.Object.DestroyImmediate(rig); }
+        }
+
+        [Test]
+        public void Provider_UsesPalmNormalForSpreadAndMapsNeutralAtHalfControl()
+        {
+            var rig = SpreadRig();
+            try
+            {
+                var provider = FingertipIkPoseProvider.BuildFromProfile(
+                    StraightProfile(), rig.transform, "R", null, maxSpreadDeg: 10f);
+                Assert.That(provider.DofCount, Is.EqualTo(19),
+                    "native wrist and endpoint geometry adds four non-thumb spread DOFs");
+
+                Vector3 mcp = rig.transform.InverseTransformPoint(
+                    rig.transform.Find("index_01.R").position);
+                Vector3 target = mcp + Quaternion.AngleAxis(
+                    5f, Vector3.down) * (provider.TipBindPosition(1) - mcp);
+                var result = provider.SolveTargets(new[]
+                {
+                    new FingertipIkTarget { Digit = 1, Position = target },
+                }, null);
+
+                Assert.That(result.Tips[0].Reached, Is.True,
+                    "a target produced by the modeled spread axis should be reachable");
+                Assert.That(result.Controls[7], Is.EqualTo(0.75f).Within(0.02f),
+                    "5 degrees within a -10..+10 degree spread ROM maps to 0.75");
             }
             finally { UnityEngine.Object.DestroyImmediate(rig); }
         }

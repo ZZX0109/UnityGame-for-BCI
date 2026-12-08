@@ -117,12 +117,13 @@ namespace Neuralife.VirtualHand.H05
         // the distal _03 joint when an endpoint marker is available.
         readonly int[] _dofDigit;
         readonly int[] _dofChainIndex;   // chain bone index (0 = chain root)
-        readonly int[] _dofAxis;         // 0 = flexion; 2 reserved for spread
+        readonly int[] _dofAxis;         // 0 = flexion; 2 = per-finger spread
         readonly float[] _minRad, _maxRad;
 
         // Per-chain fixed geometry (frozen prefab bind localPositions).
         readonly Vector3[][] _chainLocalPos; // chain joints followed by the terminal tip point when present
         readonly int[] _tipIndex;            // index of the terminal point in the FK chain
+        readonly Vector3[] _spreadAxisRoot;   // palm-normal axes in the frozen rig-root frame
 
         readonly float[] _chainReachM;       // sum of |offsets|, per chain
         readonly int _dofCount;
@@ -135,6 +136,7 @@ namespace Neuralife.VirtualHand.H05
 
         FingertipIkPoseProvider(
             Vector3[][] chainLocalPos, int[] tipIndex, float[] chainReachM,
+            Vector3[] spreadAxisRoot,
             int[] dofDigit, int[] dofChainIndex, int[] dofAxis,
             FingertipIkRom rom, string side, float[] defaultControls20,
             float toleranceM, int maxIterations, float damping, float reachMarginM)
@@ -142,6 +144,7 @@ namespace Neuralife.VirtualHand.H05
             _chainLocalPos = chainLocalPos;
             _tipIndex = tipIndex;
             _chainReachM = chainReachM;
+            _spreadAxisRoot = spreadAxisRoot;
             _dofDigit = dofDigit;
             _dofChainIndex = dofChainIndex;
             _dofAxis = dofAxis;
@@ -172,6 +175,7 @@ namespace Neuralife.VirtualHand.H05
             (Vector3[][])_chainLocalPos.Clone();
         public int[] ExportDofDigitForParity() => (int[])_dofDigit.Clone();
         public int[] ExportDofChainIndexForParity() => (int[])_dofChainIndex.Clone();
+        public int[] ExportDofAxisForParity() => (int[])_dofAxis.Clone();
         /// <summary>Fixed root→tip reach per digit (0..4), metres.</summary>
         public float ChainReach(int digit) => _chainReachM[digit];
 
@@ -219,12 +223,16 @@ namespace Neuralife.VirtualHand.H05
             FingertipIkRom rom, float toleranceM = DefaultToleranceM,
             int maxIterations = DefaultMaxIterations,
             float damping = DefaultDamping,
-            float reachMarginM = DefaultReachMarginM)
+            float reachMarginM = DefaultReachMarginM,
+            float maxSpreadDeg = 10f)
         {
             if (profile == null || profile.bones == null || profile.bones.Length == 0)
                 throw new ArgumentException("profile must declare bones", nameof(profile));
             if (rigRoot == null)
                 throw new ArgumentException("rigRoot is required", nameof(rigRoot));
+            if (float.IsNaN(maxSpreadDeg) || float.IsInfinity(maxSpreadDeg) || maxSpreadDeg < 0f)
+                throw new ArgumentOutOfRangeException(nameof(maxSpreadDeg),
+                    "maxSpreadDeg must be finite and non-negative");
 
             // Resolve the actual rig root (the profile path may or may not
             // include the FBX armature prefix; match from the bottom).
@@ -252,6 +260,7 @@ namespace Neuralife.VirtualHand.H05
             var tipIndex = new int[5];
             var chainReachM = new float[5];
             var boneIndexes = new int[5][];
+            var hasEndpoint = new bool[5];
 
             for (int digit = 0; digit < 5; digit++)
             {
@@ -262,6 +271,7 @@ namespace Neuralife.VirtualHand.H05
                         nameof(profile));
                 Transform endpoint = FindBySegment(resolved, endpointSegments[digit]);
                 int endpointCount = endpoint != null ? 1 : 0;
+                hasEndpoint[digit] = endpoint != null;
                 chainLocalPos[digit] =
                     new Vector3[boneIndexes[digit].Length + endpointCount];
                 for (int k = 0; k < boneIndexes[digit].Length; k++)
@@ -294,12 +304,23 @@ namespace Neuralife.VirtualHand.H05
                 tipBindWorld[digit] =
                     chainLocalPos[digit][chainLocalPos[digit].Length - 1];
 
+            // Match HandRigDriver's native spread geometry: derive the palm
+            // normal from the wrist→middle MCP and index→little MCP vectors,
+            // then choose each finger's sign so positive spread moves away
+            // from its neighbour. Without the authored wrist/end markers we
+            // omit spread DOFs rather than inventing a coordinate axis.
+            Vector3[] spreadAxisRoot = BuildSpreadAxes(resolved, chainLocalPos, hasEndpoint);
+
             // Flexion DOFs follow the chain links. When an endpoint marker
             // was appended, its link is the distal _03 joint and maps to
-            // the digit's third flexion channel. Spread remains unsupported.
+            // the digit's third flexion channel. Four non-thumb fingers also
+            // get a spread DOF on the _01 MCP when native palm geometry exists.
             var dofDigit = new List<int>();
             var dofChainIndex = new List<int>();
             var dofAxis = new List<int>();
+            var defaultMinRad = new List<float>();
+            var defaultMaxRad = new List<float>();
+            float spreadLimitRad = maxSpreadDeg * Mathf.Deg2Rad;
             for (int digit = 0; digit < 5; digit++)
             {
                 int chainLen = chainLocalPos[digit].Length;
@@ -308,12 +329,24 @@ namespace Neuralife.VirtualHand.H05
                     dofDigit.Add(digit);
                     dofChainIndex.Add(k);
                     dofAxis.Add(0);
+                    defaultMinRad.Add(0f);
+                    defaultMaxRad.Add(Mathf.PI / 2f);
+
+                    if (digit > 0 && k == 1 && maxSpreadDeg > 0f &&
+                        spreadAxisRoot[digit].sqrMagnitude > 1e-8f)
+                    {
+                        dofDigit.Add(digit);
+                        dofChainIndex.Add(k);
+                        dofAxis.Add(2);
+                        defaultMinRad.Add(-spreadLimitRad);
+                        defaultMaxRad.Add(+spreadLimitRad);
+                    }
                 }
             }
 
-            // The default is a modeled 0..90 degree flexion envelope. Zero
-            // angle maps to the open control value (0), not the midpoint of
-            // a symmetric interval (0.5). Calibrated callers may supply ROM.
+            // Default flexion is modeled as 0..90 degrees. Spread is centered
+            // at 0 degrees and maps to the driver's neutral 0.5 control. A
+            // calibrated caller may supply a full ROM table for this DOF list.
             if (rom == null)
             {
                 rom = new FingertipIkRom
@@ -322,7 +355,10 @@ namespace Neuralife.VirtualHand.H05
                     MaxRad = new float[dofDigit.Count],
                 };
                 for (int i = 0; i < dofDigit.Count; i++)
-                    rom.MaxRad[i] = Mathf.PI / 2f;
+                {
+                    rom.MinRad[i] = defaultMinRad[i];
+                    rom.MaxRad[i] = defaultMaxRad[i];
+                }
             }
             if (rom.MinRad.Length < dofDigit.Count || rom.MaxRad.Length < dofDigit.Count)
                 throw new ArgumentException(
@@ -331,13 +367,53 @@ namespace Neuralife.VirtualHand.H05
                     nameof(rom));
 
             var provider = new FingertipIkPoseProvider(
-                chainLocalPos, tipIndex, chainReachM,
+                chainLocalPos, tipIndex, chainReachM, spreadAxisRoot,
                 dofDigit.ToArray(), dofChainIndex.ToArray(), dofAxis.ToArray(),
                 rom, side, BuildDefaultControls(profile.openControls),
                 toleranceM, maxIterations, damping, reachMarginM);
             provider._rigRoot = resolved;
             provider._tipBindWorld = tipBindWorld; // hour17 r2: frozen tip world positions
             return provider;
+        }
+
+        static Vector3[] BuildSpreadAxes(
+            Transform rigRoot, Vector3[][] chainLocalPos, bool[] hasEndpoint)
+        {
+            var axes = new Vector3[5];
+            Transform wrist = FindBySegment(rigRoot, "hand.R_02");
+            if (wrist == null || hasEndpoint.Length < 5) return axes;
+            for (int digit = 1; digit < 5; digit++)
+                if (!hasEndpoint[digit]) return axes;
+
+            Vector3 wristPos = rigRoot.InverseTransformPoint(wrist.position);
+            Vector3 palmLongitudinal = chainLocalPos[2][0] - wristPos;
+            Vector3 palmLateral = chainLocalPos[4][0] - chainLocalPos[1][0];
+            Vector3 palmNormal = Vector3.Cross(palmLongitudinal, palmLateral);
+            if (palmNormal.sqrMagnitude < 1e-8f) return axes;
+            palmNormal.Normalize();
+
+            for (int finger = 0; finger < 4; finger++)
+            {
+                int digit = finger + 1;
+                Vector3 end = chainLocalPos[digit][chainLocalPos[digit].Length - 1];
+                Vector3 reference;
+                if (finger == 0) reference = chainLocalPos[2][chainLocalPos[2].Length - 1];
+                else if (finger == 1)
+                    reference = (chainLocalPos[1][chainLocalPos[1].Length - 1] +
+                                 chainLocalPos[3][chainLocalPos[3].Length - 1]) * 0.5f;
+                else if (finger == 2)
+                    reference = (chainLocalPos[2][chainLocalPos[2].Length - 1] +
+                                 chainLocalPos[4][chainLocalPos[4].Length - 1]) * 0.5f;
+                else reference = chainLocalPos[3][chainLocalPos[3].Length - 1];
+
+                Vector3 awayFromNeighbor = end - reference;
+                Vector3 positiveMotion = Vector3.Cross(
+                    palmNormal, end - chainLocalPos[digit][0]);
+                float sign = Vector3.Dot(positiveMotion, awayFromNeighbor) < 0f
+                    ? -1f : 1f;
+                axes[digit] = palmNormal * sign;
+            }
+            return axes;
         }
 
         internal Transform _rigRoot;
@@ -393,8 +469,9 @@ namespace Neuralife.VirtualHand.H05
                 Quaternion acc = Quaternion.identity;
                 for (int k = 1; k < pos.Length; k++)
                 {
-                    if (k == 1)
-                        acc = Quaternion.AngleAxis(SpreadDeg(prm, digit), Vector3.up) * acc;
+                    if (k == 1 && _spreadAxisRoot[digit].sqrMagnitude > 1e-8f)
+                        acc = Quaternion.AngleAxis(
+                            SpreadDeg(prm, digit), _spreadAxisRoot[digit]) * acc;
                     acc = Quaternion.AngleAxis(FlexDeg(prm, digit, k), Vector3.forward) * acc;
                     Vector3 offset = _chainLocalPos[digit][k] - _chainLocalPos[digit][k - 1];
                     pos[k] = pos[k - 1] + acc * offset;
@@ -749,7 +826,8 @@ namespace Neuralife.VirtualHand.H05
                 Vector3 tip = positions[digit][_tipIndex[digit]];
                 Vector3 pivot = positions[digit][chainIndex - 1];
                 Vector3 r = tip - pivot;
-                Vector3 axis = _dofAxis[c] == 2 ? Vector3.up : Vector3.forward;
+                Vector3 axis = _dofAxis[c] == 2
+                    ? _spreadAxisRoot[digit] : Vector3.forward;
                 Vector3 j = Vector3.Cross(axis, r);
                 for (int t = 0; t < targets.Count; t++)
                 {
