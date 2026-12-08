@@ -1,0 +1,122 @@
+{
+  "task": "GLM-H17-139",
+  "round": "r8",
+  "generatedAt": "2026-12-08",
+  "source": "NUnit XML results-r8.xml (Unity 2022.3.62f3c1 PlayMode WITH graphics pipeline, -testFilter Neuralife.VirtualHand.Tests.MultiDigitCoactivationLabTests)",
+  "summary": {
+    "total": "20",
+    "passed": "20",
+    "failed": "0",
+    "inconclusive": "0",
+    "skipped": "0"
+  },
+  "tests": [
+    {
+      "name": "CausalChain_TypedRefusal_AndIndependentWriterRefused",
+      "result": "Passed",
+      "duration": "0.944251"
+    },
+    {
+      "name": "DropoutThenReentry_NoInstantCompletion",
+      "result": "Passed",
+      "duration": "2.339383"
+    },
+    {
+      "name": "FreshEvidence_TypedRefusals",
+      "result": "Passed",
+      "duration": "0.451388"
+    },
+    {
+      "name": "GrantRevocation_ResetsAndStopsScoring",
+      "result": "Passed",
+      "duration": "1.275503"
+    },
+    {
+      "name": "IllegalGoalFlexion_TypedRefusal_NoTrial",
+      "result": "Passed",
+      "duration": "0.273525"
+    },
+    {
+      "name": "InvalidConfigurations_TypedRefusals",
+      "result": "Passed",
+      "duration": "0.013298"
+    },
+    {
+      "name": "OperatorGoalKeys_CycleLegalLevels_PerPickedFinger",
+      "result": "Passed",
+      "duration": "0.011544"
+    },
+    {
+      "name": "SavedScene_Exists_WithExpectedWiring",
+      "result": "Passed",
+      "duration": "0.011542"
+    },
+    {
+      "name": "SavedScene_Operates_AuthorizedFrames",
+      "result": "Passed",
+      "duration": "0.426985"
+    },
+    {
+      "name": "SavedSceneKeyboardControls_UnseenChoice_GameViewCapture",
+      "result": "Passed",
+      "duration": "3.249304"
+    },
+    {
+      "name": "SavedSceneOperator_UnseenChoice_OperatesTracesCaptures",
+      "result": "Passed",
+      "duration": "3.175366"
+    },
+    {
+      "name": "StuckTarget_FailsEvenIfOthersReach",
+      "result": "Passed",
+      "duration": "1.177998"
+    },
+    {
+      "name": "StuckThenRecovery_CanComplete",
+      "result": "Passed",
+      "duration": "1.734308"
+    },
+    {
+      "name": "ThreeTargets_SameEpochRevisionSequence_Completes",
+      "result": "Passed",
+      "duration": "1.264386"
+    },
+    {
+      "name": "TwoTargets_ReachSimultaneously_Completes",
+      "result": "Passed",
+      "duration": "1.263912"
+    },
+    {
+      "name": "UnseenThreeFinger_PerFingerGoals_SavedScene",
+      "result": "Passed",
+      "duration": "4.153699"
+    },
+    {
+      "name": "WholeHandFist_NonTargetLeakage_Penalized",
+      "result": "Passed",
+      "duration": "1.094672"
+    },
+    {
+      "name": "WrongSideFrame_CannotScore",
+      "result": "Passed",
+      "duration": "0.826835"
+    },
+    {
+      "name": "ZZ_EscapeMidTrial_CannotScoreOrCommitPostCancel",
+      "result": "Passed",
+      "duration": "2.440291"
+    },
+    {
+      "name": "ZZ_SelectionsLockedWhileTrialRunning",
+      "result": "Passed",
+      "duration": "0.337326"
+    }
+  ],
+  "review_R7_items_addressed": [
+    "root cause of the flat capture found and fixed: the r7 suite ran with -nographics, so GfxDevice was null and cam.Render() produced a 100% (205,205,205) quad; the r8 suite runs WITH the graphics pipeline (GfxDevice device client created, verified in unity-run-r8.log)",
+    "content asserts replace the file-size-only gate: unique colors > 100, lit share > 1%, scene background < 98.5% of frame, > 2000 bright hand/readout pixels, plus readout text asserts (COACTIVATION header, tgt=/act= per-finger lines)",
+    "scene.png recaptured for an UNSEEN operator choice (LEFT ring+little via the L/4/5/Return key path): both hands and the full readout are legible — per-finger tgt/act/err, source=Manual, routed=yes, ACHIEVED (verified against the actual PNG)",
+    "visual gate not weakened: the PNG must now survive pixel-content asserts that the r7 flat quad fails on every single one"
+  ],
+  "known_gap": "none new; r7 goal/cancel code untouched (verified 20/20)"
+}

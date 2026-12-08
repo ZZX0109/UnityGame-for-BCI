@@ -945,6 +945,57 @@ namespace Neuralife.VirtualHand.Tests
             tex.Apply();
             RenderTexture.active = null;
             cam.targetTexture = null;
+
+            // r8 (review R7): the capture must show REAL CONTENT — the
+            // r7 PNG was 100% flat background (205,205,205) because the
+            // suite ran with -nographics, and the old file-size assert
+            // could not see it. Assert pixel variety, a lit share well
+            // above a flat floor, and bright text/hand pixels so the
+            // per-finger target/actual/source readout is provably in
+            // frame.
+            var pixels = tex.GetPixels();
+            var colors = new System.Collections.Generic.HashSet<Color>();
+            int lit = 0;
+            foreach (var p in pixels)
+            {
+                colors.Add(p);
+                float lum = p.r * 0.3f + p.g * 0.59f + p.b * 0.11f;
+                if (lum > 0.25f) lit++;
+            }
+            Assert.Greater(colors.Count, 100,
+                "the capture shows real scene content, not a flat quad " +
+                "(a flat render means the GfxDevice is missing — run " +
+                "without -nographics)");
+            Assert.Greater((double)lit / pixels.Length, 0.01,
+                "lit share clears the flat-background floor");
+            // r8: the content bar is "hands + readout on the dark rig
+            // backdrop" (the scene bg is SUPPOSED to dominate); assert
+            // the content pixels exist and the flat-quad failure mode
+            // (exactly one color) cannot return
+            double bgShare = 0;
+            int brightContent = 0;
+            foreach (var p in pixels)
+            {
+                if (Mathf.Abs(p.r - 0.06f) < 0.02f &&
+                    Mathf.Abs(p.g - 0.09f) < 0.02f &&
+                    Mathf.Abs(p.b - 0.14f) < 0.02f)
+                    bgShare++;
+                // white readout text + skin-tone hand pixels
+                if (p.r > 0.5f && p.g > 0.5f && p.b > 0.5f)
+                    brightContent++;
+                else if (p.r > 0.15f && p.g > 0.08f && p.b < 0.12f)
+                    brightContent++;
+            }
+            Assert.Less(bgShare / pixels.Length, 0.985,
+                "the scene background does not own the whole frame " +
+                "(the r7 flat quad was 100% background)");
+            Assert.Greater(brightContent, 2000,
+                "hand + white-readout pixels are present in the frame");
+            StringAssert.Contains("COACTIVATION", op.statusText.text,
+                "the readout text carries the exercise header");
+            StringAssert.Contains("tgt=", op.statusText.text,
+                "the readout text carries the per-finger targets");
+
             var png = tex.EncodeToPNG();
             var dir = System.IO.Path.Combine(Application.dataPath, "..",
                 "evidence", "GLM-H17-139");
@@ -952,7 +1003,11 @@ namespace Neuralife.VirtualHand.Tests
                 System.IO.Directory.CreateDirectory(dir);
             System.IO.File.WriteAllBytes(
                 System.IO.Path.Combine(dir, "scene.png"), png);
-            Assert.Greater(png.Length, 1000L, "the capture is non-trivial");
+            Assert.Greater(png.Length, 20000L,
+                "a content-rich 1280x720 capture dwarfs the flat r7 " +
+                "render (13.5 KB)");
+            UnityEngine.Object.DestroyImmediate(tex);
+            UnityEngine.Object.DestroyImmediate(rt);
         }
 
         [UnityTest]
