@@ -75,7 +75,19 @@ namespace Neuralife.VirtualHand.Tests
                 .Invoke(_inputRouter, new object[]
                 {
                     jointLab2.leftDriver, jointLab2.rightDriver
-                });
+            });
+            // r6 (review v16, proven on sibling H17-136 r8): the router
+            // claims each bound driver as its EXCLUSIVE control writer,
+            // which turns every HandJointLab.SetFlexionControl on that
+            // side into a typed no-op — the accepted joint-seam write
+            // path the reach servo uses. Release the claim on BOTH
+            // sides: the provenance lanes stay live (the pair gate
+            // reads the router's snapshot, not the write claim), and
+            // the accepted seam drives the real bones again.
+            var boundRight = _inputRouter.DriverFor(SeatedHandSide.Right);
+            boundRight?.ReleaseControlWriter(_inputRouter);
+            var boundLeft = _inputRouter.DriverFor(SeatedHandSide.Left);
+            boundLeft?.ReleaseControlWriter(_inputRouter);
             _inputHost = _provHost;
             _inputHost.inputRouter = _inputRouter;
             _lab.inputRouter = _inputRouter;
