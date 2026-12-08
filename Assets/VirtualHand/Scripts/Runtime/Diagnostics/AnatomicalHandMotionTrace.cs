@@ -318,6 +318,9 @@ namespace Neuralife.VirtualHand.Diagnostics
             _motionTraceTargetSideIndex = targetSideIndex;
             _motionTraceTargetControlChannel = targetedControlChannel;
             _motionTraceFrames.Clear();
+            int traceFrameCapacity = Mathf.Clamp(motionTraceFrameLimit, 1, MaxMotionTraceFrameLimit);
+            if (_motionTraceFrames.Capacity < traceFrameCapacity)
+                _motionTraceFrames.Capacity = traceFrameCapacity;
             _motionTraceFrameIndex = 0;
             _motionTraceStartedRealtimeS = Time.realtimeSinceStartupAsDouble;
             _motionTraceLastPath = string.Empty;
