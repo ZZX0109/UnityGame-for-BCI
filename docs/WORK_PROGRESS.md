@@ -2,6 +2,15 @@
 
 所有时间使用 Asia/Shanghai（UTC+08:00）。本文件按检查轮次追加，保留历史，不将作者报告自动记为验收通过。
 
+## 2026-12-08｜离线控制—骨骼响应矩阵审计器
+
+- 开始前重新读取远端 HEAD：生产 R20 为 a0fb6473cadd44de2255b57c502783893540dea2；A2 为 48cbfc1a76da440c8b58ec41e2a9e7c8106bf73c；A4 为 79f06eadd89d6d0c7b0ad2f340bf0bb18baea0e3；A6 为 39d722e28f55e9ae4a1c9340ba16af35fc952a7b。A4 工作树原先干净。BCI-Game 的 codex/game03-integrated-repair 在远端查询无匹配分支输出，本轮没有把记录中的 SHA 当作最新代码。
+- 新增离线分析器，复用 AnatomicalHandMotionTrace 的实际 Elena Transform 轨迹，逐骨骼计算 trace-start 到运动窗峰值的局部旋转变化（度）和腕部局部骨原点位移（Unity units），按目标通道变化幅度归一化；同时检查其余19个控制量的最大偏移，并分别列出直接绑定骨、对侧映射骨和其他骨。
+- v2 显式路由、控制、旋转与位置基线才计入明确隔离覆盖；v1/部分基线只列为 legacy diagnostic。矩阵输出不设行为通过阈值，也不把覆盖本身当成解剖独立性结论。
+- 对当前唯一档案（schema v1，822帧，Left通道0，左右各69根实际骨骼）复算：运动窗820帧，目标通道最大归一化变化0.9744421，其余19通道最大偏移0；直接绑定的 thumb_base.R_03 局部旋转变化10.04217°；对侧最大局部旋转变化约0.0000024°；目标手最大腕局部骨原点位移0.0191173 Unity units。该档案只能作为首帧基线推断的诊断记录。
+- 当前明确基线隔离覆盖为0/40侧别—通道组合；Left通道0有1条legacy诊断，其余39组合无记录。离线分析器合成定向测试3项通过，覆盖显式v2基线、非目标通道串扰拒绝和对侧路由变更拒绝；既有轨迹离线复算无解析错误。
+- 未启动 Unity、PlayMode、场景、XML、build、profiler 或正式实验。文件和复算结果见 evidence/Neuralife/control-response-matrix-audit-20261208/README.md。此轮没有改控制算法或生产链，也没有合并生产分支；实际20通道 Elena 独立控制仍未证明。
+
 ## 2026-12-08｜A4 追踪帧缓冲复用
 
 - 开始前重新读取远端：生产 R20 `a0fb6473cadd44de2255b57c502783893540dea2`；A2 `48cbfc1a76da440c8b58ec41e2a9e7c8106bf73c`；A4 `4dd1fa9320ee5cecee02ffb60301293361c45115`；A6 `39d722e28f55e9ae4a1c9340ba16af35fc952a7b`。A4 工作树干净。
