@@ -9,6 +9,7 @@
 // every sample is an actual bone reading, and a frozen bone (however
 // the slider commands move) can never pass. Software simulation only.
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Globalization;
 using UnityEngine;
@@ -139,6 +140,9 @@ namespace Neuralife.VirtualHand.Rehabilitation
         string _lastSource = string.Empty;
         // r2: the last consumed authorized epoch (samples must advance it)
         long _lastAuthorizedEpoch = -1;
+        // r6: the per-epoch routed-revision ledger (replayed evidence
+        // within one epoch can never score twice)
+        long _lastConsumedRevision = -1;
         // r3: the authorized snapshot's own clock is the dwell clock
         double _lastAuthorizedTime;
         double _lastCallerTime;
@@ -246,6 +250,33 @@ namespace Neuralife.VirtualHand.Rehabilitation
             // r5 (review R4): bound the sampling cadence to this hold
             RecomputeSampleCap();
 
+            // r6 (review 2026-12-08-1645): the causal chain — the rig the
+            // lab SCORES must be exactly the rig the authorized router
+            // writes; refuse typed when the router has not claimed the
+            // scored driver (its first admitted frame does)
+            if (authorizedRouter != null)
+            {
+                var seated = side == HandSide.Left
+                    ? SeatedHandSide.Left : SeatedHandSide.Right;
+                var routedDriver = authorizedRouter.DriverFor(seated);
+                var scoredDriver = side == HandSide.Left
+                    ? lab.leftDriver : lab.rightDriver;
+                if (routedDriver == null)
+                {
+                    LastRefusal = "causal-chain-broken: the authorized " +
+                                  "router has no claimed driver for " +
+                                  side + " (admit the neutral frame first)";
+                    return false;
+                }
+                if (routedDriver != scoredDriver)
+                {
+                    LastRefusal = "causal-chain-broken: the scored " +
+                                  side + " driver is not the router's " +
+                                  "claimed write target";
+                    return false;
+                }
+            }
+
             // r2 (review 2026-12-08-1115): a fresh trial starts from ZERO
             // observational state — the prior trial's last sample time,
             // source and authorized epoch must never leak in (a stale
@@ -255,6 +286,7 @@ namespace Neuralife.VirtualHand.Rehabilitation
             _driftSquareSum = 0f;
             _driftSamples = 0;
             _lastAuthorizedEpoch = -1;
+            _lastConsumedRevision = -1;
             _lastAuthorizedTime = 0;
             _lastCallerTime = 0;
             LastTraceSample = null;
@@ -350,18 +382,41 @@ namespace Neuralife.VirtualHand.Rehabilitation
                               ", not MANUAL";
                 return false;
             }
-            if (snap.Epoch <= _lastAuthorizedEpoch)
+            if (snap.Epoch != _lastAuthorizedEpoch)
             {
-                var re = LastReport;
-                re.Reason = InterruptionReason.AuthorizationLost;
-                re.Interrupted = true;
-                re.InterruptionCount++;
+                // r6 (review 2026-12-08-1645): production lanes keep a
+                // STABLE epoch and advance REVISIONS within it — the
+                // per-sample epoch-advance gate contradicted the router's
+                // own admission contract. An epoch CHANGE means the lane
+                // was lost and recovered (the router enforces strict
+                // epoch advance at admission): the discontinuity resets
+                // the temporal state and the new epoch scores normally.
                 RestartDwell(0);
-                LastRefusal = "refused: authorized epoch " + snap.Epoch +
-                              " did not advance past " + _lastAuthorizedEpoch +
-                              " (stale/replayed frame)";
+                _lastAuthorizedEpoch = snap.Epoch;
+                _lastConsumedRevision = -1;
+            }
+            if (snap.RoutedEpoch != snap.Epoch ||
+                snap.RoutedRevision != snap.Revision)
+            {
+                // causal freshness: the scored sample must be the frame
+                // the router actually wrote onto the claimed rig — an
+                // admitted-but-unrouted frame is not evidence yet
+                LastRefusal = "refused: admitted revision " +
+                              snap.Revision +
+                              " is not the frame routed onto the " +
+                              "claimed rig (routed: " +
+                              snap.RoutedRevision + ")";
                 return false;
             }
+            if (snap.Revision <= _lastConsumedRevision)
+            {
+                LastRefusal = "refused: authorized revision " +
+                              snap.Revision +
+                              " did not advance within epoch " +
+                              snap.Epoch;
+                return false;
+            }
+            _lastConsumedRevision = snap.Revision;
             // r4 (review 2026-12-08-1315): the DWELL clock is the lab's
             // OWN trusted monotonic RECEIPT clock — Time.
             // realtimeSinceStartupAsDouble at the moment the sample is
@@ -573,9 +628,10 @@ namespace Neuralife.VirtualHand.Rehabilitation
             _lastSampleTime = 0;
             _lastSource = string.Empty;
             _lastAuthorizedEpoch = -1;
+            _lastConsumedRevision = -1;
             _lastAuthorizedTime = 0;
             _lastCallerTime = 0;
-            _sceneEpoch = 0;
+            _sceneRevision = 0;
             LastTraceSample = null;
             LastReport = null;
             LastRefusal = "reset";
@@ -587,7 +643,7 @@ namespace Neuralife.VirtualHand.Rehabilitation
         // epoch) and observes. Releasing the key stops fresh frames, so
         // scoring fail-closes on the next tick (stale epoch) — an honest
         // release can never be mistaken for a scored hold.
-        long _sceneEpoch;
+        long _sceneRevision;
 
         TextMesh _display;
 
@@ -601,18 +657,47 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 LastRefusal = "authorized-ingress-not-wired";
                 return false;
             }
-            _sceneEpoch++;
+            // r6: ONE stable epoch, strictly advancing revisions, and the
+            // frame carries the lab's CURRENT stored intent (20-channel
+            // frozen contract) — a zero-controls frame would be routed
+            // onto the claimed rig and overwrite the hold pose each tick
+            _sceneRevision++;
+            var controls = new float[HandJointLab.ControlChannelCount];
+            for (int c = 0; c < controls.Length; c++)
+                controls[c] = lab.GetControl(_side, c);
             var frame = new AuthorizedHandInputFrame(
                 _side == HandSide.Left ? SeatedHandSide.Left
                     : SeatedHandSide.Right,
                 AuthorizedHandInputSource.Manual,
-                "hold-stability.operator", _sceneEpoch, _sceneEpoch,
-                Time.realtimeSinceStartupAsDouble, new float[20]);
+                "hold-stability.operator", 1L, _sceneRevision,
+                Time.realtimeSinceStartupAsDouble, controls);
             return authorizationHost.TrySubmitAuthorizedInput(
                 _operatorGrant, in frame, out var _);
         }
 
         AuthorizedHandInputGrant _operatorGrant;
+
+        // ---- r5/r6 operator layer: the saved scene's documented
+        // keyboard scheme. r6 (review 2026-12-08-1645): the operator can
+        // pick the side AND the finger (an unseen choice) in-scene:
+        //   L / R ......... select LEFT / RIGHT hand
+        //   1 2 3 4 5 ..... select thumb/index/middle/ring/little
+        //   Return ........ start the measured hold trial
+        //   Escape ........ reset everything
+        // Update maps Input.GetKeyDown 1:1 onto the public HandleKey —
+        // the very method tests drive (batchmode has no native input
+        // stack), so the tested path IS the human key path.
+
+        HandSide _selSide = HandSide.Right;
+        string _selFinger;
+
+        /// <summary>The hand the keyboard controls currently target.
+        /// </summary>
+        public HandSide SelectedSide => _selSide;
+
+        /// <summary>The finger the keyboard controls currently target.
+        /// </summary>
+        public string SelectedFinger => _selFinger;
 
         void Update()
         {
@@ -625,24 +710,255 @@ namespace Neuralife.VirtualHand.Rehabilitation
                     "hold-stability.operator", out _operatorGrant, out _);
             }
 
-            if (Input.GetKeyDown(KeyCode.Tab) && HoldConfigured)
-            {
-                // re-configure for the other side at the same target
-                var other = _side == HandSide.Right
-                    ? HandSide.Left : HandSide.Right;
-                ConfigureTarget(other, _finger, _targetDeg,
-                    ToleranceDeg, RequiredDwellSeconds);
-            }
-            if (Input.GetKeyDown(KeyCode.R))
-                Reset();
-
-            if (Input.GetKey(KeyCode.Space) && HoldConfigured &&
-                _operatorGrant != null && AdmitOperatorFrame())
-            {
-                ObserveActual(Time.realtimeSinceStartupAsDouble);
-            }
+            if (Input.GetKeyDown(KeyCode.L)) HandleKey(KeyCode.L);
+            if (Input.GetKeyDown(KeyCode.R)) HandleKey(KeyCode.R);
+            foreach (var k in new[]
+                     {
+                         KeyCode.Alpha1, KeyCode.Alpha2, KeyCode.Alpha3,
+                         KeyCode.Alpha4, KeyCode.Alpha5,
+                     })
+                if (Input.GetKeyDown(k)) HandleKey(k);
+            if (Input.GetKeyDown(KeyCode.Return) ||
+                Input.GetKeyDown(KeyCode.KeypadEnter))
+                HandleKey(KeyCode.Return);
+            if (Input.GetKeyDown(KeyCode.Escape)) HandleKey(KeyCode.Escape);
+            if (Input.GetKey(KeyCode.Space)) OperatorHoldTick();
 
             RefreshDisplay();
+        }
+
+        /// <summary>Processes one key press through the documented
+        /// scheme (the same mapping Update performs).</summary>
+        public void HandleKey(KeyCode key)
+        {
+            switch (key)
+            {
+                case KeyCode.L:
+                    _selSide = HandSide.Left;
+                    PushIdleStatus();
+                    break;
+                case KeyCode.R:
+                    Reset();
+                    PushIdleStatus();
+                    break;
+                case KeyCode.Alpha1: PickFinger("thumb"); break;
+                case KeyCode.Alpha2: PickFinger("index"); break;
+                case KeyCode.Alpha3: PickFinger("middle"); break;
+                case KeyCode.Alpha4: PickFinger("ring"); break;
+                case KeyCode.Alpha5: PickFinger("little"); break;
+                case KeyCode.Return:
+                case KeyCode.KeypadEnter:
+                    if (_operatorGrant == null && authorizationHost != null)
+                    {
+                        authorizationHost.TryAuthorizeSoftwareInput(
+                            AuthorizedHandInputSource.Manual,
+                            "hold-stability.operator", out _operatorGrant,
+                            out _);
+                    }
+                    if (string.IsNullOrEmpty(_selFinger))
+                    {
+                        LastStartRefusal =
+                            "pick-a-finger-with-1-to-5 first";
+                        PushIdleStatus();
+                        break;
+                    }
+                    StartCoroutine(OperatorTrial(_selSide, _selFinger));
+                    break;
+                case KeyCode.Escape:
+                    Reset();
+                    PushIdleStatus();
+                    break;
+            }
+        }
+
+        void PickFinger(string name)
+        {
+            _selFinger = name;
+            PushIdleStatus();
+        }
+
+        /// <summary>The idle (pre-trial) readout: the control scheme and
+        /// the current keyboard pick.</summary>
+        void PushIdleStatus()
+        {
+            if (_display == null) RefreshDisplay();
+            if (_display == null) return;
+            _display.text = "HOLD STABILITY\n" +
+                "keys: L/R hand | 1-5 finger | ENTER start | ESC reset\n" +
+                "side=" + _selSide +
+                "  finger=[" + (_selFinger ?? "-") + "]";
+        }
+
+        /// <summary>The keyboard start refusal (typed).</summary>
+        public string LastStartRefusal { get; private set; } = string.Empty;
+
+        /// <summary>One operator hold tick: admit a fresh authorized
+        /// frame on the operator's behalf and observe. This is the exact
+        /// body the Space-held branch of Update runs.</summary>
+        public bool OperatorHoldTick()
+        {
+            if (!HoldConfigured || _operatorGrant == null) return false;
+            if (!AdmitOperatorFrame()) return false;
+            return ObserveActual(Time.realtimeSinceStartupAsDouble);
+        }
+
+        /// <summary>Public pair wiring surface for the saved-scene
+        /// operator route (the production ControllerHandPair wiring the
+        /// router claims the scored drivers through).</summary>
+        public ControllerHandPair pair;
+
+        /// <summary>Full operator trial for an unseen side+finger choice:
+        /// claims the scored drivers through the production pair wiring,
+        /// measures the real per-channel target through routed intent,
+        /// configures on the settled neutral and holds through routed
+        /// frames until achieved (or ~400 samples). Coroutine.</summary>
+        IEnumerator OperatorTrial(HandSide side, string finger)
+        {
+            if (pair == null)
+            {
+                LastStartRefusal = "operator-pair-wiring-missing";
+                yield break;
+            }
+            pair.leftHand = lab.leftDriver;
+            pair.rightHand = lab.rightDriver;
+            if (_operatorGrant == null && authorizationHost != null)
+            {
+                authorizationHost.TryAuthorizeSoftwareInput(
+                    AuthorizedHandInputSource.Manual,
+                    "hold-stability.operator", out _operatorGrant, out _);
+            }
+            if (_operatorGrant == null)
+            {
+                LastStartRefusal = "operator-grant-unavailable";
+                yield break;
+            }
+
+            // neutral claim frame: the router claims the scored drivers
+            if (!AdmitOperatorFrame())
+            {
+                LastStartRefusal = "claim-frame-refused";
+                yield break;
+            }
+            yield return OperatorSettle(side);
+
+            // measure: half-curl intent through the store, converge,
+            // read the REAL deltas, restore
+            SetHoldIntent(side, 0.5f);
+            if (!AdmitOperatorFrame())
+            {
+                LastStartRefusal = "measure-frame-refused";
+                yield break;
+            }
+            yield return OperatorSettle(side);
+            var channels = FingerChannels[finger];
+            var measured = new float[3];
+            for (int i = 0; i < 3; i++)
+            {
+                var r = lab.ReadDrivenJoint(side, channels[i]);
+                measured[i] = r.Valid ? r.DeltaDeg : 0f;
+            }
+            SetHoldIntent(side, 0f);
+            if (!AdmitOperatorFrame())
+            {
+                LastStartRefusal = "restore-frame-refused";
+                yield break;
+            }
+            yield return OperatorSettle(side);
+
+            if (!ConfigureTarget(side, finger, measured, 8f, 0.3f))
+            {
+                LastStartRefusal = "configure-refused " + LastRefusal;
+                yield break;
+            }
+
+            // hold loop: fresh routed frames on the stable epoch
+            SetHoldIntent(side, 0.5f);
+            for (int sample = 0; sample < 400; sample++)
+            {
+                yield return new WaitForSecondsRealtime(0.1f);
+                OperatorHoldTick();
+                if (EvaluateHold().Achieved) break;
+            }
+            LastStartRefusal = string.Empty;
+            WriteTraceFile();
+        }
+
+        IEnumerator OperatorSettle(HandSide side)
+        {
+            float last = float.NaN;
+            int stable = 0;
+            for (int i = 0; i < 40; i++)
+            {
+                yield return new WaitForSecondsRealtime(0.05f);
+                float s = 0f;
+                for (int ch = 0; ch < HandJointLab.FlexionChannelCount; ch++)
+                {
+                    var r = lab.ReadDrivenJoint(side, ch);
+                    if (r.Valid) s += Mathf.Abs(r.DeltaDeg);
+                }
+                if (Mathf.Abs(s - last) < 0.05f)
+                {
+                    if (++stable >= 3) break;
+                }
+                else stable = 0;
+                last = s;
+            }
+        }
+
+        /// <summary>Stores the hold intent for the CONFIGURED finger's
+        /// three channels (0..1) — the next authorized frame carries it
+        /// through the routed composer (claimed drivers refuse the
+        /// lab's direct write; the STORE is the intent surface).
+        /// Pre-configure trials use the finger's channel triplet.</summary>
+        void SetHoldIntent(HandSide side, float flex)
+        {
+            int[] channels = _channels;
+            if (channels == null)
+            {
+                if (string.IsNullOrEmpty(_selFinger) ||
+                    !FingerChannels.TryGetValue(_selFinger,
+                        out var sel))
+                    return;
+                channels = sel;
+            }
+            for (int i = 0; i < channels.Length; i++)
+                lab.SetFlexionControl(side, channels[i], flex);
+        }
+
+        /// <summary>Writes the last trace sample to
+        /// evidence/GLM-H17-138/trace.json (machine-readable).</summary>
+        public string WriteTraceFile()
+        {
+            if (LastTraceSample == null) return string.Empty;
+            var dir = System.IO.Path.Combine(Application.dataPath, "..",
+                "evidence", "GLM-H17-138");
+            if (!System.IO.Directory.Exists(dir))
+                System.IO.Directory.CreateDirectory(dir);
+            var path = System.IO.Path.Combine(dir, "trace.json");
+            var sb = new System.Text.StringBuilder();
+            sb.Append("{\"task\": \"GLM-H17-138\"");
+            sb.Append(", \"softwareOutput\": \"virtual-hand simulation, ");
+            sb.Append("no patient measurement or clinical claim\"");
+            sb.Append(", \"sample\": {\"timestamp\": ")
+              .Append(LastTraceSample.Timestamp
+                  .ToString("0.###", System.Globalization.CultureInfo
+                      .InvariantCulture));
+            sb.Append(", \"side\": \"").Append(LastTraceSample.Side)
+              .Append('"');
+            sb.Append(", \"finger\": \"").Append(LastTraceSample.Finger)
+              .Append('"');
+            sb.Append(", \"source\": \"")
+              .Append(LastTraceSample.Source).Append('"');
+            sb.Append(", \"driftDeg\": ")
+              .Append(LastTraceSample.DriftDeg
+                  .ToString("0.###", System.Globalization.CultureInfo
+                      .InvariantCulture));
+            sb.Append(", \"insideTolerance\": ")
+              .Append(LastTraceSample.InsideTolerance.ToString()
+                  .ToLowerInvariant());
+            sb.Append("}}");
+            System.IO.File.WriteAllText(path, sb.ToString());
+            return path;
         }
 
         void RefreshDisplay()
@@ -661,8 +977,7 @@ namespace Neuralife.VirtualHand.Rehabilitation
                     mesh.characterSize = 0.0045f;
                     mesh.anchor = TextAnchor.UpperCenter;
                     mesh.color = Color.white;
-                    created.transform.rotation =
-                        Quaternion.Euler(0f, 180f, 0f);
+                    // identity: readable from the -z evidence camera
                     _display = mesh;
                 }
                 else
@@ -676,17 +991,35 @@ namespace Neuralife.VirtualHand.Rehabilitation
             if (!HoldConfigured || r == null)
                 state = "hold: not configured";
             else
+            {
+                // r6: per-channel TARGET vs ACTUAL in bone degrees
+                string tgt = "", act = "";
+                for (int i = 0; i < _channels.Length; i++)
+                {
+                    var rd = lab.ReadDrivenJoint(_side, _channels[i]);
+                    var actual = rd.Valid
+                        ? rd.DeltaDeg - _neutralDeg[i]
+                        : float.NaN;
+                    tgt += _targetDeg[i].ToString("0.0") +
+                           (i < 2 ? "/" : "");
+                    act += actual.ToString("0.0") + (i < 2 ? "/" : "");
+                }
                 state = "hold: " + _side + "/" + _finger +
-                        " dwell " + r.ValidDwellSeconds.ToString("0.00") +
+                        "\ntgt=" + tgt + " act=" + act +
+                        "\ndwell " +
+                        r.ValidDwellSeconds.ToString("0.00") +
                         "/" + r.RequiredDwellSeconds.ToString("0.0") +
                         "s drift " + r.PeakDriftDeg.ToString("0.0") +
                         " deg" + (r.Achieved ? " ACHIEVED" : "") +
                         (r.Interrupted
-                            ? " interrupted:" + r.Reason : "");
+                            ? " interrupted:" + r.Reason : "") +
+                        "\nsource=" + _lastSource + " (routed)";
+            }
             _display.text = state + "\nprovenance: authorized MANUAL " +
                             "actual-bone (software only, no patient " +
                             "measurement)\n" + LastRefusal +
-                            "\nSpace=hold Tab=side R=reset";
+                            "\nL/R hand 1-5 finger ENTER hold " +
+                            "ESC reset";
         }
     }
 }

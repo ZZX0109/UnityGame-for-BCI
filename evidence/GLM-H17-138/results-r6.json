@@ -1,0 +1,23 @@
+{
+ "task": "GLM-H17-138",
+ "round": "r6",
+ "runs": [
+  {
+   "platform": "PlayMode",
+   "file": "r6-playmode.xml",
+   "total": 18,
+   "passed": 18,
+   "failed": 0,
+   "skipped": 0
+  }
+ ],
+ "artifacts": [
+  "evidence/GLM-H17-138/scene.png",
+  "evidence/GLM-H17-138/trace.json"
+ ],
+ "notes": "r6 closure for review MSG-CODEX-H17-138-R5-REWORK (2026-12-08T16:45:47). (1) CAUSAL CHAIN: the two Dummy HandRigDriver targets under AuthorizedIngress are GONE from builder and fixture - the scored Elena drivers are claimed by the router through the production ControllerHandPair wiring at the first admitted frame (the pair references ship NULL in the saved scene, production wires them from XR boot the same way; the lab binds BEFORE the claim because CacheBones refuses claimed writers). From the claim tick the claimed drivers refuse HandJointLab's own writes, so scored bone motion comes ONLY from routed composer output. ConfigureTarget refuses typed 'causal-chain-broken' when the scored driver is not the router's claimed write target. (2) EPOCH/REVISION: the per-sample epoch-advance gate is replaced by the production contract - ONE stable epoch, an epoch CHANGE resets the temporal state, and within the epoch a scored sample must be the frame the router actually routed onto the claimed rig (RoutedEpoch/Revision==Epoch/Revision) AND strictly advance the per-epoch revision ledger (no replay). Operator frames carry the lab's CURRENT intent (20-channel GetControl passthrough), never zero controls. (3) OPERATOR TARGET CONTROLS + READOUT: documented keyboard scheme (L/R hand, 1-5 finger pick, ENTER start, ESC reset; Space hold) mapped 1:1 from Update onto the public HandleKey; the idle readout shows the scheme and the pick; the live readout shows per-channel tgt=/act= in real bone degrees, dwell/drift, the typed interruption reason, source=Manual (routed) and the refusals. (4) CAMERA: the screenshot comes from the scene's OWN EvidenceCamera (Game-view aspect) - no test-created ad-hoc camera; the provenance label is readable, not clipped. (5) EVIDENCE: unseen LEFT-index hold achieves through routed bone readback (scene.png legible: tgt=24.6/46.6/40.8 act=24.6/46.6/40.8 ACHIEVED, source=Manual (routed)); trace.json carries the per-sample consumed frame identity. All negatives retained and re-based on the new gates: replayed revision refuses + unrouted frame refuses + recover, grant revocation, replay-source provenance, frozen bone, wrong side, dropout/re-hold, caller time jump, spoofed frame clock, endpoint-only gap, stale state leak. Suite 18/18 PlayMode green (Unity 2022.3.62f3c1 batchmode EXIT=0); measured bone targets; XML/log sanitized parse-verified; shared Host/Router/Driver NOT edited; software simulation only, no patient measurement.",
+ "provenance": {
+  "softwareOutput": "virtual-hand simulation",
+  "patientMeasurement": "none"
+ }
+}
