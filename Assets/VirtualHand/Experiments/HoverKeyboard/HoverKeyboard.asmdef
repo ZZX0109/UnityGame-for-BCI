@@ -1,0 +1,16 @@
+{
+    "name": "Neuralife.VirtualHand.Experiments.HoverKeyboard",
+    "rootNamespace": "Neuralife.VirtualHand.Experiments",
+    "references": [
+        "Neuralife.VirtualHand.Runtime"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

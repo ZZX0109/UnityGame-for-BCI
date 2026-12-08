@@ -4,7 +4,8 @@
     "references": [
         "Neuralife.VirtualHand.Runtime",
         "Neuralife.VirtualHand.Experiments.DexterousInputLab",
-        "Neuralife.VirtualHand.Experiments.SpatialKeyboardCalibration"
+        "Neuralife.VirtualHand.Experiments.SpatialKeyboardCalibration",
+        "Neuralife.VirtualHand.Experiments.HoverKeyboard"
     ],
     "includePlatforms": [
         "Editor"
