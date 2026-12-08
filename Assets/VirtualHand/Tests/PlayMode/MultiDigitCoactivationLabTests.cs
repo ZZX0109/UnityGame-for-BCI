@@ -954,5 +954,80 @@ namespace Neuralife.VirtualHand.Tests
                 System.IO.Path.Combine(dir, "scene.png"), png);
             Assert.Greater(png.Length, 1000L, "the capture is non-trivial");
         }
+
+        [UnityTest]
+        public IEnumerator ZZ_EscapeMidTrial_CannotScoreOrCommitPostCancel()
+        {
+            // r6 (review R5): ESC mid-trial must invalidate the running
+            // trial — the coroutine observes a stale generation token and
+            // exits BEFORE any further AdmitFrame/ObserveActual/
+            // WriteTrace, the observer resets and the grant is revoked
+            yield return LoadSavedScene();
+            var rootGo = GameObject.Find("MultiDigitCoactivationLabRoot");
+            Assert.IsNotNull(rootGo, "the saved scene root loads");
+            var op = rootGo.GetComponentInChildren<MultiDigitCoactivationOperator>(
+                true);
+            Assert.IsNotNull(op, "the saved scene carries the operator");
+            if (!op.lab.IsBound) op.lab.Bind();
+
+            // start an unseen LEFT index+middle trial via the key path
+            op.HandleKey(KeyCode.L);
+            op.HandleKey(KeyCode.Alpha2);
+            op.HandleKey(KeyCode.Alpha3);
+            op.HandleKey(KeyCode.Return);
+            Assert.IsTrue(op.TrialRunning, "the trial is running");
+
+            // ESC mid-trial: everything stops, nothing can score
+            op.HandleKey(KeyCode.Escape);
+            Assert.IsFalse(op.TrialRunning, "ESC stops the trial");
+            yield return new WaitForSecondsRealtime(0.5f);
+            Assert.IsFalse(op.TrialRunning,
+                "no late completion after ESC (the coroutine is dead)");
+            var report = op.observer.Report;
+            if (report != null)
+                Assert.IsFalse(report.Achieved,
+                    "a cancelled trial can never achieve");
+            var traceCountAfterEsc = op.Trace.Count;
+            yield return new WaitForSecondsRealtime(0.3f);
+            Assert.AreEqual(traceCountAfterEsc, op.Trace.Count,
+                "no new trace samples accumulate after ESC");
+            Assert.AreEqual(0, op.SelectedFingers.Count,
+                "ESC cleared the pick");
+        }
+
+        [UnityTest]
+        public IEnumerator ZZ_SelectionsLockedWhileTrialRunning()
+        {
+            // r6 (review R5): side/finger switches while a trial runs are
+            // refused typed — they cannot rewire a running score
+            yield return LoadSavedScene();
+            var rootGo = GameObject.Find("MultiDigitCoactivationLabRoot");
+            Assert.IsNotNull(rootGo, "the saved scene root loads");
+            var op = rootGo.GetComponentInChildren<MultiDigitCoactivationOperator>(
+                true);
+            Assert.IsNotNull(op, "the saved scene carries the operator");
+            if (!op.lab.IsBound) op.lab.Bind();
+
+            op.HandleKey(KeyCode.R);
+            op.HandleKey(KeyCode.Alpha2);
+            op.HandleKey(KeyCode.Alpha3);
+            op.HandleKey(KeyCode.Return);
+            Assert.IsTrue(op.TrialRunning, "the trial is running");
+
+            var fingersBefore = new List<string>(op.SelectedFingers);
+            op.HandleKey(KeyCode.L);
+            StringAssert.Contains("trial-running-press-esc-first",
+                op.LastStartRefusal,
+                "a mid-trial side switch refuses typed");
+            op.HandleKey(KeyCode.Alpha5);
+            CollectionAssert.AreEqual(fingersBefore,
+                new List<string>(op.SelectedFingers),
+                "a mid-trial finger switch is ignored");
+            Assert.AreEqual(HandSide.Right, op.SelectedSide,
+                "the side selection is locked while running");
+            yield return new WaitForSecondsRealtime(0.2f);
+            Assert.IsTrue(op.TrialRunning,
+                "the locked selections did not disturb the running trial");
+        }
     }
 }

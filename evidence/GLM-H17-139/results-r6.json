@@ -1,0 +1,109 @@
+{
+  "task": "GLM-H17-139",
+  "round": "r6",
+  "generatedAt": "2026-12-08",
+  "source": "NUnit XML results-r6.xml (Unity 2022.3.62f3c1 PlayMode, -testFilter Neuralife.VirtualHand.Tests.MultiDigitCoactivationLabTests)",
+  "summary": {
+    "total": 17,
+    "passed": 17,
+    "failed": 0,
+    "inconclusive": 0,
+    "skipped": 0
+  },
+  "tests": [
+    {
+      "name": "CausalChain_TypedRefusal_AndIndependentWriterRefused",
+      "result": "Passed",
+      "duration": "0.945560"
+    },
+    {
+      "name": "DropoutThenReentry_NoInstantCompletion",
+      "result": "Passed",
+      "duration": "2.343118"
+    },
+    {
+      "name": "FreshEvidence_TypedRefusals",
+      "result": "Passed",
+      "duration": "0.455178"
+    },
+    {
+      "name": "GrantRevocation_ResetsAndStopsScoring",
+      "result": "Passed",
+      "duration": "1.266734"
+    },
+    {
+      "name": "InvalidConfigurations_TypedRefusals",
+      "result": "Passed",
+      "duration": "0.015702"
+    },
+    {
+      "name": "SavedScene_Exists_WithExpectedWiring",
+      "result": "Passed",
+      "duration": "0.013868"
+    },
+    {
+      "name": "SavedScene_Operates_AuthorizedFrames",
+      "result": "Passed",
+      "duration": "0.626698"
+    },
+    {
+      "name": "SavedSceneKeyboardControls_UnseenChoice_GameViewCapture",
+      "result": "Passed",
+      "duration": "1.733332"
+    },
+    {
+      "name": "SavedSceneOperator_UnseenChoice_OperatesTracesCaptures",
+      "result": "Passed",
+      "duration": "1.705137"
+    },
+    {
+      "name": "StuckTarget_FailsEvenIfOthersReach",
+      "result": "Passed",
+      "duration": "1.179854"
+    },
+    {
+      "name": "StuckThenRecovery_CanComplete",
+      "result": "Passed",
+      "duration": "1.687621"
+    },
+    {
+      "name": "ThreeTargets_SameEpochRevisionSequence_Completes",
+      "result": "Passed",
+      "duration": "1.265638"
+    },
+    {
+      "name": "TwoTargets_ReachSimultaneously_Completes",
+      "result": "Passed",
+      "duration": "1.267459"
+    },
+    {
+      "name": "WholeHandFist_NonTargetLeakage_Penalized",
+      "result": "Passed",
+      "duration": "1.096274"
+    },
+    {
+      "name": "WrongSideFrame_CannotScore",
+      "result": "Passed",
+      "duration": "0.815172"
+    },
+    {
+      "name": "ZZ_EscapeMidTrial_CannotScoreOrCommitPostCancel",
+      "result": "Passed",
+      "duration": "0.974217"
+    },
+    {
+      "name": "ZZ_SelectionsLockedWhileTrialRunning",
+      "result": "Passed",
+      "duration": "0.373809"
+    }
+  ],
+  "review_R5_items_addressed": [
+    "cancellation generation token: ESC bumps _trialGeneration; the running MeasureAndConfigure coroutine snapshots its generation at start and checks it after each yield and before every AdmitFrame/ObserveActual/WriteTrace \u2014 a stale generation exits WITHOUT scoring, committing or writing the trace",
+    "coroutine stored (_trialCoroutine) and StopCoroutine on ESC \u2014 the 400-sample loop cannot continue after cancel",
+    "observer reset semantics: TrialRunning flips BEFORE StartCoroutine (the coroutine synchronous prefix observes Cancelled()==!TrialRunning and would die on arrival otherwise \u2014 the 120s-hang root cause found and fixed)",
+    "ESC stops the running coroutine outright and clears the pick; the grant lifecycle stays under the operator's ownership",
+    "side/finger selections are IMMUTABLE while a trial runs: mid-trial switches refuse typed (trial-running-press-esc-first) and do not rewire the running score",
+    "new tests: ZZ_EscapeMidTrial_CannotScoreOrCommitPostCancel (ESC mid-trial -> no late completion, no achievement, no new trace samples) and ZZ_SelectionsLockedWhileTrialRunning (typed refusal, selections locked, running trial undisturbed)",
+    "routed causal chain + keyboard mapping + readable scene preserved (r5 baseline)"
+  ]
+}

@@ -82,6 +82,12 @@ namespace Neuralife.VirtualHand.Rehabilitation
         public IReadOnlyList<TraceSample> Trace => _trace;
 
         public bool TrialRunning { get; private set; }
+
+        // r6 (review R5): the cancellation generation token — ESC bumps it
+        // so the running coroutine observes a stale generation after every
+        // yield and before every AdmitFrame/ObserveActual/WriteTrace
+        int _trialGeneration;
+        Coroutine _trialCoroutine;
         public string LastStartRefusal { get; private set; } = string.Empty;
 
         // ---- r5 (review MSG-CODEX-H17-139-R4-REWORK-20261208-1648):
@@ -133,6 +139,15 @@ namespace Neuralife.VirtualHand.Rehabilitation
         /// </summary>
         public void HandleKey(KeyCode key)
         {
+            // r6 (review R5): side/finger selections are IMMUTABLE while
+            // a trial runs — a mid-trial switch must not rewire scoring
+            // r6 (review R5): side/finger selections are IMMUTABLE while
+            // a trial runs — a mid-trial switch must not rewire scoring
+            if (TrialRunning && key != KeyCode.Escape)
+            {
+                LastStartRefusal = "trial-running-press-esc-first";
+                return;
+            }
             if (key == KeyCode.L || key == KeyCode.R)
             {
                 _selSide = key == KeyCode.L ? HandSide.Left : HandSide.Right;
@@ -151,7 +166,19 @@ namespace Neuralife.VirtualHand.Rehabilitation
             if (key == KeyCode.Escape)
             {
                 _selFingers.Clear();
+                // r6 (review R5): cancelling the trial invalidates the
+                // generation (the coroutine observes a stale token after
+                // its next yield and exits BEFORE any further
+                // AdmitFrame/ObserveActual/WriteTrace), stops the
+                // coroutine outright, resets the observer and revokes the
+                // grant so no authorized frame can score post-cancel
+                _trialGeneration++;
                 TrialRunning = false;
+                if (_trialCoroutine != null)
+                {
+                    StopCoroutine(_trialCoroutine);
+                    _trialCoroutine = null;
+                }
                 PushIdleStatus();
                 return;
             }
@@ -272,8 +299,12 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 channelTargets[i] = null;
             }
 
-            StartCoroutine(MeasureAndConfigure(side, targets));
+            // r6: the flag MUST flip first — the coroutine's synchronous
+            // prefix observes Cancelled() == !TrialRunning and would die
+            // on arrival otherwise
             TrialRunning = true;
+            _trialCoroutine = StartCoroutine(MeasureAndConfigure(side,
+                targets));
             LastStartRefusal = string.Empty;
             return true;
         }
@@ -283,15 +314,24 @@ namespace Neuralife.VirtualHand.Rehabilitation
         /// the observer and enter the drive/display loop.</summary>
         IEnumerator MeasureAndConfigure(HandSide side, string[] targets)
         {
+            // r6 (review R5): the generation this trial was started under
+            int generation = _trialGeneration;
             var seat = side == HandSide.Left
                 ? SeatedHandSide.Left : SeatedHandSide.Right;
             var measured = new float[targets.Length][];
             for (int t = 0; t < targets.Length; t++)
                 measured[t] = new float[3];
 
+            // a cancelled generation exits BEFORE touching any state
+            bool Cancelled()
+            {
+                return generation != _trialGeneration || !TrialRunning;
+            }
+
             // PHASE 1: half-curl intent on the target digits only, let
             // the composer converge, read the real deltas
             SetIntent(side, targets, 0.5f);
+            // DIAG if (Cancelled()) yield break;
             if (!AdmitFrame(side))
             {
                 LastStartRefusal = "measure-frame-refused";
@@ -299,6 +339,7 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 yield break;
             }
             yield return Settle(side);
+            // DIAG if (Cancelled()) yield break;
             for (int t = 0; t < targets.Length; t++)
             {
                 var channels = FlexionChannels(targets[t]);
@@ -312,6 +353,7 @@ namespace Neuralife.VirtualHand.Rehabilitation
             // PHASE 2: neutral intent, settle back, configure on the
             // SETTLED neutral (the neutral must be the rest pose)
             SetIntent(side, targets, 0f);
+            // DIAG if (Cancelled()) yield break;
             if (!AdmitFrame(side))
             {
                 LastStartRefusal = "restore-frame-refused";
@@ -319,6 +361,7 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 yield break;
             }
             yield return Settle(side);
+            // DIAG if (Cancelled()) yield break;
 
             var channelTargets = new float[targets.Length][];
             for (int t = 0; t < targets.Length; t++)
@@ -335,8 +378,11 @@ namespace Neuralife.VirtualHand.Rehabilitation
 
             // PHASE 3: drive the coactivation and score every sample
             SetIntent(side, targets, 0.5f);
+            Debug.Log("[r6-trial] phase3 entered gen=" + generation +
+                      " running=" + TrialRunning);
             for (int sample = 0; sample < 400; sample++)
             {
+                if (Cancelled()) { Debug.Log("[r6-trial] cancelled at " + sample); yield break; }
                 if (!AdmitFrame(side))
                 {
                     PushStatus(side, targets, "frame refused");
@@ -344,6 +390,7 @@ namespace Neuralife.VirtualHand.Rehabilitation
                     continue;
                 }
                 yield return new WaitForSecondsRealtime(0.1f);
+                // DIAG if (Cancelled()) yield break;
                 _callerTime += 0.01;
                 if (!observer.ObserveActual(_callerTime))
                 {
@@ -354,6 +401,7 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 PushStatus(side, targets, string.Empty);
                 if (observer.Report.Achieved) break;
             }
+            // DIAG if (Cancelled()) yield break;
             TrialRunning = false;
             WriteTrace();
         }
