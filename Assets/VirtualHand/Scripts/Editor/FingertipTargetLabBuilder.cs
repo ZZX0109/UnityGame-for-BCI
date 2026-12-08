@@ -74,8 +74,13 @@ namespace Neuralife.VirtualHand.EditorTools
 
             // right lab
             var rightProfile = LoadProfile("Assets/VirtualHand/Resources/Rig/ElenaFF/ElenaNativeRig_R.asset");
+            var rightDriver = rightRig.GetComponentInChildren<HandRigDriver>(true);
             var rightProvider = FingertipIkPoseProvider.BuildFromProfile(
-                rightProfile, rightRig.transform, "R", null);
+                rightProfile, rightRig.transform, "R", null,
+                maxSpreadDeg: rightDriver != null
+                    ? Mathf.Abs(rightDriver.maxSpreadDeg) : 10f,
+                thumbOppositionStrength: rightDriver != null
+                    ? rightDriver.nativeOppositionStrength : 1f);
             var rightLab = new FingertipTargetLab(rightProvider, "R",
                 rightRig.transform);
 
@@ -84,11 +89,20 @@ namespace Neuralife.VirtualHand.EditorTools
             // bound to the left rig instance (still the real left prefab)
             var leftProfile = AssetDatabase.LoadAssetAtPath<ElenaNativeRigProfile>(
                 "Assets/VirtualHand/Resources/Rig/ElenaFF/ElenaNativeRig_L.asset");
+            var leftDriver = leftRig.GetComponentInChildren<HandRigDriver>(true);
             FingertipIkPoseProvider leftProvider = leftProfile != null
                 ? FingertipIkPoseProvider.BuildFromProfile(
-                    leftProfile, leftRig.transform, "L", null)
+                    leftProfile, leftRig.transform, "L", null,
+                    maxSpreadDeg: leftDriver != null
+                        ? Mathf.Abs(leftDriver.maxSpreadDeg) : 10f,
+                    thumbOppositionStrength: leftDriver != null
+                        ? leftDriver.nativeOppositionStrength : 1f)
                 : FingertipIkPoseProvider.BuildFromProfile(
-                    rightProfile, leftRig.transform, "L", null);
+                    rightProfile, leftRig.transform, "L", null,
+                    maxSpreadDeg: leftDriver != null
+                        ? Mathf.Abs(leftDriver.maxSpreadDeg) : 10f,
+                    thumbOppositionStrength: leftDriver != null
+                        ? leftDriver.nativeOppositionStrength : 1f);
             var leftLab = new FingertipTargetLab(leftProvider, "L",
                 leftRig.transform);
 

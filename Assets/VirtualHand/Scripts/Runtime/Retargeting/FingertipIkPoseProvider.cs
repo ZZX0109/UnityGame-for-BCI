@@ -3,7 +3,8 @@
 // (damped least squares, geometric reach certificate, three distinct
 // refusal reasons) onto the REAL Elena prefab chains. No Transform
 // writes, no second hand controller: the output is a 20-control
-// proposal in the HandRigDriver finger-major channel order with
+// proposal in the HandRigDriver finger-major channel order, including
+// modeled spread/opposition when native landmarks exist. It has
 // source=INFERENCE provenance, never a measured user motion.
 //
 // Fixed bone lengths are frozen from the actual Elena prefab's bind
@@ -20,8 +21,8 @@ namespace Neuralife.VirtualHand.H05
     /// <summary>Machine-readable refusal codes, distinct per meaning.</summary>
     public static class FingertipIkRefusal
     {
-        /// <summary>The target provably cannot exist: farther from the chain
-        /// root than the fixed-length sum. Never inferred from a solver.</summary>
+        /// <summary>The target lies beyond the model's conservative fixed-length
+        /// outer reach bound. Never inferred from solver convergence.</summary>
         public const string UnreachableTarget = "UNREACHABLE_TARGET";
         /// <summary>The solver stopped improving; says nothing about the target.</summary>
         public const string StalledNoConvergence = "STALLED_NO_CONVERGENCE";
@@ -29,13 +30,12 @@ namespace Neuralife.VirtualHand.H05
         public const string IterationLimit = "ITERATION_LIMIT";
     }
 
-    /// <summary>One fingertip target: which digit, and where (chain-root local, metres).</summary>
+    /// <summary>One fingertip target: which digit and where (provider bind frame, metres).</summary>
     public struct FingertipIkTarget
     {
         /// <summary>0=thumb, 1=index, 2=middle, 3=ring, 4=little.</summary>
         public int Digit;
-        /// <summary>Target in the provider's bind frame (the chain root's
-        /// local frame at construction), metres.</summary>
+        /// <summary>Target in the provider's rig-root local bind frame, metres.</summary>
         public Vector3 Position;
     }
 
@@ -114,16 +114,19 @@ namespace Neuralife.VirtualHand.H05
         // ---- geometry frozen at construction ---------------------------
         // DOF table, deterministic digit-major order (0=thumb..4=little),
         // chain root→tip. Flexion DOFs cover each followed joint, including
-        // the distal _03 joint when an endpoint marker is available.
+        // distal _03 links; spread/opposition DOFs are added when their
+        // authored landmarks exist.
         readonly int[] _dofDigit;
         readonly int[] _dofChainIndex;   // chain bone index (0 = chain root)
-        readonly int[] _dofAxis;         // 0 = flexion; 2 = per-finger spread
+        readonly int[] _dofAxis;         // 0 = flexion; 2 = spread; 3 = thumb opposition
         readonly float[] _minRad, _maxRad;
 
         // Per-chain fixed geometry (frozen prefab bind localPositions).
         readonly Vector3[][] _chainLocalPos; // chain joints followed by the terminal tip point when present
         readonly int[] _tipIndex;            // index of the terminal point in the FK chain
         readonly Vector3[] _spreadAxisRoot;   // palm-normal axes in the frozen rig-root frame
+        readonly Vector3 _thumbBasePivotRoot;
+        readonly Vector3 _thumbOppositionAxisRoot;
 
         readonly float[] _chainReachM;       // sum of |offsets|, per chain
         readonly int _dofCount;
@@ -137,6 +140,7 @@ namespace Neuralife.VirtualHand.H05
         FingertipIkPoseProvider(
             Vector3[][] chainLocalPos, int[] tipIndex, float[] chainReachM,
             Vector3[] spreadAxisRoot,
+            Vector3 thumbBasePivotRoot, Vector3 thumbOppositionAxisRoot,
             int[] dofDigit, int[] dofChainIndex, int[] dofAxis,
             FingertipIkRom rom, string side, float[] defaultControls20,
             float toleranceM, int maxIterations, float damping, float reachMarginM)
@@ -145,6 +149,8 @@ namespace Neuralife.VirtualHand.H05
             _tipIndex = tipIndex;
             _chainReachM = chainReachM;
             _spreadAxisRoot = spreadAxisRoot;
+            _thumbBasePivotRoot = thumbBasePivotRoot;
+            _thumbOppositionAxisRoot = thumbOppositionAxisRoot;
             _dofDigit = dofDigit;
             _dofChainIndex = dofChainIndex;
             _dofAxis = dofAxis;
@@ -224,7 +230,8 @@ namespace Neuralife.VirtualHand.H05
             int maxIterations = DefaultMaxIterations,
             float damping = DefaultDamping,
             float reachMarginM = DefaultReachMarginM,
-            float maxSpreadDeg = 10f)
+            float maxSpreadDeg = 10f,
+            float thumbOppositionStrength = 1f)
         {
             if (profile == null || profile.bones == null || profile.bones.Length == 0)
                 throw new ArgumentException("profile must declare bones", nameof(profile));
@@ -233,6 +240,10 @@ namespace Neuralife.VirtualHand.H05
             if (float.IsNaN(maxSpreadDeg) || float.IsInfinity(maxSpreadDeg) || maxSpreadDeg < 0f)
                 throw new ArgumentOutOfRangeException(nameof(maxSpreadDeg),
                     "maxSpreadDeg must be finite and non-negative");
+            if (float.IsNaN(thumbOppositionStrength) ||
+                float.IsInfinity(thumbOppositionStrength) || thumbOppositionStrength < 0f)
+                throw new ArgumentOutOfRangeException(nameof(thumbOppositionStrength),
+                    "thumbOppositionStrength must be finite and non-negative");
 
             // Resolve the actual rig root (the profile path may or may not
             // include the FBX armature prefix; match from the bottom).
@@ -310,6 +321,18 @@ namespace Neuralife.VirtualHand.H05
             // from its neighbour. Without the authored wrist/end markers we
             // omit spread DOFs rather than inventing a coordinate axis.
             Vector3[] spreadAxisRoot = BuildSpreadAxes(resolved, chainLocalPos, hasEndpoint);
+            Vector3 thumbBasePivotRoot;
+            Vector3 thumbOppositionAxisRoot;
+            float thumbOppositionLimitRad;
+            bool hasThumbOpposition = TryBuildThumbOpposition(
+                resolved, out thumbBasePivotRoot, out thumbOppositionAxisRoot,
+                out thumbOppositionLimitRad);
+            thumbOppositionLimitRad *= Mathf.Clamp01(thumbOppositionStrength);
+            if (thumbOppositionLimitRad <= 1e-6f)
+            {
+                hasThumbOpposition = false;
+                thumbOppositionAxisRoot = Vector3.zero;
+            }
 
             // Flexion DOFs follow the chain links. When an endpoint marker
             // was appended, its link is the distal _03 joint and maps to
@@ -323,6 +346,14 @@ namespace Neuralife.VirtualHand.H05
             float spreadLimitRad = maxSpreadDeg * Mathf.Deg2Rad;
             for (int digit = 0; digit < 5; digit++)
             {
+                if (digit == 0 && hasThumbOpposition)
+                {
+                    dofDigit.Add(0);
+                    dofChainIndex.Add(0); // external thumb_base pivot
+                    dofAxis.Add(3);
+                    defaultMinRad.Add(-thumbOppositionLimitRad);
+                    defaultMaxRad.Add(+thumbOppositionLimitRad);
+                }
                 int chainLen = chainLocalPos[digit].Length;
                 for (int k = 1; k < chainLen; k++)
                 {
@@ -368,6 +399,7 @@ namespace Neuralife.VirtualHand.H05
 
             var provider = new FingertipIkPoseProvider(
                 chainLocalPos, tipIndex, chainReachM, spreadAxisRoot,
+                thumbBasePivotRoot, thumbOppositionAxisRoot,
                 dofDigit.ToArray(), dofChainIndex.ToArray(), dofAxis.ToArray(),
                 rom, side, BuildDefaultControls(profile.openControls),
                 toleranceM, maxIterations, damping, reachMarginM);
@@ -416,6 +448,40 @@ namespace Neuralife.VirtualHand.H05
             return axes;
         }
 
+        static bool TryBuildThumbOpposition(
+            Transform rigRoot, out Vector3 pivotRoot, out Vector3 axisRoot,
+            out float angleRad)
+        {
+            pivotRoot = Vector3.zero;
+            axisRoot = Vector3.zero;
+            angleRad = 0f;
+            Transform thumbBase = FindBySegment(rigRoot, "thumb_base");
+            Transform thumbEndpoint = FindBySegment(rigRoot, "thumb_03.R_end");
+            Transform indexEndpoint = FindBySegment(rigRoot, "index_03.R_end");
+            if (thumbBase == null || thumbEndpoint == null || indexEndpoint == null)
+                return false;
+
+            pivotRoot = rigRoot.InverseTransformPoint(thumbBase.position);
+            Transform basis = thumbBase.parent;
+            if (basis == null) return false;
+            Vector3 thumbVector = basis.InverseTransformPoint(thumbEndpoint.position) -
+                thumbBase.localPosition;
+            Vector3 indexVector = basis.InverseTransformPoint(indexEndpoint.position) -
+                thumbBase.localPosition;
+            if (thumbVector.sqrMagnitude < 1e-8f || indexVector.sqrMagnitude < 1e-8f)
+                return false;
+
+            Quaternion align = Quaternion.FromToRotation(thumbVector, indexVector);
+            align.ToAngleAxis(out float angleDeg, out Vector3 axisBasis);
+            if (axisBasis.sqrMagnitude < 1e-8f || angleDeg < 1e-3f ||
+                float.IsNaN(angleDeg) || float.IsInfinity(angleDeg))
+                return false;
+            axisRoot = Quaternion.Inverse(rigRoot.rotation) * basis.rotation * axisBasis;
+            axisRoot.Normalize();
+            angleRad = angleDeg * Mathf.Deg2Rad;
+            return true;
+        }
+
         internal Transform _rigRoot;
 
         /// <summary>
@@ -461,12 +527,22 @@ namespace Neuralife.VirtualHand.H05
             for (int digit = 0; digit < 5; digit++)
             {
                 Vector3[] pos = outPositions[digit];
-                pos[0] = _chainLocalPos[digit][0];
+                Quaternion acc = Quaternion.identity;
+                if (digit == 0 && _thumbOppositionAxisRoot.sqrMagnitude > 1e-8f)
+                {
+                    acc = Quaternion.AngleAxis(
+                        ThumbOppositionDeg(prm), _thumbOppositionAxisRoot);
+                    pos[0] = _thumbBasePivotRoot +
+                        acc * (_chainLocalPos[digit][0] - _thumbBasePivotRoot);
+                }
+                else
+                {
+                    pos[0] = _chainLocalPos[digit][0];
+                }
                 // standard chain FK: segment k rotates about ITS OWN parent
                 // joint (pos[k-1]) by the accumulated world-axis rotation.
                 // Premultiplied world-axis rotations keep the Jacobian
                 // analytic: d(tip)/dθ_j = axis × (tip - pos[j-1]).
-                Quaternion acc = Quaternion.identity;
                 for (int k = 1; k < pos.Length; k++)
                 {
                     if (k == 1 && _spreadAxisRoot[digit].sqrMagnitude > 1e-8f)
@@ -491,6 +567,14 @@ namespace Neuralife.VirtualHand.H05
         {
             for (int i = 0; i < _dofCount; i++)
                 if (_dofDigit[i] == digit && _dofAxis[i] == 2)
+                    return prm[i] * Mathf.Rad2Deg;
+            return 0f;
+        }
+
+        float ThumbOppositionDeg(float[] prm)
+        {
+            for (int i = 0; i < _dofCount; i++)
+                if (_dofDigit[i] == 0 && _dofAxis[i] == 3)
                     return prm[i] * Mathf.Rad2Deg;
             return 0f;
         }
@@ -581,8 +665,7 @@ namespace Neuralife.VirtualHand.H05
             bool anyCertified = false;
             foreach (var t in targets)
             {
-                float dist = Vector3.Distance(t.Position, _chainLocalPos[t.Digit][0]);
-                if (dist > _chainReachM[t.Digit] + _reachMarginM)
+                if (IsCertifiedUnreachable(t))
                 {
                     anyCertified = true;
                     break;
@@ -642,8 +725,7 @@ namespace Neuralife.VirtualHand.H05
             for (int i = 0; i < targets.Count; i++)
             {
                 var t = targets[i];
-                float dist = Vector3.Distance(t.Position, _chainLocalPos[t.Digit][0]);
-                bool certified = dist > _chainReachM[t.Digit] + _reachMarginM;
+                bool certified = IsCertifiedUnreachable(t);
                 var tipResult = new FingertipIkTipResult
                 {
                     Digit = t.Digit,
@@ -710,7 +792,7 @@ namespace Neuralife.VirtualHand.H05
             int chainIndex = _dofChainIndex[dof];
             int axis = _dofAxis[dof];
             int blockBase = digit * 4;
-            if (axis == 2) return blockBase + 3; // spread channel
+            if (axis == 2 || axis == 3) return blockBase + 3; // spread/opposition channel
             int slot = chainIndex - 1;
             if (slot < 0) slot = 0;
             if (slot > 2) slot = 2;
@@ -804,6 +886,23 @@ namespace Neuralife.VirtualHand.H05
             return max;
         }
 
+        bool IsCertifiedUnreachable(FingertipIkTarget target)
+        {
+            Vector3 origin = _chainLocalPos[target.Digit][0];
+            float reach = _chainReachM[target.Digit];
+            if (target.Digit == 0 && FindDofIndex(0, 0, 3) >= 0)
+            {
+                // Opposition rotates the thumb root around thumb_base. Use
+                // the full root-to-pivot radius for a conservative outer
+                // reach bound; this can admit a stalled target, never reject
+                // one solely because the thumb base can move.
+                origin = _thumbBasePivotRoot;
+                reach += Vector3.Distance(
+                    _chainLocalPos[0][0], _thumbBasePivotRoot);
+            }
+            return Vector3.Distance(target.Position, origin) > reach + _reachMarginM;
+        }
+
         int FindDofIndex(int digit, int chainIndex, int axis)
         {
             for (int i = 0; i < _dofCount; i++)
@@ -824,10 +923,11 @@ namespace Neuralife.VirtualHand.H05
                 int chainIndex = _dofChainIndex[c];
                 // analytic: d(tip)/d(angle) = axis × (tip - pivot)
                 Vector3 tip = positions[digit][_tipIndex[digit]];
-                Vector3 pivot = positions[digit][chainIndex - 1];
+                Vector3 pivot = _dofAxis[c] == 3
+                    ? _thumbBasePivotRoot : positions[digit][chainIndex - 1];
                 Vector3 r = tip - pivot;
-                Vector3 axis = _dofAxis[c] == 2
-                    ? _spreadAxisRoot[digit] : Vector3.forward;
+                Vector3 axis = _dofAxis[c] == 2 ? _spreadAxisRoot[digit] :
+                    _dofAxis[c] == 3 ? _thumbOppositionAxisRoot : Vector3.forward;
                 Vector3 j = Vector3.Cross(axis, r);
                 for (int t = 0; t < targets.Count; t++)
                 {
@@ -882,7 +982,7 @@ namespace Neuralife.VirtualHand.H05
         /// thumb block = CMC flexion, MCP flexion, IP flexion, opposition;
         /// other blocks = MCP, PIP, DIP, spread. The flexion DOF of chain
         /// bone k maps to the (k-1)-th flexion channel of the digit block;
-        /// the spread DOF maps to the block's spread channel.
+        /// spread and opposition map to the block's fourth channel.
         /// </summary>
         void MapDofToControls(float[] controls, int dof, float valueRad)
         {
@@ -895,9 +995,9 @@ namespace Neuralife.VirtualHand.H05
             if (norm > 1f) norm = 1f;
 
             int blockBase = digit * 4;
-            if (axis == 2)
+            if (axis == 2 || axis == 3)
             {
-                controls[blockBase + 3] = norm; // spread channel
+                controls[blockBase + 3] = norm; // spread or thumb opposition
                 return;
             }
             int slot = chainIndex - 1; // _02 -> slot 0 (MCP), _03 -> slot 1 (PIP)

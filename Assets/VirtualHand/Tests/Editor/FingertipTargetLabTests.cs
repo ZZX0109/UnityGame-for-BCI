@@ -88,6 +88,25 @@ namespace Neuralife.VirtualHand.Tests
             return root;
         }
 
+        static GameObject ThumbOppositionRig()
+        {
+            var root = SpreadRig();
+            var thumbBase = new GameObject("thumb_base.R_03");
+            thumbBase.transform.SetParent(root.transform, false);
+            thumbBase.transform.localPosition = new Vector3(0f, 0f, 0.1f);
+            Transform thumbMcp = root.transform.Find("thumb_01.R");
+            thumbMcp.SetParent(thumbBase.transform, false);
+            thumbMcp.localPosition = new Vector3(0.06f, 0f, 0.08f);
+            return root;
+        }
+
+        static Transform FindTransform(GameObject root, string name)
+        {
+            foreach (Transform candidate in root.GetComponentsInChildren<Transform>(true))
+                if (candidate.name == name) return candidate;
+            return null;
+        }
+
         FingertipIkPoseProvider StraightProvider(out GameObject rig)
         {
             rig = StraightRig();
@@ -134,6 +153,42 @@ namespace Neuralife.VirtualHand.Tests
                     "a target produced by the modeled spread axis should be reachable");
                 Assert.That(result.Controls[7], Is.EqualTo(0.75f).Within(0.02f),
                     "5 degrees within a -10..+10 degree spread ROM maps to 0.75");
+            }
+            finally { UnityEngine.Object.DestroyImmediate(rig); }
+        }
+
+        [Test]
+        public void Provider_UsesThumbBasePivotForOppositionChannel()
+        {
+            var rig = ThumbOppositionRig();
+            try
+            {
+                var provider = FingertipIkPoseProvider.BuildFromProfile(
+                    StraightProfile(), rig.transform, "R", null,
+                    maxSpreadDeg: 10f, thumbOppositionStrength: 1f);
+                Assert.That(provider.DofCount, Is.EqualTo(20),
+                    "wrist/end markers add four spread DOFs and a thumb-base opposition DOF");
+
+                Vector3 pivot = rig.transform.InverseTransformPoint(
+                    rig.transform.Find("thumb_base.R_03").position);
+                Vector3 thumbVector = provider.TipBindPosition(0) - pivot;
+                Vector3 indexTip = rig.transform.InverseTransformPoint(
+                    FindTransform(rig, "index_03.R_end").position);
+                Quaternion align = Quaternion.FromToRotation(
+                    thumbVector, indexTip - pivot);
+                align.ToAngleAxis(out float alignDeg, out Vector3 axis);
+                Vector3 target = pivot + Quaternion.AngleAxis(
+                    alignDeg * 0.5f, axis) * thumbVector;
+
+                var result = provider.SolveTargets(new[]
+                {
+                    new FingertipIkTarget { Digit = 0, Position = target },
+                }, null);
+
+                Assert.That(result.Tips[0].Reached, Is.True,
+                    "a target along the native thumb alignment arc should be reachable");
+                Assert.That(result.Controls[3], Is.EqualTo(0.75f).Within(0.02f),
+                    "half opposition angle maps to a centered control value of 0.75");
             }
             finally { UnityEngine.Object.DestroyImmediate(rig); }
         }

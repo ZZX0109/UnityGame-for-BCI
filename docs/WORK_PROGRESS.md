@@ -2,12 +2,13 @@
 
 所有时间使用 Asia/Shanghai（UTC+08:00）。本文件按检查轮次追加，保留历史，不将作者报告自动记为验收通过。
 
-## 2026-12-08｜Neuralife A4 指尖 IK 展开自由度
+## 2026-12-08｜Neuralife A4 指尖 IK 关节自由度
 
 - 从 GitHub 已同步基线 `b58ecc7d46722f31232daa7768e88b9241cd3cfe` 继续，在隔离分支加入四个非拇指的掌面展开 DOF。展开轴和正向沿用 `HandRigDriver` 的腕部、MCP、指尖几何规则；ROM 使用各侧 Driver 配置的 `maxSpreadDeg`，中性通道值为 0.5。
-- 修改范围：`FingertipIkPoseProvider`、`FingertipTargetLabBridge`、既有 EditMode 测试、A4 来源与进度记录。没有改 `VirtualHandHost`、`HandInputRouter`、`HandRigDriver`、`NeuralifeDemoController`，也没有覆盖其他工作区。
-- 新增合成掌型断言：目标由 5° index 展开生成，预期 19 DOF 且 index spread 输出到20通道索引7。因正式调度仍为 SAFE_STOP，本轮未运行 Unity 测试；没有 XML、实际 Elena 场景运行或轨迹证据。`git diff --check` 通过只代表补丁空白格式检查，不代表编译或运动验收。
-- 该提交只推进 A4 算法，不构成阶段验收。拇指对掌、真实运行时残差、左右手独立性、双模式/追踪输入和运动质量 XML仍待完成；不把合成目标称为人体测量。
+- 在已推送的展开提交 `5e73ab80d098540858b8244b75faa47971168479` 上继续接入拇指对掌：按真实 `thumb_base` 枢轴和 thumb/index 端点构造对掌弧，范围受各侧 `nativeOppositionStrength` 限制，目标提案映射到拇指通道索引3。有效掌型标记齐全时，合成模型共有20个DOF（15屈曲、4展开、1对掌）。对掌轴取提供者构造时的姿态，和 Driver 每帧依据当前食指端点重算的方式仍有差异。
+- 修改范围：`FingertipIkPoseProvider`、`FingertipTargetLabBridge`、场景构建器、既有 EditMode 测试、A4 来源与进度记录。没有改 `VirtualHandHost`、`HandInputRouter`、`HandRigDriver`、`NeuralifeDemoController`，也没有覆盖其他工作区。
+- 新增合成掌型断言：5°食指展开映射到20通道索引7；拇指半对掌弧映射到索引3。因正式调度仍为 SAFE_STOP，本轮未运行 Unity 测试；没有 XML、实际 Elena 场景运行或轨迹证据。`git diff --check` 通过只代表补丁空白格式检查，不代表编译或运动验收。
+- 该提交只推进 A4 算法，不构成阶段验收。动态对掌轴、真实运行时残差、左右手独立性、双模式/追踪输入和运动质量 XML仍待验证；不把合成目标称为人体测量。
 
 ## 固定协作约定（2026-11-17）
 
