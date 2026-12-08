@@ -1,0 +1,834 @@
+[Licensing::Module] Trying to connect to existing licensing client channel...
+[Licensing::IpcConnector] Successfully connected to: "LicenseClient-Ait" at "2026-12-08T01:08:43.79646Z"
+[Licensing::Client] Code 10 while verifying Licensing Client signature (process Id: 72224, path: "D:/SoftwareManagement/Unity/2022.3.62f3c1/Editor/Data/Resources/Licensing/Client/Unity.Licensing.Client.exe")
+[Licensing::Module] LicensingClient has failed validation; ignoring
+[Licensing::Client] Handshaking with LicensingClient:
+  Version:                 1.16.2+bdef8f5
+  Session Id:              970319116a2d4a7b864597bb57980f5c
+  Correlation Id:          9e907a95a61f4edfd488a595a86146ba
+  External correlation Id: 476194009198629641
+  Machine Id:              m0IoIR187AV0q7A3/drG4OWfZ+M=
+[Licensing::Module] Successfully connected to LicensingClient on channel: "LicenseClient-Ait" (connect: 0.00s, validation: 0.01s, handshake: 0.03s)
+[Licensing::IpcConnector] Successfully connected to: "LicenseClient-Ait-notifications" at "2026-12-08T01:08:43.8423679Z"
+[Licensing::Module] Error: Access token is unavailable; failed to update
+[Licensing::Client] Successfully updated license
+Built from '2022.3/china_unity/release' branch; Version is '2022.3.62f3c1 (1623fc0bbb97) revision 1451004'; Using compiler version '192829333'; Build Type 'Release'
+OS: 'Windows 11  (10.0.26200) 64bit Enterprise' Language: 'zh' Physical Memory: 63162 MB
+[Licensing::Client] Successfully resolved entitlement details
+[Licensing::Module] Serial number assigned to: "F4-X4QC-62M7-ZMJV-6H4E-XXXX"
+BatchMode: 1, IsHumanControllingUs: 0, StartBugReporterOnCrash: 0, Is64bit: 1, IsPro: 0
+[Licensing::Client] Successfully resolved entitlement details
+
+COMMAND LINE ARGUMENTS:
+D:\SoftwareManagement\Unity\2022.3.62f3c1\Editor\Unity.exe
+-batchmode
+-nographics
+-projectPath
+C:\Users\Ait\Desktop\Neuralife-worktrees\Game04-upper-limb-shared-core-r1-20261208
+-executeMethod
+Neuralife.VirtualHand.Editor.UpperLimbLabBuilder.Build
+-logFile
+evidence\B5\shared-core-r1\scene-build-r3.log
+-quit
+Successfully changed project path to: C:\Users\Ait\Desktop\Neuralife-worktrees\Game04-upper-limb-shared-core-r1-20261208
+C:/Users/Ait/Desktop/Neuralife-worktrees/Game04-upper-limb-shared-core-r1-20261208
+[UnityMemory] Configuration Parameters - Can be set up in boot.config
+    "memorysetup-bucket-allocator-granularity=16"
+    "memorysetup-bucket-allocator-bucket-count=8"
+    "memorysetup-bucket-allocator-block-size=33554432"
+    "memorysetup-bucket-allocator-block-count=8"
+    "memorysetup-main-allocator-block-size=16777216"
+    "memorysetup-thread-allocator-block-size=16777216"
+    "memorysetup-gfx-main-allocator-block-size=16777216"
+    "memorysetup-gfx-thread-allocator-block-size=16777216"
+    "memorysetup-cache-allocator-block-size=4194304"
+    "memorysetup-typetree-allocator-block-size=2097152"
+    "memorysetup-profiler-bucket-allocator-granularity=16"
+    "memorysetup-profiler-bucket-allocator-bucket-count=8"
+    "memorysetup-profiler-bucket-allocator-block-size=33554432"
+    "memorysetup-profiler-bucket-allocator-block-count=8"
+    "memorysetup-profiler-allocator-block-size=16777216"
+    "memorysetup-profiler-editor-allocator-block-size=1048576"
+    "memorysetup-temp-allocator-size-main=16777216"
+    "memorysetup-job-temp-allocator-block-size=2097152"
+    "memorysetup-job-temp-allocator-block-size-background=1048576"
+    "memorysetup-job-temp-allocator-reduction-small-platforms=262144"
+    "memorysetup-allocator-temp-initial-block-size-main=262144"
+    "memorysetup-allocator-temp-initial-block-size-worker=262144"
+    "memorysetup-temp-allocator-size-background-worker=32768"
+    "memorysetup-temp-allocator-size-job-worker=262144"
+    "memorysetup-temp-allocator-size-preload-manager=33554432"
+    "memorysetup-temp-allocator-size-nav-mesh-worker=65536"
+    "memorysetup-temp-allocator-size-audio-worker=65536"
+    "memorysetup-temp-allocator-size-cloud-worker=32768"
+    "memorysetup-temp-allocator-size-gi-baking-worker=262144"
+    "memorysetup-temp-allocator-size-gfx=262144"
+Player connection [10652]  Target information:
+
+Player connection [10652]  * "[IP] 172.24.192.1 [Port] 55504 [Flags] 2 [Guid] 3083151918 [EditorId] 3083151918 [Version] 1048832 [Id] WindowsEditor(7,AitSM1026C) [Debug] 1 [PackageName] WindowsEditor [ProjectName] Editor"
+
+Player connection [10652]  * "[IP] 192.168.1.12 [Port] 55504 [Flags] 2 [Guid] 3083151918 [EditorId] 3083151918 [Version] 1048832 [Id] WindowsEditor(7,AitSM1026C) [Debug] 1 [PackageName] WindowsEditor [ProjectName] Editor"
+
+Player connection [10652] Host joined multi-casting on [225.0.0.222:54997]...
+Player connection [10652] Host joined alternative multi-casting on [225.0.0.222:34997]...
+Input System module state changed to: Initialized.
+[PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+[Package Manager] UpmClient::Connect -- Connected to IPC stream "Upm-54668" after 0.2 seconds.
+[Package Manager] Restoring resolved packages state from cache
+[Licensing::Client] Successfully resolved entitlement details
+[Package Manager] Registered 28 packages:
+  Packages from [https://packages.unity.cn]:
+    com.unity.burst@1.8.21 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\Game04-upper-limb-shared-core-r1-20261208\Library\PackageCache\com.unity.burst@1.8.21)
+    com.unity.test-framework@1.1.33 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\Game04-upper-limb-shared-core-r1-20261208\Library\PackageCache\com.unity.test-framework@1.1.33)
+    com.unity.textmeshpro@3.0.6 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\Game04-upper-limb-shared-core-r1-20261208\Library\PackageCache\com.unity.textmeshpro@3.0.6)
+    com.unity.inputsystem@1.7.0 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\Game04-upper-limb-shared-core-r1-20261208\Library\PackageCache\com.unity.inputsystem@1.7.0)
+    com.unity.xr.management@4.4.1 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\Game04-upper-limb-shared-core-r1-20261208\Library\PackageCache\com.unity.xr.management@4.4.1)
+    com.unity.xr.hands@1.4.0 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\Game04-upper-limb-shared-core-r1-20261208\Library\PackageCache\com.unity.xr.hands@1.4.0)
+    com.unity.xr.openxr@1.11.0 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\Game04-upper-limb-shared-core-r1-20261208\Library\PackageCache\com.unity.xr.openxr@1.11.0)
+    com.unity.xr.legacyinputhelpers@2.1.12 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\Game04-upper-limb-shared-core-r1-20261208\Library\PackageCache\com.unity.xr.legacyinputhelpers@2.1.12)
+    com.unity.xr.core-utils@2.5.2 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\Game04-upper-limb-shared-core-r1-20261208\Library\PackageCache\com.unity.xr.core-utils@2.5.2)
+    com.unity.mathematics@1.2.6 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\Game04-upper-limb-shared-core-r1-20261208\Library\PackageCache\com.unity.mathematics@1.2.6)
+    com.unity.ext.nunit@1.0.6 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\Game04-upper-limb-shared-core-r1-20261208\Library\PackageCache\com.unity.ext.nunit@1.0.6)
+    com.unity.collections@1.2.4 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\Game04-upper-limb-shared-core-r1-20261208\Library\PackageCache\com.unity.collections@1.2.4)
+  Built-in packages:
+    com.unity.ugui@1.0.0 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\Game04-upper-limb-shared-core-r1-20261208\Library\PackageCache\com.unity.ugui@1.0.0)
+    com.unity.modules.audio@1.0.0 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\Game04-upper-limb-shared-core-r1-20261208\Library\PackageCache\com.unity.modules.audio@1.0.0)
+    com.unity.modules.imageconversion@1.0.0 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\Game04-upper-limb-shared-core-r1-20261208\Library\PackageCache\com.unity.modules.imageconversion@1.0.0)
+    com.unity.modules.screencapture@1.0.0 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\Game04-upper-limb-shared-core-r1-20261208\Library\PackageCache\com.unity.modules.screencapture@1.0.0)
+    com.unity.modules.imgui@1.0.0 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\Game04-upper-limb-shared-core-r1-20261208\Library\PackageCache\com.unity.modules.imgui@1.0.0)
+    com.unity.modules.jsonserialize@1.0.0 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\Game04-upper-limb-shared-core-r1-20261208\Library\PackageCache\com.unity.modules.jsonserialize@1.0.0)
+    com.unity.modules.physics@1.0.0 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\Game04-upper-limb-shared-core-r1-20261208\Library\PackageCache\com.unity.modules.physics@1.0.0)
+    com.unity.modules.ui@1.0.0 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\Game04-upper-limb-shared-core-r1-20261208\Library\PackageCache\com.unity.modules.ui@1.0.0)
+    com.unity.modules.xr@1.0.0 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\Game04-upper-limb-shared-core-r1-20261208\Library\PackageCache\com.unity.modules.xr@1.0.0)
+    com.unity.modules.uielements@1.0.0 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\Game04-upper-limb-shared-core-r1-20261208\Library\PackageCache\com.unity.modules.uielements@1.0.0)
+    com.unity.modules.animation@1.0.0 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\Game04-upper-limb-shared-core-r1-20261208\Library\PackageCache\com.unity.modules.animation@1.0.0)
+    com.unity.modules.subsystems@1.0.0 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\Game04-upper-limb-shared-core-r1-20261208\Library\PackageCache\com.unity.modules.subsystems@1.0.0)
+    com.unity.modules.vr@1.0.0 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\Game04-upper-limb-shared-core-r1-20261208\Library\PackageCache\com.unity.modules.vr@1.0.0)
+    com.unity.modules.unitywebrequest@1.0.0 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\Game04-upper-limb-shared-core-r1-20261208\Library\PackageCache\com.unity.modules.unitywebrequest@1.0.0)
+  Git packages:
+    com.neuralife.upper-limb-core@https://github.com/ZZX0109/UnityGame-for-BCI.git?path=/Packages/com.neuralife.upper-limb-core#49143f0b8c3b893e768ac0fb9d17e22c34b61ce3 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\Game04-upper-limb-shared-core-r1-20261208\Library\PackageCache\com.neuralife.upper-limb-core@49143f0b8c)
+  Local Tarball packages:
+    com.unity.cloud.gltfast@file:C:\Users\Ait\Desktop\Neuralife-worktrees\Game04-upper-limb-shared-core-r1-20261208\Packages\com.unity.cloud.gltfast-6.13.1.tgz (location: C:\Users\Ait\Desktop\Neuralife-worktrees\Game04-upper-limb-shared-core-r1-20261208\Library\PackageCache\com.unity.cloud.gltfast@b54c95539f6a)
+[Subsystems] Looking for new subsystems at path C:\Users\Ait\Desktop\Neuralife-worktrees\Game04-upper-limb-shared-core-r1-20261208\Library\PackageCache\com.unity.xr.openxr@1.11.0
+[Subsystems] Novel subsystem found at Library/PackageCache/com.unity.xr.openxr@1.11.0/Runtime/UnitySubsystemsManifest.json
+[Subsystems] Discovering subsystems at path D:/SoftwareManagement/Unity/2022.3.62f3c1/Editor/Data/Resources/UnitySubsystems
+[Subsystems] Discovering subsystems at path C:/Users/Ait/Desktop/Neuralife-worktrees/Game04-upper-limb-shared-core-r1-20261208/Assets
+[Subsystems] Discovering subsystems at path C:\Users\Ait\Desktop\Neuralife-worktrees\Game04-upper-limb-shared-core-r1-20261208\Library\PackageCache\com.unity.xr.openxr@1.11.0
+[Subsystems] No descriptors matched for  examples in Library/PackageCache/com.unity.xr.openxr@1.11.0/Runtime/UnitySubsystemsManifest.json.
+[Subsystems] 1 'inputs' descriptors matched in Library/PackageCache/com.unity.xr.openxr@1.11.0/Runtime/UnitySubsystemsManifest.json
+[Subsystems] 1 'displays' descriptors matched in Library/PackageCache/com.unity.xr.openxr@1.11.0/Runtime/UnitySubsystemsManifest.json
+[Subsystems] No descriptors matched for  meshings in Library/PackageCache/com.unity.xr.openxr@1.11.0/Runtime/UnitySubsystemsManifest.json.
+Package Manager log level set to [2]
+[Package Manager] Done registering packages in 0.07 seconds
+Refreshing native plugins compatible for Editor in 30.88 ms, found 7 plugins.
+Preloading 0 native plugins for Editor in 0.00 ms.
+Initialize engine version: 2022.3.62f3c1 (1623fc0bbb97)
+[Subsystems] Discovering subsystems at path D:/SoftwareManagement/Unity/2022.3.62f3c1/Editor/Data/Resources/UnitySubsystems
+[Subsystems] Discovering subsystems at path C:/Users/Ait/Desktop/Neuralife-worktrees/Game04-upper-limb-shared-core-r1-20261208/Assets
+[Subsystems] Discovering subsystems at path C:\Users\Ait\Desktop\Neuralife-worktrees\Game04-upper-limb-shared-core-r1-20261208\Library\PackageCache\com.unity.xr.openxr@1.11.0
+[Subsystems] No descriptors matched for  examples in Library/PackageCache/com.unity.xr.openxr@1.11.0/Runtime/UnitySubsystemsManifest.json.
+[Subsystems] 1 'inputs' descriptors matched in Library/PackageCache/com.unity.xr.openxr@1.11.0/Runtime/UnitySubsystemsManifest.json
+[Subsystems] 1 'displays' descriptors matched in Library/PackageCache/com.unity.xr.openxr@1.11.0/Runtime/UnitySubsystemsManifest.json
+[Subsystems] No descriptors matched for  meshings in Library/PackageCache/com.unity.xr.openxr@1.11.0/Runtime/UnitySubsystemsManifest.json.
+Forcing GfxDevice: Null
+GfxDevice: creating device client; threaded=0; jobified=0
+NullGfxDevice:
+    Version:  NULL 1.0 [1.0]
+    Renderer: Null Device
+    Vendor:   Unity Technologies
+[Licensing::Client] Successfully resolved entitlement details
+Initialize mono
+Mono path[0] = 'D:/SoftwareManagement/Unity/2022.3.62f3c1/Editor/Data/Managed'
+Mono path[1] = 'D:/SoftwareManagement/Unity/2022.3.62f3c1/Editor/Data/MonoBleedingEdge/lib/mono/unityjit-win32'
+Mono config path = 'D:/SoftwareManagement/Unity/2022.3.62f3c1/Editor/Data/MonoBleedingEdge/etc'
+Using monoOptions --debugger-agent=transport=dt_socket,embedding=1,server=y,suspend=n,address=127.0.0.1:56668
+Using cacheserver namespaces - metadata:defaultmetadata, artifacts:defaultartifacts
+Using cacheserver namespaces - metadata:defaultmetadata, artifacts:defaultartifacts
+ImportWorker Server TCP listen port: 0
+Begin MonoManager ReloadAssembly
+Registering precompiled unity dll's ...
+Register platform support module: D:/SoftwareManagement/Unity/2022.3.62f3c1/Editor/Data/PlaybackEngines/WebGLSupport/UnityEditor.WebGL.Extensions.dll
+Register platform support module: D:/SoftwareManagement/Unity/2022.3.62f3c1/Editor/Data/PlaybackEngines/WindowsStandaloneSupport/UnityEditor.WindowsStandalone.Extensions.dll
+Registered in 0.009734 seconds.
+- Loaded All Assemblies, in  0.212 seconds
+Native extension for WindowsStandalone target not found
+Native extension for WebGL target not found
+Mono: successfully reloaded assembly
+- Finished resetting the current domain, in  0.134 seconds
+Domain Reload Profiling: 343ms
+	BeginReloadAssembly (61ms)
+		ExecutionOrderSort (0ms)
+		DisableScriptedObjects (0ms)
+		BackupInstance (0ms)
+		ReleaseScriptingObjects (0ms)
+		CreateAndSetChildDomain (1ms)
+	RebuildCommonClasses (19ms)
+	RebuildNativeTypeToScriptingClass (6ms)
+	initialDomainReloadingComplete (42ms)
+	LoadAllAssembliesAndSetupDomain (81ms)
+		LoadAssemblies (60ms)
+		RebuildTransferFunctionScriptingTraits (0ms)
+		AnalyzeDomain (79ms)
+			TypeCache.Refresh (78ms)
+				TypeCache.ScanAssembly (70ms)
+			ScanForSourceGeneratedMonoScriptInfo (0ms)
+			ResolveRequiredComponents (0ms)
+	FinalizeReload (135ms)
+		ReleaseScriptCaches (0ms)
+		RebuildScriptCaches (0ms)
+		SetupLoadedEditorAssemblies (111ms)
+			LogAssemblyErrors (0ms)
+			InitializePlatformSupportModulesInManaged (6ms)
+			SetLoadedEditorAssemblies (3ms)
+			RefreshPlugins (0ms)
+			BeforeProcessingInitializeOnLoad (1ms)
+			ProcessInitializeOnLoadAttributes (74ms)
+			ProcessInitializeOnLoadMethodAttributes (27ms)
+			AfterProcessingInitializeOnLoad (0ms)
+			EditorAssembliesLoaded (0ms)
+		ExecutionOrderSort2 (0ms)
+		AwakeInstancesAfterBackupRestoration (0ms)
+[Licensing::Client] Successfully resolved entitlement details
+Application.AssetDatabase Initial Refresh Start
+[ScriptCompilation] Requested script compilation because: Assetdatabase observed changes in script compilation related files
+Starting: D:\SoftwareManagement\Unity\2022.3.62f3c1\Editor\Data\bee_backend.exe --ipc --defer-dag-verification --dagfile="Library/Bee/1900b0aE.dag" --continue-on-failure --profile="Library/Bee/backend1.traceevents" ScriptAssemblies
+WorkingDir: C:/Users/Ait/Desktop/Neuralife-worktrees/Game04-upper-limb-shared-core-r1-20261208
+DisplayProgressbar: Compiling Scripts
+ExitCode: 0 Duration: 3s450ms
+[511/683    0s] ILPP-Configuration Library/ilpp-configuration.nevergeneratedoutput
+[635/683    1s] Csc Library/Bee/artifacts/1900b0aE.dag/Neuralife.VirtualHand.Runtime.dll (+2 others)
+Assets\VirtualHand\Scripts\Runtime\Diagnostics\GraspLabGeometry.cs(336,71): warning CS0219: The variable 'bhz' is assigned but its value is never used
+
+Assets\VirtualHand\Scripts\Runtime\Input\HandInputRouter.cs(975,41): warning CS0252: Possible unintended reference comparison; to get a value comparison, cast the left hand side to type 'Object'
+
+Assets\VirtualHand\Scripts\Runtime\Tracking\HandTrackingFrameContract.cs(539,26): warning CS0219: The variable 'path' is assigned but its value is never used
+[636/683    0s] ILPostProcess Library/Bee/artifacts/1900b0aE.dag/post-processed/Neuralife.VirtualHand.Runtime.dll (+pdb)
+Processing assembly Library/Bee/artifacts/1900b0aE.dag/Neuralife.VirtualHand.Runtime.dll, with 122 defines and 196 references
+
+processors: zzzUnity.Burst.CodeGen.BurstILPostProcessor
+
+running zzzUnity.Burst.CodeGen.BurstILPostProcessor
+[637/683    0s] Csc Library/Bee/artifacts/1900b0aE.dag/VirtualHand.AvatarMeshRegionBuilder.Editor.dll (+2 others)
+[639/683    0s] CopyFiles Library/ScriptAssemblies/Neuralife.VirtualHand.Runtime.pdb
+[640/683    0s] CopyFiles Library/ScriptAssemblies/Neuralife.VirtualHand.Runtime.dll
+[641/683    0s] Csc Library/Bee/artifacts/1900b0aE.dag/Neuralife.VirtualHand.ContactGrasp.dll (+2 others)
+[642/683    0s] Csc Library/Bee/artifacts/1900b0aE.dag/Neuralife.VirtualHand.Editor.dll (+2 others)
+[643/683    0s] ILPostProcess Library/Bee/artifacts/1900b0aE.dag/post-processed/VirtualHand.AvatarMeshRegionBuilder.Editor.Tests.dll (+pdb)
+Processing assembly Library/Bee/artifacts/1900b0aE.dag/VirtualHand.AvatarMeshRegionBuilder.Editor.Tests.dll, with 119 defines and 218 references
+
+processors: zzzUnity.Burst.CodeGen.BurstILPostProcessor
+
+running zzzUnity.Burst.CodeGen.BurstILPostProcessor
+[646/683    0s] ILPostProcess Library/Bee/artifacts/1900b0aE.dag/post-processed/VirtualHand.AvatarMeshRegionBuilder.Editor.dll (+pdb)
+Processing assembly Library/Bee/artifacts/1900b0aE.dag/VirtualHand.AvatarMeshRegionBuilder.Editor.dll, with 119 defines and 220 references
+
+processors: zzzUnity.Burst.CodeGen.BurstILPostProcessor
+
+running zzzUnity.Burst.CodeGen.BurstILPostProcessor
+[647/683    0s] CopyFiles Library/ScriptAssemblies/VirtualHand.AvatarMeshRegionBuilder.Editor.pdb
+[648/683    0s] CopyFiles Library/ScriptAssemblies/VirtualHand.AvatarMeshRegionBuilder.Editor.dll
+[649/683    0s] ILPostProcess Library/Bee/artifacts/1900b0aE.dag/post-processed/Neuralife.VirtualHand.ContactGrasp.dll (+pdb)
+Processing assembly Library/Bee/artifacts/1900b0aE.dag/Neuralife.VirtualHand.ContactGrasp.dll, with 121 defines and 194 references
+
+processors: zzzUnity.Burst.CodeGen.BurstILPostProcessor
+
+running zzzUnity.Burst.CodeGen.BurstILPostProcessor
+[650/683    0s] ILPostProcess Library/Bee/artifacts/1900b0aE.dag/post-processed/Neuralife.VirtualHand.Editor.dll (+pdb)
+Processing assembly Library/Bee/artifacts/1900b0aE.dag/Neuralife.VirtualHand.Editor.dll, with 119 defines and 220 references
+
+processors: zzzUnity.Burst.CodeGen.BurstILPostProcessor
+
+running zzzUnity.Burst.CodeGen.BurstILPostProcessor
+[651/683    0s] CopyFiles Library/ScriptAssemblies/Neuralife.VirtualHand.ContactGrasp.pdb
+[652/683    0s] CopyFiles Library/ScriptAssemblies/Neuralife.VirtualHand.ContactGrasp.dll
+[653/683    0s] CopyFiles Library/ScriptAssemblies/Neuralife.VirtualHand.Editor.pdb
+[654/683    0s] CopyFiles Library/ScriptAssemblies/Neuralife.VirtualHand.Editor.dll
+[655/683    0s] Csc Library/Bee/artifacts/1900b0aE.dag/Neuralife.VirtualHand.PhysicalGrasp.dll (+2 others)
+Assets\VirtualHand\Experiments\PhysicalGrasp\NeuralifeDemoController.cs(72,14): warning CS0414: The field 'NeuralifeDemoController._manualAuthorizedThisMode' is assigned but its value is never used
+[656/683    0s] Csc Library/Bee/artifacts/1900b0aE.dag/Neuralife.VirtualHand.ContactGrasp.Editor.dll (+2 others)
+[657/683    0s] Csc Library/Bee/artifacts/1900b0aE.dag/Neuralife.VirtualHand.Editor.Tests.dll (+2 others)
+[658/683    0s] ILPostProcess Library/Bee/artifacts/1900b0aE.dag/post-processed/Neuralife.VirtualHand.PhysicalGrasp.dll (+pdb)
+Processing assembly Library/Bee/artifacts/1900b0aE.dag/Neuralife.VirtualHand.PhysicalGrasp.dll, with 121 defines and 195 references
+
+processors: zzzUnity.Burst.CodeGen.BurstILPostProcessor
+
+running zzzUnity.Burst.CodeGen.BurstILPostProcessor
+[659/683    0s] Csc Library/Bee/artifacts/1900b0aE.dag/Neuralife.VirtualHand.PlayTests.dll (+2 others)
+[660/683    0s] ILPostProcess Library/Bee/artifacts/1900b0aE.dag/post-processed/Neuralife.VirtualHand.Editor.Tests.dll (+pdb)
+Processing assembly Library/Bee/artifacts/1900b0aE.dag/Neuralife.VirtualHand.Editor.Tests.dll, with 119 defines and 219 references
+
+processors: zzzUnity.Burst.CodeGen.BurstILPostProcessor
+
+running zzzUnity.Burst.CodeGen.BurstILPostProcessor
+[661/683    0s] ILPostProcess Library/Bee/artifacts/1900b0aE.dag/post-processed/Neuralife.VirtualHand.ContactGrasp.Editor.dll (+pdb)
+Processing assembly Library/Bee/artifacts/1900b0aE.dag/Neuralife.VirtualHand.ContactGrasp.Editor.dll, with 119 defines and 221 references
+
+processors: zzzUnity.Burst.CodeGen.BurstILPostProcessor
+
+running zzzUnity.Burst.CodeGen.BurstILPostProcessor
+[662/683    0s] CopyFiles Library/ScriptAssemblies/Neuralife.VirtualHand.PhysicalGrasp.pdb
+[663/683    0s] CopyFiles Library/ScriptAssemblies/Neuralife.VirtualHand.ContactGrasp.Editor.pdb
+[664/683    0s] CopyFiles Library/ScriptAssemblies/Neuralife.VirtualHand.Editor.Tests.pdb
+[665/683    0s] CopyFiles Library/ScriptAssemblies/Neuralife.VirtualHand.PhysicalGrasp.dll
+[666/683    0s] CopyFiles Library/ScriptAssemblies/Neuralife.VirtualHand.Editor.Tests.dll
+[667/683    0s] CopyFiles Library/ScriptAssemblies/Neuralife.VirtualHand.ContactGrasp.Editor.dll
+[668/683    0s] Csc Library/Bee/artifacts/1900b0aE.dag/Neuralife.VirtualHand.PhysicalGrasp.Editor.dll (+2 others)
+[669/683    0s] ILPostProcess Library/Bee/artifacts/1900b0aE.dag/post-processed/Neuralife.VirtualHand.PlayTests.dll (+pdb)
+Processing assembly Library/Bee/artifacts/1900b0aE.dag/Neuralife.VirtualHand.PlayTests.dll, with 121 defines and 195 references
+
+processors: zzzUnity.Burst.CodeGen.BurstILPostProcessor
+
+running zzzUnity.Burst.CodeGen.BurstILPostProcessor
+[670/683    0s] CopyFiles Library/ScriptAssemblies/Neuralife.VirtualHand.PlayTests.pdb
+[671/683    0s] CopyFiles Library/ScriptAssemblies/Neuralife.VirtualHand.PlayTests.dll
+[672/683    0s] Csc Library/Bee/artifacts/1900b0aE.dag/Neuralife.VirtualHand.Tests.dll (+2 others)
+[673/683    0s] ILPostProcess Library/Bee/artifacts/1900b0aE.dag/post-processed/Neuralife.VirtualHand.PhysicalGrasp.Editor.dll (+pdb)
+Processing assembly Library/Bee/artifacts/1900b0aE.dag/Neuralife.VirtualHand.PhysicalGrasp.Editor.dll, with 119 defines and 223 references
+
+processors: zzzUnity.Burst.CodeGen.BurstILPostProcessor
+
+running zzzUnity.Burst.CodeGen.BurstILPostProcessor
+[674/683    0s] Csc Library/Bee/artifacts/1900b0aE.dag/Assembly-CSharp-Editor.dll (+2 others)
+[675/683    0s] ILPostProcess Library/Bee/artifacts/1900b0aE.dag/post-processed/Neuralife.VirtualHand.Tests.dll (+pdb)
+Processing assembly Library/Bee/artifacts/1900b0aE.dag/Neuralife.VirtualHand.Tests.dll, with 120 defines and 222 references
+
+processors: zzzUnity.Burst.CodeGen.BurstILPostProcessor
+
+running zzzUnity.Burst.CodeGen.BurstILPostProcessor
+[676/683    0s] CopyFiles Library/ScriptAssemblies/Neuralife.VirtualHand.Tests.pdb
+[677/683    0s] CopyFiles Library/ScriptAssemblies/Neuralife.VirtualHand.PhysicalGrasp.Editor.pdb
+[678/683    0s] CopyFiles Library/ScriptAssemblies/Neuralife.VirtualHand.PhysicalGrasp.Editor.dll
+[679/683    0s] CopyFiles Library/ScriptAssemblies/Neuralife.VirtualHand.Tests.dll
+[680/683    0s] ILPostProcess Library/Bee/artifacts/1900b0aE.dag/post-processed/Assembly-CSharp-Editor.dll (+pdb)
+Processing assembly Library/Bee/artifacts/1900b0aE.dag/Assembly-CSharp-Editor.dll, with 119 defines and 256 references
+
+processors: zzzUnity.Burst.CodeGen.BurstILPostProcessor
+
+running zzzUnity.Burst.CodeGen.BurstILPostProcessor
+[681/683    0s] CopyFiles Library/ScriptAssemblies/Assembly-CSharp-Editor.pdb
+[682/683    0s] CopyFiles Library/ScriptAssemblies/Assembly-CSharp-Editor.dll
+*** Tundra build success (3.42 seconds), 46 items updated, 683 evaluated
+Assets\VirtualHand\Scripts\Runtime\Diagnostics\GraspLabGeometry.cs(336,71): warning CS0219: The variable 'bhz' is assigned but its value is never used
+Assets\VirtualHand\Scripts\Runtime\Input\HandInputRouter.cs(975,41): warning CS0252: Possible unintended reference comparison; to get a value comparison, cast the left hand side to type 'Object'
+Assets\VirtualHand\Scripts\Runtime\Tracking\HandTrackingFrameContract.cs(539,26): warning CS0219: The variable 'path' is assigned but its value is never used
+Assets\VirtualHand\Experiments\PhysicalGrasp\NeuralifeDemoController.cs(72,14): warning CS0414: The field 'NeuralifeDemoController._manualAuthorizedThisMode' is assigned but its value is never used
+AssetDatabase: script compilation time: 3.813563s
+Begin MonoManager ReloadAssembly
+- Loaded All Assemblies, in  0.440 seconds
+Refreshing native plugins compatible for Editor in 32.58 ms, found 7 plugins.
+Preloading 0 native plugins for Editor in 0.00 ms.
+Start importing Packages/com.unity.xr.hands using Guid(8688591a640cefd03916dd30680614ef) Importer(-1,00000000000000000000000000000000) [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+ -> (artifact id: 'eb48a240bb77f0216e1bcee2aa9bbf4c') in 0.006374 seconds
+Start importing Packages/com.unity.xr.hands/Runtime using Guid(70c4ae7741e1f8440ae4b4d10dee2b5b) Importer(-1,00000000000000000000000000000000) [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+ -> (artifact id: '34fc4bae177e509b53b36d8abeeb6e00') in 0.001791 seconds
+Start importing Packages/com.unity.xr.hands/Tests using Guid(9184298a268e1244ea8fb1708f1576f1) Importer(-1,00000000000000000000000000000000) [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+ -> (artifact id: '73b044c367a8b733d8edb236d4b0f0fa') in 0.000696 seconds
+Start importing Packages/com.unity.xr.hands/Editor using Guid(8baf7d46c6a79e84ab4d4ace7d0d851f) Importer(-1,00000000000000000000000000000000) [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+ -> (artifact id: '24aa77e93808f256b4742e7b983e0976') in 0.000761 seconds
+Start importing Packages/com.unity.xr.hands/Runtime/windows using Guid(0159abc9762f4441b6b4ffc44af8513a) Importer(-1,00000000000000000000000000000000) [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+ -> (artifact id: '36f038ab24a6ecbbd1adf4ce18bfa5d3') in 0.000726 seconds
+Start importing Packages/com.unity.xr.hands/Editor/OpenXR using Guid(a22b8f059d95ae44099f4d35aa057075) Importer(-1,00000000000000000000000000000000) [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+ -> (artifact id: '533f3dbb5894f525f5bafba0e649fd75') in 0.000590 seconds
+Start importing Packages/com.unity.xr.hands/Editor/Icons using Guid(63e7d16412cf25f4da7225e06a8e6549) Importer(-1,00000000000000000000000000000000) [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+ -> (artifact id: '7ac67a64fbaff5aabf4c314f7d02bdff') in 0.000724 seconds
+Start importing Packages/com.unity.xr.hands/Runtime/universalwindows using Guid(64e172de053244c3a64372e4ad78b9ae) Importer(-1,00000000000000000000000000000000) [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+ -> (artifact id: 'f8444c7fb52c5d073afa431f2a6a773c') in 0.000638 seconds
+Start importing Packages/com.unity.xr.hands/Tests/Runtime using Guid(07a12a3597bc1bd4f89bee321f6ad798) Importer(-1,00000000000000000000000000000000) [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+ -> (artifact id: 'ff486fb81ca9ebf3a852fcafa7f5b324') in 0.000641 seconds
+Start importing Packages/com.unity.xr.hands/Runtime/OpenXR using Guid(57a65806927f7794da79fb9f0f6cb864) Importer(-1,00000000000000000000000000000000) [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+ -> (artifact id: 'c7b6d7a6452517058d9b1ffa9fd18f69') in 0.000540 seconds
+Start importing Packages/com.unity.xr.hands/Runtime/android using Guid(ba4854662c724906b080d93f391182c4) Importer(-1,00000000000000000000000000000000) [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+ -> (artifact id: 'bf7275e28edb32525bfc2feeb5a100ee') in 0.000511 seconds
+Start importing Packages/com.unity.xr.hands/Runtime/Gestures using Guid(7d8d88667d2058f44a513a3ed834fce2) Importer(-1,00000000000000000000000000000000) [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+ -> (artifact id: '21980ffdd5bcf56fdad46a5734c9e150') in 0.000566 seconds
+Start importing Packages/com.unity.xr.hands/Tests/Editor using Guid(6e3236cb9ddb4eb458892f396d5805c2) Importer(-1,00000000000000000000000000000000) [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+ -> (artifact id: '8e9673f9b1eed1dd50acef2a8a875a1d') in 0.000427 seconds
+Start importing Packages/com.unity.xr.hands/Runtime/android/arm64 using Guid(115e591cf69041a384dda26d13f33ca1) Importer(-1,00000000000000000000000000000000) [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+ -> (artifact id: 'f4b0c332c7e85c29b47c2e2607e3e60c') in 0.001449 seconds
+Start importing Packages/com.unity.xr.hands/Runtime/universalwindows/x64 using Guid(4148e63b26d9497e960ab34568c42d95) Importer(-1,00000000000000000000000000000000) [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+ -> (artifact id: '057b2d31b45c2896b913e1c620e09452') in 0.001165 seconds
+Start importing Packages/com.unity.xr.hands/Runtime/windows/x64 using Guid(f5de27e83776454c933b5a94b3133c23) Importer(-1,00000000000000000000000000000000) [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+ -> (artifact id: '21aee06f41915ef0ceb44ce424e556b8') in 0.000821 seconds
+Start importing Packages/com.unity.xr.hands/Runtime/android/x64 using Guid(a8cfc2b984ba47399a70788327952176) Importer(-1,00000000000000000000000000000000) [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+ -> (artifact id: 'a1f50c48eacaecf8c9d922721b8c6c5e') in 0.000574 seconds
+Start importing Packages/com.unity.xr.hands/Runtime/universalwindows/arm64 using Guid(edc28649fc954597b7f11be1e6b85113) Importer(-1,00000000000000000000000000000000) [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+ -> (artifact id: '8e2ee5ba58ff828029060039fe93135c') in 0.000616 seconds
+Start importing Packages/com.unity.xr.hands/Runtime/universalwindows/arm32 using Guid(af9ebc5807bd41c2ab2c9fea735e5e2c) Importer(-1,00000000000000000000000000000000) [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+ -> (artifact id: '296fc65fb04c35eff8227ec8143cebdf') in 0.000600 seconds
+Start importing Packages/com.unity.xr.hands/Runtime/universalwindows/x64/UnityOpenXRHands.dll using Guid(2110c7c4a9f742d5902af5602c5623e1) Importer(-1,00000000000000000000000000000000) [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+ -> (artifact id: '8fe60ca865270cd23ff44007a78f2922') in 0.008687 seconds
+Start importing Packages/com.unity.xr.hands/Runtime/windows/x64/UnityOpenXRHands.dll using Guid(41c7a6d866664ba18b526aeed4de29e4) Importer(-1,00000000000000000000000000000000) [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+ -> (artifact id: 'b93551915880fd5e3504c802e823be87') in 0.005848 seconds
+Start importing Packages/com.unity.xr.hands/Runtime/android/x64/libUnityOpenXRHands.so using Guid(83b11ceec2b94ab6b7ff3a5bcc391bdd) Importer(-1,00000000000000000000000000000000) [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+ -> (artifact id: '3101c2a4ad828576dff123e9ca8d8989') in 0.004802 seconds
+Start importing Packages/com.unity.xr.hands/Runtime/android/arm64/libUnityOpenXRHands.so using Guid(a68096f9ff024f8db75e72f6df283f87) Importer(-1,00000000000000000000000000000000) [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+ -> (artifact id: '301a8e57d4ea2ba80bf6f1499c93694e') in 0.004828 seconds
+Start importing Packages/com.unity.xr.hands/Runtime/universalwindows/arm64/UnityOpenXRHands.dll using Guid(69407d2b804f4938865cde2a4e7a7de1) Importer(-1,00000000000000000000000000000000) [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+ -> (artifact id: '70937f4442f19aa8c15e3a25d2865952') in 0.004406 seconds
+Start importing Packages/com.unity.xr.hands/Runtime/universalwindows/arm32/UnityOpenXRHands.dll using Guid(9f7be795340444e0a7bb720126e4d70b) Importer(-1,00000000000000000000000000000000) [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+ -> (artifact id: '6518f2a70cee8b93d145bd1d4d35356c') in 0.004137 seconds
+Start importing Packages/com.unity.xr.hands/Tests/Editor/Unity.XR.Hands.Editor.Tests.asmdef using Guid(2309ade88055b8c4c85f57d09f3076d3) Importer(-1,00000000000000000000000000000000) [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+ -> (artifact id: '4639079b9f2cb1e9f7f42340dbc78f65') in 0.003956 seconds
+Start importing Packages/com.unity.xr.hands/Editor/Unity.XR.Hands.Editor.asmdef using Guid(43e9109b8cf6eec438823b2311391706) Importer(-1,00000000000000000000000000000000) [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+ -> (artifact id: '1ccd1bd6faacad30da41b25fe2511bc9') in 0.003770 seconds
+Start importing Packages/com.unity.xr.hands/Tests/Runtime/Unity.XR.Hands.Tests.asmdef using Guid(abdfafa7f167a3f49a0b776a17e8ce05) Importer(-1,00000000000000000000000000000000) [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+ -> (artifact id: '017d11dedaa10acddc0c09c20303d793') in 0.004059 seconds
+Start importing Assets/VirtualHand/Scripts/VirtualHand.Runtime.asmdef using Guid(4dede1ba99907d647896e8f39a2b626d) Importer(-1,00000000000000000000000000000000) [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+ -> (artifact id: 'c89e18338430f2f17cfbafe8921b58fd') in 0.004146 seconds
+Start importing Packages/com.unity.xr.hands/Runtime/Unity.XR.Hands.asmdef using Guid(ce522b6ed64c8be4c989a1d26d0e3275) Importer(-1,00000000000000000000000000000000) [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+ -> (artifact id: '69a826f7fdb61048e9354f9ae0e34d12') in 0.003408 seconds
+Start importing Packages/com.unity.xr.hands/Runtime/AssemblyInfo.cs using Guid(00a0eb6154994922bdcac9bfaaada438) Importer(-1,00000000000000000000000000000000) [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+ -> (artifact id: 'e0490cfb332f21699090da9243a1508b') in 0.003487 seconds
+Start importing Assets/VirtualHand/Tests/TrackedJointSourceTests.cs using Guid(f0703be093ef44b48925b7a22cc40ce8) Importer(-1,00000000000000000000000000000000) [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+ -> (artifact id: 'b3ebaf135d075c65ec8007b922f768a7') in 0.002599 seconds
+Start importing Packages/com.unity.xr.hands/Runtime/XRHandMeshController.cs using Guid(21096d6d8059a5343a1f2b4d050e4789) Importer(-1,00000000000000000000000000000000) [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+ -> (artifact id: 'a8d6e5bffce73ad86a932980c8fc0eb7') in 0.003377 seconds
+Start importing Packages/com.unity.xr.hands/Runtime/MetaAim.deprecated.cs using Guid(21bab005c410a4642a0ae822ab430506) Importer(-1,00000000000000000000000000000000) [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+ -> (artifact id: '0e6d4e2143a1a70168af02f7a8cdc6bf') in 0.003191 seconds
+Start importing Packages/com.unity.xr.hands/Runtime/XRHandProcessingUtility.cs using Guid(91199a6703865ea40975bafc30ec8adf) Importer(-1,00000000000000000000000000000000) [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+ -> (artifact id: '81c2ee9ff20034f700bffd8b7f8c2f28') in 0.003813 seconds
+Start importing Packages/com.unity.xr.hands/Runtime/Gestures/XRFingerShapeConfiguration.cs using Guid(02e11bf68af8457db522411867602545) Importer(-1,00000000000000000000000000000000) [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+ -> (artifact id: '1b878afd8e43fdf009310220a6ae7c9e') in 0.003161 seconds
+Start importing Packages/com.unity.xr.hands/Runtime/XRHandJoint.cs using Guid(52fbd39eb3c7b604ebdd391de228412a) Importer(-1,00000000000000000000000000000000) [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+ -> (artifact id: 'e119b956bdb8b9dd18296785b1be3a76') in 0.002428 seconds
+Start importing Assets/VirtualHand/Scripts/Runtime/Input/HandInputRouter.cs using Guid(b393d3b6efe89ff4694dd89f6c48c4bc) Importer(-1,00000000000000000000000000000000) [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+ -> (artifact id: '8f97506c51ba2bace25d4cbef0d52144') in 0.002949 seconds
+Start importing Packages/com.unity.xr.hands/Runtime/XRHandSubsystemProvider.cs using Guid(b35af69510ff89f499eabd5db3210bce) Importer(-1,00000000000000000000000000000000) [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+ -> (artifact id: '27e05214f50ab4fce94e6e3b8dc4d177') in 0.003605 seconds
+Start importing Packages/com.unity.xr.hands/Runtime/OpenXR/MetaHandTrackingAim.cs using Guid(b3aced3429e5911458f4da2dac9d0f29) Importer(-1,00000000000000000000000000000000) [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+ -> (artifact id: 'bf5d6afdcf8976cd2ae6c80fae915907') in 0.003066 seconds
+Start importing Packages/com.unity.xr.hands/Runtime/Gestures/XRFingerShapeCondition.cs using Guid(246420e9e2494122beb0b8bc07c9b3cd) Importer(-1,00000000000000000000000000000000) [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+ -> (artifact id: '95cc443e6cfcb452a6804373f2885dd9') in 0.002965 seconds
+Start importing Packages/com.unity.xr.hands/Runtime/XRHandSubsystem.deprecated.cs using Guid(3450440ceafd16943a76c633d83c0d4f) Importer(-1,00000000000000000000000000000000) [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+ -> (artifact id: '7da79cc4d703ef05f64c1fc9f8c0c09a') in 0.004179 seconds
+Start importing Packages/com.unity.xr.hands/Tests/Runtime/Tests.cs using Guid(34f62a3e173fb6a489978a18ce727b4e) Importer(-1,00000000000000000000000000000000) [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+ -> (artifact id: '749929878a0209f2e48e5a8a5f61435d') in 0.003003 seconds
+Start importing Packages/com.unity.xr.hands/Runtime/Gestures/XRHandPose.cs using Guid(740f51a1ac4b42088297287229057627) Importer(-1,00000000000000000000000000000000) [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+ -> (artifact id: '3a268162ae2e3e68a0ce03db8623f649') in 0.002413 seconds
+Start importing Packages/com.unity.xr.hands/Tests/Runtime/TestHandProvider.cs using Guid(b4aaf8c7c1f1caf4ca0a96a97366da13) Importer(-1,00000000000000000000000000000000) [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+ -> (artifact id: 'f1c4fa8cc62dd594938c73baa1a819be') in 0.003730 seconds
+Start importing Packages/com.unity.xr.hands/Runtime/Enums.cs using Guid(e4d4576575b962e4999ed1d8982963f8) Importer(-1,00000000000000000000000000000000) [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+ -> (artifact id: '24af1fc654b5e7e56459f57dc50fc368') in 0.003471 seconds
+Start importing Packages/com.unity.xr.hands/Runtime/XRHandSubsystem.cs using Guid(250f5fd0ae4e32a489b543fad8e15073) Importer(-1,00000000000000000000000000000000) [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+ -> (artifact id: 'b9afbc427a81212bd124216d12e990d4') in 0.003269 seconds
+Start importing Packages/com.unity.xr.hands/Runtime/XRHandTrackingEvents.cs using Guid(b5b9cf54c47f40ee9c3eb30ea8eb89b9) Importer(-1,00000000000000000000000000000000) [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+ -> (artifact id: '7cedaadd4c941d0b66f6e58e8f1f70c7') in 0.002866 seconds
+Start importing Packages/com.unity.xr.hands/Runtime/Gestures/XRHandShape.cs using Guid(d5fb3781030442f2bcc893f0dbffabc5) Importer(-1,00000000000000000000000000000000) [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+ -> (artifact id: 'ec4f44ae5ecf692fa5655c4dca288edc') in 0.003948 seconds
+Start importing Packages/com.unity.xr.hands/Runtime/Gestures/XRFingerShapeMath.cs using Guid(660a8bfd517c4a4ebfcf9b2f6cb90402) Importer(-1,00000000000000000000000000000000) [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+ -> (artifact id: '530bd34eb2b0b73afeb496933b0dba8c') in 0.002891 seconds
+Start importing Packages/com.unity.xr.hands/Runtime/XRHandSkeletonDriver.cs using Guid(07aaccfa1bc2417d8fbd0d9e2e102c2c) Importer(-1,00000000000000000000000000000000) [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+ -> (artifact id: '01ab47ba917c1913fed05c1222ec6006') in 0.003346 seconds
+Start importing Packages/com.unity.xr.hands/Runtime/XRHandJointsUpdatedEventArgs.cs using Guid(07acab247ef2400f9d0e952a1647e522) Importer(-1,00000000000000000000000000000000) [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+ -> (artifact id: '32ae06e48371e05d099eb93148d2901e') in 0.002455 seconds
+Start importing Packages/com.unity.xr.hands/Runtime/OpenXR/MetaHandTrackingAim.deprecated.cs using Guid(076e841c9b41ca5418f0cbb48a95679b) Importer(-1,00000000000000000000000000000000) [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+ -> (artifact id: '1b29764c5d5133b9498a0d30fad5fb53') in 0.002929 seconds
+Start importing Packages/com.unity.xr.hands/Tests/Editor/XRHandsEditorTests.cs using Guid(a779f10ce5e756242adff186a4112033) Importer(-1,00000000000000000000000000000000) [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+ -> (artifact id: '618b5a913324e6685d17af31615f3f22') in 0.004179 seconds
+Start importing Packages/com.unity.xr.hands/Runtime/MetaAim.cs using Guid(b799c50488a08784d91311997adf6b1d) Importer(-1,00000000000000000000000000000000) [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+ -> (artifact id: '08c68e3de7f3581c712e090e5667bfb2') in 0.003274 seconds
+Start importing Packages/com.unity.xr.hands/Runtime/XRHelpURLConstants.cs using Guid(d7336dad664f4f02920f7f7229a8bed3) Importer(-1,00000000000000000000000000000000) [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+ -> (artifact id: 'af03f25341609201c5b8468cc45a7f02') in 0.002881 seconds
+Start importing Packages/com.unity.xr.hands/Runtime/XRHand.cs using Guid(08b772afd0677b04d9a31efb049100e5) Importer(-1,00000000000000000000000000000000) [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+ -> (artifact id: '4a0447c129b90535f8fccc64aa9b10a0') in 0.004442 seconds
+Start importing Packages/com.unity.xr.hands/Editor/XRHandTrackingEventsEditor.cs using Guid(c8419b6b97c6400c91cf011e1d4ac2a0) Importer(-1,00000000000000000000000000000000) [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+ -> (artifact id: '82fb8bb689e7a54c0bc09c60dedb840b') in 0.004755 seconds
+Start importing Packages/com.unity.xr.hands/Runtime/Gestures/XRHandRelativeOrientation.cs using Guid(c8248e904a4e1874b8a85685a85dae59) Importer(-1,00000000000000000000000000000000) [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+ -> (artifact id: '61bdb3afb3637c25074fcda875675328') in 0.002980 seconds
+Start importing Packages/com.unity.xr.hands/Runtime/Gestures/Enums.cs using Guid(e8e8ac57b3894d08abb3341d342e3b06) Importer(-1,00000000000000000000000000000000) [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+ -> (artifact id: 'e19de4e4602a041e72adffae93e418df') in 0.002488 seconds
+Start importing Packages/com.unity.xr.hands/Runtime/XRHandSubsystemDescriptor.cs using Guid(39ef4f7d99d702f41861248d3f869619) Importer(-1,00000000000000000000000000000000) [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+ -> (artifact id: 'fcef8c498489ed0fd93f300a89ec750e') in 0.002841 seconds
+Start importing Packages/com.unity.xr.hands/Runtime/XRHandProviderUtility.deprecated.cs using Guid(b910e990a7a1cff4f82e57532775a286) Importer(-1,00000000000000000000000000000000) [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+ -> (artifact id: 'a3562e05739d17ae6a923ae020ca69a8') in 0.002992 seconds
+Start importing Packages/com.unity.xr.hands/Runtime/Gestures/XRHandOrientationUtility.cs using Guid(cb0e05d2053149549eb7925e01f15eae) Importer(-1,00000000000000000000000000000000) [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+ -> (artifact id: '690560b6cb5c620ab746ef09bf7c398e') in 0.002466 seconds
+Start importing Assets/VirtualHand/Scripts/Editor/UpperLimbLabBuilder.cs using Guid(1cf2951c72b44986a5bd1387a3dd4b11) Importer(-1,00000000000000000000000000000000) [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+ -> (artifact id: 'f0dd001bbe9063cad2e537f6f144b20c') in 0.001995 seconds
+Start importing Packages/com.unity.xr.hands/Runtime/XRHandProviderUtility.cs using Guid(4c903076eadd7fd4db1b2ead27963bcc) Importer(-1,00000000000000000000000000000000) [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+ -> (artifact id: '2ea7a26926b64b835b8fd5e70fb74b07') in 0.002622 seconds
+Start importing Packages/com.unity.xr.hands/Runtime/OpenXR/OpenXRHandProvider.cs using Guid(6c1a6b53d9c010442bfc0f344257d97e) Importer(-1,00000000000000000000000000000000) [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+ -> (artifact id: 'c174a197e76e55f80518bd984415a4c2') in 0.002925 seconds
+Start importing Assets/VirtualHand/Scripts/Runtime/Tracking/ITrackedJointSource.cs using Guid(7c6846470e9adbc41a235e4d3ac9c58c) Importer(-1,00000000000000000000000000000000) [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+ -> (artifact id: 'ced5964ecd2d1ed6cd1a7b0b1a8ff8f6') in 0.002807 seconds
+Start importing Packages/com.unity.xr.hands/Editor/XRHandSkeletonDriverEditor.cs using Guid(dc0457e2226946f3a628b16b053d3492) Importer(-1,00000000000000000000000000000000) [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+ -> (artifact id: '0277fcff6510fd790921f309bf688332') in 0.003609 seconds
+Start importing Packages/com.unity.xr.hands/Runtime/XRHandDevice.cs using Guid(0d2c4dd79c9349a4d92b75eb4443b6d1) Importer(-1,00000000000000000000000000000000) [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+ -> (artifact id: 'f82ac9754dcccbdeb1c4db74bead125c') in 0.003569 seconds
+Start importing Packages/com.unity.xr.hands/Tests/Runtime/TestHandData.cs using Guid(bd7a4384c88cd1f428c677edc1dcb2d2) Importer(-1,00000000000000000000000000000000) [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+ -> (artifact id: '863e01f8c496697cbd683fdb12d0b8c5') in 0.004469 seconds
+Start importing Packages/com.unity.xr.hands/Editor/OpenXR/ModifyAndroidManifest.cs using Guid(cd67b64048972b042b90acfb0535b93c) Importer(-1,00000000000000000000000000000000) [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+ -> (artifact id: 'bcd78e639cf4b76022b167c73f1a5aa1') in 0.007710 seconds
+Start importing Packages/com.unity.xr.hands/Runtime/OpenXR/HandTracking.cs using Guid(4e314dfef9af0904e80129bcc0a79361) Importer(-1,00000000000000000000000000000000) [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+ -> (artifact id: '6bed7335ca59066073540dc9fea462e1') in 0.003639 seconds
+Start importing Packages/com.unity.xr.hands/Editor/BaseXRHandsEditor.cs using Guid(8ef056e8190f4fb09f451ca98b1175f2) Importer(-1,00000000000000000000000000000000) [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+ -> (artifact id: 'ec3e3a4eb921483bbde9cfe71ab7a32b') in 0.003022 seconds
+Start importing Packages/com.unity.xr.hands/Runtime/XRHandSkeletonDriverUtility.cs using Guid(eea6da9481fc4342a4b2c7a896e4a417) Importer(-1,00000000000000000000000000000000) [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+ -> (artifact id: 'f123bda87f755d1831c1966bf4162414') in 0.002672 seconds
+Start importing Assets/VirtualHand/Scripts/Runtime/Tracking/XRHandsPoseProvider.cs using Guid(3fd4acdc56b0fa04281dc81805948194) Importer(-1,00000000000000000000000000000000) [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+ -> (artifact id: '9da061509577b352c6299aae440ae260') in 0.002374 seconds
+Start importing Packages/com.unity.xr.hands/Runtime/Gestures/XRFingerShape.cs using Guid(6f1dcc24be560b84b92120d31ce23584) Importer(-1,00000000000000000000000000000000) [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+ -> (artifact id: 'db4e881abda7b5379820610cc7a4560e') in 0.002453 seconds
+Start importing Packages/com.unity.xr.hands/Runtime/IXRHandProcessor.cs using Guid(9f356b15272c55b4695b5976cb03f91e) Importer(-1,00000000000000000000000000000000) [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+ -> (artifact id: 'd0ebdde480253e22fc8e0e540b5fbbc1') in 0.002305 seconds
+Refreshing native plugins compatible for Editor in 21.42 ms, found 7 plugins.
+Native extension for WindowsStandalone target not found
+Native extension for WebGL target not found
+Mono: successfully reloaded assembly
+- Finished resetting the current domain, in  1.695 seconds
+Domain Reload Profiling: 2127ms
+	BeginReloadAssembly (113ms)
+		ExecutionOrderSort (0ms)
+		DisableScriptedObjects (3ms)
+		BackupInstance (0ms)
+		ReleaseScriptingObjects (0ms)
+		CreateAndSetChildDomain (21ms)
+	RebuildCommonClasses (21ms)
+	RebuildNativeTypeToScriptingClass (6ms)
+	initialDomainReloadingComplete (26ms)
+	LoadAllAssembliesAndSetupDomain (266ms)
+		LoadAssemblies (277ms)
+		RebuildTransferFunctionScriptingTraits (0ms)
+		AnalyzeDomain (52ms)
+			TypeCache.Refresh (40ms)
+				TypeCache.ScanAssembly (33ms)
+			ScanForSourceGeneratedMonoScriptInfo (9ms)
+			ResolveRequiredComponents (2ms)
+	FinalizeReload (1695ms)
+		ReleaseScriptCaches (0ms)
+		RebuildScriptCaches (0ms)
+		SetupLoadedEditorAssemblies (1623ms)
+			LogAssemblyErrors (0ms)
+			InitializePlatformSupportModulesInManaged (4ms)
+			SetLoadedEditorAssemblies (3ms)
+			RefreshPlugins (0ms)
+			BeforeProcessingInitializeOnLoad (47ms)
+			ProcessInitializeOnLoadAttributes (1492ms)
+			ProcessInitializeOnLoadMethodAttributes (62ms)
+			AfterProcessingInitializeOnLoad (14ms)
+			EditorAssembliesLoaded (0ms)
+		ExecutionOrderSort2 (0ms)
+		AwakeInstancesAfterBackupRestoration (7ms)
+Start importing Packages/com.unity.xr.hands/Editor/Icons/XRHandPose_ScriptIcon.png using Guid(70c73e8f7c147ee4fb8d900c66041b7c) Importer(-1,00000000000000000000000000000000) [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+ -> (artifact id: '574d24780d28227ead807b689af94c97') in 0.011502 seconds
+Start importing Packages/com.unity.xr.hands/Editor/Icons/XRHandShape_ScriptIcon.png using Guid(dc1489c59596d7d43b27f7604c3c45f3) Importer(-1,00000000000000000000000000000000) [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+ -> (artifact id: '5bb39582490ba2fc2cc7de071420b767') in 0.008853 seconds
+Start importing Assets/XR/Settings/OpenXR Package Settings.asset using Guid(da54d11d6b969ea459be62e5971f8999) Importer(-1,00000000000000000000000000000000) [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+ -> (artifact id: '18b3ee8560a9a3e8f8d29c58c865cfcb') in 0.006814 seconds
+Start importing Packages/com.unity.xr.hands/LICENSE.md using Guid(50475dd42acaba449a6160af5830c8cb) Importer(-1,00000000000000000000000000000000) [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+ -> (artifact id: 'ccb01dde7b752de5db8b55d5b9f0a99c') in 0.004691 seconds
+Start importing Packages/com.unity.xr.hands/README.md using Guid(f0c6fb377ac87184ab1e54ab403a7a5c) Importer(-1,00000000000000000000000000000000) [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+ -> (artifact id: '11f7d6e2bc9033d65ace160b6d6d10f6') in 0.003642 seconds
+Start importing Packages/com.unity.xr.hands/package.json using Guid(38dc0fcc185469a4b87c9ac1c775caa4) Importer(-1,00000000000000000000000000000000) [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+ -> (artifact id: 'c671c2a8a45e9c6fa12a859ea3b162c4') in 0.003149 seconds
+Start importing Packages/com.unity.xr.hands/Third Party Notices.md using Guid(f8aa493c4d346d74084a6d6fd3b53853) Importer(-1,00000000000000000000000000000000) [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+ -> (artifact id: '70dc36d30c52891c22d11fc4c27ff923') in 0.002822 seconds
+Start importing Packages/com.unity.xr.hands/ValidationExceptions.json using Guid(0c6673f50ef95bf468722871ae4b5388) Importer(-1,00000000000000000000000000000000) [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+ -> (artifact id: '73b386053dd3457023dbec9c50ca3d98') in 0.002664 seconds
+Start importing Packages/com.unity.xr.hands/CHANGELOG.md using Guid(3d20e616b414c67498583b0e80683264) Importer(-1,00000000000000000000000000000000) [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+ -> (artifact id: '2c2f5640b22da083c3eca6c216f0afb8') in 0.003421 seconds
+Start importing Assets/VirtualHand/Prefabs/ElenaFF/FirstPersonHands.prefab using Guid(aa867d323980c1349a248d1d48339d3f) Importer(-1,00000000000000000000000000000000) [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+[PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+ -> (artifact id: 'b21f5896e4d748ad7726b9b45bdeb176') in 0.067629 seconds
+Refreshing native plugins compatible for Editor in 37.06 ms, found 7 plugins.
+Preloading 0 native plugins for Editor in 0.00 ms.
+Asset Pipeline Refresh (id=8f6d5d824c350da4d875ca7bc120c85b): Total: 8.234 seconds - Initiated by InitialRefreshV2(ForceSynchronousImport)
+	Summary:
+		Imports: total=87 (actual=87, local cache=0, cache server=0)
+		Asset DB Process Time: managed=6 ms, native=1982 ms
+		Asset DB Callback time: managed=75 ms, native=100 ms
+		Scripting: domain reloads=1, domain reload time=2233 ms, compile time=3815 ms, other=21 ms
+		Project Asset Count: scripts=2917, non-scripts=552
+		Asset File Changes: new=0, changed=1, moved=0, deleted=0
+		Scan Filter Count: 0
+	InvokeBeforeRefreshCallbacks: 1.908ms
+	ApplyChangesToAssetFolders: 0.026ms
+	Scan: 127.773ms
+	OnSourceAssetsModified: 1.736ms
+	GetAllGuidsForCategorization: 0.451ms
+	CategorizeAssets: 41.058ms
+	ImportOutOfDateAssets: 2161.969ms (-2061.955ms without children)
+		ImportManagerImport: 390.488ms (32.126ms without children)
+			ImportInProcess: 357.954ms
+			UpdateCategorizedAssets: 0.408ms
+		CompileScripts: 3815.098ms
+		ReloadNativeAssets: 0.007ms
+		UnloadImportedAssets: 13.801ms
+		ReloadImportedAssets: 2.939ms
+		EnsureUptoDateAssetsAreRegisteredWithGuidPM: 1.108ms
+		InitializingProgressBar: 0.009ms
+		PostProcessAllAssetNotificationsAddChangedAssets: 0.001ms
+		OnDemandSchedulerStart: 0.474ms
+	PostProcessAllAssets: 133.519ms
+	Hotreload: 38.452ms
+	GatherAllCurrentPrimaryArtifactRevisions: 0.000ms
+	UnloadStreamsBegin: 0.457ms
+	PersistCurrentRevisions: 0.525ms
+	UnloadStreamsEnd: 0.019ms
+	GenerateScriptTypeHashes: 1.776ms
+	Untracked: 5726.072ms
+Application.AssetDatabase Initial Refresh End
+Scanning for USB devices : 44.591ms
+Initializing Unity extensions:
+[Licensing::Client] Successfully resolved entitlement details
+[MODES] ModeService[none].Initialize
+[MODES] ModeService[none].LoadModes
+[MODES] Loading mode Default (0) for mode-current-id-Game04-VirtualHand
+[PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+ProgressiveSceneManager::Cancel()
+Unloading 3 Unused Serialized files (Serialized files now loaded: 0)
+Unloading 89 unused Assets / (432.1 KB). Loaded Objects now: 2830.
+Memory consumption went from 116.1 MB to 115.6 MB.
+Total: 6.920600 ms (FindLiveObjects: 0.244800 ms CreateObjectMapping: 0.036900 ms MarkObjects: 6.338400 ms  DeleteObjects: 0.299600 ms)
+
+[PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+Unloading 7 Unused Serialized files (Serialized files now loaded: 0)
+Unloading 518 unused Assets / (83.1 KB). Loaded Objects now: 2830.
+Memory consumption went from 120.6 MB to 120.5 MB.
+Total: 6.160200 ms (FindLiveObjects: 0.154800 ms CreateObjectMapping: 0.028800 ms MarkObjects: 5.617800 ms  DeleteObjects: 0.358200 ms)
+
+Start importing Assets/VirtualHand/Experiments/UpperLimbCore/NeuralifeUpperLimbLab.unity using Guid(988beda355054aa4abcce4319751b743) Importer(-1,00000000000000000000000000000000) [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+ -> (artifact id: 'c0c6630b49c3adeb6d9a034a9d4d6f73') in 0.001251 seconds
+Refreshing native plugins compatible for Editor in 23.63 ms, found 7 plugins.
+Preloading 0 native plugins for Editor in 0.00 ms.
+Asset Pipeline Refresh (id=ad3fe814118e69b4c8bd1cd290c53993): Total: 0.075 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
+Asset Pipeline Refresh (id=ae756f8751cfb1242aa7324971eb1d99): Total: 0.006 seconds - Initiated by RefreshV2(NoUpdateAssetOptions)
+[UpperLimbLabBuilder] Exported BindPose-aware rig map: C:\Users\Ait\Desktop\Neuralife-worktrees\Game04-upper-limb-shared-core-r1-20261208\evidence\R51\upper-limb-rig-map.json
+UnityEngine.StackTraceUtility:ExtractStackTrace ()
+UnityEngine.DebugLogHandler:LogFormat (UnityEngine.LogType,UnityEngine.Object,string,object[])
+UnityEngine.Logger:Log (UnityEngine.LogType,object)
+UnityEngine.Debug:Log (object)
+Neuralife.VirtualHand.Editor.UpperLimbLabBuilder:WriteRigMap (UnityEngine.GameObject,Neuralife.VirtualHand.Body.FullBodyPoseController,Neuralife.VirtualHand.UpperLimb.BilateralUpperLimbController) (at Assets/VirtualHand/Scripts/Editor/UpperLimbLabBuilder.cs:303)
+Neuralife.VirtualHand.Editor.UpperLimbLabBuilder:Build () (at Assets/VirtualHand/Scripts/Editor/UpperLimbLabBuilder.cs:181)
+
+(Filename: Assets/VirtualHand/Scripts/Editor/UpperLimbLabBuilder.cs Line: 303)
+
+[UpperLimbLabBuilder] Built Assets/VirtualHand/Experiments/UpperLimbCore/NeuralifeUpperLimbLab.unity | hand drivers=ElenaHand_L mirrored=True, ElenaHand_R mirrored=False | single skeleton writer=FullBodyPoseController | hand controls route=VirtualHandHost/HandInputRouter | physical grasp=read-only port; executor intentionally unbound until sandbox gate closes | replay=software-simulated provenance.
+UnityEngine.StackTraceUtility:ExtractStackTrace ()
+UnityEngine.DebugLogHandler:LogFormat (UnityEngine.LogType,UnityEngine.Object,string,object[])
+UnityEngine.Logger:Log (UnityEngine.LogType,object)
+UnityEngine.Debug:Log (object)
+Neuralife.VirtualHand.Editor.UpperLimbLabBuilder:Build () (at Assets/VirtualHand/Scripts/Editor/UpperLimbLabBuilder.cs:186)
+
+(Filename: Assets/VirtualHand/Scripts/Editor/UpperLimbLabBuilder.cs Line: 186)
+
+Batchmode quit successfully invoked - shutting down!
+Curl error 42: Failure writing output to destination, passed 17 returned 0
+Curl error 23: Failure writing output to destination, passed 17 returned 0
+[PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+Input System module state changed to: ShutdownInProgress.
+Input System polling thread exited.
+Input System module state changed to: Shutdown.
+[Licensing::IpcConnector] LicenseClient-Ait-notifications channel disconnected successfully.
+[Licensing::IpcConnector] LicenseClient-Ait channel disconnected successfully.
+Cleanup mono
+[Performance] WinEditorMain                                                                                                                                :        1 samples, Peak.  3.63 s (1.0x), Avg.  3.63 s, Total. 3.629 s (25.0%)
+[Performance] WinEditorMain.ConfigureCrashHandler                                                                                                          :        1 samples, Peak.  16.3 us (1.0x), Avg.  16.3 us, Total. 16.30 us (0.0%)
+[Performance] WinEditorMain.CurlRequestInitialize                                                                                                          :        1 samples, Peak.   463 us (1.0x), Avg.   463 us, Total. 462.8 us (0.0%)
+[Performance] WinEditorMain.SetupLogFile                                                                                                                   :        1 samples, Peak.  1.10 ms (1.0x), Avg.  1.10 ms, Total. 1.103 ms (0.0%)
+[Performance] WinEditorMain.RunNativeTestsIfRequiredAndExit                                                                                                :        1 samples, Peak.   300 ns (1.0x), Avg.   300 ns, Total. 300.0 ns (0.0%)
+[Performance] WinEditorMain.Licensing                                                                                                                      :        1 samples, Peak.  3.60 s (1.0x), Avg.  3.60 s, Total. 3.598 s (24.8%)
+[Performance] WinEditorMain.InitializeCrashHandler                                                                                                         :        1 samples, Peak.  13.3 ms (1.0x), Avg.  13.3 ms, Total. 13.30 ms (0.1%)
+[Performance] WinEditorMain.CreateApplication                                                                                                              :        1 samples, Peak.   238 us (1.0x), Avg.   238 us, Total. 237.9 us (0.0%)
+[Performance] Application.InitializeProject                                                                                                                :        1 samples, Peak.  9.65 s (1.0x), Avg.  9.65 s, Total. 9.653 s (66.6%)
+[Performance] Application.PackageManager.StartServer                                                                                                       :        1 samples, Peak.  21.0 ms (1.0x), Avg.  21.0 ms, Total. 20.99 ms (0.1%)
+[Performance] Application.AcquireProjectLock                                                                                                               :        1 samples, Peak.  29.3 ms (1.0x), Avg.  29.3 ms, Total. 29.33 ms (0.2%)
+[Performance] Application.InitializeEngineNoGraphics                                                                                                       :        1 samples, Peak.  48.9 ms (1.0x), Avg.  48.9 ms, Total. 48.92 ms (0.3%)
+[Performance] Application.PackageManager.Initialize                                                                                                        :        1 samples, Peak.   210 ms (1.0x), Avg.   210 ms, Total. 210.1 ms (1.5%)
+[Performance] Connecting to Package Manager                                                                                                                :       22 samples, Peak.  83.4 us (16.8x), Avg.  4.97 us, Total. 109.3 us (0.0%)
+[Performance] Application.EngineGraphics.Initialize                                                                                                        :        1 samples, Peak.  29.1 ms (1.0x), Avg.  29.1 ms, Total. 29.08 ms (0.2%)
+[Performance] Application.GI.Initialize                                                                                                                    :        1 samples, Peak.  4.01 ms (1.0x), Avg.  4.01 ms, Total. 4.007 ms (0.0%)
+[Performance] Application.LoadAllDefaultResourcesFromEditor                                                                                                :        1 samples, Peak.  1.15 ms (1.0x), Avg.  1.15 ms, Total. 1.147 ms (0.0%)
+[Performance] Application.LoadMonoAssemblies                                                                                                               :        1 samples, Peak.   359 ms (1.0x), Avg.   359 ms, Total. 358.7 ms (2.5%)
+[Performance] RestoreManagedReferences                                                                                                                     :        2 samples, Peak.  25.0 ms (2.0x), Avg.  12.5 ms, Total. 25.01 ms (0.2%)
+[Performance] InitializeOnLoad DrivenRectTransformUndo                                                                                                     :        2 samples, Peak.   261 us (1.1x), Avg.   243 us, Total. 485.5 us (0.0%)
+[Performance] InitializeOnLoad SceneSearch                                                                                                                 :        2 samples, Peak.   134 us (1.4x), Avg.  96.3 us, Total. 192.7 us (0.0%)
+[Performance] InitializeOnLoad CloudBuild                                                                                                                  :        2 samples, Peak.  4.10 us (1.5x), Avg.  2.65 us, Total. 5.300 us (0.0%)
+[Performance] InitializeOnLoad NativeFormatImporterUtility                                                                                                 :        2 samples, Peak.  1.62 ms (1.1x), Avg.  1.50 ms, Total. 3.007 ms (0.0%)
+[Performance] InitializeOnLoad SearchService                                                                                                               :        2 samples, Peak.  80.9 us (1.0x), Avg.  78.7 us, Total. 157.4 us (0.0%)
+[Performance] InitializeOnLoad SettingsService                                                                                                             :        2 samples, Peak.  8.80 us (1.4x), Avg.  6.10 us, Total. 12.20 us (0.0%)
+[Performance] InitializeOnLoad WindowLayout                                                                                                                :        2 samples, Peak.   401 us (1.0x), Avg.   396 us, Total. 792.2 us (0.0%)
+[Performance] InitializeOnLoad AssetStoreContext                                                                                                           :        2 samples, Peak.  14.4 ms (1.0x), Avg.  14.3 ms, Total. 28.56 ms (0.2%)
+[Performance] InitializeOnLoad PoolManager                                                                                                                 :        2 samples, Peak.   377 us (1.0x), Avg.   376 us, Total. 751.6 us (0.0%)
+[Performance] InitializeOnLoad MixerEffectDefinitionReloader                                                                                               :        2 samples, Peak.  1.37 ms (1.1x), Avg.  1.20 ms, Total. 2.409 ms (0.0%)
+[Performance] InitializeOnLoad ProjectSearch                                                                                                               :        2 samples, Peak.  51.5 us (1.3x), Avg.  40.3 us, Total. 80.60 us (0.0%)
+[Performance] InitializeOnLoad UISystemProfilerRenderService                                                                                               :        2 samples, Peak.  6.70 us (1.2x), Avg.  5.55 us, Total. 11.10 us (0.0%)
+[Performance] InitializeOnLoad EditMode                                                                                                                    :        2 samples, Peak.   222 us (1.0x), Avg.   215 us, Total. 430.8 us (0.0%)
+[Performance] InitializeOnLoad UnityConnect                                                                                                                :        2 samples, Peak.  24.5 us (1.0x), Avg.  24.4 us, Total. 48.70 us (0.0%)
+[Performance] InitializeOnLoad ManagedDebugger                                                                                                             :        2 samples, Peak.   311 us (1.0x), Avg.   300 us, Total. 599.8 us (0.0%)
+[Performance] InitializeOnLoad ShortcutIntegration                                                                                                         :        2 samples, Peak.  32.8 us (1.1x), Avg.  30.2 us, Total. 60.50 us (0.0%)
+[Performance] InitializeOnLoad AddComponentWindow                                                                                                          :        2 samples, Peak.  70.4 us (1.1x), Avg.  62.5 us, Total. 124.9 us (0.0%)
+[Performance] InitializeOnLoad ManagedDebuggerWindow                                                                                                       :        2 samples, Peak.  87.5 us (1.2x), Avg.  72.9 us, Total. 145.7 us (0.0%)
+[Performance] InitializeOnLoad CacheServerWindow                                                                                                           :        2 samples, Peak.  6.50 us (1.4x), Avg.  4.75 us, Total. 9.500 us (0.0%)
+[Performance] InitializeOnLoad PlayModeDownload                                                                                                            :        2 samples, Peak.  2.71 ms (1.9x), Avg.  1.42 ms, Total. 2.832 ms (0.0%)
+[Performance] InitializeOnLoad MenuItems                                                                                                                   :        2 samples, Peak.  74.6 us (1.2x), Avg.  59.7 us, Total. 119.4 us (0.0%)
+[Performance] InitializeOnLoad PrefabInstanceChangedListener                                                                                               :        2 samples, Peak.  74.0 us (1.0x), Avg.  73.4 us, Total. 146.8 us (0.0%)
+[Performance] InitializeOnLoad ObjectSelectorSearch                                                                                                        :        2 samples, Peak.  34.3 us (1.2x), Avg.  28.0 us, Total. 56.10 us (0.0%)
+[Performance] InitializeOnLoad EditorMonitor                                                                                                               :        2 samples, Peak.   472 us (1.3x), Avg.   363 us, Total. 726.8 us (0.0%)
+[Performance] InitializeOnLoad RetainedMode                                                                                                                :        2 samples, Peak.  1.36 ms (1.1x), Avg.  1.27 ms, Total. 2.541 ms (0.0%)
+[Performance] InitializeOnLoad EditorShaderLoader                                                                                                          :        2 samples, Peak.   362 us (1.0x), Avg.   355 us, Total. 710.5 us (0.0%)
+[Performance] InitializeOnLoad EditorDelegateRegistration                                                                                                  :        2 samples, Peak.   282 us (1.1x), Avg.   250 us, Total. 500.4 us (0.0%)
+[Performance] InitializeOnLoad UIDocumentHierarchyWatcher                                                                                                  :        2 samples, Peak.  35.0 us (1.0x), Avg.  34.6 us, Total. 69.20 us (0.0%)
+[Performance] InitializeOnLoad LiveReloadTrackerCreator                                                                                                    :        2 samples, Peak.   164 us (1.4x), Avg.   119 us, Total. 237.4 us (0.0%)
+[Performance] InitializeOnLoad UxmlObjectEditorFactories                                                                                                   :        2 samples, Peak.   342 us (1.2x), Avg.   293 us, Total. 586.8 us (0.0%)
+[Performance] InitializeOnLoad UXMLEditorFactories                                                                                                         :        2 samples, Peak.  33.7 ms (1.1x), Avg.  31.2 ms, Total. 62.49 ms (0.4%)
+[Performance] InitializeOnLoad PurchasingService                                                                                                           :        2 samples, Peak.  4.13 ms (1.0x), Avg.  4.08 ms, Total. 8.153 ms (0.1%)
+[Performance] InitializeOnLoad CloudBuildPoller                                                                                                            :        2 samples, Peak.  67.5 us (1.1x), Avg.  62.4 us, Total. 124.7 us (0.0%)
+[Performance] InitializeOnLoad EditorGameServicesAnalytics                                                                                                 :        2 samples, Peak.  1.59 ms (1.5x), Avg.  1.06 ms, Total. 2.119 ms (0.0%)
+[Performance] InitializeOnLoad AnalyticsService                                                                                                            :        2 samples, Peak.  98.2 us (1.0x), Avg.  96.3 us, Total. 192.6 us (0.0%)
+[Performance] InitializeOnLoad BuildService                                                                                                                :        2 samples, Peak.   127 us (1.2x), Avg.   102 us, Total. 204.5 us (0.0%)
+[Performance] InitializeOnLoad AdsService                                                                                                                  :        2 samples, Peak.   203 us (1.0x), Avg.   194 us, Total. 387.7 us (0.0%)
+[Performance] InitializeOnLoad UDPService                                                                                                                  :        2 samples, Peak.  69.3 us (1.0x), Avg.  66.9 us, Total. 133.9 us (0.0%)
+[Performance] InitializeOnLoad CrashService                                                                                                                :        2 samples, Peak.  67.3 us (1.1x), Avg.  63.8 us, Total. 127.7 us (0.0%)
+[Performance] InitializeOnLoad ServicesRepository                                                                                                          :        2 samples, Peak.   200 ns (1.0x), Avg.   200 ns, Total. 400.0 ns (0.0%)
+[Performance] InitializeOnLoad SearchWindow                                                                                                                :        2 samples, Peak.  80.3 us (1.2x), Avg.  67.9 us, Total. 135.9 us (0.0%)
+[Performance] InitializeOnLoad CustomIndexers                                                                                                              :        2 samples, Peak.  10.1 ms (1.1x), Avg.  9.44 ms, Total. 18.88 ms (0.1%)
+[Performance] InitializeOnLoad SearchMonitor                                                                                                               :        2 samples, Peak.   642 us (1.2x), Avg.   544 us, Total. 1.087 ms (0.0%)
+[Performance] InitializeOnLoad ParameterControllerEditor                                                                                                   :        2 samples, Peak.  21.1 us (1.2x), Avg.  17.9 us, Total. 35.70 us (0.0%)
+[Performance] InitializeOnLoad LayerSettingsWindow                                                                                                         :        2 samples, Peak.  26.4 us (1.8x), Avg.  14.4 us, Total. 28.90 us (0.0%)
+[Performance] InitializeOnLoad PackageManagerHookGUIDConverter.RegisterPackagesEventHandler                                                                :        2 samples, Peak.   420 us (1.8x), Avg.   239 us, Total. 478.3 us (0.0%)
+[Performance] InitializeOnLoad EditorDragAndDrop.RegisterEditorClient                                                                                      :        2 samples, Peak.   179 us (1.3x), Avg.   142 us, Total. 284.4 us (0.0%)
+[Performance] InitializeOnLoad EditorEventCallbacks.InitializeFontAssetResourceChangeCallBacks                                                             :        2 samples, Peak.   769 us (1.1x), Avg.   688 us, Total. 1.375 ms (0.0%)
+[Performance] InitializeOnLoad SceneTemplateService.Init                                                                                                   :        2 samples, Peak.   717 us (1.1x), Avg.   664 us, Total. 1.328 ms (0.0%)
+[Performance] InitializeOnLoad DiagnosticSwitchesConsoleMessage.Init                                                                                       :        2 samples, Peak.  4.03 ms (1.9x), Avg.  2.15 ms, Total. 4.305 ms (0.0%)
+[Performance] InitializeOnLoad MemoryProfilerCompilationGuard.InjectCompileGuard                                                                           :        2 samples, Peak.   100 us (1.2x), Avg.  81.3 us, Total. 162.7 us (0.0%)
+[Performance] InitializeOnLoad EditorWindow.Initialize                                                                                                     :        2 samples, Peak.   151 us (1.1x), Avg.   134 us, Total. 268.2 us (0.0%)
+[Performance] InitializeOnLoad AssetPostprocessingInternal.RefreshCustomDependencies                                                                       :        2 samples, Peak.  2.05 ms (1.6x), Avg.  1.29 ms, Total. 2.574 ms (0.0%)
+[Performance] InitializeOnLoad SysrootManager.Initialize                                                                                                   :        2 samples, Peak.  10.9 us (1.1x), Avg.  10.3 us, Total. 20.70 us (0.0%)
+[Performance] InitializeOnLoad PackageManagerWindow.EditorInitializedInSafeMode                                                                            :        2 samples, Peak.  14.6 ms (2.0x), Avg.  7.36 ms, Total. 14.71 ms (0.1%)
+[Performance] InitializeOnLoad ToolShortcutContext.Init                                                                                                    :        2 samples, Peak.  79.7 us (1.1x), Avg.  70.0 us, Total. 140.0 us (0.0%)
+[Performance] InitializeOnLoad SceneVisibilityManager.Initialize                                                                                           :        2 samples, Peak.  3.00 ms (1.7x), Avg.  1.77 ms, Total. 3.533 ms (0.0%)
+[Performance] InitializeOnLoad ScopedRegistryAddedPopup.SubscribeToRegistriesAdded                                                                         :        2 samples, Peak.  4.22 ms (2.0x), Avg.  2.14 ms, Total. 4.281 ms (0.0%)
+[Performance] AssemblyReloadEvents.afterAssemblyReload: UnityEditor.SceneTemplate.SceneTemplateService.AfterAssemblyReload                                 :        2 samples, Peak.  5.29 ms (1.9x), Avg.  2.73 ms, Total. 5.453 ms (0.0%)
+[Performance] ProcessService.EditorAfterLoadAllAssemblies                                                                                                  :        2 samples, Peak.   322 us (1.4x), Avg.   235 us, Total. 470.2 us (0.0%)
+[Performance] Application.ReadLicenseInfo                                                                                                                  :        1 samples, Peak.  15.1 ms (1.0x), Avg.  15.1 ms, Total. 15.07 ms (0.1%)
+[Performance] Application.InitialRefresh                                                                                                                   :        1 samples, Peak.  8.23 s (1.0x), Avg.  8.23 s, Total. 8.235 s (56.8%)
+[Performance] ShaderImporter.SourceAssetModified                                                                                                           :        3 samples, Peak.  1000 ns (1.2x), Avg.   800 ns, Total. 2.400 us (0.0%)
+[Performance] ShaderIncludeImporter.SourceAssetModified                                                                                                    :        3 samples, Peak.  1.10 us (1.3x), Avg.   833 ns, Total. 2.500 us (0.0%)
+[Performance] Compiling Scripts                                                                                                                            :        1 samples, Peak.  3.81 s (1.0x), Avg.  3.81 s, Total. 3.814 s (26.3%)
+[Performance] AssemblyReloadEvents.beforeAssemblyReload: UnityEditor.SceneTemplate.SceneTemplateService.BeforeAssemblyReload                               :        1 samples, Peak.   525 us (1.0x), Avg.   525 us, Total. 525.3 us (0.0%)
+[Performance] PresetManagerPostProcessor.OnPreprocessAsset                                                                                                 :       88 samples, Peak.   892 us (43.5x), Avg.  20.5 us, Total. 1.804 ms (0.0%)
+[Performance] CancelSplashScreenOnAssetChange.OnPreprocessAsset                                                                                            :       88 samples, Peak.  99.7 us (34.1x), Avg.  2.93 us, Total. 257.5 us (0.0%)
+[Performance] InitializeOnLoad InputSystem                                                                                                                 :        1 samples, Peak.  33.8 ms (1.0x), Avg.  33.8 ms, Total. 33.78 ms (0.2%)
+[Performance] InitializeOnLoad TouchSimulation                                                                                                             :        1 samples, Peak.   104 us (1.0x), Avg.   104 us, Total. 104.4 us (0.0%)
+[Performance] InitializeOnLoad BurstLoader                                                                                                                 :        1 samples, Peak.  1.36 s (1.0x), Avg.  1.36 s, Total. 1.365 s (9.4%)
+[Performance] InitializeOnLoad XRGeneralSettingsPerBuildTarget                                                                                             :        1 samples, Peak.   382 us (1.0x), Avg.   382 us, Total. 382.3 us (0.0%)
+[Performance] InitializeOnLoad XRLegacyUninstaller                                                                                                         :        1 samples, Peak.  7.20 ms (1.0x), Avg.  7.20 ms, Total. 7.200 ms (0.0%)
+[Performance] InitializeOnLoad XRPackageInitializationBootstrap                                                                                            :        1 samples, Peak.  63.6 us (1.0x), Avg.  63.6 us, Total. 63.60 us (0.0%)
+[Performance] InitializeOnLoad XRPackageMetadataStore                                                                                                      :        1 samples, Peak.   327 us (1.0x), Avg.   327 us, Total. 326.7 us (0.0%)
+[Performance] InitializeOnLoad XRHandDevice                                                                                                                :        1 samples, Peak.   196 us (1.0x), Avg.   196 us, Total. 195.6 us (0.0%)
+[Performance] InitializeOnLoad MetaAimHand                                                                                                                 :        1 samples, Peak.  80.1 us (1.0x), Avg.  80.1 us, Total. 80.10 us (0.0%)
+[Performance] InitializeOnLoad ScriptableSettingsInitializer                                                                                               :        1 samples, Peak.   180 us (1.0x), Avg.   180 us, Total. 179.6 us (0.0%)
+[Performance] InitializeOnLoad BuildValidator                                                                                                              :        1 samples, Peak.   407 us (1.0x), Avg.   407 us, Total. 407.5 us (0.0%)
+[Performance] InitializeOnLoad BuildHelperUtils                                                                                                            :        1 samples, Peak.  9.50 us (1.0x), Avg.  9.50 us, Total. 9.500 us (0.0%)
+[Performance] InitializeOnLoad PackageSetupCheck                                                                                                           :        1 samples, Peak.  3.35 ms (1.0x), Avg.  3.35 ms, Total. 3.353 ms (0.0%)
+[Performance] InitializeOnLoad BackgroundWatcher                                                                                                           :        1 samples, Peak.  96.9 us (1.0x), Avg.  96.9 us, Total. 96.90 us (0.0%)
+[Performance] InitializeOnLoad UnityTestProtocolStarter                                                                                                    :        1 samples, Peak.   141 us (1.0x), Avg.   141 us, Total. 141.1 us (0.0%)
+[Performance] InitializeOnLoad TestStarter                                                                                                                 :        1 samples, Peak.   507 us (1.0x), Avg.   507 us, Total. 507.1 us (0.0%)
+[Performance] InitializeOnLoad RerunCallbackInitializer                                                                                                    :        1 samples, Peak.  5.36 ms (1.0x), Avg.  5.36 ms, Total. 5.357 ms (0.0%)
+[Performance] InitializeOnLoad PrefabLayoutRebuilder                                                                                                       :        1 samples, Peak.   259 us (1.0x), Avg.   259 us, Total. 259.1 us (0.0%)
+[Performance] InitializeOnLoad CoreUtilsAnalytics.RegisterEvents                                                                                           :        1 samples, Peak.   376 us (1.0x), Avg.   376 us, Total. 375.9 us (0.0%)
+[Performance] InitializeOnLoad $BurstDirectCallInitializer.Initialize                                                                                      :        3 samples, Peak.  14.3 ms (2.1x), Avg.  6.74 ms, Total. 20.21 ms (0.1%)
+[Performance] InitializeOnLoad OpenXRFeatureSetManager.InitializeOnLoad                                                                                    :        1 samples, Peak.   332 us (1.0x), Avg.   332 us, Total. 331.7 us (0.0%)
+[Performance] InitializeOnLoad OpenXRProjectValidationRulesSetup.OpenXRProjectValidationCheck                                                              :        1 samples, Peak.  28.1 ms (1.0x), Avg.  28.1 ms, Total. 28.14 ms (0.2%)
+[Performance] InitializeOnLoad OpenXRChooseRuntimeLibraries.InitializeOnLoad                                                                               :        1 samples, Peak.  1.30 ms (1.0x), Avg.  1.30 ms, Total. 1.305 ms (0.0%)
+[Performance] InitializeOnLoad OpenXRInput.RegisterFeatureLayouts                                                                                          :        1 samples, Peak.   905 us (1.0x), Avg.   905 us, Total. 905.2 us (0.0%)
+[Performance] InitializeOnLoad TestJobDataHolder.ResumeRunningJobs                                                                                         :        1 samples, Peak.  1.58 ms (1.0x), Avg.  1.58 ms, Total. 1.576 ms (0.0%)
+[Performance] InitializeOnLoad AnalyticsReporter.RegisterCallbacks                                                                                         :        1 samples, Peak.   151 us (1.0x), Avg.   151 us, Total. 151.1 us (0.0%)
+[Performance] DidReloadScriptsPackageVersionUtility.OnReloadScripts                                                                                        :        1 samples, Peak.  71.7 us (1.0x), Avg.  71.7 us, Total. 71.70 us (0.0%)
+[Performance] DidReloadScriptsAdvancedDropdownWindow.OnScriptReload                                                                                        :        2 samples, Peak.   228 us (1.1x), Avg.   198 us, Total. 396.2 us (0.0%)
+[Performance] DidReloadScriptsTestRunnerWindow.CompilationCallback                                                                                         :        1 samples, Peak.   154 us (1.0x), Avg.   154 us, Total. 154.5 us (0.0%)
+[Performance] DidReloadScriptsTestListCache.ScriptReloaded                                                                                                 :        1 samples, Peak.  1.76 ms (1.0x), Avg.  1.76 ms, Total. 1.759 ms (0.0%)
+[Performance] DidReloadScriptsOnScriptsReloadHandler.OnScriptsReloaded                                                                                     :        1 samples, Peak.   132 us (1.0x), Avg.   132 us, Total. 132.2 us (0.0%)
+[Performance] AssemblyReloadEvents.afterAssemblyReload: UnityEditor.XR.Management.Metadata.XRPackageMetadataStore.AssemblyReloadEvents_afterAssemblyReload :        1 samples, Peak.  2.23 ms (1.0x), Avg.  2.23 ms, Total. 2.230 ms (0.0%)
+[Performance] TextureImporter.Import                                                                                                                       :        2 samples, Peak.  1.85 ms (1.2x), Avg.  1.57 ms, Total. 3.149 ms (0.0%)
+[Performance] AssetDatabase.ImportAssets                                                                                                                   :        8 samples, Peak.  1.20 us (1.8x), Avg.   650 ns, Total. 5.200 us (0.0%)
+[Performance] VersionControl.Task.Wait                                                                                                                     :        1 samples, Peak.  7.40 us (1.0x), Avg.  7.40 us, Total. 7.400 us (0.0%)
+[Performance] TMPro_TexturePostProcessor.OnPostprocessAllAssets                                                                                            :        4 samples, Peak.   771 us (2.1x), Avg.   364 us, Total. 1.457 ms (0.0%)
+[Performance] BuilderAssetPostprocessor.OnPostprocessAllAssets                                                                                             :        4 samples, Peak.  8.11 ms (2.0x), Avg.  4.03 ms, Total. 16.13 ms (0.1%)
+[Performance] ArtifactBrowserPostProcessor.OnPostprocessAllAssets                                                                                          :        4 samples, Peak.   382 us (2.0x), Avg.   192 us, Total. 768.3 us (0.0%)
+[Performance] AssetEvents.OnPostprocessAllAssets                                                                                                           :        8 samples, Peak.   127 us (2.9x), Avg.  43.0 us, Total. 344.1 us (0.0%)
+[Performance] AudioMixerPostprocessor.OnPostprocessAllAssets                                                                                               :        4 samples, Peak.   179 us (2.0x), Avg.  90.2 us, Total. 361.0 us (0.0%)
+[Performance] StyleCatalogPostProcessor.OnPostprocessAllAssets                                                                                             :        4 samples, Peak.  15.5 ms (2.0x), Avg.  7.74 ms, Total. 30.97 ms (0.2%)
+[Performance] BuildCatalog                                                                                                                                 :        1 samples, Peak.  14.6 ms (1.0x), Avg.  14.6 ms, Total. 14.56 ms (0.1%)
+[Performance] ModelImporterPostProcessor.OnPostprocessAllAssets                                                                                            :        4 samples, Peak.   943 us (2.0x), Avg.   477 us, Total. 1.909 ms (0.0%)
+[Performance] RetainedModeAssetPostprocessor.OnPostprocessAllAssets                                                                                        :        4 samples, Peak.  1.77 ms (2.0x), Avg.   890 us, Total. 3.560 ms (0.0%)
+[Performance] AssetChangedListener.OnPostprocessAllAssets                                                                                                  :        4 samples, Peak.  1.12 ms (2.0x), Avg.   565 us, Total. 2.261 ms (0.0%)
+[Performance] SpeedTreePostProcessor.OnPostprocessAllAssets                                                                                                :        4 samples, Peak.   410 us (2.0x), Avg.   208 us, Total. 832.5 us (0.0%)
+[Performance] TextAssetPostProcessor.OnPostprocessAllAssets                                                                                                :        4 samples, Peak.  1.33 ms (2.0x), Avg.   667 us, Total. 2.669 ms (0.0%)
+[Performance] AssetCallbacks.OnPostprocessAllAssets                                                                                                        :        4 samples, Peak.  25.3 ms (2.0x), Avg.  12.6 ms, Total. 50.56 ms (0.3%)
+[Performance] SyncVS.PostprocessSyncProject                                                                                                                :        2 samples, Peak.  2.24 ms (2.0x), Avg.  1.14 ms, Total. 2.277 ms (0.0%)
+[Performance] EditorApplication.projectChanged: UnityEditor.Audio.MixerEffectDefinitionReloader.OnProjectChanged                                           :        1 samples, Peak.   257 us (1.0x), Avg.   257 us, Total. 257.4 us (0.0%)
+[Performance] EditorApplication.projectChanged: UnityEngine.InputSystem.LowLevel.NativeInputRuntime.OnProjectChanged                                       :        1 samples, Peak.   158 us (1.0x), Avg.   158 us, Total. 158.3 us (0.0%)
+[Performance] Application.ImportPackagesAndSetTemplateWhenCreatingProject                                                                                  :        1 samples, Peak.  8.26 ms (1.0x), Avg.  8.26 ms, Total. 8.263 ms (0.1%)
+[Performance] Application.SyncCurrentColorSpace                                                                                                            :        1 samples, Peak.  6.10 ms (1.0x), Avg.  6.10 ms, Total. 6.101 ms (0.0%)
+[Performance] Application.OnUsbDevicesChanged                                                                                                              :        1 samples, Peak.  44.7 ms (1.0x), Avg.  44.7 ms, Total. 44.67 ms (0.3%)
+[Performance] Application.AssetInstanceCacheUpdate                                                                                                         :        1 samples, Peak.   600 ns (1.0x), Avg.   600 ns, Total. 600.0 ns (0.0%)
+[Performance] Application.UnityExtensions.Initialize                                                                                                       :        1 samples, Peak.  2.28 ms (1.0x), Avg.  2.28 ms, Total. 2.277 ms (0.0%)
+[Performance] CodeEditorProjectSync.SyncEditorProject                                                                                                      :        1 samples, Peak.  99.1 us (1.0x), Avg.  99.1 us, Total. 99.10 us (0.0%)
+[Performance] Application.ExecuteStartups                                                                                                                  :        1 samples, Peak.  36.2 ms (1.0x), Avg.  36.2 ms, Total. 36.16 ms (0.2%)
+[Performance] Menu.RegisterMenuInterface                                                                                                                   :       26 samples, Peak.   800 ns (3.9x), Avg.   208 ns, Total. 5.400 us (0.0%)
+[Performance] Gizmo.RebuildRenderers                                                                                                                       :        1 samples, Peak.  35.4 ms (1.0x), Avg.  35.4 ms, Total. 35.36 ms (0.2%)
+[Performance] Gizmo.AddGizmoRenderers                                                                                                                      :       82 samples, Peak.  1.23 ms (51.6x), Avg.  23.7 us, Total. 1.946 ms (0.0%)
+[Performance] Application.editorInitializingProject                                                                                                        :        1 samples, Peak.   306 ms (1.0x), Avg.   306 ms, Total. 305.7 ms (2.1%)
+[Performance] Application.InitializeMenu                                                                                                                   :        1 samples, Peak.  49.5 ms (1.0x), Avg.  49.5 ms, Total. 49.49 ms (0.3%)
+[Performance] Menu.RebuildAll                                                                                                                              :        1 samples, Peak.  49.5 ms (1.0x), Avg.  49.5 ms, Total. 49.47 ms (0.3%)
+[Performance] Menu.BuildRegisteredMenuInterfaces                                                                                                           :        1 samples, Peak.  47.0 ms (1.0x), Avg.  47.0 ms, Total. 46.96 ms (0.3%)
+[Performance] Menu.FilterMenuItem                                                                                                                          :      648 samples, Peak.  14.8 ms (612.6x), Avg.  24.1 us, Total. 15.62 ms (0.1%)
+[Performance] UpdateAllMenus                                                                                                                               :        1 samples, Peak.   391 us (1.0x), Avg.   391 us, Total. 391.1 us (0.0%)
+[Performance] Menu.RebuildOSMainMenu                                                                                                                       :        2 samples, Peak.  2.93 ms (1.2x), Avg.  2.44 ms, Total. 4.880 ms (0.0%)
+[Performance] EditorSceneManager.sceneClosing: UnityEditor.SceneVisibilityManager.EditorSceneManagerOnSceneClosing                                         :        2 samples, Peak.   166 us (1.9x), Avg.  86.7 us, Total. 173.4 us (0.0%)
+[Performance] GUIView.RepaintAll.PlayerLoopController                                                                                                      :        2 samples, Peak.  1.60 us (1.1x), Avg.  1.40 us, Total. 2.800 us (0.0%)
+[Performance] EditorSceneManager.newSceneCreated: UnityEditor.SceneTemplate.SceneTemplateService.OnNewSceneCreated                                         :        2 samples, Peak.   197 us (2.0x), Avg.  99.9 us, Total. 199.9 us (0.0%)
+[Performance] EditorSceneManager.newSceneCreated: UnityEditor.SceneVisibilityManager.EditorSceneManagerOnNewSceneCreated                                   :        2 samples, Peak.   154 us (1.9x), Avg.  81.1 us, Total. 162.2 us (0.0%)
+[Performance] EditorSceneManager.newSceneCreated: UnityEditor.SceneManagement.StageNavigationManager.OnNewSceneCreated                                     :        2 samples, Peak.  39.6 us (1.9x), Avg.  20.3 us, Total. 40.70 us (0.0%)
+[Performance] Application.InvokeFinishedLoadingProject                                                                                                     :        1 samples, Peak.  3.49 ms (1.0x), Avg.  3.49 ms, Total. 3.486 ms (0.0%)
+[Performance] ProcessService.OnProjectLoaded                                                                                                               :        1 samples, Peak.  42.7 us (1.0x), Avg.  42.7 us, Total. 42.70 us (0.0%)
+[Performance] SceneDataContainer.TransformHierarchyChangedSetParentCallback                                                                                :       36 samples, Peak.  8.80 us (5.8x), Avg.  1.53 us, Total. 54.90 us (0.0%)
+[Performance] SceneVisibilityState.IsFlagSetInParents                                                                                                      :       72 samples, Peak.  3.80 us (4.3x), Avg.   883 ns, Total. 63.60 us (0.0%)
+[Performance] BuilderAssetModificationProcessor.OnWillSaveAssets                                                                                           :        3 samples, Peak.   255 us (2.8x), Avg.  91.2 us, Total. 273.5 us (0.0%)
+[Performance] TerrainModificationProcessor.OnWillSaveAssets                                                                                                :        3 samples, Peak.   535 us (3.0x), Avg.   179 us, Total. 537.4 us (0.0%)
+[Performance] EditorSceneManager.sceneSaving: UnityEditor.SceneTemplate.SceneTemplateService.OnSceneSaving                                                 :        1 samples, Peak.   194 us (1.0x), Avg.   194 us, Total. 194.0 us (0.0%)
+[Performance] EditorSceneManager.sceneSaving: UnityEditor.SceneVisibilityManager.EditorSceneManagerOnSceneSaving                                           :        1 samples, Peak.  75.6 us (1.0x), Avg.  75.6 us, Total. 75.60 us (0.0%)
+[Performance] BuilderAssetModificationProcessor.OnWillCreateAsset                                                                                          :        1 samples, Peak.   186 us (1.0x), Avg.   186 us, Total. 185.6 us (0.0%)
+[Performance] AssetDatabase.ImportAsset                                                                                                                    :        1 samples, Peak.  75.5 ms (1.0x), Avg.  75.5 ms, Total. 75.54 ms (0.5%)
+[Performance] EditorSceneManager.sceneSaved: UnityEditor.SceneTemplate.SceneTemplateService.OnSceneSaved                                                   :        1 samples, Peak.  10.2 ms (1.0x), Avg.  10.2 ms, Total. 10.20 ms (0.1%)
+[Performance] EditorSceneManager.sceneSaved: UnityEditor.SceneVisibilityManager.EditorSceneManagerOnSceneSaved                                             :        1 samples, Peak.  86.3 us (1.0x), Avg.  86.3 us, Total. 86.30 us (0.0%)
+[Performance] AssetDatabase.Refresh                                                                                                                        :        1 samples, Peak.  5.70 ms (1.0x), Avg.  5.70 ms, Total. 5.698 ms (0.0%)
+[Performance] EditorApplication.quitting: Unity.Burst.Editor.BurstLoader.OnEditorApplicationQuitting                                                       :        1 samples, Peak.  20.9 us (1.0x), Avg.  20.9 us, Total. 20.90 us (0.0%)
+[Performance] EditorApplication.quitting: callback in UnityEditor.TextCore.Text.EditorEventCallbacks                                                       :        1 samples, Peak.  3.05 ms (1.0x), Avg.  3.05 ms, Total. 3.047 ms (0.0%)
+[Performance] Application.Shutdown.PauseProfilerSession                                                                                                    :        1 samples, Peak.  32.3 us (1.0x), Avg.  32.3 us, Total. 32.30 us (0.0%)
+[Performance] Application.Shutdown.PauseAssetImportWorkers                                                                                                 :        1 samples, Peak.  94.0 us (1.0x), Avg.  94.0 us, Total. 94.00 us (0.0%)
+[Performance] Application.Shutdown.SaveAssets                                                                                                              :        1 samples, Peak.  6.31 ms (1.0x), Avg.  6.31 ms, Total. 6.308 ms (0.0%)
+[Performance] Application.Shutdown.CleanupRenderPipeline                                                                                                   :        1 samples, Peak.  10.7 us (1.0x), Avg.  10.7 us, Total. 10.70 us (0.0%)
+[Performance] Application.Shutdown.StopPreloadManager                                                                                                      :        1 samples, Peak.  9.93 ms (1.0x), Avg.  9.93 ms, Total. 9.926 ms (0.1%)
+[Performance] Application.Shutdown.DestroyWorld                                                                                                            :        1 samples, Peak.   911 us (1.0x), Avg.   911 us, Total. 911.3 us (0.0%)
+[Performance] Application.Shutdown.CleanupAfterLoad                                                                                                        :        1 samples, Peak.   122 ms (1.0x), Avg.   122 ms, Total. 121.7 ms (0.8%)
+[Performance] Application.Shutdown.Progress                                                                                                                :        1 samples, Peak.  7.80 us (1.0x), Avg.  7.80 us, Total. 7.800 us (0.0%)
+[Performance] Application.Shutdown.GICleanupManagers                                                                                                       :        1 samples, Peak.   612 us (1.0x), Avg.   612 us, Total. 612.3 us (0.0%)
+[Performance] Application.Shutdown.MenuCleanupClass                                                                                                        :        1 samples, Peak.   293 us (1.0x), Avg.   293 us, Total. 292.7 us (0.0%)
+[Performance] Application.Shutdown.ADBSaveStateBeforeShutdown                                                                                              :        1 samples, Peak.  13.8 us (1.0x), Avg.  13.8 us, Total. 13.80 us (0.0%)
+[Performance] Application.Shutdown.RemoteShutdown                                                                                                          :        1 samples, Peak.  1.20 us (1.0x), Avg.  1.20 us, Total. 1.200 us (0.0%)
+[Performance] Application.Shutdown.CleanupVCProvider                                                                                                       :        1 samples, Peak.  19.4 us (1.0x), Avg.  19.4 us, Total. 19.40 us (0.0%)
+[Performance] Application.Shutdown.InputShutdown                                                                                                           :        1 samples, Peak.   700 ns (1.0x), Avg.   700 ns, Total. 700.0 ns (0.0%)
+[Performance] Application.Shutdown.GizmoManagerDestroy                                                                                                     :        1 samples, Peak.   961 us (1.0x), Avg.   961 us, Total. 961.1 us (0.0%)
+[Performance] Application.Shutdown.ProfilerSession                                                                                                         :        1 samples, Peak.   219 us (1.0x), Avg.   219 us, Total. 219.1 us (0.0%)
+[Performance] Application.Shutdown.ReleaseGfxWindowOnAllGUIViews                                                                                           :        1 samples, Peak.   400 ns (1.0x), Avg.   400 ns, Total. 400.0 ns (0.0%)
+[Performance] Application.Shutdown.CleanupEngine                                                                                                           :        1 samples, Peak.  58.9 ms (1.0x), Avg.  58.9 ms, Total. 58.93 ms (0.4%)
+[Performance] Application.Shutdown.CleanupAssetDatabase                                                                                                    :        1 samples, Peak.  10.6 ms (1.0x), Avg.  10.6 ms, Total. 10.56 ms (0.1%)
+[Performance] Application.Shutdown.ScriptCompilationCleanUp                                                                                                :        1 samples, Peak.  22.5 ms (1.0x), Avg.  22.5 ms, Total. 22.48 ms (0.2%)
+[Performance] Application.Shutdown.DestroyJobSystem                                                                                                        :        1 samples, Peak.  96.5 us (1.0x), Avg.  96.5 us, Total. 96.50 us (0.0%)
+[Performance] Application.Shutdown.CleanupPersistentManager                                                                                                :        1 samples, Peak.   480 us (1.0x), Avg.   480 us, Total. 479.7 us (0.0%)
+[Performance] Application.Shutdown.CleanupAsyncReadManager                                                                                                 :        1 samples, Peak.   259 us (1.0x), Avg.   259 us, Total. 259.0 us (0.0%)
+[Performance] Application.Shutdown.CleanupProgressBar                                                                                                      :        1 samples, Peak.   400 ns (1.0x), Avg.   400 ns, Total. 400.0 ns (0.0%)
+[Performance] Application.Shutdown.CleanupMono                                                                                                             :        1 samples, Peak.   156 ms (1.0x), Avg.   156 ms, Total. 155.6 ms (1.1%)
+[Performance] Application.Shutdown.CleanupStdConverters                                                                                                    :        1 samples, Peak.  10.6 us (1.0x), Avg.  10.6 us, Total. 10.60 us (0.0%)
+[Performance] Application.Shutdown.UnloadAllPlatformSupportModuleNativeDlls                                                                                :        1 samples, Peak.   600 ns (1.0x), Avg.   600 ns, Total. 600.0 ns (0.0%)
+[Performance] Application.Shutdown.UnloadAllPlatformSupportNativeLibraries                                                                                 :        1 samples, Peak.   100 ns (1.0x), Avg.   100 ns, Total. 100.0 ns (0.0%)
+[Performance] Application.Shutdown.CleanupAutoDocumentation                                                                                                :        1 samples, Peak.   393 us (1.0x), Avg.   393 us, Total. 392.6 us (0.0%)
+[Performance] Application.Shutdown.ShaderNameManagerDestroy                                                                                                :        1 samples, Peak.  59.9 us (1.0x), Avg.  59.9 us, Total. 59.90 us (0.0%)
+[Performance] Application.Shutdown.CleanupCacheServer                                                                                                      :        1 samples, Peak.   200 ns (1.0x), Avg.   200 ns, Total. 200.0 ns (0.0%)
+[Performance] Application.Shutdown.Virtualization_Shutdown                                                                                                 :        1 samples, Peak.   300 ns (1.0x), Avg.   300 ns, Total. 300.0 ns (0.0%)
+[Performance] Application.Shutdown.DevConnections                                                                                                          :        1 samples, Peak.   316 us (1.0x), Avg.   316 us, Total. 316.3 us (0.0%)
+Exiting batchmode successfully now!
+Exiting without the bug reporter. Application will terminate with return code 0
