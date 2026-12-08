@@ -19,15 +19,18 @@ namespace Neuralife.VirtualHand.Tests
     {
         GameObject _root;
         ObservedDosePolicyLab _lab;
+        HandJointLab _jointLab;
         RehabSessionRecorder _session;
         double _stamp;
 
         [UnitySetUp]
         public IEnumerator SetUp()
         {
-            ObservedDosePolicyLab.EnsureInSceneBuildSettings();
-            SceneManager.LoadScene(
-                ObservedDosePolicyLab.ScenePath, LoadSceneMode.Single);
+            // r2 (review hour0950): task-owned scene loading fixture —
+            // NO global EditorBuildSettings mutation
+            UnityEditor.SceneManagement.EditorSceneManager.LoadSceneInPlayMode(
+                ObservedDosePolicyLab.ScenePath,
+                new LoadSceneParameters(LoadSceneMode.Single));
             yield return null;
             yield return null;
             _root = GameObject.Find(ObservedDosePolicyLab.RootName);
@@ -49,14 +52,19 @@ namespace Neuralife.VirtualHand.Tests
                 difficultyMin: 0f, difficultyMax: 1f);
             _session = new RehabSessionRecorder(profile, "dose-test-session");
             _lab.session = _session;
+            _lab.profile = profile;
             _lab.ExercisedSide = HandSide.Right;
             _lab.ResetPolicy();
-            _stamp = Now();
+            // start 10 s in the past: the helper advances +0.5 per
+            // Report, so events stay in the past (the r2 policy refuses
+            // FUTURE timestamps) yet far from the 30 s stale edge
+            _stamp = Now() - 10.0;
         }
 
+        // same clock domain as the lab: UTC epoch seconds
         static double Now() =>
-            (double)System.Diagnostics.Stopwatch.GetTimestamp()
-            / System.Diagnostics.Stopwatch.Frequency;
+            (System.DateTime.UtcNow - System.DateTime.UnixEpoch)
+                .TotalSeconds;
 
         bool Report(ObservedDosePolicyLab lab, DoseEventKind kind,
             string source, HandSide side, double achieved)
@@ -78,13 +86,13 @@ namespace Neuralife.VirtualHand.Tests
             // unseen interleave first: one failure must NOT demote (the
             // demote streak needs 2)
             Assert.That(Report(_lab, DoseEventKind.TargetMissed,
-                "manual", HandSide.Right, 0.5), Is.True,
+                "MANUAL actual-bone", HandSide.Right, 0.5), Is.True,
                 "the first failure counts");
             Assert.That(_session.Difficulty,
                 Is.EqualTo(0f).Within(1e-4),
                 "one failure never demotes");
             Assert.That(Report(_lab, DoseEventKind.TargetReached,
-                "manual", HandSide.Right, 1.0), Is.True,
+                "MANUAL actual-bone", HandSide.Right, 1.0), Is.True,
                 "the success counts and resets the failure streak");
             Assert.That(_session.Difficulty,
                 Is.EqualTo(0f).Within(1e-4),
@@ -93,9 +101,9 @@ namespace Neuralife.VirtualHand.Tests
             // the earlier success already started the streak: TWO more
             // reach the threshold (3 consecutive) -> promote 0.0 -> 0.1
             Assert.That(Report(_lab, DoseEventKind.TargetReached,
-                "manual", HandSide.Right, 0.95), Is.True);
+                "MANUAL actual-bone", HandSide.Right, 0.95), Is.True);
             Assert.That(Report(_lab, DoseEventKind.TargetReached,
-                "manual", HandSide.Right, 0.9), Is.True);
+                "MANUAL actual-bone", HandSide.Right, 0.9), Is.True);
             Assert.That(_session.Difficulty, Is.EqualTo(0.1f).Within(1e-4),
                 "the third consecutive success promotes one step");
             Assert.That(_lab.LastRefusal, Is.EqualTo("none"));
@@ -103,7 +111,7 @@ namespace Neuralife.VirtualHand.Tests
                 "a landed promotion restarts the streak");
             // and ONE more success does not promote again (streak 1 < 3)
             Assert.That(Report(_lab, DoseEventKind.TargetReached,
-                "manual", HandSide.Right, 0.9), Is.True);
+                "MANUAL actual-bone", HandSide.Right, 0.9), Is.True);
             Assert.That(_lab.SuccessStreak, Is.EqualTo(1),
                 "the post-promotion success starts a fresh streak");
             Assert.That(_session.Difficulty, Is.EqualTo(0.1f).Within(1e-4),
@@ -111,9 +119,9 @@ namespace Neuralife.VirtualHand.Tests
 
             // 2 consecutive failures: demote 0.1 -> 0.0 (and rest starts)
             Assert.That(Report(_lab, DoseEventKind.TargetMissed,
-                "manual", HandSide.Right, 0.2), Is.True);
+                "MANUAL actual-bone", HandSide.Right, 0.2), Is.True);
             Assert.That(Report(_lab, DoseEventKind.TargetMissed,
-                "manual", HandSide.Right, 0.1), Is.True);
+                "MANUAL actual-bone", HandSide.Right, 0.1), Is.True);
             Assert.That(_session.Difficulty, Is.EqualTo(0f).Within(1e-4),
                 "the second consecutive failure demotes one step");
             Assert.That(_lab.Resting, Is.True,
@@ -138,11 +146,11 @@ namespace Neuralife.VirtualHand.Tests
                 "assisted", HandSide.Right, 1.0), Is.False);
             // wrong side
             Assert.That(Report(_lab, DoseEventKind.TargetReached,
-                "manual", HandSide.Left, 1.0), Is.False);
+                "MANUAL actual-bone", HandSide.Left, 1.0), Is.False);
             StringAssert.Contains("WrongSide", _lab.LastRefusal);
             // nonfinite
             Assert.That(Report(_lab, DoseEventKind.TargetReached,
-                "manual", HandSide.Right, double.NaN), Is.False);
+                "MANUAL actual-bone", HandSide.Right, double.NaN), Is.False);
             StringAssert.Contains("NonfiniteValue", _lab.LastRefusal);
             // difficulty untouched by every exclusion
             Assert.That(_session.Difficulty, Is.EqualTo(0f).Within(1e-4),
@@ -154,7 +162,7 @@ namespace Neuralife.VirtualHand.Tests
             {
                 Kind = DoseEventKind.TargetReached,
                 Side = HandSide.Right,
-                Source = "manual",
+                Source = "MANUAL actual-bone",
                 TimestampS = _stamp,
                 Achieved = 1.0,
             };
@@ -169,11 +177,19 @@ namespace Neuralife.VirtualHand.Tests
             {
                 Kind = DoseEventKind.TargetReached,
                 Side = HandSide.Right,
-                Source = "manual",
+                Source = "MANUAL actual-bone",
                 TimestampS = _stamp - 31.0,
                 Achieved = 1.0,
-            }), Is.False, "the stale event is refused");
-            StringAssert.Contains("excluded-", _lab.LastRefusal);
+            }), Is.False, "the stale event is refused (ts=" +
+                (_stamp - 31.0).ToString("0.000") + " now=" +
+                Now().ToString("0.000") + " refusal=" +
+                _lab.LastRefusal + ")");
+            Assert.That(_lab.LastRefusal, Does.Contain("excluded-"),
+                "stale refusal detail (stamp=" +
+                _stamp.ToString("0.000") + " ts=" +
+                (_stamp - 31.0).ToString("0.000") + " now=" +
+                Now().ToString("0.000") + " refusal=" +
+                _lab.LastRefusal + ")");
 
             Assert.That(_lab.Decisions.Count - baseline,
                 Is.GreaterThanOrEqualTo(7),
@@ -189,9 +205,9 @@ namespace Neuralife.VirtualHand.Tests
         {
             // drive to a rest window via a 2-failure streak
             Assert.That(Report(_lab, DoseEventKind.TargetMissed,
-                "manual", HandSide.Right, 0.1), Is.True);
+                "MANUAL actual-bone", HandSide.Right, 0.1), Is.True);
             Assert.That(Report(_lab, DoseEventKind.TargetMissed,
-                "manual", HandSide.Right, 0.1), Is.True);
+                "MANUAL actual-bone", HandSide.Right, 0.1), Is.True);
             Assert.That(_lab.Resting, Is.True, "rest started");
             double remaining = _lab.RestRemainingS;
             Assert.That(remaining, Is.GreaterThan(0.5),
@@ -201,7 +217,7 @@ namespace Neuralife.VirtualHand.Tests
             // shortened (extension semantics: Max(now+rest, remaining))
             int decisionsBefore = _lab.Decisions.Count;
             Assert.That(Report(_lab, DoseEventKind.TargetReached,
-                "manual", HandSide.Right, 1.0), Is.False,
+                "MANUAL actual-bone", HandSide.Right, 1.0), Is.False,
                 "an event during rest never counts");
             StringAssert.Contains("resting", _lab.LastRefusal);
             Assert.That(_lab.Decisions.Count,
@@ -215,7 +231,7 @@ namespace Neuralife.VirtualHand.Tests
             yield return new WaitForSecondsRealtime(2.2f);
             Assert.That(_lab.Resting, Is.False, "the rest expired");
             Assert.That(Report(_lab, DoseEventKind.TargetReached,
-                "manual", HandSide.Right, 1.0), Is.True,
+                "MANUAL actual-bone", HandSide.Right, 1.0), Is.True,
                 "events count again after the rest");
             yield return null;
         }
@@ -225,7 +241,7 @@ namespace Neuralife.VirtualHand.Tests
         {
             // some progress first
             Assert.That(Report(_lab, DoseEventKind.TargetReached,
-                "manual", HandSide.Right, 1.0), Is.True);
+                "MANUAL actual-bone", HandSide.Right, 1.0), Is.True);
 
             _lab.Stop();
             Assert.That(_lab.IsStopped, Is.True);
@@ -234,7 +250,7 @@ namespace Neuralife.VirtualHand.Tests
 
             // every event during the stop is refused, NOTHING scores
             Assert.That(Report(_lab, DoseEventKind.TargetReached,
-                "manual", HandSide.Right, 1.0), Is.False);
+                "MANUAL actual-bone", HandSide.Right, 1.0), Is.False);
             StringAssert.Contains("stopped", _lab.LastRefusal);
             Assert.That(_session.Difficulty, Is.EqualTo(0f).Within(1e-4),
                 "no ghost scoring while stopped");
@@ -243,7 +259,7 @@ namespace Neuralife.VirtualHand.Tests
             _lab.ResetPolicy();
             Assert.That(_lab.IsStopped, Is.False);
             Assert.That(Report(_lab, DoseEventKind.TargetReached,
-                "manual", HandSide.Right, 1.0), Is.True,
+                "MANUAL actual-bone", HandSide.Right, 1.0), Is.True,
                 "events count after the reset");
             yield return null;
         }
@@ -253,8 +269,12 @@ namespace Neuralife.VirtualHand.Tests
         {
             // promote to the ceiling: 3+3+3+1 successes = 0.3 -> clamp at 1
             for (int i = 0; i < 10; i++)
-                Report(_lab, DoseEventKind.TargetReached,
-                    "manual", HandSide.Right, 1.0);
+                Assert.That(Report(_lab, DoseEventKind.TargetReached,
+                    "MANUAL actual-bone", HandSide.Right, 1.0), Is.True,
+                    "success " + i + " counts (refusal: " +
+                    _lab.LastRefusal + "; stamp=" +
+                    _stamp.ToString("0.000") + " now=" +
+                    Now().ToString("0.000") + ")");
             Assert.That(_session.Difficulty,
                 Is.EqualTo(_session.Difficulty) // finite
                     .Within(1e-4));
@@ -270,12 +290,13 @@ namespace Neuralife.VirtualHand.Tests
             // successes without streak resets is impossible by design, so
             // verify the clamp via a direct policy-facing request above
             // the ceiling instead
-            Assert.That(_session.ApplyDifficultyPolicyClamped(5f),
-                Is.EqualTo(1f).Within(1e-4),
+            Assert.That(ObservedDosePolicyLab.ApplyDifficultyPolicyClamped(
+                _session, 5f), Is.EqualTo(1f).Within(1e-4),
                 "the envelope clamps an above-ceiling request");
-            Assert.That(_session.ApplyDifficultyPolicyClamped(
-                _session.Difficulty), Is.EqualTo(_session.Difficulty)
-                .Within(1e-4), "an in-envelope request is unchanged");
+            Assert.That(ObservedDosePolicyLab.ApplyDifficultyPolicyClamped(
+                _session, _session.Difficulty), Is.EqualTo(
+                _session.Difficulty).Within(1e-4),
+                "an in-envelope request is unchanged");
             _lab.ResetPolicy();
 
             // the accepted recorder still advances its dose normally
@@ -294,7 +315,7 @@ namespace Neuralife.VirtualHand.Tests
         public IEnumerator ScoredScene_Capture_PixelDiverse()
         {
             Assert.That(Report(_lab, DoseEventKind.TargetReached,
-                "manual", HandSide.Right, 1.0), Is.True);
+                "MANUAL actual-bone", HandSide.Right, 1.0), Is.True);
             yield return null;
 
             var cameraGo = GameObject.Find(
@@ -315,7 +336,7 @@ namespace Neuralife.VirtualHand.Tests
             string dir = Path.Combine(Application.dataPath, "..",
                 "evidence", "GLM-H17-136");
             Directory.CreateDirectory(dir);
-            string path = Path.Combine(dir, "r1-scene.png");
+            string path = Path.Combine(dir, "r2-scene.png");
             File.WriteAllBytes(path, tex.EncodeToPNG());
             var colors = new System.Collections.Generic.HashSet<Color>();
             var pixels = tex.GetPixels();
@@ -337,6 +358,79 @@ namespace Neuralife.VirtualHand.Tests
             string trace = _lab.ExportTrace();
             StringAssert.Contains("virtual-hand simulation", trace);
             StringAssert.Contains("no human ROM", trace);
+        }
+
+        [UnityTest]
+        public IEnumerator DerivedOutcome_ActualBoneRep_Promotes()
+        {
+            // r2 (review hour0950): the outcome is DERIVED from the
+            // actual Elena bone (ReadDrivenJoint) — the test only bends
+            // the finger through the authorized seam; the lab reads and
+            // classifies the rep itself. 3 successes promote the
+            // difficulty by one step.
+            Assert.That(_lab.jointLab, Is.Not.Null,
+                "the builder wired the accepted joint lab");
+            _jointLab = _lab.jointLab;
+            if (!_jointLab.IsBound) _jointLab.Bind();
+            Assert.IsTrue(_lab.SetExercisedChannelForTest(4),
+                "the index MCP channel is selectable");
+
+            for (int rep = 0; rep < 3; rep++)
+            {
+                // curl the finger well past the 0.8 achieved threshold
+                Assert.IsTrue(_jointLab.SetFlexionControl(HandSide.Right,
+                    4, 0.95f), "the authorized seam curls the finger");
+                yield return new WaitForSecondsRealtime(0.4f);
+                Assert.IsTrue(_lab.ReportObservedRep(Now()),
+                    "the derived rep counts (refusal: " +
+                    _lab.LastRefusal + ")");
+                // back to open for the next rep
+                Assert.IsTrue(_jointLab.SetFlexionControl(HandSide.Right,
+                    4, 0.0f), "the authorized seam opens the finger");
+                yield return new WaitForSecondsRealtime(0.4f);
+            }
+            Assert.That(_lab.SuccessStreak, Is.EqualTo(0),
+                "the streak restarted after the promote");
+            Assert.That(_session.Difficulty, Is.EqualTo(0.1f).Within(0.01f),
+                "3 derived successes promoted the difficulty one step");
+        }
+
+        [Test]
+        public void ForgedSources_AndTimestamps_FailClosed()
+        {
+            // r2 forged-event negatives: DEVICE / null / inference lanes
+            // refuse; a FUTURE timestamp refuses
+            Assert.IsFalse(Report(_lab, DoseEventKind.TargetReached,
+                "DEVICE", HandSide.Right, 1.0),
+                "a DEVICE-source event is excluded");
+            StringAssert.Contains("excluded", _lab.LastRefusal);
+            Assert.IsFalse(Report(_lab, DoseEventKind.TargetReached,
+                null, HandSide.Right, 1.0),
+                "a null-source event is excluded");
+            Assert.IsFalse(Report(_lab, DoseEventKind.TargetReached,
+                "inference", HandSide.Right, 1.0),
+                "an inference-source event is excluded");
+            Assert.AreEqual(3, _lab.Decisions.Count,
+                "each forged event produced a refusal record");
+            int countedForged = 0;
+            foreach (var d in _lab.Decisions)
+                if (d.Counted) countedForged++;
+            Assert.AreEqual(0, countedForged,
+                "no forged event was counted");
+
+            // future timestamp: typed refusal
+            _stamp = Now() + 999.0;
+            Assert.IsFalse(_lab.Report(new DoseEvent
+            {
+                Kind = DoseEventKind.TargetReached,
+                Side = HandSide.Right,
+                Source = "MANUAL actual-bone",
+                TimestampS = _stamp,
+                Achieved = 1.0,
+            }), "a future timestamp is refused");
+            StringAssert.Contains("invalid timestamp", _lab.LastRefusal);
+            Assert.AreEqual(0, _session.Difficulty, 0.001f,
+                "nothing moved the difficulty");
         }
     }
 }

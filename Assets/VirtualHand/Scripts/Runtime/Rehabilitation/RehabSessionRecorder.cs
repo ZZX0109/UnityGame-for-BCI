@@ -169,20 +169,6 @@ namespace Neuralife.VirtualHand.Rehabilitation
             Difficulty = _profile.ClampDifficulty(requested);
         }
 
-        /// <summary>GLM-H17-136: the policy-facing variant — applies the
-        /// clamped request and returns the resulting difficulty so a
-        /// caller can detect envelope clamping. Same clamping contract
-        /// as ApplyDifficultyPolicy; the request must be finite.</summary>
-        public float ApplyDifficultyPolicyClamped(float requested)
-        {
-            Difficulty = _profile.ClampDifficulty(requested);
-            return Difficulty;
-        }
-
-        /// <summary>GLM-H17-136: the profile's configured rest seconds,
-        /// for policies that must enforce the PRESCRIBED rest window.</summary>
-        public float ProfileRestSeconds => _profile.RestSeconds;
-
         /// <summary>Pause the dose accounting (manual or configured break).</summary>
         public void Pause()
         {

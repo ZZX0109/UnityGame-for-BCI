@@ -110,6 +110,29 @@ namespace Neuralife.VirtualHand.Rehabilitation
                  "(ApplyDifficultyPolicy is the ONLY write).")]
         public RehabSessionRecorder session;
 
+        [Tooltip("The profile the session was built from (read-only: " +
+                 "rest seconds and the difficulty envelope live here; " +
+                 "the shared recorder exposes ProfileId only).")]
+        public RehabExerciseProfile profile;
+
+        [Tooltip("r2: the accepted joint lab the derived rep outcome " +
+                 "reads (ReadDrivenJoint is the ONLY read).")]
+        public HandJointLab jointLab;
+
+        [SerializeField] int exercisedFlexionChannel = 4;
+
+        /// <summary>Task-owned clamp path: the shared recorder's
+        /// ApplyDifficultyPolicy clamps internally against the profile
+        /// envelope, so the readback of Difficulty IS the clamped value.
+        /// Returns 0 when there is no session (fail closed).</summary>
+        public static float ApplyDifficultyPolicyClamped(
+            RehabSessionRecorder target, float requested)
+        {
+            if (target == null) return 0f;
+            target.ApplyDifficultyPolicy(requested);
+            return target.Difficulty;
+        }
+
         [SerializeField] HandSide exercisedSide = HandSide.Right;
 
         readonly System.Collections.Generic.List<DoseDecision> _decisions =
@@ -146,22 +169,27 @@ namespace Neuralife.VirtualHand.Rehabilitation
             ? _restDeadlineTimestamp - Now()
             : 0.0;
 
+        /// <summary>The event timestamp domain: UTC epoch seconds. An
+        /// absolute clock keeps the dose trace aligned with the session
+        /// record and makes "31 s old" constructible at any uptime.</summary>
         static double Now() =>
-            (double)System.Diagnostics.Stopwatch.GetTimestamp()
-            / System.Diagnostics.Stopwatch.Frequency;
+            (System.DateTime.UtcNow - System.DateTime.UnixEpoch)
+                .TotalSeconds;
 
+        /// <summary>r2 (review hour0950): FAIL-CLOSED source whitelist —
+        /// ONLY the explicitly authorized voluntary MANUAL actual-bone
+        /// lane is acceptable. null/empty/unknown/DEVICE/inference and
+        /// the previous mirror/replay/assisted tags all refuse.</summary>
         static DoseExclusion Classify(DoseEvent e, HandSide exercised)
         {
             if (double.IsNaN(e.Achieved) || double.IsInfinity(e.Achieved))
                 return DoseExclusion.NonfiniteValue;
             if (e.Side != exercised)
                 return DoseExclusion.WrongSide;
-            if (string.Equals(e.Source, "mirror", StringComparison.Ordinal))
-                return DoseExclusion.MirrorSource;
-            if (string.Equals(e.Source, "replay", StringComparison.Ordinal))
-                return DoseExclusion.ReplayOnly;
-            if (string.Equals(e.Source, "assisted", StringComparison.Ordinal))
-                return DoseExclusion.AssistanceOnly;
+            bool manualActualBone = string.Equals(e.Source,
+                "MANUAL actual-bone", StringComparison.Ordinal);
+            if (!manualActualBone)
+                return DoseExclusion.MirrorSource; // any non-MANUAL lane
             return DoseExclusion.None;
         }
 
@@ -185,6 +213,17 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 Record(DoseEventKind.TargetMissed, exclusion, false,
                     "excluded");
                 LastRefusal = "excluded-" + exclusion;
+                return false;
+            }
+            // r2 (review hour0950): nonfinite/negative/future timestamps
+            // refuse with a typed reason (Now() is the only future)
+            if (double.IsNaN(e.TimestampS) || e.TimestampS < 0 ||
+                e.TimestampS > Now())
+            {
+                Record(e.Kind, DoseExclusion.StaleSample, false,
+                    "excluded");
+                LastRefusal = "refused: invalid timestamp (nonfinite, " +
+                    "negative or future)";
                 return false;
             }
             double now = Now();
@@ -232,8 +271,8 @@ namespace Neuralife.VirtualHand.Rehabilitation
             if (success && _successStreak >= PromoteStreak &&
                 session != null)
             {
-                float clamped = session.ApplyDifficultyPolicyClamped(
-                    before + PromoteStep);
+                float clamped = ApplyDifficultyPolicyClamped(
+                    session, before + PromoteStep);
                 // the streak ALWAYS restarts after a threshold crossing;
                 // the decision record keeps the clamped distinction
                 // (envelope edge reached = "promote-clamped")
@@ -245,8 +284,8 @@ namespace Neuralife.VirtualHand.Rehabilitation
             else if (!success && _failureStreak >= DemoteStreak &&
                      session != null)
             {
-                float clamped = session.ApplyDifficultyPolicyClamped(
-                    before - DemoteStep);
+                float clamped = ApplyDifficultyPolicyClamped(
+                    session, before - DemoteStep);
                 action = "demote";
                 _failureStreak = 0;
                 if (clamped >= before - 1e-4f)
@@ -266,8 +305,8 @@ namespace Neuralife.VirtualHand.Rehabilitation
         /// wired; the configured default otherwise). Held constant so the
         /// rest window is a real gate, not a token pause.</summary>
         public double RestProfileSeconds() =>
-            session != null && session.ProfileRestSeconds > 0
-                ? session.ProfileRestSeconds
+            profile != null && profile.RestSeconds > 0
+                ? profile.RestSeconds
                 : 2.0;
 
         void Record(DoseEventKind kind, DoseExclusion exclusion,
@@ -310,6 +349,100 @@ namespace Neuralife.VirtualHand.Rehabilitation
             _lastReportedTimestamp = -1;
             _decisions.Clear();
             LastRefusal = "reset";
+        }
+
+        /// <summary>
+        /// r2 (review hour0950): the DERIVED-outcome report — the lab
+        /// reads the ACTUAL Elena joint through the accepted
+        /// HandJointLab.ReadDrivenJoint seam and derives the rep outcome
+        /// (achieved fraction of the 0..90 deg nominal range) itself;
+        /// the caller-supplied Kind/Achieved fields are never trusted.
+        /// The source is hard-coded to the authorized MANUAL actual-bone
+        /// lane. Returns true when the rep COUNTED as voluntary success.
+        /// </summary>
+        public bool ReportObservedRep(double timestampS)
+        {
+            if (jointLab == null)
+            {
+                LastRefusal = "joint-lab-missing";
+                return false;
+            }
+            var reading = jointLab.ReadDrivenJoint(exercisedSide,
+                exercisedFlexionChannel);
+            if (!reading.Valid)
+            {
+                LastRefusal = "refused: no actual bone read on channel " +
+                    exercisedFlexionChannel;
+                return false;
+            }
+            double achieved = reading.DeltaDeg / 90.0;
+            var e = new DoseEvent
+            {
+                Kind = achieved >= MinAchieved
+                    ? DoseEventKind.TargetReached
+                    : DoseEventKind.TargetMissed,
+                Side = exercisedSide,
+                Source = "MANUAL actual-bone",
+                TimestampS = timestampS,
+                Achieved = achieved,
+            };
+            return Report(e);
+        }
+
+        // ---- r2 operator layer: the saved scene's own keyboard route
+        // (O observes one rep, Tab switches the exercised side) ----
+
+        TextMesh _display;
+
+        void Update()
+        {
+            if (Input.GetKeyDown(KeyCode.O))
+                ReportObservedRep(Now());
+            if (Input.GetKeyDown(KeyCode.Tab))
+            {
+                ExercisedSide = exercisedSide == HandSide.Right
+                    ? HandSide.Left : HandSide.Right;
+            }
+            if (_display == null)
+            {
+                var t = transform.Find(DisplayRootName);
+                _display = t != null ? t.GetComponent<TextMesh>() : null;
+            }
+            if (_display != null) _display.text = FunctionalStatus();
+        }
+
+        /// <summary>r2: public test/operator seam to choose the observed
+        /// flexion channel (the same state the scene keyboard routes).</summary>
+        public bool SetExercisedChannelForTest(int channel)
+        {
+            if (channel < 0 || channel >= HandJointLab.FlexionChannelCount)
+            {
+                LastRefusal = "channel-out-of-range";
+                return false;
+            }
+            exercisedFlexionChannel = channel;
+            return true;
+        }
+
+        /// <summary>r2: multi-line policy status for the scene board.</summary>
+        public string FunctionalStatus()
+        {
+            var inv = System.Globalization.CultureInfo.InvariantCulture;
+            string s = "OBSERVED DOSE POLICY - operator";
+            s += "\nside=" + exercisedSide + " channel=" +
+                exercisedFlexionChannel + " policy v" + PolicyVersion;
+            s += "\nsuccessStreak=" + _successStreak + "/" + PromoteStreak +
+                 " failureStreak=" + _failureStreak + "/" + DemoteStreak;
+            s += "\ndifficulty=" + (session != null
+                ? session.Difficulty.ToString("0.00", inv) : "n/a");
+            s += "\nresting=" + (Resting ? "YES " + RestRemainingS.ToString(
+                "0.0", inv) + "s left" : "no");
+            s += "\nstopped=" + (_stopped ? "YES" : "no");
+            if (!string.IsNullOrEmpty(LastRefusal) && LastRefusal != "none")
+                s += "\nrefusal: " + LastRefusal;
+            s += "\nkeys: O observe rep, Tab side | MANUAL actual-bone only";
+            s += "\nsoftware output only - no human ROM measured";
+            return s;
         }
 
         /// <summary>Machine-readable record with the provenance banner.</summary>

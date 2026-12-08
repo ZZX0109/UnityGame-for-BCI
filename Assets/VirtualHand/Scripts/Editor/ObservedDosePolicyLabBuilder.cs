@@ -6,6 +6,7 @@ using UnityEngine;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using Neuralife.VirtualHand.Rehabilitation;
+using Neuralife.VirtualHand.Diagnostics;
 
 namespace Neuralife.VirtualHand.Rehabilitation
 {
@@ -24,6 +25,13 @@ namespace Neuralife.VirtualHand.Rehabilitation
 
             var lab = root.GetComponent<ObservedDosePolicyLab>()
                       ?? root.AddComponent<ObservedDosePolicyLab>();
+
+            // r2 (review hour0950): the ACTUAL Elena hands + the accepted
+            // HandJointLab — the rep outcome is derived from the real
+            // bone readback through the authorized ReadDrivenJoint seam
+            var jointLab = root.GetComponent<HandJointLab>()
+                           ?? root.AddComponent<HandJointLab>();
+            lab.jointLab = jointLab;
 
             // readable display (world-space TextMesh)
             var display = root.transform.Find(
@@ -79,6 +87,30 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 light.intensity = 1.1f;
             }
 
+            // r2: BOTH real Elena hands so the saved scene shows the
+            // actual bones the policy observes (the review demanded a
+            // real hand instead of cubes)
+            var leftPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(
+                "Assets/VirtualHand/Prefabs/ElenaFF/ElenaHand_L.prefab");
+            var rightPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(
+                "Assets/VirtualHand/Prefabs/ElenaFF/ElenaHand_R.prefab");
+            if (leftPrefab != null && rightPrefab != null &&
+                root.transform.Find("ElenaHand_L") == null)
+            {
+                var l = (GameObject)PrefabUtility.InstantiatePrefab(leftPrefab);
+                l.name = "ElenaHand_L";
+                l.transform.SetPositionAndRotation(
+                    new Vector3(-0.25f, 0.06f, 0.05f), Quaternion.identity);
+                var r = (GameObject)PrefabUtility.InstantiatePrefab(rightPrefab);
+                r.name = "ElenaHand_R";
+                r.transform.SetPositionAndRotation(
+                    new Vector3(0.25f, 0.06f, 0.05f), Quaternion.identity);
+                jointLab.leftDriver =
+                    l.GetComponentInChildren<HandRigDriver>();
+                jointLab.rightDriver =
+                    r.GetComponentInChildren<HandRigDriver>();
+            }
+
             // scene reference geometry: three colored cubes flanking the
             // display, so a capture shows real rendered content (the lab
             // is pure software state — without geometry the frame is a
@@ -114,8 +146,10 @@ namespace Neuralife.VirtualHand.Rehabilitation
             return lab;
         }
 
-        /// <summary>Builds a fresh scene with the dose lab and SAVES it,
-        /// registering the scene in the build settings.</summary>
+        /// <summary>Builds a fresh scene with the dose lab and SAVES it.
+        /// NO global mutation: the scene is NOT registered in the build
+        /// settings — consumers load it by path (the task-owned
+        /// LoadSceneInPlayMode fixture), the review-approved pattern.</summary>
         public static void BuildAndSaveScene()
         {
             var scene = EditorSceneManager.NewScene(
@@ -123,14 +157,6 @@ namespace Neuralife.VirtualHand.Rehabilitation
             BuildInPlace();
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene, ScenePath);
-
-            var bs = new System.Collections.Generic.List<
-                UnityEditor.EditorBuildSettingsScene>(
-                UnityEditor.EditorBuildSettings.scenes);
-            if (!bs.Exists(x => x.path == ScenePath))
-                bs.Add(new UnityEditor.EditorBuildSettingsScene(
-                    ScenePath, true));
-            UnityEditor.EditorBuildSettings.scenes = bs.ToArray();
         }
 
         [MenuItem("Neuralife/VirtualHand/Build Observed Dose Policy Lab")]
