@@ -265,12 +265,14 @@ namespace Neuralife.VirtualHand.Rehabilitation
                     seatedSide, out var snap) || !snap.Active)
             {
                 LastRefusal = "refused: no active authorized ingress";
+                ResetContiguousState();
                 return false;
             }
             if (snap.Source != AuthorizedHandInputSource.Manual)
             {
                 LastRefusal = "refused: authorized source is " +
                               snap.Source + ", not MANUAL";
+                ResetContiguousState();
                 return false;
             }
             if (snap.Epoch <= _lastAuthorizedEpoch)
@@ -278,6 +280,7 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 LastRefusal = "refused: authorized epoch " + snap.Epoch +
                               " did not advance past " +
                               _lastAuthorizedEpoch;
+                ResetContiguousState();
                 return false;
             }
             var receipt = Time.realtimeSinceStartupAsDouble;
@@ -292,6 +295,7 @@ namespace Neuralife.VirtualHand.Rehabilitation
                               skew.ToString("0.###",
                                   CultureInfo.InvariantCulture) +
                               "s (untrusted producer clock domain)";
+                ResetContiguousState();
                 return false;
             }
             if (_lastAuthorizedTime > 0 &&
@@ -302,6 +306,7 @@ namespace Neuralife.VirtualHand.Rehabilitation
                               .ToString("0.###",
                                   CultureInfo.InvariantCulture) +
                               "s exceeds cap";
+                ResetContiguousState();
                 return false;
             }
             if (!double.IsNaN(_lastAcceptedTimestamp) &&
@@ -328,6 +333,7 @@ namespace Neuralife.VirtualHand.Rehabilitation
                     {
                         LastRefusal = "actual-bone-unavailable " + _side +
                                       "/" + t.Channels[i];
+                        ResetContiguousState();
                         return false;
                     }
                     var actual = reading.DeltaDeg - t.NeutralDeg[i];
@@ -340,13 +346,27 @@ namespace Neuralife.VirtualHand.Rehabilitation
                     if (t.FirstInsideReceipt < 0)
                         t.FirstInsideReceipt = receipt;
                     t.Reached = true;
+                    // r2: a moving in-band digit is no longer stuck —
+                    // the re-arm must live on the REACHED path too (a
+                    // recovered digit stays in-band and would otherwise
+                    // never pass the else branch again)
+                    if (moved)
+                        t.Stuck = false;
                 }
                 else
                 {
-                    // a target that has NEVER moved at all is stuck: even
-                    // a mean-passing trial must not mask it
+                    // r2 (review 2026-12-08-1450): a target that LEFT the
+                    // tolerance (or has not reached yet) resets its own
+                    // onset receipt and Reached state — the simultaneity
+                    // window must start over from the re-entry. Stuck is
+                    // RE-ARMED when the digit later actually moves (it is
+                    // a "never moved" verdict, not a permanent one).
                     if (!moved && t.FirstInsideReceipt < 0)
                         t.Stuck = true;
+                    if (moved)
+                        t.Stuck = false;
+                    t.FirstInsideReceipt = -1;
+                    t.Reached = false;
                     allInside = false;
                 }
             }
@@ -393,7 +413,13 @@ namespace Neuralife.VirtualHand.Rehabilitation
             }
             else
             {
-                _lastDwellReceipt = 0;
+                // r2 (review 2026-12-08-1450): ANY out-of-band target
+                // clears the ENTIRE contiguous state — dwell value, drift
+                // counters AND the last receipt — so the next allInside
+                // window OPENS fresh (the r1 bug: receipt-0 was added,
+                // instantly satisfying the dwell after an out-of-band
+                // sample).
+                ResetContiguousState();
                 LastRefusal = "targets-not-simultaneously-valid";
             }
 
@@ -429,6 +455,29 @@ namespace Neuralife.VirtualHand.Rehabilitation
         }
 
         double _lastDwellReceipt;
+
+        /// <summary>r2 (review 2026-12-08-1450): clears the ENTIRE
+        /// contiguous dwell state — the accumulated dwell value, the
+        /// drift counters, the last receipt AND every target's onset
+        /// receipt/Reached flag. Called on any target leaving the
+        /// tolerance, an authorization loss, a stale/gapped sample or a
+        /// source change: the next allInside window OPENS fresh (no
+        /// receipt-0 jump, no carried-over dwell).</summary>
+        void ResetContiguousState()
+        {
+            _driftSquareSum = 0f;
+            _driftSamples = 0;
+            _lastDwellReceipt = 0;
+            if (Report != null)
+            {
+                Report.ValidDwellSeconds = 0f;
+                foreach (var t in Report.Targets)
+                {
+                    t.FirstInsideReceipt = -1;
+                    t.Reached = false;
+                }
+            }
+        }
 
         /// <summary>(Spec: Evaluate.) Read-only score; the caller
         /// inspects the per-target breakdown on the report. A stuck

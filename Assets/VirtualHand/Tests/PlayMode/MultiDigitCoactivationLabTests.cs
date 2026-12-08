@@ -135,12 +135,18 @@ namespace Neuralife.VirtualHand.Tests
         bool Admit()
         {
             // strictly ADVANCING epoch (the lab's epoch gate refuses
-            // stale/replayed lanes); the revision advances with it
+            // stale/replayed lanes); the revision advances with it.
+            // r2: the frame CARRIES the lab's current controls — a
+            // zero-controls frame would be routed onto the claimed rig
+            // and overwrite HandJointLab's commands every tick.
             _revision++;
+            var controls = new float[20];
+            for (int c = 0; c < 20; c++)
+                controls[c] = _lab.GetControl(HandSide.Right, c);
             var frame = new AuthorizedHandInputFrame(
                 SeatedHandSide.Right, AuthorizedHandInputSource.Manual,
                 "coact-test.manual", _revision, _revision,
-                Time.realtimeSinceStartupAsDouble, new float[20]);
+                Time.realtimeSinceStartupAsDouble, controls);
             return _host.TrySubmitAuthorizedInput(_grant, in frame,
                 out var d) && d.Accepted;
         }
@@ -208,10 +214,14 @@ namespace Neuralife.VirtualHand.Tests
         {
             // index reaches; middle NEVER moves — the stuck target must
             // block achievement (a mean response cannot mask it)
+            var tgtA = MeasureTargetDeg(3);  // index
+            var tgtB = MeasureTargetDeg(6);  // middle
+            // the neutral capture in Configure must see the SETTLED
+            // neutral, not a finger still returning from the measurement
+            yield return new WaitForSecondsRealtime(1.5f);
             Assert.IsTrue(_co.ConfigureCoactivation(HandSide.Right,
                 new[] { "index", "middle" },
-                new[] { new float[] { 40f, 40f, 40f },
-                        new float[] { 40f, 40f, 40f } },
+                new[] { tgtA, tgtB },
                 8f, 0.02f, 5f));
             Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 3, 0.5f));
             Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 4, 0.5f));
@@ -359,6 +369,144 @@ namespace Neuralife.VirtualHand.Tests
             Assert.IsFalse(_co.ObserveActual(1.0));
             StringAssert.Contains("coactivation-not-configured",
                 _co.LastRefusal);
+        }
+
+        [UnityTest]
+        public IEnumerator DropoutThenReentry_NoInstantCompletion()
+        {
+            // r2 (review 2026-12-08-1450): the r1 bug — an out-of-band
+            // sample cleared _lastDwellReceipt but kept the drift
+            // counters, so the next in-band sample added receipt-0 and
+            // the dwell was satisfied INSTANTLY. Now the whole
+            // contiguous state resets: the re-entry window OPENS fresh
+            // and no completion can happen on the re-entry sample.
+            var tgtA = MeasureTargetDeg(3);  // index
+            var tgtB = MeasureTargetDeg(6);  // middle
+            yield return new WaitForSecondsRealtime(1.5f);
+            Assert.IsTrue(_co.ConfigureCoactivation(HandSide.Right,
+                new[] { "index", "middle" },
+                new[] { tgtA, tgtB },
+                8f, 0.5f, 5f));
+            // BOTH targets reach (partial bend cycles 0.3 keep the
+            // fingers near the band without a full fist)
+            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 3, 0.5f));
+            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 4, 0.5f));
+            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 5, 0.5f));
+            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 6, 0.5f));
+            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 7, 0.5f));
+            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 8, 0.5f));
+            double t = 100.0;
+            Assert.IsTrue(Observe(t));
+            yield return new WaitForSecondsRealtime(0.15f);
+            Assert.IsTrue(Observe(t += 0.01));
+            var midReport = _co.EvaluateCoactivation();
+            Assert.Greater(midReport.ValidDwellSeconds, 0f,
+                "the contiguous dwell accrued before the dropout");
+
+            // DROPOUT: release BOTH targets far out of the band
+            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 3, 0f));
+            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 4, 0f));
+            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 5, 0f));
+            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 6, 0f));
+            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 7, 0f));
+            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 8, 0f));
+            yield return new WaitForSecondsRealtime(0.1f);
+            Assert.IsTrue(Observe(t += 0.01),
+                "the dropout sample is a valid observation");
+            Assert.AreEqual(0f, _co.EvaluateCoactivation().ValidDwellSeconds,
+                1e-6, "the dropout cleared the entire contiguous dwell");
+
+            // RE-ENTRY: both targets back in band — the window OPENS
+            // fresh (no receipt-0 jump, no instant completion)
+            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 3, 0.5f));
+            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 4, 0.5f));
+            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 5, 0.5f));
+            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 6, 0.5f));
+            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 7, 0.5f));
+            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 8, 0.5f));
+            yield return new WaitForSecondsRealtime(0.05f);
+            Assert.IsTrue(Observe(t += 0.01),
+                "the re-entry sample observes");
+            var report = _co.EvaluateCoactivation();
+            Assert.IsFalse(report.Achieved,
+                "the re-entry sample cannot instantly complete the hold");
+            Assert.LessOrEqual(report.ValidDwellSeconds, 0.06f,
+                "only the fresh contiguous window's dwell is credited");
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator StuckThenRecovery_CanComplete()
+        {
+            // r2: the Stuck verdict re-arms when the digit later actually
+            // moves. Structure mirrors the passing TwoTargets test:
+            // measured targets, index leads alone (middle stuck), then
+            // middle joins and the pair completes on fresh samples.
+            Assert.IsTrue(_co.ConfigureCoactivation(HandSide.Right,
+                new[] { "index", "middle" },
+                new[] { MeasureTargetDeg(3), MeasureTargetDeg(6) },
+                8f, 0.02f, 5f));
+            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 3, 0.5f));
+            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 4, 0.5f));
+            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 5, 0.5f));
+
+            // PHASE 1: index moves, middle stuck
+            double t = 600.0;
+            for (int i = 0; i < 3; i++)
+            {
+                Assert.IsTrue(Observe(t));
+                t += 0.01;
+                yield return null;
+            }
+            Assert.IsTrue(_co.EvaluateCoactivation().Targets[1].Stuck,
+                "the immobile middle is flagged stuck");
+
+            // r2 diag: prove the middle bones read non-neutral AFTER the
+            // command (sanity for the re-arm path)
+            var midReading = _lab.ReadDrivenJoint(HandSide.Right, 6);
+            Debug.Log("[r2-diag] midDelta=" +
+                midReading.DeltaDeg.ToString("0.00") +
+                " valid=" + midReading.Valid);
+
+            // PHASE 2: middle joins (recovery) — index stays at pose
+            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 6, 0.5f));
+            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 7, 0.5f));
+            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 8, 0.5f));
+            var immediate = _lab.ReadDrivenJoint(HandSide.Right, 6);
+            Debug.Log("[r2-diag] immediate-after-set midDelta=" +
+                immediate.DeltaDeg.ToString("0.00") +
+                " getFlex=" + _lab.GetFlexionControl(HandSide.Right, 6)
+                .ToString("0.00"));
+
+            // PHASE 3: both in band — the contiguous window opens fresh
+            // and real receipt-clock waits accrue the dwell
+            bool achieved = false;
+            // the composer lerps ~0.08/tick (~75 ticks to converge) —
+            // give the middle digit real frames to reach its target
+            for (int i = 0; i < 150 && !achieved; i++)
+            {
+                Assert.IsTrue(Observe(t),
+                    "observe refuses (r: " + _co.LastRefusal + ")");
+                if (i < 5)
+                    Debug.Log("[r2-diag] loop i=" + i +
+                        " midDelta=" + _lab.ReadDrivenJoint(
+                            HandSide.Right, 6).DeltaDeg.ToString("0.00") +
+                        " getFlex=" + _lab.GetFlexionControl(
+                            HandSide.Right, 6).ToString("0.00") +
+                        " refusal=" + _co.LastRefusal);
+                t += 0.01;
+                achieved = _co.EvaluateCoactivation().Achieved;
+                yield return null;
+            }
+            var report = _co.EvaluateCoactivation();
+            Assert.IsFalse(report.Targets[1].Stuck,
+                "the stuck flag re-armed when the digit moved");
+            Debug.Log("[r2-diag] post-recovery midDelta=" +
+                _lab.ReadDrivenJoint(HandSide.Right, 6).DeltaDeg
+                .ToString("0.00"));
+            Assert.IsTrue(achieved,
+                "the recovered pair completes on its own fresh samples");
+            yield return null;
         }
 
         [UnityTest]

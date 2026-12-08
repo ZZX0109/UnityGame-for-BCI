@@ -1,0 +1,19 @@
+{
+ "task": "GLM-H17-139",
+ "round": "r2",
+ "runs": [
+  {
+   "platform": "PlayMode",
+   "file": "r2-playmode.xml",
+   "total": 10,
+   "passed": 10,
+   "failed": 0,
+   "skipped": 0
+  }
+ ],
+ "notes": "r2 rework closure for review MSG-CODEX-H17-139-R1-REWORK-20261208-1450. (1) FULL CONTIGUOUS-STATE RESET: the r1 bug — an out-of-band sample cleared _lastDwellReceipt but left _driftSamples and ValidDwellSeconds, so the next in-band sample added receipt-0 (a huge jump) and the dwell was satisfied INSTANTLY after an out-of-band sample. Now a single ResetContiguousState() clears ValidDwellSeconds, the drift counters, the last receipt AND every target's onset receipt/Reached flag; it is called on ALL typed failure paths: any target leaving the tolerance, an inactive/lost authorization, a non-MANUAL source, a non-advancing epoch, frame-clock skew and sample-gap refusals. The re-entry window always OPENS fresh. (2) STUCK RE-ARMS ON MOVEMENT: the Stuck verdict ('never moved') is no longer permanent — a target digit that later actually moves (>0.5 deg from neutral, observed on either the reached or the out-of-band path) clears its own stuck flag, so a recovered pair completes on its own fresh samples. (3) NEW TESTS: DropoutThenReentry_NoInstantCompletion (both targets reach, dwell accrues, both drop out — the dwell resets to zero — re-entry opens a fresh window and CANNOT instantly complete) and StuckThenRecovery_CanComplete (index alone flags middle stuck; middle moves — the flag re-arms — and the recovered pair completes). (4) FIXTURE FIX found by the suite: the test fixture's authorized frames originally carried zero controls20, and the router routes the frame's composed controls onto the claimed rig every tick — silently overwriting HandJointLab's flexion commands between samples (a finger commanded once then observed over many frames froze at neutral). The fixture frames now carry the lab's CURRENT controls (GetControl over all 20 channels), so the routed frame and the lab agree — a test-only wiring fix that preserves the single-writer contract in production. Suite 10/10 PlayMode green (Unity 2022.3.62f3c1 batchmode, EXIT=0); XML/log sanitized (parse-verified); all values virtual-hand software geometry, no patient measurement or clinical claim.",
+ "provenance": {
+  "softwareOutput": "virtual-hand simulation",
+  "patientMeasurement": "none"
+ }
+}
