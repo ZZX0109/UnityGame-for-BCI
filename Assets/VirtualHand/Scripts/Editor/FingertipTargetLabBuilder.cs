@@ -6,6 +6,7 @@
 #if UNITY_EDITOR
 using System;
 using System.Collections.Generic;
+using System.IO;
 using UnityEngine;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -71,6 +72,8 @@ namespace Neuralife.VirtualHand.EditorTools
                 new Vector3(-0.25f, 1.0f, 0.35f));
             var leftRig = InstantiateHand(leftPrefab, "Hand_L", root.transform,
                 new Vector3(0.25f, 1.0f, 0.35f));
+            AddBareForearm(rightRig, "R");
+            AddBareForearm(leftRig, "L");
 
             // right lab
             var rightProfile = LoadProfile("Assets/VirtualHand/Resources/Rig/ElenaFF/ElenaNativeRig_R.asset");
@@ -80,9 +83,12 @@ namespace Neuralife.VirtualHand.EditorTools
                 maxSpreadDeg: rightDriver != null
                     ? Mathf.Abs(rightDriver.maxSpreadDeg) : 10f,
                 thumbOppositionStrength: rightDriver != null
-                    ? rightDriver.nativeOppositionStrength : 1f);
+                    ? rightDriver.nativeOppositionStrength : 1f,
+                useLiveIndexEndpointReadback: rightDriver != null,
+                calibrateLiveFingertipEndpoints: rightDriver != null);
             var rightLab = new FingertipTargetLab(rightProvider, "R",
-                rightRig.transform);
+                rightRig.transform,
+                () => rightDriver != null ? rightDriver.LastControls : null);
 
             // left lab from the REAL left prefab transforms when the left
             // profile asset exists; otherwise a right-geometry provider
@@ -96,15 +102,20 @@ namespace Neuralife.VirtualHand.EditorTools
                     maxSpreadDeg: leftDriver != null
                         ? Mathf.Abs(leftDriver.maxSpreadDeg) : 10f,
                     thumbOppositionStrength: leftDriver != null
-                        ? leftDriver.nativeOppositionStrength : 1f)
+                        ? leftDriver.nativeOppositionStrength : 1f,
+                    useLiveIndexEndpointReadback: leftDriver != null,
+                    calibrateLiveFingertipEndpoints: leftDriver != null)
                 : FingertipIkPoseProvider.BuildFromProfile(
                     rightProfile, leftRig.transform, "L", null,
                     maxSpreadDeg: leftDriver != null
                         ? Mathf.Abs(leftDriver.maxSpreadDeg) : 10f,
                     thumbOppositionStrength: leftDriver != null
-                        ? leftDriver.nativeOppositionStrength : 1f);
+                        ? leftDriver.nativeOppositionStrength : 1f,
+                    useLiveIndexEndpointReadback: leftDriver != null,
+                    calibrateLiveFingertipEndpoints: leftDriver != null);
             var leftLab = new FingertipTargetLab(leftProvider, "L",
-                leftRig.transform);
+                leftRig.transform,
+                () => leftDriver != null ? leftDriver.LastControls : null);
 
             bridge.Bind(leftLab, rightLab);
 
@@ -170,6 +181,45 @@ namespace Neuralife.VirtualHand.EditorTools
             instance.transform.SetParent(parent, false);
             instance.transform.localPosition = localPosition;
             return instance;
+        }
+
+        static void AddBareForearm(GameObject handRoot, string side)
+        {
+            Mesh generated = FirstPersonBareForearmVisual.CreateMesh(
+                handRoot.transform, out Material skinMaterial);
+            if (!generated || !skinMaterial)
+            {
+                if (generated) UnityEngine.Object.DestroyImmediate(generated);
+                throw new InvalidOperationException(
+                    "Could not build a bare Elena forearm for " + side + ".");
+            }
+
+            const string generatedDirectory =
+                "Assets/VirtualHand/Models/ElenaFF/Generated";
+            string meshPath = generatedDirectory +
+                "/FingertipLabBareForearm_" + side + ".asset";
+            Directory.CreateDirectory(generatedDirectory);
+            Mesh existing = AssetDatabase.LoadAssetAtPath<Mesh>(meshPath);
+            Mesh persistentMesh;
+            if (existing == null)
+            {
+                AssetDatabase.CreateAsset(generated, meshPath);
+                EditorUtility.SetDirty(generated);
+                persistentMesh = generated;
+            }
+            else
+            {
+                EditorUtility.CopySerialized(generated, existing);
+                existing.name = generated.name;
+                EditorUtility.SetDirty(existing);
+                UnityEngine.Object.DestroyImmediate(generated);
+                persistentMesh = existing;
+            }
+
+            if (!FirstPersonBareForearmVisual.CreateVisualObject(
+                    handRoot.transform, persistentMesh, skinMaterial))
+                throw new InvalidOperationException(
+                    "Could not attach a bare Elena forearm for " + side + ".");
         }
 
         static ElenaNativeRigProfile LoadProfile(string path)

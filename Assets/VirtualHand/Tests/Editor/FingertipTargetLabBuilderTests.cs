@@ -27,6 +27,22 @@ namespace Neuralife.VirtualHand.Tests
                 Assert.That(bridge.Left, Is.Not.Null, "the left lab is bound");
                 Assert.That(bridge.Right, Is.Not.Null, "the right lab is bound");
 
+                foreach (string side in new[] { "L", "R" })
+                {
+                    Transform forearm = root.transform.Find(
+                        "Hand_" + side + "/" +
+                        FirstPersonBareForearmVisual.VisualObjectName);
+                    Assert.That(forearm, Is.Not.Null,
+                        side + " Elena hand has a bare forearm visual");
+                    Assert.That(forearm.GetComponent<MeshFilter>()?.sharedMesh,
+                        Is.Not.Null, side + " bare forearm has persistent geometry");
+                    var renderer = forearm.GetComponent<MeshRenderer>();
+                    Assert.That(renderer, Is.Not.Null,
+                        side + " bare forearm has a renderer");
+                    Assert.That(renderer.sharedMaterial, Is.Not.Null,
+                        side + " bare forearm uses the Elena skin material");
+                }
+
                 // The production Router and Host form one authorized route.
                 var router = root.GetComponent<HandInputRouter>();
                 Assert.That(router, Is.Not.Null,

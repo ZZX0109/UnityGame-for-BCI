@@ -271,6 +271,97 @@ namespace Neuralife.VirtualHand.Tests
         }
 
         [Test]
+        public void Provider_CalibratesLiveTipBaselinesAndSkipsAlreadyReachedSolve()
+        {
+            var rig = StraightRig();
+            try
+            {
+                var provider = FingertipIkPoseProvider.BuildFromProfile(
+                    StraightProfile(), rig.transform, "R", null,
+                    calibrateLiveFingertipEndpoints: true);
+                Transform indexTip = rig.transform.Find("index_03.R_end");
+                Transform middleTip = rig.transform.Find("middle_03.R_end");
+                Vector3 indexOriginalLocalPosition = indexTip.localPosition;
+                Vector3 middleOriginalLocalPosition = middleTip.localPosition;
+                indexTip.localPosition += new Vector3(0.02f, 0.01f, 0f);
+                middleTip.localPosition += new Vector3(-0.01f, 0.015f, 0f);
+
+                var currentControls = new float[20];
+                for (int c = 3; c < currentControls.Length; c += 4)
+                    currentControls[c] = 0.5f;
+                Vector3 indexTarget = rig.transform.InverseTransformPoint(indexTip.position);
+                Vector3 middleTarget = rig.transform.InverseTransformPoint(middleTip.position);
+                var result = provider.SolveTargets(new[]
+                {
+                    new FingertipIkTarget { Digit = 1, Position = indexTarget },
+                    new FingertipIkTarget { Digit = 2, Position = middleTarget },
+                }, currentControls);
+
+                Assert.That(result.UsedLiveFingertipEndpointCalibration, Is.True);
+                Assert.That(result.LiveFingertipEndpointReadbackCount, Is.EqualTo(5));
+                Assert.That(result.AllReached, Is.True,
+                    "the current actual tip positions should match their calibrated FK baseline");
+                Assert.That(result.IterationsUsed, Is.Zero,
+                    "an already-reached target must skip the DLS restart and iteration loop");
+                Assert.That(Vector3.Distance(result.Tips[0].AchievedPosition, indexTarget),
+                    Is.LessThan(1e-6f));
+                Assert.That(Vector3.Distance(result.Tips[1].AchievedPosition, middleTarget),
+                    Is.LessThan(1e-6f));
+
+                indexTip.localPosition = indexOriginalLocalPosition;
+                middleTip.localPosition = middleOriginalLocalPosition;
+                var restored = provider.SolveTargets(new[]
+                {
+                    new FingertipIkTarget
+                    { Digit = 1, Position = provider.TipBindPosition(1) },
+                    new FingertipIkTarget
+                    { Digit = 2, Position = provider.TipBindPosition(2) },
+                }, currentControls);
+                Assert.That(restored.AllReached, Is.True,
+                    "a later solve must discard the previous frame's endpoint offsets");
+                Assert.That(restored.IterationsUsed, Is.Zero);
+            }
+            finally { UnityEngine.Object.DestroyImmediate(rig); }
+        }
+
+        [Test]
+        public void Provider_CalibratesThumbAfterLiveIndexOppositionRebuild()
+        {
+            var rig = ThumbOppositionRig();
+            try
+            {
+                var provider = FingertipIkPoseProvider.BuildFromProfile(
+                    StraightProfile(), rig.transform, "R", null,
+                    maxSpreadDeg: 10f, thumbOppositionStrength: 1f,
+                    useLiveIndexEndpointReadback: true,
+                    calibrateLiveFingertipEndpoints: true);
+                rig.transform.Find("index_01.R").localRotation =
+                    Quaternion.AngleAxis(8f, Vector3.down);
+                rig.transform.Find("thumb_base.R_03").localRotation =
+                    Quaternion.AngleAxis(12f, Vector3.up);
+                Transform thumbTip = rig.transform.Find("thumb_03.R_end");
+                var currentControls = new float[20];
+                for (int c = 3; c < currentControls.Length; c += 4)
+                    currentControls[c] = 0.5f;
+                currentControls[3] = 0.75f;
+                Vector3 target = rig.transform.InverseTransformPoint(thumbTip.position);
+
+                var result = provider.SolveTargets(new[]
+                {
+                    new FingertipIkTarget { Digit = 0, Position = target },
+                }, currentControls);
+
+                Assert.That(result.UsedLiveIndexEndpointReadback, Is.True);
+                Assert.That(result.UsedLiveFingertipEndpointCalibration, Is.True);
+                Assert.That(result.LiveFingertipEndpointReadbackCount, Is.EqualTo(5));
+                Assert.That(result.Tips[0].Reached, Is.True);
+                Assert.That(result.Tips[0].ResidualM, Is.LessThan(1e-6f));
+                Assert.That(result.IterationsUsed, Is.Zero);
+            }
+            finally { UnityEngine.Object.DestroyImmediate(rig); }
+        }
+
+        [Test]
         public void Provider_SolvesSimultaneousThumbAndIndexTargetsWithSpreadCoupling()
         {
             var rig = ThumbOppositionRig();

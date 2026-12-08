@@ -45,6 +45,14 @@ namespace Neuralife.VirtualHand
             _right = right;
         }
 
+        void OnDestroy()
+        {
+            FirstPersonBareForearmVisual.DestroyRuntimeVisual(
+                FindChildByName(transform, LeftHandRootName));
+            FirstPersonBareForearmVisual.DestroyRuntimeVisual(
+                FindChildByName(transform, RightHandRootName));
+        }
+
         internal FingertipTargetLab GetLab(string side)
         {
             if (side == "L") return Left;
@@ -62,6 +70,12 @@ namespace Neuralife.VirtualHand
                 throw new InvalidOperationException(
                     "hand root(s) missing: " + LeftHandRootName + " / " + RightHandRootName);
 
+            // Older serialized lab scenes may not contain the editor-built
+            // forearm mesh yet. Reuse the existing skin-mesh visual helper;
+            // this adds no pose writer and never adds a sleeve/cuff.
+            FirstPersonBareForearmVisual.EnsureRuntimeVisual(leftRoot);
+            FirstPersonBareForearmVisual.EnsureRuntimeVisual(rightRoot);
+
             var rightProfile = LoadProfileFromPath(RightProfilePath)
                 ?? throw new InvalidOperationException(
                     "missing profile asset " + RightProfilePath);
@@ -72,7 +86,8 @@ namespace Neuralife.VirtualHand
                     ? Mathf.Abs(rightDriver.maxSpreadDeg) : 10f,
                 thumbOppositionStrength: rightDriver != null
                     ? rightDriver.nativeOppositionStrength : 1f,
-                useLiveIndexEndpointReadback: rightDriver != null);
+                useLiveIndexEndpointReadback: rightDriver != null,
+                calibrateLiveFingertipEndpoints: rightDriver != null);
             _right = new FingertipTargetLab(rightProvider, "R", rightRoot,
                 () => ReadCurrentControls(rightDriver));
 
@@ -87,13 +102,15 @@ namespace Neuralife.VirtualHand
                         ? Mathf.Abs(leftDriver.maxSpreadDeg) : 10f,
                     thumbOppositionStrength: leftDriver != null
                         ? leftDriver.nativeOppositionStrength : 1f,
-                    useLiveIndexEndpointReadback: leftDriver != null)
+                    useLiveIndexEndpointReadback: leftDriver != null,
+                    calibrateLiveFingertipEndpoints: leftDriver != null)
                 : FingertipIkPoseProvider.BuildFromProfile(rightProfile, leftRoot, "L", null,
                     maxSpreadDeg: leftDriver != null
                         ? Mathf.Abs(leftDriver.maxSpreadDeg) : 10f,
                     thumbOppositionStrength: leftDriver != null
                         ? leftDriver.nativeOppositionStrength : 1f,
-                    useLiveIndexEndpointReadback: leftDriver != null);
+                    useLiveIndexEndpointReadback: leftDriver != null,
+                    calibrateLiveFingertipEndpoints: leftDriver != null);
             _left = new FingertipTargetLab(leftProvider, "L", leftRoot,
                 () => ReadCurrentControls(leftDriver));
         }

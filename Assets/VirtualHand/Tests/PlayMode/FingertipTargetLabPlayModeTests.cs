@@ -398,6 +398,12 @@ namespace Neuralife.VirtualHand.PlayTests
             Assert.That(ikFrame.left.fingertipSolverPredictedAvailable, Is.True);
             Assert.That(ikFrame.left.fingertipSolverPredictedAchievedWorldUnityUnits,
                 Has.Length.EqualTo(3));
+            Assert.That(ikFrame.left.fingertipSolverLiveEndpointCalibrationUsed, Is.True,
+                "the IK proposal should record its actual Elena endpoint baseline calibration");
+            Assert.That(ikFrame.left.fingertipSolverLiveEndpointReadbackCount,
+                Is.GreaterThan(0));
+            Assert.That(ikFrame.left.fingertipSolverUsedLiveIndexEndpointReadback, Is.True,
+                "the live index endpoint should be recorded for thumb-opposition geometry");
             Assert.That(ikFrame.left.fingertipActualReadbackAvailable, Is.True);
             Assert.That(ikFrame.left.fingertipActualReadbackStatus, Is.EqualTo("OK"));
             Assert.That(ikFrame.left.fingertipActualAchievedWorldUnityUnits,

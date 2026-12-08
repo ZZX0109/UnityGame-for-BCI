@@ -2,6 +2,15 @@
 
 所有时间使用 Asia/Shanghai（UTC+08:00）。本文件按检查轮次追加，保留历史，不将作者报告自动记为验收通过。
 
+## 2026-12-08｜IK 指尖实际基线校准与已达标短路
+
+- 开始前复查远端 HEAD：生产 R20 a0fb6473cadd44de2255b57c502783893540dea2；A2 48cbfc1a76da440c8b58ec41e2a9e7c8106bf73c；A4 13af4a8be44230161c5028403339ed10c4c0d437；A6 39d722e28f55e9ae4a1c9340ba16af35fc952a7b。修改基线时 A4 工作树干净。BCI-Game 的 codex/game03-integrated-repair 远端查询仍无匹配分支输出。
+- 现有 FingertipTargetLabBridge 仍使用唯一的 Host/Router/Composer/Driver 骨骼写入链。启用 Provider 每次求解对所有可用 Elena 指尖端点做一次根坐标系基线校准，将真实 Transform 端点与当前 FK 预测的差作为 per-solve 端点偏移；只校准预测端点，不写 Transform。拇指对掌继续使用同一次求解中实际 index 端点校准。
+- 起始姿态下所有实际目标残差已在容差内时，Provider 现在跳过 DLS 多重重启和迭代，直接保留当前控制量。新增 EditMode 回归用例覆盖双指基线偏移、连续求解重采样、index 端点改变对掌轴后拇指再次校准和零迭代短路；现有 PlayMode trace 断言增加端点校准使用标记与采样数。
+- A6 schema-v2 轨迹新增校准来源字段，区分预测端点采用了多少个真实 endpoint readbacks，并保留实际 Elena 指尖位置/残差的原有独立读回。候选姿态变化仍由当前 FK 近似预测，不把基线校准当成精确候选骨骼模拟。
+- 编辑器首次建场路径现与场景重开路径一致：左右 Provider 都读取各自现有 Driver 的 LastControls 并启用实时端点校准，保持 Host/Router/Composer/Driver 唯一写入链。场景构建器会从左右 Elena 实际皮肤网格生成裸露前臂并持久化 mesh；旧实验室场景在运行时重开也会通过同一裸臂 helper 补齐缺失视觉，不实例化袖子；新增 Builder 断言检查两侧前臂网格和皮肤材质。
+- 受 SAFE_STOP 约束，未运行 Unity 编译、EditMode/PlayMode、场景、构建、XML 或 profiler；没有新的实际 Elena 轨迹或帧时数据。静态 `git diff --check` 通过；运动误差与运行开销仍待 SAFE_STOP 解除后验证。
+
 ## 2026-12-08｜离线控制—骨骼响应矩阵审计器
 
 - 开始前重新读取远端 HEAD：生产 R20 为 a0fb6473cadd44de2255b57c502783893540dea2；A2 为 48cbfc1a76da440c8b58ec41e2a9e7c8106bf73c；A4 为 79f06eadd89d6d0c7b0ad2f340bf0bb18baea0e3；A6 为 39d722e28f55e9ae4a1c9340ba16af35fc952a7b。A4 工作树原先干净。BCI-Game 的 codex/game03-integrated-repair 在远端查询无匹配分支输出，本轮没有把记录中的 SHA 当作最新代码。

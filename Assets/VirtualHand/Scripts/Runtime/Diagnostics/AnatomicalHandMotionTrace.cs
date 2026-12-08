@@ -221,6 +221,9 @@ namespace Neuralife.VirtualHand.Diagnostics
             public float[] fingertipTargetsWorldUnityUnits;
             public bool fingertipSolverPredictedAvailable;
             public float[] fingertipSolverPredictedAchievedWorldUnityUnits;
+            public bool fingertipSolverLiveEndpointCalibrationUsed;
+            public int fingertipSolverLiveEndpointReadbackCount;
+            public bool fingertipSolverUsedLiveIndexEndpointReadback;
             public bool fingertipActualReadbackAvailable;
             public string fingertipActualReadbackStatus;
             public float[] fingertipActualAchievedWorldUnityUnits;
@@ -646,6 +649,9 @@ namespace Neuralife.VirtualHand.Diagnostics
                 fingertipTargetsWorldUnityUnits = Array.Empty<float>(),
                 fingertipSolverPredictedAvailable = false,
                 fingertipSolverPredictedAchievedWorldUnityUnits = Array.Empty<float>(),
+                fingertipSolverLiveEndpointCalibrationUsed = false,
+                fingertipSolverLiveEndpointReadbackCount = 0,
+                fingertipSolverUsedLiveIndexEndpointReadback = false,
                 fingertipActualReadbackAvailable = false,
                 fingertipActualReadbackStatus = "NOT_CAPTURED",
                 fingertipActualAchievedWorldUnityUnits = Array.Empty<float>(),
@@ -1163,6 +1169,12 @@ namespace Neuralife.VirtualHand.Diagnostics
             }
 
             sample.ikResultAvailable = true;
+            sample.fingertipSolverLiveEndpointCalibrationUsed =
+                result.UsedLiveFingertipEndpointCalibration;
+            sample.fingertipSolverLiveEndpointReadbackCount =
+                result.LiveFingertipEndpointReadbackCount;
+            sample.fingertipSolverUsedLiveIndexEndpointReadback =
+                result.UsedLiveIndexEndpointReadback;
             var statuses = lab.LastStatuses;
             if (statuses == null || statuses.Count == 0)
             {
@@ -1546,6 +1558,7 @@ namespace Neuralife.VirtualHand.Diagnostics
                     "controlErrorRmsNormalized: RMS(composedControls20 - appliedControls20) on an authorized routed frame; denominator = finite paired channels, maximum 20; Router-to-Driver boundary.",
                     "sourceLaneControls20: 20 controls submitted on the selected authorized source lane when exposed; this is the preferred Replay payload. Legacy or unauthorised-provider frames may omit it.",
                     "fingertipTargetCount/fingertipTargetDigits/fingertipTargetsWorldUnityUnits/fingertipSolverPredictedAchievedWorldUnityUnits: active target rows for digits 0=thumb, 1=index, 2=middle, 3=ring, 4=little, sorted by digit; flattened XYZ arrays contain three Unity world-coordinate Unity-unit values per row; denominator = target status rows, maximum 5; targets and solver predictions come from FingertipTargetLab.LastStatuses and are sampled in LateUpdate.",
+                    "fingertipSolverLiveEndpointCalibrationUsed/fingertipSolverLiveEndpointReadbackCount: provenance for per-solve baseline offsets read from actual Elena *_03.R_end transforms; the offsets anchor model tip positions but candidate motion remains solver FK prediction. fingertipSolverUsedLiveIndexEndpointReadback records the live index endpoint used by the thumb-opposition model.",
                     "fingertipActualAchievedWorldUnityUnits: actual positions of the bound Elena thumb_03.R_end/index_03.R_end/middle_03.R_end/ring_03.R_end/pinky_03.R_end Transform origins in Unity world coordinates and Unity units; index-aligned with fingertipTargetDigits; source = the existing AHRL bone bindings; measurement layer = actual rig Transform readback in LateUpdate. fingertipActualReadbackAvailable/status reports whether all target rows have finite matching end-marker bones.",
                     "fingertipResidualSolverFrameM/fingertipReached/fingertipRefusals: values align by index with the sorted fingertipTargetDigits rows; solver residual is one Euclidean target distance per active digit, in metres per the IK provider's solver bind-frame contract; denominator = finite residual rows per hand and frame, maximum 5; source = accepted FingertipTargetLab.LastStatuses.",
                     "fingertipActualResidualWorldUnityUnits and ikActualResidualRmsWorldUnityUnits/ikActualResidualMaxWorldUnityUnits: Euclidean distance from each target world position to its actual Elena tip-bone Transform position; unit = Unity units; denominator = ikActualResidualDenominator finite target/tip pairs per hand and frame, maximum 5; measurement layer = actual Elena rig Transform readback in LateUpdate. No actual-reached threshold is inferred.",
