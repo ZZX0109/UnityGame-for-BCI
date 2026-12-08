@@ -23,6 +23,7 @@ namespace Neuralife.VirtualHand.H01
         FailSeamDisturbed = 5,
         FailSelfIntersection = 6,
         FailTopologyMismatch = 7,
+        FailEmptyMask = 8, // r19 (review v69): empty mask measures nothing
     }
 
     /// <summary>One region's world-metre error statistics.</summary>
@@ -62,6 +63,51 @@ namespace Neuralife.VirtualHand.H01
                 Max = max,
             };
         }
+
+        /// <summary>r19 (review v69): the palm-wrist seam GAP error -
+        /// for each (palm, wrist) vertex pair, |candidateGap -
+        /// referenceGap| where gap = distance between the pair members.
+        /// This is the metric the spec requires: a seam displacement
+        /// metric reads zero on a rigidly moved but healthy seam, while
+        /// the gap change exposes a seam that opens, closes or shears.</summary>
+        public static GLMH01103RegionError MeasureGap(string name,
+            IReadOnlyList<int> seamGapPairs, Vector3[] candidateWorld,
+            Vector3[] referenceWorld)
+        {
+            double sumSqr = 0;
+            var values = new List<double>();
+            double max = 0;
+            for (int p = 0; p + 1 < seamGapPairs.Count; p += 2)
+            {
+                int a = seamGapPairs[p];
+                int b = seamGapPairs[p + 1];
+                if (a < 0 || b < 0 ||
+                    a >= candidateWorld.Length || b >= candidateWorld.Length ||
+                    a >= referenceWorld.Length || b >= referenceWorld.Length)
+                    continue;
+                double candidateGap =
+                    (candidateWorld[a] - candidateWorld[b]).magnitude;
+                double referenceGap =
+                    (referenceWorld[a] - referenceWorld[b]).magnitude;
+                double d = Math.Abs(candidateGap - referenceGap);
+                sumSqr += d * d;
+                values.Add(d);
+                if (d > max) max = d;
+            }
+            values.Sort();
+            double p95 = values.Count > 0
+                ? values[Math.Min(values.Count - 1,
+                      (int)Math.Ceiling(values.Count * 0.95) - 1)]
+                : 0;
+            return new GLMH01103RegionError
+            {
+                Name = name,
+                Count = values.Count,
+                Rms = values.Count > 0 ? Math.Sqrt(sumSqr / values.Count) : 0,
+                P95 = p95,
+                Max = max,
+            };
+        }
     }
 
     /// <summary>The full evaluation of one candidate cloud against the
@@ -73,6 +119,11 @@ namespace Neuralife.VirtualHand.H01
         public GLMH01103RegionError Affected;
         public GLMH01103RegionError NonTarget;
         public GLMH01103RegionError Seam;
+        // r19 (review v69): the palm-wrist GAP in metres - the distance
+        // between paired vertices on opposite sides of the seam, compared
+        // candidate vs the frozen reference. A seam that merely RIGIDLY
+        // moved shows zero displacement but a changed gap.
+        public GLMH01103RegionError SeamGap;
         public double EdgeStrainMax;
         public double EdgeStrainMean;
         public double AreaStrainMax;
@@ -96,6 +147,13 @@ namespace Neuralife.VirtualHand.H01
         public int[] SeamIndices;          // palm-wrist seam band
         public int[] Triangles;            // shared topology
         public string Sha256;
+        // r19 (review v69): the palm-wrist seam is a GAP metric - paired
+        // seam-band vertices on opposite sides of the palm-wrist seam, so
+        // the evaluator measures the actual gap distance in metres
+        // instead of a vertex displacement a healthy seam never shows.
+        // Flat 2*N array: [2i] = palm-side vertex, [2i+1] = wrist-side
+        // vertex of pair i.
+        public int[] SeamGapPairs;
     }
 
     /// <summary>
@@ -129,6 +187,12 @@ namespace Neuralife.VirtualHand.H01
 
         /// <summary>Self-intersections allowed on the affected region.</summary>
         public const int MaxSelfIntersections = 0;
+
+        /// <summary>r19 (review v69): the candidate palm-wrist gap may
+        /// change by at most this much versus the frozen reference gap
+        /// (metres). A rigid seam keeps every gap; a seam that opens,
+        /// closes or shears under correction exceeds it.</summary>
+        public const double SeamGapDeltaCapMetres = 1e-4;
     }
 
     public static class GLMH01103GeometryOracle
@@ -172,6 +236,43 @@ namespace Neuralife.VirtualHand.H01
                 "non-target", fixture.NonTargetIndices, candidateWorld, referenceWorld);
             result.Seam = GLMH01103RegionError.Measure(
                 "seam", fixture.SeamIndices, candidateWorld, referenceWorld);
+
+            // r19 (review v69): an empty mask measures NOTHING - the
+            // zero-valued RegionError it would produce silently passes
+            // every Max/Rms gate, so an oracle fed empty masks would
+            // accept any candidate. Fail the evaluation with a typed
+            // verdict instead of scoring nothing.
+            if (result.Affected.Count == 0)
+            {
+                result.Verdict = GLMH01103OracleVerdict.FailEmptyMask;
+                result.Failures = new[] { "affected mask is EMPTY - the " +
+                    "fixture carries no affected vertices, so the " +
+                    "affected-region gate would be a no-op" };
+                return result;
+            }
+            if (result.NonTarget.Count == 0)
+            {
+                result.Verdict = GLMH01103OracleVerdict.FailEmptyMask;
+                result.Failures = new[] { "non-target mask is EMPTY - the " +
+                    "non-target displacement gate would be a no-op" };
+                return result;
+            }
+            if (fixture.SeamGapPairs == null || fixture.SeamGapPairs.Length < 2)
+            {
+                result.Verdict = GLMH01103OracleVerdict.FailEmptyMask;
+                result.Failures = new[] { "seam gap pairs are EMPTY - the " +
+                    "palm-wrist seam gap gate would be a no-op" };
+                return result;
+            }
+
+            // r19 (review v69): the seam gate is the palm-wrist GAP delta
+            // (paired vertices across the seam), not the corresponding-
+            // vertex displacement the old code measured - a rigidly
+            // shifted healthy seam shows zero gap change but nonzero
+            // displacement, and a disturbed seam can hide from a
+            // displacement gate while the gap metric exposes it.
+            result.SeamGap = GLMH01103RegionError.MeasureGap(
+                "seam-gap", fixture.SeamGapPairs, candidateWorld, referenceWorld);
 
             result.ShrinkRatio = MeanRadiusRatio(candidateWorld, referenceWorld);
             if (result.ShrinkRatio < GLMH01103OracleThresholds.ShrinkDetectionRatio)
@@ -224,6 +325,16 @@ namespace Neuralife.VirtualHand.H01
                 failures.Add(string.Format(CultureInfo.InvariantCulture,
                     "seam max displacement {0:0.##########} m exceeds cap {1:0.##} m",
                     result.Seam.Max, GLMH01103OracleThresholds.NonTargetCapMetres));
+            if (result.SeamGap == null || result.SeamGap.Count == 0)
+                failures.Add("seam gap metric is empty - the palm-wrist " +
+                    "gap gate cannot be evaluated");
+            else if (result.SeamGap.Max >
+                     GLMH01103OracleThresholds.SeamGapDeltaCapMetres)
+                failures.Add(string.Format(
+                    CultureInfo.InvariantCulture,
+                    "seam gap change {0:0.##########} m exceeds cap {1:0.##} m",
+                    result.SeamGap.Max,
+                    GLMH01103OracleThresholds.SeamGapDeltaCapMetres));
 
             result.Failures = failures.ToArray();
             if (failures.Count == 0)

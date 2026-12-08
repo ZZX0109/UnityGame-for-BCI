@@ -212,6 +212,19 @@ namespace Neuralife.VirtualHand.H01.EditorTools
             var affectedIdx = IndicesWithAnyWeight(smr, IndexSlots(skeleton));
             var nonTargetIdx = IndicesWithNoWeight(smr, IndexSlots(skeleton));
             var seamIdx = SeamIndices(smr, skeleton);
+            // r19 (review v69): the seam gate needs PAIRED vertices across
+            // the palm-wrist seam, plus the positive-mask proof: both
+            // sides' imported wrist/palm masks must be nonempty or the
+            // per-side run is invalid (an empty mask silently passes).
+            var gapPairs = SeamGapPairs(smr, skeleton);
+            if (affectedIdx.Length == 0 || nonTargetIdx.Length == 0 ||
+                    seamIdx.Length == 0 || gapPairs.Length < 2)
+                throw new InvalidOperationException(
+                    "GLM-H01-103 fixture masks must be nonempty on side " +
+                    side + " pose " + posture + ": affected=" +
+                    affectedIdx.Length + " nonTarget=" +
+                    nonTargetIdx.Length + " seam=" + seamIdx.Length +
+                    " seamGapPairs=" + (gapPairs.Length / 2));
             // r16 (hour11): the frozen fixture hash covers ONLY the
             // pose-independent rig identity (rest-pose bake, topology,
             // masks, weights, bindposes, bone names). The per-pose bake
@@ -232,6 +245,7 @@ namespace Neuralife.VirtualHand.H01.EditorTools
                 AffectedIndices = affectedIdx,
                 NonTargetIndices = nonTargetIdx,
                 SeamIndices = seamIdx,
+                SeamGapPairs = gapPairs,
                 Triangles = smr.sharedMesh.triangles,
                 Sha256 = fixtureSha,
             };
@@ -387,13 +401,19 @@ namespace Neuralife.VirtualHand.H01.EditorTools
         {
             var seam = new System.Collections.Generic.List<int>();
             var bw = smr.sharedMesh.boneWeights;
-            int palmSlot = -1;
+            // r19 (review v69): the REAL imported rig binds palm skin to
+            // hand.R_02 (the palm/wrist root) while the palm-plate bone
+            // hand.R.001* is a control bone with ZERO skinned vertices -
+            // a single-slot palm match selects an empty band. The palm
+            // side is the whole hand.R* family; the finger side is the
+            // five digit chains.
+            var palmSlots = new HashSet<int>();
             var fingerSlots = new HashSet<int>();
             for (int i = 0; i < skeleton.Length; i++)
             {
                 if (skeleton[i] == null) continue;
-                if (skeleton[i].name.StartsWith("hand.R.001", StringComparison.Ordinal))
-                    palmSlot = i;
+                if (skeleton[i].name.StartsWith("hand.R", StringComparison.Ordinal))
+                    palmSlots.Add(i);
                 if (skeleton[i].name.StartsWith("index_", StringComparison.Ordinal) ||
                     skeleton[i].name.StartsWith("thumb_", StringComparison.Ordinal) ||
                     skeleton[i].name.StartsWith("middle_", StringComparison.Ordinal) ||
@@ -401,14 +421,15 @@ namespace Neuralife.VirtualHand.H01.EditorTools
                     skeleton[i].name.StartsWith("pinky_", StringComparison.Ordinal))
                     fingerSlots.Add(i);
             }
-            if (palmSlot < 0 || fingerSlots.Count == 0) return seam.ToArray();
+            if (palmSlots.Count == 0 || fingerSlots.Count == 0)
+                return seam.ToArray();
             for (int v = 0; v < bw.Length; v++)
             {
                 var x = bw[v];
-                bool hasPalm = (x.weight0 > 0f && x.boneIndex0 == palmSlot) ||
-                    (x.weight1 > 0f && x.boneIndex1 == palmSlot) ||
-                    (x.weight2 > 0f && x.boneIndex2 == palmSlot) ||
-                    (x.weight3 > 0f && x.boneIndex3 == palmSlot);
+                bool hasPalm = (x.weight0 > 0f && palmSlots.Contains(x.boneIndex0)) ||
+                    (x.weight1 > 0f && palmSlots.Contains(x.boneIndex1)) ||
+                    (x.weight2 > 0f && palmSlots.Contains(x.boneIndex2)) ||
+                    (x.weight3 > 0f && palmSlots.Contains(x.boneIndex3));
                 bool hasFinger = fingerSlots.Contains(x.boneIndex0) ||
                     fingerSlots.Contains(x.boneIndex1) ||
                     fingerSlots.Contains(x.boneIndex2) ||
@@ -417,6 +438,118 @@ namespace Neuralife.VirtualHand.H01.EditorTools
             }
             return seam.ToArray();
         }
+
+        /// <summary>r19 (review v69): builds the palm-wrist seam GAP
+        /// pairs for the oracle fixture. Each seam-band vertex is assigned
+        /// to the palm side or the wrist side by its dominant weight
+        /// (palm-bone-weighted vs finger-bone-weighted), then palm/wrist
+        /// vertices are paired nearest-neighbour first. The oracle
+        /// measures |candidateGap - referenceGap| on each pair, so a
+        /// seam that opens, closes or shears is exposed even when every
+        /// vertex displacement reads zero on a rigid shift. Returns the
+        /// flat 2*N (palm, wrist) index array; empty when either side
+        /// has no members (the oracle then fails the evaluation).</summary>
+        public static int[] SeamGapPairs(SkinnedMeshRenderer smr,
+            Transform[] skeleton)
+        {
+            var bw = smr.sharedMesh.boneWeights;
+            // r19: palm side = the whole hand.R* family (the real rig
+            // binds palm skin to hand.R_02; the palm-plate control bone
+            // carries no skinned vertices)
+            var palmSlots = new HashSet<int>();
+            var fingerSlots = new HashSet<int>();
+            for (int i = 0; i < skeleton.Length; i++)
+            {
+                if (skeleton[i] == null) continue;
+                if (skeleton[i].name.StartsWith("hand.R",
+                        StringComparison.Ordinal))
+                    palmSlots.Add(i);
+                if (skeleton[i].name.StartsWith("index_",
+                        StringComparison.Ordinal) ||
+                    skeleton[i].name.StartsWith("thumb_",
+                        StringComparison.Ordinal) ||
+                    skeleton[i].name.StartsWith("middle_",
+                        StringComparison.Ordinal) ||
+                    skeleton[i].name.StartsWith("ring_",
+                        StringComparison.Ordinal) ||
+                    skeleton[i].name.StartsWith("pinky_",
+                        StringComparison.Ordinal))
+                    fingerSlots.Add(i);
+            }
+            if (palmSlots.Count == 0 || fingerSlots.Count == 0)
+                return Array.Empty<int>();
+            var palmSide = new List<int>();
+            var wristSide = new List<int>();
+            for (int v = 0; v < bw.Length; v++)
+            {
+                var x = bw[v];
+                float palmW = WeightOnAny(x, palmSlots);
+                float fingerW = WeightOnAny(x, fingerSlots);
+                if (palmW <= 0f && fingerW <= 0f) continue;
+                // the dominant weight share picks the side of the seam
+                if (palmW >= fingerW) palmSide.Add(v);
+                else wristSide.Add(v);
+            }
+            if (palmSide.Count == 0 || wristSide.Count == 0)
+                return Array.Empty<int>();
+            // nearest-neighbour pairing, greedy: each palm vertex takes
+            // its closest still-unpaired wrist vertex
+            var verts = smr.sharedMesh.vertices;
+            var used = new bool[wristSide.Count];
+            var pairs = new List<int>(2 * Math.Min(palmSide.Count,
+                wristSide.Count));
+            foreach (int p in palmSide)
+            {
+                int best = -1;
+                float bestD = float.MaxValue;
+                for (int w = 0; w < wristSide.Count; w++)
+                {
+                    if (used[w]) continue;
+                    float d = (verts[p] - verts[wristSide[w]]).sqrMagnitude;
+                    if (d < bestD) { bestD = d; best = w; }
+                }
+                if (best >= 0)
+                {
+                    used[best] = true;
+                    pairs.Add(p);
+                    pairs.Add(wristSide[best]);
+                }
+            }
+            return pairs.ToArray();
+        }
+
+        static float WeightOnAny(BoneWeight x, HashSet<int> slots)
+        {
+            float w = 0f;
+            if (slots.Contains(x.boneIndex0)) w += x.weight0;
+            if (slots.Contains(x.boneIndex1)) w += x.weight1;
+            if (slots.Contains(x.boneIndex2)) w += x.weight2;
+            if (slots.Contains(x.boneIndex3)) w += x.weight3;
+            return w;
+        }
+
+        // ---- r19 (review v69): test-facing surfaces ---------------------
+        // The review requires the POSITIVE imported mask proof and the
+        // independent per-pose fixture to be verifiable without running
+        // the whole preview; these wrappers expose the pure selectors.
+
+        /// <summary>Test alias for <see cref="SeamIndices"/>.</summary>
+        public static int[] SeamIndicesForTest(SkinnedMeshRenderer smr,
+            Transform[] skeleton) => SeamIndices(smr, skeleton);
+
+        /// <summary>Test alias for <see cref="SeamGapPairs"/>.</summary>
+        public static int[] SeamGapPairsForTest(SkinnedMeshRenderer smr,
+            Transform[] skeleton) => SeamGapPairs(smr, skeleton);
+
+        /// <summary>Test alias for the affected index-chain selector: the
+        /// vertices carrying ANY index-finger weight.</summary>
+        public static System.Collections.Generic.HashSet<int>
+            IndexSlotsForTest(Transform[] skeleton) => IndexSlots(skeleton);
+
+        /// <summary>Test alias: vertices with any weight on the slots.</summary>
+        public static int[] IndicesWithAnyWeightForTest(
+            SkinnedMeshRenderer smr, System.Collections.Generic.HashSet<int> slots)
+            => IndicesWithAnyWeight(smr, slots);
 
         /// <summary>
         /// hour10: a real CONTENT hash of the oracle fixture - reference

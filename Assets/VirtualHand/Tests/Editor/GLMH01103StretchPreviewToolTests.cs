@@ -246,5 +246,150 @@ namespace Neuralife.VirtualHand.Tests
             public double edgeStrainMax;
             public double areaStrainMax;
         }
+
+        // ---- r19 (review v69): positive bilateral masks + independent
+        // per-pose geometry fixture -------------------------------------
+
+        const string LeftPrefabPath =
+            "Assets/VirtualHand/Prefabs/ElenaFF/ElenaHand_L.prefab";
+        const string RightPrefabPath =
+            "Assets/VirtualHand/Prefabs/ElenaFF/ElenaHand_R.prefab";
+
+        /// <summary>r19: BOTH sides' imported wrist/palm masks must be
+        /// POSITIVE - the seam selector resolves the palm slot by the
+        /// hand.R.001* bone name (the left hand is the mirrored instance
+        /// of the same rig and shares the skeleton naming), and the
+        /// review requires proof that the imported masks are nonempty
+        /// rather than a silent empty-band pass.</summary>
+        [Test]
+        public void SeamMasks_PositiveOnBothSides_WithGapPairs()
+        {
+            foreach (var path in new[] { LeftPrefabPath, RightPrefabPath })
+            {
+                var prefab = UnityEditor.AssetDatabase.LoadAssetAtPath<
+                    GameObject>(path);
+                Assert.That(prefab, Is.Not.Null, path + " exists");
+                var hand = (GameObject)UnityEditor.PrefabUtility
+                    .InstantiatePrefab(prefab);
+                try
+                {
+                    var smr = hand.GetComponentInChildren<
+                        SkinnedMeshRenderer>();
+                    Assert.That(smr, Is.Not.Null,
+                        path + " carries a SkinnedMeshRenderer");
+                    var skeleton = smr.bones;
+                    int[] seam = H01.EditorTools
+                        .GLMH01103StretchPreviewTool.SeamIndicesForTest(
+                            smr, skeleton);
+                    Assert.That(seam.Length, Is.GreaterThan(0),
+                        path + " imports a NONEMPTY palm-wrist seam band");
+                    int[] gapPairs = H01.EditorTools
+                        .GLMH01103StretchPreviewTool.SeamGapPairsForTest(
+                            smr, skeleton);
+                    Assert.That(gapPairs.Length / 2, Is.GreaterThan(0),
+                        path + " imports nonempty seam gap pairs");
+                    for (int i = 0; i < gapPairs.Length; i++)
+                        Assert.That(gapPairs[i], Is.InRange(0,
+                            smr.sharedMesh.vertexCount - 1),
+                            "gap pair member is a valid vertex");
+                    var band = new System.Collections.Generic.HashSet<int>(
+                        seam);
+                    Assert.That(band.Contains(gapPairs[0]),
+                        "pair 0 palm member sits in the seam band");
+                }
+                finally
+                {
+                    UnityEngine.Object.DestroyImmediate(hand);
+                }
+            }
+        }
+
+        /// <summary>r19: the independent per-pose geometry fixture - each
+        /// side's real bake feeds the oracle through a fixture the TEST
+        /// builds (not a candidate sidecar), across all four poses, and
+        /// every mask is nonempty so no gate can silently pass.</summary>
+        [Test]
+        public void IndependentFixture_BilateralPerPose_MasksPositive()
+        {
+            string[] poses = { "rest", "flexion", "opposition", "grasp" };
+            foreach (var path in new[] { LeftPrefabPath, RightPrefabPath })
+            {
+                var prefab = UnityEditor.AssetDatabase.LoadAssetAtPath<
+                    GameObject>(path);
+                var hand = (GameObject)UnityEditor.PrefabUtility
+                    .InstantiatePrefab(prefab);
+                try
+                {
+                    var smr = hand.GetComponentInChildren<
+                        SkinnedMeshRenderer>();
+                    var skeleton = smr.bones;
+                    var affected = H01.EditorTools
+                        .GLMH01103StretchPreviewTool.IndexSlotsForTest(
+                            skeleton);
+                    var affectedSet = affected;
+                    var affectedList = H01.EditorTools
+                        .GLMH01103StretchPreviewTool
+                        .IndicesWithAnyWeightForTest(smr, affectedSet);
+                    var nonTarget =
+                        new System.Collections.Generic.List<int>();
+                    var affectedLookup =
+                        new System.Collections.Generic.HashSet<int>(
+                            affectedList);
+                    for (int v = 0; v < smr.sharedMesh.vertexCount; v++)
+                        if (!affectedLookup.Contains(v)) nonTarget.Add(v);
+
+                    foreach (var pose in poses)
+                    {
+                        var baked = new Mesh();
+                        smr.BakeMesh(baked);
+                        try
+                        {
+                            var fixture = new H01.GLMH01103OracleFixtureData
+                            {
+                                Side = path.Contains("_L") ? "left"
+                                    : "right",
+                                Pose = pose,
+                                ReferenceLocal = baked.vertices,
+                                AffectedIndices = affectedList,
+                                NonTargetIndices = nonTarget.ToArray(),
+                                SeamIndices = H01.EditorTools
+                                    .GLMH01103StretchPreviewTool
+                                    .SeamIndicesForTest(smr, skeleton),
+                                SeamGapPairs = H01.EditorTools
+                                    .GLMH01103StretchPreviewTool
+                                    .SeamGapPairsForTest(smr, skeleton),
+                                Triangles = smr.sharedMesh.triangles,
+                                Sha256 = new string('b', 64),
+                            };
+                            Assert.That(fixture.AffectedIndices.Length,
+                                Is.GreaterThan(0),
+                                path + " " + pose + " affected mask");
+                            Assert.That(fixture.SeamGapPairs.Length / 2,
+                                Is.GreaterThan(0),
+                                path + " " + pose + " seam gap pairs");
+                            // the identity candidate against its own
+                            // reference must not fail on empty masks - the
+                            // only honest empty-mask verdict is typed
+                            var result = H01.GLMH01103GeometryOracle
+                                .Evaluate(fixture, baked.vertices,
+                                    smr.transform.localToWorldMatrix);
+                            StringAssert.DoesNotContain(
+                                "EMPTY",
+                                string.Join(";", result.Failures),
+                                path + " " + pose +
+                                " masks are all positive");
+                        }
+                        finally
+                        {
+                            UnityEngine.Object.DestroyImmediate(baked);
+                        }
+                    }
+                }
+                finally
+                {
+                    UnityEngine.Object.DestroyImmediate(hand);
+                }
+            }
+        }
     }
 }

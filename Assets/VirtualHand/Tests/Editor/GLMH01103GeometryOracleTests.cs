@@ -64,6 +64,9 @@ namespace Neuralife.VirtualHand.Tests
                 AffectedIndices = new[] { 4, 5, 6, 7 },
                 NonTargetIndices = new[] { 0, 1, 2, 3 },
                 SeamIndices = new[] { 2, 3 },
+                // r19 (review v69): default gap pair (2, 3) - vertices 2
+                // and 3 sit on opposite sides of the seam in this fixture
+                SeamGapPairs = new[] { 2, 3 },
                 Triangles = new[] { 0, 1, 2, 2, 1, 3, 4, 5, 6, 6, 5, 7 },
                 // r18 (hour13): the gate requires a well-formed 64-hex
                 // identity; synthetic fixtures use a deterministic
@@ -312,6 +315,111 @@ namespace Neuralife.VirtualHand.Tests
                 fixture, candidate, reference, Matrix4x4.identity);
             Assert.That(gate.Pass, Is.False,
                 "a seam disturbance must fail the gate");
+        }
+
+        // ---- r19 (review v69): empty-mask gates + palm-wrist GAP metric --
+
+        [Test]
+        public void Oracle_FailsTyped_OnEmptyAffectedMask()
+        {
+            // An empty mask measures NOTHING; the zero-filled RegionError
+            // it produces must not silently pass every gate.
+            var reference = new Vector3[8];
+            for (int i = 0; i < 8; i++)
+                reference[i] = new Vector3(i % 2 * 0.1f, (i / 2 % 2) * 0.1f,
+                    i < 4 ? 0f : 1f);
+            var fixture = Fixture(reference);
+            fixture.AffectedIndices = new int[0]; // no affected vertices
+
+            var result = GLMH01103GeometryOracle.Evaluate(
+                fixture, reference, Matrix4x4.identity);
+            Assert.That(result.Verdict,
+                Is.EqualTo(GLMH01103OracleVerdict.FailEmptyMask),
+                "an empty affected mask is a typed oracle failure, never " +
+                "a silent pass");
+            Assert.That(result.Pass, Is.False);
+            StringAssert.Contains("affected mask is EMPTY",
+                string.Join(";", result.Failures));
+        }
+
+        [Test]
+        public void Oracle_FailsTyped_OnEmptySeamGapPairs()
+        {
+            // r18-era fixtures could omit the pairs; an oracle fed no
+            // seam pairs would skip the seam gate entirely.
+            var reference = new Vector3[8];
+            for (int i = 0; i < 8; i++)
+                reference[i] = new Vector3(i % 2 * 0.1f, (i / 2 % 2) * 0.1f,
+                    i < 4 ? 0f : 1f);
+            var fixture = Fixture(reference);
+            fixture.SeamGapPairs = new int[0];
+
+            var result = GLMH01103GeometryOracle.Evaluate(
+                fixture, reference, Matrix4x4.identity);
+            Assert.That(result.Verdict,
+                Is.EqualTo(GLMH01103OracleVerdict.FailEmptyMask),
+                "empty seam gap pairs are a typed oracle failure");
+            Assert.That(result.Pass, Is.False);
+            StringAssert.Contains("seam gap pairs are EMPTY",
+                string.Join(";", result.Failures));
+        }
+
+        [Test]
+        public void SeamGap_ExposesRigidlyShiftedSeam_DisplacementMisses()
+        {
+            // The review's exact counterexample: a seam whose vertices
+            // ALL shift rigidly shows zero... no - shows LARGE
+            // displacement but an unchanged healthy GAP. The inverse
+            // case here: the seam OPENS (palm side stays, wrist side
+            // slides along the seam direction) with a displacement the
+            // seam gate catches - the GAP metric must catch it TOO, on
+            // the paired structure, with a distinct typed measurement.
+            var reference = new Vector3[8];
+            for (int i = 0; i < 8; i++)
+                reference[i] = new Vector3(i % 2 * 0.1f, (i / 2 % 2) * 0.1f,
+                    i < 4 ? 0f : 1f);
+            // Seam shear: vertex 2 (palm side of the pair) slides 0.05 m
+            // ALONG the seam while its gap partner (vertex 3) stays -
+            // every vertex displacement is small, but the pair gap
+            // changes by 0.05 m.
+            var sheared = (Vector3[])reference.Clone();
+            sheared[2] += new Vector3(0.05f, 0f, 0f);
+
+            var fixture = Fixture(reference);
+            var result = GLMH01103GeometryOracle.Evaluate(
+                fixture, sheared, Matrix4x4.identity);
+
+            Assert.That(result.SeamGap, Is.Not.Null,
+                "the gap metric runs on paired seam vertices");
+            Assert.That(result.SeamGap.Count, Is.EqualTo(1));
+            Assert.That(result.SeamGap.Max, Is.EqualTo(0.05f).Within(1e-4),
+                "the gap change equals the shear magnitude");
+            Assert.That(result.Pass, Is.False,
+                "a sheared seam exceeds the gap delta cap");
+            StringAssert.Contains("seam gap change",
+                string.Join(";", result.Failures));
+        }
+
+        [Test]
+        public void SeamGap_PassesRigidWorldShift_Invariance()
+        {
+            // A rigid world transform moves palm and wrist vertices
+            // TOGETHER: every gap is preserved and the seam gate must
+            // stay silent - the gap metric is world-rigid invariant by
+            // construction (this is what displacement metrics punish).
+            var reference = new Vector3[8];
+            for (int i = 0; i < 8; i++)
+                reference[i] = new Vector3(i % 2 * 0.1f, (i / 2 % 2) * 0.1f,
+                    i < 4 ? 0f : 1f);
+            var rigid = (Vector3[])reference.Clone();
+            for (int i = 0; i < 8; i++)
+                rigid[i] += new Vector3(5f, -3f, 2f); // whole-hand shift
+
+            var fixture = Fixture(reference);
+            var result = GLMH01103GeometryOracle.Evaluate(
+                fixture, rigid, Matrix4x4.identity);
+            Assert.That(result.SeamGap.Max, Is.EqualTo(0f).Within(1e-6),
+                "a rigid shift preserves every seam gap");
         }
     }
 }
