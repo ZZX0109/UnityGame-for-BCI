@@ -1,13 +1,13 @@
 {
   "artifact": "bilateral-control-to-bone-axis-map",
   "mappingSourceCandidateCommit": "34da1ca85d51a718e18f111e78d2e8012b9ecfc0",
-  "generatorSha256": "be3b5d33c1132f79801c15ceac0e741293511bcdafb3b37f7239cfd40a956f23",
+  "generatorSha256": "572ff89de9371a58b16e5faccc85186c1a27da2e055153397350fd3a116b9c45",
   "productionBaseline": "a0fb6473cadd44de2255b57c502783893540dea2",
   "profileAsset": "Assets/VirtualHand/Resources/Rig/ElenaFF/ElenaNativeRig_R.asset",
   "profileAssetSha256": "b4613801530dffa5517289bd058e979f6b8ef5109b26bda4bb15ff3af9606ef9",
   "profileAssetGuid": "4bb3abbb17fc02447b5fbfb277dc3ce0",
   "handRigDriver": "Assets/VirtualHand/Scripts/Runtime/HandRigDriver.cs",
-  "handRigDriverSha256": "a0669aaaaf37c4711e693f0d6ed29b07ef5556a8cead10ea80b2c0e1af2c5059",
+  "handRigDriverSha256": "03097c4e8c818433f47dbe59da0d6e73247d492610cc5b8c00f1aead193330c9",
   "leftPrefabSha256": "5fc52c133b72ec7695ef59c9d4166f39d152a9cf84b0a6615eb94aaa172351e6",
   "rightPrefabSha256": "7f68d05e21cc7328574f220de51426c69f6e9be1340da19d6758cceaf36f7dbb",
   "sharedProfileGuid": "4bb3abbb17fc02447b5fbfb277dc3ce0",
@@ -25,14 +25,439 @@
   "traceUnityVersion": "2022.3.62f3c1",
   "traceFrameCount": 822,
   "traceTestedRigInputsMatchCurrentHead": true,
+  "traceDriverEquivalenceRule": "whole HandRigDriver source equality after normalizing only the NativeFlexWeight/NativeFlexControlForName visibility edits and the NativeFlexControlForName null-name guard; profile and prefab inputs require exact Git equality",
   "traceScene": "AnatomicalHandLab",
   "traceCapturedUtc": "2026-12-07T21:37:29.0517505Z",
   "traceMeasurementLayer": "XRHandsPoseProvider.GetFrame / IsTypedPayloadValid for optional pre-retarget joint input, plus VirtualHandHost authorized snapshot / HandInputRouter composed controls / HandRigDriver.LastControls and actual Elena Transform readback, sampled in LateUpdate.",
   "traceInterpretationLimit": "Software scene trace; not optical-device, human, patient, or clinical measurement.",
+  "actualSkeletonGeometryAndSkinningAudit": {
+    "exportManifestSha256": "a6f342aa81f7504fa86f780e1faa89d15c32fc0d304ed071f212fde8ad0066cc",
+    "leftSkeletonSha256": "389b3ab44648d5131cd6f8834992a308d8775127ce5ec8a056f2e81ccff48e07",
+    "rightSkeletonSha256": "e890efa3d6c0b9ed3ba7b3784fe5c07e9ade2fc3499164f9ae07dc7016c523e9",
+    "skinningBindingsSha256": "88f6f556c58a1b1b2007a32fe51aa8a2474932b390cc24b5274b80e8448343e3",
+    "exportedSourceAssetHashesVerified": 4,
+    "coordinateAndUnitRule": "Unity left-handed world convention: +X right, +Y up, +Z forward; each hand exported in its own prefab transform state.; Unity world units; project convention 1 unit = 1 metre. LocalPosition remains parent-local Unity units.",
+    "sameRendererBoneOrderLeftRight": true,
+    "sameMeshAssetLeftRight": true,
+    "sameWeightArraysLeftRight": true,
+    "sides": {
+      "Left": {
+        "hierarchyTransformCount": 84,
+        "rootScale": [
+          -0.104390092,
+          0.104390092,
+          0.104390092
+        ],
+        "rendererPath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/Object_14",
+        "meshAssetGuid": "d408a0916afd87c4ab831e603864d54e",
+        "vertexCount": 16330,
+        "rendererBoneCount": 69,
+        "weightEntryCount": 16330,
+        "bonesWithPositiveWeight": 22,
+        "bonesWithoutPositiveWeight": 47,
+        "invalidWeightIndices": 0,
+        "invalidWeightValues": 0,
+        "vertexWeightSumsOutside1e-4": 0,
+        "positiveInfluenceHistogram": {
+          "1": 5473,
+          "2": 4781,
+          "3": 3885,
+          "4": 2191
+        }
+      },
+      "Right": {
+        "hierarchyTransformCount": 84,
+        "rootScale": [
+          0.104390092,
+          0.104390092,
+          0.104390092
+        ],
+        "rendererPath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/Object_14",
+        "meshAssetGuid": "d408a0916afd87c4ab831e603864d54e",
+        "vertexCount": 16330,
+        "rendererBoneCount": 69,
+        "weightEntryCount": 16330,
+        "bonesWithPositiveWeight": 22,
+        "bonesWithoutPositiveWeight": 47,
+        "invalidWeightIndices": 0,
+        "invalidWeightValues": 0,
+        "vertexWeightSumsOutside1e-4": 0,
+        "positiveInfluenceHistogram": {
+          "1": 5473,
+          "2": 4781,
+          "3": 3885,
+          "4": 2191
+        }
+      }
+    },
+    "landmarkDistances": [
+      {
+        "side": "Left",
+        "chain": "Thumb",
+        "start": "thumb_base",
+        "end": "thumb_01",
+        "startPath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/thumb_base.R_03",
+        "metres": 0.050185708904082964,
+        "bilateralDifferenceMetres": 0.0
+      },
+      {
+        "side": "Left",
+        "chain": "Thumb",
+        "start": "thumb_01",
+        "end": "thumb_02",
+        "startPath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/thumb_base.R_03/thumb_01.R_08",
+        "metres": 0.028178333294266517,
+        "bilateralDifferenceMetres": 0.0
+      },
+      {
+        "side": "Left",
+        "chain": "Thumb",
+        "start": "thumb_02",
+        "end": "thumb_03",
+        "startPath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/thumb_base.R_03/thumb_01.R_08/thumb_02.R_09",
+        "metres": 0.02309738011799911,
+        "bilateralDifferenceMetres": 0.0
+      },
+      {
+        "side": "Left",
+        "chain": "Thumb",
+        "start": "thumb_03",
+        "end": "thumb_03.R_end",
+        "startPath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/thumb_base.R_03/thumb_01.R_08/thumb_02.R_09/thumb_03.R_010",
+        "metres": 0.03092909368102049,
+        "bilateralDifferenceMetres": 0.0
+      },
+      {
+        "side": "Left",
+        "chain": "Index",
+        "start": "index_base",
+        "end": "index_01",
+        "startPath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/index_base.R_012",
+        "metres": 0.04889224875334377,
+        "bilateralDifferenceMetres": 0.0
+      },
+      {
+        "side": "Left",
+        "chain": "Index",
+        "start": "index_01",
+        "end": "index_02",
+        "startPath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/index_base.R_012/index_01.R_017",
+        "metres": 0.05070054249594737,
+        "bilateralDifferenceMetres": 0.0
+      },
+      {
+        "side": "Left",
+        "chain": "Index",
+        "start": "index_02",
+        "end": "index_03",
+        "startPath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/index_base.R_012/index_01.R_017/index_02.R_018",
+        "metres": 0.025317693557527998,
+        "bilateralDifferenceMetres": 0.0
+      },
+      {
+        "side": "Left",
+        "chain": "Index",
+        "start": "index_03",
+        "end": "index_03.R_end",
+        "startPath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/index_base.R_012/index_01.R_017/index_02.R_018/index_03.R_019",
+        "metres": 0.02834524869574306,
+        "bilateralDifferenceMetres": 0.0
+      },
+      {
+        "side": "Left",
+        "chain": "Middle",
+        "start": "middle_base",
+        "end": "middle_01",
+        "startPath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/middle_base.R_020",
+        "metres": 0.04059648828966054,
+        "bilateralDifferenceMetres": 0.0
+      },
+      {
+        "side": "Left",
+        "chain": "Middle",
+        "start": "middle_01",
+        "end": "middle_02",
+        "startPath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/middle_base.R_020/middle_01.R_025",
+        "metres": 0.0544293258535847,
+        "bilateralDifferenceMetres": 0.0
+      },
+      {
+        "side": "Left",
+        "chain": "Middle",
+        "start": "middle_02",
+        "end": "middle_03",
+        "startPath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/middle_base.R_020/middle_01.R_025/middle_02.R_026",
+        "metres": 0.023793273874246318,
+        "bilateralDifferenceMetres": 0.0
+      },
+      {
+        "side": "Left",
+        "chain": "Middle",
+        "start": "middle_03",
+        "end": "middle_03.R_end",
+        "startPath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/middle_base.R_020/middle_01.R_025/middle_02.R_026/middle_03.R_027",
+        "metres": 0.03744144529105429,
+        "bilateralDifferenceMetres": 0.0
+      },
+      {
+        "side": "Left",
+        "chain": "Ring",
+        "start": "ring_base",
+        "end": "ring_01",
+        "startPath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/ring_base.R_028",
+        "metres": 0.03960592567286784,
+        "bilateralDifferenceMetres": 0.0
+      },
+      {
+        "side": "Left",
+        "chain": "Ring",
+        "start": "ring_01",
+        "end": "ring_02",
+        "startPath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/ring_base.R_028/ring_01.R_033",
+        "metres": 0.053942388487390656,
+        "bilateralDifferenceMetres": 0.0
+      },
+      {
+        "side": "Left",
+        "chain": "Ring",
+        "start": "ring_02",
+        "end": "ring_03",
+        "startPath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/ring_base.R_028/ring_01.R_033/ring_02.R_034",
+        "metres": 0.02401351680061643,
+        "bilateralDifferenceMetres": 0.0
+      },
+      {
+        "side": "Left",
+        "chain": "Ring",
+        "start": "ring_03",
+        "end": "ring_03.R_end",
+        "startPath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/ring_base.R_028/ring_01.R_033/ring_02.R_034/ring_03.R_035",
+        "metres": 0.031927897991503806,
+        "bilateralDifferenceMetres": 0.0
+      },
+      {
+        "side": "Left",
+        "chain": "Little",
+        "start": "pinky_base",
+        "end": "pinky_01",
+        "startPath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/pinky_base.R_036",
+        "metres": 0.04365321566741624,
+        "bilateralDifferenceMetres": 0.0
+      },
+      {
+        "side": "Left",
+        "chain": "Little",
+        "start": "pinky_01",
+        "end": "pinky_02",
+        "startPath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/pinky_base.R_036/pinky_01.R_041",
+        "metres": 0.047122417759846554,
+        "bilateralDifferenceMetres": 0.0
+      },
+      {
+        "side": "Left",
+        "chain": "Little",
+        "start": "pinky_02",
+        "end": "pinky_03",
+        "startPath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/pinky_base.R_036/pinky_01.R_041/pinky_02.R_042",
+        "metres": 0.017487102927816817,
+        "bilateralDifferenceMetres": 0.0
+      },
+      {
+        "side": "Left",
+        "chain": "Little",
+        "start": "pinky_03",
+        "end": "pinky_03.R_end",
+        "startPath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/pinky_base.R_036/pinky_01.R_041/pinky_02.R_042/pinky_03.R_043",
+        "metres": 0.021193360538698962,
+        "bilateralDifferenceMetres": 0.0
+      },
+      {
+        "side": "Right",
+        "chain": "Thumb",
+        "start": "thumb_base",
+        "end": "thumb_01",
+        "startPath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/thumb_base.R_03",
+        "metres": 0.050185708904082964,
+        "bilateralDifferenceMetres": 0.0
+      },
+      {
+        "side": "Right",
+        "chain": "Thumb",
+        "start": "thumb_01",
+        "end": "thumb_02",
+        "startPath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/thumb_base.R_03/thumb_01.R_08",
+        "metres": 0.028178333294266517,
+        "bilateralDifferenceMetres": 0.0
+      },
+      {
+        "side": "Right",
+        "chain": "Thumb",
+        "start": "thumb_02",
+        "end": "thumb_03",
+        "startPath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/thumb_base.R_03/thumb_01.R_08/thumb_02.R_09",
+        "metres": 0.02309738011799911,
+        "bilateralDifferenceMetres": 0.0
+      },
+      {
+        "side": "Right",
+        "chain": "Thumb",
+        "start": "thumb_03",
+        "end": "thumb_03.R_end",
+        "startPath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/thumb_base.R_03/thumb_01.R_08/thumb_02.R_09/thumb_03.R_010",
+        "metres": 0.03092909368102049,
+        "bilateralDifferenceMetres": 0.0
+      },
+      {
+        "side": "Right",
+        "chain": "Index",
+        "start": "index_base",
+        "end": "index_01",
+        "startPath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/index_base.R_012",
+        "metres": 0.04889224875334377,
+        "bilateralDifferenceMetres": 0.0
+      },
+      {
+        "side": "Right",
+        "chain": "Index",
+        "start": "index_01",
+        "end": "index_02",
+        "startPath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/index_base.R_012/index_01.R_017",
+        "metres": 0.05070054249594737,
+        "bilateralDifferenceMetres": 0.0
+      },
+      {
+        "side": "Right",
+        "chain": "Index",
+        "start": "index_02",
+        "end": "index_03",
+        "startPath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/index_base.R_012/index_01.R_017/index_02.R_018",
+        "metres": 0.025317693557527998,
+        "bilateralDifferenceMetres": 0.0
+      },
+      {
+        "side": "Right",
+        "chain": "Index",
+        "start": "index_03",
+        "end": "index_03.R_end",
+        "startPath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/index_base.R_012/index_01.R_017/index_02.R_018/index_03.R_019",
+        "metres": 0.02834524869574306,
+        "bilateralDifferenceMetres": 0.0
+      },
+      {
+        "side": "Right",
+        "chain": "Middle",
+        "start": "middle_base",
+        "end": "middle_01",
+        "startPath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/middle_base.R_020",
+        "metres": 0.04059648828966054,
+        "bilateralDifferenceMetres": 0.0
+      },
+      {
+        "side": "Right",
+        "chain": "Middle",
+        "start": "middle_01",
+        "end": "middle_02",
+        "startPath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/middle_base.R_020/middle_01.R_025",
+        "metres": 0.0544293258535847,
+        "bilateralDifferenceMetres": 0.0
+      },
+      {
+        "side": "Right",
+        "chain": "Middle",
+        "start": "middle_02",
+        "end": "middle_03",
+        "startPath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/middle_base.R_020/middle_01.R_025/middle_02.R_026",
+        "metres": 0.023793273874246318,
+        "bilateralDifferenceMetres": 0.0
+      },
+      {
+        "side": "Right",
+        "chain": "Middle",
+        "start": "middle_03",
+        "end": "middle_03.R_end",
+        "startPath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/middle_base.R_020/middle_01.R_025/middle_02.R_026/middle_03.R_027",
+        "metres": 0.03744144529105429,
+        "bilateralDifferenceMetres": 0.0
+      },
+      {
+        "side": "Right",
+        "chain": "Ring",
+        "start": "ring_base",
+        "end": "ring_01",
+        "startPath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/ring_base.R_028",
+        "metres": 0.03960592567286784,
+        "bilateralDifferenceMetres": 0.0
+      },
+      {
+        "side": "Right",
+        "chain": "Ring",
+        "start": "ring_01",
+        "end": "ring_02",
+        "startPath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/ring_base.R_028/ring_01.R_033",
+        "metres": 0.053942388487390656,
+        "bilateralDifferenceMetres": 0.0
+      },
+      {
+        "side": "Right",
+        "chain": "Ring",
+        "start": "ring_02",
+        "end": "ring_03",
+        "startPath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/ring_base.R_028/ring_01.R_033/ring_02.R_034",
+        "metres": 0.02401351680061643,
+        "bilateralDifferenceMetres": 0.0
+      },
+      {
+        "side": "Right",
+        "chain": "Ring",
+        "start": "ring_03",
+        "end": "ring_03.R_end",
+        "startPath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/ring_base.R_028/ring_01.R_033/ring_02.R_034/ring_03.R_035",
+        "metres": 0.031927897991503806,
+        "bilateralDifferenceMetres": 0.0
+      },
+      {
+        "side": "Right",
+        "chain": "Little",
+        "start": "pinky_base",
+        "end": "pinky_01",
+        "startPath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/pinky_base.R_036",
+        "metres": 0.04365321566741624,
+        "bilateralDifferenceMetres": 0.0
+      },
+      {
+        "side": "Right",
+        "chain": "Little",
+        "start": "pinky_01",
+        "end": "pinky_02",
+        "startPath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/pinky_base.R_036/pinky_01.R_041",
+        "metres": 0.047122417759846554,
+        "bilateralDifferenceMetres": 0.0
+      },
+      {
+        "side": "Right",
+        "chain": "Little",
+        "start": "pinky_02",
+        "end": "pinky_03",
+        "startPath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/pinky_base.R_036/pinky_01.R_041/pinky_02.R_042",
+        "metres": 0.017487102927816817,
+        "bilateralDifferenceMetres": 0.0
+      },
+      {
+        "side": "Right",
+        "chain": "Little",
+        "start": "pinky_03",
+        "end": "pinky_03.R_end",
+        "startPath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/pinky_base.R_036/pinky_01.R_041/pinky_02.R_042/pinky_03.R_043",
+        "metres": 0.021193360538698962,
+        "bilateralDifferenceMetres": 0.0
+      }
+    ],
+    "bilateralLandmarkLengthDifferenceMaxMetres": 0.0
+  },
   "profileBoneCount": 69,
   "profileBindingCount": 21,
   "generatedCsvRows": 138,
-  "generatedCsvSha256": "016a535fac1d5888633265cbe1e02cc6ab1a19868f5bbe93bcbbe9b62d62f5cf",
+  "generatedCsvSha256": "f7e61547856e3a9d87eb9adb8bb79d9c9845f1d2c2f8261718ae2980492f9c6a",
   "traceSideChecks": [
     {
       "side": "Left",
