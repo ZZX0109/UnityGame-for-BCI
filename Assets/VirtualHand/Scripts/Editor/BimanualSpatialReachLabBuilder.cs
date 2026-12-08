@@ -43,6 +43,7 @@ namespace Neuralife.VirtualHand.Rehabilitation
             var router = root.AddComponent<HandInputRouter>();
             host.inputRouter = router;
             lab.inputRouter = router;
+            lab.operatorHost = host; // r9: the scene's own grant issuer
 
             var left = (GameObject)PrefabUtility.InstantiatePrefab(
                 AssetDatabase.LoadAssetAtPath<GameObject>(LeftPrefab), scene);

@@ -86,6 +86,132 @@ namespace Neuralife.VirtualHand.Rehabilitation
                  "provenance; the host's router is resolved when null.")]
         public HandInputRouter inputRouter;
 
+        // ---- r9 (review v25): the scene's OWN operator authorized hand
+        // controls -----------------------------------------------------------
+        [Tooltip("r9 (review v25): the saved scene's own VirtualHandHost " +
+                 "(the grant issuer for the in-scene operator controls).")]
+        public VirtualHandHost operatorHost;
+
+        [Tooltip("r9: the per-side flexion commands the in-scene " +
+                 "operator layer submits through the authorized MANUAL " +
+                 "lane (index-MCP only; the reach DOF of this lab).")]
+        public float leftIndexFlexCommand;
+        public float rightIndexFlexCommand;
+
+        AuthorizedHandInputGrant _operatorGrant;
+        long _operatorRevision;
+        double _operatorStamp = 100.0;
+        float _nextSampleTime;
+        static readonly int OperatorFlexControl =
+            HandJointLab.FlexionControlIndices[3];
+        const string OperatorSourceId = "bimanual-reach.operator";
+
+        /// <summary>r9: TRUE when the in-scene operator lane holds a
+        /// live MANUAL grant (the scene drives its own hands).</summary>
+        public bool OperatorDriveActive => _operatorGrant != null;
+
+        /// <summary>r9: the in-scene operator grant - the scene has
+        /// exactly ONE operator identity; tests and the runtime share
+        /// it instead of re-authorizing a second source id (a source
+        /// switch would demand a new epoch).</summary>
+        public AuthorizedHandInputGrant OperatorGrant => _operatorGrant;
+        public long OperatorRevision
+        {
+            get => _operatorRevision;
+            set => _operatorRevision = value;
+        }
+        public double OperatorStamp
+        {
+            get => _operatorStamp;
+            set => _operatorStamp = value;
+        }
+        public float[] OperatorCommandFor(HandSide side) =>
+            side == HandSide.Left ? _leftOperatorCmd : _rightOperatorCmd;
+
+        /// <summary>r9: binds the operator lane to the scene's OWN
+        /// host/router - the saved scene needs no external fixture to
+        /// move its hands. Called by Start; safe to call again.</summary>
+        public void BootstrapOperatorDrive()
+        {
+            if (_operatorGrant != null) return;
+            var host = operatorHost != null ? operatorHost
+                : GetComponentInParent<VirtualHandHost>();
+            if (host == null || host.inputRouter == null || inputRouter == null)
+                return;
+            if (host.TryAuthorizeSoftwareInput(
+                    AuthorizedHandInputSource.Manual, OperatorSourceId,
+                    out _operatorGrant, out _) &&
+                _operatorGrant != null)
+            {
+                for (int i = 0; i < 20; i++)
+                {
+                    _leftOperatorCmd[i] = 0f;
+                    _rightOperatorCmd[i] = 0f;
+                }
+            }
+        }
+
+        readonly float[] _leftOperatorCmd = new float[20];
+        readonly float[] _rightOperatorCmd = new float[20];
+
+        /// <summary>r9: submits BOTH sides' operator commands as fresh
+        /// authorized MANUAL frames on the scene's own host/router and
+        /// advances the continuous sampling loop. The router's composer
+        /// stays the only bone writer.</summary>
+        void OperatorDriveTick()
+        {
+            if (_operatorGrant == null || inputRouter == null) return;
+            if (inputRouter == null) return;
+            _leftOperatorCmd[OperatorFlexControl] =
+                Mathf.Clamp01(leftIndexFlexCommand);
+            _rightOperatorCmd[OperatorFlexControl] =
+                Mathf.Clamp01(rightIndexFlexCommand);
+            foreach (var s in new[] { SeatedHandSide.Left,
+                                      SeatedHandSide.Right })
+            {
+                _operatorRevision++;
+                _operatorStamp += 0.001;
+                var cmd = s == SeatedHandSide.Left
+                    ? _leftOperatorCmd : _rightOperatorCmd;
+                var frame = new AuthorizedHandInputFrame(
+                    s, AuthorizedHandInputSource.Manual,
+                    OperatorSourceId, 1, _operatorRevision, _operatorStamp,
+                    cmd);
+                if (!operatorHost.TrySubmitAuthorizedInput(
+                        _operatorGrant, frame, out _))
+                    return; // fail closed; retry next tick
+            }
+            // continuous sampling: the scene scores itself while the
+            // operator drives (the H key remains for one-shot use)
+            if (Time.unscaledTime >= _nextSampleTime)
+            {
+                _nextSampleTime = Time.unscaledTime + 0.1f;
+                SampleActualOutput();
+                Evaluate();
+            }
+        }
+
+        /// <summary>r9: keyboard deltas for the in-scene operator hand
+        /// controls (hold-to-move, 0.4 flexion per second).</summary>
+        void OperatorKeyDrive()
+        {
+            float rate = 0.4f * Time.unscaledDeltaTime;
+            if (Input.GetKey(KeyCode.F))
+                rightIndexFlexCommand =
+                    Mathf.Clamp01(rightIndexFlexCommand + rate);
+            if (Input.GetKey(KeyCode.V))
+                rightIndexFlexCommand =
+                    Mathf.Clamp01(rightIndexFlexCommand - rate);
+            if (Input.GetKey(KeyCode.G))
+                leftIndexFlexCommand =
+                    Mathf.Clamp01(leftIndexFlexCommand + rate);
+            if (Input.GetKey(KeyCode.B))
+                leftIndexFlexCommand =
+                    Mathf.Clamp01(leftIndexFlexCommand - rate);
+        }
+
+        void Start() => BootstrapOperatorDrive();
+
         [Tooltip("r3: deterministic provenance router seam (tests/partial " +
                  "scenes); the host's router is resolved when null.")]
         public HandInteractionRouter provenanceRouter;
@@ -780,6 +906,11 @@ namespace Neuralife.VirtualHand.Rehabilitation
         /// task's own state.</summary>
         void Update()
         {
+            // r9 (review v25): the in-scene operator layer - issue the
+            // grant once, submit the authorized hand commands EVERY
+            // tick and run the continuous sampling loop
+            OperatorKeyDrive();
+            OperatorDriveTick();
             if (Input.GetKeyDown(KeyCode.M))
                 SetMode(_mode == Mode.Synchronous
                     ? Mode.Alternating : Mode.Synchronous);

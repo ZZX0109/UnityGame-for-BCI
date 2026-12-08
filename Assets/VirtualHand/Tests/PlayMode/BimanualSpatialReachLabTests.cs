@@ -92,10 +92,10 @@ namespace Neuralife.VirtualHand.Tests
             }
             _inputEpoch = 1;
             _inputRevision = 0;
-            Assert.IsTrue(_inputHost.TryAuthorizeSoftwareInput(
-                AuthorizedHandInputSource.Manual, "test-operator",
-                out _inputGrant, out _), "the manual grant issues");
-            Assert.IsNotNull(_inputGrant, "the grant exists");
+            // r9: the scene's operator grant IS the fixture grant - a
+            // second identity would demand a new epoch
+            _inputGrant = _lab.OperatorGrant;
+            Assert.IsNotNull(_inputGrant, "the scene grant exists");
             // both lanes live before the first sample; the submissions
             // drive EnsureDrivers to claim the scene's real Elena drivers
             SubmitBoth();
@@ -116,9 +116,15 @@ namespace Neuralife.VirtualHand.Tests
         /// advancing) — the production writer routes the latest commands
         /// and the lab consumes the router's snapshots. The side
         /// parameter is kept for call-site clarity; the stream is
-        /// bilateral exactly like production's per-hand lanes.</summary>
+        /// bilateral exactly like production's per-hand lanes.
+        /// r9 (review v25): POSITIVE paths never call this - the saved
+        /// scene's own operator layer submits the frames (the flag only
+        /// keeps the NEGATIVE replay/stale paths alive).</summary>
+        public static bool FixtureInputsAllowed = true;
+
         void PulseEdge(SeatedHandSide side)
         {
+            if (!FixtureInputsAllowed) return;
             SubmitBoth();
         }
 
@@ -130,17 +136,16 @@ namespace Neuralife.VirtualHand.Tests
 
         void SubmitLane(SeatedHandSide s, float[] controls)
         {
-            _inputRevision++; // per-frame revision: separate lanes
-            _pulseStamp += 1.0; // strictly monotone lane clock
-            var frame = new AuthorizedHandInputFrame(
-                s, AuthorizedHandInputSource.Manual,
-                "test-operator", _inputEpoch, _inputRevision,
-                _pulseStamp, controls);
-            Assert.IsTrue(_inputHost.TrySubmitAuthorizedInput(
-                _inputGrant, frame, out var submitDecision),
-                "the authorized manual frame submits (refusal: " +
-                submitDecision.Refusal + " " +
-                submitDecision.Detail + ")");
+            // r9 (review v25): the fixture WRITES the scene's operator
+            // command PROPERTIES - the scene's own Update layer rebuilds
+            // and submits the authorized frames every tick, so there is
+            // exactly ONE command source. Index-MCP rides the command
+            // property (the scene layer overwrites that channel each
+            // tick from the property); the other 19 channels stay zero.
+            if (s == SeatedHandSide.Left)
+                _lab.leftIndexFlexCommand = controls[IndexMcpControl];
+            else
+                _lab.rightIndexFlexCommand = controls[IndexMcpControl];
         }
 
         static double _pulseStamp = 100.0;
@@ -153,7 +158,7 @@ namespace Neuralife.VirtualHand.Tests
         {
             for (float t = 0f; t < seconds; t += 0.05f)
             {
-                SubmitBoth();
+                if (FixtureInputsAllowed) SubmitBoth();
                 yield return new WaitForSecondsRealtime(0.05f);
             }
         }
@@ -202,7 +207,34 @@ namespace Neuralife.VirtualHand.Tests
         /// of the side's index through the task-owned resolver.</summary>
         IEnumerator ReachSide(HandSide side)
         {
-            var cmd = side == HandSide.Left ? _leftCmd : _rightCmd;
+            yield return ReachSideInternal(side, fixtureDriven: true);
+        }
+
+        /// <summary>r9: sets the saved scene's OWN operator flexion
+        /// command; the scene Update layer submits the authorized
+        /// frames - the test never touches the input path.</summary>
+        void SetOperatorFlex(HandSide side, float value)
+        {
+            if (side == HandSide.Left)
+                _lab.leftIndexFlexCommand = value;
+            else
+                _lab.rightIndexFlexCommand = value;
+        }
+
+        /// <summary>r9 (review v25): the SCENE-DRIVEN reach - the test
+        /// never submits a hand input; it only sets the saved scene's
+        /// OWN operator flexion commands and the scene's Update layer
+        /// submits the authorized frames, samples and evaluates.</summary>
+        IEnumerator ReachSideSceneDriven(HandSide side)
+        {
+            yield return ReachSideInternal(side, fixtureDriven: false);
+        }
+
+        IEnumerator ReachSideInternal(HandSide side, bool fixtureDriven)
+        {
+            var cmd = fixtureDriven
+                ? (side == HandSide.Left ? _leftCmd : _rightCmd)
+                : null;
             // r8 (review v22): the target is placed INDEPENDENTLY at an
             // UNSEEN position BEFORE any servoing - never snapped onto
             // the tip and never relocated during the reach. The station
@@ -217,11 +249,15 @@ namespace Neuralife.VirtualHand.Tests
             // probe the flexion direction empirically: one light bend,
             // read the tip delta, return to open - the sweep direction
             // of THIS side's arc, measured, never assumed
-            var probe = side == HandSide.Left ? _leftCmd : _rightCmd;
-            probe[IndexMcpControl] = 0.3f;
+            var probe = fixtureDriven
+                ? (side == HandSide.Left ? _leftCmd : _rightCmd)
+                : null;
+            if (fixtureDriven) probe[IndexMcpControl] = 0.3f;
+            else SetOperatorFlex(side, 0.3f);
             yield return Settle(1.2f);
             Vector3 bent = _lab.TipPosition(side);
-            probe[IndexMcpControl] = 0f;
+            if (fixtureDriven) probe[IndexMcpControl] = 0f;
+            else SetOperatorFlex(side, 0f);
             yield return Settle(1.2f);
             Vector3 flexDir = bent - tipNow;
             flexDir.y = 0f;
@@ -241,8 +277,15 @@ namespace Neuralife.VirtualHand.Tests
             float bestValue = 0f;
             for (int i = 0; i < 400 && !inside; i++)
             {
-                cmd[IndexMcpControl] = Mathf.Clamp01(value);
-                SubmitBoth();
+                if (fixtureDriven)
+                {
+                    cmd[IndexMcpControl] = Mathf.Clamp01(value);
+                    SubmitBoth();
+                }
+                else
+                {
+                    SetOperatorFlex(side, Mathf.Clamp01(value));
+                }
                 yield return new WaitForSecondsRealtime(0.05f);
                 float dist = Vector3.Distance(_lab.TipPosition(side),
                     marker.position);
@@ -266,8 +309,15 @@ namespace Neuralife.VirtualHand.Tests
             {
                 // the walk visited the band but stepped past it: settle
                 // the command back on the best station observed
-                cmd[IndexMcpControl] = Mathf.Clamp01(bestValue);
-                SubmitBoth();
+                if (fixtureDriven)
+                {
+                    cmd[IndexMcpControl] = Mathf.Clamp01(bestValue);
+                    SubmitBoth();
+                }
+                else
+                {
+                    SetOperatorFlex(side, Mathf.Clamp01(bestValue));
+                }
                 yield return new WaitForSecondsRealtime(0.1f);
                 inside = Vector3.Distance(_lab.TipPosition(side),
                     marker.position) <= 0.010f;
@@ -289,6 +339,37 @@ namespace Neuralife.VirtualHand.Tests
             int start = i + field.Length + 4;
             int e = trace.IndexOfAny(new[] { ',', '}' }, start);
             return trace.Substring(start, e - start).Trim();
+        }
+
+        [UnityTest]
+        public IEnumerator SynchronousReach_SceneDriven_NoFixtureInputs()
+        {
+            // r9 (review v25): the POSITIVE reach runs entirely on the
+            // saved scene's own operator layer - the test sets only the
+            // scene's flexion command PROPERTIES and the scene's Update
+            // submits the authorized frames, samples and evaluates.
+            // NO fixture-originated hand input is allowed on this path.
+            FixtureInputsAllowed = false;
+            yield return LoadScene();
+            _lab.SetMode(BimanualSpatialReachLab.Mode.Synchronous);
+            Assert.IsTrue(_lab.Configure("sync-scene-driven"));
+            Assert.IsTrue(_lab.OperatorDriveActive,
+                "the scene operator lane holds its own MANUAL grant");
+            yield return ReachSideSceneDriven(HandSide.Right);
+            yield return ReachSideSceneDriven(HandSide.Left);
+            bool scored = false;
+            for (int i = 0; i < 2000 && !scored; i++)
+            {
+                if (_lab.SampleActualOutput())
+                    scored = _lab.Evaluate();
+                yield return null;
+            }
+            FixtureInputsAllowed = true;
+            Assert.IsTrue(scored, "the scene-driven synchronous reach " +
+                "scores with NO fixture inputs (refusal: " +
+                _lab.LastRefusal + ")");
+            string trace = _lab.ExportTrace();
+            StringAssert.Contains("\"scored\": true", trace);
         }
 
         [UnityTest]
