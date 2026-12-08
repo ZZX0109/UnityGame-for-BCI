@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace Neuralife.VirtualHand
@@ -60,11 +61,108 @@ namespace Neuralife.VirtualHand
             return true;
         }
 
-        public bool IsValid => bones != null && bones.Length > 0 &&
-                               bindings != null && bindings.Length > 0 &&
-                               openControls != null && openControls.Length == 20 &&
-                               fistControls != null && fistControls.Length == 20 &&
-                               pinchControls != null && pinchControls.Length == 20;
+        public bool IsValid => TryValidate(out _);
+
+        /// <summary>
+        /// Validate the actual runtime bone map before HandRigDriver binds it.
+        /// A 20-channel array length alone does not prove that every control has
+        /// one unambiguous, finite mapping onto this Elena rig.
+        /// </summary>
+        public bool TryValidate(out string error)
+        {
+            error = null;
+            if (bones == null || bones.Length == 0)
+                return Fail("native bone map is empty", out error);
+            if (bindings == null || bindings.Length == 0)
+                return Fail("control binding map is empty", out error);
+            if (!IsControlVector(openControls) || !IsControlVector(fistControls) ||
+                !IsControlVector(pinchControls))
+                return Fail("open, fist, and pinch samples must each contain 20 finite controls in [0, 1]", out error);
+
+            var paths = new HashSet<string>(StringComparer.Ordinal);
+            var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            for (int i = 0; i < bones.Length; i++)
+            {
+                NativeBone bone = bones[i];
+                if (bone == null || string.IsNullOrWhiteSpace(bone.path) ||
+                    string.IsNullOrWhiteSpace(bone.name))
+                    return Fail("native bone " + i + " is missing its path or name", out error);
+                if (!paths.Add(bone.path))
+                    return Fail("duplicate native bone path: " + bone.path, out error);
+                if (!names.Add(bone.name))
+                    return Fail("ambiguous native bone name: " + bone.name, out error);
+                if (!IsUnitRotation(bone.openLocal) || !IsUnitRotation(bone.closedLocal))
+                    return Fail("native bone rotations must be finite, normalized quaternions: " + bone.path, out error);
+            }
+
+            var mappedControls = new bool[20];
+            var bindingPairs = new HashSet<string>(StringComparer.Ordinal);
+            for (int i = 0; i < bindings.Length; i++)
+            {
+                ControlBinding binding = bindings[i];
+                if (binding == null)
+                    return Fail("control binding " + i + " is null", out error);
+                if (binding.control < 0 || binding.control >= mappedControls.Length)
+                    return Fail("control binding index is outside 0..19", out error);
+                if (string.IsNullOrWhiteSpace(binding.bonePath) || !paths.Contains(binding.bonePath))
+                    return Fail("control binding references an unknown bone path: " + binding.bonePath, out error);
+                if (!IsFinite(binding.influence) || binding.influence < 0f || binding.influence > 2f)
+                    return Fail("control binding influence must be finite and in [0, 2]", out error);
+                if (binding.centered != (binding.control % 4 == 3))
+                    return Fail("centered binding flag does not match the 20-channel control layout", out error);
+
+                string pair = binding.control + "\u001f" + binding.bonePath;
+                if (!bindingPairs.Add(pair))
+                    return Fail("duplicate control-to-bone binding: " + binding.control + " -> " + binding.bonePath, out error);
+                mappedControls[binding.control] = true;
+            }
+
+            for (int control = 0; control < mappedControls.Length; control++)
+                if (!mappedControls[control])
+                    return Fail("control " + control + " has no Elena bone binding", out error);
+
+            if (fingerSpheres != null)
+            {
+                for (int i = 0; i < fingerSpheres.Length; i++)
+                {
+                    FingerSphere sphere = fingerSpheres[i];
+                    if (sphere.boneIndex < 0 || sphere.boneIndex >= bones.Length ||
+                        !IsFinite(sphere.center.x) || !IsFinite(sphere.center.y) ||
+                        !IsFinite(sphere.center.z) || !IsFinite(sphere.radius) || sphere.radius <= 0f)
+                        return Fail("finger sphere " + i + " has an invalid bone index, center, or radius", out error);
+                }
+            }
+
+            return true;
+        }
+
+        static bool Fail(string message, out string error)
+        {
+            error = message;
+            return false;
+        }
+
+        static bool IsControlVector(float[] values)
+        {
+            if (values == null || values.Length != 20)
+                return false;
+            for (int i = 0; i < values.Length; i++)
+                if (!IsFinite(values[i]) || values[i] < 0f || values[i] > 1f)
+                    return false;
+            return true;
+        }
+
+        static bool IsUnitRotation(Quaternion value)
+        {
+            if (!IsFinite(value.x) || !IsFinite(value.y) ||
+                !IsFinite(value.z) || !IsFinite(value.w))
+                return false;
+            float normSquared = value.x * value.x + value.y * value.y +
+                                value.z * value.z + value.w * value.w;
+            return IsFinite(normSquared) && Mathf.Abs(normSquared - 1f) <= 0.01f;
+        }
+
+        static bool IsFinite(float value) => !float.IsNaN(value) && !float.IsInfinity(value);
 
         public NativeBone Find(string path, string name)
         {

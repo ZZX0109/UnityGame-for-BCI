@@ -103,6 +103,84 @@ namespace Neuralife.VirtualHand.Tests
         }
 
         [Test]
+        public void ElenaNativeRigProfile_ProductionElenaMapCoversAllChannels()
+        {
+            var profile = Resources.Load<ElenaNativeRigProfile>("Rig/ElenaFF/ElenaNativeRig_R");
+            Assert.IsNotNull(profile, "the right Elena native profile must be present in Resources");
+            Assert.IsTrue(profile.TryValidate(out string reason), reason);
+            Assert.AreEqual(69, profile.bones.Length, "the native profile contains the authored Elena skeleton");
+            Assert.AreEqual(21, profile.bindings.Length, "one control may drive more than one bone");
+        }
+
+        [Test]
+        public void ElenaNativeRigProfile_RejectsInvalidBoneAndBindingReferences()
+        {
+            var profile = CreateValidNativeProfileForValidation();
+            try
+            {
+                Assert.IsTrue(profile.IsValid);
+                profile.bindings[0].bonePath = "missing/bone";
+                Assert.IsFalse(profile.TryValidate(out string reason));
+                StringAssert.Contains("unknown bone path", reason);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(profile);
+            }
+        }
+
+        [Test]
+        public void ElenaNativeRigProfile_RejectsUnmappedControlsAndNonFiniteSamples()
+        {
+            var profile = CreateValidNativeProfileForValidation();
+            try
+            {
+                profile.bindings[19].control = 18;
+                Assert.IsFalse(profile.TryValidate(out string bindingError));
+                StringAssert.Contains("control 19 has no Elena bone binding", bindingError);
+
+                profile.bindings[19].control = 19;
+                profile.openControls[0] = float.NaN;
+                Assert.IsFalse(profile.TryValidate(out string sampleError));
+                StringAssert.Contains("finite controls", sampleError);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(profile);
+            }
+        }
+
+        static ElenaNativeRigProfile CreateValidNativeProfileForValidation()
+        {
+            var profile = ScriptableObject.CreateInstance<ElenaNativeRigProfile>();
+            profile.bones = new ElenaNativeRigProfile.NativeBone[20];
+            profile.bindings = new ElenaNativeRigProfile.ControlBinding[20];
+            profile.openControls = new float[20];
+            profile.fistControls = Enumerable.Repeat(0.5f, 20).ToArray();
+            profile.pinchControls = Enumerable.Repeat(0.25f, 20).ToArray();
+
+            for (int i = 0; i < 20; i++)
+            {
+                string path = "rig/bone_" + i;
+                profile.bones[i] = new ElenaNativeRigProfile.NativeBone
+                {
+                    path = path,
+                    name = "bone_" + i,
+                    openLocal = Quaternion.identity,
+                    closedLocal = Quaternion.AngleAxis(10f, Vector3.right),
+                };
+                profile.bindings[i] = new ElenaNativeRigProfile.ControlBinding
+                {
+                    control = i,
+                    bonePath = path,
+                    centered = i % 4 == 3,
+                    influence = 1f,
+                };
+            }
+            return profile;
+        }
+
+        [Test]
         public void TruthReference_IsSeparatedFromPredictions()
         {
             // Exported files: eeg_S00X_predictions.jsonl (source=prediction) and
