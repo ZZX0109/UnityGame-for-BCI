@@ -1373,9 +1373,10 @@ namespace Neuralife.VirtualHand.Diagnostics
                 sample.ikFrameSequenceAvailable = true;
                 sample.ikFrameSequence = snapshot.Revision;
             }
+            // Compare the provider-owned proposal without allocating its public defensive copy.
             sample.ikInputRouted = expectedIkSource &&
                 sample.sourceLaneControls20Available &&
-                TraceControlsMatch(result.Controls, sample.sourceLaneControls20);
+                TraceControlsMatch(result._controls, sample.sourceLaneControls20);
 
             if (string.IsNullOrEmpty(sample.ikStatus))
             {

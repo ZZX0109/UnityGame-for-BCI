@@ -236,9 +236,11 @@ namespace Neuralife.VirtualHand
             if (timestamp <= _lastTimestamps[sideIndex])
                 timestamp = _lastTimestamps[sideIndex] + 0.000001d;
 
+            // The router clones accepted controls synchronously; bypass the
+            // result's defensive public getter to avoid an intermediate copy.
             var frame = new AuthorizedHandInputFrame(
                 side, AuthorizedHandInputSource.Manual, AuthorizedSourceId,
-                _sideEpochs[sideIndex], revision, timestamp, result.Controls);
+                _sideEpochs[sideIndex], revision, timestamp, result._controls);
             if (!Host.TrySubmitAuthorizedInput(_grant, in frame, out var decision) ||
                 !decision.Accepted)
             {
