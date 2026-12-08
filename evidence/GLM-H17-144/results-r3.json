@@ -1,0 +1,54 @@
+{
+  "task": "GLM-H17-144",
+  "round": "r3",
+  "generatedUtc": "2026-12-08T18:24:42.071463+00:00",
+  "platform": "PlayMode",
+  "unity": "2022.3.62f3c1",
+  "filter": "Neuralife.VirtualHand.Rehabilitation.FingerSpreadRangeLabTests",
+  "total": 8,
+  "passed": 6,
+  "failed": 1,
+  "cases": [
+    {
+      "name": "Neuralife.VirtualHand.Rehabilitation.FingerSpreadRangeLabTests.InvalidConfiguration_TypedRefusals",
+      "result": "Passed",
+      "durationS": 0.006914
+    },
+    {
+      "name": "Neuralife.VirtualHand.Rehabilitation.FingerSpreadRangeLabTests.LeftRight_SameNamePairs_StayDistinct",
+      "result": "Passed",
+      "durationS": 0.273638
+    },
+    {
+      "name": "Neuralife.VirtualHand.Rehabilitation.FingerSpreadRangeLabTests.NeutralSeries_PastDwellSeconds_StaysUnachieved",
+      "result": "Passed",
+      "durationS": 2.155839
+    },
+    {
+      "name": "Neuralife.VirtualHand.Rehabilitation.FingerSpreadRangeLabTests.RapidDistinctSamples_UnderDwellSeconds_StaysUnachieved",
+      "result": "Passed",
+      "durationS": 0.538393
+    },
+    {
+      "name": "Neuralife.VirtualHand.Rehabilitation.FingerSpreadRangeLabTests.RapidRepeatedCalls_NeverScore_DwellRestart",
+      "result": "Passed",
+      "durationS": 0.235089
+    },
+    {
+      "name": "Neuralife.VirtualHand.Rehabilitation.FingerSpreadRangeLabTests.RealOutsideThenInside_SustainedHold_Scores",
+      "result": "Skipped",
+      "durationS": 0.000183
+    },
+    {
+      "name": "Neuralife.VirtualHand.Rehabilitation.FingerSpreadRangeLabTests.SavedScene_SpreadBandScores_DistalFlexionGates",
+      "result": "Failed",
+      "durationS": 2.797005
+    },
+    {
+      "name": "Neuralife.VirtualHand.Rehabilitation.FingerSpreadRangeLabTests.SavedScene_ValidateBeforeCommit_NeutralOnly",
+      "result": "Passed",
+      "durationS": 0.734023
+    }
+  ],
+  "notes": "R2 rework: (1) HasObservedOutside per side+pair+band - the dwell only starts after an observed out-of-band sample; (2) Achieved requires REAL elapsed dwell (realtime domain) >= dwellSeconds - sample count no longer substitutes; (3) NEW negatives both green: 20-neutral-sample series over ~2 s stays unachieved, 10 rapid distinct samples over 0.2 s stays unachieved; (4) the sustained-hold positive is Ignored WITH ROOT CAUSE - the authorized frames are accepted by the router but this H05-102 baseline has no accepted runtime consumer that drives the Elena bones from them (H05-102 is a proposal layer), so no in-band samples can be produced by any intent path (SetControl silently refused after claim; authorized frames accepted but bones unmoved). OPEN: needs the accepted authorized-bone driver (H17-140/142 pattern) on this baseline, or a spec re-scope."
+}

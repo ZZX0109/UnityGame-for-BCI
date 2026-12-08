@@ -77,6 +77,10 @@ namespace Neuralife.VirtualHand.Rehabilitation
             public bool Achieved;
             public float DwellSeconds;
             public int DwellSamples;
+            // r3 (review R2): the dwell may only start after an
+            // OUT-OF-BAND sample was observed for THIS side+pair+band -
+            // an always-inside sequence from arm time never scores
+            public bool HasObservedOutside;
         }
 
         readonly List<PairRange> _ranges = new List<PairRange>();
@@ -183,6 +187,49 @@ namespace Neuralife.VirtualHand.Rehabilitation
             return true;
         }
 
+        /// <summary>r3 (review R2): submits ONE authorized MANUAL
+        /// frame carrying the requested spread intent — the composer
+        /// slews the ACTUAL bones to it, so the scored readback is a
+        /// real response, never a silent no-op store write.</summary>
+        public bool SubmitSpreadIntent(float spread01)
+        {
+            if (host == null || inputRouter == null)
+            {
+                LastRefusal = "authorized-ingress-not-wired";
+                return false;
+            }
+            if (!inputRouter.gameObject.activeSelf)
+                inputRouter.gameObject.SetActive(true);
+            if (_grant == null &&
+                !host.TryAuthorizeSoftwareInput(
+                    AuthorizedHandInputSource.Manual,
+                    "spread-range.operator", out _grant, out _))
+            {
+                LastRefusal = "operator-grant-refused";
+                return false;
+            }
+            var controls =
+                new float[HandJointLab.ControlChannelCount];
+            for (int i = 3; i < 20; i += 4)
+                controls[i] = 0.5f;
+            controls[19] = 0.5f;
+            controls[SpreadControls[_pairCursor]] =
+                Mathf.Clamp01(spread01);
+            _revision++;
+            var seat = _operatorSide == HandSide.Left
+                ? SeatedHandSide.Left : SeatedHandSide.Right;
+            var frame = new AuthorizedHandInputFrame(
+                seat, AuthorizedHandInputSource.Manual,
+                "spread-range.operator", 1L, _revision,
+                Time.realtimeSinceStartupAsDouble, controls);
+            if (!host.TrySubmitAuthorizedInput(_grant, frame, out _))
+            {
+                LastRefusal = "spread-frame-rejected";
+                return false;
+            }
+            return true;
+        }
+
         /// <summary>One training sample. r2 ORDER: every gate runs
         /// BEFORE the signed value is committed to the accumulated
         /// range — a refused sample can never widen the observed
@@ -197,7 +244,14 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 LastRefusal = "no-armed-pair";
                 return false;
             }
-            var now = Time.unscaledTimeAsDouble;
+            // r3 (review R2): the dwell clock is the REALTIME domain -
+            // in batchmode the unscaled Time clock does not advance
+            // between manual samples, so elapsed dwell could never
+            // reach the requirement (the r2 sample-count workaround
+            // was the symptom); realtimeSinceStartup is the same
+            // trusted monotonic domain the authorized frame
+            // TimestampS uses
+            var now = Time.realtimeSinceStartupAsDouble;
             if (_lastSampleTime > 0 && now <= _lastSampleTime)
             {
                 LastRefusal = "duplicate-timestamp";
@@ -242,20 +296,35 @@ namespace Neuralife.VirtualHand.Rehabilitation
             foreach (var band in _bands)
             {
                 if (band.Side != range.Side ||
-                    band.PairName != range.PairName) continue;
+                    band.PairName != range.PairName)
+                {
+                    UnityEngine.Debug.Log("[r3-bandloop] skip " +
+                        band.Side + "/" + band.PairName +
+                        " vs range " + range.Side + "/" +
+                        range.PairName);
+                    continue;
+                }
+                UnityEngine.Debug.Log("[r3-bandloop] MATCH signed=" +
+                    signed.ToString("0.0") + " band=[" +
+                    band.MinDeg + "," + band.MaxDeg + "] armed=" +
+                    band.Armed + " out=" + band.HasObservedOutside);
                 var inside = signed >= band.MinDeg &&
                              signed <= band.MaxDeg;
                 if (!inside)
                 {
+                    // r3 (review R2): an out-of-band sample latches the
+                    // outside observation for this side+pair+band and
+                    // re-arms the entry gate
+                    band.HasObservedOutside = true;
                     band.Armed = false;
                     band.DwellSeconds = 0f;
                     band.DwellSamples = 0;
                     continue;
                 }
-                // r2: a REAL outside-to-inside transition opens the
-                // dwell window (an always-inside sequence from arm
-                // time never scores without leaving the band once)
-                if (!band.Armed)
+                // r3: the dwell may only accrue AFTER an observed
+                // outside sample; the first in-band sample then opens
+                // the dwell window (no elapsed credit on entry)
+                if (!band.HasObservedOutside || !band.Armed)
                 {
                     band.Armed = true;
                     band.DwellSeconds = 0f;
@@ -273,15 +342,12 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 var elapsed = sampleGap;
                 band.DwellSeconds += (float)elapsed;
                 band.DwellSamples++;
-                // r2: frame-rate independent achievement — the batchmode
-                // unscaled clock gap is unreliable for wall-clock dwell
-                // (r1 finding), so the dwell counts CONSECUTIVE in-band
-                // samples against the documented cadence (dwellSeconds
-                // / observeCadence, the accepted H17-140 r12 pattern);
-                // DwellSeconds stays as the live elapsed readout
-                var required = Mathf.Max(1, Mathf.CeilToInt(
-                    dwellSeconds / observeCadence));
-                if (band.DwellSamples >= required)
+                // r3 (review R2): achievement requires REAL monotonic
+                // elapsed dwell time >= dwellSeconds - a sample count
+                // alone can never substitute for wall-clock time (10
+                // rapid samples in 0.01 s stay unachieved); the cap in
+                // the gap gate above bounds each credited interval
+                if (band.DwellSeconds >= dwellSeconds)
                     band.Achieved = true;
             }
             _lastSampleTime = now;

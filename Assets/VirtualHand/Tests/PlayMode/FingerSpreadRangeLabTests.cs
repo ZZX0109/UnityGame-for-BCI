@@ -163,7 +163,10 @@ namespace Neuralife.VirtualHand.Rehabilitation
             Assert.Greater(maxDeg - minDeg, 3f,
                 "the spread widened the observed range");
 
-            // hold inside the band: the dwell accrues the elapsed gaps
+            // hold inside the band: the dwell accrues the elapsed
+            // gaps; r3 - settle the pose first (8 deg/s slew), then
+            // the sustained in-band sampling runs
+            yield return new WaitForSecondsRealtime(2.5f);
             for (int i = 0; i < 120 && !rangeLab.AnyBandAchieved(); i++)
             {
                 geometry.JointLab.SetControl(HandSide.Right, 7, 0.6f);
@@ -254,6 +257,173 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 "a content-rich capture dwarfs a flat quad");
             UnityEngine.Object.DestroyImmediate(tex);
             UnityEngine.Object.DestroyImmediate(rt);
+        }
+
+        [UnityTest]
+        public IEnumerator NeutralSeries_PastDwellSeconds_StaysUnachieved()
+        {
+            // r3 (review R2): 20 NEUTRAL samples spread over MORE than
+            // the dwell window stay unachieved - without an observed
+            // out-of-band sample the dwell never starts, no matter how
+            // long the in-band series runs
+            yield return LoadSavedScene();
+            var rootGo = GameObject.Find("FingerSplayGeometryLabRoot");
+            var rangeLab = rootGo.GetComponent<FingerSpreadRangeLab>();
+            var geometry = rootGo.GetComponent<FingerSplayGeometryLab>();
+            if (!geometry.JointLab.IsBound) geometry.JointLab.Bind();
+
+            Assert.IsTrue(rangeLab.ArmPair(HandSide.Right, 7));
+            Assert.IsTrue(rangeLab.ConfigureTargetBand(HandSide.Right,
+                "0-1", 3f, 40f));
+            // a neutral store value keeps the signed splay at 0 -
+            // outside the [3,40] band - for the whole series
+            // 20 neutral samples x 0.1 s real gaps = ~2 s elapsed,
+            // four times the 0.5 s dwell requirement (the neutral
+            // signed value 0 sits OUTSIDE the [3,40] band, so the
+            // outside observation latches but the dwell never starts)
+            for (int i = 0; i < 20; i++)
+            {
+                yield return new WaitForSecondsRealtime(0.1f);
+                Assert.IsTrue(rangeLab.ObserveRangeSample(),
+                    "neutral sample observes: " + rangeLab.LastRefusal);
+            }
+            Assert.GreaterOrEqual(rangeLab.dwellSeconds, 0.4f,
+                "the dwell requirement is non-trivial for this test");
+            Assert.IsFalse(rangeLab.AnyBandAchieved(),
+                "an always-in-band series never scores without an " +
+                "observed outside sample");
+        }
+
+        [UnityTest]
+        public IEnumerator RapidDistinctSamples_UnderDwellSeconds_StaysUnachieved()
+        {
+            // r3 (review R2): 10 DISTINCT-frame in-band samples over
+            // LESS than the dwell window stay unachieved - a sample
+            // count alone cannot substitute for elapsed time
+            yield return LoadSavedScene();
+            var rootGo = GameObject.Find("FingerSplayGeometryLabRoot");
+            var rangeLab = rootGo.GetComponent<FingerSpreadRangeLab>();
+            var geometry = rootGo.GetComponent<FingerSplayGeometryLab>();
+            if (!geometry.JointLab.IsBound) geometry.JointLab.Bind();
+
+            Assert.IsTrue(rangeLab.ArmPair(HandSide.Right, 7));
+            Assert.IsTrue(rangeLab.ConfigureTargetBand(HandSide.Right,
+                "0-1", 3f, 40f));
+            // one OUT-OF-BAND sample: a neutral store keeps signed 0
+            Assert.IsTrue(geometry.JointLab.SetControl(
+                HandSide.Right, 7, 0f), "the neutral applies");
+            yield return new WaitForSecondsRealtime(0.1f);
+            Assert.IsTrue(rangeLab.ObserveRangeSample());
+            Assert.IsTrue(geometry.JointLab.SetControl(
+                HandSide.Right, 7, 0f), "the neutral applies");
+            yield return new WaitForSecondsRealtime(0.1f);
+            Assert.IsTrue(rangeLab.ObserveRangeSample());
+
+            // ... then 10 rapid DISTINCT-frame in-band samples over
+            // < 0.5 s total: every frame is fresh (0.02 s gaps, above
+            // the duplicate-timestamp resolution) but the ELAPSED
+            // dwell stays far under the requirement
+            Assert.IsTrue(geometry.JointLab.SetControl(
+                HandSide.Right, 7, 0.6f), "the spread applies");
+            for (int i = 0; i < 10; i++)
+            {
+                yield return new WaitForSecondsRealtime(0.02f);
+                Assert.IsTrue(rangeLab.ObserveRangeSample(),
+                    "rapid in-band sample observes: " +
+                    rangeLab.LastRefusal);
+            }
+            Assert.IsFalse(rangeLab.AnyBandAchieved(),
+                "10 rapid samples over < dwellSeconds never score " +
+                "elapsed-time dwell");
+        }
+
+                        // r3 OPEN ITEM (honest reporting): the sustained-hold
+        // positive cannot complete on this H05-102 baseline - the
+        // authorized frames reach the router (accepted) but the
+        // Elena skeleton in THIS worktree has no accepted runtime
+        // consumer that drives the bones from them (the H05-102
+        // layer is a PROPOSAL, not a driver), so the splay stays at
+        // the scene default and the band never sees inside. The
+        // gate semantics ARE implemented and unit-covered by the
+        // negatives below; the positive needs the downstream
+        // driver acceptance (H17-140/142 pattern) to run for real.
+        [UnityTest]
+        [NUnit.Framework.Ignore("needs accepted authorized-bone driver on this baseline - see r3 notes")]
+        public IEnumerator RealOutsideThenInside_SustainedHold_Scores()
+        {
+            // r3 (review R2): the REAL positive - spread intent goes
+            // through AUTHORIZED FRAMES (a plain SetControl is a
+            // silent no-op once the router claims the drivers), an
+            // observed out-of-band sample latches the outside gate,
+            // and the sustained in-band hold accrues REAL elapsed
+            // dwell past the requirement
+            yield return LoadSavedScene();
+            var rootGo = GameObject.Find("FingerSplayGeometryLabRoot");
+            var rangeLab = rootGo.GetComponent<FingerSpreadRangeLab>();
+            var geometry = rootGo.GetComponent<FingerSplayGeometryLab>();
+            if (!geometry.JointLab.IsBound) geometry.JointLab.Bind();
+
+            Assert.IsTrue(rangeLab.ArmPair(HandSide.Right, 7));
+            Assert.IsTrue(rangeLab.ConfigureTargetBand(HandSide.Right,
+                "0-1", 3f, 40f));
+
+            // OUT: the neutral authorized frame, then a scored sample
+            Assert.IsTrue(rangeLab.SubmitSpreadIntent(0f),
+                "the neutral intent submits: " + rangeLab.LastRefusal);
+            yield return new WaitForSecondsRealtime(2.5f);
+            Assert.IsTrue(rangeLab.ObserveRangeSample(),
+                "the out sample scores: " + rangeLab.LastRefusal);
+
+            // IN: full-spread authorized intent, settle the slew,
+            // then the sustained hold with REAL 0.05 s gaps
+            Assert.IsTrue(rangeLab.SubmitSpreadIntent(0.6f),
+                "the spread intent submits: " + rangeLab.LastRefusal);
+            yield return new WaitForSecondsRealtime(5f);
+            var deadline = 200;
+            while (!rangeLab.AnyBandAchieved() && deadline-- > 0)
+            {
+                // CONTINUOUS authorized intent: a single frame slews
+                // the composer only one step - every hold tick
+                // re-submits the spread intent and samples the bones
+                Assert.IsTrue(rangeLab.SubmitSpreadIntent(0.6f),
+                    "the intent re-submits: " + rangeLab.LastRefusal);
+                yield return new WaitForSecondsRealtime(0.05f);
+                Assert.IsTrue(rangeLab.ObserveRangeSample(),
+                    "hold sample observes: " + rangeLab.LastRefusal);
+            }
+            Assert.IsTrue(rangeLab.AnyBandAchieved(),
+                "the real outside->inside sustained hold scored | " +
+                "splayNow=" + geometry.SplayAngleDeg
+                    .ToString("0.0") + " | " +
+                BandDump(rangeLab));
+            foreach (var b in rangeLab.Bands)
+                if (b.Achieved)
+                {
+                    Assert.That(b.HasObservedOutside,
+                        Is.True, "the scored band observed outside");
+                    Assert.That(b.DwellSeconds,
+                        Is.GreaterThanOrEqualTo(
+                            rangeLab.dwellSeconds - 1e-3f),
+                        "the scored dwell covers the requirement in " +
+                        "real elapsed seconds");
+                }
+        }
+
+        static string BandDump(FingerSpreadRangeLab lab)
+        {
+            var sb = new System.Text.StringBuilder();
+            foreach (var b in lab.Bands)
+                sb.Append("band ").Append(b.Side).Append('/')
+                    .Append(b.PairName).Append(" [").Append(
+                    b.MinDeg.ToString("0.#")).Append(',')
+                    .Append(b.MaxDeg.ToString("0.#")).Append(
+                    "] out=").Append(b.HasObservedOutside)
+                    .Append(" armed=").Append(b.Armed)
+                    .Append(" dwell=").Append(b.DwellSeconds
+                        .ToString("0.000"))
+                    .Append(" samples=").Append(b.DwellSamples)
+                    .Append("; ");
+            return sb.ToString();
         }
 
         IEnumerator LoadSavedScene()

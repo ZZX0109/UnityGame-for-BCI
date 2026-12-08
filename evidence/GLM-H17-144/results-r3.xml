@@ -1,0 +1,301 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="8" result="Failed(Child)" total="8" passed="6" failed="1" inconclusive="0" skipped="1" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-08 18:24:25Z" end-time="2026-12-08 18:24:32Z" duration="6.7589766">
+  <test-suite type="TestSuite" id="1000" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="156" result="Failed" site="Child" start-time="2026-12-08 18:24:25Z" end-time="2026-12-08 18:24:32Z" duration="6.758977" total="8" passed="6" failed="1" inconclusive="0" skipped="1" asserts="0">
+    <properties />
+    <failure>
+      <message><![CDATA[One or more child tests had errors]]></message>
+    </failure>
+    <test-suite type="Assembly" id="1194" name="Neuralife.VirtualHand.PlayTests.dll" fullname="C:/Users/Ait/Desktop/Neuralife-worktrees/VH72-dev-20261208/glm-h17-144/Library/ScriptAssemblies/Neuralife.VirtualHand.PlayTests.dll" runstate="Runnable" testcasecount="156" result="Failed" site="Child" start-time="2026-12-08 18:24:25Z" end-time="2026-12-08 18:24:32Z" duration="6.752069" total="8" passed="6" failed="1" inconclusive="0" skipped="1" asserts="0">
+      <properties>
+        <property name="_PID" value="29680" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <failure>
+        <message><![CDATA[One or more child tests had errors]]></message>
+      </failure>
+      <test-suite type="TestSuite" id="1195" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="152" result="Failed" site="Child" start-time="2026-12-08 18:24:25Z" end-time="2026-12-08 18:24:32Z" duration="6.750765" total="8" passed="6" failed="1" inconclusive="0" skipped="1" asserts="0">
+        <properties />
+        <failure>
+          <message><![CDATA[One or more child tests had errors]]></message>
+        </failure>
+        <test-suite type="TestSuite" id="1196" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="152" result="Failed" site="Child" start-time="2026-12-08 18:24:25Z" end-time="2026-12-08 18:24:32Z" duration="6.749870" total="8" passed="6" failed="1" inconclusive="0" skipped="1" asserts="0">
+          <properties />
+          <failure>
+            <message><![CDATA[One or more child tests had errors]]></message>
+          </failure>
+          <test-suite type="TestSuite" id="1197" name="Rehabilitation" fullname="Neuralife.VirtualHand.Rehabilitation" runstate="Runnable" testcasecount="32" result="Failed" site="Child" start-time="2026-12-08 18:24:25Z" end-time="2026-12-08 18:24:32Z" duration="6.748634" total="8" passed="6" failed="1" inconclusive="0" skipped="1" asserts="0">
+            <properties />
+            <failure>
+              <message><![CDATA[One or more child tests had errors]]></message>
+            </failure>
+            <test-suite type="TestFixture" id="1006" name="FingerSpreadRangeLabTests" fullname="Neuralife.VirtualHand.Rehabilitation.FingerSpreadRangeLabTests" classname="Neuralife.VirtualHand.Rehabilitation.FingerSpreadRangeLabTests" runstate="Runnable" testcasecount="8" result="Failed" site="Child" start-time="2026-12-08 18:24:25Z" end-time="2026-12-08 18:24:32Z" duration="6.747652" total="8" passed="6" failed="1" inconclusive="0" skipped="1" asserts="0">
+              <properties />
+              <failure>
+                <message><![CDATA[One or more child tests had errors]]></message>
+              </failure>
+              <test-case id="1007" name="InvalidConfiguration_TypedRefusals" fullname="Neuralife.VirtualHand.Rehabilitation.FingerSpreadRangeLabTests.InvalidConfiguration_TypedRefusals" methodname="InvalidConfiguration_TypedRefusals" classname="Neuralife.VirtualHand.Rehabilitation.FingerSpreadRangeLabTests" runstate="Runnable" seed="134425844" result="Passed" start-time="2026-12-08 18:24:25Z" end-time="2026-12-08 18:24:25Z" duration="0.006914" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1010" name="LeftRight_SameNamePairs_StayDistinct" fullname="Neuralife.VirtualHand.Rehabilitation.FingerSpreadRangeLabTests.LeftRight_SameNamePairs_StayDistinct" methodname="LeftRight_SameNamePairs_StayDistinct" classname="Neuralife.VirtualHand.Rehabilitation.FingerSpreadRangeLabTests" runstate="Runnable" seed="1776810859" result="Passed" start-time="2026-12-08 18:24:25Z" end-time="2026-12-08 18:24:25Z" duration="0.273638" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+              </test-case>
+              <test-case id="1012" name="NeutralSeries_PastDwellSeconds_StaysUnachieved" fullname="Neuralife.VirtualHand.Rehabilitation.FingerSpreadRangeLabTests.NeutralSeries_PastDwellSeconds_StaysUnachieved" methodname="NeutralSeries_PastDwellSeconds_StaysUnachieved" classname="Neuralife.VirtualHand.Rehabilitation.FingerSpreadRangeLabTests" runstate="Runnable" seed="1955799781" result="Passed" start-time="2026-12-08 18:24:25Z" end-time="2026-12-08 18:24:27Z" duration="2.155839" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[r3-bandloop] MATCH signed=0.0 band=[3,40] armed=False out=False
+[r3-bandloop] MATCH signed=0.0 band=[3,40] armed=False out=True
+[r3-bandloop] MATCH signed=0.0 band=[3,40] armed=False out=True
+[r3-bandloop] MATCH signed=0.0 band=[3,40] armed=False out=True
+[r3-bandloop] MATCH signed=0.0 band=[3,40] armed=False out=True
+[r3-bandloop] MATCH signed=0.0 band=[3,40] armed=False out=True
+[r3-bandloop] MATCH signed=0.0 band=[3,40] armed=False out=True
+[r3-bandloop] MATCH signed=0.0 band=[3,40] armed=False out=True
+[r3-bandloop] MATCH signed=0.0 band=[3,40] armed=False out=True
+[r3-bandloop] MATCH signed=0.0 band=[3,40] armed=False out=True
+[r3-bandloop] MATCH signed=0.0 band=[3,40] armed=False out=True
+[r3-bandloop] MATCH signed=0.0 band=[3,40] armed=False out=True
+[r3-bandloop] MATCH signed=0.0 band=[3,40] armed=False out=True
+[r3-bandloop] MATCH signed=0.0 band=[3,40] armed=False out=True
+[r3-bandloop] MATCH signed=0.0 band=[3,40] armed=False out=True
+[r3-bandloop] MATCH signed=0.0 band=[3,40] armed=False out=True
+[r3-bandloop] MATCH signed=0.0 band=[3,40] armed=False out=True
+[r3-bandloop] MATCH signed=0.0 band=[3,40] armed=False out=True
+[r3-bandloop] MATCH signed=0.0 band=[3,40] armed=False out=True
+[r3-bandloop] MATCH signed=0.0 band=[3,40] armed=False out=True
+]]></output>
+              </test-case>
+              <test-case id="1013" name="RapidDistinctSamples_UnderDwellSeconds_StaysUnachieved" fullname="Neuralife.VirtualHand.Rehabilitation.FingerSpreadRangeLabTests.RapidDistinctSamples_UnderDwellSeconds_StaysUnachieved" methodname="RapidDistinctSamples_UnderDwellSeconds_StaysUnachieved" classname="Neuralife.VirtualHand.Rehabilitation.FingerSpreadRangeLabTests" runstate="Runnable" seed="1597030615" result="Passed" start-time="2026-12-08 18:24:27Z" end-time="2026-12-08 18:24:28Z" duration="0.538393" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[r3-bandloop] MATCH signed=10.5 band=[3,40] armed=False out=False
+[r3-bandloop] MATCH signed=10.5 band=[3,40] armed=True out=False
+[r3-bandloop] MATCH signed=-2.1 band=[3,40] armed=True out=False
+[r3-bandloop] MATCH signed=-2.1 band=[3,40] armed=False out=True
+[r3-bandloop] MATCH signed=-2.1 band=[3,40] armed=False out=True
+[r3-bandloop] MATCH signed=-2.1 band=[3,40] armed=False out=True
+[r3-bandloop] MATCH signed=-2.1 band=[3,40] armed=False out=True
+[r3-bandloop] MATCH signed=-2.1 band=[3,40] armed=False out=True
+[r3-bandloop] MATCH signed=-2.1 band=[3,40] armed=False out=True
+[r3-bandloop] MATCH signed=-2.1 band=[3,40] armed=False out=True
+[r3-bandloop] MATCH signed=-2.1 band=[3,40] armed=False out=True
+[r3-bandloop] MATCH signed=-2.1 band=[3,40] armed=False out=True
+]]></output>
+              </test-case>
+              <test-case id="1009" name="RapidRepeatedCalls_NeverScore_DwellRestart" fullname="Neuralife.VirtualHand.Rehabilitation.FingerSpreadRangeLabTests.RapidRepeatedCalls_NeverScore_DwellRestart" methodname="RapidRepeatedCalls_NeverScore_DwellRestart" classname="Neuralife.VirtualHand.Rehabilitation.FingerSpreadRangeLabTests" runstate="Runnable" seed="193579473" result="Passed" start-time="2026-12-08 18:24:28Z" end-time="2026-12-08 18:24:28Z" duration="0.235089" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[r3-bandloop] MATCH signed=0.0 band=[-40,40] armed=False out=False
+]]></output>
+              </test-case>
+              <test-case id="1014" name="RealOutsideThenInside_SustainedHold_Scores" fullname="Neuralife.VirtualHand.Rehabilitation.FingerSpreadRangeLabTests.RealOutsideThenInside_SustainedHold_Scores" methodname="RealOutsideThenInside_SustainedHold_Scores" classname="Neuralife.VirtualHand.Rehabilitation.FingerSpreadRangeLabTests" runstate="Ignored" seed="98701215" result="Skipped" label="Ignored" start-time="2026-12-08 18:24:28Z" end-time="2026-12-08 18:24:28Z" duration="0.000183" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                  <property name="_SKIPREASON" value="needs accepted authorized-bone driver on this baseline - see r3 notes" />
+                </properties>
+                <reason>
+                  <message><![CDATA[needs accepted authorized-bone driver on this baseline - see r3 notes]]></message>
+                </reason>
+              </test-case>
+              <test-case id="1011" name="SavedScene_SpreadBandScores_DistalFlexionGates" fullname="Neuralife.VirtualHand.Rehabilitation.FingerSpreadRangeLabTests.SavedScene_SpreadBandScores_DistalFlexionGates" methodname="SavedScene_SpreadBandScores_DistalFlexionGates" classname="Neuralife.VirtualHand.Rehabilitation.FingerSpreadRangeLabTests" runstate="Runnable" seed="519642398" result="Failed" start-time="2026-12-08 18:24:28Z" end-time="2026-12-08 18:24:31Z" duration="2.797005" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <failure>
+                  <message><![CDATA[  the sustained hold scored the band
+  Expected: True
+  But was:  False
+]]></message>
+                  <stack-trace><![CDATA[at Neuralife.VirtualHand.Rehabilitation.FingerSpreadRangeLabTests+<SavedScene_SpreadBandScores_DistalFlexionGates>d__5.MoveNext () [0x002b4] in C:\Users\Ait\Desktop\Neuralife-worktrees\VH72-dev-20261208\glm-h17-144\Assets\VirtualHand\Tests\PlayMode\FingerSpreadRangeLabTests.cs:177
+at UnityEngine.TestTools.TestEnumerator+<Execute>d__7.MoveNext () [0x0003a] in .\Library\PackageCache\com.unity.test-framework@1.1.33\UnityEngine.TestRunner\NUnitExtensions\Attributes\TestEnumerator.cs:46
+]]></stack-trace>
+                </failure>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[r3-bandloop] MATCH signed=9.5 band=[-40,40] armed=False out=False
+[r3-bandloop] MATCH signed=8.4 band=[-40,40] armed=True out=False
+[r3-bandloop] MATCH signed=7.4 band=[-40,40] armed=True out=False
+[r3-bandloop] MATCH signed=6.3 band=[-40,40] armed=True out=False
+[r3-bandloop] MATCH signed=5.2 band=[-40,40] armed=True out=False
+[r3-bandloop] MATCH signed=4.2 band=[-40,40] armed=True out=False
+[r3-bandloop] MATCH signed=3.1 band=[-40,40] armed=True out=False
+[r3-bandloop] MATCH signed=2.1 band=[-40,40] armed=True out=False
+[r3-bandloop] MATCH signed=1.0 band=[-40,40] armed=True out=False
+[r3-bandloop] MATCH signed=0.0 band=[-40,40] armed=True out=False
+[r3-bandloop] MATCH signed=-1.0 band=[-40,40] armed=True out=False
+[r3-bandloop] MATCH signed=-2.1 band=[-40,40] armed=True out=False
+[r3-bandloop] MATCH signed=-2.1 band=[-40,40] armed=True out=False
+[r3-bandloop] MATCH signed=-2.1 band=[-40,40] armed=True out=False
+[r3-bandloop] MATCH signed=-2.1 band=[-40,40] armed=True out=False
+[r3-bandloop] MATCH signed=-2.1 band=[-40,40] armed=True out=False
+[r3-bandloop] MATCH signed=-2.1 band=[-40,40] armed=True out=False
+[r3-bandloop] MATCH signed=-2.1 band=[-40,40] armed=True out=False
+[r3-bandloop] MATCH signed=-2.1 band=[-40,40] armed=True out=False
+[r3-bandloop] MATCH signed=-2.1 band=[-40,40] armed=True out=False
+[r3-bandloop] MATCH signed=-2.1 band=[-40,40] armed=True out=False
+[r3-bandloop] MATCH signed=-2.1 band=[-40,40] armed=True out=False
+[r3-bandloop] MATCH signed=-2.1 band=[-40,40] armed=True out=False
+[r3-bandloop] MATCH signed=-2.1 band=[-40,40] armed=True out=False
+[r3-bandloop] MATCH signed=-2.1 band=[-40,40] armed=True out=False
+[r3-bandloop] MATCH signed=-2.1 band=[-40,40] armed=True out=False
+[r3-bandloop] MATCH signed=-2.1 band=[-40,40] armed=True out=False
+[r3-bandloop] MATCH signed=-2.1 band=[-40,40] armed=True out=False
+[r3-bandloop] MATCH signed=-2.1 band=[-40,40] armed=True out=False
+[r3-bandloop] MATCH signed=-2.1 band=[-40,40] armed=True out=False
+[r3-bandloop] MATCH signed=-2.1 band=[-40,40] armed=True out=False
+[r3-bandloop] MATCH signed=-2.1 band=[-40,40] armed=True out=False
+[r3-bandloop] MATCH signed=-2.1 band=[-40,40] armed=True out=False
+[r3-bandloop] MATCH signed=-2.1 band=[-40,40] armed=True out=False
+[r3-bandloop] MATCH signed=-2.1 band=[-40,40] armed=True out=False
+[r3-bandloop] MATCH signed=-2.1 band=[-40,40] armed=True out=False
+[r3-bandloop] MATCH signed=-2.1 band=[-40,40] armed=True out=False
+[r3-bandloop] MATCH signed=-2.1 band=[-40,40] armed=True out=False
+[r3-bandloop] MATCH signed=-2.1 band=[-40,40] armed=True out=False
+[r3-bandloop] MATCH signed=-2.1 band=[-40,40] armed=True out=False
+[r3-bandloop] MATCH signed=-2.1 band=[-40,40] armed=True out=False
+[r3-bandloop] MATCH signed=-2.1 band=[-40,40] armed=True out=False
+[r3-bandloop] MATCH signed=-2.1 band=[-40,40] armed=True out=False
+[r3-bandloop] MATCH signed=-2.1 band=[-40,40] armed=True out=False
+[r3-bandloop] MATCH signed=-2.1 band=[-40,40] armed=True out=False
+[r3-bandloop] MATCH signed=-2.1 band=[-40,40] armed=True out=False
+[r3-bandloop] MATCH signed=-2.1 band=[-40,40] armed=True out=False
+[r3-bandloop] MATCH signed=-2.1 band=[-40,40] armed=True out=False
+[r3-bandloop] MATCH signed=-2.1 band=[-40,40] armed=True out=False
+[r3-bandloop] MATCH signed=-2.1 band=[-40,40] armed=True out=False
+[r3-bandloop] MATCH signed=-2.1 band=[-40,40] armed=True out=False
+[r3-bandloop] MATCH signed=-2.1 band=[-40,40] armed=True out=False
+[r3-bandloop] MATCH signed=-2.1 band=[-40,40] armed=True out=False
+[r3-bandloop] MATCH signed=-2.1 band=[-40,40] armed=True out=False
+[r3-bandloop] MATCH signed=-2.1 band=[-40,40] armed=True out=False
+[r3-bandloop] MATCH signed=-2.1 band=[-40,40] armed=True out=False
+[r3-bandloop] MATCH signed=-2.1 band=[-40,40] armed=True out=False
+[r3-bandloop] MATCH signed=-2.1 band=[-40,40] armed=True out=False
+[r3-bandloop] MATCH signed=-2.1 band=[-40,40] armed=True out=False
+[r3-bandloop] MATCH signed=-2.1 band=[-40,40] armed=True out=False
+[r3-bandloop] MATCH signed=-2.1 band=[-40,40] armed=True out=False
+[r3-bandloop] MATCH signed=-2.1 band=[-40,40] armed=True out=False
+[r3-bandloop] MATCH signed=-2.1 band=[-40,40] armed=True out=False
+[r3-bandloop] MATCH signed=-2.1 band=[-40,40] armed=True out=False
+[r3-bandloop] MATCH signed=-2.1 band=[-40,40] armed=True out=False
+[r3-bandloop] MATCH signed=-2.1 band=[-40,40] armed=True out=False
+[r3-bandloop] MATCH signed=-2.1 band=[-40,40] armed=True out=False
+[r3-bandloop] MATCH signed=-2.1 band=[-40,40] armed=True out=False
+[r3-bandloop] MATCH signed=-2.1 band=[-40,40] armed=True out=False
+[r3-bandloop] MATCH signed=-2.1 band=[-40,40] armed=True out=False
+[r3-bandloop] MATCH signed=-2.1 band=[-40,40] armed=True out=False
+[r3-bandloop] MATCH signed=-2.1 band=[-40,40] armed=True out=False
+[r3-bandloop] MATCH signed=-2.1 band=[-40,40] armed=True out=False
+[r3-bandloop] MATCH signed=-2.1 band=[-40,40] armed=True out=False
+[r3-bandloop] MATCH signed=-2.1 band=[-40,40] armed=True out=False
+[r3-bandloop] MATCH signed=-2.1 band=[-40,40] armed=True out=False
+[r3-bandloop] MATCH signed=-2.1 band=[-40,40] armed=True out=False
+[r3-bandloop] MATCH signed=-2.1 band=[-40,40] armed=True out=False
+[r3-bandloop] MATCH signed=-2.1 band=[-40,40] armed=True out=False
+[r3-bandloop] MATCH signed=-2.1 band=[-40,40] armed=True out=False
+[r3-bandloop] MATCH signed=-2.1 band=[-40,40] armed=True out=False
+[r3-bandloop] MATCH signed=-2.1 band=[-40,40] armed=True out=False
+[r3-bandloop] MATCH signed=-2.1 band=[-40,40] armed=True out=False
+[r3-bandloop] MATCH signed=-2.1 band=[-40,40] armed=True out=False
+[r3-bandloop] MATCH signed=-2.1 band=[-40,40] armed=True out=False
+[r3-bandloop] MATCH signed=-2.1 band=[-40,40] armed=True out=False
+[r3-bandloop] MATCH signed=-2.1 band=[-40,40] armed=True out=False
+[r3-bandloop] MATCH signed=-2.1 band=[-40,40] armed=True out=False
+[r3-bandloop] MATCH signed=-2.1 band=[-40,40] armed=True out=False
+[r3-bandloop] MATCH signed=-2.1 band=[-40,40] armed=True out=False
+[r3-bandloop] MATCH signed=-2.1 band=[-40,40] armed=True out=False
+[r3-bandloop] MATCH signed=-2.1 band=[-40,40] armed=True out=False
+[r3-bandloop] MATCH signed=-2.1 band=[-40,40] armed=True out=False
+[r3-bandloop] MATCH signed=-2.1 band=[-40,40] armed=True out=False
+[r3-bandloop] MATCH signed=-2.1 band=[-40,40] armed=True out=False
+[r3-bandloop] MATCH signed=-2.1 band=[-40,40] armed=True out=False
+[r3-bandloop] MATCH signed=-2.1 band=[-40,40] armed=True out=False
+[r3-bandloop] MATCH signed=-2.1 band=[-40,40] armed=True out=False
+[r3-bandloop] MATCH signed=-2.1 band=[-40,40] armed=True out=False
+[r3-bandloop] MATCH signed=-2.1 band=[-40,40] armed=True out=False
+[r3-bandloop] MATCH signed=-2.1 band=[-40,40] armed=True out=False
+[r3-bandloop] MATCH signed=-2.1 band=[-40,40] armed=True out=False
+[r3-bandloop] MATCH signed=-2.1 band=[-40,40] armed=True out=False
+[r3-bandloop] MATCH signed=-2.1 band=[-40,40] armed=True out=False
+[r3-bandloop] MATCH signed=-2.1 band=[-40,40] armed=True out=False
+[r3-bandloop] MATCH signed=-2.1 band=[-40,40] armed=True out=False
+[r3-bandloop] MATCH signed=-2.1 band=[-40,40] armed=True out=False
+[r3-bandloop] MATCH signed=-2.1 band=[-40,40] armed=True out=False
+[r3-bandloop] MATCH signed=-2.1 band=[-40,40] armed=True out=False
+[r3-bandloop] MATCH signed=-2.1 band=[-40,40] armed=True out=False
+[r3-bandloop] MATCH signed=-2.1 band=[-40,40] armed=True out=False
+[r3-bandloop] MATCH signed=-2.1 band=[-40,40] armed=True out=False
+[r3-bandloop] MATCH signed=-2.1 band=[-40,40] armed=True out=False
+[r3-bandloop] MATCH signed=-2.1 band=[-40,40] armed=True out=False
+[r3-bandloop] MATCH signed=-2.1 band=[-40,40] armed=True out=False
+[r3-bandloop] MATCH signed=-2.1 band=[-40,40] armed=True out=False
+[r3-bandloop] MATCH signed=-2.1 band=[-40,40] armed=True out=False
+[r3-bandloop] MATCH signed=-2.1 band=[-40,40] armed=True out=False
+[r3-bandloop] MATCH signed=-2.1 band=[-40,40] armed=True out=False
+[r3-bandloop] MATCH signed=-2.1 band=[-40,40] armed=True out=False
+[r3-bandloop] MATCH signed=-2.1 band=[-40,40] armed=True out=False
+[r3-bandloop] MATCH signed=-2.1 band=[-40,40] armed=True out=False
+[r3-bandloop] MATCH signed=-2.1 band=[-40,40] armed=True out=False
+[r3-bandloop] MATCH signed=-2.1 band=[-40,40] armed=True out=False
+[r3-bandloop] MATCH signed=-2.1 band=[-40,40] armed=True out=False
+[r3-bandloop] MATCH signed=-2.1 band=[-40,40] armed=True out=False
+[r3-bandloop] MATCH signed=-2.1 band=[-40,40] armed=True out=False
+[r3-bandloop] MATCH signed=-2.1 band=[-40,40] armed=True out=False
+[r3-bandloop] MATCH signed=-2.1 band=[-40,40] armed=True out=False
+[r3-bandloop] MATCH signed=-2.1 band=[-40,40] armed=True out=False
+[r3-bandloop] MATCH signed=-2.1 band=[-40,40] armed=True out=False
+[r3-bandloop] MATCH signed=-2.1 band=[-40,40] armed=True out=False
+]]></output>
+              </test-case>
+              <test-case id="1008" name="SavedScene_ValidateBeforeCommit_NeutralOnly" fullname="Neuralife.VirtualHand.Rehabilitation.FingerSpreadRangeLabTests.SavedScene_ValidateBeforeCommit_NeutralOnly" methodname="SavedScene_ValidateBeforeCommit_NeutralOnly" classname="Neuralife.VirtualHand.Rehabilitation.FingerSpreadRangeLabTests" runstate="Runnable" seed="374495308" result="Passed" start-time="2026-12-08 18:24:31Z" end-time="2026-12-08 18:24:32Z" duration="0.734023" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>
