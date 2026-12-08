@@ -56,6 +56,12 @@ namespace Neuralife.VirtualHand.Rehabilitation
         {
             public string[] fingers;
             public float[] flexions; // 0..1 command per finger
+            // r2 (review v8): EXPLICIT per-joint MCP/PIP/DIP angle
+            // targets in degrees, frozen BEFORE any motion; 3 entries
+            // per finger, flattened fingers*3. The acceptance compares
+            // the actual readback to these frozen angles - the
+            // measured actual can never become its own target.
+            public float[] jointDeg;
         }
 
         HandSide _sideA = HandSide.Left;
@@ -72,20 +78,6 @@ namespace Neuralife.VirtualHand.Rehabilitation
             new Dictionary<HandSide, float[]>();
         readonly Dictionary<HandSide, bool[]> _inside =
             new Dictionary<HandSide, bool[]>();
-        readonly Dictionary<HandSide, float[][]> _prevActualDeg =
-            new Dictionary<HandSide, float[][]>();
-        readonly Dictionary<HandSide, bool[][]> _convergedJoints =
-            new Dictionary<HandSide, bool[][]>();
-        readonly Dictionary<HandSide, int[][]> _stableRun =
-            new Dictionary<HandSide, int[][]>();
-
-        [Tooltip("Per-sample readback stability (degrees) a joint must " +
-                 "show before its target latches from the readback.")]
-        public float convergenceEpsDeg = 0.75f;
-
-        [Tooltip("Consecutive stable samples required before a " +
-                 "joint's target latches.")]
-        public int convergeSamplesRequired = 3;
 
         float _bilateralDwell;
         float _overlapSeconds;
@@ -157,27 +149,19 @@ namespace Neuralife.VirtualHand.Rehabilitation
             _fingers[HandSide.Right] = (string[])right.fingers.Clone();
             _flexions[HandSide.Left] = (float[])left.flexions.Clone();
             _flexions[HandSide.Right] = (float[])right.flexions.Clone();
+            // r2 (review v8): FREEZE the explicit per-joint angle
+            // targets at configure time - they never move again
+            _targetDeg[HandSide.Left] = UnpackTargets(left);
+            _targetDeg[HandSide.Right] = UnpackTargets(right);
 
-            _targetDeg[HandSide.Left] = new float[left.fingers.Length][];
             _neutralDeg[HandSide.Left] = new float[left.fingers.Length][];
             _errorDeg[HandSide.Left] = new float[left.fingers.Length * 3];
             _inside[HandSide.Left] = new bool[left.fingers.Length];
-            _targetDeg[HandSide.Right] = new float[right.fingers.Length][];
             _neutralDeg[HandSide.Right] =
                 new float[right.fingers.Length][];
             _errorDeg[HandSide.Right] =
                 new float[right.fingers.Length * 3];
             _inside[HandSide.Right] = new bool[right.fingers.Length];
-            _prevActualDeg[HandSide.Left] =
-                new float[left.fingers.Length][];
-            _convergedJoints[HandSide.Left] =
-                new bool[left.fingers.Length][];
-            _stableRun[HandSide.Left] = new int[left.fingers.Length][];
-            _prevActualDeg[HandSide.Right] =
-                new float[right.fingers.Length][];
-            _convergedJoints[HandSide.Right] =
-                new bool[right.fingers.Length][];
-            _stableRun[HandSide.Right] = new int[right.fingers.Length][];
 
             _bilateralDwell = 0f;
             _overlapSeconds = 0f;
@@ -194,13 +178,34 @@ namespace Neuralife.VirtualHand.Rehabilitation
 
         bool ValidatePlan(HandSide side, SidePlan plan)
         {
+            // r2 (review v8): the spec needs TWO OR MORE fingers per
+            // side - a single-finger plan is a different exercise
             if (plan == null || plan.fingers == null ||
-                plan.fingers.Length < 1 ||
+                plan.fingers.Length < 2 ||
                 plan.flexions == null ||
                 plan.flexions.Length != plan.fingers.Length)
             {
                 LastRefusal = side + "-plan-invalid-shape";
                 return false;
+            }
+            // the explicit per-joint angle targets are MANDATORY: 3
+            // degrees per finger, every value finite and legal
+            if (plan.jointDeg == null ||
+                plan.jointDeg.Length != plan.fingers.Length * 3)
+            {
+                LastRefusal = side + "-joint-targets-missing";
+                return false;
+            }
+            foreach (var d in plan.jointDeg)
+            {
+                if (float.IsNaN(d) || float.IsInfinity(d) || d < 0f ||
+                    d > 150f)
+                {
+                    LastRefusal = side + "-joint-target-out-of-range " +
+                        d.ToString("0.###",
+                            CultureInfo.InvariantCulture);
+                    return false;
+                }
             }
             foreach (var f in plan.fingers)
             {
@@ -224,6 +229,21 @@ namespace Neuralife.VirtualHand.Rehabilitation
             return true;
         }
 
+        /// <summary>r2: unpacks the flat per-finger target triplets into
+        /// the per-finger [3] array the observer scores against.</summary>
+        static float[][] UnpackTargets(SidePlan plan)
+        {
+            var outList = new float[plan.fingers.Length][];
+            for (int f = 0; f < plan.fingers.Length; f++)
+                outList[f] = new[]
+                {
+                    plan.jointDeg[f * 3],
+                    plan.jointDeg[f * 3 + 1],
+                    plan.jointDeg[f * 3 + 2],
+                };
+            return outList;
+        }
+
         static bool SamePlan(SidePlan a, SidePlan b)
         {
             if (a.fingers.Length != b.fingers.Length) return false;
@@ -235,6 +255,11 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 if (Mathf.Abs(a.flexions[i] - b.flexions[i]) > 1e-4f)
                     return false;
             }
+            // r2 (review v8): identical ANGLE targets are equally
+            // mirror-derived - the fingers must aim at different poses
+            for (int i = 0; i < a.jointDeg.Length; i++)
+                if (Mathf.Abs(a.jointDeg[i] - b.jointDeg[i]) > 1e-4f)
+                    return false;
             return true;
         }
 
@@ -256,11 +281,10 @@ namespace Neuralife.VirtualHand.Rehabilitation
             foreach (var side in new[] { HandSide.Left, HandSide.Right })
             {
                 var fingers = _fingers[side];
-                var targets = new float[fingers.Length][];
+                // r2 (review v8): the angle targets were ALREADY FROZEN
+                // by ConfigureIndependentTargets - arming only records
+                // the neutral baseline and opens the dwell window
                 var neutrals = new float[fingers.Length][];
-                var prev = new float[fingers.Length][];
-                var converged = new bool[fingers.Length][];
-                var stable = new int[fingers.Length][];
                 // the dwell window opens ALL-INSIDE at the neutral
                 // baseline and ANDs down from there (fail-closed
                 // contiguity)
@@ -268,11 +292,7 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 for (int f = 0; f < fingers.Length; f++)
                 {
                     var ch = FingerChannels[fingers[f]];
-                    targets[f] = new float[3];
                     neutrals[f] = new float[3];
-                    prev[f] = new float[3];
-                    converged[f] = new bool[3];
-                    stable[f] = new int[3];
                     inside[f] = true;
                     for (int i = 0; i < 3; i++)
                     {
@@ -280,11 +300,7 @@ namespace Neuralife.VirtualHand.Rehabilitation
                         neutrals[f][i] = r.Valid ? r.DeltaDeg : 0f;
                     }
                 }
-                _targetDeg[side] = targets;
                 _neutralDeg[side] = neutrals;
-                _prevActualDeg[side] = prev;
-                _convergedJoints[side] = converged;
-                _stableRun[side] = stable;
                 _inside[side] = inside;
             }
             return true;
@@ -437,16 +453,15 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 _lastConsumedRevision = snap.Revision;
                 anyConsumed = true;
 
-                // per-joint errors against the plan targets
+                // per-joint errors against the FROZEN plan targets -
+                // r2 (review v8): the targets were frozen at configure
+                // time; the measured actual can never become its own
+                // target, so unseen-angle accuracy is genuinely tested
                 var fingers = _fingers[side];
-                var flex = _flexions[side];
                 var targets = _targetDeg[side];
                 var neutrals = _neutralDeg[side];
                 var errors = _errorDeg[side];
                 var inside = _inside[side];
-                var prev = _prevActualDeg[side];
-                var converged = _convergedJoints[side];
-                var stable = _stableRun[side];
                 var errorIdx = 0;
                 for (int f = 0; f < fingers.Length; f++)
                 {
@@ -457,31 +472,7 @@ namespace Neuralife.VirtualHand.Rehabilitation
                         var actual = r.Valid
                             ? r.DeltaDeg - neutrals[f][i]
                             : float.NaN;
-                        // r1 target model: the per-joint target
-                        // latches from the live readback only once
-                        // the routed composer has CONVERGED the
-                        // joint (stable readback across the sample
-                        // window and actually flexed for flex > 0)
-                        // - never from the pre-intent arm sample
-                        if (!converged[f][i])
-                        {
-                            if (!float.IsNaN(actual) &&
-                                Mathf.Abs(actual - prev[f][i]) <=
-                                convergenceEpsDeg)
-                                stable[f][i]++;
-                            else
-                                stable[f][i] = 0;
-                            prev[f][i] = actual;
-                            if (stable[f][i] >=
-                                convergeSamplesRequired &&
-                                (flex[f] <= 0f || actual >= 1f))
-                            {
-                                converged[f][i] = true;
-                                targets[f][i] = Mathf.Max(actual, 0f);
-                            }
-                        }
-                        var insideNow = converged[f][i] &&
-                                        !float.IsNaN(actual) &&
+                        var insideNow = !float.IsNaN(actual) &&
                                         Mathf.Abs(actual -
                                             targets[f][i]) <=
                                         toleranceDeg;

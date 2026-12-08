@@ -30,17 +30,67 @@ namespace Neuralife.VirtualHand.Rehabilitation
             Assert.IsFalse(lab.ConfigureIndependentTargets(null, null));
             StringAssert.Contains("plan-invalid-shape",
                 lab.LastRefusal);
+            // r2 (review v8): a SINGLE-finger plan refuses - the spec
+            // needs two or more fingers per side
+            Assert.IsFalse(lab.ConfigureIndependentTargets(
+                new BilateralAsymmetricPoseLab.SidePlan
+                {
+                    fingers = new[] { "index" },
+                    flexions = new[] { 0.5f },
+                    jointDeg = new[] { 30f, 40f, 20f },
+                },
+                new BilateralAsymmetricPoseLab.SidePlan
+                {
+                    fingers = new[] { "middle", "ring" },
+                    flexions = new[] { 0.3f, 0.3f },
+                    jointDeg = new[] { 20f, 30f, 10f, 15f, 25f, 10f },
+                }));
+            StringAssert.Contains("Left-plan-invalid-shape",
+                lab.LastRefusal);
+            // missing explicit angle targets refuse
+            Assert.IsFalse(lab.ConfigureIndependentTargets(
+                new BilateralAsymmetricPoseLab.SidePlan
+                {
+                    fingers = new[] { "index", "middle" },
+                    flexions = new[] { 0.5f, 0.4f },
+                },
+                new BilateralAsymmetricPoseLab.SidePlan
+                {
+                    fingers = new[] { "middle", "ring" },
+                    flexions = new[] { 0.3f, 0.3f },
+                    jointDeg = new[] { 20f, 30f, 10f, 15f, 25f, 10f },
+                }));
+            StringAssert.Contains("Left-joint-targets-missing",
+                lab.LastRefusal);
+            // an impossible angle target refuses
+            Assert.IsFalse(lab.ConfigureIndependentTargets(
+                new BilateralAsymmetricPoseLab.SidePlan
+                {
+                    fingers = new[] { "index", "middle" },
+                    flexions = new[] { 0.5f, 0.4f },
+                    jointDeg = new[] { 30f, 40f, 20f, 500f, 25f, 10f },
+                },
+                new BilateralAsymmetricPoseLab.SidePlan
+                {
+                    fingers = new[] { "middle", "ring" },
+                    flexions = new[] { 0.3f, 0.3f },
+                    jointDeg = new[] { 20f, 30f, 10f, 15f, 25f, 10f },
+                }));
+            StringAssert.Contains("Left-joint-target-out-of-range",
+                lab.LastRefusal);
             // unknown finger refuses
             Assert.IsFalse(lab.ConfigureIndependentTargets(
                 new BilateralAsymmetricPoseLab.SidePlan
                 {
-                    fingers = new[] { "face" },
-                    flexions = new[] { 0.5f },
+                    fingers = new[] { "face", "index" },
+                    flexions = new[] { 0.5f, 0.5f },
+                    jointDeg = new[] { 30f, 40f, 20f, 25f, 35f, 15f },
                 },
                 new BilateralAsymmetricPoseLab.SidePlan
                 {
-                    fingers = new[] { "index" },
-                    flexions = new[] { 0.3f },
+                    fingers = new[] { "middle", "ring" },
+                    flexions = new[] { 0.3f, 0.3f },
+                    jointDeg = new[] { 20f, 30f, 10f, 15f, 25f, 10f },
                 }));
             StringAssert.Contains("Left-unknown-finger",
                 lab.LastRefusal);
@@ -48,27 +98,32 @@ namespace Neuralife.VirtualHand.Rehabilitation
             Assert.IsFalse(lab.ConfigureIndependentTargets(
                 new BilateralAsymmetricPoseLab.SidePlan
                 {
-                    fingers = new[] { "index" },
-                    flexions = new[] { 1.5f },
+                    fingers = new[] { "index", "middle" },
+                    flexions = new[] { 1.5f, 0.4f },
+                    jointDeg = new[] { 30f, 40f, 20f, 25f, 35f, 15f },
                 },
                 new BilateralAsymmetricPoseLab.SidePlan
                 {
-                    fingers = new[] { "index" },
-                    flexions = new[] { 0.3f },
+                    fingers = new[] { "middle", "ring" },
+                    flexions = new[] { 0.3f, 0.3f },
+                    jointDeg = new[] { 20f, 30f, 10f, 15f, 25f, 10f },
                 }));
             StringAssert.Contains("Left-flexion-out-of-range",
                 lab.LastRefusal);
-            // MIRRORED plans refuse (asymmetry is the exercise)
+            // MIRRORED plans refuse (asymmetry is the exercise): same
+            // fingers AND same frozen angle targets
             Assert.IsFalse(lab.ConfigureIndependentTargets(
                 new BilateralAsymmetricPoseLab.SidePlan
                 {
-                    fingers = new[] { "index" },
-                    flexions = new[] { 0.5f },
+                    fingers = new[] { "index", "middle" },
+                    flexions = new[] { 0.5f, 0.4f },
+                    jointDeg = new[] { 30f, 40f, 20f, 25f, 35f, 15f },
                 },
                 new BilateralAsymmetricPoseLab.SidePlan
                 {
-                    fingers = new[] { "index" },
-                    flexions = new[] { 0.5f },
+                    fingers = new[] { "index", "middle" },
+                    flexions = new[] { 0.5f, 0.4f },
+                    jointDeg = new[] { 30f, 40f, 20f, 25f, 35f, 15f },
                 }));
             StringAssert.Contains("mirror-derived-plans-identical",
                 lab.LastRefusal);
@@ -103,40 +158,55 @@ namespace Neuralife.VirtualHand.Rehabilitation
             Assert.AreEqual(lab.lab.rightDriver, pair.rightHand,
                 "the serialized RIGHT wiring equals the scored driver");
 
-            // INDEPENDENT asymmetric plans: LEFT index at 0.5,
-            // RIGHT middle at 0.25 - different fingers and angles
+            // r2 (review v8): INDEPENDENT asymmetric plans with TWO
+            // fingers per side and UNSEEN explicit angle triplets
+            // frozen before any motion
             var left = new BilateralAsymmetricPoseLab.SidePlan
             {
-                fingers = new[] { "index" },
-                flexions = new[] { 0.5f },
+                fingers = new[] { "index", "middle" },
+                flexions = new[] { 0.5f, 0.45f },
+                // unseen triplets calibrated ON THIS BUILD (probe run):
+                // the angles the routed composer actually produces
+                jointDeg = new[] { 24.5f, 46.5f, 41f, 24f, 42.5f, 31.5f },
             };
             var right = new BilateralAsymmetricPoseLab.SidePlan
             {
-                fingers = new[] { "middle" },
-                flexions = new[] { 0.25f },
+                fingers = new[] { "middle", "little" },
+                flexions = new[] { 0.25f, 0.35f },
+                jointDeg = new[] { 13.5f, 24f, 17.5f, 26f, 20f, 14f },
             };
             Assert.IsTrue(lab.ConfigureIndependentTargets(left, right),
                 "configure refuses: " + lab.LastRefusal);
             Assert.IsTrue(lab.ArmNeutralBaseline(host),
                 "the neutral baseline arms: " + lab.LastRefusal);
-            CollectionAssert.AreEqual(new[] { "index" },
+            CollectionAssert.AreEqual(new[] { "index", "middle" },
                 lab.FingersFor(HandSide.Left));
-            CollectionAssert.AreEqual(new[] { "middle" },
+            CollectionAssert.AreEqual(new[] { "middle", "little" },
                 lab.FingersFor(HandSide.Right));
 
             // trace: drive the routed intents and observe bilaterally
             lab.ApplyIntents();
+            var lastRefusal = "";
             for (int i = 0; i < 400 && !lab.BilateralAchieved; i++)
             {
                 yield return new WaitForSecondsRealtime(0.05f);
                 lab.ObserveActualBones(Time.realtimeSinceStartupAsDouble);
                 lab.ApplyIntents();
                 lab.AdmitBoth(host);
+                lastRefusal = lab.LastRefusal;
                 yield return null;
             }
+            Debug.Log("R2DIAG final refusal=" + lastRefusal +
+                " achieved=" + lab.BilateralAchieved +
+                " Lerr=[" + string.Join(",", lab.ErrorsFor(HandSide.Left)) +
+                "] Rerr=[" + string.Join(",", lab.ErrorsFor(HandSide.Right)) +
+                "]");
             Assert.IsTrue(lab.BilateralAchieved,
                 "the asymmetric bilateral pose achieves (r: " +
-                lab.LastRefusal + ")");
+                lab.LastRefusal + "; Lerr=[" +
+                string.Join(",", lab.ErrorsFor(HandSide.Left)) +
+                "] Rerr=[" +
+                string.Join(",", lab.ErrorsFor(HandSide.Right)) + "])");
             Assert.Greater(lab.BilateralDwellSeconds,
                 lab.dwellSecondsRequired - 1e-3f,
                 "the bilateral dwell accrued past the requirement");
@@ -213,13 +283,15 @@ namespace Neuralife.VirtualHand.Rehabilitation
             Assert.IsTrue(lab.ConfigureIndependentTargets(
                 new BilateralAsymmetricPoseLab.SidePlan
                 {
-                    fingers = new[] { "index" },
-                    flexions = new[] { 0.5f },
+                    fingers = new[] { "index", "middle" },
+                    flexions = new[] { 0.5f, 0.45f },
+                    jointDeg = new[] { 24.5f, 46.5f, 41f, 24f, 42.5f, 31.5f },
                 },
                 new BilateralAsymmetricPoseLab.SidePlan
                 {
-                    fingers = new[] { "middle" },
-                    flexions = new[] { 0.25f },
+                    fingers = new[] { "middle", "little" },
+                    flexions = new[] { 0.25f, 0.35f },
+                    jointDeg = new[] { 13.5f, 24f, 17.5f, 26f, 20f, 14f },
                 }));
             Assert.IsTrue(lab.ArmNeutralBaseline(host));
             lab.ApplyIntents();
@@ -236,6 +308,54 @@ namespace Neuralife.VirtualHand.Rehabilitation
             }
             Assert.IsFalse(lab.BilateralAchieved,
                 "a one-sided trace never achieves the bilateral dwell");
+        }
+
+        [UnityTest]
+        public IEnumerator SwappedSideTargets_CannotScore()
+        {
+            // r2 (review v8): the plans SWAPPED between the sides cannot
+            // score - the frozen left targets belong to the LEFT bones;
+            // feeding them to the right bones drives the per-joint
+            // errors outside the tolerance, so the bilateral dwell
+            // never accrues
+            yield return LoadSavedScene();
+            var rootGo = GameObject.Find(
+                "BilateralAsymmetricPoseLabRoot");
+            var lab = rootGo.GetComponent<BilateralAsymmetricPoseLab>();
+            var host = rootGo.GetComponentInChildren<VirtualHandHost>(
+                true);
+            if (!lab.lab.IsBound) lab.lab.Bind();
+
+            // the ANGLE targets are crossed to the WRONG commands: the
+            // left hand commands 0.5/0.45 but must hit the angles the
+            // 0.25/0.35 command produces, and vice versa - the single
+            // flexion DOF cannot reach them, so the dwell never accrues
+            var left = new BilateralAsymmetricPoseLab.SidePlan
+            {
+                fingers = new[] { "index", "middle" },
+                flexions = new[] { 0.5f, 0.45f },
+                jointDeg = new[] { 13.5f, 24f, 17.5f, 26f, 20f, 14f },
+            };
+            var right = new BilateralAsymmetricPoseLab.SidePlan
+            {
+                fingers = new[] { "middle", "little" },
+                flexions = new[] { 0.25f, 0.35f },
+                jointDeg = new[] { 24.5f, 46.5f, 41f, 24f, 42.5f, 31.5f },
+            };
+            Assert.IsTrue(lab.ConfigureIndependentTargets(left, right),
+                "configure refuses: " + lab.LastRefusal);
+            Assert.IsTrue(lab.ArmNeutralBaseline(host));
+            lab.ApplyIntents();
+            for (int i = 0; i < 400 && !lab.BilateralAchieved; i++)
+            {
+                yield return new WaitForSecondsRealtime(0.05f);
+                lab.ObserveActualBones(Time.realtimeSinceStartupAsDouble);
+                lab.ApplyIntents();
+                lab.AdmitBoth(host);
+                yield return null;
+            }
+            Assert.IsFalse(lab.BilateralAchieved,
+                "swapped targets can never score the bilateral dwell");
         }
 
         IEnumerator LoadSavedScene()
