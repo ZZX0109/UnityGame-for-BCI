@@ -58,6 +58,14 @@ namespace Neuralife.VirtualHand.Rehabilitation
         [Tooltip("Bounded operator input: max dwell seconds.")]
         public float maxDwellSeconds = 30f;
 
+        [Header("r12: held-H cadence (documented operator action)")]
+        [Tooltip("Seconds between two re-submissions while H is " +
+                 "held down (a fresh revision each time, so the " +
+                 "runtime sampling loop consumes fresh routed " +
+                 "frames).")]
+        public float holdCadence = 0.1f;
+        double _lastHoldResubmit;
+
         static readonly string[] SideNames = { "left", "right" };
 
         /// <summary>Side labels for the operator readout (left/right).</summary>
@@ -140,6 +148,7 @@ namespace Neuralife.VirtualHand.Rehabilitation
         public void ResetOperator()
         {
             LastOperatorRefusal = string.Empty;
+            _operatorHold = false;
             if (lab != null) lab.Reset();
         }
 
@@ -358,11 +367,110 @@ namespace Neuralife.VirtualHand.Rehabilitation
             // H holds the CONFIGURED partial-angle target through the
             // authorized lane (bounded 0..1 flexions derived from the
             // configured target scaled into the command domain), so the
-            // saved scene is operable from normal input alone. Repeated
-            // presses also re-submit the held pose as fresh revisions,
-            // which is what keeps the causal ledger accepting scoring
-            // samples while the hold is graded.
-            if (Input.GetKeyDown(KeyCode.H)) HoldConfiguredTargetFromUi();
+            // saved scene is operable from normal input alone.
+            if (Input.GetKeyDown(KeyCode.H)) BeginOperatorHold();
+            if (Input.GetKeyUp(KeyCode.H)) EndOperatorHold();
+
+            // r12 (review 2026-12-08-2215): the hold cadence runs in
+            // the OperatorHoldRoutine coroutine (started by the H
+            // key-down / BeginOperatorHold) — a fresh authorized
+            // revision every documented 0.1 s, so the lab's runtime
+            // sampling loop always has a newly routed frame to consume.
+        }
+
+        /// <summary>r12: whether the documented CONTINUOUS operator
+        /// hold is active (H held down, or the explicit action taken).
+        /// </summary>
+        public bool OperatorHoldActive => _operatorHold;
+        bool _operatorHold;
+
+        /// <summary>r12 (review 2026-12-08-2215): the EXPLICIT
+        /// continuous operator action — runs the documented cadence (a
+        /// fresh authorized revision every holdCadence seconds until
+        /// EndOperatorHold/Reset). This is what the H key-down maps
+        /// onto. The first hold of a configuration starts with the
+        /// documented calibration phase (a half-curl, converged and
+        /// recorded by the lab, then back to open) so the
+        /// degree-to-command conversion stays task-owned and MEASURED.
+        /// </summary>
+        public bool BeginOperatorHold()
+        {
+            if (lab == null || !lab.Configured)
+            {
+                LastOperatorRefusal = "no-target-configured";
+                return false;
+            }
+            if (!_operatorHold)
+            {
+                _operatorHold = true;
+                _lastHoldResubmit = 0;
+                StartCoroutine(OperatorHoldRoutine());
+            }
+            return true;
+        }
+
+        /// <summary>r12: ends the continuous hold (the H key-up maps
+        /// here; the last submitted lane frame keeps routing).</summary>
+        public void EndOperatorHold() => _operatorHold = false;
+
+        System.Collections.IEnumerator OperatorHoldRoutine()
+        {
+            // documented calibration phase: half-curl -> converge ->
+            // RECORD AT THE HALF-CURL POSE -> open -> converge (the
+            // recorded deltas are the half-curl response, so the
+            // degree-to-command conversion is task-owned and measured)
+            lab.RecordHalfCurl(null);
+            for (int phase = 0; phase < 2 && _operatorHold; phase++)
+            {
+                var flex = phase == 0 ? 0.5f : 0f;
+                HoldFinger(lab.ConfiguredFirstChannel(),
+                    new[] { flex, flex, flex });
+                // converge: wait until three consecutive bone polls
+                // agree within 0.5 degrees (the composer slew is done)
+                var last = float.NaN;
+                int stable = 0;
+                for (int i = 0; i < 600 && stable < 3 && _operatorHold; i++)
+                {
+                    yield return new WaitForSecondsRealtime(0.05f);
+                    var r = lab.lab.ReadDrivenJoint(
+                        lab.ConfiguredSide, lab.ConfiguredFirstChannel());
+                    if (!r.Valid) continue;
+                    stable = Mathf.Abs(r.DeltaDeg - last) < 0.5f
+                        ? stable + 1 : 0;
+                    last = r.DeltaDeg;
+                }
+                if (phase == 0)
+                {
+                    // AT the settled half-curl pose: the actual-bone
+                    // deltas ARE the measured response
+                    var reading = new float[3];
+                    bool allValid = true;
+                    for (int j = 0; j < 3; j++)
+                    {
+                        var r = lab.lab.ReadDrivenJoint(
+                            lab.ConfiguredSide,
+                            lab.ConfiguredFirstChannel() + j);
+                        if (!r.Valid) { allValid = false; break; }
+                        reading[j] = r.DeltaDeg;
+                    }
+                    lab.RecordHalfCurl(allValid ? reading : null);
+                }
+            }
+            // the measured half-curl makes the conversion exact;
+            // until then the runtime keeps submitting the conservative
+            // estimate every cadence tick (documented: 0.1 s)
+            _lastHoldResubmit = 0;
+            while (_operatorHold)
+            {
+                if (Time.realtimeSinceStartupAsDouble -
+                    _lastHoldResubmit > holdCadence)
+                {
+                    _lastHoldResubmit =
+                        Time.realtimeSinceStartupAsDouble;
+                    HoldConfiguredTargetFromUi();
+                }
+                yield return null;
+            }
         }
 
         /// <summary>The keyboard route: derive the bounded flexions from

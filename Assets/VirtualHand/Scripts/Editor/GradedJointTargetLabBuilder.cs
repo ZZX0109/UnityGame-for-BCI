@@ -49,6 +49,12 @@ namespace Neuralife.VirtualHand.Rehabilitation
             lab.rightDriver = right.GetComponentInChildren<HandRigDriver>();
 
             var graded = root.AddComponent<GradedJointTargetLab>();
+            // r12 (review 2026-12-08-2215): the saved scene runs the
+            // production runtime sampling loop — the lab consumes the
+            // fresh routed frames the panel's continuous operator hold
+            // submits, so the saved scene scores without any
+            // test-driven scoring loop
+            graded.runtimeSampling = true;
             graded.lab = lab;
             // Bind BEFORE the router claims a driver: CacheBones fails
             // under the exclusive control-writer claim, so the JointLab

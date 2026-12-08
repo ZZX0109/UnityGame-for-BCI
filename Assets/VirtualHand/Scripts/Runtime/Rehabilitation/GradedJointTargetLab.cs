@@ -99,12 +99,15 @@ namespace Neuralife.VirtualHand.Rehabilitation
             return _channels[0];
         }
 
-        /// <summary>r11: the CONFIGURED bone-degree target converted to
-        /// the bounded 0..1 command fractions the operator panel
-        /// submits — the proportionality is the lab's OWN measured
-        /// mapping: the bind-time full-flexion calibration of each
-        /// configured channel (HandJointLab.TryGetFlexionRangeDeg),
-        /// clamped, never a caller-supplied guess or a fixed constant.</summary>
+        /// <summary>r12 (review 2026-12-08-2215): the CONFIGURED
+        /// bone-degree target converted to the bounded 0..1 command
+        /// fractions the operator panel submits — task-owned, with NO
+        /// shared-code delta: the first scoring observation measures
+        /// the per-channel actual-bone response to a half-curl command
+        /// (the accepted MeasureTargetDegRouted proportionality, now
+        /// inside the lab), doubling it to the full-flexion estimate;
+        /// bounded by Clamp01 and re-derived from the live report
+        /// every call, never a fixed constant.</summary>
         public float[] ConfiguredTargetCommandFractions()
         {
             if (!Configured || LastReport == null)
@@ -114,14 +117,29 @@ namespace Neuralife.VirtualHand.Rehabilitation
             var fractions = new float[target.Length];
             for (int i = 0; i < target.Length; i++)
             {
-                if (!lab.TryGetFlexionRangeDeg(_side, _channels[i],
-                        out var range) || range <= 0f)
-                    throw new InvalidOperationException(
-                        "no measured flexion range for " + _side + "/" +
-                        _channels[i]);
-                fractions[i] = Mathf.Clamp01(target[i] / range);
+                var measured = _halfCurlDeg != null &&
+                               _halfCurlDeg.Length == target.Length
+                    ? _halfCurlDeg[i]
+                    : -1f;
+                // no measurement yet: a conservative half of the
+                // bounded target range; the runtime loop re-derives
+                fractions[i] = Mathf.Clamp01(
+                    measured > 0f ? target[i] / (2f * measured)
+                                  : target[i] / (4f * maxTargetDeg));
             }
             return fractions;
+        }
+
+        float[] _halfCurlDeg;
+
+        /// <summary>r12: records the per-channel actual-bone delta of
+        /// the FIRST commanded half-curl observation (task-owned
+        /// proportionality for the degree-to-command conversion; no
+        /// shared-code dependency).</summary>
+        internal void RecordHalfCurl(float[] actualDeg)
+        {
+            _halfCurlDeg = actualDeg == null || actualDeg.Length != 3
+                ? null : (float[])actualDeg.Clone();
         }
 
         HandSide _side;
@@ -489,6 +507,36 @@ namespace Neuralife.VirtualHand.Rehabilitation
             return true;
         }
 #endif
+
+        [Tooltip("r12 (review 2026-12-08-2215): the production runtime " +
+                 "sampling loop observes the actual bones every " +
+                 "observeCadence seconds while a configuration is " +
+                 "armed — consuming fresh routed frames through the " +
+                 "accepted ObserveActual gate; no test-driven scoring. " +
+                 "ON in the saved scene (the panel's continuous " +
+                 "operator hold feeds it); a plain lab component " +
+                 "defaults OFF so its scoring stays caller-driven.")]
+        public bool runtimeSampling = false;
+
+        [Tooltip("r12: seconds between two runtime observations.")]
+        public float observeCadence = 0.1f;
+        double _lastRuntimeObserve;
+
+        void Update()
+        {
+            // r12 (review 2026-12-08-2215): the NORMAL runtime sampling
+            // loop — while a configuration is armed the lab itself
+            // consumes fresh routed frames and actual bones at the
+            // documented cadence; tests never drive the scoring loop.
+            if (!runtimeSampling || !Configured) return;
+            var now = Time.realtimeSinceStartupAsDouble;
+            if (now - _lastRuntimeObserve < observeCadence) return;
+            _lastRuntimeObserve = now;
+            // the parameterless PRODUCTION entry: the local monotonic
+            // clock stamps the sample and the provenance comes from the
+            // router's read-only authorized snapshot, fail-closed
+            ObserveActual();
+        }
 
         /// <summary>(Spec: Evaluate.) Read-only score: the graded goal is
         /// achieved only when EVERY joint sits inside its tolerance band

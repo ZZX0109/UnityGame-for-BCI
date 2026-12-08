@@ -709,6 +709,9 @@ namespace Neuralife.VirtualHand.Rehabilitation
             // with NO test-only bootstrap on the positive path
             Assert.IsTrue(panel.RuntimeGrantActive,
                 "the panel holds a MANUAL grant after its own Start");
+            Assert.IsTrue(lab.runtimeSampling,
+                "the saved scene runs the production runtime sampling " +
+                "loop (r12)");
             Assert.IsNotNull(lab.inputRouter,
                 "the graded lab resolves the router through the panel");
 
@@ -766,15 +769,21 @@ namespace Neuralife.VirtualHand.Rehabilitation
             StringAssert.Contains("source=actual-bone-deg", readout,
                 "the live readout shows the provenance source");
 
-            // r11 (review 2026-12-08-2018): the POSITIVE is the REAL
-            // KEYBOARD path — the panel's Update maps Input.GetKeyDown(H)
-            // onto HoldConfiguredTargetFromUi, which derives the bounded
-            // flexions from the CONFIGURED target and submits them
-            // through the authorized lane (batchmode cannot inject real
-            // key events; the tested method IS the mapped one)
-            Assert.IsTrue(panel.HoldConfiguredTargetFromUi(),
-                "the keyboard hold submits the configured target: " +
+            // r12 (review 2026-12-08-2215): the operator takes the
+            // EXPLICIT CONTINUOUS hold action once (the H key-down maps
+            // onto BeginOperatorHold) — from there the RUNTIME drives
+            // everything: the panel re-submits a fresh authorized
+            // revision every documented 0.1 s cadence tick, the
+            // router's own Update tick routes each one, and the lab's
+            // runtime sampling loop observes the actual bones every
+            // observeCadence seconds. The scoring loop below contains
+            // NO direct ObserveActual or HoldConfiguredTargetFromUi
+            // calls — it only polls the read-only Evaluate report.
+            Assert.IsTrue(panel.BeginOperatorHold(),
+                "the continuous operator hold starts: " +
                 panel.LastOperatorRefusal);
+            Assert.IsTrue(panel.OperatorHoldActive,
+                "the hold stays active (held/repeated H)");
             var settled = false;
             for (int i = 0; i < 600 && !settled; i++)
             {
@@ -791,21 +800,17 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 "the routed bones settled AT the unseen goal through the " +
                 "UI hold");
 
-            // r11: each scoring sample consumes a FRESH routed revision
-            // through the REAL input path — the operator re-presses H
-            // (the Update-mapped keyboard route submits a new revision)
-            // and the router's OWN Update tick routes it; the lab then
-            // observes the causally routed snapshot and the contiguous
-            // dwell accumulates to achievement
-            for (int i = 0; i < 10; i++)
+            // runtime sampling: the lab consumes the fresh routed
+            // frames itself; this loop only WAITS on the read-only
+            // report until the contiguous dwell crosses the requirement
+            var achieved = false;
+            for (int i = 0; i < 600 && !achieved; i++)
             {
-                Assert.IsTrue(panel.HoldConfiguredTargetFromUi(),
-                    "keyboard re-press " + i + " submits: " +
-                    panel.LastOperatorRefusal);
                 yield return new WaitForSecondsRealtime(0.05f);
-                Assert.IsTrue(lab.ObserveActual(),
-                    "settle observe " + i + ": " + lab.LastRefusal);
+                achieved = lab.Evaluate()?.Achieved ?? false;
             }
+            Assert.IsTrue(achieved,
+                "the runtime sampling loop scored the hold to achievement");
             readout = panel.BuildReadout();
             StringAssert.Contains("dwell=", readout,
                 "the live readout shows the dwell");

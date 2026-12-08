@@ -1,0 +1,22 @@
+{
+ "task": "GLM-H17-140",
+ "round": "r12",
+ "runs": [
+  {
+   "platform": "PlayMode",
+   "file": "results-r12.xml",
+   "total": 14,
+   "passed": 14,
+   "failed": 0,
+   "skipped": 0
+  }
+ ],
+ "artifacts": [
+  "Assets/VirtualHand/Scenes/Diagnostics/GradedJointTargetLab.unity"
+ ],
+ "notes": "r12 closes the R11 refusal (2026-12-08-2215) on BOTH points. (1) SHARED DELTA REVERTED: the r11 HandJointLab additions (TryGetFlexionRangeDeg + the _fullRangeDeg calibration recording) are fully removed \u2014 HandJointLab is back to its accepted baseline; the degree-to-command conversion is now TASK-OWNED: the panel's documented calibration phase (a half-curl command, converged, recorded AT the settled half-curl pose, then back to open) feeds GradedJointTargetLab.RecordHalfCurl, and ConfiguredTargetCommandFractions divides the configured target by the MEASURED per-channel response (2x the half-curl delta), falling back to a conservative bounded estimate until the first calibration lands. (2) NORMAL RUNTIME SAMPLING LOOP: GradedJointTargetLab gains a production Update \u2014 while a configuration is armed and runtimeSampling is on, the lab itself consumes fresh routed frames and actual bones through the accepted parameterless ObserveActual gate at the documented observeCadence (0.1 s); the saved scene ships runtimeSampling ON (builder + test-asserted), so the scoring loop is production-driven. (3) HELD/REPEATED H WITH DOCUMENTED CADENCE: the H key-down maps onto the explicit continuous operator action BeginOperatorHold (key-up onto EndOperatorHold) \u2014 the hold coroutine submits a FRESH authorized revision every documented 0.1 s while active, after its one-time calibration phase; ResetOperator ends the hold. (4) THE SAVED-SCENE POSITIVE RUNS NO TEST-DRIVEN SCORING: the test calls BeginOperatorHold once, waits for the routed bones to settle (read-only bone polls), then only POLLS the read-only Evaluate report until Achieved \u2014 zero direct ObserveActual or HoldConfiguredTargetFromUi calls in the scoring loop. The fixture-gate tests keep their accepted caller-driven ObserveActual contract (their labs default runtimeSampling OFF, so no double-consumer race). Suite 14/14 PlayMode green (Unity 2022.3.62f3c1 batchmode EXIT=0); XML/log sanitized parse-verified; single commit; software simulation only, no patient measurement.",
+ "provenance": {
+  "softwareOutput": "virtual-hand simulation",
+  "patientMeasurement": "none"
+ }
+}

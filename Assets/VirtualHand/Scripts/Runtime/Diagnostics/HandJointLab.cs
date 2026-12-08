@@ -68,12 +68,6 @@ namespace Neuralife.VirtualHand.Diagnostics
             new Dictionary<HandSide, Dictionary<int, List<string>>>();
         private readonly Dictionary<HandSide, Dictionary<Transform, Quaternion>> _restRotations =
             new Dictionary<HandSide, Dictionary<Transform, Quaternion>>();
-        // r11 (GLM-H17-140): the bind-time calibration measurement — the
-        // full-flexion local delta (degrees) each channel produces at
-        // command fraction 1.0 in isolation. Read-only exposure via
-        // TryGetFlexionRangeDeg; no behavior change anywhere else.
-        private readonly Dictionary<HandSide, float[]> _fullRangeDeg =
-            new Dictionary<HandSide, float[]>();
 
         public bool IsBound => _boundBones.ContainsKey(HandSide.Left) &&
                                _boundBones.ContainsKey(HandSide.Right);
@@ -168,7 +162,6 @@ namespace Neuralife.VirtualHand.Diagnostics
 
         private void CalibrateSide(HandSide side, HandRigDriver driver)
         {
-            var ranges = new float[FlexionChannelCount];
             var bones = new Dictionary<int, Transform>();
             var paths = new Dictionary<int, string>();
             var coupled = new Dictionary<int, List<string>>();
@@ -202,7 +195,6 @@ namespace Neuralife.VirtualHand.Diagnostics
                         $"[HandJointLab] control index {FlexionControlIndices[channel]} on '{driver.name}' " +
                         "moved no native bone by more than 2 degrees; the accepted mapping appears broken.");
 
-                ranges[channel] = bestAngle;
                 bones[channel] = best;
                 paths[channel] = BonePath(driver.transform, best);
                 coupled[channel] = moved;
@@ -212,7 +204,6 @@ namespace Neuralife.VirtualHand.Diagnostics
             _boundBones[side] = bones;
             _boundPaths[side] = paths;
             _coupled[side] = coupled;
-            _fullRangeDeg[side] = ranges;
         }
 
         private static string BonePath(Transform root, Transform bone)
@@ -437,22 +428,6 @@ namespace Neuralife.VirtualHand.Diagnostics
             for (int c = 0; c < ControlChannelCount; c++)
                 controls[c] = Mathf.Clamp01(Control(side, c));
             driver.SetControls(controls);
-        }
-
-        /// <summary>(r11, GLM-H17-140.) The measured full-flexion range
-        /// of one flexion channel in degrees — the local bone delta the
-        /// <see cref="Bind"/> calibration recorded for command fraction
-        /// 1.0 in isolation. Read-only provenance for degree-to-command
-        /// conversions; false when unbound or the channel is invalid.</summary>
-        public bool TryGetFlexionRangeDeg(HandSide side, int channel,
-            out float fullRangeDeg)
-        {
-            fullRangeDeg = 0f;
-            if (side != HandSide.Left && side != HandSide.Right) return false;
-            if (channel < 0 || channel >= FlexionChannelCount) return false;
-            if (!_fullRangeDeg.TryGetValue(side, out var ranges)) return false;
-            fullRangeDeg = ranges[channel];
-            return fullRangeDeg > 0f;
         }
 
         public static bool TryGetFlexionChannel(int controlIndex, out int flexionChannel)
