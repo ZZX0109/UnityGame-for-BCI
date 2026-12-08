@@ -75,6 +75,7 @@ namespace Neuralife.VirtualHand.Rehabilitation
         long _lastSourceEpoch;
         double _lastSourceTimestamp = double.NaN;
         string _activeSourceLabel = "MANUAL";
+        double _derivedTimestamp = -1;  // r4: the parameterless ledger
         long _activeSourceEpoch;
         // duplicate-timestamp ledger of the last accepted sample
         double _lastAcceptedTimestamp = double.NaN;
@@ -128,27 +129,52 @@ namespace Neuralife.VirtualHand.Rehabilitation
 
         /// <summary>(Spec function: SampleActualOutput.) Reads the
         /// ACTUAL tip world position of the active side/finger through
-        /// the accepted sampler seam and measures the distance to the
-        /// target, plus a REAL freshness contract (r2, review hour0845):
-        /// consecutive samples must ADVANCE the tip's pose fingerprint or
-        /// the read is a stale echo of a frozen rig and refuses. Typed
-        /// refusals: missing sampler side, unresolved tip, nonfinite or
-        /// frozen reads.</summary>
+        /// the accepted sampler seam. r4 (review v10): there is NO
+        /// unlabeled bypass — the parameterless path DERIVES its stamp
+        /// through the same authorized (label, epoch, timestamp) gate
+        /// the operator route uses, from the lab's own monotonic
+        /// sample ledger.</summary>
         public bool SampleActualOutput()
         {
-            return SampleActualOutput(Time.unscaledTimeAsDouble);
+            // derived provenance: the lab vouches for its own readback
+            // (the accepted sampler seam), with a strictly advancing
+            // (epoch, timestamp) pair from the shared wall clock
+            double now = Time.unscaledTimeAsDouble;
+            if (now <= _derivedTimestamp)
+                now = _derivedTimestamp + 1e-3; // monotonic, never repeats
+            _derivedTimestamp = now;
+            return SampleActualOutput(DerivedSourceLabel,
+                DerivedSourceEpoch, now);
         }
 
-        /// <summary>r3 (review v7): overload with an EXPLICIT source
-        /// stamp — (sourceLabel, epoch, timestamp) must advance; a
-        /// duplicate (epoch, timestamp) pair is a typed refusal because
-        /// a replayed frame would otherwise double-count dwell.</summary>
+        /// <summary>r4 (review v10): the ONLY authorized provenance
+        /// class — the lab's own readback of the actual rig through the
+        /// accepted sampler seam. Any other label (REPLAY, DEVICE,
+        /// INFERENCE, ASSISTANCE, or free text) is a typed refusal;
+        /// a caller label can never smuggle a replayed frame in.</summary>
+        public const string DerivedSourceLabel = "MANUAL actual-bone";
+        /// <summary>r4: the epoch of the lab's own derived provenance
+        /// (the operator route reads this instead of hardcoding).</summary>
+        public const long DerivedSourceEpoch = 1;
+
+        /// <summary>r4 (review v10): the stamped gate — the label must be
+        /// EXACTLY the authorized MANUAL actual-bone class (whitelist,
+        /// Ordinal), the epoch positive, the timestamp finite and
+        /// strictly advancing per (epoch, timestamp). An EPOCH CHANGE
+        /// invalidates the whole trial (dwell/entry/movement evidence)
+        /// as a typed reset — a new observation epoch is a new trial.</summary>
         public bool SampleActualOutput(string sourceLabel, long epoch,
             double timestamp)
         {
             if (string.IsNullOrEmpty(sourceLabel))
             {
                 LastRefusal = "source-label-missing";
+                return false;
+            }
+            if (!string.Equals(sourceLabel, DerivedSourceLabel,
+                    System.StringComparison.Ordinal))
+            {
+                LastRefusal = "source-label-unauthorized";
                 return false;
             }
             if (epoch <= 0)
@@ -166,6 +192,18 @@ namespace Neuralife.VirtualHand.Rehabilitation
             {
                 LastRefusal = "duplicate-source-timestamp";
                 return false;
+            }
+            if (_lastSourceEpoch > 0 && epoch != _lastSourceEpoch)
+            {
+                // r4: an epoch switch invalidates the trial state —
+                // prior dwell/entry can never leak across epochs
+                ResetTrialState("source-epoch-changed");
+                _lastSourceTimestamp = double.NaN;
+                _lastSourceEpoch = epoch;
+                _activeSourceLabel = sourceLabel;
+                _activeSourceEpoch = epoch;
+                LastRefusal = "source-epoch-changed; trial reset";
+                return SampleActualOutput(timestamp);
             }
             _activeSourceLabel = sourceLabel;
             _activeSourceEpoch = epoch;
@@ -266,12 +304,14 @@ namespace Neuralife.VirtualHand.Rehabilitation
                                 .InvariantCulture) + " s)";
                     return false;
                 }
-                // r3 (review v7): the target MOVING mid-dwell resets the
-            // dwell even when the tip stays inside the radius — the old
-            // "target move within radius does not reset dwell" leak
+                // r4 (review v10): ANY target movement mid-dwell invalidates
+            // the dwell — the threshold is geometry, not a tuned number:
+            // the dwell anchor is the marker pose where the dwell
+            // STARTED, so the marker having moved AT ALL relative to
+            // that anchor (sqrMagnitude > 0) resets. A movement below
+            // the old 2 mm heuristic can no longer preserve dwell.
             if (_dwellTargetPosition.HasValue &&
-                (targetMarker.position - _dwellTargetPosition.Value)
-                    .sqrMagnitude >= 4e-6f)
+                targetMarker.position != _dwellTargetPosition.Value)
             {
                 _dwellSeconds = 0f;
                 _dwellStarted = true;
@@ -469,10 +509,12 @@ namespace Neuralife.VirtualHand.Rehabilitation
             }
             if (Input.GetKeyDown(KeyCode.H))
             {
-                // operator path: MANUAL provenance with a monotonic
-                // frame stamp (r3 gate: source/epoch/timestamp)
-                if (SampleActualOutput("MANUAL", 1,
-                        Time.unscaledTimeAsDouble) && Evaluate())
+                // r4 (review v10): the operator route uses the lab's OWN
+                // derived provenance (label/epoch are the authorized
+                // constants; no hardcoded local epoch any more) — the
+                // stamp comes from the same derived ledger the
+                // parameterless path uses
+                if (SampleActualOutput() && Evaluate())
                     _completedCount += 0; // latched inside Evaluate
             }
             if (Input.GetKeyDown(KeyCode.R))

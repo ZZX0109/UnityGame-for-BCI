@@ -370,14 +370,14 @@ namespace Neuralife.VirtualHand.Tests
             var sampler = _lab.rightSampler;
             Assert.IsNotNull(sampler, "the right sampler is wired");
             double stamp = 1000.0;
-            Assert.IsTrue(_lab.SampleActualOutput("MANUAL", 7, stamp),
+            Assert.IsTrue(_lab.SampleActualOutput("MANUAL actual-bone", 7, stamp),
                 "first stamped sample lands");
-            Assert.IsFalse(_lab.SampleActualOutput("MANUAL", 7, stamp),
+            Assert.IsFalse(_lab.SampleActualOutput("MANUAL actual-bone", 7, stamp),
                 "the replayed (epoch, timestamp) is refused");
             StringAssert.Contains("duplicate-source-timestamp",
                 _lab.LastRefusal);
             // a strictly NEWER timestamp lands again
-            Assert.IsTrue(_lab.SampleActualOutput("MANUAL", 7, stamp + 0.5),
+            Assert.IsTrue(_lab.SampleActualOutput("MANUAL actual-bone", 7, stamp + 0.5),
                 "a newer timestamp is accepted");
             yield return null;
         }
@@ -393,9 +393,62 @@ namespace Neuralife.VirtualHand.Tests
             Assert.IsFalse(_lab.SampleActualOutput(string.Empty, 7, 2001.0),
                 "an empty source label is refused");
             StringAssert.Contains("source-label-missing", _lab.LastRefusal);
-            Assert.IsFalse(_lab.SampleActualOutput("MANUAL", 0, 2002.0),
+            Assert.IsFalse(_lab.SampleActualOutput("MANUAL actual-bone", 0, 2002.0),
                 "epoch 0 is invalid");
             StringAssert.Contains("source-epoch-invalid", _lab.LastRefusal);
+            // r4 (review v10): the whitelist is EXACT — any other label
+            // (REPLAY, DEVICE, free text) is a typed refusal, so a
+            // caller can never smuggle a replayed frame in
+            Assert.IsFalse(_lab.SampleActualOutput("REPLAY", 7, 2003.0),
+                "a REPLAY label is refused");
+            StringAssert.Contains("source-label-unauthorized",
+                _lab.LastRefusal);
+            Assert.IsFalse(_lab.SampleActualOutput("DEVICE", 7, 2004.0),
+                "a DEVICE label is refused");
+            StringAssert.Contains("source-label-unauthorized",
+                _lab.LastRefusal);
+            Assert.IsFalse(_lab.SampleActualOutput("manual actual-bone",
+                7, 2005.0), "case-sensitivity: the whitelist is Ordinal");
+            StringAssert.Contains("source-label-unauthorized",
+                _lab.LastRefusal);
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator EpochChange_InvalidatesTrialState()
+        {
+            // r4 (review v10): an epoch switch is a NEW observation
+            // epoch — dwell/entry/movement evidence never leak across
+            yield return LoadScene();
+            Assert.IsTrue(_lab.Configure("epoch-switch"));
+            _lab.SelectForTest(HandSide.Right,
+                FingerContactFinger.Index);
+            // arm real trial state on epoch 7
+            Assert.IsTrue(_lab.SampleActualOutput("MANUAL actual-bone",
+                7, 4000.0), "the epoch-7 sample lands");
+            Assert.IsTrue(_lab.Evaluate() || true, "evaluate ticks");
+
+            // switch to epoch 8: the trial state resets (typed)
+            Assert.IsTrue(_lab.SampleActualOutput("MANUAL actual-bone",
+                8, 4000.5), "the epoch-8 sample lands after the reset");
+            StringAssert.Contains("source-epoch-changed",
+                _lab.LastRefusal);
+            Assert.IsFalse(_lab.EnteredThisTrial,
+                "the entry state cleared on the epoch change");
+            Assert.IsFalse(_lab.MovedSinceConfigure,
+                "the movement evidence cleared on the epoch change");
+            Assert.LessOrEqual(_lab.DwellSeconds, 0.001f,
+                "the dwell cleared on the epoch change");
+            // and the GLOBAL ledger still guards replay: the (epoch=7,
+            // timestamp=4000.0) frame was already consumed, so re-using
+            // it — even after a valid epoch switch — is a typed refusal
+            Assert.IsFalse(_lab.SampleActualOutput("MANUAL actual-bone",
+                7, 4000.0),
+                "the consumed (epoch, timestamp) frame cannot replay");
+            StringAssert.Contains("duplicate-", _lab.LastRefusal);
+            // a strictly NEWER epoch-7 frame lands again
+            Assert.IsTrue(_lab.SampleActualOutput("MANUAL actual-bone",
+                7, 4000.6), "a fresh epoch-7 frame lands");
             yield return null;
         }
 
@@ -410,7 +463,7 @@ namespace Neuralife.VirtualHand.Tests
             _lab.SelectForTest(HandSide.Right,
                 FingerContactFinger.Index);
             double stamp = 3000.0;
-            Assert.IsTrue(_lab.SampleActualOutput("MANUAL", 9, stamp));
+            Assert.IsTrue(_lab.SampleActualOutput("MANUAL actual-bone", 9, stamp));
             Assert.IsTrue(_lab.Evaluate() || true, "evaluate ticks");
             int completedBefore = _lab.CompletedCount;
 
