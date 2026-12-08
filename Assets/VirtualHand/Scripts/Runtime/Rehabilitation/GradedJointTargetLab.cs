@@ -84,6 +84,10 @@ namespace Neuralife.VirtualHand.Rehabilitation
         public TraceSample LastTraceSample { get; private set; }
         public bool Configured { get; private set; }
 
+        /// <summary>(Review R4: operator readout.) The side the current
+        /// graded configuration is bound to (valid when Configured).</summary>
+        public HandSide ConfiguredSide => _side;
+
         HandSide _side;
         string _finger;
         int[] _channels;

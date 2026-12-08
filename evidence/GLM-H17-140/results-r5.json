@@ -1,0 +1,95 @@
+{
+  "task": "GLM-H17-140",
+  "round": "r5",
+  "generatedAt": "2026-12-08",
+  "source": "NUnit XML results-r5.xml (Unity 2022.3.62f3c1 PlayMode, -testFilter Neuralife.VirtualHand.Rehabilitation.GradedJointTargetLabTests)",
+  "summary": {
+    "total": 14,
+    "passed": 14,
+    "failed": 0,
+    "inconclusive": 0,
+    "skipped": 0
+  },
+  "tests": [
+    {
+      "name": "AcceptedNotRouted_Frame_CannotScore_ThenRoutedRecovers",
+      "result": "Passed",
+      "duration": "0.247694"
+    },
+    {
+      "name": "Dropout_RestartsDwell",
+      "result": "Passed",
+      "duration": "0.332867"
+    },
+    {
+      "name": "ExportTrace_MachineReadable_WithProvenance",
+      "result": "Passed",
+      "duration": "0.139299"
+    },
+    {
+      "name": "FreshFrameRecovery_AfterDuplicateRefusal",
+      "result": "Passed",
+      "duration": "0.172546"
+    },
+    {
+      "name": "InvalidConfigurations_TypedRefusals",
+      "result": "Passed",
+      "duration": "0.011306"
+    },
+    {
+      "name": "KnownAnswer_Errors_AndDwell",
+      "result": "Passed",
+      "duration": "0.393786"
+    },
+    {
+      "name": "OneFrame_ManyObservations_DoesNotScore",
+      "result": "Passed",
+      "duration": "0.256217"
+    },
+    {
+      "name": "OperatorPanel_UnseenGoal_EndToEndOnSavedScene",
+      "result": "Passed",
+      "duration": "0.588198"
+    },
+    {
+      "name": "Reset_ClearsConfiguration",
+      "result": "Passed",
+      "duration": "0.013344"
+    },
+    {
+      "name": "SavedScene_Exists_WithExpectedWiring",
+      "result": "Passed",
+      "duration": "0.014549"
+    },
+    {
+      "name": "SpoofedClockAndSource_CannotScore",
+      "result": "Passed",
+      "duration": "0.011117"
+    },
+    {
+      "name": "VisualCapture_BilateralScene_Legible",
+      "result": "Passed",
+      "duration": "0.196255"
+    },
+    {
+      "name": "WrongDistribution_CannotPass",
+      "result": "Passed",
+      "duration": "0.269100"
+    },
+    {
+      "name": "WrongSide_MotionCannotScore",
+      "result": "Passed",
+      "duration": "0.266228"
+    }
+  ],
+  "review_R4_items_addressed": [
+    "routed-revision algorithm UNCHANGED (R4 passed codex independent 1/1)",
+    "task-owned GradedJointTargetOperatorPanel on the saved scene: side selector (left/right), finger selector (5 fingers), three bounded MCP/PIP/DIP degree goals (lab maxTargetDeg), bounded tolerance/dwell, APPLY/RESET controls",
+    "typed operator refusals BEFORE the lab: operator-target-out-of-range-deg / operator-tolerance-out-of-range-deg / not-a-number",
+    "live both-hands readout: target/actual/error per joint, dwell, achieved, provenance source, typed lab refusal; updated every frame on the saved scene",
+    "legible framing camera (orthographic 0.75, both hands + banner) replaces the tiny-hand capture; provenance label repositioned unclipped",
+    "saved scene is OPERABLE: shipped-disabled router + host (MANUAL grant) so the JointLab bind (CacheBones) survives; tests bind drivers explicitly then enable",
+    "PlayMode interaction path on the SAVED scene with an UNSEEN target vector {12,30,7}: bounded-input negatives, unseen-goal apply, routed observations, live dwell readout, operator reset, evidence capture with visible readings",
+    "no shared Host/Router/Driver edits (router disabled-by-default + explicit test-side BindDrivers only)"
+  ]
+}

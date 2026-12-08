@@ -16,6 +16,7 @@ namespace Neuralife.VirtualHand.Rehabilitation
 {
     public class GradedJointTargetLabTests
     {
+        const string OperatorSourceId = "test-operator";
         const string ScenePath =
             "Assets/VirtualHand/Scenes/Diagnostics/GradedJointTargetLab.unity";
 
@@ -76,7 +77,7 @@ namespace Neuralife.VirtualHand.Rehabilitation
             _inputHost.inputRouter = _inputRouter;
             _graded.inputRouter = _inputRouter;
             Assert.IsTrue(_inputHost.TryAuthorizeSoftwareInput(
-                AuthorizedHandInputSource.Manual, "test-operator",
+                AuthorizedHandInputSource.Manual, OperatorSourceId,
                 out _grant, out var d), "manual grant: " + d.Detail);
             yield return null;
         }
@@ -101,7 +102,7 @@ namespace Neuralife.VirtualHand.Rehabilitation
             controls[19] = 0.5f;
             var frame = new AuthorizedHandInputFrame(
                 SeatedHandSide.Right, AuthorizedHandInputSource.Manual,
-                "test-operator", 1, _revision, _stamp, controls);
+                OperatorSourceId, 1, _revision, _stamp, controls);
             Assert.IsTrue(_inputHost.TrySubmitAuthorizedInput(
                 _grant, frame, out var dec),
                 "lane submit: " + dec.Refusal + " " + dec.Detail);
@@ -141,7 +142,7 @@ namespace Neuralife.VirtualHand.Rehabilitation
             _stamp += 0.05;
             var frame = new AuthorizedHandInputFrame(
                 SeatedHandSide.Right, AuthorizedHandInputSource.Manual,
-                "test-operator", 1, _revision, _stamp, controls);
+                OperatorSourceId, 1, _revision, _stamp, controls);
             Assert.IsTrue(_inputHost.TrySubmitAuthorizedInput(
                 _grant, frame, out var dec),
                 "curl frame: " + dec.Refusal + " " + dec.Detail);
@@ -165,7 +166,7 @@ namespace Neuralife.VirtualHand.Rehabilitation
             var frame2Controls = (float[])controls.Clone();
             var frame2 = new AuthorizedHandInputFrame(
                 SeatedHandSide.Right, AuthorizedHandInputSource.Manual,
-                "test-operator", 1, _revision, _stamp, controls);
+                OperatorSourceId, 1, _revision, _stamp, controls);
             Assert.IsTrue(_inputHost.TrySubmitAuthorizedInput(
                 _grant, frame2, out _), "uncurl frame refused");
             RouteToConvergence(200, frame2Controls);
@@ -186,7 +187,7 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 var frame = new AuthorizedHandInputFrame(
                     SeatedHandSide.Right,
                     AuthorizedHandInputSource.Manual,
-                    "test-operator", 1, _revision, _stamp, targetControls);
+                    OperatorSourceId, 1, _revision, _stamp, targetControls);
                 Assert.IsTrue(_inputHost.TrySubmitAuthorizedInput(
                     _grant, frame, out var dec),
                     "convergence submit: " + dec.Refusal + " " +
@@ -222,7 +223,7 @@ namespace Neuralife.VirtualHand.Rehabilitation
             _stamp += 0.05;
             var frame = new AuthorizedHandInputFrame(
                 SeatedHandSide.Right, AuthorizedHandInputSource.Manual,
-                "test-operator", 1, _revision, _stamp, controls);
+                OperatorSourceId, 1, _revision, _stamp, controls);
             Assert.IsTrue(_inputHost.TrySubmitAuthorizedInput(
                 _grant, frame, out var dec),
                 "servo frame: " + dec.Refusal + " " + dec.Detail);
@@ -476,7 +477,7 @@ namespace Neuralife.VirtualHand.Rehabilitation
             _stamp += 0.05;
             var frame = new AuthorizedHandInputFrame(
                 SeatedHandSide.Right, AuthorizedHandInputSource.Manual,
-                "test-operator", 1, _revision, _stamp, held);
+                OperatorSourceId, 1, _revision, _stamp, held);
             Assert.IsTrue(_inputHost.TrySubmitAuthorizedInput(
                 _grant, frame, out var dec),
                 "submit: " + dec.Refusal + " " + dec.Detail);
@@ -656,27 +657,149 @@ namespace Neuralife.VirtualHand.Rehabilitation
             Assert.IsNotNull(lab);
             if (!lab.lab.IsBound) lab.lab.Bind();
             Assert.IsTrue(lab.lab.IsBound, "the saved lab binds both rigs");
+            EnableSavedRouter(rootGo, lab);
+
+            // r4 (review R4): the saved scene is OPERABLE — the operator
+            // panel exists with side/finger/goal controls wired to the
+            // graded lab
+            var panel = rootGo.GetComponent<GradedJointTargetOperatorPanel>();
+            Assert.IsNotNull(panel, "the saved scene carries the operator panel");
+            Assert.IsNotNull(panel.lab, "the panel is wired to the graded lab");
+            Assert.IsNotNull(panel.sideDropdown, "side selector present");
+            Assert.IsNotNull(panel.fingerDropdown, "finger selector present");
+            Assert.IsNotNull(panel.mcpField, "MCP goal field present");
+            Assert.IsNotNull(panel.pipField, "PIP goal field present");
+            Assert.IsNotNull(panel.dipField, "DIP goal field present");
+            Assert.IsNotNull(panel.applyButton, "apply control present");
+            Assert.IsNotNull(panel.resetButton, "reset control present");
+            Assert.IsNotNull(panel.liveText, "live readout present");
 
             yield return CaptureScene();
         }
 
+        [UnityTest]
+        public IEnumerator OperatorPanel_UnseenGoal_EndToEndOnSavedScene()
+        {
+            // r4 (review R4): an unseen target vector through the
+            // OPERATOR path on the SAVED scene — bounded apply, typed
+            // refusals on bogus input, live readings, evidence capture
+#if UNITY_EDITOR
+            UnityEditor.SceneManagement.EditorSceneManager
+                .LoadSceneInPlayMode(ScenePath,
+                    new LoadSceneParameters(LoadSceneMode.Single));
+#else
+            SceneManager.LoadScene(ScenePath, LoadSceneMode.Single);
+#endif
+            yield return null;
+            yield return null;
+            var rootGo = GameObject.Find("GradedJointTargetLabRoot");
+            Assert.IsNotNull(rootGo, "the saved scene root loads");
+            var panel = rootGo.GetComponent<GradedJointTargetOperatorPanel>();
+            Assert.IsNotNull(panel, "the saved scene carries the operator panel");
+            var lab = panel.lab;
+            if (!lab.lab.IsBound) lab.lab.Bind();
+            Assert.IsTrue(lab.lab.IsBound, "the saved lab binds both rigs");
+            EnableSavedRouter(rootGo, lab);
+
+            // a legal goal UNSEEN by any earlier test/measure pass
+            var unseen = new[] { 12f, 30f, 7f };
+
+            // bounded input is enforced BEFORE the lab sees it
+            Assert.IsFalse(panel.ApplyOperatorSelection(1, 1,
+                new[] { 500f, 0f, 0f }, 8f, 1f),
+                "a 500-degree goal is out of the operator bounds");
+            StringAssert.Contains("operator-target-out-of-range-deg",
+                panel.LastOperatorRefusal);
+            Assert.IsFalse(panel.ApplyOperatorSelection(1, 1,
+                new[] { 10f, 10f, 10f }, 200f, 1f),
+                "a 200-degree tolerance is out of the operator bounds");
+            StringAssert.Contains("operator-tolerance-out-of-range-deg",
+                panel.LastOperatorRefusal);
+            Assert.IsFalse(lab.Configured,
+                "refused operator input never reached the lab");
+
+            // the unseen legal goal applies and shows in the live readout
+            Assert.IsTrue(panel.ApplyOperatorSelection(1, 1, unseen,
+                8f, 0.05f), "the unseen legal goal applies: " +
+                panel.LastOperatorRefusal);
+            Assert.IsTrue(lab.Configured);
+            Assert.AreEqual(HandSide.Right, lab.ConfiguredSide,
+                "the operator side selector reached the lab");
+            var readout = panel.BuildReadout();
+            StringAssert.Contains("target=[12,30,7]", readout,
+                "the live readout shows the operator goal");
+            StringAssert.Contains("source=actual-bone-deg", readout,
+                "the live readout shows the provenance source");
+
+            // hold the pose through the authorized lane: the routed
+            // frames carry a half curl on the configured finger
+            for (int i = 0; i < 6; i++)
+            {
+                RouteToConvergence(200, ServoRight(3, 0.5f,
+                    new[] { 0.5f, 0.5f, 0.5f }));
+                Assert.IsTrue(lab.ObserveActual(),
+                    "routed observation on the saved scene: " +
+                    lab.LastRefusal);
+                yield return new WaitForSecondsRealtime(0.03f);
+            }
+            readout = panel.BuildReadout();
+            StringAssert.Contains("dwell=", readout,
+                "the live readout shows the dwell");
+
+            // reset through the operator path clears the configuration
+            panel.ResetOperator();
+            Assert.IsFalse(lab.Configured, "operator reset clears");
+
+            // evidence capture with the VISIBLE readings
+            yield return CaptureScene();
+        }
+
+        /// <summary>r5 (review R4): the saved scene ships the router
+        /// DISABLED (its Awake claims both drivers exclusively, which
+        /// would break the JointLab bind); enable it AFTER the bind.</summary>
+        void EnableSavedRouter(GameObject rootGo,
+            GradedJointTargetLab lab)
+        {
+            var routerGo = rootGo.transform.Find(
+                "AuthorizedInputRouter").gameObject;
+            Assert.IsNotNull(routerGo, "the saved router object exists");
+            if (!routerGo.activeSelf)
+            {
+                routerGo.SetActive(true);
+                // r5: REDIRECT the fixture input chain to the SAVED
+                // scene's host/router — loading the scene (Single) has
+                // destroyed the fixture's own host object
+                _inputHost = rootGo.GetComponentInChildren<VirtualHandHost>();
+                Assert.IsNotNull(_inputHost, "the saved host exists");
+                _inputRouter = _inputHost.inputRouter;
+                // the router object sits on its own (empty) node, so its
+                // Awake EnsureDrivers found no rigs — bind BOTH drivers
+                // explicitly (mirrored: left/right as the scene lays out)
+                var bind = typeof(HandInputRouter).GetMethod(
+                    "BindDrivers",
+                    System.Reflection.BindingFlags.NonPublic |
+                    System.Reflection.BindingFlags.Instance);
+                var drivers = rootGo.GetComponentsInChildren<HandRigDriver>();
+                Assert.AreEqual(2, drivers.Length,
+                    "the saved scene carries both drivers");
+                bind.Invoke(_inputRouter, new object[]
+                    { drivers[0], drivers[1] });
+                Assert.IsTrue(_inputHost.TryAuthorizeSoftwareInput(
+                    AuthorizedHandInputSource.Manual, OperatorSourceId,
+                    out _grant, out var dec),
+                    "manual grant on the saved scene: " + dec.Detail);
+            }
+        }
+
         IEnumerator CaptureScene()
         {
-            var camGo = new GameObject("EvidenceCamera");
-            UnityEngine.Object.DontDestroyOnLoad(camGo);
-            var cam = camGo.AddComponent<Camera>();
-            cam.orthographic = true;
-            cam.orthographicSize = 0.46f;
-            cam.transform.position = new Vector3(0f, 0f, 1.0f);
-            cam.transform.rotation = Quaternion.Euler(0f, 180f, 0f);
-            cam.clearFlags = CameraClearFlags.SolidColor;
-            cam.backgroundColor = new Color(0.05f, 0.06f, 0.08f);
-            var lightGo = new GameObject("EvidenceLight");
-            UnityEngine.Object.DontDestroyOnLoad(lightGo);
-            lightGo.transform.rotation = Quaternion.Euler(50f, -30f, 0f);
-            var light = lightGo.AddComponent<Light>();
-            light.type = LightType.Directional;
-            light.intensity = 1.2f;
+            // r5 (review R4): capture through the SAVED scene's own
+            // framing camera — the operator UI (ScreenSpaceCamera) and
+            // both hands share the frame, so the readings are visible
+            var cam = Camera.main;
+            Assert.IsNotNull(cam, "the saved scene frames a main camera");
+            Assert.IsTrue(cam.orthographic,
+                "the framing camera is orthographic");
 
             yield return null;
 
