@@ -139,6 +139,13 @@ namespace Neuralife.VirtualHand.Rehabilitation
         string _lastSource = string.Empty;
         // r2: the last consumed authorized epoch (samples must advance it)
         long _lastAuthorizedEpoch = -1;
+        // r3: the authorized snapshot's own clock is the dwell clock
+        double _lastAuthorizedTime;
+        double _lastCallerTime;
+        /// <summary>Maximum authorized-sample gap (seconds) that a
+        /// contiguous hold may jump; beyond it the interval is unobserved
+        /// and the dwell restarts.</summary>
+        public float MaxSampleGapSeconds = 2f;
         float _driftSquareSum;
         int _driftSamples;
 
@@ -228,6 +235,8 @@ namespace Neuralife.VirtualHand.Rehabilitation
             _driftSquareSum = 0f;
             _driftSamples = 0;
             _lastAuthorizedEpoch = -1;
+            _lastAuthorizedTime = 0;
+            _lastCallerTime = 0;
             LastTraceSample = null;
             HoldConfigured = true;
 
@@ -252,18 +261,15 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 RequiredDwellSeconds = RequiredDwellSeconds,
             };
 
-        /// <summary>Observes ONE actual-bone sample on a monotonic clock.
-        /// r2 (review 2026-12-08-1115): the caller can no longer label the
-        /// sample — the ONLY accepted provenance is the authorized
-        /// router's own snapshot, and every scored sample consumes a
-        /// FRESH authorized MANUAL frame: the snapshot must be Active,
-        /// its typed Source must be MANUAL (REPLAY/MIRROR/PREDICTED/
-        /// ASSISTANCE refuse even when the geometry moves), and its
-        /// epoch must strictly advance past the last consumed epoch (a
-        /// stale or replayed frame can never score). A refusal here is
-        /// a typed interruption and the contiguous dwell restarts.
-        /// Returns false for structurally invalid calls and for every
-        /// observation refusal (typed on the report/LastRefusal).</summary>
+        /// <summary>Observes ONE actual-bone sample. r3 (review
+        /// 2026-12-08-1254): the DWELL clock is the authorized snapshot's
+        /// OWN TimestampS — a caller-controlled timestamp can no longer
+        /// mint dwell (a time jump can never meet a hold instantly).
+        /// The caller time is still validated as a monotonic local
+        /// reference, but contributes nothing to the score. A gap beyond
+        /// maxSampleGapSeconds between authorized samples interrupts the
+        /// hold (the finger state between two distant frames is
+        /// unobserved). Invalid-time branches now RESTART the dwell.</summary>
         public bool ObserveActual(double timestampSeconds)
         {
             if (!HoldConfigured)
@@ -279,15 +285,17 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 r.Reason = InterruptionReason.NonMonotonicTimestamp;
                 r.Interrupted = true;
                 r.InterruptionCount++;
+                RestartDwell(0);
                 return false;
             }
-            if (_lastSampleTime > 0 && timestampSeconds < _lastSampleTime)
+            if (_lastCallerTime > 0 && timestampSeconds < _lastCallerTime)
             {
                 LastRefusal = "non-monotonic-timestamp";
                 var r0 = LastReport;
                 r0.Reason = InterruptionReason.NonMonotonicTimestamp;
                 r0.Interrupted = true;
                 r0.InterruptionCount++;
+                RestartDwell(0);
                 return false;
             }
 
@@ -307,7 +315,7 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 ra.Reason = InterruptionReason.AuthorizationLost;
                 ra.Interrupted = true;
                 ra.InterruptionCount++;
-                RestartDwell(timestampSeconds);
+                RestartDwell(0);
                 LastRefusal = "refused: no active authorized ingress";
                 return false;
             }
@@ -317,7 +325,7 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 rs.Reason = InterruptionReason.SourceSwitch;
                 rs.Interrupted = true;
                 rs.InterruptionCount++;
-                RestartDwell(timestampSeconds);
+                RestartDwell(0);
                 LastRefusal = "refused: authorized source is " + snap.Source +
                               ", not MANUAL";
                 return false;
@@ -328,15 +336,56 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 re.Reason = InterruptionReason.AuthorizationLost;
                 re.Interrupted = true;
                 re.InterruptionCount++;
-                RestartDwell(timestampSeconds);
+                RestartDwell(0);
                 LastRefusal = "refused: authorized epoch " + snap.Epoch +
                               " did not advance past " + _lastAuthorizedEpoch +
                               " (stale/replayed frame)";
                 return false;
             }
+            // r3: the authorized snapshot's own clock — the ONLY dwell
+            // time source. A nonfinite/stale authorized timestamp refuses
+            // before any dwell math.
+            var authorizedTime = snap.TimestampS;
+            if (double.IsNaN(authorizedTime) ||
+                double.IsInfinity(authorizedTime) ||
+                authorizedTime <= 0 ||
+                (_lastAuthorizedTime > 0 &&
+                 authorizedTime < _lastAuthorizedTime))
+            {
+                var rt = LastReport;
+                rt.Reason = InterruptionReason.NonMonotonicTimestamp;
+                rt.Interrupted = true;
+                rt.InterruptionCount++;
+                RestartDwell(0);
+                LastRefusal = "refused: invalid authorized timestamp " +
+                              authorizedTime;
+                return false;
+            }
+            // r3: a gap beyond the cap means the finger state in between
+            // was never observed — the contiguous dwell cannot jump it
+            if (_lastAuthorizedTime > 0 &&
+                authorizedTime - _lastAuthorizedTime > MaxSampleGapSeconds)
+            {
+                var rg = LastReport;
+                rg.Reason = InterruptionReason.ToleranceExceeded;
+                rg.Interrupted = true;
+                rg.InterruptionCount++;
+                RestartDwell(0);
+                LastRefusal = "refused: authorized-sample gap " +
+                              (authorizedTime -
+                               _lastAuthorizedTime).ToString("0.###",
+                                  CultureInfo.InvariantCulture) +
+                              "s exceeds cap " + MaxSampleGapSeconds +
+                              "s (unobserved interval)";
+                return false;
+            }
             _lastAuthorizedEpoch = snap.Epoch;
             _lastSource = snap.Source.ToString();
             var report = LastReport;
+            double dwellNow = authorizedTime;
+            double gap = _lastAuthorizedTime > 0
+                ? authorizedTime - _lastAuthorizedTime
+                : 0.0;
 
             // read the REAL bones, per channel
             var actual = new float[_channels.Length];
@@ -365,20 +414,21 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 {
                     // first inside sample of a contiguous run: the dwell
                     // window OPENS here and contributes no elapsed time
-                    report.FirstSampleTime = timestampSeconds;
+                    report.FirstSampleTime = dwellNow;
                     report.ValidDwellSeconds = 0f;
                 }
                 else
                 {
-                    report.ValidDwellSeconds += (float)(timestampSeconds -
-                        _lastSampleTime);
+                    // r3: elapsed comes from the AUTHORIZED snapshot clock
+                    // (capped gap already refused above)
+                    report.ValidDwellSeconds += (float)gap;
                 }
                 report.PeakDriftDeg = Mathf.Max(report.PeakDriftDeg, drift);
                 _driftSquareSum += drift * drift;
                 _driftSamples++;
                 report.RmsDriftDeg = Mathf.Sqrt(
                     _driftSquareSum / _driftSamples);
-                report.LastSampleTime = timestampSeconds;
+                report.LastSampleTime = dwellNow;
                 report.Achieved = report.ValidDwellSeconds >=
                                   RequiredDwellSeconds;
                 LastRefusal = string.Empty;
@@ -396,9 +446,11 @@ namespace Neuralife.VirtualHand.Rehabilitation
             }
 
             _lastSampleTime = timestampSeconds;
+            _lastCallerTime = timestampSeconds;
+            _lastAuthorizedTime = dwellNow;
             LastTraceSample = new TraceSample
             {
-                Timestamp = timestampSeconds,
+                Timestamp = dwellNow,
                 Side = _side,
                 Finger = _finger,
                 TargetDeg = (float[])_targetDeg.Clone(),
@@ -423,6 +475,9 @@ namespace Neuralife.VirtualHand.Rehabilitation
             _driftSamples = 0;
             LastReport.ValidDwellSeconds = 0f;
             _lastSampleTime = timestampSeconds;
+            // r3: the authorized dwell clock restarts too — a new
+            // contiguous window must OPEN on the next in-tolerance sample
+            _lastAuthorizedTime = 0;
         }
 
         /// <summary>Evaluates and returns the current hold score (the
@@ -461,6 +516,8 @@ namespace Neuralife.VirtualHand.Rehabilitation
             _lastSampleTime = 0;
             _lastSource = string.Empty;
             _lastAuthorizedEpoch = -1;
+            _lastAuthorizedTime = 0;
+            _lastCallerTime = 0;
             _sceneEpoch = 0;
             LastTraceSample = null;
             LastReport = null;

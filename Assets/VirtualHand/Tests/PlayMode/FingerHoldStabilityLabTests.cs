@@ -133,10 +133,22 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 out var d) && d.Accepted;
         }
 
-        /// <summary>One admitted + observed sample at time t.</summary>
+        /// <summary>r3: dwell is clocked by the AUTHORIZED snapshot's
+        /// TimestampS (the frame admission time), not by the caller. The
+        /// caller time t is only the local monotonic reference.</summary>
         bool Observe(double t)
         {
             return Admit() && _hold.ObserveActual(t);
+        }
+
+        /// <summary>r3: REAL-duration positive — the wait between the two
+        /// authorized frames IS the dwell ( WaitForSecondsRealtime), no
+        /// synthetic timestamps anywhere.</summary>
+        IEnumerator ObserveAfterRealWait(double t, float waitSeconds)
+        {
+            yield return new WaitForSecondsRealtime(waitSeconds);
+            Assert.IsTrue(Observe(t),
+                "observe refuses: " + _hold.LastRefusal);
         }
 
         /// <summary>MEASURED target: command the finger, read the REAL
@@ -192,20 +204,18 @@ namespace Neuralife.VirtualHand.Rehabilitation
             Assert.IsFalse(report.Achieved,
                 "a hold with zero observed actual samples is not achieved");
 
-            // now observe the REAL bones across several samples, each one
-            // gated on a FRESH authorized MANUAL frame
-            double t = 100.0;
-            for (int i = 0; i < 12; i++)
-            {
-                Assert.IsTrue(Observe(t),
-                    "observe refuses: " + _hold.LastRefusal);
-                t += 0.01;
-                yield return null;
-            }
+            // r3 REAL-duration positive: the first authorized sample OPENS
+            // the dwell window; the dwell then accrues from the
+            // AUTHORIZED snapshot clock while the finger really holds —
+            // the 0.08 s real wait between frames IS the measured hold
+            Assert.IsTrue(Observe(100.0),
+                "observe refuses: " + _hold.LastRefusal);
+            yield return ObserveAfterRealWait(100.01, 0.08f);
+            yield return ObserveAfterRealWait(100.02, 0.08f);
             report = _hold.EvaluateHold();
             Assert.Greater(report.ValidDwellSeconds, 0.05f,
-                "contiguous actual-bone dwell accumulated past the " +
-                "required dwell");
+                "contiguous authorized-clock dwell accrued past the " +
+                "required dwell across REAL elapsed hold time");
             Assert.IsTrue(report.Achieved,
                 "the hold is achieved on real bone samples");
             Assert.AreEqual(FingerHoldStabilityLab.InterruptionReason.None,
@@ -235,7 +245,7 @@ namespace Neuralife.VirtualHand.Rehabilitation
             Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 5, 0.5f));
 
             double t = 100.0;
-            for (int i = 0; i < 5; i++)
+            for (int i = 0; i < 3; i++)
             {
                 Assert.IsTrue(Observe(t),
                     "authorized observe refuses: " + _hold.LastRefusal);
@@ -280,11 +290,8 @@ namespace Neuralife.VirtualHand.Rehabilitation
 
             Assert.IsTrue(Observe(100.0),
                 "the first sample admits and observes");
-            // the first inside sample OPENS the dwell window and
-            // contributes no elapsed time — a second (and third) fresh
-            // frame must accumulate real dwell
-            Assert.IsTrue(Observe(100.01));
-            Assert.IsTrue(Observe(100.02));
+            // r3: real elapsed hold between authorized frames
+            yield return ObserveAfterRealWait(100.01, 0.06f);
             var firstDwell = _hold.EvaluateHold().ValidDwellSeconds;
             Assert.Greater(firstDwell, 0f);
 
@@ -357,12 +364,8 @@ namespace Neuralife.VirtualHand.Rehabilitation
             Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 4, 0.5f));
             Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 5, 0.5f));
             double t = 100.0;
-            for (int i = 0; i < 4; i++)
-            {
-                Assert.IsTrue(Observe(t));
-                t += 0.01;
-                yield return null;
-            }
+            Assert.IsTrue(Observe(t));
+            yield return ObserveAfterRealWait(t += 0.01, 0.06f);
             Assert.Greater(_hold.EvaluateHold().ValidDwellSeconds, 0f,
                 "trial A accumulated dwell");
 
@@ -377,15 +380,11 @@ namespace Neuralife.VirtualHand.Rehabilitation
             Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 7, 0.4f));
             Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 8, 0.4f));
             double tb = 1.0; // EARLIER than trial A's last timestamp
-            for (int i = 0; i < 5; i++)
-            {
-                Assert.IsTrue(Observe(tb),
-                    "trial B's fresh clock domain must not be gated by " +
-                    "trial A's timestamps (refusal: " +
-                    _hold.LastRefusal + ")");
-                tb += 0.01;
-                yield return null;
-            }
+            Assert.IsTrue(Observe(tb),
+                "trial B's fresh clock domain must not be gated by " +
+                "trial A's timestamps (refusal: " +
+                _hold.LastRefusal + ")");
+            yield return ObserveAfterRealWait(tb += 0.01, 0.06f);
             var report = _hold.EvaluateHold();
             Assert.Greater(report.ValidDwellSeconds, 0f,
                 "trial B scored on its own fresh contiguous samples");
@@ -460,12 +459,10 @@ namespace Neuralife.VirtualHand.Rehabilitation
             Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 5, 0.5f));
 
             double t = 400.0;
-            for (int i = 0; i < 5; i++)
-            {
-                Assert.IsTrue(Observe(t),
-                    "hold observe refuses: " + _hold.LastRefusal);
-                t += 0.01;
-            }
+            // r3: the first hold accrues REAL authorized-clock dwell
+            Assert.IsTrue(Observe(t), "hold observe refuses: " +
+                _hold.LastRefusal);
+            yield return ObserveAfterRealWait(t += 0.01, 0.06f);
             var report = _hold.EvaluateHold();
             float firstDwell = report.ValidDwellSeconds;
             Assert.Greater(firstDwell, 0f, "the first hold accumulated dwell");
@@ -489,19 +486,16 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 "the dwell restarted after the dropout");
             yield return null;
 
-            // re-hold: fresh contiguous dwell accumulates again
+            // re-hold: fresh contiguous dwell accrues again on REAL
+            // authorized-clock elapsed time
             Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 3, 0.5f));
             Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 4, 0.5f));
             Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 5, 0.5f));
             yield return null;
             t += 0.01;
-            for (int i = 0; i < 5; i++)
-            {
-                Assert.IsTrue(Observe(t),
-                    "re-hold observe refuses: " + _hold.LastRefusal);
-                t += 0.01;
-                yield return null;
-            }
+            Assert.IsTrue(Observe(t),
+                "re-hold observe refuses: " + _hold.LastRefusal);
+            yield return ObserveAfterRealWait(t += 0.01, 0.06f);
             report = _hold.EvaluateHold();
             Assert.Greater(report.ValidDwellSeconds, 0f,
                 "the re-held finger re-accumulated contiguous dwell");
@@ -553,6 +547,68 @@ namespace Neuralife.VirtualHand.Rehabilitation
             var report = _hold.EvaluateHold();
             Assert.AreEqual(FingerHoldStabilityLab.InterruptionReason
                 .NonMonotonicTimestamp, report.Reason);
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator CallerTimeJump_CannotMintDwell()
+        {
+            // the REVIEW's core r3 counterexample: a caller-controlled
+            // timestamp jump can no longer meet a hold instantly — dwell
+            // is clocked by the authorized snapshot time, and two frames
+            // admitted back-to-back have a ~0 s authorized gap no matter
+            // how far the caller time jumps
+            var target = MeasureTargetDeg(HandSide.Right, 3, 0.5f);
+            Assert.IsTrue(_hold.ConfigureTarget(HandSide.Right, "index",
+                target, 8f, 0.5f), "configure refuses: " +
+                _hold.LastRefusal);
+            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 3, 0.5f));
+            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 4, 0.5f));
+            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 5, 0.5f));
+
+            Assert.IsTrue(Observe(100.0));
+            // the caller JUMPS 10 s ahead — the fingers never held in
+            // between, and the authorized clock did not advance 10 s
+            Assert.IsTrue(Observe(110.0),
+                "the jump itself is not refused (authorized clock is " +
+                "fresh), but...");
+            var report = _hold.EvaluateHold();
+            Assert.That(report.ValidDwellSeconds,
+                Is.LessThan(0.5f),
+                "a caller time jump cannot mint half a second of dwell " +
+                "(authorized gap was ~0)");
+            Assert.IsFalse(report.Achieved,
+                "the hold is NOT achieved by a caller timestamp jump");
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator AuthorizedGapBeyondCap_RestartsDwell()
+        {
+            // two authorized frames with a REAL gap beyond the cap: the
+            // in-between finger state is unobserved, so the contiguous
+            // dwell restarts (typed ToleranceExceeded-style interruption)
+            _hold.MaxSampleGapSeconds = 0.03f;
+            var target = MeasureTargetDeg(HandSide.Right, 3, 0.5f);
+            Assert.IsTrue(_hold.ConfigureTarget(HandSide.Right, "index",
+                target, 8f, 0.02f));
+            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 3, 0.5f));
+            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 4, 0.5f));
+            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 5, 0.5f));
+
+            Assert.IsTrue(Observe(100.0));
+            // the oversized gap REFUSES the next observation outright
+            // (fail closed) and restarts the dwell; a later observation
+            // without a fresh frame then trips the epoch gate instead —
+            // every path is typed and none credits dwell
+            yield return new WaitForSecondsRealtime(0.15f);
+            Assert.IsFalse(_hold.ObserveActual(100.02),
+                "the observation beyond the cap refuses");
+            var report = _hold.EvaluateHold();
+            Assert.Greater(report.InterruptionCount, 0,
+                "the oversized authorized gap interrupted the hold");
+            Assert.AreEqual(0f, report.ValidDwellSeconds, 1e-6,
+                "the dwell restarted across the unobserved interval");
             yield return null;
         }
 
@@ -612,17 +668,20 @@ namespace Neuralife.VirtualHand.Rehabilitation
             Assert.IsTrue(lab.lab.SetFlexionControl(HandSide.Right, 4, 0.5f));
             Assert.IsTrue(lab.lab.SetFlexionControl(HandSide.Right, 5, 0.5f));
             double t = 600.0;
-            for (int i = 0; i < 4; i++)
-            {
-                Assert.IsTrue(lab.AdmitOperatorFrame(),
-                    "the scene's own operator route admits a fresh " +
-                    "authorized frame");
-                Assert.IsTrue(lab.ObserveActual(t));
-                t += 0.01;
-                yield return null;
-            }
+            Assert.IsTrue(lab.AdmitOperatorFrame(),
+                "the scene's own operator route admits a fresh " +
+                "authorized frame");
+            Assert.IsTrue(lab.ObserveActual(t));
+            // r3: REAL elapsed hold between the two authorized frames —
+            // the dwell accrues from the authorized snapshot clock
+            yield return new WaitForSecondsRealtime(0.06f);
+            t += 0.01;
+            Assert.IsTrue(lab.AdmitOperatorFrame(),
+                "the second operator frame admits");
+            Assert.IsTrue(lab.ObserveActual(t));
             Assert.Greater(lab.EvaluateHold().ValidDwellSeconds, 0f,
-                "the saved scene's operator route scores a real hold");
+                "the saved scene's operator route scores a real hold " +
+                "with REAL authorized-clock dwell");
             yield return CaptureSavedScene(rootGo);
         }
 

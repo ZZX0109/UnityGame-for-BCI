@@ -1,0 +1,19 @@
+{
+ "task": "GLM-H17-138",
+ "round": "r3",
+ "runs": [
+  {
+   "platform": "PlayMode",
+   "file": "r3-playmode.xml",
+   "total": 15,
+   "passed": 15,
+   "failed": 0,
+   "skipped": 0
+  }
+ ],
+ "notes": "r3 rework closure for review MSG-CODEX-H17-138-R2-REWORK-20261208-1254. (1) TRUSTED DWELL CLOCK: the dwell is no longer clocked by the caller-controlled timestamp - ValidDwellSeconds accrues from the authorized snapshot's OWN TimestampS (the admission time of the consumed authorized frame). Two frames admitted back-to-back have a ~0 s authorized gap no matter how far the caller time jumps, so a caller time jump cannot meet a hold instantly (CallerTimeJump_CannotMintDwell: a 10 s caller jump mints zero dwell and the hold is NOT achieved). (2) GAP CAP: an authorized-sample gap beyond MaxSampleGapSeconds (default 2 s, test-shrinkable) interrupts the hold and restarts the dwell - the finger state between two distant frames was never observed (AuthorizedGapBeyondCap_RestartsDwell). (3) INVALID-TIME BRANCHES NOW RESTART DWELL: the nonfinite and backwards caller-timestamp branches (and every other typed refusal path through the gate) call RestartDwell, closing the r2 gap where Interrupted was set without a dwell reset. The authorized timestamp itself is validated (nonfinite/<=0/backwards refuse typed NonMonotonicTimestamp with restart). (4) REAL-DURATION POSITIVES: positive tests no longer feed synthetic elapsed time - the dwell is accrued with real WaitForSecondsRealtime waits between authorized frame admissions (Hold_UnseenTargetAndDwell_ScoresActualBone, Dropout, FreshTrial, VisualCapture through the scene's own operator route). Caller time remains validated as a local monotonic reference but contributes nothing to the score. Suite 15/15 PlayMode green (Unity 2022.3.62f3c1 batchmode, EXIT=0); XML/log sanitized and parse-verified; all values virtual-hand software geometry, no patient measurement or clinical claim.",
+ "provenance": {
+  "softwareOutput": "virtual-hand simulation",
+  "patientMeasurement": "none"
+ }
+}
