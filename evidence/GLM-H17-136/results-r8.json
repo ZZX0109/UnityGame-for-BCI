@@ -1,0 +1,78 @@
+{
+ "task": "GLM-H17-136",
+ "round": "r8",
+ "suite": "Neuralife.VirtualHand.Tests.ObservedDosePolicyLabTests",
+ "platform": "PlayMode",
+ "unity": "2022.3.62f3c1 batchmode -runTests",
+ "summary": {
+  "total": "12",
+  "passed": "12",
+  "failed": "0"
+ },
+ "cases": [
+  {
+   "name": "A8_SceneAndTrace_Evidence",
+   "result": "Passed"
+  },
+  {
+   "name": "AuthorizedProvenance_ConsumedFromIngress_EpochGate",
+   "result": "Passed"
+  },
+  {
+   "name": "DerivedOutcome_ActualBoneRep_Promotes",
+   "result": "Passed"
+  },
+  {
+   "name": "DifficultyBounds_Clamped_RecorderDoseAdvances",
+   "result": "Passed"
+  },
+  {
+   "name": "Exclusions_FailClosed_NeverScore",
+   "result": "Passed"
+  },
+  {
+   "name": "ForgedSources_AndTimestamps_FailClosed",
+   "result": "Passed"
+  },
+  {
+   "name": "ImmediateStop_NoGhostScoring_ResumesCleanly",
+   "result": "Passed"
+  },
+  {
+   "name": "PartialBendCycles_NeverMintSuccess",
+   "result": "Passed"
+  },
+  {
+   "name": "RestWindow_Enforced_ThenRecounts",
+   "result": "Passed"
+  },
+  {
+   "name": "ScoredScene_Capture_PixelDiverse",
+   "result": "Passed"
+  },
+  {
+   "name": "StaticBone_UnrelatedFrames_NeverCompleteRep",
+   "result": "Passed"
+  },
+  {
+   "name": "SuccessStreak_Promotes_FailureStreak_Demotes",
+   "result": "Passed"
+  }
+ ],
+ "receipts": {
+  "codeSha": "d775edc2b83fbf4ef5eaa4185649db68921578d1",
+  "codeShaNote": "the r8 code+evidence commit (plus the trailing residue-drop commit), measured from a clean tree",
+  "evidenceHeadSha": "final-HEAD-after-receipts-commit (documented in the receipt commit message; a file cannot contain its own committing SHA)",
+  "unityExitCode": "0",
+  "exitCodeSource": "measured by the runner, not hardcoded",
+  "capture": "scene.png - bilateral Elena hands above the board with the operator screen (side/channel/policy v3, streaks, MANUAL actual-bone only, software-output disclaimer); trace.json - the source-labelled decision trace (difficulty 0.10 after the successes, 3 decisions)"
+ },
+ "review_responses": {
+  "review_v22_actual_bone_positive_unproven": "A8_SceneAndTrace_Evidence drives TWO full open->target->release reps where the bone pose is set by the accepted H02-151 SetFlexionControl seam on the REAL Elena drivers and the provenance lane stays live (authorized frames with the epoch/revision pair advancing); CompletedReps >= 2 and _session.Difficulty ROSE after the real successes (0 -> 0.10 after three reps)",
+  "review_v22_frozen_bone_negative": "StaticBone_UnrelatedFrames_NeverCompleteRep (kept from r5+): the bone HELD at the target pose while unrelated MANUAL frames stream in mints zero reps, zero streak advance, zero difficulty movement",
+  "review_v22_no_scene_png_or_trace_json": "the evidence pair is now committed: evidence/GLM-H17-136/scene.png (bilateral hands + operator screen) and evidence/GLM-H17-136/trace.json (the source-labelled decision trace with the virtual-hand simulation / no human ROM banner)",
+  "review_v22_composer_bone_chain_root_cause": "ROOT CAUSE of the r7 bone-rest mystery: the router claims an EXCLUSIVE control-writer on each driver; once claimed, HandRigDriver.SetControls - the accepted H02-151 joint seam's write path - is a typed no-op, so the composer path and the seam path are mutually exclusive by design. The evidence test releases the claim before driving the seam (the provenance pair gate reads the router's snapshot, not the write claim), so both acceptance layers are honest: real bone motion + live provenance gate",
+  "scope_discipline": "task-owned test file + evidence only; no production code changed this round (the pair gate stays as delivered in r7)"
+ },
+ "result": "PASS"
+}
