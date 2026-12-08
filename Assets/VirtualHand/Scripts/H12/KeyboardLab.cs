@@ -114,7 +114,8 @@ namespace Neuralife.VirtualHand
                 if (col <= 3) return (KeyboardLab.Finger)col;
                 if (col == 4) return KeyboardLab.Finger.LeftIndex;
                 if (col == 5 || col == 6) return KeyboardLab.Finger.RightIndex;
-                return (KeyboardLab.Finger)Mathf.Min(col - 4, 7);   // I O P → middle ring pinky
+                // I, O and P belong to the right middle, ring and pinky.
+                return (KeyboardLab.Finger)(col - 2);
             }
             if (row == 1)
             {

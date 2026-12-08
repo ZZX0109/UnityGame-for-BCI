@@ -37,6 +37,9 @@ namespace Neuralife.VirtualHand
                  "from the current thumb and index bone endpoints.")]
         [Range(0f, 1f)] public float nativeOppositionStrength = 1f;
 
+        [Tooltip("Use a bind-pose opposition axis so unrelated index movement does not drag the thumb.")]
+        public bool useFixedThumbOppositionReference;
+
         [Tooltip("Legacy fallback scales, used only when no profile is loaded.")]
         public float maxFlexionDeg = 90f;
         [Tooltip("Max spread degrees for the 4th control of each finger block.")]
@@ -177,6 +180,8 @@ namespace Neuralife.VirtualHand
         Vector3[] _nativeSpreadAxisLocal;
         int _nativeThumbBaseIndex = -1;
         int _nativeOppositionControl = -1;
+        Quaternion _nativeThumbOppositionReference = Quaternion.identity;
+        bool _hasNativeThumbOppositionReference;
         Transform _nativeThumbEndpoint;
         Transform _nativeIndexEndpoint;
 
@@ -416,6 +421,7 @@ namespace Neuralife.VirtualHand
                 if (_nativeTransforms[b] != null) _nativeTransforms[b].localRotation = _nativeOpen[b];
             CacheNativeSpreadAxes();
             CacheThumbClearance();
+            CacheNativeThumbOppositionReference();
             if (_nativeThumbBaseIndex < 0 || _nativeThumbEndpoint == null || _nativeIndexEndpoint == null)
                 Debug.LogWarning("[HandRigDriver] native thumb opposition endpoints are unavailable; " +
                                  "the centered thumb opposition control cannot align the pads.");
@@ -703,6 +709,16 @@ namespace Neuralife.VirtualHand
             if (amount < 1e-5f) return;
 
             var thumbBase = _nativeTransforms[_nativeThumbBaseIndex];
+            if (useFixedThumbOppositionReference && _hasNativeThumbOppositionReference)
+            {
+                Quaternion direction = centered < 0f
+                    ? Quaternion.Inverse(_nativeThumbOppositionReference)
+                    : _nativeThumbOppositionReference;
+                thumbBase.localRotation = Quaternion.Slerp(Quaternion.identity, direction, amount) *
+                                          thumbBase.localRotation;
+                return;
+            }
+
             var basis = thumbBase.parent;
             Vector3 pivot = thumbBase.localPosition;
             Vector3 thumbVector = basis.InverseTransformPoint(_nativeThumbEndpoint.position) - pivot;
@@ -714,6 +730,28 @@ namespace Neuralife.VirtualHand
             Quaternion align = Quaternion.FromToRotation(thumbVector, indexVector);
             if (centered < 0f) align = Quaternion.Inverse(align);
             thumbBase.localRotation = Quaternion.Slerp(Quaternion.identity, align, amount) * thumbBase.localRotation;
+        }
+
+        void CacheNativeThumbOppositionReference()
+        {
+            _nativeThumbOppositionReference = Quaternion.identity;
+            _hasNativeThumbOppositionReference = false;
+            if (_nativeThumbBaseIndex < 0 || _nativeThumbEndpoint == null || _nativeIndexEndpoint == null)
+                return;
+
+            Transform thumbBase = _nativeTransforms[_nativeThumbBaseIndex];
+            Transform basis = thumbBase != null ? thumbBase.parent : null;
+            if (basis == null) return;
+
+            Vector3 pivot = thumbBase.localPosition;
+            Vector3 thumbVector = basis.InverseTransformPoint(_nativeThumbEndpoint.position) - pivot;
+            Vector3 indexVector = basis.InverseTransformPoint(_nativeIndexEndpoint.position) - pivot;
+            if (thumbVector.sqrMagnitude < 1e-8f || indexVector.sqrMagnitude < 1e-8f)
+                return;
+
+            _nativeThumbOppositionReference = Quaternion.FromToRotation(thumbVector, indexVector);
+            _hasNativeThumbOppositionReference =
+                Quaternion.Dot(_nativeThumbOppositionReference, _nativeThumbOppositionReference) > 1e-10f;
         }
 
         void CacheNativeSpreadAxes()

@@ -14,56 +14,61 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
     /// </summary>
     [AddComponentMenu("Neuralife/Virtual Hand/Dexterous Input Pose Controls")]
     [DisallowMultipleComponent]
-    public sealed class InteractiveHandPoseController : MonoBehaviour, ITrackedJointEpochSource
+    public sealed class InteractiveHandPoseController : MonoBehaviour, ITrackedJointEpochSource, ITrackedHandControlPoseSource
     {
         [Serializable]
         public sealed class HandControls
         {
             public Vector3 wristLocalPosition;
             public Vector3 wristLocalEuler;
-            [Range(0f, 1f)] public float thumbCurl;
-            [Range(0f, 1f)] public float indexCurl;
-            [Range(0f, 1f)] public float middleCurl;
-            [Range(0f, 1f)] public float ringCurl;
-            [Range(0f, 1f)] public float littleCurl;
-            [Range(0f, 1f)] public float indexSpread = 0.2f;
-            [Range(0f, 1f)] public float ringSpread = 0.2f;
-            [Range(0f, 1f)] public float littleSpread = 0.25f;
+            [Range(0f, 1f)] public float[] jointCurls = new float[15];
+            [Range(0f, 1f)] public float thumbOpposition = 0.5f;
+            [Range(0f, 1f)] public float indexSpread = 0.5f;
+            [Range(0f, 1f)] public float middleSpread = 0.5f;
+            [Range(0f, 1f)] public float ringSpread = 0.5f;
+            [Range(0f, 1f)] public float littleSpread = 0.5f;
+
+            public float JointCurl(int finger, int joint)
+            {
+                EnsureJointCurlStorage();
+                if (finger < 0 || finger >= 5 || joint < 0 || joint >= 3) return 0f;
+                return Mathf.Clamp01(jointCurls[finger * 3 + joint]);
+            }
+
+            public void SetJointCurl(int finger, int joint, float value)
+            {
+                EnsureJointCurlStorage();
+                if (finger < 0 || finger >= 5 || joint < 0 || joint >= 3) return;
+                jointCurls[finger * 3 + joint] = Mathf.Clamp01(value);
+            }
 
             public float Curl(int index)
             {
-                switch (index)
-                {
-                    case 0: return thumbCurl;
-                    case 1: return indexCurl;
-                    case 2: return middleCurl;
-                    case 3: return ringCurl;
-                    case 4: return littleCurl;
-                    default: return 0f;
-                }
+                if (index < 0 || index >= 5) return 0f;
+                return (JointCurl(index, 0) + JointCurl(index, 1) + JointCurl(index, 2)) / 3f;
             }
 
             public void SetCurl(int index, float value)
             {
                 value = Mathf.Clamp01(value);
-                switch (index)
-                {
-                    case 0: thumbCurl = value; break;
-                    case 1: indexCurl = value; break;
-                    case 2: middleCurl = value; break;
-                    case 3: ringCurl = value; break;
-                    case 4: littleCurl = value; break;
-                }
+                // Compatibility control for tests and pose presets: one whole-finger
+                // closure distributes flexion across MCP/PIP/DIP instead of copying
+                // one scalar into every joint. Calibration UI uses JointCurl directly.
+                SetJointCurl(index, 0, value * 0.30f);
+                SetJointCurl(index, 1, value * 0.50f);
+                SetJointCurl(index, 2, value * 0.30f);
             }
 
             public float Spread(int index)
             {
                 switch (index)
                 {
+                    case 0: return thumbOpposition;
                     case 1: return indexSpread;
+                    case 2: return middleSpread;
                     case 3: return ringSpread;
                     case 4: return littleSpread;
-                    default: return 0f;
+                    default: return 0.5f;
                 }
             }
 
@@ -72,26 +77,47 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
                 value = Mathf.Clamp01(value);
                 switch (index)
                 {
+                    case 0: thumbOpposition = value; break;
                     case 1: indexSpread = value; break;
+                    case 2: middleSpread = value; break;
                     case 3: ringSpread = value; break;
                     case 4: littleSpread = value; break;
                 }
             }
+
+            void EnsureJointCurlStorage()
+            {
+                if (jointCurls != null && jointCurls.Length == 15) return;
+                var replacement = new float[15];
+                if (jointCurls != null)
+                    Array.Copy(jointCurls, replacement, Math.Min(jointCurls.Length, replacement.Length));
+                jointCurls = replacement;
+            }
         }
 
         private static readonly string[] FingerLabels = { "Thumb", "Index", "Middle", "Ring", "Little" };
+        private static readonly string[][] JointLabels =
+        {
+            new[] { "CMC", "MCP", "IP" },
+            new[] { "MCP", "PIP", "DIP" },
+            new[] { "MCP", "PIP", "DIP" },
+            new[] { "MCP", "PIP", "DIP" },
+            new[] { "MCP", "PIP", "DIP" },
+        };
         private static readonly int[] MetacarpalIds = { 3, 7, 12, 17, 22 };
         private static readonly int[] ProximalIds = { 4, 8, 13, 18, 23 };
         private static readonly int[] IntermediateIds = { 0, 9, 14, 19, 24 };
         private static readonly int[] DistalIds = { 5, 10, 15, 20, 25 };
         private static readonly int[] TipIds = { 6, 11, 16, 21, 26 };
         private static readonly float[] SegmentLengths = { 0.018f, 0.023f, 0.022f };
+        private Vector2 _leftControlScrollPosition;
+        private Vector2 _rightControlScrollPosition;
 
         public XRHandsPoseProvider poseProvider;
         public Transform boardFrame;
         public HandControls left = new HandControls();
         public HandControls right = new HandControls();
-        public bool showPoseControls = true;
+        public bool showPoseControls;
         public float spreadAngleDegrees = 24f;
 
         private readonly int[] lastReadFrame = { -1, -1 };
@@ -105,6 +131,24 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
         public bool IsRunning => isActiveAndEnabled;
         public long SourceEpoch(SeatedHandSide side) => sourceEpoch;
         public string ControlSourceLabel => "software_replay_slider_control";
+
+        public bool TryGetControlPose(SeatedHandSide side, float[] destination)
+        {
+            if ((side != SeatedHandSide.Left && side != SeatedHandSide.Right) ||
+                destination == null || destination.Length != 20)
+                return false;
+            HandControls controls = side == SeatedHandSide.Left ? left : right;
+            if (controls == null) return false;
+
+            for (int finger = 0; finger < 5; finger++)
+            {
+                int offset = finger * 4;
+                for (int joint = 0; joint < 3; joint++)
+                    destination[offset + joint] = controls.JointCurl(finger, joint);
+                destination[offset + 3] = controls.Spread(finger);
+            }
+            return true;
+        }
 
         private void Awake()
         {
@@ -173,34 +217,85 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
             Vector3 forward = wristRotation * Vector3.forward;
             Vector3 lateral = wristRotation * Vector3.right;
             float[] offsets = { -0.038f, -0.022f, -0.007f, 0.009f, 0.025f };
+            // Encode each spread slider using the same relative-angle contract
+            // consumed by HandJointRetargeter: index from middle, middle from
+            // the palm axis, ring from middle, and little from ring. Rotating
+            // every digit independently from the wrist axis made the mirrored
+            // index sign wrong and caused ring/little controls to collapse to
+            // neutral when all four sliders moved together.
+            Vector3 middleBase = wristWorld + forward * 0.052f +
+                lateral * offsets[2] * mirror;
+            Vector3 indexBase = wristWorld + forward * 0.052f +
+                lateral * offsets[1] * mirror;
+            Vector3 littleBase = wristWorld + forward * 0.052f +
+                lateral * offsets[4] * mirror;
+            Vector3 palmPoint = wristWorld + forward * 0.035f;
+            Vector3 palmLongitudinal = (middleBase - palmPoint).normalized;
+            Vector3 palmLateral = littleBase - indexBase;
+            Vector3 palmNormal = Vector3.Cross(palmLongitudinal, palmLateral).normalized;
+            if (palmNormal.sqrMagnitude < 1e-8f)
+                palmNormal = wristRotation * Vector3.up;
+            float indexAngle = (controls.Spread(1) - 0.5f) * 2f * spreadAngleDegrees;
+            float middleAngle = (controls.Spread(2) - 0.5f) * 2f * spreadAngleDegrees;
+            float ringAngle = (controls.Spread(3) - 0.5f) * 2f * spreadAngleDegrees;
+            float littleAngle = (controls.Spread(4) - 0.5f) * 2f * spreadAngleDegrees;
+            Vector3 middleDirection = Quaternion.AngleAxis(middleAngle, palmNormal) *
+                palmLongitudinal;
+            Vector3 indexDirection = Quaternion.AngleAxis(-indexAngle, palmNormal) *
+                middleDirection;
+            Vector3 ringDirection = Quaternion.AngleAxis(ringAngle, palmNormal) *
+                middleDirection;
+            Vector3 littleDirection = Quaternion.AngleAxis(littleAngle, palmNormal) *
+                ringDirection;
             for (int finger = 0; finger < 5; finger++)
             {
-                float spread = controls.Spread(finger);
-                float spreadSign = finger == 1 ? mirror : -mirror;
-                Vector3 direction = Quaternion.AngleAxis(
-                    spread * spreadAngleDegrees * spreadSign, wristRotation * Vector3.up) * forward;
-                float curl = Mathf.Clamp01(controls.Curl(finger));
-                float bendDegrees = curl * 88f;
-                Quaternion jointRotation = Quaternion.FromToRotation(Vector3.up, direction);
+                Vector3 direction = finger == 0
+                    ? Quaternion.AngleAxis(
+                        (controls.Spread(0) - 0.5f) * 2f * spreadAngleDegrees * -mirror,
+                        wristRotation * Vector3.up) * forward
+                    : finger == 1 ? indexDirection
+                    : finger == 2 ? middleDirection
+                    : finger == 3 ? ringDirection
+                    : littleDirection;
+                Quaternion baseRotation = Quaternion.FromToRotation(Vector3.up, direction);
                 Vector3 point = wristWorld + wristRotation * Vector3.forward * 0.052f +
                     lateral * offsets[finger] * mirror;
                 if (finger == 0)
                     point += wristRotation * Vector3.right * -0.018f * mirror;
-                Set(samples, MetacarpalIds[finger], new Pose(point, jointRotation));
-
                 Vector3 bendAxis = Vector3.Cross(direction, wristRotation * Vector3.up).normalized;
                 if (bendAxis.sqrMagnitude < 1e-8f)
                     bendAxis = wristRotation * Vector3.right;
-                Vector3 bentDirection = Quaternion.AngleAxis(bendDegrees, bendAxis) * direction;
-                Vector3 segment = bentDirection.normalized;
-                Vector3 first = point + segment * SegmentLengths[0];
-                Vector3 second = first + segment * SegmentLengths[1];
-                Vector3 tip = second + segment * SegmentLengths[2];
-                Set(samples, ProximalIds[finger], new Pose(point, jointRotation));
-                if (IntermediateIds[finger] > 0)
-                    Set(samples, IntermediateIds[finger], new Pose(first, jointRotation));
-                Set(samples, DistalIds[finger], new Pose(second, jointRotation));
-                Set(samples, TipIds[finger], new Pose(tip, jointRotation));
+                Quaternion firstBend = Quaternion.AngleAxis(
+                    controls.JointCurl(finger, 0) * 88f, bendAxis);
+                Quaternion secondBend = Quaternion.AngleAxis(
+                    controls.JointCurl(finger, 1) * 88f, bendAxis);
+                Quaternion thirdBend = Quaternion.AngleAxis(
+                    controls.JointCurl(finger, 2) * 88f, bendAxis);
+                Vector3 firstDirection = firstBend * direction;
+                Vector3 secondDirection = secondBend * firstDirection;
+                Vector3 thirdDirection = thirdBend * secondDirection;
+                Quaternion firstRotation = firstBend * baseRotation;
+                Quaternion secondRotation = secondBend * firstRotation;
+                Quaternion thirdRotation = thirdBend * secondRotation;
+                Vector3 first = point + firstDirection * SegmentLengths[0];
+                Vector3 second = first + secondDirection * SegmentLengths[1];
+                Vector3 tip = second + thirdDirection * SegmentLengths[2];
+
+                // Leave a real incoming segment at each non-thumb MCP for the per-joint retargeter.
+                Vector3 metacarpal = finger == 0 ? point : point - direction * 0.015f;
+                Set(samples, MetacarpalIds[finger], new Pose(metacarpal, baseRotation));
+                if (finger == 0)
+                {
+                    Set(samples, ProximalIds[finger], new Pose(first, firstRotation));
+                    Set(samples, DistalIds[finger], new Pose(second, secondRotation));
+                }
+                else
+                {
+                    Set(samples, ProximalIds[finger], new Pose(point, baseRotation));
+                    Set(samples, IntermediateIds[finger], new Pose(first, firstRotation));
+                    Set(samples, DistalIds[finger], new Pose(second, secondRotation));
+                }
+                Set(samples, TipIds[finger], new Pose(tip, thirdRotation));
             }
             return samples;
         }
@@ -225,24 +320,18 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
 
         private void OnGUI()
         {
-            if (!showPoseControls)
-            {
-                GUILayout.BeginArea(new Rect(10, 10, 150, 34), GUI.skin.box);
-                if (GUILayout.Button("Show hand controls")) showPoseControls = true;
-                GUILayout.EndArea();
-                return;
-            }
-            DrawHandPanel("Left hand", left, new Rect(10, 48, 280, 448));
-            DrawHandPanel("Right hand", right, new Rect(Screen.width - 290, 48, 280, 448));
+            if (!showPoseControls) return;
+            float panelHeight = Mathf.Min(448f, Screen.height - 20f);
+            DrawHandPanel("Left hand", left, new Rect(10, 10, 280, panelHeight));
+            DrawHandPanel("Right hand", right,
+                new Rect(Screen.width - 290, 10, 280, panelHeight));
         }
 
         private void DrawHandPanel(string title, HandControls controls, Rect rect)
         {
             GUILayout.BeginArea(rect, GUI.skin.box);
-            GUILayout.BeginHorizontal();
             GUILayout.Label(title, GUI.skin.label);
-            if (GUILayout.Button("Hide", GUILayout.Width(52))) showPoseControls = false;
-            GUILayout.EndHorizontal();
+            GUILayout.Label("Software pose replay · not device tracking");
             GUILayout.Label("Wrist position on board frame (m)");
             controls.wristLocalPosition.x = Slider("Across", controls.wristLocalPosition.x,
                 -0.32f, 0.32f, 0.001f, "F3");
@@ -257,14 +346,25 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
             controls.wristLocalEuler.z = Slider("Roll", controls.wristLocalEuler.z,
                 -90f, 90f, 0.25f, "F2");
             GUILayout.Space(4);
-            GUILayout.Label("Independent finger curl");
-            for (int i = 0; i < 5; i++)
-                controls.SetCurl(i, Slider(FingerLabels[i], controls.Curl(i),
-                    0f, 1f, 0.01f, "F2"));
-            GUILayout.Label("Finger spread");
-            controls.SetSpread(1, Slider("Index", controls.Spread(1), 0f, 1f, 0.01f, "F2"));
-            controls.SetSpread(3, Slider("Ring", controls.Spread(3), 0f, 1f, 0.01f, "F2"));
-            controls.SetSpread(4, Slider("Little", controls.Spread(4), 0f, 1f, 0.01f, "F2"));
+            GUILayout.Label("Per-joint curl · software replay");
+            Vector2 scroll = ReferenceEquals(controls, left)
+                ? _leftControlScrollPosition : _rightControlScrollPosition;
+            scroll = GUILayout.BeginScrollView(scroll,
+                GUILayout.Height(Mathf.Max(110f, rect.height - 190f)));
+            for (int finger = 0; finger < 5; finger++)
+            {
+                GUILayout.BeginVertical(GUI.skin.box);
+                GUILayout.Label(FingerLabels[finger]);
+                for (int joint = 0; joint < 3; joint++)
+                    controls.SetJointCurl(finger, joint, Slider(JointLabels[finger][joint],
+                        controls.JointCurl(finger, joint), 0f, 1f, 0.01f, "F2"));
+                controls.SetSpread(finger, Slider(finger == 0 ? "Oppose" : "Spread",
+                    controls.Spread(finger), 0f, 1f, 0.01f, "F2"));
+                GUILayout.EndVertical();
+            }
+            GUILayout.EndScrollView();
+            if (ReferenceEquals(controls, left)) _leftControlScrollPosition = scroll;
+            else _rightControlScrollPosition = scroll;
             GUILayout.EndArea();
         }
 

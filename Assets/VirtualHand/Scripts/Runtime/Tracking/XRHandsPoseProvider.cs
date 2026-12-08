@@ -48,6 +48,10 @@ namespace Neuralife.VirtualHand
         [Range(0.016f, 0.5f)]
         public float smoothing = 0.08f;
 
+        [Header("Retargeting")]
+        [Tooltip("Allow an accepted non-device replay source to supply normalized rig controls.")]
+        public bool allowDirectControlPoseFromSource;
+
         [Header("Calibration")]
         [Tooltip("Offset added to the tracked wrist position (local to the wrist).")]
         public Vector3 wristPositionOffset = Vector3.zero;
@@ -214,7 +218,20 @@ namespace Neuralife.VirtualHand
             var controls = new float[20];
             var fallback = _source == null || !Finite(Stream(side).LastAccepted) ? null
                 : side == SeatedHandSide.Left ? _leftLastControls : _rightLastControls;
-            HandJointRetargeter.FillControls(controls, poses, validity, fallback);
+            if (allowDirectControlPoseFromSource && !_measuredSource &&
+                _source is ITrackedHandControlPoseSource direct &&
+                string.Equals(_source.InputSource, "replay", StringComparison.Ordinal))
+            {
+                if (!direct.TryGetControlPose(side, controls) ||
+                    Array.Exists(controls, value => !(value >= 0f && value <= 1f)))
+                {
+                    if (side == SeatedHandSide.Left) _leftControlsValid = false;
+                    else _rightControlsValid = false;
+                    return false;
+                }
+            }
+            else
+                HandJointRetargeter.FillControls(controls, poses, validity, fallback);
             SetCalibratedPose(side, controls);
 
             var last = side == SeatedHandSide.Left ? _leftLastControls : _rightLastControls;

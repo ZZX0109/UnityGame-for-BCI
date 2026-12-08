@@ -68,4 +68,16 @@ namespace Neuralife.VirtualHand.Tracking
         /// </summary>
         long GetSourceEpoch(SeatedHandSide side);
     }
+
+    /// <summary>
+    /// Optional software/replay control pose carried alongside a legal joint
+    /// frame. Hardware sources continue through joint retargeting; an opted-in
+    /// software source can exercise the same 20 native rig channels directly
+    /// without fabricating joint angles and retargeting them back again.
+    /// </summary>
+    public interface ITrackedHandControlPoseSource
+    {
+        /// <summary>Copy one finite normalized 20-channel pose into destination.</summary>
+        bool TryGetControlPose(SeatedHandSide side, float[] destination);
+    }
 }

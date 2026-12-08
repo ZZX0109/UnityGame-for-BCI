@@ -53,8 +53,8 @@ namespace Neuralife.VirtualHand.PlayTests
 
                 var leftNeutral = left.wristLocalEuler;
                 var rightNeutral = right.wristLocalEuler;
-                float leftRestCurl = left.Curl((int)leftFinger);
-                float rightRestCurl = right.Curl((int)rightFinger);
+                float[] leftRestCurl = ReadCurl(left, leftFinger);
+                float[] rightRestCurl = ReadCurl(right, rightFinger);
 
                 foreach (bool firstPerson in new[] { true, false })
                 {
@@ -65,8 +65,8 @@ namespace Neuralife.VirtualHand.PlayTests
 
                     left.wristLocalEuler = leftNeutral;
                     right.wristLocalEuler = rightNeutral;
-                    left.SetCurl((int)leftFinger, leftRestCurl);
-                    right.SetCurl((int)rightFinger, rightRestCurl);
+                    ApplyCurl(left, leftFinger, leftRestCurl, 0f);
+                    ApplyCurl(right, rightFinger, rightRestCurl, 0f);
                     yield return new WaitForSeconds(.2f);
                     Vector3 leftRestTip = InWrist(leftWrist, leftTip);
                     Vector3 rightRestTip = InWrist(rightWrist, rightTip);
@@ -81,8 +81,8 @@ namespace Neuralife.VirtualHand.PlayTests
                         float motion = i / 5f;
                         left.wristLocalEuler = leftNeutral + new Vector3(-12f, 0f, 0f) * motion;
                         right.wristLocalEuler = rightNeutral + new Vector3(12f, 0f, 0f) * motion;
-                        left.SetCurl((int)leftFinger, Mathf.Lerp(leftRestCurl, .7f, motion));
-                        right.SetCurl((int)rightFinger, Mathf.Lerp(rightRestCurl, .7f, motion));
+                        ApplyCurl(left, leftFinger, leftRestCurl, motion);
+                        ApplyCurl(right, rightFinger, rightRestCurl, motion);
                         for (int frame = 0; frame < 3; frame++)
                         {
                             yield return null;
@@ -109,6 +109,17 @@ namespace Neuralife.VirtualHand.PlayTests
 
         private static Vector3 InWrist(Transform wrist, Transform tip) =>
             Quaternion.Inverse(wrist.rotation) * (tip.position - wrist.position);
+
+        private static float[] ReadCurl(InteractiveHandPoseController.HandControls hand,
+            FingerContactFinger finger) =>
+            Enumerable.Range(0, 3).Select(joint => hand.JointCurl((int)finger, joint)).ToArray();
+
+        private static void ApplyCurl(InteractiveHandPoseController.HandControls hand,
+            FingerContactFinger finger, float[] rest, float motion)
+        {
+            for (int joint = 0; joint < rest.Length; joint++)
+                hand.SetJointCurl((int)finger, joint, Mathf.Lerp(rest[joint], .45f, motion));
+        }
 
         // UV3 marks the exact Elena boundary on the graft. Pair those points at rest,
         // then measure the same pairs on the skinned meshes throughout the motion.

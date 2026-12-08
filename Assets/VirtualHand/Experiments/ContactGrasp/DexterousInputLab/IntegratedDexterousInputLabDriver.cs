@@ -14,6 +14,7 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
     {
         public int ObjectId;
         public Renderer KeyRenderer;
+        public bool IsHomeRow;
     }
 
     /// <summary>
@@ -35,9 +36,9 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
         public Camera firstPersonCamera;
         public Camera externalCamera;
         [Tooltip("External observer position in the logical keyboard board frame.")]
-        public Vector3 externalViewOffset = new Vector3(0.42f, 1.65f, -0.46f);
+        public Vector3 externalViewOffset = new Vector3(0.28f, 0.90f, -0.32f);
         [Tooltip("External observer aim point in the logical keyboard board frame.")]
-        public Vector3 externalViewLookAtOffset = new Vector3(0f, 0.01f, 0.045f);
+        public Vector3 externalViewLookAtOffset = new Vector3(0.10f, 0.01f, 0.045f);
         public KeyboardVisualKey[] keyboardVisuals = Array.Empty<KeyboardVisualKey>();
         public Transform[] keyboardModeVisualRoots = Array.Empty<Transform>();
         public Transform[] pianoModeVisualRoots = Array.Empty<Transform>();
@@ -194,10 +195,25 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
             RefreshModeVisuals(force: true);
         }
 
+        public bool SetKeyboardTouchMode(KeyboardTouchMode mode)
+        {
+            if (keyboard == null || !Enum.IsDefined(typeof(KeyboardTouchMode), mode)) return false;
+            if (keyboard.TouchMode == mode) return true;
+            if (contactRouter != null) contactRouter.CancelContactsForModeChange();
+            return keyboard.SetTouchMode(mode);
+        }
+
         public void SetView(bool firstPerson)
         {
             _view = firstPerson ? "FirstPerson" : "External";
             ApplyView();
+        }
+
+        public void SetCalibrationMode(bool enabled)
+        {
+            if (softwarePoseSource != null)
+                softwarePoseSource.showPoseControls = enabled;
+            showDiagnostics = enabled;
         }
 
         private void ApplyView()
@@ -314,13 +330,13 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
                 .Append(",\"pose_source\":\"").Append(Escape(PoseSourceLabel())).Append("\"")
                 .Append(",\"contact_authority\":\"")
                 .Append(SoftwareReplayContactAuthorized ? "software_replay" :
-                    trackedProvider != null && trackedProvider.SourceCategory == "device"
+                    trackedProvider != null && trackedProvider.IsActive && trackedProvider.SourceCategory == "device"
                         ? "trusted_device" : "unavailable")
                 .Append("\"")
                 .Append(",\"contact_authority_refusal\":\"")
                 .Append(Escape(SoftwareReplayContactRefusal)).Append("\"")
                 .Append(",\"measured_device_input\":")
-                .Append(trackedProvider != null && trackedProvider.SourceCategory == "device" ? "true" : "false")
+                .Append(trackedProvider != null && trackedProvider.IsActive && trackedProvider.SourceCategory == "device" ? "true" : "false")
                 .Append(",\"automatic_assistance_participated\":")
                 .Append(HasAutomaticAssistanceParticipation() ? "true" : "false")
                 .Append(",\"contact_router\":")
@@ -393,8 +409,10 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
                 bool active = contactRouter.GetActiveHolders(keyboardVisuals[i].ObjectId) > 0;
                 _propertyBlock.Clear();
                 _propertyBlock.SetColor("_Color", active
-                    ? new Color(0.18f, 0.88f, 0.92f)
-                    : new Color(0.72f, 0.77f, 0.81f));
+                    ? new Color(0.16f, 0.82f, 0.86f)
+                    : keyboardVisuals[i].IsHomeRow
+                        ? new Color(0.98f, 0.77f, 0.36f)
+                        : new Color(0.92f, 0.94f, 0.96f));
                 renderer.SetPropertyBlock(_propertyBlock);
             }
         }
@@ -405,11 +423,10 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
             // Keep the optional contact, fingertip and consumer counters in
             // view at the lab's 16:9 runtime scale. The diagnostic details can
             // exceed smaller Game views, so only that optional section scrolls.
-            float panelHeight = showDiagnostics
-                ? Mathf.Max(280f, Screen.height - 20f)
-                : 200f;
-            GUILayout.BeginArea(new Rect(Mathf.Max(300, Screen.width * 0.24f), 10,
-                Mathf.Min(650, Screen.width * 0.52f), panelHeight), GUI.skin.box);
+            float panelWidth = Mathf.Min(760f, Screen.width - 20f);
+            float panelHeight = showDiagnostics ? Screen.height - 20f : 255f;
+            GUILayout.BeginArea(new Rect((Screen.width - panelWidth) * 0.5f, 10,
+                panelWidth, panelHeight), GUI.skin.box);
             GUILayout.BeginHorizontal();
             GUILayout.Label("Dexterous Input Lab", GUI.skin.label);
             if (GUILayout.Button("Keyboard", GUILayout.Width(90))) SetMode(DexterousInputLabMode.Keyboard);
@@ -417,7 +434,27 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
             if (GUILayout.Button("Free practice", GUILayout.Width(100))) SetMode(DexterousInputLabMode.FreePractice);
             if (GUILayout.Button(_view == "FirstPerson" ? "External view" : "First-person", GUILayout.Width(105)))
                 SetView(_view != "FirstPerson");
+            if (GUILayout.Button(softwarePoseSource != null && softwarePoseSource.showPoseControls
+                    ? "Close hand controls" : "Hand controls", GUILayout.Width(124)))
+                SetCalibrationMode(softwarePoseSource == null || !softwarePoseSource.showPoseControls);
+            if (GUILayout.Button(showDiagnostics ? "Hide diagnostics" : "Diagnostics", GUILayout.Width(104)))
+                showDiagnostics = !showDiagnostics;
             GUILayout.EndHorizontal();
+
+            if (contactRouter.Mode != DexterousInputLabMode.Piano)
+            {
+                GUILayout.BeginHorizontal();
+                GUILayout.Label("Touch mode", GUILayout.Width(95));
+                string freeTouchLabel = keyboard.TouchMode == KeyboardTouchMode.FreeTouch
+                    ? "Free touch ✓" : "Free touch";
+                string standardTouchLabel = keyboard.TouchMode == KeyboardTouchMode.StandardTouchTyping
+                    ? "Standard touch typing ✓" : "Standard touch typing";
+                if (GUILayout.Button(freeTouchLabel, GUILayout.Width(130)))
+                    SetKeyboardTouchMode(KeyboardTouchMode.FreeTouch);
+                if (GUILayout.Button(standardTouchLabel, GUILayout.Width(180)))
+                    SetKeyboardTouchMode(KeyboardTouchMode.StandardTouchTyping);
+                GUILayout.EndHorizontal();
+            }
 
             GUILayout.BeginHorizontal();
             bool referenceLocked = _pendingTrialStart || (_trialStarted && !_trialEnded);
@@ -441,35 +478,38 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
             }
             else if (GUILayout.Button("End trial", GUILayout.Width(95))) EndTrial();
             if (GUILayout.Button("Reset", GUILayout.Width(70))) ResetSession();
-            if (GUILayout.Button("Export", GUILayout.Width(70))) ExportNow();
-            if (GUILayout.Button("Screenshot", GUILayout.Width(90))) CaptureScreenshot();
-            if (GUILayout.Button(showDiagnostics ? "Hide status" : "Status", GUILayout.Width(85)))
-                showDiagnostics = !showDiagnostics;
+            if (showDiagnostics)
+            {
+                if (GUILayout.Button("Export", GUILayout.Width(70))) ExportNow();
+                if (GUILayout.Button("Screenshot", GUILayout.Width(90))) CaptureScreenshot();
+            }
             GUILayout.EndHorizontal();
 
             if (contactRouter.Mode != DexterousInputLabMode.Piano)
             {
-                GUILayout.Label("Input text", GUI.skin.label);
+                GUILayout.Label("Typed text", GUI.skin.label);
                 GUILayout.Label(keyboard.Text ?? string.Empty, GUI.skin.textArea,
-                    GUILayout.Height(48));
+                    GUILayout.Height(38));
+                GUILayout.Label(TypingProgressSummary());
+                GUILayout.Label(LastKeyFeedbackSummary());
             }
-            string status = contactRouter.Mode + " · " + _view + " · " + PoseSourceLabel();
-            if (SoftwareReplayContactAuthorized)
-                status += " · software contact";
+            string status = contactRouter.Mode + " · " + _view +
+                (trackedProvider != null && trackedProvider.IsActive && trackedProvider.SourceCategory == "device"
+                    ? " · hand tracking active" : " · software pose controls");
             if (_trialStarted)
             {
                 double end = _trialEnded ? _trialEndTime : Time.realtimeSinceStartupAsDouble;
                 status += " · trial " + Math.Max(0d, end - _trialStartTime).ToString("F1") + " s";
             }
             GUILayout.Label(status);
-            if (!string.IsNullOrEmpty(_lastExportPath)) GUILayout.Label("Exported: " + _lastExportPath);
-            if (!string.IsNullOrEmpty(_lastScreenshotPath)) GUILayout.Label("Screenshot: " + _lastScreenshotPath);
             if (!string.IsNullOrEmpty(_uiError)) GUILayout.Label("Export error: " + _uiError);
             if (showDiagnostics)
             {
+                if (!string.IsNullOrEmpty(_lastExportPath)) GUILayout.Label("Exported: " + _lastExportPath);
+                if (!string.IsNullOrEmpty(_lastScreenshotPath)) GUILayout.Label("Screenshot: " + _lastScreenshotPath);
                 _diagnosticsScrollPosition = GUILayout.BeginScrollView(
                     _diagnosticsScrollPosition, false, true,
-                    GUILayout.Height(Mathf.Max(120f, panelHeight - 165f)));
+                    GUILayout.Height(Mathf.Max(120f, panelHeight - 205f)));
                 GUILayout.Label("Scene sampler binding: " + _samplerBindingStatus);
                 GUILayout.Label("Host drains/frame total: " + contactRouter.DrainCalls +
                     " · events: " + contactRouter.DrainedEventCount +
@@ -550,6 +590,57 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
                 GUILayout.EndScrollView();
             }
             GUILayout.EndArea();
+        }
+
+        private string TypingProgressSummary()
+        {
+            string reference = _trialStarted && !_trialEnded
+                ? _trialReferenceText : (referenceText ?? string.Empty);
+            string typed = keyboard != null ? (keyboard.Text ?? string.Empty) : string.Empty;
+            int matched = 0;
+            int compared = Math.Min(reference.Length, typed.Length);
+            while (matched < compared && reference[matched] == typed[matched]) matched++;
+
+            string progress = "Progress: " + matched + "/" + reference.Length;
+            if (matched < compared) progress += " · mismatch at " + (matched + 1);
+            if (reference.Length == 0) return progress + " · enter a reference text";
+            if (typed.Length > reference.Length)
+                return progress + " · extra input " + (typed.Length - reference.Length);
+            if (matched >= reference.Length) return progress + " · complete";
+            return keyboard != null && keyboard.TouchMode == KeyboardTouchMode.StandardTouchTyping
+                ? progress + " · " + NextKeyGuidance(reference[matched])
+                : progress + " · next: " + reference[matched] + " · any fingertip";
+        }
+
+        private static string NextKeyGuidance(char expected)
+        {
+            char upper = char.ToUpperInvariant(expected);
+            if (upper >= 'A' && upper <= 'Z')
+            {
+                KeyboardLab.Finger finger = KeyboardLab.FingerFor(expected);
+                string hand = (int)finger <= (int)KeyboardLab.Finger.LeftIndex ? "Left" : "Right";
+                string guidance = "next: " + expected + " · " + hand + " " + finger.ToString().Replace(hand, string.Empty).Trim();
+                if (char.IsUpper(expected))
+                    guidance += " + " + (hand == "Left" ? "Right" : "Left") + " pinky Shift";
+                return guidance;
+            }
+            if (expected == ' ') return "next: Space · either thumb";
+            if (expected == '\n' || expected == '\r') return "next: Enter · right pinky";
+            if (expected == '\b') return "next: Backspace · right pinky";
+            return "next: unsupported character";
+        }
+
+        private string LastKeyFeedbackSummary()
+        {
+            if (keyboard == null || keyboard.Trace.Count == 0)
+                return "Key feedback: waiting for a spatial touch";
+            FingertipTextEvent latest = keyboard.Trace[keyboard.Trace.Count - 1];
+            string outcome = latest.Accepted
+                ? (latest.Applied ? "accepted" : "accepted · no text change")
+                : "rejected: " + (string.IsNullOrEmpty(latest.RefusalReason)
+                    ? "unspecified" : latest.RefusalReason);
+            return "Key feedback: " + latest.Kind + " · " + latest.Tip + " → " +
+                latest.Target + " · " + outcome;
         }
 
         private string TipBoardCoordinates(
