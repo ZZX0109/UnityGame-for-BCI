@@ -1,0 +1,19 @@
+{
+ "task": "GLM-H17-139",
+ "round": "r1",
+ "runs": [
+  {
+   "platform": "PlayMode",
+   "file": "r1-playmode.xml",
+   "total": 8,
+   "passed": 8,
+   "failed": 0,
+   "skipped": 0
+  }
+ ],
+ "notes": "r1 delivery of the multi-digit coactivation observer (spec GLM-H17-139.v1). (1) RUNTIME 2-3 TARGET SELECTION: ConfigureCoactivation accepts any legal two or three target digits (per-finger channel triplets thumb 0-2 / index 3-5 / middle 6-8 / ring 9-11 / little 12-14) with per-channel target offsets in ACTUAL BONE DEGREES captured from the measured neutral at configure time (the tests use MEASURED targets: command, read the real deltas, restore — the rig's per-joint scaling makes fixed-degree targets unreliable). Duplicates, unknown fingers, wrong target arity, out-of-range/NaN targets, invalid tolerance/dwell/onset all refuse typed. (2) PER-TARGET SCORING + SIMULTANEITY: every target digit is scored separately (per-digit angle error), all targets must be simultaneously inside tolerance, and the spread of the targets' first-inside receipts (onset skew seconds) must fit the configurable onset window. (3) NON-TARGET LEAKAGE: the worst non-target digit's summed absolute local-bone delta is measured every sample; beyond nonTargetLeakageToleranceDeg the achievement is penalized away (whole-hand fist negative proves synergy cannot fake a pass). (4) AUTHORIZED PROVENANCE + RECEIPT CLOCK (the accepted H17-135/136/138 lineage): every scored sample consumes the authorized router's read-only snapshot (typed MANUAL, strictly advancing epoch), dwell accrues on the lab's own receipt clock, frame-clock skew and sample gaps beyond the cap refuse, duplicate samples refuse. (5) NEGATIVES (all fail closed): a stuck target digit blocks achievement even with a passing mean (StuckTarget), a whole-hand fist is penalized (WholeHandFist), wrong-side motion credits no dwell (WrongSideFrame), an observation without a fresh frame refuses typed (DuplicateObservation), and the invalid-configuration matrix. (6) Saved scene + builder: both Elena hands on the accepted HandJointLab, the ingress on its OWN node (router + host + dummy child rigs) so router Awake EnsureDrivers can never scan-and-claim the Elena rig drivers (CacheBones refuses claimed writers — found by the suite), directional light and readable provenance label; the SavedScene test operates a real two-digit coactivation through the scene's own authorized lane. Suite 8/8 PlayMode green (Unity 2022.3.62f3c1 batchmode, EXIT=0); XML/log sanitized (parse-verified); machine-readable trace via ExportTrace lineage; all values virtual-hand software geometry, no patient measurement or clinical claim.",
+ "provenance": {
+  "softwareOutput": "virtual-hand simulation",
+  "patientMeasurement": "none"
+ }
+}
