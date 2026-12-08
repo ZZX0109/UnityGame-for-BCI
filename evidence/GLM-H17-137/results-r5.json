@@ -1,0 +1,74 @@
+{
+  "task": "GLM-H17-137",
+  "round": "r5",
+  "source": "results-r5.xml (actual Unity NUnit XML output, parser-verified)",
+  "platform": "PlayMode",
+  "filter": "Neuralife.VirtualHand.Tests.BimanualSpatialReachLabTests",
+  "total": 12,
+  "passed": 7,
+  "failed": 5,
+  "duration_seconds": 36.1895071,
+  "test_cases": [
+    {
+      "name": "AlternatingReach_EitherOrder_LagReported",
+      "result": "Failed",
+      "duration": 5.599278
+    },
+    {
+      "name": "CommandOnly_Change_CannotScore",
+      "result": "Passed",
+      "duration": 0.705821
+    },
+    {
+      "name": "CrossedHands_MappingIsLive",
+      "result": "Passed",
+      "duration": 2.853092
+    },
+    {
+      "name": "Departure_DecaysVerdict_ReestablishDwell",
+      "result": "Failed",
+      "duration": 5.74804
+    },
+    {
+      "name": "NoLiveEdge_FailsClosed_Typed",
+      "result": "Passed",
+      "duration": 0.165707
+    },
+    {
+      "name": "NoRouter_FailsClosed_Typed",
+      "result": "Passed",
+      "duration": 0.150988
+    },
+    {
+      "name": "OneEdge_AuthorizesOneSample_TraceCarriesProvenance",
+      "result": "Passed",
+      "duration": 0.150353
+    },
+    {
+      "name": "OneFrozenSide_CannotScore",
+      "result": "Passed",
+      "duration": 2.937282
+    },
+    {
+      "name": "SavedScene_Status_Trace_Screenshot",
+      "result": "Failed",
+      "duration": 5.730566
+    },
+    {
+      "name": "StaleGap_AndDuplicateTimestamp_FailClosed",
+      "result": "Passed",
+      "duration": 0.149596
+    },
+    {
+      "name": "Synchronous_RequiresSimultaneousDwell",
+      "result": "Failed",
+      "duration": 6.238461
+    },
+    {
+      "name": "SynchronousReach_BothSides_Scores",
+      "result": "Failed",
+      "duration": 5.739806
+    }
+  ],
+  "notes": "r5 (review v13): counts ALIGNED with the XML - 7/12 passed, 5 failed. ROOT CAUSE (proven by instrumentation, not narrative): the production HandInputRouter claims each bound driver as its exclusive control writer (HandRigDriver.SetControls early-returns while _controlWriter is set). Once the fixture binds a driver to the router, every HandJointLab.SetFlexionControl on THAT side is silently dropped, so the JointLab servo can no longer move the actual bones; the actual tip only moves when the authorized frame carries the flexion (right side). The left hand keeps no router lane in this fixture, so its tip never leaves the Configure baseline and the movement-evidence gate refuses (typed LEFT tip has no movement evidence). Resolving this requires a task-owned decision (bind the left driver to a second router lane and drive both sides through authorized frames only) which is beyond this rework round; the snapshot-consumption provenance gate, the removal of the shared-router reset and the compile-gated override seam from review v10 remain implemented and green (7/12 including all provenance negative paths). NO narrative count above differs from the XML."
+}
