@@ -655,15 +655,18 @@ namespace Neuralife.VirtualHand.Rehabilitation
             Assert.IsNotNull(rootGo, "the saved scene root loads");
             var lab = rootGo.GetComponent<GradedJointTargetLab>();
             Assert.IsNotNull(lab);
+            var panel = rootGo.GetComponent<GradedJointTargetOperatorPanel>();
+            Assert.IsNotNull(panel, "the saved scene carries the operator panel");
             if (!lab.lab.IsBound) lab.lab.Bind();
             Assert.IsTrue(lab.lab.IsBound, "the saved lab binds both rigs");
             EnableSavedRouter(rootGo, lab);
+            panel.BootstrapAuthorizedInput();
+            Assert.IsTrue(panel.RuntimeGrantActive,
+                "the panel holds a MANUAL grant after bootstrap");
 
             // r4 (review R4): the saved scene is OPERABLE — the operator
             // panel exists with side/finger/goal controls wired to the
             // graded lab
-            var panel = rootGo.GetComponent<GradedJointTargetOperatorPanel>();
-            Assert.IsNotNull(panel, "the saved scene carries the operator panel");
             Assert.IsNotNull(panel.lab, "the panel is wired to the graded lab");
             Assert.IsNotNull(panel.sideDropdown, "side selector present");
             Assert.IsNotNull(panel.fingerDropdown, "finger selector present");
@@ -697,12 +700,25 @@ namespace Neuralife.VirtualHand.Rehabilitation
             var panel = rootGo.GetComponent<GradedJointTargetOperatorPanel>();
             Assert.IsNotNull(panel, "the saved scene carries the operator panel");
             var lab = panel.lab;
+            Assert.IsNotNull(panel.routerObject,
+                "the panel knows the saved router object");
             if (!lab.lab.IsBound) lab.lab.Bind();
             Assert.IsTrue(lab.lab.IsBound, "the saved lab binds both rigs");
             EnableSavedRouter(rootGo, lab);
+            panel.BootstrapAuthorizedInput();
+            Assert.IsTrue(panel.RuntimeGrantActive,
+                "the panel holds a MANUAL grant after bootstrap");
+            Assert.IsNotNull(lab.inputRouter,
+                "the graded lab resolves the router through the panel");
 
             // a legal goal UNSEEN by any earlier test/measure pass
             var unseen = new[] { 12f, 30f, 7f };
+
+            // bounded hold input is enforced BEFORE the lane sees it
+            Assert.IsFalse(panel.HoldFinger(3, new[] { 1.5f, 0f, 0f }),
+                "a 1.5 flexion is out of the bounded hold range");
+            StringAssert.Contains("operator-hold-out-of-range",
+                panel.LastOperatorRefusal);
 
             // bounded input is enforced BEFORE the lab sees it
             Assert.IsFalse(panel.ApplyOperatorSelection(1, 1,
@@ -748,11 +764,11 @@ namespace Neuralife.VirtualHand.Rehabilitation
             StringAssert.Contains("source=actual-bone-deg", readout,
                 "the live readout shows the provenance source");
 
-            // r8 (review R7): drive the UNSEEN goal itself — measure the
-            // per-channel deg-per-command slope THROUGH THE AUTHORIZED
-            // LANE on the saved scene's own lab (the fixture lab died
-            // with the scene load), then command the fraction each joint
-            // needs to sit at the configured partial angles
+            // r8 (review R7): measure the per-channel deg-per-command
+            // slope THROUGH THE AUTHORIZED LANE on the saved scene's own
+            // lab (the fixture lab died with the scene load), then
+            // command the fraction each joint needs to sit at the
+            // configured partial angles
             var measured = MeasureTargetDegRouted(lab.lab,
                 HandSide.Right, 3);
             var holdCommands = new float[3];
@@ -801,50 +817,6 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 "the reset capture shows the cleared state");
         }
 
-        /// <summary>r5 (review R4): the saved scene ships the router
-        /// DISABLED (its Awake claims both drivers exclusively, which
-        /// would break the JointLab bind); enable it AFTER the bind.</summary>
-        void EnableSavedRouter(GameObject rootGo,
-            GradedJointTargetLab lab)
-        {
-            var routerGo = rootGo.transform.Find(
-                "AuthorizedInputRouter").gameObject;
-            Assert.IsNotNull(routerGo, "the saved router object exists");
-            if (!routerGo.activeSelf)
-            {
-                routerGo.SetActive(true);
-                // r5: REDIRECT the fixture input chain to the SAVED
-                // scene's host/router — loading the scene (Single) has
-                // destroyed the fixture's own host object
-                _inputHost = rootGo.GetComponentInChildren<VirtualHandHost>();
-                Assert.IsNotNull(_inputHost, "the saved host exists");
-                _inputRouter = _inputHost.inputRouter;
-                // the router object sits on its own (empty) node, so its
-                // Awake EnsureDrivers found no rigs — bind BOTH drivers
-                // explicitly (mirrored: left/right as the scene lays out)
-                var bind = typeof(HandInputRouter).GetMethod(
-                    "BindDrivers",
-                    System.Reflection.BindingFlags.NonPublic |
-                    System.Reflection.BindingFlags.Instance);
-                var drivers = rootGo.GetComponentsInChildren<HandRigDriver>();
-                Assert.AreEqual(2, drivers.Length,
-                    "the saved scene carries both drivers");
-                // r8 (review R7): BindDrivers(left, right) does NOT
-                // validate handedness and returns false on a failed
-                // claim — sort by the mirror flag and FAIL the test if
-                // the bind silently drops (the r7 actual=[0,0,0] bug)
-                var leftDriver = drivers[0].IsMirrored ? drivers[0] : drivers[1];
-                var rightDriver = drivers[0].IsMirrored ? drivers[1] : drivers[0];
-                Assert.IsTrue((bool)bind.Invoke(_inputRouter,
-                    new object[] { leftDriver, rightDriver }),
-                    "both Elena drivers claim the saved router");
-                Assert.IsTrue(_inputHost.TryAuthorizeSoftwareInput(
-                    AuthorizedHandInputSource.Manual, OperatorSourceId,
-                    out _grant, out var dec),
-                    "manual grant on the saved scene: " + dec.Detail);
-            }
-        }
-
         /// <summary>r8: measure the per-channel bone deltas of a half
         /// curl through the SAVED scene's authorized lane (submit -> route
         /// -> converge -> read the real bones -> uncurl), leaving the
@@ -871,6 +843,50 @@ namespace Neuralife.VirtualHand.Rehabilitation
             }
             RouteToConvergence(200, open);
             return targets;
+        }
+
+        /// <summary>r5: the saved scene ships the router DISABLED (its
+        /// Awake claims both drivers exclusively, which would break the
+        /// JointLab bind); the task-owned helper binds the drivers in
+        /// mirrored order, asserts the bind and issues the grant. The
+        /// panel's runtime bootstrap (BootstrapAuthorizedInput) then only
+        /// tops up the grant — no algorithmic state is touched.</summary>
+        void EnableSavedRouter(GameObject rootGo,
+            GradedJointTargetLab lab)
+        {
+            var routerGo = rootGo.transform.Find(
+                "AuthorizedInputRouter").gameObject;
+            Assert.IsNotNull(routerGo, "the saved router object exists");
+            // r9: ALWAYS redirect the fixture input chain to the saved
+            // scene's host/router — panel.Start may already have
+            // activated the router (then the bind is skipped), but the
+            // fixture's own host object died with the scene load
+            _inputHost = rootGo.GetComponentInChildren<VirtualHandHost>();
+            Assert.IsNotNull(_inputHost, "the saved host exists");
+            _inputRouter = _inputHost.inputRouter;
+            if (!routerGo.activeSelf)
+            {
+                routerGo.SetActive(true);
+                var drivers = rootGo.GetComponentsInChildren<HandRigDriver>();
+                Assert.AreEqual(2, drivers.Length,
+                    "the saved scene carries both drivers");
+                var leftDriver = drivers[0].IsMirrored
+                    ? drivers[0] : drivers[1];
+                var rightDriver = drivers[0].IsMirrored
+                    ? drivers[1] : drivers[0];
+                var bind = typeof(HandInputRouter).GetMethod(
+                    "BindDrivers",
+                    System.Reflection.BindingFlags.NonPublic |
+                    System.Reflection.BindingFlags.Instance);
+                Assert.IsTrue((bool)bind.Invoke(_inputRouter,
+                    new object[] { leftDriver, rightDriver }),
+                    "both Elena drivers claim the saved router");
+            }
+            Assert.IsTrue(_inputHost.TryAuthorizeSoftwareInput(
+                AuthorizedHandInputSource.Manual, OperatorSourceId,
+                out _grant, out var dec2),
+                "manual grant on the saved scene: " + dec2.Detail);
+            lab.inputRouter = _inputRouter;
         }
 
         IEnumerator CaptureScene(string evidenceFile)
