@@ -87,6 +87,19 @@ namespace Neuralife.VirtualHand.Rehabilitation
                  "seconds while a cue is live.")]
         public bool runtimeSampling = true;
 
+        // ---- r2 (review v8): SEEDED runtime cue scheduler + trace ----
+        [Tooltip("r2: the seed of the CURRENT runtime sequence (trace " +
+                 "field - the operator selects the side, the seed drives " +
+                 "the unseen Go/No-Go order).")]
+        public int lastSeed;
+        [Tooltip("r2: Go cue probability for generated sequences.")]
+        public float goProbability = 0.7f;
+        [Tooltip("r2: response window (seconds) for generated cues.")]
+        public float generatedResponseS = 3f;
+        public string SeedUsed { get; private set; } = string.Empty;
+        List<CueResult> _trial = new List<CueResult>();
+        float _autoPresentAt;
+
         [Tooltip("r12 pattern: seconds between runtime observations.")]
         public float observeCadence = 0.05f;
 
@@ -381,18 +394,119 @@ namespace Neuralife.VirtualHand.Rehabilitation
         /// never drive the scoring loop.</summary>
         void Update()
         {
-            if (!runtimeSampling || _liveCue == null || _scored) return;
+            // r2 (review v8): the RUNTIME keyboard operator layer - O
+            // arms a LEFT seeded sequence, P arms RIGHT, N presents the
+            // next cue, 1..5 respond (Input.GetKeyDown 1:1 with
+            // HandleKey; batchmode drives HandleKey directly)
+            if (Input.GetKeyDown(KeyCode.O))
+                ArmSeededSequence(HandSide.Left);
+            if (Input.GetKeyDown(KeyCode.P))
+                ArmSeededSequence(HandSide.Right);
+            if (Input.GetKeyDown(KeyCode.N))
+                PresentCue();
+            for (var k = KeyCode.Alpha1; k <= KeyCode.Alpha5; k++)
+                if (Input.GetKeyDown(k)) HandleKey(k);
+
+            if (!runtimeSampling) return;
             var now = Time.realtimeSinceStartupAsDouble;
+            // the live cue window auto-closes: a cue that times out
+            // scores as a MISS at its deadline and the NEXT cue
+            // presents automatically - the exercise runs unattended
+            if (_liveCue != null && !_scored &&
+                now - _liveCueTime > _liveCue.maxResponseS)
+            {
+                // r2: the window auto-closes - a GO cue that expired is
+                // an OMISSION, an expired NO-GO is a correct WITHHOLD
+                Score(_liveCue.isGo
+                    ? CueOutcome.Omission
+                    : CueOutcome.Withheld, -1, now - _liveCueTime);
+                PresentCue();
+            }
+            if (_autoPresentAt > 0f && Time.unscaledTime >= _autoPresentAt)
+            {
+                _autoPresentAt = 0f;
+                PresentCue();
+            }
+            if (_liveCue == null || _scored) return;
             if (now - _lastRuntimeObserve < observeCadence) return;
             _lastRuntimeObserve = now;
             if (ObserveActualFingerOnsets())
                 _lastSource = "MANUAL routed";
         }
 
+        /// <summary>r2 (review v8): arms an UNSEEN seeded Go/No-Go
+        /// sequence on the chosen side. The seed drives a deterministic
+        /// generator (recorded in the trace); the operator cannot
+        /// predict the cue order from prior runs.</summary>
+        public bool ArmSeededSequence(HandSide side)
+        {
+            int seed = Environment.TickCount & 0x7fffffff;
+            return ArmSeededSequence(side, seed, 8);
+        }
+
+        public bool ArmSeededSequence(HandSide side, int seed, int cueCount)
+        {
+            var rng = new System.Random(seed);
+            var cues = new System.Collections.Generic.List<Cue>();
+            for (int i = 0; i < cueCount; i++)
+            {
+                bool go = rng.NextDouble() < goProbability;
+                cues.Add(new Cue
+                {
+                    isGo = go,
+                    finger = rng.Next(DigitCount),
+                    maxResponseS = generatedResponseS,
+                });
+            }
+            SeedUsed = "seed=" + seed + " cues=" + cueCount;
+            return ConfigureCueSequence(side, cues.ToArray());
+        }
+
+        /// <summary>r2: the machine-readable trial trace - every
+        /// scored cue with its side, seed, outcome, latency and
+        /// provenance; ends with the software-only banner.</summary>
+        public string ExportTrace()
+        {
+            var nl = "\n";
+            var q = "\"";
+            var sb = new System.Text.StringBuilder();
+            sb.Append("{" + nl + "  " + q + "side" + q + ": " + q);
+            sb.Append(_side);
+            sb.Append(q + "," + nl + "  " + q + "seed" + q + ": " + q);
+            sb.Append(SeedUsed);
+            sb.Append(q + "," + nl + "  " + q + "cues" + q + ": [" + nl);
+            var res = EvaluateTrial();
+            for (int i = 0; i < res.Count; i++)
+            {
+                var r = res[i];
+                sb.Append("    {" + q + "index" + q + ": ").Append(i);
+                sb.Append(", " + q + "isGo" + q + ": ");
+                sb.Append(r.Cue.isGo ? "true" : "false");
+                sb.Append(", " + q + "finger" + q + ": ")
+                  .Append(r.Cue.finger);
+                sb.Append(", " + q + "outcome" + q + ": " + q)
+                  .Append(r.Outcome.ToString());
+                sb.Append(q + ", " + q + "latencyS" + q + ": ");
+                sb.Append(double.IsNaN(r.ResponseLatencyS)
+                    ? "null"
+                    : r.ResponseLatencyS.ToString("0.000",
+                        CultureInfo.InvariantCulture));
+                sb.Append(", " + q + "source" + q + ": " + q)
+                  .Append(r.LatencySource).Append(q);
+                sb.Append("}");
+                if (i < res.Count - 1) sb.Append(",");
+                sb.Append(nl);
+            }
+            sb.Append("  ]" + nl + "}" + nl);
+            sb.Append("software simulation only - no patient measurement");
+            sb.Append(nl);
+            return sb.ToString();
+        }
+
         // ---- r12-pattern keyboard operation: digits 1..5 flex the
-        // matching RIGHT-hand finger through the authorized lane (the
-        // documented operator response path), H restarts the live
-        // window; batchmode drives HandleKey directly ----
+        // matching finger through the authorized lane (the documented
+        // operator response path), H restarts the live window; batchmode
+        // drives HandleKey directly ----
 
         [Tooltip("The authorized ingress host the response frames " +
                  "submit through (serialized by the builder).")]

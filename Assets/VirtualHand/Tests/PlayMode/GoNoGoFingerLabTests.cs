@@ -6,6 +6,7 @@
 // key path (HandleKey, digits 1..5) — no direct method calls in the
 // scoring loop. Software simulation only — no patient measurement.
 using System.Collections;
+using System.Linq;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -181,6 +182,123 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 yield return new WaitForSecondsRealtime(0.1f);
                 t += 0.1f;
             }
+        }
+
+        [UnityTest]
+        public IEnumerator SeededSequences_BothSides_RuntimeKeys_Trace()
+        {
+            // r2 (review v8): UNSEEN seeded Go/No-Go sequences run on
+            // BOTH actual hands through the RUNTIME operator layer - O/P
+            // arm the side, N presents, digits 1..5 respond via
+            // HandleKey (the Update keyboard mapping is the same
+            // entry), the auto-close scores the timeouts - and the
+            // trial exports a machine-readable trace.
+            yield return LoadSavedScene();
+            var rootGo = GameObject.Find("GoNoGoFingerLabRoot");
+            var goNoGo = rootGo.GetComponent<GoNoGoFingerLab>();
+            var host = rootGo.GetComponentInChildren<VirtualHandHost>();
+            if (!goNoGo.lab.IsBound) goNoGo.lab.Bind();
+
+            foreach (var side in new[] { HandSide.Left, HandSide.Right })
+            {
+                // seed 20261209 verified in-Unity over 8 cues:
+                // G3 G1 G3 G4 N1 G0 G1 G2 (one No-Go at index 4)
+                Assert.IsTrue(goNoGo.ArmSeededSequence(side, 20261209, 8),
+                    "the seeded LEFT/RIGHT sequence arms: " +
+                    goNoGo.LastRefusal);
+                StringAssert.Contains("seed=20261209", goNoGo.SeedUsed);
+                Assert.AreEqual(side, goNoGo.ConfiguredSide);
+                // respond to every GO cue with its OWN digit through the
+                // runtime keyboard path; No-Go cues are left to time out
+                // (the auto-close scores the withhold AND advances). A
+                // scored GO cue stays live, so the loop presses N exactly
+                // when the last result IS the live cue (a timed-out cue
+                // already auto-presented the next one); each new cue gets
+                // a settle window so the previous response falls back
+                // before the next onset is looked for.
+                var seen = 0;
+                var settle = 0;
+                var guard = 0;
+                while (seen < 8 && guard < 400)
+                {
+                    guard++;
+                    var results = goNoGo.Results;
+                    if (goNoGo.LiveCue == null)
+                    {
+                        settle = 0;
+                        if (goNoGo.SequenceArmed) goNoGo.PresentCue();
+                    }
+                    else if (goNoGo.LiveCue.isGo &&
+                             !(seen > 0 &&
+                               results[seen - 1].Cue ==
+                               goNoGo.LiveCue))
+                    {
+                        if (settle < 3) settle++;
+                        else goNoGo.HandleKey(KeyCode.Alpha1 +
+                                              goNoGo.LiveCue.finger);
+                    }
+                    yield return new WaitForSecondsRealtime(0.1f);
+                    if (goNoGo.Results.Count > seen)
+                    {
+                        seen = goNoGo.Results.Count;
+                        if (goNoGo.LiveCue != null &&
+                            goNoGo.Results[seen - 1].Cue ==
+                            goNoGo.LiveCue)
+                            goNoGo.PresentCue();
+                        settle = 0;
+                    }
+                }
+                Assert.That(goNoGo.Results.Count,
+                    Is.GreaterThanOrEqualTo(8),
+                    side + " trial scored every cue (GO hits + No-Go " +
+                    "misses) through the runtime layer");
+                Assert.IsTrue(goNoGo.Results.All(r =>
+                        r.Cue.isGo
+                            ? r.Outcome == GoNoGoFingerLab.CueOutcome.Hit
+                            : r.Outcome == GoNoGoFingerLab.CueOutcome
+                                .Withheld),
+                    side + ": every GO was hit and every No-Go " +
+                    "withheld - got " + string.Join(",", goNoGo.Results
+                        .Select(r => r.Outcome + (r.Cue.isGo
+                            ? "G" : "N") + r.Cue.finger)));
+            }
+
+            // the trace exports machine-readable JSON with the seed and
+            // the per-cue outcomes
+            var trace = goNoGo.ExportTrace();
+            StringAssert.Contains("seed=20261209", trace);
+            StringAssert.Contains("\"outcome\": \"Hit\"", trace);
+            StringAssert.Contains("\"outcome\": \"Withheld\"", trace);
+            StringAssert.Contains("software simulation only", trace);
+            var dir = System.IO.Path.Combine(Application.dataPath, "..",
+                "evidence", "GLM-H17-143");
+            System.IO.Directory.CreateDirectory(dir);
+            System.IO.File.WriteAllText(
+                System.IO.Path.Combine(dir, "trace.json"), trace);
+
+            // the camera capture shows the scene content (the saved
+            // scene's FramingCamera is a scene-level object, not a
+            // child of the lab root)
+            var cam = rootGo.GetComponentInChildren<Camera>();
+            if (cam == null) cam = Camera.main;
+            Assert.IsNotNull(cam, "the saved scene has a camera");
+            var rt = new RenderTexture(1280, 720, 24);
+            cam.targetTexture = rt;
+            cam.Render();
+            RenderTexture.active = rt;
+            var tex = new Texture2D(1280, 720, TextureFormat.RGB24,
+                false);
+            tex.ReadPixels(new Rect(0, 0, 1280, 720), 0, 0);
+            tex.Apply();
+            RenderTexture.active = null;
+            cam.targetTexture = null;
+            var png = tex.EncodeToPNG();
+            System.IO.File.WriteAllBytes(
+                System.IO.Path.Combine(dir, "scene.png"), png);
+            Assert.Greater(png.Length, 20000L,
+                "a content-rich capture dwarfs a flat quad");
+            UnityEngine.Object.DestroyImmediate(tex);
+            UnityEngine.Object.DestroyImmediate(rt);
         }
 
         IEnumerator LoadSavedScene()

@@ -4289,7 +4289,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   lab: {fileID: 531908303}
   inputRouter: {fileID: 846489012}
-  onsetRise: 0.12
+  onsetRise: 0.1
   onsetFall: 0.06
   refractorySeconds: 0.4
   runtimeSampling: 1

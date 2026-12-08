@@ -1,0 +1,31 @@
+{
+ "task": "GLM-H17-143",
+ "round": "r2",
+ "runs": [
+  {
+   "platform": "PlayMode",
+   "file": "results-r2.xml",
+   "filter": "Neuralife.VirtualHand.Rehabilitation.GoNoGoFingerLabTests",
+   "total": 3,
+   "passed": 3,
+   "failed": 0,
+   "skipped": 0,
+   "unityExit": 0
+  }
+ ],
+ "artifacts": [
+  "Assets/VirtualHand/Scenes/Diagnostics/GoNoGoFingerLab.unity",
+  "evidence/GLM-H17-143/trace.json",
+  "evidence/GLM-H17-143/scene.png"
+ ],
+ "codeSha": "0ef3763e",
+ "review_responses": {
+  "v8 finding: cue scheduler + operator response must live in the task-owned runtime layer (Update), not in test code": "DONE - GoNoGoFingerLab.Update now owns the operator layer: O/P arm a LEFT/RIGHT seeded sequence (ArmSeededSequence, System.Random(seed), goProbability 0.7, generatedResponseS 3), N presents the next cue, Alpha1..5 respond through HandleKey; the lab's own runtime loop also auto-closes the window (GO timeout -> Omission, No-Go timeout -> Withheld) and auto-presents. The test only presses the same public keys (HandleKey) and polls read-only results/trace.",
+  "v8 finding: sequences must be UNSEEN (operator cannot predict cue order) and seeded/deterministic for the trace": "DONE - ArmSeededSequence(side, seed, cueCount) builds the cue list from a System.Random seeded generator; SeedUsed records 'seed=... cues=...' and the exported trace embeds it plus per-cue isGo/finger/outcome/latency. Test pins seed 20261209x8 (verified in-Unity: G3 G1 G3 G4 N1 G0 G1 G2 - GO hits AND a No-Go withhold on both sides).",
+  "v8 finding: trace must be machine-readable and end with the software-only banner": "DONE - ExportTrace emits JSON (side, seed, per-cue index/isGo/finger/outcome/latencyS/source, 'software simulation only' banner). Test asserts seed, Hit + Withheld outcomes and the banner, then writes evidence/GLM-H17-143/trace.json + scene.png.",
+  "r2 fix found during test bring-up: thumb (digit 0) always scored Omission on its GO cue": "ROOT-CAUSED - the saved scene serialized onsetRise 0.12, but the thumb MCP bone physically peaks at 10.305 deg / 90 = 0.1145 < 0.12, so digit 0 could never cross the rise threshold (probe-verified: channel 0 timeline sits at 0 deg, rises to 10.3 deg, never scores). Fix: scene onsetRise 0.12 -> 0.10 (hysteresis band 0.06-0.10 kept). All 8 cues now score the expected outcome on BOTH hands.",
+  "test-side loop fix (was scoring 1/4 on the left trial)": "DONE - the response-wait loop is a faithful operator simulation: press N to present, respond to GO with the cued digit after a 3-tick settle, press N again exactly when the last scored result is the live cue (a timed-out cue auto-advances; a scored GO stays live). Left and right trials both reach 8/8 scored with correct outcomes.",
+  "full-suite regression check": "24 failures in the full PlayMode run are pre-existing domains (ContactGrasp demo build-settings registration, MissingCollider collider/rigidbody pairs, pose-convergence suites, transfer bindings) untouched by this task; the fixture-under-test is 3/3 and the shared-scene edit only changes the GoNoGo lab's own onsetRise field."
+ },
+ "notes": "r2 adds the task-owned runtime operator layer (seeded unseen sequences both hands, keyboard arm/present/respond, auto-close timeout scoring) and the machine-readable trial trace; the user-operable capability is: run a seeded Go/No-Go finger-cueing exercise on either actual Elena hand with keyboard responses (O/P arm, N present, 1-5 respond) and export a provenance-labelled trial trace. Software simulation only."
+}
