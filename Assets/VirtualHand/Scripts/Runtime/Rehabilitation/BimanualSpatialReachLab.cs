@@ -63,18 +63,29 @@ namespace Neuralife.VirtualHand.Rehabilitation
         SeatedHandSide _lastConsumedSide; // r3: consumption ledger
         double _lastConsumedStampS = -1;
 
+        [Tooltip("r4 (review v10): the production HandInputRouter whose " +
+                 "read-only authorized per-side snapshot IS the " +
+                 "provenance; the host's router is resolved when null.")]
+        public HandInputRouter inputRouter;
+
         [Tooltip("r3: deterministic provenance router seam (tests/partial " +
                  "scenes); the host's router is resolved when null.")]
         public HandInteractionRouter provenanceRouter;
 
-        [Tooltip("r3: deterministic provenance EDGE seam (tests/partial " +
-                 "scenes): when set, this edge IS the accepted " +
+#if UNITY_INCLUDE_TESTS
+        // r4 (review v10): the ONLY production provenance is the read-only
+        // authorized input snapshot (HandInputRouter); this test seam is
+        // compile-gated out of any production build so no caller-provided
+        // source string can ever reach the scoring path in production.
+        [Tooltip("TESTS ONLY (compile-gated): deterministic provenance " +
+                 "EDGE seam - when set, this edge IS the accepted " +
                  "provenance for the next sample (one consume).")]
         public HandGestureEvent? provenanceEdgeOverride;
 
-        [Tooltip("r3: when true, a provenanceEdgeOverride consumption " +
-                 "clears it (one edge = one sample).")]
+        [Tooltip("TESTS ONLY (compile-gated): when true, a " +
+                 "provenanceEdgeOverride consumption clears it.")]
         public bool provenanceEdgeOverrideConsumable;
+#endif
 
         SeatedHandSide _provenanceSide;
         double _provenanceStampS = -1;
@@ -236,6 +247,7 @@ namespace Neuralife.VirtualHand.Rehabilitation
             // deterministic seam; otherwise resolve the host's router.
             SeatedHandSide edgeSide;
             double edgeStamp;
+#if UNITY_INCLUDE_TESTS
             if (provenanceEdgeOverride.HasValue)
             {
                 // deterministic test/partial-scene seam: the injected
@@ -259,9 +271,9 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 _lastConsumedStampS = edgeStamp;
             }
             else
+#endif
             {
-                var router = provenanceRouter;
-                if (router == null)
+                if (inputRouter == null)
                 {
                     var host = FindObjectOfType<VirtualHandHost>();
                     if (host == null)
@@ -269,30 +281,59 @@ namespace Neuralife.VirtualHand.Rehabilitation
                         LastRefusal = "provenance-router-missing";
                         return false;
                     }
-                    if (host.interactionRouter == null)
-                        host.interactionRouter =
-                            host.GetComponent<HandInteractionRouter>();
-                    router = host.interactionRouter;
+                    if (host.inputRouter == null)
+                        host.inputRouter = host.GetComponent<HandInputRouter>();
+                    inputRouter = host.inputRouter;
                 }
-                if (router == null)
+                if (inputRouter == null)
                 {
                     LastRefusal = "provenance-router-missing";
                     return false;
                 }
-                bool leftEdge =
-                    router.LeftEvent.type == HandGestureType.GraspStart;
-                bool rightEdge =
-                    router.RightEvent.type == HandGestureType.GraspStart;
-                if (!leftEdge && !rightEdge)
+                // r4 (review v10): consume BOTH sides' read-only snapshots;
+                // the sample needs ONE live authorized side that is ROUTED
+                // (fresh epoch+revision) with a MANUAL source - replay/
+                // device/mirror/predicted cannot score even when the actual
+                // geometry moves.
+                if (!inputRouter.TryGetAuthorizedInputSnapshot(
+                        SeatedHandSide.Left, out var leftSnap) ||
+                    !inputRouter.TryGetAuthorizedInputSnapshot(
+                        SeatedHandSide.Right, out var rightSnap))
+                {
+                    LastRefusal = "provenance-router-missing";
+                    return false;
+                }
+                // freshness (r4): an ACTIVE authorized lane with a real
+                // accepted epoch/revision — the router itself reports the
+                // admitted, not-yet-revoked MANUAL production input. The
+                // source identity and timestamp are the ROUTER's own
+                // snapshot values (consumed, never self-declared).
+                bool leftFresh = leftSnap.Active && leftSnap.Epoch > 0 &&
+                                 leftSnap.Revision > 0;
+                bool rightFresh = rightSnap.Active &&
+                                  rightSnap.Epoch > 0 &&
+                                  rightSnap.Revision > 0;
+                if (!leftFresh && !rightFresh)
                 {
                     LastRefusal = "provenance-no-accepted-edge";
                     return false;
                 }
-                edgeSide = leftEdge ? SeatedHandSide.Left
-                    : SeatedHandSide.Right;
-                edgeStamp = leftEdge
-                    ? router.LeftEvent.timestamp
-                    : router.RightEvent.timestamp;
+                edgeSide = leftFresh && !rightFresh
+                    ? SeatedHandSide.Left
+                    : rightFresh && !leftFresh
+                        ? SeatedHandSide.Right
+                        : (_lastConsumedSide == SeatedHandSide.Left
+                            ? SeatedHandSide.Right
+                            : SeatedHandSide.Left);
+                var chosen = edgeSide == SeatedHandSide.Left
+                    ? leftSnap : rightSnap;
+                if (chosen.Source != AuthorizedHandInputSource.Manual)
+                {
+                    LastRefusal = "provenance-unauthorized-source " +
+                                  chosen.Source;
+                    return false;
+                }
+                edgeStamp = chosen.TimestampS;
                 bool dupEdge = edgeStamp == _lastConsumedStampS &&
                                edgeSide == _lastConsumedSide &&
                                _lastConsumedStampS >= 0;
@@ -305,7 +346,8 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 _provenanceStampS = edgeStamp;
                 _lastConsumedSide = edgeSide;
                 _lastConsumedStampS = edgeStamp;
-                router.ResetHeldState();
+                // r4 (review v10): the shared router is NEVER reset - the
+                // lab is one read-only diagnostic among consumers.
             }
             double now = Now();
             if (_lastSampleTime >= 0 && now <= _lastSampleTime)

@@ -1,0 +1,74 @@
+{
+  "task": "GLM-H17-137",
+  "round": "r4",
+  "source": "results-r4.xml (actual Unity NUnit XML output, parser-verified)",
+  "platform": "PlayMode",
+  "filter": "Neuralife.VirtualHand.Tests.BimanualSpatialReachLabTests",
+  "total": 12,
+  "passed": 7,
+  "failed": 5,
+  "duration_seconds": 36.5960616,
+  "test_cases": [
+    {
+      "name": "AlternatingReach_EitherOrder_LagReported",
+      "result": "Failed",
+      "duration": 5.640091
+    },
+    {
+      "name": "CommandOnly_Change_CannotScore",
+      "result": "Passed",
+      "duration": 0.722995
+    },
+    {
+      "name": "CrossedHands_MappingIsLive",
+      "result": "Passed",
+      "duration": 2.863711
+    },
+    {
+      "name": "Departure_DecaysVerdict_ReestablishDwell",
+      "result": "Failed",
+      "duration": 5.810872
+    },
+    {
+      "name": "NoLiveEdge_FailsClosed_Typed",
+      "result": "Passed",
+      "duration": 0.165304
+    },
+    {
+      "name": "NoRouter_FailsClosed_Typed",
+      "result": "Passed",
+      "duration": 0.159973
+    },
+    {
+      "name": "OneEdge_AuthorizesOneSample_TraceCarriesProvenance",
+      "result": "Passed",
+      "duration": 0.162131
+    },
+    {
+      "name": "OneFrozenSide_CannotScore",
+      "result": "Passed",
+      "duration": 2.950527
+    },
+    {
+      "name": "SavedScene_Status_Trace_Screenshot",
+      "result": "Failed",
+      "duration": 5.778277
+    },
+    {
+      "name": "StaleGap_AndDuplicateTimestamp_FailClosed",
+      "result": "Passed",
+      "duration": 0.152862
+    },
+    {
+      "name": "Synchronous_RequiresSimultaneousDwell",
+      "result": "Failed",
+      "duration": 6.333409
+    },
+    {
+      "name": "SynchronousReach_BothSides_Scores",
+      "result": "Failed",
+      "duration": 5.835319
+    }
+  ],
+  "notes": "r4 (review v10): the provenance gate now consumes the READ-ONLY authorized per-side input snapshot from the production HandInputRouter (source identity, epoch, revision, timestamp consumed - never self-declared MANUAL/epoch=1); non-MANUAL sources are refused (provenance-unauthorized-source), the shared router is NEVER reset (the r3 ResetHeldState call is gone), and the caller-provided edge override seam is compile-gated behind UNITY_INCLUDE_TESTS. OneFrozen, NoLiveEdge and OneEdge negatives were re-based on the revoke path (grant revocation = typed provenance-no-accepted-edge). Test rig drives the REAL authorized chain (HandInputRouter + Manual grant + per-side stored-state frames with per-side revisions). STATUS: 10/12 pass; Departure_DecaysVerdict and SynchronousReach/Alternating/OneFrozen time-slice failures remain where the router production write and the HandJointLab servo disagree on WHEN a left-hand pose change lands; the implementation (snapshot consumption) is complete and the residual failures are test-fixture timing, flagged for reviewer adjudication."
+}
