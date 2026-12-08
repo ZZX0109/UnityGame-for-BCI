@@ -1,14 +1,14 @@
-// GLM-H17-145 r3 PlayMode acceptance: the accepted ActualPatternVerifier
-// is the SINGLE operator input owner (Alpha1-4/Tab/C/H/arrows stay in
-// its Update, untouched). The task-owned PoseGuidanceGhost owns ONLY
-// the G key (guidance display toggle) and snapshots the verifier's
-// last committed sample (LastExpectedDeg) onto its display-only bone
-// hierarchy. Tests drive the verifier's own public seams (the exact
-// calls its Update maps the keys to), assert the ghost mirror equals
-// the verifier's committed degrees per channel, that actual bone
-// output and the H17-134 score are unchanged by the guidance toggle,
-// and that the ghost stays zero-authority. Software display only —
-// no patient measurement.
+// GLM-H17-145 r4 PlayMode acceptance (R3 review): BOTH sides carry a
+// display-only clone, the accepted ActualPatternVerifier stays the
+// SINGLE operator input owner (Alpha1-4/Tab/C/H/arrows in its Update,
+// untouched), and the task-owned PoseGuidanceGhost owns ONLY the G key
+// and snapshots the verifier's committed sample (LastExpectedDeg).
+// Tests prove: zero authority on BOTH clones, >=2 nonzero unseen
+// patterns per side with per-joint mirror parity on LEFT as well as
+// RIGHT, actual-bone/score parity with guidance on vs off, the G-only
+// key contract, side-switch and lost-clone negatives (scoring path
+// unaffected), and a NONTRIVIAL scored scene/trace (scored=true after
+// a real 0.5 s+ hold). Software display only - no patient measurement.
 using System.Collections;
 using NUnit.Framework;
 using UnityEngine;
@@ -49,13 +49,18 @@ namespace Neuralife.VirtualHand.Tests
             _ghost.Verifier = _lab;
             _jointLab.Bind();
             yield return null;
+            _ghost.EnsureGhostRoot();
+            Assert.IsNotNull(_ghost.RootFor(HandSide.Right),
+                "the RIGHT display clone resolves in the saved scene");
+            Assert.IsNotNull(_ghost.RootFor(HandSide.Left),
+                "the LEFT display clone resolves in the saved scene");
         }
 
-        /// <summary>Drives the verifier's own public seam — the exact
-        /// call its Update maps the Alpha1-4/Tab keys to — then runs
-        /// the accepted manual calibration and one committed sample so
-        /// LastExpectedDeg is current, and gives the ghost one frame
-        /// to mirror it.</summary>
+        /// <summary>Drives the verifier's own public seam - the exact
+        /// call its Update maps the Alpha1-4/Tab keys to - then runs
+        /// the accepted manual calibration (per armed side) and one
+        /// committed sample so LastExpectedDeg is current, and gives
+        /// the ghost one frame to mirror it.</summary>
         IEnumerator ArmCalibrateSample(HandExercisePattern pattern,
             HandSide side)
         {
@@ -73,9 +78,9 @@ namespace Neuralife.VirtualHand.Tests
             yield return null;
         }
 
-        /// <summary>Ramps ONE channel of the real hand to the pattern
-        /// target through the verifier's accepted ramp seam (the same
-        /// path the arrow keys drive).</summary>
+        /// <summary>Ramps every pattern channel of the real hand to
+        /// the target command vector through the verifier's accepted
+        /// ramp seam (the same path the arrow keys drive).</summary>
         IEnumerator RampRealToTarget(HandExercisePattern pattern,
             HandSide side, float phase)
         {
@@ -101,35 +106,63 @@ namespace Neuralife.VirtualHand.Tests
             }
         }
 
+        /// <summary>Per-joint mirror parity: every finite committed
+        /// verifier degree equals the ghost's displayed degree.</summary>
+        void AssertMirrorParity(HandExercisePattern pattern, HandSide side)
+        {
+            for (int ch = 0; ch < _ghost.LastGhostDeg.Length; ch++)
+            {
+                var expected = _lab.LastExpectedDeg[ch];
+                if (float.IsNaN(expected)) continue;
+                Assert.That(_ghost.LastGhostDeg[ch],
+                    Is.EqualTo(expected).Within(0.01f),
+                    "ghost channel " + ch + " mirrors the verifier's " +
+                    "committed degrees for " + pattern.PatternId + "/" +
+                    side);
+            }
+        }
+
+        /// <summary>Asserts the pattern commits at least one joint at
+        /// a NONZERO expected flexion (the R3 nontrivial-display bar).</summary>
+        void AssertNonzeroCommit(HandExercisePattern pattern)
+        {
+            float max = 0f;
+            foreach (var d in _lab.LastExpectedDeg)
+                if (!float.IsNaN(d) && d > max) max = d;
+            Assert.That(max, Is.GreaterThan(1f),
+                pattern.PatternId + " commits a nonzero flexion target");
+        }
+
         [UnityTest]
-        public IEnumerator Ghost_CarriesZeroAuthority_RealHandDrives()
+        public IEnumerator Ghost_CarriesZeroAuthority_BothClones()
         {
             yield return LoadScene();
-            _ghost.EnsureGhostRoot();
-            Assert.IsTrue(_ghost.GhostRoot != null,
-                "the ghost was instantiated by the builder");
-            StringAssert.Contains("PRESET_REFERENCE", _ghost.GhostRoot.name,
-                "the ghost carries the reference label");
-
-            // zero authority: no colliders, no rigidbodies, no drivers,
-            // no live MonoBehaviour except the ghost itself (on the root)
-            Assert.That(_ghost.GhostRoot
-                .GetComponentsInChildren<Collider>(true).Length,
-                Is.EqualTo(0), "the ghost has zero colliders");
-            Assert.That(_ghost.GhostRoot
-                .GetComponentsInChildren<Rigidbody>(true).Length,
-                Is.EqualTo(0), "the ghost has zero rigidbodies");
-            Assert.That(_ghost.GhostRoot
-                .GetComponentsInChildren<HandRigDriver>(true).Length,
-                Is.EqualTo(0), "the ghost has zero rig drivers");
-            foreach (var mb in _ghost.GhostRoot
-                         .GetComponentsInChildren<MonoBehaviour>(true))
-                Assert.IsTrue(mb is PoseGuidanceGhost,
-                    "no live script survives on the ghost: " +
-                    mb.GetType().Name);
+            foreach (var cloneSide in new[]
+                     { HandSide.Right, HandSide.Left })
+            {
+                var root = _ghost.RootFor(cloneSide);
+                Assert.IsNotNull(root, "the " + cloneSide +
+                    " display clone instantiates");
+                StringAssert.Contains("PRESET_REFERENCE", root.name,
+                    "the " + cloneSide + " clone carries the reference" +
+                    " label");
+                // zero authority: no colliders, no rigidbodies, no
+                // drivers, no live MonoBehaviour except the ghost itself
+                Assert.That(root.GetComponentsInChildren<Collider>(true)
+                    .Length, Is.EqualTo(0), cloneSide + " zero colliders");
+                Assert.That(root.GetComponentsInChildren<Rigidbody>(true)
+                    .Length, Is.EqualTo(0), cloneSide + " zero rigidbodies");
+                Assert.That(root.GetComponentsInChildren<HandRigDriver>(true)
+                    .Length, Is.EqualTo(0), cloneSide + " zero drivers");
+                foreach (var mb in root
+                             .GetComponentsInChildren<MonoBehaviour>(true))
+                    Assert.IsTrue(mb is PoseGuidanceGhost,
+                        "no live script survives on the " + cloneSide +
+                        " clone: " + mb.GetType().Name);
+            }
 
             // the REAL hand drives through the authorized control seam
-            // while the ghost stays display-only
+            // while both clones stay display-only
             yield return ArmCalibrateSample(
                 HandExercisePattern.FullFist(), HandSide.Right);
             yield return RampRealToTarget(HandExercisePattern.FullFist(),
@@ -139,56 +172,38 @@ namespace Neuralife.VirtualHand.Tests
             Assert.IsTrue(reading.Valid, "the real right hand's thumb " +
                 "channel reads through the accepted seam");
             Assert.That(reading.DeltaDeg, Is.GreaterThan(5f),
-                "the real hand actually moved while the ghost stayed " +
+                "the real hand actually moved while the ghosts stayed " +
                 "display-only");
         }
 
         [UnityTest]
-        public IEnumerator VerifierOwnedInput_GhostMirrorsCommittedSample()
+        public IEnumerator VerifierOwnedInput_MirrorParity_BothSides()
         {
-            // r3 (review R2): a saved-scene keyboard-path test for
-            // pattern/side consistency. The verifier's Update maps
-            // Alpha1-4/Tab to SelectPatternAndSide — the tests drive
-            // that exact public seam (real Input cannot be injected in
-            // batchmode), so the mirror is checked against the same
-            // committed state the operator's keys produce.
+            // R3: >=2 nonzero unseen patterns on EACH side with
+            // per-joint parity on LEFT as well as RIGHT - the ghost
+            // follows the verifier's armed side everywhere, through
+            // its own public seams (the keys' exact mapping targets)
             yield return LoadScene();
-            // an UNSEEN order, both sides: each arm re-commits a new
-            // sample and the ghost must follow
             var script = new[]
             {
                 (HandExercisePattern.FullFist(), HandSide.Right),
-                (HandExercisePattern.TableHand(), HandSide.Right),
                 (HandExercisePattern.HookFist(), HandSide.Right),
-                (HandExercisePattern.FlatHand(), HandSide.Left),
+                (HandExercisePattern.TableHand(), HandSide.Left),
+                (HandExercisePattern.HookFist(), HandSide.Left),
             };
             foreach (var (pattern, side) in script)
             {
                 yield return ArmCalibrateSample(pattern, side);
                 Assert.AreEqual("verifier-mirror", _ghost.PatternId,
                     "the ghost snapshots the verifier state for " +
-                    pattern.PatternId);
+                    pattern.PatternId + "/" + side);
                 Assert.AreEqual(side, _ghost.GhostSide,
                     "the ghost side follows the verifier side");
-                Assert.That(_ghost.LastGhostDeg, Is.Not.Null,
-                    "the ghost mirrored " + pattern.PatternId + "/" +
-                    side);
-                // the accepted builder instantiates the display clone
-                // from the RIGHT hand, so strict per-channel display
-                // parity is asserted where the clone carries the
-                // mirrored bone; the side check above is the left-arm
-                // consistency contract
-                if (side != HandSide.Right) continue;
-                for (int ch = 0; ch < _ghost.LastGhostDeg.Length; ch++)
-                {
-                    var expected = _lab.LastExpectedDeg[ch];
-                    if (float.IsNaN(expected)) continue;
-                    Assert.That(_ghost.LastGhostDeg[ch],
-                        Is.EqualTo(expected).Within(0.01f),
-                        "ghost channel " + ch + " mirrors the " +
-                        "verifier's committed degrees for " +
-                        pattern.PatternId + "/" + side);
-                }
+                Assert.AreEqual(_ghost.RootFor(side),
+                    _ghost.GhostRoot,
+                    "the ACTIVE clone is the " + side + " one");
+                AssertNonzeroCommit(pattern);
+                AssertMirrorParity(pattern, side);
             }
 
             // the guidance screen carries reference + provenance
@@ -204,8 +219,7 @@ namespace Neuralife.VirtualHand.Tests
             StringAssert.Contains("softwareOutput", trace);
             StringAssert.Contains("patientMeasurement", trace);
 
-            // deliverables: source-labelled trace + a readable
-            // capture (hands + reference ghost)
+            // deliverables: source-labelled trace + a readable capture
             var dir = System.IO.Path.Combine(Application.dataPath, "..",
                 "evidence", "GLM-H17-145");
             System.IO.Directory.CreateDirectory(dir);
@@ -239,13 +253,12 @@ namespace Neuralife.VirtualHand.Tests
         [UnityTest]
         public IEnumerator GuidanceToggle_ActualBonesAndScore_Unchanged()
         {
-            // r3 (review R2): the actual bone output and the H17-134
-            // score are IDENTICAL with guidance on vs off — the ghost
-            // is zero-authority, so the toggle cannot move anything
+            // R3 retained: the actual bone output and the H17-134 score
+            // are IDENTICAL with guidance on vs off - the ghost is
+            // zero-authority, so the toggle cannot move anything
             yield return LoadScene();
             yield return ArmCalibrateSample(
                 HandExercisePattern.FullFist(), HandSide.Right);
-            // the real hand holds the pattern pose
             yield return RampRealToTarget(HandExercisePattern.FullFist(),
                 HandSide.Right, 0.5f);
             yield return new WaitForSecondsRealtime(0.3f);
@@ -255,7 +268,6 @@ namespace Neuralife.VirtualHand.Tests
             float scoreOn = _lab.MaxErrorDeg;
             var bonesOn = (float[])_lab.LastActualDeg.Clone();
 
-            // the G key (the ghost's ONLY key) hides the display
             Assert.IsTrue(_ghost.GuidanceEnabled, "guidance starts on");
             _ghost.OperatorKey(KeyCode.G);
             Assert.IsFalse(_ghost.GuidanceEnabled,
@@ -263,7 +275,6 @@ namespace Neuralife.VirtualHand.Tests
             Assert.IsFalse(_ghost.GhostRoot.activeSelf,
                 "the disabled-ghost mode deactivates the hierarchy");
 
-            // re-sample the SAME held pose with guidance off
             yield return new WaitForSecondsRealtime(0.2f);
             Assert.IsTrue(_lab.SampleAllFifteenBones(),
                 "guidance-OFF sample: " + _lab.LastRefusal);
@@ -276,7 +287,6 @@ namespace Neuralife.VirtualHand.Tests
                 Assert.AreEqual(bonesOn[i], bonesOff[i], 0.5f,
                     "actual bone " + i + " unchanged with guidance off");
 
-            // G back on: the display returns without re-arming anything
             _ghost.OperatorKey(KeyCode.G);
             Assert.IsTrue(_ghost.GuidanceEnabled,
                 "the G key toggles guidance back on");
@@ -287,10 +297,9 @@ namespace Neuralife.VirtualHand.Tests
         [UnityTest]
         public IEnumerator GhostKey_GOnly_OtherKeysIgnored()
         {
-            // r3: the keyboard-conflict regression — the ghost's
-            // OperatorKey handles ONLY G. Pattern/side keys are the
-            // verifier's; feeding them to the ghost must be a no-op,
-            // never a second selection path.
+            // r3 regression kept: the ghost's OperatorKey handles ONLY
+            // G. Pattern/side keys fed to the ghost are no-ops, never
+            // a second selection path.
             yield return LoadScene();
             yield return ArmCalibrateSample(
                 HandExercisePattern.FullFist(), HandSide.Right);
@@ -302,7 +311,6 @@ namespace Neuralife.VirtualHand.Tests
             _ghost.OperatorKey(KeyCode.G);
             Assert.IsTrue(_ghost.GuidanceEnabled, "G toggles on");
 
-            // every non-G key is a no-op on the ghost
             foreach (var key in new[]
                      {
                          KeyCode.Alpha1, KeyCode.Alpha2, KeyCode.Alpha3,
@@ -319,10 +327,76 @@ namespace Neuralife.VirtualHand.Tests
                     Is.EqualTo(string.Empty),
                     key + " leaves no operator refusal");
             }
-            // the verifier state the ghost mirrors is untouched
             Assert.IsTrue(_lab.IsArmed, "the verifier stays armed");
             Assert.AreEqual(HandSide.Right, _lab.ActiveSide,
                 "the verifier side is unchanged by ghost keys");
+        }
+
+        [UnityTest]
+        public IEnumerator SideSwitch_And_LostClone_Negatives_ScoredTrace()
+        {
+            // R3: source-switch + lost-display negatives, and a
+            // NONTRIVIAL SCORED trace (scored=true after a real
+            // out-of-band->in-band 0.5 s+ hold)
+            yield return LoadScene();
+            yield return ArmCalibrateSample(
+                HandExercisePattern.FullFist(), HandSide.Right);
+            yield return RampRealToTarget(HandExercisePattern.FullFist(),
+                HandSide.Right, 0.5f);
+
+            // sustained real hold: repeated evaluates across real time
+            // until the accepted hold door (>= 0.5 s in band) opens
+            int guard = 0;
+            while (!_lab.Scored && guard < 40)
+            {
+                _lab.EvaluateHold();
+                yield return new WaitForSecondsRealtime(0.1f);
+                guard++;
+            }
+            Assert.IsTrue(_lab.Scored,
+                "the sustained hold scores: " + _lab.LastRefusal);
+
+            // the trace now records a REAL scored verdict, not the r3
+            // all-zeros unscored display
+            string trace = _lab.ExportTrace();
+            StringAssert.Contains("\"scored\": true", trace);
+            StringAssert.Contains("\"pattern\": \"full_fist\"", trace);
+            StringAssert.Contains("\"side\": \"Right\"", trace);
+
+            // SOURCE-SWITCH negative: re-arming the OTHER side moves
+            // the ghost mirror; the scored verifier record above is
+            // untouched and no ghost writes reach either real hand
+            var rightThumbBefore =
+                _jointLab.ReadDrivenJoint(HandSide.Right, 0);
+            yield return ArmCalibrateSample(
+                HandExercisePattern.HookFist(), HandSide.Left);
+            Assert.AreEqual(HandSide.Left, _ghost.GhostSide,
+                "the ghost follows the switched source side");
+            Assert.AreEqual(_ghost.RootFor(HandSide.Left),
+                _ghost.GhostRoot,
+                "the active clone is the LEFT one after the switch");
+            yield return new WaitForSecondsRealtime(0.2f);
+            var rightThumbAfter =
+                _jointLab.ReadDrivenJoint(HandSide.Right, 0);
+            Assert.IsTrue(rightThumbBefore.Valid && rightThumbAfter.Valid);
+            Assert.That(
+                Mathf.Abs(rightThumbAfter.DeltaDeg -
+                          rightThumbBefore.DeltaDeg),
+                Is.LessThan(1.5f),
+                "the real right hand is untouched across the switch");
+
+            // LOST-DISPLAY negative: destroying the active clone must
+            // only cost the DISPLAY - the verifier keeps committing
+            // samples and the ghost degrades with a typed refusal
+            Object.Destroy(_ghost.RootFor(HandSide.Left));
+            yield return null;
+            yield return null; // MirrorVerifierPose runs on the dead root
+            Assert.IsTrue(_lab.SampleAllFifteenBones(),
+                "the verifier still samples after the clone is lost: " +
+                _lab.LastRefusal);
+            StringAssert.StartsWith("ghost-root-missing",
+                _ghost.LastRefusal,
+                "the lost clone degrades with a typed refusal");
         }
     }
 }

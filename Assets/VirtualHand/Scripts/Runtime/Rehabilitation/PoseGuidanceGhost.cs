@@ -58,9 +58,9 @@ namespace Neuralife.VirtualHand.Rehabilitation
             set => side = value;
         }
 
-        /// <summary>The isolated display hierarchy (set at build time).
-        /// Null while the ghost is not instantiated.</summary>
-        public GameObject GhostRoot { get; private set; }
+        /// <summary>The display clone of the CURRENTLY mirrored side
+        /// (r4: one clone per side; null when that side has none).</summary>
+        public GameObject GhostRoot => RootFor(side);
 
         /// <summary>The pattern the ghost currently displays.</summary>
         public string PatternId { get; private set; } = "none";
@@ -72,34 +72,48 @@ namespace Neuralife.VirtualHand.Rehabilitation
         /// the ghost's own neutral) at the last apply, indexed 0..14.</summary>
         public float[] LastGhostDeg { get; private set; }
 
-        Renderer[] _tint;
         Color _tintColor = new Color(0.25f, 0.55f, 1f, 0.55f);
 
+        /// <summary>Display clones per mirrored hand side (r4: the
+        /// verifier can arm either side, so both clones may exist).</summary>
+        readonly Dictionary<HandSide, GameObject> _roots =
+            new Dictionary<HandSide, GameObject>();
+
         /// <summary>Per-bone rest local rotation, captured on first
-        /// mirror — the base every mirror composes from.</summary>
-        readonly Dictionary<string, Quaternion> _restRot =
-            new Dictionary<string, Quaternion>();
+        /// mirror — the base every mirror composes from, per clone.</summary>
+        readonly Dictionary<HandSide, Dictionary<string, Quaternion>>
+            _restRot = new Dictionary<HandSide, Dictionary
+                <string, Quaternion>>();
 
         /// <summary>Instantiates a display-only clone of the real hand's
         /// source hierarchy beside it and strips every authority
-        /// component. Typed refusals for missing wiring.</summary>
+        /// component. Typed refusals for missing wiring. r4: the side
+        /// overload registers the clone per side so the ghost can
+        /// mirror the verifier's armed hand on EITHER side.</summary>
         public bool InstantiateGhost(GameObject sourceHand, Vector3 offset)
+        {
+            return InstantiateGhost(sourceHand, offset, HandSide.Right);
+        }
+
+        public bool InstantiateGhost(GameObject sourceHand, Vector3 offset,
+            HandSide side)
         {
             if (sourceHand == null)
             {
                 LastRefusal = "source-hand-missing";
                 return false;
             }
-            if (GhostRoot != null) Destroy(GhostRoot);
+            if (_roots.TryGetValue(side, out var existing) && existing != null)
+                Destroy(existing);
 
-            GhostRoot = Instantiate(sourceHand, sourceHand.transform.parent);
-            GhostRoot.name = sourceHand.name + "_PRESET_REFERENCE";
-            GhostRoot.transform.SetPositionAndRotation(
+            var clone = Instantiate(sourceHand, sourceHand.transform.parent);
+            clone.name = sourceHand.name + "_" + ReferenceLabel;
+            clone.transform.SetPositionAndRotation(
                 sourceHand.transform.position + offset,
                 sourceHand.transform.rotation);
 
-            StripAuthority(GhostRoot.transform);
-            _tint = GhostRoot.GetComponentsInChildren<Renderer>(true);
+            StripAuthority(clone.transform);
+            _roots[side] = clone;
             if (Application.isPlaying) Tint(_tintColor);
             return true;
         }
@@ -156,7 +170,12 @@ namespace Neuralife.VirtualHand.Rehabilitation
             side = verifier.ActiveSide;
             LastGhostDeg = new float[FlexionJointCount];
             EnsureGhostRoot();
-            if (GhostRoot == null) return;
+            var activeRoot = RootFor(side);
+            if (activeRoot == null)
+            {
+                LastRefusal = "ghost-root-missing-" + side;
+                return;
+            }
             if (jointLab == null || !jointLab.IsBound) return;
             for (int ch = 0; ch < FlexionJointCount; ch++)
             {
@@ -166,17 +185,19 @@ namespace Neuralife.VirtualHand.Rehabilitation
                     LastGhostDeg[ch] = float.NaN;
                     continue;
                 }
-                MirrorChannel(ch, deg);
+                MirrorChannel(ch, deg, activeRoot);
             }
             LastOperatorRefusal = string.Empty;
         }
 
-        
-
         void ApplyGuidanceVisibility()
         {
-            if (GhostRoot == null) return;
-            GhostRoot.SetActive(GuidanceEnabled);
+            // r4: the toggle governs EVERY side clone (zero-authority
+            // display means nothing to hide per side)
+            foreach (var root in _roots.Values)
+            {
+                if (root != null) root.SetActive(GuidanceEnabled);
+            }
         }
 
         void Update()
@@ -196,32 +217,41 @@ namespace Neuralife.VirtualHand.Rehabilitation
         /// &lt;source&gt;_PRESET_REFERENCE under the same parent.</summary>
         public void EnsureGhostRoot()
         {
-            if (GhostRoot != null) return;
-            // the ghost is instantiated beside its source hand — a
-            // scene-root sibling, not under the lab root — so scan
-            // every root object for the reference label
+            if (_roots.Count > 0) return;
+            // the ghosts are instantiated beside their source hands —
+            // scene-root siblings, not under the lab root — so scan
+            // every root object for the reference label. r4: BOTH
+            // side clones resolve; the side is the clone stem's hand
+            // (ElenaHand_L_* -> Left, else Right).
             foreach (var rootGo in gameObject.scene
                          .GetRootGameObjects())
             {
-                if (rootGo.name.EndsWith("_" + ReferenceLabel))
-                {
-                    GhostRoot = rootGo.gameObject;
-                    _tint = GhostRoot
-                        .GetComponentsInChildren<Renderer>(true);
-                    return;
-                }
+                ResolveClone(rootGo.gameObject);
                 // direct children too (in case a builder parented it)
                 foreach (Transform child in rootGo.transform)
-                {
-                    if (child.name.EndsWith("_" + ReferenceLabel))
-                    {
-                        GhostRoot = child.gameObject;
-                        _tint = GhostRoot.GetComponentsInChildren
-                            <Renderer>(true);
-                        return;
-                    }
-                }
+                    ResolveClone(child.gameObject);
             }
+        }
+
+        void ResolveClone(GameObject go)
+        {
+            var suffix = "_" + ReferenceLabel;
+            if (!go.name.EndsWith(suffix)) return;
+            var stem = go.name.Substring(0,
+                go.name.Length - suffix.Length);
+            var cloneSide = stem.EndsWith("_L",
+                System.StringComparison.OrdinalIgnoreCase)
+                ? HandSide.Left : HandSide.Right;
+            _roots[cloneSide] = go;
+        }
+
+        /// <summary>The display clone mirroring the given side, or
+        /// null when that side has no clone (typed refusal instead of
+        /// a wrong-side display).</summary>
+        public GameObject RootFor(HandSide side)
+        {
+            return _roots.TryGetValue(side, out var root) &&
+                   root != null ? root : null;
         }
 
         /// <summary>Removes every component that could give the ghost
@@ -230,14 +260,14 @@ namespace Neuralife.VirtualHand.Rehabilitation
         void StripAuthority(Transform root)
         {
             bool editMode = !Application.isPlaying;
-            foreach (var col in GhostRoot.GetComponentsInChildren<Collider>(true))
+            foreach (var col in root.GetComponentsInChildren<Collider>(true))
                 DestroyObject(col, editMode);
-            foreach (var rb in GhostRoot.GetComponentsInChildren<Rigidbody>(true))
+            foreach (var rb in root.GetComponentsInChildren<Rigidbody>(true))
                 DestroyObject(rb, editMode);
-            foreach (var driver in GhostRoot.GetComponentsInChildren<HandRigDriver>(true))
+            foreach (var driver in root.GetComponentsInChildren<HandRigDriver>(true))
                 DestroyObject(driver, editMode);
             // any lab-side sampling/verification component on the clone
-            foreach (var mb in GhostRoot.GetComponentsInChildren<MonoBehaviour>(true))
+            foreach (var mb in root.GetComponentsInChildren<MonoBehaviour>(true))
             {
                 if (mb is PoseGuidanceGhost) continue;
                 DestroyObject(mb, editMode);
@@ -254,12 +284,17 @@ namespace Neuralife.VirtualHand.Rehabilitation
 
         void Tint(Color c)
         {
-            if (_tint == null) return;
-            foreach (var r in _tint)
+            // r4: tint every side clone (the display distinction is
+            // per-clone, not per-side singleton)
+            foreach (var root in _roots.Values)
             {
-                if (r == null) continue;
-                foreach (var m in r.materials)
-                    m.color = c;
+                if (root == null) continue;
+                foreach (var r in root.GetComponentsInChildren<Renderer>(true))
+                {
+                    if (r == null) continue;
+                    foreach (var m in r.materials)
+                        m.color = c;
+                }
             }
         }
 
@@ -270,7 +305,8 @@ namespace Neuralife.VirtualHand.Rehabilitation
         /// repeated per-frame mirrors compose to the same pose instead
         /// of accumulating. The axis is recovered from the real bone's
         /// full-flexion delta.</summary>
-        void MirrorChannel(int flexionChannel, float degreesFromNeutral)
+        void MirrorChannel(int flexionChannel, float degreesFromNeutral,
+            GameObject activeRoot)
         {
             var reading = jointLab.ReadDrivenJoint(side, flexionChannel);
             if (!reading.Valid || string.IsNullOrEmpty(reading.BonePath))
@@ -278,7 +314,7 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 LastGhostDeg[flexionChannel] = float.NaN;
                 return;
             }
-            var ghostBone = FindBoneByPath(reading.BonePath);
+            var ghostBone = FindBoneByPath(activeRoot, reading.BonePath);
             if (ghostBone == null)
             {
                 LastGhostDeg[flexionChannel] = float.NaN;
@@ -288,12 +324,16 @@ namespace Neuralife.VirtualHand.Rehabilitation
             // the ghost starts at its own prefab neutral, matching the
             // lab's rest capture: cache that rest pose on first mirror
             // so every later mirror is an absolute pose from rest, not
-            // a compounding rotation
-            if (!_restRot.TryGetValue(reading.BonePath,
-                    out Quaternion rest))
+            // a compounding rotation (per clone — r4)
+            if (!_restRot.TryGetValue(side, out var cache))
+            {
+                cache = new Dictionary<string, Quaternion>();
+                _restRot[side] = cache;
+            }
+            if (!cache.TryGetValue(reading.BonePath, out Quaternion rest))
             {
                 rest = ghostBone.localRotation;
-                _restRot[reading.BonePath] = rest;
+                cache[reading.BonePath] = rest;
             }
 
             // rotate around the axis that carries the flexion: recover
@@ -327,13 +367,13 @@ namespace Neuralife.VirtualHand.Rehabilitation
             return new Vector3(-1, 0, 0);
         }
 
-        Transform FindBoneByPath(string bonePath)
+        Transform FindBoneByPath(GameObject root, string bonePath)
         {
-            if (string.IsNullOrEmpty(bonePath)) return null;
+            if (string.IsNullOrEmpty(bonePath) || root == null) return null;
             // bonePath is relative to the DRIVER root; the ghost's own
             // driver was stripped, so search under the ghost root by
             // walking the same suffix
-            var t = GhostRoot.transform;
+            var t = root.transform;
             foreach (var seg in bonePath.Split('/'))
             {
                 var next = t.Find(seg);

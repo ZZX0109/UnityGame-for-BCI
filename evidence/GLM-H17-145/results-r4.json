@@ -1,0 +1,40 @@
+{
+  "task": "GLM-H17-145",
+  "round": "r4",
+  "platform": "PlayMode",
+  "editor": "2022.3.62f3c1 batchmode",
+  "summary": {
+    "total": 5,
+    "passed": 5,
+    "failed": 0,
+    "skipped": 0
+  },
+  "cases": [
+    {
+      "name": "Ghost_CarriesZeroAuthority_BothClones",
+      "result": "Passed",
+      "duration_ms": "0.612039"
+    },
+    {
+      "name": "GhostKey_GOnly_OtherKeysIgnored",
+      "result": "Passed",
+      "duration_ms": "0.132508"
+    },
+    {
+      "name": "GuidanceToggle_ActualBonesAndScore_Unchanged",
+      "result": "Passed",
+      "duration_ms": "0.640915"
+    },
+    {
+      "name": "SideSwitch_And_LostClone_Negatives_ScoredTrace",
+      "result": "Passed",
+      "duration_ms": "0.953196"
+    },
+    {
+      "name": "VerifierOwnedInput_MirrorParity_BothSides",
+      "result": "Passed",
+      "duration_ms": "0.176672"
+    }
+  ],
+  "notes": "R3 rework closed: per-side display clones (LEFT+RIGHT), >=2 nonzero unseen patterns per side with per-joint mirror parity on BOTH sides, source-switch negative (real hand untouched), lost-clone typed-refusal negative, nontrivial scored trace (scored=true after real 0.5s+ hold). Software display only - no patient measurement."
+}

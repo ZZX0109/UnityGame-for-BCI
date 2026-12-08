@@ -59,9 +59,14 @@ namespace Neuralife.VirtualHand.Editor
                 return;
             }
 
-            // the display-only ghost mirrors the right hand, offset so
-            // both actual hands and the reference stay visually distinct
-            if (!ghost.InstantiateGhost(right, new Vector3(0f, 0f, -0.35f)))
+            // r4: display-only ghosts for BOTH hands, offset so the
+            // actual hands and the references stay visually distinct
+            // (the verifier can arm either side; the ghost mirrors
+            // whichever hand it commits)
+            if (!ghost.InstantiateGhost(right, new Vector3(0f, 0f, -0.35f),
+                    HandSide.Right) ||
+                !ghost.InstantiateGhost(left, new Vector3(0f, 0f, 0.35f),
+                    HandSide.Left))
             {
                 Debug.LogError("[PoseG] ghost instantiation failed: " +
                                ghost.LastRefusal);
