@@ -4,7 +4,7 @@ Date: 2026-12-08 (Asia/Shanghai)
 
 Candidate: local `agent/glm-h01-103@0f19c5af02b8515704952b9550dbb9ff010e94a3`
 Review branch: `codex/review-h01-103-source-freeze-20261208`
-Decision: `REVIEW_PENDING` remains appropriate. This is a static evidence review; no Unity process or test was run.
+Decision: `REWORK` is recommended. This is a source-level review; no Unity process or test was run because the scheduler is SAFE_STOP.
 
 ## Current source and evidence identities
 
@@ -46,3 +46,16 @@ This audit proves source-GLB accessor membership only. It does not prove Unity i
 3. Derive and freeze a non-vacuous palm-wrist region from the correct imported bone mapping; report per-side/per-pose mask counts and validate membership from positive weights. Preserve the source audit as supporting evidence, not as a substitute for imported `BoneWeight` or `BakeMesh` evidence.
 4. Run actual-Elena counterexamples with correction disabled and with a global shrink; both must fail that evaluator. Then independently run the correction path on all required poses/sides and preserve exact XML, logs, PNGs, and SHA256.
 5. Re-run only after a new authorized start gate; do not edit or publish the GLM candidate branch under this review task.
+
+## Disposition update — 2026-12-08
+
+The candidate's seam gate does not establish the palm-wrist seam requirement in GLM-H01-103.v2:
+
+- The spec requires a palm-wrist seam gap in metres. GLMH01103GeometryOracle.Evaluate sends SeamIndices to GLMH01103RegionError.Measure, which computes corresponding-vertex displacement from the reference, not a gap between the wrist and palm boundaries.
+- An empty seam list returns Count, RMS, P95 and Max as zero. Evaluate does not reject Count=0 and only gates on Seam.Max, so an empty mask passes the seam check.
+- The candidate selector labels hand.R.001* plus finger-base weights as the palm-wrist seam. The source GLB audit finds zero positively weighted vertices for hand.R.001_011 (slot 14); the anatomically named hand.R_02 and pulse.R_01 have positive weights. The candidate receipt reports seamMax=0 for all eight side/posture rows but does not report seam vertex counts.
+- Unity-imported slot identity remains unverified, so the source GLB result alone does not prove the imported mask count. The candidate nevertheless lacks evidence that the evaluated seam mask is non-empty or that the measured quantity is a seam gap. This is an acceptance failure, not a reason to infer a passing seam from zero.
+
+Required rework: derive the seam region from the imported mesh's positive weights and validated bone mapping; report nonzero mask counts for each side and posture; measure the actual palm-wrist gap in metres; and make the oracle fail when a required region mask is empty. Preserve the current candidate branch and assets.
+
+No Unity execution or acceptance rerun was performed because the formal scheduler remains SAFE_STOP. The submitted XML files are candidate evidence only.
