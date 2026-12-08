@@ -1,0 +1,89 @@
+{
+ "task": "GLM-H17-140",
+ "round": "r13",
+ "suite": "Neuralife.VirtualHand.Rehabilitation.GradedJointTargetLabTests",
+ "platform": "PlayMode",
+ "unity": "2022.3.62f3c1 batchmode -runTests",
+ "summary": {
+  "total": "15",
+  "passed": "15",
+  "failed": "0"
+ },
+ "cases": [
+  {
+   "name": "AcceptedNotRouted_Frame_CannotScore_ThenRoutedRecovers",
+   "result": "Passed"
+  },
+  {
+   "name": "Dropout_RestartsDwell",
+   "result": "Passed"
+  },
+  {
+   "name": "ExportTrace_MachineReadable_WithProvenance",
+   "result": "Passed"
+  },
+  {
+   "name": "FreshFrameRecovery_AfterDuplicateRefusal",
+   "result": "Passed"
+  },
+  {
+   "name": "InvalidConfigurations_TypedRefusals",
+   "result": "Passed"
+  },
+  {
+   "name": "KnownAnswer_Errors_AndDwell",
+   "result": "Passed"
+  },
+  {
+   "name": "OneFrame_ManyObservations_DoesNotScore",
+   "result": "Passed"
+  },
+  {
+   "name": "OperatorPanel_UnseenGoal_EndToEndOnSavedScene",
+   "result": "Passed"
+  },
+  {
+   "name": "OperatorPanel_UnseenGoal_EndToEndOnSavedScene_Left",
+   "result": "Passed"
+  },
+  {
+   "name": "Reset_ClearsConfiguration",
+   "result": "Passed"
+  },
+  {
+   "name": "SavedScene_Exists_WithExpectedWiring",
+   "result": "Passed"
+  },
+  {
+   "name": "SpoofedClockAndSource_CannotScore",
+   "result": "Passed"
+  },
+  {
+   "name": "VisualCapture_BilateralScene_Legible",
+   "result": "Passed"
+  },
+  {
+   "name": "WrongDistribution_CannotPass",
+   "result": "Passed"
+  },
+  {
+   "name": "WrongSide_MotionCannotScore",
+   "result": "Passed"
+  }
+ ],
+ "receipts": {
+  "codeSha": "5ba4e2a975c6228a4d018fa8e6782c39d4cefd4e",
+  "codeShaNote": "the r13 code+evidence commit, measured from a clean tree BEFORE this receipts file exists",
+  "evidenceHeadSha": "final-HEAD-after-receipts-commit (documented in the receipt commit message)",
+  "unityExitCode": "0",
+  "exitCodeSource": "measured by the runner, not hardcoded",
+  "capture": "scene-left-configured.png: LEFT index reached the unseen [18,24,11] goal (error=[0,0,0], achieved=True, dwell=0.10s) through the real operator UI on the saved scene"
+ },
+ "review_responses": {
+  "review_v37_missing_left_saved_scene_positive": "new OperatorPanel_UnseenGoal_EndToEndOnSavedScene_Left: the mirrored left hand reaches the unseen triplet [18,24,11] through the real UI path (sideDropdown=0 -> APPLY onClick -> BeginOperatorHold -> the r12 runtime loop scores the actual left bones; readout target=[18,24,11] actual=[18,24,11] error=[0,0,0] achieved=True). The right positive is retained unchanged - the bilateral acceptance gate is now proven on BOTH sides",
+  "review_v37_test_only_routing_in_operator_path": "BootstrapAuthorizedInput no longer calls RouteInputForTesting - the operator path activates the router with SetActive(true) and the router's own Update tick routes every admitted frame; grep shows the remaining RouteInputForTesting references are test-side reflections in the test file only",
+  "review_v37_retain_r12": "all r12 task-owned code/evidence retained (runtime sampling loop, explicit continuous hold); this round only ADDS the left positive and swaps the bootstrap routing line",
+  "scope_discipline": "task-owned panel/test files + regenerated evidence only; the panel edit removes one test-only call, no algorithmic state touched"
+ },
+ "result": "PASS"
+}
