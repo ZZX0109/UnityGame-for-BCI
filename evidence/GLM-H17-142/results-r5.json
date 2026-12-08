@@ -1,0 +1,44 @@
+{
+  "task": "GLM-H17-142",
+  "round": "r5",
+  "generatedUtc": "2026-12-08T17:09:03.753790+00:00",
+  "platform": "PlayMode",
+  "unity": "2022.3.62f3c1",
+  "filter": "Neuralife.VirtualHand.Rehabilitation.BilateralAsymmetricPoseLabTests",
+  "total": 6,
+  "passed": 6,
+  "failed": 0,
+  "cases": [
+    {
+      "name": "Neuralife.VirtualHand.Rehabilitation.BilateralAsymmetricPoseLabTests.InvalidPlans_TypedRefusals",
+      "result": "Passed",
+      "durationS": 0.010463
+    },
+    {
+      "name": "Neuralife.VirtualHand.Rehabilitation.BilateralAsymmetricPoseLabTests.SavedScene_SingleFingerPick_CannotStart",
+      "result": "Passed",
+      "durationS": 0.265
+    },
+    {
+      "name": "Neuralife.VirtualHand.Rehabilitation.BilateralAsymmetricPoseLabTests.SavedScene_TracesIndependentBilateralPose",
+      "result": "Passed",
+      "durationS": 0.739651
+    },
+    {
+      "name": "Neuralife.VirtualHand.Rehabilitation.BilateralAsymmetricPoseLabTests.SavedSceneKeyboard_UnseenTargets_BothSides",
+      "result": "Passed",
+      "durationS": 19.219398
+    },
+    {
+      "name": "Neuralife.VirtualHand.Rehabilitation.BilateralAsymmetricPoseLabTests.SwappedSideTargets_CannotScore",
+      "result": "Passed",
+      "durationS": 20.27587
+    },
+    {
+      "name": "Neuralife.VirtualHand.Rehabilitation.BilateralAsymmetricPoseLabTests.WrongSideFrame_CannotScore",
+      "result": "Passed",
+      "durationS": 1.143986
+    }
+  ],
+  "notes": "R4 rework closure: compact per-finger readout (one line per finger with tgt/act degree triplets + one src line) replaces the per-joint line storm; status display moved to frame TOP with smaller glyphs, provenance pinned BOTTOM with clear separation, camera pulled back (-0.95m, FOV 62) - both hands and all LEFT/RIGHT target/actual/source/dwell/RESULT lines fit a normal Game view. BOUNDED LAYOUT ASSERTION added: every readout bound corner inside the vertical viewport, readout bottom strictly above provenance top (no overlap), asserted in the scored ACHIEVED state; scene.png captured then (52.7 KB). r2 lit-share floor adjusted to 0.5% for the pulled-back framing (content unchanged)."
+}

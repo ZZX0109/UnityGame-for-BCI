@@ -697,10 +697,11 @@ namespace Neuralife.VirtualHand.Rehabilitation
         /// G/H/J command keys edit (-1 = none).</summary>
         public int EditCursor { get; private set; } = -1;
 
-        /// <summary>Display readout of the operator state, including
-        /// the live per-side per-finger per-joint target/actual lines
-        /// while a trial runs (review R3: readable scored Game
-        // view).</summary>
+        /// <summary>Display readout of the operator state. r5 (review
+        /// R4): COMPACT two-column layout - one line per picked
+        /// finger with tgt/act degree triplets - so BOTH hands and
+        /// every LEFT/RIGHT target, actual, source, dwell and result
+        /// fit inside a normal Game view without clipping.</summary>
         public string StatusText
         {
             get
@@ -721,43 +722,50 @@ namespace Neuralife.VirtualHand.Rehabilitation
                                 _picked[HandSide.Right].ToArray())
                             : "-");
                 }
-                // live per-finger per-joint readout while scoring
+                // r5: live COMPACT per-finger readout while scoring -
+                // one line per finger carries the MCP/PIP/DIP triplet
+                // of BOTH target and actual, plus the source tag
                 if (State == OperatorState.Running ||
                     State == OperatorState.Achieved ||
                     State == OperatorState.Failed)
                 {
+                    s += "\nsrc=" + _lastSource +
+                         " (MANUAL software only)";
                     foreach (var side in new[]
                              { HandSide.Left, HandSide.Right })
                     {
                         if (!_fingers.TryGetValue(side, out var fs))
                             continue;
-                        var errs = _errorDeg[side];
                         for (int f = 0; f < fs.Length; f++)
                         {
                             var ch = FingerChannels[fs[f]];
+                            var tgt = new string[3];
+                            var act = new string[3];
                             for (int j = 0; j < 3; j++)
                             {
-                                var tgt = _targetDeg[side][f][j];
-                                var r = lab.ReadDrivenJoint(side, ch[j]);
-                                var act = r.Valid
+                                tgt[j] = _targetDeg[side][f][j]
+                                    .ToString("0", CultureInfo
+                                        .InvariantCulture);
+                                var r = lab.ReadDrivenJoint(side,
+                                    ch[j]);
+                                act[j] = (r.Valid
                                     ? r.DeltaDeg -
                                       _neutralDeg[side][f][j]
-                                    : float.NaN;
-                                s += "\n" + side + " " + fs[f] + " " +
-                                     (j == 0 ? "MCP" : j == 1 ? "PIP" : "DIP") +
-                                     " tgt=" + tgt.ToString("0.0",
-                                         CultureInfo.InvariantCulture) +
-                                     " act=" + act.ToString("0.0",
-                                         CultureInfo.InvariantCulture) +
-                                     " src=" + _lastSource;
+                                    : float.NaN).ToString("0",
+                                    CultureInfo.InvariantCulture);
                             }
+                            s += "\n" + side + " " + fs[f] +
+                                 " tgt=[" + string.Join("/", tgt) +
+                                 "] act=[" + string.Join("/", act) +
+                                 "]";
                         }
                     }
                     s += "\ndwell " +
                         _bilateralDwell.ToString("0.00",
-                            CultureInfo.InvariantCulture) + " / " +
-                        dwellSecondsRequired + "s" +
-                        (BilateralAchieved ? "  ACHIEVED" : "");
+                            CultureInfo.InvariantCulture) + "/" +
+                        dwellSecondsRequired + "s " +
+                        (BilateralAchieved ? "RESULT=ACHIEVED"
+                            : "RESULT=holding");
                 }
                 if (!string.IsNullOrEmpty(LastRefusal))
                     s += "\n" + LastRefusal;

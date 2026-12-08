@@ -72,15 +72,16 @@ namespace Neuralife.VirtualHand.Rehabilitation
 
             lab.Bind();
 
-            // framing camera
+            // framing camera (r5: pulled back + higher FOV headroom so
+            // the compact readout and both hands fit one Game view)
             var camGo = new GameObject("EvidenceCamera");
             camGo.transform.SetParent(root.transform, false);
-            camGo.transform.position = new Vector3(0f, 0.25f, -0.75f);
-            camGo.transform.rotation = Quaternion.Euler(12f, 0f, 0f);
+            camGo.transform.position = new Vector3(0f, 0.18f, -0.95f);
+            camGo.transform.rotation = Quaternion.Euler(10f, 0f, 0f);
             var cam = camGo.AddComponent<Camera>();
             cam.clearFlags = CameraClearFlags.SolidColor;
             cam.backgroundColor = new Color(0.06f, 0.09f, 0.14f);
-            cam.fieldOfView = 55f;
+            cam.fieldOfView = 62f;
 
             var lightGo = new GameObject("SceneLight");
             lightGo.transform.SetParent(root.transform, false);
@@ -89,12 +90,14 @@ namespace Neuralife.VirtualHand.Rehabilitation
             light.intensity = 1.2f;
             lightGo.transform.rotation = Quaternion.Euler(50f, -30f, 0f);
 
+            // r5: status readout - TOP of frame, compact per-finger
+            // lines, smaller glyphs so nothing clips
             var statusGo = new GameObject("StatusDisplay");
             statusGo.transform.SetParent(root.transform, false);
-            statusGo.transform.position = new Vector3(0f, -0.24f, 0.45f);
+            statusGo.transform.position = new Vector3(0f, 0.42f, 0.45f);
             var status = statusGo.AddComponent<TextMesh>();
-            status.fontSize = 60;
-            status.characterSize = 0.006f;
+            status.fontSize = 42;
+            status.characterSize = 0.0042f;
             status.anchor = TextAnchor.UpperCenter;
             status.color = Color.white;
             status.font = Resources.GetBuiltinResource<Font>(
@@ -105,22 +108,22 @@ namespace Neuralife.VirtualHand.Rehabilitation
             pathLab.statusText = status;
             pathLab.statusText.text = pathLab.StatusText;
 
+            // r5: provenance BOTTOM of frame, clear of the readout
             var labelGo = new GameObject("ProvenanceLabel");
             labelGo.transform.SetParent(root.transform, false);
-            labelGo.transform.position = new Vector3(0f, -0.62f, 0.45f);
+            labelGo.transform.position = new Vector3(0f, -0.55f, 0.45f);
             var label = labelGo.AddComponent<TextMesh>();
-            label.fontSize = 40;
-            label.characterSize = 0.0045f;
+            label.fontSize = 30;
+            label.characterSize = 0.0035f;
             label.anchor = TextAnchor.LowerCenter;
-            label.color = Color.white;
+            label.color = new Color(0.75f, 0.8f, 0.9f);
             label.font = Resources.GetBuiltinResource<Font>(
                 "LegacyRuntime.ttf");
             label.GetComponent<MeshRenderer>().sharedMaterial =
                 label.font.material;
-            label.text = "BILATERAL ASYMMETRIC POSE - actual bone dwell\n" +
-                "authorized MANUAL actual-bone (software only, no " +
-                "patient measurement)\n" +
-                "independent per-side plans; mirroring is refused";
+            label.text = "authorized MANUAL actual-bone " +
+                "(CONFIGURED_SOFTWARE_PROFILE, no patient measurement)" +
+                "\nindependent per-side plans; mirroring is refused";
 
             EditorSceneManager.SaveScene(scene, ScenePath);
             Debug.Log("[H17-142] built " + ScenePath);

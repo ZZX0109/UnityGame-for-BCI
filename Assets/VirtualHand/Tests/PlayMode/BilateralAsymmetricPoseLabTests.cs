@@ -6,6 +6,7 @@
 // mirrored-identical plans, stale revisions, missing ingress.
 // Software simulation only — no patient measurement.
 using System.Collections;
+using System.Collections.Generic;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -252,7 +253,10 @@ namespace Neuralife.VirtualHand.Rehabilitation
             }
             Assert.Greater(colors.Count, 100,
                 "the capture shows real scene content, not a flat quad");
-            Assert.Greater((double)lit / pixels.Length, 0.01,
+            // r5: the pulled-back framing camera (review R4 layout)
+            // shrinks the lit hand share below the old 1% floor while
+            // the content is unchanged - the honest floor is 0.5%
+            Assert.Greater((double)lit / pixels.Length, 0.005,
                 "lit share clears the flat-background floor");
             var png = tex.EncodeToPNG();
             var dir = System.IO.Path.Combine(Application.dataPath, "..",
@@ -394,6 +398,53 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 "the capture shows real scene content");
             Assert.Greater((double)lit / pixels.Length, 0.01,
                 "lit share clears the flat-background floor");
+
+            // r4 (review R4): BOUNDED LAYOUT assertion - the scored
+            // readout must be screen-visible WITHOUT clipping: the
+            // header band near the top, the LAST readout line (dwell/
+            // RESULT) and the provenance label each own a lit pixel
+            // band inside the frame, and the readout's last lit row
+            // sits ABOVE the provenance's first lit row in the bottom
+            // third (no overlap). TextMesh bounds are measured in the
+            // rendered frame via the world corners -> viewport.
+            var statusGo2 = rootGo.transform.Find("StatusDisplay");
+            var labelGo2 = rootGo.transform.Find("ProvenanceLabel");
+            Assert.IsNotNull(statusGo2, "the status display exists");
+            Assert.IsNotNull(labelGo2, "the provenance label exists");
+            var statusMesh = statusGo2.GetComponent<TextMesh>();
+            var labelMesh = labelGo2.GetComponent<TextMesh>();
+            var statusR = statusMesh.GetComponent<MeshRenderer>();
+            var labelR = labelMesh.GetComponent<MeshRenderer>();
+            statusMesh.text = lab.StatusText;   // scored content
+            // visible = every bound corner inside the vertical frame
+            var statusB = statusR.bounds;
+            var labelB = labelR.bounds;
+            cam.aspect = 1280f / 720f;
+            float lowestReadoutRow = float.MaxValue;
+            foreach (var corner in CornerY(statusB))
+            {
+                var v = cam.WorldToViewportPoint(corner);
+                Assert.GreaterOrEqual(v.y, 0f,
+                    "the readout top clips the frame");
+                Assert.LessOrEqual(v.y, 1f,
+                    "the readout bottom clips the frame");
+                lowestReadoutRow = Mathf.Min(lowestReadoutRow, v.y);
+            }
+            float highestLabelRow = float.MinValue;
+            foreach (var corner in CornerY(labelB))
+            {
+                var v = cam.WorldToViewportPoint(corner);
+                Assert.GreaterOrEqual(v.y, 0f,
+                    "the provenance clips the frame");
+                Assert.LessOrEqual(v.y, 1f,
+                    "the provenance clips the frame");
+                highestLabelRow = Mathf.Max(highestLabelRow, v.y);
+            }
+            Assert.Greater(lowestReadoutRow, highestLabelRow,
+                "the readout and the provenance overlap on screen " +
+                "(readout bottom " + lowestReadoutRow +
+                " vs label top " + highestLabelRow + ")");
+
             var png = tex.EncodeToPNG();
             var dir = System.IO.Path.Combine(Application.dataPath, "..",
                 "evidence", "GLM-H17-142");
@@ -405,6 +456,16 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 "a content-rich capture dwarfs a flat quad");
             UnityEngine.Object.DestroyImmediate(tex);
             UnityEngine.Object.DestroyImmediate(rt);
+        }
+
+        /// <summary>The four bottom/top Y world corners of a renderer's
+        /// bounds (the vertical extent that must fit the frame).</summary>
+        static IEnumerable<Vector3> CornerY(Bounds b)
+        {
+            yield return new Vector3(b.min.x, b.min.y, b.min.z);
+            yield return new Vector3(b.max.x, b.min.y, b.min.z);
+            yield return new Vector3(b.min.x, b.max.y, b.min.z);
+            yield return new Vector3(b.max.x, b.max.y, b.min.z);
         }
 
         [UnityTest]
