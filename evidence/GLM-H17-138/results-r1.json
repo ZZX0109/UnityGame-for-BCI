@@ -1,0 +1,61 @@
+{
+  "task": "GLM-H17-138",
+  "round": "r1",
+  "source": "results-r1.xml (actual Unity NUnit XML output, parser-verified)",
+  "platform": "PlayMode",
+  "filter": "Neuralife.VirtualHand.Rehabilitation.FingerHoldStabilityLabTests",
+  "total": 9,
+  "passed": 9,
+  "failed": 0,
+  "inconclusive": 0,
+  "skipped": 0,
+  "duration_seconds": 0.5896771,
+  "test_cases": [
+    {
+      "name": "Dropout_InterruptsAndRestartsDwell",
+      "result": "Passed",
+      "duration": 0.049862
+    },
+    {
+      "name": "ExportTrace_MachineReadable_WithProvenance",
+      "result": "Passed",
+      "duration": 0.012766
+    },
+    {
+      "name": "FrozenBone_NeverAchieves",
+      "result": "Passed",
+      "duration": 0.011124
+    },
+    {
+      "name": "Hold_UnseenTargetAndDwell_ScoresActualBone",
+      "result": "Passed",
+      "duration": 0.012044
+    },
+    {
+      "name": "InvalidConfigurations_TypedRefusals",
+      "result": "Passed",
+      "duration": 0.010997
+    },
+    {
+      "name": "NonMonotonicTimestamp_TypedInterruption",
+      "result": "Passed",
+      "duration": 0.009777
+    },
+    {
+      "name": "SavedScene_Exists_WithExpectedWiring",
+      "result": "Passed",
+      "duration": 0.011114
+    },
+    {
+      "name": "VisualCapture_BilateralScene_Legible",
+      "result": "Passed",
+      "duration": 0.435257
+    },
+    {
+      "name": "WrongSide_MotionCannotScore",
+      "result": "Passed",
+      "duration": 0.017933
+    }
+  ],
+  "notes": "r1: FingerHoldStabilityLab observes ACTUAL Elena bone dwell via the accepted HandJointLab.ReadDrivenJoint seam. ConfigureTarget captures the measured neutral bone pose and takes the hold target in ACTUAL BONE DEGREES per channel (command ratios are per-joint scaled by the rig profile, never assumed); ObserveActual accumulates contiguous in-tolerance dwell, peak/RMS drift, and typed interruptions (ToleranceExceeded / BoneUnavailable / NonMonotonicTimestamp / SourceSwitch); EvaluateHold is a read-only score; Reset clears. Positives: unseen measured targets and dwell durations achieve on both sides. Negatives: frozen-at-neutral bones never pass a curled target, command-only change produces zero dwell, wrong-side motion cannot score, dropout restarts the dwell with a typed reason, unknown finger / out-of-range target / NaN tolerance-dwell / backwards clock are typed refusals. Trace export is machine-readable with per-sample source label and the explicit software-only limitation. Visual: the saved bilateral scene loads, binds, and captures with >100 distinct colours. EXIT=0, 9/9 passed."
+}
