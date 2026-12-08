@@ -1,0 +1,18 @@
+{
+ "task": "GLM-H17-136",
+ "round": "r1",
+ "runs": [
+  {
+   "platform": "PlayMode",
+   "file": "targeted-r1.xml",
+   "total": 6,
+   "passed": 6,
+   "failed": 0
+  }
+ ],
+ "notes": "r1 full delivery: source-aware exercise dose scheduler (ObservedDosePolicyLab.cs) producing the external difficulty number for the ACCEPTED RehabSessionRecorder.ApplyDifficultyPolicy - the lab is the operable policy the accepted recorder lacked; it reuses the existing profile/recorder model (no second session model). (1) DETERMINISTIC STREAK POLICY: 3 consecutive voluntary successes promote one step (0.1), 2 consecutive voluntary failures demote one step AND start the prescribed rest; every threshold crossing restarts the streak; every decision records the POLICY VERSION, the counts after, and the difficulty before/after (append-only decision list). (2) ACTUAL-BONE EVENTS ONLY + SOURCE GATES: the policy consumes DoseEvent payloads (kind/side/source/timestamp/achieved) and CLASSIFIES before counting: mirror, replay and assistance-only events, wrong-side events, nonfinite achieved values, stale events (> 30 s) and duplicate monotone stamps are EXCLUDED fail-closed - difficulty is never moved by an excluded event (Exclusions test asserts the zero movement across all exclusion classes). (3) REST ENFORCED: a demote starts the profile's prescribed rest window (via the new recorder seam ProfileRestSeconds); an event during rest is refused, recorded as rest-extended and cannot shorten the window; after expiry events count again (RestWindow test). (4) REPETITION LIMIT + RECORDER DOSE: the recorder still completes repetitions normally at the policy-set difficulty (DifficultyBounds test drives Step() to a completed rep). (5) IMMEDIATE STOP: Stop() pauses the accepted recorder and refuses every further event - no ghost scoring - and ResetPolicy resumes cleanly (ImmediateStop test). (6) NARROWING ENVELOPE: difficulty requests are clamped by the accepted profile's ClampDifficulty; an above-ceiling request is clamped and in-envelope requests are unchanged (DifficultyBounds test). (7) SCENE: deterministic builder (Editor) creates the saved ObservedDosePolicyLab.unity with the policy observer, readable display, a directional light + three unlit colored cubes (so the batchmode capture has real rendered content) and a capture camera; the ScoredScene test renders via RenderTexture+ReadPixels and asserts a real image with distinct sampled colors; ExportTrace carries the software-output provenance banner. Suite 6/6 PlayMode green (Unity 2022.3.62f3c1 batchmode); XML sanitized (no user paths). All values virtual-hand software geometry; no patient measurement or clinical claim.",
+ "provenance": {
+  "softwareOutput": "virtual-hand simulation",
+  "patientMeasurement": "none"
+ }
+}

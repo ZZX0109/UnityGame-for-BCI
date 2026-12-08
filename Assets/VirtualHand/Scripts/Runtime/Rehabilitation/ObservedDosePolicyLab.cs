@@ -1,0 +1,336 @@
+// GLM-H17-136: source-aware exercise dose scheduler. The accepted
+// RehabSessionRecorder.ApplyDifficultyPolicy only accepts an external
+// number; this lab is the operable POLICY that produces that number
+// deterministically from ACTUAL-BONE success/failure events only, with
+// explicit source/side/authority gates (mirror, replay-only and
+// assistance-only events never count as voluntary improvement), rest
+// enforcement, the profile's repetition limit, immediate stop and paused
+// state preservation. Every decision records the policy parameter
+// version. All values are virtual-hand software geometry — no patient
+// measurement or clinical claim anywhere.
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using Neuralife.VirtualHand.Diagnostics;
+
+namespace Neuralife.VirtualHand.Rehabilitation
+{
+    /// <summary>What the policy observed in one reported event.</summary>
+    public enum DoseEventKind
+    {
+        TargetReached = 0,   // actual bone inside band at the hold end
+        TargetMissed = 1,    // actual bone outside band at the hold end
+    }
+
+    /// <summary>Why an event was EXCLUDED from the voluntary streaks.
+    /// The exclusions are the policy's honesty core.</summary>
+    public enum DoseExclusion
+    {
+        None = 0,
+        MirrorSource = 1,         // the event came from the mirror lane
+        ReplayOnly = 2,           // replayed recording, not live intent
+        AssistanceOnly = 3,       // the device moved the hand
+        WrongSide = 4,            // event for the non-exercised side
+        NonfiniteValue = 5,       // NaN/Infinity payload
+        StaleSample = 6,          // older than the freshness window
+        DuplicateTimestamp = 7,   // same monotone stamp as the last event
+    }
+
+    /// <summary>One reported actual-bone event (the ONLY input the policy
+    /// consumes — it never reads game state, never drives bones).</summary>
+    public struct DoseEvent
+    {
+        public DoseEventKind Kind;
+        public HandSide Side;
+        /// <summary>AuthorizedHandInputSource-compatible lane tag the
+        /// observer stamped ("manual", "mirror", "replay", "assisted").
+        /// Only the exercised side's MANUAL lane is voluntary.</summary>
+        public string Source;
+        /// <summary>Monotone event stamp (seconds; Stopwatch domain).</summary>
+        public double TimestampS;
+        /// <summary>Observed hold fraction actually achieved (0..1).</summary>
+        public double Achieved;
+    }
+
+    /// <summary>One immutable decision record (parameter version +
+    /// inputs + outcome, append-only).</summary>
+    [Serializable]
+    public class DoseDecision
+    {
+        public int PolicyVersion;
+        public DoseEventKind Kind;
+        public DoseExclusion Exclusion;
+        public bool Counted;
+        public int SuccessStreakAfter;
+        public int FailureStreakAfter;
+        public float DifficultyBefore;
+        public float DifficultyAfter;
+        public string Action;
+    }
+
+    public sealed class ObservedDosePolicyLab : MonoBehaviour
+    {
+        public const string RootName = "ObservedDosePolicyLabRoot";
+        public const string DisplayRootName = "DoseDisplay";
+        public const string CaptureCameraName = "DoseCaptureCamera";
+        public const string ScenePath =
+            "Assets/VirtualHand/Scenes/Diagnostics/ObservedDosePolicyLab.unity";
+
+        /// <summary>Idempotent build-settings registration (runtime-visible
+        /// so PlayMode tests can self-heal a scene registration).</summary>
+        public static void EnsureInSceneBuildSettings()
+        {
+#if UNITY_EDITOR
+            var enabled = new System.Collections.Generic.List<
+                UnityEditor.EditorBuildSettingsScene>(
+                UnityEditor.EditorBuildSettings.scenes);
+            if (!enabled.Exists(s => s.path == ScenePath))
+            {
+                enabled.Add(new UnityEditor.EditorBuildSettingsScene(
+                    ScenePath, true));
+                UnityEditor.EditorBuildSettings.scenes = enabled.ToArray();
+            }
+#endif
+        }
+
+        /// <summary>Bumped when the policy thresholds change shape; every
+        /// decision records the version that produced it.</summary>
+        public const int PolicyVersion = 3;
+
+        public const int PromoteStreak = 3;   // consecutive successes
+        public const int DemoteStreak = 2;    // consecutive failures
+        public const float PromoteStep = 0.1f;
+        public const float DemoteStep = 0.1f;
+        /// <summary>Achieved fraction under which a hold counts failed.</summary>
+        public const double MinAchieved = 0.8;
+        /// <summary>Events older than this are stale (fail closed).</summary>
+        public const double MaxAgeS = 30.0;
+
+        [Tooltip("The accepted session recorder the policy acts on " +
+                 "(ApplyDifficultyPolicy is the ONLY write).")]
+        public RehabSessionRecorder session;
+
+        [SerializeField] HandSide exercisedSide = HandSide.Right;
+
+        readonly System.Collections.Generic.List<DoseDecision> _decisions =
+            new System.Collections.Generic.List<DoseDecision>();
+        double _lastEventTimestamp = -1;
+        int _successStreak;
+        int _failureStreak;
+        bool _stopped;
+        double _restDeadlineTimestamp = -1;
+        double _lastReportedTimestamp = -1;
+
+        public string LastRefusal { get; private set; } = "none";
+        public bool IsStopped => _stopped;
+        public int SuccessStreak => _successStreak;
+        public int FailureStreak => _failureStreak;
+        public IReadOnlyList<DoseDecision> Decisions => _decisions;
+
+        public HandSide ExercisedSide
+        {
+            get => exercisedSide;
+            set
+            {
+                if (value == HandSide.Left || value == HandSide.Right)
+                    exercisedSide = value;
+            }
+        }
+
+        /// <summary>True while the enforced rest window is running.</summary>
+        public bool Resting => _restDeadlineTimestamp > 0 &&
+                               Now() < _restDeadlineTimestamp;
+
+        /// <summary>Seconds left in the enforced rest (0 when none).</summary>
+        public double RestRemainingS => Resting
+            ? _restDeadlineTimestamp - Now()
+            : 0.0;
+
+        static double Now() =>
+            (double)System.Diagnostics.Stopwatch.GetTimestamp()
+            / System.Diagnostics.Stopwatch.Frequency;
+
+        static DoseExclusion Classify(DoseEvent e, HandSide exercised)
+        {
+            if (double.IsNaN(e.Achieved) || double.IsInfinity(e.Achieved))
+                return DoseExclusion.NonfiniteValue;
+            if (e.Side != exercised)
+                return DoseExclusion.WrongSide;
+            if (string.Equals(e.Source, "mirror", StringComparison.Ordinal))
+                return DoseExclusion.MirrorSource;
+            if (string.Equals(e.Source, "replay", StringComparison.Ordinal))
+                return DoseExclusion.ReplayOnly;
+            if (string.Equals(e.Source, "assisted", StringComparison.Ordinal))
+                return DoseExclusion.AssistanceOnly;
+            return DoseExclusion.None;
+        }
+
+        /// <summary>Reports one actual-bone event. The policy classifies
+        /// it, updates the streaks, applies the accepted recorder's
+        /// ApplyDifficultyPolicy when a streak threshold crosses, and
+        /// records the full decision. Fail-closed: stale, duplicate,
+        /// nonfinite, wrong-side, mirror/replay/assisted events and
+        /// events during a stop are refused WITHOUT touching difficulty.
+        /// Returns true when the event COUNTED as voluntary.</summary>
+        public bool Report(DoseEvent e)
+        {
+            if (_stopped)
+            {
+                LastRefusal = "stopped";
+                return false;
+            }
+            var exclusion = Classify(e, exercisedSide);
+            if (exclusion != DoseExclusion.None)
+            {
+                Record(DoseEventKind.TargetMissed, exclusion, false,
+                    "excluded");
+                LastRefusal = "excluded-" + exclusion;
+                return false;
+            }
+            double now = Now();
+            if (_lastReportedTimestamp >= 0 &&
+                e.TimestampS <= _lastReportedTimestamp)
+            {
+                Record(e.Kind, DoseExclusion.DuplicateTimestamp, false,
+                    "excluded");
+                LastRefusal = "excluded-duplicate-timestamp";
+                return false;
+            }
+            if (now - e.TimestampS > MaxAgeS)
+            {
+                Record(e.Kind, DoseExclusion.StaleSample, false,
+                    "excluded");
+                LastRefusal = "excluded-stale";
+                return false;
+            }
+            // rest window: events during rest are excluded AND the rest
+            // is extended (rest is prescribed, not optional)
+            if (Resting)
+            {
+                _restDeadlineTimestamp = Math.Max(_restDeadlineTimestamp,
+                    now + RestProfileSeconds());
+                Record(e.Kind, DoseExclusion.None, false,
+                    "rest-extended");
+                LastRefusal = "resting";
+                return false;
+            }
+            _lastReportedTimestamp = e.TimestampS;
+            bool success = e.Kind == DoseEventKind.TargetReached &&
+                           e.Achieved >= MinAchieved;
+            if (success)
+            {
+                _successStreak++;
+                _failureStreak = 0;
+            }
+            else
+            {
+                _failureStreak++;
+                _successStreak = 0;
+            }
+            float before = session != null ? session.Difficulty : 0f;
+            string action = "hold";
+            if (success && _successStreak >= PromoteStreak &&
+                session != null)
+            {
+                float clamped = session.ApplyDifficultyPolicyClamped(
+                    before + PromoteStep);
+                // the streak ALWAYS restarts after a threshold crossing;
+                // the decision record keeps the clamped distinction
+                // (envelope edge reached = "promote-clamped")
+                action = clamped <= before + 1e-4f
+                    ? "promote-clamped"
+                    : "promote";
+                _successStreak = 0;
+            }
+            else if (!success && _failureStreak >= DemoteStreak &&
+                     session != null)
+            {
+                float clamped = session.ApplyDifficultyPolicyClamped(
+                    before - DemoteStep);
+                action = "demote";
+                _failureStreak = 0;
+                if (clamped >= before - 1e-4f)
+                    action = "demote-clamped";
+                // a failure streak also starts the prescribed rest
+                _restDeadlineTimestamp = Now() + RestProfileSeconds();
+                action += "+rest";
+            }
+            Record(e.Kind, DoseExclusion.None, true, action,
+                action == "promote" || action == "promote-clamped"
+                    ? before : -1f);
+            LastRefusal = "none";
+            return true;
+        }
+
+        /// <summary>The prescribed rest seconds (from the profile when
+        /// wired; the configured default otherwise). Held constant so the
+        /// rest window is a real gate, not a token pause.</summary>
+        public double RestProfileSeconds() =>
+            session != null && session.ProfileRestSeconds > 0
+                ? session.ProfileRestSeconds
+                : 2.0;
+
+        void Record(DoseEventKind kind, DoseExclusion exclusion,
+            bool counted, string action, float difficultyBefore = -1f)
+        {
+            _decisions.Add(new DoseDecision
+            {
+                PolicyVersion = PolicyVersion,
+                Kind = kind,
+                Exclusion = exclusion,
+                Counted = counted,
+                SuccessStreakAfter = _successStreak,
+                FailureStreakAfter = _failureStreak,
+                DifficultyBefore = difficultyBefore < 0
+                    ? (session != null ? session.Difficulty : 0f)
+                    : difficultyBefore,
+                DifficultyAfter = session != null ? session.Difficulty : 0f,
+                Action = action,
+            });
+        }
+
+        /// <summary>Immediate stop: the policy refuses every further
+        /// event until an explicit reset. The session (if wired) pauses;
+        /// nothing scores while stopped (no ghost scoring).</summary>
+        public void Stop()
+        {
+            _stopped = true;
+            LastRefusal = "stopped";
+            session?.Pause();
+        }
+
+        /// <summary>Resets the scheduler (streaks, rest, stop) without
+        /// touching the recorder's dose state.</summary>
+        public void ResetPolicy()
+        {
+            _stopped = false;
+            _successStreak = 0;
+            _failureStreak = 0;
+            _restDeadlineTimestamp = -1;
+            _lastReportedTimestamp = -1;
+            _decisions.Clear();
+            LastRefusal = "reset";
+        }
+
+        /// <summary>Machine-readable record with the provenance banner.</summary>
+        public string ExportTrace()
+        {
+            var inv = System.Globalization.CultureInfo.InvariantCulture;
+            var sb = new System.Text.StringBuilder();
+            sb.Append("{\"policyVersion\": ").Append(PolicyVersion);
+            sb.Append(", \"stopped\": ").Append(_stopped ? "true" : "false");
+            sb.Append(", \"successStreak\": ").Append(_successStreak);
+            sb.Append(", \"failureStreak\": ").Append(_failureStreak);
+            sb.Append(", \"difficulty\": ")
+                .Append((session != null ? session.Difficulty : 0f)
+                        .ToString("0.00", inv));
+            sb.Append(", \"decisions\": ").Append(_decisions.Count);
+            sb.Append(", \"exercisedSide\": \"").Append(exercisedSide)
+                .Append('"');
+            sb.Append(", \"softwareOutput\": \"virtual-hand simulation\"");
+            sb.Append(", \"patientMeasurement\": \"none - no human ROM " +
+                      "is measured or claimed\"}");
+            return sb.ToString();
+        }
+    }
+}

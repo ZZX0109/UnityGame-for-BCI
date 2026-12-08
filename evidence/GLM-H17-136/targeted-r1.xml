@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="6" result="Passed" total="6" passed="6" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-08 01:47:11Z" end-time="2026-12-08 01:47:14Z" duration="3.4491137">
+  <test-suite type="TestSuite" id="1000" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="157" result="Passed" start-time="2026-12-08 01:47:11Z" end-time="2026-12-08 01:47:14Z" duration="3.449114" total="6" passed="6" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1195" name="Neuralife.VirtualHand.PlayTests.dll" fullname="Library/ScriptAssemblies/Neuralife.VirtualHand.PlayTests.dll" runstate="Runnable" testcasecount="157" result="Passed" start-time="2026-12-08 01:47:11Z" end-time="2026-12-08 01:47:14Z" duration="3.438615" total="6" passed="6" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="64332" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1196" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="153" result="Passed" start-time="2026-12-08 01:47:11Z" end-time="2026-12-08 01:47:14Z" duration="3.436790" total="6" passed="6" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1197" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="153" result="Passed" start-time="2026-12-08 01:47:11Z" end-time="2026-12-08 01:47:14Z" duration="3.435450" total="6" passed="6" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1199" name="Tests" fullname="Neuralife.VirtualHand.Tests" runstate="Runnable" testcasecount="31" result="Passed" start-time="2026-12-08 01:47:11Z" end-time="2026-12-08 01:47:14Z" duration="3.433844" total="6" passed="6" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="1052" name="ObservedDosePolicyLabTests" fullname="Neuralife.VirtualHand.Tests.ObservedDosePolicyLabTests" classname="Neuralife.VirtualHand.Tests.ObservedDosePolicyLabTests" runstate="Runnable" testcasecount="6" result="Passed" start-time="2026-12-08 01:47:11Z" end-time="2026-12-08 01:47:14Z" duration="3.432177" total="6" passed="6" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1057" name="DifficultyBounds_Clamped_RecorderDoseAdvances" fullname="Neuralife.VirtualHand.Tests.ObservedDosePolicyLabTests.DifficultyBounds_Clamped_RecorderDoseAdvances" methodname="DifficultyBounds_Clamped_RecorderDoseAdvances" classname="Neuralife.VirtualHand.Tests.ObservedDosePolicyLabTests" runstate="Runnable" seed="1085036789" result="Passed" start-time="2026-12-08 01:47:11Z" end-time="2026-12-08 01:47:11Z" duration="0.323185" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+              </test-case>
+              <test-case id="1054" name="Exclusions_FailClosed_NeverScore" fullname="Neuralife.VirtualHand.Tests.ObservedDosePolicyLabTests.Exclusions_FailClosed_NeverScore" methodname="Exclusions_FailClosed_NeverScore" classname="Neuralife.VirtualHand.Tests.ObservedDosePolicyLabTests" runstate="Runnable" seed="1356040984" result="Passed" start-time="2026-12-08 01:47:11Z" end-time="2026-12-08 01:47:11Z" duration="0.159095" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+              </test-case>
+              <test-case id="1056" name="ImmediateStop_NoGhostScoring_ResumesCleanly" fullname="Neuralife.VirtualHand.Tests.ObservedDosePolicyLabTests.ImmediateStop_NoGhostScoring_ResumesCleanly" methodname="ImmediateStop_NoGhostScoring_ResumesCleanly" classname="Neuralife.VirtualHand.Tests.ObservedDosePolicyLabTests" runstate="Runnable" seed="1373529193" result="Passed" start-time="2026-12-08 01:47:11Z" end-time="2026-12-08 01:47:11Z" duration="0.172043" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+              </test-case>
+              <test-case id="1055" name="RestWindow_Enforced_ThenRecounts" fullname="Neuralife.VirtualHand.Tests.ObservedDosePolicyLabTests.RestWindow_Enforced_ThenRecounts" methodname="RestWindow_Enforced_ThenRecounts" classname="Neuralife.VirtualHand.Tests.ObservedDosePolicyLabTests" runstate="Runnable" seed="1831210075" result="Passed" start-time="2026-12-08 01:47:11Z" end-time="2026-12-08 01:47:14Z" duration="2.353622" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+              </test-case>
+              <test-case id="1058" name="ScoredScene_Capture_PixelDiverse" fullname="Neuralife.VirtualHand.Tests.ObservedDosePolicyLabTests.ScoredScene_Capture_PixelDiverse" methodname="ScoredScene_Capture_PixelDiverse" classname="Neuralife.VirtualHand.Tests.ObservedDosePolicyLabTests" runstate="Runnable" seed="381680076" result="Passed" start-time="2026-12-08 01:47:14Z" end-time="2026-12-08 01:47:14Z" duration="0.254838" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+              </test-case>
+              <test-case id="1053" name="SuccessStreak_Promotes_FailureStreak_Demotes" fullname="Neuralife.VirtualHand.Tests.ObservedDosePolicyLabTests.SuccessStreak_Promotes_FailureStreak_Demotes" methodname="SuccessStreak_Promotes_FailureStreak_Demotes" classname="Neuralife.VirtualHand.Tests.ObservedDosePolicyLabTests" runstate="Runnable" seed="501930551" result="Passed" start-time="2026-12-08 01:47:14Z" end-time="2026-12-08 01:47:14Z" duration="0.161040" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>
