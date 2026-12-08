@@ -1,0 +1,123 @@
+{
+  "task": "GLM-H17-138",
+  "round": "r8",
+  "generatedAt": "2026-12-08",
+  "source": "NUnit XML results-r8.xml (Unity 2022.3.62f3c1 PlayMode WITH graphics, -testFilter Neuralife.VirtualHand.Rehabilitation.FingerHoldStabilityLabTests)",
+  "summary": {
+    "total": "20",
+    "passed": "20",
+    "failed": "0",
+    "inconclusive": "0",
+    "skipped": "0"
+  },
+  "tests": [
+    {
+      "name": "AuthorizedGapBeyondCap_RestartsDwell",
+      "result": "Passed",
+      "duration": "2.299258"
+    },
+    {
+      "name": "CallerTimeJump_CannotMintDwell",
+      "result": "Passed",
+      "duration": "1.815625"
+    },
+    {
+      "name": "Dropout_InterruptsAndRestartsDwell",
+      "result": "Passed",
+      "duration": "3.822167"
+    },
+    {
+      "name": "ExportTrace_MachineReadable_WithProvenance",
+      "result": "Passed",
+      "duration": "1.817993"
+    },
+    {
+      "name": "FreshTrial_StartsClean_NoStaleStateLeak",
+      "result": "Passed",
+      "duration": "3.458930"
+    },
+    {
+      "name": "FrozenBone_NeverAchieves",
+      "result": "Passed",
+      "duration": "0.133573"
+    },
+    {
+      "name": "Hold_UnseenTargetAndDwell_ScoresActualBone",
+      "result": "Passed",
+      "duration": "1.935674"
+    },
+    {
+      "name": "InvalidConfigurations_TypedRefusals",
+      "result": "Passed",
+      "duration": "0.131824"
+    },
+    {
+      "name": "MultiFrameCadence_ActualDurationPositive",
+      "result": "Passed",
+      "duration": "2.166819"
+    },
+    {
+      "name": "NonMonotonicTimestamp_TypedInterruption",
+      "result": "Passed",
+      "duration": "0.131730"
+    },
+    {
+      "name": "ReplayedRevision_FailsClosed_BeforeScoring",
+      "result": "Passed",
+      "duration": "2.116118"
+    },
+    {
+      "name": "ReplaySource_Refused_EvenWhenGeometryMoves",
+      "result": "Passed",
+      "duration": "1.816061"
+    },
+    {
+      "name": "SavedScene_Exists_WithExpectedWiring",
+      "result": "Passed",
+      "duration": "0.133119"
+    },
+    {
+      "name": "SavedSceneKeyboard_EscMidTrial_StopsRoutingScoring",
+      "result": "Passed",
+      "duration": "0.774714"
+    },
+    {
+      "name": "SavedSceneKeyboard_PlanKeys_QWE_BothSides",
+      "result": "Passed",
+      "duration": "6.362529"
+    },
+    {
+      "name": "SpoofedFrameTimestampGap_CannotMintDwell",
+      "result": "Passed",
+      "duration": "1.826141"
+    },
+    {
+      "name": "StaleEpoch_AfterRevoke_CannotScore",
+      "result": "Passed",
+      "duration": "1.817570"
+    },
+    {
+      "name": "TwoEndpointOneSecondGap_CannotScore",
+      "result": "Passed",
+      "duration": "3.818501"
+    },
+    {
+      "name": "VisualCapture_BilateralScene_Legible",
+      "result": "Passed",
+      "duration": "2.284189"
+    },
+    {
+      "name": "WrongSide_MotionCannotScore",
+      "result": "Passed",
+      "duration": "1.179781"
+    }
+  ],
+  "review_R7_items_addressed": [
+    "REAL saved-scene operator controls for the plan: Q cycles the per-joint target angle through the legal table {15,30,45,60,75} deg, W the tolerance through {4,6,8,10} deg, E the dwell through {0.2,0.5,1.0,2.0} s — the plan is picked ON THE KEYBOARD in the saved scene (stateful selector, wrapped counting verified) and feeds OperatorTargetDeg/Tolerance/Dwell exactly like SetOperatorPlan; the test-only API remains for backward compatibility but the new positive never calls it",
+    "both sides exercised through the ACTUAL HandleKey path: LEFT ring with Qx1/Wx1/Ex2 (45 deg/10 deg/1.0 s) and RIGHT little with Qx3 wrap (15 deg), each reaching ACHIEVED with the KEYBOARD-PICKED dwell (1.00 s) and readable display (tgt=/act=/dwell/source=Manual (routed))",
+    "hold intent actually reaches the picked angle: the trial calibrates the per-joint full curl through the routed lane once and converts the operator angle targets into per-joint intent flexions (the fixed half-curl undershot 45+ deg targets)",
+    "two production-order bugs fixed en route: (a) AdmitOperatorFrame admitted then observed in the same tick, but admission resets the lane routed revision — observe now runs BEFORE admit so the previously admitted frame has been routed by router.Update during the yield; (b) the claim frame used the stored _side (previous trial side) instead of the trial side, so a second-side trial could not claim — AdmitOperatorFrame(side) is side-explicit",
+    "legible capture for the unseen keyboard plan choice: scene-plan-keys.png shows Right/little tgt=15/15/15 act=15/15/15 dwell 1.00/1.0s ACHIEVED source=Manual (routed); scene.png (VisualCapture) separate and unchanged"
+  ],
+  "known_gap": "a post-achieve ToleranceExceeded interrupt line appears in the display when the operator releases after ACHIEVED; scoring already committed (achieved=True) and the interrupt is the observer reacting to the release, not a scoring fault"
+}

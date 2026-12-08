@@ -664,10 +664,24 @@ namespace Neuralife.VirtualHand.Rehabilitation
 
         TextMesh _display;
 
+        /// <summary>r8: the live display text (idle or score state) so
+        /// the acceptance test can assert the readout content without
+        /// touching internals.</summary>
+        public string LastDisplayText => _display != null
+            ? _display.text : string.Empty;
+
         /// <summary>Admits one fresh authorized MANUAL frame on the
         /// operator's behalf (scene keyboard route). Returns false when
         /// the ingress is not wired or the frame is refused.</summary>
         public bool AdmitOperatorFrame()
+        {
+            return AdmitOperatorFrame(_side);
+        }
+
+        /// <summary>r8: the side-explicit variant — the trial coroutine
+        /// uses the trial's side, because the stored _side only flips at
+        /// ConfigureTarget and the claim frame precedes it.</summary>
+        public bool AdmitOperatorFrame(HandSide side)
         {
             if (authorizationHost == null || authorizedRouter == null)
             {
@@ -681,9 +695,9 @@ namespace Neuralife.VirtualHand.Rehabilitation
             _sceneRevision++;
             var controls = new float[HandJointLab.ControlChannelCount];
             for (int c = 0; c < controls.Length; c++)
-                controls[c] = lab.GetControl(_side, c);
+                controls[c] = lab.GetControl(side, c);
             var frame = new AuthorizedHandInputFrame(
-                _side == HandSide.Left ? SeatedHandSide.Left
+                side == HandSide.Left ? SeatedHandSide.Left
                     : SeatedHandSide.Right,
                 AuthorizedHandInputSource.Manual,
                 "hold-stability.operator", 1L, _sceneRevision,
@@ -741,6 +755,81 @@ namespace Neuralife.VirtualHand.Rehabilitation
             OperatorDwellSeconds = dwellSeconds;
         }
 
+        // ---- r8 (review MSG-CODEX-GLM-H17-138-REWORK-20261208-2015):
+        // REAL saved-scene operator controls for the plan parameters —
+        // the review flagged that target angles/tolerance/dwell were
+        // only reachable through the test-only SetOperatorPlan direct
+        // call. Q/W/E cycle them on the keyboard, so a human operator
+        // can make the unseen plan choice IN the saved scene.
+        //
+        /// <summary>r8: the LEGAL per-joint target angles (deg) the Q
+        /// key cycles through — applied to the selected finger's
+        /// MCP/PIP/DIP alike, the rehab-table fixed-angle convention.
+        /// </summary>
+        public static readonly float[] LegalTargetAnglesDeg =
+            { 15f, 30f, 45f, 60f, 75f };
+
+        /// <summary>r8: the legal tolerance values (deg) the W key
+        /// cycles through.</summary>
+        public static readonly float[] LegalTolerancesDeg =
+            { 4f, 6f, 8f, 10f };
+
+        /// <summary>r8: the legal dwell values (s) the E key cycles
+        /// through.</summary>
+        public static readonly float[] LegalDwellSeconds =
+            { 0.2f, 0.5f, 1.0f, 2.0f };
+
+        int _targetIdx = 1;   // default 30 deg
+        int _toleranceIdx = 2; // default 8 deg
+        int _dwellIdx = 0;     // default 0.2 s
+        bool _planPicked;
+
+        /// <summary>The per-joint target angle (deg) currently picked
+        /// with the Q key.</summary>
+        public float SelectedTargetDeg =>
+            LegalTargetAnglesDeg[_targetIdx];
+
+        /// <summary>The tolerance (deg) currently picked with W.</summary>
+        public float SelectedToleranceDeg =>
+            LegalTolerancesDeg[_toleranceIdx];
+
+        /// <summary>The dwell (s) currently picked with E.</summary>
+        public float SelectedDwellSeconds => LegalDwellSeconds[_dwellIdx];
+
+        /// <summary>True once the operator has picked the plan on the
+        /// keyboard (Q/W/E); the measured half-curl default applies
+        /// until then.</summary>
+        public bool PlanPicked => _planPicked;
+
+        void CyclePlanKey(int keyIdx)
+        {
+            CancelTrial();
+            switch (keyIdx)
+            {
+                case 0:
+                    _targetIdx = (_targetIdx + 1) %
+                        LegalTargetAnglesDeg.Length;
+                    break;
+                case 1:
+                    _toleranceIdx = (_toleranceIdx + 1) %
+                        LegalTolerancesDeg.Length;
+                    break;
+                default:
+                    _dwellIdx = (_dwellIdx + 1) % LegalDwellSeconds.Length;
+                    break;
+            }
+            _planPicked = true;
+            OperatorTargetDeg = new[]
+            {
+                LegalTargetAnglesDeg[_targetIdx],
+                LegalTargetAnglesDeg[_targetIdx],
+                LegalTargetAnglesDeg[_targetIdx],
+            };
+            OperatorToleranceDeg = LegalTolerancesDeg[_toleranceIdx];
+            OperatorDwellSeconds = LegalDwellSeconds[_dwellIdx];
+            PushIdleStatus();
+        }
+
         /// <summary>The hand the keyboard controls currently target.
         /// </summary>
         public HandSide SelectedSide => _selSide;
@@ -772,6 +861,9 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 Input.GetKeyDown(KeyCode.KeypadEnter))
                 HandleKey(KeyCode.Return);
             if (Input.GetKeyDown(KeyCode.Escape)) HandleKey(KeyCode.Escape);
+            if (Input.GetKeyDown(KeyCode.Q)) HandleKey(KeyCode.Q);
+            if (Input.GetKeyDown(KeyCode.W)) HandleKey(KeyCode.W);
+            if (Input.GetKeyDown(KeyCode.E)) HandleKey(KeyCode.E);
             if (Input.GetKey(KeyCode.Space)) OperatorHoldTick();
 
             RefreshDisplay();
@@ -821,6 +913,12 @@ namespace Neuralife.VirtualHand.Rehabilitation
                     Reset();
                     PushIdleStatus();
                     break;
+                // r8 (review 2026-12-08-2015): Q/W/E cycle the operator
+                // plan — per-joint target angle, tolerance, dwell — on
+                // the keyboard, in the saved scene, no test-only API
+                case KeyCode.Q: CyclePlanKey(0); break;
+                case KeyCode.W: CyclePlanKey(1); break;
+                case KeyCode.E: CyclePlanKey(2); break;
             }
         }
 
@@ -860,9 +958,15 @@ namespace Neuralife.VirtualHand.Rehabilitation
             if (_display == null) RefreshDisplay();
             if (_display == null) return;
             _display.text = "HOLD STABILITY\n" +
-                "keys: L/R hand | 1-5 finger | ENTER start | ESC cancel" +
-                "\nside=" + _selSide +
+                "keys: L/R hand | 1-5 finger | Q target | W tol | E dwell" +
+                " | ENTER start | ESC cancel\n" +
+                "side=" + _selSide +
                 "  finger=[" + (_selFinger ?? "-") + "]" +
+                (_planPicked
+                    ? "  plan: tgt=" + SelectedTargetDeg.ToString("0") +
+                      "deg tol=" + SelectedToleranceDeg.ToString("0") +
+                      "deg dwell=" + SelectedDwellSeconds.ToString("0.0") + "s"
+                    : "  plan: measured half-curl default") +
                 (TrialRunning ? "  TRIAL RUNNING" : "");
         }
 
@@ -876,8 +980,12 @@ namespace Neuralife.VirtualHand.Rehabilitation
         public bool OperatorHoldTick()
         {
             if (!HoldConfigured || _operatorGrant == null) return false;
-            if (!AdmitOperatorFrame()) return false;
-            return ObserveActual(Time.realtimeSinceStartupAsDouble);
+            // r8 ORDERING: observe the PREVIOUSLY admitted frame first
+            // (admission resets the lane's routed revision; the frame
+            // admitted here routes on a later router tick)
+            bool observed = ObserveActual(Time.realtimeSinceStartupAsDouble);
+            AdmitOperatorFrame();
+            return observed;
         }
 
         /// <summary>Public pair wiring surface for the saved-scene
@@ -930,8 +1038,12 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 yield break;
             }
 
-            // neutral claim frame: the router claims the scored drivers
-            if (!AdmitOperatorFrame())
+            // neutral claim frame: the router claims the scored drivers.
+            // r8: the claim frame carries the TRIAL's side — the stored
+            // _side still holds the previous trial's side until
+            // ConfigureTarget runs, and a Left frame cannot claim for a
+            // Right trial.
+            if (!AdmitOperatorFrame(side))
             {
                 LastStartRefusal = "claim-frame-refused";
                 _trialRoutine = null;
@@ -957,7 +1069,7 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 // measure: half-curl intent through the store, converge,
                 // read the REAL deltas, restore
                 SetHoldIntent(side, 0.5f);
-                if (!AdmitOperatorFrame())
+                if (!AdmitOperatorFrame(side))
                 {
                     LastStartRefusal = "measure-frame-refused";
                     _trialRoutine = null;
@@ -973,7 +1085,7 @@ namespace Neuralife.VirtualHand.Rehabilitation
                     planTarget[i] = r.Valid ? r.DeltaDeg : 0f;
                 }
                 SetHoldIntent(side, 0f);
-                if (!AdmitOperatorFrame())
+                if (!AdmitOperatorFrame(side))
                 {
                     LastStartRefusal = "restore-frame-refused";
                     _trialRoutine = null;
@@ -993,17 +1105,64 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 yield break;
             }
 
+            // r8: the hold intent must actually REACH the operator's
+            // target angle — a fixed half-curl undershoots targets
+            // above the half-curl angle (and overshoots below it).
+            // Calibrate the per-joint deg-per-flexion scale ONCE (full
+            // curl through the routed lane), then convert the target
+            // angles into per-joint intent flexions.
+            var holdChannels = FingerChannels[finger];
+            SetHoldIntent(side, 1f);
+            if (!AdmitOperatorFrame(side))
+            {
+                LastStartRefusal = "calibration-frame-refused";
+                _trialRoutine = null;
+                yield break;
+            }
+            yield return OperatorSettle(side);
+            if (_trialGeneration != generation) yield break;
+            var holdFlexions = new float[holdChannels.Length];
+            for (int i = 0; i < holdChannels.Length; i++)
+            {
+                var r = lab.ReadDrivenJoint(side, holdChannels[i]);
+                var fullCurl = r.Valid ? r.DeltaDeg : 0f;
+                // linear flexion->angle model: target/full-curl fraction
+                holdFlexions[i] = fullCurl > 0.01f
+                    ? Mathf.Clamp01(planTarget[i] / fullCurl)
+                    : 0.5f;
+            }
+            // restore neutral before the scored hold
+            SetHoldIntent(side, 0f);
+            if (!AdmitOperatorFrame(side))
+            {
+                LastStartRefusal = "calibration-restore-refused";
+                _trialRoutine = null;
+                yield break;
+            }
+            yield return OperatorSettle(side);
+            if (_trialGeneration != generation) yield break;
+
             // hold loop: fresh routed frames on the stable epoch; the
             // generation check after EVERY yield stops routing/scoring
-            // the moment the trial is cancelled (ESC or a new pick)
-            SetHoldIntent(side, 0.5f);
+            // the moment the trial is cancelled (ESC or a new pick).
+            // r8 ORDERING: observe FIRST (the frame admitted in the
+            // previous iteration has been routed by router.Update
+            // during the yield), THEN admit the next frame — admitting
+            // resets the lane's routed revision, so an admit-then-
+            // observe in the same tick can never score.
+            for (int i = 0; i < holdChannels.Length; i++)
+                lab.SetFlexionControl(side, holdChannels[i],
+                    holdFlexions[i]);
             for (int sample = 0; sample < 400; sample++)
             {
                 yield return new WaitForSecondsRealtime(0.1f);
                 if (_trialGeneration != generation) yield break;
-                OperatorHoldTick();
+                if (ObserveActual(Time.realtimeSinceStartupAsDouble))
+                {
+                    if (EvaluateHold().Achieved) break;
+                }
                 if (_trialGeneration != generation) yield break;
-                if (EvaluateHold().Achieved) break;
+                AdmitOperatorFrame(side);
             }
             if (_trialGeneration != generation) yield break;
             LastStartRefusal = string.Empty;
@@ -1147,8 +1306,8 @@ namespace Neuralife.VirtualHand.Rehabilitation
             _display.text = state + "\nprovenance: authorized MANUAL " +
                             "actual-bone (software only, no patient " +
                             "measurement)\n" + LastRefusal +
-                            "\nL/R hand 1-5 finger ENTER hold " +
-                            "ESC reset";
+                            "\nL/R hand 1-5 finger Q/W/E plan ENTER " +
+                            "hold ESC reset";
         }
     }
 }

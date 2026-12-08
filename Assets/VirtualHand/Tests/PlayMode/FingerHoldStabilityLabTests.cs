@@ -1105,6 +1105,138 @@ namespace Neuralife.VirtualHand.Rehabilitation
         }
 
         [UnityTest]
+        public IEnumerator SavedSceneKeyboard_PlanKeys_QWE_BothSides()
+        {
+            // r8 (review 2026-12-08-2015): target angle, tolerance and
+            // dwell must be reachable through REAL saved-scene operator
+            // controls (the keyboard), exercised in the positive — not
+            // through the test-only SetOperatorPlan direct call. Both
+            // sides run the full key path with unseen fingers.
+            yield return LoadSavedScene();
+            var rootGo = GameObject.Find("FingerHoldStabilityLabRoot");
+            Assert.IsNotNull(rootGo, "the saved scene root loads");
+            var lab = rootGo.GetComponent<FingerHoldStabilityLab>();
+            Assert.IsNotNull(lab);
+            if (!lab.lab.IsBound) lab.lab.Bind();
+            Assert.IsTrue(lab.lab.IsBound, "the saved lab binds");
+
+            // the legal plan sets are exactly the fixed rehab tables
+            CollectionAssert.AreEqual(
+                new[] { 15f, 30f, 45f, 60f, 75f },
+                FingerHoldStabilityLab.LegalTargetAnglesDeg,
+                "the legal target angles are the 15..75 deg table");
+            CollectionAssert.AreEqual(
+                new[] { 4f, 6f, 8f, 10f },
+                FingerHoldStabilityLab.LegalTolerancesDeg,
+                "the legal tolerances are the 4..10 deg table");
+            CollectionAssert.AreEqual(
+                new[] { 0.2f, 0.5f, 1.0f, 2.0f },
+                FingerHoldStabilityLab.LegalDwellSeconds,
+                "the legal dwells are the 0.2..2 s table");
+
+            // ---- LEFT / ring (4): Q once 30->45 deg, W once 8->10 deg,
+            // E twice 0.2->1.0 s. No SetOperatorPlan call anywhere.
+            lab.HandleKey(KeyCode.L);
+            lab.HandleKey(KeyCode.Alpha4);
+            Assert.AreEqual("ring", lab.SelectedFinger);
+            lab.HandleKey(KeyCode.Q);
+            lab.HandleKey(KeyCode.W);
+            lab.HandleKey(KeyCode.E);
+            lab.HandleKey(KeyCode.E);
+            Assert.AreEqual(45f, lab.SelectedTargetDeg,
+                "Q cycled the target to 45 deg");
+            Assert.AreEqual(10f, lab.SelectedToleranceDeg,
+                "W cycled the tolerance to 10 deg");
+            Assert.AreEqual(1.0f, lab.SelectedDwellSeconds,
+                "E cycled the dwell to 1.0 s");
+            Assert.IsTrue(lab.PlanPicked, "the keyboard picked a plan");
+            Assert.AreEqual(45f, lab.OperatorTargetDeg[0],
+                "the picked target feeds the plan");
+            Assert.AreEqual(10f, lab.OperatorToleranceDeg,
+                "the picked tolerance feeds the plan");
+            Assert.AreEqual(1.0f, lab.OperatorDwellSeconds,
+                "the picked dwell feeds the plan");
+
+            Assert.IsFalse(lab.TrialRunning, "no trial yet");
+            lab.HandleKey(KeyCode.Return);
+            Assert.IsTrue(lab.TrialRunning,
+                "the LEFT keyboard trial with the picked plan runs (r: " +
+                lab.LastStartRefusal + ")");
+
+            float waited = 0f;
+            while (lab.TrialRunning && waited < 120f)
+            {
+                yield return new WaitForSecondsRealtime(0.5f);
+                waited += 0.5f;
+            }
+            Assert.IsFalse(lab.TrialRunning, "the LEFT trial finished");
+            var report = lab.EvaluateHold();
+            Debug.Log("[r8-diag] achieved=" + (report != null
+                ? report.Achieved.ToString() : "null-report") +
+                " refusal=" + lab.LastRefusal +
+                " interrupt=" + (report != null ? report.Interrupted.ToString() : "-") +
+                ":" + (report != null ? report.Reason.ToString() : "-") +
+                " dwell=" + (report != null
+                    ? report.ValidDwellSeconds.ToString("0.00") : "-") +
+                "/" + (report != null
+                    ? report.RequiredDwellSeconds.ToString("0.0") : "-") +
+                " display=" + lab.LastDisplayText);
+            Assert.IsTrue(report != null && report.Achieved,
+                "the LEFT ring hold at the keyboard-picked plan achieves");
+            Assert.AreEqual(1.0f, report.RequiredDwellSeconds,
+                "the report carries the KEYBOARD-PICKED dwell");
+            StringAssert.Contains("tgt=", lab.LastDisplayText,
+                "the display shows the target line");
+
+            // ---- RIGHT / little (5): different unseen choice; the DIP
+            // of the little finger full-curls below 45 deg, so the plan
+            // needs the 15 deg legal level. The cycle index PERSISTS
+            // across picks (a stateful selector, like a rehab table
+            // dial): the LEFT pick left it at 45 deg, so Q presses
+            // 45->60->75->15->30 would need four; press Q x3 to reach
+            // 15 (45->60->75->15) — wrap verified by the operator.
+            lab.HandleKey(KeyCode.R);
+            Assert.AreEqual(HandSide.Right, lab.SelectedSide);
+            lab.HandleKey(KeyCode.Alpha5);
+            Assert.AreEqual("little", lab.SelectedFinger);
+            lab.HandleKey(KeyCode.Q);
+            lab.HandleKey(KeyCode.Q);
+            lab.HandleKey(KeyCode.Q);
+            Assert.AreEqual(15f, lab.SelectedTargetDeg,
+                "Q cycled 45->60->75->15 across the wrap");
+            Assert.AreEqual(15f, lab.OperatorTargetDeg[0],
+                "the new pick feeds the plan");
+            lab.HandleKey(KeyCode.Return);
+            Assert.IsTrue(lab.TrialRunning,
+                "the RIGHT keyboard trial runs (r: " +
+                lab.LastStartRefusal + ")");
+            waited = 0f;
+            while (lab.TrialRunning && waited < 120f)
+            {
+                yield return new WaitForSecondsRealtime(0.5f);
+                waited += 0.5f;
+            }
+            Assert.IsFalse(lab.TrialRunning, "the RIGHT trial finished");
+            var rightReport = lab.EvaluateHold();
+            Debug.Log("[r8-diag-r] achieved=" + (rightReport != null
+                ? rightReport.Achieved.ToString() : "null") +
+                " refusal=" + lab.LastRefusal +
+                " interrupt=" + (rightReport != null
+                    ? rightReport.Reason.ToString() : "-") +
+                " dwell=" + (rightReport != null
+                    ? rightReport.ValidDwellSeconds.ToString("0.00") : "-") +
+                " tgt=" + lab.SelectedTargetDeg +
+                " display=" + lab.LastDisplayText);
+            Assert.IsTrue(rightReport != null && rightReport.Achieved,
+                "the RIGHT little hold at the keyboard-picked plan " +
+                "achieves");
+
+            // the capture shows the chosen target, actual bone, dwell
+            // and source — the legible scene the review asks for
+            yield return CaptureSavedScene(rootGo, "scene-plan-keys.png");
+        }
+
+        [UnityTest]
         public IEnumerator SavedSceneKeyboard_EscMidTrial_StopsRoutingScoring()
         {
             // r7 (review 2026-12-08-1919): ESC mid-trial must cancel the
@@ -1151,7 +1283,7 @@ namespace Neuralife.VirtualHand.Rehabilitation
             yield return null;
         }
 
-        IEnumerator CaptureSavedScene(GameObject root)
+        IEnumerator CaptureSavedScene(GameObject root, string file = "scene.png")
         {
             // r6: the capture comes from the SCENE'S OWN EvidenceCamera
             // (Game-view output), not a test-created ad-hoc camera
@@ -1193,7 +1325,7 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 "evidence/GLM-H17-138");
             System.IO.Directory.CreateDirectory(dir);
             System.IO.File.WriteAllBytes(System.IO.Path.Combine(dir,
-                "scene.png"), tex.EncodeToPNG());
+                file), tex.EncodeToPNG());
             UnityEngine.Object.DestroyImmediate(tex);
             UnityEngine.Object.DestroyImmediate(rt);
         }
