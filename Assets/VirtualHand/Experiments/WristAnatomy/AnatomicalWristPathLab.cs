@@ -56,6 +56,10 @@ namespace Neuralife.VirtualHand.Experiments.WristAnatomy
         /// <summary>Geodesic tolerance for "following" (degrees).</summary>
         public const float DefaultToleranceDeg = 15f;
 
+        /// <summary>Fresh end-of-path samples required in band before a
+        /// completed playback parameter counts as Finished.</summary>
+        public const int CompletionWindow = 3;
+
         [Tooltip("The accepted H06-122 controller (read-only usage: the " +
                  "lab never writes bones and never submits).")]
         public AnatomicalWristLabController route;
@@ -99,6 +103,11 @@ namespace Neuralife.VirtualHand.Experiments.WristAnatomy
                 FingerBaseline = new System.Collections.Generic.List<Quaternion>();
             public double FingerDriftDeg = -1;
             public string LastRefusal = "none";
+            public bool Failed;
+            /// <summary>The most recent per-sample geodesic errors (the
+            /// completion gate needs the last K samples in band).</summary>
+            public readonly System.Collections.Generic.List<double>
+                RecentErrors = new System.Collections.Generic.List<double>();
         }
 
         readonly SideState _left = new SideState();
@@ -175,23 +184,10 @@ namespace Neuralife.VirtualHand.Experiments.WristAnatomy
             return false;
         }
 
-        /// <summary>Idempotent build-settings registration (runtime-visible
-        /// so PlayMode tests can self-heal a scene the builder could not
-        /// register in this exact process).</summary>
-        public static void EnsureInSceneBuildSettings()
-        {
-#if UNITY_EDITOR
-            var enabled = new System.Collections.Generic.List<
-                UnityEditor.EditorBuildSettingsScene>(
-                UnityEditor.EditorBuildSettings.scenes);
-            if (!enabled.Exists(s => s.path == ScenePath))
-            {
-                enabled.Add(new UnityEditor.EditorBuildSettingsScene(
-                    ScenePath, true));
-                UnityEditor.EditorBuildSettings.scenes = enabled.ToArray();
-            }
-#endif
-        }
+        /// <summary>REMOVED (review 2026-12-08-0915): the runtime
+        /// build-settings registration mutated global ProjectSettings.
+        /// The saved task scene is loaded directly with
+        /// EditorSceneManager.LoadSceneInPlayMode instead.</summary>
 
         /// <summary>Freezes BOTH sides' actual neutral: the wrist bone's
         /// LOCAL rotation into the accepted mapper calibration, the
@@ -238,6 +234,8 @@ namespace Neuralife.VirtualHand.Experiments.WristAnatomy
             s.WaypointLocals.Clear();
             s.Playing = false;
             s.Finished = false;
+            s.Failed = false;
+            s.RecentErrors.Clear();
             s.LastErrorDeg = -1;
             s.MaxErrorDeg = -1;
             s.ScoredSamples = 0;
@@ -341,6 +339,8 @@ namespace Neuralife.VirtualHand.Experiments.WristAnatomy
             s.WaypointLocals.Clear();
             s.Playing = false;
             s.Finished = false;
+            s.Failed = false;
+            s.RecentErrors.Clear();
             s.LastRefusal = "path-cleared";
             return true;
         }
@@ -421,6 +421,8 @@ namespace Neuralife.VirtualHand.Experiments.WristAnatomy
             s.StartTimestamp = Now();
             s.Playing = true;
             s.Finished = false;
+            s.Failed = false;
+            s.RecentErrors.Clear();
             s.LastErrorDeg = -1;
             s.MaxErrorDeg = -1;
             s.ScoredSamples = 0;
@@ -444,6 +446,8 @@ namespace Neuralife.VirtualHand.Experiments.WristAnatomy
             }
             s.Playing = false;
             s.Finished = false;
+            s.Failed = false;
+            s.RecentErrors.Clear();
             s.LastErrorDeg = -1;
             s.MaxErrorDeg = -1;
             s.ScoredSamples = 0;
@@ -469,14 +473,18 @@ namespace Neuralife.VirtualHand.Experiments.WristAnatomy
         static double PathParameter(SideState s)
         {
             double elapsed = Now() - s.StartTimestamp;
+            // the parameter runs into the hard-timeout margin (1.3) so the
+            // end-of-path completion window can be evaluated over several
+            // fresh samples before the run is marked failed
             double t = elapsed / s.DurationS;
-            return Mathf.Clamp01((float)t);
+            return Math.Min(t, 1.3);
         }
 
         static Quaternion SlerpAlong(SideState s, double t)
         {
-            // uniform-duration segments between consecutive waypoints
-            float f = (float)(t * (s.WaypointLocals.Count - 1));
+            // uniform-duration segments between consecutive waypoints;
+            // the target CLAMPS at the last waypoint (t > 1 holds it)
+            float f = (float)(Math.Min(t, 1.0) * (s.WaypointLocals.Count - 1));
             int seg = Mathf.Min((int)f, s.WaypointLocals.Count - 2);
             float frac = f - seg;
             return Quaternion.Slerp(s.WaypointLocals[seg],
@@ -500,6 +508,10 @@ namespace Neuralife.VirtualHand.Experiments.WristAnatomy
         /// stale-sample.</summary>
         public PathOutcome Evaluate(SeatedHandSide side)
         {
+            System.IO.File.AppendAllText(
+                "C:/Users/Ait/AppData/Local/Temp/pathlab-debug.log",
+                side + " enter playing=" + Side(side)?.Playing +
+                " cal=" + Side(side)?.Calibrated + "|");
             var s = Side(side);
             if (s == null)
             {
@@ -514,6 +526,14 @@ namespace Neuralife.VirtualHand.Experiments.WristAnatomy
             }
             if (!s.Playing)
             {
+                // a finished/failed run keeps its terminal verdict; the
+                // auto-tick would otherwise overwrite it every frame
+                if (s.Finished || s.Failed)
+                {
+                    s.LastRefusal = s.Finished ? "finished" : "failed";
+                    return s.Finished ? PathOutcome.Finished
+                        : PathOutcome.Lagging;
+                }
                 s.LastRefusal = "not-playing";
                 return PathOutcome.Refused;
             }
@@ -551,17 +571,45 @@ namespace Neuralife.VirtualHand.Experiments.WristAnatomy
             s.ScoredSamples++;
             s.LastSampleFrame = Time.frameCount;
             s.LastSampleTimestamp = now;
+            // review 2026-12-08-0915: playback TIME ending is not path
+            // SUCCESS. Completion requires the path parameter to be done
+            // AND the last CompletionWindow fresh actual samples to be
+            // inside the tolerance; a frozen or lagging rig keeps
+            // reporting Lagging until a hard timeout marks the run
+            // FAILED (never a false Finished).
             if (t >= 1.0)
+                s.RecentErrors.Add(s.LastErrorDeg);
+            if (t >= 1.0 && s.RecentErrors.Count >= CompletionWindow &&
+                WindowInBand(s))
             {
-                s.Finished = true;
                 s.Playing = false;
+                s.Finished = true;
                 s.LastRefusal = "none";
                 return PathOutcome.Finished;
+            }
+            if (t >= 1.3)
+            {
+                s.Playing = false;
+                s.Finished = false;
+                s.Failed = true;
+                s.LastRefusal = "path-end-out-of-tolerance";
+                return PathOutcome.Lagging;
             }
             s.LastRefusal = "none";
             return s.LastErrorDeg <= DefaultToleranceDeg
                 ? PathOutcome.Following
                 : PathOutcome.Lagging;
+        }
+
+        /// <summary>True when the last CompletionWindow recorded errors
+        /// are all inside the tolerance (no LINQ TakeLast: the project's
+        /// API level does not guarantee it on the Mono runtime).</summary>
+        static bool WindowInBand(SideState s)
+        {
+            for (int i = s.RecentErrors.Count - CompletionWindow;
+                 i < s.RecentErrors.Count; i++)
+                if (s.RecentErrors[i] > DefaultToleranceDeg) return false;
+            return true;
         }
 
         double FingerDrift(SideState s)
@@ -594,6 +642,11 @@ namespace Neuralife.VirtualHand.Experiments.WristAnatomy
 
         public bool IsFinished(SeatedHandSide side) =>
             Side(side)?.Finished == true;
+
+        /// <summary>True when the playback TIME ended with the actual pose
+        /// outside the tolerance (a failed run, never a success).</summary>
+        public bool IsFailed(SeatedHandSide side) =>
+            Side(side)?.Failed == true;
 
         public string LastRefusal(SeatedHandSide side)
         {

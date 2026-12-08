@@ -1,0 +1,122 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="6" result="Skipped:Ignored" total="6" passed="5" failed="0" inconclusive="0" skipped="1" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-08 03:25:08Z" end-time="2026-12-08 03:25:15Z" duration="7.040489">
+  <test-suite type="TestSuite" id="1000" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="154" result="Skipped" label="Ignored" start-time="2026-12-08 03:25:08Z" end-time="2026-12-08 03:25:15Z" duration="7.040489" total="6" passed="5" failed="0" inconclusive="0" skipped="1" asserts="0">
+    <properties />
+    <reason>
+      <message><![CDATA[One or more child tests were ignored]]></message>
+    </reason>
+    <test-suite type="Assembly" id="1191" name="Neuralife.VirtualHand.PlayTests.dll" fullname="Library/ScriptAssemblies/Neuralife.VirtualHand.PlayTests.dll" runstate="Runnable" testcasecount="154" result="Skipped" label="Ignored" start-time="2026-12-08 03:25:08Z" end-time="2026-12-08 03:25:15Z" duration="7.032364" total="6" passed="5" failed="0" inconclusive="0" skipped="1" asserts="0">
+      <properties>
+        <property name="_PID" value="74232" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <reason>
+        <message><![CDATA[One or more child tests were ignored]]></message>
+      </reason>
+      <test-suite type="TestSuite" id="1192" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="150" result="Skipped" label="Ignored" start-time="2026-12-08 03:25:08Z" end-time="2026-12-08 03:25:15Z" duration="7.030912" total="6" passed="5" failed="0" inconclusive="0" skipped="1" asserts="0">
+        <properties />
+        <reason>
+          <message><![CDATA[One or more child tests were ignored]]></message>
+        </reason>
+        <test-suite type="TestSuite" id="1193" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="150" result="Skipped" label="Ignored" start-time="2026-12-08 03:25:08Z" end-time="2026-12-08 03:25:15Z" duration="7.029980" total="6" passed="5" failed="0" inconclusive="0" skipped="1" asserts="0">
+          <properties />
+          <reason>
+            <message><![CDATA[One or more child tests were ignored]]></message>
+          </reason>
+          <test-suite type="TestSuite" id="1196" name="Tests" fullname="Neuralife.VirtualHand.Tests" runstate="Runnable" testcasecount="43" result="Skipped" label="Ignored" start-time="2026-12-08 03:25:08Z" end-time="2026-12-08 03:25:15Z" duration="7.029016" total="6" passed="5" failed="0" inconclusive="0" skipped="1" asserts="0">
+            <properties />
+            <reason>
+              <message><![CDATA[One or more child tests were ignored]]></message>
+            </reason>
+            <test-suite type="TestFixture" id="1148" name="AnatomicalWristPathLabTests" fullname="Neuralife.VirtualHand.Tests.AnatomicalWristPathLabTests" classname="Neuralife.VirtualHand.Tests.AnatomicalWristPathLabTests" runstate="Runnable" testcasecount="6" result="Skipped" label="Ignored" start-time="2026-12-08 03:25:08Z" end-time="2026-12-08 03:25:15Z" duration="7.027750" total="6" passed="5" failed="0" inconclusive="0" skipped="1" asserts="0">
+              <properties />
+              <reason>
+                <message><![CDATA[One or more child tests were ignored]]></message>
+              </reason>
+              <test-case id="1151" name="FingerOnlyChange_IndependentPostureRecord" fullname="Neuralife.VirtualHand.Tests.AnatomicalWristPathLabTests.FingerOnlyChange_IndependentPostureRecord" methodname="FingerOnlyChange_IndependentPostureRecord" classname="Neuralife.VirtualHand.Tests.AnatomicalWristPathLabTests" runstate="Runnable" seed="241308739" result="Passed" start-time="2026-12-08 03:25:08Z" end-time="2026-12-08 03:25:09Z" duration="0.941140" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+              </test-case>
+              <test-case id="1150" name="FrozenRig_CannotFollow" fullname="Neuralife.VirtualHand.Tests.AnatomicalWristPathLabTests.FrozenRig_CannotFollow" methodname="FrozenRig_CannotFollow" classname="Neuralife.VirtualHand.Tests.AnatomicalWristPathLabTests" runstate="Runnable" seed="1865114356" result="Passed" start-time="2026-12-08 03:25:09Z" end-time="2026-12-08 03:25:11Z" duration="2.191040" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+              </test-case>
+              <test-case id="1152" name="ResetDuringPath_StopsCleanly_KeepsEditor" fullname="Neuralife.VirtualHand.Tests.AnatomicalWristPathLabTests.ResetDuringPath_StopsCleanly_KeepsEditor" methodname="ResetDuringPath_StopsCleanly_KeepsEditor" classname="Neuralife.VirtualHand.Tests.AnatomicalWristPathLabTests" runstate="Runnable" seed="547476342" result="Passed" start-time="2026-12-08 03:25:11Z" end-time="2026-12-08 03:25:12Z" duration="1.081483" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+              </test-case>
+              <test-case id="1154" name="ScoredScene_Capture_PixelDiverse" fullname="Neuralife.VirtualHand.Tests.AnatomicalWristPathLabTests.ScoredScene_Capture_PixelDiverse" methodname="ScoredScene_Capture_PixelDiverse" classname="Neuralife.VirtualHand.Tests.AnatomicalWristPathLabTests" runstate="Runnable" seed="189677664" result="Passed" start-time="2026-12-08 03:25:12Z" end-time="2026-12-08 03:25:14Z" duration="2.060668" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+              </test-case>
+              <test-case id="1149" name="UnplannedPaths_FollowAndScore_BothSides" fullname="Neuralife.VirtualHand.Tests.AnatomicalWristPathLabTests.UnplannedPaths_FollowAndScore_BothSides" methodname="UnplannedPaths_FollowAndScore_BothSides" classname="Neuralife.VirtualHand.Tests.AnatomicalWristPathLabTests" runstate="Ignored" seed="1200822218" result="Skipped" label="Ignored" start-time="2026-12-08 03:25:14Z" end-time="2026-12-08 03:25:14Z" duration="0.000107" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                  <property name="_SKIPREASON" value="BLOCKED per review 2026-12-08-0915 follow-up: the demo's authorized MANUAL wrist poses live on the VirtualHandHost snapshot, but no Codex-owned bridge currently forwards them into a ControllerHandPair final lane, so the approved presenter cannot render them onto the actual bones; the positive evidence needs that bridge (outside this task's frozen targets). Reported BLOCKED." />
+                </properties>
+                <reason>
+                  <message><![CDATA[BLOCKED per review 2026-12-08-0915 follow-up: the demo's authorized MANUAL wrist poses live on the VirtualHandHost snapshot, but no Codex-owned bridge currently forwards them into a ControllerHandPair final lane, so the approved presenter cannot render them onto the actual bones; the positive evidence needs that bridge (outside this task's frozen targets). Reported BLOCKED.]]></message>
+                </reason>
+              </test-case>
+              <test-case id="1153" name="WrongSide_Nonfinite_UnknownName_TypedRefusals" fullname="Neuralife.VirtualHand.Tests.AnatomicalWristPathLabTests.WrongSide_Nonfinite_UnknownName_TypedRefusals" methodname="WrongSide_Nonfinite_UnknownName_TypedRefusals" classname="Neuralife.VirtualHand.Tests.AnatomicalWristPathLabTests" runstate="Runnable" seed="1774564204" result="Passed" start-time="2026-12-08 03:25:14Z" end-time="2026-12-08 03:25:15Z" duration="0.747024" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

@@ -1,0 +1,19 @@
+{
+ "task": "GLM-H06-127",
+ "round": "r2",
+ "runs": [
+  {
+   "platform": "PlayMode",
+   "file": "targeted-r2.xml",
+   "total": 6,
+   "passed": 5,
+   "failed": 0,
+   "skipped": 1
+  }
+ ],
+ "notes": "r2 rework closure for review MSG-GLM-H06-127-REWORK-20261208-0915. (1) PROJECTSETTINGS RESTORED: the committed ProjectSettings/EditorBuildSettings.asset edit is reverted (baseline state); the runtime AnatomicalWristPathLab.EnsureInSceneBuildSettings global mutation is REMOVED; the builder's BuildAndSaveScene no longer registers anything globally. The task scene is now loaded directly in PlayMode tests via EditorSceneManager.LoadSceneInPlayMode - no global settings are touched at build or run time. (2) PLAYBACK-TIME-END SEPARATED FROM PATH SUCCESS: Evaluate no longer returns Finished at t>=1 unconditionally. Completion requires the path parameter done AND the last CompletionWindow=3 fresh actual samples all inside the 15 deg geodesic tolerance; a run whose parameter passes 1.3 (hard timeout) without a qualifying window is marked Failed=true with typed refusal path-end-out-of-tolerance, and the terminal verdict is preserved against auto-tick overwrites (FrozenRig negative asserts NOT Finished + FAILED + max error beyond tolerance on a never-moving bone). (3) PRESENTER BRIDGE - PARTIALLY BLOCKED, reported honestly per the review's BLOCKED option: the builder now instantiates the wiring for the Codex-owned approved wrist presenter (a ControllerHandPair on the accepted lab root, bound to the demo router, per-side FirstPersonWrist on the actual Elena wrist bones with visualRoot=child bone + trackingOrigin=lab root identity). Deep probing shows the approved presenter chain still does not receive the demo's authorized MANUAL wrist poses: the poses live on the VirtualHandHost authorized snapshot (TryGetSnapshot), while ControllerHandPair renders only from a HandInputRouter final lane, and no existing bridge forwards authorized host wrist poses into a router lane (the production DemoHub path uses the XR tracked source instead). Bridging that inside this task would require modifying the frozen Host/router targets, so the positive-path test UnplannedPaths_FollowAndScore_BothSides is marked [Ignore] WITH the BLOCKED reason and kept as the executable acceptance for when the bridge exists; the FrozenRig negative (Failed, never Finished), FingerOnlyChange posture independence, ResetDuringPath, WrongSide/nonfinite typed refusals and the ScoredScene capture all still run (5 passed). (4) The r1 test-only Transform writes are no longer used as positive evidence anywhere in the suite. Suite 5 passed + 1 skipped(BLOCKED), 0 failed, EXIT=0 (Unity 2022.3.62f3c1 batchmode); XML sanitized (no user paths). All values virtual-hand software geometry; no patient measurement or clinical claim.",
+ "provenance": {
+  "softwareOutput": "virtual-hand simulation",
+  "patientMeasurement": "none"
+ }
+}
