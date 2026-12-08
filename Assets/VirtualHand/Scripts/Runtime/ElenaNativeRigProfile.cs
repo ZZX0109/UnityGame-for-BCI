@@ -135,6 +135,7 @@ namespace Neuralife.VirtualHand
 
             if (fingerSpheres != null)
             {
+                bool nonThumbSphereSeen = false;
                 for (int i = 0; i < fingerSpheres.Length; i++)
                 {
                     FingerSphere sphere = fingerSpheres[i];
@@ -142,6 +143,17 @@ namespace Neuralife.VirtualHand
                         !IsFinite(sphere.center.x) || !IsFinite(sphere.center.y) ||
                         !IsFinite(sphere.center.z) || !IsFinite(sphere.radius) || sphere.radius <= 0f)
                         return Fail("finger sphere " + i + " has an invalid bone index, center, or radius", out error);
+
+                    int flexControl = HandRigDriver.NativeFlexControlForName(
+                        bones[sphere.boneIndex].name);
+                    bool boneIsThumb = flexControl >= 0 && flexControl <= 2;
+                    if (sphere.thumb != boneIsThumb)
+                        return Fail("finger sphere " + i +
+                                    " thumb flag does not match its Elena bone", out error);
+                    if (!sphere.thumb)
+                        nonThumbSphereSeen = true;
+                    else if (nonThumbSphereSeen)
+                        return Fail("thumb finger spheres must precede non-thumb spheres for thumb clearance", out error);
                 }
             }
 

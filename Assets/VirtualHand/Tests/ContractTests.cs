@@ -150,6 +150,31 @@ namespace Neuralife.VirtualHand.Tests
         }
 
         [Test]
+        public void ElenaNativeRigProfile_RejectsMisclassifiedOrInterleavedThumbSpheres()
+        {
+            var profile = CreateValidNativeProfileForValidation();
+            try
+            {
+                var thumbSphere = profile.fingerSpheres[0];
+                thumbSphere.thumb = false;
+                profile.fingerSpheres[0] = thumbSphere;
+                Assert.IsFalse(profile.TryValidate(out string classificationError));
+                StringAssert.Contains("thumb flag does not match", classificationError);
+
+                thumbSphere.thumb = true;
+                var indexSphere = profile.fingerSpheres[1];
+                profile.fingerSpheres[0] = indexSphere;
+                profile.fingerSpheres[1] = thumbSphere;
+                Assert.IsFalse(profile.TryValidate(out string orderingError));
+                StringAssert.Contains("must precede non-thumb spheres", orderingError);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(profile);
+            }
+        }
+
+        [Test]
         public void ElenaNativeRigProfile_RejectsUnmappedControlsAndNonFiniteSamples()
         {
             var profile = CreateValidNativeProfileForValidation();
@@ -206,6 +231,24 @@ namespace Neuralife.VirtualHand.Tests
                     closedLocal = Quaternion.AngleAxis(10f, Vector3.right),
                 };
             }
+
+            profile.fingerSpheres = new[]
+            {
+                new ElenaNativeRigProfile.FingerSphere
+                {
+                    boneIndex = 2,
+                    thumb = true,
+                    center = Vector3.zero,
+                    radius = 0.01f,
+                },
+                new ElenaNativeRigProfile.FingerSphere
+                {
+                    boneIndex = 5,
+                    thumb = false,
+                    center = Vector3.zero,
+                    radius = 0.01f,
+                },
+            };
 
             for (int i = 0; i < 20; i++)
             {

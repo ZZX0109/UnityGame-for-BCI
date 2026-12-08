@@ -9,7 +9,7 @@ This change strengthens the `ElenaNativeRigProfile.IsValid` gate already called 
 - Bindings must use a control in `0..19`, have a finite influence in `[0, 2]`, and have no duplicate `(control, bonePath)` pair.
 - Every control must have at least one bone binding. Centered bindings must match the existing fourth-channel layout (`3, 7, 11, 15, 19`).
 - Open, fist, and pinch vectors must each contain 20 finite values in `[0, 1]`.
-- If finger-sphere proxies are present, their bone indices, centers, and radii must be valid.
+- If finger-sphere proxies are present, their indices, centers, radii, thumb-bone labels, and thumb-first ordering must satisfy the existing thumb-clearance consumer.
 - `IsValid` now delegates to `TryValidate(out error)` so callers can inspect the specific structural failure.
 
 ## Existing Elena resource audit
@@ -24,4 +24,4 @@ The runtime resource `Assets/VirtualHand/Resources/Rig/ElenaFF/ElenaNativeRig_R.
 
 Asset SHA-256: `b4613801530dffa5517289bd058e979f6b8ef5109b26bda4bb15ff3af9606ef9`.
 
-Four focused Unity EditMode cases cover the real resource, unresolved bindings, cross-finger bindings, missing control coverage, and non-finite samples. They were not run because the formal scheduler is `SAFE_STOP`; no Unity XML, build, scene, or runtime claim is available for this change. The asset map agrees with the production driver's channel mapping, but this does not prove live bone motion or channel independence.
+Five focused Unity EditMode cases cover the real resource, unresolved bindings, cross-finger bindings, thumb-clearance proxy semantics, missing control coverage, and non-finite samples. They were not run because the formal scheduler is `SAFE_STOP`; no Unity XML, build, scene, or runtime claim is available for this change. The asset map agrees with the production driver's channel and proxy semantics, but this does not prove live bone motion or channel independence.
