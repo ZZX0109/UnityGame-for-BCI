@@ -1,0 +1,75 @@
+{
+ "task": "GLM-H13-102",
+ "round": "r7",
+ "suite": "Neuralife.VirtualHand.Tests.HoverPressFrameGateTests",
+ "platform": "PlayMode",
+ "unity": "2022.3.62f3c1 batchmode -runTests",
+ "summary": {
+  "total": "11",
+  "passed": "11",
+  "failed": "0"
+ },
+ "cases": [
+  {
+   "name": "BilateralLiveFeed_CommitsAndShowsOutcome",
+   "result": "Passed"
+  },
+  {
+   "name": "CalibrationChange_CancelsLiveHold",
+   "result": "Passed"
+  },
+  {
+   "name": "FirstBelow_Teleport_Lateral_NeverPress",
+   "result": "Passed"
+  },
+  {
+   "name": "NullArrays_RefusedTyped_NeverDereferenced",
+   "result": "Passed"
+  },
+  {
+   "name": "SavedScene_CapturePng",
+   "result": "Passed"
+  },
+  {
+   "name": "SourceSwitch_ResetsTrajectory_ForwardsOnce",
+   "result": "Passed"
+  },
+  {
+   "name": "StaleReplay_NeverPresses",
+   "result": "Passed"
+  },
+  {
+   "name": "ThreeUnseenCases_CommitThroughBridge",
+   "result": "Passed"
+  },
+  {
+   "name": "TiltedAndScaledBoards_CommitExactlyOnce",
+   "result": "Passed"
+  },
+  {
+   "name": "UnseenApproach_CommitsExactlyOneKey",
+   "result": "Passed"
+  },
+  {
+   "name": "VisualAcceptance_LegibleBilateralScene",
+   "result": "Passed"
+  }
+ ],
+ "receipts": {
+  "codeSha": "f700f8d0fc3c9b1626b41955d56ed13a641371a4",
+  "codeShaNote": "the r7 code+evidence commit, measured from a clean tree BEFORE this receipts file exists",
+  "evidenceHeadSha": "final-HEAD-after-receipts-commit (documented in the receipt commit message; a file cannot contain its own committing SHA)",
+  "unityExitCode": "0",
+  "exitCodeSource": "measured by the runner, not hardcoded",
+  "capture": "scene.png regenerated POST-COMMIT: Elena hands fully in frame (per-renderer viewport bounds asserted), left screen shows text=q + hand/depth/dir/calibRev + source=SIMULATED-PROBES, right screen the gate counters - all legible"
+ },
+ "review_responses": {
+  "review_v22_hands_cut_off_at_frame_top": "the Elena hands are lowered to the board plane (no +8 cm hover offset) and the camera reframed to (0, 0.30, 1.00) fov 62 looking at the board centre; the VisualAcceptance test now asserts per-renderer viewport bounds: every renderer's top edge <= 1.0 and bottom edge >= 0.0 in NDC - a top/bottom cut-off can never pass again",
+  "review_v22_text_empty_pre_press_capture": "the VisualAcceptance test now DRIVES the real commit before the capture: the runtime feed dives the right probe index through the canonical Q centre (calibration flush frame, then 6 submit-then-move ticks) and asserts bridge.Text == 'q' BEFORE the screenshot; scene.png shows text=q on the probe screen",
+  "review_v22_spec_field_list": "the probe screen restores the full spec field list: depth (m), direction, source=SIMULATED-PROBES and calibration revision on one screen plus the committed text - asserted programmatically via StringAssert on the TextMesh contents at capture time",
+  "review_v22_pixel_checks_do_not_prove": "kept the frustum/line-height/skin-cluster checks as necessary conditions and ADDED the sufficient ones: nonempty accepted text asserted in the model state (bridge.Text) AND in the rendered screen text (StringAssert on TextMesh.text) at the moment of capture",
+  "root_cause_found_by_bisection": "the empty-text dive was caused by the anchor being placed at the key centre WITHOUT compensating the feed's per-tip spread offset - the index tip landed at u=-2.5 mm in the gap between keys and the seam refused every Down (trace empty, no refusedFrame). The anchor is now placed at key centre minus TipSpreadX/TipLiftY; the same fix pattern is documented in the r4 Bilateral test",
+  "scope_discipline": "task-owned files only: the PlayMode test file, HoverPressRuntimeFeed banner text, HoverPressKeyboardSceneBuilder camera/hand placement and evidence; no accepted seam touched"
+ },
+ "result": "PASS"
+}
