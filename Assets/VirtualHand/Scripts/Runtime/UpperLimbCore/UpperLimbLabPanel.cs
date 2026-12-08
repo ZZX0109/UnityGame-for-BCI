@@ -1,5 +1,6 @@
 using Neuralife.VirtualHand;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 namespace Neuralife.VirtualHand.UpperLimb
 {
@@ -16,6 +17,7 @@ namespace Neuralife.VirtualHand.UpperLimb
     [DisallowMultipleComponent]
     public sealed class UpperLimbLabPanel : MonoBehaviour
     {
+        const string DemoHubScenePath = "Assets/VirtualHand/Scenes/NeuralifeDemoHub.unity";
         const string PoseSnapshotFileName = "upper-limb-pose-v2.json";
         const string LegacyPoseSnapshotFileName = "upper-limb-pose-v1.json";
         static readonly string[] HandControlLabels =
@@ -67,9 +69,13 @@ namespace Neuralife.VirtualHand.UpperLimb
             EnsureTargetState();
             if (_panelCollapsed)
             {
-                GUILayout.BeginArea(new Rect(12f, 12f, 148f, 42f), GUI.skin.box);
+                GUILayout.BeginArea(new Rect(12f, 12f, 270f, 42f), GUI.skin.box);
+                GUILayout.BeginHorizontal();
                 if (GUILayout.Button("显示控制面板", GUILayout.ExpandHeight(true)))
                     _panelCollapsed = false;
+                if (GUILayout.Button("返回演示中心", GUILayout.ExpandHeight(true)))
+                    ReturnToDemoHub();
+                GUILayout.EndHorizontal();
                 GUILayout.EndArea();
                 return;
             }
@@ -79,6 +85,8 @@ namespace Neuralife.VirtualHand.UpperLimb
             GUILayout.BeginArea(new Rect(12f, 12f, width, height), GUI.skin.box);
             GUILayout.BeginHorizontal();
             GUILayout.Label("NEURALIFE  /  UPPER LIMB LAB", GUI.skin.box, GUILayout.ExpandWidth(true));
+            if (GUILayout.Button("返回演示中心", GUILayout.Width(120f)))
+                ReturnToDemoHub();
             if (GUILayout.Button("收起面板", GUILayout.Width(96f)))
                 _panelCollapsed = true;
             GUILayout.EndHorizontal();
@@ -107,6 +115,24 @@ namespace Neuralife.VirtualHand.UpperLimb
             GUILayout.EndScrollView();
             DrawStatus();
             GUILayout.EndArea();
+        }
+
+        /// <summary>Returns to the demo hub, unloading this lab's isolated runtime chain.</summary>
+        public bool ReturnToDemoHub()
+        {
+            if (SceneUtility.GetBuildIndexByScenePath(DemoHubScenePath) < 0)
+            {
+                _notice = "演示中心场景未加入 Build Settings。";
+                return false;
+            }
+
+            AsyncOperation load = SceneManager.LoadSceneAsync(DemoHubScenePath, LoadSceneMode.Single);
+            if (load == null)
+            {
+                _notice = "无法启动演示中心场景切换。";
+                return false;
+            }
+            return true;
         }
 
         void DrawToolbar()

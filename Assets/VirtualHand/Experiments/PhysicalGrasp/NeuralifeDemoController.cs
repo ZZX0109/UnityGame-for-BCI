@@ -36,12 +36,15 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         public enum DemoHand { Left = 0, Right = 1 }
 
         const string LabScenePath = "Assets/VirtualHand/Experiments/PhysicalGrasp/PhysicalGraspLab.unity";
+        public const string UpperLimbLabScenePath =
+            "Assets/VirtualHand/Experiments/UpperLimbCore/NeuralifeUpperLimbLab.unity";
         const string ManualSourceId = "r20.demo.manual";
 
         [SerializeField] DemoMode _startMode = DemoMode.JointControl;
 
         public DemoMode CurrentMode { get; private set; }
         public bool LabReady { get; private set; }
+        public bool HasActiveMode { get; private set; }
         /// <summary>Current human-readable state, also painted on the on-screen panel.</summary>
         public string Status => _status;
         public string KeyboardText => _ingress != null ? _ingress.Text : string.Empty;
@@ -89,6 +92,10 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 }
                 while (!load.isDone)
                     yield return null;
+                // Let the additive scene complete its first Start/physics
+                // synchronization before mode entry resets attached bodies.
+                yield return null;
+                Physics.SyncTransforms();
             }
             CacheChain();
             LabReady = _host != null && _physicalLab != null && _executor != null;
@@ -103,7 +110,9 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 yield break;
             }
             ApplyDemoPresentation();
-            EnterMode(_startMode);
+            CurrentMode = _startMode;
+            HasActiveMode = false;
+            _status = "请选择演示模式，或打开完整上肢运动学实验室。";
         }
 
         /// <summary>
@@ -212,6 +221,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 !ClaimTrackedRouteForReplay())
                 return false;
             CurrentMode = mode;
+            HasActiveMode = true;
             switch (mode)
             {
                 case DemoMode.JointControl:
@@ -522,9 +532,14 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             GUILayout.BeginArea(new Rect(8f, 8f, 430f, Screen.height - 16f));
             GUILayout.BeginVertical("box");
             GUILayout.Label("Neuralife R20 · Unified Technical Demo", GUI.skin.box);
-            GUILayout.Label("Mode: " + CurrentMode + (LabReady ? "" : " [lab not loaded]"));
+            GUILayout.Label("Mode: " + (HasActiveMode ? CurrentMode.ToString() : "idle · choose a mode") +
+                            (LabReady ? "" : " [lab not loaded]"));
             GUILayout.Label("Input lane: " + LaneForMode());
             GUILayout.Label(_status);
+
+            if (GUILayout.Button("打开完整上肢运动学实验室"))
+                OpenUpperLimbLab();
+            GUILayout.Label("全身肩—肘—前臂—腕演示 · 工程仿真输入", GUI.skin.box);
 
             GUILayout.BeginHorizontal();
             foreach (DemoMode mode in Enum.GetValues(typeof(DemoMode)))
@@ -543,6 +558,29 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             DrawStatePanel();
             GUILayout.EndVertical();
             GUILayout.EndArea();
+        }
+
+        /// <summary>
+        /// Opens the isolated full-body upper-limb lab as a single scene so
+        /// the hub's hand host/router chain is unloaded before the lab creates
+        /// its own chain. All lab input remains explicitly simulated.
+        /// </summary>
+        public bool OpenUpperLimbLab()
+        {
+            if (SceneUtility.GetBuildIndexByScenePath(UpperLimbLabScenePath) < 0)
+            {
+                _status = "完整上肢实验室未加入 Build Settings。";
+                return false;
+            }
+
+            AsyncOperation load = SceneManager.LoadSceneAsync(
+                UpperLimbLabScenePath, LoadSceneMode.Single);
+            if (load == null)
+            {
+                _status = "无法启动完整上肢实验室场景切换。";
+                return false;
+            }
+            return true;
         }
 
         void DrawJointPanel()
@@ -638,6 +676,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
 
         string LaneForMode()
         {
+            if (!HasActiveMode)
+                return "inactive · no input lane claimed";
             switch (CurrentMode)
             {
                 case DemoMode.JointControl: return "MANUAL (authorized software)";

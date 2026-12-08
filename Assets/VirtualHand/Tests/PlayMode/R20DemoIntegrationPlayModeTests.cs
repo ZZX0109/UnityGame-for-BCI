@@ -6,8 +6,10 @@ using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
+using Neuralife.VirtualHand.Body;
 using Neuralife.VirtualHand.Experiments.PhysicalGrasp;
 using Neuralife.VirtualHand.Interaction.Grasp.Physics;
+using Neuralife.VirtualHand.UpperLimb;
 
 namespace Neuralife.VirtualHand.PlayTests
 {
@@ -72,6 +74,53 @@ namespace Neuralife.VirtualHand.PlayTests
                 Assert.That(UnityEngine.Object.FindObjectsByType<NeuralifeDemoController>(
                     FindObjectsSortMode.None).Length, Is.EqualTo(1), "single demo controller");
             }
+        }
+
+        [UnityTest]
+        public IEnumerator HubCanEnterAndReturnFromUpperLimbLabWithOneInputChain()
+        {
+            yield return LoadHub();
+            var hub = UnityEngine.Object.FindAnyObjectByType<NeuralifeDemoController>();
+            Assert.That(hub.OpenUpperLimbLab(), Is.True,
+                "UpperLimbLab must be included in Build Settings");
+            yield return WaitFor(() =>
+                UnityEngine.Object.FindAnyObjectByType<BilateralUpperLimbController>() != null,
+                15f);
+
+            var upperLimb = UnityEngine.Object.FindAnyObjectByType<BilateralUpperLimbController>();
+            Assert.That(upperLimb, Is.Not.Null, "upper-limb runtime loaded");
+            Assert.That(SceneManager.sceneCount, Is.EqualTo(1),
+                "the lab replaces the hub so the production and lab chains cannot overlap");
+            Assert.That(SceneManager.GetActiveScene().path,
+                Is.EqualTo(NeuralifeDemoController.UpperLimbLabScenePath));
+            Assert.That(upperLimb.bodyController, Is.Not.Null);
+            Assert.That(upperLimb.bodyController.leftUpperArm, Is.Not.Null);
+            Assert.That(upperLimb.bodyController.rightUpperArm, Is.Not.Null);
+            Assert.That(UnityEngine.Object.FindObjectsByType<FullBodyPoseController>(
+                FindObjectsSortMode.None).Length, Is.EqualTo(1));
+            Assert.That(UnityEngine.Object.FindObjectsByType<VirtualHandHost>(
+                FindObjectsSortMode.None).Length, Is.EqualTo(1));
+            Assert.That(UnityEngine.Object.FindObjectsByType<HandInputRouter>(
+                FindObjectsSortMode.None).Length, Is.EqualTo(1));
+
+            var panel = UnityEngine.Object.FindAnyObjectByType<UpperLimbLabPanel>();
+            Assert.That(panel, Is.Not.Null, "upper-limb lab navigation is present");
+            Assert.That(panel.ReturnToDemoHub(), Is.True);
+            yield return WaitFor(() =>
+            {
+                var restoredHub = UnityEngine.Object.FindAnyObjectByType<NeuralifeDemoController>();
+                return restoredHub != null && restoredHub.LabReady;
+            }, 15f);
+
+            var returnedHub = UnityEngine.Object.FindAnyObjectByType<NeuralifeDemoController>();
+            Assert.That(returnedHub, Is.Not.Null);
+            Assert.That(returnedHub.LabReady, Is.True, returnedHub.Status);
+            Assert.That(SceneManager.sceneCount, Is.EqualTo(2),
+                "the demo hub plus its existing additive physical lab are restored");
+            Assert.That(UnityEngine.Object.FindObjectsByType<VirtualHandHost>(
+                FindObjectsSortMode.None).Length, Is.EqualTo(1));
+            Assert.That(UnityEngine.Object.FindObjectsByType<HandInputRouter>(
+                FindObjectsSortMode.None).Length, Is.EqualTo(1));
         }
 
         [UnityTest]

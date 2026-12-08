@@ -72,7 +72,18 @@ namespace Neuralife.VirtualHand.Interaction.Grasp.Physics
                 if (colliders[i] == null || colliders[i].attachedRigidbody != body)
                 {
                     refusal = PhysicalGraspRefusal.MissingCollider;
-                    reason = "every collider must be non-null and attached to the declared Rigidbody";
+                    Collider collider = colliders[i];
+                    string colliderBody = collider != null && collider.attachedRigidbody != null
+                        ? collider.attachedRigidbody.name : "(none)";
+                    string expectedBody = body != null ? body.name : "(none)";
+                    bool isBodyAncestor = collider != null && body != null &&
+                        (collider.transform == body.transform ||
+                         collider.transform.IsChildOf(body.transform));
+                    reason = "colliders[" + i + "] " +
+                        (collider != null ? "'" + collider.name + "'" : "(null)") +
+                        " is attached to '" + colliderBody + "', expected Rigidbody '" +
+                        expectedBody + "' for objectId " + objectId +
+                        "; collider is under body transform: " + isBodyAncestor;
                     return false;
                 }
             }
