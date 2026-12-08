@@ -1,0 +1,50 @@
+{
+  "schemaVersion": 1,
+  "stage": "B6-game04-upper-limb-entry-r1",
+  "unityVersion": "2022.3.62f3c1",
+  "simulatedSoftwareOnly": true,
+  "source": {
+    "branch": "codex/upper-limb-game04-shared-core-r1-20261208",
+    "commit": "c656f845104b899dc16b0f18a5aeac27fd303259",
+    "baseCommit": "3c017a62349e8aaf7aa46dedb9d93f3c29a9dd25"
+  },
+  "rig": {
+    "prefab": "Assets/VirtualHand/Prefabs/FirstPersonFullBody.prefab",
+    "guid": "a48935113e7af7840b0d62fac438835e",
+    "scene": "Assets/VirtualHand/Experiments/UpperLimbCore/NeuralifeUpperLimbLab.unity"
+  },
+  "tests": {
+    "playMode": [
+      {
+        "test": "Neuralife.VirtualHand.PlayTests.R20DemoIntegrationPlayModeTests.HubCanEnterAndReturnFromUpperLimbLabWithOneInputChain",
+        "passed": 1,
+        "failed": 0,
+        "resultPath": "navigation-final.xml"
+      },
+      {
+        "test": "Neuralife.VirtualHand.PlayTests.UpperLimbCorePlayModeTests.ActualScenePublishesV4FkTraceForBilateralIndependentMotion",
+        "passed": 1,
+        "failed": 0,
+        "resultPath": "upperlimb-bilateral-motion.xml"
+      }
+    ],
+    "editMode": {
+      "test": "Neuralife.VirtualHand.Tests.UpperLimbCoreTests",
+      "passed": 42,
+      "failed": 0,
+      "resultPath": "upperlimb-core-editmode.xml"
+    }
+  },
+  "trace": {
+    "path": "upperlimb-bilateral-motion-v4.ndjson.gz",
+    "motionFrameCount": 3934,
+    "sideCount": 2,
+    "maxFkReferencePositionResidualM": 0.0,
+    "maxFkReferenceOrientationResidualDeg": 0.0,
+    "provenance": "simulated software input; not device or patient measurement"
+  },
+  "visuals": [
+    "../../B7/shared-core-r2/visuals/game04-left-cross-midline.png",
+    "../../B7/shared-core-r2/visuals/game04-right-cross-midline.png"
+  ]
+}

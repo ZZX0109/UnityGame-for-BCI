@@ -1,0 +1,164 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="42" result="Passed" total="42" passed="42" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-08 00:32:59Z" end-time="2026-12-08 00:32:59Z" duration="0.2599026">
+  <test-suite type="TestSuite" id="1887" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="779" result="Passed" start-time="2026-12-08 00:32:59Z" end-time="2026-12-08 00:32:59Z" duration="0.259903" total="42" passed="42" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="2757" name="Neuralife.VirtualHand.Tests.dll" fullname="C:/Users/Ait/Desktop/Neuralife-worktrees/Game04-upper-limb-shared-core-r1-20261208/Library/ScriptAssemblies/Neuralife.VirtualHand.Tests.dll" runstate="Runnable" testcasecount="729" result="Passed" start-time="2026-12-08 00:32:59Z" end-time="2026-12-08 00:32:59Z" duration="0.245574" total="42" passed="42" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="31764" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+      </properties>
+      <test-suite type="TestSuite" id="2758" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="727" result="Passed" start-time="2026-12-08 00:32:59Z" end-time="2026-12-08 00:32:59Z" duration="0.239903" total="42" passed="42" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="2759" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="727" result="Passed" start-time="2026-12-08 00:32:59Z" end-time="2026-12-08 00:32:59Z" duration="0.234858" total="42" passed="42" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="2761" name="Tests" fullname="Neuralife.VirtualHand.Tests" runstate="Runnable" testcasecount="702" result="Passed" start-time="2026-12-08 00:32:59Z" end-time="2026-12-08 00:32:59Z" duration="0.227098" total="42" passed="42" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="2637" name="UpperLimbCoreTests" fullname="Neuralife.VirtualHand.Tests.UpperLimbCoreTests" classname="Neuralife.VirtualHand.Tests.UpperLimbCoreTests" runstate="Runnable" testcasecount="42" result="Passed" start-time="2026-12-08 00:32:59Z" end-time="2026-12-08 00:32:59Z" duration="0.211347" total="42" passed="42" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="2676" name="AssistanceMixerRejectsNonFiniteAndOutOfRangeInputs" fullname="Neuralife.VirtualHand.Tests.UpperLimbCoreTests.AssistanceMixerRejectsNonFiniteAndOutOfRangeInputs" methodname="AssistanceMixerRejectsNonFiniteAndOutOfRangeInputs" classname="Neuralife.VirtualHand.Tests.UpperLimbCoreTests" runstate="Runnable" seed="1089996732" result="Passed" start-time="2026-12-08 00:32:59Z" end-time="2026-12-08 00:32:59Z" duration="0.009144" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2675" name="AssistanceMixerWeightsAndRomClampsJointOffsets" fullname="Neuralife.VirtualHand.Tests.UpperLimbCoreTests.AssistanceMixerWeightsAndRomClampsJointOffsets" methodname="AssistanceMixerWeightsAndRomClampsJointOffsets" classname="Neuralife.VirtualHand.Tests.UpperLimbCoreTests" runstate="Runnable" seed="1433880853" result="Passed" start-time="2026-12-08 00:32:59Z" end-time="2026-12-08 00:32:59Z" duration="0.003969" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2677" name="BilateralJointInputRejectsAndTracksBothSidesWhenControllerIsNotReady" fullname="Neuralife.VirtualHand.Tests.UpperLimbCoreTests.BilateralJointInputRejectsAndTracksBothSidesWhenControllerIsNotReady" methodname="BilateralJointInputRejectsAndTracksBothSidesWhenControllerIsNotReady" classname="Neuralife.VirtualHand.Tests.UpperLimbCoreTests" runstate="Runnable" seed="685762984" result="Passed" start-time="2026-12-08 00:32:59Z" end-time="2026-12-08 00:32:59Z" duration="0.005969" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2668" name="BilateralWristTargetsCommitTogetherOrKeepBothPreviousTargets" fullname="Neuralife.VirtualHand.Tests.UpperLimbCoreTests.BilateralWristTargetsCommitTogetherOrKeepBothPreviousTargets" methodname="BilateralWristTargetsCommitTogetherOrKeepBothPreviousTargets" classname="Neuralife.VirtualHand.Tests.UpperLimbCoreTests" runstate="Runnable" seed="1276781433" result="Passed" start-time="2026-12-08 00:32:59Z" end-time="2026-12-08 00:32:59Z" duration="0.071256" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2667" name="BuiltLabBindsBothArmsAndRoutesHandThroughExistingHost" fullname="Neuralife.VirtualHand.Tests.UpperLimbCoreTests.BuiltLabBindsBothArmsAndRoutesHandThroughExistingHost" methodname="BuiltLabBindsBothArmsAndRoutesHandThroughExistingHost" classname="Neuralife.VirtualHand.Tests.UpperLimbCoreTests" runstate="Runnable" seed="1803828505" result="Passed" start-time="2026-12-08 00:32:59Z" end-time="2026-12-08 00:32:59Z" duration="0.009920" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2663" name="CapturedUpperLimbSmokeTraceCanBeLoadedForReplay" fullname="Neuralife.VirtualHand.Tests.UpperLimbCoreTests.CapturedUpperLimbSmokeTraceCanBeLoadedForReplay" methodname="CapturedUpperLimbSmokeTraceCanBeLoadedForReplay" classname="Neuralife.VirtualHand.Tests.UpperLimbCoreTests" runstate="Runnable" seed="2046361734" result="Passed" start-time="2026-12-08 00:32:59Z" end-time="2026-12-08 00:32:59Z" duration="0.019740" asserts="0">
+                <properties />
+              </test-case>
+              <test-suite type="ParameterizedMethod" id="2641" name="ClavicleChannelsMoveTheShoulderBilaterallyWithoutChangingArmLengths" fullname="Neuralife.VirtualHand.Tests.UpperLimbCoreTests.ClavicleChannelsMoveTheShoulderBilaterallyWithoutChangingArmLengths" classname="Neuralife.VirtualHand.Tests.UpperLimbCoreTests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-12-08 00:32:59Z" end-time="2026-12-08 00:32:59Z" duration="0.005778" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="2639" name="ClavicleChannelsMoveTheShoulderBilaterallyWithoutChangingArmLengths(Left)" fullname="Neuralife.VirtualHand.Tests.UpperLimbCoreTests.ClavicleChannelsMoveTheShoulderBilaterallyWithoutChangingArmLengths(Left)" methodname="ClavicleChannelsMoveTheShoulderBilaterallyWithoutChangingArmLengths" classname="Neuralife.VirtualHand.Tests.UpperLimbCoreTests" runstate="Runnable" seed="1090963660" result="Passed" start-time="2026-12-08 00:32:59Z" end-time="2026-12-08 00:32:59Z" duration="0.001455" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2640" name="ClavicleChannelsMoveTheShoulderBilaterallyWithoutChangingArmLengths(Right)" fullname="Neuralife.VirtualHand.Tests.UpperLimbCoreTests.ClavicleChannelsMoveTheShoulderBilaterallyWithoutChangingArmLengths(Right)" methodname="ClavicleChannelsMoveTheShoulderBilaterallyWithoutChangingArmLengths" classname="Neuralife.VirtualHand.Tests.UpperLimbCoreTests" runstate="Runnable" seed="1351178481" result="Passed" start-time="2026-12-08 00:32:59Z" end-time="2026-12-08 00:32:59Z" duration="0.000157" asserts="0">
+                  <properties />
+                </test-case>
+              </test-suite>
+              <test-case id="2654" name="CollisionMotionGuardFailsClosedForUnsafeStartOrInvalidPath" fullname="Neuralife.VirtualHand.Tests.UpperLimbCoreTests.CollisionMotionGuardFailsClosedForUnsafeStartOrInvalidPath" methodname="CollisionMotionGuardFailsClosedForUnsafeStartOrInvalidPath" classname="Neuralife.VirtualHand.Tests.UpperLimbCoreTests" runstate="Runnable" seed="1192734261" result="Passed" start-time="2026-12-08 00:32:59Z" end-time="2026-12-08 00:32:59Z" duration="0.000381" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2653" name="CollisionMotionGuardStopsAtFirstUnsafePartOfSampledPath" fullname="Neuralife.VirtualHand.Tests.UpperLimbCoreTests.CollisionMotionGuardStopsAtFirstUnsafePartOfSampledPath" methodname="CollisionMotionGuardStopsAtFirstUnsafePartOfSampledPath" classname="Neuralife.VirtualHand.Tests.UpperLimbCoreTests" runstate="Runnable" seed="1986124487" result="Passed" start-time="2026-12-08 00:32:59Z" end-time="2026-12-08 00:32:59Z" duration="0.000178" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2652" name="CollisionProxyReportsClearanceAndTrunkPenetrationWithoutPhysicsAuthority" fullname="Neuralife.VirtualHand.Tests.UpperLimbCoreTests.CollisionProxyReportsClearanceAndTrunkPenetrationWithoutPhysicsAuthority" methodname="CollisionProxyReportsClearanceAndTrunkPenetrationWithoutPhysicsAuthority" classname="Neuralife.VirtualHand.Tests.UpperLimbCoreTests" runstate="Runnable" seed="1724426432" result="Passed" start-time="2026-12-08 00:32:59Z" end-time="2026-12-08 00:32:59Z" duration="0.000451" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2655" name="FixedAndFreeTargetReferenceFramesFollowDifferentTrunkMotionPolicies" fullname="Neuralife.VirtualHand.Tests.UpperLimbCoreTests.FixedAndFreeTargetReferenceFramesFollowDifferentTrunkMotionPolicies" methodname="FixedAndFreeTargetReferenceFramesFollowDifferentTrunkMotionPolicies" classname="Neuralife.VirtualHand.Tests.UpperLimbCoreTests" runstate="Runnable" seed="624768489" result="Passed" start-time="2026-12-08 00:32:59Z" end-time="2026-12-08 00:32:59Z" duration="0.000881" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2638" name="ForwardKinematicsPreservesBothSegmentLengthsAndClampsJointLimits" fullname="Neuralife.VirtualHand.Tests.UpperLimbCoreTests.ForwardKinematicsPreservesBothSegmentLengthsAndClampsJointLimits" methodname="ForwardKinematicsPreservesBothSegmentLengthsAndClampsJointLimits" classname="Neuralife.VirtualHand.Tests.UpperLimbCoreTests" runstate="Runnable" seed="190751745" result="Passed" start-time="2026-12-08 00:32:59Z" end-time="2026-12-08 00:32:59Z" duration="0.000455" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2672" name="HandControlChangesDoNotModifyArmTargetsOrOppositeHand" fullname="Neuralife.VirtualHand.Tests.UpperLimbCoreTests.HandControlChangesDoNotModifyArmTargetsOrOppositeHand" methodname="HandControlChangesDoNotModifyArmTargetsOrOppositeHand" classname="Neuralife.VirtualHand.Tests.UpperLimbCoreTests" runstate="Runnable" seed="1062066147" result="Passed" start-time="2026-12-08 00:32:59Z" end-time="2026-12-08 00:32:59Z" duration="0.000534" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2650" name="InverseKinematicsConvergesToReachableSevenChannelPose" fullname="Neuralife.VirtualHand.Tests.UpperLimbCoreTests.InverseKinematicsConvergesToReachableSevenChannelPose" methodname="InverseKinematicsConvergesToReachableSevenChannelPose" classname="Neuralife.VirtualHand.Tests.UpperLimbCoreTests" runstate="Runnable" seed="1666714470" result="Passed" start-time="2026-12-08 00:32:59Z" end-time="2026-12-08 00:32:59Z" duration="0.000496" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2651" name="InverseKinematicsPreservesExistingElbowPoleBranch" fullname="Neuralife.VirtualHand.Tests.UpperLimbCoreTests.InverseKinematicsPreservesExistingElbowPoleBranch" methodname="InverseKinematicsPreservesExistingElbowPoleBranch" classname="Neuralife.VirtualHand.Tests.UpperLimbCoreTests" runstate="Runnable" seed="924102577" result="Passed" start-time="2026-12-08 00:32:59Z" end-time="2026-12-08 00:32:59Z" duration="0.001359" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2656" name="InverseKinematicsUsesExistingReachSolverForUnreachableTargets" fullname="Neuralife.VirtualHand.Tests.UpperLimbCoreTests.InverseKinematicsUsesExistingReachSolverForUnreachableTargets" methodname="InverseKinematicsUsesExistingReachSolverForUnreachableTargets" classname="Neuralife.VirtualHand.Tests.UpperLimbCoreTests" runstate="Runnable" seed="67145681" result="Passed" start-time="2026-12-08 00:32:59Z" end-time="2026-12-08 00:32:59Z" duration="0.000940" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2662" name="LatestRecordedTraceSkipsTruncatedNewerFile" fullname="Neuralife.VirtualHand.Tests.UpperLimbCoreTests.LatestRecordedTraceSkipsTruncatedNewerFile" methodname="LatestRecordedTraceSkipsTruncatedNewerFile" classname="Neuralife.VirtualHand.Tests.UpperLimbCoreTests" runstate="Runnable" seed="380272774" result="Passed" start-time="2026-12-08 00:32:59Z" end-time="2026-12-08 00:32:59Z" duration="0.016221" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2665" name="LegacyPoseSnapshotConvertsCapturedPoseRelativeElbowAnglesOnBoundRig" fullname="Neuralife.VirtualHand.Tests.UpperLimbCoreTests.LegacyPoseSnapshotConvertsCapturedPoseRelativeElbowAnglesOnBoundRig" methodname="LegacyPoseSnapshotConvertsCapturedPoseRelativeElbowAnglesOnBoundRig" classname="Neuralife.VirtualHand.Tests.UpperLimbCoreTests" runstate="Runnable" seed="433243460" result="Passed" start-time="2026-12-08 00:32:59Z" end-time="2026-12-08 00:32:59Z" duration="0.005196" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2682" name="MetricBodyCoordinatesIgnoreImportedSkeletonScale" fullname="Neuralife.VirtualHand.Tests.UpperLimbCoreTests.MetricBodyCoordinatesIgnoreImportedSkeletonScale" methodname="MetricBodyCoordinatesIgnoreImportedSkeletonScale" classname="Neuralife.VirtualHand.Tests.UpperLimbCoreTests" runstate="Runnable" seed="1246986279" result="Passed" start-time="2026-12-08 00:32:59Z" end-time="2026-12-08 00:32:59Z" duration="0.000770" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2671" name="MotionPlannerRespectsAccelerationSpeedAndTargetWithoutOvershoot" fullname="Neuralife.VirtualHand.Tests.UpperLimbCoreTests.MotionPlannerRespectsAccelerationSpeedAndTargetWithoutOvershoot" methodname="MotionPlannerRespectsAccelerationSpeedAndTargetWithoutOvershoot" classname="Neuralife.VirtualHand.Tests.UpperLimbCoreTests" runstate="Runnable" seed="407577676" result="Passed" start-time="2026-12-08 00:32:59Z" end-time="2026-12-08 00:32:59Z" duration="0.001580" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2673" name="PauseResumeAndCancelEmitControlEvents" fullname="Neuralife.VirtualHand.Tests.UpperLimbCoreTests.PauseResumeAndCancelEmitControlEvents" methodname="PauseResumeAndCancelEmitControlEvents" classname="Neuralife.VirtualHand.Tests.UpperLimbCoreTests" runstate="Runnable" seed="1715761611" result="Passed" start-time="2026-12-08 00:32:59Z" end-time="2026-12-08 00:32:59Z" duration="0.000785" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2669" name="PhysicalGraspPortFailsClosedWhenExistingExecutorIsNotConnected" fullname="Neuralife.VirtualHand.Tests.UpperLimbCoreTests.PhysicalGraspPortFailsClosedWhenExistingExecutorIsNotConnected" methodname="PhysicalGraspPortFailsClosedWhenExistingExecutorIsNotConnected" classname="Neuralife.VirtualHand.Tests.UpperLimbCoreTests" runstate="Runnable" seed="1306510320" result="Passed" start-time="2026-12-08 00:32:59Z" end-time="2026-12-08 00:32:59Z" duration="0.000613" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2670" name="PhysicalGraspPortMapsOnlyTheRequestedAuthoritativeBinding" fullname="Neuralife.VirtualHand.Tests.UpperLimbCoreTests.PhysicalGraspPortMapsOnlyTheRequestedAuthoritativeBinding" methodname="PhysicalGraspPortMapsOnlyTheRequestedAuthoritativeBinding" classname="Neuralife.VirtualHand.Tests.UpperLimbCoreTests" runstate="Runnable" seed="139635576" result="Passed" start-time="2026-12-08 00:32:59Z" end-time="2026-12-08 00:32:59Z" duration="0.001088" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2681" name="PoseSnapshotCopiesBothHandsAndFrameUsesExplicitV4RigReferenceState" fullname="Neuralife.VirtualHand.Tests.UpperLimbCoreTests.PoseSnapshotCopiesBothHandsAndFrameUsesExplicitV4RigReferenceState" methodname="PoseSnapshotCopiesBothHandsAndFrameUsesExplicitV4RigReferenceState" classname="Neuralife.VirtualHand.Tests.UpperLimbCoreTests" runstate="Runnable" seed="1083783272" result="Passed" start-time="2026-12-08 00:32:59Z" end-time="2026-12-08 00:32:59Z" duration="0.001041" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2680" name="RecorderPublishesOnlyCompletedNdjsonAfterCleanStop" fullname="Neuralife.VirtualHand.Tests.UpperLimbCoreTests.RecorderPublishesOnlyCompletedNdjsonAfterCleanStop" methodname="RecorderPublishesOnlyCompletedNdjsonAfterCleanStop" classname="Neuralife.VirtualHand.Tests.UpperLimbCoreTests" runstate="Runnable" seed="2128280029" result="Passed" start-time="2026-12-08 00:32:59Z" end-time="2026-12-08 00:32:59Z" duration="0.009135" asserts="0">
+                <properties />
+                <output><![CDATA[[UpperLimbTraceRecorder] Recording: C:\Users\Ait\AppData\Local\Temp\UpperLimbTraceRecorderTest-ad0b2664e44c4c77b57cc75cf7f1a68c\upper-limb-v5-20261208T003259893Z-73a0fb4ad81b46708bffa374f9b54bc0.ndjson.partial
+]]></output>
+              </test-case>
+              <test-case id="2678" name="RejectedHandInputIsPreservedAndRecoveryIsRecorded" fullname="Neuralife.VirtualHand.Tests.UpperLimbCoreTests.RejectedHandInputIsPreservedAndRecoveryIsRecorded" methodname="RejectedHandInputIsPreservedAndRecoveryIsRecorded" classname="Neuralife.VirtualHand.Tests.UpperLimbCoreTests" runstate="Runnable" seed="1152325624" result="Passed" start-time="2026-12-08 00:32:59Z" end-time="2026-12-08 00:32:59Z" duration="0.000457" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2657" name="ReplayAssetIsReadableAndPreservesPerSideSamples" fullname="Neuralife.VirtualHand.Tests.UpperLimbCoreTests.ReplayAssetIsReadableAndPreservesPerSideSamples" methodname="ReplayAssetIsReadableAndPreservesPerSideSamples" classname="Neuralife.VirtualHand.Tests.UpperLimbCoreTests" runstate="Runnable" seed="129711349" result="Passed" start-time="2026-12-08 00:32:59Z" end-time="2026-12-08 00:32:59Z" duration="0.001920" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2664" name="ReplayPlayerAppliesRecordedV2ControlsAndResumesAfterPauseThroughSceneHost" fullname="Neuralife.VirtualHand.Tests.UpperLimbCoreTests.ReplayPlayerAppliesRecordedV2ControlsAndResumesAfterPauseThroughSceneHost" methodname="ReplayPlayerAppliesRecordedV2ControlsAndResumesAfterPauseThroughSceneHost" classname="Neuralife.VirtualHand.Tests.UpperLimbCoreTests" runstate="Runnable" seed="1836225953" result="Passed" start-time="2026-12-08 00:32:59Z" end-time="2026-12-08 00:32:59Z" duration="0.007944" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2658" name="ReplayPlayerLoadsRecordedV2TraceWithHandChannelsAndSkipsControlEvents" fullname="Neuralife.VirtualHand.Tests.UpperLimbCoreTests.ReplayPlayerLoadsRecordedV2TraceWithHandChannelsAndSkipsControlEvents" methodname="ReplayPlayerLoadsRecordedV2TraceWithHandChannelsAndSkipsControlEvents" classname="Neuralife.VirtualHand.Tests.UpperLimbCoreTests" runstate="Runnable" seed="1614883990" result="Passed" start-time="2026-12-08 00:32:59Z" end-time="2026-12-08 00:32:59Z" duration="0.001081" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2659" name="ReplayPlayerLoadsV3TraceWithClavicleChannels" fullname="Neuralife.VirtualHand.Tests.UpperLimbCoreTests.ReplayPlayerLoadsV3TraceWithClavicleChannels" methodname="ReplayPlayerLoadsV3TraceWithClavicleChannels" classname="Neuralife.VirtualHand.Tests.UpperLimbCoreTests" runstate="Runnable" seed="1585122629" result="Passed" start-time="2026-12-08 00:32:59Z" end-time="2026-12-08 00:32:59Z" duration="0.000552" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2660" name="ReplayPlayerLoadsV4RigReferenceFrameAndRejectsInvalidCalibration" fullname="Neuralife.VirtualHand.Tests.UpperLimbCoreTests.ReplayPlayerLoadsV4RigReferenceFrameAndRejectsInvalidCalibration" methodname="ReplayPlayerLoadsV4RigReferenceFrameAndRejectsInvalidCalibration" classname="Neuralife.VirtualHand.Tests.UpperLimbCoreTests" runstate="Runnable" seed="2092537662" result="Passed" start-time="2026-12-08 00:32:59Z" end-time="2026-12-08 00:32:59Z" duration="0.000781" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2661" name="ReplayPlayerRequiresV2CommandSchemaForClavicleChannels" fullname="Neuralife.VirtualHand.Tests.UpperLimbCoreTests.ReplayPlayerRequiresV2CommandSchemaForClavicleChannels" methodname="ReplayPlayerRequiresV2CommandSchemaForClavicleChannels" classname="Neuralife.VirtualHand.Tests.UpperLimbCoreTests" runstate="Runnable" seed="1907055084" result="Passed" start-time="2026-12-08 00:32:59Z" end-time="2026-12-08 00:32:59Z" duration="0.000299" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2674" name="RomLimitMaskIdentifiesEachOutOfRangeChannel" fullname="Neuralife.VirtualHand.Tests.UpperLimbCoreTests.RomLimitMaskIdentifiesEachOutOfRangeChannel" methodname="RomLimitMaskIdentifiesEachOutOfRangeChannel" classname="Neuralife.VirtualHand.Tests.UpperLimbCoreTests" runstate="Runnable" seed="563065472" result="Passed" start-time="2026-12-08 00:32:59Z" end-time="2026-12-08 00:32:59Z" duration="0.000125" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2666" name="SoftwareAdapterRefusesMeasuredSensorProvenanceClaims" fullname="Neuralife.VirtualHand.Tests.UpperLimbCoreTests.SoftwareAdapterRefusesMeasuredSensorProvenanceClaims" methodname="SoftwareAdapterRefusesMeasuredSensorProvenanceClaims" classname="Neuralife.VirtualHand.Tests.UpperLimbCoreTests" runstate="Runnable" seed="1009052110" result="Passed" start-time="2026-12-08 00:32:59Z" end-time="2026-12-08 00:32:59Z" duration="0.000956" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2679" name="TraceWriterFailureDoesNotEscapeControlEventCallback" fullname="Neuralife.VirtualHand.Tests.UpperLimbCoreTests.TraceWriterFailureDoesNotEscapeControlEventCallback" methodname="TraceWriterFailureDoesNotEscapeControlEventCallback" classname="Neuralife.VirtualHand.Tests.UpperLimbCoreTests" runstate="Runnable" seed="2098503884" result="Passed" start-time="2026-12-08 00:32:59Z" end-time="2026-12-08 00:32:59Z" duration="0.002415" asserts="0">
+                <properties />
+                <output><![CDATA[[UpperLimbTraceRecorder] Recording stopped after control event write failed: Can not write to a closed TextWriter.
+]]></output>
+              </test-case>
+              <test-case id="2642" name="UnsupportedRigRejectsNonzeroClavicleAndLegacyRomUpgradesAdditively" fullname="Neuralife.VirtualHand.Tests.UpperLimbCoreTests.UnsupportedRigRejectsNonzeroClavicleAndLegacyRomUpgradesAdditively" methodname="UnsupportedRigRejectsNonzeroClavicleAndLegacyRomUpgradesAdditively" classname="Neuralife.VirtualHand.Tests.UpperLimbCoreTests" runstate="Runnable" seed="1916038046" result="Passed" start-time="2026-12-08 00:32:59Z" end-time="2026-12-08 00:32:59Z" duration="0.000570" asserts="0">
+                <properties />
+              </test-case>
+              <test-suite type="ParameterizedMethod" id="2645" name="WristQuaternionDecompositionRecoversCalibratedAnatomicalChannels" fullname="Neuralife.VirtualHand.Tests.UpperLimbCoreTests.WristQuaternionDecompositionRecoversCalibratedAnatomicalChannels" classname="Neuralife.VirtualHand.Tests.UpperLimbCoreTests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-12-08 00:32:59Z" end-time="2026-12-08 00:32:59Z" duration="0.006757" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="2643" name="WristQuaternionDecompositionRecoversCalibratedAnatomicalChannels(Left)" fullname="Neuralife.VirtualHand.Tests.UpperLimbCoreTests.WristQuaternionDecompositionRecoversCalibratedAnatomicalChannels(Left)" methodname="WristQuaternionDecompositionRecoversCalibratedAnatomicalChannels" classname="Neuralife.VirtualHand.Tests.UpperLimbCoreTests" runstate="Runnable" seed="1539693833" result="Passed" start-time="2026-12-08 00:32:59Z" end-time="2026-12-08 00:32:59Z" duration="0.001270" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2644" name="WristQuaternionDecompositionRecoversCalibratedAnatomicalChannels(Right)" fullname="Neuralife.VirtualHand.Tests.UpperLimbCoreTests.WristQuaternionDecompositionRecoversCalibratedAnatomicalChannels(Right)" methodname="WristQuaternionDecompositionRecoversCalibratedAnatomicalChannels" classname="Neuralife.VirtualHand.Tests.UpperLimbCoreTests" runstate="Runnable" seed="122167260" result="Passed" start-time="2026-12-08 00:32:59Z" end-time="2026-12-08 00:32:59Z" duration="0.000308" asserts="0">
+                  <properties />
+                </test-case>
+              </test-suite>
+              <test-case id="2646" name="WristQuaternionDecompositionRejectsInvalidCalibrationAndQuaternion" fullname="Neuralife.VirtualHand.Tests.UpperLimbCoreTests.WristQuaternionDecompositionRejectsInvalidCalibrationAndQuaternion" methodname="WristQuaternionDecompositionRejectsInvalidCalibrationAndQuaternion" classname="Neuralife.VirtualHand.Tests.UpperLimbCoreTests" runstate="Runnable" seed="1701778115" result="Passed" start-time="2026-12-08 00:32:59Z" end-time="2026-12-08 00:32:59Z" duration="0.000336" asserts="0">
+                <properties />
+              </test-case>
+              <test-suite type="ParameterizedMethod" id="2649" name="WristQuaternionInverseSolveKeepsCurrentElbowBranch" fullname="Neuralife.VirtualHand.Tests.UpperLimbCoreTests.WristQuaternionInverseSolveKeepsCurrentElbowBranch" classname="Neuralife.VirtualHand.Tests.UpperLimbCoreTests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-12-08 00:32:59Z" end-time="2026-12-08 00:32:59Z" duration="0.001688" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="2647" name="WristQuaternionInverseSolveKeepsCurrentElbowBranch(Left)" fullname="Neuralife.VirtualHand.Tests.UpperLimbCoreTests.WristQuaternionInverseSolveKeepsCurrentElbowBranch(Left)" methodname="WristQuaternionInverseSolveKeepsCurrentElbowBranch" classname="Neuralife.VirtualHand.Tests.UpperLimbCoreTests" runstate="Runnable" seed="1524496940" result="Passed" start-time="2026-12-08 00:32:59Z" end-time="2026-12-08 00:32:59Z" duration="0.000881" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2648" name="WristQuaternionInverseSolveKeepsCurrentElbowBranch(Right)" fullname="Neuralife.VirtualHand.Tests.UpperLimbCoreTests.WristQuaternionInverseSolveKeepsCurrentElbowBranch(Right)" methodname="WristQuaternionInverseSolveKeepsCurrentElbowBranch" classname="Neuralife.VirtualHand.Tests.UpperLimbCoreTests" runstate="Runnable" seed="1388955423" result="Passed" start-time="2026-12-08 00:32:59Z" end-time="2026-12-08 00:32:59Z" duration="0.000171" asserts="0">
+                  <properties />
+                </test-case>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>
