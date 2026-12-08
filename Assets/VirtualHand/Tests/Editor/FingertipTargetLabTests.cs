@@ -450,6 +450,46 @@ namespace Neuralife.VirtualHand.Tests
         }
 
         [Test]
+        public void ActualReadback_RecordsRealEndpointAndRejectsForeignTransforms()
+        {
+            var provider = StraightProvider(out var rig);
+            var foreignRoot = new GameObject("foreign endpoint root");
+            try
+            {
+                var lab = new FingertipTargetLab(provider, "R", provider.SolverFrame);
+                Transform endpoint = rig.transform.Find(
+                    "index_01.R/index_02.R/index_03.R/index_03.R_end");
+                Assert.That(endpoint, Is.Not.Null);
+                lab.SetTarget(1, lab.CurlPlaneTargetWorld(1, 0.002f));
+                FingertipTargetStatus status = lab.LastStatuses[0];
+                Assert.That(status.ActualAvailable, Is.False,
+                    "predicted reach is not reported as an actual bone readback");
+
+                Assert.That(lab.CaptureActualReadback(1, endpoint, 17, 2.5d), Is.True);
+                Assert.That(status.ActualAvailable, Is.True);
+                Assert.That(status.ActualPositionWorldM, Is.EqualTo(endpoint.position));
+                Assert.That(status.ActualResidualM, Is.EqualTo(
+                    Vector3.Distance(status.TargetPositionWorldM, endpoint.position)).Within(1e-6f));
+                Assert.That(status.ActualReached, Is.False);
+                Assert.That(status.ActualToleranceM, Is.EqualTo(provider.ToleranceM));
+                Assert.That(status.ActualFrame, Is.EqualTo(17));
+                Assert.That(status.ActualTimestampS, Is.EqualTo(2.5d));
+                Assert.That(status.ActualSource, Is.EqualTo("ELENA_TRANSFORM_READBACK"));
+                Assert.That(lab.CaptureActualReadback(1,
+                    foreignRoot.transform, 18, 2.6d), Is.False,
+                    "a Transform outside the lab's real rig is rejected");
+                Assert.That(status.ActualAvailable, Is.False,
+                    "rejected readback clears stale actual values");
+                Assert.That(status.ActualFrame, Is.EqualTo(-1));
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(foreignRoot);
+                UnityEngine.Object.DestroyImmediate(rig);
+            }
+        }
+
+        [Test]
         public void SolverFrameConversionsAndReachUseMetersForScaledRig()
         {
             var rig = StraightRig();

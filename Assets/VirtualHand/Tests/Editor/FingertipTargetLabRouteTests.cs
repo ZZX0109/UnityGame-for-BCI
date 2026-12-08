@@ -39,6 +39,8 @@ namespace Neuralife.VirtualHand.Tests
                         .Invoke(Runner, null);
                     typeof(HandInputRouter).GetMethod("Update", InstanceMethod)
                         .Invoke(Router, null);
+                    typeof(FingertipTargetLabRunner).GetMethod("LateUpdate", InstanceMethod)
+                        .Invoke(Runner, null);
                 }
                 finally
                 {
@@ -73,8 +75,11 @@ namespace Neuralife.VirtualHand.Tests
                 profile, harness.Root.transform, "R", null);
             harness.Lab = new FingertipTargetLab(
                 harness.Provider, "R", harness.Provider.SolverFrame);
+            var idleLeftLab = new FingertipTargetLab(
+                harness.Provider, "L", harness.Provider.SolverFrame);
             harness.Bridge = harness.Root.AddComponent<FingertipTargetLabBridge>();
-            harness.Bridge.Bind(null, harness.Lab);
+            harness.Bridge.Bind(idleLeftLab, harness.Lab);
+            harness.Bridge.RightHandRootName = harness.Root.name;
             harness.Runner = harness.Root.AddComponent<FingertipTargetLabRunner>();
             harness.Runner.Bridge = harness.Bridge;
             harness.Runner.Router = harness.Router;
@@ -266,7 +271,9 @@ namespace Neuralife.VirtualHand.Tests
             using (var h = CreateHarness())
             {
                 h.Lab.SetTarget(1, h.Lab.CurlPlaneTargetWorld(1, 0.002f));
-                float[] before = h.Driver.LastControls;
+                Transform actualTip = FindSegment(h.Root.transform, "index_03.R_end");
+                Assert.That(actualTip, Is.Not.Null);
+                float[] before = (float[])h.Driver.LastControls.Clone();
                 h.Tick();
 
                 Assert.That(h.Host.TryGetAuthorizedInputSnapshot(
@@ -280,6 +287,23 @@ namespace Neuralife.VirtualHand.Tests
                 Assert.That(snapshot.TimestampS, Is.GreaterThanOrEqualTo(0d));
                 Assert.That(snapshot.RoutedEpoch, Is.EqualTo(snapshot.Epoch));
                 Assert.That(snapshot.RoutedRevision, Is.EqualTo(snapshot.Revision));
+
+                FingertipTargetStatus actual = h.Lab.LastStatuses[0];
+                Assert.That(actual.ActualAvailable, Is.True);
+                Assert.That(actual.ActualPositionWorldM, Is.EqualTo(actualTip.position));
+                Assert.That(actual.ActualResidualM, Is.EqualTo(Vector3.Distance(
+                    actual.TargetPositionWorldM, actualTip.position)).Within(1e-6f));
+                Assert.That(actual.ActualFrame, Is.EqualTo(Time.frameCount));
+                Assert.That(actual.ActualTimestampS, Is.GreaterThanOrEqualTo(0d));
+                Assert.That(actual.ActualSource, Is.EqualTo("ELENA_TRANSFORM_READBACK"));
+                Assert.That(actual.InputRouted, Is.True,
+                    "actual readback carries the consumed authorized route provenance");
+                Assert.That(actual.InputSource, Is.EqualTo(AuthorizedHandInputSource.Manual));
+                Assert.That(actual.InputSourceId, Is.EqualTo(SourceId));
+                Assert.That(actual.InputEpoch, Is.EqualTo(snapshot.Epoch));
+                Assert.That(actual.InputRevision, Is.EqualTo(snapshot.Revision));
+                Assert.That(actual.RoutedEpoch, Is.EqualTo(snapshot.RoutedEpoch));
+                Assert.That(actual.RoutedRevision, Is.EqualTo(snapshot.RoutedRevision));
 
                 var lane = ManualLane(snapshot);
                 Assert.That(lane.Active && lane.Routed, Is.True,
@@ -300,6 +324,8 @@ namespace Neuralife.VirtualHand.Tests
                 Assert.That(h.Router.providers ?? Array.Empty<IHandPoseProvider>(),
                     Is.Empty,
                     "the IK bridge does not enter through direct provider polling");
+                Assert.That(h.Runner.StatusText.text, Does.Contain("actualPosition_W(m)="));
+                Assert.That(h.Runner.StatusText.text, Does.Contain("route=Manual/" + SourceId));
 
                 long previousRevision = snapshot.Revision;
                 h.Lab.SetTarget(1, h.Lab.CurlPlaneTargetWorld(1, 0.006f));

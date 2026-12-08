@@ -33,6 +33,11 @@ namespace Neuralife.VirtualHand
         public UnityEngine.UI.Text StatusText;
 
         const string CanvasName = "LabStatusCanvas";
+        static readonly string[] ActualTipSegments =
+        {
+            "thumb_03.R_end", "index_03.R_end", "middle_03.R_end",
+            "ring_03.R_end", "pinky_03.R_end",
+        };
         public const string AuthorizedSourceId = "fingertip-target-lab";
         static long s_epochSequence = System.DateTime.UtcNow.Ticks;
         readonly long[] _sideEpochs = new long[2];
@@ -75,11 +80,15 @@ namespace Neuralife.VirtualHand
             EnsureLabs();
             if (StatusCanvas == null || StatusText == null) EnsureCanvas();
             SubmitAuthorizedFrames();
+        }
+
+        void LateUpdate()
+        {
+            // Router and its sole Driver consume authorized input in Update.
+            // Sample the actual Elena endpoints only after that route has run.
+            double timestampS = Time.realtimeSinceStartupAsDouble;
+            RefreshTargetLabels(Time.frameCount, timestampS);
             RefreshStatus();
-            // r12 (review): the SCENE's own per-target labels — target
-            // identity + numeric residual + source/refusal on task-owned
-            // world-space TextMeshes, NOT an acceptance-test overlay.
-            RefreshTargetLabels();
         }
 
         void EnsureBridge()
@@ -341,18 +350,22 @@ namespace Neuralife.VirtualHand
         // unaugmented scene shows identity + residual + refusal per target.
         readonly Dictionary<string, TextMesh> _labels =
             new Dictionary<string, TextMesh>();
+        readonly HashSet<string> _seenLabels = new HashSet<string>();
+        readonly List<string> _deadLabels = new List<string>();
+        readonly Transform[,] _actualTips = new Transform[2, 5];
+        readonly Transform[] _actualTipRoots = new Transform[2];
 
-        void RefreshTargetLabels()
+        void RefreshTargetLabels(int sampleFrame, double timestampS)
         {
             if (Bridge == null) return;
-            var seen = new HashSet<string>();
-            AppendLabels("L", Bridge.Left, seen);
-            AppendLabels("R", Bridge.Right, seen);
+            _seenLabels.Clear();
+            AppendLabels("L", Bridge.Left, sampleFrame, timestampS);
+            AppendLabels("R", Bridge.Right, sampleFrame, timestampS);
             // retire labels for targets that no longer exist
-            var dead = new List<string>();
+            _deadLabels.Clear();
             foreach (var kv in _labels)
-                if (!seen.Contains(kv.Key)) dead.Add(kv.Key);
-            foreach (var key in dead)
+                if (!_seenLabels.Contains(kv.Key)) _deadLabels.Add(kv.Key);
+            foreach (var key in _deadLabels)
             {
                 if (_labels[key] != null)
                     Destroy(_labels[key].gameObject);
@@ -360,13 +373,21 @@ namespace Neuralife.VirtualHand
             }
         }
 
-        void AppendLabels(string side, FingertipTargetLab lab, HashSet<string> seen)
+        void AppendLabels(string side, FingertipTargetLab lab,
+            int sampleFrame, double timestampS)
         {
             if (lab == null) return;
+            AuthorizedHandInputSnapshot inputSnapshot = default;
+            AuthorizedHandInputSnapshot? authorizedInput = null;
+            if (Host != null && Host.TryGetAuthorizedInputSnapshot(
+                    side == "L" ? SeatedHandSide.Left : SeatedHandSide.Right,
+                    out inputSnapshot))
+                authorizedInput = inputSnapshot;
+
             foreach (var status in lab.LastStatuses)
             {
                 string id = side + "_" + DigitName(status.Digit);
-                seen.Add(id);
+                _seenLabels.Add(id);
                 TextMesh mesh;
                 if (!_labels.TryGetValue(id, out mesh) || mesh == null)
                 {
@@ -386,22 +407,33 @@ namespace Neuralife.VirtualHand
                 mesh.gameObject.transform.position = status.TargetPosition
                     + new Vector3(0f, 0.07f, 0f);
                 Transform actualTip = FindActualTipTransform(side, status.Digit);
-                bool actualAvailable = actualTip != null &&
-                    IsFinite(actualTip.position) && IsFinite(status.TargetPosition);
-                string actualPosition = actualAvailable
-                    ? actualTip.position.ToString("F3") + "u" : "UNAVAILABLE";
-                string actualResidual = actualAvailable
-                    ? Vector3.Distance(status.TargetPosition, actualTip.position).ToString("F4") + "u"
-                    : "UNAVAILABLE";
+                lab.CaptureActualReadback(status.Digit, actualTip, sampleFrame,
+                    timestampS, authorizedInput);
+                string actualPosition = status.ActualAvailable
+                    ? status.ActualPositionWorldM.ToString("F3") + "m" : "UNAVAILABLE";
+                string actualResidual = status.ActualAvailable
+                    ? status.ActualResidualM.ToString("F4") + "m" : "UNAVAILABLE";
                 mesh.text = id
-                    + "\nT=" + status.TargetPosition.ToString("F3") + "u"
-                    + "\nP=" + status.AchievedPosition.ToString("F3") + "u"
-                    + " solverErr=" + status.ResidualM.ToString("F4") + "m"
+                    + "\nT_W(m)=" + status.TargetPositionWorldM.ToString("F3")
+                    + "\nP_W(m)=" + status.PredictedPositionWorldM.ToString("F3")
+                    + " predErr=" + status.PredictedResidualM.ToString("F4") + "m"
                     + (status.Reached ? " SOLVER_REACHED" : "")
                     + (string.IsNullOrEmpty(status.Refusal)
                         ? "" : " [" + status.Refusal + "]")
-                    + "\nA=" + actualPosition + " actualErr=" + actualResidual;
-                mesh.color = status.Reached ? Color.green : Color.white;
+                    + "\nA_W(m)=" + actualPosition + " actualErr=" + actualResidual
+                    + (status.ActualAvailable
+                        ? " frame=" + status.ActualFrame
+                            + " t=" + status.ActualTimestampS.ToString("F3") + "s"
+                            + " src=" + status.ActualSource
+                        : " frame=UNAVAILABLE src=UNAVAILABLE")
+                    + (status.InputRouted
+                        ? "\nroute=" + status.InputSource + "/" + status.InputSourceId
+                            + " epoch=" + status.InputEpoch
+                            + " rev=" + status.InputRevision
+                            + " routed=" + status.RoutedEpoch + "/" + status.RoutedRevision
+                        : "\nroute=UNAVAILABLE");
+                mesh.color = status.ActualReached ? Color.green
+                    : status.Reached ? Color.yellow : Color.white;
                 // face the (main) camera; batchmode captures use one
                 var cam = Camera.main;
                 if (cam != null)
@@ -415,26 +447,32 @@ namespace Neuralife.VirtualHand
         Transform FindActualTipTransform(string side, int digit)
         {
             if (Bridge == null) return null;
+            if (digit < 0 || digit >= ActualTipSegments.Length) return null;
+            int sideIndex = side == "L" ? 0 : 1;
             string rootName = side == "L"
                 ? Bridge.LeftHandRootName : Bridge.RightHandRootName;
-            Transform handRoot = Bridge.transform.Find(rootName);
+            Transform handRoot = Bridge.transform.name == rootName
+                ? Bridge.transform : Bridge.transform.Find(rootName);
             if (handRoot == null) return null;
-
-            string segment;
-            switch (digit)
+            if (_actualTipRoots[sideIndex] != handRoot)
             {
-                case 0: segment = "thumb_03.R_end"; break;
-                case 1: segment = "index_03.R_end"; break;
-                case 2: segment = "middle_03.R_end"; break;
-                case 3: segment = "ring_03.R_end"; break;
-                case 4: segment = "pinky_03.R_end"; break;
-                default: return null;
-            }
+                _actualTipRoots[sideIndex] = handRoot;
+                for (int i = 0; i < ActualTipSegments.Length; i++)
+                    _actualTips[sideIndex, i] = null;
 
-            foreach (Transform bone in handRoot.GetComponentsInChildren<Transform>(true))
-                if (bone != null && ElenaNativeRigProfile.MatchesBone(bone.name, segment))
-                    return bone;
-            return null;
+                Transform[] transforms = handRoot.GetComponentsInChildren<Transform>(true);
+                for (int i = 0; i < transforms.Length; i++)
+                {
+                    Transform candidate = transforms[i];
+                    if (candidate == null) continue;
+                    for (int tip = 0; tip < ActualTipSegments.Length; tip++)
+                        if (_actualTips[sideIndex, tip] == null &&
+                            ElenaNativeRigProfile.MatchesBone(candidate.name,
+                                ActualTipSegments[tip]))
+                            _actualTips[sideIndex, tip] = candidate;
+                }
+            }
+            return _actualTips[sideIndex, digit];
         }
 
         static bool IsFinite(Vector3 value) =>
@@ -456,10 +494,28 @@ namespace Neuralife.VirtualHand
             foreach (var status in statuses)
             {
                 sb.Append(side).Append(' ').Append(DigitName(status.Digit))
-                    .Append(": ").Append(status.Reached ? "reached" : "unreached")
-                    .Append(" residual=").Append(status.ResidualM.ToString("F4")).Append("m");
+                    .Append(": solver=").Append(status.Reached ? "reached" : "unreached")
+                    .Append(" predictedResidual=").Append(status.PredictedResidualM.ToString("F4")).Append("m");
                 if (!string.IsNullOrEmpty(status.Refusal))
                     sb.Append(" refusal=").Append(status.Refusal);
+                if (status.ActualAvailable)
+                {
+                    sb.Append(" actualPosition_W(m)=").Append(status.ActualPositionWorldM.ToString("F3"))
+                        .Append(" actualResidual=").Append(status.ActualResidualM.ToString("F4"))
+                        .Append("m actual=").Append(status.ActualReached ? "reached" : "unreached")
+                        .Append(" sample=f").Append(status.ActualFrame)
+                        .Append('@').Append(status.ActualTimestampS.ToString("F3")).Append('s')
+                        .Append(" source=").Append(status.ActualSource);
+                    if (status.InputRouted)
+                        sb.Append(" route=").Append(status.InputSource).Append('/')
+                            .Append(status.InputSourceId).Append(" epoch=")
+                            .Append(status.InputEpoch).Append(" rev=")
+                            .Append(status.InputRevision);
+                }
+                else
+                {
+                    sb.Append(" actual=unavailable");
+                }
                 sb.Append('\n');
             }
         }

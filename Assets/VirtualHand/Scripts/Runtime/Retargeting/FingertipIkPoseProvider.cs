@@ -1099,6 +1099,9 @@ namespace Neuralife.VirtualHand.H05
         /// </summary>
         public Transform SolverFrame => _rigRoot;
 
+        /// <summary>Distance tolerance used to classify predicted or actual fingertip reach, metres.</summary>
+        public float ToleranceM => _toleranceM;
+
         /// <summary>Converts a world position in metres to the solver frame:
         /// metres relative to the rig-root origin and aligned to its rotation.</summary>
         public Vector3 WorldToSolverFramePoint(Vector3 worldPositionM)

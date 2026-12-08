@@ -43,6 +43,16 @@ namespace Neuralife.VirtualHand.Tests
                         side + " bare forearm uses the Elena skin material");
                 }
 
+                foreach (Transform part in root.GetComponentsInChildren<Transform>(true))
+                    if (part.name == "Woven wrist cuff")
+                        Assert.That(part.gameObject.activeInHierarchy, Is.False,
+                            "legacy wrist cuffs stay hidden in the bare-wrist lab");
+                foreach (Renderer renderer in root.GetComponentsInChildren<Renderer>(true))
+                    if (renderer != null && renderer.gameObject.name.IndexOf(
+                            "sleeve", System.StringComparison.OrdinalIgnoreCase) >= 0)
+                        Assert.That(renderer.enabled && renderer.gameObject.activeInHierarchy,
+                            Is.False, "no sleeve renderer is active in the lab");
+
                 // The production Router and Host form one authorized route.
                 var router = root.GetComponent<HandInputRouter>();
                 Assert.That(router, Is.Not.Null,

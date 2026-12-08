@@ -25,6 +25,52 @@ namespace Neuralife.VirtualHand
         public float ResidualM;
         public bool Reached;
         public string Refusal;
+
+        // Actual values are sampled after the authorized Router/Driver update.
+        // Unity world coordinates in this lab use metres, matching the target API.
+        public Vector3 ActualPosition;
+        public float ActualResidualM;
+        public float ActualToleranceM;
+        public bool ActualAvailable;
+        public bool ActualReached;
+        public int ActualFrame = -1;
+        public double ActualTimestampS = -1d;
+        public string ActualSource = string.Empty;
+        public bool InputRouted;
+        public AuthorizedHandInputSource InputSource;
+        public string InputSourceId = string.Empty;
+        public long InputEpoch;
+        public long InputRevision;
+        public long RoutedEpoch;
+        public long RoutedRevision;
+
+        /// <summary>Target position in Unity world axes, metres.</summary>
+        public Vector3 TargetPositionWorldM => TargetPosition;
+        /// <summary>FK solver prediction in Unity world axes, metres.</summary>
+        public Vector3 PredictedPositionWorldM => AchievedPosition;
+        /// <summary>Distance from the target to the solver prediction, metres.</summary>
+        public float PredictedResidualM => ResidualM;
+        /// <summary>Actual Elena endpoint Transform position in Unity world axes, metres.</summary>
+        public Vector3 ActualPositionWorldM => ActualPosition;
+
+        public void ClearActualReadback()
+        {
+            ActualPosition = Vector3.zero;
+            ActualResidualM = 0f;
+            ActualToleranceM = 0f;
+            ActualAvailable = false;
+            ActualReached = false;
+            ActualFrame = -1;
+            ActualTimestampS = -1d;
+            ActualSource = string.Empty;
+            InputRouted = false;
+            InputSource = default;
+            InputSourceId = string.Empty;
+            InputEpoch = 0;
+            InputRevision = 0;
+            RoutedEpoch = 0;
+            RoutedRevision = 0;
+        }
     }
 
     /// <summary>
@@ -71,6 +117,67 @@ namespace Neuralife.VirtualHand
         public IReadOnlyList<FingertipTargetStatus> LastStatuses => _lastStatuses;
         readonly List<FingertipTargetStatus> _lastStatuses =
             new List<FingertipTargetStatus>(5);
+
+        /// <summary>
+        /// Captures a real endpoint after the sole production Driver has run.
+        /// The readback is accepted only for a fingertip below this lab's rig
+        /// frame and is separate from the solver's predicted result.
+        /// </summary>
+        public bool CaptureActualReadback(int digit, Transform actualTip,
+            int frame, double timestampS,
+            AuthorizedHandInputSnapshot? authorizedInput = null)
+        {
+            FingertipTargetStatus status = FindStatus(digit);
+            if (status == null)
+                return false;
+
+            status.ClearActualReadback();
+            if (actualTip == null || !actualTip.IsChildOf(_frame) || frame < 0 ||
+                !IsFinite(timestampS) || timestampS < 0d ||
+                !IsFinite(actualTip.position))
+                return false;
+
+            Vector3 actualPosition = actualTip.position;
+            float residualM = Vector3.Distance(status.TargetPosition, actualPosition);
+            if (!IsFinite(residualM))
+                return false;
+
+            status.ActualPosition = actualPosition;
+            status.ActualResidualM = residualM;
+            status.ActualToleranceM = _provider.ToleranceM;
+            status.ActualAvailable = true;
+            status.ActualReached = residualM <= status.ActualToleranceM;
+            status.ActualFrame = frame;
+            status.ActualTimestampS = timestampS;
+            status.ActualSource = "ELENA_TRANSFORM_READBACK";
+
+            if (authorizedInput.HasValue)
+            {
+                AuthorizedHandInputSnapshot input = authorizedInput.Value;
+                bool routed = input.Active && input.Epoch > 0 && input.Revision > 0 &&
+                    input.RoutedEpoch == input.Epoch &&
+                    input.RoutedRevision == input.Revision;
+                if (routed)
+                {
+                    status.InputRouted = true;
+                    status.InputSource = input.Source;
+                    status.InputSourceId = input.SourceId;
+                    status.InputEpoch = input.Epoch;
+                    status.InputRevision = input.Revision;
+                    status.RoutedEpoch = input.RoutedEpoch;
+                    status.RoutedRevision = input.RoutedRevision;
+                }
+            }
+            return true;
+        }
+
+        FingertipTargetStatus FindStatus(int digit)
+        {
+            for (int i = 0; i < _lastStatuses.Count; i++)
+                if (_lastStatuses[i].Digit == digit)
+                    return _lastStatuses[i];
+            return null;
+        }
 
         /// <summary>Sets (or moves) one fingertip target and re-solves.
         /// Non-finite positions are refused.</summary>
@@ -198,6 +305,7 @@ namespace Neuralife.VirtualHand
                 status.ResidualM = tip.ResidualM;
                 status.Reached = tip.Reached;
                 status.Refusal = tip.Refusal;
+                status.ClearActualReadback();
             }
             if (_lastStatuses.Count > result.Tips.Length)
                 _lastStatuses.RemoveRange(
@@ -209,6 +317,9 @@ namespace Neuralife.VirtualHand
             !float.IsNaN(v.x) && !float.IsNaN(v.y) && !float.IsNaN(v.z)
             && !float.IsInfinity(v.x) && !float.IsInfinity(v.y)
             && !float.IsInfinity(v.z);
+
+        static bool IsFinite(double value) =>
+            !double.IsNaN(value) && !double.IsInfinity(value);
     }
 
 }
