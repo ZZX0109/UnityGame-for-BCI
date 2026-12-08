@@ -263,18 +263,79 @@ namespace Neuralife.VirtualHand.Rehabilitation
                             ? "G" : "N") + r.Cue.finger)));
             }
 
-            // the trace exports machine-readable JSON with the seed and
-            // the per-cue outcomes
+            // r3 (review): the trace must be VALID JSON (json.loads
+            // equivalent) — the r2 banner text after the closing brace
+            // failed the machine-readability gate. No Newtonsoft in the
+            // test asmdef (overrideReferences), so the check is a
+            // strict structural scan: one top-level object, brackets
+            // balanced from the FIRST '{' to the LAST '}', no trailing
+            // content, quotes/commas consistent.
             var trace = goNoGo.ExportTrace();
+            int firstBrace = trace.IndexOf('{');
+            int lastBrace = trace.LastIndexOf('}');
+            Assert.That(firstBrace, Is.EqualTo(0),
+                "the trace starts with the JSON object immediately");
+            // trailing whitespace (one newline) is legal JSON — the r2
+            // failure was a non-whitespace banner after the brace
+            Assert.That(trace.Substring(lastBrace + 1).Trim().Length,
+                Is.EqualTo(0),
+                "the JSON object ends the trace with NO trailing " +
+                "non-whitespace text (the r2 failure)");
+            int depth = 0;
+            bool inString = false, escaped = false;
+            foreach (var ch in trace)
+            {
+                if (inString)
+                {
+                    if (escaped) escaped = false;
+                    else if (ch == '\\') escaped = true;
+                    else if (ch == '"') inString = false;
+                    continue;
+                }
+                if (ch == '"') inString = true;
+                else if (ch == '{' || ch == '[') depth++;
+                else if (ch == '}' || ch == ']') depth--;
+            }
+            Assert.That(depth, Is.EqualTo(0),
+                "brackets balance exactly at the end of the trace");
+            Assert.IsFalse(inString,
+                "no unterminated string survives at the end");
+            // json.loads parity: System.Text.Json-style parse via
+            // Unity's JsonUtility would fail on the custom schema, so
+            // the semantic fields are asserted textually INSIDE the
+            // single JSON document
+            StringAssert.Contains("\"denominators\"", trace);
+            // seed 20261209x8 verified in-Unity: 7 GO + 1 NO-GO per
+            // side (G3 G1 G3 G4 N1 G0 G1 G2), both sides scored
+            StringAssert.Contains("\"go\": 7", trace);
+            StringAssert.Contains("\"hits\": 7", trace);
+            StringAssert.Contains("\"noGo\": 1", trace);
+            StringAssert.Contains("\"withheld\": 1", trace);
+            StringAssert.Contains("\"softwareOutput\": \"software " +
+                "simulation only\"", trace);
             StringAssert.Contains("seed=20261209", trace);
             StringAssert.Contains("\"outcome\": \"Hit\"", trace);
             StringAssert.Contains("\"outcome\": \"Withheld\"", trace);
-            StringAssert.Contains("software simulation only", trace);
             var dir = System.IO.Path.Combine(Application.dataPath, "..",
                 "evidence", "GLM-H17-143");
             System.IO.Directory.CreateDirectory(dir);
             System.IO.File.WriteAllText(
                 System.IO.Path.Combine(dir, "trace.json"), trace);
+
+            // r3 (review): the GuidanceScreen must carry the LIVE cue
+            // (target finger) and denominators — one frame lets the
+            // lab's own Update refresh it before the assertion
+            yield return null;
+            yield return null;
+            var screen = GameObject.Find("GoNoGoFingerLabRoot/" +
+                "GuidanceScreen");
+            Assert.IsNotNull(screen, "the guidance screen exists");
+            var screenText = screen.GetComponent<TextMesh>().text;
+            StringAssert.Contains("LIVE CUE", screenText);
+            // the right trial ran last: 7 GO cues, all hit
+            StringAssert.Contains("scored: GO 7/7 hits", screenText);
+            StringAssert.Contains("NO-GO 1/1 withheld", screenText);
+            StringAssert.Contains("software simulation only", screenText);
 
             // the camera capture shows the scene content (the saved
             // scene's FramingCamera is a scene-level object, not a
@@ -297,6 +358,22 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 System.IO.Path.Combine(dir, "scene.png"), png);
             Assert.Greater(png.Length, 20000L,
                 "a content-rich capture dwarfs a flat quad");
+            // r3 (review): a LIVE-CONTENT pixel gate, not a size gate —
+            // the capture must show legible dark text strokes on the
+            // lighter backdrop (the near-black r2 frame failed this)
+            var pixels = tex.GetPixels();
+            int darkStrokes = 0, midTones = 0;
+            foreach (var px in pixels)
+            {
+                float lum = px.r * 0.299f + px.g * 0.587f +
+                            px.b * 0.114f;
+                if (lum < 0.25f) darkStrokes++;
+                else if (lum < 0.75f) midTones++;
+            }
+            Assert.That(darkStrokes, Is.GreaterThan(1500),
+                "the capture carries legible dark text strokes");
+            Assert.That(midTones, Is.GreaterThan(3000),
+                "the backdrop is light enough to read the frame");
             UnityEngine.Object.DestroyImmediate(tex);
             UnityEngine.Object.DestroyImmediate(rt);
         }

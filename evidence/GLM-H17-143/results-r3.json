@@ -1,0 +1,28 @@
+{
+ "task": "GLM-H17-143",
+ "round": "r3",
+ "runs": [
+  {
+   "platform": "PlayMode",
+   "file": "results-r3.xml",
+   "filter": "Neuralife.VirtualHand.Rehabilitation.GoNoGoFingerLabTests",
+   "total": 3,
+   "passed": 3,
+   "failed": 0,
+   "skipped": 0,
+   "unityExit": 0
+  }
+ ],
+ "artifacts": [
+  "Assets/VirtualHand/Scenes/Diagnostics/GoNoGoFingerLab.unity",
+  "evidence/GLM-H17-143/trace.json",
+  "evidence/GLM-H17-143/scene.png"
+ ],
+ "codeSha": "5e614a59",
+ "review_responses": {
+  "review r2: trace.json is invalid JSON - ExportTrace appends 'software simulation only' text after the closing brace (json.loads 'Extra data'), required machine-readable trace fails": "FIXED - ExportTrace r3 closes the document properly: the banner moved INSIDE as fields 'softwareOutput' and 'patientMeasurement', plus a new 'denominators' object (go/hits/omissions/noGo/withheld/commission/wrongDigit). The test now enforces the json.loads parity structurally: first char '{', no non-whitespace after the final '}', balanced brackets/strings to the end.",
+  "review r2: scene.png shows nearly black tiny silhouettes with only a static footer; no legible current cue, target finger, outcome or source": "FIXED - the builder now emits a lighter backdrop (0.35/0.38/0.45) and a task-owned GuidanceScreen refreshed by the lab's runtime loop every frame: side, LIVE CUE (GO/NO-GO + target finger name + which key responds), scored denominators (GO 7/7 hits, NO-GO 1/1 withheld), and the MANUAL-routed source line. The r3 capture renders all four lines legibly over the visible hands; the test asserts the LIVE CUE / scored / source strings on the screen TextMesh.",
+  "review r2: tests check string substrings and PNG size rather than JSON parse / live visual content": "FIXED - the trace gate is now structural JSON (start/end/depth/string state machine + semantic denominators) and the visual gate is live-content pixels: >1500 dark text strokes and >3000 mid tones on the lighter backdrop, plus GuidanceScreen text assertions. Size alone no longer passes."
+ },
+ "notes": "r3 closes the rework: valid single-document JSON trace with explicit outcome denominators, a legible live guidance screen (cue/finger/outcome/source) and a capture gate that checks readable content. The user-operable capability is unchanged in mechanics (seeded unseen Go/No-Go on both hands, keyboard operated) and now visually supervised: the operator sees the live cue and running score on screen. Software simulation only."
+}

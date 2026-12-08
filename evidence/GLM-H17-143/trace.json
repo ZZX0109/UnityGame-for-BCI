@@ -1,15 +1,17 @@
 {
   "side": "Right",
   "seed": "seed=20261209 cues=8",
+  "denominators": {"go": 7, "hits": 7, "omissions": 0, "noGo": 1, "withheld": 1, "commission": 0, "wrongDigit": 0},
   "cues": [
-    {"index": 0, "isGo": true, "finger": 3, "outcome": "Hit", "latencyS": 0.501, "source": "actual-bone-onset (authorized MANUAL routed MANUAL routed) monotonic 346.373"},
-    {"index": 1, "isGo": true, "finger": 1, "outcome": "Hit", "latencyS": 0.401, "source": "actual-bone-onset (authorized MANUAL routed MANUAL routed) monotonic 346.974"},
-    {"index": 2, "isGo": true, "finger": 3, "outcome": "Hit", "latencyS": 0.401, "source": "actual-bone-onset (authorized MANUAL routed MANUAL routed) monotonic 347.474"},
-    {"index": 3, "isGo": true, "finger": 4, "outcome": "Hit", "latencyS": 0.401, "source": "actual-bone-onset (authorized MANUAL routed MANUAL routed) monotonic 347.975"},
-    {"index": 4, "isGo": false, "finger": 1, "outcome": "Withheld", "latencyS": null, "source": "actual-bone-onset (authorized MANUAL routed MANUAL routed) monotonic 348.475"},
-    {"index": 5, "isGo": true, "finger": 0, "outcome": "Hit", "latencyS": 0.601, "source": "actual-bone-onset (authorized MANUAL routed MANUAL routed) monotonic 351.583"},
-    {"index": 6, "isGo": true, "finger": 1, "outcome": "Hit", "latencyS": 0.400, "source": "actual-bone-onset (authorized MANUAL routed MANUAL routed) monotonic 352.283"},
-    {"index": 7, "isGo": true, "finger": 2, "outcome": "Hit", "latencyS": 0.401, "source": "actual-bone-onset (authorized MANUAL routed MANUAL routed) monotonic 352.784"}
+    {"index": 0, "isGo": true, "finger": 3, "outcome": "Hit", "latencyS": 0.451, "source": "actual-bone-onset (authorized MANUAL routed MANUAL routed) monotonic 16.793"},
+    {"index": 1, "isGo": true, "finger": 1, "outcome": "Hit", "latencyS": 0.401, "source": "actual-bone-onset (authorized MANUAL routed MANUAL routed) monotonic 17.294"},
+    {"index": 2, "isGo": true, "finger": 3, "outcome": "Hit", "latencyS": 0.353, "source": "actual-bone-onset (authorized MANUAL routed MANUAL routed) monotonic 17.794"},
+    {"index": 3, "isGo": true, "finger": 4, "outcome": "Hit", "latencyS": 0.354, "source": "actual-bone-onset (authorized MANUAL routed MANUAL routed) monotonic 18.195"},
+    {"index": 4, "isGo": false, "finger": 1, "outcome": "Withheld", "latencyS": null, "source": "actual-bone-onset (authorized MANUAL routed MANUAL routed) monotonic 18.595"},
+    {"index": 5, "isGo": true, "finger": 0, "outcome": "Hit", "latencyS": 0.451, "source": "actual-bone-onset (authorized MANUAL routed MANUAL routed) monotonic 21.702"},
+    {"index": 6, "isGo": true, "finger": 1, "outcome": "Hit", "latencyS": 0.401, "source": "actual-bone-onset (authorized MANUAL routed MANUAL routed) monotonic 22.202"},
+    {"index": 7, "isGo": true, "finger": 2, "outcome": "Hit", "latencyS": 0.351, "source": "actual-bone-onset (authorized MANUAL routed MANUAL routed) monotonic 22.703"}
   ]
+  , "softwareOutput": "software simulation only"
+  , "patientMeasurement": "none - no human ROM measured or claimed"
 }
-software simulation only - no patient measurement

@@ -408,6 +408,7 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 if (Input.GetKeyDown(k)) HandleKey(k);
 
             if (!runtimeSampling) return;
+            RefreshGuidanceScreen();
             var now = Time.realtimeSinceStartupAsDouble;
             // the live cue window auto-closes: a cue that times out
             // scores as a MISS at its deadline and the NEXT cue
@@ -432,6 +433,71 @@ namespace Neuralife.VirtualHand.Rehabilitation
             _lastRuntimeObserve = now;
             if (ObserveActualFingerOnsets())
                 _lastSource = "MANUAL routed";
+        }
+
+        TextMesh _guidanceDisplay;
+
+        /// <summary>r3 (review r2): one legible operator line — the
+        /// LIVE cue, the target finger name, running denominators and
+        /// the response source — rendered on the scene's own
+        /// GuidanceScreen every frame. Derived state only; display
+        /// absence never affects scoring.</summary>
+        public string GuidanceLine()
+        {
+            string[] names = { "thumb", "index", "middle", "ring",
+                "little" };
+            var inv = CultureInfo.InvariantCulture;
+            int hits = 0, omissions = 0, withheld = 0, commissions = 0,
+                wrong = 0;
+            foreach (var r in _results)
+            {
+                switch (r.Outcome)
+                {
+                    case CueOutcome.Hit: hits++; break;
+                    case CueOutcome.Omission: omissions++; break;
+                    case CueOutcome.Withheld: withheld++; break;
+                    case CueOutcome.Commission: commissions++; break;
+                    case CueOutcome.WrongDigit: wrong++; break;
+                }
+            }
+            var s = "GO / NO-GO  side=" + _side;
+            if (_liveCue != null)
+            {
+                s += "\nLIVE CUE: " + (_liveCue.isGo ? "GO" : "NO-GO") +
+                     " - " + names[_liveCue.finger] +
+                     " (respond with " + (_liveCue.finger + 1) + ")";
+            }
+            else
+            {
+                s += "\nLIVE CUE: none - press N to present";
+            }
+            s += "\nscored: GO " + hits + "/" + (hits + omissions) +
+                 " hits, NO-GO " + withheld + "/" +
+                 (withheld + commissions) + " withheld, wrong " + wrong;
+            s += "\nsource: " + (_lastSource.Length > 0
+                     ? _lastSource : "manual lane") +
+                 " - software simulation only";
+            return s;
+        }
+
+        void RefreshGuidanceScreen()
+        {
+            if (_guidanceDisplay == null)
+            {
+                var root = transform;
+                var t = root.Find("GuidanceScreen");
+                if (t == null)
+                {
+                    // the scene-root label lives under the lab root's
+                    // parent when the lab is a root component itself
+                    foreach (Transform c in transform)
+                        if (c.name == "GuidanceScreen") t = c;
+                }
+                if (t == null) return;
+                _guidanceDisplay = t.GetComponent<TextMesh>();
+            }
+            if (_guidanceDisplay != null)
+                _guidanceDisplay.text = GuidanceLine();
         }
 
         /// <summary>r2 (review v8): arms an UNSEEN seeded Go/No-Go
@@ -462,20 +528,47 @@ namespace Neuralife.VirtualHand.Rehabilitation
             return ConfigureCueSequence(side, cues.ToArray());
         }
 
-        /// <summary>r2: the machine-readable trial trace - every
-        /// scored cue with its side, seed, outcome, latency and
-        /// provenance; ends with the software-only banner.</summary>
+        /// <summary>r3: the machine-readable trial trace - every
+        /// scored cue with its side, seed, outcome, latency, the
+        /// outcome denominators and the software-only banner as a
+        /// JSON FIELD. The whole string parses as one JSON document
+        /// (the r2 banner text after the closing brace was rejected
+        /// by json.loads — fixed here).</summary>
         public string ExportTrace()
         {
             var nl = "\n";
             var q = "\"";
             var sb = new System.Text.StringBuilder();
+            // denominators over the scored trial (spec: explicit
+            // hit/commission/omission denominators)
+            int hits = 0, commissions = 0, omissions = 0,
+                withhelds = 0, wrongDigits = 0;
+            var res = EvaluateTrial();
+            for (int i = 0; i < res.Count; i++)
+            {
+                switch (res[i].Outcome)
+                {
+                    case CueOutcome.Hit: hits++; break;
+                    case CueOutcome.Commission: commissions++; break;
+                    case CueOutcome.Omission: omissions++; break;
+                    case CueOutcome.Withheld: withhelds++; break;
+                    case CueOutcome.WrongDigit: wrongDigits++; break;
+                }
+            }
             sb.Append("{" + nl + "  " + q + "side" + q + ": " + q);
             sb.Append(_side);
             sb.Append(q + "," + nl + "  " + q + "seed" + q + ": " + q);
             sb.Append(SeedUsed);
-            sb.Append(q + "," + nl + "  " + q + "cues" + q + ": [" + nl);
-            var res = EvaluateTrial();
+            sb.Append(q + "," + nl + "  " + q + "denominators" + q +
+                      ": {" + q + "go" + q + ": ").Append(hits + omissions);
+            sb.Append(", " + q + "hits" + q + ": ").Append(hits);
+            sb.Append(", " + q + "omissions" + q + ": ").Append(omissions);
+            sb.Append(", " + q + "noGo" + q + ": ")
+              .Append(commissions + withhelds);
+            sb.Append(", " + q + "withheld" + q + ": ").Append(withhelds);
+            sb.Append(", " + q + "commission" + q + ": ").Append(commissions);
+            sb.Append(", " + q + "wrongDigit" + q + ": ").Append(wrongDigits);
+            sb.Append("}," + nl + "  " + q + "cues" + q + ": [" + nl);
             for (int i = 0; i < res.Count; i++)
             {
                 var r = res[i];
@@ -497,9 +590,15 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 if (i < res.Count - 1) sb.Append(",");
                 sb.Append(nl);
             }
-            sb.Append("  ]" + nl + "}" + nl);
-            sb.Append("software simulation only - no patient measurement");
-            sb.Append(nl);
+            // r3: the provenance banner is a JSON FIELD now — the
+            // document stays machine-readable end to end
+            sb.Append("  ]" + nl);
+            sb.Append("  , " + q + "softwareOutput" + q + ": " + q +
+                      "software simulation only" + q);
+            sb.Append(nl + "  , " + q + "patientMeasurement" + q +
+                      ": " + q +
+                      "none - no human ROM measured or claimed" + q);
+            sb.Append(nl + "}" + nl);
             return sb.ToString();
         }
 

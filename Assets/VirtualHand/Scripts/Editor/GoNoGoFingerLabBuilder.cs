@@ -82,7 +82,28 @@ namespace Neuralife.VirtualHand.Rehabilitation
             cam.transform.position = new Vector3(0f, 0f, 1.2f);
             cam.transform.rotation = Quaternion.Euler(0f, 180f, 0f);
             cam.clearFlags = CameraClearFlags.SolidColor;
-            cam.backgroundColor = new Color(0.05f, 0.06f, 0.08f);
+            // r3 (review): a lighter backdrop so the hand silhouettes
+            // stay legible in captures (the near-black r2 frame read
+            // as empty)
+            cam.backgroundColor = new Color(0.35f, 0.38f, 0.45f);
+
+            // r3 (review): the live operator screen - LIVE cue, target
+            // finger, denominators and response source, refreshed by
+            // the lab every frame
+            var guidance = new GameObject("GuidanceScreen");
+            guidance.transform.SetParent(root.transform, false);
+            guidance.transform.position = new Vector3(0f, 0.55f, 0f);
+            guidance.transform.rotation = Quaternion.Euler(0f, 180f, 0f);
+            var guidanceMesh = guidance.AddComponent<TextMesh>();
+            guidanceMesh.fontSize = 48;
+            guidanceMesh.characterSize = 0.012f;
+            guidanceMesh.anchor = TextAnchor.UpperCenter;
+            guidanceMesh.color = new Color(0.1f, 0.12f, 0.2f);
+            guidanceMesh.font = Resources.GetBuiltinResource<Font>(
+                "LegacyRuntime.ttf");
+            guidanceMesh.GetComponent<MeshRenderer>().sharedMaterial =
+                guidanceMesh.font.material;
+            guidanceMesh.text = "GO / NO-GO";
 
             var labelGo = new GameObject("ProvenanceLabel");
             labelGo.transform.SetParent(root.transform, false);
