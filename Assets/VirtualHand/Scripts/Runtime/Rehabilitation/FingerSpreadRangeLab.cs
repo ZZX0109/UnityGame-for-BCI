@@ -18,6 +18,7 @@
 //    riding the accepted authorized route, so the saved scene scores
 //    from operator input alone.
 // Software simulation only - no patient measurement.
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using UnityEngine;
@@ -189,7 +190,7 @@ namespace Neuralife.VirtualHand.Rehabilitation
                     break;
                 }
             var attempt = previous != null ? previous.Attempt
-                : NextAttempt(side);
+                : NextAttempt();
             _bands.RemoveAll(b => b.Side == side &&
                                   b.PairName == pairName);
             _bands.Add(new TargetBand
@@ -205,12 +206,14 @@ namespace Neuralife.VirtualHand.Rehabilitation
             return true;
         }
 
-        int NextAttempt(HandSide side)
+        int NextAttempt()
         {
-            // 1-based operator attempt order per side
+            // r2 (review R1): GLOBAL 1-based attempt order - the
+            // operator's keying sequence across BOTH sides, not a
+            // per-side counter (two keyed bands read attempt 1,2)
             int max = 0;
             foreach (var b in _bands)
-                if (b.Side == side && b.Attempt > max)
+                if (b.Attempt > max)
                     max = b.Attempt;
             return max + 1;
         }
@@ -748,6 +751,12 @@ namespace Neuralife.VirtualHand.Rehabilitation
         /// </summary>
         void Update()
         {
+            // r2 (review R1): real operator keyboard input reaches
+            // HandleKey through the component Update - no test call
+            // required. The source predicate is a parameter so the
+            // same pump is testable in batchmode (where the real
+            // Input always reports false).
+            PumpKeyboard(k => Input.GetKeyDown(k));
             if (!_runtimeRunning) return;
             var now = Time.realtimeSinceStartupAsDouble;
             if (now - _lastRuntimeObserve < observeCadence) return;
@@ -755,6 +764,36 @@ namespace Neuralife.VirtualHand.Rehabilitation
             SubmitHeldPosture();
             ObserveRangeSample();
         }
+
+        /// <summary>r2 (review R1): the ONE place operator keys are
+        /// pumped. The live scene calls it from Update with the real
+        /// Input.GetKeyDown predicate; tests inject a synthetic
+        /// predicate to drive the same path WITHOUT calling
+        /// HandleKey directly. Order matches the documented scheme:
+        /// side [ ], pair Q/W, band bounds E/D and arrows, N, Space,
+        /// R.</summary>
+        public void PumpKeyboard(Func<KeyCode, bool> keyDown)
+        {
+            if (keyDown == null) return;
+            // source guard: operator keys are only accepted while
+            // this lab owns the authorized route (the ingress is
+            // wired), never from a scene without it
+            if (host == null || inputRouter == null) return;
+            foreach (var k in OperatorKeys)
+                if (keyDown(k)) HandleKey(k);
+        }
+
+        /// <summary>The operator key map, in the documented order.
+        /// </summary>
+        static readonly KeyCode[] OperatorKeys =
+        {
+            KeyCode.LeftBracket, KeyCode.RightBracket,
+            KeyCode.Q, KeyCode.W,
+            KeyCode.E, KeyCode.D,
+            KeyCode.UpArrow, KeyCode.DownArrow,
+            KeyCode.Z, KeyCode.X,
+            KeyCode.N, KeyCode.Space, KeyCode.R,
+        };
 
         void SubmitHeldPosture()
         {

@@ -5,6 +5,12 @@
 // sample-gap cap, and task-owned operator controls riding the
 // accepted authorized route. Negatives: neutral-only, rapid repeated
 // calls, left/right same-name pairs, distal flexion, frozen bone.
+// H17-146 r2 (review 2026-12-09-0518): operator keys reach
+// HandleKey through the component Update -> PumpKeyboard seam (the
+// real Input.GetKeyDown predicate in the live scene); the positive
+// test injects a synthetic pressed-key predicate into that same
+// public seam, never calling HandleKey directly, and asserts the
+// GLOBAL ordered attempt sequence (1, 2 across sides).
 // Software simulation only — no patient measurement.
 using System.Collections;
 using NUnit.Framework;
@@ -740,35 +746,54 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 "the dwell is real elapsed time");
         }
 
+        /// <summary>r2 (review R1): queues one frame's worth of
+        /// operator keys and pumps them through the SAME public
+        /// PumpKeyboard seam the scene Update drives with the real
+        /// Input.GetKeyDown - the tests never call HandleKey
+        /// directly, so the proof covers the real input path.</summary>
+        static KeyCode[] _pressedThisFrame;
+
+        void PressKeys(params KeyCode[] keys)
+        {
+            _pressedThisFrame = keys;
+            _rangeLab.PumpKeyboard(k => System.Array.IndexOf(
+                _pressedThisFrame, k) >= 0);
+            _pressedThisFrame = null;
+        }
+
+        FingerSpreadRangeLab _rangeLab;
+
         [UnityTest]
         public IEnumerator OperatorKeys_SelectBothBounds_NonHardcodedOrder()
         {
-            // H17-146: the operator chooses the band bounds live via
-            // the saved-scene keyboard path (E/D = lower, arrows =
-            // upper), NOT via direct ConfigureTargetBand calls for
-            // target selection. Two keyed bands score in a
-            // NON-HARDCODED order (right first, then left), each with
-            // a real outside->inside hold and real elapsed dwell; the
-            // readout carries the committed bounds and attempt order.
+            // H17-146 r2 (review R1): the operator chooses the band
+            // bounds through the real keyboard pump (Update ->
+            // PumpKeyboard -> HandleKey); the test injects a
+            // synthetic pressed-key predicate into that SAME public
+            // seam instead of calling HandleKey, so input reaching
+            // the handler is proven without relying on test-only
+            // calls. Two keyed bands score in a non-hardcoded order
+            // (right first, then left) with a GLOBAL attempt
+            // sequence (1, 2) shown in the trace.
             yield return LoadSavedScene();
             var rootGo = GameObject.Find("FingerSplayGeometryLabRoot");
-            var rangeLab = rootGo.GetComponent<FingerSpreadRangeLab>();
+            _rangeLab = rootGo.GetComponent<FingerSpreadRangeLab>();
             var geometry = rootGo.GetComponent<FingerSplayGeometryLab>();
             if (!geometry.JointLab.IsBound) geometry.JointLab.Bind();
+            var rangeLab = _rangeLab;
 
             // ---- operator commits band 1 on the RIGHT via keys ----
             Assert.IsTrue(rangeLab.SubmitSpreadIntent(0f),
                 "the closed intent submits: " + rangeLab.LastRefusal);
             yield return new WaitForSecondsRealtime(2f);
-            rangeLab.HandleKey(KeyCode.RightBracket);
+            PressKeys(KeyCode.RightBracket);
             Assert.IsTrue(rangeLab.ArmPair(HandSide.Right, 7));
             // open the default band, then key the bounds: E x11
             // (lower -7.5 -> 3.5), Up x8 (upper 7.5 -> 15.5) - a
             // positive window the neutral pose sits OUTSIDE of
-            rangeLab.HandleKey(KeyCode.N);
-            for (int i = 0; i < 11; i++) rangeLab.HandleKey(KeyCode.E);
-            for (int i = 0; i < 8; i++)
-                rangeLab.HandleKey(KeyCode.UpArrow);
+            PressKeys(KeyCode.N);
+            for (int i = 0; i < 11; i++) PressKeys(KeyCode.E);
+            for (int i = 0; i < 8; i++) PressKeys(KeyCode.UpArrow);
             var rightBand = FindBand(rangeLab, HandSide.Right, 3.5f);
             Assert.IsNotNull(rightBand,
                 "the keyed lower bound committed: " +
@@ -776,7 +801,7 @@ namespace Neuralife.VirtualHand.Rehabilitation
             Assert.AreEqual(15.5f, rightBand.MaxDeg, 0.01f,
                 "the keyed upper bound committed");
             Assert.AreEqual(1, rightBand.Attempt,
-                "the first keyed band is attempt 1");
+                "the first keyed band is GLOBAL attempt 1");
             StringAssert.Contains("attempt 1: band Right/0-1 [3.5,15.5]",
                 rangeLab.BuildReadout(),
                 "the readout shows the committed bounds and order");
@@ -788,34 +813,38 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 "the right keyed band scored | " + BandDump(rangeLab));
 
             // ---- operator commits band 2 on the LEFT via keys ----
-            rangeLab.HandleKey(KeyCode.LeftBracket);
+            PressKeys(KeyCode.LeftBracket);
             Assert.IsTrue(rangeLab.ArmPair(HandSide.Left, 7));
-            rangeLab.HandleKey(KeyCode.N);
+            PressKeys(KeyCode.N);
             // left band: E x9 raises the lower -7.5 -> 1.5, Up x3
             // raises the upper 7.5 -> 10.5 -> a narrow [1.5,10.5]
             // window distinct from the right band
-            for (int i = 0; i < 9; i++) rangeLab.HandleKey(KeyCode.E);
-            for (int i = 0; i < 3; i++)
-                rangeLab.HandleKey(KeyCode.UpArrow);
+            for (int i = 0; i < 9; i++) PressKeys(KeyCode.E);
+            for (int i = 0; i < 3; i++) PressKeys(KeyCode.UpArrow);
             var leftBand = FindBand(rangeLab, HandSide.Left, 1.5f);
             Assert.IsNotNull(leftBand,
                 "the left keyed band committed: " +
                 rangeLab.LastRefusal);
             Assert.AreEqual(10.5f, leftBand.MaxDeg, 0.01f,
                 "the left keyed upper bound committed");
-            Assert.AreEqual(1, leftBand.Attempt,
-                "the left band is attempt 1 ON ITS OWN SIDE");
+            Assert.AreEqual(2, leftBand.Attempt,
+                "the left band is GLOBAL attempt 2 (keyed after the " +
+                "right band, across sides)");
 
             // score the left keyed band the same way
             yield return RunHoldUntilScored(rangeLab, leftBand);
             Assert.IsTrue(leftBand.Achieved,
                 "the LEFT keyed band scored | " + BandDump(rangeLab));
 
-            // the trace carries both keyed bands with attempts
+            // the trace proves the demonstrated sequential order:
+            // right band attempt 1 followed by left band attempt 2
             var trace = rangeLab.ExportTrace();
-            StringAssert.Contains("\"attempt\": 1", trace);
-            StringAssert.Contains("\"side\": \"Right\"", trace);
-            StringAssert.Contains("\"side\": \"Left\"", trace);
+            StringAssert.Contains(
+                "\"side\": \"Right\", \"pair\": \"0-1\", \"attempt\": 1",
+                trace, "the right band is the ordered attempt 1");
+            StringAssert.Contains(
+                "\"side\": \"Left\", \"pair\": \"0-1\", \"attempt\": 2",
+                trace, "the left band is the ordered attempt 2");
 
             // scored artifacts land in the task evidence dir
             var dir = System.IO.Path.Combine(Application.dataPath, "..",
@@ -864,6 +893,8 @@ namespace Neuralife.VirtualHand.Rehabilitation
             // 14 E presses take the lower bound -7.5 -> 6.5 (all
             // valid); the 15th press makes lower 7.5 == upper 7.5,
             // which ConfigureTargetBand refuses (maxDeg <= minDeg)
+            // (this negative may drive HandleKey directly - the
+            // input-reaches-handler proof lives in the positive test)
             for (int i = 0; i < 14; i++) rangeLab.HandleKey(KeyCode.E);
             var band = FindBand(rangeLab, HandSide.Right, 6.5f);
             Assert.IsNotNull(band,

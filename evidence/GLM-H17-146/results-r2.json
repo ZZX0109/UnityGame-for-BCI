@@ -1,0 +1,70 @@
+{
+  "task": "GLM-H17-146",
+  "round": "r2",
+  "platform": "PlayMode",
+  "editor": "2022.3.62f3c1 batchmode",
+  "summary": {
+    "total": 11,
+    "passed": 11,
+    "failed": 0,
+    "skipped": 0
+  },
+  "cases": [
+    {
+      "name": "DistalProbe_HoldsSpread_PipAndDip_NeverScores",
+      "result": "Passed",
+      "duration_ms": "7.166206"
+    },
+    {
+      "name": "InvalidConfiguration_TypedRefusals",
+      "result": "Passed",
+      "duration_ms": "0.001519"
+    },
+    {
+      "name": "LeftRight_SameNamePairs_StayDistinct",
+      "result": "Passed",
+      "duration_ms": "0.139782"
+    },
+    {
+      "name": "NeutralSeries_PastDwellSeconds_StaysUnachieved",
+      "result": "Passed",
+      "duration_ms": "2.141775"
+    },
+    {
+      "name": "Nudge_InvertedBounds_TypedRefusal_BandUnchanged",
+      "result": "Passed",
+      "duration_ms": "0.141059"
+    },
+    {
+      "name": "OperatorKeys_SelectBothBounds_NonHardcodedOrder",
+      "result": "Passed",
+      "duration_ms": "12.402903"
+    },
+    {
+      "name": "RapidDistinctSamples_UnderDwellSeconds_StaysUnachieved",
+      "result": "Passed",
+      "duration_ms": "0.538890"
+    },
+    {
+      "name": "RapidRepeatedCalls_NeverScore_DwellRestart",
+      "result": "Passed",
+      "duration_ms": "0.237008"
+    },
+    {
+      "name": "SavedScene_SpreadBandScores_DistalFlexionGates",
+      "result": "Passed",
+      "duration_ms": "6.422208"
+    },
+    {
+      "name": "SavedScene_ValidateBeforeCommit_NeutralOnly",
+      "result": "Passed",
+      "duration_ms": "0.737431"
+    },
+    {
+      "name": "TwoPrecommittedBands_Order_BilateralMotion",
+      "result": "Passed",
+      "duration_ms": "13.032156"
+    }
+  ],
+  "notes": "R1 rework closed: Update pumps real Input.GetKeyDown through the public PumpKeyboard seam (with an ingress-wired source guard) so operator keys reach HandleKey in the live scene with no test calls; the positive test injects a synthetic pressed-key predicate into that same seam and asserts the GLOBAL ordered attempt sequence (Right attempt 1, Left attempt 2) demonstrated in trace.json; per-side attempt counting removed. Software simulation only - no patient measurement."
+}
