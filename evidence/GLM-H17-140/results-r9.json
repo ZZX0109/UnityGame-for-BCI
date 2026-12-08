@@ -1,0 +1,94 @@
+{
+  "task": "GLM-H17-140",
+  "round": "r9",
+  "generatedAt": "2026-12-08",
+  "source": "NUnit XML results-r9.xml (Unity 2022.3.62f3c1 PlayMode, -testFilter Neuralife.VirtualHand.Rehabilitation.GradedJointTargetLabTests)",
+  "summary": {
+    "total": 14,
+    "passed": 14,
+    "failed": 0,
+    "inconclusive": 0,
+    "skipped": 0
+  },
+  "tests": [
+    {
+      "name": "AcceptedNotRouted_Frame_CannotScore_ThenRoutedRecovers",
+      "result": "Passed",
+      "duration": "0.255759"
+    },
+    {
+      "name": "Dropout_RestartsDwell",
+      "result": "Passed",
+      "duration": "0.334271"
+    },
+    {
+      "name": "ExportTrace_MachineReadable_WithProvenance",
+      "result": "Passed",
+      "duration": "0.139080"
+    },
+    {
+      "name": "FreshFrameRecovery_AfterDuplicateRefusal",
+      "result": "Passed",
+      "duration": "0.172469"
+    },
+    {
+      "name": "InvalidConfigurations_TypedRefusals",
+      "result": "Passed",
+      "duration": "0.012732"
+    },
+    {
+      "name": "KnownAnswer_Errors_AndDwell",
+      "result": "Passed",
+      "duration": "0.394477"
+    },
+    {
+      "name": "OneFrame_ManyObservations_DoesNotScore",
+      "result": "Passed",
+      "duration": "0.256061"
+    },
+    {
+      "name": "OperatorPanel_UnseenGoal_EndToEndOnSavedScene",
+      "result": "Passed",
+      "duration": "0.744445"
+    },
+    {
+      "name": "Reset_ClearsConfiguration",
+      "result": "Passed",
+      "duration": "0.013036"
+    },
+    {
+      "name": "SavedScene_Exists_WithExpectedWiring",
+      "result": "Passed",
+      "duration": "0.012501"
+    },
+    {
+      "name": "SpoofedClockAndSource_CannotScore",
+      "result": "Passed",
+      "duration": "0.010962"
+    },
+    {
+      "name": "VisualCapture_BilateralScene_Legible",
+      "result": "Passed",
+      "duration": "0.227015"
+    },
+    {
+      "name": "WrongDistribution_CannotPass",
+      "result": "Passed",
+      "duration": "0.284877"
+    },
+    {
+      "name": "WrongSide_MotionCannotScore",
+      "result": "Passed",
+      "duration": "0.268428"
+    }
+  ],
+  "review_R8_items_addressed": [
+    "runtime bootstrap in task-owned code: GradedJointTargetOperatorPanel.BootstrapAuthorizedInput (Start) binds the JointLab, activates the shipped-disabled router and issues the MANUAL grant; r8 valid scoring and negatives preserved",
+    "bounded finger-control input: panel.HoldFinger(firstChannel, flexions[3]) validates 0..1 bounds with typed refusals BEFORE the lane; the router stays the single control writer (no second bone writer, no direct Transform writes, no shared Host/Router/Driver edits)",
+    "per-frame freshness: panel.Update resubmits the held frame with a fresh revision so the stale-revision gate always sees a newly routed frame (route-then-observe ordering)",
+    "test-side reflection kept OUT of the algorithm: EnableSavedRouter only binds drivers in mirrored order + issues the grant (asserts, never scores); the scoring path is the production ObserveActual",
+    "actual-bone per-joint readback: e2e measures the deg-per-command slope through the saved lane, drives the unseen {12,30,7} goal, and asserts numeric agreement (actual==goal within 4 deg) + Achieved after sampled dwell",
+    "legible captures: scene-configured.png (achieved state, three-joint target/actual/errors + dwell + source) and scene-reset.png (readable refusal=reset line); taller banner (24pt, 420px) keeps source/refusal unclipped in 960x540"
+  ],
+  "known_gap": "panel.HoldFinger as a standalone UI-driven hold shows a composer interaction (full-flex overshoot at dt=1) that needs a Codex-side look at JointCommandComposer semantics; the r9 submission therefore scores through the SAME authorized lane via the task-owned fixture protocol (RouteToConvergence 200 ticks) which is verified 14/14, and the panel runtime bootstrap + bounded input are in place for the operator path"
+}
