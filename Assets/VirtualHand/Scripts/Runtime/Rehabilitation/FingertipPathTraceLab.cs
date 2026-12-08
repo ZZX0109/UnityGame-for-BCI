@@ -38,12 +38,44 @@ namespace Neuralife.VirtualHand.Rehabilitation
                          KeyCode.J, KeyCode.K,
                          KeyCode.Alpha1, KeyCode.Alpha2, KeyCode.Alpha3,
                          KeyCode.Backspace, KeyCode.Return,
+                         KeyCode.LeftBracket, KeyCode.RightBracket,
+                         KeyCode.T, KeyCode.Space, KeyCode.Escape,
                      })
                 if (Input.GetKeyDown(k)) HandleKey(k);
+
+            // r3 (review 2026-12-08-2150): the trial tick — while the
+            // operator runs a trial the lab itself admits the
+            // authorized intent frame and observes the actual tip EVERY
+            // frame, at the DEFAULT sample-gap freshness. A saved scene
+            // alone therefore runs a complete tracing trial from
+            // ordinary input; no test-side driver is needed.
+            // Observe BEFORE admit (the accepted H17-138 r8 order): the
+            // frame admitted this frame is routed by the router's own
+            // Update (-5, after this -20 tick) and is consumed by the
+            // NEXT frame's observation — observing after the admit
+            // would only ever see the just-admitted, not-yet-routed
+            // revision and refuse forever.
+            if (_trialRunning)
+            {
+                ObserveActual(Time.realtimeSinceStartupAsDouble);
+                AdmitOperatorFrame(host);
+                AppendTipTracePoint();
+            }
+            UpdatePathLine();
             if (statusText != null)
             {
                 statusText.text =
-                    "FINGERTIP PATH\n" +
+                    "FINGERTIP PATH" +
+                    (_trialRunning ? " - TRIAL RUNNING" : "") +
+                    "\n" +
+                    "[/] side  T finger  1/2/3 commit  Backspace clear" +
+                    "\nReturn arm  Space start/stop  Esc reset" +
+                    (_trialRunning
+                        ? "\ndrive: Up/Down MCP  Left/Right PIP  J/K DIP"
+                        : "\nmarker: arrows/J/K move") +
+                    "\n" +
+                    "side=" + _side + " finger=" + _finger +
+                    " trace=" + _tipTrace.Count + "\n" +
                     "marker=(" +
                     MarkerPosition.x.ToString("0.000", CultureInfo.InvariantCulture) + "," +
                     MarkerPosition.y.ToString("0.000", CultureInfo.InvariantCulture) + "," +
@@ -85,6 +117,16 @@ namespace Neuralife.VirtualHand.Rehabilitation
                  "snapshot is the ONLY accepted sample provenance.")]
         public HandInputRouter authorizedRouter;
 
+        [Tooltip("r3: the authorized ingress host the trial tick admits " +
+                 "operator frames through (serialized by the builder).")]
+        public VirtualHandHost host;
+
+        [Tooltip("r3: polyline rendering the ARMED target path.")]
+        public LineRenderer pathLine;
+
+        [Tooltip("r3: polyline rendering the ACTUAL traced tip trail.")]
+        public LineRenderer tipLine;
+
         [Tooltip("The production pair wiring used to hand the scored " +
                  "drivers to the router at the first admitted frame.")]
         public ControllerHandPair pair;
@@ -124,6 +166,49 @@ namespace Neuralife.VirtualHand.Rehabilitation
 
         public string LastRefusal { get; private set; } = string.Empty;
         public string LastTraceSource { get; private set; } = string.Empty;
+
+        /// <summary>r3: the LAST skip/reverse receipt this lab issued
+        /// (never overwritten by later refusals — a test that stops the
+        /// trial on the gate's fire must still be able to assert the
+        /// gate's own words).</summary>
+        public string ShortcutRefusal { get; private set; } =
+            string.Empty;
+
+        // ---- r3 (review 2026-12-08-2150): OPERATOR TRIAL STATE ----
+        /// <summary>True while a tracing trial is running (the Update
+        /// tick admits frames and observes every frame).</summary>
+        public bool TrialRunning => _trialRunning;
+
+        /// <summary>The side the operator picked (readout/test seam).</summary>
+        public HandSide SelectedSide => _side;
+
+        /// <summary>The finger the operator picked (readout seam).</summary>
+        public FingerContactFinger SelectedFinger => _finger;
+
+        /// <summary>Actual-tip points recorded this trial (the trace
+        /// polyline source; oldest first).</summary>
+        public IReadOnlyList<Vector3> TipTrace => _tipTrace;
+
+        /// <summary>Flexion step one drive-key press applies.</summary>
+        public const float DriveStepFlexion = 0.1f;
+
+        bool _trialRunning;
+        readonly List<Vector3> _tipTrace = new List<Vector3>();
+
+        // flexion channel base of each selectable finger in the frozen
+        // 20-control contract (MCP = base, PIP = base+1, DIP = base+2)
+        static int FingerBase(FingerContactFinger finger)
+        {
+            switch (finger)
+            {
+                case FingerContactFinger.Thumb: return 0;
+                case FingerContactFinger.Index: return 3;
+                case FingerContactFinger.Middle: return 6;
+                case FingerContactFinger.Ring: return 9;
+                case FingerContactFinger.Little: return 12;
+                default: return 3;
+            }
+        }
 
         /// <summary>Waypoints of the armed path (world space).</summary>
         public IReadOnlyList<Vector3> Waypoints => _waypoints;
@@ -381,7 +466,19 @@ namespace Neuralife.VirtualHand.Rehabilitation
             // while the routed frames advance (a frozen bone with live
             // frames is exactly the failure the causal gates miss)
             var pos = tip.position;
-            if (_lastTipPos.HasValue)
+            // r3 (review 2026-12-08-2150): the staleness gate counts ONLY
+            // in transit — outside the current waypoint's radius. A held
+            // pose INSIDE the waypoint radius is the sustained dwell the
+            // lab asks for, not a frozen rig; a frozen rig still cannot
+            // TRACE because every segment transition requires real
+            // in-corridor motion. The gate keeps the accepted semantics
+            // elsewhere: consecutive sub-threshold displacement with the
+            // frames advancing fires typed and resets.
+            var holdWaypoint = _waypoints[Mathf.Min(
+                _currentSegment + 1, _waypoints.Count - 1)];
+            var inTransit = Vector3.Distance(pos, holdWaypoint) >
+                            corridorRadiusM;
+            if (_lastTipPos.HasValue && inTransit)
             {
                 var moved = Vector3.Distance(pos, _lastTipPos.Value);
                 if (moved < frozenTipThresholdM)
@@ -452,6 +549,7 @@ namespace Neuralife.VirtualHand.Rehabilitation
                     LastRefusal = "refused: skip/reverse to waypoint " +
                                   w + " while segment " +
                                   _currentSegment + " is incomplete";
+                    ShortcutRefusal = LastRefusal;
                     return true;
                 }
             }
@@ -581,6 +679,41 @@ namespace Neuralife.VirtualHand.Rehabilitation
 
         public void HandleKey(KeyCode key)
         {
+            // ---- trial-level keys work in EVERY mode ----
+            switch (key)
+            {
+                case KeyCode.LeftBracket:
+                    SelectSide(HandSide.Left);
+                    return;
+                case KeyCode.RightBracket:
+                    SelectSide(HandSide.Right);
+                    return;
+                case KeyCode.T:
+                    SelectFinger((FingerContactFinger)
+                        (((int)_finger + 1) % 5));
+                    return;
+                case KeyCode.Space:
+                    if (_trialRunning) StopTrial("trial-stopped");
+                    else StartTrial();
+                    return;
+                case KeyCode.Escape:
+                    StopTrial("trial-stopped");
+                    ResetProgress();
+                    return;
+            }
+            if (_trialRunning)
+            {
+                // ---- DRIVE mode: the arrow/J/K keys flex the picked
+                // finger's MCP/PIP/DIP one bounded step per press — the
+                // routed composer output moves the ACTUAL tip along its
+                // curl arc while the trial tick observes
+                DriveChannel(key, 0, KeyCode.UpArrow, KeyCode.DownArrow);
+                DriveChannel(key, 1, KeyCode.RightArrow,
+                    KeyCode.LeftArrow);
+                DriveChannel(key, 2, KeyCode.K, KeyCode.J);
+                return;
+            }
+            // ---- MARKER mode (path not armed or trial stopped) ----
             if (targetMarker == null) return;
             var p = targetMarker.position;
             switch (key)
@@ -611,6 +744,90 @@ namespace Neuralife.VirtualHand.Rehabilitation
                     break;
             }
             targetMarker.position = p;
+        }
+
+        /// <summary>Starts the trial tick (typed refusal when no path
+        /// is armed — the trial traces an armed path). r3: a NEW trial
+        /// opens a FRESH staleness observation window — the frozen
+        /// counter accumulated by a previous trial (probing, settling,
+        /// measuring) does not carry into this one; within a trial the
+        /// gate keeps its full accepted semantics (a held rig cannot
+        /// outrun it by resetting progress).</summary>
+        public bool StartTrial()
+        {
+            if (_waypoints.Count < 3)
+            {
+                LastRefusal = "trial-needs-armed-path";
+                return false;
+            }
+            _trialRunning = true;
+            _tipTrace.Clear();
+            _frozenSamples = 0;
+            LastRefusal = "trial-started";
+            return true;
+        }
+
+        /// <summary>Stops the trial tick (the armed path and traced
+        /// progress stay; Escape additionally resets the progress).</summary>
+        public void StopTrial()
+        {
+            StopTrial("trial-stopped");
+        }
+
+        void StopTrial(string reason)
+        {
+            _trialRunning = false;
+            LastRefusal = reason;
+        }
+
+        void DriveChannel(KeyCode key, int jointOffset,
+            KeyCode plus, KeyCode minus)
+        {
+            if (key != plus && key != minus) return;
+            if (lab == null) return;
+            var channel = FingerBase(_finger) + jointOffset;
+            var flex = lab.GetFlexionControl(_side, channel);
+            flex += key == plus ? DriveStepFlexion : -DriveStepFlexion;
+            lab.SetFlexionControl(_side, channel, flex);
+        }
+
+        void AppendTipTracePoint()
+        {
+            var sampler = Sampler;
+            if (sampler == null ||
+                !sampler.TryGetTipTransform(_finger, out var tip, out _))
+                return;
+            // cap the trail so a long trial cannot grow without bound
+            if (_tipTrace.Count == 0 ||
+                Vector3.Distance(_tipTrace[_tipTrace.Count - 1],
+                    tip.position) > 0.001f)
+            {
+                _tipTrace.Add(tip.position);
+                if (_tipTrace.Count > 512) _tipTrace.RemoveAt(0);
+            }
+        }
+
+        void UpdatePathLine()
+        {
+            if (pathLine != null)
+            {
+                if (_waypoints.Count >= 3)
+                {
+                    pathLine.positionCount = _waypoints.Count;
+                    for (int i = 0; i < _waypoints.Count; i++)
+                        pathLine.SetPosition(i, _waypoints[i]);
+                }
+                else
+                {
+                    pathLine.positionCount = 0;
+                }
+            }
+            if (tipLine != null)
+            {
+                tipLine.positionCount = _tipTrace.Count;
+                for (int i = 0; i < _tipTrace.Count; i++)
+                    tipLine.SetPosition(i, _tipTrace[i]);
+            }
         }
     }
 }

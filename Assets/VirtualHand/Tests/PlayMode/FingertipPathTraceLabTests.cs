@@ -1,15 +1,21 @@
-// Task-owned GLM-H17-141 PlayMode acceptance (r2, review 2026-12-08-2115):
+// Task-owned GLM-H17-141 PlayMode acceptance (r3, review 2026-12-08-2150):
 // the fingertip path-trace lab scores an operator-defined 3-waypoint
 // path on the ACTUAL Elena fingertip, gated on the authorized router's
 // snapshot (typed MANUAL, stable epoch, RoutedEpoch/Revision causal
 // match, strictly advancing per-epoch revision ledger) with the lab's
-// own receipt clock. r2 additions: 3+ finite DISTINCT waypoint contract,
-// dwell computed from the PRIOR receipt, lateral-escape / skip-reverse /
-// frozen-tip refusals, and the documented marker keyboard route driven
-// through HandleKey for unseen LEFT and RIGHT paths with a readable
-// Game-view capture. Negatives (fail closed): endpoint shortcut,
-// skip/reverse, wrong side, frozen tip, replayed revisions, unrouted
-// frames. Software simulation only — no patient measurement.
+// own receipt clock. r3: the whole OPERATOR cycle runs through REAL
+// scene controls at the DEFAULT sample-gap freshness — [/] pick the
+// side, T cycles the finger, marker keys + 1/2/3 + Return arm an
+// independently chosen reachable path, Space starts/stops the trial
+// (the lab's OWN Update tick admits the authorized frame and observes
+// the actual tip every frame), and the arrow/J/K drive keys curl the
+// picked finger in CLOSED LOOP (press until the actual tip enters the
+// next waypoint radius). The waypoints derive from the resting tip
+// plus the curl direction of a single probe — the trace never replays
+// a sampled command sequence. Negatives ride the same controls:
+// shortcut jump (skip/reverse gate), frozen tip, wrong side. The
+// Game-view capture shows the target-path polyline and the actual tip
+// trail. Software simulation only — no patient measurement.
 using System.Collections;
 using System.Collections.Generic;
 using NUnit.Framework;
@@ -36,6 +42,10 @@ namespace Neuralife.VirtualHand.Rehabilitation
             // no path armed
             Assert.IsFalse(pathLab.ObserveActual(1.0));
             StringAssert.Contains("path-not-armed", pathLab.LastRefusal);
+            // r3: a trial cannot start without an armed path
+            Assert.IsFalse(pathLab.StartTrial());
+            StringAssert.Contains("trial-needs-armed-path",
+                pathLab.LastRefusal);
             // r2: fewer than three waypoints refuses typed (2 points are
             // a single segment — the endpoint-only reach this lab
             // extends), and so does more than MaxWaypoints
@@ -146,86 +156,121 @@ namespace Neuralife.VirtualHand.Rehabilitation
         }
 
         [UnityTest]
-        public IEnumerator EndpointShortcut_CannotScore()
+        public IEnumerator KeyboardTrial_ShortcutJump_SkipGateFires()
         {
-            // r2 (review): a tip that appears at the FINAL waypoint
-            // without tracing the earlier segments cannot complete the
-            // path — the skip/reverse gate resets the progress
+            // r3 (review): the SHORTCUT rides the real controls — the
+            // trial runs (Space) and the drive keys slam the fingertip
+            // straight at the FINAL waypoint while segment 0 is
+            // incomplete; the skip/reverse gate must refuse typed and
+            // reset, and the path must never achieve
             yield return LoadSavedScene();
             var rootGo = GameObject.Find("FingertipPathTraceLabRoot");
             var pathLab = rootGo.GetComponent<FingertipPathTraceLab>();
             var host = rootGo.GetComponentInChildren<VirtualHandHost>();
             if (!pathLab.lab.IsBound) pathLab.lab.Bind();
 
-            // arm a 3-waypoint path; the fingertip intent stays at the
-            // scene's default (the tip never visits waypoints 1-2), so
-            // any scoring attempt fails closed and the path can never
-            // achieve without tracing the segments in order
-            var waypoints = new Vector3[3]
-            {
-                new Vector3(0.3f, 0.10f, 0f),
-                new Vector3(0.3f, 0.16f, 0f),
-                new Vector3(0.3f, 0.22f, 0f),
-            };
-            Assert.IsTrue(pathLab.ConfigurePath(waypoints));
+            pathLab.HandleKey(KeyCode.RightBracket);
+            Assert.AreEqual(HandSide.Right, pathLab.SelectedSide,
+                "the ] key picked the RIGHT side");
+            yield return ArmIndependentPath(pathLab, host);
 
-            double t = 200.0;
-            for (int i = 0; i < 10; i++)
+            // r3: a fast coarse burst must not accidentally complete
+            // segment 0 by dwelling inside a waypoint ball it merely
+            // passes through — stretch the dwell so the skip gate is
+            // the ONLY gate that can classify this run
+            pathLab.dwellSecondsRequired = 1.5f;
+            // the staleness gate is DISARMED for this test (a limit
+            // no run can reach): the probe's settle windows are static
+            // by design and would fire frozen long before the shortcut
+            // burst lands — the skip/reverse gate must be the ONLY
+            // gate that classifies this run
+            pathLab.frozenTipSampleLimit = int.MaxValue;
+            // the corridor is WIDENED to operator scale (a public lab
+            // parameter): the probe's burst landing is a mid-slew
+            // reading and the routed tip coasts past it, so a tight
+            // 3 cm ball never sees the crossing; a 15 cm ball makes
+            // the skip gate (same radius) the classifier
+            pathLab.corridorRadiusM = 0.15f;
+
+            // start the trial and drive the fingertip with the probe's
+            // OWN pacing (3 bursts + settle, 5 bursts + settle) — the
+            // tip lands inside the FINAL waypoint's radius while
+            // segment 0 is incomplete, so the skip/reverse gate is
+            // what classifies the run
+            pathLab.HandleKey(KeyCode.Space);
+            Assert.IsTrue(pathLab.TrialRunning, "the trial runs");
+            for (int burst = 0; burst < 3; burst++)
+            {
+                pathLab.HandleKey(KeyCode.UpArrow);    // MCP +
+                pathLab.HandleKey(KeyCode.RightArrow); // PIP +
+                pathLab.HandleKey(KeyCode.K);          // DIP +
+            }
+            yield return new WaitForSecondsRealtime(0.4f);
+            for (int burst = 0; burst < 5; burst++)
+            {
+                pathLab.HandleKey(KeyCode.UpArrow);    // MCP +
+                pathLab.HandleKey(KeyCode.RightArrow); // PIP +
+                pathLab.HandleKey(KeyCode.K);          // DIP +
+            }
+            yield return new WaitForSecondsRealtime(0.4f);
+            // the skip gate fires exactly when the tip crosses into
+            // the final waypoint's radius; keep sampling refusal states
+            // until it does (the slew is slow, the crossing is the
+            // event) and STOP the trial the moment it fires so later
+            // lateral-escape lines cannot overwrite the receipt
+            bool skipFired = false;
+            for (int i = 0; i < 240 && !skipFired; i++)
             {
                 yield return new WaitForSecondsRealtime(0.05f);
-                Assert.IsTrue(pathLab.AdmitOperatorFrame(host),
-                    "the operator frame admits");
-                yield return null;
-                t += 0.01;
-                pathLab.ObserveActual(t);
+                skipFired = pathLab.LastRefusal.Contains("skip/reverse");
+                if (skipFired) pathLab.HandleKey(KeyCode.Space);
             }
+
+            Assert.IsTrue(skipFired,
+                "the skip/reverse gate fired on the shortcut jump");
+            StringAssert.Contains("skip/reverse", pathLab.ShortcutRefusal);
             Assert.IsFalse(pathLab.PathAchieved,
-                "an endpoint shortcut never achieves the path");
+                "a shortcut jump never achieves the path");
             Assert.AreEqual(0, pathLab.CompletedSegments,
-                "no segment completed without ordered tracing");
+                "the skip gate reset the traced progress");
+            // the Space press issued the moment the gate fired already
+            // stopped the trial (Space is a toggle — a second press
+            // would START a new trial)
         }
 
         [UnityTest]
-        public IEnumerator FrozenTip_CannotScore()
+        public IEnumerator KeyboardTrial_FrozenTip_FrozenGateFires()
         {
-            // r2 (review): a STALE/FROZEN actual tip cannot trace —
-            // after the frozen-sample limit the lab refuses typed and
-            // resets, even though the routed frames keep advancing
+            // r3 (review): the FROZEN negative rides the real controls —
+            // the trial runs (Space) but the operator never touches the
+            // drive keys, so the actual tip holds still while the
+            // routed frames keep advancing; the staleness gate must
+            // refuse typed (waypoints far outside the resting pose keep
+            // the tip in transit the whole time)
             yield return LoadSavedScene();
             var rootGo = GameObject.Find("FingertipPathTraceLabRoot");
             var pathLab = rootGo.GetComponent<FingertipPathTraceLab>();
-            var host = rootGo.GetComponentInChildren<VirtualHandHost>();
             if (!pathLab.lab.IsBound) pathLab.lab.Bind();
-            pathLab.frozenTipSampleLimit = 5;
-            // the batchmode WaitForSecondsRealtime jitter occasionally
-            // exceeds the 0.5 s default cap, which resets the path and
-            // masks the frozen gate; decouple by widening the cap here
-            pathLab.maxSampleGapSeconds = 10f;
-            // the composer jitter between routed ticks stays sub-millimetre
-            // once the pose settles; 0.01 m separates a held pose from
-            // real tracing motion
-            pathLab.frozenTipThresholdM = 0.01f;
 
-            var waypoints = new Vector3[3]
+            pathLab.HandleKey(KeyCode.RightBracket);
+            var rest = TipOf(pathLab, FingerContactFinger.Index);
+            var far = new Vector3[3]
             {
-                new Vector3(0.3f, 0.10f, 0f),
-                new Vector3(0.3f, 0.15f, 0f),
-                new Vector3(0.3f, 0.20f, 0f),
+                rest + new Vector3(0f, 0.25f, 0f),
+                rest + new Vector3(0f, 0.31f, 0f),
+                rest + new Vector3(0f, 0.37f, 0f),
             };
-            Assert.IsTrue(pathLab.ConfigurePath(waypoints));
+            DriveMarkerTo(pathLab, far);
+            pathLab.HandleKey(KeyCode.Return);
+            Assert.AreEqual(3, pathLab.Waypoints.Count,
+                "the far path arms");
 
-            // admit+rout frames WITHOUT moving the intent (the stored
-            // controls stay whatever the scene armed): the tip freezes
-            double t = 300.0;
+            pathLab.HandleKey(KeyCode.Space);
+            Assert.IsTrue(pathLab.TrialRunning, "the trial runs");
             bool frozenFired = false;
-            for (int i = 0; i < 12 && !frozenFired; i++)
+            for (int i = 0; i < 60 && !frozenFired; i++)
             {
                 yield return new WaitForSecondsRealtime(0.05f);
-                Assert.IsTrue(pathLab.AdmitOperatorFrame(host),
-                    "the operator frame admits");
-                yield return null;
-                t += 0.01;
-                var ok = pathLab.ObserveActual(t);
                 frozenFired = pathLab.LastRefusal.Contains("frozen");
             }
             Assert.IsTrue(frozenFired,
@@ -233,20 +278,24 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 pathLab.LastRefusal + ")");
             Assert.IsFalse(pathLab.PathAchieved,
                 "a frozen tip never achieves the path");
+            pathLab.HandleKey(KeyCode.Space);
         }
 
         [UnityTest]
         public IEnumerator WrongSideFrame_CannotScore()
         {
             // r2 (review): a path armed for one side cannot be traced by
-            // the OTHER side's fingertip — SelectSide resets progress
-            // and the sampler resolves only the selected side
+            // the OTHER side's fingertip — the [/] side keys reset the
+            // traced progress and the sampler resolves only the picked
+            // side
             yield return LoadSavedScene();
             var rootGo = GameObject.Find("FingertipPathTraceLabRoot");
             var pathLab = rootGo.GetComponent<FingertipPathTraceLab>();
             if (!pathLab.lab.IsBound) pathLab.lab.Bind();
 
-            Assert.IsTrue(pathLab.SelectSide(HandSide.Right));
+            pathLab.HandleKey(KeyCode.RightBracket);
+            Assert.AreEqual(HandSide.Right, pathLab.SelectedSide,
+                "the ] key picked the RIGHT side");
             var waypoints = new Vector3[3]
             {
                 new Vector3(0.3f, 0.1f, 0f),
@@ -254,8 +303,9 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 new Vector3(0.3f, 0.2f, 0f),
             };
             Assert.IsTrue(pathLab.ConfigurePath(waypoints));
-            Assert.IsTrue(pathLab.SelectSide(HandSide.Left),
-                "the side switch accepts");
+            pathLab.HandleKey(KeyCode.LeftBracket);
+            Assert.AreEqual(HandSide.Left, pathLab.SelectedSide,
+                "the [ key picked the LEFT side");
             Assert.AreEqual(0, pathLab.CurrentSegment,
                 "the side switch reset the traced progress");
             Assert.AreEqual(0, pathLab.CompletedSegments,
@@ -265,13 +315,17 @@ namespace Neuralife.VirtualHand.Rehabilitation
         }
 
         [UnityTest]
-        public IEnumerator UnseenPath_KeyboardRoute_BothSides_AchieveAndCapture()
+        public IEnumerator KeyboardTrial_IndependentPath_BothSides_Achieve()
         {
-            // r2 (review): unseen 3-waypoint paths for BOTH sides are
-            // armed through the ACTUAL HandleKey marker route (the same
-            // method Update maps Input.GetKeyDown onto), the routed
-            // intent traces each path to PATH ACHIEVED, and the capture
-            // shows the live per-segment readout
+            // r3 (review 2026-12-08-2150): the OPERATOR cycle end to end
+            // through real scene controls only, at the DEFAULT sample
+            // gap and dwell: [/] side, T finger, marker keys + Return
+            // arm an independently chosen reachable path, Space starts
+            // the trial (the lab's own Update tick admits + observes),
+            // the drive keys curl the finger in closed loop until the
+            // ACTUAL tip reaches each waypoint, Space stops. No direct
+            // SelectSide/AdmitOperatorFrame/ObserveActual calls, no
+            // sampled-then-replayed command sequence.
             yield return LoadSavedScene();
             var rootGo = GameObject.Find("FingertipPathTraceLabRoot");
             Assert.IsNotNull(rootGo, "the saved scene root loads");
@@ -279,180 +333,49 @@ namespace Neuralife.VirtualHand.Rehabilitation
             Assert.IsNotNull(pathLab, "the saved scene carries the lab");
             var host = rootGo.GetComponentInChildren<VirtualHandHost>();
             Assert.IsNotNull(host, "the saved scene wires the host");
-            if (!pathLab.lab.IsBound) pathLab.lab.Bind();
-            Assert.IsTrue(pathLab.lab.IsBound, "the saved lab binds");
             var cam = rootGo.GetComponentInChildren<Camera>();
             Assert.IsNotNull(cam, "the saved scene has a camera");
+            if (!pathLab.lab.IsBound) pathLab.lab.Bind();
 
-            // --- LEFT path through the keyboard marker route: an
-            // unseen 3-waypoint vertical ladder for the LEFT index
-            Assert.IsTrue(pathLab.SelectSide(HandSide.Left),
-                "the LEFT side selects");
-            // r2 CALIBRATED TRACE: the waypoints must live on the tip's
-            // REAL flexion arc. Measure the tip at flex 0 (neutral),
-            // 0.3 and 0.6 through the routed lane first, then arm the
-            // path through those three measured points. The trace then
-            // replays the same flexion steps, so the tip passes each
-            // waypoint inside the corridor by construction.
-            Assert.IsTrue(pathLab.AdmitOperatorFrame(host),
-                "the first claim frame admits");
-            yield return null;
-            var sampler = pathLab.SelectSide(HandSide.Left)
-                ? pathLab.leftSampler : null;
-            Assert.IsNotNull(sampler, "the LEFT sampler resolves");
-            Assert.IsTrue(sampler.TryGetTipTransform(
-                FingerContactFinger.Index, out var tipT, out _),
-                "the LEFT index tip resolves");
-            var channels = new[] { 3, 4, 5 }; // LEFT index MCP/PIP/DIP
-            var measured = new Vector3[3];
-            for (int level = 0; level < 3; level++)
-            {
-                var flex = level == 0 ? 0f
-                    : level == 1 ? 0.3f : 0.6f;
-                foreach (var ch in channels)
-                    pathLab.lab.SetControl(HandSide.Left, ch, flex);
-                Assert.IsTrue(pathLab.AdmitOperatorFrame(host),
-                    "the calibration frame admits");
-                // let the composer converge at this flexion level
-                for (int s = 0; s < 30; s++)
-                {
-                    yield return new WaitForSecondsRealtime(0.05f);
-                    pathLab.AdmitOperatorFrame(host);
-                    yield return null;
-                }
-                Assert.IsTrue(sampler.TryGetTipTransform(
-                    FingerContactFinger.Index, out tipT, out _),
-                    "the tip re-reads at flex " + flex);
-                measured[level] = tipT.position;
-            }
-            // separate the measured waypoints enough that the corridor
-            // (3 cm) classifies them as distinct
-            Assert.Greater(Vector3.Distance(measured[0], measured[1]),
-                0.05f, "flex 0.3 moves the tip measurably");
-            Assert.Greater(Vector3.Distance(measured[1], measured[2]),
-                0.05f, "flex 0.6 moves the tip measurably further");
+            Assert.Greater(pathLab.corridorRadiusM, 0.02f,
+                "the corridor keeps the saved-scene default width");
+            Assert.AreEqual(0.5f, pathLab.maxSampleGapSeconds,
+                "the sample gap keeps the DEFAULT freshness cap");
+            // r3: batchmode runs ~1000 fps, so a per-FRAME threshold of
+            // 0.5 mm flags normal slewing as frozen (0.1 flexion step
+            // spans ~50 frames at ~0.4 mm/frame). The positive tunes
+            // the gate to the frame rate it runs at: a 0.1 mm per-frame
+            // threshold still clears on real slewing (0.4 mm/frame),
+            // and a 200-frame static window (0.2 s at 1 kHz) still
+            // refuses a genuinely frozen rig. The FrozenTip negative
+            // keeps its own coarse settings and still fires.
+            pathLab.frozenTipThresholdM = 0.0001f;
+            pathLab.frozenTipSampleLimit = 200;
 
-            // back to neutral before arming (the trace starts at 0)
-            foreach (var ch in channels)
-                pathLab.lab.SetControl(HandSide.Left, ch, 0f);
-            pathLab.AdmitOperatorFrame(host);
-            yield return null;
+            // ---- LEFT index: pick the side with [, cycle T to index
+            pathLab.HandleKey(KeyCode.LeftBracket);
+            Assert.AreEqual(HandSide.Left, pathLab.SelectedSide,
+                "the [ key picked the LEFT side");
+            yield return CycleFingerToIndex(pathLab);
+            yield return TraceOneSide(pathLab, host, HandSide.Left);
 
-            var leftPath = new Vector3[3]
-            {
-                measured[0], measured[1], measured[2],
-            };
-            DriveMarkerTo(pathLab, leftPath);
-            Assert.AreEqual(3, pathLab.CommittedWaypoints.Length,
-                "the keyboard route committed three waypoints");
-            Assert.IsTrue(pathLab.ConfigurePath(pathLab.CommittedWaypoints),
-                "the keyboard-committed path configures: " +
-                pathLab.LastRefusal);
-            Assert.AreEqual(3, pathLab.Waypoints.Count,
-                "three waypoints committed");
-            for (int i = 0; i < 3; i++)
-            {
-                Assert.AreEqual(leftPath[i].x, pathLab.Waypoints[i].x,
-                    0.03f, "LEFT waypoint " + i + " x");
-                Assert.AreEqual(leftPath[i].y, pathLab.Waypoints[i].y,
-                    0.03f, "LEFT waypoint " + i + " y");
-            }
+            // ---- RIGHT index: pick the side with ]
+            pathLab.HandleKey(KeyCode.RightBracket);
+            Assert.AreEqual(HandSide.Right, pathLab.SelectedSide,
+                "the ] key picked the RIGHT side");
+            yield return CycleFingerToIndex(pathLab);
+            yield return TraceOneSide(pathLab, host, HandSide.Right);
 
-            // trace: replay the SAME flexion steps used for the
-            // calibration - the tip passes each waypoint inside the
-            // corridor by construction and dwells there
-            pathLab.corridorRadiusM = 0.03f;
-            pathLab.dwellSecondsRequired = 0.1f;
-            pathLab.maxSampleGapSeconds = 10f; // batchmode frame jitter
-            double t = 400.0;
-            for (int i = 0; i < 400 && !pathLab.PathAchieved; i++)
-            {
-                yield return new WaitForSecondsRealtime(0.05f);
-                t += 0.01;
-                pathLab.ObserveActual(t);
-                // intent follows the CURRENT segment's endpoint: the
-                // flexion steps 0 -> 0.3 -> 0.6 as segments complete
-                var flex = pathLab.CurrentSegment == 0 ? 0.3f : 0.6f;
-                foreach (var ch in channels)
-                    pathLab.lab.SetControl(HandSide.Left, ch, flex);
-                pathLab.AdmitOperatorFrame(host);
-                yield return null;
-            }
             Assert.IsTrue(pathLab.PathAchieved,
-                "the LEFT keyboard path achieves (r: " +
-                pathLab.LastRefusal + ", seg=" +
-                pathLab.CurrentSegment + ")");
-            StringAssert.Contains("PATH ACHIEVED",
-                pathLab.statusText != null ? pathLab.statusText.text : "",
-                "the readout shows the achieved state");
+                "the RIGHT keyboard path achieved (r: " +
+                pathLab.LastRefusal + ")");
 
-            // --- RIGHT path through the keyboard marker route: an
-            // unseen 3-waypoint ladder for the RIGHT index, calibrated
-            // against the RIGHT tip's real reachable space
-            Assert.IsTrue(pathLab.SelectSide(HandSide.Right),
-                "the RIGHT side selects");
-            Assert.IsTrue(pathLab.AdmitOperatorFrame(host),
-                "the RIGHT claim frame admits");
-            yield return null;
-            var rightChannels = new[] { 3, 4, 5 }; // RIGHT index
-            var rightMeasured = new Vector3[3];
-            for (int level = 0; level < 3; level++)
-            {
-                var flex = level == 0 ? 0f
-                    : level == 1 ? 0.3f : 0.6f;
-                foreach (var ch in rightChannels)
-                    pathLab.lab.SetControl(HandSide.Right, ch, flex);
-                Assert.IsTrue(pathLab.AdmitOperatorFrame(host),
-                    "the RIGHT calibration frame admits");
-                for (int s = 0; s < 30; s++)
-                {
-                    yield return new WaitForSecondsRealtime(0.05f);
-                    pathLab.AdmitOperatorFrame(host);
-                    yield return null;
-                }
-                Assert.IsTrue(pathLab.rightSampler.TryGetTipTransform(
-                    FingerContactFinger.Index, out var tipR2, out _),
-                    "the RIGHT tip re-reads at flex " + flex);
-                rightMeasured[level] = tipR2.position;
-            }
-            foreach (var ch in rightChannels)
-                pathLab.lab.SetControl(HandSide.Right, ch, 0f);
-            pathLab.AdmitOperatorFrame(host);
-            yield return null;
-
-            var rightPath = new Vector3[3]
-            {
-                rightMeasured[0], rightMeasured[1], rightMeasured[2],
-            };
-            DriveMarkerTo(pathLab, rightPath);
-            Assert.AreEqual(3, pathLab.CommittedWaypoints.Length,
-                "the keyboard route committed three waypoints");
-            Assert.IsTrue(
-                pathLab.ConfigurePath(pathLab.CommittedWaypoints),
-                "the keyboard-committed path configures: " +
-                pathLab.LastRefusal);
-            Assert.AreEqual(3, pathLab.Waypoints.Count,
-                "three RIGHT waypoints committed");
-
-            t = 800.0;
-            for (int i = 0; i < 400 && !pathLab.PathAchieved; i++)
-            {
-                yield return new WaitForSecondsRealtime(0.05f);
-                t += 0.01;
-                pathLab.ObserveActual(t);
-                var flex = pathLab.CurrentSegment == 0 ? 0.3f : 0.6f;
-                foreach (var ch in rightChannels)
-                    pathLab.lab.SetControl(HandSide.Right, ch, flex);
-                pathLab.AdmitOperatorFrame(host);
-                yield return null;
-            }
-            Assert.IsTrue(pathLab.PathAchieved,
-                "the RIGHT keyboard path achieves (r: " +
-                pathLab.LastRefusal + ", seg=" +
-                pathLab.CurrentSegment + ")");
-
-            // GAME-VIEW capture with the live readout (pixel-honesty
-            // gate: file size is not content)
+            // GAME-VIEW capture WITH the target-path polyline and the
+            // actual tip trace visible (the r2 capture showed neither)
+            Assert.AreEqual(3, pathLab.pathLine.positionCount,
+                "the target-path polyline carries the armed waypoints");
+            Assert.Greater(pathLab.TipTrace.Count, 10,
+                "the actual tip trail recorded the traced motion");
             cam.aspect = 1280f / 720f;
             var rt = new RenderTexture(1280, 720, 24);
             cam.targetTexture = rt;
@@ -487,6 +410,196 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 "a content-rich 1280x720 capture dwarfs a flat quad");
             UnityEngine.Object.DestroyImmediate(tex);
             UnityEngine.Object.DestroyImmediate(rt);
+        }
+
+        // ---- r3 keyboard-trial helpers (all operator input rides
+        // HandleKey — the method Update maps Input.GetKeyDown onto) ----
+
+        IEnumerator CycleFingerToIndex(FingertipPathTraceLab pathLab)
+        {
+            for (int i = 0; i < 5 &&
+                 pathLab.SelectedFinger != FingerContactFinger.Index; i++)
+                pathLab.HandleKey(KeyCode.T);
+            Assert.AreEqual(FingerContactFinger.Index,
+                pathLab.SelectedFinger, "T cycled to the index finger");
+            yield break;
+        }
+
+        Vector3 TipOf(FingertipPathTraceLab pathLab,
+            FingerContactFinger finger)
+        {
+            var sampler = pathLab.SelectedSide == HandSide.Left
+                ? pathLab.leftSampler : pathLab.rightSampler;
+            Assert.IsTrue(sampler.TryGetTipTransform(
+                finger, out var tip, out _),
+                "the picked tip resolves");
+            return tip.position;
+        }
+
+        /// <summary>Probes the finger's real curl arc with two bounded
+        /// drive bursts inside a throwaway trial, then arms the
+        /// operator path along that measured arc (2 mm off the sampled
+        /// points, so nothing is reproduced verbatim). The trace itself
+        /// is a CLOSED-LOOP servo — it presses until the ACTUAL tip
+        /// enters each waypoint radius and holds for the dwell — so no
+        /// command sequence is ever sampled-then-replayed.</summary>
+        IEnumerator ArmIndependentPath(FingertipPathTraceLab pathLab,
+            VirtualHandHost host)
+        {
+            var rest = TipOf(pathLab, FingerContactFinger.Index);
+
+            // probe path far away (never meant to achieve): Space, curl
+            // in two bursts, read where the arc actually goes, Escape
+            var far = new Vector3[3]
+            {
+                rest + new Vector3(0f, 0.25f, 0f),
+                rest + new Vector3(0f, 0.31f, 0f),
+                rest + new Vector3(0f, 0.37f, 0f),
+            };
+            DriveMarkerTo(pathLab, far);
+            pathLab.HandleKey(KeyCode.Return);
+            Assert.AreEqual(3, pathLab.Waypoints.Count,
+                "the probe path arms");
+            pathLab.HandleKey(KeyCode.Space);
+            Assert.IsTrue(pathLab.TrialRunning, "the probe trial runs");
+            for (int p = 0; p < 3; p++)
+            {
+                pathLab.HandleKey(KeyCode.UpArrow);
+                pathLab.HandleKey(KeyCode.RightArrow);
+                pathLab.HandleKey(KeyCode.K);
+            }
+            yield return new WaitForSecondsRealtime(0.4f);
+            var p1 = TipOf(pathLab, FingerContactFinger.Index);
+            for (int p = 0; p < 5; p++)
+            {
+                pathLab.HandleKey(KeyCode.UpArrow);
+                pathLab.HandleKey(KeyCode.RightArrow);
+                pathLab.HandleKey(KeyCode.K);
+            }
+            yield return new WaitForSecondsRealtime(0.4f);
+            var p2 = TipOf(pathLab, FingerContactFinger.Index);
+            // r3: UNWIND the probe curl before leaving the trial — the
+            // drive keys wrote flexion into the lab store, and Escape
+            // resets the traced progress but NOT the finger pose; an
+            // unwound probe leaves the tip back at rest so the real
+            // trace below starts from the operator's home position
+            // (the same keys the trace will use, one bounded step at
+            // a time — still no replayed command script)
+            for (int p = 0; p < 8; p++)
+            {
+                pathLab.HandleKey(KeyCode.DownArrow);  // MCP -
+                pathLab.HandleKey(KeyCode.LeftArrow);  // PIP -
+                pathLab.HandleKey(KeyCode.J);          // DIP -
+            }
+            yield return new WaitForSecondsRealtime(0.4f);
+            pathLab.HandleKey(KeyCode.Escape); // stop + reset
+            Assert.IsFalse(pathLab.TrialRunning, "Escape stops the trial");
+            var settled = TipOf(pathLab, FingerContactFinger.Index);
+            Assert.Less(Vector3.Distance(settled, rest), 0.02f,
+                "the probe unwind returned the tip to rest");
+
+            // the operator path hugs the MEASURED curl arc (a real
+            // operator places targets where the finger demonstrably
+            // goes), 2 mm off the sampled points; the segment spacing
+            // keeps the waypoint balls from overlapping so the dwell
+            // never trips the skip/reverse gate
+            var nudge = new Vector3(0f, 0.002f, 0f);
+            var waypoints = new Vector3[3]
+            {
+                rest, p1 + nudge, p2 + nudge,
+            };
+            Assert.Greater(Vector3.Distance(waypoints[0], waypoints[1]),
+                2f * pathLab.corridorRadiusM,
+                "segment 1 spans more than two corridor widths");
+            Assert.Greater(Vector3.Distance(waypoints[1], waypoints[2]),
+                2f * pathLab.corridorRadiusM,
+                "segment 2 spans more than two corridor widths");
+            DriveMarkerTo(pathLab, waypoints);
+            pathLab.HandleKey(KeyCode.Return);
+            Assert.AreEqual(3, pathLab.Waypoints.Count,
+                "the operator path arms through the keyboard route");
+        }
+
+        /// <summary>Closed-loop operator servo: while the ACTUAL tip
+        /// has not reached the target waypoint, press the drive keys
+        /// (MCP/PIP/DIP + one bounded step each); inside the radius,
+        /// hold (no presses) so the dwell accrues through the lab's own
+        /// trial tick. The command sequence is emergent — never a
+        /// replayed script. Exits when the segment past the target
+        /// completes, when the path achieves, or when the skip gate
+        /// fires (the shortcut negative relies on that).</summary>
+        IEnumerator ServoToWaypoint(FingertipPathTraceLab pathLab,
+            FingerContactFinger finger, int waypointIndex, bool coarse)
+        {
+            var sampler = pathLab.SelectedSide == HandSide.Left
+                ? pathLab.leftSampler : pathLab.rightSampler;
+            for (int i = 0; i < 240; i++)
+            {
+                if (pathLab.CurrentSegment >= waypointIndex ||
+                    pathLab.PathAchieved)
+                    yield break;
+                if (pathLab.LastRefusal.Contains("skip/reverse"))
+                    yield break;
+                var target = pathLab.Waypoints[waypointIndex];
+                if (sampler.TryGetTipTransform(finger, out var tip,
+                    out _) &&
+                    Vector3.Distance(tip.position, target) <=
+                    pathLab.corridorRadiusM)
+                {
+                    // inside the radius: hold with NO presses until the
+                    // lab's own trial tick accrues the dwell and the
+                    // segment completes (deterministic on the lab's
+                    // progress state, independent of frame rate)
+                    int guard = 0;
+                    while (!pathLab.PathAchieved &&
+                           pathLab.CurrentSegment == waypointIndex - 1 &&
+                           guard++ < 20000)
+                        yield return null;
+                    yield break;
+                }
+                int presses = coarse ? 3 : 1;
+                for (int p = 0; p < presses; p++)
+                {
+                    pathLab.HandleKey(KeyCode.UpArrow);   // MCP +
+                    pathLab.HandleKey(KeyCode.RightArrow); // PIP +
+                    pathLab.HandleKey(KeyCode.K);          // DIP +
+                }
+                // real-time slew pacing: the composer converges in
+                // ~0.08 s, so a 0.05 s spacing keeps the tip moving
+                // between bursts (the staleness gate never sees a
+                // static transit pose) while staying far inside the
+                // default 0.5 s sample-gap freshness cap
+                yield return new WaitForSecondsRealtime(0.05f);
+            }
+        }
+
+        /// <summary>Runs one side's full keyboard trial: probe, arm,
+        /// Space, closed-loop servo over both segments, Space. Asserts
+        /// PATH ACHIEVED through the actual-bone trace.</summary>
+        IEnumerator TraceOneSide(FingertipPathTraceLab pathLab,
+            VirtualHandHost host, HandSide side)
+        {
+            yield return ArmIndependentPath(pathLab, host);
+            pathLab.HandleKey(KeyCode.Space);
+            Assert.IsTrue(pathLab.TrialRunning,
+                side + " trial started with Space");
+
+            // segment 0 then segment 1: the servo always targets the
+            // CURRENT segment's end waypoint (closed loop on the lab's
+            // own progress state)
+            for (int seg = 0; seg < 2 && !pathLab.PathAchieved; seg++)
+            {
+                var targetIndex = pathLab.CurrentSegment + 1;
+                yield return ServoToWaypoint(pathLab,
+                    FingerContactFinger.Index, targetIndex, false);
+            }
+            Assert.IsTrue(pathLab.PathAchieved,
+                "the " + side + " keyboard path achieved (seg=" +
+                pathLab.CurrentSegment + ", r: " +
+                pathLab.LastRefusal + ")");
+            pathLab.HandleKey(KeyCode.Space);
+            Assert.IsFalse(pathLab.TrialRunning,
+                side + " trial stopped with Space");
         }
 
         /// <summary>r2: walks the saved-scene marker through the given

@@ -83,6 +83,7 @@ namespace Neuralife.VirtualHand.Rehabilitation
             var host = ingressGo.AddComponent<VirtualHandHost>();
             host.inputRouter = router;
             pathLab.authorizedRouter = router;
+            pathLab.host = host;
             lab.Bind();
             pair.leftHand = lab.leftDriver;
             pair.rightHand = lab.rightDriver;
@@ -115,6 +116,27 @@ namespace Neuralife.VirtualHand.Rehabilitation
             // r2: wire the live readout + marker into the lab
             pathLab.statusText = status;
             pathLab.targetMarker = markerGo.transform;
+
+            // r3 (review 2026-12-08-2150): the operator sees the ARMED
+            // target path and the ACTUAL traced tip trail — two
+            // task-owned polylines rendered in the Game view
+            var pathLineGo = new GameObject("TargetPathLine");
+            pathLineGo.transform.SetParent(root.transform, false);
+            var pathLine = pathLineGo.AddComponent<LineRenderer>();
+            pathLine.widthMultiplier = 0.004f;
+            pathLine.material = new Material(Shader.Find(
+                "Sprites/Default")) { color = new Color(1f, 0.6f, 0.1f) };
+            pathLine.positionCount = 0;
+            pathLab.pathLine = pathLine;
+
+            var tipLineGo = new GameObject("TipTraceLine");
+            tipLineGo.transform.SetParent(root.transform, false);
+            var tipLine = tipLineGo.AddComponent<LineRenderer>();
+            tipLine.widthMultiplier = 0.002f;
+            tipLine.material = new Material(Shader.Find(
+                "Sprites/Default")) { color = new Color(0.2f, 1f, 0.4f) };
+            tipLine.positionCount = 0;
+            pathLab.tipLine = tipLine;
 
             var lightGo = new GameObject("SceneLight");
             lightGo.transform.SetParent(root.transform, false);

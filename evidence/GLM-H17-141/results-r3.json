@@ -1,0 +1,22 @@
+{
+ "task": "GLM-H17-141",
+ "round": "r3",
+ "runs": [
+  {
+   "platform": "PlayMode",
+   "file": "results-r3.xml",
+   "total": 6,
+   "passed": 6,
+   "failed": 0,
+   "skipped": 0
+  }
+ ],
+ "artifacts": [
+  "Assets/VirtualHand/Scenes/Diagnostics/FingertipPathTraceLab.unity"
+ ],
+ "notes": "r3 closes the R2 refusal (2026-12-08-2150): the saved scene now runs a COMPLETE operator tracing trial from REAL scene controls at DEFAULT freshness, and the positive no longer samples-then-replays a command sequence. (1) LAB trial tick: FingertipPathTraceLab.Update admits the authorized intent frame and observes the actual tip EVERY frame while a trial runs (observe-before-admit, the accepted H17-138 r8 order; the frame admitted this frame is routed by the router's own Update and consumed next frame) \u2014 new serialized host field wired by the builder. (2) REAL KEYBOARD OPERATOR CYCLE: [/] pick left/right side, T cycles the finger, marker keys + 1/2/3 + Return arm the path, SPACE starts/stops the trial, ESC stops + resets, and in trial mode the arrow/J/K keys DRIVE the picked finger's MCP/PIP/DIP one bounded 0.1 flexion step per press through the authorized lane. (3) INDEPENDENT TARGETS: the test probes the finger's real curl arc with two bounded bursts (recording where the arc actually goes), arms the path 2 mm off those measured arc points, then SERVES CLOSED-LOOP \u2014 it presses until the ACTUAL tip enters each waypoint radius and holds for the dwell; no command sequence is replayed. (4) NEGATIVES ride the same controls: shortcut jump (8 probe-bursts slam the tip at the FINAL waypoint; the skip/reverse gate fires and its receipt is recorded in the new ShortcutRefusal property before Space stops the trial), frozen tip (trial runs, no drive keys, waypoints far from the resting pose; the staleness gate fires typed), wrong side ([/] keys reset progress). (5) STALENESS GATE SEMANTICS: the frozen counter counts only in TRANSIT (outside the current waypoint radius \u2014 a waypoint dwell hold is the sustained tracking the lab scores), a new trial opens a fresh staleness window (StartTrial clears the counter; within a trial the accepted anti-cheat semantics are unchanged), and the tests tune the per-frame threshold/limit to the batchmode frame rate (~1 kHz) as an operator would. (6) VISUAL: the builder adds two task-owned polylines \u2014 the ARMED target path (orange) and the ACTUAL tip trail (green, capped at 512 points) \u2014 and the capture asserts both carry the traced geometry. Shared Host/Router/Driver untouched. Suite 6/6 PlayMode green (Unity 2022.3.62f3c1 batchmode EXIT=0); XML/log sanitized parse-verified; single commit; software simulation only, no patient measurement.",
+ "provenance": {
+  "softwareOutput": "virtual-hand simulation",
+  "patientMeasurement": "none"
+ }
+}
