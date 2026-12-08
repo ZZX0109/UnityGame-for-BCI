@@ -146,7 +146,7 @@ namespace Neuralife.VirtualHand.UpperLimb
             GUILayout.BeginHorizontal();
             if (GUILayout.Button(cameraController && cameraController.IsFirstPerson ? "切到第三人称" : "切到第一人称"))
                 cameraController?.ToggleView();
-            if (GUILayout.Button(diagnostics && diagnostics.ShowDiagnostics ? "隐藏骨骼诊断" : "显示骨骼诊断"))
+            if (GUILayout.Button(diagnostics && diagnostics.ShowDiagnostics ? "隐藏诊断标记" : "显示诊断标记"))
             {
                 if (diagnostics) diagnostics.ShowDiagnostics = !diagnostics.ShowDiagnostics;
             }

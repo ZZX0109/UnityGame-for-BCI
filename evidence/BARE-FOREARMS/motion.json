@@ -1,0 +1,26 @@
+{
+    "provenance": "SIMULATED",
+    "unit": "m",
+    "measuredFrames": 1322,
+    "standaloneLeftPalmMaxM": 3.190034902900152e-8,
+    "standaloneRightPalmMaxM": 3.190034902900152e-8,
+    "maxLeftPalmM": 8.260406048066216e-7,
+    "maxRightPalmM": 8.616943318884296e-7,
+    "maxLeftForearmM": 5.778884997198475e-7,
+    "maxRightForearmM": 5.778884997198475e-7,
+    "leftIndexMotionM": 0.08714068681001663,
+    "rightIndexMotionM": 0.08714025467634201,
+    "maximumInactiveWristDriftM": 0.0001802856713766232,
+    "maximumScaleDrift": 0.000001059658302438038,
+    "reached": [
+        "neutral",
+        "flexion",
+        "extension",
+        "deviation-in",
+        "deviation-out",
+        "pronation",
+        "supination",
+        "mirrored",
+        "fingers"
+    ]
+}

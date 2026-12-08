@@ -13,7 +13,7 @@ namespace Neuralife.VirtualHand.UpperLimb
         public Transform leftTargetMarker;
         public Transform rightTargetMarker;
         [Min(4)] public int trajectorySamples = 80;
-        [SerializeField] bool showDiagnostics = true;
+        [SerializeField] bool showDiagnostics;
 
         Vector3[] _leftHistory;
         Vector3[] _rightHistory;
@@ -23,7 +23,11 @@ namespace Neuralife.VirtualHand.UpperLimb
         public bool ShowDiagnostics
         {
             get => showDiagnostics;
-            set => showDiagnostics = value;
+            set
+            {
+                showDiagnostics = value;
+                ApplyMarkerVisibility();
+            }
         }
 
         void Start()
@@ -33,6 +37,20 @@ namespace Neuralife.VirtualHand.UpperLimb
             int capacity = Mathf.Max(4, trajectorySamples);
             _leftHistory = new Vector3[capacity];
             _rightHistory = new Vector3[capacity];
+            ApplyMarkerVisibility();
+        }
+
+        void ApplyMarkerVisibility()
+        {
+            void Set(Transform marker)
+            {
+                if (marker && marker.TryGetComponent(out Renderer renderer)) renderer.enabled = showDiagnostics;
+            }
+            Set(leftTargetMarker);
+            Set(rightTargetMarker);
+            if (!controller) return;
+            Set(controller.leftSpatialTarget);
+            Set(controller.rightSpatialTarget);
         }
 
         void LateUpdate()

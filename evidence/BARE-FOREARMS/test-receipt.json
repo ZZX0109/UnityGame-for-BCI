@@ -1,0 +1,13 @@
+{
+  "result": "Passed",
+  "total": "1",
+  "passed": "1",
+  "failed": "0",
+  "start-time": "2026-12-08 02:55:25Z",
+  "end-time": "2026-12-08 02:55:31Z",
+  "duration": "5.4566557",
+  "unity": "2022.3.62f3c1",
+  "graphics": "Direct3D11",
+  "test": "Neuralife.VirtualHand.PlayTests.BareForearmSkinPlayModeTests.SavedSkinStaysJoinedDuringAuthorizedBilateralMotion",
+  "exit_code": 0
+}

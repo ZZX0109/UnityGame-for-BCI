@@ -146,7 +146,7 @@ namespace Neuralife.VirtualHand.Editor
             diagnostics.controller = armController;
             diagnostics.leftTargetMarker = leftMarker.transform;
             diagnostics.rightTargetMarker = rightMarker.transform;
-            diagnostics.ShowDiagnostics = true;
+            diagnostics.ShowDiagnostics = false;
 
             CreateFloor(sceneRoot.transform);
             CreateLighting(sceneRoot.transform, avatar.transform.position);
@@ -825,9 +825,16 @@ namespace Neuralife.VirtualHand.Editor
             if (!head) return null;
             GameObject anchor = new GameObject("UpperLimbLabFirstPersonAnchor");
             anchor.transform.SetParent(head, false);
-            anchor.transform.localPosition = new Vector3(0f, -0.08f, 0.06f);
-            anchor.transform.localRotation = Quaternion.identity;
+            PlaceFirstPersonAnchor(anchor.transform, avatar);
             return anchor.transform;
+        }
+
+        internal static void PlaceFirstPersonAnchor(Transform anchor, Transform avatar)
+        {
+            // Head-bone local units inherit the FBX import scale. Position the camera in metres.
+            anchor.SetPositionAndRotation(
+                anchor.parent.position + avatar.rotation * new Vector3(0f, .055f, .10f),
+                avatar.rotation * Quaternion.Euler(51f, 0f, 0f));
         }
 
         static Transform FindTransform(Transform root, params string[] names)

@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
+using Neuralife.VirtualHand.Body;
 
 namespace Neuralife.VirtualHand.UpperLimb
 {
@@ -17,12 +18,19 @@ namespace Neuralife.VirtualHand.UpperLimb
         public bool startInFirstPerson;
 
         public bool IsFirstPerson { get; private set; }
+        FirstPersonVisibility bodyVisibility;
 
         void Start()
         {
             if (!controlledCamera) controlledCamera = GetComponent<Camera>();
-            IsFirstPerson = startInFirstPerson && firstPersonAnchor;
-            ApplyView();
+            if (orbitTarget) bodyVisibility = orbitTarget.GetComponent<FirstPersonVisibility>();
+            if (bodyVisibility) bodyVisibility.FirstPersonCamera = controlledCamera;
+            SetView(startInFirstPerson);
+        }
+
+        void OnDisable()
+        {
+            if (IsFirstPerson && bodyVisibility) bodyVisibility.SetFirstPerson(false);
         }
 
         void LateUpdate() => ApplyView();
@@ -44,15 +52,12 @@ namespace Neuralife.VirtualHand.UpperLimb
                 distanceMeters = Mathf.Clamp(distanceMeters - scroll * 0.002f, 1f, 6f);
         }
 
-        public void ToggleView()
-        {
-            IsFirstPerson = !IsFirstPerson;
-            ApplyView();
-        }
+        public void ToggleView() => SetView(!IsFirstPerson);
 
         public void SetView(bool firstPerson)
         {
             IsFirstPerson = firstPerson && firstPersonAnchor;
+            if (bodyVisibility) bodyVisibility.SetFirstPerson(IsFirstPerson);
             ApplyView();
         }
 
