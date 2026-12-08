@@ -323,6 +323,8 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
                 .Append(trackedProvider != null && trackedProvider.SourceCategory == "device" ? "true" : "false")
                 .Append(",\"automatic_assistance_participated\":")
                 .Append(HasAutomaticAssistanceParticipation() ? "true" : "false")
+                .Append(",\"contact_router\":")
+                .Append(contactRouter != null ? contactRouter.ExportDiagnostics() : "null")
                 .Append(",\"keyboard\":").Append(textJson)
                 .Append(",\"piano\":").Append(pianoJson)
                 .Append('}');

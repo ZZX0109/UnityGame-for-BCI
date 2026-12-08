@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
+using System.Text;
 using Neuralife.VirtualHand;
 using Neuralife.VirtualHand.Experiments.DexterousInputLab;
 using Neuralife.VirtualHand.Interaction;
@@ -41,6 +43,33 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
             public FingertipEventContext Context;
         }
 
+        /// <summary>
+        /// Latest actual sampler observation per hand/finger. This is separate
+        /// from Host events so a valid spatial candidate can be distinguished
+        /// from an accepted Down and from a piano/text result.
+        /// </summary>
+        private struct ContactSampleDiagnostic
+        {
+            public bool HasSample;
+            public FingerContactHand Hand;
+            public FingerContactFinger Finger;
+            public int ObjectId;
+            public string TargetId;
+            public Vector3 Point;
+            public Vector3 Normal;
+            public float SignedDistanceM;
+            public bool Valid;
+            public bool CandidateSelected;
+            public bool SubmitAccepted;
+            public string SubmitRefusal;
+            public double FrameTimestamp;
+            public long Epoch;
+            public long Revision;
+            public string InputSource;
+            public string PoseControlSource;
+            public bool Measured;
+        }
+
         public VirtualHandHost host;
         public HandInputRouter inputRouter;
         public ElenaSkinContactSampler[] handSamplers = new ElenaSkinContactSampler[2];
@@ -64,6 +93,8 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
         private readonly string[] lastOrigin = new string[2];
         private readonly long[] lastEpoch = new long[2];
         private readonly bool[] hadContext = new bool[2];
+        private readonly ContactSampleDiagnostic[] latestSamples =
+            new ContactSampleDiagnostic[FingertipIdentity.Count];
         private int pendingCancelFrames;
         private string lastRefusal = string.Empty;
         private FingerContactEvent[] lastDrained = Array.Empty<FingerContactEvent>();
@@ -296,7 +327,31 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
                     TruthSource = truth,
                 };
                 SubmitAttempts++;
-                if (!host.SubmitFingerContact(sample, epoch, revision))
+                bool submitAccepted = host.SubmitFingerContact(sample, epoch, revision);
+                latestSamples[actor] = new ContactSampleDiagnostic
+                {
+                    HasSample = true,
+                    Hand = hand,
+                    Finger = finger,
+                    ObjectId = route.Geometry.objectId,
+                    TargetId = route.Geometry.targetId,
+                    Point = sample.Point,
+                    Normal = sample.Normal,
+                    SignedDistanceM = sample.SignedDistance,
+                    Valid = sample.Valid,
+                    CandidateSelected = route.Geometry != neutralTarget &&
+                        (projection.SignedDistanceM <= maximumCandidateDistanceM ||
+                         projection.SignedDistanceM < 0f),
+                    SubmitAccepted = submitAccepted,
+                    SubmitRefusal = submitAccepted ? string.Empty : "host_contact_submit_refused",
+                    FrameTimestamp = frame.timestamp,
+                    Epoch = epoch,
+                    Revision = revision,
+                    InputSource = frame.inputSource,
+                    PoseControlSource = context.PoseControlSource,
+                    Measured = measured,
+                };
+                if (!submitAccepted)
                 {
                     HostSubmitRefusals++;
                     if (sample.Valid) ValidSampleSubmitRefusals++;
@@ -562,6 +617,71 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
             foreach (KeyValuePair<int, int> entry in activeObjectByActor)
                 if (entry.Value == objectId) count++;
             return count;
+        }
+
+        /// <summary>
+        /// Export aggregate Host routing counters plus the latest real Elena
+        /// fingertip samples. Candidates remain observations; Host events and
+        /// application results are recorded by their respective consumers.
+        /// </summary>
+        public string ExportDiagnostics()
+        {
+            var sb = new StringBuilder(2048);
+            sb.Append("{\"submit_attempts\":").Append(SubmitAttempts)
+                .Append(",\"host_submit_refusals\":").Append(HostSubmitRefusals)
+                .Append(",\"valid_sample_submit_accepts\":").Append(ValidSampleSubmitAccepts)
+                .Append(",\"valid_sample_submit_refusals\":").Append(ValidSampleSubmitRefusals)
+                .Append(",\"invalid_sample_submit_refusals\":").Append(InvalidSampleSubmitRefusals)
+                .Append(",\"missing_frames\":").Append(MissingFrameCount)
+                .Append(",\"missing_samplers\":").Append(MissingSamplerCount)
+                .Append(",\"source_changes\":").Append(SourceChangeCount)
+                .Append(",\"drain_calls\":").Append(DrainCalls)
+                .Append(",\"drained_events\":").Append(DrainedEventCount)
+                .Append(",\"last_refusal\":\"").Append(JsonEscape(lastRefusal)).Append("\"")
+                .Append(",\"latest_samples\":[");
+
+            bool first = true;
+            for (int i = 0; i < latestSamples.Length; i++)
+            {
+                ContactSampleDiagnostic sample = latestSamples[i];
+                if (!sample.HasSample) continue;
+                if (!first) sb.Append(',');
+                first = false;
+                sb.Append("{\"hand\":\"").Append(sample.Hand)
+                    .Append("\",\"finger\":\"").Append(sample.Finger)
+                    .Append("\",\"object_id\":").Append(sample.ObjectId)
+                    .Append(",\"target_id\":\"").Append(JsonEscape(sample.TargetId)).Append("\"")
+                    .Append(",\"point_m\":[").Append(Number(sample.Point.x)).Append(',')
+                    .Append(Number(sample.Point.y)).Append(',').Append(Number(sample.Point.z)).Append(']')
+                    .Append(",\"normal\":[").Append(Number(sample.Normal.x)).Append(',')
+                    .Append(Number(sample.Normal.y)).Append(',').Append(Number(sample.Normal.z)).Append(']')
+                    .Append(",\"signed_distance_m\":").Append(Number(sample.SignedDistanceM))
+                    .Append(",\"valid\":").Append(sample.Valid ? "true" : "false")
+                    .Append(",\"candidate_selected\":").Append(sample.CandidateSelected ? "true" : "false")
+                    .Append(",\"submit_accepted\":").Append(sample.SubmitAccepted ? "true" : "false")
+                    .Append(",\"submit_refusal\":\"").Append(JsonEscape(sample.SubmitRefusal)).Append("\"")
+                    .Append(",\"frame_timestamp\":").Append(Number(sample.FrameTimestamp))
+                    .Append(",\"epoch\":").Append(sample.Epoch)
+                    .Append(",\"revision\":").Append(sample.Revision)
+                    .Append(",\"input_source\":\"").Append(JsonEscape(sample.InputSource)).Append("\"")
+                    .Append(",\"pose_source\":\"").Append(JsonEscape(sample.PoseControlSource)).Append("\"")
+                    .Append(",\"measured\":").Append(sample.Measured ? "true" : "false")
+                    .Append('}');
+            }
+            sb.Append("]}");
+            return sb.ToString();
+        }
+
+        private static string Number(float value) => float.IsNaN(value) || float.IsInfinity(value)
+            ? "null" : value.ToString("R", CultureInfo.InvariantCulture);
+        private static string Number(double value) => double.IsNaN(value) || double.IsInfinity(value)
+            ? "null" : value.ToString("R", CultureInfo.InvariantCulture);
+
+        private static string JsonEscape(string value)
+        {
+            if (string.IsNullOrEmpty(value)) return string.Empty;
+            return value.Replace("\\", "\\\\").Replace("\"", "\\\"")
+                .Replace("\r", "\\r").Replace("\n", "\\n").Replace("\t", "\\t");
         }
 
         private static bool IsFinite(Vector3 value) =>
