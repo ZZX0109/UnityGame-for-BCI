@@ -1,0 +1,70 @@
+{
+ "task": "GLM-H17-137",
+ "round": "r2",
+ "suite": "Neuralife.VirtualHand.Tests.BimanualSpatialReachLabTests",
+ "platform": "PlayMode",
+ "unity": "2022.3.62f3c1 batchmode -runTests",
+ "summary": {
+  "total": "8",
+  "passed": "8",
+  "failed": "0"
+ },
+ "cases": [
+  {
+   "name": "AlternatingReach_EitherOrder_LagReported",
+   "result": "Passed"
+  },
+  {
+   "name": "CommandOnly_Change_CannotScore",
+   "result": "Passed"
+  },
+  {
+   "name": "CrossedHands_MappingIsLive",
+   "result": "Passed"
+  },
+  {
+   "name": "OneFrozenSide_CannotScore",
+   "result": "Passed"
+  },
+  {
+   "name": "SavedScene_Status_Trace_Screenshot",
+   "result": "Passed"
+  },
+  {
+   "name": "StaleGap_AndDuplicateTimestamp_FailClosed",
+   "result": "Passed"
+  },
+  {
+   "name": "Synchronous_RequiresSimultaneousDwell",
+   "result": "Passed"
+  },
+  {
+   "name": "SynchronousReach_BothSides_Scores",
+   "result": "Passed"
+  }
+ ],
+ "receipts": {
+  "codeSha": "22170d0f55ab1043cc0e7818754abd5fdc4876bf",
+  "codeShaNote": "the r2 code+evidence commit, measured from a clean tree BEFORE this receipts file exists",
+  "evidenceHeadSha": "final-HEAD-after-receipts-commit (documented in the receipt commit message; a file cannot contain its own committing SHA)",
+  "unityExitCode": "0",
+  "exitCodeSource": "measured by the runner, not hardcoded",
+  "capture": "r2-scene.png (bilateral hands with target spheres at the fingertips; board shows mode=Synchronous, dwell=0.10/0.10s, both inBand=in, scored=YES, samples=153, wrongSideContacts=0, source=MANUAL actual-bone)",
+  "sceneBuildLog": "scene unchanged from r1 (no builder edits); r2-playmode.log"
+ },
+ "review_responses": {
+  "review_v4_sequential_arrivals_scored_synchronous": "arrival is no longer a forever-latch: Synchronous mode now requires a shared DWELL WINDOW - both tips continuously inside their assigned radii for DwellSecondsRequired (0.10 s) in the same samples; the verdict gate is the completed window (_syncDwellMet), so sequential one-hand-at-a-time arrivals can never score synchronous; pinned by Synchronous_RequiresSimultaneousDwell",
+  "review_v4_tryswaphands_inert": "MeasureSide now maps every hand through TargetForHand(hand), which honors _leftTargetFor live (TrySwapHands reassigns it and resets the dwell window); the uncrossed/crossed control in CrossedHands_MappingIsLive proves the mapping flips",
+  "review_v4_trace_omissions": "ExportTrace now carries per-side ACTUAL tip world positions, the derived source label, per-sample assigned-target distances, dwell accumulated/required, sample count, first/last sample timestamps and wrong-side contact count; the SavedScene test parses the timestamp fields and asserts they are ordered",
+  "review_v4_source_freshness": "samples are DERIVED, never caller-labelled: tips resolve only from the wired driver subtrees (missing rig refuses with missing-actual-rig), the clock is the shared monotonic one (test-only override seam), duplicate timestamps and >5 s sample gaps fail closed and reset the entry state, and target relocation resets the affected side - pinned by StaleGap_AndDuplicateTimestamp_FailClosed"
+ },
+ "spec_metrics_covered": [
+  "per-side path length (leftPathM/rightPathM)",
+  "endpoint error (leftEndpointErrM/rightEndpointErrM)",
+  "onset/arrival lag (arrivalLagS)",
+  "completion or refusal (scored/refusal)",
+  "wrong-side observation (wrongSideContacts + TrySwapHands)",
+  "synchronous dwell window and alternating either-order lag"
+ ],
+ "result": "PASS"
+}
