@@ -2,6 +2,7 @@ using UnityEngine;
 
 namespace Neuralife.VirtualHand
 {
+    [DefaultExecutionOrder(100)]
     [DisallowMultipleComponent]
     public sealed class FirstPersonWrist : MonoBehaviour
     {
@@ -12,6 +13,11 @@ namespace Neuralife.VirtualHand
 
         private Transform lastSafeVisualRoot;
 
+        private void Awake()
+        {
+            FirstPersonBareForearmVisual.EnsureRuntimeVisual(visualRoot);
+        }
+
         private void OnEnable()
         {
             HideVisuals();
@@ -20,6 +26,11 @@ namespace Neuralife.VirtualHand
         private void OnDisable()
         {
             HideVisuals();
+        }
+
+        private void OnDestroy()
+        {
+            FirstPersonBareForearmVisual.DestroyRuntimeVisual(visualRoot);
         }
 
         public bool ApplyTrackedPose(Pose localPose, bool tracked)

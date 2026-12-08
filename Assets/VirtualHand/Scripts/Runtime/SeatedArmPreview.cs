@@ -5,7 +5,7 @@ namespace Neuralife.VirtualHand
     /// <summary>
     /// Optional visual adapter for ControllerHandPair. Shoulder offsets and pole directions are in
     /// metres/body space relative to the explicit bodyOrigin; bodyOrigin scale is ignored. Assign each
-    /// output root to the corresponding sleeve group and point transforms to anchors used by the mesh.
+    /// output root to the corresponding arm group and point transforms to anchors used by the skin mesh.
     /// Output anchors must be separate from the tracked wrist hierarchy.
     /// </summary>
     [DisallowMultipleComponent]
@@ -38,7 +38,7 @@ namespace Neuralife.VirtualHand
         public Vector3 leftElbowPoleBodyDirection = Vector3.down;
         public Vector3 rightElbowPoleBodyDirection = Vector3.down;
 
-        [Header("Optional sleeve roots and bind points")]
+        [Header("Optional arm roots and bind points")]
         public GameObject leftOutputRoot;
         public GameObject rightOutputRoot;
         public Transform leftShoulderPoint;
@@ -71,7 +71,7 @@ namespace Neuralife.VirtualHand
             RightArm = HiddenState(ControllerHandPair.PoseSource.Hidden);
         }
 
-        /// <summary>Refreshes the two sleeve solutions from the pair's current display sources.</summary>
+        /// <summary>Refreshes the two arm solutions from the pair's current display sources.</summary>
         public void Refresh()
         {
             if (!pair)

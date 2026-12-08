@@ -87,7 +87,34 @@ namespace Neuralife.VirtualHand.Editor
             anatomy = new ControllerIndexPointer.IndexAnatomy {
                 baseJoint = Bone("index_03"), tip = Bone("index_03.R_end")
             };
-            FirstPersonWristCuffBuilder.Build(visual.transform, pivot, Bone("middle_01"), Bone("index_01"), Bone("pinky_01"), left);
+            Mesh generatedForearm = FirstPersonBareForearmVisual.CreateMesh(
+                visual.transform, out Material skinMaterial);
+            if (!generatedForearm || !skinMaterial)
+                throw new InvalidOperationException("Could not build a bare Elena forearm from the imported skin rig.");
+
+            string side = left ? "L" : "R";
+            string meshPath = "Assets/VirtualHand/Models/ElenaFF/Generated/FirstPersonBareForearm_" +
+                side + ".asset";
+            Directory.CreateDirectory("Assets/VirtualHand/Models/ElenaFF/Generated");
+            Mesh forearmMesh = SaveMeshInPlace(generatedForearm, meshPath);
+            FirstPersonBareForearmVisual.CreateVisualObject(visual.transform, forearmMesh, skinMaterial);
+        }
+
+        static Mesh SaveMeshInPlace(Mesh generated, string path)
+        {
+            Mesh existing = AssetDatabase.LoadAssetAtPath<Mesh>(path);
+            if (!existing)
+            {
+                AssetDatabase.CreateAsset(generated, path);
+                EditorUtility.SetDirty(generated);
+                return generated;
+            }
+
+            EditorUtility.CopySerialized(generated, existing);
+            existing.name = generated.name;
+            EditorUtility.SetDirty(existing);
+            UnityEngine.Object.DestroyImmediate(generated);
+            return existing;
         }
     }
 }

@@ -5,27 +5,25 @@ using UnityEngine.Rendering;
 namespace Neuralife.VirtualHand
 {
     /// <summary>
-    /// Builds a single open cloth tube from SeatedArmPreview's shoulder, elbow, and wrist outputs.
-    /// Its proximal end sits inside the torso and its distal end overlaps the existing wrist cuff.
+    /// Builds a continuous bare-skin arm tube from SeatedArmPreview's shoulder, elbow, and wrist outputs.
+    /// Its proximal end sits inside the torso and its distal end overlaps the tracked wrist skin.
     /// This component never moves or writes to a tracked wrist or hand transform.
     /// </summary>
     [DisallowMultipleComponent]
     [DefaultExecutionOrder(100)]
-    public sealed class ContinuousArmSleeve : MonoBehaviour
+    public sealed class ContinuousBareArmVisual : MonoBehaviour
     {
         private const int RadialSegments = 32;
         private const int ShoulderRootSegments = 6;
         private const int UpperArmSegments = 18;
         private const int LowerArmSegments = 24;
         private const int RingCount = ShoulderRootSegments + UpperArmSegments + LowerArmSegments + 1;
-        private const string WovenMaterialName = "First Person Woven Cuff";
-
         [Header("Preview and mesh mount")]
         public SeatedArmPreview preview;
         [Tooltip("Optional mesh-space root. If unset, the preview body origin is used, then this transform.")]
         public Transform mountRoot;
-        [Tooltip("Assign the generated FirstPersonWristCuff material. If empty, it is found on the pair's hand renderers.")]
-        public Material weaveMaterial;
+        [Tooltip("Assign the Elena skin material. If empty, it is found on the pair's hand renderers.")]
+        public Material skinMaterial;
         public bool renderLeft = true;
         public bool renderRight = true;
 
@@ -33,8 +31,8 @@ namespace Neuralife.VirtualHand
         [Tooltip("Extends the shoulder opening back and inward beneath the torso.")]
         public float shoulderRootInsetBackMeters = 0.075f;
         public float shoulderRootInsetXMeters = 0.04f;
-        [Tooltip("Ends the sleeve beneath the existing forearm cuff so the two garments overlap.")]
-        public float wristCuffOverlapMeters = 0.06f;
+        [Tooltip("Extends the bare arm slightly past the wrist skin to hide the mesh seam.")]
+        public float wristSkinOverlapMeters = 0.012f;
         [Range(0.45f, 1.2f)]
         public float crossSectionDepthScale = 0.88f;
 
@@ -109,9 +107,9 @@ namespace Neuralife.VirtualHand
                 return;
             }
 
-            EnsureArmMesh(left, "Continuous arm sleeve L", mount);
-            EnsureArmMesh(right, "Continuous arm sleeve R", mount);
-            ResolveWeaveMaterial();
+            EnsureArmMesh(left, "Continuous bare arm L", mount);
+            EnsureArmMesh(right, "Continuous bare arm R", mount);
+            ResolveSkinMaterial();
             ApplyMaterial(left);
             ApplyMaterial(right);
             UpdateWinding(left, mount);
@@ -187,7 +185,12 @@ namespace Neuralife.VirtualHand
                 float v = (float)ring / (RingCount - 1);
                 int row = ring * RadialSegments;
                 for (int segment = 0; segment < RadialSegments; segment++)
-                    data.uv[row + segment] = new Vector2((float)segment / RadialSegments, v);
+                {
+                    float angle = (float)segment / RadialSegments * Mathf.PI * 2f;
+                    data.uv[row + segment] = new Vector2(
+                        .34f + .095f * Mathf.Cos(angle),
+                        .52f + .045f * Mathf.Sin(angle) + (v - .5f) * .18f);
+                }
             }
 
             int index = 0;
@@ -212,34 +215,36 @@ namespace Neuralife.VirtualHand
             }
         }
 
-        private void ResolveWeaveMaterial()
+        private void ResolveSkinMaterial()
         {
-            if (weaveMaterial || !preview || !preview.pair || searchedPair == preview.pair)
+            if (skinMaterial || !preview || !preview.pair || searchedPair == preview.pair)
                 return;
 
             searchedPair = preview.pair;
-            weaveMaterial = FindWovenMaterial(preview.pair.leftWrist);
-            if (!weaveMaterial)
-                weaveMaterial = FindWovenMaterial(preview.pair.rightWrist);
+            skinMaterial = FindSkinMaterial(preview.pair.leftWrist);
+            if (!skinMaterial)
+                skinMaterial = FindSkinMaterial(preview.pair.rightWrist);
         }
 
-        private static Material FindWovenMaterial(FirstPersonWrist wrist)
+        private static Material FindSkinMaterial(FirstPersonWrist wrist)
         {
-            if (!wrist) return null;
-            Renderer[] renderers = wrist.GetComponentsInChildren<Renderer>(true);
+            if (!wrist || !wrist.visualRoot) return null;
+            SkinnedMeshRenderer[] renderers = wrist.visualRoot.GetComponentsInChildren<SkinnedMeshRenderer>(true);
             for (int i = 0; i < renderers.Length; i++)
             {
-                Material material = renderers[i] ? renderers[i].sharedMaterial : null;
-                if (material && material.name.IndexOf(WovenMaterialName, StringComparison.OrdinalIgnoreCase) >= 0)
-                    return material;
+                if (!renderers[i]) continue;
+                Material[] materials = renderers[i].sharedMaterials;
+                for (int j = 0; j < materials.Length; j++)
+                    if (materials[j] && materials[j].name.IndexOf("skin", StringComparison.OrdinalIgnoreCase) >= 0)
+                        return materials[j];
             }
             return null;
         }
 
         private void ApplyMaterial(ArmMesh data)
         {
-            if (data.renderer && data.renderer.sharedMaterial != weaveMaterial)
-                data.renderer.sharedMaterial = weaveMaterial;
+            if (data.renderer && data.renderer.sharedMaterial != skinMaterial)
+                data.renderer.sharedMaterial = skinMaterial;
         }
 
         private static void UpdateWinding(ArmMesh data, Transform mount)
@@ -263,7 +268,7 @@ namespace Neuralife.VirtualHand
             bool isLeft, bool enabledForSide, Transform mount)
         {
             SetVisible(data, false);
-            if (!enabledForSide || !state.visible || !data.mesh || !weaveMaterial)
+            if (!enabledForSide || !state.visible || !data.mesh || !skinMaterial)
                 return;
 
             Transform bodyOrigin = preview.bodyOrigin;
@@ -324,9 +329,9 @@ namespace Neuralife.VirtualHand
                 rootLength = 0.04f;
             }
 
-            float overlap = Mathf.Clamp(wristCuffOverlapMeters, 0f, lowerLength * 0.35f);
-            Vector3 cuffEnd = wrist - lowerDirection * overlap;
-            float lowerPathLength = Vector3.Distance(elbow, cuffEnd);
+            float overlap = Mathf.Clamp(wristSkinOverlapMeters, 0f, lowerLength * 0.35f);
+            Vector3 wristEnd = wrist + lowerDirection * overlap;
+            float lowerPathLength = Vector3.Distance(elbow, wristEnd);
             if (lowerPathLength < 0.01f)
                 return false;
 
@@ -347,7 +352,7 @@ namespace Neuralife.VirtualHand
             Vector3 upperP1 = shoulder + upperDirection * (upperLength * 0.34f);
             Vector3 upperP2 = elbow - jointDirection * jointHandle;
             Vector3 lowerP1 = elbow + jointDirection * jointHandle;
-            Vector3 lowerP2 = cuffEnd - lowerDirection * (lowerPathLength * 0.34f);
+            Vector3 lowerP2 = wristEnd - lowerDirection * (lowerPathLength * 0.34f);
 
             Vector3 previousLateral = Vector3.zero;
             bool hasPreviousLateral = false;
@@ -374,7 +379,7 @@ namespace Neuralife.VirtualHand
             for (int step = 1; step <= LowerArmSegments; step++)
             {
                 float t = (float)step / LowerArmSegments;
-                EvaluateBezier(elbow, lowerP1, lowerP2, cuffEnd, t, out Vector3 center, out Vector3 tangent);
+                EvaluateBezier(elbow, lowerP1, lowerP2, wristEnd, t, out Vector3 center, out Vector3 tangent);
                 float radius = SmoothRadius(elbowRadius, wristRadius, t, 0.09f);
                 if (!WriteRing(data, lowerStartRing + step, center, tangent, radius, depthScale,
                     bodyRight, bodyUp, ref previousLateral, ref hasPreviousLateral)) return false;

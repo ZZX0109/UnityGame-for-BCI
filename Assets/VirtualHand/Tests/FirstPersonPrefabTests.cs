@@ -46,5 +46,49 @@ namespace Neuralife.VirtualHand.Tests
             }
             finally { UnityEngine.Object.DestroyImmediate(origin); }
         }
+
+        [Test]
+        public void FirstPersonHandsUseBareSkinForearmsAndDisableLegacyCuffs()
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/VirtualHand/Prefabs/ElenaFF/FirstPersonHands.prefab");
+            Assert.IsNotNull(prefab);
+            var root = UnityEngine.Object.Instantiate(prefab);
+            try
+            {
+                var pair = root.GetComponent<ControllerHandPair>();
+                Assert.IsNotNull(pair);
+                AssertBareForearm(pair.leftWrist);
+                AssertBareForearm(pair.rightWrist);
+            }
+            finally { UnityEngine.Object.DestroyImmediate(root); }
+        }
+
+        private static void AssertBareForearm(FirstPersonWrist wrist)
+        {
+            Assert.IsNotNull(wrist);
+            Assert.IsNotNull(wrist.visualRoot);
+
+            FirstPersonBareForearmVisual.EnsureRuntimeVisual(wrist.visualRoot);
+            Transform forearm = wrist.visualRoot.Find(FirstPersonBareForearmVisual.VisualObjectName);
+            Assert.IsNotNull(forearm, "A skin forearm mesh should be created for the Elena hand.");
+            MeshFilter filter = forearm.GetComponent<MeshFilter>();
+            Assert.IsNotNull(filter);
+            Assert.IsNotNull(filter.sharedMesh);
+            Assert.Greater(filter.sharedMesh.vertexCount, 0);
+            var renderer = forearm.GetComponent<MeshRenderer>();
+            Assert.IsNotNull(renderer);
+            Assert.IsNotNull(renderer.sharedMaterial);
+            StringAssert.Contains("skin", renderer.sharedMaterial.name.ToLowerInvariant());
+
+            Transform legacyCuff = wrist.visualRoot.Find("Woven wrist cuff");
+            if (legacyCuff)
+            {
+                var legacyRenderer = legacyCuff.GetComponent<Renderer>();
+                Assert.IsNotNull(legacyRenderer);
+                Assert.IsFalse(legacyRenderer.enabled, "The legacy woven cuff must be hidden.");
+            }
+
+            FirstPersonBareForearmVisual.DestroyRuntimeVisual(wrist.visualRoot);
+        }
     }
 }
