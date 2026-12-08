@@ -1,0 +1,68 @@
+{
+ "task": "GLM-H13-102",
+ "round": "r3",
+ "suite": "Neuralife.VirtualHand.Tests.HoverPressFrameGateTests",
+ "platform": "PlayMode",
+ "unity": "2022.3.62f3c1 batchmode -runTests",
+ "summary": {
+  "total": "8",
+  "passed": "8",
+  "failed": "0"
+ },
+ "cases": [
+  {
+   "name": "CalibrationChange_CancelsLiveHold",
+   "result": "Passed"
+  },
+  {
+   "name": "FirstBelow_Teleport_Lateral_NeverPress",
+   "result": "Passed"
+  },
+  {
+   "name": "NullArrays_RefusedTyped_NeverDereferenced",
+   "result": "Passed"
+  },
+  {
+   "name": "SavedScene_CapturePng",
+   "result": "Passed"
+  },
+  {
+   "name": "SourceSwitch_ResetsTrajectory_ForwardsOnce",
+   "result": "Passed"
+  },
+  {
+   "name": "StaleReplay_NeverPresses",
+   "result": "Passed"
+  },
+  {
+   "name": "ThreeUnseenCases_CommitThroughBridge",
+   "result": "Passed"
+  },
+  {
+   "name": "UnseenApproach_CommitsExactlyOneKey",
+   "result": "Passed"
+  }
+ ],
+ "receipts": {
+  "codeSha": "8f4aa7ba45f557be3a5aa4297cc0f3205881d1f2",
+  "codeShaNote": "the r3 code+evidence commit, measured from a clean tree BEFORE this receipts file exists",
+  "evidenceHeadSha": "final-HEAD-after-receipts-commit (documented in the receipt commit message; a file cannot contain its own committing SHA)",
+  "unityExitCode": "0",
+  "exitCodeSource": "measured by the runner, not hardcoded",
+  "capture": "r1-scene.png (regenerated each run by SavedScene_CapturePng; calibrated board slab + three colored key visuals)"
+ },
+ "review_responses": {
+  "review_v9_loop_never_runs": "ThreeUnseenCases descent now STARTS at 0 mm and steps 1 mm per frame to 4.5 mm depth (Mathf.Min caps the last step): the loop body runs 5 times per case; the r2 version initialized depth=0.01f against while(depth<0.005f) so the legal-descent loop never executed",
+  "review_v9_bypass_satisfies_assertion": "the direct-to-ingress bypass probe is REMOVED entirely; IsHeld must hold strictly through the gate path (SubmitPreflightFrame), so a gate fault cannot be masked by an ingress-side success",
+  "review_v9_no_exact_text_assertion": "each of the three cases asserts the accepted H12-022 bridge Text equals the exact cumulative commit 'q'/'qw'/'qwe' (lowercase: no Shift latch in these cases) - the exact H12-022 text assertion the review asked for",
+  "review_v9_calibration_reset_can_open_or_retain": "NotifyCalibrationChanged reset now forwards the frame with ALL FIVE distal validity bits masked (deep-copied arrays): depth readings from the OLD calibration are never judged, and the accepted ingress types its own CancelEpisode for any live hold (CalibrationChange_CancelsLiveHold proves a real 4.5 mm hold is cancelled by the reset path)",
+  "review_v9_null_validity_deref": "the gate top refuses null jointPoses/jointValidity AND short (< JointCount) arrays with the typed label 'frame-arrays-missing' before any indexing, mirroring the accepted ingress's own guard (NullArrays_RefusedTyped_NeverDereferenced asserts both null and short cases, zero forwarding)",
+  "review_v9_author_6_of_6_not_proving_acceptance": "the two new tests pin the acceptance semantics themselves: a live hold cancelled through the ingress's loss path, and the exact committed text through the bridge - plus the rewritten three-case loop proving the gate permits legal approaches end-to-end; PlayMode 8/8, EXIT 0"
+ },
+ "boundaries": {
+  "sharedFilesEdited": "none this round (r1 additive asmdef references unchanged)",
+  "ingressClassifierTextConsumer": "UNTOUCHED (H12-106 / H12-151 / H12-022 / H13-101 calibration all read-only)",
+  "logs": "r3-playmode.log + r3-playmode.xml sanitized (bracket-free user token)"
+ },
+ "result": "PASS"
+}
