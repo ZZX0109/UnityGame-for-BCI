@@ -9,6 +9,8 @@
 // operator's hand does, but are never outcomes. Software simulation only
 // — no patient measurement.
 using System.Collections;
+using System.Collections.Generic;
+using System.Reflection;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.TestTools;
@@ -1289,6 +1291,107 @@ namespace Neuralife.VirtualHand.Rehabilitation
                     report.Terminal,
                     "the terminal outcome is Interrupted");
             }
+        }
+
+        /// <summary>r10 (review R9): drives a RIGHT-index hold to the
+        /// ACHIEVED latch through the routed authorized lane, shared by
+        /// the two post-achievement regressions below.</summary>
+        IEnumerator AchieveRightIndexHold()
+        {
+            var target = new float[3];
+            yield return MeasureTargetDegRouted(HandSide.Right, 3, 0.5f,
+                target);
+            Assert.IsTrue(_hold.ConfigureTarget(HandSide.Right, "index",
+                target, 8f, 0.02f));
+            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 3, 0.5f));
+            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 4, 0.5f));
+            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 5, 0.5f));
+            yield return OperatorSettleBones(HandSide.Right);
+
+            double t = 100.0;
+            int guard = 0;
+            while (!_hold.EvaluateHold().Achieved && guard++ < 20)
+            {
+                // REAL waits: the dwell clock is the authorized frame's
+                // own TimestampS, and batchmode frames are ~40us apart -
+                // only a real gap accrues dwell fast enough
+                yield return ObserveAfterRealWait(t, 0.05f);
+                t += 0.05;
+            }
+            Assert.IsTrue(_hold.EvaluateHold().Achieved,
+                "the hold achieved before the post-achievement " +
+                "regression (refusal: " + _hold.LastRefusal + ")");
+            _lastObserveTime = t;
+        }
+
+        double _lastObserveTime;
+
+        [UnityTest]
+        public IEnumerator PostAchievement_BoneInvalid_KeepsAchieved()
+        {
+            // the real assertion of the regression above, in a form the
+            // helper cannot swallow: the observe after the bone loss
+            // refuses, and the achieved outcome is untouched
+            yield return SetUp();
+            yield return AchieveRightIndexHold();
+
+            var field = typeof(HandJointLab).GetField("_boundBones",
+                BindingFlags.NonPublic | BindingFlags.Instance);
+            var bound = (Dictionary<HandSide, Dictionary<int, Transform>>)
+                field.GetValue(_lab);
+            bound[HandSide.Right].Remove(3);
+
+            bool admitted = Admit();
+            Assert.IsTrue(admitted, "the post-achievement frame admits");
+            yield return null;
+            bool ok = _hold.ObserveActual(_lastObserveTime + 0.05);
+            Assert.IsFalse(ok,
+                "the bone-invalid sample refuses (r: " +
+                _hold.LastRefusal + ")");
+            StringAssert.Contains("actual-bone-unavailable",
+                _hold.LastRefusal);
+
+            var report = _hold.EvaluateHold();
+            Assert.IsTrue(report.Achieved,
+                "the achieved latch survives the bone loss");
+            Assert.IsFalse(report.Interrupted,
+                "a post-achievement bone loss is never an interruption");
+            Assert.AreEqual(
+                FingerHoldStabilityLab.TerminalOutcome.
+                    ReleasedAfterAchieved,
+                report.Terminal,
+                "the terminal outcome stays in the achieved family");
+        }
+
+        [UnityTest]
+        public IEnumerator PostAchievement_AuthLoss_NeverInterrupts()
+        {
+            // r10 (review R9): source/epoch loss (revoked grant, lane
+            // inactive) after the achieved latch must NOT flip the
+            // terminal to Interrupted either
+            yield return SetUp();
+            yield return AchieveRightIndexHold();
+
+            Assert.IsTrue(_host.RevokeAuthorizedInput(_grant),
+                "the grant revokes post-achievement");
+            bool ok = _hold.ObserveActual(_lastObserveTime + 0.05);
+            Assert.IsFalse(ok,
+                "the revoked sample refuses (r: " +
+                _hold.LastRefusal + ")");
+            StringAssert.Contains("no active authorized ingress",
+                _hold.LastRefusal);
+
+            var report = _hold.EvaluateHold();
+            Assert.IsTrue(report.Achieved,
+                "the achieved latch survives the authorization loss");
+            Assert.IsFalse(report.Interrupted,
+                "a post-achievement authorization loss is never an " +
+                "interruption");
+            Assert.AreEqual(
+                FingerHoldStabilityLab.TerminalOutcome.
+                    ReleasedAfterAchieved,
+                report.Terminal,
+                "the terminal outcome stays in the achieved family");
         }
 
         [UnityTest]

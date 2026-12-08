@@ -623,9 +623,21 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 var reading = lab.ReadDrivenJoint(_side, _channels[i]);
                 if (!reading.Valid)
                 {
-                    report.Reason = InterruptionReason.BoneUnavailable;
-                    report.Interrupted = true;
-                    report.Terminal = TerminalOutcome.Interrupted;
+                    // r10 (review R9): a post-completion bone-invalid
+                    // sample never flips an achieved hold into an
+                    // interruption - single terminal outcome
+                    if (report.Achieved)
+                    {
+                        report.Terminal =
+                            TerminalOutcome.ReleasedAfterAchieved;
+                    }
+                    else
+                    {
+                        report.Reason =
+                            InterruptionReason.BoneUnavailable;
+                        report.Interrupted = true;
+                        report.Terminal = TerminalOutcome.Interrupted;
+                    }
                     report.InterruptionCount++;
                     RestartDwell(timestampSeconds);
                     LastRefusal = "actual-bone-unavailable " + _side +

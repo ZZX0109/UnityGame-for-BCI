@@ -1,1 +1,1 @@
-{"task": "GLM-H17-138", "softwareOutput": "virtual-hand simulation, no patient measurement or clinical claim", "sample": {"timestamp": 67.104, "side": "Left", "finger": "index", "source": "authorized:Manual@epoch=1", "driftDeg": 0, "insideTolerance": true}}
+{"task": "GLM-H17-138", "softwareOutput": "virtual-hand simulation, no patient measurement or clinical claim", "sample": {"timestamp": 71.226, "side": "Left", "finger": "index", "source": "authorized:Manual@epoch=1", "driftDeg": 0, "insideTolerance": true}}

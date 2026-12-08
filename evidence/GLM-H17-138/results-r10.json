@@ -1,0 +1,134 @@
+{
+  "task": "GLM-H17-138",
+  "round": "r10",
+  "generatedUtc": "2026-12-08T14:58:49.015354+00:00",
+  "platform": "PlayMode",
+  "unity": "2022.3.62f3c1",
+  "filter": "Neuralife.VirtualHand.Rehabilitation.FingerHoldStabilityLabTests",
+  "total": 24,
+  "passed": 24,
+  "failed": 0,
+  "cases": [
+    {
+      "name": "Neuralife.VirtualHand.Rehabilitation.FingerHoldStabilityLabTests.AuthorizedGapBeyondCap_RestartsDwell",
+      "result": "Passed",
+      "durationS": 2.301741
+    },
+    {
+      "name": "Neuralife.VirtualHand.Rehabilitation.FingerHoldStabilityLabTests.CallerTimeJump_CannotMintDwell",
+      "result": "Passed",
+      "durationS": 1.816376
+    },
+    {
+      "name": "Neuralife.VirtualHand.Rehabilitation.FingerHoldStabilityLabTests.Dropout_InterruptsAndRestartsDwell",
+      "result": "Passed",
+      "durationS": 3.821238
+    },
+    {
+      "name": "Neuralife.VirtualHand.Rehabilitation.FingerHoldStabilityLabTests.ExportTrace_MachineReadable_WithProvenance",
+      "result": "Passed",
+      "durationS": 1.817059
+    },
+    {
+      "name": "Neuralife.VirtualHand.Rehabilitation.FingerHoldStabilityLabTests.FreshTrial_StartsClean_NoStaleStateLeak",
+      "result": "Passed",
+      "durationS": 3.467001
+    },
+    {
+      "name": "Neuralife.VirtualHand.Rehabilitation.FingerHoldStabilityLabTests.FrozenBone_NeverAchieves",
+      "result": "Passed",
+      "durationS": 0.133645
+    },
+    {
+      "name": "Neuralife.VirtualHand.Rehabilitation.FingerHoldStabilityLabTests.Hold_UnseenTargetAndDwell_ScoresActualBone",
+      "result": "Passed",
+      "durationS": 1.944442
+    },
+    {
+      "name": "Neuralife.VirtualHand.Rehabilitation.FingerHoldStabilityLabTests.InvalidConfigurations_TypedRefusals",
+      "result": "Passed",
+      "durationS": 0.132061
+    },
+    {
+      "name": "Neuralife.VirtualHand.Rehabilitation.FingerHoldStabilityLabTests.MultiFrameCadence_ActualDurationPositive",
+      "result": "Passed",
+      "durationS": 2.166911
+    },
+    {
+      "name": "Neuralife.VirtualHand.Rehabilitation.FingerHoldStabilityLabTests.NonMonotonicTimestamp_TypedInterruption",
+      "result": "Passed",
+      "durationS": 0.13157
+    },
+    {
+      "name": "Neuralife.VirtualHand.Rehabilitation.FingerHoldStabilityLabTests.PostAchievement_AuthLoss_NeverInterrupts",
+      "result": "Passed",
+      "durationS": 2.045938
+    },
+    {
+      "name": "Neuralife.VirtualHand.Rehabilitation.FingerHoldStabilityLabTests.PostAchievement_BoneInvalid_KeepsAchieved",
+      "result": "Passed",
+      "durationS": 2.050562
+    },
+    {
+      "name": "Neuralife.VirtualHand.Rehabilitation.FingerHoldStabilityLabTests.PreAchieveInterruption_ExclusiveOutcome",
+      "result": "Passed",
+      "durationS": 0.573901
+    },
+    {
+      "name": "Neuralife.VirtualHand.Rehabilitation.FingerHoldStabilityLabTests.ReplayedRevision_FailsClosed_BeforeScoring",
+      "result": "Passed",
+      "durationS": 2.120777
+    },
+    {
+      "name": "Neuralife.VirtualHand.Rehabilitation.FingerHoldStabilityLabTests.ReplaySource_Refused_EvenWhenGeometryMoves",
+      "result": "Passed",
+      "durationS": 1.819453
+    },
+    {
+      "name": "Neuralife.VirtualHand.Rehabilitation.FingerHoldStabilityLabTests.SavedScene_Exists_WithExpectedWiring",
+      "result": "Passed",
+      "durationS": 0.13318
+    },
+    {
+      "name": "Neuralife.VirtualHand.Rehabilitation.FingerHoldStabilityLabTests.SavedSceneKeyboard_EscMidTrial_StopsRoutingScoring",
+      "result": "Passed",
+      "durationS": 0.764512
+    },
+    {
+      "name": "Neuralife.VirtualHand.Rehabilitation.FingerHoldStabilityLabTests.SavedSceneKeyboard_PlanKeys_QWE_BothSides",
+      "result": "Passed",
+      "durationS": 6.357103
+    },
+    {
+      "name": "Neuralife.VirtualHand.Rehabilitation.FingerHoldStabilityLabTests.SpoofedFrameTimestampGap_CannotMintDwell",
+      "result": "Passed",
+      "durationS": 1.825834
+    },
+    {
+      "name": "Neuralife.VirtualHand.Rehabilitation.FingerHoldStabilityLabTests.StaleEpoch_AfterRevoke_CannotScore",
+      "result": "Passed",
+      "durationS": 1.822492
+    },
+    {
+      "name": "Neuralife.VirtualHand.Rehabilitation.FingerHoldStabilityLabTests.TerminalOutcome_Immutable_AfterAchieved_BothSides",
+      "result": "Passed",
+      "durationS": 26.806871
+    },
+    {
+      "name": "Neuralife.VirtualHand.Rehabilitation.FingerHoldStabilityLabTests.TwoEndpointOneSecondGap_CannotScore",
+      "result": "Passed",
+      "durationS": 3.81877
+    },
+    {
+      "name": "Neuralife.VirtualHand.Rehabilitation.FingerHoldStabilityLabTests.VisualCapture_BilateralScene_Legible",
+      "result": "Passed",
+      "durationS": 2.291802
+    },
+    {
+      "name": "Neuralife.VirtualHand.Rehabilitation.FingerHoldStabilityLabTests.WrongSide_MotionCannotScore",
+      "result": "Passed",
+      "durationS": 1.182453
+    }
+  ],
+  "notes": "R9 rework closure: bone-unavailable refusal path now guards the achieved latch (single terminal outcome); new regressions PostAchievement_BoneInvalid_KeepsAchieved + PostAchievement_AuthLoss_NeverInterrupts (both pass); pre-achievement interruption negative retained."
+}
