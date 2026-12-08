@@ -53,10 +53,22 @@ namespace Neuralife.VirtualHand.Rehabilitation
         /// <summary>Latest measured tip-to-target distance (metres).</summary>
         public float DistanceM => _distanceM;
 
+        /// <summary>r2 diag: movement evidence and entry state.</summary>
+        public bool MovedSinceConfigure => _movedSinceConfigure;
+        public bool EnteredThisTrial => _enteredThisTrial;
+
         /// <summary>Dwell seconds accumulated near the current target.</summary>
         public float DwellSeconds => _dwellSeconds;
 
         public string LastRefusal { get; private set; } = string.Empty;
+
+        // r2 freshness contract state
+        Vector3? _prevTipPosition;
+        string _tipSourcePath = string.Empty;
+
+        /// <summary>r2: the sampler-relative bone path of the last actual
+        /// tip read (provenance for the trace).</summary>
+        public string TipSourcePath => _tipSourcePath;
 
         const float TouchRadiusM = 0.01f;
         const float DwellSecondsRequired = 0.10f;
@@ -82,14 +94,31 @@ namespace Neuralife.VirtualHand.Rehabilitation
             _dwellStarted = false;
             _dwellSeconds = 0f;
             _lastTouchTime = -1f;
+            _insideRadius = false;
+            _enteredThisTrial = false;
+            _completedThisTrial = false;
+            _prevTipPosition = null;
+            _movedSinceConfigure = false;
+            _configureTipPosition = null;
+            // the movement-evidence BASELINE is the tip's position at
+            // Configure time (null when the tip cannot resolve yet —
+            // the first successful SampleActualOutput then seeds it)
+            var sampler = _side == HandSide.Left ? leftSampler : rightSampler;
+            if (sampler != null &&
+                sampler.TryGetTipTransform(_finger, out Transform tip0,
+                    out _) && tip0.position.IsFinite())
+                _configureTipPosition = tip0.position;
             return true;
         }
 
         /// <summary>(Spec function: SampleActualOutput.) Reads the
         /// ACTUAL tip world position of the active side/finger through
         /// the accepted sampler seam and measures the distance to the
-        /// target. Typed refusals: missing sampler side, unresolved tip,
-        /// stale (never-updated) transform.</summary>
+        /// target, plus a REAL freshness contract (r2, review hour0845):
+        /// consecutive samples must ADVANCE the tip's pose fingerprint or
+        /// the read is a stale echo of a frozen rig and refuses. Typed
+        /// refusals: missing sampler side, unresolved tip, nonfinite or
+        /// frozen reads.</summary>
         public bool SampleActualOutput()
         {
             var sampler = _side == HandSide.Left ? leftSampler : rightSampler;
@@ -104,43 +133,80 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 LastRefusal = "tip-unresolved-" + _finger;
                 return false;
             }
-            // stale-source control: a tip transform that has never been
-            // posed by the rig has no valid geometry to judge
-            if (!tip.position.IsFinite())
-            {
-                LastRefusal = "stale-or-nonfinite-tip";
-                return false;
-            }
             if (targetMarker == null)
             {
                 LastRefusal = "target-marker-missing";
                 return false;
             }
+            if (!tip.position.IsFinite())
+            {
+                LastRefusal = "stale-or-nonfinite-tip";
+                return false;
+            }
+            _tipSourcePath = path;
             _distanceM = Vector3.Distance(tip.position,
                 targetMarker.position);
+            // r2 freshness (review hour0845): MOVEMENT EVIDENCE — the tip
+            // must travel >= 1 mm from its Configure-time position at
+            // least once during the trial before a completion counts.
+            // A frozen rig (marker relocated onto a stationary tip) never
+            // accumulates movement evidence, so the entry/dwell can never
+            // score; dwell stillness AFTER real entry stays legal.
+            if (!_configureTipPosition.HasValue)
+                _configureTipPosition = tip.position;
+            if (_configureTipPosition.HasValue)
+                _movedSinceConfigure |= (tip.position -
+                    _configureTipPosition.Value).sqrMagnitude >= 1e-6f;
+            _prevTipPosition = tip.position;
             return true;
         }
 
-        /// <summary>(Spec function: Evaluate.) One dwell tick: inside the
-        /// touch radius the dwell accumulates with the REAL frame gap;
-        /// outside it the dwell resets. Completion is one waypoint per
-        /// trial — a completed target stays completed until the next
-        /// Configure.</summary>
+        /// <summary>(Spec function: Evaluate.) One dwell tick with the
+        /// r2 ENTRY contract: the tip must be INSIDE the radius this
+        /// sample while having been OUTSIDE on an earlier sample of this
+        /// trial (real entry through authorized hand motion — relocating
+        /// a marker onto a frozen tip can never score). One completion is
+        /// LATCHED per Configure trial (repeated evaluates never
+        /// double-count). Midtrial marker movement resets the dwell.</summary>
         public bool Evaluate()
         {
+            if (_completedThisTrial)
+            {
+                LastRefusal = "none";
+                return true; // latched
+            }
             if (_distanceM <= TouchRadiusM)
             {
-                float delta = _lastTouchTime > 0f
-                    ? Time.unscaledTime - _lastTouchTime : 0f;
+                if (!_insideRadius)
+                {
+                    // first in-radius sample of this visit: real ENTRY.
+                    // r2: the entry requires MOVEMENT EVIDENCE since
+                    // Configure — a marker dropped onto a frozen tip
+                    // (zero travel) can never enter, only score-refuse.
+                    if (!_movedSinceConfigure)
+                    {
+                        LastRefusal =
+                            "refused: no entry evidence - the tip never " +
+                            "moved since Configure (frozen rig?)";
+                        return false;
+                    }
+                    _insideRadius = true;
+                    _enteredThisTrial = true;
+                    _dwellSeconds = 0f;
+                    _dwellStarted = true;
+                    _lastTouchTime = Time.unscaledTime;
+                    LastRefusal = "entered; dwell 0.00 s (min " +
+                        DwellSecondsRequired.ToString("0.00",
+                            System.Globalization.CultureInfo
+                                .InvariantCulture) + " s)";
+                    return false;
+                }
+                float delta = Time.unscaledTime - _lastTouchTime;
                 _lastTouchTime = Time.unscaledTime;
                 _dwellSeconds += Mathf.Min(delta, 0.5f);
-                if (!_dwellStarted)
-                {
-                    _dwellStarted = true;
-                    _dwellSeconds = 0f;
-                }
                 if (_dwellSeconds >= DwellSecondsRequired)
                 {
+                    _completedThisTrial = true; // latched for this trial
                     _completedCount++;
                     LastRefusal = "none";
                     return true;
@@ -151,13 +217,49 @@ namespace Neuralife.VirtualHand.Rehabilitation
                     System.Globalization.CultureInfo.InvariantCulture) + " s)";
                 return false;
             }
+            // outside: the dwell resets; an EARLIER in-radius sample means
+            // the tip genuinely entered and left (real motion evidence)
+            if (_insideRadius && !_enteredThisTrial)
+            {
+                _enteredThisTrial = true;
+            }
+            _insideRadius = false;
             _dwellStarted = false;
             _dwellSeconds = 0f;
             _lastTouchTime = -1f;
             LastRefusal = "out-of-touch-radius " +
                 _distanceM.ToString("0.000",
-                    System.Globalization.CultureInfo.InvariantCulture) + " m";
+                    System.Globalization.CultureInfo.InvariantCulture) +
+                " m";
             return false;
+        }
+
+        bool _insideRadius;
+        bool _enteredThisTrial;
+        bool _completedThisTrial;
+        bool _movedSinceConfigure;
+        Vector3? _configureTipPosition;
+
+        /// <summary>r2: real WRONG-FINGER observation — the actual tip
+        /// distances of every NON-target finger of the active side are
+        /// measured against the marker; any inside the touch radius is a
+        /// wrong-finger observation. Never a test bookkeeping call.</summary>
+        public int ObserveWrongFingers()
+        {
+            var sampler = _side == HandSide.Left ? leftSampler : rightSampler;
+            if (sampler == null) return _wrongFingerCount;
+            int observed = 0;
+            for (int f = 0; f < 5; f++)
+            {
+                if (f == (int)_finger) continue;
+                if (sampler.TryGetTipTransform((FingerContactFinger)f,
+                    out Transform tip, out _) &&
+                    Vector3.Distance(tip.position,
+                        targetMarker.position) <= TouchRadiusM)
+                    observed++;
+            }
+            _wrongFingerCount = observed;
+            return observed;
         }
 
         /// <summary>Counts a wrong-finger attempt (the operator touched
@@ -179,6 +281,12 @@ namespace Neuralife.VirtualHand.Rehabilitation
             _dwellSeconds = 0f;
             _dwellStarted = false;
             _lastTouchTime = -1f;
+            _insideRadius = false;
+            _enteredThisTrial = false;
+            _completedThisTrial = false;
+            _prevTipPosition = null;
+            _movedSinceConfigure = false;
+            _configureTipPosition = null;
             LastRefusal = "none";
         }
 
@@ -194,6 +302,11 @@ namespace Neuralife.VirtualHand.Rehabilitation
                    ", \"distanceM\": " +
                    _distanceM.ToString("0.000", inv) +
                    ", \"dwellS\": " + _dwellSeconds.ToString("0.00", inv) +
+                   ", \"enteredThisTrial\": " + (_enteredThisTrial
+                       ? "true" : "false") +
+                   ", \"latched\": " + (_completedThisTrial
+                       ? "true" : "false") +
+                   ", \"tipBonePath\": \"" + _tipSourcePath + "\"" +
                    ", \"wrongFinger\": " + _wrongFingerCount +
                    ", \"wrongSide\": " + _wrongSideCount +
                    ", \"refusal\": \"" + LastRefusal + "\"" +

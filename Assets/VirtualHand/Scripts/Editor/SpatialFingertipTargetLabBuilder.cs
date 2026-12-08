@@ -3,6 +3,7 @@
 // target marker, the live status screen and the capture camera.
 // Entry point for -executeMethod in batchmode.
 using System.IO;
+using Neuralife.VirtualHand.Diagnostics;
 using Neuralife.VirtualHand.Interaction;
 using Neuralife.VirtualHand.Interaction.Geometry;
 using UnityEditor;
@@ -32,6 +33,10 @@ namespace Neuralife.VirtualHand.Rehabilitation
 
             var root = new GameObject(RootName);
             var lab = root.AddComponent<SpatialFingertipTargetLab>();
+            // r2: the accepted HandJointLab is the authorized manual
+            // drive seam the operator layer and tests flex the fingers
+            // through (left/right drivers wired below)
+            var jointLab = root.AddComponent<HandJointLab>();
 
             var left = (GameObject)PrefabUtility.InstantiatePrefab(
                 AssetDatabase.LoadAssetAtPath<GameObject>(LeftPrefab), scene);
@@ -43,6 +48,10 @@ namespace Neuralife.VirtualHand.Rehabilitation
             right.name = "ElenaHand_R";
             right.transform.SetPositionAndRotation(
                 new Vector3(0.25f, 0.06f, 0f), Quaternion.identity);
+
+            jointLab.leftDriver = left.GetComponentInChildren<HandRigDriver>();
+            jointLab.rightDriver =
+                right.GetComponentInChildren<HandRigDriver>();
 
             var leftSamplerGo = new GameObject(LeftSamplerName);
             leftSamplerGo.transform.SetParent(root.transform, false);

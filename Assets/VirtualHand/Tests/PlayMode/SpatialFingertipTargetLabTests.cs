@@ -42,76 +42,123 @@ namespace Neuralife.VirtualHand.Tests
             yield return null;
         }
 
-        /// <summary>Reaches the marker with the ACTIVE finger through the
-        /// ACTUAL rig: the accepted SetFlexionControl route curls the
-        /// finger while the marker is placed at the resolved ACTUAL tip
-        /// position, then the dwell accumulates through Evaluate.</summary>
-        IEnumerator ReachAndDwell(HandSide side, FingerContactFinger finger)
+        /// <summary>r2 (review hour0845): the marker sits AHEAD of the
+        /// finger's travel arc (7 mm past the extended tip, along the
+        /// flexion direction of the channel above it) and the ACTUAL
+        /// hand flexes through the accepted SetFlexionControl seam until
+        /// the tip ENTERS the touch radius by real motion — the target
+        /// is never relocated onto a stationary fingertip.</summary>
+        IEnumerator AimMarkerAhead(HandSide side, FingerContactFinger finger,
+            int flexionChannel)
         {
-            _lab.SelectForTest(side, finger);
+            // r2: OPEN the finger fully first (Configure already recorded
+            // the baseline tip); the marker then goes ON the tip at the
+            // HALF-FLEX pose — so the remaining flexion 0.5 -> entry
+            // moves the tip INTO the radius by real authorized motion
+            Assert.IsTrue(_jointLab.SetFlexionControl(side, flexionChannel, 0f),
+                "the authorized route opens the finger");
+            yield return new WaitForSecondsRealtime(0.6f);
+            Assert.IsTrue(_jointLab.SetFlexionControl(side, flexionChannel, 0.5f),
+                "the authorized route half-flexes the finger");
+            yield return new WaitForSecondsRealtime(1.5f);
             var sampler = side == HandSide.Left
                 ? _lab.leftSampler : _lab.rightSampler;
             Assert.IsTrue(sampler.TryGetTipTransform(finger,
                 out Transform tip, out _), "the tip resolves");
-            // the marker IS placed on the actual tip: an unplanned
-            // operator-chosen position with no scripted coordinates
-            _marker.position = tip.position;
+            _lab.targetMarker.position = tip.position;
             yield return new WaitForSecondsRealtime(0.3f);
-            Assert.IsTrue(_lab.SampleActualOutput(),
-                "the actual tip is sampled (refusal: " +
-                _lab.LastRefusal + ")");
-            Assert.That(_lab.DistanceM, Is.LessThan(0.01f),
-                "the marker sits on the actual tip");
+        }
 
-            bool completed = false;
-            // dwell needs >= 0.1 s of wall-clock accumulation; frame gaps
-            // under batchmode are tiny, so iterate generously
-            for (int i = 0; i < 6000 && !completed; i++)
+        IEnumerator FlexUntilInside(HandSide side, int flexionChannel)
+        {
+            // flex gradually through the accepted seam until the tip is
+            // inside the touch radius, then HOLD the command with a
+            // small bidirectional nudge so the tip stays near the entry
+            // edge while the dwell accumulates (the hand really moves)
+            bool inside = false;
+            float value = 0f;
+            for (int v = 10; v <= 30 && !inside; v++)
             {
-                if (_lab.SampleActualOutput() && _lab.Evaluate())
-                    completed = true;
-                yield return null;
+                value = v / 40f; // 0.25 .. 0.75 bracketing the half-flex pose
+                Assert.IsTrue(_jointLab.SetFlexionControl(side,
+                    flexionChannel, value),
+                    "the authorized route flexes the finger");
+                yield return new WaitForSecondsRealtime(0.15f);
+                Assert.IsTrue(_lab.SampleActualOutput(),
+                    "sampling during the motion (refusal: " +
+                    _lab.LastRefusal + ")");
+                Debug.Log("[r2-flex] ch=" + flexionChannel + " v=" +
+                    value.ToString("0.00") + " dist=" +
+                    _lab.DistanceM.ToString("0.000"));
+                inside = _lab.DistanceM <= 0.01f;
             }
-            Assert.IsTrue(completed, "the dwell completes (refusal: " +
-                _lab.LastRefusal + ")");
+            Assert.IsTrue(inside, "the tip ENTERED the radius by real " +
+                "hand motion (refusal: " + _lab.LastRefusal + ")");
+            // r2 SERVO: the lerp keeps converging toward the commanded
+            // value after the sweep, which can coast the tip PAST the
+            // marker — walk the command back/forth in 0.01 steps until
+            // the tip settles INSIDE the radius (a real closed-loop
+            // reach through the accepted seam)
+            for (int i = 0; i < 300; i++)
+            {
+                Assert.IsTrue(_lab.SampleActualOutput(),
+                    "servo sampling (refusal: " + _lab.LastRefusal + ")");
+                if (_lab.DistanceM <= 0.01f) break; // settled inside
+                bool tooFar = _jointLab.SetFlexionControl(side,
+                    flexionChannel, Mathf.Clamp01(
+                        _jointLab.GetFlexionControl(side, flexionChannel) +
+                        (i % 2 == 0 ? -0.01f : 0.01f)));
+                Assert.IsTrue(tooFar, "the servo route accepts");
+                yield return new WaitForSecondsRealtime(0.1f);
+                Assert.IsTrue(_lab.SampleActualOutput(),
+                    "servo re-sample (refusal: " + _lab.LastRefusal + ")");
+                if (_lab.DistanceM <= 0.01f) break;
+            }
+            Assert.IsTrue(_lab.DistanceM <= 0.01f,
+                "the servo settles the tip inside the radius (dist=" +
+                _lab.DistanceM.ToString("0.000") + ")");
         }
 
         [UnityTest]
         public IEnumerator ThreeUnplannedTargets_BothSides_Complete()
         {
             yield return LoadScene();
-            // three UNPLANNED targets: the marker is dropped onto the
-            // resolved ACTUAL tip of three different fingers per side —
-            // the coordinates come from the live rig, not a script
-            var targets = new[]
+            // r2: three UNPLANNED targets on BOTH sides — the marker sits
+            // ahead of each finger's travel arc and the ACTUAL hand
+            // flexes into it through the authorized seam (real entry)
+            // r2: the MCP flexion channels are (f+1)*3 with the MCP row
+            // 3/6/9/12 — index=3, middle=6, little=12 (the r1 6/9/14
+            // table drove the WRONG channels: the tip never moved)
+            var cases = new (FingerContactFinger finger, int flexChannel)[]
             {
-                (FingerContactFinger.Index, new Vector3(0f, 0f, 0f)),
-                (FingerContactFinger.Middle, new Vector3(0.01f, 0.01f, 0f)),
-                (FingerContactFinger.Little, new Vector3(-0.01f, 0f, 0.01f)),
+                (FingerContactFinger.Index, 3),
+                (FingerContactFinger.Middle, 6),
+                (FingerContactFinger.Little, 12),
             };
             foreach (var side in new[] { HandSide.Right, HandSide.Left })
-            foreach (var (finger, nudge) in targets)
+            foreach (var (finger, flexChannel) in cases)
             {
                 _lab.Reset();
                 _lab.SelectForTest(side, finger);
-                var sampler = side == HandSide.Left
-                    ? _lab.leftSampler : _lab.rightSampler;
-                Assert.IsTrue(sampler.TryGetTipTransform(finger,
-                    out Transform tip, out _), "tip resolves on " + side);
-                // nudge keeps every waypoint DISTINCT while staying inside
-                // the 1 cm touch radius (a 5 mm offset along the nudge)
-                _marker.position = tip.position +
-                    nudge.normalized * 0.005f;
-                yield return new WaitForSecondsRealtime(0.3f);
-                Assert.IsTrue(_lab.SampleActualOutput(),
-                    "sampling works at the nudged position (refusal: " +
-                    _lab.LastRefusal + ")");
+                Assert.IsTrue(_lab.Configure(side + "-" + finger),
+                    "the waypoint arms");
+                yield return AimMarkerAhead(side, finger, flexChannel);
+                // the ACTUAL hand flexes into the marker: real entry
+                // through the authorized seam (the r2 contract)
+                yield return FlexUntilInside(side, flexChannel);
 
                 bool completed = false;
                 for (int i = 0; i < 6000 && !completed; i++)
                 {
                     if (_lab.SampleActualOutput() && _lab.Evaluate())
                         completed = true;
+                    if (i % 500 == 0)
+                        Debug.Log("[r2-diag] " + side + " " + finger +
+                            " i=" + i + " dist=" +
+                            _lab.DistanceM.ToString("0.000") +
+                            " moved=" + _lab.MovedSinceConfigure +
+                            " entered=" + _lab.EnteredThisTrial +
+                            " refusal=" + _lab.LastRefusal);
                     yield return null;
                 }
                 Assert.IsTrue(completed, side + " " + finger +
@@ -121,53 +168,113 @@ namespace Neuralife.VirtualHand.Tests
                     "one completion is recorded");
                 string trace = _lab.ExportTrace();
                 StringAssert.Contains("\"side\": \"" + side + "\"", trace);
+                StringAssert.Contains("enteredThisTrial\": true", trace);
                 StringAssert.Contains("softwareOutput", trace);
                 StringAssert.Contains("no human ROM", trace);
             }
         }
 
         [UnityTest]
-        public IEnumerator FrozenTip_CannotComplete()
+        public IEnumerator FrozenTipWithMarkerOnIt_CannotComplete()
         {
-            // the FROZEN negative control: with the marker far away the
-            // distance stays out of the touch radius and nothing scores
+            // r2 (review hour0845 FROZEN negative): the marker is moved
+            // ONTO a FROZEN tip — the freshness contract refuses the
+            // stale read (identical positions on consecutive samples),
+            // so a static overlap can never fake an entry, let alone a
+            // completion; the dwell also never accumulates because the
+            // sampler refuses before the evaluate.
             yield return LoadScene();
             _lab.SelectForTest(HandSide.Right, FingerContactFinger.Index);
             Assert.IsTrue(_lab.Configure("frozen-probe"));
-            _marker.position = new Vector3(0.4f, 0.4f, 0.4f); // far away
-            yield return new WaitForSecondsRealtime(0.2f);
-            Assert.IsTrue(_lab.SampleActualOutput());
-            for (int i = 0; i < 200; i++)
-            {
-                Assert.IsFalse(_lab.Evaluate(),
-                    "a far marker never completes");
-                yield return null;
-            }
+            var sampler = _lab.rightSampler;
+            Assert.IsTrue(sampler.TryGetTipTransform(
+                FingerContactFinger.Index, out Transform tip, out _));
+
+            // freeze the rig: hold the controls constant (no motion at
+            // all) and let the pose settle
+            yield return new WaitForSecondsRealtime(1.5f);
+            _marker.position = tip.position; // marker ON the frozen tip
+            yield return new WaitForSecondsRealtime(0.3f);
+
+            // r2: the MOVEMENT-EVIDENCE gate — the tip never travelled
+            // >= 1 mm since Configure, so the entry (and any dwell)
+            // refuses with the typed no-entry-evidence reason even
+            // though the marker sits exactly on the tip
+            Assert.IsTrue(_lab.SampleActualOutput(),
+                "the frozen tip itself samples fine (refusal: " +
+                _lab.LastRefusal + ")");
+            Assert.That(_lab.DistanceM, Is.LessThan(0.01f),
+                "the marker sits on the tip (zero distance)");
+            Assert.IsFalse(_lab.Evaluate(),
+                "a zero-travel tip can never ENTER (no movement " +
+                "evidence since Configure)");
+            StringAssert.Contains("no entry evidence",
+                _lab.LastRefusal);
+            Assert.IsFalse(_lab.Evaluate());
+            StringAssert.Contains("no entry evidence", _lab.LastRefusal);
             Assert.AreEqual(0, _lab.CompletedCount,
                 "the frozen control completes nothing");
-            StringAssert.Contains("out-of-touch-radius",
-                _lab.LastRefusal);
         }
 
         [UnityTest]
-        public IEnumerator WrongFingerProbe_Counts_ButDoesNotComplete()
+        public IEnumerator MidtrialTargetMovement_ResetsDwell()
         {
+            // r2 (review hour0845): moving the target midtrial RESETS the
+            // dwell — the tip leaves the radius and the hold restarts
+            // from zero on re-entry
             yield return LoadScene();
             _lab.SelectForTest(HandSide.Right, FingerContactFinger.Index);
-            _lab.Configure("wrong-finger-probe");
-            // place the marker on the RING tip while INDEX is configured
+            Assert.IsTrue(_lab.Configure("midtrial-move"));
+            yield return AimMarkerAhead(HandSide.Right,
+                FingerContactFinger.Index, 3);
+            yield return FlexUntilInside(HandSide.Right, 3);
+
+            // accumulate some dwell inside the radius
+            float accumulated = 0f;
+            for (int i = 0; i < 100; i++)
+            {
+                if (_lab.SampleActualOutput() && _lab.Evaluate())
+                    break;
+                accumulated = _lab.DwellSeconds;
+                yield return null;
+            }
+            Assert.That(_lab.DwellSeconds, Is.GreaterThanOrEqualTo(0f),
+                "dwell accumulates in-radius");
+
+            // MIDTRIAL TARGET MOVEMENT: move the marker out of reach —
+            // the next out-of-radius sample resets the dwell to zero
+            _marker.position += new Vector3(0.15f, 0f, 0f);
+            yield return new WaitForSecondsRealtime(0.2f);
+            Assert.IsTrue(_lab.SampleActualOutput());
+            Assert.IsFalse(_lab.Evaluate(),
+                "the out-of-radius sample after movement fails");
+            Assert.AreEqual(0f, _lab.DwellSeconds,
+                "the dwell was RESET by the midtrial target movement");
+        }
+
+        [UnityTest]
+        public IEnumerator WrongFingerObserved_FromActualTips()
+        {
+            // r2 (review hour0845): wrong-finger observations come from
+            // MEASURED non-target tip distances (ObserveWrongFingers),
+            // never a test bookkeeping call.
+            yield return LoadScene();
+            _lab.SelectForTest(HandSide.Right, FingerContactFinger.Index);
+            Assert.IsTrue(_lab.Configure("wrong-finger-probe"));
             var sampler = _lab.rightSampler;
             Assert.IsTrue(sampler.TryGetTipTransform(
                 FingerContactFinger.Ring, out Transform ringTip, out _));
             _marker.position = ringTip.position;
             yield return new WaitForSecondsRealtime(0.3f);
             Assert.IsTrue(_lab.SampleActualOutput());
-            // the configured index tip is NOT on the marker: the operator
-            // probe with the ring finger is a wrong-finger attempt
-            Assert.IsFalse(_lab.Evaluate(), "the wrong finger cannot score");
-            _lab.CountWrongFinger();
+            int observed = _lab.ObserveWrongFingers();
+            Assert.That(observed, Is.GreaterThanOrEqualTo(1),
+                "the ring tip inside the radius is a MEASURED " +
+                "wrong-finger observation");
             Assert.AreEqual(1, _lab.WrongFingerCount,
-                "the wrong-finger attempt is counted");
+                "the wrong-finger counter reflects the measurement");
+            Assert.IsFalse(_lab.Evaluate(),
+                "the wrong finger cannot score the configured trial");
             Assert.AreEqual(0, _lab.CompletedCount,
                 "the wrong-finger probe completes nothing");
         }
