@@ -1,0 +1,568 @@
+// GLM-H06-126: bilateral anatomical wrist/forearm ROM capture. The lab is a
+// PASSIVE OBSERVER over the accepted H06-122 route: it owns NO write path.
+// It freezes each side's actual neutral from the rig bones, then samples the
+// ACTUAL wrist-bone local pose per frame into signed FE/RU envelopes and the
+// ACTUAL forearm-bone twist into a separate signed PS envelope (forearm PS
+// is never taken from the wrist joint's decomposition), recording source,
+// freshness and per-channel support. The software target envelope is a
+// NARROWING-ONLY copy of the observed envelope; widening attempts and
+// unsupported axes are refused conservatively. All values are virtual-hand
+// software geometry — no patient measurement or clinical claim anywhere.
+using System;
+using UnityEngine;
+using Neuralife.VirtualHand.H06;
+using Neuralife.VirtualHand;
+
+namespace Neuralife.VirtualHand.Experiments.WristAnatomy
+{
+    /// <summary>The three observed ROM channels. FE/RU come from the
+    /// actual wrist bone; PS comes from the actual forearm bone.</summary>
+    public enum WristRomChannel
+    {
+        FlexionExtension = 0,
+        RadialUlnar = 1,
+        PronationSupination = 2,
+    }
+
+    /// <summary>One channel's observed envelope and freshness. A channel
+    /// with zero samples has a zero-width envelope at the frozen
+    /// neutral.</summary>
+    [Serializable]
+    public struct WristRomEnvelope
+    {
+        public double MinDeg;
+        public double MaxDeg;
+        public int Samples;
+        public long LastSampleFrame;
+        public bool Supported;
+        public string Refusal;
+
+        public double WidthDeg => MaxDeg - MinDeg;
+    }
+
+    public sealed class AnatomicalWristRomLab : MonoBehaviour
+    {
+        public const string RootName = "AnatomicalWristRomLabRoot";
+        public const string DisplayRootName = "RomDisplay";
+        public const string CaptureCameraName = "RomCaptureCamera";
+        public const string ScenePath =
+            "Assets/VirtualHand/Scenes/Diagnostics/AnatomicalWristRomLab.unity";
+
+        /// <summary>Idempotent build-settings registration for the ROM
+        /// lab scene (runtime-visible so PlayMode tests can self-heal).</summary>
+        public static void EnsureInSceneBuildSettings()
+        {
+#if UNITY_EDITOR
+            var enabled = new System.Collections.Generic.List<
+                UnityEditor.EditorBuildSettingsScene>(
+                UnityEditor.EditorBuildSettings.scenes);
+            if (!enabled.Exists(s => s.path == ScenePath))
+            {
+                enabled.Add(new UnityEditor.EditorBuildSettingsScene(
+                    ScenePath, true));
+                UnityEditor.EditorBuildSettings.scenes = enabled.ToArray();
+            }
+#endif
+        }
+
+        /// <summary>The Elena wrist bone segment (accepted H06-122
+        /// provenance; MatchesBone tolerates the glTFast numeric suffix).</summary>
+        public const string WristBoneSegment = "hand.R_02";
+
+        [Tooltip("The accepted H06-122 controller whose route is the only "
+                 + "write path this lab observes. Optional: unbound probes "
+                 + "still work for tests.")]
+        public AnatomicalWristLabController route;
+
+        public const string Provenance =
+            "software-output virtual-hand actual-bone geometry; " +
+            "no patient measurement";
+
+        sealed class SideState
+        {
+            public Transform WristBone;
+            public Transform ForearmBone;
+            public AnatomicalWristMotionMapper Mapper;
+            public Quaternion ForearmNeutralWorld = Quaternion.identity;
+            // the PS long axis expressed in the NEUTRAL forearm frame —
+            // the twist projection axis for every later sample
+            public Vector3 PsAxisNeutralLocal = Vector3.right;
+            public bool PsSupported;
+            public bool Calibrated;
+            public readonly double[] MinDeg = new double[3];
+            public readonly double[] MaxDeg = new double[3];
+            public readonly double[] TargetMinDeg = new double[3];
+            public readonly double[] TargetMaxDeg = new double[3];
+            public readonly bool[] HasTarget = new bool[3];
+            public int Samples;
+            public long LastSampleFrame = -1;
+            public string LastRefusal = "none";
+            public string PsRefusal = "none";
+        }
+
+        readonly SideState _left = new SideState();
+        readonly SideState _right = new SideState();
+        TextMesh _display;
+
+        [Tooltip("When true the lab samples both sides every Update tick; "
+                 + "tests may disable it to drive sampling manually.")]
+        public bool autoSample = true;
+
+        /// <summary>Composes the anatomical angles (degrees) into the
+        /// wrist bone's LOCAL rotation through the side's frozen accepted
+        /// mapper — the known-answer writer for tests. Returns false when
+        /// the side is not calibrated or the mapper refuses the pose.</summary>
+        public bool ComposeActualLocal(SeatedHandSide side, double feDeg,
+            double ruDeg, double psDeg, out Quaternion localRotation)
+        {
+            localRotation = Quaternion.identity;
+            var s = Side(side);
+            if (s == null || !s.Calibrated || s.Mapper == null) return false;
+            try
+            {
+                localRotation = s.Mapper.ComposeCommand(
+                    new AnatomicalWristPose
+                    {
+                        FlexionExtensionRad = feDeg * Math.PI / 180.0,
+                        RadialUlnarRad = ruDeg * Math.PI / 180.0,
+                        PronationSupinationRad = psDeg * Math.PI / 180.0,
+                    });
+                return true;
+            }
+            catch (ArgumentOutOfRangeException)
+            {
+                return false;
+            }
+        }
+
+        SideState Side(SeatedHandSide side)
+        {
+            switch (side)
+            {
+                case SeatedHandSide.Left: return _left;
+                case SeatedHandSide.Right: return _right;
+                default: return null;
+            }
+        }
+
+        static WristSide Wrist(SeatedHandSide side) =>
+            side == SeatedHandSide.Left ? WristSide.Left : WristSide.Right;
+
+        // ---- binding ---------------------------------------------------
+
+        /// <summary>Explicit bone binding (the saved scene auto-resolves
+        /// the same pair; probes bind directly). Returns false on an
+        /// invalid side.</summary>
+        public bool BindBones(SeatedHandSide side, Transform wristBone,
+            Transform forearmBone)
+        {
+            var s = Side(side);
+            if (s == null)
+            {
+                _left.LastRefusal = "invalid-side";
+                _right.LastRefusal = "invalid-side";
+                return false;
+            }
+            s.WristBone = wristBone;
+            s.ForearmBone = forearmBone;
+            return true;
+        }
+
+        /// <summary>Resolves the actual Elena wrist bone (accepted segment
+        /// rule) and its parent as the forearm PS reference. Returns false
+        /// when the accepted route's hands are not in the scene.</summary>
+        public bool AutoResolveBones(SeatedHandSide side)
+        {
+            var s = Side(side);
+            if (s == null) return false;
+            var handName = side == SeatedHandSide.Left
+                ? AnatomicalWristLabController.LeftHandName
+                : AnatomicalWristLabController.RightHandName;
+            var acceptedRoot = GameObject.Find(
+                AnatomicalWristLabController.RootName);
+            if (acceptedRoot == null) return false;
+            var hand = acceptedRoot.transform.Find(handName);
+            if (hand == null) return false;
+            foreach (var t in hand.GetComponentsInChildren<Transform>(true))
+            {
+                if (t != null && ElenaNativeRigProfile.MatchesBone(
+                        t.name, WristBoneSegment))
+                {
+                    s.WristBone = t;
+                    // the parent IS the forearm segment: PS reference
+                    s.ForearmBone = t.parent;
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        // ---- calibration -----------------------------------------------
+
+        /// <summary>Freezes BOTH sides' actual neutral from the rig bones
+        /// at the CURRENT pose (call when the accepted route is at rest),
+        /// resets the envelopes and rebuilds the mappers from the accepted
+        /// axis convention. Returns false with the per-side refusal when
+        /// either side's wrist bone is missing.</summary>
+        public bool CaptureNeutral()
+        {
+            bool ok = true;
+            ok &= CaptureNeutralSide(SeatedHandSide.Left, _left);
+            ok &= CaptureNeutralSide(SeatedHandSide.Right, _right);
+            return ok;
+        }
+
+        bool CaptureNeutralSide(SeatedHandSide side, SideState s)
+        {
+            if (s.WristBone == null && !AutoResolveBones(side))
+            {
+                s.LastRefusal = "wrist-bone-missing";
+                return false;
+            }
+            s.PsSupported = s.ForearmBone != null;
+            s.PsRefusal = s.PsSupported ? "none" : "ps-reference-missing";
+            // freeze the wrist joint's neutral LOCAL pose
+            var cal = AnatomicalWristCalibration.Neutral(Wrist(side));
+            cal.NeutralLocal = s.WristBone.localRotation;
+            s.Mapper = new AnatomicalWristMotionMapper(
+                cal, AnatomicalWristMotionMapper.ProvenanceSoftwareReference);
+            // freeze the forearm segment's world frame for the PS twist
+            if (s.PsSupported)
+            {
+                s.ForearmNeutralWorld = s.ForearmBone.rotation;
+                Vector3 axis = s.WristBone.position - s.ForearmBone.position;
+                if (axis.sqrMagnitude < 1e-10f)
+                {
+                    // degenerate geometry: PS cannot be measured honestly
+                    s.PsSupported = false;
+                    s.PsRefusal = "ps-reference-missing";
+                }
+                else
+                {
+                    s.PsAxisNeutralLocal = Quaternion.Inverse(
+                        s.ForearmNeutralWorld) * axis.normalized;
+                }
+            }
+            for (int c = 0; c < 3; c++)
+            {
+                s.MinDeg[c] = 0;
+                s.MaxDeg[c] = 0;
+                s.TargetMinDeg[c] = 0;
+                s.TargetMaxDeg[c] = 0;
+                s.HasTarget[c] = false;
+            }
+            s.Samples = 0;
+            s.LastSampleFrame = -1;
+            s.Calibrated = true;
+            s.LastRefusal = "none";
+            return true;
+        }
+
+        // ---- sampling --------------------------------------------------
+
+        void Update()
+        {
+            if (autoSample && (_left.Calibrated || _right.Calibrated))
+                SampleNow();
+        }
+
+        /// <summary>One sampling pass over both sides from the ACTUAL
+        /// bones. Typed per-side refusals: not-calibrated,
+        /// wrist-bone-missing, nonfinite-rotation, duplicate-sample-time,
+        /// ps-reference-missing. Never throws.</summary>
+        public bool SampleNow()
+        {
+            bool ok = true;
+            ok &= SampleSide(SeatedHandSide.Left, _left);
+            ok &= SampleSide(SeatedHandSide.Right, _right);
+            return ok;
+        }
+
+        bool SampleSide(SeatedHandSide side, SideState s)
+        {
+            if (!s.Calibrated)
+            {
+                s.LastRefusal = "not-calibrated";
+                return false;
+            }
+            if (s.WristBone == null)
+            {
+                // disconnected rig: the envelope must never echo commands
+                s.LastRefusal = "wrist-bone-missing";
+                return false;
+            }
+            if (Time.frameCount == s.LastSampleFrame)
+            {
+                s.LastRefusal = "duplicate-sample-time";
+                return false;
+            }
+            if (Time.frameCount < s.LastSampleFrame)
+            {
+                s.LastRefusal = "non-monotonic-sample-time";
+                return false;
+            }
+            Quaternion wristLocal = s.WristBone.localRotation;
+            if (NonFinite(wristLocal))
+            {
+                s.LastRefusal = "nonfinite-rotation";
+                return false;
+            }
+            // FE/RU: the accepted mapper decomposition of the ACTUAL wrist
+            // bone pose against the FROZEN neutral calibration. The
+            // decomposition's own PS channel is deliberately NOT used for
+            // the forearm-PS envelope (forearm PS is not wrist motion).
+            var pose = s.Mapper.DecomposePose(wristLocal);
+            if (double.IsNaN(pose.FlexionExtensionRad) ||
+                double.IsNaN(pose.RadialUlnarRad))
+            {
+                s.LastRefusal = "nonfinite-rotation";
+                return false;
+            }
+            double feDeg = pose.FlexionExtensionRad * 180.0 / Math.PI;
+            double ruDeg = pose.RadialUlnarRad * 180.0 / Math.PI;
+            Observe(s, (int)WristRomChannel.FlexionExtension, feDeg);
+            Observe(s, (int)WristRomChannel.RadialUlnar, ruDeg);
+            // PS: the actual forearm bone's twist around the frozen long
+            // axis — a separate bone, a separate envelope.
+            if (s.PsSupported)
+            {
+                if (s.ForearmBone == null)
+                {
+                    s.PsRefusal = "ps-reference-missing";
+                }
+                else
+                {
+                    Quaternion rel = Quaternion.Inverse(s.ForearmNeutralWorld)
+                                     * s.ForearmBone.rotation;
+                    double psRad = 2.0 * Math.Atan2(
+                        Vector3.Dot(s.PsAxisNeutralLocal,
+                            new Vector3(rel.x, rel.y, rel.z)),
+                        rel.w);
+                    Observe(s, (int)WristRomChannel.PronationSupination,
+                        psRad * 180.0 / Math.PI);
+                    s.PsRefusal = "none";
+                }
+            }
+            s.Samples++;
+            s.LastSampleFrame = Time.frameCount;
+            s.LastRefusal = "none";
+            return true;
+        }
+
+        static bool NonFinite(Quaternion q) =>
+            float.IsNaN(q.x) || float.IsNaN(q.y) || float.IsNaN(q.z) ||
+            float.IsNaN(q.w) || float.IsInfinity(q.x) ||
+            float.IsInfinity(q.y) || float.IsInfinity(q.z) ||
+            float.IsInfinity(q.w);
+
+        static void Observe(SideState s, int channel, double deg)
+        {
+            if (s.Samples == 0 && s.MinDeg[channel] == 0 &&
+                s.MaxDeg[channel] == 0)
+            {
+                // first observation seeds the envelope at the actual pose
+                s.MinDeg[channel] = deg;
+                s.MaxDeg[channel] = deg;
+                return;
+            }
+            s.MinDeg[channel] = Math.Min(s.MinDeg[channel], deg);
+            s.MaxDeg[channel] = Math.Max(s.MaxDeg[channel], deg);
+        }
+
+        // ---- envelopes and targets -------------------------------------
+
+        public WristRomEnvelope Envelope(SeatedHandSide side,
+            WristRomChannel channel)
+        {
+            var s = Side(side);
+            if (s == null) return Refused(new WristRomEnvelope(), "invalid-side");
+            int c = (int)channel;
+            var e = new WristRomEnvelope
+            {
+                MinDeg = s.MinDeg[c],
+                MaxDeg = s.MaxDeg[c],
+                Samples = s.Samples,
+                LastSampleFrame = s.LastSampleFrame,
+                Supported = channel != WristRomChannel.PronationSupination
+                            || s.PsSupported,
+                Refusal = channel == WristRomChannel.PronationSupination
+                          ? s.PsRefusal : s.LastRefusal,
+            };
+            return e;
+        }
+
+        static WristRomEnvelope Refused(WristRomEnvelope e, string refusal)
+        {
+            e.Refusal = refusal;
+            e.Supported = false;
+            return e;
+        }
+
+        /// <summary>The frozen forearm long axis in world space (the PS
+        /// rotation axis the known-answer test rotates around).</summary>
+        public Vector3 PsAxisWorld(SeatedHandSide side)
+        {
+            var s = Side(side);
+            return s != null && s.PsSupported
+                ? s.ForearmBone.rotation * s.PsAxisNeutralLocal
+                : Vector3.zero;
+        }
+
+        /// <summary>NARROWING-ONLY software target copy: the target
+        /// interval must fall INSIDE the observed envelope (it may be
+        /// degenerate — a single angle). Typed refusals: not-calibrated,
+        /// invalid-side, unsupported channel, nonfinite-target,
+        /// invalid-target-interval, target-widening-refused.</summary>
+        public bool SetTargetEnvelopeDeg(SeatedHandSide side,
+            WristRomChannel channel, double minDeg, double maxDeg)
+        {
+            var s = Side(side);
+            if (s == null)
+            {
+                _left.LastRefusal = "invalid-side";
+                _right.LastRefusal = "invalid-side";
+                return false;
+            }
+            int c = (int)channel;
+            if (!s.Calibrated)
+            {
+                s.LastRefusal = "not-calibrated";
+                return false;
+            }
+            if (channel == WristRomChannel.PronationSupination &&
+                !s.PsSupported)
+            {
+                s.LastRefusal = "ps-reference-missing";
+                return false;
+            }
+            if (double.IsNaN(minDeg) || double.IsInfinity(minDeg) ||
+                double.IsNaN(maxDeg) || double.IsInfinity(maxDeg))
+            {
+                s.LastRefusal = "nonfinite-target";
+                return false;
+            }
+            if (minDeg > maxDeg)
+            {
+                s.LastRefusal = "invalid-target-interval";
+                return false;
+            }
+            const double eps = 1e-9;
+            if (minDeg < s.MinDeg[c] - eps || maxDeg > s.MaxDeg[c] + eps)
+            {
+                // the copy may only SHRINK the observed range, never widen
+                s.LastRefusal = "target-widening-refused";
+                return false;
+            }
+            s.TargetMinDeg[c] = minDeg;
+            s.TargetMaxDeg[c] = maxDeg;
+            s.HasTarget[c] = true;
+            s.LastRefusal = "narrowed-target";
+            return true;
+        }
+
+        public bool TargetDeg(SeatedHandSide side, WristRomChannel channel,
+            out double minDeg, out double maxDeg)
+        {
+            minDeg = 0;
+            maxDeg = 0;
+            var s = Side(side);
+            if (s == null) return false;
+            int c = (int)channel;
+            if (!s.HasTarget[c]) return false;
+            minDeg = s.TargetMinDeg[c];
+            maxDeg = s.TargetMaxDeg[c];
+            return true;
+        }
+
+        public string LastRefusal(SeatedHandSide side)
+        {
+            var s = Side(side);
+            return s != null ? s.LastRefusal : "invalid-side";
+        }
+
+        public string PsRefusal(SeatedHandSide side)
+        {
+            var s = Side(side);
+            return s != null ? s.PsRefusal : "invalid-side";
+        }
+
+        public bool IsCalibrated(SeatedHandSide side) =>
+            Side(side)?.Calibrated == true;
+
+        /// <summary>Machine-readable record with the software-only
+        /// provenance banner.</summary>
+        public string ExportTrace()
+        {
+            var inv = System.Globalization.CultureInfo.InvariantCulture;
+            var sb = new System.Text.StringBuilder();
+            sb.Append("{\"provenance\": \"").Append(Provenance).Append('"');
+            sb.Append(", \"left\": ").Append(SideJson(_left, inv));
+            sb.Append(", \"right\": ").Append(SideJson(_right, inv));
+            sb.Append('}');
+            return sb.ToString();
+        }
+
+        static string SideJson(SideState s,
+            System.IFormatProvider inv)
+        {
+            var sb = new System.Text.StringBuilder();
+            sb.Append("{\"calibrated\": ")
+                .Append(s.Calibrated ? "true" : "false").Append('}');
+            if (!s.Calibrated) return sb.ToString();
+            sb.Insert(sb.Length - 1, ", \"samples\": " + s.Samples);
+            sb.Insert(sb.Length - 1, ", \"fe\": [" +
+                s.MinDeg[0].ToString("0.00", inv) + ", " +
+                s.MaxDeg[0].ToString("0.00", inv) + "]");
+            sb.Insert(sb.Length - 1, ", \"ru\": [" +
+                s.MinDeg[1].ToString("0.00", inv) + ", " +
+                s.MaxDeg[1].ToString("0.00", inv) + "]");
+            sb.Insert(sb.Length - 1, ", \"ps\": [" +
+                s.MinDeg[2].ToString("0.00", inv) + ", " +
+                s.MaxDeg[2].ToString("0.00", inv) + "], \"psSupported\": " +
+                (s.PsSupported ? "true" : "false"));
+            sb.Insert(sb.Length - 1, ", \"refusal\": \"" + s.LastRefusal +
+                '"');
+            return sb.ToString();
+        }
+
+        // ---- display ---------------------------------------------------
+
+        /// <summary>One readable block per side: observed envelope, target
+        /// copy, freshness and refusal, with the source labeled.</summary>
+        public string ReadableStatus()
+        {
+            return "anatomical wrist ROM lab (observer; source: actual " +
+                   "rig bones via the accepted route)\n" +
+                   ReadableSide(SeatedHandSide.Left, _left) + "\n" +
+                   ReadableSide(SeatedHandSide.Right, _right);
+        }
+
+        static string ReadableSide(SeatedHandSide side, SideState s)
+        {
+            if (!s.Calibrated)
+                return side + ": not calibrated (" + s.LastRefusal + ")";
+            return string.Format(
+                "{0}: FE [{1:F1}, {2:F1}] RU [{3:F1}, {4:F1}] " +
+                "forearm-PS [{5:F1}, {6:F1}] deg | samples {7} @f{8} | " +
+                "targets L-narrow-only | PS {9} | refusal: {10}",
+                side, s.MinDeg[0], s.MaxDeg[0], s.MinDeg[1], s.MaxDeg[1],
+                s.MinDeg[2], s.MaxDeg[2], s.Samples, s.LastSampleFrame,
+                s.PsSupported ? "supported" : s.PsRefusal, s.LastRefusal);
+        }
+
+        void LateUpdate()
+        {
+            if (_display == null)
+            {
+                var root = GameObject.Find(RootName);
+                if (root == null) return;
+                var t = root.transform.Find(DisplayRootName);
+                if (t == null) return;
+                _display = t.GetComponent<TextMesh>();
+                if (_display == null) return;
+                AnatomicalWristLabController.EnsureDisplayFacing(t);
+            }
+            _display.text = ReadableStatus();
+        }
+    }
+}

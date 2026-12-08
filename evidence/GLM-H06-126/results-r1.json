@@ -1,0 +1,18 @@
+{
+ "task": "GLM-H06-126",
+ "round": "r1",
+ "runs": [
+  {
+   "platform": "PlayMode",
+   "file": "targeted-r1.xml",
+   "total": 7,
+   "passed": 7,
+   "failed": 0
+  }
+ ],
+ "notes": "r1 full delivery: bilateral anatomical wrist/forearm ROM capture as a PASSIVE OBSERVER over the accepted H06-122 route (AnatomicalWristRomLab.cs in the accepted WristAnatomy asmdef; NO write path of its own). (1) FROZEN NEUTRAL CALIBRATION: CaptureNeutral freezes each side's actual wrist-bone LOCAL rotation into the accepted AnatomicalWristMotionMapper calibration and the forearm segment's world frame as the PS twist reference (wrist position minus forearm-parent position, expressed in the neutral forearm frame); zero-width degenerate geometry is refused ('ps-reference-missing'). (2) SIGNED SEPARATE ENVELOPES: per-frame actual-bone sampling decomposes the wrist bone through the accepted mapper into FE/RU (signed, deg) and independently projects the FOREARM bone's twist around the frozen long axis into a separate PS envelope - the wrist decomposition's own PS channel is deliberately never used for forearm motion, so a wrist-command twist cannot contaminate the forearm record (ForearmPs_NeverConfused test). (3) SOURCE/FRESHNESS: each envelope carries sample count, last-sample frame, support status and typed refusal; the sampler refuses nonfinite rotations, duplicate sample times (same frame) and non-monotonic times. (4) DISCONNECTED RIG: with the actual wrist bone destroyed, changing accepted-route commands keep flowing but the envelope stays frozen and every sample reports 'wrist-bone-missing' - a command echo can never widen the record (DisconnectedRig test). (5) NARROWING-ONLY TARGET COPY: SetTargetEnvelopeDeg accepts only intervals INSIDE the observed envelope (degenerate single angles allowed) and refuses widening ('target-widening-refused'), nonfinite targets, inverted intervals, unsupported channels and invalid sides (TargetEnvelope + MissingPsReference tests). (6) KNOWN-ANSWER ACTUAL MOTION: the route's authorized MANUAL wrist pose is consumed by the presentation layer (ControllerHandPair/FirstPersonWrist) which is NOT wired in this lab scene - honestly asserted in-test: the command echo moves no bone (both envelope tests assert zero echo); the operator's actual arm is instead written directly onto the rig bones through the accepted mapper's own ComposeActualLocal (FE +20/-25 deg, RU -12 deg, forearm PS +40/-40 deg, unseen bilateral order, per-side independence, q/-q double-cover invariance all verified from the bones alone). (7) SCENE EVIDENCE: deterministic builder (Editor) composes the accepted AnatomicalWristLab content plus the ROM observer, readable per-side status display and capture camera into the saved AnatomicalWristRomLab.unity; the ScoredScene test renders it through RenderTexture+ReadPixels (140 KB PNG, >=100 distinct sampled colors - no monochrome stub). Suite 7/7 PlayMode green (Unity 2022.3.62f3c1 batchmode, 6.1 s); XML sanitized (no user paths). All values virtual-hand software geometry; no patient measurement or clinical claim.",
+ "provenance": {
+  "softwareOutput": "virtual-hand simulation",
+  "patientMeasurement": "none"
+ }
+}
