@@ -75,6 +75,11 @@ namespace Neuralife.VirtualHand.Rehabilitation
         Renderer[] _tint;
         Color _tintColor = new Color(0.25f, 0.55f, 1f, 0.55f);
 
+        /// <summary>Per-bone rest local rotation, captured on first
+        /// mirror — the base every mirror composes from.</summary>
+        readonly Dictionary<string, Quaternion> _restRot =
+            new Dictionary<string, Quaternion>();
+
         /// <summary>Instantiates a display-only clone of the real hand's
         /// source hierarchy beside it and strips every authority
         /// component. Typed refusals for missing wiring.</summary>
@@ -107,110 +112,66 @@ namespace Neuralife.VirtualHand.Rehabilitation
             if (Application.isPlaying) Tint(_tintColor);
         }
 
-        // ---- r2 (review r1): the RUNTIME operator layer - the scene
-        // is operable without touching test code: 1-4 select the
-        // pattern (applied to the ghost AND armed on the accepted
-        // verifier), Tab switches the mirrored side, G toggles the
-        // guidance display off/on. Batchmode drives the same public
-        // methods the keys map to (the accepted H17-134 pattern). ----
+        // ---- r3 (review R2): OBSERVER-ONLY guidance - the accepted
+        // ActualPatternVerifier is the SINGLE operator input owner
+        // (Alpha1-4/Tab/arrows stay exclusively in its Update). The
+        // ghost owns ONLY the G key (disjoint mapping, the verifier
+        // never reads it) and MIRRORS the verifier's committed state
+        // (LastExpectedDeg = the verifier's own target-phase joint
+        // degrees) without ever calling SelectPatternAndSide - no
+        // re-arm, no second input owner, no phase divergence. ----
 
         /// <summary>Guidance display state (the G key toggles it).
         /// True while the PRESET_REFERENCE ghost is visible.</summary>
         public bool GuidanceEnabled { get; private set; } = true;
 
-        /// <summary>The phase the operator layer applies (arrow keys
-        /// ramp it 0..1 in steps).</summary>
-        public float OperatorPhase { get; private set; } = 1f;
-
         /// <summary>Typed refusal of the last operator action.</summary>
         public string LastOperatorRefusal { get; private set; } =
             string.Empty;
 
-        /// <summary>Applies one operator key press (Update maps
-        /// Input.GetKeyDown 1:1; batchmode drives this directly).
-        /// Alpha1..4 select the accepted patterns, Tab switches the
-        /// mirrored side, G toggles the guidance display.</summary>
+        /// <summary>Applies one operator key press. r3: the ONLY key
+        /// the ghost owns is G (guidance toggle) - every pattern,
+        /// side and phase key belongs to the accepted verifier, so
+        /// target and ghost can never diverge by input order.</summary>
         public void OperatorKey(KeyCode key)
         {
-            switch (key)
-            {
-                case KeyCode.Alpha1:
-                    OperatorSelect(HandExercisePattern.FlatHand());
-                    break;
-                case KeyCode.Alpha2:
-                    OperatorSelect(HandExercisePattern.HookFist());
-                    break;
-                case KeyCode.Alpha3:
-                    OperatorSelect(HandExercisePattern.FullFist());
-                    break;
-                case KeyCode.Alpha4:
-                    OperatorSelect(HandExercisePattern.TableHand());
-                    break;
-                case KeyCode.Tab:
-                    side = side == HandSide.Left
-                        ? HandSide.Right : HandSide.Left;
-                    LastOperatorRefusal = string.Empty;
-                    break;
-                case KeyCode.G:
-                    GuidanceEnabled = !GuidanceEnabled;
-                    ApplyGuidanceVisibility();
-                    LastOperatorRefusal = string.Empty;
-                    break;
-                case KeyCode.UpArrow:
-                    OperatorPhase = Mathf.Clamp01(OperatorPhase + 0.25f);
-                    ReapplyCurrentPattern();
-                    break;
-                case KeyCode.DownArrow:
-                    OperatorPhase = Mathf.Clamp01(OperatorPhase - 0.25f);
-                    ReapplyCurrentPattern();
-                    break;
-            }
+            if (key != KeyCode.G) return;
+            GuidanceEnabled = !GuidanceEnabled;
+            ApplyGuidanceVisibility();
+            LastOperatorRefusal = string.Empty;
         }
 
-        void OperatorSelect(HandExercisePattern pattern)
+        void MirrorVerifierPose()
         {
-            // the same selection arms the accepted verifier (the real
-            // hand's scoring path) and drives the ghost display
-            if (verifier != null &&
-                !verifier.SelectPatternAndSide(pattern, side,
-                    OperatorPhase))
-            {
-                LastOperatorRefusal = "verifier: " +
-                                      verifier.LastRefusal;
+            if (verifier == null || !GuidanceEnabled) return;
+            if (!verifier.IsArmed || verifier.LastExpectedDeg == null)
                 return;
-            }
-            if (!ApplyPatternToGhost(pattern, OperatorPhase))
+            // the verifier's committed expected pose IS the ghost
+            // display. LastExpectedDeg is the verifier's LAST SAMPLED
+            // pose in DEGREES from neutral — exactly the quantity the
+            // ghost bones display — so the ghost never re-derives
+            // pattern geometry (no second scorer). The verifier is the
+            // single input owner; the ghost snapshots what it commits.
+            PatternId = "verifier-mirror";
+            side = verifier.ActiveSide;
+            LastGhostDeg = new float[FlexionJointCount];
+            EnsureGhostRoot();
+            if (GhostRoot == null) return;
+            if (jointLab == null || !jointLab.IsBound) return;
+            for (int ch = 0; ch < FlexionJointCount; ch++)
             {
-                LastOperatorRefusal = "ghost: " + LastRefusal;
-                return;
+                var deg = verifier.LastExpectedDeg[ch];
+                if (float.IsNaN(deg) || float.IsInfinity(deg))
+                {
+                    LastGhostDeg[ch] = float.NaN;
+                    continue;
+                }
+                MirrorChannel(ch, deg);
             }
             LastOperatorRefusal = string.Empty;
         }
 
-        void ReapplyCurrentPattern()
-        {
-            // the operator ramped the phase: re-display the same
-            // pattern at the new phase (the verifier re-arms too)
-            if (PatternId == "none" || PatternId == null) return;
-            if (verifier != null && verifier.ActiveSide != side) return;
-            // the accepted pattern factory by id keeps the operator
-            // layer free of a second pattern registry
-            switch (PatternId)
-            {
-                case "flat_hand":
-                    OperatorSelect(HandExercisePattern.FlatHand());
-                    break;
-                case "hook_fist":
-                    OperatorSelect(HandExercisePattern.HookFist());
-                    break;
-                case "full_fist":
-                    OperatorSelect(HandExercisePattern.FullFist());
-                    break;
-                case "table_hand":
-                    OperatorSelect(HandExercisePattern.TableHand());
-                    break;
-            }
-        }
+        
 
         void ApplyGuidanceVisibility()
         {
@@ -221,20 +182,11 @@ namespace Neuralife.VirtualHand.Rehabilitation
         void Update()
         {
             EnsureGhostRoot();
-            if (Input.GetKeyDown(KeyCode.Alpha1))
-                OperatorKey(KeyCode.Alpha1);
-            if (Input.GetKeyDown(KeyCode.Alpha2))
-                OperatorKey(KeyCode.Alpha2);
-            if (Input.GetKeyDown(KeyCode.Alpha3))
-                OperatorKey(KeyCode.Alpha3);
-            if (Input.GetKeyDown(KeyCode.Alpha4))
-                OperatorKey(KeyCode.Alpha4);
-            if (Input.GetKeyDown(KeyCode.Tab)) OperatorKey(KeyCode.Tab);
-            if (Input.GetKeyDown(KeyCode.G)) OperatorKey(KeyCode.G);
-            if (Input.GetKeyDown(KeyCode.UpArrow))
-                OperatorKey(KeyCode.UpArrow);
-            if (Input.GetKeyDown(KeyCode.DownArrow))
-                OperatorKey(KeyCode.DownArrow);
+            // r3: the verifier owns ALL pattern/side/phase keys; the
+            // ghost only mirrors its committed state
+            if (Input.GetKeyDown(KeyCode.G))
+                OperatorKey(KeyCode.G);
+            MirrorVerifierPose();
             RefreshStatus();
         }
 
@@ -311,55 +263,14 @@ namespace Neuralife.VirtualHand.Rehabilitation
             }
         }
 
-        /// <summary>Applies the pattern's target command vector to the
-        /// ghost bones ONLY: each flexion channel's mirrored bone
-        /// (found by the lab's own bound bone path) rotates to the
-        /// calibrated full-flexion angle scaled by the phase target.
-        /// The real hand is never touched.</summary>
-        public bool ApplyPatternToGhost(HandExercisePattern pattern,
-            float phase)
-        {
-            if (pattern == null)
-            {
-                LastRefusal = "pattern-missing";
-                return false;
-            }
-            EnsureGhostRoot();
-            if (GhostRoot == null)
-            {
-                LastRefusal = "ghost-not-instantiated";
-                return false;
-            }
-            if (jointLab == null || !jointLab.IsBound)
-            {
-                LastRefusal = "joint-lab-unbound";
-                return false;
-            }
-            if (phase < 0f || phase > 1f)
-            {
-                LastRefusal = "invalid-phase";
-                return false;
-            }
-
-            PatternId = pattern.PatternId;
-            var target = pattern.TargetAt(phase);
-            LastGhostDeg = new float[FlexionJointCount];
-            for (int i = 0; i < target.Length; i++)
-            {
-                if (!HandJointLab.TryGetFlexionChannel(pattern.Channels[i],
-                        out int ch))
-                    continue; // spread/opposition channels: not display joints
-                MirrorChannel(ch, target[i]);
-            }
-            LastRefusal = string.Empty;
-            return true;
-        }
-
         /// <summary>Rotates the ghost's mirrored bone for one flexion
-        /// channel to the phase-scaled calibrated angle, around the
-        /// same local axis the lab measured during calibration. The
-        /// axis is recovered from the real bone's full-flexion delta.</summary>
-        void MirrorChannel(int flexionChannel, float phaseTarget)
+        /// channel to degreesFromNeutral around the same local axis the
+        /// lab measured during calibration. The rotation is ABSOLUTE:
+        /// the bone's rest local rotation is cached on first mirror so
+        /// repeated per-frame mirrors compose to the same pose instead
+        /// of accumulating. The axis is recovered from the real bone's
+        /// full-flexion delta.</summary>
+        void MirrorChannel(int flexionChannel, float degreesFromNeutral)
         {
             var reading = jointLab.ReadDrivenJoint(side, flexionChannel);
             if (!reading.Valid || string.IsNullOrEmpty(reading.BonePath))
@@ -374,16 +285,16 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 LastRefusal = "ghost-bone-missing " + reading.BonePath;
                 return;
             }
-            // the lab's calibrated full-flexion angle for this channel:
-            // from the verifier's own calibration when available (the
-            // accepted numbers), else the accepted default sweep
-            float fullDeg = 90f;
-            if (verifier != null && verifier.IsCalibrated &&
-                verifier.FullFlexionDeg != null &&
-                !float.IsNaN(verifier.FullFlexionDeg[flexionChannel]))
-                fullDeg = verifier.FullFlexionDeg[flexionChannel];
-            float targetDeg = fullDeg * Mathf.Clamp01(phaseTarget);
-            LastGhostDeg[flexionChannel] = targetDeg;
+            // the ghost starts at its own prefab neutral, matching the
+            // lab's rest capture: cache that rest pose on first mirror
+            // so every later mirror is an absolute pose from rest, not
+            // a compounding rotation
+            if (!_restRot.TryGetValue(reading.BonePath,
+                    out Quaternion rest))
+            {
+                rest = ghostBone.localRotation;
+                _restRot[reading.BonePath] = rest;
+            }
 
             // rotate around the axis that carries the flexion: recover
             // it from the real bone (rest->current delta) on the same
@@ -397,10 +308,9 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 realBone = drv.transform.Find(reading.BonePath);
             }
             Vector3 axis = FlexionAxis(realBone);
-            // the ghost starts at its own prefab neutral, matching the
-            // lab's rest capture, so the delta is a pure local rotation
             ghostBone.localRotation = Quaternion.AngleAxis(
-                targetDeg, axis) * ghostBone.localRotation;
+                degreesFromNeutral, axis) * rest;
+            LastGhostDeg[flexionChannel] = degreesFromNeutral;
         }
 
         /// <summary>Recovers the local flexion axis of a bound bone by
