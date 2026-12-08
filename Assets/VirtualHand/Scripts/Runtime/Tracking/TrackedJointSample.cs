@@ -51,31 +51,68 @@ namespace Neuralife.VirtualHand.Tracking
             string trackingOriginId,
             string inputSource)
         {
-            var frame = new HandTrackingFrame
+            var frame = default(HandTrackingFrame);
+            BuildFrameInto(ref frame, side, samples, timestamp, trackingOriginId, inputSource);
+            return frame;
+        }
+
+        /// <summary>
+        /// Assemble into caller-owned frame buffers. Existing arrays of the
+        /// expected sizes are cleared and reused; the caller must not retain
+        /// this frame as an immutable snapshot across later calls. Use
+        /// <see cref="BuildFrame"/> when a fresh, independently owned snapshot
+        /// is required.
+        /// </summary>
+        public static void BuildFrameInto(
+            ref HandTrackingFrame frame,
+            Neuralife.VirtualHand.SeatedHandSide side,
+            TrackedJointSample[] samples,
+            double timestamp,
+            string trackingOriginId,
+            string inputSource)
+        {
+            if (frame.jointPoses == null || frame.jointPoses.Length != JointCount)
+                frame.jointPoses = new Pose[JointCount];
+            else
+                Array.Clear(frame.jointPoses, 0, frame.jointPoses.Length);
+
+            if (frame.jointValidity == null || frame.jointValidity.Length != JointCount)
+                frame.jointValidity = new bool[JointCount];
+            else
+                Array.Clear(frame.jointValidity, 0, frame.jointValidity.Length);
+
+            if (samples != null && samples.Length == JointCount)
             {
-                timestamp = timestamp,
-                side = side,
-                trackingOriginId = trackingOriginId ?? string.Empty,
-                jointPoses = new Pose[JointCount],
-                jointValidity = new bool[JointCount],
-                declaredTypedPayload = new PublicJointSample[JointCount],
-                inputSource = inputSource ?? string.Empty,
-                isMirrored = false,
-                validityWindow = 0.25,
-                sourceSwitchReason = string.Empty,
-                wristPosition = Vector3.zero,
-                wristRotation = Quaternion.identity,
-                wristPositionValid = false,
-                wristRotationValid = false,
-            };
+                if (frame.declaredTypedPayload == null ||
+                    frame.declaredTypedPayload.Length != JointCount)
+                    frame.declaredTypedPayload = new PublicJointSample[JointCount];
+                else
+                    Array.Clear(frame.declaredTypedPayload, 0, frame.declaredTypedPayload.Length);
+            }
+            else
+            {
+                frame.declaredTypedPayload = null;
+            }
+
+            frame.timestamp = timestamp;
+            frame.side = side;
+            frame.trackingOriginId = trackingOriginId ?? string.Empty;
+            frame.inputSource = inputSource ?? string.Empty;
+            frame.isMirrored = false;
+            frame.validityWindow = 0.25;
+            frame.sourceSwitchReason = string.Empty;
+            frame.wristPosition = Vector3.zero;
+            frame.wristRotation = Quaternion.identity;
+            frame.wristPositionValid = false;
+            frame.wristRotationValid = false;
 
             // Null is rejected outright; per-joint invalidity is expressed
             // through jointValidity, never by discarding the whole frame.
-            if (samples == null || samples.Length != JointCount)
-                frame.declaredTypedPayload = null;
             if (samples == null)
-                return frame;
+                return;
 
+            // Null is rejected outright; a short or extended array degrades
+            // the typed payload but still records any real IDs it contains.
             for (int i = 0; i < samples.Length; i++)
             {
                 var s = samples[i];
@@ -99,7 +136,6 @@ namespace Neuralife.VirtualHand.Tracking
                     frame.wristRotationValid = s.IsValid;
                 }
             }
-            return frame;
         }
     }
 }

@@ -36,7 +36,12 @@ namespace Neuralife.VirtualHand.Tests
             public string InputSource => "synthetic-fake";
             public bool LeftAvailable = true;
             public bool RightAvailable = true;
+            public float PositionOffset;
             public int Calls;
+            readonly TrackedJointSample[] _leftSamples =
+                new TrackedJointSample[TrackedJointSourceSeam.JointCount];
+            readonly TrackedJointSample[] _rightSamples =
+                new TrackedJointSample[TrackedJointSourceSeam.JointCount];
 
             public bool TryGetJoints(SeatedHandSide side, out TrackedJointSample[] samples)
             {
@@ -47,9 +52,13 @@ namespace Neuralife.VirtualHand.Tests
                     samples = null;
                     return false;
                 }
-                samples = new TrackedJointSample[TrackedJointSourceSeam.JointCount];
+                samples = side == SeatedHandSide.Left ? _leftSamples : _rightSamples;
                 for (int id = 1; id <= 26; id++)
-                    samples[id - 1] = J(id);
+                {
+                    var sample = J(id);
+                    sample.Pose.position += Vector3.right * PositionOffset;
+                    samples[id - 1] = sample;
+                }
                 return true;
             }
         }
@@ -150,6 +159,79 @@ namespace Neuralife.VirtualHand.Tests
             {
                 UnityEngine.Object.DestroyImmediate(providerGo);
             }
+        }
+
+        [Test]
+        public void Provider_GetFrameKeepsSnapshotAcrossLaterPolls()
+        {
+            var fake = new FakeFullSource();
+            var providerGo = new GameObject("provider");
+            try
+            {
+                var provider = providerGo.AddComponent<XRHandsPoseProvider>();
+                provider.SetSource(fake);
+                Assert.That(provider.UpdateFromSource());
+                var before = provider.GetFrame(SeatedHandSide.Left);
+                Vector3 beforePosition = before.jointPoses[0].position;
+                var beforeTypedSample = before.declaredTypedPayload[0];
+
+                fake.Timestamp += 1.0;
+                fake.PositionOffset = 1f;
+                Assert.That(provider.UpdateFromSource());
+                var after = provider.GetFrame(SeatedHandSide.Left);
+
+                Assert.AreNotSame(before.jointPoses, after.jointPoses,
+                    "public frame reads own arrays so a retained snapshot is stable");
+                Assert.AreNotSame(before.declaredTypedPayload, after.declaredTypedPayload,
+                    "public typed payloads are also independent snapshots");
+                Assert.AreEqual(beforePosition, before.jointPoses[0].position,
+                    "a later poll must not mutate an earlier public snapshot");
+                Assert.AreEqual(beforePosition, beforeTypedSample.Value.position,
+                    "a retained immutable typed sample stays on its original frame");
+                Assert.AreNotEqual(beforePosition, after.jointPoses[0].position,
+                    "the next public snapshot reflects the newer source frame");
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(providerGo);
+            }
+        }
+
+        [Test]
+        public void BuildFrameInto_ReusesBuffers_WhileBuildFrameReturnsFreshSnapshot()
+        {
+            var samples = Full26();
+            var reusable = default(HandTrackingFrame);
+            TrackedJointSourceSeam.BuildFrameInto(
+                ref reusable, SeatedHandSide.Left, samples, 1.0, "origin", "device");
+            Pose[] poses = reusable.jointPoses;
+            bool[] validity = reusable.jointValidity;
+            PublicJointSample[] typed = reusable.declaredTypedPayload;
+            PublicJointSample retainedSample = typed[0];
+
+            samples[4] = J(5, valid: false);
+            TrackedJointSourceSeam.BuildFrameInto(
+                ref reusable, SeatedHandSide.Left, samples, 2.0, "origin", "device");
+
+            Assert.AreSame(poses, reusable.jointPoses);
+            Assert.AreSame(validity, reusable.jointValidity);
+            Assert.AreSame(typed, reusable.declaredTypedPayload);
+            Assert.AreNotSame(retainedSample, typed[0],
+                "reused buffers replace immutable samples instead of mutating retained objects");
+            Assert.IsFalse(reusable.jointValidity[4], "cleared validity reflects the new frame");
+            Assert.IsTrue(reusable.jointValidity[3]);
+
+            samples[4] = J(0);
+            TrackedJointSourceSeam.BuildFrameInto(
+                ref reusable, SeatedHandSide.Left, samples, 2.5, "origin", "device");
+            Assert.IsNull(reusable.declaredTypedPayload[4],
+                "an invalid ID must not leave the previous frame's typed sample behind");
+            Assert.IsFalse(reusable.jointValidity[4]);
+
+            var snapshot = TrackedJointSourceSeam.BuildFrame(
+                SeatedHandSide.Left, samples, 3.0, "origin", "device");
+            Assert.AreNotSame(poses, snapshot.jointPoses,
+                "the convenience builder still returns independent snapshot arrays");
         }
 
         [Test]

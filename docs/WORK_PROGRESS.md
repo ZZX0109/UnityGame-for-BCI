@@ -2,6 +2,15 @@
 
 所有时间使用 Asia/Shanghai（UTC+08:00）。本文件按检查轮次追加，保留历史，不将作者报告自动记为验收通过。
 
+## 2026-12-08｜A4 追踪帧缓冲复用
+
+- 开始前重新读取远端：生产 R20 `a0fb6473cadd44de2255b57c502783893540dea2`；A2 `48cbfc1a76da440c8b58ec41e2a9e7c8106bf73c`；A4 `4dd1fa9320ee5cecee02ffb60301293361c45115`；A6 `39d722e28f55e9ae4a1c9340ba16af35fc952a7b`。A4 工作树干净。
+- `XRHandsPoseProvider.ReadSide` 现在复用每侧 `HandTrackingFrame` 的 `Pose[26]`、`bool[26]` 和 `PublicJointSample[26]` 缓冲，避免每个新追踪帧重新分配三组数组。`TrackedJointSourceSeam.BuildFrame` 仍返回独立快照；新增 `BuildFrameInto` 供持有缓冲的调用方显式复用。
+- `GetFrame` 保留稳定快照语义，返回独立数组；检查确认运行时只有 `AnatomicalHandMotionTrace` 调用它，而且只在显式录制期间采样，因此复制开销留在诊断路径。采样源契约现说明应按手复用输入数组；测试假源也改为稳定双侧缓冲。
+- 新增定向 EditMode 用例，覆盖帧缓冲复用、无效 ID 不残留前一帧样本、公开 BuildFrame 快照独立，以及 Provider 的历史快照不被后续轮询改写。
+- 静态 `git diff --check` 通过。受 `SAFE_STOP` 约束，未运行 Unity 编译、EditMode/PlayMode、构建或 profiler；无本分支 XML、GC 数值、运行截图或实际光学设备记录。
+- 限制：`BuildFrameInto` 仍为每个有效 joint 创建不可变 `PublicJointSample` 对象，且下游 `JointLayoutBridge` 仍执行明确的深拷贝；本轮只消除帧组装数组分配，不报告实测 GC 或帧时提升。
+
 ## 2026-12-08｜A4 裸露腕部和前臂
 
 - 开始前确认 A4 远端 HEAD `fa9d9a51bb16c569e7dd1faeb62a4e6e57099655`；实现提交 `9a994360`（`Use bare skin forearms in first-person hands`）。修改只在 A4 开发分支，没有合并生产分支。

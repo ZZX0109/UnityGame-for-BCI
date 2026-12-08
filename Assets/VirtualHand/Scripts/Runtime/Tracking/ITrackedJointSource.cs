@@ -54,7 +54,10 @@ namespace Neuralife.VirtualHand.Tracking
         /// Returns false when the source has stopped or has no newer data.
         /// On true, <paramref name="samples"/> contains exactly 26 entries
         /// indexed by official joint id minus one (index 0 = Wrist ... 25 = LittleTip);
-        /// entries for missing joints carry IsValid = false.
+        /// entries for missing joints carry IsValid = false. The provider
+        /// consumes the array synchronously and copies its values, so an
+        /// implementation should reuse one fixed array per hand rather than
+        /// allocate a new array for every poll.
         /// </summary>
         bool TryGetJoints(Neuralife.VirtualHand.SeatedHandSide side, out TrackedJointSample[] samples);
     }

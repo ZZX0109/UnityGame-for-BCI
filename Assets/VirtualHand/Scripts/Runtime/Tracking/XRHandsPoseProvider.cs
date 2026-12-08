@@ -489,8 +489,9 @@ namespace Neuralife.VirtualHand
             bool fresh = _source.TryGetJoints(side, out var samples);
             epoch = (_source as ITrackedJointEpochSource)?.GetSourceEpoch(side);
             if (fresh)
-                frame = TrackedJointSourceSeam.BuildFrame(side, samples, _source.Timestamp,
-                                                          _source.TrackingOriginId, _source.InputSource);
+                TrackedJointSourceSeam.BuildFrameInto(
+                    ref frame, side, samples, _source.Timestamp,
+                    _source.TrackingOriginId, _source.InputSource);
             return fresh;
         }
 
@@ -505,7 +506,19 @@ namespace Neuralife.VirtualHand
 
         /// <summary>Latest assembled snapshot for one hand (invalid frame when none yet).</summary>
         public HandTrackingFrame GetFrame(SeatedHandSide side)
-            => side == SeatedHandSide.Left ? _lastLeftFrame : _lastRightFrame;
+            => CopyFrameSnapshot(side == SeatedHandSide.Left ? _lastLeftFrame : _lastRightFrame);
+
+        static HandTrackingFrame CopyFrameSnapshot(HandTrackingFrame frame)
+        {
+            if (frame.jointPoses != null)
+                frame.jointPoses = (Pose[])frame.jointPoses.Clone();
+            if (frame.jointValidity != null)
+                frame.jointValidity = (bool[])frame.jointValidity.Clone();
+            if (frame.declaredTypedPayload != null)
+                frame.declaredTypedPayload =
+                    (PublicJointSample[])frame.declaredTypedPayload.Clone();
+            return frame;
+        }
 
         // ---- GLM-H02-021 rework 6: the real Poll path consumes the typed adapter ----
 
