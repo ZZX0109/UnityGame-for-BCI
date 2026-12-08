@@ -1,0 +1,22 @@
+{
+ "task": "GLM-H17-141",
+ "round": "r1",
+ "runs": [
+  {
+   "platform": "PlayMode",
+   "file": "playmode.xml",
+   "total": 2,
+   "passed": 2,
+   "failed": 0,
+   "skipped": 0
+  }
+ ],
+ "artifacts": [
+  "Assets/VirtualHand/Scenes/Diagnostics/FingertipPathTraceLab.unity"
+ ],
+ "notes": "r1 delivery on the v5 composite baseline (accepted H17-135 r7 ancestor + cherry-picked accepted H17-128 r1-r4). FingertipPathTraceLab: an operator-defined CONTINUOUS fingertip path (2-3 world-space waypoints armed via ConfigurePath, typed refusal for illegal shapes) scored on the ACTUAL Elena fingertip through the accepted ElenaSkinContactSampler seam (per-side sampler nodes wired to the hand drivers, the H17-135 pattern). Scoring: per-SEGMENT completion (tip inside the waypoint radius for the sustained dwell, then the window advances to the next segment), corridor DEVIATION from the current segment line (max + mean, in metres - endpoint-only success hides a wrong route), and SUSTAINED TRACKING (dwell accrues only across observed samples; leaving the waypoint radius restarts the segment dwell). Causal authorization (the accepted H17-138 r7 / H17-139 r6 pattern): the scored Elena drivers are claimed by the router through the production ControllerHandPair wiring - SERIALIZED in the saved scene with the lab auto-binding at [DefaultExecutionOrder(-20)] ahead of the router Awake claim (-5), so the CacheBones gate stays intact with zero shared Host/Router/Driver edits; every scored sample must be the frame the router actually routed onto the claimed rig (RoutedEpoch/Revision==Epoch/Revision) AND strictly advance the per-epoch revision ledger; operator frames carry the lab's current intent via the 20-channel GetControl passthrough. Tests: InvalidConfigurations_TypedRefusals (no path, illegal shapes, bad side - typed) and SavedScene_TracesTwoWaypointPath_Causally (serialized wiring asserted, routed positive observation with provenance string, replayed revision refuses, admitted-but-unrouted frame refuses). Suite 2/2 PlayMode green (Unity 2022.3.62f3c1 batchmode EXIT=0); XML/log sanitized parse-verified; task-owned files only; single commit; software simulation only, no patient measurement.",
+ "provenance": {
+  "softwareOutput": "virtual-hand simulation",
+  "patientMeasurement": "none"
+ }
+}
