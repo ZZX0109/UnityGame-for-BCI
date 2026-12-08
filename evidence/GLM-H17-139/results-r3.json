@@ -1,0 +1,19 @@
+{
+ "task": "GLM-H17-139",
+ "round": "r3",
+ "runs": [
+  {
+   "platform": "PlayMode",
+   "file": "r3-playmode.xml",
+   "total": 13,
+   "passed": 13,
+   "failed": 0,
+   "skipped": 0
+  }
+ ],
+ "notes": "r3 rework closure for review MSG-CODEX-H17-139-R2-REWORK-20261208-1521. (1) EPOCH/REVISION SEMANTICS FIXED: the r2 ObserveActual demanded a strictly advancing epoch EVERY sample, which contradicts the router's own admission contract (same-source frames keep a STABLE epoch and advance REVISIONS within it; the router enforces strict epoch advance only at lane recovery/source switch). The lab now treats the epoch as CONTINUOUS: an epoch change resets the temporal state (contiguous dwell, onset receipts) and the new epoch scores normally; within one epoch the sample must be (a) the frame the router actually ROUTED onto the claimed rig (RoutedEpoch==Epoch && RoutedRevision==Revision - an admitted-but-unrouted frame is not evidence) and (b) a strict advance of the per-epoch revision ledger (no replayed evidence). (2) CAUSAL CHAIN RESTORED (no independent writer): the r2 fixture drove the scored Elena rigs through HandJointLab.SetFlexionControl while the authorized frames went to dummy rigs - the authorization proved nothing about the scored motion. r3 hands the SCORED Elena drivers to the router through the production ControllerHandPair wiring at the FIRST admitted frame (lazy claim); from that tick the claimed drivers refuse HandJointLab's own writes (SetControls/update paths check the claimed writer), so the bones can ONLY move through authorized frames and every scored angle is the causal result of the routed composer output. ConfigureCoactivation now refuses typed ('causal-chain-broken') when the scored driver is not the router's claimed write target. The saved scene keeps the pair hand references NULL (production wires them from XR boot) and the test wires them before the first frame. (3) NEW NEGATIVES: ThreeTargets_SameEpochRevisionSequence_Completes (full 3-digit sequence on ONE stable epoch with advancing routed revisions + causal bone readback), CausalChain_TypedRefusal_AndIndependentWriterRefused (pre-claim configure refuses typed; the independent lab write moves claimed bones 0.0 deg; the SAME intent through the authorized frame moves them), GrantRevocation_ResetsAndStopsScoring (host revoke stops admission, the observation refuses 'no active authorized ingress' and the contiguous dwell clears). Retained r2 lineage: full contiguous-state reset on every typed refusal path, dropout-then-reentry and stuck-then-recovery. (4) DIAG-DRIVEN FIX: a frame-by-frame route probe proved the routed composer is a TRUE time-domain projector (vmax 8/s, amax 40/s) - production writes incremented every tick while the bones crawled (delta 0.98 deg after 130 batchmode frames of ~40us); the fixture waits were converted from frame counts to REAL seconds (AdmitAndRoute 0.12s, convergence polling 0.05s) so the rig actually reaches the composed pose before scoring. Suite 13/13 PlayMode green (Unity 2022.3.62f3c1 batchmode, EXIT=0); measured bone targets preserved; XML/log sanitized (parse-verified); software simulation only, no patient measurement.",
+ "provenance": {
+  "softwareOutput": "virtual-hand simulation",
+  "patientMeasurement": "none"
+ }
+}

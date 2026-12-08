@@ -2,11 +2,15 @@
 // coactivation lab scores 2-3 operator-selected target digits on ACTUAL
 // Elena bones, requires simultaneous validity within the onset window,
 // measures and penalizes NON-TARGET angular leakage, and gates every
-// sample on the authorized router's read-only snapshot (typed MANUAL,
-// strictly advancing epoch) with the lab's own receipt clock. Negatives
-// (all fail closed): a stuck target digit, wrong-side frames, command-
-// only motion, whole-hand fist leakage, duplicate/unobservable samples
-// and unknown configurations. Software simulation only — no patient
+// sample on the authorized router's read-only snapshot. r3 (review
+// MSG-CODEX-H17-139-R2-REWORK-20261208-1521) the provenance is CAUSAL:
+// the scored Elena drivers are claimed by the router through the
+// production ControllerHandPair wiring at the FIRST admitted frame, and
+// from that tick on HandJointLab's own writes are refused by the claimed
+// drivers — the bones can only move through authorized frames (stable
+// epoch, strictly advancing routed revisions). Measured targets, real
+// composer-convergence waits, grant revocation and independent-writer
+// negatives all fail closed. Software simulation only — no patient
 // measurement.
 using System.Collections;
 using NUnit.Framework;
@@ -42,8 +46,11 @@ namespace Neuralife.VirtualHand.Tests
         GameObject _root;
         HandInputRouter _router;
         VirtualHandHost _host;
+        ControllerHandPair _pair;
         AuthorizedHandInputGrant _grant;
-        long _revision;
+        HandRigDriver _leftDriver, _rightDriver;
+        long _revision;  // ONE epoch (1); evidence = advancing revisions
+        double _t;       // the lab's monotonic caller-timestamp cursor
 
         [UnitySetUp]
         public IEnumerator SetUp()
@@ -64,12 +71,17 @@ namespace Neuralife.VirtualHand.Tests
                 new Vector3(0.35f, 0.06f, 0f), Quaternion.identity);
             right.name = "ElenaHand_R";
             right.transform.SetParent(_root.transform, false);
-            _lab.leftDriver = left.GetComponentInChildren<HandRigDriver>();
-            _lab.rightDriver = right.GetComponentInChildren<HandRigDriver>();
+            _leftDriver = left.GetComponentInChildren<HandRigDriver>();
+            _rightDriver = right.GetComponentInChildren<HandRigDriver>();
+            _lab.leftDriver = _leftDriver;
+            _lab.rightDriver = _rightDriver;
             _co = _root.AddComponent<MultiDigitCoactivationLab>();
             _co.lab = _lab;
+            // r3 order: the lab binds BEFORE the router can claim the
+            // scored drivers — CacheBones refuses claimed writers
             _lab.Bind();
-            yield return WireAuthorizedIngress();
+            BuildIngress();
+            yield return null;
         }
 
         [TearDown]
@@ -79,40 +91,139 @@ namespace Neuralife.VirtualHand.Tests
             _root = null;
         }
 
-        IEnumerator WireAuthorizedIngress()
+        /// <summary>r3: the ingress node carries host + router + an
+        /// EMPTY ControllerHandPair — no drivers in the router's subtree
+        /// and no hand references, so the router's Awake claims NOTHING
+        /// (the r1/r2 dummy rigs are gone; they were the causal
+        /// disconnect the review flagged).</summary>
+        void BuildIngress()
         {
-            // the router lives on its OWN node with the dummies as its
-            // direct children — EnsureDrivers must never scan (and
-            // claim) the Elena rig drivers on the lab root
-            var ingressGo = _root.transform.Find("AuthorizedIngress");
-            if (ingressGo == null)
-            {
-                ingressGo = new GameObject("AuthorizedIngress").transform;
-                ingressGo.SetParent(_root.transform, false);
-                var dl = new GameObject("DummyDriver_L");
-                dl.transform.SetParent(ingressGo, false);
-                dl.AddComponent<HandRigDriver>().SetMirrored(true);
-                var dr = new GameObject("DummyDriver_R");
-                dr.transform.SetParent(ingressGo, false);
-                dr.AddComponent<HandRigDriver>();
-                _router =
-                    ingressGo.gameObject.AddComponent<HandInputRouter>();
-            }
-            _host = ingressGo.GetComponent<VirtualHandHost>()
-                    ?? ingressGo.gameObject.AddComponent<VirtualHandHost>();
+            var ingressGo = new GameObject("AuthorizedIngress");
+            ingressGo.transform.SetParent(_root.transform, false);
+            _host = ingressGo.AddComponent<VirtualHandHost>();
+            _pair = ingressGo.AddComponent<ControllerHandPair>();
+            _router = ingressGo.AddComponent<HandInputRouter>();
+            // Host.Awake ran before the router existed — rewire explicitly
             _host.inputRouter = _router;
             _co.authorizedRouter = _router;
-            yield return null;
+        }
+
+        /// <summary>r3 CAUSAL CHAIN: hand the SCORED Elena drivers to the
+        /// router through the production ControllerHandPair wiring and
+        /// open the authorized MANUAL lane with a neutral frame. The
+        /// router claims the Elena drivers at this first admission
+        /// (EnsureDrivers); from this tick on HandJointLab's own driver
+        /// writes are refused and the bones move ONLY through frames.
+        /// All target measurement MUST happen before this.</summary>
+        IEnumerator ClaimScoredDrivers()
+        {
+            _pair.leftHand = _leftDriver;
+            _pair.rightHand = _rightDriver;
             Assert.IsTrue(_host.TryAuthorizeSoftwareInput(
                 AuthorizedHandInputSource.Manual, "coact-test.manual",
                 out _grant, out var decision),
                 "the MANUAL grant issues (refusal: " + decision.Refusal +
                 " " + decision.Detail + ")");
+            yield return AdmitAndRoute(SeatedHandSide.Right);
+            yield return Settle(60);
         }
 
-        /// <summary>MEASURED target: command the finger, read the REAL
-        /// per-channel deltas, restore neutral, return the deltas as the
-        /// hold target (never a command-ratio assumption).</summary>
+        float[] IntentControls(HandSide side)
+        {
+            // the frame CARRIES the lab's current intent (20-channel
+            // frozen contract) — the routed frame and the lab agree
+            var controls = new float[HandJointLab.ControlChannelCount];
+            for (int c = 0; c < controls.Length; c++)
+                controls[c] = _lab.GetControl(side, c);
+            return controls;
+        }
+
+        bool Admit(SeatedHandSide frameSide)
+        {
+            // SAME epoch (1), strictly advancing revision — the
+            // production lane semantics the review restated
+            _revision++;
+            var side = frameSide == SeatedHandSide.Left
+                ? HandSide.Left : HandSide.Right;
+            var frame = new AuthorizedHandInputFrame(
+                frameSide, AuthorizedHandInputSource.Manual,
+                "coact-test.manual", 1L, _revision,
+                Time.realtimeSinceStartupAsDouble, IntentControls(side));
+            return _host.TrySubmitAuthorizedInput(_grant, in frame,
+                out var d) && d.Accepted;
+        }
+
+        /// <summary>Admits a fresh same-epoch frame and gives the routed
+        /// composer REAL seconds to integrate: the composer is a true
+        /// time-domain projector (vmax 8/s, amax 40/s) and batchmode
+        /// frames are ~40 microseconds apart, so a single null-yield
+        /// moves the rig almost nothing (the r3 diag proved writes>0
+        /// with delta≈0). 0.12s covers the full 0→0.5 ramp.</summary>
+        IEnumerator AdmitAndRoute(SeatedHandSide side = SeatedHandSide.Right)
+        {
+            Assert.IsTrue(Admit(side),
+                "the frame admits (the MANUAL lane is open)");
+            yield return new WaitForSecondsRealtime(0.12f);
+        }
+
+        /// <summary>Waits until the SCORED bones stop moving — the
+        /// composer lerps in REAL seconds (vmax 8/s), so convergence is
+        /// polled on a real-time cadence, not frame counts.</summary>
+        IEnumerator Settle(int maxPolls = 20)
+        {
+            float last = float.NaN;
+            int stable = 0;
+            for (int i = 0; i < maxPolls; i++)
+            {
+                yield return new WaitForSecondsRealtime(0.05f);
+                float s = SumDeltas(HandSide.Right);
+                if (Mathf.Abs(s - last) < 0.05f)
+                {
+                    if (++stable >= 3) break;
+                }
+                else stable = 0;
+                last = s;
+            }
+        }
+
+        float SumDeltas(HandSide side)
+        {
+            float s = 0f;
+            for (int ch = 0; ch < HandJointLab.FlexionChannelCount; ch++)
+            {
+                var r = _lab.ReadDrivenJoint(side, ch);
+                if (r.Valid) s += Mathf.Abs(r.DeltaDeg);
+            }
+            return s;
+        }
+
+        /// <summary>A fresh-evidence observation: admit → route tick →
+        /// observe. Every scored sample consumes a NEW routed revision.
+        /// The caller-timestamp cursor advances monotonically.</summary>
+        IEnumerator ObserveSample()
+        {
+            yield return AdmitAndRoute();
+            _t += 0.01;
+            Assert.IsTrue(_co.ObserveActual(_t),
+                "observe refuses: " + _co.LastRefusal);
+        }
+
+        IEnumerator AccrueDwell(int samples, float waitBetween)
+        {
+            for (int i = 0; i < samples; i++)
+            {
+                yield return new WaitForSecondsRealtime(waitBetween);
+                yield return AdmitAndRoute();
+                _t += 0.01;
+                Assert.IsTrue(_co.ObserveActual(_t),
+                    "observe refuses: " + _co.LastRefusal);
+            }
+        }
+
+        /// <summary>MEASURED target: command the finger through the lab
+        /// (PRE-claim only — the drivers still honor the lab), read the
+        /// REAL per-channel deltas, restore neutral, return the deltas
+        /// as the hold target (never a command-ratio assumption).</summary>
         float[] MeasureTargetDeg(int firstChannel)
         {
             var targets = new float[3];
@@ -132,28 +243,11 @@ namespace Neuralife.VirtualHand.Tests
             return targets;
         }
 
-        bool Admit()
+        void SetIntent(HandSide side, int firstChannel, float v)
         {
-            // strictly ADVANCING epoch (the lab's epoch gate refuses
-            // stale/replayed lanes); the revision advances with it.
-            // r2: the frame CARRIES the lab's current controls — a
-            // zero-controls frame would be routed onto the claimed rig
-            // and overwrite HandJointLab's commands every tick.
-            _revision++;
-            var controls = new float[20];
-            for (int c = 0; c < 20; c++)
-                controls[c] = _lab.GetControl(HandSide.Right, c);
-            var frame = new AuthorizedHandInputFrame(
-                SeatedHandSide.Right, AuthorizedHandInputSource.Manual,
-                "coact-test.manual", _revision, _revision,
-                Time.realtimeSinceStartupAsDouble, controls);
-            return _host.TrySubmitAuthorizedInput(_grant, in frame,
-                out var d) && d.Accepted;
-        }
-
-        bool Observe(double t)
-        {
-            return Admit() && _co.ObserveActual(t);
+            for (int i = 0; i < 3; i++)
+                Assert.IsTrue(_lab.SetFlexionControl(side,
+                    firstChannel + i, v), "intent edit refuses");
         }
 
         [UnityTest]
@@ -161,36 +255,22 @@ namespace Neuralife.VirtualHand.Tests
         {
             // index + middle to a half-curl target: both reach inside
             // the tolerance in the same onset window and dwell accrues
-            // r1: MEASURED targets — command a half curl, read the REAL
-            // per-channel deltas and use those as the targets (the rig's
-            // per-joint scaling makes fixed-degree targets unreliable)
             var idxTarget = MeasureTargetDeg(3);
             var midTarget = MeasureTargetDeg(6);
+            yield return ClaimScoredDrivers();
+            _t = 100.0;
             Assert.IsTrue(_co.ConfigureCoactivation(HandSide.Right,
                 new[] { "index", "middle" },
                 new[] { idxTarget, midTarget },
                 8f, 0.04f, 5f), "configure refuses: " + _co.LastRefusal);
-            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 3, 0.5f));
-            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 4, 0.5f));
-            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 5, 0.5f));
-            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 6, 0.5f));
-            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 7, 0.5f));
-            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 8, 0.5f));
+            SetIntent(HandSide.Right, 3, 0.5f);
+            SetIntent(HandSide.Right, 6, 0.5f);
+            yield return AdmitAndRoute();
+            yield return Settle();
 
-            double t = 100.0;
-            Assert.IsTrue(Observe(t), "observe refuses: " +
-                _co.LastRefusal);
-            // r1: the dwell accrues on the lab's RECEIPT clock — real
-            // elapsed waits between admitted frames build real dwell
-            for (int i = 0; i < 3; i++)
-            {
-                yield return new WaitForSecondsRealtime(0.05f);
-                t += 0.01;
-                Assert.IsTrue(Observe(t),
-                    "observe refuses: " + _co.LastRefusal);
-            }
+            yield return AccrueDwell(3, 0.05f);
             var report = _co.EvaluateCoactivation();
-            Debug.Log("[r1-diag] achieved=" + report.Achieved +
+            Debug.Log("[r3-diag] achieved=" + report.Achieved +
                 " dwell=" + report.ValidDwellSeconds.ToString("0.000") +
                 " skew=" + report.OnsetSkewSeconds.ToString("0.000") +
                 " leak=" + report.NonTargetLeakageDeg.ToString("0.0") +
@@ -207,6 +287,39 @@ namespace Neuralife.VirtualHand.Tests
                 Assert.GreaterOrEqual(tg.LastErrorDeg, 0f);
             }
             Assert.GreaterOrEqual(report.OnsetSkewSeconds, 0f);
+            // causal chain: the router (not the lab) wrote the rig
+            Assert.Greater(_router.ControlWrites(SeatedHandSide.Right), 0L,
+                "the authorized router performed the rig writes");
+        }
+
+        [UnityTest]
+        public IEnumerator ThreeTargets_SameEpochRevisionSequence_Completes()
+        {
+            // the full three-digit sequence on ONE stable epoch with
+            // increasing routed revisions and causal bone readback
+            var idxTarget = MeasureTargetDeg(3);
+            var midTarget = MeasureTargetDeg(6);
+            var ringTarget = MeasureTargetDeg(9);
+            yield return ClaimScoredDrivers();
+            _t = 150.0;
+            Assert.IsTrue(_co.ConfigureCoactivation(HandSide.Right,
+                new[] { "index", "middle", "ring" },
+                new[] { idxTarget, midTarget, ringTarget },
+                8f, 0.03f, 5f), "configure refuses: " + _co.LastRefusal);
+            SetIntent(HandSide.Right, 3, 0.5f);
+            SetIntent(HandSide.Right, 6, 0.5f);
+            SetIntent(HandSide.Right, 9, 0.5f);
+            yield return AdmitAndRoute();
+            yield return Settle();
+
+            yield return AccrueDwell(3, 0.05f);
+            var report = _co.EvaluateCoactivation();
+            Assert.IsTrue(report.Achieved,
+                "the three-digit same-epoch hold achieves (r: " +
+                _co.LastRefusal + ")");
+            Assert.AreEqual(3, report.Targets.Count);
+            foreach (var tg in report.Targets)
+                Assert.IsTrue(tg.Reached, tg.Finger + " reached");
         }
 
         [UnityTest]
@@ -216,25 +329,17 @@ namespace Neuralife.VirtualHand.Tests
             // block achievement (a mean response cannot mask it)
             var tgtA = MeasureTargetDeg(3);  // index
             var tgtB = MeasureTargetDeg(6);  // middle
-            // the neutral capture in Configure must see the SETTLED
-            // neutral, not a finger still returning from the measurement
-            yield return new WaitForSecondsRealtime(1.5f);
+            yield return ClaimScoredDrivers();
+            _t = 200.0;
             Assert.IsTrue(_co.ConfigureCoactivation(HandSide.Right,
                 new[] { "index", "middle" },
                 new[] { tgtA, tgtB },
                 8f, 0.02f, 5f));
-            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 3, 0.5f));
-            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 4, 0.5f));
-            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 5, 0.5f));
+            SetIntent(HandSide.Right, 3, 0.5f);
+            yield return AdmitAndRoute();
+            yield return Settle();
 
-            double t = 200.0;
-            for (int i = 0; i < 6; i++)
-            {
-                Assert.IsTrue(Observe(t),
-                    "observe refuses: " + _co.LastRefusal);
-                t += 0.01;
-                yield return null;
-            }
+            yield return AccrueDwell(3, 0.02f);
             var report = _co.EvaluateCoactivation();
             Assert.IsFalse(report.Achieved,
                 "a stuck target digit blocks the coactivation");
@@ -250,6 +355,8 @@ namespace Neuralife.VirtualHand.Tests
             // index+middle reach, but ring/little ALSO curl with the
             // whole-hand fist: the non-target angular leakage is
             // measured and the achievement is penalized away
+            yield return ClaimScoredDrivers();
+            _t = 300.0;
             Assert.IsTrue(_co.ConfigureCoactivation(HandSide.Right,
                 new[] { "index", "middle" },
                 new[] { new float[] { 40f, 40f, 40f },
@@ -258,16 +365,11 @@ namespace Neuralife.VirtualHand.Tests
             foreach (var ch in new[] { 3, 4, 5, 6, 7, 8, 9, 10, 11, 12,
                 13, 14 })
                 Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, ch,
-                    0.5f), "the fist command accepts");
+                    0.5f), "the fist intent accepts");
+            yield return AdmitAndRoute();
+            yield return Settle();
 
-            double t = 300.0;
-            for (int i = 0; i < 6; i++)
-            {
-                Assert.IsTrue(Observe(t),
-                    "observe refuses: " + _co.LastRefusal);
-                t += 0.01;
-                yield return null;
-            }
+            yield return AccrueDwell(2, 0.05f);
             var report = _co.EvaluateCoactivation();
             Assert.IsTrue(report.Penalized,
                 "the whole-hand fist is flagged as non-target leakage");
@@ -276,52 +378,72 @@ namespace Neuralife.VirtualHand.Tests
                 "the measured leakage exceeds the tolerance");
             Assert.IsFalse(report.Achieved,
                 "whole-hand synergy cannot fake a coactivation pass");
-            yield return null;
         }
 
         [UnityTest]
         public IEnumerator WrongSideFrame_CannotScore()
         {
+            yield return ClaimScoredDrivers();
+            _t = 400.0;
             Assert.IsTrue(_co.ConfigureCoactivation(HandSide.Right,
                 new[] { "index", "middle" },
                 new[] { new float[] { 40f, 40f, 40f },
                         new float[] { 40f, 40f, 40f } },
                 8f, 0.02f, 5f));
-            // only LEFT-side motion
-            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Left, 3, 0.5f));
-            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Left, 4, 0.5f));
-            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Left, 5, 0.5f));
-            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Left, 6, 0.5f));
+            // only LEFT-side motion: a left flexion intent enters through
+            // its own lane while the RIGHT lane stays neutral
+            SetIntent(HandSide.Left, 3, 0.5f);
+            SetIntent(HandSide.Left, 6, 0.5f);
 
-            double t = 400.0;
-            for (int i = 0; i < 6; i++)
+            for (int i = 0; i < 4; i++)
             {
-                Assert.IsTrue(Observe(t));
-                t += 0.01;
-                yield return null;
+                Assert.IsTrue(Admit(SeatedHandSide.Left),
+                    "the left distractor frame admits");
+                yield return AdmitAndRoute(SeatedHandSide.Right);
+                _t += 0.01;
+                Assert.IsTrue(_co.ObserveActual(_t),
+                    "the right-side sample observes: " + _co.LastRefusal);
             }
             var report = _co.EvaluateCoactivation();
             Assert.IsFalse(report.Achieved,
                 "left-hand motion is not right-side coactivation data");
             Assert.AreEqual(0f, report.ValidDwellSeconds, 1e-6,
                 "no dwell for the wrong-side motion");
+            yield return null;
         }
 
         [UnityTest]
-        public IEnumerator DuplicateObservation_TypedRefusal()
+        public IEnumerator FreshEvidence_TypedRefusals()
         {
+            yield return ClaimScoredDrivers();
+            _t = 500.0;
             Assert.IsTrue(_co.ConfigureCoactivation(HandSide.Right,
                 new[] { "index", "middle" },
                 new[] { new float[] { 40f, 40f, 40f },
                         new float[] { 40f, 40f, 40f } },
                 8f, 0.02f, 5f));
-            Assert.IsTrue(Observe(500.0));
-            // a second observation with NO fresh authorized frame and a
-            // non-advancing receipt ledger refuses typed
-            Assert.IsFalse(_co.ObserveActual(500.01),
-                "an observation without a fresh frame refuses");
-            StringAssert.Contains("refused", _co.LastRefusal);
+            yield return ObserveSample();
+
+            // (1) a re-observation WITHOUT a new routed frame is not new
+            // evidence: the revision ledger refuses it typed
+            _t += 0.01;
+            Assert.IsFalse(_co.ObserveActual(_t),
+                "a re-observation without a fresh frame refuses");
+            StringAssert.Contains("did not advance", _co.LastRefusal);
+
+            // (2) a NEWLY admitted frame that the router has not routed
+            // onto the rig yet is not scored evidence either
+            Assert.IsTrue(Admit(SeatedHandSide.Right));
+            _t += 0.01;
+            Assert.IsFalse(_co.ObserveActual(_t),
+                "an admitted-but-unrouted frame refuses");
+            StringAssert.Contains("routed onto", _co.LastRefusal);
+
+            // (3) after the route tick the same frame becomes evidence
             yield return null;
+            _t += 0.01;
+            Assert.IsTrue(_co.ObserveActual(_t),
+                "the routed frame scores: " + _co.LastRefusal);
         }
 
         [Test]
@@ -374,138 +496,168 @@ namespace Neuralife.VirtualHand.Tests
         [UnityTest]
         public IEnumerator DropoutThenReentry_NoInstantCompletion()
         {
-            // r2 (review 2026-12-08-1450): the r1 bug — an out-of-band
-            // sample cleared _lastDwellReceipt but kept the drift
-            // counters, so the next in-band sample added receipt-0 and
-            // the dwell was satisfied INSTANTLY. Now the whole
-            // contiguous state resets: the re-entry window OPENS fresh
+            // r2 lineage (retained per review): the whole contiguous
+            // state resets on dropout — the re-entry window OPENS fresh
             // and no completion can happen on the re-entry sample.
             var tgtA = MeasureTargetDeg(3);  // index
             var tgtB = MeasureTargetDeg(6);  // middle
-            yield return new WaitForSecondsRealtime(1.5f);
+            yield return ClaimScoredDrivers();
+            _t = 100.0;
             Assert.IsTrue(_co.ConfigureCoactivation(HandSide.Right,
                 new[] { "index", "middle" },
                 new[] { tgtA, tgtB },
                 8f, 0.5f, 5f));
-            // BOTH targets reach (partial bend cycles 0.3 keep the
-            // fingers near the band without a full fist)
-            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 3, 0.5f));
-            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 4, 0.5f));
-            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 5, 0.5f));
-            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 6, 0.5f));
-            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 7, 0.5f));
-            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 8, 0.5f));
-            double t = 100.0;
-            Assert.IsTrue(Observe(t));
-            yield return new WaitForSecondsRealtime(0.15f);
-            Assert.IsTrue(Observe(t += 0.01));
+            SetIntent(HandSide.Right, 3, 0.5f);
+            SetIntent(HandSide.Right, 6, 0.5f);
+            yield return AdmitAndRoute();
+            yield return Settle();
+            yield return AccrueDwell(3, 0.12f);
             var midReport = _co.EvaluateCoactivation();
             Assert.Greater(midReport.ValidDwellSeconds, 0f,
                 "the contiguous dwell accrued before the dropout");
 
             // DROPOUT: release BOTH targets far out of the band
-            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 3, 0f));
-            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 4, 0f));
-            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 5, 0f));
-            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 6, 0f));
-            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 7, 0f));
-            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 8, 0f));
-            yield return new WaitForSecondsRealtime(0.1f);
-            Assert.IsTrue(Observe(t += 0.01),
+            SetIntent(HandSide.Right, 3, 0f);
+            SetIntent(HandSide.Right, 6, 0f);
+            yield return AdmitAndRoute();
+            yield return Settle();
+            _t += 0.01;
+            Assert.IsTrue(_co.ObserveActual(_t),
                 "the dropout sample is a valid observation");
             Assert.AreEqual(0f, _co.EvaluateCoactivation().ValidDwellSeconds,
                 1e-6, "the dropout cleared the entire contiguous dwell");
 
             // RE-ENTRY: both targets back in band — the window OPENS
             // fresh (no receipt-0 jump, no instant completion)
-            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 3, 0.5f));
-            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 4, 0.5f));
-            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 5, 0.5f));
-            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 6, 0.5f));
-            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 7, 0.5f));
-            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 8, 0.5f));
-            yield return new WaitForSecondsRealtime(0.05f);
-            Assert.IsTrue(Observe(t += 0.01),
-                "the re-entry sample observes");
+            SetIntent(HandSide.Right, 3, 0.5f);
+            SetIntent(HandSide.Right, 6, 0.5f);
+            yield return AdmitAndRoute();
+            yield return Settle();
+            yield return ObserveSample();
             var report = _co.EvaluateCoactivation();
             Assert.IsFalse(report.Achieved,
                 "the re-entry sample cannot instantly complete the hold");
             Assert.LessOrEqual(report.ValidDwellSeconds, 0.06f,
                 "only the fresh contiguous window's dwell is credited");
-            yield return null;
         }
 
         [UnityTest]
         public IEnumerator StuckThenRecovery_CanComplete()
         {
-            // r2: the Stuck verdict re-arms when the digit later actually
-            // moves. Structure mirrors the passing TwoTargets test:
-            // measured targets, index leads alone (middle stuck), then
-            // middle joins and the pair completes on fresh samples.
+            // r2 lineage (retained per review): the Stuck verdict re-arms
+            // when the digit later actually moves, and the recovered pair
+            // completes on its own fresh samples.
+            var tgtA = MeasureTargetDeg(3);  // index
+            var tgtB = MeasureTargetDeg(6);  // middle
+            yield return ClaimScoredDrivers();
+            _t = 600.0;
             Assert.IsTrue(_co.ConfigureCoactivation(HandSide.Right,
                 new[] { "index", "middle" },
-                new[] { MeasureTargetDeg(3), MeasureTargetDeg(6) },
+                new[] { tgtA, tgtB },
                 8f, 0.02f, 5f));
-            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 3, 0.5f));
-            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 4, 0.5f));
-            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 5, 0.5f));
+            SetIntent(HandSide.Right, 3, 0.5f);
+            yield return AdmitAndRoute();
+            yield return Settle();
 
             // PHASE 1: index moves, middle stuck
-            double t = 600.0;
-            for (int i = 0; i < 3; i++)
-            {
-                Assert.IsTrue(Observe(t));
-                t += 0.01;
-                yield return null;
-            }
+            yield return AccrueDwell(2, 0.02f);
             Assert.IsTrue(_co.EvaluateCoactivation().Targets[1].Stuck,
                 "the immobile middle is flagged stuck");
 
-            // r2 diag: prove the middle bones read non-neutral AFTER the
-            // command (sanity for the re-arm path)
-            var midReading = _lab.ReadDrivenJoint(HandSide.Right, 6);
-            Debug.Log("[r2-diag] midDelta=" +
-                midReading.DeltaDeg.ToString("0.00") +
-                " valid=" + midReading.Valid);
-
-            // PHASE 2: middle joins (recovery) — index stays at pose
-            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 6, 0.5f));
-            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 7, 0.5f));
-            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 8, 0.5f));
-            var immediate = _lab.ReadDrivenJoint(HandSide.Right, 6);
-            Debug.Log("[r2-diag] immediate-after-set midDelta=" +
-                immediate.DeltaDeg.ToString("0.00") +
-                " getFlex=" + _lab.GetFlexionControl(HandSide.Right, 6)
-                .ToString("0.00"));
+            // PHASE 2: middle joins (recovery) — the intent now includes
+            // it and the composer drives it to the pose through frames
+            SetIntent(HandSide.Right, 6, 0.5f);
+            yield return AdmitAndRoute();
+            yield return Settle();
 
             // PHASE 3: both in band — the contiguous window opens fresh
-            // and real receipt-clock waits accrue the dwell
             bool achieved = false;
-            // the composer lerps ~0.08/tick (~75 ticks to converge) —
-            // give the middle digit real frames to reach its target
-            for (int i = 0; i < 150 && !achieved; i++)
+            for (int i = 0; i < 300 && !achieved; i++)
             {
-                Assert.IsTrue(Observe(t),
+                yield return new WaitForSecondsRealtime(0.02f);
+                yield return AdmitAndRoute();
+                _t += 0.01;
+                Assert.IsTrue(_co.ObserveActual(_t),
                     "observe refuses (r: " + _co.LastRefusal + ")");
-                if (i < 5)
-                    Debug.Log("[r2-diag] loop i=" + i +
-                        " midDelta=" + _lab.ReadDrivenJoint(
-                            HandSide.Right, 6).DeltaDeg.ToString("0.00") +
-                        " getFlex=" + _lab.GetFlexionControl(
-                            HandSide.Right, 6).ToString("0.00") +
-                        " refusal=" + _co.LastRefusal);
-                t += 0.01;
                 achieved = _co.EvaluateCoactivation().Achieved;
-                yield return null;
             }
             var report = _co.EvaluateCoactivation();
             Assert.IsFalse(report.Targets[1].Stuck,
                 "the stuck flag re-armed when the digit moved");
-            Debug.Log("[r2-diag] post-recovery midDelta=" +
-                _lab.ReadDrivenJoint(HandSide.Right, 6).DeltaDeg
-                .ToString("0.00"));
             Assert.IsTrue(achieved,
                 "the recovered pair completes on its own fresh samples");
+        }
+
+        [UnityTest]
+        public IEnumerator CausalChain_TypedRefusal_AndIndependentWriterRefused()
+        {
+            // (1) BEFORE the claim the configure refuses typed — the
+            // scored driver is not (yet) the router's write target
+            Assert.IsFalse(_co.ConfigureCoactivation(HandSide.Right,
+                new[] { "index", "middle" },
+                new[] { new float[] { 40f, 40f, 40f },
+                        new float[] { 40f, 40f, 40f } },
+                8f, 0.02f, 5f),
+                "an unclaimed chain refuses to configure");
+            StringAssert.Contains("causal-chain-broken", _co.LastRefusal);
+
+            yield return ClaimScoredDrivers();
+            Assert.IsTrue(_co.ConfigureCoactivation(HandSide.Right,
+                new[] { "index", "middle" },
+                new[] { new float[] { 40f, 40f, 40f },
+                        new float[] { 40f, 40f, 40f } },
+                8f, 0.02f, 5f),
+                "after the claim the chain validates: " +
+                _co.LastRefusal);
+
+            // (2) the independent HandJointLab write is REFUSED by the
+            // claimed driver: the intent edit alone moves no bone
+            SetIntent(HandSide.Right, 3, 0.5f);
+            yield return Settle(60);
+            Assert.Less(_lab.ReadDrivenJoint(HandSide.Right, 3).DeltaDeg,
+                1f, "claimed bones ignore the independent lab write");
+
+            // (3) the SAME intent, entering through the authorized frame,
+            // does move the scored rig — the causal readback
+            yield return AdmitAndRoute();
+            yield return Settle();
+            Assert.Greater(_lab.ReadDrivenJoint(HandSide.Right, 3).DeltaDeg,
+                10f, "only the authorized route moves the claimed bones");
+        }
+
+        [UnityTest]
+        public IEnumerator GrantRevocation_ResetsAndStopsScoring()
+        {
+            var tgtA = MeasureTargetDeg(3);
+            var tgtB = MeasureTargetDeg(6);
+            yield return ClaimScoredDrivers();
+            _t = 800.0;
+            Assert.IsTrue(_co.ConfigureCoactivation(HandSide.Right,
+                new[] { "index", "middle" },
+                new[] { tgtA, tgtB },
+                8f, 0.3f, 5f));
+            SetIntent(HandSide.Right, 3, 0.5f);
+            SetIntent(HandSide.Right, 6, 0.5f);
+            yield return AdmitAndRoute();
+            yield return Settle();
+            yield return AccrueDwell(3, 0.05f);
+            Assert.Greater(_co.EvaluateCoactivation().ValidDwellSeconds, 0f,
+                "the authorized dwell accrued before the revocation");
+
+            // REVOKE: the capability dies, the next sample is not scored
+            // evidence and the contiguous state resets (fail closed)
+            Assert.IsTrue(_host.RevokeAuthorizedInput(_grant),
+                "the host revokes the producer grant");
+            Assert.IsFalse(Admit(SeatedHandSide.Right),
+                "a revoked grant admits no frames");
+            _t += 0.01;
+            Assert.IsFalse(_co.ObserveActual(_t),
+                "a revoked chain has no scored provenance");
+            StringAssert.Contains("no active authorized ingress",
+                _co.LastRefusal);
+            Assert.AreEqual(0f,
+                _co.EvaluateCoactivation().ValidDwellSeconds, 1e-6,
+                "the revocation cleared the contiguous dwell");
             yield return null;
         }
 
@@ -514,7 +666,8 @@ namespace Neuralife.VirtualHand.Tests
         {
             // the SAVED scene wires the authorized ingress and can
             // operate a real two-digit coactivation through its own
-            // configured lab
+            // configured lab — with the scored drivers claimed through
+            // the ControllerHandPair wiring at the first admitted frame
             yield return LoadSavedScene();
             var rootGo = GameObject.Find("MultiDigitCoactivationLabRoot");
             Assert.IsNotNull(rootGo, "the saved scene root loads");
@@ -522,47 +675,73 @@ namespace Neuralife.VirtualHand.Tests
             Assert.IsNotNull(co);
             Assert.IsNotNull(co.authorizedRouter,
                 "the saved scene wires the authorized router");
-            var sceneHost = rootGo.transform.Find("AuthorizedIngress")
-                ?.GetComponent<VirtualHandHost>();
+            var ingress = rootGo.transform.Find("AuthorizedIngress");
+            var sceneHost = ingress.GetComponent<VirtualHandHost>();
             Assert.IsNotNull(sceneHost,
                 "the saved scene wires the authorized host");
+            var scenePair = ingress.GetComponent<ControllerHandPair>();
+            Assert.IsNotNull(scenePair,
+                "the saved scene carries the ControllerHandPair wiring");
             if (!co.lab.IsBound) co.lab.Bind();
             Assert.IsTrue(co.lab.IsBound, "the saved lab binds both rigs");
 
-            Assert.IsTrue(co.ConfigureCoactivation(HandSide.Right,
-                new[] { "index", "middle" },
-                new[] { new float[] { 40f, 40f, 40f },
-                        new float[] { 40f, 40f, 40f } },
-                8f, 0.02f, 5f));
-            foreach (var ch in new[] { 3, 4, 5, 6, 7, 8 })
-                Assert.IsTrue(co.lab.SetFlexionControl(HandSide.Right, ch,
-                    0.5f));
-
-            // the scene host signs its OWN grant (fresh object domain
-            // after the scene load) and admits frames on it
+            // the scene pair's hand references are deliberately NULL in
+            // the saved scene (production wires them from XR boot) — the
+            // test wires the SCORED drivers so the first admitted frame
+            // claims them, and only then does the configure pass the
+            // causal-chain check
+            scenePair.leftHand = co.lab.leftDriver;
+            scenePair.rightHand = co.lab.rightDriver;
             Assert.IsTrue(sceneHost.TryAuthorizeSoftwareInput(
                 AuthorizedHandInputSource.Manual, "coact-test.scene",
                 out var sceneGrant, out var gd),
                 "the scene grant issues");
-            double t = 700.0;
+            Assert.IsTrue(AdmitOn(sceneHost, sceneGrant, co.lab),
+                "the neutral scene frame admits");
+            yield return new WaitForSecondsRealtime(0.12f);
+
+            _t = 700.0;
+            Assert.IsTrue(co.ConfigureCoactivation(HandSide.Right,
+                new[] { "index", "middle" },
+                new[] { new float[] { 40f, 40f, 40f },
+                        new float[] { 40f, 40f, 40f } },
+                8f, 0.02f, 5f),
+                "the saved lab configures (r: " + co.LastRefusal + ")");
+            foreach (var ch in new[] { 3, 4, 5, 6, 7, 8 })
+                Assert.IsTrue(co.lab.SetFlexionControl(HandSide.Right, ch,
+                    0.5f));
+
             bool observed = false;
-            for (int i = 0; i < 8 && !observed; i++)
+            for (int i = 0; i < 12 && !observed; i++)
             {
-                _revision++;
-                var frame = new AuthorizedHandInputFrame(
-                    SeatedHandSide.Right, AuthorizedHandInputSource.Manual,
-                    "coact-test.scene", _revision, _revision,
-                    Time.realtimeSinceStartupAsDouble, new float[20]);
-                Assert.IsTrue(sceneHost.TrySubmitAuthorizedInput(
-                    sceneGrant, in frame, out var d) && d.Accepted,
-                    "the frame admits (refusal: " + d.Refusal + ")");
-                observed = co.ObserveActual(t);
-                t += 0.01;
-                yield return null;
+                yield return new WaitForSecondsRealtime(0.05f);
+                Assert.IsTrue(AdmitOn(sceneHost, sceneGrant, co.lab),
+                    "the frame admits (refusal in frame)");
+                yield return new WaitForSecondsRealtime(0.12f);
+                _t += 0.01;
+                observed = co.ObserveActual(_t);
             }
             Assert.IsTrue(observed,
                 "the saved scene samples through the authorized lane (r: " +
                 co.LastRefusal + ")");
+            Assert.Greater(
+                co.authorizedRouter.ControlWrites(SeatedHandSide.Right), 0L,
+                "the authorized router wrote the scored rig");
+        }
+
+        bool AdmitOn(VirtualHandHost host, AuthorizedHandInputGrant grant,
+                     HandJointLab lab)
+        {
+            _revision++;
+            var controls = new float[HandJointLab.ControlChannelCount];
+            for (int c = 0; c < controls.Length; c++)
+                controls[c] = lab.GetControl(HandSide.Right, c);
+            var frame = new AuthorizedHandInputFrame(
+                SeatedHandSide.Right, AuthorizedHandInputSource.Manual,
+                "coact-test.scene", 1L, _revision,
+                Time.realtimeSinceStartupAsDouble, controls);
+            return host.TrySubmitAuthorizedInput(grant, in frame,
+                out var d) && d.Accepted;
         }
 
         IEnumerator LoadSavedScene()

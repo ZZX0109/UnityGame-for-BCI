@@ -1,8 +1,11 @@
 // GLM-H17-139: builds the saved MultiDigitCoactivationLab scene — both
 // Elena hands on the accepted HandJointLab, the coactivation observer,
-// the approved authorized ingress (router + host + minimal child rigs
-// created BEFORE the router component), a directional light and a
-// readable provenance label. Batchmode entry point.
+// the approved authorized ingress (router + host + an EMPTY
+// ControllerHandPair — the scored Elena drivers are wired to the pair at
+// RUNTIME, so the router claims them lazily at the first admitted frame;
+// the r1/r2 dummy rigs are gone: they were the causal disconnect the
+// review flagged), a directional light and a readable provenance label.
+// Batchmode entry point.
 using UnityEngine;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -26,29 +29,13 @@ namespace Neuralife.VirtualHand.Rehabilitation
 
             var root = new GameObject(RootName);
 
-            // r6-pattern (H17-135/136/138): the approved authorized input
-            // ingress lives on its OWN node — the router must NOT sit on
-            // the lab root, or its Awake EnsureDrivers scans the whole
-            // root subtree and (depending on sibling order) can claim
-            // the Elena rig drivers, silently breaking HandJointLab
-            // CacheBones (CacheBones refuses claimed writers). The
-            // router's own children here are exactly the two dummies.
-            var ingressGo = new GameObject("AuthorizedIngress");
-            ingressGo.transform.SetParent(root.transform, false);
-            var dummyL = new GameObject("DummyDriver_L");
-            dummyL.transform.SetParent(ingressGo.transform, false);
-            dummyL.AddComponent<HandRigDriver>().SetMirrored(true);
-            var dummyR = new GameObject("DummyDriver_R");
-            dummyR.transform.SetParent(ingressGo.transform, false);
-            dummyR.AddComponent<HandRigDriver>();
-            var authRouter = ingressGo.AddComponent<HandInputRouter>();
-            var authHost = ingressGo.AddComponent<VirtualHandHost>();
-            authHost.inputRouter = authRouter;
-
             var labGo = new GameObject("HandJointLab");
             labGo.transform.SetParent(root.transform, false);
             var lab = labGo.AddComponent<HandJointLab>();
 
+            // r3: the Elena rigs live under the lab root, NOT under the
+            // ingress node — the causal chain runs through the
+            // ControllerHandPair wiring, not through node hierarchy
             var left = Object.Instantiate(
                 AssetDatabase.LoadAssetAtPath<GameObject>(
                     "Assets/VirtualHand/Prefabs/ElenaFF/ElenaHand_L.prefab"),
@@ -66,6 +53,20 @@ namespace Neuralife.VirtualHand.Rehabilitation
 
             var co = root.AddComponent<MultiDigitCoactivationLab>();
             co.lab = lab;
+
+            // the ingress node: host + EMPTY ControllerHandPair + router.
+            // The pair's hand references stay NULL in the saved scene —
+            // the router's Awake EnsureDrivers sees the pair, finds no
+            // drivers, and claims NOTHING; the lab (bound below) can
+            // still CacheBones + calibrate. The scored drivers are
+            // claimed lazily when the first authorized frame is admitted
+            // (production wires the pair from XR boot the same way).
+            var ingressGo = new GameObject("AuthorizedIngress");
+            ingressGo.transform.SetParent(root.transform, false);
+            ingressGo.AddComponent<ControllerHandPair>();
+            var authRouter = ingressGo.AddComponent<HandInputRouter>();
+            var authHost = ingressGo.AddComponent<VirtualHandHost>();
+            authHost.inputRouter = authRouter;
             co.authorizedRouter = authRouter;
             lab.Bind();
 

@@ -7,9 +7,17 @@
 // valid within a configurable onset window, while NON-TARGET digits
 // stay near neutral (their angular leakage is measured and penalized).
 // Provenance: every scored sample consumes the authorized router's own
-// snapshot (typed MANUAL source, strictly advancing epoch) and the
-// dwell is clocked by the lab's own trusted receipt clock — the frame
-// clock is never trusted. A stuck target digit, a wrong side,
+// snapshot (typed MANUAL source) and the dwell is clocked by the lab's
+// own trusted receipt clock — the frame clock is never trusted.
+// r3 (review 2026-12-08-1521) the provenance is CAUSAL: production
+// lanes keep a STABLE epoch and advance REVISIONS within it, and the
+// router only writes the rig it has claimed — so a scored sample must
+// (a) stay within one epoch (an epoch change resets temporal state),
+// (b) be the frame the router actually routed ONTO the claimed rig
+// (RoutedRevision == Revision) and (c) advance the per-epoch revision
+// ledger (no replayed or duplicate evidence). ConfigureCoactivation
+// additionally refuses when the scored driver is not the router's
+// claimed write target. A stuck target digit, a wrong side,
 // command-only motion or a whole-hand fist can never pass. Observer
 // only — no control write, no second bone writer. Software
 // simulation only; no patient measurement.
@@ -92,9 +100,9 @@ namespace Neuralife.VirtualHand.Rehabilitation
         HandSide _side;
         List<string> _nonTargets = new List<string>();
         long _lastAuthorizedEpoch = -1;
+        long _lastConsumedRevision = -1; // r3: per-epoch routed-revision ledger
         double _lastAuthorizedTime;
         double _lastCallerTime;
-        double _lastAcceptedTimestamp = double.NaN;
         float _driftSquareSum;
         int _driftSamples;
 
@@ -219,13 +227,41 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 RequiredDwellSeconds = requiredDwellSeconds,
                 OnsetWindowSeconds = onsetWindowSeconds,
             };
+            // r3 causal chain (review 2026-12-08-1521): the rig the lab
+            // SCORES must be exactly the rig the authorized router
+            // writes — otherwise the authorization proves nothing about
+            // the scored motion. Checked when a router is wired; the
+            // router must already have claimed the scored driver (its
+            // first admitted frame does).
+            if (authorizedRouter != null)
+            {
+                var seated = side == HandSide.Left
+                    ? SeatedHandSide.Left : SeatedHandSide.Right;
+                var routedDriver = authorizedRouter.DriverFor(seated);
+                var scoredDriver = side == HandSide.Left
+                    ? lab.leftDriver : lab.rightDriver;
+                if (routedDriver == null)
+                {
+                    LastRefusal = "causal-chain-broken: the authorized " +
+                                  "router has no claimed driver for " +
+                                  side + " (admit the neutral frame first)";
+                    return false;
+                }
+                if (routedDriver != scoredDriver)
+                {
+                    LastRefusal = "causal-chain-broken: the scored " +
+                                  side + " driver is not the router's " +
+                                  "claimed write target";
+                    return false;
+                }
+            }
             Configured = true;
             // r6-pattern (H17-135/136/138 lineage): a fresh trial starts
             // from ZERO observational state
             _lastAuthorizedEpoch = -1;
+            _lastConsumedRevision = -1;
             _lastAuthorizedTime = 0;
             _lastCallerTime = 0;
-            _lastAcceptedTimestamp = double.NaN;
             _driftSquareSum = 0f;
             _driftSamples = 0;
             LastRefusal = string.Empty;
@@ -233,13 +269,14 @@ namespace Neuralife.VirtualHand.Rehabilitation
         }
 
         /// <summary>(Spec: SampleActualOutput.) Observes ONE actual-bone
-        /// sample gated on the authorized snapshot (typed MANUAL,
-        /// strictly advancing epoch) and stamped by the lab's own
-        /// receipt clock. Every target digit is scored separately; the
-        /// onset skew is the spread of the targets' first-inside
-        /// receipts (must fit the onset window); non-target digits'
-        /// worst angular leakage is measured and penalized; a
-        /// duplicate/unobservable sample refuses typed.</summary>
+        /// sample gated on the authorized snapshot (typed MANUAL, stable
+        /// epoch, strictly advancing routed revision — the frame scored
+        /// is the frame the router wrote onto the claimed rig) and
+        /// stamped by the lab's own receipt clock. Every target digit is
+        /// scored separately; the onset skew is the spread of the
+        /// targets' first-inside receipts (must fit the onset window);
+        /// non-target digits' worst angular leakage is measured and
+        /// penalized; a duplicate/unrouted sample refuses typed.</summary>
         public bool ObserveActual(double callerTimestamp)
         {
             if (!Configured || Report == null)
@@ -275,14 +312,42 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 ResetContiguousState();
                 return false;
             }
-            if (snap.Epoch <= _lastAuthorizedEpoch)
+            if (snap.Epoch != _lastAuthorizedEpoch)
             {
-                LastRefusal = "refused: authorized epoch " + snap.Epoch +
-                              " did not advance past " +
-                              _lastAuthorizedEpoch;
+                // r3 (review 2026-12-08-1521): production lanes keep a
+                // STABLE epoch and advance REVISIONS within it — the r2
+                // "epoch must advance per sample" gate contradicted the
+                // router's own admission contract. A NEW epoch means the
+                // lane was lost and recovered (or the source switched);
+                // the router itself enforces the strict epoch advance at
+                // admission. The discontinuity resets the temporal state
+                // and the new epoch's frames score normally.
                 ResetContiguousState();
+                _lastAuthorizedEpoch = snap.Epoch;
+                _lastConsumedRevision = -1;
+            }
+            if (snap.RoutedEpoch != snap.Epoch ||
+                snap.RoutedRevision != snap.Revision)
+            {
+                // causal freshness: the scored sample must be the frame
+                // the router actually wrote onto the claimed rig — an
+                // admitted-but-unrouted frame is not evidence yet
+                LastRefusal = "refused: admitted revision " +
+                              snap.Revision +
+                              " is not the frame routed onto the " +
+                              "claimed rig (routed: " +
+                              snap.RoutedRevision + ")";
                 return false;
             }
+            if (snap.Revision <= _lastConsumedRevision)
+            {
+                LastRefusal = "refused: authorized revision " +
+                              snap.Revision +
+                              " did not advance within epoch " +
+                              snap.Epoch;
+                return false;
+            }
+            _lastConsumedRevision = snap.Revision;
             var receipt = Time.realtimeSinceStartupAsDouble;
             var skew = snap.TimestampS > receipt
                 ? snap.TimestampS - receipt
@@ -307,18 +372,14 @@ namespace Neuralife.VirtualHand.Rehabilitation
                                   CultureInfo.InvariantCulture) +
                               "s exceeds cap";
                 ResetContiguousState();
+                // r3: re-baseline the receipt ledger so the NEXT sample
+                // opens a fresh window instead of deadlocking against an
+                // ever-growing gap (the r2 path could never recover)
+                _lastAuthorizedTime = receipt;
                 return false;
             }
-            if (!double.IsNaN(_lastAcceptedTimestamp) &&
-                receipt <= _lastAcceptedTimestamp)
-            {
-                LastRefusal = "duplicate-sample-timestamp";
-                return false;
-            }
-            _lastAuthorizedEpoch = snap.Epoch;
             _lastAuthorizedTime = receipt;
             _lastCallerTime = callerTimestamp;
-            _lastAcceptedTimestamp = receipt;
 
             // per-target read + score
             bool allInside = true;
@@ -508,9 +569,9 @@ namespace Neuralife.VirtualHand.Rehabilitation
             Report = null;
             _nonTargets.Clear();
             _lastAuthorizedEpoch = -1;
+            _lastConsumedRevision = -1;
             _lastAuthorizedTime = 0;
             _lastCallerTime = 0;
-            _lastAcceptedTimestamp = double.NaN;
             _lastDwellReceipt = 0;
             _driftSquareSum = 0;
             _driftSamples = 0;
