@@ -7,11 +7,11 @@ using UnityEngine;
 namespace Neuralife.VirtualHand.Editor
 {
     /// <summary>
-    /// Small editor-only fixture assembler for testing the sleeve in an isolated host.
+    /// Small editor-only fixture assembler for testing the bare-arm preview in an isolated host.
     /// It locates and instantiates the project's real FirstPersonWrist prefab without calling
-    /// FirstPersonWristCuffBuilder or changing the imported hand assets.
+    /// an editor asset builder or changing the imported hand assets.
     /// </summary>
-    public static class ContinuousArmSleeveStreetHostAssembler
+    public static class ContinuousBareArmStreetHostAssembler
     {
         public sealed class Host
         {
@@ -19,7 +19,7 @@ namespace Neuralife.VirtualHand.Editor
             public GameObject leftHandVisual;
             public GameObject rightHandVisual;
             public SeatedArmPreview preview;
-            public ContinuousArmSleeve sleeve;
+            public ContinuousBareArmVisual arm;
             public Transform leftShoulder;
             public Transform leftElbow;
             public Transform leftWrist;
@@ -44,7 +44,7 @@ namespace Neuralife.VirtualHand.Editor
                 if (candidate.name.IndexOf("hand", StringComparison.OrdinalIgnoreCase) >= 0) score += 10;
                 if (candidate.GetComponent<FirstPersonWrist>()) score += 4;
                 if (candidate.GetComponentInChildren<SkinnedMeshRenderer>(true)) score += 2;
-                if (HasWovenMaterial(candidate)) score += 6;
+                if (FindSkinMaterial(candidate)) score += 6;
                 if (score > bestScore)
                 {
                     best = candidate;
@@ -54,9 +54,9 @@ namespace Neuralife.VirtualHand.Editor
             return best;
         }
 
-        public static Material FindGeneratedWeaveMaterial(GameObject handPrefab = null)
+        public static Material FindSkinMaterial(GameObject handPrefab = null)
         {
-            Material fromPrefab = FindWovenMaterial(handPrefab);
+            Material fromPrefab = FindPrefabSkinMaterial(handPrefab);
             if (fromPrefab) return fromPrefab;
 
             string[] guids = AssetDatabase.FindAssets("t:Material");
@@ -64,25 +64,25 @@ namespace Neuralife.VirtualHand.Editor
             {
                 string path = AssetDatabase.GUIDToAssetPath(guids[i]);
                 Material material = AssetDatabase.LoadAssetAtPath<Material>(path);
-                if (IsWovenMaterial(material)) return material;
+                if (IsSkinMaterial(material)) return material;
             }
             return null;
         }
 
-        public static Host CreateIsolatedStreetHost(GameObject handPrefab, Material weaveMaterial,
+        public static Host CreateIsolatedStreetHost(GameObject handPrefab, Material skinMaterial,
             Transform streetHostRoot = null)
         {
             if (!handPrefab) throw new ArgumentNullException("handPrefab");
-            if (!weaveMaterial) weaveMaterial = FindGeneratedWeaveMaterial(handPrefab);
-            if (!weaveMaterial) throw new InvalidOperationException("The generated woven cuff material was not found.");
+            if (!skinMaterial) skinMaterial = FindSkinMaterial(handPrefab);
+            if (!skinMaterial) throw new InvalidOperationException("The Elena skin material was not found.");
 
             Host host = new Host();
-            host.root = new GameObject("Continuous Arm Sleeve Street Host");
+            host.root = new GameObject("Continuous Bare Arm Preview Host");
             if (streetHostRoot) host.root.transform.SetParent(streetHostRoot, false);
 
             Transform body = CreateNode(host.root.transform, "Body Origin");
-            Transform leftRoot = CreateNode(host.root.transform, "Left Sleeve Outputs");
-            Transform rightRoot = CreateNode(host.root.transform, "Right Sleeve Outputs");
+            Transform leftRoot = CreateNode(host.root.transform, "Left Arm Outputs");
+            Transform rightRoot = CreateNode(host.root.transform, "Right Arm Outputs");
             host.leftShoulder = CreateNode(leftRoot, "Shoulder");
             host.leftElbow = CreateNode(leftRoot, "Elbow");
             host.leftWrist = CreateNode(leftRoot, "Wrist");
@@ -112,11 +112,11 @@ namespace Neuralife.VirtualHand.Editor
             leftRoot.gameObject.SetActive(true);
             rightRoot.gameObject.SetActive(true);
 
-            host.sleeve = host.root.AddComponent<ContinuousArmSleeve>();
-            host.sleeve.preview = host.preview;
-            host.sleeve.mountRoot = host.root.transform;
-            host.sleeve.weaveMaterial = weaveMaterial;
-            host.sleeve.Refresh();
+            host.arm = host.root.AddComponent<ContinuousBareArmVisual>();
+            host.arm.preview = host.preview;
+            host.arm.mountRoot = host.root.transform;
+            host.arm.skinMaterial = skinMaterial;
+            host.arm.Refresh();
             return host;
         }
 
@@ -143,26 +143,23 @@ namespace Neuralife.VirtualHand.Editor
             return node.transform;
         }
 
-        private static bool HasWovenMaterial(GameObject root)
-        {
-            return FindWovenMaterial(root) != null;
-        }
-
-        private static Material FindWovenMaterial(GameObject root)
+        private static Material FindPrefabSkinMaterial(GameObject root)
         {
             if (!root) return null;
-            Renderer[] renderers = root.GetComponentsInChildren<Renderer>(true);
+            SkinnedMeshRenderer[] renderers = root.GetComponentsInChildren<SkinnedMeshRenderer>(true);
             for (int i = 0; i < renderers.Length; i++)
             {
-                Material material = renderers[i] ? renderers[i].sharedMaterial : null;
-                if (IsWovenMaterial(material)) return material;
+                if (!renderers[i]) continue;
+                Material[] materials = renderers[i].sharedMaterials;
+                for (int j = 0; j < materials.Length; j++)
+                    if (IsSkinMaterial(materials[j])) return materials[j];
             }
             return null;
         }
 
-        private static bool IsWovenMaterial(Material material)
+        private static bool IsSkinMaterial(Material material)
         {
-            return material && material.name.IndexOf("First Person Woven Cuff", StringComparison.OrdinalIgnoreCase) >= 0;
+            return material && material.name.IndexOf("skin", StringComparison.OrdinalIgnoreCase) >= 0;
         }
     }
 }

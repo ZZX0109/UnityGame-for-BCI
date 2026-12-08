@@ -28,7 +28,7 @@ namespace Neuralife.VirtualHand.Tests
             public ControllerHandPair pair;
             public SeatedArmPreview preview;
             public AvatarBodyCalibrationBinding binding;
-            public ContinuousArmSleeve sleeve;
+            public ContinuousBareArmVisual arm;
             public GameObject leftOutputRoot;
             public GameObject rightOutputRoot;
             public Camera firstPersonCamera;
@@ -89,14 +89,14 @@ namespace Neuralife.VirtualHand.Tests
                 Assert.IsTrue(fixture.pair.leftWrist.visualRoot.gameObject.activeInHierarchy);
                 Assert.IsTrue(fixture.pair.rightWrist.visualRoot.gameObject.activeInHierarchy);
 
-                Renderer leftSleeveRenderer = fixture.sleeve.LeftRenderer;
-                Renderer rightSleeveRenderer = fixture.sleeve.RightRenderer;
-                Assert.IsNotNull(leftSleeveRenderer);
-                Assert.IsNotNull(rightSleeveRenderer);
-                Assert.IsTrue(leftSleeveRenderer.enabled, "The left sleeve mesh should render for a tracked wrist.");
-                Assert.IsTrue(rightSleeveRenderer.enabled, "The right sleeve mesh should render for a tracked wrist.");
-                AssertMeshRootIsIndependent(fixture, leftSleeveRenderer, fixture.pair.leftWrist);
-                AssertMeshRootIsIndependent(fixture, rightSleeveRenderer, fixture.pair.rightWrist);
+                Renderer leftArmRenderer = fixture.arm.LeftRenderer;
+                Renderer rightArmRenderer = fixture.arm.RightRenderer;
+                Assert.IsNotNull(leftArmRenderer);
+                Assert.IsNotNull(rightArmRenderer);
+                Assert.IsTrue(leftArmRenderer.enabled, "The left bare-arm mesh should render for a tracked wrist.");
+                Assert.IsTrue(rightArmRenderer.enabled, "The right bare-arm mesh should render for a tracked wrist.");
+                AssertMeshRootIsIndependent(fixture, leftArmRenderer, fixture.pair.leftWrist);
+                AssertMeshRootIsIndependent(fixture, rightArmRenderer, fixture.pair.rightWrist);
                 Assert.That(Vector3.Dot(fixture.bodyOrigin.up, Vector3.up), Is.GreaterThan(0.999f),
                     "The body frame should stay upright when the synthetic head is pitched.");
 
@@ -106,45 +106,45 @@ namespace Neuralife.VirtualHand.Tests
                 Assert.AreEqual(ControllerHandPair.PoseSource.Controller, fixture.pair.RightSource);
                 Assert.IsFalse(fixture.pair.leftWrist.visualRoot.gameObject.activeInHierarchy);
                 Assert.IsFalse(fixture.preview.LeftArm.visible);
-                Assert.IsFalse(leftSleeveRenderer.enabled);
-                Assert.IsTrue(rightSleeveRenderer.enabled);
+                Assert.IsFalse(leftArmRenderer.enabled);
+                Assert.IsTrue(rightArmRenderer.enabled);
                 AssertTrackedPose(fixture, fixture.pair.rightWrist, fixture.rightSample, "right after left loss");
-                AssertSleeveObjectSurvived(fixture, leftSleeveRenderer);
-                Assert.AreSame(leftSleeveRenderer, fixture.sleeve.LeftRenderer);
+                AssertArmObjectSurvived(fixture, leftArmRenderer);
+                Assert.AreSame(leftArmRenderer, fixture.arm.LeftRenderer);
 
                 ApplyAndRefresh(fixture, fixture.leftSample, fixture.rightSample);
                 Assert.AreEqual(ControllerHandPair.PoseSource.Controller, fixture.pair.LeftSource);
                 Assert.AreEqual(ControllerHandPair.PoseSource.Controller, fixture.pair.RightSource);
                 Assert.IsTrue(fixture.preview.LeftArm.visible);
                 Assert.IsTrue(fixture.preview.RightArm.visible);
-                Assert.IsTrue(leftSleeveRenderer.enabled);
-                Assert.IsTrue(rightSleeveRenderer.enabled);
+                Assert.IsTrue(leftArmRenderer.enabled);
+                Assert.IsTrue(rightArmRenderer.enabled);
                 AssertTrackedPose(fixture, fixture.pair.leftWrist, fixture.leftSample, "left after recovery");
                 AssertTrackedPose(fixture, fixture.pair.rightWrist, fixture.rightSample, "right after recovery");
 
                 fixture.binding.headTrackingValid = false;
                 Assert.IsFalse(fixture.binding.RefreshBinding(), "Invalid head tracking should disable body outputs.");
                 fixture.preview.Refresh();
-                fixture.sleeve.Refresh();
+                fixture.arm.Refresh();
                 Assert.IsFalse(fixture.preview.LeftArm.visible);
                 Assert.IsFalse(fixture.preview.RightArm.visible);
-                Assert.IsFalse(leftSleeveRenderer.enabled);
-                Assert.IsFalse(rightSleeveRenderer.enabled);
+                Assert.IsFalse(leftArmRenderer.enabled);
+                Assert.IsFalse(rightArmRenderer.enabled);
                 Assert.AreEqual(ControllerHandPair.PoseSource.Controller, fixture.pair.LeftSource);
                 Assert.AreEqual(ControllerHandPair.PoseSource.Controller, fixture.pair.RightSource);
                 AssertTrackedPose(fixture, fixture.pair.leftWrist, fixture.leftSample, "left while head tracking is lost");
                 AssertTrackedPose(fixture, fixture.pair.rightWrist, fixture.rightSample, "right while head tracking is lost");
-                AssertSleeveObjectSurvived(fixture, leftSleeveRenderer);
-                AssertSleeveObjectSurvived(fixture, rightSleeveRenderer);
+                AssertArmObjectSurvived(fixture, leftArmRenderer);
+                AssertArmObjectSurvived(fixture, rightArmRenderer);
 
                 fixture.binding.headTrackingValid = true;
                 Assert.IsTrue(fixture.binding.RefreshBinding(), fixture.binding.LastError);
                 fixture.preview.Refresh();
-                fixture.sleeve.Refresh();
+                fixture.arm.Refresh();
                 Assert.IsTrue(fixture.preview.LeftArm.visible);
                 Assert.IsTrue(fixture.preview.RightArm.visible);
-                Assert.IsTrue(leftSleeveRenderer.enabled);
-                Assert.IsTrue(rightSleeveRenderer.enabled);
+                Assert.IsTrue(leftArmRenderer.enabled);
+                Assert.IsTrue(rightArmRenderer.enabled);
 
                 string captureDirectory = Environment.GetEnvironmentVariable("NEURALIFE_BODY_CAPTURE_DIR");
                 if (!string.IsNullOrWhiteSpace(captureDirectory))
@@ -224,12 +224,12 @@ namespace Neuralife.VirtualHand.Tests
             Transform leftShoulder;
             Transform leftElbow;
             Transform leftWrist;
-            fixture.leftOutputRoot = CreateOutputAnchors(fixture.sceneRoot, "Left sleeve output anchors",
+            fixture.leftOutputRoot = CreateOutputAnchors(fixture.sceneRoot, "Left arm output anchors",
                 out leftShoulder, out leftElbow, out leftWrist);
             Transform rightShoulder;
             Transform rightElbow;
             Transform rightWrist;
-            fixture.rightOutputRoot = CreateOutputAnchors(fixture.sceneRoot, "Right sleeve output anchors",
+            fixture.rightOutputRoot = CreateOutputAnchors(fixture.sceneRoot, "Right arm output anchors",
                 out rightShoulder, out rightElbow, out rightWrist);
 
             GameObject previewObject = new GameObject("Seated arm preview");
@@ -247,14 +247,14 @@ namespace Neuralife.VirtualHand.Tests
             fixture.preview.leftElbowPoleBodyDirection = Vector3.down;
             fixture.preview.rightElbowPoleBodyDirection = Vector3.down;
 
-            Material sleeveMaterial = CreateMaterial(fixture, "Preview woven sleeve material",
-                new Color(0.18f, 0.27f, 0.37f, 1f));
-            GameObject sleeveObject = new GameObject("Continuous arm sleeves");
-            sleeveObject.transform.SetParent(fixture.sceneRoot.transform, false);
-            fixture.sleeve = sleeveObject.AddComponent<ContinuousArmSleeve>();
-            fixture.sleeve.preview = fixture.preview;
-            fixture.sleeve.mountRoot = fixture.bodyOrigin;
-            fixture.sleeve.weaveMaterial = sleeveMaterial;
+            Material skinMaterial = CreateMaterial(fixture, "Preview bare skin material",
+                new Color(0.74f, 0.48f, 0.37f, 1f));
+            GameObject armObject = new GameObject("Continuous bare arms");
+            armObject.transform.SetParent(fixture.sceneRoot.transform, false);
+            fixture.arm = armObject.AddComponent<ContinuousBareArmVisual>();
+            fixture.arm.preview = fixture.preview;
+            fixture.arm.mountRoot = fixture.bodyOrigin;
+            fixture.arm.skinMaterial = skinMaterial;
 
             GameObject bindingObject = new GameObject("Avatar body calibration binding");
             bindingObject.transform.SetParent(fixture.sceneRoot.transform, false);
@@ -309,7 +309,7 @@ namespace Neuralife.VirtualHand.Tests
         {
             Assert.IsTrue(fixture.binding.RefreshBinding(), fixture.binding.LastError);
             fixture.preview.Refresh();
-            fixture.sleeve.Refresh();
+            fixture.arm.Refresh();
         }
 
         private static void AssertTrackedPose(Fixture fixture, FirstPersonWrist wrist,
@@ -331,14 +331,14 @@ namespace Neuralife.VirtualHand.Tests
             Assert.IsTrue(meshRoot.IsChildOf(fixture.bodyOrigin));
         }
 
-        private static void AssertSleeveObjectSurvived(Fixture fixture, Renderer renderer)
+        private static void AssertArmObjectSurvived(Fixture fixture, Renderer renderer)
         {
             Assert.IsNotNull(renderer);
             Assert.IsTrue(renderer.gameObject);
             Assert.IsTrue(renderer.gameObject.activeSelf,
-                "Sleeve mesh roots should remain active when their preview anchors are hidden.");
+                "Bare-arm mesh roots should remain active when their preview anchors are hidden.");
             Assert.IsTrue(renderer.transform.IsChildOf(fixture.bodyOrigin),
-                "Sleeve meshes should stay on the independent body mount.");
+                "Bare-arm meshes should stay on the independent body mount.");
         }
 
         private static GameObject CreateOutputAnchors(GameObject sceneRoot, string name,
@@ -432,8 +432,8 @@ namespace Neuralife.VirtualHand.Tests
                 CaptureCamera(fixture.outsideCamera, fixture.captureTarget,
                     Path.Combine(directory, "integrated-body-preview-outside.png"));
                 var targets = new List<Renderer>(fixture.pair.GetComponentsInChildren<Renderer>(true));
-                targets.Add(fixture.sleeve.LeftRenderer);
-                targets.Add(fixture.sleeve.RightRenderer);
+                targets.Add(fixture.arm.LeftRenderer);
+                targets.Add(fixture.arm.RightRenderer);
                 targets.Add(fixture.headRenderer);
                 targets.AddRange(fixture.bodyOrigin.GetComponentsInChildren<Renderer>(true));
                 var style = fixture.sceneRoot.AddComponent<AvatarVisualStyle>();
@@ -485,12 +485,12 @@ namespace Neuralife.VirtualHand.Tests
             if (fixture.sceneRoot)
                 fixture.sceneRoot.SetActive(false);
 
-            if (fixture.sleeve)
+            if (fixture.arm)
             {
-                if (fixture.sleeve.LeftMesh)
-                    Object.DestroyImmediate(fixture.sleeve.LeftMesh);
-                if (fixture.sleeve.RightMesh)
-                    Object.DestroyImmediate(fixture.sleeve.RightMesh);
+                if (fixture.arm.LeftMesh)
+                    Object.DestroyImmediate(fixture.arm.LeftMesh);
+                if (fixture.arm.RightMesh)
+                    Object.DestroyImmediate(fixture.arm.RightMesh);
             }
 
             if (fixture.captureTarget)

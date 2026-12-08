@@ -17,6 +17,7 @@ namespace Neuralife.VirtualHand
         BlueTransparent = 1
     }
 
+    [DefaultExecutionOrder(200)]
     [AddComponentMenu("Neuralife/Virtual Hand/Hand Appearance Controller")]
     [DisallowMultipleComponent]
     public sealed class HandAppearanceController : MonoBehaviour
