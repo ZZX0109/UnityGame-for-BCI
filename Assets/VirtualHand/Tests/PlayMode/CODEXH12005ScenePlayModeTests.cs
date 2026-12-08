@@ -518,6 +518,50 @@ namespace Neuralife.VirtualHand.PlayTests
 
         [UnityTest]
         [Category("CODEXH12005")]
+        public IEnumerator SoftwareReplayFingerCurlMovesOnlyItsOwnTip()
+        {
+            var poseObject = new GameObject("H12-005 independent finger curl test");
+            try
+            {
+                InteractiveHandPoseController source =
+                    poseObject.AddComponent<InteractiveHandPoseController>();
+                source.right.wristLocalPosition = new Vector3(0.10f, 0.10f, 0.10f);
+                source.right.wristLocalEuler = Vector3.zero;
+                for (int i = 0; i < 5; i++) source.right.SetCurl(i, 0f);
+
+                Assert.That(source.TryGetJoints(Neuralife.VirtualHand.SeatedHandSide.Right,
+                    out Neuralife.VirtualHand.Tracking.TrackedJointSample[] baseline), Is.True);
+                source.right.SetCurl(1, 0.5f);
+                yield return null;
+                Assert.That(source.TryGetJoints(Neuralife.VirtualHand.SeatedHandSide.Right,
+                    out Neuralife.VirtualHand.Tracking.TrackedJointSample[] curled), Is.True);
+                Assert.That(source.InputSource, Is.EqualTo("replay"));
+                Assert.That(source.ControlSourceLabel,
+                    Is.EqualTo("software_replay_slider_control"));
+
+                int[] fingertipJointIds = { 6, 11, 16, 21, 26 };
+                for (int finger = 0; finger < fingertipJointIds.Length; finger++)
+                {
+                    int sampleIndex = fingertipJointIds[finger] - 1;
+                    float displacement = Vector3.Distance(
+                        baseline[sampleIndex].Pose.position, curled[sampleIndex].Pose.position);
+                    if (finger == 1)
+                        Assert.That(displacement, Is.GreaterThan(0.01f),
+                            "the selected index curl must move the index fingertip");
+                    else
+                        Assert.That(displacement, Is.LessThan(1e-6f),
+                            "curling the index must leave every other fingertip unchanged");
+                }
+            }
+            finally
+            {
+                Object.Destroy(poseObject);
+            }
+            yield return null;
+        }
+
+        [UnityTest]
+        [Category("CODEXH12005")]
         public IEnumerator AllTenFingerIdentitiesCanTypeTheSameSpatialKey()
         {
             EditorSceneManager.LoadSceneInPlayMode(ScenePath,
