@@ -340,27 +340,94 @@ namespace Neuralife.VirtualHand.Tests
             Assert.That(_lab.Profile.Revision, Is.EqualTo(rev));
         }
 
+        /// <summary>r4 (review v12): JsonUtility-parsable mirror of the
+        /// exported calibration document — a REAL parser roundtrip, not
+        /// substring assertions.</summary>
+        [System.Serializable]
+        class ExportedCalibration
+        {
+            public string source;
+            public float[] boardOrigin;
+            public float[] boardRotation;
+            public double personalScale;
+            public long revision;
+            public string lastRefusal;
+        }
+
+        static ExportedCalibration ParseAndCheck(string json)
+        {
+            var parsed = JsonUtility.FromJson<ExportedCalibration>(json);
+            Assert.That(parsed, Is.Not.Null,
+                "the exported document parses as a whole");
+            Assert.That(parsed.source, Does.Contain("MANUAL"),
+                "the provenance banner survives parsing");
+            Assert.That(parsed.boardOrigin, Is.Not.Null.And.Length.EqualTo(3),
+                "boardOrigin parses as a 3-array");
+            Assert.That(parsed.boardRotation, Is.Not.Null.And.Length.EqualTo(4),
+                "boardRotation parses as a 4-array");
+            return parsed;
+        }
+
         [Test]
         public void ExportCalibration_ValidJson()
         {
             Assert.That(_lab.SetBoardPose(new Vector3(0.1f, 0.2f, 0.3f),
                 Quaternion.Euler(10f, 20f, 5f)), Is.True);
             Assert.That(_lab.SetPersonalScale(1.25), Is.True);
+
+            // REAL parser roundtrip: the numbers must SURVIVE PARSING,
+            // not merely appear in the text
             var json = _lab.ExportCalibration();
-            Debug.Log("[r2-json] " + json.Substring(0,
-                System.Math.Min(120, json.Length)));
-            // a malformed prefix (the r1 "}" after the banner) would
-            // throw here — the document must parse as a whole
-            // the whole document must carry the keys AFTER the banner
-            // (the r1 bug closed the object right after the banner)
-            Assert.That(json.IndexOf("boardOrigin"),
-                Is.GreaterThan(json.IndexOf("source")),
-                "boardOrigin follows the banner inside one object");
-            Assert.That(json.IndexOf("personalScale"),
-                Is.GreaterThan(json.IndexOf("boardOrigin")),
-                "personalScale follows boardOrigin inside one object");
-            Assert.That(json.TrimEnd().EndsWith("}"), Is.True,
-                "the JSON object closes at the very end");
+            var parsed = ParseAndCheck(json);
+            Assert.That(parsed.boardOrigin[0],
+                Is.EqualTo(0.1f).Within(1e-4), "origin x roundtrips");
+            Assert.That(parsed.boardOrigin[1],
+                Is.EqualTo(0.2f).Within(1e-4), "origin y roundtrips");
+            Assert.That(parsed.boardOrigin[2],
+                Is.EqualTo(0.3f).Within(1e-4), "origin z roundtrips");
+            Assert.That(parsed.personalScale,
+                Is.EqualTo(1.25).Within(1e-9), "personalScale roundtrips");
+            Assert.That(parsed.revision,
+                Is.EqualTo(_lab.Profile.Revision), "revision roundtrips");
+            Assert.That(parsed.lastRefusal, Is.EqualTo("none"));
+        }
+
+        [Test]
+        public void ExportCalibration_DecimalCommaLocale_StillValidJson()
+        {
+            // the targeted locale negative: under a decimal-comma culture
+            // the current-culture ToString would emit "0,1" and BREAK the
+            // document — the invariant exporter must not
+            var previous = System.Threading.Thread.CurrentThread
+                .CurrentCulture;
+            try
+            {
+                System.Threading.Thread.CurrentThread.CurrentCulture =
+                    new System.Globalization.CultureInfo("de-DE");
+                Assert.That(_lab.SetBoardPose(
+                    new Vector3(0.1f, 0.2f, 0.3f),
+                    Quaternion.Euler(10f, 20f, 5f)), Is.True);
+                Assert.That(_lab.SetPersonalScale(1.25), Is.True);
+                var json = _lab.ExportCalibration();
+
+                StringAssert.DoesNotContain("0,1", json,
+                    "no decimal comma may leak into the JSON numbers");
+                StringAssert.Contains("0.1", json,
+                    "the invariant decimal point survives the locale");
+
+                var parsed = ParseAndCheck(json);
+                Assert.That(parsed.personalScale,
+                    Is.EqualTo(1.25).Within(1e-9),
+                    "personalScale roundtrips under de-DE");
+                Assert.That(parsed.boardOrigin[0],
+                    Is.EqualTo(0.1f).Within(1e-4),
+                    "origin x roundtrips under de-DE");
+            }
+            finally
+            {
+                System.Threading.Thread.CurrentThread.CurrentCulture =
+                    previous;
+            }
         }
 
         [UnityTest]

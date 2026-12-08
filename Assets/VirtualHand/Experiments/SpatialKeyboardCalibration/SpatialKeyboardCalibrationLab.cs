@@ -551,20 +551,31 @@ namespace Neuralife.VirtualHand.Experiments.SpatialKeyboardCalibration
         /// calibration record with the provenance banner.</summary>
         public string ExportCalibration()
         {
+            // r4 (review v12): every number serializes with
+            // InvariantCulture — a decimal-comma locale (de-DE etc.) must
+            // never turn "0.5" into "0,5" and break the JSON document
+            var inv = System.Globalization.CultureInfo.InvariantCulture;
             var sb = new System.Text.StringBuilder();
             sb.Append("{\"source\": \"MANUAL software calibration - ");
             sb.Append("virtual-hand simulation, not patient measurement\"");
             sb.Append(", \"boardOrigin\": [")
-              .Append(_profile.BoardOrigin.x.ToString("0.####")).Append(", ")
-              .Append(_profile.BoardOrigin.y.ToString("0.####")).Append(", ")
-              .Append(_profile.BoardOrigin.z.ToString("0.####")).Append(']');
+              .Append(_profile.BoardOrigin.x.ToString("0.####", inv))
+              .Append(", ")
+              .Append(_profile.BoardOrigin.y.ToString("0.####", inv))
+              .Append(", ")
+              .Append(_profile.BoardOrigin.z.ToString("0.####", inv))
+              .Append(']');
             sb.Append(", \"boardRotation\": [")
-              .Append(_profile.BoardRotation.x.ToString("0.####")).Append(", ")
-              .Append(_profile.BoardRotation.y.ToString("0.####")).Append(", ")
-              .Append(_profile.BoardRotation.z.ToString("0.####")).Append(", ")
-              .Append(_profile.BoardRotation.w.ToString("0.####")).Append(']');
+              .Append(_profile.BoardRotation.x.ToString("0.####", inv))
+              .Append(", ")
+              .Append(_profile.BoardRotation.y.ToString("0.####", inv))
+              .Append(", ")
+              .Append(_profile.BoardRotation.z.ToString("0.####", inv))
+              .Append(", ")
+              .Append(_profile.BoardRotation.w.ToString("0.####", inv))
+              .Append(']');
             sb.Append(", \"personalScale\": ")
-              .Append(_profile.PersonalScale.ToString("0.####"));
+              .Append(_profile.PersonalScale.ToString("0.####", inv));
             sb.Append(", \"revision\": ").Append(_profile.Revision);
             sb.Append(", \"lastRefusal\": \"").Append(LastRefusal).Append('"');
             sb.Append(", \"softwareOutput\": \"virtual-hand simulation\"");

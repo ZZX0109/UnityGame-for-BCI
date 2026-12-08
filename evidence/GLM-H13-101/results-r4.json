@@ -1,0 +1,79 @@
+{
+  "task": "GLM-H13-101",
+  "round": "r4",
+  "source": "results-r4.xml (actual Unity NUnit XML output, parser-verified)",
+  "platform": "PlayMode",
+  "filter": "Neuralife.VirtualHand.Tests.SpatialKeyboardCalibrationLabTests",
+  "total": 13,
+  "passed": 13,
+  "failed": 0,
+  "duration_seconds": 1.8317068,
+  "test_cases": [
+    {
+      "name": "ExportCalibration_DecimalCommaLocale_StillValidJson",
+      "result": "Passed",
+      "duration": 0.257919
+    },
+    {
+      "name": "ExportCalibration_ValidJson",
+      "result": "Passed",
+      "duration": 0.122318
+    },
+    {
+      "name": "InvalidProfiles_TypedRefusals_NoCalibrationChange",
+      "result": "Passed",
+      "duration": 0.122241
+    },
+    {
+      "name": "Mapping_KnownAnswers_AndRefusals",
+      "result": "Passed",
+      "duration": 0.125003
+    },
+    {
+      "name": "NonfiniteInputs_TypedRefusals_NoProfileChange",
+      "result": "Passed",
+      "duration": 0.123423
+    },
+    {
+      "name": "OperatorKeyboard_EndToEnd_CommitsText",
+      "result": "Passed",
+      "duration": 0.13236
+    },
+    {
+      "name": "OperatorRuntimeControls_MoveTiltSize",
+      "result": "Passed",
+      "duration": 0.127985
+    },
+    {
+      "name": "PersonalScale_ScalesWorldFrameGeometry",
+      "result": "Passed",
+      "duration": 0.13007
+    },
+    {
+      "name": "PoseAndScaleChange_MidEpisode_CancelsAndReopens",
+      "result": "Passed",
+      "duration": 0.130158
+    },
+    {
+      "name": "Reset_MidEpisode_CancelsHeldEpisode_NoGhostKey",
+      "result": "Passed",
+      "duration": 0.122496
+    },
+    {
+      "name": "Reset_MidEpisodeSwitch_TypedRefusal",
+      "result": "Passed",
+      "duration": 0.12321
+    },
+    {
+      "name": "SameKey_TwoPoses_Scales_YieldSameText_NoDuplicates",
+      "result": "Passed",
+      "duration": 0.125418
+    },
+    {
+      "name": "StatusCapture_Legible",
+      "result": "Passed",
+      "duration": 0.17093
+    }
+  ],
+  "notes": "r4 (review v12): ExportCalibration serializes every number with InvariantCulture (a decimal-comma locale can no longer emit 0,1 into the JSON document); ExportCalibration_ValidJson now performs a REAL JsonUtility parser roundtrip asserting the numeric values survive parsing (origin 0.1/0.2/0.3, personalScale 1.25, revision, lastRefusal), and the new ExportCalibration_DecimalCommaLocale_StillValidJson negative runs the exporter under de-DE proving no decimal comma leaks and the parsed values still roundtrip. EXIT=0, 13/13 passed."
+}
