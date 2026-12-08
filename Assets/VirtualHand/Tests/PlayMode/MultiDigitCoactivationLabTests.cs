@@ -958,10 +958,11 @@ namespace Neuralife.VirtualHand.Tests
         [UnityTest]
         public IEnumerator ZZ_EscapeMidTrial_CannotScoreOrCommitPostCancel()
         {
-            // r6 (review R5): ESC mid-trial must invalidate the running
-            // trial — the coroutine observes a stale generation token and
-            // exits BEFORE any further AdmitFrame/ObserveActual/
-            // WriteTrace, the observer resets and the grant is revoked
+            // r7 (review R6): ESC mid-trial is a FULL cancellation — the
+            // generation token kills the coroutine, the observer resets,
+            // the intent is neutralized through the still-authorized
+            // lane (the real bones settle back) and the grant is
+            // REVOKED, so post-cancel nothing can move or score
             yield return LoadSavedScene();
             var rootGo = GameObject.Find("MultiDigitCoactivationLabRoot");
             Assert.IsNotNull(rootGo, "the saved scene root loads");
@@ -976,10 +977,15 @@ namespace Neuralife.VirtualHand.Tests
             op.HandleKey(KeyCode.Alpha3);
             op.HandleKey(KeyCode.Return);
             Assert.IsTrue(op.TrialRunning, "the trial is running");
+            Assert.IsNotNull(op.ActiveGrant,
+                "the running trial holds a live grant");
+            var preEscGrant = op.ActiveGrant;
 
             // ESC mid-trial: everything stops, nothing can score
             op.HandleKey(KeyCode.Escape);
             Assert.IsFalse(op.TrialRunning, "ESC stops the trial");
+            Assert.IsNull(op.ActiveGrant,
+                "ESC revoked the authorization grant");
             yield return new WaitForSecondsRealtime(0.5f);
             Assert.IsFalse(op.TrialRunning,
                 "no late completion after ESC (the coroutine is dead)");
@@ -993,6 +999,225 @@ namespace Neuralife.VirtualHand.Tests
                 "no new trace samples accumulate after ESC");
             Assert.AreEqual(0, op.SelectedFingers.Count,
                 "ESC cleared the pick");
+
+            // r7 (review R6): the revoked grant can no longer admit
+            // frames — a forged fresh frame through the OLD grant fails
+            var controls = new float[HandJointLab.ControlChannelCount];
+            var frame = new AuthorizedHandInputFrame(
+                SeatedHandSide.Left, AuthorizedHandInputSource.Manual,
+                "post-cancel-probe", 7L, 999L,
+                Time.realtimeSinceStartupAsDouble, controls);
+            var stillAuthorized = op.host.TrySubmitAuthorizedInput(
+                preEscGrant, in frame, out var decision);
+            Assert.IsFalse(stillAuthorized && decision.Accepted,
+                "a revoked grant must not admit post-cancel frames");
+
+            // r7 (review R6): the scored bones are NEUTRALIZED — the
+            // intent was driven back through the lane before revoke,
+            // so the actual deltas settle near zero instead of being
+            // held mid-goal
+            yield return new WaitForSecondsRealtime(1.5f);
+            foreach (var finger in new[] { "index", "middle" })
+            {
+                var channels = FingerChannels(finger);
+                for (int i = 0; i < channels.Length; i++)
+                {
+                    var r = op.lab.ReadDrivenJoint(HandSide.Left,
+                        channels[i]);
+                    if (r.Valid)
+                        Assert.Less(Mathf.Abs(r.DeltaDeg), 8f,
+                            finger + " joint " + i +
+                            " is neutral after ESC (delta " +
+                            r.DeltaDeg.ToString("0.0") + " deg)");
+                }
+            }
+        }
+
+        static int[] FingerChannels(string finger)
+        {
+            switch (finger)
+            {
+                case "thumb": return new[] { 0, 1, 2 };
+                case "index": return new[] { 3, 4, 5 };
+                case "middle": return new[] { 6, 7, 8 };
+                case "ring": return new[] { 9, 10, 11 };
+                default: return new[] { 12, 13, 14 };
+            }
+        }
+
+        [Test]
+        public void OperatorGoalKeys_CycleLegalLevels_PerPickedFinger()
+        {
+            // r7 (review R6): Q/W/E cycle the LEGAL goal level of the
+            // 1st/2nd/3rd picked finger through {0.25, 0.5, 0.75}; the
+            // goals are operator choices, not self-measured values
+            var opGo = new GameObject("goal-keys-probe");
+            var op = opGo.AddComponent<MultiDigitCoactivationOperator>();
+            CollectionAssert.AreEqual(
+                new[] { 0.25f, 0.5f, 0.75f },
+                MultiDigitCoactivationOperator.LegalGoalFlexions,
+                "the legal goal set is exactly 25/50/75% of ROM");
+
+            // a goal key with nothing picked refuses typed
+            op.HandleKey(KeyCode.Q);
+            StringAssert.Contains("no-picked-finger-for-goal-key",
+                op.LastStartRefusal,
+                "a goal key without a picked finger refuses typed");
+
+            // pick thumb+index: both default to the middle legal level
+            op.HandleKey(KeyCode.Alpha1);
+            op.HandleKey(KeyCode.Alpha2);
+            CollectionAssert.AreEqual(
+                new[] { 0.5f, 0.5f },
+                new List<float>(op.SelectedGoals),
+                "picked fingers default to the 50% legal level");
+
+            // Q bumps the 1st picked finger 0.5 -> 0.75; W bumps the
+            // 2nd the same; cycling wraps within the legal set only
+            op.HandleKey(KeyCode.Q);
+            op.HandleKey(KeyCode.W);
+            CollectionAssert.AreEqual(
+                new[] { 0.75f, 0.75f },
+                new List<float>(op.SelectedGoals),
+                "Q/W raise the 1st/2nd picked finger's goal");
+            op.HandleKey(KeyCode.Q);
+            op.HandleKey(KeyCode.W);
+            CollectionAssert.AreEqual(
+                new[] { 0.25f, 0.25f },
+                new List<float>(op.SelectedGoals),
+                "cycling wraps 0.75 -> 0.25 within the legal set");
+
+            // toggling a finger OFF removes exactly its goal entry
+            op.HandleKey(KeyCode.Alpha1);
+            CollectionAssert.AreEqual(
+                new[] { 0.25f }, new List<float>(op.SelectedGoals),
+                "unpicking a finger removes its goal entry");
+            UnityEngine.Object.DestroyImmediate(opGo);
+        }
+
+        [UnityTest]
+        public IEnumerator IllegalGoalFlexion_TypedRefusal_NoTrial()
+        {
+            // r7 (review R6): a goal outside the legal level set is
+            // refused typed BEFORE any authorization opens
+            yield return LoadSavedScene();
+            var rootGo = GameObject.Find("MultiDigitCoactivationLabRoot");
+            var op = rootGo.GetComponentInChildren<MultiDigitCoactivationOperator>(
+                true);
+            if (!op.lab.IsBound) op.lab.Bind();
+
+            Assert.IsFalse(op.StartTrial(HandSide.Right,
+                new[] { "index", "middle" }, new[] { 0.4f, 0.5f }),
+                "a non-legal goal level refuses");
+            StringAssert.Contains("goal-not-a-legal-level",
+                op.LastStartRefusal,
+                "the refusal names the illegal level");
+            Assert.IsFalse(op.TrialRunning, "no trial started");
+            Assert.IsNull(op.ActiveGrant,
+                "no grant was issued for an illegal goal");
+
+            // a goal array shorter than the target set refuses too
+            Assert.IsFalse(op.StartTrial(HandSide.Right,
+                new[] { "index", "middle" }, new[] { 0.5f }),
+                "a mismatched goal array refuses");
+            StringAssert.Contains("goal-array-length-mismatch",
+                op.LastStartRefusal,
+                "the refusal names the goal/finger count mismatch");
+        }
+
+        [UnityTest]
+        public IEnumerator UnseenThreeFinger_PerFingerGoals_SavedScene()
+        {
+            // r7 (review R6): an unseen three-finger choice with
+            // PER-FINGER legal goals (0.75 / 0.25 / 0.5 — different on
+            // purpose) runs to ACHIEVED in the saved scene, and the
+            // trace's per-joint readback matches each finger's own
+            // target — targets differ per finger exactly as picked
+            yield return LoadSavedScene();
+            var rootGo = GameObject.Find("MultiDigitCoactivationLabRoot");
+            Assert.IsNotNull(rootGo, "the saved scene root loads");
+            var op = rootGo.GetComponentInChildren<MultiDigitCoactivationOperator>(
+                true);
+            Assert.IsNotNull(op, "the saved scene carries the operator");
+            if (!op.lab.IsBound) op.lab.Bind();
+
+            // RIGHT thumb(1) + index(2) + middle(3): Q raises the 1st
+            // goal to 0.75, W raises the 2nd to 0.75 then again wraps
+            // it to 0.25, the 3rd stays at the 0.5 default
+            op.HandleKey(KeyCode.R);
+            op.HandleKey(KeyCode.Alpha1);
+            op.HandleKey(KeyCode.Alpha2);
+            op.HandleKey(KeyCode.Alpha3);
+            op.HandleKey(KeyCode.Q);
+            op.HandleKey(KeyCode.W);
+            op.HandleKey(KeyCode.W);
+            CollectionAssert.AreEqual(
+                new[] { 0.75f, 0.25f, 0.5f },
+                new List<float>(op.SelectedGoals),
+                "the per-finger goals are 75/25/50%");
+            op.HandleKey(KeyCode.Return);
+            Assert.IsTrue(op.TrialRunning, "the trial started");
+
+            float waited = 0f;
+            while (op.TrialRunning && waited < 150f)
+            {
+                yield return new WaitForSecondsRealtime(0.5f);
+                waited += 0.5f;
+            }
+            Assert.IsFalse(op.TrialRunning, "the trial finished");
+            Assert.IsTrue(op.observer.Report.Achieved,
+                "the three-finger per-finger-goal trial achieves (r: " +
+                op.observer.LastRefusal + ")");
+
+            // the trace carries the per-finger targets and the last
+            // sample's actual readback matches its own target
+            Assert.IsNotEmpty(op.Trace, "the trial traced");
+            var last = op.Trace[op.Trace.Count - 1];
+            Assert.AreEqual(3, last.digits.Count,
+                "all three targets traced");
+            foreach (var dt in last.digits)
+                for (int i = 0; i < 3; i++)
+                    Assert.Less(Mathf.Abs(
+                        dt.actualDeg[i] - dt.targetDeg[i]), 8f,
+                        dt.finger + " joint " + i + " readback is at " +
+                        "its own per-finger target");
+
+            // r7: the per-finger goals really differ — each finger's
+            // configured target is its own calibrated full curl scaled
+            // by the FRACTION the operator picked (75% thumb vs 25%
+            // index vs 50% middle), verified against the same
+            // calibration the scorer used
+            var thumbFull = op.GetCalibratedFullCurl(HandSide.Right,
+                "thumb");
+            var indexFull = op.GetCalibratedFullCurl(HandSide.Right,
+                "index");
+            var middleFull = op.GetCalibratedFullCurl(HandSide.Right,
+                "middle");
+            Assert.IsNotNull(thumbFull, "thumb was calibrated");
+            Assert.IsNotNull(indexFull, "index was calibrated");
+            Assert.IsNotNull(middleFull, "middle was calibrated");
+            var thumbT = last.digits[
+                last.digits.FindIndex(d => d.finger == "thumb")].targetDeg;
+            var indexT = last.digits[
+                last.digits.FindIndex(d => d.finger == "index")].targetDeg;
+            var middleT = last.digits[
+                last.digits.FindIndex(d => d.finger == "middle")].targetDeg;
+            for (int i = 0; i < 3; i++)
+            {
+                Assert.Less(Mathf.Abs(thumbT[i] -
+                    0.75f * thumbFull[i]), 2f,
+                    "thumb target = 75% of its calibrated curl (joint " +
+                    i + ")");
+                Assert.Less(Mathf.Abs(indexT[i] -
+                    0.25f * indexFull[i]), 2f,
+                    "index target = 25% of its calibrated curl (joint " +
+                    i + ")");
+                Assert.Less(Mathf.Abs(middleT[i] -
+                    0.5f * middleFull[i]), 2f,
+                    "middle target = 50% of its calibrated curl (joint " +
+                    i + ")");
+            }
+            Assert.IsNotEmpty(op.WriteTrace(), "the trace wrote");
         }
 
         [UnityTest]

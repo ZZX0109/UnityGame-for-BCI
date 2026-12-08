@@ -90,19 +90,38 @@ namespace Neuralife.VirtualHand.Rehabilitation
         Coroutine _trialCoroutine;
         public string LastStartRefusal { get; private set; } = string.Empty;
 
-        // ---- r5 (review MSG-CODEX-H17-139-R4-REWORK-20261208-1648):
+        // ---- r7 (review MSG-CODEX-H17-139-R6-REWORK-20261208-1950):
         // documented scene keyboard controls so a human operator can
-        // make the unseen side + 2/3-finger choice IN the saved scene
+        // make the unseen side + 2/3-finger choice + PER-FINGER GOAL
+        // LEVEL in the saved scene
         //
         //   L / R ......... select LEFT / RIGHT hand
         //   1 2 3 4 5 ..... toggle thumb/index/middle/ring/little
+        //   Q / W / E ..... cycle the LEGAL goal level of the 1st/2nd/3rd
+        //                   picked finger through {0.25, 0.5, 0.75} of
+        //                   the calibrated full curl
         //   Return ........ start the trial with the current pick
-        //   Escape ........ clear the pick (and stop a running trial)
+        //   Escape ........ cancel a running trial (reset observer,
+        //                   neutralize intent, revoke authorization)
+        //                   or clear the idle pick
         //
         // Update() maps Input.GetKeyDown 1:1 onto HandleKey; HandleKey
         // is the public key path the acceptance test drives (batchmode
         // has no native input stack, so the test cannot inject real
         // key events — the mapping itself is a thin literal table).
+
+        /// <summary>r7 (review R6): the LEGAL goal levels an operator
+        /// may pick per finger — fractions of the calibrated full-curl
+        /// range. The goal is an operator choice from this fixed legal
+        /// set, never a self-measured quantity (the calibration below
+        /// measures the rig's full range ONCE as a property, the way a
+        /// rehab table defines 25/50/75% of active ROM).</summary>
+        public static readonly float[] LegalGoalFlexions =
+            { 0.25f, 0.5f, 0.75f };
+
+        static readonly KeyCode[] GoalKeys =
+            { KeyCode.Q, KeyCode.W, KeyCode.E };
+        static readonly string[] GoalKeyNames = { "Q", "W", "E" };
 
         static readonly KeyCode[] FingerKeys =
         {
@@ -114,6 +133,20 @@ namespace Neuralife.VirtualHand.Rehabilitation
 
         HandSide _selSide = HandSide.Right;
         readonly List<string> _selFingers = new List<string>();
+        // r7: the operator-chosen legal goal per picked finger, parallel
+        // to _selFingers (default = the middle legal level)
+        readonly List<float> _selGoals = new List<float>();
+
+        // r7: the running trial's side/targets so ESC can neutralize
+        // the intent through the same lane that drove it
+        HandSide _activeSide = HandSide.Right;
+        string[] _activeTargets = Array.Empty<string>();
+
+        // r7: one-time full-curl calibration per (side, finger) — the
+        // rig's real per-joint range, measured through the routed lane
+        // independent of any trial's goal choice
+        readonly Dictionary<string, float[]> _calibratedMaxDeg =
+            new Dictionary<string, float[]>();
 
         /// <summary>The hand the keyboard controls currently target.
         /// </summary>
@@ -122,11 +155,35 @@ namespace Neuralife.VirtualHand.Rehabilitation
         /// <summary>The fingers picked so far (keyboard order).</summary>
         public IReadOnlyList<string> SelectedFingers => _selFingers;
 
+        /// <summary>r7: the operator-chosen legal goal level per picked
+        /// finger (same order as SelectedFingers).</summary>
+        public IReadOnlyList<float> SelectedGoals => _selGoals;
+
+        /// <summary>r7 (review R6): the live authorization grant while
+        /// a trial runs; null once ESC revoked it (the negative test
+        /// proves a revoked grant can no longer admit frames).</summary>
+        public AuthorizedHandInputGrant ActiveGrant => _grant;
+
+        /// <summary>r7: the calibrated real-bone full-curl deltas
+        /// (MCP/PIP/DIP deg) for a side+finger measured once through the
+        /// routed lane, or null when that finger has not been calibrated
+        /// yet. Exposed so the acceptance test can verify the per-finger
+        /// goal fractions against the same calibration the scorer used.
+        /// </summary>
+        public float[] GetCalibratedFullCurl(HandSide side, string finger)
+        {
+            return _calibratedMaxDeg.TryGetValue(
+                side + "." + (finger ?? "").Trim().ToLowerInvariant(),
+                out var v) ? v : null;
+        }
+
         void Update()
         {
             if (Input.GetKeyDown(KeyCode.L)) HandleKey(KeyCode.L);
             if (Input.GetKeyDown(KeyCode.R)) HandleKey(KeyCode.R);
             foreach (var k in FingerKeys)
+                if (Input.GetKeyDown(k)) HandleKey(k);
+            foreach (var k in GoalKeys)
                 if (Input.GetKeyDown(k)) HandleKey(k);
             if (Input.GetKeyDown(KeyCode.Return) ||
                 Input.GetKeyDown(KeyCode.KeypadEnter))
@@ -139,10 +196,9 @@ namespace Neuralife.VirtualHand.Rehabilitation
         /// </summary>
         public void HandleKey(KeyCode key)
         {
-            // r6 (review R5): side/finger selections are IMMUTABLE while
-            // a trial runs — a mid-trial switch must not rewire scoring
-            // r6 (review R5): side/finger selections are IMMUTABLE while
-            // a trial runs — a mid-trial switch must not rewire scoring
+            // r6 (review R5): side/finger/goal selections are IMMUTABLE
+            // while a trial runs — a mid-trial switch must not rewire
+            // scoring
             if (TrialRunning && key != KeyCode.Escape)
             {
                 LastStartRefusal = "trial-running-press-esc-first";
@@ -158,27 +214,62 @@ namespace Neuralife.VirtualHand.Rehabilitation
             {
                 if (key != FingerKeys[i]) continue;
                 var name = FingerKeyNames[i];
-                if (_selFingers.Contains(name)) _selFingers.Remove(name);
-                else if (_selFingers.Count < 3) _selFingers.Add(name);
+                if (_selFingers.Contains(name))
+                {
+                    _selGoals.RemoveAt(_selFingers.IndexOf(name));
+                    _selFingers.Remove(name);
+                }
+                else if (_selFingers.Count < 3)
+                {
+                    _selFingers.Add(name);
+                    _selGoals.Add(LegalGoalFlexions[1]);
+                }
+                PushIdleStatus();
+                return;
+            }
+            // r7 (review R6): Q/W/E cycle the legal goal level of the
+            // 1st/2nd/3rd picked finger — the per-finger goal is an
+            // operator choice, not a self-measured quantity
+            for (int g = 0; g < GoalKeys.Length; g++)
+            {
+                if (key != GoalKeys[g]) continue;
+                if (g >= _selFingers.Count)
+                {
+                    LastStartRefusal = "no-picked-finger-for-goal-key " +
+                                       GoalKeyNames[g];
+                    PushIdleStatus();
+                    return;
+                }
+                var cur = _selGoals[g];
+                var idx = Array.IndexOf(LegalGoalFlexions, cur);
+                if (idx < 0) idx = 0;
+                _selGoals[g] = LegalGoalFlexions[
+                    (idx + 1) % LegalGoalFlexions.Length];
                 PushIdleStatus();
                 return;
             }
             if (key == KeyCode.Escape)
             {
-                _selFingers.Clear();
-                // r6 (review R5): cancelling the trial invalidates the
-                // generation (the coroutine observes a stale token after
-                // its next yield and exits BEFORE any further
-                // AdmitFrame/ObserveActual/WriteTrace), stops the
-                // coroutine outright, resets the observer and revokes the
-                // grant so no authorized frame can score post-cancel
-                _trialGeneration++;
-                TrialRunning = false;
-                if (_trialCoroutine != null)
+                // r7 (review R6): ESC is a FULL cancellation — it stops
+                // the coroutine, resets the observer, neutralizes the
+                // intent through the still-authorized lane and THEN
+                // revokes the grant, so neither the grant nor the
+                // driven bones can remain active post-cancel
+                if (TrialRunning)
                 {
-                    StopCoroutine(_trialCoroutine);
-                    _trialCoroutine = null;
+                    _trialGeneration++;
+                    TrialRunning = false;
+                    if (_trialCoroutine != null)
+                    {
+                        StopCoroutine(_trialCoroutine);
+                        _trialCoroutine = null;
+                    }
+                    observer.Reset();
+                    NeutralizeAndRevoke(_activeSide, _activeTargets);
+                    LastStartRefusal = "cancelled";
                 }
+                _selFingers.Clear();
+                _selGoals.Clear();
                 PushIdleStatus();
                 return;
             }
@@ -192,18 +283,25 @@ namespace Neuralife.VirtualHand.Rehabilitation
                     PushIdleStatus();
                     return;
                 }
-                StartTrial(_selSide, _selFingers.ToArray());
+                StartTrial(_selSide, _selFingers.ToArray(),
+                    _selGoals.ToArray());
             }
         }
 
         void PushIdleStatus()
         {
             if (statusText == null) return;
+            var goals = new List<string>();
+            for (int i = 0; i < _selGoals.Count; i++)
+                goals.Add(_selGoals[i].ToString("0.00",
+                    CultureInfo.InvariantCulture));
             statusText.text =
                 "COACTIVATION\n" +
-                "keys: L/R hand | 1-5 finger | ENTER start | ESC clear\n" +
+                "keys: L/R hand | 1-5 finger | Q/W/E goal | ENTER start" +
+                " | ESC cancel\n" +
                 "side=" + (_selSide == HandSide.Left ? "Left" : "Right") +
-                "  picked=[" + string.Join(",", _selFingers) + "]";
+                "  picked=[" + string.Join(",", _selFingers) + "]" +
+                "  goals=[" + string.Join(",", goals) + "]";
         }
 
         void OnEnable() => PushIdleStatus();
@@ -212,9 +310,12 @@ namespace Neuralife.VirtualHand.Rehabilitation
             "middle", "ring", "little" };
 
         /// <summary>Starts an operator trial with an UNSEEN legal choice:
-        /// either hand, any two or three distinct target fingers. Fails
-        /// typed on illegal sets or an unopenable authorization.</summary>
-        public bool StartTrial(HandSide side, string[] fingers)
+        /// either hand, any two or three distinct target fingers and an
+        /// operator-picked LEGAL goal flexion per finger (r7, review R6).
+        /// Fails typed on illegal sets or an unopenable authorization.
+        /// </summary>
+        public bool StartTrial(HandSide side, string[] fingers,
+            float[] goalFlexions = null)
         {
             if (lab == null || observer == null || host == null ||
                 router == null || pair == null)
@@ -249,6 +350,36 @@ namespace Neuralife.VirtualHand.Rehabilitation
             {
                 LastStartRefusal = "lab-bind-failed";
                 return false;
+            }
+
+            // r7 (review R6): the per-finger goal is the operator's
+            // choice. A non-null goal array MUST match the target set
+            // (per-finger parity); a null array (legacy callers) falls
+            // back to the middle legal level. Every value must be a
+            // member of the legal set — no free-form targets.
+            if (goalFlexions != null &&
+                goalFlexions.Length != fingers.Length)
+            {
+                LastStartRefusal = "goal-array-length-mismatch " +
+                                   goalFlexions.Length + "-vs-" +
+                                   fingers.Length;
+                return false;
+            }
+            if (goalFlexions == null)
+            {
+                goalFlexions = new float[fingers.Length];
+                for (int i = 0; i < fingers.Length; i++)
+                    goalFlexions[i] = LegalGoalFlexions[1];
+            }
+            foreach (var g in goalFlexions)
+            {
+                if (Array.IndexOf(LegalGoalFlexions, g) < 0)
+                {
+                    LastStartRefusal = "goal-not-a-legal-level " +
+                                       g.ToString("0.###",
+                                           CultureInfo.InvariantCulture);
+                    return false;
+                }
             }
 
             // the production causal chain: hand the SCORED drivers to the
@@ -303,24 +434,26 @@ namespace Neuralife.VirtualHand.Rehabilitation
             // prefix observes Cancelled() == !TrialRunning and would die
             // on arrival otherwise
             TrialRunning = true;
+            _activeSide = side;
+            _activeTargets = targets;
             _trialCoroutine = StartCoroutine(MeasureAndConfigure(side,
-                targets));
+                targets, goalFlexions));
             LastStartRefusal = string.Empty;
             return true;
         }
 
-        /// <summary>Coroutine body: measure the real per-channel deltas
-        /// for every target through routed intent frames, then configure
-        /// the observer and enter the drive/display loop.</summary>
-        IEnumerator MeasureAndConfigure(HandSide side, string[] targets)
+        /// <summary>Coroutine body: calibrate the rig's real per-joint
+        /// FULL-CURL range once per (side, finger) through routed intent
+        /// frames, then configure the observer with the operator's legal
+        /// goal fraction of that range and enter the drive/display loop.
+        /// </summary>
+        IEnumerator MeasureAndConfigure(HandSide side, string[] targets,
+            float[] goalFlexions)
         {
             // r6 (review R5): the generation this trial was started under
             int generation = _trialGeneration;
             var seat = side == HandSide.Left
                 ? SeatedHandSide.Left : SeatedHandSide.Right;
-            var measured = new float[targets.Length][];
-            for (int t = 0; t < targets.Length; t++)
-                measured[t] = new float[3];
 
             // a cancelled generation exits BEFORE touching any state
             bool Cancelled()
@@ -328,44 +461,54 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 return generation != _trialGeneration || !TrialRunning;
             }
 
-            // PHASE 1: half-curl intent on the target digits only, let
-            // the composer converge, read the real deltas
-            SetIntent(side, targets, 0.5f);
-            // DIAG if (Cancelled()) yield break;
-            if (!AdmitFrame(side))
-            {
-                LastStartRefusal = "measure-frame-refused";
-                TrialRunning = false;
-                yield break;
-            }
-            yield return Settle(side);
-            // DIAG if (Cancelled()) yield break;
-            for (int t = 0; t < targets.Length; t++)
-            {
-                var channels = FlexionChannels(targets[t]);
-                for (int i = 0; i < 3; i++)
-                {
-                    var r = lab.ReadDrivenJoint(side, channels[i]);
-                    measured[t][i] = r.Valid ? r.DeltaDeg : 0f;
-                }
-            }
-
-            // PHASE 2: neutral intent, settle back, configure on the
-            // SETTLED neutral (the neutral must be the rest pose)
-            SetIntent(side, targets, 0f);
-            // DIAG if (Cancelled()) yield break;
-            if (!AdmitFrame(side))
-            {
-                LastStartRefusal = "restore-frame-refused";
-                TrialRunning = false;
-                yield break;
-            }
-            yield return Settle(side);
-            // DIAG if (Cancelled()) yield break;
-
+            // r7 (review R6): PHASE 0 — full-curl calibration, ONCE per
+            // (side, finger). This measures the RIG's range as a
+            // property (the way a rehab table measures active ROM);
+            // the operator's legal goal is then a fraction of it. The
+            // goal itself is never self-measured.
             var channelTargets = new float[targets.Length][];
             for (int t = 0; t < targets.Length; t++)
-                channelTargets[t] = measured[t];
+            {
+                var key = side + "." + targets[t];
+                if (!_calibratedMaxDeg.TryGetValue(key, out var fullCurl))
+                {
+                    fullCurl = new float[3];
+                    // full-curl intent on this finger ONLY
+                    SetIntent(side, new[] { targets[t] }, 1f);
+                    if (!AdmitFrame(side))
+                    {
+                        LastStartRefusal = "calibration-frame-refused";
+                        TrialRunning = false;
+                        yield break;
+                    }
+                    yield return Settle(side);
+                    if (Cancelled()) yield break;
+                    var channels = FlexionChannels(targets[t]);
+                    for (int i = 0; i < 3; i++)
+                    {
+                        var r = lab.ReadDrivenJoint(side, channels[i]);
+                        fullCurl[i] = r.Valid ? r.DeltaDeg : 0f;
+                    }
+                    // back to neutral before the next phase
+                    SetIntent(side, new[] { targets[t] }, 0f);
+                    if (!AdmitFrame(side))
+                    {
+                        LastStartRefusal = "calibration-restore-refused";
+                        TrialRunning = false;
+                        yield break;
+                    }
+                    yield return Settle(side);
+                    if (Cancelled()) yield break;
+                    _calibratedMaxDeg[key] = fullCurl;
+                }
+                // the operator's legal goal as a fraction of the
+                // calibrated full curl — real bone degrees
+                var goal = goalFlexions[t];
+                channelTargets[t] = new float[3];
+                for (int i = 0; i < 3; i++)
+                    channelTargets[t][i] = fullCurl[i] * goal;
+            }
+
             if (!observer.ConfigureCoactivation(side, targets,
                     channelTargets, toleranceDeg, requiredDwellSeconds,
                     onsetWindowSeconds))
@@ -376,13 +519,12 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 yield break;
             }
 
-            // PHASE 3: drive the coactivation and score every sample
-            SetIntent(side, targets, 0.5f);
-            Debug.Log("[r6-trial] phase3 entered gen=" + generation +
-                      " running=" + TrialRunning);
+            // PHASE 3: drive the coactivation at the operator's chosen
+            // goal flexions — every finger carries its OWN intent value
+            SetIntentPerGoal(side, targets, goalFlexions);
             for (int sample = 0; sample < 400; sample++)
             {
-                if (Cancelled()) { Debug.Log("[r6-trial] cancelled at " + sample); yield break; }
+                if (Cancelled()) yield break;
                 if (!AdmitFrame(side))
                 {
                     PushStatus(side, targets, "frame refused");
@@ -390,7 +532,7 @@ namespace Neuralife.VirtualHand.Rehabilitation
                     continue;
                 }
                 yield return new WaitForSecondsRealtime(0.1f);
-                // DIAG if (Cancelled()) yield break;
+                if (Cancelled()) yield break;
                 _callerTime += 0.01;
                 if (!observer.ObserveActual(_callerTime))
                 {
@@ -401,9 +543,48 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 PushStatus(side, targets, string.Empty);
                 if (observer.Report.Achieved) break;
             }
-            // DIAG if (Cancelled()) yield break;
+            if (Cancelled()) yield break;
             TrialRunning = false;
             WriteTrace();
+        }
+
+        /// <summary>r7: like SetIntent but with a per-finger flexion —
+        /// the operator's chosen legal goal levels differ per finger.
+        /// </summary>
+        void SetIntentPerGoal(HandSide side, string[] targets,
+            float[] goalFlexions)
+        {
+            var controls = new float[HandJointLab.ControlChannelCount];
+            for (int b = 0; b < 5; b++)
+            {
+                int spread = b * 4 + 3;
+                controls[spread] = HandJointLab.NeutralSpread;
+                for (int j = 0; j < 3; j++)
+                {
+                    for (int t = 0; t < targets.Length; t++)
+                        if (FingerBlockStart[b] == targets[t])
+                            controls[b * 4 + j] = goalFlexions[t];
+                }
+            }
+            for (int c = 0; c < controls.Length; c++)
+                lab.SetControl(side, c, controls[c]);
+        }
+
+        /// <summary>r7 (review R6): the cancellation aftermath — drive a
+        /// neutral intent through the STILL-authorized lane so the real
+        /// bones settle back, then revoke the grant. Post-cancel, the
+        /// authorization is dead (further submissions fail) and the
+        /// scored bones are at neutral, not held mid-goal.</summary>
+        void NeutralizeAndRevoke(HandSide side, string[] targets)
+        {
+            if (_grant == null) return;
+            if (targets != null && targets.Length > 0 && lab != null)
+            {
+                SetIntent(side, targets, 0f);
+                AdmitFrame(side);
+            }
+            host.RevokeAuthorizedInput(_grant);
+            _grant = null;
         }
 
         /// <summary>The frozen 20-control intent: target digits at half

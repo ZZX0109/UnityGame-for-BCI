@@ -1,0 +1,123 @@
+{
+  "task": "GLM-H17-139",
+  "round": "r7",
+  "generatedAt": "2026-12-08",
+  "source": "NUnit XML results-r7.xml (Unity 2022.3.62f3c1 PlayMode, -testFilter Neuralife.VirtualHand.Tests.MultiDigitCoactivationLabTests)",
+  "summary": {
+    "total": "20",
+    "passed": "20",
+    "failed": "0",
+    "inconclusive": "0",
+    "skipped": "0"
+  },
+  "tests": [
+    {
+      "name": "CausalChain_TypedRefusal_AndIndependentWriterRefused",
+      "result": "Passed",
+      "duration": "0.942824"
+    },
+    {
+      "name": "DropoutThenReentry_NoInstantCompletion",
+      "result": "Passed",
+      "duration": "2.338863"
+    },
+    {
+      "name": "FreshEvidence_TypedRefusals",
+      "result": "Passed",
+      "duration": "0.450626"
+    },
+    {
+      "name": "GrantRevocation_ResetsAndStopsScoring",
+      "result": "Passed",
+      "duration": "1.262073"
+    },
+    {
+      "name": "IllegalGoalFlexion_TypedRefusal_NoTrial",
+      "result": "Passed",
+      "duration": "0.287743"
+    },
+    {
+      "name": "InvalidConfigurations_TypedRefusals",
+      "result": "Passed",
+      "duration": "0.013293"
+    },
+    {
+      "name": "OperatorGoalKeys_CycleLegalLevels_PerPickedFinger",
+      "result": "Passed",
+      "duration": "0.011428"
+    },
+    {
+      "name": "SavedScene_Exists_WithExpectedWiring",
+      "result": "Passed",
+      "duration": "0.011978"
+    },
+    {
+      "name": "SavedScene_Operates_AuthorizedFrames",
+      "result": "Passed",
+      "duration": "0.446211"
+    },
+    {
+      "name": "SavedSceneKeyboardControls_UnseenChoice_GameViewCapture",
+      "result": "Passed",
+      "duration": "2.746070"
+    },
+    {
+      "name": "SavedSceneOperator_UnseenChoice_OperatesTracesCaptures",
+      "result": "Passed",
+      "duration": "3.164860"
+    },
+    {
+      "name": "StuckTarget_FailsEvenIfOthersReach",
+      "result": "Passed",
+      "duration": "1.174617"
+    },
+    {
+      "name": "StuckThenRecovery_CanComplete",
+      "result": "Passed",
+      "duration": "1.733489"
+    },
+    {
+      "name": "ThreeTargets_SameEpochRevisionSequence_Completes",
+      "result": "Passed",
+      "duration": "1.275699"
+    },
+    {
+      "name": "TwoTargets_ReachSimultaneously_Completes",
+      "result": "Passed",
+      "duration": "1.263218"
+    },
+    {
+      "name": "UnseenThreeFinger_PerFingerGoals_SavedScene",
+      "result": "Passed",
+      "duration": "4.149531"
+    },
+    {
+      "name": "WholeHandFist_NonTargetLeakage_Penalized",
+      "result": "Passed",
+      "duration": "1.094836"
+    },
+    {
+      "name": "WrongSideFrame_CannotScore",
+      "result": "Passed",
+      "duration": "0.811778"
+    },
+    {
+      "name": "ZZ_EscapeMidTrial_CannotScoreOrCommitPostCancel",
+      "result": "Passed",
+      "duration": "2.470248"
+    },
+    {
+      "name": "ZZ_SelectionsLockedWhileTrialRunning",
+      "result": "Passed",
+      "duration": "0.354101"
+    }
+  ],
+  "review_R6_items_addressed": [
+    "operator-selectable LEGAL goal per finger: Q/W/E cycle the 1st/2nd/3rd picked finger through the fixed legal level set {0.25, 0.5, 0.75} (LegalGoalFlexions); goals are operator choices with typed refusals for non-legal values (goal-not-a-legal-level), length mismatches (goal-array-length-mismatch) and goal keys without a picked finger (no-picked-finger-for-goal-key)",
+    "real-bone per-joint targets: the full-curl range of each (side, finger) is calibrated ONCE through the routed authorized lane (full-curl intent -> composer settle -> real MCP/PIP/DIP delta read -> neutral restore); the configured target is the operator fraction of that calibration (GetCalibratedFullCurl exposes it), never a self-measured half-curl",
+    "unseen three-finger saved-scene test with deliberately different per-finger goals (75/25/50%): asserts ACHIEVED, per-joint readback at each finger own target (within 8 deg), and target==fraction*calibration (within 2 deg) for all three joints of all three fingers",
+    "ESC is a full cancellation: generation token + StopCoroutine (r6 semantics retained) PLUS observer.Reset() PLUS neutral-intent frame through the still-authorized lane (real bones settle to neutral, asserted |delta|<8 deg per joint) PLUS host.RevokeAuthorizedInput; ActiveGrant goes null and a forged fresh frame through the OLD grant is refused",
+    "goal-parity negative: a goal array shorter than the target set refuses typed BEFORE any authorization opens; no grant is issued for an illegal goal (ActiveGrant stays null)"
+  ],
+  "known_gap": "none new; r6 cancellation semantics preserved and extended with neutralize+revoke"
+}
