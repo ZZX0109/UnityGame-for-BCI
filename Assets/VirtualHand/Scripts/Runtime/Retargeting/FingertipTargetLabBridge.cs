@@ -74,7 +74,7 @@ namespace Neuralife.VirtualHand
                     ? rightDriver.nativeOppositionStrength : 1f,
                 useLiveIndexEndpointReadback: rightDriver != null);
             _right = new FingertipTargetLab(rightProvider, "R", rightRoot,
-                () => CopyCurrentControls(rightDriver));
+                () => ReadCurrentControls(rightDriver));
 
             // The left profile asset may not exist in this baseline; the
             // builder already solved that by binding the right geometry to
@@ -95,7 +95,7 @@ namespace Neuralife.VirtualHand
                         ? leftDriver.nativeOppositionStrength : 1f,
                     useLiveIndexEndpointReadback: leftDriver != null);
             _left = new FingertipTargetLab(leftProvider, "L", leftRoot,
-                () => CopyCurrentControls(leftDriver));
+                () => ReadCurrentControls(leftDriver));
         }
 
         static HandRigDriver FindHandRigDriver(Transform handRoot)
@@ -106,12 +106,14 @@ namespace Neuralife.VirtualHand
                 handRoot.GetComponentInChildren<HandRigDriver>(true);
         }
 
-        static float[] CopyCurrentControls(HandRigDriver driver)
+        static float[] ReadCurrentControls(HandRigDriver driver)
         {
             if (driver == null || driver.LastControls == null ||
                 driver.LastControls.Length != 20)
                 return null;
-            return (float[])driver.LastControls.Clone();
+            // FingertipTargetLab.Resolve snapshots this read-only driver view
+            // before solving, so cloning here would duplicate that copy.
+            return driver.LastControls;
         }
 
         static ElenaNativeRigProfile LoadProfileFromPath(string path)
