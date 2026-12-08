@@ -1,0 +1,84 @@
+{
+  "schema": "neuralife.codex-h02-110.results/1.0",
+  "date": "2026-12-09",
+  "task": "CODEX-H02-110",
+  "status": "NOT_RUN_SAFE_STOP",
+  "candidate": {
+    "branch": "codex/h02-110-control-modes-20261207",
+    "worktreeHead": "b454bd60ea0d13323f372c9654fc060ba555802b",
+    "worktreeDirty": true,
+    "candidateCommit": null,
+    "productionRemoteHead": "a0fb6473cadd44de2255b7c502783893540dea2"
+  },
+  "implementedButUnexercised": [
+    "Keep FingertipIkPoseProvider byte-identical to accepted H05 source blob 65f3f0715a94aaf47d06a363617949378834829d.",
+    "Use the H02 controller adapter to bind Elena end markers to H05 distal origins, correct targets iteratively from bind-relative flex controls, translate mirrored-side controls, and predict the same endpoint marker used by actual readback.",
+    "Gate actual end-marker sampling on matching source, epoch, sequence/revision, and composed controls."
+  ],
+  "checks": [
+    {
+      "name": "git diff --check",
+      "status": "PASS",
+      "result": "No whitespace errors reported."
+    },
+    {
+      "name": "control-capability-map.json parse",
+      "status": "PASS",
+      "result": "PowerShell ConvertFrom-Json parsed the artifact."
+    },
+    {
+      "name": "Unity tests, build, and runtime",
+      "status": "NOT_RUN_SAFE_STOP",
+      "result": "Formal scheduler is SAFE_STOP; no Unity execution, tests, or build was started."
+    },
+    {
+      "name": "Elena fingertip end-marker binding audit",
+      "status": "PASS_STATIC_ONLY",
+      "result": "The right Elena profile has exactly one direct *_end child beneath each of the five terminal chain bones; the existing sampler maps the same five Transform markers."
+    },
+    {
+      "name": "accepted H05 DLS base identity",
+      "status": "PASS_STATIC_ONLY_EXACT_BLOB",
+      "result": "Current provider blob 65f3f0715a94aaf47d06a363617949378834829d exactly matches accepted commit 38bc5f3. The H02 endpoint adapter is in NeuralifeDemoController; H05 FK/Jacobian remains unchanged."
+    }
+  ],
+  "runtimeEvidence": {
+    "actualBoneMotion": "NOT_VERIFIED",
+    "actualReadbackImplementation": "IMPLEMENTED_BUT_UNEXERCISED",
+    "testXml": null,
+    "runtimeMotionSample": null,
+    "reason": "SAFE_STOP; runtime execution is not authorized by the active task."
+  },
+  "measurementDefinition": {
+    "targetAndReadbackUnits": "metres",
+    "coordinateFrame": "Elena driver-root bind frame, converted to metres",
+    "actualSample": "existing ElenaSkinContactSampler terminal child end-marker Transform origin, for example index_03.R_end_053",
+    "actualResidual": "Euclidean distance from the metric target to that end-marker Transform origin"
+  },
+  "appearanceConstraint": {
+    "requested": "Bare wrists and forearms; no sleeves.",
+    "status": "Recorded. This H02 code/evidence scope did not modify appearance assets.",
+    "separateBareForearmRemoteHead": "ba3050fafebb60078404dfa8c39bc5d650a2b4ed"
+  },
+  "github": {
+    "push": "NOT_PERFORMED",
+    "reason": "The active H02-110 v4 SAFE_STOP/task guard forbids publishing this candidate."
+  },
+  "sourceHashesSha256": {
+    "Assets/VirtualHand/Experiments/PhysicalGrasp/NeuralifeDemoController.cs": "163b8a0591175ce4d365305c288e350442ef4f023eb31803956882dea5092fea",
+    "Assets/VirtualHand/Scripts/Runtime/Control/Synergy/HandSynergyInputProvider.cs": "bc23a342f5c3596f47369497d4d8d6f8e487794c9dd2f0905e2113c78be1b38e",
+    "Assets/VirtualHand/Scripts/Runtime/Input/HandInputRouter.cs": "bc4eb896a98a1480073c0577414db2fc00328c2d114466f8ac6e0841401f8838",
+    "Assets/VirtualHand/Scripts/Runtime/Integration/VirtualHandHost.cs": "612f0e7d7d7f883bf8b3c79858b96df971f6179ae5be6f210e0ef41ed1ce0908",
+    "Assets/VirtualHand/Scripts/Runtime/Control/Synergy/LowDimensionalIntentFrame.cs": "bfbd6cdafc10b107316b4770c84c82f6beb30e2d217fc02989d78489e1c7852d",
+    "Assets/VirtualHand/Scripts/Runtime/Control/Synergy/DirectControlProposalFrame.cs": "6783eba38955d2b1a9a4a0b8be1deab9b4ec6265af5cb609ded2c1717343261c",
+    "Assets/VirtualHand/Scripts/Runtime/Retargeting/FingertipIkPoseProvider.cs": "28f7ceb6ac37b0bf443c75ea0ea0c7ef87f9ef43e488eb2a02c7d4ea188d8c3b",
+    "Assets/VirtualHand/Tests/PlayMode/UnifiedHandControlModesTests.cs": "d9c3c6a67415edde9d716cb0af515dd8c02fa927626dda9ea01317349cb29d36",
+    "Assets/VirtualHand/Scripts/Runtime/Interaction/Geometry/ElenaSkinContactSampler.cs": "9ae62d4e254a8956236f10fd093e2a58f69ca00587e119d9c4296c5bf4ee3a3a",
+    "Assets/VirtualHand/Scripts/Runtime/HandRigDriver.cs": "a0669aaaaf37c4711e693f0d6ed29b07ef5556a8cead10ea80b2c0e1af2c5059"
+  },
+  "changeSummary": {
+    "Assets/VirtualHand/Scripts/Runtime/Retargeting/FingertipIkPoseProvider.cs": "Imported byte-identically from accepted H05-102 source object 38bc5f3 (blob 65f3f0715a94aaf47d06a363617949378834829d).",
+    "Assets/VirtualHand/Experiments/PhysicalGrasp/NeuralifeDemoController.cs": "Converts metric driver-root targets into the accepted provider frame, adapts H05 distal-origin predictions to the real Elena endpoint markers through bind-relative fixed-offset correction, translates left/right controls, and captures source/revision-gated actual readback.",
+    "Assets/VirtualHand/Tests/PlayMode/UnifiedHandControlModesTests.cs": "Asserts endpoint bind targets, right/left H05 controller-adapted IK proposals, and routed actual endpoint readback. Not run under SAFE_STOP."
+  }
+}

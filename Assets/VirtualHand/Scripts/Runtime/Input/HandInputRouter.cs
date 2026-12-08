@@ -150,7 +150,9 @@ namespace Neuralife.VirtualHand
         public Quaternion WristRotationXyzw { get; }
 
         internal AuthorizedHandInputLaneSnapshot(
-            AuthorizedHandInputSource source, string sourceId, int authority,
+            AuthorizedHandInputSource source, string sourceId,
+            string producerSourceId, string producerCategory, string producerVersion,
+            int authority,
             float sharedControlAuthority, bool active, long epoch, long revision,
             long routedEpoch, long routedRevision, double timestampS,
             long acceptedFrames, long rejectedFrames, float[] controls20,
@@ -159,6 +161,9 @@ namespace Neuralife.VirtualHand
         {
             Source = source;
             SourceId = sourceId ?? string.Empty;
+            ProducerSourceId = producerSourceId ?? string.Empty;
+            ProducerCategory = producerCategory ?? string.Empty;
+            ProducerVersion = producerVersion ?? string.Empty;
             Authority = authority;
             SharedControlAuthority = sharedControlAuthority;
             Active = active;
@@ -182,6 +187,9 @@ namespace Neuralife.VirtualHand
         public bool Active { get; }
         public AuthorizedHandInputSource Source { get; }
         public string SourceId { get; }
+        public string ProducerSourceId { get; }
+        public string ProducerCategory { get; }
+        public string ProducerVersion { get; }
         public long Epoch { get; }
         public long Revision { get; }
         public long RoutedEpoch { get; }
@@ -200,6 +208,7 @@ namespace Neuralife.VirtualHand
 
         internal AuthorizedHandInputSnapshot(
             bool active, AuthorizedHandInputSource source, string sourceId,
+            string producerSourceId, string producerCategory, string producerVersion,
             long epoch, long revision,
             long routedEpoch, long routedRevision, double timestampS,
             long productionWrites,
@@ -211,6 +220,9 @@ namespace Neuralife.VirtualHand
             Active = active;
             Source = source;
             SourceId = sourceId ?? string.Empty;
+            ProducerSourceId = producerSourceId ?? string.Empty;
+            ProducerCategory = producerCategory ?? string.Empty;
+            ProducerVersion = producerVersion ?? string.Empty;
             Epoch = epoch;
             Revision = revision;
             RoutedEpoch = routedEpoch;
@@ -244,7 +256,7 @@ namespace Neuralife.VirtualHand
         [Tooltip("Additional providers in increasing priority order; untracked inputs have no contact authority.")]
         public IHandPoseProvider[] providers;
 
-        internal HandSynergyInputProvider IntentSource { get; set; }
+        internal IHandIntentInputProvider IntentSource { get; set; }
 
         const int DeviceLayerAuthority = 1000;
         const int ManualLayerAuthority = 800;
@@ -298,6 +310,9 @@ namespace Neuralife.VirtualHand
             public readonly AuthorizedHandInputSource Source;
             public AuthorizedHandInputGrant Grant;
             public string SourceId;
+            public string ProducerSourceId;
+            public string ProducerCategory;
+            public string ProducerVersion;
             public float SharedControlAuthority;
             public bool Active;
             public long Epoch;
@@ -323,6 +338,8 @@ namespace Neuralife.VirtualHand
             public readonly JointCommandComposer Composer;
             public readonly AuthorizedIngressProvider Provider;
             public readonly LaneState[] Lanes = new LaneState[7];
+            public readonly List<JointCommandLayer> ControlLayers =
+                new List<JointCommandLayer>(3);
 
             public float[] IntentFinalControls;
             public AuthorizedHandInputSource OutputSource;
@@ -506,6 +523,9 @@ namespace Neuralife.VirtualHand
             lane.Active = true;
             lane.Grant = grant;
             lane.SourceId = frame.SourceId;
+            lane.ProducerSourceId = frame.SourceId;
+            lane.ProducerCategory = SourceCategoryOf(frame.Source);
+            lane.ProducerVersion = string.Empty;
             lane.Epoch = frame.Epoch;
             lane.Revision = frame.Revision;
             lane.RoutedEpoch = lane.RoutedRevision = 0;
@@ -577,6 +597,8 @@ namespace Neuralife.VirtualHand
             snapshot = new AuthorizedHandInputSnapshot(
                 final.Active || primary != null,
                 primary?.Source ?? default, primary?.SourceId,
+                primary?.ProducerSourceId, primary?.ProducerCategory,
+                primary?.ProducerVersion,
                 primary?.Epoch ?? 0, primary?.Revision ?? 0,
                 final.Active ? primary?.RoutedEpoch ?? 0 : 0,
                 final.Active ? primary?.RoutedRevision ?? 0 : 0,
@@ -909,7 +931,7 @@ namespace Neuralife.VirtualHand
 
             if (IntentSource != null && (!controllerPair || controllerPair.CanRouteIntent(side)))
             {
-                var intent = IntentSource.GetPose(side);
+                var intent = GetIntentPose(side);
                 if (intent != null)
                 {
                     bool intentWritten = !SameControls(intent, driver.LastControls) &&
@@ -963,6 +985,13 @@ namespace Neuralife.VirtualHand
             }
         }
 
+        float[] GetIntentPose(SeatedHandSide side)
+        {
+            if (IntentSource is IHandIntentInputProvider)
+                return GetSide(side)?.Ingress.IntentFinalControls;
+            return IntentSource?.GetPose(side);
+        }
+
         bool ApplyAuthorized(Side route, float dt, long updateTick)
         {
             IngressState state = route.Ingress;
@@ -978,7 +1007,8 @@ namespace Neuralife.VirtualHand
                 return true;
             }
 
-            var layers = new List<JointCommandLayer>();
+            List<JointCommandLayer> layers = state.ControlLayers;
+            layers.Clear();
             AddDrivableLane(state.Lane(AuthorizedHandInputSource.Manual),
                             layers);
             AddDrivableLane(state.Lane(AuthorizedHandInputSource.Replay),
@@ -1069,6 +1099,9 @@ namespace Neuralife.VirtualHand
             lane.Active = false;
             lane.Grant = null;
             lane.Controls = null;
+            lane.ProducerSourceId = null;
+            lane.ProducerCategory = null;
+            lane.ProducerVersion = null;
             lane.RoutedEpoch = lane.RoutedRevision = 0;
             lane.HasWrist = false;
             lane.WristPositionM = default;
@@ -1118,19 +1151,26 @@ namespace Neuralife.VirtualHand
 
         static LaneState SelectHighestControlLane(IngressState state)
         {
+            // A wrist-only MANUAL grant keeps the hand's wrist lane authorized,
+            // but it cannot claim provenance for the 20 finger controls.
             LaneState manual = state.Lane(AuthorizedHandInputSource.Manual);
-            if (manual.Active && manual.Grant != null)
+            if (manual.Active && manual.Grant != null &&
+                HandRigDriver.IsValidControlArray(manual.Controls))
                 return manual;
             LaneState replay = state.Lane(AuthorizedHandInputSource.Replay);
-            if (replay.Active && replay.Grant != null)
+            if (replay.Active && replay.Grant != null &&
+                HandRigDriver.IsValidControlArray(replay.Controls))
                 return replay;
             LaneState assistance = state.Lane(AuthorizedHandInputSource.Assistance);
-            if (assistance.Active && assistance.SharedControlAuthority > 0f)
+            // Assistance controls can be signed; only the validated final pose is drivable.
+            if (assistance.Active && assistance.SharedControlAuthority > 0f &&
+                IsValidIntentControls(state.IntentFinalControls))
                 return assistance;
             LaneState inference = state.Lane(AuthorizedHandInputSource.Inference);
-            return inference.Active ? inference : null;
+            return inference.Active && IsValidIntentControls(inference.Controls) &&
+                   IsValidIntentControls(state.IntentFinalControls)
+                ? inference : null;
         }
-
         static LaneState SelectHighestWristLane(IngressState state)
         {
             LaneState manual = state.Lane(AuthorizedHandInputSource.Manual);
@@ -1170,6 +1210,9 @@ namespace Neuralife.VirtualHand
             LaneState final = state.Lane(AuthorizedHandInputSource.FinalOutput);
             final.Active = true;
             final.SourceId = "hand-input-router";
+            final.ProducerSourceId = controlsSource.ProducerSourceId;
+            final.ProducerCategory = controlsSource.ProducerCategory;
+            final.ProducerVersion = controlsSource.ProducerVersion;
             final.SharedControlAuthority = 0f;
             final.Epoch = _grantGeneration;
             final.Revision++;
@@ -1201,6 +1244,9 @@ namespace Neuralife.VirtualHand
             LaneState final = state.Lane(AuthorizedHandInputSource.FinalOutput);
             final.Active = false;
             final.Controls = null;
+            final.ProducerSourceId = null;
+            final.ProducerCategory = null;
+            final.ProducerVersion = null;
             final.HasWrist = false;
             final.WristPositionM = default;
             final.WristRotation = Quaternion.identity;
@@ -1215,10 +1261,8 @@ namespace Neuralife.VirtualHand
             LaneState inference = state.Lane(AuthorizedHandInputSource.Inference);
             LaneState assistance = state.Lane(AuthorizedHandInputSource.Assistance);
             if (IntentSource == null ||
-                !IntentSource.TryGetSeparatedLanes(side, out long epoch,
-                    out long revision, out double timestampS,
-                    out float[] inferenceControls, out float[] assistanceCommand,
-                    out float[] finalControls, out float sharedAuthority))
+                !IntentSource.TryGetSeparatedLanes(side, out var observation) ||
+                observation == null)
             {
                 bool invalidates = state.OutputSource ==
                     AuthorizedHandInputSource.Inference || state.OutputSource ==
@@ -1231,42 +1275,146 @@ namespace Neuralife.VirtualHand
                 return;
             }
 
-            bool changed = !inference.Active || inference.Epoch != epoch ||
-                           inference.Revision != revision;
+            if (string.IsNullOrWhiteSpace(observation.InferenceSourceId) ||
+                string.IsNullOrWhiteSpace(observation.AssistanceSourceId) ||
+                string.IsNullOrWhiteSpace(observation.ProducerSourceId) ||
+                string.IsNullOrWhiteSpace(observation.ProducerCategory) ||
+                string.IsNullOrWhiteSpace(observation.ProducerVersion))
+            {
+                bool invalidates = state.OutputSource ==
+                    AuthorizedHandInputSource.Inference || state.OutputSource ==
+                    AuthorizedHandInputSource.Assistance;
+                ClearObservedLane(inference);
+                ClearObservedLane(assistance);
+                state.IntentFinalControls = null;
+                if (invalidates && !state.HasAuthorizedSoftware)
+                    InvalidateFinal(route);
+                return;
+            }
+
+            bool hasAssistance = observation.HasAssistance;
+            bool changed = !inference.Active || inference.Epoch != observation.Epoch ||
+                inference.Revision != observation.Revision ||
+                !string.Equals(inference.SourceId, observation.InferenceSourceId,
+                    StringComparison.Ordinal) ||
+                !string.Equals(inference.ProducerSourceId, observation.ProducerSourceId,
+                    StringComparison.Ordinal) ||
+                !string.Equals(inference.ProducerCategory, observation.ProducerCategory,
+                    StringComparison.Ordinal) ||
+                !string.Equals(inference.ProducerVersion, observation.ProducerVersion,
+                    StringComparison.Ordinal) ||
+                assistance.Active != hasAssistance ||
+                (hasAssistance &&
+                 (assistance.Epoch != observation.Epoch ||
+                  assistance.Revision != observation.Revision ||
+                  !string.Equals(assistance.SourceId,
+                      observation.AssistanceSourceId, StringComparison.Ordinal) ||
+                  !string.Equals(assistance.ProducerSourceId,
+                      observation.ProducerSourceId, StringComparison.Ordinal) ||
+                  !string.Equals(assistance.ProducerCategory,
+                      observation.ProducerCategory, StringComparison.Ordinal) ||
+                  !string.Equals(assistance.ProducerVersion,
+                      observation.ProducerVersion, StringComparison.Ordinal)));
             if (!changed)
                 return;
 
-            SetObservedIntentLane(inference, "hand-synergy:inference", epoch,
-                revision, timestampS, inferenceControls, sharedAuthority);
-            SetObservedIntentLane(assistance, "hand-synergy:assistance", epoch,
-                revision, timestampS, assistanceCommand, sharedAuthority);
-            state.IntentFinalControls = finalControls == null
-                ? null : (float[])finalControls.Clone();
+            float[] inferenceControls = observation.InferenceControlsView;
+            float[] assistanceControls = observation.AssistanceControlsView;
+            float[] finalControls = observation.FinalControlsView;
+            if (inferenceControls == null || finalControls == null ||
+                !IsValidIntentControls(inferenceControls) ||
+                !IsValidIntentControls(finalControls) ||
+                (assistanceControls != null && !IsFiniteIntentVector(assistanceControls)))
+            {
+                bool invalidates = state.OutputSource ==
+                    AuthorizedHandInputSource.Inference || state.OutputSource ==
+                    AuthorizedHandInputSource.Assistance;
+                ClearObservedLane(inference);
+                ClearObservedLane(assistance);
+                state.IntentFinalControls = null;
+                if (invalidates && !state.HasAuthorizedSoftware)
+                    InvalidateFinal(route);
+                return;
+            }
+
+            SetObservedIntentLane(inference, observation.InferenceSourceId,
+                observation.ProducerSourceId, observation.ProducerCategory,
+                observation.ProducerVersion, observation.Epoch,
+                observation.Revision, observation.TimestampS, inferenceControls,
+                observation.Authority);
+            if (assistanceControls != null)
+                SetObservedIntentLane(assistance, observation.AssistanceSourceId,
+                    observation.ProducerSourceId, observation.ProducerCategory,
+                    observation.ProducerVersion, observation.Epoch,
+                    observation.Revision, observation.TimestampS,
+                    assistanceControls, observation.Authority);
+            else
+                ClearObservedLane(assistance);
+            state.IntentFinalControls = CopyControlsToReusable(
+                state.IntentFinalControls, finalControls);
             if (!state.HasAuthorizedSoftware &&
                 (state.OutputSource == AuthorizedHandInputSource.Inference ||
                  state.OutputSource == AuthorizedHandInputSource.Assistance))
                 InvalidateFinal(route);
         }
 
+        static bool IsFiniteIntentVector(float[] values)
+        {
+            if (values == null || values.Length != HandSynergyBasis.ControlCount)
+                return false;
+            for (int i = 0; i < values.Length; i++)
+                if (!float.IsFinite(values[i]))
+                    return false;
+            return true;
+        }
+
+        static bool IsValidIntentControls(float[] controls)
+        {
+            if (!IsFiniteIntentVector(controls))
+                return false;
+            for (int i = 0; i < controls.Length; i++)
+                if (controls[i] < 0f || controls[i] > 1f)
+                    return false;
+            return true;
+        }
+
         static void SetObservedIntentLane(
-            LaneState lane, string sourceId, long epoch, long revision,
-            double timestampS, float[] controls, float sharedAuthority)
+            LaneState lane, string sourceId, string producerSourceId,
+            string producerCategory, string producerVersion,
+            long epoch, long revision, double timestampS, float[] controls,
+            float sharedAuthority)
         {
             lane.Active = true;
             lane.SourceId = sourceId;
+            lane.ProducerSourceId = producerSourceId;
+            lane.ProducerCategory = producerCategory;
+            lane.ProducerVersion = producerVersion;
             lane.Epoch = epoch;
             lane.Revision = revision;
             lane.RoutedEpoch = lane.RoutedRevision = 0;
             lane.TimestampS = timestampS;
-            lane.Controls = controls == null ? null : (float[])controls.Clone();
+            lane.Controls = CopyControlsToReusable(lane.Controls, controls);
             lane.SharedControlAuthority = sharedAuthority;
             lane.AcceptedFrames++;
+        }
+
+        static float[] CopyControlsToReusable(float[] destination, float[] source)
+        {
+            if (source == null)
+                return null;
+            if (destination == null || destination.Length != source.Length)
+                destination = new float[source.Length];
+            Array.Copy(source, destination, source.Length);
+            return destination;
         }
 
         static void ClearObservedLane(LaneState lane)
         {
             lane.Active = false;
             lane.Controls = null;
+            lane.ProducerSourceId = null;
+            lane.ProducerCategory = null;
+            lane.ProducerVersion = null;
             lane.RoutedEpoch = lane.RoutedRevision = 0;
             lane.SharedControlAuthority = 0f;
             lane.HasWrist = false;
@@ -1309,6 +1457,9 @@ namespace Neuralife.VirtualHand
             lane.Grant = null;
             lane.SourceId = string.IsNullOrWhiteSpace(frame.trackingOriginId)
                 ? "tracked-source" : frame.trackingOriginId;
+            lane.ProducerSourceId = lane.SourceId;
+            lane.ProducerCategory = SourceCategoryOf(source);
+            lane.ProducerVersion = string.Empty;
             lane.Epoch = epoch;
             lane.Revision = revision;
             lane.RoutedEpoch = epoch;
@@ -1347,7 +1498,9 @@ namespace Neuralife.VirtualHand
             {
                 LaneState lane = state.Lanes[i];
                 snapshots[i - 1] = new AuthorizedHandInputLaneSnapshot(
-                    lane.Source, lane.SourceId, LayerAuthorityOf(lane.Source),
+                    lane.Source, lane.SourceId, lane.ProducerSourceId,
+                    lane.ProducerCategory, lane.ProducerVersion,
+                    LayerAuthorityOf(lane.Source),
                     lane.SharedControlAuthority, lane.Active, lane.Epoch,
                     lane.Revision, lane.RoutedEpoch, lane.RoutedRevision,
                     lane.TimestampS,

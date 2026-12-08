@@ -1,0 +1,847 @@
+{
+  "schema": "neuralife.virtual-hand.control-capability-map/v1",
+  "generatedDate": "2026-12-09",
+  "evidenceLevel": "STATIC_ASSET_AND_SOURCE_AUDIT_ONLY",
+  "candidate": {
+    "worktreeHead": "b454bd60ea0d13323f372c9654fc060ba555802b",
+    "worktreeDirty": true,
+    "productionRemoteHead": "a0fb6473cadd44de2255b7c502783893540dea2",
+    "acceptedH06Base": "b454bd60ea0d13323f372c9654fc060ba555802b",
+    "safeStop": true
+  },
+  "sourceHashesSha256": {
+    "Assets/VirtualHand/Resources/Rig/hand_rig_profile.json": "fb2470c58a6336d671715774b734a0c5a05ecae125cd8ab9c670480d07ae9ed5",
+    "Assets/VirtualHand/Resources/Rig/ElenaFF/ElenaNativeRig_R.asset": "b4613801530dffa5517289bd058e979f6b8ef5109b26bda4bb15ff3af9606ef9",
+    "Assets/VirtualHand/Exports/ElenaSkeleton/Elena_Rig_Mapping.csv": "c10d21ed42710d5a0d6e53264aa7ac034a26b82dbbc606bce6165dbffca4cbd5",
+    "Assets/VirtualHand/Exports/ElenaSkeleton/Elena_Left_Skeleton.json": "389b3ab44648d5131cd6f8834992a308d8775127ce5ec8a056f2e81ccff48e07",
+    "Assets/VirtualHand/Exports/ElenaSkeleton/Elena_Right_Skeleton.json": "e890efa3d6c0b9ed3ba7b3784fe5c07e9ade2fc3499164f9ae07dc7016c523e9",
+    "Assets/VirtualHand/Experiments/PhysicalGrasp/NeuralifeDemoController.cs": "163b8a0591175ce4d365305c288e350442ef4f023eb31803956882dea5092fea",
+    "Assets/VirtualHand/Scripts/Runtime/Control/Synergy/HandSynergyInputProvider.cs": "bc23a342f5c3596f47369497d4d8d6f8e487794c9dd2f0905e2113c78be1b38e",
+    "Assets/VirtualHand/Scripts/Runtime/Input/HandInputRouter.cs": "bc4eb896a98a1480073c0577414db2fc00328c2d114466f8ac6e0841401f8838",
+    "Assets/VirtualHand/Scripts/Runtime/Integration/VirtualHandHost.cs": "612f0e7d7d7f883bf8b3c79858b96df971f6179ae5be6f210e0ef41ed1ce0908",
+    "Assets/VirtualHand/Scripts/Runtime/Retargeting/FingertipIkPoseProvider.cs": "28f7ceb6ac37b0bf443c75ea0ea0c7ef87f9ef43e488eb2a02c7d4ea188d8c3b",
+    "Assets/VirtualHand/Scripts/Runtime/Interaction/Geometry/ElenaSkinContactSampler.cs": "9ae62d4e254a8956236f10fd093e2a58f69ca00587e119d9c4296c5bf4ee3a3a",
+    "Assets/VirtualHand/Scripts/Runtime/HandRigDriver.cs": "a0669aaaaf37c4711e693f0d6ed29b07ef5556a8cead10ea80b2c0e1af2c5059"
+  },
+  "counts": {
+    "visualControlChannels": 20,
+    "nativeElenaBindingRows": 21,
+    "exportedJointLandmarksPerHand": 26,
+    "exportedRowsPerHand": 31,
+    "mappedRowsPerHand": 21,
+    "unboundLandmarksPerHand": 5,
+    "authoredTerminalEndMarkersPerHand": 5
+  },
+  "units": {
+    "projectWorldUnit": "metres, per Elena prefab-builder 0.18 m wrist-to-middle-tip dimension",
+    "rightPrefabRootScale": [
+      0.104390092,
+      0.104390092,
+      0.104390092
+    ],
+    "leftPrefabRootScale": [
+      -0.104390092,
+      0.104390092,
+      0.104390092
+    ],
+    "exportedRightWristToMiddleDistalWorldDistanceM": 0.1791610729868017,
+    "equivalentRightRigRootLocalDistanceUnits": 1.71626511246682,
+    "solverSourceFrame": "Accepted H05 provider freezes only the physical _01.._03 joint origins in resolved rig-root local Unity units; it does not model *_end markers.",
+    "adapterChange": "H02 converts metric driver-root targets through world space into the accepted provider frame, applies a bind-relative fixed end-marker offset correction using H05 flex proposals, then reports predicted and actual Elena *_03.R_end positions in driver-root local metres.",
+    "scalePolicy": "IK initialization/readback requires a finite, orthogonal, uniform rig-root metric scale and rejects a scale change after the solver geometry is frozen.",
+    "endpointMarkerOffsetDefinition": "Right exported LocalPosition magnitude scaled by the serialized uniform Elena prefab root scale 0.104390092; static asset geometry, not runtime measurement.",
+    "endpointMarkerOffsetRightM": {
+      "thumb": 0.021294,
+      "index": 0.019515,
+      "middle": 0.025777,
+      "ring": 0.021981,
+      "pinky": 0.014591
+    }
+  },
+  "handSideMappings": {
+    "Left": {
+      "exportedLandmarkCount": 26,
+      "uniqueJointIds": [
+        "1:Wrist",
+        "2:Palm",
+        "3:ThumbMetacarpal",
+        "4:ThumbProximal",
+        "5:ThumbDistal",
+        "6:ThumbTip",
+        "7:IndexMetacarpal",
+        "8:IndexProximal",
+        "9:IndexIntermediate",
+        "10:IndexDistal",
+        "11:IndexTip",
+        "12:MiddleMetacarpal",
+        "13:MiddleProximal",
+        "14:MiddleIntermediate",
+        "15:MiddleDistal",
+        "16:MiddleTip",
+        "17:RingMetacarpal",
+        "18:RingProximal",
+        "19:RingIntermediate",
+        "20:RingDistal",
+        "21:RingTip",
+        "22:LittleMetacarpal",
+        "23:LittleProximal",
+        "24:LittleIntermediate",
+        "25:LittleDistal",
+        "26:LittleTip"
+      ],
+      "totalMappingRows": 31,
+      "controlBindingRows": 21,
+      "noControlBindingJointIds": [
+        "1:Wrist",
+        "2:Palm",
+        "7:IndexMetacarpal",
+        "11:IndexTip",
+        "12:MiddleMetacarpal",
+        "16:MiddleTip",
+        "17:RingMetacarpal",
+        "21:RingTip",
+        "22:LittleMetacarpal",
+        "26:LittleTip"
+      ],
+      "note": "Skeleton export mapping only; does not prove an optical-tracking input frame was delivered through the runtime."
+    },
+    "Right": {
+      "exportedLandmarkCount": 26,
+      "uniqueJointIds": [
+        "1:Wrist",
+        "2:Palm",
+        "3:ThumbMetacarpal",
+        "4:ThumbProximal",
+        "5:ThumbDistal",
+        "6:ThumbTip",
+        "7:IndexMetacarpal",
+        "8:IndexProximal",
+        "9:IndexIntermediate",
+        "10:IndexDistal",
+        "11:IndexTip",
+        "12:MiddleMetacarpal",
+        "13:MiddleProximal",
+        "14:MiddleIntermediate",
+        "15:MiddleDistal",
+        "16:MiddleTip",
+        "17:RingMetacarpal",
+        "18:RingProximal",
+        "19:RingIntermediate",
+        "20:RingDistal",
+        "21:RingTip",
+        "22:LittleMetacarpal",
+        "23:LittleProximal",
+        "24:LittleIntermediate",
+        "25:LittleDistal",
+        "26:LittleTip"
+      ],
+      "totalMappingRows": 31,
+      "controlBindingRows": 21,
+      "noControlBindingJointIds": [
+        "1:Wrist",
+        "2:Palm",
+        "7:IndexMetacarpal",
+        "11:IndexTip",
+        "12:MiddleMetacarpal",
+        "16:MiddleTip",
+        "17:RingMetacarpal",
+        "21:RingTip",
+        "22:LittleMetacarpal",
+        "26:LittleTip"
+      ],
+      "note": "Skeleton export mapping only; does not prove an optical-tracking input frame was delivered through the runtime."
+    }
+  },
+  "channels": [
+    {
+      "index": 0,
+      "semanticRole": "thumb CMC flex",
+      "legacyProfileBone": "Thumb1",
+      "legacyProfileAxis": "X",
+      "legacyProfileScaleDegrees": 90.0,
+      "legacyProfileSign": 1,
+      "legacyProfileRest": 0.0,
+      "nativeElenaBindings": [
+        {
+          "bonePath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/thumb_base.R_03",
+          "centered": false,
+          "influence": 1.0
+        }
+      ],
+      "exportedJointRowsByHand": {
+        "Left": [
+          {
+            "jointId": "3:ThumbMetacarpal",
+            "bonePath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/thumb_base.R_03",
+            "status": "VERIFIED_EXPLICIT_JOINT_TABLE;PROFILE_CONTROL_BINDING"
+          }
+        ],
+        "Right": [
+          {
+            "jointId": "3:ThumbMetacarpal",
+            "bonePath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/thumb_base.R_03",
+            "status": "VERIFIED_EXPLICIT_JOINT_TABLE;PROFILE_CONTROL_BINDING"
+          }
+        ]
+      },
+      "runtimeMovementVerified": false
+    },
+    {
+      "index": 1,
+      "semanticRole": "thumb MCP flex",
+      "legacyProfileBone": "Thumb2",
+      "legacyProfileAxis": "X",
+      "legacyProfileScaleDegrees": 90.0,
+      "legacyProfileSign": 1,
+      "legacyProfileRest": 0.0,
+      "nativeElenaBindings": [
+        {
+          "bonePath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/thumb_base.R_03/thumb_01.R_08",
+          "centered": false,
+          "influence": 1.0
+        },
+        {
+          "bonePath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/thumb_base.R_03/thumb_01.R_08/thumb_02.R_09",
+          "centered": false,
+          "influence": 1.0
+        }
+      ],
+      "exportedJointRowsByHand": {
+        "Left": [
+          {
+            "jointId": "4:ThumbProximal",
+            "bonePath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/thumb_base.R_03/thumb_01.R_08",
+            "status": "VERIFIED_EXPLICIT_JOINT_TABLE;PROFILE_CONTROL_BINDING"
+          },
+          {
+            "jointId": "5:ThumbDistal",
+            "bonePath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/thumb_base.R_03/thumb_01.R_08/thumb_02.R_09",
+            "status": "VERIFIED_EXPLICIT_JOINT_TABLE;PROFILE_CONTROL_BINDING"
+          }
+        ],
+        "Right": [
+          {
+            "jointId": "4:ThumbProximal",
+            "bonePath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/thumb_base.R_03/thumb_01.R_08",
+            "status": "VERIFIED_EXPLICIT_JOINT_TABLE;PROFILE_CONTROL_BINDING"
+          },
+          {
+            "jointId": "5:ThumbDistal",
+            "bonePath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/thumb_base.R_03/thumb_01.R_08/thumb_02.R_09",
+            "status": "VERIFIED_EXPLICIT_JOINT_TABLE;PROFILE_CONTROL_BINDING"
+          }
+        ]
+      },
+      "runtimeMovementVerified": false
+    },
+    {
+      "index": 2,
+      "semanticRole": "thumb IP flex",
+      "legacyProfileBone": "Thumb3",
+      "legacyProfileAxis": "X",
+      "legacyProfileScaleDegrees": 114.0,
+      "legacyProfileSign": 1,
+      "legacyProfileRest": 0.0,
+      "nativeElenaBindings": [
+        {
+          "bonePath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/thumb_base.R_03/thumb_01.R_08/thumb_02.R_09/thumb_03.R_010",
+          "centered": false,
+          "influence": 1.0
+        }
+      ],
+      "exportedJointRowsByHand": {
+        "Left": [
+          {
+            "jointId": "6:ThumbTip",
+            "bonePath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/thumb_base.R_03/thumb_01.R_08/thumb_02.R_09/thumb_03.R_010",
+            "status": "VERIFIED_EXPLICIT_JOINT_TABLE;PROFILE_CONTROL_BINDING"
+          }
+        ],
+        "Right": [
+          {
+            "jointId": "6:ThumbTip",
+            "bonePath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/thumb_base.R_03/thumb_01.R_08/thumb_02.R_09/thumb_03.R_010",
+            "status": "VERIFIED_EXPLICIT_JOINT_TABLE;PROFILE_CONTROL_BINDING"
+          }
+        ]
+      },
+      "runtimeMovementVerified": false
+    },
+    {
+      "index": 3,
+      "semanticRole": "thumb opposition twist about bone-long axis (0.5=center)",
+      "legacyProfileBone": "Thumb1",
+      "legacyProfileAxis": "Y",
+      "legacyProfileScaleDegrees": 160.0,
+      "legacyProfileSign": 1,
+      "legacyProfileRest": 0.5,
+      "nativeElenaBindings": [
+        {
+          "bonePath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/thumb_base.R_03",
+          "centered": true,
+          "influence": 0.5
+        }
+      ],
+      "exportedJointRowsByHand": {
+        "Left": [
+          {
+            "jointId": "3:ThumbMetacarpal",
+            "bonePath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/thumb_base.R_03",
+            "status": "VERIFIED_EXPLICIT_JOINT_TABLE;PROFILE_CONTROL_BINDING"
+          }
+        ],
+        "Right": [
+          {
+            "jointId": "3:ThumbMetacarpal",
+            "bonePath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/thumb_base.R_03",
+            "status": "VERIFIED_EXPLICIT_JOINT_TABLE;PROFILE_CONTROL_BINDING"
+          }
+        ]
+      },
+      "runtimeMovementVerified": false
+    },
+    {
+      "index": 4,
+      "semanticRole": "MCP flex",
+      "legacyProfileBone": "Index1",
+      "legacyProfileAxis": "X",
+      "legacyProfileScaleDegrees": 75.0,
+      "legacyProfileSign": 1,
+      "legacyProfileRest": 0.0,
+      "nativeElenaBindings": [
+        {
+          "bonePath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/index_base.R_012/index_01.R_017",
+          "centered": false,
+          "influence": 1.0
+        }
+      ],
+      "exportedJointRowsByHand": {
+        "Left": [
+          {
+            "jointId": "8:IndexProximal",
+            "bonePath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/index_base.R_012/index_01.R_017",
+            "status": "VERIFIED_EXPLICIT_JOINT_TABLE;PROFILE_CONTROL_BINDING"
+          }
+        ],
+        "Right": [
+          {
+            "jointId": "8:IndexProximal",
+            "bonePath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/index_base.R_012/index_01.R_017",
+            "status": "VERIFIED_EXPLICIT_JOINT_TABLE;PROFILE_CONTROL_BINDING"
+          }
+        ]
+      },
+      "runtimeMovementVerified": false
+    },
+    {
+      "index": 5,
+      "semanticRole": "PIP flex",
+      "legacyProfileBone": "Index2",
+      "legacyProfileAxis": "X",
+      "legacyProfileScaleDegrees": 85.0,
+      "legacyProfileSign": 1,
+      "legacyProfileRest": 0.0,
+      "nativeElenaBindings": [
+        {
+          "bonePath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/index_base.R_012/index_01.R_017/index_02.R_018",
+          "centered": false,
+          "influence": 1.0
+        }
+      ],
+      "exportedJointRowsByHand": {
+        "Left": [
+          {
+            "jointId": "9:IndexIntermediate",
+            "bonePath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/index_base.R_012/index_01.R_017/index_02.R_018",
+            "status": "VERIFIED_EXPLICIT_JOINT_TABLE;PROFILE_CONTROL_BINDING"
+          }
+        ],
+        "Right": [
+          {
+            "jointId": "9:IndexIntermediate",
+            "bonePath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/index_base.R_012/index_01.R_017/index_02.R_018",
+            "status": "VERIFIED_EXPLICIT_JOINT_TABLE;PROFILE_CONTROL_BINDING"
+          }
+        ]
+      },
+      "runtimeMovementVerified": false
+    },
+    {
+      "index": 6,
+      "semanticRole": "DIP flex",
+      "legacyProfileBone": "Index3",
+      "legacyProfileAxis": "X",
+      "legacyProfileScaleDegrees": 109.0,
+      "legacyProfileSign": 1,
+      "legacyProfileRest": 0.0,
+      "nativeElenaBindings": [
+        {
+          "bonePath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/index_base.R_012/index_01.R_017/index_02.R_018/index_03.R_019",
+          "centered": false,
+          "influence": 1.0
+        }
+      ],
+      "exportedJointRowsByHand": {
+        "Left": [
+          {
+            "jointId": "10:IndexDistal",
+            "bonePath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/index_base.R_012/index_01.R_017/index_02.R_018/index_03.R_019",
+            "status": "VERIFIED_EXPLICIT_JOINT_TABLE;PROFILE_CONTROL_BINDING"
+          }
+        ],
+        "Right": [
+          {
+            "jointId": "10:IndexDistal",
+            "bonePath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/index_base.R_012/index_01.R_017/index_02.R_018/index_03.R_019",
+            "status": "VERIFIED_EXPLICIT_JOINT_TABLE;PROFILE_CONTROL_BINDING"
+          }
+        ]
+      },
+      "runtimeMovementVerified": false
+    },
+    {
+      "index": 7,
+      "semanticRole": "spread",
+      "legacyProfileBone": "Index2",
+      "legacyProfileAxis": "Z",
+      "legacyProfileScaleDegrees": 80.0,
+      "legacyProfileSign": 1,
+      "legacyProfileRest": 0.5,
+      "nativeElenaBindings": [
+        {
+          "bonePath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/index_base.R_012/index_01.R_017",
+          "centered": true,
+          "influence": 1.0
+        }
+      ],
+      "exportedJointRowsByHand": {
+        "Left": [
+          {
+            "jointId": "8:IndexProximal",
+            "bonePath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/index_base.R_012/index_01.R_017",
+            "status": "VERIFIED_EXPLICIT_JOINT_TABLE;PROFILE_CONTROL_BINDING"
+          }
+        ],
+        "Right": [
+          {
+            "jointId": "8:IndexProximal",
+            "bonePath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/index_base.R_012/index_01.R_017",
+            "status": "VERIFIED_EXPLICIT_JOINT_TABLE;PROFILE_CONTROL_BINDING"
+          }
+        ]
+      },
+      "runtimeMovementVerified": false
+    },
+    {
+      "index": 8,
+      "semanticRole": "MCP flex",
+      "legacyProfileBone": "Middle1",
+      "legacyProfileAxis": "X",
+      "legacyProfileScaleDegrees": 75.0,
+      "legacyProfileSign": 1,
+      "legacyProfileRest": 0.0,
+      "nativeElenaBindings": [
+        {
+          "bonePath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/middle_base.R_020/middle_01.R_025",
+          "centered": false,
+          "influence": 1.0
+        }
+      ],
+      "exportedJointRowsByHand": {
+        "Left": [
+          {
+            "jointId": "13:MiddleProximal",
+            "bonePath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/middle_base.R_020/middle_01.R_025",
+            "status": "VERIFIED_EXPLICIT_JOINT_TABLE;PROFILE_CONTROL_BINDING"
+          }
+        ],
+        "Right": [
+          {
+            "jointId": "13:MiddleProximal",
+            "bonePath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/middle_base.R_020/middle_01.R_025",
+            "status": "VERIFIED_EXPLICIT_JOINT_TABLE;PROFILE_CONTROL_BINDING"
+          }
+        ]
+      },
+      "runtimeMovementVerified": false
+    },
+    {
+      "index": 9,
+      "semanticRole": "PIP flex",
+      "legacyProfileBone": "Middle2",
+      "legacyProfileAxis": "X",
+      "legacyProfileScaleDegrees": 88.0,
+      "legacyProfileSign": 1,
+      "legacyProfileRest": 0.0,
+      "nativeElenaBindings": [
+        {
+          "bonePath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/middle_base.R_020/middle_01.R_025/middle_02.R_026",
+          "centered": false,
+          "influence": 1.0
+        }
+      ],
+      "exportedJointRowsByHand": {
+        "Left": [
+          {
+            "jointId": "14:MiddleIntermediate",
+            "bonePath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/middle_base.R_020/middle_01.R_025/middle_02.R_026",
+            "status": "VERIFIED_EXPLICIT_JOINT_TABLE;PROFILE_CONTROL_BINDING"
+          }
+        ],
+        "Right": [
+          {
+            "jointId": "14:MiddleIntermediate",
+            "bonePath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/middle_base.R_020/middle_01.R_025/middle_02.R_026",
+            "status": "VERIFIED_EXPLICIT_JOINT_TABLE;PROFILE_CONTROL_BINDING"
+          }
+        ]
+      },
+      "runtimeMovementVerified": false
+    },
+    {
+      "index": 10,
+      "semanticRole": "DIP flex",
+      "legacyProfileBone": "Middle3",
+      "legacyProfileAxis": "X",
+      "legacyProfileScaleDegrees": 90.0,
+      "legacyProfileSign": 1,
+      "legacyProfileRest": 0.0,
+      "nativeElenaBindings": [
+        {
+          "bonePath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/middle_base.R_020/middle_01.R_025/middle_02.R_026/middle_03.R_027",
+          "centered": false,
+          "influence": 1.0
+        }
+      ],
+      "exportedJointRowsByHand": {
+        "Left": [
+          {
+            "jointId": "15:MiddleDistal",
+            "bonePath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/middle_base.R_020/middle_01.R_025/middle_02.R_026/middle_03.R_027",
+            "status": "VERIFIED_EXPLICIT_JOINT_TABLE;PROFILE_CONTROL_BINDING"
+          }
+        ],
+        "Right": [
+          {
+            "jointId": "15:MiddleDistal",
+            "bonePath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/middle_base.R_020/middle_01.R_025/middle_02.R_026/middle_03.R_027",
+            "status": "VERIFIED_EXPLICIT_JOINT_TABLE;PROFILE_CONTROL_BINDING"
+          }
+        ]
+      },
+      "runtimeMovementVerified": false
+    },
+    {
+      "index": 11,
+      "semanticRole": "spread",
+      "legacyProfileBone": "Middle2",
+      "legacyProfileAxis": "Z",
+      "legacyProfileScaleDegrees": 80.0,
+      "legacyProfileSign": 1,
+      "legacyProfileRest": 0.5,
+      "nativeElenaBindings": [
+        {
+          "bonePath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/middle_base.R_020/middle_01.R_025",
+          "centered": true,
+          "influence": 1.0
+        }
+      ],
+      "exportedJointRowsByHand": {
+        "Left": [
+          {
+            "jointId": "13:MiddleProximal",
+            "bonePath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/middle_base.R_020/middle_01.R_025",
+            "status": "VERIFIED_EXPLICIT_JOINT_TABLE;PROFILE_CONTROL_BINDING"
+          }
+        ],
+        "Right": [
+          {
+            "jointId": "13:MiddleProximal",
+            "bonePath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/middle_base.R_020/middle_01.R_025",
+            "status": "VERIFIED_EXPLICIT_JOINT_TABLE;PROFILE_CONTROL_BINDING"
+          }
+        ]
+      },
+      "runtimeMovementVerified": false
+    },
+    {
+      "index": 12,
+      "semanticRole": "MCP flex",
+      "legacyProfileBone": "Ring1",
+      "legacyProfileAxis": "X",
+      "legacyProfileScaleDegrees": 75.0,
+      "legacyProfileSign": 1,
+      "legacyProfileRest": 0.0,
+      "nativeElenaBindings": [
+        {
+          "bonePath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/ring_base.R_028/ring_01.R_033",
+          "centered": false,
+          "influence": 1.0
+        }
+      ],
+      "exportedJointRowsByHand": {
+        "Left": [
+          {
+            "jointId": "18:RingProximal",
+            "bonePath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/ring_base.R_028/ring_01.R_033",
+            "status": "VERIFIED_EXPLICIT_JOINT_TABLE;PROFILE_CONTROL_BINDING"
+          }
+        ],
+        "Right": [
+          {
+            "jointId": "18:RingProximal",
+            "bonePath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/ring_base.R_028/ring_01.R_033",
+            "status": "VERIFIED_EXPLICIT_JOINT_TABLE;PROFILE_CONTROL_BINDING"
+          }
+        ]
+      },
+      "runtimeMovementVerified": false
+    },
+    {
+      "index": 13,
+      "semanticRole": "PIP flex",
+      "legacyProfileBone": "Ring2",
+      "legacyProfileAxis": "X",
+      "legacyProfileScaleDegrees": 85.0,
+      "legacyProfileSign": 1,
+      "legacyProfileRest": 0.0,
+      "nativeElenaBindings": [
+        {
+          "bonePath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/ring_base.R_028/ring_01.R_033/ring_02.R_034",
+          "centered": false,
+          "influence": 1.0
+        }
+      ],
+      "exportedJointRowsByHand": {
+        "Left": [
+          {
+            "jointId": "19:RingIntermediate",
+            "bonePath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/ring_base.R_028/ring_01.R_033/ring_02.R_034",
+            "status": "VERIFIED_EXPLICIT_JOINT_TABLE;PROFILE_CONTROL_BINDING"
+          }
+        ],
+        "Right": [
+          {
+            "jointId": "19:RingIntermediate",
+            "bonePath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/ring_base.R_028/ring_01.R_033/ring_02.R_034",
+            "status": "VERIFIED_EXPLICIT_JOINT_TABLE;PROFILE_CONTROL_BINDING"
+          }
+        ]
+      },
+      "runtimeMovementVerified": false
+    },
+    {
+      "index": 14,
+      "semanticRole": "DIP flex",
+      "legacyProfileBone": "Ring3",
+      "legacyProfileAxis": "X",
+      "legacyProfileScaleDegrees": 87.0,
+      "legacyProfileSign": 1,
+      "legacyProfileRest": 0.0,
+      "nativeElenaBindings": [
+        {
+          "bonePath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/ring_base.R_028/ring_01.R_033/ring_02.R_034/ring_03.R_035",
+          "centered": false,
+          "influence": 1.0
+        }
+      ],
+      "exportedJointRowsByHand": {
+        "Left": [
+          {
+            "jointId": "20:RingDistal",
+            "bonePath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/ring_base.R_028/ring_01.R_033/ring_02.R_034/ring_03.R_035",
+            "status": "VERIFIED_EXPLICIT_JOINT_TABLE;PROFILE_CONTROL_BINDING"
+          }
+        ],
+        "Right": [
+          {
+            "jointId": "20:RingDistal",
+            "bonePath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/ring_base.R_028/ring_01.R_033/ring_02.R_034/ring_03.R_035",
+            "status": "VERIFIED_EXPLICIT_JOINT_TABLE;PROFILE_CONTROL_BINDING"
+          }
+        ]
+      },
+      "runtimeMovementVerified": false
+    },
+    {
+      "index": 15,
+      "semanticRole": "spread",
+      "legacyProfileBone": "Ring2",
+      "legacyProfileAxis": "Z",
+      "legacyProfileScaleDegrees": 80.0,
+      "legacyProfileSign": 1,
+      "legacyProfileRest": 0.5,
+      "nativeElenaBindings": [
+        {
+          "bonePath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/ring_base.R_028/ring_01.R_033",
+          "centered": true,
+          "influence": 1.0
+        }
+      ],
+      "exportedJointRowsByHand": {
+        "Left": [
+          {
+            "jointId": "18:RingProximal",
+            "bonePath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/ring_base.R_028/ring_01.R_033",
+            "status": "VERIFIED_EXPLICIT_JOINT_TABLE;PROFILE_CONTROL_BINDING"
+          }
+        ],
+        "Right": [
+          {
+            "jointId": "18:RingProximal",
+            "bonePath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/ring_base.R_028/ring_01.R_033",
+            "status": "VERIFIED_EXPLICIT_JOINT_TABLE;PROFILE_CONTROL_BINDING"
+          }
+        ]
+      },
+      "runtimeMovementVerified": false
+    },
+    {
+      "index": 16,
+      "semanticRole": "MCP flex",
+      "legacyProfileBone": "Little1",
+      "legacyProfileAxis": "X",
+      "legacyProfileScaleDegrees": 110.0,
+      "legacyProfileSign": 1,
+      "legacyProfileRest": 0.0,
+      "nativeElenaBindings": [
+        {
+          "bonePath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/pinky_base.R_036/pinky_01.R_041",
+          "centered": false,
+          "influence": 1.0
+        }
+      ],
+      "exportedJointRowsByHand": {
+        "Left": [
+          {
+            "jointId": "23:LittleProximal",
+            "bonePath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/pinky_base.R_036/pinky_01.R_041",
+            "status": "VERIFIED_EXPLICIT_JOINT_TABLE;PROFILE_CONTROL_BINDING"
+          }
+        ],
+        "Right": [
+          {
+            "jointId": "23:LittleProximal",
+            "bonePath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/pinky_base.R_036/pinky_01.R_041",
+            "status": "VERIFIED_EXPLICIT_JOINT_TABLE;PROFILE_CONTROL_BINDING"
+          }
+        ]
+      },
+      "runtimeMovementVerified": false
+    },
+    {
+      "index": 17,
+      "semanticRole": "PIP flex",
+      "legacyProfileBone": "Little2",
+      "legacyProfileAxis": "X",
+      "legacyProfileScaleDegrees": 117.0,
+      "legacyProfileSign": 1,
+      "legacyProfileRest": 0.0,
+      "nativeElenaBindings": [
+        {
+          "bonePath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/pinky_base.R_036/pinky_01.R_041/pinky_02.R_042",
+          "centered": false,
+          "influence": 1.0
+        }
+      ],
+      "exportedJointRowsByHand": {
+        "Left": [
+          {
+            "jointId": "24:LittleIntermediate",
+            "bonePath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/pinky_base.R_036/pinky_01.R_041/pinky_02.R_042",
+            "status": "VERIFIED_EXPLICIT_JOINT_TABLE;PROFILE_CONTROL_BINDING"
+          }
+        ],
+        "Right": [
+          {
+            "jointId": "24:LittleIntermediate",
+            "bonePath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/pinky_base.R_036/pinky_01.R_041/pinky_02.R_042",
+            "status": "VERIFIED_EXPLICIT_JOINT_TABLE;PROFILE_CONTROL_BINDING"
+          }
+        ]
+      },
+      "runtimeMovementVerified": false
+    },
+    {
+      "index": 18,
+      "semanticRole": "DIP flex",
+      "legacyProfileBone": "Little3",
+      "legacyProfileAxis": "X",
+      "legacyProfileScaleDegrees": 119.0,
+      "legacyProfileSign": 1,
+      "legacyProfileRest": 0.0,
+      "nativeElenaBindings": [
+        {
+          "bonePath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/pinky_base.R_036/pinky_01.R_041/pinky_02.R_042/pinky_03.R_043",
+          "centered": false,
+          "influence": 1.0
+        }
+      ],
+      "exportedJointRowsByHand": {
+        "Left": [
+          {
+            "jointId": "25:LittleDistal",
+            "bonePath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/pinky_base.R_036/pinky_01.R_041/pinky_02.R_042/pinky_03.R_043",
+            "status": "VERIFIED_EXPLICIT_JOINT_TABLE;PROFILE_CONTROL_BINDING"
+          }
+        ],
+        "Right": [
+          {
+            "jointId": "25:LittleDistal",
+            "bonePath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/pinky_base.R_036/pinky_01.R_041/pinky_02.R_042/pinky_03.R_043",
+            "status": "VERIFIED_EXPLICIT_JOINT_TABLE;PROFILE_CONTROL_BINDING"
+          }
+        ]
+      },
+      "runtimeMovementVerified": false
+    },
+    {
+      "index": 19,
+      "semanticRole": "spread",
+      "legacyProfileBone": "Little2",
+      "legacyProfileAxis": "Z",
+      "legacyProfileScaleDegrees": 128.0,
+      "legacyProfileSign": 1,
+      "legacyProfileRest": 0.5,
+      "nativeElenaBindings": [
+        {
+          "bonePath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/pinky_base.R_036/pinky_01.R_041",
+          "centered": true,
+          "influence": 1.0
+        }
+      ],
+      "exportedJointRowsByHand": {
+        "Left": [
+          {
+            "jointId": "23:LittleProximal",
+            "bonePath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/pinky_base.R_036/pinky_01.R_041",
+            "status": "VERIFIED_EXPLICIT_JOINT_TABLE;PROFILE_CONTROL_BINDING"
+          }
+        ],
+        "Right": [
+          {
+            "jointId": "23:LittleProximal",
+            "bonePath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/pinky_base.R_036/pinky_01.R_041",
+            "status": "VERIFIED_EXPLICIT_JOINT_TABLE;PROFILE_CONTROL_BINDING"
+          }
+        ]
+      },
+      "runtimeMovementVerified": false
+    }
+  ],
+  "capabilities": {
+    "flexion": "Configured visual mappings for 15 finger flexion channels; actual independent bone response is not runtime verified.",
+    "spread": "Four centered MCP-axis controls are configured in HandRigDriver; independent anatomical abduction/adduction remains unverified.",
+    "thumbOpposition": "Control 3 is bound to thumb_base and HandRigDriver contains endpoint-alignment opposition logic; actual independent motion remains unverified.",
+    "palmArch": "UNSUPPORTED: no palm-arch control binding exists in the serialized 20-channel profile.",
+    "wrist": "Separate bilateral MANUAL wrist lane, outside the 20 finger controls; actual scene readback not verified in this static review.",
+    "ik": "Exact accepted H05 DLS provider, unchanged: solves the first two flex DOFs per targeted digit and preserves other channels. H02 adapts distal joint-origin FK to the authored Elena *_03.R_end marker with a bind-relative fixed-offset correction. No DIP, spread/abduction, thumb opposition, or palm-arch DOF. Actual bone motion is not runtime verified.",
+    "opticalTracking": "26 exported skeleton landmarks per side are present; runtime optical frame ingress/route is not proven by this mapping artifact.",
+    "actualBoneMotion": "Not runtime verified. Controller uses the existing ElenaSkinContactSampler end-marker Transforms for readback only after matching Router source, epoch, sequence/revision, and driver controls. SAFE_STOP prevented exercise."
+  },
+  "appearanceConstraint": {
+    "requested": "Bare wrists and forearms; no sleeves.",
+    "assetChangesInThisH02Scope": false,
+    "separateBareForearmRemoteHead": "ba3050fafebb60078404dfa8c39bc5d650a2b4ed"
+  }
+}

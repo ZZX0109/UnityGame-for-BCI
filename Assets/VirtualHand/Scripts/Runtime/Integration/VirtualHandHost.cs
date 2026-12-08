@@ -13,7 +13,7 @@ namespace Neuralife.VirtualHand
     /// Virtual Hand System.  It owns the FirstPersonHands prefab instance,
     /// routes input, manages appearance, and multiplexes gesture events to
     /// the game's <see cref="IGameHandActionAdapter"/>.
-    /// 
+    ///
     /// Usage from a host:
     ///   1. Instantiate FirstPersonHands.prefab under the tracking origin.
     ///   2. Use the host and input router already on the prefab root.
@@ -34,6 +34,13 @@ namespace Neuralife.VirtualHand
         [Tooltip("Independent setting for the teaching hand overlay. Controls the guidance " +
                  "hand only — never the player's own hands.")]
         public bool guidanceOverlayEnabled = true;
+
+        // Per-producer providers retain accepted epoch/sequence watermarks
+        // while the active Router slot is cleared during a mode switch.
+        readonly Dictionary<string, HandSynergyInputProvider> _synergyIntentProviders =
+            new Dictionary<string, HandSynergyInputProvider>(StringComparer.Ordinal);
+        readonly Dictionary<string, HandDirectIntentInputProvider> _directIntentProviders =
+            new Dictionary<string, HandDirectIntentInputProvider>(StringComparer.Ordinal);
 
         [Tooltip("Optional guidance hand shown by GuidanceStart / hidden by GuidanceEnd.")]
         public GuidanceHandController guidance;
@@ -137,24 +144,136 @@ namespace Neuralife.VirtualHand
 
         void LateUpdate() => FlushGraspFrame();
 
-        /// <summary>Install an explicit, versioned basis before submitting model predictions. Null disables the input.</summary>
-        public void ConfigureIntent(TextAsset frozenBasis)
+        /// <summary>
+        /// Install an unbound provider for legacy latent submissions. Typed
+        /// model frames require the overload that binds expectedSourceId.
+        /// Null disables the input.
+        /// </summary>
+        public void ConfigureIntent(TextAsset frozenBasis) =>
+            ConfigureIntent(frozenBasis, null);
+
+        /// <summary>
+        /// Install the existing Synergy provider. Bind an identity before
+        /// submitting versioned model frames; the unbound overload is retained
+        /// for legacy latent callers only.
+        /// </summary>
+        public void ConfigureIntent(TextAsset frozenBasis, string expectedSourceId)
         {
             if (!inputRouter)
                 throw new InvalidOperationException("The host has no hand input router.");
+            if (frozenBasis == null)
+            {
+                ClearIntent();
+                inputRouter.IntentSource = null;
+                return;
+            }
+
+            // Build and validate the replacement completely before clearing
+            // the active provider. A malformed basis must not destroy the
+            // last accepted model stream or its sequence watermarks.
+            var basis = HandSynergyBasis.Load(frozenBasis);
+            string identity = string.IsNullOrWhiteSpace(expectedSourceId)
+                ? "hand-synergy" : expectedSourceId.Trim();
+            string identityKind = string.IsNullOrWhiteSpace(expectedSourceId) ? "unbound" : "bound";
+            string key = identityKind + ":" + identity.Length.ToString(System.Globalization.CultureInfo.InvariantCulture) + ":" +
+                identity + HandSynergyInputProvider.BasisFingerprint(basis);
+            bool isNewProvider = !_synergyIntentProviders.TryGetValue(key,
+                out var provider);
+            if (isNewProvider)
+            {
+                provider = new HandSynergyInputProvider(basis,
+                    string.IsNullOrWhiteSpace(expectedSourceId) ? null : identity);
+            }
+
             ClearIntent();
-            inputRouter.IntentSource = frozenBasis == null ? null :
-                new HandSynergyInputProvider(HandSynergyBasis.Load(frozenBasis));
+            inputRouter.IntentSource = null;
+            if (isNewProvider)
+                _synergyIntentProviders.Add(key, provider);
+            provider.Clear(SeatedHandSide.Left);
+            provider.Clear(SeatedHandSide.Right);
+            inputRouter.IntentSource = provider;
         }
 
-        /// <summary>Submit on Unity's main thread. Sequence numbers must increase per side for the configured source.</summary>
+        /// <summary>
+        /// Select the single existing Router intent slot for bounded H05
+        /// software-solver proposals. This installs a provider; it creates no
+        /// additional Host, Router or rig writer.
+        /// </summary>
+        public void ConfigureDirectControlIntent(string sourceId, string producerVersion)
+        {
+            if (!inputRouter)
+                throw new InvalidOperationException("The host has no hand input router.");
+            if (string.IsNullOrWhiteSpace(sourceId) ||
+                string.IsNullOrWhiteSpace(producerVersion))
+                throw new ArgumentException("Solver identity and version are required.");
+            ClearIntent();
+            inputRouter.IntentSource = null;
+            string normalizedSourceId = sourceId.Trim();
+            string normalizedVersion = producerVersion.Trim();
+            string key = normalizedSourceId.Length.ToString(System.Globalization.CultureInfo.InvariantCulture) + ":" +
+                normalizedSourceId + ":" +
+                normalizedVersion.Length.ToString(System.Globalization.CultureInfo.InvariantCulture) + ":" +
+                normalizedVersion;
+            if (!_directIntentProviders.TryGetValue(key, out var provider))
+            {
+                provider = new HandDirectIntentInputProvider(sourceId, producerVersion);
+                _directIntentProviders.Add(key, provider);
+            }
+            provider.Clear(SeatedHandSide.Left);
+            provider.Clear(SeatedHandSide.Right);
+            inputRouter.IntentSource = provider;
+        }
+
+        /// <summary>Legacy latent submission retained for existing integrations.</summary>
         public bool TrySubmitIntent(SeatedHandSide side, long sequence, float[] user, float[] assistance,
                                     float authority, out HandSynergyDecodeResult result)
         {
             result = null;
+            var provider = inputRouter != null
+                ? inputRouter.IntentSource as HandSynergyInputProvider : null;
             return _enabled && isActiveAndEnabled && inputRouter && inputRouter.isActiveAndEnabled &&
-                inputRouter.IntentSource != null &&
-                inputRouter.IntentSource.TrySubmit(side, sequence, user, assistance, authority, out result);
+                provider != null &&
+                provider.TrySubmit(side, sequence, user, assistance, authority, out result);
+        }
+
+        /// <summary>Submit an H15 versioned frame through the installed Synergy provider.</summary>
+        public bool TrySubmitModelIntent(LowDimensionalIntentFrame frame,
+            out HandSynergyDecodeResult result, out IntentFrameRefusal refusal)
+        {
+            result = null;
+            if (frame == null)
+            {
+                refusal = IntentFrameRefusal.NullFrame;
+                return false;
+            }
+            refusal = IntentFrameRefusal.ProviderUnavailable;
+            if (!_enabled || !isActiveAndEnabled || !inputRouter ||
+                !inputRouter.isActiveAndEnabled)
+                return false;
+            var provider = inputRouter.IntentSource as HandSynergyInputProvider;
+            if (provider == null)
+                return false;
+            if (!provider.HasExpectedSourceIdentity)
+            {
+                refusal = IntentFrameRefusal.SourceIdentityNotBound;
+                return false;
+            }
+            return provider.TrySubmitModelFrame(frame, out result, out refusal);
+        }
+
+        /// <summary>Submit an H05 bounded solver result through the installed direct provider.</summary>
+        public bool TrySubmitControlProposal(DirectControlProposalFrame frame,
+            out DirectControlProposalRefusal refusal)
+        {
+            refusal = frame == null ? DirectControlProposalRefusal.NullFrame :
+                DirectControlProposalRefusal.ProviderUnavailable;
+            if (!_enabled || !isActiveAndEnabled || !inputRouter ||
+                !inputRouter.isActiveAndEnabled)
+                return false;
+            var provider = inputRouter.IntentSource as HandDirectIntentInputProvider;
+            if (provider == null)
+                return false;
+            return provider.TrySubmit(frame, out refusal);
         }
 
         public void ClearIntent(SeatedHandSide side)
