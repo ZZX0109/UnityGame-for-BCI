@@ -1,0 +1,22 @@
+{
+ "task": "GLM-H17-143",
+ "round": "r1",
+ "runs": [
+  {
+   "platform": "PlayMode",
+   "file": "results-r1.xml",
+   "total": 2,
+   "passed": 2,
+   "failed": 0,
+   "skipped": 0
+  }
+ ],
+ "artifacts": [
+  "Assets/VirtualHand/Scenes/Diagnostics/GoNoGoFingerLab.unity"
+ ],
+ "notes": "r1 delivers the Go/No-Go finger cueing lab on the accepted causal chain. (1) SPEC FUNCTIONS: ConfigureCueSequence (operator-armed typed cue list per side; typed refusals for invalid side/empty/illegal finger/illegal window/unbound lab), PresentCue (monotonic cue timestamp, cursor advance, per-cue hysteresis bootstrap), ObserveActualFingerOnsets (the gated observation: active MANUAL routed-onto-rig snapshot or typed refusal; the actual MCP bone flexion of all five digits drives rise/fall hysteresis with per-digit refractory), EvaluateTrial (read-only scored results), Reset. (2) SCORING: Go hits record the source-labelled software response latency (actual-bone-onset + MANUAL routed + monotonic cue time) from the cue timestamp to the first qualifying onset of the cued digit; a non-cued onset scores WrongDigit with the moving digit; a window closing without a cued onset scores Omission. No-Go: ANY qualifying onset in the window is Commission; the window closing with no onset is Withheld. (3) RUNTIME SCORING LOOP: the lab's own Update observes at the documented 0.05 s cadence while a cue is live (the r12 accepted pattern) \u2014 the PlayMode test only presses the response keys and polls the read-only results. (4) OPERATOR RESPONSE PATH: digits 1..5 (Alpha1..Alpha5) flex the matching RIGHT-hand finger MCP+PIP+DIP through the authorized MANUAL lane (bounded steps); the first response enables the shipped-disabled router (the accepted bind-before-claim pattern). (5) PRESENT-TIME HYSTERESIS BOOTSTRAP: a digit still above the fall threshold from the PREVIOUS cue's release starts risen, so the release motion cannot be scored as the next cue's response; the operator's held flexion also resets to open at each present. (6) SAVED SCENE: both Elena hands, the accepted HandJointLab bind, the serialized ControllerHandPair wiring, framing camera and provenance label; the saved scene builds in batchmode. Suite 2/2 PlayMode green (Unity 2022.3.62f3c1 batchmode EXIT=0); XML/log sanitized parse-verified; single commit; software simulation only, no patient measurement.",
+ "provenance": {
+  "softwareOutput": "virtual-hand simulation",
+  "patientMeasurement": "none"
+ }
+}
