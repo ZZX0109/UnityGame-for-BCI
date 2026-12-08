@@ -1,0 +1,56 @@
+{
+ "task": "GLM-H17-137",
+ "round": "r1",
+ "suite": "Neuralife.VirtualHand.Tests.BimanualSpatialReachLabTests",
+ "platform": "PlayMode",
+ "unity": "2022.3.62f3c1 batchmode -runTests",
+ "summary": {
+  "total": "5",
+  "passed": "5",
+  "failed": "0"
+ },
+ "cases": [
+  {
+   "name": "AlternatingReach_EitherOrder_LagReported",
+   "result": "Passed"
+  },
+  {
+   "name": "CommandOnly_Change_CannotScore",
+   "result": "Passed"
+  },
+  {
+   "name": "OneFrozenSide_CannotScore",
+   "result": "Passed"
+  },
+  {
+   "name": "SavedScene_Status_Trace_Screenshot",
+   "result": "Passed"
+  },
+  {
+   "name": "SynchronousReach_BothSides_Scores",
+   "result": "Passed"
+  }
+ ],
+ "receipts": {
+  "codeSha": "329109ccf3652d059cf9a40a5ea92cde52fb2d76",
+  "codeShaNote": "the r1 code+evidence commit, measured from a clean tree BEFORE this receipts file exists",
+  "evidenceHeadSha": "final-HEAD-after-receipts-commit (documented in the receipt commit message; a file cannot contain its own committing SHA)",
+  "unityExitCode": "0",
+  "exitCodeSource": "measured by the runner, not hardcoded",
+  "capture": "r1-scene.png (bilateral: left hand touching the orange left target, right index on the blue right target; board shows arrived=YES both sides, path=0.071 m, arrivalLag=2.451 s, scored=YES)",
+  "sceneBuildLog": "r1-buildscene.log"
+ },
+ "design_notes": {
+  "tipResolution": "the shared ElenaSkinContactSampler hardcodes the .R endpoint chain, so its left-side tips mirror the right hand; the task-owned BimanualSpatialReachLab resolves each side's ACTUAL index_03.R_end tip within ITS OWN driver subtree (both Elena hands use .R bone names; the sides are separated by the driver subtree, not a suffix) - no shared-file edits",
+  "movementEvidence": "each side must travel >= 1 mm from its Configure-time tip position or the verdict refuses with a typed frozen/swapped reason; a command echo with the markers far away never scores",
+  "modes": "Synchronous requires both tips inside their radii in the same dwell window; Alternating accepts either arrival order and reports arrivalLagS"
+ },
+ "spec_metrics_covered": [
+  "per-side path length (leftPathM/rightPathM)",
+  "endpoint error (leftEndpointErrM/rightEndpointErrM)",
+  "onset/arrival lag (arrivalLagS)",
+  "completion or refusal (scored/refusal)",
+  "wrong-side observation via TrySwapHands + crossing identity"
+ ],
+ "result": "PASS"
+}
