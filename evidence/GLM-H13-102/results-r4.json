@@ -1,0 +1,75 @@
+{
+ "task": "GLM-H13-102",
+ "round": "r4",
+ "suite": "Neuralife.VirtualHand.Tests.HoverPressFrameGateTests",
+ "platform": "PlayMode",
+ "unity": "2022.3.62f3c1 batchmode -runTests",
+ "summary": {
+  "total": "10",
+  "passed": "10",
+  "failed": "0"
+ },
+ "cases": [
+  {
+   "name": "BilateralLiveFeed_CommitsAndShowsOutcome",
+   "result": "Passed"
+  },
+  {
+   "name": "CalibrationChange_CancelsLiveHold",
+   "result": "Passed"
+  },
+  {
+   "name": "FirstBelow_Teleport_Lateral_NeverPress",
+   "result": "Passed"
+  },
+  {
+   "name": "NullArrays_RefusedTyped_NeverDereferenced",
+   "result": "Passed"
+  },
+  {
+   "name": "SavedScene_CapturePng",
+   "result": "Passed"
+  },
+  {
+   "name": "SourceSwitch_ResetsTrajectory_ForwardsOnce",
+   "result": "Passed"
+  },
+  {
+   "name": "StaleReplay_NeverPresses",
+   "result": "Passed"
+  },
+  {
+   "name": "ThreeUnseenCases_CommitThroughBridge",
+   "result": "Passed"
+  },
+  {
+   "name": "TiltedAndScaledBoards_CommitExactlyOnce",
+   "result": "Passed"
+  },
+  {
+   "name": "UnseenApproach_CommitsExactlyOneKey",
+   "result": "Passed"
+  }
+ ],
+ "receipts": {
+  "codeSha": "2870f3c444a9e94a3974251e0b5a74178d9e64c8",
+  "codeShaNote": "the r4 code+evidence commit, measured from a clean tree BEFORE this receipts file exists",
+  "evidenceHeadSha": "final-HEAD-after-receipts-commit (documented in the receipt commit message; a file cannot contain its own committing SHA)",
+  "unityExitCode": "0",
+  "exitCodeSource": "measured by the runner, not hardcoded",
+  "capture": "r4-scene.png - the operator-facing saved lab: bilateral five-sphere probes above the calibrated board slab + three colored keys + both live screens (probe depth/direction/source/text and gate counters) rendered by the scene capture camera"
+ },
+ "review_responses": {
+  "review_v12_scene_not_operator_usable": "the saved scene now wires the ACCEPTED H13-101 SpatialKeyboardCalibrationLab as the board pose/personal scale owner plus a task-owned HoverPressRuntimeFeed that queues bilateral ten-tip MANUAL frames through QueueRuntimeFrame every Update and forwards every lab Profile.Revision change to NotifyCalibrationChanged - the production callers the review demanded; the operator drives Tab (hand), arrows (board-plane move), PgUp/PgDn (height), Space (dive)",
+  "review_v12_no_hands_or_live_frame_source": "BilateralLiveFeed_CommitsAndShowsOutcome drives the real feed: the right probe's INDEX tip dives through the canonical Q centre and the accepted bridge commits 'q' through the gate path alone; both probes render as five visible spheres each (left blue, right orange)",
+  "review_v12_no_depth_direction_source_text_ui": "the ProbeStatusScreen shows live active hand, board-local signed depth, direction (diving/rising/hovering), source=MANUAL, calibration revision, committed text and the typed suppression counters + the software-output banner; screens face the operator camera (r4-scene.png)",
+  "review_v12_cases_vary_only_column": "TiltedAndScaledBoards_CommitExactlyOnce adds the APPROACH / TILT / SCALE variance through the lab's own calibration events: variant A tilt 15 deg about X, variant B y/z tilt (12/8 deg), variant C personal scale 1.5 with a LEFT-hand commit - each asserts the exact cumulative H12-022 text (q, qp, qpw) exactly once",
+  "debugging_notes": "two real bugs found by bisection: (1) the anchor must be placed at the key centre MINUS the feed's per-tip spread/lift or the index lands 12 mm off-board (u=-2.5 mm, seam refuses); (2) the dive must run at unit scale or the scaled board divides the world step (9 mm world = 7.5 mm canonical never crosses 4 mm after the 1.2 scale)"
+ },
+ "boundaries": {
+  "sharedFilesEdited": "HoverKeyboard.asmdef refs only (additive: +DexterousInputLab, +SpatialKeyboardCalibration assemblies)",
+  "ingressClassifierTextConsumer": "UNTOUCHED (H12-106 / H12-151 / H12-022 / H13-101 all read-only; the lab is wired, not modified)",
+  "logs": "r4-playmode.log + r4-playmode.xml + r4-scenebuild.log sanitized (bracket-free user token)"
+ },
+ "result": "PASS"
+}
