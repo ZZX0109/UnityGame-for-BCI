@@ -3,11 +3,12 @@
   "generatedDate": "2026-12-09",
   "evidenceLevel": "STATIC_ASSET_AND_SOURCE_AUDIT_ONLY",
   "candidate": {
-    "worktreeHead": "b454bd60ea0d13323f372c9654fc060ba555802b",
+    "worktreeHead": "09f4a3f2c90ebafb2fb8d3b0fd81885f80ac2189",
     "worktreeDirty": true,
     "productionRemoteHead": "a0fb6473cadd44de2255b7c502783893540dea2",
     "acceptedH06Base": "b454bd60ea0d13323f372c9654fc060ba555802b",
-    "safeStop": true
+    "safeStop": true,
+    "candidateCommit": "09f4a3f2c90ebafb2fb8d3b0fd81885f80ac2189"
   },
   "sourceHashesSha256": {
     "Assets/VirtualHand/Resources/Rig/hand_rig_profile.json": "fb2470c58a6336d671715774b734a0c5a05ecae125cd8ab9c670480d07ae9ed5",

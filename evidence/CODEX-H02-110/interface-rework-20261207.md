@@ -34,4 +34,4 @@ Use bare wrists and forearms with no sleeves. This H02 file scope makes no appea
 
 ## Verification state
 
-Static evidence only: H05 provider blob `65f3f0715a94aaf47d06a363617949378834829d` matches the accepted source object from `38bc5f3`. The capability map and results record are maintained as static assets/source audits. SAFE_STOP remains active: no Unity run, build, PlayMode tests, XML, or runtime motion sample was produced.
+Static evidence only: H05 provider blob `65f3f0715a94aaf47d06a363617949378834829d` matches the accepted source object from `38bc5f3`. Code commit `09f4a3f2c90ebafb2fb8d3b0fd81885f80ac2189` is pushed to feature branch `codex/h02-110-control-modes-20261207`; no production merge was made. SAFE_STOP remains active: no Unity run, build, PlayMode tests, XML, or runtime motion sample was produced.

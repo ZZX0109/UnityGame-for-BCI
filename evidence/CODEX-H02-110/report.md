@@ -21,6 +21,8 @@
 - The right native asset binds all 20 channel indices using 21 binding rows: thumb channel 1 covers two phalanges. The existing driver maps four centered spread channels onto MCP axes and thumb control 3 onto the existing thumb-opposition logic. These are configured software paths, not evidence of independent anatomical performance.
 - No Unity, EditMode, PlayMode, build, scene, runtime, allocation-profiler, or hardware verification was run. No XML or actual motion sample is claimed. The new actual readback implementation remains unexercised until SAFE_STOP is lifted.
 - The exact accepted H05 provider blob is `65f3f0715a94aaf47d06a363617949378834829d`, matching the source object from `38bc5f3`. Endpoint handling is confined to the H02 controller adapter. Unity verification remains prohibited while SAFE_STOP is active.
+- H02 code was committed as `09f4a3f2c90ebafb2fb8d3b0fd81885f80ac2189` and pushed to `codex/h02-110-control-modes-20261207` at the user's request. It is a feature branch only; no production merge was made.
+- The worktree still contains separate, uncommitted wrist-anatomy lab files and a static-review note outside H02 v4's allowlist. They were not included in the pushed branch.
 - Appearance constraint retained: use bare wrists and forearms, without sleeves. Remote bare-forearm candidate remains `ba3050fafebb60078404dfa8c39bc5d650a2b4ed`, separate from production.
 
 ## Remote heads refreshed for this round
@@ -32,7 +34,7 @@
 - Bare forearm: `ba3050fafebb60078404dfa8c39bc5d650a2b4ed`
 - Game03 reference: `50a69610f9e31c1f588e11db49360a1c883a38ef`
 
-The bare-forearm asset branch remains separate from this H02 control-mode branch. No sleeves or appearance assets are introduced by this H02 candidate.
+The bare-forearm asset branch remains separate from this H02 control-mode branch. No sleeves or appearance assets are introduced by this H02 candidate; the appearance branch is `codex/neuralife-bare-forearm-20261208` at `ba3050fafebb60078404dfa8c39bc5d650a2b4ed`.
 ## Verification notes
 
 - Static verification: git diff --check passed, the capability map and results record parse as JSON, and the H05 base blob was verified before the candidate endpoint geometry extension; the current candidate SHA is recorded in results.json.

@@ -5,9 +5,9 @@
   "status": "NOT_RUN_SAFE_STOP",
   "candidate": {
     "branch": "codex/h02-110-control-modes-20261207",
-    "worktreeHead": "b454bd60ea0d13323f372c9654fc060ba555802b",
+    "worktreeHead": "09f4a3f2c90ebafb2fb8d3b0fd81885f80ac2189",
     "worktreeDirty": true,
-    "candidateCommit": null,
+    "candidateCommit": "09f4a3f2c90ebafb2fb8d3b0fd81885f80ac2189",
     "productionRemoteHead": "a0fb6473cadd44de2255b7c502783893540dea2"
   },
   "implementedButUnexercised": [
@@ -61,8 +61,11 @@
     "separateBareForearmRemoteHead": "ba3050fafebb60078404dfa8c39bc5d650a2b4ed"
   },
   "github": {
-    "push": "NOT_PERFORMED",
-    "reason": "The active H02-110 v4 SAFE_STOP/task guard forbids publishing this candidate."
+    "push": "PUSHED_FEATURE_BRANCH",
+    "remoteRef": "refs/heads/codex/h02-110-control-modes-20261207",
+    "pushedCommit": "09f4a3f2c90ebafb2fb8d3b0fd81885f80ac2189",
+    "merge": "NOT_MERGED",
+    "reason": "The user requested a GitHub update. Only the H02 feature branch was published; the production branch was not changed. SAFE_STOP still prevented Unity verification."
   },
   "sourceHashesSha256": {
     "Assets/VirtualHand/Experiments/PhysicalGrasp/NeuralifeDemoController.cs": "163b8a0591175ce4d365305c288e350442ef4f023eb31803956882dea5092fea",
