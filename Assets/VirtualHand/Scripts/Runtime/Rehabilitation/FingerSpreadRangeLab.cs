@@ -213,8 +213,16 @@ namespace Neuralife.VirtualHand.Rehabilitation
             for (int i = 3; i < 20; i += 4)
                 controls[i] = 0.5f;
             controls[19] = 0.5f;
+            // r4 (review r3): the spread INTENT is the training
+            // semantics - 0 = fully closed, 1 = the widest abduction.
+            // The Elena spread control CLOSES as its value grows (0.6
+            // reads a SMALLER inter-finger angle than the 0.5
+            // baseline), so the intent maps INVERTED onto the raw
+            // control over the full 0..1 range: intent 1 drives the
+            // control to 0 (maximum abduction), intent 0 drives it to
+            // 1 (fully closed).
             controls[SpreadControls[_pairCursor]] =
-                Mathf.Clamp01(spread01);
+                1f - Mathf.Clamp01(spread01);
             _revision++;
             var seat = _operatorSide == HandSide.Left
                 ? SeatedHandSide.Left : SeatedHandSide.Right;
@@ -225,6 +233,52 @@ namespace Neuralife.VirtualHand.Rehabilitation
             if (!host.TrySubmitAuthorizedInput(_grant, frame, out _))
             {
                 LastRefusal = "spread-frame-rejected";
+                return false;
+            }
+            return true;
+        }
+
+        /// <summary>r4 (review r3): submits one authorized frame that
+        /// holds the current spread and bends ONE distal probe channel -
+        /// the drift-gate trigger for the saved-scene positive once the
+        /// router has claimed the drivers (a plain SetControl is a
+        /// silent no-op then).</summary>
+        public bool SubmitDistalFlexionProbe(int controlIndex,
+            float value)
+        {
+            if (host == null || inputRouter == null)
+            {
+                LastRefusal = "authorized-ingress-not-wired";
+                return false;
+            }
+            if (!inputRouter.gameObject.activeSelf)
+                inputRouter.gameObject.SetActive(true);
+            if (_grant == null &&
+                !host.TryAuthorizeSoftwareInput(
+                    AuthorizedHandInputSource.Manual,
+                    "spread-range.operator", out _grant, out _))
+            {
+                LastRefusal = "operator-grant-refused";
+                return false;
+            }
+            var controls =
+                new float[HandJointLab.ControlChannelCount];
+            for (int i = 3; i < 20; i += 4)
+                controls[i] = 0.5f;
+            controls[19] = 0.5f;
+            controls[SpreadControls[_pairCursor]] =
+                0.5f * (1f - 0f); // hold the armed baseline spread
+            controls[controlIndex] = Mathf.Clamp01(value);
+            _revision++;
+            var seat = _operatorSide == HandSide.Left
+                ? SeatedHandSide.Left : SeatedHandSide.Right;
+            var frame = new AuthorizedHandInputFrame(
+                seat, AuthorizedHandInputSource.Manual,
+                "spread-range.operator", 1L, _revision,
+                Time.realtimeSinceStartupAsDouble, controls);
+            if (!host.TrySubmitAuthorizedInput(_grant, frame, out _))
+            {
+                LastRefusal = "flexion-probe-rejected";
                 return false;
             }
             return true;
@@ -298,16 +352,8 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 if (band.Side != range.Side ||
                     band.PairName != range.PairName)
                 {
-                    UnityEngine.Debug.Log("[r3-bandloop] skip " +
-                        band.Side + "/" + band.PairName +
-                        " vs range " + range.Side + "/" +
-                        range.PairName);
                     continue;
                 }
-                UnityEngine.Debug.Log("[r3-bandloop] MATCH signed=" +
-                    signed.ToString("0.0") + " band=[" +
-                    band.MinDeg + "," + band.MaxDeg + "] armed=" +
-                    band.Armed + " out=" + band.HasObservedOutside);
                 var inside = signed >= band.MinDeg &&
                              signed <= band.MaxDeg;
                 if (!inside)

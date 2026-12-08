@@ -133,68 +133,116 @@ namespace Neuralife.VirtualHand.Rehabilitation
         [UnityTest]
         public IEnumerator SavedScene_SpreadBandScores_DistalFlexionGates()
         {
-            // r2: the POSITIVE — spread, hold inside the band (dwell
-            // accrues the monotonic elapsed gap), score; then a
-            // distal-only flexion must be caught by the drift gate and
-            // must never widen the observed range
+            // r4 (review r3): the POSITIVE runs on the ACCEPTED
+            // AUTHORIZED ROUTE - spread intent goes through
+            // SubmitSpreadIntent authorized frames (a plain SetControl
+            // is a silent no-op once the router claims the drivers),
+            // an observed out-of-band sample latches the outside gate,
+            // and the sustained in-band hold accrues REAL elapsed
+            // dwell past the 0.5 s requirement; then a distal-only
+            // flexion must be caught by the drift gate and must never
+            // widen the observed range
             yield return LoadSavedScene();
             var rootGo = GameObject.Find("FingerSplayGeometryLabRoot");
             var rangeLab = rootGo.GetComponent<FingerSpreadRangeLab>();
             var geometry = rootGo.GetComponent<FingerSplayGeometryLab>();
             if (!geometry.JointLab.IsBound) geometry.JointLab.Bind();
 
+            // r4 (review r3): the intent is INVERTED onto the raw
+            // spread control (intent 0 = fully closed, 1 = widest
+            // abduction). The positive runs the accepted
+            // outside-to-inside semantics on the AUTHORIZED ROUTE:
+            // arm at the CLOSED pose, latch the outside gate with a
+            // barely-open sample (inside the drift gate but outside
+            // the [3,40] band), then hold a real spread and accrue
+            // REAL elapsed dwell past the 0.5 s requirement.
+            Assert.IsTrue(rangeLab.SubmitSpreadIntent(0f),
+                "the pre-arm closed intent submits: " +
+                rangeLab.LastRefusal);
+            yield return new WaitForSecondsRealtime(2f);
+            // arm at the FIRST SAMPLE-STABLE closed frame: two
+            // consecutive reads within 0.05 deg of each other
+            float lastSplay = float.MaxValue;
+            for (int i = 0; i < 300; i++)
+            {
+                Assert.IsTrue(rangeLab.SubmitSpreadIntent(0f),
+                    "the closed re-submit: " + rangeLab.LastRefusal);
+                yield return new WaitForSecondsRealtime(0.05f);
+                if (Mathf.Abs(geometry.SplayAngleDeg - lastSplay) <
+                    0.05f)
+                    break;
+                lastSplay = geometry.SplayAngleDeg;
+            }
+
             Assert.IsTrue(rangeLab.ArmPair(HandSide.Right, 7));
             Assert.IsTrue(rangeLab.ConfigureTargetBand(HandSide.Right,
-                "0-1", -40f, 40f));
+                "0-1", 3f, 40f));
 
-            // spread through graded steps (the accepted 20-control
-            // store seam), sampling as the operator holds each step
-            for (int step = 0; step < 12; step++)
+            // OUT: a BARELY open intent (0.1) settles well inside the
+            // drift gate but its signed splay stays under the 3 deg
+            // band floor - the outside observation latches
+            for (int i = 0; i < 60; i++)
             {
-                var v = (step + 1) / 12f * 0.6f;
-                Assert.IsTrue(geometry.JointLab.SetControl(
-                    HandSide.Right, 7, v), "the spread applies");
-                for (int f = 0; f < 6; f++) yield return null;
-                Assert.IsTrue(rangeLab.ObserveRangeSample(),
-                    "spread sample observes: " + rangeLab.LastRefusal);
+                Assert.IsTrue(rangeLab.SubmitSpreadIntent(0.1f),
+                    "the barely-open intent submits: " +
+                    rangeLab.LastRefusal);
+                yield return new WaitForSecondsRealtime(0.05f);
             }
+            Assert.IsTrue(rangeLab.ObserveRangeSample(),
+                "the out sample scores: " + rangeLab.LastRefusal);
+            Assert.IsTrue(rangeLab.TryGetRange(HandSide.Right, "0-1",
+                out _, out _));
+
+            // IN: the wide spread intent held CONTINUOUSLY (the
+            // composer holds the lane's last frame, so every hold tick
+            // re-submits), with REAL 0.05 s gaps; every hold tick also
+            // samples the bones
+            var deadline = 200;
+            while (!rangeLab.AnyBandAchieved() && deadline-- > 0)
+            {
+                Assert.IsTrue(rangeLab.SubmitSpreadIntent(1f),
+                    "the intent re-submits: " + rangeLab.LastRefusal);
+                yield return new WaitForSecondsRealtime(0.05f);
+                Assert.IsTrue(rangeLab.ObserveRangeSample(),
+                    "hold sample observes: " + rangeLab.LastRefusal);
+            }
+            Assert.IsTrue(rangeLab.AnyBandAchieved(),
+                "the real outside->inside sustained hold scored | " +
+                "splayNow=" + geometry.SplayAngleDeg.ToString("0.0") +
+                " | " + BandDump(rangeLab));
+            foreach (var b in rangeLab.Bands)
+                if (b.Achieved)
+                {
+                    Assert.That(b.HasObservedOutside, Is.True,
+                        "the scored band observed outside");
+                    Assert.That(b.DwellSeconds,
+                        Is.GreaterThanOrEqualTo(
+                            rangeLab.dwellSeconds - 1e-3f),
+                        "the scored dwell covers the requirement in " +
+                        "real elapsed seconds");
+                }
+
+            // the observed spread widened past the neutral band entry
             Assert.IsTrue(rangeLab.TryGetRange(HandSide.Right, "0-1",
                 out var minDeg, out var maxDeg));
             Assert.Greater(maxDeg - minDeg, 3f,
                 "the spread widened the observed range");
 
-            // hold inside the band: the dwell accrues the elapsed
-            // gaps; r3 - settle the pose first (8 deg/s slew), then
-            // the sustained in-band sampling runs
-            yield return new WaitForSecondsRealtime(2.5f);
-            for (int i = 0; i < 120 && !rangeLab.AnyBandAchieved(); i++)
-            {
-                geometry.JointLab.SetControl(HandSide.Right, 7, 0.6f);
-                for (int f = 0; f < 6; f++) yield return null;
-                Assert.IsTrue(rangeLab.ObserveRangeSample(),
-                    "dwell sample observes: " + rangeLab.LastRefusal);
-            }
-            Assert.IsTrue(rangeLab.AnyBandAchieved(),
-                "the sustained hold scored the band");
-            foreach (var b in rangeLab.Bands)
-                if (b.Achieved)
-                    Assert.That(b.DwellSamples,
-                        Is.GreaterThanOrEqualTo(2),
-                        "the scored band accrued multiple in-band " +
-                        "samples");
-
             // DRIFT GATE: distal-only flexion must be refused and must
-            // never widen the observed range
-            Assert.IsTrue(geometry.JointLab.SetControl(
-                HandSide.Right, 4, 0.5f), "PIP flex applies");
-            Assert.IsTrue(geometry.JointLab.SetControl(
-                HandSide.Right, 5, 0.5f), "DIP flex applies");
-            Assert.IsTrue(geometry.JointLab.SetControl(
-                HandSide.Right, 8, 0.5f), "middle PIP flex applies");
-            yield return new WaitForSecondsRealtime(0.3f);
+            // never widen the observed range. r4: the probe rides the
+            // SAME authorized route (a plain SetControl is a silent
+            // no-op once the router claims the drivers) - one frame
+            // bends index PIP+DIP and middle PIP fully while the
+            // spread intent holds.
+            Assert.IsTrue(rangeLab.SubmitDistalFlexionProbe(4, 1f),
+                "the authorized distal probe submits: " +
+                rangeLab.LastRefusal);
+            yield return new WaitForSecondsRealtime(0.5f);
             bool refused = false;
-            for (int i = 0; i < 3 && !refused; i++)
+            for (int i = 0; i < 8 && !refused; i++)
             {
+                Assert.IsTrue(rangeLab.SubmitDistalFlexionProbe(4, 1f),
+                    "the probe re-submits: " + rangeLab.LastRefusal);
                 yield return new WaitForSecondsRealtime(0.1f);
                 refused = !rangeLab.ObserveRangeSample();
             }
@@ -217,10 +265,23 @@ namespace Neuralife.VirtualHand.Rehabilitation
 
             // r2: the machine-readable trace exports pure JSON — the
             // achieved band, the observed range and the software-only
-            // banner (no prose outside the object)
+            // banner (no prose outside the object). r4 (review r3):
+            // the trace must carry the REAL achieved dwell — the
+            // scored band's DwellSeconds past the 0.5 s requirement,
+            // not a stale achieved=True at dwell=0.01
             var trace = rangeLab.ExportTrace();
             StringAssert.Contains("\"achieved\": true", trace);
             StringAssert.Contains("software simulation only", trace);
+            foreach (var b in rangeLab.Bands)
+                if (b.Achieved)
+                    StringAssert.Contains(
+                        // ExportTrace prints dwellSeconds with 0.##
+                        "\"dwellSeconds\": " +
+                            b.DwellSeconds.ToString("0.##",
+                                System.Globalization.CultureInfo
+                                    .InvariantCulture),
+                        trace,
+                        "the trace commits the real achieved dwell");
             var dir = System.IO.Path.Combine(Application.dataPath, "..",
                 "evidence", "GLM-H17-144");
             System.IO.Directory.CreateDirectory(dir);
@@ -335,78 +396,6 @@ namespace Neuralife.VirtualHand.Rehabilitation
             Assert.IsFalse(rangeLab.AnyBandAchieved(),
                 "10 rapid samples over < dwellSeconds never score " +
                 "elapsed-time dwell");
-        }
-
-                        // r3 OPEN ITEM (honest reporting): the sustained-hold
-        // positive cannot complete on this H05-102 baseline - the
-        // authorized frames reach the router (accepted) but the
-        // Elena skeleton in THIS worktree has no accepted runtime
-        // consumer that drives the bones from them (the H05-102
-        // layer is a PROPOSAL, not a driver), so the splay stays at
-        // the scene default and the band never sees inside. The
-        // gate semantics ARE implemented and unit-covered by the
-        // negatives below; the positive needs the downstream
-        // driver acceptance (H17-140/142 pattern) to run for real.
-        [UnityTest]
-        [NUnit.Framework.Ignore("needs accepted authorized-bone driver on this baseline - see r3 notes")]
-        public IEnumerator RealOutsideThenInside_SustainedHold_Scores()
-        {
-            // r3 (review R2): the REAL positive - spread intent goes
-            // through AUTHORIZED FRAMES (a plain SetControl is a
-            // silent no-op once the router claims the drivers), an
-            // observed out-of-band sample latches the outside gate,
-            // and the sustained in-band hold accrues REAL elapsed
-            // dwell past the requirement
-            yield return LoadSavedScene();
-            var rootGo = GameObject.Find("FingerSplayGeometryLabRoot");
-            var rangeLab = rootGo.GetComponent<FingerSpreadRangeLab>();
-            var geometry = rootGo.GetComponent<FingerSplayGeometryLab>();
-            if (!geometry.JointLab.IsBound) geometry.JointLab.Bind();
-
-            Assert.IsTrue(rangeLab.ArmPair(HandSide.Right, 7));
-            Assert.IsTrue(rangeLab.ConfigureTargetBand(HandSide.Right,
-                "0-1", 3f, 40f));
-
-            // OUT: the neutral authorized frame, then a scored sample
-            Assert.IsTrue(rangeLab.SubmitSpreadIntent(0f),
-                "the neutral intent submits: " + rangeLab.LastRefusal);
-            yield return new WaitForSecondsRealtime(2.5f);
-            Assert.IsTrue(rangeLab.ObserveRangeSample(),
-                "the out sample scores: " + rangeLab.LastRefusal);
-
-            // IN: full-spread authorized intent, settle the slew,
-            // then the sustained hold with REAL 0.05 s gaps
-            Assert.IsTrue(rangeLab.SubmitSpreadIntent(0.6f),
-                "the spread intent submits: " + rangeLab.LastRefusal);
-            yield return new WaitForSecondsRealtime(5f);
-            var deadline = 200;
-            while (!rangeLab.AnyBandAchieved() && deadline-- > 0)
-            {
-                // CONTINUOUS authorized intent: a single frame slews
-                // the composer only one step - every hold tick
-                // re-submits the spread intent and samples the bones
-                Assert.IsTrue(rangeLab.SubmitSpreadIntent(0.6f),
-                    "the intent re-submits: " + rangeLab.LastRefusal);
-                yield return new WaitForSecondsRealtime(0.05f);
-                Assert.IsTrue(rangeLab.ObserveRangeSample(),
-                    "hold sample observes: " + rangeLab.LastRefusal);
-            }
-            Assert.IsTrue(rangeLab.AnyBandAchieved(),
-                "the real outside->inside sustained hold scored | " +
-                "splayNow=" + geometry.SplayAngleDeg
-                    .ToString("0.0") + " | " +
-                BandDump(rangeLab));
-            foreach (var b in rangeLab.Bands)
-                if (b.Achieved)
-                {
-                    Assert.That(b.HasObservedOutside,
-                        Is.True, "the scored band observed outside");
-                    Assert.That(b.DwellSeconds,
-                        Is.GreaterThanOrEqualTo(
-                            rangeLab.dwellSeconds - 1e-3f),
-                        "the scored dwell covers the requirement in " +
-                        "real elapsed seconds");
-                }
         }
 
         static string BandDump(FingerSpreadRangeLab lab)

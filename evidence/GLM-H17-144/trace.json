@@ -1,11 +1,11 @@
 {
   "task": "GLM-H17-144",
   "ranges": [
-    {"side": "Right", "pair": "0-1", "minDeg": -2.09, "maxDeg": 9.46, "samples": 12 }
+    {"side": "Right", "pair": "0-1", "minDeg": 0, "maxDeg": 20.91, "samples": 12 }
   ],
   "bands": [
-    {"side": "Right", "pair": "0-1", "minDeg": -40, "maxDeg": 40, "dwellSeconds": 0.01, "dwellSamples": 11, "achieved": true }
+    {"side": "Right", "pair": "0-1", "minDeg": 3, "maxDeg": 40, "dwellSeconds": 0.5, "dwellSamples": 10, "achieved": true }
   ],
-  "lastRefusal": "drift-exceeded 46.6",
+  "lastRefusal": "drift-exceeded 49.1",
   "banner": "software simulation only - no patient measurement or clinical claim"
 }
