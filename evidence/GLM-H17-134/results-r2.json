@@ -1,0 +1,56 @@
+{
+ "task": "GLM-H17-134",
+ "round": "r2",
+ "suite": "Neuralife.VirtualHand.Tests.ActualPatternVerifierTests",
+ "platform": "PlayMode",
+ "unity": "2022.3.62f3c1 batchmode -runTests",
+ "summary": {
+  "total": "7",
+  "passed": "7",
+  "failed": "0"
+ },
+ "cases": [
+  {
+   "name": "AllFourPatterns_VerifyOnBothSides",
+   "result": "Passed"
+  },
+  {
+   "name": "CommandEcho_CannotScore_WithoutMotion",
+   "result": "Passed"
+  },
+  {
+   "name": "MissingJoint_ZeroRange_FailsClosed",
+   "result": "Passed"
+  },
+  {
+   "name": "OneFrozenJoint_BreaksTheHold",
+   "result": "Passed"
+  },
+  {
+   "name": "SavedScene_OperatorRoute_Status_Trace",
+   "result": "Passed"
+  },
+  {
+   "name": "Uncalibrated_MissingReads_Refuse",
+   "result": "Passed"
+  },
+  {
+   "name": "UnseenPatternOrder_RequiresContinuousHold",
+   "result": "Passed"
+  }
+ ],
+ "receipts": {
+  "codeSha": "619194105fd3308f0f9f76bb1d6f9a945f28e257",
+  "codeShaNote": "the r2 code+evidence commit, measured from a clean tree BEFORE this receipts file exists",
+  "evidenceHeadSha": "final-HEAD-after-receipts-commit (documented in the receipt commit message; a file cannot contain its own committing SHA)",
+  "unityExitCode": "0",
+  "exitCodeSource": "measured by the runner, not hardcoded",
+  "capture": "r2-scene.png (bilateral: LEFT hand actually closed into full_fist by the operator-layer ramp, right hand flat; board shows hold=HOLDING 0.50 s scored=YES, valid-channels=15/15)"
+ },
+ "review_responses": {
+  "hour0745 point 1 (fail closed on zero/invalid required joint)": "EvaluateHold now REFUSES the whole verdict when any required pattern joint has a zero/invalid actual calibration (typed refusal 'refused: required joint channel-N has zero/invalid actual calibration') — the r1 silent-omission exclusion is gone; the new MissingJoint_ZeroRange_FailsClosed test sabotages channel 9 to NaN and pins sampler AND hold refusals with scored=false",
+  "hour0745 point 2 (fabricated expected=target*90)": "removed — a pattern channel without a valid calibration refuses the sampler with typed 'uncalibrated-pattern-joint-N'; no invented geometry",
+  "hour0745 point 3 (saved-scene operator layer + screenshot + trace)": "the task-owned verifier gains an operator layer: keys 1-4 select the four named patterns, Tab toggles side, C calibrates, H evaluates, arrows ramp the first pattern channel — ALL writes through the accepted HandJointLab seams; the DriveTarget test helper now drives through the SAME public ramp seam (no test-only SetFlexionControl in the positive paths); SavedScene_OperatorRoute_Status_Trace captures the readable bilateral r2-scene.png and asserts the committed ExportTrace covers all 15 joints (joints[].jN.actualDeg/expectedDeg/errorDeg)"
+ },
+ "result": "PASS"
+}
