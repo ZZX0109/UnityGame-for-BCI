@@ -494,6 +494,10 @@ namespace Neuralife.VirtualHand.Rehabilitation
         {
             var sb = new System.Text.StringBuilder();
             sb.AppendLine("SPREAD RANGE - operator training");
+            // r3 (review R2): the visible key legend - this lab's
+            // keys are disjoint from the geometry lab's scheme
+            sb.AppendLine("keys: [ ] side | Q/C pair | F/D lower bound" +
+                " | up/down upper bound | Z/V width | N new | G run | R reset");
             foreach (var r in _ranges)
             {
                 sb.Append(r.Side).Append("/").Append(r.PairName);
@@ -630,18 +634,25 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 case KeyCode.Q:
                     CyclePair(-1);
                     return;
-                case KeyCode.W:
+                // r3 (review R2): C replaces W for pair-cycling - W is
+                // the accepted geometry lab's hold-to-spread drive in
+                // the SAME saved scene, and one key must never drive
+                // two actions
+                case KeyCode.C:
                     CyclePair(1);
                     return;
                 case KeyCode.Z:
                     AdjustBand(-5f);
                     return;
-                case KeyCode.X:
+                // r3: V replaces X for band widening (X is the
+                // geometry lab's reset)
+                case KeyCode.V:
                     AdjustBand(5f);
                     return;
-                // H17-146: live operator band-bound entry - E/D move
-                // the LOWER bound, the arrows move the UPPER bound
-                case KeyCode.E:
+                // H17-146: live operator band-bound entry - F/D move
+                // the LOWER bound, the arrows move the UPPER bound.
+                // r3: F replaces E (the geometry lab's evaluate).
+                case KeyCode.F:
                     NudgeBand(1f, 0f);
                     return;
                 case KeyCode.D:
@@ -656,7 +667,9 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 case KeyCode.N:
                     ArmBand();
                     return;
-                case KeyCode.Space:
+                // r3: G replaces Space for the runtime toggle (Space
+                // is the geometry lab's sample action)
+                case KeyCode.G:
                     _runtimeRunning = !_runtimeRunning;
                     LastRefusal = _runtimeRunning
                         ? "runtime-started" : "runtime-stopped";
@@ -784,15 +797,17 @@ namespace Neuralife.VirtualHand.Rehabilitation
         }
 
         /// <summary>The operator key map, in the documented order.
-        /// </summary>
+        /// r3 (review R2): every key is DISJOINT from the accepted
+        /// geometry lab's keyboard scheme (L/R/1-3/Space/E/X/W) so
+        /// one key can never drive two scene actions.</summary>
         static readonly KeyCode[] OperatorKeys =
         {
             KeyCode.LeftBracket, KeyCode.RightBracket,
-            KeyCode.Q, KeyCode.W,
-            KeyCode.E, KeyCode.D,
+            KeyCode.Q, KeyCode.C,
+            KeyCode.F, KeyCode.D,
             KeyCode.UpArrow, KeyCode.DownArrow,
-            KeyCode.Z, KeyCode.X,
-            KeyCode.N, KeyCode.Space, KeyCode.R,
+            KeyCode.Z, KeyCode.V,
+            KeyCode.N, KeyCode.G, KeyCode.R,
         };
 
         void SubmitHeldPosture()

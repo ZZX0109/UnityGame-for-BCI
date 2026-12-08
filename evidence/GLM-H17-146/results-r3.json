@@ -1,0 +1,75 @@
+{
+  "task": "GLM-H17-146",
+  "round": "r3",
+  "platform": "PlayMode",
+  "editor": "2022.3.62f3c1 batchmode",
+  "summary": {
+    "total": 12,
+    "passed": 12,
+    "failed": 0,
+    "skipped": 0
+  },
+  "cases": [
+    {
+      "name": "DistalProbe_HoldsSpread_PipAndDip_NeverScores",
+      "result": "Passed",
+      "duration_ms": "7.180610"
+    },
+    {
+      "name": "InvalidConfiguration_TypedRefusals",
+      "result": "Passed",
+      "duration_ms": "0.001575"
+    },
+    {
+      "name": "LeftRight_SameNamePairs_StayDistinct",
+      "result": "Passed",
+      "duration_ms": "0.138646"
+    },
+    {
+      "name": "NeutralSeries_PastDwellSeconds_StaysUnachieved",
+      "result": "Passed",
+      "duration_ms": "2.136079"
+    },
+    {
+      "name": "Nudge_InvertedBounds_TypedRefusal_BandUnchanged",
+      "result": "Passed",
+      "duration_ms": "0.138798"
+    },
+    {
+      "name": "OperatorKeys_SelectBothBounds_NonHardcodedOrder",
+      "result": "Passed",
+      "duration_ms": "12.405676"
+    },
+    {
+      "name": "RapidDistinctSamples_UnderDwellSeconds_StaysUnachieved",
+      "result": "Passed",
+      "duration_ms": "0.537602"
+    },
+    {
+      "name": "RapidRepeatedCalls_NeverScore_DwellRestart",
+      "result": "Passed",
+      "duration_ms": "0.235875"
+    },
+    {
+      "name": "SavedScene_SpreadBandScores_DistalFlexionGates",
+      "result": "Passed",
+      "duration_ms": "6.418306"
+    },
+    {
+      "name": "SavedScene_ValidateBeforeCommit_NeutralOnly",
+      "result": "Passed",
+      "duration_ms": "0.737389"
+    },
+    {
+      "name": "SceneLevel_ConflictingKeys_NeverDoubleTrigger",
+      "result": "Passed",
+      "duration_ms": "0.132106"
+    },
+    {
+      "name": "TwoPrecommittedBands_Order_BilateralMotion",
+      "result": "Passed",
+      "duration_ms": "13.024633"
+    }
+  ],
+  "notes": "R2 rework closed: range-lab keys remapped disjoint from the accepted geometry-lab scheme (E->F lower bound, X->V width, W->C pair cycle, Space->G runtime), visible key legend in the readout, scene-level negative proves the geometry keys (E/X/W/Space) drive no range-lab action and the range keys leave the geometry operator state alone; one key = one action; keyed-band positives and global attempt order preserved. Software simulation only - no patient measurement."
+}

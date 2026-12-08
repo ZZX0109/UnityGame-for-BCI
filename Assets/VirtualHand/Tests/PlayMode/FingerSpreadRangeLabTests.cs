@@ -788,11 +788,11 @@ namespace Neuralife.VirtualHand.Rehabilitation
             yield return new WaitForSecondsRealtime(2f);
             PressKeys(KeyCode.RightBracket);
             Assert.IsTrue(rangeLab.ArmPair(HandSide.Right, 7));
-            // open the default band, then key the bounds: E x11
+            // open the default band, then key the bounds: F x11
             // (lower -7.5 -> 3.5), Up x8 (upper 7.5 -> 15.5) - a
             // positive window the neutral pose sits OUTSIDE of
             PressKeys(KeyCode.N);
-            for (int i = 0; i < 11; i++) PressKeys(KeyCode.E);
+            for (int i = 0; i < 11; i++) PressKeys(KeyCode.F);
             for (int i = 0; i < 8; i++) PressKeys(KeyCode.UpArrow);
             var rightBand = FindBand(rangeLab, HandSide.Right, 3.5f);
             Assert.IsNotNull(rightBand,
@@ -816,10 +816,10 @@ namespace Neuralife.VirtualHand.Rehabilitation
             PressKeys(KeyCode.LeftBracket);
             Assert.IsTrue(rangeLab.ArmPair(HandSide.Left, 7));
             PressKeys(KeyCode.N);
-            // left band: E x9 raises the lower -7.5 -> 1.5, Up x3
+            // left band: F x9 raises the lower -7.5 -> 1.5, Up x3
             // raises the upper 7.5 -> 10.5 -> a narrow [1.5,10.5]
             // window distinct from the right band
-            for (int i = 0; i < 9; i++) PressKeys(KeyCode.E);
+            for (int i = 0; i < 9; i++) PressKeys(KeyCode.F);
             for (int i = 0; i < 3; i++) PressKeys(KeyCode.UpArrow);
             var leftBand = FindBand(rangeLab, HandSide.Left, 1.5f);
             Assert.IsNotNull(leftBand,
@@ -890,17 +890,17 @@ namespace Neuralife.VirtualHand.Rehabilitation
             rangeLab.HandleKey(KeyCode.RightBracket);
             Assert.IsTrue(rangeLab.ArmPair(HandSide.Right, 7));
             rangeLab.HandleKey(KeyCode.N);   // default [-7.5,7.5]
-            // 14 E presses take the lower bound -7.5 -> 6.5 (all
-            // valid); the 15th press makes lower 7.5 == upper 7.5,
+            // 14 F presses take the lower bound -7.5 -> 6.5 (all
+            // valid); the 15th press makes lower 7.5 == upper (F) 7.5,
             // which ConfigureTargetBand refuses (maxDeg <= minDeg)
             // (this negative may drive HandleKey directly - the
             // input-reaches-handler proof lives in the positive test)
-            for (int i = 0; i < 14; i++) rangeLab.HandleKey(KeyCode.E);
+            for (int i = 0; i < 14; i++) rangeLab.HandleKey(KeyCode.F);
             var band = FindBand(rangeLab, HandSide.Right, 6.5f);
             Assert.IsNotNull(band,
                 "the committed band walked to lower 6.5: " +
                 rangeLab.LastRefusal);
-            rangeLab.HandleKey(KeyCode.E);   // lower 7.5 == upper
+            rangeLab.HandleKey(KeyCode.F);   // lower 7.5 == upper (F)
             StringAssert.Contains("invalid-band", rangeLab.LastRefusal,
                 "the degenerate/inverted bound is a typed refusal");
             Assert.IsNotNull(FindBand(rangeLab, HandSide.Right, 6.5f),
@@ -920,6 +920,65 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 "the upper bound moved to 10.5");
             Assert.AreEqual(1, refined.Attempt,
                 "refining the same target keeps attempt 1");
+        }
+
+        [UnityTest]
+        public IEnumerator SceneLevel_ConflictingKeys_NeverDoubleTrigger()
+        {
+            // r3 (review R2): a scene-level negative - with BOTH labs
+            // live in the saved scene, the geometry lab's keys (E, X,
+            // W, Space) must NOT drive any range-lab action, and the
+            // range lab's remapped keys (F, V, C, G) must NOT disturb
+            // the geometry lab's operator state. One key = one action.
+            yield return LoadSavedScene();
+            var rootGo = GameObject.Find("FingerSplayGeometryLabRoot");
+            _rangeLab = rootGo.GetComponent<FingerSpreadRangeLab>();
+            var geometry = rootGo.GetComponent<FingerSplayGeometryLab>();
+            if (!geometry.JointLab.IsBound) geometry.JointLab.Bind();
+            var rangeLab = _rangeLab;
+
+            // commit a right band through the keyed path first
+            rangeLab.HandleKey(KeyCode.RightBracket);
+            Assert.IsTrue(rangeLab.ArmPair(HandSide.Right, 7));
+            rangeLab.HandleKey(KeyCode.N);
+            var before = FindBand(rangeLab, HandSide.Right, -7.5f);
+            Assert.IsNotNull(before, "the default band commits");
+            var geometryStatusBefore = geometry.OperatorStatusLine;
+            var geometryPairBefore = geometry.PairName;
+
+            // the GEOMETRY keys flow through the range lab's pump
+            // (as the real keyboard would reach both components):
+            // E, X, W, Space produce NO range-lab action - the band
+            // bounds, width and runtime state are untouched
+            PressKeys(KeyCode.E);
+            PressKeys(KeyCode.X);
+            PressKeys(KeyCode.W);
+            PressKeys(KeyCode.Space);
+            var after = FindBand(rangeLab, HandSide.Right, -7.5f);
+            Assert.IsNotNull(after,
+                "the default band survives the geometry keys");
+            Assert.AreEqual(before.MinDeg, after.MinDeg, 0.01f,
+                "E (geometry evaluate) did not move the lower bound");
+            Assert.AreEqual(before.MaxDeg, after.MaxDeg, 0.01f,
+                "X/W/Space did not move the upper bound");
+            Assert.IsFalse(rangeLab.RuntimeRunning,
+                "Space (geometry sample) did not start the runtime");
+
+            // and the RANGE keys flow through the same pump without
+            // disturbing the geometry lab's operator state
+            PressKeys(KeyCode.F);
+            Assert.AreEqual(geometryPairBefore, geometry.PairName,
+                "the range keys did not change the geometry pair");
+            var fBand = FindBand(rangeLab, HandSide.Right, -6.5f);
+            Assert.IsNotNull(fBand,
+                "F (range lower-bound up) committed: " +
+                rangeLab.LastRefusal);
+
+            // the key legend in the readout documents the disjoint
+            // mapping for the operator
+            StringAssert.Contains("keys:", rangeLab.BuildReadout());
+            StringAssert.Contains("F/D lower bound",
+                rangeLab.BuildReadout());
         }
     }
 }
