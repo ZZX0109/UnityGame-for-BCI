@@ -112,6 +112,7 @@ namespace Neuralife.VirtualHand.Editor
                 AttachRootComponents(root, skeleton.transform, createdRenderers, headRenderer, missingRefs, attachLog);
                 AttachIfMonoBehaviour(root, typeof(SeatedArmSolver), attachLog);
                 AttachIfMonoBehaviour(root, typeof(AvatarBodyCalibration), attachLog);
+                ElenaBareForearmBuilder.ApplyToBody(root);
 
                 // --------------------------------------------------- 6) Save prefab
                 bool saved;
@@ -169,7 +170,7 @@ namespace Neuralife.VirtualHand.Editor
         const string GeneratedFolder = "Assets/VirtualHand/Models/FullBody/Generated";
 
         // Every source triangle has one owner. The original hand surfaces are replaced by
-        // Elena below the wrist. Boundary triangles stay on the forearm for a closed cuff.
+        // Elena below the wrist. The bare forearm fitter replaces the distal seam.
         static void PartitionRenderer(SkinnedMeshRenderer source, Transform parent,
             List<SkinnedMeshRenderer> created, ref int headVertices, ref int headTriangles, bool previewHeadOnly = false)
         {
