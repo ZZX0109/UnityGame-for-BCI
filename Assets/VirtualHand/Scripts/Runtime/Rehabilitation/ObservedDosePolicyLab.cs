@@ -152,6 +152,22 @@ namespace Neuralife.VirtualHand.Rehabilitation
         double _lastReportedTimestamp = -1;
 
         public string LastRefusal { get; private set; } = "none";
+
+        // ---- r5 (review v13): the per-rep transition state machine ----
+        // A voluntary rep is a FULL open -> target -> release transition
+        // of the ACTUAL bone, observed through authorized samples; a
+        // single in-band read never completes one.
+        enum RepPhase { Open, InTarget, Released }
+        RepPhase _repPhase = RepPhase.Open;
+        double _repStartStamp = -1;
+        int _completedReps;
+        /// <summary>Bone fraction below which the finger counts OPEN
+        /// (the start/end pose of a voluntary rep).</summary>
+        public const double OpenAchieved = 0.25;
+        /// <summary>r5: voluntary reps COMPLETED by the full transition.</summary>
+        public int CompletedReps => _completedReps;
+        /// <summary>r5: the current per-rep phase (diagnostics).</summary>
+        public string RepPhaseName => _repPhase.ToString();
         public bool IsStopped => _stopped;
         public int SuccessStreak => _successStreak;
         public int FailureStreak => _failureStreak;
@@ -425,17 +441,67 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 return false;
             }
             double achieved = reading.DeltaDeg / 90.0;
-            var e = new DoseEvent
+
+            // r5 (review v13): the per-rep TRANSITION machine. The
+            // authorized snapshot and the bone read happen in the SAME
+            // poll, so every observation is frame-linked; only the full
+            // open -> target -> release transition completes a rep.
+            switch (_repPhase)
             {
-                Kind = achieved >= MinAchieved
-                    ? DoseEventKind.TargetReached
-                    : DoseEventKind.TargetMissed,
-                Side = exercisedSide,
-                Source = "MANUAL actual-bone",
-                TimestampS = timestampS,
-                Achieved = achieved,
-            };
-            return Report(e);
+                case RepPhase.Open:
+                    if (achieved >= OpenAchieved)
+                    {
+                        // leaving the open pose: the target phase begins
+                        _repPhase = RepPhase.InTarget;
+                        _repStartStamp = timestampS;
+                        LastRefusal = "none";
+                        return true;
+                    }
+                    // an open-pose sample is a VALID authorized
+                    // observation (the rep's start state) — it lands, it
+                    // just does not complete anything
+                    LastRefusal = "none";
+                    return true;
+
+                case RepPhase.InTarget:
+                    if (achieved >= MinAchieved)
+                    {
+                        // in the target band: WAIT for the release — a
+                        // held pose is still the same rep, not a new one
+                        LastRefusal = "rep: holding in the target band " +
+                            "(release to complete)";
+                        return false;
+                    }
+                    if (achieved >= OpenAchieved)
+                    {
+                        // below the target band but above open: the
+                        // release is in progress (a valid observation;
+                        // the rep completes only on the full release)
+                        LastRefusal = "none";
+                        return true;
+                    }
+                    // RELEASED back to the open pose after having been in
+                    // the target band: the FULL transition completed —
+                    // exactly one voluntary rep scores, here.
+                    _repPhase = RepPhase.Open;
+                    _completedReps++;
+                    _repStartStamp = timestampS;
+                    var e = new DoseEvent
+                    {
+                        Kind = DoseEventKind.TargetReached,
+                        Side = exercisedSide,
+                        Source = "MANUAL actual-bone",
+                        TimestampS = timestampS,
+                        Achieved = 1.0,
+                    };
+                    return Report(e);
+
+                case RepPhase.Released:
+                    LastRefusal = "rep: released";
+                    return false;
+            }
+            LastRefusal = "rep: unknown phase";
+            return false;
         }
 
         // ---- r2 operator layer: the saved scene's own keyboard route

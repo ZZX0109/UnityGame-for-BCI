@@ -489,6 +489,47 @@ namespace Neuralife.VirtualHand.Tests
         }
 
         [UnityTest]
+        public IEnumerator StaticBone_UnrelatedFrames_NeverCompleteRep()
+        {
+            // r5 (review v13): the bone HELD static at the target pose
+            // while unrelated MANUAL frames stream in — no open->target
+            // transition is ever observed, so no rep completes and the
+            // streak/difficulty never move
+            yield return WireAuthorizedIngress();
+            Assert.That(_host.TryAuthorizeSoftwareInput(
+                AuthorizedHandInputSource.Manual, "dose-test.manual",
+                out _grant, out var decision), Is.True,
+                "the MANUAL grant is issued");
+            _jointLab = _lab.jointLab;
+            if (!_jointLab.IsBound) _jointLab.Bind();
+            Assert.IsTrue(_lab.SetExercisedChannelForTest(4));
+
+            // HOLD the bone static at the target pose the whole time
+            Assert.IsTrue(_jointLab.SetFlexionControl(HandSide.Right,
+                4, 0.95f), "the bone is held at the target pose");
+            yield return new WaitForSecondsRealtime(0.4f);
+            for (int i = 0; i < 5; i++)
+            {
+                Assert.IsTrue(SubmitAuthorizedFrame(),
+                    "unrelated frame " + _frameEpoch + " admitted");
+                // the state machine observes: already InTarget, holding.
+                // r5 semantics: the return value only says the AUTHORIZED
+                // sample landed; the REP completes only on the full
+                // open->target->release transition, so the assertions
+                // below pin CompletedReps/streak/difficulty at zero.
+                _lab.ReportObservedRep(Now());
+                yield return null;
+            }
+            Assert.That(_lab.CompletedReps, Is.EqualTo(0),
+                "zero reps completed without the open->target->release " +
+                "transition");
+            Assert.AreEqual(0f, _session.Difficulty, 0.001f,
+                "the difficulty never moved");
+            Assert.AreEqual(0, _lab.SuccessStreak,
+                "the streak never advanced");
+        }
+
+        [UnityTest]
         public IEnumerator DerivedOutcome_ActualBoneRep_Promotes()
         {
             // r2 (review hour0950): the outcome is DERIVED from the
@@ -512,22 +553,44 @@ namespace Neuralife.VirtualHand.Tests
             Assert.IsTrue(_lab.SetExercisedChannelForTest(4),
                 "the index MCP channel is selectable");
 
+            // r5 (review v13): a voluntary rep is the FULL
+            // open -> target -> release transition of the actual bone,
+            // every phase observed through an authorized frame + the
+            // linked bone read in the same poll
             for (int rep = 0; rep < 3; rep++)
             {
-                // curl the finger well past the 0.8 achieved threshold
+                // OPEN pose sample (rep starts at open)
+                Assert.IsTrue(_jointLab.SetFlexionControl(HandSide.Right,
+                    4, 0.0f), "the authorized seam opens the finger");
+                yield return new WaitForSecondsRealtime(0.4f);
+                Assert.IsTrue(SubmitAuthorizedFrame(),
+                    "authorized frame " + _frameEpoch + " admitted");
+                Assert.IsTrue(_lab.ReportObservedRep(Now()),
+                    "the open-pose sample lands (refusal: " +
+                    _lab.LastRefusal + ")");
+
+                // TARGET pose: well past the 0.8 achieved threshold
                 Assert.IsTrue(_jointLab.SetFlexionControl(HandSide.Right,
                     4, 0.95f), "the authorized seam curls the finger");
                 yield return new WaitForSecondsRealtime(0.4f);
                 Assert.IsTrue(SubmitAuthorizedFrame(),
                     "authorized frame " + _frameEpoch + " admitted");
                 Assert.IsTrue(_lab.ReportObservedRep(Now()),
-                    "the derived rep counts (refusal: " +
+                    "the in-band sample lands (refusal: " +
                     _lab.LastRefusal + ")");
-                // back to open for the next rep
+
+                // RELEASE back to open: THIS completes the rep
                 Assert.IsTrue(_jointLab.SetFlexionControl(HandSide.Right,
                     4, 0.0f), "the authorized seam opens the finger");
                 yield return new WaitForSecondsRealtime(0.4f);
+                Assert.IsTrue(SubmitAuthorizedFrame(),
+                    "authorized frame " + _frameEpoch + " admitted");
+                Assert.IsTrue(_lab.ReportObservedRep(Now()),
+                    "the release completes rep " + rep + " (refusal: " +
+                    _lab.LastRefusal + ")");
             }
+            Assert.That(_lab.CompletedReps, Is.EqualTo(3),
+                "three full transitions completed three reps");
             Assert.That(_lab.SuccessStreak, Is.EqualTo(0),
                 "the streak restarted after the promote");
             Assert.That(_session.Difficulty, Is.EqualTo(0.1f).Within(0.01f),
