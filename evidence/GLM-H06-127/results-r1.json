@@ -1,0 +1,18 @@
+{
+ "task": "GLM-H06-127",
+ "round": "r1",
+ "runs": [
+  {
+   "platform": "PlayMode",
+   "file": "targeted-r1.xml",
+   "total": 6,
+   "passed": 6,
+   "failed": 0
+  }
+ ],
+ "notes": "r1 full delivery: bilateral anatomical wrist/forearm PATH lab as a PASSIVE OBSERVER over the accepted H06-122 route (AnatomicalWristPathLab.cs in the accepted WristAnatomy asmdef; NO bone writes, NO second Host). (1) PATH EDITOR: AddWaypoint appends FE/RU/forearm-PS vertices (>= 2 to play, spec's >= 3 exercised) with EDIT-TIME rejection of nonfinite and out-of-ROM vertices through the accepted mapper's own ROM cone; per-side named SavePath/LoadPath memory; ClearPath; per-side selection via the side parameter on every call. (2) PLAYBACK: BeginPlayback runs on the WALL CLOCK (Stopwatch) so batchmode frame pacing cannot distort the path parameter; uniform-duration segments between consecutive waypoints with quaternion slerp inside each segment; ResetPlayback stops mid-path cleanly and KEEPS the editor work (ResetDuringPath test) with restart verified. (3) SCORING: every tick evaluates the geodesic (quaternion angle) between the ACTUAL wrist-bone LOCAL rotation and the interpolated target, under the verbatim axis labels embedded in ExportTrace ('FE flexion(+)/extension(-), RU ulnar(+)/radial(-), forearm-PS pronation(+)/supination(-); geodesic error = quaternion angle ...'); Following/Lagging/Finished outcomes against the 15 deg default tolerance; max/last error, scored-sample count, refusal always readable. (4) FINGER POSTURE INDEPENDENT: the posture baseline is frozen per finger bone under the wrist at calibration and drift is tracked separately from the wrist path - FingerOnlyChange test shows a 30 deg finger rotation registering >= 25 deg posture drift while the wrist error stays bounded by the path magnitude (no cross-contamination). (5) UNPLANNED PATHS BOTH SIDES: two mixed-angle unplanned paths (right 4 vertices, left 3) are edited, saved, followed by actual bone motion (the test plays the operator by writing actual rig bones through the accepted mapper's ComposeActualLocal with LINEAR angle interpolation - deliberately different from the lab's slerp so the observed mid-segment geodesic error is real and non-zero), finish inside tolerance with non-trivial error (> 0.1 deg), and restore from the named memory vertex-for-vertex. (6) FROZEN RIG: playback with a never-moving bone finishes with max error beyond tolerance and unchanged finger posture - a frozen rig cannot pass. (7) TYPED REFUSALS: wrong-side Evaluate (not-playing), invalid side on every entry point, nonfinite waypoint, rom-violation waypoint, nonfinite duration, unknown saved path name, path-too-short. (8) SCENE EVIDENCE: deterministic builder composes the accepted AnatomicalWristLab content plus the path observer, readable status display and capture camera into the saved AnatomicalWristPathLab.unity; the ScoredScene test renders through RenderTexture+ReadPixels (126 KB PNG, >= 100 distinct sampled colors). NOTE (build discipline): the build-settings registration is additionally injected into ProjectSettings/EditorBuildSettings.asset at commit time - the in-process EditorBuildSettings.scenes setter after SaveScene does not reliably reach the SceneManager of the SAME batchmode process, and the build process was killed at hang (executeMethod without -quit), so the registration is guaranteed by the committed asset itself. Suite 6/6 PlayMode green (Unity 2022.3.62f3c1 batchmode, 9.5 s); XML sanitized (no user paths). All values virtual-hand software geometry; no patient measurement or clinical claim.",
+ "provenance": {
+  "softwareOutput": "virtual-hand simulation",
+  "patientMeasurement": "none"
+ }
+}
