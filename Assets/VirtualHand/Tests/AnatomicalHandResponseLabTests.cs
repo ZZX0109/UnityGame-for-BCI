@@ -85,6 +85,79 @@ namespace Neuralife.VirtualHand.Tests
         }
 
         [Test]
+        public void MotionTrace_BoneOriginLinearVelocityUsesFiniteWristLocalPairs()
+        {
+            float[] previous =
+            {
+                0f, 0f, 0f,
+                1f, 0f, 0f,
+                float.NaN, 0f, 0f,
+            };
+            float[] current =
+            {
+                1f, 0f, 0f,
+                1f, 2f, 0f,
+                5f, 0f, 0f,
+            };
+            bool[] valid = { true, true, true };
+
+            bool computed = AnatomicalHandResponseLab.TryComputeBoneOriginLinearVelocity(
+                previous, valid, current, valid, 0.5d,
+                out float rmsUnityUnitsPerSecond, out int denominator);
+
+            Assert.That(computed, Is.True);
+            Assert.That(denominator, Is.EqualTo(2),
+                "the non-finite bone pair must be excluded from the denominator");
+            Assert.That(rmsUnityUnitsPerSecond,
+                Is.EqualTo(Mathf.Sqrt(10f)).Within(1e-6f));
+            Assert.That(AnatomicalHandResponseLab.TryComputeBoneOriginLinearVelocity(
+                previous, valid, current, valid, 0d, out _, out int zeroDeltaDenominator),
+                Is.False);
+            Assert.That(zeroDeltaDenominator, Is.Zero);
+        }
+
+        [Test]
+        public void MotionTrace_BoneOriginLinearAccelerationUsesNonuniformIntervals()
+        {
+            float[] previousPrevious =
+            {
+                0f, 0f, 0f,
+                0f, 0f, 0f,
+            };
+            float[] previous =
+            {
+                0.25f, 0f, 0f,
+                1f, 0f, 0f,
+            };
+            float[] current =
+            {
+                2.25f, 0f, 0f,
+                2f, 0f, 0f,
+            };
+            bool[] previousPreviousValid = { true, false };
+            bool[] previousValid = { true, true };
+            bool[] currentValid = { true, true };
+
+            bool computed = AnatomicalHandResponseLab.TryComputeBoneOriginLinearAcceleration(
+                previousPrevious, previousPreviousValid,
+                previous, previousValid, current, currentValid,
+                0.5d, 1d, out float rmsUnityUnitsPerSecondSquared,
+                out int denominator);
+
+            Assert.That(computed, Is.True);
+            Assert.That(denominator, Is.EqualTo(1),
+                "only the bone with three valid positions enters the acceleration denominator");
+            Assert.That(rmsUnityUnitsPerSecondSquared,
+                Is.EqualTo(2f).Within(1e-6f),
+                "acceleration uses the midpoint interval between nonuniform sample rates");
+            Assert.That(AnatomicalHandResponseLab.TryComputeBoneOriginLinearAcceleration(
+                previousPrevious, new[] { false, false },
+                previous, previousValid, current, currentValid,
+                0.5d, 1d, out _, out int missingTripleDenominator), Is.False);
+            Assert.That(missingTripleDenominator, Is.Zero);
+        }
+
+        [Test]
         public void MotionTrace_ControlSlewRateUsesNormalizedControlPerSecond()
         {
             var previous = new float[20];

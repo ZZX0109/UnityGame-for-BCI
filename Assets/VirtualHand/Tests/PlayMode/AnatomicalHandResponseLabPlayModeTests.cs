@@ -436,6 +436,12 @@ namespace Neuralife.VirtualHand.PlayTests
             Assert.That(trace.metricDefinitions.Any(definition =>
                 definition.Contains("nonTargetBonePositionDisplacementRmsUnityUnits") &&
                 definition.Contains("Unity units") && definition.Contains("actual Elena Transform readback")), Is.True);
+            Assert.That(trace.metricDefinitions.Any(definition =>
+                definition.Contains("boneWristLocalOriginLinearVelocityRmsUnityUnitsPerSecond") &&
+                definition.Contains("wrist-relative linear motion") && definition.Contains("actual Elena Transform")), Is.True);
+            Assert.That(trace.metricDefinitions.Any(definition =>
+                definition.Contains("boneWristLocalOriginLinearAccelerationRmsUnityUnitsPerSecond2") &&
+                definition.Contains("wrist-relative linear acceleration") && definition.Contains("actual Elena Transform")), Is.True);
             Assert.That(trace.frames, Has.Length.GreaterThanOrEqualTo(3));
 
             var leftMetadata = trace.sides[0];
@@ -483,6 +489,19 @@ namespace Neuralife.VirtualHand.PlayTests
                 "the selected left channel's mapped bones must be excluded from the non-target denominator");
             Assert.That(float.IsNaN(sample.left.nonTargetBonePositionDisplacementRmsUnityUnits), Is.False);
             Assert.That(float.IsInfinity(sample.left.nonTargetBonePositionDisplacementRmsUnityUnits), Is.False);
+            Assert.That(trace.frames.Any(frame => frame.left != null &&
+                frame.left.boneWristLocalOriginLinearVelocityValid &&
+                frame.left.boneWristLocalOriginLinearVelocityDenominator > 0 &&
+                !float.IsNaN(frame.left.boneWristLocalOriginLinearVelocityRmsUnityUnitsPerSecond) &&
+                !float.IsInfinity(frame.left.boneWristLocalOriginLinearVelocityRmsUnityUnitsPerSecond) &&
+                frame.left.boneWristLocalOriginLinearVelocityRmsUnityUnitsPerSecond > 0f), Is.True,
+                "the selected control must produce a measured wrist-local bone-origin velocity");
+            Assert.That(trace.frames.Any(frame => frame.left != null &&
+                frame.left.boneWristLocalOriginLinearAccelerationValid &&
+                frame.left.boneWristLocalOriginLinearAccelerationDenominator > 0 &&
+                !float.IsNaN(frame.left.boneWristLocalOriginLinearAccelerationRmsUnityUnitsPerSecond2) &&
+                !float.IsInfinity(frame.left.boneWristLocalOriginLinearAccelerationRmsUnityUnitsPerSecond2)), Is.True,
+                "the trace must measure bone-origin acceleration from three actual samples");
             Assert.That(sample.right.boneWristLocalPositionValid, Has.Length.EqualTo(rightMetadata.boneCount));
             Assert.That(sample.right.boneWristLocalPositionsUnityUnits,
                 Has.Length.EqualTo(rightMetadata.boneCount * 3));

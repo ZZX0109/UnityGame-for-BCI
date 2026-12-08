@@ -2,6 +2,15 @@
 
 所有时间使用 Asia/Shanghai（UTC+08:00）。本文件按检查轮次追加，保留历史，不将作者报告自动记为验收通过。
 
+## 2026-12-08｜A6 实际骨原点速度与加速度轨迹
+
+- 开始前重新读取远端分支 HEAD：生产 R20 `a0fb6473cadd44de2255b57c502783893540dea2`；A2 `48cbfc1a76da440c8b58ec41e2a9e7c8106bf73c`；A4 `570f0186173c3dbea979e20ddecd62a65f0e2590`；A6 `39d722e28f55e9ae4a1c9340ba16af35fc952a7b`；人体追踪参考 `50a69610f9e31c1f588e11db49360a1c883a38ef`。本轮只在隔离 A4 工作树修改。
+- 复用 `AnatomicalHandMotionTrace` 已采集的实际 Elena 骨骼腕部局部原点位置和同一采样帧的 `observedRealtimeS`，逐侧逐帧记录骨原点线速度与线加速度 RMS。速度用相邻有效位置对除以实测时间间隔；加速度用相邻区间速度差和两个区间的中点时间间距计算，适配不均匀帧间隔。单位分别是 Unity units/s 与 Unity units/s²；分母分别是每帧有效有限骨骼位置对/三元组，最多为该侧 `boneCount`。零/非法间隔、无有效骨骼时指标标记无效。
+- 这些值描述腕部局部坐标中的骨原点线运动，不代表角关节速度/角加速度，也不代表输入到 Transform 的端到端延迟。没有增加 Provider、Router 或骨骼写入器，没有新增逐帧临时数组；既有单一授权及 Driver 写入链不变。
+- 定向验证：EditMode 新增的两项有限样本/非均匀间隔计算测试通过（2/2）；真实 Elena 骨架 PlayMode 轨迹测试通过（1/1），并确认定义、分母和实际样本有效性。XML：`evidence/CODEX-H05-IK/codex-neuralife-a4-trace-kinematics-editmode-20261208.xml`、`evidence/CODEX-H05-IK/codex-neuralife-a4-trace-kinematics-playmode-20261208.xml`。原始 Unity 日志留在本机临时目录，没有加入仓库。
+- 裸露手腕和前臂设置继续沿用 `FirstPersonBareForearmVisual`；旧编织袖口保持移除/禁用，本轮没有引入袖子或服装视觉。未启动新的正式实验周期，未改生产分支。
+- `git diff --check` 通过；此轮指标与测试证据尚未提交。
+
 ## 2026-12-08｜Elena 原生 FK 与 Driver 控制映射对齐
 
 - 开始前重新读取远端：生产 R20 `a0fb6473cadd44de2255b57c502783893540dea2`；A2 `48cbfc1a76da440c8b58ec41e2a9e7c8106bf73c`；A4 `b78677d60ba27173694f6fa8e46895936e1d4ab2`；A6 `39d722e28f55e9ae4a1c9340ba16af35fc952a7b`。本次在 A4 隔离工作树继续，未合并生产分支。

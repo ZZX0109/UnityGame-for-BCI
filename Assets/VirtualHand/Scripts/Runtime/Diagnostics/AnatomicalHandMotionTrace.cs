@@ -176,6 +176,12 @@ namespace Neuralife.VirtualHand.Diagnostics
             public bool nonTargetBonePositionDisplacementValid;
             public int nonTargetBonePositionDisplacementDenominator;
             public float nonTargetBonePositionDisplacementRmsUnityUnits;
+            public bool boneWristLocalOriginLinearVelocityValid;
+            public int boneWristLocalOriginLinearVelocityDenominator;
+            public float boneWristLocalOriginLinearVelocityRmsUnityUnitsPerSecond;
+            public bool boneWristLocalOriginLinearAccelerationValid;
+            public int boneWristLocalOriginLinearAccelerationDenominator;
+            public float boneWristLocalOriginLinearAccelerationRmsUnityUnitsPerSecond2;
             public bool manualSynergyAvailable;
             public int manualSynergyRank;
             public bool manualSynergyBasisSynthetic;
@@ -603,6 +609,12 @@ namespace Neuralife.VirtualHand.Diagnostics
                 nonTargetBonePositionDisplacementValid = false,
                 nonTargetBonePositionDisplacementDenominator = 0,
                 nonTargetBonePositionDisplacementRmsUnityUnits = 0f,
+                boneWristLocalOriginLinearVelocityValid = false,
+                boneWristLocalOriginLinearVelocityDenominator = 0,
+                boneWristLocalOriginLinearVelocityRmsUnityUnitsPerSecond = 0f,
+                boneWristLocalOriginLinearAccelerationValid = false,
+                boneWristLocalOriginLinearAccelerationDenominator = 0,
+                boneWristLocalOriginLinearAccelerationRmsUnityUnitsPerSecond2 = 0f,
                 oppositeHandControlDeviationRmsNormalized = 0f,
                 oppositeHandBoneCrossTalkValid = false,
                 oppositeHandBoneCrossTalkDenominator = 0,
@@ -742,6 +754,7 @@ namespace Neuralife.VirtualHand.Diagnostics
             sample.isTargetSide = sideIndex == _motionTraceTargetSideIndex;
             if (rig != null && rig.Bones != null)
                 CaptureBoneMotion(sample, sideIndex, rig);
+            CaptureBoneOriginKinematics(sample, sideIndex, deltaS);
 
             if (sideIndex != _motionTraceTargetSideIndex &&
                 _motionTraceBaselineControls[sideIndex] != null)
@@ -794,6 +807,54 @@ namespace Neuralife.VirtualHand.Diagnostics
             _motionTracePreviousSource[sideIndex] = snapshotAvailable
                 ? snapshot.Source : default;
             return sample;
+        }
+
+        void CaptureBoneOriginKinematics(MotionTraceSideFrame sample, int sideIndex,
+            double deltaS)
+        {
+            if (sample == null || !sample.boneWristLocalPositionsAvailable ||
+                _motionTraceFrames.Count == 0)
+                return;
+
+            MotionTraceFrame previousFrame = _motionTraceFrames[_motionTraceFrames.Count - 1];
+            MotionTraceSideFrame previous = sideIndex == 0
+                ? previousFrame?.left : previousFrame?.right;
+            if (previous == null || !previous.boneWristLocalPositionsAvailable)
+                return;
+
+            sample.boneWristLocalOriginLinearVelocityValid =
+                TryComputeBoneOriginLinearVelocity(
+                    previous.boneWristLocalPositionsUnityUnits,
+                    previous.boneWristLocalPositionValid,
+                    sample.boneWristLocalPositionsUnityUnits,
+                    sample.boneWristLocalPositionValid,
+                    deltaS,
+                    out sample.boneWristLocalOriginLinearVelocityRmsUnityUnitsPerSecond,
+                    out sample.boneWristLocalOriginLinearVelocityDenominator);
+
+            if (_motionTraceFrames.Count < 2)
+                return;
+
+            MotionTraceFrame previousPreviousFrame =
+                _motionTraceFrames[_motionTraceFrames.Count - 2];
+            MotionTraceSideFrame previousPrevious = sideIndex == 0
+                ? previousPreviousFrame?.left : previousPreviousFrame?.right;
+            if (previousPrevious == null || !previousPrevious.boneWristLocalPositionsAvailable)
+                return;
+
+            double previousDeltaS = previousFrame.observedRealtimeS -
+                previousPreviousFrame.observedRealtimeS;
+            sample.boneWristLocalOriginLinearAccelerationValid =
+                TryComputeBoneOriginLinearAcceleration(
+                    previousPrevious.boneWristLocalPositionsUnityUnits,
+                    previousPrevious.boneWristLocalPositionValid,
+                    previous.boneWristLocalPositionsUnityUnits,
+                    previous.boneWristLocalPositionValid,
+                    sample.boneWristLocalPositionsUnityUnits,
+                    sample.boneWristLocalPositionValid,
+                    previousDeltaS, deltaS,
+                    out sample.boneWristLocalOriginLinearAccelerationRmsUnityUnitsPerSecond2,
+                    out sample.boneWristLocalOriginLinearAccelerationDenominator);
         }
 
         void CaptureTrackedJointFrame(MotionTraceSideFrame sample, SeatedHandSide side,
@@ -1577,6 +1638,8 @@ namespace Neuralife.VirtualHand.Diagnostics
                     "nonTargetBoneRotationDeltaRmsDeg: RMS geodesic local rotation change from trace-start baseline for bones not bound to the selected channel; denominator = unbound bones; actual rig readback.",
                     "Trace-start baselineAppliedControls20 (20 normalized [0,1] control fractions) and baselineBoneLocalRotationsXyzw plus baseline route source/sourceId/epoch/revision are recorded in side metadata so control deviation, rotation RMS, and gated opposite-hand bone cross-talk can be independently recomputed.",
                     "nonTargetBonePositionDisplacementRmsUnityUnits: per-bone-origin Euclidean displacement RMS from the trace-start baseline after expressing each actual bone position in that side's current FirstPersonWrist.transform-local frame; unit = Unity units (no metres conversion inferred); denominator = finite baseline/current position pairs for non-target bones, maximum = that side's boneCount; target-side selected-control bindings are excluded and opposite-side paths are non-target for a unilateral trial; baseline and per-frame positions plus validity masks are exported for recomputation; measurement layer = actual Elena Transform readback.",
+                    "boneWristLocalOriginLinearVelocityRmsUnityUnitsPerSecond: RMS magnitude of (current - previous) actual bone-origin position / observedRealtimeS interval after expressing both positions in FirstPersonWrist.transform-local coordinates; unit = Unity units/s; denominator = finite, valid matching-bone position pairs per side and frame, maximum = boneCount; measured from actual Elena Transform readback. This is wrist-relative linear motion of bone origins, not angular joint velocity.",
+                    "boneWristLocalOriginLinearAccelerationRmsUnityUnitsPerSecond2: RMS magnitude of 2*(current interval bone-origin velocity - previous interval velocity)/(previous frame interval + current frame interval); unit = Unity units/s^2; denominator = finite, valid matching-bone position triplets per side and frame, maximum = boneCount; intervals use observedRealtimeS midpoint spacing and wrist-local actual Elena Transform positions. This is wrist-relative linear acceleration, not angular joint acceleration.",
                     "oppositeHandControlDeviationRmsNormalized: RMS opposite-hand applied controls from trace-start baseline; denominator = finite channels, maximum 20; bilateral output.",
                     "oppositeHandBoneCrossTalkRotationRmsDeg: RMS Quaternion.Angle from trace-start baseline for the opposite-side paths listed in bilateralCrossTalkBonePaths (mapped to the selected control; all bones for whole-hand trials); unit = degrees in each bone's local rotation frame; denominator = finite mapped bones; actual rig Transform readback. Valid only while the target side has a newer routed MANUAL/REPLAY revision in its original epoch and the opposite side remains at its exact routed source/epoch/revision baseline.",
                     "replayTimingSamples.submissionLatenessS: max(0, submitObservedRealtimeS - scheduledRealtimeS); unit = seconds on Time.realtimeSinceStartupAsDouble; denominator = attempted replay frames; source = replay scheduler and Host submission boundary.",
@@ -1766,6 +1829,158 @@ namespace Neuralife.VirtualHand.Diagnostics
                 return false;
             rmsDisplacementUnityUnits = (float)Math.Sqrt(squaredDisplacementTotal / denominator);
             return TraceIsFinite(rmsDisplacementUnityUnits);
+        }
+
+        public static bool TryComputeBoneOriginLinearVelocity(
+            float[] previousPositionsWristLocalUnityUnits,
+            bool[] previousValid,
+            float[] currentPositionsWristLocalUnityUnits,
+            bool[] currentValid,
+            double deltaSeconds,
+            out float rmsUnityUnitsPerSecond,
+            out int denominator)
+        {
+            rmsUnityUnitsPerSecond = 0f;
+            denominator = 0;
+            int count = previousValid != null ? previousValid.Length : -1;
+            if (count <= 0 || previousPositionsWristLocalUnityUnits == null ||
+                previousPositionsWristLocalUnityUnits.Length != count * 3 ||
+                currentPositionsWristLocalUnityUnits == null ||
+                currentPositionsWristLocalUnityUnits.Length != count * 3 ||
+                currentValid == null || currentValid.Length != count ||
+                double.IsNaN(deltaSeconds) || double.IsInfinity(deltaSeconds) ||
+                deltaSeconds <= 0d)
+                return false;
+
+            double squaredSpeedTotal = 0d;
+            for (int bone = 0; bone < count; bone++)
+            {
+                if (!previousValid[bone] || !currentValid[bone])
+                    continue;
+                int offset = bone * 3;
+                float previousX = previousPositionsWristLocalUnityUnits[offset];
+                float previousY = previousPositionsWristLocalUnityUnits[offset + 1];
+                float previousZ = previousPositionsWristLocalUnityUnits[offset + 2];
+                float currentX = currentPositionsWristLocalUnityUnits[offset];
+                float currentY = currentPositionsWristLocalUnityUnits[offset + 1];
+                float currentZ = currentPositionsWristLocalUnityUnits[offset + 2];
+                if (!TraceIsFinite(previousX) || !TraceIsFinite(previousY) ||
+                    !TraceIsFinite(previousZ) || !TraceIsFinite(currentX) ||
+                    !TraceIsFinite(currentY) || !TraceIsFinite(currentZ))
+                    continue;
+
+                double velocityX = ((double)currentX - previousX) / deltaSeconds;
+                double velocityY = ((double)currentY - previousY) / deltaSeconds;
+                double velocityZ = ((double)currentZ - previousZ) / deltaSeconds;
+                double squaredSpeed = velocityX * velocityX +
+                    velocityY * velocityY + velocityZ * velocityZ;
+                if (double.IsNaN(squaredSpeed) || double.IsInfinity(squaredSpeed))
+                    continue;
+                squaredSpeedTotal += squaredSpeed;
+                if (double.IsNaN(squaredSpeedTotal) || double.IsInfinity(squaredSpeedTotal))
+                    return false;
+                denominator++;
+            }
+
+            if (denominator == 0)
+                return false;
+            rmsUnityUnitsPerSecond =
+                (float)Math.Sqrt(squaredSpeedTotal / denominator);
+            return TraceIsFinite(rmsUnityUnitsPerSecond);
+        }
+
+        public static bool TryComputeBoneOriginLinearAcceleration(
+            float[] previousPreviousPositionsWristLocalUnityUnits,
+            bool[] previousPreviousValid,
+            float[] previousPositionsWristLocalUnityUnits,
+            bool[] previousValid,
+            float[] currentPositionsWristLocalUnityUnits,
+            bool[] currentValid,
+            double previousDeltaSeconds,
+            double currentDeltaSeconds,
+            out float rmsUnityUnitsPerSecondSquared,
+            out int denominator)
+        {
+            rmsUnityUnitsPerSecondSquared = 0f;
+            denominator = 0;
+            int count = previousPreviousValid != null
+                ? previousPreviousValid.Length : -1;
+            if (count <= 0 || previousPreviousPositionsWristLocalUnityUnits == null ||
+                previousPreviousPositionsWristLocalUnityUnits.Length != count * 3 ||
+                previousPositionsWristLocalUnityUnits == null ||
+                previousPositionsWristLocalUnityUnits.Length != count * 3 ||
+                currentPositionsWristLocalUnityUnits == null ||
+                currentPositionsWristLocalUnityUnits.Length != count * 3 ||
+                previousValid == null || previousValid.Length != count ||
+                currentValid == null || currentValid.Length != count ||
+                double.IsNaN(previousDeltaSeconds) || double.IsInfinity(previousDeltaSeconds) ||
+                previousDeltaSeconds <= 0d || double.IsNaN(currentDeltaSeconds) ||
+                double.IsInfinity(currentDeltaSeconds) || currentDeltaSeconds <= 0d)
+                return false;
+
+            double intervalBetweenVelocityMidpoints =
+                previousDeltaSeconds + currentDeltaSeconds;
+            if (double.IsNaN(intervalBetweenVelocityMidpoints) ||
+                double.IsInfinity(intervalBetweenVelocityMidpoints) ||
+                intervalBetweenVelocityMidpoints <= 0d)
+                return false;
+
+            double squaredAccelerationTotal = 0d;
+            for (int bone = 0; bone < count; bone++)
+            {
+                if (!previousPreviousValid[bone] || !previousValid[bone] ||
+                    !currentValid[bone])
+                    continue;
+                int offset = bone * 3;
+                float previousPreviousX = previousPreviousPositionsWristLocalUnityUnits[offset];
+                float previousPreviousY = previousPreviousPositionsWristLocalUnityUnits[offset + 1];
+                float previousPreviousZ = previousPreviousPositionsWristLocalUnityUnits[offset + 2];
+                float previousX = previousPositionsWristLocalUnityUnits[offset];
+                float previousY = previousPositionsWristLocalUnityUnits[offset + 1];
+                float previousZ = previousPositionsWristLocalUnityUnits[offset + 2];
+                float currentX = currentPositionsWristLocalUnityUnits[offset];
+                float currentY = currentPositionsWristLocalUnityUnits[offset + 1];
+                float currentZ = currentPositionsWristLocalUnityUnits[offset + 2];
+                if (!TraceIsFinite(previousPreviousX) || !TraceIsFinite(previousPreviousY) ||
+                    !TraceIsFinite(previousPreviousZ) || !TraceIsFinite(previousX) ||
+                    !TraceIsFinite(previousY) || !TraceIsFinite(previousZ) ||
+                    !TraceIsFinite(currentX) || !TraceIsFinite(currentY) ||
+                    !TraceIsFinite(currentZ))
+                    continue;
+
+                double previousVelocityX = ((double)previousX - previousPreviousX) /
+                    previousDeltaSeconds;
+                double previousVelocityY = ((double)previousY - previousPreviousY) /
+                    previousDeltaSeconds;
+                double previousVelocityZ = ((double)previousZ - previousPreviousZ) /
+                    previousDeltaSeconds;
+                double currentVelocityX = ((double)currentX - previousX) /
+                    currentDeltaSeconds;
+                double currentVelocityY = ((double)currentY - previousY) /
+                    currentDeltaSeconds;
+                double currentVelocityZ = ((double)currentZ - previousZ) /
+                    currentDeltaSeconds;
+                double scale = 2d / intervalBetweenVelocityMidpoints;
+                double accelerationX = (currentVelocityX - previousVelocityX) * scale;
+                double accelerationY = (currentVelocityY - previousVelocityY) * scale;
+                double accelerationZ = (currentVelocityZ - previousVelocityZ) * scale;
+                double squaredAcceleration = accelerationX * accelerationX +
+                    accelerationY * accelerationY + accelerationZ * accelerationZ;
+                if (double.IsNaN(squaredAcceleration) ||
+                    double.IsInfinity(squaredAcceleration))
+                    continue;
+                squaredAccelerationTotal += squaredAcceleration;
+                if (double.IsNaN(squaredAccelerationTotal) ||
+                    double.IsInfinity(squaredAccelerationTotal))
+                    return false;
+                denominator++;
+            }
+
+            if (denominator == 0)
+                return false;
+            rmsUnityUnitsPerSecondSquared =
+                (float)Math.Sqrt(squaredAccelerationTotal / denominator);
+            return TraceIsFinite(rmsUnityUnitsPerSecondSquared);
         }
 
         public static bool TryComputeControlRate(float[] previous, float[] current,
