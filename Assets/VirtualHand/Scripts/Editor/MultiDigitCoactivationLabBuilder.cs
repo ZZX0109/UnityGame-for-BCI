@@ -1,11 +1,11 @@
 // GLM-H17-139: builds the saved MultiDigitCoactivationLab scene — both
 // Elena hands on the accepted HandJointLab, the coactivation observer,
-// the approved authorized ingress (router + host + an EMPTY
-// ControllerHandPair — the scored Elena drivers are wired to the pair at
-// RUNTIME, so the router claims them lazily at the first admitted frame;
-// the r1/r2 dummy rigs are gone: they were the causal disconnect the
-// review flagged), a directional light and a readable provenance label.
-// Batchmode entry point.
+// the r4 OPERATOR (side + unseen 2-3 finger selection → authorized
+// route → per-digit display → trace), a readable camera, the approved
+// authorized ingress (router + host + an EMPTY ControllerHandPair — the
+// scored Elena drivers are wired to the pair at RUNTIME, so the router
+// claims them lazily at the first admitted frame) and a static
+// provenance label. Batchmode entry point.
 using UnityEngine;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -70,6 +70,46 @@ namespace Neuralife.VirtualHand.Rehabilitation
             co.authorizedRouter = authRouter;
             lab.Bind();
 
+            // r4: the live per-digit result readout, positioned so BOTH
+            // hands and the text are inside one camera frame
+            var statusGo = new GameObject("StatusDisplay");
+            statusGo.transform.SetParent(root.transform, false);
+            statusGo.transform.position = new Vector3(0f, -0.3f, 0.4f);
+            // identity: readable from the evidence camera at -z
+            var status = statusGo.AddComponent<TextMesh>();
+            status.fontSize = 36;
+            status.characterSize = 0.008f;
+            status.anchor = TextAnchor.UpperCenter;
+            status.color = Color.white;
+            status.font = Resources.GetBuiltinResource<Font>(
+                "LegacyRuntime.ttf");
+            status.GetComponent<MeshRenderer>().sharedMaterial =
+                status.font.material;
+            status.text = "COACTIVATION - awaiting operator trial";
+
+            // r4: the operator wires the whole exercise at runtime
+            var opGo = new GameObject("MultiDigitCoactivationOperator");
+            opGo.transform.SetParent(root.transform, false);
+            var op = opGo.AddComponent<MultiDigitCoactivationOperator>();
+            op.lab = lab;
+            op.observer = co;
+            op.host = authHost;
+            op.router = authRouter;
+            op.pair = ingressGo.GetComponent<ControllerHandPair>();
+            op.statusText = status;
+
+            // r3/r4: a readable capture needs an actual camera (solid
+            // background, both hands + readout in frame)
+            var camGo = new GameObject("EvidenceCamera");
+            camGo.transform.SetParent(root.transform, false);
+            camGo.transform.position = new Vector3(0f, 0.25f, -0.75f);
+            camGo.transform.rotation = Quaternion.Euler(12f, 0f, 0f);
+            var cam = camGo.AddComponent<Camera>();
+            cam.clearFlags = CameraClearFlags.SolidColor;
+            cam.backgroundColor = new Color(0.06f, 0.09f, 0.14f);
+            cam.orthographic = false;
+            cam.fieldOfView = 55f;
+
             var lightGo = new GameObject("SceneLight");
             lightGo.transform.SetParent(root.transform, false);
             var light = lightGo.AddComponent<Light>();
@@ -80,7 +120,7 @@ namespace Neuralife.VirtualHand.Rehabilitation
             var labelGo = new GameObject("ProvenanceLabel");
             labelGo.transform.SetParent(root.transform, false);
             labelGo.transform.position = new Vector3(0f, -0.42f, 0f);
-            labelGo.transform.rotation = Quaternion.Euler(0f, 180f, 0f);
+            // identity: readable from the evidence camera at -z
             var label = labelGo.AddComponent<TextMesh>();
             label.fontSize = 48;
             label.characterSize = 0.012f;

@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="1" result="Passed" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-08 08:47:06Z" end-time="2026-12-08 08:47:08Z" duration="1.901232">
+  <test-suite type="TestSuite" id="1000" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="166" result="Passed" start-time="2026-12-08 08:47:06Z" end-time="2026-12-08 08:47:08Z" duration="1.901232" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1204" name="Neuralife.VirtualHand.PlayTests.dll" fullname="sanitized" runstate="Runnable" testcasecount="166" result="Passed" start-time="2026-12-08 08:47:06Z" end-time="2026-12-08 08:47:08Z" duration="1.893540" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="73260" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1205" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="162" result="Passed" start-time="2026-12-08 08:47:06Z" end-time="2026-12-08 08:47:08Z" duration="1.891981" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1206" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="162" result="Passed" start-time="2026-12-08 08:47:06Z" end-time="2026-12-08 08:47:08Z" duration="1.890676" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1208" name="Tests" fullname="Neuralife.VirtualHand.Tests" runstate="Runnable" testcasecount="29" result="Passed" start-time="2026-12-08 08:47:06Z" end-time="2026-12-08 08:47:08Z" duration="1.889165" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="1053" name="MultiDigitCoactivationLabTests" fullname="Neuralife.VirtualHand.Tests.MultiDigitCoactivationLabTests" classname="Neuralife.VirtualHand.Tests.MultiDigitCoactivationLabTests" runstate="Runnable" testcasecount="14" result="Passed" start-time="2026-12-08 08:47:06Z" end-time="2026-12-08 08:47:08Z" duration="1.887957" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1067" name="SavedSceneOperator_UnseenChoice_OperatesTracesCaptures" fullname="Neuralife.VirtualHand.Tests.MultiDigitCoactivationLabTests.SavedSceneOperator_UnseenChoice_OperatesTracesCaptures" methodname="SavedSceneOperator_UnseenChoice_OperatesTracesCaptures" classname="Neuralife.VirtualHand.Tests.MultiDigitCoactivationLabTests" runstate="Runnable" seed="57728526" result="Passed" start-time="2026-12-08 08:47:06Z" end-time="2026-12-08 08:47:08Z" duration="1.880100" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L(Clone).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R(Clone).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[r4-diag] captured 111 bytes
+]]></output>
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

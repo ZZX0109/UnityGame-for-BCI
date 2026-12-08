@@ -1,0 +1,24 @@
+{
+ "task": "GLM-H17-139",
+ "round": "r4",
+ "runs": [
+  {
+   "platform": "PlayMode",
+   "file": "r4-playmode.xml",
+   "total": 1,
+   "passed": 1,
+   "failed": 0,
+   "skipped": 0,
+   "note": "new/changed tests only: SavedSceneOperator_UnseenChoice_OperatesTracesCaptures (per review: do not re-run unchanged tests; the r3 suite's 13/13 green at dc754b3c covers the unchanged scoring gates)"
+  }
+ ],
+ "artifacts": [
+  "evidence/GLM-H17-139/scene.png",
+  "evidence/GLM-H17-139/trace.json"
+ ],
+ "notes": "r4 closure for review MSG-CODEX-H17-139-R3-REWORK-20261208-1624 (operability). RETAINED per review: the stable-epoch revision ledger and claimed-driver causal gates are untouched (shared Host/Router/Driver not edited). (1) OPERATOR: new task-owned MultiDigitCoactivationOperator turns the saved scene into an operable exercise - an operator choice of EITHER HAND and any legal two/three finger set opens the authorized MANUAL lane (the router claims the scored drivers through the production ControllerHandPair wiring at the neutral frame), measures real per-channel targets through routed intent (command-converge-read-restore), configures the observer on the settled neutral, drives the coactivation through routed frames and displays live per-digit results. (2) DISPLAY: a world-space StatusDisplay readout shows the trial choice (side + fingers), the authorization provenance (source=Manual epoch=1 rev=N routed=yes), each target digit's error/REACHED state, leakage/onset skew/dwell progress and the final verdict; an EvidenceCamera (solid background) frames both hands + readout. The provenance label orientation was fixed so the capture reads correctly. (3) TRACE: every scored observation records receipt time (lab receive clock), epoch/revision/source/side, per-digit ACTUAL bone deltas vs targets, error, reached, leakage, dwell and achieved; the trace is written to evidence/GLM-H17-139/trace.json (5 samples, LEFT ring+little, final dwell 0.30/0.30, achieved=true). (4) UNSEEN CHOICE EVIDENCE: the capture screenshot uses a choice NO prior test used - LEFT hand ring+little - and shows the trial reaching ACHIEVED with both digits REACHED and the Manual routed source, readable in evidence/GLM-H17-139/scene.png. The acceptance test SavedSceneOperator_UnseenChoice_OperatesTracesCaptures drives the whole flow end-to-end in PlayMode (Unity 2022.3.62f3c1 batchmode EXIT=0); XML/log sanitized (parse-verified); software simulation only, no patient measurement.",
+ "provenance": {
+  "softwareOutput": "virtual-hand simulation",
+  "patientMeasurement": "none"
+ }
+}

@@ -39,6 +39,10 @@ namespace Neuralife.VirtualHand.Tests
             StringAssert.Contains("ElenaHand_R", yaml);
             StringAssert.Contains("ProvenanceLabel", yaml);
             StringAssert.Contains("AuthorizedIngress", yaml);
+            // r4: the scene is operable — operator + camera + readout
+            StringAssert.Contains("MultiDigitCoactivationOperator", yaml);
+            StringAssert.Contains("EvidenceCamera", yaml);
+            StringAssert.Contains("StatusDisplay", yaml);
         }
 
         HandJointLab _lab;
@@ -756,6 +760,96 @@ namespace Neuralife.VirtualHand.Tests
             yield return null;
             yield return null;
             yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator SavedSceneOperator_UnseenChoice_OperatesTracesCaptures()
+        {
+            // r4 (review MSG-CODEX-H17-139-R3-REWORK-20261208-1624): the
+            // saved scene must be OPERABLE — an operator choice of side +
+            // an UNSEEN legal finger set (every prior test used the right
+            // hand with index/middle(/ring); this trial picks LEFT
+            // ring+little) opens the authorized route, drives the
+            // coactivation, displays per-digit results with the source,
+            // records a per-digit bone trace and leaves a readable
+            // screenshot as visual evidence.
+            yield return LoadSavedScene();
+            var rootGo = GameObject.Find("MultiDigitCoactivationLabRoot");
+            Assert.IsNotNull(rootGo, "the saved scene root loads");
+            var op = rootGo.GetComponentInChildren<MultiDigitCoactivationOperator>(
+                true);
+            Assert.IsNotNull(op, "the saved scene carries the operator");
+            var cam = rootGo.GetComponentInChildren<Camera>();
+            Assert.IsNotNull(cam, "the saved scene has an evidence camera");
+            var status = op.statusText;
+            Assert.IsNotNull(status, "the saved scene has the readout");
+            if (!op.lab.IsBound) op.lab.Bind();
+            Assert.IsTrue(op.lab.IsBound, "the saved lab binds both rigs");
+
+            // the UNSEEN operator choice: LEFT hand, ring+little
+            Assert.IsTrue(op.StartTrial(HandSide.Left,
+                new[] { "ring", "little" }), "trial starts (r: " +
+                op.LastStartRefusal + ")");
+
+            // wait for the trial to run to completion (real seconds —
+            // the routed composer integrates in the time domain)
+            float waited = 0f;
+            while (op.TrialRunning && waited < 120f)
+            {
+                yield return new WaitForSecondsRealtime(0.5f);
+                waited += 0.5f;
+            }
+            Assert.IsFalse(op.TrialRunning,
+                "the trial finished (waited " + waited + "s)");
+            Assert.IsTrue(op.observer.Report != null &&
+                          op.observer.Report.Achieved,
+                "the unseen operator choice achieves (refusal: " +
+                op.observer.LastRefusal + ")");
+
+            // the readout shows every target result AND the source
+            var text = status.text;
+            StringAssert.Contains("ring", text);
+            StringAssert.Contains("little", text);
+            StringAssert.Contains("REACHED", text);
+            StringAssert.Contains("ACHIEVED", text);
+            StringAssert.Contains("source=Manual", text);
+
+            // the trace records per-digit actual bone deltas + receipts
+            Assert.IsNotEmpty(op.Trace, "the trace recorded samples");
+            foreach (var s in op.Trace)
+            {
+                Assert.AreEqual(2, s.digits.Count);
+                foreach (var d in s.digits)
+                    Assert.AreEqual(3, d.actualDeg.Length);
+            }
+            var tracePath = op.WriteTrace();
+            Assert.IsNotEmpty(tracePath, "the trace wrote to disk");
+            var traceJson = System.IO.File.ReadAllText(tracePath);
+            StringAssert.Contains("actualDeg", traceJson);
+            StringAssert.Contains("receiptS", traceJson);
+
+            // visual evidence: render the evidence camera to a PNG
+            // (explicit Render + ReadPixels — batchmode-safe)
+            var rt = new RenderTexture(1280, 720, 24);
+            cam.targetTexture = rt;
+            cam.Render();
+            RenderTexture.active = rt;
+            var tex = new Texture2D(1280, 720, TextureFormat.RGB24, false);
+            tex.ReadPixels(new Rect(0, 0, 1280, 720), 0, 0);
+            tex.Apply();
+            RenderTexture.active = null;
+            cam.targetTexture = null;
+            var png = tex.EncodeToPNG();
+            Assert.IsNotNull(png, "the capture produced pixels");
+            var dir = System.IO.Path.Combine(Application.dataPath, "..",
+                "evidence", "GLM-H17-139");
+            if (!System.IO.Directory.Exists(dir))
+                System.IO.Directory.CreateDirectory(dir);
+            var pngPath = System.IO.Path.Combine(dir, "scene.png");
+            System.IO.File.WriteAllBytes(pngPath, png);
+            Assert.Greater(new System.IO.FileInfo(pngPath).Length, 1000L,
+                "the scene.png capture is non-trivial");
+            Debug.Log("[r4-diag] captured " + pngPath.Length + " bytes");
         }
     }
 }

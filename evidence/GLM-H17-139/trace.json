@@ -1,0 +1,214 @@
+{
+    "samples": [
+        {
+            "receiptS": 2.377456800000001,
+            "epoch": 1,
+            "revision": 4,
+            "source": "actual-bone-deg (target-relative)",
+            "side": "Left",
+            "digits": [
+                {
+                    "finger": "ring",
+                    "actualDeg": [
+                        13.108673095703125,
+                        16.17301368713379,
+                        13.924763679504395
+                    ],
+                    "targetDeg": [
+                        31.517820358276368,
+                        38.88543701171875,
+                        33.48000717163086
+                    ],
+                    "errorDeg": 60.676815032958987,
+                    "reached": false
+                },
+                {
+                    "finger": "little",
+                    "actualDeg": [
+                        15.502998352050782,
+                        11.918545722961426,
+                        8.197463989257813
+                    ],
+                    "targetDeg": [
+                        37.27460861206055,
+                        28.656448364257814,
+                        19.70977210998535
+                    ],
+                    "errorDeg": 50.021820068359378,
+                    "reached": false
+                }
+            ],
+            "leakageDeg": 0.0,
+            "dwellS": 0.0,
+            "achieved": false
+        },
+        {
+            "receiptS": 2.487263600000002,
+            "epoch": 1,
+            "revision": 5,
+            "source": "actual-bone-deg (target-relative)",
+            "side": "Left",
+            "digits": [
+                {
+                    "finger": "ring",
+                    "actualDeg": [
+                        31.405336380004884,
+                        38.74665451049805,
+                        33.360565185546878
+                    ],
+                    "targetDeg": [
+                        31.517820358276368,
+                        38.88543701171875,
+                        33.48000717163086
+                    ],
+                    "errorDeg": 0.3707084655761719,
+                    "reached": true
+                },
+                {
+                    "finger": "little",
+                    "actualDeg": [
+                        37.1415901184082,
+                        28.5542049407959,
+                        19.63945198059082
+                    ],
+                    "targetDeg": [
+                        37.27460861206055,
+                        28.656448364257814,
+                        19.70977210998535
+                    ],
+                    "errorDeg": 0.30558204650878909,
+                    "reached": true
+                }
+            ],
+            "leakageDeg": 0.0,
+            "dwellS": 0.0,
+            "achieved": false
+        },
+        {
+            "receiptS": 2.5877315000000005,
+            "epoch": 1,
+            "revision": 6,
+            "source": "actual-bone-deg (target-relative)",
+            "side": "Left",
+            "digits": [
+                {
+                    "finger": "ring",
+                    "actualDeg": [
+                        31.517820358276368,
+                        38.88543701171875,
+                        33.48000717163086
+                    ],
+                    "targetDeg": [
+                        31.517820358276368,
+                        38.88543701171875,
+                        33.48000717163086
+                    ],
+                    "errorDeg": 0.0,
+                    "reached": true
+                },
+                {
+                    "finger": "little",
+                    "actualDeg": [
+                        37.27460861206055,
+                        28.656448364257814,
+                        19.70977210998535
+                    ],
+                    "targetDeg": [
+                        37.27460861206055,
+                        28.656448364257814,
+                        19.70977210998535
+                    ],
+                    "errorDeg": 0.0,
+                    "reached": true
+                }
+            ],
+            "leakageDeg": 0.0,
+            "dwellS": 0.10049779713153839,
+            "achieved": false
+        },
+        {
+            "receiptS": 2.688091400000001,
+            "epoch": 1,
+            "revision": 7,
+            "source": "actual-bone-deg (target-relative)",
+            "side": "Left",
+            "digits": [
+                {
+                    "finger": "ring",
+                    "actualDeg": [
+                        31.517820358276368,
+                        38.88543701171875,
+                        33.48000717163086
+                    ],
+                    "targetDeg": [
+                        31.517820358276368,
+                        38.88543701171875,
+                        33.48000717163086
+                    ],
+                    "errorDeg": 0.0,
+                    "reached": true
+                },
+                {
+                    "finger": "little",
+                    "actualDeg": [
+                        37.27460861206055,
+                        28.656448364257814,
+                        19.70977210998535
+                    ],
+                    "targetDeg": [
+                        37.27460861206055,
+                        28.656448364257814,
+                        19.70977210998535
+                    ],
+                    "errorDeg": 0.0,
+                    "reached": true
+                }
+            ],
+            "leakageDeg": 0.0,
+            "dwellS": 0.2008582055568695,
+            "achieved": false
+        },
+        {
+            "receiptS": 2.7885039999999998,
+            "epoch": 1,
+            "revision": 8,
+            "source": "actual-bone-deg (target-relative)",
+            "side": "Left",
+            "digits": [
+                {
+                    "finger": "ring",
+                    "actualDeg": [
+                        31.517820358276368,
+                        38.88543701171875,
+                        33.48000717163086
+                    ],
+                    "targetDeg": [
+                        31.517820358276368,
+                        38.88543701171875,
+                        33.48000717163086
+                    ],
+                    "errorDeg": 0.0,
+                    "reached": true
+                },
+                {
+                    "finger": "little",
+                    "actualDeg": [
+                        37.27460861206055,
+                        28.656448364257814,
+                        19.70977210998535
+                    ],
+                    "targetDeg": [
+                        37.27460861206055,
+                        28.656448364257814,
+                        19.70977210998535
+                    ],
+                    "errorDeg": 0.0,
+                    "reached": true
+                }
+            ],
+            "leakageDeg": 0.0,
+            "dwellS": 0.3012421131134033,
+            "achieved": true
+        }
+    ]
+}
