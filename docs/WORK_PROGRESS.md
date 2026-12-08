@@ -10,6 +10,15 @@
 - 新增合成掌型断言：5°食指展开映射到20通道索引7；活动食指展开下，拇指半对掌弧映射到索引3，并保留未目标食指通道；另加双目标拇指/食指同时求解断言。因正式调度仍为 SAFE_STOP，本轮未运行 Unity 测试；没有 XML、实际 Elena 场景运行或轨迹证据。`git diff --check` 通过只代表补丁空白格式检查，不代表编译或运动验收。
 - 该提交只推进 A4 算法，不构成阶段验收。实际 Transform 对照、真实运行时残差、左右手独立性、双模式/追踪输入和运动质量 XML仍待验证；不把合成目标称为人体测量。
 
+## 2026-12-08｜A2 独立关节候选接入 A4 Optical Provider
+
+- 开始前重新读取远端：R20 `a0fb6473cadd44de2255b57c502783893540dea2`；追踪参考 `50a69610f9e31c1f588e11db49360a1c883a38ef`；A2 候选分支最新 HEAD `48cbfc1a76da440c8b58ec41e2a9e7c8106bf73c`；A4 当前父提交 `27a86bb379330e3420fc8cc3a024e916b8a51e85`；A6 分支 `52a57c4de0584d769f4af49e4392ad5d81111a97`。A2 候选 HEAD 相对其测试提交 `2e8ae0ea651c3714a3f2a95d14b921f775239d27` 的运行时代码和定向测试无差异。
+- 采用 A2 已有候选实现，不另写一套重定向算法：`HandJointRetargeter` 增加 `IndependentJointAngles` 分支；`XRHandsPoseProvider` 默认仍为 `LegacyPerFingerCurl`，仅选择候选模式时切换 20 通道计算。两种模式仍通过同一个 Provider → Router → Host 授权 → Driver 链路，不新增骨骼写入器。
+- 从 A2 最新远端分支逐文件接入 `HandJointRetargeter.cs`、`XRHandsPoseProvider.cs`、`HandJointRetargeterChannelTests.cs` 及其 `.meta`、`R12FirstPersonRuntimeTests.cs`；未覆盖或修改 H02 公共 Host/Router/Driver/Controller 工作文件。已有双侧控制—骨骼映射见 `evidence/Neuralife/A2-control-bone-map-20261208/`。
+- 源候选测试证据来自相同 A2 代码提交：EditMode 714/714；候选单手路由与双侧路由 PlayMode 定向 XML 均通过；完整 PlayMode 119 项中 102 通过、17 失败，失败集合与 R20 基线完全相同。原始 XML 和轨迹 SHA 见 `evidence/Neuralife/A2-mode-integration-20261208.md`。这些是 A2 来源候选证据，不等同于本 A4 集成分支回归。
+- 本轮没有启动 Unity 或正式实验；当前 A4 集成没有新 XML、场景实测或新运动轨迹，原因是正式调度仍为 `SAFE_STOP`。A2 候选的测试输入是软件合成输入；不会称为真人或光学测量。`IndependentJointAngles` 仍未校准实际 Elena 左右手的屈曲轴、展开极性/ROM和对掌误差，因此维持显式 opt-in。
+- 当前阶段仍未验收：R20 `MissingCollider` 基线故障、目标/预测/实际残差对照、Optical 丢帧恢复、真实双侧差异与轨迹均待后续合法运行窗口。
+
 ## 固定协作约定（2026-11-17）
 
 - 每30分钟在当前Codex聊天检查并推进一次，自动化名称“虚拟手协作调度”，ID `automation-2`，状态已启用。
