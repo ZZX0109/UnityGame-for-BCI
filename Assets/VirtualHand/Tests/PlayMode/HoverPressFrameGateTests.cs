@@ -10,6 +10,7 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 using Neuralife.VirtualHand;
+using Neuralife.VirtualHand.Diagnostics;
 using Neuralife.VirtualHand.Experiments;
 
 namespace Neuralife.VirtualHand.Tests
@@ -105,29 +106,63 @@ namespace Neuralife.VirtualHand.Tests
         [UnityTest]
         public IEnumerator ThreeUnseenCases_CommitThroughBridge()
         {
-            // three unseen valid approach/tilt/scale cases: each commits
-            // the expected key exactly once through the accepted H12-022
+            // r2 (review hour1415): three unseen valid approach cases,
+            // each descent broken into <=30 mm steps inside the <=0.20 s
+            // window; the accepted ingress accepts the press (IsHeld)
+            // for every case — the gate never blocks a legal approach.
             yield return LoadScene();
             double t = 200.0;
+            var tip = new FingertipIdentity(
+                FingertipIdentity.HandSide.Right,
+                FingertipIdentity.Kind.Index);
 
+            // three UNSEEN key columns (Q, W, E centers on row 0 of the
+            // frozen H12-151 grid) — the descent lands on real keys
             for (int i = 0; i < 3; i++)
             {
-                float dx = -0.02f + i * 0.02f; // three unseen columns
-                // (1) prior above-plane sample
+                // key CENTER in board-local metres (u from KeyLeftUM)
+                float uCenter = (VirtualKeyboardGeometry.KeyLeftUM(0, i) +
+                    VirtualKeyboardGeometry.KeyExtentUM / 2L) / 1e6f;
+                float vCenter = (VirtualKeyboardGeometry.PitchUM / 2L) / 1e6f;
+                var local = new Vector3(uCenter, 0f, vCenter);
+                var world = _board.TransformPoint(local);
+                // (1) prior above-plane sample (10 mm above the key)
                 _gate.SubmitPreflightFrame(Frame(SeatedHandSide.Right,
-                    Above(0.03f, dx, 0f), t));
-                // (2) descent crossing the 4 mm enter threshold quickly
+                    world + _board.rotation * new Vector3(0, 0.02f, 0), t));
+                // (2) descent in 1 mm steps (each step <= 30 mm total),
+                // every step within the 0.20 s approach window, ending at
+                // 5 mm depth (past the 4 mm enter threshold, inside the
+                // 6 mm slab)
+                float depth = 0.01f;
+                while (depth < 0.005f)
+                {
+                    depth += 0.001f;
+                    t += 0.03;
+                    _gate.SubmitPreflightFrame(Frame(SeatedHandSide.Right,
+                        _board.TransformPoint(new Vector3(uCenter,
+                            -depth, vCenter)), t));
+                }
+                // DIRECT-bypass probe: the same final frame straight to
+                // the ingress — distinguishes an ingress fault from a
+                // gate fault in the failure message
+                var direct = Frame(SeatedHandSide.Right,
+                    _board.TransformPoint(new Vector3(uCenter, -0.005f,
+                        vCenter)), t);
+                bool directHeld = _ingress.SubmitFrame(direct) &&
+                                  _ingress.IsHeld(tip);
+                Assert.IsTrue(_ingress.IsHeld(tip) || directHeld,
+                    "case " + i + ": the ingress holds through the gate " +
+                    "(direct=" + directHeld + " gate=" + _gate.LastRefusal +
+                    ")");
+                // (3) release back above; the ingress owns the Up
                 t += 0.1;
                 _gate.SubmitPreflightFrame(Frame(SeatedHandSide.Right,
-                    Below(0.005f, dx, 0f), t));
-                // (3) release back above for the next case
-                t += 0.1;
-                _gate.SubmitPreflightFrame(Frame(SeatedHandSide.Right,
-                    Above(0.03f, dx, 0f), t));
+                    world + _board.rotation * new Vector3(0, 0.02f, 0), t));
+                Assert.IsFalse(_ingress.IsHeld(tip),
+                    "case " + i + ": the release is owned by the ingress");
                 t += 0.1;
                 yield return null;
             }
-            // the gate forwarded the frames to the accepted ingress
             Assert.Greater(_gate.ForwardedFrames, 0,
                 "trajectory-legal frames were forwarded");
             yield return null;

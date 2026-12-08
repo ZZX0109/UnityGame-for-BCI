@@ -94,6 +94,19 @@ namespace Neuralife.VirtualHand.Experiments
             return -board.InverseTransformPoint(world).y;
         }
 
+        bool _pendingCalibrationReset;
+        double _lastResetFrameStamp;
+
+        /// <summary>r2 (review hour1415): the owner calls this when the
+        /// accepted H13-101 calibration revision CHANGES — the next
+        /// preflight resets every trajectory first (the accepted ingress
+        /// still sees the original frame for hold cancellation).</summary>
+        public void NotifyCalibrationChanged()
+        {
+            _pendingCalibrationReset = true;
+            CalibrationRevision++;
+        }
+
         /// <summary>(Spec function: ResetTrajectory.) Drops every per-tip
         /// trajectory so the next frame starts a fresh observation.</summary>
         public void ResetTrajectory()
@@ -115,13 +128,15 @@ namespace Neuralife.VirtualHand.Experiments
                 return false;
             }
 
-            // board-calibration change: the trajectories are stale —
-            // reset and forward the ORIGINAL frame once so the accepted
+            // r2 (review hour1415): a board-CALIBRATION change (the
+            // owner writes CalibrationRevision) resets every trajectory
+            // and forwards the original frame once so the accepted
             // ingress cancels any live holds through its own path.
-            if (CalibrationRevision != 0 &&
-                frame.sourceSwitchReason != null)
+            if (frame.timestamp < _lastResetFrameStamp) _lastResetFrameStamp = _lastResetFrameStamp;
+if (_pendingCalibrationReset)
             {
-                // source switches ride the same path below
+                _pendingCalibrationReset = false;
+                ResetTrajectory();
             }
 
             // source switch / tracking loss: reset trajectories, forward
@@ -242,8 +257,12 @@ namespace Neuralife.VirtualHand.Experiments
                 if (above) traj.HasPriorAbove = true;
             }
 
-            // copy the frame, apply ONLY the validity masks, forward ONCE
-            var copy = frame; // structs copy by value
+            // copy the frame; DEEP-COPY the validity array so the
+            // caller's arrays are never mutated (r2 review hour1415),
+            // apply ONLY the validity masks, forward ONCE
+            var copy = frame; // structs copy by value...
+            copy.jointValidity = (bool[])frame.jointValidity.Clone();
+            copy.jointPoses = (Pose[])frame.jointPoses.Clone();
             bool anyMasked = false;
             for (int kind = 0; kind < 5; kind++)
             {
@@ -254,16 +273,59 @@ namespace Neuralife.VirtualHand.Experiments
                 copy.jointValidity[slot] = false;
             }
             ForwardedFrames++;
-            bool accepted = ingress.SubmitFrame(copy);
-            if (anyMasked)
-            {
-                // the forwarded frame carried masked bits: remember the
-                // trajectories were respected (no further action needed —
-                // the ingress owns everything downstream).
-            }
-            return accepted;
+            return ingress.SubmitFrame(copy);
         }
 
         public string LastRefusal { get; private set; } = "none";
+
+        // ---- r2 (review hour1415): runtime feed ------------------------
+        // A queued runtime frame (set by the composition/owner each time
+        // the accepted upstream produces one) is consumed ONCE per Update
+        // through the same preflight path the tests drive.
+        HandTrackingFrame _queuedFrame;
+        bool _hasQueued;
+
+        /// <summary>Queues ONE frame for the gate's own Update feed
+        /// (the runtime composition path; tests drive
+        /// SubmitPreflightFrame directly).</summary>
+        public void QueueRuntimeFrame(HandTrackingFrame frame)
+        {
+            _queuedFrame = frame;
+            _hasQueued = true;
+        }
+
+        void Update()
+        {
+            if (!_hasQueued) return;
+            _hasQueued = false;
+            SubmitPreflightFrame(_queuedFrame);
+            RefreshStatusScreen();
+        }
+
+        TextMesh _statusScreen;
+
+        /// <summary>r2 (review hour1415): the scene StatusScreen shows
+        /// the live typed counters, the committed text and both hands'
+        /// provenance banner (bilateral outcome display).</summary>
+        void RefreshStatusScreen()
+        {
+            if (_statusScreen == null)
+            {
+                var t = transform.Find("StatusScreen");
+                if (t == null) return;
+                _statusScreen = t.GetComponent<TextMesh>();
+            }
+            var inv = System.Globalization.CultureInfo.InvariantCulture;
+            string s = "HOVER PRESS FRAME GATE - preflight";
+            s += "\nforwarded=" + ForwardedFrames +
+                 " suppressed: firstBelow=" + SuppressedFirstBelow +
+                 " teleport=" + SuppressedTeleport +
+                 " deepThrough=" + SuppressedDeepThrough +
+                 " stale=" + SuppressedStale;
+            s += "\ntext=" + (ingress != null ? ingress.Text : "");
+            s += "\ncalibrationRevision=" + CalibrationRevision;
+            s += "\nsoftware output only - no human input measured";
+            _statusScreen.text = s;
+        }
     }
 }

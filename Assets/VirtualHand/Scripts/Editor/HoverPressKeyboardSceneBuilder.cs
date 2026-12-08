@@ -89,6 +89,27 @@ namespace Neuralife.VirtualHand.EditorTools
                 }
             }
 
+            // r2 (review hour1415): the live outcome display — the
+            // gate's typed suppression counters + the bridge's text,
+            // refreshed by the gate's own Update
+            if (root.transform.Find("StatusScreen") == null)
+            {
+                var statusGo = new GameObject("StatusScreen");
+                statusGo.transform.SetParent(root.transform, false);
+                statusGo.transform.position = new Vector3(0f, 0.09f, 0.28f);
+                statusGo.transform.rotation = Quaternion.Euler(15f, 0f, 0f);
+                var mesh = statusGo.AddComponent<TextMesh>();
+                mesh.fontSize = 48;
+                mesh.characterSize = 0.0045f;
+                mesh.anchor = TextAnchor.UpperCenter;
+                mesh.color = Color.white;
+                Font font = Resources.GetBuiltinResource<Font>(
+                    "LegacyRuntime.ttf");
+                mesh.font = font;
+                mesh.GetComponent<MeshRenderer>().sharedMaterial =
+                    font.material;
+            }
+
             // a capture camera for the evidence screenshot
             if (root.transform.Find("CaptureCamera") == null)
             {
