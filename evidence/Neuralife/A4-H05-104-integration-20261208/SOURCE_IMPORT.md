@@ -1,5 +1,9 @@
 # A4 H05-104 source integration
 
+## Trace baseline update
+
+The schema-v2 trace side metadata now includes each hand's trace-start applied controls, baseline local XYZW rotations for every captured bone, and baseline route source/source ID/epoch/revision. These values let the offline verifier recalculate rotation RMS, opposite-hand control deviation, and route-gated opposite-hand bone cross-talk. Existing schema-v1 traces remain replayable; their missing baselines are reported as incomplete recomputation coverage instead of inferred from frame zero.
+
 - Integration branch: `codex/neuralife-a4-h05-ik-integration-20261208`; published to GitHub after the user's explicit request. The original publication was `c0e218a352980beea7ca13801e1a726699fbe229`; authorized-ingress correction `e591301e6798682f09eaec163738ec31f9bbb623`; prior IK checkpoint `b58ecc7d46722f31232daa7768e88b9241cd3cfe`; four-finger spread update `5e73ab80d098540858b8244b75faa47971168479`; thumb-base opposition `4fa7be18ac411e26df9ca1e57e18ef5bb0a51a11`.
 - Import commit: `ecd6933ec9e1f963130d0bcde5ea52f2752e96fb`, parent `52a57c4de0584d769f4af49e4392ad5d81111a97` (A6 candidate on the fixed R20 lineage).
 - Host integration commit: `5ea0181af0a0190effc96997963ff257131b107b` (adds the missing single Host instance without editing Host source).

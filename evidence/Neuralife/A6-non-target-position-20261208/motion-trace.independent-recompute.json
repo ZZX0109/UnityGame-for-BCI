@@ -1,0 +1,163 @@
+{
+  "archiveSha256": "af497e3970eea22e43a604f32960c529ab2d861179205b227b90eb2c816bb2f1",
+  "baselineMetricMismatchCount": 0,
+  "controlMetricMismatchCount": 0,
+  "coordinateFrame": "FirstPersonWrist.transform-local; recomputed from each current wrist root per frame",
+  "failures": [],
+  "frameCount": 822,
+  "independentMetricCoverage": {
+    "complete": false,
+    "notRecomputed": [
+      "nonTargetBoneRotationDeltaRmsDeg",
+      "oppositeHandBoneCrossTalkRotationRmsDeg",
+      "oppositeHandControlDeviationRmsNormalized",
+      "targetBoneRotationDeltaRmsDeg"
+    ],
+    "recomputed": [
+      "controlErrorByChannel20",
+      "controlErrorRmsNormalized",
+      "controlJitterProxyRmsNormalizedPerSecond2",
+      "controlJitterRmsNormalizedPerSecond",
+      "controlSlewRateRmsNormalizedPerSecond",
+      "nonTargetBonePositionDisplacementRmsUnityUnits"
+    ]
+  },
+  "maxPerFrameRmsDifferenceUnityUnits": 2.312898249659523e-10,
+  "metric": "sqrt(sum squared wrist-local bone-origin displacement / finite non-target denominator)",
+  "perFrameMetricMismatchCount": 0,
+  "recomputationPassed": true,
+  "rmsToleranceUnityUnits": 1e-06,
+  "schema": "neuralife.a6.independent-motion-trace-recompute.v1",
+  "sides": {
+    "left": {
+      "allFrameRowsMatch": true,
+      "baselineAppliedControls20Available": false,
+      "baselineBoneLocalRotationsAvailable": false,
+      "baselineMetrics": {
+        "nonTargetBoneRotationDeltaRmsDeg": {
+          "maxAbsoluteDifference": 0.0,
+          "mismatchCount": 0,
+          "rowsCompared": 0
+        },
+        "oppositeHandBoneCrossTalkRotationRmsDeg": {
+          "maxAbsoluteDifference": 0.0,
+          "mismatchCount": 0,
+          "rowsCompared": 0
+        },
+        "oppositeHandControlDeviationRmsNormalized": {
+          "maxAbsoluteDifference": 0.0,
+          "mismatchCount": 0,
+          "rowsCompared": 822
+        },
+        "targetBoneRotationDeltaRmsDeg": {
+          "maxAbsoluteDifference": 0.0,
+          "mismatchCount": 0,
+          "rowsCompared": 0
+        }
+      },
+      "baselineRouteAvailable": false,
+      "boneCount": 69,
+      "controlMetrics": {
+        "controlError": {
+          "maxAbsoluteDifference": 0.0,
+          "mismatchCount": 0,
+          "rowsCompared": 822
+        },
+        "controlErrorByChannel20": {
+          "maxAbsoluteDifference": 0.0,
+          "mismatchCount": 0,
+          "rowsCompared": 822
+        },
+        "controlJitterProxy": {
+          "maxAbsoluteDifference": 3.814697265625e-06,
+          "mismatchCount": 0,
+          "rowsCompared": 822
+        },
+        "controlSlewRate": {
+          "maxAbsoluteDifference": 3.725290298461914e-09,
+          "mismatchCount": 0,
+          "rowsCompared": 822
+        },
+        "legacyControlJitterRate": {
+          "maxAbsoluteDifference": 3.725290298461914e-09,
+          "mismatchCount": 0,
+          "rowsCompared": 822
+        }
+      },
+      "integrityReceiptMatchesLastFrame": true,
+      "nonTargetDenominatorLastFrame": 68,
+      "nonTargetRmsLastFrameUnityUnits": 0.0052910648264058386,
+      "nonTargetRmsPeakFrameIndex": 821,
+      "nonTargetRmsPeakUnityUnits": 0.0052910648264058386,
+      "perFrameMetricMismatchCount": 0,
+      "targetBoneCountExcluded": 1
+    },
+    "right": {
+      "allFrameRowsMatch": true,
+      "baselineAppliedControls20Available": false,
+      "baselineBoneLocalRotationsAvailable": false,
+      "baselineMetrics": {
+        "nonTargetBoneRotationDeltaRmsDeg": {
+          "maxAbsoluteDifference": 0.0,
+          "mismatchCount": 0,
+          "rowsCompared": 0
+        },
+        "oppositeHandBoneCrossTalkRotationRmsDeg": {
+          "maxAbsoluteDifference": 0.0,
+          "mismatchCount": 0,
+          "rowsCompared": 0
+        },
+        "oppositeHandControlDeviationRmsNormalized": {
+          "maxAbsoluteDifference": 0.0,
+          "mismatchCount": 0,
+          "rowsCompared": 0
+        },
+        "targetBoneRotationDeltaRmsDeg": {
+          "maxAbsoluteDifference": 0.0,
+          "mismatchCount": 0,
+          "rowsCompared": 0
+        }
+      },
+      "baselineRouteAvailable": false,
+      "boneCount": 69,
+      "controlMetrics": {
+        "controlError": {
+          "maxAbsoluteDifference": 0.0,
+          "mismatchCount": 0,
+          "rowsCompared": 822
+        },
+        "controlErrorByChannel20": {
+          "maxAbsoluteDifference": 0.0,
+          "mismatchCount": 0,
+          "rowsCompared": 822
+        },
+        "controlJitterProxy": {
+          "maxAbsoluteDifference": 0.0,
+          "mismatchCount": 0,
+          "rowsCompared": 822
+        },
+        "controlSlewRate": {
+          "maxAbsoluteDifference": 0.0,
+          "mismatchCount": 0,
+          "rowsCompared": 822
+        },
+        "legacyControlJitterRate": {
+          "maxAbsoluteDifference": 0.0,
+          "mismatchCount": 0,
+          "rowsCompared": 822
+        }
+      },
+      "integrityReceiptMatchesLastFrame": true,
+      "nonTargetDenominatorLastFrame": 69,
+      "nonTargetRmsLastFrameUnityUnits": 0.0,
+      "nonTargetRmsPeakFrameIndex": 0,
+      "nonTargetRmsPeakUnityUnits": 0.0,
+      "perFrameMetricMismatchCount": 0,
+      "targetBoneCountExcluded": 0
+    }
+  },
+  "sourceScope": "XRHandsPoseProvider.GetFrame / IsTypedPayloadValid for optional pre-retarget joint input, plus VirtualHandHost authorized snapshot / HandInputRouter composed controls / HandRigDriver.LastControls and actual Elena Transform readback, sampled in LateUpdate.",
+  "traceFileName": "motion-trace.json.gz",
+  "uncompressedJsonSha256": "297622f3cac351962d1a7c3e8c16608e464802a922f2c0891cedc6843eceec80",
+  "unit": "Unity units; no metres conversion inferred"
+}

@@ -444,10 +444,31 @@ namespace Neuralife.VirtualHand.PlayTests
                 Does.Contain("FirstPersonWrist.transform-local"));
             Assert.That(leftMetadata.controlBindings, Is.Not.Empty,
                 "the trace must export the channel-to-bone mapping used to define non-targets");
+            Assert.That(leftMetadata.baselineRouteAvailable, Is.True);
+            Assert.That(leftMetadata.baselineRouteSource, Is.EqualTo("Manual"));
+            Assert.That(leftMetadata.baselineRouteSourceId, Is.Not.Empty);
+            Assert.That(leftMetadata.baselineRouteEpoch, Is.GreaterThanOrEqualTo(0));
+            Assert.That(leftMetadata.baselineRouteRevision, Is.GreaterThanOrEqualTo(0));
+            Assert.That(leftMetadata.baselineAppliedControls20Available, Is.True);
+            Assert.That(leftMetadata.baselineAppliedControls20, Has.Length.EqualTo(20));
+            Assert.That(leftMetadata.baselineAppliedControls20[0],
+                Is.EqualTo(originalLeftControl).Within(0.001f));
+            Assert.That(leftMetadata.baselineBoneLocalRotationsAvailable, Is.True);
+            Assert.That(leftMetadata.baselineBoneLocalRotationCoordinateFrame,
+                Does.Contain("Transform.localRotation"));
+            Assert.That(leftMetadata.baselineBoneLocalRotationsXyzw,
+                Has.Length.EqualTo(leftMetadata.boneCount * 4));
             Assert.That(leftMetadata.baselineBoneWristLocalPositionsUnityUnits,
                 Has.Length.EqualTo(leftMetadata.boneCount * 3));
             Assert.That(leftMetadata.baselineBoneWristLocalPositionValid,
                 Has.Length.EqualTo(leftMetadata.boneCount));
+            Assert.That(rightMetadata.baselineAppliedControls20Available, Is.True);
+            Assert.That(rightMetadata.baselineAppliedControls20, Has.Length.EqualTo(20));
+            Assert.That(ControlsNear(rightMetadata.baselineAppliedControls20,
+                rightControlsBefore, 0.001f), Is.True);
+            Assert.That(rightMetadata.baselineBoneLocalRotationsAvailable, Is.True);
+            Assert.That(rightMetadata.baselineBoneLocalRotationsXyzw,
+                Has.Length.EqualTo(rightMetadata.boneCount * 4));
             Assert.That(rightMetadata.baselineBoneWristLocalPositionsUnityUnits,
                 Has.Length.EqualTo(rightMetadata.boneCount * 3));
             Assert.That(rightMetadata.baselineBoneWristLocalPositionValid,

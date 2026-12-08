@@ -55,6 +55,18 @@ The focused PlayMode case covers the real imported Elena transforms, mapping met
 - Test XML hashes: EditMode `405927329bc328fd67d26ccda0ec623a3159cedeeef00b6e040682c22d8b73d0`; PlayMode `1a3df33f56a205a99fde3d24b68113963695e67f2170e9cfa75c3ab9a7ca770d`.
 - [motion-trace.integrity.json](motion-trace.integrity.json) records the frame count, coordinate frame, units, denominators, side results, and hashes.
 
+## Baseline metadata and independent recomputation
+
+Schema-v2 traces now preserve, per side, the trace-start applied 20-channel vector, every bone's trace-start local XYZW rotation, and the routed source/source ID/epoch/revision. Together with the existing per-frame Transform and route readbacks, these baselines make target/non-target rotation RMS, opposite-hand control deviation, and the gated opposite-hand bone cross-talk metric independently recomputable. The replay reader still accepts both schema v1 and v2; the new side-metadata fields are ignored by replay.
+
+The offline verifier checks archive and JSON integrity, recomputes wrist-local non-target position RMS and the control error, control error vector, slew-rate, legacy rate, and smoothness-proxy metrics, and recomputes baseline-derived metrics when the archive contains their baselines. Run it with:
+
+```powershell
+python evidence/Neuralife/A6-non-target-position-20261208/recompute_motion_trace.py evidence/Neuralife/A6-non-target-position-20261208/motion-trace.json.gz
+```
+
+The checked-in archive is schema v1 and predates the new baseline fields. Its 822 frames × 2 sides produce zero non-target-position mismatches and zero mismatches across 8,220 side/frame control-metric groups. The report sets `independentMetricCoverage.complete` to `false` and explicitly lists four baseline-derived metrics it cannot independently verify for this older archive: target and non-target bone rotation RMS, opposite-hand control deviation, and opposite-hand bone cross-talk. A future schema-v2 capture can cover those metrics. This report is an offline recomputation of the existing archive, not a new Unity run.
+
 ## Remaining A6 work
 
 This slice does not establish the 26-joint tracking-to-20-control mapping, IK fingertip residuals, optical input, true source-to-bone latency, or the rest of the A6 quality metrics. The metric's Unity-unit values are not physical distances until the rig scale is independently validated. Production was not merged or changed.

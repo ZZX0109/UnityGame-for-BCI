@@ -67,6 +67,16 @@ namespace Neuralife.VirtualHand.Diagnostics
             public string[] bilateralCrossTalkBonePaths;
             public MotionTraceControlBinding[] controlBindings;
             public int boneCount;
+            public bool baselineRouteAvailable;
+            public string baselineRouteSource;
+            public string baselineRouteSourceId;
+            public long baselineRouteEpoch;
+            public long baselineRouteRevision;
+            public bool baselineAppliedControls20Available;
+            public float[] baselineAppliedControls20;
+            public bool baselineBoneLocalRotationsAvailable;
+            public string baselineBoneLocalRotationCoordinateFrame;
+            public float[] baselineBoneLocalRotationsXyzw;
             public string boneWristLocalPositionCoordinateFrame;
             public bool[] baselineBoneWristLocalPositionValid;
             public float[] baselineBoneWristLocalPositionsUnityUnits;
@@ -1483,6 +1493,21 @@ namespace Neuralife.VirtualHand.Diagnostics
                     bilateralCrossTalkBonePaths = crossTalkTargets.ToArray(),
                     controlBindings = bindings.ToArray(),
                     boneCount = paths.Length,
+                    baselineRouteAvailable = true,
+                    baselineRouteSource = _motionTraceBaselineSources[sideIndex].ToString(),
+                    baselineRouteSourceId = _motionTraceBaselineSourceIds[sideIndex] ?? string.Empty,
+                    baselineRouteEpoch = _motionTraceBaselineEpochs[sideIndex],
+                    baselineRouteRevision = _motionTraceBaselineRevisions[sideIndex],
+                    baselineAppliedControls20Available = HasTraceControlFrame(
+                        _motionTraceBaselineControls[sideIndex]),
+                    baselineAppliedControls20 = TraceClone(
+                        _motionTraceBaselineControls[sideIndex]),
+                    baselineBoneLocalRotationsAvailable = _motionTraceBaselineRotations[sideIndex] != null &&
+                        _motionTraceBaselineRotations[sideIndex].Length == paths.Length,
+                    baselineBoneLocalRotationCoordinateFrame =
+                        "Each bone Transform.localRotation relative to its parent; XYZW",
+                    baselineBoneLocalRotationsXyzw = TraceQuaternionArray(
+                        _motionTraceBaselineRotations[sideIndex]),
                     boneWristLocalPositionCoordinateFrame = rig.Wrist != null
                         ? "FirstPersonWrist.transform-local; Unity units; each frame relative to that side's current wrist root"
                         : "UNAVAILABLE: FirstPersonWrist transform is not bound",
@@ -1537,6 +1562,7 @@ namespace Neuralife.VirtualHand.Diagnostics
                     "controlJitterProxyRmsNormalizedPerSecond2: in the 20-channel normalized control space, RMS of 2*(current control rate - previous control rate)/(current frame delta + previous frame delta); unit = normalized control/s^2; denominator = finite paired rates, maximum 20, requiring three consecutive frames in the same routed source epoch; measurement layer = Driver output. This discrete smoothness proxy does not isolate frequency-domain tremor.",
                     "targetBoneRotationDeltaRmsDeg: RMS geodesic local rotation change from trace-start baseline for bones bound to the selected channel; denominator = bound bones; actual rig readback.",
                     "nonTargetBoneRotationDeltaRmsDeg: RMS geodesic local rotation change from trace-start baseline for bones not bound to the selected channel; denominator = unbound bones; actual rig readback.",
+                    "Trace-start baselineAppliedControls20 (20 normalized [0,1] control fractions) and baselineBoneLocalRotationsXyzw plus baseline route source/sourceId/epoch/revision are recorded in side metadata so control deviation, rotation RMS, and gated opposite-hand bone cross-talk can be independently recomputed.",
                     "nonTargetBonePositionDisplacementRmsUnityUnits: per-bone-origin Euclidean displacement RMS from the trace-start baseline after expressing each actual bone position in that side's current FirstPersonWrist.transform-local frame; unit = Unity units (no metres conversion inferred); denominator = finite baseline/current position pairs for non-target bones, maximum = that side's boneCount; target-side selected-control bindings are excluded and opposite-side paths are non-target for a unilateral trial; baseline and per-frame positions plus validity masks are exported for recomputation; measurement layer = actual Elena Transform readback.",
                     "oppositeHandControlDeviationRmsNormalized: RMS opposite-hand applied controls from trace-start baseline; denominator = finite channels, maximum 20; bilateral output.",
                     "oppositeHandBoneCrossTalkRotationRmsDeg: RMS Quaternion.Angle from trace-start baseline for the opposite-side paths listed in bilateralCrossTalkBonePaths (mapped to the selected control; all bones for whole-hand trials); unit = degrees in each bone's local rotation frame; denominator = finite mapped bones; actual rig Transform readback. Valid only while the target side has a newer routed MANUAL/REPLAY revision in its original epoch and the opposite side remains at its exact routed source/epoch/revision baseline.",
@@ -1872,6 +1898,22 @@ namespace Neuralife.VirtualHand.Diagnostics
 
         static float[] TraceQuaternion(Quaternion value) =>
             new[] { value.x, value.y, value.z, value.w };
+
+        static float[] TraceQuaternionArray(Quaternion[] values)
+        {
+            if (values == null) return Array.Empty<float>();
+            var flattened = new float[values.Length * 4];
+            for (int i = 0; i < values.Length; i++)
+            {
+                Quaternion value = values[i];
+                int offset = i * 4;
+                flattened[offset] = value.x;
+                flattened[offset + 1] = value.y;
+                flattened[offset + 2] = value.z;
+                flattened[offset + 3] = value.w;
+            }
+            return flattened;
+        }
 
         static bool TraceIsFinite(float value) => !float.IsNaN(value) && !float.IsInfinity(value);
 
