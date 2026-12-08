@@ -1,0 +1,25 @@
+{
+ "task": "GLM-H17-145",
+ "round": "r1",
+ "runs": [
+  {
+   "platform": "PlayMode",
+   "file": "results-r1.xml",
+   "filter": "Neuralife.VirtualHand.Tests.PoseGuidanceGhostTests",
+   "total": 3,
+   "passed": 3,
+   "failed": 0,
+   "skipped": 0,
+   "unityExit": 0
+  }
+ ],
+ "artifacts": [
+  "Assets/VirtualHand/Scenes/Diagnostics/PoseGuidanceLab.unity",
+  "evidence/GLM-H17-145/trace.json",
+  "evidence/GLM-H17-145/scene.png"
+ ],
+ "codeSha": "830986ad",
+ "notes": "r1 delivers the display-only PRESET_REFERENCE pose-guidance ghost beside the actual Elena hand in a new task-owned saved scene (PoseGuidanceLab.unity, builder PoseGuidanceLabBuilder.BuildScene). (1) GHOST: PoseGuidanceGhost.InstantiateGhost clones the real hand's hierarchy beside it, strips every Collider/Rigidbody/HandRigDriver/living script (authority zero), labels it <hand>_PRESET_REFERENCE, tints it in PlayMode. (2) PATTERN DISPLAY ONLY: ApplyPatternToGhost mirrors the accepted pattern target onto the ghost bones using the lab's own bound bone paths and the verifier's CALIBRATED full-flexion angles (thumb peak 10.3deg respected - no 90deg assumption); typed refusals for missing pattern/ghost/unbound lab/invalid phase. The real hand is never touched by the ghost; the actual motion path stays the accepted operator ramp seam. (3) GUIDANCE STATUS: the verifier's per-joint actual-vs-reference errors (n/mean/max) surface on the task-owned GuidanceScreen with the display-only provenance banner; RefreshStatus is derived state, never a second scorer. (4) SAVED SCENE + TESTS: deterministic builder; PoseGuidanceGhostTests covers zero-authority + real-hand-still-drives, ghost-only motion while actual frozen, unseen pattern order both sides + status/trace/screenshot artifacts. 3/3 PlayMode EXIT 0.",
+ "userCapability": "Run the pose-guidance exercise scene: a person selects a gesture pattern and sees a blue-tinted PRESET_REFERENCE ghost hand hold the target pose next to their actual, separately-driven hand, with per-joint actual-vs-reference error readouts on the guidance screen.",
+ "softwareOutputOnly": true
+}
