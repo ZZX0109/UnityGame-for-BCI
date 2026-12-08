@@ -1,0 +1,73 @@
+{
+ "task": "GLM-H13-102",
+ "round": "r6",
+ "suite": "Neuralife.VirtualHand.Tests.HoverPressFrameGateTests",
+ "platform": "PlayMode",
+ "unity": "2022.3.62f3c1 batchmode -runTests",
+ "summary": {
+  "total": "11",
+  "passed": "11",
+  "failed": "0"
+ },
+ "cases": [
+  {
+   "name": "BilateralLiveFeed_CommitsAndShowsOutcome",
+   "result": "Passed"
+  },
+  {
+   "name": "CalibrationChange_CancelsLiveHold",
+   "result": "Passed"
+  },
+  {
+   "name": "FirstBelow_Teleport_Lateral_NeverPress",
+   "result": "Passed"
+  },
+  {
+   "name": "NullArrays_RefusedTyped_NeverDereferenced",
+   "result": "Passed"
+  },
+  {
+   "name": "SavedScene_CapturePng",
+   "result": "Passed"
+  },
+  {
+   "name": "SourceSwitch_ResetsTrajectory_ForwardsOnce",
+   "result": "Passed"
+  },
+  {
+   "name": "StaleReplay_NeverPresses",
+   "result": "Passed"
+  },
+  {
+   "name": "ThreeUnseenCases_CommitThroughBridge",
+   "result": "Passed"
+  },
+  {
+   "name": "TiltedAndScaledBoards_CommitExactlyOnce",
+   "result": "Passed"
+  },
+  {
+   "name": "UnseenApproach_CommitsExactlyOneKey",
+   "result": "Passed"
+  },
+  {
+   "name": "VisualAcceptance_LegibleBilateralScene",
+   "result": "Passed"
+  }
+ ],
+ "receipts": {
+  "codeSha": "e74205fb688ad95b1ec58a61a418eb7786d7c141",
+  "codeShaNote": "the r6 code+evidence commit, measured from a clean tree BEFORE this receipts file exists",
+  "evidenceHeadSha": "final-HEAD-after-receipts-commit (documented in the receipt commit message; a file cannot contain its own committing SHA)",
+  "unityExitCode": "0",
+  "exitCodeSource": "measured by the runner, not hardcoded",
+  "capture": "scene.png (the SPEC artifact name) - post-commit bilateral screenshot: Elena hands both sides, two non-overprinting status screens fully in frame, SIMULATED PROBES banner legible"
+ },
+ "review_responses": {
+  "review_v19_task_stays_rework_until_visual_proof": "VisualAcceptance_LegibleBilateralScene renders the saved scene at the operator camera POST-COMMIT and verifies the acceptance PROGRAMMATICALLY instead of author eyeballing: (1) both screen anchors project inside the frustum (0.02..0.98 NDC on X and Y), (2) the screen text lines render at >= 12 px per line at the 1024x640 capture (legibility floor computed from characterSize, fontSize, camera distance and FOV), (3) skin-tone pixel clusters appear on BOTH halves of the frame (>40 samples each) proving the bilateral Elena hands are visible",
+  "review_v19_artifact_name": "the capture is written to the v2-spec artifact name evidence/GLM-H13-102/scene.png (results.json was delivered per-round as results-rN.json per the round convention; this file is results-r6.json)",
+  "review_v19_asmdef_freeze_granted": "acknowledged - the additive HoverKeyboard.asmdef references are frozen as the minimal exception; no further asmdef or accepted-file edits are planned",
+  "scope_discipline": "the only edit this round is the new test in the task-owned PlayMode test file plus the scene.png/log/xml evidence; production code, the saved scene and the accepted seams are untouched"
+ },
+ "result": "PASS"
+}
