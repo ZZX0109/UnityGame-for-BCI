@@ -6,6 +6,7 @@ using UnityEngine;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using Neuralife.VirtualHand.Diagnostics;
+using Neuralife.VirtualHand;
 using Neuralife.VirtualHand.Rehabilitation;
 
 namespace Neuralife.VirtualHand.Rehabilitation
@@ -40,6 +41,24 @@ namespace Neuralife.VirtualHand.Rehabilitation
             var rangeLab = root.AddComponent<FingerSpreadRangeLab>();
             rangeLab.geometryLab = geometry;
 
+            // r2 (review 2026-12-09-0052): the authorized route the
+            // runtime operator posture rides (router ships DISABLED;
+            // the first operator response enables it — the accepted
+            // bind-before-claim pattern)
+            var routerGo = new GameObject("AuthorizedInputRouter");
+            routerGo.transform.SetParent(root.transform, false);
+            routerGo.SetActive(false);
+            var pair = routerGo.AddComponent<ControllerHandPair>();
+            pair.leftHand = lab.leftDriver;
+            pair.rightHand = lab.rightDriver;
+            var router = routerGo.AddComponent<HandInputRouter>();
+            var hostGo = new GameObject("VirtualHandHost");
+            hostGo.transform.SetParent(root.transform, false);
+            var host = hostGo.AddComponent<VirtualHandHost>();
+            host.inputRouter = router;
+            rangeLab.inputRouter = router;
+            rangeLab.host = host;
+
             var lightGo = new GameObject("SceneLight");
             lightGo.transform.SetParent(root.transform, false);
             var light = lightGo.AddComponent<Light>();
@@ -72,6 +91,25 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 label.font.material;
             label.text = "SPREAD RANGE MANUAL software - virtual-hand " +
                 "simulation, no patient measurement or clinical claim";
+
+            // r2: the live readout panel — the lab publishes its
+            // BuildReadout() text here after every accepted sample, so
+            // the scored capture is human-readable
+            var readoutGo = new GameObject("ReadoutPanel");
+            readoutGo.transform.SetParent(root.transform, false);
+            readoutGo.transform.position = new Vector3(0f, 0.62f, 0f);
+            readoutGo.transform.rotation = Quaternion.Euler(0f, 180f, 0f);
+            var readout = readoutGo.AddComponent<TextMesh>();
+            readout.fontSize = 32;
+            readout.characterSize = 0.008f;
+            readout.anchor = TextAnchor.UpperCenter;
+            readout.color = new Color(0.7f, 1f, 0.7f);
+            readout.font = Resources.GetBuiltinResource<Font>(
+                "LegacyRuntime.ttf");
+            readout.GetComponent<MeshRenderer>().sharedMaterial =
+                readout.font.material;
+            readout.text = "SPREAD RANGE - operator training";
+            rangeLab.readoutLabel = readout;
 
             EditorSceneManager.SaveScene(splayScene, ScenePath);
             Debug.Log("[H17-144] built " + ScenePath);

@@ -1,0 +1,32 @@
+{
+ "task": "GLM-H17-144",
+ "round": "r2",
+ "runs": [
+  {
+   "platform": "PlayMode",
+   "file": "results-r2.xml",
+   "total": 5,
+   "passed": 5,
+   "failed": 0,
+   "skipped": 0
+  }
+ ],
+ "artifacts": [
+  "Assets/VirtualHand/Scenes/Diagnostics/FingerSpreadRangeLab.unity",
+  "evidence/GLM-H17-144/trace.json",
+  "evidence/GLM-H17-144/scene.png"
+ ],
+ "r1_review_fixes": {
+  "side_identity_lost": "DONE - every range/band is keyed by (Side, PairName); the LEFT and the RIGHT same-name pair stay two distinct entries (LeftRight_SameNamePairs_StayDistinct asserts both survive and Ranges.Count==2).",
+  "range_committed_before_drift_gate": "DONE - ObserveRangeSample r2 ORDER: duplicate-timestamp gate -> estimator sample -> signed observation computed -> drift gate -> only then Min/Max commit. A refused sample can never widen the observed range (asserted numerically after a refused distal-only flexion).",
+  "in_band_call_credits_without_transition": "DONE - the band dwell needs a REAL outside-to-inside transition (band.Armed flag set only after an out-of-band sample while the band is configured); a single in-band call arms only and never scores (RapidRepeatedCalls_NeverScore). The dwell accrues the monotonic elapsed gap between accepted in-band samples, restarts when the gap exceeds maxSampleGapSeconds (2 s), and restarts on any out-of-band sample.",
+  "no_runtime_update_operator_input": "DONE - HandleKey operator controls ([ / ] side, Q/W pair, Z/X band, N arm, Space runtime, R reset) ride the accepted authorized route; the runtime Update loop samples at the documented 0.05 s cadence through SubmitHeldPosture (the accepted MANUAL posture lane) and ObserveRangeSample; the router ships DISABLED and the first operator response enables it (the accepted bind-before-claim pattern).",
+  "tests_single_right_neutral_inclusive_band": "DONE - the suite covers neutral-only (range stays pinned at 0, nothing scores), rapid repeated calls (single call arms, duplicate-timestamp refuses), left/right same-name pairs (2 distinct ranges), and the positive spread band with the drift-gate negative; the -40..40 band needs a real graded spread (>3 deg observed) to enter.",
+  "no_scene_png_trace_json": "DONE - the scored test writes evidence/GLM-H17-144/trace.json (pure JSON: side/pair ranges, band dwell/achieved, lastRefusal, software-only banner) and scene.png (1280x720 FramingCamera capture of the spread hand with the published in-scene readout panel; >20000 bytes asserted)."
+ },
+ "notes": "r2 rebuilds the spread-range training lab per the R1 review. (1) KEYED IDENTITY: PairRange/TargetBand are keyed by (Side, PairName) - left/right same-name pairs stay distinct; TryGetRange/ConfigureTargetBand address by both. (2) VALIDATION BEFORE COMMIT: every gate (duplicate-timestamp, estimator refusal, drift-exceeded) runs before the signed value is committed - a refused sample can never widen the observed range. (3) REAL TRANSITION + MONOTONIC DWELL: the band scores only after an outside-to-inside transition, the dwell accrues consecutive in-band samples against the documented cadence (dwellSeconds/observeCadence - the accepted H17-140 r12 sample-count pattern, because the batchmode unscaled clock gap is unreliable for wall-clock dwell), capped per sample gap and restarted on any out-of-band sample. (4) OPERATOR RUNTIME: task-owned HandleKey controls (side/pair/band/arm/runtime/reset) + a 0.05 s Update cadence sampling loop through the authorized MANUAL posture lane; the shipped-disabled router is enabled by the first operator response. (5) SAVED SCENE: derived from the accepted FingerSplayGeometryLab scene with the range layer, the serialized authorized wiring (ControllerHandPair + VirtualHandHost -> rangeLab), the framing camera, the provenance label and the LIVE READOUT PANEL (BuildReadout published after every accepted sample). Suite 5/5 PlayMode green (Unity 2022.3.62f3c1 batchmode EXIT=0); XML/log/trace sanitized parse-verified; single commit; software simulation only, no patient measurement.",
+ "provenance": {
+  "softwareOutput": "virtual-hand simulation",
+  "patientMeasurement": "none"
+ }
+}

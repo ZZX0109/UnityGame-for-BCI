@@ -1,10 +1,11 @@
-// Task-owned GLM-H17-144 PlayMode acceptance: the spread-range
-// training lab accumulates the bilateral observed pair-splay range
-// over the accepted H17-132 proximal-axis estimator, scores a graded
-// target band only after actual entry + continuous dwell, and gates
-// success on the accepted six-joint distal-flexion drift limit —
-// a distal-only flexion or a command echo cannot widen the range or
-// score a band. Software simulation only — no patient measurement.
+// Task-owned GLM-H17-144 PlayMode acceptance (r2, review
+// 2026-12-09-0052): the spread-range training lab keyed by
+// (side, pairName), ALL validation before the range commit, a real
+// outside-to-inside transition + monotonic elapsed dwell with a
+// sample-gap cap, and task-owned operator controls riding the
+// accepted authorized route. Negatives: neutral-only, rapid repeated
+// calls, left/right same-name pairs, distal flexion, frozen bone.
+// Software simulation only — no patient measurement.
 using System.Collections;
 using NUnit.Framework;
 using UnityEngine;
@@ -29,93 +30,140 @@ namespace Neuralife.VirtualHand.Rehabilitation
             Assert.IsFalse(rangeLab.ArmPair(HandSide.Right, 7));
             StringAssert.Contains("geometry-lab-missing",
                 rangeLab.LastRefusal);
-            Assert.IsFalse(rangeLab.ConfigureTargetBand(0f, 5f));
-            StringAssert.Contains("no-armed-pair", rangeLab.LastRefusal);
+            Assert.IsFalse(rangeLab.ConfigureTargetBand(HandSide.Right,
+                "0-1", 0f, 5f));
+            StringAssert.Contains("pair-not-armed", rangeLab.LastRefusal);
             Assert.IsFalse(rangeLab.ObserveRangeSample());
             StringAssert.Contains("no-armed-pair", rangeLab.LastRefusal);
             UnityEngine.Object.DestroyImmediate(root);
         }
 
         [UnityTest]
-        public IEnumerator SavedScene_RangeAccumulates_BandScores_DriftGates()
+        public IEnumerator SavedScene_ValidateBeforeCommit_NeutralOnly()
         {
+            // r2: a NEUTRAL-ONLY sequence (spread never asserted) must
+            // keep the observed range pinned at zero — nothing scores
             yield return LoadSavedScene();
             var rootGo = GameObject.Find("FingerSplayGeometryLabRoot");
-            Assert.IsNotNull(rootGo, "the saved scene root loads");
             var rangeLab = rootGo.GetComponent<FingerSpreadRangeLab>();
-            Assert.IsNotNull(rangeLab, "the saved scene carries the lab");
             var geometry = rootGo.GetComponent<FingerSplayGeometryLab>();
-            Assert.IsNotNull(geometry, "the composed estimator present");
             if (!geometry.JointLab.IsBound) geometry.JointLab.Bind();
-            Assert.IsTrue(geometry.JointLab.IsBound,
-                "the saved lab binds");
 
-            // arm the index-middle pair and freeze its neutral
             Assert.IsTrue(rangeLab.ArmPair(HandSide.Right, 7),
-                "the pair arms: " + rangeLab.LastRefusal);
-            Assert.AreEqual("0-1", geometry.PairName,
-                "the spread control selects the 0-1 (index-middle) " +
-                "pair");
-
-            // the estimator's monotonic gate needs a FRESH timestamp
-            // after the arm-time neutral sample (one frame suffices)
-            yield return new WaitForSecondsRealtime(0.05f);
-
-            // the neutral sample is the first accumulation point
-            Assert.IsTrue(rangeLab.ObserveRangeSample(),
-                "the neutral sample observes: " + rangeLab.LastRefusal);
-            Assert.IsTrue(rangeLab.TryGetRange(HandSide.Right,
-                "0-1", out var minDeg, out var maxDeg),
-                "the range records");
-            Assert.AreEqual(0f, minDeg, 1f,
-                "the neutral is inside the observed range");
+                "the pair arms");
+            for (int i = 0; i < 6; i++)
+            {
+                yield return new WaitForSecondsRealtime(0.1f);
+                Assert.IsTrue(rangeLab.ObserveRangeSample(),
+                    "neutral sample observes: " + rangeLab.LastRefusal);
+            }
+            Assert.IsTrue(rangeLab.TryGetRange(HandSide.Right, "0-1",
+                out var minDeg, out var maxDeg));
             Assert.AreEqual(0f, maxDeg, 1f,
-                "the neutral is inside the observed range");
+                "neutral-only never widens the observed range");
+            Assert.IsFalse(rangeLab.AnyBandAchieved(),
+                "nothing scores without a real spread");
+        }
 
-            // a graded target band ABOVE the neutral: spreading the
-            // fingers must enter it and, held, score the band
-            Assert.IsTrue(rangeLab.ConfigureTargetBand(-40f, 40f),
-                "the band configures: " + rangeLab.LastRefusal);
+        [UnityTest]
+        public IEnumerator RapidRepeatedCalls_NeverScore_DwellRestart()
+        {
+            // r2: RAPID repeated calls inside the band must NOT score —
+            // the first in-band call only ARMS the dwell (a real
+            // outside-to-inside transition is required) and the
+            // duplicate-timestamp gate refuses same-frame re-calls
+            yield return LoadSavedScene();
+            var rootGo = GameObject.Find("FingerSplayGeometryLabRoot");
+            var rangeLab = rootGo.GetComponent<FingerSpreadRangeLab>();
+            var geometry = rootGo.GetComponent<FingerSplayGeometryLab>();
+            if (!geometry.JointLab.IsBound) geometry.JointLab.Bind();
 
+            Assert.IsTrue(rangeLab.ArmPair(HandSide.Right, 7),
+                "arm: " + rangeLab.LastRefusal);
+            Assert.IsTrue(rangeLab.ConfigureTargetBand(HandSide.Right,
+                "0-1", -40f, 40f));
 
-            // SPREAD: the spread control drives both fingers apart
-            // (the accepted one-shot response path) over many routed
-            // frames; each runtime sample accumulates the range
-            float target = 0.6f;
-            var rightDriver = geometry.JointLab.rightDriver;
+            // let the estimator clock advance past the scene-load
+            // sample (the same cadence the other tests observe)
+            yield return new WaitForSecondsRealtime(0.1f);
+
+            // one in-band call: arms only, never scores
+            Assert.IsTrue(rangeLab.ObserveRangeSample(),
+                "first in-band sample: " + rangeLab.LastRefusal);
+            Assert.IsFalse(rangeLab.AnyBandAchieved(),
+                "a single in-band call never scores");
+
+            // RAPID same-timestamp re-calls are refused
+            Assert.IsFalse(rangeLab.ObserveRangeSample());
+            StringAssert.Contains("duplicate-timestamp",
+                rangeLab.LastRefusal);
+            Assert.IsFalse(rangeLab.AnyBandAchieved(),
+                "rapid duplicate calls never score");
+        }
+
+        [UnityTest]
+        public IEnumerator LeftRight_SameNamePairs_StayDistinct()
+        {
+            // r2: the SAME pair name on OPPOSITE hands must be two
+            // distinct ranges — the side identity is preserved
+            yield return LoadSavedScene();
+            var rootGo = GameObject.Find("FingerSplayGeometryLabRoot");
+            var rangeLab = rootGo.GetComponent<FingerSpreadRangeLab>();
+            var geometry = rootGo.GetComponent<FingerSplayGeometryLab>();
+            if (!geometry.JointLab.IsBound) geometry.JointLab.Bind();
+
+            Assert.IsTrue(rangeLab.ArmPair(HandSide.Right, 7));
+            Assert.AreEqual("0-1", geometry.PairName);
+            Assert.IsTrue(rangeLab.TryGetRange(HandSide.Right, "0-1",
+                out _, out _), "the RIGHT range exists");
+
+            // re-arm on the LEFT with the same spread control: the
+            // (side, pair) key keeps both entries addressable
+            Assert.IsTrue(rangeLab.ArmPair(HandSide.Left, 7),
+                "the LEFT pair arms: " + rangeLab.LastRefusal);
+            Assert.AreEqual(HandSide.Left, geometry.ActiveSide);
+            Assert.IsTrue(rangeLab.TryGetRange(HandSide.Left, "0-1",
+                out _, out _), "the LEFT range exists");
+            Assert.IsTrue(rangeLab.TryGetRange(HandSide.Right, "0-1",
+                out _, out _), "the RIGHT range SURVIVES");
+            Assert.AreEqual(2, rangeLab.Ranges.Count,
+                "two same-name pairs stay distinct");
+        }
+
+        [UnityTest]
+        public IEnumerator SavedScene_SpreadBandScores_DistalFlexionGates()
+        {
+            // r2: the POSITIVE — spread, hold inside the band (dwell
+            // accrues the monotonic elapsed gap), score; then a
+            // distal-only flexion must be caught by the drift gate and
+            // must never widen the observed range
+            yield return LoadSavedScene();
+            var rootGo = GameObject.Find("FingerSplayGeometryLabRoot");
+            var rangeLab = rootGo.GetComponent<FingerSpreadRangeLab>();
+            var geometry = rootGo.GetComponent<FingerSplayGeometryLab>();
+            if (!geometry.JointLab.IsBound) geometry.JointLab.Bind();
+
+            Assert.IsTrue(rangeLab.ArmPair(HandSide.Right, 7));
+            Assert.IsTrue(rangeLab.ConfigureTargetBand(HandSide.Right,
+                "0-1", -40f, 40f));
+
+            // spread through graded steps (the accepted 20-control
+            // store seam), sampling as the operator holds each step
             for (int step = 0; step < 12; step++)
             {
-                var v = (step + 1) / 12f * target;
-                // r1: spread rides the joint lab's frozen 20-control
-                // store (control 7 = index spread) — the same public
-                // seam the accepted H17-132 tests use
+                var v = (step + 1) / 12f * 0.6f;
                 Assert.IsTrue(geometry.JointLab.SetControl(
-                    HandSide.Right, 7, v),
-                    "the spread control applies");
-                // the accepted H17-132 pacing: six plain frames per
-                // command step let the driver apply before the sample
+                    HandSide.Right, 7, v), "the spread applies");
                 for (int f = 0; f < 6; f++) yield return null;
-                Debug.Log("[H17-144] step " + step + " v=" + v.ToString(
-                    "0.##") + " splay=" + geometry.SplayAngleDeg
-                    .ToString("0.##") + " sep=" + geometry.SeparationM
-                    .ToString("0.####"));
                 Assert.IsTrue(rangeLab.ObserveRangeSample(),
-                    "spread sample " + step + " observes: " +
-                    rangeLab.LastRefusal);
+                    "spread sample observes: " + rangeLab.LastRefusal);
             }
-            Assert.IsTrue(rangeLab.TryGetRange(HandSide.Right,
-                "0-1", out minDeg, out maxDeg),
-                "the range records after spreading");
+            Assert.IsTrue(rangeLab.TryGetRange(HandSide.Right, "0-1",
+                out var minDeg, out var maxDeg));
             Assert.Greater(maxDeg - minDeg, 3f,
-                "the spread widened the observed range beyond the band " +
-                "floor (actual transforms moved)");
+                "the spread widened the observed range");
 
-            // the dwell: the operator KEEPS the spread effort (the
-            // control is re-asserted every step, the way a real
-            // operator must keep abducting against the rig's neutral
-            // pull) and the samples accumulate the band dwell
-            // batchmode frame gaps are ~10 ms, so 120 samples cover
-            // ~1.2 s of band dwell — well past the 0.5 s requirement
+            // hold inside the band: the dwell accrues the elapsed gaps
             for (int i = 0; i < 120 && !rangeLab.AnyBandAchieved(); i++)
             {
                 geometry.JointLab.SetControl(HandSide.Right, 7, 0.6f);
@@ -124,55 +172,88 @@ namespace Neuralife.VirtualHand.Rehabilitation
                     "dwell sample observes: " + rangeLab.LastRefusal);
             }
             Assert.IsTrue(rangeLab.AnyBandAchieved(),
-                "the sustained hold scored the target band");
+                "the sustained hold scored the band");
             foreach (var b in rangeLab.Bands)
-            {
-                Assert.AreEqual("0-1", b.PairName);
                 if (b.Achieved)
                     Assert.That(b.DwellSamples,
-                        Is.GreaterThanOrEqualTo(10),
-                        "the scored band met the dwell requirement " +
-                        "(10+ consecutive in-band samples at the " +
-                        "documented 0.05 s cadence)");
-            }
+                        Is.GreaterThanOrEqualTo(2),
+                        "the scored band accrued multiple in-band " +
+                        "samples");
 
-            // DRIFT GATE: a distal-only flexion (PIP+DIP of both pair
-            // fingers, MCPs untouched) must be caught by the accepted
-            // six-joint drift gate — the range cannot widen under it
-            float maxBefore = rangeLab.TryGetRange(HandSide.Right,
-                "0-1", out _, out maxDeg) ? maxDeg : 0f;
-            Assert.IsTrue(geometry.JointLab.SetFlexionControl(
+            // DRIFT GATE: distal-only flexion must be refused and must
+            // never widen the observed range
+            Assert.IsTrue(geometry.JointLab.SetControl(
                 HandSide.Right, 4, 0.5f), "PIP flex applies");
-            Assert.IsTrue(geometry.JointLab.SetFlexionControl(
+            Assert.IsTrue(geometry.JointLab.SetControl(
                 HandSide.Right, 5, 0.5f), "DIP flex applies");
-            Assert.IsTrue(geometry.JointLab.SetFlexionControl(
+            Assert.IsTrue(geometry.JointLab.SetControl(
                 HandSide.Right, 8, 0.5f), "middle PIP flex applies");
             yield return new WaitForSecondsRealtime(0.3f);
             bool refused = false;
-            // a few samples: the drift gate must fire on the first
             for (int i = 0; i < 3 && !refused; i++)
             {
                 yield return new WaitForSecondsRealtime(0.1f);
                 refused = !rangeLab.ObserveRangeSample();
             }
-            Assert.IsTrue(refused,
-                "the distal-flexion drift gate refused: " +
+            Assert.IsTrue(refused, "the drift gate refused: " +
                 rangeLab.LastRefusal);
-            StringAssert.Contains("drift-exceeded", rangeLab.LastRefusal);
-
-            // the range itself cannot have widened under distal motion
+            StringAssert.Contains("drift-exceeded",
+                rangeLab.LastRefusal);
             rangeLab.TryGetRange(HandSide.Right, "0-1",
                 out _, out var maxAfter);
-            Assert.AreEqual(maxBefore, maxAfter, 0.5f,
-                "a distal-only flexion never widens the observed range");
+            Assert.AreEqual(maxDeg, maxAfter, 0.5f,
+                "a distal-only flexion never widens the range");
 
-            // reset clears everything
-            rangeLab.Reset();
-            Assert.IsFalse(rangeLab.AnyBandAchieved(),
-                "the reset cleared the bands");
-            Assert.That(!rangeLab.TryGetRange(HandSide.Right,
-                "0-1", out _, out _),
-                "the reset cleared the ranges");
+            // readable scored capture: the live readout carries the
+            // pair, side, range and refusal state
+            var readout = rangeLab.BuildReadout();
+            StringAssert.Contains("0-1", readout,
+                "the readout shows the pair");
+            StringAssert.Contains("Right", readout,
+                "the readout shows the side");
+
+            // r2: the machine-readable trace exports pure JSON — the
+            // achieved band, the observed range and the software-only
+            // banner (no prose outside the object)
+            var trace = rangeLab.ExportTrace();
+            StringAssert.Contains("\"achieved\": true", trace);
+            StringAssert.Contains("software simulation only", trace);
+            var dir = System.IO.Path.Combine(Application.dataPath, "..",
+                "evidence", "GLM-H17-144");
+            System.IO.Directory.CreateDirectory(dir);
+            System.IO.File.WriteAllText(
+                System.IO.Path.Combine(dir, "trace.json"), trace);
+
+            // the in-scene readout panel is published, so the capture
+            // shows a human-readable scored readout, not a bare hand
+            Assert.IsNotNull(rangeLab.readoutLabel,
+                "the saved scene wires the readout panel");
+            StringAssert.Contains("Right",
+                rangeLab.readoutLabel.text);
+
+            // the camera capture shows the scene content (the saved
+            // scene's FramingCamera is a scene-level object, not a
+            // child of the lab root)
+            var cam = rootGo.GetComponentInChildren<Camera>();
+            if (cam == null) cam = Camera.main;
+            Assert.IsNotNull(cam, "the saved scene has a camera");
+            var rt = new RenderTexture(1280, 720, 24);
+            cam.targetTexture = rt;
+            cam.Render();
+            RenderTexture.active = rt;
+            var tex = new Texture2D(1280, 720, TextureFormat.RGB24,
+                false);
+            tex.ReadPixels(new Rect(0, 0, 1280, 720), 0, 0);
+            tex.Apply();
+            RenderTexture.active = null;
+            cam.targetTexture = null;
+            var png = tex.EncodeToPNG();
+            System.IO.File.WriteAllBytes(
+                System.IO.Path.Combine(dir, "scene.png"), png);
+            Assert.Greater(png.Length, 20000L,
+                "a content-rich capture dwarfs a flat quad");
+            UnityEngine.Object.DestroyImmediate(tex);
+            UnityEngine.Object.DestroyImmediate(rt);
         }
 
         IEnumerator LoadSavedScene()

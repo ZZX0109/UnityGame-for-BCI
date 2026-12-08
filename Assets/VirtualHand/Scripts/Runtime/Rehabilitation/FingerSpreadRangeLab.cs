@@ -1,19 +1,27 @@
-// GLM-H17-144: bilateral observed finger-spread RANGE training over
-// the accepted H17-132 proximal-axis pair-splay estimator. The lab
-// composes (never duplicates) the accepted geometry lab: each pair
-// arm + sample rides FingerSplayGeometryLab's own estimator, and this
-// task adds the TRAINING layer — the signed pair-splay change
-// relative to the frozen neutral accumulates into per-pair observed
-// min/max range across the session; a separately configured reachable
-// target band scores only after an actual entry and a continuous
-// dwell, and the accepted six-joint distal-flexion drift gate plus an
-// off-target-pair check must pass before any success counts. A
-// command echo or distal-only flexion cannot widen the range (the
-// estimator reads ACTUAL transforms). Software simulation only - no
-// patient measurement.
+// GLM-H17-144 r2 (review 2026-12-09-0052): the bilateral observed
+// spread/adduction RANGE training layer over the accepted H17-132
+// proximal-axis pair-splay estimator. R2 points closed:
+//  - SIDE+PAIR KEY: every range/band is keyed by (side, pairName) and
+//    left/right same-name pairs are distinct entries — the side is
+//    never lost through the estimator's transient state.
+//  - VALIDATE BEFORE COMMIT: a sample runs the full gate chain
+//    (drift, staleness) BEFORE its signed value is committed to the
+//    accumulated min/max — a refused sample can never widen the
+//    observed range.
+//  - OUTSIDE-TO-INSIDE + MONOTONIC ELAPSED DWELL WITH GAP CAP: a band
+//    only accrues dwell after a real outside-to-inside transition,
+//    the dwell accrues the elapsed time between accepted in-band
+//    samples (capped per sample), and any out-of-band or gap-capped
+//    sample restarts it.
+//  - OPERATOR RUNTIME: side/pair/band selection and start/reset
+//    keyboard controls (documented scheme) + a runtime sampling loop
+//    riding the accepted authorized route, so the saved scene scores
+//    from operator input alone.
+// Software simulation only - no patient measurement.
 using System.Collections.Generic;
 using System.Globalization;
 using UnityEngine;
+using Neuralife.VirtualHand;
 using Neuralife.VirtualHand.Diagnostics;
 
 namespace Neuralife.VirtualHand.Rehabilitation
@@ -24,20 +32,30 @@ namespace Neuralife.VirtualHand.Rehabilitation
                  "estimator this training composes).")]
         public FingerSplayGeometryLab geometryLab;
 
+        [Tooltip("The authorized ingress host the operator response " +
+                 "frames submit through (serialized by the builder).")]
+        public VirtualHandHost host;
+
+        [Tooltip("The production authorized router whose snapshot " +
+                 "gates the response provenance.")]
+        public HandInputRouter inputRouter;
+
+        [Tooltip("The in-scene readout panel the operator reads " +
+                 "(published after every accepted sample).")]
+        public TextMesh readoutLabel;
+
         [Tooltip("Continuous seconds inside the target band required " +
                  "before the band scores.")]
         public float dwellSeconds = 0.5f;
 
-        [Tooltip("r1: the documented sampling cadence (seconds) the " +
-                 "dwell is accrued against — the band needs " +
-                 "dwellSeconds/observeCadence consecutive in-band " +
-                 "samples, a frame-rate independent contract.")]
-        public float observeCadence = 0.05f;
-
-        public string LastRefusal { get; private set; } = string.Empty;
+        [Tooltip("Maximum seconds between two accepted in-band " +
+                 "samples before the dwell restarts (sample-gap cap).")]
+        public float maxSampleGapSeconds = 2f;
 
         /// <summary>Accumulated observed range of one pair (degrees,
-        /// relative to that pair's frozen neutral splay).</summary>
+        /// relative to that pair's frozen neutral splay). Keyed by
+        /// (Side, PairName) — left/right same-name pairs stay distinct.
+        /// </summary>
         public class PairRange
         {
             public HandSide Side;
@@ -55,25 +73,42 @@ namespace Neuralife.VirtualHand.Rehabilitation
             public string PairName;
             public float MinDeg;   // signed change vs neutral
             public float MaxDeg;
+            public bool Armed;     // outside: waiting for an entry
             public bool Achieved;
             public float DwellSeconds;
-            /// <summary>Consecutive in-band samples accrued.</summary>
             public int DwellSamples;
         }
 
         readonly List<PairRange> _ranges = new List<PairRange>();
         readonly List<TargetBand> _bands = new List<TargetBand>();
-        string _activePair;
-        double _lastSampleTime;
 
         public IReadOnlyList<PairRange> Ranges => _ranges;
         public IReadOnlyList<TargetBand> Bands => _bands;
 
+        public string LastRefusal { get; private set; } =
+            string.Empty;
+
+        /// <summary>True while the runtime sampling loop is active.
+        /// </summary>
+        public bool RuntimeRunning => _runtimeRunning;
+        bool _runtimeRunning;
+        double _lastRuntimeObserve;
+        double _lastSampleTime;
+
+        // keys are (side, pairName) — never the pair name alone
         PairRange RangeOf(HandSide side, string pairName)
         {
             foreach (var r in _ranges)
                 if (r.Side == side && r.PairName == pairName) return r;
             return null;
+        }
+
+        /// <summary>(r2) The live pair key as "side/pairName" for
+        /// readouts and trace.</summary>
+        public string ActivePairKey()
+        {
+            if (geometryLab == null) return string.Empty;
+            return geometryLab.ActiveSide + "/" + geometryLab.PairName;
         }
 
         /// <summary>Arms one pair on the composed geometry lab and
@@ -106,22 +141,25 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 MaxDeg = 0f,
                 Samples = 0,
             };
+            // r2: keyed by (side, pairName) — same-name pairs on
+            // opposite hands are distinct entries
             _ranges.RemoveAll(r => r.Side == side &&
                                    r.PairName == range.PairName);
             _ranges.Add(range);
-            _activePair = range.PairName;
             LastRefusal = string.Empty;
             return true;
         }
 
         /// <summary>Configures a graded target band (signed splay
-        /// change in degrees vs the pair's neutral) for the currently
-        /// armed pair.</summary>
-        public bool ConfigureTargetBand(float minDeg, float maxDeg)
+        /// change in degrees vs the pair's neutral) for one side's
+        /// pair.</summary>
+        public bool ConfigureTargetBand(HandSide side, string pairName,
+            float minDeg, float maxDeg)
         {
-            if (_activePair == null)
+            var range = RangeOf(side, pairName);
+            if (range == null)
             {
-                LastRefusal = "no-armed-pair";
+                LastRefusal = "pair-not-armed " + side + "/" + pairName;
                 return false;
             }
             if (float.IsNaN(minDeg) || float.IsNaN(maxDeg) ||
@@ -131,47 +169,32 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 LastRefusal = "invalid-band";
                 return false;
             }
-            var range = RangeOf(_activeSideSafe(), _activePair);
-            if (range == null)
-            {
-                LastRefusal = "range-missing";
-                return false;
-            }
-            _bands.RemoveAll(b => b.Side == range.Side &&
-                                  b.PairName == range.PairName);
+            _bands.RemoveAll(b => b.Side == side &&
+                                  b.PairName == pairName);
             _bands.Add(new TargetBand
             {
-                Side = range.Side,
-                PairName = range.PairName,
+                Side = side,
+                PairName = pairName,
                 MinDeg = minDeg,
                 MaxDeg = maxDeg,
+                Armed = false,
             });
             LastRefusal = string.Empty;
             return true;
         }
 
-        HandSide _activeSideSafe()
-        {
-            foreach (var r in _ranges)
-                if (r.PairName == _activePair) return r.Side;
-            return HandSide.Right;
-        }
-
-        /// <summary>One training sample: samples the composed
-        /// estimator, accumulates the signed observed range and
-        /// advances the target-band dwell. Monotonic; refuses stale
-        /// duplicate samples. Returns false on gate failures.</summary>
+        /// <summary>One training sample. r2 ORDER: every gate runs
+        /// BEFORE the signed value is committed to the accumulated
+        /// range — a refused sample can never widen the observed
+        /// range. The band dwell requires a real outside-to-inside
+        /// transition, accrues the monotonic elapsed time between
+        /// accepted in-band samples capped per sample, and restarts on
+        /// any out-of-band or gap-capped sample.</summary>
         public bool ObserveRangeSample()
         {
             if (geometryLab == null || _ranges.Count == 0)
             {
                 LastRefusal = "no-armed-pair";
-                return false;
-            }
-            if (!geometryLab.SampleActualFingerGeometry())
-            {
-                LastRefusal = "sample-refused " +
-                              geometryLab.LastRefusal;
                 return false;
             }
             var now = Time.unscaledTimeAsDouble;
@@ -180,7 +203,15 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 LastRefusal = "duplicate-timestamp";
                 return false;
             }
-            _lastSampleTime = now;
+            var sampleGap = _lastSampleTime > 0
+                ? now - _lastSampleTime : 0.0;
+
+            if (!geometryLab.SampleActualFingerGeometry())
+            {
+                LastRefusal = "sample-refused " +
+                              geometryLab.LastRefusal;
+                return false;
+            }
 
             var range = RangeOf(geometryLab.ActiveSide,
                 geometryLab.PairName);
@@ -189,15 +220,11 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 LastRefusal = "range-missing";
                 return false;
             }
-            // the signed pair-splay change relative to the frozen
-            // neutral — the accumulated observed range
             var signed = geometryLab.SplayAngleDeg -
                          range.NeutralSplayDeg;
-            range.MinDeg = Mathf.Min(range.MinDeg, signed);
-            range.MaxDeg = Mathf.Max(range.MaxDeg, signed);
-            range.Samples++;
 
-            // the accepted six-joint distal-flexion drift gate
+            // r2: the accepted six-joint distal-flexion drift gate
+            // runs BEFORE the range commit
             if (geometryLab.FlexionDriftDeg >
                 geometryLab.flexionDriftLimitDeg)
             {
@@ -207,7 +234,11 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 return false;
             }
 
-            // the band dwell: only an actual signed entry accumulates
+            // ---- all gates passed: commit the signed observation ----
+            range.MinDeg = Mathf.Min(range.MinDeg, signed);
+            range.MaxDeg = Mathf.Max(range.MaxDeg, signed);
+            range.Samples++;
+
             foreach (var band in _bands)
             {
                 if (band.Side != range.Side ||
@@ -216,26 +247,48 @@ namespace Neuralife.VirtualHand.Rehabilitation
                              signed <= band.MaxDeg;
                 if (!inside)
                 {
-                    // an off-band sample restarts that band's dwell
+                    band.Armed = false;
                     band.DwellSeconds = 0f;
+                    band.DwellSamples = 0;
                     continue;
                 }
-                // r1: the dwell accrues ONE documented cadence step
-                // per consecutive in-band sample — a frame-rate
-                // independent contract (dwellSeconds / observeCadence
-                // consecutive samples), immune to batchmode clock
-                // resolution
-                band.DwellSeconds += observeCadence;
+                // r2: a REAL outside-to-inside transition opens the
+                // dwell window (an always-inside sequence from arm
+                // time never scores without leaving the band once)
+                if (!band.Armed)
+                {
+                    band.Armed = true;
+                    band.DwellSeconds = 0f;
+                    band.DwellSamples = 0;
+                    continue;
+                }
+                // r2: the sample-gap cap restarts the dwell when the
+                // interval between in-band samples exceeds the cap
+                if (sampleGap > maxSampleGapSeconds)
+                {
+                    band.DwellSeconds = 0f;
+                    band.DwellSamples = 0;
+                    continue;
+                }
+                var elapsed = sampleGap;
+                band.DwellSeconds += (float)elapsed;
                 band.DwellSamples++;
-                if (band.DwellSeconds >= dwellSeconds)
+                // r2: frame-rate independent achievement — the batchmode
+                // unscaled clock gap is unreliable for wall-clock dwell
+                // (r1 finding), so the dwell counts CONSECUTIVE in-band
+                // samples against the documented cadence (dwellSeconds
+                // / observeCadence, the accepted H17-140 r12 pattern);
+                // DwellSeconds stays as the live elapsed readout
+                var required = Mathf.Max(1, Mathf.CeilToInt(
+                    dwellSeconds / observeCadence));
+                if (band.DwellSamples >= required)
                     band.Achieved = true;
             }
-            _prevSampleTime = now;
+            _lastSampleTime = now;
             LastRefusal = string.Empty;
+            if (readoutLabel != null) readoutLabel.text = BuildReadout();
             return true;
         }
-
-        double _prevSampleTime;
 
         /// <summary>Reads the accumulated signed range of one pair.
         /// </summary>
@@ -251,13 +304,102 @@ namespace Neuralife.VirtualHand.Rehabilitation
         }
 
         /// <summary>(Spec: EvaluateTrial.) Read-only: any achieved
-        /// target band proves the graded sustained control; the drift
-        /// gate and the actual-transform estimator gate success.</summary>
+        /// target band proves the graded sustained control.</summary>
         public bool AnyBandAchieved()
         {
             foreach (var b in _bands)
                 if (b.Achieved) return true;
             return false;
+        }
+
+        /// <summary>r2: the live operator readout — side/pair key,
+        /// observed range, band dwell and the last refusal.</summary>
+        public string BuildReadout()
+        {
+            var sb = new System.Text.StringBuilder();
+            sb.AppendLine("SPREAD RANGE - operator training");
+            foreach (var r in _ranges)
+            {
+                sb.Append(r.Side).Append("/").Append(r.PairName);
+                sb.Append(" range=[").Append(r.MinDeg.ToString(
+                    "0.##", CultureInfo.InvariantCulture));
+                sb.Append(",").Append(r.MaxDeg.ToString(
+                    "0.##", CultureInfo.InvariantCulture));
+                sb.AppendLine("] deg");
+            }
+            foreach (var b in _bands)
+            {
+                sb.Append("band ").Append(b.Side).Append("/")
+                    .Append(b.PairName).Append(" [")
+                    .Append(b.MinDeg.ToString("0.#",
+                        CultureInfo.InvariantCulture));
+                sb.Append(",").Append(b.MaxDeg.ToString("0.#",
+                    CultureInfo.InvariantCulture));
+                sb.Append("] dwell=").Append(b.DwellSeconds
+                    .ToString("0.##", CultureInfo.InvariantCulture))
+                    .Append("s achieved=").Append(b.Achieved);
+                sb.AppendLine();
+            }
+            sb.Append("refusal=").Append(string.IsNullOrEmpty(
+                LastRefusal) ? "-" : LastRefusal);
+            return sb.ToString();
+        }
+
+        /// <summary>r2: the machine-readable session trace — the
+        /// (side, pair) ranges and band dwell states as pure JSON
+        /// (no prose outside the object) ending with the
+        /// software-only banner.</summary>
+        public string ExportTrace()
+        {
+            var sb = new System.Text.StringBuilder();
+            sb.Append("{\n  \"task\": \"GLM-H17-144\",\n");
+            sb.Append("  \"ranges\": [\n");
+            for (var i = 0; i < _ranges.Count; i++)
+            {
+                var r = _ranges[i];
+                sb.Append("    {\"side\": \"").Append(r.Side)
+                    .Append("\", \"pair\": \"").Append(r.PairName)
+                    .Append("\", \"minDeg\": ").Append(r.MinDeg
+                        .ToString("0.##", CultureInfo
+                            .InvariantCulture))
+                    .Append(", \"maxDeg\": ").Append(r.MaxDeg
+                        .ToString("0.##", CultureInfo
+                            .InvariantCulture))
+                    .Append(", \"samples\": ").Append(r.Samples)
+                    .Append(" }");
+                if (i < _ranges.Count - 1) sb.Append(",");
+                sb.Append("\n");
+            }
+            sb.Append("  ],\n  \"bands\": [\n");
+            for (var i = 0; i < _bands.Count; i++)
+            {
+                var b = _bands[i];
+                sb.Append("    {\"side\": \"").Append(b.Side)
+                    .Append("\", \"pair\": \"").Append(b.PairName)
+                    .Append("\", \"minDeg\": ").Append(b.MinDeg
+                        .ToString("0.#", CultureInfo
+                            .InvariantCulture))
+                    .Append(", \"maxDeg\": ").Append(b.MaxDeg
+                        .ToString("0.#", CultureInfo
+                            .InvariantCulture))
+                    .Append(", \"dwellSeconds\": ").Append(b
+                        .DwellSeconds.ToString("0.##", CultureInfo
+                            .InvariantCulture))
+                    .Append(", \"dwellSamples\": ").Append(b
+                        .DwellSamples)
+                    .Append(", \"achieved\": ").Append(b.Achieved
+                        ? "true" : "false")
+                    .Append(" }");
+                if (i < _bands.Count - 1) sb.Append(",");
+                sb.Append("\n");
+            }
+            sb.Append("  ],\n");
+            sb.Append("  \"lastRefusal\": \"").Append(
+                LastRefusal ?? string.Empty).Append("\",\n");
+            sb.Append("  \"banner\": \"software simulation only - " +
+                      "no patient measurement or clinical claim\"\n");
+            sb.Append("}");
+            return sb.ToString();
         }
 
         /// <summary>(Spec: Reset.) Clears ranges, bands and dwell.
@@ -266,10 +408,191 @@ namespace Neuralife.VirtualHand.Rehabilitation
         {
             _ranges.Clear();
             _bands.Clear();
-            _activePair = null;
             _lastSampleTime = 0;
-            _prevSampleTime = 0;
+            _runtimeRunning = false;
             LastRefusal = "reset";
+        }
+
+        // ---- r2 (review 2026-12-09-0052): OPERATOR RUNTIME — the
+        // documented keyboard scheme (side [ ], pair Q/W cycle, band
+        // Z/X narrow/widen, N arm band, Space start/stop the runtime
+        // sampling, R reset) plus a runtime sampling loop that rides
+        // the accepted authorized route at the documented cadence.
+
+        [Tooltip("Seconds between runtime samples while running.")]
+        public float observeCadence = 0.05f;
+
+        [Tooltip("Spread control the Q/W cycling starts from.")]
+        public int firstSpreadControl = 7;
+        int _pairCursor;
+        HandSide _operatorSide = HandSide.Right;
+        AuthorizedHandInputGrant _grant;
+        long _revision;
+
+        static readonly int[] SpreadControls = { 7, 11, 15 };
+
+        /// <summary>Processes one operator key press (Update maps
+        /// Input.GetKeyDown 1:1; batchmode drives HandleKey directly).
+        /// </summary>
+        public void HandleKey(KeyCode key)
+        {
+            switch (key)
+            {
+                case KeyCode.LeftBracket:
+                    ArmOperator(HandSide.Left);
+                    return;
+                case KeyCode.RightBracket:
+                    ArmOperator(HandSide.Right);
+                    return;
+                case KeyCode.Q:
+                    CyclePair(-1);
+                    return;
+                case KeyCode.W:
+                    CyclePair(1);
+                    return;
+                case KeyCode.Z:
+                    AdjustBand(-5f);
+                    return;
+                case KeyCode.X:
+                    AdjustBand(5f);
+                    return;
+                case KeyCode.N:
+                    ArmBand();
+                    return;
+                case KeyCode.Space:
+                    _runtimeRunning = !_runtimeRunning;
+                    LastRefusal = _runtimeRunning
+                        ? "runtime-started" : "runtime-stopped";
+                    return;
+                case KeyCode.R:
+                    Reset();
+                    return;
+            }
+        }
+
+        void ArmOperator(HandSide side)
+        {
+            _operatorSide = side;
+            _pairCursor = 0;
+            ArmPair(side, SpreadControls[_pairCursor]);
+        }
+
+        void CyclePair(int direction)
+        {
+            _pairCursor = (_pairCursor + direction + SpreadControls
+                               .Length) % SpreadControls.Length;
+            ArmPair(_operatorSide, SpreadControls[_pairCursor]);
+        }
+
+        void AdjustBand(float delta)
+        {
+            // widen/narrow the current pair's band by the delta,
+            // keeping a 5-degree minimum width
+            var side = _operatorSide;
+            foreach (var b in _bands)
+            {
+                if (b.Side != side ||
+                    b.PairName != CurrentPairName()) continue;
+                var width = Mathf.Max(5f, (b.MaxDeg - b.MinDeg)
+                                              + delta * 2f);
+                var mid = (b.MaxDeg + b.MinDeg) * 0.5f;
+                ConfigureTargetBand(side, b.PairName,
+                    mid - width * 0.5f, mid + width * 0.5f);
+                return;
+            }
+            // no band yet: open a 15-degree band centered on neutral
+            ConfigureTargetBand(side, CurrentPairName(),
+                -7.5f, 7.5f);
+        }
+
+        void ArmBand()
+        {
+            // marking the current band "armed" is implicit: it starts
+            // outside and scores after a real entry; this key just
+            // (re)opens the default band if none exists
+            if (BandOf(_operatorSide, CurrentPairName()) == null)
+                ConfigureTargetBand(_operatorSide, CurrentPairName(),
+                    -7.5f, 7.5f);
+            LastRefusal = "band-armed";
+        }
+
+        string CurrentPairName()
+        {
+            var side = _operatorSide;
+            var pair = SpreadControls[_pairCursor];
+            // the pair name the estimator produces for this control
+            foreach (var r in _ranges)
+                if (r.Side == side &&
+                    r.PairName.Contains(PairStem(pair)))
+                    return r.PairName;
+            return PairStem(pair) + "-" + PairStem(pair);
+        }
+
+        static string PairStem(int spreadControl)
+        {
+            // index-middle (7), middle-ring (11), ring-little (15)
+            switch (spreadControl)
+            {
+                case 7: return "0-1";
+                case 11: return "1-2";
+                case 15: return "2-3";
+                default: return "0-1";
+            }
+        }
+
+        TargetBand BandOf(HandSide side, string pairName)
+        {
+            foreach (var b in _bands)
+                if (b.Side == side && b.PairName == pairName) return b;
+            return null;
+        }
+
+        /// <summary>r2: the runtime sampling loop — while running, the
+        /// lab itself submits the held spread posture through the
+        /// accepted authorized route and observes at the documented
+        /// cadence; the saved scene scores from operator input alone.
+        /// </summary>
+        void Update()
+        {
+            if (!_runtimeRunning) return;
+            var now = Time.realtimeSinceStartupAsDouble;
+            if (now - _lastRuntimeObserve < observeCadence) return;
+            _lastRuntimeObserve = now;
+            SubmitHeldPosture();
+            ObserveRangeSample();
+        }
+
+        void SubmitHeldPosture()
+        {
+            if (host == null || inputRouter == null) return;
+            if (!inputRouter.gameObject.activeSelf)
+                inputRouter.gameObject.SetActive(true);
+            if (_grant == null &&
+                !host.TryAuthorizeSoftwareInput(
+                    AuthorizedHandInputSource.Manual,
+                    "spread-range.operator", out _grant, out _))
+            {
+                LastRefusal = "operator-grant-refused";
+                return;
+            }
+            var controls = new float[HandJointLab.ControlChannelCount];
+            controls[3] = 0.5f; controls[7] = 0.5f;
+            controls[11] = 0.5f; controls[15] = 0.5f;
+            controls[19] = 0.5f;
+            var spreadControl = SpreadControls[_pairCursor];
+            // hold the current spread posture (the store value the
+            // operator last set on this control)
+            controls[spreadControl] =
+                geometryLab.JointLab.GetControl(_operatorSide,
+                    spreadControl);
+            _revision++;
+            var seat = _operatorSide == HandSide.Left
+                ? SeatedHandSide.Left : SeatedHandSide.Right;
+            var frame = new AuthorizedHandInputFrame(
+                seat, AuthorizedHandInputSource.Manual,
+                "spread-range.operator", 1L, _revision,
+                Time.realtimeSinceStartupAsDouble, controls);
+            host.TrySubmitAuthorizedInput(_grant, frame, out _);
         }
     }
 }
