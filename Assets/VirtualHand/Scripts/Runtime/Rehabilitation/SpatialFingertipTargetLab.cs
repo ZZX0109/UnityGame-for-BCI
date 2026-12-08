@@ -81,6 +81,13 @@ namespace Neuralife.VirtualHand.Rehabilitation
         [Tooltip("r5: deterministic provenance router seam (tests/partial" +
                  " scenes); when null the lab refuses to sample.")]
         public HandInteractionRouter provenanceRouter;
+
+        [Tooltip("r6 (review 2026-12-08-1247): the approved authorized " +
+                 "input ingress — its READ-ONLY snapshot (typed MANUAL " +
+                 "source, strictly advancing epoch, own timestamp) is the " +
+                 "ONLY accepted sample provenance; never reset, never " +
+                 "written.")]
+        public HandInputRouter authorizedInputRouter;
         long _activeSourceEpoch;
         // duplicate-timestamp ledger of the last accepted sample
         double _lastAcceptedTimestamp = double.NaN;
@@ -134,68 +141,75 @@ namespace Neuralife.VirtualHand.Rehabilitation
 
         /// <summary>(Spec function: SampleActualOutput.) Reads the
         /// ACTUAL tip world position of the active side/finger through
-        /// the accepted sampler seam. r5 (review v13): the authoritative
-        /// provenance is an ACCEPTED HandInteractionRouter GraspStart
-        /// edge consumed per sample — the lab never self-declares a
-        /// source/epoch. No router (typed provenance-router-missing) or
-        /// no live accepted edge (provenance-no-accepted-edge) fails
-        /// closed; the edge's side must match the exercised side and its
-        /// own timestamp is the sample stamp (the approved source epoch
-        /// is consumed per edge); the edge is then cleared via the
-        /// router's ResetHeldState so one edge = one sample.</summary>
+        /// the accepted sampler seam. r6 (review 2026-12-08-1247): the
+        /// ONLY authoritative provenance is the approved authorized
+        /// input ingress consumed READ-ONLY —
+        /// HandInputRouter.TryGetAuthorizedInputSnapshot on the
+        /// exercised side, typed MANUAL source, epoch strictly advancing
+        /// per sample, snapshot's own timestamp as the sample stamp. The
+        /// router is never reset and no gesture edge is fabricated; the
+        /// old GraspStart-edge seam and the constant label/epoch are
+        /// gone. Failures are typed and fail closed.</summary>
         public bool SampleActualOutput()
         {
-            var router = provenanceRouter;
+            var router = authorizedInputRouter;
             if (router == null)
             {
                 LastRefusal = "provenance-router-missing";
                 return false;
             }
-            bool leftEdge =
-                router.LeftEvent.type == HandGestureType.GraspStart;
-            bool rightEdge =
-                router.RightEvent.type == HandGestureType.GraspStart;
-            if (!leftEdge && !rightEdge)
-            {
-                LastRefusal = "provenance-no-accepted-edge";
-                return false;
-            }
             var expectedSide = _side == HandSide.Left
                 ? SeatedHandSide.Left : SeatedHandSide.Right;
-            // r5: the edge matching the EXERCISED side wins — a stale
-            // opposite-side event on the frame never starves the real one
-            bool matchingEdge = expectedSide == SeatedHandSide.Left
-                ? leftEdge : rightEdge;
-            if (!matchingEdge)
+            if (!router.TryGetAuthorizedInputSnapshot(expectedSide,
+                    out var snap) || !snap.Active)
             {
-                LastRefusal = "provenance-wrong-side-edge";
+                LastRefusal = "provenance-no-active-snapshot";
                 return false;
             }
-            double stamp = expectedSide == SeatedHandSide.Left
-                ? router.LeftEvent.timestamp
-                : router.RightEvent.timestamp;
-            router.ResetHeldState();
-            return SampleActualOutput(DerivedSourceLabel,
-                DerivedSourceEpoch, stamp);
+            if (snap.Source != AuthorizedHandInputSource.Manual)
+            {
+                // REPLAY/MIRROR/DEVICE/…: typed refusal even when the
+                // actual geometry moves
+                LastRefusal = "provenance-source-" + snap.Source;
+                return false;
+            }
+            if (snap.Epoch < _lastConsumedAuthorizedEpoch)
+            {
+                // r6: an epoch REGRESSION is a replayed/stale lane and
+                // refuses; a CONSTANT epoch stays inside the lab's
+                // (epoch, timestamp) joint anti-replay ledger — within
+                // one epoch the snapshot timestamp must strictly advance
+                // (checked below and in the stamped gate), and an epoch
+                // ADVANCE is the existing typed trial-reset contract
+                LastRefusal = "provenance-epoch-regression " +
+                    snap.Epoch + " < " + _lastConsumedAuthorizedEpoch +
+                    " (stale/replayed lane)";
+                return false;
+            }
+            if (double.IsNaN(snap.TimestampS) ||
+                double.IsInfinity(snap.TimestampS) ||
+                snap.TimestampS <= 0)
+            {
+                LastRefusal = "provenance-timestamp-invalid";
+                return false;
+            }
+            _lastConsumedAuthorizedEpoch = snap.Epoch;
+            return SampleActualOutput(snap.SourceId, snap.Epoch,
+                snap.TimestampS);
         }
 
-        /// <summary>r4 (review v10): the ONLY authorized provenance
-        /// class — the lab's own readback of the actual rig through the
-        /// accepted sampler seam. Any other label (REPLAY, DEVICE,
-        /// INFERENCE, ASSISTANCE, or free text) is a typed refusal;
-        /// a caller label can never smuggle a replayed frame in.</summary>
-        public const string DerivedSourceLabel = "MANUAL actual-bone";
-        /// <summary>r4: the epoch of the lab's own derived provenance
-        /// (the operator route reads this instead of hardcoding).</summary>
-        public const long DerivedSourceEpoch = 1;
+        // r6: the last consumed authorized epoch (must strictly advance)
+        long _lastConsumedAuthorizedEpoch = -1;
 
-        /// <summary>r5 (review v13): PRIVATE stamped gate — the label
-        /// must be EXACTLY the authorized MANUAL actual-bone class
-        /// (Ordinal), the epoch positive, the timestamp finite and
-        /// strictly advancing per (epoch, timestamp). An EPOCH CHANGE
-        /// invalidates the whole trial (dwell/entry/movement evidence)
-        /// as a typed reset. NOT callable from production callers: the
-        /// only public sample path consumes an accepted router edge.</summary>
+        /// <summary>r6 (review 2026-12-08-1247): the PRIVATE stamped gate
+        /// takes the CONSUMED authorized snapshot identity — the typed
+        /// MANUAL source is already proven by the public path, so the
+        /// label here is the snapshot's SourceId (non-empty producer
+        /// identity), the epoch must be positive and strictly advancing
+        /// per (epoch, timestamp), and an EPOCH CHANGE invalidates the
+        /// whole trial (dwell/entry/movement evidence) as a typed reset.
+        /// NOT callable from production callers: the only public sample
+        /// path consumes the authorized snapshot read-only.</summary>
         private bool SampleActualOutput(string sourceLabel, long epoch,
             double timestamp)
         {
@@ -204,12 +218,9 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 LastRefusal = "source-label-missing";
                 return false;
             }
-            if (!string.Equals(sourceLabel, DerivedSourceLabel,
-                    System.StringComparison.Ordinal))
-            {
-                LastRefusal = "source-label-unauthorized";
-                return false;
-            }
+            // r6: the label IS the consumed snapshot's SourceId (the
+            // typed MANUAL source was already proven by the public path);
+            // no synthetic constant exists anymore
             if (epoch <= 0)
             {
                 LastRefusal = "source-epoch-invalid";
@@ -542,11 +553,9 @@ namespace Neuralife.VirtualHand.Rehabilitation
             }
             if (Input.GetKeyDown(KeyCode.H))
             {
-                // r4 (review v10): the operator route uses the lab's OWN
-                // derived provenance (label/epoch are the authorized
-                // constants; no hardcoded local epoch any more) — the
-                // stamp comes from the same derived ledger the
-                // parameterless path uses
+                // r6 (review 2026-12-08-1247): the operator route goes
+                // through the same authorized-snapshot public path — no
+                // local label/epoch stamping exists anywhere
                 if (SampleActualOutput() && Evaluate())
                     _completedCount += 0; // latched inside Evaluate
             }

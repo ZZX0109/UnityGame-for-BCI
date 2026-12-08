@@ -3,6 +3,7 @@
 // target marker, the live status screen and the capture camera.
 // Entry point for -executeMethod in batchmode.
 using System.IO;
+using Neuralife.VirtualHand;
 using Neuralife.VirtualHand.Diagnostics;
 using Neuralife.VirtualHand.Interaction;
 using Neuralife.VirtualHand.Interaction.Geometry;
@@ -33,6 +34,22 @@ namespace Neuralife.VirtualHand.Rehabilitation
 
             var root = new GameObject(RootName);
             var lab = root.AddComponent<SpatialFingertipTargetLab>();
+
+            // r6 (review 2026-12-08-1247): the approved authorized input
+            // ingress lives on the lab root — router + host + two minimal
+            // child rigs created BEFORE the router component (router
+            // Awake runs EnsureDrivers immediately; without dummies it
+            // would claim the Elena rig drivers and dead-end
+            // HandJointLab writes)
+            var ingressGo = new GameObject("AuthorizedIngressDrivers");
+            ingressGo.transform.SetParent(root.transform, false);
+            ingressGo.AddComponent<HandRigDriver>().SetMirrored(true);
+            ingressGo.AddComponent<HandRigDriver>();
+            var authRouter = root.AddComponent<HandInputRouter>();
+            var authHost = root.AddComponent<VirtualHandHost>();
+            authHost.inputRouter = authRouter;
+            lab.authorizedInputRouter = authRouter;
+
             // r2: the accepted HandJointLab is the authorized manual
             // drive seam the operator layer and tests flex the fingers
             // through (left/right drivers wired below)

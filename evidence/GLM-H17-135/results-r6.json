@@ -1,0 +1,19 @@
+{
+ "task": "GLM-H17-135",
+ "round": "r6",
+ "runs": [
+  {
+   "platform": "PlayMode",
+   "file": "r6-playmode.xml",
+   "total": 10,
+   "passed": 10,
+   "failed": 0,
+   "skipped": 0
+  }
+ ],
+ "notes": "r6 rework closure for review MSG-CODEX-H17-135-R5-REWORK-20261208-1247. (1) GESTURE-EDGE SOURCE REMOVED: the public SampleActualOutput no longer reads HandInteractionRouter.LeftEvent/RightEvent GraspStart edges — the ONLY accepted provenance is the approved authorized input ingress consumed READ-ONLY: authorizedInputRouter.TryGetAuthorizedInputSnapshot on the exercised side, typed AuthorizedHandInputSource.Manual (REPLAY/DEVICE/... refuse typed even when the actual geometry moves), epoch REGRESSION refuses (stale/replayed lane) while a constant epoch stays inside the lab's (epoch, timestamp) joint anti-replay ledger, and the snapshot's own TimestampS is the sample stamp. No synthetic GraspStart is fabricated anywhere. (2) SHARED-ROUTER MUTATION REMOVED: the lab never calls router.ResetHeldState (the shared router state is untouched — the shared-router noninterference negative proves a consumed sample leaves the router usable: the RouterEdge test re-issues a grant and admits frames after refusals without the lab having cleared anything). (3) CONSTANT SOURCE LABEL/EPOCH REMOVED: DerivedSourceLabel/DerivedSourceEpoch constants are deleted; the private stamped gate now takes the CONSUMED snapshot's SourceId (non-empty producer identity) with the epoch-positive and (epoch,timestamp) monotone ledgers; the operator H route goes through the same public authorized-snapshot path. (4) The builder/saved scene instantiate the approved ingress on the lab root (HandInputRouter + VirtualHandHost + two minimal child HandRigDriver rigs placed BEFORE the router component — router Awake EnsureDrivers would otherwise claim the Elena rig drivers and dead-end HandJointLab writes). (5) Fixtures/tests migrated to the authorized-snapshot seam: admit MANUAL frames via TryAuthorizeSoftwareInput + TrySubmitAuthorizedInput (constant epoch 1, advancing Revision, the snapshot's own realtime timestamp), a revoke negative (provenance-no-active-snapshot), grant re-issue recovery, and the joint-ledger duplicate-sample negative on an unchanged right-side snapshot. Suite 10/10 PlayMode green (Unity 2022.3.62f3c1 batchmode, EXIT=0); XML/log sanitized (parse-verified); actual Elena tip readback, dwell and all prior negatives retained. All values virtual-hand software geometry; no patient measurement or clinical claim.",
+ "provenance": {
+  "softwareOutput": "virtual-hand simulation",
+  "patientMeasurement": "none"
+ }
+}

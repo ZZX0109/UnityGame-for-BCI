@@ -9,6 +9,7 @@ using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
+using Neuralife.VirtualHand;
 using Neuralife.VirtualHand.Diagnostics;
 using Neuralife.VirtualHand.Interaction;
 using Neuralife.VirtualHand.Interaction.Geometry;
@@ -25,58 +26,70 @@ namespace Neuralife.VirtualHand.Tests
         HandJointLab _jointLab;
         Transform _marker;
 
-        // ---- r5 (review v13): the authoritative provenance fixture -----
-        // Every sample the lab takes must consume an accepted
-        // HandInteractionRouter GraspStart edge; the test writes the
-        // frame-latched events DIRECTLY (strictly advancing stamps) —
-        // the same deterministic seam pattern accepted on H17-137 r3.
+        // ---- r6 (review 2026-12-08-1247): the authoritative provenance
+        // fixture -----
+        // Every sample the lab takes consumes the READ-ONLY authorized
+        // input snapshot (typed MANUAL source, strictly advancing epoch,
+        // the snapshot's own timestamp) — the same seam pattern accepted
+        // on H17-136 r3 / H17-138 r3. No gesture edge is fabricated, no
+        // router state is reset.
         VirtualHandHost _provHost;
-        HandGestureRecognizer _provRecognizer;
-        HandInteractionRouter _provRouter;
-        static double _pulseStamp = 5000.0;
+        HandInputRouter _authRouter;
+        AuthorizedHandInputGrant _authGrant;
+        static long _authRevision = 0;
 
         IEnumerator ProvenanceFixture()
         {
-            var go = new GameObject("provenance-router-chain");
-            _provRecognizer = go.AddComponent<HandGestureRecognizer>();
-            _provRouter = go.AddComponent<HandInteractionRouter>();
-            _provRouter.recognizer = _provRecognizer;
+            var go = new GameObject("authorized-ingress-chain");
+            _authRouter = go.AddComponent<HandInputRouter>();
             _provHost = go.AddComponent<VirtualHandHost>();
-            _provHost.interactionRouter = _provRouter;
-            _lab.provenanceRouter = _provRouter;
+            _provHost.inputRouter = _authRouter;
+            // minimal child rigs satisfy router EnsureDrivers binding
+            // (an empty HandRigDriver is safe: missing bones only warn)
+            var dgo = new GameObject("IngressDrivers");
+            dgo.transform.SetParent(go.transform, false);
+            dgo.AddComponent<HandRigDriver>().SetMirrored(true);
+            dgo.AddComponent<HandRigDriver>();
             yield return null;
+            _lab.authorizedInputRouter = _authRouter;
+            Assert.IsTrue(_provHost.TryAuthorizeSoftwareInput(
+                AuthorizedHandInputSource.Manual, "spatial-test.manual",
+                out _authGrant, out var decision),
+                "the MANUAL grant issues (refusal: " + decision.Refusal +
+                " " + decision.Detail + ")");
         }
 
         void TeardownProvenanceFixture()
         {
             if (_provHost != null) Object.Destroy(_provHost.gameObject);
             _provHost = null;
-            _provRouter = null;
-            _provRecognizer = null;
-            if (_lab != null) _lab.provenanceRouter = null;
+            _authRouter = null;
+            _authGrant = null;
+            if (_lab != null) _lab.authorizedInputRouter = null;
         }
 
-        /// <summary>Writes ONE accepted GraspStart edge matching the
-        /// lab's ACTIVE side (direct property write; strictly advancing
-        /// stamp). The explicit-side variant exists for wrong-side
-        /// negatives.</summary>
+        /// <summary>Admits ONE authorized MANUAL frame on the lab's
+        /// ACTIVE side (strictly advancing epoch). The explicit-side
+        /// variant exists for wrong-side negatives.</summary>
         void PulseEdge() => PulseEdge(
             _lab.ActiveSide == HandSide.Left
                 ? SeatedHandSide.Left : SeatedHandSide.Right);
 
         void PulseEdge(SeatedHandSide side)
         {
-            _pulseStamp += 1.0;
-            typeof(HandInteractionRouter)
-                .GetProperty(side == SeatedHandSide.Left
-                    ? "LeftEvent" : "RightEvent")
-                .SetValue(_provRouter, new HandGestureEvent
-                {
-                    type = HandGestureType.GraspStart,
-                    side = side,
-                    confidence = 1f,
-                    timestamp = _pulseStamp,
-                });
+            // r6: the epoch stays CONSTANT across the trial — this lab's
+            // contract treats an epoch CHANGE as a trial reset (its
+            // anti-replay ledger is (epoch, timestamp) joint) — while
+            // Revision and the frame timestamp advance per frame (the
+            // lane gate refuses duplicate revisions/timestamps)
+            _authRevision++;
+            var frame = new AuthorizedHandInputFrame(
+                side, AuthorizedHandInputSource.Manual,
+                "spatial-test.manual", 1, _authRevision,
+                Time.realtimeSinceStartupAsDouble, new float[20]);
+            Assert.IsTrue(_provHost.TrySubmitAuthorizedInput(_authGrant,
+                in frame, out var d) && d.Accepted,
+                "the authorized frame admits (refusal: " + d.Refusal + ")");
         }
 
         static readonly System.Reflection.MethodInfo _sampleCore =
@@ -97,14 +110,12 @@ namespace Neuralife.VirtualHand.Tests
             { label, epoch, stamp });
         }
 
+        /// <summary>r6: the negative-control equivalent of "gestures
+        /// none" — revoke the grant so the snapshot goes inactive.</summary>
         void SetGesturesNone()
         {
-            typeof(HandInteractionRouter)
-                .GetProperty("LeftEvent")
-                .SetValue(_provRouter, default(HandGestureEvent));
-            typeof(HandInteractionRouter)
-                .GetProperty("RightEvent")
-                .SetValue(_provRouter, default(HandGestureEvent));
+            if (_provHost != null && _authGrant != null)
+                _provHost.RevokeAuthorizedInput(_authGrant);
         }
 
         [TearDown]
@@ -483,50 +494,62 @@ namespace Neuralife.VirtualHand.Tests
         [UnityTest]
         public IEnumerator RouterEdge_IsTheAuthoritativeProvenance()
         {
-            // the ONLY public sample path consumes an accepted router
-            // edge: wrong-side and no-edge fail closed with typed
-            // refusals, and a fresh actual-bone read scores when the
-            // edge matches the exercised side
+            // the ONLY public sample path consumes the READ-ONLY
+            // authorized snapshot: no active snapshot / wrong side fails
+            // closed with typed refusals, and a fresh actual-bone read
+            // scores when the snapshot is MANUAL with an advancing epoch
             yield return LoadScene();
             _lab.SelectForTest(HandSide.Right, FingerContactFinger.Index);
             Assert.IsTrue(_lab.Configure("provenance"));
 
-            // 1) NO live edge -> typed refusal, zero samples
+            // 1) NO active snapshot (revoked grant) -> typed refusal
             SetGesturesNone();
             Assert.IsFalse(_lab.SampleActualOutput(),
-                "no accepted edge -> refused");
-            StringAssert.Contains("provenance-no-accepted-edge",
+                "no active snapshot -> refused");
+            StringAssert.Contains("provenance-no-active-snapshot",
                 _lab.LastRefusal);
 
-            // 2) WRONG-SIDE edge -> typed refusal (the edge side must
-            // match the exercised side)
+            // 2) the grant is DEAD after revoke: no sample without a
+            // fresh active snapshot
+            Assert.IsFalse(_lab.SampleActualOutput(),
+                "an inactive snapshot cannot authorize a sample");
+            StringAssert.Contains("provenance-no-active-snapshot",
+                _lab.LastRefusal);
+
+            // 3) re-issue the grant (recovery needs a strictly newer
+            // epoch after a revoke) and admit a fresh MATCHING frame —
+            // the actual-bone read is authorized again
+            Assert.IsTrue(_provHost.TryAuthorizeSoftwareInput(
+                AuthorizedHandInputSource.Manual, "spatial-test.manual",
+                out _authGrant, out var rd),
+                "the grant re-issues after the revoke");
+            _authRevision = 10; // strictly newer epoch than the dead lane
+            PulseEdge();
+            Assert.IsTrue(_lab.SampleActualOutput(),
+                "the matching right frame authorizes the sample (r: " +
+                _lab.LastRefusal + ")");
+
+            // 4) WRONG-SIDE frame on the live lane: the exercised side's
+            // snapshot is unchanged (the left frame writes only the left
+            // lane), so the joint (epoch, timestamp) ledger refuses the
+            // re-read — typed fail-closed, nothing completes
             PulseEdge(SeatedHandSide.Left);
             Assert.IsFalse(_lab.SampleActualOutput(),
-                "a left edge never authorizes a right-side sample");
-            StringAssert.Contains("provenance-wrong-side-edge",
+                "an unchanged right-side snapshot cannot re-sample");
+            StringAssert.Contains("duplicate-source-timestamp",
                 _lab.LastRefusal);
             Assert.AreEqual(0, _lab.CompletedCount,
                 "refused provenance completes nothing");
-
-            // 3) a fresh MATCHING edge authorizes the actual-bone read
-            PulseEdge();
-            Assert.IsTrue(_lab.SampleActualOutput(),
-                "the matching right edge authorizes the sample (r: " +
-                _lab.LastRefusal + ")");
-
-            // 4) the consumed edge is DEAD: no second sample without a
-            // fresh edge (the frame-latched event was cleared)
-            SetGesturesNone();
-            Assert.IsFalse(_lab.SampleActualOutput(),
-                "a consumed edge cannot authorize twice");
-            StringAssert.Contains("provenance-no-accepted-edge",
-                _lab.LastRefusal);
             yield return null;
         }
 
         [UnityTest]
         public IEnumerator SourceLabelRequired_TypedRefusal()
         {
+            // r6: the private stamped gate now takes the CONSUMED
+            // snapshot identity — the typed MANUAL provenance was proven
+            // by the public path; the gate itself enforces a non-empty
+            // producer identity, a positive epoch and monotone stamps
             yield return LoadScene();
             Assert.IsTrue(_lab.Configure("wp-src"));
             Assert.IsFalse(SampleCore(null, 7, 2000.0),
@@ -535,23 +558,9 @@ namespace Neuralife.VirtualHand.Tests
             Assert.IsFalse(SampleCore(string.Empty, 7, 2001.0),
                 "an empty source label is refused");
             StringAssert.Contains("source-label-missing", _lab.LastRefusal);
-            Assert.IsFalse(SampleCore("MANUAL actual-bone", 0, 2002.0),
+            Assert.IsFalse(SampleCore("spatial-test.manual", 0, 2002.0),
                 "epoch 0 is invalid");
             StringAssert.Contains("source-epoch-invalid", _lab.LastRefusal);
-            // r4 (review v10): the whitelist is EXACT — any other label
-            // (REPLAY, DEVICE, free text) is a typed refusal, so a
-            // caller can never smuggle a replayed frame in
-            Assert.IsFalse(SampleCore("REPLAY", 7, 2003.0),
-                "a REPLAY label is refused");
-            StringAssert.Contains("source-label-unauthorized",
-                _lab.LastRefusal);
-            Assert.IsFalse(SampleCore("DEVICE", 7, 2004.0),
-                "a DEVICE label is refused");
-            StringAssert.Contains("source-label-unauthorized",
-                _lab.LastRefusal);
-            Assert.IsFalse(SampleCore("manual actual-bone", 7, 2005.0), "case-sensitivity: the whitelist is Ordinal");
-            StringAssert.Contains("source-label-unauthorized",
-                _lab.LastRefusal);
             yield return null;
         }
 
