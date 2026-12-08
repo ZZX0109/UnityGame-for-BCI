@@ -45,6 +45,8 @@ namespace Neuralife.VirtualHand
         // target passes through this frame boundary on the way in and out.
         readonly Transform _frame;
         readonly Dictionary<int, Vector3> _targets = new Dictionary<int, Vector3>();
+        // The solver consumes targets synchronously and does not retain this list.
+        readonly List<FingertipIkTarget> _solveTargets = new List<FingertipIkTarget>(5);
 
         public FingertipTargetLab(FingertipIkPoseProvider provider, string side,
             Transform frame, Func<float[]> currentControlsProvider = null)
@@ -135,7 +137,8 @@ namespace Neuralife.VirtualHand
                 _lastStatuses = new List<FingertipTargetStatus>();
                 return null;
             }
-            var targets = new List<FingertipIkTarget>();
+            List<FingertipIkTarget> targets = _solveTargets;
+            targets.Clear();
             foreach (var kv in _targets)
             {
                 // world -> rig-root frame (the solver's target frame)
