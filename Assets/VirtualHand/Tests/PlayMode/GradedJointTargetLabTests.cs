@@ -704,20 +704,22 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 "the panel knows the saved router object");
             if (!lab.lab.IsBound) lab.lab.Bind();
             Assert.IsTrue(lab.lab.IsBound, "the saved lab binds both rigs");
-            EnableSavedRouter(rootGo, lab);
-            panel.BootstrapAuthorizedInput();
+            // r11 (review 2026-12-08-2018): the panel bootstraps ITSELF
+            // in Start on the saved scene — the grant is already live
+            // with NO test-only bootstrap on the positive path
             Assert.IsTrue(panel.RuntimeGrantActive,
-                "the panel holds a MANUAL grant after bootstrap");
+                "the panel holds a MANUAL grant after its own Start");
             Assert.IsNotNull(lab.inputRouter,
                 "the graded lab resolves the router through the panel");
 
             // a legal goal UNSEEN by any earlier test/measure pass
             var unseen = new[] { 12f, 30f, 7f };
 
-            // bounded hold input is enforced BEFORE the lane sees it
-            Assert.IsFalse(panel.HoldFinger(3, new[] { 1.5f, 0f, 0f }),
-                "a 1.5 flexion is out of the bounded hold range");
-            StringAssert.Contains("operator-hold-out-of-range",
+            // r11: the KEYBOARD route refuses a hold typed with nothing
+            // configured (the H key BEFORE any APPLY is a typed refusal)
+            Assert.IsFalse(panel.HoldConfiguredTargetFromUi(),
+                "the keyboard hold refuses without a configured target");
+            StringAssert.Contains("no-target-configured",
                 panel.LastOperatorRefusal);
 
             // bounded input is enforced BEFORE the lab sees it
@@ -764,25 +766,14 @@ namespace Neuralife.VirtualHand.Rehabilitation
             StringAssert.Contains("source=actual-bone-deg", readout,
                 "the live readout shows the provenance source");
 
-            // r8 (review R7): measure the per-channel deg-per-command
-            // slope THROUGH THE AUTHORIZED LANE on the saved scene's own
-            // lab (the fixture lab died with the scene load), then
-            // command the fraction each joint needs to sit at the
-            // configured partial angles
-            yield return MeasureTargetDegRouted(panel, lab.lab,
-                HandSide.Right, 3);
-            var measured = _measuredTargets;
-            var holdCommands = new float[3];
-            for (int i = 0; i < 3; i++)
-                holdCommands[i] = Mathf.Clamp01(
-                    unseen[i] / Mathf.Max(1f, measured[i]) * 0.5f);
-
-            // r10 (review R9): the POSITIVE is the OPERATOR path — the
-            // panel's bounded HoldFinger submits the unseen-goal frame
-            // ONCE, and the router's own Update tick routes it every
-            // frame while the composer slews the REAL bones to the goal
-            Assert.IsTrue(panel.HoldFinger(3, holdCommands),
-                "the bounded hold admits the unseen-goal commands: " +
+            // r11 (review 2026-12-08-2018): the POSITIVE is the REAL
+            // KEYBOARD path — the panel's Update maps Input.GetKeyDown(H)
+            // onto HoldConfiguredTargetFromUi, which derives the bounded
+            // flexions from the CONFIGURED target and submits them
+            // through the authorized lane (batchmode cannot inject real
+            // key events; the tested method IS the mapped one)
+            Assert.IsTrue(panel.HoldConfiguredTargetFromUi(),
+                "the keyboard hold submits the configured target: " +
                 panel.LastOperatorRefusal);
             var settled = false;
             for (int i = 0; i < 600 && !settled; i++)
@@ -800,14 +791,20 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 "the routed bones settled AT the unseen goal through the " +
                 "UI hold");
 
-            // route-then-observe: each sample consumes a causally routed
-            // snapshot and the contiguous dwell accumulates to achievement
+            // r11: each scoring sample consumes a FRESH routed revision
+            // through the REAL input path — the operator re-presses H
+            // (the Update-mapped keyboard route submits a new revision)
+            // and the router's OWN Update tick routes it; the lab then
+            // observes the causally routed snapshot and the contiguous
+            // dwell accumulates to achievement
             for (int i = 0; i < 10; i++)
             {
-                panel.RouteHeldFrameNow();
+                Assert.IsTrue(panel.HoldConfiguredTargetFromUi(),
+                    "keyboard re-press " + i + " submits: " +
+                    panel.LastOperatorRefusal);
+                yield return new WaitForSecondsRealtime(0.05f);
                 Assert.IsTrue(lab.ObserveActual(),
                     "settle observe " + i + ": " + lab.LastRefusal);
-                yield return new WaitForSecondsRealtime(0.03f);
             }
             readout = panel.BuildReadout();
             StringAssert.Contains("dwell=", readout,
@@ -840,56 +837,6 @@ namespace Neuralife.VirtualHand.Rehabilitation
             yield return CaptureScene("scene-reset.png");
             StringAssert.Contains("not configured", panel.BuildReadout(),
                 "the reset capture shows the cleared state");
-        }
-
-        /// <summary>r8: measure the per-channel bone deltas of a half
-        /// curl through the SAVED scene's authorized lane (submit -> route
-        /// -> converge -> read the real bones -> uncurl), leaving the
-        /// hand open afterwards so the operator neutral capture is the
-        /// open pose.</summary>
-        float[] _measuredTargets;
-
-        IEnumerator MeasureTargetDegRouted(GradedJointTargetOperatorPanel
-            panel, HandJointLab savedLab, HandSide side, int firstChannel)
-        {
-            // r10 (review R9): the slope measurement rides the PANEL's
-            // bounded UI hold — the same operator path the positive uses
-            Assert.IsTrue(panel.HoldFinger(firstChannel,
-                new[] { 0.5f, 0.5f, 0.5f }), "measure hold admits: " +
-                panel.LastOperatorRefusal);
-            var targets = new float[3];
-            var settled = false;
-            float lastSum = float.NaN;
-            for (int i = 0; i < 600 && !settled; i++)
-            {
-                yield return new WaitForSecondsRealtime(0.05f);
-                var r0 = savedLab.ReadDrivenJoint(side, firstChannel);
-                var r1 = savedLab.ReadDrivenJoint(side, firstChannel + 1);
-                var r2 = savedLab.ReadDrivenJoint(side, firstChannel + 2);
-                if (!(r0.Valid && r1.Valid && r2.Valid)) continue;
-                targets[0] = r0.DeltaDeg;
-                targets[1] = r1.DeltaDeg;
-                targets[2] = r2.DeltaDeg;
-                float sum = r0.DeltaDeg + r1.DeltaDeg + r2.DeltaDeg;
-                // stable for 3 consecutive polls = composer converged
-                if (!float.IsNaN(lastSum) && Mathf.Abs(sum - lastSum) < 0.05f)
-                    settled = true;
-                lastSum = sum;
-            }
-            Assert.IsTrue(settled,
-                "the measured half curl settled on the real bones");
-            Assert.IsTrue(targets[2] > 1f,
-                "the measured half curl moved the real bones");
-            // release to the open pose through the same UI path
-            Assert.IsTrue(panel.HoldFinger(firstChannel,
-                new[] { 0f, 0f, 0f }), "measure release admits");
-            for (int i = 0; i < 600; i++)
-            {
-                yield return new WaitForSecondsRealtime(0.05f);
-                var r0 = savedLab.ReadDrivenJoint(side, firstChannel);
-                if (r0.Valid && r0.DeltaDeg < 2f) break;
-            }
-            _measuredTargets = targets;
         }
 
         /// <summary>r5: the saved scene ships the router DISABLED (its

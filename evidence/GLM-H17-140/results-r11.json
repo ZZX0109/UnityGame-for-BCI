@@ -1,0 +1,22 @@
+{
+ "task": "GLM-H17-140",
+ "round": "r11",
+ "runs": [
+  {
+   "platform": "PlayMode",
+   "file": "results-r11.xml",
+   "total": 14,
+   "passed": 14,
+   "failed": 0,
+   "skipped": 0
+  }
+ ],
+ "artifacts": [
+  "Assets/VirtualHand/Scenes/Diagnostics/GradedJointTargetLab.unity"
+ ],
+ "notes": "r11 fixes the review refusal (2026-12-08-2018): the saved scene's positive operator path is now reachable by NORMAL INPUT alone. (1) NEW KEYBOARD ROUTE: the panel's Update maps Input.GetKeyDown(H) onto the new public HoldConfiguredTargetFromUi, which derives the three bounded 0..1 flexions from the lab's CONFIGURED target and submits them through the authorized HoldFinger lane \u2014 the H key repeats also re-submit fresh revisions so every scoring sample consumes a newly routed frame. (2) MEASURED CONVERSION: ConfiguredTargetCommandFractions divides the target degrees by the per-channel full-flexion range the HandJointLab calibration MEASURED at bind time (new read-only TryGetFlexionRangeDeg; the bind loop already drove each channel to 1.0 in isolation) \u2014 no fixed 120-degree guess, bounded by Clamp01. (3) TESTS: the positive OperatorPanel_UnseenGoal_EndToEndOnSavedScene no longer calls HoldFinger directly, no longer calls the test-only EnableSavedRouter (the panel's own production Start bootstrap issues the grant; asserted after scene load), and no longer rides RouteHeldFrameNow \u2014 the unconfigured-keyboard typed refusal probe replaces the direct HoldFinger bounds probe, the test-side slope-measure helper is deleted (the lab's own calibration is the source), and each observe sample is preceded by a keyboard re-press (HoldConfiguredTargetFromUi) with the router's own Update tick routing. EnableSavedRouter survives ONLY inside VisualCapture_BilateralScene_Legible's fixture bootstrap (that test was not flagged; the positive must not use it and does not). Suite 14/14 PlayMode green (Unity 2022.3.62f3c1 batchmode EXIT=0); XML/log sanitized parse-verified; task-owned files only; single commit; software simulation only, no patient measurement.",
+ "provenance": {
+  "softwareOutput": "virtual-hand simulation",
+  "patientMeasurement": "none"
+ }
+}

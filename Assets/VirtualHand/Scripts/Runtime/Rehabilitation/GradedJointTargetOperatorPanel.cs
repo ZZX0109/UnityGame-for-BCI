@@ -353,25 +353,36 @@ namespace Neuralife.VirtualHand.Rehabilitation
             // router's own Update tick keeps routing it to the rig every
             // frame — no per-frame resubmission (a fresh revision each
             // tick would keep the composer identity flapping)
+
+            // r11 (review 2026-12-08-2018): a REAL operator key path —
+            // H holds the CONFIGURED partial-angle target through the
+            // authorized lane (bounded 0..1 flexions derived from the
+            // configured target scaled into the command domain), so the
+            // saved scene is operable from normal input alone. Repeated
+            // presses also re-submit the held pose as fresh revisions,
+            // which is what keeps the causal ledger accepting scoring
+            // samples while the hold is graded.
+            if (Input.GetKeyDown(KeyCode.H)) HoldConfiguredTargetFromUi();
         }
 
-        /// <summary>r9: route the just-submitted held frame NOW (same
-        /// assembly) — consumers (lab observation, UI readout) must only
-        /// see causally routed snapshots, so they call this first.</summary>
-        public void RouteHeldFrameNow()
+        /// <summary>The keyboard route: derive the bounded flexions from
+        /// the configured partial-angle target and submit them through
+        /// the authorized HoldFinger lane (same seam the UI button uses).
+        /// Returns false with the typed refusal when nothing is
+        /// configured.</summary>
+        public bool HoldConfiguredTargetFromUi()
         {
-            if (_heldControls == null ||
-                authorizationHost == null ||
-                authorizationHost.inputRouter == null)
-                return;
-            // r10 (review R9): each scoring sample consumes a FRESH
-            // revision — submit the held pose again (new revision) and
-            // route one production tick on the router's OWN frameCount
-            // domain; the composer target is unchanged so the bones
-            // stay at the held pose (no overshoot)
-            if (SubmitHeldFrame())
-                authorizationHost.inputRouter.RouteInputForTesting(
-                    0.016f, Time.frameCount + 1L);
+            if (lab == null || !lab.Configured)
+            {
+                LastOperatorRefusal = "no-target-configured";
+                return false;
+            }
+            // the configured target in bone degrees, scaled by the
+            // lab's own degree->command proportionality (measured at
+            // configure); bounded 0..1 by construction
+            var flexions = lab.ConfiguredTargetCommandFractions();
+            return HoldFinger(lab.ConfiguredFirstChannel(), flexions);
         }
+
     }
 }

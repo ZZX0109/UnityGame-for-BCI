@@ -88,6 +88,42 @@ namespace Neuralife.VirtualHand.Rehabilitation
         /// graded configuration is bound to (valid when Configured).</summary>
         public HandSide ConfiguredSide => _side;
 
+        /// <summary>r11 (review 2026-12-08-2018): the FIRST flexion
+        /// channel of the configured finger (the operator panel's
+        /// HoldFinger entry point is channel-based).</summary>
+        public int ConfiguredFirstChannel()
+        {
+            if (!Configured || _channels == null || _channels.Length == 0)
+                throw new InvalidOperationException(
+                    "no graded configuration is armed");
+            return _channels[0];
+        }
+
+        /// <summary>r11: the CONFIGURED bone-degree target converted to
+        /// the bounded 0..1 command fractions the operator panel
+        /// submits — the proportionality is the lab's OWN measured
+        /// mapping: the bind-time full-flexion calibration of each
+        /// configured channel (HandJointLab.TryGetFlexionRangeDeg),
+        /// clamped, never a caller-supplied guess or a fixed constant.</summary>
+        public float[] ConfiguredTargetCommandFractions()
+        {
+            if (!Configured || LastReport == null)
+                throw new InvalidOperationException(
+                    "no graded configuration is armed");
+            var target = LastReport.TargetDeg;
+            var fractions = new float[target.Length];
+            for (int i = 0; i < target.Length; i++)
+            {
+                if (!lab.TryGetFlexionRangeDeg(_side, _channels[i],
+                        out var range) || range <= 0f)
+                    throw new InvalidOperationException(
+                        "no measured flexion range for " + _side + "/" +
+                        _channels[i]);
+                fractions[i] = Mathf.Clamp01(target[i] / range);
+            }
+            return fractions;
+        }
+
         HandSide _side;
         string _finger;
         int[] _channels;
