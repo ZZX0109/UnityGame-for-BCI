@@ -165,6 +165,19 @@ namespace Neuralife.VirtualHand.Tests
                         "the lazily-resolved handle must reach its rebuilt lab");
                     Assert.That(bridge.Right.LastResult, Is.Not.Null,
                         "a set target must produce a proposal for the authorized runner");
+
+                    var liveResult = bridge.Right.LastResult;
+                    var liveTip = liveResult.Tips[0];
+                    var liveStatus = bridge.Right.LastStatuses[0];
+                    var movedTarget = new Vector3(0.11f, 0.22f, 0.33f);
+                    handle.ApplyPosition(movedTarget);
+                    Assert.That(bridge.Right.LastResult, Is.SameAs(liveResult),
+                        "drag updates should reuse the hand's live solve result");
+                    Assert.That(bridge.Right.LastResult.Tips[0], Is.SameAs(liveTip),
+                        "drag updates should reuse per-tip result storage");
+                    Assert.That(bridge.Right.LastStatuses[0], Is.SameAs(liveStatus),
+                        "drag updates should reuse target-status rows");
+                    Assert.That(bridge.Right.Targets[1], Is.EqualTo(movedTarget));
                 }
                 finally
                 {

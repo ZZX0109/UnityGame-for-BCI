@@ -74,6 +74,45 @@ namespace Neuralife.VirtualHand.H05
         public Vector3 ThumbOppositionAxisRoot;
         /// <summary>Modeled opposition limit for this pose, radians.</summary>
         public float ThumbOppositionLimitRad;
+
+        /// <summary>
+        /// Prepares this result for a synchronous solve. The interactive lab
+        /// reuses one result per hand while a target is dragged; callers of
+        /// the public allocating API still receive independent snapshots.
+        /// </summary>
+        internal void PrepareForSolve(int tipCount)
+        {
+            if (_controls == null || _controls.Length != 20)
+                _controls = new float[20];
+            if (Tips == null || Tips.Length != tipCount)
+            {
+                Tips = new FingertipIkTipResult[tipCount];
+                for (int i = 0; i < tipCount; i++)
+                    Tips[i] = new FingertipIkTipResult();
+            }
+            else
+            {
+                for (int i = 0; i < tipCount; i++)
+                    if (Tips[i] == null)
+                        Tips[i] = new FingertipIkTipResult();
+            }
+
+            for (int i = 0; i < tipCount; i++)
+            {
+                Tips[i].Digit = 0;
+                Tips[i].AchievedPosition = Vector3.zero;
+                Tips[i].ResidualM = 0f;
+                Tips[i].Reached = false;
+                Tips[i].Refusal = null;
+            }
+            IterationsUsed = 0;
+            Provenance = "INFERENCE";
+            AllReached = false;
+            ContainsUnreachable = false;
+            UsedLiveIndexEndpointReadback = false;
+            ThumbOppositionAxisRoot = Vector3.zero;
+            ThumbOppositionLimitRad = 0f;
+        }
     }
 
     /// <summary>
@@ -762,11 +801,27 @@ namespace Neuralife.VirtualHand.H05
             IList<FingertipIkTarget> targets, float[] currentControls20)
         {
             lock (_solveScratch)
-                return SolveTargetsWithScratch(targets, currentControls20);
+                return SolveTargetsWithScratch(targets, currentControls20, null);
+        }
+
+        /// <summary>
+        /// Solves into a caller-owned result buffer. The result is overwritten
+        /// synchronously and must not be retained as a historical snapshot.
+        /// </summary>
+        internal FingertipIkResult SolveTargetsInto(
+            IList<FingertipIkTarget> targets, float[] currentControls20,
+            FingertipIkResult resultBuffer)
+        {
+            if (resultBuffer == null)
+                throw new ArgumentNullException(nameof(resultBuffer));
+            lock (_solveScratch)
+                return SolveTargetsWithScratch(
+                    targets, currentControls20, resultBuffer);
         }
 
         FingertipIkResult SolveTargetsWithScratch(
-            IList<FingertipIkTarget> targets, float[] currentControls20)
+            IList<FingertipIkTarget> targets, float[] currentControls20,
+            FingertipIkResult result)
         {
             if (targets == null || targets.Count == 0)
                 throw new ArgumentException("at least one target is required");
@@ -805,6 +860,10 @@ namespace Neuralife.VirtualHand.H05
                             "currentControls20 values must all be finite", nameof(currentControls20));
                 }
             }
+
+            if (result == null)
+                result = new FingertipIkResult();
+            result.PrepareForSolve(targetCount);
 
             SolveScratch scratch = _solveScratch;
             float[] prm = scratch.SolveParameters;
@@ -854,10 +913,9 @@ namespace Neuralife.VirtualHand.H05
                 else
                     indexEndpointOffsetRoot = Vector3.zero;
             }
-            var result = new FingertipIkResult();
             result.UsedLiveIndexEndpointReadback =
                 usedLiveIndexEndpointReadback;
-            var tips = new FingertipIkTipResult[targets.Count];
+            FingertipIkTipResult[] tips = result.Tips;
 
             ForwardKinematics(prm, positions, opposition);
             float bestResidual = MaxResidual(positions, targets);
@@ -933,13 +991,12 @@ namespace Neuralife.VirtualHand.H05
             {
                 var t = targets[i];
                 bool certified = IsCertifiedUnreachable(t);
-                var tipResult = new FingertipIkTipResult
-                {
-                    Digit = t.Digit,
-                    AchievedPosition = positions[t.Digit][_tipIndex[t.Digit]],
-                    ResidualM = Vector3.Distance(
-                        positions[t.Digit][_tipIndex[t.Digit]], t.Position),
-                };
+                FingertipIkTipResult tipResult = tips[i];
+                tipResult.Digit = t.Digit;
+                tipResult.AchievedPosition =
+                    positions[t.Digit][_tipIndex[t.Digit]];
+                tipResult.ResidualM = Vector3.Distance(
+                    tipResult.AchievedPosition, t.Position);
                 if (certified)
                 {
                     tipResult.Refusal = FingertipIkRefusal.UnreachableTarget;

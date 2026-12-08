@@ -2,6 +2,13 @@
 
 所有时间使用 Asia/Shanghai（UTC+08:00）。本文件按检查轮次追加，保留历史，不将作者报告自动记为验收通过。
 
+## 2026-12-08｜A4 指尖目标拖动缓冲复用
+
+- 针对 `FingertipTargetHandle.OnMouseDrag → ApplyPosition → FingertipTargetLab.Resolve` 每次拖动都执行 IK 的实际热路径，增加每手可复用的结果缓冲。拖动时重复使用结果对象、稳定目标数对应的 Tip 数组/对象，以及按索引复用的状态行；Driver 的只读 `LastControls` 直接同步读取，删除此前额外的 20 通道克隆。
+- 一般调用 `FingertipIkPoseProvider.SolveTargets` 和 `FingertipTargetLab.SetTarget` 仍返回独立 IK 结果；仅拖动句柄使用重用路径。`LastResult` 和 `LastStatuses` 是当前状态视图，拖动后会更新原结果/状态行，需留历史数据的调用方应复制字段。
+- 新增 Builder 定向回归断言，检查拖动两次时结果对象、tip 与状态行复用。静态检查 `git diff --check` 通过；正式调度仍为 `SAFE_STOP`，当前 H02-110 规格不允许 Unity 验证，因此未运行 Unity 测试、编译、构建，未生成 XML，也没有运行时 GC/帧时或 Elena 实际骨骼数据。只确认代码路径有复用，不报告实测性能提升。
+- 未改 `VirtualHandHost`、`HandInputRouter`、`HandRigDriver`、生产基线或其他工作树；此改动仍待解除 SAFE_STOP 后的定向测试和实际交互验证。
+
 ## 2026-12-08｜Neuralife A4 指尖 IK 关节自由度
 
 - 从 GitHub 已同步基线 `b58ecc7d46722f31232daa7768e88b9241cd3cfe` 继续，在隔离分支加入四个非拇指的掌面展开 DOF。展开轴和正向沿用 `HandRigDriver` 的腕部、MCP、指尖几何规则；ROM 使用各侧 Driver 配置的 `maxSpreadDeg`，中性通道值为 0.5。

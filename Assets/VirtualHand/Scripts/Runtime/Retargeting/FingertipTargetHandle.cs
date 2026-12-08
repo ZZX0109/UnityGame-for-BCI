@@ -60,7 +60,7 @@ namespace Neuralife.VirtualHand
         /// <summary>Applied by the editor drag or an interaction layer.</summary>
         public void ApplyPosition(Vector3 worldPosition)
         {
-            ResolveLab()?.SetTarget(Digit, worldPosition);
+            ResolveLab()?.UpdateTargetFromHandle(Digit, worldPosition);
         }
 
         /// <summary>Target release: the digit loses its target and the

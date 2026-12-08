@@ -47,6 +47,7 @@ namespace Neuralife.VirtualHand
         readonly Dictionary<int, Vector3> _targets = new Dictionary<int, Vector3>();
         // The solver consumes targets synchronously and does not retain this list.
         readonly List<FingertipIkTarget> _solveTargets = new List<FingertipIkTarget>(5);
+        FingertipIkResult _interactiveResult;
 
         public FingertipTargetLab(FingertipIkPoseProvider provider, string side,
             Transform frame, Func<float[]> currentControlsProvider = null)
@@ -64,13 +65,31 @@ namespace Neuralife.VirtualHand
 
         public string Side => _side;
         public IReadOnlyDictionary<int, Vector3> Targets => _targets;
+        /// <summary>The latest solve result. Drag updates reuse this live result;
+        /// copy its values if a historical snapshot is needed.</summary>
         public FingertipIkResult LastResult { get; private set; }
+        /// <summary>Latest per-target statuses. Rows are reused between solves;
+        /// copy values if a historical snapshot is needed.</summary>
         public IReadOnlyList<FingertipTargetStatus> LastStatuses => _lastStatuses;
-        List<FingertipTargetStatus> _lastStatuses = new List<FingertipTargetStatus>();
+        readonly List<FingertipTargetStatus> _lastStatuses =
+            new List<FingertipTargetStatus>(5);
 
         /// <summary>Sets (or moves) one fingertip target and re-solves.
         /// Non-finite positions are refused.</summary>
         public FingertipIkResult SetTarget(int digit, Vector3 worldPosition)
+        {
+            return SetTargetCore(digit, worldPosition, false);
+        }
+
+        /// <summary>Moves a live drag handle without allocating solve result
+        /// objects on each mouse event.</summary>
+        internal void UpdateTargetFromHandle(int digit, Vector3 worldPosition)
+        {
+            SetTargetCore(digit, worldPosition, true);
+        }
+
+        FingertipIkResult SetTargetCore(
+            int digit, Vector3 worldPosition, bool reuseInteractiveResult)
         {
             if (digit < 0 || digit > 4)
                 throw new ArgumentOutOfRangeException(nameof(digit),
@@ -79,7 +98,7 @@ namespace Neuralife.VirtualHand
                 throw new ArgumentException(
                     "target position must be finite", nameof(worldPosition));
             _targets[digit] = worldPosition;
-            return Resolve();
+            return Resolve(reuseInteractiveResult);
         }
 
         /// <summary>
@@ -109,7 +128,7 @@ namespace Neuralife.VirtualHand
             if (!_targets.Remove(digit))
                 throw new ArgumentException(
                     $"no target set for digit {digit}", nameof(digit));
-            Resolve();
+            Resolve(false);
         }
 
         /// <summary>Clears every target (reset button semantics) and
@@ -117,7 +136,7 @@ namespace Neuralife.VirtualHand
         public void ClearAll()
         {
             _targets.Clear();
-            Resolve();
+            Resolve(false);
         }
 
         /// <summary>
@@ -129,12 +148,12 @@ namespace Neuralife.VirtualHand
         /// world for the status/HUD — the solver's own residual stays the
         /// single source of truth for "reached".
         /// </summary>
-        FingertipIkResult Resolve()
+        FingertipIkResult Resolve(bool reuseInteractiveResult)
         {
             if (_targets.Count == 0)
             {
                 LastResult = null;
-                _lastStatuses = new List<FingertipTargetStatus>();
+                _lastStatuses.Clear();
                 return null;
             }
             List<FingertipIkTarget> targets = _solveTargets;
@@ -148,27 +167,44 @@ namespace Neuralife.VirtualHand
             }
             float[] currentControls = _currentControlsProvider != null
                 ? _currentControlsProvider() : null;
-            if (currentControls != null && currentControls.Length == 20)
-                currentControls = (float[])currentControls.Clone();
-            var result = _provider.SolveTargets(targets, currentControls);
+            FingertipIkResult result;
+            if (reuseInteractiveResult)
+            {
+                if (_interactiveResult == null)
+                    _interactiveResult = new FingertipIkResult();
+                result = _provider.SolveTargetsInto(
+                    targets, currentControls, _interactiveResult);
+            }
+            else
+            {
+                result = _provider.SolveTargets(targets, currentControls);
+            }
             LastResult = result;
 
-            _lastStatuses = new List<FingertipTargetStatus>();
             for (int i = 0; i < result.Tips.Length; i++)
             {
                 var tip = result.Tips[i];
-                _lastStatuses.Add(new FingertipTargetStatus
+                FingertipTargetStatus status;
+                if (i < _lastStatuses.Count)
+                    status = _lastStatuses[i];
+                else
                 {
-                    Digit = tip.Digit,
-                    // the stored target IS the world position (r12)
-                    TargetPosition = _targets[tip.Digit],
-                    // achieved: rig-root frame -> world for the HUD
-                    AchievedPosition = _frame.TransformPoint(tip.AchievedPosition),
-                    ResidualM = tip.ResidualM,
-                    Reached = tip.Reached,
-                    Refusal = tip.Refusal,
-                });
+                    status = new FingertipTargetStatus();
+                    _lastStatuses.Add(status);
+                }
+                status.Digit = tip.Digit;
+                // the stored target IS the world position (r12)
+                status.TargetPosition = _targets[tip.Digit];
+                // achieved: rig-root frame -> world for the HUD
+                status.AchievedPosition =
+                    _frame.TransformPoint(tip.AchievedPosition);
+                status.ResidualM = tip.ResidualM;
+                status.Reached = tip.Reached;
+                status.Refusal = tip.Refusal;
             }
+            if (_lastStatuses.Count > result.Tips.Length)
+                _lastStatuses.RemoveRange(
+                    result.Tips.Length, _lastStatuses.Count - result.Tips.Length);
             return result;
         }
 

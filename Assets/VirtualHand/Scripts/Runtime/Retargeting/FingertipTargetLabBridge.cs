@@ -111,8 +111,8 @@ namespace Neuralife.VirtualHand
             if (driver == null || driver.LastControls == null ||
                 driver.LastControls.Length != 20)
                 return null;
-            // FingertipTargetLab.Resolve snapshots this read-only driver view
-            // before solving, so cloning here would duplicate that copy.
+            // The solver reads this view synchronously and never mutates it;
+            // copying it here would allocate a second 20-channel frame per drag.
             return driver.LastControls;
         }
 
