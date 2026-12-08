@@ -119,6 +119,13 @@ namespace Neuralife.VirtualHand.Rehabilitation
                  "reads (ReadDrivenJoint is the ONLY read).")]
         public HandJointLab jointLab;
 
+        [Tooltip("r3: the router carrying the APPROVED authorized ingress. " +
+                 "ReportObservedRep consumes its snapshot Source/Epoch " +
+                 "instead of trusting any caller-supplied string.")]
+        public HandInputRouter authorizedRouter;
+        long _lastAuthorizedEpoch = -1;
+        AuthorizedHandInputSource _lastAuthorizedSource;
+
         [SerializeField] int exercisedFlexionChannel = 4;
 
         /// <summary>Task-owned clamp path: the shared recorder's
@@ -347,6 +354,7 @@ namespace Neuralife.VirtualHand.Rehabilitation
             _failureStreak = 0;
             _restDeadlineTimestamp = -1;
             _lastReportedTimestamp = -1;
+            _lastAuthorizedEpoch = -1;
             _decisions.Clear();
             LastRefusal = "reset";
         }
@@ -367,6 +375,40 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 LastRefusal = "joint-lab-missing";
                 return false;
             }
+            if (authorizedRouter == null)
+            {
+                LastRefusal = "authorized-router-missing";
+                return false;
+            }
+            // r3 (review hour1859): the ONLY accepted provenance is the
+            // router's own authorized snapshot — Source must be the
+            // MANUAL lane and the epoch must ADVANCE per reported rep, so
+            // a forged event can never carry a caller-supplied source
+            // string or a replayed epoch.
+            var seatedSide = exercisedSide == HandSide.Left
+                ? SeatedHandSide.Left
+                : SeatedHandSide.Right;
+            if (!authorizedRouter.TryGetAuthorizedInputSnapshot(
+                    seatedSide, out var snap) || !snap.Active)
+            {
+                LastRefusal = "refused: no authorized ingress snapshot";
+                return false;
+            }
+            if (snap.Source != AuthorizedHandInputSource.Manual)
+            {
+                LastRefusal = "refused: authorized source is " + snap.Source +
+                    ", not MANUAL";
+                return false;
+            }
+            if (snap.Epoch <= _lastAuthorizedEpoch)
+            {
+                LastRefusal = "refused: authorized epoch " + snap.Epoch +
+                    " did not advance past " + _lastAuthorizedEpoch +
+                    " (replayed epoch)";
+                return false;
+            }
+            _lastAuthorizedEpoch = snap.Epoch;
+            _lastAuthorizedSource = snap.Source;
             var reading = jointLab.ReadDrivenJoint(exercisedSide,
                 exercisedFlexionChannel);
             if (!reading.Valid)

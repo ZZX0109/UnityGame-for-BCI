@@ -5,6 +5,7 @@
 using UnityEngine;
 using UnityEditor;
 using UnityEditor.SceneManagement;
+using Neuralife.VirtualHand;
 using Neuralife.VirtualHand.Rehabilitation;
 using Neuralife.VirtualHand.Diagnostics;
 
@@ -25,6 +26,14 @@ namespace Neuralife.VirtualHand.Rehabilitation
 
             var lab = root.GetComponent<ObservedDosePolicyLab>()
                       ?? root.AddComponent<ObservedDosePolicyLab>();
+            // r3: wire the approved authorized ingress (Host+Router on the
+            // same root) so ReportObservedRep consumes the router's own
+            // snapshot Source/Epoch instead of a caller string
+            lab.authorizedRouter = root.GetComponent<HandInputRouter>()
+                                   ?? root.AddComponent<HandInputRouter>();
+            var host = root.GetComponent<VirtualHandHost>()
+                       ?? root.AddComponent<VirtualHandHost>();
+            host.inputRouter = lab.authorizedRouter;
 
             // r2 (review hour0950): the ACTUAL Elena hands + the accepted
             // HandJointLab — the rep outcome is derived from the real

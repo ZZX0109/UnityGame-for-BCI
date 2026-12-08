@@ -10,6 +10,7 @@ using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
+using Neuralife.VirtualHand;
 using Neuralife.VirtualHand.Diagnostics;
 using Neuralife.VirtualHand.Rehabilitation;
 
@@ -65,6 +66,49 @@ namespace Neuralife.VirtualHand.Tests
         static double Now() =>
             (System.DateTime.UtcNow - System.DateTime.UnixEpoch)
                 .TotalSeconds;
+
+        // ---- r3 (review hour1859): authorized-ingress test fixture ----
+        // ReportObservedRep consumes ONLY the router's own authorized
+        // snapshot, so the tests wire Host+Router exactly like the builder
+        // and admit MANUAL frames with advancing epochs.
+        HandInputRouter _router;
+        VirtualHandHost _host;
+        AuthorizedHandInputGrant _grant;
+        long _frameEpoch;
+
+        IEnumerator WireAuthorizedIngress()
+        {
+            _router = _root.GetComponent<HandInputRouter>()
+                      ?? _root.AddComponent<HandInputRouter>();
+            _host = _root.GetComponent<VirtualHandHost>()
+                    ?? _root.AddComponent<VirtualHandHost>();
+            _host.inputRouter = _router;
+            // EnsureDrivers binds rig drivers from the router's OWN children
+            // only; the saved scene's Elena hands are separate roots, so two
+            // minimal child rigs admit the frames (an empty HandRigDriver is
+            // safe: missing bones only warn)
+            var leftGo = new GameObject("DoseTestDriver_L");
+            leftGo.transform.SetParent(_root.transform, false);
+            leftGo.AddComponent<HandRigDriver>().SetMirrored(true);
+            var rightGo = new GameObject("DoseTestDriver_R");
+            rightGo.transform.SetParent(_root.transform, false);
+            rightGo.AddComponent<HandRigDriver>();
+            yield return null; // Awake/enable
+            _lab.authorizedRouter = _router;
+        }
+
+        bool SubmitAuthorizedFrame()
+        {
+            _frameEpoch++;
+            var frame = new AuthorizedHandInputFrame(
+                SeatedHandSide.Right, AuthorizedHandInputSource.Manual,
+                "dose-test.manual", _frameEpoch, _frameEpoch,
+                Time.realtimeSinceStartupAsDouble, new float[20],
+                hasWrist: true, wristPositionM: Vector3.one * 0.08f,
+                wristRotationXyzw: Quaternion.identity);
+            return _host.TrySubmitAuthorizedInput(_grant, in frame,
+                out var d) && d.Accepted;
+        }
 
         bool Report(ObservedDosePolicyLab lab, DoseEventKind kind,
             string source, HandSide side, double achieved)
@@ -311,6 +355,73 @@ namespace Neuralife.VirtualHand.Tests
             yield return null;
         }
 
+
+        [UnityTest]
+        public IEnumerator AuthorizedProvenance_ConsumedFromIngress_EpochGate()
+        {
+            // r3 (review hour1859): ReportObservedRep consumes the
+            // router's OWN authorized snapshot (Source enum + advancing
+            // epoch) instead of any caller-supplied source string. A
+            // forged event can never carry a fake MANUAL tag nor a
+            // replayed epoch.
+            yield return WireAuthorizedIngress();
+
+            Assert.That(_host.TryAuthorizeSoftwareInput(
+                AuthorizedHandInputSource.Manual, "dose-test.manual",
+                out _grant, out var decision), Is.True,
+                "the MANUAL grant is issued (refusal: " +
+                decision.Refusal + " " + decision.Detail + ")");
+
+            var controls = new float[20];
+            // provenance is the point of this test, but ReportObservedRep
+            // still derives the outcome from the accepted bone read, so the
+            // saved scene's joint lab must be bound (a flat finger reads
+            // Valid with ~0 delta and counts as a MISS — still a count)
+            _jointLab = _lab.jointLab;
+            Assert.That(_jointLab, Is.Not.Null,
+                "the builder wired the accepted joint lab");
+            if (!_jointLab.IsBound) _jointLab.Bind();
+            Assert.IsTrue(_lab.SetExercisedChannelForTest(4),
+                "the index MCP channel is selectable");
+
+            // epoch 1: authorized frame submitted -> rep counts
+            var frame1 = new AuthorizedHandInputFrame(SeatedHandSide.Right,
+                AuthorizedHandInputSource.Manual, "dose-test.manual",
+                1L, 1, Time.realtimeSinceStartupAsDouble, controls,
+                hasWrist: true, wristPositionM: Vector3.one * 0.08f,
+                wristRotationXyzw: Quaternion.identity);
+            Assert.That(_host.TrySubmitAuthorizedInput(_grant, in frame1,
+                out var d1) && d1.Accepted, Is.True,
+                "frame 1 admitted (refusal: " + d1.Refusal + ")");
+            int before = _lab.Decisions.Count;
+            Assert.That(_lab.ReportObservedRep(Now()), Is.True,
+                "rep 1 counts with the authorized provenance (refusal: " +
+                _lab.LastRefusal + ")");
+
+            // epoch replay: re-submitting the SAME epoch (no advance) is
+            // refused even though the authorized lane is live. The
+            // epoch-gate refusal is typed on LastRefusal and happens
+            // BEFORE any DoseEvent exists (fail-closed early return), so
+            // no decision record is produced by design.
+            Assert.That(_lab.ReportObservedRep(Now()), Is.False,
+                "a replayed epoch is refused (the epoch must advance per " +
+                "reported rep)");
+            StringAssert.Contains("epoch", _lab.LastRefusal);
+
+            // a NEW authorization generation advances the epoch -> counts
+            var frame2 = new AuthorizedHandInputFrame(SeatedHandSide.Right,
+                AuthorizedHandInputSource.Manual, "dose-test.manual",
+                2L, 2, Time.realtimeSinceStartupAsDouble,
+                controls,
+                hasWrist: true, wristPositionM: Vector3.one * 0.08f,
+                wristRotationXyzw: Quaternion.identity);
+            Assert.That(_host.TrySubmitAuthorizedInput(_grant, in frame2,
+                out var d2) && d2.Accepted, Is.True, "frame 2 admitted");
+            Assert.That(_lab.ReportObservedRep(Now()), Is.True,
+                "rep 2 counts after the epoch advanced");
+            yield return null;
+        }
+
         [UnityTest]
         public IEnumerator ScoredScene_Capture_PixelDiverse()
         {
@@ -336,7 +447,7 @@ namespace Neuralife.VirtualHand.Tests
             string dir = Path.Combine(Application.dataPath, "..",
                 "evidence", "GLM-H17-136");
             Directory.CreateDirectory(dir);
-            string path = Path.Combine(dir, "r2-scene.png");
+            string path = Path.Combine(dir, "r3-scene.png");
             File.WriteAllBytes(path, tex.EncodeToPNG());
             var colors = new System.Collections.Generic.HashSet<Color>();
             var pixels = tex.GetPixels();
@@ -368,6 +479,15 @@ namespace Neuralife.VirtualHand.Tests
             // the finger through the authorized seam; the lab reads and
             // classifies the rep itself. 3 successes promote the
             // difficulty by one step.
+            // r3 (review hour1859): each rep is also gated on a live
+            // authorized MANUAL lane with an advancing epoch, so the
+            // ingress fixture is wired exactly like the builder does.
+            yield return WireAuthorizedIngress();
+            Assert.That(_host.TryAuthorizeSoftwareInput(
+                AuthorizedHandInputSource.Manual, "dose-test.manual",
+                out _grant, out var decision), Is.True,
+                "the MANUAL grant is issued (refusal: " +
+                decision.Refusal + " " + decision.Detail + ")");
             Assert.That(_lab.jointLab, Is.Not.Null,
                 "the builder wired the accepted joint lab");
             _jointLab = _lab.jointLab;
@@ -381,6 +501,8 @@ namespace Neuralife.VirtualHand.Tests
                 Assert.IsTrue(_jointLab.SetFlexionControl(HandSide.Right,
                     4, 0.95f), "the authorized seam curls the finger");
                 yield return new WaitForSecondsRealtime(0.4f);
+                Assert.IsTrue(SubmitAuthorizedFrame(),
+                    "authorized frame " + _frameEpoch + " admitted");
                 Assert.IsTrue(_lab.ReportObservedRep(Now()),
                     "the derived rep counts (refusal: " +
                     _lab.LastRefusal + ")");

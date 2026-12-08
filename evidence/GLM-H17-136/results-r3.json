@@ -1,0 +1,19 @@
+{
+ "task": "GLM-H17-136",
+ "round": "r3",
+ "runs": [
+  {
+   "platform": "PlayMode",
+   "file": "targeted-r3.xml",
+   "total": 9,
+   "passed": 9,
+   "failed": 0,
+   "skipped": 0
+  }
+ ],
+ "notes": "r3 rework closure for the review requirement that a reported rep's provenance be PROVED, not asserted. ReportObservedRep no longer trusts the caller-supplied source string: it consumes the HandInputRouter's OWN authorized snapshot (authorizedRouter.TryGetAuthorizedInputSnapshot on the exercised side) and refuses unless (1) a live Active snapshot exists, (2) snap.Source == AuthorizedHandInputSource.Manual (typed enum, not a string), and (3) snap.Epoch strictly advances past the last consumed epoch (a replayed epoch is refused with a typed refusal). The lab keeps no writable provenance field a caller could forge. The builder (and the committed saved scene) now instantiate the approved ingress on the lab root: HandInputRouter + VirtualHandHost with host.inputRouter wired, so the O-key operator route and the tests share one authorized lane. Test fixtures wire the same ingress (WireAuthorizedIngress) and admit MANUAL frames through host.TryAuthorizeSoftwareInput + host.TrySubmitAuthorizedInput with advancing epochs; two minimal child HandRigDriver rigs (SetMirrored left/right) satisfy router EnsureDrivers binding, mirroring how a MANUAL software lane is admitted without an XR rig. AuthorizedProvenance_ConsumedFromIngress_EpochGate proves the chain end to end: an authorized epoch-1 frame makes the rep count; re-reporting without a new epoch is refused (typed epoch refusal, fail-closed BEFORE any DoseEvent/decision record exists by design); a fresh epoch-2 frame counts again. DerivedOutcome_ActualBoneRep_Promotes now admits a fresh authorized frame per rep before reporting, keeping the r2 actual-bone derivation (the Elena readback classifies reach/miss) on top of the provenance gate. Suite 9/9 passed, 0 failed, 0 skipped, Unity 2022.3.62f3c1 batchmode EXIT=0. XML/log sanitized (no user paths); scene capture refreshed as r3-scene.png. All values virtual-hand software geometry; no patient measurement or clinical claim.",
+ "provenance": {
+  "softwareOutput": "virtual-hand simulation",
+  "patientMeasurement": "none"
+ }
+}
