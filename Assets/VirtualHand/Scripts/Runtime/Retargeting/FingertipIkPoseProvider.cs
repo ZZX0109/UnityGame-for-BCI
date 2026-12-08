@@ -1168,7 +1168,7 @@ namespace Neuralife.VirtualHand.H05
             return (plus - minus) / parameterDelta;
         }
 
-        static float[] SolveSymmetric(float[] a, float[] b, int n)
+        internal static float[] SolveSymmetric(float[] a, float[] b, int n)
         {
             // Gaussian elimination with partial pivoting; null on singular.
             var m = new float[n, n + 1];
@@ -1197,7 +1197,8 @@ namespace Neuralife.VirtualHand.H05
                 {
                     if (r == col) continue;
                     float f = m[r, col] / m[col, col];
-                    for (int c = col; c <= n; c++) m[r, c] -= f * m[piv, c];
+                    // After a row swap, the selected pivot is at `col`.
+                    for (int c = col; c <= n; c++) m[r, c] -= f * m[col, c];
                 }
             }
             var x = new float[n];

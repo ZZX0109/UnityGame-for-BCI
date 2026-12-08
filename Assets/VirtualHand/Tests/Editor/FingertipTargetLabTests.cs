@@ -108,6 +108,19 @@ namespace Neuralife.VirtualHand.Tests
         }
 
         [Test]
+        public void DlsLinearSolve_UsesTheSwappedPivotRow()
+        {
+            // This symmetric positive-definite system requires a first-column
+            // row pivot. Its exact solution is [1, -1].
+            float[] solution = FingertipIkPoseProvider.SolveSymmetric(
+                new[] { 1f, 2f, 2f, 10f }, new[] { -1f, -8f }, 2);
+
+            Assert.That(solution, Is.Not.Null);
+            Assert.That(solution[0], Is.EqualTo(1f).Within(1e-6f));
+            Assert.That(solution[1], Is.EqualTo(-1f).Within(1e-6f));
+        }
+
+        [Test]
         public void Provider_UsesEndMarkerAsTipAndAddsDistalFlexionDof()
         {
             var provider = StraightProvider(out var rig);

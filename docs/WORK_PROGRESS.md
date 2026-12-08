@@ -409,3 +409,10 @@ See [results](../RESULTS.md) and `BuildOutput/Game04-render-gate-20261122/run-04
 - `ChainOf` 仍为调用方返回独立数组，保留现有可变返回语义，避免外部改动污染内部映射。添加 EditMode 回归用例检查此隔离和原数值输出。
 - 只改 `HandJointRetargeter.cs`、对应 Editor 测试和本进度记录；没有改 XR provider 或 Host/Router/Composer/Driver。Provider 中其余输入缓冲区分配仍待单独按文件归属处理。
 - 当前正式调度为 `SAFE_STOP`，因此未运行 Unity/Editor/PlayMode，也没有 XML、编译或 Elena 运行结果。本轮只可报告静态分配计数与源码审查，不报告实测性能提升；详情见 `evidence/Neuralife/A4-retarget-chain-cache-20261208.md`。
+
+## 2026-12-08｜A4 DLS 主元换行修正
+
+- 审查现有 `SolveSymmetric` 发现：矩阵行交换后，消元步骤仍引用旧主元行索引；若该索引与当前列不同，方程会使用被换出的旧行，可能给 DLS 返回错误增量。
+- 消元现在使用交换后位于当前列的主元行。添加确定性 EditMode 回归用例，使用正定矩阵 `[[1,2],[2,10]]` 与右侧 `[-1,-8]` 验证结果 `[1,-1]`。
+- 只修改现有 IK 数值求解器、其 Editor 测试和进度/证据记录；IK 仍通过同一 provider 生成控制提案，不增加骨骼写入器。
+- 正式调度仍为 `SAFE_STOP`，Unity/Editor 未运行，未生成 XML、编译或 Elena 实际骨骼结果；静态审查结果和具体限制见 `evidence/Neuralife/A4-dls-pivot-fix-20261208.md`。
