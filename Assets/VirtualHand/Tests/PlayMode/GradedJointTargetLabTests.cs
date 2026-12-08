@@ -844,6 +844,101 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 "the reset capture shows the cleared state");
         }
 
+        [UnityTest]
+        public IEnumerator OperatorPanel_UnseenGoal_EndToEndOnSavedScene_Left()
+        {
+            // r13 (review v37): the LEFT-side twin of the saved-scene
+            // operator positive - an unseen goal typed through the real
+            // UI onto the MIRRORED left hand, hold via the runtime
+            // loop, scored on the actual left bones.
+#if UNITY_EDITOR
+            UnityEditor.SceneManagement.EditorSceneManager
+                .LoadSceneInPlayMode(ScenePath,
+                    new LoadSceneParameters(LoadSceneMode.Single));
+#else
+            SceneManager.LoadScene(ScenePath, LoadSceneMode.Single);
+#endif
+            yield return null;
+            yield return null;
+            var rootGo = GameObject.Find("GradedJointTargetLabRoot");
+            Assert.IsNotNull(rootGo, "the saved scene root loads");
+            var panel = rootGo.GetComponent<GradedJointTargetOperatorPanel>();
+            Assert.IsNotNull(panel, "the saved scene carries the operator panel");
+            var lab = panel.lab;
+            if (!lab.lab.IsBound) lab.lab.Bind();
+            Assert.IsTrue(panel.RuntimeGrantActive,
+                "the panel holds a MANUAL grant after its own Start");
+            Assert.IsTrue(lab.runtimeSampling,
+                "the saved scene runs the production runtime sampling loop");
+            Assert.IsNotNull(lab.inputRouter,
+                "the graded lab resolves the router through the panel");
+
+            // a LEFT unseen goal, distinct from the right-side triplet
+            var unseenLeft = new[] { 18f, 24f, 11f };
+
+            panel.sideDropdown.value = 0; // LEFT
+            panel.sideDropdown.RefreshShownValue();
+            panel.fingerDropdown.value = 1; // index
+            panel.fingerDropdown.RefreshShownValue();
+            panel.mcpField.text = unseenLeft[0].ToString(
+                System.Globalization.CultureInfo.InvariantCulture);
+            panel.pipField.text = unseenLeft[1].ToString(
+                System.Globalization.CultureInfo.InvariantCulture);
+            panel.dipField.text = unseenLeft[2].ToString(
+                System.Globalization.CultureInfo.InvariantCulture);
+            panel.toleranceField.text = "8";
+            panel.dwellField.text = "0.05";
+            panel.applyButton.onClick.Invoke();
+            Assert.IsTrue(lab.Configured,
+                "the APPLY button configured the lab: " +
+                panel.LastOperatorRefusal);
+            Assert.AreEqual(HandSide.Left, lab.ConfiguredSide,
+                "the operator LEFT side selector reached the lab");
+            var readout = panel.BuildReadout();
+            StringAssert.Contains("target=[18,24,11]", readout,
+                "the live readout shows the left operator goal");
+
+            Assert.IsTrue(panel.BeginOperatorHold(),
+                "the continuous operator hold starts: " +
+                panel.LastOperatorRefusal);
+            Assert.IsTrue(panel.OperatorHoldActive, "the hold stays active");
+            var settled = false;
+            for (int i = 0; i < 600 && !settled; i++)
+            {
+                yield return new WaitForSecondsRealtime(0.05f);
+                var r0 = lab.lab.ReadDrivenJoint(HandSide.Left, 3);
+                var r1 = lab.lab.ReadDrivenJoint(HandSide.Left, 4);
+                var r2 = lab.lab.ReadDrivenJoint(HandSide.Left, 5);
+                settled = r0.Valid &&
+                          Mathf.Abs(r0.DeltaDeg - unseenLeft[0]) < 2f &&
+                          Mathf.Abs(r1.DeltaDeg - unseenLeft[1]) < 2f &&
+                          Mathf.Abs(r2.DeltaDeg - unseenLeft[2]) < 2f;
+            }
+            Assert.IsTrue(settled,
+                "the routed LEFT bones settled AT the unseen goal");
+
+            var achieved = false;
+            for (int i = 0; i < 600 && !achieved; i++)
+            {
+                yield return new WaitForSecondsRealtime(0.05f);
+                achieved = lab.Evaluate()?.Achieved ?? false;
+            }
+            Assert.IsTrue(achieved,
+                "the runtime sampling loop scored the LEFT hold");
+            var reportNow = lab.Evaluate();
+            for (int i = 0; i < 3; i++)
+            {
+                Assert.That(reportNow.ActualDeg[i], Is.EqualTo(unseenLeft[i])
+                    .Within(4f), "left joint " + i +
+                    " actually reached the unseen goal");
+            }
+            Assert.IsTrue(reportNow.Achieved,
+                "the LEFT unseen hold ACHIEVES on the saved scene");
+            yield return CaptureScene("scene-left-configured.png");
+            StringAssert.Contains("achieved=", panel.BuildReadout(),
+                "the left configured capture carries the score state");
+        }
+
         /// <summary>r5: the saved scene ships the router DISABLED (its
         /// Awake claims both drivers exclusively, which would break the
         /// JointLab bind); the task-owned helper binds the drivers in

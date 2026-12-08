@@ -274,10 +274,11 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 routerObject == null)
                 return;
             if (!lab.lab.IsBound) lab.lab.Bind();
+            // r13 (review v37): NORMAL router activation only - the
+            // router's own Update tick routes every admitted frame, so
+            // the operator path never touches the test-only
+            // RouteInputForTesting entry.
             if (!routerObject.activeSelf) routerObject.SetActive(true);
-            var router = authorizationHost.inputRouter;
-            if (router != null)
-                router.RouteInputForTesting(0.016f, 1L); // wake the tick
 
             if (_runtimeGrant == null &&
                 authorizationHost.TryAuthorizeSoftwareInput(
