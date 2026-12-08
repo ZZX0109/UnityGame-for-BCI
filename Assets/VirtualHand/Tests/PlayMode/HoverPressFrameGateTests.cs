@@ -12,6 +12,7 @@ using UnityEngine.TestTools;
 using Neuralife.VirtualHand;
 using Neuralife.VirtualHand.Diagnostics;
 using Neuralife.VirtualHand.Experiments;
+using Neuralife.VirtualHand.Experiments.DexterousInputLab;
 
 namespace Neuralife.VirtualHand.Tests
 {
@@ -106,65 +107,145 @@ namespace Neuralife.VirtualHand.Tests
         [UnityTest]
         public IEnumerator ThreeUnseenCases_CommitThroughBridge()
         {
-            // r2 (review hour1415): three unseen valid approach cases,
-            // each descent broken into <=30 mm steps inside the <=0.20 s
-            // window; the accepted ingress accepts the press (IsHeld)
-            // for every case — the gate never blocks a legal approach.
+            // r3 (review v9): three unseen valid approach cases, each a
+            // grid-centered Q/W/E key approach whose descent is broken
+            // into 1 mm steps inside the <=30 mm / 0.20 s contract; the
+            // ACCEPTED BRIDGE TEXT gains exactly the pressed letter per
+            // case (no direct bypass — the gate path must do it alone).
             yield return LoadScene();
             double t = 200.0;
-            var tip = new FingertipIdentity(
-                FingertipIdentity.HandSide.Right,
-                FingertipIdentity.Kind.Index);
+            var bridge = _gate.GetComponent<DexterousInputLabBridge>();
+            Assert.IsNotNull(bridge, "the accepted H12-022 bridge exists");
+            bridge.ResetTrace(); // trace reset only; the ingress text view is per-scene
 
+            var expected = "";
             // three UNSEEN key columns (Q, W, E centers on row 0 of the
-            // frozen H12-151 grid) — the descent lands on real keys
+            // frozen H12-151 grid) — each commit appends exactly its key
             for (int i = 0; i < 3; i++)
             {
                 // key CENTER in board-local metres (u from KeyLeftUM)
                 float uCenter = (VirtualKeyboardGeometry.KeyLeftUM(0, i) +
                     VirtualKeyboardGeometry.KeyExtentUM / 2L) / 1e6f;
                 float vCenter = (VirtualKeyboardGeometry.PitchUM / 2L) / 1e6f;
-                var local = new Vector3(uCenter, 0f, vCenter);
-                var world = _board.TransformPoint(local);
+                var world = _board.TransformPoint(new Vector3(uCenter,
+                    0f, vCenter));
                 // (1) prior above-plane sample (10 mm above the key)
                 _gate.SubmitPreflightFrame(Frame(SeatedHandSide.Right,
                     world + _board.rotation * new Vector3(0, 0.02f, 0), t));
-                // (2) descent in 1 mm steps (each step <= 30 mm total),
-                // every step within the 0.20 s approach window, ending at
-                // 5 mm depth (past the 4 mm enter threshold, inside the
-                // 6 mm slab)
-                float depth = 0.01f;
-                while (depth < 0.005f)
+                // (2) descent from 0 mm THROUGH 4 mm to 4.5 mm in 1 mm
+                    // steps: each step is <= 30 mm total and every step
+                // is inside the 0.20 s approach window; the loop body
+                // MUST run (r3 review v9: the previous version started
+                // at 10 mm so the loop condition was false at entry)
+                float depth = 0f;
+                while (depth < 0.0045f)
                 {
-                    depth += 0.001f;
+                    depth = Mathf.Min(depth + 0.001f, 0.0045f);
                     t += 0.03;
                     _gate.SubmitPreflightFrame(Frame(SeatedHandSide.Right,
                         _board.TransformPoint(new Vector3(uCenter,
                             -depth, vCenter)), t));
                 }
-                // DIRECT-bypass probe: the same final frame straight to
-                // the ingress — distinguishes an ingress fault from a
-                // gate fault in the failure message
-                var direct = Frame(SeatedHandSide.Right,
-                    _board.TransformPoint(new Vector3(uCenter, -0.005f,
-                        vCenter)), t);
-                bool directHeld = _ingress.SubmitFrame(direct) &&
-                                  _ingress.IsHeld(tip);
-                Assert.IsTrue(_ingress.IsHeld(tip) || directHeld,
-                    "case " + i + ": the ingress holds through the gate " +
-                    "(direct=" + directHeld + " gate=" + _gate.LastRefusal +
-                    ")");
-                // (3) release back above; the ingress owns the Up
+                // (3) the ingress HOLDS through the gate — strictly the
+                // gate path; no direct-to-ingress bypass frame exists
+                var tip = new FingertipIdentity(
+                    FingertipIdentity.HandSide.Right,
+                    FingertipIdentity.Kind.Index);
+                Assert.IsTrue(_ingress.IsHeld(tip),
+                    "case " + i + ": the gate permitted a legal key " +
+                    "approach (refusal=" + _gate.LastRefusal + ")");
+                // (4) release back above the exit threshold; the commit
+                // is a letter Down: the bridge text gains EXACTLY the key
                 t += 0.1;
                 _gate.SubmitPreflightFrame(Frame(SeatedHandSide.Right,
                     world + _board.rotation * new Vector3(0, 0.02f, 0), t));
                 Assert.IsFalse(_ingress.IsHeld(tip),
                     "case " + i + ": the release is owned by the ingress");
+                expected += "qwe"[i]; // the seam key commits lowercase (no Shift latch in these cases)
+                Assert.AreEqual(expected, bridge.Text,
+                    "case " + i + ": the accepted H12-022 text shows the " +
+                    "committed key (exact H12-022 assertion)");
                 t += 0.1;
                 yield return null;
             }
             Assert.Greater(_gate.ForwardedFrames, 0,
                 "trajectory-legal frames were forwarded");
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator CalibrationChange_CancelsLiveHold()
+        {
+            // r3 (review v9): the calibration reset must CANCEL a live
+            // hold, never open or retain one: the forwarded reset frame
+            // masks all five distal validity bits, and the accepted
+            // ingress types its own CancelEpisode for the held tip.
+            yield return LoadScene();
+            double t = 600.0;
+            var bridge = _gate.GetComponent<DexterousInputLabBridge>();
+            bridge.ResetTrace(); // trace reset only; the ingress text view is per-scene
+            var tip = new FingertipIdentity(
+                FingertipIdentity.HandSide.Right,
+                FingertipIdentity.Kind.Index);
+
+            // a legal approach opens a real hold at 4.5 mm
+            float u = (VirtualKeyboardGeometry.KeyLeftUM(0, 0) +
+                VirtualKeyboardGeometry.KeyExtentUM / 2L) / 1e6f;
+            float v = (VirtualKeyboardGeometry.PitchUM / 2L) / 1e6f;
+            _gate.SubmitPreflightFrame(Frame(SeatedHandSide.Right,
+                _board.TransformPoint(new Vector3(u, 0.02f, v)), t));
+            _gate.SubmitPreflightFrame(Frame(SeatedHandSide.Right,
+                _board.TransformPoint(new Vector3(u, -0.0045f, v)),
+                t += 0.05));
+            Assert.IsTrue(_ingress.IsHeld(tip), "precondition: held");
+            long revBefore = _gate.CalibrationRevision;
+
+            // calibration change: the NEXT preflight resets and forwards
+            // the all-distal-masked copy — depth readings from the OLD
+            // calibration must not be judged
+            _gate.NotifyCalibrationChanged();
+            Assert.AreEqual(revBefore + 1, _gate.CalibrationRevision,
+                "the revision advanced");
+            _gate.SubmitPreflightFrame(Frame(SeatedHandSide.Right,
+                _board.TransformPoint(new Vector3(u, -0.0045f, v)),
+                t += 0.05));
+            Assert.IsFalse(_ingress.IsHeld(tip),
+                "the masked reset frame cancelled the live hold through " +
+                "the accepted ingress's own loss path");
+            Assert.AreEqual("none", _gate.LastRefusal,
+                "the reset frame was forwarded, not refused");
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator NullArrays_RefusedTyped_NeverDereferenced()
+        {
+            // r3 (review v9): null/short arrays are refused with the
+            // typed label; the gate never dereferences them.
+            yield return LoadScene();
+            var noValidity = new HandTrackingFrame
+            {
+                timestamp = 700,
+                side = SeatedHandSide.Right,
+                trackingOriginId = "t",
+                inputSource = "manual",
+                validityWindow = 1.0,
+                jointPoses = new Pose[(int)TrackedJoint.JointCount],
+                jointValidity = null,
+            };
+            Assert.IsFalse(_gate.SubmitPreflightFrame(noValidity),
+                "a null validity array is refused");
+            Assert.AreEqual("frame-arrays-missing", _gate.LastRefusal,
+                "the typed refusal label");
+            Assert.AreEqual(0, _gate.ForwardedFrames,
+                "nothing was forwarded to the accepted ingress");
+
+            var shortValidity = noValidity;
+            shortValidity.jointValidity = new bool[3]; // < JointCount
+            Assert.IsFalse(_gate.SubmitPreflightFrame(shortValidity),
+                "a SHORT validity array is refused too");
+            Assert.AreEqual("frame-arrays-missing", _gate.LastRefusal,
+                "the same typed label for the short array");
             yield return null;
         }
 

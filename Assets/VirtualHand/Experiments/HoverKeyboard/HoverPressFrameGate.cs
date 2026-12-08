@@ -95,7 +95,6 @@ namespace Neuralife.VirtualHand.Experiments
         }
 
         bool _pendingCalibrationReset;
-        double _lastResetFrameStamp;
 
         /// <summary>r2 (review hour1415): the owner calls this when the
         /// accepted H13-101 calibration revision CHANGES — the next
@@ -127,16 +126,41 @@ namespace Neuralife.VirtualHand.Experiments
                 LastRefusal = "gate-wiring-missing";
                 return false;
             }
+            // the gate indexes both arrays up to the distal slots: a
+            // null or short array is refused TYPED, never dereferenced
+            // (r3 review v9; mirrors the accepted ingress's own guard).
+            if (frame.jointPoses == null || frame.jointValidity == null ||
+                frame.jointPoses.Length < (int)TrackedJoint.JointCount ||
+                frame.jointValidity.Length <
+                (int)TrackedJoint.JointCount)
+            {
+                LastRefusal = "frame-arrays-missing";
+                return false;
+            }
 
-            // r2 (review hour1415): a board-CALIBRATION change (the
-            // owner writes CalibrationRevision) resets every trajectory
-            // and forwards the original frame once so the accepted
-            // ingress cancels any live holds through its own path.
-            if (frame.timestamp < _lastResetFrameStamp) _lastResetFrameStamp = _lastResetFrameStamp;
-if (_pendingCalibrationReset)
+            // r3 (review v9): a board-CALIBRATION change (the owner
+            // writes CalibrationRevision) resets every trajectory and
+            // forwards the frame with ALL FIVE distal validity bits
+            // masked — depth readings from the OLD calibration cannot
+            // be judged (a same-depth re-forward could open or retain
+            // a hold), and the accepted ingress types its own
+            // CancelEpisode for the masked tips, so live holds are
+            // cancelled through the ingress's path.
+            if (_pendingCalibrationReset)
             {
                 _pendingCalibrationReset = false;
                 ResetTrajectory();
+                var cancel = frame; // structs copy by value...
+                cancel.jointValidity = (bool[])frame.jointValidity.Clone();
+                cancel.jointPoses = (Pose[])frame.jointPoses.Clone();
+                for (int kind = 0; kind < 5; kind++)
+                {
+                    cancel.jointValidity[FingertipFrameIngress
+                        .DistalJointSlot((FingertipIdentity.Kind)kind)] =
+                        false;
+                }
+                ForwardedFrames++;
+                return ingress.SubmitFrame(cancel);
             }
 
             // source switch / tracking loss: reset trajectories, forward
