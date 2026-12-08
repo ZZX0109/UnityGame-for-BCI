@@ -1,0 +1,125 @@
+{
+ "task": "GLM-H01-103",
+ "round": "r19",
+ "suite": "Neuralife.VirtualHand.Tests.GLMH01103RuntimeTests|GLMH01103RealSkinReadbackTests|GLMH01103StretchPreviewToolTests",
+ "platform": "EditMode",
+ "unity": "2022.3.62f3c1 batchmode -runTests",
+ "summary": {
+  "total": "24",
+  "passed": "24",
+  "failed": "0"
+ },
+ "cases": [
+  {
+   "name": "DIAG_CorrectedMeshDiff",
+   "result": "Passed"
+  },
+  {
+   "name": "R6_Corrective_WeightsAndSkeletonUntouched",
+   "result": "Passed"
+  },
+  {
+   "name": "R7_Corrective_ChildBoundVerticesFollowBoneReturn",
+   "result": "Passed"
+  },
+  {
+   "name": "R7_Corrective_DisabledCorrectionUnderDefectIsDetectable",
+   "result": "Passed"
+  },
+  {
+   "name": "R7_Corrective_FullyChildBoundVertexLandsOnBound",
+   "result": "Passed"
+  },
+  {
+   "name": "R7_Corrective_NonTargetRegionUntouched",
+   "result": "Passed"
+  },
+  {
+   "name": "R7_Corrective_NoOpWhenNothingOverstretched",
+   "result": "Passed"
+  },
+  {
+   "name": "R7_Corrective_UniformShrinkIsNotConfusedWithRepair",
+   "result": "Passed"
+  },
+  {
+   "name": "RealSkin_StretchRepair_PreservesWeightsAndSkeleton",
+   "result": "Passed"
+  },
+  {
+   "name": "RealSkin_WeightsConvertAndValidate",
+   "result": "Passed"
+  },
+  {
+   "name": "Digest_IsDeterministicAndSensitive",
+   "result": "Passed"
+  },
+  {
+   "name": "R2_DistortionMetric_IsDeterministicAndMonotonic",
+   "result": "Passed"
+  },
+  {
+   "name": "R2_RepairMeshStretch_ClampsAndFlipsProvenance",
+   "result": "Passed"
+  },
+  {
+   "name": "R2_SeamValidation_BoundsAndNulls",
+   "result": "Passed"
+  },
+  {
+   "name": "SeamValidation_RequiresBothSides",
+   "result": "Passed"
+  },
+  {
+   "name": "SkinningValidation_AcceptsUnitSets_RejectsBadSums",
+   "result": "Passed"
+  },
+  {
+   "name": "StretchClamp_ReportsOffendingEdgesOnly",
+   "result": "Passed"
+  },
+  {
+   "name": "Gate_FailsOnNewIntersection_Mutation",
+   "result": "Passed"
+  },
+  {
+   "name": "Gate_RefusesTamperedFixtureIdentity",
+   "result": "Passed"
+  },
+  {
+   "name": "IndependentFixture_BilateralPerPose_MasksPositive",
+   "result": "Passed"
+  },
+  {
+   "name": "Oracle_DeltaSelfIntersectionsZero_AndComputedSidecarsExist",
+   "result": "Passed"
+  },
+  {
+   "name": "PreviewPath_ProducesReceiptAndPngs_WithValidMetrics",
+   "result": "Passed"
+  },
+  {
+   "name": "Receipt_IsParseableJson_WithAllFields",
+   "result": "Passed"
+  },
+  {
+   "name": "SeamMasks_PositiveOnBothSides_WithGapPairs",
+   "result": "Passed"
+  }
+ ],
+ "receipts": {
+  "codeSha": "e39fd4707c4a8ea2115b84d99bd5835a0c9d8766",
+  "codeShaNote": "the r19 code+evidence commit, measured from a clean tree BEFORE this receipts file exists",
+  "evidenceHeadSha": "final-HEAD-after-receipts-commit (documented in the receipt commit message; a file cannot contain its own committing SHA)",
+  "unityExitCode": "0",
+  "exitCodeSource": "measured by the runner, not hardcoded"
+ },
+ "review_responses": {
+  "review_v69_seam_displacement_vs_gap": "the seam gate is now the palm-wrist GAP: the fixture carries SeamGapPairs (paired vertices on opposite sides of the seam, built by dominant palm/finger weight share + nearest-neighbour pairing) and the oracle measures |candidateGap - referenceGap| per pair with a new frozen threshold SeamGapDeltaCapMetres = 1e-4 m - a rigidly shifted seam shows zero gap change while a seam that opens/closes/shears is exposed even when vertex displacement hides it",
+  "review_v69_empty_mask_silent_pass": "Evaluate now FAILS TYPED (new verdict FailEmptyMask) when affected.Count == 0, nonTarget.Count == 0 or SeamGapPairs is missing/short - the zero-filled RegionError of an empty mask can no longer silently pass every Max/Rms gate; three new oracle tests pin the typed failures",
+  "review_v69_preview_positive_masks": "root cause probed on the REAL asset: palm skin is bound to hand.R_02 (the palm/wrist root) while hand.R.001* is a control plate with ZERO skinned vertices, so the old single-slot match selected an empty band on every pose. The selector now matches the whole hand.R* family, the preview tool THROWS on any empty mask (affected/nonTarget/seam/seamGapPairs) before building the fixture, and the new SeamMasks_PositiveOnBothSides_WithGapPairs test proves nonempty seam band + gap pairs on BOTH Elena prefabs",
+  "review_v69_independent_bilateral_per_pose_fixture": "IndependentFixture_BilateralPerPose_MasksPositive builds its OWN fixture per side x pose (rest/flexion/opposition/grasp) from the instantiated real prefabs - not a candidate sidecar - asserts affected/seam/gap masks nonempty and runs the frozen oracle on the identity candidate; the oracle also gains four new oracle-level tests (empty affected mask, empty gap pairs, seam shear exposed by gap, rigid-shift invariance)",
+  "scope_discipline": "task-owned H01 oracle/preview/test files + regenerated evidence only; no public Host/Router/Driver changes and no Elena source asset touched"
+ },
+ "result": "PASS"
+}
