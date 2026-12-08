@@ -71,7 +71,8 @@ namespace Neuralife.VirtualHand
                 maxSpreadDeg: rightDriver != null
                     ? Mathf.Abs(rightDriver.maxSpreadDeg) : 10f,
                 thumbOppositionStrength: rightDriver != null
-                    ? rightDriver.nativeOppositionStrength : 1f);
+                    ? rightDriver.nativeOppositionStrength : 1f,
+                useLiveIndexEndpointReadback: rightDriver != null);
             _right = new FingertipTargetLab(rightProvider, "R", rightRoot,
                 () => CopyCurrentControls(rightDriver));
 
@@ -85,12 +86,14 @@ namespace Neuralife.VirtualHand
                     maxSpreadDeg: leftDriver != null
                         ? Mathf.Abs(leftDriver.maxSpreadDeg) : 10f,
                     thumbOppositionStrength: leftDriver != null
-                        ? leftDriver.nativeOppositionStrength : 1f)
+                        ? leftDriver.nativeOppositionStrength : 1f,
+                    useLiveIndexEndpointReadback: leftDriver != null)
                 : FingertipIkPoseProvider.BuildFromProfile(rightProfile, leftRoot, "L", null,
                     maxSpreadDeg: leftDriver != null
                         ? Mathf.Abs(leftDriver.maxSpreadDeg) : 10f,
                     thumbOppositionStrength: leftDriver != null
-                        ? leftDriver.nativeOppositionStrength : 1f);
+                        ? leftDriver.nativeOppositionStrength : 1f,
+                    useLiveIndexEndpointReadback: leftDriver != null);
             _left = new FingertipTargetLab(leftProvider, "L", leftRoot,
                 () => CopyCurrentControls(leftDriver));
         }

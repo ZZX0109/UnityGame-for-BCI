@@ -67,6 +67,13 @@ namespace Neuralife.VirtualHand.H05
         public string Provenance = "INFERENCE";
         public bool AllReached;
         public bool ContainsUnreachable;
+        /// <summary>True when the solver anchored thumb opposition to the live
+        /// software rig's index endpoint Transform for this solve.</summary>
+        public bool UsedLiveIndexEndpointReadback;
+        /// <summary>Thumb opposition axis in the provider rig-root frame.</summary>
+        public Vector3 ThumbOppositionAxisRoot;
+        /// <summary>Modeled opposition limit for this pose, radians.</summary>
+        public float ThumbOppositionLimitRad;
     }
 
     /// <summary>
@@ -125,11 +132,13 @@ namespace Neuralife.VirtualHand.H05
         // Per-chain fixed geometry (frozen prefab bind localPositions).
         readonly Vector3[][] _chainLocalPos; // chain joints followed by the terminal tip point when present
         readonly int[] _tipIndex;            // index of the terminal point in the FK chain
+        readonly Transform[] _tipTransforms;  // live authored endpoints, when available
         readonly Vector3[] _spreadAxisRoot;   // palm-normal axes in the frozen rig-root frame
         readonly Vector3 _thumbBasePivotRoot;
         readonly Vector3 _thumbOppositionAxisRoot;
         readonly float _thumbOppositionLimitRad;
         readonly float _thumbOppositionStrength;
+        readonly bool _useLiveIndexEndpointReadback;
 
         readonly float[] _chainReachM;       // sum of |offsets|, per chain
         readonly int _dofCount;
@@ -144,16 +153,18 @@ namespace Neuralife.VirtualHand.H05
         {
             public Vector3 AxisRoot;
             public float ParameterCenterRad;
+            public float CurrentLimitRad;
             // Converts the opposition parameter's ROM offset to the current
-            // alignment angle. Rebuilt from the baseline each SolveTargets.
+            // alignment angle. Rebuilt from the baseline pose per DLS state.
             public float AngleScale;
         }
 
         FingertipIkPoseProvider(
             Vector3[][] chainLocalPos, int[] tipIndex, float[] chainReachM,
-            Vector3[] spreadAxisRoot,
+            Transform[] tipTransforms, Vector3[] spreadAxisRoot,
             Vector3 thumbBasePivotRoot, Vector3 thumbOppositionAxisRoot,
             float thumbOppositionLimitRad, float thumbOppositionStrength,
+            bool useLiveIndexEndpointReadback,
             int[] dofDigit, int[] dofChainIndex, int[] dofAxis,
             FingertipIkRom rom, string side, float[] defaultControls20,
             float toleranceM, int maxIterations, float damping, float reachMarginM)
@@ -161,11 +172,13 @@ namespace Neuralife.VirtualHand.H05
             _chainLocalPos = chainLocalPos;
             _tipIndex = tipIndex;
             _chainReachM = chainReachM;
+            _tipTransforms = tipTransforms;
             _spreadAxisRoot = spreadAxisRoot;
             _thumbBasePivotRoot = thumbBasePivotRoot;
             _thumbOppositionAxisRoot = thumbOppositionAxisRoot;
             _thumbOppositionLimitRad = thumbOppositionLimitRad;
             _thumbOppositionStrength = thumbOppositionStrength;
+            _useLiveIndexEndpointReadback = useLiveIndexEndpointReadback;
             _dofDigit = dofDigit;
             _dofChainIndex = dofChainIndex;
             _dofAxis = dofAxis;
@@ -246,7 +259,8 @@ namespace Neuralife.VirtualHand.H05
             float damping = DefaultDamping,
             float reachMarginM = DefaultReachMarginM,
             float maxSpreadDeg = 10f,
-            float thumbOppositionStrength = 1f)
+            float thumbOppositionStrength = 1f,
+            bool useLiveIndexEndpointReadback = false)
         {
             if (profile == null || profile.bones == null || profile.bones.Length == 0)
                 throw new ArgumentException("profile must declare bones", nameof(profile));
@@ -284,6 +298,7 @@ namespace Neuralife.VirtualHand.H05
             };
             var chainLocalPos = new Vector3[5][];
             var tipIndex = new int[5];
+            var tipTransforms = new Transform[5];
             var chainReachM = new float[5];
             var boneIndexes = new int[5][];
             var hasEndpoint = new bool[5];
@@ -296,6 +311,7 @@ namespace Neuralife.VirtualHand.H05
                         $"no full {fingers[digit]} chain (_01/_02/_03) in the profile",
                         nameof(profile));
                 Transform endpoint = FindBySegment(resolved, endpointSegments[digit]);
+                tipTransforms[digit] = endpoint;
                 int endpointCount = endpoint != null ? 1 : 0;
                 hasEndpoint[digit] = endpoint != null;
                 chainLocalPos[digit] =
@@ -421,9 +437,10 @@ namespace Neuralife.VirtualHand.H05
                         nameof(rom));
 
             var provider = new FingertipIkPoseProvider(
-                chainLocalPos, tipIndex, chainReachM, spreadAxisRoot,
+                chainLocalPos, tipIndex, chainReachM, tipTransforms, spreadAxisRoot,
                 thumbBasePivotRoot, thumbOppositionAxisRoot,
                 thumbOppositionLimitRad, Mathf.Clamp01(thumbOppositionStrength),
+                useLiveIndexEndpointReadback,
                 dofDigit.ToArray(), dofChainIndex.ToArray(), dofAxis.ToArray(),
                 rom, side, BuildDefaultControls(profile.openControls),
                 toleranceM, maxIterations, damping, reachMarginM);
@@ -607,7 +624,7 @@ namespace Neuralife.VirtualHand.H05
 
         ThumbOppositionModel BuildThumbOppositionModel(
             float[] baselinePrm, float[] unopposedPrm,
-            Vector3[][] scratchPositions)
+            Vector3[][] scratchPositions, Vector3 indexEndpointOffsetRoot)
         {
             var model = new ThumbOppositionModel
             {
@@ -637,7 +654,8 @@ namespace Neuralife.VirtualHand.H05
             Vector3 thumbVector =
                 scratchPositions[0][_tipIndex[0]] - _thumbBasePivotRoot;
             Vector3 indexVector =
-                scratchPositions[1][_tipIndex[1]] - _thumbBasePivotRoot;
+                scratchPositions[1][_tipIndex[1]] + indexEndpointOffsetRoot -
+                _thumbBasePivotRoot;
             if (thumbVector.sqrMagnitude < 1e-8f || indexVector.sqrMagnitude < 1e-8f)
             {
                 model.AngleScale = 0f;
@@ -655,6 +673,7 @@ namespace Neuralife.VirtualHand.H05
 
             model.AxisRoot = axisRoot.normalized;
             float currentLimitRad = angleDeg * Mathf.Deg2Rad * _thumbOppositionStrength;
+            model.CurrentLimitRad = currentLimitRad;
             model.AngleScale = currentLimitRad / parameterHalfRangeRad;
             return model;
         }
@@ -732,9 +751,30 @@ namespace Neuralife.VirtualHand.H05
                         solvedChannels.Add(c);
             var positions = AllocPositions();
             var unopposedPrm = new float[_dofCount];
+            Vector3 indexEndpointOffsetRoot = Vector3.zero;
             ThumbOppositionModel opposition =
-                BuildThumbOppositionModel(prm, unopposedPrm, positions);
+                BuildThumbOppositionModel(
+                    prm, unopposedPrm, positions, indexEndpointOffsetRoot);
+            bool usedLiveIndexEndpointReadback = false;
+            if (FindDofIndex(0, 0, 3) >= 0 &&
+                TryGetLiveIndexEndpointRoot(
+                    currentControls20, out Vector3 liveIndexTipRoot))
+            {
+                ForwardKinematics(prm, positions, opposition);
+                indexEndpointOffsetRoot =
+                    liveIndexTipRoot - positions[1][_tipIndex[1]];
+                if (IsFinite(indexEndpointOffsetRoot))
+                {
+                    opposition = BuildThumbOppositionModel(
+                        prm, unopposedPrm, positions, indexEndpointOffsetRoot);
+                    usedLiveIndexEndpointReadback = true;
+                }
+                else
+                    indexEndpointOffsetRoot = Vector3.zero;
+            }
             var result = new FingertipIkResult();
+            result.UsedLiveIndexEndpointReadback =
+                usedLiveIndexEndpointReadback;
             var tips = new FingertipIkTipResult[targets.Count];
 
             ForwardKinematics(prm, positions, opposition);
@@ -781,7 +821,8 @@ namespace Neuralife.VirtualHand.H05
 
                 foreach (var start in starts)
                 {
-                    var outcome = RunDls(start, targets, unopposedPrm);
+                    var outcome = RunDls(
+                        start, targets, unopposedPrm, indexEndpointOffsetRoot);
                     if (outcome.residual <= _toleranceM)
                     {
                         best = outcome.prm;
@@ -799,8 +840,11 @@ namespace Neuralife.VirtualHand.H05
             }
 
             // ---- final measurement on the BEST pose ----------------------
-            opposition = BuildThumbOppositionModel(best, unopposedPrm, positions);
+            opposition = BuildThumbOppositionModel(
+                best, unopposedPrm, positions, indexEndpointOffsetRoot);
             ForwardKinematics(best, positions, opposition);
+            result.ThumbOppositionAxisRoot = opposition.AxisRoot;
+            result.ThumbOppositionLimitRad = opposition.CurrentLimitRad;
 
             for (int i = 0; i < targets.Count; i++)
             {
@@ -861,6 +905,22 @@ namespace Neuralife.VirtualHand.H05
             return controls;
         }
 
+        bool TryGetLiveIndexEndpointRoot(
+            float[] currentControls20, out Vector3 indexTipRoot)
+        {
+            indexTipRoot = Vector3.zero;
+            if (!_useLiveIndexEndpointReadback || currentControls20 == null ||
+                currentControls20.Length != 20 || _rigRoot == null ||
+                _tipTransforms == null || _tipTransforms.Length <= 1 ||
+                _tipTransforms[1] == null)
+                return false;
+
+            Vector3 worldTip = _tipTransforms[1].position;
+            if (!IsFinite(worldTip)) return false;
+            indexTipRoot = _rigRoot.InverseTransformPoint(worldTip);
+            return IsFinite(indexTipRoot);
+        }
+
         /// <summary>hour17 r2: the 20-channel slot a DOF maps to (the
         /// exact inverse of MapDofToControls). thumb block = CMC flexion,
         /// MCP flexion, IP flexion, opposition; other blocks = MCP, PIP,
@@ -883,13 +943,14 @@ namespace Neuralife.VirtualHand.H05
         /// Levenberg-Marquardt damping and retries the same pose.</summary>
         (float[] prm, float residual, int iterations) RunDls(
             float[] start, IList<FingertipIkTarget> targets,
-            float[] unopposedPrmScratch)
+            float[] unopposedPrmScratch, Vector3 indexEndpointOffsetRoot)
         {
             var prm = (float[])start.Clone();
             Project(prm);
             var positions = AllocPositions();
             ThumbOppositionModel opposition =
-                BuildThumbOppositionModel(prm, unopposedPrmScratch, positions);
+                BuildThumbOppositionModel(
+                    prm, unopposedPrmScratch, positions, indexEndpointOffsetRoot);
             ForwardKinematics(prm, positions, opposition);
             float bestResidual = MaxResidual(positions, targets);
             float[] best = (float[])prm.Clone();
@@ -912,7 +973,8 @@ namespace Neuralife.VirtualHand.H05
                 ForwardKinematics(prm, positions, opposition);
                 float[][] columns = BuildJacobian(
                     prm, positions, targets, opposition,
-                    probePrm, probePositions, unopposedPrmScratch);
+                    probePrm, probePositions, unopposedPrmScratch,
+                    indexEndpointOffsetRoot);
 
                 int m = targets.Count * 3;
                 var residual = new float[m];
@@ -950,7 +1012,8 @@ namespace Neuralife.VirtualHand.H05
 
                 ThumbOppositionModel candidateOpposition =
                     BuildThumbOppositionModel(
-                        candidate, unopposedPrmScratch, positions);
+                        candidate, unopposedPrmScratch, positions,
+                        indexEndpointOffsetRoot);
                 ForwardKinematics(candidate, positions, candidateOpposition);
                 float trial = MaxResidual(positions, targets);
                 if (trial >= bestResidual)
@@ -1015,7 +1078,8 @@ namespace Neuralife.VirtualHand.H05
             IList<FingertipIkTarget> targets,
             ThumbOppositionModel opposition,
             float[] probePrm, Vector3[][] probePositions,
-            float[] unopposedPrmScratch)
+            float[] unopposedPrmScratch,
+            Vector3 indexEndpointOffsetRoot)
         {
             int m = targets.Count * 3;
             var columns = new float[_dofCount][];
@@ -1040,7 +1104,7 @@ namespace Neuralife.VirtualHand.H05
                 Vector3 thumbJ = digit <= 1 && hasThumbTarget
                     ? FiniteDifferenceThumbTip(
                         prm, c, probePrm, probePositions,
-                        unopposedPrmScratch)
+                        unopposedPrmScratch, indexEndpointOffsetRoot)
                     : Vector3.zero;
                 for (int t = 0; t < targets.Count; t++)
                 {
@@ -1069,7 +1133,8 @@ namespace Neuralife.VirtualHand.H05
 
         Vector3 FiniteDifferenceThumbTip(
             float[] prm, int dof, float[] probePrm,
-            Vector3[][] probePositions, float[] unopposedPrmScratch)
+            Vector3[][] probePositions, float[] unopposedPrmScratch,
+            Vector3 indexEndpointOffsetRoot)
         {
             float span = _maxRad[dof] - _minRad[dof];
             float step = Mathf.Min(
@@ -1082,7 +1147,8 @@ namespace Neuralife.VirtualHand.H05
             float plusParameter = probePrm[dof];
             ThumbOppositionModel plusModel =
                 BuildThumbOppositionModel(
-                    probePrm, unopposedPrmScratch, probePositions);
+                    probePrm, unopposedPrmScratch, probePositions,
+                    indexEndpointOffsetRoot);
             ForwardKinematics(probePrm, probePositions, plusModel);
             Vector3 plus = probePositions[0][_tipIndex[0]];
 
@@ -1091,7 +1157,8 @@ namespace Neuralife.VirtualHand.H05
             float minusParameter = probePrm[dof];
             ThumbOppositionModel minusModel =
                 BuildThumbOppositionModel(
-                    probePrm, unopposedPrmScratch, probePositions);
+                    probePrm, unopposedPrmScratch, probePositions,
+                    indexEndpointOffsetRoot);
             ForwardKinematics(probePrm, probePositions, minusModel);
             Vector3 minus = probePositions[0][_tipIndex[0]];
 

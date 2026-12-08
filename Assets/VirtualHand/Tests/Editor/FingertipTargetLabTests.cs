@@ -198,6 +198,63 @@ namespace Neuralife.VirtualHand.Tests
         }
 
         [Test]
+        public void Provider_AnchorsThumbOppositionToLiveIndexEndpointWhenEnabled()
+        {
+            var rig = ThumbOppositionRig();
+            try
+            {
+                var profile = StraightProfile();
+                var provider = FingertipIkPoseProvider.BuildFromProfile(
+                    profile, rig.transform, "R", null,
+                    maxSpreadDeg: 10f, thumbOppositionStrength: 1f,
+                    useLiveIndexEndpointReadback: true);
+                rig.transform.Find("index_01.R").localRotation =
+                    Quaternion.AngleAxis(8f, Vector3.down);
+
+                Vector3 pivot = rig.transform.InverseTransformPoint(
+                    rig.transform.Find("thumb_base.R_03").position);
+                Vector3 thumbVector = provider.TipBindPosition(0) - pivot;
+                Vector3 liveIndexTip = rig.transform.InverseTransformPoint(
+                    rig.transform.Find("index_03.R_end").position);
+                Quaternion expectedAlignment = Quaternion.FromToRotation(
+                    thumbVector, liveIndexTip - pivot);
+                expectedAlignment.ToAngleAxis(
+                    out float expectedLimitDeg, out Vector3 expectedAxis);
+
+                var currentControls = new float[20];
+                for (int c = 3; c < currentControls.Length; c += 4)
+                    currentControls[c] = 0.5f;
+                var result = provider.SolveTargets(new[]
+                {
+                    new FingertipIkTarget
+                    { Digit = 0, Position = provider.TipBindPosition(0) },
+                }, currentControls);
+
+                Assert.That(result.UsedLiveIndexEndpointReadback, Is.True,
+                    "the opt-in path must report its software rig endpoint readback");
+                Assert.That(Vector3.Dot(
+                        result.ThumbOppositionAxisRoot, expectedAxis.normalized),
+                    Is.GreaterThan(0.999f),
+                    "the opposition axis follows the current index endpoint");
+                Assert.That(result.ThumbOppositionLimitRad,
+                    Is.EqualTo(expectedLimitDeg * Mathf.Deg2Rad).Within(0.01f),
+                    "the modeled opposition limit uses the live endpoint alignment");
+
+                var defaultProvider = FingertipIkPoseProvider.BuildFromProfile(
+                    profile, rig.transform, "R", null,
+                    maxSpreadDeg: 10f, thumbOppositionStrength: 1f);
+                var defaultResult = defaultProvider.SolveTargets(new[]
+                {
+                    new FingertipIkTarget
+                    { Digit = 0, Position = defaultProvider.TipBindPosition(0) },
+                }, currentControls);
+                Assert.That(defaultResult.UsedLiveIndexEndpointReadback, Is.False,
+                    "providers keep the existing modeled-only default");
+            }
+            finally { UnityEngine.Object.DestroyImmediate(rig); }
+        }
+
+        [Test]
         public void Provider_SolvesSimultaneousThumbAndIndexTargetsWithSpreadCoupling()
         {
             var rig = ThumbOppositionRig();

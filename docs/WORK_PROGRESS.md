@@ -380,3 +380,9 @@ See [results](../RESULTS.md) and `BuildOutput/Game04-render-gate-20261122/run-04
 - 三名只读独立复核本轮运行模型为gpt-6.2-astra/max，不是要求的gpt-6-luna/max，不能计入Luna配额。GLM派发时界面显示glm-5.3-flash/最高，但本小时未重新读ZCode详情；DHS未完成本轮二审。
 - Chrome指定规划对话仍出现临时限流；本小时无消息送达、无回复。不能说已经与网页端ChatGPT交流。当前工具未提供可访问的Chrome/DHS UI通道，重试仍未成功；这项阻碍如实记录。
 - 下一包：GLM继续在隔离目录修订，恢复骨骼旋转模式，按获准mask做邻环渐弱，只用真实RENDER图同姿势复测；用匹配相机设置输出正/侧/斜前三视图及双膝可见的第一人称图。过几何、美术和相机三项后，再交DHS二审；之后Codex终审，才排Unity/PICO。详见 CODEX_AUDIT_20261123.md 和更新后的 MODEL_HANDOFF.md。
+
+## Neuralife — 2026-12-08 · A4 thumb-opposition baseline
+
+- In isolated branch `codex/neuralife-a4-h05-ik-integration-20261208`, the IK lab bridge now opts into a per-solve readback of the matching software rig's live index endpoint when its existing `HandRigDriver` is present. The provider uses that root-frame endpoint offset to anchor the current thumb-opposition axis and limit; candidate motion remains modeled FK and no transform write path was added.
+- Added a synthetic EditMode regression case for the opt-in and default paths. Static diff review only; the test and Unity compilation were not run because the formal scheduler is `SAFE_STOP`. No EditMode/PlayMode XML, Elena scene run, optical input, or human measurement was produced.
+- Protected `NeuralifeDemoController`, `VirtualHandHost`, `HandInputRouter`, and `HandRigDriver` remain unmodified. A4 and the overall runtime goal remain incomplete; see `evidence/Neuralife/A4-H05-104-integration-20261208/SOURCE_IMPORT.md` for baseline, limitations, and outstanding evidence.
