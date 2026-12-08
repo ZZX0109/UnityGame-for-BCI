@@ -224,6 +224,42 @@ namespace Neuralife.VirtualHand.Tests
         }
 
         [Test]
+        public void RejectedDuplicateTimestamp_DoesNotMutateAcceptedFrameSnapshot()
+        {
+            var fake = new FakeFullSource();
+            var providerGo = new GameObject("provider");
+            try
+            {
+                var provider = providerGo.AddComponent<XRHandsPoseProvider>();
+                provider.SetSource(fake);
+                Assert.That(provider.PollFromSource(), Is.True);
+
+                Assert.That(provider.TryGetAcceptedFrame(SeatedHandSide.Left,
+                    out var acceptedBefore, out _, out _), Is.True);
+                Vector3 acceptedWristBefore = acceptedBefore.jointPoses[0].position;
+
+                // The source reports another sample with the same timestamp.
+                // It must be rejected, even though it reuses the same input
+                // arrays with different data.
+                fake.PositionOffset = 2f;
+                Assert.That(provider.PollFromSource(), Is.False);
+
+                Assert.That(provider.TryGetAcceptedFrame(SeatedHandSide.Left,
+                    out var acceptedAfter, out _, out _), Is.True,
+                    "the prior accepted segment remains readable");
+                Assert.AreEqual(acceptedWristBefore, acceptedAfter.jointPoses[0].position,
+                    "a rejected poll must not overwrite the pose tied to the accepted revision");
+                Assert.AreNotEqual(acceptedWristBefore,
+                    provider.GetFrame(SeatedHandSide.Left).jointPoses[0].position,
+                    "the latest raw poll buffer may show the rejected sample independently");
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(providerGo);
+            }
+        }
+
+        [Test]
         public void BuildFrameInto_ReusesBuffers_WhileBuildFrameReturnsFreshSnapshot()
         {
             var samples = Full26();

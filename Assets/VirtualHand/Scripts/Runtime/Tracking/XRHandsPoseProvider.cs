@@ -422,7 +422,9 @@ namespace Neuralife.VirtualHand
             stream.Filter = null;
             stream.LastAccepted = double.NegativeInfinity;
             stream.AcceptedObservedRealtimeS = -1d;
-            stream.AcceptedFrame = default;
+            // Keep the accepted-frame arrays allocated for reuse. Segment state
+            // is the authority gate, and the next acceptance overwrites the
+            // snapshot before it can be read again.
         }
 
         /// <summary>Attach a display/replay source. Its label alone cannot grant contact authority.</summary>
@@ -529,6 +531,29 @@ namespace Neuralife.VirtualHand
                 frame.declaredTypedPayload =
                     (PublicJointSample[])frame.declaredTypedPayload.Clone();
             return frame;
+        }
+
+        static T[] CopyArrayInto<T>(T[] destination, T[] source)
+        {
+            if (source == null)
+                return null;
+            if (destination == null || destination.Length != source.Length)
+                destination = new T[source.Length];
+            Array.Copy(source, destination, source.Length);
+            return destination;
+        }
+
+        static void CopyFrameInto(ref HandTrackingFrame destination, HandTrackingFrame source)
+        {
+            Pose[] jointPoses = destination.jointPoses;
+            bool[] jointValidity = destination.jointValidity;
+            PublicJointSample[] typedPayload = destination.declaredTypedPayload;
+
+            destination = source;
+            destination.jointPoses = CopyArrayInto(jointPoses, source.jointPoses);
+            destination.jointValidity = CopyArrayInto(jointValidity, source.jointValidity);
+            destination.declaredTypedPayload =
+                CopyArrayInto(typedPayload, source.declaredTypedPayload);
         }
 
         // ---- GLM-H02-021 rework 6: the real Poll path consumes the typed adapter ----
@@ -660,7 +685,10 @@ namespace Neuralife.VirtualHand
             }
 
             stream.LastAccepted = frame.timestamp;
-            stream.AcceptedFrame = frame;
+            // The raw poll buffers are reused on the next source read. Keep a
+            // separate accepted snapshot so a stale/duplicate/rejected poll
+            // cannot mutate the frame associated with the current revision.
+            CopyFrameInto(ref stream.AcceptedFrame, frame);
             stream.AcceptedObservedRealtimeS = Time.realtimeSinceStartupAsDouble;
             stream.Accepted++;
             if (stream.Segment.State != SegmentState.Open)
