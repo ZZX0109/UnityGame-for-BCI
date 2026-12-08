@@ -567,6 +567,70 @@ namespace Neuralife.VirtualHand.Tests
         }
 
         [Test]
+        public void CertifiedUnreachableTargetDoesNotSuppressReachableTarget()
+        {
+            var rig = StraightRig();
+            var profile = StraightProfile();
+            try
+            {
+                foreach (var bone in profile.bones)
+                {
+                    bone.openLocal = Quaternion.identity;
+                    bone.closedLocal = Quaternion.identity;
+                }
+
+                var provider = FingertipIkPoseProvider.BuildFromProfile(
+                    profile, rig.transform, "R", null, toleranceM: 1e-3f);
+                var controls = new float[20];
+                for (int channel = 3; channel < controls.Length; channel += 4)
+                    controls[channel] = 0.5f;
+
+                Transform indexMcp = rig.transform.Find("index_01.R");
+                Transform indexPip = indexMcp.Find("index_02.R");
+                Transform indexTip = indexPip.Find("index_03.R/index_03.R_end");
+                Quaternion savedMcp = indexMcp.localRotation;
+                Quaternion savedPip = indexPip.localRotation;
+                indexMcp.localRotation = Quaternion.AngleAxis(5f, Vector3.forward);
+                indexPip.localRotation = Quaternion.AngleAxis(7f, Vector3.forward);
+                Vector3 reachableIndexTarget =
+                    rig.transform.InverseTransformPoint(indexTip.position);
+                indexMcp.localRotation = savedMcp;
+                indexPip.localRotation = savedPip;
+
+                var result = provider.SolveTargets(new[]
+                {
+                    new FingertipIkTarget
+                    {
+                        Digit = 1,
+                        Position = reachableIndexTarget,
+                    },
+                    new FingertipIkTarget
+                    {
+                        Digit = 4,
+                        Position = new Vector3(5f, 5f, 5f),
+                    },
+                }, controls);
+
+                Assert.That(result.Tips[0].Reached, Is.True,
+                    "a certified unreachable pinky target must not suppress index DLS");
+                Assert.That(result.Tips[1].Refusal,
+                    Is.EqualTo(FingertipIkRefusal.UnreachableTarget));
+                Assert.That(result.ContainsUnreachable, Is.True);
+                Assert.That(result.AllReached, Is.False);
+                Assert.That(result.IterationsUsed, Is.GreaterThan(0));
+                for (int channel = 16; channel <= 19; channel++)
+                    Assert.That(result.Controls[channel],
+                        Is.EqualTo(controls[channel]).Within(1e-6f),
+                        "the unreachable finger retains its incoming controls");
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(rig);
+                UnityEngine.Object.DestroyImmediate(profile);
+            }
+        }
+
+        [Test]
         public void InvalidSide_IsRefused()
         {
             var provider = StraightProvider(out var rig);

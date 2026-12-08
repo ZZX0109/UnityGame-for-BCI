@@ -127,11 +127,17 @@ namespace Neuralife.VirtualHand.Tests
             {
                 var driver = root.GetComponentInChildren<HandRigDriver>(true);
                 Assert.That(driver, Is.Not.Null);
+                Assert.That(driver.CacheBones(), Is.True,
+                    "EditMode must explicitly bind the prefab rig because its Awake is not guaranteed");
+                Assert.That(driver.HasNativeProfileBindings, Is.True,
+                    "the endpoint readback must exercise the actual Elena native driver");
                 var provider = FingertipIkPoseProvider.BuildFromProfile(
                     profile, root.transform, "R", null,
                     maxSpreadDeg: Mathf.Abs(driver.maxSpreadDeg),
                     thumbOppositionStrength: driver.nativeOppositionStrength,
-                    toleranceM: 1e-3f);
+                    toleranceM: 1e-3f,
+                    useLiveIndexEndpointReadback: true,
+                    calibrateLiveFingertipEndpoints: true);
 
                 float[] controls = profile.openControls != null &&
                     profile.openControls.Length == 20
@@ -179,10 +185,10 @@ namespace Neuralife.VirtualHand.Tests
                 for (int digit = 1; digit < 5; digit++)
                 {
                     int block = digit * 4;
-                    goalControls[block] = Mathf.Clamp01(goalControls[block] + 0.04f);
-                    goalControls[block + 1] = Mathf.Clamp01(goalControls[block + 1] + 0.03f);
-                    goalControls[block + 2] = Mathf.Clamp01(goalControls[block + 2] + 0.02f);
-                    goalControls[block + 3] = Mathf.Clamp01(goalControls[block + 3] + 0.06f);
+                    goalControls[block] = Mathf.Clamp01(goalControls[block] + 0.18f);
+                    goalControls[block + 1] = Mathf.Clamp01(goalControls[block + 1] + 0.16f);
+                    goalControls[block + 2] = Mathf.Clamp01(goalControls[block + 2] + 0.14f);
+                    goalControls[block + 3] = Mathf.Clamp01(goalControls[block + 3] + 0.1f);
                 }
                 driver.SetControls(goalControls);
                 var goalTargets = new FingertipIkTarget[4];
@@ -194,6 +200,10 @@ namespace Neuralife.VirtualHand.Tests
                         Digit = i + 1,
                         Position = provider.SolverFrame.InverseTransformPoint(endpoint.position),
                     };
+                    Assert.That(Vector3.Distance(
+                        targets[i].Position, goalTargets[i].Position),
+                        Is.GreaterThan(1e-3f),
+                        "the goal pose must differ from the current fingertips by more than tolerance");
                 }
 
                 driver.SetControls(controls);

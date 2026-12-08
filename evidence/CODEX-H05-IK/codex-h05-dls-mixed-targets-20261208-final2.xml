@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="3" result="Failed(Child)" total="3" passed="2" failed="1" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-08 10:10:58Z" end-time="2026-12-08 10:10:58Z" duration="0.0825599">
+  <test-suite type="TestSuite" id="1860" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="753" result="Failed" site="Child" start-time="2026-12-08 10:10:58Z" end-time="2026-12-08 10:10:58Z" duration="0.082560" total="3" passed="2" failed="1" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <failure>
+      <message><![CDATA[One or more child tests had errors]]></message>
+    </failure>
+    <test-suite type="Assembly" id="2703" name="Neuralife.VirtualHand.Tests.dll" fullname="C:/Users/Ait/Desktop/Neuralife-worktrees/codex-neuralife-a4-h05-ik-integration-20261208/Library/ScriptAssemblies/Neuralife.VirtualHand.Tests.dll" runstate="Runnable" testcasecount="703" result="Failed" site="Child" start-time="2026-12-08 10:10:58Z" end-time="2026-12-08 10:10:58Z" duration="0.071096" total="3" passed="2" failed="1" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="57596" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+      </properties>
+      <failure>
+        <message><![CDATA[One or more child tests had errors]]></message>
+      </failure>
+      <test-suite type="TestSuite" id="2704" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="701" result="Failed" site="Child" start-time="2026-12-08 10:10:58Z" end-time="2026-12-08 10:10:58Z" duration="0.069612" total="3" passed="2" failed="1" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <failure>
+          <message><![CDATA[One or more child tests had errors]]></message>
+        </failure>
+        <test-suite type="TestSuite" id="2705" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="701" result="Failed" site="Child" start-time="2026-12-08 10:10:58Z" end-time="2026-12-08 10:10:58Z" duration="0.066471" total="3" passed="2" failed="1" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <failure>
+            <message><![CDATA[One or more child tests had errors]]></message>
+          </failure>
+          <test-suite type="TestSuite" id="2707" name="Tests" fullname="Neuralife.VirtualHand.Tests" runstate="Runnable" testcasecount="676" result="Failed" site="Child" start-time="2026-12-08 10:10:58Z" end-time="2026-12-08 10:10:58Z" duration="0.063420" total="3" passed="2" failed="1" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <failure>
+              <message><![CDATA[One or more child tests had errors]]></message>
+            </failure>
+            <test-suite type="TestFixture" id="2084" name="FingertipTargetLabRouteTests" fullname="Neuralife.VirtualHand.Tests.FingertipTargetLabRouteTests" classname="Neuralife.VirtualHand.Tests.FingertipTargetLabRouteTests" runstate="Runnable" testcasecount="3" result="Failed" site="Child" start-time="2026-12-08 10:10:58Z" end-time="2026-12-08 10:10:58Z" duration="0.036492" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <failure>
+                <message><![CDATA[One or more child tests had errors]]></message>
+              </failure>
+              <test-case id="2085" name="NativeForwardKinematicsMatchesDriverForIndependentFingerControls" fullname="Neuralife.VirtualHand.Tests.FingertipTargetLabRouteTests.NativeForwardKinematicsMatchesDriverForIndependentFingerControls" methodname="NativeForwardKinematicsMatchesDriverForIndependentFingerControls" classname="Neuralife.VirtualHand.Tests.FingertipTargetLabRouteTests" runstate="Runnable" seed="1902546303" result="Failed" start-time="2026-12-08 10:10:58Z" end-time="2026-12-08 10:10:58Z" duration="0.028036" asserts="0">
+                <properties />
+                <failure>
+                  <message><![CDATA[  the goal pose must differ from the current fingertips by more than tolerance
+  Expected: greater than 0.00100000005f
+  But was:  0.0f
+]]></message>
+                  <stack-trace><![CDATA[at Neuralife.VirtualHand.Tests.FingertipTargetLabRouteTests.NativeForwardKinematicsMatchesDriverForIndependentFingerControls () [0x003a6] in C:\Users\Ait\Desktop\Neuralife-worktrees\codex-neuralife-a4-h05-ik-integration-20261208\Assets\VirtualHand\Tests\Editor\FingertipTargetLabRouteTests.cs:199
+]]></stack-trace>
+                </failure>
+              </test-case>
+            </test-suite>
+            <test-suite type="TestFixture" id="2088" name="FingertipTargetLabTests" fullname="Neuralife.VirtualHand.Tests.FingertipTargetLabTests" classname="Neuralife.VirtualHand.Tests.FingertipTargetLabTests" runstate="Runnable" testcasecount="18" result="Passed" start-time="2026-12-08 10:10:58Z" end-time="2026-12-08 10:10:58Z" duration="0.008361" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="2105" name="CertifiedUnreachableTargetDoesNotSuppressReachableTarget" fullname="Neuralife.VirtualHand.Tests.FingertipTargetLabTests.CertifiedUnreachableTargetDoesNotSuppressReachableTarget" methodname="CertifiedUnreachableTargetDoesNotSuppressReachableTarget" classname="Neuralife.VirtualHand.Tests.FingertipTargetLabTests" runstate="Runnable" seed="1383282538" result="Passed" start-time="2026-12-08 10:10:58Z" end-time="2026-12-08 10:10:58Z" duration="0.003512" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2104" name="UnreachableTarget_IsReportedNotShownAsReached" fullname="Neuralife.VirtualHand.Tests.FingertipTargetLabTests.UnreachableTarget_IsReportedNotShownAsReached" methodname="UnreachableTarget_IsReportedNotShownAsReached" classname="Neuralife.VirtualHand.Tests.FingertipTargetLabTests" runstate="Runnable" seed="715839420" result="Passed" start-time="2026-12-08 10:10:58Z" end-time="2026-12-08 10:10:58Z" duration="0.002030" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

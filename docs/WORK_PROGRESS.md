@@ -492,3 +492,11 @@ See [results](../RESULTS.md) and `BuildOutput/Game04-render-gate-20261122/run-04
 
 - IK 实验场景生成器附加 Elena 肤色的裸前臂网格后，调用现有 `FirstPersonBareForearmVisual.EnsureRuntimeVisual`；若旧 prefab 实例带有编织腕口，也会在编辑器场景中隐藏，运行时沿用同一辅助逻辑。
 - 未添加新骨骼写入路径。只执行 `git diff --check` 与源码审查；正式调度仍为 `SAFE_STOP`，没有运行 Unity/Editor、测试、构建，也未生成 XML 或 Elena 实际画面结果。
+
+## 2026-12-08｜A4 混合可达/不可达指尖目标求解
+
+- 修复现有 DLS 在任一目标被认证为不可达时整组跳过求解的问题。不可达目标现在从残差与雅可比中排除；DLS 只调整其余可达目标拥有的自由度，未目标手指保持输入控制值。新增的 reachable-target mask 预分配在 Provider scratch 中。
+- 为合成回归夹具从真实弯曲骨骼姿态采样 index 目标，避免仅位于半径内、但不在屈曲可达空间中的假目标。Elena EditMode 夹具显式调用 `CacheBones()`，确认测试驱动器绑定实际 Native Profile；目标位移超过容差后再验证 IK。桥接校准参数与生产 `FingertipTargetLabBridge` 一致。
+- Unity `2022.3.62f3c1` 定向结果：合成不可达拒绝与混合目标两项通过（`codex-h05-dls-mixed-targets-20261208-final2.xml` 的 3 项运行中 2 项通过）；更新 EditMode 夹具显式绑定后，真实 Elena Native Driver FK/IK 路由用例单独通过（`codex-h05-dls-mixed-targets-20261208-route-final.xml`，1/1）。三个受影响用例现均有通过结果。`git diff --check` 通过。
+- 裸腕/前臂沿用 `FirstPersonWrist` 与 `FirstPersonBareForearmVisual`；FirstPerson prefab 中两个旧 woven cuff 均为 inactive，本轮未加衣袖或改服装资产。
+- 只修改 IK Provider、对应 Editor 测试和本进度记录。没有新增骨骼写入器或改变 Provider → Router → Host → Composer → Driver 链。正式调度仍为 `SAFE_STOP`，未启动正式实验、未合并生产分支；这些 EditMode 结果仅覆盖软件骨骼夹具，不代表光学追踪或人体实测。
