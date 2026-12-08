@@ -25,6 +25,7 @@ FRAME_KEYS = {"Left": "left", "Right": "right"}
 SUPPORTED_SCHEMAS = {
     "neuralife.anatomical-hand.motion-trace.v1",
     "neuralife.anatomical-hand.motion-trace.v2",
+    "neuralife.anatomical-hand.motion-trace.v3",
 }
 NUMERIC_EPSILON = 1e-6
 
@@ -188,6 +189,123 @@ def baseline_positions(
     return None, None, False
 
 
+def valid_v3_position_path_metadata(metadata: dict[str, Any]) -> bool:
+    bone_paths = metadata.get("bonePaths")
+    expected_paths = metadata.get("expectedPositionMotionBonePaths")
+    bone_count = metadata.get("boneCount")
+    return (
+        type(bone_count) is int
+        and isinstance(bone_paths, list)
+        and len(bone_paths) == bone_count
+        and all(isinstance(value, str) and value for value in bone_paths)
+        and len(set(bone_paths)) == len(bone_paths)
+        and isinstance(expected_paths, list)
+        and all(isinstance(value, str) and value for value in expected_paths)
+        and len(set(expected_paths)) == len(expected_paths)
+        and set(expected_paths).issubset(set(bone_paths))
+    )
+
+
+def recompute_v3_non_target_position_metric(
+    frames: list[dict[str, Any]], target_side: str, metadata: dict[str, Any]
+) -> dict[str, Any]:
+    bone_paths = metadata.get("bonePaths")
+    expected_paths = metadata.get("expectedPositionMotionBonePaths")
+    bone_count = metadata.get("boneCount", 0)
+    baseline = metadata.get("baselineBoneWristLocalPositionsUnityUnits")
+    baseline_valid = metadata.get("baselineBoneWristLocalPositionValid")
+    if (
+        not valid_v3_position_path_metadata(metadata)
+        or not finite_vector(baseline, bone_count * 3)
+        or not isinstance(baseline_valid, list)
+        or len(baseline_valid) != bone_count
+        or not all(isinstance(value, bool) for value in baseline_valid)
+    ):
+        return {"status": "unavailable", "reason": "schema-v3 position baseline or expected paths are incomplete"}
+
+    excluded = set(expected_paths)
+    checked_frames = 0
+    unavailable_frames = 0
+    invalid_frames = 0
+    denominator_mismatches = 0
+    rms_mismatches = 0
+    max_rms_error = 0.0
+    max_denominator = 0
+    for frame in frames:
+        sample = frame.get(FRAME_KEYS[target_side])
+        if not isinstance(sample, dict) or sample.get("nonTargetBonePositionDisplacementValid") is not True:
+            unavailable_frames += 1
+            continue
+
+        current = sample.get("boneWristLocalPositionsUnityUnits")
+        current_valid = sample.get("boneWristLocalPositionValid")
+        if (
+            not finite_vector(current, bone_count * 3)
+            or not isinstance(current_valid, list)
+            or len(current_valid) != bone_count
+            or not all(isinstance(value, bool) for value in current_valid)
+        ):
+            invalid_frames += 1
+            continue
+
+        squared_total = 0.0
+        denominator = 0
+        for index, bone_path in enumerate(bone_paths):
+            if bone_path in excluded or not baseline_valid[index] or not current_valid[index]:
+                continue
+            offset = index * 3
+            distance = vector_distance(
+                baseline[offset:offset + 3], current[offset:offset + 3]
+            )
+            if distance is None:
+                continue
+            squared_total += distance * distance
+            denominator += 1
+
+        if denominator == 0:
+            invalid_frames += 1
+            continue
+
+        recomputed_rms = math.sqrt(squared_total / denominator)
+        exported_denominator = sample.get("nonTargetBonePositionDisplacementDenominator")
+        exported_rms = sample.get("nonTargetBonePositionDisplacementRmsUnityUnits")
+        if type(exported_denominator) is not int or exported_denominator != denominator:
+            denominator_mismatches += 1
+        if type(exported_rms) not in (int, float) or not math.isfinite(float(exported_rms)):
+            rms_mismatches += 1
+        else:
+            error = abs(recomputed_rms - float(exported_rms))
+            max_rms_error = max(max_rms_error, error)
+            if error > 1e-6:
+                rms_mismatches += 1
+        max_denominator = max(max_denominator, denominator)
+        checked_frames += 1
+
+    status = (
+        "unavailable"
+        if checked_frames == 0
+        else "mismatch"
+        if denominator_mismatches or rms_mismatches or invalid_frames
+        else "partial"
+        if unavailable_frames
+        else "verified"
+    )
+    return {
+        "status": status,
+        "coordinateFrame": metadata.get("boneWristLocalPositionCoordinateFrame", "unknown"),
+        "unit": "Unity units; no metres conversion inferred",
+        "expectedPositionMotionBoneCount": len(excluded),
+        "maximumNonTargetBoneCount": max(0, bone_count - len(excluded)),
+        "checkedFrames": checked_frames,
+        "unavailableFrames": unavailable_frames,
+        "invalidFrames": invalid_frames,
+        "denominatorMismatchFrames": denominator_mismatches,
+        "rmsMismatchFrames": rms_mismatches,
+        "maxRmsAbsoluteErrorUnityUnits": max_rms_error,
+        "maximumObservedDenominator": max_denominator,
+    }
+
+
 def analyze_trace(path: Path, control_isolation_tolerance: float) -> tuple[dict[str, Any], list[dict[str, Any]]]:
     document, archive_sha, json_sha = load_trace(path)
     schema = str(document["schema"])
@@ -305,8 +423,28 @@ def analyze_trace(path: Path, control_isolation_tolerance: float) -> tuple[dict[
             and all(isinstance(value, bool) for value in side_meta["baselineBoneWristLocalPositionValid"])
         )
 
+    direct_paths = {
+        item["bonePath"] for item in target_meta.get("controlBindings", [])
+        if isinstance(item, dict) and int(item.get("control", -1)) == channel and isinstance(item.get("bonePath"), str)
+    }
+    if not direct_paths:
+        direct_paths = {
+            item for item in target_meta.get("targetBonePaths", [])
+            if isinstance(item, str)
+        }
+
+    is_explicit_schema = schema.endswith((".v2", ".v3"))
+    v3_position_paths_valid = True
+    if schema.endswith(".v3"):
+        v3_position_paths_valid = (
+            all(valid_v3_position_path_metadata(metadata[side]) for side in SIDE_NAMES)
+            and bool(direct_paths)
+            and direct_paths.issubset(set(target_meta["expectedPositionMotionBonePaths"]))
+        )
+
     explicit_evidence = (
-        schema.endswith(".v2")
+        is_explicit_schema
+        and (not schema.endswith(".v3") or v3_position_paths_valid)
         and all(complete_explicit_baseline(metadata[side]) for side in SIDE_NAMES)
         and all(side_baselines[side]["routeExplicit"] and side_baselines[side]["controlsExplicit"] for side in SIDE_NAMES)
     )
@@ -318,21 +456,19 @@ def analyze_trace(path: Path, control_isolation_tolerance: float) -> tuple[dict[
     ) and isinstance(target_meta.get("baselineBoneWristLocalPositionValid"), list) and len(
         target_meta["baselineBoneWristLocalPositionValid"]
     ) == target_bone_count
-    baseline_trust = "schema-v2-explicit" if explicit_evidence else "legacy-or-partial-baseline"
-
-    direct_paths = {
-        item["bonePath"] for item in target_meta.get("controlBindings", [])
-        if isinstance(item, dict) and int(item.get("control", -1)) == channel and isinstance(item.get("bonePath"), str)
-    }
-    if not direct_paths:
-        direct_paths = {
-            item for item in target_meta.get("targetBonePaths", [])
-            if isinstance(item, str)
-        }
+    schema_baseline_label = "schema-v3" if schema.endswith(".v3") else "schema-v2"
+    baseline_trust = f"{schema_baseline_label}-explicit" if explicit_evidence else "legacy-or-partial-baseline"
+    non_target_position_recompute = (
+        recompute_v3_non_target_position_metric(frames, target_side, target_meta)
+        if schema.endswith(".v3")
+        else {"status": "not-applicable"}
+    )
 
     status = (
         "explicit-baseline-isolated"
         if explicit_evidence and isolated
+        else "invalid-v3-target-chain-metadata"
+        if schema.endswith(".v3") and not v3_position_paths_valid
         else "legacy-diagnostic"
         if isolated
         else "non-isolated-or-no-stimulus"
@@ -365,8 +501,9 @@ def analyze_trace(path: Path, control_isolation_tolerance: float) -> tuple[dict[
         "responseDefinition": "peak excursion from trace-start baseline over routed frames after first target-channel change",
         "rotationUnit": "degrees; each bone's local rotation frame",
         "positionUnit": "Unity units; each bone origin in that side's current wrist-local frame",
-        "rotationBaselineSource": "schema-v2-explicit" if explicit_rotation else "first-frame-diagnostic",
-        "positionBaselineSource": "trace-metadata" if explicit_position else "first-frame-diagnostic",
+        "rotationBaselineSource": f"{schema_baseline_label}-explicit" if explicit_rotation else "first-frame-diagnostic",
+        "positionBaselineSource": f"{schema_baseline_label}-explicit" if explicit_position else "first-frame-diagnostic",
+        "nonTargetPositionMetricRecompute": non_target_position_recompute,
     }
 
     cell_rows: list[dict[str, Any]] = []
@@ -379,15 +516,15 @@ def analyze_trace(path: Path, control_isolation_tolerance: float) -> tuple[dict[
         first_sample = first_samples[response_side]
         rotations, rotation_explicit = baseline_rotations(side_meta, first_sample, bone_count)
         positions, position_valid, position_explicit = baseline_positions(side_meta, first_sample, bone_count)
-        if not rotation_explicit and schema.endswith(".v2"):
-            rotation_source = "first-frame-diagnostic"
-        else:
-            rotation_source = "schema-v2-explicit" if rotation_explicit else "first-frame-diagnostic"
+        rotation_source = f"{schema_baseline_label}-explicit" if rotation_explicit else "first-frame-diagnostic"
         pos_frame = side_meta.get("boneWristLocalPositionCoordinateFrame", "unknown")
         opposite = response_side != target_side
         opposite_expected = set(
             item for item in side_meta.get("bilateralCrossTalkBonePaths", []) if isinstance(item, str)
         ) if opposite else set()
+        expected_target_motion = set(
+            item for item in target_meta.get("expectedPositionMotionBonePaths", []) if isinstance(item, str)
+        ) if schema.endswith(".v3") and response_side == target_side else set()
 
         for bone_index, bone_path in enumerate(paths):
             peak_rotation = None
@@ -426,6 +563,8 @@ def analyze_trace(path: Path, control_isolation_tolerance: float) -> tuple[dict[
             relationship = (
                 "direct-control-binding"
                 if response_side == target_side and bone_path in direct_paths
+                else "expected-target-chain-motion"
+                if response_side == target_side and bone_path in expected_target_motion
                 else "mapped-opposite-side-cross-talk"
                 if opposite and bone_path in opposite_expected
                 else "other-bone"
@@ -450,7 +589,8 @@ def analyze_trace(path: Path, control_isolation_tolerance: float) -> tuple[dict[
                 "peakWristLocalPositionDisplacementUnityUnits": peak_position,
                 "peakWristLocalPositionDisplacementUnityUnitsPerControlUnit": peak_position / target_excursion if peak_position is not None and target_excursion > NUMERIC_EPSILON else None,
                 "validPositionFrames": valid_position_frames,
-                "positionBaselineSource": "schema-v2-explicit" if position_explicit else "first-frame-diagnostic",
+                "positionBaselineSource": f"{schema_baseline_label}-explicit" if position_explicit else "first-frame-diagnostic",
+                "nonTargetPositionMetricRecomputeStatus": non_target_position_recompute["status"],
                 "positionCoordinateFrame": pos_frame,
             }
             cell_rows.append(row)
@@ -642,7 +782,7 @@ def main() -> int:
         "peakLocalRotationDeltaDeg", "peakLocalRotationDeltaDegPerControlUnit", "validRotationFrames",
         "rotationBaselineSource", "peakWristLocalPositionDisplacementUnityUnits",
         "peakWristLocalPositionDisplacementUnityUnitsPerControlUnit", "validPositionFrames",
-        "positionBaselineSource", "positionCoordinateFrame",
+        "positionBaselineSource", "positionCoordinateFrame", "nonTargetPositionMetricRecomputeStatus",
     ])
     write_csv(coverage_path, coverage, [
         "targetSide", "targetControlChannel", "status", "traceCount",
