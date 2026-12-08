@@ -395,23 +395,6 @@ namespace Neuralife.VirtualHand.Experiments.WristAnatomy
         /// <summary>r3: honest view of the readback gate's internal state
         /// (pending flag + last filled routed revision) for tests and the
         /// curious operator — never a substitute for the layers themselves.</summary>
-        /// <summary>r2 (H06-126 review v4): read-only view of the
-        /// readback gate for the ROM lab's presentation reader — whether
-        /// the gate has filled an accepted routed rotation.</summary>
-        public bool HasAcceptedRotation(SeatedHandSide side) =>
-            Side(side).HasAcceptedRotation;
-
-        /// <summary>r2 (H06-126): the routed revision the current
-        /// readback fill came from (the freshness key).</summary>
-        public long ReadbackRoutedRevision(SeatedHandSide side) =>
-            Side(side).FilledRoutedRevision;
-
-        /// <summary>r2 (H06-126): the accepted rotation quaternion from
-        /// the LAST routed publication the gate filled (calibrated local
-        /// space — the wrist bone receives it verbatim).</summary>
-        public Quaternion LastAcceptedRotation(SeatedHandSide side) =>
-            Side(side).LastAcceptedRotation;
-
         public string ReadbackGateDiagnostics(SeatedHandSide side)
         {
             var s = Side(side);

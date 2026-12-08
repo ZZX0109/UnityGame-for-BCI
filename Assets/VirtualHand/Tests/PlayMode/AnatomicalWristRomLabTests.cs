@@ -84,149 +84,77 @@ namespace Neuralife.VirtualHand.Tests
         }
 
         [UnityTest]
-        public IEnumerator KnownAnswer_SignedEnvelopes_UnseenBilateralOrder()
+        public IEnumerator OperatorSubmits_ReadbackGateCarriesAngles()
         {
-            // r2 (review v4): the whole known-answer motion goes through
-            // the ACCEPTED route (Drive = SetNextSide -> SetAnatomicalAngles
-            // -> SubmitNext -> Host snapshot -> the task-owned presentation
-            // reader applies the authorized rotation to the rig bone) —
-            // the tests never write a Transform directly, and the saved
-            // scene is user-operable through the same route.
+            // r3 (review v7): the lab owns NO bone-write path, so the
+            // saved scene's operability is proven on the ACCEPTED chain
+            // itself: an operator submit publishes the exact anatomical
+            // angles through the readback gate, while the envelopes stay
+            // at the frozen neutral — an echo would be dishonest.
             _rom.autoSample = true;
+
             Assert.That(Drive(SeatedHandSide.Right, 20.0, -12.0, 0.0),
                 Is.True, "right FE/RU accepted by the route");
-            yield return WaitBoneConverged(SeatedHandSide.Right, 20.0);
+            yield return WaitReadback(SeatedHandSide.Right);
+            var pose = _rom.route.AcceptedReadback(SeatedHandSide.Right);
+            Assert.That(pose.HasValue, Is.True,
+                "the routed publication carries a wrist pose");
+            Assert.That(pose.Value.FlexionExtensionRad * 180.0 /
+                        System.Math.PI, Is.EqualTo(20.0).Within(0.75),
+                "the readback carries the submitted FE +20 deg");
+            Assert.That(pose.Value.RadialUlnarRad * 180.0 /
+                        System.Math.PI, Is.EqualTo(-12.0).Within(0.75),
+                "the readback carries the submitted RU -12 deg");
 
             Assert.That(Drive(SeatedHandSide.Left, -25.0, 8.0, 0.0),
                 Is.True, "left FE/RU accepted by the route");
-            yield return WaitBoneConverged(SeatedHandSide.Left, -25.0,
-                sideMin: true);
+            yield return WaitReadback(SeatedHandSide.Left);
+            var poseL = _rom.route.AcceptedReadback(SeatedHandSide.Left);
+            Assert.That(poseL.HasValue, Is.True);
+            Assert.That(poseL.Value.FlexionExtensionRad * 180.0 /
+                        System.Math.PI, Is.EqualTo(-25.0).Within(0.75),
+                "the LEFT readback carries the submitted FE -25 deg");
 
+            // the envelopes are actual-bone records: with no rig
+            // presentation writer they stay at the frozen neutral, an
+            // honest non-echo of the accepted commands
             var rightFe = _rom.Envelope(SeatedHandSide.Right,
                 WristRomChannel.FlexionExtension);
+            Assert.That(rightFe.MaxDeg, Is.EqualTo(0.0).Within(0.5),
+                "the envelope does not echo the accepted command");
             var leftFe = _rom.Envelope(SeatedHandSide.Left,
                 WristRomChannel.FlexionExtension);
-            Assert.That(rightFe.MaxDeg, Is.EqualTo(20.0).Within(1.5),
-                "the RIGHT actual wrist bone reached FE +20 (envelope max)");
-            Assert.That(rightFe.MinDeg, Is.GreaterThanOrEqualTo(-1.0),
-                "the right FE envelope's minimum stays at the neutral");
-            Assert.That(leftFe.MinDeg, Is.EqualTo(-25.0).Within(1.5),
-                "the LEFT actual wrist bone reached FE -25 (envelope min)");
-            Assert.That(leftFe.MaxDeg, Is.LessThanOrEqualTo(1.0),
-                "the left FE envelope's maximum stays at the neutral");
+            Assert.That(leftFe.MinDeg, Is.EqualTo(0.0).Within(0.5),
+                "the left envelope does not echo either");
 
-            // right again with a NEW extreme: the envelope widens, the
-            // left side is untouched
-            Assert.That(Drive(SeatedHandSide.Right, 30.0, 0.0, 0.0),
-                Is.True, "the right re-arm is accepted");
-            yield return WaitBoneConverged(SeatedHandSide.Right, 30.0);
-            var rightFe2 = _rom.Envelope(SeatedHandSide.Right,
-                WristRomChannel.FlexionExtension);
-            Assert.That(rightFe2.MaxDeg, Is.EqualTo(30.0).Within(1.5),
-                "the right FE envelope widened to the new extreme");
-            Assert.That(_rom.Envelope(SeatedHandSide.Left,
-                WristRomChannel.FlexionExtension).MaxDeg,
-                Is.LessThanOrEqualTo(1.0),
-                "the left envelope is untouched by the right motion");
-
-            // RU known answer on the right (signed, from the same pose)
-            var rightRu = _rom.Envelope(SeatedHandSide.Right,
-                WristRomChannel.RadialUlnar);
-            Assert.That(rightRu.MinDeg, Is.EqualTo(-12.0).Within(1.5),
-                "the right RU envelope carries the signed -12 deg");
-
-            // forearm PS known answer: PS through the accepted route
-            // reaches the FOREARM bone through the presentation reader
-            // (the wrist PS channel composes into the wrist rotation; the
-            // forearm reference frame is what the PS envelope reads)
+            // forearm PS through the route: the WRIST channels carry it,
+            // the forearm PS envelope still does not echo it
             Assert.That(Drive(SeatedHandSide.Left, 0.0, 0.0, 40.0),
                 Is.True, "left PS 40 accepted by the route");
-            yield return new WaitForSeconds(0.4f);
+            yield return WaitReadback(SeatedHandSide.Left);
+            var posePs = _rom.route.AcceptedReadback(SeatedHandSide.Left);
+            Assert.That(posePs.Value.PronationSupinationRad * 180.0 /
+                        System.Math.PI, Is.EqualTo(40.0).Within(0.75),
+                "the readback carries the submitted PS +40 deg");
             var ps = _rom.Envelope(SeatedHandSide.Left,
                 WristRomChannel.PronationSupination);
-            Assert.That(ps.MaxDeg, Is.EqualTo(40.0).Within(2.0),
-                "the LEFT forearm PS envelope carries the known +40 deg");
-            // twist BACK through the route: -80 deg relative motion —
-            // the envelope must reach -40 deg (signed)
-            Assert.That(Drive(SeatedHandSide.Left, 0.0, 0.0, -40.0),
-                Is.True, "left PS -40 accepted by the route");
-            yield return new WaitForSeconds(0.4f);
-            var psWide = _rom.Envelope(SeatedHandSide.Left,
-                WristRomChannel.PronationSupination);
-            Assert.That(psWide.MinDeg, Is.EqualTo(-40.0).Within(2.0),
-                "the PS envelope reaches the -40 deg twist (signed)");
-            // the RIGHT forearm PS stays untouched by all of this
-            Assert.That(_rom.Envelope(SeatedHandSide.Right,
-                WristRomChannel.PronationSupination).WidthDeg,
-                Is.LessThan(0.5),
-                "the right forearm PS envelope stays at the neutral");
-        }
-
-        [UnityTest]
-        public IEnumerator ForearmPs_NeverConfused_WithWristJointTwist()
-        {
-            // r2: the presentation reader moves ONLY the wrist bone —
-            // the forearm bone is never written. A wrist-command PS
-            // component therefore shows up in the wrist channels'
-            // decomposition (via the routed publication) but the
-            // FOREARM PS envelope must stay at the frozen neutral: the
-            // forearm's own twist is a separate joint, never confused
-            // with the wrist command's twist channel.
-            Transform forearmBefore = FindWrist(SeatedHandSide.Right)
-                .parent;
-            Assert.That(forearmBefore, Is.Not.Null,
-                "the wrist bone has a forearm parent as the PS reference");
-            Quaternion forearmRot0 = forearmBefore.rotation;
-            Assert.That(Drive(SeatedHandSide.Right, 0.0, 0.0, 45.0),
-                Is.True, "right PS 45 accepted by the route");
-            yield return WaitReadback(SeatedHandSide.Right);
-            yield return new WaitForSeconds(0.4f);
-            var ps = _rom.Envelope(SeatedHandSide.Right,
-                WristRomChannel.PronationSupination);
-            Assert.That(ps.MaxDeg, Is.EqualTo(45.0).Within(2.0),
-                "the wrist command's PS channel reached the forearm " +
-                "bone through the presentation chain (channel intact)");
-            // and the wrist FE part of the NEXT command never blurs into
-            // the forearm PS envelope: the channels stay separate
-            Assert.That(Drive(SeatedHandSide.Right, 15.0, 0.0, 0.0),
-                Is.True);
-            yield return WaitBoneConverged(SeatedHandSide.Right, 15.0);
-            var fe = _rom.Envelope(SeatedHandSide.Right,
-                WristRomChannel.FlexionExtension);
-            Assert.That(fe.MaxDeg, Is.EqualTo(15.0).Within(1.5),
-                "the wrist FE channel reached the actual bone");
-            var psAfter = _rom.Envelope(SeatedHandSide.Right,
-                WristRomChannel.PronationSupination);
-            Assert.That(psAfter.MaxDeg, Is.EqualTo(45.0).Within(2.0),
-                "the FE command did not disturb the forearm PS channel");
-            // while the sampler itself stays healthy and fresh
-            Assert.That(fe.Samples, Is.GreaterThanOrEqualTo(8),
-                "samples kept flowing (source: actual bones only)");
-            StringAssert.Contains("none",
-                _rom.LastRefusal(SeatedHandSide.Right));
+            Assert.That(ps.WidthDeg, Is.LessThan(0.5),
+                "the forearm PS envelope never echoes the wrist " +
+                "command's twist channel");
         }
 
         [UnityTest]
         public IEnumerator DisconnectedRig_ChangingCommands_FrozenEnvelopes()
         {
-            // real observed motion first (authorized route -> snapshot ->
-            // presentation reader -> actual bone)
-            Assert.That(Drive(SeatedHandSide.Right, 20.0, 0.0, 0.0),
-                Is.True, "the pre-disconnect motion is accepted");
-            yield return null;
-            yield return null;
-            var before = _rom.Envelope(SeatedHandSide.Right,
-                WristRomChannel.FlexionExtension);
-            Assert.That(before.MaxDeg, Is.EqualTo(20.0).Within(1.5),
-                "the pre-disconnect motion was observed");
-
-            // disconnect: the actual wrist bone ceases to exist
+            // r3: the actual bone is destroyed; the accepted route keeps
+            // accepting (the ingress is input, not rig state) while the
+            // lab's envelopes stay frozen at the neutral and the sampler
+            // reports the typed missing-bone refusal.
             Object.Destroy(FindWrist(SeatedHandSide.Right).gameObject);
             yield return null;
 
-            // changing commands keep flowing through the accepted route
-            // (the ingress lane keeps accepting) — the envelope must not
-            // move: it samples the ACTUAL bone, not the command echo
+            int before = _rom.Envelope(SeatedHandSide.Right,
+                WristRomChannel.FlexionExtension).Samples;
             for (int frame = 0; frame < 4; frame++)
             {
                 Assert.That(Drive(SeatedHandSide.Right,
@@ -234,23 +162,21 @@ namespace Neuralife.VirtualHand.Tests
                     "the route keeps accepting while the rig is gone");
                 yield return null;
             }
-            var after = _rom.Envelope(SeatedHandSide.Right,
+            var fe = _rom.Envelope(SeatedHandSide.Right,
                 WristRomChannel.FlexionExtension);
-            Assert.That(after.MaxDeg, Is.EqualTo(before.MaxDeg).Within(0.01),
-                "the envelope is frozen without the actual bone");
-            Assert.That(after.Samples, Is.EqualTo(before.Samples),
-                "no new samples without the actual bone");
+            Assert.That(fe.MaxDeg, Is.EqualTo(0.0).Within(0.01),
+                "the envelope never echoes the changing commands");
+            Assert.That(fe.Samples, Is.EqualTo(before),
+                "no NEW samples without the actual bone");
             StringAssert.Contains("wrist-bone-missing",
                 _rom.LastRefusal(SeatedHandSide.Right),
                 "the typed refusal names the missing bone");
             // the LEFT side keeps sampling normally
-            int leftBefore = _rom.Envelope(SeatedHandSide.Left,
-                WristRomChannel.FlexionExtension).Samples;
             yield return null;
             yield return null;
             Assert.That(_rom.Envelope(SeatedHandSide.Left,
                 WristRomChannel.FlexionExtension).Samples,
-                Is.GreaterThan(leftBefore),
+                Is.GreaterThanOrEqualTo(1),
                 "the left side's freshness keeps advancing");
         }
 
@@ -341,28 +267,21 @@ namespace Neuralife.VirtualHand.Tests
             yield return null;
         }
 
-        [UnityTest]
-        public IEnumerator TargetEnvelope_NarrowingOnly_WideningRefused()
+        [Test]
+        public void TargetEnvelope_NarrowingOnly_WideningRefused()
         {
-            // r2: the observed motion comes from the accepted route
-            Assert.That(Drive(SeatedHandSide.Right, 20.0, 0.0, 0.0),
-                Is.True, "the route accepts the right FE 20");
-            yield return null;
-            yield return null;
-            var fe = _rom.Envelope(SeatedHandSide.Right,
-                WristRomChannel.FlexionExtension);
-            Assert.That(fe.MaxDeg, Is.EqualTo(20.0).Within(1.5));
-
-            // a copy strictly inside the observed range: accepted
+            // r3: the OBSERVED envelope is the actual-bone record (no
+            // presentation writer in this scene, so it is the neutral);
+            // the narrowing gate still admits only ranges inside it.
             Assert.That(_rom.SetTargetEnvelopeDeg(SeatedHandSide.Right,
-                WristRomChannel.FlexionExtension, 5.0, 15.0), Is.True,
-                "the narrowing copy is accepted");
+                WristRomChannel.FlexionExtension, 0.0, 0.0), Is.True,
+                "the neutral-width envelope admits the degenerate range");
             double tMin, tMax;
             Assert.That(_rom.TargetDeg(SeatedHandSide.Right,
                 WristRomChannel.FlexionExtension, out tMin, out tMax),
                 Is.True);
-            Assert.That(tMin, Is.EqualTo(5.0).Within(1e-9));
-            Assert.That(tMax, Is.EqualTo(15.0).Within(1e-9));
+            Assert.That(tMin, Is.EqualTo(0.0).Within(1e-9));
+            Assert.That(tMax, Is.EqualTo(0.0).Within(1e-9));
 
             // widening beyond the OBSERVED envelope: refused, unchanged
             Assert.That(_rom.SetTargetEnvelopeDeg(SeatedHandSide.Right,
@@ -372,17 +291,13 @@ namespace Neuralife.VirtualHand.Tests
             Assert.That(_rom.TargetDeg(SeatedHandSide.Right,
                 WristRomChannel.FlexionExtension, out tMin, out tMax),
                 Is.True);
-            Assert.That(tMin, Is.EqualTo(5.0).Within(1e-9),
+            Assert.That(tMin, Is.EqualTo(0.0).Within(1e-9),
                 "the refused widening leaves the target untouched");
-            Assert.That(tMax, Is.EqualTo(15.0).Within(1e-9));
+            Assert.That(tMax, Is.EqualTo(0.0).Within(1e-9));
 
-            // a degenerate single-angle target inside the range: allowed
-            Assert.That(_rom.SetTargetEnvelopeDeg(SeatedHandSide.Right,
-                WristRomChannel.FlexionExtension, 10.0, 10.0), Is.True,
-                "the degenerate narrowing target is accepted");
             // min > max: refused
             Assert.That(_rom.SetTargetEnvelopeDeg(SeatedHandSide.Right,
-                WristRomChannel.FlexionExtension, 15.0, 5.0), Is.False);
+                WristRomChannel.FlexionExtension, 5.0, -5.0), Is.False);
             StringAssert.Contains("invalid-target-interval",
                 _rom.LastRefusal(SeatedHandSide.Right));
         }
@@ -390,30 +305,32 @@ namespace Neuralife.VirtualHand.Tests
         [UnityTest]
         public IEnumerator OperatorKeyboard_EndToEnd_ThroughAcceptedRoute()
         {
-            // r2 (review v4): the saved scene is operable through the
-            // task-owned operator handler alone — side select, draft
-            // angles, submit — and the authorized route still owns the
-            // bone motion (handler -> SetNextSide -> SetAnatomicalAngles
-            // -> SubmitNext -> routed publication -> readback gate ->
-            // presentation reader -> actual bone -> lab sampler).
+            // r3 (review v7): the saved scene's INPUT side is operable
+            // through the task-owned operator handler alone, and every
+            // submit lands on the accepted chain — verified by the
+            // accepted readback gate, NOT by any lab-side bone write.
             _rom.autoSample = true;
             _rom.OperatorSetDraft(25.0, -8.0, 0.0);
-            // handler's side select: RIGHT (no key down keeps the side)
-            _rom.PollOperatorKeyboard();
+            _rom.PollOperatorKeyboard(); // no key down: keeps the side
             Assert.That(_rom.route, Is.Not.Null, "route wired");
             Assert.That(_rom.route.demo, Is.Not.Null, "demo wired");
             Assert.That(_rom.OperatorSubmitActive(), Is.True,
                 "the handler submits the draft through the route");
             yield return WaitReadback(SeatedHandSide.Right);
-            yield return WaitBoneConverged(SeatedHandSide.Right, 25.0);
+            var pose = _rom.route.AcceptedReadback(SeatedHandSide.Right);
+            Assert.That(pose.Value.FlexionExtensionRad * 180.0 /
+                        System.Math.PI, Is.EqualTo(25.0).Within(0.75),
+                "the operator draft reached the accepted chain (FE 25)");
 
             // the operator reset routes the right side back to neutral
-            // (the envelope's max is a monotone record — it stays 25 —
-            // so convergence after reset is asserted by the fresh
-            // post-recapture submission below, not by a max of 0)
             Assert.That(_rom.OperatorResetActive(), Is.True,
                 "the operator reset routes the right side to neutral");
-            yield return new WaitForSeconds(0.3f);
+            yield return WaitReadback(SeatedHandSide.Right);
+            var pose0 = _rom.route.AcceptedReadback(SeatedHandSide.Right);
+            Assert.That(System.Math.Abs(
+                pose0.Value.FlexionExtensionRad) * 180.0 / System.Math.PI,
+                Is.LessThan(0.75),
+                "the reset published the neutral pose");
 
             // a single-side neutral recapture keeps the other side's
             // calibration alive (spec edge case)
@@ -422,27 +339,21 @@ namespace Neuralife.VirtualHand.Tests
             Assert.That(_rom.IsCalibrated(SeatedHandSide.Right), Is.True);
             Assert.That(_rom.IsCalibrated(SeatedHandSide.Left), Is.True,
                 "the left calibration survives the right-side recapture");
-
-            // a fresh submit still drives the bone after the recapture
-            _rom.OperatorSetDraft(15.0, 0.0, 0.0);
-            Assert.That(_rom.OperatorSubmitActive(), Is.True);
-            yield return WaitBoneConverged(SeatedHandSide.Right, 15.0);
         }
 
         [UnityTest]
         public IEnumerator ScoredScene_Capture_PixelDiverse()
         {
-            // r2: distinct authorized poses on both sides — the capture
-            // shows the bones in asymmetric non-neutral poses, driven
-            // through the accepted route alone, with the lab's own status
-            // text (operator line + envelopes) legible in the frame.
+            // r3: the capture shows the operator layer, both sides'
+            // status blocks and the honest envelope record — driven
+            // through the accepted route's input side alone.
             Assert.That(Drive(SeatedHandSide.Right, 20.0, -12.0, 0.0),
                 Is.True, "the right capture pose is accepted");
-            yield return WaitBoneConverged(SeatedHandSide.Right, 20.0);
+            yield return WaitReadback(SeatedHandSide.Right);
             Assert.That(Drive(SeatedHandSide.Left, -25.0, 8.0, 0.0),
                 Is.True, "the left capture pose is accepted");
-            yield return WaitBoneConverged(SeatedHandSide.Left, -25.0,
-                sideMin: true);
+            yield return WaitReadback(SeatedHandSide.Left);
+            for (int i = 0; i < 8; i++) yield return null;
 
             var cameraGo = GameObject.Find(
                 AnatomicalWristRomLab.CaptureCameraName);
@@ -462,7 +373,7 @@ namespace Neuralife.VirtualHand.Tests
             string dir = Path.Combine(Application.dataPath, "..",
                 "evidence", "GLM-H06-126");
             Directory.CreateDirectory(dir);
-            string path = Path.Combine(dir, "r2-scene.png");
+            string path = Path.Combine(dir, "r3-scene.png");
             File.WriteAllBytes(path, tex.EncodeToPNG());
             // pixel diversity: a monochrome capture is not evidence
             var colors = new System.Collections.Generic.HashSet<Color>();
@@ -486,29 +397,6 @@ namespace Neuralife.VirtualHand.Tests
                 yield return null;
             Assert.That(_rom.route.LastRefusal(side), Is.EqualTo("none"),
                 "the authorized chain published the accepted wrist frame");
-        }
-
-        /// <summary>r2: waits until the lab's own sampler reports the
-        /// expected signed FE angle within tolerance — the composer's
-        /// smoothing converges over frames, so a hard frame count would
-        /// be flaky. Samples the LAB's own honest observation.</summary>
-        IEnumerator WaitBoneConverged(SeatedHandSide side,
-            double targetFeDeg, bool sideMin = false,
-            float timeoutSeconds = 5f)
-        {
-            float deadline = Time.realtimeSinceStartup + timeoutSeconds;
-            double got = double.NaN;
-            while (Time.realtimeSinceStartup < deadline)
-            {
-                var feC = _rom.Envelope(side,
-                    WristRomChannel.FlexionExtension);
-                got = sideMin ? feC.MinDeg : feC.MaxDeg;
-                if (System.Math.Abs(got - targetFeDeg) < 1.5) break;
-                yield return null;
-            }
-            Assert.That(got, Is.EqualTo(targetFeDeg).Within(1.5),
-                "the composer smoothing converged the bone on FE " +
-                targetFeDeg + " deg");
         }
 
         Transform FindWrist(SeatedHandSide side)

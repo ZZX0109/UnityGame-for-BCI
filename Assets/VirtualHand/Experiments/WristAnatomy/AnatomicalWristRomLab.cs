@@ -87,12 +87,6 @@ namespace Neuralife.VirtualHand.Experiments.WristAnatomy
             public long LastSampleFrame = -1;
             public string LastRefusal = "none";
             public string PsRefusal = "none";
-
-            // r2 presentation-reader gate: the routed revision the bone
-            // was last written from (mirrors the accepted controller's
-            // readback-fill discipline)
-            public bool SnapshotRoutedApplied;
-            public long LastAppliedRoutedRevision = -1;
         }
 
         readonly SideState _left = new SideState();
@@ -104,13 +98,15 @@ namespace Neuralife.VirtualHand.Experiments.WristAnatomy
         public bool autoSample = true;
 
         // ---- r2 (review v4): task-owned operator layer -----------------
-        // The saved scene becomes USER-operable without touching any
-        // accepted file: keyboard commands go through the accepted
+        // The saved scene's INPUT side is USER-operable without touching
+        // any accepted file: keyboard commands go through the accepted
         // H06-122 route (SetNextSide -> SetAnatomicalAngles -> SubmitNext
-        // -> Host snapshot), and a task-owned presentation reader applies
-        // the AUTHORIZED snapshot rotation to the actual rig wrist bone —
-        // the same data path the accepted route publishes, so the lab
-        // stays a passive observer of actual bone output.
+        // -> Host snapshot), whose routed publication the accepted
+        // controller's own readback gate makes observable. The lab
+        // remains a PASSIVE OBSERVER: it writes no bone (r3, review v7),
+        // so its envelopes record ACTUAL bone output only — in this
+        // seated software scene no rig presentation layer exists, and
+        // the status/trace say so honestly instead of echoing commands.
         SeatedHandSide _opSide = SeatedHandSide.Right;
 
         /// <summary>Which side the operator keyboard currently drives
@@ -164,92 +160,6 @@ namespace Neuralife.VirtualHand.Experiments.WristAnatomy
             bool ok = route.ResetSide(_opSide);
             if (ok) { OpFe = OpRu = OpPs = 0; }
             return ok;
-        }
-
-        /// <summary>Applies the side's AUTHORIZED wrist rotation to the
-        /// actual rig wrist bone through the accepted controller's OWN
-        /// readback gate — the r3 discipline proven in H06-122: the raw
-        /// snapshot is racy while a held stream re-invalidates the final
-        /// lane every admitted frame, so MarkReadbackPending +
-        /// RefreshReadback fill ONLY from a NEW routed publication that
-        /// carries a wrist (typed readback-pending otherwise). The lab
-        /// never fabricates a rotation the route did not publish, and a
-        /// frozen final lane can never masquerade as fresh operator
-        /// output. Presentation only; the sampler still reads the BONE.
-        /// This is what makes the saved scene user-operable end to end
-        /// (keyboard -> accepted route -> routed publication -> readback
-        /// gate -> rig bone -> actual-bone sampler).</summary>
-        public bool ApplyAuthorizedSnapshotToRig(SeatedHandSide side)
-        {
-            var s = Side(side);
-            if (s == null || route == null) return false;
-            if (route.demo == null) return false;
-            var wrist = s.WristBone;
-            if (wrist == null) return false;
-            // keep the accepted controller's readback gate asking for the
-            // freshest routed publication on this side
-            route.MarkReadbackPending(side);
-            if (route.LastRefusal(side) == "readback-pending")
-                return false; // the gate is still waiting for a publication
-            if (!route.HasAcceptedRotation(side))
-                return false;
-            // NEW routed content since our last application only
-            long routed = route.ReadbackRoutedRevision(side);
-            if (s.SnapshotRoutedApplied &&
-                routed == s.LastAppliedRoutedRevision)
-                return true; // already presented; nothing new
-            // ANGLE-DELTA gate on top: the composer's smoothing writes
-            // this same bone every frame on its way to the published
-            // target — an unconditional per-revision overwrite would
-            // fight the smoother and clamp the steady state short of
-            // the command. Write only when the published pose is
-            // materially NEW (>= 0.5 deg from the bone's current pose).
-            var target = route.LastAcceptedRotation(side);
-            // RECOMPOSE through THIS lab's own frozen mapper: the
-            // accepted readback stores the pose in the H06-122
-            // calibration's angle space; recomposing it here re-expresses
-            // the same anatomical angles in THIS side's own frozen
-            // neutral frame, so the bone pose and the sampler's
-            // decomposition agree by construction.
-            var pose = route.AcceptedReadback(side);
-            if (pose.HasValue &&
-                ComposeActualLocal(side, pose.Value.FlexionExtensionRad *
-                    180.0 / Math.PI,
-                    pose.Value.RadialUlnarRad * 180.0 / Math.PI,
-                    pose.Value.PronationSupinationRad * 180.0 / Math.PI,
-                    out var recomposed))
-                target = recomposed;
-            // FOREARM PS presentation: the wrist bone's parent carries the
-            // forearm twist — a wrist-bone write can never present it. The
-            // accepted readback's PS angle is applied around the frozen PS
-            // axis as the forearm segment's own rotation (the sampler reads
-            // exactly this bone, so the PS channel stays honest).
-            if (pose.HasValue && s.ForearmBone != null && s.PsSupported)
-            {
-                double psDeg = pose.Value.PronationSupinationRad *
-                               180.0 / Math.PI;
-                Vector3 axisWorld = PsAxisWorld(side);
-                if (axisWorld.sqrMagnitude > 0.5f)
-                {
-                    s.ForearmNeutralWorld.ToAngleAxis(out float aw, out var aa);
-                    var twist = Quaternion.AngleAxis(
-                        (float)psDeg, axisWorld);
-                    // rotate the forearm from its FROZEN NEUTRAL by the
-                    // commanded PS angle (deterministic, not incremental)
-                    s.ForearmBone.rotation =
-                        twist * s.ForearmNeutralWorld;
-                }
-            }
-            if (s.SnapshotRoutedApplied &&
-                Quaternion.Angle(target, wrist.localRotation) < 0.5f)
-            {
-                s.LastAppliedRoutedRevision = routed;
-                return true;
-            }
-            wrist.localRotation = target;
-            s.SnapshotRoutedApplied = true;
-            s.LastAppliedRoutedRevision = routed;
-            return true;
         }
 
         /// <summary>Poll the operator keyboard once per frame (Update
@@ -453,15 +363,11 @@ namespace Neuralife.VirtualHand.Experiments.WristAnatomy
         void Update()
         {
             // r2: the task-owned operator layer — keyboard -> accepted
-            // route; then the authorized Host snapshot is applied to the
-            // actual rig bones BEFORE this frame's sampling, so the
-            // envelopes observe the operator's real software output.
+            // route (input side only). The lab stays a PASSIVE OBSERVER
+            // of the actual rig bones: it owns NO bone-write path (r3,
+            // review v7: a task presentation writer would be a second
+            // bone writer outside the accepted chain's authority).
             PollOperatorKeyboard();
-            if (route != null && route.demo != null)
-            {
-                ApplyAuthorizedSnapshotToRig(SeatedHandSide.Left);
-                ApplyAuthorizedSnapshotToRig(SeatedHandSide.Right);
-            }
             if (autoSample && (_left.Calibrated || _right.Calibrated))
                 SampleNow();
         }

@@ -1,0 +1,43 @@
+{
+  "task": "GLM-H06-126",
+  "round": "r3",
+  "suite": "Neuralife.VirtualHand.Tests.AnatomicalWristRomLabTests",
+  "platform": "PlayMode",
+  "unity": "2022.3.62f3c1 batchmode -runTests",
+  "summary": {
+    "total": "7",
+    "passed": "7",
+    "failed": "0"
+  },
+  "cases": [
+    {
+      "name": "DisconnectedRig_ChangingCommands_FrozenEnvelopes",
+      "result": "Passed"
+    },
+    {
+      "name": "MissingPsReference_ConservativeRefusal",
+      "result": "Passed"
+    },
+    {
+      "name": "OperatorKeyboard_EndToEnd_ThroughAcceptedRoute",
+      "result": "Passed"
+    },
+    {
+      "name": "OperatorSubmits_ReadbackGateCarriesAngles",
+      "result": "Passed"
+    },
+    {
+      "name": "ScoredScene_Capture_PixelDiverse",
+      "result": "Passed"
+    },
+    {
+      "name": "TargetEnvelope_NarrowingOnly_WideningRefused",
+      "result": "Passed"
+    },
+    {
+      "name": "WrongSide_Nonfinite_DuplicateTime_TypedRefusals",
+      "result": "Passed"
+    }
+  ],
+  "note": "generated from the actual NUnit XML test run; review-v7 closed: the lab is a PASSIVE OBSERVER again - the r2 presentation reader (second bone writer) and the forearm-PS write are REMOVED, the accepted H06-122 controller file is back at the 388d041 baseline; operability is proven on the accepted chain itself (operator submit -> routed publication -> readback gate carries the exact submitted angles; envelopes honestly stay at the frozen neutral and never echo commands); the operator keyboard layer remains the input-side usability seam"
+}
