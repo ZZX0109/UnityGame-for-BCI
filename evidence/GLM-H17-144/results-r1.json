@@ -1,0 +1,22 @@
+{
+ "task": "GLM-H17-144",
+ "round": "r1",
+ "runs": [
+  {
+   "platform": "PlayMode",
+   "file": "results-r1.xml",
+   "total": 2,
+   "passed": 2,
+   "failed": 0,
+   "skipped": 0
+  }
+ ],
+ "artifacts": [
+  "Assets/VirtualHand/Scenes/Diagnostics/FingerSpreadRangeLab.unity"
+ ],
+ "notes": "r1 delivers the bilateral spread/adduction RANGE training layer on top of the accepted H17-132 estimator. (1) COMPOSITION, NOT DUPLICATION: FingerSpreadRangeLab holds the accepted FingerSplayGeometryLab and every sample rides its own SampleActualFingerGeometry (proximal-axis splay projected onto the palm plane) \u2014 the signed pair-splay change vs the frozen neutral accumulates into per-pair observed Min/Max range across the session. (2) GRADED TARGET BANDS: ConfigureTargetBand arms a signed degree band per pair; the band scores only after actual entry plus a sustained dwell \u2014 the dwell accrues ONE DOCUMENTED CADENCE STEP (observeCadence 0.05 s) per consecutive in-band sample, a frame-rate independent contract (dwellSeconds/observeCadence consecutive samples), because batchmode clock gaps proved unreliable for wall-clock dwell. (3) GATES: the accepted six-joint distal-flexion drift gate fires typed (drift-exceeded) and refuses the sample; a distal-only PIP/DIP flexion never widens the observed range (asserted numerically) and never scores; off-band samples restart the band dwell. (4) SAVED SCENE: the builder derives FingerSpreadRangeLab.unity from the accepted FingerSplayGeometryLab scene (identical rig bind/wiring that demonstrably drives the spread controls) with the range layer added, plus framing camera and provenance label; the builder clears stale duplicate layers on rebuild. (5) THE TEST drives the spread through the joint lab's frozen 20-control store (SetControl, control 7 = index spread, the accepted seam) with the accepted pacing, accumulates the observed range (>3 deg of signed motion), holds the band to achievement, then proves the distal-flexion negative and the reset. Suite 2/2 PlayMode green (Unity 2022.3.62f3c1 batchmode EXIT=0); XML/log sanitized parse-verified; single commit; software simulation only, no patient measurement.",
+ "provenance": {
+  "softwareOutput": "virtual-hand simulation",
+  "patientMeasurement": "none"
+ }
+}
