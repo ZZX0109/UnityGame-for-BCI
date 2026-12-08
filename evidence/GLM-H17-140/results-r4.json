@@ -1,0 +1,88 @@
+{
+  "task": "GLM-H17-140",
+  "round": "r4",
+  "generatedAt": "2026-12-08",
+  "source": "NUnit XML results-r4.xml (Unity 2022.3.62f3c1 PlayMode, -testFilter Neuralife.VirtualHand.Rehabilitation.GradedJointTargetLabTests)",
+  "summary": {
+    "total": 13,
+    "passed": 13,
+    "failed": 0,
+    "inconclusive": 0,
+    "skipped": 0
+  },
+  "tests": [
+    {
+      "name": "AcceptedNotRouted_Frame_CannotScore_ThenRoutedRecovers",
+      "result": "Passed",
+      "duration": "0.245750"
+    },
+    {
+      "name": "Dropout_RestartsDwell",
+      "result": "Passed",
+      "duration": "0.332750"
+    },
+    {
+      "name": "ExportTrace_MachineReadable_WithProvenance",
+      "result": "Passed",
+      "duration": "0.139293"
+    },
+    {
+      "name": "FreshFrameRecovery_AfterDuplicateRefusal",
+      "result": "Passed",
+      "duration": "0.172573"
+    },
+    {
+      "name": "InvalidConfigurations_TypedRefusals",
+      "result": "Passed",
+      "duration": "0.011215"
+    },
+    {
+      "name": "KnownAnswer_Errors_AndDwell",
+      "result": "Passed",
+      "duration": "0.393427"
+    },
+    {
+      "name": "OneFrame_ManyObservations_DoesNotScore",
+      "result": "Passed",
+      "duration": "0.255641"
+    },
+    {
+      "name": "Reset_ClearsConfiguration",
+      "result": "Passed",
+      "duration": "0.010790"
+    },
+    {
+      "name": "SavedScene_Exists_WithExpectedWiring",
+      "result": "Passed",
+      "duration": "0.011909"
+    },
+    {
+      "name": "SpoofedClockAndSource_CannotScore",
+      "result": "Passed",
+      "duration": "0.009811"
+    },
+    {
+      "name": "VisualCapture_BilateralScene_Legible",
+      "result": "Passed",
+      "duration": "0.336949"
+    },
+    {
+      "name": "WrongDistribution_CannotPass",
+      "result": "Passed",
+      "duration": "0.270190"
+    },
+    {
+      "name": "WrongSide_MotionCannotScore",
+      "result": "Passed",
+      "duration": "0.265586"
+    }
+  ],
+  "review_R3_items_addressed": [
+    "routed gate: a scoring sample requires snap.RoutedEpoch==snap.Epoch AND snap.RoutedRevision==snap.Revision AND non-null ComposedControls20 (the FinalOutput lane actually drove the rig); accepted-but-unrouted frames -> typed provenance-frame-not-routed refusal + dwell restart",
+    "production readback preserved: per-joint actual-bone read unchanged (ReadDrivenJoint)",
+    "accepted-not-routed negative: submit authorized held-pose frame WITHOUT router tick -> typed refusal, zero dwell",
+    "routed recovery positive: RouteToConvergence then observe -> dwell accrues to Achieved",
+    "consumed-revision receipt (r3), Stopwatch monotonic clock (r2), caller-supplied overload test-only, no shared Router edits: all preserved",
+    "WrongSide fixture updated to genuinely ROUTED neutral right-hand frames (the new gate refuses unrouted ones); left-hand servo writes stay JointLab-local, preserving the wrong-side condition"
+  ]
+}

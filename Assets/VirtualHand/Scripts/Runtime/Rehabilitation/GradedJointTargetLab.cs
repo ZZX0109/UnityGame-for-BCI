@@ -261,6 +261,17 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 RestartDwell();
                 return false;
             }
+            if (snap.RoutedEpoch != snap.Epoch ||
+                snap.RoutedRevision != snap.Revision ||
+                snap.ComposedControls20 == null)
+            {
+                // r4 (review R3): an ACCEPTED-but-not-yet-ROUTED frame has
+                // not driven the rig yet — scoring it would count the
+                // PREVIOUS actual-bone pose against a new receipt
+                LastRefusal = "provenance-frame-not-routed";
+                RestartDwell();
+                return false;
+            }
             if (_lastSource != string.Empty &&
                 snap.SourceId != _lastSource)
             {

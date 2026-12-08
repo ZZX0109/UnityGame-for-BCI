@@ -332,13 +332,17 @@ namespace Neuralife.VirtualHand.Rehabilitation
             Assert.IsTrue(_lab.SetFlexionControl(HandSide.Left, 3, 0.5f));
             Assert.IsTrue(_lab.SetFlexionControl(HandSide.Left, 4, 0.5f));
             Assert.IsTrue(_lab.SetFlexionControl(HandSide.Left, 5, 0.5f));
-            double t = 300.0;
+            // r4: the right side must be genuinely ROUTED (the new gate
+            // refuses accepted-but-unrouted frames) at its neutral open
+            // pose - the LEFT servo writes stay JointLab-local, which is
+            // exactly the wrong-side condition under test
             for (int i = 0; i < 8; i++)
             {
-                RefreshLane();
-                Assert.IsTrue(_graded.ObserveActual());
-                t += 0.01;
-                yield return null;
+                RouteToConvergence(200, ServoRight(3, 0f,
+                    new[] { 0f, 0f, 0f }));
+                Assert.IsTrue(_graded.ObserveActual(),
+                    "observe refuses: " + _graded.LastRefusal);
+                yield return new WaitForSecondsRealtime(0.03f);
             }
             var report = _graded.Evaluate();
             Assert.IsFalse(report.Achieved,
@@ -449,6 +453,55 @@ namespace Neuralife.VirtualHand.Rehabilitation
             Assert.IsTrue(_graded.Evaluate().Achieved,
                 "the later valid completion after duplicate refusals " +
                 "(no instant scoring, only real new input)");
+        }
+
+        [UnityTest]
+        public IEnumerator AcceptedNotRouted_Frame_CannotScore_ThenRoutedRecovers()
+        {
+            // r4 (review R3): an accepted-but-unrouted frame must not be
+            // counted against the previous actual-bone pose
+            var target = MeasureTargetDeg(HandSide.Right, 3, 0.5f);
+            Assert.IsTrue(_graded.ConfigureJointTargets(HandSide.Right,
+                "index", target, 8f, 0.05f));
+
+            // submit ONE authorized held-pose frame WITHOUT a router
+            // tick: the accepted revision advances but the rig has NOT
+            // moved yet
+            var held = new float[20];
+            held[3] = 0.5f; held[7] = 0.5f; held[11] = 0.5f;
+            held[15] = 0.5f; held[19] = 0.5f;
+            for (int i = 0; i < 3; i++)
+                held[HandJointLab.FlexionControlIndices[3 + i]] = 0.5f;
+            _revision++;
+            _stamp += 0.05;
+            var frame = new AuthorizedHandInputFrame(
+                SeatedHandSide.Right, AuthorizedHandInputSource.Manual,
+                "test-operator", 1, _revision, _stamp, held);
+            Assert.IsTrue(_inputHost.TrySubmitAuthorizedInput(
+                _grant, frame, out var dec),
+                "submit: " + dec.Refusal + " " + dec.Detail);
+
+            // observing BEFORE the router tick is a typed refusal and
+            // contributes no dwell
+            Assert.IsFalse(_graded.ObserveActual(),
+                "an accepted-but-unrouted frame cannot score");
+            StringAssert.Contains("provenance-frame-not-routed",
+                _graded.LastRefusal);
+            Assert.AreEqual(0f, _graded.Evaluate().ValidDwellSeconds, 1e-6,
+                "unrouted observations contribute no dwell");
+
+            // routed recovery: once fresh frames actually route (slew
+            // converged) and are observed, the dwell accrues to a valid
+            // completion
+            for (int i = 0; i < 6; i++)
+            {
+                RouteToConvergence(200, held);
+                Assert.IsTrue(_graded.ObserveActual(),
+                    "routed recovery: " + _graded.LastRefusal);
+                yield return new WaitForSecondsRealtime(0.03f);
+            }
+            Assert.IsTrue(_graded.Evaluate().Achieved,
+                "routed frames accrue a valid completion");
         }
 
         [Test]
