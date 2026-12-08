@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="1" result="Passed" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-08 11:18:48Z" end-time="2026-12-08 11:18:51Z" duration="2.72523">
+  <test-suite type="TestSuite" id="1000" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="127" result="Passed" start-time="2026-12-08 11:18:48Z" end-time="2026-12-08 11:18:51Z" duration="2.725230" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1163" name="Neuralife.VirtualHand.PlayTests.dll" fullname="C:/Users/Ait/Desktop/Neuralife-worktrees/codex-neuralife-a4-h05-ik-integration-20261208/Library/ScriptAssemblies/Neuralife.VirtualHand.PlayTests.dll" runstate="Runnable" testcasecount="127" result="Passed" start-time="2026-12-08 11:18:48Z" end-time="2026-12-08 11:18:51Z" duration="2.719118" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="45920" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1164" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="123" result="Passed" start-time="2026-12-08 11:18:48Z" end-time="2026-12-08 11:18:51Z" duration="2.718681" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1165" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="123" result="Passed" start-time="2026-12-08 11:18:48Z" end-time="2026-12-08 11:18:51Z" duration="2.718463" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1167" name="PlayTests" fullname="Neuralife.VirtualHand.PlayTests" runstate="Runnable" testcasecount="108" result="Passed" start-time="2026-12-08 11:18:48Z" end-time="2026-12-08 11:18:51Z" duration="2.717978" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="1029" name="AnatomicalHandResponseLabPlayModeTests" fullname="Neuralife.VirtualHand.PlayTests.AnatomicalHandResponseLabPlayModeTests" classname="Neuralife.VirtualHand.PlayTests.AnatomicalHandResponseLabPlayModeTests" runstate="Runnable" testcasecount="4" result="Passed" start-time="2026-12-08 11:18:48Z" end-time="2026-12-08 11:18:51Z" duration="2.715908" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1032" name="MotionTraceMeasuresWristLocalNonTargetBoneDisplacementOnActualElenaRigs" fullname="Neuralife.VirtualHand.PlayTests.AnatomicalHandResponseLabPlayModeTests.MotionTraceMeasuresWristLocalNonTargetBoneDisplacementOnActualElenaRigs" methodname="MotionTraceMeasuresWristLocalNonTargetBoneDisplacementOnActualElenaRigs" classname="Neuralife.VirtualHand.PlayTests.AnatomicalHandResponseLabPlayModeTests" runstate="Runnable" seed="2109372411" result="Passed" start-time="2026-12-08 11:18:48Z" end-time="2026-12-08 11:18:51Z" duration="2.709831" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+A6_NON_TARGET_POSITION_TRACE=C:/Users/Ait/AppData/LocalLow/DefaultCompany/Game04-VirtualHand\Neuralife\HandMotionTraces\AnatomicalHandMotion-20261208T111849056Z-single-channel-non-target-position.json
+A6_NON_TARGET_POSITION_TRACE_SHA256=0a2dbad4dfa11d4d4939cba828211588dc2cf539faf09d8d506733e48d4c42dc
+]]></output>
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

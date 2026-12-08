@@ -162,6 +162,32 @@ namespace Neuralife.VirtualHand.Tests
         }
 
         [Test]
+        public void Provider_AcceptedFrameCarriesUnityReceiptTimestamp()
+        {
+            var fake = new FakeFullSource();
+            var providerGo = new GameObject("provider");
+            try
+            {
+                var provider = providerGo.AddComponent<XRHandsPoseProvider>();
+                provider.SetSource(fake);
+                double beforePollRealtimeS = Time.realtimeSinceStartupAsDouble;
+
+                Assert.That(provider.PollFromSource(), Is.True);
+
+                double afterPollRealtimeS = Time.realtimeSinceStartupAsDouble;
+                Assert.That(provider.TryGetAcceptedFrame(SeatedHandSide.Left,
+                    out _, out _, out _, out double acceptedObservedRealtimeS), Is.True);
+                Assert.That(acceptedObservedRealtimeS,
+                    Is.InRange(beforePollRealtimeS, afterPollRealtimeS),
+                    "tracked acceptance time must use this Unity process clock");
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(providerGo);
+            }
+        }
+
+        [Test]
         public void Provider_GetFrameKeepsSnapshotAcrossLaterPolls()
         {
             var fake = new FakeFullSource();

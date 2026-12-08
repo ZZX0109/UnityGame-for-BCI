@@ -518,3 +518,12 @@ See [results](../RESULTS.md) and `BuildOutput/Game04-render-gate-20261122/run-04
 - Unity `2022.3.62f3c1` 定向结果：合成不可达拒绝与混合目标两项通过（`codex-h05-dls-mixed-targets-20261208-final2.xml` 的 3 项运行中 2 项通过）；更新 EditMode 夹具显式绑定后，真实 Elena Native Driver FK/IK 路由用例单独通过（`codex-h05-dls-mixed-targets-20261208-route-final.xml`，1/1）。三个受影响用例现均有通过结果。`git diff --check` 通过。
 - 裸腕/前臂沿用 `FirstPersonWrist` 与 `FirstPersonBareForearmVisual`；FirstPerson prefab 中两个旧 woven cuff 均为 inactive，本轮未加衣袖或改服装资产。
 - 只修改 IK Provider、对应 Editor 测试和本进度记录。没有新增骨骼写入器或改变 Provider → Router → Host → Composer → Driver 链。正式调度仍为 `SAFE_STOP`，未启动正式实验、未合并生产分支；这些 EditMode 结果仅覆盖软件骨骼夹具，不代表光学追踪或人体实测。
+
+## 2026-12-08｜A4 同进程输入接受到 Elena 骨骼读回延迟
+
+- 在现有 `HandInputRouter` 软件输入接受点、`XRHandsPoseProvider` typed-frame 接受点记录 `Time.realtimeSinceStartupAsDouble`，将该值随已有 source lane snapshot 传入 A6 轨迹。A6 只有在 source/sourceId/epoch/revision 精确匹配、20 路 `ComposedControls20` 与 `HandRigDriver.LastControls` 的逐路差不超过 `1e-6`、且实际 Elena 骨骼局部旋转与世界位置均为有限读回时，才记录一次 `acceptedInputToActualBoneReadbackLatencyS`。Trace 起始帧作为基线排除；同一身份/版本不会重复计数。
+- 新指标明确以本进程的输入接受为起点、实际骨骼 Transform 读回为终点，不减去来源自带 timestamp；因此不冒称光学传感器采样至显示的物理延迟。设备源的原始 timestamp 仍保留其未声明时钟域。
+- Unity `2022.3.62f3c1` 定向验证：`TrackedJointSourceTests.Provider_AcceptedFrameCarriesUnityReceiptTimestamp` EditMode 1/1，通过；实际 Elena 场景 `MotionTraceMeasuresWristLocalNonTargetBoneDisplacementOnActualElenaRigs` PlayMode 1/1，通过。XML 分别为 `evidence/CODEX-H05-IK/codex-a6-input-receipt-editmode.xml` 和 `evidence/CODEX-H05-IK/codex-a6-actual-bone-latency-playmode.xml`。
+- 984 帧的软件 Elena 轨迹中，左 MANUAL `(sourceId=anatomical-hand-lab.manual, epoch=2, revision=2)` 只计一次，延迟 `0.0018251 s`，分母 1；右手计数 0。独立复算时间戳差与导出值完全相同，最大通道差为 0。压缩完整轨迹存于 `evidence/CODEX-H05-IK/codex-a6-actual-bone-latency-trace.json.gz`（15,516,058 bytes）；解压后 SHA-256 `0A2DBAD4DFA11D4D4939CBA828211588DC2CF539FAF09D8D506733E48D4C42DC`，与原始 99,637,912-byte JSON 相同。压缩文件 SHA-256 `7C64057515570BF520AE772BD3E8A2B4718B2B8BE8BC0388957A951FED0942B5`。
+- 裸腕与前臂继续使用现有 `FirstPersonBareForearmVisual` 肤色网格，旧 woven cuff 在 runtime visual helper 中被禁用；本轮未加入袖子或更改已有骨骼/视觉写入链。
+- 仅改 A6 轨迹诊断、现有 Router/Provider 接收时间传递、对应定向测试与本进度记录。远端 A4 起始 HEAD 为 `a9335e2bdaab2a650758ed80a7ca5d8224eb17f2`；其余固定参考远端 HEAD 本轮也重新核对。软件验证不代表实际光学设备、人体或临床延迟测量；正式调度仍为 `SAFE_STOP`。

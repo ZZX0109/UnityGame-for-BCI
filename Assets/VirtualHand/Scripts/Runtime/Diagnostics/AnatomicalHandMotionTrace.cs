@@ -117,6 +117,13 @@ namespace Neuralife.VirtualHand.Diagnostics
             public long revision;
             public long routedEpoch;
             public long routedRevision;
+            public bool acceptedInputObservedRealtimeAvailable;
+            public double acceptedInputObservedRealtimeS;
+            public bool actualBoneReadbackAvailable;
+            public double actualBoneReadbackObservedRealtimeS;
+            public bool acceptedInputToActualBoneReadbackLatencyValid;
+            public int acceptedInputToActualBoneReadbackLatencyDenominator;
+            public double acceptedInputToActualBoneReadbackLatencyS;
             public bool sourceSequenceAvailable;
             public long sourceSequence;
             public double sourceTimestampS;
@@ -280,6 +287,12 @@ namespace Neuralife.VirtualHand.Diagnostics
         readonly string[] _motionTraceBaselineSourceIds = new string[2];
         readonly long[] _motionTraceBaselineEpochs = new long[2];
         readonly long[] _motionTraceBaselineRevisions = new long[2];
+        readonly bool[] _motionTraceLatencyKeyAvailable = new bool[2];
+        readonly AuthorizedHandInputSource[] _motionTraceLatencySource =
+            new AuthorizedHandInputSource[2];
+        readonly string[] _motionTraceLatencySourceId = new string[2];
+        readonly long[] _motionTraceLatencyEpoch = new long[2];
+        readonly long[] _motionTraceLatencyRevision = new long[2];
         readonly float[][] _motionTracePreviousControls = new float[2][];
         readonly float[][] _motionTracePreviousControlRates =
         {
@@ -363,6 +376,11 @@ namespace Neuralife.VirtualHand.Diagnostics
                 _motionTraceBaselineSourceIds[sideIndex] = snapshot.SourceId ?? string.Empty;
                 _motionTraceBaselineEpochs[sideIndex] = snapshot.Epoch;
                 _motionTraceBaselineRevisions[sideIndex] = snapshot.Revision;
+                _motionTraceLatencyKeyAvailable[sideIndex] = true;
+                _motionTraceLatencySource[sideIndex] = snapshot.Source;
+                _motionTraceLatencySourceId[sideIndex] = snapshot.SourceId ?? string.Empty;
+                _motionTraceLatencyEpoch[sideIndex] = snapshot.Epoch;
+                _motionTraceLatencyRevision[sideIndex] = snapshot.Revision;
                 if (!HasTraceControlFrame(snapshot.ComposedControls20) ||
                     !HasTraceControlFrame(rig.Driver.LastControls))
                     return TraceFail("The " + side + " side does not expose exactly 20 controls at the route and driver boundaries.", out error);
@@ -566,6 +584,10 @@ namespace Neuralife.VirtualHand.Diagnostics
             float[] applied = rig != null && rig.Driver ? TraceClone(rig.Driver.LastControls) : Array.Empty<float>();
             bool routed = snapshotAvailable && snapshot.Active &&
                 snapshot.Epoch == snapshot.RoutedEpoch && snapshot.Revision == snapshot.RoutedRevision;
+            double acceptedInputObservedRealtimeS = -1d;
+            bool acceptedInputObservedRealtimeAvailable = routed &&
+                TryGetAcceptedInputObservedRealtime(snapshot,
+                    out acceptedInputObservedRealtimeS);
 
             var sample = new MotionTraceSideFrame
             {
@@ -581,6 +603,15 @@ namespace Neuralife.VirtualHand.Diagnostics
                 revision = snapshotAvailable ? snapshot.Revision : 0,
                 routedEpoch = snapshotAvailable ? snapshot.RoutedEpoch : 0,
                 routedRevision = snapshotAvailable ? snapshot.RoutedRevision : 0,
+                acceptedInputObservedRealtimeAvailable =
+                    acceptedInputObservedRealtimeAvailable,
+                acceptedInputObservedRealtimeS = acceptedInputObservedRealtimeAvailable
+                    ? acceptedInputObservedRealtimeS : 0d,
+                actualBoneReadbackAvailable = false,
+                actualBoneReadbackObservedRealtimeS = 0d,
+                acceptedInputToActualBoneReadbackLatencyValid = false,
+                acceptedInputToActualBoneReadbackLatencyDenominator = 0,
+                acceptedInputToActualBoneReadbackLatencyS = 0d,
                 sourceSequenceAvailable = false,
                 sourceSequence = 0,
                 sourceTimestampS = snapshotAvailable ? snapshot.TimestampS : 0d,
@@ -766,6 +797,11 @@ namespace Neuralife.VirtualHand.Diagnostics
             sample.isTargetSide = sideIndex == _motionTraceTargetSideIndex;
             if (rig != null && rig.Bones != null)
                 CaptureBoneMotion(sample, sideIndex, rig);
+            sample.actualBoneReadbackAvailable = HasActualBoneReadback(sample, rig);
+            sample.actualBoneReadbackObservedRealtimeS =
+                Time.realtimeSinceStartupAsDouble;
+            CaptureAcceptedInputToBoneReadbackLatency(sample, sideIndex,
+                snapshot, routed, composed, applied);
             CaptureBoneOriginKinematics(sample, sideIndex, deltaS);
             CaptureBoneLocalAngularKinematics(sample, sideIndex, deltaS);
 
@@ -1535,6 +1571,82 @@ namespace Neuralife.VirtualHand.Diagnostics
             return true;
         }
 
+        static bool TryGetAcceptedInputObservedRealtime(
+            AuthorizedHandInputSnapshot snapshot, out double acceptedObservedRealtimeS)
+        {
+            acceptedObservedRealtimeS = -1d;
+            if (!snapshot.Active || snapshot.Source == AuthorizedHandInputSource.FinalOutput)
+                return false;
+
+            AuthorizedHandInputLaneSnapshot[] lanes = snapshot.Lanes;
+            for (int i = 0; i < lanes.Length; i++)
+            {
+                AuthorizedHandInputLaneSnapshot lane = lanes[i];
+                if (!lane.Active || lane.Source != snapshot.Source ||
+                    lane.Epoch != snapshot.Epoch || lane.Revision != snapshot.Revision ||
+                    !string.Equals(lane.SourceId, snapshot.SourceId, StringComparison.Ordinal) ||
+                    !TraceIsFinite(lane.AcceptedObservedRealtimeS) ||
+                    lane.AcceptedObservedRealtimeS < 0d)
+                    continue;
+
+                acceptedObservedRealtimeS = lane.AcceptedObservedRealtimeS;
+                return true;
+            }
+            return false;
+        }
+
+        static bool HasActualBoneReadback(MotionTraceSideFrame sample, SideRig rig)
+        {
+            if (sample == null || rig == null || rig.Bones == null || rig.Bones.Length == 0 ||
+                sample.boneLocalRotationsXyzw == null ||
+                sample.boneLocalRotationsXyzw.Length != rig.Bones.Length * 4 ||
+                sample.boneWorldPositionsUnityUnits == null ||
+                sample.boneWorldPositionsUnityUnits.Length != rig.Bones.Length * 3)
+                return false;
+
+            for (int i = 0; i < sample.boneLocalRotationsXyzw.Length; i++)
+                if (!TraceIsFinite(sample.boneLocalRotationsXyzw[i]))
+                    return false;
+            for (int i = 0; i < sample.boneWorldPositionsUnityUnits.Length; i++)
+                if (!TraceIsFinite(sample.boneWorldPositionsUnityUnits[i]))
+                    return false;
+            return true;
+        }
+
+        void CaptureAcceptedInputToBoneReadbackLatency(
+            MotionTraceSideFrame sample, int sideIndex,
+            AuthorizedHandInputSnapshot snapshot, bool routed,
+            float[] composed, float[] applied)
+        {
+            if (sample == null || !routed || !sample.acceptedInputObservedRealtimeAvailable ||
+                !sample.actualBoneReadbackAvailable || !TraceControlsMatch(composed, applied))
+                return;
+
+            double readbackRealtimeS = sample.actualBoneReadbackObservedRealtimeS;
+            double latencyS = readbackRealtimeS - sample.acceptedInputObservedRealtimeS;
+            if (!TraceIsFinite(readbackRealtimeS) || !TraceIsFinite(latencyS) || latencyS < 0d)
+                return;
+
+            string sourceId = snapshot.SourceId ?? string.Empty;
+            bool alreadyCounted = _motionTraceLatencyKeyAvailable[sideIndex] &&
+                _motionTraceLatencySource[sideIndex] == snapshot.Source &&
+                string.Equals(_motionTraceLatencySourceId[sideIndex] ?? string.Empty,
+                    sourceId, StringComparison.Ordinal) &&
+                _motionTraceLatencyEpoch[sideIndex] == snapshot.Epoch &&
+                _motionTraceLatencyRevision[sideIndex] == snapshot.Revision;
+            if (alreadyCounted)
+                return;
+
+            sample.acceptedInputToActualBoneReadbackLatencyValid = true;
+            sample.acceptedInputToActualBoneReadbackLatencyDenominator = 1;
+            sample.acceptedInputToActualBoneReadbackLatencyS = latencyS;
+            _motionTraceLatencyKeyAvailable[sideIndex] = true;
+            _motionTraceLatencySource[sideIndex] = snapshot.Source;
+            _motionTraceLatencySourceId[sideIndex] = sourceId;
+            _motionTraceLatencyEpoch[sideIndex] = snapshot.Epoch;
+            _motionTraceLatencyRevision[sideIndex] = snapshot.Revision;
+        }
+
         static bool IsTraceFinite(Vector3 value) =>
             IsTraceFinite(value.x) && IsTraceFinite(value.y) && IsTraceFinite(value.z);
 
@@ -1658,7 +1770,7 @@ namespace Neuralife.VirtualHand.Diagnostics
                 unityVersion = Application.unityVersion,
                 sceneName = UnityEngine.SceneManagement.SceneManager.GetActiveScene().name,
                 observationClock = "Time.realtimeSinceStartupAsDouble; seconds from Unity process start",
-                sourceClockRule = "Router source timestamp is retained verbatim; its clock domain is undeclared. Raw tracked-frame timestamps are also retained in the ITrackedJointSource monotonic-seconds domain, with no shared epoch declared. Latency is not inferred by cross-clock subtraction.",
+                sourceClockRule = "Router source timestamps and raw tracked-frame timestamps are retained verbatim in their undeclared source clock domains and are never subtracted from Unity time. acceptedInputObservedRealtimeS and actualBoneReadbackObservedRealtimeS both use Time.realtimeSinceStartupAsDouble from this Unity process; their difference measures in-process accepted-input-to-actual-bone-readback latency only.",
                 coordinateAndUnitRule = "Raw tracked joints are tracking-origin-local values; ITrackedJointSource does not declare position units, so values are preserved without conversion. Bone rotations are local XYZW quaternions; bone positions use Unity units; accepted wrist positions use the snapshot metres field. Fingertip targets, solver predictions, actual Elena tip positions, and measured target-to-tip residuals use Unity world coordinates in Unity units with no metres conversion inferred. Solver residuals use the provider's solver bind frame and metres per its API contract. Applied wrist readback is ControllerHandPair tracking-origin-local; wrist error is emitted only for the anatomical lab MANUAL source or its hashed Replay source with matching wrist/control source, epoch, and revision.",
                 measurementLayer = "XRHandsPoseProvider.GetFrame / IsTypedPayloadValid for optional pre-retarget joint input, plus VirtualHandHost authorized snapshot / HandInputRouter source-lane controls / HandRigDriver.LastControls and actual Elena Transform readback, sampled in LateUpdate; solver prediction comes from FingertipTargetLab.LastStatuses, while actual fingertip readback comes from the bound Elena *_03 tip-bone Transforms.",
                 metricDefinitions = new[]
@@ -1697,6 +1809,7 @@ namespace Neuralife.VirtualHand.Diagnostics
                     "boneLocalAngularAccelerationRmsDegreesPerSecondSquared: RMS magnitude of the difference between successive parent-local angular-velocity vectors divided by the interval between their sample midpoints; unit = degrees/s^2; denominator = finite, non-zero matching-bone quaternion triplets per side and frame, maximum = boneCount; observedRealtimeS handles nonuniform intervals; source = actual Elena Transform.localRotation readback.",
                     "oppositeHandControlDeviationRmsNormalized: RMS opposite-hand applied controls from trace-start baseline; denominator = finite channels, maximum 20; bilateral output.",
                     "oppositeHandBoneCrossTalkRotationRmsDeg: RMS Quaternion.Angle from trace-start baseline for the opposite-side paths listed in bilateralCrossTalkBonePaths (mapped to the selected control; all bones for whole-hand trials); unit = degrees in each bone's local rotation frame; denominator = finite mapped bones; actual rig Transform readback. Valid only while the target side has a newer routed MANUAL/REPLAY revision in its original epoch and the opposite side remains at its exact routed source/epoch/revision baseline.",
+                    "acceptedInputToActualBoneReadbackLatencyS: actualBoneReadbackObservedRealtimeS - acceptedInputObservedRealtimeS; unit = seconds on the Unity process monotonic clock; denominator = one event per newly observed (source, sourceId, epoch, revision), with the trace-start route excluded; valid only for an exact routed source-lane identity, matching composed and HandRigDriver 20-control vectors within 1e-6, and finite actual Elena bone Transform readback. The start is same-process input acceptance (Router admission for software lanes, typed-frame acceptance for tracked input), and the end is the time immediately after actual local bone rotations are read back. This is not physical sensor-capture-to-display latency.",
                     "replayTimingSamples.submissionLatenessS: max(0, submitObservedRealtimeS - scheduledRealtimeS); unit = seconds on Time.realtimeSinceStartupAsDouble; denominator = attempted replay frames; source = replay scheduler and Host submission boundary.",
                     "replayTimingSamples.bilateralRouteLatenessS: max(0, bilateralRouteObservedRealtimeS - scheduledRealtimeS); unit = seconds on the same Unity-process monotonic clock; denominator = frames confirmed routed for both hands; source = authorized Host/Router snapshots. This is schedule-to-route deviation, not device or human input latency.",
                 },
@@ -1705,7 +1818,7 @@ namespace Neuralife.VirtualHand.Diagnostics
                     "The required ITrackedJointSource contract has no source sequence; trackedJointSourceSequenceAvailable stays false unless the optional sequenced-source contract is implemented. The authorized ingress sourceSequence fields also remain unavailable in the current snapshot, and Router revision is never substituted.",
                     "Fingertip solver fields remain unavailable without a bound FingertipTargetLabBridge/lab/result; actual-tip fields additionally require a bound finite Elena *_03.R_end Transform. Invalid rows are withheld from numeric arrays and marked in ikStatus or fingertipActualReadbackStatus.",
                     "Opposite-hand bone cross-talk is unavailable outside a one-sided routed MANUAL/REPLAY trial with an unchanged opposite-side source, epoch, and revision.",
-                    "Latency is not calculated because source and observation clock domains are not declared as shared.",
+                    "Physical sensor-capture-to-app latency is unavailable because ITrackedJointSource does not declare a timestamp clock domain shared with Unity; acceptedInputToActualBoneReadbackLatencyS begins at same-process typed-frame acceptance and must not be interpreted as device latency.",
                     "Wrist pose residuals are unavailable for other wrist sources until their coordinate frame and units are declared.",
                     "Frequency-domain hand tremor is not measured; the control jitter proxy is a discrete second-difference smoothness indicator only.",
                 },

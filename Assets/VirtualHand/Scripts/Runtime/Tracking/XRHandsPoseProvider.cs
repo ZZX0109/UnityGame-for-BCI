@@ -362,6 +362,7 @@ namespace Neuralife.VirtualHand
             internal TrackingStabilityFilter Filter;
             internal double LatestSeen = double.NegativeInfinity;
             internal double LastAccepted = double.NegativeInfinity;
+            internal double AcceptedObservedRealtimeS = -1d;
             internal string Source, Origin;
             internal long Accepted, Epoch;
             internal long DeclaredEpoch = -1;
@@ -378,8 +379,16 @@ namespace Neuralife.VirtualHand
         internal bool TryGetAcceptedFrame(SeatedHandSide side, out HandTrackingFrame frame,
                                           out long epoch, out long revision)
         {
+            return TryGetAcceptedFrame(side, out frame, out epoch, out revision, out _);
+        }
+
+        internal bool TryGetAcceptedFrame(SeatedHandSide side, out HandTrackingFrame frame,
+                                          out long epoch, out long revision,
+                                          out double acceptedObservedRealtimeS)
+        {
             frame = default;
             epoch = revision = 0;
+            acceptedObservedRealtimeS = -1d;
             if ((side != SeatedHandSide.Left && side != SeatedHandSide.Right) ||
                 !isActiveAndEnabled || _source == null || !_source.IsRunning)
                 return false;
@@ -391,6 +400,7 @@ namespace Neuralife.VirtualHand
             frame = stream.AcceptedFrame;
             epoch = stream.Epoch;
             revision = stream.Accepted;
+            acceptedObservedRealtimeS = stream.AcceptedObservedRealtimeS;
             return true;
         }
 
@@ -411,6 +421,7 @@ namespace Neuralife.VirtualHand
             stream.Segment?.ResetSegment();
             stream.Filter = null;
             stream.LastAccepted = double.NegativeInfinity;
+            stream.AcceptedObservedRealtimeS = -1d;
             stream.AcceptedFrame = default;
         }
 
@@ -650,6 +661,7 @@ namespace Neuralife.VirtualHand
 
             stream.LastAccepted = frame.timestamp;
             stream.AcceptedFrame = frame;
+            stream.AcceptedObservedRealtimeS = Time.realtimeSinceStartupAsDouble;
             stream.Accepted++;
             if (stream.Segment.State != SegmentState.Open)
             {

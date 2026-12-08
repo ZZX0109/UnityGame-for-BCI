@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="1" result="Passed" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-08 11:18:05Z" end-time="2026-12-08 11:18:05Z" duration="0.0592782">
+  <test-suite type="TestSuite" id="1866" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="759" result="Passed" start-time="2026-12-08 11:18:05Z" end-time="2026-12-08 11:18:05Z" duration="0.059278" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="2715" name="Neuralife.VirtualHand.Tests.dll" fullname="C:/Users/Ait/Desktop/Neuralife-worktrees/codex-neuralife-a4-h05-ik-integration-20261208/Library/ScriptAssemblies/Neuralife.VirtualHand.Tests.dll" runstate="Runnable" testcasecount="709" result="Passed" start-time="2026-12-08 11:18:05Z" end-time="2026-12-08 11:18:05Z" duration="0.045028" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="73036" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+      </properties>
+      <test-suite type="TestSuite" id="2716" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="707" result="Passed" start-time="2026-12-08 11:18:05Z" end-time="2026-12-08 11:18:05Z" duration="0.040163" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="2717" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="707" result="Passed" start-time="2026-12-08 11:18:05Z" end-time="2026-12-08 11:18:05Z" duration="0.035617" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="2719" name="Tests" fullname="Neuralife.VirtualHand.Tests" runstate="Runnable" testcasecount="682" result="Passed" start-time="2026-12-08 11:18:05Z" end-time="2026-12-08 11:18:05Z" duration="0.030783" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="2623" name="TrackedJointSourceTests" fullname="Neuralife.VirtualHand.Tests.TrackedJointSourceTests" classname="Neuralife.VirtualHand.Tests.TrackedJointSourceTests" runstate="Runnable" testcasecount="17" result="Passed" start-time="2026-12-08 11:18:05Z" end-time="2026-12-08 11:18:05Z" duration="0.020000" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="2628" name="Provider_AcceptedFrameCarriesUnityReceiptTimestamp" fullname="Neuralife.VirtualHand.Tests.TrackedJointSourceTests.Provider_AcceptedFrameCarriesUnityReceiptTimestamp" methodname="Provider_AcceptedFrameCarriesUnityReceiptTimestamp" classname="Neuralife.VirtualHand.Tests.TrackedJointSourceTests" runstate="Runnable" seed="1986424327" result="Passed" start-time="2026-12-08 11:18:05Z" end-time="2026-12-08 11:18:05Z" duration="0.009959" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

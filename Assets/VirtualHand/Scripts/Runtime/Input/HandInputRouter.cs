@@ -142,6 +142,7 @@ namespace Neuralife.VirtualHand
         public long RoutedEpoch { get; }
         public long RoutedRevision { get; }
         public double TimestampS { get; }
+        public double AcceptedObservedRealtimeS { get; }
         public long AcceptedFrames { get; }
         public long RejectedFrames { get; }
         public float[] Controls20 { get; }
@@ -153,6 +154,7 @@ namespace Neuralife.VirtualHand
             AuthorizedHandInputSource source, string sourceId, int authority,
             float sharedControlAuthority, bool active, long epoch, long revision,
             long routedEpoch, long routedRevision, double timestampS,
+            double acceptedObservedRealtimeS,
             long acceptedFrames, long rejectedFrames, float[] controls20,
             bool hasWrist, Vector3 wristPositionM,
             Quaternion wristRotationXyzw)
@@ -167,6 +169,7 @@ namespace Neuralife.VirtualHand
             RoutedEpoch = routedEpoch;
             RoutedRevision = routedRevision;
             TimestampS = timestampS;
+            AcceptedObservedRealtimeS = acceptedObservedRealtimeS;
             AcceptedFrames = acceptedFrames;
             RejectedFrames = rejectedFrames;
             Controls20 = controls20 == null ? null : (float[])controls20.Clone();
@@ -305,6 +308,7 @@ namespace Neuralife.VirtualHand
             public long RoutedEpoch;
             public long RoutedRevision;
             public double TimestampS;
+            public double AcceptedObservedRealtimeS = -1d;
             public float[] Controls;
             public bool HasWrist;
             public Vector3 WristPositionM;
@@ -510,6 +514,7 @@ namespace Neuralife.VirtualHand
             lane.Revision = frame.Revision;
             lane.RoutedEpoch = lane.RoutedRevision = 0;
             lane.TimestampS = frame.TimestampS;
+            lane.AcceptedObservedRealtimeS = Time.realtimeSinceStartupAsDouble;
             lane.Controls = (float[])frame.Controls20.Clone();
             lane.HasWrist = frame.HasWrist;
             lane.WristPositionM = frame.WristPositionM;
@@ -828,7 +833,8 @@ namespace Neuralife.VirtualHand
             if (driver && driver.isActiveAndEnabled && trackedSource &&
                 (!controllerPair || controllerPair.CanRouteTracked(side)) &&
                 trackedSource.TryGetAcceptedFrame(side, out var trackedFrame,
-                                                  out long epoch, out long revision))
+                                                  out long epoch, out long revision,
+                                                  out double acceptedObservedRealtimeS))
             {
                 if (route.Ingress.HasAuthorizedSoftware &&
                     (route.Epoch != epoch || route.Revision != revision))
@@ -862,7 +868,8 @@ namespace Neuralife.VirtualHand
                     route.Provider = trackedSource;
                     route.ControllerPose = false;
                     PublishTrackedOutput(route, trackedFrame, epoch, revision,
-                                         trackedSource.GetPose(side));
+                                         trackedSource.GetPose(side),
+                                         acceptedObservedRealtimeS);
                     if (route.Epoch == 0)
                     {
                         route.Epoch = epoch;
@@ -1258,6 +1265,7 @@ namespace Neuralife.VirtualHand
             lane.Revision = revision;
             lane.RoutedEpoch = lane.RoutedRevision = 0;
             lane.TimestampS = timestampS;
+            lane.AcceptedObservedRealtimeS = Time.realtimeSinceStartupAsDouble;
             lane.Controls = controls == null ? null : (float[])controls.Clone();
             lane.SharedControlAuthority = sharedAuthority;
             lane.AcceptedFrames++;
@@ -1297,7 +1305,8 @@ namespace Neuralife.VirtualHand
         }
 
         void PublishTrackedOutput(Side route, in HandTrackingFrame frame,
-                                  long epoch, long revision, float[] controls)
+                                  long epoch, long revision, float[] controls,
+                                  double acceptedObservedRealtimeS)
         {
             IngressState state = route.Ingress;
             bool measured = trackedSource && trackedSource.IsMeasuredFrame(frame);
@@ -1314,6 +1323,7 @@ namespace Neuralife.VirtualHand
             lane.RoutedEpoch = epoch;
             lane.RoutedRevision = revision;
             lane.TimestampS = frame.timestamp;
+            lane.AcceptedObservedRealtimeS = acceptedObservedRealtimeS;
             lane.Controls = controls == null ? null : (float[])controls.Clone();
             lane.HasWrist = frame.wristPositionValid && frame.wristRotationValid;
             lane.WristPositionM = frame.wristPosition;
@@ -1350,7 +1360,7 @@ namespace Neuralife.VirtualHand
                     lane.Source, lane.SourceId, LayerAuthorityOf(lane.Source),
                     lane.SharedControlAuthority, lane.Active, lane.Epoch,
                     lane.Revision, lane.RoutedEpoch, lane.RoutedRevision,
-                    lane.TimestampS,
+                    lane.TimestampS, lane.AcceptedObservedRealtimeS,
                     lane.Source == AuthorizedHandInputSource.FinalOutput
                         ? lane.Revision : lane.AcceptedFrames,
                     lane.RejectedFrames,

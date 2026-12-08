@@ -450,7 +450,26 @@ namespace Neuralife.VirtualHand.PlayTests
                 definition.Contains("boneLocalAngularAccelerationRmsDegreesPerSecondSquared") &&
                 definition.Contains("degrees/s^2") && definition.Contains("parent-local") &&
                 definition.Contains("actual Elena Transform")), Is.True);
+            Assert.That(trace.metricDefinitions.Any(definition =>
+                definition.Contains("acceptedInputToActualBoneReadbackLatencyS") &&
+                definition.Contains("not physical sensor-capture-to-display latency")), Is.True);
             Assert.That(trace.frames, Has.Length.GreaterThanOrEqualTo(3));
+
+            var leftLatencyEvents = trace.frames
+                .Where(frame => frame.left != null &&
+                    frame.left.acceptedInputToActualBoneReadbackLatencyValid)
+                .Select(frame => frame.left)
+                .ToArray();
+            Assert.That(leftLatencyEvents, Has.Length.EqualTo(1),
+                "one newly accepted route revision should be counted once");
+            Assert.That(leftLatencyEvents[0].acceptedInputToActualBoneReadbackLatencyDenominator,
+                Is.EqualTo(1));
+            Assert.That(leftLatencyEvents[0].acceptedInputObservedRealtimeAvailable, Is.True);
+            Assert.That(leftLatencyEvents[0].actualBoneReadbackAvailable, Is.True);
+            Assert.That(leftLatencyEvents[0].actualBoneReadbackObservedRealtimeS,
+                Is.GreaterThanOrEqualTo(leftLatencyEvents[0].acceptedInputObservedRealtimeS));
+            Assert.That(leftLatencyEvents[0].acceptedInputToActualBoneReadbackLatencyS,
+                Is.InRange(0d, 1d));
 
             var leftMetadata = trace.sides[0];
             var rightMetadata = trace.sides[1];
