@@ -150,6 +150,28 @@ namespace Neuralife.VirtualHand.Tests
         }
 
         [Test]
+        public void ElenaNativeRigProfile_RejectsMissingThumbIndexPadLandmark()
+        {
+            var profile = CreateValidNativeProfileForValidation();
+            try
+            {
+                int indexEnd = Array.FindIndex(profile.bones,
+                    bone => ElenaNativeRigProfile.MatchesBone(
+                        bone.name, "index_03.R_end"));
+                Assert.GreaterOrEqual(indexEnd, 0);
+                profile.bones[indexEnd].name = "missing_index_endpoint";
+
+                Assert.IsFalse(profile.TryValidate(out string reason));
+                StringAssert.Contains(
+                    "required Elena native landmark is missing: index_03.R_end", reason);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(profile);
+            }
+        }
+
+        [Test]
         public void ElenaNativeRigProfile_RejectsMisclassifiedOrInterleavedThumbSpheres()
         {
             var profile = CreateValidNativeProfileForValidation();
@@ -204,7 +226,7 @@ namespace Neuralife.VirtualHand.Tests
         static ElenaNativeRigProfile CreateValidNativeProfileForValidation()
         {
             var profile = ScriptableObject.CreateInstance<ElenaNativeRigProfile>();
-            profile.bones = new ElenaNativeRigProfile.NativeBone[20];
+            profile.bones = new ElenaNativeRigProfile.NativeBone[22];
             profile.bindings = new ElenaNativeRigProfile.ControlBinding[20];
             profile.openControls = new float[20];
             profile.fistControls = Enumerable.Repeat(0.5f, 20).ToArray();
@@ -219,10 +241,12 @@ namespace Neuralife.VirtualHand.Tests
                 "pinky_base", "pinky_01", "pinky_02", "pinky_03",
             };
 
-            for (int i = 0; i < 20; i++)
+            for (int i = 0; i < profile.bones.Length; i++)
             {
                 string path = "rig/bone_" + i;
-                string boneName = controlBoneNames[i];
+                string boneName = i < controlBoneNames.Length
+                    ? controlBoneNames[i]
+                    : i == 20 ? "thumb_03.R_end" : "index_03.R_end";
                 profile.bones[i] = new ElenaNativeRigProfile.NativeBone
                 {
                     path = path,

@@ -49,6 +49,18 @@ namespace Neuralife.VirtualHand
         }
         public FingerSphere[] fingerSpheres = Array.Empty<FingerSphere>();
 
+        // These are the landmarks consumed by HandRigDriver's native finger chains
+        // and thumb-pad alignment. Missing entries must not pass profile admission.
+        static readonly string[] RequiredNativeLandmarks =
+        {
+            "thumb_base", "thumb_01", "thumb_02", "thumb_03",
+            "index_01", "index_02", "index_03",
+            "middle_01", "middle_02", "middle_03",
+            "ring_01", "ring_02", "ring_03",
+            "pinky_01", "pinky_02", "pinky_03",
+            "thumb_03.R_end", "index_03.R_end",
+        };
+
         // glTFast appends a numeric node id to Elena's semantic names.
         public static bool MatchesBone(string name, string segment)
         {
@@ -95,6 +107,11 @@ namespace Neuralife.VirtualHand
                 if (!IsUnitRotation(bone.openLocal) || !IsUnitRotation(bone.closedLocal))
                     return Fail("native bone rotations must be finite, normalized quaternions: " + bone.path, out error);
             }
+
+            for (int i = 0; i < RequiredNativeLandmarks.Length; i++)
+                if (!HasNativeBone(bones, RequiredNativeLandmarks[i]))
+                    return Fail("required Elena native landmark is missing: " +
+                                RequiredNativeLandmarks[i], out error);
 
             var mappedControls = new bool[20];
             var bindingPairs = new HashSet<string>(StringComparer.Ordinal);
@@ -158,6 +175,14 @@ namespace Neuralife.VirtualHand
             }
 
             return true;
+        }
+
+        static bool HasNativeBone(NativeBone[] profileBones, string semanticName)
+        {
+            for (int i = 0; i < profileBones.Length; i++)
+                if (MatchesBone(profileBones[i].name, semanticName))
+                    return true;
+            return false;
         }
 
         static bool Fail(string message, out string error)
