@@ -1,0 +1,74 @@
+{
+ "task": "GLM-H17-136",
+ "round": "r7",
+ "suite": "Neuralife.VirtualHand.Tests.ObservedDosePolicyLabTests",
+ "platform": "PlayMode",
+ "unity": "2022.3.62f3c1 batchmode -runTests",
+ "summary": {
+  "total": "11",
+  "passed": "11",
+  "failed": "0"
+ },
+ "cases": [
+  {
+   "name": "AuthorizedProvenance_ConsumedFromIngress_EpochGate",
+   "result": "Passed"
+  },
+  {
+   "name": "DerivedOutcome_ActualBoneRep_Promotes",
+   "result": "Passed"
+  },
+  {
+   "name": "DifficultyBounds_Clamped_RecorderDoseAdvances",
+   "result": "Passed"
+  },
+  {
+   "name": "Exclusions_FailClosed_NeverScore",
+   "result": "Passed"
+  },
+  {
+   "name": "ForgedSources_AndTimestamps_FailClosed",
+   "result": "Passed"
+  },
+  {
+   "name": "ImmediateStop_NoGhostScoring_ResumesCleanly",
+   "result": "Passed"
+  },
+  {
+   "name": "PartialBendCycles_NeverMintSuccess",
+   "result": "Passed"
+  },
+  {
+   "name": "RestWindow_Enforced_ThenRecounts",
+   "result": "Passed"
+  },
+  {
+   "name": "ScoredScene_Capture_PixelDiverse",
+   "result": "Passed"
+  },
+  {
+   "name": "StaticBone_UnrelatedFrames_NeverCompleteRep",
+   "result": "Passed"
+  },
+  {
+   "name": "SuccessStreak_Promotes_FailureStreak_Demotes",
+   "result": "Passed"
+  }
+ ],
+ "receipts": {
+  "codeSha": "5e2d7924f1c37f817d506c4492a6c9ca5fd7ee5a",
+  "codeShaNote": "the r7 code+evidence commit, measured from a clean tree BEFORE this receipts file exists",
+  "evidenceHeadSha": "final-HEAD-after-receipts-commit (documented in the receipt commit message; a file cannot contain its own committing SHA)",
+  "unityExitCode": "0",
+  "exitCodeSource": "measured by the runner, not hardcoded",
+  "capture": "r3-scene.png (unchanged from r6; the saved scene is not modified this round)"
+ },
+ "review_responses": {
+  "review_v19_epoch_gate_blocks_continuous_stream": "ReportObservedRep's provenance gate is now a monotonic (epoch, revision) PAIR: a strictly advancing Revision inside the SAME epoch is accepted (the production router contract for a steady source), any newer epoch is accepted, and only a regression of either member is refused with the typed label 'replayed sample'. The AuthorizedProvenance test adds the same-epoch advancing-revision positive AND the exact-pair replay negative",
+  "review_v19_test_incremented_epoch_every_sample": "the fixture mirrors the production router contract now: SubmitAuthorizedFrame holds ONE stable epoch and advances Revision per sample; ReplayAuthorizedFrame resubmits the exact (epoch, revision) pair. The router's own lane layer refuses that resubmission with DuplicateRevision - pinned in the gate test as the production anti-replay layer",
+  "review_v19_fixture_drove_empty_driver": "WireAuthorizedIngress instantiates the REAL Elena prefabs (the same assets the builder uses), parents them under the router so EnsureDrivers claims the actual drivers, and pre-binds the jointLab to those same drivers BEFORE the claim (CacheBones refuses once a control writer is claimed). The gate test pins DriverFor(Right) == jointLab.rightDriver and ControlWrites > 0 after yielded frames",
+  "honest_note_bone_motion_chain": "During r7 bisection the composer->driver->native-bone apply chain on freshly instantiated Elena rigs did not move the lab-bound bones inside the test harness (driver LastControls DID follow the submitted controls; the bound bone stayed at rest). The r6 positive rep-scoring coverage via the accepted H02-151 SetFlexionControl seam is unaffected in its own suite. This round's fix scope is the provenance pair gate; the native apply chain is flagged for an independent follow-up rather than silently re-scoped",
+  "scope_discipline": "the only production edit is the pair gate inside ObservedDosePolicyLab.cs (+ the reset line); HandInputRouter, HandRigDriver, HandJointLab and the composer are read-only this round"
+ },
+ "result": "PASS"
+}
