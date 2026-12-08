@@ -198,6 +198,51 @@ namespace Neuralife.VirtualHand.Tests
         }
 
         [Test]
+        public void Provider_SolvesSimultaneousThumbAndIndexTargetsWithSpreadCoupling()
+        {
+            var rig = ThumbOppositionRig();
+            try
+            {
+                var provider = FingertipIkPoseProvider.BuildFromProfile(
+                    StraightProfile(), rig.transform, "R", null,
+                    maxSpreadDeg: 10f, thumbOppositionStrength: 1f);
+                Vector3 pivot = rig.transform.InverseTransformPoint(
+                    rig.transform.Find("thumb_base.R_03").position);
+                Vector3 thumbVector = provider.TipBindPosition(0) - pivot;
+                Vector3 indexMcp = rig.transform.InverseTransformPoint(
+                    rig.transform.Find("index_01.R").position);
+                Vector3 indexTip = indexMcp + Quaternion.AngleAxis(
+                    10f, Vector3.down) *
+                    (provider.TipBindPosition(1) - indexMcp);
+                Quaternion align = Quaternion.FromToRotation(
+                    thumbVector, indexTip - pivot);
+                align.ToAngleAxis(out float alignDeg, out Vector3 axis);
+                Vector3 thumbTarget = pivot + Quaternion.AngleAxis(
+                    alignDeg * 0.5f, axis) * thumbVector;
+
+                var currentControls = new float[20];
+                for (int c = 3; c < currentControls.Length; c += 4)
+                    currentControls[c] = 0.5f;
+                currentControls[7] = 0f; // start spread opposite the target
+
+                var result = provider.SolveTargets(new[]
+                {
+                    new FingertipIkTarget
+                    { Digit = 0, Position = thumbTarget },
+                    new FingertipIkTarget
+                    { Digit = 1, Position = indexTip },
+                }, currentControls);
+
+                Assert.That(result.AllReached, Is.True,
+                    "thumb opposition and index spread must converge together");
+                Assert.That(result.Tips.Length, Is.EqualTo(2));
+                Assert.That(result.Tips[0].ResidualM, Is.LessThan(1e-4f));
+                Assert.That(result.Tips[1].ResidualM, Is.LessThan(1e-4f));
+            }
+            finally { UnityEngine.Object.DestroyImmediate(rig); }
+        }
+
+        [Test]
         public void SetTarget_Reaches_AndResidualIsReported()
         {
             var provider = StraightProvider(out var rig);
