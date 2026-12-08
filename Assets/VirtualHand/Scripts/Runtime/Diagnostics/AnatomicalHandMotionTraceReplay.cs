@@ -436,7 +436,8 @@ namespace Neuralife.VirtualHand.Diagnostics
             error = string.Empty;
             if (bundle == null ||
                 (bundle.schema != "neuralife.anatomical-hand.motion-trace.v1" &&
-                 bundle.schema != "neuralife.anatomical-hand.motion-trace.v2"))
+                 bundle.schema != "neuralife.anatomical-hand.motion-trace.v2" &&
+                 bundle.schema != "neuralife.anatomical-hand.motion-trace.v3"))
             {
                 error = "The JSON schema is not a supported Neuralife motion trace.";
                 return false;

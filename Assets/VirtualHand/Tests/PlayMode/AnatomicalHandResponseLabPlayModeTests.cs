@@ -477,6 +477,28 @@ namespace Neuralife.VirtualHand.PlayTests
                 Does.Contain("FirstPersonWrist.transform-local"));
             Assert.That(leftMetadata.controlBindings, Is.Not.Empty,
                 "the trace must export the channel-to-bone mapping used to define non-targets");
+            var targetBindingRoots = leftMetadata.controlBindings
+                .Where(binding => binding.control == trace.targetedControlChannel)
+                .Select(binding => binding.bonePath)
+                .Distinct()
+                .ToArray();
+            Assert.That(targetBindingRoots.All(path => !string.IsNullOrEmpty(path)), Is.True,
+                "every direct target binding must name an actual rig bone path");
+            var expectedPositionMotionPaths = leftMetadata.bonePaths
+                .Where(path => targetBindingRoots.Any(rootPath =>
+                    string.Equals(path, rootPath, StringComparison.Ordinal) ||
+                    (path.Length > rootPath.Length &&
+                     path.StartsWith(rootPath, StringComparison.Ordinal) &&
+                     path[rootPath.Length] == '/')))
+                .ToArray();
+            Assert.That(leftMetadata.targetBonePaths, Is.EquivalentTo(targetBindingRoots),
+                "targetBonePaths must remain the directly mapped joint transforms");
+            Assert.That(leftMetadata.expectedPositionMotionBonePaths,
+                Is.EquivalentTo(expectedPositionMotionPaths),
+                "position exclusions must include the directly mapped joint and its actual rig descendants");
+            Assert.That(leftMetadata.expectedPositionMotionBonePaths.Length,
+                Is.GreaterThan(leftMetadata.targetBonePaths.Length),
+                "the selected thumb joint has a real articulated descendant chain");
             Assert.That(leftMetadata.baselineRouteAvailable, Is.True);
             Assert.That(leftMetadata.baselineRouteSource, Is.EqualTo("Manual"));
             Assert.That(leftMetadata.baselineRouteSourceId, Is.Not.Empty);
@@ -507,13 +529,69 @@ namespace Neuralife.VirtualHand.PlayTests
             Assert.That(rightMetadata.baselineBoneWristLocalPositionValid,
                 Has.Length.EqualTo(rightMetadata.boneCount));
 
-            var sample = trace.frames.Last(frame => frame.left != null && frame.right != null &&
-                frame.left.routed && frame.right.routed &&
-                frame.left.boneWristLocalPositionsAvailable && frame.right.boneWristLocalPositionsAvailable);
+            var sample = trace.frames
+                .Where(frame => frame.left != null && frame.right != null &&
+                    frame.left.routed && frame.right.routed &&
+                    frame.left.boneWristLocalPositionsAvailable && frame.right.boneWristLocalPositionsAvailable &&
+                    frame.left.targetBoneRotationValid)
+                .OrderByDescending(frame => frame.left.targetBoneRotationDeltaRmsDeg)
+                .First();
+            Assert.That(sample.left.targetBoneRotationDeltaRmsDeg, Is.GreaterThan(0.02f),
+                "the selected frame must contain actual motion of the selected Elena joint");
+            Assert.That(sample.left.boneWristLocalPositionValid,
+                Has.Length.EqualTo(leftMetadata.boneCount));
+            Assert.That(sample.left.boneWristLocalPositionsUnityUnits,
+                Has.Length.EqualTo(leftMetadata.boneCount * 3));
             Assert.That(sample.left.nonTargetBonePositionDisplacementValid, Is.True);
             Assert.That(sample.left.nonTargetBonePositionDisplacementDenominator,
                 Is.GreaterThan(0).And.LessThan(leftMetadata.boneCount),
-                "the selected left channel's mapped bones must be excluded from the non-target denominator");
+                "the selected left channel's target motion chain must be excluded from the non-target denominator");
+            int expectedNonTargetPositionDenominator = 0;
+            int expectedMotionPositionDenominator = 0;
+            double expectedNonTargetPositionSquares = 0d;
+            double expectedMotionPositionSquares = 0d;
+            for (int i = 0; i < leftMetadata.boneCount; i++)
+            {
+                if (!leftMetadata.baselineBoneWristLocalPositionValid[i] ||
+                    !sample.left.boneWristLocalPositionValid[i])
+                    continue;
+
+                int offset = i * 3;
+                float dx = sample.left.boneWristLocalPositionsUnityUnits[offset] -
+                    leftMetadata.baselineBoneWristLocalPositionsUnityUnits[offset];
+                float dy = sample.left.boneWristLocalPositionsUnityUnits[offset + 1] -
+                    leftMetadata.baselineBoneWristLocalPositionsUnityUnits[offset + 1];
+                float dz = sample.left.boneWristLocalPositionsUnityUnits[offset + 2] -
+                    leftMetadata.baselineBoneWristLocalPositionsUnityUnits[offset + 2];
+                if (float.IsNaN(dx) || float.IsInfinity(dx) ||
+                    float.IsNaN(dy) || float.IsInfinity(dy) ||
+                    float.IsNaN(dz) || float.IsInfinity(dz))
+                    continue;
+
+                double squaredDistance = (double)dx * dx + (double)dy * dy + (double)dz * dz;
+                if (expectedPositionMotionPaths.Contains(leftMetadata.bonePaths[i]))
+                {
+                    expectedMotionPositionSquares += squaredDistance;
+                    expectedMotionPositionDenominator++;
+                }
+                else
+                {
+                    expectedNonTargetPositionSquares += squaredDistance;
+                    expectedNonTargetPositionDenominator++;
+                }
+            }
+            Assert.That(expectedMotionPositionDenominator,
+                Is.EqualTo(leftMetadata.expectedPositionMotionBonePaths.Length));
+            Assert.That(expectedMotionPositionSquares, Is.GreaterThan(1e-8d),
+                "the excluded target chain must show actual descendant position motion in this sample");
+            Assert.That(sample.left.nonTargetBonePositionDisplacementDenominator,
+                Is.EqualTo(expectedNonTargetPositionDenominator),
+                "the reported denominator must match finite actual bones outside the target chain");
+            float independentlyRecomputedNonTargetRms =
+                (float)Math.Sqrt(expectedNonTargetPositionSquares / expectedNonTargetPositionDenominator);
+            Assert.That(sample.left.nonTargetBonePositionDisplacementRmsUnityUnits,
+                Is.EqualTo(independentlyRecomputedNonTargetRms).Within(1e-6f),
+                "the exported RMS must be independently reproducible from baseline and current actual bone positions");
             Assert.That(float.IsNaN(sample.left.nonTargetBonePositionDisplacementRmsUnityUnits), Is.False);
             Assert.That(float.IsInfinity(sample.left.nonTargetBonePositionDisplacementRmsUnityUnits), Is.False);
             Assert.That(trace.frames.Any(frame => frame.left != null &&
@@ -646,7 +724,7 @@ namespace Neuralife.VirtualHand.PlayTests
             TestContext.WriteLine("MOTION_TRACE_SHA256=" + traceSha256);
             var motionTrace = JsonUtility.FromJson<AnatomicalHandResponseLab.MotionTraceBundle>(
                 File.ReadAllText(tracePath));
-            Assert.That(motionTrace.schema, Is.EqualTo("neuralife.anatomical-hand.motion-trace.v2"));
+            Assert.That(motionTrace.schema, Is.EqualTo("neuralife.anatomical-hand.motion-trace.v3"));
             Assert.That(motionTrace.evidenceGrade, Is.EqualTo("SOFTWARE_ELENA_SCENE"));
             Assert.That(motionTrace.targetedSide, Is.EqualTo("Left"));
             Assert.That(motionTrace.targetedControlChannel, Is.EqualTo(-1));

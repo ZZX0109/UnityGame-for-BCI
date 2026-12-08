@@ -64,6 +64,7 @@ namespace Neuralife.VirtualHand.Diagnostics
             public string side;
             public string[] bonePaths;
             public string[] targetBonePaths;
+            public string[] expectedPositionMotionBonePaths;
             public string[] bilateralCrossTalkBonePaths;
             public MotionTraceControlBinding[] controlBindings;
             public int boneCount;
@@ -282,6 +283,7 @@ namespace Neuralife.VirtualHand.Diagnostics
         readonly Vector3[][] _motionTraceBaselineWristLocalPositions = new Vector3[2][];
         readonly bool[][] _motionTraceBaselineWristLocalPositionValid = new bool[2][];
         readonly bool[][] _motionTraceTargetBoneMasks = new bool[2][];
+        readonly bool[][] _motionTraceExpectedPositionBoneMasks = new bool[2][];
         readonly bool[][] _motionTraceCrossTalkBoneMasks = new bool[2][];
         readonly AuthorizedHandInputSource[] _motionTraceBaselineSources = new AuthorizedHandInputSource[2];
         readonly string[] _motionTraceBaselineSourceIds = new string[2];
@@ -402,6 +404,7 @@ namespace Neuralife.VirtualHand.Diagnostics
                 _motionTraceBaselineWristLocalPositions[sideIndex] = new Vector3[rig.Bones.Length];
                 _motionTraceBaselineWristLocalPositionValid[sideIndex] = new bool[rig.Bones.Length];
                 _motionTraceTargetBoneMasks[sideIndex] = new bool[rig.Bones.Length];
+                _motionTraceExpectedPositionBoneMasks[sideIndex] = new bool[rig.Bones.Length];
                 _motionTraceCrossTalkBoneMasks[sideIndex] = new bool[rig.Bones.Length];
                 BuildTargetBoneMask(rig, targetedControlChannel,
                     _motionTraceCrossTalkBoneMasks[sideIndex]);
@@ -430,6 +433,9 @@ namespace Neuralife.VirtualHand.Diagnostics
                 {
                     BuildTargetBoneMask(rig, targetedControlChannel,
                         _motionTraceTargetBoneMasks[sideIndex]);
+                    BuildExpectedPositionMotionBoneMask(rig,
+                        _motionTraceTargetBoneMasks[sideIndex],
+                        _motionTraceExpectedPositionBoneMasks[sideIndex]);
                     if (targetedControlChannel >= 0 &&
                         !ContainsTrue(_motionTraceTargetBoneMasks[sideIndex]))
                         return TraceFail("UNSUPPORTED: the selected control has no mapped Elena bone in this rig profile.", out error);
@@ -1200,6 +1206,7 @@ namespace Neuralife.VirtualHand.Diagnostics
             double targetSquares = 0d, nonTargetSquares = 0d;
             int targetCount = 0, nonTargetCount = 0;
             bool[] targetMask = _motionTraceTargetBoneMasks[sideIndex];
+            bool[] expectedPositionMotionMask = _motionTraceExpectedPositionBoneMasks[sideIndex];
             Quaternion[] baseline = _motionTraceBaselineRotations[sideIndex];
             Vector3[] baselineWristLocalPositions = _motionTraceBaselineWristLocalPositions[sideIndex];
             bool[] baselineWristLocalPositionValid = _motionTraceBaselineWristLocalPositionValid[sideIndex];
@@ -1264,7 +1271,8 @@ namespace Neuralife.VirtualHand.Diagnostics
             sample.nonTargetBonePositionDisplacementValid = TryComputeNonTargetBonePositionDisplacement(
                 baselineWristLocalPositions, baselineWristLocalPositionValid,
                 currentWristLocalPositions, sample.boneWristLocalPositionValid,
-                targetMask, out sample.nonTargetBonePositionDisplacementRmsUnityUnits,
+                expectedPositionMotionMask,
+                out sample.nonTargetBonePositionDisplacementRmsUnityUnits,
                 out sample.nonTargetBonePositionDisplacementDenominator);
         }
 
@@ -1696,15 +1704,20 @@ namespace Neuralife.VirtualHand.Diagnostics
                 SideRig rig = _sides[sideIndex];
                 var paths = new string[rig.Bones.Length];
                 var targets = new List<string>();
+                var expectedPositionMotionTargets = new List<string>();
                 var crossTalkTargets = new List<string>();
                 var bindings = new List<MotionTraceControlBinding>();
                 bool[] targetMask = _motionTraceTargetBoneMasks[sideIndex];
+                bool[] expectedPositionMotionMask = _motionTraceExpectedPositionBoneMasks[sideIndex];
                 bool[] crossTalkMask = _motionTraceCrossTalkBoneMasks[sideIndex];
                 for (int i = 0; i < rig.Bones.Length; i++)
                 {
                     paths[i] = rig.Bones[i].Path;
                     if (targetMask != null && i < targetMask.Length && targetMask[i])
                         targets.Add(rig.Bones[i].Path);
+                    if (expectedPositionMotionMask != null &&
+                        i < expectedPositionMotionMask.Length && expectedPositionMotionMask[i])
+                        expectedPositionMotionTargets.Add(rig.Bones[i].Path);
                     if (crossTalkMask != null && i < crossTalkMask.Length && crossTalkMask[i])
                         crossTalkTargets.Add(rig.Bones[i].Path);
                 }
@@ -1728,6 +1741,7 @@ namespace Neuralife.VirtualHand.Diagnostics
                     side = sideIndex == 0 ? "Left" : "Right",
                     bonePaths = paths,
                     targetBonePaths = targets.ToArray(),
+                    expectedPositionMotionBonePaths = expectedPositionMotionTargets.ToArray(),
                     bilateralCrossTalkBonePaths = crossTalkTargets.ToArray(),
                     controlBindings = bindings.ToArray(),
                     boneCount = paths.Length,
@@ -1759,7 +1773,7 @@ namespace Neuralife.VirtualHand.Diagnostics
 
             return new MotionTraceBundle
             {
-                schema = "neuralife.anatomical-hand.motion-trace.v2",
+                schema = "neuralife.anatomical-hand.motion-trace.v3",
                 evidenceGrade = "SOFTWARE_ELENA_SCENE",
                 interpretationLimit = "Software scene trace; not optical-device, human, patient, or clinical measurement.",
                 trialId = _motionTraceTrialId,
@@ -1799,10 +1813,11 @@ namespace Neuralife.VirtualHand.Diagnostics
                     "wristRotationErrorDeg: Quaternion.Angle(wristRotationXyzw, appliedWristRotationTrackingOriginXyzw); unit = degrees; denominator = one pose per valid frame, aggregated over valid same-source/same-epoch/same-revision frames; source and measurement layer match wristPositionErrorMagnitudeM.",
                     "controlSlewRateRmsNormalizedPerSecond: in the 20-channel normalized control space, RMS(frame-to-frame applied control difference / observed frame delta seconds); unit = normalized control/s; denominator = finite paired channels, maximum 20; measurement layer = Driver output. Legacy schema-v1 controlJitterRmsNormalizedPerSecond mirrors this rate and is not a jitter value.",
                     "controlJitterProxyRmsNormalizedPerSecond2: in the 20-channel normalized control space, RMS of 2*(current control rate - previous control rate)/(current frame delta + previous frame delta); unit = normalized control/s^2; denominator = finite paired rates, maximum 20, requiring three consecutive frames in the same routed source epoch; measurement layer = Driver output. This discrete smoothness proxy does not isolate frequency-domain tremor.",
-                    "targetBoneRotationDeltaRmsDeg: RMS geodesic local rotation change from trace-start baseline for bones bound to the selected channel; denominator = bound bones; actual rig readback.",
-                    "nonTargetBoneRotationDeltaRmsDeg: RMS geodesic local rotation change from trace-start baseline for bones not bound to the selected channel; denominator = unbound bones; actual rig readback.",
+                    "targetBoneRotationDeltaRmsDeg: RMS geodesic local rotation change from trace-start baseline for bones directly bound to the selected channel; denominator = directly bound bones; actual rig readback.",
+                    "nonTargetBoneRotationDeltaRmsDeg: RMS geodesic local rotation change from trace-start baseline for bones not directly bound to the selected channel; denominator = unbound bones; actual rig readback.",
                     "Trace-start baselineAppliedControls20 (20 normalized [0,1] control fractions) and baselineBoneLocalRotationsXyzw plus baseline route source/sourceId/epoch/revision are recorded in side metadata so control deviation, rotation RMS, and gated opposite-hand bone cross-talk can be independently recomputed.",
-                    "nonTargetBonePositionDisplacementRmsUnityUnits: per-bone-origin Euclidean displacement RMS from the trace-start baseline after expressing each actual bone position in that side's current FirstPersonWrist.transform-local frame; unit = Unity units (no metres conversion inferred); denominator = finite baseline/current position pairs for non-target bones, maximum = that side's boneCount; target-side selected-control bindings are excluded and opposite-side paths are non-target for a unilateral trial; baseline and per-frame positions plus validity masks are exported for recomputation; measurement layer = actual Elena Transform readback.",
+                    "expectedPositionMotionBonePaths: direct target binding bones plus every descendant bone path in the bound rig hierarchy; exported separately because ancestor articulation moves descendant bone origins as part of the target chain.",
+                    "nonTargetBonePositionDisplacementRmsUnityUnits: per-bone-origin Euclidean displacement RMS from the trace-start baseline after expressing each actual bone position in that side's current FirstPersonWrist.transform-local frame; unit = Unity units (no metres conversion inferred); denominator = finite baseline/current position pairs outside expectedPositionMotionBonePaths, maximum = that side's boneCount; target-side target-chain paths are excluded and opposite-side paths are all non-target for a unilateral trial; baseline, hierarchy paths, masks and per-frame positions are exported for recomputation; measurement layer = actual Elena Transform readback.",
                     "boneWristLocalOriginLinearVelocityRmsUnityUnitsPerSecond: RMS magnitude of (current - previous) actual bone-origin position / observedRealtimeS interval after expressing both positions in FirstPersonWrist.transform-local coordinates; unit = Unity units/s; denominator = finite, valid matching-bone position pairs per side and frame, maximum = boneCount; measured from actual Elena Transform readback. This is wrist-relative linear motion of bone origins, not angular joint velocity.",
                     "boneWristLocalOriginLinearAccelerationRmsUnityUnitsPerSecond2: RMS magnitude of 2*(current interval bone-origin velocity - previous interval velocity)/(previous frame interval + current frame interval); unit = Unity units/s^2; denominator = finite, valid matching-bone position triplets per side and frame, maximum = boneCount; intervals use observedRealtimeS midpoint spacing and wrist-local actual Elena Transform positions. This is wrist-relative linear acceleration, not angular joint acceleration.",
                     "boneLocalAngularVelocityRmsDegreesPerSecond: RMS magnitude of the shortest-arc relative quaternion rotation vector q_current * inverse(q_previous) divided by observedRealtimeS interval; unit = degrees/s; denominator = finite, non-zero matching-bone quaternion pairs per side and frame, maximum = boneCount; each Transform.localRotation is relative to its parent and the delta vector is expressed in that parent-local basis; source = actual Elena Transform readback.",
@@ -2465,6 +2480,38 @@ namespace Neuralife.VirtualHand.Diagnostics
                 for (int boneIndex = 0; boneIndex < rig.Bones.Length; boneIndex++)
                     if (string.Equals(rig.Bones[boneIndex].Path, binding.bonePath, StringComparison.Ordinal))
                         mask[boneIndex] = true;
+            }
+        }
+
+        static void BuildExpectedPositionMotionBoneMask(
+            SideRig rig, bool[] directTargetMask, bool[] expectedMotionMask)
+        {
+            if (rig.Bones == null || directTargetMask == null || expectedMotionMask == null)
+                return;
+
+            int count = Math.Min(rig.Bones.Length,
+                Math.Min(directTargetMask.Length, expectedMotionMask.Length));
+            for (int rootIndex = 0; rootIndex < count; rootIndex++)
+            {
+                if (!directTargetMask[rootIndex] || rig.Bones[rootIndex] == null)
+                    continue;
+
+                string rootPath = rig.Bones[rootIndex].Path;
+                if (string.IsNullOrEmpty(rootPath))
+                    continue;
+
+                for (int boneIndex = 0; boneIndex < count; boneIndex++)
+                {
+                    if (rig.Bones[boneIndex] == null)
+                        continue;
+
+                    string path = rig.Bones[boneIndex].Path;
+                    if (string.Equals(path, rootPath, StringComparison.Ordinal) ||
+                        (path != null && path.Length > rootPath.Length &&
+                         path.StartsWith(rootPath, StringComparison.Ordinal) &&
+                         path[rootPath.Length] == '/'))
+                        expectedMotionMask[boneIndex] = true;
+                }
             }
         }
 
