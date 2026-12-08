@@ -402,3 +402,10 @@ See [results](../RESULTS.md) and `BuildOutput/Game04-render-gate-20261122/run-04
 - 为每根骨骼计算 `inverse(openLocal) * closedLocal` 的 bone-local 开合四元数轴/角度；另记录四个 MCP 展开轴的动态几何公式和拇指对掌的动态指尖对齐轴。确认两 Prefab 共用同一个 `ElenaNativeRig_R.asset`，没有独立 Left Profile；`ControlBinding.influence` 当前未被 `HandRigDriver` 读取；掌弓没有独立控制通道，`hand.R.001` 由四指 MCP 屈曲均值驱动，故独立掌弓标记 UNSUPPORTED。
 - 数据只用于映射和源码行为对账。已有轨迹是 Unity 软件场景记录，不是光学/人体测量。本轮未运行 Unity；旧轨迹也没有记录逐侧展开/对掌数值轴，因此该轴读回仍待补。
 - 输出：`CONTROL_BONE_AXIS_MAPPING.csv` SHA256 `016a535fac1d5888633265cbe1e02cc6ab1a19868f5bbe93bcbbe9b62d62f5cf`，含基线/源文件/轨迹哈希的 `audit-manifest.json`，以及可复现脚本和范围说明。A2/A4 与总目标仍未验收通过。
+
+## 2026-12-08｜A4 重定向器缓存手指链
+
+- 在 A4 分支把五指 `TrackedJoint` 链集中为私有静态表。默认 `FillControls` 每侧每帧对五指各调用一次 `FingerCurl`；此前每次 `FingerCurl` 都经 `ChainOf` 创建一个新数组。本次将该热路径改为读取初始化一次的私有链表，静态源码路径上每侧每帧少 5 个链数组分配。
+- `ChainOf` 仍为调用方返回独立数组，保留现有可变返回语义，避免外部改动污染内部映射。添加 EditMode 回归用例检查此隔离和原数值输出。
+- 只改 `HandJointRetargeter.cs`、对应 Editor 测试和本进度记录；没有改 XR provider 或 Host/Router/Composer/Driver。Provider 中其余输入缓冲区分配仍待单独按文件归属处理。
+- 当前正式调度为 `SAFE_STOP`，因此未运行 Unity/Editor/PlayMode，也没有 XML、编译或 Elena 运行结果。本轮只可报告静态分配计数与源码审查，不报告实测性能提升；详情见 `evidence/Neuralife/A4-retarget-chain-cache-20261208.md`。

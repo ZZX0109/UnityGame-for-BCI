@@ -16,6 +16,28 @@ namespace Neuralife.VirtualHand.Tests
         };
 
         [Test]
+        public void FingerCurl_UsesCachedChainWithoutExposingMutableMapping()
+        {
+            var poses = StraightHand(false);
+            var validity = AllValid();
+            int proximal = (int)TrackedJoint.IndexProximal;
+            poses[proximal] = new Pose(poses[proximal].position,
+                                       Quaternion.AngleAxis(45f, Vector3.forward));
+
+            var exposedChain = HandJointRetargeter.ChainOf(1);
+            exposedChain[0] = TrackedJoint.Invalid;
+
+            Assert.That(HandJointRetargeter.ChainOf(1), Is.Not.SameAs(exposedChain),
+                "public chain lookups must remain caller-owned arrays");
+            Assert.That(HandJointRetargeter.ChainOf(1)[0], Is.EqualTo(TrackedJoint.IndexProximal),
+                "mutating a public chain copy must not alter the cached mapping");
+
+            float curl = HandJointRetargeter.FingerCurl(poses, validity, 1, 90f, -1f);
+            Assert.That(curl, Is.EqualTo(1f / 6f).Within(1e-4f),
+                "the cached chain must retain the measured proximal segment contribution");
+        }
+
+        [Test]
         public void FillIndependentControls_MapsEachFlexionJointToItsOwnChannel()
         {
             int frame = 0;

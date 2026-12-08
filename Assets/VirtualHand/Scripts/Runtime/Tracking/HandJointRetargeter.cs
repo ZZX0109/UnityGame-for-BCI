@@ -223,18 +223,31 @@ namespace Neuralife.VirtualHand
             return i >= 0 && i < ElenaBoneForJoint.Length ? ElenaBoneForJoint[i] : null;
         }
 
+        // The legacy tracking path evaluates this table once per finger per frame.
+        // Keep its private arrays out of the public API so callers cannot mutate
+        // the mapping used by the hot path.
+        static readonly TrackedJoint[][] FingerJointChains = BuildFingerJointChains();
+
+        static TrackedJoint[][] BuildFingerJointChains()
+        {
+            return new[]
+            {
+                new[] { TrackedJoint.ThumbProximal, TrackedJoint.ThumbDistal, TrackedJoint.ThumbTip },
+                new[] { TrackedJoint.IndexProximal, TrackedJoint.IndexIntermediate, TrackedJoint.IndexDistal, TrackedJoint.IndexTip },
+                new[] { TrackedJoint.MiddleProximal, TrackedJoint.MiddleIntermediate, TrackedJoint.MiddleDistal, TrackedJoint.MiddleTip },
+                new[] { TrackedJoint.RingProximal, TrackedJoint.RingIntermediate, TrackedJoint.RingDistal, TrackedJoint.RingTip },
+                new[] { TrackedJoint.LittleProximal, TrackedJoint.LittleIntermediate, TrackedJoint.LittleDistal, TrackedJoint.LittleTip }
+            };
+        }
+
         /// <summary>Joint chain of one finger, proximal first. Finger 0 is thumb.</summary>
         public static TrackedJoint[] ChainOf(int finger)
         {
-            switch (finger)
-            {
-                case 0: return new[] { TrackedJoint.ThumbProximal, TrackedJoint.ThumbDistal, TrackedJoint.ThumbTip };
-                case 1: return new[] { TrackedJoint.IndexProximal, TrackedJoint.IndexIntermediate, TrackedJoint.IndexDistal, TrackedJoint.IndexTip };
-                case 2: return new[] { TrackedJoint.MiddleProximal, TrackedJoint.MiddleIntermediate, TrackedJoint.MiddleDistal, TrackedJoint.MiddleTip };
-                case 3: return new[] { TrackedJoint.RingProximal, TrackedJoint.RingIntermediate, TrackedJoint.RingDistal, TrackedJoint.RingTip };
-                case 4: return new[] { TrackedJoint.LittleProximal, TrackedJoint.LittleIntermediate, TrackedJoint.LittleDistal, TrackedJoint.LittleTip };
-                default: return Array.Empty<TrackedJoint>();
-            }
+            if (finger < 0 || finger >= FingerJointChains.Length)
+                return Array.Empty<TrackedJoint>();
+
+            // Preserve the existing fresh-array contract for external callers.
+            return (TrackedJoint[])FingerJointChains[finger].Clone();
         }
 
         /// <summary>
@@ -248,7 +261,7 @@ namespace Neuralife.VirtualHand
             if (joints == null || finger < 0 || finger > 4)
                 return fallback;
 
-            var chain = ChainOf(finger);
+            var chain = FingerJointChains[finger];
             float sum = 0f;
             int used = 0;
 
