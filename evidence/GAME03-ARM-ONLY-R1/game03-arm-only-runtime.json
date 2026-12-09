@@ -1,0 +1,18 @@
+{
+  "evidenceType": "Unity simulated arm-rig readback",
+  "avatarPrefab": "Assets/StreetCrossing/Resources/UpperLimbArmOnly.prefab",
+  "visibleScope": "clavicle-to-hand arm mesh only",
+  "leftSupportedClavicle": true,
+  "rightSupportedClavicle": true,
+  "leftInputClamped": false,
+  "rightInputClamped": false,
+  "leftClavicleRotationDeltaDeg": 6.386448000,
+  "rightClavicleRotationDeltaDeg": 5.492611000,
+  "leftShoulderPointShiftM": 0.015729080,
+  "rightShoulderPointShiftM": 0.012825880,
+  "maxLeftJointAngleReadbackResidualDeg": 0.000000000,
+  "maxRightJointAngleReadbackResidualDeg": 0.000000000,
+  "maxLeftFkBoneRotationResidualDeg": 0.000000000,
+  "maxRightFkBoneRotationResidualDeg": 0.000000000,
+  "maxSegmentLengthResidualM": 0.000000119
+}

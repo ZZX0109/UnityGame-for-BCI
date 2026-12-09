@@ -1,0 +1,5 @@
+PASS: com.neuralife.upper-limb-core 0.5.0
+Game03: files=25, lock=file:com.neuralife.upper-limb-core, source=embedded, depth=0, manifest=not-listed
+Game04: files=25, lock=file:com.neuralife.upper-limb-core, source=embedded, depth=0, manifest=not-listed
+Per-file SHA-256: all files match
+Aggregate SHA-256: 3fa1a98b7838e5cfd62797c48daa8436b3b4df13b16d8ddc1e27cf3ddcf24a4b

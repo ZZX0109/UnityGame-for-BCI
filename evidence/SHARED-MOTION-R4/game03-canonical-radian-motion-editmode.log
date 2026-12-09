@@ -1,0 +1,1064 @@
+[Licensing::Module] Trying to connect to existing licensing client channel...
+[Licensing::IpcConnector] Successfully connected to: "LicenseClient-Ait" at "2026-12-08T16:27:23.3624188Z"
+[Licensing::Client] Code 10 while verifying Licensing Client signature (process Id: 72224, path: "D:/SoftwareManagement/Unity/2022.3.62f3c1/Editor/Data/Resources/Licensing/Client/Unity.Licensing.Client.exe")
+[Licensing::Module] LicensingClient has failed validation; ignoring
+[Licensing::Client] Handshaking with LicensingClient:
+  Version:                 1.16.2+bdef8f5
+  Session Id:              639b4062d4a24e28b82f0754435c9c8b
+  Correlation Id:          9e907a95a61f4edfd488a595a86146ba
+  External correlation Id: 150784494374710393
+  Machine Id:              m0IoIR187AV0q7A3/drG4OWfZ+M=
+[Licensing::Module] Successfully connected to LicensingClient on channel: "LicenseClient-Ait" (connect: 0.00s, validation: 0.01s, handshake: 0.03s)
+[Licensing::IpcConnector] Successfully connected to: "LicenseClient-Ait-notifications" at "2026-12-08T16:27:23.4074122Z"
+[Licensing::Module] Error: Access token is unavailable; failed to update
+[Licensing::Client] Successfully updated license
+Built from '2022.3/china_unity/release' branch; Version is '2022.3.62f3c1 (1623fc0bbb97) revision 1451004'; Using compiler version '192829333'; Build Type 'Release'
+OS: 'Windows 11  (10.0.26200) 64bit Enterprise' Language: 'zh' Physical Memory: 63162 MB
+[Licensing::Client] Successfully resolved entitlement details
+[Licensing::Module] Serial number assigned to: "F4-X4QC-62M7-ZMJV-6H4E-XXXX"
+BatchMode: 1, IsHumanControllingUs: 0, StartBugReporterOnCrash: 0, Is64bit: 1, IsPro: 0
+[Licensing::Client] Successfully resolved entitlement details
+
+COMMAND LINE ARGUMENTS:
+D:\SoftwareManagement\Unity\2022.3.62f3c1\Editor\Unity.exe
+-batchmode
+-force-d3d11
+-projectPath
+C:\Users\Ait\Desktop\Neuralife-worktrees\Game03-shared-motion-runtime-r2-20261209
+-runTests
+-testPlatform
+EditMode
+-testFilter
+Neuralife.VirtualHand.Tests.UpperLimbRuntimeBilateralMotionTests
+-testResults
+C:\Users\Ait\Desktop\Neuralife-worktrees\Game03-shared-motion-runtime-r2-20261209\evidence\SHARED-MOTION-R4\game03-canonical-radian-motion-editmode.xml
+-logFile
+C:\Users\Ait\Desktop\Neuralife-worktrees\Game03-shared-motion-runtime-r2-20261209\evidence\SHARED-MOTION-R4\game03-canonical-radian-motion-editmode.log
+Successfully changed project path to: C:\Users\Ait\Desktop\Neuralife-worktrees\Game03-shared-motion-runtime-r2-20261209
+C:/Users/Ait/Desktop/Neuralife-worktrees/Game03-shared-motion-runtime-r2-20261209
+[UnityMemory] Configuration Parameters - Can be set up in boot.config
+    "memorysetup-bucket-allocator-granularity=16"
+    "memorysetup-bucket-allocator-bucket-count=8"
+    "memorysetup-bucket-allocator-block-size=33554432"
+    "memorysetup-bucket-allocator-block-count=8"
+    "memorysetup-main-allocator-block-size=16777216"
+    "memorysetup-thread-allocator-block-size=16777216"
+    "memorysetup-gfx-main-allocator-block-size=16777216"
+    "memorysetup-gfx-thread-allocator-block-size=16777216"
+    "memorysetup-cache-allocator-block-size=4194304"
+    "memorysetup-typetree-allocator-block-size=2097152"
+    "memorysetup-profiler-bucket-allocator-granularity=16"
+    "memorysetup-profiler-bucket-allocator-bucket-count=8"
+    "memorysetup-profiler-bucket-allocator-block-size=33554432"
+    "memorysetup-profiler-bucket-allocator-block-count=8"
+    "memorysetup-profiler-allocator-block-size=16777216"
+    "memorysetup-profiler-editor-allocator-block-size=1048576"
+    "memorysetup-temp-allocator-size-main=16777216"
+    "memorysetup-job-temp-allocator-block-size=2097152"
+    "memorysetup-job-temp-allocator-block-size-background=1048576"
+    "memorysetup-job-temp-allocator-reduction-small-platforms=262144"
+    "memorysetup-allocator-temp-initial-block-size-main=262144"
+    "memorysetup-allocator-temp-initial-block-size-worker=262144"
+    "memorysetup-temp-allocator-size-background-worker=32768"
+    "memorysetup-temp-allocator-size-job-worker=262144"
+    "memorysetup-temp-allocator-size-preload-manager=33554432"
+    "memorysetup-temp-allocator-size-nav-mesh-worker=65536"
+    "memorysetup-temp-allocator-size-audio-worker=65536"
+    "memorysetup-temp-allocator-size-cloud-worker=32768"
+    "memorysetup-temp-allocator-size-gi-baking-worker=262144"
+    "memorysetup-temp-allocator-size-gfx=262144"
+Player connection [24316]  Target information:
+
+Player connection [24316]  * "[IP] 172.24.192.1 [Port] 55505 [Flags] 2 [Guid] 2912719071 [EditorId] 2912719071 [Version] 1048832 [Id] WindowsEditor(7,AitSM1026C) [Debug] 1 [PackageName] WindowsEditor [ProjectName] Editor" 
+
+Player connection [24316]  * "[IP] 192.168.1.12 [Port] 55505 [Flags] 2 [Guid] 2912719071 [EditorId] 2912719071 [Version] 1048832 [Id] WindowsEditor(7,AitSM1026C) [Debug] 1 [PackageName] WindowsEditor [ProjectName] Editor" 
+
+Player connection [24316] Host joined multi-casting on [225.0.0.222:54997]...
+Player connection [24316] Host joined alternative multi-casting on [225.0.0.222:34997]...
+Input System module state changed to: Initialized.
+[PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+[Package Manager] UpmClient::Connect -- Connected to IPC stream "Upm-54428" after 0.3 seconds.
+[Package Manager] Restoring resolved packages state from cache
+[Licensing::Client] Successfully resolved entitlement details
+[Package Manager] Registered 33 packages:
+  Packages from [https://packages.unity.cn]:
+    com.unity.test-framework@1.1.33 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\Game03-shared-motion-runtime-r2-20261209\Library\PackageCache\com.unity.test-framework@1.1.33)
+    com.unity.textmeshpro@3.0.6 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\Game03-shared-motion-runtime-r2-20261209\Library\PackageCache\com.unity.textmeshpro@3.0.6)
+    com.unity.inputsystem@1.8.2 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\Game03-shared-motion-runtime-r2-20261209\Library\PackageCache\com.unity.inputsystem@1.8.2)
+    com.unity.burst@1.8.21 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\Game03-shared-motion-runtime-r2-20261209\Library\PackageCache\com.unity.burst@1.8.21)
+    com.unity.xr.management@4.4.0 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\Game03-shared-motion-runtime-r2-20261209\Library\PackageCache\com.unity.xr.management@4.4.0)
+    com.unity.xr.hands@1.4.0 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\Game03-shared-motion-runtime-r2-20261209\Library\PackageCache\com.unity.xr.hands@1.4.0)
+    com.unity.xr.openxr@1.11.0 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\Game03-shared-motion-runtime-r2-20261209\Library\PackageCache\com.unity.xr.openxr@1.11.0)
+    com.unity.xr.core-utils@2.5.2 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\Game03-shared-motion-runtime-r2-20261209\Library\PackageCache\com.unity.xr.core-utils@2.5.2)
+    com.unity.xr.legacyinputhelpers@2.1.12 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\Game03-shared-motion-runtime-r2-20261209\Library\PackageCache\com.unity.xr.legacyinputhelpers@2.1.12)
+    com.unity.mathematics@1.2.6 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\Game03-shared-motion-runtime-r2-20261209\Library\PackageCache\com.unity.mathematics@1.2.6)
+    com.unity.collections@1.2.4 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\Game03-shared-motion-runtime-r2-20261209\Library\PackageCache\com.unity.collections@1.2.4)
+    com.unity.ext.nunit@1.0.6 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\Game03-shared-motion-runtime-r2-20261209\Library\PackageCache\com.unity.ext.nunit@1.0.6)
+  Built-in packages:
+    com.unity.ugui@1.0.0 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\Game03-shared-motion-runtime-r2-20261209\Library\PackageCache\com.unity.ugui@1.0.0)
+    com.unity.modules.audio@1.0.0 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\Game03-shared-motion-runtime-r2-20261209\Library\PackageCache\com.unity.modules.audio@1.0.0)
+    com.unity.modules.imageconversion@1.0.0 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\Game03-shared-motion-runtime-r2-20261209\Library\PackageCache\com.unity.modules.imageconversion@1.0.0)
+    com.unity.modules.screencapture@1.0.0 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\Game03-shared-motion-runtime-r2-20261209\Library\PackageCache\com.unity.modules.screencapture@1.0.0)
+    com.unity.modules.imgui@1.0.0 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\Game03-shared-motion-runtime-r2-20261209\Library\PackageCache\com.unity.modules.imgui@1.0.0)
+    com.unity.modules.jsonserialize@1.0.0 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\Game03-shared-motion-runtime-r2-20261209\Library\PackageCache\com.unity.modules.jsonserialize@1.0.0)
+    com.unity.modules.physics@1.0.0 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\Game03-shared-motion-runtime-r2-20261209\Library\PackageCache\com.unity.modules.physics@1.0.0)
+    com.unity.modules.ui@1.0.0 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\Game03-shared-motion-runtime-r2-20261209\Library\PackageCache\com.unity.modules.ui@1.0.0)
+    com.unity.modules.uielements@1.0.0 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\Game03-shared-motion-runtime-r2-20261209\Library\PackageCache\com.unity.modules.uielements@1.0.0)
+    com.unity.modules.animation@1.0.0 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\Game03-shared-motion-runtime-r2-20261209\Library\PackageCache\com.unity.modules.animation@1.0.0)
+    com.unity.modules.androidjni@1.0.0 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\Game03-shared-motion-runtime-r2-20261209\Library\PackageCache\com.unity.modules.androidjni@1.0.0)
+    com.unity.modules.assetbundle@1.0.0 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\Game03-shared-motion-runtime-r2-20261209\Library\PackageCache\com.unity.modules.assetbundle@1.0.0)
+    com.unity.modules.unitywebrequest@1.0.0 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\Game03-shared-motion-runtime-r2-20261209\Library\PackageCache\com.unity.modules.unitywebrequest@1.0.0)
+    com.unity.modules.unitywebrequesttexture@1.0.0 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\Game03-shared-motion-runtime-r2-20261209\Library\PackageCache\com.unity.modules.unitywebrequesttexture@1.0.0)
+    com.unity.modules.vr@1.0.0 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\Game03-shared-motion-runtime-r2-20261209\Library\PackageCache\com.unity.modules.vr@1.0.0)
+    com.unity.modules.xr@1.0.0 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\Game03-shared-motion-runtime-r2-20261209\Library\PackageCache\com.unity.modules.xr@1.0.0)
+    com.unity.modules.subsystems@1.0.0 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\Game03-shared-motion-runtime-r2-20261209\Library\PackageCache\com.unity.modules.subsystems@1.0.0)
+  Embedded packages:
+    com.neuralife.pico-xr@file:C:\Users\Ait\Desktop\Neuralife-worktrees\Game03-shared-motion-runtime-r2-20261209\Packages\com.neuralife.pico-xr (location: C:\Users\Ait\Desktop\Neuralife-worktrees\Game03-shared-motion-runtime-r2-20261209\Packages\com.neuralife.pico-xr)
+    com.neuralife.upper-limb-core@file:C:\Users\Ait\Desktop\Neuralife-worktrees\Game03-shared-motion-runtime-r2-20261209\Packages\com.neuralife.upper-limb-core (location: C:\Users\Ait\Desktop\Neuralife-worktrees\Game03-shared-motion-runtime-r2-20261209\Packages\com.neuralife.upper-limb-core)
+  Git packages:
+    com.unity.xr.openxr.picoxr@https://github.com/Pico-Developer/PICO-Unity-OpenXR-SDK.git#3aa3e62bff41df618529eeb60ff02c29a515dafe (location: C:\Users\Ait\Desktop\Neuralife-worktrees\Game03-shared-motion-runtime-r2-20261209\Library\PackageCache\com.unity.xr.openxr.picoxr@3aa3e62bff)
+  Local Tarball packages:
+    com.unity.cloud.gltfast@file:C:\Users\Ait\Desktop\Neuralife-worktrees\Game03-shared-motion-runtime-r2-20261209\Packages\com.unity.cloud.gltfast-6.13.1.tgz (location: C:\Users\Ait\Desktop\Neuralife-worktrees\Game03-shared-motion-runtime-r2-20261209\Library\PackageCache\com.unity.cloud.gltfast@b54c95539f6a)
+[Subsystems] Looking for new subsystems at path C:\Users\Ait\Desktop\Neuralife-worktrees\Game03-shared-motion-runtime-r2-20261209\Library\PackageCache\com.unity.xr.openxr@1.11.0
+[Subsystems] Novel subsystem found at Library/PackageCache/com.unity.xr.openxr@1.11.0/Runtime/UnitySubsystemsManifest.json
+[Subsystems] Discovering subsystems at path D:/SoftwareManagement/Unity/2022.3.62f3c1/Editor/Data/Resources/UnitySubsystems
+[Subsystems] Discovering subsystems at path C:/Users/Ait/Desktop/Neuralife-worktrees/Game03-shared-motion-runtime-r2-20261209/Assets
+[Subsystems] Discovering subsystems at path C:\Users\Ait\Desktop\Neuralife-worktrees\Game03-shared-motion-runtime-r2-20261209\Library\PackageCache\com.unity.xr.openxr@1.11.0
+[Subsystems] No descriptors matched for  examples in Library/PackageCache/com.unity.xr.openxr@1.11.0/Runtime/UnitySubsystemsManifest.json.
+[Subsystems] 1 'inputs' descriptors matched in Library/PackageCache/com.unity.xr.openxr@1.11.0/Runtime/UnitySubsystemsManifest.json
+[Subsystems] 1 'displays' descriptors matched in Library/PackageCache/com.unity.xr.openxr@1.11.0/Runtime/UnitySubsystemsManifest.json
+[Subsystems] No descriptors matched for  meshings in Library/PackageCache/com.unity.xr.openxr@1.11.0/Runtime/UnitySubsystemsManifest.json.
+[Subsystems] Discovering subsystems at path C:\Users\Ait\Desktop\Neuralife-worktrees\Game03-shared-motion-runtime-r2-20261209\Library\PackageCache\com.unity.xr.openxr.picoxr@3aa3e62bff
+[Subsystems] No descriptors matched for  examples in Library/PackageCache/com.unity.xr.openxr.picoxr@3aa3e62bff/Runtime/UnitySubsystemsManifest.json.
+[Subsystems] No descriptors matched for  inputs in Library/PackageCache/com.unity.xr.openxr.picoxr@3aa3e62bff/Runtime/UnitySubsystemsManifest.json.
+[Subsystems] No descriptors matched for  displays in Library/PackageCache/com.unity.xr.openxr.picoxr@3aa3e62bff/Runtime/UnitySubsystemsManifest.json.
+[Subsystems] 1 'meshings' descriptors matched in Library/PackageCache/com.unity.xr.openxr.picoxr@3aa3e62bff/Runtime/UnitySubsystemsManifest.json
+Package Manager log level set to [2]
+[Package Manager] Done registering packages in 0.06 seconds
+[Package Manager] Done resolving packages in 0.57 seconds
+[Package Manager] Registered 33 packages:
+  Packages from [https://packages.unity.cn]:
+    com.unity.test-framework@1.1.33 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\Game03-shared-motion-runtime-r2-20261209\Library\PackageCache\com.unity.test-framework@1.1.33)
+    com.unity.textmeshpro@3.0.6 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\Game03-shared-motion-runtime-r2-20261209\Library\PackageCache\com.unity.textmeshpro@3.0.6)
+    com.unity.inputsystem@1.8.2 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\Game03-shared-motion-runtime-r2-20261209\Library\PackageCache\com.unity.inputsystem@1.8.2)
+    com.unity.burst@1.8.21 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\Game03-shared-motion-runtime-r2-20261209\Library\PackageCache\com.unity.burst@1.8.21)
+    com.unity.xr.management@4.4.0 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\Game03-shared-motion-runtime-r2-20261209\Library\PackageCache\com.unity.xr.management@4.4.0)
+    com.unity.xr.hands@1.4.0 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\Game03-shared-motion-runtime-r2-20261209\Library\PackageCache\com.unity.xr.hands@1.4.0)
+    com.unity.xr.openxr@1.11.0 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\Game03-shared-motion-runtime-r2-20261209\Library\PackageCache\com.unity.xr.openxr@1.11.0)
+    com.unity.xr.core-utils@2.5.2 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\Game03-shared-motion-runtime-r2-20261209\Library\PackageCache\com.unity.xr.core-utils@2.5.2)
+    com.unity.xr.legacyinputhelpers@2.1.12 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\Game03-shared-motion-runtime-r2-20261209\Library\PackageCache\com.unity.xr.legacyinputhelpers@2.1.12)
+    com.unity.mathematics@1.2.6 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\Game03-shared-motion-runtime-r2-20261209\Library\PackageCache\com.unity.mathematics@1.2.6)
+    com.unity.collections@1.2.4 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\Game03-shared-motion-runtime-r2-20261209\Library\PackageCache\com.unity.collections@1.2.4)
+    com.unity.ext.nunit@1.0.6 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\Game03-shared-motion-runtime-r2-20261209\Library\PackageCache\com.unity.ext.nunit@1.0.6)
+  Built-in packages:
+    com.unity.ugui@1.0.0 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\Game03-shared-motion-runtime-r2-20261209\Library\PackageCache\com.unity.ugui@1.0.0)
+    com.unity.modules.audio@1.0.0 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\Game03-shared-motion-runtime-r2-20261209\Library\PackageCache\com.unity.modules.audio@1.0.0)
+    com.unity.modules.imageconversion@1.0.0 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\Game03-shared-motion-runtime-r2-20261209\Library\PackageCache\com.unity.modules.imageconversion@1.0.0)
+    com.unity.modules.screencapture@1.0.0 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\Game03-shared-motion-runtime-r2-20261209\Library\PackageCache\com.unity.modules.screencapture@1.0.0)
+    com.unity.modules.imgui@1.0.0 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\Game03-shared-motion-runtime-r2-20261209\Library\PackageCache\com.unity.modules.imgui@1.0.0)
+    com.unity.modules.jsonserialize@1.0.0 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\Game03-shared-motion-runtime-r2-20261209\Library\PackageCache\com.unity.modules.jsonserialize@1.0.0)
+    com.unity.modules.physics@1.0.0 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\Game03-shared-motion-runtime-r2-20261209\Library\PackageCache\com.unity.modules.physics@1.0.0)
+    com.unity.modules.ui@1.0.0 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\Game03-shared-motion-runtime-r2-20261209\Library\PackageCache\com.unity.modules.ui@1.0.0)
+    com.unity.modules.uielements@1.0.0 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\Game03-shared-motion-runtime-r2-20261209\Library\PackageCache\com.unity.modules.uielements@1.0.0)
+    com.unity.modules.animation@1.0.0 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\Game03-shared-motion-runtime-r2-20261209\Library\PackageCache\com.unity.modules.animation@1.0.0)
+    com.unity.modules.androidjni@1.0.0 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\Game03-shared-motion-runtime-r2-20261209\Library\PackageCache\com.unity.modules.androidjni@1.0.0)
+    com.unity.modules.assetbundle@1.0.0 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\Game03-shared-motion-runtime-r2-20261209\Library\PackageCache\com.unity.modules.assetbundle@1.0.0)
+    com.unity.modules.unitywebrequest@1.0.0 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\Game03-shared-motion-runtime-r2-20261209\Library\PackageCache\com.unity.modules.unitywebrequest@1.0.0)
+    com.unity.modules.unitywebrequesttexture@1.0.0 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\Game03-shared-motion-runtime-r2-20261209\Library\PackageCache\com.unity.modules.unitywebrequesttexture@1.0.0)
+    com.unity.modules.vr@1.0.0 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\Game03-shared-motion-runtime-r2-20261209\Library\PackageCache\com.unity.modules.vr@1.0.0)
+    com.unity.modules.xr@1.0.0 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\Game03-shared-motion-runtime-r2-20261209\Library\PackageCache\com.unity.modules.xr@1.0.0)
+    com.unity.modules.subsystems@1.0.0 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\Game03-shared-motion-runtime-r2-20261209\Library\PackageCache\com.unity.modules.subsystems@1.0.0)
+  Embedded packages:
+    com.neuralife.pico-xr@file:C:\Users\Ait\Desktop\Neuralife-worktrees\Game03-shared-motion-runtime-r2-20261209\Packages\com.neuralife.pico-xr (location: C:\Users\Ait\Desktop\Neuralife-worktrees\Game03-shared-motion-runtime-r2-20261209\Packages\com.neuralife.pico-xr)
+    com.neuralife.upper-limb-core@file:C:\Users\Ait\Desktop\Neuralife-worktrees\Game03-shared-motion-runtime-r2-20261209\Packages\com.neuralife.upper-limb-core (location: C:\Users\Ait\Desktop\Neuralife-worktrees\Game03-shared-motion-runtime-r2-20261209\Packages\com.neuralife.upper-limb-core)
+  Git packages:
+    com.unity.xr.openxr.picoxr@https://github.com/Pico-Developer/PICO-Unity-OpenXR-SDK.git#3aa3e62bff41df618529eeb60ff02c29a515dafe (location: C:\Users\Ait\Desktop\Neuralife-worktrees\Game03-shared-motion-runtime-r2-20261209\Library\PackageCache\com.unity.xr.openxr.picoxr@3aa3e62bff)
+  Local Tarball packages:
+    com.unity.cloud.gltfast@file:C:\Users\Ait\Desktop\Neuralife-worktrees\Game03-shared-motion-runtime-r2-20261209\Packages\com.unity.cloud.gltfast-6.13.1.tgz (location: C:\Users\Ait\Desktop\Neuralife-worktrees\Game03-shared-motion-runtime-r2-20261209\Library\PackageCache\com.unity.cloud.gltfast@b54c95539f6a)
+[Subsystems] Looking for new subsystems at path C:\Users\Ait\Desktop\Neuralife-worktrees\Game03-shared-motion-runtime-r2-20261209\Library\PackageCache\com.unity.xr.openxr@1.11.0
+[Subsystems] Looking for new subsystems at path C:\Users\Ait\Desktop\Neuralife-worktrees\Game03-shared-motion-runtime-r2-20261209\Library\PackageCache\com.unity.xr.openxr.picoxr@3aa3e62bff
+[Subsystems] Looking for invalid subsystems at path Library/PackageCache/com.unity.xr.openxr@1.11.0/Runtime/UnitySubsystemsManifest.json
+[Subsystems] Looking for invalid subsystems at path Library/PackageCache/com.unity.xr.openxr.picoxr@3aa3e62bff/Runtime/UnitySubsystemsManifest.json
+[Subsystems] No new subsystems found in resolved package list.
+[Package Manager] Done registering packages in 0.00 seconds
+Refreshing native plugins compatible for Editor in 28.94 ms, found 13 plugins.
+Preloading 0 native plugins for Editor in 0.00 ms.
+Initialize engine version: 2022.3.62f3c1 (1623fc0bbb97)
+[Subsystems] Discovering subsystems at path D:/SoftwareManagement/Unity/2022.3.62f3c1/Editor/Data/Resources/UnitySubsystems
+[Subsystems] Discovering subsystems at path C:/Users/Ait/Desktop/Neuralife-worktrees/Game03-shared-motion-runtime-r2-20261209/Assets
+[Subsystems] Discovering subsystems at path C:\Users\Ait\Desktop\Neuralife-worktrees\Game03-shared-motion-runtime-r2-20261209\Library\PackageCache\com.unity.xr.openxr@1.11.0
+[Subsystems] No descriptors matched for  examples in Library/PackageCache/com.unity.xr.openxr@1.11.0/Runtime/UnitySubsystemsManifest.json.
+[Subsystems] 1 'inputs' descriptors matched in Library/PackageCache/com.unity.xr.openxr@1.11.0/Runtime/UnitySubsystemsManifest.json
+[Subsystems] 1 'displays' descriptors matched in Library/PackageCache/com.unity.xr.openxr@1.11.0/Runtime/UnitySubsystemsManifest.json
+[Subsystems] No descriptors matched for  meshings in Library/PackageCache/com.unity.xr.openxr@1.11.0/Runtime/UnitySubsystemsManifest.json.
+[Subsystems] Discovering subsystems at path C:\Users\Ait\Desktop\Neuralife-worktrees\Game03-shared-motion-runtime-r2-20261209\Library\PackageCache\com.unity.xr.openxr.picoxr@3aa3e62bff
+[Subsystems] No descriptors matched for  examples in Library/PackageCache/com.unity.xr.openxr.picoxr@3aa3e62bff/Runtime/UnitySubsystemsManifest.json.
+[Subsystems] No descriptors matched for  inputs in Library/PackageCache/com.unity.xr.openxr.picoxr@3aa3e62bff/Runtime/UnitySubsystemsManifest.json.
+[Subsystems] No descriptors matched for  displays in Library/PackageCache/com.unity.xr.openxr.picoxr@3aa3e62bff/Runtime/UnitySubsystemsManifest.json.
+[Subsystems] 1 'meshings' descriptors matched in Library/PackageCache/com.unity.xr.openxr.picoxr@3aa3e62bff/Runtime/UnitySubsystemsManifest.json
+Forcing GfxDevice: Direct3D 11
+GfxDevice: creating device client; threaded=0; jobified=0
+Direct3D:
+    Version:  Direct3D 11.0 [level 11.1]
+    Renderer: NVIDIA GeForce RTX 4060 (ID=0x2882)
+    Vendor:   NVIDIA
+    VRAM:     7956 MB
+    Driver:   32.0.16.1088
+[Licensing::Client] Successfully resolved entitlement details
+Initialize mono
+Mono path[0] = 'D:/SoftwareManagement/Unity/2022.3.62f3c1/Editor/Data/Managed'
+Mono path[1] = 'D:/SoftwareManagement/Unity/2022.3.62f3c1/Editor/Data/MonoBleedingEdge/lib/mono/unityjit-win32'
+Mono config path = 'D:/SoftwareManagement/Unity/2022.3.62f3c1/Editor/Data/MonoBleedingEdge/etc'
+Using monoOptions --debugger-agent=transport=dt_socket,embedding=1,server=y,suspend=n,address=127.0.0.1:56428
+Using cacheserver namespaces - metadata:defaultmetadata, artifacts:defaultartifacts
+Using cacheserver namespaces - metadata:defaultmetadata, artifacts:defaultartifacts
+ImportWorker Server TCP listen port: 0
+Begin MonoManager ReloadAssembly
+Registering precompiled unity dll's ...
+Register platform support module: D:/SoftwareManagement/Unity/2022.3.62f3c1/Editor/Data/PlaybackEngines/WebGLSupport/UnityEditor.WebGL.Extensions.dll
+Register platform support module: D:/SoftwareManagement/Unity/2022.3.62f3c1/Editor/Data/PlaybackEngines/WindowsStandaloneSupport/UnityEditor.WindowsStandalone.Extensions.dll
+Registered in 0.008919 seconds.
+- Loaded All Assemblies, in  0.212 seconds
+Native extension for WindowsStandalone target not found
+Native extension for WebGL target not found
+Mono: successfully reloaded assembly
+- Finished resetting the current domain, in  0.138 seconds
+Domain Reload Profiling: 349ms
+	BeginReloadAssembly (63ms)
+		ExecutionOrderSort (0ms)
+		DisableScriptedObjects (0ms)
+		BackupInstance (0ms)
+		ReleaseScriptingObjects (0ms)
+		CreateAndSetChildDomain (0ms)
+	RebuildCommonClasses (20ms)
+	RebuildNativeTypeToScriptingClass (6ms)
+	initialDomainReloadingComplete (41ms)
+	LoadAllAssembliesAndSetupDomain (81ms)
+		LoadAssemblies (61ms)
+		RebuildTransferFunctionScriptingTraits (0ms)
+		AnalyzeDomain (80ms)
+			TypeCache.Refresh (78ms)
+				TypeCache.ScanAssembly (71ms)
+			ScanForSourceGeneratedMonoScriptInfo (0ms)
+			ResolveRequiredComponents (0ms)
+	FinalizeReload (138ms)
+		ReleaseScriptCaches (0ms)
+		RebuildScriptCaches (0ms)
+		SetupLoadedEditorAssemblies (112ms)
+			LogAssemblyErrors (0ms)
+			InitializePlatformSupportModulesInManaged (6ms)
+			SetLoadedEditorAssemblies (3ms)
+			RefreshPlugins (0ms)
+			BeforeProcessingInitializeOnLoad (1ms)
+			ProcessInitializeOnLoadAttributes (76ms)
+			ProcessInitializeOnLoadMethodAttributes (26ms)
+			AfterProcessingInitializeOnLoad (0ms)
+			EditorAssembliesLoaded (0ms)
+		ExecutionOrderSort2 (0ms)
+		AwakeInstancesAfterBackupRestoration (0ms)
+[Licensing::Client] Successfully resolved entitlement details
+Application.AssetDatabase Initial Refresh Start
+The GUID inside 'Assets/VirtualHand/Tests/PlayMode/UpperLimbR64RuntimeReachContinuityPlayModeTests.cs.meta' cannot be extracted by the YAML Parser. Attempting to extract it via string matching instead. Please verify the file does not contain unexpected data.
+The GUID inside 'Assets/VirtualHand/Tests/PlayMode/UpperLimbR66ForearmPronationPlayModeTests.cs.meta' cannot be extracted by the YAML Parser. Attempting to extract it via string matching instead. Please verify the file does not contain unexpected data.
+[ScriptCompilation] Requested script compilation because: Assetdatabase observed changes in script compilation related files
+info: Microsoft.Hosting.Lifetime[14]
+      Now listening on: http://localhost:80
+info: Microsoft.Hosting.Lifetime[0]
+      Application started. Press Ctrl+C to shut down.
+info: Microsoft.Hosting.Lifetime[0]
+      Hosting environment: Production
+info: Microsoft.Hosting.Lifetime[0]
+      Content root path: C:\Users\Ait\Desktop\Neuralife-worktrees\Game03-shared-motion-runtime-r2-20261209\
+info: Microsoft.AspNetCore.Hosting.Diagnostics[1]
+      Request starting HTTP/2 POST http://ilpp/UnityILPP.PostProcessing/Ping application/grpc -
+info: Microsoft.AspNetCore.Routing.EndpointMiddleware[0]
+      Executing endpoint 'gRPC - /UnityILPP.PostProcessing/Ping'
+info: Microsoft.AspNetCore.Routing.EndpointMiddleware[1]
+      Executed endpoint 'gRPC - /UnityILPP.PostProcessing/Ping'
+info: Microsoft.AspNetCore.Hosting.Diagnostics[2]
+      Request finished HTTP/2 POST http://ilpp/UnityILPP.PostProcessing/Ping application/grpc - - 200 - application/grpc 25.1788ms
+Starting: D:\SoftwareManagement\Unity\2022.3.62f3c1\Editor\Data\bee_backend.exe --ipc --defer-dag-verification --dagfile="Library/Bee/1900b0aE.dag" --continue-on-failure --profile="Library/Bee/backend1.traceevents" ScriptAssemblies
+WorkingDir: C:/Users/Ait/Desktop/Neuralife-worktrees/Game03-shared-motion-runtime-r2-20261209
+DisplayProgressbar: Compiling Scripts
+info: Microsoft.AspNetCore.Hosting.Diagnostics[1]
+      Request starting HTTP/2 POST http://ilpp/UnityILPP.PostProcessing/ConfigurePostProcessors application/grpc -
+info: Microsoft.AspNetCore.Routing.EndpointMiddleware[0]
+      Executing endpoint 'gRPC - /UnityILPP.PostProcessing/ConfigurePostProcessors'
+warn: Unity.ILPP.Runner.PostProcessingAssemblyLoadContext[0]
+      Assembly system.runtime.interopservices.windowsruntime has duplicate hint path. Ignoring "D:\SoftwareManagement\Unity\2022.3.62f3c1\Editor\Data\UnityReferenceAssemblies\unity-4.8-api\Facades\System.Runtime.InteropServices.WindowsRuntime.dll" in favor of "D:\SoftwareManagement\Unity\2022.3.62f3c1\Editor\Data\NetStandard\Extensions\2.0.0\System.Runtime.InteropServices.WindowsRuntime.dll"
+warn: Unity.ILPP.Runner.PostProcessingAssemblyLoadContext[0]
+      Assembly system.componentmodel.composition has duplicate hint path. Ignoring "D:\SoftwareManagement\Unity\2022.3.62f3c1\Editor\Data\UnityReferenceAssemblies\unity-4.8-api\System.ComponentModel.Composition.dll" in favor of "D:\SoftwareManagement\Unity\2022.3.62f3c1\Editor\Data\NetStandard\compat\2.1.0\shims\netfx\System.ComponentModel.Composition.dll"
+info: Unity.ILPP.Runner.PostProcessingAssemblyLoadContext[0]
+      Resolved Unity.Burst.Cecil, Version=0.11.4.0, Culture=neutral, PublicKeyToken=50cebf1cceb9d05e with Library\PackageCache\com.unity.burst@1.8.21\Unity.Burst.CodeGen\Unity.Burst.Cecil.dll
+info: Microsoft.AspNetCore.Routing.EndpointMiddleware[1]
+      Executed endpoint 'gRPC - /UnityILPP.PostProcessing/ConfigurePostProcessors'
+info: Microsoft.AspNetCore.Hosting.Diagnostics[2]
+      Request finished HTTP/2 POST http://ilpp/UnityILPP.PostProcessing/ConfigurePostProcessors application/grpc - - 200 - application/grpc 22.3933ms
+info: Microsoft.AspNetCore.Hosting.Diagnostics[1]
+      Request starting HTTP/2 POST http://ilpp/UnityILPP.PostProcessing/PostProcessAssembly application/grpc -
+info: Microsoft.AspNetCore.Routing.EndpointMiddleware[0]
+      Executing endpoint 'gRPC - /UnityILPP.PostProcessing/PostProcessAssembly'
+info: Unity.ILPP.Runner.PostProcessingPipeline[0]
+      Processing assembly Library/Bee/artifacts/1900b0aE.dag/Neuralife.UpperLimb.Core.dll, with 121 defines and 195 references
+info: Unity.ILPP.Runner.PostProcessingPipeline[0]
+      processors: zzzUnity.Burst.CodeGen.BurstILPostProcessor
+info: Unity.ILPP.Runner.PostProcessingPipeline[0]
+      running zzzUnity.Burst.CodeGen.BurstILPostProcessor
+info: Microsoft.AspNetCore.Routing.EndpointMiddleware[1]
+      Executed endpoint 'gRPC - /UnityILPP.PostProcessing/PostProcessAssembly'
+info: Microsoft.AspNetCore.Hosting.Diagnostics[2]
+      Request finished HTTP/2 POST http://ilpp/UnityILPP.PostProcessing/PostProcessAssembly application/grpc - - 200 - application/grpc 13.9363ms
+info: Microsoft.AspNetCore.Hosting.Diagnostics[1]
+      Request starting HTTP/2 POST http://ilpp/UnityILPP.PostProcessing/PostProcessAssembly application/grpc -
+info: Microsoft.AspNetCore.Hosting.Diagnostics[1]
+      Request starting HTTP/2 POST http://ilpp/UnityILPP.PostProcessing/PostProcessAssembly application/grpc -
+info: Microsoft.AspNetCore.Routing.EndpointMiddleware[0]
+      Executing endpoint 'gRPC - /UnityILPP.PostProcessing/PostProcessAssembly'
+info: Microsoft.AspNetCore.Routing.EndpointMiddleware[0]
+      Executing endpoint 'gRPC - /UnityILPP.PostProcessing/PostProcessAssembly'
+info: Unity.ILPP.Runner.PostProcessingPipeline[0]
+      Processing assembly Library/Bee/artifacts/1900b0aE.dag/VirtualHand.AvatarMeshRegionBuilder.Editor.dll, with 119 defines and 220 references
+info: Unity.ILPP.Runner.PostProcessingPipeline[0]
+      processors: zzzUnity.Burst.CodeGen.BurstILPostProcessor
+info: Unity.ILPP.Runner.PostProcessingPipeline[0]
+      Processing assembly Library/Bee/artifacts/1900b0aE.dag/VirtualHand.AvatarMeshRegionBuilder.Editor.Tests.dll, with 119 defines and 218 references
+info: Unity.ILPP.Runner.PostProcessingPipeline[0]
+      processors: zzzUnity.Burst.CodeGen.BurstILPostProcessor
+info: Unity.ILPP.Runner.PostProcessingPipeline[0]
+      running zzzUnity.Burst.CodeGen.BurstILPostProcessor
+info: Unity.ILPP.Runner.PostProcessingPipeline[0]
+      running zzzUnity.Burst.CodeGen.BurstILPostProcessor
+info: Microsoft.AspNetCore.Routing.EndpointMiddleware[1]
+      Executed endpoint 'gRPC - /UnityILPP.PostProcessing/PostProcessAssembly'
+info: Microsoft.AspNetCore.Hosting.Diagnostics[2]
+      Request finished HTTP/2 POST http://ilpp/UnityILPP.PostProcessing/PostProcessAssembly application/grpc - - 200 - application/grpc 2.6649ms
+info: Microsoft.AspNetCore.Routing.EndpointMiddleware[1]
+      Executed endpoint 'gRPC - /UnityILPP.PostProcessing/PostProcessAssembly'
+info: Microsoft.AspNetCore.Hosting.Diagnostics[2]
+      Request finished HTTP/2 POST http://ilpp/UnityILPP.PostProcessing/PostProcessAssembly application/grpc - - 200 - application/grpc 2.9670ms
+info: Microsoft.AspNetCore.Hosting.Diagnostics[1]
+      Request starting HTTP/2 POST http://ilpp/UnityILPP.PostProcessing/PostProcessAssembly application/grpc -
+info: Microsoft.AspNetCore.Routing.EndpointMiddleware[0]
+      Executing endpoint 'gRPC - /UnityILPP.PostProcessing/PostProcessAssembly'
+info: Unity.ILPP.Runner.PostProcessingPipeline[0]
+      Processing assembly Library/Bee/artifacts/1900b0aE.dag/Neuralife.VirtualHand.Runtime.dll, with 122 defines and 199 references
+info: Unity.ILPP.Runner.PostProcessingPipeline[0]
+      processors: zzzUnity.Burst.CodeGen.BurstILPostProcessor
+info: Unity.ILPP.Runner.PostProcessingPipeline[0]
+      running zzzUnity.Burst.CodeGen.BurstILPostProcessor
+info: Microsoft.AspNetCore.Routing.EndpointMiddleware[1]
+      Executed endpoint 'gRPC - /UnityILPP.PostProcessing/PostProcessAssembly'
+info: Microsoft.AspNetCore.Hosting.Diagnostics[2]
+      Request finished HTTP/2 POST http://ilpp/UnityILPP.PostProcessing/PostProcessAssembly application/grpc - - 200 - application/grpc 4.3847ms
+info: Microsoft.AspNetCore.Hosting.Diagnostics[1]
+      Request starting HTTP/2 POST http://ilpp/UnityILPP.PostProcessing/PostProcessAssembly application/grpc -
+info: Microsoft.AspNetCore.Routing.EndpointMiddleware[0]
+      Executing endpoint 'gRPC - /UnityILPP.PostProcessing/PostProcessAssembly'
+info: Unity.ILPP.Runner.PostProcessingPipeline[0]
+      Processing assembly Library/Bee/artifacts/1900b0aE.dag/Game03Integration.PlayModeTests.dll, with 121 defines and 197 references
+info: Unity.ILPP.Runner.PostProcessingPipeline[0]
+      processors: zzzUnity.Burst.CodeGen.BurstILPostProcessor
+info: Unity.ILPP.Runner.PostProcessingPipeline[0]
+      running zzzUnity.Burst.CodeGen.BurstILPostProcessor
+info: Microsoft.AspNetCore.Hosting.Diagnostics[1]
+      Request starting HTTP/2 POST http://ilpp/UnityILPP.PostProcessing/PostProcessAssembly application/grpc -
+info: Microsoft.AspNetCore.Routing.EndpointMiddleware[0]
+      Executing endpoint 'gRPC - /UnityILPP.PostProcessing/PostProcessAssembly'
+info: Unity.ILPP.Runner.PostProcessingPipeline[0]
+      Processing assembly Library/Bee/artifacts/1900b0aE.dag/HandSyncLab.Runtime.dll, with 121 defines and 198 references
+info: Unity.ILPP.Runner.PostProcessingPipeline[0]
+      processors: zzzUnity.Burst.CodeGen.BurstILPostProcessor
+info: Unity.ILPP.Runner.PostProcessingPipeline[0]
+      running zzzUnity.Burst.CodeGen.BurstILPostProcessor
+info: Microsoft.AspNetCore.Routing.EndpointMiddleware[1]
+      Executed endpoint 'gRPC - /UnityILPP.PostProcessing/PostProcessAssembly'
+info: Microsoft.AspNetCore.Routing.EndpointMiddleware[1]
+      Executed endpoint 'gRPC - /UnityILPP.PostProcessing/PostProcessAssembly'
+info: Microsoft.AspNetCore.Hosting.Diagnostics[2]
+      Request finished HTTP/2 POST http://ilpp/UnityILPP.PostProcessing/PostProcessAssembly application/grpc - - 200 - application/grpc 107.7150ms
+info: Microsoft.AspNetCore.Hosting.Diagnostics[2]
+      Request finished HTTP/2 POST http://ilpp/UnityILPP.PostProcessing/PostProcessAssembly application/grpc - - 200 - application/grpc 45.5554ms
+info: Microsoft.AspNetCore.Hosting.Diagnostics[1]
+      Request starting HTTP/2 POST http://ilpp/UnityILPP.PostProcessing/PostProcessAssembly application/grpc -
+info: Microsoft.AspNetCore.Routing.EndpointMiddleware[0]
+      Executing endpoint 'gRPC - /UnityILPP.PostProcessing/PostProcessAssembly'
+info: Unity.ILPP.Runner.PostProcessingPipeline[0]
+      Processing assembly Library/Bee/artifacts/1900b0aE.dag/Neuralife.VirtualHand.Tests.dll, with 120 defines and 220 references
+info: Unity.ILPP.Runner.PostProcessingPipeline[0]
+      processors: zzzUnity.Burst.CodeGen.BurstILPostProcessor
+info: Unity.ILPP.Runner.PostProcessingPipeline[0]
+      running zzzUnity.Burst.CodeGen.BurstILPostProcessor
+info: Microsoft.AspNetCore.Routing.EndpointMiddleware[1]
+      Executed endpoint 'gRPC - /UnityILPP.PostProcessing/PostProcessAssembly'
+info: Microsoft.AspNetCore.Hosting.Diagnostics[2]
+      Request finished HTTP/2 POST http://ilpp/UnityILPP.PostProcessing/PostProcessAssembly application/grpc - - 200 - application/grpc 3.7755ms
+info: Microsoft.AspNetCore.Hosting.Diagnostics[1]
+      Request starting HTTP/2 POST http://ilpp/UnityILPP.PostProcessing/PostProcessAssembly application/grpc -
+info: Microsoft.AspNetCore.Routing.EndpointMiddleware[0]
+      Executing endpoint 'gRPC - /UnityILPP.PostProcessing/PostProcessAssembly'
+info: Unity.ILPP.Runner.PostProcessingPipeline[0]
+      Processing assembly Library/Bee/artifacts/1900b0aE.dag/StreetCrossing.Integration.dll, with 121 defines and 201 references
+info: Unity.ILPP.Runner.PostProcessingPipeline[0]
+      processors: zzzUnity.Burst.CodeGen.BurstILPostProcessor
+info: Unity.ILPP.Runner.PostProcessingPipeline[0]
+      running zzzUnity.Burst.CodeGen.BurstILPostProcessor
+info: Microsoft.AspNetCore.Hosting.Diagnostics[1]
+      Request starting HTTP/2 POST http://ilpp/UnityILPP.PostProcessing/PostProcessAssembly application/grpc -
+info: Microsoft.AspNetCore.Routing.EndpointMiddleware[0]
+      Executing endpoint 'gRPC - /UnityILPP.PostProcessing/PostProcessAssembly'
+info: Unity.ILPP.Runner.PostProcessingPipeline[0]
+      Processing assembly Library/Bee/artifacts/1900b0aE.dag/HandSyncLab.Editor.dll, with 119 defines and 219 references
+info: Unity.ILPP.Runner.PostProcessingPipeline[0]
+      processors: zzzUnity.Burst.CodeGen.BurstILPostProcessor
+info: Unity.ILPP.Runner.PostProcessingPipeline[0]
+      running zzzUnity.Burst.CodeGen.BurstILPostProcessor
+info: Microsoft.AspNetCore.Hosting.Diagnostics[1]
+      Request starting HTTP/2 POST http://ilpp/UnityILPP.PostProcessing/PostProcessAssembly application/grpc -
+info: Microsoft.AspNetCore.Routing.EndpointMiddleware[0]
+      Executing endpoint 'gRPC - /UnityILPP.PostProcessing/PostProcessAssembly'
+info: Unity.ILPP.Runner.PostProcessingPipeline[0]
+      Processing assembly Library/Bee/artifacts/1900b0aE.dag/UpperLimbMetrics.EditModeTests.dll, with 119 defines and 219 references
+info: Unity.ILPP.Runner.PostProcessingPipeline[0]
+      processors: zzzUnity.Burst.CodeGen.BurstILPostProcessor
+info: Unity.ILPP.Runner.PostProcessingPipeline[0]
+      running zzzUnity.Burst.CodeGen.BurstILPostProcessor
+info: Microsoft.AspNetCore.Hosting.Diagnostics[1]
+      Request starting HTTP/2 POST http://ilpp/UnityILPP.PostProcessing/PostProcessAssembly application/grpc -
+info: Microsoft.AspNetCore.Routing.EndpointMiddleware[0]
+      Executing endpoint 'gRPC - /UnityILPP.PostProcessing/PostProcessAssembly'
+info: Unity.ILPP.Runner.PostProcessingPipeline[0]
+      Processing assembly Library/Bee/artifacts/1900b0aE.dag/Game03Integration.Tests.dll, with 119 defines and 221 references
+info: Unity.ILPP.Runner.PostProcessingPipeline[0]
+      processors: zzzUnity.Burst.CodeGen.BurstILPostProcessor
+info: Unity.ILPP.Runner.PostProcessingPipeline[0]
+      running zzzUnity.Burst.CodeGen.BurstILPostProcessor
+info: Microsoft.AspNetCore.Hosting.Diagnostics[1]
+      Request starting HTTP/2 POST http://ilpp/UnityILPP.PostProcessing/PostProcessAssembly application/grpc -
+info: Microsoft.AspNetCore.Routing.EndpointMiddleware[0]
+      Executing endpoint 'gRPC - /UnityILPP.PostProcessing/PostProcessAssembly'
+info: Unity.ILPP.Runner.PostProcessingPipeline[0]
+      Processing assembly Library/Bee/artifacts/1900b0aE.dag/StreetCrossing.EditModeTests.dll, with 119 defines and 221 references
+info: Unity.ILPP.Runner.PostProcessingPipeline[0]
+      processors: zzzUnity.Burst.CodeGen.BurstILPostProcessor
+info: Unity.ILPP.Runner.PostProcessingPipeline[0]
+      running zzzUnity.Burst.CodeGen.BurstILPostProcessor
+info: Microsoft.AspNetCore.Hosting.Diagnostics[1]
+      Request starting HTTP/2 POST http://ilpp/UnityILPP.PostProcessing/PostProcessAssembly application/grpc -
+info: Microsoft.AspNetCore.Routing.EndpointMiddleware[0]
+      Executing endpoint 'gRPC - /UnityILPP.PostProcessing/PostProcessAssembly'
+info: Microsoft.AspNetCore.Hosting.Diagnostics[1]
+      Request starting HTTP/2 POST http://ilpp/UnityILPP.PostProcessing/PostProcessAssembly application/grpc -
+info: Microsoft.AspNetCore.Routing.EndpointMiddleware[0]
+      Executing endpoint 'gRPC - /UnityILPP.PostProcessing/PostProcessAssembly'
+info: Unity.ILPP.Runner.PostProcessingPipeline[0]
+      Processing assembly Library/Bee/artifacts/1900b0aE.dag/UpperLimbTaskLab.Editor.dll, with 119 defines and 221 references
+info: Unity.ILPP.Runner.PostProcessingPipeline[0]
+      processors: zzzUnity.Burst.CodeGen.BurstILPostProcessor
+info: Unity.ILPP.Runner.PostProcessingPipeline[0]
+      Processing assembly Library/Bee/artifacts/1900b0aE.dag/UpperLimbTaskLab.Runtime.dll, with 121 defines and 199 references
+info: Unity.ILPP.Runner.PostProcessingPipeline[0]
+      processors: zzzUnity.Burst.CodeGen.BurstILPostProcessor
+info: Unity.ILPP.Runner.PostProcessingPipeline[0]
+      running zzzUnity.Burst.CodeGen.BurstILPostProcessor
+info: Unity.ILPP.Runner.PostProcessingPipeline[0]
+      running zzzUnity.Burst.CodeGen.BurstILPostProcessor
+info: Microsoft.AspNetCore.Hosting.Diagnostics[1]
+      Request starting HTTP/2 POST http://ilpp/UnityILPP.PostProcessing/PostProcessAssembly application/grpc -
+info: Microsoft.AspNetCore.Routing.EndpointMiddleware[0]
+      Executing endpoint 'gRPC - /UnityILPP.PostProcessing/PostProcessAssembly'
+info: Unity.ILPP.Runner.PostProcessingPipeline[0]
+      Processing assembly Library/Bee/artifacts/1900b0aE.dag/Neuralife.VirtualHand.PlayTests.dll, with 121 defines and 196 references
+info: Unity.ILPP.Runner.PostProcessingPipeline[0]
+      processors: zzzUnity.Burst.CodeGen.BurstILPostProcessor
+info: Unity.ILPP.Runner.PostProcessingPipeline[0]
+      running zzzUnity.Burst.CodeGen.BurstILPostProcessor
+info: Microsoft.AspNetCore.Hosting.Diagnostics[1]
+      Request starting HTTP/2 POST http://ilpp/UnityILPP.PostProcessing/PostProcessAssembly application/grpc -
+info: Microsoft.AspNetCore.Routing.EndpointMiddleware[0]
+      Executing endpoint 'gRPC - /UnityILPP.PostProcessing/PostProcessAssembly'
+info: Unity.ILPP.Runner.PostProcessingPipeline[0]
+      Processing assembly Library/Bee/artifacts/1900b0aE.dag/UpperLimbMetrics.Runtime.dll, with 121 defines and 198 references
+info: Unity.ILPP.Runner.PostProcessingPipeline[0]
+      processors: zzzUnity.Burst.CodeGen.BurstILPostProcessor
+info: Microsoft.AspNetCore.Hosting.Diagnostics[1]
+      Request starting HTTP/2 POST http://ilpp/UnityILPP.PostProcessing/PostProcessAssembly application/grpc -
+info: Microsoft.AspNetCore.Routing.EndpointMiddleware[0]
+      Executing endpoint 'gRPC - /UnityILPP.PostProcessing/PostProcessAssembly'
+info: Unity.ILPP.Runner.PostProcessingPipeline[0]
+      Processing assembly Library/Bee/artifacts/1900b0aE.dag/Neuralife.VirtualHand.Editor.dll, with 119 defines and 220 references
+info: Unity.ILPP.Runner.PostProcessingPipeline[0]
+      processors: zzzUnity.Burst.CodeGen.BurstILPostProcessor
+info: Unity.ILPP.Runner.PostProcessingPipeline[0]
+      running zzzUnity.Burst.CodeGen.BurstILPostProcessor
+info: Unity.ILPP.Runner.PostProcessingPipeline[0]
+      running zzzUnity.Burst.CodeGen.BurstILPostProcessor
+info: Microsoft.AspNetCore.Routing.EndpointMiddleware[1]
+      Executed endpoint 'gRPC - /UnityILPP.PostProcessing/PostProcessAssembly'
+info: Microsoft.AspNetCore.Routing.EndpointMiddleware[1]
+      Executed endpoint 'gRPC - /UnityILPP.PostProcessing/PostProcessAssembly'
+info: Microsoft.AspNetCore.Hosting.Diagnostics[2]
+      Request finished HTTP/2 POST http://ilpp/UnityILPP.PostProcessing/PostProcessAssembly application/grpc - - 200 - application/grpc 735.5886ms
+info: Microsoft.AspNetCore.Hosting.Diagnostics[2]
+      Request finished HTTP/2 POST http://ilpp/UnityILPP.PostProcessing/PostProcessAssembly application/grpc - - 200 - application/grpc 750.9658ms
+info: Microsoft.AspNetCore.Routing.EndpointMiddleware[1]
+      Executed endpoint 'gRPC - /UnityILPP.PostProcessing/PostProcessAssembly'
+info: Microsoft.AspNetCore.Hosting.Diagnostics[2]
+      Request finished HTTP/2 POST http://ilpp/UnityILPP.PostProcessing/PostProcessAssembly application/grpc - - 200 - application/grpc 318.6830ms
+info: Microsoft.AspNetCore.Routing.EndpointMiddleware[1]
+      Executed endpoint 'gRPC - /UnityILPP.PostProcessing/PostProcessAssembly'
+info: Microsoft.AspNetCore.Hosting.Diagnostics[2]
+      Request finished HTTP/2 POST http://ilpp/UnityILPP.PostProcessing/PostProcessAssembly application/grpc - - 200 - application/grpc 255.0781ms
+info: Microsoft.AspNetCore.Routing.EndpointMiddleware[1]
+      Executed endpoint 'gRPC - /UnityILPP.PostProcessing/PostProcessAssembly'
+info: Microsoft.AspNetCore.Hosting.Diagnostics[2]
+      Request finished HTTP/2 POST http://ilpp/UnityILPP.PostProcessing/PostProcessAssembly application/grpc - - 200 - application/grpc 581.8165ms
+info: Microsoft.AspNetCore.Routing.EndpointMiddleware[1]
+      Executed endpoint 'gRPC - /UnityILPP.PostProcessing/PostProcessAssembly'
+info: Microsoft.AspNetCore.Hosting.Diagnostics[2]
+      Request finished HTTP/2 POST http://ilpp/UnityILPP.PostProcessing/PostProcessAssembly application/grpc - - 200 - application/grpc 255.9178ms
+info: Microsoft.AspNetCore.Routing.EndpointMiddleware[1]
+      Executed endpoint 'gRPC - /UnityILPP.PostProcessing/PostProcessAssembly'
+info: Microsoft.AspNetCore.Hosting.Diagnostics[2]
+      Request finished HTTP/2 POST http://ilpp/UnityILPP.PostProcessing/PostProcessAssembly application/grpc - - 200 - application/grpc 442.8285ms
+info: Microsoft.AspNetCore.Routing.EndpointMiddleware[1]
+      Executed endpoint 'gRPC - /UnityILPP.PostProcessing/PostProcessAssembly'
+info: Microsoft.AspNetCore.Hosting.Diagnostics[2]
+      Request finished HTTP/2 POST http://ilpp/UnityILPP.PostProcessing/PostProcessAssembly application/grpc - - 200 - application/grpc 195.7439ms
+info: Microsoft.AspNetCore.Routing.EndpointMiddleware[1]
+      Executed endpoint 'gRPC - /UnityILPP.PostProcessing/PostProcessAssembly'
+info: Microsoft.AspNetCore.Routing.EndpointMiddleware[1]
+      Executed endpoint 'gRPC - /UnityILPP.PostProcessing/PostProcessAssembly'
+info: Microsoft.AspNetCore.Hosting.Diagnostics[2]
+      Request finished HTTP/2 POST http://ilpp/UnityILPP.PostProcessing/PostProcessAssembly application/grpc - - 200 - application/grpc 42.2970ms
+info: Microsoft.AspNetCore.Hosting.Diagnostics[2]
+      Request finished HTTP/2 POST http://ilpp/UnityILPP.PostProcessing/PostProcessAssembly application/grpc - - 200 - application/grpc 42.5956ms
+info: Microsoft.AspNetCore.Hosting.Diagnostics[1]
+      Request starting HTTP/2 POST http://ilpp/UnityILPP.PostProcessing/PostProcessAssembly application/grpc -
+info: Microsoft.AspNetCore.Hosting.Diagnostics[1]
+      Request starting HTTP/2 POST http://ilpp/UnityILPP.PostProcessing/PostProcessAssembly application/grpc -
+info: Microsoft.AspNetCore.Routing.EndpointMiddleware[0]
+      Executing endpoint 'gRPC - /UnityILPP.PostProcessing/PostProcessAssembly'
+info: Microsoft.AspNetCore.Routing.EndpointMiddleware[0]
+      Executing endpoint 'gRPC - /UnityILPP.PostProcessing/PostProcessAssembly'
+info: Unity.ILPP.Runner.PostProcessingPipeline[0]
+      Processing assembly Library/Bee/artifacts/1900b0aE.dag/StreetCrossing.PlayModeTests.dll, with 121 defines and 202 references
+info: Unity.ILPP.Runner.PostProcessingPipeline[0]
+      Processing assembly Library/Bee/artifacts/1900b0aE.dag/UpperLimbMetrics.Editor.dll, with 119 defines and 222 references
+info: Unity.ILPP.Runner.PostProcessingPipeline[0]
+      processors: zzzUnity.Burst.CodeGen.BurstILPostProcessor
+info: Unity.ILPP.Runner.PostProcessingPipeline[0]
+      processors: zzzUnity.Burst.CodeGen.BurstILPostProcessor
+info: Unity.ILPP.Runner.PostProcessingPipeline[0]
+      running zzzUnity.Burst.CodeGen.BurstILPostProcessor
+info: Unity.ILPP.Runner.PostProcessingPipeline[0]
+      running zzzUnity.Burst.CodeGen.BurstILPostProcessor
+info: Microsoft.AspNetCore.Routing.EndpointMiddleware[1]
+      Executed endpoint 'gRPC - /UnityILPP.PostProcessing/PostProcessAssembly'
+info: Microsoft.AspNetCore.Routing.EndpointMiddleware[1]
+      Executed endpoint 'gRPC - /UnityILPP.PostProcessing/PostProcessAssembly'
+info: Microsoft.AspNetCore.Hosting.Diagnostics[2]
+      Request finished HTTP/2 POST http://ilpp/UnityILPP.PostProcessing/PostProcessAssembly application/grpc - - 200 - application/grpc 4.0414ms
+info: Microsoft.AspNetCore.Hosting.Diagnostics[2]
+      Request finished HTTP/2 POST http://ilpp/UnityILPP.PostProcessing/PostProcessAssembly application/grpc - - 200 - application/grpc 4.0626ms
+info: Microsoft.AspNetCore.Hosting.Diagnostics[1]
+      Request starting HTTP/2 POST http://ilpp/UnityILPP.PostProcessing/PostProcessAssembly application/grpc -
+info: Microsoft.AspNetCore.Routing.EndpointMiddleware[0]
+      Executing endpoint 'gRPC - /UnityILPP.PostProcessing/PostProcessAssembly'
+info: Unity.ILPP.Runner.PostProcessingPipeline[0]
+      Processing assembly Library/Bee/artifacts/1900b0aE.dag/Neuralife.VirtualHand.Editor.Tests.dll, with 119 defines and 219 references
+info: Unity.ILPP.Runner.PostProcessingPipeline[0]
+      processors: zzzUnity.Burst.CodeGen.BurstILPostProcessor
+info: Unity.ILPP.Runner.PostProcessingPipeline[0]
+      running zzzUnity.Burst.CodeGen.BurstILPostProcessor
+info: Microsoft.AspNetCore.Routing.EndpointMiddleware[1]
+      Executed endpoint 'gRPC - /UnityILPP.PostProcessing/PostProcessAssembly'
+info: Microsoft.AspNetCore.Hosting.Diagnostics[2]
+      Request finished HTTP/2 POST http://ilpp/UnityILPP.PostProcessing/PostProcessAssembly application/grpc - - 200 - application/grpc 184.0144ms
+info: Microsoft.AspNetCore.Hosting.Diagnostics[1]
+      Request starting HTTP/2 POST http://ilpp/UnityILPP.PostProcessing/PostProcessAssembly application/grpc -
+info: Microsoft.AspNetCore.Hosting.Diagnostics[1]
+      Request starting HTTP/2 POST http://ilpp/UnityILPP.PostProcessing/PostProcessAssembly application/grpc -
+info: Microsoft.AspNetCore.Routing.EndpointMiddleware[0]
+      Executing endpoint 'gRPC - /UnityILPP.PostProcessing/PostProcessAssembly'
+info: Microsoft.AspNetCore.Routing.EndpointMiddleware[0]
+      Executing endpoint 'gRPC - /UnityILPP.PostProcessing/PostProcessAssembly'
+info: Unity.ILPP.Runner.PostProcessingPipeline[0]
+      Processing assembly Library/Bee/artifacts/1900b0aE.dag/UpperLimbMetrics.PlayModeTests.dll, with 121 defines and 200 references
+info: Unity.ILPP.Runner.PostProcessingPipeline[0]
+      Processing assembly Library/Bee/artifacts/1900b0aE.dag/UpperLimbTaskLab.PlayModeTests.dll, with 121 defines and 199 references
+info: Unity.ILPP.Runner.PostProcessingPipeline[0]
+      processors: zzzUnity.Burst.CodeGen.BurstILPostProcessor
+info: Unity.ILPP.Runner.PostProcessingPipeline[0]
+      processors: zzzUnity.Burst.CodeGen.BurstILPostProcessor
+info: Unity.ILPP.Runner.PostProcessingPipeline[0]
+      running zzzUnity.Burst.CodeGen.BurstILPostProcessor
+info: Unity.ILPP.Runner.PostProcessingPipeline[0]
+      running zzzUnity.Burst.CodeGen.BurstILPostProcessor
+info: Microsoft.AspNetCore.Routing.EndpointMiddleware[1]
+      Executed endpoint 'gRPC - /UnityILPP.PostProcessing/PostProcessAssembly'
+info: Microsoft.AspNetCore.Routing.EndpointMiddleware[1]
+      Executed endpoint 'gRPC - /UnityILPP.PostProcessing/PostProcessAssembly'
+info: Microsoft.AspNetCore.Hosting.Diagnostics[2]
+      Request finished HTTP/2 POST http://ilpp/UnityILPP.PostProcessing/PostProcessAssembly application/grpc - - 200 - application/grpc 3.1492ms
+info: Microsoft.AspNetCore.Hosting.Diagnostics[2]
+      Request finished HTTP/2 POST http://ilpp/UnityILPP.PostProcessing/PostProcessAssembly application/grpc - - 200 - application/grpc 3.1600ms
+ExitCode: 0 Duration: 2s785ms
+[676/936    0s] ILPP-Configuration Library/ilpp-configuration.nevergeneratedoutput
+[848/936    0s] Csc Library/Bee/artifacts/1900b0aE.dag/Neuralife.UpperLimb.Core.dll (+2 others)
+[           0s] Csc Library/Bee/artifacts/1900b0aE.dag/Neuralife.UpperLimb.Core.dll (+2 others) [CacheWrite 00000000000000000000000000000003]
+[849/936    0s] ILPostProcess Library/Bee/artifacts/1900b0aE.dag/post-processed/Neuralife.UpperLimb.Core.dll (+pdb)
+Processing assembly Library/Bee/artifacts/1900b0aE.dag/Neuralife.UpperLimb.Core.dll, with 121 defines and 195 references
+
+processors: zzzUnity.Burst.CodeGen.BurstILPostProcessor
+
+running zzzUnity.Burst.CodeGen.BurstILPostProcessor
+[850/936    0s] CopyFiles Library/ScriptAssemblies/Neuralife.UpperLimb.Core.pdb
+[851/936    0s] CopyFiles Library/ScriptAssemblies/Neuralife.UpperLimb.Core.dll
+[852/936    0s] Csc Library/Bee/artifacts/1900b0aE.dag/Neuralife.VirtualHand.Runtime.dll (+2 others)
+[855/936    0s] ILPostProcess Library/Bee/artifacts/1900b0aE.dag/post-processed/VirtualHand.AvatarMeshRegionBuilder.Editor.dll (+pdb)
+Processing assembly Library/Bee/artifacts/1900b0aE.dag/VirtualHand.AvatarMeshRegionBuilder.Editor.dll, with 119 defines and 220 references
+
+processors: zzzUnity.Burst.CodeGen.BurstILPostProcessor
+
+running zzzUnity.Burst.CodeGen.BurstILPostProcessor
+[856/936    0s] ILPostProcess Library/Bee/artifacts/1900b0aE.dag/post-processed/VirtualHand.AvatarMeshRegionBuilder.Editor.Tests.dll (+pdb)
+Processing assembly Library/Bee/artifacts/1900b0aE.dag/VirtualHand.AvatarMeshRegionBuilder.Editor.Tests.dll, with 119 defines and 218 references
+
+processors: zzzUnity.Burst.CodeGen.BurstILPostProcessor
+
+running zzzUnity.Burst.CodeGen.BurstILPostProcessor
+[857/936    0s] Csc Library/Bee/artifacts/1900b0aE.dag/StreetCrossing.Integration.dll (+2 others)
+[858/936    0s] Csc Library/Bee/artifacts/1900b0aE.dag/Neuralife.VirtualHand.Tests.dll (+2 others)
+[866/936    0s] ILPostProcess Library/Bee/artifacts/1900b0aE.dag/post-processed/Neuralife.VirtualHand.Runtime.dll (+pdb)
+Processing assembly Library/Bee/artifacts/1900b0aE.dag/Neuralife.VirtualHand.Runtime.dll, with 122 defines and 199 references
+
+processors: zzzUnity.Burst.CodeGen.BurstILPostProcessor
+
+running zzzUnity.Burst.CodeGen.BurstILPostProcessor
+[867/936    0s] CopyFiles Library/ScriptAssemblies/Neuralife.VirtualHand.Runtime.dll
+[868/936    0s] CopyFiles Library/ScriptAssemblies/Neuralife.VirtualHand.Runtime.pdb
+[869/936    0s] ILPostProcess Library/Bee/artifacts/1900b0aE.dag/post-processed/HandSyncLab.Runtime.dll (+pdb)
+Processing assembly Library/Bee/artifacts/1900b0aE.dag/HandSyncLab.Runtime.dll, with 121 defines and 198 references
+
+processors: zzzUnity.Burst.CodeGen.BurstILPostProcessor
+
+running zzzUnity.Burst.CodeGen.BurstILPostProcessor
+[870/936    0s] ILPostProcess Library/Bee/artifacts/1900b0aE.dag/post-processed/Game03Integration.PlayModeTests.dll (+pdb)
+Processing assembly Library/Bee/artifacts/1900b0aE.dag/Game03Integration.PlayModeTests.dll, with 121 defines and 197 references
+
+processors: zzzUnity.Burst.CodeGen.BurstILPostProcessor
+
+running zzzUnity.Burst.CodeGen.BurstILPostProcessor
+[871/936    0s] Csc Library/Bee/artifacts/1900b0aE.dag/UpperLimbMetrics.Runtime.dll (+2 others)
+[872/936    0s] Csc Library/Bee/artifacts/1900b0aE.dag/StreetCrossing.EditModeTests.dll (+2 others)
+[873/936    0s] Csc Library/Bee/artifacts/1900b0aE.dag/Game03Integration.Tests.dll (+2 others)
+[874/936    0s] Csc Library/Bee/artifacts/1900b0aE.dag/Neuralife.VirtualHand.Editor.dll (+2 others)
+[875/936    0s] ILPostProcess Library/Bee/artifacts/1900b0aE.dag/post-processed/Neuralife.VirtualHand.Tests.dll (+pdb)
+Processing assembly Library/Bee/artifacts/1900b0aE.dag/Neuralife.VirtualHand.Tests.dll, with 120 defines and 220 references
+
+processors: zzzUnity.Burst.CodeGen.BurstILPostProcessor
+
+running zzzUnity.Burst.CodeGen.BurstILPostProcessor
+[876/936    0s] Csc Library/Bee/artifacts/1900b0aE.dag/UpperLimbTaskLab.Runtime.dll (+2 others)
+[878/936    0s] Csc Library/Bee/artifacts/1900b0aE.dag/Neuralife.VirtualHand.PlayTests.dll (+2 others)
+[880/936    0s] Csc Library/Bee/artifacts/1900b0aE.dag/StreetCrossing.PlayModeTests.dll (+2 others)
+[887/936    0s] CopyFiles Library/ScriptAssemblies/Neuralife.VirtualHand.Tests.pdb
+[888/936    0s] CopyFiles Library/ScriptAssemblies/Neuralife.VirtualHand.Tests.dll
+[889/936    0s] ILPostProcess Library/Bee/artifacts/1900b0aE.dag/post-processed/StreetCrossing.EditModeTests.dll (+pdb)
+Processing assembly Library/Bee/artifacts/1900b0aE.dag/StreetCrossing.EditModeTests.dll, with 119 defines and 221 references
+
+processors: zzzUnity.Burst.CodeGen.BurstILPostProcessor
+
+running zzzUnity.Burst.CodeGen.BurstILPostProcessor
+[890/936    0s] ILPostProcess Library/Bee/artifacts/1900b0aE.dag/post-processed/UpperLimbTaskLab.Runtime.dll (+pdb)
+Processing assembly Library/Bee/artifacts/1900b0aE.dag/UpperLimbTaskLab.Runtime.dll, with 121 defines and 199 references
+
+processors: zzzUnity.Burst.CodeGen.BurstILPostProcessor
+
+running zzzUnity.Burst.CodeGen.BurstILPostProcessor
+[891/936    1s] ILPostProcess Library/Bee/artifacts/1900b0aE.dag/post-processed/HandSyncLab.Editor.dll (+pdb)
+Processing assembly Library/Bee/artifacts/1900b0aE.dag/HandSyncLab.Editor.dll, with 119 defines and 219 references
+
+processors: zzzUnity.Burst.CodeGen.BurstILPostProcessor
+
+running zzzUnity.Burst.CodeGen.BurstILPostProcessor
+[892/936    0s] ILPostProcess Library/Bee/artifacts/1900b0aE.dag/post-processed/UpperLimbTaskLab.Editor.dll (+pdb)
+Processing assembly Library/Bee/artifacts/1900b0aE.dag/UpperLimbTaskLab.Editor.dll, with 119 defines and 221 references
+
+processors: zzzUnity.Burst.CodeGen.BurstILPostProcessor
+
+running zzzUnity.Burst.CodeGen.BurstILPostProcessor
+[893/936    1s] ILPostProcess Library/Bee/artifacts/1900b0aE.dag/post-processed/StreetCrossing.Integration.dll (+pdb)
+Processing assembly Library/Bee/artifacts/1900b0aE.dag/StreetCrossing.Integration.dll, with 121 defines and 201 references
+
+processors: zzzUnity.Burst.CodeGen.BurstILPostProcessor
+
+running zzzUnity.Burst.CodeGen.BurstILPostProcessor
+[894/936    0s] ILPostProcess Library/Bee/artifacts/1900b0aE.dag/post-processed/UpperLimbMetrics.EditModeTests.dll (+pdb)
+Processing assembly Library/Bee/artifacts/1900b0aE.dag/UpperLimbMetrics.EditModeTests.dll, with 119 defines and 219 references
+
+processors: zzzUnity.Burst.CodeGen.BurstILPostProcessor
+
+running zzzUnity.Burst.CodeGen.BurstILPostProcessor
+[895/936    0s] ILPostProcess Library/Bee/artifacts/1900b0aE.dag/post-processed/Neuralife.VirtualHand.PlayTests.dll (+pdb)
+Processing assembly Library/Bee/artifacts/1900b0aE.dag/Neuralife.VirtualHand.PlayTests.dll, with 121 defines and 196 references
+
+processors: zzzUnity.Burst.CodeGen.BurstILPostProcessor
+
+running zzzUnity.Burst.CodeGen.BurstILPostProcessor
+[896/936    0s] ILPostProcess Library/Bee/artifacts/1900b0aE.dag/post-processed/Game03Integration.Tests.dll (+pdb)
+Processing assembly Library/Bee/artifacts/1900b0aE.dag/Game03Integration.Tests.dll, with 119 defines and 221 references
+
+processors: zzzUnity.Burst.CodeGen.BurstILPostProcessor
+
+running zzzUnity.Burst.CodeGen.BurstILPostProcessor
+[897/936    0s] ILPostProcess Library/Bee/artifacts/1900b0aE.dag/post-processed/UpperLimbMetrics.Runtime.dll (+pdb)
+Processing assembly Library/Bee/artifacts/1900b0aE.dag/UpperLimbMetrics.Runtime.dll, with 121 defines and 198 references
+
+processors: zzzUnity.Burst.CodeGen.BurstILPostProcessor
+
+running zzzUnity.Burst.CodeGen.BurstILPostProcessor
+[898/936    0s] ILPostProcess Library/Bee/artifacts/1900b0aE.dag/post-processed/Neuralife.VirtualHand.Editor.dll (+pdb)
+Processing assembly Library/Bee/artifacts/1900b0aE.dag/Neuralife.VirtualHand.Editor.dll, with 119 defines and 220 references
+
+processors: zzzUnity.Burst.CodeGen.BurstILPostProcessor
+
+running zzzUnity.Burst.CodeGen.BurstILPostProcessor
+[899/936    0s] Csc Library/Bee/artifacts/1900b0aE.dag/UpperLimbTaskLab.PlayModeTests.dll (+2 others)
+[900/936    0s] Csc Library/Bee/artifacts/1900b0aE.dag/UpperLimbMetrics.PlayModeTests.dll (+2 others)
+[901/936    0s] ILPostProcess Library/Bee/artifacts/1900b0aE.dag/post-processed/UpperLimbMetrics.Editor.dll (+pdb)
+Processing assembly Library/Bee/artifacts/1900b0aE.dag/UpperLimbMetrics.Editor.dll, with 119 defines and 222 references
+
+processors: zzzUnity.Burst.CodeGen.BurstILPostProcessor
+
+running zzzUnity.Burst.CodeGen.BurstILPostProcessor
+[902/936    0s] ILPostProcess Library/Bee/artifacts/1900b0aE.dag/post-processed/StreetCrossing.PlayModeTests.dll (+pdb)
+Processing assembly Library/Bee/artifacts/1900b0aE.dag/StreetCrossing.PlayModeTests.dll, with 121 defines and 202 references
+
+processors: zzzUnity.Burst.CodeGen.BurstILPostProcessor
+
+running zzzUnity.Burst.CodeGen.BurstILPostProcessor
+[911/936    0s] CopyFiles Library/ScriptAssemblies/StreetCrossing.Integration.dll
+[912/936    0s] CopyFiles Library/ScriptAssemblies/StreetCrossing.Integration.pdb
+[913/936    0s] CopyFiles Library/ScriptAssemblies/Neuralife.VirtualHand.PlayTests.pdb
+[914/936    0s] CopyFiles Library/ScriptAssemblies/StreetCrossing.EditModeTests.pdb
+[915/936    0s] CopyFiles Library/ScriptAssemblies/Neuralife.VirtualHand.Editor.pdb
+[916/936    0s] CopyFiles Library/ScriptAssemblies/Neuralife.VirtualHand.Editor.dll
+[917/936    0s] CopyFiles Library/ScriptAssemblies/Neuralife.VirtualHand.PlayTests.dll
+[918/936    0s] CopyFiles Library/ScriptAssemblies/UpperLimbMetrics.Runtime.pdb
+[919/936    0s] CopyFiles Library/ScriptAssemblies/Game03Integration.Tests.pdb
+[920/936    0s] CopyFiles Library/ScriptAssemblies/UpperLimbTaskLab.Runtime.pdb
+[921/936    0s] CopyFiles Library/ScriptAssemblies/StreetCrossing.PlayModeTests.pdb
+[922/936    0s] CopyFiles Library/ScriptAssemblies/StreetCrossing.EditModeTests.dll
+[923/936    0s] CopyFiles Library/ScriptAssemblies/StreetCrossing.PlayModeTests.dll
+[924/936    0s] CopyFiles Library/ScriptAssemblies/UpperLimbTaskLab.Runtime.dll
+[925/936    0s] CopyFiles Library/ScriptAssemblies/UpperLimbMetrics.Runtime.dll
+[926/936    0s] CopyFiles Library/ScriptAssemblies/Game03Integration.Tests.dll
+[927/936    1s] ILPostProcess Library/Bee/artifacts/1900b0aE.dag/post-processed/Neuralife.VirtualHand.Editor.Tests.dll (+pdb)
+Processing assembly Library/Bee/artifacts/1900b0aE.dag/Neuralife.VirtualHand.Editor.Tests.dll, with 119 defines and 219 references
+
+processors: zzzUnity.Burst.CodeGen.BurstILPostProcessor
+
+running zzzUnity.Burst.CodeGen.BurstILPostProcessor
+[930/936    0s] ILPostProcess Library/Bee/artifacts/1900b0aE.dag/post-processed/UpperLimbTaskLab.PlayModeTests.dll (+pdb)
+Processing assembly Library/Bee/artifacts/1900b0aE.dag/UpperLimbTaskLab.PlayModeTests.dll, with 121 defines and 199 references
+
+processors: zzzUnity.Burst.CodeGen.BurstILPostProcessor
+
+running zzzUnity.Burst.CodeGen.BurstILPostProcessor
+[931/936    0s] ILPostProcess Library/Bee/artifacts/1900b0aE.dag/post-processed/UpperLimbMetrics.PlayModeTests.dll (+pdb)
+Processing assembly Library/Bee/artifacts/1900b0aE.dag/UpperLimbMetrics.PlayModeTests.dll, with 121 defines and 200 references
+
+processors: zzzUnity.Burst.CodeGen.BurstILPostProcessor
+
+running zzzUnity.Burst.CodeGen.BurstILPostProcessor
+[932/936    0s] CopyFiles Library/ScriptAssemblies/UpperLimbMetrics.PlayModeTests.pdb
+[933/936    0s] CopyFiles Library/ScriptAssemblies/UpperLimbTaskLab.PlayModeTests.pdb
+[934/936    0s] CopyFiles Library/ScriptAssemblies/UpperLimbMetrics.PlayModeTests.dll
+[935/936    0s] CopyFiles Library/ScriptAssemblies/UpperLimbTaskLab.PlayModeTests.dll
+*** Tundra build success (2.70 seconds), 62 items updated, 936 evaluated
+AssetDatabase: script compilation time: 3.107874s
+Begin MonoManager ReloadAssembly
+- Loaded All Assemblies, in  0.382 seconds
+Refreshing native plugins compatible for Editor in 15.73 ms, found 13 plugins.
+Preloading 0 native plugins for Editor in 0.00 ms.
+Total cache size 268585982
+Total cache size after purge 267934654
+Start importing Assets/VirtualHand/Tests/Editor/UpperLimbRuntimeBilateralMotionTests.cs using Guid(f32f71e3e6ca4c008390c09e145bdadc) Importer(-1,00000000000000000000000000000000) [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+ -> (artifact id: 'cf633e278e9fdc3f375b89d61988ce82') in 0.009119 seconds
+Start importing Assets/VirtualHand/Scripts/Runtime/UpperLimbCore/BilateralUpperLimbController.cs using Guid(e9d6d7287bce49dca02e928b8e26325f) Importer(-1,00000000000000000000000000000000) [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+ -> (artifact id: 'da556c7909f2d9bc9c31f93eb45fa0d8') in 0.002950 seconds
+Start importing Packages/com.neuralife.upper-limb-core/Runtime/UpperLimbRuntime.cs using Guid(2b4e5a9bf4504536af189939dd5fc593) Importer(-1,00000000000000000000000000000000) [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+ -> (artifact id: '4f28bee099b156d14612d038b486c983') in 0.002924 seconds
+Start importing Assets/VirtualHand/Tests/Editor/UpperLimbRuntimeInputFrameTests.cs using Guid(8dbc300222b04856a50cf7b674dc7c34) Importer(-1,00000000000000000000000000000000) [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+ -> (artifact id: 'ca35037773fd416a9fb457ff23a65820') in 0.002087 seconds
+Refreshing native plugins compatible for Editor in 8.55 ms, found 13 plugins.
+Native extension for WindowsStandalone target not found
+Native extension for WebGL target not found
+Mono: successfully reloaded assembly
+- Finished resetting the current domain, in  1.792 seconds
+Domain Reload Profiling: 2172ms
+	BeginReloadAssembly (105ms)
+		ExecutionOrderSort (0ms)
+		DisableScriptedObjects (3ms)
+		BackupInstance (0ms)
+		ReleaseScriptingObjects (0ms)
+		CreateAndSetChildDomain (24ms)
+	RebuildCommonClasses (22ms)
+	RebuildNativeTypeToScriptingClass (6ms)
+	initialDomainReloadingComplete (18ms)
+	LoadAllAssembliesAndSetupDomain (228ms)
+		LoadAssemblies (210ms)
+		RebuildTransferFunctionScriptingTraits (0ms)
+		AnalyzeDomain (74ms)
+			TypeCache.Refresh (54ms)
+				TypeCache.ScanAssembly (44ms)
+			ScanForSourceGeneratedMonoScriptInfo (16ms)
+			ResolveRequiredComponents (3ms)
+	FinalizeReload (1792ms)
+		ReleaseScriptCaches (0ms)
+		RebuildScriptCaches (0ms)
+		SetupLoadedEditorAssemblies (1716ms)
+			LogAssemblyErrors (0ms)
+			InitializePlatformSupportModulesInManaged (3ms)
+			SetLoadedEditorAssemblies (5ms)
+			RefreshPlugins (0ms)
+			BeforeProcessingInitializeOnLoad (50ms)
+			ProcessInitializeOnLoadAttributes (1492ms)
+			ProcessInitializeOnLoadMethodAttributes (159ms)
+			AfterProcessingInitializeOnLoad (5ms)
+			EditorAssembliesLoaded (0ms)
+		ExecutionOrderSort2 (0ms)
+		AwakeInstancesAfterBackupRestoration (5ms)
+Start importing Packages/com.neuralife.upper-limb-core/package.json using Guid(97dcf10c83fd3064e80b6508fd4d753a) Importer(-1,00000000000000000000000000000000) [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+ -> (artifact id: 'fc0d0fcada591917239a9561735cd6ea') in 0.003349 seconds
+Refreshing native plugins compatible for Editor in 13.89 ms, found 13 plugins.
+Preloading 0 native plugins for Editor in 0.00 ms.
+Asset Pipeline Refresh (id=4d5f544df75212249b6474b7cc336aa4): Total: 6.211 seconds - Initiated by InitialRefreshV2(ForceSynchronousImport)
+	Summary:
+		Imports: total=5 (actual=5, local cache=0, cache server=0)
+		Asset DB Process Time: managed=2 ms, native=716 ms
+		Asset DB Callback time: managed=102 ms, native=18 ms
+		Scripting: domain reloads=1, domain reload time=2236 ms, compile time=3110 ms, other=24 ms
+		Project Asset Count: scripts=3374, non-scripts=792
+		Asset File Changes: new=0, changed=5, moved=0, deleted=0
+		Scan Filter Count: 0
+	InvokeBeforeRefreshCallbacks: 1.533ms
+	ApplyChangesToAssetFolders: 0.031ms
+	Scan: 57.607ms
+	OnSourceAssetsModified: 2.045ms
+	GetAllGuidsForCategorization: 0.634ms
+	CategorizeAssets: 43.000ms
+	ImportOutOfDateAssets: 1868.861ms (-1287.314ms without children)
+		ImportManagerImport: 25.724ms (4.306ms without children)
+			ImportInProcess: 21.377ms
+			UpdateCategorizedAssets: 0.041ms
+		CompileScripts: 3109.685ms
+		ReloadNativeAssets: 0.004ms
+		UnloadImportedAssets: 18.023ms
+		ReloadImportedAssets: 1.185ms
+		EnsureUptoDateAssetsAreRegisteredWithGuidPM: 1.012ms
+		InitializingProgressBar: 0.009ms
+		PostProcessAllAssetNotificationsAddChangedAssets: 0.001ms
+		OnDemandSchedulerStart: 0.532ms
+	PostProcessAllAssets: 103.562ms
+	Hotreload: 14.365ms
+	GatherAllCurrentPrimaryArtifactRevisions: 0.001ms
+	UnloadStreamsBegin: 0.423ms
+	PersistCurrentRevisions: 0.163ms
+	UnloadStreamsEnd: 0.009ms
+	GenerateScriptTypeHashes: 1.314ms
+	Untracked: 4118.832ms
+Application.AssetDatabase Initial Refresh End
+Launched and connected shader compiler UnityShaderCompiler.exe after 0.05 seconds
+Scanning for USB devices : 44.406ms
+Initializing Unity extensions:
+[MODES] ModeService[none].Initialize
+[MODES] ModeService[none].LoadModes
+[MODES] Loading mode Default (0) for mode-current-id-StreetCrossing
+[PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+ProgressiveSceneManager::Cancel()
+Unloading 8 Unused Serialized files (Serialized files now loaded: 0)
+Unloading 106 unused Assets / (0.5 MB). Loaded Objects now: 3169.
+Memory consumption went from 113.7 MB to 113.2 MB.
+Total: 4.756200 ms (FindLiveObjects: 0.210400 ms CreateObjectMapping: 0.030400 ms MarkObjects: 4.182000 ms  DeleteObjects: 0.332100 ms)
+
+[Project] Loading completed in 11.962 seconds
+	Project init time: 				8.183 seconds
+		Template init time: 		0.000 seconds
+		Package Manager init time: 		0.250 seconds
+		Asset Database init time: 		0.750 seconds
+		Global illumination init time: 	0.004 seconds
+		Assemblies load time: 			0.363 seconds
+		Unity extensions init time: 	0.003 seconds
+		Asset Database refresh time: 	0.000 seconds
+	Scene opening time: 			0.510 seconds
+##utp:{"type":"ProjectInfo","version":2,"phase":"Immediate","time":1796747255300,"processId":54428,"projectLoad":11.962444900000002,"projectInit":8.1832433,"templateInit":0.0,"packageManagerInit":0.2502097,"assetDatabaseInit":0.749768,"globalIlluminationInit":0.0035887,"assembliesLoad":0.3626184,"unityExtensionsInit":0.0033421,"assetDatabaseRefresh":0.0,"sceneOpening":0.5100051}
+##utp:{"type":"EditorInfo","version":2,"phase":"Immediate","time":1796747255300,"processId":54428,"editorVersion":"2022.3.62f3c1 (1623fc0bbb97)","branch":"2022.3/china_unity/release","buildType":"Release","platform":"Windows"}
+Running tests for EditMode
+With test filter: Neuralife.VirtualHand.Tests.UpperLimbRuntimeBilateralMotionTests
+Executing tests with settings: test mode = EditMode
+UnityEngine.StackTraceUtility:ExtractStackTrace ()
+UnityEngine.DebugLogHandler:LogFormat (UnityEngine.LogType,UnityEngine.Object,string,object[])
+UnityEngine.Logger:Log (UnityEngine.LogType,object)
+UnityEngine.Debug:Log (object)
+UnityEditor.TestTools.TestRunner.CommandLineTest.Executer:InitializeAndExecuteRun (string[]) (at ./Library/PackageCache/com.unity.test-framework@1.1.33/UnityEditor.TestRunner/CommandLineTest/Executer.cs:47)
+UnityEditor.TestTools.TestRunner.CommandLineTest.TestStarter:UpdateWatch () (at ./Library/PackageCache/com.unity.test-framework@1.1.33/UnityEditor.TestRunner/CommandLineTest/TestStarter.cs:50)
+UnityEditor.EditorApplication:Internal_CallUpdateFunctions ()
+
+(Filename: ./Library/PackageCache/com.unity.test-framework@1.1.33/UnityEditor.TestRunner/CommandLineTest/Executer.cs Line: 47)
+
+[Licensing::Client] Successfully resolved entitlement details
+Start importing Assets/StreetCrossing/Resources/StreetCrossing/Modules/Plaster.mat using Guid(8032ae7dd15256a29e24f08a77b69bfb) Importer(-1,00000000000000000000000000000000) [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+ -> (artifact id: '0bc6341bbd4e335faf01bba3417fed27') in 0.002596 seconds
+Start importing Assets/StreetCrossing/Resources/StreetCrossing/Modules/PlasterRefined.mat using Guid(a2a5d7bf4aeb2f9438225c23f1125af5) Importer(-1,00000000000000000000000000000000) [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+ -> (artifact id: 'd55dde639b27692f0e8e38162155425f') in 0.002199 seconds
+Start importing Assets/StreetCrossing/Resources/StreetCrossing/Modules/VehiclePaint.mat using Guid(b62fca28d5705bfbbaaab46bbee05699) Importer(-1,00000000000000000000000000000000) [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+ -> (artifact id: 'c2669fc2cb0cceb2226857e994f8a714') in 0.002174 seconds
+Start importing Assets/StreetCrossing/Resources/StreetCrossing/Modules/Paving.mat using Guid(89e06ba7ac0b56338a26ad9fa9d45918) Importer(-1,00000000000000000000000000000000) [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+ -> (artifact id: 'c61bde310c0e5cc1f767829d9d7223a7') in 0.002111 seconds
+Start importing Assets/StreetCrossing/Resources/StreetCrossing/Modules/FacadeTrim.mat using Guid(9a1b2c9d7c7459ec845706edf7d56cac) Importer(-1,00000000000000000000000000000000) [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+ -> (artifact id: 'a36a97827272e9a87bd9e8e05099544e') in 0.003261 seconds
+Start importing Assets/StreetCrossing/Resources/StreetCrossing/Modules/Asphalt.mat using Guid(ca2fc788b6a959bb87b4966114e2659d) Importer(-1,00000000000000000000000000000000) [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+ -> (artifact id: 'ca7903450604dfc8f93ecf7c54429d4e') in 0.002777 seconds
+Start importing Assets/StreetCrossing/Resources/StreetCrossing/Modules/StreetConeReflector.mat using Guid(2bedef51839d5786bd9c031918d34fdc) Importer(-1,00000000000000000000000000000000) [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+ -> (artifact id: '0be7767d44f9c372b0aa453aa1e5b004') in 0.002132 seconds
+Start importing Assets/StreetCrossing/Resources/StreetCrossing/Modules/TyreRubber.mat using Guid(6b6df52832885605b0fe2cb2f0009a68) Importer(-1,00000000000000000000000000000000) [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+ -> (artifact id: 'c67169bf500fb39bc16f5fc7232d9fa8') in 0.002097 seconds
+Start importing Assets/StreetCrossing/Resources/StreetCrossing/Modules/Glazing.mat using Guid(db79b2de0e145aefa6e592321971190a) Importer(-1,00000000000000000000000000000000) [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+ -> (artifact id: '4684fdff71f9dbd5452e84e55594959c') in 0.001831 seconds
+Start importing Assets/StreetCrossing/Resources/StreetCrossing/Modules/PavingRefined.mat using Guid(fc3212ee683bbec42b82baf79ce8ed6a) Importer(-1,00000000000000000000000000000000) [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+ -> (artifact id: 'bb94f929e2db6d67a91572a685e1d34e') in 0.002175 seconds
+Start importing Assets/StreetCrossing/Resources/StreetCrossing/Modules/WheelAlloy.mat using Guid(dea257f369f05df9bb8d40902a0ac7f8) Importer(-1,00000000000000000000000000000000) [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+ -> (artifact id: 'e65f60c014afddabbeb228daad991340') in 0.002280 seconds
+Start importing Assets/StreetCrossing/Resources/StreetCrossing/Modules/KayKitRestaurant/CafeCeramics.mat using Guid(fe0e9a0773c0457399014de236383058) Importer(-1,00000000000000000000000000000000) [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+ -> (artifact id: '6960fd613f2b86248c2708d22dfe8b0f') in 0.001989 seconds
+Start importing Assets/StreetCrossing/Materials/StreetSurface.mat using Guid(2fd759a48d965539b0da9d9894b14fd9) Importer(-1,00000000000000000000000000000000) [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+ -> (artifact id: '79fc7b01a53de25d404562d61fb6d287') in 0.001823 seconds
+Start importing Assets/XR/Settings/OpenXRPackageSettings.asset using Guid(cc440c1781e50a24cb515c43c6cd2df6) Importer(-1,00000000000000000000000000000000) [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+ -> (artifact id: '18698e7fbff8cf425c0d6f732d2a7798') in 0.002136 seconds
+Refreshing native plugins compatible for Editor in 9.28 ms, found 13 plugins.
+Preloading 0 native plugins for Editor in 0.00 ms.
+Asset Pipeline Refresh (id=efe0ca796883ddc4d8599393181f7cb4): Total: 0.080 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
+Start importing Assets/StreetCrossing/Materials/StreetSurface.mat using Guid(2fd759a48d965539b0da9d9894b14fd9) Importer(-1,00000000000000000000000000000000) [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+ -> (artifact id: '652b040704286aa32c683a912861a9fe') in 0.002513 seconds
+Refreshing native plugins compatible for Editor in 8.99 ms, found 13 plugins.
+Preloading 0 native plugins for Editor in 0.00 ms.
+Asset Pipeline Refresh (id=660948a335e696b4c9d823ffedcd164e): Total: 0.023 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
+Start importing Assets/StreetCrossing/Resources/StreetCrossing/Modules/Asphalt.mat using Guid(ca2fc788b6a959bb87b4966114e2659d) Importer(-1,00000000000000000000000000000000) [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+ -> (artifact id: '20adc96ede38040ff3c40b31fd57f2cf') in 0.002504 seconds
+Refreshing native plugins compatible for Editor in 9.44 ms, found 13 plugins.
+Preloading 0 native plugins for Editor in 0.00 ms.
+Asset Pipeline Refresh (id=6bba052d335c5f14e8de7cc085a4be2a): Total: 0.026 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
+Start importing Assets/StreetCrossing/Resources/StreetCrossing/Modules/FacadeTrim.mat using Guid(9a1b2c9d7c7459ec845706edf7d56cac) Importer(-1,00000000000000000000000000000000) [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+ -> (artifact id: '903901ac6e3d42e9d7dcc385b5ab3844') in 0.002422 seconds
+Refreshing native plugins compatible for Editor in 9.04 ms, found 13 plugins.
+Preloading 0 native plugins for Editor in 0.00 ms.
+Asset Pipeline Refresh (id=36348055674927249b30a45d1b223633): Total: 0.024 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
+Start importing Assets/StreetCrossing/Resources/StreetCrossing/Modules/Glazing.mat using Guid(db79b2de0e145aefa6e592321971190a) Importer(-1,00000000000000000000000000000000) [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+ -> (artifact id: '4c519d64d585870e318f8c03592a08dd') in 0.002438 seconds
+Refreshing native plugins compatible for Editor in 8.28 ms, found 13 plugins.
+Preloading 0 native plugins for Editor in 0.00 ms.
+Asset Pipeline Refresh (id=cabf0fd138f73f24c966128a3f3efbe4): Total: 0.023 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
+Start importing Assets/StreetCrossing/Resources/StreetCrossing/Modules/KayKitRestaurant/CafeCeramics.mat using Guid(fe0e9a0773c0457399014de236383058) Importer(-1,00000000000000000000000000000000) [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+ -> (artifact id: '44dbc7f4a4bbf1bc06baba93f7abc947') in 0.002726 seconds
+Refreshing native plugins compatible for Editor in 17.09 ms, found 13 plugins.
+Preloading 0 native plugins for Editor in 0.00 ms.
+Asset Pipeline Refresh (id=1fa7db5ba76990246953cb677dfb5117): Total: 0.032 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
+Start importing Assets/StreetCrossing/Resources/StreetCrossing/Modules/Paving.mat using Guid(89e06ba7ac0b56338a26ad9fa9d45918) Importer(-1,00000000000000000000000000000000) [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+ -> (artifact id: '9dafaded7a2603def290f0f0ce09d762') in 0.002802 seconds
+Refreshing native plugins compatible for Editor in 9.90 ms, found 13 plugins.
+Preloading 0 native plugins for Editor in 0.00 ms.
+Asset Pipeline Refresh (id=2f96a7d6f08bafa45b0beaac8a4784a1): Total: 0.025 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
+Start importing Assets/StreetCrossing/Resources/StreetCrossing/Modules/PavingRefined.mat using Guid(fc3212ee683bbec42b82baf79ce8ed6a) Importer(-1,00000000000000000000000000000000) [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+ -> (artifact id: 'd5ef9601b407d22188429e0be6e305da') in 0.002532 seconds
+Refreshing native plugins compatible for Editor in 8.50 ms, found 13 plugins.
+Preloading 0 native plugins for Editor in 0.00 ms.
+Asset Pipeline Refresh (id=857124f9ba3ed744cb8fb6b4ee63de64): Total: 0.024 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
+Start importing Assets/StreetCrossing/Resources/StreetCrossing/Modules/Plaster.mat using Guid(8032ae7dd15256a29e24f08a77b69bfb) Importer(-1,00000000000000000000000000000000) [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+ -> (artifact id: 'b7f03ceabbe68b0f819510cee47ea3d4') in 0.002524 seconds
+Refreshing native plugins compatible for Editor in 10.06 ms, found 13 plugins.
+Preloading 0 native plugins for Editor in 0.00 ms.
+Asset Pipeline Refresh (id=7e11ab09a0bc2f647bf919cbc951e32f): Total: 0.026 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
+Start importing Assets/StreetCrossing/Resources/StreetCrossing/Modules/PlasterRefined.mat using Guid(a2a5d7bf4aeb2f9438225c23f1125af5) Importer(-1,00000000000000000000000000000000) [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+ -> (artifact id: '3898da2e06d92771dc2569c5721cbd7b') in 0.002564 seconds
+Refreshing native plugins compatible for Editor in 8.09 ms, found 13 plugins.
+Preloading 0 native plugins for Editor in 0.00 ms.
+Asset Pipeline Refresh (id=3162785a29521f4419d5864682c78d9b): Total: 0.023 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
+Start importing Assets/StreetCrossing/Resources/StreetCrossing/Modules/RefinedSky.mat using Guid(633164f39f3b2204bb7bae9d71dff65e) Importer(-1,00000000000000000000000000000000) [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+ -> (artifact id: '6bd71a4749016659fb9d8bedf3980601') in 0.002409 seconds
+Refreshing native plugins compatible for Editor in 8.14 ms, found 13 plugins.
+Preloading 0 native plugins for Editor in 0.00 ms.
+Asset Pipeline Refresh (id=28268ae0d76ddd24290b980fe25bcda1): Total: 0.021 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
+Start importing Assets/StreetCrossing/Resources/StreetCrossing/Modules/SkyMorning.mat using Guid(20e887fb8f8b4b438ef178d67c81ffd0) Importer(-1,00000000000000000000000000000000) [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+ -> (artifact id: 'e47086b3c7e402689a3e09e4d1e62028') in 0.002027 seconds
+Refreshing native plugins compatible for Editor in 8.79 ms, found 13 plugins.
+Preloading 0 native plugins for Editor in 0.00 ms.
+Asset Pipeline Refresh (id=4a7267d25595a6a48a45eddf8fca6927): Total: 0.021 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
+Start importing Assets/StreetCrossing/Resources/StreetCrossing/Modules/StreetConeReflector.mat using Guid(2bedef51839d5786bd9c031918d34fdc) Importer(-1,00000000000000000000000000000000) [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+ -> (artifact id: '55aee69ea35d8661ef4c54623dccce82') in 0.002376 seconds
+Refreshing native plugins compatible for Editor in 7.82 ms, found 13 plugins.
+Preloading 0 native plugins for Editor in 0.00 ms.
+Asset Pipeline Refresh (id=c9784d1f567c0d14787c30a7ca939f25): Total: 0.023 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
+Start importing Assets/StreetCrossing/Resources/StreetCrossing/Modules/TyreRubber.mat using Guid(6b6df52832885605b0fe2cb2f0009a68) Importer(-1,00000000000000000000000000000000) [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+ -> (artifact id: 'f94669a4dbcb6d4083ab0a4e4525c683') in 0.002730 seconds
+Refreshing native plugins compatible for Editor in 10.45 ms, found 13 plugins.
+Preloading 0 native plugins for Editor in 0.00 ms.
+Asset Pipeline Refresh (id=04561a792292a2c4f9e21e5646a40908): Total: 0.026 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
+Start importing Assets/StreetCrossing/Resources/StreetCrossing/Modules/VehiclePaint.mat using Guid(b62fca28d5705bfbbaaab46bbee05699) Importer(-1,00000000000000000000000000000000) [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+ -> (artifact id: 'fa24437b35694591761f25b4d30fa776') in 0.002600 seconds
+Refreshing native plugins compatible for Editor in 9.56 ms, found 13 plugins.
+Preloading 0 native plugins for Editor in 0.00 ms.
+Asset Pipeline Refresh (id=5c31fb1bbb4656d4e9ed26e36f28039e): Total: 0.026 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
+Start importing Assets/StreetCrossing/Resources/StreetCrossing/Modules/WheelAlloy.mat using Guid(dea257f369f05df9bb8d40902a0ac7f8) Importer(-1,00000000000000000000000000000000) [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+ -> (artifact id: '9f9d0e5bc96222cd5a303385f728b850') in 0.002856 seconds
+Refreshing native plugins compatible for Editor in 10.21 ms, found 13 plugins.
+Preloading 0 native plugins for Editor in 0.00 ms.
+Asset Pipeline Refresh (id=bef894952169ffa48b11d0e6cb08be20): Total: 0.027 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
+[PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+Loaded scene 'Library/Unused/2fb15e1889b0cac40b9bbd71188d1080'
+	Deserialize:            0.425 ms
+	Integration:            0.416 ms
+	Integration of assets:  0.002 ms
+	Thread Wait Time:       0.009 ms
+	Total Operation Time:   0.851 ms
+[PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+Loaded scene 'Library/Unused/7463541df6b85144599ddf9f6682b0ec'
+	Deserialize:            0.417 ms
+	Integration:            0.274 ms
+	Integration of assets:  0.002 ms
+	Thread Wait Time:       0.010 ms
+	Total Operation Time:   0.702 ms
+[PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+Loaded scene 'Library/Unused/18705d8620cdfb540ae0755726a7a6cc'
+	Deserialize:            0.367 ms
+	Integration:            0.107 ms
+	Integration of assets:  0.002 ms
+	Thread Wait Time:       0.014 ms
+	Total Operation Time:   0.489 ms
+[PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+Loaded scene 'Library/Unused/1c94baa759bcb144c87822832d3e2fef'
+	Deserialize:            0.246 ms
+	Integration:            0.074 ms
+	Integration of assets:  0.001 ms
+	Thread Wait Time:       0.009 ms
+	Total Operation Time:   0.329 ms
+[UnityConnectServicesConfig] config is NOT valid, switching to default
+Created GICache directory at C:/Users/Ait/AppData/LocalLow/Unity/Caches/GiCache. Took: 0.024s, timestamps: [11.972 - 11.996]
+gi::BakeBackendSwitch: switching bake backend from 3 to 1.
+[00:00:01] Builtin Sky manager started.
+[00:00:01] Finished 1 Bake Ambient Probe job (0.00s execute, 0.00s integrate, 0.08s wallclock)
+[00:00:01] Finished 1 Bake Ambient Probe job (0.00s execute, 0.00s integrate, 0.05s wallclock)
+[PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+Unloading 21 Unused Serialized files (Serialized files now loaded: 0)
+Unloading 418 unused Assets / (177.5 KB). Loaded Objects now: 3197.
+Memory consumption went from 126.7 MB to 126.5 MB.
+Total: 5.736500 ms (FindLiveObjects: 0.149300 ms CreateObjectMapping: 0.033200 ms MarkObjects: 5.027000 ms  DeleteObjects: 0.526000 ms)
+
+[PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+Unloading 0 Unused Serialized files (Serialized files now loaded: 0)
+Unloading 0 unused Assets / (0 B). Loaded Objects now: 3201.
+Memory consumption went from 107.9 MB to 107.9 MB.
+Total: 5.336700 ms (FindLiveObjects: 0.168500 ms CreateObjectMapping: 0.026500 ms MarkObjects: 5.134500 ms  DeleteObjects: 0.006200 ms)
+
+Saving results to: C:\Users\Ait\Desktop\Neuralife-worktrees\Game03-shared-motion-runtime-r2-20261209\evidence\SHARED-MOTION-R4\game03-canonical-radian-motion-editmode.xml

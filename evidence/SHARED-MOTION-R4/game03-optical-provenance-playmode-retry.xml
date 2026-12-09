@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="1" result="Passed" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-08 16:35:21Z" end-time="2026-12-08 16:35:21Z" duration="0.1691998">
+  <test-suite type="TestSuite" id="1000" name="StreetCrossing" fullname="StreetCrossing" runstate="Runnable" testcasecount="214" result="Passed" start-time="2026-12-08 16:35:21Z" end-time="2026-12-08 16:35:21Z" duration="0.169200" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1297" name="StreetCrossing.PlayModeTests.dll" fullname="C:/Users/Ait/Desktop/Neuralife-worktrees/Game03-shared-motion-runtime-r2-20261209/Library/ScriptAssemblies/StreetCrossing.PlayModeTests.dll" runstate="Runnable" testcasecount="61" result="Passed" start-time="2026-12-08 16:35:21Z" end-time="2026-12-08 16:35:21Z" duration="0.161035" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="51152" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1300" name="StreetCrossing" fullname="StreetCrossing" runstate="Runnable" testcasecount="60" result="Passed" start-time="2026-12-08 16:35:21Z" end-time="2026-12-08 16:35:21Z" duration="0.160168" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1301" name="Tests" fullname="StreetCrossing.Tests" runstate="Runnable" testcasecount="60" result="Passed" start-time="2026-12-08 16:35:21Z" end-time="2026-12-08 16:35:21Z" duration="0.159583" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1302" name="PlayMode" fullname="StreetCrossing.Tests.PlayMode" runstate="Runnable" testcasecount="60" result="Passed" start-time="2026-12-08 16:35:21Z" end-time="2026-12-08 16:35:21Z" duration="0.158958" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="1277" name="StreetTrackedHandsOpticalCallbackPlayModeTests" fullname="StreetCrossing.Tests.PlayMode.StreetTrackedHandsOpticalCallbackPlayModeTests" classname="StreetCrossing.Tests.PlayMode.StreetTrackedHandsOpticalCallbackPlayModeTests" runstate="Runnable" testcasecount="6" result="Passed" start-time="2026-12-08 16:35:21Z" end-time="2026-12-08 16:35:21Z" duration="0.157068" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1280" name="ArmOnlyPrefab_OpticalInputRemainsMeasuredWhileArmPoseIsInferred" fullname="StreetCrossing.Tests.PlayMode.StreetTrackedHandsOpticalCallbackPlayModeTests.ArmOnlyPrefab_OpticalInputRemainsMeasuredWhileArmPoseIsInferred" methodname="ArmOnlyPrefab_OpticalInputRemainsMeasuredWhileArmPoseIsInferred" classname="StreetCrossing.Tests.PlayMode.StreetTrackedHandsOpticalCallbackPlayModeTests" runstate="Runnable" seed="1921345449" result="Passed" start-time="2026-12-08 16:35:21Z" end-time="2026-12-08 16:35:21Z" duration="0.150127" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[[StreetTrackedHands] Left authored flexion range calibrated (index MCP open=34.4deg closed=51.1deg).
+[StreetTrackedHands] Right authored flexion range calibrated (index MCP open=34.4deg closed=51.1deg).
+[StreetTrackedHands] Left: NaturalRest
+[StreetTrackedHands] Right: NaturalRest
+[StreetTrackedHands] Left: OpticalHandTracking
+[StreetTrackedHands] Right: OpticalHandTracking
+Arm-only OpenXR path: wrist residual=0.001851 m; elbow displacement=0.007549 m; opposite wrist drift=0.000000 m; input=SensorMeasured; output=KinematicInference; trace=C:\Users\Ait\Desktop\Neuralife-worktrees\Game03-shared-motion-runtime-r2-20261209\evidence\GAME03-ARM-ONLY-R1\game03-openxr-arm-only-runtime.json
+]]></output>
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

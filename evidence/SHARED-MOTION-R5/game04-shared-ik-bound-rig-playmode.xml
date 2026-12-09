@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="1" result="Failed(Child)" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-08 17:46:29Z" end-time="2026-12-08 17:46:29Z" duration="0.2944179">
+  <test-suite type="TestSuite" id="1000" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="134" result="Failed" site="Child" start-time="2026-12-08 17:46:29Z" end-time="2026-12-08 17:46:29Z" duration="0.294418" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <failure>
+      <message><![CDATA[One or more child tests had errors]]></message>
+    </failure>
+    <test-suite type="Assembly" id="1174" name="Neuralife.VirtualHand.PlayTests.dll" fullname="C:/Users/Ait/Desktop/Neuralife-worktrees/Game04-shared-motion-runtime-r2-20261209/Library/ScriptAssemblies/Neuralife.VirtualHand.PlayTests.dll" runstate="Runnable" testcasecount="134" result="Failed" site="Child" start-time="2026-12-08 17:46:29Z" end-time="2026-12-08 17:46:29Z" duration="0.287763" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="22316" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <failure>
+        <message><![CDATA[One or more child tests had errors]]></message>
+      </failure>
+      <test-suite type="TestSuite" id="1175" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="130" result="Failed" site="Child" start-time="2026-12-08 17:46:29Z" end-time="2026-12-08 17:46:29Z" duration="0.287279" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <failure>
+          <message><![CDATA[One or more child tests had errors]]></message>
+        </failure>
+        <test-suite type="TestSuite" id="1176" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="130" result="Failed" site="Child" start-time="2026-12-08 17:46:29Z" end-time="2026-12-08 17:46:29Z" duration="0.287083" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <failure>
+            <message><![CDATA[One or more child tests had errors]]></message>
+          </failure>
+          <test-suite type="TestSuite" id="1178" name="PlayTests" fullname="Neuralife.VirtualHand.PlayTests" runstate="Runnable" testcasecount="115" result="Failed" site="Child" start-time="2026-12-08 17:46:29Z" end-time="2026-12-08 17:46:29Z" duration="0.286709" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <failure>
+              <message><![CDATA[One or more child tests had errors]]></message>
+            </failure>
+            <test-suite type="TestFixture" id="1036" name="Game04SharedIkBoundRigPlayModeTests" fullname="Neuralife.VirtualHand.PlayTests.Game04SharedIkBoundRigPlayModeTests" classname="Neuralife.VirtualHand.PlayTests.Game04SharedIkBoundRigPlayModeTests" runstate="Runnable" testcasecount="1" result="Failed" site="Child" start-time="2026-12-08 17:46:29Z" end-time="2026-12-08 17:46:29Z" duration="0.284512" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <failure>
+                <message><![CDATA[One or more child tests had errors]]></message>
+              </failure>
+              <test-case id="1037" name="SharedWristIkReadsBackRealArmBonesWithoutMovingOppositeSide" fullname="Neuralife.VirtualHand.PlayTests.Game04SharedIkBoundRigPlayModeTests.SharedWristIkReadsBackRealArmBonesWithoutMovingOppositeSide" methodname="SharedWristIkReadsBackRealArmBonesWithoutMovingOppositeSide" classname="Neuralife.VirtualHand.PlayTests.Game04SharedIkBoundRigPlayModeTests" runstate="Runnable" seed="1682656438" result="Failed" label="Error" start-time="2026-12-08 17:46:29Z" end-time="2026-12-08 17:46:29Z" duration="0.279032" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <failure>
+                  <message><![CDATA[TearDown : System.InvalidOperationException : This cannot be used during play mode, please use SceneManager.UnloadScene() instead.]]></message>
+                  <stack-trace><![CDATA[--TearDown
+  at (wrapper managed-to-native) UnityEditor.SceneManagement.EditorSceneManager.CloseScene_Injected(UnityEngine.SceneManagement.Scene&,bool)
+  at UnityEditor.SceneManagement.EditorSceneManager.CloseScene (UnityEngine.SceneManagement.Scene scene, System.Boolean removeScene) [0x00000] in <31c98fd5b57049059bcc8967ad78980a>:0 
+  at Neuralife.VirtualHand.PlayTests.Game04SharedIkBoundRigPlayModeTests+<TearDown>d__3.MoveNext () [0x00042] in C:\Users\Ait\Desktop\Neuralife-worktrees\Game04-shared-motion-runtime-r2-20261209\Assets\VirtualHand\Tests\PlayMode\Game04SharedIkBoundRigPlayModeTests.cs:104 
+  at UnityEngine.TestTools.BeforeAfterTestCommandBase`1+<ExecuteEnumerable>d__15[T].MoveNext () [0x0046f] in .\Library\PackageCache\com.unity.test-framework@1.1.33\UnityEngine.TestRunner\NUnitExtensions\Commands\BeforeAfterTestCommandBase.cs:216 ]]></stack-trace>
+                </failure>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[UpperLimbTraceRecorder] Recording: C:/Users/Ait/AppData/LocalLow/DefaultCompany/Game04-VirtualHand\NeuralifeUpperLimb\upper-limb-v5-20261208T174629233Z-7124eb2d84e94c4fa5b603b3027dd9f3.ndjson.partial
+Game04 shared wrist IK bone readback: status=Converged, solverResidual=0.001268 m, elbowFKResidual=0.000000148 m, wristFKResidual=0.000000076 m, segmentResiduals=(0.000000060,0.000000045) m, oppositeWristDrift=0.000000000 m.
+]]></output>
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

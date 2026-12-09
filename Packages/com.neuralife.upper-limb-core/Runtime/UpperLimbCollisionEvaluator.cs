@@ -27,6 +27,8 @@ namespace Neuralife.VirtualHand.UpperLimb
     /// Estimates arm-to-trunk and left-to-right arm clearance from calibrated
     /// segment endpoints. The proxy never contacts, moves, owns, or constrains
     /// scene objects and must not be interpreted as a physics collision query.
+    /// A negative clearance down to the configured penetration tolerance is
+    /// classified as Contact; it still represents overlap in the proxy model.
     /// </summary>
     public static class UpperLimbCollisionEvaluator
     {
@@ -176,12 +178,36 @@ namespace Neuralife.VirtualHand.UpperLimb
     }
 
     /// <summary>
-    /// Finds the last safe point along a sampled joint-space path. The caller
-    /// supplies a predicate that returns false for penetrations or invalid
-    /// samples and chooses sampling density from the path's angular span.
+    /// Applies shared clearance policy and finds the last admissible point
+    /// along a sampled joint-space path. The caller chooses sampling density
+    /// from the path's angular span.
     /// </summary>
     public static class UpperLimbCollisionMotionGuard
     {
+        public const float PreexistingPenetrationComparisonToleranceM = 0.0001f;
+
+        /// <summary>
+        /// Applies the same evaluator-status policy in every project adapter.
+        /// Contact-band clearance, including negative clearance inside the
+        /// evaluator's configured penetration tolerance, remains admissible.
+        /// A pose already classified as Penetration may only stay level or
+        /// improve, within the numerical comparison tolerance.
+        /// </summary>
+        public static bool IsSafeRelativeToStart(
+            UpperLimbCollisionEvaluation candidate, UpperLimbCollisionEvaluation start)
+        {
+            if (!candidate.IsEvaluated || !start.IsEvaluated ||
+                float.IsNaN(candidate.minimumClearanceM) || float.IsInfinity(candidate.minimumClearanceM) ||
+                float.IsNaN(start.minimumClearanceM) || float.IsInfinity(start.minimumClearanceM))
+                return false;
+
+            if (start.status == UpperLimbCollisionStatus.Penetration)
+                return candidate.minimumClearanceM >=
+                       start.minimumClearanceM - PreexistingPenetrationComparisonToleranceM;
+
+            return candidate.status != UpperLimbCollisionStatus.Penetration;
+        }
+
         public static float FindMaximumSafeFraction(
             Func<float, bool> isSafe, int sampleCount, int refinementIterations)
         {

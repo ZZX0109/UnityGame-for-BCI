@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="1" result="Passed" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-08 15:04:35Z" end-time="2026-12-08 15:04:35Z" duration="0.0817983">
+  <test-suite type="TestSuite" id="1000" name="StreetCrossing" fullname="StreetCrossing" runstate="Runnable" testcasecount="214" result="Passed" start-time="2026-12-08 15:04:35Z" end-time="2026-12-08 15:04:35Z" duration="0.081798" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1209" name="Neuralife.VirtualHand.PlayTests.dll" fullname="C:/Users/Ait/Desktop/Neuralife-worktrees/Game03-shared-motion-runtime-r2-20261209/Library/ScriptAssemblies/Neuralife.VirtualHand.PlayTests.dll" runstate="Runnable" testcasecount="105" result="Passed" start-time="2026-12-08 15:04:35Z" end-time="2026-12-08 15:04:35Z" duration="0.073875" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="10636" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1210" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="101" result="Passed" start-time="2026-12-08 15:04:35Z" end-time="2026-12-08 15:04:35Z" duration="0.072959" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1211" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="101" result="Passed" start-time="2026-12-08 15:04:35Z" end-time="2026-12-08 15:04:35Z" duration="0.072271" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1212" name="PlayTests" fullname="Neuralife.VirtualHand.PlayTests" runstate="Runnable" testcasecount="86" result="Passed" start-time="2026-12-08 15:04:35Z" end-time="2026-12-08 15:04:35Z" duration="0.071360" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="1143" name="UpperLimbArmOnlyRigPlayModeTests" fullname="Neuralife.VirtualHand.PlayTests.UpperLimbArmOnlyRigPlayModeTests" classname="Neuralife.VirtualHand.PlayTests.UpperLimbArmOnlyRigPlayModeTests" runstate="Runnable" testcasecount="5" result="Passed" start-time="2026-12-08 15:04:35Z" end-time="2026-12-08 15:04:35Z" duration="0.068751" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1145" name="ArmOnlyPrefab_ReportsClaviclesAndDoesNotInventScapulaBones" fullname="Neuralife.VirtualHand.PlayTests.UpperLimbArmOnlyRigPlayModeTests.ArmOnlyPrefab_ReportsClaviclesAndDoesNotInventScapulaBones" methodname="ArmOnlyPrefab_ReportsClaviclesAndDoesNotInventScapulaBones" classname="Neuralife.VirtualHand.PlayTests.UpperLimbArmOnlyRigPlayModeTests" runstate="Runnable" seed="781927220" result="Passed" start-time="2026-12-08 15:04:35Z" end-time="2026-12-08 15:04:35Z" duration="0.062375" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[Game03 shoulder-girdle audit: clavicles=2, scapula-like bones=0, supports clavicle L/R=True/True.
+]]></output>
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

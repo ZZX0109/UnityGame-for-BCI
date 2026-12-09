@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="1" result="Passed" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-08 21:37:56Z" end-time="2026-12-08 21:38:00Z" duration="3.7625862">
+  <test-suite type="TestSuite" id="1000" name="StreetCrossing" fullname="StreetCrossing" runstate="Runnable" testcasecount="220" result="Passed" start-time="2026-12-08 21:37:56Z" end-time="2026-12-08 21:38:00Z" duration="3.762586" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1308" name="StreetCrossing.PlayModeTests.dll" fullname="C:/Users/Ait/Desktop/Neuralife-worktrees/Game03-shared-motion-runtime-r2-20261209/Library/ScriptAssemblies/StreetCrossing.PlayModeTests.dll" runstate="Runnable" testcasecount="62" result="Passed" start-time="2026-12-08 21:37:56Z" end-time="2026-12-08 21:38:00Z" duration="3.755247" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="38808" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1311" name="StreetCrossing" fullname="StreetCrossing" runstate="Runnable" testcasecount="61" result="Passed" start-time="2026-12-08 21:37:56Z" end-time="2026-12-08 21:38:00Z" duration="3.754488" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1312" name="Tests" fullname="StreetCrossing.Tests" runstate="Runnable" testcasecount="61" result="Passed" start-time="2026-12-08 21:37:56Z" end-time="2026-12-08 21:38:00Z" duration="3.753880" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1313" name="PlayMode" fullname="StreetCrossing.Tests.PlayMode" runstate="Runnable" testcasecount="61" result="Passed" start-time="2026-12-08 21:37:56Z" end-time="2026-12-08 21:38:00Z" duration="3.753232" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="1295" name="UpperLimbHandChainRoutePlayModeTests" fullname="StreetCrossing.Tests.PlayMode.UpperLimbHandChainRoutePlayModeTests" classname="StreetCrossing.Tests.PlayMode.UpperLimbHandChainRoutePlayModeTests" runstate="Runnable" testcasecount="1" result="Passed" start-time="2026-12-08 21:37:56Z" end-time="2026-12-08 21:38:00Z" duration="3.751441" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1296" name="AdapterHandControlsReachRealBilateralFingerBonesIndependently" fullname="StreetCrossing.Tests.PlayMode.UpperLimbHandChainRoutePlayModeTests.AdapterHandControlsReachRealBilateralFingerBonesIndependently" methodname="AdapterHandControlsReachRealBilateralFingerBonesIndependently" classname="StreetCrossing.Tests.PlayMode.UpperLimbHandChainRoutePlayModeTests" runstate="Runnable" seed="1319767802" result="Passed" start-time="2026-12-08 21:37:56Z" end-time="2026-12-08 21:38:00Z" duration="3.745682" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[[StreetCrossingFullBodyBinding] Elena wrist landmark alignment 2/2 hands (target <2 cm residual).
+[AvatarSkinQuality] Pinned 10 SkinnedMeshRenderer(s) to Bone4; global default skinWeights=Unlimited at quality level 5 ('Ultra'). Global settings untouched.
+[AvatarWristCuffFit] ElenaHand_L: samples 407/27, cuff 0.01924/0.02029, body 0.02448/0.02033
+[AvatarWristCuffFit] L width 0.0192->0.0245m depth 0.0203->0.0203m gains 1.27/1.00; changed 2129 vertices.
+[AvatarWristCuffFit] ElenaHand_R: samples 407/27, cuff 0.01924/0.02029, body 0.02448/0.02033
+[AvatarWristCuffFit] R width 0.0192->0.0245m depth 0.0203->0.0203m gains 1.27/1.00; changed 2129 vertices.
+[AvatarWristCuffFit] inspected 2 hand roots; fitted 2 meshes.
+HAND_CHAIN_ROUTE_METRICS {"project":"Game03","inputPath":"Per-side joint targets and PoseLibrary simulated open/fist controls submitted concurrently through the existing Game03 adapter and HandInputRouter -> real arm and hand bones","trunkReferenceMode":"FixedReference","leftProviderActive":true,"rightProviderActive":true,"leftFrameAccepted":true,"rightFrameAccepted":true,"leftArmWristTravelM":0.23622697591781617,"rightArmWristTravelM":0.21096427738666535,"leftElbowRelativeRotationDeg":11.999519348144532,"rightElbowRelativeRotationDeg":9.999265670776368,"leftRequestedElbowFlexionDeg":49.09245681762695,"leftAppliedElbowFlexionDeg":49.09245681762695,"rightRequestedElbowFlexionDeg":47.09245681762695,"rightAppliedElbowFlexionDeg":47.09245681762695,"leftCollisionStatus":"NotEvaluated","rightCollisionStatus":"NotEvaluated","leftCollisionModel":"","rightCollisionModel":"","leftMinimumProxyClearanceM":-1.0,"rightMinimumProxyClearanceM":-1.0,"collisionLimitedAfterLeftPhase":false,"collisionLimitedAfterRightPhase":false,"rightArmWristDriftDuringLeftM":0.0,"leftArmWristDriftDuringRightM":0.0,"maximumArmSegmentLengthResidualM":2.980232238769531e-7,"leftOpenM":[0.1634553223848343,0.2328161895275116,0.24083994328975678,0.22563084959983827,0.1902858018875122],"leftFistM":[0.10942164063453675,0.11452119052410126,0.10199105739593506,0.09364190697669983,0.1042233482003212],"leftDuringRightFistM":[0.1094212606549263,0.11452112346887589,0.10199104249477387,0.09364166110754013,0.10422295331954956],"rightOpenM":[0.1634553223848343,0.2328161895275116,0.24083994328975678,0.22563084959983827,0.1902858018875122],"rightDuringLeftFistM":[0.1634553223848343,0.2328161895275116,0.24083994328975678,0.22563084959983827,0.1902858018875122],"rightFistM":[0.10942153632640839,0.11452145874500275,0.10199113190174103,0.09364189952611923,0.1042233407497406]}
+]]></output>
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

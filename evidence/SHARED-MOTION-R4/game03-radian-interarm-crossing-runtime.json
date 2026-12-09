@@ -1,0 +1,545 @@
+{
+    "schemaVersion": 1,
+    "evidenceType": "Unity simulated Game03 bilateral inter-arm crossing guard readback",
+    "armScope": "bilateral arms only; bodySpace remains a static reference",
+    "collisionModel": "metric-segment-capsules-v1",
+    "collisionAuthority": "metric geometric arm capsules only; remote trunk proxy isolates inter-arm clearance; not Unity physics or tissue contact",
+    "simulatedSoftwareOnly": true,
+    "leftTargetWristBodyM": {
+        "x": 0.050985127687454227,
+        "y": 0.6220442056655884,
+        "z": 0.49582478404045107
+    },
+    "rightTargetWristBodyM": {
+        "x": -0.050985127687454227,
+        "y": 0.6220442056655884,
+        "z": 0.49582478404045107
+    },
+    "leftTargetJointAnglesDeg": [
+        120.0,
+        90.0,
+        -15.0,
+        58.05632019042969,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+    ],
+    "rightTargetJointAnglesDeg": [
+        120.0,
+        90.0,
+        15.0,
+        58.05632019042969,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+    ],
+    "leftTargetCrossesBodyMidline": true,
+    "rightTargetCrossesBodyMidline": true,
+    "requestedPathFirstInterArmHitFraction": 0.9583333134651184,
+    "requestedPathFirstInterArmClearanceM": -0.06400000303983689,
+    "requestedPathFirstInterArmStatus": "Penetration",
+    "totalJointDistanceDeg": 480.0,
+    "remoteTrunkProxyLowerBodyM": {
+        "x": 6.0,
+        "y": -0.5,
+        "z": 1.6277625913829752e-9
+    },
+    "remoteTrunkProxyUpperBodyM": {
+        "x": 6.0,
+        "y": 1.5,
+        "z": 4.796769204062912e-8
+    },
+    "leftCollisionLimitedEventObserved": true,
+    "rightCollisionLimitedEventObserved": true,
+    "leftCollisionReleasedEventObserved": true,
+    "rightCollisionReleasedEventObserved": true,
+    "recoveredToSafeStartPair": true,
+    "minimumObservedInterArmClearanceM": -0.004953496158123016,
+    "minimumObservedTrunkOnlyClearanceM": 5.3331475257873539,
+    "maximumFkWristResidualM": 2.682209014892578e-7,
+    "maximumSegmentLengthResidualM": 2.086162567138672e-7,
+    "staticAnchorPositionDriftM": 0.0,
+    "staticAnchorRotationDriftDeg": 0.0,
+    "sampleCount": 11,
+    "samples": [
+        {
+            "index": 0,
+            "timestampS": 1.2838686,
+            "leftCollisionStatus": "Clear",
+            "rightCollisionStatus": "Clear",
+            "minimumClearanceM": 0.2656484842300415,
+            "leftAnglesDeg": [
+                11.111112594604493,
+                11.111112594604493,
+                -9.646507263183594,
+                52.70283126831055,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0
+            ],
+            "rightAnglesDeg": [
+                11.111112594604493,
+                11.111112594604493,
+                9.646507263183594,
+                52.70283126831055,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0
+            ],
+            "leftWristBodyM": {
+                "x": -0.47947871685028078,
+                "y": 0.11223991215229035,
+                "z": 0.3115723133087158
+            },
+            "rightWristBodyM": {
+                "x": 0.47947871685028078,
+                "y": 0.11223991215229035,
+                "z": 0.3115723133087158
+            },
+            "maximumFkWristResidualM": 1.1756817741570558e-7,
+            "maximumSegmentLengthResidualM": 4.470348358154297e-8
+        },
+        {
+            "index": 1,
+            "timestampS": 1.2857245000000007,
+            "leftCollisionStatus": "Clear",
+            "rightCollisionStatus": "Clear",
+            "minimumClearanceM": 0.2656484842300415,
+            "leftAnglesDeg": [
+                33.33333969116211,
+                33.33333969116211,
+                -13.764119148254395,
+                56.820438385009769,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0
+            ],
+            "rightAnglesDeg": [
+                33.33333969116211,
+                33.33333969116211,
+                13.764119148254395,
+                56.820438385009769,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0
+            ],
+            "leftWristBodyM": {
+                "x": -0.5126480460166931,
+                "y": 0.29501932859420779,
+                "z": 0.442289263010025
+            },
+            "rightWristBodyM": {
+                "x": 0.5126480460166931,
+                "y": 0.29501932859420779,
+                "z": 0.442289263010025
+            },
+            "maximumFkWristResidualM": 1.2644053981603066e-7,
+            "maximumSegmentLengthResidualM": 8.940696716308594e-8
+        },
+        {
+            "index": 2,
+            "timestampS": 1.2869869999999999,
+            "leftCollisionStatus": "Clear",
+            "rightCollisionStatus": "Clear",
+            "minimumClearanceM": 0.2656484842300415,
+            "leftAnglesDeg": [
+                64.95826721191406,
+                57.391807556152347,
+                -14.807867050170899,
+                57.86418151855469,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0
+            ],
+            "rightAnglesDeg": [
+                64.95826721191406,
+                57.391807556152347,
+                14.807867050170899,
+                57.86418151855469,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0
+            ],
+            "leftWristBodyM": {
+                "x": -0.3839658200740814,
+                "y": 0.5287482738494873,
+                "z": 0.5543076992034912
+            },
+            "rightWristBodyM": {
+                "x": 0.3839658200740814,
+                "y": 0.5287482738494873,
+                "z": 0.5543076992034912
+            },
+            "maximumFkWristResidualM": 2.682209014892578e-7,
+            "maximumSegmentLengthResidualM": 1.043081283569336e-7
+        },
+        {
+            "index": 3,
+            "timestampS": 1.2880514000000006,
+            "leftCollisionStatus": "Clear",
+            "rightCollisionStatus": "Clear",
+            "minimumClearanceM": 0.2656484842300415,
+            "leftAnglesDeg": [
+                87.25481414794922,
+                72.9548110961914,
+                -14.96270751953125,
+                58.01902770996094,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0
+            ],
+            "rightAnglesDeg": [
+                87.25481414794922,
+                72.9548110961914,
+                14.96270751953125,
+                58.01902770996094,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0
+            ],
+            "leftWristBodyM": {
+                "x": -0.20754440128803254,
+                "y": 0.6215661764144898,
+                "z": 0.5704401135444641
+            },
+            "rightWristBodyM": {
+                "x": 0.20754440128803254,
+                "y": 0.6215661764144898,
+                "z": 0.5704401135444641
+            },
+            "maximumFkWristResidualM": 1.5269147013441398e-7,
+            "maximumSegmentLengthResidualM": 1.9371509552001954e-7
+        },
+        {
+            "index": 4,
+            "timestampS": 1.2886801000000006,
+            "leftCollisionStatus": "Clear",
+            "rightCollisionStatus": "Clear",
+            "minimumClearanceM": 0.11855313926935196,
+            "leftAnglesDeg": [
+                100.87918090820313,
+                81.27774047851563,
+                -14.987736701965332,
+                58.0440559387207,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0
+            ],
+            "rightAnglesDeg": [
+                100.87918090820313,
+                81.27774047851563,
+                14.987736701965332,
+                58.0440559387207,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0
+            ],
+            "leftWristBodyM": {
+                "x": -0.09127657115459442,
+                "y": 0.6371574997901917,
+                "z": 0.553016722202301
+            },
+            "rightWristBodyM": {
+                "x": 0.09127657115459442,
+                "y": 0.6371574997901917,
+                "z": 0.553016722202301
+            },
+            "maximumFkWristResidualM": 2.616204426431068e-7,
+            "maximumSegmentLengthResidualM": 1.4901161193847657e-7
+        },
+        {
+            "index": 5,
+            "timestampS": 1.2892086999999997,
+            "leftCollisionStatus": "Clear",
+            "rightCollisionStatus": "Clear",
+            "minimumClearanceM": 0.01890135556459427,
+            "leftAnglesDeg": [
+                107.11182403564453,
+                84.46198272705078,
+                -14.992854118347168,
+                58.04917907714844,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0
+            ],
+            "rightAnglesDeg": [
+                107.11182403564453,
+                84.46198272705078,
+                14.992854118347168,
+                58.04917907714844,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0
+            ],
+            "leftWristBodyM": {
+                "x": -0.041450679302215579,
+                "y": 0.6358368396759033,
+                "z": 0.5383850336074829
+            },
+            "rightWristBodyM": {
+                "x": 0.041450679302215579,
+                "y": 0.6358368396759033,
+                "z": 0.5383850336074829
+            },
+            "maximumFkWristResidualM": 5.587935447692871e-8,
+            "maximumSegmentLengthResidualM": 1.9371509552001954e-7
+        },
+        {
+            "index": 6,
+            "timestampS": 1.2895904999999993,
+            "leftCollisionStatus": "Contact",
+            "rightCollisionStatus": "Contact",
+            "minimumClearanceM": -0.0036839768290519716,
+            "leftAnglesDeg": [
+                108.60337829589844,
+                85.12606048583985,
+                -14.993735313415528,
+                58.0500602722168,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0
+            ],
+            "rightAnglesDeg": [
+                108.60337829589844,
+                85.12606048583985,
+                14.993735313415528,
+                58.0500602722168,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0
+            ],
+            "leftWristBodyM": {
+                "x": -0.030158013105392457,
+                "y": 0.6350298523902893,
+                "z": 0.5342890620231628
+            },
+            "rightWristBodyM": {
+                "x": 0.030158013105392457,
+                "y": 0.6350298523902893,
+                "z": 0.5342890620231628
+            },
+            "maximumFkWristResidualM": 1.3484573457844818e-7,
+            "maximumSegmentLengthResidualM": 1.6391277313232423e-7
+        },
+        {
+            "index": 7,
+            "timestampS": 1.2899840000000005,
+            "leftCollisionStatus": "Contact",
+            "rightCollisionStatus": "Contact",
+            "minimumClearanceM": -0.004953496158123016,
+            "leftAnglesDeg": [
+                108.6883773803711,
+                85.16255187988281,
+                -14.993782043457032,
+                58.050106048583987,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0
+            ],
+            "rightAnglesDeg": [
+                108.6883773803711,
+                85.16255187988281,
+                14.993782043457032,
+                58.050106048583987,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0
+            ],
+            "leftWristBodyM": {
+                "x": -0.029523253440856935,
+                "y": 0.6349800229072571,
+                "z": 0.534048855304718
+            },
+            "rightWristBodyM": {
+                "x": 0.029523253440856935,
+                "y": 0.6349800229072571,
+                "z": 0.534048855304718
+            },
+            "maximumFkWristResidualM": 1.6697447335900507e-7,
+            "maximumSegmentLengthResidualM": 2.086162567138672e-7
+        },
+        {
+            "index": 8,
+            "timestampS": 1.2903006999999996,
+            "leftCollisionStatus": "Contact",
+            "rightCollisionStatus": "Contact",
+            "minimumClearanceM": -0.004953496158123016,
+            "leftAnglesDeg": [
+                108.6883773803711,
+                85.16255187988281,
+                -14.993782043457032,
+                58.050106048583987,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0
+            ],
+            "rightAnglesDeg": [
+                108.6883773803711,
+                85.16255187988281,
+                14.993782043457032,
+                58.050106048583987,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0
+            ],
+            "leftWristBodyM": {
+                "x": -0.029523253440856935,
+                "y": 0.6349800229072571,
+                "z": 0.534048855304718
+            },
+            "rightWristBodyM": {
+                "x": 0.029523253440856935,
+                "y": 0.6349800229072571,
+                "z": 0.534048855304718
+            },
+            "maximumFkWristResidualM": 1.6697447335900507e-7,
+            "maximumSegmentLengthResidualM": 2.086162567138672e-7
+        },
+        {
+            "index": 9,
+            "timestampS": 1.2907598999999995,
+            "leftCollisionStatus": "Contact",
+            "rightCollisionStatus": "Contact",
+            "minimumClearanceM": -0.004953496158123016,
+            "leftAnglesDeg": [
+                108.6883773803711,
+                85.16255187988281,
+                -14.993782043457032,
+                58.050106048583987,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0
+            ],
+            "rightAnglesDeg": [
+                108.6883773803711,
+                85.16255187988281,
+                14.993782043457032,
+                58.050106048583987,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0
+            ],
+            "leftWristBodyM": {
+                "x": -0.029523253440856935,
+                "y": 0.6349800229072571,
+                "z": 0.534048855304718
+            },
+            "rightWristBodyM": {
+                "x": 0.029523253440856935,
+                "y": 0.6349800229072571,
+                "z": 0.534048855304718
+            },
+            "maximumFkWristResidualM": 1.6697447335900507e-7,
+            "maximumSegmentLengthResidualM": 2.086162567138672e-7
+        },
+        {
+            "index": 10,
+            "timestampS": 1.2910792000000005,
+            "leftCollisionStatus": "Contact",
+            "rightCollisionStatus": "Contact",
+            "minimumClearanceM": -0.004953496158123016,
+            "leftAnglesDeg": [
+                108.6883773803711,
+                85.16255187988281,
+                -14.993782043457032,
+                58.050106048583987,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0
+            ],
+            "rightAnglesDeg": [
+                108.6883773803711,
+                85.16255187988281,
+                14.993782043457032,
+                58.050106048583987,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0
+            ],
+            "leftWristBodyM": {
+                "x": -0.029523253440856935,
+                "y": 0.6349800229072571,
+                "z": 0.534048855304718
+            },
+            "rightWristBodyM": {
+                "x": 0.029523253440856935,
+                "y": 0.6349800229072571,
+                "z": 0.534048855304718
+            },
+            "maximumFkWristResidualM": 1.6697447335900507e-7,
+            "maximumSegmentLengthResidualM": 2.086162567138672e-7
+        }
+    ]
+}

@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="1" result="Passed" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-08 22:04:25Z" end-time="2026-12-08 22:04:29Z" duration="3.798606">
+  <test-suite type="TestSuite" id="1000" name="StreetCrossing" fullname="StreetCrossing" runstate="Runnable" testcasecount="220" result="Passed" start-time="2026-12-08 22:04:25Z" end-time="2026-12-08 22:04:29Z" duration="3.798606" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1308" name="StreetCrossing.PlayModeTests.dll" fullname="C:/Users/Ait/Desktop/Neuralife-worktrees/Game03-shared-motion-runtime-r2-20261209/Library/ScriptAssemblies/StreetCrossing.PlayModeTests.dll" runstate="Runnable" testcasecount="62" result="Passed" start-time="2026-12-08 22:04:25Z" end-time="2026-12-08 22:04:29Z" duration="3.790109" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="16320" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1311" name="StreetCrossing" fullname="StreetCrossing" runstate="Runnable" testcasecount="61" result="Passed" start-time="2026-12-08 22:04:25Z" end-time="2026-12-08 22:04:29Z" duration="3.789236" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1312" name="Tests" fullname="StreetCrossing.Tests" runstate="Runnable" testcasecount="61" result="Passed" start-time="2026-12-08 22:04:25Z" end-time="2026-12-08 22:04:29Z" duration="3.788614" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1313" name="PlayMode" fullname="StreetCrossing.Tests.PlayMode" runstate="Runnable" testcasecount="61" result="Passed" start-time="2026-12-08 22:04:25Z" end-time="2026-12-08 22:04:29Z" duration="3.788039" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="1295" name="UpperLimbHandChainRoutePlayModeTests" fullname="StreetCrossing.Tests.PlayMode.UpperLimbHandChainRoutePlayModeTests" classname="StreetCrossing.Tests.PlayMode.UpperLimbHandChainRoutePlayModeTests" runstate="Runnable" testcasecount="1" result="Passed" start-time="2026-12-08 22:04:25Z" end-time="2026-12-08 22:04:29Z" duration="3.786231" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1296" name="AdapterHandControlsReachRealBilateralFingerBonesIndependently" fullname="StreetCrossing.Tests.PlayMode.UpperLimbHandChainRoutePlayModeTests.AdapterHandControlsReachRealBilateralFingerBonesIndependently" methodname="AdapterHandControlsReachRealBilateralFingerBonesIndependently" classname="StreetCrossing.Tests.PlayMode.UpperLimbHandChainRoutePlayModeTests" runstate="Runnable" seed="1930359538" result="Passed" start-time="2026-12-08 22:04:26Z" end-time="2026-12-08 22:04:29Z" duration="3.780407" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[[StreetCrossingFullBodyBinding] Elena wrist landmark alignment 2/2 hands (target <2 cm residual).
+[AvatarSkinQuality] Pinned 10 SkinnedMeshRenderer(s) to Bone4; global default skinWeights=Unlimited at quality level 5 ('Ultra'). Global settings untouched.
+[AvatarWristCuffFit] ElenaHand_L: samples 407/27, cuff 0.01924/0.02029, body 0.02448/0.02033
+[AvatarWristCuffFit] L width 0.0192->0.0245m depth 0.0203->0.0203m gains 1.27/1.00; changed 2129 vertices.
+[AvatarWristCuffFit] ElenaHand_R: samples 407/27, cuff 0.01924/0.02029, body 0.02448/0.02033
+[AvatarWristCuffFit] R width 0.0192->0.0245m depth 0.0203->0.0203m gains 1.27/1.00; changed 2129 vertices.
+[AvatarWristCuffFit] inspected 2 hand roots; fitted 2 meshes.
+HAND_CHAIN_ROUTE_METRICS {"project":"Game03","inputPath":"Per-side shoulder, elbow, forearm-pronation, and wrist targets plus PoseLibrary simulated open/fist controls submitted concurrently through the existing Game03 adapter and HandInputRouter -> real arm and hand bones","trunkReferenceMode":"FixedReference","leftProviderActive":true,"rightProviderActive":true,"leftFrameAccepted":true,"rightFrameAccepted":true,"leftArmWristTravelM":0.23692752420902253,"rightArmWristTravelM":0.21024037897586823,"leftElbowRelativeRotationDeg":19.187606811523439,"rightElbowRelativeRotationDeg":15.608478546142579,"leftRequestedElbowFlexionDeg":49.09245681762695,"leftAppliedElbowFlexionDeg":49.09245681762695,"rightRequestedElbowFlexionDeg":47.09245681762695,"rightAppliedElbowFlexionDeg":47.09245681762695,"leftRequestedArmAngles":{"shoulderFlexionDeg":24.0,"shoulderAbductionDeg":8.0,"shoulderRotationDeg":6.0,"elbowFlexionDeg":49.09245681762695,"forearmPronationDeg":15.0,"wristFlexionDeg":8.0,"wristDeviationDeg":5.0,"clavicleProtractionDeg":0.0,"clavicleElevationDeg":0.0,"clavicleAxialRotationDeg":0.0},"leftAppliedArmAngles":{"shoulderFlexionDeg":24.0,"shoulderAbductionDeg":8.0,"shoulderRotationDeg":6.0,"elbowFlexionDeg":49.09245681762695,"forearmPronationDeg":15.000000953674317,"wristFlexionDeg":8.0,"wristDeviationDeg":5.0,"clavicleProtractionDeg":0.0,"clavicleElevationDeg":0.0,"clavicleAxialRotationDeg":0.0},"rightRequestedArmAngles":{"shoulderFlexionDeg":22.0,"shoulderAbductionDeg":-7.0,"shoulderRotationDeg":-5.0,"elbowFlexionDeg":47.09245681762695,"forearmPronationDeg":-12.0,"wristFlexionDeg":-7.0,"wristDeviationDeg":-4.0,"clavicleProtractionDeg":0.0,"clavicleElevationDeg":0.0,"clavicleAxialRotationDeg":0.0},"rightAppliedArmAngles":{"shoulderFlexionDeg":22.0,"shoulderAbductionDeg":-7.0,"shoulderRotationDeg":-5.0,"elbowFlexionDeg":47.09245681762695,"forearmPronationDeg":-12.0,"wristFlexionDeg":-7.0,"wristDeviationDeg":-4.0,"clavicleProtractionDeg":0.0,"clavicleElevationDeg":0.0,"clavicleAxialRotationDeg":0.0},"leftWristBoneRotationDeltaDeg":49.00704574584961,"rightWristBoneRotationDeltaDeg":36.79023742675781,"leftCollisionStatus":"NotEvaluated","rightCollisionStatus":"NotEvaluated","leftCollisionModel":"","rightCollisionModel":"","leftMinimumProxyClearanceM":-1.0,"rightMinimumProxyClearanceM":-1.0,"collisionLimitedAfterLeftPhase":false,"collisionLimitedAfterRightPhase":false,"rightArmWristDriftDuringLeftM":0.0,"leftArmWristDriftDuringRightM":0.0,"maximumWristHandSeamResidualM":0.0,"maximumArmSegmentLengthResidualM":5.364418029785156e-7,"leftOpenM":[0.1634553223848343,0.2328161895275116,0.24083994328975678,0.22563084959983827,0.1902858018875122],"leftFistM":[0.1094215139746666,0.11452125012874603,0.10199097543954849,0.09364176541566849,0.10422350466251373],"leftDuringRightFistM":[0.10942136496305466,0.11452119797468186,0.10199103504419327,0.09364151209592819,0.10422275960445404],"rightOpenM":[0.1634553223848343,0.2328161895275116,0.24083994328975678,0.22563084959983827,0.1902858018875122],"rightDuringLeftFistM":[0.1634553223848343,0.2328161895275116,0.24083994328975678,0.22563084959983827,0.1902858018875122],"rightFistM":[0.10942133516073227,0.11452104896306992,0.10199113190174103,0.09364187717437744,0.10422337055206299]}
+]]></output>
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

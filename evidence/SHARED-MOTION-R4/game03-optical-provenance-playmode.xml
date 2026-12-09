@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="1" result="Failed(Child)" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-08 16:33:35Z" end-time="2026-12-08 16:33:35Z" duration="0.1807625">
+  <test-suite type="TestSuite" id="1000" name="StreetCrossing" fullname="StreetCrossing" runstate="Runnable" testcasecount="214" result="Failed" site="Child" start-time="2026-12-08 16:33:35Z" end-time="2026-12-08 16:33:35Z" duration="0.180763" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <failure>
+      <message><![CDATA[One or more child tests had errors]]></message>
+    </failure>
+    <test-suite type="Assembly" id="1297" name="StreetCrossing.PlayModeTests.dll" fullname="C:/Users/Ait/Desktop/Neuralife-worktrees/Game03-shared-motion-runtime-r2-20261209/Library/ScriptAssemblies/StreetCrossing.PlayModeTests.dll" runstate="Runnable" testcasecount="61" result="Failed" site="Child" start-time="2026-12-08 16:33:35Z" end-time="2026-12-08 16:33:35Z" duration="0.169869" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="13040" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <failure>
+        <message><![CDATA[One or more child tests had errors]]></message>
+      </failure>
+      <test-suite type="TestSuite" id="1300" name="StreetCrossing" fullname="StreetCrossing" runstate="Runnable" testcasecount="60" result="Failed" site="Child" start-time="2026-12-08 16:33:35Z" end-time="2026-12-08 16:33:35Z" duration="0.168920" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <failure>
+          <message><![CDATA[One or more child tests had errors]]></message>
+        </failure>
+        <test-suite type="TestSuite" id="1301" name="Tests" fullname="StreetCrossing.Tests" runstate="Runnable" testcasecount="60" result="Failed" site="Child" start-time="2026-12-08 16:33:35Z" end-time="2026-12-08 16:33:35Z" duration="0.168009" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <failure>
+            <message><![CDATA[One or more child tests had errors]]></message>
+          </failure>
+          <test-suite type="TestSuite" id="1302" name="PlayMode" fullname="StreetCrossing.Tests.PlayMode" runstate="Runnable" testcasecount="60" result="Failed" site="Child" start-time="2026-12-08 16:33:35Z" end-time="2026-12-08 16:33:35Z" duration="0.167401" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <failure>
+              <message><![CDATA[One or more child tests had errors]]></message>
+            </failure>
+            <test-suite type="TestFixture" id="1277" name="StreetTrackedHandsOpticalCallbackPlayModeTests" fullname="StreetCrossing.Tests.PlayMode.StreetTrackedHandsOpticalCallbackPlayModeTests" classname="StreetCrossing.Tests.PlayMode.StreetTrackedHandsOpticalCallbackPlayModeTests" runstate="Runnable" testcasecount="6" result="Failed" site="Child" start-time="2026-12-08 16:33:35Z" end-time="2026-12-08 16:33:35Z" duration="0.165414" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <failure>
+                <message><![CDATA[One or more child tests had errors]]></message>
+              </failure>
+              <test-case id="1280" name="ArmOnlyPrefab_OpticalInputRemainsMeasuredWhileArmPoseIsInferred" fullname="StreetCrossing.Tests.PlayMode.StreetTrackedHandsOpticalCallbackPlayModeTests.ArmOnlyPrefab_OpticalInputRemainsMeasuredWhileArmPoseIsInferred" methodname="ArmOnlyPrefab_OpticalInputRemainsMeasuredWhileArmPoseIsInferred" classname="StreetCrossing.Tests.PlayMode.StreetTrackedHandsOpticalCallbackPlayModeTests" runstate="Runnable" seed="912277701" result="Failed" start-time="2026-12-08 16:33:35Z" end-time="2026-12-08 16:33:35Z" duration="0.157252" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <failure>
+                  <message><![CDATA[  The arm-only fixture must show a real elbow response to the tracked wrist target.
+  Expected: greater than 0.00499999989f
+  But was:  0.00499900151f
+]]></message>
+                  <stack-trace><![CDATA[at StreetCrossing.Tests.PlayMode.StreetTrackedHandsOpticalCallbackPlayModeTests+<ArmOnlyPrefab_OpticalInputRemainsMeasuredWhileArmPoseIsInferred>d__29.MoveNext () [0x00521] in C:\Users\Ait\Desktop\Neuralife-worktrees\Game03-shared-motion-runtime-r2-20261209\Assets\StreetCrossing\Tests\PlayMode\StreetTrackedHandsOpticalCallbackPlayModeTests.cs:460
+at UnityEngine.TestTools.TestEnumerator+<Execute>d__7.MoveNext () [0x0003a] in .\Library\PackageCache\com.unity.test-framework@1.1.33\UnityEngine.TestRunner\NUnitExtensions\Attributes\TestEnumerator.cs:46
+]]></stack-trace>
+                </failure>
+                <output><![CDATA[[StreetTrackedHands] Left authored flexion range calibrated (index MCP open=34.4deg closed=51.1deg).
+[StreetTrackedHands] Right authored flexion range calibrated (index MCP open=34.4deg closed=51.1deg).
+[StreetTrackedHands] Left: NaturalRest
+[StreetTrackedHands] Right: NaturalRest
+[StreetTrackedHands] Left: OpticalHandTracking
+[StreetTrackedHands] Right: OpticalHandTracking
+]]></output>
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

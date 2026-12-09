@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="8" result="Passed" total="8" passed="8" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-09 01:36:44Z" end-time="2026-12-09 01:36:44Z" duration="0.0514727">
+  <test-suite type="TestSuite" id="1814" name="StreetCrossing" fullname="StreetCrossing" runstate="Runnable" testcasecount="646" result="Passed" start-time="2026-12-09 01:36:44Z" end-time="2026-12-09 01:36:44Z" duration="0.051473" total="8" passed="8" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="2234" name="Neuralife.VirtualHand.Tests.dll" fullname="C:/Users/Ait/Desktop/Neuralife-worktrees/Game03-shared-motion-runtime-r2-20261209/Library/ScriptAssemblies/Neuralife.VirtualHand.Tests.dll" runstate="Runnable" testcasecount="228" result="Passed" start-time="2026-12-09 01:36:44Z" end-time="2026-12-09 01:36:44Z" duration="0.039322" total="8" passed="8" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="59872" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+      </properties>
+      <test-suite type="TestSuite" id="2235" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="226" result="Passed" start-time="2026-12-09 01:36:44Z" end-time="2026-12-09 01:36:44Z" duration="0.037794" total="8" passed="8" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="2236" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="226" result="Passed" start-time="2026-12-09 01:36:44Z" end-time="2026-12-09 01:36:44Z" duration="0.034822" total="8" passed="8" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="2238" name="Tests" fullname="Neuralife.VirtualHand.Tests" runstate="Runnable" testcasecount="183" result="Passed" start-time="2026-12-09 01:36:44Z" end-time="2026-12-09 01:36:44Z" duration="0.030175" total="8" passed="8" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="2072" name="UpperLimbBilateralMotionGuardTests" fullname="Neuralife.VirtualHand.Tests.UpperLimbBilateralMotionGuardTests" classname="Neuralife.VirtualHand.Tests.UpperLimbBilateralMotionGuardTests" runstate="Runnable" testcasecount="8" result="Passed" start-time="2026-12-09 01:36:44Z" end-time="2026-12-09 01:36:44Z" duration="0.024387" total="8" passed="8" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="2081" name="CollisionMotionGuardUsesConfiguredToleranceAndHandlesPenetratingStart" fullname="Neuralife.VirtualHand.Tests.UpperLimbBilateralMotionGuardTests.CollisionMotionGuardUsesConfiguredToleranceAndHandlesPenetratingStart" methodname="CollisionMotionGuardUsesConfiguredToleranceAndHandlesPenetratingStart" classname="Neuralife.VirtualHand.Tests.UpperLimbBilateralMotionGuardTests" runstate="Runnable" seed="861845248" result="Passed" start-time="2026-12-09 01:36:44Z" end-time="2026-12-09 01:36:44Z" duration="0.006864" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2073" name="FindsMaximumSafePairFractionAndPreservesDistalRotationTargetsWhenSafe" fullname="Neuralife.VirtualHand.Tests.UpperLimbBilateralMotionGuardTests.FindsMaximumSafePairFractionAndPreservesDistalRotationTargetsWhenSafe" methodname="FindsMaximumSafePairFractionAndPreservesDistalRotationTargetsWhenSafe" classname="Neuralife.VirtualHand.Tests.UpperLimbBilateralMotionGuardTests" runstate="Runnable" seed="84951035" result="Passed" start-time="2026-12-09 01:36:44Z" end-time="2026-12-09 01:36:44Z" duration="0.001216" asserts="0">
+                <properties />
+              </test-case>
+              <test-suite type="ParameterizedMethod" id="2076" name="IsolatedSideConstraintDoesNotReduceOppositeArmProgress" fullname="Neuralife.VirtualHand.Tests.UpperLimbBilateralMotionGuardTests.IsolatedSideConstraintDoesNotReduceOppositeArmProgress" classname="Neuralife.VirtualHand.Tests.UpperLimbBilateralMotionGuardTests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-12-09 01:36:44Z" end-time="2026-12-09 01:36:44Z" duration="0.005049" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="2074" name="IsolatedSideConstraintDoesNotReduceOppositeArmProgress(True)" fullname="Neuralife.VirtualHand.Tests.UpperLimbBilateralMotionGuardTests.IsolatedSideConstraintDoesNotReduceOppositeArmProgress(True)" methodname="IsolatedSideConstraintDoesNotReduceOppositeArmProgress" classname="Neuralife.VirtualHand.Tests.UpperLimbBilateralMotionGuardTests" runstate="Runnable" seed="1390005740" result="Passed" start-time="2026-12-09 01:36:44Z" end-time="2026-12-09 01:36:44Z" duration="0.000476" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2075" name="IsolatedSideConstraintDoesNotReduceOppositeArmProgress(False)" fullname="Neuralife.VirtualHand.Tests.UpperLimbBilateralMotionGuardTests.IsolatedSideConstraintDoesNotReduceOppositeArmProgress(False)" methodname="IsolatedSideConstraintDoesNotReduceOppositeArmProgress" classname="Neuralife.VirtualHand.Tests.UpperLimbBilateralMotionGuardTests" runstate="Runnable" seed="1581005629" result="Passed" start-time="2026-12-09 01:36:44Z" end-time="2026-12-09 01:36:44Z" duration="0.000114" asserts="0">
+                  <properties />
+                </test-case>
+              </test-suite>
+              <test-case id="2079" name="KeepsBothStartingTargetsWhenTheStartPairIsUnsafe" fullname="Neuralife.VirtualHand.Tests.UpperLimbBilateralMotionGuardTests.KeepsBothStartingTargetsWhenTheStartPairIsUnsafe" methodname="KeepsBothStartingTargetsWhenTheStartPairIsUnsafe" classname="Neuralife.VirtualHand.Tests.UpperLimbBilateralMotionGuardTests" runstate="Runnable" seed="2108495598" result="Passed" start-time="2026-12-09 01:36:44Z" end-time="2026-12-09 01:36:44Z" duration="0.000376" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2080" name="RejectsInvalidPathInputsBeforeCallingTheEvaluator" fullname="Neuralife.VirtualHand.Tests.UpperLimbBilateralMotionGuardTests.RejectsInvalidPathInputsBeforeCallingTheEvaluator" methodname="RejectsInvalidPathInputsBeforeCallingTheEvaluator" classname="Neuralife.VirtualHand.Tests.UpperLimbBilateralMotionGuardTests" runstate="Runnable" seed="597890429" result="Passed" start-time="2026-12-09 01:36:44Z" end-time="2026-12-09 01:36:44Z" duration="0.000411" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2078" name="ScalesDistalRotationWithThePairWhenItsOwnPathIsUnsafe" fullname="Neuralife.VirtualHand.Tests.UpperLimbBilateralMotionGuardTests.ScalesDistalRotationWithThePairWhenItsOwnPathIsUnsafe" methodname="ScalesDistalRotationWithThePairWhenItsOwnPathIsUnsafe" classname="Neuralife.VirtualHand.Tests.UpperLimbBilateralMotionGuardTests" runstate="Runnable" seed="1765979777" result="Passed" start-time="2026-12-09 01:36:44Z" end-time="2026-12-09 01:36:44Z" duration="0.002485" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2077" name="SharedInterArmConstraintStillLimitsBothTargetsTogether" fullname="Neuralife.VirtualHand.Tests.UpperLimbBilateralMotionGuardTests.SharedInterArmConstraintStillLimitsBothTargetsTogether" methodname="SharedInterArmConstraintStillLimitsBothTargetsTogether" classname="Neuralife.VirtualHand.Tests.UpperLimbBilateralMotionGuardTests" runstate="Runnable" seed="1492306187" result="Passed" start-time="2026-12-09 01:36:44Z" end-time="2026-12-09 01:36:44Z" duration="0.000366" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

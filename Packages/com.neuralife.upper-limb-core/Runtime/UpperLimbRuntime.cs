@@ -11,9 +11,22 @@ namespace Neuralife.VirtualHand.UpperLimb
     /// </summary>
     public delegate bool UpperLimbRuntimeTargetAdmission(
         SeatedHandSide side,
-        UpperLimbJointAngles requested,
-        out UpperLimbJointAngles accepted,
+        UpperLimbJointAnglesRadians requested,
+        out UpperLimbJointAnglesRadians accepted,
         out bool wasClamped,
+        out string rejectionReason);
+
+    /// <summary>
+    /// Consumer callback that validates and commits two rig targets as one
+    /// operation. Returning false must leave both consumer targets unchanged.
+    /// </summary>
+    public delegate bool UpperLimbRuntimeBilateralTargetAdmission(
+        UpperLimbJointAnglesRadians leftRequested,
+        UpperLimbJointAnglesRadians rightRequested,
+        out UpperLimbJointAnglesRadians leftAccepted,
+        out bool leftWasClamped,
+        out UpperLimbJointAnglesRadians rightAccepted,
+        out bool rightWasClamped,
         out string rejectionReason);
 
     [Serializable]
@@ -37,7 +50,7 @@ namespace Neuralife.VirtualHand.UpperLimb
         public bool shouldFreezePose;
         public bool requiresGenericInputRejection;
         public bool wasClamped;
-        public UpperLimbJointAngles acceptedTarget;
+        public UpperLimbJointAnglesRadians acceptedTarget;
         public string reason;
         public bool hasControlEvent;
         public UpperLimbControlEvent controlEvent;
@@ -45,6 +58,59 @@ namespace Neuralife.VirtualHand.UpperLimb
         public UpperLimbControlEvent secondControlEvent;
         public bool hasReceipt;
         public UpperLimbInputFrameReceipt receipt;
+    }
+
+    /// <summary>Joint-space dynamics produced by one paired arm motion step.</summary>
+    public struct UpperLimbBilateralMotionStep
+    {
+        public UpperLimbJointAnglesRadians leftPosition;
+        public UpperLimbJointAnglesRadians rightPosition;
+        public UpperLimbJointAnglesRadians leftVelocity;
+        public UpperLimbJointAnglesRadians rightVelocity;
+        public UpperLimbJointAnglesRadians leftAcceleration;
+        public UpperLimbJointAnglesRadians rightAcceleration;
+    }
+
+    /// <summary>One body-space wrist command with its current arm pose in radians.</summary>
+    [Serializable]
+    public struct UpperLimbRuntimeIkRequest
+    {
+        public UpperLimbArmGeometry geometry;
+        public UpperLimbJointAnglesRadians currentJointAnglesRad;
+        public Vector3 wristTargetBodyM;
+        public Quaternion wristTargetRotationBody;
+    }
+
+    /// <summary>
+    /// Shared IK output. The radian joint vector is canonical; diagnostics retain
+    /// the legacy degree result consumed by existing project-facing APIs.
+    /// </summary>
+    [Serializable]
+    public struct UpperLimbRuntimeIkSolution
+    {
+        public bool accepted;
+        public UpperLimbJointAnglesRadians jointAnglesRad;
+        public UpperLimbIkResult diagnostics;
+
+        public UpperLimbIkResult ToLegacyResult()
+        {
+            UpperLimbIkResult result = diagnostics;
+            if (accepted)
+                result.jointAngles = jointAnglesRad.ToDegrees();
+            return result;
+        }
+    }
+
+    /// <summary>
+    /// A bilateral IK pair is accepted only when both targets are reachable.
+    /// Failed pairs expose diagnostics but no accepted joint targets.
+    /// </summary>
+    [Serializable]
+    public struct UpperLimbRuntimeBilateralIkSolution
+    {
+        public bool accepted;
+        public UpperLimbRuntimeIkSolution left;
+        public UpperLimbRuntimeIkSolution right;
     }
 
     /// <summary>
@@ -65,10 +131,328 @@ namespace Neuralife.VirtualHand.UpperLimb
             public UpperLimbJointInputFrame lastFrame;
             public double lastArrivalS;
             public double maximumSilenceS;
+            public UpperLimbJointAnglesRadians motionVelocity;
+            public UpperLimbJointAnglesRadians motionAcceleration;
         }
 
         readonly SideState _left = new SideState();
         readonly SideState _right = new SideState();
+        readonly UpperLimbWristPosePredictor _wristPosePredictor =
+            new UpperLimbWristPosePredictor();
+
+        /// <summary>
+        /// Bounded endpoint prediction state shared by project adapters. This
+        /// component does not write bones or bypass project collision checks.
+        /// </summary>
+        public UpperLimbWristPosePredictor WristPosePredictor => _wristPosePredictor;
+
+        /// <summary>
+        /// Advances both arm trajectories through the shared motion planner.
+        /// Calculated dynamics are committed together only after both sides
+        /// produce finite results; rig collision checks remain consumer-owned.
+        /// </summary>
+        public bool TryAdvanceBilateralMotion(
+            UpperLimbJointAnglesRadians leftCurrent,
+            UpperLimbJointAnglesRadians leftTarget,
+            bool leftReady,
+            UpperLimbJointAnglesRadians rightCurrent,
+            UpperLimbJointAnglesRadians rightTarget,
+            bool rightReady,
+            bool paused,
+            float maximumSpeedRadPerSecond,
+            float maximumAccelerationRadPerSecondSquared,
+            float deltaTimeSeconds,
+            out UpperLimbBilateralMotionStep step)
+        {
+            step = default;
+            if (!leftCurrent.IsFinite || !rightCurrent.IsFinite)
+                return false;
+
+            if (paused)
+            {
+                ResetBilateralMotionDynamics();
+                step = new UpperLimbBilateralMotionStep
+                {
+                    leftPosition = leftCurrent,
+                    rightPosition = rightCurrent
+                };
+                return true;
+            }
+
+            if (!IsFinite(maximumSpeedRadPerSecond) || maximumSpeedRadPerSecond < 0f ||
+                !IsFinite(maximumAccelerationRadPerSecondSquared) ||
+                maximumAccelerationRadPerSecondSquared < 0f ||
+                !IsFinite(deltaTimeSeconds) || deltaTimeSeconds <= 0f ||
+                (leftReady && !leftTarget.IsFinite) ||
+                (rightReady && !rightTarget.IsFinite))
+                return false;
+
+            UpperLimbJointAnglesRadians leftPosition = leftCurrent;
+            UpperLimbJointAnglesRadians rightPosition = rightCurrent;
+            UpperLimbJointAnglesRadians leftVelocity = _left.motionVelocity;
+            UpperLimbJointAnglesRadians rightVelocity = _right.motionVelocity;
+            UpperLimbJointAnglesRadians leftAcceleration = _left.motionAcceleration;
+            UpperLimbJointAnglesRadians rightAcceleration = _right.motionAcceleration;
+
+            if (leftReady)
+                leftPosition = UpperLimbMotionPlanner.Step(
+                    leftCurrent, leftTarget, ref leftVelocity, out leftAcceleration,
+                    maximumSpeedRadPerSecond, maximumAccelerationRadPerSecondSquared,
+                    deltaTimeSeconds);
+            if (rightReady)
+                rightPosition = UpperLimbMotionPlanner.Step(
+                    rightCurrent, rightTarget, ref rightVelocity, out rightAcceleration,
+                    maximumSpeedRadPerSecond, maximumAccelerationRadPerSecondSquared,
+                    deltaTimeSeconds);
+
+            if (!leftPosition.IsFinite || !rightPosition.IsFinite ||
+                !leftVelocity.IsFinite || !rightVelocity.IsFinite ||
+                !leftAcceleration.IsFinite || !rightAcceleration.IsFinite)
+                return false;
+
+            _left.motionVelocity = leftVelocity;
+            _right.motionVelocity = rightVelocity;
+            _left.motionAcceleration = leftAcceleration;
+            _right.motionAcceleration = rightAcceleration;
+            step = new UpperLimbBilateralMotionStep
+            {
+                leftPosition = leftPosition,
+                rightPosition = rightPosition,
+                leftVelocity = leftVelocity,
+                rightVelocity = rightVelocity,
+                leftAcceleration = leftAcceleration,
+                rightAcceleration = rightAcceleration
+            };
+            return true;
+        }
+
+        /// <summary>
+        /// Maps requested wrist orientation and solves one arm through the shared
+        /// kinematics. Inputs and the accepted joint vector use radians. A clamped
+        /// reach is reported as a refusal so consumers cannot mistake an endpoint
+        /// projection for reaching the requested target.
+        /// </summary>
+        public bool TrySolveWristTarget(
+            UpperLimbRuntimeIkRequest request,
+            UpperLimbRomProfile rom,
+            UpperLimbIkOptions options,
+            out UpperLimbRuntimeIkSolution solution,
+            out string rejectionReason)
+        {
+            solution = default;
+            rejectionReason = string.Empty;
+            if (!request.geometry.IsValid || !request.currentJointAnglesRad.IsFinite ||
+                !IsFinite(request.wristTargetBodyM) ||
+                !IsValidRotation(request.wristTargetRotationBody) ||
+                !rom.IsValid || !options.IsValid)
+            {
+                solution = new UpperLimbRuntimeIkSolution
+                {
+                    diagnostics = new UpperLimbIkResult
+                    {
+                        status = UpperLimbIkStatus.InvalidInput,
+                        jointAngles = request.currentJointAnglesRad.IsFinite
+                            ? request.currentJointAnglesRad.ToDegrees() : default,
+                        requestedWristBodyM = request.wristTargetBodyM,
+                        reachableWristBodyM = request.wristTargetBodyM
+                    }
+                };
+                rejectionReason = "The shared IK request has invalid geometry, pose, target, ROM, or solver options.";
+                return false;
+            }
+
+            UpperLimbJointAngles initial = request.currentJointAnglesRad.ToDegrees();
+            Quaternion targetRotationBody = request.wristTargetRotationBody.normalized;
+            UpperLimbWristOrientationMapResult mappedOrientation =
+                UpperLimbKinematics.DecomposeWristOrientation(
+                    request.geometry, rom, initial, targetRotationBody);
+            if (mappedOrientation.IsValid)
+                initial = mappedOrientation.jointAngles;
+
+            UpperLimbIkResult diagnostics = UpperLimbKinematics.SolveInverse(
+                request.geometry, rom, initial, request.wristTargetBodyM,
+                targetRotationBody, options);
+            solution = new UpperLimbRuntimeIkSolution { diagnostics = diagnostics };
+            if (!diagnostics.IsValid)
+            {
+                rejectionReason = "The shared upper-limb kinematics could not solve the wrist target.";
+                return false;
+            }
+            if (diagnostics.status == UpperLimbIkStatus.PositionClamped)
+            {
+                rejectionReason = "The wrist target is outside the reachable arm workspace.";
+                return false;
+            }
+
+            UpperLimbJointAnglesRadians solvedRad =
+                UpperLimbJointAnglesRadians.FromDegrees(diagnostics.jointAngles);
+            if (!solvedRad.IsFinite || !IsFinite(diagnostics.positionResidualM) ||
+                !IsFinite(diagnostics.orientationResidualDeg) ||
+                !IsFinite(diagnostics.elbowPoleResidualM))
+            {
+                rejectionReason = "The shared IK solver returned non-finite joint or residual data.";
+                return false;
+            }
+
+            solution.jointAnglesRad = solvedRad;
+            solution.accepted = true;
+            return true;
+        }
+
+        /// <summary>
+        /// Solves both body-space wrist targets as one shared operation. If either
+        /// request fails, neither side exposes an accepted joint vector.
+        /// </summary>
+        public bool TrySolveBilateralWristTargets(
+            UpperLimbRuntimeIkRequest leftRequest,
+            UpperLimbRuntimeIkRequest rightRequest,
+            UpperLimbRomProfile rom,
+            UpperLimbIkOptions options,
+            out UpperLimbRuntimeBilateralIkSolution solution,
+            out SeatedHandSide failedSide,
+            out string rejectionReason)
+        {
+            solution = default;
+            failedSide = SeatedHandSide.Unspecified;
+            rejectionReason = string.Empty;
+            if (leftRequest.geometry.side != SeatedHandSide.Left)
+            {
+                failedSide = SeatedHandSide.Left;
+                rejectionReason = "The bilateral left IK request must contain left-arm geometry.";
+                return false;
+            }
+            if (rightRequest.geometry.side != SeatedHandSide.Right)
+            {
+                failedSide = SeatedHandSide.Right;
+                rejectionReason = "The bilateral right IK request must contain right-arm geometry.";
+                return false;
+            }
+
+            if (!TrySolveWristTarget(leftRequest, rom, options,
+                    out UpperLimbRuntimeIkSolution left, out rejectionReason))
+            {
+                failedSide = SeatedHandSide.Left;
+                solution.left = left;
+                return false;
+            }
+            if (!TrySolveWristTarget(rightRequest, rom, options,
+                    out UpperLimbRuntimeIkSolution right, out rejectionReason))
+            {
+                failedSide = SeatedHandSide.Right;
+                left.accepted = false;
+                left.jointAnglesRad = default;
+                solution.left = left;
+                solution.right = right;
+                return false;
+            }
+
+            solution = new UpperLimbRuntimeBilateralIkSolution
+            {
+                accepted = true,
+                left = left,
+                right = right
+            };
+            return true;
+        }
+
+        /// <summary>Reads the shared motion derivatives for one arm.</summary>
+        public bool TryGetMotionDynamics(
+            SeatedHandSide side,
+            out UpperLimbJointAnglesRadians velocity,
+            out UpperLimbJointAnglesRadians acceleration)
+        {
+            velocity = default;
+            acceleration = default;
+            SideState state = GetSideState(side);
+            if (state == null)
+                return false;
+            velocity = state.motionVelocity;
+            acceleration = state.motionAcceleration;
+            return true;
+        }
+
+        /// <summary>Clears one arm's motion history without changing its pose.</summary>
+        public bool ResetMotionDynamics(SeatedHandSide side)
+        {
+            SideState state = GetSideState(side);
+            if (state == null)
+                return false;
+            state.motionVelocity = default;
+            state.motionAcceleration = default;
+            return true;
+        }
+
+        /// <summary>Clears both arm motion histories without changing either pose.</summary>
+        public void ResetBilateralMotionDynamics()
+        {
+            ResetMotionDynamics(SeatedHandSide.Left);
+            ResetMotionDynamics(SeatedHandSide.Right);
+        }
+
+        /// <summary>
+        /// Stops one arm's trajectory and records its deceleration without
+        /// changing the opposite arm's motion state.
+        /// </summary>
+        public bool StopMotionForSide(SeatedHandSide side, float deltaTimeSeconds)
+        {
+            SideState state = GetSideState(side);
+            if (state == null)
+                return false;
+            if (!IsFinite(deltaTimeSeconds) || deltaTimeSeconds <= 0f)
+            {
+                ResetMotionDynamics(side);
+                return true;
+            }
+
+            float accelerationScale = -1f / deltaTimeSeconds;
+            if (!IsFinite(accelerationScale))
+            {
+                ResetMotionDynamics(side);
+                return true;
+            }
+
+            StopMotion(state, accelerationScale);
+            return true;
+        }
+
+        /// <summary>
+        /// Stops both trajectories and reports the deceleration from the
+        /// previous velocities, preserving collision-hold trace semantics.
+        /// </summary>
+        public void StopBilateralMotion(float deltaTimeSeconds)
+        {
+            if (!IsFinite(deltaTimeSeconds) || deltaTimeSeconds <= 0f)
+            {
+                ResetBilateralMotionDynamics();
+                return;
+            }
+
+            float accelerationScale = -1f / deltaTimeSeconds;
+            if (!IsFinite(accelerationScale))
+            {
+                ResetBilateralMotionDynamics();
+                return;
+            }
+            StopMotion(_left, accelerationScale);
+            StopMotion(_right, accelerationScale);
+        }
+
+        static void StopMotion(SideState state, float accelerationScale)
+        {
+            UpperLimbJointAnglesRadians acceleration =
+                ScaleAngles(state.motionVelocity, accelerationScale);
+            state.motionVelocity = default;
+            state.motionAcceleration = acceleration.IsFinite ? acceleration : default;
+        }
+
+        static UpperLimbJointAnglesRadians ScaleAngles(
+            UpperLimbJointAnglesRadians angles, float scale)
+        {
+            UpperLimbJointAnglesRadians result = default;
+            for (int dof = 0; dof < 10; dof++)
+                result = result.With(dof, angles.Get(dof) * scale);
+            return result;
+        }
 
         public bool TryGetInputStreamState(
             SeatedHandSide side, out UpperLimbInputStreamSnapshot snapshot)
@@ -141,16 +525,8 @@ namespace Neuralife.VirtualHand.UpperLimb
                 return false;
             }
 
-            bool hadPreviousFrame = state.hasWatermark;
-            bool sourceChanged = hadPreviousFrame &&
-                (!IsSameInputStream(state.lastFrame, frame) ||
-                 frame.epoch > state.lastFrame.epoch || state.requireNewEpoch);
-            UpperLimbInputProvenance previousProvenance = hadPreviousFrame
-                ? state.lastFrame.provenance : frame.provenance;
-            bool wasStale = state.stale;
-            UpperLimbJointAngles requestedDegrees = frame.jointAnglesRad.ToDegrees();
-            if (!targetAdmission(frame.side, requestedDegrees,
-                    out UpperLimbJointAngles accepted, out bool wasClamped,
+            if (!targetAdmission(frame.side, frame.jointAnglesRad,
+                    out UpperLimbJointAnglesRadians accepted, out bool wasClamped,
                     out string rejectionReason) || !accepted.IsFinite)
             {
                 if (string.IsNullOrWhiteSpace(rejectionReason))
@@ -160,6 +536,138 @@ namespace Neuralife.VirtualHand.UpperLimb
                 return false;
             }
 
+            transition = CommitAcceptedJointInputFrame(state, frame,
+                maximumSilenceS, receivedAtS, hasActiveHandControls, accepted, wasClamped);
+            return true;
+        }
+
+        /// <summary>
+        /// Validates and commits both side watermarks only after one paired rig
+        /// callback admits both targets. Any failed frame, watermark, or target
+        /// rejects the pair without advancing either stream.
+        /// </summary>
+        public bool TrySubmitBilateralJointInputFrames(
+            UpperLimbJointInputFrame leftFrame,
+            UpperLimbJointInputFrame rightFrame,
+            double leftMaximumSilenceS,
+            double rightMaximumSilenceS,
+            double receivedAtS,
+            bool consumerReady,
+            bool leftHasActiveHandControls,
+            bool rightHasActiveHandControls,
+            UpperLimbRuntimeBilateralTargetAdmission targetAdmission,
+            out UpperLimbRuntimeTransition leftTransition,
+            out UpperLimbRuntimeTransition rightTransition)
+        {
+            leftTransition = default;
+            rightTransition = default;
+
+            string leftError = leftFrame.side != SeatedHandSide.Left
+                ? "The bilateral left frame must identify the left side."
+                : string.Empty;
+            bool leftValid = leftError.Length == 0 &&
+                TryValidateJointInputFrame(leftFrame, leftMaximumSilenceS,
+                    receivedAtS, out leftError);
+            string rightError = rightFrame.side != SeatedHandSide.Right
+                ? "The bilateral right frame must identify the right side."
+                : string.Empty;
+            bool rightValid = rightError.Length == 0 &&
+                TryValidateJointInputFrame(rightFrame, rightMaximumSilenceS,
+                    receivedAtS, out rightError);
+            if (!leftValid || !rightValid)
+            {
+                leftTransition = CreateRejectedTransition(leftFrame, leftMaximumSilenceS,
+                    receivedAtS, leftValid
+                        ? "The bilateral input pair was rejected because the right frame was invalid."
+                        : leftError, true);
+                rightTransition = CreateRejectedTransition(rightFrame, rightMaximumSilenceS,
+                    receivedAtS, rightValid
+                        ? "The bilateral input pair was rejected because the left frame was invalid."
+                        : rightError, true);
+                return false;
+            }
+
+            if (!consumerReady)
+            {
+                const string reason = "Upper-limb controller is not ready to accept a bilateral source-frame pair.";
+                leftTransition = CreateRejectedTransition(leftFrame, leftMaximumSilenceS,
+                    receivedAtS, reason, true);
+                rightTransition = CreateRejectedTransition(rightFrame, rightMaximumSilenceS,
+                    receivedAtS, reason, true);
+                return false;
+            }
+
+            if (!TryValidateWatermark(_left, leftFrame, leftMaximumSilenceS, out leftError) ||
+                !TryValidateWatermark(_right, rightFrame, rightMaximumSilenceS, out rightError))
+            {
+                string normalizedLeftError = string.IsNullOrWhiteSpace(leftError)
+                    ? "The bilateral input pair was rejected because the right watermark was invalid."
+                    : leftError;
+                string normalizedRightError = string.IsNullOrWhiteSpace(rightError)
+                    ? "The bilateral input pair was rejected because the left watermark was invalid."
+                    : rightError;
+                leftTransition = CreateRejectedTransition(leftFrame, leftMaximumSilenceS,
+                    receivedAtS, normalizedLeftError, true);
+                rightTransition = CreateRejectedTransition(rightFrame, rightMaximumSilenceS,
+                    receivedAtS, normalizedRightError, true);
+                return false;
+            }
+
+            if (targetAdmission == null)
+            {
+                const string reason = "No atomic bilateral rig target-admission callback is bound.";
+                leftTransition = CreateRejectedTransition(leftFrame, leftMaximumSilenceS,
+                    receivedAtS, reason, true);
+                rightTransition = CreateRejectedTransition(rightFrame, rightMaximumSilenceS,
+                    receivedAtS, reason, true);
+                return false;
+            }
+
+            bool admitted = targetAdmission(
+                leftFrame.jointAnglesRad,
+                rightFrame.jointAnglesRad,
+                out UpperLimbJointAnglesRadians acceptedLeft,
+                out bool leftWasClamped,
+                out UpperLimbJointAnglesRadians acceptedRight,
+                out bool rightWasClamped,
+                out string rejectionReason);
+            if (!admitted || !acceptedLeft.IsFinite || !acceptedRight.IsFinite)
+            {
+                bool requiresGenericRejection = string.IsNullOrWhiteSpace(rejectionReason);
+                if (requiresGenericRejection)
+                    rejectionReason = "The consumer rig did not atomically admit both bilateral targets.";
+                leftTransition = CreateRejectedTransition(leftFrame, leftMaximumSilenceS,
+                    receivedAtS, rejectionReason, requiresGenericRejection);
+                rightTransition = CreateRejectedTransition(rightFrame, rightMaximumSilenceS,
+                    receivedAtS, rejectionReason, requiresGenericRejection);
+                return false;
+            }
+
+            leftTransition = CommitAcceptedJointInputFrame(
+                _left, leftFrame, leftMaximumSilenceS, receivedAtS,
+                leftHasActiveHandControls, acceptedLeft, leftWasClamped);
+            rightTransition = CommitAcceptedJointInputFrame(
+                _right, rightFrame, rightMaximumSilenceS, receivedAtS,
+                rightHasActiveHandControls, acceptedRight, rightWasClamped);
+            return true;
+        }
+
+        static UpperLimbRuntimeTransition CommitAcceptedJointInputFrame(
+            SideState state,
+            UpperLimbJointInputFrame frame,
+            double maximumSilenceS,
+            double receivedAtS,
+            bool hasActiveHandControls,
+            UpperLimbJointAnglesRadians accepted,
+            bool wasClamped)
+        {
+            bool hadPreviousFrame = state.hasWatermark;
+            bool sourceChanged = hadPreviousFrame &&
+                (!IsSameInputStream(state.lastFrame, frame) ||
+                 frame.epoch > state.lastFrame.epoch || state.requireNewEpoch);
+            UpperLimbInputProvenance previousProvenance = hadPreviousFrame
+                ? state.lastFrame.provenance : frame.provenance;
+            bool wasStale = state.stale;
             state.hasWatermark = true;
             state.streamActive = true;
             state.stale = false;
@@ -172,7 +680,7 @@ namespace Neuralife.VirtualHand.UpperLimb
                 ? UpperLimbInputFrameReceiptKind.TrackingRecovered
                 : sourceChanged ? UpperLimbInputFrameReceiptKind.SourceChanged
                 : UpperLimbInputFrameReceiptKind.Accepted;
-            transition = new UpperLimbRuntimeTransition
+            var transition = new UpperLimbRuntimeTransition
             {
                 side = frame.side,
                 accepted = true,
@@ -198,7 +706,7 @@ namespace Neuralife.VirtualHand.UpperLimb
                 AppendControlEvent(ref transition,
                     CreateControlEvent(UpperLimbControlEventKind.InputFrameTrackingRecovered,
                         frame, receivedAtS, "A fresh monotonic source frame recovered the held pose."));
-            return true;
+            return transition;
         }
 
         /// <summary>Advances a side's silence watchdog using the caller's monotonic arrival clock.</summary>
@@ -350,7 +858,6 @@ namespace Neuralife.VirtualHand.UpperLimb
                 : (!frame.hasOriginalInputMetadata &&
                    frame.originalProvenance == UpperLimbInputProvenance.Unknown &&
                    string.IsNullOrWhiteSpace(frame.originalSourceId));
-            UpperLimbJointAngles degrees = frame.jointAnglesRad.ToDegrees();
             if (frame.recordType != UpperLimbJointInputFrame.RecordTypeValue ||
                 frame.schemaVersion != UpperLimbJointInputFrame.CurrentSchemaVersion ||
                 frame.side != SeatedHandSide.Left && frame.side != SeatedHandSide.Right ||
@@ -363,7 +870,7 @@ namespace Neuralife.VirtualHand.UpperLimb
                 frame.clockId != frame.clockId.Trim() || frame.sourceId != frame.sourceId.Trim() ||
                 !provenanceValid || !originalValid ||
                 frame.hasConfidence && (!IsFinite(frame.confidence) || frame.confidence < 0f || frame.confidence > 1f) ||
-                !frame.jointAnglesRad.IsFinite || !degrees.IsFinite ||
+                !frame.jointAnglesRad.IsFinite ||
                 !IsFinite(maximumSilenceS) || maximumSilenceS <= 0d ||
                 !IsFinite(receivedAtS) || receivedAtS <= 0d)
             {
@@ -465,5 +972,10 @@ namespace Neuralife.VirtualHand.UpperLimb
 
         static bool IsFinite(double value) => !double.IsNaN(value) && !double.IsInfinity(value);
         static bool IsFinite(float value) => !float.IsNaN(value) && !float.IsInfinity(value);
+        static bool IsFinite(Vector3 value) =>
+            IsFinite(value.x) && IsFinite(value.y) && IsFinite(value.z);
+        static bool IsValidRotation(Quaternion value) =>
+            IsFinite(value.x) && IsFinite(value.y) && IsFinite(value.z) && IsFinite(value.w) &&
+            value.x * value.x + value.y * value.y + value.z * value.z + value.w * value.w > 0.000001f;
     }
 }

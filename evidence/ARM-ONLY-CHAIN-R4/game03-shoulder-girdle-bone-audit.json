@@ -1,0 +1,12 @@
+{
+    "project": "Game03",
+    "prefab": "Assets/StreetCrossing/Resources/UpperLimbArmOnly.prefab",
+    "clavicleBones": [
+        "clavicle_l",
+        "clavicle_r"
+    ],
+    "scapulaLikeBones": [],
+    "leftSupportsClavicleArticulation": true,
+    "rightSupportsClavicleArticulation": true,
+    "conclusion": "Use the bound clavicle bones and shoulder axes; no independent scapula channel is exposed."
+}

@@ -1,0 +1,1210 @@
+{
+    "schemaVersion": 1,
+    "unityVersion": "2022.3.62f3c1",
+    "baselineCommit": "3066e1d52f2a983b8c293f1adbae4f990add3b85",
+    "simulatedSoftwareOnly": true,
+    "actualHardwareUsed": false,
+    "bodyPrefab": "Assets/StreetCrossing/Resources/UpperLimbArmOnly.prefab",
+    "handRigPrefab": "Assets/VirtualHand/Prefabs/ElenaFF/FirstPersonHands.prefab",
+    "skeletonWriterCount": 1,
+    "sharedArmRuntimeCount": 1,
+    "inputSource": "Neuralife.StreetTrackedHands.OpenXR",
+    "wristInputProvenance": "SensorMeasured",
+    "solvedArmOutputProvenance": "KinematicInference",
+    "wristResidualM": 0.0018511726520955563,
+    "elbowDisplacementM": 0.007548644207417965,
+    "oppositeWristDriftM": 5.960464477539063e-8,
+    "bodyAnchorPositionDriftM": 0.0,
+    "bodyAnchorRotationDriftDeg": 0.0,
+    "leftIndexFistCurl": 1.0,
+    "frames": [
+        {
+            "frame": 0,
+            "shoulderWorldM": {
+                "x": 0.45490264892578127,
+                "y": 1.3544597625732422,
+                "z": -0.704091489315033
+            },
+            "elbowWorldM": {
+                "x": 0.30594709515571597,
+                "y": 1.1705516576766968,
+                "z": -0.6369670629501343
+            },
+            "wristWorldM": {
+                "x": 0.29706665873527529,
+                "y": 1.0427417755126954,
+                "z": -0.43116524815559389
+            },
+            "wristTargetWorldM": {
+                "x": 0.3114377558231354,
+                "y": 1.055313229560852,
+                "z": -0.41751858592033389
+            },
+            "oppositeWristWorldM": {
+                "x": 1.0816364288330079,
+                "y": 1.0374755859375,
+                "z": -0.8437128663063049
+            },
+            "wristResidualM": 0.02346915565431118,
+            "outputProvenance": "KinematicInference",
+            "inputProvenance": "SensorMeasured",
+            "inputSourceId": "Neuralife.StreetTrackedHands.OpenXR",
+            "inputFrameStatus": "Fresh"
+        },
+        {
+            "frame": 1,
+            "shoulderWorldM": {
+                "x": 0.45490264892578127,
+                "y": 1.3544597625732422,
+                "z": -0.704091489315033
+            },
+            "elbowWorldM": {
+                "x": 0.30882957577705386,
+                "y": 1.1700637340545655,
+                "z": -0.6321444511413574
+            },
+            "wristWorldM": {
+                "x": 0.3066648244857788,
+                "y": 1.0507293939590455,
+                "z": -0.421139121055603
+            },
+            "wristTargetWorldM": {
+                "x": 0.3114377558231354,
+                "y": 1.055313229560852,
+                "z": -0.41751858592033389
+            },
+            "oppositeWristWorldM": {
+                "x": 1.0816364288330079,
+                "y": 1.0374757051467896,
+                "z": -0.8437128663063049
+            },
+            "wristResidualM": 0.0075432551093399529,
+            "outputProvenance": "KinematicInference",
+            "inputProvenance": "SensorMeasured",
+            "inputSourceId": "Neuralife.StreetTrackedHands.OpenXR",
+            "inputFrameStatus": "Fresh"
+        },
+        {
+            "frame": 2,
+            "shoulderWorldM": {
+                "x": 0.45490264892578127,
+                "y": 1.3544597625732422,
+                "z": -0.704091489315033
+            },
+            "elbowWorldM": {
+                "x": 0.3096415400505066,
+                "y": 1.1699762344360352,
+                "z": -0.630738377571106
+            },
+            "wristWorldM": {
+                "x": 0.3101934492588043,
+                "y": 1.0539872646331788,
+                "z": -0.41786548495292666
+            },
+            "wristTargetWorldM": {
+                "x": 0.3114377558231354,
+                "y": 1.055313229560852,
+                "z": -0.41751858592033389
+            },
+            "oppositeWristWorldM": {
+                "x": 1.0816364288330079,
+                "y": 1.0374755859375,
+                "z": -0.8437128663063049
+            },
+            "wristResidualM": 0.001851167413406074,
+            "outputProvenance": "KinematicInference",
+            "inputProvenance": "SensorMeasured",
+            "inputSourceId": "Neuralife.StreetTrackedHands.OpenXR",
+            "inputFrameStatus": "Fresh"
+        },
+        {
+            "frame": 3,
+            "shoulderWorldM": {
+                "x": 0.45490264892578127,
+                "y": 1.3544597625732422,
+                "z": -0.704091489315033
+            },
+            "elbowWorldM": {
+                "x": 0.3096415400505066,
+                "y": 1.1699762344360352,
+                "z": -0.630738377571106
+            },
+            "wristWorldM": {
+                "x": 0.3101935386657715,
+                "y": 1.0539872646331788,
+                "z": -0.4178655445575714
+            },
+            "wristTargetWorldM": {
+                "x": 0.3114377558231354,
+                "y": 1.055313229560852,
+                "z": -0.41751858592033389
+            },
+            "oppositeWristWorldM": {
+                "x": 1.0816364288330079,
+                "y": 1.0374757051467896,
+                "z": -0.8437128663063049
+            },
+            "wristResidualM": 0.0018511185189709068,
+            "outputProvenance": "KinematicInference",
+            "inputProvenance": "SensorMeasured",
+            "inputSourceId": "Neuralife.StreetTrackedHands.OpenXR",
+            "inputFrameStatus": "Fresh"
+        },
+        {
+            "frame": 4,
+            "shoulderWorldM": {
+                "x": 0.45490264892578127,
+                "y": 1.3544597625732422,
+                "z": -0.704091489315033
+            },
+            "elbowWorldM": {
+                "x": 0.3096415400505066,
+                "y": 1.1699762344360352,
+                "z": -0.630738377571106
+            },
+            "wristWorldM": {
+                "x": 0.3101935386657715,
+                "y": 1.0539872646331788,
+                "z": -0.4178655445575714
+            },
+            "wristTargetWorldM": {
+                "x": 0.3114377558231354,
+                "y": 1.055313229560852,
+                "z": -0.41751858592033389
+            },
+            "oppositeWristWorldM": {
+                "x": 1.0816364288330079,
+                "y": 1.037475824356079,
+                "z": -0.8437128663063049
+            },
+            "wristResidualM": 0.0018511185189709068,
+            "outputProvenance": "KinematicInference",
+            "inputProvenance": "SensorMeasured",
+            "inputSourceId": "Neuralife.StreetTrackedHands.OpenXR",
+            "inputFrameStatus": "Fresh"
+        },
+        {
+            "frame": 5,
+            "shoulderWorldM": {
+                "x": 0.45490264892578127,
+                "y": 1.3544597625732422,
+                "z": -0.704091489315033
+            },
+            "elbowWorldM": {
+                "x": 0.3096415400505066,
+                "y": 1.1699762344360352,
+                "z": -0.630738377571106
+            },
+            "wristWorldM": {
+                "x": 0.3101935386657715,
+                "y": 1.0539871454238892,
+                "z": -0.4178655445575714
+            },
+            "wristTargetWorldM": {
+                "x": 0.3114377558231354,
+                "y": 1.055313229560852,
+                "z": -0.41751858592033389
+            },
+            "oppositeWristWorldM": {
+                "x": 1.0816364288330079,
+                "y": 1.0374755859375,
+                "z": -0.8437128663063049
+            },
+            "wristResidualM": 0.0018512038514018059,
+            "outputProvenance": "KinematicInference",
+            "inputProvenance": "SensorMeasured",
+            "inputSourceId": "Neuralife.StreetTrackedHands.OpenXR",
+            "inputFrameStatus": "Fresh"
+        },
+        {
+            "frame": 6,
+            "shoulderWorldM": {
+                "x": 0.45490264892578127,
+                "y": 1.3544597625732422,
+                "z": -0.704091489315033
+            },
+            "elbowWorldM": {
+                "x": 0.3096415400505066,
+                "y": 1.1699762344360352,
+                "z": -0.630738377571106
+            },
+            "wristWorldM": {
+                "x": 0.31019341945648196,
+                "y": 1.0539872646331788,
+                "z": -0.417865514755249
+            },
+            "wristTargetWorldM": {
+                "x": 0.3114377558231354,
+                "y": 1.055313229560852,
+                "z": -0.41751858592033389
+            },
+            "oppositeWristWorldM": {
+                "x": 1.0816363096237183,
+                "y": 1.0374757051467896,
+                "z": -0.8437128663063049
+            },
+            "wristResidualM": 0.001851193024776876,
+            "outputProvenance": "KinematicInference",
+            "inputProvenance": "SensorMeasured",
+            "inputSourceId": "Neuralife.StreetTrackedHands.OpenXR",
+            "inputFrameStatus": "Fresh"
+        },
+        {
+            "frame": 7,
+            "shoulderWorldM": {
+                "x": 0.45490264892578127,
+                "y": 1.3544597625732422,
+                "z": -0.704091489315033
+            },
+            "elbowWorldM": {
+                "x": 0.3096415400505066,
+                "y": 1.1699762344360352,
+                "z": -0.630738377571106
+            },
+            "wristWorldM": {
+                "x": 0.3101935386657715,
+                "y": 1.0539871454238892,
+                "z": -0.4178655445575714
+            },
+            "wristTargetWorldM": {
+                "x": 0.3114377558231354,
+                "y": 1.055313229560852,
+                "z": -0.41751858592033389
+            },
+            "oppositeWristWorldM": {
+                "x": 1.0816363096237183,
+                "y": 1.037475824356079,
+                "z": -0.8437128663063049
+            },
+            "wristResidualM": 0.0018512038514018059,
+            "outputProvenance": "KinematicInference",
+            "inputProvenance": "SensorMeasured",
+            "inputSourceId": "Neuralife.StreetTrackedHands.OpenXR",
+            "inputFrameStatus": "Fresh"
+        },
+        {
+            "frame": 8,
+            "shoulderWorldM": {
+                "x": 0.45490264892578127,
+                "y": 1.3544597625732422,
+                "z": -0.704091489315033
+            },
+            "elbowWorldM": {
+                "x": 0.3096415400505066,
+                "y": 1.1699762344360352,
+                "z": -0.630738377571106
+            },
+            "wristWorldM": {
+                "x": 0.31019356846809389,
+                "y": 1.0539871454238892,
+                "z": -0.41786548495292666
+            },
+            "wristTargetWorldM": {
+                "x": 0.3114377558231354,
+                "y": 1.055313229560852,
+                "z": -0.41751858592033389
+            },
+            "oppositeWristWorldM": {
+                "x": 1.0816364288330079,
+                "y": 1.0374755859375,
+                "z": -0.8437129259109497
+            },
+            "wristResidualM": 0.0018511726520955563,
+            "outputProvenance": "KinematicInference",
+            "inputProvenance": "SensorMeasured",
+            "inputSourceId": "Neuralife.StreetTrackedHands.OpenXR",
+            "inputFrameStatus": "Fresh"
+        },
+        {
+            "frame": 9,
+            "shoulderWorldM": {
+                "x": 0.45490264892578127,
+                "y": 1.3544597625732422,
+                "z": -0.704091489315033
+            },
+            "elbowWorldM": {
+                "x": 0.3096415400505066,
+                "y": 1.1699762344360352,
+                "z": -0.630738377571106
+            },
+            "wristWorldM": {
+                "x": 0.31019356846809389,
+                "y": 1.0539871454238892,
+                "z": -0.41786548495292666
+            },
+            "wristTargetWorldM": {
+                "x": 0.3114377558231354,
+                "y": 1.055313229560852,
+                "z": -0.41751858592033389
+            },
+            "oppositeWristWorldM": {
+                "x": 1.0816364288330079,
+                "y": 1.0374757051467896,
+                "z": -0.8437128663063049
+            },
+            "wristResidualM": 0.0018511726520955563,
+            "outputProvenance": "KinematicInference",
+            "inputProvenance": "SensorMeasured",
+            "inputSourceId": "Neuralife.StreetTrackedHands.OpenXR",
+            "inputFrameStatus": "Fresh"
+        },
+        {
+            "frame": 10,
+            "shoulderWorldM": {
+                "x": 0.45490264892578127,
+                "y": 1.3544597625732422,
+                "z": -0.704091489315033
+            },
+            "elbowWorldM": {
+                "x": 0.3096415400505066,
+                "y": 1.1699762344360352,
+                "z": -0.630738377571106
+            },
+            "wristWorldM": {
+                "x": 0.31019356846809389,
+                "y": 1.0539871454238892,
+                "z": -0.41786548495292666
+            },
+            "wristTargetWorldM": {
+                "x": 0.3114377558231354,
+                "y": 1.055313229560852,
+                "z": -0.41751858592033389
+            },
+            "oppositeWristWorldM": {
+                "x": 1.0816364288330079,
+                "y": 1.0374755859375,
+                "z": -0.8437129259109497
+            },
+            "wristResidualM": 0.0018511726520955563,
+            "outputProvenance": "KinematicInference",
+            "inputProvenance": "SensorMeasured",
+            "inputSourceId": "Neuralife.StreetTrackedHands.OpenXR",
+            "inputFrameStatus": "Fresh"
+        },
+        {
+            "frame": 11,
+            "shoulderWorldM": {
+                "x": 0.45490264892578127,
+                "y": 1.3544597625732422,
+                "z": -0.704091489315033
+            },
+            "elbowWorldM": {
+                "x": 0.3096415400505066,
+                "y": 1.1699762344360352,
+                "z": -0.630738377571106
+            },
+            "wristWorldM": {
+                "x": 0.31019356846809389,
+                "y": 1.0539871454238892,
+                "z": -0.41786548495292666
+            },
+            "wristTargetWorldM": {
+                "x": 0.3114377558231354,
+                "y": 1.055313229560852,
+                "z": -0.41751858592033389
+            },
+            "oppositeWristWorldM": {
+                "x": 1.0816364288330079,
+                "y": 1.0374755859375,
+                "z": -0.8437129259109497
+            },
+            "wristResidualM": 0.0018511726520955563,
+            "outputProvenance": "KinematicInference",
+            "inputProvenance": "SensorMeasured",
+            "inputSourceId": "Neuralife.StreetTrackedHands.OpenXR",
+            "inputFrameStatus": "Fresh"
+        },
+        {
+            "frame": 12,
+            "shoulderWorldM": {
+                "x": 0.45490264892578127,
+                "y": 1.3544597625732422,
+                "z": -0.704091489315033
+            },
+            "elbowWorldM": {
+                "x": 0.3096415400505066,
+                "y": 1.1699762344360352,
+                "z": -0.630738377571106
+            },
+            "wristWorldM": {
+                "x": 0.31019356846809389,
+                "y": 1.0539871454238892,
+                "z": -0.41786548495292666
+            },
+            "wristTargetWorldM": {
+                "x": 0.3114377558231354,
+                "y": 1.055313229560852,
+                "z": -0.41751858592033389
+            },
+            "oppositeWristWorldM": {
+                "x": 1.0816364288330079,
+                "y": 1.0374755859375,
+                "z": -0.8437129259109497
+            },
+            "wristResidualM": 0.0018511726520955563,
+            "outputProvenance": "KinematicInference",
+            "inputProvenance": "SensorMeasured",
+            "inputSourceId": "Neuralife.StreetTrackedHands.OpenXR",
+            "inputFrameStatus": "Fresh"
+        },
+        {
+            "frame": 13,
+            "shoulderWorldM": {
+                "x": 0.45490264892578127,
+                "y": 1.3544597625732422,
+                "z": -0.704091489315033
+            },
+            "elbowWorldM": {
+                "x": 0.3096415400505066,
+                "y": 1.1699762344360352,
+                "z": -0.630738377571106
+            },
+            "wristWorldM": {
+                "x": 0.31019356846809389,
+                "y": 1.0539871454238892,
+                "z": -0.41786548495292666
+            },
+            "wristTargetWorldM": {
+                "x": 0.3114377558231354,
+                "y": 1.055313229560852,
+                "z": -0.41751858592033389
+            },
+            "oppositeWristWorldM": {
+                "x": 1.0816364288330079,
+                "y": 1.0374755859375,
+                "z": -0.8437129259109497
+            },
+            "wristResidualM": 0.0018511726520955563,
+            "outputProvenance": "KinematicInference",
+            "inputProvenance": "SensorMeasured",
+            "inputSourceId": "Neuralife.StreetTrackedHands.OpenXR",
+            "inputFrameStatus": "Fresh"
+        },
+        {
+            "frame": 14,
+            "shoulderWorldM": {
+                "x": 0.45490264892578127,
+                "y": 1.3544597625732422,
+                "z": -0.704091489315033
+            },
+            "elbowWorldM": {
+                "x": 0.3096415400505066,
+                "y": 1.1699762344360352,
+                "z": -0.630738377571106
+            },
+            "wristWorldM": {
+                "x": 0.31019356846809389,
+                "y": 1.0539871454238892,
+                "z": -0.41786548495292666
+            },
+            "wristTargetWorldM": {
+                "x": 0.3114377558231354,
+                "y": 1.055313229560852,
+                "z": -0.41751858592033389
+            },
+            "oppositeWristWorldM": {
+                "x": 1.0816364288330079,
+                "y": 1.0374755859375,
+                "z": -0.8437129259109497
+            },
+            "wristResidualM": 0.0018511726520955563,
+            "outputProvenance": "KinematicInference",
+            "inputProvenance": "SensorMeasured",
+            "inputSourceId": "Neuralife.StreetTrackedHands.OpenXR",
+            "inputFrameStatus": "Fresh"
+        },
+        {
+            "frame": 15,
+            "shoulderWorldM": {
+                "x": 0.45490264892578127,
+                "y": 1.3544597625732422,
+                "z": -0.704091489315033
+            },
+            "elbowWorldM": {
+                "x": 0.3096415400505066,
+                "y": 1.1699762344360352,
+                "z": -0.630738377571106
+            },
+            "wristWorldM": {
+                "x": 0.31019356846809389,
+                "y": 1.0539871454238892,
+                "z": -0.41786548495292666
+            },
+            "wristTargetWorldM": {
+                "x": 0.3114377558231354,
+                "y": 1.055313229560852,
+                "z": -0.41751858592033389
+            },
+            "oppositeWristWorldM": {
+                "x": 1.0816364288330079,
+                "y": 1.0374755859375,
+                "z": -0.8437129259109497
+            },
+            "wristResidualM": 0.0018511726520955563,
+            "outputProvenance": "KinematicInference",
+            "inputProvenance": "SensorMeasured",
+            "inputSourceId": "Neuralife.StreetTrackedHands.OpenXR",
+            "inputFrameStatus": "Fresh"
+        },
+        {
+            "frame": 16,
+            "shoulderWorldM": {
+                "x": 0.45490264892578127,
+                "y": 1.3544597625732422,
+                "z": -0.704091489315033
+            },
+            "elbowWorldM": {
+                "x": 0.3096415400505066,
+                "y": 1.1699762344360352,
+                "z": -0.630738377571106
+            },
+            "wristWorldM": {
+                "x": 0.31019356846809389,
+                "y": 1.0539871454238892,
+                "z": -0.41786548495292666
+            },
+            "wristTargetWorldM": {
+                "x": 0.3114377558231354,
+                "y": 1.055313229560852,
+                "z": -0.41751858592033389
+            },
+            "oppositeWristWorldM": {
+                "x": 1.0816364288330079,
+                "y": 1.0374755859375,
+                "z": -0.8437129259109497
+            },
+            "wristResidualM": 0.0018511726520955563,
+            "outputProvenance": "KinematicInference",
+            "inputProvenance": "SensorMeasured",
+            "inputSourceId": "Neuralife.StreetTrackedHands.OpenXR",
+            "inputFrameStatus": "Fresh"
+        },
+        {
+            "frame": 17,
+            "shoulderWorldM": {
+                "x": 0.45490264892578127,
+                "y": 1.3544597625732422,
+                "z": -0.704091489315033
+            },
+            "elbowWorldM": {
+                "x": 0.3096415400505066,
+                "y": 1.1699762344360352,
+                "z": -0.630738377571106
+            },
+            "wristWorldM": {
+                "x": 0.31019356846809389,
+                "y": 1.0539871454238892,
+                "z": -0.41786548495292666
+            },
+            "wristTargetWorldM": {
+                "x": 0.3114377558231354,
+                "y": 1.055313229560852,
+                "z": -0.41751858592033389
+            },
+            "oppositeWristWorldM": {
+                "x": 1.0816364288330079,
+                "y": 1.0374755859375,
+                "z": -0.8437129259109497
+            },
+            "wristResidualM": 0.0018511726520955563,
+            "outputProvenance": "KinematicInference",
+            "inputProvenance": "SensorMeasured",
+            "inputSourceId": "Neuralife.StreetTrackedHands.OpenXR",
+            "inputFrameStatus": "Fresh"
+        },
+        {
+            "frame": 18,
+            "shoulderWorldM": {
+                "x": 0.45490264892578127,
+                "y": 1.3544597625732422,
+                "z": -0.704091489315033
+            },
+            "elbowWorldM": {
+                "x": 0.3096415400505066,
+                "y": 1.1699762344360352,
+                "z": -0.630738377571106
+            },
+            "wristWorldM": {
+                "x": 0.31019356846809389,
+                "y": 1.0539871454238892,
+                "z": -0.41786548495292666
+            },
+            "wristTargetWorldM": {
+                "x": 0.3114377558231354,
+                "y": 1.055313229560852,
+                "z": -0.41751858592033389
+            },
+            "oppositeWristWorldM": {
+                "x": 1.0816364288330079,
+                "y": 1.0374755859375,
+                "z": -0.8437129259109497
+            },
+            "wristResidualM": 0.0018511726520955563,
+            "outputProvenance": "KinematicInference",
+            "inputProvenance": "SensorMeasured",
+            "inputSourceId": "Neuralife.StreetTrackedHands.OpenXR",
+            "inputFrameStatus": "Fresh"
+        },
+        {
+            "frame": 19,
+            "shoulderWorldM": {
+                "x": 0.45490264892578127,
+                "y": 1.3544597625732422,
+                "z": -0.704091489315033
+            },
+            "elbowWorldM": {
+                "x": 0.3096415400505066,
+                "y": 1.1699762344360352,
+                "z": -0.630738377571106
+            },
+            "wristWorldM": {
+                "x": 0.31019356846809389,
+                "y": 1.0539871454238892,
+                "z": -0.41786548495292666
+            },
+            "wristTargetWorldM": {
+                "x": 0.3114377558231354,
+                "y": 1.055313229560852,
+                "z": -0.41751858592033389
+            },
+            "oppositeWristWorldM": {
+                "x": 1.0816364288330079,
+                "y": 1.0374755859375,
+                "z": -0.8437129259109497
+            },
+            "wristResidualM": 0.0018511726520955563,
+            "outputProvenance": "KinematicInference",
+            "inputProvenance": "SensorMeasured",
+            "inputSourceId": "Neuralife.StreetTrackedHands.OpenXR",
+            "inputFrameStatus": "Fresh"
+        },
+        {
+            "frame": 20,
+            "shoulderWorldM": {
+                "x": 0.45490264892578127,
+                "y": 1.3544597625732422,
+                "z": -0.704091489315033
+            },
+            "elbowWorldM": {
+                "x": 0.3096415400505066,
+                "y": 1.1699762344360352,
+                "z": -0.630738377571106
+            },
+            "wristWorldM": {
+                "x": 0.31019356846809389,
+                "y": 1.0539871454238892,
+                "z": -0.41786548495292666
+            },
+            "wristTargetWorldM": {
+                "x": 0.3114377558231354,
+                "y": 1.055313229560852,
+                "z": -0.41751858592033389
+            },
+            "oppositeWristWorldM": {
+                "x": 1.0816364288330079,
+                "y": 1.0374755859375,
+                "z": -0.8437129259109497
+            },
+            "wristResidualM": 0.0018511726520955563,
+            "outputProvenance": "KinematicInference",
+            "inputProvenance": "SensorMeasured",
+            "inputSourceId": "Neuralife.StreetTrackedHands.OpenXR",
+            "inputFrameStatus": "Fresh"
+        },
+        {
+            "frame": 21,
+            "shoulderWorldM": {
+                "x": 0.45490264892578127,
+                "y": 1.3544597625732422,
+                "z": -0.704091489315033
+            },
+            "elbowWorldM": {
+                "x": 0.3096415400505066,
+                "y": 1.1699762344360352,
+                "z": -0.630738377571106
+            },
+            "wristWorldM": {
+                "x": 0.31019356846809389,
+                "y": 1.0539871454238892,
+                "z": -0.41786548495292666
+            },
+            "wristTargetWorldM": {
+                "x": 0.3114377558231354,
+                "y": 1.055313229560852,
+                "z": -0.41751858592033389
+            },
+            "oppositeWristWorldM": {
+                "x": 1.0816364288330079,
+                "y": 1.0374755859375,
+                "z": -0.8437129259109497
+            },
+            "wristResidualM": 0.0018511726520955563,
+            "outputProvenance": "KinematicInference",
+            "inputProvenance": "SensorMeasured",
+            "inputSourceId": "Neuralife.StreetTrackedHands.OpenXR",
+            "inputFrameStatus": "Fresh"
+        },
+        {
+            "frame": 22,
+            "shoulderWorldM": {
+                "x": 0.45490264892578127,
+                "y": 1.3544597625732422,
+                "z": -0.704091489315033
+            },
+            "elbowWorldM": {
+                "x": 0.3096415400505066,
+                "y": 1.1699762344360352,
+                "z": -0.630738377571106
+            },
+            "wristWorldM": {
+                "x": 0.31019356846809389,
+                "y": 1.0539871454238892,
+                "z": -0.41786548495292666
+            },
+            "wristTargetWorldM": {
+                "x": 0.3114377558231354,
+                "y": 1.055313229560852,
+                "z": -0.41751858592033389
+            },
+            "oppositeWristWorldM": {
+                "x": 1.0816364288330079,
+                "y": 1.0374755859375,
+                "z": -0.8437129259109497
+            },
+            "wristResidualM": 0.0018511726520955563,
+            "outputProvenance": "KinematicInference",
+            "inputProvenance": "SensorMeasured",
+            "inputSourceId": "Neuralife.StreetTrackedHands.OpenXR",
+            "inputFrameStatus": "Fresh"
+        },
+        {
+            "frame": 23,
+            "shoulderWorldM": {
+                "x": 0.45490264892578127,
+                "y": 1.3544597625732422,
+                "z": -0.704091489315033
+            },
+            "elbowWorldM": {
+                "x": 0.3096415400505066,
+                "y": 1.1699762344360352,
+                "z": -0.630738377571106
+            },
+            "wristWorldM": {
+                "x": 0.31019356846809389,
+                "y": 1.0539871454238892,
+                "z": -0.41786548495292666
+            },
+            "wristTargetWorldM": {
+                "x": 0.3114377558231354,
+                "y": 1.055313229560852,
+                "z": -0.41751858592033389
+            },
+            "oppositeWristWorldM": {
+                "x": 1.0816364288330079,
+                "y": 1.0374755859375,
+                "z": -0.8437129259109497
+            },
+            "wristResidualM": 0.0018511726520955563,
+            "outputProvenance": "KinematicInference",
+            "inputProvenance": "SensorMeasured",
+            "inputSourceId": "Neuralife.StreetTrackedHands.OpenXR",
+            "inputFrameStatus": "Fresh"
+        },
+        {
+            "frame": 24,
+            "shoulderWorldM": {
+                "x": 0.45490264892578127,
+                "y": 1.3544597625732422,
+                "z": -0.704091489315033
+            },
+            "elbowWorldM": {
+                "x": 0.3096415400505066,
+                "y": 1.1699762344360352,
+                "z": -0.630738377571106
+            },
+            "wristWorldM": {
+                "x": 0.31019356846809389,
+                "y": 1.0539871454238892,
+                "z": -0.41786548495292666
+            },
+            "wristTargetWorldM": {
+                "x": 0.3114377558231354,
+                "y": 1.055313229560852,
+                "z": -0.41751858592033389
+            },
+            "oppositeWristWorldM": {
+                "x": 1.0816364288330079,
+                "y": 1.0374755859375,
+                "z": -0.8437129259109497
+            },
+            "wristResidualM": 0.0018511726520955563,
+            "outputProvenance": "KinematicInference",
+            "inputProvenance": "SensorMeasured",
+            "inputSourceId": "Neuralife.StreetTrackedHands.OpenXR",
+            "inputFrameStatus": "Fresh"
+        },
+        {
+            "frame": 25,
+            "shoulderWorldM": {
+                "x": 0.45490264892578127,
+                "y": 1.3544597625732422,
+                "z": -0.704091489315033
+            },
+            "elbowWorldM": {
+                "x": 0.3096415400505066,
+                "y": 1.1699762344360352,
+                "z": -0.630738377571106
+            },
+            "wristWorldM": {
+                "x": 0.31019356846809389,
+                "y": 1.0539871454238892,
+                "z": -0.41786548495292666
+            },
+            "wristTargetWorldM": {
+                "x": 0.3114377558231354,
+                "y": 1.055313229560852,
+                "z": -0.41751858592033389
+            },
+            "oppositeWristWorldM": {
+                "x": 1.0816364288330079,
+                "y": 1.0374755859375,
+                "z": -0.8437129259109497
+            },
+            "wristResidualM": 0.0018511726520955563,
+            "outputProvenance": "KinematicInference",
+            "inputProvenance": "SensorMeasured",
+            "inputSourceId": "Neuralife.StreetTrackedHands.OpenXR",
+            "inputFrameStatus": "Fresh"
+        },
+        {
+            "frame": 26,
+            "shoulderWorldM": {
+                "x": 0.45490264892578127,
+                "y": 1.3544597625732422,
+                "z": -0.704091489315033
+            },
+            "elbowWorldM": {
+                "x": 0.3096415400505066,
+                "y": 1.1699762344360352,
+                "z": -0.630738377571106
+            },
+            "wristWorldM": {
+                "x": 0.31019356846809389,
+                "y": 1.0539871454238892,
+                "z": -0.41786548495292666
+            },
+            "wristTargetWorldM": {
+                "x": 0.3114377558231354,
+                "y": 1.055313229560852,
+                "z": -0.41751858592033389
+            },
+            "oppositeWristWorldM": {
+                "x": 1.0816364288330079,
+                "y": 1.0374755859375,
+                "z": -0.8437129259109497
+            },
+            "wristResidualM": 0.0018511726520955563,
+            "outputProvenance": "KinematicInference",
+            "inputProvenance": "SensorMeasured",
+            "inputSourceId": "Neuralife.StreetTrackedHands.OpenXR",
+            "inputFrameStatus": "Fresh"
+        },
+        {
+            "frame": 27,
+            "shoulderWorldM": {
+                "x": 0.45490264892578127,
+                "y": 1.3544597625732422,
+                "z": -0.704091489315033
+            },
+            "elbowWorldM": {
+                "x": 0.3096415400505066,
+                "y": 1.1699762344360352,
+                "z": -0.630738377571106
+            },
+            "wristWorldM": {
+                "x": 0.31019356846809389,
+                "y": 1.0539871454238892,
+                "z": -0.41786548495292666
+            },
+            "wristTargetWorldM": {
+                "x": 0.3114377558231354,
+                "y": 1.055313229560852,
+                "z": -0.41751858592033389
+            },
+            "oppositeWristWorldM": {
+                "x": 1.0816364288330079,
+                "y": 1.0374755859375,
+                "z": -0.8437129259109497
+            },
+            "wristResidualM": 0.0018511726520955563,
+            "outputProvenance": "KinematicInference",
+            "inputProvenance": "SensorMeasured",
+            "inputSourceId": "Neuralife.StreetTrackedHands.OpenXR",
+            "inputFrameStatus": "Fresh"
+        },
+        {
+            "frame": 28,
+            "shoulderWorldM": {
+                "x": 0.45490264892578127,
+                "y": 1.3544597625732422,
+                "z": -0.704091489315033
+            },
+            "elbowWorldM": {
+                "x": 0.3096415400505066,
+                "y": 1.1699762344360352,
+                "z": -0.630738377571106
+            },
+            "wristWorldM": {
+                "x": 0.31019356846809389,
+                "y": 1.0539871454238892,
+                "z": -0.41786548495292666
+            },
+            "wristTargetWorldM": {
+                "x": 0.3114377558231354,
+                "y": 1.055313229560852,
+                "z": -0.41751858592033389
+            },
+            "oppositeWristWorldM": {
+                "x": 1.0816364288330079,
+                "y": 1.0374755859375,
+                "z": -0.8437129259109497
+            },
+            "wristResidualM": 0.0018511726520955563,
+            "outputProvenance": "KinematicInference",
+            "inputProvenance": "SensorMeasured",
+            "inputSourceId": "Neuralife.StreetTrackedHands.OpenXR",
+            "inputFrameStatus": "Fresh"
+        },
+        {
+            "frame": 29,
+            "shoulderWorldM": {
+                "x": 0.45490264892578127,
+                "y": 1.3544597625732422,
+                "z": -0.704091489315033
+            },
+            "elbowWorldM": {
+                "x": 0.3096415400505066,
+                "y": 1.1699762344360352,
+                "z": -0.630738377571106
+            },
+            "wristWorldM": {
+                "x": 0.31019356846809389,
+                "y": 1.0539871454238892,
+                "z": -0.41786548495292666
+            },
+            "wristTargetWorldM": {
+                "x": 0.3114377558231354,
+                "y": 1.055313229560852,
+                "z": -0.41751858592033389
+            },
+            "oppositeWristWorldM": {
+                "x": 1.0816364288330079,
+                "y": 1.0374755859375,
+                "z": -0.8437129259109497
+            },
+            "wristResidualM": 0.0018511726520955563,
+            "outputProvenance": "KinematicInference",
+            "inputProvenance": "SensorMeasured",
+            "inputSourceId": "Neuralife.StreetTrackedHands.OpenXR",
+            "inputFrameStatus": "Fresh"
+        },
+        {
+            "frame": 30,
+            "shoulderWorldM": {
+                "x": 0.45490264892578127,
+                "y": 1.3544597625732422,
+                "z": -0.704091489315033
+            },
+            "elbowWorldM": {
+                "x": 0.3096415400505066,
+                "y": 1.1699762344360352,
+                "z": -0.630738377571106
+            },
+            "wristWorldM": {
+                "x": 0.31019356846809389,
+                "y": 1.0539871454238892,
+                "z": -0.41786548495292666
+            },
+            "wristTargetWorldM": {
+                "x": 0.3114377558231354,
+                "y": 1.055313229560852,
+                "z": -0.41751858592033389
+            },
+            "oppositeWristWorldM": {
+                "x": 1.0816364288330079,
+                "y": 1.0374755859375,
+                "z": -0.8437129259109497
+            },
+            "wristResidualM": 0.0018511726520955563,
+            "outputProvenance": "KinematicInference",
+            "inputProvenance": "SensorMeasured",
+            "inputSourceId": "Neuralife.StreetTrackedHands.OpenXR",
+            "inputFrameStatus": "Fresh"
+        },
+        {
+            "frame": 31,
+            "shoulderWorldM": {
+                "x": 0.45490264892578127,
+                "y": 1.3544597625732422,
+                "z": -0.704091489315033
+            },
+            "elbowWorldM": {
+                "x": 0.3096415400505066,
+                "y": 1.1699762344360352,
+                "z": -0.630738377571106
+            },
+            "wristWorldM": {
+                "x": 0.31019356846809389,
+                "y": 1.0539871454238892,
+                "z": -0.41786548495292666
+            },
+            "wristTargetWorldM": {
+                "x": 0.3114377558231354,
+                "y": 1.055313229560852,
+                "z": -0.41751858592033389
+            },
+            "oppositeWristWorldM": {
+                "x": 1.0816364288330079,
+                "y": 1.0374755859375,
+                "z": -0.8437129259109497
+            },
+            "wristResidualM": 0.0018511726520955563,
+            "outputProvenance": "KinematicInference",
+            "inputProvenance": "SensorMeasured",
+            "inputSourceId": "Neuralife.StreetTrackedHands.OpenXR",
+            "inputFrameStatus": "Fresh"
+        },
+        {
+            "frame": 32,
+            "shoulderWorldM": {
+                "x": 0.45490264892578127,
+                "y": 1.3544597625732422,
+                "z": -0.704091489315033
+            },
+            "elbowWorldM": {
+                "x": 0.3096415400505066,
+                "y": 1.1699762344360352,
+                "z": -0.630738377571106
+            },
+            "wristWorldM": {
+                "x": 0.31019356846809389,
+                "y": 1.0539871454238892,
+                "z": -0.41786548495292666
+            },
+            "wristTargetWorldM": {
+                "x": 0.3114377558231354,
+                "y": 1.055313229560852,
+                "z": -0.41751858592033389
+            },
+            "oppositeWristWorldM": {
+                "x": 1.0816364288330079,
+                "y": 1.0374755859375,
+                "z": -0.8437129259109497
+            },
+            "wristResidualM": 0.0018511726520955563,
+            "outputProvenance": "KinematicInference",
+            "inputProvenance": "SensorMeasured",
+            "inputSourceId": "Neuralife.StreetTrackedHands.OpenXR",
+            "inputFrameStatus": "Fresh"
+        },
+        {
+            "frame": 33,
+            "shoulderWorldM": {
+                "x": 0.45490264892578127,
+                "y": 1.3544597625732422,
+                "z": -0.704091489315033
+            },
+            "elbowWorldM": {
+                "x": 0.3096415400505066,
+                "y": 1.1699762344360352,
+                "z": -0.630738377571106
+            },
+            "wristWorldM": {
+                "x": 0.31019356846809389,
+                "y": 1.0539871454238892,
+                "z": -0.41786548495292666
+            },
+            "wristTargetWorldM": {
+                "x": 0.3114377558231354,
+                "y": 1.055313229560852,
+                "z": -0.41751858592033389
+            },
+            "oppositeWristWorldM": {
+                "x": 1.0816364288330079,
+                "y": 1.0374755859375,
+                "z": -0.8437129259109497
+            },
+            "wristResidualM": 0.0018511726520955563,
+            "outputProvenance": "KinematicInference",
+            "inputProvenance": "SensorMeasured",
+            "inputSourceId": "Neuralife.StreetTrackedHands.OpenXR",
+            "inputFrameStatus": "Fresh"
+        },
+        {
+            "frame": 34,
+            "shoulderWorldM": {
+                "x": 0.45490264892578127,
+                "y": 1.3544597625732422,
+                "z": -0.704091489315033
+            },
+            "elbowWorldM": {
+                "x": 0.3096415400505066,
+                "y": 1.1699762344360352,
+                "z": -0.630738377571106
+            },
+            "wristWorldM": {
+                "x": 0.31019356846809389,
+                "y": 1.0539871454238892,
+                "z": -0.41786548495292666
+            },
+            "wristTargetWorldM": {
+                "x": 0.3114377558231354,
+                "y": 1.055313229560852,
+                "z": -0.41751858592033389
+            },
+            "oppositeWristWorldM": {
+                "x": 1.0816364288330079,
+                "y": 1.0374755859375,
+                "z": -0.8437129259109497
+            },
+            "wristResidualM": 0.0018511726520955563,
+            "outputProvenance": "KinematicInference",
+            "inputProvenance": "SensorMeasured",
+            "inputSourceId": "Neuralife.StreetTrackedHands.OpenXR",
+            "inputFrameStatus": "Fresh"
+        },
+        {
+            "frame": 35,
+            "shoulderWorldM": {
+                "x": 0.45490264892578127,
+                "y": 1.3544597625732422,
+                "z": -0.704091489315033
+            },
+            "elbowWorldM": {
+                "x": 0.3096415400505066,
+                "y": 1.1699762344360352,
+                "z": -0.630738377571106
+            },
+            "wristWorldM": {
+                "x": 0.31019356846809389,
+                "y": 1.0539871454238892,
+                "z": -0.41786548495292666
+            },
+            "wristTargetWorldM": {
+                "x": 0.3114377558231354,
+                "y": 1.055313229560852,
+                "z": -0.41751858592033389
+            },
+            "oppositeWristWorldM": {
+                "x": 1.0816364288330079,
+                "y": 1.0374755859375,
+                "z": -0.8437129259109497
+            },
+            "wristResidualM": 0.0018511726520955563,
+            "outputProvenance": "KinematicInference",
+            "inputProvenance": "SensorMeasured",
+            "inputSourceId": "Neuralife.StreetTrackedHands.OpenXR",
+            "inputFrameStatus": "Fresh"
+        }
+    ]
+}

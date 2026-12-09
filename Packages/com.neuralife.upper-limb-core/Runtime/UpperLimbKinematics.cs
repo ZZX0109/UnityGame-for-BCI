@@ -351,6 +351,44 @@ namespace Neuralife.VirtualHand.UpperLimb
             IsFiniteValue(wristDeviationRad) && IsFiniteValue(clavicleProtractionRad) &&
             IsFiniteValue(clavicleElevationRad) && IsFiniteValue(clavicleAxialRotationRad);
 
+        public float Get(int index)
+        {
+            switch (index)
+            {
+                case 0: return shoulderFlexionRad;
+                case 1: return shoulderAbductionRad;
+                case 2: return shoulderRotationRad;
+                case 3: return elbowFlexionRad;
+                case 4: return forearmPronationRad;
+                case 5: return wristFlexionRad;
+                case 6: return wristDeviationRad;
+                case 7: return clavicleProtractionRad;
+                case 8: return clavicleElevationRad;
+                case 9: return clavicleAxialRotationRad;
+                default: throw new ArgumentOutOfRangeException(nameof(index));
+            }
+        }
+
+        public UpperLimbJointAnglesRadians With(int index, float value)
+        {
+            UpperLimbJointAnglesRadians result = this;
+            switch (index)
+            {
+                case 0: result.shoulderFlexionRad = value; break;
+                case 1: result.shoulderAbductionRad = value; break;
+                case 2: result.shoulderRotationRad = value; break;
+                case 3: result.elbowFlexionRad = value; break;
+                case 4: result.forearmPronationRad = value; break;
+                case 5: result.wristFlexionRad = value; break;
+                case 6: result.wristDeviationRad = value; break;
+                case 7: result.clavicleProtractionRad = value; break;
+                case 8: result.clavicleElevationRad = value; break;
+                case 9: result.clavicleAxialRotationRad = value; break;
+                default: throw new ArgumentOutOfRangeException(nameof(index));
+            }
+            return result;
+        }
+
         public UpperLimbJointAngles ToDegrees() => new UpperLimbJointAngles
         {
             shoulderFlexionDeg = shoulderFlexionRad * Mathf.Rad2Deg,
@@ -830,7 +868,7 @@ namespace Neuralife.VirtualHand.UpperLimb
         public string spatialFrame;
         public string positionUnit;
         public string angleUnit;
-        // Schema 5 adds canonical radians while retaining the degree-valued v4 fields below.
+        // Schema 5 adds canonical radians; schema 6 adds optional wrist endpoint-prediction telemetry.
         public string canonicalAngleUnit;
         public string legacyAngleUnit;
         // 1: 0 degrees is full extension; positive values bend the elbow.
@@ -863,6 +901,11 @@ namespace Neuralife.VirtualHand.UpperLimb
         public bool isJointLimited;
         public bool hasMeasuredInput;
         public bool hasEndEffectorTarget;
+        // Schema 6: prediction is an inferred wrist target; source fields above keep original provenance.
+        public bool hasWristPosePrediction;
+        public string wristPosePredictionClockId;
+        public float wristPosePredictionHorizonS;
+        public float wristPosePredictionSourceAgeS;
         public bool hasAssistance;
         public UpperLimbIkStatus ikStatus;
         public UpperLimbJointAngles userInputAngles;
@@ -1742,31 +1785,32 @@ namespace Neuralife.VirtualHand.UpperLimb
     }
 
     /// <summary>
-    /// Per-joint acceleration and speed limited position planner. Its state is
-    /// supplied by the owner so left and right trajectories remain independent.
+    /// Per-joint acceleration and speed limited position planner with
+    /// stopping-distance prediction. Its state is supplied by the owner so left
+    /// and right trajectories remain independent.
     /// </summary>
     public static class UpperLimbMotionPlanner
     {
-        public static UpperLimbJointAngles Step(
-            UpperLimbJointAngles current, UpperLimbJointAngles target,
-            ref UpperLimbJointAngles velocity, out UpperLimbJointAngles acceleration,
-            float maximumSpeedDegPerSecond, float maximumAccelerationDegPerSecondSquared,
+        public static UpperLimbJointAnglesRadians Step(
+            UpperLimbJointAnglesRadians current, UpperLimbJointAnglesRadians target,
+            ref UpperLimbJointAnglesRadians velocity, out UpperLimbJointAnglesRadians acceleration,
+            float maximumSpeedRadPerSecond, float maximumAccelerationRadPerSecondSquared,
             float deltaTimeSeconds)
         {
             acceleration = default;
             if (!current.IsFinite || !target.IsFinite || !velocity.IsFinite ||
-                !IsFinite(maximumSpeedDegPerSecond) || maximumSpeedDegPerSecond < 0f ||
-                !IsFinite(maximumAccelerationDegPerSecondSquared) ||
-                maximumAccelerationDegPerSecondSquared < 0f ||
+                !IsFinite(maximumSpeedRadPerSecond) || maximumSpeedRadPerSecond < 0f ||
+                !IsFinite(maximumAccelerationRadPerSecondSquared) ||
+                maximumAccelerationRadPerSecondSquared < 0f ||
                 !IsFinite(deltaTimeSeconds) || deltaTimeSeconds <= 0f)
             {
                 velocity = default;
-                return current.IsFinite ? current : UpperLimbJointAngles.Neutral;
+                return current.IsFinite ? current : default;
             }
 
-            UpperLimbJointAngles result = current;
-            float maxSpeed = maximumSpeedDegPerSecond;
-            float maxAcceleration = maximumAccelerationDegPerSecondSquared;
+            UpperLimbJointAnglesRadians result = current;
+            float maxSpeed = maximumSpeedRadPerSecond;
+            float maxAcceleration = maximumAccelerationRadPerSecondSquared;
             for (int dof = 0; dof < 10; dof++)
             {
                 float before = current.Get(dof);
@@ -1783,6 +1827,9 @@ namespace Neuralife.VirtualHand.UpperLimb
                 else
                 {
                     float accelerationStep = maxAcceleration * deltaTimeSeconds;
+                    // Solve the stopping-distance bound for the desired velocity.
+                    // The extra accelerationStep term accounts for the next bounded
+                    // deceleration interval, so braking starts before the target.
                     float brakingSpeed = Mathf.Max(0f,
                         Mathf.Sqrt(accelerationStep * accelerationStep +
                             2f * maxAcceleration * Mathf.Abs(delta)) - accelerationStep);
@@ -1791,12 +1838,13 @@ namespace Neuralife.VirtualHand.UpperLimb
                         maxAcceleration * deltaTimeSeconds);
                     nextPosition = before + nextVelocity * deltaTimeSeconds;
 
-                    bool reachedTarget = Mathf.Abs(delta) <= 0.0001f &&
-                        Mathf.Abs(nextVelocity) <= 0.0001f;
-                    bool crossedTarget = Mathf.Abs(delta) > 0.0001f &&
+                    const float jointToleranceRad = 0.0000017453293f;
+                    bool reachedTarget = Mathf.Abs(delta) <= jointToleranceRad &&
+                        Mathf.Abs(nextVelocity) <= jointToleranceRad;
+                    bool crossedTarget = Mathf.Abs(delta) > jointToleranceRad &&
                         Mathf.Sign(target.Get(dof) - nextPosition) != Mathf.Sign(delta);
                     if (reachedTarget || crossedTarget ||
-                        Mathf.Abs(nextPosition - target.Get(dof)) <= 0.0001f)
+                        Mathf.Abs(nextPosition - target.Get(dof)) <= jointToleranceRad)
                     {
                         nextPosition = target.Get(dof);
                         nextVelocity = 0f;

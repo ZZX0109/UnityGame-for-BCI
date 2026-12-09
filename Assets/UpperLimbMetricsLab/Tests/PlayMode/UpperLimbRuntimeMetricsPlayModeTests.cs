@@ -164,16 +164,43 @@ namespace Neuralife.UpperLimbMetricsLab.Tests
             Assert.IsFalse(trackedHands.CanAcceptTrackedWristInput(
                 SeatedHandSide.Left, UpperLimbInputProvenance.DeviceEstimate));
             yield return null;
-            Assert.AreEqual(UpperLimbInputProvenance.SensorMeasured, controller.LeftFrame.provenance);
-            Assert.AreEqual(wristWorldProbeSourceId, controller.LeftFrame.sourceId);
+            Assert.AreEqual(UpperLimbInputProvenance.KinematicInference, controller.LeftFrame.provenance,
+                "The arm joint angles solved from a measured wrist target must remain labeled as inferred.");
+            Assert.AreEqual(UpperLimbInputProvenance.SensorMeasured, controller.LeftFrame.originalProvenance,
+                "The contributing measured wrist input must remain recorded separately.");
+            Assert.AreEqual(wristWorldProbeSourceId, controller.LeftFrame.originalSourceId);
+            Assert.AreNotEqual(wristWorldProbeSourceId, controller.LeftFrame.sourceId,
+                "The inferred joint solution must not be attributed directly to the wrist sensor.");
             Assert.AreEqual(UpperLimbInputFrameStatus.Fresh, controller.LeftFrame.inputFrameStatus);
             Assert.IsTrue(controller.LeftFrame.hasMeasuredInput,
-                "A fresh sensor wrist target must retain measured-input provenance in the motion frame.");
+                "A fresh measured wrist target must be recorded as contributing input to the inferred joint solution.");
+            string wristProvenanceEvidenceDirectory = Path.GetFullPath(Path.Combine(
+                Application.dataPath, "..", "evidence", "SHARED-MOTION-R9"));
+            Directory.CreateDirectory(wristProvenanceEvidenceDirectory);
+            string wristProvenanceJson = "{\n" +
+                "  \"evidenceType\": \"Game03 simulated wrist provenance integration\",\n" +
+                "  \"scope\": \"arm-only; existing bilateral arm writer\",\n" +
+                "  \"testInput\": \"software probe explicitly labeled SensorMeasured to exercise provenance; no live device or patient data\",\n" +
+                "  \"armJointProvenance\": \"" + controller.LeftFrame.provenance + "\",\n" +
+                "  \"originalWristInputProvenance\": \"" + controller.LeftFrame.originalProvenance + "\",\n" +
+                "  \"inferredSourceId\": \"" + controller.LeftFrame.sourceId + "\",\n" +
+                "  \"originalWristSourceId\": \"" + controller.LeftFrame.originalSourceId + "\",\n" +
+                "  \"inputFrameStatus\": \"" + controller.LeftFrame.inputFrameStatus + "\",\n" +
+                "  \"hasFreshSourceInput\": " + controller.LeftFrame.hasFreshSourceInput.ToString().ToLowerInvariant() + ",\n" +
+                "  \"hasMeasuredInputContribution\": " + controller.LeftFrame.hasMeasuredInput.ToString().ToLowerInvariant() + "\n" +
+                "}\n";
+            File.WriteAllText(Path.Combine(wristProvenanceEvidenceDirectory,
+                "game03-wrist-provenance-runtime.json"), wristProvenanceJson);
+            Debug.LogFormat("Game03 wrist provenance: current={0}, original={1}, source={2}, originalSource={3}.",
+                controller.LeftFrame.provenance, controller.LeftFrame.originalProvenance,
+                controller.LeftFrame.sourceId, controller.LeftFrame.originalSourceId);
 
             Assert.IsTrue(body.ApplyPose(FullBodyPoseController.PoseBothArmsForward));
             yield return null;
-            Assert.AreEqual(wristWorldProbeSourceId, controller.LeftFrame.sourceId,
-                "A body-pose change must preserve an active measured wrist owner.");
+            Assert.AreEqual(UpperLimbInputProvenance.KinematicInference, controller.LeftFrame.provenance);
+            Assert.AreEqual(UpperLimbInputProvenance.SensorMeasured, controller.LeftFrame.originalProvenance);
+            Assert.AreEqual(wristWorldProbeSourceId, controller.LeftFrame.originalSourceId,
+                "A body-pose change must preserve the original measured wrist source.");
             Assert.IsTrue(controller.IsWristTargetInputSource(
                 SeatedHandSide.Left, wristWorldProbeSourceId));
             Assert.IsTrue(body.ApplyPose(initialPoseName));

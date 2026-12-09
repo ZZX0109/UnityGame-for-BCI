@@ -373,6 +373,244 @@ namespace StreetCrossing.Tests.PlayMode
             Assert.AreEqual("Neuralife.StreetTrackedHands.OpenXR", sourceId);
         }
 
+        [UnityTest]
+        public IEnumerator ArmOnlyPrefab_OpticalInputRemainsMeasuredWhileArmPoseIsInferred()
+        {
+            CreateSyntheticSubsystem();
+            _previousCaptureDeltaTime = Time.captureDeltaTime;
+            Time.captureDeltaTime = 1f / 60f;
+            _captureDeltaTimeOverridden = true;
+            CreateArmOnlyIntegrationRig();
+            yield return null;
+            yield return null;
+
+            Assert.IsTrue(_runtimeController.IsReady, _runtimeController.LastAdmissionError);
+            Assert.AreEqual(1, _body.GetComponentsInChildren<FullBodyPoseController>(true).Length,
+                "The existing Game03 pose controller must remain the sole skeleton writer.");
+            Assert.AreEqual(1, _body.GetComponentsInChildren<BilateralUpperLimbController>(true).Length,
+                "The arm-only rig must use one shared bilateral upper-limb runtime.");
+            LowerBodyPoseController lowerBodyController =
+                _body.GetComponentInChildren<LowerBodyPoseController>(true);
+            WalkCycleDriver walkCycleDriver = _body.GetComponentInChildren<WalkCycleDriver>(true);
+            Assert.IsNotNull(lowerBodyController);
+            Assert.IsNotNull(walkCycleDriver);
+            Assert.IsFalse(lowerBodyController.enabled,
+                "The arm-only fixture keeps the body as a reference skeleton without lower-body motion.");
+            Assert.IsFalse(walkCycleDriver.enabled,
+                "The arm-only fixture must not execute gait animation.");
+            _upperLimbProvider = _handsInstance.GetComponent<UpperLimbHandPoseProvider>();
+            Assert.IsNotNull(_upperLimbProvider,
+                "The installed shared runtime should bind its hand pose provider after startup.");
+
+            Transform bodyAnchor = _poseController.bodySpace
+                ? _poseController.bodySpace : _poseController.transform;
+            Vector3 bodyAnchorPosition = bodyAnchor.position;
+            Quaternion bodyAnchorRotation = bodyAnchor.rotation;
+            Vector3 rightWristStart = _poseController.rightWrist.position;
+            Vector3 leftWristStart = _poseController.leftWrist.position;
+            Vector3 leftTarget = leftWristStart + _body.transform.forward * 0.030f +
+                _body.transform.up * 0.018f + _body.transform.right * 0.018f;
+            Vector3 leftElbowStart = _poseController.leftElbow.position;
+            var trace = new List<ArmOnlyOpenXrFrameEvidence>(36);
+            UpperLimbMotionFrame leftMotion = default;
+            bool sawFreshMotion = false;
+
+            SetSyntheticHands(leftTarget, rightWristStart, fist: false);
+            for (int i = 0; i < 36; i++)
+            {
+                _subsystem.TryUpdateHands(XRHandSubsystem.UpdateType.Dynamic);
+                yield return null;
+                if (_runtimeController.TryGetMotionFrame(SeatedHandSide.Left,
+                        out UpperLimbMotionFrame current) &&
+                    current.inputFrameStatus == UpperLimbInputFrameStatus.Fresh)
+                {
+                    leftMotion = current;
+                    sawFreshMotion = true;
+                    trace.Add(new ArmOnlyOpenXrFrameEvidence
+                    {
+                        frame = i,
+                        shoulderWorldM = _poseController.leftUpperArm.position,
+                        elbowWorldM = _poseController.leftElbow.position,
+                        wristWorldM = _poseController.leftWrist.position,
+                        wristTargetWorldM = leftTarget,
+                        oppositeWristWorldM = _poseController.rightWrist.position,
+                        wristResidualM = Vector3.Distance(
+                            leftTarget, _poseController.leftWrist.position),
+                        outputProvenance = current.provenance.ToString(),
+                        inputProvenance = current.originalProvenance.ToString(),
+                        inputSourceId = current.originalSourceId,
+                        inputFrameStatus = current.inputFrameStatus.ToString()
+                    });
+                }
+            }
+
+            Assert.IsTrue(sawFreshMotion, "The OpenXR callback did not reach a fresh arm motion frame.");
+            Assert.AreEqual(StreetTrackedHands.InputSource.OpticalHandTracking, _trackedHands.LeftSource);
+            Assert.AreEqual(StreetTrackedHands.InputSource.OpticalHandTracking, _trackedHands.RightSource);
+            AssertTrackedWristOwner(SeatedHandSide.Left);
+            AssertTrackedWristOwner(SeatedHandSide.Right);
+            Assert.AreEqual(UpperLimbInputProvenance.KinematicInference, leftMotion.provenance,
+                "Shoulder, elbow, and wrist angles solved from a measured wrist pose are inferred outputs.");
+            Assert.AreEqual(UpperLimbInputProvenance.SensorMeasured, leftMotion.originalProvenance);
+            Assert.IsTrue(leftMotion.hasOriginalInputMetadata);
+            Assert.AreEqual("Neuralife.StreetTrackedHands.OpenXR", leftMotion.originalSourceId);
+            Assert.Less(Vector3.Distance(leftTarget, _poseController.leftWrist.position), 0.012f);
+            Assert.Greater(Vector3.Distance(leftWristStart, _poseController.leftWrist.position), 0.015f,
+                "The wrist must move to the newly tracked target.");
+            Assert.Greater(Vector3.Distance(leftElbowStart, _poseController.leftElbow.position), 0.005f,
+                "The arm-only fixture must show a real elbow response to the tracked wrist target.");
+            Assert.Less(Vector3.Distance(rightWristStart, _poseController.rightWrist.position), 0.003f,
+                "Left optical input must leave the opposite wrist independent.");
+            Assert.Less(Vector3.Distance(bodyAnchorPosition, bodyAnchor.position), 0.0001f,
+                "The torso/body-space anchor is a fixed reference for this arm-only test.");
+            Assert.Less(Quaternion.Angle(bodyAnchorRotation, bodyAnchor.rotation), 0.01f);
+
+            SetSyntheticHands(leftTarget, rightWristStart, fist: true);
+            for (int i = 0; i < 20; i++)
+            {
+                _subsystem.TryUpdateHands(XRHandSubsystem.UpdateType.Dynamic);
+                yield return null;
+            }
+            Assert.IsTrue(_upperLimbProvider.TryGetSample(
+                SeatedHandSide.Left, out UpperLimbHandPoseProvider.Sample leftHandSample));
+            Assert.AreEqual(UpperLimbInputProvenance.SensorMeasured, leftHandSample.provenance);
+            Assert.Greater(_upperLimbProvider.GetPose(SeatedHandSide.Left)[4], 0.75f,
+                "The measured XR finger joints should reach the existing hand pose provider.");
+
+            string outputRoot = Path.GetFullPath(Path.Combine(Application.dataPath, ".."));
+            string evidenceDirectory = Path.Combine(outputRoot, "evidence", "GAME03-ARM-ONLY-R1");
+            Directory.CreateDirectory(evidenceDirectory);
+            var evidence = new ArmOnlyOpenXrRuntimeEvidence
+            {
+                schemaVersion = 1,
+                unityVersion = Application.unityVersion,
+                baselineCommit = "3066e1d52f2a983b8c293f1adbae4f990add3b85",
+                simulatedSoftwareOnly = true,
+                actualHardwareUsed = false,
+                bodyPrefab = "Assets/StreetCrossing/Resources/UpperLimbArmOnly.prefab",
+                handRigPrefab = "Assets/VirtualHand/Prefabs/ElenaFF/FirstPersonHands.prefab",
+                skeletonWriterCount = _body.GetComponentsInChildren<FullBodyPoseController>(true).Length,
+                sharedArmRuntimeCount = _body.GetComponentsInChildren<BilateralUpperLimbController>(true).Length,
+                inputSource = "Neuralife.StreetTrackedHands.OpenXR",
+                wristInputProvenance = leftMotion.originalProvenance.ToString(),
+                solvedArmOutputProvenance = leftMotion.provenance.ToString(),
+                wristResidualM = Vector3.Distance(leftTarget, _poseController.leftWrist.position),
+                elbowDisplacementM = Vector3.Distance(leftElbowStart, _poseController.leftElbow.position),
+                oppositeWristDriftM = Vector3.Distance(rightWristStart, _poseController.rightWrist.position),
+                bodyAnchorPositionDriftM = Vector3.Distance(bodyAnchorPosition, bodyAnchor.position),
+                bodyAnchorRotationDriftDeg = Quaternion.Angle(bodyAnchorRotation, bodyAnchor.rotation),
+                leftIndexFistCurl = _upperLimbProvider.GetPose(SeatedHandSide.Left)[4],
+                frames = trace
+            };
+            string evidencePath = Path.Combine(evidenceDirectory, "game03-openxr-arm-only-runtime.json");
+            File.WriteAllText(evidencePath, JsonUtility.ToJson(evidence, true),
+                new System.Text.UTF8Encoding(false));
+            TestContext.WriteLine(
+                $"Arm-only OpenXR path: wrist residual={evidence.wristResidualM:F6} m; " +
+                $"elbow displacement={evidence.elbowDisplacementM:F6} m; " +
+                $"opposite wrist drift={evidence.oppositeWristDriftM:F6} m; " +
+                $"input={evidence.wristInputProvenance}; output={evidence.solvedArmOutputProvenance}; " +
+                $"trace={evidencePath}");
+        }
+
+        void CreateArmOnlyIntegrationRig()
+        {
+            GameObject armOnlyPrefab = Resources.Load<GameObject>("UpperLimbArmOnly");
+            Assert.IsNotNull(armOnlyPrefab, "The saved Game03 arm-only development prefab is required.");
+            GameObject handsPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(
+                "Assets/VirtualHand/Prefabs/ElenaFF/FirstPersonHands.prefab");
+            Assert.IsNotNull(handsPrefab, "The existing Game03 first-person hand rig is required.");
+
+            _playerRoot = new GameObject("Arm-only OpenXR test player root");
+            _ownsPlayerRoot = true;
+            _playerRoot.transform.SetPositionAndRotation(
+                new Vector3(0.6f, 0f, -0.8f), Quaternion.Euler(0f, 27f, 0f));
+            _body = UnityEngine.Object.Instantiate(armOnlyPrefab);
+            _ownsBody = true;
+            _body.transform.SetParent(_playerRoot.transform, false);
+            _body.transform.localPosition = Vector3.zero;
+            _body.transform.localRotation = Quaternion.identity;
+
+            _poseController = _body.GetComponentInChildren<FullBodyPoseController>(true);
+            Assert.IsNotNull(_poseController);
+            Assert.IsTrue(_poseController.enabled);
+            foreach (HandRigDriver driver in _body.GetComponentsInChildren<HandRigDriver>(true))
+            {
+                Assert.IsTrue(driver && driver.CacheBones(),
+                    "The saved Elena hand rigs must resolve their existing finger bones.");
+                if (driver.IsMirrored) _leftDriver = driver;
+                else _rightDriver = driver;
+            }
+            Assert.IsNotNull(_leftDriver);
+            Assert.IsNotNull(_rightDriver);
+
+            _handsInstance = UnityEngine.Object.Instantiate(handsPrefab);
+            _ownsHandsInstance = true;
+            _handsInstance.transform.SetParent(_playerRoot.transform, false);
+            _handsInstance.transform.localPosition = Vector3.zero;
+            _handsInstance.transform.localRotation = Quaternion.identity;
+            _handsInstance.transform.localScale = Vector3.one;
+            _handPair = _handsInstance.GetComponent<ControllerHandPair>();
+            _router = _handsInstance.GetComponent<HandInputRouter>();
+
+            var originObject = new GameObject("Arm-only synthetic OpenXR tracking origin");
+            _trackingSpace = originObject.transform;
+            _trackingSpace.SetPositionAndRotation(
+                new Vector3(2.4f, 1.2f, -1.1f), Quaternion.Euler(0f, -41f, 0f));
+            Assert.IsTrue(BilateralUpperLimbRuntimeInstaller.TryInstall(
+                    _body, _handsInstance, _trackingSpace,
+                    out _runtimeController, out string installError), installError);
+            _runtimeController.preventProxyPenetration = false;
+            _runtimeController.maximumJointSpeedDegPerSecond = 1000f;
+            _runtimeController.maximumJointAccelerationDegPerSecondSquared = 10000f;
+
+            _trackedHands = _body.AddComponent<StreetTrackedHands>();
+            _ownsTrackedHands = true;
+            _trackedHands.useTrackedControllerFallback = false;
+            _trackedHands.controlSmoothingSeconds = 0.016f;
+            _trackedHands.Bind(_poseController, _trackingSpace);
+        }
+
+        [Serializable]
+        sealed class ArmOnlyOpenXrRuntimeEvidence
+        {
+            public int schemaVersion;
+            public string unityVersion;
+            public string baselineCommit;
+            public bool simulatedSoftwareOnly;
+            public bool actualHardwareUsed;
+            public string bodyPrefab;
+            public string handRigPrefab;
+            public int skeletonWriterCount;
+            public int sharedArmRuntimeCount;
+            public string inputSource;
+            public string wristInputProvenance;
+            public string solvedArmOutputProvenance;
+            public float wristResidualM;
+            public float elbowDisplacementM;
+            public float oppositeWristDriftM;
+            public float bodyAnchorPositionDriftM;
+            public float bodyAnchorRotationDriftDeg;
+            public float leftIndexFistCurl;
+            public List<ArmOnlyOpenXrFrameEvidence> frames;
+        }
+
+        [Serializable]
+        sealed class ArmOnlyOpenXrFrameEvidence
+        {
+            public int frame;
+            public Vector3 shoulderWorldM;
+            public Vector3 elbowWorldM;
+            public Vector3 wristWorldM;
+            public Vector3 wristTargetWorldM;
+            public Vector3 oppositeWristWorldM;
+            public float wristResidualM;
+            public string outputProvenance;
+            public string inputProvenance;
+            public string inputSourceId;
+            public string inputFrameStatus;
+        }
+
         static void CaptureArmComposition(FullBodyPoseController body, string path)
         {
             if (SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null)

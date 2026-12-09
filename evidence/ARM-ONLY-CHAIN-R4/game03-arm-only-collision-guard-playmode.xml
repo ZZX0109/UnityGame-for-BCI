@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="2" result="Passed" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-08 15:09:30Z" end-time="2026-12-08 15:09:30Z" duration="0.1884128">
+  <test-suite type="TestSuite" id="1000" name="StreetCrossing" fullname="StreetCrossing" runstate="Runnable" testcasecount="214" result="Passed" start-time="2026-12-08 15:09:30Z" end-time="2026-12-08 15:09:30Z" duration="0.188413" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1209" name="Neuralife.VirtualHand.PlayTests.dll" fullname="C:/Users/Ait/Desktop/Neuralife-worktrees/Game03-shared-motion-runtime-r2-20261209/Library/ScriptAssemblies/Neuralife.VirtualHand.PlayTests.dll" runstate="Runnable" testcasecount="105" result="Passed" start-time="2026-12-08 15:09:30Z" end-time="2026-12-08 15:09:30Z" duration="0.180597" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="48360" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1210" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="101" result="Passed" start-time="2026-12-08 15:09:30Z" end-time="2026-12-08 15:09:30Z" duration="0.179740" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1211" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="101" result="Passed" start-time="2026-12-08 15:09:30Z" end-time="2026-12-08 15:09:30Z" duration="0.179014" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1212" name="PlayTests" fullname="Neuralife.VirtualHand.PlayTests" runstate="Runnable" testcasecount="86" result="Passed" start-time="2026-12-08 15:09:30Z" end-time="2026-12-08 15:09:30Z" duration="0.178261" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="1151" name="UpperLimbGame03CollisionGuardPlayModeTests" fullname="Neuralife.VirtualHand.PlayTests.UpperLimbGame03CollisionGuardPlayModeTests" classname="Neuralife.VirtualHand.PlayTests.UpperLimbGame03CollisionGuardPlayModeTests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-12-08 15:09:30Z" end-time="2026-12-08 15:09:30Z" duration="0.176386" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1152" name="ArmOnlyGame03AdapterLimitsUnsafePathsAndRecoversOnBothSides" fullname="Neuralife.VirtualHand.PlayTests.UpperLimbGame03CollisionGuardPlayModeTests.ArmOnlyGame03AdapterLimitsUnsafePathsAndRecoversOnBothSides" methodname="ArmOnlyGame03AdapterLimitsUnsafePathsAndRecoversOnBothSides" classname="Neuralife.VirtualHand.PlayTests.UpperLimbGame03CollisionGuardPlayModeTests" runstate="Runnable" seed="1401383193" result="Passed" start-time="2026-12-08 15:09:30Z" end-time="2026-12-08 15:09:30Z" duration="0.118297" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[[Game03ArmOnlyCollision] Runtime evidence saved: C:\Users\Ait\Desktop\Neuralife-worktrees\Game03-shared-motion-runtime-r2-20261209\evidence\GAME03-ARM-ONLY-R1\game03-collision-path-runtime.json
+]]></output>
+              </test-case>
+              <test-case id="1153" name="ArmOnlyGame03GuardBlocksBilateralInterArmCrossingAndRecovers" fullname="Neuralife.VirtualHand.PlayTests.UpperLimbGame03CollisionGuardPlayModeTests.ArmOnlyGame03GuardBlocksBilateralInterArmCrossingAndRecovers" methodname="ArmOnlyGame03GuardBlocksBilateralInterArmCrossingAndRecovers" classname="Neuralife.VirtualHand.PlayTests.UpperLimbGame03CollisionGuardPlayModeTests" runstate="Runnable" seed="1864647424" result="Passed" start-time="2026-12-08 15:09:30Z" end-time="2026-12-08 15:09:30Z" duration="0.051785" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[[Game03ArmOnlyInterArmCollision] Runtime evidence saved: C:\Users\Ait\Desktop\Neuralife-worktrees\Game03-shared-motion-runtime-r2-20261209\evidence\GAME03-ARM-ONLY-R1\game03-interarm-crossing-runtime.json
+]]></output>
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

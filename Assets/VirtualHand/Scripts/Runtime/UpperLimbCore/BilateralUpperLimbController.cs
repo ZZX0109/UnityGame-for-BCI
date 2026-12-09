@@ -15,6 +15,9 @@ namespace Neuralife.VirtualHand.UpperLimb
     [DisallowMultipleComponent]
     public sealed class BilateralUpperLimbController : MonoBehaviour
     {
+        const string WristIkInferenceSourceId = "Neuralife.BilateralUpperLimbController.XRWristIK";
+        const string WristPredictionClockId = "Unity.realtimeSinceStartupAsDouble";
+
         [Header("Existing rig and hand system")]
         public FullBodyPoseController bodyController;
         public VirtualHandHost handHost;
@@ -47,8 +50,9 @@ namespace Neuralife.VirtualHand.UpperLimb
         [Min(0.001f)] public float forearmCollisionRadiusM = 0.032f;
         [Min(0.001f)] public float trunkCollisionRadiusM = 0.14f;
         [Min(0f)] public float collisionContactMarginM = 0.005f;
+        [Tooltip("Status threshold: clearance below negative tolerance is Penetration; negative clearance inside tolerance remains Contact.")]
         [Min(0f)] public float collisionPenetrationToleranceM = 0.005f;
-        [Tooltip("Stops a commanded path before the first sampled capsule-proxy penetration; this is not a physics collision response.")]
+        [Tooltip("Limits sampled motion before the evaluator reports Penetration. A pre-existing Penetration may only recover without worsening. This geometric proxy is not physics.")]
         public bool preventProxyPenetration = true;
         [Min(0.25f)] public float collisionPathAngularSampleDeg = 1f;
         [Range(1, 16)] public int collisionPathRefinementIterations = 8;
@@ -58,6 +62,11 @@ namespace Neuralife.VirtualHand.UpperLimb
         public UpperLimbIkOptions ikOptions = UpperLimbIkOptions.Default;
         [Min(0f)] public float maximumJointSpeedDegPerSecond = 240f;
         [Min(0f)] public float maximumJointAccelerationDegPerSecondSquared = 720f;
+        [Header("Wrist target prediction")]
+        [Tooltip("Predict measured wrist endpoints by a bounded lead using the shared runtime. Predicted targets remain kinematic inference.")]
+        public bool enableWristPosePrediction = true;
+        public UpperLimbWristPosePredictionOptions wristPosePredictionOptions =
+            UpperLimbWristPosePredictionOptions.Default;
         public UpperLimbInputProvenance inputProvenance = UpperLimbInputProvenance.Simulated;
         public UpperLimbTrunkMode trunkMode = UpperLimbTrunkMode.FixedReference;
         public string sourceId = "Neuralife.UpperLimbCore.Lab";
@@ -83,10 +92,6 @@ namespace Neuralife.VirtualHand.UpperLimb
         UpperLimbJointAngles _rightUserInputTarget;
         UpperLimbJointAngles _leftAssistanceAngles;
         UpperLimbJointAngles _rightAssistanceAngles;
-        UpperLimbJointAngles _leftVelocity;
-        UpperLimbJointAngles _rightVelocity;
-        UpperLimbJointAngles _leftAcceleration;
-        UpperLimbJointAngles _rightAcceleration;
         UpperLimbJointLimitMask _leftLimitMask;
         UpperLimbJointLimitMask _rightLimitMask;
         UpperLimbMotionFrame _leftFrame;
@@ -129,6 +134,8 @@ namespace Neuralife.VirtualHand.UpperLimb
         Quaternion _rightIkRotation = Quaternion.identity;
         bool _leftHasWristInputMetadata;
         bool _rightHasWristInputMetadata;
+        UpperLimbWristPosePrediction _leftWristPosePrediction;
+        UpperLimbWristPosePrediction _rightWristPosePrediction;
         UpperLimbAnatomicalWristTargetCalibration _leftAnatomicalWristTargetCalibration;
         UpperLimbAnatomicalWristTargetCalibration _rightAnatomicalWristTargetCalibration;
         bool _leftHasAnatomicalWristTargetCalibration;
@@ -190,6 +197,10 @@ namespace Neuralife.VirtualHand.UpperLimb
                 ? _leftHasJointControlTarget || hasInputFrame
                 : _rightHasJointControlTarget || hasInputFrame;
         }
+        public bool TryGetJointInputStreamState(
+            SeatedHandSide side, out UpperLimbInputStreamSnapshot snapshot) =>
+            _upperLimbRuntime.TryGetInputStreamState(side, out snapshot);
+
         public bool HasActiveMotionCommand(SeatedHandSide side) =>
             HasActiveWristTarget(side) || HasActiveJointControlSource(side);
         public bool IsWristTargetInputSource(SeatedHandSide side, string inputSourceId)
@@ -303,38 +314,48 @@ namespace Neuralife.VirtualHand.UpperLimb
             if (!(dt > 0f) || float.IsNaN(dt) || float.IsInfinity(dt))
                 return;
 
+            double wristPredictionNowS = Time.realtimeSinceStartupAsDouble;
             if (_leftHasIkTarget)
+            {
+                UpdatePredictedWristTarget(SeatedHandSide.Left, wristPredictionNowS);
                 RefreshActiveIkTarget(SeatedHandSide.Left);
-            if (_rightHasIkTarget)
-                RefreshActiveIkTarget(SeatedHandSide.Right);
-
-            if (_motionPaused)
-            {
-                _leftVelocity = _rightVelocity = default;
-                _leftAcceleration = _rightAcceleration = default;
             }
-            else
+            if (_rightHasIkTarget)
             {
-                float maxSpeed = Mathf.Max(0f, maximumJointSpeedDegPerSecond);
-                float maxAcceleration = Mathf.Max(0f, maximumJointAccelerationDegPerSecondSquared);
-                UpperLimbJointAngles leftMotionTarget = romProfile.Clamp(leftTarget, out _);
-                UpperLimbJointAngles rightMotionTarget = romProfile.Clamp(rightTarget, out _);
+                UpdatePredictedWristTarget(SeatedHandSide.Right, wristPredictionNowS);
+                RefreshActiveIkTarget(SeatedHandSide.Right);
+            }
+
+            float maxSpeed = Mathf.Max(0f, maximumJointSpeedDegPerSecond);
+            float maxAcceleration = Mathf.Max(0f, maximumJointAccelerationDegPerSecondSquared);
+            float maxSpeedRadPerSecond = maxSpeed * Mathf.Deg2Rad;
+            float maxAccelerationRadPerSecondSquared = maxAcceleration * Mathf.Deg2Rad;
+            UpperLimbJointAngles leftMotionTarget = leftTarget;
+            UpperLimbJointAngles rightMotionTarget = rightTarget;
+            if (!_motionPaused)
+            {
+                leftMotionTarget = romProfile.Clamp(leftTarget, out _);
+                rightMotionTarget = romProfile.Clamp(rightTarget, out _);
                 ResolveCollisionConstrainedTargets(
                     leftMotionTarget, rightMotionTarget,
-                    out UpperLimbJointAngles safeLeftTarget,
-                    out UpperLimbJointAngles safeRightTarget);
-                UpperLimbJointAngles stepStartLeft = _leftCurrent;
-                UpperLimbJointAngles stepStartRight = _rightCurrent;
-                if (_leftReady)
-                    _leftCurrent = StepMotion(_leftCurrent, safeLeftTarget,
-                        ref _leftVelocity, out _leftAcceleration, maxSpeed, maxAcceleration, dt);
-                if (_rightReady)
-                    _rightCurrent = StepMotion(_rightCurrent, safeRightTarget,
-                        ref _rightVelocity, out _rightAcceleration, maxSpeed, maxAcceleration, dt);
-                if (_leftReady && _rightReady)
-                    ConstrainPlannedMotionStep(stepStartLeft, stepStartRight,
-                        _leftCurrent, _rightCurrent, dt);
+                    out leftMotionTarget, out rightMotionTarget);
             }
+            UpperLimbJointAngles stepStartLeft = _leftCurrent;
+            UpperLimbJointAngles stepStartRight = _rightCurrent;
+            if (!_upperLimbRuntime.TryAdvanceBilateralMotion(
+                    UpperLimbJointAnglesRadians.FromDegrees(_leftCurrent),
+                    UpperLimbJointAnglesRadians.FromDegrees(leftMotionTarget), _leftReady,
+                    UpperLimbJointAnglesRadians.FromDegrees(_rightCurrent),
+                    UpperLimbJointAnglesRadians.FromDegrees(rightMotionTarget), _rightReady,
+                    _motionPaused, maxSpeedRadPerSecond,
+                    maxAccelerationRadPerSecondSquared, dt,
+                    out UpperLimbBilateralMotionStep motionStep))
+                return;
+            _leftCurrent = motionStep.leftPosition.ToDegrees();
+            _rightCurrent = motionStep.rightPosition.ToDegrees();
+            if (!_motionPaused && _leftReady && _rightReady)
+                ConstrainPlannedMotionStep(stepStartLeft, stepStartRight,
+                    _leftCurrent, _rightCurrent, dt);
 
             ApplySide(SeatedHandSide.Left, _leftCurrent, ref _leftRevision,
                 ref _leftTimestamp, ref _leftAdmission, out _leftFrame);
@@ -352,6 +373,14 @@ namespace Neuralife.VirtualHand.UpperLimb
 
         void FollowRoutedWristProvider(SeatedHandSide side, IHandPoseProvider provider)
         {
+            if (ReferenceEquals(provider, _handPoseProvider))
+                return;
+
+            if (_upperLimbRuntime.TryGetInputStreamState(
+                    side, out UpperLimbInputStreamSnapshot jointInputState) &&
+                jointInputState.streamActive && !jointInputState.stale)
+                return;
+
             if (provider == null || !HandRigDriver.IsValidControlArray(provider.GetPose(side)) ||
                 !provider.TryGetWrist(side, out Vector3 worldPosition, out Quaternion worldRotation) ||
                 !TryGetWristProviderMetadata(provider, side,
@@ -454,21 +483,82 @@ namespace Neuralife.VirtualHand.UpperLimb
                 frame, maximumSilenceS, receivedAtS, IsReady, hasActiveHandControls,
                 TryAdmitJointInputFrameTarget, out UpperLimbRuntimeTransition transition);
             DispatchInputFrameTransition(transition);
-            accepted = transition.acceptedTarget;
+            accepted = transition.acceptedTarget.ToDegrees();
             wasClamped = transition.wasClamped;
             return admitted;
         }
 
+        /// <summary>Submits the left and right joint input frames as one atomic pair.</summary>
+        public bool TrySetBilateralJointInputFrames(
+            UpperLimbJointInputFrame leftFrame,
+            UpperLimbJointInputFrame rightFrame,
+            double leftMaximumSilenceS,
+            double rightMaximumSilenceS,
+            out UpperLimbJointAngles acceptedLeft,
+            out UpperLimbJointAngles acceptedRight,
+            out bool leftWasClamped,
+            out bool rightWasClamped)
+        {
+            acceptedLeft = acceptedRight = default;
+            leftWasClamped = rightWasClamped = false;
+            double receivedAtS = Time.realtimeSinceStartupAsDouble;
+            TickInputFrameSilence(receivedAtS);
+            bool admitted = _upperLimbRuntime.TrySubmitBilateralJointInputFrames(
+                leftFrame, rightFrame,
+                leftMaximumSilenceS, rightMaximumSilenceS, receivedAtS,
+                IsReady, _leftHandControlsActive, _rightHandControlsActive,
+                TryAdmitBilateralJointInputFrameTargets,
+                out UpperLimbRuntimeTransition leftTransition,
+                out UpperLimbRuntimeTransition rightTransition);
+            DispatchInputFrameTransition(leftTransition);
+            DispatchInputFrameTransition(rightTransition);
+            acceptedLeft = leftTransition.acceptedTarget.ToDegrees();
+            acceptedRight = rightTransition.acceptedTarget.ToDegrees();
+            leftWasClamped = leftTransition.wasClamped;
+            rightWasClamped = rightTransition.wasClamped;
+            return admitted;
+        }
+
         bool TryAdmitJointInputFrameTarget(
-            SeatedHandSide side, UpperLimbJointAngles requested,
-            out UpperLimbJointAngles accepted, out bool wasClamped,
+            SeatedHandSide side, UpperLimbJointAnglesRadians requested,
+            out UpperLimbJointAnglesRadians accepted, out bool wasClamped,
             out string rejectionReason)
         {
-            bool admitted = TrySetJointAnglesWithAssistanceCore(side, requested,
-                default, 0f, string.Empty, true, out accepted, out wasClamped);
+            bool admitted = TrySetJointAnglesWithAssistanceCore(side, requested.ToDegrees(),
+                default, 0f, string.Empty, true,
+                out UpperLimbJointAngles acceptedDegrees, out wasClamped);
+            accepted = admitted
+                ? UpperLimbJointAnglesRadians.FromDegrees(acceptedDegrees)
+                : default;
             rejectionReason = admitted ? string.Empty :
                 string.IsNullOrEmpty(_lastAdmissionError)
                     ? "The source frame could not be admitted by the rig and ROM constraints."
+                    : _lastAdmissionError;
+            return admitted;
+        }
+
+        bool TryAdmitBilateralJointInputFrameTargets(
+            UpperLimbJointAnglesRadians leftRequested,
+            UpperLimbJointAnglesRadians rightRequested,
+            out UpperLimbJointAnglesRadians leftAccepted,
+            out bool leftWasClamped,
+            out UpperLimbJointAnglesRadians rightAccepted,
+            out bool rightWasClamped,
+            out string rejectionReason)
+        {
+            bool admitted = TrySetBilateralJointAnglesWithAssistanceCore(
+                leftRequested.ToDegrees(), default, 0f, string.Empty,
+                rightRequested.ToDegrees(), default, 0f, string.Empty,
+                true, out leftWasClamped, out rightWasClamped);
+            leftAccepted = admitted
+                ? UpperLimbJointAnglesRadians.FromDegrees(leftTarget)
+                : default;
+            rightAccepted = admitted
+                ? UpperLimbJointAnglesRadians.FromDegrees(rightTarget)
+                : default;
+            rejectionReason = admitted ? string.Empty :
+                string.IsNullOrEmpty(_lastAdmissionError)
+                    ? "The source-frame pair could not be admitted atomically by the rig and ROM constraints."
                     : _lastAdmissionError;
             return admitted;
         }
@@ -546,6 +636,20 @@ namespace Neuralife.VirtualHand.UpperLimb
             float rightAssistanceStrength, string rightAssistanceSourceId,
             out bool leftWasClamped, out bool rightWasClamped)
         {
+            return TrySetBilateralJointAnglesWithAssistanceCore(
+                leftUserTarget, leftAssistanceDelta, leftAssistanceStrength, leftAssistanceSourceId,
+                rightUserTarget, rightAssistanceDelta, rightAssistanceStrength, rightAssistanceSourceId,
+                false, out leftWasClamped, out rightWasClamped);
+        }
+
+        bool TrySetBilateralJointAnglesWithAssistanceCore(
+            UpperLimbJointAngles leftUserTarget, UpperLimbJointAngles leftAssistanceDelta,
+            float leftAssistanceStrength, string leftAssistanceSourceId,
+            UpperLimbJointAngles rightUserTarget, UpperLimbJointAngles rightAssistanceDelta,
+            float rightAssistanceStrength, string rightAssistanceSourceId,
+            bool preserveInputFrameStreams,
+            out bool leftWasClamped, out bool rightWasClamped)
+        {
             leftWasClamped = rightWasClamped = false;
             if (!IsReady)
             {
@@ -610,10 +714,13 @@ namespace Neuralife.VirtualHand.UpperLimb
                 return false;
             }
 
-            EndInputFrameStream(SeatedHandSide.Left,
-                "A bilateral joint command replaced the left source-frame stream.");
-            EndInputFrameStream(SeatedHandSide.Right,
-                "A bilateral joint command replaced the right source-frame stream.");
+            if (!preserveInputFrameStreams)
+            {
+                EndInputFrameStream(SeatedHandSide.Left,
+                    "A bilateral joint command replaced the left source-frame stream.");
+                EndInputFrameStream(SeatedHandSide.Right,
+                    "A bilateral joint command replaced the right source-frame stream.");
+            }
             bool leftAssistanceChanged = StoreJointControlTarget(SeatedHandSide.Left, acceptedLeftUser,
                 appliedLeftAssistance, normalizedLeftAssistanceSource, acceptedLeft, leftLimitMask);
             bool rightAssistanceChanged = StoreJointControlTarget(SeatedHandSide.Right, acceptedRightUser,
@@ -708,14 +815,17 @@ namespace Neuralife.VirtualHand.UpperLimb
             }
         }
 
-        void ClearWristInputMetadata(SeatedHandSide side)
+        void ClearWristInputMetadata(SeatedHandSide side, bool resetPrediction = true)
         {
+            if (resetPrediction)
+                _upperLimbRuntime.WristPosePredictor.Reset(side);
             if (side == SeatedHandSide.Left)
             {
                 _leftHasWristInputMetadata = false;
                 _leftWristInputProvenance = UpperLimbInputProvenance.Unknown;
                 _leftWristInputSourceId = string.Empty;
                 _leftWristInputArrivalS = 0d;
+                _leftWristPosePrediction = default;
             }
             else if (side == SeatedHandSide.Right)
             {
@@ -723,6 +833,7 @@ namespace Neuralife.VirtualHand.UpperLimb
                 _rightWristInputProvenance = UpperLimbInputProvenance.Unknown;
                 _rightWristInputSourceId = string.Empty;
                 _rightWristInputArrivalS = 0d;
+                _rightWristPosePrediction = default;
             }
         }
 
@@ -793,11 +904,25 @@ namespace Neuralife.VirtualHand.UpperLimb
             Vector3 targetReferenceM = referenceFrame.ToReferencePosition(targetWorldM);
             Quaternion targetReferenceRotation = referenceFrame.ToReferenceRotation(targetWorldRotation.normalized);
             if (!IsFinite(targetReferenceM) || !targetReferenceRotation.IsFinite() ||
-                !TrySetWristTarget(side, targetReferenceM, targetReferenceRotation, out result))
+                !TryResolveWristTarget(side, targetReferenceM, targetReferenceRotation,
+                    out Vector3 targetCurrentBodyM, out Quaternion targetCurrentBodyRotation,
+                    out result))
                 return false;
 
+            bool assistanceChanged = StoreWristTarget(side, targetReferenceM,
+                targetReferenceRotation.normalized, targetCurrentBodyM,
+                targetCurrentBodyRotation, result, true);
+            if (assistanceChanged) EmitAssistanceChanged(side);
+            RecoverInputIfNeeded(side);
+            double arrivalTimeS = Time.realtimeSinceStartupAsDouble;
             SetWristInputMetadata(side, provenance, inputSourceId.Trim(),
-                Time.realtimeSinceStartupAsDouble);
+                arrivalTimeS);
+            if (!enableWristPosePrediction || !wristPosePredictionOptions.IsValid ||
+                !_upperLimbRuntime.WristPosePredictor.TryAddSample(side,
+                    targetReferenceM, targetReferenceRotation, arrivalTimeS,
+                    WristPredictionClockId,
+                    provenance, inputSourceId.Trim(), wristPosePredictionOptions))
+                _upperLimbRuntime.WristPosePredictor.Reset(side);
             return true;
         }
 
@@ -929,16 +1054,29 @@ namespace Neuralife.VirtualHand.UpperLimb
             out UpperLimbIkResult leftResult, out UpperLimbIkResult rightResult)
         {
             leftResult = rightResult = default;
-            if (!TryResolveWristTarget(SeatedHandSide.Left,
+            if (!TryPrepareWristTarget(SeatedHandSide.Left,
                     leftTargetReferenceM, leftTargetReferenceRotation,
                     out Vector3 leftTargetBodyM, out Quaternion leftTargetBodyRotation,
-                    out leftResult))
+                    out UpperLimbRuntimeIkRequest leftRequest))
                 return false;
-            if (!TryResolveWristTarget(SeatedHandSide.Right,
+            if (!TryPrepareWristTarget(SeatedHandSide.Right,
                     rightTargetReferenceM, rightTargetReferenceRotation,
                     out Vector3 rightTargetBodyM, out Quaternion rightTargetBodyRotation,
-                    out rightResult))
+                    out UpperLimbRuntimeIkRequest rightRequest))
                 return false;
+            if (!_upperLimbRuntime.TrySolveBilateralWristTargets(
+                    leftRequest, rightRequest, romProfile, ikOptions,
+                    out UpperLimbRuntimeBilateralIkSolution pair,
+                    out SeatedHandSide failedSide, out string rejectionReason))
+            {
+                leftResult = pair.left.ToLegacyResult();
+                rightResult = pair.right.ToLegacyResult();
+                RejectInput(failedSide, rejectionReason);
+                return false;
+            }
+
+            leftResult = pair.left.ToLegacyResult();
+            rightResult = pair.right.ToLegacyResult();
 
             bool leftAssistanceChanged = StoreWristTarget(SeatedHandSide.Left, leftTargetReferenceM,
                 leftTargetReferenceRotation.normalized, leftTargetBodyM,
@@ -958,17 +1096,30 @@ namespace Neuralife.VirtualHand.UpperLimb
             Quaternion targetReferenceRotation, out Vector3 targetCurrentBodyM,
             out Quaternion targetCurrentBodyRotation, out UpperLimbIkResult result)
         {
+            result = default;
+            if (!TryPrepareWristTarget(side, targetReferenceM, targetReferenceRotation,
+                    out targetCurrentBodyM, out targetCurrentBodyRotation,
+                    out UpperLimbRuntimeIkRequest request))
+                return false;
+            return TrySolveSharedWristTarget(side, request, out result);
+        }
+
+        bool TryPrepareWristTarget(
+            SeatedHandSide side, Vector3 targetReferenceM,
+            Quaternion targetReferenceRotation, out Vector3 targetCurrentBodyM,
+            out Quaternion targetCurrentBodyRotation, out UpperLimbRuntimeIkRequest request)
+        {
             targetCurrentBodyM = default;
             targetCurrentBodyRotation = Quaternion.identity;
-            result = default;
+            request = default;
             if (side != SeatedHandSide.Left && side != SeatedHandSide.Right)
             {
                 RejectInput(side, "Wrist target requires an explicit left or right side.");
                 return false;
             }
-            if (!targetReferenceRotation.IsFinite())
+            if (!IsFinite(targetReferenceM) || !targetReferenceRotation.IsFinite())
             {
-                RejectInput(side, "Wrist target rotation must be a finite, nonzero quaternion.");
+                RejectInput(side, "Wrist target position and rotation must be finite, with a nonzero quaternion.");
                 return false;
             }
             if (!IsReady)
@@ -996,27 +1147,39 @@ namespace Neuralife.VirtualHand.UpperLimb
                 bodySpace, targetWorldRotation);
             UpperLimbJointAngles initial = side == SeatedHandSide.Left
                 ? _leftCurrent : _rightCurrent;
-            UpperLimbWristOrientationMapResult mappedOrientation =
-                UpperLimbKinematics.DecomposeWristOrientation(
-                    geometry, romProfile, initial, targetCurrentBodyRotation);
-            if (mappedOrientation.IsValid)
-                initial = mappedOrientation.jointAngles;
-            result = UpperLimbKinematics.SolveInverse(
-                geometry, romProfile, initial, targetCurrentBodyM,
-                targetCurrentBodyRotation, ikOptions);
-            if (result.IsValid)
-                return true;
-            RejectInput(side, "Wrist target could not be solved from the current rig geometry.");
-            return false;
+            request = new UpperLimbRuntimeIkRequest
+            {
+                geometry = geometry,
+                currentJointAnglesRad = UpperLimbJointAnglesRadians.FromDegrees(initial),
+                wristTargetBodyM = targetCurrentBodyM,
+                wristTargetRotationBody = targetCurrentBodyRotation
+            };
+            return true;
+        }
+
+        bool TrySolveSharedWristTarget(
+            SeatedHandSide side, UpperLimbRuntimeIkRequest request,
+            out UpperLimbIkResult result)
+        {
+            if (!_upperLimbRuntime.TrySolveWristTarget(request, romProfile, ikOptions,
+                    out UpperLimbRuntimeIkSolution solution, out string rejectionReason))
+            {
+                result = solution.ToLegacyResult();
+                RejectInput(side, rejectionReason);
+                return false;
+            }
+            result = solution.ToLegacyResult();
+            return true;
         }
 
         bool StoreWristTarget(
             SeatedHandSide side, Vector3 targetReferenceM,
             Quaternion targetReferenceRotation, Vector3 targetCurrentBodyM,
-            Quaternion targetCurrentBodyRotation, UpperLimbIkResult result)
+            Quaternion targetCurrentBodyRotation, UpperLimbIkResult result,
+            bool preserveWristPrediction = false)
         {
             EndInputFrameStream(side, "A wrist-target IK command replaced the joint source-frame stream.");
-            ClearWristInputMetadata(side);
+            ClearWristInputMetadata(side, !preserveWristPrediction);
             UpperLimbJointAngles accepted = romProfile.Clamp(result.jointAngles, out _);
             UpperLimbJointLimitMask limitMask = romProfile.GetLimitMask(result.jointAngles) |
                 romProfile.GetActiveLimitMask(accepted);
@@ -1199,8 +1362,7 @@ namespace Neuralife.VirtualHand.UpperLimb
         {
             if (_motionPaused) return true;
             _motionPaused = true;
-            _leftVelocity = _rightVelocity = default;
-            _leftAcceleration = _rightAcceleration = default;
+            _upperLimbRuntime.ResetBilateralMotionDynamics();
             EmitControlEvent(UpperLimbControlEventKind.MotionPaused, SeatedHandSide.Unspecified,
                 true, "Motion held at the current bilateral joint outputs.");
             return true;
@@ -1226,8 +1388,7 @@ namespace Neuralife.VirtualHand.UpperLimb
                 SeatedHandSide.Left, _leftCurrent, default, string.Empty);
             bool rightAssistanceChanged = StoreJointInputMetadata(
                 SeatedHandSide.Right, _rightCurrent, default, string.Empty);
-            _leftVelocity = _rightVelocity = default;
-            _leftAcceleration = _rightAcceleration = default;
+            _upperLimbRuntime.ResetBilateralMotionDynamics();
             _leftHasIkTarget = _rightHasIkTarget = false;
             _leftHasJointControlTarget = _rightHasJointControlTarget = false;
             ClearWristInputMetadata(SeatedHandSide.Left);
@@ -1585,6 +1746,54 @@ namespace Neuralife.VirtualHand.UpperLimb
             return UpperLimbTargetReferenceFrame.FromTransform(bodySpace);
         }
 
+        void UpdatePredictedWristTarget(SeatedHandSide side, double nowSeconds)
+        {
+            bool isLeft = side == SeatedHandSide.Left;
+            bool hasWristInput = isLeft ? _leftHasWristInputMetadata : _rightHasWristInputMetadata;
+            UpperLimbInputProvenance inputProvenance = isLeft
+                ? _leftWristInputProvenance : _rightWristInputProvenance;
+            UpperLimbWristPosePrediction previous = isLeft
+                ? _leftWristPosePrediction : _rightWristPosePrediction;
+            bool sourceCanBePredicted = inputProvenance == UpperLimbInputProvenance.SensorMeasured ||
+                inputProvenance == UpperLimbInputProvenance.DeviceEstimate;
+
+            if (enableWristPosePrediction && hasWristInput && sourceCanBePredicted &&
+                _upperLimbRuntime.WristPosePredictor.TryPredict(side, nowSeconds,
+                    wristPosePredictionOptions, out UpperLimbWristPosePrediction prediction))
+            {
+                if (isLeft)
+                {
+                    _leftIkReferenceTarget = prediction.positionReferenceM;
+                    _leftIkReferenceRotation = prediction.rotationReference;
+                    _leftWristPosePrediction = prediction;
+                }
+                else
+                {
+                    _rightIkReferenceTarget = prediction.positionReferenceM;
+                    _rightIkReferenceRotation = prediction.rotationReference;
+                    _rightWristPosePrediction = prediction;
+                }
+                return;
+            }
+
+            if (previous.isValid && _upperLimbRuntime.WristPosePredictor.TryGetLatest(
+                    side, out Vector3 latestPosition, out Quaternion latestRotation))
+            {
+                if (isLeft)
+                {
+                    _leftIkReferenceTarget = latestPosition;
+                    _leftIkReferenceRotation = latestRotation;
+                }
+                else
+                {
+                    _rightIkReferenceTarget = latestPosition;
+                    _rightIkReferenceRotation = latestRotation;
+                }
+            }
+            if (isLeft) _leftWristPosePrediction = default;
+            else _rightWristPosePrediction = default;
+        }
+
         bool RefreshActiveIkTarget(SeatedHandSide side)
         {
             bool isLeft = side == SeatedHandSide.Left;
@@ -1632,13 +1841,15 @@ namespace Neuralife.VirtualHand.UpperLimb
                 return true;
 
             UpperLimbJointAngles current = isLeft ? _leftCurrent : _rightCurrent;
-            UpperLimbIkResult result = UpperLimbKinematics.SolveInverse(
-                geometry, romProfile, current, targetBody, targetRotationBody, ikOptions);
-            if (!result.IsValid)
+            UpperLimbRuntimeIkRequest request = new UpperLimbRuntimeIkRequest
             {
-                RejectInput(side, "The active wrist target could not be re-solved after a trunk-reference change.");
+                geometry = geometry,
+                currentJointAnglesRad = UpperLimbJointAnglesRadians.FromDegrees(current),
+                wristTargetBodyM = targetBody,
+                wristTargetRotationBody = targetRotationBody
+            };
+            if (!TrySolveSharedWristTarget(side, request, out UpperLimbIkResult result))
                 return false;
-            }
 
             if (isLeft)
             {
@@ -1696,7 +1907,7 @@ namespace Neuralife.VirtualHand.UpperLimb
                 _leftIkResult = default;
                 _leftIkStatus = UpperLimbIkStatus.InvalidInput;
                 leftTarget = _leftCurrent;
-                _leftVelocity = _leftAcceleration = default;
+                _upperLimbRuntime.ResetMotionDynamics(SeatedHandSide.Left);
             }
             else if (side == SeatedHandSide.Right)
             {
@@ -1707,7 +1918,7 @@ namespace Neuralife.VirtualHand.UpperLimb
                 _rightIkResult = default;
                 _rightIkStatus = UpperLimbIkStatus.InvalidInput;
                 rightTarget = _rightCurrent;
-                _rightVelocity = _rightAcceleration = default;
+                _upperLimbRuntime.ResetMotionDynamics(SeatedHandSide.Right);
             }
             RejectInput(side, reason);
         }
@@ -1862,12 +2073,18 @@ namespace Neuralife.VirtualHand.UpperLimb
                 ? _leftWristInputSourceId : _rightWristInputSourceId;
             double wristInputArrivalS = side == SeatedHandSide.Left
                 ? _leftWristInputArrivalS : _rightWristInputArrivalS;
-            UpperLimbInputProvenance laneProvenance = hasSourceInputFrame
+            UpperLimbInputProvenance handInputProvenance = hasSourceInputFrame
                 ? sourceInputFrame.provenance
                 : hasWristInputMetadata ? wristInputProvenance : inputProvenance;
-            string laneSourceId = hasSourceInputFrame
+            string handInputSourceId = hasSourceInputFrame
                 ? sourceInputFrame.sourceId.Trim()
                 : hasWristInputMetadata ? wristInputSourceId : sourceId.Trim();
+            UpperLimbInputProvenance laneProvenance = hasSourceInputFrame
+                ? sourceInputFrame.provenance
+                : hasWristInputMetadata ? UpperLimbInputProvenance.KinematicInference : inputProvenance;
+            string laneSourceId = hasSourceInputFrame
+                ? sourceInputFrame.sourceId.Trim()
+                : hasWristInputMetadata ? WristIkInferenceSourceId : sourceId.Trim();
             double wristInputAgeS = hasWristInputMetadata
                 ? Math.Max(0d, timestamp - wristInputArrivalS) : 0d;
             bool hasFreshWristInput = hasWristInputMetadata &&
@@ -1889,7 +2106,7 @@ namespace Neuralife.VirtualHand.UpperLimb
             if (hasExplicitHandControls)
             {
                 handAdmission = _handPoseProvider && _handPoseProvider.TryPublish(
-                    side, controls, laneSourceId, laneProvenance,
+                    side, controls, handInputSourceId, handInputProvenance,
                     epoch, revision, timestamp, wristBone.position, wristBone.rotation);
                 if (!handAdmission)
                     RejectInput(side, "The existing HandInputRouter provider rejected the finger-control frame.");
@@ -1920,8 +2137,11 @@ namespace Neuralife.VirtualHand.UpperLimb
                 ? ikResult.pose.wristRotationBody : pose.wristRotationBody;
             Vector3 ikElbowPoleReference = hasIkSolverMetrics
                 ? ikResult.analyticReach.ElbowPositionMeters : Vector3.zero;
-            UpperLimbJointAngles velocity = side == SeatedHandSide.Left ? _leftVelocity : _rightVelocity;
-            UpperLimbJointAngles acceleration = side == SeatedHandSide.Left ? _leftAcceleration : _rightAcceleration;
+            _upperLimbRuntime.TryGetMotionDynamics(
+                side, out UpperLimbJointAnglesRadians velocityRad,
+                out UpperLimbJointAnglesRadians accelerationRad);
+            UpperLimbJointAngles velocity = velocityRad.ToDegrees();
+            UpperLimbJointAngles acceleration = accelerationRad.ToDegrees();
             UpperLimbJointAngles userAngles = side == SeatedHandSide.Left
                 ? _leftUserInputTarget : _rightUserInputTarget;
             UpperLimbJointAngles appliedAssistAngles = side == SeatedHandSide.Left
@@ -1963,20 +2183,24 @@ namespace Neuralife.VirtualHand.UpperLimb
             Vector3 requestedWristReference = targetReferenceFrame.ToReferencePosition(requestedWorld);
             UpperLimbKinematicPose bodyPose = pose;
             bool isReplay = laneProvenance == UpperLimbInputProvenance.Replay;
-            bool hasOriginalInputMetadata = hasSourceInputFrame
+            bool hasOriginalInputMetadata = hasWristInputMetadata || (hasSourceInputFrame
                 ? (isReplay ? sourceInputFrame.hasOriginalInputMetadata :
                     laneProvenance != UpperLimbInputProvenance.Unknown)
                 : isReplay
                     ? (side == SeatedHandSide.Left
                         ? _leftReplayHasOriginalInputMetadata : _rightReplayHasOriginalInputMetadata)
-                    : laneProvenance != UpperLimbInputProvenance.Unknown;
-            UpperLimbInputProvenance originalInputProvenance = hasSourceInputFrame
+                    : laneProvenance != UpperLimbInputProvenance.Unknown);
+            UpperLimbInputProvenance originalInputProvenance = hasWristInputMetadata
+                ? wristInputProvenance
+                : hasSourceInputFrame
                 ? (isReplay ? sourceInputFrame.originalProvenance : laneProvenance)
                 : !isReplay
                     ? laneProvenance
                     : side == SeatedHandSide.Left
                         ? _leftReplayOriginalProvenance : _rightReplayOriginalProvenance;
-            string originalInputSourceId = hasSourceInputFrame
+            string originalInputSourceId = hasWristInputMetadata
+                ? wristInputSourceId
+                : hasSourceInputFrame
                 ? (isReplay ? sourceInputFrame.originalSourceId : laneSourceId)
                 : !isReplay
                     ? laneSourceId
@@ -1991,13 +2215,17 @@ namespace Neuralife.VirtualHand.UpperLimb
                 : side == SeatedHandSide.Left ? _leftReplayConfidence : _rightReplayConfidence;
             bool hasFreshSourceInput = (hasSourceInputFrame && !inputState.stale) || hasFreshWristInput;
             bool hasMeasuredInput = hasFreshSourceInput &&
-                (laneProvenance == UpperLimbInputProvenance.SensorMeasured ||
-                 (isReplay && originalInputProvenance == UpperLimbInputProvenance.SensorMeasured));
+                (hasWristInputMetadata
+                    ? wristInputProvenance == UpperLimbInputProvenance.SensorMeasured
+                    : laneProvenance == UpperLimbInputProvenance.SensorMeasured ||
+                      (isReplay && originalInputProvenance == UpperLimbInputProvenance.SensorMeasured));
+            UpperLimbWristPosePrediction wristPrediction = side == SeatedHandSide.Left
+                ? _leftWristPosePrediction : _rightWristPosePrediction;
 
             frame = new UpperLimbMotionFrame
             {
                 recordType = "upper_limb_motion_frame",
-                schemaVersion = 5,
+                schemaVersion = wristPrediction.isValid ? 6 : 5,
                 bodyFrame = "pelvis_bodySpace(+Y-up,+X-wearer-right,+Z-forward)",
                 spatialFrame = "UnityWorld(+Y-up,+Z-forward)",
                 positionUnit = "m",
@@ -2038,6 +2266,13 @@ namespace Neuralife.VirtualHand.UpperLimb
                 isJointLimited = limited || limitMask != UpperLimbJointLimitMask.None,
                 hasMeasuredInput = hasMeasuredInput,
                 hasEndEffectorTarget = side == SeatedHandSide.Left ? _leftHasIkTarget : _rightHasIkTarget,
+                hasWristPosePrediction = wristPrediction.isValid,
+                wristPosePredictionClockId = wristPrediction.isValid
+                    ? wristPrediction.sourceClockId : string.Empty,
+                wristPosePredictionHorizonS = wristPrediction.isValid
+                    ? wristPrediction.extrapolationHorizonSeconds : 0f,
+                wristPosePredictionSourceAgeS = wristPrediction.isValid
+                    ? wristPrediction.sourceAgeSeconds : 0f,
                 hasAssistance = assistanceActive,
                 ikStatus = side == SeatedHandSide.Left ? _leftIkStatus : _rightIkStatus,
                 userInputAngles = userAngles,
@@ -2049,8 +2284,8 @@ namespace Neuralife.VirtualHand.UpperLimb
                 assistanceAnglesRad = UpperLimbJointAnglesRadians.FromDegrees(appliedAssistAngles),
                 finalOutputAnglesRad = UpperLimbJointAnglesRadians.FromDegrees(current),
                 jointAnglesRad = UpperLimbJointAnglesRadians.FromDegrees(current),
-                jointVelocityRadS = UpperLimbJointAnglesRadians.FromDegrees(velocity),
-                jointAccelerationRadS2 = UpperLimbJointAnglesRadians.FromDegrees(acceleration),
+                jointVelocityRadS = velocityRad,
+                jointAccelerationRadS2 = accelerationRad,
                 jointVelocityDegS = velocity,
                 jointAccelerationDegS2 = acceleration,
                 continuityRmsDegS = RootMeanSquare(velocity),
@@ -2185,10 +2420,10 @@ namespace Neuralife.VirtualHand.UpperLimb
             }
 
             _collisionGuardUnavailable = false;
-            if (!UpperLimbBilateralMotionGuard.TryFindMaximumSafeTargets(
+            if (!UpperLimbBilateralMotionGuard.TryFindMaximumIndependentSafeTargets(
                     _leftCurrent, _rightCurrent, requestedLeft, requestedRight,
                     collisionPathAngularSampleDeg, collisionPathRefinementIterations,
-                    IsCollisionPathSampleSafe, out _, out safeLeft, out safeRight))
+                    IsCollisionPathSampleSafe, out _, out _, out safeLeft, out safeRight))
             {
                 _collisionGuardUnavailable = true;
                 safeLeft = _leftCurrent;
@@ -2237,10 +2472,10 @@ namespace Neuralife.VirtualHand.UpperLimb
             }
 
             _collisionGuardUnavailable = false;
-            if (!UpperLimbBilateralMotionGuard.TryFindMaximumSafeTargets(
+            if (!UpperLimbBilateralMotionGuard.TryFindMaximumIndependentSafeTargets(
                     startLeft, startRight, plannedLeft, plannedRight,
                     collisionPathAngularSampleDeg, collisionPathRefinementIterations,
-                    IsCollisionPathSampleSafe, out float safeFraction,
+                    IsCollisionPathSampleSafe, out _, out _,
                     out UpperLimbJointAngles safeLeft, out UpperLimbJointAngles safeRight))
             {
                 _collisionGuardUnavailable = true;
@@ -2248,21 +2483,20 @@ namespace Neuralife.VirtualHand.UpperLimb
                     plannedLeft, plannedRight, deltaTimeSeconds);
                 return;
             }
-            if (safeFraction >= 0.999999f)
+            bool leftLimited = !safeLeft.ApproximatelyEquals(plannedLeft, 0.01f);
+            bool rightLimited = !safeRight.ApproximatelyEquals(plannedRight, 0.01f);
+            if (!leftLimited && !rightLimited)
                 return;
 
-            UpperLimbJointAngles previousLeftVelocity = _leftVelocity;
-            UpperLimbJointAngles previousRightVelocity = _rightVelocity;
             _leftCurrent = safeLeft;
             _rightCurrent = safeRight;
-            _leftVelocity = _rightVelocity = default;
-            _leftAcceleration = ScaleAngles(previousLeftVelocity, -1f / deltaTimeSeconds);
-            _rightAcceleration = ScaleAngles(previousRightVelocity, -1f / deltaTimeSeconds);
+            if (leftLimited)
+                _upperLimbRuntime.StopMotionForSide(SeatedHandSide.Left, deltaTimeSeconds);
+            if (rightLimited)
+                _upperLimbRuntime.StopMotionForSide(SeatedHandSide.Right, deltaTimeSeconds);
             SetCollisionMotionLimited(
-                _leftCollisionMotionLimited ||
-                    !_leftCurrent.ApproximatelyEquals(plannedLeft, 0.01f),
-                _rightCollisionMotionLimited ||
-                    !_rightCurrent.ApproximatelyEquals(plannedRight, 0.01f));
+                _leftCollisionMotionLimited || leftLimited,
+                _rightCollisionMotionLimited || rightLimited);
         }
 
         void HoldAtCollisionPathStart(
@@ -2270,13 +2504,9 @@ namespace Neuralife.VirtualHand.UpperLimb
             UpperLimbJointAngles plannedLeft, UpperLimbJointAngles plannedRight,
             float deltaTimeSeconds)
         {
-            UpperLimbJointAngles previousLeftVelocity = _leftVelocity;
-            UpperLimbJointAngles previousRightVelocity = _rightVelocity;
             _leftCurrent = startLeft;
             _rightCurrent = startRight;
-            _leftVelocity = _rightVelocity = default;
-            _leftAcceleration = ScaleAngles(previousLeftVelocity, -1f / deltaTimeSeconds);
-            _rightAcceleration = ScaleAngles(previousRightVelocity, -1f / deltaTimeSeconds);
+            _upperLimbRuntime.StopBilateralMotion(deltaTimeSeconds);
             SetCollisionMotionLimited(
                 _leftCollisionMotionLimited ||
                     !_leftCurrent.ApproximatelyEquals(plannedLeft, 0.01f),
@@ -2290,14 +2520,6 @@ namespace Neuralife.VirtualHand.UpperLimb
             collisionPathAngularSampleDeg >= 0.25f &&
             collisionPathRefinementIterations >= 1 &&
             collisionPathRefinementIterations <= 16;
-
-        static UpperLimbJointAngles ScaleAngles(UpperLimbJointAngles angles, float scale)
-        {
-            UpperLimbJointAngles result = default;
-            for (int dof = 0; dof < 10; dof++)
-                result = result.With(dof, angles.Get(dof) * scale);
-            return result;
-        }
 
         bool IsCollisionPathSampleSafe(
             UpperLimbJointAngles leftAngles, UpperLimbJointAngles rightAngles)
@@ -2316,13 +2538,7 @@ namespace Neuralife.VirtualHand.UpperLimb
 
         bool IsSafeRelativeToStart(
             UpperLimbCollisionEvaluation candidate, UpperLimbCollisionEvaluation start)
-        {
-            if (!IsEvaluatedCollision(candidate))
-                return false;
-            if (start.status == UpperLimbCollisionStatus.Penetration)
-                return candidate.minimumClearanceM >= start.minimumClearanceM - 0.0001f;
-            return candidate.status != UpperLimbCollisionStatus.Penetration;
-        }
+            => UpperLimbCollisionMotionGuard.IsSafeRelativeToStart(candidate, start);
 
         void SetCollisionMotionLimited(bool leftLimited, bool rightLimited)
         {
@@ -2401,15 +2617,6 @@ namespace Neuralife.VirtualHand.UpperLimb
         static bool IsEvaluatedCollision(UpperLimbCollisionEvaluation evaluation) =>
             evaluation.IsEvaluated && evaluation.status != UpperLimbCollisionStatus.InvalidSample;
 
-        static UpperLimbJointAngles StepMotion(
-            UpperLimbJointAngles current, UpperLimbJointAngles target,
-            ref UpperLimbJointAngles velocity, out UpperLimbJointAngles acceleration,
-            float maximumSpeed, float maximumAcceleration, float dt)
-        {
-            return UpperLimbMotionPlanner.Step(current, target, ref velocity,
-                out acceleration, maximumSpeed, maximumAcceleration, dt);
-        }
-
         void ResolveHandRoots()
         {
             if (bodyController && bodyController.leftWrist)
@@ -2484,7 +2691,7 @@ namespace Neuralife.VirtualHand.UpperLimb
                 _leftIkResult = default;
                 _leftIkStatus = UpperLimbIkStatus.InvalidInput;
                 _leftLimitMask = romProfile.GetActiveLimitMask(_leftCurrent);
-                _leftVelocity = _leftAcceleration = default;
+                _upperLimbRuntime.ResetMotionDynamics(SeatedHandSide.Left);
                 _leftReady = true;
             }
             else if (side == SeatedHandSide.Right)
@@ -2500,7 +2707,7 @@ namespace Neuralife.VirtualHand.UpperLimb
                 _rightIkResult = default;
                 _rightIkStatus = UpperLimbIkStatus.InvalidInput;
                 _rightLimitMask = romProfile.GetActiveLimitMask(_rightCurrent);
-                _rightVelocity = _rightAcceleration = default;
+                _upperLimbRuntime.ResetMotionDynamics(SeatedHandSide.Right);
                 _rightReady = true;
             }
         }

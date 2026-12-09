@@ -1,0 +1,12 @@
+{
+  "evidenceType": "Game03 simulated wrist provenance integration",
+  "scope": "arm-only; existing bilateral arm writer",
+  "testInput": "software probe explicitly labeled SensorMeasured to exercise provenance; no live device or patient data",
+  "armJointProvenance": "KinematicInference",
+  "originalWristInputProvenance": "SensorMeasured",
+  "inferredSourceId": "Neuralife.BilateralUpperLimbController.XRWristIK",
+  "originalWristSourceId": "R84.PlayMode.WorldWristProbe",
+  "inputFrameStatus": "Fresh",
+  "hasFreshSourceInput": true,
+  "hasMeasuredInputContribution": true
+}

@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="2" result="Passed" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-08 14:08:47Z" end-time="2026-12-08 14:08:47Z" duration="0.0429222">
+  <test-suite type="TestSuite" id="1795" name="StreetCrossing" fullname="StreetCrossing" runstate="Runnable" testcasecount="629" result="Passed" start-time="2026-12-08 14:08:47Z" end-time="2026-12-08 14:08:47Z" duration="0.042922" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="2196" name="Neuralife.VirtualHand.Tests.dll" fullname="C:/Users/Ait/Desktop/Neuralife-worktrees/Game03-shared-motion-runtime-r2-20261209/Library/ScriptAssemblies/Neuralife.VirtualHand.Tests.dll" runstate="Runnable" testcasecount="211" result="Passed" start-time="2026-12-08 14:08:47Z" end-time="2026-12-08 14:08:47Z" duration="0.030547" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="71296" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+      </properties>
+      <test-suite type="TestSuite" id="2197" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="209" result="Passed" start-time="2026-12-08 14:08:47Z" end-time="2026-12-08 14:08:47Z" duration="0.028898" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="2198" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="209" result="Passed" start-time="2026-12-08 14:08:47Z" end-time="2026-12-08 14:08:47Z" duration="0.024411" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="2200" name="Tests" fullname="Neuralife.VirtualHand.Tests" runstate="Runnable" testcasecount="166" result="Passed" start-time="2026-12-08 14:08:47Z" end-time="2026-12-08 14:08:47Z" duration="0.019590" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="2068" name="UpperLimbRuntimeBilateralMotionTests" fullname="Neuralife.VirtualHand.Tests.UpperLimbRuntimeBilateralMotionTests" classname="Neuralife.VirtualHand.Tests.UpperLimbRuntimeBilateralMotionTests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-12-08 14:08:47Z" end-time="2026-12-08 14:08:47Z" duration="0.016368" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="2070" name="RejectedPairDoesNotPartiallyCommitAndStopOrPauseClearsSharedState" fullname="Neuralife.VirtualHand.Tests.UpperLimbRuntimeBilateralMotionTests.RejectedPairDoesNotPartiallyCommitAndStopOrPauseClearsSharedState" methodname="RejectedPairDoesNotPartiallyCommitAndStopOrPauseClearsSharedState" classname="Neuralife.VirtualHand.Tests.UpperLimbRuntimeBilateralMotionTests" runstate="Runnable" seed="1869711032" result="Passed" start-time="2026-12-08 14:08:47Z" end-time="2026-12-08 14:08:47Z" duration="0.009213" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2069" name="RuntimeAdvancesBothArmsThroughTheSharedPlanner" fullname="Neuralife.VirtualHand.Tests.UpperLimbRuntimeBilateralMotionTests.RuntimeAdvancesBothArmsThroughTheSharedPlanner" methodname="RuntimeAdvancesBothArmsThroughTheSharedPlanner" classname="Neuralife.VirtualHand.Tests.UpperLimbRuntimeBilateralMotionTests" runstate="Runnable" seed="1728618343" result="Passed" start-time="2026-12-08 14:08:47Z" end-time="2026-12-08 14:08:47Z" duration="0.000314" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

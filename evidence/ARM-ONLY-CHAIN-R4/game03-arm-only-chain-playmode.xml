@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="4" result="Passed" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-08 14:55:25Z" end-time="2026-12-08 14:55:25Z" duration="0.1333704">
+  <test-suite type="TestSuite" id="1000" name="StreetCrossing" fullname="StreetCrossing" runstate="Runnable" testcasecount="213" result="Passed" start-time="2026-12-08 14:55:25Z" end-time="2026-12-08 14:55:25Z" duration="0.133370" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1208" name="Neuralife.VirtualHand.PlayTests.dll" fullname="C:/Users/Ait/Desktop/Neuralife-worktrees/Game03-shared-motion-runtime-r2-20261209/Library/ScriptAssemblies/Neuralife.VirtualHand.PlayTests.dll" runstate="Runnable" testcasecount="104" result="Passed" start-time="2026-12-08 14:55:25Z" end-time="2026-12-08 14:55:25Z" duration="0.125670" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="22036" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1209" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="100" result="Passed" start-time="2026-12-08 14:55:25Z" end-time="2026-12-08 14:55:25Z" duration="0.124897" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1210" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="100" result="Passed" start-time="2026-12-08 14:55:25Z" end-time="2026-12-08 14:55:25Z" duration="0.124333" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1211" name="PlayTests" fullname="Neuralife.VirtualHand.PlayTests" runstate="Runnable" testcasecount="85" result="Passed" start-time="2026-12-08 14:55:25Z" end-time="2026-12-08 14:55:25Z" duration="0.123618" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="1143" name="UpperLimbArmOnlyRigPlayModeTests" fullname="Neuralife.VirtualHand.PlayTests.UpperLimbArmOnlyRigPlayModeTests" classname="Neuralife.VirtualHand.PlayTests.UpperLimbArmOnlyRigPlayModeTests" runstate="Runnable" testcasecount="4" result="Passed" start-time="2026-12-08 14:55:25Z" end-time="2026-12-08 14:55:25Z" duration="0.121688" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1147" name="ArmOnlyPrefab_ReadsBackEachOfTenJointChannelsIndependentlyOnBothSides" fullname="Neuralife.VirtualHand.PlayTests.UpperLimbArmOnlyRigPlayModeTests.ArmOnlyPrefab_ReadsBackEachOfTenJointChannelsIndependentlyOnBothSides" methodname="ArmOnlyPrefab_ReadsBackEachOfTenJointChannelsIndependentlyOnBothSides" classname="Neuralife.VirtualHand.PlayTests.UpperLimbArmOnlyRigPlayModeTests" runstate="Runnable" seed="1266092385" result="Passed" start-time="2026-12-08 14:55:25Z" end-time="2026-12-08 14:55:25Z" duration="0.072907" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[Game03 independent arm channels: samples=40, max angle residual=0.000000 deg, max FK rotation residual=0.000000 deg, min axis-direction dot=1.000000, max segment residual=0.000000164 m, max opposite-arm drift=0.000000 deg / 0.000000000 m, body-anchor drift=0.000000000 m.
+]]></output>
+              </test-case>
+              <test-case id="1145" name="ArmOnlyPrefab_RendersOnlyArmSkinAndPreservesSourceSkinning" fullname="Neuralife.VirtualHand.PlayTests.UpperLimbArmOnlyRigPlayModeTests.ArmOnlyPrefab_RendersOnlyArmSkinAndPreservesSourceSkinning" methodname="ArmOnlyPrefab_RendersOnlyArmSkinAndPreservesSourceSkinning" classname="Neuralife.VirtualHand.PlayTests.UpperLimbArmOnlyRigPlayModeTests" runstate="Runnable" seed="2031873615" result="Passed" start-time="2026-12-08 14:55:25Z" end-time="2026-12-08 14:55:25Z" duration="0.022645" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[Game03 arm-only fixture: source triangles=8642, visible arm triangles=2859, visible renderer count=1, source skinning and bind poses preserved.
+]]></output>
+              </test-case>
+              <test-case id="1146" name="ArmOnlyPrefab_WritesBilateralClaviclesWithoutMovingBodyAnchor" fullname="Neuralife.VirtualHand.PlayTests.UpperLimbArmOnlyRigPlayModeTests.ArmOnlyPrefab_WritesBilateralClaviclesWithoutMovingBodyAnchor" methodname="ArmOnlyPrefab_WritesBilateralClaviclesWithoutMovingBodyAnchor" classname="Neuralife.VirtualHand.PlayTests.UpperLimbArmOnlyRigPlayModeTests" runstate="Runnable" seed="1962514250" result="Passed" start-time="2026-12-08 14:55:25Z" end-time="2026-12-08 14:55:25Z" duration="0.008016" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[Game03 arm-only runtime: L clavicle delta=6.3864 deg, shoulder shift=0.015729 m; R delta=5.4926 deg, shoulder shift=0.012826 m; max arm-length residual=0.000000119 m; max FK bone-rotation residual=0.000000 deg, max joint-angle residual=0.000000 deg; body anchor drift <=0.000000 m.
+]]></output>
+              </test-case>
+              <test-case id="1144" name="SavedGame03Rig_ContainsBilateralClavicleToHandBones" fullname="Neuralife.VirtualHand.PlayTests.UpperLimbArmOnlyRigPlayModeTests.SavedGame03Rig_ContainsBilateralClavicleToHandBones" methodname="SavedGame03Rig_ContainsBilateralClavicleToHandBones" classname="Neuralife.VirtualHand.PlayTests.UpperLimbArmOnlyRigPlayModeTests" runstate="Runnable" seed="2005938647" result="Passed" start-time="2026-12-08 14:55:25Z" end-time="2026-12-08 14:55:25Z" duration="0.011430" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[Game03 arm source: bone=clavicle_l, weightedVertices=264.
+Game03 arm source: bone=upperarm_l, weightedVertices=461.
+Game03 arm source: bone=lowerarm_l, weightedVertices=411.
+Game03 arm source: bone=hand_l, weightedVertices=491.
+Game03 arm source: bone=index_01_l, weightedVertices=189.
+Game03 arm source: bone=index_02_l, weightedVertices=200.
+Game03 arm source: bone=index_03_l, weightedVertices=178.
+Game03 arm source: bone=middle_01_l, weightedVertices=227.
+Game03 arm source: bone=middle_02_l, weightedVertices=193.
+Game03 arm source: bone=middle_03_l, weightedVertices=183.
+Game03 arm source: bone=pinky_01_l, weightedVertices=195.
+Game03 arm source: bone=pinky_02_l, weightedVertices=187.
+Game03 arm source: bone=pinky_03_l, weightedVertices=185.
+Game03 arm source: bone=ring_01_l, weightedVertices=224.
+Game03 arm source: bone=ring_02_l, weightedVertices=194.
+Game03 arm source: bone=ring_03_l, weightedVertices=172.
+Game03 arm source: bone=thumb_01_l, weightedVertices=80.
+Game03 arm source: bone=thumb_02_l, weightedVertices=188.
+Game03 arm source: bone=thumb_03_l, weightedVertices=154.
+Game03 arm source: bone=clavicle_r, weightedVertices=264.
+Game03 arm source: bone=upperarm_r, weightedVertices=466.
+Game03 arm source: bone=lowerarm_r, weightedVertices=413.
+Game03 arm source: bone=hand_r, weightedVertices=492.
+Game03 arm source: bone=index_01_r, weightedVertices=189.
+Game03 arm source: bone=index_02_r, weightedVertices=200.
+Game03 arm source: bone=index_03_r, weightedVertices=178.
+Game03 arm source: bone=middle_01_r, weightedVertices=225.
+Game03 arm source: bone=middle_02_r, weightedVertices=193.
+Game03 arm source: bone=middle_03_r, weightedVertices=183.
+Game03 arm source: bone=pinky_01_r, weightedVertices=195.
+Game03 arm source: bone=pinky_02_r, weightedVertices=187.
+Game03 arm source: bone=pinky_03_r, weightedVertices=185.
+Game03 arm source: bone=ring_01_r, weightedVertices=224.
+Game03 arm source: bone=ring_02_r, weightedVertices=194.
+Game03 arm source: bone=ring_03_r, weightedVertices=172.
+Game03 arm source: bone=thumb_01_r, weightedVertices=80.
+Game03 arm source: bone=thumb_02_r, weightedVertices=188.
+Game03 arm source: bone=thumb_03_r, weightedVertices=154.
+Game03 source rig: mesh=Human_Body, vertices=12809, triangles=8642, bones=53. This asset is used as an arm skeleton source; non-arm body motion is outside this fixture.
+]]></output>
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

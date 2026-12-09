@@ -156,8 +156,8 @@ namespace Neuralife.VirtualHand.Tests
         }
 
         static bool AdmitTarget(
-            SeatedHandSide side, UpperLimbJointAngles requested,
-            out UpperLimbJointAngles accepted, out bool wasClamped, out string reason)
+            SeatedHandSide side, UpperLimbJointAnglesRadians requested,
+            out UpperLimbJointAnglesRadians accepted, out bool wasClamped, out string reason)
         {
             accepted = requested;
             wasClamped = false;
@@ -166,8 +166,8 @@ namespace Neuralife.VirtualHand.Tests
         }
 
         static bool RejectTarget(
-            SeatedHandSide side, UpperLimbJointAngles requested,
-            out UpperLimbJointAngles accepted, out bool wasClamped, out string reason)
+            SeatedHandSide side, UpperLimbJointAnglesRadians requested,
+            out UpperLimbJointAnglesRadians accepted, out bool wasClamped, out string reason)
         {
             accepted = default;
             wasClamped = false;

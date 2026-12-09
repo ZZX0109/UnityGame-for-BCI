@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="1" result="Passed" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-08 17:51:46Z" end-time="2026-12-08 17:51:46Z" duration="0.2948321">
+  <test-suite type="TestSuite" id="1000" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="134" result="Passed" start-time="2026-12-08 17:51:46Z" end-time="2026-12-08 17:51:46Z" duration="0.294832" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1174" name="Neuralife.VirtualHand.PlayTests.dll" fullname="C:/Users/Ait/Desktop/Neuralife-worktrees/Game04-shared-motion-runtime-r2-20261209/Library/ScriptAssemblies/Neuralife.VirtualHand.PlayTests.dll" runstate="Runnable" testcasecount="134" result="Passed" start-time="2026-12-08 17:51:46Z" end-time="2026-12-08 17:51:46Z" duration="0.288789" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="36796" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1175" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="130" result="Passed" start-time="2026-12-08 17:51:46Z" end-time="2026-12-08 17:51:46Z" duration="0.288290" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1176" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="130" result="Passed" start-time="2026-12-08 17:51:46Z" end-time="2026-12-08 17:51:46Z" duration="0.288074" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1178" name="PlayTests" fullname="Neuralife.VirtualHand.PlayTests" runstate="Runnable" testcasecount="115" result="Passed" start-time="2026-12-08 17:51:46Z" end-time="2026-12-08 17:51:46Z" duration="0.287695" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="1036" name="Game04SharedIkBoundRigPlayModeTests" fullname="Neuralife.VirtualHand.PlayTests.Game04SharedIkBoundRigPlayModeTests" classname="Neuralife.VirtualHand.PlayTests.Game04SharedIkBoundRigPlayModeTests" runstate="Runnable" testcasecount="1" result="Passed" start-time="2026-12-08 17:51:46Z" end-time="2026-12-08 17:51:46Z" duration="0.284920" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1037" name="SharedWristIkReadsBackRealArmBonesWithoutMovingOppositeSide" fullname="Neuralife.VirtualHand.PlayTests.Game04SharedIkBoundRigPlayModeTests.SharedWristIkReadsBackRealArmBonesWithoutMovingOppositeSide" methodname="SharedWristIkReadsBackRealArmBonesWithoutMovingOppositeSide" classname="Neuralife.VirtualHand.PlayTests.Game04SharedIkBoundRigPlayModeTests" runstate="Runnable" seed="590741335" result="Passed" start-time="2026-12-08 17:51:46Z" end-time="2026-12-08 17:51:46Z" duration="0.279046" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[UpperLimbTraceRecorder] Recording: C:/Users/Ait/AppData/LocalLow/DefaultCompany/Game04-VirtualHand\NeuralifeUpperLimb\upper-limb-v5-20261208T175146348Z-8d1c4226682b49a8847970728dacdf82.ndjson.partial
+Game04 shared wrist IK bone readback: status=Converged, solverResidual=0.001268 m, elbowFKResidual=0.000000082 m, wristFKResidual=0.000000152 m, segmentResiduals=(0.000000030,0.000000075) m, oppositeWristDrift=0.000000000 m, bodyAnchorDrift=0.000000000 m, bodyAnchorRotationDrift=0.000000 deg, selectedWristDisplacement=0.008715100 m.
+]]></output>
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

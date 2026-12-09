@@ -1,0 +1,18 @@
+{
+  "evidenceType": "Game03 wrist prediction and saved rig readback",
+  "scope": "arm-only; body-space anchor fixed",
+  "input": "synthetic same-source SensorMeasured samples; no live XR device or patient",
+  "outputProvenance": "KinematicInference",
+  "originalProvenance": "SensorMeasured",
+  "originalSourceId": "xr-prediction-left",
+  "sourceClockId": "Unity.realtimeSinceStartupAsDouble",
+  "predictionHorizonS": 0.016207100,
+  "sourceAgeS": 0.000207100,
+  "targetLeadM": 0.016207100,
+  "upperLengthResidualM": 0.000000060,
+  "forearmLengthResidualM": 0.000000015,
+  "predictionStoppedAtSampleAgeLimit": true,
+  "staleFallbackTargetResidualM": 0.000000000,
+  "rightWristDriftM": 0.000000000,
+  "bodyAnchorDriftM": 0.000000000
+}
