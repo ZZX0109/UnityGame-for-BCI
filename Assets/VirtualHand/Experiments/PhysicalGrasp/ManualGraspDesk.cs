@@ -22,7 +22,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         public readonly GraspGeometryTarget[] Targets;
         public readonly Bounds WorkArea;
 
-        public ManualGraspDesk(GameObject armsPrefab, Collider table, GraspGeometryTarget[] shapes)
+        public ManualGraspDesk(GameObject armsPrefab, Collider table, GraspGeometryTarget[] shapes,
+            PhysicalGraspExecutor executor)
         {
             Root = new GameObject("Manual grasp at the experiment table");
             UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(Root, table.gameObject.scene);
@@ -81,6 +82,10 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 float z = i < 2 ? 0.117f : 0.245f;
                 Bodies[i] = PlaceProp(404 + i, front + new Vector3(x, 0f, z), model, out Targets[i]);
             }
+            Arms.ConfigureGraspSurfaces(Samplers, Targets, executor);
+            foreach (ElenaSkinContactSampler sampler in Samplers)
+                sampler.handDriver.GraspPropClearance =
+                    () => sampler.MeasurePropClearance(Targets, Matrix4x4.identity);
 
             WorkArea = new Bounds(front + new Vector3(0f, 0.06f, 0.175f),
                 new Vector3(0.63f, 0.24f, 0.36f));
@@ -187,8 +192,9 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             profile.body = workpiece.AddComponent<Rigidbody>();
             profile.colliders = new[] { collider };
             profile.massKg = 0.035f;
-            profile.linearSpring = 600f;
-            profile.linearDamper = 9f;
+            // Minimize solver lag at the guarded skin surface under gravity.
+            profile.linearSpring = 1600f;
+            profile.linearDamper = 12f;
             profile.maxForceN = 10f;
             profile.angularSpring = 0.03f;
             profile.angularDamper = 0.001f;

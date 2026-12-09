@@ -523,6 +523,8 @@ namespace Neuralife.VirtualHand
         }
 
         HandInputRouter _controlWriter;
+        internal const float DesktopGraspPenetrationToleranceM = 0.00035f;
+        internal System.Func<float> GraspPropClearance { get; set; }
 
         internal bool TryClaimControlWriter(HandInputRouter writer)
         {
@@ -541,8 +543,44 @@ namespace Neuralife.VirtualHand
             if (!isActiveAndEnabled || !writer || _controlWriter != writer ||
                 !IsValidControlArray(controls))
                 return false;
-            ApplyInstantControls(controls);
+            if (GraspPropClearance == null)
+                ApplyInstantControls(controls);
+            else
+                ApplyGraspConstrainedControls(controls);
             return true;
+        }
+
+        void ApplyGraspConstrainedControls(float[] requested)
+        {
+            // Only the routed writer evaluates these temporary poses. The
+            // composition and contact snapshots see the final displayed pose.
+            ApplyPose(requested);
+            if (GraspPropClearance() >= -DesktopGraspPenetrationToleranceM)
+            {
+                Array.Copy(requested, _current, 20);
+            }
+            else
+            {
+                ApplyPose(_current);
+                float clearance = Mathf.Min(-DesktopGraspPenetrationToleranceM, GraspPropClearance());
+                if (float.IsNegativeInfinity(clearance) || float.IsNaN(clearance))
+                    return;
+                float safe = 0f, blocked = 1f;
+                for (int i = 0; i < 6; i++)
+                {
+                    float amount = (safe + blocked) * 0.5f;
+                    for (int channel = 0; channel < 20; channel++)
+                        _target[channel] = Mathf.Lerp(_current[channel], requested[channel], amount);
+                    ApplyPose(_target);
+                    if (GraspPropClearance() >= clearance) safe = amount;
+                    else blocked = amount;
+                }
+                for (int channel = 0; channel < 20; channel++)
+                    _current[channel] = Mathf.Lerp(_current[channel], requested[channel], safe);
+                ApplyPose(_current);
+            }
+            Array.Copy(_current, _target, 20);
+            EvaluateSelfIntersection();
         }
 
         internal bool SmoothRoutedControls(HandInputRouter writer, float[] controls, float smooth, float dt)

@@ -66,13 +66,20 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         public const string SourceType = "REPLAY";
         public const string PhysicsSource = "UNITY_SIMULATION";
 
-        // Calibrated from the routed Elena left thumb/index pads at 0.75 curl.
-        // The horizontal opposition axis leaves the open fingers above the table.
+        // Fitted against the rendered Elena skin with both pad distances
+        // about half a millimetre outside the authored sphere.
         const float FinePinchRadiusM = 0.018f;
-        const float FinePinchDepthM = -0.010f;
         const float FinePinchApproachHeightM = 0.032f;
+        const float SurfaceReplayLeadM = 0.001f;
         static readonly Vector3 FinePinchCenterOffsetWorldM =
-            new Vector3(0.0675f, -0.0548f, 0.1084f);
+            new Vector3(0.0740f, -0.06055f, 0.1074f);
+        static readonly Vector3 HandoverReceiverOffsetWorldM =
+            new Vector3(0.00225f, 0.00675f, -0.00125f);
+        static readonly Vector3 HandoverIndexOnlyOffsetWorldM =
+            new Vector3(0.00075f, 0.00775f, -0.00575f);
+        static readonly Vector3 HandoverReceiverApproachWorldM = new Vector3(0.06f, -0.008f, -0.045f);
+        static readonly Vector3 LeftGripWithdrawWorldM = new Vector3(-0.040f, 0.072f, -0.020f);
+        static readonly Vector3 RightGripWithdrawWorldM = new Vector3(0.060f, -0.008f, -0.040f);
         static readonly Quaternion FinePinchWristRotation = Quaternion.FromToRotation(
             new Vector3(0.609f, 0.793f, 0.012f), Vector3.up);
         // Separate the receiver's approach from the donor's extended fingers.
@@ -283,8 +290,9 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         Color _authoredBackground;
         float _originalSphereRadiusM;
         Vector3 _originalSphereScale;
-        bool _originalUsePreferredDepth;
-        float _originalPreferredDepthM;
+        float _originalSphereSpring;
+        float _originalSphereDamper;
+        Vector3 _surfaceReplayGoal;
         string _lastStatus = "not initialized";
         ManualGraspDesk _manualDesk;
         bool _manualContactReady;
@@ -292,8 +300,6 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         Vector2 _manualScroll;
         bool _jointSliders;
         bool _stepThroughPhase;
-        Vector3 _handoverCarryStart;
-        Vector3 _handoverReceiverOffset;
         int _manualStepMm = 5;
         string _deskNotice = string.Empty;
         public bool ManualMode => _manualDesk != null;
@@ -308,6 +314,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         public PhysicalGraspPattern SelectedPattern =>
             (PhysicalGraspPattern)_selectedPatternIndex;
         public bool AutoComplete => _autoComplete;
+        public bool PresetPhaseRunning => _stepThroughPhase;
         public bool ShowDiagnostics
         {
             get => _showDiagnostics;
@@ -371,7 +378,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
 
             if (autoRun && !_autoComplete && Time.fixedTime >= _nextAutoStepTime)
             {
-                _nextAutoStepTime = Time.fixedTime + Mathf.Max(0.02f, autoStepIntervalS);
+                _nextAutoStepTime = Time.fixedTime + (contactDriver.UseReplaySurfaceContact
+                    ? 0f : Mathf.Max(0.02f, autoStepIntervalS));
                 ExecuteNextStage(useManualSelections: false);
                 return;
             }
@@ -410,7 +418,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             contactDriver.host.IsEnabled = false;
             foreach (var profile in physicalBodies)
                 profile.gameObject.SetActive(false);
-            _manualDesk = new ManualGraspDesk(manualArmsPrefab, practiceTable, targets);
+            _manualDesk = new ManualGraspDesk(manualArmsPrefab, practiceTable, targets, executor);
             executor.Initialize(_manualDesk.Bodies);
             foreach (var profile in _manualDesk.Bodies)
                 profile.body.interpolation = RigidbodyInterpolation.None;
@@ -765,7 +773,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             contactDriver.StepReplay(stage.Scenario.ToString(), stage.Phase,
                 ContactGraspReplayLayout.Separated, _sourceTimestampS,
                 stage.LeftEpoch, stage.RightEpoch, stage.Running);
-            RefreshAuthorizedAnchors();
+            RefreshAuthorizedAnchors(SeparatingReplayHand(stage));
             executor.PhysicsStep(++_executorHostStepSequence,
                 Time.fixedDeltaTime);
             RecordBodies(stage);
@@ -832,12 +840,23 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             }
         }
 
-        void RefreshAuthorizedAnchors()
+        FingerContactHand? SeparatingReplayHand(DemoStage stage)
+        {
+            if (!contactDriver.UseReplaySurfaceContact)
+                return null;
+            if (stage.Phase == "precision_release" || stage.Phase == "left_releases")
+                return FingerContactHand.Left;
+            return stage.Phase == "right_releases" ? FingerContactHand.Right : (FingerContactHand?)null;
+        }
+
+        void RefreshAuthorizedAnchors(FingerContactHand? separatingHand = null)
         {
             for (int i = 0; i < 2; i++)
             {
                 FingerContactHand hand = (FingerContactHand)i;
                 AnchorState state = _anchors[i];
+                if (hand == separatingHand)
+                    continue;
                 if (!contactDriver.TryGetLatestAuthorizedPalm(hand,
                         out GraspObservationIdentity identity, out Pose pose,
                         out double timestampS))
@@ -911,20 +930,26 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         {
             const FingerContactHand hand = FingerContactHand.Left;
             ref Pose wrist = ref _replayWristPoses[(int)hand];
-            if (_stageRepeat == 0)
+            var sphere = BodyForShape(GraspGeometryTarget.SurfaceShape.Sphere).body;
+            switch (stage.Phase)
             {
-                switch (stage.LeftDirective)
-                {
-                    case HandDirective.Contact:
-                        wrist.position.y -= FinePinchApproachHeightM;
-                        break;
-                    case HandDirective.Away:
-                        contactDriver.SetReplayFingerCurl(hand, FingerContactFinger.Thumb, 0f);
-                        contactDriver.SetReplayFingerCurl(hand, FingerContactFinger.Index, 0f);
-                        break;
-                }
+                case "precision_acquire":
+                    if (_stageRepeat == 0)
+                        _surfaceReplayGoal = sphere.position;
+                    wrist = HandoverGripPose(hand, _surfaceReplayGoal +
+                        Vector3.up * (FinePinchApproachHeightM * (1f - Mathf.Clamp01((_stageRepeat + 1) / 8f))));
+                    break;
+                case "precision_lift":
+                case "fine_translation":
+                    MoveSurfaceGrip(hand, sphere, stage.LeftMotion * stage.Repeats);
+                    break;
+                case "precision_release":
+                    SeparateSurfaceGrip(hand, ref wrist, LeftGripWithdrawWorldM);
+                    break;
+                case "precision_withdraw":
+                    wrist.position += stage.LeftMotion;
+                    break;
             }
-            wrist.position += stage.LeftMotion;
         }
 
         void ApplyHandoverDirective(DemoStage stage)
@@ -938,64 +963,70 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             {
                 case "left_acquire":
                     if (_stageRepeat == 0)
-                        giver = HandoverGripPose(left, ball.position);
+                        _surfaceReplayGoal = ball.position;
+                    giver = HandoverGripPose(left, _surfaceReplayGoal +
+                        Vector3.up * (FinePinchApproachHeightM * (1f - Mathf.Clamp01((_stageRepeat + 1) / 8f))));
                     break;
                 case "receiver_failure_single_tip":
-                    if (_stageRepeat < 8)
-                        giver.position += Vector3.up * 0.0045f;
-                    // The receiver's thumb stays open during this probe.
-                    receiver = HandoverGripPose(right,
-                        ball.position + Vector3.up * (_stageRepeat < 8 ? 0.03f : 0.004f));
+                    MoveSurfaceGrip(left, ball, Vector3.up * 0.052f);
+                    if (_stageRepeat >= 92 && ball.position.y >= 0.054f)
+                    {
+                        float approach = 1f - Mathf.Clamp01((_stageRepeat - 91) / 12f);
+                        receiver = HandoverGripPose(right, ball.position, indexOnly: true);
+                        receiver.position += HandoverReceiverApproachWorldM * approach;
+                    }
                     break;
                 case "receiver_contact":
-                    if (_stageRepeat == 0)
-                    {
-                        receiver = HandoverGripPose(right, ball.position);
-                        contactDriver.SetReplayFingerCurl(right, FingerContactFinger.Thumb, 0.75f);
-                    }
+                    Vector3 closed = HandoverGripPose(right, ball.position).position;
+                    Vector3 single = HandoverGripPose(right, ball.position, indexOnly: true).position;
+                    receiver.position = Vector3.Lerp(single, closed, Mathf.Clamp01((_stageRepeat + 1) / 12f));
                     break;
                 case "left_releases":
-                    if (_stageRepeat == 0)
-                        SetHandoverCurl(left, 0f);
-                    giver.position += new Vector3(-0.004f, 0.006f, -0.003f);
+                    SeparateSurfaceGrip(left, ref giver, LeftGripWithdrawWorldM);
                     break;
                 case "right_transports":
-                    if (_stageRepeat == 0)
-                    {
-                        _handoverCarryStart = ball.position;
-                        _handoverReceiverOffset = receiver.position - ball.position;
-                    }
-                    // Pace the prerecorded carry by the Rigidbody's measured
-                    // travel, so the preset never pulls the pads ahead of it.
-                    float travelLeft = 0.044f - (ball.position.x - _handoverCarryStart.x);
-                    float advance = _stageRepeat < 48 ? Mathf.Clamp(travelLeft, 0f, 0.004f) : 0f;
-                    receiver.position = ball.position + _handoverReceiverOffset + Vector3.right * advance;
+                    MoveSurfaceGrip(right, ball, Vector3.right * 0.035f);
                     break;
                 case "right_releases":
-                    if (_stageRepeat == 0)
-                        SetHandoverCurl(right, 0f);
-                    if (_stageRepeat >= 12)
-                        receiver.position += new Vector3(0.002f, 0.003f, 0.001f);
+                    SeparateSurfaceGrip(right, ref receiver, RightGripWithdrawWorldM);
                     break;
             }
         }
 
-        static Pose HandoverGripPose(FingerContactHand hand, Vector3 sphereCenter)
+        void MoveSurfaceGrip(FingerContactHand hand, Rigidbody sphere, Vector3 displacement)
+        {
+            if (_stageRepeat == 0)
+                _surfaceReplayGoal = sphere.position + displacement;
+            Vector3 center = sphere.position;
+            Vector3 lead = Vector3.ClampMagnitude(_surfaceReplayGoal - center, SurfaceReplayLeadM);
+            _replayWristPoses[(int)hand] = HandoverGripPose(hand, center + lead);
+        }
+
+        void SeparateSurfaceGrip(FingerContactHand hand, ref Pose wrist, Vector3 outward)
+        {
+            if (_stageRepeat < 8)
+                wrist.position += outward / 8f;
+            if (_stageRepeat == 8)
+                SetSurfaceGrip(hand, open: true);
+        }
+
+        static Pose HandoverGripPose(FingerContactHand hand, Vector3 sphereCenter, bool indexOnly = false)
         {
             if (hand == FingerContactHand.Left)
                 return new Pose(sphereCenter - FinePinchCenterOffsetWorldM, FinePinchWristRotation);
 
-            Vector3 offset = FinePinchCenterOffsetWorldM;
-            offset.x = -offset.x;
+            Vector3 offset = new Vector3(-0.0675f, -0.0548f, 0.1084f);
             Quaternion left = FinePinchWristRotation;
             Quaternion mirrored = new Quaternion(left.x, -left.y, -left.z, left.w);
-            return new Pose(sphereCenter - HandoverReceiverTurn * offset, HandoverReceiverTurn * mirrored);
+            Vector3 fittedOffset = indexOnly ? HandoverIndexOnlyOffsetWorldM : HandoverReceiverOffsetWorldM;
+            return new Pose(sphereCenter - HandoverReceiverTurn * offset - fittedOffset,
+                HandoverReceiverTurn * mirrored);
         }
 
-        void SetHandoverCurl(FingerContactHand hand, float curl)
+        void SetSurfaceGrip(FingerContactHand hand, bool open)
         {
-            contactDriver.SetReplayFingerCurl(hand, FingerContactFinger.Thumb, curl);
-            contactDriver.SetReplayFingerCurl(hand, FingerContactFinger.Index, curl);
+            contactDriver.SetReplayFingerCurl(hand, FingerContactFinger.Thumb, open ? 0f : 0.64f);
+            contactDriver.SetReplayFingerCurl(hand, FingerContactFinger.Index, open ? 0f : 0.71f);
         }
 
         bool TryContactCentroid(FingerContactHand hand, PhysicalGraspPattern pattern,
@@ -1199,6 +1230,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
 
             executor.Initialize(physicalBodies);
             Array.Clear(_anchors, 0, _anchors.Length);
+            if (_finePinchProfileActive)
+                BodyForShape(GraspGeometryTarget.SurfaceShape.Sphere).body.interpolation = RigidbodyInterpolation.None;
             ResetReplayWristPoses();
             PrimeSeparatedReplay();
             _presentationDirty = _framingDirty = true;
@@ -1357,12 +1390,15 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 profile.body.velocity = Vector3.zero;
                 profile.body.angularVelocity = Vector3.zero;
                 Vector3 resetPosition = state.Position;
-                if (_finePinchProfileActive && profile.objectId == sphere.objectId)
+                bool smallSphere = _finePinchProfileActive && profile.objectId == sphere.objectId;
+                if (smallSphere)
                     resetPosition.y += sphere.sphereRadiusM - _originalSphereRadiusM;
                 profile.body.position = resetPosition;
                 profile.body.rotation = state.Rotation;
-                ApplyProfile(profile, state.MassKg, state.StaticFriction,
+                ApplyProfile(profile, smallSphere ? 0.028f : state.MassKg, state.StaticFriction,
                     state.DynamicFriction);
+                if (smallSphere)
+                    profile.body.interpolation = RigidbodyInterpolation.None;
                 profile.body.WakeUp();
             }
             Physics.SyncTransforms();
@@ -1371,34 +1407,36 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         void ConfigureFinePinchProfile()
         {
             bool enabled = SelectedScenario == PhysicalGraspScenario.FinePinch || GuidedHandover;
+            contactDriver.UseReplaySurfaceContact = enabled;
             if (enabled == _finePinchProfileActive)
                 return;
 
             GraspGeometryTarget sphere = TryTarget(GraspGeometryTarget.SurfaceShape.Sphere);
+            PhysicalGraspBody body = _bodyById[sphere.objectId];
             // The authored collider and visible sphere share this child Transform.
             Transform surface = sphere.sceneCollider.transform;
             if (enabled)
             {
                 _originalSphereRadiusM = sphere.sphereRadiusM;
                 _originalSphereScale = surface.localScale;
-                _originalUsePreferredDepth = contactDriver.usePreferredReplayContactDepth;
-                _originalPreferredDepthM = contactDriver.preferredReplayContactDepthM;
+                _originalSphereSpring = body.linearSpring;
+                _originalSphereDamper = body.linearDamper;
                 sphere.sphereRadiusM = FinePinchRadiusM;
+                // A 36 mm practice ball has a much smaller inertial load than
+                // the large diagnostic sphere. Keep the joint compliant under gravity.
+                body.linearSpring = 2100f;
+                body.linearDamper = 12f;
                 surface.localScale = _originalSphereScale *
                     (FinePinchRadiusM / _originalSphereRadiusM);
                 _selectedBodyIndex = Array.IndexOf(physicalBodies, _bodyById[sphere.objectId]);
                 _selectedPatternIndex = (int)PhysicalGraspPattern.PrecisionPinch;
-                // Prefer pad vertices inside the Host's -5 mm enter depth.
-                // All five fingers remain eligible for geometric contact.
-                contactDriver.usePreferredReplayContactDepth = true;
-                contactDriver.preferredReplayContactDepthM = FinePinchDepthM;
             }
             else
             {
                 sphere.sphereRadiusM = _originalSphereRadiusM;
                 surface.localScale = _originalSphereScale;
-                contactDriver.usePreferredReplayContactDepth = _originalUsePreferredDepth;
-                contactDriver.preferredReplayContactDepthM = _originalPreferredDepthM;
+                body.linearSpring = _originalSphereSpring;
+                body.linearDamper = _originalSphereDamper;
             }
             _finePinchProfileActive = enabled;
         }
@@ -1678,28 +1716,26 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             // The provider filters each joint, so interpolating from a different
             // curl on approach would change the pad spacing during acquisition.
             const FingerContactHand hand = FingerContactHand.Left;
-            contactDriver.SetReplayFingerCurl(hand, FingerContactFinger.Thumb, 0.75f);
-            contactDriver.SetReplayFingerCurl(hand, FingerContactFinger.Index, 0.75f);
-            Rigidbody ball = BodyForShape(GraspGeometryTarget.SurfaceShape.Sphere).body;
+            SetSurfaceGrip(hand, open: false);
+            PhysicalGraspBody sphere = BodyForShape(GraspGeometryTarget.SurfaceShape.Sphere);
+            Rigidbody ball = sphere.body;
             _replayWristPoses[(int)hand] = new Pose(ball.position + Vector3.up *
                 FinePinchApproachHeightM - FinePinchCenterOffsetWorldM,
                 FinePinchWristRotation);
+            const FingerContactHand right = FingerContactHand.Right;
+            int mask = (1 << (int)FingerContactFinger.Thumb) | (1 << (int)FingerContactFinger.Index);
+            contactDriver.SetReplayContactTargetObjectId(hand, sphere.objectId);
+            contactDriver.SetReplayContactTargetObjectId(right, sphere.objectId);
+            contactDriver.SetReplayContactEligibilityMask(hand, mask);
+            contactDriver.SetReplayContactEligibilityMask(right, GuidedHandover ? mask : 0);
             if (GuidedHandover)
             {
-                const FingerContactHand right = FingerContactHand.Right;
                 Pose receiver = HandoverGripPose(right, ball.position);
-                receiver.position += new Vector3(0.06f, 0.09f, 0.02f);
+                receiver.position += HandoverReceiverApproachWorldM + Vector3.up * 0.10f;
                 _replayWristPoses[(int)right] = receiver;
-                contactDriver.SetReplayFingerCurl(right, FingerContactFinger.Thumb, 0f);
-                contactDriver.SetReplayFingerCurl(right, FingerContactFinger.Index, 0.75f);
+                SetSurfaceGrip(right, open: false);
                 for (int finger = (int)FingerContactFinger.Middle; finger <= (int)FingerContactFinger.Little; finger++)
-                {
-                    contactDriver.SetReplayFingerCurl(hand, (FingerContactFinger)finger, 0.60f);
                     contactDriver.SetReplayFingerCurl(right, (FingerContactFinger)finger, 0.60f);
-                }
-                int mask = (1 << (int)FingerContactFinger.Thumb) | (1 << (int)FingerContactFinger.Index);
-                contactDriver.SetReplayContactEligibilityMask(hand, mask);
-                contactDriver.SetReplayContactEligibilityMask(right, mask);
             }
         }
 
@@ -1738,12 +1774,16 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 value.Scenario == selected).ToArray();
             if (GuidedHandover)
             {
-                int[] repeats = { 36, 24, 30, 26, 55, 42 };
+                int[] repeats = { 18, 130, 25, 22, 100, 34 };
                 for (int i = 0; i < _scenarioStages.Length; i++)
                 {
                     var stage = CloneStage(_scenarioStages[i]);
                     stage.Repeats = repeats[i];
                     stage.Pattern = PhysicalGraspPattern.PrecisionPinch;
+                    if (stage.Phase == "receiver_failure_single_tip")
+                        stage.LeftMotion = Vector3.up * (0.052f / stage.Repeats);
+                    if (stage.Phase == "right_transports")
+                        stage.RightMotion = Vector3.right * (0.035f / stage.Repeats);
                     _scenarioStages[i] = stage;
                 }
             }
@@ -2233,24 +2273,24 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
 
             stages.Add(S(PhysicalGraspScenario.FinePinch, "precision_acquire",
                 GraspGeometryTarget.SurfaceShape.Sphere, PhysicalGraspPattern.PrecisionPinch,
-                HandDirective.Contact, HandDirective.Away, 6,
+                HandDirective.Contact, HandDirective.Away, 18,
                 ConstraintExpectation.Bound));
             stages.Add(S(PhysicalGraspScenario.FinePinch, "precision_lift",
                 GraspGeometryTarget.SurfaceShape.Sphere, PhysicalGraspPattern.PrecisionPinch,
-                HandDirective.Hold, HandDirective.Away, 8,
-                ConstraintExpectation.Bound, leftMotion: new Vector3(0f, 0.007f, 0f)));
+                HandDirective.Hold, HandDirective.Away, 125,
+                ConstraintExpectation.Bound, leftMotion: new Vector3(0f, 0.000448f, 0f)));
             stages.Add(S(PhysicalGraspScenario.FinePinch, "fine_translation",
                 GraspGeometryTarget.SurfaceShape.Sphere, PhysicalGraspPattern.PrecisionPinch,
-                HandDirective.Hold, HandDirective.Away, 14,
-                ConstraintExpectation.Bound, leftMotion: new Vector3(0.007f, 0f, 0f)));
+                HandDirective.Hold, HandDirective.Away, 188,
+                ConstraintExpectation.Bound, leftMotion: new Vector3(0.0005f, 0f, 0f)));
             stages.Add(S(PhysicalGraspScenario.FinePinch, "precision_release",
                 GraspGeometryTarget.SurfaceShape.Sphere, PhysicalGraspPattern.PrecisionPinch,
-                HandDirective.Away, HandDirective.Away, 6,
+                HandDirective.Away, HandDirective.Away, 18,
                 ConstraintExpectation.Unbound));
             stages.Add(S(PhysicalGraspScenario.FinePinch, "precision_withdraw",
                 GraspGeometryTarget.SurfaceShape.Sphere, PhysicalGraspPattern.PrecisionPinch,
-                HandDirective.Hold, HandDirective.Away, 4,
-                ConstraintExpectation.Unbound, leftMotion: new Vector3(0f, 0.008f, -0.006f)));
+                HandDirective.Hold, HandDirective.Away, 16,
+                ConstraintExpectation.Unbound, leftMotion: new Vector3(0f, 0.001f, -0.001f)));
 
             stages.Add(S(PhysicalGraspScenario.LeftToRightHandover, "left_acquire",
                 GraspGeometryTarget.SurfaceShape.Sphere, PhysicalGraspPattern.Tripod,

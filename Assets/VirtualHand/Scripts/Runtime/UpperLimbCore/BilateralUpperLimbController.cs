@@ -1,6 +1,8 @@
 using System;
 using Neuralife.VirtualHand;
 using Neuralife.VirtualHand.Body;
+using Neuralife.VirtualHand.Interaction.Geometry;
+using Neuralife.VirtualHand.Interaction.Grasp.Physics;
 using UnityEngine;
 
 namespace Neuralife.VirtualHand.UpperLimb
@@ -17,6 +19,11 @@ namespace Neuralife.VirtualHand.UpperLimb
         const string WristIkInferenceSourceId = "Neuralife.BilateralUpperLimbController.XRWristIK";
         const string WristPredictionClockId = "Unity.realtimeSinceStartupAsDouble";
         const double MaximumWristInputAgeS = 0.2d;
+        const float HeldPropTrackingToleranceM = 0.0009f;
+        ElenaSkinContactSampler[] _graspSkin;
+        GraspGeometryTarget[] _graspProps;
+        PhysicalGraspExecutor _graspExecutor;
+        float[] _graspClearanceLimits;
 
         [Header("Existing rig and hand system")]
         public FullBodyPoseController bodyController;
@@ -307,6 +314,11 @@ namespace Neuralife.VirtualHand.UpperLimb
             if (!_motionPaused && _leftReady && _rightReady)
                 ConstrainPlannedMotionStep(stepStartLeft, stepStartRight,
                     _leftCurrent, _rightCurrent, dt);
+            if (_graspSkin != null)
+            {
+                LimitWristAgainstProps(SeatedHandSide.Left, stepStartLeft, ref _leftCurrent, dt);
+                LimitWristAgainstProps(SeatedHandSide.Right, stepStartRight, ref _rightCurrent, dt);
+            }
 
             ApplySide(SeatedHandSide.Left, _leftCurrent, ref _leftRevision,
                 ref _leftTimestamp, ref _leftAdmission, out _leftFrame);
@@ -316,6 +328,80 @@ namespace Neuralife.VirtualHand.UpperLimb
             // A queued revision invalidates the router output until its
             // controls have been applied and would otherwise cancel contact.
             handHost.inputRouter.RouteArticulatedPinchInput(_grant, dt);
+        }
+
+        internal void ConfigureGraspSurfaces(ElenaSkinContactSampler[] skin,
+            GraspGeometryTarget[] props, PhysicalGraspExecutor executor)
+        {
+            _graspSkin = skin;
+            _graspProps = props;
+            _graspExecutor = executor;
+            _graspClearanceLimits = new float[props.Length];
+        }
+
+        void LimitWristAgainstProps(SeatedHandSide side, UpperLimbJointAngles start,
+                                   ref UpperLimbJointAngles next, float dt)
+        {
+            if (next.ApproximatelyEquals(start, 0.0001f))
+                return;
+            int index = side == SeatedHandSide.Left ? 0 : 1;
+            if (!_graspSkin[index].TryReadBakedSkin(out var vertices, out _) ||
+                !bodyController.TryGetUpperLimbGeometry(side, out var geometry))
+            {
+                next = start;
+                return;
+            }
+
+            for (int i = 0; i < _graspProps.Length; i++)
+            {
+                GraspGeometryTarget prop = _graspProps[i];
+                bool held = _graspExecutor.TryGetBinding(prop.objectId, out var binding) &&
+                    binding.Valid && binding.OwnerHand == _graspSkin[index].hand;
+                // A live soft joint follows the next wrist pose over a physics step.
+                float tolerance = held ? HeldPropTrackingToleranceM : HandRigDriver.DesktopGraspPenetrationToleranceM;
+                float initialClearance = ElenaSkinContactSampler.MeasurePropClearance(
+                    prop, vertices, Matrix4x4.identity);
+                _graspClearanceLimits[i] = Mathf.Min(initialClearance, -tolerance);
+            }
+            Transform wrist = index == 0 ? bodyController.leftWrist : bodyController.rightWrist;
+            Matrix4x4 fromWorld = Matrix4x4.TRS(wrist.position, wrist.rotation, Vector3.one).inverse;
+            UpperLimbJointAngles requested = next;
+            float maxAngle = 0f;
+            for (int i = 0; i < 10; i++)
+                maxAngle = Mathf.Max(maxAngle, Mathf.Abs(requested.Get(i) - start.Get(i)));
+            int samples = Mathf.Max(1, Mathf.CeilToInt(maxAngle / 0.75f));
+            float fraction = UpperLimbCollisionMotionGuard.FindMaximumSafeFraction(amount =>
+            {
+                if (amount <= 0f) return true;
+                UpperLimbJointAngles probe = InterpolateGraspArmStep(start, requested, amount);
+                if (!UpperLimbKinematics.TryForward(geometry, probe, romProfile, out var pose, out _))
+                    return false;
+                Vector3 position = UpperLimbCoordinateFrames.BodyToWorldPosition(bodySpace, pose.wristPositionBodyM);
+                Quaternion rotation = UpperLimbCoordinateFrames.BodyToWorldRotation(bodySpace, pose.wristRotationBody);
+                var delta = Matrix4x4.TRS(position, rotation, Vector3.one) * fromWorld;
+                for (int i = 0; i < _graspProps.Length; i++)
+                {
+                    if (ElenaSkinContactSampler.MeasurePropClearance(_graspProps[i], vertices, delta) <
+                        _graspClearanceLimits[i])
+                        return false;
+                }
+                return true;
+            }, samples, 6);
+            if (fraction < 1f)
+            {
+                next = InterpolateGraspArmStep(start, requested, fraction);
+                if (fraction <= 0.0001f)
+                    _upperLimbRuntime.StopMotionForSide(side, dt);
+            }
+        }
+
+        static UpperLimbJointAngles InterpolateGraspArmStep(UpperLimbJointAngles start,
+                                                            UpperLimbJointAngles end, float fraction)
+        {
+            UpperLimbJointAngles result = start;
+            for (int i = 0; i < 10; i++)
+                result = result.With(i, Mathf.Lerp(start.Get(i), end.Get(i), fraction));
+            return result;
         }
 
         /// <summary>Sets one side's target joint values; the other side is untouched.</summary>

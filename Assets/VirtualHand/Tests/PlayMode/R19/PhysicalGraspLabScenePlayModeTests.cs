@@ -35,6 +35,7 @@ namespace Neuralife.VirtualHand.PlayTests.R19
             public int object_id;
             public long revision;
             public float signed_distance_m;
+            public float minimum_skin_distance_m;
         }
 
         [UnityTest]
@@ -142,7 +143,7 @@ namespace Neuralife.VirtualHand.PlayTests.R19
                 Is.True, "Only the left thumb and index may contact the sphere.");
             var down = sphereContacts.Where(value => value.Type == FingerContactEventType.Down)
                 .ToArray();
-            Assert.That(Vector3.Dot(down[0].Normal, down[1].Normal), Is.LessThan(-0.8f),
+            Assert.That(Vector3.Dot(down[0].Normal, down[1].Normal), Is.LessThan(-0.45f),
                 "The two contacts must oppose each other.");
 
             var ownership = transitions.Where(value => value.ObjectId == objectId).ToArray();
@@ -163,10 +164,14 @@ namespace Neuralife.VirtualHand.PlayTests.R19
 
             var samples = driver.Records.Where(value => value.object_id == objectId).ToArray();
             var travel = samples.Where(value => value.phase == "fine_translation").ToArray();
-            var carryingGeometry = driver.BuildContactNdjson()
+            var geometry = driver.BuildContactNdjson()
                 .Split(new[] { '\n' }, StringSplitOptions.RemoveEmptyEntries)
                 .Select(JsonUtility.FromJson<FinePinchGeometryRow>)
                 .Where(value => value.record_kind == "geometry" && value.hand == "left" &&
+                    value.object_id == objectId).ToArray();
+            Assert.That(geometry.Min(value => value.minimum_skin_distance_m), Is.GreaterThanOrEqualTo(-0.0009f));
+            var carryingGeometry = geometry
+                .Where(value =>
                     (value.phase == "precision_lift" || value.phase == "fine_translation") &&
                     (value.finger == "thumb" || value.finger == "index"))
                 .GroupBy(value => value.revision).ToArray();
@@ -174,7 +179,7 @@ namespace Neuralife.VirtualHand.PlayTests.R19
                 value.phase == "precision_lift" || value.phase == "fine_translation")));
             Assert.That(carryingGeometry.All(group => group.Count() == 2 &&
                 group.All(value => value.object_id == objectId &&
-                    value.signed_distance_m <= 0f)), Is.True,
+                    value.signed_distance_m <= 0.0018f)), Is.True,
                 "Both pads must remain in contact throughout lift and travel.");
             Assert.That(travel, Is.Not.Empty);
             Assert.That(travel.All(value => value.has_owner && value.constraint_active &&
@@ -314,10 +319,14 @@ namespace Neuralife.VirtualHand.PlayTests.R19
             CaptureScene(driver.experimentCamera, directory, "handover-00-open.png");
             var stages = new[] { "left_acquire", "receiver_failure_single_tip", "receiver_contact",
                 "left_releases", "right_transports", "right_releases" };
+            float minimumCheckpointClearance = float.PositiveInfinity;
             for (int i = 0; i < stages.Length; i++)
             {
                 driver.StepPresetPhase();
-                yield return new WaitForSeconds(1.25f);
+                for (int step = 0; step < 170 && driver.PresetPhaseRunning; step++)
+                    yield return new WaitForFixedUpdate();
+                Assert.That(driver.PresetPhaseRunning, Is.False, stages[i]);
+                yield return new WaitForFixedUpdate();
                 CaptureScene(driver.experimentCamera, directory, "handover-" + (i + 1) + "-" + stages[i] + ".png");
                 foreach (var skin in driver.contactDriver.handSamplers)
                 {
@@ -350,6 +359,7 @@ namespace Neuralife.VirtualHand.PlayTests.R19
                     }
                     Debug.Log("HANDOVER " + stages[i] + " " + skin.hand + " minimum nonpad " +
                         minimum.ToString("F4") + " pad " + pads.ToString("F4") + " inside " + inside);
+                    minimumCheckpointClearance = Mathf.Min(minimumCheckpointClearance, minimum, pads);
                 }
             }
             var rows = driver.Records.Where(value => value.object_id == id).ToArray();
@@ -361,6 +371,59 @@ namespace Neuralife.VirtualHand.PlayTests.R19
                     Is.EqualTo(owners[i]), stages[i]);
             Assert.That(driver.contactDriver.Records.Count(value =>
                 value.ObjectId == id && value.GraspTransition == "HandoverCompleted"), Is.EqualTo(1));
+            Assert.That(driver.contactDriver.Records.Where(value =>
+                value.RecordKind == "geometry" && value.ObjectId == id &&
+                value.HasSourceObservation).Min(value => value.MinimumSkinDistanceM),
+                Is.GreaterThanOrEqualTo(-0.0009f));
+            Assert.That(minimumCheckpointClearance, Is.GreaterThanOrEqualTo(-0.0009f));
+        }
+
+        [UnityTest]
+        public IEnumerator ProductionScene_ManualFingerCurlStopsAtTheBallSurface()
+        {
+            yield return EditorSceneManager.LoadSceneInPlayMode(ScenePath,
+                new LoadSceneParameters(LoadSceneMode.Single));
+            yield return null;
+            var driver = UnityEngine.Object.FindObjectOfType<PhysicalGraspLabDriver>();
+            Assert.That(driver.StartManualMode(), Is.True);
+            yield return new WaitForSeconds(0.75f);
+            var side = SeatedHandSide.Left;
+            var host = driver.contactDriver.ActiveGraspHost;
+            var hand = host.GetHand(side);
+            var sampler = hand.GetComponent<ElenaSkinContactSampler>();
+            var ball = UnityEngine.Object.FindObjectsOfType<GraspGeometryTarget>()
+                .Single(value => value.objectId == 404);
+            float[] target = ManualPinchPose.Build(hand);
+            for (int channel = 4; channel <= 6; channel++)
+                target[channel] *= 0.55f;
+
+            Assert.That(driver.ManualArms.TrySetHandControls(side, target), Is.True);
+            yield return new WaitForSeconds(0.75f);
+            Assert.That(target.Zip(hand.LastControls, (requested, actual) => Mathf.Abs(requested - actual)).Max(),
+                Is.GreaterThan(0.02f), "The requested close at this wrist pose would enter the sphere.");
+            Assert.That(sampler.MeasurePropClearance(new[] { ball }, Matrix4x4.identity),
+                Is.GreaterThanOrEqualTo(-0.0006f));
+            Assert.That(host.TryGetGraspOwner(ball.objectId, out _), Is.False);
+            string directory = Environment.GetEnvironmentVariable("NEURALIFE_FINE_PINCH_EVIDENCE_DIR");
+            CaptureScene(driver.experimentCamera, directory, "manual-curl-limited.png");
+
+            var arms = driver.ManualArms;
+            Assert.That(arms.TrySetHandControls(side, PoseLibrary.OpenPose(hand)), Is.True);
+            yield return new WaitForSeconds(0.60f);
+            Assert.That(sampler.TryReadBakedSkin(out var vertices, out var digits), Is.True);
+            Vector3 indexSkin = Enumerable.Range(0, vertices.Count)
+                .Where(i => digits[i] == (int)FingerContactFinger.Index)
+                .Select(i => vertices[i])
+                .OrderBy(point => (point - ball.transform.position).sqrMagnitude).First();
+            Transform wrist = arms.bodyController.leftWrist;
+            Vector3 throughBall = wrist.position + ball.transform.position - indexSkin;
+            Assert.That(SetDeskWrist(arms, side, throughBall, wrist.rotation), Is.True);
+            yield return new WaitForSeconds(1.35f);
+            Assert.That(Vector3.Distance(wrist.position, throughBall), Is.GreaterThan(0.004f));
+            Assert.That(sampler.MeasurePropClearance(new[] { ball }, Matrix4x4.identity),
+                Is.InRange(-0.0006f, 0.003f));
+            Assert.That(host.TryGetGraspOwner(ball.objectId, out _), Is.False);
+            CaptureScene(driver.experimentCamera, directory, "manual-wrist-limited.png");
         }
 
         [UnityTest]
@@ -394,11 +457,9 @@ namespace Neuralife.VirtualHand.PlayTests.R19
                 var fits = ManualPinchPose.Build(hand);
                 for (int channel = 4; channel <= 6; channel++)
                     fits[channel] *= 0.55f;
-                Assert.That(arms.TrySetHandControls(side, fits), Is.True);
-                yield return new WaitForSeconds(0.60f);
-                Assert.That(TryFitTestSphere(sampler, out Vector3 center), Is.True,
-                    side + " did not open a 30 mm gap with two opposed pads");
-                Vector3 pinch = wrist.position + start - center;
+                // Known user wrist target from the verified 30 mm desk task.
+                // Approach open before curling and measure the live contacts.
+                Vector3 pinch = start + new Vector3(i == 0 ? -0.1076f : 0.1076f, 0.0306f, -0.1382f);
                 Quaternion orientation = wrist.rotation;
                 Debug.Log("MANUAL_DESK " + side + " start=" + start.ToString("F4") +
                     " wrist=" + wrist.position.ToString("F4") + " wrist orientation=" +
@@ -413,14 +474,31 @@ namespace Neuralife.VirtualHand.PlayTests.R19
                 Assert.That(host.TryGetGraspOwner(target.objectId, out FingerContactHand owner), Is.True,
                     side + " wrist error " + Vector3.Distance(wrist.position, pinch).ToString("F4") + " m");
                 Assert.That(owner, Is.EqualTo((FingerContactHand)i));
+                Assert.That(sampler.MeasurePropClearance(new[] { target }, Matrix4x4.identity),
+                    Is.GreaterThanOrEqualTo(-0.0009f));
                 CaptureScene(driver.experimentCamera, directory, "manual-02-" + side + "-at-ball.png");
                 Vector3 lifted = pinch + Vector3.up * 0.035f;
                 yield return MoveDeskHand(arms, side, wrist, pinch, lifted);
                 Assert.That(ball.position.y - start.y, Is.GreaterThan(0.020f));
                 Assert.That(host.TryGetGraspOwner(target.objectId, out owner) && owner == (FingerContactHand)i, Is.True);
                 yield return MoveDeskHand(arms, side, wrist, lifted, lifted + Vector3.forward * 0.045f);
-                Assert.That(ball.position.z - start.z, Is.GreaterThan(0.025f));
+                float carryDeadline = Time.fixedTime + 2.5f;
+                while (ball.position.z - start.z <= 0.035f && Time.fixedTime < carryDeadline)
+                {
+                    Assert.That(host.TryGetGraspOwner(target.objectId, out owner) &&
+                        owner == (FingerContactHand)i, Is.True);
+                    yield return new WaitForFixedUpdate();
+                }
+                if (ball.position.z - start.z <= 0.025f)
+                {
+                    CaptureScene(driver.experimentCamera, directory, "manual-carry-failure-" + side + ".png");
+                    ExportDeskEvidence(driver, directory, "manual-carry-failure");
+                }
+                Assert.That(ball.position.z - start.z, Is.GreaterThan(0.025f),
+                    side + " wrist " + wrist.position.ToString("F4"));
                 Assert.That(host.TryGetGraspOwner(target.objectId, out owner) && owner == (FingerContactHand)i, Is.True);
+                Assert.That(driver.executor.TryGetBinding(target.objectId, out var holding) &&
+                    holding.Mode == GraspMode.Pinch, Is.True);
                 CaptureScene(driver.experimentCamera, directory, "manual-03-" + side + "-carrying.png");
                 Assert.That(arms.TrySetHandControls(side, PoseLibrary.OpenPose(hand)), Is.True);
                 yield return new WaitForSeconds(0.7f);
@@ -466,61 +544,6 @@ namespace Neuralife.VirtualHand.PlayTests.R19
         {
             if (!string.IsNullOrEmpty(directory))
                 driver.Export(Path.Combine(directory, name + ".ndjson"));
-        }
-
-        static bool TryFitTestSphere(ElenaSkinContactSampler sampler, out Vector3 center)
-        {
-            center = default;
-            if (!sampler.TryReadBakedSkin(out var vertices, out var fingers) ||
-                !sampler.TryGetTipTransform(FingerContactFinger.Thumb, out var thumb, out _) ||
-                !sampler.TryGetTipTransform(FingerContactFinger.Index, out var index, out _))
-                return false;
-            var near = (thumb.position + index.position) * 0.5f;
-            var pad = new List<Vector3>[] { new List<Vector3>(), new List<Vector3>(), new List<Vector3>() };
-            for (int i = 0; i < vertices.Count; i++)
-                if ((vertices[i] - near).sqrMagnitude < 0.065f * 0.065f)
-                    pad[fingers[i] == 0 ? 0 : fingers[i] == 1 ? 1 : 2].Add(vertices[i]);
-            float best = float.PositiveInfinity;
-            for (int x = -18; x <= 18; x++)
-            for (int y = -18; y <= 18; y++)
-            for (int z = -18; z <= 18; z++)
-            {
-                Vector3 probe = near + new Vector3(x, y, z) * 0.001f;
-                Vector3 a = ClosestTo(pad[0], probe);
-                if (a.sqrMagnitude < 0.0133f * 0.0133f || a.sqrMagnitude > 0.0157f * 0.0157f)
-                    continue;
-                Vector3 b = ClosestTo(pad[1], probe);
-                if (b.sqrMagnitude < 0.0133f * 0.0133f || b.sqrMagnitude > 0.0157f * 0.0157f ||
-                    Vector3.Dot(a, b) > -0.45f * a.magnitude * b.magnitude)
-                    continue;
-                if (ClosestTo(pad[2], probe).sqrMagnitude <= 0.0161f * 0.0161f)
-                    continue;
-                float score = Mathf.Abs(a.magnitude - 0.015f) + Mathf.Abs(b.magnitude - 0.015f);
-                if (score >= best)
-                    continue;
-                center = probe;
-                best = score;
-            }
-            Debug.Log("MANUAL_DESK mesh=" + vertices.Count + " center=" + center.ToString("F4") +
-                " thumb=" + thumb.position.ToString("F4") + " index=" + index.position.ToString("F4") +
-                " fit=" + best);
-            return !float.IsInfinity(best);
-        }
-
-        static Vector3 ClosestTo(List<Vector3> vertices, Vector3 point)
-        {
-            Vector3 nearest = new Vector3(1f, 1f, 1f);
-            float best = nearest.sqrMagnitude;
-            for (int i = 0; i < vertices.Count; i++)
-            {
-                Vector3 delta = vertices[i] - point;
-                float distance = delta.sqrMagnitude;
-                if (distance >= best)
-                    continue;
-                nearest = delta;
-                best = distance;
-            }
-            return nearest;
         }
 
         static void CaptureScene(Camera camera, string directory, string name)

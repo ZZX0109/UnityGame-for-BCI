@@ -61,6 +61,8 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp
         [Tooltip("Optional replay-only policy: select an actual Elena skin vertex near the frozen FSM enter depth instead of the absolute closest vertex. Disabled by default so R18/H09 behavior is unchanged.")]
         public bool usePreferredReplayContactDepth;
         [Range(-0.02f, 0f)] public float preferredReplayContactDepthM = -0.0055f;
+        public bool UseReplaySurfaceContact { get; set; }
+        public const float ReplaySkinToleranceM = 0.0009f;
 
         [Header("Deterministic experiment")]
         public bool autoRun = true;
@@ -123,6 +125,7 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp
             public Vector3 HandSurfaceWorldM;
             public float MinimumSkinDistanceM;
             public float MinimumOtherSkinDistanceM;
+            public bool SkinClearanceMeasured;
             public Vector3 WristPositionM;
             public Vector3 PalmPositionM;
             public string ParticipatingFingers;
@@ -813,6 +816,7 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp
                 row.HandSurfaceWorldM = skin.HandSurfaceWorldM;
                 row.MinimumSkinDistanceM = selectedSkin;
                 row.MinimumOtherSkinDistanceM = selectedOtherSkin;
+                row.SkinClearanceMeasured = Finite(selectedSkin);
                 if (selectedRejection.Length != 0)
                 {
                     row.Validity = false;
@@ -878,6 +882,10 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp
             _source.Publish(sourceTimestamp, leftEpoch, rightEpoch, running);
             bool polled = trackedProvider.PollFromSource();
             inputRouter.RouteInput(1f / 60f);
+            // Complete the pose in this physics observation. Rendering the
+            // new wrist later in Update would pair it with older skin geometry.
+            if (UseReplaySurfaceContact)
+                inputRouter.controllerPair?.ApplyBeforeRenderWristSamples(default, default);
             bool leftRouted = inputRouter.TryGetRoutedFrame(SeatedHandSide.Left,
                 out _, out long leftRoutedEpoch, out long leftRoutedRevision,
                 out _);
@@ -969,12 +977,20 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp
                 return false;
 
             ElenaSkinContactSampler sampler = handSamplers[(int)hand];
+            int restrictedObjectId = _replayContactTargetObjectIds[(int)hand];
+            float surfaceClearance = float.NaN;
+            float otherSkinClearance = float.NaN;
             var batches = new Dictionary<GraspGeometryTarget,
                 ElenaSkinContactSampler.SkinSample[]>();
             foreach (GraspGeometryTarget target in _orderedTargets)
             {
+                if (UseReplaySurfaceContact && target.objectId != restrictedObjectId)
+                    continue;
                 ElenaSkinContactSampler.SkinSample[] batch;
-                if (usePreferredReplayContactDepth)
+                if (UseReplaySurfaceContact)
+                    sampler.TrySampleObjectClearance(target, epoch, revision,
+                        out batch, out surfaceClearance, out otherSkinClearance);
+                else if (usePreferredReplayContactDepth)
                     sampler.TrySampleAllSurfacesNearSignedDistance(target, epoch,
                         revision, preferredReplayContactDepthM, out batch);
                 else
@@ -988,14 +1004,14 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp
             for (int finger = 0; finger < 5; finger++)
             {
                 Candidate? best = null;
-                int restrictedObjectId =
-                    _replayContactTargetObjectIds[(int)hand];
                 foreach (GraspGeometryTarget target in _orderedTargets)
                 {
                     if (restrictedObjectId > 0 &&
                         target.objectId != restrictedObjectId)
                         continue;
-                    ElenaSkinContactSampler.SkinSample sample = batches[target][finger];
+                    if (!batches.TryGetValue(target, out var batch))
+                        continue;
+                    ElenaSkinContactSampler.SkinSample sample = batch[finger];
                     if (!sample.Valid || !sample.Surface.GeometryValid)
                         continue;
                     var candidate = new Candidate(target, sample);
@@ -1011,6 +1027,8 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp
                     bool contactEligible =
                         (_replayContactEligibilityMasks[(int)hand] &
                          (1 << finger)) != 0;
+                    bool validSurface = !UseReplaySurfaceContact ||
+                        surfaceClearance >= -ReplaySkinToleranceM && otherSkinClearance > 0f;
                     var input = new FingerContactSample
                     {
                         Hand = hand,
@@ -1022,12 +1040,25 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp
                                 candidate.Sample.Surface.SignedDistanceM),
                         Point = candidate.Sample.Surface.SurfaceWorldM,
                         Normal = candidate.Sample.Surface.SurfaceNormalWorld,
-                        Valid = true,
+                        Valid = validSurface,
                         TruthSource = FingerContactTruthSource.InferredContact,
                     };
-                    accepted = host.SubmitFingerContact(input, epoch, revision);
+                    accepted = UseReplaySurfaceContact
+                        ? host.SubmitReplaySurfaceContact(input, epoch, revision)
+                        : host.SubmitFingerContact(input, epoch, revision);
                     row = GeometryRow(scenario, phase, frame.timestamp, epoch, revision,
-                        candidate, input.SignedDistance, accepted);
+                        candidate, UseReplaySurfaceContact ? candidate.Sample.Surface.SignedDistanceM :
+                            input.SignedDistance, accepted);
+                    if (UseReplaySurfaceContact)
+                    {
+                        row.HandSurfaceWorldM = candidate.Sample.HandSurfaceWorldM;
+                        row.MinimumSkinDistanceM = surfaceClearance;
+                        row.MinimumOtherSkinDistanceM = otherSkinClearance;
+                        row.SkinClearanceMeasured = Finite(surfaceClearance);
+                        row.Validity = validSurface;
+                        if (!validSurface)
+                            row.InvalidReason = "skin_crosses_prop_surface";
+                    }
                 }
                 else
                 {
@@ -1038,7 +1069,9 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp
                         Valid = false,
                         TruthSource = FingerContactTruthSource.InferredContact,
                     };
-                    accepted = host.SubmitFingerContact(input, epoch, revision);
+                    accepted = UseReplaySurfaceContact
+                        ? host.SubmitReplaySurfaceContact(input, epoch, revision)
+                        : host.SubmitFingerContact(input, epoch, revision);
                     row = BaseRow("geometry", scenario, phase, hand);
                     row.HasFinger = true;
                     row.Finger = (FingerContactFinger)finger;
@@ -1450,14 +1483,14 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp
                     Vector(b, "wrist_position_world_m", value.WristPositionM).Append(',');
                     Vector(b, "palm_position_world_m", value.PalmPositionM).Append(',');
                 }
-                if (value.RecordKind == "geometry")
-                {
-                    Vector(b, "hand_surface_world_m", value.HandSurfaceWorldM).Append(',');
-                    Float(b, "minimum_skin_distance_m", value.MinimumSkinDistanceM).Append(',');
-                    Float(b, "minimum_other_skin_distance_m", value.MinimumOtherSkinDistanceM).Append(',');
-                }
                 if (value.RecordKind == "grasp_transition")
                     Field(b, "participating_fingers", value.ParticipatingFingers).Append(',');
+            }
+            if (value.SkinClearanceMeasured)
+            {
+                Vector(b, "hand_surface_world_m", value.HandSurfaceWorldM).Append(',');
+                Float(b, "minimum_skin_distance_m", value.MinimumSkinDistanceM).Append(',');
+                Float(b, "minimum_other_skin_distance_m", value.MinimumOtherSkinDistanceM).Append(',');
             }
             Field(b, "coordinate_frame", value.CoordinateFrame).Append(',');
             Field(b, "unit", value.Unit).Append(',');

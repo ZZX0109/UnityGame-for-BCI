@@ -156,6 +156,48 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
             return true;
         }
 
+        // Evaluates the visible skin. A rigid wrist delta can be applied to a
+        // baked pose to test the proposed arm motion before writing its bones.
+        internal float MeasurePropClearance(IReadOnlyList<GraspGeometryTarget> targets,
+                                            Matrix4x4 wristDelta)
+        {
+            if (!TryReadBakedSkin(out var vertices, out _))
+                return float.NegativeInfinity;
+            return MeasurePropClearance(targets, vertices, wristDelta);
+        }
+
+        internal static float MeasurePropClearance(IReadOnlyList<GraspGeometryTarget> targets,
+            IReadOnlyList<Vector3> vertices, Matrix4x4 wristDelta)
+        {
+            float minimum = float.PositiveInfinity;
+            foreach (GraspGeometryTarget target in targets)
+                minimum = Mathf.Min(minimum, MeasurePropClearance(target, vertices, wristDelta));
+            return minimum;
+        }
+
+        internal static float MeasurePropClearance(GraspGeometryTarget target,
+            IReadOnlyList<Vector3> vertices, Matrix4x4 wristDelta)
+        {
+            Matrix4x4 toObject = target.transform.worldToLocalMatrix * wristDelta;
+            float minimum = float.PositiveInfinity;
+            if (target.shape == GraspGeometryTarget.SurfaceShape.Sphere)
+            {
+                for (int i = 0; i < vertices.Count; i++)
+                    minimum = Mathf.Min(minimum, toObject.MultiplyPoint3x4(vertices[i]).sqrMagnitude);
+                return Mathf.Sqrt(minimum) - target.sphereRadiusM;
+            }
+
+            float reachSquared = target.DimensionsM.sqrMagnitude;
+            for (int i = 0; i < vertices.Count; i++)
+            {
+                Vector3 point = toObject.MultiplyPoint3x4(vertices[i]);
+                if (point.sqrMagnitude <= reachSquared &&
+                    target.TryProjectLocal(point, out _, out _, out float distance))
+                    minimum = Mathf.Min(minimum, distance);
+            }
+            return minimum;
+        }
+
         public bool TryGetTipTransform(FingerContactFinger finger, out Transform tip, out string path)
         {
             tip = null;

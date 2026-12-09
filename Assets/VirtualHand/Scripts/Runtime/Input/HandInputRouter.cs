@@ -1076,8 +1076,6 @@ namespace Neuralife.VirtualHand
                 state.OutputSource != selectedControl.Source ||
                 selectedControl.RoutedEpoch != selectedControl.Epoch ||
                 selectedControl.RoutedRevision != selectedControl.Revision;
-            bool publishedControlsChanged =
-                !SameControls(composition.Controls, final.Controls);
             bool controlsWritten = !SameControls(composition.Controls,
                                                  route.Driver.LastControls);
             if (controlsWritten &&
@@ -1095,8 +1093,9 @@ namespace Neuralife.VirtualHand
                  (state.WristSource != selectedWrist.Source ||
                   selectedWrist.RoutedEpoch != selectedWrist.Epoch ||
                   selectedWrist.RoutedRevision != selectedWrist.Revision));
+            float[] visibleControls = route.Driver.LastControls;
             bool publishOutput = controlIdentityChanged ||
-                                 publishedControlsChanged || wristIdentityChanged;
+                                 !SameControls(visibleControls, final.Controls) || wristIdentityChanged;
 
             if (controlsWritten)
                 route.Writes++;
@@ -1107,7 +1106,7 @@ namespace Neuralife.VirtualHand
             MarkRouted(assistance);
             if (publishOutput)
                 PublishFinalLane(state, selectedControl, selectedWrist,
-                                 composition.Controls);
+                                 visibleControls);
             if (HasManualFinePinchRoute && !_articulatedPinchWrist && selectedWrist == selectedControl &&
                 selectedControl.Grant == ManualFinePinchGrant && !selectedControl.WristApplied)
             {
