@@ -25,8 +25,8 @@ namespace Neuralife.VirtualHand.PlayTests
     public sealed class Game04ArmTrunkProxyCollisionPlayModeTests
     {
         const string ScenePath = "Assets/VirtualHand/Experiments/UpperLimbCore/NeuralifeUpperLimbLab.unity";
-        const string ArmMeshPath = "Assets/VirtualHand/Models/FullBody/Generated/Human_Body_UpperLimbArmOnlyShoulderCut.asset";
-        const string ArmMeshName = "Human_Body_UpperLimbArmOnlyShoulderCut";
+        const string ArmMeshPath = "Assets/VirtualHand/Experiments/UpperLimbCore/UpperLimbProximalBareArmPreview.asset";
+        const string ArmMeshName = "UpperLimbProximalBareArmPreview";
         const string EvidencePath = "evidence/SHARED-MOTION-R10/game04-arm-trunk-proxy-collision-runtime.json";
         const string IndependenceEvidencePath = "evidence/ARM-INDEPENDENT-MOTION-R1/game04-bilateral-collision-independence-runtime.json";
         const float StepS = 1f / 60f;
@@ -141,6 +141,7 @@ namespace Neuralife.VirtualHand.PlayTests
             Assert.IsNotNull(bodyRenderer);
             Assert.IsNotNull(armOnlyMesh);
             Assert.AreEqual(ArmMeshName, armOnlyMesh.name);
+            Assert.IsTrue(controller.GetComponent<UpperLimbForearmSkinTwist>().IsBound);
 
             Renderer[] renderers = body.GetComponentsInChildren<Renderer>(true);
             bool[] rendererEnabled = new bool[renderers.Length];
@@ -173,9 +174,9 @@ namespace Neuralife.VirtualHand.PlayTests
             try
             {
                 Time.captureDeltaTime = StepS;
-                bodyRenderer.sharedMesh = armOnlyMesh;
                 for (int i = 0; i < renderers.Length; i++)
-                    renderers[i].enabled = renderers[i] == bodyRenderer || IsUnderElenaHand(renderers[i].transform);
+                    renderers[i].enabled = renderers[i] == bodyRenderer ||
+                        IsBareForearm(renderers[i]) || IsUnderElenaHand(renderers[i].transform);
                 for (int i = 0; i < animators.Length; i++) animators[i].enabled = false;
                 AssertOnlyArmRenderersEnabled(renderers);
 
@@ -370,6 +371,7 @@ namespace Neuralife.VirtualHand.PlayTests
             Mesh armOnlyMesh = AssetDatabase.LoadAssetAtPath<Mesh>(ArmMeshPath);
             Assert.IsNotNull(bodyRenderer);
             Assert.IsNotNull(armOnlyMesh);
+            Assert.IsTrue(controller.GetComponent<UpperLimbForearmSkinTwist>().IsBound);
 
             Renderer[] renderers = body.GetComponentsInChildren<Renderer>(true);
             bool[] rendererEnabled = new bool[renderers.Length];
@@ -397,9 +399,9 @@ namespace Neuralife.VirtualHand.PlayTests
 
             try
             {
-                bodyRenderer.sharedMesh = armOnlyMesh;
                 for (int i = 0; i < renderers.Length; i++)
-                    renderers[i].enabled = renderers[i] == bodyRenderer || IsUnderElenaHand(renderers[i].transform);
+                    renderers[i].enabled = renderers[i] == bodyRenderer ||
+                        IsBareForearm(renderers[i]) || IsUnderElenaHand(renderers[i].transform);
                 for (int i = 0; i < animators.Length; i++) animators[i].enabled = false;
                 AssertOnlyArmRenderersEnabled(renderers);
                 controller.preventProxyPenetration = true;
@@ -841,22 +843,29 @@ namespace Neuralife.VirtualHand.PlayTests
         static void AssertOnlyArmRenderersEnabled(Renderer[] renderers)
         {
             int armSkinCount = 0;
+            int forearmCount = 0;
             int handCount = 0;
             for (int i = 0; i < renderers.Length; i++)
             {
                 Renderer renderer = renderers[i];
                 if (!renderer.enabled) continue;
                 bool isArmSkin = renderer is SkinnedMeshRenderer skin &&
-                    skin.sharedMesh && skin.sharedMesh.name == ArmMeshName;
+                    skin.sharedMesh && skin.sharedMesh.name == ArmMeshName + " (distributed forearm roll)";
                 bool isHand = IsUnderElenaHand(renderer.transform);
-                Assert.IsTrue(isArmSkin || isHand,
+                bool isForearm = IsBareForearm(renderer);
+                Assert.IsTrue(isArmSkin || isForearm || isHand,
                     "Only bare arm skin and hands may render: " + renderer.name);
                 armSkinCount += isArmSkin ? 1 : 0;
+                forearmCount += isForearm ? 1 : 0;
                 handCount += isHand ? 1 : 0;
             }
             Assert.AreEqual(1, armSkinCount);
+            Assert.AreEqual(2, forearmCount);
             Assert.That(handCount, Is.GreaterThanOrEqualTo(2));
         }
+
+        static bool IsBareForearm(Renderer renderer) =>
+            renderer.name == "Bare forearm skin L" || renderer.name == "Bare forearm skin R";
 
         static bool IsUnderElenaHand(Transform transform)
         {
