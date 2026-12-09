@@ -134,9 +134,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 contactDriver.statusText.gameObject.SetActive(false);
 
             foreach (var name in new[] {
-                "ContactGraspStatus", "PhysicalGraspStatus",   // giant center texts
-                "FiveFingerContactVisualization",              // contact-normal lines
-                "ReusableContactTargets" })                    // debug target markers
+                "ContactGraspStatus", "PhysicalGraspStatus",
+                "FiveFingerContactVisualization" })
             {
                 var go = GameObject.Find(name);
                 if (go != null) go.SetActive(false);

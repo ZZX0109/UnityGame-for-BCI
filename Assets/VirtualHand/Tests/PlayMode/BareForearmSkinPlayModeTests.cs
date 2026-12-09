@@ -6,6 +6,7 @@ using System.Linq;
 using Neuralife.VirtualHand.Body;
 using Neuralife.VirtualHand.UpperLimb;
 using NUnit.Framework;
+using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -197,6 +198,90 @@ namespace Neuralife.VirtualHand.PlayTests
             Assert.That(receipt.maximumScaleDrift, Is.LessThan(.0001f));
         }
 
+        [UnityTest]
+        public IEnumerator FirstPersonForearmsStayClosedAndTogetherDuringWristAndFingerMotion()
+        {
+            const string prefabPath = "Assets/VirtualHand/Prefabs/ElenaFF/FirstPersonHands.prefab";
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(prefabPath);
+            Assert.That(prefab, Is.Not.Null);
+            var origin = new GameObject("Forearm test tracking origin");
+            try
+            {
+                var hands = Object.Instantiate(prefab, origin.transform);
+                var pair = hands.GetComponent<ControllerHandPair>();
+                pair.enabled = false;
+                hands.GetComponent<VirtualHandHost>().enabled = false;
+                pair.inputRouter.enabled = false;
+                Object.Destroy(pair.inputRouter);
+                yield return null;
+                NoCuffs(hands);
+                Assert.That(hands.GetComponentInChildren<FullBodyPoseController>(true), Is.Null);
+
+                foreach (var side in new[] { (wrist: pair.leftWrist, rig: pair.leftHand, sign: -1f),
+                                              (wrist: pair.rightWrist, rig: pair.rightHand, sign: 1f) })
+                {
+                    side.wrist.trackingSpace = origin.transform;
+                    var position = Vector3.right * (.18f * side.sign);
+                    Assert.That(side.wrist.ApplyTrackedPose(new Pose(position, Quaternion.identity), true), Is.True);
+                    yield return null;
+
+                    var palm = Palm(side.wrist.transform);
+                    var forearm = palm.transform.Find("Bare forearm skin").GetComponent<SkinnedMeshRenderer>();
+                    Assert.That(forearm.sharedMaterial, Is.SameAs(palm.sharedMaterial));
+                    AssertForearmEndIsClosed(forearm.sharedMesh);
+                    using (var readback = new SkinReadback(forearm, palm, null, bakeWithScale: false))
+                    {
+                        Transform tip = Fingertip(side.wrist.transform);
+                        Vector3 before = side.wrist.transform.InverseTransformPoint(tip.position);
+                        var flexion = new float[20];
+                        flexion[5] = .8f;
+                        flexion[6] = .75f;
+                        flexion[7] = .65f;
+                        side.rig.SetControls(flexion);
+                        Assert.That(Vector3.Distance(before, side.wrist.transform.InverseTransformPoint(tip.position)),
+                            Is.GreaterThan(.006f));
+
+                        foreach (float turn in new[] { -70f, 45f, 90f, 0f })
+                        {
+                            var pose = new Pose(position, Quaternion.Euler(turn * .5f, 17f * side.sign, turn));
+                            Assert.That(side.wrist.ApplyTrackedPose(pose, true), Is.True);
+                            yield return null;
+                            readback.Measure(out float palmGap, out _);
+                            Assert.That(palmGap, Is.LessThan(MaxSeamM), $"{side.rig.name} at {turn} degrees");
+                        }
+                        side.wrist.ApplyTrackedPose(Pose.identity, false);
+                        Assert.That(forearm.gameObject.activeInHierarchy, Is.False);
+                        Assert.That(side.wrist.ApplyTrackedPose(new Pose(position, Quaternion.identity), true), Is.True);
+                        Assert.That(forearm.gameObject.activeInHierarchy, Is.True);
+                    }
+                }
+            }
+            finally { Object.DestroyImmediate(origin); }
+        }
+
+        static void AssertForearmEndIsClosed(Mesh mesh)
+        {
+            var incidence = new Dictionary<(int, int), int>();
+            void CountEdge(int a, int b)
+            {
+                var key = (Mathf.Min(a, b), Mathf.Max(a, b));
+                incidence.TryGetValue(key, out int count);
+                incidence[key] = count + 1;
+            }
+            int[] triangles = mesh.triangles;
+            for (int i = 0; i < triangles.Length; i += 3)
+            {
+                CountEdge(triangles[i], triangles[i + 1]);
+                CountEdge(triangles[i + 1], triangles[i + 2]);
+                CountEdge(triangles[i + 2], triangles[i]);
+            }
+            var tags = mesh.uv3;
+            var boundary = incidence.Where(edge => edge.Value == 1).Select(edge => edge.Key).ToArray();
+            Assert.That(boundary.Length, Is.GreaterThan(24));
+            Assert.That(boundary.All(edge => tags[edge.Item1] == Vector2.up && tags[edge.Item2] == Vector2.up),
+                Is.True, "The only open edges should be on the joined palm rim.");
+        }
+
         static void NoCuffs(GameObject root)
         {
             Assert.That(root.GetComponentsInChildren<Transform>(true)
@@ -219,15 +304,18 @@ namespace Neuralife.VirtualHand.PlayTests
         {
             public SkinnedMeshRenderer Arm { get; }
             readonly SkinnedMeshRenderer palm, donor;
+            readonly bool bakeWithScale;
             readonly Mesh scratch = new Mesh();
             readonly List<Vector3> vertices = new List<Vector3>();
             readonly (int arm,int neighbor)[] palmJoin, donorJoin;
 
-            public SkinReadback(SkinnedMeshRenderer arm, SkinnedMeshRenderer palm, SkinnedMeshRenderer donor)
+            public SkinReadback(SkinnedMeshRenderer arm, SkinnedMeshRenderer palm, SkinnedMeshRenderer donor,
+                bool bakeWithScale = true)
             {
                 Arm = arm;
                 this.palm = palm;
                 this.donor = donor;
+                this.bakeWithScale = bakeWithScale;
                 var markers = arm.sharedMesh.uv3;
                 var points = World(arm);
                 palmJoin = Match(points,markers,Vector2.up,palm);
@@ -260,7 +348,7 @@ namespace Neuralife.VirtualHand.PlayTests
 
             Vector3[] World(SkinnedMeshRenderer renderer)
             {
-                renderer.BakeMesh(scratch,true);
+                renderer.BakeMesh(scratch,bakeWithScale);
                 scratch.GetVertices(vertices);
                 var matrix = renderer.transform.localToWorldMatrix;
                 return vertices.Select(matrix.MultiplyPoint3x4).ToArray();

@@ -87,7 +87,7 @@ namespace Neuralife.VirtualHand.Editor
             anatomy = new ControllerIndexPointer.IndexAnatomy {
                 baseJoint = Bone("index_03"), tip = Bone("index_03.R_end")
             };
-            FirstPersonWristCuffBuilder.Build(visual.transform, pivot, Bone("middle_01"), Bone("index_01"), Bone("pinky_01"), left);
+            FirstPersonForearmSkinBuilder.Attach(driver, left);
         }
     }
 }

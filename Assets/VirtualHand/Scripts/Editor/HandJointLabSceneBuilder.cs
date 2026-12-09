@@ -45,6 +45,8 @@ namespace Neuralife.VirtualHand.Editor
                 Debug.LogError("[HandJointLabSceneBuilder] a hand prefab carries no HandRigDriver");
                 return;
             }
+            FirstPersonForearmSkinBuilder.Attach(lab.leftDriver, true);
+            FirstPersonForearmSkinBuilder.Attach(lab.rightDriver, false);
 
             var focus = new GameObject("JointLabCameraFocus");
             focus.transform.position = new Vector3(0f, 0.08f, 0f);
