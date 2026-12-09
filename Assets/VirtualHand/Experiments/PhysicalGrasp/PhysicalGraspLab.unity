@@ -4155,6 +4155,8 @@ MonoBehaviour:
   experimentCamera: {fileID: 519507747}
   showOnGui: 1
   acceptanceEntry: 1
+  manualArmsPrefab: {fileID: 3294260618841039104, guid: 9fca00ec05ef4dfd847be36f2f30edbc, type: 3}
+  practiceTable: {fileID: 1147870650}
   propInspectionMaterial: {fileID: 298243932}
 --- !u!1001 &1633536557
 PrefabInstance:
@@ -5328,7 +5330,7 @@ MeshRenderer:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 2047997616}
-  m_Enabled: 1
+  m_Enabled: 0
   m_CastShadows: 1
   m_ReceiveShadows: 1
   m_DynamicOccludee: 1
@@ -5523,7 +5525,7 @@ MeshRenderer:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 2074816664}
-  m_Enabled: 1
+  m_Enabled: 0
   m_CastShadows: 1
   m_ReceiveShadows: 1
   m_DynamicOccludee: 1

@@ -146,7 +146,9 @@ namespace Neuralife.VirtualHand.Interaction
         /// defensively; out-of-order timestamps are rejected; a timestamp already
         /// processed for that finger is ignored (same-frame idempotence).
         /// </summary>
-        public void Step(in FingerContactSample s)
+        public void Step(in FingerContactSample s) => Step(s, EnterThreshold, ExitThreshold);
+
+        internal void Step(in FingerContactSample s, float enterThreshold, float exitThreshold)
         {
             if (!Finite(s.SignedDistance) || !Finite(s.Point) || !Finite(s.Normal))
                 return;
@@ -160,8 +162,8 @@ namespace Neuralife.VirtualHand.Interaction
             st.Normal = s.Normal;
             st.TruthSource = s.TruthSource;
 
-            bool inZone = s.SignedDistance <= EnterThreshold;
-            bool outOfZone = s.SignedDistance >= ExitThreshold;
+            bool inZone = s.SignedDistance <= enterThreshold;
+            bool outOfZone = s.SignedDistance >= exitThreshold;
 
             switch (st.Phase)
             {

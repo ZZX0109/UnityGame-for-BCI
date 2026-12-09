@@ -12,6 +12,7 @@ using Neuralife.VirtualHand.Interaction.Grasp.Physics;
 using Neuralife.VirtualHand.Interaction.Grasp.Preview;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using Neuralife.VirtualHand.UpperLimb;
 
 namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
 {
@@ -74,6 +75,11 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             new Vector3(0.0675f, -0.0548f, 0.1084f);
         static readonly Quaternion FinePinchWristRotation = Quaternion.FromToRotation(
             new Vector3(0.609f, 0.793f, 0.012f), Vector3.up);
+        // Separate the receiver's approach from the donor's extended fingers.
+        // This rotation is around the ball center, so it retains the pad fit.
+        static readonly Quaternion HandoverReceiverTurn =
+            Quaternion.AngleAxis(170f, Vector3.up) * Quaternion.AngleAxis(-24f, Vector3.right) *
+            Quaternion.AngleAxis(85f, Vector3.forward) * Quaternion.AngleAxis(-105f, Vector3.up);
 
         [Header("Reused production chain")]
         public ContactGraspLabDriver contactDriver;
@@ -100,6 +106,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         public Camera experimentCamera;
         public bool showOnGui = true;
         [SerializeField] bool acceptanceEntry;
+        [SerializeField] GameObject manualArmsPrefab;
+        [SerializeField] Collider practiceTable;
         [SerializeField] Material propInspectionMaterial;
 
         const string UpperLimbScenePath =
@@ -278,6 +286,19 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         bool _originalUsePreferredDepth;
         float _originalPreferredDepthM;
         string _lastStatus = "not initialized";
+        ManualGraspDesk _manualDesk;
+        bool _manualContactReady;
+        SeatedHandSide _activeHand = SeatedHandSide.Left;
+        Vector2 _manualScroll;
+        bool _jointSliders;
+        bool _stepThroughPhase;
+        Vector3 _handoverCarryStart;
+        Vector3 _handoverReceiverOffset;
+        int _manualStepMm = 5;
+        string _deskNotice = string.Empty;
+        public bool ManualMode => _manualDesk != null;
+        public bool ManualContactReady => _manualContactReady;
+        public BilateralUpperLimbController ManualArms => _manualDesk?.Arms;
 
         public IReadOnlyList<PhysicalTraceRecord> Records => _records;
         public PhysicalGraspScenario SelectedScenario =>
@@ -306,9 +327,11 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         bool UsesStandalonePresentation => showOnGui && !externalExperimentControl &&
             gameObject.scene == SceneManager.GetActiveScene();
 
-        bool ShowsTransparentProps => propInspectionMaterial && !_opaqueProps &&
+        bool ShowsTransparentProps => propInspectionMaterial && !_opaqueProps && !GuidedHandover &&
             SelectedScenario != PhysicalGraspScenario.FinePinch &&
             SelectedScenario != PhysicalGraspScenario.InsufficientContactRefusal;
+        bool GuidedHandover => acceptanceEntry && manualArmsPrefab &&
+            UsesStandalonePresentation && SelectedScenario == PhysicalGraspScenario.LeftToRightHandover;
 
         void Start()
         {
@@ -324,6 +347,11 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             if (!_initialized)
                 Initialize();
 
+            if (ManualMode)
+            {
+                TickManualMode();
+                return;
+            }
             if (externalExperimentControl)
                 return;
 
@@ -331,6 +359,13 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             {
                 _manualStepRequested = false;
                 ExecuteNextStage(useManualSelections: true);
+                return;
+            }
+            if (_stepThroughPhase)
+            {
+                int phase = _stageIndex;
+                ExecuteNextStage(useManualSelections: false);
+                _stepThroughPhase = !_autoComplete && _stageIndex == phase;
                 return;
             }
 
@@ -352,9 +387,95 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         void OnDisable()
         {
             autoRun = false;
+            StopManualMode();
             RestorePresentation();
             if (_initialized && executor != null)
                 executor.ReleaseAll();
+        }
+
+        public bool StartManualMode()
+        {
+            if (ManualMode)
+                return true;
+            Initialize();
+            if (!manualArmsPrefab || !practiceTable || !contactDriver.DeactivateOwnedReplaySource())
+            {
+                _deskNotice = "无法开启手动接触。请检查桌面、双臂模型和输入来源。";
+                return false;
+            }
+
+            autoRun = _manualStepRequested = _stepThroughPhase = false;
+            executor.ReleaseAll();
+            RestorePresentation();
+            contactDriver.host.IsEnabled = false;
+            foreach (var profile in physicalBodies)
+                profile.gameObject.SetActive(false);
+            _manualDesk = new ManualGraspDesk(manualArmsPrefab, practiceTable, targets);
+            executor.Initialize(_manualDesk.Bodies);
+            foreach (var profile in _manualDesk.Bodies)
+                profile.body.interpolation = RigidbodyInterpolation.None;
+
+            Array.Clear(_anchors, 0, _anchors.Length);
+            _records.Clear();
+            _archivedContactSessions.Clear();
+            _archivedExecutorSessions.Clear();
+            _sampleSequence = _scenarioFixedStep = 0;
+            _executorHostStepSequence = 0;
+            _presentationDirty = _framingDirty = true;
+            _deskNotice = string.Empty;
+            return true;
+        }
+
+        void TickManualMode()
+        {
+            if (!_manualContactReady)
+            {
+                if (!_manualDesk.Arms.TryGetManualGraspGrant(out var grant))
+                    return;
+                _manualContactReady = contactDriver.BeginManualFinePinch(_manualDesk.Host,
+                    grant, _manualDesk.Samplers, _manualDesk.Wrists, _manualDesk.Targets);
+                if (!_manualContactReady)
+                {
+                    _deskNotice = "双臂到桌面接触的授权未建立。";
+                    return;
+                }
+                _manualDesk.SetTabletopWristRest();
+            }
+
+            if (!contactDriver.StepManualFinePinch(_scenarioFixedStep + 1))
+                return;
+            RefreshAuthorizedAnchors();
+            executor.PhysicsStep(++_executorHostStepSequence, Time.fixedDeltaTime);
+            // A carrying hand must give the dynamic sphere time to follow the
+            // user's wrist motion without a transient invalid skin overlap.
+            bool holding = executor.ActiveBindingCount > 0;
+            _manualDesk.Arms.maximumJointSpeedDegPerSecond = holding ? 38f : 180f;
+            _manualDesk.Arms.maximumJointAccelerationDegPerSecondSquared = holding ? 125f : 720f;
+            RecordBodies(null);
+        }
+
+        void StopManualMode()
+        {
+            if (!ManualMode)
+                return;
+            contactDriver.EndManualFinePinch();
+            executor.ReleaseAll();
+            _manualContactReady = false;
+            _manualDesk.Dispose();
+            _manualDesk = null;
+            foreach (var profile in physicalBodies)
+                profile.gameObject.SetActive(true);
+            contactDriver.host.IsEnabled = true;
+            _presentationDirty = _framingDirty = true;
+        }
+
+        public void UsePresetMode()
+        {
+            if (!ManualMode)
+                return;
+            StopManualMode();
+            ResetLab();
+            _deskNotice = string.Empty;
         }
 
         public void Initialize()
@@ -402,6 +523,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         public void StartAutoDemo()
         {
             Initialize();
+            if (ManualMode)
+                return;
             ResetLab();
             autoRun = true;
             _nextAutoStepTime = Time.fixedTime + Mathf.Max(0f, resetSettleDelayS);
@@ -424,14 +547,32 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         public void StepDemo()
         {
             Initialize();
+            if (ManualMode)
+                return;
             autoRun = false;
             _manualStepRequested = true;
+        }
+
+        public void StepPresetPhase()
+        {
+            Initialize();
+            if (!ManualMode && !_autoComplete)
+            {
+                autoRun = false;
+                _stepThroughPhase = true;
+            }
         }
 
         public void ResetLab()
         {
             Initialize();
-            autoRun = false;
+            if (ManualMode)
+            {
+                StopManualMode();
+                StartManualMode();
+                return;
+            }
+            autoRun = _stepThroughPhase = false;
             // A newly attached replay source must start from a monotonic clock.
             // Reset before priming the Host's anti-stale separation gate.
             _sourceTimestampS = 0d;
@@ -460,7 +601,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             RebuildScenarioStages();
             if (_initialized && previous != SelectedScenario &&
                 (previous == PhysicalGraspScenario.FinePinch ||
-                 SelectedScenario == PhysicalGraspScenario.FinePinch))
+                 SelectedScenario == PhysicalGraspScenario.FinePinch || GuidedHandover ||
+                 previous == PhysicalGraspScenario.LeftToRightHandover && _finePinchProfileActive))
                 ResetLab();
             _stageIndex = _stageRepeat = 0;
             _autoComplete = false;
@@ -571,6 +713,12 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         public void ExportConfiguredPath()
         {
             string root = Path.GetFullPath(Path.Combine(Application.dataPath, ".."));
+            if (acceptanceEntry && manualArmsPrefab && exportRelativePath ==
+                "Assets/VirtualHand/Experiments/PhysicalGrasp/PhysicalGraspTrace.ndjson")
+            {
+                Export(Path.Combine(Application.persistentDataPath, "PhysicalGraspLab", "Replay.ndjson"));
+                return;
+            }
             Export(Path.GetFullPath(Path.Combine(root, exportRelativePath)));
         }
 
@@ -584,7 +732,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 return;
             }
 
-            bool showManualSelection = useManualSelections &&
+            bool showManualSelection = useManualSelections && !GuidedHandover &&
                 SelectedScenario != PhysicalGraspScenario.FinePinch;
             if (_showManualSelection != showManualSelection)
             {
@@ -596,15 +744,17 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             if (_stageRepeat == 0)
                 PrepareStage(stage);
 
-            GraspGeometryTarget leftTarget = TryTarget(stage.LeftShape);
-            if (stage.Scenario == PhysicalGraspScenario.FinePinch)
+            if (GuidedHandover)
+                ApplyHandoverDirective(stage);
+            else if (stage.Scenario == PhysicalGraspScenario.FinePinch)
                 ApplyFinePinchDirective(stage);
             else
                 ApplyHandDirective(FingerContactHand.Left, stage.LeftDirective,
-                    leftTarget, stage.Pattern, stage.LeftMotion, stage.LeftRotationEuler);
-            ApplyHandDirective(FingerContactHand.Right, stage.RightDirective,
-                TryTarget(stage.RightShape), stage.Pattern, stage.RightMotion,
-                stage.RightRotationEuler);
+                    TryTarget(stage.LeftShape), stage.Pattern, stage.LeftMotion, stage.LeftRotationEuler);
+            if (!GuidedHandover)
+                ApplyHandDirective(FingerContactHand.Right, stage.RightDirective,
+                    TryTarget(stage.RightShape), stage.Pattern, stage.RightMotion,
+                    stage.RightRotationEuler);
 
             contactDriver.SetReplayHandPose(FingerContactHand.Left,
                 _replayWristPoses[(int)FingerContactHand.Left]);
@@ -642,7 +792,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
 
         DemoStage ResolveStage(DemoStage source, bool manual)
         {
-            if (!manual || source.Scenario == PhysicalGraspScenario.FinePinch)
+            if (!manual || GuidedHandover || source.Scenario == PhysicalGraspScenario.FinePinch)
             {
                 _selectedPatternIndex = (int)source.Pattern;
                 PhysicalGraspBody canonical = BodyForShape(source.PrimaryShape);
@@ -777,6 +927,77 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             wrist.position += stage.LeftMotion;
         }
 
+        void ApplyHandoverDirective(DemoStage stage)
+        {
+            const FingerContactHand left = FingerContactHand.Left;
+            const FingerContactHand right = FingerContactHand.Right;
+            Rigidbody ball = BodyForShape(GraspGeometryTarget.SurfaceShape.Sphere).body;
+            ref Pose giver = ref _replayWristPoses[(int)left];
+            ref Pose receiver = ref _replayWristPoses[(int)right];
+            switch (stage.Phase)
+            {
+                case "left_acquire":
+                    if (_stageRepeat == 0)
+                        giver = HandoverGripPose(left, ball.position);
+                    break;
+                case "receiver_failure_single_tip":
+                    if (_stageRepeat < 8)
+                        giver.position += Vector3.up * 0.0045f;
+                    // The receiver's thumb stays open during this probe.
+                    receiver = HandoverGripPose(right,
+                        ball.position + Vector3.up * (_stageRepeat < 8 ? 0.03f : 0.004f));
+                    break;
+                case "receiver_contact":
+                    if (_stageRepeat == 0)
+                    {
+                        receiver = HandoverGripPose(right, ball.position);
+                        contactDriver.SetReplayFingerCurl(right, FingerContactFinger.Thumb, 0.75f);
+                    }
+                    break;
+                case "left_releases":
+                    if (_stageRepeat == 0)
+                        SetHandoverCurl(left, 0f);
+                    giver.position += new Vector3(-0.004f, 0.006f, -0.003f);
+                    break;
+                case "right_transports":
+                    if (_stageRepeat == 0)
+                    {
+                        _handoverCarryStart = ball.position;
+                        _handoverReceiverOffset = receiver.position - ball.position;
+                    }
+                    // Pace the prerecorded carry by the Rigidbody's measured
+                    // travel, so the preset never pulls the pads ahead of it.
+                    float travelLeft = 0.044f - (ball.position.x - _handoverCarryStart.x);
+                    float advance = _stageRepeat < 48 ? Mathf.Clamp(travelLeft, 0f, 0.004f) : 0f;
+                    receiver.position = ball.position + _handoverReceiverOffset + Vector3.right * advance;
+                    break;
+                case "right_releases":
+                    if (_stageRepeat == 0)
+                        SetHandoverCurl(right, 0f);
+                    if (_stageRepeat >= 12)
+                        receiver.position += new Vector3(0.002f, 0.003f, 0.001f);
+                    break;
+            }
+        }
+
+        static Pose HandoverGripPose(FingerContactHand hand, Vector3 sphereCenter)
+        {
+            if (hand == FingerContactHand.Left)
+                return new Pose(sphereCenter - FinePinchCenterOffsetWorldM, FinePinchWristRotation);
+
+            Vector3 offset = FinePinchCenterOffsetWorldM;
+            offset.x = -offset.x;
+            Quaternion left = FinePinchWristRotation;
+            Quaternion mirrored = new Quaternion(left.x, -left.y, -left.z, left.w);
+            return new Pose(sphereCenter - HandoverReceiverTurn * offset, HandoverReceiverTurn * mirrored);
+        }
+
+        void SetHandoverCurl(FingerContactHand hand, float curl)
+        {
+            contactDriver.SetReplayFingerCurl(hand, FingerContactFinger.Thumb, curl);
+            contactDriver.SetReplayFingerCurl(hand, FingerContactFinger.Index, curl);
+        }
+
         bool TryContactCentroid(FingerContactHand hand, PhysicalGraspPattern pattern,
                                 out Vector3 centroid)
         {
@@ -825,38 +1046,40 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
 
         void RecordBodies(DemoStage stage)
         {
+            bool manual = stage == null;
+            var bodies = manual ? _manualDesk.Bodies : physicalBodies;
             int fixedStepIndex = ++_scenarioFixedStep;
             float scenarioFixedTimeS = fixedStepIndex * Time.fixedDeltaTime;
-            for (int i = 0; i < physicalBodies.Length; i++)
+            for (int i = 0; i < bodies.Length; i++)
             {
-                PhysicalGraspBody profile = physicalBodies[i];
+                PhysicalGraspBody profile = bodies[i];
                 Rigidbody body = profile.body;
-                GraspGeometryTarget target = _targetById[profile.objectId];
+                GraspGeometryTarget target = manual ? _manualDesk.Targets[i] : _targetById[profile.objectId];
                 bool hasBinding = executor.TryGetBinding(profile.objectId,
                     out PhysicalGraspBindingSnapshot binding);
                 bool constraintActive = hasBinding && binding.Valid && binding.Joint != null;
                 FingerContactHand owner = default;
-                bool hasOwner = contactDriver.host != null &&
-                    contactDriver.host.TryGetGraspOwner(profile.objectId, out owner);
+                bool hasOwner = contactDriver.ActiveGraspHost != null &&
+                    contactDriver.ActiveGraspHost.TryGetGraspOwner(profile.objectId, out owner);
                 PhysicalGraspGoalBinding goal = _goalById.TryGetValue(profile.objectId,
                     out PhysicalGraspGoalBinding configuredGoal) ? configuredGoal : null;
                 Collider goalCollider = goal != null ? goal.goalZone : null;
                 bool goalOverlap = HasGoalOverlap(profile, goalCollider);
                 bool goalCenterContained = IsBodyCenterInsideGoal(body, goalCollider);
-                bool isPrimary = target.shape == stage.PrimaryShape;
+                bool isPrimary = !manual && target.shape == stage.PrimaryShape;
                 // Stage expectations are terminal observations, not claims
                 // about the debounce/drive settling samples that precede the
                 // final repeat. Every intermediate Rigidbody row remains in
                 // the trace, but only the deterministic evaluation point is
                 // labelled pass/fail.
-                bool evaluationPoint = _stageRepeat == Mathf.Max(1, stage.Repeats) - 1;
+                bool evaluationPoint = !manual && _stageRepeat == Mathf.Max(1, stage.Repeats) - 1;
                 bool expectationApplicable = isPrimary && evaluationPoint &&
                     (stage.ExpectConstraint != ConstraintExpectation.None || stage.ExpectGoal);
-                bool bindingExpectationMet = stage.ExpectConstraint == ConstraintExpectation.None ||
+                bool bindingExpectationMet = manual || stage.ExpectConstraint == ConstraintExpectation.None ||
                     (stage.ExpectConstraint == ConstraintExpectation.Bound && constraintActive) ||
                     (stage.ExpectConstraint == ConstraintExpectation.Unbound && !constraintActive);
                 bool expectationMet = bindingExpectationMet &&
-                    (!stage.ExpectGoal || (goalOverlap && goalCenterContained));
+                    (manual || !stage.ExpectGoal || (goalOverlap && goalCenterContained));
 
                 AnchorState anchor = hasOwner ? _anchors[(int)owner] : default;
                 string invalidReason = ValidateObservation(profile, target, out bool valid);
@@ -864,22 +1087,22 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 {
                     schema_version = SchemaVersion,
                     record_kind = "rigidbody_sample",
-                    scenario_id = stage.Scenario.ToString(),
-                    phase = stage.Phase,
+                    scenario_id = manual ? "FreeFinePinch" : stage.Scenario.ToString(),
+                    phase = manual ? "manual" : stage.Phase,
                     stage_index = _stageIndex,
                     stage_repeat = _stageRepeat,
                     sample_id = "PG-" + (++_sampleSequence).ToString("D7",
                         CultureInfo.InvariantCulture),
-                    source_type = SourceType,
+                    source_type = manual ? "MANUAL" : SourceType,
                     physics_source = PhysicsSource,
-                    timestamp_s = _sourceTimestampS,
+                    timestamp_s = manual ? Time.fixedTimeAsDouble : _sourceTimestampS,
                     fixed_time_s = scenarioFixedTimeS,
                     fixed_step_index = fixedStepIndex,
-                    tracking_running = stage.Running,
+                    tracking_running = !manual && stage.Running,
                     object_id = profile.objectId,
                     target_id = target.targetId,
                     object_shape = target.shape.ToString(),
-                    selected_pattern = stage.Pattern.ToString(),
+                    selected_pattern = manual ? string.Empty : stage.Pattern.ToString(),
                     grasp_mode = constraintActive ? binding.Mode.ToString() : string.Empty,
                     has_owner = hasOwner,
                     owner_hand = hasOwner ? owner.ToString() : string.Empty,
@@ -920,8 +1143,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                     goal_overlap = goalOverlap,
                     goal_center_contained = goalCenterContained,
                     expectation_applicable = expectationApplicable,
-                    expected_constraint_state = stage.ExpectConstraint.ToString(),
-                    expected_goal_overlap = stage.ExpectGoal,
+                    expected_constraint_state = manual ? string.Empty : stage.ExpectConstraint.ToString(),
+                    expected_goal_overlap = !manual && stage.ExpectGoal,
                     expectation_met = !expectationApplicable || expectationMet,
                     validity = valid,
                     invalid_reason = invalidReason,
@@ -1147,7 +1370,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
 
         void ConfigureFinePinchProfile()
         {
-            bool enabled = SelectedScenario == PhysicalGraspScenario.FinePinch;
+            bool enabled = SelectedScenario == PhysicalGraspScenario.FinePinch || GuidedHandover;
             if (enabled == _finePinchProfileActive)
                 return;
 
@@ -1197,6 +1420,25 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 return;
             _presentationDirty = _framingDirty = false;
             _framedAspect = aspect;
+
+            if (ManualMode)
+            {
+                var manualPair = contactDriver.inputRouter.controllerPair;
+                SetRenderersVisible(manualPair.leftWrist, false);
+                SetRenderersVisible(manualPair.rightWrist, false);
+                foreach (var goal in _goalById.Values)
+                    SetRenderersVisible(goal.goalZone, false);
+                SetRendererVisible(dropCatcherRenderer, false);
+                SetRenderersVisible(statusText, false);
+                SetRenderersVisible(contactDriver.statusText, false);
+                foreach (var marker in contactDriver.contactPointMarkers)
+                    SetRenderersVisible(marker, false);
+                foreach (var line in contactDriver.contactNormalLines)
+                    SetRendererVisible(line, false);
+                if (refit)
+                    FrameWorkArea(_manualDesk.WorkArea, new Bounds(Vector3.zero, Vector3.zero), aspect);
+                return;
+            }
 
             var visibleObjects = new HashSet<int>();
             var visibleGoals = new HashSet<int>();
@@ -1358,17 +1600,18 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 _authoredBackground = experimentCamera.backgroundColor;
             }
 
-            bool closeUp = SelectedScenario == PhysicalGraspScenario.FinePinch;
-            float sideRoom = closeUp ? 0.075f : 0.22f;
-            float handRoom = closeUp ? 0.085f : 0.20f;
+            bool closeUp = !ManualMode && SelectedScenario == PhysicalGraspScenario.FinePinch;
+            float sideRoom = ManualMode ? 0.025f : closeUp ? 0.075f : GuidedHandover ? 0.19f : 0.22f;
+            float handRoom = ManualMode ? 0.07f : closeUp ? 0.085f : 0.20f;
             workArea.SetMinMax(
                 workArea.min + travel.min - new Vector3(sideRoom, 0.02f, sideRoom),
                 workArea.max + travel.max + new Vector3(sideRoom, handRoom, sideRoom));
 
             // A fixed overhead three-quarter view keeps the exchange readable without
             // chasing a Rigidbody, cropping a receiver, or changing the simulation.
-            Vector3 towardCamera = closeUp ? new Vector3(0.64f, 0.64f, -0.66f) :
-                new Vector3(0f, 1.12f, -0.95f);
+            Vector3 towardCamera = ManualMode ? new Vector3(0f, 1f, -0.09f) :
+                closeUp ? new Vector3(0.64f, 0.64f, -0.66f) :
+                GuidedHandover ? new Vector3(0f, 0.454f, -0.891f) : new Vector3(0f, 1.12f, -0.95f);
             Quaternion orientation = Quaternion.LookRotation(-towardCamera, Vector3.up);
             Quaternion toView = Quaternion.Inverse(orientation);
             const float fieldOfView = 46f;
@@ -1441,6 +1684,23 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             _replayWristPoses[(int)hand] = new Pose(ball.position + Vector3.up *
                 FinePinchApproachHeightM - FinePinchCenterOffsetWorldM,
                 FinePinchWristRotation);
+            if (GuidedHandover)
+            {
+                const FingerContactHand right = FingerContactHand.Right;
+                Pose receiver = HandoverGripPose(right, ball.position);
+                receiver.position += new Vector3(0.06f, 0.09f, 0.02f);
+                _replayWristPoses[(int)right] = receiver;
+                contactDriver.SetReplayFingerCurl(right, FingerContactFinger.Thumb, 0f);
+                contactDriver.SetReplayFingerCurl(right, FingerContactFinger.Index, 0.75f);
+                for (int finger = (int)FingerContactFinger.Middle; finger <= (int)FingerContactFinger.Little; finger++)
+                {
+                    contactDriver.SetReplayFingerCurl(hand, (FingerContactFinger)finger, 0.60f);
+                    contactDriver.SetReplayFingerCurl(right, (FingerContactFinger)finger, 0.60f);
+                }
+                int mask = (1 << (int)FingerContactFinger.Thumb) | (1 << (int)FingerContactFinger.Index);
+                contactDriver.SetReplayContactEligibilityMask(hand, mask);
+                contactDriver.SetReplayContactEligibilityMask(right, mask);
+            }
         }
 
         Pose AwayPose(FingerContactHand hand)
@@ -1476,6 +1736,17 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             PhysicalGraspScenario selected = SelectedScenario;
             _scenarioStages = _requiredStages.Where(value =>
                 value.Scenario == selected).ToArray();
+            if (GuidedHandover)
+            {
+                int[] repeats = { 36, 24, 30, 26, 55, 42 };
+                for (int i = 0; i < _scenarioStages.Length; i++)
+                {
+                    var stage = CloneStage(_scenarioStages[i]);
+                    stage.Repeats = repeats[i];
+                    stage.Pattern = PhysicalGraspPattern.PrecisionPinch;
+                    _scenarioStages[i] = stage;
+                }
+            }
         }
 
         GraspGeometryTarget TryTarget(GraspGeometryTarget.SurfaceShape shape)
@@ -1544,6 +1815,11 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             if (!UsesStandalonePresentation || !_initialized)
                 return;
 
+            if (acceptanceEntry && manualArmsPrefab)
+            {
+                DrawGraspDesk();
+                return;
+            }
             GUILayout.BeginArea(new Rect(12f, 12f, 344f, 280f));
             GUILayout.BeginVertical(GUI.skin.box);
             if (acceptanceEntry)
@@ -1592,6 +1868,235 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 DrawDiagnostics();
         }
 
+        static readonly string[] DeskModes = { "手动抓握", "预设 Step" };
+        static readonly string[] DeskHands = { "左手", "右手" };
+        static readonly string[] DeskJoints =
+            { "肩屈伸", "肩外展", "肩旋转", "肘屈伸", "前臂旋转", "腕屈伸", "腕尺桡偏" };
+        static readonly string[] DeskFingers =
+        {
+            "拇指根部", "拇指 MCP", "拇指 IP", "拇指对掌",
+            "食指 MCP", "食指 PIP", "食指 DIP", "食指张合"
+        };
+        static readonly string[] DeskPhases =
+            { "靠近小球并建立两指接触", "抬起小球", "保持捏持，向右搬移",
+              "张开两指，让球落回桌面", "手离开球" };
+        static readonly string[] DeskHandoverPhases =
+            { "左手夹住球", "左手抬球，右食指试触", "右手两指接稳",
+              "左手松开，物权交给右手", "右手带球移动", "右手松开，球落回桌面" };
+        static readonly string[] DeskPresets = { "左手捏球", "左 → 右交接" };
+        static readonly string[] DeskProps = { "蓝球", "橙球", "方块", "圆柱" };
+
+        void DrawGraspDesk()
+        {
+            const float width = 360f;
+            GUILayout.BeginArea(new Rect(12f, 12f, width, Screen.height - 24f));
+            GUILayout.BeginVertical(GUI.skin.box);
+            int mode = GUILayout.Toolbar(ManualMode ? 0 : 1, DeskModes, GUILayout.Height(29f));
+            if (mode == 0 && !ManualMode)
+                StartManualMode();
+            else if (mode == 1 && ManualMode)
+                UsePresetMode();
+
+            if (ManualMode)
+                DrawManualDeskControls();
+            else
+                DrawPresetDeskControls();
+            if (!string.IsNullOrEmpty(_deskNotice))
+                GUILayout.Label(_deskNotice);
+            ShowDiagnostics = GUILayout.Toggle(ShowDiagnostics, "诊断");
+            GUILayout.EndVertical();
+            GUILayout.EndArea();
+
+            if (ShowDiagnostics)
+                DrawDiagnostics();
+        }
+
+        void DrawPresetDeskControls()
+        {
+            int active = GuidedHandover ? 1 : 0;
+            int selected = GUILayout.Toolbar(active, DeskPresets);
+            if (selected != active)
+                SelectScenario((int)(selected == 1
+                    ? PhysicalGraspScenario.LeftToRightHandover : PhysicalGraspScenario.FinePinch));
+            var phases = GuidedHandover ? DeskHandoverPhases : DeskPhases;
+            if (_stageIndex < phases.Length)
+                GUILayout.Label(string.Format("{0} {1}/{2}  {3}",
+                    autoRun || _stepThroughPhase ? "进行中" : "下一步", _stageIndex + 1,
+                    phases.Length, phases[_stageIndex]));
+            else
+                GUILayout.Label("回放结束");
+            if (GuidedHandover)
+            {
+                int id = BodyForShape(GraspGeometryTarget.SurfaceShape.Sphere).objectId;
+                string owner = contactDriver.host.TryGetGraspOwner(id, out var hand)
+                    ? hand == FingerContactHand.Left ? "左手" : "右手"
+                    : "无";
+                GUILayout.Label("当前持球 " + owner);
+            }
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button("Step")) StepPresetPhase();
+            if (GUILayout.Button(autoRun ? "暂停" : "播放"))
+            {
+                if (autoRun) StopAutoDemo(); else StartAutoDemo();
+            }
+            if (GUILayout.Button("复位")) ResetLab();
+            GUILayout.EndHorizontal();
+        }
+
+        void DrawManualDeskControls()
+        {
+            _activeHand = GUILayout.Toolbar(_activeHand == SeatedHandSide.Left ? 0 : 1,
+                DeskHands) == 0 ? SeatedHandSide.Left : SeatedHandSide.Right;
+            if (!ManualContactReady)
+            {
+                GUILayout.Label("双臂正在连接桌面接触链。");
+                return;
+            }
+
+            _manualScroll = GUILayout.BeginScrollView(_manualScroll,
+                GUILayout.MaxHeight(Mathf.Max(150f, Screen.height - 168f)));
+            GUILayout.Label("选择一只手。先把腕移到道具旁，再控制拇指和食指。");
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button("张开"))
+                ApplyManualHandShape(false);
+            if (GUILayout.Button("两指捏姿"))
+                ApplyManualHandShape(true);
+            if (GUILayout.Button("复位桌面"))
+                ResetLab();
+            GUILayout.EndHorizontal();
+
+            if (ManualContactReady)
+            {
+                _jointSliders = GUILayout.Toggle(_jointSliders, "显示肩、肘和腕关节滑块");
+                if (_jointSliders)
+                    DrawDeskJoints();
+                else
+                    DrawWristMovement();
+                for (int i = 0; i < DeskFingers.Length; i++)
+                {
+                    float previous = ManualArms.GetHandControlValue(_activeHand, i);
+                    float next = DeskSlider(DeskFingers[i], previous, 0f, 1f);
+                    if (!Mathf.Approximately(previous, next))
+                        ManualArms.TrySetHandControl(_activeHand, i, next);
+                }
+
+                GUILayout.Label(DeskClearance());
+                for (int i = 0; i < _manualDesk.Bodies.Length; i++)
+                {
+                    string state = executor.TryGetBinding(_manualDesk.Bodies[i].objectId, out var grip)
+                        ? (grip.OwnerHand == FingerContactHand.Left ? "左手持有" : "右手持有")
+                        : "无物权";
+                    GUILayout.Label(DeskProps[i] + " · " + state);
+                }
+            }
+            GUILayout.EndScrollView();
+        }
+
+        string DeskClearance()
+        {
+            var hand = _activeHand == SeatedHandSide.Left ? FingerContactHand.Left : FingerContactHand.Right;
+            var records = contactDriver.Records;
+            ContactGraspLabDriver.TraceRecord index = null;
+            for (int i = records.Count - 1; i >= 0 && records[i].FixedStepIndex == _scenarioFixedStep; i--)
+            {
+                var row = records[i];
+                if (row.Hand != hand || row.RecordKind != "geometry")
+                    continue;
+                if (row.Finger == FingerContactFinger.Index)
+                    index = row;
+                if (row.Finger != FingerContactFinger.Thumb || index == null || !row.GeometryValidity)
+                    continue;
+                int objectIndex = Array.FindIndex(_manualDesk.Targets, target => target.objectId == row.ObjectId);
+                string clearance = string.Format("{0}  拇指 {1:F1} mm  食指 {2:F1} mm",
+                    DeskProps[objectIndex], row.SignedDistanceM * 1000f, index.SignedDistanceM * 1000f);
+                switch (row.InvalidReason)
+                {
+                    case "skin_penetration_over_2mm":
+                        return clearance + "\n手指穿入道具，抬手再靠近。";
+                    case "skin_outside_thumb_and_index_in_contact":
+                        return clearance + "\n有其他手指或掌面接触，请调整手型。";
+                    case "thumb_and_index_do_not_oppose":
+                        return clearance + "\n请让两指分别从道具两侧接近。";
+                    default:
+                        return clearance;
+                }
+            }
+            return "等候当前手的接触读回";
+        }
+
+        void ApplyManualHandShape(bool pinch)
+        {
+            _manualDesk.SetFingerShape(_activeHand, pinch);
+        }
+
+        void DrawWristMovement()
+        {
+            GUILayout.BeginHorizontal();
+            GUILayout.Label("每次移动");
+            if (GUILayout.Button("1 mm")) _manualStepMm = 1;
+            if (GUILayout.Button("5 mm")) _manualStepMm = 5;
+            if (GUILayout.Button("20 mm")) _manualStepMm = 20;
+            GUILayout.EndHorizontal();
+            float step = _manualStepMm * 0.001f;
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button("向左 / X−")) NudgeWrist(Vector3.left * step);
+            if (GUILayout.Button("向右 / X+")) NudgeWrist(Vector3.right * step);
+            GUILayout.EndHorizontal();
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button("下降 / Y−")) NudgeWrist(Vector3.down * step);
+            if (GUILayout.Button("抬起 / Y+")) NudgeWrist(Vector3.up * step);
+            GUILayout.EndHorizontal();
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button("收回 / Z−")) NudgeWrist(Vector3.back * step);
+            if (GUILayout.Button("前伸 / Z+")) NudgeWrist(Vector3.forward * step);
+            GUILayout.EndHorizontal();
+            GUILayout.Label("步长 " + _manualStepMm + " mm");
+        }
+
+        void NudgeWrist(Vector3 offset)
+        {
+            Transform wrist = _manualDesk.Wrists[_activeHand == SeatedHandSide.Left ? 0 : 1];
+            bool accepted = ManualArms.TrySetWristTargetWorld(_activeHand,
+                wrist.position + offset, wrist.rotation, UpperLimbInputProvenance.KinematicInference,
+                "physical_grasp_lab_desktop", out _);
+            _deskNotice = accepted ? string.Empty : "当前腕目标超出可达范围或活动限位。";
+        }
+
+        void DrawDeskJoints()
+        {
+            var target = _activeHand == SeatedHandSide.Left ? ManualArms.leftTarget : ManualArms.rightTarget;
+            var before = target;
+            var rom = ManualArms.romProfile;
+            var ranges = new[] { rom.shoulderFlexion, rom.shoulderAbduction, rom.shoulderRotation,
+                rom.elbowFlexion, rom.forearmPronation, rom.wristFlexion, rom.wristDeviation };
+            for (int i = 0; i < DeskJoints.Length; i++)
+            {
+                float value = DeskSlider(DeskJoints[i], target.Get(i), ranges[i].minDeg, ranges[i].maxDeg);
+                target = target.With(i, value);
+            }
+            if (!before.ApproximatelyEquals(target, 0.0001f))
+                ManualArms.TrySetJointAngles(_activeHand, target, out _, out _);
+        }
+
+        static float DeskSlider(string label, float value, float min, float max)
+        {
+            GUILayout.BeginHorizontal();
+            GUILayout.Label(label, GUILayout.Width(87f));
+            float result = GUILayout.HorizontalSlider(value, min, max);
+            GUILayout.Label(result.ToString("F2", CultureInfo.InvariantCulture), GUILayout.Width(42f));
+            GUILayout.EndHorizontal();
+            return result;
+        }
+
+        void ExportDeskManualTrace()
+        {
+            string directory = Path.Combine(Application.persistentDataPath, "PhysicalGraspLab");
+            string path = Path.Combine(directory, "Manual-" + DateTime.Now.ToString("yyyyMMdd-HHmmss-fff",
+                CultureInfo.InvariantCulture) + ".ndjson");
+            Export(path);
+            _deskNotice = "记录已保存到 " + path;
+        }
+
         void BrowseToScenario(int index)
         {
             var previous = SelectedScenario;
@@ -1613,8 +2118,17 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             GUILayout.BeginVertical(GUI.skin.box);
             if (statusText)
                 GUILayout.Label(statusText.text);
-            if (contactDriver.statusText)
+            if (contactDriver.statusText && !ManualMode)
                 GUILayout.Label(contactDriver.statusText.text);
+            if (ManualMode)
+            {
+                GUILayout.Label("每次有效观测按拇指、食指的几何接触更新物权。");
+                if (GUILayout.Button("导出接触和物权记录"))
+                    ExportDeskManualTrace();
+                GUILayout.EndVertical();
+                GUILayout.EndArea();
+                return;
+            }
             bool opaque = GUILayout.Toggle(_opaqueProps, "Opaque props");
             if (opaque != _opaqueProps)
             {

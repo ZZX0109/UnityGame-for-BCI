@@ -1494,13 +1494,13 @@ namespace Neuralife.VirtualHand.Interaction.Grasp.Physics
             {
                 hideFlags = HideFlags.DontSave,
             };
+            // Register the kinematic body at its initial target. Starting it at
+            // the origin gives the first drive step a spurious anchor velocity.
+            anchorObject.transform.SetPositionAndRotation(actualPose.position, actualPose.rotation);
             Rigidbody anchorBody = anchorObject.AddComponent<Rigidbody>();
             anchorBody.isKinematic = true;
             anchorBody.useGravity = false;
-            anchorBody.interpolation = RigidbodyInterpolation.Interpolate;
             anchorBody.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
-            anchorBody.position = actualPose.position;
-            anchorBody.rotation = actualPose.rotation;
 
             // Assign the anchor handles before adding the joint so a partial
             // AddComponent failure still has a deterministic cleanup path.

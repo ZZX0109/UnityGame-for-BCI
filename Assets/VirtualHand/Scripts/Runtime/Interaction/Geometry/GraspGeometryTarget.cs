@@ -124,28 +124,9 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
                 return Invalid(targetReason, ref result);
 
             Vector3 local = transform.worldToLocalMatrix.MultiplyPoint3x4(sampleWorldM);
-            Vector3 closest;
-            Vector3 normal;
-            float signedDistance;
-
-            switch (shape)
-            {
-                case SurfaceShape.Sphere:
-                    ProjectSphere(local, sphereRadiusM, out closest, out normal, out signedDistance);
-                    break;
-                case SurfaceShape.Box:
-                    ProjectBox(local, boxSizeM * 0.5f, out closest, out normal, out signedDistance);
-                    break;
-                case SurfaceShape.Cylinder:
-                    ProjectCylinder(local, cylinderRadiusM, cylinderHeightM * 0.5f,
-                        out closest, out normal, out signedDistance);
-                    break;
-                case SurfaceShape.Plane:
-                    ProjectPlane(local, planeSizeM * 0.5f, out closest, out normal, out signedDistance);
-                    break;
-                default:
-                    return Invalid("unsupported_shape", ref result);
-            }
+            if (!TryProjectLocal(local, out Vector3 closest, out Vector3 normal,
+                out float signedDistance))
+                return Invalid("unsupported_shape", ref result);
 
             if (!IsFinite(closest) || !IsFinite(normal) || !IsFinite(signedDistance) ||
                 normal.sqrMagnitude < Epsilon)
@@ -162,6 +143,33 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
             if (!result.GeometryValid)
                 result.InvalidReason = "non_finite_world_projection";
             return result.GeometryValid;
+        }
+
+        internal bool TryProjectLocal(Vector3 local, out Vector3 closest,
+            out Vector3 normal, out float signedDistance)
+        {
+            switch (shape)
+            {
+                case SurfaceShape.Sphere:
+                    ProjectSphere(local, sphereRadiusM, out closest, out normal, out signedDistance);
+                    break;
+                case SurfaceShape.Box:
+                    ProjectBox(local, boxSizeM * 0.5f, out closest, out normal, out signedDistance);
+                    break;
+                case SurfaceShape.Cylinder:
+                    ProjectCylinder(local, cylinderRadiusM, cylinderHeightM * 0.5f,
+                        out closest, out normal, out signedDistance);
+                    break;
+                case SurfaceShape.Plane:
+                    ProjectPlane(local, planeSizeM * 0.5f, out closest, out normal, out signedDistance);
+                    break;
+                default:
+                    closest = normal = default;
+                    signedDistance = 0f;
+                    return false;
+            }
+
+            return true;
         }
 
         bool HasValidDimensions()

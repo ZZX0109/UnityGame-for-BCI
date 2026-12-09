@@ -312,6 +312,10 @@ namespace Neuralife.VirtualHand.UpperLimb
                 ref _leftTimestamp, ref _leftAdmission, out _leftFrame);
             ApplySide(SeatedHandSide.Right, _rightCurrent, ref _rightRevision,
                 ref _rightTimestamp, ref _rightAdmission, out _rightFrame);
+            // Complete the hand route before returning from this arm update.
+            // A queued revision invalidates the router output until its
+            // controls have been applied and would otherwise cancel contact.
+            handHost.inputRouter.RouteArticulatedPinchInput(_grant, dt);
         }
 
         /// <summary>Sets one side's target joint values; the other side is untouched.</summary>
@@ -730,12 +734,12 @@ namespace Neuralife.VirtualHand.UpperLimb
             SeatedHandSide side, Vector3 targetBodyM, Quaternion targetRotationBody,
             out UpperLimbIkResult result)
         {
-            EndInputFrameStream(side, "A wrist-target IK command replaced the source-frame stream.");
             result = default;
             if (!TryResolveWristTarget(side, targetBodyM, targetRotationBody,
                     out Vector3 targetCurrentBodyM, out Quaternion targetCurrentBodyRotation,
                     out result))
                 return false;
+            EndInputFrameStream(side, "A wrist-target IK command replaced the source-frame stream.");
             bool assistanceChanged = StoreWristTarget(side, targetBodyM, targetRotationBody.normalized,
                 targetCurrentBodyM, targetCurrentBodyRotation, result);
             if (assistanceChanged) EmitAssistanceChanged(side);
@@ -778,11 +782,11 @@ namespace Neuralife.VirtualHand.UpperLimb
             if (!IsFinite(targetReferenceM) || !targetReferenceRotation.IsFinite())
                 return false;
 
-            EndInputFrameStream(side, "A wrist-target IK command replaced the source-frame stream.");
             if (!TryResolveWristTarget(side, targetReferenceM, targetReferenceRotation,
                     out Vector3 targetCurrentBodyM, out Quaternion targetCurrentBodyRotation,
                     out result))
                 return false;
+            EndInputFrameStream(side, "A wrist-target IK command replaced the source-frame stream.");
             bool assistanceChanged = StoreWristTarget(side, targetReferenceM,
                 targetReferenceRotation.normalized, targetCurrentBodyM,
                 targetCurrentBodyRotation, result, true);
@@ -1569,6 +1573,12 @@ namespace Neuralife.VirtualHand.UpperLimb
 
         bool EnsureGrant() => _grant != null || TryAcquireGrant();
 
+        public bool TryGetManualGraspGrant(out AuthorizedHandInputGrant grant)
+        {
+            grant = _grant;
+            return IsReady && grant != null && grant.Source == AuthorizedHandInputSource.Manual;
+        }
+
         bool TryAcquireGrant()
         {
             if (!handHost || !handHost.isActiveAndEnabled || _grant != null)
@@ -1711,6 +1721,7 @@ namespace Neuralife.VirtualHand.UpperLimb
                 RejectInput(side, side + " arm rig could not accept the admitted state.");
                 return;
             }
+            handHost.inputRouter.ConfirmArticulatedPinchWrist(_grant, side, epoch, revision);
             _lastAdmissionError = string.Empty;
             RecoverInputIfNeeded(side);
 

@@ -6,8 +6,10 @@ using System.IO;
 using System.Linq;
 using Neuralife.VirtualHand.Experiments.PhysicalGrasp;
 using Neuralife.VirtualHand.Interaction;
+using Neuralife.VirtualHand.Interaction.Geometry;
 using Neuralife.VirtualHand.Interaction.Grasp;
 using Neuralife.VirtualHand.Interaction.Grasp.Physics;
+using Neuralife.VirtualHand.UpperLimb;
 using NUnit.Framework;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -291,6 +293,234 @@ namespace Neuralife.VirtualHand.PlayTests.R19
             Assert.That(viewport.z, Is.GreaterThan(camera.nearClipPlane + 0.02f));
             Assert.That(viewport.x, Is.InRange(0.29f, 0.71f));
             Assert.That(viewport.y, Is.InRange(0.26f, 0.74f));
+        }
+
+        [UnityTest]
+        public IEnumerator ProductionScene_DesktopHandoverShowsSingleTransfer()
+        {
+            yield return EditorSceneManager.LoadSceneInPlayMode(ScenePath,
+                new LoadSceneParameters(LoadSceneMode.Single));
+            yield return null;
+            var driver = UnityEngine.Object.FindObjectOfType<PhysicalGraspLabDriver>();
+            driver.SelectScenario((int)PhysicalGraspScenario.LeftToRightHandover);
+            string directory = Environment.GetEnvironmentVariable("NEURALIFE_FINE_PINCH_EVIDENCE_DIR");
+            driver.exportRelativePath = Path.Combine(directory ?? Application.temporaryCachePath,
+                "handover.ndjson");
+            const int id = 101;
+            var target = UnityEngine.Object.FindObjectsOfType<GraspGeometryTarget>()
+                .Single(value => value.objectId == id);
+            var sphere = target.GetComponent<Rigidbody>();
+            yield return null;
+            CaptureScene(driver.experimentCamera, directory, "handover-00-open.png");
+            var stages = new[] { "left_acquire", "receiver_failure_single_tip", "receiver_contact",
+                "left_releases", "right_transports", "right_releases" };
+            for (int i = 0; i < stages.Length; i++)
+            {
+                driver.StepPresetPhase();
+                yield return new WaitForSeconds(1.25f);
+                CaptureScene(driver.experimentCamera, directory, "handover-" + (i + 1) + "-" + stages[i] + ".png");
+                foreach (var skin in driver.contactDriver.handSamplers)
+                {
+                    if (!skin.TryReadBakedSkin(out var vertices, out var fingers))
+                        continue;
+                    if (!string.IsNullOrEmpty(directory) && (i == 1 || i == 2))
+                    {
+                        using var raw = new BinaryWriter(File.Open(Path.Combine(directory, "phase-" + i +
+                            "-" + skin.hand + ".bin"), FileMode.Create));
+                        raw.Write(vertices.Count);
+                        foreach (var vertex in vertices)
+                        {
+                            Vector3 point = vertex - sphere.position;
+                            raw.Write(point.x);
+                            raw.Write(point.y);
+                            raw.Write(point.z);
+                        }
+                        int[] triangles = skin.skinRenderer.sharedMesh.triangles;
+                        raw.Write(triangles.Length);
+                        foreach (int index in triangles) raw.Write(index);
+                    }
+                    float minimum = float.PositiveInfinity, pads = float.PositiveInfinity;
+                    int inside = 0;
+                    for (int j = 0; j < vertices.Count; j++)
+                    {
+                        float s = Vector3.Distance(vertices[j], sphere.position) - target.sphereRadiusM;
+                        if (fingers[j] < 0 || fingers[j] > 1) minimum = Mathf.Min(minimum, s);
+                        else pads = Mathf.Min(pads, s);
+                        if (s < -0.002f) inside++;
+                    }
+                    Debug.Log("HANDOVER " + stages[i] + " " + skin.hand + " minimum nonpad " +
+                        minimum.ToString("F4") + " pad " + pads.ToString("F4") + " inside " + inside);
+                }
+            }
+            var rows = driver.Records.Where(value => value.object_id == id).ToArray();
+            Assert.That(rows.First(value => value.phase == stages[0]).body_position_world_m.y,
+                Is.EqualTo(target.sphereRadiusM).Within(0.002f));
+            var owners = new[] { "Left", "Left", "Left", "Right", "Right", "" };
+            for (int i = 0; i < stages.Length; i++)
+                Assert.That(rows.Last(value => value.phase == stages[i]).owner_hand,
+                    Is.EqualTo(owners[i]), stages[i]);
+            Assert.That(driver.contactDriver.Records.Count(value =>
+                value.ObjectId == id && value.GraspTransition == "HandoverCompleted"), Is.EqualTo(1));
+        }
+
+        [UnityTest]
+        public IEnumerator ProductionScene_ManualArmsAcquireCarryAndReleaseEachBall()
+        {
+            yield return EditorSceneManager.LoadSceneInPlayMode(ScenePath,
+                new LoadSceneParameters(LoadSceneMode.Single));
+            yield return null;
+            var driver = UnityEngine.Object.FindObjectOfType<PhysicalGraspLabDriver>();
+            Assert.That(driver.StartManualMode(), Is.True);
+            yield return new WaitForSeconds(0.70f);
+            Assert.That(driver.ManualContactReady, Is.True);
+            var arms = driver.ManualArms;
+            var host = driver.contactDriver.ActiveGraspHost;
+            string directory = Environment.GetEnvironmentVariable("NEURALIFE_FINE_PINCH_EVIDENCE_DIR");
+            CaptureScene(driver.experimentCamera, directory, "manual-01-initial.png");
+            for (int i = 0; i < 2; i++)
+            {
+                var side = i == 0 ? SeatedHandSide.Left : SeatedHandSide.Right;
+                var hand = host.GetHand(side);
+                var sampler = hand.GetComponent<ElenaSkinContactSampler>();
+                var wrist = i == 0 ? arms.bodyController.leftWrist : arms.bodyController.rightWrist;
+                var otherWrist = i == 0 ? arms.bodyController.rightWrist : arms.bodyController.leftWrist;
+                Vector3 otherPosition = otherWrist.position;
+                var target = UnityEngine.Object.FindObjectsOfType<GraspGeometryTarget>()
+                    .Single(value => value.objectId == 404 + i);
+                Rigidbody ball = target.GetComponent<Rigidbody>();
+                Vector3 start = ball.position;
+                Assert.That(target.sphereRadiusM * 2f, Is.EqualTo(0.030f).Within(0.0001f));
+                Assert.That(ball.useGravity && target.sceneCollider.enabled, Is.True);
+                var fits = ManualPinchPose.Build(hand);
+                for (int channel = 4; channel <= 6; channel++)
+                    fits[channel] *= 0.55f;
+                Assert.That(arms.TrySetHandControls(side, fits), Is.True);
+                yield return new WaitForSeconds(0.60f);
+                Assert.That(TryFitTestSphere(sampler, out Vector3 center), Is.True,
+                    side + " did not open a 30 mm gap with two opposed pads");
+                Vector3 pinch = wrist.position + start - center;
+                Quaternion orientation = wrist.rotation;
+                Debug.Log("MANUAL_DESK " + side + " start=" + start.ToString("F4") +
+                    " wrist=" + wrist.position.ToString("F4") + " wrist orientation=" +
+                    orientation.eulerAngles.ToString("F2") + " pinch=" + pinch.ToString("F4"));
+                Assert.That(arms.TrySetHandControls(side, PoseLibrary.OpenPose(hand)), Is.True);
+                Assert.That(SetDeskWrist(arms, side, pinch + Vector3.up * 0.035f, orientation), Is.True);
+                yield return new WaitForSeconds(0.48f);
+                Assert.That(SetDeskWrist(arms, side, pinch, orientation), Is.True);
+                yield return new WaitForSeconds(0.38f);
+                Assert.That(arms.TrySetHandControls(side, fits), Is.True);
+                yield return new WaitForSeconds(0.62f);
+                Assert.That(host.TryGetGraspOwner(target.objectId, out FingerContactHand owner), Is.True,
+                    side + " wrist error " + Vector3.Distance(wrist.position, pinch).ToString("F4") + " m");
+                Assert.That(owner, Is.EqualTo((FingerContactHand)i));
+                CaptureScene(driver.experimentCamera, directory, "manual-02-" + side + "-at-ball.png");
+                Vector3 lifted = pinch + Vector3.up * 0.035f;
+                yield return MoveDeskHand(arms, side, wrist, pinch, lifted);
+                Assert.That(ball.position.y - start.y, Is.GreaterThan(0.020f));
+                Assert.That(host.TryGetGraspOwner(target.objectId, out owner) && owner == (FingerContactHand)i, Is.True);
+                yield return MoveDeskHand(arms, side, wrist, lifted, lifted + Vector3.forward * 0.045f);
+                Assert.That(ball.position.z - start.z, Is.GreaterThan(0.025f));
+                Assert.That(host.TryGetGraspOwner(target.objectId, out owner) && owner == (FingerContactHand)i, Is.True);
+                CaptureScene(driver.experimentCamera, directory, "manual-03-" + side + "-carrying.png");
+                Assert.That(arms.TrySetHandControls(side, PoseLibrary.OpenPose(hand)), Is.True);
+                yield return new WaitForSeconds(0.7f);
+                CaptureScene(driver.experimentCamera, directory, "manual-04-" + side + "-released.png");
+                ExportDeskEvidence(driver, directory, "manual");
+                Assert.That(host.TryGetGraspOwner(target.objectId, out _), Is.False);
+                Assert.That(driver.executor.TryGetBinding(target.objectId, out _), Is.False);
+                Assert.That(ball.position.y, Is.EqualTo(start.y).Within(0.002f));
+                Assert.That(Vector3.Distance(otherWrist.position, otherPosition), Is.LessThan(0.002f));
+            }
+            driver.UsePresetMode();
+            driver.StepDemo();
+            yield return new WaitForFixedUpdate();
+            yield return new WaitForFixedUpdate();
+            Assert.That(driver.ManualMode, Is.False);
+            Assert.That(driver.Records.Any(value => value.source_type == "REPLAY"), Is.True);
+        }
+
+        static IEnumerator MoveDeskHand(BilateralUpperLimbController arms, SeatedHandSide side,
+            Transform wrist, Vector3 start, Vector3 destination)
+        {
+            int steps = Mathf.CeilToInt(Vector3.Distance(start, destination) / 0.001f);
+            for (int index = 1; index <= steps; index++)
+            {
+                Assert.That(SetDeskWrist(arms, side, Vector3.Lerp(start, destination, index / (float)steps),
+                    wrist.rotation), Is.True);
+                yield return new WaitForSeconds(0.09f);
+            }
+        }
+
+        static bool SetDeskWrist(BilateralUpperLimbController arms, SeatedHandSide hand,
+            Vector3 position, Quaternion orientation)
+        {
+            bool accepted = arms.TrySetWristTargetWorld(hand, position, orientation,
+                UpperLimbInputProvenance.KinematicInference, "physical_grasp_lab_desktop", out var result);
+            if (!accepted)
+                Debug.Log(hand + " wrist target " + position.ToString("F4") +
+                    " returned " + result.status + ": " + arms.LastAdmissionError);
+            return accepted;
+        }
+
+        static void ExportDeskEvidence(PhysicalGraspLabDriver driver, string directory, string name)
+        {
+            if (!string.IsNullOrEmpty(directory))
+                driver.Export(Path.Combine(directory, name + ".ndjson"));
+        }
+
+        static bool TryFitTestSphere(ElenaSkinContactSampler sampler, out Vector3 center)
+        {
+            center = default;
+            if (!sampler.TryReadBakedSkin(out var vertices, out var fingers) ||
+                !sampler.TryGetTipTransform(FingerContactFinger.Thumb, out var thumb, out _) ||
+                !sampler.TryGetTipTransform(FingerContactFinger.Index, out var index, out _))
+                return false;
+            var near = (thumb.position + index.position) * 0.5f;
+            var pad = new List<Vector3>[] { new List<Vector3>(), new List<Vector3>(), new List<Vector3>() };
+            for (int i = 0; i < vertices.Count; i++)
+                if ((vertices[i] - near).sqrMagnitude < 0.065f * 0.065f)
+                    pad[fingers[i] == 0 ? 0 : fingers[i] == 1 ? 1 : 2].Add(vertices[i]);
+            float best = float.PositiveInfinity;
+            for (int x = -18; x <= 18; x++)
+            for (int y = -18; y <= 18; y++)
+            for (int z = -18; z <= 18; z++)
+            {
+                Vector3 probe = near + new Vector3(x, y, z) * 0.001f;
+                Vector3 a = ClosestTo(pad[0], probe);
+                if (a.sqrMagnitude < 0.0133f * 0.0133f || a.sqrMagnitude > 0.0157f * 0.0157f)
+                    continue;
+                Vector3 b = ClosestTo(pad[1], probe);
+                if (b.sqrMagnitude < 0.0133f * 0.0133f || b.sqrMagnitude > 0.0157f * 0.0157f ||
+                    Vector3.Dot(a, b) > -0.45f * a.magnitude * b.magnitude)
+                    continue;
+                if (ClosestTo(pad[2], probe).sqrMagnitude <= 0.0161f * 0.0161f)
+                    continue;
+                float score = Mathf.Abs(a.magnitude - 0.015f) + Mathf.Abs(b.magnitude - 0.015f);
+                if (score >= best)
+                    continue;
+                center = probe;
+                best = score;
+            }
+            Debug.Log("MANUAL_DESK mesh=" + vertices.Count + " center=" + center.ToString("F4") +
+                " thumb=" + thumb.position.ToString("F4") + " index=" + index.position.ToString("F4") +
+                " fit=" + best);
+            return !float.IsInfinity(best);
+        }
+
+        static Vector3 ClosestTo(List<Vector3> vertices, Vector3 point)
+        {
+            Vector3 nearest = new Vector3(1f, 1f, 1f);
+            float best = nearest.sqrMagnitude;
+            for (int i = 0; i < vertices.Count; i++)
+            {
+                Vector3 delta = vertices[i] - point;
+                float distance = delta.sqrMagnitude;
+                if (distance >= best)
+                    continue;
+                nearest = delta;
+                best = distance;
+            }
+            return nearest;
         }
 
         static void CaptureScene(Camera camera, string directory, string name)

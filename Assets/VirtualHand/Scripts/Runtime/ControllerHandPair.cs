@@ -14,7 +14,7 @@ namespace Neuralife.VirtualHand
         public Transform trackingOrigin;
         [Tooltip("Seated body midline: position is a point on the plane and right is its normal.")]
         public Transform sagittalPlane;
-        public enum PoseSource { Hidden, Controller, Mirror, Tracked }
+        public enum PoseSource { Hidden, Controller, Mirror, Tracked, Manual }
         public PoseSource LeftSource { get; private set; }
         public PoseSource RightSource { get; private set; }
 
@@ -142,6 +142,10 @@ namespace Neuralife.VirtualHand
 
         void RenderWrists(GripSample left, GripSample right)
         {
+            // The software session publishes each wrist with its routed fingers.
+            // XR presentation preferences must not mirror or overwrite either wrist.
+            if (inputRouter && inputRouter.HasManualFinePinchRoute)
+                return;
             var origin = trackingOrigin ? trackingOrigin : transform.parent;
             LeftSource = RenderMeasured(SeatedHandSide.Left, left, origin, leftWrist);
             RightSource = RenderMeasured(SeatedHandSide.Right, right, origin, rightWrist);
@@ -155,6 +159,19 @@ namespace Neuralife.VirtualHand
                 if (leftWrist) leftWrist.ApplyTrackedPose(Pose.identity, false);
                 if (rightWrist) rightWrist.ApplyTrackedPose(Pose.identity, false);
             }
+        }
+
+        internal bool ApplyManualFinePinchWrist(SeatedHandSide side, Pose pose)
+        {
+            bool left = side == SeatedHandSide.Left;
+            FirstPersonWrist wrist = left ? leftWrist : rightWrist;
+            if (!CanRender || !wrist)
+                return false;
+            wrist.trackingSpace = trackingOrigin ? trackingOrigin : transform.parent;
+            bool applied = wrist.ApplyCalibratedWristPose(pose);
+            if (left) LeftSource = applied ? PoseSource.Manual : PoseSource.Hidden;
+            else RightSource = applied ? PoseSource.Manual : PoseSource.Hidden;
+            return applied;
         }
 
         PoseSource RenderMeasured(SeatedHandSide side, GripSample sample, Transform origin, FirstPersonWrist wrist)

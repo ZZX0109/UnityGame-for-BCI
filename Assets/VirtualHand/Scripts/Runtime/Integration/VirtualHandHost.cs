@@ -97,10 +97,13 @@ namespace Neuralife.VirtualHand
         readonly ContactSide _leftContact = new ContactSide(), _rightContact = new ContactSide();
         double _contactTime;
         bool _deterministicReplayContactsAuthorized;
+        internal const float ManualPinchEnterM = 0.001f;
+        internal const float ManualPinchExitM = 0.004f;
 
         sealed class ContactSide
         {
             public long Epoch;
+            public AuthorizedHandInputGrant ManualGrant;
             public readonly long[] LastEpoch = new long[5];
             public readonly long[] LastSample = new long[5];
             public readonly bool[] NeedsSeparation = new bool[5];
@@ -372,11 +375,39 @@ namespace Neuralife.VirtualHand
             SynchronizeContacts();
         }
 
+        internal bool SetManualFinePinchContactGrant(AuthorizedHandInputGrant grant,
+            bool articulatedWrist = false)
+        {
+            if (!inputRouter || (grant != null && (!_enabled || !isActiveAndEnabled)) ||
+                !inputRouter.SetManualFinePinchGrant(grant, articulatedWrist))
+                return false;
+            SynchronizeContacts();
+            return true;
+        }
+
+        internal bool TryGetManualFinePinchObservation(SeatedHandSide side,
+            AuthorizedHandInputGrant grant, out long epoch, out long revision, out double timestamp)
+        {
+            epoch = revision = 0;
+            timestamp = 0d;
+            return _enabled && isActiveAndEnabled && inputRouter &&
+                inputRouter.TryGetRoutedManualFinePinch(side, grant, out epoch, out revision,
+                    out timestamp);
+        }
+
         /// <summary>
         /// Feed one collision observation per finger and accepted measurement. The caller supplies
         /// world contact geometry; the host supplies its own monotonic decision timestamp.
         /// </summary>
-        public bool SubmitFingerContact(in FingerContactSample sample, long epoch, long revision)
+        public bool SubmitFingerContact(in FingerContactSample sample, long epoch, long revision) =>
+            SubmitFingerContact(sample, epoch, revision, null);
+
+        internal bool SubmitManualFinePinchContact(in FingerContactSample sample, long epoch,
+            long revision, AuthorizedHandInputGrant grant) =>
+            grant != null && SubmitFingerContact(sample, epoch, revision, grant);
+
+        bool SubmitFingerContact(in FingerContactSample sample, long epoch, long revision,
+            AuthorizedHandInputGrant manualGrant)
         {
             if ((uint)sample.Hand > (uint)FingerContactHand.Right ||
                 (uint)sample.Finger > (uint)FingerContactFinger.Little)
@@ -387,12 +418,22 @@ namespace Neuralife.VirtualHand
             SynchronizeContacts();
             if (_graspResetMask != 0)
                 FlushGraspFrame();
-            if (!TryGetContactFrame(side, out HandTrackingFrame activeFrame,
-                                    out long activeEpoch, out long activeRevision) ||
-                epoch != activeEpoch || revision != activeRevision)
+            long activeEpoch, activeRevision;
+            bool manual = manualGrant != null;
+            if (manual)
+            {
+                if (sample.TruthSource != FingerContactTruthSource.InferredContact ||
+                    !TryGetManualFinePinchObservation(side, manualGrant, out activeEpoch,
+                                                        out activeRevision, out _))
+                    return false;
+            }
+            else if (!TryGetContactFrame(side, out HandTrackingFrame activeFrame,
+                                        out activeEpoch, out activeRevision) ||
+                     (string.Equals(activeFrame.inputSource, "replay", StringComparison.Ordinal) &&
+                      sample.TruthSource == FingerContactTruthSource.ExternalTruth))
                 return false;
-            if (string.Equals(activeFrame.inputSource, "replay", StringComparison.Ordinal) &&
-                sample.TruthSource == FingerContactTruthSource.ExternalTruth)
+            if (epoch != activeEpoch || revision != activeRevision ||
+                contact.ManualGrant != manualGrant)
                 return false;
 
             int finger = (int)sample.Finger;
@@ -407,7 +448,9 @@ namespace Neuralife.VirtualHand
             contact.LastSample[finger] = revision;
             if (!sample.Valid)
             {
-                CancelFinger(sample.Hand, sample.Finger, contact);
+                // An ambiguous pair can become a valid pinch as the operator adjusts it.
+                // A revoked input source still has to separate before re-arming.
+                CancelFinger(sample.Hand, sample.Finger, contact, requireSeparation: !manual);
                 return false;
             }
             if (!Finite(sample.SignedDistance) || !Finite(sample.Point) || !Finite(sample.Normal))
@@ -415,9 +458,10 @@ namespace Neuralife.VirtualHand
                 CancelFinger(sample.Hand, sample.Finger, contact);
                 return false;
             }
+            float exitThreshold = manual ? ManualPinchExitM : _contacts.ExitThreshold;
             if (contact.NeedsSeparation[finger])
             {
-                if (sample.SignedDistance >= _contacts.ExitThreshold)
+                if (sample.SignedDistance >= exitThreshold)
                     contact.NeedsSeparation[finger] = false;
                 return false;
             }
@@ -425,7 +469,8 @@ namespace Neuralife.VirtualHand
             var admitted = sample;
             admitted.Time = NextContactTime();
             int priorCount = _contacts.Events.Count;
-            _contacts.Step(admitted);
+            _contacts.Step(admitted, manual ? ManualPinchEnterM : _contacts.EnterThreshold,
+                exitThreshold);
             ConsumeGraspContacts(priorCount);
             return true;
         }
@@ -433,11 +478,14 @@ namespace Neuralife.VirtualHand
         public FingerContactEvent[] DrainFingerContactEvents() => _contacts.DrainEvents();
 
         /// <summary>Read ownership after submitting the current observation's contact samples.</summary>
-        public bool TryGetGraspOwner(int objectId, out FingerContactHand hand)
+        public bool TryGetGraspOwner(int objectId, out FingerContactHand hand) =>
+            TryGetGraspOwner(objectId, out hand, out _);
+
+        public bool TryGetGraspOwner(int objectId, out FingerContactHand hand, out GraspMode mode)
         {
             SynchronizeContacts();
             FlushGraspFrame();
-            return _grasps.TryGetOwner(objectId, out hand);
+            return _grasps.TryGetOwner(objectId, out hand, out mode);
         }
 
         public GraspTransition[] DrainGraspTransitions()
@@ -484,7 +532,10 @@ namespace Neuralife.VirtualHand
         {
             frame = default;
             long epoch = 0;
-            if (_enabled && isActiveAndEnabled && inputRouter &&
+            var manualGrant = inputRouter ? inputRouter.ManualFinePinchGrant : null;
+            bool manual = TryGetManualFinePinchObservation(side, manualGrant, out epoch,
+                out _, out _);
+            if (!manual && _enabled && isActiveAndEnabled && inputRouter &&
                 inputRouter.TryGetRoutedFrame(side, out var accepted, out long routedEpoch, out _, out bool measured))
             {
                 frame = accepted;
@@ -492,16 +543,20 @@ namespace Neuralife.VirtualHand
                     epoch = routedEpoch;
             }
 
-            if (contact.Epoch != 0 && epoch != contact.Epoch)
+            if (!manual)
+                manualGrant = null;
+            if (contact.Epoch != 0 && (epoch != contact.Epoch || contact.ManualGrant != manualGrant))
                 RevokeContactSide(hand, contact);
             contact.Epoch = epoch;
+            contact.ManualGrant = manualGrant;
             if (epoch == 0)
                 return;
 
             for (var finger = FingerContactFinger.Thumb; finger <= FingerContactFinger.Little; finger++)
             {
                 int index = (int)finger;
-                bool eligible = HasContactJoints(frame, finger);
+                bool eligible = manual ? finger <= FingerContactFinger.Index
+                                       : HasContactJoints(frame, finger);
                 if (contact.Eligible[index] && !eligible)
                     CancelFinger(hand, finger, contact);
                 contact.Eligible[index] = eligible;
@@ -530,14 +585,17 @@ namespace Neuralife.VirtualHand
                 contact.Eligible[i] = false;
             }
             contact.Epoch = 0;
+            contact.ManualGrant = null;
         }
 
-        void CancelFinger(FingerContactHand hand, FingerContactFinger finger, ContactSide contact)
+        void CancelFinger(FingerContactHand hand, FingerContactFinger finger, ContactSide contact,
+                          bool requireSeparation = true)
         {
             int priorCount = _contacts.Events.Count;
             _contacts.CancelHand(hand, finger, NextContactTime());
             ConsumeGraspContacts(priorCount);
-            contact.NeedsSeparation[(int)finger] = true;
+            if (requireSeparation)
+                contact.NeedsSeparation[(int)finger] = true;
         }
 
         double NextContactTime()

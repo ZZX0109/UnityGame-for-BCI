@@ -235,16 +235,21 @@ namespace Neuralife.VirtualHand.Interaction.Grasp
                 throw new ArgumentException("configure at least one valid grasp policy", nameof(policies));
         }
 
-        public bool TryGetOwner(int objectId, out FingerContactHand owner)
+        public bool TryGetOwner(int objectId, out FingerContactHand owner) =>
+            TryGetOwner(objectId, out owner, out _);
+
+        internal bool TryGetOwner(int objectId, out FingerContactHand owner, out GraspMode mode)
         {
             for (int i = 0; i < _hands.Length; i++)
                 if (_hands[i].Grasp?.ObjectId == objectId)
                 {
                     owner = (FingerContactHand)i;
+                    mode = _hands[i].Grasp.Mode;
                     return true;
                 }
 
             owner = default;
+            mode = GraspMode.None;
             return false;
         }
 
