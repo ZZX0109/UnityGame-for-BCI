@@ -96,6 +96,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         [Header("Presentation")]
         public TextMesh statusText;
         public Renderer dropCatcherRenderer;
+        public Camera experimentCamera;
         public bool showOnGui = true;
 
         [Serializable]
@@ -252,6 +253,10 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         bool _manualStepRequested;
         bool _finePinchProfileActive;
         bool _finePinchPresentationActive;
+        Camera _framedFinePinchCamera;
+        Pose _cameraPoseBeforeFinePinch;
+        float _cameraNearClipBeforeFinePinch;
+        float _cameraFieldOfViewBeforeFinePinch;
         float _originalSphereRadiusM;
         Vector3 _originalSphereScale;
         bool _originalUsePreferredDepth;
@@ -1150,7 +1155,29 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                     SuppressFinePinchRenderer(marker.GetComponent<Renderer>());
             foreach (LineRenderer line in contactDriver.contactNormalLines)
                 SuppressFinePinchRenderer(line);
+            FrameFinePinchCamera();
             _finePinchPresentationActive = true;
+        }
+
+        void FrameFinePinchCamera()
+        {
+            if (experimentCamera == null || !experimentCamera.isActiveAndEnabled)
+                return;
+
+            _framedFinePinchCamera = experimentCamera;
+            Transform cameraTransform = experimentCamera.transform;
+            _cameraPoseBeforeFinePinch = new Pose(cameraTransform.localPosition,
+                cameraTransform.localRotation);
+            _cameraNearClipBeforeFinePinch = experimentCamera.nearClipPlane;
+            _cameraFieldOfViewBeforeFinePinch = experimentCamera.fieldOfView;
+
+            // Frame the entire path from the resting ball to the far end of
+            // the transfer. Keep the view fixed while the ball is held and falls.
+            Vector3 origin = BodyForShape(GraspGeometryTarget.SurfaceShape.Sphere).body.position;
+            cameraTransform.position = origin + new Vector3(0.245f, 0.205f, -0.215f);
+            cameraTransform.LookAt(origin + new Vector3(0.049f, 0.035f, 0.012f));
+            experimentCamera.nearClipPlane = 0.03f;
+            experimentCamera.fieldOfView = 48f;
         }
 
         void SuppressFinePinchRenderer(Renderer renderer)
@@ -1167,6 +1194,15 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 if (renderer != null)
                     renderer.forceRenderingOff = false;
             _finePinchSuppressedRenderers.Clear();
+
+            if (_framedFinePinchCamera != null)
+            {
+                _framedFinePinchCamera.transform.SetLocalPositionAndRotation(
+                    _cameraPoseBeforeFinePinch.position, _cameraPoseBeforeFinePinch.rotation);
+                _framedFinePinchCamera.nearClipPlane = _cameraNearClipBeforeFinePinch;
+                _framedFinePinchCamera.fieldOfView = _cameraFieldOfViewBeforeFinePinch;
+            }
+            _framedFinePinchCamera = null;
             _finePinchPresentationActive = false;
         }
 

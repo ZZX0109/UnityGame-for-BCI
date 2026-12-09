@@ -65,6 +65,12 @@ namespace Neuralife.VirtualHand.PlayTests.R19
                 }).ToDictionary(value => value, value => value.forceRenderingOff);
             var visibleRenderers = new[] { surface.GetComponent<Renderer>(), table.GetComponent<Renderer>() }
                 .Concat(contact.handSamplers.Select(value => value.skinRenderer)).ToArray();
+            Camera camera = GameObject.Find("ExperimentCamera").GetComponent<Camera>();
+            Assert.That(driver.experimentCamera, Is.SameAs(camera));
+            Pose authoredCameraPose = new Pose(camera.transform.localPosition,
+                camera.transform.localRotation);
+            float authoredNearClip = camera.nearClipPlane;
+            float authoredFieldOfView = camera.fieldOfView;
             string captureDir = Environment.GetEnvironmentVariable(
                 "NEURALIFE_FINE_PINCH_EVIDENCE_DIR");
             driver.exportRelativePath = Path.Combine(
@@ -76,11 +82,10 @@ namespace Neuralife.VirtualHand.PlayTests.R19
                 value.sceneCollider.gameObject.activeInHierarchy), Is.True);
             driver.StartAutoDemo();
             Vector3 start = sphere.position;
+            AssertBallInFinePinchFrame(camera, start);
 
             var contacts = new List<FingerContactEvent>();
             var transitions = new List<GraspTransition>();
-            Camera camera = captureDir == null ? null :
-                GameObject.Find("ExperimentCamera").GetComponent<Camera>();
             bool capturedGrip = false, capturedMove = false, capturedDrop = false;
             int rows = 0, dropCaptureStep = -1;
             for (int step = 0; step < 480 && !driver.AutoComplete; step++)
@@ -103,7 +108,8 @@ namespace Neuralife.VirtualHand.PlayTests.R19
                 Assert.That(sphere.useGravity, Is.True);
                 Assert.That(surface.enabled && table.enabled &&
                     !Physics.GetIgnoreCollision(surface, table), Is.True);
-                if (camera == null)
+                AssertBallInFinePinchFrame(camera, sphere.position);
+                if (captureDir == null)
                     continue;
 
                 if (!capturedGrip && row.phase == "precision_acquire" &&
@@ -184,19 +190,36 @@ namespace Neuralife.VirtualHand.PlayTests.R19
                 Is.EqualTo(table.bounds.max.y).Within(0.002f));
             Assert.That(sphere.velocity.magnitude, Is.LessThan(0.03f));
             Assert.That(otherRenderers.Keys.All(value => value.forceRenderingOff), Is.True);
-            if (camera != null)
+            if (captureDir != null)
             {
                 CaptureScene(camera, captureDir, "04-settled.png");
                 Assert.That(capturedGrip && capturedMove && capturedDrop, Is.True,
                     "The evidence should include contact, transport, and release above the table.");
             }
 
-            driver.SelectScenario((int)PhysicalGraspScenario.RightSphereRotation);
+            driver.SelectScenario((int)PhysicalGraspScenario.LeftToRightHandover);
             Assert.That(otherRenderers.All(value =>
                 value.Key.forceRenderingOff == value.Value), Is.True,
                 "Selecting another preset must restore the authored visibility.");
-            if (camera != null)
+            Assert.That(Vector3.Distance(camera.transform.localPosition,
+                authoredCameraPose.position), Is.LessThan(0.0001f));
+            Assert.That(Quaternion.Angle(camera.transform.localRotation,
+                authoredCameraPose.rotation), Is.LessThan(0.01f));
+            Assert.That(camera.nearClipPlane, Is.EqualTo(authoredNearClip));
+            Assert.That(camera.fieldOfView, Is.EqualTo(authoredFieldOfView));
+            if (captureDir != null)
+            {
+                yield return null;
                 CaptureScene(camera, captureDir, "05-other-preset.png");
+            }
+        }
+
+        static void AssertBallInFinePinchFrame(Camera camera, Vector3 center)
+        {
+            Vector3 viewport = camera.WorldToViewportPoint(center);
+            Assert.That(viewport.z, Is.GreaterThan(camera.nearClipPlane + 0.02f));
+            Assert.That(viewport.x, Is.InRange(0.29f, 0.71f));
+            Assert.That(viewport.y, Is.InRange(0.26f, 0.74f));
         }
 
         static void CaptureScene(Camera camera, string directory, string name)

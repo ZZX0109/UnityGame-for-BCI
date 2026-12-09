@@ -4152,6 +4152,7 @@ MonoBehaviour:
   exportRelativePath: Assets/VirtualHand/Experiments/PhysicalGrasp/PhysicalGraspTrace.ndjson
   statusText: {fileID: 2074816666}
   dropCatcherRenderer: {fileID: 1517878972}
+  experimentCamera: {fileID: 519507747}
   showOnGui: 1
 --- !u!1001 &1633536557
 PrefabInstance:

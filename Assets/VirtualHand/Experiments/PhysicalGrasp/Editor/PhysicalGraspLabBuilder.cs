@@ -82,6 +82,8 @@ namespace Neuralife.VirtualHand.Editor
             physicalDriver.resetSettleDelayS = 0.05f;
             physicalDriver.statusText = CreateStatusText(contents.Root.transform);
             physicalDriver.dropCatcherRenderer = dropCatcherRenderer;
+            physicalDriver.experimentCamera = contents.Root.transform.Find("ExperimentCamera")
+                .GetComponent<Camera>();
 
             AddContractMarkers(contents.Root.transform);
             ValidateAuthoredScene(contents, executor, physicalDriver, bodies, goals);
