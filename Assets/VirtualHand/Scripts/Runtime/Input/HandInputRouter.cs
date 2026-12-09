@@ -240,6 +240,10 @@ namespace Neuralife.VirtualHand
         public ControllerHandPair controllerPair;
         [SerializeField] XRHandsPoseProvider trackedSource;
         public XRHandsPoseProvider TrackedSource => trackedSource;
+        internal AuthorizedHandInputGrant ManualFinePinchGrant { get; private set; }
+        internal bool HasManualFinePinchRoute =>
+            isActiveAndEnabled && IsIssuedGrant(ManualFinePinchGrant) &&
+            (!trackedSource || trackedSource.AttachedSource == null);
 
         [Tooltip("Additional providers in increasing priority order; untracked inputs have no contact authority.")]
         public IHandPoseProvider[] providers;
@@ -305,6 +309,8 @@ namespace Neuralife.VirtualHand
             public long RoutedEpoch;
             public long RoutedRevision;
             public double TimestampS;
+            public double ReceivedAtS;
+            public bool WristApplied;
             public float[] Controls;
             public bool HasWrist;
             public Vector3 WristPositionM;
@@ -510,6 +516,8 @@ namespace Neuralife.VirtualHand
             lane.Revision = frame.Revision;
             lane.RoutedEpoch = lane.RoutedRevision = 0;
             lane.TimestampS = frame.TimestampS;
+            lane.ReceivedAtS = Time.realtimeSinceStartupAsDouble;
+            lane.WristApplied = false;
             lane.Controls = (float[])frame.Controls20.Clone();
             lane.HasWrist = frame.HasWrist;
             lane.WristPositionM = frame.WristPositionM;
@@ -820,6 +828,41 @@ namespace Neuralife.VirtualHand
                 trackedSource.IsTypedPayloadValid(side);
         }
 
+        internal bool SetManualFinePinchGrant(AuthorizedHandInputGrant grant)
+        {
+            if (grant != null &&
+                (!IsIssuedGrant(grant) || grant.Source != AuthorizedHandInputSource.Manual ||
+                 !controllerPair || (trackedSource && trackedSource.AttachedSource != null)))
+                return false;
+            ManualFinePinchGrant = grant;
+            return true;
+        }
+
+        internal bool TryGetRoutedManualFinePinch(SeatedHandSide side,
+            AuthorizedHandInputGrant grant, out long epoch, out long revision,
+            out double timestamp)
+        {
+            epoch = revision = 0;
+            timestamp = 0d;
+            if (!HasManualFinePinchRoute || grant != ManualFinePinchGrant ||
+                (side != SeatedHandSide.Left && side != SeatedHandSide.Right))
+                return false;
+            Side route = GetSide(side);
+            IngressState state = route.Ingress;
+            LaneState lane = state.Lane(AuthorizedHandInputSource.Manual);
+            if (!route.Driver || !route.Driver.isActiveAndEnabled ||
+                !lane.Active || lane.Grant != grant || !lane.WristApplied ||
+                state.OutputSource != lane.Source || state.WristSource != lane.Source ||
+                !state.Lane(AuthorizedHandInputSource.FinalOutput).Active ||
+                lane.RoutedEpoch != lane.Epoch || lane.RoutedRevision != lane.Revision ||
+                Time.realtimeSinceStartupAsDouble - lane.ReceivedAtS > 0.25d)
+                return false;
+            epoch = lane.Epoch;
+            revision = lane.Revision;
+            timestamp = lane.TimestampS;
+            return true;
+        }
+
         void ApplySide(SeatedHandSide side, Side route, float dt, long updateTick)
         {
             var driver = route.Driver;
@@ -1044,6 +1087,14 @@ namespace Neuralife.VirtualHand
             if (publishOutput)
                 PublishFinalLane(state, selectedControl, selectedWrist,
                                  composition.Controls);
+            if (HasManualFinePinchRoute && selectedWrist == selectedControl &&
+                selectedControl.Grant == ManualFinePinchGrant && !selectedControl.WristApplied)
+            {
+                selectedControl.WristApplied = controllerPair &&
+                    controllerPair.ApplyManualFinePinchWrist(route.Driver.IsMirrored
+                        ? SeatedHandSide.Left : SeatedHandSide.Right,
+                        new Pose(selectedControl.WristPositionM, selectedControl.WristRotation));
+            }
             state.LastRefusal = AuthorizedHandInputRefusal.None;
             // Reserve this hand for the measured update tick even when the
             // settled output needed no new publication. A second caller in

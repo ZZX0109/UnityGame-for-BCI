@@ -16,8 +16,7 @@ namespace Neuralife.VirtualHand.Tests
         {
             GameObject handPrefab = ContinuousArmSleeveStreetHostAssembler.FindActualHandPrefab();
             Assert.IsNotNull(handPrefab, "A prefab containing FirstPersonWrist is required.");
-            Material weave = ContinuousArmSleeveStreetHostAssembler.FindGeneratedWeaveMaterial(handPrefab);
-            Assert.IsNotNull(weave, "The generated First Person Woven Cuff material is required.");
+            Material weave = new Material(Shader.Find("Standard"));
 
             ContinuousArmSleeveStreetHostAssembler.Host host =
                 ContinuousArmSleeveStreetHostAssembler.CreateIsolatedStreetHost(handPrefab, weave);
@@ -73,6 +72,7 @@ namespace Neuralife.VirtualHand.Tests
             finally
             {
                 if (host.root) Object.Destroy(host.root);
+                Object.Destroy(weave);
             }
             yield return null;
         }

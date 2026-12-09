@@ -4145,6 +4145,7 @@ MonoBehaviour:
     goalZone: {fileID: 868948493}
   - objectId: 303
     goalZone: {fileID: 852993657}
+  practiceTable: {fileID: 1147870650}
   autoRun: 1
   autoStepIntervalS: 0.12
   replaySourceStepS: 0.016666668

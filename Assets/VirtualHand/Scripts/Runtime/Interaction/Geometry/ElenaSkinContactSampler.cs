@@ -226,17 +226,8 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
             if (!ValidateTargetAndRig(target, out string reason))
                 return InvalidateAll(reason, samples);
 
-            if (!_hasAcceptedSnapshot || _snapshotEpoch != epoch || _snapshotRevision != revision)
-            {
-                // Commit a key only after its Bake succeeds. A failed newer
-                // observation must not leave an older accepted key reusable.
-                InvalidateAcceptedSnapshot();
-                if (!BakeWorldSnapshot(out reason))
-                    return InvalidateAll(reason, samples);
-                _snapshotEpoch = epoch;
-                _snapshotRevision = revision;
-                _hasAcceptedSnapshot = true;
-            }
+            if (!EnsureAcceptedSnapshot(epoch, revision, out reason))
+                return InvalidateAll(reason, samples);
             return ProjectSnapshot(target, samples, 0f);
         }
 
@@ -260,17 +251,84 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
                 return InvalidateAll("invalid_source_revision", samples);
             if (!ValidateTargetAndRig(target, out string reason))
                 return InvalidateAll(reason, samples);
-            if (!_hasAcceptedSnapshot || _snapshotEpoch != epoch ||
-                _snapshotRevision != revision)
-            {
-                InvalidateAcceptedSnapshot();
-                if (!BakeWorldSnapshot(out reason))
-                    return InvalidateAll(reason, samples);
-                _snapshotEpoch = epoch;
-                _snapshotRevision = revision;
-                _hasAcceptedSnapshot = true;
-            }
+            if (!EnsureAcceptedSnapshot(epoch, revision, out reason))
+                return InvalidateAll(reason, samples);
             return ProjectSnapshot(target, samples, preferredSignedDistanceM);
+        }
+
+        internal bool TrySampleSphereClearance(GraspGeometryTarget target, long epoch,
+            long revision, out SkinSample[] samples, out float minimumHandDistanceM,
+            out float minimumOtherSkinDistanceM)
+        {
+            samples = NewSamples();
+            minimumHandDistanceM = float.NaN;
+            minimumOtherSkinDistanceM = float.NaN;
+            if (!ValidateTargetAndRig(target, out string reason) ||
+                !target.TryValidate(out reason))
+                return InvalidateAll(reason, samples);
+            if (target.shape != GraspGeometryTarget.SurfaceShape.Sphere)
+                return InvalidateAll("sphere_required", samples);
+            if (!EnsureAcceptedSnapshot(epoch, revision, out reason))
+                return InvalidateAll(reason, samples);
+
+            // The deepest vertex exposes penetration that a near-boundary sample can miss.
+            Vector3 center = target.transform.position;
+            float closestHandVertexSqr = float.PositiveInfinity;
+            float closestOtherVertexSqr = float.PositiveInfinity;
+            var closest = new[] { -1, -1, -1, -1, -1 };
+            for (int i = 0; i < _snapshotWorldVertices.Length; i++)
+            {
+                float distanceSqr = (_snapshotWorldVertices[i] - center).sqrMagnitude;
+                closestHandVertexSqr = Mathf.Min(closestHandVertexSqr, distanceSqr);
+                int finger = _fingerByVertex[i];
+                if (finger != (int)FingerContactFinger.Thumb &&
+                    finger != (int)FingerContactFinger.Index)
+                    closestOtherVertexSqr = Mathf.Min(closestOtherVertexSqr, distanceSqr);
+                if (finger >= 0 && (closest[finger] < 0 ||
+                    distanceSqr < (_snapshotWorldVertices[closest[finger]] - center).sqrMagnitude))
+                    closest[finger] = i;
+            }
+            minimumHandDistanceM = Mathf.Sqrt(closestHandVertexSqr) - target.sphereRadiusM;
+            minimumOtherSkinDistanceM = Mathf.Sqrt(closestOtherVertexSqr) - target.sphereRadiusM;
+            bool complete = IsFinite(minimumHandDistanceM) && IsFinite(minimumOtherSkinDistanceM);
+            for (int finger = 0; finger < closest.Length; finger++)
+            {
+                int vertex = closest[finger];
+                if (vertex < 0)
+                {
+                    InvalidSample("no_distal_skin_vertex", ref samples[finger]);
+                    complete = false;
+                    continue;
+                }
+                if (!target.TryProject(_snapshotWorldVertices[vertex], out var projection))
+                {
+                    InvalidSample(projection.InvalidReason, ref samples[finger]);
+                    complete = false;
+                    continue;
+                }
+                ReadVertex(ref samples[finger], vertex, projection);
+            }
+            return complete;
+        }
+
+        bool EnsureAcceptedSnapshot(long epoch, long revision, out string reason)
+        {
+            reason = string.Empty;
+            if (epoch <= 0 || revision <= 0)
+            {
+                reason = "invalid_source_epoch";
+                return false;
+            }
+            if (_hasAcceptedSnapshot && _snapshotEpoch == epoch && _snapshotRevision == revision)
+                return true;
+            // A failed newer bake must not leave an older accepted key reusable.
+            InvalidateAcceptedSnapshot();
+            if (!BakeWorldSnapshot(out reason))
+                return false;
+            _snapshotEpoch = epoch;
+            _snapshotRevision = revision;
+            _hasAcceptedSnapshot = true;
+            return true;
         }
 
         /// <summary>Discard the keyed mesh snapshot after a source revocation or reset.</summary>
@@ -378,13 +436,7 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
                     allValid = false;
                     continue;
                 }
-                int vertex = bestIndex[finger];
-                samples[finger].Valid = true;
-                samples[finger].TipBonePath = _tipPaths[finger];
-                samples[finger].HandSurfaceWorldM = _snapshotWorldVertices[vertex];
-                samples[finger].HandSurfaceNormalWorld = _snapshotWorldNormals[vertex];
-                samples[finger].SourceVertexIndex = vertex;
-                samples[finger].Surface = bestProjection[finger];
+                ReadVertex(ref samples[finger], bestIndex[finger], bestProjection[finger]);
             }
             return allValid;
         }
@@ -414,13 +466,18 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
             }
             if (bestIndex < 0)
                 return InvalidSample("no_distal_skin_vertex", ref sample);
-            sample.Valid = true;
-            sample.TipBonePath = _tipPaths[finger];
-            sample.HandSurfaceWorldM = _snapshotWorldVertices[bestIndex];
-            sample.HandSurfaceNormalWorld = _snapshotWorldNormals[bestIndex];
-            sample.SourceVertexIndex = bestIndex;
-            sample.Surface = bestProjection;
+            ReadVertex(ref sample, bestIndex, bestProjection);
             return true;
+        }
+
+        void ReadVertex(ref SkinSample sample, int vertex, GraspGeometryTarget.Projection projection)
+        {
+            sample.Valid = true;
+            sample.TipBonePath = _tipPaths[(int)sample.Finger];
+            sample.HandSurfaceWorldM = _snapshotWorldVertices[vertex];
+            sample.HandSurfaceNormalWorld = _snapshotWorldNormals[vertex];
+            sample.SourceVertexIndex = vertex;
+            sample.Surface = projection;
         }
 
         SkinSample[] NewSamples()

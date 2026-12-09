@@ -8,8 +8,7 @@ namespace Neuralife.VirtualHand.Editor
 {
     /// <summary>
     /// Small editor-only fixture assembler for testing the sleeve in an isolated host.
-    /// It locates and instantiates the project's real FirstPersonWrist prefab without calling
-    /// FirstPersonWristCuffBuilder or changing the imported hand assets.
+    /// It instantiates the saved hand prefab and uses the test's material.
     /// </summary>
     public static class ContinuousArmSleeveStreetHostAssembler
     {
@@ -29,52 +28,13 @@ namespace Neuralife.VirtualHand.Editor
         }
 
         public static GameObject FindActualHandPrefab()
-        {
-            string[] guids = AssetDatabase.FindAssets("t:Prefab");
-            GameObject best = null;
-            int bestScore = int.MinValue;
-            for (int i = 0; i < guids.Length; i++)
-            {
-                string path = AssetDatabase.GUIDToAssetPath(guids[i]);
-                GameObject candidate = AssetDatabase.LoadAssetAtPath<GameObject>(path);
-                if (!candidate || !candidate.GetComponentInChildren<FirstPersonWrist>(true))
-                    continue;
-
-                int score = 0;
-                if (candidate.name.IndexOf("hand", StringComparison.OrdinalIgnoreCase) >= 0) score += 10;
-                if (candidate.GetComponent<FirstPersonWrist>()) score += 4;
-                if (candidate.GetComponentInChildren<SkinnedMeshRenderer>(true)) score += 2;
-                if (HasWovenMaterial(candidate)) score += 6;
-                if (score > bestScore)
-                {
-                    best = candidate;
-                    bestScore = score;
-                }
-            }
-            return best;
-        }
-
-        public static Material FindGeneratedWeaveMaterial(GameObject handPrefab = null)
-        {
-            Material fromPrefab = FindWovenMaterial(handPrefab);
-            if (fromPrefab) return fromPrefab;
-
-            string[] guids = AssetDatabase.FindAssets("t:Material");
-            for (int i = 0; i < guids.Length; i++)
-            {
-                string path = AssetDatabase.GUIDToAssetPath(guids[i]);
-                Material material = AssetDatabase.LoadAssetAtPath<Material>(path);
-                if (IsWovenMaterial(material)) return material;
-            }
-            return null;
-        }
+            => AssetDatabase.LoadAssetAtPath<GameObject>("Assets/VirtualHand/Prefabs/ElenaFF/FirstPersonHands.prefab");
 
         public static Host CreateIsolatedStreetHost(GameObject handPrefab, Material weaveMaterial,
             Transform streetHostRoot = null)
         {
             if (!handPrefab) throw new ArgumentNullException("handPrefab");
-            if (!weaveMaterial) weaveMaterial = FindGeneratedWeaveMaterial(handPrefab);
-            if (!weaveMaterial) throw new InvalidOperationException("The generated woven cuff material was not found.");
+            if (!weaveMaterial) throw new ArgumentNullException(nameof(weaveMaterial));
 
             Host host = new Host();
             host.root = new GameObject("Continuous Arm Sleeve Street Host");
@@ -143,27 +103,6 @@ namespace Neuralife.VirtualHand.Editor
             return node.transform;
         }
 
-        private static bool HasWovenMaterial(GameObject root)
-        {
-            return FindWovenMaterial(root) != null;
-        }
-
-        private static Material FindWovenMaterial(GameObject root)
-        {
-            if (!root) return null;
-            Renderer[] renderers = root.GetComponentsInChildren<Renderer>(true);
-            for (int i = 0; i < renderers.Length; i++)
-            {
-                Material material = renderers[i] ? renderers[i].sharedMaterial : null;
-                if (IsWovenMaterial(material)) return material;
-            }
-            return null;
-        }
-
-        private static bool IsWovenMaterial(Material material)
-        {
-            return material && material.name.IndexOf("First Person Woven Cuff", StringComparison.OrdinalIgnoreCase) >= 0;
-        }
     }
 }
 #endif

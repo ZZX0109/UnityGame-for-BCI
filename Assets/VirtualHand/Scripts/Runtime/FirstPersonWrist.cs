@@ -7,6 +7,7 @@ namespace Neuralife.VirtualHand
     {
         public Transform trackingSpace;
         public Transform visualRoot;
+        public Transform bareForearm;
         public Vector3 wristPositionOffset;
         public Vector3 wristRotationOffsetEuler;
 
@@ -69,11 +70,7 @@ namespace Neuralife.VirtualHand
 
             transform.SetPositionAndRotation(targetPosition, targetRotation);
 
-            if (lastSafeVisualRoot != null && lastSafeVisualRoot != visualRoot)
-                SetInactiveIfSafe(lastSafeVisualRoot);
-
-            lastSafeVisualRoot = visualRoot;
-            SetActiveIfNeeded(visualRoot, true);
+            ShowConfiguredVisuals();
             return true;
         }
 
@@ -94,6 +91,7 @@ namespace Neuralife.VirtualHand
         private void HideVisuals()
         {
             SetInactiveIfSafe(visualRoot);
+            SetInactiveIfSafe(bareForearm);
 
             if (lastSafeVisualRoot != visualRoot)
                 SetInactiveIfSafe(lastSafeVisualRoot);
@@ -110,8 +108,17 @@ namespace Neuralife.VirtualHand
             if (visualRoot == null || visualRoot == transform || !visualRoot.IsChildOf(transform))
                 return;
 
+            ShowConfiguredVisuals();
+        }
+
+        void ShowConfiguredVisuals()
+        {
+            if (lastSafeVisualRoot != visualRoot)
+                SetInactiveIfSafe(lastSafeVisualRoot);
             lastSafeVisualRoot = visualRoot;
             SetActiveIfNeeded(visualRoot, true);
+            if (bareForearm && bareForearm != transform && bareForearm.IsChildOf(transform))
+                SetActiveIfNeeded(bareForearm, true);
         }
 
         private void SetInactiveIfSafe(Transform candidate)

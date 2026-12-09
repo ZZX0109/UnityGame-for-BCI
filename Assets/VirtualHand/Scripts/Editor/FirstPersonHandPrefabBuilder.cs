@@ -16,11 +16,18 @@ namespace Neuralife.VirtualHand.Editor
             var root = new GameObject("FirstPersonHands");
             try
             {
+                var savedRoot = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabPath);
+                var savedPair = savedRoot ? savedRoot.GetComponent<ControllerHandPair>() : null;
+                if (!savedPair || !savedPair.leftWrist || !savedPair.rightWrist ||
+                    !savedPair.leftWrist.bareForearm || !savedPair.rightWrist.bareForearm)
+                    throw new InvalidOperationException("The saved forearm bindings are required.");
                 var pair = root.AddComponent<ControllerHandPair>();
                 var pointer = root.AddComponent<ControllerIndexPointer>();
                 pointer.handPair = pair;
                 BuildHand(root.transform, true, out pair.leftWrist, out pair.leftHand, out pointer.leftIndexAnatomy);
                 BuildHand(root.transform, false, out pair.rightWrist, out pair.rightHand, out pointer.rightIndexAnatomy);
+                CopySkin(savedPair.leftWrist, pair.leftWrist);
+                CopySkin(savedPair.rightWrist, pair.rightWrist);
 
                 var appearance = root.AddComponent<HandAppearanceController>();
                 appearance.blueShader = AssetDatabase.LoadAssetAtPath<Shader>(
@@ -34,6 +41,43 @@ namespace Neuralife.VirtualHand.Editor
                 if (!saved) throw new InvalidOperationException("Could not save first-person hand prefab.");
             }
             finally { UnityEngine.Object.DestroyImmediate(root); }
+        }
+
+        static void CopySkin(FirstPersonWrist source, FirstPersonWrist wrist)
+        {
+            var sourcePalm = source.visualRoot.GetComponentInChildren<SkinnedMeshRenderer>(true);
+            var palm = wrist.visualRoot.GetComponentInChildren<SkinnedMeshRenderer>(true);
+            palm.sharedMesh = sourcePalm.sharedMesh;
+            palm.sharedMaterials = sourcePalm.sharedMaterials;
+
+            var graft = new GameObject(source.bareForearm.name);
+            graft.layer = palm.gameObject.layer;
+            graft.transform.SetParent(wrist.transform, false);
+            var arm = graft.AddComponent<SkinnedMeshRenderer>();
+            var sourceArm = source.bareForearm.GetComponent<SkinnedMeshRenderer>();
+            arm.sharedMesh = sourceArm.sharedMesh;
+            arm.sharedMaterials = sourceArm.sharedMaterials;
+            arm.quality = sourceArm.quality;
+            arm.updateWhenOffscreen = sourceArm.updateWhenOffscreen;
+            arm.localBounds = sourceArm.localBounds;
+            Transform[] bones = sourceArm.bones;
+            Transform[] sourceBones = sourcePalm.bones;
+            Transform[] rebuiltBones = palm.bones;
+            for (int i = 0; i < bones.Length; i++)
+            {
+                if (bones[i] == source.transform)
+                    bones[i] = wrist.transform;
+                else
+                {
+                    int index = Array.IndexOf(sourceBones, bones[i]);
+                    if (index < 0)
+                        throw new InvalidOperationException("The forearm references a missing palm bone.");
+                    bones[i] = rebuiltBones[index];
+                }
+            }
+            arm.bones = bones;
+            arm.rootBone = wrist.transform;
+            wrist.bareForearm = graft.transform;
         }
 
         [MenuItem("Neuralife/VirtualHand/Export First Person Hands")]
@@ -87,7 +131,6 @@ namespace Neuralife.VirtualHand.Editor
             anatomy = new ControllerIndexPointer.IndexAnatomy {
                 baseJoint = Bone("index_03"), tip = Bone("index_03.R_end")
             };
-            FirstPersonWristCuffBuilder.Build(visual.transform, pivot, Bone("middle_01"), Bone("index_01"), Bone("pinky_01"), left);
         }
     }
 }

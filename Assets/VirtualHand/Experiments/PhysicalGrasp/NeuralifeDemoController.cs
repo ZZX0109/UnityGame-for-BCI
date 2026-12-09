@@ -1,5 +1,7 @@
 using System;
 using System.Collections;
+using System.Globalization;
+using System.IO;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using Neuralife.VirtualHand.Experiments.ContactGrasp;
@@ -22,6 +24,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
     /// Prototype uses the H12 positioned-contact ingress (software/manual
     /// only) and is explicitly not ten-finger typing.
     /// </summary>
+    [DefaultExecutionOrder(-6)] // Submit before HandInputRouter's Update.
     [DisallowMultipleComponent]
     public sealed class NeuralifeDemoController : MonoBehaviour
     {
@@ -31,6 +34,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             PhysicalGraspReplay = 1,
             InHandManipulationReplay = 2,
             KeyboardPrototype = 3,
+            FreeFinePinch = 4,
         }
 
         public enum DemoHand { Left = 0, Right = 1 }
@@ -59,14 +63,24 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         KeyboardLabSceneDriver _keyboardDriver;
         GameObject _keyboardRoot;
 
-        readonly float[] _leftControls = OpenControls();
-        readonly float[] _rightControls = OpenControls();
-        Vector3 _wristPosition;
-        Quaternion _wristRotation = Quaternion.identity;
-        bool _wristSet;
-        int _lastSubmitFrame = -1;
+        sealed class ManualHand
+        {
+            public float[] Controls = OpenControls();
+            public Pose DesiredWrist = Pose.identity;
+            public Pose Wrist = Pose.identity;
+            public Vector3 Euler;
+            public bool HasWrist;
+            public int LastSubmitFrame = -1;
+        }
+
+        readonly ManualHand[] _hands = { new ManualHand(), new ManualHand() };
+        DemoHand _practiceHand;
+        bool _oppositeView;
+        Vector2 _pinchScroll;
+        string _evidenceDirectory;
+        string _editingField;
+        string _editingText;
         int _heldFrames;
-        bool _manualAuthorizedThisMode;
         string _status = "loading lab scene";
 
         static float[] OpenControls()
@@ -121,13 +135,12 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 HideStatusText(_stage2);
             HideStatusText(_physicalLab);
             var contactDriver = FindObjectOfType<ContactGraspLabDriver>(true);
-            if (contactDriver != null)
+            if (contactDriver != null && contactDriver.statusText != null)
                 contactDriver.statusText.gameObject.SetActive(false);
 
             foreach (var name in new[] {
                 "ContactGraspStatus", "PhysicalGraspStatus",   // giant center texts
-                "FiveFingerContactVisualization",              // contact-normal lines
-                "ReusableContactTargets" })                    // debug target markers
+                "FiveFingerContactVisualization" })             // contact-normal lines
             {
                 var go = GameObject.Find(name);
                 if (go != null) go.SetActive(false);
@@ -200,12 +213,18 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         {
             if (!LabReady && !CacheChain())
                 return false;
+            if (mode == DemoMode.FreeFinePinch && !_physicalLab.contactDriver.CanUseManualRoute)
+            {
+                _status = "Free Fine Pinch requires the lab's own tracked route to be free.";
+                return false;
+            }
             ClearModeState();
             // Mode-level input exclusivity (R20 output-ownership decision, A).
             // Ownership is claimed BEFORE the mode is entered, so a mode can
             // never run in a half-owned state where an authorized software
             // lane and a replay source both have a claim on the same rig.
-            if (mode == DemoMode.JointControl && !ClaimTrackedRouteForManual())
+            if ((mode == DemoMode.JointControl || mode == DemoMode.FreeFinePinch) &&
+                !ClaimTrackedRouteForManual())
                 return false;
             if ((mode == DemoMode.PhysicalGraspReplay ||
                  mode == DemoMode.InHandManipulationReplay) &&
@@ -223,6 +242,23 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                     else
                         _status = "Joint Control · authorization refused";
                     break;
+
+                case DemoMode.FreeFinePinch:
+                    _physicalLab.externalExperimentControl = true;
+                    _physicalLab.autoRun = false;
+                    if (!AuthorizeManual() || !_physicalLab.StartManualFinePinch(_grant))
+                    {
+                        ReleaseManualGrant();
+                        _status = "Free Fine Pinch could not open the manual tabletop.";
+                        return false;
+                    }
+                    BeginPracticePose();
+                    _evidenceDirectory = Path.Combine(Application.persistentDataPath, "FreeFinePinch",
+                        DateTime.Now.ToString("yyyyMMdd-HHmmss-fff"));
+                    _oppositeView = false;
+                    FramePracticeCamera();
+                    _status = "Choose either 30 mm ball by moving the selected hand.";
+                    return true;
 
                 case DemoMode.PhysicalGraspReplay:
                     _physicalLab.externalExperimentControl = false;
@@ -259,16 +295,16 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
 
         void ClearModeState()
         {
-            if (_grant != null && _host != null)
-                _host.RevokeAuthorizedInput(_grant);
-            _grant = null;
-            _manualAuthorizedThisMode = false;
+            ReleaseManualGrant();
             _status = string.Empty;
-            // A new mode starts from the open pose with no wrist, otherwise the
-            // previous mode's held pose would stream into the next one.
-            _wristSet = false;
-            Array.Copy(OpenControls(), _leftControls, 20);
-            Array.Copy(OpenControls(), _rightControls, 20);
+            foreach (var hand in _hands)
+            {
+                hand.HasWrist = false;
+                hand.Wrist = hand.DesiredWrist = Pose.identity;
+                hand.Euler = Vector3.zero;
+                hand.LastSubmitFrame = -1;
+                hand.Controls = OpenControls();
+            }
 
             if (_physicalLab != null)
             {
@@ -283,8 +319,24 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             if (_executor != null)
                 _executor.ReleaseAll();       // no stale target survives a mode switch
             if (_keyboardRoot != null)
-                _keyboardRoot.SetActive(CurrentMode == DemoMode.KeyboardPrototype);
+                _keyboardRoot.SetActive(false);
             _keyboardStep = 0;
+            if (Camera.main != null)
+                Camera.main.rect = new Rect(0f, 0f, 1f, 1f);
+        }
+
+        void OnDisable()
+        {
+            ReleaseManualGrant();
+            if (_physicalLab != null && CurrentMode == DemoMode.FreeFinePinch)
+                _physicalLab.StopManualFinePinch();
+        }
+
+        void ReleaseManualGrant()
+        {
+            if (_grant != null && _host != null)
+                _host.RevokeAuthorizedInput(_grant);
+            _grant = null;
         }
 
         /// <summary>
@@ -338,7 +390,6 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                     ManualSourceId, out var grant, out var decision))
             {
                 _grant = grant;
-                _manualAuthorizedThisMode = true;
                 return true;
             }
             _status = "authorization refused: " + decision.Refusal + " " + decision.Detail;
@@ -352,46 +403,48 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         /// </summary>
         public bool SubmitManual(DemoHand hand, float[] controls20)
         {
-            if (CurrentMode != DemoMode.JointControl || _grant == null || controls20 == null ||
+            if (!AcceptsManualInput || _grant == null || (uint)hand >= _hands.Length ||
+                controls20 == null ||
                 controls20.Length != 20)
                 return false;
-            var side = hand == DemoHand.Left ? SeatedHandSide.Left : SeatedHandSide.Right;
-            var controls = (float[])controls20.Clone();
-            _lastSubmitFrame = Time.frameCount;
-            if (hand == DemoHand.Left) Array.Copy(controls, _leftControls, 20);
-            else Array.Copy(controls, _rightControls, 20);
-            _revision++;
-            var frame = new AuthorizedHandInputFrame(side, AuthorizedHandInputSource.Manual,
-                ManualSourceId, _epoch, _revision, StampFor(_revision), controls);
-            return _host.TrySubmitAuthorizedInput(_grant, in frame, out var decision) && decision.Accepted;
+            foreach (float value in controls20)
+                if (!(value >= 0f && value <= 1f))
+                    return false;
+            Array.Copy(controls20, _hands[(int)hand].Controls, 20);
+            return CurrentMode == DemoMode.FreeFinePinch || StreamHeldPose(hand);
         }
 
         /// <summary>Wrist pose for the same authorized lane (metres, whole quaternion).</summary>
         public bool SubmitWrist(DemoHand hand, Vector3 positionM, Quaternion rotation)
         {
-            if (CurrentMode != DemoMode.JointControl || _grant == null)
+            if (!AcceptsManualInput || _grant == null || (uint)hand >= _hands.Length ||
+                !Finite(positionM.sqrMagnitude) ||
+                !(Quaternion.Dot(rotation, rotation) > 0f) ||
+                !Finite(Quaternion.Dot(rotation, rotation)))
                 return false;
-            _lastSubmitFrame = Time.frameCount;
-            _wristPosition = positionM;
-            _wristRotation = rotation;
-            _wristSet = true;
-            var side = hand == DemoHand.Left ? SeatedHandSide.Left : SeatedHandSide.Right;
-            // A wrist update must not touch the joint pose: the operator is
-            // moving the hand, not resetting the fingers to open.
-            var controls = (float[])(hand == DemoHand.Left ? _leftControls : _rightControls).Clone();
-            _revision++;
-            var frame = new AuthorizedHandInputFrame(side, AuthorizedHandInputSource.Manual,
-                ManualSourceId, _epoch, _revision, StampFor(_revision), controls,
-                hasWrist: true, wristPositionM: positionM, wristRotationXyzw: rotation);
-            return _host.TrySubmitAuthorizedInput(_grant, in frame, out var decision) && decision.Accepted;
+            var state = _hands[(int)hand];
+            state.DesiredWrist = new Pose(positionM, rotation);
+            Vector3 euler = rotation.eulerAngles;
+            state.Euler = new Vector3(Mathf.DeltaAngle(0f, euler.x),
+                Mathf.DeltaAngle(0f, euler.y), Mathf.DeltaAngle(0f, euler.z));
+            state.HasWrist = true;
+            if (CurrentMode == DemoMode.FreeFinePinch)
+                return true;
+            state.Wrist = state.DesiredWrist;
+            return StreamHeldPose(hand);
         }
+
+        bool AcceptsManualInput => CurrentMode == DemoMode.JointControl ||
+                                   CurrentMode == DemoMode.FreeFinePinch;
+
+        static bool Finite(float value) => !float.IsNaN(value) && !float.IsInfinity(value);
 
         /// <summary>Diagnostics only: how many frames the held pose streamed.</summary>
         public int HeldFrames => _heldFrames;
         public long LaneEpoch => _epoch;
 
         public float[] Controls(DemoHand hand) =>
-            (float[])(hand == DemoHand.Left ? _leftControls : _rightControls).Clone();
+            (float[])_hands[(int)hand].Controls.Clone();
 
         /// <summary>
         /// An authorized software lane is an input SOURCE, not a one-shot
@@ -402,37 +455,46 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         /// </summary>
         void Update()
         {
-            if (CurrentMode != DemoMode.JointControl || _host == null)
+            if (!AcceptsManualInput || _host == null || _grant == null)
                 return;
-            if (_grant == null)
-                return;   // EnterMode owns re-authorization; no per-frame retry.
-            // One frame per tick. An explicit SubmitManual/SubmitWrist already
-            // spoke for this frame; adding a second frame with the same
-            // timestamp would be refused as non-monotonic.
-            if (_lastSubmitFrame == Time.frameCount)
-                return;
-            _lastSubmitFrame = Time.frameCount;
+            if (CurrentMode == DemoMode.FreeFinePinch)
+            {
+                // Limit the operator's commanded speed, including after a slow render frame.
+                // This uses only that hand's input, never a target or a contact result.
+                float dt = Mathf.Min(Time.unscaledDeltaTime, 0.025f);
+                foreach (var hand in _hands)
+                {
+                    hand.Wrist.position = Vector3.MoveTowards(hand.Wrist.position,
+                        hand.DesiredWrist.position, dt * 0.030f);
+                    hand.Wrist.rotation = Quaternion.RotateTowards(hand.Wrist.rotation,
+                        hand.DesiredWrist.rotation, dt * 45f);
+                }
+            }
             _heldFrames++;
-            StreamHeldPose(SeatedHandSide.Left, _leftControls);
-            StreamHeldPose(SeatedHandSide.Right, _rightControls);
+            if (_hands[0].LastSubmitFrame != Time.frameCount)
+                StreamHeldPose(DemoHand.Left);
+            if (_grant != null && _hands[1].LastSubmitFrame != Time.frameCount)
+                StreamHeldPose(DemoHand.Right);
         }
 
         // Two frames can land in the same Unity tick (the held-pose stream and
         // an explicit operator submit share Time.unscaledTime), and the lane
         // demands a strictly increasing timestamp. Fold the monotonic revision
         // into sub-millisecond space instead of dropping one of the two frames.
-        static double StampFor(long revision) => Time.unscaledTime + revision * 1e-6;
+        static double StampFor(long revision) => Time.unscaledTimeAsDouble + revision * 1e-6;
 
-        void StreamHeldPose(SeatedHandSide side, float[] controls)
+        bool StreamHeldPose(DemoHand hand)
         {
+            var state = _hands[(int)hand];
+            state.LastSubmitFrame = Time.frameCount;
+            var side = hand == DemoHand.Left ? SeatedHandSide.Left : SeatedHandSide.Right;
             _revision++;
             var frame = new AuthorizedHandInputFrame(side, AuthorizedHandInputSource.Manual,
                 ManualSourceId, _epoch, _revision, StampFor(_revision),
-                (float[])controls.Clone(), hasWrist: _wristSet,
-                wristPositionM: _wristPosition, wristRotationXyzw: _wristRotation);
-            if (_host.TrySubmitAuthorizedInput(_grant, in frame, out var decision) ||
-                decision.Accepted)
-                return;
+                state.Controls, hasWrist: state.HasWrist,
+                wristPositionM: state.Wrist.position, wristRotationXyzw: state.Wrist.rotation);
+            if (_host.TrySubmitAuthorizedInput(_grant, in frame, out var decision) && decision.Accepted)
+                return true;
             // A capability that was revoked or refused outright is spent; stop
             // streaming it. A lane preempted by a tracked source recovers on
             // its own once that source stops publishing, so it is left alone:
@@ -442,6 +504,32 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 decision.Refusal == AuthorizedHandInputRefusal.Unauthorized ||
                 decision.Refusal == AuthorizedHandInputRefusal.HostDisabled)
                 _grant = null;
+            return false;
+        }
+
+        void BeginPracticePose()
+        {
+            for (int i = 0; i < _hands.Length; i++)
+            {
+                var hand = _hands[i];
+                var parked = new Vector3(i == 0 ? -0.24f : 0.24f, 0.16f, -0.43f);
+                hand.Wrist = hand.DesiredWrist = new Pose(parked, Quaternion.identity);
+                hand.HasWrist = true;
+            }
+            _practiceHand = DemoHand.Left;
+        }
+
+        void FramePracticeCamera()
+        {
+            var camera = Camera.main;
+            if (camera == null)
+                return;
+            float panelWidth = Mathf.Min(0.48f, 375f / Screen.width);
+            camera.rect = new Rect(panelWidth, 0f, 1f - panelWidth, 1f);
+            Vector3 focus = new Vector3(0f, 0.065f, -0.29f);
+            camera.transform.position = focus + (_oppositeView
+                ? new Vector3(0.36f, 0.33f, -0.34f) : new Vector3(-0.16f, 0.51f, -0.39f));
+            camera.transform.LookAt(focus);
         }
 
         public bool TryGetSnapshot(SeatedHandSide side, out AuthorizedHandInputSnapshot snapshot)
@@ -516,31 +604,36 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
 
         // --------------------------------------------------------- UI panel ---
 
+        static readonly string[] ModeLabels =
+            { "Joint Control", "Physical Replay", "In-Hand Replay", "Keyboard", "Free Fine Pinch" };
+
         void OnGUI()
         {
-            GUI.skin = GUI.skin ?? GUI.skin;
-            GUILayout.BeginArea(new Rect(8f, 8f, 430f, Screen.height - 16f));
+            float width = CurrentMode == DemoMode.FreeFinePinch ? 355f : 430f;
+            GUILayout.BeginArea(new Rect(8f, 8f, width, Screen.height - 16f));
             GUILayout.BeginVertical("box");
             GUILayout.Label("Neuralife R20 · Unified Technical Demo", GUI.skin.box);
             GUILayout.Label("Mode: " + CurrentMode + (LabReady ? "" : " [lab not loaded]"));
             GUILayout.Label("Input lane: " + LaneForMode());
             GUILayout.Label(_status);
 
-            GUILayout.BeginHorizontal();
-            foreach (DemoMode mode in Enum.GetValues(typeof(DemoMode)))
-                if (GUILayout.Button(mode.ToString()))
-                    EnterMode(mode);
-            GUILayout.EndHorizontal();
+            int chosen = GUILayout.SelectionGrid((int)CurrentMode, ModeLabels, 2);
+            if (chosen != (int)CurrentMode)
+                EnterMode((DemoMode)chosen);
 
-            if (CurrentMode == DemoMode.JointControl)
-                DrawJointPanel();
-            else if (CurrentMode == DemoMode.PhysicalGraspReplay ||
-                     CurrentMode == DemoMode.InHandManipulationReplay)
-                DrawReplayPanel();
-            else if (CurrentMode == DemoMode.KeyboardPrototype)
-                DrawKeyboardPanel();
-
-            DrawStatePanel();
+            if (CurrentMode == DemoMode.FreeFinePinch)
+                DrawFreeFinePinchPanel();
+            else
+            {
+                if (CurrentMode == DemoMode.JointControl)
+                    DrawJointPanel();
+                else if (CurrentMode == DemoMode.PhysicalGraspReplay ||
+                         CurrentMode == DemoMode.InHandManipulationReplay)
+                    DrawReplayPanel();
+                else if (CurrentMode == DemoMode.KeyboardPrototype)
+                    DrawKeyboardPanel();
+                DrawStatePanel();
+            }
             GUILayout.EndVertical();
             GUILayout.EndArea();
         }
@@ -557,15 +650,14 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                     controls[i] = GUILayout.HorizontalSlider(controls[i], 0f, 1f, GUILayout.Width(300f));
                 if (GUILayout.Button("Apply " + hand + " 20 channels"))
                     SubmitManual(hand, controls);
-            }
-            _wristPosition = new Vector3(
-                GUILayout.HorizontalSlider(_wristPosition.x, -0.2f, 0.2f, GUILayout.Width(200f)),
-                GUILayout.HorizontalSlider(_wristPosition.y, -0.2f, 0.2f, GUILayout.Width(200f)),
-                GUILayout.HorizontalSlider(_wristPosition.z, -0.2f, 0.2f, GUILayout.Width(200f)));
-            if (GUILayout.Button("Apply wrist pose (both hands)"))
-            {
-                SubmitWrist(DemoHand.Left, _wristPosition, _wristRotation);
-                SubmitWrist(DemoHand.Right, _wristPosition, _wristRotation);
+                ManualHand state = _hands[(int)hand];
+                Vector3 p = state.DesiredWrist.position;
+                state.DesiredWrist.position = new Vector3(
+                    GUILayout.HorizontalSlider(p.x, -0.2f, 0.2f, GUILayout.Width(200f)),
+                    GUILayout.HorizontalSlider(p.y, -0.2f, 0.2f, GUILayout.Width(200f)),
+                    GUILayout.HorizontalSlider(p.z, -0.2f, 0.2f, GUILayout.Width(200f)));
+                if (GUILayout.Button("Apply " + hand + " wrist"))
+                    SubmitWrist(hand, state.DesiredWrist.position, state.DesiredWrist.rotation);
             }
             if (GUILayout.Button("Natural / open pose"))
             {
@@ -584,6 +676,137 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         bool _savedPose;
         float[] _savedLeft;
         float[] _savedRight;
+
+        static readonly string[] PracticeHands = { "Left", "Right" };
+        static readonly string[] PinchChannels =
+        {
+            "Thumb CMC", "Thumb MCP", "Thumb IP", "Opposition",
+            "Index MCP", "Index PIP", "Index DIP", "Index spread",
+        };
+
+        void DrawFreeFinePinchPanel()
+        {
+            _pinchScroll = GUILayout.BeginScrollView(_pinchScroll);
+            _practiceHand = (DemoHand)GUILayout.Toolbar((int)_practiceHand, PracticeHands);
+            var hand = _hands[(int)_practiceHand];
+            Vector3 position = hand.DesiredWrist.position;
+            GUILayout.Label("Wrist position (mm)");
+            position.x = PrecisionSlider("X", position.x * 1000f, -520f, 520f, 1f, "F0") / 1000f;
+            position.y = PrecisionSlider("Y", position.y * 1000f, -80f, 420f, 1f, "F0") / 1000f;
+            position.z = PrecisionSlider("Z", position.z * 1000f, -580f, 460f, 1f, "F0") / 1000f;
+            GUILayout.Label("Wrist rotation (degrees)");
+            hand.Euler.x = PrecisionSlider("Pitch", hand.Euler.x, -180f, 180f, 1f, "F0");
+            hand.Euler.y = PrecisionSlider("Yaw", hand.Euler.y, -180f, 180f, 1f, "F0");
+            hand.Euler.z = PrecisionSlider("Roll", hand.Euler.z, -180f, 180f, 1f, "F0");
+            hand.DesiredWrist = new Pose(position, Quaternion.Euler(hand.Euler));
+
+            for (int i = 0; i < PinchChannels.Length; i++)
+                hand.Controls[i] = PrecisionSlider(PinchChannels[i], hand.Controls[i], 0f, 1f, 0.01f, "F2");
+            if (GUILayout.Button("Open selected hand"))
+                hand.Controls = OpenControls();
+
+            GUILayout.Label("Physics step " + _executor.LastPhysicsStepSequence);
+            GUILayout.Label(PracticeObjectState(404, "Blue") + "  |  " + PracticeObjectState(405, "Amber"));
+            GUILayout.Label(PracticeClearance());
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button("Change view"))
+            {
+                _oppositeView = !_oppositeView;
+                FramePracticeCamera();
+            }
+            if (GUILayout.Button("Capture Game view"))
+                SavePracticeEvidence(screenshot: true);
+            if (GUILayout.Button("Export traces"))
+                SavePracticeEvidence(screenshot: false);
+            GUILayout.EndHorizontal();
+            GUILayout.EndScrollView();
+        }
+
+        float PrecisionSlider(string label, float value, float min, float max, float step,
+                              string format)
+        {
+            GUILayout.BeginHorizontal();
+            GUILayout.Label(label, GUILayout.Width(91f));
+            if (GUILayout.Button("–", GUILayout.Width(24f)))
+                value -= step;
+            value = GUILayout.HorizontalSlider(value, min, max, GUILayout.ExpandWidth(true));
+            if (GUILayout.Button("+", GUILayout.Width(24f)))
+                value += step;
+            string name = _practiceHand + label;
+            bool focused = GUI.GetNameOfFocusedControl() == name;
+            Event e = Event.current;
+            bool commit = focused && e.type == EventType.KeyDown &&
+                (e.keyCode == KeyCode.Return || e.keyCode == KeyCode.KeypadEnter);
+            GUI.SetNextControlName(name);
+            string edited = GUILayout.TextField(focused && _editingField == name
+                ? _editingText : value.ToString(format, CultureInfo.InvariantCulture), GUILayout.Width(46f));
+            if (GUI.GetNameOfFocusedControl() == name)
+            {
+                _editingField = name;
+                _editingText = edited;
+            }
+            if (commit)
+            {
+                if (float.TryParse(edited, NumberStyles.Float, CultureInfo.InvariantCulture,
+                    out float parsed) && Finite(parsed))
+                    value = parsed;
+                GUI.FocusControl(null);
+                _editingField = null;
+                if (e.type != EventType.Used)
+                    e.Use();
+            }
+            GUILayout.EndHorizontal();
+            return Mathf.Clamp(value, min, max);
+        }
+
+        string PracticeObjectState(int objectId, string name) =>
+            _host.TryGetGraspOwner(objectId, out var owner, out var mode)
+                ? name + " " + owner + "/" + mode + (_executor.TryGetBinding(objectId, out _)
+                    ? " bound" : " unbound")
+                : name + " free";
+
+        string PracticeClearance()
+        {
+            var records = _physicalLab.contactDriver.Records;
+            ContactGraspLabDriver.TraceRecord index = null;
+            for (int i = records.Count - 1; i >= 0 &&
+                 records[i].FixedStepIndex == (long)_executor.LastPhysicsStepSequence; i--)
+            {
+                var row = records[i];
+                if (row.RecordKind != "geometry" || (int)row.Hand != (int)_practiceHand)
+                    continue;
+                if (row.Finger == FingerContactFinger.Index)
+                    index = row;
+                if (row.Finger == FingerContactFinger.Thumb && index != null && row.GeometryValidity)
+                {
+                    return (row.ObjectId == 404 ? "Blue" : "Amber") +
+                        $"  thumb {row.SignedDistanceM * 1000f:F1}  index {index.SignedDistanceM * 1000f:F1} mm" +
+                        (row.Validity ? "" : "\n" + row.InvalidReason.Replace('_', ' '));
+                }
+            }
+            return "Waiting for the selected hand";
+        }
+
+        void SavePracticeEvidence(bool screenshot)
+        {
+            if (string.IsNullOrEmpty(_evidenceDirectory))
+                return;
+            Directory.CreateDirectory(_evidenceDirectory);
+            if (screenshot)
+            {
+                string label = _practiceHand.ToString().ToLowerInvariant() + "-" +
+                    _executor.LastPhysicsStepSequence.ToString("D6");
+                string path = Path.Combine(_evidenceDirectory, label + ".png");
+                ScreenCapture.CaptureScreenshot(path);
+                _status = "Screenshot requested: " + label;
+            }
+            else
+            {
+                _physicalLab.Export(Path.Combine(_evidenceDirectory, "free-fine-pinch.ndjson"));
+                GUIUtility.systemCopyBuffer = _evidenceDirectory;
+                _status = "Traces saved. Folder copied.";
+            }
+        }
 
         void DrawReplayPanel()
         {
@@ -641,6 +864,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             switch (CurrentMode)
             {
                 case DemoMode.JointControl: return "MANUAL (authorized software)";
+                case DemoMode.FreeFinePinch: return "MANUAL / inferred contact / Unity physics";
                 case DemoMode.KeyboardPrototype: return "MANUAL / software probe (keyboard)";
                 default: return "REPLAY (software) + UNITY_SIMULATION physics";
             }

@@ -70,6 +70,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         public PhysicalGraspBody[] physicalBodies = Array.Empty<PhysicalGraspBody>();
         public GraspGeometryTarget[] targets = Array.Empty<GraspGeometryTarget>();
         public PhysicalGraspGoalBinding[] goalZones = Array.Empty<PhysicalGraspGoalBinding>();
+        public BoxCollider practiceTable;
 
         [Header("Deterministic replay")]
         public bool autoRun = true;
@@ -121,6 +122,9 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             public float static_friction;
             public float dynamic_friction;
             public bool constraint_active;
+            public bool use_gravity;
+            public bool table_collision_enabled;
+            public float object_diameter_m;
             public bool has_binding_snapshot;
             public ulong command_sequence;
             public ulong transition_sequence;
@@ -238,6 +242,9 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         bool _initialized;
         bool _autoComplete;
         bool _manualStepRequested;
+        const float PracticeRadiusM = 0.015f;
+        PhysicalGraspBody[] _practiceBodies;
+        GameObject _practiceRoot;
         string _lastStatus = "not initialized";
 
         public IReadOnlyList<PhysicalTraceRecord> Records => _records;
@@ -260,6 +267,19 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         {
             if (!_initialized)
                 Initialize();
+
+            if (_practiceBodies != null)
+            {
+                if (!contactDriver.StepManualFinePinch(_scenarioFixedStep + 1))
+                {
+                    StopManualFinePinch();
+                    return;
+                }
+                RefreshAuthorizedAnchors();
+                executor.PhysicsStep(++_executorHostStepSequence, Time.fixedDeltaTime);
+                RecordBodies(null);
+                return;
+            }
 
             if (externalExperimentControl)
                 return;
@@ -287,8 +307,99 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         void OnDisable()
         {
             autoRun = false;
+            StopManualFinePinch();
             if (_initialized && executor != null)
                 executor.ReleaseAll();
+        }
+
+        public bool StartManualFinePinch(AuthorizedHandInputGrant grant)
+        {
+            if (_practiceRoot != null || !practiceTable || !practiceTable.enabled ||
+                practiceTable.isTrigger || !practiceTable.gameObject.activeInHierarchy)
+                return false;
+            var sphere = _targetByShape[GraspGeometryTarget.SurfaceShape.Sphere];
+            var sourceMesh = sphere.GetComponentInChildren<MeshFilter>();
+            var sourceRenderer = sphere.GetComponentInChildren<MeshRenderer>();
+            _practiceRoot = new GameObject("FreeFinePinchObjects");
+            _practiceRoot.transform.SetParent(practiceTable.transform.parent, false);
+            Bounds table = practiceTable.bounds;
+            var practiceTargets = new GraspGeometryTarget[2];
+            _practiceBodies = new PhysicalGraspBody[practiceTargets.Length];
+            for (int i = 0; i < practiceTargets.Length; i++)
+            {
+                bool blue = i == 0;
+                float x = table.center.x + (blue ? -0.12f : 0.12f);
+                var position = new Vector3(x, table.max.y + PracticeRadiusM + 0.001f,
+                    table.min.z + 0.105f);
+                _practiceBodies[i] = CreatePracticeSphere(404 + i, blue ? "Blue" : "Amber",
+                    position, sourceMesh.sharedMesh, sourceRenderer.sharedMaterial,
+                    blue ? new Color(0.20f, 0.74f, 1f) : new Color(1f, 0.69f, 0.20f),
+                    out practiceTargets[i]);
+            }
+
+            if (!contactDriver.BeginManualFinePinch(grant, practiceTargets))
+            {
+                StopManualFinePinch();
+                return false;
+            }
+            executor.Initialize(_practiceBodies);
+            foreach (var body in _practiceBodies)
+                body.body.interpolation = RigidbodyInterpolation.None;
+            _scenarioFixedStep = 0;
+            _executorHostStepSequence = 0;
+            return true;
+        }
+
+        PhysicalGraspBody CreatePracticeSphere(int id, string colorName, Vector3 position,
+            Mesh mesh, Material material, Color color, out GraspGeometryTarget target)
+        {
+            var obj = new GameObject(colorName + " 30 mm ball");
+            obj.transform.SetParent(_practiceRoot.transform, false);
+            obj.transform.position = position;
+            var collider = obj.AddComponent<SphereCollider>();
+            collider.radius = PracticeRadiusM;
+            collider.contactOffset = 0.001f;
+
+            var visual = new GameObject("Visual", typeof(MeshFilter), typeof(MeshRenderer));
+            visual.transform.SetParent(obj.transform, false);
+            visual.transform.localScale = Vector3.one * (2f * PracticeRadiusM);
+            visual.GetComponent<MeshFilter>().sharedMesh = mesh;
+            var renderer = visual.GetComponent<MeshRenderer>();
+            renderer.sharedMaterial = material;
+            var tint = new MaterialPropertyBlock();
+            tint.SetColor("_Color", color);
+            renderer.SetPropertyBlock(tint);
+
+            target = obj.AddComponent<GraspGeometryTarget>();
+            target.objectId = id;
+            target.targetId = "practice-" + colorName.ToLowerInvariant();
+            target.sphereRadiusM = PracticeRadiusM;
+            target.sceneCollider = collider;
+            var profile = obj.AddComponent<PhysicalGraspBody>();
+            profile.objectId = id;
+            profile.body = obj.AddComponent<Rigidbody>();
+            profile.colliders = new Collider[] { collider };
+            profile.massKg = 0.035f;
+            profile.linearSpring = 600f;
+            profile.linearDamper = 9f;
+            profile.maxForceN = 10f;
+            profile.angularSpring = 0.03f;
+            profile.angularDamper = 0.001f;
+            profile.maxTorqueNm = 0.015f;
+            profile.maxSlipM = 0.012f;
+            return profile;
+        }
+
+        public void StopManualFinePinch()
+        {
+            if (!_practiceRoot)
+                return;
+            contactDriver.EndManualFinePinch();
+            executor.ReleaseAll();
+            _practiceBodies = null;
+            _practiceRoot.SetActive(false);
+            Destroy(_practiceRoot);
+            _practiceRoot = null;
         }
 
         public void Initialize()
@@ -365,6 +476,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         public void ResetLab()
         {
             Initialize();
+            StopManualFinePinch();
             autoRun = false;
             // A newly attached replay source must start from a monotonic clock.
             // Reset before priming the Host's anti-stale separation gate.
@@ -716,38 +828,41 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
 
         void RecordBodies(DemoStage stage)
         {
+            bool manual = stage == null;
+            var bodies = manual ? _practiceBodies : physicalBodies;
             int fixedStepIndex = ++_scenarioFixedStep;
             float scenarioFixedTimeS = fixedStepIndex * Time.fixedDeltaTime;
-            for (int i = 0; i < physicalBodies.Length; i++)
+            for (int i = 0; i < bodies.Length; i++)
             {
-                PhysicalGraspBody profile = physicalBodies[i];
+                PhysicalGraspBody profile = bodies[i];
                 Rigidbody body = profile.body;
-                GraspGeometryTarget target = _targetById[profile.objectId];
+                GraspGeometryTarget target = manual ? profile.GetComponent<GraspGeometryTarget>()
+                                                     : _targetById[profile.objectId];
                 bool hasBinding = executor.TryGetBinding(profile.objectId,
                     out PhysicalGraspBindingSnapshot binding);
                 bool constraintActive = hasBinding && binding.Valid && binding.Joint != null;
                 FingerContactHand owner = default;
+                GraspMode actualMode = GraspMode.None;
                 bool hasOwner = contactDriver.host != null &&
-                    contactDriver.host.TryGetGraspOwner(profile.objectId, out owner);
+                    contactDriver.host.TryGetGraspOwner(profile.objectId, out owner, out actualMode);
                 PhysicalGraspGoalBinding goal = _goalById.TryGetValue(profile.objectId,
                     out PhysicalGraspGoalBinding configuredGoal) ? configuredGoal : null;
                 Collider goalCollider = goal != null ? goal.goalZone : null;
                 bool goalOverlap = HasGoalOverlap(profile, goalCollider);
                 bool goalCenterContained = IsBodyCenterInsideGoal(body, goalCollider);
-                bool isPrimary = target.shape == stage.PrimaryShape;
                 // Stage expectations are terminal observations, not claims
                 // about the debounce/drive settling samples that precede the
                 // final repeat. Every intermediate Rigidbody row remains in
                 // the trace, but only the deterministic evaluation point is
                 // labelled pass/fail.
-                bool evaluationPoint = _stageRepeat == Mathf.Max(1, stage.Repeats) - 1;
-                bool expectationApplicable = isPrimary && evaluationPoint &&
+                bool expectationApplicable = !manual && target.shape == stage.PrimaryShape &&
+                    _stageRepeat == Mathf.Max(1, stage.Repeats) - 1 &&
                     (stage.ExpectConstraint != ConstraintExpectation.None || stage.ExpectGoal);
-                bool bindingExpectationMet = stage.ExpectConstraint == ConstraintExpectation.None ||
+                bool bindingExpectationMet = manual || stage.ExpectConstraint == ConstraintExpectation.None ||
                     (stage.ExpectConstraint == ConstraintExpectation.Bound && constraintActive) ||
                     (stage.ExpectConstraint == ConstraintExpectation.Unbound && !constraintActive);
                 bool expectationMet = bindingExpectationMet &&
-                    (!stage.ExpectGoal || (goalOverlap && goalCenterContained));
+                    (manual || !stage.ExpectGoal || (goalOverlap && goalCenterContained));
 
                 AnchorState anchor = hasOwner ? _anchors[(int)owner] : default;
                 string invalidReason = ValidateObservation(profile, target, out bool valid);
@@ -755,23 +870,23 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 {
                     schema_version = SchemaVersion,
                     record_kind = "rigidbody_sample",
-                    scenario_id = stage.Scenario.ToString(),
-                    phase = stage.Phase,
+                    scenario_id = manual ? "FreeFinePinch" : stage.Scenario.ToString(),
+                    phase = manual ? "manual" : stage.Phase,
                     stage_index = _stageIndex,
                     stage_repeat = _stageRepeat,
                     sample_id = "PG-" + (++_sampleSequence).ToString("D7",
                         CultureInfo.InvariantCulture),
-                    source_type = SourceType,
+                    source_type = manual ? "MANUAL" : SourceType,
                     physics_source = PhysicsSource,
-                    timestamp_s = _sourceTimestampS,
+                    timestamp_s = manual ? Time.fixedTimeAsDouble : _sourceTimestampS,
                     fixed_time_s = scenarioFixedTimeS,
                     fixed_step_index = fixedStepIndex,
-                    tracking_running = stage.Running,
+                    tracking_running = !manual && stage.Running,
                     object_id = profile.objectId,
                     target_id = target.targetId,
                     object_shape = target.shape.ToString(),
-                    selected_pattern = stage.Pattern.ToString(),
-                    grasp_mode = CanonicalMode(stage.Pattern).ToString(),
+                    selected_pattern = manual ? string.Empty : stage.Pattern.ToString(),
+                    grasp_mode = (manual ? actualMode : CanonicalMode(stage.Pattern)).ToString(),
                     has_owner = hasOwner,
                     owner_hand = hasOwner ? owner.ToString() : string.Empty,
                     source_epoch = hasOwner && anchor.HasObservation
@@ -789,6 +904,11 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                     static_friction = profile.staticFriction,
                     dynamic_friction = profile.dynamicFriction,
                     constraint_active = constraintActive,
+                    use_gravity = body != null && body.useGravity,
+                    table_collision_enabled = manual && practiceTable.enabled &&
+                        !Physics.GetIgnoreLayerCollision(practiceTable.gameObject.layer, profile.gameObject.layer) &&
+                        !Physics.GetIgnoreCollision(practiceTable, target.sceneCollider),
+                    object_diameter_m = manual ? target.DimensionsM.x : 0f,
                     has_binding_snapshot = hasBinding,
                     command_sequence = hasBinding ? binding.LastCommandSequence : 0,
                     transition_sequence = hasBinding ? binding.LastTransitionSequence : 0,
@@ -811,8 +931,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                     goal_overlap = goalOverlap,
                     goal_center_contained = goalCenterContained,
                     expectation_applicable = expectationApplicable,
-                    expected_constraint_state = stage.ExpectConstraint.ToString(),
-                    expected_goal_overlap = stage.ExpectGoal,
+                    expected_constraint_state = manual ? string.Empty : stage.ExpectConstraint.ToString(),
+                    expected_goal_overlap = !manual && stage.ExpectGoal,
                     expectation_met = !expectationApplicable || expectationMet,
                     validity = valid,
                     invalid_reason = invalidReason,

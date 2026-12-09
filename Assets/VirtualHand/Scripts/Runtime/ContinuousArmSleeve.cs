@@ -1,4 +1,3 @@
-using System;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -6,7 +5,7 @@ namespace Neuralife.VirtualHand
 {
     /// <summary>
     /// Builds a single open cloth tube from SeatedArmPreview's shoulder, elbow, and wrist outputs.
-    /// Its proximal end sits inside the torso and its distal end overlaps the existing wrist cuff.
+    /// Its proximal end sits inside the torso and its distal end extends over the wrist.
     /// This component never moves or writes to a tracked wrist or hand transform.
     /// </summary>
     [DisallowMultipleComponent]
@@ -18,13 +17,12 @@ namespace Neuralife.VirtualHand
         private const int UpperArmSegments = 18;
         private const int LowerArmSegments = 24;
         private const int RingCount = ShoulderRootSegments + UpperArmSegments + LowerArmSegments + 1;
-        private const string WovenMaterialName = "First Person Woven Cuff";
 
         [Header("Preview and mesh mount")]
         public SeatedArmPreview preview;
         [Tooltip("Optional mesh-space root. If unset, the preview body origin is used, then this transform.")]
         public Transform mountRoot;
-        [Tooltip("Assign the generated FirstPersonWristCuff material. If empty, it is found on the pair's hand renderers.")]
+        [Tooltip("Material assigned by the scene that uses the sleeve.")]
         public Material weaveMaterial;
         public bool renderLeft = true;
         public bool renderRight = true;
@@ -33,7 +31,7 @@ namespace Neuralife.VirtualHand
         [Tooltip("Extends the shoulder opening back and inward beneath the torso.")]
         public float shoulderRootInsetBackMeters = 0.075f;
         public float shoulderRootInsetXMeters = 0.04f;
-        [Tooltip("Ends the sleeve beneath the existing forearm cuff so the two garments overlap.")]
+        [Tooltip("Distance the sleeve extends past the wrist output.")]
         public float wristCuffOverlapMeters = 0.06f;
         [Range(0.45f, 1.2f)]
         public float crossSectionDepthScale = 0.88f;
@@ -69,7 +67,6 @@ namespace Neuralife.VirtualHand
 
         private readonly ArmMesh left = new ArmMesh();
         private readonly ArmMesh right = new ArmMesh();
-        private ControllerHandPair searchedPair;
 
         public Mesh LeftMesh { get { return left.mesh; } }
         public Mesh RightMesh { get { return right.mesh; } }
@@ -111,7 +108,6 @@ namespace Neuralife.VirtualHand
 
             EnsureArmMesh(left, "Continuous arm sleeve L", mount);
             EnsureArmMesh(right, "Continuous arm sleeve R", mount);
-            ResolveWeaveMaterial();
             ApplyMaterial(left);
             ApplyMaterial(right);
             UpdateWinding(left, mount);
@@ -210,30 +206,6 @@ namespace Neuralife.VirtualHand
                     data.triangles[index++] = d;
                 }
             }
-        }
-
-        private void ResolveWeaveMaterial()
-        {
-            if (weaveMaterial || !preview || !preview.pair || searchedPair == preview.pair)
-                return;
-
-            searchedPair = preview.pair;
-            weaveMaterial = FindWovenMaterial(preview.pair.leftWrist);
-            if (!weaveMaterial)
-                weaveMaterial = FindWovenMaterial(preview.pair.rightWrist);
-        }
-
-        private static Material FindWovenMaterial(FirstPersonWrist wrist)
-        {
-            if (!wrist) return null;
-            Renderer[] renderers = wrist.GetComponentsInChildren<Renderer>(true);
-            for (int i = 0; i < renderers.Length; i++)
-            {
-                Material material = renderers[i] ? renderers[i].sharedMaterial : null;
-                if (material && material.name.IndexOf(WovenMaterialName, StringComparison.OrdinalIgnoreCase) >= 0)
-                    return material;
-            }
-            return null;
         }
 
         private void ApplyMaterial(ArmMesh data)

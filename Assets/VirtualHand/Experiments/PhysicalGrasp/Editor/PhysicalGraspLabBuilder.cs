@@ -64,7 +64,7 @@ namespace Neuralife.VirtualHand.Editor
             ConfigureTargetDimensionsForElena(contents.Samplers, contents.Targets);
             PhysicalGraspBody[] bodies = ConfigureBodies(contents.Targets);
             var goals = CreateGoals(contents.Root.transform, contents.Targets);
-            CreatePhysicalEnvironment(contents.Root.transform);
+            BoxCollider table = CreatePhysicalEnvironment(contents.Root.transform);
             CreateConstraintVisualization(contents.Root.transform, contents.Targets);
 
             GameObject driverObject = new GameObject("PhysicalGraspLabDriver");
@@ -75,6 +75,7 @@ namespace Neuralife.VirtualHand.Editor
             physicalDriver.physicalBodies = bodies;
             physicalDriver.targets = contents.Targets;
             physicalDriver.goalZones = goals;
+            physicalDriver.practiceTable = table;
             physicalDriver.autoRun = true;
             physicalDriver.autoStepIntervalS = 0.12f;
             physicalDriver.exportRelativePath = TracePath;
@@ -283,7 +284,7 @@ namespace Neuralife.VirtualHand.Editor
             }
         }
 
-        static void CreatePhysicalEnvironment(Transform parent)
+        static BoxCollider CreatePhysicalEnvironment(Transform parent)
         {
             var root = new GameObject("PhysicalEnvironment");
             root.transform.SetParent(parent, false);
@@ -303,6 +304,7 @@ namespace Neuralife.VirtualHand.Editor
             catcher.transform.position = new Vector3(0f, -0.34f, 0.07f);
             catcher.transform.localScale = new Vector3(1.7f, 0.04f, 1.1f);
             catcher.GetComponent<Renderer>().sharedMaterial = tableMaterial;
+            return table.GetComponent<BoxCollider>();
         }
 
         static void CreateConstraintVisualization(Transform parent,

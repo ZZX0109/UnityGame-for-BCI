@@ -25,6 +25,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp.Editor
             var cameraObject = new GameObject("Main Camera");
             cameraObject.tag = "MainCamera";
             var camera = cameraObject.AddComponent<Camera>();
+            camera.nearClipPlane = 0.05f;
             camera.clearFlags = CameraClearFlags.SolidColor;
             camera.backgroundColor = new Color(0.08f, 0.09f, 0.11f, 1f);
             cameraObject.AddComponent<AudioListener>();
