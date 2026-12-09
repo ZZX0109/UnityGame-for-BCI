@@ -37,6 +37,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             KeyboardPrototype = 3,
             SynergyControl = 4,
             IkControl = 5,
+            None = 6,
         }
 
         public enum DemoHand { Left = 0, Right = 1 }
@@ -58,7 +59,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
 
         [SerializeField] DemoMode _startMode = DemoMode.JointControl;
 
-        public DemoMode CurrentMode { get; private set; }
+        public DemoMode CurrentMode { get; private set; } = DemoMode.None;
         public bool LabReady { get; private set; }
         /// <summary>Current human-readable state, also painted on the on-screen panel.</summary>
         public string Status => _status;
@@ -721,7 +722,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             if (mode == DemoMode.IkControl && !EnsureIkProviders())
                 return false;
             bool preserveHandPose = IsHandControlMode(CurrentMode) &&
-                                    IsHandControlMode(mode);
+                (IsHandControlMode(mode) || mode == DemoMode.None);
             HandPoseState[] preservedPose = preserveHandPose
                 ? CaptureHandPoseState() : null;
             CacheCapturedHandPose(preservedPose);
@@ -746,6 +747,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 return false;
             ClearModeState(clearHandPose: !preserveHandPose);
             CurrentMode = mode;
+            bool modeEntryAccepted = true;
             switch (mode)
             {
                 case DemoMode.JointControl:
@@ -754,12 +756,16 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                     if (AuthorizeManual())
                     {
                         bool restored = RestoreHandPoseState(preservedPose);
+                        modeEntryAccepted = restored;
                         _status = restored
                             ? "Joint Control · authorized MANUAL (bilateral fingers + wrist)"
                             : "Joint Control · pose restore refused; previous accepted state retained";
                     }
                     else
+                    {
+                        modeEntryAccepted = false;
                         _status = "Joint Control · authorization refused";
+                    }
                     break;
 
                 case DemoMode.SynergyControl:
@@ -770,6 +776,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                         if (AuthorizeManual())
                         {
                             bool restored = RestoreHandPoseState(preservedPose);
+                            modeEntryAccepted = restored;
                             _status = (restored ? "Synergy · MANUAL coefficients" :
                                 "Synergy · MANUAL pose restore refused") +
                                 (_synergyBasis.IsSynthetic
@@ -777,7 +784,10 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                                     : " · frozen basis");
                         }
                         else
+                        {
+                            modeEntryAccepted = false;
                             _status = "Synergy · MANUAL authorization refused";
+                        }
                     }
                     else
                     {
@@ -789,6 +799,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                             Array.Clear(_lastModelSequences, 0, _lastModelSequences.Length);
                             bool wristRestored = AuthorizeManual() &&
                                 RestoreWristStateOnly(preservedPose);
+                            modeEntryAccepted = wristRestored;
                             _status = "Synergy · INFERENCE fingers + MANUAL wrist" +
                                 (wristRestored ? " · bilateral pose held" : " · wrist restore refused") +
                                 " · source=" + _synergyModelSourceId +
@@ -798,8 +809,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                         }
                         catch (Exception e)
                         {
+                            modeEntryAccepted = false;
                             _status = "Synergy · inference source refused (" + e.Message + ")";
-                            return false;
                         }
                     }
                     break;
@@ -818,14 +829,15 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                             _lastIkActualReadbacks.Length);
                         bool wristRestored = AuthorizeManual() &&
                             RestoreWristStateOnly(preservedPose);
+                        modeEntryAccepted = wristRestored;
                         _status = "Target IK · MANUAL fingertip targets → INFERENCE proposal" +
                             (wristRestored ? " · bilateral wrist held" : " · wrist restore refused") +
                             " · software solver only";
                     }
                     catch (Exception e)
                     {
+                        modeEntryAccepted = false;
                         _status = "Target IK refused: " + e.Message;
-                        return false;
                     }
                     break;
 
@@ -856,6 +868,21 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                     EnsureKeyboard();
                     _status = "Keyboard Prototype · software/manual input";
                     break;
+
+                case DemoMode.None:
+                    _status = "No control mode active";
+                    break;
+            }
+            if (!modeEntryAccepted)
+            {
+                string refusal = _status;
+                CurrentMode = DemoMode.None;
+                ClearModeState(clearHandPose: false);
+                _status = string.IsNullOrWhiteSpace(refusal)
+                    ? "Mode entry refused; no input source remains active"
+                    : refusal;
+                FrameCameraOnHands(true);
+                return false;
             }
             FrameCameraOnHands(mode != DemoMode.PhysicalGraspReplay &&
                                mode != DemoMode.InHandManipulationReplay);
@@ -2043,6 +2070,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         {
             switch (CurrentMode)
             {
+                case DemoMode.None: return "none (no input source)";
                 case DemoMode.JointControl: return "MANUAL (authorized software)";
                 case DemoMode.SynergyControl:
                     return _synergySourceMode == SynergySourceMode.ManualCoefficients

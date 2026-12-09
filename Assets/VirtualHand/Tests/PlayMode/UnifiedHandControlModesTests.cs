@@ -181,6 +181,44 @@ namespace Neuralife.VirtualHand.PlayTests
         }
 
         [UnityTest]
+        public IEnumerator FailedModeAuthorizationLeavesNoModeAndRecovers()
+        {
+            yield return LoadHub();
+            var controller = UnityEngine.Object.FindAnyObjectByType<NeuralifeDemoController>();
+            Assert.That(controller.EnterMode(
+                NeuralifeDemoController.DemoMode.JointControl), Is.True);
+
+            var host = UnityEngine.Object.FindObjectsByType<VirtualHandHost>(
+                FindObjectsInactive.Include, FindObjectsSortMode.None).Single();
+            Assert.That(host.inputRouter, Is.Not.Null);
+            host.inputRouter.enabled = false;
+
+            bool enteredSynergy;
+            try
+            {
+                enteredSynergy = controller.EnterMode(
+                    NeuralifeDemoController.DemoMode.SynergyControl);
+            }
+            finally
+            {
+                host.inputRouter.enabled = true;
+            }
+
+            Assert.That(enteredSynergy, Is.False,
+                "a mode cannot report success when the production Router refuses its grant");
+            Assert.That(controller.CurrentMode,
+                Is.EqualTo(NeuralifeDemoController.DemoMode.None));
+            Assert.That(controller.ManualGrant, Is.Null,
+                "failed mode entry must leave no stale manual capability");
+            StringAssert.Contains("authorization refused", controller.Status);
+
+            Assert.That(controller.EnterMode(
+                NeuralifeDemoController.DemoMode.JointControl), Is.True,
+                "the mode recovers after the Router is available again");
+            Assert.That(controller.ManualGrant, Is.Not.Null);
+        }
+
+        [UnityTest]
         public IEnumerator InferenceAndIk_KeepManualWristsAndRejectStaleProposal()
         {
             yield return LoadHub();
