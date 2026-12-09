@@ -252,6 +252,25 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             }
         }
 
+        static FingertipIkRom CreateOpenFlexIkRom()
+        {
+            // H05's accepted default is symmetric [-90°, +90°], but Elena's
+            // flex controls are normalized [0=open, 1=closed]. Reuse the
+            // accepted 90° engineering envelope as [0°, +90°] so an open
+            // control seeds zero flex instead of -90°. This is not a measured
+            // anatomical ROM; actual routed readback remains authoritative.
+            const int FlexDofsPerDigit = 2;
+            var rom = new FingertipIkRom
+            {
+                MinRad = new float[IkDigitCount * FlexDofsPerDigit],
+                MaxRad = new float[IkDigitCount * FlexDofsPerDigit],
+            };
+            float maxFlexRad = 90f * Mathf.Deg2Rad;
+            for (int dof = 0; dof < rom.MaxRad.Length; dof++)
+                rom.MaxRad[dof] = maxFlexRad;
+            return rom;
+        }
+
         bool EnsureIkProviders()
         {
             if (_ikProviders[0] != null && _ikProviders[1] != null &&
@@ -320,11 +339,11 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 // H05 freezes geometry in rig-root local units; convert its
                 // metric tolerance and margin to those units here.
                 _ikProviders[0] = FingertipIkPoseProvider.BuildFromProfile(
-                    profile, left.transform, "L", null,
+                    profile, left.transform, "L", CreateOpenFlexIkRom(),
                     toleranceM: IkToleranceMeters / leftSolverMetersPerLocalUnit,
                     reachMarginM: IkReachMarginMeters / leftSolverMetersPerLocalUnit);
                 _ikProviders[1] = FingertipIkPoseProvider.BuildFromProfile(
-                    profile, right.transform, "R", null,
+                    profile, right.transform, "R", CreateOpenFlexIkRom(),
                     toleranceM: IkToleranceMeters / rightSolverMetersPerLocalUnit,
                     reachMarginM: IkReachMarginMeters / rightSolverMetersPerLocalUnit);
                 _ikDrivers[0] = left;

@@ -49,10 +49,10 @@ The bare-forearm asset branch remains separate from this H02 control-mode branch
 
 ### Control normalization mismatch
 
-- `NeuralifeDemoController` calls `FingertipIkPoseProvider.BuildFromProfile(..., rom: null)`. The accepted H05 provider therefore uses its default symmetric `[-90°, +90°]` ROM for every solved DOF.
-- H05 maps a solved angle linearly into `[0,1]`; `0°` maps to `0.5`. The controller seeds the solver from its production controls and sends `result.Controls` directly to `DirectControlProposalFrame`.
-- Elena `OpenControls` and the serialized native profile use `0` for flex channels and `0.5` for spread. `HandRigDriver.NativeFlexWeight` interprets each flex channel directly as an open-to-closed weight.
-- Therefore H05's neutral flex value maps to a half-closed native finger, while an open native control seeds H05 at the `-90°` ROM boundary. The endpoint-marker offset adapter does not change this control-domain mismatch.
+- The earlier controller adapter passed `rom: null`, so the accepted H05 provider used its default symmetric `[-90°, +90°]` ROM. Under H05's linear angle-to-control mapping, zero flex mapped to `0.5`, while Elena's open flex control (`0`) mapped to the negative ROM boundary.
+- This round keeps the accepted provider unchanged and supplies an explicit `[0°, +90°]` engineering envelope for its ten flex DOFs. The adapter now maps zero flex to control `0` and the configured positive limit to `1`, matching Elena's open-to-closed control direction.
+- The 90° upper limit is reused as an engineering bound from the accepted H05 default; it is not a measured or clinical anatomical ROM. The new PlayMode regression case checks an index fingertip target at the current open pose and verifies the solved MCP/PIP controls remain open. It also checks actual routed readback, but the test has not been run.
+- This corrects the neutral/range encoding only. It does not resolve H05's fixed `+Z` flex axes versus the Elena profile axes below, and no runtime IK accuracy is claimed.
 
 ### Flex-axis frame mismatch
 
@@ -79,7 +79,7 @@ The non-thumb native axes are primarily +Y and nearly orthogonal to H05's fixed 
 - Existing reuse candidate: the refreshed A4 remote branch `codex/neuralife-a4-h05-ik-integration-20261208` is at `d9aeb1c3e70a1eb04ed5c0e7e5d5be8570eb4daa`; its current provider blob is `3376b68069d788aa978c8855e5572f70dfbc377b`. Static source inspection finds native profile-derived per-finger FK/flex axes and thumb-opposition modeling there, addressing the fixed-axis mismatch identified above. The A4 import records its ancestor source as the accepted `GLM-H05-104` candidate `c1c86470e6e91a59f5b1160c374549228acde405`; the current A4 provider has subsequent integration changes and is not byte-identical to that accepted source.
 - This A4 implementation is a reuse candidate, not a permitted drop-in for H02 v4: H02 v4 pins the different accepted H05-102 provider blob `65f3f0715a94aaf47d06a363617949378834829d`. Do not replace it under the current v4 scope. Adopting the A4 provider requires an authorized task-scope revision and current-head runtime verification after `SAFE_STOP` is lifted. No IK acceptance or runtime accuracy is claimed here.
 - The bare-forearm visual remains on its separate branch `codex/neuralife-bare-forearm-20261208` (`ba3050fafebb60078404dfa8c39bc5d650a2b4ed`), already matching its remote ref. Keep first-person wrists and forearms bare; do not use the legacy cuff/sleeve presentation. This change was not merged into the H02 worktree.
-- Canonical gate snapshot: `blackboardctl status` reports version 4291, SHA256 `a1c7cb33ffcd361835885b8f7bf1e17cf21350d828538512bb9b719d25da97b3`, and consistent human projection. It lists `CODEX-H02-110` IN_PROGRESS v8, `CODEX-H06-120` TODO, `CODEX-R19-INTEGRATION-001` TODO, `EXT-R19-STAGE2-INHAND` REWORK v12, and `GLM-H06-120` ACCEPTED v7. Therefore the official prefab integration remains gated on R19 acceptance. H06-120 forbids early prefab edits and deletion of cuff assets/generator. The separate `ba3050fa` candidate deletes `FirstPersonWristCuffBuilder.cs`, so it remains an unaccepted visual candidate and was not copied into H02 or merged. The official prefab is not yet sleeve-free; the bare-wrist appearance requirement remains in force for future authorized presentation work.
+- Canonical gate snapshot at the start of this round: `blackboardctl status` reported version 4292, SHA256 `457bbf79b9c93dfe1d07c7ca5c57cccdd40484133bcd21716bf0511979034f50`, and consistent human projection. It listed `CODEX-H02-110` IN_PROGRESS v8, `CODEX-H06-120` TODO, `CODEX-R19-INTEGRATION-001` TODO, `EXT-R19-STAGE2-INHAND` REWORK v12, and `GLM-H06-120` ACCEPTED v7. Therefore the official prefab integration remains gated on R19 acceptance. H06-120 forbids early prefab edits and deletion of cuff assets/generator. The separate `ba3050fa` candidate deletes `FirstPersonWristCuffBuilder.cs`, so it remains an unaccepted visual candidate and was not copied into H02 or merged. The official prefab is not yet sleeve-free; the bare-wrist appearance requirement remains in force for future authorized presentation work.
 
 ## Control-mode entry fail-closed refinement — 2026-12-09
 
@@ -90,3 +90,12 @@ The non-thumb native axes are primarily +Y and nearly orthogonal to H05's fixed 
 - Added `FailedModeAuthorizationLeavesNoModeAndRecovers`, which disables the existing Router, checks that Synergy entry fails with no remaining grant/mode, then reenables the Router and checks Joint mode can recover. The test was not run.
 - Mode reset now always deactivates the existing keyboard-prototype root; only entering Keyboard mode reactivates it. Added `KeyboardPrototypeIsDisabledWhenLeavingItsMode` to check Joint ownership disables the former source and rejects keyboard steps. This test was not run.
 - Static verification this round: `git diff --check` passed. No Unity tests/build, XML, runtime trace, or motion sample was produced; no runtime behavior is claimed.
+
+## Open-pose IK control-range correction — 2026-12-09
+
+**State:** controller adapter and PlayMode regression case authored; execution remains prohibited while the formal scheduler is SAFE_STOP.
+
+- `CreateOpenFlexIkRom()` now passes per-DOF `[0°, +90°]` bounds to both unchanged H05 provider instances, so the open control seed maps to zero flex rather than `-90°`.
+- Added `OpenPoseIkTargetDoesNotIntroduceFingerFlexion`: it targets the left index tip at its current open-pose position, checks index MCP/PIP controls remain zero, and requires an actual routed tip residual below 1 mm. This is authored evidence only; it has not been executed.
+- The native axis mismatch documented above remains unresolved and requires a separately authorized integration/runtime round. No prefab, appearance asset, or provider source was changed. The bare-wrist/forearm requirement remains active; no sleeves were introduced.
+- No Unity tests/build, XML, runtime trace, or motion sample was produced under SAFE_STOP. Publication of this source change is not IK acceptance.

@@ -239,6 +239,70 @@ namespace Neuralife.VirtualHand.PlayTests
         }
 
         [UnityTest]
+        public IEnumerator OpenPoseIkTargetDoesNotIntroduceFingerFlexion()
+        {
+            yield return LoadHub();
+            var controller = UnityEngine.Object.FindAnyObjectByType<NeuralifeDemoController>();
+            Assert.That(controller.EnterMode(
+                NeuralifeDemoController.DemoMode.JointControl), Is.True);
+
+            var openControls = new float[20];
+            for (int channel = 3; channel < openControls.Length; channel += 4)
+                openControls[channel] = 0.5f;
+            Assert.That(controller.SubmitManual(
+                NeuralifeDemoController.DemoHand.Left, openControls), Is.True);
+            yield return null;
+            Assert.That(controller.EnterMode(
+                NeuralifeDemoController.DemoMode.IkControl), Is.True, controller.Status);
+
+            var leftDriver = UnityEngine.Object.FindObjectsByType<
+                Neuralife.VirtualHand.HandRigDriver>(
+                    FindObjectsInactive.Include, FindObjectsSortMode.None)
+                .Single(driver => driver.IsMirrored);
+            var sampler = leftDriver.GetComponent<ElenaSkinContactSampler>();
+            Assert.That(sampler, Is.Not.Null);
+            Assert.That(sampler.TryGetTipTransform((FingerContactFinger)1,
+                out var indexTip, out string tipRefusal), Is.True, tipRefusal);
+
+            float metersPerLocalUnit = leftDriver.transform
+                .TransformVector(Vector3.right).magnitude;
+            Vector3 targetM = leftDriver.transform.InverseTransformPoint(indexTip.position) *
+                metersPerLocalUnit;
+            var targets = new[]
+            {
+                new FingertipIkTarget { Digit = 1, Position = targetM }
+            };
+            Assert.That(controller.SubmitIkTargets(
+                NeuralifeDemoController.DemoHand.Left, 1,
+                Time.realtimeSinceStartupAsDouble, targets, out var result), Is.True,
+                controller.LastIkStatus(NeuralifeDemoController.DemoHand.Left));
+            Assert.That(result, Is.Not.Null);
+            Assert.That(result.AllReached, Is.True);
+            var solvedControls = result.Controls;
+            Assert.That(solvedControls[4], Is.EqualTo(openControls[4]).Within(1e-4f),
+                "an index target at its open-pose position must not create MCP flexion");
+            Assert.That(solvedControls[5], Is.EqualTo(openControls[5]).Within(1e-4f),
+                "an index target at its open-pose position must not create PIP flexion");
+
+            var readback = controller.LastIkActualReadback(
+                NeuralifeDemoController.DemoHand.Left);
+            float deadline = Time.realtimeSinceStartup + 2f;
+            while (readback != null && !readback.ActualCaptured &&
+                   string.IsNullOrEmpty(readback.Refusal) &&
+                   Time.realtimeSinceStartup < deadline)
+            {
+                yield return null;
+                readback = controller.LastIkActualReadback(
+                    NeuralifeDemoController.DemoHand.Left);
+            }
+            Assert.That(readback, Is.Not.Null);
+            Assert.That(readback.ActualCaptured, Is.True,
+                readback.Refusal ?? controller.LastIkStatus(
+                    NeuralifeDemoController.DemoHand.Left));
+            Assert.That(readback.Tips.Single().ActualResidualM, Is.LessThan(1e-3f));
+        }
+
+        [UnityTest]
         public IEnumerator InferenceAndIk_KeepManualWristsAndRejectStaleProposal()
         {
             yield return LoadHub();
