@@ -38,6 +38,13 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
             public int Priority;
         }
 
+        private struct PreparedHandFrame
+        {
+            public ElenaSkinContactSampler Sampler;
+            public FingertipEventContext Context;
+            public bool KeyboardGuarded;
+        }
+
         private struct StampedContext
         {
             public double Time;
@@ -100,6 +107,7 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
         private readonly bool[] hadContext = new bool[2];
         private readonly ContactSampleDiagnostic[] latestSamples =
             new ContactSampleDiagnostic[FingertipIdentity.Count];
+        private readonly PreparedHandFrame[] preparedFrames = new PreparedHandFrame[2];
         private KeyboardSurfaceContact keyboardSurface;
         private int pendingCancelFrames;
         private string lastRefusal = string.Empty;
@@ -134,7 +142,12 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
 
         private void OnDisable()
         {
-            keyboardSurface?.BeginFrame(false, false);
+            keyboardSurface?.Clear();
+        }
+
+        private void OnDestroy()
+        {
+            keyboardSurface?.Dispose();
         }
 
         public void RebuildTargetRoutes()
@@ -248,14 +261,21 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
             {
                 SubmitInvalidFrameForAllTrackedActors();
                 pendingCancelFrames--;
-                if (keyboardSurface?.HasActiveLayout != true) return;
+                if (keyboardSurface == null) return;
             }
 
-            for (int handIndex = 0; handIndex < 2; handIndex++)
-                SubmitHandFrame((FingerContactHand)handIndex, cancelFrame);
+            // Resolve both posed visual hands before either finger can submit a contact.
+            for (int i = 0; i < preparedFrames.Length; i++)
+                preparedFrames[i] = PrepareHandFrame((FingerContactHand)i, cancelFrame);
+            keyboardSurface?.FinishFrame();
+            if (cancelFrame) return;
+
+            for (int i = 0; i < preparedFrames.Length; i++)
+                if (preparedFrames[i].Sampler != null)
+                    SubmitHandFrame((FingerContactHand)i, preparedFrames[i]);
         }
 
-        private void SubmitHandFrame(FingerContactHand hand, bool cancelFrame)
+        private PreparedHandFrame PrepareHandFrame(FingerContactHand hand, bool cancelFrame)
         {
             SeatedHandSide side = hand == FingerContactHand.Left
                 ? SeatedHandSide.Left : SeatedHandSide.Right;
@@ -264,7 +284,7 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
             {
                 MissingFrameCount++;
                 lastRefusal = "missing_routed_frame:" + hand;
-                return;
+                return default;
             }
             if (!host.TryGetContactFrame(side, out HandTrackingFrame frame,
                     out long epoch, out long revision))
@@ -273,14 +293,14 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
                 lastRefusal = inputRouter.IsFreshRoutedSample(side)
                     ? "host_rejected_contact_frame:" + hand
                     : "stale_routed_frame:" + hand;
-                return;
+                return default;
             }
             if (epoch != routedEpoch || revision != routedRevision ||
                 frame.timestamp != routedFrame.timestamp)
             {
                 MissingFrameCount++;
                 lastRefusal = "routed_epoch_revision_mismatch:" + hand;
-                return;
+                return default;
             }
 
             bool sourceChanged = hadContext[(int)hand] &&
@@ -314,35 +334,51 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
             {
                 lastRefusal = "missing_hand_sampler:" + hand;
                 MissingSamplerCount++;
-                return;
+                return default;
             }
 
             var truth = measured ? FingerContactTruthSource.EngineCollision
                 : FingerContactTruthSource.InferredContact;
-            bool guarded = keyboardSurface?.HasActiveLayout == true && !measured &&
+            bool desktop = keyboardSurface != null && !measured &&
                 softwarePoseSource != null &&
                 string.Equals(frame.inputSource, "replay", StringComparison.Ordinal) &&
                 string.Equals(frame.trackingOriginId, softwarePoseSource.TrackingOriginId, StringComparison.Ordinal);
-            if (guarded && !ApplyKeyboardSurface(hand, frame, sampler))
+            if (desktop && !PrepareDesktopSurface(hand, frame, sampler))
             {
                 if (!cancelFrame)
                     for (int digit = 0; digit < 5; digit++)
                         SubmitInvalidActor(hand, (FingerContactFinger)digit, (int)hand * 5 + digit,
                             epoch, revision, truth, frame.timestamp);
-                lastRefusal = "keyboard_skin_unavailable:" + hand;
-                return;
+                lastRefusal = "desktop_skin_unavailable:" + hand;
+                return default;
             }
-            if (cancelFrame) return;
+            return new PreparedHandFrame
+            {
+                Sampler = sampler,
+                Context = context,
+                KeyboardGuarded = desktop && keyboardSurface.HasActiveLayout,
+            };
+        }
+
+        private void SubmitHandFrame(FingerContactHand hand, in PreparedHandFrame prepared)
+        {
+            ElenaSkinContactSampler sampler = prepared.Sampler;
+            FingertipEventContext context = prepared.Context;
+            bool guarded = prepared.KeyboardGuarded;
+            var truth = context.IsMeasured ? FingerContactTruthSource.EngineCollision :
+                FingerContactTruthSource.InferredContact;
+            long epoch = context.Epoch;
+            long revision = context.Revision;
 
             for (int fingerIndex = 0; fingerIndex < 5; fingerIndex++)
             {
                 FingerContactFinger finger = (FingerContactFinger)fingerIndex;
                 int actor = (int)hand * 5 + fingerIndex;
                 contextByActor[actor] = context;
-                RecordContext(actor, frame.timestamp, context);
+                RecordContext(actor, context.Timestamp, context);
                 if (!sampler.TryGetTipTransform(finger, out Transform tip, out _))
                 {
-                    SubmitInvalidActor(hand, finger, actor, epoch, revision, truth, frame.timestamp);
+                    SubmitInvalidActor(hand, finger, actor, epoch, revision, truth, context.Timestamp);
                     lastRefusal = "tip_unavailable:" + hand + "." + finger;
                     continue;
                 }
@@ -365,7 +401,7 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
                     route = SelectTarget(actor, point, out GraspGeometryTarget.Projection projection);
                     if (route == null || !projection.GeometryValid)
                     {
-                        SubmitInvalidActor(hand, finger, actor, epoch, revision, truth, frame.timestamp);
+                        SubmitInvalidActor(hand, finger, actor, epoch, revision, truth, context.Timestamp);
                         lastRefusal = "target_projection_invalid:" + hand + "." + finger;
                         continue;
                     }
@@ -384,7 +420,7 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
                     SignedDistance = distance,
                     Point = point,
                     Normal = normal,
-                    Time = frame.timestamp,
+                    Time = context.Timestamp,
                     Valid = IsFinite(point) && IsFinite(distance) && IsFinite(normal),
                     TruthSource = truth,
                 };
@@ -406,12 +442,12 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
                         (physicalClearance ?? distance) <= maximumCandidateDistanceM,
                     SubmitAccepted = submitAccepted,
                     SubmitRefusal = submitAccepted ? string.Empty : "host_contact_submit_refused",
-                    FrameTimestamp = frame.timestamp,
+                    FrameTimestamp = context.Timestamp,
                     Epoch = epoch,
                     Revision = revision,
-                    InputSource = frame.inputSource,
+                    InputSource = context.InputSource,
                     PoseControlSource = context.PoseControlSource,
-                    Measured = measured,
+                    Measured = context.IsMeasured,
                 };
                 if (!submitAccepted)
                 {
@@ -427,13 +463,13 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
             }
         }
 
-        private bool ApplyKeyboardSurface(FingerContactHand hand, HandTrackingFrame frame,
+        private bool PrepareDesktopSurface(FingerContactHand hand, HandTrackingFrame frame,
             ElenaSkinContactSampler sampler)
         {
             ControllerHandPair pair = inputRouter.controllerPair;
             FirstPersonWrist wrist = pair == null ? null :
                 hand == FingerContactHand.Left ? pair.leftWrist : pair.rightWrist;
-            return keyboardSurface.ApplyHand((int)hand, wrist,
+            return keyboardSurface.PrepareHand((int)hand, wrist,
                 new Pose(frame.wristPosition, frame.wristRotation), sampler);
         }
 

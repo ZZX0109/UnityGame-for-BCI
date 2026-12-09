@@ -66,6 +66,144 @@ namespace Neuralife.VirtualHand.PlayTests
                 root.GetComponentsInChildren<Renderer>()).Any(renderer => renderer.enabled), Is.True);
         }
 
+        [UnityTest]
+        public IEnumerator DesktopHandsStopAtEachOtherAndCanPassAbove()
+        {
+            yield return EditorSceneManager.LoadSceneInPlayMode(DexterousInputLabBridge.IntegratedLabScenePath,
+                new LoadSceneParameters(LoadSceneMode.Single));
+            var driver = Object.FindObjectOfType<IntegratedDexterousInputLabDriver>();
+            Assert.That(driver, Is.Not.Null);
+            driver.SetMode(DexterousInputLabMode.NineKey);
+            driver.SetView(true);
+            var left = driver.softwarePoseSource.left;
+            var right = driver.softwarePoseSource.right;
+            left.wristLocalEuler = right.wristLocalEuler = new Vector3(12f, 0f, 0f);
+            left.wristLocalPosition = new Vector3(0.015f, 0.113f, -0.166f);
+            right.wristLocalPosition = new Vector3(0.210f, 0.113f, -0.166f);
+            yield return WaitFrames(12);
+            Assert.That(driver.SoftwareReplayContactAuthorized, Is.True, driver.SoftwareReplayContactRefusal);
+            var router = driver.contactRouter;
+            var board = router.board;
+            var leftSampler = router.handSamplers[(int)FingerContactHand.Left];
+            var rightSampler = router.handSamplers[(int)FingerContactHand.Right];
+            Vector3 leftStart = board.InverseTransformPoint(leftSampler.handDriver.transform.position);
+            Vector3 rightStart = board.InverseTransformPoint(rightSampler.handDriver.transform.position);
+
+            // A single Across slider update requests a position on the far side
+            // of the stationary hand. The motion must stop at the near side.
+            left.wristLocalPosition.x = 0.315f;
+            yield return WaitFrames(12);
+            Vector3 stopped = board.InverseTransformPoint(leftSampler.handDriver.transform.position);
+            Vector3 rightStill = board.InverseTransformPoint(rightSampler.handDriver.transform.position);
+            DisplayedSkin leftSkin = ReadDisplayedSkin(leftSampler.skinRenderer, board);
+            DisplayedSkin rightSkin = ReadDisplayedSkin(rightSampler.skinRenderer, board);
+            float acrossGap = rightSkin.Bounds.min.x - leftSkin.Bounds.max.x;
+            AssertSeparated(leftSkin, rightSkin);
+            Debug.Log($"[R24 hands] Across requested={left.wristLocalPosition.x:F3} " +
+                $"displayed={stopped.x:F3} stationary={rightStill.x:F3} skin_gap_mm={acrossGap * 1000f:F2}");
+            Assert.That(stopped.x, Is.GreaterThan(leftStart.x + 0.025f));
+            Assert.That(stopped.x, Is.LessThan(rightStart.x));
+            Assert.That(Vector3.Distance(rightStill, rightStart), Is.LessThan(0.0002f));
+            Assert.That(acrossGap, Is.GreaterThanOrEqualTo(-0.0001f));
+            Assert.That(acrossGap, Is.LessThan(0.012f));
+            Assert.That(driver.keyboard.Text, Is.Empty);
+            SaveCamera(driver.firstPersonCamera, "hands-contact.png");
+
+            // Keep the original Across request and lift. Height stays responsive
+            // at contact, so the left hand can cross once it has clearance.
+            left.wristLocalPosition.y = 0.277f;
+            yield return WaitFrames(14);
+            Vector3 raised = board.InverseTransformPoint(leftSampler.handDriver.transform.position);
+            DisplayedSkin lifted = ReadDisplayedSkin(leftSampler.skinRenderer, board);
+            rightSkin = ReadDisplayedSkin(rightSampler.skinRenderer, board);
+            Debug.Log($"[R24 hands] Above requested={left.wristLocalPosition.x:F3} " +
+                $"displayed={raised.x:F3}, wrist_height_difference_mm={(raised.y - rightStart.y) * 1000f:F2}");
+            Assert.That(raised.x, Is.GreaterThan(rightStart.x + 0.06f));
+            Assert.That(raised.y, Is.GreaterThan(rightStart.y + 0.09f));
+            Assert.That(Vector3.Distance(board.InverseTransformPoint(rightSampler.handDriver.transform.position),
+                rightStart), Is.LessThan(0.0002f));
+            AssertSeparated(lifted, rightSkin);
+            Assert.That(driver.keyboard.Text, Is.Empty);
+            SaveCamera(driver.firstPersonCamera, "hands-passing-above.png");
+
+            // Turn the palms away from each other so only the two forearms meet.
+            left.wristLocalPosition.x = -0.095f;
+            yield return WaitFrames(12);
+            left.wristLocalEuler = new Vector3(12f, -38f, 0f);
+            right.wristLocalEuler = new Vector3(12f, 38f, 0f);
+            left.wristLocalPosition.y = 0.113f;
+            right.wristLocalPosition.x = 0.330f;
+            yield return WaitFrames(10);
+            left.wristLocalPosition.x = 0.190f;
+            yield return WaitFrames(12);
+            leftSkin = ReadDisplayedSkin(leftSampler.skinRenderer, board);
+            rightSkin = ReadDisplayedSkin(rightSampler.skinRenderer, board);
+            float palmGap = rightSkin.PalmBounds.min.x - leftSkin.PalmBounds.max.x;
+            float forearmStop = left.wristLocalPosition.x - leftSkin.Origin.x;
+            Debug.Log($"[R24 hands] Forearms requested={left.wristLocalPosition.x:F3} " +
+                $"displayed={leftSkin.Origin.x:F3}, palm_gap_mm={palmGap * 1000f:F2}");
+            Assert.That(forearmStop, Is.GreaterThan(0.02f));
+            Assert.That(palmGap, Is.GreaterThan(0.07f));
+            AssertSeparated(leftSkin, rightSkin);
+            Assert.That(driver.keyboard.Text, Is.Empty);
+            SaveCamera(driver.firstPersonCamera, "forearms-contact.png");
+        }
+
+        private readonly struct DisplayedSkin
+        {
+            public readonly DesktopHandCollision.SkinBounds Shape;
+            public readonly Bounds Bounds;
+            public readonly Bounds PalmBounds;
+            public readonly Vector3 Origin;
+
+            public DisplayedSkin(DesktopHandCollision.SkinBounds shape, Bounds bounds, Bounds palmBounds, Vector3 origin)
+            {
+                Shape = shape;
+                Bounds = bounds;
+                PalmBounds = palmBounds;
+                Origin = origin;
+            }
+        }
+
+        private static void AssertSeparated(DisplayedSkin left, DisplayedSkin right)
+        {
+            Assert.That(DesktopHandCollision.Overlaps(left.Shape, right.Shape, right.Origin - left.Origin),
+                Is.False, "The baked display meshes must have separated skin envelopes.");
+        }
+
+        private static DisplayedSkin ReadDisplayedSkin(SkinnedMeshRenderer palm, Transform board)
+        {
+            FirstPersonWrist wrist = palm.GetComponentInParent<FirstPersonWrist>();
+            var renderers = wrist.GetComponentsInChildren<SkinnedMeshRenderer>().Where(skin => skin.enabled).ToArray();
+            Assert.That(renderers.Length, Is.EqualTo(2), "Read the visible palm and separate bare forearm.");
+            var baked = new Mesh();
+            var points = new Vector3[renderers.Sum(skin => skin.sharedMesh.vertexCount)];
+            var bounds = new Bounds();
+            var palmBounds = new Bounds();
+            int offset = 0;
+            foreach (SkinnedMeshRenderer skin in renderers)
+            {
+                skin.BakeMesh(baked, true);
+                Matrix4x4 toBoard = board.worldToLocalMatrix * skin.transform.localToWorldMatrix;
+                Vector3[] vertices = baked.vertices;
+                if (skin == palm)
+                    palmBounds = new Bounds(toBoard.MultiplyPoint3x4(vertices[0]), Vector3.zero);
+                foreach (Vector3 vertex in vertices)
+                {
+                    Vector3 point = toBoard.MultiplyPoint3x4(vertex);
+                    if (offset == 0) bounds = new Bounds(point, Vector3.zero);
+                    else bounds.Encapsulate(point);
+                    if (skin == palm) palmBounds.Encapsulate(point);
+                    points[offset++] = point;
+                }
+            }
+            Object.Destroy(baked);
+            Vector3 origin = board.InverseTransformPoint(wrist.transform.position);
+            var shape = new DesktopHandCollision.SkinBounds(renderers);
+            shape.Read(points, origin);
+            return new DisplayedSkin(shape, bounds, palmBounds, origin);
+        }
+
         private static IEnumerator Press(IntegratedDexterousInputLabDriver driver, char character,
             FingerContactHand hand, string screenshot)
         {
@@ -124,7 +262,9 @@ namespace Neuralife.VirtualHand.PlayTests
                 $"crownTravelM={travel:F6}, minimumSurfaceClearanceM={clearance:F6}, " +
                 $"Down={string.Join(",", outcomes.Select(e => e.Target + "/" + e.Tip))}");
             Assert.That(clearance, Is.GreaterThanOrEqualTo(-0.00015f), "Skin passed through a cap or housing.");
-            Assert.That(travel, Is.GreaterThan(0.00065f), "A held key must travel visibly.");
+            Assert.That(travel, Is.GreaterThan(0.00065f),
+                $"A held {descriptor.Label} must travel visibly. Requested wrist: {controls.wristLocalPosition}, " +
+                $"displayed wrist: {board.InverseTransformPoint(sampler.handDriver.transform.parent.position)}");
             Assert.That(outcomes.Select(e => e.Target), Is.EqualTo(new[] { descriptor.Label }));
             Assert.That(outcomes[0].Tip.Finger, Is.EqualTo(FingertipIdentity.Kind.Index));
             Assert.That(driver.keyboard.Text, Is.EqualTo(prefix + character));
@@ -150,7 +290,9 @@ namespace Neuralife.VirtualHand.PlayTests
             FingerContactHand hand, bool numeric)
         {
             bool left = hand == FingerContactHand.Left;
-            float across = numeric ? (left ? -0.024f : 0.246f) : (left ? -0.086f : 0.278f);
+            // A parked forearm must leave room for the opposite hand to reach
+            // the middle of the compact keypad during single-finger trials.
+            float across = numeric ? (left ? -0.115f : 0.356f) : (left ? -0.086f : 0.278f);
             controls.wristLocalPosition = new Vector3(across, 0.111f, -0.155f);
             controls.wristLocalEuler = new Vector3(14f, left ? -9f : 9f, 0f);
         }

@@ -11,6 +11,7 @@ namespace Neuralife.VirtualHand
         public Vector3 wristRotationOffsetEuler;
 
         private Transform lastSafeVisualRoot;
+        private Vector3 desktopContactOffsetWorld;
 
         private void OnEnable()
         {
@@ -27,6 +28,13 @@ namespace Neuralife.VirtualHand
 
         // A measured anatomical wrist or a reflected calibrated wrist needs no grip offset.
         internal bool ApplyCalibratedWristPose(Pose localPose) => ApplyPose(localPose, true, false);
+
+        internal void SetDesktopContactOffset(Vector3 offsetWorld)
+        {
+            Vector3 delta = offsetWorld - desktopContactOffsetWorld;
+            desktopContactOffsetWorld = offsetWorld;
+            if (delta != Vector3.zero) transform.position += delta;
+        }
 
         private bool ApplyPose(Pose localPose, bool tracked, bool applyGripOffset)
         {
@@ -60,6 +68,7 @@ namespace Neuralife.VirtualHand
             }
 
             Vector3 targetPosition = applyGripOffset ? gripPosition + gripRotation * wristPositionOffset : gripPosition;
+            targetPosition += desktopContactOffsetWorld;
             Quaternion rawTargetRotation = gripRotation * offsetRotation;
             if (!IsFinite(targetPosition) || !TryNormalizeQuaternion(rawTargetRotation, out Quaternion targetRotation))
             {

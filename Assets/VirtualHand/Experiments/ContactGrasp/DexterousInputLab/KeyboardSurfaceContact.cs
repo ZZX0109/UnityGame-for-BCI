@@ -1,11 +1,12 @@
 using System;
+using System.Collections.Generic;
 using Neuralife.VirtualHand.Experiments.DexterousInputLab;
 using Neuralife.VirtualHand.Interaction.Geometry;
 using UnityEngine;
 
 namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
 {
-    /// <summary>Stops desktop replay poses at the keyboard and reads the resulting key stroke.</summary>
+    /// <summary>Constrains the desktop hands against the keys and each other before sampling input.</summary>
     internal sealed class KeyboardSurfaceContact
     {
         private const int DigitsPerHand = 5;
@@ -15,9 +16,9 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
         private readonly Transform _board;
         private readonly Layout _qwerty;
         private readonly Layout _nineKey;
-        private readonly Transform[] _offsetRoots = new Transform[2];
-        private readonly Vector3[] _restPositions = new Vector3[2];
-        private readonly bool[] _lifted = new bool[2];
+        private readonly Hand[] _hands = { new Hand(), new Hand() };
+        private readonly List<Vector3> _extraVertices = new List<Vector3>();
+        private Mesh _extraSkinBake;
         private readonly FingerReading[] _readings = new FingerReading[2 * DigitsPerHand];
         private Layout _layout;
         private bool _usedThisFrame;
@@ -51,13 +52,29 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
 
         public bool HasActiveLayout => _layout != null;
 
+        private sealed class Hand
+        {
+            public DesktopHandCollision.SkinBounds Skin;
+            public FirstPersonWrist Wrist;
+            public SkinnedMeshRenderer[] Renderers;
+            public Vector3 RawOrigin;
+            public Vector3 PreviousRawOrigin;
+            public Vector3 PreviousOrigin;
+            public Vector3[] Vertices;
+            public IReadOnlyList<int> Digits;
+            public bool Prepared;
+            public bool HasPrevious;
+            public bool OffsetApplied;
+        }
+
         public void BeginFrame(bool useQwerty, bool useNineKey)
         {
-            for (int i = 0; i < _offsetRoots.Length; i++)
+            foreach (Hand hand in _hands)
             {
-                if (_lifted[i] && _offsetRoots[i] != null)
-                    _offsetRoots[i].localPosition = _restPositions[i];
-                _lifted[i] = false;
+                if (hand.OffsetApplied && hand.Wrist != null)
+                    hand.Wrist.SetDesktopContactOffset(Vector3.zero);
+                hand.OffsetApplied = false;
+                hand.Prepared = false;
             }
 
             Array.Clear(_readings, 0, _readings.Length);
@@ -66,6 +83,7 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
             if (nextLayout != _layout) _layout?.ResetOwners();
             _layout = nextLayout;
             if (_layout == null) return;
+            foreach (SurfaceSamples samples in _layout.Samples) samples.Captured = false;
             for (int i = 0; i < _layout.Keys.Length; i++)
             {
                 if (_layout.Travel[i] <= 0f) _layout.Owner[i] = -1;
@@ -73,71 +91,184 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
             }
         }
 
-        public bool ApplyHand(int side, FirstPersonWrist wrist, Pose pose, ElenaSkinContactSampler sampler)
+        public void Clear()
         {
-            if (_layout == null || wrist == null || wrist.visualRoot == null ||
+            BeginFrame(false, false);
+            foreach (Hand hand in _hands) hand.HasPrevious = false;
+        }
+
+        public void Dispose()
+        {
+            if (_extraSkinBake != null) UnityEngine.Object.Destroy(_extraSkinBake);
+        }
+
+        public bool PrepareHand(int side, FirstPersonWrist wrist, Pose pose, ElenaSkinContactSampler sampler)
+        {
+            if (wrist == null || wrist.visualRoot == null ||
                 !wrist.ApplyCalibratedWristPose(pose) || !sampler.TryReadBakedSkin(out var vertices, out var digits))
                 return false;
 
-            Transform visualRoot = wrist.visualRoot;
-            if (_offsetRoots[side] != visualRoot)
-            {
-                _offsetRoots[side] = visualRoot;
-                _restPositions[side] = visualRoot.localPosition;
-            }
+            Hand hand = _hands[side];
+            if (hand.Wrist != wrist || hand.Renderers[0] != sampler.skinRenderer)
+                BindHand(hand, wrist, sampler.skinRenderer);
 
-            _layout.ResetHand();
-            float lift = 0f;
             Matrix4x4 toBoard = _board.worldToLocalMatrix;
             for (int i = 0; i < vertices.Count; i++)
+                hand.Vertices[i] = toBoard.MultiplyPoint3x4(vertices[i]);
+
+            // The bare forearm is a separate skinned renderer. Include it
+            // in the wrist frame along with the palm and fingers.
+            int offset = vertices.Count;
+            for (int i = 1; i < hand.Renderers.Length; i++)
             {
-                Vector3 point = toBoard.MultiplyPoint3x4(vertices[i]);
-                if (!_layout.Housing.Contains(point)) continue;
-
-                lift = Mathf.Max(lift, _layout.Housing.TopM - point.y);
-                int keyIndex = _layout.KeyIndexAt(point);
-                if (keyIndex < 0) continue;
-
-                if (point.y < _layout.Lowest[keyIndex])
-                    _layout.Lowest[keyIndex] = point.y;
-                int digit = digits[i];
-                if (digit < 0) continue;
-                int sampleIndex = keyIndex * DigitsPerHand + digit;
-                if (point.y < _layout.Tips[sampleIndex].y)
-                    _layout.Tips[sampleIndex] = point;
+                SkinnedMeshRenderer skin = hand.Renderers[i];
+                if (_extraSkinBake == null)
+                {
+                    _extraSkinBake = new Mesh { name = "Desktop forearm contact readback" };
+                    _extraSkinBake.MarkDynamic();
+                }
+                skin.BakeMesh(_extraSkinBake, true);
+                _extraSkinBake.GetVertices(_extraVertices);
+                Matrix4x4 skinToBoard = toBoard * skin.transform.localToWorldMatrix;
+                for (int vertex = 0; vertex < _extraVertices.Count; vertex++)
+                    hand.Vertices[offset++] = skinToBoard.MultiplyPoint3x4(_extraVertices[vertex]);
             }
 
-            // The full skinned surface limits the hand, including non-fingertip
-            // geometry. Only distal skin can turn physical travel into typed input.
-            for (int i = 0; i < _layout.Keys.Length; i++)
-                lift = Mathf.Max(lift, _layout.Keys[i].Surface.TopM -
-                    KeyboardKeycapVisual.MaxTravelM - _layout.Lowest[i]);
-
-            if (lift > 0f)
-            {
-                visualRoot.localPosition = _restPositions[side] +
-                    visualRoot.parent.InverseTransformVector(_board.up * lift);
-                _lifted[side] = true;
-            }
-            RecordContacts(side, lift);
-            _usedThisFrame = true;
+            hand.Digits = digits;
+            hand.RawOrigin = toBoard.MultiplyPoint3x4(wrist.transform.position);
+            hand.Skin.Read(hand.Vertices, hand.RawOrigin);
+            hand.Prepared = true;
             return true;
         }
 
-        private void RecordContacts(int side, float lift)
+        private static void BindHand(Hand hand, FirstPersonWrist wrist, SkinnedMeshRenderer palm)
         {
+            var renderers = new List<SkinnedMeshRenderer> { palm };
+            int vertexCount = palm.sharedMesh.vertexCount;
+            foreach (SkinnedMeshRenderer skin in wrist.GetComponentsInChildren<SkinnedMeshRenderer>())
+            {
+                if (skin == palm || !skin.enabled || skin.sharedMesh == null) continue;
+                renderers.Add(skin);
+                vertexCount += skin.sharedMesh.vertexCount;
+            }
+
+            hand.Wrist = wrist;
+            hand.Renderers = renderers.ToArray();
+            hand.Vertices = new Vector3[vertexCount];
+            hand.Skin = new DesktopHandCollision.SkinBounds(hand.Renderers);
+            hand.HasPrevious = false;
+        }
+
+        public void FinishFrame()
+        {
+            Hand left = _hands[0];
+            Hand right = _hands[1];
+            Vector3 leftTarget = left.RawOrigin;
+            Vector3 rightTarget = right.RawOrigin;
+            ConstrainToKeyboard(0, ref leftTarget);
+            ConstrainToKeyboard(1, ref rightTarget);
+
+            if (left.Prepared && right.Prepared)
+            {
+                bool havePrevious = left.HasPrevious && right.HasPrevious;
+                if (havePrevious)
+                {
+                    DesktopHandCollision.LimitMotion(left.Skin, right.Skin, left.PreviousOrigin,
+                        right.PreviousOrigin, ref leftTarget, ref rightTarget);
+                    ConstrainToKeyboard(0, ref leftTarget);
+                    ConstrainToKeyboard(1, ref rightTarget);
+                }
+
+                Vector3 priorSeparation = havePrevious ? right.PreviousOrigin - left.PreviousOrigin :
+                    rightTarget - leftTarget;
+                float leftMotion = havePrevious ? (left.RawOrigin - left.PreviousRawOrigin).magnitude +
+                    left.Skin.PoseChangeM : 1f;
+                float rightMotion = havePrevious ? (right.RawOrigin - right.PreviousRawOrigin).magnitude +
+                    right.Skin.PoseChangeM : 1f;
+                if (DesktopHandCollision.RepairOverlap(left.Skin, right.Skin, priorSeparation,
+                    leftMotion, rightMotion, ref leftTarget, ref rightTarget))
+                {
+                    ConstrainToKeyboard(0, ref leftTarget);
+                    ConstrainToKeyboard(1, ref rightTarget);
+                }
+            }
+
+            ApplyResolvedHand(0, leftTarget);
+            ApplyResolvedHand(1, rightTarget);
+        }
+
+        private void ConstrainToKeyboard(int side, ref Vector3 target)
+        {
+            Hand hand = _hands[side];
+            if (_layout == null || !hand.Prepared) return;
+
+            Vector3 offset = target - hand.RawOrigin;
+            var horizontal = new Vector2(offset.x, offset.z);
+            SurfaceSamples samples = _layout.Samples[side];
+            if (!samples.Captured || horizontal != samples.HorizontalOffset)
+            {
+                samples.Begin(horizontal);
+                Vector3 horizontalShift = new Vector3(horizontal.x, 0f, horizontal.y);
+                for (int i = 0; i < hand.Vertices.Length; i++)
+                {
+                    Vector3 point = hand.Vertices[i] + horizontalShift;
+                    if (!_layout.Housing.Contains(point)) continue;
+                    samples.MinimumOffsetY = Mathf.Max(samples.MinimumOffsetY, _layout.Housing.TopM - point.y);
+                    int keyIndex = _layout.KeyIndexAt(point);
+                    if (keyIndex < 0) continue;
+
+                    samples.Lowest[keyIndex] = Mathf.Min(samples.Lowest[keyIndex], point.y);
+                    int digit = i < hand.Digits.Count ? hand.Digits[i] : -1;
+                    if (digit < 0) continue;
+                    int sampleIndex = keyIndex * DigitsPerHand + digit;
+                    if (point.y < samples.Tips[sampleIndex].y)
+                        samples.Tips[sampleIndex] = point;
+                }
+
+                // Non-fingertip skin also stops at the surface, but cannot type.
+                for (int i = 0; i < _layout.Keys.Length; i++)
+                    samples.MinimumOffsetY = Mathf.Max(samples.MinimumOffsetY,
+                        _layout.Keys[i].Surface.TopM - KeyboardKeycapVisual.MaxTravelM - samples.Lowest[i]);
+            }
+
+            target.y = Mathf.Max(target.y, hand.RawOrigin.y + samples.MinimumOffsetY);
+        }
+
+        private void ApplyResolvedHand(int side, Vector3 target)
+        {
+            Hand hand = _hands[side];
+            hand.HasPrevious = hand.Prepared;
+            if (!hand.Prepared) return;
+
+            hand.PreviousRawOrigin = hand.RawOrigin;
+            hand.PreviousOrigin = target;
+            Vector3 offset = target - hand.RawOrigin;
+            if (offset != Vector3.zero)
+            {
+                hand.Wrist.SetDesktopContactOffset(_board.TransformVector(offset));
+                hand.OffsetApplied = true;
+            }
+
+            if (_layout == null) return;
+            RecordContacts(side, offset.y);
+            _usedThisFrame = true;
+        }
+
+        private void RecordContacts(int side, float heightOffset)
+        {
+            SurfaceSamples samples = _layout.Samples[side];
             for (int i = 0; i < _layout.Keys.Length; i++)
             {
                 Key key = _layout.Keys[i];
-                float capTravel = Mathf.Clamp(key.Surface.TopM - (_layout.Lowest[i] + lift),
+                float capTravel = Mathf.Clamp(key.Surface.TopM - (samples.Lowest[i] + heightOffset),
                     0f, KeyboardKeycapVisual.MaxTravelM);
                 _layout.Travel[i] = Mathf.Max(_layout.Travel[i], capTravel);
 
                 for (int digit = 0; digit < DigitsPerHand; digit++)
                 {
-                    Vector3 point = _layout.Tips[i * DigitsPerHand + digit];
+                    Vector3 point = samples.Tips[i * DigitsPerHand + digit];
                     if (float.IsPositiveInfinity(point.y)) continue;
-                    point.y += lift;
+                    point.y += heightOffset;
                     float clearance = point.y - key.Surface.TopM;
                     int actor = side * DigitsPerHand + digit;
                     FingerReading previous = _readings[actor];
@@ -211,8 +342,7 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
             public readonly Key[] Keys;
             public readonly float[] Travel;
             public readonly int[] Owner;
-            public readonly float[] Lowest;
-            public readonly Vector3[] Tips;
+            public readonly SurfaceSamples[] Samples;
 
             public Layout(Transform board, Renderer housing, KeyboardTargetDescriptor[] descriptors,
                 GraspGeometryTarget[] targets)
@@ -224,8 +354,7 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
                 Travel = new float[Keys.Length];
                 Owner = new int[Keys.Length];
                 ResetOwners();
-                Lowest = new float[Keys.Length];
-                Tips = new Vector3[Keys.Length * DigitsPerHand];
+                Samples = new[] { new SurfaceSamples(Keys.Length), new SurfaceSamples(Keys.Length) };
                 for (int i = 0; i < descriptors.Length; i++)
                 {
                     int id = descriptors[i].ObjectId;
@@ -256,8 +385,27 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
                 return -1;
             }
 
-            public void ResetHand()
+        }
+
+        private sealed class SurfaceSamples
+        {
+            public readonly float[] Lowest;
+            public readonly Vector3[] Tips;
+            public Vector2 HorizontalOffset;
+            public float MinimumOffsetY;
+            public bool Captured;
+
+            public SurfaceSamples(int keyCount)
             {
+                Lowest = new float[keyCount];
+                Tips = new Vector3[keyCount * DigitsPerHand];
+            }
+
+            public void Begin(Vector2 offset)
+            {
+                Captured = true;
+                HorizontalOffset = offset;
+                MinimumOffsetY = float.NegativeInfinity;
                 for (int i = 0; i < Lowest.Length; i++) Lowest[i] = float.PositiveInfinity;
                 var missing = new Vector3(0f, float.PositiveInfinity, 0f);
                 for (int i = 0; i < Tips.Length; i++) Tips[i] = missing;

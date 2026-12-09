@@ -481,7 +481,7 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
             return -1;
         }
 
-        static int DominantBoneIndex(BoneWeight weight)
+        internal static int DominantBoneIndex(BoneWeight weight)
         {
             float best = weight.weight0;
             int index = weight.boneIndex0;
