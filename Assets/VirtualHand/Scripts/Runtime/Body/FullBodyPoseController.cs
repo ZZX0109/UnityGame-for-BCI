@@ -336,7 +336,8 @@ namespace Neuralife.VirtualHand.Body
                 return false;
             result = UpperLimbKinematics.SolveInverse(
                 geometry, rom, initial, wristTargetBodyM, wristRotationBody, options);
-            if (!result.IsValid)
+            if (!result.IsValid || result.status == UpperLimbIkStatus.PositionClamped ||
+                !result.MeetsPoseTolerances(options))
                 return false;
             if (!TryApplyUpperLimbJointAngles(
                     side, result.jointAngles, rom,

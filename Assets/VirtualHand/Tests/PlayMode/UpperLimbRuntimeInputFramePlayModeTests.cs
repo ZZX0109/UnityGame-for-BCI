@@ -147,6 +147,42 @@ namespace Neuralife.VirtualHand.PlayTests
         }
 
         [UnityTest]
+        public IEnumerator RejectedWristTargetsKeepTheLastJointStreamActive()
+        {
+            yield return EditorSceneManager.LoadSceneInPlayMode(
+                ScenePath, new LoadSceneParameters(LoadSceneMode.Single));
+            var controller = UnityEngine.Object.FindObjectOfType<BilateralUpperLimbController>();
+            Assert.That(controller, Is.Not.Null);
+            for (int i = 0; i < 180 && !controller.IsReady; i++) yield return null;
+            Assert.That(controller.IsReady, Is.True, controller.LastAdmissionError);
+            StopSceneRecorder(controller);
+
+            const SeatedHandSide side = SeatedHandSide.Left;
+            var frame = CreateFrame(side, "joint-stream-test", "joint-stream-clock", 1, 1, 0.1d,
+                controller.LeftCurrent);
+            Assert.That(controller.TrySetJointInputFrame(frame, 1d, out _, out _), Is.True,
+                controller.LastAdmissionError);
+            Assert.That(controller.HasActiveJointControlSource(side), Is.True);
+            var priorTarget = controller.leftTarget;
+            Assert.That(controller.bodyController.TryGetUpperLimbGeometry(side, out var geometry), Is.True);
+            Vector3 unreachable = geometry.shoulderPositionBodyM + Vector3.forward * 2f;
+
+            Assert.That(controller.TrySetWristTarget(side, unreachable, Quaternion.identity, out var bodyResult),
+                Is.False);
+            Assert.That(bodyResult.status, Is.EqualTo(UpperLimbIkStatus.PositionClamped));
+            Assert.That(controller.HasActiveJointControlSource(side), Is.True);
+            Assert.That(controller.leftTarget.ApproximatelyEquals(priorTarget, .001f), Is.True);
+
+            Transform bodySpace = controller.bodySpace;
+            Vector3 world = UpperLimbCoordinateFrames.BodyToWorldPosition(bodySpace, unreachable);
+            Assert.That(controller.TrySetWristTargetWorld(side, world, bodySpace.rotation,
+                UpperLimbInputProvenance.KinematicInference, "wrist-target-test", out var worldResult), Is.False);
+            Assert.That(worldResult.status, Is.EqualTo(UpperLimbIkStatus.PositionClamped));
+            Assert.That(controller.HasActiveJointControlSource(side), Is.True);
+            Assert.That(controller.leftTarget.ApproximatelyEquals(priorTarget, .001f), Is.True);
+        }
+
+        [UnityTest]
         public IEnumerator ArmJointSourceChangeKeepsAuthorizedHandGrantActive()
         {
             SetTestEvidenceDirectory();

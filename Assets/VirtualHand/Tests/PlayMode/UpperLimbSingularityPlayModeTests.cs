@@ -236,7 +236,8 @@ namespace Neuralife.VirtualHand.PlayTests
                 evidence.maximumOppositeSideDriftM = Mathf.Max(evidence.maximumOppositeSideDriftM,
                     sample.oppositeElbowDriftM, sample.oppositeWristDriftM);
 
-                if (step == 1)
+                // Editor batch mode has no end-of-frame screenshot callback.
+                if (step == 1 && !Application.isBatchMode)
                 {
                     string projectRoot = Directory.GetParent(Application.dataPath).FullName;
                     string screenshotPath = Path.Combine(projectRoot,

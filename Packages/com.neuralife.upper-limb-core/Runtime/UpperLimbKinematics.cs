@@ -567,6 +567,7 @@ namespace Neuralife.VirtualHand.UpperLimb
         public Quaternion neutralHandRelativeRotation;
         public Vector3 shoulderFlexionAxisBody;
         public Vector3 shoulderAbductionAxisBody;
+        // Positive rotation axis in body space, already signed for this side.
         public Vector3 shoulderRotationAxisBody;
         public Vector3 elbowFlexionAxisBody;
         public Vector3 forearmLongAxisLocal;
@@ -1098,6 +1099,11 @@ namespace Neuralife.VirtualHand.UpperLimb
 
         public bool IsValid => status != UpperLimbIkStatus.InvalidInput;
         public bool IsConverged => status == UpperLimbIkStatus.Converged;
+
+        /// <summary>Checks the wrist residuals independently of elbow-pole convergence.</summary>
+        public bool MeetsPoseTolerances(UpperLimbIkOptions options) =>
+            positionResidualM >= 0f && positionResidualM <= options.positionToleranceM &&
+            orientationResidualDeg >= 0f && orientationResidualDeg <= options.orientationToleranceDeg;
     }
 
     public enum UpperLimbWristOrientationMapStatus
@@ -1517,7 +1523,7 @@ namespace Neuralife.VirtualHand.UpperLimb
             Quaternion flexion = Quaternion.AngleAxis(
                 joints.shoulderFlexionDeg, geometry.shoulderFlexionAxisBody.normalized);
             Quaternion axialRotation = Quaternion.AngleAxis(
-                joints.shoulderRotationDeg * sideSign, geometry.shoulderRotationAxisBody.normalized);
+                joints.shoulderRotationDeg, geometry.shoulderRotationAxisBody.normalized);
             Quaternion shoulderRotation = (abduction * flexion * axialRotation).normalized;
 
             Quaternion elbowRotation = Quaternion.AngleAxis(

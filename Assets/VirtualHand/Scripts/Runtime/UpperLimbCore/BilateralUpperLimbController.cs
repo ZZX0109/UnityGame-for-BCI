@@ -730,12 +730,12 @@ namespace Neuralife.VirtualHand.UpperLimb
             SeatedHandSide side, Vector3 targetBodyM, Quaternion targetRotationBody,
             out UpperLimbIkResult result)
         {
-            EndInputFrameStream(side, "A wrist-target IK command replaced the source-frame stream.");
             result = default;
             if (!TryResolveWristTarget(side, targetBodyM, targetRotationBody,
                     out Vector3 targetCurrentBodyM, out Quaternion targetCurrentBodyRotation,
                     out result))
                 return false;
+            EndInputFrameStream(side, "A wrist-target IK command replaced the source-frame stream.");
             bool assistanceChanged = StoreWristTarget(side, targetBodyM, targetRotationBody.normalized,
                 targetCurrentBodyM, targetCurrentBodyRotation, result);
             if (assistanceChanged) EmitAssistanceChanged(side);
@@ -778,11 +778,11 @@ namespace Neuralife.VirtualHand.UpperLimb
             if (!IsFinite(targetReferenceM) || !targetReferenceRotation.IsFinite())
                 return false;
 
-            EndInputFrameStream(side, "A wrist-target IK command replaced the source-frame stream.");
             if (!TryResolveWristTarget(side, targetReferenceM, targetReferenceRotation,
                     out Vector3 targetCurrentBodyM, out Quaternion targetCurrentBodyRotation,
                     out result))
                 return false;
+            EndInputFrameStream(side, "A wrist-target IK command replaced the source-frame stream.");
             bool assistanceChanged = StoreWristTarget(side, targetReferenceM,
                 targetReferenceRotation.normalized, targetCurrentBodyM,
                 targetCurrentBodyRotation, result, true);

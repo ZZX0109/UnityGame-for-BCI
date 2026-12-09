@@ -53,6 +53,35 @@ namespace Neuralife.VirtualHand.Tests
             Assert.That(IsFinite(pose.wristPositionBodyM), Is.True);
         }
 
+        [TestCase(30f)]
+        [TestCase(-30f)]
+        public void SameSignedShoulderRotationMirrorsTheFlexedWrist(float shoulderRotation)
+        {
+            UpperLimbArmGeometry left = UpperLimbArmGeometry.CreateLaboratoryDefault(
+                SeatedHandSide.Left, new Vector3(-0.23f, 0.92f, 0.02f), 0.31f, 0.27f);
+            UpperLimbArmGeometry right = UpperLimbArmGeometry.CreateLaboratoryDefault(
+                SeatedHandSide.Right, new Vector3(0.23f, 0.92f, 0.02f), 0.31f, 0.27f);
+            UpperLimbJointAngles angles = new UpperLimbJointAngles
+            {
+                shoulderFlexionDeg = 40f,
+                shoulderAbductionDeg = 25f,
+                shoulderRotationDeg = shoulderRotation,
+                elbowFlexionDeg = 75f
+            };
+            UpperLimbRomProfile rom = UpperLimbRomProfile.LabDefault;
+            Assert.That(UpperLimbKinematics.TryForward(left, angles, rom, out var leftPose, out bool leftClamped),
+                Is.True);
+            Assert.That(UpperLimbKinematics.TryForward(right, angles, rom, out var rightPose, out bool rightClamped),
+                Is.True);
+            Assert.That(leftClamped || rightClamped, Is.False);
+            Vector3 mirroredWrist = Vector3.Scale(leftPose.wristPositionBodyM, new Vector3(-1f, 1f, 1f));
+            Assert.That(Vector3.Distance(mirroredWrist, rightPose.wristPositionBodyM), Is.LessThan(0.0001f));
+            Quaternion leftRotation = leftPose.forearmRotationBody;
+            Quaternion mirroredRotation = new Quaternion(leftRotation.x, -leftRotation.y, -leftRotation.z,
+                leftRotation.w);
+            Assert.That(Quaternion.Angle(mirroredRotation, rightPose.forearmRotationBody), Is.LessThan(0.05f));
+        }
+
         [TestCase(true)]
         [TestCase(false)]
         public void IsolatedSideConstraintDoesNotReduceOppositeArmProgress(bool blockLeft)
@@ -1263,12 +1292,13 @@ namespace Neuralife.VirtualHand.Tests
                 bool rejected = controller.TrySetBilateralWristTargets(
                     leftPose.wristPositionBodyM, leftPose.wristRotationBody,
                     rightPose.wristPositionBodyM, new Quaternion(0f, 0f, 0f, 0f),
-                    out UpperLimbIkResult leftRejectedResult, out _);
+                    out UpperLimbIkResult leftRejectedResult, out UpperLimbIkResult rightRejectedResult);
                 Assert.That(rejected, Is.False);
-                Assert.That(leftRejectedResult.IsValid, Is.True,
-                    "the left solve succeeds before the right-side invalid rotation is rejected");
+                Assert.That(leftRejectedResult.IsValid, Is.False,
+                    "Both wrist requests are validated before either solve.");
+                Assert.That(rightRejectedResult.IsValid, Is.False);
                 CollectionAssert.Contains(controlEvents, UpperLimbControlEventKind.InputRejected);
-                Assert.That(controller.LastAdmissionError, Does.Contain("finite, nonzero quaternion"));
+                Assert.That(controller.LastAdmissionError, Does.Contain("nonzero quaternion"));
                 Assert.That(controller.leftTarget.ApproximatelyEquals(initialLeftTarget, 0.001f), Is.True);
                 Assert.That(controller.rightTarget.ApproximatelyEquals(initialRightTarget, 0.001f), Is.True);
                 Assert.That(CaptureControllerMotionFrame(controller, SeatedHandSide.Left)
@@ -1297,11 +1327,13 @@ namespace Neuralife.VirtualHand.Tests
                 UpperLimbJointAngles committedLeftTarget = controller.leftTarget;
                 UpperLimbJointAngles committedRightTarget = controller.rightTarget;
                 rejected = controller.TrySetBilateralWristTargets(
-                    leftPose.wristPositionBodyM + Vector3.up * 0.02f, leftPose.wristRotationBody,
-                    rightPose.wristPositionBodyM, new Quaternion(0f, 0f, 0f, 0f),
-                    out leftRejectedResult, out _);
+                    leftPose.wristPositionBodyM, leftPose.wristRotationBody,
+                    rightPose.wristPositionBodyM + Vector3.up * 2f, rightPose.wristRotationBody,
+                    out leftRejectedResult, out rightRejectedResult);
                 Assert.That(rejected, Is.False);
                 Assert.That(leftRejectedResult.IsValid, Is.True);
+                Assert.That(leftRejectedResult.MeetsPoseTolerances(controller.ikOptions), Is.True);
+                Assert.That(rightRejectedResult.status, Is.EqualTo(UpperLimbIkStatus.PositionClamped));
                 Assert.That(controller.leftTarget.ApproximatelyEquals(committedLeftTarget, 0.001f), Is.True);
                 Assert.That(controller.rightTarget.ApproximatelyEquals(committedRightTarget, 0.001f), Is.True);
                 UpperLimbMotionFrame leftAfterSecondReject = CaptureControllerMotionFrame(

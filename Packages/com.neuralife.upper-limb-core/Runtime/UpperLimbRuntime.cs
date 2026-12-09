@@ -294,6 +294,12 @@ namespace Neuralife.VirtualHand.UpperLimb
                 return false;
             }
 
+            if (!diagnostics.MeetsPoseTolerances(options))
+            {
+                rejectionReason = "The wrist IK result exceeds the configured position or orientation tolerance.";
+                return false;
+            }
+
             solution.jointAnglesRad = solvedRad;
             solution.accepted = true;
             return true;

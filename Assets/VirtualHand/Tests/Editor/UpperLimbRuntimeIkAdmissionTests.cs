@@ -12,20 +12,57 @@ namespace Neuralife.VirtualHand.Tests
         {
             UpperLimbRuntime runtime = new UpperLimbRuntime();
             UpperLimbRuntimeIkRequest request = ReachableRequest(SeatedHandSide.Left);
+            UpperLimbIkOptions options = UpperLimbIkOptions.Default;
 
             Assert.That(runtime.TrySolveWristTarget(
-                request, UpperLimbRomProfile.LabDefault, UpperLimbIkOptions.Default,
+                request, UpperLimbRomProfile.LabDefault, options,
                 out UpperLimbRuntimeIkSolution solution, out string rejectionReason),
                 Is.True, rejectionReason);
             Assert.That(solution.accepted, Is.True);
             Assert.That(solution.diagnostics.status, Is.Not.EqualTo(UpperLimbIkStatus.PositionClamped));
-            Assert.That(solution.diagnostics.positionResidualM, Is.LessThan(0.025f));
+            Assert.That(solution.diagnostics.positionResidualM, Is.LessThanOrEqualTo(options.positionToleranceM));
+            Assert.That(solution.diagnostics.orientationResidualDeg,
+                Is.LessThanOrEqualTo(options.orientationToleranceDeg));
             Assert.That(solution.jointAnglesRad.shoulderFlexionRad,
                 Is.EqualTo(solution.diagnostics.jointAngles.shoulderFlexionDeg * Mathf.Deg2Rad)
                     .Within(0.000001f));
             Assert.That(solution.ToLegacyResult().jointAngles.shoulderFlexionDeg,
                 Is.EqualTo(solution.jointAnglesRad.shoulderFlexionRad * Mathf.Rad2Deg)
                     .Within(0.0001f));
+        }
+
+        [TestCase(0.01f, 4f, true)]
+        [TestCase(0.01001f, 1f, false)]
+        [TestCase(0.002f, 4.01f, false)]
+        public void WristResultUsesBothConfiguredPoseTolerances(float positionError, float rotationError,
+            bool expected)
+        {
+            var result = new UpperLimbIkResult
+            {
+                positionResidualM = positionError,
+                orientationResidualDeg = rotationError
+            };
+            Assert.That(result.MeetsPoseTolerances(UpperLimbIkOptions.Default), Is.EqualTo(expected));
+        }
+
+        [Test]
+        public void SharedRuntimeKeepsBestEffortDiagnosticsWithoutAdmittingOverTolerancePose()
+        {
+            var runtime = new UpperLimbRuntime();
+            UpperLimbRuntimeIkRequest request = ReachableRequest(SeatedHandSide.Left);
+            UpperLimbIkOptions options = UpperLimbIkOptions.Default;
+            options.maxIterations = 1;
+            options.maximumStepDeg = 1f;
+
+            Assert.That(runtime.TrySolveWristTarget(
+                request, UpperLimbRomProfile.LabDefault, options,
+                out var solution, out string reason), Is.False);
+            Assert.That(reason, Does.Contain("tolerance"));
+            Assert.That(solution.accepted, Is.False);
+            Assert.That(solution.diagnostics.status, Is.EqualTo(UpperLimbIkStatus.BestEffort));
+            Assert.That(solution.diagnostics.positionResidualM, Is.GreaterThan(options.positionToleranceM));
+            Assert.That(solution.diagnostics.jointAngles.IsFinite, Is.True);
+            Assert.That(solution.jointAnglesRad, Is.EqualTo(default(UpperLimbJointAnglesRadians)));
         }
 
         [Test]

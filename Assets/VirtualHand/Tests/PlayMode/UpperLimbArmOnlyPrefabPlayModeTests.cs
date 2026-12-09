@@ -1123,7 +1123,6 @@ namespace Neuralife.VirtualHand.PlayTests
                     beforeRotation = before.upperRotation;
                     afterRotation = after.upperRotation;
                     expectedAxis = geometry.shoulderRotationAxisBody;
-                    sign *= side == SeatedHandSide.Right ? 1f : -1f;
                     break;
                 case 3:
                     beforeRotation = before.forearmRotation;
