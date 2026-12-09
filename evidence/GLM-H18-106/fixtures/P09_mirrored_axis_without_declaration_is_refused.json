@@ -1,0 +1,92 @@
+{
+ "case_id": "P09_mirrored_axis_without_declaration_is_refused",
+ "document": {
+  "frames": [
+   {
+    "contacts": {
+     "c0": {
+      "position_residual_m": 0.002
+     }
+    },
+    "epoch": 0,
+    "frame_id": "f0",
+    "joints": {
+     "thumb_cmc": 0.1,
+     "thumb_dip": 0.1,
+     "thumb_mcp": 0.1,
+     "thumb_pip": 0.1,
+     "thumb_tip": 0.1
+    },
+    "revision": 1,
+    "source": "measured",
+    "timestamp_s": 0.0
+   }
+  ],
+  "profile": {
+   "contact_sites": [
+    {
+     "contact_id": "c0",
+     "joint": "j0",
+     "offset_m": 0.0
+    },
+    {
+     "contact_id": "c1",
+     "joint": "j0",
+     "offset_m": 0.0
+    }
+   ],
+   "handedness": "left",
+   "joints": [
+    {
+     "axis": "+z",
+     "human_joint": "thumb_mcp",
+     "limit_high_rad": 0.5,
+     "limit_low_rad": -0.5,
+     "mirror_with_hand": true,
+     "name": "j0"
+    },
+    {
+     "axis": "+z",
+     "human_joint": "thumb_pip",
+     "limit_high_rad": 0.5,
+     "limit_low_rad": -0.5,
+     "mirror_with_hand": true,
+     "name": "j1"
+    },
+    {
+     "axis": "+z",
+     "human_joint": "thumb_dip",
+     "limit_high_rad": 0.5,
+     "limit_low_rad": -0.5,
+     "mirror_with_hand": true,
+     "name": "j2"
+    },
+    {
+     "axis": "+z",
+     "human_joint": "thumb_tip",
+     "limit_high_rad": 0.5,
+     "limit_low_rad": -0.5,
+     "mirror_with_hand": true,
+     "name": "j3"
+    },
+    {
+     "axis": "+z",
+     "human_joint": "thumb_cmc",
+     "limit_high_rad": 0.5,
+     "limit_low_rad": -0.5,
+     "mirror_with_hand": true,
+     "name": "j4"
+    }
+   ],
+   "profile_id": "synthetic-5-finger",
+   "schema": "neuralife.virtual-hand.synthetic-dexterous-profile/1.0.0",
+   "synthetic": true,
+   "units": "radians_and_metres"
+  },
+  "schema": "h18-retargeting-benchmark/v1"
+ },
+ "expected": {
+  "has_refusal": "MIRRORED_AXES_UNDECLARED"
+ },
+ "note": "a mirrored axis must be declared"
+}

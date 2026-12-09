@@ -1,0 +1,81 @@
+{
+ "case_id": "P04_missing_joint_is_refused",
+ "document": {
+  "frames": [
+   {
+    "frame_id": "f0",
+    "joints": {
+     "wrist": 0.1
+    },
+    "source": "measured",
+    "timestamp_s": 0.0
+   }
+  ],
+  "profile": {
+   "contact_sites": [
+    {
+     "contact_id": "c0",
+     "joint": "j0",
+     "offset_m": 0.0
+    },
+    {
+     "contact_id": "c1",
+     "joint": "j0",
+     "offset_m": 0.0
+    }
+   ],
+   "handedness": "left",
+   "joints": [
+    {
+     "axis": "+z",
+     "human_joint": "thumb_mcp",
+     "limit_high_rad": 0.5,
+     "limit_low_rad": -0.5,
+     "mirror_with_hand": false,
+     "name": "j0"
+    },
+    {
+     "axis": "+z",
+     "human_joint": "thumb_pip",
+     "limit_high_rad": 0.5,
+     "limit_low_rad": -0.5,
+     "mirror_with_hand": false,
+     "name": "j1"
+    },
+    {
+     "axis": "+z",
+     "human_joint": "thumb_dip",
+     "limit_high_rad": 0.5,
+     "limit_low_rad": -0.5,
+     "mirror_with_hand": false,
+     "name": "j2"
+    },
+    {
+     "axis": "+z",
+     "human_joint": "thumb_tip",
+     "limit_high_rad": 0.5,
+     "limit_low_rad": -0.5,
+     "mirror_with_hand": false,
+     "name": "j3"
+    },
+    {
+     "axis": "+z",
+     "human_joint": "thumb_cmc",
+     "limit_high_rad": 0.5,
+     "limit_low_rad": -0.5,
+     "mirror_with_hand": false,
+     "name": "j4"
+    }
+   ],
+   "profile_id": "synthetic-5-finger",
+   "schema": "neuralife.virtual-hand.synthetic-dexterous-profile/1.0.0",
+   "synthetic": true,
+   "units": "radians_and_metres"
+  },
+  "schema": "h18-retargeting-benchmark/v1"
+ },
+ "expected": {
+  "has_refusal": "MISSING_JOINT"
+ },
+ "note": "a frame lacking a mapped joint is refused"
+}

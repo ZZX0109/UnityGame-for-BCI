@@ -1,0 +1,30 @@
+{
+  "task": "GLM-H18-106",
+  "round": "r1",
+  "platform": "EditMode",
+  "editor": "2022.3.62f3c1 batchmode",
+  "summary": {
+    "total": 3,
+    "passed": 3,
+    "failed": 0,
+    "skipped": 0
+  },
+  "cases": [
+    {
+      "name": "Determinism_RepeatedRunsAndFramePermutation",
+      "result": "Passed",
+      "duration_ms": "0.021741"
+    },
+    {
+      "name": "Export_IsSimulatedOnly_NoHardwareEndpoint",
+      "result": "Passed",
+      "duration_ms": "0.001375"
+    },
+    {
+      "name": "FixtureParity_AllFifteenCases",
+      "result": "Passed",
+      "duration_ms": "0.010458"
+    }
+  ],
+  "notes": "Spec v2 closed: strict versioned profile parser (no silent defaults, UNAPPROVED_ROBOT_PROFILE for real profiles), bounded deterministic simulated retargeting with three immutable lanes, typed refusals one-for-one with DS-H18-102, computed staleness + frozen fixture flags, deterministic order-independent export (simulated_only=true, zero hardware commands), 15 frozen fixtures parity. Software simulation only - no patient measurement."
+}

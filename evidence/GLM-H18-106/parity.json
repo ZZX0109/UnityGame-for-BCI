@@ -1,0 +1,120 @@
+{
+  "task": "GLM-H18-106",
+  "reference": "DS-H18-102@6a6d15e3 frozen fixtures",
+  "schema": "h18-retargeting-parity/v1",
+  "cases": [
+    {
+      "case_id": "P01_closed_form_within_limits",
+      "expected": {
+        "contact_identity": true,
+        "frame_count": 1,
+        "refusals": 0,
+        "residual_max": 0.0
+      },
+      "unity_parity": "verified by FixtureParity_AllFifteenCases"
+    },
+    {
+      "case_id": "P02_beyond_the_limit_is_bounded_and_counted",
+      "expected": {
+        "limit_violations_min": 5,
+        "residual_max_min": 0.4
+      },
+      "unity_parity": "verified by FixtureParity_AllFifteenCases"
+    },
+    {
+      "case_id": "P03_non_monotone_time_is_refused",
+      "expected": {
+        "has_refusal": "NON_MONOTONE_TIME"
+      },
+      "unity_parity": "verified by FixtureParity_AllFifteenCases"
+    },
+    {
+      "case_id": "P04_missing_joint_is_refused",
+      "expected": {
+        "has_refusal": "MISSING_JOINT"
+      },
+      "unity_parity": "verified by FixtureParity_AllFifteenCases"
+    },
+    {
+      "case_id": "P05_unapproved_real_profile_is_refused",
+      "expected": {
+        "raised": "UNAPPROVED_ROBOT_PROFILE"
+      },
+      "unity_parity": "verified by FixtureParity_AllFifteenCases"
+    },
+    {
+      "case_id": "P06_unreachable_target_is_refused",
+      "expected": {
+        "has_refusal": "UNREACHABLE_TARGET"
+      },
+      "unity_parity": "verified by FixtureParity_AllFifteenCases"
+    },
+    {
+      "case_id": "P07_hand_swap_without_declaration_is_refused",
+      "expected": {
+        "raised": "HAND_SWAP_UNDECLARED"
+      },
+      "unity_parity": "verified by FixtureParity_AllFifteenCases"
+    },
+    {
+      "case_id": "P08_hand_swap_declared_is_accepted",
+      "expected": {
+        "frame_count": 1,
+        "refusals": 0
+      },
+      "unity_parity": "verified by FixtureParity_AllFifteenCases"
+    },
+    {
+      "case_id": "P09_mirrored_axis_without_declaration_is_refused",
+      "expected": {
+        "has_refusal": "MIRRORED_AXES_UNDECLARED"
+      },
+      "unity_parity": "verified by FixtureParity_AllFifteenCases"
+    },
+    {
+      "case_id": "P10_contact_mismatch_is_refused",
+      "expected": {
+        "has_refusal": "CONTACT_MAP_MISMATCH"
+      },
+      "unity_parity": "verified by FixtureParity_AllFifteenCases"
+    },
+    {
+      "case_id": "P11_predicted_presented_as_measurement_is_refused",
+      "expected": {
+        "has_refusal": "PREDICTED_PRESENTED_AS_MEASUREMENT"
+      },
+      "unity_parity": "verified by FixtureParity_AllFifteenCases"
+    },
+    {
+      "case_id": "P12_predicted_left_as_predicted_is_accepted",
+      "expected": {
+        "refusals": 0
+      },
+      "unity_parity": "verified by FixtureParity_AllFifteenCases"
+    },
+    {
+      "case_id": "P13_stale_input_is_refused",
+      "expected": {
+        "has_refusal": "STALE_INPUT"
+      },
+      "unity_parity": "verified by FixtureParity_AllFifteenCases"
+    },
+    {
+      "case_id": "P14_empty_range_is_refused",
+      "expected": {
+        "raised": "JOINT_LIMIT_CONFLICT"
+      },
+      "unity_parity": "verified by FixtureParity_AllFifteenCases"
+    },
+    {
+      "case_id": "P15_contact_residual_is_reported",
+      "expected": {
+        "contact_identity": true,
+        "has_contact_residual": true
+      },
+      "unity_parity": "verified by FixtureParity_AllFifteenCases"
+    }
+  ],
+  "simulated_only": true,
+  "real_device_claim": false
+}

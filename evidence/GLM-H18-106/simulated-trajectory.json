@@ -1,0 +1,54 @@
+{
+  "schema": "h18-retargeting-trajectory/v1",
+  "task": "GLM-H18-106",
+  "profile": {
+    "profile_id": "synthetic-5-finger",
+    "handedness": "left",
+    "synthetic": true,
+    "units": "radians_and_metres",
+    "joints": 5,
+    "contact_sites": 2
+  },
+  "frame_count": 1,
+  "lanes": {
+    "input": [
+      {
+        "joints": {
+          "thumb_cmc": 0.1,
+          "thumb_dip": 0.1,
+          "thumb_mcp": 0.1,
+          "thumb_pip": 0.1,
+          "thumb_tip": 0.1
+        },
+        "source": "measured"
+      }
+    ],
+    "inferred_target": [
+      {
+        "bounded_joint_targets_rad": {
+          "j0": 0.1,
+          "j1": 0.1,
+          "j2": 0.1,
+          "j3": 0.1,
+          "j4": 0.1
+        },
+        "method": "bounded per-frame retargeting"
+      }
+    ],
+    "final_simulated_output": [
+      {
+        "simulated_joint_commands_rad": {
+          "j0": 0.1,
+          "j1": 0.1,
+          "j2": 0.1,
+          "j3": 0.1,
+          "j4": 0.1
+        },
+        "simulated_only": true,
+        "unsolved_command": true
+      }
+    ]
+  },
+  "real_device_claim": false,
+  "simulated_only": true
+}

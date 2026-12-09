@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="3" result="Passed" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-09 04:24:02Z" end-time="2026-12-09 04:24:02Z" duration="0.1048234">
+  <test-suite type="TestSuite" id="1218" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="172" result="Passed" start-time="2026-12-09 04:24:02Z" end-time="2026-12-09 04:24:02Z" duration="0.104823" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1423" name="Neuralife.VirtualHand.Tests.dll" fullname="C:/Users/Ait/Desktop/Neuralife-worktrees/VH72-dev-20261208/glm-h18-106/Library/ScriptAssemblies/Neuralife.VirtualHand.Tests.dll" runstate="Runnable" testcasecount="147" result="Passed" start-time="2026-12-09 04:24:02Z" end-time="2026-12-09 04:24:02Z" duration="0.076547" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="54444" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1424" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="145" result="Passed" start-time="2026-12-09 04:24:02Z" end-time="2026-12-09 04:24:02Z" duration="0.065505" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1425" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="145" result="Passed" start-time="2026-12-09 04:24:02Z" end-time="2026-12-09 04:24:02Z" duration="0.055596" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1427" name="Tests" fullname="Neuralife.VirtualHand.Tests" runstate="Runnable" testcasecount="120" result="Passed" start-time="2026-12-09 04:24:02Z" end-time="2026-12-09 04:24:02Z" duration="0.052198" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="1338" name="SyntheticDexterousRetargeterTests" fullname="Neuralife.VirtualHand.Tests.SyntheticDexterousRetargeterTests" classname="Neuralife.VirtualHand.Tests.SyntheticDexterousRetargeterTests" runstate="Runnable" testcasecount="3" result="Passed" start-time="2026-12-09 04:24:02Z" end-time="2026-12-09 04:24:02Z" duration="0.042862" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1340" name="Determinism_RepeatedRunsAndFramePermutation" fullname="Neuralife.VirtualHand.Tests.SyntheticDexterousRetargeterTests.Determinism_RepeatedRunsAndFramePermutation" methodname="Determinism_RepeatedRunsAndFramePermutation" classname="Neuralife.VirtualHand.Tests.SyntheticDexterousRetargeterTests" runstate="Runnable" seed="1232689344" result="Passed" start-time="2026-12-09 04:24:02Z" end-time="2026-12-09 04:24:02Z" duration="0.021741" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1341" name="Export_IsSimulatedOnly_NoHardwareEndpoint" fullname="Neuralife.VirtualHand.Tests.SyntheticDexterousRetargeterTests.Export_IsSimulatedOnly_NoHardwareEndpoint" methodname="Export_IsSimulatedOnly_NoHardwareEndpoint" classname="Neuralife.VirtualHand.Tests.SyntheticDexterousRetargeterTests" runstate="Runnable" seed="614421445" result="Passed" start-time="2026-12-09 04:24:02Z" end-time="2026-12-09 04:24:02Z" duration="0.001375" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1339" name="FixtureParity_AllFifteenCases" fullname="Neuralife.VirtualHand.Tests.SyntheticDexterousRetargeterTests.FixtureParity_AllFifteenCases" methodname="FixtureParity_AllFifteenCases" classname="Neuralife.VirtualHand.Tests.SyntheticDexterousRetargeterTests" runstate="Runnable" seed="2026273004" result="Passed" start-time="2026-12-09 04:24:02Z" end-time="2026-12-09 04:24:02Z" duration="0.010458" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

@@ -1,0 +1,45 @@
+{
+ "case_id": "P14_empty_range_is_refused",
+ "document": {
+  "frames": [
+   {
+    "contacts": {
+     "c0": {
+      "position_residual_m": 0.002
+     }
+    },
+    "epoch": 0,
+    "frame_id": "f0",
+    "joints": {
+     "thumb_cmc": 0.1,
+     "thumb_dip": 0.1,
+     "thumb_mcp": 0.1,
+     "thumb_pip": 0.1,
+     "thumb_tip": 0.1
+    },
+    "revision": 1,
+    "source": "measured",
+    "timestamp_s": 0.0
+   }
+  ],
+  "profile": {
+   "handedness": "left",
+   "joints": [
+    {
+     "human_joint": "index_mcp",
+     "limit_high_rad": -0.5,
+     "limit_low_rad": 0.5,
+     "name": "j0"
+    }
+   ],
+   "profile_id": "bad",
+   "schema": "neuralife.virtual-hand.synthetic-dexterous-profile/1.0.0",
+   "synthetic": true
+  },
+  "schema": "h18-retargeting-benchmark/v1"
+ },
+ "expected": {
+  "raised": "JOINT_LIMIT_CONFLICT"
+ },
+ "note": "an empty joint range is refused"
+}
