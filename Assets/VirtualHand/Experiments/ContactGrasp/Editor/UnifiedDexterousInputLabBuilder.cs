@@ -345,6 +345,7 @@ namespace Neuralife.VirtualHand.Editor
             };
             integrated.pianoModeVisualRoots = new[] { pianoRoot.transform };
             ConfigureSurfaceLabels(integrated);
+            R24KeycapSampleBuilder.Apply(integrated);
 
             var audioListener = integratedObject.AddComponent<AudioListener>();
             audioListener.transform.position = boardObject.transform.position;

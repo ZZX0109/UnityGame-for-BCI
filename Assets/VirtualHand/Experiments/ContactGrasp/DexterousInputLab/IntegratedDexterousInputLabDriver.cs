@@ -15,6 +15,7 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
         public int ObjectId;
         public Renderer KeyRenderer;
         public bool IsHomeRow;
+        public KeyboardSampleKeycap SampleKeycap;
     }
 
     /// <summary>
@@ -420,15 +421,20 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
             if (_propertyBlock == null) _propertyBlock = new MaterialPropertyBlock();
             for (int i = 0; i < keyboardVisuals.Length; i++)
             {
-                Renderer renderer = keyboardVisuals[i].KeyRenderer;
+                KeyboardVisualKey key = keyboardVisuals[i];
+                Renderer renderer = key.KeyRenderer;
                 if (renderer == null) continue;
-                bool active = contactRouter.GetActiveHolders(keyboardVisuals[i].ObjectId) > 0;
+                bool active = contactRouter.GetActiveHolders(key.ObjectId) > 0;
+                Color restColor = key.IsHomeRow
+                    ? new Color(0.98f, 0.77f, 0.36f)
+                    : new Color(0.92f, 0.94f, 0.96f);
+                if (key.SampleKeycap != null)
+                {
+                    key.SampleKeycap.SetPressed(active);
+                    restColor = renderer.sharedMaterial.color;
+                }
                 _propertyBlock.Clear();
-                _propertyBlock.SetColor("_Color", active
-                    ? new Color(0.16f, 0.82f, 0.86f)
-                    : keyboardVisuals[i].IsHomeRow
-                        ? new Color(0.98f, 0.77f, 0.36f)
-                        : new Color(0.92f, 0.94f, 0.96f));
+                _propertyBlock.SetColor("_Color", active ? new Color(0.16f, 0.82f, 0.86f) : restColor);
                 renderer.SetPropertyBlock(_propertyBlock);
             }
         }

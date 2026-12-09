@@ -334,7 +334,7 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
             GUILayout.Label("Software pose replay · not device tracking");
             GUILayout.Label("Wrist position on board frame (m)");
             controls.wristLocalPosition.x = Slider("Across", controls.wristLocalPosition.x,
-                -0.32f, 0.32f, 0.001f, "F3");
+                -0.32f, 0.38f, 0.001f, "F3");
             controls.wristLocalPosition.y = Slider("Height", controls.wristLocalPosition.y,
                 -0.02f, 0.28f, 0.001f, "F3");
             controls.wristLocalPosition.z = Slider("Along", controls.wristLocalPosition.z,
