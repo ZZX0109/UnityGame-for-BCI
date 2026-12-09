@@ -338,7 +338,7 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
             controls.wristLocalPosition.y = Slider("Height", controls.wristLocalPosition.y,
                 -0.02f, 0.28f, 0.001f, "F3");
             controls.wristLocalPosition.z = Slider("Along", controls.wristLocalPosition.z,
-                -0.16f, 0.38f, 0.001f, "F3");
+                -0.21f, 0.38f, 0.001f, "F3");
             controls.wristLocalEuler.x = Slider("Pitch", controls.wristLocalEuler.x,
                 -90f, 90f, 0.25f, "F2");
             controls.wristLocalEuler.y = Slider("Yaw", controls.wristLocalEuler.y,

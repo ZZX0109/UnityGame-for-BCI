@@ -240,7 +240,7 @@ MeshRenderer:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 7566955}
-  m_Enabled: 1
+  m_Enabled: 0
   m_CastShadows: 1
   m_ReceiveShadows: 1
   m_DynamicOccludee: 1
@@ -303,8 +303,8 @@ Transform:
   m_GameObject: {fileID: 26897384}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.03525, y: -0.00050000055, z: 0.0049999957}
-  m_LocalScale: {x: 0.025052631, y: 0.025052631, z: 0.01}
+  m_LocalPosition: {x: 0.03525, y: 0.055500012, z: 0.004999988}
+  m_LocalScale: {x: 0.025052628, y: 0.025052628, z: 0.01}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 1745848365}
@@ -538,7 +538,7 @@ Transform:
   m_GameObject: {fileID: 45096446}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.14725001, y: -0.004999995, z: -0.000500001}
+  m_LocalPosition: {x: 0.14725001, y: -0.004999995, z: 0.055500004}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -561,7 +561,7 @@ MonoBehaviour:
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03
-  boxSizeM: {x: 0.025052635, y: 0.012, z: 0.025052635}
+  boxSizeM: {x: 0.025052631, y: 0.012, z: 0.025052631}
   cylinderRadiusM: 0.02
   cylinderHeightM: 0.08
   planeSizeM: {x: 0.1, y: 0.1}
@@ -595,7 +595,7 @@ Transform:
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 0.06926316, y: 0.01, z: 0.026526317}
+  m_LocalScale: {x: 0.06926315, y: 0.01, z: 0.026526313}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 1289644533}
@@ -691,7 +691,7 @@ Transform:
   m_GameObject: {fileID: 50972447}
   serializedVersion: 2
   m_LocalRotation: {x: 1, y: 0, z: 0, w: -0.00000004371139}
-  m_LocalPosition: {x: -0.020749994, y: -0.0005000011, z: -0.00006002182}
+  m_LocalPosition: {x: -0.020750009, y: 0.055500027, z: -0.000060029328}
   m_LocalScale: {x: 1, y: -1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -707,7 +707,7 @@ TextMesh:
   m_GameObject: {fileID: 50972447}
   m_Text: Q
   m_OffsetZ: 0
-  m_CharacterSize: 0.0026629372
+  m_CharacterSize: 0.002662937
   m_LineSpacing: 1
   m_Anchor: 4
   m_Alignment: 1
@@ -788,7 +788,7 @@ Transform:
   m_GameObject: {fileID: 52218873}
   serializedVersion: 2
   m_LocalRotation: {x: 1, y: 0, z: 0, w: -0.00000004371139}
-  m_LocalPosition: {x: 0.04225, y: 0.027500022, z: -0.000060025603}
+  m_LocalPosition: {x: 0.04225, y: 0.027500011, z: -0.000060025603}
   m_LocalScale: {x: 1, y: -1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -804,7 +804,7 @@ TextMesh:
   m_GameObject: {fileID: 52218873}
   m_Text: D
   m_OffsetZ: 0
-  m_CharacterSize: 0.0026629372
+  m_CharacterSize: 0.002662937
   m_LineSpacing: 1
   m_Anchor: 4
   m_Alignment: 1
@@ -920,7 +920,7 @@ MeshRenderer:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 52321937}
-  m_Enabled: 1
+  m_Enabled: 0
   m_CastShadows: 1
   m_ReceiveShadows: 1
   m_DynamicOccludee: 1
@@ -1017,7 +1017,7 @@ MeshRenderer:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 55132038}
-  m_Enabled: 1
+  m_Enabled: 0
   m_CastShadows: 1
   m_ReceiveShadows: 1
   m_DynamicOccludee: 1
@@ -1080,8 +1080,8 @@ Transform:
   m_GameObject: {fileID: 55708707}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.09825, y: 0.027500007, z: 0.0049999915}
-  m_LocalScale: {x: 0.025052631, y: 0.025052631, z: 0.01}
+  m_LocalPosition: {x: 0.09825, y: 0.027500004, z: 0.0049999915}
+  m_LocalScale: {x: 0.025052628, y: 0.025052628, z: 0.01}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 1745848365}
@@ -1233,7 +1233,7 @@ Transform:
   m_GameObject: {fileID: 89824124}
   serializedVersion: 2
   m_LocalRotation: {x: 1, y: 0, z: 0, w: -0.00000004371139}
-  m_LocalPosition: {x: 0.08425, y: 0.055500045, z: -0.000060029328}
+  m_LocalPosition: {x: 0.08425, y: -0.0005000085, z: -0.00006002182}
   m_LocalScale: {x: 1, y: -1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -1249,7 +1249,7 @@ TextMesh:
   m_GameObject: {fileID: 89824124}
   m_Text: V
   m_OffsetZ: 0
-  m_CharacterSize: 0.0026629372
+  m_CharacterSize: 0.002662937
   m_LineSpacing: 1
   m_Anchor: 4
   m_Alignment: 1
@@ -1352,7 +1352,7 @@ MonoBehaviour:
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03
-  boxSizeM: {x: 0.025052635, y: 0.012, z: 0.025052635}
+  boxSizeM: {x: 0.025052631, y: 0.012, z: 0.025052631}
   cylinderRadiusM: 0.02
   cylinderHeightM: 0.08
   planeSizeM: {x: 0.1, y: 0.1}
@@ -1385,8 +1385,8 @@ Transform:
   m_GameObject: {fileID: 108178121}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.12625, y: 0.027500007, z: 0.0049999915}
-  m_LocalScale: {x: 0.025052631, y: 0.025052631, z: 0.01}
+  m_LocalPosition: {x: 0.12625, y: 0.027500004, z: 0.0049999915}
+  m_LocalScale: {x: 0.025052628, y: 0.025052628, z: 0.01}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 1745848365}
@@ -1655,7 +1655,7 @@ MeshRenderer:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 121277940}
-  m_Enabled: 1
+  m_Enabled: 0
   m_CastShadows: 1
   m_ReceiveShadows: 1
   m_DynamicOccludee: 1
@@ -1752,7 +1752,7 @@ MeshRenderer:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 122967763}
-  m_Enabled: 1
+  m_Enabled: 0
   m_CastShadows: 1
   m_ReceiveShadows: 1
   m_DynamicOccludee: 1
@@ -1814,7 +1814,7 @@ Transform:
   m_GameObject: {fileID: 136241091}
   serializedVersion: 2
   m_LocalRotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071068}
-  m_LocalPosition: {x: 0.11114472, y: -0.00999999, z: -0.03660527}
+  m_LocalPosition: {x: 0.11353949, y: -0.00999999, z: -0.047763165}
   m_LocalScale: {x: 1, y: -1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -1946,7 +1946,7 @@ MeshRenderer:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 147729529}
-  m_Enabled: 1
+  m_Enabled: 0
   m_CastShadows: 1
   m_ReceiveShadows: 1
   m_DynamicOccludee: 1
@@ -2043,7 +2043,7 @@ MeshRenderer:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 160520022}
-  m_Enabled: 1
+  m_Enabled: 0
   m_CastShadows: 1
   m_ReceiveShadows: 1
   m_DynamicOccludee: 1
@@ -2106,8 +2106,8 @@ Transform:
   m_GameObject: {fileID: 178532446}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.18225, y: 0.027500007, z: 0.0049999915}
-  m_LocalScale: {x: 0.025052631, y: 0.025052631, z: 0.01}
+  m_LocalPosition: {x: 0.18225, y: 0.027500004, z: 0.0049999915}
+  m_LocalScale: {x: 0.025052628, y: 0.025052628, z: 0.01}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 1745848365}
@@ -2238,7 +2238,7 @@ MeshRenderer:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 179012830}
-  m_Enabled: 1
+  m_Enabled: 0
   m_CastShadows: 1
   m_ReceiveShadows: 1
   m_DynamicOccludee: 1
@@ -2301,8 +2301,8 @@ Transform:
   m_GameObject: {fileID: 184322375}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.05625, y: 0.055500016, z: 0.004999988}
-  m_LocalScale: {x: 0.025052631, y: 0.025052631, z: 0.01}
+  m_LocalPosition: {x: 0.05625, y: -0.000500008, z: 0.0049999957}
+  m_LocalScale: {x: 0.025052628, y: 0.025052628, z: 0.01}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 1745848365}
@@ -2411,7 +2411,7 @@ MeshRenderer:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 200212510}
-  m_Enabled: 1
+  m_Enabled: 0
   m_CastShadows: 1
   m_ReceiveShadows: 1
   m_DynamicOccludee: 1
@@ -2480,7 +2480,7 @@ Transform:
   m_GameObject: {fileID: 209457989}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.14025, y: -0.004999995, z: 0.055500004}
+  m_LocalPosition: {x: 0.14025, y: -0.004999995, z: -0.00050000846}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -2503,7 +2503,7 @@ MonoBehaviour:
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03
-  boxSizeM: {x: 0.025052635, y: 0.012, z: 0.025052635}
+  boxSizeM: {x: 0.025052631, y: 0.012, z: 0.025052631}
   cylinderRadiusM: 0.02
   cylinderHeightM: 0.08
   planeSizeM: {x: 0.1, y: 0.1}
@@ -2660,7 +2660,7 @@ MeshRenderer:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 224672063}
-  m_Enabled: 1
+  m_Enabled: 0
   m_CastShadows: 1
   m_ReceiveShadows: 1
   m_DynamicOccludee: 1
@@ -2730,7 +2730,7 @@ Transform:
   m_GameObject: {fileID: 227307886}
   serializedVersion: 2
   m_LocalRotation: {x: 1, y: 0, z: 0, w: -0.00000004371139}
-  m_LocalPosition: {x: 0.20325002, y: -0.0005000011, z: -0.00006002182}
+  m_LocalPosition: {x: 0.20325002, y: 0.055500027, z: -0.000060029328}
   m_LocalScale: {x: 1, y: -1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -2746,7 +2746,7 @@ TextMesh:
   m_GameObject: {fileID: 227307886}
   m_Text: O
   m_OffsetZ: 0
-  m_CharacterSize: 0.0026629372
+  m_CharacterSize: 0.002662937
   m_LineSpacing: 1
   m_Anchor: 4
   m_Alignment: 1
@@ -2827,7 +2827,7 @@ Transform:
   m_GameObject: {fileID: 228675218}
   serializedVersion: 2
   m_LocalRotation: {x: 1, y: 0, z: 0, w: -0.00000004371139}
-  m_LocalPosition: {x: 0.21025002, y: 0.027500022, z: -0.000060025603}
+  m_LocalPosition: {x: 0.21025002, y: 0.027500011, z: -0.000060025603}
   m_LocalScale: {x: 1, y: -1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -2843,7 +2843,7 @@ TextMesh:
   m_GameObject: {fileID: 228675218}
   m_Text: L
   m_OffsetZ: 0
-  m_CharacterSize: 0.0026629372
+  m_CharacterSize: 0.002662937
   m_LineSpacing: 1
   m_Anchor: 4
   m_Alignment: 1
@@ -2923,7 +2923,7 @@ Transform:
   m_GameObject: {fileID: 233565525}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.014249988, y: -0.004999995, z: 0.0275}
+  m_LocalPosition: {x: 0.014249995, y: -0.004999995, z: 0.0275}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -2946,7 +2946,7 @@ MonoBehaviour:
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03
-  boxSizeM: {x: 0.025052635, y: 0.012, z: 0.025052635}
+  boxSizeM: {x: 0.025052631, y: 0.012, z: 0.025052631}
   cylinderRadiusM: 0.02
   cylinderHeightM: 0.08
   planeSizeM: {x: 0.1, y: 0.1}
@@ -2978,7 +2978,7 @@ Transform:
   m_GameObject: {fileID: 256739798}
   serializedVersion: 2
   m_LocalRotation: {x: 1, y: 0, z: 0, w: -0.00000004371139}
-  m_LocalPosition: {x: 0.14725001, y: -0.0005000011, z: -0.00006002182}
+  m_LocalPosition: {x: 0.14725001, y: 0.055500027, z: -0.000060029328}
   m_LocalScale: {x: 1, y: -1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -2994,7 +2994,7 @@ TextMesh:
   m_GameObject: {fileID: 256739798}
   m_Text: U
   m_OffsetZ: 0
-  m_CharacterSize: 0.0026629372
+  m_CharacterSize: 0.002662937
   m_LineSpacing: 1
   m_Anchor: 4
   m_Alignment: 1
@@ -3074,7 +3074,7 @@ Transform:
   m_GameObject: {fileID: 258140888}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.0072499886, y: -0.004999995, z: -0.000500001}
+  m_LocalPosition: {x: 0.007249996, y: -0.004999995, z: 0.055500004}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -3097,7 +3097,7 @@ MonoBehaviour:
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03
-  boxSizeM: {x: 0.025052635, y: 0.012, z: 0.025052635}
+  boxSizeM: {x: 0.025052631, y: 0.012, z: 0.025052631}
   cylinderRadiusM: 0.02
   cylinderHeightM: 0.08
   planeSizeM: {x: 0.1, y: 0.1}
@@ -3245,7 +3245,7 @@ MeshRenderer:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 262696699}
-  m_Enabled: 1
+  m_Enabled: 0
   m_CastShadows: 1
   m_ReceiveShadows: 1
   m_DynamicOccludee: 1
@@ -3308,8 +3308,8 @@ Transform:
   m_GameObject: {fileID: 263435343}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.11225001, y: 0.055500016, z: 0.004999988}
-  m_LocalScale: {x: 0.025052631, y: 0.025052631, z: 0.01}
+  m_LocalPosition: {x: 0.11225001, y: -0.000500008, z: 0.0049999957}
+  m_LocalScale: {x: 0.025052628, y: 0.025052628, z: 0.01}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 1745848365}
@@ -3427,7 +3427,7 @@ MonoBehaviour:
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03
-  boxSizeM: {x: 0.025052635, y: 0.012, z: 0.025052635}
+  boxSizeM: {x: 0.025052631, y: 0.012, z: 0.025052631}
   cylinderRadiusM: 0.02
   cylinderHeightM: 0.08
   planeSizeM: {x: 0.1, y: 0.1}
@@ -3571,7 +3571,7 @@ Transform:
   m_GameObject: {fileID: 337286579}
   serializedVersion: 2
   m_LocalRotation: {x: 1, y: 0, z: 0, w: -0.00000004371139}
-  m_LocalPosition: {x: -0.013749994, y: 0.027500022, z: -0.000060025603}
+  m_LocalPosition: {x: -0.013749994, y: 0.027500011, z: -0.000060025603}
   m_LocalScale: {x: 1, y: -1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -3587,7 +3587,7 @@ TextMesh:
   m_GameObject: {fileID: 337286579}
   m_Text: A
   m_OffsetZ: 0
-  m_CharacterSize: 0.0026629372
+  m_CharacterSize: 0.002662937
   m_LineSpacing: 1
   m_Anchor: 4
   m_Alignment: 1
@@ -3751,7 +3751,7 @@ Transform:
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 0.06484211, y: 0.01, z: 0.026526317}
+  m_LocalScale: {x: 0.064842105, y: 0.01, z: 0.026526313}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 737480298}
@@ -3848,8 +3848,8 @@ Transform:
   m_GameObject: {fileID: 393604381}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.23125002, y: -0.00050000055, z: 0.0049999957}
-  m_LocalScale: {x: 0.025052631, y: 0.025052631, z: 0.01}
+  m_LocalPosition: {x: 0.23125002, y: 0.055500012, z: 0.004999988}
+  m_LocalScale: {x: 0.025052628, y: 0.025052628, z: 0.01}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 1745848365}
@@ -4036,7 +4036,7 @@ MeshRenderer:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 404136598}
-  m_Enabled: 1
+  m_Enabled: 0
   m_CastShadows: 1
   m_ReceiveShadows: 1
   m_DynamicOccludee: 1
@@ -4133,7 +4133,7 @@ MeshRenderer:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 405906990}
-  m_Enabled: 1
+  m_Enabled: 0
   m_CastShadows: 1
   m_ReceiveShadows: 1
   m_DynamicOccludee: 1
@@ -4231,7 +4231,7 @@ MeshRenderer:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 406510746}
-  m_Enabled: 1
+  m_Enabled: 0
   m_CastShadows: 1
   m_ReceiveShadows: 1
   m_DynamicOccludee: 1
@@ -4384,7 +4384,7 @@ MeshRenderer:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 418586418}
-  m_Enabled: 1
+  m_Enabled: 0
   m_CastShadows: 1
   m_ReceiveShadows: 1
   m_DynamicOccludee: 1
@@ -4494,7 +4494,7 @@ Transform:
   m_GameObject: {fileID: 430754053}
   serializedVersion: 2
   m_LocalRotation: {x: 1, y: 0, z: 0, w: -0.00000004371139}
-  m_LocalPosition: {x: 0.12625, y: 0.027500022, z: -0.000060025603}
+  m_LocalPosition: {x: 0.12625, y: 0.027500011, z: -0.000060025603}
   m_LocalScale: {x: 1, y: -1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -4510,7 +4510,7 @@ TextMesh:
   m_GameObject: {fileID: 430754053}
   m_Text: H
   m_OffsetZ: 0
-  m_CharacterSize: 0.0026629372
+  m_CharacterSize: 0.002662937
   m_LineSpacing: 1
   m_Anchor: 4
   m_Alignment: 1
@@ -4626,7 +4626,7 @@ MeshRenderer:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 434224753}
-  m_Enabled: 1
+  m_Enabled: 0
   m_CastShadows: 1
   m_ReceiveShadows: 1
   m_DynamicOccludee: 1
@@ -4801,8 +4801,8 @@ Transform:
   m_GameObject: {fileID: 461181738}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.11925001, y: -0.00050000055, z: 0.0049999957}
-  m_LocalScale: {x: 0.025052631, y: 0.025052631, z: 0.01}
+  m_LocalPosition: {x: 0.11925001, y: 0.055500012, z: 0.004999988}
+  m_LocalScale: {x: 0.025052628, y: 0.025052628, z: 0.01}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 1745848365}
@@ -4970,7 +4970,7 @@ TextMesh:
   m_GameObject: {fileID: 488193901}
   m_Text: Right Shift
   m_OffsetZ: 0
-  m_CharacterSize: 0.002011793
+  m_CharacterSize: 0.0020117927
   m_LineSpacing: 1
   m_Anchor: 4
   m_Alignment: 1
@@ -5167,7 +5167,7 @@ MeshRenderer:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 499174279}
-  m_Enabled: 1
+  m_Enabled: 0
   m_CastShadows: 1
   m_ReceiveShadows: 1
   m_DynamicOccludee: 1
@@ -5320,7 +5320,7 @@ MeshRenderer:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 500968273}
-  m_Enabled: 1
+  m_Enabled: 0
   m_CastShadows: 1
   m_ReceiveShadows: 1
   m_DynamicOccludee: 1
@@ -5418,7 +5418,7 @@ MeshRenderer:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 507259019}
-  m_Enabled: 1
+  m_Enabled: 0
   m_CastShadows: 1
   m_ReceiveShadows: 1
   m_DynamicOccludee: 1
@@ -5480,7 +5480,7 @@ Transform:
   m_GameObject: {fileID: 511623548}
   serializedVersion: 2
   m_LocalRotation: {x: 1, y: 0, z: 0, w: -0.00000004371139}
-  m_LocalPosition: {x: 0.09825, y: 0.027500022, z: -0.000060025603}
+  m_LocalPosition: {x: 0.09825, y: 0.027500011, z: -0.000060025603}
   m_LocalScale: {x: 1, y: -1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -5496,7 +5496,7 @@ TextMesh:
   m_GameObject: {fileID: 511623548}
   m_Text: G
   m_OffsetZ: 0
-  m_CharacterSize: 0.0026629372
+  m_CharacterSize: 0.002662937
   m_LineSpacing: 1
   m_Anchor: 4
   m_Alignment: 1
@@ -5590,7 +5590,7 @@ MeshRenderer:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 515814951}
-  m_Enabled: 1
+  m_Enabled: 0
   m_CastShadows: 1
   m_ReceiveShadows: 1
   m_DynamicOccludee: 1
@@ -5696,7 +5696,7 @@ MeshRenderer:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 540411924}
-  m_Enabled: 1
+  m_Enabled: 0
   m_CastShadows: 1
   m_ReceiveShadows: 1
   m_DynamicOccludee: 1
@@ -5771,7 +5771,7 @@ MeshRenderer:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 542186015}
-  m_Enabled: 1
+  m_Enabled: 0
   m_CastShadows: 1
   m_ReceiveShadows: 1
   m_DynamicOccludee: 1
@@ -5876,7 +5876,7 @@ MeshRenderer:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 549231038}
-  m_Enabled: 1
+  m_Enabled: 0
   m_CastShadows: 1
   m_ReceiveShadows: 1
   m_DynamicOccludee: 1
@@ -6032,7 +6032,7 @@ MeshRenderer:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 566686103}
-  m_Enabled: 1
+  m_Enabled: 0
   m_CastShadows: 1
   m_ReceiveShadows: 1
   m_DynamicOccludee: 1
@@ -6193,7 +6193,7 @@ MeshRenderer:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 584598368}
-  m_Enabled: 1
+  m_Enabled: 0
   m_CastShadows: 1
   m_ReceiveShadows: 1
   m_DynamicOccludee: 1
@@ -6256,8 +6256,8 @@ Transform:
   m_GameObject: {fileID: 592973657}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.14725001, y: -0.00050000055, z: 0.0049999957}
-  m_LocalScale: {x: 0.025052631, y: 0.025052631, z: 0.01}
+  m_LocalPosition: {x: 0.14725001, y: 0.055500012, z: 0.004999988}
+  m_LocalScale: {x: 0.025052628, y: 0.025052628, z: 0.01}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 1745848365}
@@ -6353,7 +6353,7 @@ Transform:
   m_GameObject: {fileID: 625211358}
   serializedVersion: 2
   m_LocalRotation: {x: 1, y: 0, z: 0, w: -0.00000004371139}
-  m_LocalPosition: {x: 0.03525, y: -0.0005000011, z: -0.00006002182}
+  m_LocalPosition: {x: 0.03525, y: 0.055500027, z: -0.000060029328}
   m_LocalScale: {x: 1, y: -1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -6369,7 +6369,7 @@ TextMesh:
   m_GameObject: {fileID: 625211358}
   m_Text: E
   m_OffsetZ: 0
-  m_CharacterSize: 0.0026629372
+  m_CharacterSize: 0.002662937
   m_LineSpacing: 1
   m_Anchor: 4
   m_Alignment: 1
@@ -6485,7 +6485,7 @@ MeshRenderer:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 625511796}
-  m_Enabled: 1
+  m_Enabled: 0
   m_CastShadows: 1
   m_ReceiveShadows: 1
   m_DynamicOccludee: 1
@@ -6546,7 +6546,7 @@ Transform:
   m_GameObject: {fileID: 645654164}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.20325002, y: -0.004999995, z: -0.000500001}
+  m_LocalPosition: {x: 0.20325002, y: -0.004999995, z: 0.055500004}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -6569,7 +6569,7 @@ MonoBehaviour:
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03
-  boxSizeM: {x: 0.025052635, y: 0.012, z: 0.025052635}
+  boxSizeM: {x: 0.025052631, y: 0.012, z: 0.025052631}
   cylinderRadiusM: 0.02
   cylinderHeightM: 0.08
   planeSizeM: {x: 0.1, y: 0.1}
@@ -6662,7 +6662,7 @@ TextMesh:
   m_GameObject: {fileID: 652832525}
   m_Text: Enter
   m_OffsetZ: 0
-  m_CharacterSize: 0.0028195798
+  m_CharacterSize: 0.0028195796
   m_LineSpacing: 1
   m_Anchor: 4
   m_Alignment: 1
@@ -6744,8 +6744,8 @@ Transform:
   m_GameObject: {fileID: 664702732}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.00024999678, y: 0.055500016, z: 0.004999988}
-  m_LocalScale: {x: 0.025052631, y: 0.025052631, z: 0.01}
+  m_LocalPosition: {x: 0.00024999678, y: -0.000500008, z: 0.0049999957}
+  m_LocalScale: {x: 0.025052628, y: 0.025052628, z: 0.01}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 1745848365}
@@ -6840,7 +6840,7 @@ Transform:
   m_GameObject: {fileID: 675828400}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.33661842, y: -0.004999995, z: 0.10486843}
+  m_LocalPosition: {x: 0.21840788, y: -0.004999995, z: -0.00050000846}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -6865,7 +6865,7 @@ MonoBehaviour:
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03
-  boxSizeM: {x: 0.06926316, y: 0.012, z: 0.026526317}
+  boxSizeM: {x: 0.06926315, y: 0.012, z: 0.026526313}
   cylinderRadiusM: 0.02
   cylinderHeightM: 0.08
   planeSizeM: {x: 0.1, y: 0.1}
@@ -6898,8 +6898,8 @@ Transform:
   m_GameObject: {fileID: 677378775}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.07025, y: 0.027500007, z: 0.0049999915}
-  m_LocalScale: {x: 0.025052631, y: 0.025052631, z: 0.01}
+  m_LocalPosition: {x: 0.07025, y: 0.027500004, z: 0.0049999915}
+  m_LocalScale: {x: 0.025052628, y: 0.025052628, z: 0.01}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 1745848365}
@@ -6994,7 +6994,7 @@ Transform:
   m_GameObject: {fileID: 695966158}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.028250001, y: -0.004999995, z: 0.055500004}
+  m_LocalPosition: {x: 0.028250001, y: -0.004999995, z: -0.00050000846}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -7017,7 +7017,7 @@ MonoBehaviour:
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03
-  boxSizeM: {x: 0.025052635, y: 0.012, z: 0.025052635}
+  boxSizeM: {x: 0.025052631, y: 0.012, z: 0.025052631}
   cylinderRadiusM: 0.02
   cylinderHeightM: 0.08
   planeSizeM: {x: 0.1, y: 0.1}
@@ -7084,7 +7084,7 @@ MeshRenderer:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 696255656}
-  m_Enabled: 1
+  m_Enabled: 0
   m_CastShadows: 1
   m_ReceiveShadows: 1
   m_DynamicOccludee: 1
@@ -7145,7 +7145,7 @@ Transform:
   m_GameObject: {fileID: 708852175}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -0.020749994, y: -0.004999995, z: -0.000500001}
+  m_LocalPosition: {x: -0.020750009, y: -0.004999995, z: 0.055500004}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -7168,7 +7168,7 @@ MonoBehaviour:
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03
-  boxSizeM: {x: 0.025052635, y: 0.012, z: 0.025052635}
+  boxSizeM: {x: 0.025052631, y: 0.012, z: 0.025052631}
   cylinderRadiusM: 0.02
   cylinderHeightM: 0.08
   planeSizeM: {x: 0.1, y: 0.1}
@@ -7397,7 +7397,7 @@ MeshRenderer:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 718760535}
-  m_Enabled: 1
+  m_Enabled: 0
   m_CastShadows: 1
   m_ReceiveShadows: 1
   m_DynamicOccludee: 1
@@ -7665,7 +7665,7 @@ MeshRenderer:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 736119826}
-  m_Enabled: 1
+  m_Enabled: 0
   m_CastShadows: 1
   m_ReceiveShadows: 1
   m_DynamicOccludee: 1
@@ -7734,7 +7734,7 @@ Transform:
   m_GameObject: {fileID: 737480297}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.33661842, y: -0.004999995, z: -0.008605272}
+  m_LocalPosition: {x: 0.2791974, y: -0.004999995, z: 0.055500004}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -7759,7 +7759,7 @@ MonoBehaviour:
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03
-  boxSizeM: {x: 0.06484211, y: 0.012, z: 0.026526317}
+  boxSizeM: {x: 0.064842105, y: 0.012, z: 0.026526313}
   cylinderRadiusM: 0.02
   cylinderHeightM: 0.08
   planeSizeM: {x: 0.1, y: 0.1}
@@ -7792,8 +7792,8 @@ Transform:
   m_GameObject: {fileID: 738265701}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.09125, y: -0.00050000055, z: 0.0049999957}
-  m_LocalScale: {x: 0.025052631, y: 0.025052631, z: 0.01}
+  m_LocalPosition: {x: 0.09125, y: 0.055500012, z: 0.004999988}
+  m_LocalScale: {x: 0.025052628, y: 0.025052628, z: 0.01}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 1745848365}
@@ -8160,7 +8160,7 @@ Transform:
   m_GameObject: {fileID: 756558159}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.11925001, y: -0.004999995, z: -0.000500001}
+  m_LocalPosition: {x: 0.11925001, y: -0.004999995, z: 0.055500004}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -8183,7 +8183,7 @@ MonoBehaviour:
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03
-  boxSizeM: {x: 0.025052635, y: 0.012, z: 0.025052635}
+  boxSizeM: {x: 0.025052631, y: 0.012, z: 0.025052631}
   cylinderRadiusM: 0.02
   cylinderHeightM: 0.08
   planeSizeM: {x: 0.1, y: 0.1}
@@ -8250,7 +8250,7 @@ MeshRenderer:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 764891520}
-  m_Enabled: 1
+  m_Enabled: 0
   m_CastShadows: 1
   m_ReceiveShadows: 1
   m_DynamicOccludee: 1
@@ -8325,7 +8325,7 @@ MeshRenderer:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 823580953}
-  m_Enabled: 1
+  m_Enabled: 0
   m_CastShadows: 1
   m_ReceiveShadows: 1
   m_DynamicOccludee: 1
@@ -8408,7 +8408,7 @@ MeshRenderer:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 823716326}
-  m_Enabled: 1
+  m_Enabled: 0
   m_CastShadows: 1
   m_ReceiveShadows: 1
   m_DynamicOccludee: 1
@@ -8479,8 +8479,8 @@ Transform:
   m_GameObject: {fileID: 830527857}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.20325002, y: -0.00050000055, z: 0.0049999957}
-  m_LocalScale: {x: 0.025052631, y: 0.025052631, z: 0.01}
+  m_LocalPosition: {x: 0.20325002, y: 0.055500012, z: 0.004999988}
+  m_LocalScale: {x: 0.025052628, y: 0.025052628, z: 0.01}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 1745848365}
@@ -8859,7 +8859,7 @@ MeshRenderer:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 895746743}
-  m_Enabled: 1
+  m_Enabled: 0
   m_CastShadows: 1
   m_ReceiveShadows: 1
   m_DynamicOccludee: 1
@@ -9003,8 +9003,8 @@ Transform:
   m_GameObject: {fileID: 899503164}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.028250001, y: 0.055500016, z: 0.004999988}
-  m_LocalScale: {x: 0.025052631, y: 0.025052631, z: 0.01}
+  m_LocalPosition: {x: 0.028250001, y: -0.000500008, z: 0.0049999957}
+  m_LocalScale: {x: 0.025052628, y: 0.025052628, z: 0.01}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 1745848365}
@@ -9122,7 +9122,7 @@ MonoBehaviour:
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03
-  boxSizeM: {x: 0.025052635, y: 0.012, z: 0.025052635}
+  boxSizeM: {x: 0.025052631, y: 0.012, z: 0.025052631}
   cylinderRadiusM: 0.02
   cylinderHeightM: 0.08
   planeSizeM: {x: 0.1, y: 0.1}
@@ -9270,7 +9270,7 @@ MeshRenderer:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 906825472}
-  m_Enabled: 1
+  m_Enabled: 0
   m_CastShadows: 1
   m_ReceiveShadows: 1
   m_DynamicOccludee: 1
@@ -9332,7 +9332,7 @@ Transform:
   m_GameObject: {fileID: 909832842}
   serializedVersion: 2
   m_LocalRotation: {x: 1, y: 0, z: 0, w: -0.00000004371139}
-  m_LocalPosition: {x: 0.11925001, y: -0.0005000011, z: -0.00006002182}
+  m_LocalPosition: {x: 0.11925001, y: 0.055500027, z: -0.000060029328}
   m_LocalScale: {x: 1, y: -1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -9348,7 +9348,7 @@ TextMesh:
   m_GameObject: {fileID: 909832842}
   m_Text: Y
   m_OffsetZ: 0
-  m_CharacterSize: 0.0026629372
+  m_CharacterSize: 0.002662937
   m_LineSpacing: 1
   m_Anchor: 4
   m_Alignment: 1
@@ -9442,7 +9442,7 @@ MeshRenderer:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 918136633}
-  m_Enabled: 1
+  m_Enabled: 0
   m_CastShadows: 1
   m_ReceiveShadows: 1
   m_DynamicOccludee: 1
@@ -9607,8 +9607,8 @@ Transform:
   m_GameObject: {fileID: 963598793}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.08425, y: 0.055500016, z: 0.004999988}
-  m_LocalScale: {x: 0.025052631, y: 0.025052631, z: 0.01}
+  m_LocalPosition: {x: 0.08425, y: -0.000500008, z: 0.0049999957}
+  m_LocalScale: {x: 0.025052628, y: 0.025052628, z: 0.01}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 1745848365}
@@ -9738,8 +9738,8 @@ Transform:
   m_GameObject: {fileID: 983470401}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.17525, y: -0.00050000055, z: 0.0049999957}
-  m_LocalScale: {x: 0.025052631, y: 0.025052631, z: 0.01}
+  m_LocalPosition: {x: 0.17525, y: 0.055500012, z: 0.004999988}
+  m_LocalScale: {x: 0.025052628, y: 0.025052628, z: 0.01}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 1745848365}
@@ -9848,7 +9848,7 @@ MeshRenderer:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 983595306}
-  m_Enabled: 1
+  m_Enabled: 0
   m_CastShadows: 1
   m_ReceiveShadows: 1
   m_DynamicOccludee: 1
@@ -10034,7 +10034,7 @@ MeshRenderer:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1011963501}
-  m_Enabled: 1
+  m_Enabled: 0
   m_CastShadows: 1
   m_ReceiveShadows: 1
   m_DynamicOccludee: 1
@@ -10118,7 +10118,7 @@ MonoBehaviour:
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03
-  boxSizeM: {x: 0.025052635, y: 0.012, z: 0.025052635}
+  boxSizeM: {x: 0.025052631, y: 0.012, z: 0.025052631}
   cylinderRadiusM: 0.02
   cylinderHeightM: 0.08
   planeSizeM: {x: 0.1, y: 0.1}
@@ -10457,7 +10457,7 @@ MonoBehaviour:
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03
-  boxSizeM: {x: 0.025052635, y: 0.012, z: 0.025052635}
+  boxSizeM: {x: 0.025052631, y: 0.012, z: 0.025052631}
   cylinderRadiusM: 0.02
   cylinderHeightM: 0.08
   planeSizeM: {x: 0.1, y: 0.1}
@@ -10908,7 +10908,7 @@ MeshRenderer:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1071295909}
-  m_Enabled: 1
+  m_Enabled: 0
   m_CastShadows: 1
   m_ReceiveShadows: 1
   m_DynamicOccludee: 1
@@ -10979,8 +10979,8 @@ Transform:
   m_GameObject: {fileID: 1077726711}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.04225, y: 0.027500007, z: 0.0049999915}
-  m_LocalScale: {x: 0.025052631, y: 0.025052631, z: 0.01}
+  m_LocalPosition: {x: 0.04225, y: 0.027500004, z: 0.0049999915}
+  m_LocalScale: {x: 0.025052628, y: 0.025052628, z: 0.01}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 1745848365}
@@ -11089,7 +11089,7 @@ MeshRenderer:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1081138821}
-  m_Enabled: 1
+  m_Enabled: 0
   m_CastShadows: 1
   m_ReceiveShadows: 1
   m_DynamicOccludee: 1
@@ -11161,7 +11161,7 @@ Transform:
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 0.06926316, y: 0.01, z: 0.026526317}
+  m_LocalScale: {x: 0.06926315, y: 0.01, z: 0.026526313}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 675828401}
@@ -11258,8 +11258,8 @@ Transform:
   m_GameObject: {fileID: 1084964509}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -0.013749994, y: 0.027500007, z: 0.0049999915}
-  m_LocalScale: {x: 0.025052631, y: 0.025052631, z: 0.01}
+  m_LocalPosition: {x: -0.013749994, y: 0.027500004, z: 0.0049999915}
+  m_LocalScale: {x: 0.025052628, y: 0.025052628, z: 0.01}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 1745848365}
@@ -11499,8 +11499,8 @@ Transform:
   m_GameObject: {fileID: 1120903734}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.14025, y: 0.055500016, z: 0.004999988}
-  m_LocalScale: {x: 0.025052631, y: 0.025052631, z: 0.01}
+  m_LocalPosition: {x: 0.14025, y: -0.000500008, z: 0.0049999957}
+  m_LocalScale: {x: 0.025052628, y: 0.025052628, z: 0.01}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 1745848365}
@@ -11712,7 +11712,7 @@ MeshRenderer:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1125092674}
-  m_Enabled: 1
+  m_Enabled: 0
   m_CastShadows: 1
   m_ReceiveShadows: 1
   m_DynamicOccludee: 1
@@ -11947,7 +11947,7 @@ MeshRenderer:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1126879919}
-  m_Enabled: 1
+  m_Enabled: 0
   m_CastShadows: 1
   m_ReceiveShadows: 1
   m_DynamicOccludee: 1
@@ -12011,7 +12011,7 @@ Transform:
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 0.06484211, y: 0.01, z: 0.026526317}
+  m_LocalScale: {x: 0.064842105, y: 0.01, z: 0.026526313}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 1195443573}
@@ -12106,7 +12106,7 @@ Transform:
   m_GameObject: {fileID: 1134396228}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.23125002, y: -0.004999995, z: -0.000500001}
+  m_LocalPosition: {x: 0.23125002, y: -0.004999995, z: 0.055500004}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -12129,7 +12129,7 @@ MonoBehaviour:
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03
-  boxSizeM: {x: 0.025052635, y: 0.012, z: 0.025052635}
+  boxSizeM: {x: 0.025052631, y: 0.012, z: 0.025052631}
   cylinderRadiusM: 0.02
   cylinderHeightM: 0.08
   planeSizeM: {x: 0.1, y: 0.1}
@@ -12161,7 +12161,7 @@ Transform:
   m_GameObject: {fileID: 1141702494}
   serializedVersion: 2
   m_LocalRotation: {x: 1, y: 0, z: 0, w: -0.00000004371139}
-  m_LocalPosition: {x: 0.0072499886, y: -0.0005000011, z: -0.00006002182}
+  m_LocalPosition: {x: 0.007249996, y: 0.055500027, z: -0.000060029328}
   m_LocalScale: {x: 1, y: -1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -12177,7 +12177,7 @@ TextMesh:
   m_GameObject: {fileID: 1141702494}
   m_Text: W
   m_OffsetZ: 0
-  m_CharacterSize: 0.0026629372
+  m_CharacterSize: 0.002662937
   m_LineSpacing: 1
   m_Anchor: 4
   m_Alignment: 1
@@ -12271,7 +12271,7 @@ MeshRenderer:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1149379457}
-  m_Enabled: 1
+  m_Enabled: 0
   m_CastShadows: 1
   m_ReceiveShadows: 1
   m_DynamicOccludee: 1
@@ -12376,7 +12376,7 @@ MeshRenderer:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1160093811}
-  m_Enabled: 1
+  m_Enabled: 0
   m_CastShadows: 1
   m_ReceiveShadows: 1
   m_DynamicOccludee: 1
@@ -12438,7 +12438,7 @@ Transform:
   m_GameObject: {fileID: 1166229164}
   serializedVersion: 2
   m_LocalRotation: {x: 1, y: 0, z: 0, w: -0.00000004371139}
-  m_LocalPosition: {x: 0.16825, y: 0.055500045, z: -0.000060029328}
+  m_LocalPosition: {x: 0.16825, y: -0.0005000085, z: -0.00006002182}
   m_LocalScale: {x: 1, y: -1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -12454,7 +12454,7 @@ TextMesh:
   m_GameObject: {fileID: 1166229164}
   m_Text: M
   m_OffsetZ: 0
-  m_CharacterSize: 0.0026629372
+  m_CharacterSize: 0.002662937
   m_LineSpacing: 1
   m_Anchor: 4
   m_Alignment: 1
@@ -12617,7 +12617,7 @@ Transform:
   m_GameObject: {fileID: 1173441550}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.05625, y: -0.004999995, z: 0.055500004}
+  m_LocalPosition: {x: 0.05625, y: -0.004999995, z: -0.00050000846}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -12640,7 +12640,7 @@ MonoBehaviour:
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03
-  boxSizeM: {x: 0.025052635, y: 0.012, z: 0.025052635}
+  boxSizeM: {x: 0.025052631, y: 0.012, z: 0.025052631}
   cylinderRadiusM: 0.02
   cylinderHeightM: 0.08
   planeSizeM: {x: 0.1, y: 0.1}
@@ -12672,7 +12672,7 @@ Transform:
   m_GameObject: {fileID: 1176749557}
   serializedVersion: 2
   m_LocalRotation: {x: 1, y: 0, z: 0, w: -0.00000004371139}
-  m_LocalPosition: {x: 0.06325, y: -0.0005000011, z: -0.00006002182}
+  m_LocalPosition: {x: 0.06325, y: 0.055500027, z: -0.000060029328}
   m_LocalScale: {x: 1, y: -1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -12688,7 +12688,7 @@ TextMesh:
   m_GameObject: {fileID: 1176749557}
   m_Text: R
   m_OffsetZ: 0
-  m_CharacterSize: 0.0026629372
+  m_CharacterSize: 0.002662937
   m_LineSpacing: 1
   m_Anchor: 4
   m_Alignment: 1
@@ -12768,7 +12768,7 @@ Transform:
   m_GameObject: {fileID: 1195443572}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.33661842, y: -0.004999995, z: 0.026763164}
+  m_LocalPosition: {x: 0.2581974, y: -0.004999995, z: 0.0275}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -12793,7 +12793,7 @@ MonoBehaviour:
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03
-  boxSizeM: {x: 0.06484211, y: 0.012, z: 0.026526317}
+  boxSizeM: {x: 0.064842105, y: 0.012, z: 0.026526313}
   cylinderRadiusM: 0.02
   cylinderHeightM: 0.08
   planeSizeM: {x: 0.1, y: 0.1}
@@ -12838,7 +12838,7 @@ MeshRenderer:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1202368177}
-  m_Enabled: 1
+  m_Enabled: 0
   m_CastShadows: 1
   m_ReceiveShadows: 1
   m_DynamicOccludee: 1
@@ -12996,6 +12996,7 @@ MonoBehaviour:
   board: {fileID: 1023204103}
   letterLayoutScale: 1.4736843
   letterLayoutPivot: {x: 0.07025, y: 0.0275}
+  reverseLetterRows: 1
   holdSeconds: 0.5
   repeatSeconds: 0.15
 --- !u!114 &1219043418
@@ -13053,7 +13054,7 @@ Transform:
   m_GameObject: {fileID: 1223966311}
   serializedVersion: 2
   m_LocalRotation: {x: 1, y: 0, z: 0, w: -0.00000004371139}
-  m_LocalPosition: {x: 0.15425001, y: 0.027500045, z: -0.000060025603}
+  m_LocalPosition: {x: 0.15425001, y: 0.027500011, z: -0.000060025603}
   m_LocalScale: {x: 1, y: -1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -13069,7 +13070,7 @@ TextMesh:
   m_GameObject: {fileID: 1223966311}
   m_Text: J
   m_OffsetZ: 0
-  m_CharacterSize: 0.0026629372
+  m_CharacterSize: 0.002662937
   m_LineSpacing: 1
   m_Anchor: 4
   m_Alignment: 1
@@ -13205,7 +13206,7 @@ MonoBehaviour:
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03
-  boxSizeM: {x: 0.025052635, y: 0.012, z: 0.025052635}
+  boxSizeM: {x: 0.025052631, y: 0.012, z: 0.025052631}
   cylinderRadiusM: 0.02
   cylinderHeightM: 0.08
   planeSizeM: {x: 0.1, y: 0.1}
@@ -13272,7 +13273,7 @@ MeshRenderer:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1260848412}
-  m_Enabled: 1
+  m_Enabled: 0
   m_CastShadows: 1
   m_ReceiveShadows: 1
   m_DynamicOccludee: 1
@@ -13369,7 +13370,7 @@ MeshRenderer:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1269187128}
-  m_Enabled: 1
+  m_Enabled: 0
   m_CastShadows: 1
   m_ReceiveShadows: 1
   m_DynamicOccludee: 1
@@ -13430,7 +13431,7 @@ Transform:
   m_GameObject: {fileID: 1289644532}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -0.11432896, y: -0.004999995, z: 0.10486843}
+  m_LocalPosition: {x: -0.0499079, y: -0.004999995, z: -0.00050000846}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -13455,7 +13456,7 @@ MonoBehaviour:
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03
-  boxSizeM: {x: 0.06926316, y: 0.012, z: 0.026526317}
+  boxSizeM: {x: 0.06926315, y: 0.012, z: 0.026526313}
   cylinderRadiusM: 0.02
   cylinderHeightM: 0.08
   planeSizeM: {x: 0.1, y: 0.1}
@@ -13487,7 +13488,7 @@ Transform:
   m_GameObject: {fileID: 1329212047}
   serializedVersion: 2
   m_LocalRotation: {x: 1, y: 0, z: 0, w: -0.00000004371139}
-  m_LocalPosition: {x: 0.17525, y: -0.0005000011, z: -0.00006002182}
+  m_LocalPosition: {x: 0.17525, y: 0.055500027, z: -0.000060029328}
   m_LocalScale: {x: 1, y: -1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -13503,7 +13504,7 @@ TextMesh:
   m_GameObject: {fileID: 1329212047}
   m_Text: I
   m_OffsetZ: 0
-  m_CharacterSize: 0.0026629372
+  m_CharacterSize: 0.002662937
   m_LineSpacing: 1
   m_Anchor: 4
   m_Alignment: 1
@@ -13597,7 +13598,7 @@ MeshRenderer:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1335208957}
-  m_Enabled: 1
+  m_Enabled: 0
   m_CastShadows: 1
   m_ReceiveShadows: 1
   m_DynamicOccludee: 1
@@ -13667,7 +13668,7 @@ Transform:
   m_GameObject: {fileID: 1368698248}
   serializedVersion: 2
   m_LocalRotation: {x: 1, y: 0, z: 0, w: -0.00000004371139}
-  m_LocalPosition: {x: 0.18225, y: 0.027500022, z: -0.000060025603}
+  m_LocalPosition: {x: 0.18225, y: 0.027500011, z: -0.000060025603}
   m_LocalScale: {x: 1, y: -1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -13683,7 +13684,7 @@ TextMesh:
   m_GameObject: {fileID: 1368698248}
   m_Text: K
   m_OffsetZ: 0
-  m_CharacterSize: 0.0026629372
+  m_CharacterSize: 0.002662937
   m_LineSpacing: 1
   m_Anchor: 4
   m_Alignment: 1
@@ -13821,8 +13822,8 @@ Transform:
   m_GameObject: {fileID: 1401619419}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.014249988, y: 0.027500007, z: 0.0049999915}
-  m_LocalScale: {x: 0.025052631, y: 0.025052631, z: 0.01}
+  m_LocalPosition: {x: 0.014249995, y: 0.027500004, z: 0.0049999915}
+  m_LocalScale: {x: 0.025052628, y: 0.025052628, z: 0.01}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 1745848365}
@@ -13973,7 +13974,7 @@ Transform:
   m_GameObject: {fileID: 1420703038}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.09125, y: -0.004999995, z: -0.000500001}
+  m_LocalPosition: {x: 0.09125, y: -0.004999995, z: 0.055500004}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -13996,7 +13997,7 @@ MonoBehaviour:
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03
-  boxSizeM: {x: 0.025052635, y: 0.012, z: 0.025052635}
+  boxSizeM: {x: 0.025052631, y: 0.012, z: 0.025052631}
   cylinderRadiusM: 0.02
   cylinderHeightM: 0.08
   planeSizeM: {x: 0.1, y: 0.1}
@@ -14134,8 +14135,8 @@ Transform:
   m_GameObject: {fileID: 1430763906}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.15425001, y: 0.027500007, z: 0.0049999915}
-  m_LocalScale: {x: 0.025052631, y: 0.025052631, z: 0.01}
+  m_LocalPosition: {x: 0.15425001, y: 0.027500004, z: 0.0049999915}
+  m_LocalScale: {x: 0.025052628, y: 0.025052628, z: 0.01}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 1745848365}
@@ -14267,7 +14268,7 @@ MeshRenderer:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1441973248}
-  m_Enabled: 1
+  m_Enabled: 0
   m_CastShadows: 1
   m_ReceiveShadows: 1
   m_DynamicOccludee: 1
@@ -14473,7 +14474,7 @@ TextMesh:
   m_GameObject: {fileID: 1448501437}
   m_Text: Shift
   m_OffsetZ: 0
-  m_CharacterSize: 0.0028195798
+  m_CharacterSize: 0.0028195796
   m_LineSpacing: 1
   m_Anchor: 4
   m_Alignment: 1
@@ -14555,8 +14556,8 @@ Transform:
   m_GameObject: {fileID: 1459331748}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -0.020749994, y: -0.00050000055, z: 0.0049999957}
-  m_LocalScale: {x: 0.025052631, y: 0.025052631, z: 0.01}
+  m_LocalPosition: {x: -0.020750009, y: 0.055500012, z: 0.004999988}
+  m_LocalScale: {x: 0.025052628, y: 0.025052628, z: 0.01}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 1745848365}
@@ -14721,7 +14722,7 @@ MeshRenderer:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1470255005}
-  m_Enabled: 1
+  m_Enabled: 0
   m_CastShadows: 1
   m_ReceiveShadows: 1
   m_DynamicOccludee: 1
@@ -14885,7 +14886,7 @@ MeshRenderer:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1481064912}
-  m_Enabled: 1
+  m_Enabled: 0
   m_CastShadows: 1
   m_ReceiveShadows: 1
   m_DynamicOccludee: 1
@@ -14955,7 +14956,7 @@ Transform:
   m_GameObject: {fileID: 1481896482}
   serializedVersion: 2
   m_LocalRotation: {x: 1, y: 0, z: 0, w: -0.00000004371139}
-  m_LocalPosition: {x: 0.09125, y: -0.0005000011, z: -0.00006002182}
+  m_LocalPosition: {x: 0.09125, y: 0.055500027, z: -0.000060029328}
   m_LocalScale: {x: 1, y: -1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -14971,7 +14972,7 @@ TextMesh:
   m_GameObject: {fileID: 1481896482}
   m_Text: T
   m_OffsetZ: 0
-  m_CharacterSize: 0.0026629372
+  m_CharacterSize: 0.002662937
   m_LineSpacing: 1
   m_Anchor: 4
   m_Alignment: 1
@@ -15052,7 +15053,7 @@ Transform:
   m_GameObject: {fileID: 1500554021}
   serializedVersion: 2
   m_LocalRotation: {x: 1, y: 0, z: 0, w: -0.00000004371139}
-  m_LocalPosition: {x: 0.05625, y: 0.055500045, z: -0.000060029328}
+  m_LocalPosition: {x: 0.05625, y: -0.0005000085, z: -0.00006002182}
   m_LocalScale: {x: 1, y: -1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -15068,7 +15069,7 @@ TextMesh:
   m_GameObject: {fileID: 1500554021}
   m_Text: C
   m_OffsetZ: 0
-  m_CharacterSize: 0.0026629372
+  m_CharacterSize: 0.002662937
   m_LineSpacing: 1
   m_Anchor: 4
   m_Alignment: 1
@@ -15184,7 +15185,7 @@ MeshRenderer:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1511271384}
-  m_Enabled: 1
+  m_Enabled: 0
   m_CastShadows: 1
   m_ReceiveShadows: 1
   m_DynamicOccludee: 1
@@ -15259,7 +15260,7 @@ MeshRenderer:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1530821410}
-  m_Enabled: 1
+  m_Enabled: 0
   m_CastShadows: 1
   m_ReceiveShadows: 1
   m_DynamicOccludee: 1
@@ -15386,7 +15387,7 @@ Transform:
   m_GameObject: {fileID: 1550958363}
   serializedVersion: 2
   m_LocalRotation: {x: 1, y: 0, z: 0, w: -0.00000004371139}
-  m_LocalPosition: {x: 0.00024999678, y: 0.055500045, z: -0.000060029328}
+  m_LocalPosition: {x: 0.00024999678, y: -0.0005000085, z: -0.00006002182}
   m_LocalScale: {x: 1, y: -1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -15402,7 +15403,7 @@ TextMesh:
   m_GameObject: {fileID: 1550958363}
   m_Text: Z
   m_OffsetZ: 0
-  m_CharacterSize: 0.0026629372
+  m_CharacterSize: 0.002662937
   m_LineSpacing: 1
   m_Anchor: 4
   m_Alignment: 1
@@ -15483,8 +15484,8 @@ Transform:
   m_GameObject: {fileID: 1556554250}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.11114472, y: -0.018999994, z: 0.048131585}
-  m_LocalScale: {x: 0.55557895, y: 0.018, z: 0.17536844}
+  m_LocalPosition: {x: 0.11353949, y: -0.018999994, z: 0.013499998}
+  m_LocalScale: {x: 0.4201579, y: 0.018, z: 0.13452633}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 1023204103}
@@ -15647,7 +15648,7 @@ Transform:
   m_GameObject: {fileID: 1563371758}
   serializedVersion: 2
   m_LocalRotation: {x: 1, y: 0, z: 0, w: -0.00000004371139}
-  m_LocalPosition: {x: 0.14025, y: 0.055500045, z: -0.000060029328}
+  m_LocalPosition: {x: 0.14025, y: -0.0005000085, z: -0.00006002182}
   m_LocalScale: {x: 1, y: -1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -15663,7 +15664,7 @@ TextMesh:
   m_GameObject: {fileID: 1563371758}
   m_Text: N
   m_OffsetZ: 0
-  m_CharacterSize: 0.0026629372
+  m_CharacterSize: 0.002662937
   m_LineSpacing: 1
   m_Anchor: 4
   m_Alignment: 1
@@ -15877,7 +15878,7 @@ MeshRenderer:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1604401215}
-  m_Enabled: 1
+  m_Enabled: 0
   m_CastShadows: 1
   m_ReceiveShadows: 1
   m_DynamicOccludee: 1
@@ -15952,7 +15953,7 @@ MeshRenderer:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1609266105}
-  m_Enabled: 1
+  m_Enabled: 0
   m_CastShadows: 1
   m_ReceiveShadows: 1
   m_DynamicOccludee: 1
@@ -16102,7 +16103,7 @@ Transform:
   m_GameObject: {fileID: 1627478942}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.06325, y: -0.004999995, z: -0.000500001}
+  m_LocalPosition: {x: 0.06325, y: -0.004999995, z: 0.055500004}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -16125,7 +16126,7 @@ MonoBehaviour:
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03
-  boxSizeM: {x: 0.025052635, y: 0.012, z: 0.025052635}
+  boxSizeM: {x: 0.025052631, y: 0.012, z: 0.025052631}
   cylinderRadiusM: 0.02
   cylinderHeightM: 0.08
   planeSizeM: {x: 0.1, y: 0.1}
@@ -16158,8 +16159,8 @@ Transform:
   m_GameObject: {fileID: 1637504852}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.16825, y: 0.055500016, z: 0.004999988}
-  m_LocalScale: {x: 0.025052631, y: 0.025052631, z: 0.01}
+  m_LocalPosition: {x: 0.16825, y: -0.000500008, z: 0.0049999957}
+  m_LocalScale: {x: 0.025052628, y: 0.025052628, z: 0.01}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 1745848365}
@@ -16256,8 +16257,8 @@ Transform:
   m_GameObject: {fileID: 1650164285}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.06325, y: -0.00050000055, z: 0.0049999957}
-  m_LocalScale: {x: 0.025052631, y: 0.025052631, z: 0.01}
+  m_LocalPosition: {x: 0.06325, y: 0.055500012, z: 0.004999988}
+  m_LocalScale: {x: 0.025052628, y: 0.025052628, z: 0.01}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 1745848365}
@@ -16433,7 +16434,7 @@ Transform:
   m_GameObject: {fileID: 1667036589}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.03525, y: -0.004999995, z: -0.000500001}
+  m_LocalPosition: {x: 0.03525, y: -0.004999995, z: 0.055500004}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -16456,7 +16457,7 @@ MonoBehaviour:
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03
-  boxSizeM: {x: 0.025052635, y: 0.012, z: 0.025052635}
+  boxSizeM: {x: 0.025052631, y: 0.012, z: 0.025052631}
   cylinderRadiusM: 0.02
   cylinderHeightM: 0.08
   planeSizeM: {x: 0.1, y: 0.1}
@@ -16595,8 +16596,8 @@ Transform:
   m_GameObject: {fileID: 1685863207}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.21025002, y: 0.027500007, z: 0.0049999915}
-  m_LocalScale: {x: 0.025052631, y: 0.025052631, z: 0.01}
+  m_LocalPosition: {x: 0.21025002, y: 0.027500004, z: 0.0049999915}
+  m_LocalScale: {x: 0.025052628, y: 0.025052628, z: 0.01}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 1745848365}
@@ -16764,7 +16765,7 @@ TextMesh:
   m_GameObject: {fileID: 1691407558}
   m_Text: Space
   m_OffsetZ: 0
-  m_CharacterSize: 0.00281958
+  m_CharacterSize: 0.0028195796
   m_LineSpacing: 1
   m_Anchor: 4
   m_Alignment: 1
@@ -16880,7 +16881,7 @@ MeshRenderer:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1696094850}
-  m_Enabled: 1
+  m_Enabled: 0
   m_CastShadows: 1
   m_ReceiveShadows: 1
   m_DynamicOccludee: 1
@@ -17000,7 +17001,7 @@ Transform:
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 0.15473685, y: 0.01, z: 0.026526317}
+  m_LocalScale: {x: 0.15473683, y: 0.01, z: 0.026526313}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 1844265273}
@@ -17131,7 +17132,7 @@ MeshRenderer:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1745048191}
-  m_Enabled: 1
+  m_Enabled: 0
   m_CastShadows: 1
   m_ReceiveShadows: 1
   m_DynamicOccludee: 1
@@ -17250,7 +17251,7 @@ Transform:
   m_GameObject: {fileID: 1755987073}
   serializedVersion: 2
   m_LocalRotation: {x: 1, y: 0, z: 0, w: -0.00000004371139}
-  m_LocalPosition: {x: 0.23125002, y: -0.0005000011, z: -0.00006002182}
+  m_LocalPosition: {x: 0.23125002, y: 0.055500027, z: -0.000060029328}
   m_LocalScale: {x: 1, y: -1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -17266,7 +17267,7 @@ TextMesh:
   m_GameObject: {fileID: 1755987073}
   m_Text: P
   m_OffsetZ: 0
-  m_CharacterSize: 0.0026629372
+  m_CharacterSize: 0.002662937
   m_LineSpacing: 1
   m_Anchor: 4
   m_Alignment: 1
@@ -17346,7 +17347,7 @@ Transform:
   m_GameObject: {fileID: 1756723261}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.11225001, y: -0.004999995, z: 0.055500004}
+  m_LocalPosition: {x: 0.11225001, y: -0.004999995, z: -0.00050000846}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -17369,7 +17370,7 @@ MonoBehaviour:
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03
-  boxSizeM: {x: 0.025052635, y: 0.012, z: 0.025052635}
+  boxSizeM: {x: 0.025052631, y: 0.012, z: 0.025052631}
   cylinderRadiusM: 0.02
   cylinderHeightM: 0.08
   planeSizeM: {x: 0.1, y: 0.1}
@@ -17482,7 +17483,7 @@ Transform:
   m_GameObject: {fileID: 1785911254}
   serializedVersion: 2
   m_LocalRotation: {x: 1, y: 0, z: 0, w: -0.00000004371139}
-  m_LocalPosition: {x: 0.07025, y: 0.027500045, z: -0.000060025603}
+  m_LocalPosition: {x: 0.07025, y: 0.027500011, z: -0.000060025603}
   m_LocalScale: {x: 1, y: -1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -17498,7 +17499,7 @@ TextMesh:
   m_GameObject: {fileID: 1785911254}
   m_Text: F
   m_OffsetZ: 0
-  m_CharacterSize: 0.0026629372
+  m_CharacterSize: 0.002662937
   m_LineSpacing: 1
   m_Anchor: 4
   m_Alignment: 1
@@ -17626,7 +17627,7 @@ Transform:
   m_GameObject: {fileID: 1791785036}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.00024999678, y: -0.004999995, z: 0.055500004}
+  m_LocalPosition: {x: 0.00024999678, y: -0.004999995, z: -0.00050000846}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -17649,7 +17650,7 @@ MonoBehaviour:
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03
-  boxSizeM: {x: 0.025052635, y: 0.012, z: 0.025052635}
+  boxSizeM: {x: 0.025052631, y: 0.012, z: 0.025052631}
   cylinderRadiusM: 0.02
   cylinderHeightM: 0.08
   planeSizeM: {x: 0.1, y: 0.1}
@@ -17800,7 +17801,7 @@ MeshRenderer:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1796208341}
-  m_Enabled: 1
+  m_Enabled: 0
   m_CastShadows: 1
   m_ReceiveShadows: 1
   m_DynamicOccludee: 1
@@ -17875,7 +17876,7 @@ MeshRenderer:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1799016053}
-  m_Enabled: 1
+  m_Enabled: 0
   m_CastShadows: 1
   m_ReceiveShadows: 1
   m_DynamicOccludee: 1
@@ -18037,7 +18038,7 @@ MeshRenderer:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1823343196}
-  m_Enabled: 1
+  m_Enabled: 0
   m_CastShadows: 1
   m_ReceiveShadows: 1
   m_DynamicOccludee: 1
@@ -18154,7 +18155,7 @@ Transform:
   m_GameObject: {fileID: 1844265272}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.13325, y: -0.004999995, z: 0.10486843}
+  m_LocalPosition: {x: 0.10525, y: -0.004999995, z: -0.028500006}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -18179,7 +18180,7 @@ MonoBehaviour:
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03
-  boxSizeM: {x: 0.15473685, y: 0.012, z: 0.026526317}
+  boxSizeM: {x: 0.15473683, y: 0.012, z: 0.026526313}
   cylinderRadiusM: 0.02
   cylinderHeightM: 0.08
   planeSizeM: {x: 0.1, y: 0.1}
@@ -18210,7 +18211,7 @@ Transform:
   m_GameObject: {fileID: 1852349610}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.16825, y: -0.004999995, z: 0.055500004}
+  m_LocalPosition: {x: 0.16825, y: -0.004999995, z: -0.00050000846}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -18233,7 +18234,7 @@ MonoBehaviour:
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03
-  boxSizeM: {x: 0.025052635, y: 0.012, z: 0.025052635}
+  boxSizeM: {x: 0.025052631, y: 0.012, z: 0.025052631}
   cylinderRadiusM: 0.02
   cylinderHeightM: 0.08
   planeSizeM: {x: 0.1, y: 0.1}
@@ -18264,7 +18265,7 @@ Transform:
   m_GameObject: {fileID: 1876299922}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.08425, y: -0.004999995, z: 0.055500004}
+  m_LocalPosition: {x: 0.08425, y: -0.004999995, z: -0.00050000846}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -18287,7 +18288,7 @@ MonoBehaviour:
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03
-  boxSizeM: {x: 0.025052635, y: 0.012, z: 0.025052635}
+  boxSizeM: {x: 0.025052631, y: 0.012, z: 0.025052631}
   cylinderRadiusM: 0.02
   cylinderHeightM: 0.08
   planeSizeM: {x: 0.1, y: 0.1}
@@ -18354,7 +18355,7 @@ MeshRenderer:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1901382387}
-  m_Enabled: 1
+  m_Enabled: 0
   m_CastShadows: 1
   m_ReceiveShadows: 1
   m_DynamicOccludee: 1
@@ -18716,8 +18717,8 @@ Transform:
   m_GameObject: {fileID: 1921899698}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.0072499886, y: -0.00050000055, z: 0.0049999957}
-  m_LocalScale: {x: 0.025052631, y: 0.025052631, z: 0.01}
+  m_LocalPosition: {x: 0.007249996, y: 0.055500012, z: 0.004999988}
+  m_LocalScale: {x: 0.025052628, y: 0.025052628, z: 0.01}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 1745848365}
@@ -18812,7 +18813,7 @@ Transform:
   m_GameObject: {fileID: 1948788299}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.17525, y: -0.004999995, z: -0.000500001}
+  m_LocalPosition: {x: 0.17525, y: -0.004999995, z: 0.055500004}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -18835,7 +18836,7 @@ MonoBehaviour:
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03
-  boxSizeM: {x: 0.025052635, y: 0.012, z: 0.025052635}
+  boxSizeM: {x: 0.025052631, y: 0.012, z: 0.025052631}
   cylinderRadiusM: 0.02
   cylinderHeightM: 0.08
   planeSizeM: {x: 0.1, y: 0.1}
@@ -18923,7 +18924,7 @@ Transform:
   m_GameObject: {fileID: 1980431557}
   serializedVersion: 2
   m_LocalRotation: {x: 1, y: 0, z: 0, w: -0.00000004371139}
-  m_LocalPosition: {x: 0.11225001, y: 0.055500045, z: -0.000060029328}
+  m_LocalPosition: {x: 0.11225001, y: -0.0005000085, z: -0.00006002182}
   m_LocalScale: {x: 1, y: -1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -18939,7 +18940,7 @@ TextMesh:
   m_GameObject: {fileID: 1980431557}
   m_Text: B
   m_OffsetZ: 0
-  m_CharacterSize: 0.0026629372
+  m_CharacterSize: 0.002662937
   m_LineSpacing: 1
   m_Anchor: 4
   m_Alignment: 1
@@ -19033,7 +19034,7 @@ MeshRenderer:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1988959185}
-  m_Enabled: 1
+  m_Enabled: 0
   m_CastShadows: 1
   m_ReceiveShadows: 1
   m_DynamicOccludee: 1
@@ -19116,7 +19117,7 @@ MeshRenderer:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1990478230}
-  m_Enabled: 1
+  m_Enabled: 0
   m_CastShadows: 1
   m_ReceiveShadows: 1
   m_DynamicOccludee: 1
@@ -19221,7 +19222,7 @@ MeshRenderer:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 2007294212}
-  m_Enabled: 1
+  m_Enabled: 0
   m_CastShadows: 1
   m_ReceiveShadows: 1
   m_DynamicOccludee: 1
@@ -19296,7 +19297,7 @@ MeshRenderer:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 2019118339}
-  m_Enabled: 1
+  m_Enabled: 0
   m_CastShadows: 1
   m_ReceiveShadows: 1
   m_DynamicOccludee: 1
@@ -19382,7 +19383,7 @@ TextMesh:
   m_GameObject: {fileID: 2020562337}
   m_Text: Backspace
   m_OffsetZ: 0
-  m_CharacterSize: 0.0017940506
+  m_CharacterSize: 0.0017940502
   m_LineSpacing: 1
   m_Anchor: 4
   m_Alignment: 1
@@ -19498,7 +19499,7 @@ MeshRenderer:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 2036182517}
-  m_Enabled: 1
+  m_Enabled: 0
   m_CastShadows: 1
   m_ReceiveShadows: 1
   m_DynamicOccludee: 1
@@ -19638,7 +19639,7 @@ MonoBehaviour:
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03
-  boxSizeM: {x: 0.025052635, y: 0.012, z: 0.025052635}
+  boxSizeM: {x: 0.025052631, y: 0.012, z: 0.025052631}
   cylinderRadiusM: 0.02
   cylinderHeightM: 0.08
   planeSizeM: {x: 0.1, y: 0.1}
@@ -19683,7 +19684,7 @@ MeshRenderer:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 2058034378}
-  m_Enabled: 1
+  m_Enabled: 0
   m_CastShadows: 1
   m_ReceiveShadows: 1
   m_DynamicOccludee: 1
@@ -19753,7 +19754,7 @@ Transform:
   m_GameObject: {fileID: 2089279102}
   serializedVersion: 2
   m_LocalRotation: {x: 1, y: 0, z: 0, w: -0.00000004371139}
-  m_LocalPosition: {x: 0.014249988, y: 0.027500022, z: -0.000060025603}
+  m_LocalPosition: {x: 0.014249995, y: 0.027500011, z: -0.000060025603}
   m_LocalScale: {x: 1, y: -1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -19769,7 +19770,7 @@ TextMesh:
   m_GameObject: {fileID: 2089279102}
   m_Text: S
   m_OffsetZ: 0
-  m_CharacterSize: 0.0026629372
+  m_CharacterSize: 0.002662937
   m_LineSpacing: 1
   m_Anchor: 4
   m_Alignment: 1
@@ -19885,7 +19886,7 @@ MeshRenderer:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 2096113134}
-  m_Enabled: 1
+  m_Enabled: 0
   m_CastShadows: 1
   m_ReceiveShadows: 1
   m_DynamicOccludee: 1
@@ -19947,7 +19948,7 @@ Transform:
   m_GameObject: {fileID: 2109507773}
   serializedVersion: 2
   m_LocalRotation: {x: 1, y: 0, z: 0, w: -0.00000004371139}
-  m_LocalPosition: {x: 0.028250001, y: 0.055500045, z: -0.000060029328}
+  m_LocalPosition: {x: 0.028250001, y: -0.0005000085, z: -0.00006002182}
   m_LocalScale: {x: 1, y: -1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -19963,7 +19964,7 @@ TextMesh:
   m_GameObject: {fileID: 2109507773}
   m_Text: X
   m_OffsetZ: 0
-  m_CharacterSize: 0.0026629372
+  m_CharacterSize: 0.002662937
   m_LineSpacing: 1
   m_Anchor: 4
   m_Alignment: 1
@@ -20057,7 +20058,7 @@ MeshRenderer:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 2121249631}
-  m_Enabled: 1
+  m_Enabled: 0
   m_CastShadows: 1
   m_ReceiveShadows: 1
   m_DynamicOccludee: 1
@@ -20149,7 +20150,7 @@ MonoBehaviour:
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03
-  boxSizeM: {x: 0.025052635, y: 0.012, z: 0.025052635}
+  boxSizeM: {x: 0.025052631, y: 0.012, z: 0.025052631}
   cylinderRadiusM: 0.02
   cylinderHeightM: 0.08
   planeSizeM: {x: 0.1, y: 0.1}

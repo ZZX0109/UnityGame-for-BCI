@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using Neuralife.VirtualHand.Diagnostics;
 using Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab;
 using Neuralife.VirtualHand.Experiments.DexterousInputLab;
 using Neuralife.VirtualHand.Interaction.Geometry;
@@ -14,8 +15,11 @@ namespace Neuralife.VirtualHand.Editor
     {
         private const string ArtPath =
             "Assets/VirtualHand/Experiments/DexterousInputLab/Art/KeyboardSample";
-        private const float OriginalLetterWidthM = 0.017f;
-        private const float LayoutScale = 0.028f / 0.019f;
+        private const float OriginalLetterWidthM = VirtualKeyboardGeometry.KeyExtentUM * 1e-6f;
+        private const float LetterPitchM = 0.028f;
+        private const float LayoutScale = LetterPitchM / (VirtualKeyboardGeometry.PitchUM * 1e-6f);
+        private const float KeyGapM = 0.003f;
+        private const float CaseMarginM = 0.012f;
         private const int FirstDigitObjectId = 1101;
         private const float DigitWidthM = 0.038f;
         private const float DigitPitchM = 0.044f;
@@ -52,7 +56,7 @@ namespace Neuralife.VirtualHand.Editor
             Transform visuals = board.Find("KeyboardKeyVisuals_KeyboardBoardMeshBuilder");
             Transform labels = visuals.Find("KeyboardLetterLabels");
             Transform slab = board.Find("LogicalKeyboardBoardSlab");
-            ResizeKeyboard(driver, labels, slab);
+            LayoutQwerty(driver, labels, slab);
             Transform oldHousing = visuals.Find("KeyboardSampleFrontHousing");
             if (oldHousing != null) UnityEngine.Object.DestroyImmediate(oldHousing.gameObject);
             if (Array.IndexOf(driver.keyboardModeVisualRoots, slab) < 0)
@@ -114,6 +118,7 @@ namespace Neuralife.VirtualHand.Editor
             router.keyboardHousing = ApplyHousing(slab, "R24 Keyboard Housing", charcoal);
             router.nineKeyHousing = ApplyHousing(nineKeySlab, "R24 Nine Key Housing", charcoal);
             router.RebuildTargetRoutes();
+            driver.SetMode(DexterousInputLabMode.Keyboard);
         }
 
         private static void EnsureNineKey(IntegratedDexterousInputLabDriver driver)
@@ -156,41 +161,77 @@ namespace Neuralife.VirtualHand.Editor
             router.targets = targets;
         }
 
-        private static void ResizeKeyboard(IntegratedDexterousInputLabDriver driver, Transform labels, Transform slab)
+        private static void LayoutQwerty(IntegratedDexterousInputLabDriver driver, Transform labels, Transform slab)
         {
             HostContactBatchRouter router = driver.contactRouter;
             Transform board = router.board;
-            GraspGeometryTarget anchor = Array.Find(router.targets, target => target.objectId == 1006);
-            Vector3 pivot = board.InverseTransformPoint(anchor.transform.position);
+            Vector2 pivot = KeyboardLab.KeyCenterMeters('F');
             driver.keyboard.letterLayoutScale = LayoutScale;
-            driver.keyboard.letterLayoutPivot = new Vector2(pivot.x, pivot.z);
+            driver.keyboard.letterLayoutPivot = pivot;
+            driver.keyboard.reverseLetterRows = true;
 
-            float scale = (OriginalLetterWidthM * LayoutScale) / anchor.boxSizeM.x;
-            if (Mathf.Approximately(scale, 1f)) return;
-
-            // Keep F and the board frame fixed. Enlarge only in the tabletop plane.
-            var boardScale = new Vector3(scale, 1f, scale);
-            foreach (KeyboardVisualKey key in driver.keyboardVisuals)
+            GraspGeometryTarget anchor = Array.Find(router.targets, target => target.objectId == 1006);
+            float resize = (OriginalLetterWidthM * LayoutScale) / anchor.boxSizeM.x;
+            var boardScale = new Vector3(resize, 1f, resize);
+            var keyTargets = new GraspGeometryTarget[driver.keyboardVisuals.Length];
+            for (int i = 0; i < driver.keyboardVisuals.Length; i++)
             {
+                KeyboardVisualKey visual = driver.keyboardVisuals[i];
                 KeyboardTargetDescriptor descriptor = Array.Find(router.keyboardTargetDescriptors,
-                    item => item.ObjectId == key.ObjectId);
-                GraspGeometryTarget target = Array.Find(router.targets, item => item.objectId == key.ObjectId);
-                Transform cap = key.KeyRenderer.transform;
-                Transform legend = FindLegend(labels, cap, descriptor);
-                Vector3 capPosition = ScalePoint(board, cap.position, pivot, boardScale);
-                Vector3 legendPosition = ScalePoint(board, legend.position, pivot, boardScale);
-                target.transform.position = ScalePoint(board, target.transform.position, pivot, boardScale);
+                    item => item.ObjectId == visual.ObjectId);
+                GraspGeometryTarget target = Array.Find(router.targets, item => item.objectId == visual.ObjectId);
+                keyTargets[i] = target;
                 target.boxSizeM = Vector3.Scale(target.boxSizeM, boardScale);
-                cap.position = capPosition;
+                Vector2 center = QwertyKeyCenter(descriptor, target.boxSizeM.x, pivot);
+                Transform cap = visual.KeyRenderer.transform;
+                Transform legend = FindLegend(labels, cap, descriptor);
+                AlignOnBoard(target.transform, board, center);
+                AlignOnBoard(cap, board, center);
+                AlignOnBoard(legend, board, center);
                 cap.localScale = Vector3.Scale(cap.localScale, descriptor.Kind == KeyboardTargetKind.Letter
-                    ? new Vector3(scale, scale, 1f) : boardScale);
-                legend.position = legendPosition;
+                    ? new Vector3(resize, resize, 1f) : boardScale);
             }
 
-            slab.position = ScalePoint(board, slab.position, pivot, boardScale);
-            slab.localScale = Vector3.Scale(slab.localScale, boardScale);
+            UnifiedDexterousInputLabBuilder.GetKeyboardTargetBounds(board, keyTargets,
+                out float minX, out float maxX, out float minZ, out float maxZ);
+            float centerX = (minX + maxX) * 0.5f;
+            slab.localPosition = new Vector3(centerX, slab.localPosition.y, (minZ + maxZ) * 0.5f);
+            slab.localScale = new Vector3(maxX - minX + CaseMarginM * 2f, slab.localScale.y,
+                maxZ - minZ + CaseMarginM * 2f);
             Transform header = board.Find("Label_QWERTY");
-            header.position = ScalePoint(board, header.position, pivot, boardScale);
+            header.localPosition = new Vector3(centerX, header.localPosition.y, minZ - 0.006f);
+        }
+
+        private static Vector2 QwertyKeyCenter(KeyboardTargetDescriptor key, float widthM, Vector2 pivot)
+        {
+            if (key.Kind == KeyboardTargetKind.Letter)
+                return LetterCenter(key.Letter, pivot);
+
+            float stride = (OriginalLetterWidthM * LayoutScale + widthM) * 0.5f + KeyGapM;
+            switch (key.Label)
+            {
+                case "Shift": return LetterCenter('Z', pivot) - Vector2.right * stride;
+                case "Right Shift": return LetterCenter('M', pivot) + Vector2.right * stride;
+                case "Enter": return LetterCenter('L', pivot) + Vector2.right * stride;
+                case "Backspace": return LetterCenter('P', pivot) + Vector2.right * stride;
+                case "Space":
+                    float centerX = (LetterCenter('Q', pivot).x + LetterCenter('P', pivot).x) * 0.5f;
+                    return new Vector2(centerX, pivot.y - LetterPitchM * 2f);
+                default: throw new InvalidOperationException($"Unknown R24 key {key.Label}.");
+            }
+        }
+
+        private static Vector2 LetterCenter(char letter, Vector2 pivot)
+        {
+            Vector2 offset = KeyboardLab.KeyCenterMeters(letter) - pivot;
+            // The canonical table numbers rows upward from Q, while the user faces positive Z.
+            return pivot + new Vector2(offset.x, -offset.y) * LayoutScale;
+        }
+
+        private static void AlignOnBoard(Transform item, Transform board, Vector2 center)
+        {
+            float height = board.InverseTransformPoint(item.position).y;
+            item.position = board.TransformPoint(new Vector3(center.x, height, center.y));
         }
 
         private static Transform FindLegend(Transform labels, Transform cap, KeyboardTargetDescriptor descriptor)
@@ -198,11 +239,6 @@ namespace Neuralife.VirtualHand.Editor
             return descriptor.Kind == KeyboardTargetKind.Letter
                 ? labels.Find("KeyLabel_" + descriptor.Label)
                 : cap.parent.Find("Label_" + descriptor.Label);
-        }
-
-        private static Vector3 ScalePoint(Transform board, Vector3 world, Vector3 pivot, Vector3 scale)
-        {
-            return board.TransformPoint(pivot + Vector3.Scale(board.InverseTransformPoint(world) - pivot, scale));
         }
 
         private static KeyboardVisualKey ApplyKey(KeyboardVisualKey key, Transform board,

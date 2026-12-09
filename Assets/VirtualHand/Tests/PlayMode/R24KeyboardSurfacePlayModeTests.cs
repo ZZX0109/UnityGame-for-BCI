@@ -32,17 +32,17 @@ namespace Neuralife.VirtualHand.PlayTests
 
             ParkBothHands(driver);
             driver.SetView(true);
-            driver.referenceText = "dalk";
+            driver.referenceText = "dalkqz";
             driver.BeginTrial();
             yield return WaitFrames(10);
             AssertLayoutGeometry(driver, false);
             SaveCamera(driver.firstPersonCamera, "qwerty-rest.png");
-            foreach (char letter in "dalk")
+            foreach (char letter in "dalkqz")
             {
-                var hand = letter == 'd' || letter == 'a' ? FingerContactHand.Left : FingerContactHand.Right;
+                var hand = letter == 'l' || letter == 'k' ? FingerContactHand.Right : FingerContactHand.Left;
                 yield return Press(driver, letter, hand, letter == 'd' ? "qwerty-press-d.png" : null);
             }
-            Assert.That(driver.keyboard.Text, Is.EqualTo("dalk"));
+            Assert.That(driver.keyboard.Text, Is.EqualTo("dalkqz"));
 
             driver.SetMode(DexterousInputLabMode.NineKey);
             ParkBothHands(driver);
@@ -103,7 +103,7 @@ namespace Neuralife.VirtualHand.PlayTests
             yield return WaitFrames(6);
             float raisedHeight = controls.wristLocalPosition.y;
             Assert.That(controls.wristLocalPosition.x, Is.InRange(-0.32f, 0.38f));
-            Assert.That(controls.wristLocalPosition.z, Is.InRange(-0.16f, 0.38f));
+            Assert.That(controls.wristLocalPosition.z, Is.InRange(-0.21f, 0.38f));
             Assert.That(raisedHeight, Is.InRange(0.052f, 0.28f));
             float crownAtRest = cap.bounds.max.y;
             string prefix = driver.keyboard.Text;
@@ -158,6 +158,7 @@ namespace Neuralife.VirtualHand.PlayTests
         private static void AssertLayoutGeometry(IntegratedDexterousInputLabDriver driver, bool numeric)
         {
             var visuals = numeric ? driver.nineKeyVisuals : driver.keyboardVisuals;
+            if (!numeric) AssertQwertyOrder(driver.contactRouter);
             foreach (var visual in visuals)
             {
                 var geometry = driver.contactRouter.targets.Single(target => target.objectId == visual.ObjectId);
@@ -173,6 +174,25 @@ namespace Neuralife.VirtualHand.PlayTests
                 Assert.That(geometry.sceneCollider, Is.Null);
                 Assert.That(visual.KeyRenderer.GetComponent<Collider>(), Is.Null);
             }
+        }
+
+        private static void AssertQwertyOrder(HostContactBatchRouter router)
+        {
+            Vector3 Center(string label)
+            {
+                int id = router.keyboardTargetDescriptors.Single(key => key.Label == label).ObjectId;
+                return router.board.InverseTransformPoint(router.targets.Single(key => key.objectId == id).transform.position);
+            }
+
+            Assert.That(Center("Q").z, Is.GreaterThan(Center("A").z));
+            Assert.That(Center("A").z, Is.GreaterThan(Center("Z").z));
+            Assert.That(Center("Z").z, Is.GreaterThan(Center("Space").z));
+            Assert.That(Center("Backspace").z, Is.EqualTo(Center("P").z).Within(0.0001f));
+            Assert.That(Center("Backspace").x, Is.GreaterThan(Center("P").x));
+            Assert.That(Center("Enter").z, Is.EqualTo(Center("L").z).Within(0.0001f));
+            Assert.That(Center("Enter").x, Is.GreaterThan(Center("L").x));
+            Assert.That(Center("Shift").x, Is.LessThan(Center("Z").x));
+            Assert.That(Center("Right Shift").x, Is.GreaterThan(Center("M").x));
         }
 
         private static IEnumerator WaitFrames(int count)

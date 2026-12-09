@@ -527,7 +527,7 @@ namespace Neuralife.VirtualHand.Editor
             slab.GetComponent<Renderer>().sharedMaterial = MakeMaterial("KeyboardBoard", new Color(0.15f, 0.19f, 0.23f));
         }
 
-        private static void GetKeyboardTargetBounds(Transform board,
+        internal static void GetKeyboardTargetBounds(Transform board,
             IReadOnlyList<GraspGeometryTarget> keyboardTargets,
             out float minX, out float maxX, out float minZ, out float maxZ)
         {

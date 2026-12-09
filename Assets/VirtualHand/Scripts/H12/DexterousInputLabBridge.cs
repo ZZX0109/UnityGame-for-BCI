@@ -92,6 +92,7 @@ namespace Neuralife.VirtualHand.Experiments.DexterousInputLab
         public Transform board;
         [Min(0.001f)] public float letterLayoutScale = 1f;
         public Vector2 letterLayoutPivot;
+        public bool reverseLetterRows;
         public double holdSeconds = GLMH12103Runtime.DefaultHoldSeconds;
         public double repeatSeconds = GLMH12103Runtime.DefaultRepeatSeconds;
 
@@ -383,9 +384,11 @@ namespace Neuralife.VirtualHand.Experiments.DexterousInputLab
 
         private Vector3 CanonicalLetterPoint(Vector3 point)
         {
-            if (letterLayoutScale == 1f) return point;
-            // The lab lays out larger caps in metres. Map only u and v back to the frozen letter grid.
-            Vector2 uv = letterLayoutPivot + (new Vector2(point.x, point.y) - letterLayoutPivot) / letterLayoutScale;
+            if (letterLayoutScale == 1f && !reverseLetterRows) return point;
+            // Scene keys face the operator. Translate the planar point back to the frozen text grid.
+            Vector2 offset = new Vector2(point.x, point.y) - letterLayoutPivot;
+            if (reverseLetterRows) offset.y = -offset.y;
+            Vector2 uv = letterLayoutPivot + offset / letterLayoutScale;
             return new Vector3(uv.x, uv.y, point.z);
         }
 
