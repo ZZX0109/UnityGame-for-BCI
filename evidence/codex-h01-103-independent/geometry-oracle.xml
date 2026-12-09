@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="12" result="Passed" total="12" passed="12" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-09 03:24:33Z" end-time="2026-12-09 03:24:33Z" duration="0.0569927">
+  <test-suite type="TestSuite" id="1234" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="188" result="Passed" start-time="2026-12-09 03:24:33Z" end-time="2026-12-09 03:24:33Z" duration="0.056993" total="12" passed="12" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1455" name="Neuralife.VirtualHand.Tests.dll" fullname="C:/Users/Ait/Desktop/Neuralife-worktrees/VH72-dev-20261209/codex-h01-103-independent/Library/ScriptAssemblies/Neuralife.VirtualHand.Tests.dll" runstate="Runnable" testcasecount="163" result="Passed" start-time="2026-12-09 03:24:33Z" end-time="2026-12-09 03:24:33Z" duration="0.048892" total="12" passed="12" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="36744" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1456" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="161" result="Passed" start-time="2026-12-09 03:24:33Z" end-time="2026-12-09 03:24:33Z" duration="0.048198" total="12" passed="12" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1457" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="161" result="Passed" start-time="2026-12-09 03:24:33Z" end-time="2026-12-09 03:24:33Z" duration="0.044610" total="12" passed="12" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1459" name="Tests" fullname="Neuralife.VirtualHand.Tests" runstate="Runnable" testcasecount="136" result="Passed" start-time="2026-12-09 03:24:33Z" end-time="2026-12-09 03:24:33Z" duration="0.040088" total="12" passed="12" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="1351" name="GLMH01103GeometryOracleTests" fullname="Neuralife.VirtualHand.Tests.GLMH01103GeometryOracleTests" classname="Neuralife.VirtualHand.Tests.GLMH01103GeometryOracleTests" runstate="Runnable" testcasecount="12" result="Passed" start-time="2026-12-09 03:24:33Z" end-time="2026-12-09 03:24:33Z" duration="0.035981" total="12" passed="12" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1356" name="Corrector_MixedWeights_MoveProportionally_NoDoubleDisplacement" fullname="Neuralife.VirtualHand.Tests.GLMH01103GeometryOracleTests.Corrector_MixedWeights_MoveProportionally_NoDoubleDisplacement" methodname="Corrector_MixedWeights_MoveProportionally_NoDoubleDisplacement" classname="Neuralife.VirtualHand.Tests.GLMH01103GeometryOracleTests" runstate="Runnable" seed="1327282908" result="Passed" start-time="2026-12-09 03:24:33Z" end-time="2026-12-09 03:24:33Z" duration="0.011846" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1355" name="Corrector_RestoresRestLength_WithPureWeights" fullname="Neuralife.VirtualHand.Tests.GLMH01103GeometryOracleTests.Corrector_RestoresRestLength_WithPureWeights" methodname="Corrector_RestoresRestLength_WithPureWeights" classname="Neuralife.VirtualHand.Tests.GLMH01103GeometryOracleTests" runstate="Runnable" seed="1849471701" result="Passed" start-time="2026-12-09 03:24:33Z" end-time="2026-12-09 03:24:33Z" duration="0.002897" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1358" name="Gate_FailsWhenGlobalShrinkWrapped" fullname="Neuralife.VirtualHand.Tests.GLMH01103GeometryOracleTests.Gate_FailsWhenGlobalShrinkWrapped" methodname="Gate_FailsWhenGlobalShrinkWrapped" classname="Neuralife.VirtualHand.Tests.GLMH01103GeometryOracleTests" runstate="Runnable" seed="2032981394" result="Passed" start-time="2026-12-09 03:24:33Z" end-time="2026-12-09 03:24:33Z" duration="0.008524" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1359" name="Gate_FailsWhenOracleReportsAnyFailure" fullname="Neuralife.VirtualHand.Tests.GLMH01103GeometryOracleTests.Gate_FailsWhenOracleReportsAnyFailure" methodname="Gate_FailsWhenOracleReportsAnyFailure" classname="Neuralife.VirtualHand.Tests.GLMH01103GeometryOracleTests" runstate="Runnable" seed="846415148" result="Passed" start-time="2026-12-09 03:24:33Z" end-time="2026-12-09 03:24:33Z" duration="0.000408" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1360" name="Oracle_FailsTyped_OnEmptyAffectedMask" fullname="Neuralife.VirtualHand.Tests.GLMH01103GeometryOracleTests.Oracle_FailsTyped_OnEmptyAffectedMask" methodname="Oracle_FailsTyped_OnEmptyAffectedMask" classname="Neuralife.VirtualHand.Tests.GLMH01103GeometryOracleTests" runstate="Runnable" seed="1119149311" result="Passed" start-time="2026-12-09 03:24:33Z" end-time="2026-12-09 03:24:33Z" duration="0.001078" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1361" name="Oracle_FailsTyped_OnEmptySeamGapPairs" fullname="Neuralife.VirtualHand.Tests.GLMH01103GeometryOracleTests.Oracle_FailsTyped_OnEmptySeamGapPairs" methodname="Oracle_FailsTyped_OnEmptySeamGapPairs" classname="Neuralife.VirtualHand.Tests.GLMH01103GeometryOracleTests" runstate="Runnable" seed="1312806356" result="Passed" start-time="2026-12-09 03:24:33Z" end-time="2026-12-09 03:24:33Z" duration="0.000189" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1354" name="Oracle_PassesHonestRepair_AndBoundsNonTarget" fullname="Neuralife.VirtualHand.Tests.GLMH01103GeometryOracleTests.Oracle_PassesHonestRepair_AndBoundsNonTarget" methodname="Oracle_PassesHonestRepair_AndBoundsNonTarget" classname="Neuralife.VirtualHand.Tests.GLMH01103GeometryOracleTests" runstate="Runnable" seed="1762919524" result="Passed" start-time="2026-12-09 03:24:33Z" end-time="2026-12-09 03:24:33Z" duration="0.000482" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1352" name="Oracle_RejectsDisabledCorrector_UnderInjectedDefect" fullname="Neuralife.VirtualHand.Tests.GLMH01103GeometryOracleTests.Oracle_RejectsDisabledCorrector_UnderInjectedDefect" methodname="Oracle_RejectsDisabledCorrector_UnderInjectedDefect" classname="Neuralife.VirtualHand.Tests.GLMH01103GeometryOracleTests" runstate="Runnable" seed="218852623" result="Passed" start-time="2026-12-09 03:24:33Z" end-time="2026-12-09 03:24:33Z" duration="0.000336" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1353" name="Oracle_RejectsGlobalShrink" fullname="Neuralife.VirtualHand.Tests.GLMH01103GeometryOracleTests.Oracle_RejectsGlobalShrink" methodname="Oracle_RejectsGlobalShrink" classname="Neuralife.VirtualHand.Tests.GLMH01103GeometryOracleTests" runstate="Runnable" seed="1382012961" result="Passed" start-time="2026-12-09 03:24:33Z" end-time="2026-12-09 03:24:33Z" duration="0.000267" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1357" name="Oracle_RigidTransformAndNonuniformScale_Invariant" fullname="Neuralife.VirtualHand.Tests.GLMH01103GeometryOracleTests.Oracle_RigidTransformAndNonuniformScale_Invariant" methodname="Oracle_RigidTransformAndNonuniformScale_Invariant" classname="Neuralife.VirtualHand.Tests.GLMH01103GeometryOracleTests" runstate="Runnable" seed="1353884388" result="Passed" start-time="2026-12-09 03:24:33Z" end-time="2026-12-09 03:24:33Z" duration="0.000422" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1362" name="SeamGap_ExposesRigidlyShiftedSeam_DisplacementMisses" fullname="Neuralife.VirtualHand.Tests.GLMH01103GeometryOracleTests.SeamGap_ExposesRigidlyShiftedSeam_DisplacementMisses" methodname="SeamGap_ExposesRigidlyShiftedSeam_DisplacementMisses" classname="Neuralife.VirtualHand.Tests.GLMH01103GeometryOracleTests" runstate="Runnable" seed="63224067" result="Passed" start-time="2026-12-09 03:24:33Z" end-time="2026-12-09 03:24:33Z" duration="0.001367" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1363" name="SeamGap_PassesRigidWorldShift_Invariance" fullname="Neuralife.VirtualHand.Tests.GLMH01103GeometryOracleTests.SeamGap_PassesRigidWorldShift_Invariance" methodname="SeamGap_PassesRigidWorldShift_Invariance" classname="Neuralife.VirtualHand.Tests.GLMH01103GeometryOracleTests" runstate="Runnable" seed="816874646" result="Passed" start-time="2026-12-09 03:24:33Z" end-time="2026-12-09 03:24:33Z" duration="0.000218" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

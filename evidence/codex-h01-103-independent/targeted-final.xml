@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="8" result="Passed" total="8" passed="8" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-09 03:23:49Z" end-time="2026-12-09 03:24:01Z" duration="11.1284787">
+  <test-suite type="TestSuite" id="1234" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="188" result="Passed" start-time="2026-12-09 03:23:49Z" end-time="2026-12-09 03:24:01Z" duration="11.128479" total="8" passed="8" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1455" name="Neuralife.VirtualHand.Tests.dll" fullname="C:/Users/Ait/Desktop/Neuralife-worktrees/VH72-dev-20261209/codex-h01-103-independent/Library/ScriptAssemblies/Neuralife.VirtualHand.Tests.dll" runstate="Runnable" testcasecount="163" result="Passed" start-time="2026-12-09 03:23:49Z" end-time="2026-12-09 03:24:01Z" duration="11.121009" total="8" passed="8" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="27668" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1456" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="161" result="Passed" start-time="2026-12-09 03:23:49Z" end-time="2026-12-09 03:24:01Z" duration="11.120516" total="8" passed="8" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1457" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="161" result="Passed" start-time="2026-12-09 03:23:49Z" end-time="2026-12-09 03:24:01Z" duration="11.117138" total="8" passed="8" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1459" name="Tests" fullname="Neuralife.VirtualHand.Tests" runstate="Runnable" testcasecount="136" result="Passed" start-time="2026-12-09 03:23:49Z" end-time="2026-12-09 03:24:01Z" duration="11.114093" total="8" passed="8" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="1322" name="CodexH01103IndependentGeometryTests" fullname="Neuralife.VirtualHand.Tests.CodexH01103IndependentGeometryTests" classname="Neuralife.VirtualHand.Tests.CodexH01103IndependentGeometryTests" runstate="Runnable" testcasecount="8" result="Passed" start-time="2026-12-09 03:23:49Z" end-time="2026-12-09 03:24:01Z" duration="11.110001" total="8" passed="8" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="ParameterizedMethod" id="1331" name="RealElena_CorrectorImprovesLocalIndexGeometry_WithoutGlobalShrink" fullname="Neuralife.VirtualHand.Tests.CodexH01103IndependentGeometryTests.RealElena_CorrectorImprovesLocalIndexGeometry_WithoutGlobalShrink" classname="Neuralife.VirtualHand.Tests.CodexH01103IndependentGeometryTests" runstate="Runnable" testcasecount="8" result="Passed" start-time="2026-12-09 03:23:49Z" end-time="2026-12-09 03:24:01Z" duration="11.104679" total="8" passed="8" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="1323" name="RealElena_CorrectorImprovesLocalIndexGeometry_WithoutGlobalShrink(&quot;L&quot;,&quot;rest&quot;)" fullname="Neuralife.VirtualHand.Tests.CodexH01103IndependentGeometryTests.RealElena_CorrectorImprovesLocalIndexGeometry_WithoutGlobalShrink(&quot;L&quot;,&quot;rest&quot;)" methodname="RealElena_CorrectorImprovesLocalIndexGeometry_WithoutGlobalShrink" classname="Neuralife.VirtualHand.Tests.CodexH01103IndependentGeometryTests" runstate="Runnable" seed="1877614317" result="Passed" start-time="2026-12-09 03:23:49Z" end-time="2026-12-09 03:23:51Z" duration="1.351015" asserts="0">
+                  <properties />
+                  <output><![CDATA[L/rest: prefab=Assets/VirtualHand/Prefabs/ElenaFF/ElenaHand_L.prefab mesh=Assets/VirtualHand/Models/ElenaFF/ElenaHand_R.glb vertices=16330 affected=4125 other=12205 correctedSegments=1 before=0.1043187680687645 after=1.1433103913218153E-07 other=0 disabled=0.1043187680687645 globalShrinkOther=0.10649949638467582 wrist=0 areaRatio=1.0000000086965597 edgeDelta=2.39349901676178E-07 intersections=65/65
+]]></output>
+                </test-case>
+                <test-case id="1324" name="RealElena_CorrectorImprovesLocalIndexGeometry_WithoutGlobalShrink(&quot;L&quot;,&quot;flexion&quot;)" fullname="Neuralife.VirtualHand.Tests.CodexH01103IndependentGeometryTests.RealElena_CorrectorImprovesLocalIndexGeometry_WithoutGlobalShrink(&quot;L&quot;,&quot;flexion&quot;)" methodname="RealElena_CorrectorImprovesLocalIndexGeometry_WithoutGlobalShrink" classname="Neuralife.VirtualHand.Tests.CodexH01103IndependentGeometryTests" runstate="Runnable" seed="1415070120" result="Passed" start-time="2026-12-09 03:23:51Z" end-time="2026-12-09 03:23:52Z" duration="1.414249" asserts="0">
+                  <properties />
+                  <output><![CDATA[L/flexion: prefab=Assets/VirtualHand/Prefabs/ElenaFF/ElenaHand_L.prefab mesh=Assets/VirtualHand/Models/ElenaFF/ElenaHand_R.glb vertices=16330 affected=4125 other=12205 correctedSegments=1 before=0.10431884549625906 after=1.4296003512675499E-07 other=0 disabled=0.10431884549625906 globalShrinkOther=0.10649949638467582 wrist=0 areaRatio=0.99999996764826038 edgeDelta=2.1420419216156006E-07 intersections=65/65
+]]></output>
+                </test-case>
+                <test-case id="1325" name="RealElena_CorrectorImprovesLocalIndexGeometry_WithoutGlobalShrink(&quot;L&quot;,&quot;opposition&quot;)" fullname="Neuralife.VirtualHand.Tests.CodexH01103IndependentGeometryTests.RealElena_CorrectorImprovesLocalIndexGeometry_WithoutGlobalShrink(&quot;L&quot;,&quot;opposition&quot;)" methodname="RealElena_CorrectorImprovesLocalIndexGeometry_WithoutGlobalShrink" classname="Neuralife.VirtualHand.Tests.CodexH01103IndependentGeometryTests" runstate="Runnable" seed="1275451505" result="Passed" start-time="2026-12-09 03:23:52Z" end-time="2026-12-09 03:23:54Z" duration="1.429137" asserts="0">
+                  <properties />
+                  <output><![CDATA[L/opposition: prefab=Assets/VirtualHand/Prefabs/ElenaFF/ElenaHand_L.prefab mesh=Assets/VirtualHand/Models/ElenaFF/ElenaHand_R.glb vertices=16330 affected=4125 other=12205 correctedSegments=1 before=0.10431900726113669 after=3.092503299779652E-07 other=0 disabled=0.10431900726113669 globalShrinkOther=0.10649949638467582 wrist=0 areaRatio=0.99999998384043076 edgeDelta=2.4959444999694824E-07 intersections=65/65
+]]></output>
+                </test-case>
+                <test-case id="1326" name="RealElena_CorrectorImprovesLocalIndexGeometry_WithoutGlobalShrink(&quot;L&quot;,&quot;grasp&quot;)" fullname="Neuralife.VirtualHand.Tests.CodexH01103IndependentGeometryTests.RealElena_CorrectorImprovesLocalIndexGeometry_WithoutGlobalShrink(&quot;L&quot;,&quot;grasp&quot;)" methodname="RealElena_CorrectorImprovesLocalIndexGeometry_WithoutGlobalShrink" classname="Neuralife.VirtualHand.Tests.CodexH01103IndependentGeometryTests" runstate="Runnable" seed="169809814" result="Passed" start-time="2026-12-09 03:23:54Z" end-time="2026-12-09 03:23:55Z" duration="1.408979" asserts="0">
+                  <properties />
+                  <output><![CDATA[L/grasp: prefab=Assets/VirtualHand/Prefabs/ElenaFF/ElenaHand_L.prefab mesh=Assets/VirtualHand/Models/ElenaFF/ElenaHand_R.glb vertices=16330 affected=4125 other=12205 correctedSegments=1 before=0.10431864425213321 after=2.3330505460880969E-07 other=0 disabled=0.10431864425213321 globalShrinkOther=0.10649949638467582 wrist=0 areaRatio=0.99999994758807953 edgeDelta=2.859160304069519E-07 intersections=65/65
+]]></output>
+                </test-case>
+                <test-case id="1327" name="RealElena_CorrectorImprovesLocalIndexGeometry_WithoutGlobalShrink(&quot;R&quot;,&quot;rest&quot;)" fullname="Neuralife.VirtualHand.Tests.CodexH01103IndependentGeometryTests.RealElena_CorrectorImprovesLocalIndexGeometry_WithoutGlobalShrink(&quot;R&quot;,&quot;rest&quot;)" methodname="RealElena_CorrectorImprovesLocalIndexGeometry_WithoutGlobalShrink" classname="Neuralife.VirtualHand.Tests.CodexH01103IndependentGeometryTests" runstate="Runnable" seed="1123405762" result="Passed" start-time="2026-12-09 03:23:55Z" end-time="2026-12-09 03:23:56Z" duration="1.290412" asserts="0">
+                  <properties />
+                  <output><![CDATA[R/rest: prefab=Assets/VirtualHand/Prefabs/ElenaFF/ElenaHand_R.prefab mesh=Assets/VirtualHand/Models/ElenaFF/ElenaHand_R.glb vertices=16330 affected=4125 other=12205 correctedSegments=1 before=0.1043187680687645 after=1.1433103913218153E-07 other=0 disabled=0.1043187680687645 globalShrinkOther=0.10649949638467582 wrist=0 areaRatio=1.0000000086965597 edgeDelta=2.39349901676178E-07 intersections=65/65
+]]></output>
+                </test-case>
+                <test-case id="1328" name="RealElena_CorrectorImprovesLocalIndexGeometry_WithoutGlobalShrink(&quot;R&quot;,&quot;flexion&quot;)" fullname="Neuralife.VirtualHand.Tests.CodexH01103IndependentGeometryTests.RealElena_CorrectorImprovesLocalIndexGeometry_WithoutGlobalShrink(&quot;R&quot;,&quot;flexion&quot;)" methodname="RealElena_CorrectorImprovesLocalIndexGeometry_WithoutGlobalShrink" classname="Neuralife.VirtualHand.Tests.CodexH01103IndependentGeometryTests" runstate="Runnable" seed="596604487" result="Passed" start-time="2026-12-09 03:23:56Z" end-time="2026-12-09 03:23:58Z" duration="1.398350" asserts="0">
+                  <properties />
+                  <output><![CDATA[R/flexion: prefab=Assets/VirtualHand/Prefabs/ElenaFF/ElenaHand_R.prefab mesh=Assets/VirtualHand/Models/ElenaFF/ElenaHand_R.glb vertices=16330 affected=4125 other=12205 correctedSegments=1 before=0.10431884549625906 after=1.4296003512675499E-07 other=0 disabled=0.10431884549625906 globalShrinkOther=0.10649949638467582 wrist=0 areaRatio=0.99999996764826038 edgeDelta=2.1420419216156006E-07 intersections=65/65
+]]></output>
+                </test-case>
+                <test-case id="1329" name="RealElena_CorrectorImprovesLocalIndexGeometry_WithoutGlobalShrink(&quot;R&quot;,&quot;opposition&quot;)" fullname="Neuralife.VirtualHand.Tests.CodexH01103IndependentGeometryTests.RealElena_CorrectorImprovesLocalIndexGeometry_WithoutGlobalShrink(&quot;R&quot;,&quot;opposition&quot;)" methodname="RealElena_CorrectorImprovesLocalIndexGeometry_WithoutGlobalShrink" classname="Neuralife.VirtualHand.Tests.CodexH01103IndependentGeometryTests" runstate="Runnable" seed="407335901" result="Passed" start-time="2026-12-09 03:23:58Z" end-time="2026-12-09 03:23:59Z" duration="1.394188" asserts="0">
+                  <properties />
+                  <output><![CDATA[R/opposition: prefab=Assets/VirtualHand/Prefabs/ElenaFF/ElenaHand_R.prefab mesh=Assets/VirtualHand/Models/ElenaFF/ElenaHand_R.glb vertices=16330 affected=4125 other=12205 correctedSegments=1 before=0.10431900726113669 after=3.092503299779652E-07 other=0 disabled=0.10431900726113669 globalShrinkOther=0.10649949638467582 wrist=0 areaRatio=0.99999998384043076 edgeDelta=2.4959444999694824E-07 intersections=65/65
+]]></output>
+                </test-case>
+                <test-case id="1330" name="RealElena_CorrectorImprovesLocalIndexGeometry_WithoutGlobalShrink(&quot;R&quot;,&quot;grasp&quot;)" fullname="Neuralife.VirtualHand.Tests.CodexH01103IndependentGeometryTests.RealElena_CorrectorImprovesLocalIndexGeometry_WithoutGlobalShrink(&quot;R&quot;,&quot;grasp&quot;)" methodname="RealElena_CorrectorImprovesLocalIndexGeometry_WithoutGlobalShrink" classname="Neuralife.VirtualHand.Tests.CodexH01103IndependentGeometryTests" runstate="Runnable" seed="976972875" result="Passed" start-time="2026-12-09 03:23:59Z" end-time="2026-12-09 03:24:01Z" duration="1.411954" asserts="0">
+                  <properties />
+                  <output><![CDATA[R/grasp: prefab=Assets/VirtualHand/Prefabs/ElenaFF/ElenaHand_R.prefab mesh=Assets/VirtualHand/Models/ElenaFF/ElenaHand_R.glb vertices=16330 affected=4125 other=12205 correctedSegments=1 before=0.10431864425213321 after=2.3330505460880969E-07 other=0 disabled=0.10431864425213321 globalShrinkOther=0.10649949638467582 wrist=0 areaRatio=0.99999994758807953 edgeDelta=2.859160304069519E-07 intersections=65/65
+]]></output>
+                </test-case>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>
