@@ -400,7 +400,7 @@ namespace Neuralife.VirtualHand.UpperLimb
         {
             LabCollisionGuardSmokeResult result = new LabCollisionGuardSmokeResult
             {
-                schemaVersion = 1,
+                schemaVersion = 2,
                 leftFramesNonPenetrating = true,
                 rightFramesNonPenetrating = true,
                 proxyFramesEvaluated = true
@@ -483,6 +483,37 @@ namespace Neuralife.VirtualHand.UpperLimb
                         !controller.CollisionGuardUnavailable && noPenetration)
                     {
                         result.motionLimitedBeforePenetration = true;
+
+                        // Allow the trace recorder to pass its configured sample interval and
+                        // persist a bilateral frame pair after the limiting event.
+                        yield return new WaitForSecondsRealtime(0.1f);
+                        bool hasPostLimitLeft = controller.TryGetMotionFrame(
+                            SeatedHandSide.Left, out UpperLimbMotionFrame postLimitLeft);
+                        bool hasPostLimitRight = controller.TryGetMotionFrame(
+                            SeatedHandSide.Right, out UpperLimbMotionFrame postLimitRight);
+                        result.postLimitFramePairCaptured = hasPostLimitLeft && hasPostLimitRight &&
+                            postLimitLeft.revision > lastLeftRevision &&
+                            postLimitRight.revision > lastRightRevision &&
+                            postLimitLeft.hasCollisionEvaluation && postLimitRight.hasCollisionEvaluation &&
+                            postLimitLeft.collisionEvaluationModel == UpperLimbCollisionEvaluator.ModelId &&
+                            postLimitRight.collisionEvaluationModel == UpperLimbCollisionEvaluator.ModelId;
+                        result.proxyFramesEvaluated &= result.postLimitFramePairCaptured;
+                        result.leftFramesNonPenetrating &= hasPostLimitLeft &&
+                            IsNonPenetratingCollision(postLimitLeft.collisionStatus);
+                        result.rightFramesNonPenetrating &= hasPostLimitRight &&
+                            IsNonPenetratingCollision(postLimitRight.collisionStatus);
+                        if (result.postLimitFramePairCaptured)
+                            result.motionFramesChecked++;
+                        result.leftFinalFrameRevision = hasPostLimitLeft ? postLimitLeft.revision : -1L;
+                        result.rightFinalFrameRevision = hasPostLimitRight ? postLimitRight.revision : -1L;
+                        result.leftFinalStatus = hasPostLimitLeft ? postLimitLeft.collisionStatus :
+                            UpperLimbCollisionStatus.NotEvaluated;
+                        result.rightFinalStatus = hasPostLimitRight ? postLimitRight.collisionStatus :
+                            UpperLimbCollisionStatus.NotEvaluated;
+                        result.leftFinalClearanceM = hasPostLimitLeft
+                            ? postLimitLeft.collisionMinimumClearanceM : -1f;
+                        result.rightFinalClearanceM = hasPostLimitRight
+                            ? postLimitRight.collisionMinimumClearanceM : -1f;
                         break;
                     }
                 }
@@ -501,7 +532,8 @@ namespace Neuralife.VirtualHand.UpperLimb
             result.passed = result.requestedPoseIsPenetrating && result.targetAccepted &&
                 result.limitingEventObserved && result.motionLimitedBeforePenetration &&
                 result.motionLimited && !result.guardUnavailable && result.proxyFramesEvaluated &&
-                result.motionFramesChecked > 0 && result.leftFramesNonPenetrating &&
+                result.motionFramesChecked > 0 && result.postLimitFramePairCaptured &&
+                result.leftFramesNonPenetrating &&
                 result.rightFramesNonPenetrating && result.outputChanged;
             WriteCollisionGuardSmoke(result);
 
@@ -816,6 +848,9 @@ namespace Neuralife.VirtualHand.UpperLimb
             public bool guardUnavailable;
             public bool proxyFramesEvaluated;
             public int motionFramesChecked;
+            public bool postLimitFramePairCaptured;
+            public long leftFinalFrameRevision;
+            public long rightFinalFrameRevision;
             public bool leftFramesNonPenetrating;
             public bool rightFramesNonPenetrating;
             public bool outputChanged;

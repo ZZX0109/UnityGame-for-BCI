@@ -1,0 +1,1939 @@
+{
+    "recordType": "game04_arm_trunk_proxy_collision_readback",
+    "schemaVersion": 1,
+    "scope": "bilateral arms and hands; bodySpace and trunk proxy fixed",
+    "collisionModel": "metric-segment-capsules-v1",
+    "collisionAuthority": "metric geometric capsule proxy only; not Unity Collider contact or tissue contact",
+    "inputProvenance": "Simulated",
+    "softwareSimulationOnly": true,
+    "trunkProxyLowerBodyM": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0
+    },
+    "trunkProxyUpperBodyM": {
+        "x": 0.0,
+        "y": 0.21145762503147126,
+        "z": 0.07870250940322876
+    },
+    "trunkProxyRadiusM": 0.14000000059604646,
+    "bodyAnchorStartWorldM": {
+        "x": 0.0,
+        "y": 0.9008750915527344,
+        "z": 0.013434767723083496
+    },
+    "bodyAnchorDriftM": 0.0,
+    "bodyAnchorDriftDeg": 0.0,
+    "lowerProxyDriftM": 0.0,
+    "upperProxyDriftM": 0.0,
+    "sides": [
+        {
+            "side": "Left",
+            "baselineTrunkClearanceM": -0.0009495392441749573,
+            "requestedTrunkClearanceM": -0.09213030338287354,
+            "minimumObservedTrunkClearanceM": -0.004993405193090439,
+            "maximumFkResidualM": 1.5017124610494648e-7,
+            "maximumSegmentLengthResidualM": 1.4901161193847657e-7,
+            "maximumOppositeWristDriftM": 0.0,
+            "recoveryWristResidualM": 0.00016947205585893244,
+            "collisionMotionLimited": true,
+            "collisionMotionReleased": true,
+            "recovered": true,
+            "readbackSamples": 33,
+            "requestedTarget": {
+                "shoulderFlexionDeg": -15.0,
+                "shoulderAbductionDeg": -15.0,
+                "shoulderRotationDeg": -15.0,
+                "elbowFlexionDeg": 104.51731872558594,
+                "forearmPronationDeg": 0.0,
+                "wristFlexionDeg": 0.0,
+                "wristDeviationDeg": 0.0,
+                "clavicleProtractionDeg": 0.0,
+                "clavicleElevationDeg": 0.0,
+                "clavicleAxialRotationDeg": 0.0
+            },
+            "trunkClearanceTraceM": [
+                -0.003933660686016083,
+                -0.004923325031995773,
+                -0.004993405193090439,
+                -0.004993405193090439,
+                -0.004993405193090439,
+                -0.004993405193090439,
+                -0.004993405193090439,
+                -0.004993405193090439,
+                -0.004993405193090439,
+                -0.004993405193090439,
+                -0.004993405193090439,
+                -0.004993405193090439,
+                -0.004993405193090439,
+                -0.004993405193090439,
+                -0.004993405193090439,
+                -0.004993405193090439,
+                -0.004993405193090439,
+                -0.004993405193090439,
+                -0.004993405193090439,
+                -0.004993405193090439,
+                -0.004993405193090439,
+                -0.004993405193090439,
+                -0.004993405193090439,
+                -0.004993405193090439,
+                -0.004993405193090439,
+                -0.004993405193090439,
+                -0.004993405193090439,
+                -0.004993405193090439,
+                -0.004993405193090439,
+                -0.004993405193090439,
+                -0.004993405193090439,
+                -0.0016864165663719178,
+                -0.0009873583912849427
+            ],
+            "motionTrace": [
+                {
+                    "sampleIndex": 0,
+                    "timestampS": 1.3845484256744385,
+                    "finalOutputAngles": {
+                        "shoulderFlexionDeg": -1.3194444179534913,
+                        "shoulderAbductionDeg": -1.3194444179534913,
+                        "shoulderRotationDeg": -1.3194444179534913,
+                        "elbowFlexionDeg": 118.1978759765625,
+                        "forearmPronationDeg": 0.0,
+                        "wristFlexionDeg": 0.0,
+                        "wristDeviationDeg": 0.0,
+                        "clavicleProtractionDeg": 0.0,
+                        "clavicleElevationDeg": 0.0,
+                        "clavicleAxialRotationDeg": 0.0
+                    },
+                    "elbowPositionBodyM": {
+                        "x": -0.17290854454040528,
+                        "y": 0.21993589401245118,
+                        "z": 0.042003270238637927
+                    },
+                    "wristPositionBodyM": {
+                        "x": -0.14949002861976624,
+                        "y": 0.16663649678230287,
+                        "z": 0.27733153104782107
+                    },
+                    "trunkClearanceM": -0.003933660686016083
+                },
+                {
+                    "sampleIndex": 1,
+                    "timestampS": 1.3855929374694825,
+                    "finalOutputAngles": {
+                        "shoulderFlexionDeg": -1.6165584325790406,
+                        "shoulderAbductionDeg": -1.6165584325790406,
+                        "shoulderRotationDeg": -1.6165584325790406,
+                        "elbowFlexionDeg": 117.9007568359375,
+                        "forearmPronationDeg": 0.0,
+                        "wristFlexionDeg": 0.0,
+                        "wristDeviationDeg": 0.0,
+                        "clavicleProtractionDeg": 0.0,
+                        "clavicleElevationDeg": 0.0,
+                        "clavicleAxialRotationDeg": 0.0
+                    },
+                    "elbowPositionBodyM": {
+                        "x": -0.17197096347808839,
+                        "y": 0.22077882289886475,
+                        "z": 0.04104449972510338
+                    },
+                    "wristPositionBodyM": {
+                        "x": -0.1470678299665451,
+                        "y": 0.16524949669837953,
+                        "z": 0.2757037580013275
+                    },
+                    "trunkClearanceM": -0.004923325031995773
+                },
+                {
+                    "sampleIndex": 2,
+                    "timestampS": 1.3861043453216553,
+                    "finalOutputAngles": {
+                        "shoulderFlexionDeg": -1.6314953565597535,
+                        "shoulderAbductionDeg": -1.6314953565597535,
+                        "shoulderRotationDeg": -1.6314953565597535,
+                        "elbowFlexionDeg": 117.88581848144531,
+                        "forearmPronationDeg": 0.0,
+                        "wristFlexionDeg": 0.0,
+                        "wristDeviationDeg": 0.0,
+                        "clavicleProtractionDeg": 0.0,
+                        "clavicleElevationDeg": 0.0,
+                        "clavicleAxialRotationDeg": 0.0
+                    },
+                    "elbowPositionBodyM": {
+                        "x": -0.17192403972148896,
+                        "y": 0.22082139551639558,
+                        "z": 0.040996402502059939
+                    },
+                    "wristPositionBodyM": {
+                        "x": -0.14694549143314362,
+                        "y": 0.16518066823482514,
+                        "z": 0.2756212055683136
+                    },
+                    "trunkClearanceM": -0.004993405193090439
+                },
+                {
+                    "sampleIndex": 3,
+                    "timestampS": 1.3865970373153687,
+                    "finalOutputAngles": {
+                        "shoulderFlexionDeg": -1.6314953565597535,
+                        "shoulderAbductionDeg": -1.6314953565597535,
+                        "shoulderRotationDeg": -1.6314953565597535,
+                        "elbowFlexionDeg": 117.88581848144531,
+                        "forearmPronationDeg": 0.0,
+                        "wristFlexionDeg": 0.0,
+                        "wristDeviationDeg": 0.0,
+                        "clavicleProtractionDeg": 0.0,
+                        "clavicleElevationDeg": 0.0,
+                        "clavicleAxialRotationDeg": 0.0
+                    },
+                    "elbowPositionBodyM": {
+                        "x": -0.17192403972148896,
+                        "y": 0.22082139551639558,
+                        "z": 0.040996402502059939
+                    },
+                    "wristPositionBodyM": {
+                        "x": -0.14694549143314362,
+                        "y": 0.16518066823482514,
+                        "z": 0.2756212055683136
+                    },
+                    "trunkClearanceM": -0.004993405193090439
+                },
+                {
+                    "sampleIndex": 4,
+                    "timestampS": 1.3870562314987183,
+                    "finalOutputAngles": {
+                        "shoulderFlexionDeg": -1.6314953565597535,
+                        "shoulderAbductionDeg": -1.6314953565597535,
+                        "shoulderRotationDeg": -1.6314953565597535,
+                        "elbowFlexionDeg": 117.88581848144531,
+                        "forearmPronationDeg": 0.0,
+                        "wristFlexionDeg": 0.0,
+                        "wristDeviationDeg": 0.0,
+                        "clavicleProtractionDeg": 0.0,
+                        "clavicleElevationDeg": 0.0,
+                        "clavicleAxialRotationDeg": 0.0
+                    },
+                    "elbowPositionBodyM": {
+                        "x": -0.17192403972148896,
+                        "y": 0.22082139551639558,
+                        "z": 0.040996402502059939
+                    },
+                    "wristPositionBodyM": {
+                        "x": -0.14694549143314362,
+                        "y": 0.16518066823482514,
+                        "z": 0.2756212055683136
+                    },
+                    "trunkClearanceM": -0.004993405193090439
+                },
+                {
+                    "sampleIndex": 5,
+                    "timestampS": 1.3875083923339844,
+                    "finalOutputAngles": {
+                        "shoulderFlexionDeg": -1.6314953565597535,
+                        "shoulderAbductionDeg": -1.6314953565597535,
+                        "shoulderRotationDeg": -1.6314953565597535,
+                        "elbowFlexionDeg": 117.88581848144531,
+                        "forearmPronationDeg": 0.0,
+                        "wristFlexionDeg": 0.0,
+                        "wristDeviationDeg": 0.0,
+                        "clavicleProtractionDeg": 0.0,
+                        "clavicleElevationDeg": 0.0,
+                        "clavicleAxialRotationDeg": 0.0
+                    },
+                    "elbowPositionBodyM": {
+                        "x": -0.17192403972148896,
+                        "y": 0.22082139551639558,
+                        "z": 0.040996402502059939
+                    },
+                    "wristPositionBodyM": {
+                        "x": -0.14694549143314362,
+                        "y": 0.16518066823482514,
+                        "z": 0.2756212055683136
+                    },
+                    "trunkClearanceM": -0.004993405193090439
+                },
+                {
+                    "sampleIndex": 6,
+                    "timestampS": 1.3879661560058594,
+                    "finalOutputAngles": {
+                        "shoulderFlexionDeg": -1.6314953565597535,
+                        "shoulderAbductionDeg": -1.6314953565597535,
+                        "shoulderRotationDeg": -1.6314953565597535,
+                        "elbowFlexionDeg": 117.88581848144531,
+                        "forearmPronationDeg": 0.0,
+                        "wristFlexionDeg": 0.0,
+                        "wristDeviationDeg": 0.0,
+                        "clavicleProtractionDeg": 0.0,
+                        "clavicleElevationDeg": 0.0,
+                        "clavicleAxialRotationDeg": 0.0
+                    },
+                    "elbowPositionBodyM": {
+                        "x": -0.17192403972148896,
+                        "y": 0.22082139551639558,
+                        "z": 0.040996402502059939
+                    },
+                    "wristPositionBodyM": {
+                        "x": -0.14694549143314362,
+                        "y": 0.16518066823482514,
+                        "z": 0.2756212055683136
+                    },
+                    "trunkClearanceM": -0.004993405193090439
+                },
+                {
+                    "sampleIndex": 7,
+                    "timestampS": 1.38837468624115,
+                    "finalOutputAngles": {
+                        "shoulderFlexionDeg": -1.6314953565597535,
+                        "shoulderAbductionDeg": -1.6314953565597535,
+                        "shoulderRotationDeg": -1.6314953565597535,
+                        "elbowFlexionDeg": 117.88581848144531,
+                        "forearmPronationDeg": 0.0,
+                        "wristFlexionDeg": 0.0,
+                        "wristDeviationDeg": 0.0,
+                        "clavicleProtractionDeg": 0.0,
+                        "clavicleElevationDeg": 0.0,
+                        "clavicleAxialRotationDeg": 0.0
+                    },
+                    "elbowPositionBodyM": {
+                        "x": -0.17192403972148896,
+                        "y": 0.22082139551639558,
+                        "z": 0.040996402502059939
+                    },
+                    "wristPositionBodyM": {
+                        "x": -0.14694549143314362,
+                        "y": 0.16518066823482514,
+                        "z": 0.2756212055683136
+                    },
+                    "trunkClearanceM": -0.004993405193090439
+                },
+                {
+                    "sampleIndex": 8,
+                    "timestampS": 1.3887289762496949,
+                    "finalOutputAngles": {
+                        "shoulderFlexionDeg": -1.6314953565597535,
+                        "shoulderAbductionDeg": -1.6314953565597535,
+                        "shoulderRotationDeg": -1.6314953565597535,
+                        "elbowFlexionDeg": 117.88581848144531,
+                        "forearmPronationDeg": 0.0,
+                        "wristFlexionDeg": 0.0,
+                        "wristDeviationDeg": 0.0,
+                        "clavicleProtractionDeg": 0.0,
+                        "clavicleElevationDeg": 0.0,
+                        "clavicleAxialRotationDeg": 0.0
+                    },
+                    "elbowPositionBodyM": {
+                        "x": -0.17192403972148896,
+                        "y": 0.22082139551639558,
+                        "z": 0.040996402502059939
+                    },
+                    "wristPositionBodyM": {
+                        "x": -0.14694549143314362,
+                        "y": 0.16518066823482514,
+                        "z": 0.2756212055683136
+                    },
+                    "trunkClearanceM": -0.004993405193090439
+                },
+                {
+                    "sampleIndex": 9,
+                    "timestampS": 1.3891494274139405,
+                    "finalOutputAngles": {
+                        "shoulderFlexionDeg": -1.6314953565597535,
+                        "shoulderAbductionDeg": -1.6314953565597535,
+                        "shoulderRotationDeg": -1.6314953565597535,
+                        "elbowFlexionDeg": 117.88581848144531,
+                        "forearmPronationDeg": 0.0,
+                        "wristFlexionDeg": 0.0,
+                        "wristDeviationDeg": 0.0,
+                        "clavicleProtractionDeg": 0.0,
+                        "clavicleElevationDeg": 0.0,
+                        "clavicleAxialRotationDeg": 0.0
+                    },
+                    "elbowPositionBodyM": {
+                        "x": -0.17192403972148896,
+                        "y": 0.22082139551639558,
+                        "z": 0.040996402502059939
+                    },
+                    "wristPositionBodyM": {
+                        "x": -0.14694549143314362,
+                        "y": 0.16518066823482514,
+                        "z": 0.2756212055683136
+                    },
+                    "trunkClearanceM": -0.004993405193090439
+                },
+                {
+                    "sampleIndex": 10,
+                    "timestampS": 1.3895875215530396,
+                    "finalOutputAngles": {
+                        "shoulderFlexionDeg": -1.6314953565597535,
+                        "shoulderAbductionDeg": -1.6314953565597535,
+                        "shoulderRotationDeg": -1.6314953565597535,
+                        "elbowFlexionDeg": 117.88581848144531,
+                        "forearmPronationDeg": 0.0,
+                        "wristFlexionDeg": 0.0,
+                        "wristDeviationDeg": 0.0,
+                        "clavicleProtractionDeg": 0.0,
+                        "clavicleElevationDeg": 0.0,
+                        "clavicleAxialRotationDeg": 0.0
+                    },
+                    "elbowPositionBodyM": {
+                        "x": -0.17192403972148896,
+                        "y": 0.22082139551639558,
+                        "z": 0.040996402502059939
+                    },
+                    "wristPositionBodyM": {
+                        "x": -0.14694549143314362,
+                        "y": 0.16518066823482514,
+                        "z": 0.2756212055683136
+                    },
+                    "trunkClearanceM": -0.004993405193090439
+                },
+                {
+                    "sampleIndex": 11,
+                    "timestampS": 1.3900115489959717,
+                    "finalOutputAngles": {
+                        "shoulderFlexionDeg": -1.6314953565597535,
+                        "shoulderAbductionDeg": -1.6314953565597535,
+                        "shoulderRotationDeg": -1.6314953565597535,
+                        "elbowFlexionDeg": 117.88581848144531,
+                        "forearmPronationDeg": 0.0,
+                        "wristFlexionDeg": 0.0,
+                        "wristDeviationDeg": 0.0,
+                        "clavicleProtractionDeg": 0.0,
+                        "clavicleElevationDeg": 0.0,
+                        "clavicleAxialRotationDeg": 0.0
+                    },
+                    "elbowPositionBodyM": {
+                        "x": -0.17192403972148896,
+                        "y": 0.22082139551639558,
+                        "z": 0.040996402502059939
+                    },
+                    "wristPositionBodyM": {
+                        "x": -0.14694549143314362,
+                        "y": 0.16518066823482514,
+                        "z": 0.2756212055683136
+                    },
+                    "trunkClearanceM": -0.004993405193090439
+                },
+                {
+                    "sampleIndex": 12,
+                    "timestampS": 1.3904722929000855,
+                    "finalOutputAngles": {
+                        "shoulderFlexionDeg": -1.6314953565597535,
+                        "shoulderAbductionDeg": -1.6314953565597535,
+                        "shoulderRotationDeg": -1.6314953565597535,
+                        "elbowFlexionDeg": 117.88581848144531,
+                        "forearmPronationDeg": 0.0,
+                        "wristFlexionDeg": 0.0,
+                        "wristDeviationDeg": 0.0,
+                        "clavicleProtractionDeg": 0.0,
+                        "clavicleElevationDeg": 0.0,
+                        "clavicleAxialRotationDeg": 0.0
+                    },
+                    "elbowPositionBodyM": {
+                        "x": -0.17192403972148896,
+                        "y": 0.22082139551639558,
+                        "z": 0.040996402502059939
+                    },
+                    "wristPositionBodyM": {
+                        "x": -0.14694549143314362,
+                        "y": 0.16518066823482514,
+                        "z": 0.2756212055683136
+                    },
+                    "trunkClearanceM": -0.004993405193090439
+                },
+                {
+                    "sampleIndex": 13,
+                    "timestampS": 1.3908747434616089,
+                    "finalOutputAngles": {
+                        "shoulderFlexionDeg": -1.6314953565597535,
+                        "shoulderAbductionDeg": -1.6314953565597535,
+                        "shoulderRotationDeg": -1.6314953565597535,
+                        "elbowFlexionDeg": 117.88581848144531,
+                        "forearmPronationDeg": 0.0,
+                        "wristFlexionDeg": 0.0,
+                        "wristDeviationDeg": 0.0,
+                        "clavicleProtractionDeg": 0.0,
+                        "clavicleElevationDeg": 0.0,
+                        "clavicleAxialRotationDeg": 0.0
+                    },
+                    "elbowPositionBodyM": {
+                        "x": -0.17192403972148896,
+                        "y": 0.22082139551639558,
+                        "z": 0.040996402502059939
+                    },
+                    "wristPositionBodyM": {
+                        "x": -0.14694549143314362,
+                        "y": 0.16518066823482514,
+                        "z": 0.2756212055683136
+                    },
+                    "trunkClearanceM": -0.004993405193090439
+                },
+                {
+                    "sampleIndex": 14,
+                    "timestampS": 1.3912397623062134,
+                    "finalOutputAngles": {
+                        "shoulderFlexionDeg": -1.6314953565597535,
+                        "shoulderAbductionDeg": -1.6314953565597535,
+                        "shoulderRotationDeg": -1.6314953565597535,
+                        "elbowFlexionDeg": 117.88581848144531,
+                        "forearmPronationDeg": 0.0,
+                        "wristFlexionDeg": 0.0,
+                        "wristDeviationDeg": 0.0,
+                        "clavicleProtractionDeg": 0.0,
+                        "clavicleElevationDeg": 0.0,
+                        "clavicleAxialRotationDeg": 0.0
+                    },
+                    "elbowPositionBodyM": {
+                        "x": -0.17192403972148896,
+                        "y": 0.22082139551639558,
+                        "z": 0.040996402502059939
+                    },
+                    "wristPositionBodyM": {
+                        "x": -0.14694549143314362,
+                        "y": 0.16518066823482514,
+                        "z": 0.2756212055683136
+                    },
+                    "trunkClearanceM": -0.004993405193090439
+                },
+                {
+                    "sampleIndex": 15,
+                    "timestampS": 1.3916325569152833,
+                    "finalOutputAngles": {
+                        "shoulderFlexionDeg": -1.6314953565597535,
+                        "shoulderAbductionDeg": -1.6314953565597535,
+                        "shoulderRotationDeg": -1.6314953565597535,
+                        "elbowFlexionDeg": 117.88581848144531,
+                        "forearmPronationDeg": 0.0,
+                        "wristFlexionDeg": 0.0,
+                        "wristDeviationDeg": 0.0,
+                        "clavicleProtractionDeg": 0.0,
+                        "clavicleElevationDeg": 0.0,
+                        "clavicleAxialRotationDeg": 0.0
+                    },
+                    "elbowPositionBodyM": {
+                        "x": -0.17192403972148896,
+                        "y": 0.22082139551639558,
+                        "z": 0.040996402502059939
+                    },
+                    "wristPositionBodyM": {
+                        "x": -0.14694549143314362,
+                        "y": 0.16518066823482514,
+                        "z": 0.2756212055683136
+                    },
+                    "trunkClearanceM": -0.004993405193090439
+                },
+                {
+                    "sampleIndex": 16,
+                    "timestampS": 1.3920085430145264,
+                    "finalOutputAngles": {
+                        "shoulderFlexionDeg": -1.6314953565597535,
+                        "shoulderAbductionDeg": -1.6314953565597535,
+                        "shoulderRotationDeg": -1.6314953565597535,
+                        "elbowFlexionDeg": 117.88581848144531,
+                        "forearmPronationDeg": 0.0,
+                        "wristFlexionDeg": 0.0,
+                        "wristDeviationDeg": 0.0,
+                        "clavicleProtractionDeg": 0.0,
+                        "clavicleElevationDeg": 0.0,
+                        "clavicleAxialRotationDeg": 0.0
+                    },
+                    "elbowPositionBodyM": {
+                        "x": -0.17192403972148896,
+                        "y": 0.22082139551639558,
+                        "z": 0.040996402502059939
+                    },
+                    "wristPositionBodyM": {
+                        "x": -0.14694549143314362,
+                        "y": 0.16518066823482514,
+                        "z": 0.2756212055683136
+                    },
+                    "trunkClearanceM": -0.004993405193090439
+                },
+                {
+                    "sampleIndex": 17,
+                    "timestampS": 1.3923619985580445,
+                    "finalOutputAngles": {
+                        "shoulderFlexionDeg": -1.6314953565597535,
+                        "shoulderAbductionDeg": -1.6314953565597535,
+                        "shoulderRotationDeg": -1.6314953565597535,
+                        "elbowFlexionDeg": 117.88581848144531,
+                        "forearmPronationDeg": 0.0,
+                        "wristFlexionDeg": 0.0,
+                        "wristDeviationDeg": 0.0,
+                        "clavicleProtractionDeg": 0.0,
+                        "clavicleElevationDeg": 0.0,
+                        "clavicleAxialRotationDeg": 0.0
+                    },
+                    "elbowPositionBodyM": {
+                        "x": -0.17192403972148896,
+                        "y": 0.22082139551639558,
+                        "z": 0.040996402502059939
+                    },
+                    "wristPositionBodyM": {
+                        "x": -0.14694549143314362,
+                        "y": 0.16518066823482514,
+                        "z": 0.2756212055683136
+                    },
+                    "trunkClearanceM": -0.004993405193090439
+                },
+                {
+                    "sampleIndex": 18,
+                    "timestampS": 1.3928008079528809,
+                    "finalOutputAngles": {
+                        "shoulderFlexionDeg": -1.6314953565597535,
+                        "shoulderAbductionDeg": -1.6314953565597535,
+                        "shoulderRotationDeg": -1.6314953565597535,
+                        "elbowFlexionDeg": 117.88581848144531,
+                        "forearmPronationDeg": 0.0,
+                        "wristFlexionDeg": 0.0,
+                        "wristDeviationDeg": 0.0,
+                        "clavicleProtractionDeg": 0.0,
+                        "clavicleElevationDeg": 0.0,
+                        "clavicleAxialRotationDeg": 0.0
+                    },
+                    "elbowPositionBodyM": {
+                        "x": -0.17192403972148896,
+                        "y": 0.22082139551639558,
+                        "z": 0.040996402502059939
+                    },
+                    "wristPositionBodyM": {
+                        "x": -0.14694549143314362,
+                        "y": 0.16518066823482514,
+                        "z": 0.2756212055683136
+                    },
+                    "trunkClearanceM": -0.004993405193090439
+                },
+                {
+                    "sampleIndex": 19,
+                    "timestampS": 1.3932569026947022,
+                    "finalOutputAngles": {
+                        "shoulderFlexionDeg": -1.6314953565597535,
+                        "shoulderAbductionDeg": -1.6314953565597535,
+                        "shoulderRotationDeg": -1.6314953565597535,
+                        "elbowFlexionDeg": 117.88581848144531,
+                        "forearmPronationDeg": 0.0,
+                        "wristFlexionDeg": 0.0,
+                        "wristDeviationDeg": 0.0,
+                        "clavicleProtractionDeg": 0.0,
+                        "clavicleElevationDeg": 0.0,
+                        "clavicleAxialRotationDeg": 0.0
+                    },
+                    "elbowPositionBodyM": {
+                        "x": -0.17192403972148896,
+                        "y": 0.22082139551639558,
+                        "z": 0.040996402502059939
+                    },
+                    "wristPositionBodyM": {
+                        "x": -0.14694549143314362,
+                        "y": 0.16518066823482514,
+                        "z": 0.2756212055683136
+                    },
+                    "trunkClearanceM": -0.004993405193090439
+                },
+                {
+                    "sampleIndex": 20,
+                    "timestampS": 1.393618106842041,
+                    "finalOutputAngles": {
+                        "shoulderFlexionDeg": -1.6314953565597535,
+                        "shoulderAbductionDeg": -1.6314953565597535,
+                        "shoulderRotationDeg": -1.6314953565597535,
+                        "elbowFlexionDeg": 117.88581848144531,
+                        "forearmPronationDeg": 0.0,
+                        "wristFlexionDeg": 0.0,
+                        "wristDeviationDeg": 0.0,
+                        "clavicleProtractionDeg": 0.0,
+                        "clavicleElevationDeg": 0.0,
+                        "clavicleAxialRotationDeg": 0.0
+                    },
+                    "elbowPositionBodyM": {
+                        "x": -0.17192403972148896,
+                        "y": 0.22082139551639558,
+                        "z": 0.040996402502059939
+                    },
+                    "wristPositionBodyM": {
+                        "x": -0.14694549143314362,
+                        "y": 0.16518066823482514,
+                        "z": 0.2756212055683136
+                    },
+                    "trunkClearanceM": -0.004993405193090439
+                },
+                {
+                    "sampleIndex": 21,
+                    "timestampS": 1.3939882516860963,
+                    "finalOutputAngles": {
+                        "shoulderFlexionDeg": -1.6314953565597535,
+                        "shoulderAbductionDeg": -1.6314953565597535,
+                        "shoulderRotationDeg": -1.6314953565597535,
+                        "elbowFlexionDeg": 117.88581848144531,
+                        "forearmPronationDeg": 0.0,
+                        "wristFlexionDeg": 0.0,
+                        "wristDeviationDeg": 0.0,
+                        "clavicleProtractionDeg": 0.0,
+                        "clavicleElevationDeg": 0.0,
+                        "clavicleAxialRotationDeg": 0.0
+                    },
+                    "elbowPositionBodyM": {
+                        "x": -0.17192403972148896,
+                        "y": 0.22082139551639558,
+                        "z": 0.040996402502059939
+                    },
+                    "wristPositionBodyM": {
+                        "x": -0.14694549143314362,
+                        "y": 0.16518066823482514,
+                        "z": 0.2756212055683136
+                    },
+                    "trunkClearanceM": -0.004993405193090439
+                },
+                {
+                    "sampleIndex": 22,
+                    "timestampS": 1.3944085836410523,
+                    "finalOutputAngles": {
+                        "shoulderFlexionDeg": -1.6314953565597535,
+                        "shoulderAbductionDeg": -1.6314953565597535,
+                        "shoulderRotationDeg": -1.6314953565597535,
+                        "elbowFlexionDeg": 117.88581848144531,
+                        "forearmPronationDeg": 0.0,
+                        "wristFlexionDeg": 0.0,
+                        "wristDeviationDeg": 0.0,
+                        "clavicleProtractionDeg": 0.0,
+                        "clavicleElevationDeg": 0.0,
+                        "clavicleAxialRotationDeg": 0.0
+                    },
+                    "elbowPositionBodyM": {
+                        "x": -0.17192403972148896,
+                        "y": 0.22082139551639558,
+                        "z": 0.040996402502059939
+                    },
+                    "wristPositionBodyM": {
+                        "x": -0.14694549143314362,
+                        "y": 0.16518066823482514,
+                        "z": 0.2756212055683136
+                    },
+                    "trunkClearanceM": -0.004993405193090439
+                },
+                {
+                    "sampleIndex": 23,
+                    "timestampS": 1.3948533535003663,
+                    "finalOutputAngles": {
+                        "shoulderFlexionDeg": -1.6314953565597535,
+                        "shoulderAbductionDeg": -1.6314953565597535,
+                        "shoulderRotationDeg": -1.6314953565597535,
+                        "elbowFlexionDeg": 117.88581848144531,
+                        "forearmPronationDeg": 0.0,
+                        "wristFlexionDeg": 0.0,
+                        "wristDeviationDeg": 0.0,
+                        "clavicleProtractionDeg": 0.0,
+                        "clavicleElevationDeg": 0.0,
+                        "clavicleAxialRotationDeg": 0.0
+                    },
+                    "elbowPositionBodyM": {
+                        "x": -0.17192403972148896,
+                        "y": 0.22082139551639558,
+                        "z": 0.040996402502059939
+                    },
+                    "wristPositionBodyM": {
+                        "x": -0.14694549143314362,
+                        "y": 0.16518066823482514,
+                        "z": 0.2756212055683136
+                    },
+                    "trunkClearanceM": -0.004993405193090439
+                },
+                {
+                    "sampleIndex": 24,
+                    "timestampS": 1.3952716588974,
+                    "finalOutputAngles": {
+                        "shoulderFlexionDeg": -1.6314953565597535,
+                        "shoulderAbductionDeg": -1.6314953565597535,
+                        "shoulderRotationDeg": -1.6314953565597535,
+                        "elbowFlexionDeg": 117.88581848144531,
+                        "forearmPronationDeg": 0.0,
+                        "wristFlexionDeg": 0.0,
+                        "wristDeviationDeg": 0.0,
+                        "clavicleProtractionDeg": 0.0,
+                        "clavicleElevationDeg": 0.0,
+                        "clavicleAxialRotationDeg": 0.0
+                    },
+                    "elbowPositionBodyM": {
+                        "x": -0.17192403972148896,
+                        "y": 0.22082139551639558,
+                        "z": 0.040996402502059939
+                    },
+                    "wristPositionBodyM": {
+                        "x": -0.14694549143314362,
+                        "y": 0.16518066823482514,
+                        "z": 0.2756212055683136
+                    },
+                    "trunkClearanceM": -0.004993405193090439
+                },
+                {
+                    "sampleIndex": 25,
+                    "timestampS": 1.3957027196884156,
+                    "finalOutputAngles": {
+                        "shoulderFlexionDeg": -1.6314953565597535,
+                        "shoulderAbductionDeg": -1.6314953565597535,
+                        "shoulderRotationDeg": -1.6314953565597535,
+                        "elbowFlexionDeg": 117.88581848144531,
+                        "forearmPronationDeg": 0.0,
+                        "wristFlexionDeg": 0.0,
+                        "wristDeviationDeg": 0.0,
+                        "clavicleProtractionDeg": 0.0,
+                        "clavicleElevationDeg": 0.0,
+                        "clavicleAxialRotationDeg": 0.0
+                    },
+                    "elbowPositionBodyM": {
+                        "x": -0.17192403972148896,
+                        "y": 0.22082139551639558,
+                        "z": 0.040996402502059939
+                    },
+                    "wristPositionBodyM": {
+                        "x": -0.14694549143314362,
+                        "y": 0.16518066823482514,
+                        "z": 0.2756212055683136
+                    },
+                    "trunkClearanceM": -0.004993405193090439
+                },
+                {
+                    "sampleIndex": 26,
+                    "timestampS": 1.3960717916488648,
+                    "finalOutputAngles": {
+                        "shoulderFlexionDeg": -1.6314953565597535,
+                        "shoulderAbductionDeg": -1.6314953565597535,
+                        "shoulderRotationDeg": -1.6314953565597535,
+                        "elbowFlexionDeg": 117.88581848144531,
+                        "forearmPronationDeg": 0.0,
+                        "wristFlexionDeg": 0.0,
+                        "wristDeviationDeg": 0.0,
+                        "clavicleProtractionDeg": 0.0,
+                        "clavicleElevationDeg": 0.0,
+                        "clavicleAxialRotationDeg": 0.0
+                    },
+                    "elbowPositionBodyM": {
+                        "x": -0.17192403972148896,
+                        "y": 0.22082139551639558,
+                        "z": 0.040996402502059939
+                    },
+                    "wristPositionBodyM": {
+                        "x": -0.14694549143314362,
+                        "y": 0.16518066823482514,
+                        "z": 0.2756212055683136
+                    },
+                    "trunkClearanceM": -0.004993405193090439
+                },
+                {
+                    "sampleIndex": 27,
+                    "timestampS": 1.39645516872406,
+                    "finalOutputAngles": {
+                        "shoulderFlexionDeg": -1.6314953565597535,
+                        "shoulderAbductionDeg": -1.6314953565597535,
+                        "shoulderRotationDeg": -1.6314953565597535,
+                        "elbowFlexionDeg": 117.88581848144531,
+                        "forearmPronationDeg": 0.0,
+                        "wristFlexionDeg": 0.0,
+                        "wristDeviationDeg": 0.0,
+                        "clavicleProtractionDeg": 0.0,
+                        "clavicleElevationDeg": 0.0,
+                        "clavicleAxialRotationDeg": 0.0
+                    },
+                    "elbowPositionBodyM": {
+                        "x": -0.17192403972148896,
+                        "y": 0.22082139551639558,
+                        "z": 0.040996402502059939
+                    },
+                    "wristPositionBodyM": {
+                        "x": -0.14694549143314362,
+                        "y": 0.16518066823482514,
+                        "z": 0.2756212055683136
+                    },
+                    "trunkClearanceM": -0.004993405193090439
+                },
+                {
+                    "sampleIndex": 28,
+                    "timestampS": 1.3968708515167237,
+                    "finalOutputAngles": {
+                        "shoulderFlexionDeg": -1.6314953565597535,
+                        "shoulderAbductionDeg": -1.6314953565597535,
+                        "shoulderRotationDeg": -1.6314953565597535,
+                        "elbowFlexionDeg": 117.88581848144531,
+                        "forearmPronationDeg": 0.0,
+                        "wristFlexionDeg": 0.0,
+                        "wristDeviationDeg": 0.0,
+                        "clavicleProtractionDeg": 0.0,
+                        "clavicleElevationDeg": 0.0,
+                        "clavicleAxialRotationDeg": 0.0
+                    },
+                    "elbowPositionBodyM": {
+                        "x": -0.17192403972148896,
+                        "y": 0.22082139551639558,
+                        "z": 0.040996402502059939
+                    },
+                    "wristPositionBodyM": {
+                        "x": -0.14694549143314362,
+                        "y": 0.16518066823482514,
+                        "z": 0.2756212055683136
+                    },
+                    "trunkClearanceM": -0.004993405193090439
+                },
+                {
+                    "sampleIndex": 29,
+                    "timestampS": 1.397302508354187,
+                    "finalOutputAngles": {
+                        "shoulderFlexionDeg": -1.6314953565597535,
+                        "shoulderAbductionDeg": -1.6314953565597535,
+                        "shoulderRotationDeg": -1.6314953565597535,
+                        "elbowFlexionDeg": 117.88581848144531,
+                        "forearmPronationDeg": 0.0,
+                        "wristFlexionDeg": 0.0,
+                        "wristDeviationDeg": 0.0,
+                        "clavicleProtractionDeg": 0.0,
+                        "clavicleElevationDeg": 0.0,
+                        "clavicleAxialRotationDeg": 0.0
+                    },
+                    "elbowPositionBodyM": {
+                        "x": -0.17192403972148896,
+                        "y": 0.22082139551639558,
+                        "z": 0.040996402502059939
+                    },
+                    "wristPositionBodyM": {
+                        "x": -0.14694549143314362,
+                        "y": 0.16518066823482514,
+                        "z": 0.2756212055683136
+                    },
+                    "trunkClearanceM": -0.004993405193090439
+                },
+                {
+                    "sampleIndex": 30,
+                    "timestampS": 1.3977595567703248,
+                    "finalOutputAngles": {
+                        "shoulderFlexionDeg": -1.6314953565597535,
+                        "shoulderAbductionDeg": -1.6314953565597535,
+                        "shoulderRotationDeg": -1.6314953565597535,
+                        "elbowFlexionDeg": 117.88581848144531,
+                        "forearmPronationDeg": 0.0,
+                        "wristFlexionDeg": 0.0,
+                        "wristDeviationDeg": 0.0,
+                        "clavicleProtractionDeg": 0.0,
+                        "clavicleElevationDeg": 0.0,
+                        "clavicleAxialRotationDeg": 0.0
+                    },
+                    "elbowPositionBodyM": {
+                        "x": -0.17192403972148896,
+                        "y": 0.22082139551639558,
+                        "z": 0.040996402502059939
+                    },
+                    "wristPositionBodyM": {
+                        "x": -0.14694549143314362,
+                        "y": 0.16518066823482514,
+                        "z": 0.2756212055683136
+                    },
+                    "trunkClearanceM": -0.004993405193090439
+                },
+                {
+                    "sampleIndex": 31,
+                    "timestampS": 1.3987176418304444,
+                    "finalOutputAngles": {
+                        "shoulderFlexionDeg": -0.3129439055919647,
+                        "shoulderAbductionDeg": -0.3129439055919647,
+                        "shoulderRotationDeg": -0.3129439055919647,
+                        "elbowFlexionDeg": 119.2043685913086,
+                        "forearmPronationDeg": 0.0,
+                        "wristFlexionDeg": 0.0,
+                        "wristDeviationDeg": 0.0,
+                        "clavicleProtractionDeg": 0.0,
+                        "clavicleElevationDeg": 0.0,
+                        "clavicleAxialRotationDeg": 0.0
+                    },
+                    "elbowPositionBodyM": {
+                        "x": -0.17614933848381043,
+                        "y": 0.21715399622917176,
+                        "z": 0.04528356343507767
+                    },
+                    "wristPositionBodyM": {
+                        "x": -0.15754501521587373,
+                        "y": 0.17158810794353486,
+                        "z": 0.28265729546546938
+                    },
+                    "trunkClearanceM": -0.0016864165663719178
+                },
+                {
+                    "sampleIndex": 32,
+                    "timestampS": 1.398995280265808,
+                    "finalOutputAngles": {
+                        "shoulderFlexionDeg": -0.015883931890130044,
+                        "shoulderAbductionDeg": -0.015883931890130044,
+                        "shoulderRotationDeg": -0.015883931890130044,
+                        "elbowFlexionDeg": 119.50142669677735,
+                        "forearmPronationDeg": 0.0,
+                        "wristFlexionDeg": 0.0,
+                        "wristDeviationDeg": 0.0,
+                        "clavicleProtractionDeg": 0.0,
+                        "clavicleElevationDeg": 0.0,
+                        "clavicleAxialRotationDeg": 0.0
+                    },
+                    "elbowPositionBodyM": {
+                        "x": -0.17712458968162538,
+                        "y": 0.21635478734970094,
+                        "z": 0.04626118764281273
+                    },
+                    "wristPositionBodyM": {
+                        "x": -0.15987613797187806,
+                        "y": 0.17312219738960267,
+                        "z": 0.28417298197746279
+                    },
+                    "trunkClearanceM": -0.0009873583912849427
+                }
+            ]
+        },
+        {
+            "side": "Right",
+            "baselineTrunkClearanceM": -0.0009495392441749573,
+            "requestedTrunkClearanceM": -0.030768554657697679,
+            "minimumObservedTrunkClearanceM": -0.0049932971596717838,
+            "maximumFkResidualM": 1.822348707491983e-7,
+            "maximumSegmentLengthResidualM": 1.4901161193847657e-7,
+            "maximumOppositeWristDriftM": 0.00002501830385881476,
+            "recoveryWristResidualM": 0.000162165830261074,
+            "collisionMotionLimited": true,
+            "collisionMotionReleased": true,
+            "recovered": true,
+            "readbackSamples": 33,
+            "requestedTarget": {
+                "shoulderFlexionDeg": -15.0,
+                "shoulderAbductionDeg": -15.0,
+                "shoulderRotationDeg": -15.0,
+                "elbowFlexionDeg": 104.51731872558594,
+                "forearmPronationDeg": 0.0,
+                "wristFlexionDeg": 0.0,
+                "wristDeviationDeg": 0.0,
+                "clavicleProtractionDeg": 0.0,
+                "clavicleElevationDeg": 0.0,
+                "clavicleAxialRotationDeg": 0.0
+            },
+            "trunkClearanceTraceM": [
+                -0.004210524260997772,
+                -0.004948265850543976,
+                -0.0049932971596717838,
+                -0.0049932971596717838,
+                -0.0049932971596717838,
+                -0.0049932971596717838,
+                -0.0049932971596717838,
+                -0.0049932971596717838,
+                -0.0049932971596717838,
+                -0.0049932971596717838,
+                -0.0049932971596717838,
+                -0.0049932971596717838,
+                -0.0049932971596717838,
+                -0.0049932971596717838,
+                -0.0049932971596717838,
+                -0.0049932971596717838,
+                -0.0049932971596717838,
+                -0.0049932971596717838,
+                -0.0049932971596717838,
+                -0.0049932971596717838,
+                -0.0049932971596717838,
+                -0.0049932971596717838,
+                -0.0049932971596717838,
+                -0.0049932971596717838,
+                -0.0049932971596717838,
+                -0.0049932971596717838,
+                -0.0049932971596717838,
+                -0.0049932971596717838,
+                -0.0049932971596717838,
+                -0.0049932971596717838,
+                -0.0049932971596717838,
+                -0.0018374398350715638,
+                -0.0010036453604698182
+            ],
+            "motionTrace": [
+                {
+                    "sampleIndex": 0,
+                    "timestampS": 1.3995025157928467,
+                    "finalOutputAngles": {
+                        "shoulderFlexionDeg": -1.4497863054275513,
+                        "shoulderAbductionDeg": -1.4497863054275513,
+                        "shoulderRotationDeg": -1.4497863054275513,
+                        "elbowFlexionDeg": 118.0675277709961,
+                        "forearmPronationDeg": 0.0,
+                        "wristFlexionDeg": 0.0,
+                        "wristDeviationDeg": 0.0,
+                        "clavicleProtractionDeg": 0.0,
+                        "clavicleElevationDeg": 0.0,
+                        "clavicleAxialRotationDeg": 0.0
+                    },
+                    "elbowPositionBodyM": {
+                        "x": 0.17249615490436555,
+                        "y": 0.22030454874038697,
+                        "z": 0.041582122445106509
+                    },
+                    "wristPositionBodyM": {
+                        "x": 0.15921209752559663,
+                        "y": 0.1653847098350525,
+                        "z": 0.2773278057575226
+                    },
+                    "trunkClearanceM": -0.004210524260997772
+                },
+                {
+                    "sampleIndex": 1,
+                    "timestampS": 1.3999582529067994,
+                    "finalOutputAngles": {
+                        "shoulderFlexionDeg": -1.8051326274871827,
+                        "shoulderAbductionDeg": -1.8051326274871827,
+                        "shoulderRotationDeg": -1.8051326274871827,
+                        "elbowFlexionDeg": 117.7121810913086,
+                        "forearmPronationDeg": 0.0,
+                        "wristFlexionDeg": 0.0,
+                        "wristDeviationDeg": 0.0,
+                        "clavicleProtractionDeg": 0.0,
+                        "clavicleElevationDeg": 0.0,
+                        "clavicleAxialRotationDeg": 0.0
+                    },
+                    "elbowPositionBodyM": {
+                        "x": 0.17138054966926576,
+                        "y": 0.22131867706775666,
+                        "z": 0.040438149124383929
+                    },
+                    "wristPositionBodyM": {
+                        "x": 0.1589834839105606,
+                        "y": 0.16350014507770539,
+                        "z": 0.2755380868911743
+                    },
+                    "trunkClearanceM": -0.004948265850543976
+                },
+                {
+                    "sampleIndex": 2,
+                    "timestampS": 1.4004017114639283,
+                    "finalOutputAngles": {
+                        "shoulderFlexionDeg": -1.827222228050232,
+                        "shoulderAbductionDeg": -1.827222228050232,
+                        "shoulderRotationDeg": -1.827222228050232,
+                        "elbowFlexionDeg": 117.6900863647461,
+                        "forearmPronationDeg": 0.0,
+                        "wristFlexionDeg": 0.0,
+                        "wristDeviationDeg": 0.0,
+                        "clavicleProtractionDeg": 0.0,
+                        "clavicleElevationDeg": 0.0,
+                        "clavicleAxialRotationDeg": 0.0
+                    },
+                    "elbowPositionBodyM": {
+                        "x": 0.171311616897583,
+                        "y": 0.221382275223732,
+                        "z": 0.040367256850004199
+                    },
+                    "wristPositionBodyM": {
+                        "x": 0.15896882116794587,
+                        "y": 0.16338366270065309,
+                        "z": 0.27542564272880556
+                    },
+                    "trunkClearanceM": -0.0049932971596717838
+                },
+                {
+                    "sampleIndex": 3,
+                    "timestampS": 1.40079927444458,
+                    "finalOutputAngles": {
+                        "shoulderFlexionDeg": -1.827222228050232,
+                        "shoulderAbductionDeg": -1.827222228050232,
+                        "shoulderRotationDeg": -1.827222228050232,
+                        "elbowFlexionDeg": 117.6900863647461,
+                        "forearmPronationDeg": 0.0,
+                        "wristFlexionDeg": 0.0,
+                        "wristDeviationDeg": 0.0,
+                        "clavicleProtractionDeg": 0.0,
+                        "clavicleElevationDeg": 0.0,
+                        "clavicleAxialRotationDeg": 0.0
+                    },
+                    "elbowPositionBodyM": {
+                        "x": 0.171311616897583,
+                        "y": 0.221382275223732,
+                        "z": 0.040367256850004199
+                    },
+                    "wristPositionBodyM": {
+                        "x": 0.15896882116794587,
+                        "y": 0.16338366270065309,
+                        "z": 0.27542564272880556
+                    },
+                    "trunkClearanceM": -0.0049932971596717838
+                },
+                {
+                    "sampleIndex": 4,
+                    "timestampS": 1.4013391733169556,
+                    "finalOutputAngles": {
+                        "shoulderFlexionDeg": -1.827222228050232,
+                        "shoulderAbductionDeg": -1.827222228050232,
+                        "shoulderRotationDeg": -1.827222228050232,
+                        "elbowFlexionDeg": 117.6900863647461,
+                        "forearmPronationDeg": 0.0,
+                        "wristFlexionDeg": 0.0,
+                        "wristDeviationDeg": 0.0,
+                        "clavicleProtractionDeg": 0.0,
+                        "clavicleElevationDeg": 0.0,
+                        "clavicleAxialRotationDeg": 0.0
+                    },
+                    "elbowPositionBodyM": {
+                        "x": 0.171311616897583,
+                        "y": 0.221382275223732,
+                        "z": 0.040367256850004199
+                    },
+                    "wristPositionBodyM": {
+                        "x": 0.15896882116794587,
+                        "y": 0.16338366270065309,
+                        "z": 0.27542564272880556
+                    },
+                    "trunkClearanceM": -0.0049932971596717838
+                },
+                {
+                    "sampleIndex": 5,
+                    "timestampS": 1.40170156955719,
+                    "finalOutputAngles": {
+                        "shoulderFlexionDeg": -1.827222228050232,
+                        "shoulderAbductionDeg": -1.827222228050232,
+                        "shoulderRotationDeg": -1.827222228050232,
+                        "elbowFlexionDeg": 117.6900863647461,
+                        "forearmPronationDeg": 0.0,
+                        "wristFlexionDeg": 0.0,
+                        "wristDeviationDeg": 0.0,
+                        "clavicleProtractionDeg": 0.0,
+                        "clavicleElevationDeg": 0.0,
+                        "clavicleAxialRotationDeg": 0.0
+                    },
+                    "elbowPositionBodyM": {
+                        "x": 0.171311616897583,
+                        "y": 0.221382275223732,
+                        "z": 0.040367256850004199
+                    },
+                    "wristPositionBodyM": {
+                        "x": 0.15896882116794587,
+                        "y": 0.16338366270065309,
+                        "z": 0.27542564272880556
+                    },
+                    "trunkClearanceM": -0.0049932971596717838
+                },
+                {
+                    "sampleIndex": 6,
+                    "timestampS": 1.4021414518356324,
+                    "finalOutputAngles": {
+                        "shoulderFlexionDeg": -1.827222228050232,
+                        "shoulderAbductionDeg": -1.827222228050232,
+                        "shoulderRotationDeg": -1.827222228050232,
+                        "elbowFlexionDeg": 117.6900863647461,
+                        "forearmPronationDeg": 0.0,
+                        "wristFlexionDeg": 0.0,
+                        "wristDeviationDeg": 0.0,
+                        "clavicleProtractionDeg": 0.0,
+                        "clavicleElevationDeg": 0.0,
+                        "clavicleAxialRotationDeg": 0.0
+                    },
+                    "elbowPositionBodyM": {
+                        "x": 0.171311616897583,
+                        "y": 0.221382275223732,
+                        "z": 0.040367256850004199
+                    },
+                    "wristPositionBodyM": {
+                        "x": 0.15896882116794587,
+                        "y": 0.16338366270065309,
+                        "z": 0.27542564272880556
+                    },
+                    "trunkClearanceM": -0.0049932971596717838
+                },
+                {
+                    "sampleIndex": 7,
+                    "timestampS": 1.4025682210922242,
+                    "finalOutputAngles": {
+                        "shoulderFlexionDeg": -1.827222228050232,
+                        "shoulderAbductionDeg": -1.827222228050232,
+                        "shoulderRotationDeg": -1.827222228050232,
+                        "elbowFlexionDeg": 117.6900863647461,
+                        "forearmPronationDeg": 0.0,
+                        "wristFlexionDeg": 0.0,
+                        "wristDeviationDeg": 0.0,
+                        "clavicleProtractionDeg": 0.0,
+                        "clavicleElevationDeg": 0.0,
+                        "clavicleAxialRotationDeg": 0.0
+                    },
+                    "elbowPositionBodyM": {
+                        "x": 0.171311616897583,
+                        "y": 0.221382275223732,
+                        "z": 0.040367256850004199
+                    },
+                    "wristPositionBodyM": {
+                        "x": 0.15896882116794587,
+                        "y": 0.16338366270065309,
+                        "z": 0.27542564272880556
+                    },
+                    "trunkClearanceM": -0.0049932971596717838
+                },
+                {
+                    "sampleIndex": 8,
+                    "timestampS": 1.402992844581604,
+                    "finalOutputAngles": {
+                        "shoulderFlexionDeg": -1.827222228050232,
+                        "shoulderAbductionDeg": -1.827222228050232,
+                        "shoulderRotationDeg": -1.827222228050232,
+                        "elbowFlexionDeg": 117.6900863647461,
+                        "forearmPronationDeg": 0.0,
+                        "wristFlexionDeg": 0.0,
+                        "wristDeviationDeg": 0.0,
+                        "clavicleProtractionDeg": 0.0,
+                        "clavicleElevationDeg": 0.0,
+                        "clavicleAxialRotationDeg": 0.0
+                    },
+                    "elbowPositionBodyM": {
+                        "x": 0.171311616897583,
+                        "y": 0.221382275223732,
+                        "z": 0.040367256850004199
+                    },
+                    "wristPositionBodyM": {
+                        "x": 0.15896882116794587,
+                        "y": 0.16338366270065309,
+                        "z": 0.27542564272880556
+                    },
+                    "trunkClearanceM": -0.0049932971596717838
+                },
+                {
+                    "sampleIndex": 9,
+                    "timestampS": 1.4034006595611573,
+                    "finalOutputAngles": {
+                        "shoulderFlexionDeg": -1.827222228050232,
+                        "shoulderAbductionDeg": -1.827222228050232,
+                        "shoulderRotationDeg": -1.827222228050232,
+                        "elbowFlexionDeg": 117.6900863647461,
+                        "forearmPronationDeg": 0.0,
+                        "wristFlexionDeg": 0.0,
+                        "wristDeviationDeg": 0.0,
+                        "clavicleProtractionDeg": 0.0,
+                        "clavicleElevationDeg": 0.0,
+                        "clavicleAxialRotationDeg": 0.0
+                    },
+                    "elbowPositionBodyM": {
+                        "x": 0.171311616897583,
+                        "y": 0.221382275223732,
+                        "z": 0.040367256850004199
+                    },
+                    "wristPositionBodyM": {
+                        "x": 0.15896882116794587,
+                        "y": 0.16338366270065309,
+                        "z": 0.27542564272880556
+                    },
+                    "trunkClearanceM": -0.0049932971596717838
+                },
+                {
+                    "sampleIndex": 10,
+                    "timestampS": 1.4038481712341309,
+                    "finalOutputAngles": {
+                        "shoulderFlexionDeg": -1.827222228050232,
+                        "shoulderAbductionDeg": -1.827222228050232,
+                        "shoulderRotationDeg": -1.827222228050232,
+                        "elbowFlexionDeg": 117.6900863647461,
+                        "forearmPronationDeg": 0.0,
+                        "wristFlexionDeg": 0.0,
+                        "wristDeviationDeg": 0.0,
+                        "clavicleProtractionDeg": 0.0,
+                        "clavicleElevationDeg": 0.0,
+                        "clavicleAxialRotationDeg": 0.0
+                    },
+                    "elbowPositionBodyM": {
+                        "x": 0.171311616897583,
+                        "y": 0.221382275223732,
+                        "z": 0.040367256850004199
+                    },
+                    "wristPositionBodyM": {
+                        "x": 0.15896882116794587,
+                        "y": 0.16338366270065309,
+                        "z": 0.27542564272880556
+                    },
+                    "trunkClearanceM": -0.0049932971596717838
+                },
+                {
+                    "sampleIndex": 11,
+                    "timestampS": 1.4044121503829957,
+                    "finalOutputAngles": {
+                        "shoulderFlexionDeg": -1.827222228050232,
+                        "shoulderAbductionDeg": -1.827222228050232,
+                        "shoulderRotationDeg": -1.827222228050232,
+                        "elbowFlexionDeg": 117.6900863647461,
+                        "forearmPronationDeg": 0.0,
+                        "wristFlexionDeg": 0.0,
+                        "wristDeviationDeg": 0.0,
+                        "clavicleProtractionDeg": 0.0,
+                        "clavicleElevationDeg": 0.0,
+                        "clavicleAxialRotationDeg": 0.0
+                    },
+                    "elbowPositionBodyM": {
+                        "x": 0.171311616897583,
+                        "y": 0.221382275223732,
+                        "z": 0.040367256850004199
+                    },
+                    "wristPositionBodyM": {
+                        "x": 0.15896882116794587,
+                        "y": 0.16338366270065309,
+                        "z": 0.27542564272880556
+                    },
+                    "trunkClearanceM": -0.0049932971596717838
+                },
+                {
+                    "sampleIndex": 12,
+                    "timestampS": 1.4049028158187867,
+                    "finalOutputAngles": {
+                        "shoulderFlexionDeg": -1.827222228050232,
+                        "shoulderAbductionDeg": -1.827222228050232,
+                        "shoulderRotationDeg": -1.827222228050232,
+                        "elbowFlexionDeg": 117.6900863647461,
+                        "forearmPronationDeg": 0.0,
+                        "wristFlexionDeg": 0.0,
+                        "wristDeviationDeg": 0.0,
+                        "clavicleProtractionDeg": 0.0,
+                        "clavicleElevationDeg": 0.0,
+                        "clavicleAxialRotationDeg": 0.0
+                    },
+                    "elbowPositionBodyM": {
+                        "x": 0.171311616897583,
+                        "y": 0.221382275223732,
+                        "z": 0.040367256850004199
+                    },
+                    "wristPositionBodyM": {
+                        "x": 0.15896882116794587,
+                        "y": 0.16338366270065309,
+                        "z": 0.27542564272880556
+                    },
+                    "trunkClearanceM": -0.0049932971596717838
+                },
+                {
+                    "sampleIndex": 13,
+                    "timestampS": 1.405357003211975,
+                    "finalOutputAngles": {
+                        "shoulderFlexionDeg": -1.827222228050232,
+                        "shoulderAbductionDeg": -1.827222228050232,
+                        "shoulderRotationDeg": -1.827222228050232,
+                        "elbowFlexionDeg": 117.6900863647461,
+                        "forearmPronationDeg": 0.0,
+                        "wristFlexionDeg": 0.0,
+                        "wristDeviationDeg": 0.0,
+                        "clavicleProtractionDeg": 0.0,
+                        "clavicleElevationDeg": 0.0,
+                        "clavicleAxialRotationDeg": 0.0
+                    },
+                    "elbowPositionBodyM": {
+                        "x": 0.171311616897583,
+                        "y": 0.221382275223732,
+                        "z": 0.040367256850004199
+                    },
+                    "wristPositionBodyM": {
+                        "x": 0.15896882116794587,
+                        "y": 0.16338366270065309,
+                        "z": 0.27542564272880556
+                    },
+                    "trunkClearanceM": -0.0049932971596717838
+                },
+                {
+                    "sampleIndex": 14,
+                    "timestampS": 1.4057962894439698,
+                    "finalOutputAngles": {
+                        "shoulderFlexionDeg": -1.827222228050232,
+                        "shoulderAbductionDeg": -1.827222228050232,
+                        "shoulderRotationDeg": -1.827222228050232,
+                        "elbowFlexionDeg": 117.6900863647461,
+                        "forearmPronationDeg": 0.0,
+                        "wristFlexionDeg": 0.0,
+                        "wristDeviationDeg": 0.0,
+                        "clavicleProtractionDeg": 0.0,
+                        "clavicleElevationDeg": 0.0,
+                        "clavicleAxialRotationDeg": 0.0
+                    },
+                    "elbowPositionBodyM": {
+                        "x": 0.171311616897583,
+                        "y": 0.221382275223732,
+                        "z": 0.040367256850004199
+                    },
+                    "wristPositionBodyM": {
+                        "x": 0.15896882116794587,
+                        "y": 0.16338366270065309,
+                        "z": 0.27542564272880556
+                    },
+                    "trunkClearanceM": -0.0049932971596717838
+                },
+                {
+                    "sampleIndex": 15,
+                    "timestampS": 1.4062336683273316,
+                    "finalOutputAngles": {
+                        "shoulderFlexionDeg": -1.827222228050232,
+                        "shoulderAbductionDeg": -1.827222228050232,
+                        "shoulderRotationDeg": -1.827222228050232,
+                        "elbowFlexionDeg": 117.6900863647461,
+                        "forearmPronationDeg": 0.0,
+                        "wristFlexionDeg": 0.0,
+                        "wristDeviationDeg": 0.0,
+                        "clavicleProtractionDeg": 0.0,
+                        "clavicleElevationDeg": 0.0,
+                        "clavicleAxialRotationDeg": 0.0
+                    },
+                    "elbowPositionBodyM": {
+                        "x": 0.171311616897583,
+                        "y": 0.221382275223732,
+                        "z": 0.040367256850004199
+                    },
+                    "wristPositionBodyM": {
+                        "x": 0.15896882116794587,
+                        "y": 0.16338366270065309,
+                        "z": 0.27542564272880556
+                    },
+                    "trunkClearanceM": -0.0049932971596717838
+                },
+                {
+                    "sampleIndex": 16,
+                    "timestampS": 1.4066697359085084,
+                    "finalOutputAngles": {
+                        "shoulderFlexionDeg": -1.827222228050232,
+                        "shoulderAbductionDeg": -1.827222228050232,
+                        "shoulderRotationDeg": -1.827222228050232,
+                        "elbowFlexionDeg": 117.6900863647461,
+                        "forearmPronationDeg": 0.0,
+                        "wristFlexionDeg": 0.0,
+                        "wristDeviationDeg": 0.0,
+                        "clavicleProtractionDeg": 0.0,
+                        "clavicleElevationDeg": 0.0,
+                        "clavicleAxialRotationDeg": 0.0
+                    },
+                    "elbowPositionBodyM": {
+                        "x": 0.171311616897583,
+                        "y": 0.221382275223732,
+                        "z": 0.040367256850004199
+                    },
+                    "wristPositionBodyM": {
+                        "x": 0.15896882116794587,
+                        "y": 0.16338366270065309,
+                        "z": 0.27542564272880556
+                    },
+                    "trunkClearanceM": -0.0049932971596717838
+                },
+                {
+                    "sampleIndex": 17,
+                    "timestampS": 1.4070043563842774,
+                    "finalOutputAngles": {
+                        "shoulderFlexionDeg": -1.827222228050232,
+                        "shoulderAbductionDeg": -1.827222228050232,
+                        "shoulderRotationDeg": -1.827222228050232,
+                        "elbowFlexionDeg": 117.6900863647461,
+                        "forearmPronationDeg": 0.0,
+                        "wristFlexionDeg": 0.0,
+                        "wristDeviationDeg": 0.0,
+                        "clavicleProtractionDeg": 0.0,
+                        "clavicleElevationDeg": 0.0,
+                        "clavicleAxialRotationDeg": 0.0
+                    },
+                    "elbowPositionBodyM": {
+                        "x": 0.171311616897583,
+                        "y": 0.221382275223732,
+                        "z": 0.040367256850004199
+                    },
+                    "wristPositionBodyM": {
+                        "x": 0.15896882116794587,
+                        "y": 0.16338366270065309,
+                        "z": 0.27542564272880556
+                    },
+                    "trunkClearanceM": -0.0049932971596717838
+                },
+                {
+                    "sampleIndex": 18,
+                    "timestampS": 1.4074242115020753,
+                    "finalOutputAngles": {
+                        "shoulderFlexionDeg": -1.827222228050232,
+                        "shoulderAbductionDeg": -1.827222228050232,
+                        "shoulderRotationDeg": -1.827222228050232,
+                        "elbowFlexionDeg": 117.6900863647461,
+                        "forearmPronationDeg": 0.0,
+                        "wristFlexionDeg": 0.0,
+                        "wristDeviationDeg": 0.0,
+                        "clavicleProtractionDeg": 0.0,
+                        "clavicleElevationDeg": 0.0,
+                        "clavicleAxialRotationDeg": 0.0
+                    },
+                    "elbowPositionBodyM": {
+                        "x": 0.171311616897583,
+                        "y": 0.221382275223732,
+                        "z": 0.040367256850004199
+                    },
+                    "wristPositionBodyM": {
+                        "x": 0.15896882116794587,
+                        "y": 0.16338366270065309,
+                        "z": 0.27542564272880556
+                    },
+                    "trunkClearanceM": -0.0049932971596717838
+                },
+                {
+                    "sampleIndex": 19,
+                    "timestampS": 1.4079920053482056,
+                    "finalOutputAngles": {
+                        "shoulderFlexionDeg": -1.827222228050232,
+                        "shoulderAbductionDeg": -1.827222228050232,
+                        "shoulderRotationDeg": -1.827222228050232,
+                        "elbowFlexionDeg": 117.6900863647461,
+                        "forearmPronationDeg": 0.0,
+                        "wristFlexionDeg": 0.0,
+                        "wristDeviationDeg": 0.0,
+                        "clavicleProtractionDeg": 0.0,
+                        "clavicleElevationDeg": 0.0,
+                        "clavicleAxialRotationDeg": 0.0
+                    },
+                    "elbowPositionBodyM": {
+                        "x": 0.171311616897583,
+                        "y": 0.221382275223732,
+                        "z": 0.040367256850004199
+                    },
+                    "wristPositionBodyM": {
+                        "x": 0.15896882116794587,
+                        "y": 0.16338366270065309,
+                        "z": 0.27542564272880556
+                    },
+                    "trunkClearanceM": -0.0049932971596717838
+                },
+                {
+                    "sampleIndex": 20,
+                    "timestampS": 1.4084328413009644,
+                    "finalOutputAngles": {
+                        "shoulderFlexionDeg": -1.827222228050232,
+                        "shoulderAbductionDeg": -1.827222228050232,
+                        "shoulderRotationDeg": -1.827222228050232,
+                        "elbowFlexionDeg": 117.6900863647461,
+                        "forearmPronationDeg": 0.0,
+                        "wristFlexionDeg": 0.0,
+                        "wristDeviationDeg": 0.0,
+                        "clavicleProtractionDeg": 0.0,
+                        "clavicleElevationDeg": 0.0,
+                        "clavicleAxialRotationDeg": 0.0
+                    },
+                    "elbowPositionBodyM": {
+                        "x": 0.171311616897583,
+                        "y": 0.221382275223732,
+                        "z": 0.040367256850004199
+                    },
+                    "wristPositionBodyM": {
+                        "x": 0.15896882116794587,
+                        "y": 0.16338366270065309,
+                        "z": 0.27542564272880556
+                    },
+                    "trunkClearanceM": -0.0049932971596717838
+                },
+                {
+                    "sampleIndex": 21,
+                    "timestampS": 1.4088609218597413,
+                    "finalOutputAngles": {
+                        "shoulderFlexionDeg": -1.827222228050232,
+                        "shoulderAbductionDeg": -1.827222228050232,
+                        "shoulderRotationDeg": -1.827222228050232,
+                        "elbowFlexionDeg": 117.6900863647461,
+                        "forearmPronationDeg": 0.0,
+                        "wristFlexionDeg": 0.0,
+                        "wristDeviationDeg": 0.0,
+                        "clavicleProtractionDeg": 0.0,
+                        "clavicleElevationDeg": 0.0,
+                        "clavicleAxialRotationDeg": 0.0
+                    },
+                    "elbowPositionBodyM": {
+                        "x": 0.171311616897583,
+                        "y": 0.221382275223732,
+                        "z": 0.040367256850004199
+                    },
+                    "wristPositionBodyM": {
+                        "x": 0.15896882116794587,
+                        "y": 0.16338366270065309,
+                        "z": 0.27542564272880556
+                    },
+                    "trunkClearanceM": -0.0049932971596717838
+                },
+                {
+                    "sampleIndex": 22,
+                    "timestampS": 1.4092892408370972,
+                    "finalOutputAngles": {
+                        "shoulderFlexionDeg": -1.827222228050232,
+                        "shoulderAbductionDeg": -1.827222228050232,
+                        "shoulderRotationDeg": -1.827222228050232,
+                        "elbowFlexionDeg": 117.6900863647461,
+                        "forearmPronationDeg": 0.0,
+                        "wristFlexionDeg": 0.0,
+                        "wristDeviationDeg": 0.0,
+                        "clavicleProtractionDeg": 0.0,
+                        "clavicleElevationDeg": 0.0,
+                        "clavicleAxialRotationDeg": 0.0
+                    },
+                    "elbowPositionBodyM": {
+                        "x": 0.171311616897583,
+                        "y": 0.221382275223732,
+                        "z": 0.040367256850004199
+                    },
+                    "wristPositionBodyM": {
+                        "x": 0.15896882116794587,
+                        "y": 0.16338366270065309,
+                        "z": 0.27542564272880556
+                    },
+                    "trunkClearanceM": -0.0049932971596717838
+                },
+                {
+                    "sampleIndex": 23,
+                    "timestampS": 1.409844994544983,
+                    "finalOutputAngles": {
+                        "shoulderFlexionDeg": -1.827222228050232,
+                        "shoulderAbductionDeg": -1.827222228050232,
+                        "shoulderRotationDeg": -1.827222228050232,
+                        "elbowFlexionDeg": 117.6900863647461,
+                        "forearmPronationDeg": 0.0,
+                        "wristFlexionDeg": 0.0,
+                        "wristDeviationDeg": 0.0,
+                        "clavicleProtractionDeg": 0.0,
+                        "clavicleElevationDeg": 0.0,
+                        "clavicleAxialRotationDeg": 0.0
+                    },
+                    "elbowPositionBodyM": {
+                        "x": 0.171311616897583,
+                        "y": 0.221382275223732,
+                        "z": 0.040367256850004199
+                    },
+                    "wristPositionBodyM": {
+                        "x": 0.15896882116794587,
+                        "y": 0.16338366270065309,
+                        "z": 0.27542564272880556
+                    },
+                    "trunkClearanceM": -0.0049932971596717838
+                },
+                {
+                    "sampleIndex": 24,
+                    "timestampS": 1.4102909564971924,
+                    "finalOutputAngles": {
+                        "shoulderFlexionDeg": -1.827222228050232,
+                        "shoulderAbductionDeg": -1.827222228050232,
+                        "shoulderRotationDeg": -1.827222228050232,
+                        "elbowFlexionDeg": 117.6900863647461,
+                        "forearmPronationDeg": 0.0,
+                        "wristFlexionDeg": 0.0,
+                        "wristDeviationDeg": 0.0,
+                        "clavicleProtractionDeg": 0.0,
+                        "clavicleElevationDeg": 0.0,
+                        "clavicleAxialRotationDeg": 0.0
+                    },
+                    "elbowPositionBodyM": {
+                        "x": 0.171311616897583,
+                        "y": 0.221382275223732,
+                        "z": 0.040367256850004199
+                    },
+                    "wristPositionBodyM": {
+                        "x": 0.15896882116794587,
+                        "y": 0.16338366270065309,
+                        "z": 0.27542564272880556
+                    },
+                    "trunkClearanceM": -0.0049932971596717838
+                },
+                {
+                    "sampleIndex": 25,
+                    "timestampS": 1.4108154773712159,
+                    "finalOutputAngles": {
+                        "shoulderFlexionDeg": -1.827222228050232,
+                        "shoulderAbductionDeg": -1.827222228050232,
+                        "shoulderRotationDeg": -1.827222228050232,
+                        "elbowFlexionDeg": 117.6900863647461,
+                        "forearmPronationDeg": 0.0,
+                        "wristFlexionDeg": 0.0,
+                        "wristDeviationDeg": 0.0,
+                        "clavicleProtractionDeg": 0.0,
+                        "clavicleElevationDeg": 0.0,
+                        "clavicleAxialRotationDeg": 0.0
+                    },
+                    "elbowPositionBodyM": {
+                        "x": 0.171311616897583,
+                        "y": 0.221382275223732,
+                        "z": 0.040367256850004199
+                    },
+                    "wristPositionBodyM": {
+                        "x": 0.15896882116794587,
+                        "y": 0.16338366270065309,
+                        "z": 0.27542564272880556
+                    },
+                    "trunkClearanceM": -0.0049932971596717838
+                },
+                {
+                    "sampleIndex": 26,
+                    "timestampS": 1.4113038778305054,
+                    "finalOutputAngles": {
+                        "shoulderFlexionDeg": -1.827222228050232,
+                        "shoulderAbductionDeg": -1.827222228050232,
+                        "shoulderRotationDeg": -1.827222228050232,
+                        "elbowFlexionDeg": 117.6900863647461,
+                        "forearmPronationDeg": 0.0,
+                        "wristFlexionDeg": 0.0,
+                        "wristDeviationDeg": 0.0,
+                        "clavicleProtractionDeg": 0.0,
+                        "clavicleElevationDeg": 0.0,
+                        "clavicleAxialRotationDeg": 0.0
+                    },
+                    "elbowPositionBodyM": {
+                        "x": 0.171311616897583,
+                        "y": 0.221382275223732,
+                        "z": 0.040367256850004199
+                    },
+                    "wristPositionBodyM": {
+                        "x": 0.15896882116794587,
+                        "y": 0.16338366270065309,
+                        "z": 0.27542564272880556
+                    },
+                    "trunkClearanceM": -0.0049932971596717838
+                },
+                {
+                    "sampleIndex": 27,
+                    "timestampS": 1.4117944240570069,
+                    "finalOutputAngles": {
+                        "shoulderFlexionDeg": -1.827222228050232,
+                        "shoulderAbductionDeg": -1.827222228050232,
+                        "shoulderRotationDeg": -1.827222228050232,
+                        "elbowFlexionDeg": 117.6900863647461,
+                        "forearmPronationDeg": 0.0,
+                        "wristFlexionDeg": 0.0,
+                        "wristDeviationDeg": 0.0,
+                        "clavicleProtractionDeg": 0.0,
+                        "clavicleElevationDeg": 0.0,
+                        "clavicleAxialRotationDeg": 0.0
+                    },
+                    "elbowPositionBodyM": {
+                        "x": 0.171311616897583,
+                        "y": 0.221382275223732,
+                        "z": 0.040367256850004199
+                    },
+                    "wristPositionBodyM": {
+                        "x": 0.15896882116794587,
+                        "y": 0.16338366270065309,
+                        "z": 0.27542564272880556
+                    },
+                    "trunkClearanceM": -0.0049932971596717838
+                },
+                {
+                    "sampleIndex": 28,
+                    "timestampS": 1.4122674465179444,
+                    "finalOutputAngles": {
+                        "shoulderFlexionDeg": -1.827222228050232,
+                        "shoulderAbductionDeg": -1.827222228050232,
+                        "shoulderRotationDeg": -1.827222228050232,
+                        "elbowFlexionDeg": 117.6900863647461,
+                        "forearmPronationDeg": 0.0,
+                        "wristFlexionDeg": 0.0,
+                        "wristDeviationDeg": 0.0,
+                        "clavicleProtractionDeg": 0.0,
+                        "clavicleElevationDeg": 0.0,
+                        "clavicleAxialRotationDeg": 0.0
+                    },
+                    "elbowPositionBodyM": {
+                        "x": 0.171311616897583,
+                        "y": 0.221382275223732,
+                        "z": 0.040367256850004199
+                    },
+                    "wristPositionBodyM": {
+                        "x": 0.15896882116794587,
+                        "y": 0.16338366270065309,
+                        "z": 0.27542564272880556
+                    },
+                    "trunkClearanceM": -0.0049932971596717838
+                },
+                {
+                    "sampleIndex": 29,
+                    "timestampS": 1.4127931594848633,
+                    "finalOutputAngles": {
+                        "shoulderFlexionDeg": -1.827222228050232,
+                        "shoulderAbductionDeg": -1.827222228050232,
+                        "shoulderRotationDeg": -1.827222228050232,
+                        "elbowFlexionDeg": 117.6900863647461,
+                        "forearmPronationDeg": 0.0,
+                        "wristFlexionDeg": 0.0,
+                        "wristDeviationDeg": 0.0,
+                        "clavicleProtractionDeg": 0.0,
+                        "clavicleElevationDeg": 0.0,
+                        "clavicleAxialRotationDeg": 0.0
+                    },
+                    "elbowPositionBodyM": {
+                        "x": 0.171311616897583,
+                        "y": 0.221382275223732,
+                        "z": 0.040367256850004199
+                    },
+                    "wristPositionBodyM": {
+                        "x": 0.15896882116794587,
+                        "y": 0.16338366270065309,
+                        "z": 0.27542564272880556
+                    },
+                    "trunkClearanceM": -0.0049932971596717838
+                },
+                {
+                    "sampleIndex": 30,
+                    "timestampS": 1.4132214784622193,
+                    "finalOutputAngles": {
+                        "shoulderFlexionDeg": -1.827222228050232,
+                        "shoulderAbductionDeg": -1.827222228050232,
+                        "shoulderRotationDeg": -1.827222228050232,
+                        "elbowFlexionDeg": 117.6900863647461,
+                        "forearmPronationDeg": 0.0,
+                        "wristFlexionDeg": 0.0,
+                        "wristDeviationDeg": 0.0,
+                        "clavicleProtractionDeg": 0.0,
+                        "clavicleElevationDeg": 0.0,
+                        "clavicleAxialRotationDeg": 0.0
+                    },
+                    "elbowPositionBodyM": {
+                        "x": 0.171311616897583,
+                        "y": 0.221382275223732,
+                        "z": 0.040367256850004199
+                    },
+                    "wristPositionBodyM": {
+                        "x": 0.15896882116794587,
+                        "y": 0.16338366270065309,
+                        "z": 0.27542564272880556
+                    },
+                    "trunkClearanceM": -0.0049932971596717838
+                },
+                {
+                    "sampleIndex": 31,
+                    "timestampS": 1.413690209388733,
+                    "finalOutputAngles": {
+                        "shoulderFlexionDeg": -0.37802883982658389,
+                        "shoulderAbductionDeg": -0.37802883982658389,
+                        "shoulderRotationDeg": -0.37802883982658389,
+                        "elbowFlexionDeg": 119.13928985595703,
+                        "forearmPronationDeg": 0.0,
+                        "wristFlexionDeg": 0.0,
+                        "wristDeviationDeg": 0.0,
+                        "clavicleProtractionDeg": 0.0,
+                        "clavicleElevationDeg": 0.0,
+                        "clavicleAxialRotationDeg": 0.0
+                    },
+                    "elbowPositionBodyM": {
+                        "x": 0.1759367734193802,
+                        "y": 0.2173304259777069,
+                        "z": 0.04506988450884819
+                    },
+                    "wristPositionBodyM": {
+                        "x": 0.15981720387935639,
+                        "y": 0.17114686965942384,
+                        "z": 0.28250595927238467
+                    },
+                    "trunkClearanceM": -0.0018374398350715638
+                },
+                {
+                    "sampleIndex": 32,
+                    "timestampS": 1.4140839576721192,
+                    "finalOutputAngles": {
+                        "shoulderFlexionDeg": -0.022723505273461343,
+                        "shoulderAbductionDeg": -0.022723505273461343,
+                        "shoulderRotationDeg": -0.022723505273461343,
+                        "elbowFlexionDeg": 119.49459838867188,
+                        "forearmPronationDeg": 0.0,
+                        "wristFlexionDeg": 0.0,
+                        "wristDeviationDeg": 0.0,
+                        "clavicleProtractionDeg": 0.0,
+                        "clavicleElevationDeg": 0.0,
+                        "clavicleAxialRotationDeg": 0.0
+                    },
+                    "elbowPositionBodyM": {
+                        "x": 0.1771019995212555,
+                        "y": 0.21637308597564698,
+                        "z": 0.046238530427217486
+                    },
+                    "wristPositionBodyM": {
+                        "x": 0.15998958051204682,
+                        "y": 0.1730811446905136,
+                        "z": 0.2841494679450989
+                    },
+                    "trunkClearanceM": -0.0010036453604698182
+                }
+            ]
+        }
+    ]
+}

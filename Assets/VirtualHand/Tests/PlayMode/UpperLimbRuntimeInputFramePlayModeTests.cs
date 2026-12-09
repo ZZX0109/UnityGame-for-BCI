@@ -147,6 +147,90 @@ namespace Neuralife.VirtualHand.PlayTests
         }
 
         [UnityTest]
+        public IEnumerator ArmJointSourceChangeKeepsAuthorizedHandGrantActive()
+        {
+            SetTestEvidenceDirectory();
+            yield return EditorSceneManager.LoadSceneInPlayMode(
+                ScenePath, new LoadSceneParameters(LoadSceneMode.Single));
+            yield return null;
+
+            BilateralUpperLimbController controller = null;
+            for (int i = 0; i < 180 && !controller; i++)
+            {
+                controller = UnityEngine.Object.FindObjectOfType<BilateralUpperLimbController>();
+                if (!controller) yield return null;
+            }
+            Assert.That(controller, Is.Not.Null);
+            for (int i = 0; i < 180 && !controller.IsReady; i++) yield return null;
+            Assert.That(controller.IsReady, Is.True, controller.LastAdmissionError);
+            StopSceneRecorder(controller);
+
+            HandRigDriver leftDriver = controller.handHost.GetHand(SeatedHandSide.Left);
+            Assert.That(leftDriver, Is.Not.Null);
+            leftDriver.CacheBones();
+            float[] fistControls = PoseLibrary.FistPose(leftDriver);
+            Assert.That(controller.TrySetHandControls(SeatedHandSide.Left, fistControls), Is.True);
+            yield return null;
+            yield return null;
+            Assert.That(controller.LeftHandInputAccepted, Is.True);
+
+            Assert.That(controller.handHost.TryGetAuthorizedInputSnapshot(
+                SeatedHandSide.Left, out var handBefore), Is.True);
+            Assert.That(controller.handHost.TryGetAuthorizedInputSnapshot(
+                SeatedHandSide.Right, out var otherHandBefore), Is.True);
+            Assert.That(handBefore.Active, Is.True, "The initial left hand grant was not active.");
+            Assert.That(otherHandBefore.Active, Is.True, "The independent right hand grant was not active.");
+            Assert.That(handBefore.SourceId, Is.EqualTo(controller.sourceId));
+            Assert.That(otherHandBefore.SourceId, Is.EqualTo(controller.sourceId));
+
+            controller.InputFrameReceiptProduced += _receipts.Add;
+            UpperLimbJointAngles target = controller.LeftCurrent;
+            target.shoulderFlexionDeg += 4f;
+            target.elbowFlexionDeg += 3f;
+            double timestampS = Time.realtimeSinceStartupAsDouble;
+            UpperLimbJointInputFrame firstSource = CreateFrame(
+                SeatedHandSide.Left, "arm-source-a", "arm-test-clock",
+                1, 1, timestampS, target);
+            Assert.That(controller.TrySetJointInputFrame(
+                firstSource, SilenceS, out _, out _), Is.True, controller.LastAdmissionError);
+            yield return null;
+
+            timestampS += 0.05d;
+            UpperLimbJointInputFrame changedSource = CreateFrame(
+                SeatedHandSide.Left, "arm-source-b", "arm-test-clock",
+                2, 1, timestampS, target);
+            Assert.That(controller.TrySetJointInputFrame(
+                changedSource, SilenceS, out _, out _), Is.True, controller.LastAdmissionError);
+            yield return null;
+            yield return null;
+
+            Assert.That(controller.TryGetMotionFrame(
+                SeatedHandSide.Left, out UpperLimbMotionFrame frame), Is.True);
+            Assert.That(frame.sourceId, Is.EqualTo("arm-source-b"));
+            Assert.That(frame.sourceEpoch, Is.EqualTo(2));
+            Assert.That(controller.LeftHandInputAccepted, Is.True,
+                "The arm source switch interrupted the separate authorized hand route.");
+
+            Assert.That(controller.handHost.TryGetAuthorizedInputSnapshot(
+                SeatedHandSide.Left, out var handAfter), Is.True);
+            Assert.That(controller.handHost.TryGetAuthorizedInputSnapshot(
+                SeatedHandSide.Right, out var otherHandAfter), Is.True);
+            Assert.That(handAfter.Active, Is.True);
+            Assert.That(handAfter.Source, Is.EqualTo(handBefore.Source));
+            Assert.That(handAfter.SourceId, Is.EqualTo(handBefore.SourceId));
+            Assert.That(handAfter.Revision, Is.GreaterThan(handBefore.Revision));
+            Assert.That(handAfter.ProductionWrites, Is.GreaterThan(handBefore.ProductionWrites));
+            Assert.That(handAfter.ComposedControls20, Is.Not.Null);
+            Assert.That(handAfter.ComposedControls20.Length, Is.EqualTo(20));
+            Assert.That(otherHandAfter.Active, Is.True);
+            Assert.That(otherHandAfter.Source, Is.EqualTo(otherHandBefore.Source));
+            Assert.That(otherHandAfter.SourceId, Is.EqualTo(otherHandBefore.SourceId));
+            Assert.That(otherHandAfter.Revision, Is.GreaterThan(otherHandBefore.Revision));
+
+            Assert.That(_receipts.Exists(
+                receipt => receipt.receiptKind == UpperLimbInputFrameReceiptKind.SourceChanged), Is.True);
+        }
+        [UnityTest]
         public IEnumerator RecorderKeepsReceiptsJsonSafeAndReplaySkipsThem()
         {
             SetTestEvidenceDirectory();

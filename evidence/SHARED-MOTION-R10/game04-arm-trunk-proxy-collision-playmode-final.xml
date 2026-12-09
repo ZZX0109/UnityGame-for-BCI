@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="1" result="Passed" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-08 20:16:26Z" end-time="2026-12-08 20:16:26Z" duration="0.4347043">
+  <test-suite type="TestSuite" id="1000" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="140" result="Passed" start-time="2026-12-08 20:16:26Z" end-time="2026-12-08 20:16:26Z" duration="0.434704" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1185" name="Neuralife.VirtualHand.PlayTests.dll" fullname="C:/Users/Ait/Desktop/Neuralife-worktrees/Game04-shared-motion-runtime-r2-20261209/Library/ScriptAssemblies/Neuralife.VirtualHand.PlayTests.dll" runstate="Runnable" testcasecount="140" result="Passed" start-time="2026-12-08 20:16:26Z" end-time="2026-12-08 20:16:26Z" duration="0.429162" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="58540" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1186" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="136" result="Passed" start-time="2026-12-08 20:16:26Z" end-time="2026-12-08 20:16:26Z" duration="0.428796" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1187" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="136" result="Passed" start-time="2026-12-08 20:16:26Z" end-time="2026-12-08 20:16:26Z" duration="0.428617" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1189" name="PlayTests" fullname="Neuralife.VirtualHand.PlayTests" runstate="Runnable" testcasecount="121" result="Passed" start-time="2026-12-08 20:16:26Z" end-time="2026-12-08 20:16:26Z" duration="0.428276" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="1036" name="Game04ArmTrunkProxyCollisionPlayModeTests" fullname="Neuralife.VirtualHand.PlayTests.Game04ArmTrunkProxyCollisionPlayModeTests" classname="Neuralife.VirtualHand.PlayTests.Game04ArmTrunkProxyCollisionPlayModeTests" runstate="Runnable" testcasecount="1" result="Passed" start-time="2026-12-08 20:16:26Z" end-time="2026-12-08 20:16:26Z" duration="0.425994" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1037" name="ArmOnlyAdapterLimitsStaticTrunkProxyPathsAndRecoversOnBothSides" fullname="Neuralife.VirtualHand.PlayTests.Game04ArmTrunkProxyCollisionPlayModeTests.ArmOnlyAdapterLimitsStaticTrunkProxyPathsAndRecoversOnBothSides" methodname="ArmOnlyAdapterLimitsStaticTrunkProxyPathsAndRecoversOnBothSides" classname="Neuralife.VirtualHand.PlayTests.Game04ArmTrunkProxyCollisionPlayModeTests" runstate="Runnable" seed="292238819" result="Passed" start-time="2026-12-08 20:16:26Z" end-time="2026-12-08 20:16:26Z" duration="0.420276" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[UpperLimbTraceRecorder] Recording: C:/Users/Ait/AppData/LocalLow/DefaultCompany/Game04-VirtualHand\NeuralifeUpperLimb\upper-limb-v5-20261208T201626252Z-fc3ad476fb0040b1a641de4de257d979.ndjson.partial
+[Game04ArmTrunkProxyCollision] Runtime evidence saved: C:\Users\Ait\Desktop\Neuralife-worktrees\Game04-shared-motion-runtime-r2-20261209\evidence\SHARED-MOTION-R10\game04-arm-trunk-proxy-collision-runtime.json
+]]></output>
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

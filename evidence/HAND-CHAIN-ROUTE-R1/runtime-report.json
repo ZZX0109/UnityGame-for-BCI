@@ -1,0 +1,348 @@
+{
+  "schemaVersion": 1,
+  "project": "Game04",
+  "worktreeHead": "1369549cc5722f6937110519369be06ede48e3c8",
+  "sourceState": "detached HEAD with pre-existing uncommitted prototype changes; this focused test is also uncommitted",
+  "unityEditor": "2022.3.62f3c1",
+  "testMode": "PlayMode batchmode nographics",
+  "deterministicCaptureFramerate": 60,
+  "testName": "Neuralife.VirtualHand.PlayTests.UpperLimbHandChainRoutePlayModeTests.AdapterHandControlsReachRealBilateralFingerBonesIndependently",
+  "result": "Passed",
+  "total": 1,
+  "passed": 1,
+  "failed": 0,
+  "input": "Per-side shoulder, elbow, forearm-pronation, and wrist targets plus PoseLibrary simulated open/fist controls submitted concurrently through the existing Game04 adapter and HandInputHost/Router -> real arm and hand bones",
+  "scope": "Arm and hand only; trunk/body space is a fixed reference; no trunk or whole-body motion is authored.",
+  "measurement": "Real upper-arm, elbow, wrist, and finger bone readback with full requested/final joint channels; arm segment, wrist-hand seam, and geometric proxy measurements.",
+  "thresholds": {
+    "minimumFlexionDistanceChangeM": 0.005,
+    "minimumThumbDistanceChangeM": 0.002,
+    "maximumOppositeHandDriftM": 0.004
+  },
+  "derived": {
+    "leftNonThumbClosureM": [
+      0.118294857,
+      0.13884902,
+      0.131989248,
+      0.086062804
+    ],
+    "rightNonThumbClosureM": [
+      0.118294939,
+      0.138849057,
+      0.131989233,
+      0.086062834
+    ],
+    "maximumLeftOppositeHandDriftM": 0.0,
+    "maximumRightOppositeHandDriftM": 0.0
+  },
+  "measurements": {
+    "project": "Game04",
+    "inputPath": "Per-side shoulder, elbow, forearm-pronation, and wrist targets plus PoseLibrary simulated open/fist controls submitted concurrently through the existing Game04 adapter and HandInputHost/Router -> real arm and hand bones",
+    "trunkReferenceMode": "FixedReference",
+    "leftFrameAccepted": true,
+    "rightFrameAccepted": true,
+    "deterministicCaptureFramerate": 60,
+    "leftArmWristTravelM": 0.13090315461158752,
+    "rightArmWristTravelM": 0.010879128240048885,
+    "leftElbowRelativeRotationDeg": 19.187564849853516,
+    "rightElbowRelativeRotationDeg": 12.057992935180664,
+    "leftRequestedElbowFlexionDeg": 131.51731872558594,
+    "leftAppliedElbowFlexionDeg": 131.51731872558594,
+    "rightRequestedElbowFlexionDeg": 129.51731872558594,
+    "rightAppliedElbowFlexionDeg": 120.70624542236328,
+    "leftRequestedArmAngles": {
+      "shoulderFlexionDeg": 24.0,
+      "shoulderAbductionDeg": 8.0,
+      "shoulderRotationDeg": 6.0,
+      "elbowFlexionDeg": 131.51731872558594,
+      "forearmPronationDeg": 15.0,
+      "wristFlexionDeg": 8.0,
+      "wristDeviationDeg": 5.0,
+      "clavicleProtractionDeg": 0.0,
+      "clavicleElevationDeg": 0.0,
+      "clavicleAxialRotationDeg": 0.0
+    },
+    "leftAppliedArmAngles": {
+      "shoulderFlexionDeg": 24.0,
+      "shoulderAbductionDeg": 8.0,
+      "shoulderRotationDeg": 6.0,
+      "elbowFlexionDeg": 131.51731872558594,
+      "forearmPronationDeg": 15.000000953674316,
+      "wristFlexionDeg": 8.0,
+      "wristDeviationDeg": 5.0,
+      "clavicleProtractionDeg": 0.0,
+      "clavicleElevationDeg": 0.0,
+      "clavicleAxialRotationDeg": 0.0
+    },
+    "rightRequestedArmAngles": {
+      "shoulderFlexionDeg": 22.0,
+      "shoulderAbductionDeg": -7.0,
+      "shoulderRotationDeg": -5.0,
+      "elbowFlexionDeg": 129.51731872558594,
+      "forearmPronationDeg": -12.0,
+      "wristFlexionDeg": -7.0,
+      "wristDeviationDeg": -4.0,
+      "clavicleProtractionDeg": 0.0,
+      "clavicleElevationDeg": 0.0,
+      "clavicleAxialRotationDeg": 0.0
+    },
+    "rightAppliedArmAngles": {
+      "shoulderFlexionDeg": 1.6997761726379395,
+      "shoulderAbductionDeg": -1.0045439004898071,
+      "shoulderRotationDeg": -0.818968653678894,
+      "elbowFlexionDeg": 120.70624542236328,
+      "forearmPronationDeg": -12.0,
+      "wristFlexionDeg": -7.0,
+      "wristDeviationDeg": -4.0,
+      "clavicleProtractionDeg": 0.0,
+      "clavicleElevationDeg": 0.0,
+      "clavicleAxialRotationDeg": 0.0
+    },
+    "leftWristBoneRotationDeltaDeg": 54.357051849365234,
+    "rightWristBoneRotationDeltaDeg": 17.324176788330078,
+    "leftCollisionStatus": "Clear",
+    "rightCollisionStatus": "Contact",
+    "leftCollisionModel": "metric-segment-capsules-v1",
+    "rightCollisionModel": "metric-segment-capsules-v1",
+    "leftMinimumProxyClearanceM": 0.03491777926683426,
+    "rightMinimumProxyClearanceM": -0.004997916519641876,
+    "collisionLimitedAfterLeftPhase": false,
+    "collisionLimitedAfterRightPhase": true,
+    "rightArmWristDriftDuringLeftM": 0.0,
+    "leftArmWristDriftDuringRightM": 0.0,
+    "maximumWristHandSeamResidualM": 2.682209014892578E-07,
+    "maximumArmSegmentLengthResidualM": 8.940696716308594E-08,
+    "leftOpenM": [
+      0.16345565021038055,
+      0.23281614482402802,
+      0.24084003269672394,
+      0.22563083469867706,
+      0.19028572738170624
+    ],
+    "leftFistM": [
+      0.10942129790782928,
+      0.11452117562294006,
+      0.10199091583490372,
+      0.09364160895347595,
+      0.10422298312187195
+    ],
+    "leftDuringRightFistM": [
+      0.10942129790782928,
+      0.11452117562294006,
+      0.10199091583490372,
+      0.09364160895347595,
+      0.10422298312187195
+    ],
+    "rightOpenM": [
+      0.16345569491386414,
+      0.23281614482402802,
+      0.24084007740020752,
+      0.22563086450099945,
+      0.1902858018875122
+    ],
+    "rightDuringLeftFistM": [
+      0.16345569491386414,
+      0.23281614482402802,
+      0.24084007740020752,
+      0.22563086450099945,
+      0.1902858018875122
+    ],
+    "rightFistM": [
+      0.10942131280899048,
+      0.11452120542526245,
+      0.10199101269245148,
+      0.09364159405231476,
+      0.10422290861606598
+    ]
+  },
+  "clinicalInterpretation": "None; software-simulated control and rig geometry only.",
+  "acceptanceDuringOppositeSideMotion": true,
+  "acceptanceDiagnostic": "rightFrameAccepted was omitted from an earlier test diagnostic initializer; the source assignment is fixed and the adapter plus host route are asserted during left-only closure.",
+  "trunkReferenceMode": "FixedReference",
+  "authoritativeTestXml": "game04-playmode-arm-hand-integration-r10.xml",
+  "authoritativeTestLog": "game04-arm-hand-integration-r10.log",
+  "collisionInterpretation": "Collision status and clearance are from the configured geometric segment-capsule evaluator. They are not Unity Collider contact, tissue contact, or clinical evidence.",
+  "armHandIntegration": {
+    "leftArmWristTravelM": 0.12407561391592026,
+    "rightArmWristTravelM": 0.011466285213828087,
+    "leftElbowRelativeRotationDeg": 11.9993896484375,
+    "rightElbowRelativeRotationDeg": 1.1849658489227295,
+    "leftRequestedElbowFlexionDeg": 131.51731872558594,
+    "leftAppliedElbowFlexionDeg": 131.51731872558594,
+    "rightRequestedElbowFlexionDeg": 129.51731872558594,
+    "rightAppliedElbowFlexionDeg": 120.70624542236328,
+    "rightAppliedTargetResidualDeg": 8.811073303222656,
+    "rightCollisionStatus": "Contact",
+    "rightCollisionModel": "metric-segment-capsules-v1",
+    "rightMinimumProxyClearanceM": -0.004997916519641876,
+    "collisionLimitedAfterLeftPhase": false,
+    "collisionLimitedAfterRightPhase": true,
+    "leftArmWristDriftDuringRightM": 0.0,
+    "rightArmWristDriftDuringLeftM": 0.0,
+    "maximumWristHandSeamResidualM": 2.682209014892578E-07,
+    "maximumArmSegmentLengthResidualM": 8.940696716308594E-08,
+    "leftRequestedArmAngles": {
+      "shoulderFlexionDeg": 24.0,
+      "shoulderAbductionDeg": 8.0,
+      "shoulderRotationDeg": 6.0,
+      "elbowFlexionDeg": 131.51731872558594,
+      "forearmPronationDeg": 15.0,
+      "wristFlexionDeg": 8.0,
+      "wristDeviationDeg": 5.0,
+      "clavicleProtractionDeg": 0.0,
+      "clavicleElevationDeg": 0.0,
+      "clavicleAxialRotationDeg": 0.0
+    },
+    "leftAppliedArmAngles": {
+      "shoulderFlexionDeg": 24.0,
+      "shoulderAbductionDeg": 8.0,
+      "shoulderRotationDeg": 6.0,
+      "elbowFlexionDeg": 131.51731872558594,
+      "forearmPronationDeg": 15.000000953674316,
+      "wristFlexionDeg": 8.0,
+      "wristDeviationDeg": 5.0,
+      "clavicleProtractionDeg": 0.0,
+      "clavicleElevationDeg": 0.0,
+      "clavicleAxialRotationDeg": 0.0
+    },
+    "rightRequestedArmAngles": {
+      "shoulderFlexionDeg": 22.0,
+      "shoulderAbductionDeg": -7.0,
+      "shoulderRotationDeg": -5.0,
+      "elbowFlexionDeg": 129.51731872558594,
+      "forearmPronationDeg": -12.0,
+      "wristFlexionDeg": -7.0,
+      "wristDeviationDeg": -4.0,
+      "clavicleProtractionDeg": 0.0,
+      "clavicleElevationDeg": 0.0,
+      "clavicleAxialRotationDeg": 0.0
+    },
+    "rightAppliedArmAngles": {
+      "shoulderFlexionDeg": 1.6997761726379395,
+      "shoulderAbductionDeg": -1.0045439004898071,
+      "shoulderRotationDeg": -0.818968653678894,
+      "elbowFlexionDeg": 120.70624542236328,
+      "forearmPronationDeg": -12.0,
+      "wristFlexionDeg": -7.0,
+      "wristDeviationDeg": -4.0,
+      "clavicleProtractionDeg": 0.0,
+      "clavicleElevationDeg": 0.0,
+      "clavicleAxialRotationDeg": 0.0
+    },
+    "leftWristBoneRotationDeltaDeg": 54.357051849365234,
+    "rightWristBoneRotationDeltaDeg": 17.324176788330078
+  },
+  "wristHandSeam": {
+    "measurement": "Distance between the real body wrist bone and the existing hand-rig wrist landmark after each bilateral arm-plus-hand update, sampled on both sides in both phases.",
+    "maximumResidualM": 2.682209014892578E-07,
+    "serializedElenaWristAlignerToleranceM": 0.02,
+    "withinTolerance": true
+  },
+  "armJointChannelReadback": {
+    "units": "degrees",
+    "leftRequested": {
+      "shoulderFlexionDeg": 24.0,
+      "shoulderAbductionDeg": 8.0,
+      "shoulderRotationDeg": 6.0,
+      "elbowFlexionDeg": 131.51731872558594,
+      "forearmPronationDeg": 15.0,
+      "wristFlexionDeg": 8.0,
+      "wristDeviationDeg": 5.0,
+      "clavicleProtractionDeg": 0.0,
+      "clavicleElevationDeg": 0.0,
+      "clavicleAxialRotationDeg": 0.0
+    },
+    "leftFinalOutput": {
+      "shoulderFlexionDeg": 24.0,
+      "shoulderAbductionDeg": 8.0,
+      "shoulderRotationDeg": 6.0,
+      "elbowFlexionDeg": 131.51731872558594,
+      "forearmPronationDeg": 15.000000953674316,
+      "wristFlexionDeg": 8.0,
+      "wristDeviationDeg": 5.0,
+      "clavicleProtractionDeg": 0.0,
+      "clavicleElevationDeg": 0.0,
+      "clavicleAxialRotationDeg": 0.0
+    },
+    "rightRequested": {
+      "shoulderFlexionDeg": 22.0,
+      "shoulderAbductionDeg": -7.0,
+      "shoulderRotationDeg": -5.0,
+      "elbowFlexionDeg": 129.51731872558594,
+      "forearmPronationDeg": -12.0,
+      "wristFlexionDeg": -7.0,
+      "wristDeviationDeg": -4.0,
+      "clavicleProtractionDeg": 0.0,
+      "clavicleElevationDeg": 0.0,
+      "clavicleAxialRotationDeg": 0.0
+    },
+    "rightFinalOutput": {
+      "shoulderFlexionDeg": 1.6997761726379395,
+      "shoulderAbductionDeg": -1.0045439004898071,
+      "shoulderRotationDeg": -0.818968653678894,
+      "elbowFlexionDeg": 120.70624542236328,
+      "forearmPronationDeg": -12.0,
+      "wristFlexionDeg": -7.0,
+      "wristDeviationDeg": -4.0,
+      "clavicleProtractionDeg": 0.0,
+      "clavicleElevationDeg": 0.0,
+      "clavicleAxialRotationDeg": 0.0
+    },
+    "leftActualWristBoneRotationDeltaDeg": 54.357051849365234,
+    "rightActualWristBoneRotationDeltaDeg": 17.324176788330078,
+    "finalOutputMayDifferWhenGeometricProxyLimitsTarget": true
+  },
+  "collisionAxisPreservation": {
+    "preservedChannels": [
+      "forearmPronationDeg",
+      "wristFlexionDeg",
+      "wristDeviationDeg"
+    ],
+    "condition": "The separately sampled distal-only channel path must remain proxy-safe.",
+    "rightRequested": {
+      "shoulderFlexionDeg": 22.0,
+      "shoulderAbductionDeg": -7.0,
+      "shoulderRotationDeg": -5.0,
+      "elbowFlexionDeg": 129.51731872558594,
+      "forearmPronationDeg": -12.0,
+      "wristFlexionDeg": -7.0,
+      "wristDeviationDeg": -4.0,
+      "clavicleProtractionDeg": 0.0,
+      "clavicleElevationDeg": 0.0,
+      "clavicleAxialRotationDeg": 0.0
+    },
+    "rightFinalOutput": {
+      "shoulderFlexionDeg": 1.6997761726379395,
+      "shoulderAbductionDeg": -1.0045439004898071,
+      "shoulderRotationDeg": -0.818968653678894,
+      "elbowFlexionDeg": 120.70624542236328,
+      "forearmPronationDeg": -12.0,
+      "wristFlexionDeg": -7.0,
+      "wristDeviationDeg": -4.0,
+      "clavicleProtractionDeg": 0.0,
+      "clavicleElevationDeg": 0.0,
+      "clavicleAxialRotationDeg": 0.0
+    },
+    "rightProxyStatus": "Contact",
+    "rightProxyMinimumClearanceM": -0.004997916519641876,
+    "rightProxyLimited": true,
+    "model": "metric-segment-capsules-v1"
+  },
+  "collisionThresholds": {
+    "contactMarginM": 0.005,
+    "penetrationClassificationToleranceM": 0.005,
+    "contactClearanceRangeM": {
+      "minimum": -0.005,
+      "maximum": 0.005
+    },
+    "interpretation": "Contact includes negative proxy clearance down to -5 mm; this is tolerated geometric capsule overlap, not zero overlap or physical contact."
+  },
+  "sharedClearancePolicySha256": "5423e46072dd56f5c34a45714e2f6a72e15d9986d6ed2d5a3dad87230fc73f8b",
+  "latestSharedPolicyVerification": {
+    "result": "Passed",
+    "testXml": "../COLLISION-AXIS-PRESERVATION-R1/game04-playmode-hand-chain-shared-policy-r1.xml",
+    "testLog": "../COLLISION-AXIS-PRESERVATION-R1/game04-playmode-hand-chain-shared-policy-r1.log",
+    "proxyRecoveryXml": "../COLLISION-AXIS-PRESERVATION-R1/game04-playmode-proxy-shared-policy-r1.xml",
+    "editorTestXml": "../COLLISION-AXIS-PRESERVATION-R1/game04-editmode-collision-policy-r2.xml"
+  }
+}

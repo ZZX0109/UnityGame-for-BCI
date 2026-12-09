@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="1" result="Failed(Child)" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-08 20:50:38Z" end-time="2026-12-08 20:50:38Z" duration="0.2645896">
+  <test-suite type="TestSuite" id="1000" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="141" result="Failed" site="Child" start-time="2026-12-08 20:50:38Z" end-time="2026-12-08 20:50:38Z" duration="0.264590" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <failure>
+      <message><![CDATA[One or more child tests had errors]]></message>
+    </failure>
+    <test-suite type="Assembly" id="1187" name="Neuralife.VirtualHand.PlayTests.dll" fullname="C:/Users/Ait/Desktop/Neuralife-worktrees/Game04-shared-motion-runtime-r2-20261209/Library/ScriptAssemblies/Neuralife.VirtualHand.PlayTests.dll" runstate="Runnable" testcasecount="141" result="Failed" site="Child" start-time="2026-12-08 20:50:38Z" end-time="2026-12-08 20:50:38Z" duration="0.257909" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="5468" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <failure>
+        <message><![CDATA[One or more child tests had errors]]></message>
+      </failure>
+      <test-suite type="TestSuite" id="1188" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="137" result="Failed" site="Child" start-time="2026-12-08 20:50:38Z" end-time="2026-12-08 20:50:38Z" duration="0.256650" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <failure>
+          <message><![CDATA[One or more child tests had errors]]></message>
+        </failure>
+        <test-suite type="TestSuite" id="1189" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="137" result="Failed" site="Child" start-time="2026-12-08 20:50:38Z" end-time="2026-12-08 20:50:38Z" duration="0.255599" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <failure>
+            <message><![CDATA[One or more child tests had errors]]></message>
+          </failure>
+          <test-suite type="TestSuite" id="1191" name="PlayTests" fullname="Neuralife.VirtualHand.PlayTests" runstate="Runnable" testcasecount="122" result="Failed" site="Child" start-time="2026-12-08 20:50:38Z" end-time="2026-12-08 20:50:38Z" duration="0.254419" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <failure>
+              <message><![CDATA[One or more child tests had errors]]></message>
+            </failure>
+            <test-suite type="TestFixture" id="1156" name="UpperLimbHandChainRoutePlayModeTests" fullname="Neuralife.VirtualHand.PlayTests.UpperLimbHandChainRoutePlayModeTests" classname="Neuralife.VirtualHand.PlayTests.UpperLimbHandChainRoutePlayModeTests" runstate="Runnable" testcasecount="1" result="Failed" site="Child" start-time="2026-12-08 20:50:38Z" end-time="2026-12-08 20:50:38Z" duration="0.252105" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <failure>
+                <message><![CDATA[One or more child tests had errors]]></message>
+              </failure>
+              <test-case id="1157" name="AdapterHandControlsReachRealBilateralFingerBonesIndependently" fullname="Neuralife.VirtualHand.PlayTests.UpperLimbHandChainRoutePlayModeTests.AdapterHandControlsReachRealBilateralFingerBonesIndependently" methodname="AdapterHandControlsReachRealBilateralFingerBonesIndependently" classname="Neuralife.VirtualHand.PlayTests.UpperLimbHandChainRoutePlayModeTests" runstate="Runnable" seed="1340238358" result="Failed" start-time="2026-12-08 20:50:38Z" end-time="2026-12-08 20:50:38Z" duration="0.246905" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <failure>
+                  <message><![CDATA[  The actual fingertip landmark is missing: thumb_03.L_end
+  Expected: not null
+  But was:  null
+]]></message>
+                  <stack-trace><![CDATA[at Neuralife.VirtualHand.PlayTests.UpperLimbHandChainRoutePlayModeTests.TipDistances (UnityEngine.Transform rigRoot, System.Boolean left) [0x000c6] in C:\Users\Ait\Desktop\Neuralife-worktrees\Game04-shared-motion-runtime-r2-20261209\Assets\VirtualHand\Tests\PlayMode\UpperLimbHandChainRoutePlayModeTests.cs:164
+at Neuralife.VirtualHand.PlayTests.UpperLimbHandChainRoutePlayModeTests+<AdapterHandControlsReachRealBilateralFingerBonesIndependently>d__4.MoveNext () [0x0025a] in C:\Users\Ait\Desktop\Neuralife-worktrees\Game04-shared-motion-runtime-r2-20261209\Assets\VirtualHand\Tests\PlayMode\UpperLimbHandChainRoutePlayModeTests.cs:72
+at UnityEngine.TestTools.TestEnumerator+<Execute>d__7.MoveNext () [0x0003a] in .\Library\PackageCache\com.unity.test-framework@1.1.33\UnityEngine.TestRunner\NUnitExtensions\Attributes\TestEnumerator.cs:46
+]]></stack-trace>
+                </failure>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[UpperLimbTraceRecorder] Recording: C:/Users/Ait/AppData/LocalLow/DefaultCompany/Game04-VirtualHand\NeuralifeUpperLimb\upper-limb-v5-20261208T205038299Z-1d22bea823734f67af760a19a2a284af.ndjson.partial
+]]></output>
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

@@ -1,0 +1,108 @@
+{
+  "schemaVersion": 1,
+  "project": "Game04",
+  "worktreeHead": "1369549cc5722f6937110519369be06ede48e3c8",
+  "sharedPackageVersion": "0.4.0",
+  "sharedCollisionGuardSha256": "7b04e13f08db71b38c515a31f457d2c19826fc3f65b5562edac7ddf7f6e1aa83",
+  "scope": "Bilateral arm and hand only; torso/body space is FixedReference.",
+  "testName": "Neuralife.VirtualHand.PlayTests.UpperLimbHandChainRoutePlayModeTests.AdapterHandControlsReachRealBilateralFingerBonesIndependently",
+  "result": "Passed",
+  "total": 1,
+  "passed": 1,
+  "failed": 0,
+  "testXml": "game04-playmode-hand-chain-shared-policy-r1.xml",
+  "testLog": "game04-playmode-hand-chain-shared-policy-r1.log",
+  "collisionModel": "metric-segment-capsules-v1",
+  "proxyStatus": "Contact",
+  "proxyMinimumClearanceM": -0.004997916519641876,
+  "rightRequestedDegrees": {
+    "shoulderFlexionDeg": 22.0,
+    "shoulderAbductionDeg": -7.0,
+    "shoulderRotationDeg": -5.0,
+    "elbowFlexionDeg": 129.51731872558594,
+    "forearmPronationDeg": -12.0,
+    "wristFlexionDeg": -7.0,
+    "wristDeviationDeg": -4.0,
+    "clavicleProtractionDeg": 0.0,
+    "clavicleElevationDeg": 0.0,
+    "clavicleAxialRotationDeg": 0.0
+  },
+  "rightFinalOutputDegrees": {
+    "shoulderFlexionDeg": 1.6997761726379395,
+    "shoulderAbductionDeg": -1.0045439004898071,
+    "shoulderRotationDeg": -0.818968653678894,
+    "elbowFlexionDeg": 120.70624542236328,
+    "forearmPronationDeg": -12.0,
+    "wristFlexionDeg": -7.0,
+    "wristDeviationDeg": -4.0,
+    "clavicleProtractionDeg": 0.0,
+    "clavicleElevationDeg": 0.0,
+    "clavicleAxialRotationDeg": 0.0
+  },
+  "rightPreservedDistalChannels": {
+    "forearmPronationDeg": -12.0,
+    "wristFlexionDeg": -7.0,
+    "wristDeviationDeg": -4.0
+  },
+  "rightActualWristBoneRotationDeltaDeg": 17.324176788330078,
+  "maximumArmSegmentLengthResidualM": 8.940696716308594E-08,
+  "maximumWristHandSeamResidualM": 2.682209014892578E-07,
+  "maximumOppositeWristDriftM": null,
+  "distalPathCondition": "Proxy-safe; the distal-only sampled path permitted requested forearm and wrist angles while proximal channels remained collision-limited.",
+  "proxyInterpretation": "Geometric segment-capsule evaluation only. Contact may include negative clearance down to the configured -5 mm classification tolerance; this indicates proxy overlap, not Unity Collider or real tissue contact.",
+  "clinicalInterpretation": "None; software-simulated control and rig geometry only.",
+  "sharedClearancePolicySha256": "5423e46072dd56f5c34a45714e2f6a72e15d9986d6ed2d5a3dad87230fc73f8b",
+  "collisionThresholds": {
+    "contactMarginM": 0.005,
+    "penetrationClassificationToleranceM": 0.005,
+    "contactClearanceRangeM": {
+      "minimum": -0.005,
+      "maximum": 0.005
+    },
+    "interpretation": "Contact includes negative proxy clearance down to -5 mm; this is tolerated geometric capsule overlap, not zero overlap or physical contact."
+  },
+  "proxyRecoveryReadback": {
+    "evidence": "game04-arm-trunk-proxy-shared-policy-r1.json",
+    "leftMinimumObservedClearanceM": -0.004993405193090439,
+    "rightMinimumObservedClearanceM": -0.0049932971596717834,
+    "readbackSamplesPerSide": 33,
+    "bothSidesLimited": true,
+    "bothSidesRecovered": true,
+    "maximumFkResidualM": 1.822348707491983E-07,
+    "maximumSegmentLengthResidualM": 1.4901161193847656E-07,
+    "maximumOppositeWristDriftM": 2.501830385881476E-05,
+    "minimumObservedClearanceM": -0.004993405193090439
+  },
+  "testRuns": [
+    {
+      "test": "UpperLimbCoreTests.CollisionMotionGuardUsesConfiguredToleranceAndHandlesPenetratingStart",
+      "mode": "EditMode",
+      "result": "Passed",
+      "total": 1,
+      "passed": 1,
+      "failed": 0,
+      "xml": "game04-editmode-collision-policy-r2.xml",
+      "log": "game04-editmode-collision-policy-r2.log"
+    },
+    {
+      "test": "Game04ArmTrunkProxyCollisionPlayModeTests.ArmOnlyAdapterLimitsStaticTrunkProxyPathsAndRecoversOnBothSides",
+      "mode": "PlayMode",
+      "result": "Passed",
+      "total": 1,
+      "passed": 1,
+      "failed": 0,
+      "xml": "game04-playmode-proxy-shared-policy-r1.xml",
+      "log": "game04-playmode-proxy-shared-policy-r1.log"
+    },
+    {
+      "test": "UpperLimbHandChainRoutePlayModeTests.AdapterHandControlsReachRealBilateralFingerBonesIndependently",
+      "mode": "PlayMode",
+      "result": "Passed",
+      "total": 1,
+      "passed": 1,
+      "failed": 0,
+      "xml": "game04-playmode-hand-chain-shared-policy-r1.xml",
+      "log": "game04-playmode-hand-chain-shared-policy-r1.log"
+    }
+  ]
+}

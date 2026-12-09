@@ -1,0 +1,19 @@
+{
+  "evidenceType": "Game04 simulated wrist provenance and arm bone readback",
+  "scope": "arm-only; body-space anchor fixed",
+  "testInput": "simulated software probes exercise SensorMeasured and DeviceEstimate provenance; no live device or patient data",
+  "deviceEstimateArmJointProvenance": "KinematicInference",
+  "deviceEstimateOriginalWristProvenance": "DeviceEstimate",
+  "inferredSourceId": "Neuralife.BilateralUpperLimbController.XRWristIK",
+  "originalWristSourceId": "Game04.WristDeviceEstimateProbe",
+  "sensorMeasuredProbeHadMeasuredContribution": true,
+  "deviceEstimateWasNotMarkedMeasured": true,
+  "directJointCommandClearedWristMetadata": true,
+  "finalArmJointProvenance": "Simulated",
+  "deviceEstimateInputFrameStatus": "Fresh",
+  "deviceEstimateHasMeasuredInputContribution": false,
+  "leftWristMovementM": 0.0015645755920559168,
+  "maxFkResidualM": 8.56006536764653E-08,
+  "fixedBodyAnchorDriftM": 0,
+  "fixedBodyAnchorRotationDriftDeg": 0
+}

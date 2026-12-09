@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="1" result="Passed" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-08 21:16:56Z" end-time="2026-12-08 21:16:57Z" duration="0.3091643">
+  <test-suite type="TestSuite" id="1000" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="141" result="Passed" start-time="2026-12-08 21:16:56Z" end-time="2026-12-08 21:16:57Z" duration="0.309164" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1187" name="Neuralife.VirtualHand.PlayTests.dll" fullname="C:/Users/Ait/Desktop/Neuralife-worktrees/Game04-shared-motion-runtime-r2-20261209/Library/ScriptAssemblies/Neuralife.VirtualHand.PlayTests.dll" runstate="Runnable" testcasecount="141" result="Passed" start-time="2026-12-08 21:16:56Z" end-time="2026-12-08 21:16:57Z" duration="0.302593" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="19424" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1188" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="137" result="Passed" start-time="2026-12-08 21:16:56Z" end-time="2026-12-08 21:16:57Z" duration="0.301335" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1189" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="137" result="Passed" start-time="2026-12-08 21:16:56Z" end-time="2026-12-08 21:16:57Z" duration="0.300292" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1191" name="PlayTests" fullname="Neuralife.VirtualHand.PlayTests" runstate="Runnable" testcasecount="122" result="Passed" start-time="2026-12-08 21:16:56Z" end-time="2026-12-08 21:16:57Z" duration="0.299104" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="1156" name="UpperLimbHandChainRoutePlayModeTests" fullname="Neuralife.VirtualHand.PlayTests.UpperLimbHandChainRoutePlayModeTests" classname="Neuralife.VirtualHand.PlayTests.UpperLimbHandChainRoutePlayModeTests" runstate="Runnable" testcasecount="1" result="Passed" start-time="2026-12-08 21:16:56Z" end-time="2026-12-08 21:16:57Z" duration="0.296700" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1157" name="AdapterHandControlsReachRealBilateralFingerBonesIndependently" fullname="Neuralife.VirtualHand.PlayTests.UpperLimbHandChainRoutePlayModeTests.AdapterHandControlsReachRealBilateralFingerBonesIndependently" methodname="AdapterHandControlsReachRealBilateralFingerBonesIndependently" classname="Neuralife.VirtualHand.PlayTests.UpperLimbHandChainRoutePlayModeTests" runstate="Runnable" seed="2059762248" result="Passed" start-time="2026-12-08 21:16:56Z" end-time="2026-12-08 21:16:57Z" duration="0.291251" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[UpperLimbTraceRecorder] Recording: C:/Users/Ait/AppData/LocalLow/DefaultCompany/Game04-VirtualHand\NeuralifeUpperLimb\upper-limb-v5-20261208T211656938Z-40d34af8d4f543629923f118a878fae5.ndjson.partial
+HAND_CHAIN_ROUTE_DIAG {"project":"Game04","adapterLastAdmissionError":"","leftFrameAccepted":true,"leftSnapshotFound":true,"leftSnapshotActive":true,"leftOutputSource":"Manual","leftSourceId":"Neuralife.UpperLimbCore.Lab","leftRevision":122,"leftRoutedRevision":122,"leftProductionWrites":122,"leftDriverName":"ElenaHand_L","leftDriverMirrored":true,"leftOpenControls20":[0.0,0.0,0.0,0.5,0.0,0.0,0.0,0.5,0.0,0.0,0.0,0.5,0.0,0.0,0.0,0.5,0.0,0.0,0.0,0.5],"leftFistControls20":[1.0,1.0,1.0,0.5,1.0,1.0,1.0,0.5,1.0,1.0,1.0,0.5,1.0,1.0,1.0,0.5,1.0,1.0,1.0,0.5],"leftDriverControls20":[1.0,1.0,1.0,0.5,1.0,1.0,1.0,0.5,1.0,1.0,1.0,0.5,1.0,1.0,1.0,0.5,1.0,1.0,1.0,0.5],"leftComposedControls20":[1.0,1.0,1.0,0.5,1.0,1.0,1.0,0.5,1.0,1.0,1.0,0.5,1.0,1.0,1.0,0.5,1.0,1.0,1.0,0.5],"rightFrameAccepted":true,"rightSnapshotFound":true,"rightSnapshotActive":true,"rightOutputSource":"Manual","rightSourceId":"Neuralife.UpperLimbCore.Lab","rightLastRefusal":"None","rightRevision":122,"rightRoutedRevision":122,"rightProductionWrites":122,"rightDriverName":"ElenaHand_R","rightDriverMirrored":false,"rightDriverControls20":[0.0,0.0,0.0,0.5,0.0,0.0,0.0,0.5,0.0,0.0,0.0,0.5,0.0,0.0,0.0,0.5,0.0,0.0,0.0,0.5],"rightComposedControls20":[0.0,0.0,0.0,0.5,0.0,0.0,0.0,0.5,0.0,0.0,0.0,0.5,0.0,0.0,0.0,0.5,0.0,0.0,0.0,0.5]}
+HAND_CHAIN_ROUTE_METRICS {"project":"Game04","inputPath":"PoseLibrary simulated open/fist controls -> TrySetHandControls -> existing HandInputHost/Router -> real hand bones","trunkReferenceMode":"FixedReference","leftFrameAccepted":true,"rightFrameAccepted":true,"deterministicCaptureFramerate":60,"leftOpenM":[0.16345565021038056,0.23281614482402802,0.24084003269672395,0.22563083469867707,0.19028572738170625],"leftFistM":[0.10942130535840988,0.11452128738164902,0.10199101269245148,0.09364158660173416,0.10422292351722717],"leftDuringRightFistM":[0.10942130535840988,0.11452128738164902,0.10199101269245148,0.09364158660173416,0.10422292351722717],"rightOpenM":[0.16345569491386414,0.23281614482402802,0.24084007740020753,0.22563086450099946,0.1902858018875122],"rightDuringLeftFistM":[0.16345569491386414,0.23281614482402802,0.24084007740020753,0.22563086450099946,0.1902858018875122],"rightFistM":[0.10942128300666809,0.11452120542526245,0.10199102014303208,0.09364163130521774,0.10422296822071076]}
+]]></output>
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

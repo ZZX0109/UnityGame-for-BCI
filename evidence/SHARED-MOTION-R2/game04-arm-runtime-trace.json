@@ -1,0 +1,22 @@
+{
+  "evidenceType": "Unity simulated Game04 arm-only BilateralUpperLimbController loss and recovery bone readback",
+  "scope": "bare bilateral shoulder-to-hand skin and hands; torso is a fixed calibration frame",
+  "sourceProvenance": "Simulated",
+  "recoveryEpoch": 1,
+  "recoveryRevision": 19,
+  "freshWristMoveM": 0.070289750,
+  "staleHeldWristDriftM": 0.000000000,
+  "recoveredWristMoveM": 0.021616820,
+  "maxSegmentLengthResidualM": 0.000000119,
+  "fkWristResidualM": 0.000000080,
+  "oppositeArmPositionDriftM": 0.000000000,
+  "fixedBodyAnchorDriftM": 0.000000000,
+  "fixedBodyAnchorRotationDriftDeg": 0.000000000,
+  "receipts": ["Accepted","Accepted","Accepted","Accepted","Accepted","Accepted","Accepted","Accepted","Accepted","Accepted","TrackingLost","TrackingRecovered","Accepted","Accepted","Accepted","Accepted","Accepted","Accepted","Accepted","Accepted","Accepted"],
+  "trajectory": [
+    {"phase":"start","inputStatus":"None","hasFreshInput":false,"sourceId":"Neuralife.UpperLimbCore.Lab","sourceEpoch":0,"sourceRevision":0,"sourceTimestampS":0.000000000,"jointAnglesDeg":[0.000000000,0.000000000,0.000000000,119.517300000,0.000000000,0.000000000,0.000000000,0.000000000,0.000000000,0.000000000],"shoulderBodyM":[-0.172824300,0.405307100,0.203722900],"elbowBodyM":[-0.177177000,0.216312400,0.046313490],"wristBodyM":[-0.160000100,0.173205200,0.284253300],"segmentResidualM":0.000000119},
+    {"phase":"fresh","inputStatus":"Fresh","hasFreshInput":true,"sourceId":"game04-arm-only-recovery","sourceEpoch":1,"sourceRevision":9,"sourceTimestampS":0.900000000,"jointAnglesDeg":[12.000000000,0.000000000,0.000000000,127.517300000,0.000000000,0.000000000,0.000000000,0.000000000,0.000000000,0.000000000],"shoulderBodyM":[-0.172824300,0.405307100,0.203722900],"elbowBodyM":[-0.177176900,0.187715000,0.089047440],"wristBodyM":[-0.160834800,0.228667400,0.327426300],"segmentResidualM":0.000000045},
+    {"phase":"stale_held","inputStatus":"StaleHeld","hasFreshInput":false,"sourceId":"game04-arm-only-recovery","sourceEpoch":1,"sourceRevision":10,"sourceTimestampS":1.000000000,"jointAnglesDeg":[12.000000000,0.000000000,0.000000000,127.517300000,0.000000000,0.000000000,0.000000000,0.000000000,0.000000000,0.000000000],"shoulderBodyM":[-0.172824300,0.405307100,0.203722900],"elbowBodyM":[-0.177176900,0.187715000,0.089047440],"wristBodyM":[-0.160834800,0.228667400,0.327426300],"segmentResidualM":0.000000045},
+    {"phase":"recovered","inputStatus":"Fresh","hasFreshInput":true,"sourceId":"game04-arm-only-recovery","sourceEpoch":1,"sourceRevision":19,"sourceTimestampS":1.880000000,"jointAnglesDeg":[12.000000000,7.000000000,0.000000000,127.517300000,0.000000000,0.000000000,0.000000000,0.000000000,0.000000000,0.000000000],"shoulderBodyM":[-0.172824300,0.405307100,0.203722900],"elbowBodyM":[-0.203662300,0.189867300,0.089047440],"wristBodyM":[-0.182451100,0.228522900,0.327426300],"segmentResidualM":0.000000045}
+  ]
+}

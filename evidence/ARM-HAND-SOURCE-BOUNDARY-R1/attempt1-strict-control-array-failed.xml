@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="1" result="Failed(Child)" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-09 00:51:08Z" end-time="2026-12-09 00:51:09Z" duration="0.2485824">
+  <test-suite type="TestSuite" id="1000" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="142" result="Failed" site="Child" start-time="2026-12-09 00:51:08Z" end-time="2026-12-09 00:51:09Z" duration="0.248582" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <failure>
+      <message><![CDATA[One or more child tests had errors]]></message>
+    </failure>
+    <test-suite type="Assembly" id="1188" name="Neuralife.VirtualHand.PlayTests.dll" fullname="C:/Users/Ait/Desktop/Neuralife-worktrees/Game04-shared-motion-runtime-r2-20261209/Library/ScriptAssemblies/Neuralife.VirtualHand.PlayTests.dll" runstate="Runnable" testcasecount="142" result="Failed" site="Child" start-time="2026-12-09 00:51:08Z" end-time="2026-12-09 00:51:09Z" duration="0.242521" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="47344" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <failure>
+        <message><![CDATA[One or more child tests had errors]]></message>
+      </failure>
+      <test-suite type="TestSuite" id="1189" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="138" result="Failed" site="Child" start-time="2026-12-09 00:51:08Z" end-time="2026-12-09 00:51:09Z" duration="0.241634" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <failure>
+          <message><![CDATA[One or more child tests had errors]]></message>
+        </failure>
+        <test-suite type="TestSuite" id="1190" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="138" result="Failed" site="Child" start-time="2026-12-09 00:51:08Z" end-time="2026-12-09 00:51:09Z" duration="0.240933" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <failure>
+            <message><![CDATA[One or more child tests had errors]]></message>
+          </failure>
+          <test-suite type="TestSuite" id="1192" name="PlayTests" fullname="Neuralife.VirtualHand.PlayTests" runstate="Runnable" testcasecount="123" result="Failed" site="Child" start-time="2026-12-09 00:51:08Z" end-time="2026-12-09 00:51:09Z" duration="0.240133" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <failure>
+              <message><![CDATA[One or more child tests had errors]]></message>
+            </failure>
+            <test-suite type="TestFixture" id="1158" name="UpperLimbRuntimeInputFramePlayModeTests" fullname="Neuralife.VirtualHand.PlayTests.UpperLimbRuntimeInputFramePlayModeTests" classname="Neuralife.VirtualHand.PlayTests.UpperLimbRuntimeInputFramePlayModeTests" runstate="Runnable" testcasecount="3" result="Failed" site="Child" start-time="2026-12-09 00:51:08Z" end-time="2026-12-09 00:51:09Z" duration="0.238457" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <failure>
+                <message><![CDATA[One or more child tests had errors]]></message>
+              </failure>
+              <test-case id="1160" name="ArmJointSourceChangeKeepsAuthorizedHandGrantActive" fullname="Neuralife.VirtualHand.PlayTests.UpperLimbRuntimeInputFramePlayModeTests.ArmJointSourceChangeKeepsAuthorizedHandGrantActive" methodname="ArmJointSourceChangeKeepsAuthorizedHandGrantActive" classname="Neuralife.VirtualHand.PlayTests.UpperLimbRuntimeInputFramePlayModeTests" runstate="Runnable" seed="1728381874" result="Failed" start-time="2026-12-09 00:51:08Z" end-time="2026-12-09 00:51:09Z" duration="0.232803" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <failure>
+                  <message><![CDATA[  Expected and actual are both <System.Single[20]>
+  Values differ at index [0]
+  Expected: 0.0174436346f
+  But was:  0.0223986283f
+]]></message>
+                  <stack-trace><![CDATA[at NUnit.Framework.CollectionAssert.AreEqual (System.Collections.IEnumerable expected, System.Collections.IEnumerable actual, System.String message, System.Object[] args) [0x00008] in <10b6135e63434fdba4fc6c109928ab3b>:0
+at NUnit.Framework.CollectionAssert.AreEqual (System.Collections.IEnumerable expected, System.Collections.IEnumerable actual) [0x00001] in <10b6135e63434fdba4fc6c109928ab3b>:0
+at Neuralife.VirtualHand.PlayTests.UpperLimbRuntimeInputFramePlayModeTests+<ArmJointSourceChangeKeepsAuthorizedHandGrantActive>d__9.MoveNext () [0x00567] in C:\Users\Ait\Desktop\Neuralife-worktrees\Game04-shared-motion-runtime-r2-20261209\Assets\VirtualHand\Tests\PlayMode\UpperLimbRuntimeInputFramePlayModeTests.cs:223
+at UnityEngine.TestTools.TestEnumerator+<Execute>d__7.MoveNext () [0x0003a] in .\Library\PackageCache\com.unity.test-framework@1.1.33\UnityEngine.TestRunner\NUnitExtensions\Attributes\TestEnumerator.cs:46
+]]></stack-trace>
+                </failure>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[UpperLimbTraceRecorder] Recording: C:\Users\Ait\Desktop\Neuralife-worktrees\Game04-shared-motion-runtime-r2-20261209\evidence\B7\shared-runtime-r1\game04-traces\upper-limb-v5-20261209T005109056Z-09f77b05767842408da6f150b6303aec.ndjson.partial
+]]></output>
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

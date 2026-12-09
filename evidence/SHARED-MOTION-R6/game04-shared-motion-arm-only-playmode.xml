@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="1" result="Passed" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-08 18:47:16Z" end-time="2026-12-08 18:47:16Z" duration="0.353423">
+  <test-suite type="TestSuite" id="1000" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="136" result="Passed" start-time="2026-12-08 18:47:16Z" end-time="2026-12-08 18:47:16Z" duration="0.353423" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1177" name="Neuralife.VirtualHand.PlayTests.dll" fullname="C:/Users/Ait/Desktop/Neuralife-worktrees/Game04-shared-motion-runtime-r2-20261209/Library/ScriptAssemblies/Neuralife.VirtualHand.PlayTests.dll" runstate="Runnable" testcasecount="136" result="Passed" start-time="2026-12-08 18:47:16Z" end-time="2026-12-08 18:47:16Z" duration="0.347275" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="33208" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1178" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="132" result="Passed" start-time="2026-12-08 18:47:16Z" end-time="2026-12-08 18:47:16Z" duration="0.346749" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1179" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="132" result="Passed" start-time="2026-12-08 18:47:16Z" end-time="2026-12-08 18:47:16Z" duration="0.346520" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1181" name="PlayTests" fullname="Neuralife.VirtualHand.PlayTests" runstate="Runnable" testcasecount="117" result="Passed" start-time="2026-12-08 18:47:16Z" end-time="2026-12-08 18:47:16Z" duration="0.346120" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="1039" name="Game04SharedMotionArmOnlyPlayModeTests" fullname="Neuralife.VirtualHand.PlayTests.Game04SharedMotionArmOnlyPlayModeTests" classname="Neuralife.VirtualHand.PlayTests.Game04SharedMotionArmOnlyPlayModeTests" runstate="Runnable" testcasecount="1" result="Passed" start-time="2026-12-08 18:47:16Z" end-time="2026-12-08 18:47:16Z" duration="0.344122" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1040" name="SharedPlannerRespectsRateBoundsOnBareBilateralArmBones" fullname="Neuralife.VirtualHand.PlayTests.Game04SharedMotionArmOnlyPlayModeTests.SharedPlannerRespectsRateBoundsOnBareBilateralArmBones" methodname="SharedPlannerRespectsRateBoundsOnBareBilateralArmBones" classname="Neuralife.VirtualHand.PlayTests.Game04SharedMotionArmOnlyPlayModeTests" runstate="Runnable" seed="1797145341" result="Passed" start-time="2026-12-08 18:47:16Z" end-time="2026-12-08 18:47:16Z" duration="0.338608" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[UpperLimbTraceRecorder] Recording: C:/Users/Ait/AppData/LocalLow/DefaultCompany/Game04-VirtualHand\NeuralifeUpperLimb\upper-limb-v5-20261208T184716349Z-88b31318b7694d9ea75f172aee4ba53e.ndjson.partial
+Game04 arm-only shared motion: samples=180, max speed=36.0000/36.0000 deg/s, max acceleration=120.0000/120.0000 deg/s^2, max FK residual=0.000000254 m, max segment residual=0.000000194 m, body-anchor drift=0.000000000 m.
+]]></output>
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

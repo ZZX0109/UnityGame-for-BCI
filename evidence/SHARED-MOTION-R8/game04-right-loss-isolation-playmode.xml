@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="1" result="Passed" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-08 19:41:47Z" end-time="2026-12-08 19:41:48Z" duration="1.4567349">
+  <test-suite type="TestSuite" id="1000" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="139" result="Passed" start-time="2026-12-08 19:41:47Z" end-time="2026-12-08 19:41:48Z" duration="1.456735" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1183" name="Neuralife.VirtualHand.PlayTests.dll" fullname="C:/Users/Ait/Desktop/Neuralife-worktrees/Game04-shared-motion-runtime-r2-20261209/Library/ScriptAssemblies/Neuralife.VirtualHand.PlayTests.dll" runstate="Runnable" testcasecount="139" result="Passed" start-time="2026-12-08 19:41:47Z" end-time="2026-12-08 19:41:48Z" duration="1.451001" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="3244" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1184" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="135" result="Passed" start-time="2026-12-08 19:41:47Z" end-time="2026-12-08 19:41:48Z" duration="1.450635" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1185" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="135" result="Passed" start-time="2026-12-08 19:41:47Z" end-time="2026-12-08 19:41:48Z" duration="1.450459" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1187" name="PlayTests" fullname="Neuralife.VirtualHand.PlayTests" runstate="Runnable" testcasecount="120" result="Passed" start-time="2026-12-08 19:41:47Z" end-time="2026-12-08 19:41:48Z" duration="1.450079" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="1038" name="Game04RightTrackingLossIsolationPlayModeTests" fullname="Neuralife.VirtualHand.PlayTests.Game04RightTrackingLossIsolationPlayModeTests" classname="Neuralife.VirtualHand.PlayTests.Game04RightTrackingLossIsolationPlayModeTests" runstate="Runnable" testcasecount="1" result="Passed" start-time="2026-12-08 19:41:47Z" end-time="2026-12-08 19:41:48Z" duration="1.447963" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1039" name="RightTrackingLossHoldsRightBonesWhileLeftArmContinuesAndRecovers" fullname="Neuralife.VirtualHand.PlayTests.Game04RightTrackingLossIsolationPlayModeTests.RightTrackingLossHoldsRightBonesWhileLeftArmContinuesAndRecovers" methodname="RightTrackingLossHoldsRightBonesWhileLeftArmContinuesAndRecovers" classname="Neuralife.VirtualHand.PlayTests.Game04RightTrackingLossIsolationPlayModeTests" runstate="Runnable" seed="1348658117" result="Passed" start-time="2026-12-08 19:41:47Z" end-time="2026-12-08 19:41:48Z" duration="1.442225" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[UpperLimbTraceRecorder] Recording: C:/Users/Ait/AppData/LocalLow/DefaultCompany/Game04-VirtualHand\NeuralifeUpperLimb\upper-limb-v5-20261208T194147443Z-1b3d59054b4e429bbcc375597b2f8ee8.ndjson.partial
+Game04 per-side stale isolation: held-right drift=0.000000000 m, left movement during right hold=0.030560 m, right recovery movement=0.028632 m, max FK residual=0.000000248 m, max segment residual=0.000000238 m, anchor drift=0.000000000 m.
+]]></output>
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

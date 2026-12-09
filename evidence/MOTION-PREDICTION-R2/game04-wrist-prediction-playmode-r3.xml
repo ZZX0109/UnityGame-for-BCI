@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="1" result="Passed" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-09 00:04:21Z" end-time="2026-12-09 00:04:22Z" duration="0.2686897">
+  <test-suite type="TestSuite" id="1000" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="141" result="Passed" start-time="2026-12-09 00:04:21Z" end-time="2026-12-09 00:04:22Z" duration="0.268690" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1187" name="Neuralife.VirtualHand.PlayTests.dll" fullname="C:/Users/Ait/Desktop/Neuralife-worktrees/Game04-shared-motion-runtime-r2-20261209/Library/ScriptAssemblies/Neuralife.VirtualHand.PlayTests.dll" runstate="Runnable" testcasecount="141" result="Passed" start-time="2026-12-09 00:04:21Z" end-time="2026-12-09 00:04:22Z" duration="0.262684" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="41464" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1188" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="137" result="Passed" start-time="2026-12-09 00:04:21Z" end-time="2026-12-09 00:04:22Z" duration="0.262184" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1189" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="137" result="Passed" start-time="2026-12-09 00:04:21Z" end-time="2026-12-09 00:04:22Z" duration="0.261948" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1191" name="PlayTests" fullname="Neuralife.VirtualHand.PlayTests" runstate="Runnable" testcasecount="122" result="Passed" start-time="2026-12-09 00:04:21Z" end-time="2026-12-09 00:04:22Z" duration="0.261524" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="1047" name="Game04WristProvenancePlayModeTests" fullname="Neuralife.VirtualHand.PlayTests.Game04WristProvenancePlayModeTests" classname="Neuralife.VirtualHand.PlayTests.Game04WristProvenancePlayModeTests" runstate="Runnable" testcasecount="1" result="Passed" start-time="2026-12-09 00:04:21Z" end-time="2026-12-09 00:04:22Z" duration="0.259588" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1048" name="WristSourceAndInferredJointProvenanceStayDistinct" fullname="Neuralife.VirtualHand.PlayTests.Game04WristProvenancePlayModeTests.WristSourceAndInferredJointProvenanceStayDistinct" methodname="WristSourceAndInferredJointProvenanceStayDistinct" classname="Neuralife.VirtualHand.PlayTests.Game04WristProvenancePlayModeTests" runstate="Runnable" seed="156926427" result="Passed" start-time="2026-12-09 00:04:21Z" end-time="2026-12-09 00:04:22Z" duration="0.254025" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[UpperLimbTraceRecorder] Recording: C:/Users/Ait/AppData/LocalLow/DefaultCompany/Game04-VirtualHand\NeuralifeUpperLimb\upper-limb-v5-20261209T000422075Z-2ca34cac62d54d7ab80b30c37a1302d0.ndjson.partial
+Game04 wrist provenance: current=Simulated, original=Simulated, source=Neuralife.UpperLimbCore.Lab, originalSource=Neuralife.UpperLimbCore.Lab, FK residual=0.000000075 m.
+]]></output>
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

@@ -53,6 +53,67 @@ namespace Neuralife.VirtualHand.Tests
             Assert.That(IsFinite(pose.wristPositionBodyM), Is.True);
         }
 
+        [TestCase(true)]
+        [TestCase(false)]
+        public void IsolatedSideConstraintDoesNotReduceOppositeArmProgress(bool blockLeft)
+        {
+            UpperLimbJointAngles goalLeft = new UpperLimbJointAngles
+            {
+                shoulderFlexionDeg = 60f
+            };
+            UpperLimbJointAngles goalRight = new UpperLimbJointAngles
+            {
+                shoulderFlexionDeg = 60f
+            };
+
+            Assert.IsTrue(UpperLimbBilateralMotionGuard.TryFindMaximumIndependentSafeTargets(
+                default, default, goalLeft, goalRight, 5f, 8,
+                (left, right) => blockLeft
+                    ? left.shoulderFlexionDeg <= 20f
+                    : right.shoulderFlexionDeg <= 20f,
+                out float leftSafeFraction, out float rightSafeFraction,
+                out UpperLimbJointAngles safeLeft, out UpperLimbJointAngles safeRight));
+
+            if (blockLeft)
+            {
+                Assert.That(leftSafeFraction, Is.EqualTo(1f / 3f).Within(0.003f));
+                Assert.That(rightSafeFraction, Is.EqualTo(1f).Within(0.001f));
+                Assert.That(safeLeft.shoulderFlexionDeg, Is.EqualTo(20f).Within(0.1f));
+                Assert.That(safeRight.shoulderFlexionDeg, Is.EqualTo(60f).Within(0.01f));
+            }
+            else
+            {
+                Assert.That(leftSafeFraction, Is.EqualTo(1f).Within(0.001f));
+                Assert.That(rightSafeFraction, Is.EqualTo(1f / 3f).Within(0.003f));
+                Assert.That(safeLeft.shoulderFlexionDeg, Is.EqualTo(60f).Within(0.01f));
+                Assert.That(safeRight.shoulderFlexionDeg, Is.EqualTo(20f).Within(0.1f));
+            }
+        }
+
+        [Test]
+        public void SharedInterArmConstraintStillLimitsBothTargetsTogether()
+        {
+            UpperLimbJointAngles goalLeft = new UpperLimbJointAngles
+            {
+                shoulderFlexionDeg = 40f
+            };
+            UpperLimbJointAngles goalRight = new UpperLimbJointAngles
+            {
+                shoulderFlexionDeg = 40f
+            };
+
+            Assert.IsTrue(UpperLimbBilateralMotionGuard.TryFindMaximumIndependentSafeTargets(
+                default, default, goalLeft, goalRight, 5f, 8,
+                (left, right) => left.shoulderFlexionDeg + right.shoulderFlexionDeg <= 60f,
+                out float leftSafeFraction, out float rightSafeFraction,
+                out UpperLimbJointAngles safeLeft, out UpperLimbJointAngles safeRight));
+
+            Assert.That(leftSafeFraction, Is.EqualTo(0.75f).Within(0.003f));
+            Assert.That(rightSafeFraction, Is.EqualTo(0.75f).Within(0.003f));
+            Assert.That(safeLeft.shoulderFlexionDeg, Is.EqualTo(30f).Within(0.1f));
+            Assert.That(safeRight.shoulderFlexionDeg, Is.EqualTo(30f).Within(0.1f));
+        }
+
         [TestCase(SeatedHandSide.Left)]
         [TestCase(SeatedHandSide.Right)]
         public void ClavicleChannelsMoveTheShoulderBilaterallyWithoutChangingArmLengths(
@@ -136,13 +197,15 @@ namespace Neuralife.VirtualHand.Tests
             Assert.That(upgraded.clavicleElevation.IsValid, Is.True);
             Assert.That(upgraded.clavicleAxialRotation.IsValid, Is.True);
 
-            UpperLimbJointAngles target = UpperLimbJointAngles.Neutral.With(7, 15f);
-            UpperLimbJointAngles velocity = UpperLimbJointAngles.Neutral;
-            UpperLimbJointAngles next = UpperLimbMotionPlanner.Step(
-                UpperLimbJointAngles.Neutral, target, ref velocity, out _,
-                60f, 120f, 0.1f);
-            Assert.That(next.clavicleProtractionDeg, Is.GreaterThan(0f));
-            Assert.That(velocity.clavicleProtractionDeg, Is.GreaterThan(0f));
+            UpperLimbJointAnglesRadians target =
+                UpperLimbJointAnglesRadians.FromDegrees(
+                    UpperLimbJointAngles.Neutral.With(7, 15f));
+            UpperLimbJointAnglesRadians velocity = default;
+            UpperLimbJointAnglesRadians next = UpperLimbMotionPlanner.Step(
+                default, target, ref velocity, out _,
+                60f * Mathf.Deg2Rad, 120f * Mathf.Deg2Rad, 0.1f);
+            Assert.That(next.clavicleProtractionRad, Is.GreaterThan(0f));
+            Assert.That(velocity.clavicleProtractionRad, Is.GreaterThan(0f));
         }
 
         [TestCase(SeatedHandSide.Left)]
@@ -425,6 +488,85 @@ namespace Neuralife.VirtualHand.Tests
                 null, sampleCount: 8, refinementIterations: 8), Is.EqualTo(0f));
             Assert.That(UpperLimbCollisionMotionGuard.FindMaximumSafeFraction(
                 _ => true, sampleCount: 0, refinementIterations: 8), Is.EqualTo(0f));
+        }
+
+        [Test]
+        public void CollisionMotionGuardUsesConfiguredToleranceAndHandlesPenetratingStart()
+        {
+            UpperLimbKinematicPose nearProxyArm = new UpperLimbKinematicPose
+            {
+                shoulderPositionBodyM = new Vector3(0.1451f, 0.1f, 0f),
+                elbowPositionBodyM = new Vector3(0.1451f, 0.45f, 0f),
+                wristPositionBodyM = new Vector3(0.1451f, 0.8f, 0f)
+            };
+            UpperLimbCollisionEvaluation withinTolerance = UpperLimbCollisionEvaluator.Evaluate(
+                nearProxyArm, 0.03f, 0.025f, Vector3.zero,
+                new Vector3(0f, 1f, 0f), 0.12f,
+                default, false, 0.005f, 0.005f);
+            Assert.AreEqual(UpperLimbCollisionStatus.Contact, withinTolerance.status);
+            Assert.That(withinTolerance.minimumClearanceM, Is.EqualTo(-0.0049f).Within(0.000001f));
+            Assert.IsTrue(UpperLimbCollisionMotionGuard.IsSafeRelativeToStart(
+                withinTolerance, new UpperLimbCollisionEvaluation
+                {
+                    status = UpperLimbCollisionStatus.Clear,
+                    minimumClearanceM = 0.02f
+                }));
+
+            nearProxyArm.shoulderPositionBodyM.x = 0.1449f;
+            nearProxyArm.elbowPositionBodyM.x = 0.1449f;
+            nearProxyArm.wristPositionBodyM.x = 0.1449f;
+            UpperLimbCollisionEvaluation beyondEvaluatorTolerance = UpperLimbCollisionEvaluator.Evaluate(
+                nearProxyArm, 0.03f, 0.025f, Vector3.zero,
+                new Vector3(0f, 1f, 0f), 0.12f,
+                default, false, 0.005f, 0.005f);
+            Assert.AreEqual(UpperLimbCollisionStatus.Penetration, beyondEvaluatorTolerance.status);
+            Assert.That(beyondEvaluatorTolerance.minimumClearanceM,
+                Is.EqualTo(-0.0051f).Within(0.000001f));
+
+            UpperLimbCollisionEvaluation clearStart = new UpperLimbCollisionEvaluation
+            {
+                status = UpperLimbCollisionStatus.Clear,
+                minimumClearanceM = 0.02f
+            };
+            UpperLimbCollisionEvaluation toleratedContact = new UpperLimbCollisionEvaluation
+            {
+                status = UpperLimbCollisionStatus.Contact,
+                minimumClearanceM = -0.0049f
+            };
+            UpperLimbCollisionEvaluation beyondTolerance = new UpperLimbCollisionEvaluation
+            {
+                status = UpperLimbCollisionStatus.Penetration,
+                minimumClearanceM = -0.0051f
+            };
+            Assert.IsTrue(UpperLimbCollisionMotionGuard.IsSafeRelativeToStart(
+                toleratedContact, clearStart));
+            Assert.IsFalse(UpperLimbCollisionMotionGuard.IsSafeRelativeToStart(
+                beyondTolerance, clearStart));
+
+            UpperLimbCollisionEvaluation penetratingStart = new UpperLimbCollisionEvaluation
+            {
+                status = UpperLimbCollisionStatus.Penetration,
+                minimumClearanceM = -0.01f
+            };
+            UpperLimbCollisionEvaluation recovering = new UpperLimbCollisionEvaluation
+            {
+                status = UpperLimbCollisionStatus.Contact,
+                minimumClearanceM = -0.009f
+            };
+            UpperLimbCollisionEvaluation worsening = new UpperLimbCollisionEvaluation
+            {
+                status = UpperLimbCollisionStatus.Penetration,
+                minimumClearanceM = -0.0102f
+            };
+            Assert.IsTrue(UpperLimbCollisionMotionGuard.IsSafeRelativeToStart(
+                recovering, penetratingStart));
+            Assert.IsFalse(UpperLimbCollisionMotionGuard.IsSafeRelativeToStart(
+                worsening, penetratingStart));
+            Assert.IsFalse(UpperLimbCollisionMotionGuard.IsSafeRelativeToStart(
+                UpperLimbCollisionEvaluation.NotEvaluated, clearStart));
+            toleratedContact.minimumClearanceM = float.NaN;
+            Assert.IsFalse(UpperLimbCollisionMotionGuard.IsSafeRelativeToStart(
+                toleratedContact, clearStart));
         }
 
         [Test]
@@ -1240,30 +1382,34 @@ namespace Neuralife.VirtualHand.Tests
         [Test]
         public void MotionPlannerRespectsAccelerationSpeedAndTargetWithoutOvershoot()
         {
-            const float maximumSpeed = 120f;
-            const float maximumAcceleration = 60f;
+            float maximumSpeed = 120f * Mathf.Deg2Rad;
+            float maximumAcceleration = 60f * Mathf.Deg2Rad;
             const float dt = 0.01f;
-            UpperLimbJointAngles current = default;
-            UpperLimbJointAngles velocity = default;
-            UpperLimbJointAngles target = new UpperLimbJointAngles { elbowFlexionDeg = 30f };
+            UpperLimbJointAnglesRadians current = default;
+            UpperLimbJointAnglesRadians velocity = default;
+            UpperLimbJointAnglesRadians target =
+                new UpperLimbJointAnglesRadians { elbowFlexionRad = 30f * Mathf.Deg2Rad };
             bool reached = false;
 
             for (int step = 0; step < 2000; step++)
             {
-                float before = current.elbowFlexionDeg;
+                float before = current.elbowFlexionRad;
                 current = UpperLimbMotionPlanner.Step(current, target, ref velocity,
-                    out UpperLimbJointAngles acceleration, maximumSpeed,
+                    out UpperLimbJointAnglesRadians acceleration, maximumSpeed,
                     maximumAcceleration, dt);
 
-                Assert.That(Mathf.Abs(acceleration.elbowFlexionDeg),
-                    Is.LessThanOrEqualTo(maximumAcceleration + 0.05f));
-                Assert.That(Mathf.Abs(velocity.elbowFlexionDeg),
-                    Is.LessThanOrEqualTo(maximumSpeed + 0.001f));
-                Assert.That(current.elbowFlexionDeg, Is.GreaterThanOrEqualTo(before - 0.0001f));
-                Assert.That(current.elbowFlexionDeg, Is.LessThanOrEqualTo(30.0001f));
+                Assert.That(Mathf.Abs(acceleration.elbowFlexionRad),
+                    Is.LessThanOrEqualTo(maximumAcceleration + 0.05f * Mathf.Deg2Rad));
+                Assert.That(Mathf.Abs(velocity.elbowFlexionRad),
+                    Is.LessThanOrEqualTo(maximumSpeed + 0.001f * Mathf.Deg2Rad));
+                Assert.That(current.elbowFlexionRad,
+                    Is.GreaterThanOrEqualTo(before - 0.0001f * Mathf.Deg2Rad));
+                Assert.That(current.elbowFlexionRad,
+                    Is.LessThanOrEqualTo(30.0001f * Mathf.Deg2Rad));
 
-                if (Mathf.Abs(current.elbowFlexionDeg - 30f) < 0.0001f &&
-                    Mathf.Abs(velocity.elbowFlexionDeg) < 0.0001f)
+                if (Mathf.Abs(current.elbowFlexionRad - 30f * Mathf.Deg2Rad) <
+                        0.0001f * Mathf.Deg2Rad &&
+                    Mathf.Abs(velocity.elbowFlexionRad) < 0.0001f * Mathf.Deg2Rad)
                 {
                     reached = true;
                     break;

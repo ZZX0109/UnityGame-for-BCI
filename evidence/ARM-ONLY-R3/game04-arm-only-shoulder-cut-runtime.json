@@ -1,0 +1,11 @@
+{
+  "evidenceType": "Unity simulated Game04 arm-rig readback",
+  "visibleScope": "bare bilateral shoulder-to-hand skin and Elena hands only",
+  "leftJointAngleReadbackResidualDeg": 0.000000000,
+  "rightJointAngleReadbackResidualDeg": 0.000000000,
+  "leftFkBoneRotationResidualDeg": 0.000000000,
+  "rightFkBoneRotationResidualDeg": 0.000000000,
+  "leftShoulderPointShiftM": 0.015729080,
+  "rightShoulderPointShiftM": 0.012825900,
+  "maxSegmentLengthResidualM": 0.000000104
+}

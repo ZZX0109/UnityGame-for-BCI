@@ -1,0 +1,23 @@
+R5 compile verification
+
+Compiler host: Unity 2022.3.62f3c1 Roslyn at
+D:\SoftwareManagement\Unity\2022.3.62f3c1\Editor\Data\NetCoreRuntime\dotnet.exe
+
+Each response file was run from its project's root with:
+dotnet exec D:\SoftwareManagement\Unity\2022.3.62f3c1\Editor\Data\DotNetSdkRoslyn\csc.dll /nostdlib /noconfig /shared @<assembly>.rsp @<assembly>.rsp2
+
+Game03:
+- Neuralife.UpperLimb.Core: exit 0
+- Neuralife.VirtualHand.Runtime: exit 0
+- Neuralife.VirtualHand.Tests: exit 0
+
+Game04:
+- Neuralife.UpperLimb.Core: exit 0
+- Neuralife.VirtualHand.Runtime: exit 0
+- Neuralife.VirtualHand.Tests: exit 0
+- Existing warnings only: CS0219 in Diagnostics/GraspLabGeometry.cs, CS0252 in Input/HandInputRouter.cs, CS0219 in Tracking/HandTrackingFrameContract.cs
+
+This records assembly compilation from Unity's generated response files. Unity Test Runner and scene bone-readback results are recorded separately in the R5 README.
+
+After this manual response-file compile, both projects' bound-rig R5 PlayMode classes were compiled by Unity and passed with actual elbow/wrist readback. Each class covers single and bilateral shared wrist IK, including atomic refusal of a half pair. Game03 uses the arm-only skinned prefab. The manual compile table above records the independent assembly compilation results; the Unity XML and logs record each test-run build and execution.
+

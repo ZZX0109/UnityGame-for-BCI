@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="1" result="Passed" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-08 14:10:52Z" end-time="2026-12-08 14:10:54Z" duration="2.3472402">
+  <test-suite type="TestSuite" id="1000" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="131" result="Passed" start-time="2026-12-08 14:10:52Z" end-time="2026-12-08 14:10:54Z" duration="2.347240" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1170" name="Neuralife.VirtualHand.PlayTests.dll" fullname="C:/Users/Ait/Desktop/Neuralife-worktrees/Game04-shared-motion-runtime-r2-20261209/Library/ScriptAssemblies/Neuralife.VirtualHand.PlayTests.dll" runstate="Runnable" testcasecount="131" result="Passed" start-time="2026-12-08 14:10:52Z" end-time="2026-12-08 14:10:54Z" duration="2.339708" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="7004" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1171" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="127" result="Passed" start-time="2026-12-08 14:10:52Z" end-time="2026-12-08 14:10:54Z" duration="2.338646" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1172" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="127" result="Passed" start-time="2026-12-08 14:10:52Z" end-time="2026-12-08 14:10:54Z" duration="2.337875" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1174" name="PlayTests" fullname="Neuralife.VirtualHand.PlayTests" runstate="Runnable" testcasecount="112" result="Passed" start-time="2026-12-08 14:10:52Z" end-time="2026-12-08 14:10:54Z" duration="2.336919" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="1128" name="UpperLimbArmOnlyPrefabPlayModeTests" fullname="Neuralife.VirtualHand.PlayTests.UpperLimbArmOnlyPrefabPlayModeTests" classname="Neuralife.VirtualHand.PlayTests.UpperLimbArmOnlyPrefabPlayModeTests" runstate="Runnable" testcasecount="5" result="Passed" start-time="2026-12-08 14:10:52Z" end-time="2026-12-08 14:10:54Z" duration="2.335164" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1132" name="ArmOnlyRuntime_HoldsPoseOnLossAndResumesRealBoneReadback" fullname="Neuralife.VirtualHand.PlayTests.UpperLimbArmOnlyPrefabPlayModeTests.ArmOnlyRuntime_HoldsPoseOnLossAndResumesRealBoneReadback" methodname="ArmOnlyRuntime_HoldsPoseOnLossAndResumesRealBoneReadback" classname="Neuralife.VirtualHand.PlayTests.UpperLimbArmOnlyPrefabPlayModeTests" runstate="Runnable" seed="541357405" result="Passed" start-time="2026-12-08 14:10:52Z" end-time="2026-12-08 14:10:54Z" duration="2.328858" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[UpperLimbTraceRecorder] Recording: C:/Users/Ait/AppData/LocalLow/DefaultCompany/Game04-VirtualHand\NeuralifeUpperLimb\upper-limb-v5-20261208T141052759Z-57a938f4f0534b5897374a227f1472c1.ndjson.partial
+Game04 arm-only runtime loss/recovery: fresh wrist move=0.070290 m, stale hold drift=0.000000000 m, recovery wrist move=0.021617 m, segment residual=0.000000045 m, opposite-arm drift=0.000000000 m, anchor drift=0.000000000 m.
+]]></output>
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

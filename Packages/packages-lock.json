@@ -1,11 +1,10 @@
 {
   "dependencies": {
     "com.neuralife.upper-limb-core": {
-      "version": "https://github.com/ZZX0109/UnityGame-for-BCI.git?path=/Packages/com.neuralife.upper-limb-core#49143f0b8c3b893e768ac0fb9d17e22c34b61ce3",
+      "version": "file:com.neuralife.upper-limb-core",
       "depth": 0,
-      "source": "git",
-      "dependencies": {},
-      "hash": "49143f0b8c3b893e768ac0fb9d17e22c34b61ce3"
+      "source": "embedded",
+      "dependencies": {}
     },
     "com.unity.burst": {
       "version": "1.8.21",

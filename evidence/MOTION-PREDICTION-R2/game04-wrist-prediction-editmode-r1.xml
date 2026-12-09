@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="9" result="Passed" total="9" passed="9" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-08 23:52:44Z" end-time="2026-12-08 23:52:45Z" duration="0.0678491">
+  <test-suite type="TestSuite" id="1902" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="792" result="Passed" start-time="2026-12-08 23:52:44Z" end-time="2026-12-08 23:52:45Z" duration="0.067849" total="9" passed="9" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="2787" name="Neuralife.VirtualHand.Tests.dll" fullname="C:/Users/Ait/Desktop/Neuralife-worktrees/Game04-shared-motion-runtime-r2-20261209/Library/ScriptAssemblies/Neuralife.VirtualHand.Tests.dll" runstate="Runnable" testcasecount="742" result="Passed" start-time="2026-12-08 23:52:44Z" end-time="2026-12-08 23:52:45Z" duration="0.056701" total="9" passed="9" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="29284" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+      </properties>
+      <test-suite type="TestSuite" id="2788" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="740" result="Passed" start-time="2026-12-08 23:52:44Z" end-time="2026-12-08 23:52:45Z" duration="0.050622" total="9" passed="9" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="2789" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="740" result="Passed" start-time="2026-12-08 23:52:44Z" end-time="2026-12-08 23:52:45Z" duration="0.040780" total="9" passed="9" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="2791" name="Tests" fullname="Neuralife.VirtualHand.Tests" runstate="Runnable" testcasecount="715" result="Passed" start-time="2026-12-08 23:52:44Z" end-time="2026-12-08 23:52:45Z" duration="0.030337" total="9" passed="9" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="2181" name="UpperLimbRuntimeBilateralMotionTests" fullname="Neuralife.VirtualHand.Tests.UpperLimbRuntimeBilateralMotionTests" classname="Neuralife.VirtualHand.Tests.UpperLimbRuntimeBilateralMotionTests" runstate="Runnable" testcasecount="9" result="Passed" start-time="2026-12-08 23:52:44Z" end-time="2026-12-08 23:52:45Z" duration="0.025611" total="9" passed="9" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="2185" name="BilateralInputFramesCommitBothIndependentWatermarksAfterAtomicAdmission" fullname="Neuralife.VirtualHand.Tests.UpperLimbRuntimeBilateralMotionTests.BilateralInputFramesCommitBothIndependentWatermarksAfterAtomicAdmission" methodname="BilateralInputFramesCommitBothIndependentWatermarksAfterAtomicAdmission" classname="Neuralife.VirtualHand.Tests.UpperLimbRuntimeBilateralMotionTests" runstate="Runnable" seed="1532617058" result="Passed" start-time="2026-12-08 23:52:44Z" end-time="2026-12-08 23:52:45Z" duration="0.007740" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2183" name="PlannerUsesPredictedStoppingDistanceAndSettlesWithoutOvershoot" fullname="Neuralife.VirtualHand.Tests.UpperLimbRuntimeBilateralMotionTests.PlannerUsesPredictedStoppingDistanceAndSettlesWithoutOvershoot" methodname="PlannerUsesPredictedStoppingDistanceAndSettlesWithoutOvershoot" classname="Neuralife.VirtualHand.Tests.UpperLimbRuntimeBilateralMotionTests" runstate="Runnable" seed="382115054" result="Passed" start-time="2026-12-08 23:52:45Z" end-time="2026-12-08 23:52:45Z" duration="0.004317" asserts="0">
+                <properties />
+                <output><![CDATA[UPPER_LIMB_PREDICTIVE_BRAKING samples=128, targetRad=1.000000, brakingStartDistanceRad=0.130001, brakingStartVelocityRadS=1.000000, continuousStoppingDistanceRad=0.125000, finalPositionRad=1.000000, finalVelocityRadS=0.000000
+]]></output>
+              </test-case>
+              <test-case id="2186" name="RejectedBilateralInputFrameOrTargetPreservesBothWatermarks" fullname="Neuralife.VirtualHand.Tests.UpperLimbRuntimeBilateralMotionTests.RejectedBilateralInputFrameOrTargetPreservesBothWatermarks" methodname="RejectedBilateralInputFrameOrTargetPreservesBothWatermarks" classname="Neuralife.VirtualHand.Tests.UpperLimbRuntimeBilateralMotionTests" runstate="Runnable" seed="381985046" result="Passed" start-time="2026-12-08 23:52:45Z" end-time="2026-12-08 23:52:45Z" duration="0.000545" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2184" name="RejectedPairDoesNotPartiallyCommitAndStopOrPauseClearsSharedState" fullname="Neuralife.VirtualHand.Tests.UpperLimbRuntimeBilateralMotionTests.RejectedPairDoesNotPartiallyCommitAndStopOrPauseClearsSharedState" methodname="RejectedPairDoesNotPartiallyCommitAndStopOrPauseClearsSharedState" classname="Neuralife.VirtualHand.Tests.UpperLimbRuntimeBilateralMotionTests" runstate="Runnable" seed="1366657457" result="Passed" start-time="2026-12-08 23:52:45Z" end-time="2026-12-08 23:52:45Z" duration="0.000803" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2182" name="RuntimeAdvancesBothArmsThroughTheSharedPlanner" fullname="Neuralife.VirtualHand.Tests.UpperLimbRuntimeBilateralMotionTests.RuntimeAdvancesBothArmsThroughTheSharedPlanner" methodname="RuntimeAdvancesBothArmsThroughTheSharedPlanner" classname="Neuralife.VirtualHand.Tests.UpperLimbRuntimeBilateralMotionTests" runstate="Runnable" seed="1285186524" result="Passed" start-time="2026-12-08 23:52:45Z" end-time="2026-12-08 23:52:45Z" duration="0.000357" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2187" name="WristPosePredictorExtrapolatesBoundedLinearMotionAndKeepsProvenance" fullname="Neuralife.VirtualHand.Tests.UpperLimbRuntimeBilateralMotionTests.WristPosePredictorExtrapolatesBoundedLinearMotionAndKeepsProvenance" methodname="WristPosePredictorExtrapolatesBoundedLinearMotionAndKeepsProvenance" classname="Neuralife.VirtualHand.Tests.UpperLimbRuntimeBilateralMotionTests" runstate="Runnable" seed="1696782062" result="Passed" start-time="2026-12-08 23:52:45Z" end-time="2026-12-08 23:52:45Z" duration="0.001573" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2189" name="WristPosePredictorIsolatesSidesAndResetsOnSourceSwitch" fullname="Neuralife.VirtualHand.Tests.UpperLimbRuntimeBilateralMotionTests.WristPosePredictorIsolatesSidesAndResetsOnSourceSwitch" methodname="WristPosePredictorIsolatesSidesAndResetsOnSourceSwitch" classname="Neuralife.VirtualHand.Tests.UpperLimbRuntimeBilateralMotionTests" runstate="Runnable" seed="1753172024" result="Passed" start-time="2026-12-08 23:52:45Z" end-time="2026-12-08 23:52:45Z" duration="0.000259" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2190" name="WristPosePredictorRejectsNonmonotonicAndStaleSamplesAndClampsSpeed" fullname="Neuralife.VirtualHand.Tests.UpperLimbRuntimeBilateralMotionTests.WristPosePredictorRejectsNonmonotonicAndStaleSamplesAndClampsSpeed" methodname="WristPosePredictorRejectsNonmonotonicAndStaleSamplesAndClampsSpeed" classname="Neuralife.VirtualHand.Tests.UpperLimbRuntimeBilateralMotionTests" runstate="Runnable" seed="220159679" result="Passed" start-time="2026-12-08 23:52:45Z" end-time="2026-12-08 23:52:45Z" duration="0.000182" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2188" name="WristPosePredictorUsesShortestQuaternionArcAndAngularSpeedBound" fullname="Neuralife.VirtualHand.Tests.UpperLimbRuntimeBilateralMotionTests.WristPosePredictorUsesShortestQuaternionArcAndAngularSpeedBound" methodname="WristPosePredictorUsesShortestQuaternionArcAndAngularSpeedBound" classname="Neuralife.VirtualHand.Tests.UpperLimbRuntimeBilateralMotionTests" runstate="Runnable" seed="1458003750" result="Passed" start-time="2026-12-08 23:52:45Z" end-time="2026-12-08 23:52:45Z" duration="0.000474" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>
