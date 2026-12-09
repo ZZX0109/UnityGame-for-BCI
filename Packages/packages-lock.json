@@ -1,5 +1,11 @@
 {
   "dependencies": {
+    "com.neuralife.upper-limb-core": {
+      "version": "file:com.neuralife.upper-limb-core",
+      "depth": 0,
+      "source": "embedded",
+      "dependencies": {}
+    },
     "com.unity.burst": {
       "version": "1.8.21",
       "depth": 0,

@@ -62,21 +62,20 @@ namespace Neuralife.VirtualHand.PlayTests.R19
                     driver.statusText.GetComponent<Renderer>(),
                     contact.statusText.GetComponent<Renderer>(),
                     GameObject.Find("DropCatcher").GetComponent<Renderer>(),
-                }).ToDictionary(value => value, value => value.forceRenderingOff);
-            var visibleRenderers = new[] { surface.GetComponent<Renderer>(), table.GetComponent<Renderer>() }
-                .Concat(contact.handSamplers.Select(value => value.skinRenderer)).ToArray();
+                }).ToArray();
+            var visibleRenderers = new[] { surface.GetComponent<Renderer>(), table.GetComponent<Renderer>(),
+                contact.handSamplers[(int)FingerContactHand.Left].skinRenderer };
             Camera camera = GameObject.Find("ExperimentCamera").GetComponent<Camera>();
             Assert.That(driver.experimentCamera, Is.SameAs(camera));
-            Pose authoredCameraPose = new Pose(camera.transform.localPosition,
-                camera.transform.localRotation);
-            float authoredNearClip = camera.nearClipPlane;
-            float authoredFieldOfView = camera.fieldOfView;
             string captureDir = Environment.GetEnvironmentVariable(
                 "NEURALIFE_FINE_PINCH_EVIDENCE_DIR");
             driver.exportRelativePath = Path.Combine(
                 captureDir ?? Application.temporaryCachePath, "FinePinch.ndjson");
             driver.SelectScenario((int)PhysicalGraspScenario.FinePinch);
-            Assert.That(otherRenderers.Keys.All(value => value.forceRenderingOff), Is.True);
+            yield return null;
+            Assert.That(otherRenderers.All(value => value.forceRenderingOff), Is.True);
+            Assert.That(contact.handSamplers[(int)FingerContactHand.Right].skinRenderer.forceRenderingOff,
+                Is.True);
             Assert.That(visibleRenderers.All(value => value.enabled && !value.forceRenderingOff), Is.True);
             Assert.That(otherTargets.All(value => value.sceneCollider.enabled &&
                 value.sceneCollider.gameObject.activeInHierarchy), Is.True);
@@ -189,7 +188,7 @@ namespace Neuralife.VirtualHand.PlayTests.R19
             Assert.That(sphere.position.y - surface.bounds.extents.y,
                 Is.EqualTo(table.bounds.max.y).Within(0.002f));
             Assert.That(sphere.velocity.magnitude, Is.LessThan(0.03f));
-            Assert.That(otherRenderers.Keys.All(value => value.forceRenderingOff), Is.True);
+            Assert.That(otherRenderers.All(value => value.forceRenderingOff), Is.True);
             if (captureDir != null)
             {
                 CaptureScene(camera, captureDir, "04-settled.png");
@@ -197,21 +196,93 @@ namespace Neuralife.VirtualHand.PlayTests.R19
                     "The evidence should include contact, transport, and release above the table.");
             }
 
-            driver.SelectScenario((int)PhysicalGraspScenario.LeftToRightHandover);
-            Assert.That(otherRenderers.All(value =>
-                value.Key.forceRenderingOff == value.Value), Is.True,
-                "Selecting another preset must restore the authored visibility.");
-            Assert.That(Vector3.Distance(camera.transform.localPosition,
-                authoredCameraPose.position), Is.LessThan(0.0001f));
-            Assert.That(Quaternion.Angle(camera.transform.localRotation,
-                authoredCameraPose.rotation), Is.LessThan(0.01f));
-            Assert.That(camera.nearClipPlane, Is.EqualTo(authoredNearClip));
-            Assert.That(camera.fieldOfView, Is.EqualTo(authoredFieldOfView));
-            if (captureDir != null)
+        }
+
+        [UnityTest]
+        public IEnumerator ProductionScene_FramesPresetParticipantsAndTogglesDiagnostics()
+        {
+            yield return EditorSceneManager.LoadSceneInPlayMode(ScenePath,
+                new LoadSceneParameters(LoadSceneMode.Single));
+            yield return null;
+            var driver = UnityEngine.Object.FindObjectOfType<PhysicalGraspLabDriver>();
+            Assert.That(driver.SelectedScenario, Is.EqualTo(PhysicalGraspScenario.FinePinch));
+            string captureDir = Environment.GetEnvironmentVariable("NEURALIFE_FINE_PINCH_EVIDENCE_DIR");
+            Camera camera = driver.experimentCamera;
+            var left = driver.contactDriver.handSamplers[(int)FingerContactHand.Left];
+            var right = driver.contactDriver.handSamplers[(int)FingerContactHand.Right];
+            var presets = new[]
             {
+                (PhysicalGraspScenario.LeftCubePlacement, new[] {202}, true, false, "carry_to_goal"),
+                (PhysicalGraspScenario.RightSphereRotation, new[] {101}, false, true, "rotate_about_y"),
+                (PhysicalGraspScenario.CylinderTransport, new[] {303}, true, false, "transport_z"),
+                (PhysicalGraspScenario.LeftToRightHandover, new[] {101}, true, true, "receiver_contact"),
+                (PhysicalGraspScenario.RightToLeftHandover, new[] {303}, true, true, "receiver_contact"),
+                (PhysicalGraspScenario.IndependentObjects, new[] {101, 202}, true, true, "independent_motion"),
+                (PhysicalGraspScenario.TrackingLossRecovery, new[] {202}, true, false, "recovered_transport"),
+                (PhysicalGraspScenario.StaleDuplicateProtection, new[] {101}, true, false, "fresh_epoch_hold"),
+                (PhysicalGraspScenario.ReleasedObjectIndependence, new[] {303}, true, false, "move_before_release"),
+                (PhysicalGraspScenario.InsufficientContactRefusal, new[] {101}, true, false, "single_index_attempts_power"),
+                (PhysicalGraspScenario.MassFrictionComparison, new[] {202}, true, false, "high_profile_motion"),
+            };
+            var failures = new List<string>();
+            foreach (var (scenario, objects, showLeft, showRight, phase) in presets)
+            {
+                driver.SelectScenario((int)scenario);
+                driver.StartAutoDemo();
+                for (int step = 0; step < 420 && !driver.Records.Any(row => row.phase == phase); step++)
+                    yield return new WaitForFixedUpdate();
+                driver.StopAutoDemo();
                 yield return null;
-                CaptureScene(camera, captureDir, "05-other-preset.png");
+                if (!driver.Records.Any(row => row.phase == phase))
+                    failures.Add(scenario + " could not reach " + phase);
+                if (left.skinRenderer.forceRenderingOff == showLeft ||
+                    right.skinRenderer.forceRenderingOff == showRight)
+                    failures.Add(scenario + " showed the wrong hands");
+                foreach (var target in driver.targets)
+                {
+                    bool visible = objects.Contains(target.objectId);
+                    if (!target.sceneCollider.enabled ||
+                        target.GetComponentsInChildren<Renderer>(true).Any(renderer =>
+                            renderer.enabled && renderer.forceRenderingOff == visible))
+                        failures.Add(scenario + " did not preserve the presentation-only state for " + target.objectId);
+                    if (visible && !PointInFrame(camera, target.sceneCollider.bounds.center))
+                        failures.Add(scenario + " cropped object " + target.objectId);
+                }
+
+                bool handover = phase == "receiver_contact";
+                if (handover && (!PointInFrame(camera, left.PalmReference.position) ||
+                                 !PointInFrame(camera, right.PalmReference.position)))
+                    failures.Add(scenario + " cropped one of the hands during the exchange");
+
+                if (driver.goalZones.Any(goal => !goal.goalZone.GetComponent<Renderer>().forceRenderingOff) ||
+                    driver.contactDriver.contactNormalLines.Any(line => !line.forceRenderingOff))
+                    failures.Add(scenario + " showed diagnostics by default");
+                CaptureScene(camera, captureDir, scenario + ".png");
+
+                if (scenario == PhysicalGraspScenario.LeftCubePlacement)
+                {
+                    driver.ShowDiagnostics = true;
+                    yield return null;
+                    var goal = driver.goalZones.Single(binding => binding.objectId == 202).goalZone;
+                    Assert.That(goal.GetComponent<Renderer>().forceRenderingOff, Is.False);
+                    Assert.That(driver.contactDriver.contactNormalLines.Take(5)
+                        .All(line => !line.forceRenderingOff), Is.True);
+                    Assert.That(driver.statusText.GetComponent<Renderer>().forceRenderingOff, Is.True);
+                    Assert.That(driver.contactDriver.statusText.GetComponent<Renderer>().forceRenderingOff, Is.True);
+                    CaptureScene(camera, captureDir, "LeftCubePlacement-Diagnostics.png");
+                    driver.ShowDiagnostics = false;
+                    yield return null;
+                    Assert.That(goal.GetComponent<Renderer>().forceRenderingOff, Is.True);
+                }
             }
+            Assert.That(failures, Is.Empty, string.Join("\n", failures));
+        }
+
+        static bool PointInFrame(Camera camera, Vector3 world)
+        {
+            Vector3 point = camera.WorldToViewportPoint(world);
+            return point.z > camera.nearClipPlane && point.x > 0.02f && point.x < 0.98f &&
+                   point.y > 0.02f && point.y < 0.98f;
         }
 
         static void AssertBallInFinePinchFrame(Camera camera, Vector3 center)
@@ -224,6 +295,8 @@ namespace Neuralife.VirtualHand.PlayTests.R19
 
         static void CaptureScene(Camera camera, string directory, string name)
         {
+            if (string.IsNullOrEmpty(directory))
+                return;
             const int width = 1440, height = 810;
             var target = RenderTexture.GetTemporary(width, height, 24);
             var image = new Texture2D(width, height, TextureFormat.RGB24, false);

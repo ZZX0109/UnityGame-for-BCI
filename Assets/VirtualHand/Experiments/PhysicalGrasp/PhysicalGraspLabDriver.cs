@@ -11,6 +11,7 @@ using Neuralife.VirtualHand.Interaction.Grasp;
 using Neuralife.VirtualHand.Interaction.Grasp.Physics;
 using Neuralife.VirtualHand.Interaction.Grasp.Preview;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
 {
@@ -98,6 +99,11 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         public Renderer dropCatcherRenderer;
         public Camera experimentCamera;
         public bool showOnGui = true;
+        [SerializeField] bool acceptanceEntry;
+        [SerializeField] Material propInspectionMaterial;
+
+        const string UpperLimbScenePath =
+            "Assets/VirtualHand/Experiments/UpperLimbCore/NeuralifeUpperLimbLab.unity";
 
         [Serializable]
         public sealed class PhysicalTraceRecord
@@ -222,7 +228,9 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         readonly List<PhysicalTraceRecord> _records = new List<PhysicalTraceRecord>();
         readonly List<string> _archivedContactSessions = new List<string>();
         readonly List<string> _archivedExecutorSessions = new List<string>();
-        readonly List<Renderer> _finePinchSuppressedRenderers = new List<Renderer>();
+        readonly Dictionary<Renderer, bool> _authoredRendering = new Dictionary<Renderer, bool>();
+        readonly Dictionary<Renderer, Material[]> _opaqueMaterials = new Dictionary<Renderer, Material[]>();
+        readonly Dictionary<Material, Material> _inspectionMaterials = new Dictionary<Material, Material>();
         readonly Dictionary<int, PhysicalGraspBody> _bodyById =
             new Dictionary<int, PhysicalGraspBody>();
         readonly Dictionary<int, GraspGeometryTarget> _targetById =
@@ -252,11 +260,19 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         bool _autoComplete;
         bool _manualStepRequested;
         bool _finePinchProfileActive;
-        bool _finePinchPresentationActive;
-        Camera _framedFinePinchCamera;
-        Pose _cameraPoseBeforeFinePinch;
-        float _cameraNearClipBeforeFinePinch;
-        float _cameraFieldOfViewBeforeFinePinch;
+        bool _presentationDirty = true;
+        bool _framingDirty = true;
+        bool _showDiagnostics;
+        bool _opaqueProps;
+        bool _browseScenarios;
+        bool _showManualSelection;
+        float _framedAspect;
+        Camera _framedCamera;
+        Pose _authoredCameraPose;
+        float _authoredNearClip;
+        float _authoredFieldOfView;
+        CameraClearFlags _authoredClearFlags;
+        Color _authoredBackground;
         float _originalSphereRadiusM;
         Vector3 _originalSphereScale;
         bool _originalUsePreferredDepth;
@@ -271,10 +287,34 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         public PhysicalGraspPattern SelectedPattern =>
             (PhysicalGraspPattern)_selectedPatternIndex;
         public bool AutoComplete => _autoComplete;
+        public bool ShowDiagnostics
+        {
+            get => _showDiagnostics;
+            set
+            {
+                if (_showDiagnostics == value)
+                    return;
+                _showDiagnostics = value;
+                _presentationDirty = true;
+            }
+        }
+
+        public bool OpenUpperLimbControls() =>
+            SceneUtility.GetBuildIndexByScenePath(UpperLimbScenePath) >= 0 &&
+            SceneManager.LoadSceneAsync(UpperLimbScenePath, LoadSceneMode.Single) != null;
+
+        bool UsesStandalonePresentation => showOnGui && !externalExperimentControl &&
+            gameObject.scene == SceneManager.GetActiveScene();
+
+        bool ShowsTransparentProps => propInspectionMaterial && !_opaqueProps &&
+            SelectedScenario != PhysicalGraspScenario.FinePinch &&
+            SelectedScenario != PhysicalGraspScenario.InsufficientContactRefusal;
 
         void Start()
         {
             Initialize();
+            if (acceptanceEntry && UsesStandalonePresentation)
+                SelectScenario((int)PhysicalGraspScenario.FinePinch);
             _nextAutoStepTime = Time.fixedTime;
             UpdateStatus();
         }
@@ -284,7 +324,6 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             if (!_initialized)
                 Initialize();
 
-            RefreshFinePinchPresentation();
             if (externalExperimentControl)
                 return;
 
@@ -308,10 +347,12 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 Time.fixedDeltaTime);
         }
 
+        void LateUpdate() => RefreshPresentation();
+
         void OnDisable()
         {
             autoRun = false;
-            RestoreFinePinchPresentation();
+            RestorePresentation();
             if (_initialized && executor != null)
                 executor.ReleaseAll();
         }
@@ -414,6 +455,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             int count = Enum.GetValues(typeof(PhysicalGraspScenario)).Length;
             PhysicalGraspScenario previous = SelectedScenario;
             _selectedScenarioIndex = Wrap(scenarioIndex, count);
+            _showManualSelection = false;
+            _presentationDirty = _framingDirty = true;
             RebuildScenarioStages();
             if (_initialized && previous != SelectedScenario &&
                 (previous == PhysicalGraspScenario.FinePinch ||
@@ -435,6 +478,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 throw new ArgumentOutOfRangeException(nameof(objectId),
                     "objectId is not registered in this lab");
             _selectedBodyIndex = index;
+            _showManualSelection = !autoRun;
+            _presentationDirty = _framingDirty = true;
             _lastStatus = "object selected: " + objectId;
             UpdateStatus();
         }
@@ -539,6 +584,13 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 return;
             }
 
+            bool showManualSelection = useManualSelections &&
+                SelectedScenario != PhysicalGraspScenario.FinePinch;
+            if (_showManualSelection != showManualSelection)
+            {
+                _showManualSelection = showManualSelection;
+                _presentationDirty = _framingDirty = true;
+            }
             DemoStage source = _scenarioStages[_stageIndex];
             DemoStage stage = ResolveStage(source, useManualSelections);
             if (_stageRepeat == 0)
@@ -597,7 +649,11 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 _selectedBodyIndex = Array.IndexOf(physicalBodies, canonical);
                 return source;
             }
+            return ResolveManualStage(source);
+        }
 
+        DemoStage ResolveManualStage(DemoStage source)
+        {
             var value = CloneStage(source);
             value.Pattern = SelectedPattern;
             GraspGeometryTarget selectedTarget = _targetById[SelectedObjectId];
@@ -922,7 +978,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             Array.Clear(_anchors, 0, _anchors.Length);
             ResetReplayWristPoses();
             PrimeSeparatedReplay();
-            RefreshFinePinchPresentation();
+            _presentationDirty = _framingDirty = true;
         }
 
         void ArchiveCurrentEvidenceSession()
@@ -1124,86 +1180,246 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             _finePinchProfileActive = enabled;
         }
 
-        void RefreshFinePinchPresentation()
+        void RefreshPresentation()
         {
-            bool active = _finePinchProfileActive && !externalExperimentControl &&
-                isActiveAndEnabled;
-            if (active == _finePinchPresentationActive)
+            if (!_initialized)
                 return;
-            if (!active)
+            if (!UsesStandalonePresentation)
             {
-                RestoreFinePinchPresentation();
+                if (_authoredRendering.Count != 0 || _framedCamera)
+                    RestorePresentation();
                 return;
             }
 
-            // Suppress drawing only. The scene's unchanged bodies, triggers and
-            // contact probes still participate in simulation and trace export.
+            float aspect = experimentCamera ? Mathf.Max(0.5f, experimentCamera.aspect) : 1f;
+            bool refit = _framingDirty || !Mathf.Approximately(aspect, _framedAspect);
+            if (!_presentationDirty && !refit)
+                return;
+            _presentationDirty = _framingDirty = false;
+            _framedAspect = aspect;
+
+            var visibleObjects = new HashSet<int>();
+            var visibleGoals = new HashSet<int>();
+            bool left = false;
+            bool right = false;
+            Vector3 leftTravel = Vector3.zero;
+            Vector3 rightTravel = Vector3.zero;
+            var travel = new Bounds(Vector3.zero, Vector3.zero);
+            foreach (DemoStage source in _scenarioStages)
+            {
+                DemoStage stage = _showManualSelection ? ResolveManualStage(source) : source;
+                int objectId = BodyForShape(stage.PrimaryShape).objectId;
+                visibleObjects.Add(objectId);
+                left |= IncludeHandTarget(stage.LeftDirective, stage.LeftShape, visibleObjects, visibleGoals);
+                right |= IncludeHandTarget(stage.RightDirective, stage.RightShape, visibleObjects, visibleGoals);
+                if (stage.ExpectGoal)
+                    visibleGoals.Add(objectId);
+
+                leftTravel += stage.LeftMotion * stage.Repeats;
+                rightTravel += stage.RightMotion * stage.Repeats;
+                travel.Encapsulate(leftTravel);
+                travel.Encapsulate(rightTravel);
+            }
+
+            var pair = contactDriver.inputRouter.controllerPair;
+            SetRenderersVisible(pair.leftWrist, left);
+            SetRenderersVisible(pair.rightWrist, right);
+            Bounds? workArea = null;
             foreach (GraspGeometryTarget target in targets)
-                if (target.shape != GraspGeometryTarget.SurfaceShape.Sphere)
-                    foreach (Renderer renderer in target.GetComponentsInChildren<Renderer>(true))
-                        SuppressFinePinchRenderer(renderer);
-            foreach (PhysicalGraspGoalBinding goal in _goalById.Values)
-                SuppressFinePinchRenderer(goal.goalZone.GetComponent<Renderer>());
-
-            SuppressFinePinchRenderer(dropCatcherRenderer);
-            if (statusText != null)
-                SuppressFinePinchRenderer(statusText.GetComponent<Renderer>());
-            if (contactDriver.statusText != null)
-                SuppressFinePinchRenderer(contactDriver.statusText.GetComponent<Renderer>());
-            foreach (Transform marker in contactDriver.contactPointMarkers)
-                if (marker != null)
-                    SuppressFinePinchRenderer(marker.GetComponent<Renderer>());
-            foreach (LineRenderer line in contactDriver.contactNormalLines)
-                SuppressFinePinchRenderer(line);
-            FrameFinePinchCamera();
-            _finePinchPresentationActive = true;
-        }
-
-        void FrameFinePinchCamera()
-        {
-            if (experimentCamera == null || !experimentCamera.isActiveAndEnabled)
-                return;
-
-            _framedFinePinchCamera = experimentCamera;
-            Transform cameraTransform = experimentCamera.transform;
-            _cameraPoseBeforeFinePinch = new Pose(cameraTransform.localPosition,
-                cameraTransform.localRotation);
-            _cameraNearClipBeforeFinePinch = experimentCamera.nearClipPlane;
-            _cameraFieldOfViewBeforeFinePinch = experimentCamera.fieldOfView;
-
-            // Frame the entire path from the resting ball to the far end of
-            // the transfer. Keep the view fixed while the ball is held and falls.
-            Vector3 origin = BodyForShape(GraspGeometryTarget.SurfaceShape.Sphere).body.position;
-            cameraTransform.position = origin + new Vector3(0.245f, 0.205f, -0.215f);
-            cameraTransform.LookAt(origin + new Vector3(0.049f, 0.035f, 0.012f));
-            experimentCamera.nearClipPlane = 0.03f;
-            experimentCamera.fieldOfView = 48f;
-        }
-
-        void SuppressFinePinchRenderer(Renderer renderer)
-        {
-            if (renderer == null || renderer.forceRenderingOff)
-                return;
-            renderer.forceRenderingOff = true;
-            _finePinchSuppressedRenderers.Add(renderer);
-        }
-
-        void RestoreFinePinchPresentation()
-        {
-            foreach (Renderer renderer in _finePinchSuppressedRenderers)
-                if (renderer != null)
-                    renderer.forceRenderingOff = false;
-            _finePinchSuppressedRenderers.Clear();
-
-            if (_framedFinePinchCamera != null)
             {
-                _framedFinePinchCamera.transform.SetLocalPositionAndRotation(
-                    _cameraPoseBeforeFinePinch.position, _cameraPoseBeforeFinePinch.rotation);
-                _framedFinePinchCamera.nearClipPlane = _cameraNearClipBeforeFinePinch;
-                _framedFinePinchCamera.fieldOfView = _cameraFieldOfViewBeforeFinePinch;
+                bool visible = visibleObjects.Contains(target.objectId);
+                foreach (Renderer renderer in target.GetComponentsInChildren<Renderer>(true))
+                {
+                    SetRendererVisible(renderer, visible);
+                    SetPropTransparency(renderer, visible && ShowsTransparentProps);
+                }
+                if (visible)
+                {
+                    Bounds bounds = target.sceneCollider.bounds;
+                    if (workArea.HasValue)
+                    {
+                        Bounds combined = workArea.Value;
+                        combined.Encapsulate(bounds);
+                        workArea = combined;
+                    }
+                    else
+                        workArea = bounds;
+                }
             }
-            _framedFinePinchCamera = null;
-            _finePinchPresentationActive = false;
+            foreach (PhysicalGraspGoalBinding goal in _goalById.Values)
+            {
+                bool used = visibleGoals.Contains(goal.objectId);
+                SetRenderersVisible(goal.goalZone, _showDiagnostics && used);
+                if (used && workArea.HasValue)
+                {
+                    Bounds combined = workArea.Value;
+                    combined.Encapsulate(goal.goalZone.bounds);
+                    workArea = combined;
+                }
+            }
+
+            SetRendererVisible(dropCatcherRenderer, false);
+            SetRenderersVisible(statusText, false);
+            SetRenderersVisible(contactDriver.statusText, false);
+            for (int i = 0; i < contactDriver.contactPointMarkers.Length; i++)
+                SetRenderersVisible(contactDriver.contactPointMarkers[i],
+                    _showDiagnostics && (i < 5 ? left : right));
+            for (int i = 0; i < contactDriver.contactNormalLines.Length; i++)
+                SetRendererVisible(contactDriver.contactNormalLines[i],
+                    _showDiagnostics && (i < 5 ? left : right));
+
+            if (refit && workArea.HasValue)
+                FrameWorkArea(workArea.Value, travel, aspect);
+        }
+
+        bool IncludeHandTarget(HandDirective directive, GraspGeometryTarget.SurfaceShape shape,
+            HashSet<int> visibleObjects, HashSet<int> visibleGoals)
+        {
+            if (directive == HandDirective.Away)
+                return false;
+            int objectId = BodyForShape(shape).objectId;
+            visibleObjects.Add(objectId);
+            if (directive == HandDirective.SeekGoal)
+                visibleGoals.Add(objectId);
+            return true;
+        }
+
+        void SetRenderersVisible(Component root, bool visible)
+        {
+            if (!root)
+                return;
+            foreach (Renderer renderer in root.GetComponentsInChildren<Renderer>(true))
+                SetRendererVisible(renderer, visible);
+        }
+
+        void SetRendererVisible(Renderer renderer, bool visible)
+        {
+            if (!renderer)
+                return;
+            if (!_authoredRendering.TryGetValue(renderer, out bool authored))
+            {
+                authored = renderer.forceRenderingOff;
+                _authoredRendering.Add(renderer, authored);
+            }
+            renderer.forceRenderingOff = authored || !visible;
+        }
+
+        void SetPropTransparency(Renderer renderer, bool transparent)
+        {
+            if (_opaqueMaterials.TryGetValue(renderer, out Material[] authored))
+            {
+                if (!transparent)
+                {
+                    renderer.sharedMaterials = authored;
+                    _opaqueMaterials.Remove(renderer);
+                }
+                return;
+            }
+
+            if (!transparent)
+                return;
+
+            authored = renderer.sharedMaterials;
+            var visibleThrough = new Material[authored.Length];
+            for (int i = 0; i < authored.Length; i++)
+            {
+                Material material = authored[i];
+                if (!material || !material.HasProperty("_Color"))
+                {
+                    visibleThrough[i] = material;
+                    continue;
+                }
+                if (!_inspectionMaterials.TryGetValue(material, out Material inspection))
+                {
+                    inspection = new Material(propInspectionMaterial);
+                    Color color = material.color;
+                    color.a = 0.36f;
+                    inspection.color = color;
+                    _inspectionMaterials.Add(material, inspection);
+                }
+                visibleThrough[i] = inspection;
+            }
+            _opaqueMaterials.Add(renderer, authored);
+            renderer.sharedMaterials = visibleThrough;
+        }
+
+        void FrameWorkArea(Bounds workArea, Bounds travel, float aspect)
+        {
+            if (!experimentCamera || !experimentCamera.isActiveAndEnabled)
+                return;
+            Transform view = experimentCamera.transform;
+            if (!_framedCamera)
+            {
+                _framedCamera = experimentCamera;
+                _authoredCameraPose = new Pose(view.localPosition, view.localRotation);
+                _authoredNearClip = experimentCamera.nearClipPlane;
+                _authoredFieldOfView = experimentCamera.fieldOfView;
+                _authoredClearFlags = experimentCamera.clearFlags;
+                _authoredBackground = experimentCamera.backgroundColor;
+            }
+
+            bool closeUp = SelectedScenario == PhysicalGraspScenario.FinePinch;
+            float sideRoom = closeUp ? 0.075f : 0.22f;
+            float handRoom = closeUp ? 0.085f : 0.20f;
+            workArea.SetMinMax(
+                workArea.min + travel.min - new Vector3(sideRoom, 0.02f, sideRoom),
+                workArea.max + travel.max + new Vector3(sideRoom, handRoom, sideRoom));
+
+            // A fixed overhead three-quarter view keeps the exchange readable without
+            // chasing a Rigidbody, cropping a receiver, or changing the simulation.
+            Vector3 towardCamera = closeUp ? new Vector3(0.64f, 0.64f, -0.66f) :
+                new Vector3(0f, 1.12f, -0.95f);
+            Quaternion orientation = Quaternion.LookRotation(-towardCamera, Vector3.up);
+            Quaternion toView = Quaternion.Inverse(orientation);
+            const float fieldOfView = 46f;
+            float verticalSlope = Mathf.Tan(fieldOfView * 0.5f * Mathf.Deg2Rad) * 0.86f;
+            float horizontalSlope = verticalSlope * aspect;
+            float distance = 0.1f;
+            Vector3 extents = workArea.extents;
+            for (int corner = 0; corner < 8; corner++)
+            {
+                Vector3 offset = new Vector3(
+                    (corner & 1) == 0 ? -extents.x : extents.x,
+                    (corner & 2) == 0 ? -extents.y : extents.y,
+                    (corner & 4) == 0 ? -extents.z : extents.z);
+                Vector3 point = toView * offset;
+                distance = Mathf.Max(distance, Mathf.Abs(point.x) / horizontalSlope - point.z,
+                    Mathf.Abs(point.y) / verticalSlope - point.z);
+            }
+
+            view.SetPositionAndRotation(workArea.center + towardCamera.normalized * distance,
+                orientation);
+            experimentCamera.fieldOfView = fieldOfView;
+            experimentCamera.nearClipPlane = closeUp ? 0.02f : 0.05f;
+            experimentCamera.clearFlags = CameraClearFlags.SolidColor;
+            experimentCamera.backgroundColor = new Color(0.19f, 0.24f, 0.31f);
+        }
+
+        void RestorePresentation()
+        {
+            foreach (var entry in _authoredRendering)
+                if (entry.Key)
+                    entry.Key.forceRenderingOff = entry.Value;
+            _authoredRendering.Clear();
+            foreach (var entry in _opaqueMaterials)
+                if (entry.Key)
+                    entry.Key.sharedMaterials = entry.Value;
+            _opaqueMaterials.Clear();
+            foreach (Material material in _inspectionMaterials.Values)
+                Destroy(material);
+            _inspectionMaterials.Clear();
+
+            if (_framedCamera)
+            {
+                _framedCamera.transform.SetLocalPositionAndRotation(
+                    _authoredCameraPose.position, _authoredCameraPose.rotation);
+                _framedCamera.nearClipPlane = _authoredNearClip;
+                _framedCamera.fieldOfView = _authoredFieldOfView;
+                _framedCamera.clearFlags = _authoredClearFlags;
+                _framedCamera.backgroundColor = _authoredBackground;
+                _framedCamera = null;
+            }
+            _presentationDirty = _framingDirty = true;
         }
 
         void ResetReplayWristPoses()
@@ -1325,66 +1541,122 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
 
         void OnGUI()
         {
-            if (!showOnGui || !_initialized)
+            if (!UsesStandalonePresentation || !_initialized)
                 return;
-            GUILayout.BeginArea(new Rect(12f, 12f, 360f, 310f), GUI.skin.box);
-            GUILayout.Label("R19 Physical Grasp Lab — REPLAY / Unity simulation");
-            GUILayout.Label(SelectedScenario + " | " + _lastStatus);
+
+            GUILayout.BeginArea(new Rect(12f, 12f, 344f, 280f));
+            GUILayout.BeginVertical(GUI.skin.box);
+            if (acceptanceEntry)
+            {
+                if (GUILayout.Button("Upper limb controls"))
+                    OpenUpperLimbControls();
+
+                bool browse = GUILayout.Toggle(_browseScenarios, "Browse all scenarios");
+                if (browse != _browseScenarios)
+                {
+                    _browseScenarios = browse;
+                    if (!browse && SelectedScenario != PhysicalGraspScenario.FinePinch)
+                        BrowseToScenario((int)PhysicalGraspScenario.FinePinch);
+                }
+            }
+
+            GUILayout.Label(SelectedScenario + "  |  Replay", GUI.skin.box);
+            if (ShowsTransparentProps)
+                GUILayout.Label("Transparent props reveal replay overlap.");
+            if (!acceptanceEntry || _browseScenarios)
+            {
+                GUILayout.BeginHorizontal();
+                if (GUILayout.Button("< Scenario"))
+                    BrowseToScenario(_selectedScenarioIndex - 1);
+                if (GUILayout.Button("Scenario >"))
+                    BrowseToScenario(_selectedScenarioIndex + 1);
+                GUILayout.EndHorizontal();
+            }
+
             GUILayout.BeginHorizontal();
-            if (GUILayout.Button("< Scenario"))
-                SelectScenario(_selectedScenarioIndex - 1);
-            if (GUILayout.Button("Scenario >"))
-                SelectScenario(_selectedScenarioIndex + 1);
+            if (GUILayout.Button("Step"))
+                StepDemo();
+            if (GUILayout.Button(autoRun ? "Pause" : "Play replay"))
+            {
+                if (autoRun) StopAutoDemo(); else StartAutoDemo();
+            }
+            if (GUILayout.Button("Reset"))
+                ResetLab();
             GUILayout.EndHorizontal();
+
+            ShowDiagnostics = GUILayout.Toggle(ShowDiagnostics, "Diagnostics");
+            GUILayout.EndVertical();
+            GUILayout.EndArea();
+
+            if (_showDiagnostics)
+                DrawDiagnostics();
+        }
+
+        void BrowseToScenario(int index)
+        {
+            var previous = SelectedScenario;
+            SelectScenario(index);
+            // Crossing FinePinch already resets its calibrated sphere and rig sampling.
+            if (previous != PhysicalGraspScenario.FinePinch &&
+                SelectedScenario != PhysicalGraspScenario.FinePinch)
+                ResetLab();
+            DemoStage first = _scenarioStages[0];
+            _selectedBodyIndex = Array.IndexOf(physicalBodies, BodyForShape(first.PrimaryShape));
+            _selectedPatternIndex = (int)first.Pattern;
+        }
+
+        void DrawDiagnostics()
+        {
+            float width = Mathf.Min(336f, Screen.width - 24f);
+            float top = Screen.width >= 740 ? 12f : 184f;
+            GUILayout.BeginArea(new Rect(Screen.width - width - 12f, top, width, Screen.height - top - 12f));
+            GUILayout.BeginVertical(GUI.skin.box);
+            if (statusText)
+                GUILayout.Label(statusText.text);
+            if (contactDriver.statusText)
+                GUILayout.Label(contactDriver.statusText.text);
+            bool opaque = GUILayout.Toggle(_opaqueProps, "Opaque props");
+            if (opaque != _opaqueProps)
+            {
+                _opaqueProps = opaque;
+                _presentationDirty = true;
+            }
             bool controlsEnabled = GUI.enabled;
             GUI.enabled &= SelectedScenario != PhysicalGraspScenario.FinePinch;
             GUILayout.BeginHorizontal();
             if (GUILayout.Button("< Object"))
-                SelectObject(physicalBodies[Wrap(_selectedBodyIndex - 1,
-                    physicalBodies.Length)].objectId);
-            GUILayout.Label(SelectedObjectId.ToString(CultureInfo.InvariantCulture),
-                GUILayout.Width(70f));
+                SelectObject(physicalBodies[Wrap(_selectedBodyIndex - 1, physicalBodies.Length)].objectId);
+            GUILayout.Label(SelectedObjectId.ToString(CultureInfo.InvariantCulture));
             if (GUILayout.Button("Object >"))
-                SelectObject(physicalBodies[Wrap(_selectedBodyIndex + 1,
-                    physicalBodies.Length)].objectId);
+                SelectObject(physicalBodies[Wrap(_selectedBodyIndex + 1, physicalBodies.Length)].objectId);
             GUILayout.EndHorizontal();
             GUILayout.BeginHorizontal();
             if (GUILayout.Button("< Pattern"))
                 SelectGraspMode(_selectedPatternIndex - 1);
-            GUILayout.Label(SelectedPattern.ToString(), GUILayout.Width(130f));
+            GUILayout.Label(SelectedPattern.ToString());
             if (GUILayout.Button("Pattern >"))
                 SelectGraspMode(_selectedPatternIndex + 1);
             GUILayout.EndHorizontal();
             GUI.enabled = controlsEnabled;
+
             GUILayout.BeginHorizontal();
-            if (GUILayout.Button("Step")) StepDemo();
-            if (GUILayout.Button(autoRun ? "Pause" : "Auto"))
-            {
-                if (autoRun) StopAutoDemo(); else StartAutoDemo();
-            }
-            if (GUILayout.Button("Reset")) ResetLab();
-            GUILayout.EndHorizontal();
-            GUILayout.BeginHorizontal();
-            if (GUILayout.Button("Mass -"))
-                SetMass(Mathf.Max(0.02f,
-                    physicalBodies[_selectedBodyIndex].massKg - 0.05f));
-            if (GUILayout.Button("Mass +"))
-                SetMass(physicalBodies[_selectedBodyIndex].massKg + 0.05f);
+            PhysicalGraspBody body = physicalBodies[_selectedBodyIndex];
+            if (GUILayout.Button("Mass -")) SetMass(Mathf.Max(0.02f, body.massKg - 0.05f));
+            if (GUILayout.Button("Mass +")) SetMass(body.massKg + 0.05f);
             if (GUILayout.Button("Friction -"))
             {
-                PhysicalGraspBody body = physicalBodies[_selectedBodyIndex];
-                float value = Mathf.Max(0f, body.staticFriction - 0.10f);
-                SetFriction(value, Mathf.Min(value, body.dynamicFriction));
+                float friction = Mathf.Max(0f, body.staticFriction - 0.10f);
+                SetFriction(friction, Mathf.Min(friction, body.dynamicFriction));
             }
             if (GUILayout.Button("Friction +"))
             {
-                PhysicalGraspBody body = physicalBodies[_selectedBodyIndex];
-                float value = Mathf.Min(1f, body.staticFriction + 0.10f);
-                SetFriction(value, Mathf.Min(value, body.dynamicFriction + 0.10f));
+                float friction = Mathf.Min(1f, body.staticFriction + 0.10f);
+                SetFriction(friction, Mathf.Min(friction, body.dynamicFriction + 0.10f));
             }
             GUILayout.EndHorizontal();
-            if (GUILayout.Button("Export physical trace")) ExportConfiguredPath();
-            GUILayout.Label("No device/force/clinical claim. Outcome is measured, never fabricated.");
+            if (GUILayout.Button("Export physical trace"))
+                ExportConfiguredPath();
+            GUILayout.EndVertical();
             GUILayout.EndArea();
         }
 

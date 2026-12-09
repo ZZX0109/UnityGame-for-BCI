@@ -4145,7 +4145,7 @@ MonoBehaviour:
     goalZone: {fileID: 868948493}
   - objectId: 303
     goalZone: {fileID: 852993657}
-  autoRun: 1
+  autoRun: 0
   autoStepIntervalS: 0.12
   replaySourceStepS: 0.016666668
   resetSettleDelayS: 0.05
@@ -4154,6 +4154,8 @@ MonoBehaviour:
   dropCatcherRenderer: {fileID: 1517878972}
   experimentCamera: {fileID: 519507747}
   showOnGui: 1
+  acceptanceEntry: 1
+  propInspectionMaterial: {fileID: 298243932}
 --- !u!1001 &1633536557
 PrefabInstance:
   m_ObjectHideFlags: 0
