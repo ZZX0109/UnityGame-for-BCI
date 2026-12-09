@@ -1,9 +1,13 @@
 #if UNITY_EDITOR
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using Neuralife.VirtualHand.Experiments.PhysicalGrasp;
+using Neuralife.VirtualHand.Interaction;
+using Neuralife.VirtualHand.Interaction.Grasp;
+using Neuralife.VirtualHand.Interaction.Grasp.Physics;
 using NUnit.Framework;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -18,6 +22,198 @@ namespace Neuralife.VirtualHand.PlayTests.R19
             "Assets/VirtualHand/Experiments/PhysicalGrasp/PhysicalGraspLab.unity";
         const string TraceRelativePath =
             "evidence/R19/traces/LeftCubePlacement.ndjson";
+
+        [Serializable]
+        sealed class FinePinchGeometryRow
+        {
+            public string record_kind;
+            public string phase;
+            public string hand;
+            public string finger;
+            public int object_id;
+            public long revision;
+            public float signed_distance_m;
+        }
+
+        [UnityTest]
+        public IEnumerator ProductionScene_FinePinchLiftsTranslatesAndReleases()
+        {
+            yield return EditorSceneManager.LoadSceneInPlayMode(ScenePath,
+                new LoadSceneParameters(LoadSceneMode.Single));
+            var driver = UnityEngine.Object.FindObjectOfType<PhysicalGraspLabDriver>();
+            Assert.That(driver, Is.Not.Null);
+            driver.StopAutoDemo();
+            driver.Initialize();
+            const int objectId = 101;
+            Rigidbody sphere = driver.physicalBodies.Single(
+                value => value.objectId == objectId).body;
+            var surface = (SphereCollider)driver.targets.Single(
+                value => value.objectId == objectId).sceneCollider;
+            var table = GameObject.Find("StaticTable").GetComponent<Collider>();
+            string captureDir = Environment.GetEnvironmentVariable(
+                "NEURALIFE_FINE_PINCH_EVIDENCE_DIR");
+            driver.exportRelativePath = Path.Combine(
+                captureDir ?? Application.temporaryCachePath, "FinePinch.ndjson");
+            driver.SelectScenario((int)PhysicalGraspScenario.FinePinch);
+            driver.StartAutoDemo();
+            Vector3 start = sphere.position;
+
+            var contacts = new List<FingerContactEvent>();
+            var transitions = new List<GraspTransition>();
+            Camera camera = captureDir == null ? null :
+                GameObject.Find("ExperimentCamera").GetComponent<Camera>();
+            Renderer[] overlays = camera == null ? Array.Empty<Renderer>() :
+                driver.goalZones.Select(value => value.goalZone.GetComponent<Renderer>())
+                    .Concat(UnityEngine.Object.FindObjectsOfType<TextMesh>()
+                        .Select(value => value.GetComponent<Renderer>()))
+                    .Where(value => value != null && value.enabled).ToArray();
+            bool capturedGrip = false, capturedMove = false, capturedDrop = false;
+            int rows = 0, dropCaptureStep = -1;
+            for (int step = 0; step < 480 && !driver.AutoComplete; step++)
+            {
+                yield return new WaitForFixedUpdate();
+                if (step == dropCaptureStep && sphere.position.y - start.y > 0.010f)
+                {
+                    CaptureFinePinch(camera, overlays, start, captureDir, "03-drop.png");
+                    capturedDrop = true;
+                }
+                if (rows == driver.Records.Count)
+                    continue;
+
+                rows = driver.Records.Count;
+                contacts.AddRange(driver.contactDriver.LastContactEvents);
+                transitions.AddRange(driver.contactDriver.LastGraspTransitions);
+
+                var row = driver.Records.Skip(rows - driver.physicalBodies.Length)
+                    .Single(value => value.object_id == objectId);
+                Assert.That(sphere.useGravity, Is.True);
+                Assert.That(surface.enabled && table.enabled &&
+                    !Physics.GetIgnoreCollision(surface, table), Is.True);
+                if (camera == null)
+                    continue;
+
+                if (!capturedGrip && row.phase == "precision_acquire" &&
+                    row.constraint_active)
+                {
+                    CaptureFinePinch(camera, overlays, start, captureDir, "01-pinch.png");
+                    capturedGrip = true;
+                }
+                if (!capturedMove && row.phase == "fine_translation" &&
+                    row.constraint_active && sphere.position.x - start.x > 0.080f)
+                {
+                    CaptureFinePinch(camera, overlays, start, captureDir, "02-move.png");
+                    capturedMove = true;
+                }
+                if (dropCaptureStep < 0 && row.phase == "precision_release" &&
+                    !row.constraint_active && sphere.position.y - start.y > 0.010f)
+                    dropCaptureStep = step + 3;
+            }
+            Assert.That(driver.AutoComplete, Is.True);
+
+            var sphereContacts = contacts.Where(value => value.ObjectId == objectId).ToArray();
+            var pinchFingers = new[] { FingerContactFinger.Thumb, FingerContactFinger.Index };
+            Assert.That(sphereContacts.Where(value => value.Type == FingerContactEventType.Down)
+                .Select(value => value.Finger), Is.EquivalentTo(pinchFingers));
+            Assert.That(sphereContacts.Where(value => value.Type == FingerContactEventType.Up)
+                .Select(value => value.Finger), Is.EquivalentTo(pinchFingers));
+            Assert.That(sphereContacts.All(value => value.Hand == FingerContactHand.Left &&
+                pinchFingers.Contains(value.Finger) && value.Type != FingerContactEventType.Cancel),
+                Is.True, "Only the left thumb and index may contact the sphere.");
+            var down = sphereContacts.Where(value => value.Type == FingerContactEventType.Down)
+                .ToArray();
+            Assert.That(Vector3.Dot(down[0].Normal, down[1].Normal), Is.LessThan(-0.8f),
+                "The two contacts must oppose each other.");
+
+            var ownership = transitions.Where(value => value.ObjectId == objectId).ToArray();
+            Assert.That(ownership.Select(value => value.Type), Is.EqualTo(new[]
+                { GraspTransitionType.GraspAcquired, GraspTransitionType.GraspReleased }));
+            Assert.That(ownership[0].HasOwner && ownership[0].OwnerHand == FingerContactHand.Left &&
+                ownership[0].Mode == GraspMode.Pinch && !ownership[1].HasOwner, Is.True);
+            Assert.That(ownership[0].ParticipatingFingers, Is.EquivalentTo(pinchFingers));
+
+            var held = driver.executor.Records.Where(value => value.object_id == objectId &&
+                value.event_type == "physics_step").ToArray();
+            Assert.That(held.Length, Is.GreaterThan(20));
+            Assert.That(held.All(value => value.accepted && value.hand == "Left" &&
+                value.grasp_mode == nameof(GraspMode.Pinch)), Is.True);
+            Assert.That(driver.executor.Records.Count(value => value.object_id == objectId &&
+                value.command_type == "Release" && value.accepted &&
+                value.terminal == nameof(PhysicalGraspTerminal.Released)), Is.EqualTo(1));
+
+            var samples = driver.Records.Where(value => value.object_id == objectId).ToArray();
+            var travel = samples.Where(value => value.phase == "fine_translation").ToArray();
+            var carryingGeometry = driver.BuildContactNdjson()
+                .Split(new[] { '\n' }, StringSplitOptions.RemoveEmptyEntries)
+                .Select(JsonUtility.FromJson<FinePinchGeometryRow>)
+                .Where(value => value.record_kind == "geometry" && value.hand == "left" &&
+                    (value.phase == "precision_lift" || value.phase == "fine_translation") &&
+                    (value.finger == "thumb" || value.finger == "index"))
+                .GroupBy(value => value.revision).ToArray();
+            Assert.That(carryingGeometry.Length, Is.EqualTo(samples.Count(value =>
+                value.phase == "precision_lift" || value.phase == "fine_translation")));
+            Assert.That(carryingGeometry.All(group => group.Count() == 2 &&
+                group.All(value => value.object_id == objectId &&
+                    value.signed_distance_m <= 0f)), Is.True,
+                "Both pads must remain in contact throughout lift and travel.");
+            Assert.That(travel, Is.Not.Empty);
+            Assert.That(travel.All(value => value.has_owner && value.constraint_active &&
+                value.owner_hand == "Left" && value.grasp_mode == nameof(GraspMode.Pinch) &&
+                value.body_position_world_m.y - start.y > 0.035f), Is.True);
+            Assert.That(travel.Last().body_position_world_m.x - start.x, Is.GreaterThan(0.080f));
+            Assert.That(samples.Any(value => value.phase == "precision_release" &&
+                !value.has_owner && !value.constraint_active &&
+                value.body_position_world_m.y - start.y > 0.010f), Is.True,
+                "The released sphere should start falling above the table.");
+            Assert.That(driver.contactDriver.host.TryGetGraspOwner(objectId, out _), Is.False);
+            Assert.That(driver.executor.TryGetBinding(objectId, out _), Is.False);
+            Assert.That(sphere.position.y - surface.bounds.extents.y,
+                Is.EqualTo(table.bounds.max.y).Within(0.002f));
+            Assert.That(sphere.velocity.magnitude, Is.LessThan(0.03f));
+            if (camera != null)
+            {
+                CaptureFinePinch(camera, overlays, start, captureDir, "04-settled.png");
+                Assert.That(capturedGrip && capturedMove && capturedDrop, Is.True,
+                    "The evidence should include contact, transport, and release above the table.");
+            }
+        }
+
+        static void CaptureFinePinch(Camera camera, Renderer[] overlays, Vector3 origin,
+                                     string directory, string name)
+        {
+            const int width = 1200, height = 800;
+            var target = RenderTexture.GetTemporary(width, height, 24);
+            var image = new Texture2D(width, height, TextureFormat.RGB24, false);
+            var previousActive = RenderTexture.active;
+            var previousTarget = camera.targetTexture;
+            Pose previousPose = new Pose(camera.transform.position, camera.transform.rotation);
+            float previousNear = camera.nearClipPlane, previousFov = camera.fieldOfView;
+            try
+            {
+                foreach (Renderer overlay in overlays)
+                    overlay.enabled = false;
+                camera.transform.position = origin + new Vector3(0.245f, 0.185f, -0.195f);
+                camera.transform.LookAt(origin + new Vector3(0.045f, 0.060f, 0.015f));
+                camera.nearClipPlane = 0.015f;
+                camera.fieldOfView = 52f;
+                camera.targetTexture = target;
+                camera.Render();
+                RenderTexture.active = target;
+                image.ReadPixels(new Rect(0, 0, width, height), 0, 0);
+                File.WriteAllBytes(Path.Combine(directory, name), image.EncodeToPNG());
+            }
+            finally
+            {
+                foreach (Renderer overlay in overlays)
+                    overlay.enabled = true;
+                camera.transform.SetPositionAndRotation(previousPose.position, previousPose.rotation);
+                camera.nearClipPlane = previousNear;
+                camera.fieldOfView = previousFov;
+                camera.targetTexture = previousTarget;
+                RenderTexture.active = previousActive;
+                RenderTexture.ReleaseTemporary(target);
+                UnityEngine.Object.Destroy(image);
+            }
+        }
         [UnityTest]
         public IEnumerator ProductionScene_ReplayCreatesAndReleasesPhysicalConstraint()
         {
@@ -161,9 +357,9 @@ namespace Neuralife.VirtualHand.PlayTests.R19
                     break;
                 case PhysicalGraspScenario.FinePinch:
                     Assert.That(Bound(101, "Left", "fine_translation"), Is.True);
-                    Assert.That(rows.Any(value => value.constraint_active &&
-                        value.selected_pattern == PhysicalGraspPattern.PrecisionPinch.ToString()),
-                        Is.True);
+                    Assert.That(rows.Where(value => value.object_id == 101 &&
+                        value.constraint_active).All(value => value.grasp_mode ==
+                        nameof(GraspMode.Pinch)), Is.True);
                     break;
                 case PhysicalGraspScenario.LeftToRightHandover:
                     Assert.That(Bound(101, "Left"), Is.True);
