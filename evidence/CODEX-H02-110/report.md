@@ -40,5 +40,41 @@ The bare-forearm asset branch remains separate from this H02 control-mode branch
 - Static verification: git diff --check passed, the capability map and results record parse as JSON, and the H05 base blob was verified before the candidate endpoint geometry extension; the current candidate SHA is recorded in results.json.
 - Actual and predicted now refer to the same authored Elena terminal end-marker point. The marker is a skeletal endpoint, not a baked skin-surface contact point. The interface is implemented but unexercised.
 - Requested appearance is bare wrists and forearms, without sleeves. No appearance assets were changed in this H02 code/evidence scope; the separate bare-forearm candidate is not in the production baseline.
-- No Unity run, tests, build, XML, runtime motion sample, or GitHub push was produced while SAFE_STOP applies.
+- No Unity run, tests, build, XML, or runtime motion sample was produced while SAFE_STOP applies. The feature-branch publication recorded above is not runtime acceptance.
 - The exported right rig has five explicit terminal child markers. Their offsets from distal bone origins, computed from exported local positions and the prefab root scale 0.104390092, are thumb 21.294 mm, index 19.515 mm, middle 25.777 mm, ring 21.981 mm, and little 14.591 mm. The existing ElenaSkinContactSampler uses these same marker transforms.
+
+## Static H05-to-Elena compatibility review — 2026-12-09
+
+**State:** source/profile audit only. No Unity, build, EditMode, PlayMode, or runtime motion was run because the formal scheduler is SAFE_STOP.
+
+### Control normalization mismatch
+
+- `NeuralifeDemoController` calls `FingertipIkPoseProvider.BuildFromProfile(..., rom: null)`. The accepted H05 provider therefore uses its default symmetric `[-90°, +90°]` ROM for every solved DOF.
+- H05 maps a solved angle linearly into `[0,1]`; `0°` maps to `0.5`. The controller seeds the solver from its production controls and sends `result.Controls` directly to `DirectControlProposalFrame`.
+- Elena `OpenControls` and the serialized native profile use `0` for flex channels and `0.5` for spread. `HandRigDriver.NativeFlexWeight` interprets each flex channel directly as an open-to-closed weight.
+- Therefore H05's neutral flex value maps to a half-closed native finger, while an open native control seeds H05 at the `-90°` ROM boundary. The endpoint-marker offset adapter does not change this control-domain mismatch.
+
+### Flex-axis frame mismatch
+
+H05 FK and its Jacobian use `Vector3.forward` (+Z) for every flex DOF in the resolved rig-root frame. The table below derives the sampled native open-to-fist delta axis from `ElenaNativeRig_R.asset` and the corresponding bind parent rotations, expressed in the exported right-hand prefab-root frame. H05's two flex DOFs per digit act at the `_01` and `_02` parent joints; angles here are profile samples, not clinical ROM measurements.
+
+| Digit | Native joint | Sampled delta | Axis in rig-root frame | `abs(dot(axis,+Z))` |
+| --- | --- | ---: | --- | ---: |
+| Thumb | `_01` | 82.95° | (0.091, -0.065, 0.994) | 0.994 |
+| Thumb | `_02` | 39.03° | (-0.050, 0.945, 0.323) | 0.323 |
+| Index | `_01` | 49.12° | (0.040, 0.994, 0.106) | 0.106 |
+| Index | `_02` | 93.21° | (-0.255, 0.953, 0.162) | 0.162 |
+| Middle | `_01` | 53.34° | (-0.092, 0.994, 0.059) | 0.059 |
+| Middle | `_02` | 94.74° | (-0.089, 0.981, 0.173) | 0.173 |
+| Ring | `_01` | 63.04° | (-0.032, 0.999, 0.015) | 0.015 |
+| Ring | `_02` | 77.77° | (-0.032, 0.999, -0.002) | 0.002 |
+| Pinky | `_01` | 74.55° | (0.069, 0.998, 0.001) | 0.001 |
+| Pinky | `_02` | 57.31° | (0.167, 0.977, -0.135) | 0.135 |
+
+The non-thumb native axes are primarily +Y and nearly orthogonal to H05's fixed +Z flex axis; thumb axes also vary by joint. The endpoint-marker offset corrects the distal target point but does not reconcile these rotational axes. Consequently, H05's predicted residual alone cannot establish that the routed controls reach the requested target on the actual Elena skeleton.
+
+### Scope and appearance
+
+- The H05 provider source remains byte-identical to the accepted import (`65f3f0715a94aaf47d06a363617949378834829d`). H02 v4 requires that exact provider and limits source changes to its listed targets; I made no provider or driver change in this static review.
+- A future correction needs an explicitly reviewed ROM/channel/frame adapter that is measured against the native rig, or a newly accepted axis-aware H05 revision. This report does not claim IK acceptance or runtime accuracy.
+- The bare-forearm visual remains on its separate branch `codex/neuralife-bare-forearm-20261208` (`ba3050fafebb60078404dfa8c39bc5d650a2b4ed`), already matching its remote ref. Keep first-person wrists and forearms bare; do not use the legacy cuff/sleeve presentation. This change was not merged into the H02 worktree.
