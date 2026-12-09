@@ -50,11 +50,30 @@ namespace Neuralife.VirtualHand.PlayTests.R19
             var surface = (SphereCollider)driver.targets.Single(
                 value => value.objectId == objectId).sceneCollider;
             var table = GameObject.Find("StaticTable").GetComponent<Collider>();
+            var otherTargets = driver.targets.Where(value => value.objectId != objectId).ToArray();
+            var contact = driver.contactDriver;
+            var otherRenderers = otherTargets
+                .SelectMany(value => value.GetComponentsInChildren<Renderer>(true))
+                .Concat(driver.goalZones.Select(value => value.goalZone.GetComponent<Renderer>()))
+                .Concat(contact.contactPointMarkers.Select(value => value.GetComponent<Renderer>()))
+                .Concat(contact.contactNormalLines)
+                .Concat(new[]
+                {
+                    driver.statusText.GetComponent<Renderer>(),
+                    contact.statusText.GetComponent<Renderer>(),
+                    GameObject.Find("DropCatcher").GetComponent<Renderer>(),
+                }).ToDictionary(value => value, value => value.forceRenderingOff);
+            var visibleRenderers = new[] { surface.GetComponent<Renderer>(), table.GetComponent<Renderer>() }
+                .Concat(contact.handSamplers.Select(value => value.skinRenderer)).ToArray();
             string captureDir = Environment.GetEnvironmentVariable(
                 "NEURALIFE_FINE_PINCH_EVIDENCE_DIR");
             driver.exportRelativePath = Path.Combine(
                 captureDir ?? Application.temporaryCachePath, "FinePinch.ndjson");
             driver.SelectScenario((int)PhysicalGraspScenario.FinePinch);
+            Assert.That(otherRenderers.Keys.All(value => value.forceRenderingOff), Is.True);
+            Assert.That(visibleRenderers.All(value => value.enabled && !value.forceRenderingOff), Is.True);
+            Assert.That(otherTargets.All(value => value.sceneCollider.enabled &&
+                value.sceneCollider.gameObject.activeInHierarchy), Is.True);
             driver.StartAutoDemo();
             Vector3 start = sphere.position;
 
@@ -62,11 +81,6 @@ namespace Neuralife.VirtualHand.PlayTests.R19
             var transitions = new List<GraspTransition>();
             Camera camera = captureDir == null ? null :
                 GameObject.Find("ExperimentCamera").GetComponent<Camera>();
-            Renderer[] overlays = camera == null ? Array.Empty<Renderer>() :
-                driver.goalZones.Select(value => value.goalZone.GetComponent<Renderer>())
-                    .Concat(UnityEngine.Object.FindObjectsOfType<TextMesh>()
-                        .Select(value => value.GetComponent<Renderer>()))
-                    .Where(value => value != null && value.enabled).ToArray();
             bool capturedGrip = false, capturedMove = false, capturedDrop = false;
             int rows = 0, dropCaptureStep = -1;
             for (int step = 0; step < 480 && !driver.AutoComplete; step++)
@@ -74,7 +88,7 @@ namespace Neuralife.VirtualHand.PlayTests.R19
                 yield return new WaitForFixedUpdate();
                 if (step == dropCaptureStep && sphere.position.y - start.y > 0.010f)
                 {
-                    CaptureFinePinch(camera, overlays, start, captureDir, "03-drop.png");
+                    CaptureScene(camera, captureDir, "03-drop.png");
                     capturedDrop = true;
                 }
                 if (rows == driver.Records.Count)
@@ -95,13 +109,13 @@ namespace Neuralife.VirtualHand.PlayTests.R19
                 if (!capturedGrip && row.phase == "precision_acquire" &&
                     row.constraint_active)
                 {
-                    CaptureFinePinch(camera, overlays, start, captureDir, "01-pinch.png");
+                    CaptureScene(camera, captureDir, "01-pinch.png");
                     capturedGrip = true;
                 }
                 if (!capturedMove && row.phase == "fine_translation" &&
                     row.constraint_active && sphere.position.x - start.x > 0.080f)
                 {
-                    CaptureFinePinch(camera, overlays, start, captureDir, "02-move.png");
+                    CaptureScene(camera, captureDir, "02-move.png");
                     capturedMove = true;
                 }
                 if (dropCaptureStep < 0 && row.phase == "precision_release" &&
@@ -169,32 +183,31 @@ namespace Neuralife.VirtualHand.PlayTests.R19
             Assert.That(sphere.position.y - surface.bounds.extents.y,
                 Is.EqualTo(table.bounds.max.y).Within(0.002f));
             Assert.That(sphere.velocity.magnitude, Is.LessThan(0.03f));
+            Assert.That(otherRenderers.Keys.All(value => value.forceRenderingOff), Is.True);
             if (camera != null)
             {
-                CaptureFinePinch(camera, overlays, start, captureDir, "04-settled.png");
+                CaptureScene(camera, captureDir, "04-settled.png");
                 Assert.That(capturedGrip && capturedMove && capturedDrop, Is.True,
                     "The evidence should include contact, transport, and release above the table.");
             }
+
+            driver.SelectScenario((int)PhysicalGraspScenario.RightSphereRotation);
+            Assert.That(otherRenderers.All(value =>
+                value.Key.forceRenderingOff == value.Value), Is.True,
+                "Selecting another preset must restore the authored visibility.");
+            if (camera != null)
+                CaptureScene(camera, captureDir, "05-other-preset.png");
         }
 
-        static void CaptureFinePinch(Camera camera, Renderer[] overlays, Vector3 origin,
-                                     string directory, string name)
+        static void CaptureScene(Camera camera, string directory, string name)
         {
-            const int width = 1200, height = 800;
+            const int width = 1440, height = 810;
             var target = RenderTexture.GetTemporary(width, height, 24);
             var image = new Texture2D(width, height, TextureFormat.RGB24, false);
             var previousActive = RenderTexture.active;
             var previousTarget = camera.targetTexture;
-            Pose previousPose = new Pose(camera.transform.position, camera.transform.rotation);
-            float previousNear = camera.nearClipPlane, previousFov = camera.fieldOfView;
             try
             {
-                foreach (Renderer overlay in overlays)
-                    overlay.enabled = false;
-                camera.transform.position = origin + new Vector3(0.245f, 0.185f, -0.195f);
-                camera.transform.LookAt(origin + new Vector3(0.045f, 0.060f, 0.015f));
-                camera.nearClipPlane = 0.015f;
-                camera.fieldOfView = 52f;
                 camera.targetTexture = target;
                 camera.Render();
                 RenderTexture.active = target;
@@ -203,11 +216,6 @@ namespace Neuralife.VirtualHand.PlayTests.R19
             }
             finally
             {
-                foreach (Renderer overlay in overlays)
-                    overlay.enabled = true;
-                camera.transform.SetPositionAndRotation(previousPose.position, previousPose.rotation);
-                camera.nearClipPlane = previousNear;
-                camera.fieldOfView = previousFov;
                 camera.targetTexture = previousTarget;
                 RenderTexture.active = previousActive;
                 RenderTexture.ReleaseTemporary(target);

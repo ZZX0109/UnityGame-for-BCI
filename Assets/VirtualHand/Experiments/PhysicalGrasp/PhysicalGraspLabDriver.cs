@@ -95,6 +95,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
 
         [Header("Presentation")]
         public TextMesh statusText;
+        public Renderer dropCatcherRenderer;
         public bool showOnGui = true;
 
         [Serializable]
@@ -220,6 +221,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         readonly List<PhysicalTraceRecord> _records = new List<PhysicalTraceRecord>();
         readonly List<string> _archivedContactSessions = new List<string>();
         readonly List<string> _archivedExecutorSessions = new List<string>();
+        readonly List<Renderer> _finePinchSuppressedRenderers = new List<Renderer>();
         readonly Dictionary<int, PhysicalGraspBody> _bodyById =
             new Dictionary<int, PhysicalGraspBody>();
         readonly Dictionary<int, GraspGeometryTarget> _targetById =
@@ -249,6 +251,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         bool _autoComplete;
         bool _manualStepRequested;
         bool _finePinchProfileActive;
+        bool _finePinchPresentationActive;
         float _originalSphereRadiusM;
         Vector3 _originalSphereScale;
         bool _originalUsePreferredDepth;
@@ -276,6 +279,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             if (!_initialized)
                 Initialize();
 
+            RefreshFinePinchPresentation();
             if (externalExperimentControl)
                 return;
 
@@ -302,6 +306,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         void OnDisable()
         {
             autoRun = false;
+            RestoreFinePinchPresentation();
             if (_initialized && executor != null)
                 executor.ReleaseAll();
         }
@@ -912,6 +917,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             Array.Clear(_anchors, 0, _anchors.Length);
             ResetReplayWristPoses();
             PrimeSeparatedReplay();
+            RefreshFinePinchPresentation();
         }
 
         void ArchiveCurrentEvidenceSession()
@@ -1111,6 +1117,57 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 contactDriver.preferredReplayContactDepthM = _originalPreferredDepthM;
             }
             _finePinchProfileActive = enabled;
+        }
+
+        void RefreshFinePinchPresentation()
+        {
+            bool active = _finePinchProfileActive && !externalExperimentControl &&
+                isActiveAndEnabled;
+            if (active == _finePinchPresentationActive)
+                return;
+            if (!active)
+            {
+                RestoreFinePinchPresentation();
+                return;
+            }
+
+            // Suppress drawing only. The scene's unchanged bodies, triggers and
+            // contact probes still participate in simulation and trace export.
+            foreach (GraspGeometryTarget target in targets)
+                if (target.shape != GraspGeometryTarget.SurfaceShape.Sphere)
+                    foreach (Renderer renderer in target.GetComponentsInChildren<Renderer>(true))
+                        SuppressFinePinchRenderer(renderer);
+            foreach (PhysicalGraspGoalBinding goal in _goalById.Values)
+                SuppressFinePinchRenderer(goal.goalZone.GetComponent<Renderer>());
+
+            SuppressFinePinchRenderer(dropCatcherRenderer);
+            if (statusText != null)
+                SuppressFinePinchRenderer(statusText.GetComponent<Renderer>());
+            if (contactDriver.statusText != null)
+                SuppressFinePinchRenderer(contactDriver.statusText.GetComponent<Renderer>());
+            foreach (Transform marker in contactDriver.contactPointMarkers)
+                if (marker != null)
+                    SuppressFinePinchRenderer(marker.GetComponent<Renderer>());
+            foreach (LineRenderer line in contactDriver.contactNormalLines)
+                SuppressFinePinchRenderer(line);
+            _finePinchPresentationActive = true;
+        }
+
+        void SuppressFinePinchRenderer(Renderer renderer)
+        {
+            if (renderer == null || renderer.forceRenderingOff)
+                return;
+            renderer.forceRenderingOff = true;
+            _finePinchSuppressedRenderers.Add(renderer);
+        }
+
+        void RestoreFinePinchPresentation()
+        {
+            foreach (Renderer renderer in _finePinchSuppressedRenderers)
+                if (renderer != null)
+                    renderer.forceRenderingOff = false;
+            _finePinchSuppressedRenderers.Clear();
+            _finePinchPresentationActive = false;
         }
 
         void ResetReplayWristPoses()
