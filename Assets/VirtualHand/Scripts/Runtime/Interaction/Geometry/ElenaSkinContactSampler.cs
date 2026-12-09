@@ -143,6 +143,19 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
             return true;
         }
 
+        internal bool TryReadBakedSkin(out IReadOnlyList<Vector3> worldVertices,
+            out IReadOnlyList<int> distalFingerByVertex)
+        {
+            worldVertices = null;
+            distalFingerByVertex = null;
+            if (!_resolved && !TryResolve(out _)) return false;
+            InvalidateAcceptedSnapshot();
+            if (!BakeWorldSnapshot(out _)) return false;
+            worldVertices = _snapshotWorldVertices;
+            distalFingerByVertex = _fingerByVertex;
+            return true;
+        }
+
         public bool TryGetTipTransform(FingerContactFinger finger, out Transform tip, out string path)
         {
             tip = null;

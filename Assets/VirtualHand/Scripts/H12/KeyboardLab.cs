@@ -353,6 +353,13 @@ namespace Neuralife.VirtualHand
             return true;
         }
 
+        internal bool AppendDigit(char digit)
+        {
+            if (digit < '0' || digit > '9') return false;
+            typed.Append(digit);
+            return true;
+        }
+
         /// <summary>Append the Enter action to the shared visible text ledger.</summary>
         public void AppendLineBreak()
         {

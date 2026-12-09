@@ -344,8 +344,8 @@ namespace Neuralife.VirtualHand.Editor
                 keyboardHeaderVisual,
             };
             integrated.pianoModeVisualRoots = new[] { pianoRoot.transform };
-            ConfigureSurfaceLabels(integrated);
-            R24KeycapSampleBuilder.Apply(integrated);
+
+            R24KeyboardBuilder.Apply(integrated);
 
             var audioListener = integratedObject.AddComponent<AudioListener>();
             audioListener.transform.position = boardObject.transform.position;
@@ -364,7 +364,7 @@ namespace Neuralife.VirtualHand.Editor
             Material material = driver.surfaceLabelMaterial;
             if (material == null || material.shader != shader)
                 material = new Material(shader) { name = "Dexterous Input Key Labels" };
-            foreach (var roots in new[] { driver.keyboardModeVisualRoots, driver.pianoModeVisualRoots })
+            foreach (var roots in new[] { driver.keyboardModeVisualRoots, driver.nineKeyModeVisualRoots, driver.pianoModeVisualRoots })
             foreach (Transform root in roots)
             foreach (TextMesh label in root.GetComponentsInChildren<TextMesh>(true))
             {
@@ -439,7 +439,7 @@ namespace Neuralife.VirtualHand.Editor
             visuals.Add(new KeyboardVisualKey { ObjectId = objectId, KeyRenderer = renderer });
         }
 
-        private static GraspGeometryTarget CreateTarget(Transform parent, string objectName,
+        internal static GraspGeometryTarget CreateTarget(Transform parent, string objectName,
             int objectId, string targetId, Vector3 dimensions, Vector3 localPosition,
             Color color, string label, out Renderer visualRenderer, float visualOffsetY = 0f,
             bool createVisual = true)

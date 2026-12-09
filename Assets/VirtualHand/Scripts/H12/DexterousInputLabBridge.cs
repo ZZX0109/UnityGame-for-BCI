@@ -21,6 +21,7 @@ namespace Neuralife.VirtualHand.Experiments.DexterousInputLab
         Letter = 0,
         Space = 1,
         Function = 2,
+        Digit = 3,
     }
 
     [Serializable]
@@ -89,6 +90,8 @@ namespace Neuralife.VirtualHand.Experiments.DexterousInputLab
     {
         public FingertipFrameIngress frameIngress;
         public Transform board;
+        [Min(0.001f)] public float letterLayoutScale = 1f;
+        public Vector2 letterLayoutPivot;
         public double holdSeconds = GLMH12103Runtime.DefaultHoldSeconds;
         public double repeatSeconds = GLMH12103Runtime.DefaultRepeatSeconds;
 
@@ -320,8 +323,17 @@ namespace Neuralife.VirtualHand.Experiments.DexterousInputLab
                         break;
                     }
                     accepted = letters.HandleContactDown(episodeId, tip,
-                        declared, output, boardPoint);
+                        declared, output, CanonicalLetterPoint(boardPoint));
                     if (!accepted) refusal = "letter_ingress_refused";
+                    break;
+
+                case KeyboardTargetKind.Digit:
+                    if (target.Label?.Length == 1)
+                    {
+                        declared = output = target.Label[0];
+                        accepted = sharedText.AppendDigit(output);
+                    }
+                    if (!accepted) refusal = "invalid_digit_target";
                     break;
 
                 case KeyboardTargetKind.Space:
@@ -367,6 +379,14 @@ namespace Neuralife.VirtualHand.Experiments.DexterousInputLab
             acceptedDownCount++;
             AddTrace(contact, tip, episodeId, target, "Down", true, true,
                 string.Empty, before, sharedText.Text, context, declared, output);
+        }
+
+        private Vector3 CanonicalLetterPoint(Vector3 point)
+        {
+            if (letterLayoutScale == 1f) return point;
+            // The lab lays out larger caps in metres. Map only u and v back to the frozen letter grid.
+            Vector2 uv = letterLayoutPivot + (new Vector2(point.x, point.y) - letterLayoutPivot) / letterLayoutScale;
+            return new Vector3(uv.x, uv.y, point.z);
         }
 
         private static bool TryGetStandardTouchRefusal(in KeyboardTargetDescriptor target,
@@ -443,6 +463,10 @@ namespace Neuralife.VirtualHand.Experiments.DexterousInputLab
             if (active.Target.Kind == KeyboardTargetKind.Letter)
             {
                 closed = letters.HandleContactUp(active.Id, tip, cancelled);
+            }
+            else if (active.Target.Kind == KeyboardTargetKind.Digit)
+            {
+                closed = true;
             }
             else
             {
@@ -558,7 +582,7 @@ namespace Neuralife.VirtualHand.Experiments.DexterousInputLab
                 Key = output,
                 Timestamp = contact.Time,
                 DurationSeconds = duration,
-                TouchMode = touchMode.ToString(),
+                TouchMode = (target.Kind == KeyboardTargetKind.Digit ? KeyboardTouchMode.FreeTouch : touchMode).ToString(),
                 InputSource = Safe(context.InputSource),
                 PoseControlSource = Safe(context.PoseControlSource),
                 TruthSource = contact.TruthSource.ToString(),
@@ -593,7 +617,7 @@ namespace Neuralife.VirtualHand.Experiments.DexterousInputLab
         /// denominators exist; no simulation metric is labelled as clinical.
         /// </summary>
         public string ExportTrace(string referenceText, string finalText, double elapsedSeconds,
-            bool metricsApplicable = true)
+            bool metricsApplicable = true, KeyboardTouchMode? touchModeOverride = null)
         {
             EnsureRuntime();
             bool referenceProvided = referenceText != null;
@@ -664,7 +688,7 @@ namespace Neuralife.VirtualHand.Experiments.DexterousInputLab
             var json = new StringBuilder(4096);
             json.Append("{\"schema\":\"neuralife.dexterous-input/1\"")
                 .Append(",\"metrics_applicable\":").Append(metricsApplicable ? "true" : "false")
-                .Append(",\"touch_mode\":\"").Append(touchMode).Append("\"")
+                .Append(",\"touch_mode\":\"").Append(touchModeOverride ?? touchMode).Append("\"")
                 .Append(",\"reference_text\":\"").Append(JsonEscape(referenceText)).Append("\"")
                 .Append(",\"final_text\":\"").Append(JsonEscape(finalText)).Append("\"")
                 .Append(",\"elapsed_seconds\":").Append(NumberOrNull(elapsedSeconds))

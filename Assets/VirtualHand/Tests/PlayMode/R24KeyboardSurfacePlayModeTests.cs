@@ -1,0 +1,233 @@
+using System;
+using System.Collections;
+using System.IO;
+using System.Linq;
+using Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab;
+using Neuralife.VirtualHand.Experiments.DexterousInputLab;
+using Neuralife.VirtualHand.Interaction;
+using Neuralife.VirtualHand.Interaction.Geometry;
+using NUnit.Framework;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+using Object = UnityEngine.Object;
+
+namespace Neuralife.VirtualHand.PlayTests
+{
+    public sealed class R24KeyboardSurfacePlayModeTests
+    {
+        [UnityTest]
+        public IEnumerator DesktopKeyboardsTypeWithSkinStoppedAtTheCap()
+        {
+            yield return EditorSceneManager.LoadSceneInPlayMode(DexterousInputLabBridge.IntegratedLabScenePath,
+                new LoadSceneParameters(LoadSceneMode.Single));
+            var driver = Object.FindObjectOfType<IntegratedDexterousInputLabDriver>();
+            Assert.That(driver, Is.Not.Null);
+            yield return WaitFrames(12);
+            Assert.That(driver.SoftwareReplayContactAuthorized, Is.True, driver.SoftwareReplayContactRefusal);
+            Assert.That(driver.keyboard.Text, Is.Empty, "Startup hands must not type.");
+            Assert.That(driver.keyboardVisuals.Length, Is.EqualTo(31));
+            Assert.That(driver.nineKeyVisuals.Length, Is.EqualTo(9));
+
+            ParkBothHands(driver);
+            driver.SetView(true);
+            driver.referenceText = "dalk";
+            driver.BeginTrial();
+            yield return WaitFrames(10);
+            AssertLayoutGeometry(driver, false);
+            SaveCamera(driver.firstPersonCamera, "qwerty-rest.png");
+            foreach (char letter in "dalk")
+            {
+                var hand = letter == 'd' || letter == 'a' ? FingerContactHand.Left : FingerContactHand.Right;
+                yield return Press(driver, letter, hand, letter == 'd' ? "qwerty-press-d.png" : null);
+            }
+            Assert.That(driver.keyboard.Text, Is.EqualTo("dalk"));
+
+            driver.SetMode(DexterousInputLabMode.NineKey);
+            ParkBothHands(driver);
+            driver.BeginTrial();
+            yield return WaitFrames(10);
+            Assert.That(driver.contactRouter.keyboardHousing.enabled, Is.False);
+            Assert.That(driver.contactRouter.nineKeyHousing.enabled, Is.True);
+            Assert.That(driver.keyboardVisuals.All(key => !key.KeyRenderer.enabled), Is.True);
+            AssertLayoutGeometry(driver, true);
+            SaveCamera(driver.firstPersonCamera, "nine-key-rest.png");
+            foreach (char digit in "159")
+                yield return Press(driver, digit, digit == '9' ? FingerContactHand.Right : FingerContactHand.Left,
+                    digit == '5' ? "nine-key-press-5.png" : null);
+            Assert.That(driver.keyboard.Text, Is.EqualTo("159"));
+
+            driver.SetMode(DexterousInputLabMode.Piano);
+            yield return WaitFrames(3);
+            Assert.That(driver.contactRouter.nineKeyHousing.enabled, Is.False);
+            Assert.That(driver.contactRouter.keyboardHousing.enabled, Is.False);
+            Assert.That(driver.pianoModeVisualRoots.SelectMany(root =>
+                root.GetComponentsInChildren<Renderer>()).Any(renderer => renderer.enabled), Is.True);
+        }
+
+        private static IEnumerator Press(IntegratedDexterousInputLabDriver driver, char character,
+            FingerContactHand hand, string screenshot)
+        {
+            HostContactBatchRouter router = driver.contactRouter;
+            bool numeric = router.UsesNineKey;
+            var descriptors = numeric ? router.nineKeyTargetDescriptors : router.keyboardTargetDescriptors;
+            KeyboardTargetDescriptor descriptor = descriptors.Single(key =>
+                key.Label == char.ToUpperInvariant(character).ToString());
+            GraspGeometryTarget target = router.targets.Single(key => key.objectId == descriptor.ObjectId);
+            var visuals = numeric ? driver.nineKeyVisuals : driver.keyboardVisuals;
+            Renderer cap = visuals.Single(v => v.ObjectId == target.objectId).KeyRenderer;
+            var sampler = router.handSamplers[(int)hand];
+            InteractiveHandPoseController.HandControls controls = hand == FingerContactHand.Left
+                ? driver.softwarePoseSource.left : driver.softwarePoseSource.right;
+            var board = router.board;
+
+            // Aim once while hovering. Below this point the stroke is driven
+            // only by the software Height control, including deliberate overtravel.
+            controls.wristLocalEuler = new Vector3(30f, hand == FingerContactHand.Left ? -8f : 8f, 0f);
+            controls.wristLocalPosition = board.InverseTransformPoint(target.transform.position) +
+                new Vector3(0f, 0.19f, -0.10f);
+            for (int digit = 2; digit < 5; digit++)
+            {
+                controls.SetJointCurl(digit, 0, 0.65f);
+                controls.SetJointCurl(digit, 1, 0.80f);
+                controls.SetJointCurl(digit, 2, 0.60f);
+            }
+            controls.SetJointCurl(1, 0, 0.06f);
+            controls.SetJointCurl(1, 1, 0.14f);
+            controls.SetJointCurl(1, 2, 0.22f);
+            yield return WaitFrames(6);
+            Assert.That(sampler.TryGetTipTransform(FingerContactFinger.Index, out var tip, out _), Is.True);
+            Vector3 hover = target.transform.position + board.up * 0.038f;
+            controls.wristLocalPosition += board.InverseTransformVector(hover - tip.position);
+            yield return WaitFrames(6);
+            float raisedHeight = controls.wristLocalPosition.y;
+            Assert.That(controls.wristLocalPosition.x, Is.InRange(-0.32f, 0.38f));
+            Assert.That(controls.wristLocalPosition.z, Is.InRange(-0.16f, 0.38f));
+            Assert.That(raisedHeight, Is.InRange(0.052f, 0.28f));
+            float crownAtRest = cap.bounds.max.y;
+            string prefix = driver.keyboard.Text;
+            int traceStart = driver.keyboard.Trace.Count;
+            for (int step = 1; step <= 18; step++)
+            {
+                controls.wristLocalPosition.y = raisedHeight - step * 0.004f;
+                yield return WaitFrames(2);
+            }
+            yield return WaitFrames(10);
+
+            Bounds[] visibleSurfaces = visuals.Select(v => v.KeyRenderer.bounds)
+                .Append((numeric ? router.nineKeyHousing : router.keyboardHousing).bounds).ToArray();
+            float clearance = MinimumClearance(sampler.skinRenderer, visibleSurfaces);
+            float travel = crownAtRest - cap.bounds.max.y;
+            var outcomes = driver.keyboard.Trace.Skip(traceStart).Where(e => e.Kind == "Down").ToArray();
+            Debug.Log($"[R24 keyboards] {descriptor.Label} {hand}: text={driver.keyboard.Text}, " +
+                $"crownTravelM={travel:F6}, minimumSurfaceClearanceM={clearance:F6}, " +
+                $"Down={string.Join(",", outcomes.Select(e => e.Target + "/" + e.Tip))}");
+            Assert.That(clearance, Is.GreaterThanOrEqualTo(-0.00015f), "Skin passed through a cap or housing.");
+            Assert.That(travel, Is.GreaterThan(0.00065f), "A held key must travel visibly.");
+            Assert.That(outcomes.Select(e => e.Target), Is.EqualTo(new[] { descriptor.Label }));
+            Assert.That(outcomes[0].Tip.Finger, Is.EqualTo(FingertipIdentity.Kind.Index));
+            Assert.That(driver.keyboard.Text, Is.EqualTo(prefix + character));
+            if (screenshot != null) SaveCamera(driver.firstPersonCamera, screenshot);
+
+            controls.wristLocalPosition.y = raisedHeight;
+            yield return WaitFrames(9);
+            Assert.That(router.GetActiveHolders(descriptor.ObjectId), Is.Zero);
+            Assert.That(cap.bounds.max.y, Is.EqualTo(crownAtRest).Within(0.00005f));
+            Assert.That(driver.keyboard.Text, Is.EqualTo(prefix + character));
+            ParkHand(controls, hand, numeric);
+            yield return WaitFrames(5);
+        }
+
+        private static void ParkBothHands(IntegratedDexterousInputLabDriver driver)
+        {
+            bool numeric = driver.contactRouter.UsesNineKey;
+            ParkHand(driver.softwarePoseSource.left, FingerContactHand.Left, numeric);
+            ParkHand(driver.softwarePoseSource.right, FingerContactHand.Right, numeric);
+        }
+
+        private static void ParkHand(InteractiveHandPoseController.HandControls controls,
+            FingerContactHand hand, bool numeric)
+        {
+            bool left = hand == FingerContactHand.Left;
+            float across = numeric ? (left ? -0.024f : 0.246f) : (left ? -0.086f : 0.278f);
+            controls.wristLocalPosition = new Vector3(across, 0.111f, -0.155f);
+            controls.wristLocalEuler = new Vector3(14f, left ? -9f : 9f, 0f);
+        }
+
+        private static void AssertLayoutGeometry(IntegratedDexterousInputLabDriver driver, bool numeric)
+        {
+            var visuals = numeric ? driver.nineKeyVisuals : driver.keyboardVisuals;
+            foreach (var visual in visuals)
+            {
+                var geometry = driver.contactRouter.targets.Single(target => target.objectId == visual.ObjectId);
+                var bounds = visual.KeyRenderer.bounds;
+                var legend = visual.Keycap.legend.GetComponent<Renderer>().bounds;
+                Assert.That(bounds.size.x, Is.EqualTo(geometry.boxSizeM.x).Within(0.0001f));
+                Assert.That(bounds.size.z, Is.EqualTo(geometry.boxSizeM.z).Within(0.0001f));
+                Assert.That(bounds.max.y, Is.EqualTo(driver.contactRouter.board.position.y).Within(0.0001f));
+                Assert.That(legend.min.x, Is.GreaterThan(bounds.min.x));
+                Assert.That(legend.max.x, Is.LessThan(bounds.max.x));
+                Assert.That(legend.min.z, Is.GreaterThan(bounds.min.z));
+                Assert.That(legend.max.z, Is.LessThan(bounds.max.z));
+                Assert.That(geometry.sceneCollider, Is.Null);
+                Assert.That(visual.KeyRenderer.GetComponent<Collider>(), Is.Null);
+            }
+        }
+
+        private static IEnumerator WaitFrames(int count)
+        {
+            for (int i = 0; i < count; i++) yield return null;
+        }
+
+        private static float MinimumClearance(SkinnedMeshRenderer skin, Bounds[] surfaces)
+        {
+            var baked = new Mesh();
+            skin.BakeMesh(baked, true);
+            float minimum = float.PositiveInfinity;
+            foreach (Vector3 local in baked.vertices)
+            {
+                Vector3 v = skin.transform.TransformPoint(local);
+                foreach (Bounds surface in surfaces)
+                {
+                    if (v.x < surface.min.x || v.x > surface.max.x || v.z < surface.min.z || v.z > surface.max.z)
+                        continue;
+                    minimum = Mathf.Min(minimum, v.y - surface.max.y);
+                }
+            }
+            Object.Destroy(baked);
+            return minimum;
+        }
+
+        private static void SaveCamera(Camera camera, string name)
+        {
+            string directory = Environment.GetEnvironmentVariable("NEURALIFE_R24_KEYBOARD_EVIDENCE");
+            if (string.IsNullOrEmpty(directory)) return;
+            const int width = 1600;
+            const int height = 900;
+            var previous = camera.targetTexture;
+            var active = RenderTexture.active;
+            float aspect = camera.aspect;
+            var shot = new RenderTexture(width, height, 24);
+            var picture = new Texture2D(width, height, TextureFormat.RGB24, false);
+            try
+            {
+                camera.targetTexture = shot;
+                camera.aspect = width / (float)height;
+                camera.Render();
+                RenderTexture.active = shot;
+                picture.ReadPixels(new Rect(0, 0, width, height), 0, 0, false);
+                picture.Apply();
+                File.WriteAllBytes(Path.Combine(directory, name), picture.EncodeToPNG());
+            }
+            finally
+            {
+                camera.targetTexture = previous;
+                camera.aspect = aspect;
+                RenderTexture.active = active;
+                Object.Destroy(picture);
+                Object.Destroy(shot);
+            }
+        }
+    }
+}

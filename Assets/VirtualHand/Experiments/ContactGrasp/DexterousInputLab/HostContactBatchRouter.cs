@@ -15,6 +15,7 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
         Keyboard = 0,
         Piano = 1,
         FreePractice = 2,
+        NineKey = 3,
     }
 
     /// <summary>
@@ -58,6 +59,7 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
             public Vector3 Point;
             public Vector3 Normal;
             public float SignedDistanceM;
+            public float? PhysicalKeyClearanceM;
             public bool Valid;
             public bool CandidateSelected;
             public bool SubmitAccepted;
@@ -77,9 +79,12 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
         public PianoLabSceneDriver piano;
         public InteractiveHandPoseController softwarePoseSource;
         public Transform board;
+        public Renderer keyboardHousing;
+        public Renderer nineKeyHousing;
         public GraspGeometryTarget[] targets = Array.Empty<GraspGeometryTarget>();
         public GraspGeometryTarget neutralTarget;
         public KeyboardTargetDescriptor[] keyboardTargetDescriptors = Array.Empty<KeyboardTargetDescriptor>();
+        public KeyboardTargetDescriptor[] nineKeyTargetDescriptors = Array.Empty<KeyboardTargetDescriptor>();
         [Min(0.005f)] public float maximumCandidateDistanceM = 0.045f;
         [Min(0.005f)] public float targetSwitchPenetrationM = 0.006f;
 
@@ -95,11 +100,15 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
         private readonly bool[] hadContext = new bool[2];
         private readonly ContactSampleDiagnostic[] latestSamples =
             new ContactSampleDiagnostic[FingertipIdentity.Count];
+        private KeyboardSurfaceContact keyboardSurface;
         private int pendingCancelFrames;
         private string lastRefusal = string.Empty;
         private FingerContactEvent[] lastDrained = Array.Empty<FingerContactEvent>();
 
         public DexterousInputLabMode Mode { get; private set; } = DexterousInputLabMode.Keyboard;
+        public bool UsesQwerty => Mode == DexterousInputLabMode.Keyboard || Mode == DexterousInputLabMode.FreePractice;
+        public bool UsesNineKey => Mode == DexterousInputLabMode.NineKey;
+        public bool UsesPiano => Mode == DexterousInputLabMode.Piano || Mode == DexterousInputLabMode.FreePractice;
         public int SubmitAttempts { get; private set; }
         public int HostSubmitRefusals { get; private set; }
         public int ValidSampleSubmitAccepts { get; private set; }
@@ -118,16 +127,25 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
         {
             for (int i = 0; i < contextHistory.Length; i++) contextHistory[i] = new List<StampedContext>(64);
             RebuildTargetRoutes();
+            if (board != null && keyboardHousing != null && nineKeyHousing != null)
+                keyboardSurface = new KeyboardSurfaceContact(board, keyboardHousing, nineKeyHousing,
+                    keyboardTargetDescriptors, nineKeyTargetDescriptors, targets);
+        }
+
+        private void OnDisable()
+        {
+            keyboardSurface?.BeginFrame(false, false);
         }
 
         public void RebuildTargetRoutes()
         {
             routeByObject.Clear();
             var descriptors = new Dictionary<int, KeyboardTargetDescriptor>();
-            if (keyboardTargetDescriptors != null)
+            foreach (var layout in new[] { keyboardTargetDescriptors, nineKeyTargetDescriptors })
             {
-                for (int i = 0; i < keyboardTargetDescriptors.Length; i++)
-                    descriptors[keyboardTargetDescriptors[i].ObjectId] = keyboardTargetDescriptors[i];
+                if (layout == null) continue;
+                foreach (KeyboardTargetDescriptor descriptor in layout)
+                    descriptors[descriptor.ObjectId] = descriptor;
             }
             var pianoIds = new HashSet<int>();
             if (piano != null && piano.KeyMap != null)
@@ -197,6 +215,13 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
                 return false;
 
             int actor = (int)hand * 5 + (int)finger;
+            if (keyboardSurface != null &&
+                keyboardSurface.TryGetReading(actor, maximumCandidateDistanceM, out var readback))
+            {
+                targetLabel = routeByObject[readback.ObjectId].KeyboardDescriptor.Label;
+                signedDistanceM = readback.ClearanceM;
+                return true;
+            }
             TargetRoute route = SelectTarget(actor, tip.position,
                 out GraspGeometryTarget.Projection projection);
             if (route == null || !projection.GeometryValid)
@@ -217,18 +242,20 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
         private void Update()
         {
             if (host == null || inputRouter == null) return;
-            if (pendingCancelFrames > 0)
+            keyboardSurface?.BeginFrame(UsesQwerty, UsesNineKey);
+            bool cancelFrame = pendingCancelFrames > 0;
+            if (cancelFrame)
             {
                 SubmitInvalidFrameForAllTrackedActors();
                 pendingCancelFrames--;
-                return;
+                if (keyboardSurface?.HasActiveLayout != true) return;
             }
 
             for (int handIndex = 0; handIndex < 2; handIndex++)
-                SubmitHandFrame((FingerContactHand)handIndex);
+                SubmitHandFrame((FingerContactHand)handIndex, cancelFrame);
         }
 
-        private void SubmitHandFrame(FingerContactHand hand)
+        private void SubmitHandFrame(FingerContactHand hand, bool cancelFrame)
         {
             SeatedHandSide side = hand == FingerContactHand.Left
                 ? SeatedHandSide.Left : SeatedHandSide.Right;
@@ -292,6 +319,21 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
 
             var truth = measured ? FingerContactTruthSource.EngineCollision
                 : FingerContactTruthSource.InferredContact;
+            bool guarded = keyboardSurface?.HasActiveLayout == true && !measured &&
+                softwarePoseSource != null &&
+                string.Equals(frame.inputSource, "replay", StringComparison.Ordinal) &&
+                string.Equals(frame.trackingOriginId, softwarePoseSource.TrackingOriginId, StringComparison.Ordinal);
+            if (guarded && !ApplyKeyboardSurface(hand, frame, sampler))
+            {
+                if (!cancelFrame)
+                    for (int digit = 0; digit < 5; digit++)
+                        SubmitInvalidActor(hand, (FingerContactFinger)digit, (int)hand * 5 + digit,
+                            epoch, revision, truth, frame.timestamp);
+                lastRefusal = "keyboard_skin_unavailable:" + hand;
+                return;
+            }
+            if (cancelFrame) return;
+
             for (int fingerIndex = 0; fingerIndex < 5; fingerIndex++)
             {
                 FingerContactFinger finger = (FingerContactFinger)fingerIndex;
@@ -305,12 +347,33 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
                     continue;
                 }
 
-                TargetRoute route = SelectTarget(actor, tip.position, out GraspGeometryTarget.Projection projection);
-                if (route == null || !projection.GeometryValid)
+                Vector3 point = tip.position;
+                TargetRoute route;
+                Vector3 normal;
+                float distance;
+                float? physicalClearance = null;
+                if (guarded && keyboardSurface.TryGetReading(actor, maximumCandidateDistanceM, out var readback))
                 {
-                    SubmitInvalidActor(hand, finger, actor, epoch, revision, truth, frame.timestamp);
-                    lastRefusal = "target_projection_invalid:" + hand + "." + finger;
-                    continue;
+                    route = routeByObject[readback.ObjectId];
+                    point = readback.PointWorld;
+                    normal = board.up;
+                    distance = keyboardSurface.SwitchDistance(actor, readback);
+                    physicalClearance = readback.ClearanceM;
+                }
+                else
+                {
+                    route = SelectTarget(actor, point, out GraspGeometryTarget.Projection projection);
+                    if (route == null || !projection.GeometryValid)
+                    {
+                        SubmitInvalidActor(hand, finger, actor, epoch, revision, truth, frame.timestamp);
+                        lastRefusal = "target_projection_invalid:" + hand + "." + finger;
+                        continue;
+                    }
+
+                    normal = projection.SurfaceNormalWorld;
+                    // Only distal skin can begin a guarded key press. A bone-only observation can release it.
+                    distance = guarded && route.Keyboard ? maximumCandidateDistanceM + 0.001f :
+                        projection.SignedDistanceM;
                 }
 
                 var sample = new FingerContactSample
@@ -318,12 +381,11 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
                     Hand = hand,
                     Finger = finger,
                     ObjectId = route.Geometry.objectId,
-                    SignedDistance = projection.SignedDistanceM,
-                    Point = tip.position,
-                    Normal = projection.SurfaceNormalWorld,
+                    SignedDistance = distance,
+                    Point = point,
+                    Normal = normal,
                     Time = frame.timestamp,
-                    Valid = IsFinite(tip.position) && IsFinite(projection.SignedDistanceM) &&
-                        IsFinite(projection.SurfaceNormalWorld),
+                    Valid = IsFinite(point) && IsFinite(distance) && IsFinite(normal),
                     TruthSource = truth,
                 };
                 SubmitAttempts++;
@@ -338,10 +400,10 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
                     Point = sample.Point,
                     Normal = sample.Normal,
                     SignedDistanceM = sample.SignedDistance,
+                    PhysicalKeyClearanceM = physicalClearance,
                     Valid = sample.Valid,
                     CandidateSelected = route.Geometry != neutralTarget &&
-                        (projection.SignedDistanceM <= maximumCandidateDistanceM ||
-                         projection.SignedDistanceM < 0f),
+                        (physicalClearance ?? distance) <= maximumCandidateDistanceM,
                     SubmitAccepted = submitAccepted,
                     SubmitRefusal = submitAccepted ? string.Empty : "host_contact_submit_refused",
                     FrameTimestamp = frame.timestamp,
@@ -363,6 +425,22 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
                     ValidSampleSubmitAccepts++;
                 }
             }
+        }
+
+        private bool ApplyKeyboardSurface(FingerContactHand hand, HandTrackingFrame frame,
+            ElenaSkinContactSampler sampler)
+        {
+            ControllerHandPair pair = inputRouter.controllerPair;
+            FirstPersonWrist wrist = pair == null ? null :
+                hand == FingerContactHand.Left ? pair.leftWrist : pair.rightWrist;
+            return keyboardSurface.ApplyHand((int)hand, wrist,
+                new Pose(frame.wristPosition, frame.wristRotation), sampler);
+        }
+
+        internal bool TryGetKeyboardTravel(int objectId, out float travelM)
+        {
+            travelM = 0f;
+            return keyboardSurface != null && keyboardSurface.TryGetTravel(objectId, out travelM);
         }
 
         private void SubmitInvalidFrameForAllTrackedActors()
@@ -538,13 +616,9 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
         private bool IsModeEnabled(TargetRoute route)
         {
             if (route == null) return false;
-            switch (Mode)
-            {
-                case DexterousInputLabMode.Keyboard: return route.Keyboard;
-                case DexterousInputLabMode.Piano: return route.Piano;
-                case DexterousInputLabMode.FreePractice: return route.Keyboard || route.Piano;
-                default: return false;
-            }
+            if (route.Keyboard)
+                return route.KeyboardDescriptor.Kind == KeyboardTargetKind.Digit ? UsesNineKey : UsesQwerty;
+            return route.Piano && UsesPiano;
         }
 
         private void LateUpdate()
@@ -656,6 +730,8 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
                     .Append(",\"normal\":[").Append(Number(sample.Normal.x)).Append(',')
                     .Append(Number(sample.Normal.y)).Append(',').Append(Number(sample.Normal.z)).Append(']')
                     .Append(",\"signed_distance_m\":").Append(Number(sample.SignedDistanceM))
+                    .Append(",\"physical_key_clearance_m\":")
+                    .Append(sample.PhysicalKeyClearanceM.HasValue ? Number(sample.PhysicalKeyClearanceM.Value) : "null")
                     .Append(",\"valid\":").Append(sample.Valid ? "true" : "false")
                     .Append(",\"candidate_selected\":").Append(sample.CandidateSelected ? "true" : "false")
                     .Append(",\"submit_accepted\":").Append(sample.SubmitAccepted ? "true" : "false")

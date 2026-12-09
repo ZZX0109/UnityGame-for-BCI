@@ -279,10 +279,9 @@ namespace Neuralife.VirtualHand.PlayTests
                     Is.EqualTo(target.boxSizeM.z).Within(0.0001f), descriptor.Label + " depth");
                 if (descriptor.Kind == KeyboardTargetKind.Letter)
                 {
-                    Assert.That(target.boxSizeM.x,
-                        Is.EqualTo(VirtualKeyboardGeometry.KeyExtentUM * 1e-6f).Within(1e-6f));
-                    Assert.That(target.boxSizeM.z,
-                        Is.EqualTo(VirtualKeyboardGeometry.KeyExtentUM * 1e-6f).Within(1e-6f));
+                    float resizedKeyWidthM = VirtualKeyboardGeometry.KeyExtentUM * 1e-6f * (28f / 19f);
+                    Assert.That(target.boxSizeM.x, Is.EqualTo(resizedKeyWidthM).Within(1e-6f));
+                    Assert.That(target.boxSizeM.z, Is.EqualTo(resizedKeyWidthM).Within(1e-6f));
                     Assert.That(visual.KeyRenderer.transform.parent, Is.EqualTo(keyVisuals));
                 }
             }
@@ -291,9 +290,8 @@ namespace Neuralife.VirtualHand.PlayTests
             Assert.That(labels.Count(x => x.text == "A"), Is.EqualTo(1));
             Assert.That(labels.Any(x => x.text == "Right Shift"), Is.True);
             TextMesh letterLabel = labels.Single(x => x.gameObject.name == "KeyLabel_A");
-            Assert.That(letterLabel.characterSize, Is.EqualTo(0.0045f).Within(0.00001f));
             Assert.That(letterLabel.transform.lossyScale.x, Is.EqualTo(1f).Within(0.0001f),
-                "letter labels must not inherit the 17 mm keycap scale");
+                "letter labels must keep their own world-scale glyph size");
             Renderer letterCap = driver.keyboardVisuals.Single(x => x.ObjectId == 1001).KeyRenderer;
             Assert.That(letterCap.bounds.max.y,
                 Is.EqualTo(board.position.y).Within(0.0002f),
@@ -1322,7 +1320,9 @@ namespace Neuralife.VirtualHand.PlayTests
             yield return TapKeyboardTarget(driver, router, "Enter",
                 FingerContactHand.Right, FingerContactFinger.Index);
 
-            Assert.That(driver.keyboard.Text, Is.EqualTo("q\n"));
+            string downTrace = string.Join(", ", driver.keyboard.Trace.Where(x => x.Kind == "Down")
+                .Select(x => x.Target + "/" + x.Tip));
+            Assert.That(driver.keyboard.Text, Is.EqualTo("q\n"), downTrace);
             Assert.That(driver.keyboard.Trace.Any(x => x.Kind == "Down" && x.Target == "Space" && x.Applied), Is.True);
             Assert.That(driver.keyboard.Trace.Any(x => x.Kind == "Backspace:LongPressFired" && x.Applied), Is.True);
             Assert.That(driver.keyboard.Trace.Any(x => x.Kind == "Backspace:AutoRepeat" && x.Applied), Is.True);
@@ -1778,14 +1778,36 @@ namespace Neuralife.VirtualHand.PlayTests
             ElenaSkinContactSampler sampler = router.handSamplers[(int)hand];
             Vector3 point = target.transform.position;
             Vector3 approach = point + projection.SurfaceNormalWorld * 0.04f;
-            SetFingerPoseAtTarget(controls, driver.softwarePoseSource.boardFrame,
-                target, hand, finger, true);
+            Transform board = driver.softwarePoseSource.boardFrame;
+            bool guardedKeyboard = router.keyboardTargetDescriptors.Any(key => key.ObjectId == target.objectId);
+            int downsBeforeAim = driver.keyboard.AcceptedDownCount;
+            SetFingerPoseAtTarget(controls, board, target, hand, finger, true);
+            if (guardedKeyboard)
+                controls.wristLocalPosition += board.InverseTransformVector(projection.SurfaceNormalWorld * 0.13f);
             for (int i = 0; i < 4; i++) yield return null;
-            yield return MoveFingerTipToPoint(controls, driver.softwarePoseSource.boardFrame,
-                sampler, finger, approach);
+            yield return MoveFingerTipToPoint(controls, board, sampler, finger, approach);
+            if (guardedKeyboard)
+                Assert.That(driver.keyboard.AcceptedDownCount, Is.EqualTo(downsBeforeAim),
+                    "Aiming must finish above the cap before the requested stroke.");
+            Vector3 wristAtHover = controls.wristLocalPosition;
+            Vector3 requestedStroke = driver.softwarePoseSource.boardFrame.InverseTransformVector(
+                point - approach - projection.SurfaceNormalWorld * 0.015f);
             for (int step = 1; step <= 4; step++)
-                yield return MoveFingerTipToPoint(controls, driver.softwarePoseSource.boardFrame,
-                    sampler, finger, Vector3.Lerp(approach, point, step / 4f));
+            {
+                float fraction = step / 4f;
+                if (guardedKeyboard)
+                {
+                    // A pressed cap limits the rendered tip. Drive the input stroke once,
+                    // without repeatedly correcting the rendered hand after it stops.
+                    controls.wristLocalPosition = wristAtHover + requestedStroke * fraction;
+                    for (int settle = 0; settle < 3; settle++) yield return null;
+                }
+                else
+                {
+                    yield return MoveFingerTipToPoint(controls, driver.softwarePoseSource.boardFrame,
+                        sampler, finger, Vector3.Lerp(approach, point, fraction));
+                }
+            }
             for (int i = 0; i < 8; i++) yield return null;
 
             if (waitForBackspaceAutoRepeat)
@@ -1800,9 +1822,16 @@ namespace Neuralife.VirtualHand.PlayTests
                     "Backspace did not repeat while the spatial contact remained held");
             }
 
-            for (int step = 1; step <= 4; step++)
-                yield return MoveFingerTipToPoint(controls, driver.softwarePoseSource.boardFrame,
-                    sampler, finger, Vector3.Lerp(point, approach, step / 4f));
+            if (guardedKeyboard)
+            {
+                controls.wristLocalPosition = wristAtHover;
+            }
+            else
+            {
+                for (int step = 1; step <= 4; step++)
+                    yield return MoveFingerTipToPoint(controls, driver.softwarePoseSource.boardFrame,
+                        sampler, finger, Vector3.Lerp(point, approach, step / 4f));
+            }
             for (int i = 0; i < 8; i++) yield return null;
         }
 

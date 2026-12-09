@@ -6,6 +6,7 @@ using Neuralife.VirtualHand;
 using Neuralife.VirtualHand.Experiments.DexterousInputLab;
 using Neuralife.VirtualHand.Tracking;
 using UnityEngine;
+using UnityEngine.Serialization;
 
 namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
 {
@@ -15,7 +16,7 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
         public int ObjectId;
         public Renderer KeyRenderer;
         public bool IsHomeRow;
-        public KeyboardSampleKeycap SampleKeycap;
+        [FormerlySerializedAs("SampleKeycap")] public KeyboardKeycapVisual Keycap;
     }
 
     /// <summary>
@@ -42,13 +43,19 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
         public Vector3 externalViewLookAtOffset = new Vector3(0.10f, 0.01f, 0.045f);
         public KeyboardVisualKey[] keyboardVisuals = Array.Empty<KeyboardVisualKey>();
         public Transform[] keyboardModeVisualRoots = Array.Empty<Transform>();
+        public KeyboardVisualKey[] nineKeyVisuals = Array.Empty<KeyboardVisualKey>();
+        public Transform[] nineKeyModeVisualRoots = Array.Empty<Transform>();
         public Transform[] pianoModeVisualRoots = Array.Empty<Transform>();
         [HideInInspector] public Font surfaceLabelFont;
         [HideInInspector] public Material surfaceLabelMaterial;
 
         [TextArea(1, 3)] public string referenceText = "neuralife";
+        [TextArea(1, 3)] public string nineKeyReferenceText = "159";
         public string exportDirectory = "DexterousInputLab";
         public bool showDiagnostics;
+
+        private bool IsNineKeyMode => contactRouter != null && contactRouter.UsesNineKey;
+        private string CurrentReferenceText => IsNineKeyMode ? nineKeyReferenceText : referenceText;
 
         private MaterialPropertyBlock _propertyBlock;
         private Vector2 _diagnosticsScrollPosition;
@@ -156,7 +163,8 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
         {
             RefreshSoftwareReplayContactAuthority();
             RefreshModeVisuals();
-            RefreshKeyboardFeedback();
+            RefreshKeyboardFeedback(keyboardVisuals);
+            RefreshKeyboardFeedback(nineKeyVisuals);
         }
 
         private void OnDisable()
@@ -259,10 +267,9 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
             int mode = (int)contactRouter.Mode;
             if (!force && mode == _lastRenderedMode) return;
 
-            SetModeVisualRoots(keyboardModeVisualRoots,
-                contactRouter.Mode != DexterousInputLabMode.Piano);
-            SetModeVisualRoots(pianoModeVisualRoots,
-                contactRouter.Mode != DexterousInputLabMode.Keyboard);
+            SetModeVisualRoots(keyboardModeVisualRoots, contactRouter.UsesQwerty);
+            SetModeVisualRoots(nineKeyModeVisualRoots, contactRouter.UsesNineKey);
+            SetModeVisualRoots(pianoModeVisualRoots, contactRouter.UsesPiano);
             _lastRenderedMode = mode;
         }
 
@@ -283,7 +290,7 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
         {
             if (contactRouter != null)
                 contactRouter.CancelContactsForModeChange();
-            _pendingTrialReferenceText = referenceText ?? string.Empty;
+            _pendingTrialReferenceText = CurrentReferenceText ?? string.Empty;
             _pendingTrialStart = true;
             _pendingSessionReset = false;
         }
@@ -329,12 +336,13 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
             double elapsed = _trialStarted || _trialEnded
                 ? Math.Max(0d, end - _trialStartTime) : double.NaN;
             bool keyboardMetricsApplicable = contactRouter == null ||
-                contactRouter.Mode == DexterousInputLabMode.Keyboard;
+                contactRouter.Mode == DexterousInputLabMode.Keyboard || IsNineKeyMode;
             string referenceForExport = _trialStarted
                 ? _trialReferenceText
-                : _pendingTrialStart ? _pendingTrialReferenceText : referenceText;
+                : _pendingTrialStart ? _pendingTrialReferenceText : CurrentReferenceText;
             string textJson = keyboard.ExportTrace(referenceForExport,
-                keyboard.Text, elapsed, keyboardMetricsApplicable);
+                keyboard.Text, elapsed, keyboardMetricsApplicable,
+                IsNineKeyMode ? (KeyboardTouchMode?)KeyboardTouchMode.FreeTouch : null);
             string pianoJson = piano.ExportTrace();
             var document = new StringBuilder(textJson.Length + pianoJson.Length + 320)
                 .Append("{\"schema\":\"neuralife.dexterous-input-lab/1\"")
@@ -415,22 +423,24 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
                 ? softwarePoseSource.ControlSourceLabel : trackedProvider.SourceCategory;
         }
 
-        private void RefreshKeyboardFeedback()
+        private void RefreshKeyboardFeedback(KeyboardVisualKey[] visuals)
         {
-            if (contactRouter == null || keyboardVisuals == null) return;
+            if (contactRouter == null || visuals == null || visuals.Length == 0) return;
             if (_propertyBlock == null) _propertyBlock = new MaterialPropertyBlock();
-            for (int i = 0; i < keyboardVisuals.Length; i++)
+            for (int i = 0; i < visuals.Length; i++)
             {
-                KeyboardVisualKey key = keyboardVisuals[i];
+                KeyboardVisualKey key = visuals[i];
                 Renderer renderer = key.KeyRenderer;
                 if (renderer == null) continue;
                 bool active = contactRouter.GetActiveHolders(key.ObjectId) > 0;
                 Color restColor = key.IsHomeRow
                     ? new Color(0.98f, 0.77f, 0.36f)
                     : new Color(0.92f, 0.94f, 0.96f);
-                if (key.SampleKeycap != null)
+                if (key.Keycap != null)
                 {
-                    key.SampleKeycap.SetPressed(active);
+                    if (!contactRouter.TryGetKeyboardTravel(key.ObjectId, out float travelM))
+                        travelM = active ? KeyboardKeycapVisual.MaxTravelM : 0f;
+                    key.Keycap.SetTravel(travelM);
                     restColor = renderer.sharedMaterial.color;
                 }
                 _propertyBlock.Clear();
@@ -451,19 +461,25 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
                 panelWidth, panelHeight), GUI.skin.box);
             GUILayout.BeginHorizontal();
             GUILayout.Label("Dexterous Input Lab", GUI.skin.label);
-            if (GUILayout.Button("Keyboard", GUILayout.Width(90))) SetMode(DexterousInputLabMode.Keyboard);
-            if (GUILayout.Button("Piano", GUILayout.Width(70))) SetMode(DexterousInputLabMode.Piano);
-            if (GUILayout.Button("Free practice", GUILayout.Width(100))) SetMode(DexterousInputLabMode.FreePractice);
-            if (GUILayout.Button(_view == "FirstPerson" ? "External view" : "First-person", GUILayout.Width(105)))
+            if (GUILayout.Button("Keyboard", GUILayout.Width(77))) SetMode(DexterousInputLabMode.Keyboard);
+            if (nineKeyVisuals.Length > 0 && GUILayout.Button("9-key", GUILayout.Width(54)))
+                SetMode(DexterousInputLabMode.NineKey);
+            if (GUILayout.Button("Piano", GUILayout.Width(62))) SetMode(DexterousInputLabMode.Piano);
+            if (GUILayout.Button("Free practice", GUILayout.Width(86))) SetMode(DexterousInputLabMode.FreePractice);
+            if (GUILayout.Button(_view == "FirstPerson" ? "External view" : "First-person", GUILayout.Width(95)))
                 SetView(_view != "FirstPerson");
             if (GUILayout.Button(softwarePoseSource != null && softwarePoseSource.showPoseControls
-                    ? "Close hand controls" : "Hand controls", GUILayout.Width(124)))
+                    ? "Close hand controls" : "Hand controls", GUILayout.Width(121)))
                 SetCalibrationMode(softwarePoseSource == null || !softwarePoseSource.showPoseControls);
             if (GUILayout.Button(showDiagnostics ? "Hide diagnostics" : "Diagnostics", GUILayout.Width(104)))
                 showDiagnostics = !showDiagnostics;
             GUILayout.EndHorizontal();
 
-            if (contactRouter.Mode != DexterousInputLabMode.Piano)
+            if (IsNineKeyMode)
+            {
+                GUILayout.Label("Touch mode: any fingertip");
+            }
+            else if (contactRouter.Mode != DexterousInputLabMode.Piano)
             {
                 GUILayout.BeginHorizontal();
                 GUILayout.Label("Touch mode", GUILayout.Width(95));
@@ -491,8 +507,10 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
             }
             else
             {
-                referenceText = GUILayout.TextField(referenceText ?? string.Empty,
+                string editedReference = GUILayout.TextField(CurrentReferenceText ?? string.Empty,
                     GUILayout.MinWidth(120));
+                if (IsNineKeyMode) nineKeyReferenceText = editedReference;
+                else referenceText = editedReference;
             }
             if (!_trialStarted || _trialEnded)
             {
@@ -617,7 +635,7 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
         private string TypingProgressSummary()
         {
             string reference = _trialStarted && !_trialEnded
-                ? _trialReferenceText : (referenceText ?? string.Empty);
+                ? _trialReferenceText : (CurrentReferenceText ?? string.Empty);
             string typed = keyboard != null ? (keyboard.Text ?? string.Empty) : string.Empty;
             int matched = 0;
             int compared = Math.Min(reference.Length, typed.Length);
@@ -629,7 +647,7 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
             if (typed.Length > reference.Length)
                 return progress + " · extra input " + (typed.Length - reference.Length);
             if (matched >= reference.Length) return progress + " · complete";
-            return keyboard != null && keyboard.TouchMode == KeyboardTouchMode.StandardTouchTyping
+            return !IsNineKeyMode && keyboard != null && keyboard.TouchMode == KeyboardTouchMode.StandardTouchTyping
                 ? progress + " · " + NextKeyGuidance(reference[matched])
                 : progress + " · next: " + reference[matched] + " · any fingertip";
         }
