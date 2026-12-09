@@ -948,7 +948,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             if (_executor != null)
                 _executor.ReleaseAll();       // no stale target survives a mode switch
             if (_keyboardRoot != null)
-                _keyboardRoot.SetActive(CurrentMode == DemoMode.KeyboardPrototype);
+                _keyboardRoot.SetActive(false); // only EnsureKeyboard reactivates its source
             _keyboardStep = 0;
         }
 

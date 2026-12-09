@@ -219,6 +219,26 @@ namespace Neuralife.VirtualHand.PlayTests
         }
 
         [UnityTest]
+        public IEnumerator KeyboardPrototypeIsDisabledWhenLeavingItsMode()
+        {
+            yield return LoadHub();
+            var controller = UnityEngine.Object.FindAnyObjectByType<NeuralifeDemoController>();
+
+            Assert.That(controller.EnterMode(
+                NeuralifeDemoController.DemoMode.KeyboardPrototype), Is.True);
+            var keyboardRoot = UnityEngine.GameObject.Find("R20_KeyboardPrototype");
+            Assert.That(keyboardRoot, Is.Not.Null);
+            Assert.That(keyboardRoot.activeSelf, Is.True);
+
+            Assert.That(controller.EnterMode(
+                NeuralifeDemoController.DemoMode.JointControl), Is.True);
+            Assert.That(keyboardRoot.activeSelf, Is.False,
+                "the previous mode's keyboard source must be deactivated");
+            Assert.That(controller.StepKeyboard(), Is.False,
+                "the keyboard source cannot submit after Joint mode takes ownership");
+        }
+
+        [UnityTest]
         public IEnumerator InferenceAndIk_KeepManualWristsAndRejectStaleProposal()
         {
             yield return LoadHub();
