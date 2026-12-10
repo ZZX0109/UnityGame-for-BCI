@@ -1,0 +1,17 @@
+{
+    "name": "Neuralife.VirtualHand.BareHandFreedom.Tests",
+    "rootNamespace": "Neuralife.VirtualHand.Tests",
+    "references": [
+        "Neuralife.VirtualHand.Runtime",
+        "Neuralife.VirtualHand.BareHandFreedom",
+        "Unity.XR.Hands",
+        "Unity.XR.OpenXR",
+        "UnityEditor.TestRunner",
+        "UnityEngine.TestRunner"
+    ],
+    "includePlatforms": ["Editor"],
+    "overrideReferences": true,
+    "precompiledReferences": ["nunit.framework.dll"],
+    "autoReferenced": false,
+    "defineConstraints": ["UNITY_INCLUDE_TESTS"]
+}

@@ -1,0 +1,263 @@
+using System;
+using System.IO;
+using System.Linq;
+using Unity.XR.CoreUtils;
+using UnityEditor;
+using UnityEditor.Build.Reporting;
+using UnityEditor.SceneManagement;
+using UnityEditor.XR.Management;
+using UnityEditor.XR.Management.Metadata;
+using UnityEditor.XR.OpenXR.Features;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.XR;
+using UnityEngine.SceneManagement;
+using UnityEngine.UI;
+using UnityEngine.XR.Hands.OpenXR;
+using UnityEngine.XR.Management;
+using UnityEngine.XR.OpenXR;
+using UnityEngine.XR.OpenXR.Features.Interactions;
+
+namespace Neuralife.VirtualHand.Editor
+{
+    public static class BareHandFreedomLabBuilder
+    {
+        const string Directory = "Assets/VirtualHand/Experiments/BareHandFreedom";
+        public const string ScenePath = Directory + "/BareHandFreedomLab.unity";
+        const string MaterialPath = Directory + "/TrackedJoint.mat";
+        const string FontPath = Directory + "/BareHandLabSans.otf";
+        const string Menu = "Neuralife/Bare Hand Freedom/";
+
+        static readonly Color Background = new Color(0.046f, 0.074f, 0.115f);
+        static readonly Color Surface = new Color(0.066f, 0.102f, 0.153f, 0.96f);
+        static readonly Color Card = new Color(0.105f, 0.155f, 0.215f);
+        static readonly Color Foreground = new Color(0.92f, 0.95f, 0.99f);
+        static readonly Color Secondary = new Color(0.68f, 0.77f, 0.86f);
+        static readonly Color LeftAccent = new Color(0.30f, 0.92f, 0.81f);
+        static readonly Color RightAccent = new Color(1f, 0.69f, 0.43f);
+
+        [MenuItem(Menu + "Open Test Scene")]
+        public static void OpenScene()
+        {
+            if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+            EditorSceneManager.OpenScene(ScenePath);
+        }
+
+        public static void GenerateScene()
+        {
+            ConfigureOpenXR(BuildTargetGroup.Standalone);
+            Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            var origin = new GameObject("XR Origin").AddComponent<XROrigin>();
+            var tracking = new GameObject("Tracking space").transform;
+            tracking.SetParent(origin.transform, false);
+            origin.CameraFloorOffsetObject = tracking.gameObject;
+            origin.RequestedTrackingOriginMode = XROrigin.TrackingOriginMode.Device;
+            origin.CameraYOffset = 0f;
+
+            Camera camera = new GameObject("XR Camera", typeof(Camera), typeof(AudioListener)).GetComponent<Camera>();
+            camera.transform.SetParent(tracking, false);
+            camera.tag = "MainCamera";
+            camera.nearClipPlane = 0.03f;
+            camera.farClipPlane = 20f;
+            camera.fieldOfView = 40f;
+            camera.clearFlags = CameraClearFlags.SolidColor;
+            camera.backgroundColor = Background;
+            origin.Camera = camera;
+            var poseDriver = camera.gameObject.AddComponent<TrackedPoseDriver>();
+            poseDriver.positionInput = PoseInput("Head Position", "<XRHMD>/centerEyePosition");
+            poseDriver.rotationInput = PoseInput("Head Rotation", "<XRHMD>/centerEyeRotation");
+            poseDriver.trackingStateInput = PoseInput("Head Tracking State", "<XRHMD>/trackingState");
+            poseDriver.updateType = TrackedPoseDriver.UpdateType.UpdateAndBeforeRender;
+
+            var lab = new GameObject("Bare Hand Freedom Lab").AddComponent<BareHandFreedomLab>();
+            lab.source = lab.gameObject.AddComponent<BareHandTrackingSource>();
+            lab.trackingSpace = tracking;
+            lab.jointMesh = BuiltInMesh(PrimitiveType.Sphere);
+            lab.boneMesh = BuiltInMesh(PrimitiveType.Cylinder);
+            lab.skeletonMaterial = LoadJointMaterial();
+            CreatePanel(lab, camera.transform);
+
+            if (!EditorSceneManager.SaveScene(scene, ScenePath))
+                throw new InvalidOperationException("Could not save the bare-hand test scene.");
+            AssetDatabase.SaveAssets();
+        }
+
+        [MenuItem(Menu + "Build Windows OpenXR Test")]
+        public static void BuildWindowsLab()
+        {
+            ConfigureOpenXR(BuildTargetGroup.Standalone);
+            string output = Environment.GetEnvironmentVariable("NEURALIFE_BARE_HAND_BUILD_PATH");
+            if (string.IsNullOrWhiteSpace(output))
+                output = Path.GetFullPath("Builds/BareHandFreedom/BareHandFreedomLab.exe");
+            string previousName = PlayerSettings.productName;
+            FullScreenMode previousMode = PlayerSettings.fullScreenMode;
+            int previousWidth = PlayerSettings.defaultScreenWidth;
+            int previousHeight = PlayerSettings.defaultScreenHeight;
+            BuildReport report;
+            try
+            {
+                PlayerSettings.productName = "Game04 Bare Hand Freedom";
+                PlayerSettings.fullScreenMode = FullScreenMode.Windowed;
+                PlayerSettings.defaultScreenWidth = 1280;
+                PlayerSettings.defaultScreenHeight = 720;
+                report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
+                {
+                    scenes = new[] { ScenePath },
+                    target = BuildTarget.StandaloneWindows64,
+                    locationPathName = output
+                });
+            }
+            finally
+            {
+                PlayerSettings.productName = previousName;
+                PlayerSettings.fullScreenMode = previousMode;
+                PlayerSettings.defaultScreenWidth = previousWidth;
+                PlayerSettings.defaultScreenHeight = previousHeight;
+            }
+            if (report.summary.result != BuildResult.Succeeded)
+                throw new InvalidOperationException($"Bare-hand test build {report.summary.result}.");
+            Debug.Log($"Bare-hand test built at {report.summary.outputPath} ({report.summary.totalSize} bytes).");
+        }
+
+        static void ConfigureOpenXR(BuildTargetGroup target)
+        {
+            if (!EditorBuildSettings.TryGetConfigObject<XRGeneralSettingsPerBuildTarget>(
+                    XRGeneralSettings.k_SettingsKey, out var settings) || !settings)
+                throw new InvalidOperationException("XR Plug-in Management settings are missing.");
+
+            if (!settings.HasManagerSettingsForBuildTarget(target))
+                settings.CreateDefaultManagerSettingsForBuildTarget(target);
+            XRGeneralSettings platform = settings.SettingsForBuildTarget(target);
+            XRManagerSettings manager = platform.Manager;
+            if (!manager.activeLoaders.Any(loader => loader is OpenXRLoader) &&
+                !XRPackageMetadataStore.AssignLoader(manager, typeof(OpenXRLoader).FullName, target))
+                throw new InvalidOperationException($"Could not assign OpenXR to {target}.");
+            platform.InitManagerOnStart = true;
+
+            FeatureHelpers.RefreshFeatures(target);
+            OpenXRSettings openXR = OpenXRSettings.GetSettingsForBuildTargetGroup(target);
+            var handTracking = openXR?.GetFeature<HandTracking>();
+            var simpleProfile = openXR?.GetFeature<KHRSimpleControllerProfile>();
+            if (!handTracking || !simpleProfile)
+                throw new InvalidOperationException($"OpenXR features could not be configured for {target}.");
+            handTracking.enabled = true;
+
+            // Unity OpenXR 1.11 validates one interaction profile at build time.
+            // The lab reads only XRHandSubsystem data.
+            simpleProfile.enabled = true;
+            EditorUtility.SetDirty(platform);
+            EditorUtility.SetDirty(manager);
+            EditorUtility.SetDirty(settings);
+            EditorUtility.SetDirty(handTracking);
+            EditorUtility.SetDirty(simpleProfile);
+            EditorUtility.SetDirty(openXR);
+            AssetDatabase.SaveAssets();
+        }
+
+        static InputActionProperty PoseInput(string name, string binding) =>
+            new InputActionProperty(new InputAction(name, InputActionType.PassThrough, binding));
+
+        static Mesh BuiltInMesh(PrimitiveType type)
+        {
+            var temporary = GameObject.CreatePrimitive(type);
+            Mesh mesh = temporary.GetComponent<MeshFilter>().sharedMesh;
+            UnityEngine.Object.DestroyImmediate(temporary);
+            return mesh;
+        }
+
+        static Material LoadJointMaterial()
+        {
+            var material = AssetDatabase.LoadAssetAtPath<Material>(MaterialPath);
+            if (material) return material;
+            Shader shader = Shader.Find("Unlit/Color");
+            if (!shader) throw new InvalidOperationException("Unity's Unlit/Color shader is unavailable.");
+            material = new Material(shader) { name = "Tracked joint" };
+            AssetDatabase.CreateAsset(material, MaterialPath);
+            return material;
+        }
+
+        static void CreatePanel(BareHandFreedomLab lab, Transform camera)
+        {
+            Font font = AssetDatabase.LoadAssetAtPath<Font>(FontPath);
+            if (!font) throw new InvalidOperationException("Bare-hand lab font is missing.");
+            var panel = new GameObject("Hand measurement display", typeof(RectTransform), typeof(Canvas));
+            var canvas = panel.GetComponent<Canvas>();
+            canvas.renderMode = RenderMode.WorldSpace;
+            canvas.worldCamera = camera.GetComponent<Camera>();
+            var rect = (RectTransform)panel.transform;
+            rect.SetParent(camera, false);
+            rect.sizeDelta = new Vector2(1064, 430);
+            rect.localPosition = new Vector3(0f, 0.17f, 1.05f);
+            rect.localScale = Vector3.one * 0.00088f;
+
+            Box(rect, "Panel", 0, 0, 1064, 430, Surface);
+            Label(rect, font, "裸手自由度测试", 27, 15, 998, 45, 32, Foreground, true);
+            Label(rect, font, "逐节弯曲和张开手指，观察角度；把手移出视野，检查失追。", 29, 64, 1000, 30, 20, Secondary);
+            Box(rect, "Tracking status", 24, 104, 1016, 38, Card);
+            lab.trackingStatus = Label(rect, font, "等待 OpenXR 头显", 36, 104, 991, 38, 20, Foreground);
+            lab.leftReadout = CreateReadout(rect, font, 24, "左手", LeftAccent);
+            lab.rightReadout = CreateReadout(rect, font, 540, "右手", RightAccent);
+            Label(rect, font, "拇指三列为基部、掌指、指间。其余四指为掌指、近端、远端。", 29, 398, 1008, 24, 17, Secondary);
+        }
+
+        static BareHandFreedomLab.HandReadout CreateReadout(RectTransform panel, Font font,
+                                                            float x, string title, Color accent)
+        {
+            RectTransform card = Box(panel, title + " card", x, 155, 500, 236, Card);
+            Label(card, font, title, 14, 7, 83, 35, 25, accent, true);
+            Text state = Label(card, font, "未追踪", 99, 9, 387, 31, 19, Secondary, true);
+            Text pose = Label(card, font, "腕位置 —    腕旋转 —\n捏距 —", 15, 43, 474, 51, 17, Secondary);
+            Box(card, "Column headings", 11, 96, 478, 30, Surface);
+            Label(card, font, "手指", 16, 96, 80, 30, 16, Secondary, true);
+            string[] headings = { "基部", "中节", "末节", "展角" };
+            var values = new Text[headings.Length];
+            Label(card, font, "拇指\n食指\n中指\n无名指\n小指", 16, 127, 83, 103, 17, Foreground);
+            for (int i = 0; i < headings.Length; i++)
+            {
+                float columnX = 102 + i * 94;
+                Label(card, font, headings[i], columnX, 96, 91, 30, 16, Secondary, true, TextAnchor.MiddleCenter);
+                values[i] = Label(card, font, "—\n—\n—\n—\n—",
+                    columnX, 127, 91, 103, 17, Foreground, false, TextAnchor.MiddleCenter);
+            }
+            return new BareHandFreedomLab.HandReadout { state = state, pose = pose, angles = values };
+        }
+
+        static RectTransform Box(RectTransform parent, string objectName, float x, float y,
+                                 float width, float height, Color color)
+        {
+            RectTransform rect = Place(parent, objectName, x, y, width, height);
+            var image = rect.gameObject.AddComponent<Image>();
+            image.color = color;
+            image.raycastTarget = false;
+            return rect;
+        }
+
+        static Text Label(RectTransform parent, Font font, string value, float x, float y,
+                          float width, float height, int size, Color color, bool bold = false,
+                          TextAnchor anchor = TextAnchor.MiddleLeft)
+        {
+            var text = Place(parent, value.Split('\n')[0], x, y, width, height).gameObject.AddComponent<Text>();
+            text.font = font;
+            text.fontSize = size;
+            text.fontStyle = bold ? FontStyle.Bold : FontStyle.Normal;
+            text.alignment = anchor;
+            text.color = color;
+            text.horizontalOverflow = HorizontalWrapMode.Overflow;
+            text.verticalOverflow = VerticalWrapMode.Overflow;
+            text.raycastTarget = false;
+            text.text = value;
+            return text;
+        }
+
+        static RectTransform Place(RectTransform parent, string objectName, float x, float y,
+                                   float width, float height)
+        {
+            var rect = (RectTransform)new GameObject(objectName, typeof(RectTransform)).transform;
+            rect.SetParent(parent, false);
+            rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0f, 1f);
+            rect.anchoredPosition = new Vector2(x, -y);
+            rect.sizeDelta = new Vector2(width, height);
+            return rect;
+        }
+    }
+}
