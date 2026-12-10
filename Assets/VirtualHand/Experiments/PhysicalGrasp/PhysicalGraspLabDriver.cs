@@ -301,6 +301,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         bool _showArmJoints;
         bool _manualSideView;
         readonly int[] _manualTargetsByHand = { 0, 1 };
+        readonly int[] _manualPosesByHand = new int[2];
         GUIStyle _manualStateStyle;
         bool _stepThroughPhase;
         int _manualStepIndex = 2;
@@ -454,7 +455,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             {
                 if (!_manualDesk.Arms.TryGetManualGraspGrant(out var grant))
                     return;
-                _manualContactReady = contactDriver.BeginManualFinePinch(_manualDesk.Host,
+                _manualContactReady = contactDriver.BeginManualGrasp(_manualDesk.Host,
                     grant, _manualDesk.Samplers, _manualDesk.Wrists, _manualDesk.Targets);
                 if (!_manualContactReady)
                 {
@@ -464,11 +465,11 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 _manualDesk.SetTabletopWristRest();
             }
 
-            if (!contactDriver.StepManualFinePinch(_scenarioFixedStep + 1))
+            if (!contactDriver.StepManualGrasp(_scenarioFixedStep + 1))
                 return;
             RefreshAuthorizedAnchors();
             executor.PhysicsStep(++_executorHostStepSequence, Time.fixedDeltaTime);
-            // A carrying hand must give the dynamic sphere time to follow the
+            // A carrying hand must give the dynamic prop time to follow the
             // user's wrist motion without a transient invalid skin overlap.
             bool holding = executor.ActiveBindingCount > 0;
             _manualDesk.Arms.maximumJointSpeedDegPerSecond = holding ? 38f : 180f;
@@ -480,13 +481,13 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         public bool TryNudgeManualWrist(SeatedHandSide side, Vector3 offset) =>
             ManualContactReady && IsDeskHand(side) && _manualDesk.TryNudgeWrist(side, offset);
 
-        public bool TrySetManualPinchPose(SeatedHandSide side, int objectId, bool pinch) =>
-            ManualContactReady && IsDeskHand(side) && _manualDesk.SetFingerShape(side, objectId, pinch);
+        public bool TrySetManualGripPose(SeatedHandSide side, int objectId, ManualGripPose? pose) =>
+            ManualContactReady && IsDeskHand(side) && _manualDesk.SetFingerShape(side, objectId, pose);
 
-        public bool TryGetManualPropAim(SeatedHandSide side, int objectId, out Vector3 wristOffset)
+        public bool TryGetManualPropAim(SeatedHandSide side, int objectId, ManualGripPose pose, out Vector3 wristOffset)
         {
             wristOffset = default;
-            return ManualContactReady && IsDeskHand(side) && _manualDesk.TryGetPropAim(side, objectId, out wristOffset);
+            return ManualContactReady && IsDeskHand(side) && _manualDesk.TryGetPropAim(side, objectId, pose, out wristOffset);
         }
 
         public bool TryGetManualGraspFeedback(int objectId, out ManualGraspFeedback feedback)
@@ -502,7 +503,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         {
             if (!ManualMode)
                 return;
-            contactDriver.EndManualFinePinch();
+            contactDriver.EndManualGrasp();
             executor.ReleaseAll();
             _manualContactReady = false;
             _manualDesk.Dispose();
@@ -1154,7 +1155,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 {
                     schema_version = SchemaVersion,
                     record_kind = "rigidbody_sample",
-                    scenario_id = manual ? "FreeFinePinch" : stage.Scenario.ToString(),
+                    scenario_id = manual ? ContactGraspLabDriver.ManualGraspScenario : stage.Scenario.ToString(),
                     phase = manual ? "manual" : stage.Phase,
                     stage_index = _stageIndex,
                     stage_repeat = _stageRepeat,
@@ -1684,7 +1685,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             // A fixed overhead three-quarter view keeps the exchange readable without
             // chasing a Rigidbody, cropping a receiver, or changing the simulation.
             Vector3 towardCamera = ManualMode ? (_manualSideView ?
-                new Vector3(0.72f, 0.58f, 0.88f) : new Vector3(0f, 1f, -0.09f)) :
+                new Vector3(-0.23f, 0.74f, 0.92f) : new Vector3(0f, 1f, -0.09f)) :
                 closeUp ? new Vector3(0.64f, 0.64f, -0.66f) :
                 GuidedHandover ? new Vector3(0f, 0.454f, -0.891f) : new Vector3(0f, 1.12f, -0.95f);
             Quaternion orientation = Quaternion.LookRotation(-towardCamera, Vector3.up);
@@ -1952,8 +1953,12 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         static readonly string[] DeskFingers =
         {
             "拇指根部", "拇指 MCP", "拇指 IP", "拇指对掌",
-            "食指 MCP", "食指 PIP", "食指 DIP", "食指张合"
+            "食指 MCP", "食指 PIP", "食指 DIP", "食指张合",
+            "中指 MCP", "中指 PIP", "中指 DIP", "中指张合",
+            "无名指 MCP", "无名指 PIP", "无名指 DIP", "无名指张合",
+            "小指 MCP", "小指 PIP", "小指 DIP", "小指张合",
         };
+        static readonly string[] DeskGripPoses = { "两指捏", "三指捏", "包握" };
         static readonly string[] DeskPhases =
             { "靠近小球并建立两指接触", "抬起小球", "保持捏持，向右搬移",
               "张开两指，让球落回桌面", "手离开球" };
@@ -1961,7 +1966,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             { "左手夹住球", "左手抬球，右食指试触", "右手两指接稳",
               "左手松开，物权交给右手", "右手带球移动", "右手松开，球落回桌面" };
         static readonly string[] DeskPresets = { "左手捏球", "左 → 右交接" };
-        static readonly string[] DeskProps = { "蓝球", "橙球", "长方体", "圆柱" };
+        static readonly string[] DeskProps = { "蓝球", "黄球", "长方体", "圆柱" };
         static readonly string[] DeskStepLabels = { "0.5 mm", "1 mm", "5 mm", "20 mm" };
         static readonly float[] DeskStepsM = { 0.0005f, 0.001f, 0.005f, 0.020f };
 
@@ -2035,14 +2040,16 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             _manualTargetsByHand[hand] = GUILayout.Toolbar(_manualTargetsByHand[hand], DeskProps);
             int target = _manualTargetsByHand[hand];
             int objectId = _manualDesk.Targets[target].objectId;
+            _manualPosesByHand[hand] = GUILayout.Toolbar(_manualPosesByHand[hand], DeskGripPoses);
+            var pose = (ManualGripPose)_manualPosesByHand[hand];
             DrawManualFeedback(target, (FingerContactHand)hand);
             _manualScroll = GUILayout.BeginScrollView(_manualScroll,
                 GUILayout.MaxHeight(Mathf.Max(150f, Screen.height - 215f)));
             GUILayout.BeginHorizontal();
             if (GUILayout.Button("张开"))
-                TrySetManualPinchPose(_activeHand, objectId, false);
-            if (GUILayout.Button("两指捏姿"))
-                TrySetManualPinchPose(_activeHand, objectId, true);
+                TrySetManualGripPose(_activeHand, objectId, null);
+            if (GUILayout.Button("合拢"))
+                TrySetManualGripPose(_activeHand, objectId, pose);
             if (GUILayout.Button(ManualSideView ? "切俯视" : "切侧视"))
                 ManualSideView = !ManualSideView;
             if (GUILayout.Button("复位桌面"))
@@ -2051,7 +2058,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
 
             if (ManualContactReady)
             {
-                DrawManualAim(target);
+                DrawManualAim(objectId, pose);
                 DrawWristMovement();
                 if (ManualArms.IsGraspTableLimited(_activeHand))
                     GUILayout.Label("桌面限位 · 抬高腕部或调整腕角可继续");
@@ -2084,14 +2091,15 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             if (!TryGetManualGraspFeedback(id, out var feedback))
                 return;
             string owner = feedback.Owner.HasValue ? DeskHands[(int)feedback.Owner.Value] + "持有" : "";
+            string grip = ManualGripName(feedback.Mode);
             string status;
             switch (feedback.State)
             {
                 case ManualGraspState.Lifted:
-                    status = $"已抬起 · {owner} · 离桌 {feedback.TableClearanceM * 1000f:F1} mm";
+                    status = $"已抬起 · {owner} · {grip} · 离桌 {feedback.TableClearanceM * 1000f:F1} mm";
                     break;
                 case ManualGraspState.Holding:
-                    status = $"已抓住 · {owner} · 请抬起";
+                    status = $"已抓住 · {owner} · {grip}";
                     break;
                 case ManualGraspState.Released:
                     status = "已松手";
@@ -2123,12 +2131,33 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 _manualStateStyle);
             GUI.contentColor = previousColor;
 
-            if (!contactDriver.TryGetManualPinchProximity(hand, id, out var contact))
+            if (!contactDriver.TryGetManualGraspProximity(hand, id, out var contact))
                 return;
-            GUILayout.Label($"指腹距表面    拇指 {contact.ThumbDistanceM * 1000f:F1} mm    " +
-                $"食指 {contact.IndexDistanceM * 1000f:F1} mm");
+            GUILayout.Label($"指腹距表面（mm）  拇 {Gap(FingerContactFinger.Thumb)}  食 {Gap(FingerContactFinger.Index)}  " +
+                $"中 {Gap(FingerContactFinger.Middle)}  无名 {Gap(FingerContactFinger.Ring)}  小 {Gap(FingerContactFinger.Little)}");
+            if (ShowDiagnostics)
+                GUILayout.Label($"手部网格到道具的最小有符号距离 {contact.MinimumSkinDistanceM * 1000f:F2} mm");
             if (feedback.State == ManualGraspState.Unheld || feedback.State == ManualGraspState.Placed)
-                GUILayout.Label(PinchContactHint(contact));
+            {
+                if (contact.RejectionReason == "skin_penetration_over_2mm")
+                    GUILayout.Label("手与道具重叠较深，请移开手腕。");
+                else if (contact.SupportMask != 0)
+                    GUILayout.Label("检测到对向指腹接触，保持姿势。");
+            }
+
+            string Gap(FingerContactFinger finger) => (contact.DistanceM(finger) * 1000f).ToString("F1");
+        }
+
+        static string ManualGripName(GraspMode mode)
+        {
+            switch (mode)
+            {
+                case GraspMode.Pinch: return "两指捏";
+                case GraspMode.Tripod: return "三指捏";
+                case GraspMode.Power: return "包握";
+                case GraspMode.FingerCage: return "四指托持";
+                default: return string.Empty;
+            }
         }
 
         static string ManualPropSize(GraspGeometryTarget target)
@@ -2139,42 +2168,29 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 case GraspGeometryTarget.SurfaceShape.Sphere:
                     return $"Ø{size.x:F0} mm";
                 case GraspGeometryTarget.SurfaceShape.Cylinder:
-                    return $"Ø{size.x:F0} × {size.y:F0} mm";
+                    return $"Ø{size.x:F0} × {size.y:0.#} mm";
                 default:
                     return $"{size.x:F0} × {size.y:F0} × {size.z:F0} mm";
             }
         }
 
-        static string PinchContactHint(ContactGraspLabDriver.ManualPinchProximity contact)
+        void DrawManualAim(int objectId, ManualGripPose pose)
         {
-            switch (contact.RejectionReason)
-            {
-                case "skin_penetration_over_2mm":
-                    return "手指碰撞过深，先抬腕。";
-                case "skin_outside_thumb_and_index_in_contact":
-                    return "掌面或其他手指碰到道具，调整腕角。";
-                case "thumb_and_index_do_not_oppose":
-                    return "两指没有从两侧夹住，调整腕角或拇指对掌。";
-            }
-            bool thumbNear = contact.ThumbDistanceM <= VirtualHandHost.ManualPinchEnterM;
-            bool indexNear = contact.IndexDistanceM <= VirtualHandHost.ManualPinchEnterM;
-            if (thumbNear && indexNear) return "两指已贴近，保持片刻建立抓握。";
-            if (thumbNear) return "拇指已贴近，食指还需要靠近。";
-            if (indexNear) return "食指已贴近，拇指还需要靠近。";
-            return "拇指和食指都需要靠近。";
-        }
-
-        void DrawManualAim(int target)
-        {
-            int id = _manualDesk.Targets[target].objectId;
-            if (executor.TryGetBinding(id, out _) || !TryGetManualPropAim(_activeHand, id, out Vector3 offset))
+            if (executor.TryGetBinding(objectId, out _))
                 return;
+            if (!TryGetManualPropAim(_activeHand, objectId, pose, out Vector3 offset))
+            {
+                GUILayout.Label("把拇指与其他指腹移到道具两侧，再合拢或逐指调整。");
+                return;
+            }
             if (offset.sqrMagnitude < 0.000001f)
             {
-                GUILayout.Label("已到参考腕位，可点「两指捏姿」。");
+                GUILayout.Label("已到参考腕位，可点「合拢」。");
                 return;
             }
-            GUILayout.Label("两指捏姿的参考腕位 · 先张开，移动手腕");
+            GUILayout.Label(offset.y > 0.001f
+                ? "参考腕位 · 张开后先横移，再抬高并前伸"
+                : "参考腕位 · 张开手指后移动手腕");
             GUILayout.Label($"X {AimAxis(offset.x, "向右", "向左")}    " +
                 $"Z {AimAxis(offset.z, "前伸", "收回")}    Y {AimAxis(offset.y, "抬起", "下降")}");
         }

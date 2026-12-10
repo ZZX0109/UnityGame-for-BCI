@@ -393,14 +393,14 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp
         float _nextAutoStep;
         bool _initialized;
         bool _autoComplete;
-        AuthorizedHandInputGrant _manualPinchGrant;
+        AuthorizedHandInputGrant _manualGraspGrant;
         VirtualHandHost _manualHost;
         ElenaSkinContactSampler[] _manualSamplers;
         Transform[] _manualWrists;
         public VirtualHandHost ActiveGraspHost => _manualHost ? _manualHost : host;
-        GraspGeometryTarget[] _manualPinchTargets;
+        GraspGeometryTarget[] _manualGraspTargets;
         int _manualFixedStep;
-        const string ManualPinchScenario = "FreeFinePinch";
+        public const string ManualGraspScenario = "FreeTabletopGrasp";
 
         public IReadOnlyList<TraceRecord> Records => _records;
         /// <summary>Host-owned contact events drained during the latest replay step.</summary>
@@ -432,7 +432,7 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp
         {
             if (!_initialized)
                 return;
-            EndManualFinePinch();
+            EndManualGrasp();
 
             // Replay capability belongs to this enabled experiment instance.
             // Detaching also resets provider epochs; a later enable therefore
@@ -687,31 +687,37 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp
             return context.Valid;
         }
 
-        public readonly struct ManualPinchProximity
+        public readonly struct ManualGraspProximity
         {
-            public readonly float ThumbDistanceM;
-            public readonly float IndexDistanceM;
+            readonly ElenaSkinContactSampler.SkinSample[] _samples;
+            public readonly float MinimumSkinDistanceM;
+            public readonly int SupportMask;
             public readonly string RejectionReason;
 
-            internal ManualPinchProximity(float thumbDistanceM, float indexDistanceM, string rejectionReason)
+            internal ManualGraspProximity(ElenaSkinContactSampler.SkinSample[] samples,
+                float minimumSkinDistanceM, int supportMask, string rejectionReason)
             {
-                ThumbDistanceM = thumbDistanceM;
-                IndexDistanceM = indexDistanceM;
+                _samples = samples;
+                MinimumSkinDistanceM = minimumSkinDistanceM;
+                SupportMask = supportMask;
                 RejectionReason = rejectionReason;
             }
+
+            public float DistanceM(FingerContactFinger finger) =>
+                _samples == null ? float.NaN : _samples[(int)finger].Surface.SignedDistanceM;
         }
 
-        ManualPinchProximity?[,] _manualProximity;
+        ManualGraspProximity?[,] _manualProximity;
 
-        public bool TryGetManualPinchProximity(FingerContactHand hand, int objectId, out ManualPinchProximity proximity)
+        public bool TryGetManualGraspProximity(FingerContactHand hand, int objectId, out ManualGraspProximity proximity)
         {
             proximity = default;
             if (_manualProximity == null || (uint)hand > (uint)FingerContactHand.Right)
                 return false;
-            for (int i = 0; i < _manualPinchTargets.Length; i++)
+            for (int i = 0; i < _manualGraspTargets.Length; i++)
             {
-                if (_manualPinchTargets[i].objectId == objectId &&
-                    _manualProximity[(int)hand, i] is ManualPinchProximity latest)
+                if (_manualGraspTargets[i].objectId == objectId &&
+                    _manualProximity[(int)hand, i] is ManualGraspProximity latest)
                 {
                     proximity = latest;
                     return true;
@@ -720,19 +726,19 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp
             return false;
         }
 
-        public bool BeginManualFinePinch(VirtualHandHost manualHost, AuthorizedHandInputGrant grant,
+        public bool BeginManualGrasp(VirtualHandHost manualHost, AuthorizedHandInputGrant grant,
             ElenaSkinContactSampler[] samplers, Transform[] wrists, GraspGeometryTarget[] manualTargets)
         {
-            if (!_initialized || _manualPinchGrant != null || !manualHost || grant == null ||
+            if (!_initialized || _manualGraspGrant != null || !manualHost || grant == null ||
                 manualTargets == null || manualTargets.Length == 0 ||
-                !manualHost.SetManualFinePinchContactGrant(grant, articulatedWrist: true))
+                !manualHost.SetManualGraspContactGrant(grant, articulatedWrist: true))
                 return false;
             _manualHost = manualHost;
             _manualSamplers = samplers;
             _manualWrists = wrists;
-            _manualPinchGrant = grant;
-            _manualPinchTargets = manualTargets;
-            _manualProximity = new ManualPinchProximity?[2, manualTargets.Length];
+            _manualGraspGrant = grant;
+            _manualGraspTargets = manualTargets;
+            _manualProximity = new ManualGraspProximity?[2, manualTargets.Length];
             _records.Clear();
             _sampleSequence = 0;
             _mapper = new GraspConstraintCommandMapper(_commandSink);
@@ -745,44 +751,44 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp
             return true;
         }
 
-        public void EndManualFinePinch()
+        public void EndManualGrasp()
         {
-            if (_manualPinchGrant == null)
+            if (_manualGraspGrant == null)
                 return;
-            _manualHost.SetManualFinePinchContactGrant(null);
+            _manualHost.SetManualGraspContactGrant(null);
             ClearStepObservations();
             if (_mapper != null)
-                ProcessHostOutputs(ManualPinchScenario, "exit");
-            _manualPinchGrant = null;
+                ProcessHostOutputs(ManualGraspScenario, "exit");
+            _manualGraspGrant = null;
             _manualProximity = null;
-            _manualPinchTargets = null;
+            _manualGraspTargets = null;
             _manualHost = null;
             _manualSamplers = null;
             _manualWrists = null;
             _manualFixedStep = 0;
         }
 
-        public bool StepManualFinePinch(int fixedStep)
+        public bool StepManualGrasp(int fixedStep)
         {
-            if (!isActiveAndEnabled || _manualPinchGrant == null || _mapper == null)
+            if (!isActiveAndEnabled || _manualGraspGrant == null || _mapper == null)
                 return false;
             _manualFixedStep = fixedStep;
             ClearStepObservations();
             Array.Clear(_manualProximity, 0, _manualProximity.Length);
-            CaptureManualFinePinch(FingerContactHand.Left);
-            CaptureManualFinePinch(FingerContactHand.Right);
-            ProcessHostOutputs(ManualPinchScenario, "manual");
+            CaptureManualGrasp(FingerContactHand.Left);
+            CaptureManualGrasp(FingerContactHand.Right);
+            ProcessHostOutputs(ManualGraspScenario, "manual");
             return true;
         }
 
-        void CaptureManualFinePinch(FingerContactHand hand)
+        void CaptureManualGrasp(FingerContactHand hand)
         {
             const string phase = "manual";
             bool left = hand == FingerContactHand.Left;
             var side = left ? SeatedHandSide.Left : SeatedHandSide.Right;
-            bool routed = _manualHost.TryGetManualFinePinchObservation(side, _manualPinchGrant,
+            bool routed = _manualHost.TryGetManualGraspObservation(side, _manualGraspGrant,
                 out long epoch, out long revision, out double timestamp);
-            var observation = BaseRow("hand_sample", ManualPinchScenario, phase, hand);
+            var observation = BaseRow("hand_sample", ManualGraspScenario, phase, hand);
             observation.HasSourceObservation = observation.Validity = routed;
             observation.SourceEpoch = epoch;
             observation.Revision = revision;
@@ -806,24 +812,36 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp
             float selectedSkin = float.NaN;
             float selectedOtherSkin = float.NaN;
             float bestDistance = float.PositiveInfinity;
+            int selectedSupportMask = 0;
             bool selectedOwned = false;
-            for (int i = 0; i < _manualPinchTargets.Length; i++)
+            for (int i = 0; i < _manualGraspTargets.Length; i++)
             {
-                GraspGeometryTarget target = _manualPinchTargets[i];
+                GraspGeometryTarget target = _manualGraspTargets[i];
                 bool owned = _manualHost.GraspCoordinator.TryGetOwner(target.objectId, out var owner)
                              && owner == hand;
-                float supportGap = owned ? VirtualHandHost.ManualPinchExitM : VirtualHandHost.ManualPinchEnterM;
+                float supportGap = owned ? VirtualHandHost.ManualContactExitM : VirtualHandHost.ManualContactEnterM;
                 float oppositionLimit = owned ? -0.1f : -0.4f;
                 bool sampled = sampler.TrySampleObjectClearance(target, epoch, revision,
-                    out var samples, out float closest, out float otherSkin, supportGap, oppositionLimit);
-                string rejection = sampled ? PinchRejection(samples, closest, otherSkin, owned, oppositionLimit)
-                                           : "invalid_skin_sample";
+                    out var samples, out float closest, out float otherSkin, out int mask,
+                    supportGap, oppositionLimit);
+                string rejection = !sampled ? "invalid_skin_sample" :
+                    closest < -0.002f ? "skin_penetration_over_2mm" : string.Empty;
+                if (rejection.Length != 0)
+                    mask = 0;
                 if (sampled)
-                    _manualProximity[(int)hand, i] = new ManualPinchProximity(
-                        samples[0].Surface.SignedDistanceM, samples[1].Surface.SignedDistanceM, rejection);
-                float distance = sampled ? Mathf.Max(samples[0].Surface.SignedDistanceM,
-                    samples[1].Surface.SignedDistanceM) : float.PositiveInfinity;
-                if (selectedOwned || !owned && selected != null && distance >= bestDistance)
+                    _manualProximity[(int)hand, i] = new ManualGraspProximity(samples, closest, mask, rejection);
+                float distance = float.PositiveInfinity;
+                if (sampled)
+                {
+                    for (int finger = 1; finger < samples.Length; finger++)
+                        if (mask == 0 || (mask & (1 << finger)) != 0)
+                            distance = Mathf.Min(distance, samples[finger].Surface.SignedDistanceM);
+                    distance = Mathf.Max(distance, samples[0].Surface.SignedDistanceM);
+                }
+                bool suitable = mask != 0;
+                bool selectedSuitable = selectedSupportMask != 0;
+                if (selectedOwned || (!owned && selected != null &&
+                    ((!suitable && selectedSuitable) || (suitable == selectedSuitable && distance >= bestDistance))))
                     continue;
                 selected = target;
                 selectedSamples = samples;
@@ -831,6 +849,7 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp
                 selectedSkin = closest;
                 selectedOtherSkin = otherSkin;
                 bestDistance = distance;
+                selectedSupportMask = mask;
                 selectedOwned = owned;
             }
 
@@ -841,8 +860,14 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp
             {
                 var skin = selectedSamples[finger];
                 var candidate = new Candidate(selected, skin);
-                bool eligible = finger <= (int)FingerContactFinger.Index;
-                bool accepted = eligible && _manualHost.SubmitManualFinePinchContact(
+                // Close fingertips count only when their measured patch is
+                // opposed. Feed separated fingers through the same FSM for Up.
+                bool supported = (selectedSupportMask & (1 << finger)) != 0;
+                string rejection = selectedRejection;
+                if (rejection.Length == 0 && !supported &&
+                    skin.Surface.SignedDistanceM <= VirtualHandHost.ManualContactEnterM)
+                    rejection = "finger_without_opposing_support";
+                bool accepted = _manualHost.SubmitManualGraspContact(
                     new FingerContactSample
                     {
                         Hand = hand,
@@ -851,41 +876,22 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp
                         SignedDistance = skin.Surface.SignedDistanceM,
                         Point = skin.Surface.SurfaceWorldM,
                         Normal = skin.Surface.SurfaceNormalWorld,
-                        Valid = skin.Valid && selectedRejection.Length == 0,
+                        Valid = skin.Valid && rejection.Length == 0,
                         TruthSource = FingerContactTruthSource.InferredContact,
-                    }, epoch, revision, _manualPinchGrant);
-                var row = GeometryRow(ManualPinchScenario, phase, timestamp, epoch, revision,
+                    }, epoch, revision, _manualGraspGrant);
+                var row = GeometryRow(ManualGraspScenario, phase, timestamp, epoch, revision,
                     candidate, skin.Surface.SignedDistanceM, accepted);
                 row.HandSurfaceWorldM = skin.HandSurfaceWorldM;
                 row.MinimumSkinDistanceM = selectedSkin;
                 row.MinimumOtherSkinDistanceM = selectedOtherSkin;
                 row.SkinClearanceMeasured = Finite(selectedSkin);
-                if (selectedRejection.Length != 0)
+                if (rejection.Length != 0)
                 {
                     row.Validity = false;
-                    row.InvalidReason = selectedRejection;
+                    row.InvalidReason = rejection;
                 }
                 _records.Add(row);
             }
-        }
-
-        static string PinchRejection(ElenaSkinContactSampler.SkinSample[] samples,
-                                     float closest, float otherSkin, bool owned, float oppositionLimit)
-        {
-            if (closest < -0.002f)
-                return "skin_penetration_over_2mm";
-            if (otherSkin <= VirtualHandHost.ManualPinchEnterM)
-                return "skin_outside_thumb_and_index_in_contact";
-            var thumb = samples[(int)FingerContactFinger.Thumb].Surface;
-            var index = samples[(int)FingerContactFinger.Index].Surface;
-            // Permit the small change in support angle as the soft drive takes load.
-            // The canonical distance debounce handles fingers moving out of contact.
-            float oppositionRange = owned ? VirtualHandHost.ManualPinchEnterM
-                                          : VirtualHandHost.ManualPinchExitM;
-            if (thumb.SignedDistanceM <= oppositionRange && index.SignedDistanceM <= oppositionRange &&
-                Vector3.Dot(thumb.SurfaceNormalWorld, index.SurfaceNormalWorld) > oppositionLimit)
-                return "thumb_and_index_do_not_oppose";
-            return string.Empty;
         }
 
         void ClearStepObservations()
@@ -1031,7 +1037,7 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp
                 ElenaSkinContactSampler.SkinSample[] batch;
                 if (UseReplaySurfaceContact)
                     sampler.TrySampleObjectClearance(target, epoch, revision,
-                        out batch, out surfaceClearance, out otherSkinClearance);
+                        out batch, out surfaceClearance, out otherSkinClearance, out _);
                 else if (usePreferredReplayContactDepth)
                     sampler.TrySampleAllSurfacesNearSignedDistance(target, epoch,
                         revision, preferredReplayContactDepthM, out batch);
@@ -1197,7 +1203,7 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp
                     (transition.Type == GraspTransitionType.GraspReleased ||
                      transition.Type == GraspTransitionType.GraspCancelled))
                     context = _lastAcceptedObservations[(int)transition.OwnerHand];
-                GraspGeometryTarget target = (_manualPinchTargets ?? _orderedTargets).FirstOrDefault(value =>
+                GraspGeometryTarget target = (_manualGraspTargets ?? _orderedTargets).FirstOrDefault(value =>
                     value.objectId == transition.ObjectId);
                 Pose objectPose = target != null
                     ? new Pose(target.transform.position, target.transform.rotation) : default;
@@ -1222,7 +1228,7 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp
                 row.TriggeringEventSequence = transition.TriggeringEventSequence;
                 row.GraspTransition = transition.Type.ToString();
                 row.GraspMode = transition.Mode.ToString();
-                if (_manualPinchGrant != null)
+                if (_manualGraspGrant != null)
                     row.ParticipatingFingers = string.Join(",", transition.ParticipatingFingers);
                 row.HasOwner = transition.HasOwner;
                 row.OwnerHand = transition.OwnerHand.ToString();
@@ -1281,7 +1287,7 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp
             Phase = phase,
             SampleId = "CG-" + (++_sampleSequence).ToString("D6",
                 CultureInfo.InvariantCulture),
-            SourceType = _manualPinchGrant == null ? SourceType : "MANUAL",
+            SourceType = _manualGraspGrant == null ? SourceType : "MANUAL",
             FixedStepIndex = _manualFixedStep,
             CoordinateFrame = "unity_world_m; normal=unity_world_unit",
             Unit = "m",

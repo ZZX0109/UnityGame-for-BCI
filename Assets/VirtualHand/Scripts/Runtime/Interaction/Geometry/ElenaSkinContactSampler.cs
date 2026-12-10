@@ -28,10 +28,26 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
         Mesh _bakedMesh;
         readonly List<Vector3> _bakedVertices = new List<Vector3>();
         readonly List<Vector3> _bakedNormals = new List<Vector3>();
-        readonly List<(int Vertex, float GapM, Vector3 Normal)> _thumbSupports =
-            new List<(int, float, Vector3)>();
-        readonly List<(int Vertex, float GapM, Vector3 Normal)> _indexSupports =
-            new List<(int, float, Vector3)>();
+        readonly List<SurfaceSupport>[] _graspSupports =
+        {
+            new List<SurfaceSupport>(), new List<SurfaceSupport>(), new List<SurfaceSupport>(),
+            new List<SurfaceSupport>(), new List<SurfaceSupport>(),
+        };
+        readonly int[] _opposingVertices = new int[5];
+
+        readonly struct SurfaceSupport
+        {
+            public readonly int Vertex;
+            public readonly float GapM;
+            public readonly Vector3 Normal;
+
+            public SurfaceSupport(int vertex, float gapM, Vector3 normal)
+            {
+                Vertex = vertex;
+                GapM = gapM;
+                Normal = normal;
+            }
+        }
         int[] _fingerByVertex;
         Transform[] _tipTransforms = new Transform[5];
         string[] _tipPaths = new string[5];
@@ -343,27 +359,25 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
 
         internal bool TrySampleObjectClearance(GraspGeometryTarget target, long epoch,
             long revision, out SkinSample[] samples, out float minimumHandDistanceM,
-            out float minimumOtherSkinDistanceM, float pinchSupportGapM = 0f,
-            float pinchOppositionLimit = -1f)
+            out float minimumOtherSkinDistanceM, out int supportMask,
+            float supportGapM = 0f, float oppositionLimit = -1f)
         {
             samples = NewSamples();
             minimumHandDistanceM = float.NaN;
             minimumOtherSkinDistanceM = float.NaN;
+            supportMask = 0;
             if (!ValidateTargetAndRig(target, out string reason) ||
                 !target.TryValidate(out reason))
                 return InvalidateAll(reason, samples);
             if (!EnsureAcceptedSnapshot(epoch, revision, out reason))
                 return InvalidateAll(reason, samples);
 
-            // Measure penetration using the full skin, even when the pinch uses
-            // a different vertex for support on an adjacent face.
-            bool findSupports = pinchSupportGapM > 0f &&
-                target.shape != GraspGeometryTarget.SurfaceShape.Sphere;
+            // Measure penetration on the whole hand, independently of the
+            // finger surfaces that supply opposed contacts for the grasp.
+            bool findSupports = supportGapM > 0f;
             if (findSupports)
-            {
-                _thumbSupports.Clear();
-                _indexSupports.Clear();
-            }
+                foreach (var supports in _graspSupports)
+                    supports.Clear();
             var toLocal = target.transform.worldToLocalMatrix;
             var closest = new[] { -1, -1, -1, -1, -1 };
             var distances = new[] { float.PositiveInfinity, float.PositiveInfinity, float.PositiveInfinity,
@@ -385,16 +399,11 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
                     distances[finger] = distance;
                     closest[finger] = i;
                 }
-                if (findSupports && distance <= pinchSupportGapM)
-                {
-                    if (finger == (int)FingerContactFinger.Thumb)
-                        _thumbSupports.Add((i, distance, normal));
-                    else if (finger == (int)FingerContactFinger.Index)
-                        _indexSupports.Add((i, distance, normal));
-                }
+                if (findSupports && finger >= 0 && distance <= supportGapM)
+                    _graspSupports[finger].Add(new SurfaceSupport(i, distance, normal));
             }
             if (findSupports)
-                SelectOpposingPinchSupports(pinchOppositionLimit, closest);
+                supportMask = SelectOpposingSupports(oppositionLimit, closest);
             bool complete = IsFinite(minimumHandDistanceM) && IsFinite(minimumOtherSkinDistanceM);
             for (int finger = 0; finger < closest.Length; finger++)
             {
@@ -416,27 +425,64 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
             return complete;
         }
 
-        void SelectOpposingPinchSupports(float oppositionLimit, int[] closest)
+        int SelectOpposingSupports(float oppositionLimit, int[] closest)
         {
+            const int thumbIndex = (int)FingerContactFinger.Thumb;
+            const int indexMask = 1 << (int)FingerContactFinger.Index;
+            int bestMask = 0;
+            int bestCount = 0;
             float bestGap = float.PositiveInfinity;
             float bestTotal = float.PositiveInfinity;
-            foreach (var thumb in _thumbSupports)
+            foreach (var thumb in _graspSupports[thumbIndex])
             {
-                if (thumb.GapM > bestGap)
-                    continue;
-                foreach (var index in _indexSupports)
+                int mask = 1 << thumbIndex;
+                int count = 0;
+                float gap = thumb.GapM;
+                float total = gap;
+                bool hasOpposition = false;
+                for (int finger = thumbIndex + 1; finger < _graspSupports.Length; finger++)
                 {
-                    float gap = Mathf.Max(thumb.GapM, index.GapM);
-                    float total = thumb.GapM + index.GapM;
-                    if (gap > bestGap || gap == bestGap && total >= bestTotal ||
-                        Vector3.Dot(thumb.Normal, index.Normal) > oppositionLimit)
+                    int vertex = -1;
+                    float nearest = float.PositiveInfinity;
+                    bool opposed = false;
+                    foreach (var support in _graspSupports[finger])
+                    {
+                        float dot = Vector3.Dot(thumb.Normal, support.Normal);
+                        bool strongOpposition = dot <= oppositionLimit;
+                        if (dot >= 0f || (opposed && !strongOpposition) ||
+                            (opposed == strongOpposition && support.GapM >= nearest))
+                            continue;
+                        nearest = support.GapM;
+                        vertex = support.Vertex;
+                        opposed = strongOpposition;
+                    }
+                    if (vertex < 0)
                         continue;
-                    bestGap = gap;
-                    bestTotal = total;
-                    closest[(int)FingerContactFinger.Thumb] = thumb.Vertex;
-                    closest[(int)FingerContactFinger.Index] = index.Vertex;
+                    _opposingVertices[finger] = vertex;
+                    mask |= 1 << finger;
+                    count++;
+                    hasOpposition |= opposed;
+                    gap = Mathf.Max(gap, nearest);
+                    total += nearest;
                 }
+                // A wrap can include neighbouring faces of a cylinder. It
+                // still needs at least one pair with strong opposition.
+                if (!hasOpposition || count < bestCount)
+                    continue;
+                int indexPriority = (mask & indexMask).CompareTo(bestMask & indexMask);
+                if (count == bestCount && (indexPriority < 0 ||
+                    (indexPriority == 0 && (gap > bestGap || (gap == bestGap && total >= bestTotal)))))
+                    continue;
+                bestMask = mask;
+                bestCount = count;
+                bestGap = gap;
+                bestTotal = total;
+                closest[thumbIndex] = thumb.Vertex;
+                for (int finger = thumbIndex + 1; finger < _graspSupports.Length; finger++)
+                    if ((mask & (1 << finger)) != 0)
+                        closest[finger] = _opposingVertices[finger];
             }
+            return bestMask;
         }
 
         bool EnsureAcceptedSnapshot(long epoch, long revision, out string reason)

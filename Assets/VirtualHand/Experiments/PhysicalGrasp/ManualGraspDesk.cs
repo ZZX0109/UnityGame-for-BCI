@@ -18,16 +18,26 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         Placed,
     }
 
+    public enum ManualGripPose
+    {
+        Pinch,
+        Tripod,
+        Wrap,
+    }
+
     public readonly struct ManualGraspFeedback
     {
         public readonly ManualGraspState State;
         public readonly FingerContactHand? Owner;
+        public readonly GraspMode Mode;
         public readonly float TableClearanceM;
 
-        internal ManualGraspFeedback(ManualGraspState state, FingerContactHand? owner, float tableClearanceM)
+        internal ManualGraspFeedback(ManualGraspState state, FingerContactHand? owner,
+            GraspMode mode, float tableClearanceM)
         {
             State = state;
             Owner = owner;
+            Mode = mode;
             TableClearanceM = tableClearanceM;
         }
     }
@@ -36,20 +46,27 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
     internal sealed class ManualGraspDesk
     {
         const float LiftedClearanceM = 0.005f;
-        // Reference contact poses from the baked Elena finger pads. The center
-        // offsets are in the right wrist frame and mirror across X for the left.
-        static readonly (GraspGeometryTarget.SurfaceShape Shape, Vector3 SizeM, Vector2 DeskOffsetM,
-            float IndexCurl, float ThumbOppositionDelta, Vector3 CenterInRightWristM)[] Props =
+        static readonly (GraspGeometryTarget.SurfaceShape Shape, Vector3 SizeM, Vector2 DeskOffsetM)[] Props =
         {
-            (GraspGeometryTarget.SurfaceShape.Sphere, Vector3.one * 0.030f, new Vector2(-0.105f, 0.117f),
-                0.55f, 0f, new Vector3(0.043878f, 0.162566f, 0.057100f)),
-            (GraspGeometryTarget.SurfaceShape.Sphere, Vector3.one * 0.036f, new Vector2(0.105f, 0.117f),
-                0.50f, -0.08f, new Vector3(0.041077f, 0.165663f, 0.056957f)),
-            (GraspGeometryTarget.SurfaceShape.Box, new Vector3(0.050f, 0.028f, 0.026f), new Vector2(-0.120f, 0.195f),
-                0.60f, -0.08f, new Vector3(0.048784f, 0.156658f, 0.066520f)),
-            // Leave room for the orange ball's hand and fingers to lift and move.
-            (GraspGeometryTarget.SurfaceShape.Cylinder, new Vector3(0.040f, 0.055f, 0.040f), new Vector2(0.140f, 0.205f),
-                0.40f, 0f, new Vector3(0.053133f, 0.170683f, 0.060791f)),
+            (GraspGeometryTarget.SurfaceShape.Sphere, Vector3.one * 0.030f, new Vector2(-0.105f, 0.117f)),
+            (GraspGeometryTarget.SurfaceShape.Sphere, Vector3.one * 0.144f, new Vector2(0.046f, 0.230f)),
+            (GraspGeometryTarget.SurfaceShape.Box, new Vector3(0.225f, 0.042f, 0.039f), new Vector2(-0.190f, 0.238f)),
+            (GraspGeometryTarget.SurfaceShape.Cylinder, new Vector3(0.080f, 0.1375f, 0.080f), new Vector2(0.235f, 0.198f)),
+        };
+
+        // Starting hints in the right wrist frame. They mirror for the left
+        // hand and never change the current wrist or decide contact ownership.
+        static readonly (int ObjectId, ManualGripPose Pose, Vector3 CenterInRightWristM, float[] Controls)[] GripReferences =
+        {
+            (404, ManualGripPose.Pinch, new Vector3(0.043878f, 0.162566f, 0.057100f), null),
+            (406, ManualGripPose.Pinch, new Vector3(0.041741f, 0.145335f, 0.066699f),
+                GripControls(1f, 0.729f, 0f, 0.568f, 0.54f, 0.428f, 0.082f, 0.311f)),
+            (406, ManualGripPose.Tripod, new Vector3(0.041499f, 0.145395f, 0.066412f),
+                GripControls(1f, 0.684f, 0f, 0.568f, 0.458f, 0.51f, 0.061f, 0.52f,
+                    0.55f, 0.55f, 0.386f, 0.721f)),
+            (407, ManualGripPose.Wrap, new Vector3(0.076106f, 0.104639f, 0.093561f),
+                GripControls(0.742f, 0.42f, 0.871f, 0.25f, 0.55f, 0.468f, 0.659f, 0f,
+                    0.6888f, 0.4936f, 0.346f, 0.187f, 0.779f, 0.699f, 0.515f, 0f)),
         };
 
         struct WristNudge
@@ -165,20 +182,42 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             Arms.TrySetJointAngles(SeatedHandSide.Right, Arms.rightTarget.With(4, 85f).With(5, 15f), out _, out _);
         }
 
-        public bool SetFingerShape(SeatedHandSide side, int objectId, bool pinch)
+        public bool SetFingerShape(SeatedHandSide side, int objectId, ManualGripPose? pose)
         {
             HandRigDriver hand = Host.GetHand(side);
-            if (!pinch)
+            if (!pose.HasValue)
                 return Arms.TrySetHandControls(side, PoseLibrary.OpenPose(hand));
 
-            int index = FindTarget(objectId);
-            if (index < 0)
+            if (FindTarget(objectId) < 0)
                 return false;
-            var prop = Props[index];
-            float[] controls = ManualPinchPose.Build(hand);
-            controls[3] += prop.ThumbOppositionDelta;
-            for (int i = 4; i <= 6; i++)
-                controls[i] *= prop.IndexCurl;
+            int reference = FindGripReference(objectId, pose.Value);
+            if (reference >= 0 && GripReferences[reference].Controls != null)
+                return Arms.TrySetHandControls(side, GripReferences[reference].Controls);
+
+            float[] controls;
+            switch (pose.Value)
+            {
+                case ManualGripPose.Pinch:
+                    controls = ManualPinchPose.Build(hand);
+                    for (int i = 4; i <= 6; i++)
+                        controls[i] *= 0.55f;
+                    break;
+                case ManualGripPose.Tripod:
+                    controls = ManualPinchPose.Build(hand);
+                    for (int joint = 0; joint < 3; joint++)
+                    {
+                        controls[4 + joint] *= 0.62f;
+                        controls[8 + joint] = controls[4 + joint];
+                        controls[12 + joint] = controls[16 + joint] = 0f;
+                    }
+                    break;
+                case ManualGripPose.Wrap:
+                    controls = PoseLibrary.Lerp(PoseLibrary.OpenPose(hand), PoseLibrary.FistPose(hand), 0.68f);
+                    controls[3] = 0.78f;
+                    break;
+                default:
+                    return false;
+            }
             return Arms.TrySetHandControls(side, controls);
         }
 
@@ -194,14 +233,17 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             return true;
         }
 
-        public bool TryGetPropAim(SeatedHandSide side, int objectId, out Vector3 wristOffset)
+        public bool TryGetPropAim(SeatedHandSide side, int objectId, ManualGripPose pose, out Vector3 wristOffset)
         {
             wristOffset = default;
             int target = FindTarget(objectId);
             if (target < 0)
                 return false;
+            int reference = FindGripReference(objectId, pose);
+            if (reference < 0)
+                return false;
             int hand = HandIndex(side);
-            Vector3 centerInWrist = Props[target].CenterInRightWristM;
+            Vector3 centerInWrist = GripReferences[reference].CenterInRightWristM;
             if (side == SeatedHandSide.Left)
                 centerInWrist.x = -centerInWrist.x;
             Pose command = WristCommandPose(side);
@@ -232,8 +274,20 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
 
         int FindTarget(int objectId) => System.Array.FindIndex(Targets, target => target.objectId == objectId);
 
-        bool TryGetPinchOwner(int objectId, out FingerContactHand owner) =>
-            Host.TryGetGraspOwner(objectId, out owner, out GraspMode mode) && mode == GraspMode.Pinch &&
+        static int FindGripReference(int objectId, ManualGripPose pose) =>
+            System.Array.FindIndex(GripReferences, item => item.ObjectId == objectId && item.Pose == pose);
+
+        static float[] GripControls(params float[] firstDigits)
+        {
+            var controls = new float[20];
+            for (int i = 3; i < controls.Length; i += 4)
+                controls[i] = 0.50f;
+            System.Array.Copy(firstDigits, controls, firstDigits.Length);
+            return controls;
+        }
+
+        bool TryGetBoundOwner(int objectId, out FingerContactHand owner, out GraspMode mode) =>
+            Host.TryGetGraspOwner(objectId, out owner, out mode) &&
             _executor.TryGetBinding(objectId, out var binding) && binding.Valid &&
             binding.Mode == mode && binding.OwnerHand == owner;
 
@@ -258,11 +312,11 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         {
             Bounds prop = Targets[index].sceneCollider.bounds;
             float gap = prop.min.y - _table.max.y;
-            if (TryGetPinchOwner(Targets[index].objectId, out var owner))
+            if (TryGetBoundOwner(Targets[index].objectId, out var owner, out var mode))
             {
                 _hasHeld[index] = true;
                 return new ManualGraspFeedback(gap >= LiftedClearanceM ?
-                    ManualGraspState.Lifted : ManualGraspState.Holding, owner, Mathf.Max(0f, gap));
+                    ManualGraspState.Lifted : ManualGraspState.Holding, owner, mode, Mathf.Max(0f, gap));
             }
 
             Rigidbody body = Bodies[index].body;
@@ -272,7 +326,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             bool settled = overTable && Mathf.Abs(gap) <= 0.002f && body.velocity.sqrMagnitude <= 0.0016f;
             var state = !_hasHeld[index] ? ManualGraspState.Unheld :
                 settled ? ManualGraspState.Placed : ManualGraspState.Released;
-            return new ManualGraspFeedback(state, null, Mathf.Max(0f, gap));
+            return new ManualGraspFeedback(state, null, GraspMode.None, Mathf.Max(0f, gap));
         }
 
         PhysicalGraspBody PlaceProp(int id, Vector3 floor, GraspGeometryTarget model, Vector3 sizeM,
@@ -340,6 +394,16 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             profile.maxForceN = 10f;
             profile.angularSpring = 0.03f;
             profile.angularDamper = 0.001f;
+            if (target.shape == GraspGeometryTarget.SurfaceShape.Cylinder)
+            {
+                // Tune the tilt drive for the tall cylinder's transverse inertia.
+                // Its longer side amplifies overshoot at the finger contacts.
+                float radius = target.cylinderRadiusM;
+                float inertia = profile.massKg * (3f * radius * radius + sizeM.y * sizeM.y) / 12f;
+                const float tiltFrequencyRadPerSecond = 38f;
+                profile.angularSpring = inertia * tiltFrequencyRadPerSecond * tiltFrequencyRadPerSecond;
+                profile.angularDamper = 2f * inertia * tiltFrequencyRadPerSecond;
+            }
             profile.maxTorqueNm = 0.015f;
             profile.maxSlipM = 0.012f;
             return profile;
