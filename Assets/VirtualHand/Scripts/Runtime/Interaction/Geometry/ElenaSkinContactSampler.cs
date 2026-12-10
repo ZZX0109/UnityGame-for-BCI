@@ -281,6 +281,28 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
             _snapshotRevision = 0;
         }
 
+        /// <summary>Projects the same distal-skin vertex in a newer accepted pose.</summary>
+        public bool TryProjectAcceptedDistalVertex(GraspGeometryTarget target, long epoch, long revision,
+            FingerContactFinger finger, int vertexIndex, out SkinSample sample)
+        {
+            sample = NewSample(finger);
+            if (!target || !_hasAcceptedSnapshot || _snapshotEpoch != epoch || _snapshotRevision != revision)
+                return InvalidSample("missing_accepted_skin_snapshot", ref sample);
+            if ((uint)finger >= (uint)_tipPaths.Length || vertexIndex < 0 ||
+                vertexIndex >= _fingerByVertex.Length || _fingerByVertex[vertexIndex] != (int)finger)
+                return InvalidSample("invalid_distal_skin_vertex", ref sample);
+            if (!target.TryProject(_snapshotWorldVertices[vertexIndex], out var projection))
+                return InvalidSample(projection.InvalidReason, ref sample);
+
+            sample.Valid = true;
+            sample.TipBonePath = _tipPaths[(int)finger];
+            sample.HandSurfaceWorldM = _snapshotWorldVertices[vertexIndex];
+            sample.HandSurfaceNormalWorld = _snapshotWorldNormals[vertexIndex];
+            sample.SourceVertexIndex = vertexIndex;
+            sample.Surface = projection;
+            return true;
+        }
+
         bool ValidateTargetAndRig(GraspGeometryTarget target, out string reason)
         {
             reason = string.Empty;

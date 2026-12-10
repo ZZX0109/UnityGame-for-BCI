@@ -5,16 +5,20 @@ the accepted R19 contact, ownership, command-mapping and physical-execution
 chain. Its purpose is to distinguish finger-driven motion relative to a fixed
 palm from the older wrist-driven grasp demo.
 
-The scene contains the existing Elena left and right hands and the existing
-sphere, box and cylinder Rigidbody targets. The current fourteen deterministic
-replay scenarios use the left hand; the right hand remains present and routed
-through the same production input path.
+The scene opens with a left-hand sphere translation task and a fixed close-up
+camera. The replay positions the thumb and index around a 90 mm sphere,
+records a fixed-wrist reference, follows the same skinned pad vertices during
+translation, and holds the final position before release. The panel reports
+the sphere displacement relative to the palm and the wrist displacement.
+The other deterministic scenarios remain available to the test and Editor
+controls through the existing left and right Elena rig and Rigidbody targets.
 
 ## Run and export
 
 1. Open
    `Assets/VirtualHand/Experiments/InHandManipulation/InHandManipulationLab.unity`.
-2. Enter Play Mode. `SphereTranslation` runs automatically by default.
+2. Enter Play Mode and click **播放**. Use **暂停**, **单步** or **重置** to inspect
+   the approach, pinch, translation, hold and release.
 3. Select another scenario through `InHandManipulationLabDriver.initialScenario`,
    or invoke `SelectScenario`, `StepDemo`, `StartAutoDemo` and `ResetLab` from a
    test or Editor control. `StepDemo` queues one tick for the next real
@@ -22,8 +26,9 @@ through the same production input path.
 4. Completion automatically writes the configured trace. The component context
    menu **Export Stage 2 In-Hand NDJSON** exports the current records on demand.
 
-The configured primary path is
-`Assets/VirtualHand/Experiments/InHandManipulation/InHandManipulationTrace.ndjson`.
+The scene writes new runs under
+`Application.persistentDataPath/Neuralife/InHandLab/InHandManipulationTrace.ndjson`.
+The scene-adjacent traces record the earlier R19 baseline.
 One export produces four aligned files:
 
 | File | Contents |

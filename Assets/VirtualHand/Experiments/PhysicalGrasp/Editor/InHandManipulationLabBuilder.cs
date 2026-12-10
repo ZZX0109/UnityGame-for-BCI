@@ -45,6 +45,7 @@ namespace Neuralife.VirtualHand.Editor
                     InHandManipulationLabDriver>();
             physical.externalExperimentControl = true;
             physical.autoRun = false;
+            physical.showOnGui = false;
             // Stage 2 must observe the authored production scene. The R18 lab
             // conveniences would otherwise teleport targets or synthesize hand
             // placement if their defaults drift in the copied upstream scene.
@@ -62,7 +63,7 @@ namespace Neuralife.VirtualHand.Editor
                 .FindObjectsOfType<Collider>(true)
                 .Single(value => value.name == "StaticTable");
             stage2.initialScenario = InHandManipulationScenario.SphereTranslation;
-            stage2.autoRun = true;
+            stage2.autoRun = false;
             stage2.autoStepIntervalS = 0.08f;
             stage2.replaySourceStepS = 1f / 60f;
             stage2.contactDistanceLimitM = 0.006f;
@@ -71,6 +72,9 @@ namespace Neuralife.VirtualHand.Editor
             stage2.colliderSurfaceToleranceM = 0.003f;
             stage2.exportRelativePath = TracePath;
             stage2.statusText = physical.statusText;
+            stage2.useCalibratedSphereTranslation = true;
+            stage2.taskCamera = UnityEngine.Object.FindObjectsOfType<Camera>(true)
+                .Single(camera => camera.name == "ExperimentCamera");
 
             Transform root = physical.transform.root;
             AddMarker(root, "CONTRACT_STAGE2_FingerReplayThroughSingleRouter");

@@ -4370,7 +4370,7 @@ MonoBehaviour:
   resetSettleDelayS: 0.05
   exportRelativePath: Assets/VirtualHand/Experiments/PhysicalGrasp/PhysicalGraspTrace.ndjson
   statusText: {fileID: 2074816666}
-  showOnGui: 1
+  showOnGui: 0
 --- !u!114 &1623481908
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -4390,7 +4390,7 @@ MonoBehaviour:
   gravityCompensatedFreeSpace: 1
   supportSurfaceCollider: {fileID: 1147870650}
   initialScenario: 0
-  autoRun: 1
+  autoRun: 0
   autoStepIntervalS: 0.08
   replaySourceStepS: 0.016666668
   wristPositionBoundM: 0.001
@@ -4403,6 +4403,8 @@ MonoBehaviour:
   slipImpulseVelocityMps: 0.1
   exportRelativePath: Assets/VirtualHand/Experiments/InHandManipulation/InHandManipulationTrace.ndjson
   statusText: {fileID: 2074816666}
+  useCalibratedSphereTranslation: 1
+  taskCamera: {fileID: 519507747}
 --- !u!1001 &1633536557
 PrefabInstance:
   m_ObjectHideFlags: 0

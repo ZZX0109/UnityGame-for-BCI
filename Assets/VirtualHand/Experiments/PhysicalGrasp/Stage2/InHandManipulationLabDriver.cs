@@ -42,7 +42,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
     /// </summary>
     [DefaultExecutionOrder(30)]
     [DisallowMultipleComponent]
-    public sealed class InHandManipulationLabDriver : MonoBehaviour
+    public sealed partial class InHandManipulationLabDriver : MonoBehaviour
     {
         public const string SchemaVersion = "neuralife.r19-inhand/1.2.0";
         public const string SourceType = "REPLAY";
@@ -84,6 +84,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
 
         [Header("Presentation")]
         public TextMesh statusText;
+        public bool useCalibratedSphereTranslation;
+        public Camera taskCamera;
 
         [Serializable]
         public sealed class TraceRecord
@@ -237,6 +239,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             public GraspGeometryTarget.SurfaceShape Shape;
             public StageAction Action;
             public int Repeats;
+            public int CurlRampRepeats;
             public int FingerMask;
             public float[] StartCurls;
             public float[] EndCurls;
@@ -364,6 +367,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             if (physicalLab.physicalBodies == null || physicalLab.physicalBodies.Length < 3 ||
                 physicalLab.targets == null || physicalLab.targets.Length < 3)
                 throw new InvalidOperationException("stage2_r19_bodies_required");
+            InitializeTaskPresentation();
             _initialized = true;
         }
 
@@ -374,7 +378,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             int wrapped = scenarioIndex % count;
             if (wrapped < 0) wrapped += count;
             SelectedScenario = (InHandManipulationScenario)wrapped;
-            _stages = BuildStages(SelectedScenario);
+            _stages = BuildStages(SelectedScenario, IsCalibratedSphereTranslation);
             ResetLab();
         }
 
@@ -388,6 +392,18 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
 
         public void StopAutoDemo() => autoRun = false;
 
+        public void ResumeAutoDemo()
+        {
+            Initialize();
+            if (_autoComplete)
+            {
+                StartAutoDemo();
+                return;
+            }
+            autoRun = true;
+            _nextAutoStep = Time.fixedTime;
+        }
+
         public void StepDemo()
         {
             Initialize();
@@ -400,6 +416,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             Initialize();
             RestoreSlipLimit();
             physicalLab.ResetLab();
+            ConfigureTaskTarget();
             ApplyStage2Environment();
             palmRecorder.ClearAcceptedRuntimeObservations();
             _records.Clear();
@@ -431,7 +448,9 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 contactDriver.trackedProvider.GetFrame(SeatedHandSide.Right).timestamp);
             if (!PalmRelativePoseSample.IsFinite(_sourceTimestampS) || _sourceTimestampS < 0d)
                 _sourceTimestampS = 0d;
+            if (IsCalibratedSphereTranslation) PrepareCalibratedSpherePinch();
             UpdateStatus("reset");
+            FrameTaskCamera();
         }
 
         void ExecuteNextStage()
@@ -445,8 +464,9 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             Stage stage = _stages[_stageIndex];
             if (_stageRepeat == 0)
                 PrepareStage(stage);
-            float u = stage.Repeats <= 1 ? 1f :
-                _stageRepeat / (float)(stage.Repeats - 1);
+            int rampRepeats = stage.CurlRampRepeats > 0 ? stage.CurlRampRepeats : stage.Repeats;
+            float u = rampRepeats <= 1 ? 1f :
+                Mathf.Clamp01(_stageRepeat / (float)(rampRepeats - 1));
             ApplyFingerCurls(FingerContactHand.Left, stage.StartCurls,
                 stage.EndCurls, u);
             ApplyFingerCurls(FingerContactHand.Right, OpenCurls, OpenCurls, 1f);
@@ -755,6 +775,11 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                     AlignWristToTarget(stage.Shape, stage.FingerMask,
                         alignmentMask, desiredAcquisitionDepthM, u);
                     break;
+                case StageAction.Release when IsCalibratedSphereTranslation && _locked:
+                    _trackedWrist[0] = new Pose(
+                        Vector3.Lerp(_lockedTrackedWrist.position, _awayTrackedWrist[0].position,
+                            Mathf.SmoothStep(0f, 1f, u)), _lockedTrackedWrist.rotation);
+                    break;
                 case StageAction.Release:
                 case StageAction.RecoverySeparation:
                     _trackedWrist[0] = _awayTrackedWrist[0];
@@ -782,6 +807,12 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         {
             GraspGeometryTarget target = Target(shape);
             ElenaSkinContactSampler sampler = contactDriver.handSamplers[0];
+            if (IsCalibratedSphereTranslation)
+            {
+                AlignCalibratedSpherePinch(target, sampler, contactMask,
+                    desiredSignedDistanceM, stageProgress);
+                return;
+            }
             bool hasSkin = sampler.TrySampleAllSurfacesNearSignedDistance(target,
                 desiredSignedDistanceM,
                 out ElenaSkinContactSampler.SkinSample[] samples);
@@ -1205,6 +1236,19 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 if ((stage.FingerMask & (1 << finger)) == 0)
                     continue;
                 ElenaSkinContactSampler.SkinSample sample = samples[finger];
+                if (IsCalibratedSphereTranslation)
+                {
+                    // Preferred-depth samples can jump across a fingertip as the sphere
+                    // moves. Use the actual pad vertices that established the reference.
+                    if (!_referenceValid)
+                        _pinchVertices[finger] = sample.SourceVertexIndex;
+                    else if (!sampler.TryProjectAcceptedDistalVertex(target, identity.Epoch,
+                        identity.Revision, (FingerContactFinger)finger, _pinchVertices[finger], out sample))
+                    {
+                        reason = sample.InvalidReason;
+                        return false;
+                    }
+                }
                 signedDistances.Add(sample.Surface.SignedDistanceM);
                 if (!sample.Valid || !sample.Surface.GeometryValid ||
                     !Finite(sample.Surface.SignedDistanceM) ||
@@ -1811,11 +1855,27 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             return "LIFECYCLE_REPLAY";
         }
 
-        static Stage[] BuildStages(InHandManipulationScenario scenario)
+        static Stage[] BuildStages(InHandManipulationScenario scenario, bool calibratedSphereTranslation)
         {
             switch (scenario)
             {
                 case InHandManipulationScenario.SphereTranslation:
+                    if (calibratedSphereTranslation)
+                    {
+                        Stage[] stages = PositiveStages(GraspGeometryTarget.SurfaceShape.Sphere,
+                            "sphere", false,
+                            C(0.54f, 0.54f, 0.10f, 0.08f, 0.08f),
+                            C(0.47f, 0.58f, 0.10f, 0.08f, 0.08f), Mask(0, 1));
+                        stages[0].Repeats = 55;
+                        stages[1].Repeats = 10;
+                        // Keep following the pads while the routed curls settle.
+                        // Freezing the target as soon as the command ramp ends
+                        // would let the closing index move inside the ball.
+                        stages[3].Repeats = 44;
+                        stages[3].CurlRampRepeats = 20;
+                        stages[4].Repeats = 24;
+                        return stages;
+                    }
                     return PositiveStages(GraspGeometryTarget.SurfaceShape.Sphere,
                         "sphere", false,
                         C(0.38f, 0.38f, 0.10f, 0.08f, 0.08f),

@@ -2,6 +2,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using Neuralife.VirtualHand.Experiments.ContactGrasp;
 using Neuralife.VirtualHand.Experiments.PhysicalGrasp;
@@ -86,11 +87,11 @@ namespace Neuralife.VirtualHand.PlayTests.R19
                 Assert.That(sampler.handDriver.nativeProfile,
                     Is.SameAs(expectedDriver.nativeProfile),
                     sampler.hand + " must use the profile from the real Elena asset.");
-                Assert.That(expectedPrefab.GetComponentsInChildren<
-                        SkinnedMeshRenderer>(true)
-                    .Select(value => value.sharedMesh),
-                    Does.Contain(sampler.skinRenderer.sharedMesh),
-                    sampler.hand + " must use a skin mesh from the real Elena asset.");
+                var importedSkin = expectedDriver.GetComponentInChildren<SkinnedMeshRenderer>(true);
+                var sharedSkin = UnityEditor.AssetDatabase.LoadAssetAtPath<Mesh>(
+                    "Assets/VirtualHand/Models/ElenaFF/Generated/BareForearms/ElenaPalms.asset");
+                Assert.That(sampler.skinRenderer.sharedMesh, Is.SameAs(sharedSkin));
+                Assert.That(sharedSkin.bindposes, Is.EqualTo(importedSkin.sharedMesh.bindposes));
             }
 
             GraspGeometryTarget[] markerTargets = targets.Where(value =>
@@ -111,6 +112,82 @@ namespace Neuralife.VirtualHand.PlayTests.R19
                 Assert.That(markers[0].GetComponent<Rigidbody>(), Is.Null);
                 Assert.That(markers[0].GetComponent<Joint>(), Is.Null);
             }
+        }
+
+        [UnityTest]
+        public IEnumerator CalibratedSphereTranslation_KeepsTheWholeHandClear()
+        {
+            yield return LoadScene();
+            var driver = All<InHandManipulationLabDriver>().Single();
+            Assert.That(driver.useCalibratedSphereTranslation, Is.True);
+            Assert.That(driver.taskCamera, Is.Not.Null);
+            Assert.That(driver.autoRun, Is.False);
+
+            var target = All<GraspGeometryTarget>().Single(value =>
+                value.shape == GraspGeometryTarget.SurfaceShape.Sphere);
+            var collider = target.sceneCollider as SphereCollider;
+            Assert.That(collider, Is.Not.Null);
+            var hand = driver.contactDriver.handSamplers.Single(value =>
+                value.hand == FingerContactHand.Left).skinRenderer;
+            var forearm = hand.GetComponentsInChildren<SkinnedMeshRenderer>(true)
+                .Single(value => value != hand);
+            var mesh = new Mesh();
+            var vertices = new List<Vector3>(hand.sharedMesh.vertexCount);
+            float deepestSkinM = 0f;
+            float deepestForearmM = 0f;
+            int heldFrames = 0;
+            string output = Environment.GetEnvironmentVariable("NEURALIFE_INHAND_TEST_OUTPUT");
+            if (string.IsNullOrEmpty(output))
+                output = Path.Combine(Application.temporaryCachePath, "Neuralife", "InHandLab");
+            try
+            {
+                yield return RunScenario(driver, InHandManipulationScenario.SphereTranslation, row =>
+                {
+                    if (!row.has_owner || !row.constraint_active) return;
+                    heldFrames++;
+                    Vector3 center = collider.transform.TransformPoint(collider.center);
+                    float radius = collider.bounds.extents.x;
+                    deepestSkinM = Mathf.Max(deepestSkinM, ReadDepth(hand, center, radius, mesh, vertices));
+                    deepestForearmM = Mathf.Max(deepestForearmM, ReadDepth(forearm, center, radius, mesh, vertices));
+                }, Path.Combine(output, "calibrated-sphere.ndjson"));
+            }
+            finally
+            {
+                UnityEngine.Object.Destroy(mesh);
+            }
+
+            var moves = driver.Records.Where(row => row.manipulation_counted).ToArray();
+            float travelM = driver.Records.Where(row => row.phase == "sphere_settle")
+                .Select(row => row.relative_displacement_norm_m).DefaultIfEmpty().Max();
+            Debug.Log($"Calibrated sphere held frames={heldFrames}, admitted steps={moves.Length}, " +
+                $"travel={travelM * 1000f:F2} mm, skin={deepestSkinM * 1000f:F2} mm, " +
+                $"forearm={deepestForearmM * 1000f:F2} mm.");
+
+            Assert.That(target.sphereRadiusM, Is.LessThan(0.06f));
+            Assert.That(collider.bounds.extents.x, Is.EqualTo(target.sphereRadiusM).Within(0.0001f));
+            MeshFilter visual = collider.GetComponent<MeshFilter>();
+            Vector3 ballCenter = collider.transform.TransformPoint(collider.center);
+            float visualRadiusError = visual.sharedMesh.vertices.Max(vertex =>
+                Mathf.Abs(Vector3.Distance(visual.transform.TransformPoint(vertex), ballCenter) -
+                          target.sphereRadiusM));
+            Assert.That(visualRadiusError, Is.LessThan(0.001f));
+            Assert.That(heldFrames, Is.GreaterThan(10));
+            Assert.That(moves.Length, Is.GreaterThan(2), "Two-finger movement must reach the executor repeatedly.");
+            Assert.That(travelM, Is.GreaterThan(0.003f));
+            Assert.That(deepestSkinM, Is.LessThanOrEqualTo(driver.maxContactPenetrationM),
+                "Thumb/index samples alone cannot certify the whole hand surface.");
+            Assert.That(deepestForearmM, Is.LessThanOrEqualTo(0.0005f));
+        }
+
+        static float ReadDepth(SkinnedMeshRenderer skin, Vector3 center, float radius, Mesh mesh,
+            List<Vector3> vertices)
+        {
+            skin.BakeMesh(mesh, true);
+            mesh.GetVertices(vertices);
+            float depth = 0f;
+            foreach (Vector3 vertex in vertices)
+                depth = Mathf.Max(depth, radius - Vector3.Distance(center, skin.transform.TransformPoint(vertex)));
+            return depth;
         }
 
         [UnityTest]
@@ -907,15 +984,26 @@ namespace Neuralife.VirtualHand.PlayTests.R19
         }
 
         static IEnumerator RunScenario(InHandManipulationLabDriver driver,
-            InHandManipulationScenario scenario)
+            InHandManipulationScenario scenario,
+            Action<InHandManipulationLabDriver.TraceRecord> observe = null,
+            string exportPath = null)
         {
-            driver.exportRelativePath = "evidence/R19-stage2/test-traces/" +
-                                        scenario + ".acceptance.ndjson";
+            string testOutput = Environment.GetEnvironmentVariable("NEURALIFE_INHAND_TEST_OUTPUT");
+            string outputFolder = string.IsNullOrEmpty(testOutput)
+                ? "evidence/R19-stage2/test-traces" : testOutput;
+            driver.exportRelativePath = exportPath ??
+                Path.Combine(outputFolder, scenario + ".acceptance.ndjson");
             driver.SelectScenario((int)scenario);
             driver.StartAutoDemo();
             int fixedSteps = 0;
+            int observedRecords = 0;
             while (!driver.AutoComplete && fixedSteps++ < 2400)
+            {
                 yield return new WaitForFixedUpdate();
+                if (observe == null || driver.Records.Count == observedRecords) continue;
+                observedRecords = driver.Records.Count;
+                observe(driver.Records[observedRecords - 1]);
+            }
             Assert.That(driver.AutoComplete, Is.True,
                 scenario + " did not terminate within the deterministic step budget.");
             Assert.That(driver.Records, Is.Not.Empty);
