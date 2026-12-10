@@ -28,6 +28,10 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
         Mesh _bakedMesh;
         readonly List<Vector3> _bakedVertices = new List<Vector3>();
         readonly List<Vector3> _bakedNormals = new List<Vector3>();
+        readonly List<(int Vertex, float GapM, Vector3 Normal)> _thumbSupports =
+            new List<(int, float, Vector3)>();
+        readonly List<(int Vertex, float GapM, Vector3 Normal)> _indexSupports =
+            new List<(int, float, Vector3)>();
         int[] _fingerByVertex;
         Transform[] _tipTransforms = new Transform[5];
         string[] _tipPaths = new string[5];
@@ -339,7 +343,8 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
 
         internal bool TrySampleObjectClearance(GraspGeometryTarget target, long epoch,
             long revision, out SkinSample[] samples, out float minimumHandDistanceM,
-            out float minimumOtherSkinDistanceM)
+            out float minimumOtherSkinDistanceM, float pinchSupportGapM = 0f,
+            float pinchOppositionLimit = -1f)
         {
             samples = NewSamples();
             minimumHandDistanceM = float.NaN;
@@ -350,7 +355,15 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
             if (!EnsureAcceptedSnapshot(epoch, revision, out reason))
                 return InvalidateAll(reason, samples);
 
-            // Keep the deepest vertex, not just a point near the boundary.
+            // Measure penetration using the full skin, even when the pinch uses
+            // a different vertex for support on an adjacent face.
+            bool findSupports = pinchSupportGapM > 0f &&
+                target.shape != GraspGeometryTarget.SurfaceShape.Sphere;
+            if (findSupports)
+            {
+                _thumbSupports.Clear();
+                _indexSupports.Clear();
+            }
             var toLocal = target.transform.worldToLocalMatrix;
             var closest = new[] { -1, -1, -1, -1, -1 };
             var distances = new[] { float.PositiveInfinity, float.PositiveInfinity, float.PositiveInfinity,
@@ -360,7 +373,8 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
             for (int i = 0; i < _snapshotWorldVertices.Length; i++)
             {
                 Vector3 local = toLocal.MultiplyPoint3x4(_snapshotWorldVertices[i]);
-                if (!target.TryProjectLocal(local, out _, out _, out float distance) || !IsFinite(distance))
+                if (!target.TryProjectLocal(local, out _, out Vector3 normal, out float distance) ||
+                    !IsFinite(distance))
                     continue;
                 minimumHandDistanceM = Mathf.Min(minimumHandDistanceM, distance);
                 int finger = _fingerByVertex[i];
@@ -371,7 +385,16 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
                     distances[finger] = distance;
                     closest[finger] = i;
                 }
+                if (findSupports && distance <= pinchSupportGapM)
+                {
+                    if (finger == (int)FingerContactFinger.Thumb)
+                        _thumbSupports.Add((i, distance, normal));
+                    else if (finger == (int)FingerContactFinger.Index)
+                        _indexSupports.Add((i, distance, normal));
+                }
             }
+            if (findSupports)
+                SelectOpposingPinchSupports(pinchOppositionLimit, closest);
             bool complete = IsFinite(minimumHandDistanceM) && IsFinite(minimumOtherSkinDistanceM);
             for (int finger = 0; finger < closest.Length; finger++)
             {
@@ -391,6 +414,29 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
                 ReadVertex(ref samples[finger], vertex, projection);
             }
             return complete;
+        }
+
+        void SelectOpposingPinchSupports(float oppositionLimit, int[] closest)
+        {
+            float bestGap = float.PositiveInfinity;
+            float bestTotal = float.PositiveInfinity;
+            foreach (var thumb in _thumbSupports)
+            {
+                if (thumb.GapM > bestGap)
+                    continue;
+                foreach (var index in _indexSupports)
+                {
+                    float gap = Mathf.Max(thumb.GapM, index.GapM);
+                    float total = thumb.GapM + index.GapM;
+                    if (gap > bestGap || gap == bestGap && total >= bestTotal ||
+                        Vector3.Dot(thumb.Normal, index.Normal) > oppositionLimit)
+                        continue;
+                    bestGap = gap;
+                    bestTotal = total;
+                    closest[(int)FingerContactFinger.Thumb] = thumb.Vertex;
+                    closest[(int)FingerContactFinger.Index] = index.Vertex;
+                }
+            }
         }
 
         bool EnsureAcceptedSnapshot(long epoch, long revision, out string reason)

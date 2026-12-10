@@ -35,17 +35,21 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
     /// <summary>Full arm rig and tabletop objects for the manual lane of PhysicalGraspLab.</summary>
     internal sealed class ManualGraspDesk
     {
-        public const float BallRadiusM = 0.015f;
         const float LiftedClearanceM = 0.005f;
-
-        // Center of the 30 mm sphere in each wrist frame for SetFingerShape.
-        // Read from the full-arm rig's opposing-thumb/index contact pose.
-        static readonly Vector3[] BallCenterInWrist =
+        // Reference contact poses from the baked Elena finger pads. The center
+        // offsets are in the right wrist frame and mirror across X for the left.
+        static readonly (GraspGeometryTarget.SurfaceShape Shape, Vector3 SizeM, Vector2 DeskOffsetM,
+            float IndexCurl, float ThumbOppositionDelta, Vector3 CenterInRightWristM)[] Props =
         {
-            Quaternion.Inverse(Quaternion.Euler(333.70f, 101.16f, 96.63f)) *
-                new Vector3(0.1076f, -0.0306f, 0.1382f),
-            Quaternion.Inverse(Quaternion.Euler(333.70f, 258.84f, 263.37f)) *
-                new Vector3(-0.1076f, -0.0306f, 0.1382f),
+            (GraspGeometryTarget.SurfaceShape.Sphere, Vector3.one * 0.030f, new Vector2(-0.105f, 0.117f),
+                0.55f, 0f, new Vector3(0.043878f, 0.162566f, 0.057100f)),
+            (GraspGeometryTarget.SurfaceShape.Sphere, Vector3.one * 0.036f, new Vector2(0.105f, 0.117f),
+                0.50f, -0.08f, new Vector3(0.041077f, 0.165663f, 0.056957f)),
+            (GraspGeometryTarget.SurfaceShape.Box, new Vector3(0.050f, 0.028f, 0.026f), new Vector2(-0.120f, 0.195f),
+                0.60f, -0.08f, new Vector3(0.048784f, 0.156658f, 0.066520f)),
+            // Leave room for the orange ball's hand and fingers to lift and move.
+            (GraspGeometryTarget.SurfaceShape.Cylinder, new Vector3(0.040f, 0.055f, 0.040f), new Vector2(0.140f, 0.205f),
+                0.40f, 0f, new Vector3(0.053133f, 0.170683f, 0.060791f)),
         };
 
         struct WristNudge
@@ -118,18 +122,17 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             }
             BindForearmSkin(rig);
 
-            Bodies = new PhysicalGraspBody[4];
+            Bodies = new PhysicalGraspBody[Props.Length];
             Targets = new GraspGeometryTarget[Bodies.Length];
             _hasHeld = new bool[Bodies.Length];
             _feedback = new ManualGraspFeedback[Bodies.Length];
             for (int i = 0; i < Bodies.Length; i++)
             {
-                var shape = i < 2 ? GraspGeometryTarget.SurfaceShape.Sphere :
-                    i == 2 ? GraspGeometryTarget.SurfaceShape.Box : GraspGeometryTarget.SurfaceShape.Cylinder;
-                GraspGeometryTarget model = shapes.Single(item => item.shape == shape);
-                float x = (i % 2 == 0 ? -1f : 1f) * (i < 2 ? 0.105f : 0.26f);
-                float z = i < 2 ? 0.117f : 0.245f;
-                Bodies[i] = PlaceProp(404 + i, front + new Vector3(x, 0f, z), model, out Targets[i]);
+                var geometry = Props[i];
+                GraspGeometryTarget model = shapes.Single(item => item.shape == geometry.Shape);
+                Vector2 offset = geometry.DeskOffsetM;
+                Bodies[i] = PlaceProp(404 + i, front + new Vector3(offset.x, 0f, offset.y),
+                    model, geometry.SizeM, out Targets[i]);
             }
             Arms.ConfigureGraspSurfaces(Samplers, Targets, executor, _table);
             foreach (ElenaSkinContactSampler sampler in Samplers)
@@ -157,22 +160,25 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
 
         public void SetTabletopWristRest()
         {
-            // Fixed, mirrored joint values leave the three free fingers above
-            // the table along the approach to either 30 mm sphere.
+            // Fixed, mirrored joint values leave the free fingers above the desk.
             Arms.TrySetJointAngles(SeatedHandSide.Left, Arms.leftTarget.With(4, 85f).With(5, 15f), out _, out _);
             Arms.TrySetJointAngles(SeatedHandSide.Right, Arms.rightTarget.With(4, 85f).With(5, 15f), out _, out _);
         }
 
-        public bool SetFingerShape(SeatedHandSide side, bool pinch)
+        public bool SetFingerShape(SeatedHandSide side, int objectId, bool pinch)
         {
             HandRigDriver hand = Host.GetHand(side);
             if (!pinch)
                 return Arms.TrySetHandControls(side, PoseLibrary.OpenPose(hand));
 
+            int index = FindTarget(objectId);
+            if (index < 0)
+                return false;
+            var prop = Props[index];
             float[] controls = ManualPinchPose.Build(hand);
-            // The full-arm rig needs a wider gap than the short-forearm baseline.
+            controls[3] += prop.ThumbOppositionDelta;
             for (int i = 4; i <= 6; i++)
-                controls[i] *= 0.55f;
+                controls[i] *= prop.IndexCurl;
             return Arms.TrySetHandControls(side, controls);
         }
 
@@ -188,15 +194,18 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             return true;
         }
 
-        public bool TryGetBallAim(SeatedHandSide side, int objectId, out Vector3 wristOffset)
+        public bool TryGetPropAim(SeatedHandSide side, int objectId, out Vector3 wristOffset)
         {
             wristOffset = default;
             int target = FindTarget(objectId);
-            if (target < 0 || Targets[target].shape != GraspGeometryTarget.SurfaceShape.Sphere)
+            if (target < 0)
                 return false;
             int hand = HandIndex(side);
+            Vector3 centerInWrist = Props[target].CenterInRightWristM;
+            if (side == SeatedHandSide.Left)
+                centerInWrist.x = -centerInWrist.x;
             Pose command = WristCommandPose(side);
-            wristOffset = Bodies[target].body.position - command.rotation * BallCenterInWrist[hand] -
+            wristOffset = Bodies[target].body.position - command.rotation * centerInWrist -
                 Wrists[hand].position;
             return true;
         }
@@ -266,19 +275,19 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             return new ManualGraspFeedback(state, null, Mathf.Max(0f, gap));
         }
 
-        PhysicalGraspBody PlaceProp(int id, Vector3 floor, GraspGeometryTarget model,
+        PhysicalGraspBody PlaceProp(int id, Vector3 floor, GraspGeometryTarget model, Vector3 sizeM,
             out GraspGeometryTarget target)
         {
-            const float width = BallRadiusM * 2f;
-            float height = model.shape == GraspGeometryTarget.SurfaceShape.Cylinder ? 0.034f : width;
             var workpiece = new GameObject("Tabletop " + model.shape + " " + id);
             workpiece.transform.SetParent(Root.transform, false);
-            workpiece.transform.position = floor + Vector3.up * (height * 0.5f + 0.001f);
+            workpiece.transform.position = floor + Vector3.up * (sizeM.y * 0.5f + 0.001f);
             var surface = new GameObject("Visual");
             surface.transform.SetParent(workpiece.transform, false);
-            surface.transform.localScale = new Vector3(width,
-                model.shape == GraspGeometryTarget.SurfaceShape.Cylinder ? height * 0.5f : height, width);
             Mesh mesh = model.GetComponentInChildren<MeshFilter>().sharedMesh;
+            Bounds meshBounds = mesh.bounds;
+            surface.transform.localScale = new Vector3(sizeM.x / meshBounds.size.x,
+                sizeM.y / meshBounds.size.y, sizeM.z / meshBounds.size.z);
+            surface.transform.localPosition = -Vector3.Scale(meshBounds.center, surface.transform.localScale);
             surface.AddComponent<MeshFilter>().sharedMesh = mesh;
             MeshRenderer renderer = surface.AddComponent<MeshRenderer>();
             renderer.sharedMaterial = model.GetComponentInChildren<MeshRenderer>().sharedMaterial;
@@ -294,7 +303,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             {
                 case GraspGeometryTarget.SurfaceShape.Box:
                     var box = workpiece.AddComponent<BoxCollider>();
-                    box.size = new Vector3(width, height, width);
+                    box.size = sizeM;
                     collider = box;
                     break;
                 case GraspGeometryTarget.SurfaceShape.Cylinder:
@@ -305,7 +314,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                     break;
                 default:
                     var sphere = workpiece.AddComponent<SphereCollider>();
-                    sphere.radius = BallRadiusM;
+                    sphere.radius = sizeM.x * 0.5f;
                     collider = sphere;
                     break;
             }
@@ -315,10 +324,10 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             target.objectId = id;
             target.targetId = "manual-table-" + id;
             target.shape = model.shape;
-            target.sphereRadiusM = BallRadiusM;
-            target.boxSizeM = new Vector3(width, height, width);
-            target.cylinderRadiusM = BallRadiusM;
-            target.cylinderHeightM = height;
+            target.sphereRadiusM = sizeM.x * 0.5f;
+            target.boxSizeM = sizeM;
+            target.cylinderRadiusM = sizeM.x * 0.5f;
+            target.cylinderHeightM = sizeM.y;
             target.sceneCollider = collider;
             var profile = workpiece.AddComponent<PhysicalGraspBody>();
             profile.objectId = id;

@@ -810,11 +810,13 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp
             for (int i = 0; i < _manualPinchTargets.Length; i++)
             {
                 GraspGeometryTarget target = _manualPinchTargets[i];
-                bool sampled = sampler.TrySampleObjectClearance(target, epoch, revision,
-                    out var samples, out float closest, out float otherSkin);
                 bool owned = _manualHost.GraspCoordinator.TryGetOwner(target.objectId, out var owner)
                              && owner == hand;
-                string rejection = sampled ? PinchRejection(samples, closest, otherSkin, owned)
+                float supportGap = owned ? VirtualHandHost.ManualPinchExitM : VirtualHandHost.ManualPinchEnterM;
+                float oppositionLimit = owned ? -0.1f : -0.4f;
+                bool sampled = sampler.TrySampleObjectClearance(target, epoch, revision,
+                    out var samples, out float closest, out float otherSkin, supportGap, oppositionLimit);
+                string rejection = sampled ? PinchRejection(samples, closest, otherSkin, owned, oppositionLimit)
                                            : "invalid_skin_sample";
                 if (sampled)
                     _manualProximity[(int)hand, i] = new ManualPinchProximity(
@@ -868,7 +870,7 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp
         }
 
         static string PinchRejection(ElenaSkinContactSampler.SkinSample[] samples,
-                                     float closest, float otherSkin, bool owned)
+                                     float closest, float otherSkin, bool owned, float oppositionLimit)
         {
             if (closest < -0.002f)
                 return "skin_penetration_over_2mm";
@@ -878,7 +880,6 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp
             var index = samples[(int)FingerContactFinger.Index].Surface;
             // Permit the small change in support angle as the soft drive takes load.
             // The canonical distance debounce handles fingers moving out of contact.
-            float oppositionLimit = owned ? -0.1f : -0.4f;
             float oppositionRange = owned ? VirtualHandHost.ManualPinchEnterM
                                           : VirtualHandHost.ManualPinchExitM;
             if (thumb.SignedDistanceM <= oppositionRange && index.SignedDistanceM <= oppositionRange &&

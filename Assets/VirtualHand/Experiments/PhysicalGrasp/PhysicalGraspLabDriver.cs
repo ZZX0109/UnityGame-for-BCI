@@ -480,13 +480,13 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         public bool TryNudgeManualWrist(SeatedHandSide side, Vector3 offset) =>
             ManualContactReady && IsDeskHand(side) && _manualDesk.TryNudgeWrist(side, offset);
 
-        public bool TrySetManualPinchPose(SeatedHandSide side, bool pinch) =>
-            ManualContactReady && IsDeskHand(side) && _manualDesk.SetFingerShape(side, pinch);
+        public bool TrySetManualPinchPose(SeatedHandSide side, int objectId, bool pinch) =>
+            ManualContactReady && IsDeskHand(side) && _manualDesk.SetFingerShape(side, objectId, pinch);
 
-        public bool TryGetManualBallAim(SeatedHandSide side, int objectId, out Vector3 wristOffset)
+        public bool TryGetManualPropAim(SeatedHandSide side, int objectId, out Vector3 wristOffset)
         {
             wristOffset = default;
-            return ManualContactReady && IsDeskHand(side) && _manualDesk.TryGetBallAim(side, objectId, out wristOffset);
+            return ManualContactReady && IsDeskHand(side) && _manualDesk.TryGetPropAim(side, objectId, out wristOffset);
         }
 
         public bool TryGetManualGraspFeedback(int objectId, out ManualGraspFeedback feedback)
@@ -1961,7 +1961,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             { "左手夹住球", "左手抬球，右食指试触", "右手两指接稳",
               "左手松开，物权交给右手", "右手带球移动", "右手松开，球落回桌面" };
         static readonly string[] DeskPresets = { "左手捏球", "左 → 右交接" };
-        static readonly string[] DeskProps = { "蓝球", "橙球", "方块", "圆柱" };
+        static readonly string[] DeskProps = { "蓝球", "橙球", "长方体", "圆柱" };
         static readonly string[] DeskStepLabels = { "0.5 mm", "1 mm", "5 mm", "20 mm" };
         static readonly float[] DeskStepsM = { 0.0005f, 0.001f, 0.005f, 0.020f };
 
@@ -2034,14 +2034,15 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
 
             _manualTargetsByHand[hand] = GUILayout.Toolbar(_manualTargetsByHand[hand], DeskProps);
             int target = _manualTargetsByHand[hand];
+            int objectId = _manualDesk.Targets[target].objectId;
             DrawManualFeedback(target, (FingerContactHand)hand);
             _manualScroll = GUILayout.BeginScrollView(_manualScroll,
                 GUILayout.MaxHeight(Mathf.Max(150f, Screen.height - 215f)));
             GUILayout.BeginHorizontal();
             if (GUILayout.Button("张开"))
-                TrySetManualPinchPose(_activeHand, false);
+                TrySetManualPinchPose(_activeHand, objectId, false);
             if (GUILayout.Button("两指捏姿"))
-                TrySetManualPinchPose(_activeHand, true);
+                TrySetManualPinchPose(_activeHand, objectId, true);
             if (GUILayout.Button(ManualSideView ? "切俯视" : "切侧视"))
                 ManualSideView = !ManualSideView;
             if (GUILayout.Button("复位桌面"))
@@ -2118,7 +2119,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 GUI.contentColor = new Color(0.60f, 1f, 0.73f);
             else if (feedback.State == ManualGraspState.Holding)
                 GUI.contentColor = new Color(1f, 0.86f, 0.53f);
-            GUILayout.Label(DeskProps[target] + " · " + status, _manualStateStyle);
+            GUILayout.Label(DeskProps[target] + " " + ManualPropSize(_manualDesk.Targets[target]) + " · " + status,
+                _manualStateStyle);
             GUI.contentColor = previousColor;
 
             if (!contactDriver.TryGetManualPinchProximity(hand, id, out var contact))
@@ -2127,6 +2129,20 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 $"食指 {contact.IndexDistanceM * 1000f:F1} mm");
             if (feedback.State == ManualGraspState.Unheld || feedback.State == ManualGraspState.Placed)
                 GUILayout.Label(PinchContactHint(contact));
+        }
+
+        static string ManualPropSize(GraspGeometryTarget target)
+        {
+            Vector3 size = target.DimensionsM * 1000f;
+            switch (target.shape)
+            {
+                case GraspGeometryTarget.SurfaceShape.Sphere:
+                    return $"Ø{size.x:F0} mm";
+                case GraspGeometryTarget.SurfaceShape.Cylinder:
+                    return $"Ø{size.x:F0} × {size.y:F0} mm";
+                default:
+                    return $"{size.x:F0} × {size.y:F0} × {size.z:F0} mm";
+            }
         }
 
         static string PinchContactHint(ContactGraspLabDriver.ManualPinchProximity contact)
@@ -2151,14 +2167,14 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         void DrawManualAim(int target)
         {
             int id = _manualDesk.Targets[target].objectId;
-            if (executor.TryGetBinding(id, out _) || !TryGetManualBallAim(_activeHand, id, out Vector3 offset))
+            if (executor.TryGetBinding(id, out _) || !TryGetManualPropAim(_activeHand, id, out Vector3 offset))
                 return;
             if (offset.sqrMagnitude < 0.000001f)
             {
-                GUILayout.Label("腕位已对准，可点「两指捏姿」。");
+                GUILayout.Label("已到参考腕位，可点「两指捏姿」。");
                 return;
             }
-            GUILayout.Label("两指捏姿的对准提示 · 先张开，移动手腕");
+            GUILayout.Label("两指捏姿的参考腕位 · 先张开，移动手腕");
             GUILayout.Label($"X {AimAxis(offset.x, "向右", "向左")}    " +
                 $"Z {AimAxis(offset.z, "前伸", "收回")}    Y {AimAxis(offset.y, "抬起", "下降")}");
         }
