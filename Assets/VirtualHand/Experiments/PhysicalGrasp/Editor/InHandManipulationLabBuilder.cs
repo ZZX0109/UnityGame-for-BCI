@@ -24,6 +24,7 @@ namespace Neuralife.VirtualHand.Editor
         public const string TracePath = Directory + "/InHandManipulationTrace.ndjson";
         public const string CylinderColliderMeshPath =
             Directory + "/Stage2CylinderCollider.asset";
+        const string PinchBallMaterialPath = Directory + "/PinchBall.mat";
 
         [MenuItem("Neuralife/Virtual Hand/Build R19 Stage 2 In-Hand Lab")]
         public static void BuildScene()
@@ -75,6 +76,9 @@ namespace Neuralife.VirtualHand.Editor
             stage2.useCalibratedSphereTranslation = true;
             stage2.taskCamera = UnityEngine.Object.FindObjectsOfType<Camera>(true)
                 .Single(camera => camera.name == "ExperimentCamera");
+            stage2.pinchBallMaterial = AssetDatabase.LoadAssetAtPath<Material>(PinchBallMaterialPath);
+            if (!stage2.pinchBallMaterial)
+                throw new InvalidOperationException("Could not load " + PinchBallMaterialPath);
 
             Transform root = physical.transform.root;
             AddMarker(root, "CONTRACT_STAGE2_FingerReplayThroughSingleRouter");

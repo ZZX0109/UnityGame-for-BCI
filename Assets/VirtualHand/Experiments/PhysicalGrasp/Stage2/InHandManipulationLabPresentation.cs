@@ -10,6 +10,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
 {
     public sealed partial class InHandManipulationLabDriver
     {
+        public Material pinchBallMaterial;
+
         // Measured in the routed Elena palm frame with the thumb and index at 0.54.
         // These dimensions fit between the two distal pads and keep the palm clear.
         const float PinchSphereRadiusM = 0.045f;
@@ -19,6 +21,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             "Assets/VirtualHand/Experiments/InHandManipulation/InHandManipulationTrace.ndjson";
 
         GraspGeometryTarget _sphere;
+        Renderer _sphereRenderer;
+        Material _originalSphereMaterial;
         Transform _sphereMarker;
         float _originalSphereRadiusM;
         Vector3 _originalSphereScale;
@@ -32,7 +36,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         GUIStyle _taskStateStyle;
         GUIStyle _taskMarkerStyle;
 
-        static readonly Color StartMarkerColor = new Color(1f, 0.76f, 0.38f);
+        static readonly Color StartMarkerColor = new Color(0.94f, 0.96f, 1f);
         static readonly Color MovingMarkerColor = new Color(0.43f, 0.9f, 0.95f);
 
         bool IsCalibratedSphereTranslation => useCalibratedSphereTranslation &&
@@ -48,6 +52,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
 
                 _originalSphereRadiusM = _sphere.sphereRadiusM;
                 _originalSphereScale = _sphere.sceneCollider.transform.localScale;
+                _sphereRenderer = _sphere.sceneCollider.GetComponent<Renderer>();
+                if (_sphereRenderer) _originalSphereMaterial = _sphereRenderer.sharedMaterial;
                 _sphereMarker = _sphere.transform.Find("OrientationMarker");
                 if (_sphereMarker) _originalSphereMarkerPosition = _sphereMarker.localPosition;
             }
@@ -93,6 +99,9 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         void ConfigureTaskTarget()
         {
             if (!_sphere) return;
+            if (_sphereRenderer && pinchBallMaterial)
+                _sphereRenderer.sharedMaterial = IsCalibratedSphereTranslation
+                    ? pinchBallMaterial : _originalSphereMaterial;
             float radius = IsCalibratedSphereTranslation ? PinchSphereRadiusM : _originalSphereRadiusM;
             if (Mathf.Approximately(_sphere.sphereRadiusM, radius)) return;
             _sphere.sphereRadiusM = radius;
@@ -230,7 +239,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             GUILayout.BeginArea(new Rect(left, top, width, 306f), GUI.skin.box);
             GUILayout.Label(IsCalibratedSphereTranslation ? "固定手腕拨球" : "掌内操控回放", _taskTitleStyle);
             if (IsCalibratedSphereTranslation)
-                GUILayout.Label("用左手拇指和食指捏住球。保持手腕不动，两指配合把球向右拨。",
+                GUILayout.Label("用左手拇指和食指捏住橙球。手腕停住，两指把球向右拨离虚线。",
                     _taskCopyStyle);
 
             GUILayout.Space(8);
@@ -327,14 +336,15 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 return;
 
             float radiusPx = _sphere.sphereRadiusM * taskCamera.pixelHeight / (2f * taskCamera.orthographicSize);
+            DrawStartOutline(start, radiusPx);
             Vector2 offset = Vector2.down * (radiusPx + 22f);
             // GUI uses a top-left origin. Put the guide above the sphere, clear
             // of the lower contact point and the forearm.
             Vector2 anchor = start + offset;
             Vector2 marker = current + offset;
             DrawLine(anchor - Vector2.up * 7f, anchor + Vector2.up * 7f, StartMarkerColor, 3f);
-            DrawMarkerLabel(new Rect(anchor.x - 25f, anchor.y - 37f, 54f, 26f),
-                "起点", StartMarkerColor);
+            DrawMarkerLabel(new Rect(anchor.x - 40f, anchor.y - 37f, 96f, 26f),
+                "起点轮廓", StartMarkerColor);
             Vector2 delta = marker - anchor;
             if (delta.sqrMagnitude > 9f)
             {
@@ -352,6 +362,22 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             float labelX = current.x + radiusPx + 22f;
             DrawFingerMarker(row.active_hand_surface_world_positions_m[0], "拇指", labelX, 26f);
             DrawFingerMarker(row.active_hand_surface_world_positions_m[1], "食指", labelX, -14f);
+        }
+
+        static void DrawStartOutline(Vector2 center, float radius)
+        {
+            const int dashCount = 24;
+            float sweep = 2f * Mathf.PI / dashCount;
+            Color border = new Color(0.07f, 0.12f, 0.15f, 0.9f);
+            for (int i = 0; i < dashCount; i++)
+            {
+                float start = i * sweep;
+                float end = start + sweep * 0.62f;
+                Vector2 from = center + radius * new Vector2(Mathf.Cos(start), Mathf.Sin(start));
+                Vector2 to = center + radius * new Vector2(Mathf.Cos(end), Mathf.Sin(end));
+                DrawLine(from, to, border, 5f);
+                DrawLine(from, to, StartMarkerColor, 2.5f);
+            }
         }
 
         void DrawFingerMarker(Vector3 world, string label, float labelX, float verticalOffset)

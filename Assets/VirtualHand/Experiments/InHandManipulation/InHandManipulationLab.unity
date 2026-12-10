@@ -4405,6 +4405,7 @@ MonoBehaviour:
   statusText: {fileID: 2074816666}
   useCalibratedSphereTranslation: 1
   taskCamera: {fileID: 519507747}
+  pinchBallMaterial: {fileID: 2100000, guid: 18993cf9e3bf4da4b54edf6294947327, type: 2}
 --- !u!1001 &1633536557
 PrefabInstance:
   m_ObjectHideFlags: 0

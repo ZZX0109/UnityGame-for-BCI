@@ -127,6 +127,8 @@ namespace Neuralife.VirtualHand.PlayTests.R19
                 value.shape == GraspGeometryTarget.SurfaceShape.Sphere);
             var collider = target.sceneCollider as SphereCollider;
             Assert.That(collider, Is.Not.Null);
+            Assert.That(driver.pinchBallMaterial, Is.Not.Null);
+            Assert.That(collider.GetComponent<Renderer>().sharedMaterial, Is.SameAs(driver.pinchBallMaterial));
             var hand = driver.contactDriver.handSamplers.Single(value =>
                 value.hand == FingerContactHand.Left).skinRenderer;
             var forearm = hand.GetComponentsInChildren<SkinnedMeshRenderer>(true)
