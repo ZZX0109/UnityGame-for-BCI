@@ -10,7 +10,6 @@ namespace Neuralife.VirtualHand
         readonly Transform _mount;
         readonly Transform _trackingSpace;
         readonly bool _left;
-        readonly float _bindPalmWidth;
         readonly Segment[] _segments = new Segment[15];
         readonly Pose[] _poses = new Pose[BareHandJointFrame.JointCount];
         bool _reported;
@@ -29,12 +28,6 @@ namespace Neuralife.VirtualHand
             _trackingSpace = mount.parent;
             _left = left;
             var bones = mount.GetComponentsInChildren<Transform>(true);
-            _bindPalmWidth = Vector3.Distance(
-                mount.InverseTransformPoint(FindBone(bones, XRHandJointID.IndexProximal).position),
-                mount.InverseTransformPoint(FindBone(bones, XRHandJointID.LittleProximal).position));
-            if (_bindPalmWidth < 0.001f)
-                throw new InvalidOperationException("The hand skin has a degenerate palm.");
-
             int segment = 0;
             foreach (var finger in BareHandJointFrame.FingerStarts)
             {
@@ -94,7 +87,6 @@ namespace Neuralife.VirtualHand
             }
 
             _mount.SetLocalPositionAndRotation(wrist, palm);
-            _mount.localScale = Vector3.one * Mathf.Clamp(across.magnitude / _bindPalmWidth, 0.65f, 1.5f);
             foreach (var segment in _segments)
                 ApplySegment(segment);
 
@@ -119,8 +111,8 @@ namespace Neuralife.VirtualHand
                 !TryOrientation(forward, parent.InverseTransformVector(_mount.up), out jointFrame))
                 jointFrame = Quaternion.LookRotation(forward);
 
-            var localPosition = parent.InverseTransformPoint(_trackingSpace.TransformPoint(pose.position));
-            segment.Bone.SetLocalPositionAndRotation(localPosition, jointFrame * segment.BindOffset);
+            // Preserve the authored joint offsets and proportions of the released model.
+            segment.Bone.localRotation = jointFrame * segment.BindOffset;
         }
 
         bool ReadPose(BareHandJointFrame frame, int index) =>

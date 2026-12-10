@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Linq;
+using Neuralife.VirtualHand.Body;
 using Unity.XR.CoreUtils;
 using Unity.XR.OpenXR.Features.PICOSupport;
 using Unity.XR.PXR;
@@ -28,7 +29,7 @@ namespace Neuralife.VirtualHand.Editor
     {
         const string Directory = "Assets/VirtualHand/Experiments/BareHandFreedom";
         public const string ScenePath = Directory + "/BareHandFreedomLab.unity";
-        const string HandAssetPath = "Assets/VirtualHand/Prefabs/ElenaFF/FirstPersonHands.prefab";
+        const string ReleasedSkinFolder = "Assets/VirtualHand/Experiments/UpperLimbCore/";
         const string FontPath = Directory + "/BareHandLabSans.otf";
         const string Menu = "Neuralife/Bare Hand Freedom/";
 
@@ -75,11 +76,24 @@ namespace Neuralife.VirtualHand.Editor
 
             var lab = new GameObject("Bare Hand Freedom Lab").AddComponent<BareHandFreedomLab>();
             lab.source = lab.gameObject.AddComponent<BareHandTrackingSource>();
-            var handAsset = AssetDatabase.LoadAssetAtPath<GameObject>(HandAssetPath);
-            if (!handAsset || !handAsset.TryGetComponent(out ControllerHandPair hands))
-                throw new InvalidOperationException("The shared, skinned hand asset could not be loaded.");
-            lab.leftHandSkin = CreateSkin(tracking, hands.leftWrist, true);
-            lab.rightHandSkin = CreateSkin(tracking, hands.rightWrist, false);
+            var approvedRig = AssetDatabase.LoadAssetAtPath<GameObject>(ReleasedSkinFolder + "UpperLimbBareArmLabRig.prefab");
+            var reviewSkin = AssetDatabase.LoadAssetAtPath<Material>(ReleasedSkinFolder + "UpperLimbReviewSkin.mat");
+            if (!approvedRig || !reviewSkin)
+                throw new InvalidOperationException("The dual-arm release skin assets could not be loaded.");
+            var sourceRig = UnityEngine.Object.Instantiate(approvedRig);
+            try
+            {
+                var body = sourceRig.GetComponent<FullBodyPoseController>();
+                var skins = sourceRig.GetComponentsInChildren<SkinnedMeshRenderer>(true);
+                lab.leftHandSkin = CreateSkin(tracking, body.leftElbow, body.leftWrist,
+                    skins.Single(skin => skin.name == "Bare forearm skin L"), reviewSkin, true);
+                lab.rightHandSkin = CreateSkin(tracking, body.rightElbow, body.rightWrist,
+                    skins.Single(skin => skin.name == "Bare forearm skin R"), reviewSkin, false);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(sourceRig);
+            }
             RenderSettings.ambientMode = AmbientMode.Flat;
             RenderSettings.ambientLight = new Color(0.45f, 0.48f, 0.53f);
             CreateLight("Hand key light", new Vector3(36f, -25f, 0f), 0.85f);
@@ -260,33 +274,38 @@ namespace Neuralife.VirtualHand.Editor
         static InputActionProperty PoseInput(string name, string binding) =>
             new InputActionProperty(new InputAction(name, InputActionType.PassThrough, binding));
 
-        static Transform CreateSkin(Transform trackingSpace, FirstPersonWrist template, bool left)
+        static Transform CreateSkin(Transform trackingSpace, Transform elbow, Transform wrist,
+                                    SkinnedMeshRenderer forearm, Material skin, bool left)
         {
-            var mount = new GameObject(left ? "Left skinned hand" : "Right skinned hand").transform;
-            mount.SetParent(trackingSpace, false);
-            var visual = UnityEngine.Object.Instantiate(template.visualRoot, mount, false);
-            visual.name = "Skin and skeleton";
-            visual.gameObject.SetActive(true);
-            if (!visual.TryGetComponent(out HandRigDriver driver) || !driver.CacheBones())
-                throw new InvalidOperationException("The shared hand could not be posed in its authored open pose.");
+            var driver = wrist.GetComponentInChildren<HandRigDriver>(true);
+            var palm = driver ? driver.GetComponentInChildren<SkinnedMeshRenderer>(true) : null;
+            if (!palm || !driver.CacheBones() || forearm.bones[0] != elbow || !wrist.IsChildOf(elbow))
+                throw new InvalidOperationException("The released wrist and palm could not be bound.");
 
-            var bones = visual.GetComponentsInChildren<Transform>(true);
+            var bones = driver.GetComponentsInChildren<Transform>(true);
             Transform Bone(string name) => Array.Find(bones, bone => ElenaNativeRigProfile.MatchesBone(bone.name, name))
                 ?? throw new InvalidOperationException("Missing hand skin landmark " + name);
-            var wrist = Bone("hand.R_02");
-            Vector3 forward = Bone("middle_01").position - wrist.position;
+            var palmRoot = Bone("hand.R_02");
+            Vector3 forward = Bone("middle_01").position - palmRoot.position;
             Vector3 across = Bone("pinky_01").position - Bone("index_01").position;
             Vector3 dorsal = Vector3.Cross(forward, left ? -across : across);
             if (dorsal.sqrMagnitude < 1e-10f)
-                throw new InvalidOperationException("The shared hand skin has an invalid palm basis.");
-            visual.rotation = Quaternion.Inverse(Quaternion.LookRotation(forward, dorsal)) * visual.rotation;
-            visual.position += mount.position - wrist.position;
+                throw new InvalidOperationException("The released hand skin has an invalid palm basis.");
 
-            // Save the skin and open bind reference without another runtime pose writer.
+            var mount = new GameObject(left ? "Left skinned hand" : "Right skinned hand").transform;
+            mount.SetParent(trackingSpace, false);
+            mount.SetPositionAndRotation(palmRoot.position, Quaternion.LookRotation(forward, dorsal));
+            // Move the released wrist subtree as a unit so the graft keeps its original skin binding.
+            elbow.SetParent(mount, true);
+            forearm.transform.SetParent(mount, true);
+            forearm.sharedMaterial = palm.sharedMaterial = skin;
+            ForearmEndCap.Attach(forearm, elbow, left);
+            mount.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity);
+
             UnityEngine.Object.DestroyImmediate(driver);
-            foreach (var animator in visual.GetComponentsInChildren<Animator>(true))
+            foreach (var animator in mount.GetComponentsInChildren<Animator>(true))
                 UnityEngine.Object.DestroyImmediate(animator);
-            foreach (var animation in visual.GetComponentsInChildren<Animation>(true))
+            foreach (var animation in mount.GetComponentsInChildren<Animation>(true))
                 UnityEngine.Object.DestroyImmediate(animation);
 
             mount.gameObject.SetActive(false);

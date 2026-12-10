@@ -151,9 +151,27 @@ namespace Neuralife.VirtualHand.Tests
                 Assert.That(mount.gameObject.activeSelf, Is.False);
                 Assert.That(mount.GetComponentsInChildren<HandRigDriver>(true), Is.Empty);
                 var bones = mount.GetComponentsInChildren<Transform>(true);
-                var renderer = mount.GetComponentsInChildren<SkinnedMeshRenderer>(true)
+                var renderers = mount.GetComponentsInChildren<SkinnedMeshRenderer>(true);
+                var renderer = renderers
                     .First(mesh => mesh.bones.Contains(BareHandSkin.FindBone(bones, XRHandJointID.IndexDistal)));
+                var forearm = renderers.Single(mesh => mesh.name.StartsWith("Bare forearm skin"));
+                const string skins = "Assets/VirtualHand/Models/ElenaFF/Generated/BareForearms/";
+                Assert.That(AssetDatabase.GetAssetPath(renderer.sharedMesh), Is.EqualTo(skins + "ElenaPalms.asset"));
+                Assert.That(AssetDatabase.GetAssetPath(forearm.sharedMesh),
+                    Is.EqualTo(skins + (left ? "ElenaForearmAvatar_L.asset" : "ElenaForearmAvatar_R.asset")));
+                Assert.That(forearm.sharedMaterial, Is.SameAs(renderer.sharedMaterial));
+                Assert.That(AssetDatabase.GetAssetPath(renderer.sharedMaterial),
+                    Is.EqualTo("Assets/VirtualHand/Experiments/UpperLimbCore/UpperLimbReviewSkin.mat"));
+                var cap = mount.GetComponentsInChildren<MeshFilter>(true)
+                    .Single(filter => filter.name == "Forearm end cap");
+                Vector3[] rim = cap.sharedMesh.vertices;
+                var center = rim.Take(rim.Length - 1).Aggregate(Vector3.zero, (sum, point) => sum + point) /
+                    (rim.Length - 1);
+                Assert.That(cap.transform.TransformVector(rim[rim.Length - 1] - center).magnitude,
+                    Is.EqualTo(0.004f).Within(0.0001f));
                 var hand = new BareHandSkin(mount, left);
+                var authoredPositions = bones.Skip(1).Select(bone => bone.localPosition).ToArray();
+                var authoredScales = bones.Select(bone => bone.localScale).ToArray();
                 Vector3[] reference = Enumerable.Range(0, BareHandJointFrame.JointCount)
                     .Select(XRHandJointIDUtility.FromIndex)
                     .Select(joint => mount.InverseTransformPoint(BareHandSkin.FindBone(bones, joint).position))
@@ -183,6 +201,13 @@ namespace Neuralife.VirtualHand.Tests
                 Assert.That(bentVertices.Length, Is.EqualTo(openVertices.Length));
                 Assert.That(bentVertices.Where((point, index) =>
                     Vector3.Distance(point, openVertices[index]) > 0.005f), Is.Not.Empty);
+
+                var largerTrackedHand = reference.Select(position => position * 1.30f).ToArray();
+                SetSkinTestPose(frame, largerTrackedHand, wrist, Quaternion.Euler(60f, 0f, 0f));
+                hand.Apply(frame);
+                Assert.That(mount.gameObject.activeSelf, Is.True);
+                CollectionAssert.AreEqual(authoredPositions, bones.Skip(1).Select(bone => bone.localPosition).ToArray());
+                CollectionAssert.AreEqual(authoredScales, bones.Select(bone => bone.localScale).ToArray());
 
                 frame.Clear();
                 hand.Apply(frame);

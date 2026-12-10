@@ -1,6 +1,6 @@
 # VR 裸手自由度测试
 
-`BareHandFreedomLab.unity` 是一个单场景测试。它在支持 `XR_EXT_hand_tracking` 的 OpenXR 运行时中读取左右手的实测关节，用它们驱动共用模型中带皮肤的手掌、手指和裸露腕部。手部离开追踪范围时，该侧模型会隐藏，角度和手势读数继续根据头显数据独立更新。
+`BareHandFreedomLab.unity` 是一个单场景测试。它从双臂场景使用的 `UpperLimbBareArmLabRig` 取出带皮肤的手掌与前臂，并使用同一皮肤材质。腕位和手指转动由 OpenXR 的实测关节驱动，模型保持原有比例。手部失追时，该侧模型和读数会清除。
 
 1. 连接头显，启用头显的裸手追踪并启动其 OpenXR 运行时。
 2. 启动 `BareHandFreedomLab.exe`，或者在 Unity 的 **Neuralife → Bare Hand Freedom → Open Test Scene** 打开场景后播放。
