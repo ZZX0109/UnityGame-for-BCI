@@ -295,11 +295,10 @@ namespace Neuralife.VirtualHand.Editor
             var mount = new GameObject(left ? "Left skinned hand" : "Right skinned hand").transform;
             mount.SetParent(trackingSpace, false);
             mount.SetPositionAndRotation(palmRoot.position, Quaternion.LookRotation(forward, dorsal));
-            // Move the released wrist subtree as a unit so the graft keeps its original skin binding.
+            // Keep the released hand proportions and attach the forearm in the palm's bind space.
             elbow.SetParent(mount, true);
-            forearm.transform.SetParent(mount, true);
-            forearm.sharedMaterial = palm.sharedMaterial = skin;
-            ForearmEndCap.Attach(forearm, elbow, left);
+            palm.sharedMaterial = skin;
+            AttachedForearmSkin.Attach(forearm, palm, left);
             mount.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity);
 
             UnityEngine.Object.DestroyImmediate(driver);

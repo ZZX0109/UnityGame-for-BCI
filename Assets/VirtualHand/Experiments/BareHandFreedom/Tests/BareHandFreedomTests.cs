@@ -1,3 +1,4 @@
+using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
@@ -6,6 +7,7 @@ using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
 using UnityEngine.XR.Hands;
 using UnityEngine.XR.Hands.OpenXR;
 using UnityEngine.XR.Hands.ProviderImplementation;
@@ -158,17 +160,13 @@ namespace Neuralife.VirtualHand.Tests
                 const string skins = "Assets/VirtualHand/Models/ElenaFF/Generated/BareForearms/";
                 Assert.That(AssetDatabase.GetAssetPath(renderer.sharedMesh), Is.EqualTo(skins + "ElenaPalms.asset"));
                 Assert.That(AssetDatabase.GetAssetPath(forearm.sharedMesh),
-                    Is.EqualTo(skins + (left ? "ElenaForearmAvatar_L.asset" : "ElenaForearmAvatar_R.asset")));
+                    Is.EqualTo("Assets/VirtualHand/Experiments/BareHandFreedom/" +
+                        (left ? "AttachedForearm_L.asset" : "AttachedForearm_R.asset")));
                 Assert.That(forearm.sharedMaterial, Is.SameAs(renderer.sharedMaterial));
                 Assert.That(AssetDatabase.GetAssetPath(renderer.sharedMaterial),
                     Is.EqualTo("Assets/VirtualHand/Experiments/UpperLimbCore/UpperLimbReviewSkin.mat"));
-                var cap = mount.GetComponentsInChildren<MeshFilter>(true)
-                    .Single(filter => filter.name == "Forearm end cap");
-                Vector3[] rim = cap.sharedMesh.vertices;
-                var center = rim.Take(rim.Length - 1).Aggregate(Vector3.zero, (sum, point) => sum + point) /
-                    (rim.Length - 1);
-                Assert.That(cap.transform.TransformVector(rim[rim.Length - 1] - center).magnitude,
-                    Is.EqualTo(0.004f).Within(0.0001f));
+                CollectionAssert.AreEqual(renderer.bones, forearm.bones);
+                CollectionAssert.AreEqual(renderer.sharedMesh.bindposes, forearm.sharedMesh.bindposes);
                 var hand = new BareHandSkin(mount, left);
                 var authoredPositions = bones.Skip(1).Select(bone => bone.localPosition).ToArray();
                 var authoredScales = bones.Select(bone => bone.localScale).ToArray();
@@ -180,7 +178,7 @@ namespace Neuralife.VirtualHand.Tests
                 var frame = new BareHandJointFrame();
                 SetSkinTestPose(frame, reference, wrist, Quaternion.identity);
                 hand.Apply(frame);
-                Assert.That(mount.gameObject.activeSelf, Is.True);
+                Assert.That(renderer.enabled && renderer.gameObject.activeInHierarchy, Is.True);
                 Assert.That(Quaternion.Angle(mount.localRotation, wrist.rotation), Is.LessThan(0.1f));
                 renderer.BakeMesh(bakedMesh);
                 Vector3[] openVertices = bakedMesh.vertices;
@@ -218,6 +216,80 @@ namespace Neuralife.VirtualHand.Tests
                 Object.DestroyImmediate(bakedMesh);
                 Object.DestroyImmediate(trackingSpace);
                 if (openedHere) EditorSceneManager.CloseScene(scene, true);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator LiveHandSceneKeepsBothWristSeamsJoinedWhileTheFingersMove()
+        {
+            yield return new EnterPlayMode();
+            EditorSceneManager.LoadSceneInPlayMode(ScenePath, new LoadSceneParameters(LoadSceneMode.Single));
+            yield return null;
+            var lab = Object.FindObjectOfType<BareHandFreedomLab>();
+            Assert.That(lab, Is.Not.Null);
+            lab.enabled = false;
+
+            foreach (bool left in new[] { true, false })
+            {
+                Transform mount = left ? lab.leftHandSkin : lab.rightHandSkin;
+                var rig = new BareHandSkin(mount, left);
+                var renderers = mount.GetComponentsInChildren<SkinnedMeshRenderer>(true);
+                var forearm = renderers.Single(mesh => mesh.name.StartsWith("Bare forearm skin"));
+                var palm = renderers.Single(renderer => renderer != forearm);
+                var wrist = new Pose(new Vector3(left ? -0.12f : 0.12f, 0.1f, 0.35f),
+                                     Quaternion.Euler(-31f, 26f, left ? 66f : -66f));
+                var frame = new BareHandJointFrame();
+                var bones = mount.GetComponentsInChildren<Transform>(true);
+                var reference = Enumerable.Range(0, BareHandJointFrame.JointCount)
+                    .Select(XRHandJointIDUtility.FromIndex)
+                    .Select(joint => mount.InverseTransformPoint(BareHandSkin.FindBone(bones, joint).position))
+                    .ToArray();
+
+                foreach (float bend in new[] { 0f, 65f, 88f })
+                {
+                    SetSkinTestPose(frame, reference, wrist, Quaternion.Euler(bend, 0f, 0f));
+                    rig.Apply(frame);
+                    yield return null;
+                    Assert.That(palm.enabled && forearm.enabled, Is.True);
+                    AssertWristRimsMeet(forearm, palm);
+                }
+
+                frame.Clear();
+                rig.Apply(frame);
+                yield return null;
+                Assert.That(palm.gameObject.activeInHierarchy || forearm.gameObject.activeInHierarchy, Is.False);
+            }
+            yield return new ExitPlayMode();
+        }
+
+        static void AssertWristRimsMeet(SkinnedMeshRenderer forearm, SkinnedMeshRenderer palm)
+        {
+            var armMesh = new Mesh();
+            var palmMesh = new Mesh();
+            try
+            {
+                forearm.BakeMesh(armMesh);
+                palm.BakeMesh(palmMesh);
+                var tags = forearm.sharedMesh.uv3;
+                var active = palm.sharedMesh.triangles.Distinct();
+                var palmPoints = palmMesh.vertices;
+                var palmWorld = active.Select(index => palm.transform.TransformPoint(palmPoints[index])).ToArray();
+                var armPoints = armMesh.vertices;
+                float maxGap = 0f;
+                for (int i = 0; i < tags.Length; i++)
+                {
+                    if (tags[i] != Vector2.up) continue;
+                    var armPoint = forearm.transform.TransformPoint(armPoints[i]);
+                    float closest = palmWorld.Min(palmPoint => (palmPoint - armPoint).sqrMagnitude);
+                    maxGap = Mathf.Max(maxGap, Mathf.Sqrt(closest));
+                }
+                Assert.That(tags.Count(tag => tag == Vector2.up), Is.GreaterThan(24));
+                Assert.That(maxGap, Is.LessThan(0.001f), forearm.name + " wrist gap in metres");
+            }
+            finally
+            {
+                Object.Destroy(armMesh);
+                Object.Destroy(palmMesh);
             }
         }
 

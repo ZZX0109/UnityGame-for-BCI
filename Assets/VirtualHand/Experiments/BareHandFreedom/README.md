@@ -1,6 +1,6 @@
 # VR 裸手自由度测试
 
-`BareHandFreedomLab.unity` 是一个单场景测试。它从双臂场景使用的 `UpperLimbBareArmLabRig` 取出带皮肤的手掌与前臂，并使用同一皮肤材质。腕位和手指转动由 OpenXR 的实测关节驱动，模型保持原有比例。手部失追时，该侧模型和读数会清除。
+`BareHandFreedomLab.unity` 是一个单场景测试。手掌与前臂沿用双臂场景的网格形状和皮肤材质，两片网格在腕部共享骨骼、绑定矩阵和边界权重。OpenXR 的实测关节驱动腕位和手指转动，模型保持原有比例。手部失追时，该侧模型和读数会清除。
 
 1. 连接头显，启用头显的裸手追踪并启动其 OpenXR 运行时。
 2. 启动 `BareHandFreedomLab.exe`，或者在 Unity 的 **Neuralife → Bare Hand Freedom → Open Test Scene** 打开场景后播放。
