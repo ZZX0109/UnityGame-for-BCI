@@ -28,7 +28,7 @@ namespace Neuralife.VirtualHand.Editor
     {
         const string Directory = "Assets/VirtualHand/Experiments/BareHandFreedom";
         public const string ScenePath = Directory + "/BareHandFreedomLab.unity";
-        const string MaterialPath = Directory + "/TrackedJoint.mat";
+        const string HandAssetPath = "Assets/VirtualHand/Prefabs/ElenaFF/FirstPersonHands.prefab";
         const string FontPath = Directory + "/BareHandLabSans.otf";
         const string Menu = "Neuralife/Bare Hand Freedom/";
 
@@ -75,10 +75,15 @@ namespace Neuralife.VirtualHand.Editor
 
             var lab = new GameObject("Bare Hand Freedom Lab").AddComponent<BareHandFreedomLab>();
             lab.source = lab.gameObject.AddComponent<BareHandTrackingSource>();
-            lab.trackingSpace = tracking;
-            lab.jointMesh = BuiltInMesh(PrimitiveType.Sphere);
-            lab.boneMesh = BuiltInMesh(PrimitiveType.Cylinder);
-            lab.skeletonMaterial = LoadJointMaterial();
+            var handAsset = AssetDatabase.LoadAssetAtPath<GameObject>(HandAssetPath);
+            if (!handAsset || !handAsset.TryGetComponent(out ControllerHandPair hands))
+                throw new InvalidOperationException("The shared, skinned hand asset could not be loaded.");
+            lab.leftHandSkin = CreateSkin(tracking, hands.leftWrist, true);
+            lab.rightHandSkin = CreateSkin(tracking, hands.rightWrist, false);
+            RenderSettings.ambientMode = AmbientMode.Flat;
+            RenderSettings.ambientLight = new Color(0.45f, 0.48f, 0.53f);
+            CreateLight("Hand key light", new Vector3(36f, -25f, 0f), 0.85f);
+            CreateLight("Hand fill light", new Vector3(15f, 145f, 0f), 0.38f);
             CreatePanel(lab, camera.transform);
 
             if (!EditorSceneManager.SaveScene(scene, ScenePath))
@@ -255,23 +260,46 @@ namespace Neuralife.VirtualHand.Editor
         static InputActionProperty PoseInput(string name, string binding) =>
             new InputActionProperty(new InputAction(name, InputActionType.PassThrough, binding));
 
-        static Mesh BuiltInMesh(PrimitiveType type)
+        static Transform CreateSkin(Transform trackingSpace, FirstPersonWrist template, bool left)
         {
-            var temporary = GameObject.CreatePrimitive(type);
-            Mesh mesh = temporary.GetComponent<MeshFilter>().sharedMesh;
-            UnityEngine.Object.DestroyImmediate(temporary);
-            return mesh;
+            var mount = new GameObject(left ? "Left skinned hand" : "Right skinned hand").transform;
+            mount.SetParent(trackingSpace, false);
+            var visual = UnityEngine.Object.Instantiate(template.visualRoot, mount, false);
+            visual.name = "Skin and skeleton";
+            visual.gameObject.SetActive(true);
+            if (!visual.TryGetComponent(out HandRigDriver driver) || !driver.CacheBones())
+                throw new InvalidOperationException("The shared hand could not be posed in its authored open pose.");
+
+            var bones = visual.GetComponentsInChildren<Transform>(true);
+            Transform Bone(string name) => Array.Find(bones, bone => ElenaNativeRigProfile.MatchesBone(bone.name, name))
+                ?? throw new InvalidOperationException("Missing hand skin landmark " + name);
+            var wrist = Bone("hand.R_02");
+            Vector3 forward = Bone("middle_01").position - wrist.position;
+            Vector3 across = Bone("pinky_01").position - Bone("index_01").position;
+            Vector3 dorsal = Vector3.Cross(forward, left ? -across : across);
+            if (dorsal.sqrMagnitude < 1e-10f)
+                throw new InvalidOperationException("The shared hand skin has an invalid palm basis.");
+            visual.rotation = Quaternion.Inverse(Quaternion.LookRotation(forward, dorsal)) * visual.rotation;
+            visual.position += mount.position - wrist.position;
+
+            // Save the skin and open bind reference without another runtime pose writer.
+            UnityEngine.Object.DestroyImmediate(driver);
+            foreach (var animator in visual.GetComponentsInChildren<Animator>(true))
+                UnityEngine.Object.DestroyImmediate(animator);
+            foreach (var animation in visual.GetComponentsInChildren<Animation>(true))
+                UnityEngine.Object.DestroyImmediate(animation);
+
+            mount.gameObject.SetActive(false);
+            return mount;
         }
 
-        static Material LoadJointMaterial()
+        static void CreateLight(string name, Vector3 rotation, float intensity)
         {
-            var material = AssetDatabase.LoadAssetAtPath<Material>(MaterialPath);
-            if (material) return material;
-            Shader shader = Shader.Find("Unlit/Color");
-            if (!shader) throw new InvalidOperationException("Unity's Unlit/Color shader is unavailable.");
-            material = new Material(shader) { name = "Tracked joint" };
-            AssetDatabase.CreateAsset(material, MaterialPath);
-            return material;
+            var light = new GameObject(name).AddComponent<Light>();
+            light.type = LightType.Directional;
+            light.transform.rotation = Quaternion.Euler(rotation);
+            light.intensity = intensity;
+            light.shadows = LightShadows.None;
         }
 
         static void CreatePanel(BareHandFreedomLab lab, Transform camera)

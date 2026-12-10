@@ -18,10 +18,8 @@ namespace Neuralife.VirtualHand
         }
 
         public BareHandTrackingSource source;
-        public Transform trackingSpace;
-        public Mesh jointMesh;
-        public Mesh boneMesh;
-        public Material skeletonMaterial;
+        public Transform leftHandSkin;
+        public Transform rightHandSkin;
         public Text trackingStatus;
         public HandReadout leftReadout;
         public HandReadout rightReadout;
@@ -39,12 +37,9 @@ namespace Neuralife.VirtualHand
 
         sealed class HandView
         {
-            public Transform Root;
+            public BareHandSkin Skin;
             public HandReadout Readout;
             public Color Color;
-            public Transform[] Joints = new Transform[BareHandJointFrame.JointCount];
-            public Transform[] Bones = new Transform[BareHandJointFrame.JointCount];
-            public XRHandJointID[] BoneParents = new XRHandJointID[BareHandJointFrame.JointCount];
             public HandGestureType Candidate;
             public HandGestureType Gesture;
             public double CandidateSince;
@@ -53,8 +48,18 @@ namespace Neuralife.VirtualHand
 
         void Start()
         {
-            _left = CreateHand("Left hand joints", LeftColor, leftReadout);
-            _right = CreateHand("Right hand joints", RightColor, rightReadout);
+            _left = new HandView
+            {
+                Skin = new BareHandSkin(leftHandSkin, true),
+                Readout = leftReadout,
+                Color = LeftColor
+            };
+            _right = new HandView
+            {
+                Skin = new BareHandSkin(rightHandSkin, false),
+                Readout = rightReadout,
+                Color = RightColor
+            };
         }
 
         void LateUpdate()
@@ -85,9 +90,8 @@ namespace Neuralife.VirtualHand
 
         void UpdateHand(HandView hand, BareHandJointFrame frame, double now)
         {
-            bool visible = frame.IsTracked;
-            hand.Root.gameObject.SetActive(visible);
-            if (!visible)
+            hand.Skin.Apply(frame);
+            if (!frame.IsTracked)
             {
                 hand.Candidate = hand.Gesture = HandGestureType.None;
                 hand.CandidateSince = now;
@@ -102,31 +106,6 @@ namespace Neuralife.VirtualHand
             }
             if (now - hand.CandidateSince >= HoldGestureS)
                 hand.Gesture = observed;
-
-            for (int i = 0; i < hand.Joints.Length; i++)
-            {
-                var id = XRHandJointIDUtility.FromIndex(i);
-                bool hasJoint = frame.TryGetJoint(id, out Pose pose);
-                Transform marker = hand.Joints[i];
-                marker.gameObject.SetActive(hasJoint);
-                if (hasJoint) marker.SetLocalPositionAndRotation(pose.position, pose.rotation);
-
-                Transform bone = hand.Bones[i];
-                if (!bone) continue;
-                if (!hasJoint || !frame.TryGetJoint(hand.BoneParents[i], out Pose parent))
-                {
-                    bone.gameObject.SetActive(false);
-                    continue;
-                }
-
-                Vector3 direction = pose.position - parent.position;
-                float length = direction.magnitude;
-                bone.gameObject.SetActive(length > 0.0001f);
-                if (length <= 0.0001f) continue;
-                bone.SetLocalPositionAndRotation((pose.position + parent.position) * 0.5f,
-                    Quaternion.FromToRotation(Vector3.up, direction));
-                bone.localScale = new Vector3(0.0045f, length * 0.5f, 0.0045f);
-            }
         }
 
         void UpdateReadout(HandView hand, BareHandJointFrame frame)
@@ -190,50 +169,5 @@ namespace Neuralife.VirtualHand
             }
         }
 
-        HandView CreateHand(string objectName, Color color, HandReadout readout)
-        {
-            var root = new GameObject(objectName).transform;
-            root.SetParent(trackingSpace, false);
-            var hand = new HandView { Root = root, Readout = readout, Color = color };
-            hand.BoneParents[XRHandJointID.Palm.ToIndex()] = XRHandJointID.Wrist;
-            for (int i = 0; i < BareHandJointFrame.FingerStarts.Length; i++)
-            {
-                XRHandJointID joint = BareHandJointFrame.FingerStarts[i];
-                hand.BoneParents[joint.ToIndex()] = XRHandJointID.Wrist;
-                int jointsInFinger = i == 0 ? 4 : 5;
-                for (int j = 1; j < jointsInFinger; j++)
-                    hand.BoneParents[(joint + j).ToIndex()] = joint + j - 1;
-            }
-
-            var properties = new MaterialPropertyBlock();
-            for (int i = 0; i < hand.Joints.Length; i++)
-            {
-                var id = XRHandJointIDUtility.FromIndex(i);
-                properties.SetColor("_Color", color);
-                Transform joint = MakeMarker(id.ToString(), root, jointMesh, properties);
-                joint.localScale = Vector3.one * (id == XRHandJointID.Wrist ? 0.014f : 0.008f);
-                hand.Joints[i] = joint;
-                if (hand.BoneParents[i] != XRHandJointID.Invalid)
-                {
-                    properties.SetColor("_Color", Color.Lerp(color, new Color(0.25f, 0.45f, 0.56f), 0.37f));
-                    hand.Bones[i] = MakeMarker(id + " link", root, boneMesh, properties);
-                }
-            }
-            root.gameObject.SetActive(false);
-            return hand;
-        }
-
-        Transform MakeMarker(string objectName, Transform parent, Mesh mesh, MaterialPropertyBlock properties)
-        {
-            var marker = new GameObject(objectName);
-            marker.transform.SetParent(parent, false);
-            marker.AddComponent<MeshFilter>().sharedMesh = mesh;
-            var renderer = marker.AddComponent<MeshRenderer>();
-            renderer.sharedMaterial = skeletonMaterial;
-            renderer.SetPropertyBlock(properties);
-            renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            renderer.receiveShadows = false;
-            return marker.transform;
-        }
     }
 }

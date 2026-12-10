@@ -132,6 +132,84 @@ namespace Neuralife.VirtualHand.Tests
             }
         }
 
+        [TestCase(true)]
+        [TestCase(false)]
+        public void SkinnedHandFollowsWristAndFingerPoseAndHidesAfterTrackingLoss(bool left)
+        {
+            Scene scene = SceneManager.GetSceneByPath(ScenePath);
+            bool openedHere = !scene.isLoaded;
+            if (openedHere) scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Additive);
+            var trackingSpace = new GameObject("Test tracking space");
+            trackingSpace.transform.SetPositionAndRotation(new Vector3(1f, 0.25f, 2f), Quaternion.Euler(0f, 28f, 0f));
+            var bakedMesh = new Mesh();
+            try
+            {
+                var lab = scene.GetRootGameObjects().Select(root => root.GetComponent<BareHandFreedomLab>())
+                    .Single(component => component);
+                Transform mount = Object.Instantiate(left ? lab.leftHandSkin : lab.rightHandSkin,
+                                                     trackingSpace.transform, false);
+                Assert.That(mount.gameObject.activeSelf, Is.False);
+                Assert.That(mount.GetComponentsInChildren<HandRigDriver>(true), Is.Empty);
+                var bones = mount.GetComponentsInChildren<Transform>(true);
+                var renderer = mount.GetComponentsInChildren<SkinnedMeshRenderer>(true)
+                    .First(mesh => mesh.bones.Contains(BareHandSkin.FindBone(bones, XRHandJointID.IndexDistal)));
+                var hand = new BareHandSkin(mount, left);
+                Vector3[] reference = Enumerable.Range(0, BareHandJointFrame.JointCount)
+                    .Select(XRHandJointIDUtility.FromIndex)
+                    .Select(joint => mount.InverseTransformPoint(BareHandSkin.FindBone(bones, joint).position))
+                    .ToArray();
+                var wrist = new Pose(new Vector3(0.16f, 0.23f, 0.55f), Quaternion.Euler(-15f, 42f, 21f));
+                var frame = new BareHandJointFrame();
+                SetSkinTestPose(frame, reference, wrist, Quaternion.identity);
+                hand.Apply(frame);
+                Assert.That(mount.gameObject.activeSelf, Is.True);
+                Assert.That(Quaternion.Angle(mount.localRotation, wrist.rotation), Is.LessThan(0.1f));
+                renderer.BakeMesh(bakedMesh);
+                Vector3[] openVertices = bakedMesh.vertices;
+                Assert.That(openVertices, Is.Not.Empty);
+
+                SetSkinTestPose(frame, reference, wrist, Quaternion.Euler(60f, 0f, 0f));
+                hand.Apply(frame);
+                foreach (var joint in new[] { XRHandJointID.Wrist, XRHandJointID.IndexDistal,
+                                              XRHandJointID.IndexTip, XRHandJointID.LittleDistal })
+                {
+                    Assert.That(frame.TryGetJoint(joint, out Pose pose), Is.True);
+                    Vector3 expected = mount.parent.TransformPoint(pose.position);
+                    Assert.That(Vector3.Distance(BareHandSkin.FindBone(bones, joint).position, expected),
+                                Is.LessThan(0.001f), joint.ToString());
+                }
+                renderer.BakeMesh(bakedMesh);
+                Vector3[] bentVertices = bakedMesh.vertices;
+                Assert.That(bentVertices.Length, Is.EqualTo(openVertices.Length));
+                Assert.That(bentVertices.Where((point, index) =>
+                    Vector3.Distance(point, openVertices[index]) > 0.005f), Is.Not.Empty);
+
+                frame.Clear();
+                hand.Apply(frame);
+                Assert.That(mount.gameObject.activeSelf, Is.False);
+            }
+            finally
+            {
+                Object.DestroyImmediate(bakedMesh);
+                Object.DestroyImmediate(trackingSpace);
+                if (openedHere) EditorSceneManager.CloseScene(scene, true);
+            }
+        }
+
+        static void SetSkinTestPose(BareHandJointFrame frame, Vector3[] reference, Pose wrist, Quaternion bend)
+        {
+            frame.BeginFrame(1.0);
+            Vector3 pivot = reference[XRHandJointID.IndexIntermediate.ToIndex()];
+            for (int index = 0; index < reference.Length; index++)
+            {
+                var joint = XRHandJointIDUtility.FromIndex(index);
+                bool bent = joint >= XRHandJointID.IndexIntermediate && joint <= XRHandJointID.IndexTip;
+                Vector3 position = bent ? pivot + bend * (reference[index] - pivot) : reference[index];
+                var rotation = bent ? wrist.rotation * bend : wrist.rotation;
+                frame.SetJoint(joint, new Pose(wrist.position + wrist.rotation * position, rotation));
+            }
+        }
+
         static void ReadSides(XRHandSubsystem subsystem, XRHandSubsystem.UpdateSuccessFlags flags,
                               BareHandJointFrame left, BareHandJointFrame right, double time)
         {
