@@ -2,7 +2,10 @@ using System;
 using System.IO;
 using System.Linq;
 using Unity.XR.CoreUtils;
+using Unity.XR.OpenXR.Features.PICOSupport;
+using Unity.XR.PXR;
 using UnityEditor;
+using UnityEditor.Build;
 using UnityEditor.Build.Reporting;
 using UnityEditor.SceneManagement;
 using UnityEditor.XR.Management;
@@ -11,6 +14,7 @@ using UnityEditor.XR.OpenXR.Features;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.XR;
+using UnityEngine.Rendering;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 using UnityEngine.XR.Hands.OpenXR;
@@ -117,6 +121,100 @@ namespace Neuralife.VirtualHand.Editor
             if (report.summary.result != BuildResult.Succeeded)
                 throw new InvalidOperationException($"Bare-hand test build {report.summary.result}.");
             Debug.Log($"Bare-hand test built at {report.summary.outputPath} ({report.summary.totalSize} bytes).");
+        }
+
+        [MenuItem(Menu + "Build PICO APK")]
+        public static void BuildPicoLab()
+        {
+            const BuildTarget target = BuildTarget.Android;
+            const BuildTargetGroup group = BuildTargetGroup.Android;
+            const string packageName = "com.neuralife.barehandfreedomlab";
+            if (!BuildPipeline.IsBuildTargetSupported(group, target))
+                throw new InvalidOperationException("Install Android Build Support before building the PICO test.");
+
+            ConfigureOpenXR(group);
+            var settings = OpenXRSettings.GetSettingsForBuildTargetGroup(group);
+            var pico = settings.GetFeature<PICOFeature>();
+            var extensions = settings.GetFeature<OpenXRExtensions>();
+            if (!pico || !extensions)
+                throw new InvalidOperationException("PICO OpenXR Support is missing.");
+
+            pico.enabled = true;
+            extensions.enabled = true;
+            var picoProject = PICOProjectSetting.GetProjectConfig();
+            picoProject.isHandTracking = true;
+            picoProject.handTrackingSupportType = HandTrackingSupport.HandsOnly;
+            // The SDK's build callback trims this value, including for local tests without a store ID.
+            var picoPlatform = PXR_PlatformSetting.Instance;
+            if (picoPlatform.appID == null)
+            {
+                picoPlatform.appID = string.Empty;
+                EditorUtility.SetDirty(picoPlatform);
+            }
+            EditorUtility.SetDirty(pico);
+            EditorUtility.SetDirty(extensions);
+            EditorUtility.SetDirty(picoProject);
+            EditorUtility.SetDirty(settings);
+            AssetDatabase.SaveAssets();
+
+            string output = Environment.GetEnvironmentVariable("NEURALIFE_BARE_HAND_APK_PATH");
+            if (string.IsNullOrWhiteSpace(output))
+                output = Path.GetFullPath("Builds/BareHandFreedom/PICO/BareHandFreedomLab.apk");
+
+            var android = NamedBuildTarget.Android;
+            string previousName = PlayerSettings.productName;
+            string previousIdentifier = PlayerSettings.GetApplicationIdentifier(android);
+            ScriptingImplementation previousBackend = PlayerSettings.GetScriptingBackend(android);
+            AndroidArchitecture previousArchitectures = PlayerSettings.Android.targetArchitectures;
+            AndroidSdkVersions previousMinApi = PlayerSettings.Android.minSdkVersion;
+            AndroidSdkVersions previousTargetApi = PlayerSettings.Android.targetSdkVersion;
+            UIOrientation previousOrientation = PlayerSettings.defaultInterfaceOrientation;
+            ColorSpace previousColorSpace = PlayerSettings.colorSpace;
+            bool previousUseDefaultApis = PlayerSettings.GetUseDefaultGraphicsAPIs(target);
+            GraphicsDeviceType[] previousApis = PlayerSettings.GetGraphicsAPIs(target);
+            bool previousBundle = EditorUserBuildSettings.buildAppBundle;
+            bool previousExport = EditorUserBuildSettings.exportAsGoogleAndroidProject;
+            BuildReport report;
+            try
+            {
+                PlayerSettings.productName = "Game04 Bare Hand Freedom";
+                PlayerSettings.SetApplicationIdentifier(android, packageName);
+                PlayerSettings.SetScriptingBackend(android, ScriptingImplementation.IL2CPP);
+                PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
+                PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel29;
+                PlayerSettings.Android.targetSdkVersion = AndroidSdkVersions.AndroidApiLevel34;
+                PlayerSettings.defaultInterfaceOrientation = UIOrientation.LandscapeLeft;
+                PlayerSettings.colorSpace = ColorSpace.Linear;
+                PlayerSettings.SetUseDefaultGraphicsAPIs(target, false);
+                PlayerSettings.SetGraphicsAPIs(target, new[] { GraphicsDeviceType.OpenGLES3 });
+                EditorUserBuildSettings.buildAppBundle = false;
+                EditorUserBuildSettings.exportAsGoogleAndroidProject = false;
+                report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
+                {
+                    scenes = new[] { ScenePath },
+                    target = target,
+                    locationPathName = output
+                });
+            }
+            finally
+            {
+                PlayerSettings.productName = previousName;
+                PlayerSettings.SetApplicationIdentifier(android, previousIdentifier);
+                PlayerSettings.SetScriptingBackend(android, previousBackend);
+                PlayerSettings.Android.targetArchitectures = previousArchitectures;
+                PlayerSettings.Android.minSdkVersion = previousMinApi;
+                PlayerSettings.Android.targetSdkVersion = previousTargetApi;
+                PlayerSettings.defaultInterfaceOrientation = previousOrientation;
+                PlayerSettings.colorSpace = previousColorSpace;
+                PlayerSettings.SetGraphicsAPIs(target, previousApis);
+                PlayerSettings.SetUseDefaultGraphicsAPIs(target, previousUseDefaultApis);
+                EditorUserBuildSettings.buildAppBundle = previousBundle;
+                EditorUserBuildSettings.exportAsGoogleAndroidProject = previousExport;
+            }
+
+            if (report.summary.result != BuildResult.Succeeded)
+                throw new InvalidOperationException($"PICO bare-hand test build {report.summary.result}.");
+            Debug.Log($"PICO bare-hand test built at {report.summary.outputPath} ({report.summary.totalSize} bytes).");
         }
 
         static void ConfigureOpenXR(BuildTargetGroup target)

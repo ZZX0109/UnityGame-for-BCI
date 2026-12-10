@@ -4,6 +4,7 @@
     "com.unity.burst": "1.8.21",
     "com.unity.ugui": "1.0.0",
     "com.unity.test-framework": "1.1.33",
+    "com.unity.modules.androidjni": "1.0.0",
     "com.unity.modules.audio": "1.0.0",
     "com.unity.modules.imageconversion": "1.0.0",
     "com.unity.modules.screencapture": "1.0.0",
@@ -13,11 +14,13 @@
     "com.unity.modules.ui": "1.0.0",
     "com.unity.modules.xr": "1.0.0",
     "com.unity.modules.uielements": "1.0.0",
+    "com.unity.modules.unitywebrequesttexture": "1.0.0",
     "com.unity.textmeshpro": "3.0.6",
     "com.unity.modules.animation": "1.0.0",
     "com.unity.inputsystem": "1.7.0",
     "com.unity.xr.hands": "1.4.3",
     "com.unity.xr.management": "4.4.1",
-    "com.unity.xr.openxr": "1.11.0"
+    "com.unity.xr.openxr": "1.11.0",
+    "com.unity.xr.openxr.picoxr": "https://github.com/Pico-Developer/PICO-Unity-OpenXR-SDK.git#3aa3e62bff41df618529eeb60ff02c29a515dafe"
   }
 }

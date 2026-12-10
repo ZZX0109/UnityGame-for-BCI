@@ -11,6 +11,8 @@ namespace Neuralife.VirtualHand
         const double MaxFrameAgeS = 0.15;
         XRHandSubsystem _subsystem;
         bool _paused;
+        bool _reportedLeft;
+        bool _reportedRight;
 
         internal BareHandJointFrame Left { get; } = new BareHandJointFrame();
         internal BareHandJointFrame Right { get; } = new BareHandJointFrame();
@@ -48,9 +50,13 @@ namespace Neuralife.VirtualHand
                 _subsystem.updatedHands -= ReadHands;
             Left.Clear();
             Right.Clear();
+            _reportedLeft = _reportedRight = false;
             _subsystem = subsystem;
             if (_subsystem != null)
+            {
                 _subsystem.updatedHands += ReadHands;
+                Debug.Log("[Bare Hand Freedom] Headset hand-tracking subsystem is running.");
+            }
         }
 
         void ReadHands(XRHandSubsystem subsystem, XRHandSubsystem.UpdateSuccessFlags flags,
@@ -62,6 +68,16 @@ namespace Neuralife.VirtualHand
             double now = Time.realtimeSinceStartupAsDouble;
             ReadHand(subsystem.leftHand, Left, flags, XRHandSubsystem.UpdateSuccessFlags.LeftHandJoints, now);
             ReadHand(subsystem.rightHand, Right, flags, XRHandSubsystem.UpdateSuccessFlags.RightHandJoints, now);
+            if (!_reportedLeft && Left.IsTracked)
+            {
+                _reportedLeft = true;
+                Debug.Log($"[Bare Hand Freedom] Receiving left hand joints ({Left.ValidJointCount}/{BareHandJointFrame.JointCount}).");
+            }
+            if (!_reportedRight && Right.IsTracked)
+            {
+                _reportedRight = true;
+                Debug.Log($"[Bare Hand Freedom] Receiving right hand joints ({Right.ValidJointCount}/{BareHandJointFrame.JointCount}).");
+            }
         }
 
         internal static void ReadHand(XRHand hand, BareHandJointFrame frame,
