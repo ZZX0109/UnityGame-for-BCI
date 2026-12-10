@@ -139,9 +139,14 @@ namespace Neuralife.VirtualHand.PlayTests.R19
             string output = Environment.GetEnvironmentVariable("NEURALIFE_INHAND_TEST_OUTPUT");
             if (string.IsNullOrEmpty(output))
                 output = Path.Combine(Application.temporaryCachePath, "Neuralife", "InHandLab");
+            driver.exportRelativePath = Path.Combine(output, "calibrated-sphere.ndjson");
+            yield return new WaitForSeconds(0.25f);
+            Assert.That(driver.Records, Is.Empty);
+            Assert.That(driver.SelectedScenario, Is.EqualTo(InHandManipulationScenario.SphereTranslation));
+            driver.ResumeAutoDemo();
             try
             {
-                yield return RunScenario(driver, InHandManipulationScenario.SphereTranslation, row =>
+                yield return WaitForScenario(driver, row =>
                 {
                     if (!row.has_owner || !row.constraint_active) return;
                     heldFrames++;
@@ -149,7 +154,7 @@ namespace Neuralife.VirtualHand.PlayTests.R19
                     float radius = collider.bounds.extents.x;
                     deepestSkinM = Mathf.Max(deepestSkinM, ReadDepth(hand, center, radius, mesh, vertices));
                     deepestForearmM = Mathf.Max(deepestForearmM, ReadDepth(forearm, center, radius, mesh, vertices));
-                }, Path.Combine(output, "calibrated-sphere.ndjson"));
+                });
             }
             finally
             {
@@ -157,11 +162,18 @@ namespace Neuralife.VirtualHand.PlayTests.R19
             }
 
             var moves = driver.Records.Where(row => row.manipulation_counted).ToArray();
-            float travelM = driver.Records.Where(row => row.phase == "sphere_settle")
-                .Select(row => row.relative_displacement_norm_m).DefaultIfEmpty().Max();
+            var hold = driver.Records.LastOrDefault(row => row.phase == "sphere_settle" && row.has_owner);
+            Assert.That(hold, Is.Not.Null, "The first Play action must reach a stable hold.");
+            Vector3 initialBallPosition = hold.palm_world_position_m +
+                hold.palm_world_rotation_xyzw * hold.initial_palm_relative_position_m;
+            Camera camera = driver.taskCamera;
+            Vector3 start = camera.WorldToViewportPoint(initialBallPosition);
+            Vector3 end = camera.WorldToViewportPoint(hold.object_world_position_m);
+            float screenTravel = new Vector2((end.x - start.x) * camera.aspect, end.y - start.y).magnitude;
+            float travelM = hold.relative_displacement_norm_m;
             Debug.Log($"Calibrated sphere held frames={heldFrames}, admitted steps={moves.Length}, " +
                 $"travel={travelM * 1000f:F2} mm, skin={deepestSkinM * 1000f:F2} mm, " +
-                $"forearm={deepestForearmM * 1000f:F2} mm.");
+                $"forearm={deepestForearmM * 1000f:F2} mm, screen travel={screenTravel:P2} of view height.");
 
             Assert.That(target.sphereRadiusM, Is.LessThan(0.06f));
             Assert.That(collider.bounds.extents.x, Is.EqualTo(target.sphereRadiusM).Within(0.0001f));
@@ -174,9 +186,28 @@ namespace Neuralife.VirtualHand.PlayTests.R19
             Assert.That(heldFrames, Is.GreaterThan(10));
             Assert.That(moves.Length, Is.GreaterThan(2), "Two-finger movement must reach the executor repeatedly.");
             Assert.That(travelM, Is.GreaterThan(0.003f));
+            Assert.That(screenTravel, Is.GreaterThan(0.012f), "The task camera must show the ball moving across the view.");
             Assert.That(deepestSkinM, Is.LessThanOrEqualTo(driver.maxContactPenetrationM),
                 "Thumb/index samples alone cannot certify the whole hand surface.");
             Assert.That(deepestForearmM, Is.LessThanOrEqualTo(0.0005f));
+        }
+
+        [UnityTest]
+        public IEnumerator CalibratedSphereTranslation_MissingContactStopsBeforeMovement()
+        {
+            yield return LoadScene();
+            var driver = All<InHandManipulationLabDriver>().Single();
+            var target = All<GraspGeometryTarget>().Single(value =>
+                value.shape == GraspGeometryTarget.SurfaceShape.Sphere);
+            string output = Environment.GetEnvironmentVariable("NEURALIFE_INHAND_TEST_OUTPUT");
+            if (string.IsNullOrEmpty(output)) output = Application.temporaryCachePath;
+            driver.exportRelativePath = Path.Combine(output, "calibrated-sphere-no-contact.ndjson");
+            driver.ResumeAutoDemo();
+            target.sceneCollider.enabled = false;
+            yield return WaitForScenario(driver);
+
+            Assert.That(driver.Records.All(row => row.phase == "sphere_acquire" && !row.has_owner),
+                Is.True, "The demo must stop at acquisition if the sphere was never held.");
         }
 
         static float ReadDepth(SkinnedMeshRenderer skin, Vector3 center, float radius, Mesh mesh,
@@ -995,6 +1026,12 @@ namespace Neuralife.VirtualHand.PlayTests.R19
                 Path.Combine(outputFolder, scenario + ".acceptance.ndjson");
             driver.SelectScenario((int)scenario);
             driver.StartAutoDemo();
+            yield return WaitForScenario(driver, observe);
+        }
+
+        static IEnumerator WaitForScenario(InHandManipulationLabDriver driver,
+            Action<InHandManipulationLabDriver.TraceRecord> observe = null)
+        {
             int fixedSteps = 0;
             int observedRecords = 0;
             while (!driver.AutoComplete && fixedSteps++ < 2400)
@@ -1005,7 +1042,7 @@ namespace Neuralife.VirtualHand.PlayTests.R19
                 observe(driver.Records[observedRecords - 1]);
             }
             Assert.That(driver.AutoComplete, Is.True,
-                scenario + " did not terminate within the deterministic step budget.");
+                driver.SelectedScenario + " did not terminate within the deterministic step budget.");
             Assert.That(driver.Records, Is.Not.Empty);
         }
 

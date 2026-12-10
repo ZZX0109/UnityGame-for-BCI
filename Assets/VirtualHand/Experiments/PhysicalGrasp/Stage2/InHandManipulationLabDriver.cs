@@ -395,7 +395,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         public void ResumeAutoDemo()
         {
             Initialize();
-            if (_autoComplete)
+            if (_autoComplete || _records.Count == 0)
             {
                 StartAutoDemo();
                 return;
@@ -407,6 +407,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         public void StepDemo()
         {
             Initialize();
+            if (_autoComplete) return;
             autoRun = false;
             _manualStepRequested = true;
         }
@@ -425,6 +426,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             _manualStepRequested = false;
             _executorRecordCursor = executor.Records.Count;
             _autoComplete = false;
+            _pinchTaskFailure = string.Empty;
             _locked = false;
             _referenceValid = false;
             _initialObjectPalmValid = false;
@@ -593,11 +595,16 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 timestampS, anchorRefusal, executorOutcome,
                 targetRequestAccepted, targetRequestPreviewClamped);
 
-            if (stage.Action == StageAction.Acquire &&
-                executor.TryGetBinding(target.objectId, out _))
+            bool holdsObject = executor.TryGetBinding(target.objectId, out _);
+            if (stage.Action == StageAction.Acquire && holdsObject &&
+                (!IsCalibratedSphereTranslation || _lastActiveMask == stage.FingerMask))
                 _stageRepeat = stage.Repeats - 1;
 
             _stageRepeat++;
+            if (IsCalibratedSphereTranslation &&
+                !CheckSphereStage(stage, holdsObject, _stageRepeat >= stage.Repeats))
+                return;
+
             if (_stageRepeat >= Mathf.Max(1, stage.Repeats))
             {
                 _stageRepeat = 0;
@@ -1866,7 +1873,10 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                             "sphere", false,
                             C(0.54f, 0.54f, 0.10f, 0.08f, 0.08f),
                             C(0.47f, 0.58f, 0.10f, 0.08f, 0.08f), Mask(0, 1));
-                        stages[0].Repeats = 55;
+                        // Leave time for the routed fingertips to settle and
+                        // establish a physical grip after the approach.
+                        stages[0].Repeats = 66;
+                        stages[0].CurlRampRepeats = 51;
                         stages[1].Repeats = 10;
                         // Keep following the pads while the routed curls settle.
                         // Freezing the target as soon as the command ramp ends
