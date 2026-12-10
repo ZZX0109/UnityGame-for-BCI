@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using Neuralife.VirtualHand.Interaction.Geometry;
 using UnityEngine;
 
 namespace Neuralife.VirtualHand
@@ -524,7 +525,9 @@ namespace Neuralife.VirtualHand
 
         HandInputRouter _controlWriter;
         internal const float DesktopGraspPenetrationToleranceM = 0.00035f;
-        internal System.Func<float> GraspPropClearance { get; set; }
+        internal ElenaSkinContactSampler GraspDeskSampler { get; set; }
+        (int Pose, int Surfaces)? _blockedFingerGeometry;
+        float[] _blockedFingerControls;
 
         internal bool TryClaimControlWriter(HandInputRouter writer)
         {
@@ -543,7 +546,7 @@ namespace Neuralife.VirtualHand
             if (!isActiveAndEnabled || !writer || _controlWriter != writer ||
                 !IsValidControlArray(controls))
                 return false;
-            if (GraspPropClearance == null)
+            if (!GraspDeskSampler)
                 ApplyInstantControls(controls);
             else
                 ApplyGraspConstrainedControls(controls);
@@ -552,9 +555,14 @@ namespace Neuralife.VirtualHand
 
         void ApplyGraspConstrainedControls(float[] requested)
         {
+            var geometry = GraspDeskSampler.ReadDeskState();
+            if (_blockedFingerGeometry == geometry && requested.SequenceEqual(_blockedFingerControls))
+                return;
+            _blockedFingerGeometry = null;
+
             // Sweep each digit independently so the first finger touching an
             // object does not stop the other fingers from closing around it.
-            float clearance = Mathf.Min(-DesktopGraspPenetrationToleranceM, GraspPropClearance());
+            float clearance = Mathf.Min(-DesktopGraspPenetrationToleranceM, GraspDeskSampler.MeasureDeskClearance());
             if (float.IsNegativeInfinity(clearance) || float.IsNaN(clearance))
                 return;
             Array.Copy(_current, _target, _current.Length);
@@ -590,9 +598,18 @@ namespace Neuralife.VirtualHand
                 for (int channel = first; channel < first + 4; channel++)
                     _target[channel] = Mathf.Lerp(_current[channel], requested[channel], safe);
             }
+            bool moved = !_current.SequenceEqual(_target);
             Array.Copy(_target, _current, _current.Length);
             ApplyPose(_current);
             EvaluateSelfIntersection();
+            // Reuse only a settled refusal. Partial progress can change what
+            // the next digit is able to do on the following step.
+            if (!moved)
+            {
+                _blockedFingerControls ??= new float[_current.Length];
+                Array.Copy(requested, _blockedFingerControls, _current.Length);
+                _blockedFingerGeometry = GraspDeskSampler.ReadDeskState();
+            }
         }
 
         bool TestGraspFinger(int first, float[] requested, float amount, float minimumClearance)
@@ -600,7 +617,7 @@ namespace Neuralife.VirtualHand
             for (int channel = first; channel < first + 4; channel++)
                 _target[channel] = Mathf.Lerp(_current[channel], requested[channel], amount);
             ApplyPose(_target);
-            return GraspPropClearance() >= minimumClearance;
+            return GraspDeskSampler.MeasureDeskClearance() >= minimumClearance;
         }
 
         internal bool SmoothRoutedControls(HandInputRouter writer, float[] controls, float smooth, float dt)

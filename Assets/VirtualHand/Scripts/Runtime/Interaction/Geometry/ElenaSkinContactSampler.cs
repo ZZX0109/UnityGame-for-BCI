@@ -35,6 +35,30 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
         };
         readonly int[] _opposingVertices = new int[5];
 
+        sealed class DeskProp
+        {
+            public Matrix4x4 WorldToLocal;
+            public Vector3 Dimensions;
+            public GraspGeometryTarget.SurfaceShape Shape;
+            public int SamplePoseStamp;
+            public float SupportGap;
+            public float OppositionLimit;
+            public SkinSample[] Samples;
+            public float Minimum;
+            public float MinimumOther;
+            public int SupportMask;
+        }
+
+        GraspGeometryTarget[] _deskTargets;
+        Dictionary<GraspGeometryTarget, DeskProp> _deskProps;
+        Bounds _deskTable;
+        int _deskSurfaceStamp;
+        Transform[] _skinBones;
+        Matrix4x4[] _deskBoneMatrices;
+        Matrix4x4 _deskRendererMatrix;
+        int _deskPoseStamp;
+        int _bakedPoseStamp = -1;
+
         readonly struct SurfaceSupport
         {
             public readonly int Vertex;
@@ -121,6 +145,8 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
             if (mesh.vertexCount == 0 || weights == null || weights.Length != mesh.vertexCount ||
                 bones == null || bones.Length == 0)
                 return FailResolve("invalid_skin_data", out reason);
+            if (_deskProps != null)
+                TrackDeskBones(bones);
 
             palmReference = palmReference != null ? palmReference :
                 FindBone(handDriver.transform, "hand.R_02");
@@ -163,6 +189,66 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
             return true;
         }
 
+        internal void ConfigureGraspDesk(GraspGeometryTarget[] targets, Bounds table)
+        {
+            _deskTargets = targets;
+            _deskTable = table;
+            _deskProps = new Dictionary<GraspGeometryTarget, DeskProp>(targets.Length);
+            foreach (var target in targets)
+                _deskProps.Add(target, new DeskProp());
+            if (_resolved)
+                TrackDeskBones(skinRenderer.bones);
+        }
+
+        void TrackDeskBones(Transform[] bones)
+        {
+            _skinBones = bones;
+            _deskBoneMatrices = new Matrix4x4[bones.Length];
+            _deskPoseStamp++;
+            _bakedPoseStamp = -1;
+        }
+
+        // These stamps describe geometry only. Input revisions and contact
+        // debounce still advance even when the same geometry is read again.
+        internal (int Pose, int Surfaces) ReadDeskState()
+        {
+            foreach (var target in _deskTargets)
+                RefreshDeskProp(target, _deskProps[target]);
+            return ((_resolved || TryResolve(out _)) ? ReadDeskPoseStamp() : 0, _deskSurfaceStamp);
+        }
+
+        void RefreshDeskProp(GraspGeometryTarget target, DeskProp prop)
+        {
+            Matrix4x4 matrix = target.transform.worldToLocalMatrix;
+            Vector3 dimensions = target.DimensionsM;
+            if (prop.WorldToLocal.Equals(matrix) && prop.Dimensions.Equals(dimensions) &&
+                prop.Shape == target.shape)
+                return;
+            prop.WorldToLocal = matrix;
+            prop.Dimensions = dimensions;
+            prop.Shape = target.shape;
+            prop.Samples = null;
+            _deskSurfaceStamp++;
+        }
+
+        int ReadDeskPoseStamp()
+        {
+            Matrix4x4 renderer = skinRenderer.transform.localToWorldMatrix;
+            bool changed = !_deskRendererMatrix.Equals(renderer);
+            _deskRendererMatrix = renderer;
+            for (int i = 0; i < _skinBones.Length; i++)
+            {
+                Matrix4x4 matrix = _skinBones[i] ? _skinBones[i].localToWorldMatrix : default;
+                if (_deskBoneMatrices[i].Equals(matrix))
+                    continue;
+                _deskBoneMatrices[i] = matrix;
+                changed = true;
+            }
+            if (changed)
+                _deskPoseStamp++;
+            return _deskPoseStamp;
+        }
+
         internal bool TryReadBakedSkin(out IReadOnlyList<Vector3> worldVertices,
             out IReadOnlyList<int> distalFingerByVertex)
         {
@@ -170,7 +256,7 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
             distalFingerByVertex = null;
             if (!_resolved && !TryResolve(out _)) return false;
             InvalidateAcceptedSnapshot();
-            if (!BakeWorldSnapshot(out _)) return false;
+            if (!ReadCurrentBakedPose(out _)) return false;
             worldVertices = _snapshotWorldVertices;
             distalFingerByVertex = _fingerByVertex;
             return true;
@@ -188,12 +274,12 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
 
         // The tabletop is a fixed, world-aligned box. Keep the guard separate from
         // the targets that can generate finger contact and grasp ownership.
-        internal float MeasureDeskClearance(IReadOnlyList<GraspGeometryTarget> targets, Bounds table)
+        internal float MeasureDeskClearance()
         {
             if (!TryReadBakedSkin(out var vertices, out _))
                 return float.NegativeInfinity;
-            return Mathf.Min(MeasurePropClearance(targets, vertices, Matrix4x4.identity),
-                MeasureTableClearance(table, vertices, Matrix4x4.identity) -
+            return Mathf.Min(MeasurePropClearance(_deskTargets, vertices, Matrix4x4.identity),
+                MeasureTableClearance(_deskTable, vertices, Matrix4x4.identity) -
                 HandRigDriver.DesktopGraspPenetrationToleranceM);
         }
 
@@ -362,16 +448,33 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
             out float minimumOtherSkinDistanceM, out int supportMask,
             float supportGapM = 0f, float oppositionLimit = -1f)
         {
-            samples = NewSamples();
             minimumHandDistanceM = float.NaN;
             minimumOtherSkinDistanceM = float.NaN;
             supportMask = 0;
             if (!ValidateTargetAndRig(target, out string reason) ||
-                !target.TryValidate(out reason))
+                !target.TryValidate(out reason) ||
+                !EnsureAcceptedSnapshot(epoch, revision, out reason))
+            {
+                samples = NewSamples();
                 return InvalidateAll(reason, samples);
-            if (!EnsureAcceptedSnapshot(epoch, revision, out reason))
-                return InvalidateAll(reason, samples);
+            }
 
+            DeskProp prop = null;
+            if (_deskProps != null && _deskProps.TryGetValue(target, out prop))
+            {
+                RefreshDeskProp(target, prop);
+                if (prop.Samples != null && prop.SamplePoseStamp == _bakedPoseStamp &&
+                    prop.SupportGap == supportGapM && prop.OppositionLimit == oppositionLimit)
+                {
+                    samples = prop.Samples;
+                    minimumHandDistanceM = prop.Minimum;
+                    minimumOtherSkinDistanceM = prop.MinimumOther;
+                    supportMask = prop.SupportMask;
+                    return true;
+                }
+            }
+
+            samples = NewSamples();
             // Measure penetration on the whole hand, independently of the
             // finger surfaces that supply opposed contacts for the grasp.
             bool findSupports = supportGapM > 0f;
@@ -421,6 +524,16 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
                     continue;
                 }
                 ReadVertex(ref samples[finger], vertex, projection);
+            }
+            if (complete && prop != null)
+            {
+                prop.SamplePoseStamp = _bakedPoseStamp;
+                prop.SupportGap = supportGapM;
+                prop.OppositionLimit = oppositionLimit;
+                prop.Samples = samples;
+                prop.Minimum = minimumHandDistanceM;
+                prop.MinimumOther = minimumOtherSkinDistanceM;
+                prop.SupportMask = supportMask;
             }
             return complete;
         }
@@ -497,7 +610,7 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
                 return true;
             // A failed newer bake must not leave an older accepted key reusable.
             InvalidateAcceptedSnapshot();
-            if (!BakeWorldSnapshot(out reason))
+            if (!ReadCurrentBakedPose(out reason))
                 return false;
             _snapshotEpoch = epoch;
             _snapshotRevision = revision;
@@ -526,9 +639,24 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
             return true;
         }
 
+        bool ReadCurrentBakedPose(out string reason)
+        {
+            if (_deskProps == null)
+                return BakeWorldSnapshot(out reason);
+            int stamp = ReadDeskPoseStamp();
+            reason = string.Empty;
+            if (_bakedPoseStamp == stamp)
+                return true;
+            if (!BakeWorldSnapshot(out reason))
+                return false;
+            _bakedPoseStamp = stamp;
+            return true;
+        }
+
         bool BakeWorldSnapshot(out string reason)
         {
             reason = string.Empty;
+            _bakedPoseStamp = -1;
 
             if (_bakedMesh == null)
             {

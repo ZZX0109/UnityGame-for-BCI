@@ -410,6 +410,7 @@ namespace Neuralife.VirtualHand.PlayTests.R19
             Assert.That(host.TryGetGraspOwner(ball.objectId, out _), Is.False);
             Assert.That(driver.TryGetManualGraspFeedback(ball.objectId, out var feedback), Is.True);
             Assert.That(feedback.State, Is.EqualTo(ManualGraspState.Unheld));
+            yield return RecordBlockedDeskFrames(driver, "blue-finger");
             string directory = Environment.GetEnvironmentVariable("NEURALIFE_FINE_PINCH_EVIDENCE_DIR");
             CaptureScene(driver.experimentCamera, directory, "manual-curl-limited.png");
 
@@ -474,6 +475,7 @@ namespace Neuralife.VirtualHand.PlayTests.R19
             Vector3 touchWrist = wrist.position;
             Assert.That(driver.TryNudgeManualWrist(side, Vector3.forward * 0.02f), Is.True);
             yield return new WaitForSeconds(0.50f);
+            yield return RecordBlockedDeskFrames(driver, "yellow-wrist");
             CaptureScene(driver.experimentCamera, directory, "yellow-surface-stop.png");
             ExportDeskEvidence(driver, directory, "yellow-surface-stop");
             Assert.That(wrist.position.z - touchWrist.z, Is.LessThan(0.003f));
@@ -481,6 +483,59 @@ namespace Neuralife.VirtualHand.PlayTests.R19
                 Is.GreaterThanOrEqualTo(-0.0005f));
             Assert.That(Vector3.Distance(initialBall, sphere.transform.position), Is.LessThan(0.001f));
             Assert.That(host.TryGetGraspOwner(sphere.objectId, out _), Is.False);
+
+            // The same requested wrist motion must become possible when the
+            // obstruction moves. Keep the input and collision guard active.
+            Rigidbody obstruction = sphere.GetComponent<Rigidbody>();
+            obstruction.position += Vector3.forward * 0.15f;
+            obstruction.WakeUp();
+            yield return new WaitForSeconds(0.50f);
+            Assert.That(wrist.position.z - touchWrist.z, Is.GreaterThan(0.005f));
+            Assert.That(host.TryGetGraspOwner(sphere.objectId, out _), Is.False);
+            CaptureScene(driver.experimentCamera, directory, "yellow-moved-wrist-resumes.png");
+        }
+
+        static IEnumerator RecordBlockedDeskFrames(PhysicalGraspLabDriver driver, string name)
+        {
+            string directory = Environment.GetEnvironmentVariable("NEURALIFE_GRASP_FRAME_EVIDENCE_DIR");
+            if (string.IsNullOrEmpty(directory))
+                yield break;
+
+            var host = driver.contactDriver.ActiveGraspHost;
+            var left = host.GetHand(SeatedHandSide.Left).GetComponent<ElenaSkinContactSampler>();
+            var right = host.GetHand(SeatedHandSide.Right).GetComponent<ElenaSkinContactSampler>();
+            const int frameCount = 24;
+            var frames = new string[frameCount + 1];
+            frames[0] = "frame,wall_ms,fixed_steps,mesh_bakes";
+            float previousCaptureDelta = Time.captureDeltaTime;
+            Time.captureDeltaTime = Time.fixedDeltaTime;
+            try
+            {
+                // Batch mode can otherwise advance multiple physics steps
+                // per slow frame and none per fast frame.
+                yield return null;
+                yield return null;
+                for (int frame = 0; frame < frameCount; frame++)
+                {
+                    double fixedTime = Time.fixedTimeAsDouble;
+                    int bakes = left.BakedSnapshotCount + right.BakedSnapshotCount;
+                    long start = System.Diagnostics.Stopwatch.GetTimestamp();
+                    yield return null;
+                    double ms = (System.Diagnostics.Stopwatch.GetTimestamp() - start) * 1000d /
+                        System.Diagnostics.Stopwatch.Frequency;
+                    int fixedSteps = (int)Math.Round((Time.fixedTimeAsDouble - fixedTime) / Time.fixedDeltaTime);
+                    Assert.That(fixedSteps, Is.EqualTo(1), name + " frame " + (frame + 1));
+                    frames[frame + 1] = FormattableString.Invariant(
+                        $"{frame + 1},{ms:F4},{fixedSteps},{left.BakedSnapshotCount + right.BakedSnapshotCount - bakes}");
+                }
+            }
+            finally
+            {
+                Time.captureDeltaTime = previousCaptureDelta;
+            }
+
+            Directory.CreateDirectory(directory);
+            File.WriteAllLines(Path.Combine(directory, name + "-frames.csv"), frames);
         }
 
         [UnityTest]

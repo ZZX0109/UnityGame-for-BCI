@@ -26,6 +26,18 @@ namespace Neuralife.VirtualHand.UpperLimb
         float[] _graspClearanceLimits;
         Bounds _graspTable;
         readonly bool[] _graspTableLimited = new bool[2];
+        readonly GraspArmCheck?[] _graspArmChecks = new GraspArmCheck?[2];
+
+        struct GraspArmCheck
+        {
+            public (int Pose, int Surfaces) Geometry;
+            public UpperLimbJointAngles Start;
+            public UpperLimbJointAngles Requested;
+            public UpperLimbJointAngles Accepted;
+            public int OwnedProps;
+            public bool TableLimited;
+            public bool Stopped;
+        }
 
         [Header("Existing rig and hand system")]
         public FullBodyPoseController bodyController;
@@ -353,6 +365,7 @@ namespace Neuralife.VirtualHand.UpperLimb
             _graspExecutor = executor;
             _graspClearanceLimits = new float[props.Length];
             _graspTable = table;
+            Array.Clear(_graspArmChecks, 0, _graspArmChecks.Length);
         }
 
         internal bool IsGraspTableLimited(SeatedHandSide side) =>
@@ -365,7 +378,27 @@ namespace Neuralife.VirtualHand.UpperLimb
             _graspTableLimited[index] = false;
             if (next.ApproximatelyEquals(start, 0.0001f))
                 return;
-            if (!_graspSkin[index].TryReadBakedSkin(out var vertices, out _) ||
+
+            ElenaSkinContactSampler sampler = _graspSkin[index];
+            var desk = sampler.ReadDeskState();
+            int ownedProps = 0;
+            for (int i = 0; i < _graspProps.Length; i++)
+                if (_graspExecutor.TryGetBinding(_graspProps[i].objectId, out var binding) &&
+                    binding.Valid && binding.OwnerHand == sampler.hand)
+                    ownedProps |= 1 << i;
+            if (_graspArmChecks[index] is GraspArmCheck previous && previous.Geometry == desk &&
+                previous.OwnedProps == ownedProps && previous.Start.ApproximatelyEquals(start, 0f) &&
+                previous.Requested.ApproximatelyEquals(next, 0f))
+            {
+                next = previous.Accepted;
+                _graspTableLimited[index] = previous.TableLimited;
+                if (previous.Stopped)
+                    _upperLimbRuntime.StopMotionForSide(side, dt);
+                return;
+            }
+            _graspArmChecks[index] = null;
+
+            if (!sampler.TryReadBakedSkin(out var vertices, out _) ||
                 !bodyController.TryGetUpperLimbGeometry(side, out var geometry) ||
                 !UpperLimbKinematics.TryForward(geometry, start, romProfile, out var startPose, out _))
             {
@@ -376,8 +409,7 @@ namespace Neuralife.VirtualHand.UpperLimb
             for (int i = 0; i < _graspProps.Length; i++)
             {
                 GraspGeometryTarget prop = _graspProps[i];
-                bool held = _graspExecutor.TryGetBinding(prop.objectId, out var binding) &&
-                    binding.Valid && binding.OwnerHand == _graspSkin[index].hand;
+                bool held = (ownedProps & (1 << i)) != 0;
                 // A live soft joint follows the next wrist pose over a physics step.
                 float tolerance = held ? HeldPropTrackingToleranceM : HandRigDriver.DesktopGraspPenetrationToleranceM;
                 float initialClearance = ElenaSkinContactSampler.MeasurePropClearance(
@@ -420,8 +452,19 @@ namespace Neuralife.VirtualHand.UpperLimb
             if (fraction < 1f)
             {
                 next = InterpolateGraspArmStep(start, requested, fraction);
-                if (fraction <= 0.0001f)
+                bool stopped = fraction <= 0.0001f;
+                if (stopped)
                     _upperLimbRuntime.StopMotionForSide(side, dt);
+                _graspArmChecks[index] = new GraspArmCheck
+                {
+                    Geometry = desk,
+                    Start = start,
+                    Requested = requested,
+                    Accepted = next,
+                    OwnedProps = ownedProps,
+                    TableLimited = _graspTableLimited[index],
+                    Stopped = stopped,
+                };
             }
         }
 

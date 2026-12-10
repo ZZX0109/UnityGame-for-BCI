@@ -153,7 +153,10 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             }
             Arms.ConfigureGraspSurfaces(Samplers, Targets, executor, _table);
             foreach (ElenaSkinContactSampler sampler in Samplers)
-                sampler.handDriver.GraspPropClearance = () => sampler.MeasureDeskClearance(Targets, _table);
+            {
+                sampler.ConfigureGraspDesk(Targets, _table);
+                sampler.handDriver.GraspDeskSampler = sampler;
+            }
 
             WorkArea = new Bounds(front + new Vector3(0f, 0.08f, 0.175f),
                 new Vector3(0.63f, 0.28f, 0.36f));
