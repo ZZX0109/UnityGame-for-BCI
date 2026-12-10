@@ -386,13 +386,17 @@ namespace Neuralife.VirtualHand.PlayTests.R19
             yield return null;
             var driver = UnityEngine.Object.FindObjectOfType<PhysicalGraspLabDriver>();
             Assert.That(driver.StartManualMode(), Is.True);
-            yield return new WaitForSeconds(0.75f);
+            yield return new WaitForSeconds(1.10f);
             var side = SeatedHandSide.Left;
             var host = driver.contactDriver.ActiveGraspHost;
             var hand = host.GetHand(side);
             var sampler = hand.GetComponent<ElenaSkinContactSampler>();
             var ball = UnityEngine.Object.FindObjectsOfType<GraspGeometryTarget>()
                 .Single(value => value.objectId == 404);
+            yield return AlignDeskHand(driver, side, ball.objectId);
+            // Push the requested thumb patch past the facing sphere surface.
+            Assert.That(driver.TryNudgeManualWrist(side, Vector3.forward * 0.005f), Is.True);
+            yield return new WaitForSeconds(0.35f);
             float[] target = ManualPinchPose.Build(hand);
             for (int channel = 4; channel <= 6; channel++)
                 target[channel] *= 0.55f;
@@ -404,19 +408,19 @@ namespace Neuralife.VirtualHand.PlayTests.R19
             Assert.That(sampler.MeasurePropClearance(new[] { ball }, Matrix4x4.identity),
                 Is.GreaterThanOrEqualTo(-0.0006f));
             Assert.That(host.TryGetGraspOwner(ball.objectId, out _), Is.False);
+            Assert.That(driver.TryGetManualGraspFeedback(ball.objectId, out var feedback), Is.True);
+            Assert.That(feedback.State, Is.EqualTo(ManualGraspState.Unheld));
             string directory = Environment.GetEnvironmentVariable("NEURALIFE_FINE_PINCH_EVIDENCE_DIR");
             CaptureScene(driver.experimentCamera, directory, "manual-curl-limited.png");
 
             var arms = driver.ManualArms;
-            Assert.That(arms.TrySetHandControls(side, PoseLibrary.OpenPose(hand)), Is.True);
-            yield return new WaitForSeconds(0.60f);
             Assert.That(sampler.TryReadBakedSkin(out var vertices, out var digits), Is.True);
-            Vector3 indexSkin = Enumerable.Range(0, vertices.Count)
-                .Where(i => digits[i] == (int)FingerContactFinger.Index)
+            Vector3 thumbSkin = Enumerable.Range(0, vertices.Count)
+                .Where(i => digits[i] == (int)FingerContactFinger.Thumb)
                 .Select(i => vertices[i])
                 .OrderBy(point => (point - ball.transform.position).sqrMagnitude).First();
             Transform wrist = arms.bodyController.leftWrist;
-            Vector3 throughBall = wrist.position + ball.transform.position - indexSkin;
+            Vector3 throughBall = wrist.position + ball.transform.position - thumbSkin;
             Assert.That(SetDeskWrist(arms, side, throughBall, wrist.rotation), Is.True);
             yield return new WaitForSeconds(1.35f);
             Assert.That(Vector3.Distance(wrist.position, throughBall), Is.GreaterThan(0.004f));
@@ -434,10 +438,12 @@ namespace Neuralife.VirtualHand.PlayTests.R19
             yield return null;
             var driver = UnityEngine.Object.FindObjectOfType<PhysicalGraspLabDriver>();
             Assert.That(driver.StartManualMode(), Is.True);
-            yield return new WaitForSeconds(0.70f);
+            driver.ManualSideView = true;
+            yield return new WaitForSeconds(1.10f);
             Assert.That(driver.ManualContactReady, Is.True);
             var arms = driver.ManualArms;
             var host = driver.contactDriver.ActiveGraspHost;
+            Bounds table = GameObject.Find("StaticTable").GetComponent<BoxCollider>().bounds;
             string directory = Environment.GetEnvironmentVariable("NEURALIFE_FINE_PINCH_EVIDENCE_DIR");
             CaptureScene(driver.experimentCamera, directory, "manual-01-initial.png");
             for (int i = 0; i < 2; i++)
@@ -454,34 +460,54 @@ namespace Neuralife.VirtualHand.PlayTests.R19
                 Vector3 start = ball.position;
                 Assert.That(target.sphereRadiusM * 2f, Is.EqualTo(0.030f).Within(0.0001f));
                 Assert.That(ball.useGravity && target.sceneCollider.enabled, Is.True);
-                var fits = ManualPinchPose.Build(hand);
-                for (int channel = 4; channel <= 6; channel++)
-                    fits[channel] *= 0.55f;
-                // Known user wrist target from the verified 30 mm desk task.
-                // Approach open before curling and measure the live contacts.
-                Vector3 pinch = start + new Vector3(i == 0 ? -0.1076f : 0.1076f, 0.0306f, -0.1382f);
-                Quaternion orientation = wrist.rotation;
-                Debug.Log("MANUAL_DESK " + side + " start=" + start.ToString("F4") +
-                    " wrist=" + wrist.position.ToString("F4") + " wrist orientation=" +
-                    orientation.eulerAngles.ToString("F2") + " pinch=" + pinch.ToString("F4"));
-                Assert.That(arms.TrySetHandControls(side, PoseLibrary.OpenPose(hand)), Is.True);
-                Assert.That(SetDeskWrist(arms, side, pinch + Vector3.up * 0.035f, orientation), Is.True);
-                yield return new WaitForSeconds(0.48f);
-                Assert.That(SetDeskWrist(arms, side, pinch, orientation), Is.True);
-                yield return new WaitForSeconds(0.38f);
-                Assert.That(arms.TrySetHandControls(side, fits), Is.True);
+                Assert.That(driver.TrySetManualPinchPose(side, false), Is.True);
+                yield return AlignDeskHand(driver, side, target.objectId);
+                Assert.That(driver.TryGetManualGraspFeedback(target.objectId, out var before), Is.True);
+                Assert.That(before.State, Is.EqualTo(ManualGraspState.Unheld));
+                Assert.That(driver.TrySetManualPinchPose(side, true), Is.True);
                 yield return new WaitForSeconds(0.62f);
-                Assert.That(host.TryGetGraspOwner(target.objectId, out FingerContactHand owner), Is.True,
-                    side + " wrist error " + Vector3.Distance(wrist.position, pinch).ToString("F4") + " m");
+                if (!host.TryGetGraspOwner(target.objectId, out FingerContactHand owner))
+                {
+                    driver.contactDriver.TryGetManualPinchProximity((FingerContactHand)i, target.objectId, out var contact);
+                    CaptureScene(driver.experimentCamera, directory, "manual-acquire-failure-" + side + ".png");
+                    ExportDeskEvidence(driver, directory, "manual-acquire-failure");
+                    Assert.Fail(side + " wrist=" + wrist.position.ToString("F5") + " rotation=" +
+                        wrist.rotation.eulerAngles.ToString("F3") + " contacts=" +
+                        contact.ThumbDistanceM.ToString("F5") + ", " + contact.IndexDistanceM.ToString("F5") +
+                        " " + contact.RejectionReason + " table=" + MeasureSkinAtTable(sampler, table));
+                }
                 Assert.That(owner, Is.EqualTo((FingerContactHand)i));
+                Assert.That(driver.TryGetManualGraspFeedback(target.objectId, out var acquired), Is.True);
+                Assert.That(acquired.State, Is.EqualTo(ManualGraspState.Holding));
+                Assert.That(acquired.Owner, Is.EqualTo((FingerContactHand)i));
                 Assert.That(sampler.MeasurePropClearance(new[] { target }, Matrix4x4.identity),
                     Is.GreaterThanOrEqualTo(-0.0009f));
+                Assert.That(MeasureSkinAtTable(sampler, table), Is.GreaterThanOrEqualTo(-0.00045f));
                 CaptureScene(driver.experimentCamera, directory, "manual-02-" + side + "-at-ball.png");
-                Vector3 lifted = pinch + Vector3.up * 0.035f;
-                yield return MoveDeskHand(arms, side, wrist, pinch, lifted);
-                Assert.That(ball.position.y - start.y, Is.GreaterThan(0.020f));
+                if (i == 0)
+                {
+                    // Simulate a main-thread frame hitch at the start of the lift.
+                    System.Threading.Thread.Sleep(280);
+                    yield return new WaitForFixedUpdate();
+                    Assert.That(host.TryGetGraspOwner(target.objectId, out var afterHitch), Is.True);
+                    Assert.That(afterHitch, Is.EqualTo(FingerContactHand.Left));
+                }
+                Vector3 wristAtAcquisition = wrist.position;
+                yield return MoveDeskHand(driver, side, Vector3.up, 35);
+                if (ball.position.y - start.y <= 0.020f)
+                {
+                    CaptureScene(driver.experimentCamera, directory, "manual-lift-failure-" + side + ".png");
+                    ExportDeskEvidence(driver, directory, "manual-lift-failure");
+                }
+                Assert.That(ball.position.y - start.y, Is.GreaterThan(0.020f),
+                    side + " wrist delta " + (wrist.position - wristAtAcquisition).ToString("F5") +
+                    " table limited " + arms.IsGraspTableLimited(side) +
+                    " binding " + driver.executor.TryGetBinding(target.objectId, out _));
                 Assert.That(host.TryGetGraspOwner(target.objectId, out owner) && owner == (FingerContactHand)i, Is.True);
-                yield return MoveDeskHand(arms, side, wrist, lifted, lifted + Vector3.forward * 0.045f);
+                Assert.That(driver.TryGetManualGraspFeedback(target.objectId, out var lifted), Is.True);
+                Assert.That(lifted.State, Is.EqualTo(ManualGraspState.Lifted));
+                Assert.That(lifted.TableClearanceM, Is.GreaterThan(0.020f));
+                yield return MoveDeskHand(driver, side, Vector3.forward, 45);
                 float carryDeadline = Time.fixedTime + 2.5f;
                 while (ball.position.z - start.z <= 0.035f && Time.fixedTime < carryDeadline)
                 {
@@ -500,12 +526,15 @@ namespace Neuralife.VirtualHand.PlayTests.R19
                 Assert.That(driver.executor.TryGetBinding(target.objectId, out var holding) &&
                     holding.Mode == GraspMode.Pinch, Is.True);
                 CaptureScene(driver.experimentCamera, directory, "manual-03-" + side + "-carrying.png");
-                Assert.That(arms.TrySetHandControls(side, PoseLibrary.OpenPose(hand)), Is.True);
+                Assert.That(driver.TrySetManualPinchPose(side, false), Is.True);
                 yield return new WaitForSeconds(0.7f);
                 CaptureScene(driver.experimentCamera, directory, "manual-04-" + side + "-released.png");
                 ExportDeskEvidence(driver, directory, "manual");
                 Assert.That(host.TryGetGraspOwner(target.objectId, out _), Is.False);
                 Assert.That(driver.executor.TryGetBinding(target.objectId, out _), Is.False);
+                Assert.That(driver.TryGetManualGraspFeedback(target.objectId, out var released), Is.True);
+                Assert.That(released.State, Is.EqualTo(ManualGraspState.Placed));
+                Assert.That(released.Owner, Is.Null);
                 Assert.That(ball.position.y, Is.EqualTo(start.y).Within(0.002f));
                 Assert.That(Vector3.Distance(otherWrist.position, otherPosition), Is.LessThan(0.002f));
             }
@@ -517,16 +546,109 @@ namespace Neuralife.VirtualHand.PlayTests.R19
             Assert.That(driver.Records.Any(value => value.source_type == "REPLAY"), Is.True);
         }
 
-        static IEnumerator MoveDeskHand(BilateralUpperLimbController arms, SeatedHandSide side,
-            Transform wrist, Vector3 start, Vector3 destination)
+        [UnityTest]
+        public IEnumerator ProductionScene_ManualWristAdjustmentRespectsTheTable()
         {
-            int steps = Mathf.CeilToInt(Vector3.Distance(start, destination) / 0.001f);
-            for (int index = 1; index <= steps; index++)
+            yield return EditorSceneManager.LoadSceneInPlayMode(ScenePath,
+                new LoadSceneParameters(LoadSceneMode.Single));
+            yield return null;
+            var driver = UnityEngine.Object.FindObjectOfType<PhysicalGraspLabDriver>();
+            Assert.That(driver.StartManualMode(), Is.True);
+            driver.ManualSideView = true;
+            yield return new WaitForSeconds(1.10f);
+
+            const SeatedHandSide side = SeatedHandSide.Left;
+            var arms = driver.ManualArms;
+            var wrist = arms.bodyController.leftWrist;
+            var otherWrist = arms.bodyController.rightWrist;
+            var sampler = driver.contactDriver.ActiveGraspHost.GetHand(side).GetComponent<ElenaSkinContactSampler>();
+            Bounds table = GameObject.Find("StaticTable").GetComponent<BoxCollider>().bounds;
+            Quaternion otherRest = otherWrist.rotation;
+            Quaternion wristRest = wrist.rotation;
+            var angles = arms.leftTarget;
+            Assert.That(MeasureSkinAtTable(sampler, table), Is.GreaterThanOrEqualTo(0f));
+            Assert.That(arms.TrySetJointAngles(side, angles.With(5, angles.Get(5) + 13f), out _, out _), Is.True);
+            yield return new WaitForSeconds(0.45f);
+            Assert.That(Quaternion.Angle(wrist.rotation, wristRest), Is.GreaterThan(6f));
+            Assert.That(Quaternion.Angle(otherWrist.rotation, otherRest), Is.LessThan(0.4f));
+            Assert.That(arms.TrySetJointAngles(side, angles, out _, out _), Is.True);
+            yield return new WaitForSeconds(0.35f);
+
+            for (int i = 0; i < 3; i++)
             {
-                Assert.That(SetDeskWrist(arms, side, Vector3.Lerp(start, destination, index / (float)steps),
-                    wrist.rotation), Is.True);
+                Assert.That(driver.TryNudgeManualWrist(side, Vector3.left * 0.020f), Is.True);
+                yield return new WaitForSeconds(0.23f);
+            }
+            for (int i = 0; i < 7; i++)
+            {
+                Assert.That(driver.TryNudgeManualWrist(side, Vector3.forward * 0.020f), Is.True);
+                yield return new WaitForSeconds(0.23f);
+            }
+            Vector3 before = wrist.position;
+            bool blocked = false;
+            float minimumClearance = float.PositiveInfinity;
+            for (int i = 0; i < 6 && !blocked; i++)
+            {
+                Assert.That(driver.TryNudgeManualWrist(side, Vector3.down * 0.020f), Is.True,
+                    arms.LastAdmissionError);
+                for (int step = 0; step < 12; step++)
+                {
+                    yield return new WaitForFixedUpdate();
+                    minimumClearance = Mathf.Min(minimumClearance, MeasureSkinAtTable(sampler, table));
+                    Assert.That(minimumClearance, Is.GreaterThanOrEqualTo(-0.00045f));
+                    blocked |= arms.IsGraspTableLimited(side);
+                }
+            }
+            Assert.That(wrist.position.y, Is.LessThan(before.y - 0.020f));
+            Assert.That(blocked, Is.True, "The requested downward motion reached the table guard. Wrist " +
+                wrist.position.ToString("F5") + " skin clearance " + MeasureSkinAtTable(sampler, table));
+            Assert.That(driver.executor.ActiveBindingCount, Is.Zero);
+            Debug.Log("DESK_TABLE minimum skin clearance (m): " + minimumClearance.ToString("F6"));
+            CaptureScene(driver.experimentCamera, Environment.GetEnvironmentVariable("NEURALIFE_FINE_PINCH_EVIDENCE_DIR"),
+                "manual-table-limited.png");
+        }
+
+        static IEnumerator AlignDeskHand(PhysicalGraspLabDriver driver, SeatedHandSide side, int objectId)
+        {
+            // Follow the on-screen axes with the same discrete steps as the buttons.
+            foreach (Vector3 axis in new[] { Vector3.right, Vector3.forward, Vector3.up })
+            {
+                for (int attempt = 0; attempt < 15; attempt++)
+                {
+                    Assert.That(driver.TryGetManualBallAim(side, objectId, out Vector3 offset), Is.True);
+                    float remaining = Vector3.Dot(offset, axis);
+                    float distance = Mathf.Abs(remaining);
+                    if (distance < 0.0004f)
+                        break;
+                    float step = distance >= 0.018f ? 0.020f : distance >= 0.0045f ? 0.005f :
+                        distance >= 0.0008f ? 0.001f : 0.0005f;
+                    Assert.That(driver.TryNudgeManualWrist(side, axis * (Mathf.Sign(remaining) * step)), Is.True,
+                        side + " " + driver.ManualArms.LastAdmissionError);
+                    yield return new WaitForSeconds(step >= 0.005f ? 0.26f : 0.10f);
+                }
+            }
+            Assert.That(driver.TryGetManualBallAim(side, objectId, out var final), Is.True);
+            Transform wrist = side == SeatedHandSide.Left ? driver.ManualArms.bodyController.leftWrist :
+                driver.ManualArms.bodyController.rightWrist;
+            Assert.That(final.magnitude, Is.LessThan(0.001f), side + " aim " + final.ToString("F5") +
+                " wrist " + wrist.position.ToString("F5") + " " + wrist.rotation.eulerAngles.ToString("F3"));
+        }
+
+        static IEnumerator MoveDeskHand(PhysicalGraspLabDriver driver, SeatedHandSide side,
+            Vector3 direction, int millimetres)
+        {
+            for (int i = 0; i < millimetres; i++)
+            {
+                Assert.That(driver.TryNudgeManualWrist(side, direction * 0.001f), Is.True,
+                    side + " " + driver.ManualArms.LastAdmissionError);
                 yield return new WaitForSeconds(0.09f);
             }
+        }
+
+        static float MeasureSkinAtTable(ElenaSkinContactSampler sampler, Bounds table)
+        {
+            Assert.That(sampler.TryReadBakedSkin(out var vertices, out _), Is.True);
+            return ElenaSkinContactSampler.MeasureTableClearance(table, vertices, Matrix4x4.identity);
         }
 
         static bool SetDeskWrist(BilateralUpperLimbController arms, SeatedHandSide hand,

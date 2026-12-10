@@ -166,6 +166,32 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
             return MeasurePropClearance(targets, vertices, wristDelta);
         }
 
+        // The tabletop is a fixed, world-aligned box. Keep the guard separate from
+        // the targets that can generate finger contact and grasp ownership.
+        internal float MeasureDeskClearance(IReadOnlyList<GraspGeometryTarget> targets, Bounds table)
+        {
+            if (!TryReadBakedSkin(out var vertices, out _))
+                return float.NegativeInfinity;
+            return Mathf.Min(MeasurePropClearance(targets, vertices, Matrix4x4.identity),
+                MeasureTableClearance(table, vertices, Matrix4x4.identity) -
+                HandRigDriver.DesktopGraspPenetrationToleranceM);
+        }
+
+        internal static float MeasureTableClearance(Bounds table, IReadOnlyList<Vector3> vertices,
+            Matrix4x4 wristDelta)
+        {
+            float minimum = float.PositiveInfinity;
+            Vector3 center = table.center;
+            Vector3 extents = table.extents;
+            for (int i = 0; i < vertices.Count; i++)
+                minimum = Mathf.Min(minimum, TableClearance(wristDelta.MultiplyPoint3x4(vertices[i]) - center, extents));
+            return minimum;
+        }
+
+        internal static float TableClearance(Vector3 fromCenter, Vector3 extents) =>
+            Mathf.Max(Mathf.Abs(fromCenter.x) - extents.x,
+                Mathf.Max(Mathf.Abs(fromCenter.y) - extents.y, Mathf.Abs(fromCenter.z) - extents.z));
+
         internal static float MeasurePropClearance(IReadOnlyList<GraspGeometryTarget> targets,
             IReadOnlyList<Vector3> vertices, Matrix4x4 wristDelta)
         {

@@ -24,6 +24,8 @@ namespace Neuralife.VirtualHand.UpperLimb
         GraspGeometryTarget[] _graspProps;
         PhysicalGraspExecutor _graspExecutor;
         float[] _graspClearanceLimits;
+        Bounds _graspTable;
+        readonly bool[] _graspTableLimited = new bool[2];
 
         [Header("Existing rig and hand system")]
         public FullBodyPoseController bodyController;
@@ -255,6 +257,20 @@ namespace Neuralife.VirtualHand.UpperLimb
 
         void Update()
         {
+            if (_graspSkin == null)
+                AdvanceControl(Time.deltaTime);
+        }
+
+        void FixedUpdate()
+        {
+            // The desk samples contact and moves its Rigidbody anchor in the
+            // same physics step. Publish the applied arm and fingers first.
+            if (_graspSkin != null)
+                AdvanceControl(Time.fixedDeltaTime);
+        }
+
+        void AdvanceControl(float dt)
+        {
             if (!_started)
                 return;
             TickInputFrameSilence(Time.realtimeSinceStartupAsDouble);
@@ -268,7 +284,6 @@ namespace Neuralife.VirtualHand.UpperLimb
                 return;
             }
 
-            float dt = Time.deltaTime;
             if (!(dt > 0f) || float.IsNaN(dt) || float.IsInfinity(dt))
                 return;
 
@@ -316,8 +331,8 @@ namespace Neuralife.VirtualHand.UpperLimb
                     _leftCurrent, _rightCurrent, dt);
             if (_graspSkin != null)
             {
-                LimitWristAgainstProps(SeatedHandSide.Left, stepStartLeft, ref _leftCurrent, dt);
-                LimitWristAgainstProps(SeatedHandSide.Right, stepStartRight, ref _rightCurrent, dt);
+                LimitGraspArmAgainstSurfaces(SeatedHandSide.Left, stepStartLeft, ref _leftCurrent, dt);
+                LimitGraspArmAgainstSurfaces(SeatedHandSide.Right, stepStartRight, ref _rightCurrent, dt);
             }
 
             ApplySide(SeatedHandSide.Left, _leftCurrent, ref _leftRevision,
@@ -331,22 +346,28 @@ namespace Neuralife.VirtualHand.UpperLimb
         }
 
         internal void ConfigureGraspSurfaces(ElenaSkinContactSampler[] skin,
-            GraspGeometryTarget[] props, PhysicalGraspExecutor executor)
+            GraspGeometryTarget[] props, PhysicalGraspExecutor executor, Bounds table)
         {
             _graspSkin = skin;
             _graspProps = props;
             _graspExecutor = executor;
             _graspClearanceLimits = new float[props.Length];
+            _graspTable = table;
         }
 
-        void LimitWristAgainstProps(SeatedHandSide side, UpperLimbJointAngles start,
-                                   ref UpperLimbJointAngles next, float dt)
+        internal bool IsGraspTableLimited(SeatedHandSide side) =>
+            _graspTableLimited[side == SeatedHandSide.Left ? 0 : 1];
+
+        void LimitGraspArmAgainstSurfaces(SeatedHandSide side, UpperLimbJointAngles start,
+                                         ref UpperLimbJointAngles next, float dt)
         {
+            int index = side == SeatedHandSide.Left ? 0 : 1;
+            _graspTableLimited[index] = false;
             if (next.ApproximatelyEquals(start, 0.0001f))
                 return;
-            int index = side == SeatedHandSide.Left ? 0 : 1;
             if (!_graspSkin[index].TryReadBakedSkin(out var vertices, out _) ||
-                !bodyController.TryGetUpperLimbGeometry(side, out var geometry))
+                !bodyController.TryGetUpperLimbGeometry(side, out var geometry) ||
+                !UpperLimbKinematics.TryForward(geometry, start, romProfile, out var startPose, out _))
             {
                 next = start;
                 return;
@@ -365,6 +386,9 @@ namespace Neuralife.VirtualHand.UpperLimb
             }
             Transform wrist = index == 0 ? bodyController.leftWrist : bodyController.rightWrist;
             Matrix4x4 fromWorld = Matrix4x4.TRS(wrist.position, wrist.rotation, Vector3.one).inverse;
+            float tableSkinLimit = Mathf.Min(0f, ElenaSkinContactSampler.MeasureTableClearance(
+                _graspTable, vertices, Matrix4x4.identity));
+            float tableArmLimit = Mathf.Min(0f, ArmTableClearance(startPose));
             UpperLimbJointAngles requested = next;
             float maxAngle = 0f;
             for (int i = 0; i < 10; i++)
@@ -379,6 +403,12 @@ namespace Neuralife.VirtualHand.UpperLimb
                 Vector3 position = UpperLimbCoordinateFrames.BodyToWorldPosition(bodySpace, pose.wristPositionBodyM);
                 Quaternion rotation = UpperLimbCoordinateFrames.BodyToWorldRotation(bodySpace, pose.wristRotationBody);
                 var delta = Matrix4x4.TRS(position, rotation, Vector3.one) * fromWorld;
+                if (ArmTableClearance(pose) < tableArmLimit ||
+                    ElenaSkinContactSampler.MeasureTableClearance(_graspTable, vertices, delta) < tableSkinLimit)
+                {
+                    _graspTableLimited[index] = true;
+                    return false;
+                }
                 for (int i = 0; i < _graspProps.Length; i++)
                 {
                     if (ElenaSkinContactSampler.MeasurePropClearance(_graspProps[i], vertices, delta) <
@@ -393,6 +423,30 @@ namespace Neuralife.VirtualHand.UpperLimb
                 if (fraction <= 0.0001f)
                     _upperLimbRuntime.StopMotionForSide(side, dt);
             }
+        }
+
+        float ArmTableClearance(UpperLimbKinematicPose pose)
+        {
+            Vector3 shoulder = UpperLimbCoordinateFrames.BodyToWorldPosition(bodySpace, pose.shoulderPositionBodyM);
+            Vector3 elbow = UpperLimbCoordinateFrames.BodyToWorldPosition(bodySpace, pose.elbowPositionBodyM);
+            Vector3 wrist = UpperLimbCoordinateFrames.BodyToWorldPosition(bodySpace, pose.wristPositionBodyM);
+            return Mathf.Min(SegmentTableClearance(shoulder, elbow, upperArmCollisionRadiusM),
+                SegmentTableClearance(elbow, wrist, forearmCollisionRadiusM));
+        }
+
+        float SegmentTableClearance(Vector3 start, Vector3 end, float radius)
+        {
+            const int slices = 24;
+            float minimum = float.PositiveInfinity;
+            Vector3 center = _graspTable.center;
+            Vector3 extents = _graspTable.extents;
+            for (int i = 0; i <= slices; i++)
+            {
+                Vector3 point = Vector3.Lerp(start, end, i / (float)slices);
+                minimum = Mathf.Min(minimum, ElenaSkinContactSampler.TableClearance(point - center, extents));
+            }
+            // Include the maximum distance to a sample along the segment.
+            return minimum - radius - Vector3.Distance(start, end) / (2f * slices);
         }
 
         static UpperLimbJointAngles InterpolateGraspArmStep(UpperLimbJointAngles start,
