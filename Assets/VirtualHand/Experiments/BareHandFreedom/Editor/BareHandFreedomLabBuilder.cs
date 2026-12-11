@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Linq;
 using Neuralife.VirtualHand.Body;
+using Neuralife.VirtualHand.UpperLimb;
 using Unity.XR.CoreUtils;
 using Unity.XR.OpenXR.Features.PICOSupport;
 using Unity.XR.PXR;
@@ -29,6 +30,7 @@ namespace Neuralife.VirtualHand.Editor
     {
         const string Directory = "Assets/VirtualHand/Experiments/BareHandFreedom";
         public const string ScenePath = Directory + "/BareHandFreedomLab.unity";
+        public const string DualArmsScenePath = Directory + "/BareHandDualArmsLab.unity";
         const string ReleasedSkinFolder = "Assets/VirtualHand/Experiments/UpperLimbCore/";
         const string FontPath = Directory + "/BareHandLabSans.otf";
         const string Menu = "Neuralife/Bare Hand Freedom/";
@@ -48,7 +50,18 @@ namespace Neuralife.VirtualHand.Editor
             EditorSceneManager.OpenScene(ScenePath);
         }
 
-        public static void GenerateScene()
+        [MenuItem(Menu + "Open Dual Arms Scene")]
+        public static void OpenDualArmsScene()
+        {
+            if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+            EditorSceneManager.OpenScene(DualArmsScenePath);
+        }
+
+        public static void GenerateScene() => GenerateScene(false);
+
+        public static void GenerateDualArmsScene() => GenerateScene(true);
+
+        static void GenerateScene(bool dualArms)
         {
             ConfigureOpenXR(BuildTargetGroup.Standalone);
             Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
@@ -76,6 +89,21 @@ namespace Neuralife.VirtualHand.Editor
 
             var lab = new GameObject("Bare Hand Freedom Lab").AddComponent<BareHandFreedomLab>();
             lab.source = lab.gameObject.AddComponent<BareHandTrackingSource>();
+            if (dualArms) lab.dualArms = CreateDualArms(tracking, camera.transform);
+            else CreateShortHands(lab, tracking);
+            RenderSettings.ambientMode = AmbientMode.Flat;
+            RenderSettings.ambientLight = new Color(0.45f, 0.48f, 0.53f);
+            CreateLight("Hand key light", new Vector3(36f, -25f, 0f), 0.85f);
+            CreateLight("Hand fill light", new Vector3(15f, 145f, 0f), 0.38f);
+            CreatePanel(lab, camera.transform, dualArms);
+
+            if (!EditorSceneManager.SaveScene(scene, dualArms ? DualArmsScenePath : ScenePath))
+                throw new InvalidOperationException("Could not save the bare-hand test scene.");
+            AssetDatabase.SaveAssets();
+        }
+
+        static void CreateShortHands(BareHandFreedomLab lab, Transform tracking)
+        {
             var approvedRig = AssetDatabase.LoadAssetAtPath<GameObject>(ReleasedSkinFolder + "UpperLimbBareArmLabRig.prefab");
             var reviewSkin = AssetDatabase.LoadAssetAtPath<Material>(ReleasedSkinFolder + "UpperLimbReviewSkin.mat");
             if (!approvedRig || !reviewSkin)
@@ -94,15 +122,57 @@ namespace Neuralife.VirtualHand.Editor
             {
                 UnityEngine.Object.DestroyImmediate(sourceRig);
             }
-            RenderSettings.ambientMode = AmbientMode.Flat;
-            RenderSettings.ambientLight = new Color(0.45f, 0.48f, 0.53f);
-            CreateLight("Hand key light", new Vector3(36f, -25f, 0f), 0.85f);
-            CreateLight("Hand fill light", new Vector3(15f, 145f, 0f), 0.38f);
-            CreatePanel(lab, camera.transform);
+        }
 
-            if (!EditorSceneManager.SaveScene(scene, ScenePath))
-                throw new InvalidOperationException("Could not save the bare-hand test scene.");
-            AssetDatabase.SaveAssets();
+        static BareHandDualArmRig CreateDualArms(Transform tracking, Transform head)
+        {
+            const string releasePath = ReleasedSkinFolder + "NeuralifeUpperLimbLab.unity";
+            Scene release = SceneManager.GetSceneByPath(releasePath);
+            bool openHere = !release.isLoaded;
+            if (openHere) release = EditorSceneManager.OpenScene(releasePath, OpenSceneMode.Additive);
+            try
+            {
+                var releaseBody = release.GetRootGameObjects()
+                    .SelectMany(root => root.GetComponentsInChildren<FullBodyPoseController>(true)).Single();
+                var rig = UnityEngine.Object.Instantiate(releaseBody.gameObject, tracking, false);
+                rig.name = "Released Game04 dual arms";
+                var body = rig.GetComponent<FullBodyPoseController>();
+                var twist = rig.GetComponent<UpperLimbForearmSkinTwist>();
+                var palms = rig.GetComponentsInChildren<HandRigDriver>(true);
+                if (!twist || !twist.proximalSkin || !twist.leftForearmSkin || !twist.rightForearmSkin ||
+                    palms.Length != 2 ||
+                    !twist.leftForearmSkin.GetComponent<UpperLimbWristSkinBend>() ||
+                    !twist.rightForearmSkin.GetComponent<UpperLimbWristSkinBend>())
+                    throw new InvalidOperationException("The published scene is missing its complete arm skin bindings.");
+
+                var skin = new Renderer[] { twist.proximalSkin, twist.leftForearmSkin, twist.rightForearmSkin,
+                    palms[0].GetComponentInChildren<SkinnedMeshRenderer>(true),
+                    palms[1].GetComponentInChildren<SkinnedMeshRenderer>(true) };
+                foreach (var renderer in rig.GetComponentsInChildren<Renderer>(true))
+                    if (skin.Contains(renderer)) renderer.enabled = false;
+                    else UnityEngine.Object.DestroyImmediate(renderer);
+                foreach (var behaviour in rig.GetComponentsInChildren<MonoBehaviour>(true))
+                    if (behaviour != body && behaviour != twist && !(behaviour is HandRigDriver) &&
+                        !(behaviour is UpperLimbWristSkinBend))
+                        UnityEngine.Object.DestroyImmediate(behaviour);
+                foreach (var animator in rig.GetComponentsInChildren<Animator>(true))
+                    UnityEngine.Object.DestroyImmediate(animator);
+                foreach (var animation in rig.GetComponentsInChildren<Animation>(true))
+                    UnityEngine.Object.DestroyImmediate(animation);
+                foreach (var filter in rig.GetComponentsInChildren<MeshFilter>(true))
+                    UnityEngine.Object.DestroyImmediate(filter);
+                foreach (var collider in rig.GetComponentsInChildren<Collider>(true))
+                    UnityEngine.Object.DestroyImmediate(collider);
+
+                twist.UseDisplayRig(body);
+                var dualArms = rig.AddComponent<BareHandDualArmRig>();
+                dualArms.Configure(head, tracking, body, twist);
+                return dualArms;
+            }
+            finally
+            {
+                if (openHere) EditorSceneManager.CloseScene(release, true);
+            }
         }
 
         [MenuItem(Menu + "Build Windows OpenXR Test")]
@@ -143,11 +213,17 @@ namespace Neuralife.VirtualHand.Editor
         }
 
         [MenuItem(Menu + "Build PICO APK")]
-        public static void BuildPicoLab()
+        public static void BuildPicoLab() => BuildPicoScene(ScenePath, "com.neuralife.barehandfreedomlab",
+            "Game04 Bare Hand Freedom", "BareHandFreedomLab.apk");
+
+        [MenuItem(Menu + "Build PICO Dual Arms APK")]
+        public static void BuildPicoDualArmsLab() => BuildPicoScene(DualArmsScenePath,
+            "com.neuralife.barehandfreedomlab.dualarms", "Game04 Dual Arms", "BareHandDualArmsLab.apk");
+
+        static void BuildPicoScene(string scenePath, string packageName, string productName, string apkName)
         {
             const BuildTarget target = BuildTarget.Android;
             const BuildTargetGroup group = BuildTargetGroup.Android;
-            const string packageName = "com.neuralife.barehandfreedomlab";
             if (!BuildPipeline.IsBuildTargetSupported(group, target))
                 throw new InvalidOperationException("Install Android Build Support before building the PICO test.");
 
@@ -178,7 +254,7 @@ namespace Neuralife.VirtualHand.Editor
 
             string output = Environment.GetEnvironmentVariable("NEURALIFE_BARE_HAND_APK_PATH");
             if (string.IsNullOrWhiteSpace(output))
-                output = Path.GetFullPath("Builds/BareHandFreedom/PICO/BareHandFreedomLab.apk");
+                output = Path.GetFullPath("Builds/BareHandFreedom/PICO/" + apkName);
 
             var android = NamedBuildTarget.Android;
             string previousName = PlayerSettings.productName;
@@ -196,7 +272,7 @@ namespace Neuralife.VirtualHand.Editor
             BuildReport report;
             try
             {
-                PlayerSettings.productName = "Game04 Bare Hand Freedom";
+                PlayerSettings.productName = productName;
                 PlayerSettings.SetApplicationIdentifier(android, packageName);
                 PlayerSettings.SetScriptingBackend(android, ScriptingImplementation.IL2CPP);
                 PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
@@ -210,7 +286,7 @@ namespace Neuralife.VirtualHand.Editor
                 EditorUserBuildSettings.exportAsGoogleAndroidProject = false;
                 report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
                 {
-                    scenes = new[] { ScenePath },
+                    scenes = new[] { scenePath },
                     target = target,
                     locationPathName = output
                 });
@@ -320,7 +396,7 @@ namespace Neuralife.VirtualHand.Editor
             light.shadows = LightShadows.None;
         }
 
-        static void CreatePanel(BareHandFreedomLab lab, Transform camera)
+        static void CreatePanel(BareHandFreedomLab lab, Transform camera, bool dualArms)
         {
             Font font = AssetDatabase.LoadAssetAtPath<Font>(FontPath);
             if (!font) throw new InvalidOperationException("Bare-hand lab font is missing.");
@@ -335,8 +411,10 @@ namespace Neuralife.VirtualHand.Editor
             rect.localScale = Vector3.one * 0.00088f;
 
             Box(rect, "Panel", 0, 0, 1064, 430, Surface);
-            Label(rect, font, "裸手自由度测试", 27, 15, 998, 45, 32, Foreground, true);
-            Label(rect, font, "逐节弯曲和张开手指，观察角度；把手移出视野，检查失追。", 29, 64, 1000, 30, 20, Secondary);
+            Label(rect, font, dualArms ? "Game04  Dual Arms" : "裸手自由度测试",
+                27, 15, 998, 45, 32, Foreground, true);
+            Label(rect, font, dualArms ? "Wrist and fingers tracked. Shoulders and elbows estimated."
+                : "逐节弯曲和张开手指，观察角度；把手移出视野，检查失追。", 29, 64, 1000, 30, 20, Secondary);
             Box(rect, "Tracking status", 24, 104, 1016, 38, Card);
             lab.trackingStatus = Label(rect, font, "等待 OpenXR 头显", 36, 104, 991, 38, 20, Foreground);
             lab.leftReadout = CreateReadout(rect, font, 24, "左手", LeftAccent);

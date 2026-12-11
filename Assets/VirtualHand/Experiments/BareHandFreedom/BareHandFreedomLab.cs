@@ -7,6 +7,7 @@ using UnityEngine.XR.Hands;
 
 namespace Neuralife.VirtualHand
 {
+    [DefaultExecutionOrder(-10)]
     public sealed class BareHandFreedomLab : MonoBehaviour
     {
         [Serializable]
@@ -20,6 +21,7 @@ namespace Neuralife.VirtualHand
         public BareHandTrackingSource source;
         public Transform leftHandSkin;
         public Transform rightHandSkin;
+        public BareHandDualArmRig dualArms;
         public Text trackingStatus;
         public HandReadout leftReadout;
         public HandReadout rightReadout;
@@ -50,13 +52,13 @@ namespace Neuralife.VirtualHand
         {
             _left = new HandView
             {
-                Skin = new BareHandSkin(leftHandSkin, true),
+                Skin = dualArms ? null : new BareHandSkin(leftHandSkin, true),
                 Readout = leftReadout,
                 Color = LeftColor
             };
             _right = new HandView
             {
-                Skin = new BareHandSkin(rightHandSkin, false),
+                Skin = dualArms ? null : new BareHandSkin(rightHandSkin, false),
                 Readout = rightReadout,
                 Color = RightColor
             };
@@ -67,6 +69,7 @@ namespace Neuralife.VirtualHand
             if (_left == null || _right == null) return;
 
             double now = Time.realtimeSinceStartupAsDouble;
+            if (dualArms) dualArms.Apply(source.Left, source.Right);
             UpdateHand(_left, source.Left, now);
             UpdateHand(_right, source.Right, now);
             if (Time.unscaledTime < _nextReadoutAt &&
@@ -90,7 +93,7 @@ namespace Neuralife.VirtualHand
 
         void UpdateHand(HandView hand, BareHandJointFrame frame, double now)
         {
-            hand.Skin.Apply(frame);
+            hand.Skin?.Apply(frame);
             if (!frame.IsTracked)
             {
                 hand.Candidate = hand.Gesture = HandGestureType.None;

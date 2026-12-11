@@ -3,6 +3,7 @@
     "rootNamespace": "Neuralife.VirtualHand",
     "references": [
         "Neuralife.VirtualHand.Runtime",
+        "Neuralife.UpperLimb.Core",
         "Unity.XR.Hands",
         "Unity.XR.Management",
         "Unity.XR.OpenXR",

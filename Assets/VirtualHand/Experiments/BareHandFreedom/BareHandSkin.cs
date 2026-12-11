@@ -23,9 +23,14 @@ namespace Neuralife.VirtualHand
         }
 
         internal BareHandSkin(Transform mount, bool left)
+            : this(mount, mount.parent, mount.up, left)
+        {
+        }
+
+        internal BareHandSkin(Transform mount, Transform trackingSpace, Vector3 bindUp, bool left)
         {
             _mount = mount;
-            _trackingSpace = mount.parent;
+            _trackingSpace = trackingSpace;
             _left = left;
             var bones = mount.GetComponentsInChildren<Transform>(true);
             int segment = 0;
@@ -39,7 +44,7 @@ namespace Neuralife.VirtualHand
                     Transform next = FindBone(bones, id + 1);
                     Transform parent = bone.parent;
                     var direction = parent.InverseTransformVector(next.position - bone.position);
-                    var dorsal = parent.InverseTransformVector(_mount.up);
+                    var dorsal = parent.InverseTransformVector(bindUp);
                     if (!TryOrientation(direction, dorsal, out Quaternion bindFrame))
                         throw new InvalidOperationException("Degenerate hand skin segment " + id);
                     _segments[segment++] = new Segment
@@ -64,14 +69,27 @@ namespace Neuralife.VirtualHand
 
         internal void Apply(BareHandJointFrame frame)
         {
+            if (!TryPrepare(frame, out Pose palm))
+            {
+                SetVisible(false);
+                return;
+            }
+
+            _mount.SetLocalPositionAndRotation(palm.position, palm.rotation);
+            ApplyPreparedFingers(_mount.up);
+            SetVisible(true);
+        }
+
+        internal bool TryPrepare(BareHandJointFrame frame, out Pose palmPose)
+        {
+            palmPose = default;
             bool ready = ReadPose(frame, XRHandJointID.Wrist.ToIndex());
             foreach (var segment in _segments)
             {
                 if (!ready || !ReadPose(frame, segment.Start) || !ReadPose(frame, segment.End) ||
                     (_poses[segment.End].position - _poses[segment.Start].position).sqrMagnitude < 1e-6f)
                 {
-                    SetVisible(false);
-                    return;
+                    return false;
                 }
             }
 
@@ -79,18 +97,19 @@ namespace Neuralife.VirtualHand
             var forward = _poses[XRHandJointID.MiddleProximal.ToIndex()].position - wrist;
             var across = _poses[XRHandJointID.LittleProximal.ToIndex()].position -
                          _poses[XRHandJointID.IndexProximal.ToIndex()].position;
-            var dorsal = Vector3.Cross(forward, _left ? -across : across);
-            if (!TryOrientation(forward, dorsal, out Quaternion palm))
-            {
-                SetVisible(false);
-                return;
-            }
+            if (!TryPalmRotation(forward, across, _left, out Quaternion palm)) return false;
+            palmPose = new Pose(wrist, palm);
+            return true;
+        }
 
-            _mount.SetLocalPositionAndRotation(wrist, palm);
+        internal static bool TryPalmRotation(Vector3 forward, Vector3 across, bool left, out Quaternion palm) =>
+            TryOrientation(forward, Vector3.Cross(forward, left ? -across : across), out palm);
+
+        internal void ApplyPreparedFingers(Vector3 palmUp)
+        {
             foreach (var segment in _segments)
-                ApplySegment(segment);
+                ApplySegment(segment, palmUp);
 
-            SetVisible(true);
             if (!_reported)
             {
                 _reported = true;
@@ -98,7 +117,7 @@ namespace Neuralife.VirtualHand
             }
         }
 
-        void ApplySegment(Segment segment)
+        void ApplySegment(Segment segment, Vector3 palmUp)
         {
             Pose pose = _poses[segment.Start];
             Vector3 next = _poses[segment.End].position;
@@ -108,7 +127,7 @@ namespace Neuralife.VirtualHand
             // XR Hands supplies the joint's dorsal axis in the tracking space.
             Vector3 up = parent.InverseTransformVector(_trackingSpace.TransformDirection(pose.rotation * Vector3.up));
             if (!TryOrientation(forward, up, out Quaternion jointFrame) &&
-                !TryOrientation(forward, parent.InverseTransformVector(_mount.up), out jointFrame))
+                !TryOrientation(forward, parent.InverseTransformVector(palmUp), out jointFrame))
                 jointFrame = Quaternion.LookRotation(forward);
 
             // Preserve the authored joint offsets and proportions of the released model.
