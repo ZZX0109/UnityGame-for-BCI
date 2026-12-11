@@ -1,0 +1,280 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using Neuralife.VirtualHand.Body;
+using Neuralife.VirtualHand.UpperLimb;
+using NUnit.Framework;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+using UnityEngine.XR.Hands;
+using Object = UnityEngine.Object;
+
+namespace Neuralife.VirtualHand.Tests
+{
+    public sealed class HandContactReplayTests
+    {
+        [Serializable]
+        sealed class Sample
+        {
+            public int frame;
+            public double time;
+            public string side;
+            public Pose head;
+            public bool[] valid;
+            public Pose[] tracked;
+            public Pose[] model;
+            public bool modelVisible;
+        }
+
+        [UnityTest]
+        public IEnumerator ReplayRecordedHandContact()
+        {
+            if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("NEURALIFE_CONTACT_REPLAY")))
+                Assert.Ignore("No captured hand trace supplied.");
+            yield return new EnterPlayMode();
+            string input = Environment.GetEnvironmentVariable("NEURALIFE_CONTACT_REPLAY");
+            string output = Environment.GetEnvironmentVariable("NEURALIFE_CONTACT_REPORT");
+            string images = Environment.GetEnvironmentVariable("NEURALIFE_CONTACT_CAPTURE");
+            int begin = int.TryParse(Environment.GetEnvironmentVariable("NEURALIFE_CONTACT_BEGIN"), out int first)
+                ? first : 0;
+            int end = int.TryParse(Environment.GetEnvironmentVariable("NEURALIFE_CONTACT_END"), out int last)
+                ? last : int.MaxValue;
+            var samples = File.ReadLines(input).Select(JsonUtility.FromJson<Sample>)
+                .GroupBy(sample => sample.frame).ToArray();
+            Assert.That(samples.Length, Is.GreaterThan(200));
+            EditorSceneManager.LoadSceneInPlayMode(
+                "Assets/VirtualHand/Experiments/BareHandFreedom/BareHandDualArmsLab.unity",
+                new LoadSceneParameters(LoadSceneMode.Single));
+            yield return null;
+            var lab = Object.FindObjectOfType<BareHandFreedomLab>();
+            lab.enabled = false;
+            var head = Camera.main.transform;
+            var poseDriver = head.GetComponents<Behaviour>().Single(c => c.GetType().Name == "TrackedPoseDriver");
+            poseDriver.enabled = false;
+            var body = lab.dualArms.GetComponent<FullBodyPoseController>();
+            var leftSkin = Palm(body.leftWrist);
+            var rightSkin = Palm(body.rightWrist);
+            var preview = string.IsNullOrEmpty(images) ? null :
+                new GameObject("Contact replay camera").AddComponent<Camera>();
+            if (preview) preview.enabled = false;
+            var left = new BareHandJointFrame();
+            var right = new BareHandJointFrame();
+            var bends = body.GetComponentsInChildren<UpperLimbWristSkinBend>();
+            var bendUpdate = typeof(UpperLimbWristSkinBend).GetMethod("LateUpdate",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+            int intersections = 0;
+            using (var report = new StreamWriter(output))
+            {
+                report.WriteLine("frame,side,index_middle,index_palm,max_joint_error_m,index_rx,index_ry,index_rz,palm_x,palm_y,palm_z");
+                foreach (var group in samples)
+                {
+                    if (group.Key > end) break;
+                    var l = group.Single(s => s.side == "Left");
+                    var r = group.Single(s => s.side == "Right");
+                    head.SetLocalPositionAndRotation(l.head.position, l.head.rotation);
+                    SetFrame(left, l);
+                    SetFrame(right, r);
+                    lab.dualArms.Apply(left, right);
+                    if (group.Key < begin) continue;
+                    foreach (var bend in bends) bendUpdate.Invoke(bend, null);
+                    intersections += leftSkin.Write(report, l, head.parent);
+                    intersections += rightSkin.Write(report, r, head.parent);
+                    if (preview && (group.Key == 651 || group.Key == 660 || group.Key == 700))
+                        Capture(preview, head.parent, l, images);
+                }
+            }
+            leftSkin.Dispose();
+            rightSkin.Dispose();
+            if (Environment.GetEnvironmentVariable("NEURALIFE_CONTACT_ASSERT_CLEAR") == "1")
+                Assert.That(intersections, Is.Zero, "Recorded index–middle or index–palm intersections");
+            yield return new ExitPlayMode();
+        }
+
+        static void Capture(Camera camera, Transform space, Sample sample, string prefix)
+        {
+            Vector3 Joint(XRHandJointID id) => space.TransformPoint(sample.tracked[id.ToIndex()].position);
+            Vector3 wrist = Joint(XRHandJointID.Wrist);
+            Vector3 knuckle = Joint(XRHandJointID.IndexProximal);
+            Vector3 towardFingers = Joint(XRHandJointID.MiddleProximal) - wrist;
+            Vector3 across = Joint(XRHandJointID.LittleProximal) - knuckle;
+            Vector3 palmNormal = Vector3.Cross(towardFingers, across).normalized;
+            Vector3 focus = Vector3.Lerp(wrist, knuckle, 0.85f);
+            Vector3 offset = (palmNormal + across.normalized * 0.5f + towardFingers.normalized * 0.15f).normalized;
+            camera.transform.SetPositionAndRotation(focus + offset * 0.35f,
+                Quaternion.LookRotation(-offset, towardFingers));
+            camera.clearFlags = CameraClearFlags.SolidColor;
+            camera.backgroundColor = new Color(0.046f, 0.074f, 0.115f);
+            camera.orthographic = true;
+            camera.orthographicSize = 0.13f;
+            camera.nearClipPlane = 0.01f;
+            camera.farClipPlane = 1f;
+            var target = RenderTexture.GetTemporary(800, 600, 24);
+            var image = new Texture2D(800, 600, TextureFormat.RGB24, false);
+            var prior = RenderTexture.active;
+            try
+            {
+                camera.targetTexture = target;
+                camera.Render();
+                RenderTexture.active = target;
+                image.ReadPixels(new Rect(0, 0, 800, 600), 0, 0);
+                image.Apply();
+                File.WriteAllBytes(prefix + "-" + sample.frame + ".png", image.EncodeToPNG());
+            }
+            finally
+            {
+                RenderTexture.active = prior;
+                camera.targetTexture = null;
+                RenderTexture.ReleaseTemporary(target);
+                Object.Destroy(image);
+            }
+        }
+
+        static Skin Palm(Transform wrist)
+        {
+            var hand = wrist.GetComponentInChildren<HandRigDriver>();
+            return new Skin(hand.GetComponentInChildren<SkinnedMeshRenderer>(),
+                            hand.GetComponentsInChildren<Transform>());
+        }
+
+        static void SetFrame(BareHandJointFrame frame, Sample sample)
+        {
+            frame.BeginFrame(sample.time);
+            for (int i = 0; i < sample.valid.Length; i++)
+                if (sample.valid[i])
+                    frame.SetJoint(XRHandJointIDUtility.FromIndex(i), sample.tracked[i]);
+        }
+
+        sealed class Skin : IDisposable
+        {
+            struct Triangle
+            {
+                internal Vector3 A, B, C, Min, Max;
+            }
+            readonly SkinnedMeshRenderer renderer;
+            readonly Transform[] joints;
+            readonly Mesh mesh = new Mesh();
+            readonly int[][] faces = new int[3][];
+            readonly List<Vector3> vertices = new List<Vector3>();
+
+            internal Skin(SkinnedMeshRenderer renderer, Transform[] hierarchy)
+            {
+                this.renderer = renderer;
+                joints = Enumerable.Range(0, BareHandJointFrame.JointCount)
+                    .Select(i => BareHandSkin.FindBone(hierarchy, XRHandJointIDUtility.FromIndex(i))).ToArray();
+                var names = renderer.bones.Select(bone => bone ? bone.name : "").ToArray();
+                var skin = renderer.sharedMesh;
+                int[] zones = skin.boneWeights.Select(w => Zone(names[w.boneIndex0])).ToArray();
+                int[] triangles = skin.triangles;
+                for (int zone = 0; zone < faces.Length; zone++)
+                {
+                    var result = new List<int>();
+                    for (int i = 0; i < triangles.Length; i += 3)
+                        if (zones[triangles[i]] == zone && zones[triangles[i + 1]] == zone &&
+                            zones[triangles[i + 2]] == zone)
+                            result.AddRange(new[] { triangles[i], triangles[i + 1], triangles[i + 2] });
+                    Assert.That(result.Count, Is.GreaterThan(0), "Skin region " + zone);
+                    faces[zone] = result.ToArray();
+                }
+            }
+
+            static int Zone(string bone)
+            {
+                if (bone.StartsWith("index_0", StringComparison.Ordinal)) return 0;
+                if (bone.StartsWith("middle_0", StringComparison.Ordinal)) return 1;
+                if (bone.StartsWith("hand.", StringComparison.Ordinal) || bone.Contains("_base.R_")) return 2;
+                return -1;
+            }
+
+            internal int Write(TextWriter output, Sample sample, Transform tracking)
+            {
+                if (!sample.modelVisible || !renderer.enabled) return 0;
+                renderer.BakeMesh(mesh);
+                mesh.GetVertices(vertices);
+                var matrix = renderer.localToWorldMatrix;
+                for (int i = 0; i < vertices.Count; i++) vertices[i] = matrix.MultiplyPoint3x4(vertices[i]);
+                float error = 0;
+                for (int i = 0; i < joints.Length; i++)
+                    error = Mathf.Max(error, Vector3.Distance(tracking.InverseTransformPoint(joints[i].position),
+                                                            sample.model[i].position));
+                var turn = joints[XRHandJointID.IndexIntermediate.ToIndex()].localEulerAngles;
+                int middleHits = CountIntersections(faces[1], out _);
+                int palmHits = CountIntersections(faces[2], out Vector3 point);
+                point = tracking.InverseTransformPoint(point);
+                string location = palmHits > 0
+                    ? FormattableString.Invariant($"{point.x:R},{point.y:R},{point.z:R}") : ",,";
+                output.WriteLine(FormattableString.Invariant(
+                    $"{sample.frame},{sample.side},{middleHits},{palmHits},{error:R},{turn.x:R},{turn.y:R},{turn.z:R},{location}"));
+                return middleHits + palmHits;
+            }
+
+            int CountIntersections(int[] other, out Vector3 firstPoint)
+            {
+                int hits = 0;
+                firstPoint = Vector3.zero;
+                var index = faces[0];
+                var targets = new Triangle[other.Length / 3];
+                float widest = 0;
+                for (int j = 0; j < targets.Length; j++)
+                {
+                    Vector3 a = vertices[other[3*j]], b = vertices[other[3*j+1]], c = vertices[other[3*j+2]];
+                    targets[j] = new Triangle { A = a, B = b, C = c,
+                        Min = Vector3.Min(a, Vector3.Min(b, c)), Max = Vector3.Max(a, Vector3.Max(b, c)) };
+                    widest = Mathf.Max(widest, targets[j].Max.x - targets[j].Min.x);
+                }
+                Array.Sort(targets, (first, second) => first.Min.x.CompareTo(second.Min.x));
+                for (int i = 0; i < index.Length; i += 3)
+                {
+                    Vector3 a = vertices[index[i]], b = vertices[index[i + 1]], c = vertices[index[i + 2]];
+                    Vector3 low = Vector3.Min(a, Vector3.Min(b, c)), high = Vector3.Max(a, Vector3.Max(b, c));
+                    int lower = 0, upper = targets.Length;
+                    while (lower < upper)
+                    {
+                        int middle = (lower + upper) / 2;
+                        if (targets[middle].Min.x < low.x - widest - 0.000001f) lower = middle + 1;
+                        else upper = middle;
+                    }
+                    for (int j = lower; j < targets.Length && targets[j].Min.x <= high.x; j++)
+                    {
+                        var target = targets[j];
+                        Vector3 min = target.Min, max = target.Max;
+                        if (high.x < min.x || max.x < low.x || high.y < min.y || max.y < low.y ||
+                            high.z < min.z || max.z < low.z) continue;
+                        Vector3 d = target.A, e = target.B, f = target.C;
+                        if (Edge(a, b, d, e, f, out var hit) || Edge(b, c, d, e, f, out hit) ||
+                            Edge(c, a, d, e, f, out hit) || Edge(d, e, a, b, c, out hit) ||
+                            Edge(e, f, a, b, c, out hit) || Edge(f, d, a, b, c, out hit))
+                        {
+                            if (hits == 0) firstPoint = hit;
+                            hits++;
+                        }
+                    }
+                }
+                return hits;
+            }
+
+            static bool Edge(Vector3 start, Vector3 end, Vector3 a, Vector3 b, Vector3 c, out Vector3 hit)
+            {
+                hit = Vector3.zero;
+                Vector3 ray = end - start, ab = b - a, ac = c - a;
+                Vector3 p = Vector3.Cross(ray, ac);
+                float det = Vector3.Dot(ab, p);
+                if (Mathf.Abs(det) < 1e-12f) return false;
+                Vector3 t = start - a;
+                float u = Vector3.Dot(t, p) / det;
+                if (u <= 0 || u >= 1) return false;
+                Vector3 q = Vector3.Cross(t, ab);
+                float v = Vector3.Dot(ray, q) / det;
+                float distance = Vector3.Dot(ac, q) / det;
+                if (v <= 0 || u + v >= 1 || distance <= 0 || distance >= 1) return false;
+                hit = start + ray * distance;
+                return true;
+            }
+
+            public void Dispose() => Object.Destroy(mesh);
+        }
+    }
+}

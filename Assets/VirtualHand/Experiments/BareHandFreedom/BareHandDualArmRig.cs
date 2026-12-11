@@ -186,7 +186,8 @@ namespace Neuralife.VirtualHand
                 if (!BareHandSkin.TryPalmRotation(middle.position - palm.position, little.position - index.position,
                                                   left, out Quaternion palmRotation))
                     throw new InvalidOperationException("The released hand has a degenerate palm.");
-                _fingers = new BareHandSkin(hand.transform, space, palmRotation * Vector3.up, left);
+                _fingers = new BareHandSkin(hand.transform, space, palmRotation * Vector3.up, left,
+                    fitTrackedFingers: true);
                 _wristInPalm = Quaternion.Inverse(palmRotation) * wrist.rotation;
                 _palmInWrist = Quaternion.Inverse(wrist.rotation) * (palm.position - wrist.position);
 

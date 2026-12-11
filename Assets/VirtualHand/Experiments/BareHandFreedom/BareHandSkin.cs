@@ -12,6 +12,10 @@ namespace Neuralife.VirtualHand
         readonly bool _left;
         readonly Segment[] _segments = new Segment[15];
         readonly Pose[] _poses = new Pose[BareHandJointFrame.JointCount];
+        readonly float[] _fingerLengths;
+        readonly float[] _fingerLengthSums;
+        int _calibrationSamples;
+        const int FingerCalibrationSamples = 12;
         bool _reported;
 
         struct Segment
@@ -27,11 +31,17 @@ namespace Neuralife.VirtualHand
         {
         }
 
-        internal BareHandSkin(Transform mount, Transform trackingSpace, Vector3 bindUp, bool left)
+        internal BareHandSkin(Transform mount, Transform trackingSpace, Vector3 bindUp, bool left,
+                              bool fitTrackedFingers = false)
         {
             _mount = mount;
             _trackingSpace = trackingSpace;
             _left = left;
+            if (fitTrackedFingers)
+            {
+                _fingerLengths = new float[5];
+                _fingerLengthSums = new float[5];
+            }
             var bones = mount.GetComponentsInChildren<Transform>(true);
             int segment = 0;
             foreach (var finger in BareHandJointFrame.FingerStarts)
@@ -44,6 +54,8 @@ namespace Neuralife.VirtualHand
                     Transform next = FindBone(bones, id + 1);
                     Transform parent = bone.parent;
                     var direction = parent.InverseTransformVector(next.position - bone.position);
+                    if (_fingerLengths != null)
+                        _fingerLengths[segment / 3] += Vector3.Distance(bone.position, next.position);
                     var dorsal = parent.InverseTransformVector(bindUp);
                     if (!TryOrientation(direction, dorsal, out Quaternion bindFrame))
                         throw new InvalidOperationException("Degenerate hand skin segment " + id);
@@ -107,6 +119,7 @@ namespace Neuralife.VirtualHand
 
         internal void ApplyPreparedFingers(Vector3 palmUp)
         {
+            FitFingerLengths();
             foreach (var segment in _segments)
                 ApplySegment(segment, palmUp);
 
@@ -114,6 +127,26 @@ namespace Neuralife.VirtualHand
             {
                 _reported = true;
                 Debug.Log($"[Bare Hand Freedom] {(_left ? "Left" : "Right")} skinned hand received a valid pose.");
+            }
+        }
+
+        void FitFingerLengths()
+        {
+            if (_fingerLengths == null || _calibrationSamples >= FingerCalibrationSamples) return;
+            _calibrationSamples++;
+            for (int finger = 0; finger < _fingerLengths.Length; finger++)
+            {
+                int start = finger * 3;
+                for (int i = start; i < start + 3; i++)
+                {
+                    Segment joint = _segments[i];
+                    _fingerLengthSums[finger] += _trackingSpace.TransformVector(
+                        _poses[joint.End].position - _poses[joint.Start].position).magnitude;
+                }
+                if (_calibrationSamples != FingerCalibrationSamples) continue;
+                float ratio = _fingerLengthSums[finger] / (FingerCalibrationSamples * _fingerLengths[finger]);
+                if (ratio >= 0.5f && ratio <= 1.5f)
+                    _segments[start].Bone.localScale *= ratio;
             }
         }
 
