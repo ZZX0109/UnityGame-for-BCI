@@ -1,0 +1,73 @@
+// One-shot scene wiring for the bilateral suite (work order):
+// adds BilateralTaskMenu next to PhysicalGraspLabDriver, binds the
+// same practice-table collider the manual desk uses, and creates two
+// editor hand-target transforms over the desk. Run once:
+//   Unity -batchmode -executeMethod ...BilateralSceneWiring.Wire
+#if UNITY_EDITOR
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+
+namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+{
+    public static class BilateralSceneWiring
+    {
+        const string ScenePath =
+            "Assets/VirtualHand/Experiments/PhysicalGrasp/PhysicalGraspLab.unity";
+
+        public static void Wire()
+        {
+            var scene = EditorSceneManager.OpenScene(ScenePath,
+                OpenSceneMode.Single);
+            var driver = Object.FindObjectOfType
+                <PhysicalGraspLabDriver>();
+            if (driver == null)
+            {
+                Debug.LogError("[BilateralWiring] no driver in scene");
+                EditorApplication.Exit(3);
+                return;
+            }
+            var menu = driver.GetComponent<BilateralTaskMenu>() ??
+                       driver.gameObject.AddComponent<BilateralTaskMenu>();
+            menu.lab = driver;
+            // reuse the accepted manual desk's own table reference
+            var so = new SerializedObject(driver);
+            var tableProp = so.FindProperty("practiceTable");
+            if (tableProp != null && tableProp.objectReferenceValue
+                is Collider table)
+                menu.deskTable = table;
+            else
+                Debug.LogWarning(
+                    "[BilateralWiring] driver has no practiceTable; " +
+                    "bind deskTable by hand");
+
+            var rig = GameObject.Find("Bilateral Hand Targets") ??
+                      new GameObject("Bilateral Hand Targets");
+            rig.transform.SetParent(driver.transform, false);
+            rig.transform.SetPositionAndRotation(
+                menu.deskTable != null
+                    ? menu.deskTable.bounds.center
+                    : Vector3.zero,
+                Quaternion.identity);
+            EnsureTarget(rig, "Left", -0.14f);
+            EnsureTarget(rig, "Right", 0.16f);
+
+            EditorSceneManager.MarkSceneDirty(scene);
+            EditorSceneManager.SaveScene(scene);
+            Debug.Log("[BilateralWiring] scene wired: menu=" +
+                      (menu != null) + " table=" +
+                      (menu.deskTable != null));
+            EditorApplication.Exit(0);
+        }
+
+        static void EnsureTarget(GameObject rig, string name,
+            float offsetX)
+        {
+            var t = rig.transform.Find(name) ??
+                    new GameObject(name).transform;
+            t.SetParent(rig.transform, false);
+            t.localPosition = new Vector3(offsetX, 0.25f, 0.20f);
+        }
+    }
+}
+#endif

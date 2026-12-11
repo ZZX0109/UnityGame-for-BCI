@@ -1,0 +1,86 @@
+{
+  "suite": "BilateralTaskSuiteTests",
+  "platform": "EditMode",
+  "unity": "2022.3.62f3c1 batchmode",
+  "total": 15,
+  "passed": 15,
+  "failed": 0,
+  "skipped": 0,
+  "cases": [
+    {
+      "name": "CapPen_AlignedApproach_SeatsTheCap",
+      "result": "Passed",
+      "duration_s": 0.0114
+    },
+    {
+      "name": "CapPen_HalfInBackOut_RetryThenReleaseSwitch",
+      "result": "Passed",
+      "duration_s": 0.0045
+    },
+    {
+      "name": "CapPen_SkewApproach_DoesNotInsert",
+      "result": "Passed",
+      "duration_s": 0.0007
+    },
+    {
+      "name": "CarryTray_MidCarryRelease_Reset_Switch_NoLeaks",
+      "result": "Passed",
+      "duration_s": 0.001
+    },
+    {
+      "name": "CarryTray_SteadyCarry_Delivers",
+      "result": "Passed",
+      "duration_s": 0.0005
+    },
+    {
+      "name": "CarryTray_TiltedTray_SpillsAndSlides",
+      "result": "Passed",
+      "duration_s": 0.0005
+    },
+    {
+      "name": "CutPotato_BladeRestingInside_DoesNotRepeat",
+      "result": "Passed",
+      "duration_s": 0.0019
+    },
+    {
+      "name": "CutPotato_MidCutRelease_Reset_Switch_NoLeaks",
+      "result": "Passed",
+      "duration_s": 0.0006
+    },
+    {
+      "name": "CutPotato_ThreePullThroughs_ThreeDistinctSlices",
+      "result": "Passed",
+      "duration_s": 0.0019
+    },
+    {
+      "name": "PourMilk_BelowTiltThreshold_StaysDry",
+      "result": "Passed",
+      "duration_s": 0.0009
+    },
+    {
+      "name": "PourMilk_CleanPour_ReachesTarget",
+      "result": "Passed",
+      "duration_s": 0.0006
+    },
+    {
+      "name": "PourMilk_MidPourRelease_Reset_Switch_NoLeaks",
+      "result": "Passed",
+      "duration_s": 0.0006
+    },
+    {
+      "name": "UnscrewLid_CarryingBothHandsTogether_NoProgress",
+      "result": "Passed",
+      "duration_s": 0.001
+    },
+    {
+      "name": "UnscrewLid_MidTwistRelease_Reset_Switch_NoLeaks",
+      "result": "Passed",
+      "duration_s": 0.0006
+    },
+    {
+      "name": "UnscrewLid_ThreeTurnsThenLift_Opens",
+      "result": "Passed",
+      "duration_s": 0.0006
+    }
+  ]
+}
