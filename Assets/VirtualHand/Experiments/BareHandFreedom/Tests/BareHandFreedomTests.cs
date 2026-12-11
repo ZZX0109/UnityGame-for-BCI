@@ -305,6 +305,22 @@ namespace Neuralife.VirtualHand.Tests
                 lab.dualArms.Apply(left, right);
                 yield return null;
 
+                if (step == 0)
+                {
+                    using (var trace = new System.IO.StringWriter())
+                    {
+                        lab.dualArms.WriteContactFrame(trace, left, right, 1.0);
+                        string[] rows = trace.ToString().Split(
+                            new[] { '\r', '\n' }, System.StringSplitOptions.RemoveEmptyEntries);
+                        Assert.That(rows, Has.Length.EqualTo(2));
+                        StringAssert.Contains("\"side\":\"Left\"", rows[0]);
+                        StringAssert.Contains("\"side\":\"Right\"", rows[1]);
+                        StringAssert.Contains("\"tracked\":[", rows[0]);
+                        StringAssert.Contains("\"model\":[", rows[0]);
+                        StringAssert.Contains("\"modelVisible\":true", rows[0]);
+                    }
+                }
+
                 Assert.That(body.GetComponentsInChildren<Renderer>().Count(r => r.enabled), Is.EqualTo(6));
                 Assert.That(Vector3.Distance(leftWrist.position, leftTrackedWrist.position), Is.LessThan(0.001f));
                 Assert.That(Vector3.Distance(rightWrist.position, rightTrackedWrist.position), Is.LessThan(0.001f));

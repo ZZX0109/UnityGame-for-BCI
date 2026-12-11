@@ -45,6 +45,28 @@ namespace Neuralife.VirtualHand
             _right.Apply(right);
         }
 
+        [Serializable]
+        sealed class ContactFrame
+        {
+            public int frame;
+            public double time;
+            public string side;
+            public Pose head;
+            public bool[] valid;
+            public Pose[] tracked;
+            public Pose[] model;
+            public bool modelVisible;
+        }
+
+        internal void WriteContactFrame(System.IO.TextWriter writer, BareHandJointFrame left,
+                                        BareHandJointFrame right, double time)
+        {
+            var headPose = new Pose(trackingSpace.InverseTransformPoint(head.position),
+                Quaternion.Inverse(trackingSpace.rotation) * head.rotation);
+            _left.WriteContactFrame(writer, left, headPose, time);
+            _right.WriteContactFrame(writer, right, headPose, time);
+        }
+
         void Bind()
         {
             if (!forearmTwist.IsBound)
@@ -126,6 +148,7 @@ namespace Neuralife.VirtualHand
             readonly UpperLimbForearmSkinTwist _twist;
             readonly SeatedHandSide _side;
             readonly BareHandSkin _fingers;
+            Transform[] _contactJoints;
             readonly SkinnedMeshRenderer _upperSkin, _forearmSkin, _palmSkin;
             readonly Quaternion _upperOffset, _forearmOffset, _wristInElbow, _wristInPalm;
             readonly Vector3 _palmInWrist, _pole;
@@ -237,6 +260,34 @@ namespace Neuralife.VirtualHand
                 if (_visible == visible) return;
                 _visible = visible;
                 _upperSkin.enabled = _forearmSkin.enabled = _palmSkin.enabled = visible;
+            }
+
+            internal void WriteContactFrame(System.IO.TextWriter writer, BareHandJointFrame input,
+                                            Pose headPose, double time)
+            {
+                if (_contactJoints == null)
+                {
+                    var bones = _wrist.GetComponentInChildren<HandRigDriver>().GetComponentsInChildren<Transform>(true);
+                    _contactJoints = new Transform[BareHandJointFrame.JointCount];
+                    for (int i = 0; i < _contactJoints.Length; i++)
+                        _contactJoints[i] = BareHandSkin.FindBone(bones, XRHandJointIDUtility.FromIndex(i));
+                }
+                int count = _contactJoints.Length;
+                var sample = new ContactFrame
+                {
+                    frame = Time.frameCount, time = time, side = _side.ToString(), head = headPose,
+                    valid = new bool[count], tracked = new Pose[count], model = new Pose[count],
+                    modelVisible = _visible
+                };
+                Quaternion toTracking = Quaternion.Inverse(_space.rotation);
+                for (int i = 0; i < count; i++)
+                {
+                    sample.valid[i] = input.TryGetJoint(XRHandJointIDUtility.FromIndex(i), out sample.tracked[i]);
+                    Transform joint = _contactJoints[i];
+                    sample.model[i] = new Pose(_space.InverseTransformPoint(joint.position),
+                        toTracking * joint.rotation);
+                }
+                writer.WriteLine(JsonUtility.ToJson(sample));
             }
         }
     }

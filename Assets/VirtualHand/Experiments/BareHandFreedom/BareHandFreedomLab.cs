@@ -33,6 +33,8 @@ namespace Neuralife.VirtualHand
 
         HandView _left;
         HandView _right;
+        System.IO.StreamWriter _trace;
+        double _traceUntil;
         float _nextReadoutAt;
         readonly StringBuilder[] _angleColumns =
             { new StringBuilder(40), new StringBuilder(40), new StringBuilder(40), new StringBuilder(40) };
@@ -62,6 +64,22 @@ namespace Neuralife.VirtualHand
                 Readout = rightReadout,
                 Color = RightColor
             };
+#if UNITY_ANDROID && !UNITY_EDITOR
+            if (dualArms)
+            {
+                using (var player = new AndroidJavaClass("com.unity3d.player.UnityPlayer"))
+                using (var activity = player.GetStatic<AndroidJavaObject>("currentActivity"))
+                using (var intent = activity.Call<AndroidJavaObject>("getIntent"))
+                {
+                    if (intent.Call<bool>("getBooleanExtra", "captureHandContact", false))
+                    {
+                        _trace = new System.IO.StreamWriter(System.IO.Path.Combine(
+                            Application.persistentDataPath, "hand-contact.jsonl"));
+                        _trace.AutoFlush = true;
+                    }
+                }
+            }
+#endif
         }
 
         void LateUpdate()
@@ -70,6 +88,14 @@ namespace Neuralife.VirtualHand
 
             double now = Time.realtimeSinceStartupAsDouble;
             if (dualArms) dualArms.Apply(source.Left, source.Right);
+            if (_trace != null && (source.Left.IsTracked || source.Right.IsTracked))
+            {
+                if (_traceUntil == 0) _traceUntil = now + 15;
+                if (now < _traceUntil)
+                    dualArms.WriteContactFrame(_trace, source.Left, source.Right, now);
+                else
+                    CloseContactTrace();
+            }
             UpdateHand(_left, source.Left, now);
             UpdateHand(_right, source.Right, now);
             if (Time.unscaledTime < _nextReadoutAt &&
@@ -80,6 +106,14 @@ namespace Neuralife.VirtualHand
             trackingStatus.text = StatusLabel();
             UpdateReadout(_left, source.Left);
             UpdateReadout(_right, source.Right);
+        }
+
+        void OnDestroy() => CloseContactTrace();
+
+        void CloseContactTrace()
+        {
+            _trace?.Dispose();
+            _trace = null;
         }
 
         string StatusLabel()
