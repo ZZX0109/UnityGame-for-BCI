@@ -29,8 +29,8 @@
 ## 模块 3：康复视觉反馈（P0）
 
 - [x] GloveRehabRuntime 接入已验收 HandRigDriver.SetControls 第一人称路径
-- [ ] NeuralifeGloveLab 场景（连接+监测+标定+同步演示）
-- [ ] 第一人称虚实同步演示配置
+- [x] NeuralifeGloveLab 场景（连接+监测+标定+同步演示）
+- [x] 第一人称虚实同步演示配置
 
 ## 模块 4：康复训练任务（P1）
 
@@ -70,3 +70,10 @@
   拒绝不合理时钟对）+Runtime 接线（rateLimitPerSec 开关、LatencyStats 逐手
   暴露）。EditMode 46/46（21 ADL+8 r1+8 r2+9 r3）。下一轮建议：
   NeuralifeGloveLab 场景（P0 模块 3 最后两项），或模块 4 握球/松球任务。
+- r4 (2026-12-14)：NeuralifeGloveLabBuilder（Editor MenuItem 场景构建器，沿用
+  GraspGeometryLabBuilder 模式：真实 Elena FirstPersonHands prefab→剥离
+  live 控制组件→双 HandRigDriver 接 GloveRehabRuntime+GloveHud+第一人称
+  相机）+NeuralifeGloveLab.unity 入库+3 场景验收测试（打开只读、不落盘）。
+  batchmode -executeMethod 构建一次成功。EditMode 49/49（+3 r4）。
+  **P0 三模块全部完成**。下一轮建议：模块 4 握球/松球+单指训练任务，或
+  模块 5 运动表现分析算法（活动范围/速度/稳定性/分指）。
