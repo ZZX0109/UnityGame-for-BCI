@@ -28,3 +28,7 @@
 - 加载前核对试次来源、场景及车体配置、固定步长、时间序列。以原始命令重新走差速与碰撞流程，不直接写入归档位姿。回放有独立试次号和 replay_of，禁止实时命令写入同一试次。仅适配当前 indoor-2 导出格式。
 - BuildOutput/Wheelchair/csv.xml 两个 PlayMode 用例均通过。实载场景后用 StepReplay 驱动，716 + 421 = 1137 步、12 + 4 = 16 条事件逐行对照，除试次 ID 外与归档一致。包括终点坐标与航向，按 CSV 记录精度差值为零。测试同时验证拒绝插入实时控制和末尾多步。尚未验证 Inspector 手动启动或 PICO 回放，T11 待真机。
 - 下一轮补实时输入中断与恢复、校准视角和起点重叠测试，检查桌边可达性，准备 D6 坐姿适配。未推送本轮代码。
+
+### 六轮坐姿样板 · 优先核对上肢空间
+- Design/Wheelchair/SeatedStudy.blend 和 FBX 为本地原创布局，Blender 5.2.3，layout.py 重建。参考 https://hub.permobil.com/hubfs/EMEA%20Travel%20Campaign_June%202022/Permobil%20M3%20Corpus_Wheelchair%20Specification.pdf 的外廓。长宽高 1016×680×1150 mm，三角面 30072，6 材质。工程假设为座高 490 mm、扶手高 720 mm、摇杆顶高 812 mm。Fit.png 仅为前臂手掌体积参考，不含真实骨骼。无第三方模型内容。
+- Tijerín Art Studio https://sketchfab.com/3d-models/compact-electric-wheelchair-rigg-100-free-1a0023c0c80e4fee9e8a75d2ce04d50d 元数据 CC BY 4.0，下载接口 401，待取得原包检查机械绑定。下一步优先在独立 Unity 预览中核对 FBX 轴向、座椅锚点和 Game04 双臂支撑。旧碰撞长度 1100 mm，保留原回放基线，勿直接换皮。后续分别评估脚轮扫掠、摇杆、LOD 和 PICO。手推圈另阶段。
