@@ -45,7 +45,7 @@
 - [x] 运动表现分析：活动范围/速度/稳定性/分指能力
 - [x] 主动参与程度分析（结合 EMG 与设备辅助状态）
 - [x] 康复前后对比报告
-- [ ] NeuralifeHandAssessmentLab 场景
+- [x] NeuralifeHandAssessmentLab 场景
 
 ## 模块 6：BCI 多模态联动（P2）
 
@@ -105,3 +105,11 @@
   不算/全指循环/进度单调/错误路径）。EditMode 72/72（+6 r8），一次全绿。
   下一轮建议：NeuralifeHandAssessmentLab 场景（评估链闭环），或训练任务
   场景化（任务引擎接 GloveRehabRuntime 实时帧）。
+- r9 (2026-12-15)：GloveAssessmentController（评估链挂载：runtime 管线帧
+  →运动表现/参与度/分类记录三分析器同帧共享；assist 开关由操作员协议侧
+  控制逐 tick 分账；EMG 代理透传；基线对比 CSV 一键输出）+
+  NeuralifeHandAssessmentLabBuilder + 场景入库（Elena 手+runtime+评估
+  控制器+HUD+第一人称相机）+5 测试（三分析器同帧累积/assist 分段/基线
+  对比自零/null runtime 安全/场景验收）。EditMode 77/77（+5 r9）。
+  **模块 5 全部完成**。下一轮建议：模块 4 后三项（抓握水杯/捏取/双手
+  协作）或训练任务场景化（GloveLab 内挂 GloveTrainingTasks 实时驱动）。
