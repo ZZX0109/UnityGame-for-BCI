@@ -81,6 +81,33 @@ namespace Neuralife.Wheelchair.Tests
             Assert.AreEqual(1,System.Text.RegularExpressions.Regex.Matches(events,",blocked_end,").Count);
         }
 
+#if UNITY_EDITOR
+        [TestCase("95dccf72f41945d4b32753e5faf39f1c",716)]
+        [TestCase("14b8184b2b334eedb38edf1524b1310b",421)]
+        public void ArchivedCommandsReproduceRoute(string id,int count)
+        {
+            room.enabled = false;
+            string folder = "Evidence/Wheelchair/Docking/"+id;
+            room.BeginReplay(folder,"BuildOutput/Wheelchair");
+            Assert.Throws<System.InvalidOperationException>(() => Samples(1,confirm:true));
+            for (int step=0;step<count+1;step++) room.StepReplay();
+            Assert.IsFalse(room.Authorized);
+            StringAssert.Contains(id,ReadLog("session.json"));
+            foreach (var name in new[]{"drive.csv","events.csv"})
+            {
+                var expected = System.IO.File.ReadAllLines(folder+"/"+name);
+                var actual = ReadLog(name).TrimEnd().Split('\n');
+                Assert.AreEqual(expected.Length,actual.Length);
+                for (int i=1;i<actual.Length;i++)
+                {
+                    var row = actual[i].TrimEnd();
+                    Assert.AreNotEqual(id,row.Split(',')[0]);
+                    Assert.AreEqual(expected[i].Substring(32),row.Substring(32),name+" row "+i);
+                }
+            }
+        }
+#endif
+
         [UnityTest]
         public IEnumerator DesktopViews()
         {

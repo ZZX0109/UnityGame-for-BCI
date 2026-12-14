@@ -111,6 +111,48 @@ namespace Neuralife.Wheelchair
             PicoRig.Attach(view, Axle,p.eyeHeight);
         }
 
+        [Tooltip("Desktop only. Folder containing session.json, drive.csv and events.csv. Leave empty for live input.")]
+        public string replayFolder;
+        TrialReplay replay;
+        string replayState;
+        string replayRoot;
+
+        void Start()
+        {
+            if (string.IsNullOrWhiteSpace(replayFolder)) return;
+            try { BeginReplay(replayFolder, Application.persistentDataPath); }
+            catch (System.Exception e)
+            {
+                replayState = "Replay rejected";
+                Debug.LogError($"Replay rejected: {e.Message}");
+            }
+        }
+
+        public void BeginReplay(string folder, string outputRoot)
+        {
+            if (PicoXR.Requested || log != null || replayState != null)
+                throw new System.InvalidOperationException("Replay requires a fresh desktop scene");
+            replay = new TrialReplay(folder,profile,Task.Target,Time.fixedDeltaTime);
+            replayRoot = outputRoot;
+            SetDoor(replay.Width);
+            replayState = "Replay";
+        }
+
+        void EndReplay(string status)
+        {
+            drive.Stop();
+            replayState = status;
+            log?.Flush();
+        }
+
+        public void StepReplay()
+        {
+            if (replayState != "Replay") return;
+            var input = replay.Next(SetDoor,Interrupt);
+            ApplySample(input,"Replay",replayRoot);
+            if (replay.Step == replay.Count) EndReplay("Replay complete");
+        }
+
         void Interrupt()
         {
             if (drive.Authorized) log?.Event("drive_disabled","interrupted");
@@ -118,12 +160,28 @@ namespace Neuralife.Wheelchair
             valid = confirm = park = false;
             stick = Vector2.zero;
         }
-        void OnApplicationFocus(bool focus) { unfocused = !focus; if (!focus) Interrupt(); }
-        void OnApplicationPause(bool pause) { paused = pause; if (pause) Interrupt(); }
+        void OnApplicationFocus(bool focus) { unfocused = !focus; if (!focus) Suspend(); }
+        void OnApplicationPause(bool pause) { paused = pause; if (pause) Suspend(); }
+
+        void Suspend()
+        {
+            if (replayState == "Replay") EndReplay("Replay cancelled");
+            else if (replayState == null) Interrupt();
+        }
 
         void Update()
         {
-            if (paused || unfocused) { Interrupt(); return; }
+            if (paused || unfocused) { Suspend(); return; }
+            if (replayState != null)
+            {
+                var keys = Keyboard.current;
+                if (keys != null)
+                {
+                    if (keys.tabKey.wasPressedThisFrame) TopView = !TopView;
+                    if (keys.escapeKey.isPressed || keys.spaceKey.isPressed) Suspend();
+                }
+                return;
+            }
             stamp = Time.realtimeSinceStartupAsDouble;
             if (PicoXR.Requested)
             {
@@ -174,6 +232,7 @@ namespace Neuralife.Wheelchair
 
         void FixedUpdate()
         {
+            if (replayState != null) { if (paused || unfocused) Suspend(); else StepReplay(); return; }
             var sample = new DriveSample { Axis = stick, Valid = valid, Confirm = confirm, Slow = slow,
                 Park = park, Age = valid ? Time.realtimeSinceStartupAsDouble-stamp : 0 };
             confirm = park = false;
@@ -184,8 +243,14 @@ namespace Neuralife.Wheelchair
         // Live controls and fixed-step replay both go through the same movement and task gates.
         public void Advance(DriveSample sample, string source, string root)
         {
+            if (replayState != null) throw new System.InvalidOperationException("Replay owns this trial");
+            ApplySample(sample,source,root);
+        }
+
+        void ApplySample(DriveSample sample, string source, string root)
+        {
             float dt = Time.fixedDeltaTime;
-            log ??= new TrialRecorder(System.IO.Path.Combine(root,"Wheelchair"),source,profile,doorWidth,dt,Task.Target);
+            log ??= new TrialRecorder(System.IO.Path.Combine(root,"Wheelchair"),source,profile,doorWidth,dt,Task.Target,replay?.TrialId);
             sample.Valid &= sample.Age >= 0 && sample.Age <= profile.timeout && sample.Axis.sqrMagnitude <= 2.01f;
             bool prior = drive.Authorized;
             drive.Tick(sample.Axis,sample.Valid && !sample.Park,sample.Age,sample.Confirm,sample.Slow,dt);
@@ -206,10 +271,10 @@ namespace Neuralife.Wheelchair
         void OnGUI()
         {
             if (PicoXR.Requested) return;
-            GUI.Box(new Rect(12,12,420,116),$"Desktop | {(drive.Authorized ? "Driving" : "Parked")} | {drive.Speed:F2} m/s | Door {doorWidth:F2} m\n" +
-                "Enter enable at neutral   WASD drive   Shift creep\nSpace park   Tab view   Arrows look   Home center\n" +
+            GUI.Box(new Rect(12,12,420,116),$"{replayState ?? "Desktop"} | {(drive.Authorized ? "Driving" : "Parked")} | {drive.Speed:F2} m/s | Door {doorWidth:F2} m\n" +
+                (replayState == null ? "Enter enable at neutral   WASD drive   Shift creep\nSpace park   Tab view   Arrows look   Home center\n" : $"Step {replay?.Step}/{replay?.Count}   Tab view   Esc cancel\nRestart scene to change source\n") +
                  (log == null ? "Clear the doorway, then turn right\n" : $"{(Task.Docked ? "DOCKED" : Task.PassedDoor ? "Turn right and park" : "Clear door")} | {Task.Distance:F2} m | {Task.HeadingError:F1} deg\n") +
-                (Guard.Hit ?? "Park before door: 1 / 2 / 3 / 4 change width"));
+                (Guard.Hit ?? (replayState == null ? "Park before door: 1 / 2 / 3 / 4 change width" : "")));
         }
     }
 }

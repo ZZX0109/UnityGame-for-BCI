@@ -7,14 +7,16 @@ namespace Neuralife.Wheelchair
     public sealed class TrialRecorder : IDisposable
     {
         [Serializable]
-        class Session
+        internal class Session
         {
-            public string trial_id, input_source, unity, build_sha, scene_version = "indoor-2";
+            public string replay_of, trial_id, input_source, unity, build_sha, scene_version = "indoor-2";
             public WheelchairProfile chair_profile;
             public float door_width_m, fixed_dt_s;
             public Vector2 dock_xz_m;
         }
 
+        internal const string Header = "trial_id,t_us,input_source,stick_x,stick_y,cmd_v,cmd_yaw_rate,actual_v,actual_yaw_rate,x_m,z_m,yaw_deg,wheel_left_rad,wheel_right_rad,valid,confirm,slow,park,authorized,age_s,dock_error_m,heading_error_deg";
+        internal const string EventHeader = "trial_id,t_us,event_id,event_type,object_id,chair_part,reason,assist_mode";
         readonly string id = Guid.NewGuid().ToString("N");
         readonly StreamWriter drive, events;
         readonly string source;
@@ -22,21 +24,21 @@ namespace Neuralife.Wheelchair
         long tick, us;
         public readonly string Folder;
 
-        public TrialRecorder(string root, string source, WheelchairProfile profile, float width, float dt, Vector2 dock)
+        public TrialRecorder(string root, string source, WheelchairProfile profile, float width, float dt, Vector2 dock, string replayOf = null)
         {
             this.source = source;
             Folder = Path.Combine(root, id);
             Directory.CreateDirectory(Folder);
             var session = new Session {
-                trial_id = id, input_source = source, unity = Application.unityVersion,
+                replay_of = replayOf, trial_id = id, input_source = source, unity = Application.unityVersion,
                 build_sha = Environment.GetEnvironmentVariable("NEURALIFE_BUILD_SHA") ?? "unknown",
                 chair_profile = profile, door_width_m = width, fixed_dt_s = dt, dock_xz_m = dock
             };
             File.WriteAllText(Path.Combine(Folder,"session.json"),JsonUtility.ToJson(session,true));
             drive = new StreamWriter(Path.Combine(Folder,"drive.csv"));
             events = new StreamWriter(Path.Combine(Folder,"events.csv"));
-            drive.WriteLine("trial_id,t_us,input_source,stick_x,stick_y,cmd_v,cmd_yaw_rate,actual_v,actual_yaw_rate,x_m,z_m,yaw_deg,wheel_left_rad,wheel_right_rad,valid,confirm,slow,park,authorized,age_s,dock_error_m,heading_error_deg");
-            events.WriteLine("trial_id,t_us,event_id,event_type,object_id,chair_part,reason,assist_mode");
+            drive.WriteLine(Header);
+            events.WriteLine(EventHeader);
         }
 
         public void Event(string kind, string reason="", string hit=null)

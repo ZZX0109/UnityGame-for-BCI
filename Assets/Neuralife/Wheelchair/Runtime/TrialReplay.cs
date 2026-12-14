@@ -1,0 +1,81 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using UnityEngine;
+
+namespace Neuralife.Wheelchair
+{
+    // Parse the entire command stream before giving replay control of the chair.
+    // Recorded poses, speeds and outcomes never drive the simulation.
+    public sealed class TrialReplay
+    {
+        readonly List<DriveSample> inputs = new List<DriveSample>();
+        readonly Dictionary<long,List<string[]>> changes = new Dictionary<long,List<string[]>>();
+        readonly float dt;
+        public readonly float Width;
+        public int Step { get; private set; }
+        public int Count => inputs.Count;
+        public string TrialId { get; }
+        long TimeUs(int step) => (long)Math.Round(step * (double)dt * 1000000);
+
+        static float Number(string field)
+        {
+            float f = float.Parse(field,NumberStyles.Float,CultureInfo.InvariantCulture);
+            if (float.IsNaN(f) || float.IsInfinity(f)) throw new InvalidDataException("Non-finite replay value");
+            return f;
+        }
+
+        public TrialReplay(string folder, WheelchairProfile profile, Vector2 dock, float timestep)
+        {
+            dt = timestep;
+            var session = JsonUtility.FromJson<TrialRecorder.Session>(File.ReadAllText(Path.Combine(folder,"session.json")));
+            TrialId = session.trial_id;
+            Width = session.door_width_m;
+            if (string.IsNullOrEmpty(TrialId) || session.scene_version != "indoor-2" ||
+                session.fixed_dt_s != dt || session.dock_xz_m != dock || !(Width > 0 && Width < 2) ||
+                JsonUtility.ToJson(session.chair_profile) != JsonUtility.ToJson(profile))
+                throw new InvalidDataException("Incompatible wheelchair session");
+
+            using var rows = File.OpenText(Path.Combine(folder,"drive.csv"));
+            if (rows.ReadLine() != TrialRecorder.Header) throw new InvalidDataException("Unknown drive schema");
+            string line;
+            while ((line = rows.ReadLine()) != null)
+            {
+                var r = line.Split(',');
+                if (r.Length != 22 || r[0] != TrialId || r[2] != session.input_source ||
+                    long.Parse(r[1],CultureInfo.InvariantCulture) != TimeUs(inputs.Count))
+                    throw new InvalidDataException($"Invalid replay sequence at step {inputs.Count}");
+                inputs.Add(new DriveSample {
+                    Axis = new Vector2(Number(r[3]),Number(r[4])), Valid = bool.Parse(r[14]),
+                    Confirm = bool.Parse(r[15]), Slow = bool.Parse(r[16]), Park = bool.Parse(r[17]),
+                    Age = double.Parse(r[19],NumberStyles.Float,CultureInfo.InvariantCulture)
+                });
+            }
+            if (Count == 0) throw new InvalidDataException("Empty replay");
+
+            using var events = File.OpenText(Path.Combine(folder,"events.csv"));
+            if (events.ReadLine() != TrialRecorder.EventHeader) throw new InvalidDataException("Unknown event schema");
+            while ((line = events.ReadLine()) != null)
+            {
+                var r = line.Split(',');
+                if (r.Length != 8 || r[0] != TrialId) throw new InvalidDataException("Invalid replay event");
+                if (r[3] != "door_width" && !(r[3] == "drive_disabled" && r[6] == "interrupted")) continue;
+                long us = long.Parse(r[1],CultureInfo.InvariantCulture);
+                if (r[3] == "door_width" && !(Number(r[6]) > 0 && Number(r[6]) < 2))
+                    throw new InvalidDataException("Invalid replay door width");
+                if (!changes.TryGetValue(us,out var list)) changes[us] = list = new List<string[]>();
+                list.Add(r);
+            }
+        }
+
+        public DriveSample Next(Action<float> setDoor, Action interrupt)
+        {
+            if (changes.TryGetValue(TimeUs(Step),out var list))
+                foreach (var change in list)
+                    if (change[3] == "door_width") setDoor(Number(change[6]));
+                    else interrupt();
+            return inputs[Step++];
+        }
+    }
+}

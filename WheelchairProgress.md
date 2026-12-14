@@ -21,3 +21,10 @@
 - 实际场景 PlayMode 专项 BuildOutput/Wheelchair/dock2.xml 两项通过。固定步注入 Replay 命令，经同一 Advance、差速与车体扫掠执行。证据在 Evidence/Wheelchair/Docking 下。95dc 开头的路线共 716 步，6.28 s 过门，8.12 s 在错误位置驻车，重新授权后转弯，13.78 s 驻车，14.26 s 记录达标，误差 1.72 mm、0.30°。14.28 s 注入失效，取消达标，保持前推未能重新授权。14b8 开头的窄门共 421 步，0.60 m 门前左扶手在 4.86 s 受阻，7.62 s 倒车退出。首测发现减速后微小前进令一次受阻分裂为三次，现对保持同向且位移不足 5 mm 的连续顶压合并，复测仅一对起止事件。
 - 实时模式写到 Application.persistentDataPath/Wheelchair/试次ID，首次授权请求或驻车开始，退出场景结束。t_us 为固定步开始时刻，位姿为该步执行后世界坐标，yaw_deg 右转为正，角速率 rad/s 左转为正，轮角为累计 rad。age_s 是 Unity 采样年龄。没有设置 NEURALIFE_BUILD_SHA 时 build_sha 为 unknown。样本仅为模拟。首次测试 CSV 共享读冲突已修正。
 - 下一轮实现从已导出 CSV 在桌面逐步回放和轨迹事件比对，防止实时与回放串写。补输入失效、驻车时视角校准以及启动时重叠反例，检查真机条件。PICO、手动全路线、取杯、旧关卡回归待测。
+
+### 2026-12-14 第三轮 · 桌面 CSV 回放
+
+- 在 WheelchairIndoor 场景选同名根节点，Inspector 的 Replay Folder 填 Evidence/Wheelchair/Docking/95dccf72f41945d4b32753e5faf39f1c 后 Play，或填 Evidence/Wheelchair/Docking/14b8184b2b334eedb38edf1524b1310b 看窄门退车。Tab 切视角，Esc、Space 或失焦取消。退 Play 清空字段可恢复手动。第一条样例在成功后特意模拟失追，最终撤销驻车达标。
+- 加载前核对试次来源、场景及车体配置、固定步长、时间序列。以原始命令重新走差速与碰撞流程，不直接写入归档位姿。回放有独立试次号和 replay_of，禁止实时命令写入同一试次。仅适配当前 indoor-2 导出格式。
+- BuildOutput/Wheelchair/csv.xml 两个 PlayMode 用例均通过。实载场景后用 StepReplay 驱动，716 + 421 = 1137 步、12 + 4 = 16 条事件逐行对照，除试次 ID 外与归档一致。包括终点坐标与航向，按 CSV 记录精度差值为零。测试同时验证拒绝插入实时控制和末尾多步。尚未验证 Inspector 手动启动或 PICO 回放，T11 待真机。
+- 下一轮补实时输入中断与恢复、校准视角和起点重叠测试，检查桌边可达性，准备 D6 坐姿适配。未推送本轮代码。
