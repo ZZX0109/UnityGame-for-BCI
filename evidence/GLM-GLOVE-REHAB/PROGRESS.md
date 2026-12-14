@@ -41,10 +41,10 @@
 
 ## 模块 5：手功能评估（P1）
 
-- [ ] 自主 vs 辅助运动分类记录（lane 对比）
+- [x] 自主 vs 辅助运动分类记录（lane 对比）
 - [x] 运动表现分析：活动范围/速度/稳定性/分指能力
 - [x] 主动参与程度分析（结合 EMG 与设备辅助状态）
-- [ ] 康复前后对比报告
+- [x] 康复前后对比报告
 - [ ] NeuralifeHandAssessmentLab 场景
 
 ## 模块 6：BCI 多模态联动（P2）
@@ -91,3 +91,9 @@
   全主动与全辅助边界/EMG 共统计不改变指数/错误路径）。EditMode 60/60
   （+5 r6）。**算法八项全部完成**。下一轮建议：模块 4 握球/松球+单指
   训练任务（场景化），或模块 5 自主 vs 辅助分类记录+前后对比报告。
+- r7 (2026-12-14)：GloveSessionClassifier（自主 vs 辅助分类记录：逐 tick
+  assist 标记→连续同状态分段，自主做功占比+分段 CSV，静止 tick 不稀释
+  占比）+GloveComparisonReport（前后对比：逐指 ROM/速度/稳定性 delta 表+
+  分指能力汇总行，不变文化 CSV）。EditMode 66/66（+6 r7）。模块 5 仅剩
+  NeuralifeHandAssessmentLab 场景。下一轮建议：模块 4 握球/松球+单指训练
+  任务（场景化），或直接搭 AssessmentLab 场景闭环评估链。
