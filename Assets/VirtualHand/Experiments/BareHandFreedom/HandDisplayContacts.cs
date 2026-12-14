@@ -77,6 +77,8 @@ namespace Neuralife.VirtualHand
                     if (self && b.finger == Palm && (i % 3 == 0 || i == 1)) continue;
                     Vector3 shift = delta[a.finger] - other.delta[b.finger];
                     float radius = a.r + b.r;
+                    // The thumb pad and distal phalanx taper towards the tips.
+                    if (self && a.finger == 0 && b.finger != Palm) radius *= .79f;
                     Vector3 gap = Gap(a.a + shift, a.b + shift, b.a, b.b);
                     if (gap.sqrMagnitude >= radius*radius) continue;
                     float depth = radius - gap.magnitude;
