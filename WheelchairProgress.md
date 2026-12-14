@@ -38,3 +38,7 @@
 - 用户确认只接手腕手掌。Runtime/SeatedDriver.cs 加载 RehabChair 和 ElenaDriveHands。来源及 CC BY-SA 4.0 见 Design/Wheelchair/Elena.md。左手放松，右手为预设握姿，与摇杆在水平面同步移动，每轴最多 7 mm。无光学手、无接触授权抓取、无肩肘控制。控制面板按钮为装饰。俯视或侧看能看到腕端截面。
 - Unity 菜单 Neuralife → Wheelchair → First person。Enter 授权，WASD 驾驶，Space 驻车，方向键转头及俯仰，Home 回正，Tab 切俯视。桌面眼高 1.168 m。驾驶过程中请勿开另一实例测试。
 - BuildOutput/Wheelchair/driverFinal.xml 7 项通过。driving.png、vehicle.png、grip.png、turn.png 为实拍相机输出。Blender drive_fit.py 中立与八向端点检查手部和椅面、摇杆，未检出相交，最近间距左右扶手 0.19/0.29 mm，握把 0.27 mm。非全轨迹或真实动力学验证。indoor-3 调整脚踏、靠背、控制面板和后脚轮碰撞，旧 indoor-2 回放保留原碰撞。下一步独立处理取杯时的驱动切换，保留本驾驶预览，不引入完整肩肘作为驾驶依赖。PICO 仍待测。
+
+### D7 桌面布局预检（2026-12-14 14:00）
+49ddc4c 已默认鼠标对准杆帽、按住左键拖动、松手驻车，M 切键盘。manual.xml 定向测试通过。Unity PID 31916 正打开驾驶场景，未重启或更改运行代码。
+运行 python Design/Wheelchair/reach_check.py BuildOutput/Wheelchair/Wheelchair/085ec49ab9f94d6789a438c8f03c6cb0 --shoulder .18 1.04 0 --reach .70。肩点和可达距离为假设。indoor-3 归档 14.26 s 驻车时，杯心 (2.10,.805,4.40)，杯垫从 z=4.60 换到 4.20 后，右肩至放置杯心距离从 730 降到 684 mm，取杯 678 mm。650 mm 反例不满足，700 mm 仅 docked 满足，远停、未稳、14.28 s 失追取消均排除。仅离线几何筛查，未测人体或接触。下一步接入驻车取杯阶段、固定桌面圆柱和显式切回驾驶，检查手臂路径及真实可达范围。PICO 待真机。
