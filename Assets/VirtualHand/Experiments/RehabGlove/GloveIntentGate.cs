@@ -70,6 +70,14 @@ namespace Neuralife.VirtualHand.RehabGlove
 
         public GloveIntentState State => _state;
 
+        /// <summary>The configured thresholds/tuning (read-back for
+        /// mounts that rebuild the gate on tuning changes).</summary>
+        public float IntentThreshold => _intentThreshold;
+        public float EmgThreshold => _emgThreshold;
+        public float ArmSeconds => _armSeconds;
+        public float ReleaseSeconds => _releaseSeconds;
+        public bool RequireEmg => _requireEmg;
+
         /// <summary>True when device assistance may drive the hand.</summary>
         public bool Permit => _permit;
 
