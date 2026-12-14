@@ -18,9 +18,26 @@ namespace Neuralife.Wheelchair
         float ThrowPixels => Mathf.Clamp(Screen.height*.105f,48,140);
         Vector3 Cap => view.WorldToScreenPoint(driver.Target);
 
+        public bool AtTable { get; private set; }
+
+        public void ToggleTable()
+        {
+            if (PicoXR.Requested || replayState != null) return;
+            if (!AtTable && (!Task.Docked || drive.Authorized || confirm || !valid))
+            {
+                log?.Event("table_denied","not_docked");
+                return;
+            }
+            AtTable = !AtTable;
+            driver.Release();
+            stick = Vector2.zero;
+            confirm = park = false;
+            log?.Event(AtTable ? "table_enter" : "table_exit");
+        }
+
         public void HandInput(Vector2 offset, bool pressed, bool held)
         {
-            if (!Manual) return;
+            if (!Manual || AtTable) return;
             bool prior = driver.Holding;
             stick = driver.Manipulate(offset,pressed,held);
             // Preserve the explicit park request until the next physics tick.
@@ -98,6 +115,19 @@ namespace Neuralife.Wheelchair
             Box("South",new Vector3(2,1,3),new Vector3(2,2,.1f),wall);
             Box("Start",new Vector3(0,1,-1),new Vector3(2,2,.1f),wall);
             Box("Table",new Vector3(2.4f,p.tableHeight-.03f,4.5f),new Vector3(.8f,.06f,1.5f),new Color(.75f,.46f,.25f));
+            // Fixed layout references only. No pickup authority or changes to replay collisions.
+            void Marker(string label,float z,float diameter,float height,Color color)
+            {
+                var marker = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                marker.name = label;
+                marker.GetComponent<Collider>().enabled = false;
+                marker.transform.SetParent(transform,false);
+                marker.transform.localPosition = new Vector3(2.10f,p.tableHeight+height/2,z);
+                marker.transform.localScale = new Vector3(diameter,height/2,diameter);
+                marker.GetComponent<Renderer>().material.color = color;
+            }
+            Marker("Cup reference",4.40f,.07f,.09f,new Color(.93f,.55f,.17f));
+            Marker("Placement pad",4.20f,.13f,.002f,new Color(.06f,.52f,.55f));
             Box("Seat",new Vector3(0,p.seatHeight-.06f,.09f),new Vector3(.49f,.12f,.5f),frame,true);
             Box("Back",new Vector3(0,.79f,-.205f),new Vector3(.5f,.72f,.21f),frame,true);
             Box("Rear",new Vector3(0,.105f,-.27f),new Vector3(.45f,.09f,.16f),frame,true);
@@ -229,6 +259,12 @@ namespace Neuralife.Wheelchair
                 var k = Keyboard.current;
                 if (k == null) { Interrupt(); return; }
                 if (k.escapeKey.isPressed) { Interrupt(); return; }
+                if (k.cKey.wasPressedThisFrame) { ToggleTable(); return; }
+                if (AtTable)
+                {
+                    valid = true;
+                    return;
+                }
                 park |= k.spaceKey.isPressed;
                 if (k.mKey.wasPressedThisFrame)
                 {
@@ -303,6 +339,11 @@ namespace Neuralife.Wheelchair
         public void Advance(DriveSample sample, string source, string root)
         {
             if (replayState != null) throw new System.InvalidOperationException("Replay owns this trial");
+            if (AtTable)
+            {
+                sample.Axis = Vector2.zero;
+                sample.Confirm = false;
+            }
             ApplySample(sample,source,root);
         }
 
@@ -319,7 +360,7 @@ namespace Neuralife.Wheelchair
             Vector2 delta = DifferentialDrive.Wheels(v,omega,profile.track)*(dt*fraction/profile.radius);
             angles += delta;
             driver.Roll(delta);
-            if (Manual && source == "Desktop")
+            if (AtTable || (Manual && source == "Desktop"))
             {
                 if (!drive.Authorized && driver.Holding) driver.Release();
             }
@@ -337,7 +378,9 @@ namespace Neuralife.Wheelchair
             string controls = Manual
                 ? "Mouse: aim at cap, hold left + drag to drive\nRelease to park   M keyboard   Tab view   Arrows look\n"
                 : "Enter enable at neutral   WASD drive   Shift creep\nSpace park   M hand   Tab view   Arrows look   Home center\n";
-            if (Manual && !TopView && Cap.z > 0)
+            if (AtTable) controls = "Table layout only - drive locked\nC return to driving\n";
+            else if (Task.Docked) controls = "C inspect cup layout\n" + controls.Substring(controls.IndexOf('\n')+1);
+            if (!AtTable && Manual && !TopView && Cap.z > 0)
             {
                 var point = Cap;
                 var rect = new Rect(point.x-68,Screen.height-point.y-59,136,29);

@@ -89,6 +89,8 @@ namespace Neuralife.Wheelchair.Tests
             room.HandInput(Vector2.zero,true,true);
             room.SendMessage("FixedUpdate");
             Assert.IsFalse(room.Task.Parked);
+            room.ToggleTable();
+            Assert.IsFalse(room.AtTable);
             int settle = Mathf.CeilToInt(.5f/Time.fixedDeltaTime);
             for (int i=0;i<settle;i++)
             {
@@ -96,6 +98,22 @@ namespace Neuralife.Wheelchair.Tests
                 room.SendMessage("FixedUpdate");
                 Assert.AreEqual(i==settle-1,room.Task.Docked);
             }
+            room.ToggleTable();
+            Assert.IsTrue(room.AtTable);
+            var parked = room.Axle.position;
+            var cup = room.transform.Find("Cup reference");
+            Assert.Less(Vector3.Distance(cup.position,new Vector3(2.1f,room.profile.tableHeight+.045f,4.4f)),.0001f);
+            Assert.IsFalse(cup.IsChildOf(room.Axle));
+            room.Advance(new DriveSample{Valid=true,Confirm=true},"Desktop","BuildOutput/Wheelchair");
+            room.Advance(new DriveSample{Valid=true,Axis=Vector2.up},"Desktop","BuildOutput/Wheelchair");
+            Assert.IsFalse(room.Authorized);
+            Assert.AreEqual(parked,room.Axle.position);
+            room.ToggleTable();
+            Assert.IsFalse(room.AtTable);
+            Assert.IsFalse(room.Authorized);
+            room.HandInput(Vector2.zero,true,true);
+            room.SendMessage("FixedUpdate");
+            Assert.IsTrue(room.Authorized);
         }
     }
 }

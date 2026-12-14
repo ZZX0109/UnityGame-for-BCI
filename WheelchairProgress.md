@@ -46,3 +46,7 @@
 ### D5 → D7 驻车信号修正（2026-12-14 15:00）
 检查 49ddc4c 的 manual.xml 通过项及 edaf27e30ae642038962982cdc9dc0ca/drive.csv，松手末帧 authorized=False 但 park=False。手控松手和空格原本都会走 Interrupt 清除 park，导致停下却无法达到 Docked。改为松手保留 park 至物理采样，空格清空杆量和确认请求，失焦仍走中断。补 DriverFitTests.DrivingView 明确断言松手驻车、重新握杆取消驻车、目标位 0.5 秒稳定后达标。目标位用测试布置，非全程驾驶。
 Unity 2022.3.62f3c1 Roslyn 按 Bee 响应文件独立编译 Runtime 和 PlayTests 成功，输出 BuildOutput/Wheelchair/Neuralife.Wheelchair*.dll。PID 31916 仍在驾驶预览，未另开 Unity。新增断言待退出预览后运行，旧 manual.xml 不算新验证。下一步先跑该项，再接取杯阶段。
+
+### D7 桌面阶段切换（2026-12-14 16:00）
+Unity 2022.3.62f3c1 定向 PlayMode DriverFitTests.DrivingView 通过，见 BuildOutput/Wheelchair/tableGate.xml 和 tableGate.log。覆盖手控松手驻车、重新握杆取消、目标位稳定 0.5 秒、未稳拒绝、进入后屏蔽驾驶确认与前进、退出后需重新授权。测试将车移到门后及停车位，未跑全程驾驶。未测试物理键盘空格。
+桌面 DOCKED 后按 C 进入观察，C 退出。新增 table_denied/table_enter/table_exit 事件。世界固定橙色圆柱与青色垫仅作布局参照，未开启碰撞或抓取。下一步独立接入右手离杆及圆柱接触授权，验证过远和穿桌反例，再做抬放。PICO 待真机。
