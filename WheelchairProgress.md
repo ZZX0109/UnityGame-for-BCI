@@ -32,3 +32,9 @@
 ### 六轮坐姿样板 · 优先核对上肢空间
 - Design/Wheelchair/SeatedStudy.blend 和 FBX 为本地原创布局，Blender 5.2.3，layout.py 重建。参考 https://hub.permobil.com/hubfs/EMEA%20Travel%20Campaign_June%202022/Permobil%20M3%20Corpus_Wheelchair%20Specification.pdf 的外廓。长宽高 1016×680×1150 mm，三角面 30072，6 材质。工程假设为座高 490 mm、扶手高 720 mm、摇杆顶高 812 mm。Fit.png 仅为前臂手掌体积参考，不含真实骨骼。无第三方模型内容。
 - Tijerín Art Studio https://sketchfab.com/3d-models/compact-electric-wheelchair-rigg-100-free-1a0023c0c80e4fee9e8a75d2ce04d50d 元数据 CC BY 4.0，下载接口 401，待取得原包检查机械绑定。下一步优先在独立 Unity 预览中核对 FBX 轴向、座椅锚点和 Game04 双臂支撑。旧碰撞长度 1100 mm，保留原回放基线，勿直接换皮。后续分别评估脚轮扫掠、摇杆、LOD 和 PICO。手推圈另阶段。
+
+### 六轮车与 Game04 双腕驾驶预览
+
+- 用户确认只接手腕手掌。Runtime/SeatedDriver.cs 加载 RehabChair 和 ElenaDriveHands。来源及 CC BY-SA 4.0 见 Design/Wheelchair/Elena.md。左手放松，右手为预设握姿，与摇杆在水平面同步移动，每轴最多 7 mm。无光学手、无接触授权抓取、无肩肘控制。控制面板按钮为装饰。俯视或侧看能看到腕端截面。
+- Unity 菜单 Neuralife → Wheelchair → First person。Enter 授权，WASD 驾驶，Space 驻车，方向键转头及俯仰，Home 回正，Tab 切俯视。桌面眼高 1.168 m。驾驶过程中请勿开另一实例测试。
+- BuildOutput/Wheelchair/driverFinal.xml 7 项通过。driving.png、vehicle.png、grip.png、turn.png 为实拍相机输出。Blender drive_fit.py 中立与八向端点检查手部和椅面、摇杆，未检出相交，最近间距左右扶手 0.19/0.29 mm，握把 0.27 mm。非全轨迹或真实动力学验证。indoor-3 调整脚踏、靠背、控制面板和后脚轮碰撞，旧 indoor-2 回放保留原碰撞。下一步独立处理取杯时的驱动切换，保留本驾驶预览，不引入完整肩肘作为驾驶依赖。PICO 仍待测。

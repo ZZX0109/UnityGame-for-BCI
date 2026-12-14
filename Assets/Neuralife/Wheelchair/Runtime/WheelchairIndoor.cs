@@ -12,7 +12,7 @@ namespace Neuralife.Wheelchair
         public Transform Axle { get; private set; }
         public readonly ChairCollisionGuard Guard = new ChairCollisionGuard();
         readonly Transform[] jamb = new Transform[2];
-        readonly Transform[] wheels = new Transform[2];
+        SeatedDriver driver;
         readonly Color wall = new Color(.49f,.64f,.71f), frame = new Color(.12f,.2f,.27f);
         DifferentialDrive drive;
         Camera view;
@@ -20,7 +20,7 @@ namespace Neuralife.Wheelchair
         public bool TopView { get; set; }
         bool valid, confirm, slow, paused, unfocused;
         double stamp;
-        float look;
+        float look, pitch = 28;
         bool park;
         Vector2 angles;
         TrialRecorder log;
@@ -30,17 +30,13 @@ namespace Neuralife.Wheelchair
 
         Transform Box(string label, Vector3 pos, Vector3 size, Color color, bool chair = false)
         {
-            var t = GameObject.CreatePrimitive(PrimitiveType.Cube).transform;
+            var t = chair ? new GameObject(label).transform : GameObject.CreatePrimitive(PrimitiveType.Cube).transform;
             t.name = label;
             t.SetParent(chair ? Axle : transform, false);
             t.localPosition = pos;
             t.localScale = size;
-            t.GetComponent<Renderer>().material.color = color;
-            if (chair)
-            {
-                t.GetComponent<Collider>().enabled = false;
-                Guard.Add(t);
-            }
+            if (chair) Guard.Add(t);
+            else t.GetComponent<Renderer>().material.color = color;
             return t;
         }
 
@@ -63,10 +59,8 @@ namespace Neuralife.Wheelchair
             drive = new DifferentialDrive(p);
             Axle = new GameObject("Drive axle").transform;
             Axle.SetParent(transform, false);
-            var seat = new GameObject("SeatAnchor").transform;
-            seat.SetParent(Axle,false);
-            seat.localPosition = Vector3.up*p.seatHeight;
-            Box("Floor", new Vector3(1,-.05f,2.5f),new Vector3(6,.1f,8),new Color(.73f,.73f,.68f));
+            driver = new SeatedDriver(Axle);
+            Box("Floor", new Vector3(1,-.05f,2.5f),new Vector3(6,.1f,8),new Color(.55f,.57f,.57f));
             for (int i=0;i<2;i++)
             {
                 int s = 2*i-1;
@@ -77,15 +71,8 @@ namespace Neuralife.Wheelchair
                 Box("Armrest "+s,new Vector3(s*.28f,.69f,.13f),new Vector3(.08f,.06f,.5f),frame,true);
                 Box("Caster "+s,new Vector3(s*.24f,.09f,.39f),new Vector3(.07f,.16f,.16f),frame,true);
                 var center = new Vector3(s*p.track/2,p.radius+.002f,0);
-                var wheel = Box("Drive wheel "+s,center,new Vector3(p.width-p.track,2*p.radius,2*p.radius),frame,true);
-                wheel.GetComponent<Renderer>().enabled = false;
-                var disc = wheels[i] = GameObject.CreatePrimitive(PrimitiveType.Cylinder).transform;
-                disc.GetComponent<Collider>().enabled = false;
-                disc.SetParent(Axle,false);
-                disc.localPosition = center;
-                disc.localScale = new Vector3(2*p.radius,(p.width-p.track)/2,2*p.radius);
-                disc.localRotation = Quaternion.Euler(0,0,90);
-                disc.GetComponent<Renderer>().material.color = frame;
+                Box("Drive wheel "+s,center,new Vector3(p.width-p.track,2*p.radius,2*p.radius),frame,true);
+                Box("Rear caster "+s,new Vector3(s*.192f,.09f,-.276f),new Vector3(.108f,.178f,.148f),frame,true);
             }
             SetDoor(doorWidth);
             Box("West",new Vector3(-1,1,4.5f),new Vector3(.1f,2,3),wall);
@@ -95,16 +82,23 @@ namespace Neuralife.Wheelchair
             Box("Start",new Vector3(0,1,-1),new Vector3(2,2,.1f),wall);
             Box("Table",new Vector3(2.4f,p.tableHeight-.03f,4.5f),new Vector3(.8f,.06f,1.5f),new Color(.75f,.46f,.25f));
             Box("Seat",new Vector3(0,p.seatHeight-.06f,.09f),new Vector3(.49f,.12f,.5f),frame,true);
-            Box("Back",new Vector3(0,.67f,-.18f),new Vector3(.5f,.54f,.08f),frame,true);
+            Box("Back",new Vector3(0,.79f,-.205f),new Vector3(.5f,.72f,.21f),frame,true);
             Box("Rear",new Vector3(0,.105f,-.27f),new Vector3(.45f,.09f,.16f),frame,true);
-            Box("Footplate",new Vector3(0,.12f,p.length-.46f),new Vector3(.49f,.05f,.22f),frame,true);
-            Box("Joystick",new Vector3(.28f,.765f,.32f),new Vector3(.05f,.09f,.05f),Color.yellow,true);
+            Box("Footplate",new Vector3(0,.105f,.545f),new Vector3(.43f,.046f,.242f),frame,true);
+            Box("Joystick",new Vector3(.27f,.737f,.298f),new Vector3(.116f,.176f,.196f),Color.yellow,true);
             var sun = new GameObject("Key light").AddComponent<Light>();
             sun.transform.SetParent(transform,false);
             sun.type = LightType.Directional;
             sun.transform.rotation = Quaternion.Euler(55,-30,0);
+            var fill = new GameObject("Cabin fill").AddComponent<Light>();
+            fill.transform.SetParent(transform,false);
+            fill.type = LightType.Directional;
+            fill.transform.rotation = Quaternion.Euler(42,145,0);
+            fill.intensity = .42f;
+            sun.intensity = .78f;
             view = new GameObject("Seated view").AddComponent<Camera>();
             view.tag = "MainCamera";
+            view.fieldOfView = 88f;
             view.nearClipPlane = .035f;
             view.transform.SetParent(Axle,false);
             view.transform.localPosition = Vector3.up*p.eyeHeight;
@@ -133,6 +127,20 @@ namespace Neuralife.Wheelchair
             if (PicoXR.Requested || log != null || replayState != null)
                 throw new System.InvalidOperationException("Replay requires a fresh desktop scene");
             replay = new TrialReplay(folder,profile,Task.Target,Time.fixedDeltaTime);
+            // The former greybox had different collision envelopes and therefore different sweep subdivisions.
+            if (replay.LegacyGeometry)
+            {
+                void Resize(string part, Vector3 center, Vector3 size)
+                {
+                    var t = Axle.Find(part);
+                    t.localPosition = center;
+                    t.localScale = size;
+                }
+                Resize("Back",new Vector3(0,.67f,-.18f),new Vector3(.5f,.54f,.08f));
+                Resize("Footplate",new Vector3(0,.12f,profile.length-.46f),new Vector3(.49f,.05f,.22f));
+                Resize("Joystick",new Vector3(.28f,.765f,.32f),new Vector3(.05f,.09f,.05f));
+                Guard.RestoreGreybox();
+            }
             replayRoot = outputRoot;
             SetDoor(replay.Width);
             replayState = "Replay";
@@ -140,6 +148,7 @@ namespace Neuralife.Wheelchair
 
         void EndReplay(string status)
         {
+            driver.Steer(Vector2.zero);
             drive.Stop();
             replayState = status;
             log?.Flush();
@@ -156,6 +165,7 @@ namespace Neuralife.Wheelchair
         void Interrupt()
         {
             if (drive.Authorized) log?.Event("drive_disabled","interrupted");
+            driver.Steer(Vector2.zero);
             drive.Stop();
             valid = confirm = park = false;
             stick = Vector2.zero;
@@ -205,7 +215,8 @@ namespace Neuralife.Wheelchair
                 slow = k.leftShiftKey.isPressed;
                 if (k.tabKey.wasPressedThisFrame) TopView = !TopView;
                 look += (k.rightArrowKey.ReadValue()-k.leftArrowKey.ReadValue())*90*Time.deltaTime;
-                if (k.homeKey.wasPressedThisFrame) look = 0;
+                pitch = Mathf.Clamp(pitch + (k.downArrowKey.ReadValue()-k.upArrowKey.ReadValue())*70*Time.deltaTime,0,80);
+                if (k.homeKey.wasPressedThisFrame) { look = 0; pitch = 28; }
                 if (!drive.Authorized && Axle.position.z < 2)
                 {
                     if (k.digit1Key.wasPressedThisFrame) SetDoor(1.1f);
@@ -226,7 +237,7 @@ namespace Neuralife.Wheelchair
             else
             {
                 view.transform.localPosition = Vector3.up*profile.eyeHeight;
-                view.transform.localRotation = Quaternion.Euler(15,look,0);
+                view.transform.localRotation = Quaternion.Euler(pitch,look,0);
             }
         }
 
@@ -250,7 +261,7 @@ namespace Neuralife.Wheelchair
         void ApplySample(DriveSample sample, string source, string root)
         {
             float dt = Time.fixedDeltaTime;
-            log ??= new TrialRecorder(System.IO.Path.Combine(root,"Wheelchair"),source,profile,doorWidth,dt,Task.Target,replay?.TrialId);
+            log ??= new TrialRecorder(System.IO.Path.Combine(root,"Wheelchair"),source,profile,doorWidth,dt,Task.Target,replay?.TrialId,replay?.LegacyGeometry == true);
             sample.Valid &= sample.Age >= 0 && sample.Age <= profile.timeout && sample.Axis.sqrMagnitude <= 2.01f;
             bool prior = drive.Authorized;
             drive.Tick(sample.Axis,sample.Valid && !sample.Park,sample.Age,sample.Confirm,sample.Slow,dt);
@@ -259,8 +270,8 @@ namespace Neuralife.Wheelchair
             float fraction = Guard.Move(Axle,v*dt,-omega*dt,profile.sweepResolution);
             Vector2 delta = DifferentialDrive.Wheels(v,omega,profile.track)*(dt*fraction/profile.radius);
             angles += delta;
-            for (int i=0;i<2;i++)
-                wheels[i].Rotate(Vector3.down,delta[i]*Mathf.Rad2Deg,Space.Self);
+            driver.Roll(delta);
+            driver.Steer(drive.Authorized && sample.Axis.magnitude > profile.deadzone ? sample.Axis : Vector2.zero);
             if (fraction < 1) drive.Block();
             Task.Observe(Axle,sample,drive.Authorized,v*fraction,omega*fraction,Guard.Hit,dt,log);
             log.Record(sample,v,omega,fraction,Axle,angles,drive.Authorized,Task,dt);

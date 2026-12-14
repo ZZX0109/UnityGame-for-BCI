@@ -24,13 +24,13 @@ namespace Neuralife.Wheelchair
         long tick, us;
         public readonly string Folder;
 
-        public TrialRecorder(string root, string source, WheelchairProfile profile, float width, float dt, Vector2 dock, string replayOf = null)
+        public TrialRecorder(string root, string source, WheelchairProfile profile, float width, float dt, Vector2 dock, string replayOf = null, bool legacyGeometry = false)
         {
             this.source = source;
             Folder = Path.Combine(root, id);
             Directory.CreateDirectory(Folder);
             var session = new Session {
-                replay_of = replayOf, trial_id = id, input_source = source, unity = Application.unityVersion,
+                scene_version = legacyGeometry ? "indoor-2" : "indoor-3", replay_of = replayOf, trial_id = id, input_source = source, unity = Application.unityVersion,
                 build_sha = Environment.GetEnvironmentVariable("NEURALIFE_BUILD_SHA") ?? "unknown",
                 chair_profile = profile, door_width_m = width, fixed_dt_s = dt, dock_xz_m = dock
             };

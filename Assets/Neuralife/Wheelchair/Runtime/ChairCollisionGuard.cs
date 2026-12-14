@@ -18,6 +18,14 @@ namespace Neuralife.Wheelchair
             radius = Mathf.Max(radius, part.localPosition.magnitude + .5f * part.localScale.magnitude);
         }
 
+        internal void RestoreGreybox()
+        {
+            parts.RemoveAll(t => t.name.StartsWith("Rear caster "));
+            radius = 0;
+            foreach (var t in parts)
+                radius = Mathf.Max(radius,t.localPosition.magnitude + .5f*t.localScale.magnitude);
+        }
+
         bool Clear(Vector3 origin, Quaternion rotation, Vector3 travel)
         {
             foreach (var part in parts)

@@ -1,0 +1,60 @@
+#if UNITY_EDITOR
+using System.Collections;
+using System.Linq;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+using NUnit.Framework;
+
+namespace Neuralife.Wheelchair.Tests
+{
+    public class DriverFitTests
+    {
+        [UnityTest]
+        public IEnumerator DrivingView()
+        {
+            yield return SceneManager.LoadSceneAsync("WheelchairIndoor");
+            yield return null;
+            var room = Object.FindObjectOfType<WheelchairIndoor>();
+            var camera = Camera.main;
+            room.enabled = false;
+            var parts = room.Axle.GetComponentsInChildren<Renderer>();
+            foreach (var r in parts.Where(r => r.name.StartsWith("Elena") || r.name.StartsWith("ElbowPad") || r.name=="Grip" || r.name=="Footrest_L"))
+                Debug.Log(r.name+" "+r.bounds.center.ToString("F4")+" "+r.bounds.size.ToString("F4"));
+            void Capture(string name)
+            {
+                const string path="BuildOutput/Wheelchair/";
+                if (!System.IO.Directory.Exists(path)) return;
+                var rt=RenderTexture.GetTemporary(1280,800,24);
+                var old=RenderTexture.active;
+                var pixels=new Texture2D(1280,800,TextureFormat.RGB24,false);
+                camera.targetTexture=rt;
+                camera.Render();
+                RenderTexture.active=rt;
+                pixels.ReadPixels(new Rect(0,0,1280,800),0,0);
+                System.IO.File.WriteAllBytes(path+name+".png",pixels.EncodeToPNG());
+                camera.targetTexture=null;
+                RenderTexture.active=old;
+                RenderTexture.ReleaseTemporary(rt);
+                Object.Destroy(pixels);
+            }
+            Capture("driving");
+            camera.fieldOfView=55;
+            camera.transform.position=new Vector3(.87f,1.06f,1.36f);
+            camera.transform.LookAt(new Vector3(0,.51f,.12f));
+            Capture("vehicle");
+            camera.transform.position=new Vector3(.06f,.87f,.39f);
+            camera.transform.LookAt(new Vector3(.27f,.77f,.236f));
+            Capture("grip");
+            var grip=parts.Single(r=>r.name=="Grip");
+            var hand=parts.Single(r=>r.name=="Elena_R");
+            Assert.Less(Vector3.Distance(grip.bounds.center,new Vector3(.27f,.799f,.261f)),.001f);
+            var relative=hand.bounds.center-grip.bounds.center;
+            room.Advance(new DriveSample{Valid=true,Confirm=true},"Replay","BuildOutput/Wheelchair");
+            room.Advance(new DriveSample{Valid=true,Axis=Vector2.one},"Replay","BuildOutput/Wheelchair");
+            Capture("turn");
+            Assert.Less(Vector3.Distance(relative,hand.bounds.center-grip.bounds.center),.001f);
+        }
+    }
+}
+#endif

@@ -14,6 +14,7 @@ namespace Neuralife.Wheelchair
         readonly Dictionary<long,List<string[]>> changes = new Dictionary<long,List<string[]>>();
         readonly float dt;
         public readonly float Width;
+        internal readonly bool LegacyGeometry;
         public int Step { get; private set; }
         public int Count => inputs.Count;
         public string TrialId { get; }
@@ -32,7 +33,8 @@ namespace Neuralife.Wheelchair
             var session = JsonUtility.FromJson<TrialRecorder.Session>(File.ReadAllText(Path.Combine(folder,"session.json")));
             TrialId = session.trial_id;
             Width = session.door_width_m;
-            if (string.IsNullOrEmpty(TrialId) || session.scene_version != "indoor-2" ||
+            LegacyGeometry = session.scene_version == "indoor-2";
+            if (string.IsNullOrEmpty(TrialId) || (!LegacyGeometry && session.scene_version != "indoor-3") ||
                 session.fixed_dt_s != dt || session.dock_xz_m != dock || !(Width > 0 && Width < 2) ||
                 JsonUtility.ToJson(session.chair_profile) != JsonUtility.ToJson(profile))
                 throw new InvalidDataException("Incompatible wheelchair session");
