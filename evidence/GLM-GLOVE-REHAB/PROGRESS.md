@@ -135,3 +135,12 @@
   意图驱动模式的数据通路就绪（激活代理→参与度共统计，不做融合声明）。
   下一轮建议：抓握水杯场景化（模块 4 最后一项），或意图驱动模式设计
   （aux 激活+运动意图确认→设备辅助的门控逻辑）。
+- r13 (2026-12-15)：GloveIntentGate 意图驱动门控（模块 6 第 2 项：
+  BCI 意图置信度 0..1 + 可选 EMG 佐证 + 运动存在三条件；去抖 Arming
+  armSeconds→Engaged；失助去抖 releaseSeconds 防分类器毛刺中断会话；
+  NaN/越界/时间回退一律 fail-safe 立即撤权；四态状态机
+  Idle/Arming/Engaged/Released）。5 测试（持续意图/去抖重启/毛刺不断
+  会话/EMG 佐证门控/全错误路径）。EditMode 98/98（+5 r13），一次全绿。
+  门控输出 permit 由调用方在 ASSISTED lane 上落标。软件联锁而非临床
+  安全系统。下一轮建议：抓握水杯场景化（模块 4 最后一项），或
+  NeuralifeRehabTrainingLab 场景整合（模块 6 第 3 项）。
