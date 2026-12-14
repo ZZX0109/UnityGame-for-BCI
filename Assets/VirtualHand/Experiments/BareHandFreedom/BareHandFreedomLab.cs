@@ -34,6 +34,7 @@ namespace Neuralife.VirtualHand
         HandView _left;
         HandView _right;
         HandMappingSession _session;
+        bool _paused;
         float _nextReadoutAt;
         readonly StringBuilder[] _angleColumns =
             { new StringBuilder(40), new StringBuilder(40), new StringBuilder(40), new StringBuilder(40) };
@@ -86,7 +87,10 @@ namespace Neuralife.VirtualHand
             double now = Time.realtimeSinceStartupAsDouble;
             if (_session != null)
             {
-                if (!_session.Step(source.Left, source.Right, now))
+                // A PICO system overlay can take XR focus while Unity keeps rendering.
+                bool focused = !_paused && Application.isFocused &&
+                    source.LoaderActive && UnityEngine.XR.OpenXR.OpenXRUtility.IsSessionFocused;
+                if (!_session.Step(source.Left, source.Right, now, focused))
                 {
                     trackingStatus.text = _session.Label;
                     return;
@@ -103,6 +107,18 @@ namespace Neuralife.VirtualHand
             trackingStatus.text = StatusLabel();
             UpdateReadout(_left, source.Left);
             UpdateReadout(_right, source.Right);
+        }
+
+        // Android can suspend the player before the next LateUpdate.
+        void OnApplicationPause(bool paused)
+        {
+            _paused = paused;
+            if (paused) _session?.SuspendCapture();
+        }
+
+        void OnApplicationFocus(bool focused)
+        {
+            if (!focused) _session?.SuspendCapture();
         }
 
         void OnDestroy() => _session?.Dispose();

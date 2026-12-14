@@ -21,7 +21,7 @@ namespace Neuralife.VirtualHand
         readonly StreamReader replay;
         readonly BareHandJointFrame left = new BareHandJointFrame(), right = new BareHandJointFrame();
         StreamWriter writer;
-        double start = -1;
+        double lastActiveAt = -1, activeSeconds;
         int count;
         bool finished;
         internal string Label { get; private set; }
@@ -53,7 +53,15 @@ namespace Neuralife.VirtualHand
             }
         }
 
-        internal bool Step(BareHandJointFrame a, BareHandJointFrame b, double now)
+        internal void SuspendCapture()
+        {
+            if (writer == null || replay != null || lastActiveAt < 0) return;
+            lastActiveAt = -1;
+            writer.Flush();
+            Debug.Log($"[HandMapping] capture suspended after {count} pairs at {activeSeconds:F3}s");
+        }
+
+        internal bool Step(BareHandJointFrame a, BareHandJointFrame b, double now, bool focused)
         {
             if (replay != null)
             {
@@ -74,37 +82,53 @@ namespace Neuralife.VirtualHand
                     return false;
                 }
                 rig.Apply(left, right, l.head);
-                rig.WriteContactFrame(writer, left, right, l.time, l.frame, l.head);
+                rig.WriteContactFrame(writer, left, right, l.time, l.frame, l.head, l.activeSeconds, l.taskNumber);
                 if (overlay) rig.DrawOverlay(left, right);
                 if (++count % 90 == 1) Label = "设备回放  ·  第 " + l.frame + " 帧";
                 return false;
             }
 
+            if (writer != null && !focused)
+            {
+                SuspendCapture();
+                Label = "采集暂停  ·  返回应用后继续";
+                return false;
+            }
             rig.Apply(a, b);
             if (overlay) rig.DrawOverlay(a, b);
             if (writer == null || finished) return true;
-            if (start < 0)
+            if (count == 0)
             {
                 if (guided && (a.ValidJointCount != 26 || b.ValidJointCount != 26 ||
                     a.Classify(false) != HandGestureType.Open || b.Classify(false) != HandGestureType.Open))
                 {
-                    Label = "测试准备  ·  双手掌心朝向头显，五指伸直并拢";
+                    Label = "测试准备  ·  双手掌心相对，五指伸直并拢";
                     return true;
                 }
-                if (!a.IsTracked && !b.IsTracked) return true;
-                start = now;
+                if (!a.IsTracked && !b.IsTracked)
+                {
+                    Label = "采集准备  ·  把手移入视野";
+                    return true;
+                }
             }
-            int seconds = (int)(now - start);
+            // Only charge intervals between consecutive focused frames. T14 deliberately
+            // loses both hands, so tracking validity cannot serve as the focus signal.
+            bool resumed = lastActiveAt < 0;
+            int previousSecond = (int)activeSeconds;
+            if (!resumed) activeSeconds += Math.Max(0, now - lastActiveAt);
+            else if (count > 0) Debug.Log($"[HandMapping] capture resumed at {activeSeconds:F3}s");
+            lastActiveAt = now;
+            int seconds = (int)activeSeconds;
             if (seconds >= (guided ? Tasks.Length * SecondsPerTask : 15))
             {
                 Finish("采集结束");
                 return true;
             }
             int task = seconds / SecondsPerTask;
-            if (count % 6 == 0)
+            if (resumed || seconds != previousSecond)
                 Label = guided ? $"T{task+1:00}  {Tasks[task]}  ·  {SecondsPerTask - seconds%SecondsPerTask} 秒"
                                : $"采集中  ·  剩余 {15-seconds} 秒";
-            rig.WriteContactFrame(writer, a, b, now);
+            rig.WriteContactFrame(writer, a, b, now, activeSeconds: activeSeconds, taskNumber: guided ? task + 1 : 0);
             if (++count % 45 == 0) writer.Flush();
             return true;
         }

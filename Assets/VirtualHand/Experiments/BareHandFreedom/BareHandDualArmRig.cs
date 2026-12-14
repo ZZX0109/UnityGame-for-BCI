@@ -58,6 +58,8 @@ namespace Neuralife.VirtualHand
         {
             public int frame;
             public double time;
+            public double activeSeconds;
+            public int taskNumber;
             public string side;
             public Pose head;
             public bool[] valid;
@@ -82,12 +84,14 @@ namespace Neuralife.VirtualHand
 
         internal void WriteContactFrame(System.IO.TextWriter writer, BareHandJointFrame left,
                                         BareHandJointFrame right, double time, int? replayFrame = null,
-                                        Pose? replayHead = null)
+                                        Pose? replayHead = null, double activeSeconds = 0, int taskNumber = 0)
         {
             var headPose = new Pose(trackingSpace.InverseTransformPoint(head.position),
                 Quaternion.Inverse(trackingSpace.rotation) * head.rotation);
-            _left.WriteContactFrame(writer, left, replayHead ?? headPose, time, replayFrame ?? Time.frameCount, MappingMs);
-            _right.WriteContactFrame(writer, right, replayHead ?? headPose, time, replayFrame ?? Time.frameCount, MappingMs);
+            _left.WriteContactFrame(writer, left, replayHead ?? headPose, time, replayFrame ?? Time.frameCount,
+                MappingMs, activeSeconds, taskNumber);
+            _right.WriteContactFrame(writer, right, replayHead ?? headPose, time, replayFrame ?? Time.frameCount,
+                MappingMs, activeSeconds, taskNumber);
         }
 
         void Bind()
@@ -315,13 +319,15 @@ namespace Neuralife.VirtualHand
             }
 
             internal void WriteContactFrame(System.IO.TextWriter writer, BareHandJointFrame input,
-                                            Pose headPose, double time, int frameNumber, float mappingMs)
+                                            Pose headPose, double time, int frameNumber, float mappingMs,
+                                            double activeSeconds, int taskNumber)
             {
                 EnsureJoints();
                 int count = _contactJoints.Length;
                 var sample = new ContactFrame
                 {
                     frame = frameNumber, time = time, side = _side.ToString(), head = headPose,
+                    activeSeconds = activeSeconds, taskNumber = taskNumber,
                     receivedFrame = input.ReceivedFrame, receivedTime = input.IsTracked ? input.UpdatedAt : -1,
                     calibration = Samples, trackingState = input.TrackingState, radii = input.Radius,
                     mappingMs = mappingMs,

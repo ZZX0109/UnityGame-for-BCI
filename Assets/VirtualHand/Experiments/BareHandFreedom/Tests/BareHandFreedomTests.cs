@@ -1,5 +1,6 @@
 using System.Collections;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using Neuralife.VirtualHand.Body;
 using Neuralife.VirtualHand.UpperLimb;
@@ -261,6 +262,89 @@ namespace Neuralife.VirtualHand.Tests
                 rig.Apply(frame);
                 yield return null;
                 Assert.That(palm.gameObject.activeInHierarchy || forearm.gameObject.activeInHierarchy, Is.False);
+            }
+            yield return new ExitPlayMode();
+        }
+
+        [UnityTest]
+        public IEnumerator SystemOverlayPausesCaptureWithoutSkippingTasksOrChangingRawTime()
+        {
+            yield return new EnterPlayMode();
+            EditorSceneManager.LoadSceneInPlayMode(DualArmsScenePath, new LoadSceneParameters(LoadSceneMode.Single));
+            yield return null;
+            var lab = Object.FindObjectOfType<BareHandFreedomLab>();
+            lab.enabled = false;
+            var body = lab.dualArms.GetComponent<FullBodyPoseController>();
+            var left = new BareHandJointFrame();
+            var right = new BareHandJointFrame();
+            SetSkinTestPose(left, DualArmFixtureJoints(body.leftWrist, true, out _),
+                new Pose(new Vector3(-.22f, -.29f, .33f), Quaternion.identity), Quaternion.identity);
+            SetSkinTestPose(right, DualArmFixtureJoints(body.rightWrist, false, out _),
+                new Pose(new Vector3(.22f, -.29f, .33f), Quaternion.identity), Quaternion.identity);
+            string folder = Directory.CreateDirectory(Path.Combine(Application.temporaryCachePath,
+                System.Guid.NewGuid().ToString("N"))).FullName;
+            try
+            {
+                using (var session = new HandMappingSession(lab.dualArms, folder, false, false, true, false))
+                {
+                    Assert.IsFalse(session.Step(left, right, 1, false));
+                    session.Step(left, right, 2, true);
+                    Assert.That(session.Label, Does.StartWith("T01"));
+                    session.Step(left, right, 25.5, true);
+                    Assert.That(session.Label, Does.StartWith("T05"));
+                    Assert.IsFalse(session.Step(left, right, 25.52, false));
+                    Assert.IsFalse(session.Step(left, right, 36.5, false));
+                    using (var stream = new FileStream(Directory.GetFiles(folder).Single(),
+                        FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+                    using (var reader = new StreamReader(stream))
+                        Assert.AreEqual(4, reader.ReadToEnd().Count(c => c == '\n'));
+                    session.Step(left, right, 36.66, true);
+                    Assert.That(session.Label, Does.StartWith("T05"));
+                    session.SuspendCapture(); // Android background without any intervening Step
+                    session.SuspendCapture();
+                    session.Step(left, right, 136.66, true);
+                    Assert.That(session.Label, Does.StartWith("T05"));
+                    session.Step(left, right, 138.25, true);
+                    Assert.That(session.Label, Does.StartWith("T06"));
+                    left.Clear();
+                    right.Clear();
+                    session.Step(left, right, 179, true);
+                    Assert.That(session.Label, Does.StartWith("T14"));
+                    session.Step(left, right, 184, true);
+                    Assert.That(session.Label, Does.StartWith("采集结束"));
+                }
+                var rows = File.ReadLines(Directory.GetFiles(folder).Single())
+                    .Select(line => JsonUtility.FromJson<BareHandDualArmRig.ContactFrame>(line)).ToArray();
+                Assert.AreEqual(12, rows.Length);
+                for (int i = 0; i < rows.Length; i += 2)
+                {
+                    Assert.AreEqual(rows[i].activeSeconds, rows[i+1].activeSeconds);
+                    Assert.AreEqual(rows[i].taskNumber, rows[i+1].taskNumber);
+                }
+                Assert.AreEqual(36.66, rows[4].time, .0001);
+                Assert.AreEqual(136.66, rows[6].time, .0001);
+                Assert.AreEqual(23.5, rows[6].activeSeconds, .0001);
+                Assert.AreEqual(5, rows[6].taskNumber);
+                Assert.AreEqual(14, rows[10].taskNumber);
+                Assert.IsFalse(rows[10].valid.Any(v => v));
+
+                // The short, one-hand capture has no guided tasks but uses the same clock.
+                SetWrist(left);
+                using (var session = new HandMappingSession(lab.dualArms, folder, false, true, false, false))
+                {
+                    session.Step(left, right, 1, true);
+                    session.Step(left, right, 15, true);
+                    session.Step(left, right, 15.1, false);
+                    session.Step(left, right, 70, true);
+                    Assert.That(session.Label, Does.Contain("剩余 1 秒"));
+                    session.Step(left, right, 71, true);
+                    Assert.That(session.Label, Does.StartWith("采集结束"));
+                }
+            }
+            finally
+            {
+                foreach (string file in Directory.GetFiles(folder, "live-hands-*.jsonl")) File.Delete(file);
+                Directory.Delete(folder);
             }
             yield return new ExitPlayMode();
         }
