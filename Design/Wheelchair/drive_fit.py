@@ -114,6 +114,14 @@ for side,f in [('L',2),('R',12)]:
     region={bm.verts[k] for k in ids}
     region.update([edge.other_vert(p) for p in region for edge in p.link_edges])
     bmesh.ops.smooth_vert(bm,verts=list(region),factor=.55,use_axis_x=True,use_axis_y=True,use_axis_z=True)
+ if side=='R':
+    shift=[]
+    for p in bm.verts:
+        r=p.co-Vector((.270,.261,0))
+        r.z=0
+        n=r.normalized()
+        w=max(0,min(1,(.076-r.length)/.04))
+        shift.append((n*.011+Vector((0,0,.018)))*w*w)
  bm.to_mesh(me)
  bm.free()
  faces=[p.vertices[:] for p in me.polygons]
@@ -140,5 +148,17 @@ for side,f in [('L',2),('R',12)]:
                 distances=[q[3] for p in me.vertices if (q:=t.find_nearest(p.co,.005))[0] is not None]
                 if distances:print('gap',side,n, min(distances)*1000)
  o.location=(0,0,0)
+ if side=='L':continue
+ o.shape_key_add(name='Basis')
+ opened=o.shape_key_add(name='Release')
+ for p,d in zip(opened.data,shift): p.co+=d
+ for i in range(21):
+    opened.value=min(1,i/10)
+    o.location.z=max(0,i-10)*.009
+    b.context.view_layer.update()
+    t=bvh(o)
+    assert not any(t.overlap(s) for s in solids.values()), i
+    assert not any(a1<a2 and not set(faces[a1]).intersection(faces[a2]) for a1,a2 in t.overlap(t)), i
+ o.location.z=0
+ opened.value=0
 export('ElenaDriveHands')
-

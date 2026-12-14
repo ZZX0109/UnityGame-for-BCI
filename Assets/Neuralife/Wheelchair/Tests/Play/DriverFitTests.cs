@@ -38,6 +38,18 @@ namespace Neuralife.Wheelchair.Tests
                 RenderTexture.ReleaseTemporary(rt);
                 Object.Destroy(pixels);
             }
+            room.HandInput(Vector2.right,true,true);
+            room.SendMessage("FixedUpdate");
+            Assert.IsFalse(room.Authorized);
+            room.HandInput(Vector2.zero,false,true);
+            room.SendMessage("FixedUpdate");
+            Assert.IsFalse(room.Authorized,"Holding before reaching the stick must not engage it");
+            room.HandInput(Vector2.zero,false,false);
+            Capture("reach");
+            room.HandInput(Vector2.zero,true,true);
+            room.SendMessage("FixedUpdate");
+            Assert.IsTrue(room.Authorized);
+            Assert.AreEqual(Vector3.zero,room.Axle.position);
             Capture("driving");
             camera.fieldOfView=55;
             camera.transform.position=new Vector3(.87f,1.06f,1.36f);
@@ -49,11 +61,24 @@ namespace Neuralife.Wheelchair.Tests
             var grip=parts.Single(r=>r.name=="Grip");
             var hand=parts.Single(r=>r.name=="Elena_R");
             Assert.Less(Vector3.Distance(grip.bounds.center,new Vector3(.27f,.799f,.261f)),.001f);
-            var relative=hand.bounds.center-grip.bounds.center;
-            room.Advance(new DriveSample{Valid=true,Confirm=true},"Replay","BuildOutput/Wheelchair");
-            room.Advance(new DriveSample{Valid=true,Axis=Vector2.one},"Replay","BuildOutput/Wheelchair");
+            var relative=room.Axle.InverseTransformVector(hand.bounds.center-grip.bounds.center);
+            for(int i=0;i<12;i++)
+            {
+                room.HandInput(Vector2.one,false,true);
+                room.SendMessage("FixedUpdate");
+            }
+            Assert.Greater(room.Axle.position.z,.001f);
+            Assert.Greater(room.Axle.forward.x,.001f);
+            Assert.That(Vector3.Distance(room.Axle.InverseTransformPoint(grip.bounds.center),
+                new Vector3(.27f,.799f,.261f)),Is.EqualTo(.007f).Within(.0001f));
             Capture("turn");
-            Assert.Less(Vector3.Distance(relative,hand.bounds.center-grip.bounds.center),.001f);
+            Assert.Less(Vector3.Distance(relative,room.Axle.InverseTransformVector(hand.bounds.center-grip.bounds.center)),.001f);
+            room.HandInput(Vector2.one,false,false);
+            var stop = room.Axle.position;
+            room.SendMessage("FixedUpdate");
+            Assert.IsFalse(room.Authorized);
+            Assert.AreEqual(stop,room.Axle.position);
+            Assert.Less(Vector3.Distance(room.Axle.InverseTransformPoint(grip.bounds.center),new Vector3(.27f,.799f,.261f)),.001f);
         }
     }
 }

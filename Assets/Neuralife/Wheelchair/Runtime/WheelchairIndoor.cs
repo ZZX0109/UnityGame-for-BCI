@@ -13,6 +13,22 @@ namespace Neuralife.Wheelchair
         public readonly ChairCollisionGuard Guard = new ChairCollisionGuard();
         readonly Transform[] jamb = new Transform[2];
         SeatedDriver driver;
+        bool mouseHand = true;
+        bool Manual => mouseHand && !PicoXR.Requested && replayState == null;
+        float ThrowPixels => Mathf.Clamp(Screen.height*.105f,48,140);
+        Vector3 Cap => view.WorldToScreenPoint(driver.Target);
+
+        public void HandInput(Vector2 offset, bool pressed, bool held)
+        {
+            if (!Manual) return;
+            bool prior = driver.Holding;
+            stick = driver.Manipulate(offset,pressed,held);
+            if (prior && !driver.Holding) Interrupt();
+            if (!prior && driver.Holding) confirm = true;
+            if (confirm) stick = Vector2.zero;
+            stamp = Time.realtimeSinceStartupAsDouble;
+            valid = true;
+        }
         readonly Color wall = new Color(.49f,.64f,.71f), frame = new Color(.12f,.2f,.27f);
         DifferentialDrive drive;
         Camera view;
@@ -103,6 +119,8 @@ namespace Neuralife.Wheelchair
             view.transform.SetParent(Axle,false);
             view.transform.localPosition = Vector3.up*p.eyeHeight;
             PicoRig.Attach(view, Axle,p.eyeHeight);
+            // Register the walls built after SetDoor before the first swept move.
+            Physics.SyncTransforms();
         }
 
         [Tooltip("Desktop only. Folder containing session.json, drive.csv and events.csv. Leave empty for live input.")]
@@ -165,7 +183,8 @@ namespace Neuralife.Wheelchair
         void Interrupt()
         {
             if (drive.Authorized) log?.Event("drive_disabled","interrupted");
-            driver.Steer(Vector2.zero);
+            if (Manual) driver.Release();
+            else driver.Steer(Vector2.zero);
             drive.Stop();
             valid = confirm = park = false;
             stick = Vector2.zero;
@@ -210,10 +229,32 @@ namespace Neuralife.Wheelchair
                 if (k == null) { Interrupt(); return; }
                 if (k.escapeKey.isPressed) { Interrupt(); return; }
                 park |= k.spaceKey.isPressed;
-                stick = new Vector2(k.dKey.ReadValue()-k.aKey.ReadValue(), k.wKey.ReadValue()-k.sKey.ReadValue());
-                confirm |= k.enterKey.wasPressedThisFrame;
-                slow = k.leftShiftKey.isPressed;
+                if (k.mKey.wasPressedThisFrame)
+                {
+                    Interrupt();
+                    mouseHand = !mouseHand;
+                    if (Manual) driver.Release(); else driver.Steer(Vector2.zero);
+                    log?.Event("desktop_mode",Manual ? "hand" : "keys");
+                    return;
+                }
                 if (k.tabKey.wasPressedThisFrame) TopView = !TopView;
+                if (Manual)
+                {
+                    var mouse = Mouse.current;
+                    if (mouse == null || park || TopView || Cap.z <= 0 || !view.pixelRect.Contains(Cap) ||
+                        !view.pixelRect.Contains(mouse.position.ReadValue()))
+                    {
+                        Interrupt();
+                    }
+                    else HandInput((mouse.position.ReadValue()-(Vector2)Cap)/ThrowPixels,
+                        mouse.leftButton.wasPressedThisFrame,mouse.leftButton.isPressed);
+                }
+                else
+                {
+                    stick = new Vector2(k.dKey.ReadValue()-k.aKey.ReadValue(), k.wKey.ReadValue()-k.sKey.ReadValue());
+                    confirm |= k.enterKey.wasPressedThisFrame;
+                }
+                slow = k.leftShiftKey.isPressed;
                 look += (k.rightArrowKey.ReadValue()-k.leftArrowKey.ReadValue())*90*Time.deltaTime;
                 pitch = Mathf.Clamp(pitch + (k.downArrowKey.ReadValue()-k.upArrowKey.ReadValue())*70*Time.deltaTime,0,80);
                 if (k.homeKey.wasPressedThisFrame) { look = 0; pitch = 28; }
@@ -271,7 +312,11 @@ namespace Neuralife.Wheelchair
             Vector2 delta = DifferentialDrive.Wheels(v,omega,profile.track)*(dt*fraction/profile.radius);
             angles += delta;
             driver.Roll(delta);
-            driver.Steer(drive.Authorized && sample.Axis.magnitude > profile.deadzone ? sample.Axis : Vector2.zero);
+            if (Manual && source == "Desktop")
+            {
+                if (!drive.Authorized && driver.Holding) driver.Release();
+            }
+            else driver.Steer(drive.Authorized && sample.Axis.magnitude > profile.deadzone ? sample.Axis : Vector2.zero);
             if (fraction < 1) drive.Block();
             Task.Observe(Axle,sample,drive.Authorized,v*fraction,omega*fraction,Guard.Hit,dt,log);
             log.Record(sample,v,omega,fraction,Axle,angles,drive.Authorized,Task,dt);
@@ -282,8 +327,23 @@ namespace Neuralife.Wheelchair
         void OnGUI()
         {
             if (PicoXR.Requested) return;
+            string controls = Manual
+                ? "Mouse: aim at cap, hold left + drag to drive\nRelease to park   M keyboard   Tab view   Arrows look\n"
+                : "Enter enable at neutral   WASD drive   Shift creep\nSpace park   M hand   Tab view   Arrows look   Home center\n";
+            if (Manual && !TopView && Cap.z > 0)
+            {
+                var point = Cap;
+                var rect = new Rect(point.x-68,Screen.height-point.y-59,136,29);
+                GUI.Box(rect,driver.Holding ? "GRIPPED / drag" : driver.Ready ? "HOLD LEFT" : "Aim at stick");
+                if (!driver.Holding)
+                {
+                    float r = ThrowPixels*.28f;
+                    GUI.Label(new Rect(point.x-r-6,Screen.height-point.y-11,12,22),"[");
+                    GUI.Label(new Rect(point.x+r-3,Screen.height-point.y-11,12,22),"]");
+                }
+            }
             GUI.Box(new Rect(12,12,420,116),$"{replayState ?? "Desktop"} | {(drive.Authorized ? "Driving" : "Parked")} | {drive.Speed:F2} m/s | Door {doorWidth:F2} m\n" +
-                (replayState == null ? "Enter enable at neutral   WASD drive   Shift creep\nSpace park   Tab view   Arrows look   Home center\n" : $"Step {replay?.Step}/{replay?.Count}   Tab view   Esc cancel\nRestart scene to change source\n") +
+                (replayState == null ? controls : $"Step {replay?.Step}/{replay?.Count}   Tab view   Esc cancel\nRestart scene to change source\n") +
                  (log == null ? "Clear the doorway, then turn right\n" : $"{(Task.Docked ? "DOCKED" : Task.PassedDoor ? "Turn right and park" : "Clear door")} | {Task.Distance:F2} m | {Task.HeadingError:F1} deg\n") +
                 (Guard.Hit ?? (replayState == null ? "Park before door: 1 / 2 / 3 / 4 change width" : "")));
         }

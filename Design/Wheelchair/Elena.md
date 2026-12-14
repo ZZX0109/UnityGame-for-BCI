@@ -11,3 +11,5 @@ The downloaded GLB is unmodified; its SHA256 matches the distribution README. De
 Neuralife adapted the original right hand for Unity by mirroring it for the left hand, sampling the original animation into a joint profile, and adding finger spread and pinch poses. The adapted hand assets are also licensed under CC BY-SA 4.0.
 
 Wheelchair adaptation, 2026-12-14. ElenaDriveHands.fbx and ElenaHand_BaseColor.png derive from Game04 e32c5114bd4842391ba8d142b723707bf60b29d5, Assets/VirtualHand/Models/ElenaFF. The texture is copied unchanged. The two fixed poses were sampled from the Elena FF Open/Close animation, with per-finger timing, mirroring, wrist extension, fold smoothing and alignment to the seat controls. Hand derivatives remain CC BY-SA 4.0. Run Blender 5.2 with -b --factory-startup -P Design/Wheelchair/drive_fit.py -- <path to ElenaHand_R.glb> from the project root to regenerate from SeatedStudy.blend.
+
+Desktop hand control adds a radial finger-release shape key to Elena_R, derived from the same grip mesh under CC BY-SA 4.0. The mouse guides approach and closure within a bounded reach. This is a virtual grip, without tracked finger or contact-force input.

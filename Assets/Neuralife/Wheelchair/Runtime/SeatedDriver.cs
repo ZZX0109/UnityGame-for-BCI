@@ -8,6 +8,45 @@ namespace Neuralife.Wheelchair
         readonly Transform left, right, hand, handle;
         readonly Vector3 handRest, handleRest;
         readonly Transform axle;
+        readonly SkinnedMeshRenderer fingers;
+        const float Travel = .007f;
+        Vector2 origin;
+        public bool Holding { get; private set; }
+        public bool Ready { get; private set; }
+        public Vector3 Target => axle.TransformPoint(handleRest + Vector3.up*.103f);
+
+        public void Release()
+        {
+            Holding = Ready = false;
+            handle.position = axle.TransformPoint(handleRest);
+            fingers.SetBlendShapeWeight(0,100);
+            hand.position = axle.TransformPoint(handRest);
+        }
+
+        // Pointer coordinates in units of one full stick throw, relative to the cap.
+        public Vector2 Manipulate(Vector2 pointer, bool pressed, bool held)
+        {
+            if (!held && Holding) Release();
+            if (!Holding)
+            {
+                float distance = pointer.magnitude;
+                Ready = distance <= .28f;
+                float lift = Mathf.InverseLerp(.28f,.85f,distance);
+                Vector2 reach = Vector2.ClampMagnitude(pointer,1)*(.045f*Mathf.InverseLerp(.85f,1,distance));
+                hand.position = axle.TransformPoint(handRest + new Vector3(reach.x,lift*.09f,reach.y));
+                fingers.SetBlendShapeWeight(0,100);
+                if (!Ready || !pressed || !held) return Vector2.zero;
+                origin = pointer;
+                Holding = true;
+                fingers.SetBlendShapeWeight(0,0);
+            }
+            var push = Vector2.ClampMagnitude(pointer-origin,1);
+            hand.position = axle.TransformPoint(handRest + new Vector3(push.x,0,push.y)*Travel);
+            var displacement = axle.InverseTransformPoint(hand.position)-handRest;
+            handle.position = axle.TransformPoint(handleRest+displacement);
+            var actual = axle.InverseTransformPoint(handle.position)-handleRest;
+            return Vector2.ClampMagnitude(new Vector2(actual.x,actual.z)/Travel,1);
+        }
 
         public SeatedDriver(Transform axle)
         {
@@ -26,6 +65,7 @@ namespace Neuralife.Wheelchair
             right = Part(chair,"DriveWheel_R");
             handle = Part(chair,"JoystickHandle");
             hand = Part(hands,"Elena_R");
+            fingers = hand.GetComponent<SkinnedMeshRenderer>();
             handRest = axle.InverseTransformPoint(hand.position);
             handleRest = axle.InverseTransformPoint(handle.position);
             var skin = new Material(Shader.Find("Standard")) {
@@ -38,7 +78,8 @@ namespace Neuralife.Wheelchair
         public void Steer(Vector2 command)
         {
             // Short-travel parallel stick. The palm slides on the arm pad with the handle.
-            var offset = new Vector3(command.x,0,command.y)*.007f;
+            fingers.SetBlendShapeWeight(0,0);
+            var offset = new Vector3(command.x,0,command.y)*Travel;
             handle.position = axle.TransformPoint(handleRest+offset);
             hand.position = axle.TransformPoint(handRest+offset);
         }
