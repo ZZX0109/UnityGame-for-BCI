@@ -21,6 +21,12 @@ namespace Neuralife.Wheelchair
         bool valid, confirm, slow, paused, unfocused;
         double stamp;
         float look;
+        bool park;
+        Vector2 angles;
+        TrialRecorder log;
+        public DockingTask Task { get; } = new DockingTask();
+        public string TrialFolder => log?.Folder;
+        public bool Authorized => drive.Authorized;
 
         Transform Box(string label, Vector3 pos, Vector3 size, Color color, bool chair = false)
         {
@@ -41,6 +47,7 @@ namespace Neuralife.Wheelchair
         public void SetDoor(float width)
         {
             doorWidth = width;
+            log?.Event("door_width",width.ToString("R",System.Globalization.CultureInfo.InvariantCulture));
             for (int i=0; i<2; i++)
             {
                 float sign = i==0 ? -1 : 1;
@@ -106,8 +113,9 @@ namespace Neuralife.Wheelchair
 
         void Interrupt()
         {
+            if (drive.Authorized) log?.Event("drive_disabled","interrupted");
             drive.Stop();
-            valid = confirm = false;
+            valid = confirm = park = false;
             stick = Vector2.zero;
         }
         void OnApplicationFocus(bool focus) { unfocused = !focus; if (!focus) Interrupt(); }
@@ -123,14 +131,17 @@ namespace Neuralife.Wheelchair
                 var buttons = PicoXR.Controls;
                 if (!PicoXR.HeadTracked || !left.TryGetFeatureValue(UnityEngine.XR.CommonUsages.isTracked,out bool tracked)
                     || !tracked || !left.TryGetFeatureValue(UnityEngine.XR.CommonUsages.primary2DAxis,out stick)
-                    || buttons.Pause.Held || buttons.Reset.Held) { Interrupt(); return; }
+                    ) { Interrupt(); return; }
+                park |= buttons.Pause.Held || buttons.Reset.Held;
                 confirm |= buttons.Undo.Pressed;
                 slow = buttons.Auxiliary.Held;
             }
             else
             {
                 var k = Keyboard.current;
-                if (k == null || k.spaceKey.isPressed || k.escapeKey.isPressed) { Interrupt(); return; }
+                if (k == null) { Interrupt(); return; }
+                if (k.escapeKey.isPressed) { Interrupt(); return; }
+                park |= k.spaceKey.isPressed;
                 stick = new Vector2(k.dKey.ReadValue()-k.aKey.ReadValue(), k.wKey.ReadValue()-k.sKey.ReadValue());
                 confirm |= k.enterKey.wasPressedThisFrame;
                 slow = k.leftShiftKey.isPressed;
@@ -163,21 +174,41 @@ namespace Neuralife.Wheelchair
 
         void FixedUpdate()
         {
-            float dt = Time.fixedDeltaTime;
-            drive.Tick(stick,valid,Time.realtimeSinceStartupAsDouble-stamp,confirm,slow,dt);
-            confirm = false;
-            float fraction = Guard.Move(Axle,drive.Speed*dt,-drive.Omega*dt,profile.sweepResolution);
-            Vector2 speeds = DifferentialDrive.Wheels(drive.Speed,drive.Omega,profile.track);
-            for (int i=0;i<2;i++)
-                wheels[i].Rotate(Vector3.down,speeds[i]*dt*fraction/profile.radius*Mathf.Rad2Deg,Space.Self);
-            if (fraction < 1) drive.Block();
+            var sample = new DriveSample { Axis = stick, Valid = valid, Confirm = confirm, Slow = slow,
+                Park = park, Age = valid ? Time.realtimeSinceStartupAsDouble-stamp : 0 };
+            confirm = park = false;
+            if (log == null && !sample.Confirm && !sample.Park) return;
+            Advance(sample, PicoXR.Requested ? "PICO" : "Desktop", Application.persistentDataPath);
         }
 
+        // Live controls and fixed-step replay both go through the same movement and task gates.
+        public void Advance(DriveSample sample, string source, string root)
+        {
+            float dt = Time.fixedDeltaTime;
+            log ??= new TrialRecorder(System.IO.Path.Combine(root,"Wheelchair"),source,profile,doorWidth,dt,Task.Target);
+            sample.Valid &= sample.Age >= 0 && sample.Age <= profile.timeout && sample.Axis.sqrMagnitude <= 2.01f;
+            bool prior = drive.Authorized;
+            drive.Tick(sample.Axis,sample.Valid && !sample.Park,sample.Age,sample.Confirm,sample.Slow,dt);
+            if (prior != drive.Authorized) log.Event(drive.Authorized ? "drive_enabled" : "drive_disabled");
+            float v = drive.Speed, omega = drive.Omega;
+            float fraction = Guard.Move(Axle,v*dt,-omega*dt,profile.sweepResolution);
+            Vector2 delta = DifferentialDrive.Wheels(v,omega,profile.track)*(dt*fraction/profile.radius);
+            angles += delta;
+            for (int i=0;i<2;i++)
+                wheels[i].Rotate(Vector3.down,delta[i]*Mathf.Rad2Deg,Space.Self);
+            if (fraction < 1) drive.Block();
+            Task.Observe(Axle,sample,drive.Authorized,v*fraction,omega*fraction,Guard.Hit,dt,log);
+            log.Record(sample,v,omega,fraction,Axle,angles,drive.Authorized,Task,dt);
+        }
+
+        void OnDestroy() => log?.Dispose();
+        public void FlushTrial() => log?.Flush();
         void OnGUI()
         {
             if (PicoXR.Requested) return;
-            GUI.Box(new Rect(12,12,390,94),$"Desktop | {(drive.Authorized ? "Driving" : "Parked")} | {drive.Speed:F2} m/s | Door {doorWidth:F2} m\n" +
-                "Enter enable at neutral   WASD drive   Shift creep\nSpace brake   Tab view   Arrows look   Home center\n" +
+            GUI.Box(new Rect(12,12,420,116),$"Desktop | {(drive.Authorized ? "Driving" : "Parked")} | {drive.Speed:F2} m/s | Door {doorWidth:F2} m\n" +
+                "Enter enable at neutral   WASD drive   Shift creep\nSpace park   Tab view   Arrows look   Home center\n" +
+                 (log == null ? "Clear the doorway, then turn right\n" : $"{(Task.Docked ? "DOCKED" : Task.PassedDoor ? "Turn right and park" : "Clear door")} | {Task.Distance:F2} m | {Task.HeadingError:F1} deg\n") +
                 (Guard.Hit ?? "Park before door: 1 / 2 / 3 / 4 change width"));
         }
     }

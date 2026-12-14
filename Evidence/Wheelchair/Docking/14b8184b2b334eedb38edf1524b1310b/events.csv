@@ -1,0 +1,5 @@
+trial_id,t_us,event_id,event_type,object_id,chair_part,reason,assist_mode
+14b8184b2b334eedb38edf1524b1310b,0,1,drive_enabled,,,,manual
+14b8184b2b334eedb38edf1524b1310b,0,2,input_valid,,,,manual
+14b8184b2b334eedb38edf1524b1310b,4860000,3,blocked_start,Jamb -1,Armrest -1,,manual
+14b8184b2b334eedb38edf1524b1310b,7620000,4,blocked_end,Jamb -1,Armrest -1,,manual

@@ -22,6 +22,65 @@ namespace Neuralife.Wheelchair.Tests
         float Move(float distance,float yaw=0)
             => room.Guard.Move(axle,distance,yaw,room.profile.sweepResolution);
 
+        string ReadLog(string file)
+        {
+            using var stream = new System.IO.FileStream(room.TrialFolder+"/"+file,System.IO.FileMode.Open,
+                System.IO.FileAccess.Read,System.IO.FileShare.ReadWrite);
+            using var reader = new System.IO.StreamReader(stream);
+            return reader.ReadToEnd();
+        }
+
+        void Samples(int count, float x=0, float y=0, bool confirm=false, bool park=false, bool valid=true)
+        {
+            room.enabled = false;
+            var input = new DriveSample { Axis = new Vector2(x,y), Confirm = confirm, Park = park, Valid = valid };
+            for (int i=0; i<count; i++)
+                room.Advance(input,"Replay","BuildOutput/Wheelchair");
+        }
+
+        [Test]
+        public void ReplayDoorTurnAndPark()
+        {
+            Samples(1,confirm:true);
+            Samples(405,y:1);
+            Samples(1,park:true);
+            Assert.IsTrue(room.Task.PassedDoor);
+            Assert.IsFalse(room.Task.Docked);
+            Samples(1,confirm:true);
+            Samples(129,x:1);
+            Samples(152,y:1);
+            Samples(1,park:true);
+            Samples(23);
+            Assert.IsFalse(room.Task.Docked);
+            Samples(1);
+            Assert.IsTrue(room.Task.Docked);
+            room.FlushTrial();
+            var events = ReadLog("events.csv");
+            StringAssert.Contains(",door_cleared,",events);
+            StringAssert.Contains(",docked,",events);
+            Assert.AreEqual(715,ReadLog("drive.csv").TrimEnd().Split('\n').Length);
+            Samples(1,valid:false);
+            Assert.IsFalse(room.Task.Docked);
+            Samples(1,y:1,confirm:true);
+            Assert.IsFalse(room.Authorized);
+        }
+
+        [Test]
+        public void ReplayOneContinuousBlockAndReverse()
+        {
+            room.SetDoor(.6f);
+            Samples(1,confirm:true);
+            Samples(380,y:1);
+            var z = axle.position.z;
+            Assert.Less(z,3);
+            Samples(40,y:-1);
+            Assert.Less(axle.position.z,z);
+            room.FlushTrial();
+            var events = ReadLog("events.csv");
+            Assert.AreEqual(1,System.Text.RegularExpressions.Regex.Matches(events,",blocked_start,").Count);
+            Assert.AreEqual(1,System.Text.RegularExpressions.Regex.Matches(events,",blocked_end,").Count);
+        }
+
         [UnityTest]
         public IEnumerator DesktopViews()
         {
