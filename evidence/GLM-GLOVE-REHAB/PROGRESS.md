@@ -34,8 +34,8 @@
 
 ## 模块 4：康复训练任务（P1）
 
-- [ ] 握球/松球任务
-- [ ] 单指训练任务
+- [x] 握球/松球任务
+- [x] 单指训练任务
 - [ ] 抓握水杯（复用 PhysicalGraspLab 道具链）
 - [ ] 捏取物体、双手协作
 
@@ -97,3 +97,11 @@
   分指能力汇总行，不变文化 CSV）。EditMode 66/66（+6 r7）。模块 5 仅剩
   NeuralifeHandAssessmentLab 场景。下一轮建议：模块 4 握球/松球+单指训练
   任务（场景化），或直接搭 AssessmentLab 场景闭环评估链。
+- r8 (2026-12-14)：GloveTrainingTasks 训练任务引擎（模块 4 前两项，纯 C#
+  状态机无场景依赖）：GloveGraspTask 握球/松球（五指均值弯曲入握区间保持
+  →释放区间保持，一次循环一 rep，hold 中断重计）+GloveSingleFingerTask
+  单指训练（五指依序，目标指入弯窗且余指低于隔离上限——握拳替代不算，
+  hold 后进下一指）+统一 Progress 0..1。6 测试（全 rep/中断重计/握拳
+  不算/全指循环/进度单调/错误路径）。EditMode 72/72（+6 r8），一次全绿。
+  下一轮建议：NeuralifeHandAssessmentLab 场景（评估链闭环），或训练任务
+  场景化（任务引擎接 GloveRehabRuntime 实时帧）。
