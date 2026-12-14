@@ -91,6 +91,11 @@ namespace Neuralife.VirtualHand.RehabGlove.Editor
             var hud = hudObject.AddComponent<GloveHud>();
             hud.runtime = runtime;
 
+            var trainingObject = new GameObject("GloveTrainingController");
+            trainingObject.transform.SetParent(root.transform, false);
+            var training = trainingObject.AddComponent<GloveTrainingController>();
+            training.runtime = runtime;
+
             EditorSceneManager.MarkSceneDirty(scene);
             if (!EditorSceneManager.SaveScene(scene, ScenePath))
                 throw new InvalidOperationException(
