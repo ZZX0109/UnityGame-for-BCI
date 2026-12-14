@@ -1,32 +1,33 @@
 {
-    "name": "Neuralife.VirtualHand.Tests",
-    "rootNamespace": "Neuralife.VirtualHand.Tests",
-    "references": [
-        "Neuralife.VirtualHand.Runtime",
-        "Neuralife.VirtualHand.ContactGrasp",
-        "Neuralife.VirtualHand.PhysicalGrasp",
-        "UnityEngine.TestRunner",
-        "UnityEditor.TestRunner",
-        "Unity.InputSystem",
-        "Neuralife.UpperLimb.Core"
-    ],
-    "includePlatforms": [
-        "Editor"
-    ],
-    "excludePlatforms": [],
-    "allowUnsafeCode": false,
-    "overrideReferences": true,
-    "precompiledReferences": [
-        "nunit.framework.dll"
-    ],
-    "autoReferenced": false,
-    "defineConstraints": [],
-    "versionDefines": [
-        {
-            "name": "com.unity.inputsystem",
-            "expression": "1.7.0",
-            "define": "VIRTUALHAND_INPUTSYSTEM"
-        }
-    ],
-    "noEngineReferences": false
+  "name": "Neuralife.VirtualHand.Tests",
+  "rootNamespace": "Neuralife.VirtualHand.Tests",
+  "references": [
+    "Neuralife.VirtualHand.Runtime",
+    "Neuralife.VirtualHand.ContactGrasp",
+    "Neuralife.VirtualHand.PhysicalGrasp",
+    "UnityEngine.TestRunner",
+    "UnityEditor.TestRunner",
+    "Unity.InputSystem",
+    "Neuralife.UpperLimb.Core",
+    "Neuralife.VirtualHand.RehabGlove"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": true,
+  "precompiledReferences": [
+    "nunit.framework.dll"
+  ],
+  "autoReferenced": false,
+  "defineConstraints": [],
+  "versionDefines": [
+    {
+      "name": "com.unity.inputsystem",
+      "expression": "1.7.0",
+      "define": "VIRTUALHAND_INPUTSYSTEM"
+    }
+  ],
+  "noEngineReferences": false
 }

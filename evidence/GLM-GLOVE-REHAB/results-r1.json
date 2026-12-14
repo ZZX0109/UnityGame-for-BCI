@@ -1,0 +1,157 @@
+{
+  "suite": "BilateralTaskSuiteTests + RehabGlovePipelineTests",
+  "platform": "EditMode",
+  "unity": "2022.3.62f3c1 batchmode",
+  "total": 29,
+  "passed": 29,
+  "failed": 0,
+  "skipped": 0,
+  "round": "glove-rehab r1 (data contract, simulated source, filter/calibration/20ch mapping, runtime)",
+  "cases": [
+    {
+      "name": "CapPen_AlignedApproach_SeatsTheCap",
+      "result": "Passed",
+      "duration_s": 0.0123
+    },
+    {
+      "name": "CapPen_HalfInBackOut_RetryThenReleaseSwitch",
+      "result": "Passed",
+      "duration_s": 0.0049
+    },
+    {
+      "name": "CapPen_SeatedCap_RidesPenAsOneUnit",
+      "result": "Passed",
+      "duration_s": 0.0016
+    },
+    {
+      "name": "CapPen_SkewApproach_DoesNotInsert",
+      "result": "Passed",
+      "duration_s": 0.0008
+    },
+    {
+      "name": "CarryTray_HeightDifferenceTiltsTray",
+      "result": "Passed",
+      "duration_s": 0.0017
+    },
+    {
+      "name": "CarryTray_MidCarryRelease_Reset_Switch_NoLeaks",
+      "result": "Passed",
+      "duration_s": 0.0006
+    },
+    {
+      "name": "CarryTray_SingleHandTips_SecondGripResteadies",
+      "result": "Passed",
+      "duration_s": 0.0007
+    },
+    {
+      "name": "CarryTray_SteadyCarry_Delivers",
+      "result": "Passed",
+      "duration_s": 0.0005
+    },
+    {
+      "name": "CarryTray_TiltedTray_SpillsAndSlides",
+      "result": "Passed",
+      "duration_s": 0.0008
+    },
+    {
+      "name": "CutPotato_BladeRestingInside_DoesNotRepeat",
+      "result": "Passed",
+      "duration_s": 0.0022
+    },
+    {
+      "name": "CutPotato_MidCutRelease_Reset_Switch_NoLeaks",
+      "result": "Passed",
+      "duration_s": 0.0008
+    },
+    {
+      "name": "CutPotato_SteadyingHandCarriesBoardAndPotato",
+      "result": "Passed",
+      "duration_s": 0.0007
+    },
+    {
+      "name": "CutPotato_ThreePullThroughs_ThreeDistinctSlices",
+      "result": "Passed",
+      "duration_s": 0.0023
+    },
+    {
+      "name": "PourMilk_BelowTiltThreshold_StaysDry",
+      "result": "Passed",
+      "duration_s": 0.0014
+    },
+    {
+      "name": "PourMilk_CleanPour_ReachesTarget",
+      "result": "Passed",
+      "duration_s": 0.0009
+    },
+    {
+      "name": "PourMilk_CupMovedAway_LevelStopsThenResumes",
+      "result": "Passed",
+      "duration_s": 0.001
+    },
+    {
+      "name": "PourMilk_MidPourRelease_Reset_Switch_NoLeaks",
+      "result": "Passed",
+      "duration_s": 0.0013
+    },
+    {
+      "name": "PourMilk_MilkVisualTracksFillLevel",
+      "result": "Passed",
+      "duration_s": 0.0012
+    },
+    {
+      "name": "UnscrewLid_CarryingBothHandsTogether_NoProgress",
+      "result": "Passed",
+      "duration_s": 0.0014
+    },
+    {
+      "name": "UnscrewLid_MidTwistRelease_Reset_Switch_NoLeaks",
+      "result": "Passed",
+      "duration_s": 0.0008
+    },
+    {
+      "name": "UnscrewLid_ThreeTurnsThenLift_Opens",
+      "result": "Passed",
+      "duration_s": 0.0009
+    },
+    {
+      "name": "Calibration_PersonalRange_RescalesToFullSpan",
+      "result": "Passed",
+      "duration_s": 0.0006
+    },
+    {
+      "name": "ChannelMap_AllValuesValid_ForDriverContract",
+      "result": "Passed",
+      "duration_s": 0.0019
+    },
+    {
+      "name": "ChannelMap_FrozenContract_TwentyChannels",
+      "result": "Passed",
+      "duration_s": 0.0003
+    },
+    {
+      "name": "SimulatedSource_Continuous_ProducesDistinctFingers",
+      "result": "Passed",
+      "duration_s": 0.002
+    },
+    {
+      "name": "SimulatedSource_ForcedDisconnect_StopsFrames",
+      "result": "Passed",
+      "duration_s": 0.0002
+    },
+    {
+      "name": "SimulatedSource_TriggerFist_AllFingersTogether",
+      "result": "Passed",
+      "duration_s": 0.0001
+    },
+    {
+      "name": "Smoother_ConvergesTowardInput_WithoutOvershoot",
+      "result": "Passed",
+      "duration_s": 0.0006
+    },
+    {
+      "name": "Smoother_MeasuredInput_BecomesEstimated",
+      "result": "Passed",
+      "duration_s": 0.0001
+    }
+  ]
+}

@@ -1,0 +1,60 @@
+# 康复手套联动与手功能评估模块 — 路线图（PROGRESS）
+
+工作令：2026-12-14。分支 agent/glm-glove-rehab-20261214（基线 7cb7420e）。
+数据纪律：每条采集记录带 provenance lane——MEASURED（真实测量）/ESTIMATED
+（算法估算）/ASSISTED（设备辅助）/PRESET（预设模拟）。ZRH300 实际接口
+（连续角度/触发式/外部控制）未确认前，唯一实现是 SimulatedGloveSource
+（PRESET lane），真实 SDK 走 IGloveDataSource 接缝。
+
+## 模块 1：手套数据接入（P0）
+
+- [x] IGloveDataSource 接缝 + GloveFrame/GloveProvenance 数据契约
+- [x] SimulatedGloveSource：左右手五指独立模拟、连续弯曲（正弦曲线）/触发式整套握拳两模式
+- [x] 断线检测：ForceDisconnect 模拟掉线，IsConnected 即时反映，消费端停帧保姿
+- [ ] 实时数据显示 HUD（连接状态/五指曲线条）
+- [ ] CSV 实验记录导出（带 lane 标签与时间戳）
+- [ ] 真实 ZRH300 适配器（等 SDK/接口确认）
+
+## 模块 2：虚实手同步（P0）
+
+- [x] GloveSmoother EMA 滤波（抗抖动，Measured→Estimated lane 转换）
+- [x] GloveCalibration 个体化 ROM 标定（逐手逐指 min/max 包络→个人区间重标定）
+- [x] GloveToChannels 五指→冻结 20 通道映射（MCP 100%/PIP 85%/DIP 70% curl 梯度，spread 反向）
+- [x] GloveRehabRuntime 驱动器（source→filter→calibration→map→HandRigDriver.SetControls）
+- [ ] 双手镜像运动（健侧驱动患侧，Estimated lane）
+- [ ] 运动学约束（防反折/穿模——当前依赖 driver 自身上下限）
+- [ ] 多传感器融合（手套×PICO 手部追踪×肌电）
+- [ ] 时间同步分析（真实运动/机器辅助/虚拟显示延迟测量）
+
+## 模块 3：康复视觉反馈（P0）
+
+- [x] GloveRehabRuntime 接入已验收 HandRigDriver.SetControls 第一人称路径
+- [ ] NeuralifeGloveLab 场景（连接+监测+标定+同步演示）
+- [ ] 第一人称虚实同步演示配置
+
+## 模块 4：康复训练任务（P1）
+
+- [ ] 握球/松球任务
+- [ ] 单指训练任务
+- [ ] 抓握水杯（复用 PhysicalGraspLab 道具链）
+- [ ] 捏取物体、双手协作
+
+## 模块 5：手功能评估（P1）
+
+- [ ] 自主 vs 辅助运动分类记录（lane 对比）
+- [ ] 运动表现分析：活动范围/速度/稳定性/分指能力
+- [ ] 主动参与程度分析（结合 EMG 与设备辅助状态）
+- [ ] 康复前后对比报告
+- [ ] NeuralifeHandAssessmentLab 场景
+
+## 模块 6：BCI 多模态联动（P2）
+
+- [ ] EEG/EMG/眼动输入接缝（仿 IGloveDataSource 模式）
+- [ ] 意图驱动模式（BCI 意图→虚拟手视觉反馈→经验证的设备辅助）
+- [ ] NeuralifeRehabTrainingLab 场景整合
+
+## 轮次记录
+
+- r1 (2026-12-14)：数据契约+模拟源（两模式+断线）+EMA 滤波+个体化标定+
+  20 通道映射+Runtime 驱动器+8 管线测试。下一轮建议：镜像运动+HUD+CSV 导出，
+  或直接搭 NeuralifeGloveLab 场景。
