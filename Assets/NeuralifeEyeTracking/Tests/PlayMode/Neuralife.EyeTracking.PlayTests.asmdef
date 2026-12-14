@@ -7,6 +7,7 @@
     "Neuralife.VirtualHand.PhysicalGrasp",
     "Neuralife.VirtualHand.ContactGrasp",
     "Neuralife.VirtualHand.Runtime",
+    "Neuralife.UpperLimb.Core",
     "UnityEngine.UI"
   ],
   "includePlatforms": [],

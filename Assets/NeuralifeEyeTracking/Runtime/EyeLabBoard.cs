@@ -29,7 +29,7 @@ namespace Neuralife.EyeTracking
         internal readonly Item Start, Method, Value, Source, Permission, Calibration, Filter;
         internal readonly Text Title, Hint, Values, State, Notice, Help, Summary, Device;
         internal readonly Image Progress;
-        readonly Image cursor, headDot, focus;
+        readonly Image cursor, headDot, focus, fingerDot;
         readonly List<Item> items = new List<Item>();
         readonly Dictionary<Collider,Item> hits = new Dictionary<Collider,Item>();
         readonly Font font;
@@ -75,7 +75,7 @@ namespace Neuralife.EyeTracking
             Calibration = Button(T("系统眼动校准","Calibration"),-623,-321,246,62,calibration);
 
             Panel("Experiment",-34,-20,880,660,Field);
-            Title=Label("",-34,258,816,62,32,White,true,TextAnchor.MiddleCenter);
+            Title=Label("",-117,258,626,62,32,White,true,TextAnchor.MiddleCenter);
             Hint=Label("",-34,-289,818,75,22,Hex(0xbfd8df),false,TextAnchor.MiddleCenter);
             Panel("Track",-34,-346,880,8,Hex(0x274355));
             Progress=Panel("Progress",-474,-346,0,8,Hex(0x36dbc1));
@@ -102,10 +102,13 @@ namespace Neuralife.EyeTracking
             }
             cursor = Panel("Gaze point",0,0,28,28,Color.white,ring);
             headDot = Panel("Head pointer",0,0,11,11,Gold,disc);
+            fingerDot=Panel("Finger midpoint",0,0,40,40,Hex(0x68f5d3),ring);
+            fingerDot.enabled=false;
             Cursor(null,null,null);
         }
 
         internal void AddGraspButton(Action open) => Button(T("手眼抓握  →","Grasp lab  >"),-27,392,222,60,open);
+        internal Item AddProfile(Action toggle) => Button("",287,259,185,48,toggle);
 
         internal void Shape(Item target, int style, float size)
         {
@@ -135,6 +138,7 @@ namespace Neuralife.EyeTracking
             focus.enabled = hover?.Id != null;
             if (focus.enabled) focus.rectTransform.anchoredPosition = hover.Image.rectTransform.anchoredPosition;
         }
+        internal void Finger(Vector3? point) => SetDot(fingerDot,point);
         void SetDot(Image dot, Vector3? point)
         {
             Vector3 p = point.HasValue ? Root.InverseTransformPoint(point.Value) : Vector3.one * 9999;

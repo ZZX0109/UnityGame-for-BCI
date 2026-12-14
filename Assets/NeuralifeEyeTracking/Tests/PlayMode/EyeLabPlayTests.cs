@@ -3,6 +3,8 @@ using System.Collections;
 using System.IO;
 using System.Linq;
 using Neuralife.VirtualHand.Experiments.PhysicalGrasp;
+using Neuralife.VirtualHand;
+using Neuralife.VirtualHand.Interaction.Geometry;
 using NUnit.Framework;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -98,6 +100,24 @@ namespace Neuralife.EyeTracking.Tests
         }
 
         [UnityTest]
+        public IEnumerator NearPinchCannotBeCompletedByDwellAlone()
+        {
+            yield return Load(Lab);
+            var lab=Object.FindObjectOfType<NeuralifeEyeTrackingLab>();
+            lab.sensor.source=GazeSource.HeadDirection;
+            lab.method=ConfirmMode.NearPinch;
+            lab.Switch(EyeTask.Selection);
+            yield return null;
+            lab.Toggle();
+            var panel=lab.GetComponentInChildren<Canvas>().transform;
+            lab.sensor.view.transform.LookAt(panel.TransformPoint(new Vector3(-332,168,0)));
+            yield return new WaitForSecondsRealtime(.95f);
+            Assert.AreEqual("1",lab.processing.LockedTarget);
+            Assert.Zero(lab.SelectionCount);
+            lab.Toggle();
+        }
+
+        [UnityTest]
         public IEnumerator SmallObjectAssistanceRequiresLineOfSight()
         {
             var ray=new Ray(new Vector3(80,80,80),Vector3.forward);
@@ -125,6 +145,56 @@ namespace Neuralife.EyeTracking.Tests
             }
             finally { Object.Destroy(dot); Object.Destroy(wall); }
             yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator GuidedLiftUsesTheManualDeskAndRealPhysicalFeedback()
+        {
+            yield return Load(Grasp);
+            var lab=Object.FindObjectOfType<PhysicalGraspLabDriver>();
+            var gaze=lab.GetComponent<PhysicalGraspGaze>();
+            Assert.True(lab.StartManualMode());
+            lab.ManualSideView=true;
+            yield return new WaitForSeconds(1.1f);
+            const int id=404;
+            const SeatedHandSide hand=SeatedHandSide.Left;
+            var ball=Object.FindObjectsOfType<GraspGeometryTarget>().Single(x=>x.objectId==id);
+            var camera=new GameObject("Manual desk camera proxy").AddComponent<Camera>();
+            camera.enabled=false;
+            camera.transform.SetPositionAndRotation(ball.transform.position+Vector3.up*.2f,Quaternion.Euler(90,0,0));
+            gaze.sensor.view=camera;
+            gaze.sensor.source=GazeSource.HeadDirection;
+            gaze.Begin();
+            Assert.False(gaze.StartLiftTrial(123456));
+            Assert.True(gaze.StartLiftTrial(id));
+            Assert.True(lab.TrySetManualGripPose(hand,id,null));
+            Assert.True(lab.TryGetManualPropAim(hand,id,ManualGripPose.Pinch,out var aim));
+            var axes=aim.y>.001f?new[]{Vector3.right,Vector3.up,Vector3.forward}:new[]{Vector3.right,Vector3.forward,Vector3.up};
+            foreach(var axis in axes)
+                for(int i=0;i<15;i++)
+                {
+                    Assert.True(lab.TryGetManualPropAim(hand,id,ManualGripPose.Pinch,out aim));
+                    float v=Vector3.Dot(aim,axis), d=Mathf.Abs(v);
+                    if(d<.0004f) break;
+                    float step=d>=.018f?.02f:d>=.0045f?.005f:d>=.0008f?.001f:.0005f;
+                    Assert.True(lab.TryNudgeManualWrist(hand,axis*(Mathf.Sign(v)*step)));
+                    yield return new WaitForSeconds(step>=.005f?.26f:.1f);
+                }
+            Assert.True(lab.TrySetManualGripPose(hand,id,ManualGripPose.Pinch));
+            yield return new WaitForSeconds(.62f);
+            for(int i=0;i<2;i++)
+            {
+                Assert.True(lab.TryNudgeManualWrist(hand,Vector3.up*.02f));
+                yield return new WaitForSeconds(.65f);
+            }
+            Assert.True(lab.TryGetManualGraspFeedback(id,out var feedback));
+            Assert.AreEqual(ManualGraspState.Lifted,feedback.State);
+            gaze.Stop();
+            Object.Destroy(camera.gameObject);
+            var data=File.ReadAllLines(gaze.LastFile);
+            Assert.True(data.Any(s=>s.Contains("outcome=lifted")));
+            Assert.True(data.Any(s=>s.Contains("reach_start") && s.Contains("Left")));
+            Assert.True(data.Any(s=>s.Contains("constraint_acquired") && s.Contains("MANUAL")));
         }
 
         [UnityTest]
@@ -159,6 +229,7 @@ namespace Neuralife.EyeTracking.Tests
             var samples=File.ReadAllLines(gaze.LastFile);
             Assert.True(samples.Any(s=>s.Contains("contact_Down") && s.Contains("REPLAY")));
             Assert.True(samples.Any(s=>s.Contains("constraint_acquired") && s.Contains("comparison=match;prior=101")));
+            Assert.True(samples.Any(s=>s.Contains("intent_result") && s.Contains("prediction=match")));
             Assert.True(samples.Any(s=>s.Contains("first_fixation") && s.Contains("\"101\"")));
             Assert.False(samples.Any(s=>s.Contains("first_fixation") && s.Contains("\"202\"")));
             Assert.False(samples.Any(s=>s.Contains("OpenXREye")));
@@ -166,9 +237,12 @@ namespace Neuralife.EyeTracking.Tests
             yield return new WaitForSecondsRealtime(1.2f);
             Assert.True(lab.ManualContactReady);
             gaze.Begin();
+            Assert.True(gaze.StartLiftTrial());
+            Assert.False(gaze.StartLiftTrial());
             yield return new WaitForSecondsRealtime(.15f);
             gaze.Stop();
             Assert.True(File.ReadAllLines(gaze.LastFile).Any(s=>s.Contains("ManualDesk")));
+            Assert.True(File.ReadAllLines(gaze.LastFile).Any(s=>s.Contains("trial_cancel")));
             Assert.AreEqual(0,gaze.Metrics.Grabs);
         }
     }

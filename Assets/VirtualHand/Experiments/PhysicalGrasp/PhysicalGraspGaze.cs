@@ -38,6 +38,17 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         readonly Dictionary<string,(Vector3 position,double time)> priorWrist=new Dictionary<string,(Vector3,double)>();
         Vector3 approach, wrist;
         double movementTime;
+        readonly GazeIntentPredictor intent=new GazeIntentPredictor();
+        GazeLiftTrial trial=new GazeLiftTrial();
+        readonly Dictionary<(string,string), (double time,GazeIntentPredictor.Estimate prediction)> contactsByHand=
+            new Dictionary<(string,string),(double,GazeIntentPredictor.Estimate)>();
+        readonly Dictionary<string,(Vector3 position,double time)> wristLog=new Dictionary<string,(Vector3,double)>();
+        readonly Dictionary<string,(Vector3 position,double time)> rest=new Dictionary<string,(Vector3,double)>();
+        readonly HashSet<string> reaching=new HashSet<string>();
+        readonly int[] trialIds={404,405,406,407};
+        int trialIndex;
+        public string RequestedObject=>trial.Active?trial.Target:null;
+        public string Prediction=>intent.Current.Target;
         Collider previousHit;
         Func<Collider,bool> selectable;
         string message;
@@ -74,6 +85,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             owners.Clear(); held.Clear(); props.Clear(); dwell.Reset();
             previousHit=null; priorWrist.Clear(); movementTime=double.NegativeInfinity;
             processing.Reset(); heat.Clear();
+            intent.Clear(); contactsByHand.Clear(); wristLog.Clear(); rest.Clear(); reaching.Clear();
             suite=menu?menu.ActiveSuite:null;
             if(suite!=null)
             {
@@ -85,6 +97,11 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         }
         void EndSegment()
         {
+            if(trial.Active)
+            {
+                log.Write(frame,scope,"trial_cancel",expected:trial.Target,result:"segment_end");
+                trial=new GazeLiftTrial();
+            }
             if(suite!=null)
                 log.Write(frame,scope,"task_state",handSource:"ADL_KINEMATIC",result:
                     $"pour={suite.PourSuccess};slices={suite.SliceThicknessesM.Count};lid={suite.LidLiftedOff};cap={suite.CapSeated};tray={suite.TrayDelivered};dropped={suite.TrayDropped}");
@@ -130,8 +147,13 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             }
             frame=next;
             processing.Process(frame);
+            if(Input.GetKeyDown(KeyCode.F7)) StartLiftTrial();
             // Resolve hand events before applying this frame's new fixation.
-            if(!frame.Valid || processing.detector.Gap) Metrics.Observe(frame.Time,false,null);
+            if(!frame.Valid || processing.detector.Gap)
+            {
+                Metrics.Observe(frame.Time,false,null);
+                intent.Clear();
+            }
             while(contactIndex<contacts.Count)
             {
                 var row=contacts[contactIndex++];
@@ -140,6 +162,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 if (row.RecordKind=="hand_sample" && GazeFrame.Finite(row.WristPositionM))
                 {
                     var p=row.WristPositionM;
+                    ObserveWrist(hand,p,row.SourceType,row.SourceTimestamp);
                     if(priorWrist.TryGetValue(hand,out var prev) && frame.Time-prev.time<=.15 &&
                         (p-prev.position).sqrMagnitude>1e-6f)
                     {
@@ -150,6 +173,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                         log.Write(frame,scope,"motion_start",point:p,hand:hand,handSource:row.SourceType,sourceTime:row.SourceTimestamp,
                             result:"threshold_m=0.005");
                 }
+                if(row.RecordKind=="contact_event" && row.ContactEvent=="Down")
+                    FreezePrediction(hand,id,row.SourceType);
                 if(row.RecordKind=="contact_event" && row.ContactEvent!="Contact" && row.ContactEvent!="Held")
                     log.Write(frame,scope,"contact_"+row.ContactEvent,point:row.ContactPosition,
                         offset:row.ContactEvent=="Down"?Metrics.ContactError(id,row.ContactPosition,frame.Time):double.NaN,
@@ -167,6 +192,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 owners.TryGetValue(n,out var old);
                 if(bound && old!=row.owner_hand)
                 {
+                    if(old!=null) log.Write(frame,scope,"handover",hand:row.owner_hand,objectId:n.ToString(),
+                        handSource:row.source_type,sourceTime:row.timestamp_s,result:"from="+old);
                     owners[n]=row.owner_hand;
                     RecordHold(n.ToString(),row.owner_hand,row.source_type,row.timestamp_s,"constraint_acquired");
                 }
@@ -175,6 +202,11 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                         sourceTime:row.timestamp_s);
             }
             RememberRows();
+            if(suite!=null)
+            {
+                if(menu.leftHandTarget) ObserveWrist("Left",menu.leftHandTarget.position,"ADL_TARGET",double.NaN);
+                if(menu.rightHandTarget) ObserveWrist("Right",menu.rightHandTarget.position,"ADL_TARGET",double.NaN);
+            }
             foreach(var entry in props)
             {
                 var prop=entry.Value;
@@ -183,6 +215,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 if (prop.Held && side!=null && (!held.TryGetValue(prop,out string old) || old!=side))
                 {
                     held[prop]=side;
+                    FreezePrediction(side,prop.Name,"ADL_KINEMATIC");
                     RecordHold(prop.Name,side,"ADL_KINEMATIC",double.NaN,"task_hold");
                 }
                 if(!prop.Held && held.Remove(prop))
@@ -209,6 +242,11 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             dwell.Step(frame,Hover,ConfirmMode.Dwell,.8f,false);
             heat.Push(frame.Time,processing.RawPoint);
             string raw=processing.RawTarget;
+            string oldPrediction=Prediction;
+            intent.Observe(frame,Hover,point,raw!=null && raw==Hover,
+                frame.Time-movementTime<=.15?wrist:(Vector3?)null,approach);
+            if(oldPrediction!=Prediction)
+                log.Write(frame,scope,"intent",Prediction,point,result:"score="+GazeLog.Number(intent.Current.Score));
             if (Metrics.Observe(frame.Time,frame.Valid,raw,processing.RawPoint))
                 log.Write(frame,scope,"first_fixation",raw,processing.RawPoint,result:Metrics.Timing(raw,"",frame.Time));
             log.Write(frame,scope,"sample",Hover,point,dwell.Seconds,
@@ -227,9 +265,99 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         bool Visible(Renderer r) => r && r.enabled && !r.forceRenderingOff && r.gameObject.activeInHierarchy &&
             (sensor.view.cullingMask & (1<<r.gameObject.layer))!=0;
 
+        void ObserveWrist(string side,Vector3 p,string source,double stamp)
+        {
+            if(!GazeFrame.Finite(p)) return;
+            double t=frame.Time;
+            string key=source+"/"+side;
+            if(wristLog.TryGetValue(key,out var last) && t-last.time<.016) return;
+            if(!rest.TryGetValue(key,out var anchor) || t-last.time>.2)
+            {
+                rest[key]=(p,t); reaching.Remove(key);
+            }
+            else if(!reaching.Contains(key) && Vector3.Distance(p,anchor.position)>=.005f)
+            {
+                reaching.Add(key);
+                log.Write(frame,scope,"reach_start",Prediction,p,hand:side,handSource:source,sourceTime:stamp);
+                rest[key]=(p,t);
+            }
+            else if(reaching.Contains(key))
+            {
+                if(Vector3.Distance(p,anchor.position)>.002f) rest[key]=(p,t);
+                else if(t-anchor.time>=.25)
+                {
+                    reaching.Remove(key); rest[key]=(p,t);
+                    log.Write(frame,scope,"reach_stop",point:p,hand:side,handSource:source,sourceTime:stamp);
+                }
+            }
+            wristLog[key]=(p,t);
+            log.Write(frame,scope,"wrist",point:p,hand:side,handSource:source,sourceTime:stamp);
+        }
+
+        void FreezePrediction(string side,string id,string source)
+        {
+            var key=(side,id);
+            if(contactsByHand.TryGetValue(key,out var prior) && frame.Time-prior.time<.3) return;
+            var prediction=intent.Before(frame.Time);
+            contactsByHand[key]=(frame.Time,prediction);
+            log.Write(frame,scope,"intent_before_contact",prediction.Target,hand:side,handSource:source,objectId:id,
+                result:prediction.Target==null?"abstain":"lead_s="+GazeLog.Number(frame.Time-prediction.Time)+
+                ";score="+GazeLog.Number(prediction.Score));
+        }
+
+        public bool StartLiftTrial(int requested=0)
+        {
+            if(!Recording || trial.Active || scope!="ManualDesk" || !lab.ManualContactReady || !frame.Valid) return false;
+            if(requested!=0 && Array.IndexOf(trialIds,requested)<0) return false;
+            foreach(int id in trialIds)
+                if(!lab.TryGetManualGraspFeedback(id,out var state) || state.Owner.HasValue) return false;
+            int i=requested==0?trialIndex++%trialIds.Length:Array.IndexOf(trialIds,requested);
+            if(i==0 && requested==0)
+            {
+                var rng=new System.Random(Guid.NewGuid().GetHashCode());
+                for(int n=trialIds.Length-1;n>0;n--)
+                {
+                    int j=rng.Next(n+1);
+                    int temp=trialIds[n]; trialIds[n]=trialIds[j]; trialIds[j]=temp;
+                }
+            }
+            trial.Arm(trialIds[i].ToString(),Time.fixedTimeAsDouble);
+            intent.Clear(); contactsByHand.Clear();
+            log.Write(frame,scope,"trial_begin",expected:trial.Target,sourceTime:trial.Start,
+                result:requested==0?"random":"explicit");
+            return true;
+        }
+
+        // Sample the existing feedback after the driver on every physics step, including render stalls.
+        void FixedUpdate()
+        {
+            if(!Recording || !trial.Active || Scope!=scope || !lab.ManualContactReady) return;
+            string heldId=null,side=null;
+            float clearance=0;
+            foreach(int id in trialIds)
+                if(lab.TryGetManualGraspFeedback(id,out var feedback) && feedback.Owner.HasValue)
+                {
+                    side=feedback.Owner.Value.ToString(); heldId=id.ToString(); clearance=feedback.TableClearanceM;
+                    if(heldId!=trial.Target) break;
+                }
+            double time=Time.fixedTimeAsDouble;
+            if(trial.Step(time,heldId,side,clearance))
+                log.Write(sensor.Sample(),scope,"trial_end",expected:trial.Target,hand:side??trial.Owner,handSource:"MANUAL",
+                    objectId:heldId,sourceTime:time,result:"outcome="+trial.Outcome+";elapsed_s="+GazeLog.Number(time-trial.Start)+
+                    ";clearance_m="+GazeLog.Number(clearance));
+        }
+
         void RecordHold(string id,string side,string source,double timestamp,string kind)
         {
             string comparison=Metrics.Grasp(id,side,frame.Time);
+            if(contactsByHand.TryGetValue((side,id),out var c) && frame.Time-c.time<=2)
+            {
+                var guess=c.prediction;
+                string outcome=guess.Target==null?"abstain":guess.Target==id?"match":"mismatch";
+                log.Write(frame,scope,"intent_result",guess.Target,hand:side,handSource:source,objectId:id,
+                    result:"prediction="+outcome+";contact_to_hold_s="+GazeLog.Number(frame.Time-c.time));
+            }
+            contactsByHand.Remove((side,id));
             log.Write(frame,scope,kind,hand:side,handSource:source,objectId:id,sourceTime:timestamp,
                 result:comparison+";other_fraction="+GazeLog.Number(Metrics.OtherFraction(id)));
         }
@@ -251,6 +379,14 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         {
             if(!lab || !lab.showOnGui || !sensor || !sensor.view || lab.externalExperimentControl) return;
             var area=new Rect(Mathf.Max(0,Screen.width-304),Screen.height-67,296,62);
+            if(Recording)
+            {
+                GUI.Box(new Rect(area.x,area.y-61,296,26),
+                    $"Intent {Prediction??"—"}  |  Lift {trial.Successes}/{trial.Attempts}  {trial.Outcome}");
+                if(scope=="ManualDesk" && GUI.Button(new Rect(area.x,area.y-32,148,30),
+                    trial.Active?"Lift "+trial.Target+" "+(trial.Target=="404"?"small ball":trial.Target=="405"?"large ball":
+                        trial.Target=="406"?"box":"cylinder"):"F7   Lift trial")) StartLiftTrial();
+            }
             const string labScene="Assets/NeuralifeEyeTracking/NeuralifeEyeTrackingLab.unity";
             if(SceneUtility.GetBuildIndexByScenePath(labScene)>=0 &&
                 GUI.Button(new Rect(area.x+150,area.y-32,146,30),"Eye Tracking Lab"))

@@ -83,7 +83,7 @@ namespace Neuralife.EyeTracking
             try
             {
                 writer.WriteLine(line.ToString());
-                if (++buffered >= 90 || (kind != "sample" && kind != "heat_voxel")) { writer.Flush(); buffered = 0; }
+                if (++buffered >= 90 || (kind != "sample" && kind != "heat_voxel" && kind!="wrist")) { writer.Flush(); buffered = 0; }
             }
             catch (IOException e) { Fail(e); }
         }

@@ -41,6 +41,133 @@ def rms(values):
     return math.sqrt(fmean(x*x for x in values)) if values else None
 
 
+def interaction(rows):
+    """Analyze each trial without using the future contact label to select a gaze target."""
+    outcomes, pairings, trials, motions = Counter(), [], [], {}
+    timeline, readings, errors = [], set(), []
+    segments, moving, phases = [], {}, []
+    pending = None
+    previous = {}
+    dwell = Counter()
+    last_sample = None
+    latest = {}
+    for r in rows:
+        event, t = r['event'], float(r['time_s'])
+        if event == 'sample':
+            if r['source']=='OpenXREye' and r['valid']=='1' and r['source_time_s']:
+                readings.add(float(r['source_time_s']))
+            if last_sample and r['valid']=='1':
+                dt=t-last_sample[0]
+                if 0<dt<=.15 and last_sample[1]:
+                    dwell[last_sample[1]]+=dt
+            last_sample=(t,r['raw_target']) if r['valid']=='1' else None
+            continue
+        if event=='heat_voxel':
+            continue
+        side,obj=r['hand'],r['object_id']
+        if event=='wrist':
+            key=r['hand_source']+'/'+side
+            p=vec(r,'point_')
+            if p is None:
+                previous.pop(key,None)
+                moving.pop(key,None)
+                continue
+            if key in moving:
+                a=moving[key]
+                if 0<=t-a['time']<=.15:
+                    a['length']+=math.dist(p,a['point'])
+                    a.update(time=t,point=p)
+                else:
+                    moving.pop(key)
+            m=motions.setdefault(key,dict(path_m=0,peak_m_s=0,samples=0))
+            if key in previous:
+                time,q=previous[key]
+                if 0<t-time<=.15:
+                    delta=math.dist(p,q)
+                    m['path_m']+=delta
+                    m['peak_m_s']=max(m['peak_m_s'],delta/(t-time))
+            previous[key]=(t,p)
+            m['samples']+=1
+            continue
+        if event=='pinch_point':
+            continue
+        timeline.append(dict(time_s=t,event=event,side=side,source=r['hand_source'],
+                             target=r['target_id'],object_id=obj,expected=r['expected_id'],result=r['result']))
+        info=fields(r['result'])
+        key=r['hand_source']+'/'+side
+        if event=='reach_start':
+            p=vec(r,'point_')
+            if p is not None:
+                moving[key]=dict(start=t,time=t,point=p,origin=p,length=0)
+        elif event=='reach_stop' and key in moving:
+            a=moving.pop(key)
+            p=vec(r,'point_')
+            if p is not None and 0<=t-a['time']<=.15 and t>a['start']:
+                length=a['length']+math.dist(p,a['point'])
+                if length>0:
+                    segments.append(dict(hand=key,start_s=a['start'],duration_s=t-a['start'],
+                                         path_m=length,straightness=math.dist(p,a['origin'])/length))
+        elif event=='constraint_acquired':
+            phases.append(dict(hand=key,object_id=obj,hold_s=t,
+                               first_reach_minus_gaze_s=scalar(info.get('hand_minus_gaze_s')),
+                               hold_minus_gaze_s=scalar(info.get('since_gaze_s'))))
+        if event=='trial_begin':
+            pending=(t,r['expected_id'])
+        elif event in ('trial_end','trial_cancel') and pending:
+            trials.append(dict(target=pending[1],held=obj,side=side,duration_s=t-pending[0],
+                               outcome=info.get('outcome','cancelled')))
+            pending=None
+        elif event=='intent_before_contact':
+            latest[(side,obj)]=(t,r['target_id'],scalar(info.get('lead_s')))
+        elif event=='intent_result':
+            if (side,obj) not in latest:
+                continue
+            start,guess,lead=latest.pop((side,obj))
+            status='abstain' if not guess or lead is None or lead<.1 else 'match' if guess==obj else 'mismatch'
+            outcomes[status]+=1
+            pairings.append(dict(side=side,actual=obj,predicted=guess,lead_s=lead,contact_to_hold_s=t-start,
+                                 source=r['hand_source'],status=status))
+        elif event=='near_attempt':
+            outcomes['near_'+r['result']]+=1
+            if r['offset_m']:
+                errors.append(1000*float(r['offset_m']))
+        elif event=='handover':
+            outcomes['handover']+=1
+    return dict(predictions=pairings,events=timeline,trials=trials,counts=dict(outcomes),hands=motions,
+                reaches=segments,holds=phases,mean_near_mm=mean(errors),dwell_s=dict(dwell),distinct_eye_updates=len(readings))
+
+
+def interaction_html(result):
+    c=result['counts']
+    blocks=[]
+    if result['distinct_eye_updates']:
+        blocks.append(f"<p>不同的 OpenXR 输入更新时间 {result['distinct_eye_updates']} 个</p>")
+    if result['predictions']:
+        n=c.get('match',0)+c.get('mismatch',0)
+        blocks.append(f"<p>提前预测命中 {c.get('match',0)} / {n}　放弃预测 {c.get('abstain',0)} 次　交接 {c.get('handover',0)} 次</p>")
+    if result['trials']:
+        passed=sum(v['outcome']=='lifted' for v in result['trials'])
+        cancelled=sum(v['outcome']=='cancelled' for v in result['trials'])
+        blocks.append(f"<p>抬物成功 {passed} / {len(result['trials'])-cancelled}　另取消 {cancelled} 次</p>")
+    if result['mean_near_mm'] is not None:
+        blocks.append(f"<p>近场对准 {c.get('near_aligned',0)} 次　全部尝试的手眼目标平均偏差 {fmt(result['mean_near_mm'],1)} mm</p>")
+    for hand,m in result['hands'].items():
+        blocks.append(f"<p>{html.escape(hand)}　路程 {fmt(m['path_m']*1000,1)} mm　峰值 {fmt(m['peak_m_s'],3)} m/s</p>")
+    for s in result['reaches']:
+        blocks.append(f"<p>{html.escape(s['hand'])}　伸手段起点 {fmt(s['start_s'])} s　持续 {fmt(s['duration_s'])} s　直线距离 / 路程 {fmt(s['straightness'],3)}</p>")
+    for s in result['holds']:
+        blocks.append(f"<p>{html.escape(s['hand'])}　物体 {html.escape(s['object_id'])}　首次伸手减首次注视 {fmt(s['first_reach_minus_gaze_s'],3)} s　物理持有减首次注视 {fmt(s['hold_minus_gaze_s'],3)} s</p>")
+    if result['dwell_s']:
+        blocks.append('<p>直接命中时长　'+'　'.join(f'{html.escape(k)} · {v:.2f}s' for k,v in result['dwell_s'].items())+'</p>')
+    if result['events']:
+        blocks.append('<details><summary>展开事件时间线</summary><table style="table-layout:fixed;overflow-wrap:anywhere"><tr><th>时间 s</th><th>事件</th><th>手 / 来源</th><th>目标 / 物体</th><th>记录</th></tr>')
+        for e in result['events']:
+            values=(fmt(e['time_s'],3),e['event'],e['side']+' '+e['source'],e['target']+' / '+(e['object_id'] or e['expected']),e['result'])
+            blocks.append('<tr>'+''.join('<td>'+html.escape(v)+'</td>' for v in values)+'</tr>')
+        blocks.append('</table></details>')
+    return ''.join(blocks)
+
+
 def analyze(rows):
     samples = [r for r in rows if r['event'] == 'sample']
     options = fields(rows[0]['result']) if rows[0]['event'] == 'begin' else {}
@@ -122,7 +249,7 @@ def analyze(rows):
     end = fields(rows[-1]['result']) if rows[-1]['event']=='end' else {}
     by_region = {key:dict(n=len(values), mean_deg=mean(values), mean_mm=mean(offsets[key]))
                  for key,values in sorted(error.items())}
-    return dict(task=rows[0]['task'], source=rows[0]['source'], options=options, samples=len(samples),
+    return dict(task=rows[0]['task'], source=rows[0]['source'], options=options, samples=len(samples),coordination=interaction(rows),
                 valid_fraction=count['valid']/len(samples) if samples else None, lost=count['loss'],
                 gap=count['gap'], recoveries_s=recoveries, ivt_runs=count['ivt'], idt_runs=count['idt'],
                 saccade_candidates=count['saccades'], assisted_frames=count['assisted'], locks=count['lock'],
@@ -217,6 +344,7 @@ table{width:100%;text-align:left}td,th{border-bottom:1px solid #dbe7e9;padding:4
             parts.append(f"<p>接触 {item['contacts']}　实际约束建立 {item['constraint_acquired']}　运动学持有 {item['task_holds']}　"
                          f"注视与抓握匹配 {fmt(end.get('matches'),0)} / {fmt(end.get('scored'),0)}　"
                          f"同期同物体接触偏差 {fmt(item['mean_contact_mm'])} mm（{item['contact_pairs']} 对）</p>")
+        parts.append(interaction_html(item['coordination']))
         points = item['heat_xyzt']
         if points:
             parts.append('<details><summary>查看三维停留热图的三个投影</summary><div class="grid">')

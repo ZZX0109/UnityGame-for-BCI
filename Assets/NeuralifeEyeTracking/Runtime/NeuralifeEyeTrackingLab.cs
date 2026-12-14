@@ -34,6 +34,10 @@ namespace Neuralife.EyeTracking
         GazeLog log;
         GazeMeasurement stats = new GazeMeasurement();
         GazeMeasurement nine;
+        GazeProfile profile;
+        Item profileButton;
+        bool tuned;
+        float defaultSpeed,defaultDispersion,defaultNoise;
         GazeFrame frame;
         double started, region, firstSeen, displayNext;
         int index, wrong, shapeSeed, correct;
@@ -43,6 +47,10 @@ namespace Neuralife.EyeTracking
         double bciTime = double.NaN;
         float progress, pathSeed;
         string hoverId;
+        bool Near=>task==EyeTask.Selection && method==ConfirmMode.NearPinch;
+        bool LeftTurn=>correct%2==0;
+        float reachM=.45f;
+        double lastHandSample;
         const string GraspScene="Assets/VirtualHand/Experiments/PhysicalGrasp/PhysicalGraspLab.unity";
         int layoutWidth, layoutHeight;
         static readonly Color[] Colors = { Hex(0xff907b), Hex(0x76bbff), Hex(0xffd372) };
@@ -61,8 +69,29 @@ namespace Neuralife.EyeTracking
                 CycleMethod, CycleValue, RequestPermission, Calibration, CycleFilter);
             if (SceneUtility.GetBuildIndexByScenePath(GraspScene)>=0)
                 ui.AddGraspButton(OpenGrasp);
+            defaultSpeed=processing.detector.velocityDegS;
+            defaultDispersion=processing.detector.dispersionDeg;
+            defaultNoise=processing.filter.noiseDeg;
+            profileButton=ui.AddProfile(ToggleProfile);
             Center();
             Switch(task);
+        }
+
+        void Tune(bool enabled)
+        {
+            tuned=enabled;
+            processing.detector.velocityDegS=enabled?profile.Speed:defaultSpeed;
+            processing.detector.dispersionDeg=enabled?profile.Dispersion:defaultDispersion;
+            processing.filter.noiseDeg=enabled?profile.Noise:defaultNoise;
+            processing.Reset(); displayNext=0;
+        }
+        void ToggleProfile()
+        {
+            if(Running) return;
+            if(profile==null || !profile.Ready || profile.Source!=sensor.source)
+            { notice=T("先完成九点测试，每个区域都需要稳定样本","Complete all nine regions with stable samples"); return; }
+            Tune(!tuned);
+            notice=$"I-VT {processing.detector.velocityDegS:F1}°/s    I-DT {processing.detector.dispersionDeg:F2}°    Kalman σ {processing.filter.noiseDeg:F2}°";
         }
 
         void OpenGrasp()
@@ -77,6 +106,7 @@ namespace Neuralife.EyeTracking
             Transform head = camera.transform;
             var axis = Quaternion.Euler(0,head.eulerAngles.y,0);
             float distance = distanceIndex==0?1.2f:distanceIndex==1?1.8f:2.4f;
+            if(Near) distance=reachM;
             ui.Root.localScale = Vector3.one*(.0015f * distance/1.8f);
             if (!XRSettings.isDeviceActive)
             {
@@ -91,6 +121,7 @@ namespace Neuralife.EyeTracking
         {
             if (Running) Finish("interrupted");
             task=next; index=0; wrong=correct=SelectionCount=0;
+            Center();
             progress=0; stats=new GazeMeasurement(); LastResult=""; notice="";
             selection.Reset(); processing.Reset(); bciTarget=null;
             for (int i=0;i<4;i++)
@@ -105,7 +136,7 @@ namespace Neuralife.EyeTracking
         void CycleFilter()
         {
             if(Running) Finish("filter_changed");
-            processing.filter.mode=(Smoothing)(((int)processing.filter.mode+1)%4);
+            processing.filter.mode=(Smoothing)(((int)processing.filter.mode+1)%Enum.GetValues(typeof(Smoothing)).Length);
             Switch(task);
         }
         void CycleSource()
@@ -118,7 +149,7 @@ namespace Neuralife.EyeTracking
         {
             if (Running) Finish("setting_changed");
             if (task==EyeTask.Pursuit) path=(PursuitPath)(((int)path+1)%5);
-            else if (task==EyeTask.Selection) method=(ConfirmMode)(((int)method+1)%3);
+            else if (task==EyeTask.Selection) method=(ConfirmMode)(((int)method+1)%4);
             else if (task==EyeTask.NinePoints) secondsPerPoint=secondsPerPoint>=3?1:secondsPerPoint+1;
             else shapeSeed=(shapeSeed+1)%9;
             Switch(task);
@@ -126,7 +157,8 @@ namespace Neuralife.EyeTracking
         void CycleValue()
         {
             if (Running) Finish("setting_changed");
-            if (task==EyeTask.Selection || task==EyeTask.Search)
+            if(Near) reachM=reachM<.4f?.45f:reachM<.5f?.55f:.35f;
+            else if (task==EyeTask.Selection || task==EyeTask.Search)
                 dwellSeconds=dwellSeconds<.7f?.8f:dwellSeconds<.9f?1:.5f;
             else if (task==EyeTask.Pursuit) useFast=!useFast;
             else { distanceIndex=(distanceIndex+1)%3; Center(); }
@@ -180,6 +212,7 @@ namespace Neuralife.EyeTracking
             if(Running) { Finish("stopped"); return; }
             if (!frame.Valid && sensor.source==GazeSource.OpenXREye)
             { notice=T("请先授权并等到眼动追踪有效","Enable eye access and wait for a tracked pose"); return; }
+            if(task==EyeTask.NinePoints) { Tune(false); profile=new GazeProfile(); }
             started=region=GazeSensor.Now; firstSeen=double.NaN;
             index=wrong=correct=SelectionCount=0; previousHit=bciTarget=null; progress=0;
             if (task==EyeTask.Search) { shapeSeed=UnityEngine.Random.Range(0,9); index=UnityEngine.Random.Range(0,9); }
@@ -189,6 +222,7 @@ namespace Neuralife.EyeTracking
             Running=true; displayNext=0;
             log.Write(frame,TaskName,"begin",expected: Expected,
                 result:$"mode={(task==EyeTask.Selection?method:ConfirmMode.Dwell)};dwell_s={GazeLog.Number(dwellSeconds)};layout={shapeSeed};fast={useFast};path_seed={pathSeed};board_m={GazeLog.Number(Vector3.Distance(sensor.view.transform.position,ui.Root.position))};filter={processing.filter.mode};ivt_deg_s={GazeLog.Number(processing.detector.velocityDegS)};idt_deg={GazeLog.Number(processing.detector.dispersionDeg)};min_s={GazeLog.Number(processing.detector.minSeconds)};lock_s={GazeLog.Number(processing.lockSeconds)}");
+            if(tuned) log.Write(frame,TaskName,"profile",result:profile.Description);
         }
 
         // Main-thread API. A confirmation is single-use and bound to the current fixation.
@@ -212,6 +246,7 @@ namespace Neuralife.EyeTracking
         {
             var next=sensor.Sample();
             if (Running && next.Source!=frame.Source) Finish("source_changed");
+            if(profile!=null && next.Source!=frame.Source) { Tune(false); profile=null; }
             frame=next;
             bool vr=XRSettings.isDeviceActive;
             if (frame.Status!=deviceStatus)
@@ -240,6 +275,7 @@ namespace Neuralife.EyeTracking
             processing.RawPoint=frame.Valid?ui.Intersection(frame.Ray):null;
             processing.Resolve(frame,hoverId);
             ui.Cursor(point,vr?ui.Intersection(pointer):null,menu?.Press!=null?menu:hover);
+            ui.Finger(Near?(LeftTurn?sensor.LeftPoint:sensor.RightPoint):null);
             if (click && menu?.Press!=null) { menu.Press(); return; }
             if (Running) Tick(hover?.Id,point,pinch);
             if (frame.Time>=displayNext) { Display(); displayNext=frame.Time+.1; }
@@ -265,7 +301,31 @@ namespace Neuralife.EyeTracking
             Vector3 stimulus=ui.Targets[task==EyeTask.Pursuit?0:index].Transform.position;
             bool search=task==EyeTask.Search, select=task==EyeTask.Selection;
             bool simulated=frame.Source==GazeSource.SimulatedMouse && Input.GetMouseButtonDown(0);
-            bool confirm=method==ConfirmMode.Pinch?(pinch || simulated):
+            string side=null,handSource=null;
+            if(select && (Near || method==ConfirmMode.Pinch))
+            {
+                bool mock=frame.Source==GazeSource.SimulatedMouse;
+                bool l=mock?simulated:sensor.LeftPinched, r=mock?Input.GetMouseButtonDown(1):sensor.RightPinched;
+                side=l==r?null:l?"Left":"Right"; handSource=mock?"MOUSE_PROXY":"XR_HANDS";
+                pinch=l!=r;
+                if(!mock && now-lastHandSample>=.016)
+                {
+                    if(sensor.LeftPoint.HasValue) log.Write(frame,TaskName,"pinch_point",point:sensor.LeftPoint,hand:"Left",handSource:handSource);
+                    if(sensor.RightPoint.HasValue) log.Write(frame,TaskName,"pinch_point",point:sensor.RightPoint,hand:"Right",handSource:handSource);
+                    lastHandSample=now;
+                }
+                if(Near && (l||r))
+                {
+                    var mid=mock?processing.RawPoint:l?sensor.LeftPoint:sensor.RightPoint;
+                    var reason=NearPinchGate.Check(Expected,processing.LockedTarget,processing.RawTarget,stimulus,LeftTurn,l,r,mid);
+                    log.Write(frame,TaskName,"near_attempt",hit,mid,selection.Seconds,Expected,stimulus,
+                        offset:mid.HasValue?Vector3.Distance(mid.Value,stimulus):double.NaN,
+                        hand:side,handSource:handSource,result:reason);
+                    pinch=reason=="aligned";
+                    if(!pinch) { wrong++; notice=T("未确认  ","Rejected  ")+reason; }
+                }
+            }
+            bool confirm=method==ConfirmMode.Pinch || Near?pinch:
                 method==ConfirmMode.BCI && bciTarget!=null && hit==bciTarget && now-bciTime<=.15;
             bciTarget=null;
             bool fired=(search||select) && selection.Step(frame,hit,search?ConfirmMode.Dwell:method,dwellSeconds,confirm);
@@ -273,7 +333,10 @@ namespace Neuralife.EyeTracking
             if(task!=EyeTask.NinePoints || dt>=.35)
                 stats.Observe(frame,stimulus,ui.Root,task==EyeTask.Pursuit,out angle,out offset);
             if(task==EyeTask.NinePoints && dt>=.35)
+            {
                 nine.Observe(frame,stimulus,ui.Root,false,out _,out _);
+                profile.Observe(frame,index,angle);
+            }
             heat.Push(now,processing.RawPoint);
             log.Write(frame,TaskName,"sample",hit,point,selection.Seconds,Expected,stimulus,angle,offset,processing:processing);
             if (search || select)
@@ -293,7 +356,7 @@ namespace Neuralife.EyeTracking
                 SelectionCount++;
                 if(hit==Expected) correct++; else if(select) wrong++;
                 var used=search?ConfirmMode.Dwell:method;
-                log.Write(frame,TaskName,"select",hit,point,selection.Seconds,Expected,stimulus,
+                log.Write(frame,TaskName,"select",hit,point,selection.Seconds,Expected,stimulus,hand:side,handSource:handSource,
                     result:$"via={(used==ConfirmMode.Pinch && simulated?"SimulatedClick":used.ToString())};correct={hit==Expected};first_seen_s={GazeLog.Number(firstSeen)};elapsed_s={GazeLog.Number(now-region)}");
                 Selected?.Invoke(hit,used,frame.Source);
                 if (hit!=Expected) { notice=T("请再试一次","Try the highlighted target"); return; }
@@ -323,6 +386,8 @@ namespace Neuralife.EyeTracking
                 $"first_seen_s={GazeLog.Number(firstSeen)};wrong={wrong};correct={correct};confirmed={SelectionCount}" :
                 task==EyeTask.NinePoints?nine.Report(false):stats.Report(true);
             LastResult=reason+";"+metrics;
+            if(task==EyeTask.NinePoints && reason=="complete" && profile.Freeze())
+                log.Write(frame,TaskName,"profile_ready",result:profile.Description);
             heat.Export(log,frame,TaskName);
             log.Write(frame,TaskName,"end",result:LastResult+";duration_s="+GazeLog.Number(frame.Time-started));
             log.Dispose(); notice=log.Error??T("记录已保存至 EyeLab 文件夹","CSV saved in EyeLab folder");
@@ -341,6 +406,8 @@ namespace Neuralife.EyeTracking
         void Display()
         {
             var s=frame.Source;
+            profileButton.Label.text=tuned?T("个体阈值 ✓","Personalized"):
+                profile!=null && profile.Ready?T("应用个体阈值","Use profile"):T("默认阈值","Defaults");
             ui.State.text=frame.Valid?T("追踪有效","VALID"):T("暂无信号","NO SIGNAL");
             ui.State.color=frame.Valid?Sea:Hex(0xbc5524);
             ui.Filter.Label.text=T("滤波  ","Filter  ")+processing.filter.mode;
@@ -352,8 +419,9 @@ namespace Neuralife.EyeTracking
             ui.Start.Label.text=Running?T("结束并保存","Stop & save"):T("开始记录","Start");
             ui.Method.Label.text=task==EyeTask.NinePoints?T("每点 ","Per point ")+secondsPerPoint+" s":
                 task==EyeTask.Pursuit?path.ToString():task==EyeTask.Search?T("更换布局","Change layout"):
-                method==ConfirmMode.Dwell?T("注视停留","Dwell"):method==ConfirmMode.Pinch?T("注视 + 捏合","Gaze + pinch"):"Gaze + BCI";
+                Near?T("近场双手交替","Near pinch"):method==ConfirmMode.Dwell?T("注视停留","Dwell"):method==ConfirmMode.Pinch?T("注视 + 捏合","Gaze + pinch"):"Gaze + BCI";
             ui.Value.Label.text=task==EyeTask.NinePoints?T("面板距离  ","Distance  ")+Vector3.Distance(sensor.view.transform.position,ui.Root.position).ToString("0.00")+" m":
+                Near?T("面板距离 ","Distance ")+Vector3.Distance(sensor.view.transform.position,ui.Root.position).ToString("0.00")+" m":
                 task==EyeTask.Pursuit?(useFast?T("快速","Fast"):T("标准速度","Normal")):
                 T("停留 ","Dwell ")+Mathf.RoundToInt(dwellSeconds*1000)+" ms";
             ui.Title.text=task==EyeTask.NinePoints?T("注视亮点","Look at the light")+$"    {index+1} / 9":
@@ -362,6 +430,9 @@ namespace Neuralife.EyeTracking
             ui.Hint.text=task==EyeTask.NinePoints?T("先完成系统校准。头部保持稳定，只移动眼睛。","Calibrate first. Keep your head still and move only your eyes."):
                 task==EyeTask.Pursuit?T("保持头部稳定，连续跟随目标。","Keep your head steady and follow the dot."):
                 task==EyeTask.Search || method==ConfirmMode.Dwell?T("持续注视目标以确认","Hold gaze on the target to confirm"):
+                Near?T("先注视锁定，再用","Lock first, then use ")+(s==GazeSource.SimulatedMouse?
+                    (LeftTurn?T("鼠标左键","left click"):T("鼠标右键","right click")):
+                    (LeftTurn?T("左手靠近亮点捏合","left pinch at dot"):T("右手靠近亮点捏合","right pinch at dot"))):
                 method==ConfirmMode.BCI?T("等待外部 BCI 确认信号","Waiting for external BCI confirmation"):
                 s==GazeSource.SimulatedMouse?T("鼠标单击模拟捏合","Click to simulate pinch"):T("张开拇指与食指，再捏合确认","Open thumb and index, then pinch");
             string N(double d,string suffix) => double.IsNaN(d)?"—":d.ToString("0.0")+suffix;

@@ -164,28 +164,40 @@ namespace Neuralife.EyeTracking
                 head, true, true, "OpenXR eye", updated);
         }
 
+        public Vector3? LeftPoint { get; private set; }
+        public Vector3? RightPoint { get; private set; }
+        public bool LeftPinched { get; private set; }
+        public bool RightPinched { get; private set; }
         public bool ReadPinch()
         {
+            LeftPoint=RightPoint=null;
             bool leftValid = false, rightValid = false;
             float dl = 0, dr = 0;
             if (!suspended && CanReadHand)
                 foreach (var system in hands)
                 {
                     if (system == null || !system.running) continue;
-                    leftValid = TipDistance(system.leftHand, out dl);
-                    rightValid = TipDistance(system.rightHand, out dr);
+                    leftValid = TipDistance(system.leftHand, out dl,out var l);
+                    rightValid = TipDistance(system.rightHand, out dr,out var r);
+                    if(leftValid) LeftPoint=l;
+                    if(rightValid) RightPoint=r;
                     break;
                 }
             HandsTracked = leftValid || rightValid;
-            return left.Read(leftValid, dl) | right.Read(rightValid, dr);
+            LeftPinched=left.Read(leftValid,dl);
+            RightPinched=right.Read(rightValid,dr);
+            return LeftPinched || RightPinched;
         }
 
-        static bool TipDistance(XRHand hand, out float distance)
+        bool TipDistance(XRHand hand, out float distance,out Vector3 point)
         {
+            point=default;
             distance = 0;
             if (!hand.isTracked || !hand.GetJoint(XRHandJointID.ThumbTip).TryGetPose(out var a) ||
                 !hand.GetJoint(XRHandJointID.IndexTip).TryGetPose(out var b)) return false;
             distance = Vector3.Distance(a.position, b.position);
+            point=(a.position+b.position)*.5f;
+            if(trackingOrigin) point=trackingOrigin.TransformPoint(point);
             return GazeFrame.Finite(a.position) && GazeFrame.Finite(b.position);
         }
     }

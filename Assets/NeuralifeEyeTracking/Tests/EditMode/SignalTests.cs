@@ -14,6 +14,7 @@ namespace Neuralife.EyeTracking.Tests
         [TestCase(Smoothing.MovingAverage)]
         [TestCase(Smoothing.EMA)]
         [TestCase(Smoothing.OneEuro)]
+        [TestCase(Smoothing.Kalman)]
         public void AttenuatesJitterResetsWithoutMixingSources(Smoothing mode)
         {
             var filter=new GazeFilter {mode=mode};
@@ -99,6 +100,69 @@ namespace Neuralife.EyeTracking.Tests
             Assert.AreEqual(4,rows.Length);
             foreach(string row in rows) Assert.AreEqual(rows[0].Split(',').Length,row.Split(',').Length);
             Assert.AreEqual("\"X\"",rows[1].Split(',')[40]);
+        }
+
+        [Test]
+        public void NearPinchRequiresHandRawGazeLockAndThreeDimensionalReach()
+        {
+            string Try(bool l,bool r,Vector3? p,string raw="A",string locked="A") =>
+                NearPinchGate.Check("A",locked,raw,Vector3.zero,true,l,r,p);
+            Assert.AreEqual("aligned",Try(true,false,Vector3.forward*.03f));
+            Assert.AreEqual("other_hand",Try(false,true,Vector3.zero));
+            Assert.AreEqual("ambiguous",Try(true,true,Vector3.zero));
+            Assert.AreEqual("missing_pose",Try(true,false,null));
+            Assert.AreEqual("look_first",Try(true,false,Vector3.zero,"B"));
+            Assert.AreEqual("look_first",Try(true,false,Vector3.zero,"A",null));
+            Assert.AreEqual("out_of_range",Try(true,false,Vector3.forward*.04f));
+        }
+
+        [Test]
+        public void ProfileRequiresEveryRegionAndDistinctEyeSamples()
+        {
+            var p=new GazeProfile();
+            for(int i=0;i<90;i++) p.Observe(Frame(i*.02),i/10,.8);
+            Assert.True(p.Freeze()); Assert.AreEqual(20,p.Speed);
+            p=new GazeProfile();
+            for(int i=0;i<90;i++) p.Observe(Frame(i*.02),i%8,.5);
+            Assert.False(p.Freeze());
+            p=new GazeProfile();
+            for(int i=0;i<90;i++) p.Observe(new GazeFrame(i*.02,GazeSource.OpenXREye,
+                new Ray(Vector3.zero,Vector3.forward),Pose.identity,true,true,"synthetic",1),i/10,.1);
+            Assert.False(p.Freeze());
+        }
+
+        [Test]
+        public void PredictionDoesNotUseContactOrFutureTargets()
+        {
+            var p=new GazeIntentPredictor();
+            for(int i=0;i<50;i++) p.Observe(Frame(i*.01),"A",Vector3.forward,true,null,default);
+            p.Observe(Frame(.50),"B",Vector3.forward,true,null,default);
+            Assert.AreEqual("A",p.Before(.51).Target);
+            Assert.IsNull(p.Current.Target);
+            p.Observe(Frame(.52,0,0,false),null,null,false,null,default);
+            Assert.IsNull(p.Before(.53).Target);
+            for(int i=60;i<120;i++) p.Observe(Frame(i*.01),"B",Vector3.forward,false,Vector3.forward*.9f,Vector3.forward);
+            Assert.IsNull(p.Current.Target);
+        }
+
+        [Test]
+        public void LiftRequiresCorrectObjectClearanceAndContinuousOwner()
+        {
+            var t=new GazeLiftTrial();
+            t.Arm("A",0);
+            Assert.True(t.Step(.01,"B","Left",.1f)); Assert.AreEqual("wrong_object",t.Outcome);
+            t.Arm("A",1);
+            Assert.False(t.Step(1.1,"A","Left",0));
+            Assert.True(t.Step(1.2,null,null,0)); Assert.AreEqual("released_early",t.Outcome);
+            t.Arm("A",2);
+            Assert.False(t.Step(2.1,"A","Left",.02f));
+            Assert.False(t.Step(2.5,"A","Left",.02f));
+            Assert.False(t.Step(2.6,"A","Right",.02f));
+            Assert.False(t.Step(2.7,"A","Right",.02f));
+            Assert.False(t.Step(2.8,"A","Right",.02f));
+            Assert.True(t.Step(2.9,"A","Right",.02f));
+            t.Arm("A",3); Assert.True(t.Step(48,null,null,0));
+            Assert.AreEqual(4,t.Attempts); Assert.AreEqual(1,t.Successes);
         }
 
         [Test]

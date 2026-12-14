@@ -4,7 +4,21 @@ using UnityEngine;
 namespace Neuralife.EyeTracking
 {
     public enum GazeSource { OpenXREye, HeadDirection, SimulatedMouse }
-    public enum ConfirmMode { Dwell, Pinch, BCI }
+    public enum ConfirmMode { Dwell, Pinch, BCI, NearPinch }
+
+    public static class NearPinchGate
+    {
+        public const float Radius=.032f;
+        public static string Check(string expected,string locked,string raw,Vector3 target,
+            bool requireLeft,bool left,bool right,Vector3? midpoint)
+        {
+            if(left==right) return "ambiguous";
+            if(requireLeft!=left) return "other_hand";
+            if(expected==null || expected!=locked || expected!=raw) return "look_first";
+            if(!midpoint.HasValue || !GazeFrame.Finite(midpoint.Value)) return "missing_pose";
+            return Vector3.Distance(midpoint.Value,target)<=Radius?"aligned":"out_of_range";
+        }
+    }
 
     public readonly struct GazeFrame
     {

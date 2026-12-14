@@ -3,13 +3,17 @@ using UnityEngine;
 
 namespace Neuralife.EyeTracking
 {
-    public enum Smoothing { Raw, MovingAverage, EMA, OneEuro }
+    public enum Smoothing { Raw, MovingAverage, EMA, OneEuro, Kalman }
 
     // Filter normalized world directions. Translation and head pose remain observed values.
     [Serializable]
     public sealed class GazeFilter
     {
         public Smoothing mode = Smoothing.OneEuro;
+        [Min(.01f)] public float noiseDeg=.45f;
+        [Min(1)] public float accelerationDegS2=850;
+        Vector3 velocity;
+        float pp,pv,vv;
         [Min(.01f)] public float minHz = 1.5f, derivativeHz = 1f, emaHz = 6f;
         [Min(0)] public float beta = 3f;
         readonly Vector3[] window = new Vector3[5];
@@ -28,6 +32,27 @@ namespace Neuralife.EyeTracking
             if(!(dt>0 && dt<=.15f) || source!=frame.Source || prior!=mode)
             {
                 Reset(); filtered=d; raw=d;
+                velocity=default; pp=.001f; pv=0; vv=1;
+            }
+            else if(mode==Smoothing.Kalman)
+            {
+                // Isotropic constant-velocity state on direction components, with a shared 2x2 covariance.
+                float noise=Mathf.Pow(Mathf.Max(.01f,noiseDeg)*Mathf.Deg2Rad,2);
+                float q=Mathf.Pow(Mathf.Max(1,accelerationDegS2)*Mathf.Deg2Rad*dt,2);
+                float a=pp+2*dt*pv+dt*dt*(vv+.25f*q), b=pv+dt*(vv+.5f*q);
+                var prediction=(filtered+velocity*dt).normalized;
+                var residual=d-prediction;
+                if (residual.sqrMagnitude>Mathf.Max(.03f,36*(a+noise)))
+                {
+                    filtered=d; velocity=default; pp=noise; pv=0; vv=1;
+                }
+                else
+                {
+                    filtered=(prediction+residual*(a/(a+noise))).normalized;
+                    velocity=Vector3.ProjectOnPlane(velocity+residual*(b/(a+noise)),filtered);
+                    pp=a*noise/(a+noise); pv=b*noise/(a+noise);
+                    vv=Mathf.Max(0,vv+q-b*b/(a+noise));
+                }
             }
             else if (mode==Smoothing.OneEuro || mode==Smoothing.EMA)
             {
