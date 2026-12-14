@@ -33,8 +33,7 @@ namespace Neuralife.VirtualHand
 
         HandView _left;
         HandView _right;
-        System.IO.StreamWriter _trace;
-        double _traceUntil;
+        HandMappingSession _session;
         float _nextReadoutAt;
         readonly StringBuilder[] _angleColumns =
             { new StringBuilder(40), new StringBuilder(40), new StringBuilder(40), new StringBuilder(40) };
@@ -71,12 +70,10 @@ namespace Neuralife.VirtualHand
                 using (var activity = player.GetStatic<AndroidJavaObject>("currentActivity"))
                 using (var intent = activity.Call<AndroidJavaObject>("getIntent"))
                 {
-                    if (intent.Call<bool>("getBooleanExtra", "captureHandContact", false))
-                    {
-                        _trace = new System.IO.StreamWriter(System.IO.Path.Combine(
-                            Application.persistentDataPath, "hand-contact.jsonl"));
-                        _trace.AutoFlush = true;
-                    }
+                    bool Flag(string key) => intent.Call<bool>("getBooleanExtra", key, false);
+                    _session = new HandMappingSession(dualArms, Application.persistentDataPath,
+                        Flag("replayHandContact"), Flag("captureHandContact"), Flag("guidedHandTests"),
+                        Flag("showSkeletons"));
                 }
             }
 #endif
@@ -87,15 +84,15 @@ namespace Neuralife.VirtualHand
             if (_left == null || _right == null) return;
 
             double now = Time.realtimeSinceStartupAsDouble;
-            if (dualArms) dualArms.Apply(source.Left, source.Right);
-            if (_trace != null && (source.Left.IsTracked || source.Right.IsTracked))
+            if (_session != null)
             {
-                if (_traceUntil == 0) _traceUntil = now + 15;
-                if (now < _traceUntil)
-                    dualArms.WriteContactFrame(_trace, source.Left, source.Right, now);
-                else
-                    CloseContactTrace();
+                if (!_session.Step(source.Left, source.Right, now))
+                {
+                    trackingStatus.text = _session.Label;
+                    return;
+                }
             }
+            else if (dualArms) dualArms.Apply(source.Left, source.Right);
             UpdateHand(_left, source.Left, now);
             UpdateHand(_right, source.Right, now);
             if (Time.unscaledTime < _nextReadoutAt &&
@@ -108,19 +105,16 @@ namespace Neuralife.VirtualHand
             UpdateReadout(_right, source.Right);
         }
 
-        void OnDestroy() => CloseContactTrace();
-
-        void CloseContactTrace()
-        {
-            _trace?.Dispose();
-            _trace = null;
-        }
+        void OnDestroy() => _session?.Dispose();
 
         string StatusLabel()
         {
+            if (_session?.Label != null) return _session.Label;
             if (!source.LoaderActive) return "等待 OpenXR 头显";
             if (!source.ExtensionEnabled) return "当前 OpenXR 运行时未提供裸手关节";
             if (!source.HandSubsystemRunning) return "等待手部追踪启动";
+            if (dualArms && (source.Left.IsTracked || source.Right.IsTracked))
+                return $"实时映射   手型校准  左 {dualArms.Calibration(true)}/12   右 {dualArms.Calibration(false)}/12     映射 {dualArms.MappingMs:F2} ms";
             if (source.Left.IsTracked || source.Right.IsTracked) return "正在接收裸手关节";
             return "把手移入头显摄像头视野";
         }
@@ -149,7 +143,7 @@ namespace Neuralife.VirtualHand
         {
             hand.ReadoutTracked = frame.IsTracked;
             hand.Readout.state.text = frame.IsTracked
-                ? $"{frame.ValidJointCount}/{BareHandJointFrame.JointCount}  关节  ·  {GestureLabel(hand.Gesture)}"
+                ? $"{frame.ValidJointCount}/{BareHandJointFrame.JointCount}  有效姿态  ·  {GestureLabel(hand.Gesture)}"
                 : "未追踪";
             hand.Readout.state.color = frame.IsTracked ? hand.Color : WaitingColor;
             foreach (var column in _angleColumns) column.Clear();

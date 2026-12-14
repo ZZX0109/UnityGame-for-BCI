@@ -95,7 +95,11 @@ namespace Neuralife.VirtualHand
             for (int i = 0; i < BareHandJointFrame.JointCount; i++)
             {
                 var id = XRHandJointIDUtility.FromIndex(i);
-                if (hand.GetJoint(id).TryGetPose(out Pose pose))
+                XRHandJoint joint = hand.GetJoint(id);
+                frame.TrackingState[i] = (int)joint.trackingState;
+                if (joint.TryGetRadius(out float radius) && radius > 0 && radius < 0.1f)
+                    frame.Radius[i] = radius;
+                if (joint.TryGetPose(out Pose pose))
                     frame.SetJoint(id, pose);
             }
         }

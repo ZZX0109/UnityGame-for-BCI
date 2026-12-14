@@ -27,20 +27,28 @@ namespace Neuralife.VirtualHand
 
         readonly Pose[] _poses = new Pose[JointCount];
         readonly bool[] _valid = new bool[JointCount];
+        internal readonly float[] Radius = new float[JointCount];
+        internal readonly int[] TrackingState = new int[JointCount];
+        internal int ReceivedFrame { get; private set; } = -1;
         double _updatedAt = double.NegativeInfinity;
 
         internal int ValidJointCount { get; private set; }
+        internal double UpdatedAt => _updatedAt;
         internal bool IsTracked => _valid[XRHandJointID.Wrist.ToIndex()];
 
         internal void BeginFrame(double timestamp)
         {
             Clear();
             _updatedAt = timestamp;
+            ReceivedFrame = Time.frameCount;
         }
 
         internal void Clear()
         {
             Array.Clear(_valid, 0, _valid.Length);
+            Array.Clear(Radius, 0, Radius.Length);
+            Array.Clear(TrackingState, 0, TrackingState.Length);
+            ReceivedFrame = -1;
             _updatedAt = double.NegativeInfinity;
             ValidJointCount = 0;
         }
@@ -90,7 +98,7 @@ namespace Neuralife.VirtualHand
             {
                 Base = finger == 0
                     ? Bend(XRHandJointID.Wrist, first, second)
-                    : Bend(first, second, third),
+                    : KnuckleFlexion(first, second, third),
                 Middle = finger == 0 ? Bend(first, second, third) : Bend(second, third, fourth),
                 Distal = finger == 0 ? Bend(second, third, fourth) : Bend(third, fourth, first + 4),
                 Spread = finger == 0 ? Spread(first, second) : Spread(second, third)
@@ -132,6 +140,21 @@ namespace Neuralife.VirtualHand
             return TryVector(previous, joint, out Vector3 incoming) &&
                 TryVector(joint, next, out Vector3 outgoing)
                 ? Vector3.Angle(incoming, outgoing) : float.NaN;
+        }
+
+        // Difference of elevation above the palm plane. Pure lateral splay
+        // has no flexion component even with a non-parallel metacarpal.
+        float KnuckleFlexion(XRHandJointID previous, XRHandJointID joint, XRHandJointID next)
+        {
+            if (!TryVector(XRHandJointID.Wrist, XRHandJointID.MiddleProximal, out Vector3 forward) ||
+                !TryVector(XRHandJointID.IndexProximal, XRHandJointID.LittleProximal, out Vector3 across))
+                return Bend(previous, joint, next);
+            Vector3 normal = Vector3.Cross(forward, across).normalized;
+            if (normal.sqrMagnitude < .99f) return Bend(previous, joint, next);
+            if (!TryVector(previous, joint, out Vector3 incoming) || !TryVector(joint, next, out Vector3 outgoing))
+                return float.NaN;
+            float Elevation(Vector3 v) => Mathf.Asin(Mathf.Clamp(Vector3.Dot(v.normalized, normal), -1, 1));
+            return Mathf.Abs(Elevation(outgoing) - Elevation(incoming)) * Mathf.Rad2Deg;
         }
 
         float Spread(XRHandJointID start, XRHandJointID end)

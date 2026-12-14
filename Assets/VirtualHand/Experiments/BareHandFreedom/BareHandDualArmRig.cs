@@ -31,22 +31,30 @@ namespace Neuralife.VirtualHand
             forearmTwist = twist;
         }
 
-        internal void Apply(BareHandJointFrame left, BareHandJointFrame right)
+        internal float MappingMs { get; private set; }
+        internal int Calibration(bool left) => (left ? _left : _right)?.Samples ?? 0;
+
+        internal void Apply(BareHandJointFrame left, BareHandJointFrame right, Pose? replayHead = null)
         {
+            double start = Time.realtimeSinceStartupAsDouble;
             if (_left == null) Bind();
 
             Vector3 facing = Vector3.ProjectOnPlane(
-                trackingSpace.InverseTransformDirection(head.forward), Vector3.up);
+                replayHead?.forward ?? trackingSpace.InverseTransformDirection(head.forward), Vector3.up);
             if (facing.sqrMagnitude > 0.04f) _bodyYaw = Quaternion.LookRotation(facing, Vector3.up);
-            Vector3 eye = trackingSpace.InverseTransformPoint(head.position);
+            Vector3 eye = replayHead?.position ?? trackingSpace.InverseTransformPoint(head.position);
             transform.SetLocalPositionAndRotation(eye - _bodyYaw * _eyeOffset, _bodyYaw);
 
-            _left.Apply(left);
-            _right.Apply(right);
+            var a = _left.Prepare(left);
+            var b = _right.Prepare(right);
+            HandDisplayContacts.Solve(a, b);
+            if (a != null) _left.Apply();
+            if (b != null) _right.Apply();
+            MappingMs = (float)((Time.realtimeSinceStartupAsDouble - start) * 1000);
         }
 
         [Serializable]
-        sealed class ContactFrame
+        internal sealed class ContactFrame
         {
             public int frame;
             public double time;
@@ -56,15 +64,30 @@ namespace Neuralife.VirtualHand
             public Pose[] tracked;
             public Pose[] model;
             public bool modelVisible;
+            public int receivedFrame, calibration;
+            public int[] trackingState;
+            public float[] radii;
+            public double receivedTime;
+            public float mappingMs, beforeDepthMm, afterDepthMm, maxCorrectionMm;
+        }
+
+        Material overlayMaterial;
+        internal void DrawOverlay(BareHandJointFrame left, BareHandJointFrame right)
+        {
+            if (!overlayMaterial)
+                overlayMaterial = new Material(Resources.Load<Shader>("HandTrackingOverlay"));
+            _left.Draw(left, overlayMaterial);
+            _right.Draw(right, overlayMaterial);
         }
 
         internal void WriteContactFrame(System.IO.TextWriter writer, BareHandJointFrame left,
-                                        BareHandJointFrame right, double time)
+                                        BareHandJointFrame right, double time, int? replayFrame = null,
+                                        Pose? replayHead = null)
         {
             var headPose = new Pose(trackingSpace.InverseTransformPoint(head.position),
                 Quaternion.Inverse(trackingSpace.rotation) * head.rotation);
-            _left.WriteContactFrame(writer, left, headPose, time);
-            _right.WriteContactFrame(writer, right, headPose, time);
+            _left.WriteContactFrame(writer, left, replayHead ?? headPose, time, replayFrame ?? Time.frameCount, MappingMs);
+            _right.WriteContactFrame(writer, right, replayHead ?? headPose, time, replayFrame ?? Time.frameCount, MappingMs);
         }
 
         void Bind()
@@ -138,6 +161,7 @@ namespace Neuralife.VirtualHand
 
         void OnDestroy()
         {
+            if (overlayMaterial) Destroy(overlayMaterial);
             if (_leftProximal) Destroy(_leftProximal);
             if (_rightProximal) Destroy(_rightProximal);
         }
@@ -187,7 +211,7 @@ namespace Neuralife.VirtualHand
                                                   left, out Quaternion palmRotation))
                     throw new InvalidOperationException("The released hand has a degenerate palm.");
                 _fingers = new BareHandSkin(hand.transform, space, palmRotation * Vector3.up, left,
-                    fitTrackedFingers: true);
+                    _forearmSkin);
                 _wristInPalm = Quaternion.Inverse(palmRotation) * wrist.rotation;
                 _palmInWrist = Quaternion.Inverse(wrist.rotation) * (palm.position - wrist.position);
 
@@ -204,18 +228,26 @@ namespace Neuralife.VirtualHand
                 _pole = new Vector3(left ? -0.34f : 0.34f, -1f, -0.18f);
             }
 
-            internal void Apply(BareHandJointFrame frame)
+            Pose palm;
+            internal int Samples => _fingers.Samples;
+            internal HandDisplayContacts Prepare(BareHandJointFrame frame)
             {
-                if (!_fingers.TryPrepare(frame, out Pose palm))
+                if (!_fingers.TryPrepare(frame, out palm))
                 {
                     SetVisible(false);
                     _hasPreviousElbow = false;
-                    return;
+                    _roll = 0;
+                    return null;
                 }
+                return _fingers.Contacts;
+            }
 
+            internal void Apply()
+            {
                 Quaternion palmWorld = _space.rotation * palm.rotation;
                 Quaternion wristRotation = palmWorld * _wristInPalm;
-                Vector3 wristTarget = _space.TransformPoint(palm.position) - wristRotation * _palmInWrist;
+                Vector3 wristTarget = _space.TransformPoint(palm.position + _fingers.Contacts.WristOffset)
+                    - wristRotation * _palmInWrist;
                 Vector3 shoulder = _shoulder.position;
                 Vector3 pole = _rig.TransformDirection(_pole);
                 if (!SeatedArmSolver.TrySolve(shoulder, wristTarget, _upperLength, _forearmLength, _side,
@@ -263,8 +295,15 @@ namespace Neuralife.VirtualHand
                 _upperSkin.enabled = _forearmSkin.enabled = _palmSkin.enabled = visible;
             }
 
-            internal void WriteContactFrame(System.IO.TextWriter writer, BareHandJointFrame input,
-                                            Pose headPose, double time)
+            HandTrackingOverlay overlay;
+            internal void Draw(BareHandJointFrame input, Material material)
+            {
+                if (overlay == null) overlay = new HandTrackingOverlay(_space, material);
+                EnsureJoints();
+                overlay.Draw(input, _contactJoints, _space, _visible);
+            }
+
+            void EnsureJoints()
             {
                 if (_contactJoints == null)
                 {
@@ -273,10 +312,22 @@ namespace Neuralife.VirtualHand
                     for (int i = 0; i < _contactJoints.Length; i++)
                         _contactJoints[i] = BareHandSkin.FindBone(bones, XRHandJointIDUtility.FromIndex(i));
                 }
+            }
+
+            internal void WriteContactFrame(System.IO.TextWriter writer, BareHandJointFrame input,
+                                            Pose headPose, double time, int frameNumber, float mappingMs)
+            {
+                EnsureJoints();
                 int count = _contactJoints.Length;
                 var sample = new ContactFrame
                 {
-                    frame = Time.frameCount, time = time, side = _side.ToString(), head = headPose,
+                    frame = frameNumber, time = time, side = _side.ToString(), head = headPose,
+                    receivedFrame = input.ReceivedFrame, receivedTime = input.IsTracked ? input.UpdatedAt : -1,
+                    calibration = Samples, trackingState = input.TrackingState, radii = input.Radius,
+                    mappingMs = mappingMs,
+                    beforeDepthMm = _visible ? _fingers.Contacts.Before * 1000 : 0,
+                    afterDepthMm = _visible ? _fingers.Contacts.After * 1000 : 0,
+                    maxCorrectionMm = _visible ? _fingers.Contacts.MaxCorrection * 1000 : 0,
                     valid = new bool[count], tracked = new Pose[count], model = new Pose[count],
                     modelVisible = _visible
                 };

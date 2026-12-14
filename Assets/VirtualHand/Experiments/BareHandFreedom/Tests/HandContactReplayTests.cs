@@ -67,9 +67,12 @@ namespace Neuralife.VirtualHand.Tests
             var bendUpdate = typeof(UpperLimbWristSkinBend).GetMethod("LateUpdate",
                 System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
             int intersections = 0;
+            bool previewOnly = Environment.GetEnvironmentVariable("NEURALIFE_CONTACT_PREVIEW_ONLY") == "1";
+            using (var costs = new StreamWriter(output + ".timing.csv"))
+            using (var tracking = new StreamWriter(output + ".jsonl"))
             using (var report = new StreamWriter(output))
             {
-                report.WriteLine("frame,side,index_middle,index_palm,max_joint_error_m,index_rx,index_ry,index_rz,palm_x,palm_y,palm_z");
+                report.WriteLine("frame,side,index_middle,index_palm,max_change_from_recorded_model_m,index_rx,index_ry,index_rz,palm_x,palm_y,palm_z,thumb_tip_error_m,thumb_index_m,thumb_middle_m,thumb_contacts,skin_thumb_index_mm,skin_thumb_middle_mm,skin_thumb_tip_error_mm,skin_index_tip_error_mm");
                 foreach (var group in samples)
                 {
                     if (group.Key > end) break;
@@ -78,19 +81,30 @@ namespace Neuralife.VirtualHand.Tests
                     head.SetLocalPositionAndRotation(l.head.position, l.head.rotation);
                     SetFrame(left, l);
                     SetFrame(right, r);
+                    double start = Time.realtimeSinceStartupAsDouble;
                     lab.dualArms.Apply(left, right);
+                    double elapsed = (Time.realtimeSinceStartupAsDouble - start) * 1000;
+                    costs.WriteLine(FormattableString.Invariant($"{group.Key},{elapsed:R}"));
+                    lab.dualArms.WriteContactFrame(tracking, left, right, l.time, group.Key);
                     if (group.Key < begin) continue;
+                    bool capture = group.Key == 651 || group.Key == 803 || group.Key == 1206 ||
+                        group.Key == 1296 || group.Key == 1594;
+                    if (previewOnly && !capture) continue;
                     foreach (var bend in bends) bendUpdate.Invoke(bend, null);
-                    intersections += leftSkin.Write(report, l, head.parent);
-                    intersections += rightSkin.Write(report, r, head.parent);
-                    if (preview && (group.Key == 651 || group.Key == 660 || group.Key == 700))
-                        Capture(preview, head.parent, l, images);
+                    intersections += leftSkin.Write(report, l, head.parent, capture);
+                    intersections += rightSkin.Write(report, r, head.parent, capture);
+                    if (preview && capture)
+                    {
+                        // Each rendered capture needs a fresh Unity skinning pass.
+                        yield return null;
+                        Capture(preview, head.parent, group.Key == 803 ? r : l, images);
+                    }
                 }
             }
             leftSkin.Dispose();
             rightSkin.Dispose();
             if (Environment.GetEnvironmentVariable("NEURALIFE_CONTACT_ASSERT_CLEAR") == "1")
-                Assert.That(intersections, Is.Zero, "Recorded index–middle or index–palm intersections");
+                Assert.That(intersections, Is.Zero, "Recorded index–middle, index–palm or thumb intersections");
             yield return new ExitPlayMode();
         }
 
@@ -101,15 +115,16 @@ namespace Neuralife.VirtualHand.Tests
             Vector3 knuckle = Joint(XRHandJointID.IndexProximal);
             Vector3 towardFingers = Joint(XRHandJointID.MiddleProximal) - wrist;
             Vector3 across = Joint(XRHandJointID.LittleProximal) - knuckle;
-            Vector3 palmNormal = Vector3.Cross(towardFingers, across).normalized;
-            Vector3 focus = Vector3.Lerp(wrist, knuckle, 0.85f);
-            Vector3 offset = (palmNormal + across.normalized * 0.5f + towardFingers.normalized * 0.15f).normalized;
+            Vector3 palmNormal = Vector3.Cross(towardFingers, across).normalized * (sample.side == "Left" ? 1 : -1);
+            Vector3 focus = wrist + towardFingers * 0.94f;
+            Vector3 offset = (palmNormal - across.normalized * 0.32f +
+                towardFingers.normalized * 0.22f).normalized;
             camera.transform.SetPositionAndRotation(focus + offset * 0.35f,
                 Quaternion.LookRotation(-offset, towardFingers));
             camera.clearFlags = CameraClearFlags.SolidColor;
             camera.backgroundColor = new Color(0.046f, 0.074f, 0.115f);
             camera.orthographic = true;
-            camera.orthographicSize = 0.13f;
+            camera.orthographicSize = 0.116f;
             camera.nearClipPlane = 0.01f;
             camera.farClipPlane = 1f;
             var target = RenderTexture.GetTemporary(800, 600, 24);
@@ -157,7 +172,7 @@ namespace Neuralife.VirtualHand.Tests
             readonly SkinnedMeshRenderer renderer;
             readonly Transform[] joints;
             readonly Mesh mesh = new Mesh();
-            readonly int[][] faces = new int[3][];
+            readonly int[][] faces = new int[4][];
             readonly List<Vector3> vertices = new List<Vector3>();
 
             internal Skin(SkinnedMeshRenderer renderer, Transform[] hierarchy)
@@ -185,14 +200,15 @@ namespace Neuralife.VirtualHand.Tests
             {
                 if (bone.StartsWith("index_0", StringComparison.Ordinal)) return 0;
                 if (bone.StartsWith("middle_0", StringComparison.Ordinal)) return 1;
+                if (bone.StartsWith("thumb_0", StringComparison.Ordinal)) return 3;
                 if (bone.StartsWith("hand.", StringComparison.Ordinal) || bone.Contains("_base.R_")) return 2;
                 return -1;
             }
 
-            internal int Write(TextWriter output, Sample sample, Transform tracking)
+            internal int Write(TextWriter output, Sample sample, Transform tracking, bool measureGaps)
             {
                 if (!sample.modelVisible || !renderer.enabled) return 0;
-                renderer.BakeMesh(mesh);
+                renderer.BakeMesh(mesh, true);
                 mesh.GetVertices(vertices);
                 var matrix = renderer.localToWorldMatrix;
                 for (int i = 0; i < vertices.Count; i++) vertices[i] = matrix.MultiplyPoint3x4(vertices[i]);
@@ -201,21 +217,64 @@ namespace Neuralife.VirtualHand.Tests
                     error = Mathf.Max(error, Vector3.Distance(tracking.InverseTransformPoint(joints[i].position),
                                                             sample.model[i].position));
                 var turn = joints[XRHandJointID.IndexIntermediate.ToIndex()].localEulerAngles;
-                int middleHits = CountIntersections(faces[1], out _);
-                int palmHits = CountIntersections(faces[2], out Vector3 point);
+                int middleHits = CountIntersections(faces[0], faces[1], out _);
+                int palmHits = CountIntersections(faces[0], faces[2], out Vector3 point);
+                int thumbHits = CountIntersections(faces[3], faces[0], out _) + CountIntersections(faces[3], faces[1], out _);
                 point = tracking.InverseTransformPoint(point);
                 string location = palmHits > 0
                     ? FormattableString.Invariant($"{point.x:R},{point.y:R},{point.z:R}") : ",,";
+                int thumbTip = XRHandJointID.ThumbTip.ToIndex();
+                Vector3 thumb = joints[thumbTip].position;
+                float thumbError = Vector3.Distance(tracking.InverseTransformPoint(thumb), sample.tracked[thumbTip].position);
+                float thumbIndex = FingerDistance(thumb, XRHandJointID.IndexProximal);
+                float thumbMiddle = FingerDistance(thumb, XRHandJointID.MiddleProximal);
+                string gaps = ",,,";
+                if (measureGaps)
+                {
+                    float a = VertexDistance(3, 0), b = VertexDistance(3, 1);
+                    float c = NearestTip(3, tracking.TransformPoint(sample.tracked[thumbTip].position));
+                    float d = NearestTip(0, tracking.TransformPoint(sample.tracked[XRHandJointID.IndexTip.ToIndex()].position));
+                    gaps = FormattableString.Invariant($"{a:F3},{b:F3},{c:F3},{d:F3}");
+                }
                 output.WriteLine(FormattableString.Invariant(
-                    $"{sample.frame},{sample.side},{middleHits},{palmHits},{error:R},{turn.x:R},{turn.y:R},{turn.z:R},{location}"));
-                return middleHits + palmHits;
+                    $"{sample.frame},{sample.side},{middleHits},{palmHits},{error:R},{turn.x:R},{turn.y:R},{turn.z:R},{location},{thumbError:R},{thumbIndex:R},{thumbMiddle:R},{thumbHits},{gaps}"));
+                return middleHits + palmHits + thumbHits;
             }
 
-            int CountIntersections(int[] other, out Vector3 firstPoint)
+            // Vertex distances bound the gap from above. Use triangle crossings,
+            // not this distance, to distinguish penetration from close contact.
+            float VertexDistance(int a, int b)
+            {
+                int[] target = faces[b].Distinct().ToArray();
+                float best = float.PositiveInfinity;
+                foreach (int i in faces[a].Distinct())
+                {
+                    Vector3 p = vertices[i];
+                    foreach (int j in target)
+                    {
+                        Vector3 v = vertices[j];
+                        if ((v.x-p.x)*(v.x-p.x) >= best) continue;
+                        best = Mathf.Min(best, (p-v).sqrMagnitude);
+                    }
+                }
+                return Mathf.Sqrt(best) * 1000f;
+            }
+
+            float NearestTip(int zone, Vector3 tip) =>
+                faces[zone].Min(index => Vector3.Distance(vertices[index], tip)) * 1000f;
+
+            float FingerDistance(Vector3 point, XRHandJointID proximal)
+            {
+                int first = proximal.ToIndex();
+                return Mathf.Min(Vector3.Distance(point, joints[first].position),
+                    Vector3.Distance(point, joints[first + 1].position),
+                    Vector3.Distance(point, joints[first + 2].position));
+            }
+
+            int CountIntersections(int[] index, int[] other, out Vector3 firstPoint)
             {
                 int hits = 0;
                 firstPoint = Vector3.zero;
-                var index = faces[0];
                 var targets = new Triangle[other.Length / 3];
                 float widest = 0;
                 for (int j = 0; j < targets.Length; j++)

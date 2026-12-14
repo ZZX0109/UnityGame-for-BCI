@@ -343,6 +343,20 @@ namespace Neuralife.VirtualHand.Tests
             lab.dualArms.Apply(left, right);
             Assert.That(leftUpper.enabled || twist.leftForearmSkin.enabled || leftPalm.enabled, Is.False);
             Assert.That(rightUpper.enabled && twist.rightForearmSkin.enabled && rightPalm.enabled, Is.True);
+            // T14. The newly visible hand must not retain a contact or stale twist.
+            var recovered = new Pose(new Vector3(-.21f, -.23f, .34f), Quaternion.Euler(-8, 15, 90));
+            SetSkinTestPose(left, leftBasis, recovered, Quaternion.identity);
+            lab.dualArms.Apply(left, right);
+            Assert.That(leftPalm.enabled && rightPalm.enabled, Is.True);
+            Assert.That(Vector3.Distance(recovered.position, leftTrackedWrist.position), Is.LessThan(.001f));
+            lab.dualArms.DrawOverlay(left, right);
+            Assert.That(Object.FindObjectsOfType<LineRenderer>().Count(line =>
+                line.enabled && line.sharedMaterial.shader.name == "Neuralife/HandTrackingOverlay"), Is.EqualTo(4));
+            left.Clear();
+            lab.dualArms.Apply(left, right);
+            lab.dualArms.DrawOverlay(left, right);
+            Assert.That(Object.FindObjectsOfType<LineRenderer>().Count(line =>
+                line.enabled && line.sharedMaterial.shader.name == "Neuralife/HandTrackingOverlay"), Is.EqualTo(2));
             yield return new ExitPlayMode();
         }
 

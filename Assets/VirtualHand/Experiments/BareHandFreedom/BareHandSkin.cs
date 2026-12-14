@@ -12,10 +12,9 @@ namespace Neuralife.VirtualHand
         readonly bool _left;
         readonly Segment[] _segments = new Segment[15];
         readonly Pose[] _poses = new Pose[BareHandJointFrame.JointCount];
-        readonly float[] _fingerLengths;
-        readonly float[] _fingerLengthSums;
-        int _calibrationSamples;
-        const int FingerCalibrationSamples = 12;
+        readonly TrackedPalmBinding _fit;
+        internal int Samples => _fit?.Samples ?? 0;
+        internal readonly HandDisplayContacts Contacts = new HandDisplayContacts();
         bool _reported;
 
         struct Segment
@@ -32,17 +31,14 @@ namespace Neuralife.VirtualHand
         }
 
         internal BareHandSkin(Transform mount, Transform trackingSpace, Vector3 bindUp, bool left,
-                              bool fitTrackedFingers = false)
+                              SkinnedMeshRenderer forearm = null)
         {
             _mount = mount;
             _trackingSpace = trackingSpace;
             _left = left;
-            if (fitTrackedFingers)
-            {
-                _fingerLengths = new float[5];
-                _fingerLengthSums = new float[5];
-            }
             var bones = mount.GetComponentsInChildren<Transform>(true);
+            if (forearm)
+                _fit = new TrackedPalmBinding(bones, mount.GetComponentInChildren<SkinnedMeshRenderer>(), forearm, left);
             int segment = 0;
             foreach (var finger in BareHandJointFrame.FingerStarts)
             {
@@ -54,8 +50,6 @@ namespace Neuralife.VirtualHand
                     Transform next = FindBone(bones, id + 1);
                     Transform parent = bone.parent;
                     var direction = parent.InverseTransformVector(next.position - bone.position);
-                    if (_fingerLengths != null)
-                        _fingerLengths[segment / 3] += Vector3.Distance(bone.position, next.position);
                     var dorsal = parent.InverseTransformVector(bindUp);
                     if (!TryOrientation(direction, dorsal, out Quaternion bindFrame))
                         throw new InvalidOperationException("Degenerate hand skin segment " + id);
@@ -75,6 +69,15 @@ namespace Neuralife.VirtualHand
             if (!HandJointRetargeter.TryFromOfficialXRJointId((int)id, out TrackedJoint joint))
                 throw new ArgumentOutOfRangeException(nameof(id));
             string name = HandJointRetargeter.ElenaBoneName(joint);
+            // The base helper weights the thenar eminence. The distal bone
+            // drives the nail, its child end marker is the actual tip.
+            switch (id)
+            {
+                case XRHandJointID.ThumbMetacarpal: name = "thumb_01.R_08"; break;
+                case XRHandJointID.ThumbProximal: name = "thumb_02.R_09"; break;
+                case XRHandJointID.ThumbDistal: name = "thumb_03.R_010"; break;
+                case XRHandJointID.ThumbTip: name = "thumb_03.R_end_051"; break;
+            }
             return Array.Find(bones, bone => bone.name == name)
                 ?? throw new InvalidOperationException($"Hand skin is missing {id} ({name}).");
         }
@@ -105,11 +108,20 @@ namespace Neuralife.VirtualHand
                 }
             }
 
+            if (_fit != null)
+                for (int i = 1; i <= 21; i += 5)
+                    if (!ReadPose(frame, i)) return false;
             var wrist = _poses[XRHandJointID.Wrist.ToIndex()].position;
             var forward = _poses[XRHandJointID.MiddleProximal.ToIndex()].position - wrist;
             var across = _poses[XRHandJointID.LittleProximal.ToIndex()].position -
                          _poses[XRHandJointID.IndexProximal.ToIndex()].position;
             if (!TryPalmRotation(forward, across, _left, out Quaternion palm)) return false;
+            _fit?.Calibrate(_poses, palm, frame.UpdatedAt);
+            if (_fit != null)
+            {
+                if (_fit.Samples == 0) return false;
+                Contacts.Prepare(_poses, palm * Vector3.up, _fit.Width);
+            }
             palmPose = new Pose(wrist, palm);
             return true;
         }
@@ -119,7 +131,8 @@ namespace Neuralife.VirtualHand
 
         internal void ApplyPreparedFingers(Vector3 palmUp)
         {
-            FitFingerLengths();
+            if (_fit != null) Contacts.Apply(_poses);
+            _fit?.PlacePalm(_poses, _trackingSpace);
             foreach (var segment in _segments)
                 ApplySegment(segment, palmUp);
 
@@ -127,26 +140,6 @@ namespace Neuralife.VirtualHand
             {
                 _reported = true;
                 Debug.Log($"[Bare Hand Freedom] {(_left ? "Left" : "Right")} skinned hand received a valid pose.");
-            }
-        }
-
-        void FitFingerLengths()
-        {
-            if (_fingerLengths == null || _calibrationSamples >= FingerCalibrationSamples) return;
-            _calibrationSamples++;
-            for (int finger = 0; finger < _fingerLengths.Length; finger++)
-            {
-                int start = finger * 3;
-                for (int i = start; i < start + 3; i++)
-                {
-                    Segment joint = _segments[i];
-                    _fingerLengthSums[finger] += _trackingSpace.TransformVector(
-                        _poses[joint.End].position - _poses[joint.Start].position).magnitude;
-                }
-                if (_calibrationSamples != FingerCalibrationSamples) continue;
-                float ratio = _fingerLengthSums[finger] / (FingerCalibrationSamples * _fingerLengths[finger]);
-                if (ratio >= 0.5f && ratio <= 1.5f)
-                    _segments[start].Bone.localScale *= ratio;
             }
         }
 
@@ -163,8 +156,9 @@ namespace Neuralife.VirtualHand
                 !TryOrientation(forward, parent.InverseTransformVector(palmUp), out jointFrame))
                 jointFrame = Quaternion.LookRotation(forward);
 
-            // Preserve the authored joint offsets and proportions of the released model.
+            _fit?.Place(segment.Start, _poses, _trackingSpace);
             segment.Bone.localRotation = jointFrame * segment.BindOffset;
+            _fit?.Place(segment.End, _poses, _trackingSpace);
         }
 
         bool ReadPose(BareHandJointFrame frame, int index) =>
