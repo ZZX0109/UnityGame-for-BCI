@@ -132,11 +132,13 @@ namespace Neuralife.VirtualHand.Tests
                 _suite.Knife.Position + Vector3.up * 0.01f, out _);
             var potatoPos = _suite.Potato.Position;
             var knifeY = potatoPos.y - 0.02f;
-            // three pull-throughs from above, leaving the potato between
-            // (0.01 m steps stay within the potato's half-width)
+            // three pull-throughs at three different CUT POSITIONS: the
+            // lateral offset from the potato's LIVE centre decides the
+            // thickness; each cut shifts the body, so aim at the live x
+            var offsets = new[] { 0f, 0.02f, -0.02f };
             for (var slice = 0; slice < 3; slice++)
             {
-                var x = potatoPos.x + slice * 0.01f;
+                var x = _suite.Potato.Position.x + offsets[slice];
                 _suite.Knife.Root.transform.position =
                     new Vector3(x, knifeY, potatoPos.z + 0.2f);
                 Tick(1);
@@ -382,17 +384,25 @@ namespace Neuralife.VirtualHand.Tests
         [Test]
         public void CarryTray_TiltedTray_SpillsAndSlides()
         {
+            // easy to misjudge: a modest-looking height difference past
+            // 25 deg spills — the tray pitch is now DRIVEN by the hands
             _suite.SelectTask(BilateralTaskId.CarryTray);
-            // easy to misjudge: a small-looking tilt past 25 deg spills
+            _suite.TryGrab(SeatedHandSide.Left,
+                _suite.Tray.Position + Vector3.up * 0.01f, out _);
             _suite.TryGrab(SeatedHandSide.Right,
                 _suite.Tray.Position + Vector3.up * 0.01f, out _);
-            _suite.Tray.Root.transform.rotation =
-                Quaternion.Euler(0f, 0f, 30f);
+            var cupBefore = _suite.CupOnTray.Position;
+            _suite.Follow(SeatedHandSide.Left,
+                _suite.Tray.Position, Quaternion.identity);
+            _suite.Follow(SeatedHandSide.Right,
+                _suite.Tray.Position + Vector3.up * 0.12f,
+                Quaternion.identity);
             Tick(1);
             Assert.IsTrue(_suite.TrayTiltedSpill,
-                "a 30 deg tilt is a spill: " + _suite.StatusLine);
+                "a ~26 deg two-hand tilt is a spill: " +
+                _suite.StatusLine);
             Assert.Less(Vector3.Distance(_suite.CupOnTray.Position,
-                    _suite.Tray.Position),
+                    cupBefore),
                 0.2f, "the cup slides but stays near the tray");
         }
 
@@ -419,6 +429,121 @@ namespace Neuralife.VirtualHand.Tests
             Assert.AreEqual(0f, _suite.MilkInCupL, 1e-6f,
                 "scores do not leak across tasks");
         }
+
+    // ---- r2 additions: live pour geometry, board re-positioning,
+    // two-hand tray tilt -----------------------------------------------
+
+    [Test]
+    public void PourMilk_CupMovedAway_LevelStopsThenResumes()
+    {
+        // r2: the stream lands at the jug mouth projected onto the cup
+        // rim plane; moving the cup stops the level, realigning resumes
+        _suite.TryGrab(SeatedHandSide.Right,
+            _suite.Jug.Position + Vector3.up * 0.01f, out _);
+        var tilt = Quaternion.Euler(60f, 0f, 0f);
+        _suite.Jug.Root.transform.rotation = tilt;
+        // mouth directly over the cup mouth
+        var cupPos = _suite.Cup.Position;
+        _suite.Jug.Root.transform.position = cupPos -
+            tilt * Vector3.up * _suite.Jug.Root.transform.localScale.y;
+        Tick(10);
+        Assert.Greater(_suite.MilkInCupL, 0f, "pouring started");
+
+        // move the cup 0.3 m sideways: the level must freeze
+        _suite.Cup.Root.transform.position += Vector3.right * 0.3f;
+        Tick(10);
+        var frozen = _suite.MilkInCupL;
+        Assert.IsTrue(_suite.PourPausedMidway,
+            "the paused flag is set while the cup is away");
+        Tick(10);
+        Assert.AreEqual(frozen, _suite.MilkInCupL, 1e-6f,
+            "the level stops rising while the cup is away");
+
+        // realign: the pour resumes from the same level
+        _suite.Cup.Root.transform.position = cupPos;
+        _suite.Jug.Root.transform.position = cupPos -
+            tilt * Vector3.up * _suite.Jug.Root.transform.localScale.y;
+        Tick(10);
+        Assert.Greater(_suite.MilkInCupL, frozen,
+            "the pour resumes after realignment");
+    }
+
+    [Test]
+    public void CutPotato_SteadyingHandCarriesBoardAndPotato()
+    {
+        // r2: the left hand grips the BOARD and potato+board re-position
+        // as one unit; the cut position decides the thickness
+        _suite.SelectTask(BilateralTaskId.CutPotato);
+        // grab the board EDGE, clear of the potato's expanded bounds
+        Assert.IsTrue(_suite.TryGrab(SeatedHandSide.Left,
+            _suite.Board.Position + new Vector3(0.08f, 0.01f, 0f),
+            out var held));
+        Assert.AreEqual(_suite.Board, held);
+        var before = _suite.Potato.Position;
+        _suite.Follow(SeatedHandSide.Left, before + Vector3.forward * 0.1f,
+            Quaternion.identity);
+        Assert.AreEqual(before.z + 0.1f, _suite.Potato.Position.z, 1e-4f,
+            "the potato rides the board");
+    }
+
+    [Test]
+    public void CarryTray_HeightDifferenceTiltsTray()
+    {
+        // r2: with both hands on the tray the height difference decides
+        // the pitch — 0.12 m over the 0.24 m span is ~26.6 deg > 25 deg
+        _suite.SelectTask(BilateralTaskId.CarryTray);
+        _suite.TryGrab(SeatedHandSide.Left,
+            _suite.Tray.Position + Vector3.up * 0.01f, out _);
+        _suite.TryGrab(SeatedHandSide.Right,
+            _suite.Tray.Position + Vector3.up * 0.01f, out _);
+        Assert.IsTrue(_suite.TrayCarriedByBothHands,
+            "the second grip registers");
+        _suite.Follow(SeatedHandSide.Left, _suite.Tray.Position,
+            Quaternion.identity);
+        _suite.Follow(SeatedHandSide.Right,
+            _suite.Tray.Position + Vector3.up * 0.12f,
+            Quaternion.identity);
+        Tick(1);
+        var tilt = Vector3.Angle(_suite.Tray.Rotation * Vector3.up,
+            Vector3.up);
+        Assert.Greater(tilt, 20f,
+            "a 0.12 m height difference tilts the tray ~26 deg");
+        Assert.IsTrue(_suite.TrayTiltedSpill,
+            "the tilt spills: " + _suite.StatusLine);
+    }
+
+    [Test]
+    public void CarryTray_SingleHandTips_SecondGripResteadies()
+    {
+        // r2: one hand alone tips the tray 12 deg; the second hand can
+        // re-grip and the tilt comes from the height difference again
+        _suite.SelectTask(BilateralTaskId.CarryTray);
+        _suite.TryGrab(SeatedHandSide.Right,
+            _suite.Tray.Position + Vector3.up * 0.01f, out _);
+        _suite.Follow(SeatedHandSide.Right, _suite.Tray.Position,
+            Quaternion.identity);
+        Tick(1);
+        var tilt = Vector3.Angle(_suite.Tray.Rotation * Vector3.up,
+            Vector3.up);
+        Assert.AreEqual(12f, tilt, 1f,
+            "a single-hand carry tips 12 deg");
+        Assert.IsFalse(_suite.TrayTiltedSpill,
+            "12 deg is below the 25 deg spill threshold");
+
+        // the left hand re-grips: two-hand carry, level again
+        _suite.TryGrab(SeatedHandSide.Left,
+            _suite.Tray.Position + Vector3.up * 0.01f, out _);
+        _suite.Follow(SeatedHandSide.Left, _suite.Tray.Position,
+            Quaternion.identity);
+        _suite.Follow(SeatedHandSide.Right, _suite.Tray.Position,
+            Quaternion.identity);
+        Tick(1);
+        Assert.IsTrue(_suite.TrayCarriedByBothHands,
+            "the re-grip steadies the tray");
+        tilt = Vector3.Angle(_suite.Tray.Rotation * Vector3.up,
+            Vector3.up);
+        Assert.Less(tilt, 1f, "a level two-hand carry is flat");
+    }
     }
 
     internal static class BilateralTestAccessors

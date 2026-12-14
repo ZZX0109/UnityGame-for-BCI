@@ -37,6 +37,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         public Vector3 Size;
         public bool Held;
         public SeatedHandSide? Holder;
+        /// <summary>Second grip for two-hand carries (the tray).</summary>
+        public SeatedHandSide? SecondHolder;
 
         public Vector3 Position => Root.transform.position;
         public Quaternion Rotation => Root.transform.rotation;
@@ -45,6 +47,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         {
             Holder = side;
             Held = side.HasValue;
+            if (!Held) SecondHolder = null;
             if (Body == null) return;
             Body.isKinematic = Held;
             if (!Held)
@@ -93,6 +96,9 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         // ---- task 2: cut potato ----
         public BilateralProp Potato;
         public BilateralProp Knife;
+        /// <summary>Cutting board the potato rests on; the left hand
+        /// grips it to re-position potato+board as one unit.</summary>
+        public BilateralProp Board;
         public List<float> SliceThicknessesM = new List<float>();
         bool _knifeWasOverPotato;
 
@@ -115,9 +121,15 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         public BilateralProp CupOnTray;
         public Vector3 TrayTargetCenter;
         public float TrayTargetRadiusM = 0.09f;
+        /// <summary>Grip-to-grip span used to map a two-hand height
+        /// difference onto a tray pitch angle.</summary>
+        public float TraySpanM = 0.24f;
         public bool TrayTiltedSpill;
         public bool TrayDropped;
         public bool TrayDelivered;
+        /// <summary>Both hands on the tray: true after the second grip
+        /// lands, false again once either hand releases.</summary>
+        public bool TrayCarriedByBothHands { get; private set; }
 
         public string StatusLine { get; private set; } = string.Empty;
 
@@ -167,6 +179,11 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 Vector3.one * 0.0325f,
                 DeskPoint(-0.13f, 0.0325f, 0.14f),
                 new Color(0.76f, 0.55f, 0.25f));
+            Board = MakeProp("Bilateral Board", PrimitiveType.Cube,
+                new Vector3(0.22f, 0.008f, 0.14f),
+                DeskPoint(-0.13f, 0.004f, 0.14f),
+                new Color(0.88f, 0.83f, 0.72f));
+            Board.Body.isKinematic = true;
             Knife = MakeProp("Bilateral Knife", PrimitiveType.Cube,
                 new Vector3(0.012f, 0.03f, 0.16f),
                 DeskPoint(0.15f, 0.015f, 0.14f),
@@ -256,7 +273,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             // props outside the active task are parked disabled so no
             // stale collider interferes with the current task
             SetActive(BilateralTaskId.PourMilk, Cup, Jug);
-            SetActive(BilateralTaskId.CutPotato, Potato, Knife);
+            SetActive(BilateralTaskId.CutPotato, Potato, Knife, Board);
             SetActive(BilateralTaskId.UnscrewLid, Jar, Lid);
             SetActive(BilateralTaskId.CapPen, Pen, Cap);
             SetActive(BilateralTaskId.CarryTray, Tray, CupOnTray);
@@ -294,6 +311,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                         DeskPoint(-0.13f, 0.0325f, 0.14f);
                     Knife.Root.transform.position =
                         DeskPoint(0.15f, 0.015f, 0.14f);
+                    Board.Root.transform.position =
+                        DeskPoint(-0.13f, 0.004f, 0.14f);
                     break;
                 case BilateralTaskId.UnscrewLid:
                     LidTurnProgress = 0f;
@@ -336,6 +355,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                     break;
                 case BilateralTaskId.CutPotato:
                     yield return Potato; yield return Knife;
+                    yield return Board;
                     break;
                 case BilateralTaskId.UnscrewLid:
                     yield return Jar; yield return Lid;
@@ -358,7 +378,21 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             grabbed = null;
             foreach (var prop in PropsFor(ActiveTask))
             {
-                if (prop.Held || !prop.Root.activeInHierarchy) continue;
+                // already held by the OTHER hand? the tray accepts a
+                // second grip (two-hand carry); anything else stays put
+                if (prop.Held)
+                {
+                    if (prop == Tray && prop.SecondHolder == null)
+                    {
+                        prop.SecondHolder = side;
+                        TrayCarriedByBothHands = true;
+                        grabbed = prop;
+                        _log(side + " second-grips " + prop.Name);
+                        return true;
+                    }
+                    continue;
+                }
+                if (!prop.Root.activeInHierarchy) continue;
                 var bounds = PropBounds(prop);
                 bounds.Expand(0.03f);
                 if (!bounds.Contains(handPosition)) continue;
@@ -376,7 +410,16 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 if (prop.Held && prop.Holder == side)
                 {
                     prop.SetHeld(null);
+                    if (prop == Tray)
+                        TrayCarriedByBothHands = false;
                     _log(side + " released " + prop.Name);
+                }
+                else if (prop.SecondHolder == side)
+                {
+                    // one hand of a two-hand carry lets go
+                    prop.SecondHolder = null;
+                    TrayCarriedByBothHands = false;
+                    _log(side + " released its tray grip");
                 }
         }
 
@@ -384,10 +427,33 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         public void Follow(SeatedHandSide side, Vector3 handPosition,
             Quaternion handRotation)
         {
+            // two-hand tray carry: the tray rides the MIDPOINT of the
+            // grips, so either hand's motion moves it co-operatively
+            if (ActiveTask == BilateralTaskId.CarryTray &&
+                TrayCarriedByBothHands &&
+                _leftHandPos.HasValue && _rightHandPos.HasValue)
+            {
+                Tray.Root.transform.position =
+                    (_leftHandPos.Value + _rightHandPos.Value) * 0.5f +
+                    Vector3.up * 0.02f;
+                return;
+            }
             foreach (var prop in PropsFor(ActiveTask))
                 if (prop.Held && prop.Holder == side)
                     prop.Root.transform.position = handPosition;
+            // the steadying hand carries the potato WITH the board:
+            // board and potato move as one re-positionable unit
+            if (ActiveTask == BilateralTaskId.CutPotato &&
+                Board.Held && Board.Holder == side && !Potato.Held)
+                Potato.Root.transform.position = Board.Position +
+                    Vector3.up * (Board.Size.y * 0.5f +
+                        Potato.Size.y * 0.5f);
+            // remember each hand's position for the tray tilt model
+            if (side == SeatedHandSide.Left) _leftHandPos = handPosition;
+            else _rightHandPos = handPosition;
         }
+        Vector3? _leftHandPos;
+        Vector3? _rightHandPos;
 
         /// <summary>Runs the active task's physics/scoring tick once
         /// per frame, after both hands have followed.</summary>
@@ -442,24 +508,35 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                     CultureInfo.InvariantCulture) + " deg)";
                 return;
             }
-            // the pour only lands while the jug mouth overlaps the cup
-            // mouth; moving the cup away mid-pour stops the fill
-            var cupBounds = PropBounds(Cup);
-            cupBounds.Expand(0.02f);
+            // the stream leaves at the jug MOUTH and falls straight down;
+            // the landing point is the mouth projected onto the cup's
+            // rim plane. Inside the cup rim radius it lands, anywhere
+            // else it spills — decided by the live positions of both.
+            var cupTop = Cup.Position + Vector3.up *
+                (Cup.Size.y * 0.5f);
             var jugMouth = Jug.Position + Jug.Rotation * Vector3.up *
-                (Jug.Root.transform.localScale.y * 2f * 0.5f);
-            if (!cupBounds.Contains(jugMouth))
+                (Jug.Root.transform.localScale.y);
+            var landing = new Vector3(jugMouth.x, cupTop.y, jugMouth.z);
+            var rimRadius = Cup.Size.x * 0.5f;
+            var miss = Vector3.Distance(landing, cupTop);
+            if (miss > rimRadius)
             {
                 if (MilkInCupL > 0f && MilkInCupL <
                     TargetFillFraction * CupCapacityL)
                     PourPausedMidway = true;
-                StatusLine = "pouring missed the cup — realign to continue";
+                StatusLine = "stream lands " +
+                    (miss * 1000f).ToString("0", CultureInfo.InvariantCulture) +
+                    " mm off the cup — realign to continue";
                 return;
             }
             var gained = PourFlowRateLPerSecond * Delta();
-            MilkInCupL = Mathf.Min(CupCapacityL, MilkInCupL + gained);
+            if (MilkInCupL < CupCapacityL)
+                MilkInCupL = Mathf.Min(CupCapacityL, MilkInCupL + gained);
             if (MilkInCupL >= CupCapacityL)
-                MilkSpilledL += gained;
+            {
+                // overfull: everything past the rim spills
+                MilkSpilledL += PourFlowRateLPerSecond * Delta();
+            }
             var target = TargetFillFraction * CupCapacityL;
             if (MilkInCupL >= target - SuccessHalfWindowL)
                 PourSuccess = true;
@@ -502,11 +579,19 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 return;
             }
             _knifeWasOverPotato = true;
+            // the cut POSITION decides the thickness: the blade's lateral
+            // offset from the potato centre maps onto the 6-24 mm band
             var lateralStep =
                 Mathf.Abs((Knife.Position - Potato.Position).x);
             var thickness = Mathf.Clamp(lateralStep * 0.35f, SliceMinM,
                 SliceMaxM);
+            // a fresh slice also separates from the potato: the remaining
+            // body narrows so the next pull-through cuts a new piece
             SliceThicknessesM.Add(thickness);
+            var lastX = Knife.Position.x;
+            Potato.Root.transform.position = new Vector3(
+                Potato.Position.x + Mathf.Sign(lastX - Potato.Position.x) *
+                thickness, Potato.Position.y, Potato.Position.z);
             StatusLine = "sliced " + SliceThicknessesM.Count + " of 3: " +
                 string.Join(", ", SliceThicknessesM.Select(t =>
                     (t * 1000f).ToString("0",
@@ -598,8 +683,33 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
 
         void TickCarryTray()
         {
+            // the tray follows whichever hands hold it; with BOTH hands
+            // carrying, the HEIGHT DIFFERENCE between them tilts the
+            // tray — that is the whole point of the two-hand carry
             if (Tray.Held)
             {
+                if (TrayCarriedByBothHands)
+                {
+                    if (_leftHandPos.HasValue && _rightHandPos.HasValue)
+                    {
+                        // right edge rises with the right hand
+                        var dy = _rightHandPos.Value.y - _leftHandPos.Value.y;
+                        var pitch = Mathf.Clamp(
+                            Mathf.Atan2(dy, TraySpanM) * Mathf.Rad2Deg,
+                            -45f, 45f);
+                        Tray.Root.transform.rotation =
+                            Quaternion.Euler(0f, 0f, pitch);
+                    }
+                }
+                else
+                {
+                    // single-hand carry: the tray tips 12 deg toward the
+                    // free end until the other hand re-grips
+                    var pitch = 12f * (Tray.Holder == SeatedHandSide.Left
+                        ? 1f : -1f);
+                    Tray.Root.transform.rotation =
+                        Quaternion.Euler(0f, 0f, pitch);
+                }
                 var tilt = Vector3.Angle(Tray.Rotation * Vector3.up,
                     Vector3.up);
                 if (tilt > TraySpillTiltDeg)

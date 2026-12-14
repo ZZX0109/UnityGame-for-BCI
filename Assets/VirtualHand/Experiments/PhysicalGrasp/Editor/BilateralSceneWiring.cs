@@ -30,15 +30,33 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             var menu = driver.GetComponent<BilateralTaskMenu>() ??
                        driver.gameObject.AddComponent<BilateralTaskMenu>();
             menu.lab = driver;
-            // reuse the accepted manual desk's own table reference
+            // the table collider: prefer the driver's own reference, fall
+            // back to the Builder-built StaticTable in the merged scene
+            Collider table = null;
             var so = new SerializedObject(driver);
             var tableProp = so.FindProperty("practiceTable");
-            if (tableProp != null && tableProp.objectReferenceValue
-                is Collider table)
+            if (tableProp != null &&
+                tableProp.objectReferenceValue is Collider bound)
+                table = bound;
+            if (table == null)
+            {
+                var staticTable = GameObject.Find("StaticTable");
+                if (staticTable != null)
+                    table = staticTable.GetComponent<Collider>();
+            }
+            if (table != null)
+            {
                 menu.deskTable = table;
+                if (tableProp != null &&
+                    tableProp.objectReferenceValue == null)
+                {
+                    tableProp.objectReferenceValue = table;
+                    so.ApplyModifiedProperties();
+                }
+            }
             else
                 Debug.LogWarning(
-                    "[BilateralWiring] driver has no practiceTable; " +
+                    "[BilateralWiring] no practiceTable or StaticTable; " +
                     "bind deskTable by hand");
 
             var rig = GameObject.Find("Bilateral Hand Targets") ??

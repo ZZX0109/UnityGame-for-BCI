@@ -1,8 +1,26 @@
 # 双手 ADL 五任务套件 — 操作说明与验证结果
 
-工作令：2026-12-11 双手动作开发（PhysicalGraspLab.unity）
+工作令：2026-12-11 双手动作开发（PhysicalGraspLab.unity）；r2 增强于 2026-12-14。
 范围声明：软件模拟与编辑器实测。PICO 真机（手部追踪/控制器）**未验证**，
 下方逐项标注。无患者测量、无疗效声明；成绩完全由实际操作决定。
+
+## r2 增强（2026-12-14）
+
+- **倒牛奶**：命中盒换成**实时落点几何**——奶柱从壶嘴垂直落下，落点取壶嘴
+  在杯口平面上的投影；投影落在杯口半径内才接到，其余按偏离毫米数提示并
+  停流。移开杯液面即时冻结，重新对准后续倒（实测
+  PourMilk_CupMovedAway_LevelStopsThenResumes）。杯满后继续倒计洒出。
+- **切土豆**：新增**砧板**道具，左手抓板边可把土豆+板作为一个单元重新定位
+  （CutPotato_SteadyingHandCarriesBoardAndPotato）；**切位决定厚度**——刀相对
+  土豆实时中心的横向偏移映射到 6–24 mm，每切一刀土豆体收窄，下一刀切位
+  独立决定新片厚度。
+- **端托盘**：托盘倾角改由**双手高度差驱动**（span 0.24 m，右高右倾）；
+  单手托时向自由端倾 12°，另一手可重新抓握扶平（实测
+  CarryTray_SingleHandTips_SecondGripResteadies）；双持时托盘跟双手**中点**走。
+- 已合并并行掌内修复分支 `agent/inhand-fix-20261211`（Stage2 实时操作员层
+  +骰子/笔训练体）；场景取对方重建版后重跑 BilateralSceneWiring 恢复菜单，
+  并把 driver 缺失的 practiceTable 回退绑定到 Builder 的 StaticTable。
+- EditMode **19/19** 绿（15 原有 + 4 新增），见 results-r2.json。
 
 ## 场景入口
 
