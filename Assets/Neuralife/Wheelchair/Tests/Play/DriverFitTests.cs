@@ -78,7 +78,24 @@ namespace Neuralife.Wheelchair.Tests
             room.SendMessage("FixedUpdate");
             Assert.IsFalse(room.Authorized);
             Assert.AreEqual(stop,room.Axle.position);
+            Assert.IsTrue(room.Task.Parked, "Release must reach the docking task as a park sample");
             Assert.Less(Vector3.Distance(room.Axle.InverseTransformPoint(grip.bounds.center),new Vector3(.27f,.799f,.261f)),.001f);
+            // Isolate the parking gate at the target without replaying the driving route.
+            room.Axle.SetPositionAndRotation(Vector3.forward*4,Quaternion.identity);
+            room.SendMessage("FixedUpdate");
+            Assert.IsTrue(room.Task.PassedDoor);
+            room.Axle.SetPositionAndRotation(new Vector3(room.Task.Target.x,0,room.Task.Target.y),
+                Quaternion.Euler(0,90,0));
+            room.HandInput(Vector2.zero,true,true);
+            room.SendMessage("FixedUpdate");
+            Assert.IsFalse(room.Task.Parked);
+            int settle = Mathf.CeilToInt(.5f/Time.fixedDeltaTime);
+            for (int i=0;i<settle;i++)
+            {
+                room.HandInput(Vector2.zero,false,false);
+                room.SendMessage("FixedUpdate");
+                Assert.AreEqual(i==settle-1,room.Task.Docked);
+            }
         }
     }
 }

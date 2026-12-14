@@ -23,7 +23,8 @@ namespace Neuralife.Wheelchair
             if (!Manual) return;
             bool prior = driver.Holding;
             stick = driver.Manipulate(offset,pressed,held);
-            if (prior && !driver.Holding) Interrupt();
+            // Preserve the explicit park request until the next physics tick.
+            if (prior && !driver.Holding) park = true;
             if (!prior && driver.Holding) confirm = true;
             if (confirm) stick = Vector2.zero;
             stamp = Time.realtimeSinceStartupAsDouble;
@@ -241,7 +242,13 @@ namespace Neuralife.Wheelchair
                 if (Manual)
                 {
                     var mouse = Mouse.current;
-                    if (mouse == null || park || TopView || Cap.z <= 0 || !view.pixelRect.Contains(Cap) ||
+                    if (park)
+                    {
+                        driver.Release();
+                        stick = Vector2.zero;
+                        confirm = false;
+                    }
+                    else if (mouse == null || TopView || Cap.z <= 0 || !view.pixelRect.Contains(Cap) ||
                         !view.pixelRect.Contains(mouse.position.ReadValue()))
                     {
                         Interrupt();

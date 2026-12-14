@@ -42,3 +42,7 @@
 ### D7 桌面布局预检（2026-12-14 14:00）
 49ddc4c 已默认鼠标对准杆帽、按住左键拖动、松手驻车，M 切键盘。manual.xml 定向测试通过。Unity PID 31916 正打开驾驶场景，未重启或更改运行代码。
 运行 python Design/Wheelchair/reach_check.py BuildOutput/Wheelchair/Wheelchair/085ec49ab9f94d6789a438c8f03c6cb0 --shoulder .18 1.04 0 --reach .70。肩点和可达距离为假设。indoor-3 归档 14.26 s 驻车时，杯心 (2.10,.805,4.40)，杯垫从 z=4.60 换到 4.20 后，右肩至放置杯心距离从 730 降到 684 mm，取杯 678 mm。650 mm 反例不满足，700 mm 仅 docked 满足，远停、未稳、14.28 s 失追取消均排除。仅离线几何筛查，未测人体或接触。下一步接入驻车取杯阶段、固定桌面圆柱和显式切回驾驶，检查手臂路径及真实可达范围。PICO 待真机。
+
+### D5 → D7 驻车信号修正（2026-12-14 15:00）
+检查 49ddc4c 的 manual.xml 通过项及 edaf27e30ae642038962982cdc9dc0ca/drive.csv，松手末帧 authorized=False 但 park=False。手控松手和空格原本都会走 Interrupt 清除 park，导致停下却无法达到 Docked。改为松手保留 park 至物理采样，空格清空杆量和确认请求，失焦仍走中断。补 DriverFitTests.DrivingView 明确断言松手驻车、重新握杆取消驻车、目标位 0.5 秒稳定后达标。目标位用测试布置，非全程驾驶。
+Unity 2022.3.62f3c1 Roslyn 按 Bee 响应文件独立编译 Runtime 和 PlayTests 成功，输出 BuildOutput/Wheelchair/Neuralife.Wheelchair*.dll。PID 31916 仍在驾驶预览，未另开 Unity。新增断言待退出预览后运行，旧 manual.xml 不算新验证。下一步先跑该项，再接取杯阶段。
