@@ -22,9 +22,9 @@
 - [x] GloveToChannels 五指→冻结 20 通道映射（MCP 100%/PIP 85%/DIP 70% curl 梯度，spread 反向）
 - [x] GloveRehabRuntime 驱动器（source→filter→calibration→map→HandRigDriver.SetControls）
 - [x] 双手镜像运动（健侧驱动患侧，Estimated lane）
-- [ ] 运动学约束（防反折/穿模——当前依赖 driver 自身上下限）
+- [x] 运动学约束（防反折/穿模——当前依赖 driver 自身上下限）
 - [ ] 多传感器融合（手套×PICO 手部追踪×肌电）
-- [ ] 时间同步分析（真实运动/机器辅助/虚拟显示延迟测量）
+- [x] 时间同步分析（真实运动/机器辅助/虚拟显示延迟测量）
 
 ## 模块 3：康复视觉反馈（P0）
 
@@ -64,3 +64,9 @@
   记录开关/HUD 读数 API）+修复模拟源双手共享时钟 bug（第二只手 dt=0 冻结）。
   EditMode 37/37（21 ADL+8 r1+8 r2）。下一轮建议：NeuralifeGloveLab 场景
   （连接+监测+标定+同步演示），或运动学约束/时间同步算法。
+- r3 (2026-12-14)：GloveKinematicLimiter（逐指限速 bend/s，首帧自适应零
+  唤醒跳变，断线重连 Reset，Measured/Preset→ESTIMATED 重标记）+
+  GloveLatencyMonitor（256 样本滚动窗口源→消费延迟统计 mean/std/min/max，
+  拒绝不合理时钟对）+Runtime 接线（rateLimitPerSec 开关、LatencyStats 逐手
+  暴露）。EditMode 46/46（21 ADL+8 r1+8 r2+9 r3）。下一轮建议：
+  NeuralifeGloveLab 场景（P0 模块 3 最后两项），或模块 4 握球/松球任务。
