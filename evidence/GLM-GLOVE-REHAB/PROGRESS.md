@@ -11,8 +11,8 @@
 - [x] IGloveDataSource 接缝 + GloveFrame/GloveProvenance 数据契约
 - [x] SimulatedGloveSource：左右手五指独立模拟、连续弯曲（正弦曲线）/触发式整套握拳两模式
 - [x] 断线检测：ForceDisconnect 模拟掉线，IsConnected 即时反映，消费端停帧保姿
-- [ ] 实时数据显示 HUD（连接状态/五指曲线条）
-- [ ] CSV 实验记录导出（带 lane 标签与时间戳）
+- [x] 实时数据显示 HUD（连接状态/五指曲线条）
+- [x] CSV 实验记录导出（带 lane 标签与时间戳）
 - [ ] 真实 ZRH300 适配器（等 SDK/接口确认）
 
 ## 模块 2：虚实手同步（P0）
@@ -21,7 +21,7 @@
 - [x] GloveCalibration 个体化 ROM 标定（逐手逐指 min/max 包络→个人区间重标定）
 - [x] GloveToChannels 五指→冻结 20 通道映射（MCP 100%/PIP 85%/DIP 70% curl 梯度，spread 反向）
 - [x] GloveRehabRuntime 驱动器（source→filter→calibration→map→HandRigDriver.SetControls）
-- [ ] 双手镜像运动（健侧驱动患侧，Estimated lane）
+- [x] 双手镜像运动（健侧驱动患侧，Estimated lane）
 - [ ] 运动学约束（防反折/穿模——当前依赖 driver 自身上下限）
 - [ ] 多传感器融合（手套×PICO 手部追踪×肌电）
 - [ ] 时间同步分析（真实运动/机器辅助/虚拟显示延迟测量）
@@ -58,3 +58,9 @@
 - r1 (2026-12-14)：数据契约+模拟源（两模式+断线）+EMA 滤波+个体化标定+
   20 通道映射+Runtime 驱动器+8 管线测试。下一轮建议：镜像运动+HUD+CSV 导出，
   或直接搭 NeuralifeGloveLab 场景。
+- r2 (2026-12-14)：GloveMirror（健侧→患侧镜像，ESTIMATED lane，增益可调）+
+  GloveHud（IMGUI 双手连接状态/lane/标定态/五指曲线条）+GloveCsvRecorder
+  （长表 CSV，lane+不变文化时间戳）+Runtime 重构（Tick 可测试入口/镜像模式/
+  记录开关/HUD 读数 API）+修复模拟源双手共享时钟 bug（第二只手 dt=0 冻结）。
+  EditMode 37/37（21 ADL+8 r1+8 r2）。下一轮建议：NeuralifeGloveLab 场景
+  （连接+监测+标定+同步演示），或运动学约束/时间同步算法。

@@ -1,12 +1,20 @@
 // Rehab glove module: the scene driver. Wires source -> smoother ->
-// calibration -> channel mapping, displays connection state, and (P0
-// part 3) feeds the mapped channels into the accepted HandRigDriver
-// SetControls path so the virtual hand mirrors the real one in first
-// person. One HandRigDriver per hand (assign left, right, or both);
-// a null driver simply means that hand is not visualised. The
-// accepted driver rejects NaN/out-of-range frames by contract, so
-// this class clamps nothing silently — the mapped channels are
-// already normalized 0..1 by construction.
+// calibration -> channel mapping, displays connection state, and feeds
+// the mapped channels into the accepted HandRigDriver SetControls
+// path so the virtual hand mirrors the real one in first person. One
+// HandRigDriver per hand (assign left, right, or both); a null driver
+// simply means that hand is not visualised. The accepted driver
+// rejects NaN/out-of-range frames by contract, so this class clamps
+// nothing silently — the mapped channels are already normalized 0..1
+// by construction.
+//
+// r2 additions: Tick(timeS) makes the whole update path drivable from
+// EditMode tests; a read-out API (TryGetBends / GetLastProvenance /
+// DataSource) feeds the HUD; opt-in CSV recording keeps the raw source
+// frame next to the pipeline's ESTIMATED output; and mirror mode lets
+// the healthy hand drive the affected hand (ESTIMATED lane, see
+// GloveMirror). The simulated source is created lazily so tests and
+// early access never depend on Awake timing.
 using System;
 using UnityEngine;
 
@@ -21,9 +29,22 @@ namespace Neuralife.VirtualHand.RehabGlove
         public HandRigDriver rightDriver;
 
         [Header("Simulated device (PRESET lane)")]
-        [Tooltip("Editor-only handle; the runtime source is created in Awake.")]
+        [Tooltip("Editor-only handle; the runtime source is created on demand.")]
         public SimulatedGloveSource.Mode initialMode =
             SimulatedGloveSource.Mode.Continuous;
+
+        [Header("Mirror mode (r2)")]
+        [Tooltip("The healthy hand drives the other hand (ESTIMATED lane).")]
+        public bool mirrorEnabled;
+        [Tooltip("The side the player moves voluntarily.")]
+        public SeatedHandSide mirrorHealthyHand = SeatedHandSide.Right;
+        [Tooltip("ROM scaling applied on the mirrored side (1 = same span).")]
+        [Range(0.5f, 1.5f)] public float mirrorGain = 1f;
+
+        [Header("Experiment recording (r2)")]
+        [Tooltip("Record the raw source frame and the pipeline frame of " +
+                 "each connected hand every tick (lane-tagged CSV).")]
+        public bool recordFrames;
 
         [Range(0.05f, 1f)] public float smoothingAlpha = 0.35f;
 
@@ -35,28 +56,48 @@ namespace Neuralife.VirtualHand.RehabGlove
             new float[GloveToChannels.ChannelCount],
             new float[GloveToChannels.ChannelCount],
         };
+        readonly float[][] _bends =
+        {
+            new float[GloveFingers.Count],
+            new float[GloveFingers.Count],
+        };
+        readonly GloveProvenance[] _lane =
+        {
+            GloveProvenance.Preset, GloveProvenance.Preset,
+        };
         readonly bool[] _lastConnected = { true, true };
         readonly bool[] _hasFrame = { false, false };
+        GloveFrame _mirrorScratch;
 
         public bool IsCalibrated => _calibration.IsCalibrated;
         public bool LeftConnected { get; private set; }
         public bool RightConnected { get; private set; }
+        public bool MirrorEnabled => mirrorEnabled;
+        public SeatedHandSide MirrorHealthyHand => mirrorHealthyHand;
+        public GloveCsvRecorder Recorder { get; } = new GloveCsvRecorder();
+        public IGloveDataSource DataSource => EnsureSource();
 
-        void Awake()
+        void Awake() => EnsureSource();
+
+        void Update() => Tick(Time.timeAsDouble);
+
+        /// <summary>One pipeline step. Update() delegates here; EditMode
+        /// tests call this directly with a synthetic clock.</summary>
+        public void Tick(double timeS)
         {
-            _source = new SimulatedGloveSource(initialMode);
+            PollHand(SeatedHandSide.Left, leftDriver, timeS);
+            PollHand(SeatedHandSide.Right, rightDriver, timeS);
+            if (mirrorEnabled) ApplyMirror(timeS);
         }
 
-        void Update()
-        {
-            PollHand(SeatedHandSide.Left, leftDriver);
-            PollHand(SeatedHandSide.Right, rightDriver);
-        }
+        SimulatedGloveSource EnsureSource() =>
+            _source ??= new SimulatedGloveSource(initialMode);
 
-        void PollHand(SeatedHandSide hand, HandRigDriver driver)
+        void PollHand(SeatedHandSide hand, HandRigDriver driver,
+            double timeS)
         {
-            var connected = _source.TryReadFrame(hand,
-                Time.timeAsDouble, out var raw);
+            var connected = EnsureSource().TryReadFrame(hand, timeS,
+                out var raw);
             var idx = hand == SeatedHandSide.Left ? 0 : 1;
             if (_lastConnected[idx] != connected)
             {
@@ -70,11 +111,14 @@ namespace Neuralife.VirtualHand.RehabGlove
                 // stale pose held; the HUD shows the drop-out
                 return;
             }
+            if (recordFrames) Recorder.Record(raw);
 
             var frame = _smoother.Filter(raw);
             for (var f = 0; f < GloveFingers.Count; f++)
                 frame.Bend[f] = _calibration.Normalize(hand, f,
                     frame.Bend[f]);
+            StoreFrame(idx, frame);
+            if (recordFrames) Recorder.Record(frame);
             var mapped = GloveToChannels.Map(frame);
             Array.Copy(mapped, _channels[idx], mapped.Length);
             _hasFrame[idx] = true;
@@ -83,12 +127,70 @@ namespace Neuralife.VirtualHand.RehabGlove
                 driver.SetControls(_channels[idx]);
         }
 
+        void StoreFrame(int idx, GloveFrame frame)
+        {
+            for (var f = 0; f < GloveFingers.Count; f++)
+                _bends[idx][f] = frame.Bend[f];
+            _lane[idx] = frame.Provenance;
+        }
+
+        void ApplyMirror(double timeS)
+        {
+            var hIdx = mirrorHealthyHand == SeatedHandSide.Left ? 0 : 1;
+            if (!_hasFrame[hIdx]) return; // nothing healthy-side yet
+            var affected = GloveMirror.Other(mirrorHealthyHand);
+            var aIdx = hIdx == 0 ? 1 : 0;
+
+            if (_mirrorScratch == null)
+                _mirrorScratch = new GloveFrame
+                {
+                    Bend = new float[GloveFingers.Count],
+                };
+            _mirrorScratch.Hand = mirrorHealthyHand;
+            _mirrorScratch.TimeS = timeS;
+            _mirrorScratch.Provenance = _lane[hIdx];
+            _mirrorScratch.SourceId = SimulatedGloveSource.SourceName;
+            for (var f = 0; f < GloveFingers.Count; f++)
+                _mirrorScratch.Bend[f] = _bends[hIdx][f];
+
+            var mirrored = GloveMirror.Mirror(_mirrorScratch, affected,
+                mirrorGain);
+            StoreFrame(aIdx, mirrored);
+            if (recordFrames) Recorder.Record(mirrored);
+            var mapped = GloveToChannels.Map(mirrored);
+            Array.Copy(mapped, _channels[aIdx], mapped.Length);
+            _hasFrame[aIdx] = true;
+            var driver = affected == SeatedHandSide.Left
+                ? leftDriver : rightDriver;
+            if (driver != null) driver.SetControls(_channels[aIdx]);
+        }
+
+        /// <summary>The pipeline's five bends of the last frame for one
+        /// hand (post-filter, post-calibration; the mirrored frame on
+        /// the affected side while mirror mode runs). A defensive copy:
+        /// the HUD calls this per repaint.</summary>
+        public bool TryGetBends(SeatedHandSide hand, out float[] bends)
+        {
+            var idx = hand == SeatedHandSide.Left ? 0 : 1;
+            if (!_hasFrame[idx])
+            {
+                bends = null;
+                return false;
+            }
+            bends = (float[])_bends[idx].Clone();
+            return true;
+        }
+
+        /// <summary>The lane of the data TryGetBends returns.</summary>
+        public GloveProvenance GetLastProvenance(SeatedHandSide hand) =>
+            _lane[hand == SeatedHandSide.Left ? 0 : 1];
+
         /// <summary>Calibration capture: observe the live raw frame of
         /// one hand into the personal ROM envelope (call repeatedly
         /// while the player sweeps their range).</summary>
         public bool CalibrateNow(SeatedHandSide hand)
         {
-            if (!_source.TryReadFrame(hand, Time.timeAsDouble,
+            if (!EnsureSource().TryReadFrame(hand, Time.timeAsDouble,
                     out var raw)) return false;
             _calibration.Observe(raw);
             return true;
@@ -101,6 +203,6 @@ namespace Neuralife.VirtualHand.RehabGlove
         }
 
         public void SetMode(SimulatedGloveSource.Mode mode) =>
-            _source.SetMode(mode);
+            EnsureSource().SetMode(mode);
     }
 }
