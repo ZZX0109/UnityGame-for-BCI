@@ -86,6 +86,9 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         // ---- task 1: pour milk ----
         public BilateralProp Cup;
         public BilateralProp Jug;
+        /// <summary>Visual milk surface inside the cup (child of the cup
+        /// root; scale tracks the fill fraction).</summary>
+        public GameObject MilkLevel;
         public float MilkInCupL;
         public float MilkSpilledL;
         /// <summary>True when a pour was interrupted mid-fill: the jug
@@ -171,6 +174,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 new Vector3(0.075f, 0.05f, 0.075f),
                 DeskPoint(-0.14f, 0.05f, 0.24f),
                 new Color(0.85f, 0.93f, 1f, 0.55f));
+            BuildMilkVisual();
             Jug = MakeProp("Bilateral MilkJug", PrimitiveType.Cylinder,
                 new Vector3(0.09f, 0.0375f, 0.09f),
                 DeskPoint(0.16f, 0.0375f, 0.26f),
@@ -256,6 +260,61 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             return new Bounds(prop.Position, prop.Size);
         }
 
+        /// <summary>Builds the milk surface visual and the target-level
+        /// graduation mark as children of the cup. No collider, no body
+        /// — pure display; dies with the cup root.</summary>
+        void BuildMilkVisual()
+        {
+            MilkLevel = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            MilkLevel.name = "Bilateral MilkLevel";
+            var col = MilkLevel.GetComponent<Collider>();
+            if (Application.isPlaying) UnityEngine.Object.Destroy(col);
+            else UnityEngine.Object.DestroyImmediate(col);
+            var body = MilkLevel.GetComponent<Rigidbody>();
+            if (body != null) UnityEngine.Object.DestroyImmediate(body);
+            MilkLevel.transform.SetParent(Cup.Root.transform, false);
+            MilkLevel.transform.localPosition = Vector3.zero;
+            MilkLevel.transform.localScale = new Vector3(0.9f, 0.001f,
+                0.9f);
+            Tint(MilkLevel.GetComponent<Renderer>(),
+                new Color(0.97f, 0.97f, 0.99f));
+
+            // graduation mark: a thin ring at the target fill level so
+            // the player can see when to stop pouring
+            var mark = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            mark.name = "Bilateral TargetMark";
+            col = mark.GetComponent<Collider>();
+            if (Application.isPlaying) UnityEngine.Object.Destroy(col);
+            else UnityEngine.Object.DestroyImmediate(col);
+            mark.transform.SetParent(Cup.Root.transform, false);
+            // target fill = TargetFillFraction of the cup = local y at
+            // (TargetFillFraction*2 - 1) in cylinder-local units
+            mark.transform.localPosition = new Vector3(0f,
+                TargetFillFraction * 2f - 1f, 0f);
+            mark.transform.localScale = new Vector3(1.02f, 0.01f, 1.02f);
+            Tint(mark.GetComponent<Renderer>(), new Color(1f, 0.9f, 0.3f));
+        }
+
+        /// <summary>Play mode tints an instantiated material; EditMode
+        /// must not instantiate (log error), so it skips the tint.</summary>
+        static void Tint(Renderer renderer, Color color)
+        {
+            if (!Application.isPlaying) return;
+            renderer.material.color = color;
+        }
+
+        /// <summary>Scales the milk surface to the live fill fraction
+        /// (local: cylinder height 2 = cup height in parent units).</summary>
+        void UpdateMilkVisual()
+        {
+            if (MilkLevel == null) return;
+            var fraction = Mathf.Clamp01(MilkInCupL / CupCapacityL);
+            MilkLevel.transform.localScale = new Vector3(0.9f,
+                Mathf.Max(fraction, 0.001f), 0.9f);
+            MilkLevel.transform.localPosition = new Vector3(0f,
+                -1f + fraction, 0f);
+        }
+
         /// <summary>Destroys every prop root (menu stop / desk teardown).
         /// EditMode teardown requires DestroyImmediate.</summary>
         public void DestroyAll()
@@ -299,6 +358,9 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                     MilkSpilledL = 0f;
                     PourPausedMidway = false;
                     PourSuccess = false;
+                    if (MilkLevel != null)
+                        MilkLevel.transform.localScale = new Vector3(
+                            0.9f, 0.001f, 0.9f);
                     Cup.Root.transform.position =
                         DeskPoint(-0.14f, 0.05f, 0.24f);
                     Jug.Root.transform.position =
@@ -481,6 +543,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
 
         void TickPourMilk()
         {
+            UpdateMilkVisual();
             var litres = (MilkInCupL).ToString("0.00",
                 CultureInfo.InvariantCulture);
             if (PourSuccess)
@@ -645,15 +708,27 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             var distance = Vector3.Distance(penTip, capMouth);
             if (CapSeated)
             {
-                // done until the player pulls the cap back off
-                if (distance > CapInsertRequiredM + 0.03f)
+                // the seated cap rides the pen tip as ONE unit — the
+                // other hand can take the whole capped pen. A hand that
+                // grips the cap itself may pull it off (exit-and-retry
+                // path), so the pull-off check only applies while held.
+                if (!Cap.Held)
+                {
+                    var capUp = Cap.Rotation * Vector3.up;
+                    Cap.Root.transform.position = penTip + capUp *
+                        (Cap.Size.y * 0.5f - CapInsertRequiredM);
+                    Cap.Root.transform.rotation = Quaternion.FromToRotation(
+                        Vector3.up, -(Pen.Rotation * Vector3.up));
+                    StatusLine = "capped — done";
+                }
+                else if (distance > CapInsertRequiredM + 0.03f)
                 {
                     CapSeated = false;
                     CapInsertDepthM = 0f;
                     StatusLine = "cap pulled off — retry freely";
                 }
                 else
-                    StatusLine = "capped — done";
+                    StatusLine = "capped — held by hand";
                 return;
             }
             if (distance < 0.05f && alignment > 0.92f)

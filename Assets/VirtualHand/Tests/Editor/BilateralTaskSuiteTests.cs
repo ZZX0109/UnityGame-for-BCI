@@ -544,6 +544,68 @@ namespace Neuralife.VirtualHand.Tests
             Vector3.up);
         Assert.Less(tilt, 1f, "a level two-hand carry is flat");
     }
+
+    // ---- r3 additions: capped pen rides as one unit, milk level ----
+
+    [Test]
+    public void CapPen_SeatedCap_RidesPenAsOneUnit()
+    {
+        // seat the cap with the standard co-axial approach
+        _suite.SelectTask(BilateralTaskId.CapPen);
+        _suite.TryGrab(SeatedHandSide.Right,
+            _suite.Pen.Position + Vector3.up * 0.01f, out _);
+        _suite.TryGrab(SeatedHandSide.Left,
+            _suite.Cap.Position + Vector3.up * 0.01f, out _);
+        var capPos = _suite.Cap.Position;
+        _suite.Cap.Root.transform.rotation =
+            Quaternion.Euler(180f, 0f, 0f);
+        _suite.Pen.Root.transform.position =
+            capPos + new Vector3(0f, 0.03f, 0f);
+        Tick(60);
+        Assert.IsTrue(_suite.CapSeated);
+
+        // release both, then the other hand takes the whole pen
+        _suite.Release(SeatedHandSide.Right);
+        _suite.Release(SeatedHandSide.Left);
+        Tick(1);
+        var glued = _suite.Cap.Position;
+        Assert.Less(Vector3.Distance(glued, _suite.Pen.Position),
+            0.12f, "the cap sits on the pen tip");
+        Assert.IsTrue(_suite.TryGrab(SeatedHandSide.Right,
+            _suite.Pen.Position + Vector3.up * 0.01f, out _));
+        _suite.Pen.Root.transform.position += Vector3.forward * 0.2f;
+        Tick(1);
+        Assert.IsTrue(_suite.CapSeated,
+            "carrying the pen keeps the cap seated");
+        Assert.AreEqual(glued.z + 0.2f, _suite.Cap.Position.z, 1e-3f,
+            "the cap rides with the pen — one unit");
+        Assert.AreEqual(_suite.Pen.Position.x, _suite.Cap.Position.x,
+            1e-3f);
+    }
+
+    [Test]
+    public void PourMilk_MilkVisualTracksFillLevel()
+    {
+        // the graduated cup shows the live level: after a pour the
+        // surface node's scale reflects the fraction, reset empties it
+        var level = _suite.MilkLevel.transform;
+        Assert.AreEqual(0.001f, level.localScale.y, 1e-4f,
+            "an empty cup shows no milk");
+        _suite.TryGrab(SeatedHandSide.Right,
+            _suite.Jug.Position + Vector3.up * 0.01f, out _);
+        var tilt = Quaternion.Euler(60f, 0f, 0f);
+        _suite.Jug.Root.transform.rotation = tilt;
+        var cupPos = _suite.Cup.Position;
+        _suite.Jug.Root.transform.position = cupPos -
+            tilt * Vector3.up * _suite.Jug.Root.transform.localScale.y;
+        Tick(60);
+        Assert.AreEqual(_suite.MilkInCupL / BilateralTaskSuite.CupCapacityL,
+            level.localPosition.y + 1f, 0.02f,
+            "the milk surface tracks the fill fraction");
+        _suite.ResetTask();
+        Assert.AreEqual(0.001f, level.localScale.y, 1e-4f,
+            "reset empties the visual level");
+    }
     }
 
     internal static class BilateralTestAccessors
