@@ -1,0 +1,184 @@
+using Neuralife.XR;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.XR;
+
+namespace Neuralife.Wheelchair
+{
+    public sealed class WheelchairIndoor : MonoBehaviour
+    {
+        public WheelchairProfile profile = new WheelchairProfile();
+        public float doorWidth = .9f;
+        public Transform Axle { get; private set; }
+        public readonly ChairCollisionGuard Guard = new ChairCollisionGuard();
+        readonly Transform[] jamb = new Transform[2];
+        readonly Transform[] wheels = new Transform[2];
+        readonly Color wall = new Color(.49f,.64f,.71f), frame = new Color(.12f,.2f,.27f);
+        DifferentialDrive drive;
+        Camera view;
+        Vector2 stick;
+        public bool TopView { get; set; }
+        bool valid, confirm, slow, paused, unfocused;
+        double stamp;
+        float look;
+
+        Transform Box(string label, Vector3 pos, Vector3 size, Color color, bool chair = false)
+        {
+            var t = GameObject.CreatePrimitive(PrimitiveType.Cube).transform;
+            t.name = label;
+            t.SetParent(chair ? Axle : transform, false);
+            t.localPosition = pos;
+            t.localScale = size;
+            t.GetComponent<Renderer>().material.color = color;
+            if (chair)
+            {
+                t.GetComponent<Collider>().enabled = false;
+                Guard.Add(t);
+            }
+            return t;
+        }
+
+        public void SetDoor(float width)
+        {
+            doorWidth = width;
+            for (int i=0; i<2; i++)
+            {
+                float sign = i==0 ? -1 : 1;
+                jamb[i].localScale = new Vector3(1-width/2, 2.1f,.12f);
+                jamb[i].localPosition = new Vector3(sign*(.5f+width/4),1.05f,3);
+            }
+            Physics.SyncTransforms();
+        }
+
+        void Awake()
+        {
+            var p = profile;
+            drive = new DifferentialDrive(p);
+            Axle = new GameObject("Drive axle").transform;
+            Axle.SetParent(transform, false);
+            var seat = new GameObject("SeatAnchor").transform;
+            seat.SetParent(Axle,false);
+            seat.localPosition = Vector3.up*p.seatHeight;
+            Box("Floor", new Vector3(1,-.05f,2.5f),new Vector3(6,.1f,8),new Color(.73f,.73f,.68f));
+            for (int i=0;i<2;i++)
+            {
+                int s = 2*i-1;
+                Box("Hall "+s,new Vector3(s,1,1),new Vector3(.1f,2,4),wall);
+                jamb[i] = Box("Jamb "+s,Vector3.zero,Vector3.one,new Color(.12f,.47f,.5f));
+                Box("Leg near "+s,new Vector3(2.1f,.35f,4.5f+s*.62f),new Vector3(.06f,.7f,.06f),frame);
+                Box("Leg far "+s,new Vector3(2.7f,.35f,4.5f+s*.62f),new Vector3(.06f,.7f,.06f),frame);
+                Box("Armrest "+s,new Vector3(s*.28f,.69f,.13f),new Vector3(.08f,.06f,.5f),frame,true);
+                Box("Caster "+s,new Vector3(s*.24f,.09f,.39f),new Vector3(.07f,.16f,.16f),frame,true);
+                var center = new Vector3(s*p.track/2,p.radius+.002f,0);
+                var wheel = Box("Drive wheel "+s,center,new Vector3(p.width-p.track,2*p.radius,2*p.radius),frame,true);
+                wheel.GetComponent<Renderer>().enabled = false;
+                var disc = wheels[i] = GameObject.CreatePrimitive(PrimitiveType.Cylinder).transform;
+                disc.GetComponent<Collider>().enabled = false;
+                disc.SetParent(Axle,false);
+                disc.localPosition = center;
+                disc.localScale = new Vector3(2*p.radius,(p.width-p.track)/2,2*p.radius);
+                disc.localRotation = Quaternion.Euler(0,0,90);
+                disc.GetComponent<Renderer>().material.color = frame;
+            }
+            SetDoor(doorWidth);
+            Box("West",new Vector3(-1,1,4.5f),new Vector3(.1f,2,3),wall);
+            Box("North",new Vector3(1,1,6),new Vector3(4,2,.1f),wall);
+            Box("East",new Vector3(3,1,4.5f),new Vector3(.1f,2,3),wall);
+            Box("South",new Vector3(2,1,3),new Vector3(2,2,.1f),wall);
+            Box("Start",new Vector3(0,1,-1),new Vector3(2,2,.1f),wall);
+            Box("Table",new Vector3(2.4f,p.tableHeight-.03f,4.5f),new Vector3(.8f,.06f,1.5f),new Color(.75f,.46f,.25f));
+            Box("Seat",new Vector3(0,p.seatHeight-.06f,.09f),new Vector3(.49f,.12f,.5f),frame,true);
+            Box("Back",new Vector3(0,.67f,-.18f),new Vector3(.5f,.54f,.08f),frame,true);
+            Box("Rear",new Vector3(0,.105f,-.27f),new Vector3(.45f,.09f,.16f),frame,true);
+            Box("Footplate",new Vector3(0,.12f,p.length-.46f),new Vector3(.49f,.05f,.22f),frame,true);
+            Box("Joystick",new Vector3(.28f,.765f,.32f),new Vector3(.05f,.09f,.05f),Color.yellow,true);
+            var sun = new GameObject("Key light").AddComponent<Light>();
+            sun.transform.SetParent(transform,false);
+            sun.type = LightType.Directional;
+            sun.transform.rotation = Quaternion.Euler(55,-30,0);
+            view = new GameObject("Seated view").AddComponent<Camera>();
+            view.tag = "MainCamera";
+            view.nearClipPlane = .035f;
+            view.transform.SetParent(Axle,false);
+            view.transform.localPosition = Vector3.up*p.eyeHeight;
+            PicoRig.Attach(view, Axle,p.eyeHeight);
+        }
+
+        void Interrupt()
+        {
+            drive.Stop();
+            valid = confirm = false;
+            stick = Vector2.zero;
+        }
+        void OnApplicationFocus(bool focus) { unfocused = !focus; if (!focus) Interrupt(); }
+        void OnApplicationPause(bool pause) { paused = pause; if (pause) Interrupt(); }
+
+        void Update()
+        {
+            if (paused || unfocused) { Interrupt(); return; }
+            stamp = Time.realtimeSinceStartupAsDouble;
+            if (PicoXR.Requested)
+            {
+                var left = InputDevices.GetDeviceAtXRNode(XRNode.LeftHand);
+                var buttons = PicoXR.Controls;
+                if (!PicoXR.HeadTracked || !left.TryGetFeatureValue(UnityEngine.XR.CommonUsages.isTracked,out bool tracked)
+                    || !tracked || !left.TryGetFeatureValue(UnityEngine.XR.CommonUsages.primary2DAxis,out stick)
+                    || buttons.Pause.Held || buttons.Reset.Held) { Interrupt(); return; }
+                confirm |= buttons.Undo.Pressed;
+                slow = buttons.Auxiliary.Held;
+            }
+            else
+            {
+                var k = Keyboard.current;
+                if (k == null || k.spaceKey.isPressed || k.escapeKey.isPressed) { Interrupt(); return; }
+                stick = new Vector2(k.dKey.ReadValue()-k.aKey.ReadValue(), k.wKey.ReadValue()-k.sKey.ReadValue());
+                confirm |= k.enterKey.wasPressedThisFrame;
+                slow = k.leftShiftKey.isPressed;
+                if (k.tabKey.wasPressedThisFrame) TopView = !TopView;
+                look += (k.rightArrowKey.ReadValue()-k.leftArrowKey.ReadValue())*90*Time.deltaTime;
+                if (k.homeKey.wasPressedThisFrame) look = 0;
+                if (!drive.Authorized && Axle.position.z < 2)
+                {
+                    if (k.digit1Key.wasPressedThisFrame) SetDoor(1.1f);
+                    if (k.digit2Key.wasPressedThisFrame) SetDoor(.9f);
+                    if (k.digit3Key.wasPressedThisFrame) SetDoor(.8f);
+                    if (k.digit4Key.wasPressedThisFrame) SetDoor(.6f);
+                }
+            }
+            valid = true;
+        }
+
+        void LateUpdate()
+        {
+            if (PicoXR.Requested) return;
+            view.orthographic = TopView;
+            view.orthographicSize = 4;
+            if (TopView) view.transform.SetPositionAndRotation(new Vector3(.9f,8,2.5f), Quaternion.Euler(90,0,0));
+            else
+            {
+                view.transform.localPosition = Vector3.up*profile.eyeHeight;
+                view.transform.localRotation = Quaternion.Euler(15,look,0);
+            }
+        }
+
+        void FixedUpdate()
+        {
+            float dt = Time.fixedDeltaTime;
+            drive.Tick(stick,valid,Time.realtimeSinceStartupAsDouble-stamp,confirm,slow,dt);
+            confirm = false;
+            float fraction = Guard.Move(Axle,drive.Speed*dt,-drive.Omega*dt,profile.sweepResolution);
+            Vector2 speeds = DifferentialDrive.Wheels(drive.Speed,drive.Omega,profile.track);
+            for (int i=0;i<2;i++)
+                wheels[i].Rotate(Vector3.down,speeds[i]*dt*fraction/profile.radius*Mathf.Rad2Deg,Space.Self);
+            if (fraction < 1) drive.Block();
+        }
+
+        void OnGUI()
+        {
+            if (PicoXR.Requested) return;
+            GUI.Box(new Rect(12,12,390,94),$"Desktop | {(drive.Authorized ? "Driving" : "Parked")} | {drive.Speed:F2} m/s | Door {doorWidth:F2} m\n" +
+                "Enter enable at neutral   WASD drive   Shift creep\nSpace brake   Tab view   Arrows look   Home center\n" +
+                (Guard.Hit ?? "Park before door: 1 / 2 / 3 / 4 change width"));
+        }
+    }
+}
