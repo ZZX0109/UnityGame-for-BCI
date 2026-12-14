@@ -1,0 +1,12 @@
+diff --git a/Packages/com.neuralife.pico-xr/Editor/PicoProject.cs b/Packages/com.neuralife.pico-xr/Editor/PicoProject.cs
+--- a/Packages/com.neuralife.pico-xr/Editor/PicoProject.cs
++++ b/Packages/com.neuralife.pico-xr/Editor/PicoProject.cs
+@@ -64,6 +64,8 @@
+             if (!settings) throw new BuildFailedException("OpenXR settings were not created for " + group);
+             foreach (OpenXRFeature feature in settings.GetFeatures<OpenXRFeature>())
+             {
++                // Gaze is an independent opt-in. Preserve its setting when filtering controller profiles.
++                if (feature is UnityEngine.XR.OpenXR.Features.Interactions.EyeGazeInteraction) continue;
+                 if (feature is UnityEngine.XR.OpenXR.Features.OpenXRInteractionFeature)
+                     feature.enabled = (group == BuildTargetGroup.Android ? AndroidProfiles : WindowsProfiles).Contains(feature.GetType().Name);
+                 else if (feature.GetType().Name == "PICOFeature") feature.enabled = group == BuildTargetGroup.Android;

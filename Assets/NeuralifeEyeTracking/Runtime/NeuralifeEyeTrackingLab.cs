@@ -1,0 +1,387 @@
+using System;
+using UnityEngine;
+using UnityEngine.XR;
+using UnityEngine.SceneManagement;
+using static Neuralife.EyeTracking.EyeLabBoard;
+
+namespace Neuralife.EyeTracking
+{
+    public enum EyeTask { NinePoints, Pursuit, Search, Selection }
+    public enum PursuitPath { Horizontal, Vertical, Circle, FigureEight, VariableSpeed }
+
+    [RequireComponent(typeof(GazeSensor))]
+    public sealed class NeuralifeEyeTrackingLab : MonoBehaviour
+    {
+        public GazeSensor sensor;
+        public GazeProcessing processing = new GazeProcessing();
+        readonly GazeHeatmap heat = new GazeHeatmap();
+        int distanceIndex=1;
+        public EyeTask task;
+        public PursuitPath path;
+        public ConfirmMode method;
+        [Range(.1f,3)] public float dwellSeconds = .8f;
+        [Range(.5f,5)] public float secondsPerPoint = 2;
+        [Range(3,90)] public float pursuitSeconds = 15;
+        public bool Running { get; private set; }
+        public string CurrentTarget => selection.Target;
+        public string ExpectedTarget => Expected;
+        public string LastFile { get; private set; }
+        public string LastResult { get; private set; } = "";
+        public int SelectionCount { get; private set; }
+        public event Action<string, ConfirmMode, GazeSource> Selected;
+        readonly GazeSelection selection = new GazeSelection();
+        EyeLabBoard ui;
+        GazeLog log;
+        GazeMeasurement stats = new GazeMeasurement();
+        GazeMeasurement nine;
+        GazeFrame frame;
+        double started, region, firstSeen, displayNext;
+        int index, wrong, shapeSeed, correct;
+        string previousHit, bciTarget, notice = "";
+        bool centered, triggerDown, useFast;
+        string deviceStatus;
+        double bciTime = double.NaN;
+        float progress, pathSeed;
+        string hoverId;
+        const string GraspScene="Assets/VirtualHand/Experiments/PhysicalGrasp/PhysicalGraspLab.unity";
+        int layoutWidth, layoutHeight;
+        static readonly Color[] Colors = { Hex(0xff907b), Hex(0x76bbff), Hex(0xffd372) };
+        string T(string cn,string en) => ui.T(cn,en);
+        string Expected => task == EyeTask.Pursuit ? "1" : (index+1).ToString();
+        string TaskName => task == EyeTask.Pursuit ? task + "/" + path : task.ToString();
+
+        void Awake()
+        {
+            sensor = GetComponent<GazeSensor>();
+            if (!sensor.view) sensor.view = Camera.main;
+#if UNITY_ANDROID && !UNITY_EDITOR
+            sensor.source = GazeSource.OpenXREye;
+#endif
+            ui = new EyeLabBoard(transform, sensor.view, i => Switch((EyeTask)i), Toggle, CycleSource,
+                CycleMethod, CycleValue, RequestPermission, Calibration, CycleFilter);
+            if (SceneUtility.GetBuildIndexByScenePath(GraspScene)>=0)
+                ui.AddGraspButton(OpenGrasp);
+            Center();
+            Switch(task);
+        }
+
+        void OpenGrasp()
+        {
+            if (Running) Finish("scene_change");
+            SceneManager.LoadScene(GraspScene);
+        }
+
+        void Center()
+        {
+            var camera = sensor.view;
+            Transform head = camera.transform;
+            var axis = Quaternion.Euler(0,head.eulerAngles.y,0);
+            float distance = distanceIndex==0?1.2f:distanceIndex==1?1.8f:2.4f;
+            ui.Root.localScale = Vector3.one*(.0015f * distance/1.8f);
+            if (!XRSettings.isDeviceActive)
+            {
+                float height = Mathf.Max(.9f,1.56f / Mathf.Max(.2f,camera.aspect));
+                distance *= .78f * height / Mathf.Tan(camera.fieldOfView * Mathf.Deg2Rad / 2) / 1.8f;
+            }
+            ui.Root.SetPositionAndRotation(head.position + axis * Vector3.forward * distance,axis);
+            layoutWidth=Screen.width; layoutHeight=Screen.height;
+        }
+
+        public void Switch(EyeTask next)
+        {
+            if (Running) Finish("interrupted");
+            task=next; index=0; wrong=correct=SelectionCount=0;
+            progress=0; stats=new GazeMeasurement(); LastResult=""; notice="";
+            selection.Reset(); processing.Reset(); bciTarget=null;
+            for (int i=0;i<4;i++)
+            {
+                bool selected = (int)task==i;
+                ui.Tabs[i].Tint(selected ? Sea : White);
+                ui.Tabs[i].Label.color = selected ? White : Ink;
+            }
+            PrepareTargets(); displayNext=0;
+        }
+
+        void CycleFilter()
+        {
+            if(Running) Finish("filter_changed");
+            processing.filter.mode=(Smoothing)(((int)processing.filter.mode+1)%4);
+            Switch(task);
+        }
+        void CycleSource()
+        {
+            if (Running) Finish("source_changed");
+            sensor.source=(GazeSource)(((int)sensor.source+1) % (Application.platform == RuntimePlatform.Android ? 2 : 3));
+            Switch(task);
+        }
+        void CycleMethod()
+        {
+            if (Running) Finish("setting_changed");
+            if (task==EyeTask.Pursuit) path=(PursuitPath)(((int)path+1)%5);
+            else if (task==EyeTask.Selection) method=(ConfirmMode)(((int)method+1)%3);
+            else if (task==EyeTask.NinePoints) secondsPerPoint=secondsPerPoint>=3?1:secondsPerPoint+1;
+            else shapeSeed=(shapeSeed+1)%9;
+            Switch(task);
+        }
+        void CycleValue()
+        {
+            if (Running) Finish("setting_changed");
+            if (task==EyeTask.Selection || task==EyeTask.Search)
+                dwellSeconds=dwellSeconds<.7f?.8f:dwellSeconds<.9f?1:.5f;
+            else if (task==EyeTask.Pursuit) useFast=!useFast;
+            else { distanceIndex=(distanceIndex+1)%3; Center(); }
+            Switch(task);
+        }
+        void Calibration() { if(Running) Finish("calibration"); sensor.OpenCalibration(); notice=sensor.Message; }
+        void RequestPermission() { if (Running) Finish("permission"); sensor.RequestAccess(); notice=sensor.Message; }
+
+        void PrepareTargets()
+        {
+            for(int i=0;i<9;i++)
+            {
+                var item=ui.Targets[i];
+                item.Show(task!=EyeTask.Pursuit || i==0);
+                item.Move(-34+(i%3-1)*298, -12+(1-i/3)*180);
+                int style=0;
+                Color tint=Pale;
+                float size=76;
+                string label="";
+                switch(task)
+                {
+                    case EyeTask.NinePoints:
+                        tint=i==index?Gold:Hex(0x375566);
+                        size=i==index?51:19;
+                        if(i==index) label="+";
+                        break;
+                    case EyeTask.Pursuit:
+                        tint=Gold; size=53; item.Move(-34,-12); break;
+                    case EyeTask.Search:
+                        int n=(i*5+shapeSeed)%9;
+                        tint=Colors[n/3]; style=n%3; size=style==2?57:72;
+                        break;
+                    case EyeTask.Selection:
+                        label=(i+1).ToString();
+                        tint= i==index ? Gold : Pale;
+                        break;
+                }
+                ui.Shape(item,style,size); item.Tint(tint); item.Label.text=label;
+            }
+        }
+
+        string SearchName()
+        {
+            int n=(index*5+shapeSeed)%9;
+            string color=n<3?T("珊瑚红","coral"):n<6?T("蓝色","blue"):T("黄色","yellow");
+            return color+(n%3==0?T("圆形"," circle"):n%3==1?T("方块"," square"):T("菱形"," diamond"));
+        }
+
+        public void Toggle()
+        {
+            if(Running) { Finish("stopped"); return; }
+            if (!frame.Valid && sensor.source==GazeSource.OpenXREye)
+            { notice=T("请先授权并等到眼动追踪有效","Enable eye access and wait for a tracked pose"); return; }
+            started=region=GazeSensor.Now; firstSeen=double.NaN;
+            index=wrong=correct=SelectionCount=0; previousHit=bciTarget=null; progress=0;
+            if (task==EyeTask.Search) { shapeSeed=UnityEngine.Random.Range(0,9); index=UnityEngine.Random.Range(0,9); }
+            if (task==EyeTask.Pursuit) pathSeed=UnityEngine.Random.Range(0,10000);
+            stats=new GazeMeasurement(); nine=new GazeMeasurement(); selection.Reset(); processing.Reset(); heat.Clear(); PrepareTargets();
+            LastResult=""; notice=""; log=new GazeLog("EyeLab"); LastFile=log.FilePath;
+            Running=true; displayNext=0;
+            log.Write(frame,TaskName,"begin",expected: Expected,
+                result:$"mode={(task==EyeTask.Selection?method:ConfirmMode.Dwell)};dwell_s={GazeLog.Number(dwellSeconds)};layout={shapeSeed};fast={useFast};path_seed={pathSeed};board_m={GazeLog.Number(Vector3.Distance(sensor.view.transform.position,ui.Root.position))};filter={processing.filter.mode};ivt_deg_s={GazeLog.Number(processing.detector.velocityDegS)};idt_deg={GazeLog.Number(processing.detector.dispersionDeg)};min_s={GazeLog.Number(processing.detector.minSeconds)};lock_s={GazeLog.Number(processing.lockSeconds)}");
+        }
+
+        // Main-thread API. A confirmation is single-use and bound to the current fixation.
+        public bool SubmitBciConfirmation(string targetId, double monotonicSeconds)
+        {
+            double age=GazeSensor.Now-monotonicSeconds;
+            if (!Running || method!=ConfirmMode.BCI || task!=EyeTask.Selection || !frame.Valid ||
+                string.IsNullOrEmpty(targetId) || targetId!=selection.Target || !(age>=0 && age<=.15) ||
+                monotonicSeconds<selection.Entered || monotonicSeconds<=bciTime) return false;
+            bciTarget=targetId; bciTime=monotonicSeconds;
+            return true;
+        }
+
+        static bool Trigger(XRNode side)
+        {
+            var controller=InputDevices.GetDeviceAtXRNode(side);
+            return controller.TryGetFeatureValue(CommonUsages.triggerButton,out bool down) && down;
+        }
+
+        void Update()
+        {
+            var next=sensor.Sample();
+            if (Running && next.Source!=frame.Source) Finish("source_changed");
+            frame=next;
+            bool vr=XRSettings.isDeviceActive;
+            if (frame.Status!=deviceStatus)
+            {
+                deviceStatus=frame.Status;
+                Debug.Log($"[EyeLab] {deviceStatus} XR={vr} extension={sensor.EyeExtension} device={sensor.HasEyeDevice} head={frame.HeadTracked} eyePermission={sensor.CanReadEye}");
+            }
+            if (vr && sensor.HasHead && !centered) { Center(); centered=true; }
+            if (!vr && (layoutWidth!=Screen.width || layoutHeight!=Screen.height)) Center();
+            if(Input.GetKeyDown(KeyCode.R)) { if(Running) Finish("recenter"); Center(); }
+            if(Input.GetKeyDown(KeyCode.Space)) Toggle();
+            bool pinch=sensor.ReadPinch();
+            bool trigger=Trigger(XRNode.LeftHand) || Trigger(XRNode.RightHand);
+            bool click=vr?(trigger && !triggerDown) || pinch:Input.GetMouseButtonDown(0);
+            triggerDown=trigger;
+            var pointer=vr?new Ray(frame.Head.position,frame.Head.rotation*Vector3.forward):
+                sensor.view.ScreenPointToRay(Input.mousePosition);
+            if (Running && task==EyeTask.Pursuit) MoveBall((float)(frame.Time-started));
+            Physics.SyncTransforms();
+            var menu=ui.Hit(pointer);
+            processing.Process(frame);
+            var hover=frame.Valid?ui.Hit(processing.Interaction):null;
+            hoverId=hover?.Id;
+            var point=frame.Valid?ui.Intersection(processing.Interaction):null;
+            processing.RawTarget=frame.Valid?ui.Hit(frame.Ray)?.Id:null;
+            processing.RawPoint=frame.Valid?ui.Intersection(frame.Ray):null;
+            processing.Resolve(frame,hoverId);
+            ui.Cursor(point,vr?ui.Intersection(pointer):null,menu?.Press!=null?menu:hover);
+            if (click && menu?.Press!=null) { menu.Press(); return; }
+            if (Running) Tick(hover?.Id,point,pinch);
+            if (frame.Time>=displayNext) { Display(); displayNext=frame.Time+.1; }
+        }
+
+        void MoveBall(float elapsed)
+        {
+            float t = elapsed * (useFast?1.65f:1f);
+            // Seeded, smooth changes of pace. The seed and each realized target position are logged.
+            float f=path==PursuitPath.VariableSpeed?t+1.35f*(Mathf.PerlinNoise(pathSeed,.72f*t)-.5f):t;
+            float x=path==PursuitPath.Vertical?0:315*Mathf.Sin(f);
+            float y=path==PursuitPath.Horizontal?0:161*(path==PursuitPath.Circle?Mathf.Cos(f):
+                Mathf.Sin(f*(path==PursuitPath.FigureEight?2:1)));
+            if(path==PursuitPath.Circle) x=161*Mathf.Sin(f);
+            if(path==PursuitPath.VariableSpeed) y=160*Mathf.Sin(.77f*t+Mathf.PerlinNoise(pathSeed+2,.68f*t));
+            ui.Targets[0].Move(x-34,y-12);
+        }
+
+        void Tick(string hit,Vector3? point,bool pinch)
+        {
+            double now=frame.Time, dt=now-region;
+            if (dt<0) return;
+            Vector3 stimulus=ui.Targets[task==EyeTask.Pursuit?0:index].Transform.position;
+            bool search=task==EyeTask.Search, select=task==EyeTask.Selection;
+            bool simulated=frame.Source==GazeSource.SimulatedMouse && Input.GetMouseButtonDown(0);
+            bool confirm=method==ConfirmMode.Pinch?(pinch || simulated):
+                method==ConfirmMode.BCI && bciTarget!=null && hit==bciTarget && now-bciTime<=.15;
+            bciTarget=null;
+            bool fired=(search||select) && selection.Step(frame,hit,search?ConfirmMode.Dwell:method,dwellSeconds,confirm);
+            double angle=double.NaN,offset=double.NaN;
+            if(task!=EyeTask.NinePoints || dt>=.35)
+                stats.Observe(frame,stimulus,ui.Root,task==EyeTask.Pursuit,out angle,out offset);
+            if(task==EyeTask.NinePoints && dt>=.35)
+                nine.Observe(frame,stimulus,ui.Root,false,out _,out _);
+            heat.Push(now,processing.RawPoint);
+            log.Write(frame,TaskName,"sample",hit,point,selection.Seconds,Expected,stimulus,angle,offset,processing:processing);
+            if (search || select)
+            {
+                if(frame.Valid && hit!=previousHit)
+                {
+                    if(hit!=null)
+                    {
+                        if(hit==Expected && double.IsNaN(firstSeen)) firstSeen=now-region;
+                        if(hit!=Expected && search) wrong++;
+                        log.Write(frame,TaskName,"enter",hit,point,expected:Expected,result:"elapsed_s="+GazeLog.Number(now-region));
+                    }
+                    previousHit=hit;
+                }
+                progress=(float)(selection.Seconds/dwellSeconds);
+                if (!fired) return;
+                SelectionCount++;
+                if(hit==Expected) correct++; else if(select) wrong++;
+                var used=search?ConfirmMode.Dwell:method;
+                log.Write(frame,TaskName,"select",hit,point,selection.Seconds,Expected,stimulus,
+                    result:$"via={(used==ConfirmMode.Pinch && simulated?"SimulatedClick":used.ToString())};correct={hit==Expected};first_seen_s={GazeLog.Number(firstSeen)};elapsed_s={GazeLog.Number(now-region)}");
+                Selected?.Invoke(hit,used,frame.Source);
+                if (hit!=Expected) { notice=T("请再试一次","Try the highlighted target"); return; }
+                if(search || correct>=9) { Finish("complete"); return; }
+                index=(index+5)%9; region=now; firstSeen=double.NaN; previousHit=null;
+                PrepareTargets(); notice=T("已确认目标 ","Confirmed ")+hit;
+                return;
+            }
+            if(task==EyeTask.Pursuit)
+            {
+                progress=(float)(dt/pursuitSeconds);
+                if(dt>=pursuitSeconds) Finish("complete");
+                return;
+            }
+            progress=(float)((index+dt/secondsPerPoint)/9);
+            if(dt<secondsPerPoint) return;
+            log.Write(frame,TaskName,"region",expected:Expected,stimulus:stimulus,result:stats.Report(false));
+            if(index==8) { Finish("complete"); return; }
+            index++; region=now; stats=new GazeMeasurement(); PrepareTargets();
+        }
+
+        void Finish(string reason)
+        {
+            if(!Running) return;
+            Running=false;
+            string metrics=task==EyeTask.Search || task==EyeTask.Selection?
+                $"first_seen_s={GazeLog.Number(firstSeen)};wrong={wrong};correct={correct};confirmed={SelectionCount}" :
+                task==EyeTask.NinePoints?nine.Report(false):stats.Report(true);
+            LastResult=reason+";"+metrics;
+            heat.Export(log,frame,TaskName);
+            log.Write(frame,TaskName,"end",result:LastResult+";duration_s="+GazeLog.Number(frame.Time-started));
+            log.Dispose(); notice=log.Error??T("记录已保存至 EyeLab 文件夹","CSV saved in EyeLab folder");
+            if(log.Error==null && task==EyeTask.NinePoints && nine.Valid>0)
+            {
+                stats=nine;
+                notice=T("已保存    平均角误差 ","Saved    Mean error ")+nine.MeanAngle.ToString("0.00")+"°";
+                if(!double.IsNaN(nine.EyeInHeadMotion))
+                    notice+=T("    头动 ","    Head ")+nine.HeadMotion.ToString("0.0")+"°"+
+                        T("    眼相对头 ","    Eye in head ")+nine.EyeInHeadMotion.ToString("0.0")+"°";
+            }
+            if(reason=="complete") progress=1;
+            log=null; displayNext=0; selection.Reset();
+        }
+
+        void Display()
+        {
+            var s=frame.Source;
+            ui.State.text=frame.Valid?T("追踪有效","VALID"):T("暂无信号","NO SIGNAL");
+            ui.State.color=frame.Valid?Sea:Hex(0xbc5524);
+            ui.Filter.Label.text=T("滤波  ","Filter  ")+processing.filter.mode;
+            ui.Device.text = s==GazeSource.OpenXREye ?
+                $"OpenXR  {(sensor.EyeExtension?"ON":"OFF")}\n{frame.Status}" :
+                s==GazeSource.SimulatedMouse ? T(frame.Valid?"鼠标模拟":"请移入鼠标",frame.Status) : T(sensor.HasHead?"头部朝向":"相机朝向",frame.Status);
+            ui.Source.Label.text=s==GazeSource.OpenXREye?T("真实眼动","OpenXR eye"):
+                s==GazeSource.HeadDirection?T("头部朝向","Head direction"):T("鼠标模拟","Mouse simulation");
+            ui.Start.Label.text=Running?T("结束并保存","Stop & save"):T("开始记录","Start");
+            ui.Method.Label.text=task==EyeTask.NinePoints?T("每点 ","Per point ")+secondsPerPoint+" s":
+                task==EyeTask.Pursuit?path.ToString():task==EyeTask.Search?T("更换布局","Change layout"):
+                method==ConfirmMode.Dwell?T("注视停留","Dwell"):method==ConfirmMode.Pinch?T("注视 + 捏合","Gaze + pinch"):"Gaze + BCI";
+            ui.Value.Label.text=task==EyeTask.NinePoints?T("面板距离  ","Distance  ")+Vector3.Distance(sensor.view.transform.position,ui.Root.position).ToString("0.00")+" m":
+                task==EyeTask.Pursuit?(useFast?T("快速","Fast"):T("标准速度","Normal")):
+                T("停留 ","Dwell ")+Mathf.RoundToInt(dwellSeconds*1000)+" ms";
+            ui.Title.text=task==EyeTask.NinePoints?T("注视亮点","Look at the light")+$"    {index+1} / 9":
+                task==EyeTask.Pursuit?T("跟随移动光点","Follow the moving dot"):
+                task==EyeTask.Search?T("寻找","Find ")+SearchName():T("选择高亮数字  ","Select number  ")+Expected;
+            ui.Hint.text=task==EyeTask.NinePoints?T("先完成系统校准。头部保持稳定，只移动眼睛。","Calibrate first. Keep your head still and move only your eyes."):
+                task==EyeTask.Pursuit?T("保持头部稳定，连续跟随目标。","Keep your head steady and follow the dot."):
+                task==EyeTask.Search || method==ConfirmMode.Dwell?T("持续注视目标以确认","Hold gaze on the target to confirm"):
+                method==ConfirmMode.BCI?T("等待外部 BCI 确认信号","Waiting for external BCI confirmation"):
+                s==GazeSource.SimulatedMouse?T("鼠标单击模拟捏合","Click to simulate pinch"):T("张开拇指与食指，再捏合确认","Open thumb and index, then pinch");
+            string N(double d,string suffix) => double.IsNaN(d)?"—":d.ToString("0.0")+suffix;
+            string lines=T("当前注视   ","Looking at   ")+(hoverId??"—")+"\n"+T("有效率   ","Valid   ")+(stats.Total==0?"—":N(stats.ValidFraction*100,"%"));
+            if(task==EyeTask.Selection || task==EyeTask.Search)
+                lines+="\n"+T("停留   ","Dwell   ")+N(selection.Seconds*1000," ms")+"\n"+T("错误   ","Errors   ")+wrong+"\n"+T("正确   ","Correct   ")+correct;
+            else
+                lines+="\n"+T("角误差   ","Error   ")+N(stats.MeanAngle,"°")+"\n"+T("偏移   ","Offset   ")+N(stats.MeanOffset*1000," mm")+"\n"+T("离散度   ","Spread   ")+N(stats.Spread,"°");
+            var d=processing.detector;
+            ui.Values.text=lines+"\n"+T("角速度   ","Speed   ")+N(d.WorldSpeed,"°/s")+"\n"+
+                $"I-VT {(d.Ivt?"●":"–")}   I-DT {(d.Idt?"●":"–")}   "+(processing.LockedTarget!=null?T("锁定","Lock"):"")+
+                "\nRMS   "+N(stats.RmsStep,"°");
+            ui.Progress.rectTransform.sizeDelta=new Vector2(880*Mathf.Clamp01(progress),8);
+            ui.Notice.text=log?.Error??(notice.Length>0?notice:Running?T("正在本地记录","Recording locally"):T("预览中，点击开始后记录","Preview • press Start to record"));
+            ui.Help.text=XRSettings.isDeviceActive?T("黄点对准菜单，按扳机或捏合","Head pointer + trigger or pinch"):T("空格 开始 / 保存     R 面板回正","Space  Start / stop     R  Recenter");
+            ui.Summary.text=sensor.HandsTracked?T("手部追踪有效","Hands tracked"):T("未检测到手部","Hands unavailable");
+        }
+
+        void OnApplicationPause(bool paused) { if(paused) Finish("paused"); }
+        void OnDisable() { Finish("disabled"); }
+        void OnDestroy() { ui?.Dispose(); }
+    }
+}

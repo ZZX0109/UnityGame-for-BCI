@@ -74,6 +74,17 @@ namespace Neuralife.VirtualHand.Editor
             GameObject driverObject = new GameObject("PhysicalGraspLabDriver");
             driverObject.transform.SetParent(contents.Root.transform, false);
             var physicalDriver = driverObject.AddComponent<PhysicalGraspLabDriver>();
+            driverObject.AddComponent<PhysicalGraspGaze>();
+            physicalDriver.experimentCamera = contents.Root.GetComponentInChildren<Camera>();
+            physicalDriver.dropCatcherRenderer = contents.Root.transform.Find("PhysicalEnvironment/DropCatcher")
+                .GetComponent<Renderer>();
+            var wiring = new SerializedObject(physicalDriver);
+            wiring.FindProperty("manualArmsPrefab").objectReferenceValue = AssetDatabase.LoadAssetAtPath<GameObject>(
+                "Assets/VirtualHand/Experiments/UpperLimbCore/UpperLimbBareArmLabRig.prefab");
+            wiring.FindProperty("practiceTable").objectReferenceValue = contents.Root.GetComponentsInChildren<Collider>()
+                .First(c => c.name == "StaticTable");
+            wiring.FindProperty("acceptanceEntry").boolValue = true;
+            wiring.ApplyModifiedPropertiesWithoutUndo();
             physicalDriver.contactDriver = contents.Driver;
             physicalDriver.executor = executor;
             physicalDriver.physicalBodies = bodies;
@@ -85,6 +96,7 @@ namespace Neuralife.VirtualHand.Editor
             physicalDriver.replaySourceStepS = 1f / 60f;
             physicalDriver.resetSettleDelayS = 0.05f;
             physicalDriver.statusText = CreateStatusText(contents.Root.transform);
+            BilateralSceneWiring.Bind(physicalDriver);
             CreateOperatorRuntime(contents.Root.transform, physicalDriver,
                 die, pen);
 
@@ -178,6 +190,8 @@ namespace Neuralife.VirtualHand.Editor
             GameObject die = GameObject.CreatePrimitive(PrimitiveType.Cube);
             die.name = "InHand_Die";
             die.transform.SetParent(parent, false);
+            // Keep these optional props on the table, clear of the replay box at the origin.
+            die.transform.position = new Vector3(-.28f, sizeM*.5f+.003f, -.27f);
             die.transform.localScale = new Vector3(sizeM, sizeM, sizeM);
             var renderer = die.GetComponent<Renderer>();
             renderer.sharedMaterial = CreateMaterial("R19_DieMaterial",
@@ -203,6 +217,7 @@ namespace Neuralife.VirtualHand.Editor
             profile.colliders = die.GetComponentsInChildren<Collider>()
                 .Where(value => value != null && !value.isTrigger).ToArray();
             var graspTarget = die.AddComponent<GraspGeometryTarget>();
+            graspTarget.objectId = profile.objectId;
             graspTarget.targetId = "inhand_die";
             graspTarget.shape = GraspGeometryTarget.SurfaceShape.Box;
             graspTarget.boxSizeM = new Vector3(sizeM, sizeM, sizeM);
@@ -283,6 +298,7 @@ namespace Neuralife.VirtualHand.Editor
                 PrimitiveType.Cylinder);
             pen.name = "InHand_Pen";
             pen.transform.SetParent(parent, false);
+            pen.transform.position = new Vector3(.28f, lengthM*.5f+.005f, .405f);
             // Unity cylinder axis is Y; lay the pen along X for a
             // natural pencil grip
             pen.transform.localScale = new Vector3(lengthM, 0.004f, 0.004f);
@@ -320,6 +336,7 @@ namespace Neuralife.VirtualHand.Editor
             profile.colliders = pen.GetComponentsInChildren<Collider>()
                 .Where(value => value != null && !value.isTrigger).ToArray();
             var graspTarget = pen.AddComponent<GraspGeometryTarget>();
+            graspTarget.objectId = profile.objectId;
             graspTarget.targetId = "inhand_pen";
             graspTarget.shape = GraspGeometryTarget.SurfaceShape.Cylinder;
             graspTarget.cylinderRadiusM = 0.004f;

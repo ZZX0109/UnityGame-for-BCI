@@ -2693,6 +2693,7 @@ GameObject:
   - component: {fileID: 707713677}
   - component: {fileID: 707713676}
   - component: {fileID: 707713678}
+  - component: {fileID: 707713679}
   m_Layer: 0
   m_Name: PhysicalGraspLabDriver
   m_TagString: Untagged
@@ -2736,13 +2737,26 @@ MonoBehaviour:
   resetSettleDelayS: 0.05
   exportRelativePath: Assets/VirtualHand/Experiments/PhysicalGrasp/PhysicalGraspTrace.ndjson
   statusText: {fileID: 549306958}
-  dropCatcherRenderer: {fileID: 0}
-  experimentCamera: {fileID: 0}
+  dropCatcherRenderer: {fileID: 458417469}
+  experimentCamera: {fileID: 1107860915}
   showOnGui: 1
-  acceptanceEntry: 0
-  manualArmsPrefab: {fileID: 0}
+  acceptanceEntry: 1
+  manualArmsPrefab: {fileID: 3294260618841039104, guid: 9fca00ec05ef4dfd847be36f2f30edbc, type: 3}
   practiceTable: {fileID: 539006737}
   propInspectionMaterial: {fileID: 0}
+--- !u!114 &707713679
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 707713675}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 31d381041bef4975bef02c780b3cbccc, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  sensor: {fileID: 0}
 --- !u!4 &707713677
 Transform:
   m_ObjectHideFlags: 0
@@ -2773,8 +2787,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   lab: {fileID: 707713676}
   deskTable: {fileID: 539006737}
-  leftHandTarget: {fileID: 0}
-  rightHandTarget: {fileID: 0}
+  leftHandTarget: {fileID: 1885520732}
+  rightHandTarget: {fileID: 1099519360}
   leftGrip: 0
   rightGrip: 0
 --- !u!1 &751733361
@@ -3349,7 +3363,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e0a0a012fbc64cd41b441645563c8302, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  objectId: 1
+  objectId: 11
   targetId: inhand_die
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
@@ -3418,7 +3432,7 @@ Transform:
   m_GameObject: {fileID: 853376650}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalPosition: {x: -0.28, y: 0.028, z: -0.27}
   m_LocalScale: {x: 0.05, y: 0.05, z: 0.05}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -7395,7 +7409,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e0a0a012fbc64cd41b441645563c8302, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  objectId: 1
+  objectId: 12
   targetId: inhand_pen
   shape: 2
   geometryVersion: neuralife.grasp-target/1.0.0
@@ -7464,7 +7478,7 @@ Transform:
   m_GameObject: {fileID: 1875201703}
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: -0, z: -0.7071068, w: 0.7071068}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalPosition: {x: 0.28, y: 0.085, z: 0.405}
   m_LocalScale: {x: 0.16, y: 0.004, z: 0.004}
   m_ConstrainProportionsScale: 0
   m_Children:

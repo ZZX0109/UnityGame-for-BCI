@@ -50,12 +50,32 @@ namespace Neuralife.VirtualHand.Tests.R19
         [Test]
         public void Scene_HasThreeReusableDynamicTargetsAndNoSerializedJoint()
         {
-            GraspGeometryTarget[] targets = All<GraspGeometryTarget>()
+            var driver = All<PhysicalGraspLabDriver>().Single();
+            GraspGeometryTarget[] targets = driver.targets
                 .OrderBy(value => value.objectId).ToArray();
-            PhysicalGraspBody[] bodies = All<PhysicalGraspBody>()
+            PhysicalGraspBody[] bodies = driver.physicalBodies
                 .OrderBy(value => value.objectId).ToArray();
             Assert.That(targets, Has.Length.EqualTo(3));
             Assert.That(bodies, Has.Length.EqualTo(3));
+            CollectionAssert.AreEqual(new[] { 101, 202, 303 }, bodies.Select(value=>value.objectId));
+            // The in-hand die and pen live outside the replay registry. Both can be gazed at.
+            var geometry=All<GraspGeometryTarget>();
+            var allBodies=All<PhysicalGraspBody>();
+            CollectionAssert.AreEquivalent(new[] {11,12,101,202,303},geometry.Select(g=>g.objectId));
+            CollectionAssert.AreEquivalent(new[] {11,12,101,202,303},allBodies.Select(b=>b.objectId));
+            Assert.That(geometry.Single(g=>g.targetId=="inhand_die").objectId, Is.EqualTo(11));
+            Assert.That(geometry.Single(g=>g.targetId=="inhand_pen").objectId, Is.EqualTo(12));
+            foreach(var target in geometry)
+                Assert.That(target.GetComponent<PhysicalGraspBody>().objectId, Is.EqualTo(target.objectId));
+            var table=GameObject.Find("StaticTable").GetComponent<Collider>();
+            foreach(var extra in allBodies.Except(bodies))
+                foreach(var part in extra.colliders)
+                {
+                    Assert.False(part.bounds.Intersects(table.bounds), extra.name+" spawned inside table");
+                    foreach(var body in bodies)
+                        Assert.False(body.colliders.Any(c=>part.bounds.Intersects(c.bounds)),
+                            extra.name+" overlaps replay body "+body.objectId);
+                }
             CollectionAssert.AreEqual(new[] { 101, 202, 303 },
                 targets.Select(value => value.objectId));
             CollectionAssert.AreEquivalent(new[]
@@ -69,7 +89,7 @@ namespace Neuralife.VirtualHand.Tests.R19
 
             GameObject hands = GameObject.Find("FirstPersonHands_ProductionPrefab");
             Assert.That(hands, Is.Not.Null);
-            foreach (PhysicalGraspBody body in bodies)
+            foreach (PhysicalGraspBody body in allBodies)
             {
                 Assert.That(body.TryValidate(out PhysicalGraspRefusal refusal,
                     out string reason), Is.True, refusal + ":" + reason);

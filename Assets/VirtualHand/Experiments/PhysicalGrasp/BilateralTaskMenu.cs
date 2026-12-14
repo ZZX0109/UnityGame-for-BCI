@@ -32,6 +32,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         public bool rightGrip;
 
         BilateralTaskSuite _suite;
+        internal BilateralTaskSuite ActiveSuite => _suite;
         bool _manualStarted;
         bool _leftGripLatch;
         bool _rightGripLatch;
@@ -45,6 +46,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
 
         void Awake()
         {
+            _menuRect.x = Mathf.Max(12f, Screen.width - _menuRect.width - 12f);
             if (lab == null)
                 lab = GetComponent<PhysicalGraspLabDriver>();
         }

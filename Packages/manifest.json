@@ -17,6 +17,11 @@
     "com.unity.modules.animation": "1.0.0",
     "com.unity.inputsystem": "1.7.0",
     "com.unity.xr.management": "4.4.1",
+    "com.unity.modules.androidjni": "1.0.0",
+    "com.unity.modules.assetbundle": "1.0.0",
+    "com.unity.modules.unitywebrequesttexture": "1.0.0",
+    "com.unity.xr.hands": "1.4.0",
+    "com.unity.xr.openxr.picoxr": "https://github.com/Pico-Developer/PICO-Unity-OpenXR-SDK.git#3aa3e62bff41df618529eeb60ff02c29a515dafe",
     "com.unity.xr.openxr": "1.11.0"
   }
 }

@@ -27,6 +27,15 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 EditorApplication.Exit(3);
                 return;
             }
+            Bind(driver);
+            EditorSceneManager.MarkSceneDirty(scene);
+            EditorSceneManager.SaveScene(scene);
+            Debug.Log("[BilateralWiring] scene wired");
+            EditorApplication.Exit(0);
+        }
+
+        internal static void Bind(PhysicalGraspLabDriver driver)
+        {
             var menu = driver.GetComponent<BilateralTaskMenu>() ??
                        driver.gameObject.AddComponent<BilateralTaskMenu>();
             menu.lab = driver;
@@ -67,24 +76,18 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                     ? menu.deskTable.bounds.center
                     : Vector3.zero,
                 Quaternion.identity);
-            EnsureTarget(rig, "Left", -0.14f);
-            EnsureTarget(rig, "Right", 0.16f);
-
-            EditorSceneManager.MarkSceneDirty(scene);
-            EditorSceneManager.SaveScene(scene);
-            Debug.Log("[BilateralWiring] scene wired: menu=" +
-                      (menu != null) + " table=" +
-                      (menu.deskTable != null));
-            EditorApplication.Exit(0);
+            if (!menu.leftHandTarget) menu.leftHandTarget=EnsureTarget(rig, "Left", -0.14f);
+            if (!menu.rightHandTarget) menu.rightHandTarget=EnsureTarget(rig, "Right", 0.16f);
         }
 
-        static void EnsureTarget(GameObject rig, string name,
+        static Transform EnsureTarget(GameObject rig, string name,
             float offsetX)
         {
             var t = rig.transform.Find(name) ??
                     new GameObject(name).transform;
             t.SetParent(rig.transform, false);
             t.localPosition = new Vector3(offsetX, 0.25f, 0.20f);
+            return t;
         }
     }
 }

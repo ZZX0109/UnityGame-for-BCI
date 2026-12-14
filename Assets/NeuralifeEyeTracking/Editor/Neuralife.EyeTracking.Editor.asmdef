@@ -1,0 +1,5 @@
+{
+  "name": "Neuralife.EyeTracking.Editor",
+  "references": ["Neuralife.EyeTracking", "Unity.XR.OpenXR", "Unity.XR.OpenXR.Editor", "Unity.XR.Management", "Unity.XR.Management.Editor", "Unity.XR.OpenXR.Features.PICOSupport"],
+  "includePlatforms": ["Editor"]
+}

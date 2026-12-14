@@ -1,0 +1,21 @@
+{
+  "name": "Neuralife.EyeTracking.PlayTests",
+  "references": [
+    "Neuralife.EyeTracking",
+    "UnityEngine.TestRunner",
+    "UnityEditor.TestRunner",
+    "Neuralife.VirtualHand.PhysicalGrasp",
+    "Neuralife.VirtualHand.ContactGrasp",
+    "Neuralife.VirtualHand.Runtime",
+    "UnityEngine.UI"
+  ],
+  "includePlatforms": [],
+  "overrideReferences": true,
+  "precompiledReferences": [
+    "nunit.framework.dll"
+  ],
+  "autoReferenced": false,
+  "defineConstraints": [
+    "UNITY_INCLUDE_TESTS"
+  ]
+}
