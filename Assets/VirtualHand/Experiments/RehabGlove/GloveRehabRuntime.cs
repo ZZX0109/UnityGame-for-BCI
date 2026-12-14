@@ -46,11 +46,21 @@ namespace Neuralife.VirtualHand.RehabGlove
                  "each connected hand every tick (lane-tagged CSV).")]
         public bool recordFrames;
 
+        [Header("Kinematic constraints (r3)")]
+        [Tooltip("Max bend change per second per finger; 0 disables " +
+                 "rate limiting.")]
+        [Range(0f, 4f)] public float rateLimitPerSec;
+
         [Range(0.05f, 1f)] public float smoothingAlpha = 0.35f;
 
         GloveSmoother _smoother = new GloveSmoother(0.35f);
         GloveCalibration _calibration = new GloveCalibration();
         SimulatedGloveSource _source;
+        readonly GloveLatencyMonitor[] _latency =
+        {
+            new GloveLatencyMonitor(), new GloveLatencyMonitor(),
+        };
+        GloveKinematicLimiter _limiter;
         readonly float[][] _channels =
         {
             new float[GloveToChannels.ChannelCount],
@@ -103,6 +113,7 @@ namespace Neuralife.VirtualHand.RehabGlove
             {
                 _lastConnected[idx] = connected;
                 _hasFrame[idx] = false;
+                if (connected) _limiter?.Reset();
             }
             LeftConnected = _lastConnected[0];
             RightConnected = _lastConnected[1];
@@ -111,12 +122,20 @@ namespace Neuralife.VirtualHand.RehabGlove
                 // stale pose held; the HUD shows the drop-out
                 return;
             }
+            _latency[idx].Observe(raw.TimeS, timeS);
             if (recordFrames) Recorder.Record(raw);
 
             var frame = _smoother.Filter(raw);
             for (var f = 0; f < GloveFingers.Count; f++)
                 frame.Bend[f] = _calibration.Normalize(hand, f,
                     frame.Bend[f]);
+            if (rateLimitPerSec > 0f)
+            {
+                if (_limiter == null ||
+                    _limiter.RatePerSec != rateLimitPerSec)
+                    _limiter = new GloveKinematicLimiter(rateLimitPerSec);
+                frame = _limiter.Apply(frame);
+            }
             StoreFrame(idx, frame);
             if (recordFrames) Recorder.Record(frame);
             var mapped = GloveToChannels.Map(frame);
@@ -184,6 +203,12 @@ namespace Neuralife.VirtualHand.RehabGlove
         /// <summary>The lane of the data TryGetBends returns.</summary>
         public GloveProvenance GetLastProvenance(SeatedHandSide hand) =>
             _lane[hand == SeatedHandSide.Left ? 0 : 1];
+
+        /// <summary>Rolling source->consumer latency stats for one hand
+        /// (time-sync analysis primitive; ~0 on the simulated source,
+        /// meaningful once a real adapter stamps device-clock frames).</summary>
+        public GloveLatencyStats LatencyStats(SeatedHandSide hand) =>
+            _latency[hand == SeatedHandSide.Left ? 0 : 1].Stats();
 
         /// <summary>Calibration capture: observe the live raw frame of
         /// one hand into the personal ROM envelope (call repeatedly
