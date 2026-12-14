@@ -153,3 +153,12 @@
   引擎层 5/5 全部完成**（水杯的 PhysicalGraspLab 道具链 3D 集成留场景
   轮）。下一轮建议：NeuralifeRehabTrainingLab 场景整合（模块 6 第 3 项），
   或工作令收尾评估（剩余项均依赖外部 SDK/场景复用决策）。
+- r15 (2026-12-15)：GloveIntentAssist 意图驱动挂载层（intentConfidence
+  字段为 PRESET 占位等真实 BCI 适配器；EMG 佐证走 r12 aux 源；motion 检测
+  自 runtime 管线；permit → assessment.deviceAssisted 即模式 4 的辅助
+  落标）+NeuralifeRehabTrainingLabBuilder+场景入库（四挂载层齐全：
+  training/assessment/intent/HUD+Elena 第一人称）。**修真实问题：
+  AddComponent 在 EditMode 不触发 Awake**——门控懒初始化（EnsureGate，
+  调参变更自动重建，同 runtime 懒源模式）。4 测试。EditMode 107/107
+  （+4 r15）。**模块 6 第 3 项完成，六模块全部落地**。剩余仅真实 SDK
+  适配器（等设备）。建议工作令收尾。
