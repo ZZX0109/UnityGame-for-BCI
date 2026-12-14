@@ -49,7 +49,7 @@
 
 ## 模块 6：BCI 多模态联动（P2）
 
-- [ ] EEG/EMG/眼动输入接缝（仿 IGloveDataSource 模式）
+- [x] EEG/EMG/眼动输入接缝（仿 IGloveDataSource 模式）
 - [ ] 意图驱动模式（BCI 意图→虚拟手视觉反馈→经验证的设备辅助）
 - [ ] NeuralifeRehabTrainingLab 场景整合
 
@@ -127,3 +127,11 @@
   trigger-fist 震荡的稳态谷底≈0.26，原默认 0.2 释放区在真实管线中不可达）。
   5 测试。EditMode 88/88（+5 r11）。下一轮建议：抓握水杯场景化（模块 4
   最后一项），或模块 6 BCI 多模态接缝设计。
+- r12 (2026-12-15)：IAuxSensorSource 多模态接缝（模块 6 第 1 项，仿
+  IGloveDataSource：AuxSample 携带强制 lane+0..1 EMG 激活代理；断连/回退
+  一律"无新数据"而非伪造零值）+SimulatedEmgSource（PRESET lane 平滑激活
+  波，逐手独立相位）+AssessmentController aux 优先级（连接的 aux 源 > 手动
+  emgActivation 字段 > 缺省 -1）。5 测试。EditMode 93/93（+5 r12）。
+  意图驱动模式的数据通路就绪（激活代理→参与度共统计，不做融合声明）。
+  下一轮建议：抓握水杯场景化（模块 4 最后一项），或意图驱动模式设计
+  （aux 激活+运动意图确认→设备辅助的门控逻辑）。

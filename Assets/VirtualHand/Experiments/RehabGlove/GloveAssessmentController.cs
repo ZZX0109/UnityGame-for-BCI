@@ -30,8 +30,13 @@ namespace Neuralife.VirtualHand.RehabGlove
         public bool deviceAssisted;
 
         [Tooltip("Optional EMG activation proxy 0..1 wired by the P2 " +
-                 "module; -1 = absent.")]
+                 "module; -1 = absent. Ignored when auxSource is set.")]
         [Range(-1f, 1f)] public float emgActivation = -1f;
+
+        [Tooltip("Optional multimodal device (EEG/EMG/eye seam). When " +
+                 "connected, the EMG proxy is polled from here instead " +
+                 "of the manual field.")]
+        public IAuxSensorSource auxSource;
 
         GlovePerformanceAnalyzer _performance;
         GloveParticipationAnalyzer _participation;
@@ -81,8 +86,20 @@ namespace Neuralife.VirtualHand.RehabGlove
 
             _performance.Observe(_scratch);
             _participation.Observe(_scratch, deviceAssisted,
-                emgActivation);
+                PollEmg(timeS));
             _classifier.Observe(_scratch, deviceAssisted);
+        }
+
+        /// <summary>EMG proxy priority: a connected aux source wins,
+        /// then the manual field. Absent stays -1 (the participation
+        /// analyzer treats <0 as "no EMG this tick").</summary>
+        double PollEmg(double timeS)
+        {
+            if (auxSource != null &&
+                auxSource.TryReadActivation(assessedHand, timeS,
+                    out var sample))
+                return sample.EmgActivation;
+            return emgActivation;
         }
 
         void Update() => TickAssessment(Time.timeAsDouble);
