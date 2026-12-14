@@ -1,0 +1,195 @@
+{
+  "round": "r2",
+  "date": "2026-12-14",
+  "filter": "BilateralTaskSuiteTests|RehabGlovePipelineTests|RehabGloveR2Tests",
+  "total": 37,
+  "passed": 37,
+  "failed": 0,
+  "cases": [
+    {
+      "name": "CapPen_AlignedApproach_SeatsTheCap",
+      "result": "Passed",
+      "duration_s": 0.011
+    },
+    {
+      "name": "CapPen_HalfInBackOut_RetryThenReleaseSwitch",
+      "result": "Passed",
+      "duration_s": 0.004
+    },
+    {
+      "name": "CapPen_SeatedCap_RidesPenAsOneUnit",
+      "result": "Passed",
+      "duration_s": 0.001
+    },
+    {
+      "name": "CapPen_SkewApproach_DoesNotInsert",
+      "result": "Passed",
+      "duration_s": 0.001
+    },
+    {
+      "name": "CarryTray_HeightDifferenceTiltsTray",
+      "result": "Passed",
+      "duration_s": 0.001
+    },
+    {
+      "name": "CarryTray_MidCarryRelease_Reset_Switch_NoLeaks",
+      "result": "Passed",
+      "duration_s": 0.001
+    },
+    {
+      "name": "CarryTray_SingleHandTips_SecondGripResteadies",
+      "result": "Passed",
+      "duration_s": 0.001
+    },
+    {
+      "name": "CarryTray_SteadyCarry_Delivers",
+      "result": "Passed",
+      "duration_s": 0.001
+    },
+    {
+      "name": "CarryTray_TiltedTray_SpillsAndSlides",
+      "result": "Passed",
+      "duration_s": 0.001
+    },
+    {
+      "name": "CutPotato_BladeRestingInside_DoesNotRepeat",
+      "result": "Passed",
+      "duration_s": 0.002
+    },
+    {
+      "name": "CutPotato_MidCutRelease_Reset_Switch_NoLeaks",
+      "result": "Passed",
+      "duration_s": 0.001
+    },
+    {
+      "name": "CutPotato_SteadyingHandCarriesBoardAndPotato",
+      "result": "Passed",
+      "duration_s": 0.0
+    },
+    {
+      "name": "CutPotato_ThreePullThroughs_ThreeDistinctSlices",
+      "result": "Passed",
+      "duration_s": 0.002
+    },
+    {
+      "name": "PourMilk_BelowTiltThreshold_StaysDry",
+      "result": "Passed",
+      "duration_s": 0.001
+    },
+    {
+      "name": "PourMilk_CleanPour_ReachesTarget",
+      "result": "Passed",
+      "duration_s": 0.001
+    },
+    {
+      "name": "PourMilk_CupMovedAway_LevelStopsThenResumes",
+      "result": "Passed",
+      "duration_s": 0.001
+    },
+    {
+      "name": "PourMilk_MidPourRelease_Reset_Switch_NoLeaks",
+      "result": "Passed",
+      "duration_s": 0.001
+    },
+    {
+      "name": "PourMilk_MilkVisualTracksFillLevel",
+      "result": "Passed",
+      "duration_s": 0.001
+    },
+    {
+      "name": "UnscrewLid_CarryingBothHandsTogether_NoProgress",
+      "result": "Passed",
+      "duration_s": 0.001
+    },
+    {
+      "name": "UnscrewLid_MidTwistRelease_Reset_Switch_NoLeaks",
+      "result": "Passed",
+      "duration_s": 0.001
+    },
+    {
+      "name": "UnscrewLid_ThreeTurnsThenLift_Opens",
+      "result": "Passed",
+      "duration_s": 0.001
+    },
+    {
+      "name": "Calibration_PersonalRange_RescalesToFullSpan",
+      "result": "Passed",
+      "duration_s": 0.0
+    },
+    {
+      "name": "ChannelMap_AllValuesValid_ForDriverContract",
+      "result": "Passed",
+      "duration_s": 0.001
+    },
+    {
+      "name": "ChannelMap_FrozenContract_TwentyChannels",
+      "result": "Passed",
+      "duration_s": 0.0
+    },
+    {
+      "name": "SimulatedSource_Continuous_ProducesDistinctFingers",
+      "result": "Passed",
+      "duration_s": 0.002
+    },
+    {
+      "name": "SimulatedSource_ForcedDisconnect_StopsFrames",
+      "result": "Passed",
+      "duration_s": 0.0
+    },
+    {
+      "name": "SimulatedSource_TriggerFist_AllFingersTogether",
+      "result": "Passed",
+      "duration_s": 0.0
+    },
+    {
+      "name": "Smoother_ConvergesTowardInput_WithoutOvershoot",
+      "result": "Passed",
+      "duration_s": 0.001
+    },
+    {
+      "name": "Smoother_MeasuredInput_BecomesEstimated",
+      "result": "Passed",
+      "duration_s": 0.0
+    },
+    {
+      "name": "CsvRecorder_LongFormat_CarriesLaneAndTimestamp",
+      "result": "Passed",
+      "duration_s": 0.002
+    },
+    {
+      "name": "CsvRecorder_WriteReadRoundTrip",
+      "result": "Passed",
+      "duration_s": 0.005
+    },
+    {
+      "name": "Mirror_CopiesBend_RetargetsHand_LabelsEstimated",
+      "result": "Passed",
+      "duration_s": 0.0
+    },
+    {
+      "name": "Mirror_GainScalesAndClamps",
+      "result": "Passed",
+      "duration_s": 0.0
+    },
+    {
+      "name": "Mirror_RejectsSameHandTarget",
+      "result": "Passed",
+      "duration_s": 0.001
+    },
+    {
+      "name": "Runtime_MirrorDrivesDisconnectedHand_EstimatedLane",
+      "result": "Passed",
+      "duration_s": 0.001
+    },
+    {
+      "name": "Runtime_Recording_CapturesRawAndPipelineLanes",
+      "result": "Passed",
+      "duration_s": 0.0
+    },
+    {
+      "name": "SimulatedSource_BothHandsAdvanceIndependently",
+      "result": "Passed",
+      "duration_s": 0.0
+    }
+  ]
+}

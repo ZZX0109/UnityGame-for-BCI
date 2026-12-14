@@ -27,7 +27,9 @@ namespace Neuralife.VirtualHand.RehabGlove
         Mode _mode;
         float _triggerProgress; // 0..1 fist ramp shared by both hands
         float _triggerDirection = 1f;
-        double _lastTimeS = double.NaN;
+        // per-hand clocks: a shared one gave the second hand a dt of 0
+        // every tick and froze its fingers in continuous mode (r2 fix)
+        readonly double[] _lastTimeS = { double.NaN, double.NaN };
         // per-hand drop-out: consumers must treat this as a disconnect
         bool[] _forcedDisconnect = { false, false };
 
@@ -83,9 +85,9 @@ namespace Neuralife.VirtualHand.RehabGlove
             var i = Index(hand);
             if (!_connected[i]) return false;
 
-            var dt = double.IsNaN(_lastTimeS)
-                ? 0.016 : timeS - _lastTimeS;
-            _lastTimeS = timeS;
+            var prev = _lastTimeS[i];
+            var dt = double.IsNaN(prev) ? 0.016 : timeS - prev;
+            _lastTimeS[i] = timeS;
             frame = new GloveFrame
             {
                 Hand = hand,
