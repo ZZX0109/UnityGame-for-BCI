@@ -99,6 +99,22 @@ namespace Neuralife.VirtualHand.RehabGlove
                         State = GloveTaskState.Completed;
                 }
             }
+            else if (LapseSeconds > 0f && HeldSeconds > 0)
+            {
+                // zone exit grace (r14): pause the hold, don't discard
+                // it — a brief grip readjustment is not "put down"
+                HeldSeconds = Math.Max(0, HeldSeconds - dt);
+                if (HeldSeconds <= 0)
+                {
+                    // decayed past the grace: the cup was put down
+                    HeldSeconds = 0;
+                    State = GloveTaskState.Waiting;
+                }
+                else
+                {
+                    State = GloveTaskState.Holding;
+                }
+            }
             else
             {
                 // lost the hold: the current unit starts over
@@ -107,6 +123,13 @@ namespace Neuralife.VirtualHand.RehabGlove
             }
             return State;
         }
+
+        /// <summary>Zone-exit grace in seconds before the current hold
+        /// starts decaying (r14). 0 = instant reset (r8 semantics); a
+        /// cup-hold uses a short grace so grip readjustments don't
+        /// discard the hold. During the grace the hold stops
+        /// accumulating and decays instead of being lost outright.</summary>
+        protected virtual float LapseSeconds => 0f;
 
         /// <summary>Subclass: does this frame satisfy the target zone?</summary>
         protected abstract bool InTargetZone(GloveFrame frame);

@@ -144,3 +144,12 @@
   门控输出 permit 由调用方在 ASSISTED lane 上落标。软件联锁而非临床
   安全系统。下一轮建议：抓握水杯场景化（模块 4 最后一项），或
   NeuralifeRehabTrainingLab 场景整合（模块 6 第 3 项）。
+- r14 (2026-12-15)：GloveCupTask 抓握水杯（模块 4 第 3 项，引擎层）：
+  均值弯曲目标区间带 [graspBend, squeezeBend]（带内=持杯，带上=过度
+  挤压溢出，带下=滑落）+**LapseSeconds 宽限**（基类新钩子：出带后 hold
+  衰减而非瞬间清零——短暂握姿调整不算放下杯子，衰减归零才重置）+
+  TrainingController 挂 CupHold 类型。5 测试（带内完成/过度挤压/短宽限
+  容忍/持续滑落重置/构造错误）。EditMode 103/103（+5 r14）。**模块 4
+  引擎层 5/5 全部完成**（水杯的 PhysicalGraspLab 道具链 3D 集成留场景
+  轮）。下一轮建议：NeuralifeRehabTrainingLab 场景整合（模块 6 第 3 项），
+  或工作令收尾评估（剩余项均依赖外部 SDK/场景复用决策）。

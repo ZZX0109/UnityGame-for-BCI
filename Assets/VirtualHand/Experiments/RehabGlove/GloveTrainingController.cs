@@ -17,6 +17,7 @@ namespace Neuralife.VirtualHand.RehabGlove
         GraspRelease = 0, // 握球/松球
         SingleFinger = 1, // 单指训练
         Pinch = 2,        // 捏取
+        CupHold = 3,      // 抓握水杯（区间带保持）
     }
 
     [DefaultExecutionOrder(16)] // after runtime (10) & assessment (15)
@@ -79,6 +80,10 @@ namespace Neuralife.VirtualHand.RehabGlove
                     break;
                 case GloveTrainingTaskType.Pinch:
                     _singleHandTask = new GlovePinchTask(trainingHand,
+                        reps, holdSeconds: holdSeconds);
+                    break;
+                case GloveTrainingTaskType.CupHold:
+                    _singleHandTask = new GloveCupTask(trainingHand,
                         reps, holdSeconds: holdSeconds);
                     break;
                 default:
