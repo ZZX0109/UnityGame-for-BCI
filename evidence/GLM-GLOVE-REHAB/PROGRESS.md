@@ -119,3 +119,11 @@
   工作不出 hold；镜像训练核心）。6 测试。EditMode 83/83（+6 r10）。
   模块 4 完成 4/5（余：抓握水杯场景化，复用 PhysicalGraspLab 道具链）。
   下一轮建议：抓握水杯场景化或训练任务接 GloveLab 实时帧。
+- r11 (2026-12-15)：GloveTrainingController 训练任务挂载（四种引擎按
+  taskType 挂接/ResetTask 重置；双uman 引擎双手同帧；null runtime 与重复/
+  回退时间戳安全）+GloveLabBuilder 挂控制器+NeuralifeGloveLab.unity 重建
+  入库+UnitsCompleted 提为公开属性（删两处反射测试桥）+GraspTask 释放阈值
+  可配置（releaseBend 默认 0.35——发现并修复真实问题：EMA α=0.35 对
+  trigger-fist 震荡的稳态谷底≈0.26，原默认 0.2 释放区在真实管线中不可达）。
+  5 测试。EditMode 88/88（+5 r11）。下一轮建议：抓握水杯场景化（模块 4
+  最后一项），或模块 6 BCI 多模态接缝设计。

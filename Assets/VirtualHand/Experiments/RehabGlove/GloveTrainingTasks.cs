@@ -62,7 +62,8 @@ namespace Neuralife.VirtualHand.RehabGlove
             }
         }
 
-        protected int UnitsCompleted { get; private set; }
+        /// <summary>How many target-zone holds have completed.</summary>
+        public int UnitsCompleted { get; private set; }
 
         double _lastTimeS = double.NaN;
 

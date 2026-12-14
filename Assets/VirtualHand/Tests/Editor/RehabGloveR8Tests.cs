@@ -40,7 +40,7 @@ namespace Neuralife.VirtualHand.Tests
             task.Update(Uniform(0.0, 0f));
             for (var i = 1; i <= 4; i++)
                 task.Update(Uniform(i * 0.25, 0.7f));
-            Assert.AreEqual(1, task.UnitsCompletedTickForTest());
+            Assert.AreEqual(1, task.UnitsCompleted);
             Assert.AreEqual(0, task.RepsCompleted);
 
             // release to 0.1: four more ticks complete the rep
@@ -71,7 +71,7 @@ namespace Neuralife.VirtualHand.Tests
             // re-grip must accumulate a full hold from zero
             for (var i = 6; i <= 9; i++)
                 task.Update(Uniform(i * 0.25, 0.7f));
-            Assert.AreEqual(1, task.UnitsCompletedTickForTest(),
+            Assert.AreEqual(1, task.UnitsCompleted,
                 "the re-grip completes exactly one hold");
         }
 
@@ -166,15 +166,4 @@ namespace Neuralife.VirtualHand.Tests
         }
     }
 
-    internal static class GloveTaskTestExtensions
-    {
-        /// <summary>Test bridge to the protected unit counter — keeps
-        /// the public API to behaviour, not bookkeeping.</summary>
-        public static int UnitsCompletedTickForTest(
-            this GloveTaskBase task) => (int)typeof(GloveTaskBase)
-            .GetProperty("UnitsCompleted",
-                System.Reflection.BindingFlags.NonPublic |
-                System.Reflection.BindingFlags.Instance)
-            .GetValue(task);
-    }
 }
