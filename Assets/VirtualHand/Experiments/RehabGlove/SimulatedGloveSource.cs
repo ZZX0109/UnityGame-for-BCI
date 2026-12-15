@@ -20,18 +20,9 @@ namespace Neuralife.VirtualHand.RehabGlove
         readonly float[] _phase = new float[GloveFingers.Count];
         readonly float[] _rate = new float[GloveFingers.Count];
         readonly float[] _amplitude = new float[GloveFingers.Count];
-        readonly SeatedHandSide[] _hands =
-            { SeatedHandSide.Left, SeatedHandSide.Right };
         readonly bool[] _connected = { true, true };
 
         Mode _mode;
-        float _triggerProgress; // 0..1 fist ramp shared by both hands
-        float _triggerDirection = 1f;
-        // per-hand clocks: a shared one gave the second hand a dt of 0
-        // every tick and froze its fingers in continuous mode (r2 fix)
-        readonly double[] _lastTimeS = { double.NaN, double.NaN };
-        // per-hand drop-out: consumers must treat this as a disconnect
-        bool[] _forcedDisconnect = { false, false };
 
         public string Name => SourceName;
         public GloveProvenance Provenance => GloveProvenance.Preset;
@@ -57,7 +48,6 @@ namespace Neuralife.VirtualHand.RehabGlove
         public void ForceDisconnect(SeatedHandSide hand, bool disconnected)
         {
             var i = Index(hand);
-            _forcedDisconnect[i] = disconnected;
             _connected[i] = !disconnected;
         }
 
@@ -68,7 +58,6 @@ namespace Neuralife.VirtualHand.RehabGlove
             for (var i = 0; i < _connected.Length; i++)
             {
                 _connected[i] = true;
-                _forcedDisconnect[i] = false;
             }
         }
 
@@ -85,13 +74,11 @@ namespace Neuralife.VirtualHand.RehabGlove
             var i = Index(hand);
             if (!_connected[i]) return false;
 
-            var prev = _lastTimeS[i];
-            var dt = double.IsNaN(prev) ? 0.016 : timeS - prev;
-            _lastTimeS[i] = timeS;
+
             frame = new GloveFrame
             {
                 Hand = hand,
-                TimeS = timeS,
+                TimeS = timeS, ReceivedS = timeS, Sequence = (long)(timeS*1e6), Origin = Provenance,
                 Provenance = GloveProvenance.Preset,
                 SourceId = SourceName,
             };
@@ -99,28 +86,13 @@ namespace Neuralife.VirtualHand.RehabGlove
             {
                 for (var f = 0; f < GloveFingers.Count; f++)
                 {
-                    _phase[f] += (float)dt * _rate[f];
-                    // bend 0..amplitude, never negative
-                    frame.Bend[f] = Mathf01(
-                        (Mathf01(Mathf.Sin(_phase[f])) + 1f) * 0.5f *
-                        _amplitude[f]);
+                    frame.Bend[f] = (Mathf.Sin(_phase[f] + (float)timeS*_rate[f])+1)*.5f*_amplitude[f];
                 }
             }
             else
             {
-                _triggerProgress += (float)dt * 0.5f * _triggerDirection;
-                if (_triggerProgress > 1f)
-                {
-                    _triggerProgress = 1f;
-                    _triggerDirection = -1f;
-                }
-                else if (_triggerProgress < 0f)
-                {
-                    _triggerProgress = 0f;
-                    _triggerDirection = 1f;
-                }
-                for (var f = 0; f < GloveFingers.Count; f++)
-                    frame.Bend[f] = _triggerProgress;
+                float amount = Standard(timeS);
+                for(int f=0;f<5;f++) frame.Bend[f] = amount;
             }
             return true;
         }
@@ -128,6 +100,10 @@ namespace Neuralife.VirtualHand.RehabGlove
         static int Index(SeatedHandSide hand) =>
             hand == SeatedHandSide.Left ? 0 : 1;
 
-        static float Mathf01(float v) => v < 0f ? 0f : v > 1f ? 1f : v;
+        public static float Standard(double seconds)
+        {
+            float t=(float)(seconds%4);
+            return Mathf.SmoothStep(0,1,Mathf.Min((t-.22f)/.5f,(2.58f-t)/.5f));
+        }
     }
 }

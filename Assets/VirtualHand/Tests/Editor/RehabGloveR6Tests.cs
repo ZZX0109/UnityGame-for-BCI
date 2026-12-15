@@ -48,7 +48,7 @@ namespace Neuralife.VirtualHand.Tests
         }
 
         [Test]
-        public void Participation_TimeWeighting_FavorsLongTicks()
+        public void Participation_EqualDisplacement_IndependentOfDuration()
         {
             var analyzer = new GloveParticipationAnalyzer(
                 SeatedHandSide.Right);
@@ -59,9 +59,9 @@ namespace Neuralife.VirtualHand.Tests
             var m = analyzer.Build();
             Assert.AreEqual(0.2, m.ActiveWork, 1e-6,
                 "float bends carry ~3e-9 quantization");
-            Assert.AreEqual(1.8, m.AssistedWork, 1e-6,
-                "work is duration-weighted: 0.2 bend over 9s");
-            Assert.AreEqual(0.2f / 2.0f, m.ParticipationIndex, 1e-5f);
+            Assert.AreEqual(0.2, m.AssistedWork, 1e-6,
+                "same displacement over nine seconds");
+            Assert.AreEqual(0.5f, m.ParticipationIndex, 1e-5f);
         }
 
         [Test]

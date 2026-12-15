@@ -135,7 +135,7 @@ namespace Neuralife.VirtualHand.Tests
                 Hand = SeatedHandSide.Left,
                 Bend = new float[5],
             });
-            Assert.IsTrue(cal.IsCalibrated);
+            Assert.IsFalse(cal.IsCalibrated,"Single samples and flat fingers cannot validate both hands");
             // the personal 0.2..0.6 maps 0..1
             var low = cal.Normalize(SeatedHandSide.Right,
                 GloveFingers.Index, 0.2f);
@@ -146,6 +146,14 @@ namespace Neuralife.VirtualHand.Tests
             var mid = cal.Normalize(SeatedHandSide.Right,
                 GloveFingers.Index, 0.4f);
             Assert.AreEqual(0.5f, mid, 1e-3f);
+            foreach(var hand in new[]{SeatedHandSide.Left,SeatedHandSide.Right})
+                for(int i=1;i<=44;i++)
+                {
+                    var sample=GloveFrame.Neutral(hand,i*.05,GloveProvenance.Preset,"cal");
+                    if(i>21)System.Array.Fill(sample.Bend,.7f);
+                    cal.Observe(sample);
+                }
+            Assert.IsTrue(cal.IsCalibrated);
         }
 
         [Test]

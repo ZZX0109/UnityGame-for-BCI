@@ -65,6 +65,7 @@ namespace Neuralife.VirtualHand.RehabGlove
         /// <summary>How many target-zone holds have completed.</summary>
         public int UnitsCompleted { get; private set; }
 
+        double lapse;
         double _lastTimeS = double.NaN;
 
         /// <summary>Feeds one frame; returns the state after the
@@ -86,7 +87,7 @@ namespace Neuralife.VirtualHand.RehabGlove
 
             if (InTargetZone(frame))
             {
-                HeldSeconds += dt;
+                HeldSeconds += dt; lapse = 0;
                 State = HeldSeconds > 0
                     ? GloveTaskState.Holding : State;
                 if (HeldSeconds >= HoldSeconds)
@@ -103,7 +104,8 @@ namespace Neuralife.VirtualHand.RehabGlove
             {
                 // zone exit grace (r14): pause the hold, don't discard
                 // it — a brief grip readjustment is not "put down"
-                HeldSeconds = Math.Max(0, HeldSeconds - dt);
+                lapse += dt;
+                if(lapse > LapseSeconds + 1e-6) HeldSeconds = 0;
                 if (HeldSeconds <= 0)
                 {
                     // decayed past the grace: the cup was put down

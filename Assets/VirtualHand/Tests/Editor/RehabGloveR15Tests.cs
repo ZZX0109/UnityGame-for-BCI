@@ -34,7 +34,7 @@ namespace Neuralife.VirtualHand.Tests
         }
 
         [Test]
-        public void IntentAssist_DrivesAssistFlagAfterDebounce()
+        public void IntentAssist_GrantsSoftwarePermitOnly()
         {
             _intent.requireEmg = false; // intent-only arming
             _intent.intentConfidence = 0.9f;
@@ -51,9 +51,7 @@ namespace Neuralife.VirtualHand.Tests
             }
             Assert.IsTrue(_intent.Permit,
                 "sustained intent arms the gate");
-            Assert.IsTrue(_assessment.deviceAssisted,
-                "the permit IS the assist flag in mode 4");
-            // the flagged ticks were recorded as ASSISTED
+            Assert.IsFalse(_assessment.deviceAssisted,"software permission cannot acknowledge hardware");
             Assert.AreEqual(GloveProvenance.Estimated,
                 _runtime.GetLastProvenance(SeatedHandSide.Right),
                 "pipeline lane stays ESTIMATED; the assist flag is " +

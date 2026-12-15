@@ -19,7 +19,7 @@ namespace Neuralife.VirtualHand.RehabGlove
         public const string Header =
             "time_s,hand,finger,finger_name,bend,provenance,source_id";
 
-        readonly List<string> _rows = new List<string>();
+        readonly Queue<string> _rows = new Queue<string>();
 
         public int RecordCount => _rows.Count;
 
@@ -35,7 +35,8 @@ namespace Neuralife.VirtualHand.RehabGlove
             var lane = frame.Provenance.ToString();
             for (var f = 0; f < GloveFingers.Count; f++)
             {
-                _rows.Add(string.Concat(
+                if (_rows.Count >= 5000) _rows.Dequeue();
+                _rows.Enqueue(string.Concat(
                     time, ",", hand, ",", f, ",", GloveFingers.Names[f],
                     ",", frame.Bend[f].ToString("F4",
                         CultureInfo.InvariantCulture),
@@ -55,7 +56,7 @@ namespace Neuralife.VirtualHand.RehabGlove
         {
             var sb = new System.Text.StringBuilder();
             sb.AppendLine(Header);
-            for (var i = 0; i < _rows.Count; i++) sb.AppendLine(_rows[i]);
+            foreach(var row in _rows) sb.AppendLine(row);
             return sb.ToString();
         }
 
