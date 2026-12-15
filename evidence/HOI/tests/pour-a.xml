@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="1" result="Failed(Child)" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-15 03:55:15Z" end-time="2026-12-15 03:55:38Z" duration="22.9794272">
+  <test-suite type="TestSuite" id="1000" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="167" result="Failed" site="Child" start-time="2026-12-15 03:55:15Z" end-time="2026-12-15 03:55:38Z" duration="22.979427" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <failure>
+      <message><![CDATA[One or more child tests had errors]]></message>
+    </failure>
+    <test-suite type="Assembly" id="1214" name="Neuralife.VirtualHand.PlayTests.dll" fullname="C:/Users/Ait/Desktop/Brain-computer Rehabilitation/HOI-20261215/Desktop/Library/ScriptAssemblies/Neuralife.VirtualHand.PlayTests.dll" runstate="Runnable" testcasecount="160" result="Failed" site="Child" start-time="2026-12-15 03:55:15Z" end-time="2026-12-15 03:55:38Z" duration="22.972463" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="23188" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <failure>
+        <message><![CDATA[One or more child tests had errors]]></message>
+      </failure>
+      <test-suite type="TestSuite" id="1215" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="156" result="Failed" site="Child" start-time="2026-12-15 03:55:15Z" end-time="2026-12-15 03:55:38Z" duration="22.971553" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <failure>
+          <message><![CDATA[One or more child tests had errors]]></message>
+        </failure>
+        <test-suite type="TestSuite" id="1216" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="156" result="Failed" site="Child" start-time="2026-12-15 03:55:15Z" end-time="2026-12-15 03:55:38Z" duration="22.971012" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <failure>
+            <message><![CDATA[One or more child tests had errors]]></message>
+          </failure>
+          <test-suite type="TestSuite" id="1220" name="PlayTests" fullname="Neuralife.VirtualHand.PlayTests" runstate="Runnable" testcasecount="138" result="Failed" site="Child" start-time="2026-12-15 03:55:15Z" end-time="2026-12-15 03:55:38Z" duration="22.970363" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <failure>
+              <message><![CDATA[One or more child tests had errors]]></message>
+            </failure>
+            <test-suite type="TestFixture" id="1116" name="HoiAdlInputTests" fullname="Neuralife.VirtualHand.PlayTests.HoiAdlInputTests" classname="Neuralife.VirtualHand.PlayTests.HoiAdlInputTests" runstate="Runnable" testcasecount="1" result="Failed" site="Child" start-time="2026-12-15 03:55:15Z" end-time="2026-12-15 03:55:38Z" duration="22.968012" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <failure>
+                <message><![CDATA[One or more child tests had errors]]></message>
+              </failure>
+              <test-case id="1117" name="PourWithWristAndFingerInput" fullname="Neuralife.VirtualHand.PlayTests.HoiAdlInputTests.PourWithWristAndFingerInput" methodname="PourWithWristAndFingerInput" classname="Neuralife.VirtualHand.PlayTests.HoiAdlInputTests" runstate="Runnable" seed="1918929006" result="Failed" start-time="2026-12-15 03:55:15Z" end-time="2026-12-15 03:55:38Z" duration="22.957921" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <failure>
+                  <message><![CDATA[  No jug binding
+  Expected: True
+  But was:  False
+]]></message>
+                  <stack-trace><![CDATA[at Neuralife.VirtualHand.PlayTests.HoiAdlInputTests+<PourWithWristAndFingerInput>d__0.MoveNext () [0x0067c] in C:\Users\Ait\Desktop\Brain-computer Rehabilitation\HOI-20261215\Desktop\Assets\VirtualHand\Tests\PlayMode\HoiAdlInputTests.cs:63
+at UnityEngine.TestTools.TestEnumerator+<Execute>d__7.MoveNext () [0x0003a] in .\Library\PackageCache\com.unity.test-framework@1.1.33\UnityEngine.TestRunner\NUnitExtensions\Attributes\TestEnumerator.cs:46
+]]></stack-trace>
+                </failure>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+HOI jug wrist residual mm (-0.04, 0.13, 0.00)
+HOI jug 7.94 10.29 4.41 -0.34 102.74 0 
+HOI jug 7.50 9.65 4.22 -0.35 102.72 0 
+HOI jug 6.96 9.65 4.22 -0.35 102.72 0 
+HOI jug 6.39 9.65 4.22 -0.35 102.72 0 
+HOI jug 5.80 9.65 4.22 -0.35 102.72 0 
+HOI jug 5.22 9.65 4.22 -0.35 102.72 0 
+HOI jug 4.65 9.65 4.22 -0.35 102.72 0 
+HOI jug 4.11 9.65 4.22 -0.35 102.72 0 
+HOI jug 3.59 9.65 4.22 -0.35 102.72 0 
+HOI jug 3.11 9.65 4.22 -0.35 102.72 0 
+HOI jug 2.69 9.65 4.22 -0.35 102.72 0 
+HOI jug 2.20 9.65 4.22 -0.35 102.72 0 
+HOI jug 1.65 9.65 4.22 -0.35 102.72 0 
+HOI jug 1.17 9.65 4.22 -0.35 102.72 0 
+HOI jug 0.86 9.65 4.22 -0.35 102.72 0 
+HOI jug 0.86 9.65 4.22 -0.35 102.72 9 
+HOI jug 0.79 9.65 4.22 -0.35 102.72 9 
+HOI jug 0.68 9.65 4.22 -0.35 102.72 9 
+HOI jug 0.61 9.65 4.22 -0.35 102.72 9 
+HOI jug 0.61 9.65 4.22 -0.35 102.72 9 
+HOI jug 0.61 9.65 4.22 -0.35 102.72 9 
+HOI jug 0.61 9.65 4.22 -0.35 102.72 9 
+]]></output>
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

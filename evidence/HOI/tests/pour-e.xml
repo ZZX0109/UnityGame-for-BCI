@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="2" result="Failed(Child)" total="2" passed="1" failed="1" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-15 04:03:01Z" end-time="2026-12-15 04:03:36Z" duration="34.8132138">
+  <test-suite type="TestSuite" id="1000" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="168" result="Failed" site="Child" start-time="2026-12-15 04:03:01Z" end-time="2026-12-15 04:03:36Z" duration="34.813214" total="2" passed="1" failed="1" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <failure>
+      <message><![CDATA[One or more child tests had errors]]></message>
+    </failure>
+    <test-suite type="Assembly" id="1215" name="Neuralife.VirtualHand.PlayTests.dll" fullname="C:/Users/Ait/Desktop/Brain-computer Rehabilitation/HOI-20261215/Desktop/Library/ScriptAssemblies/Neuralife.VirtualHand.PlayTests.dll" runstate="Runnable" testcasecount="161" result="Failed" site="Child" start-time="2026-12-15 04:03:01Z" end-time="2026-12-15 04:03:36Z" duration="34.805100" total="2" passed="1" failed="1" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="59648" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <failure>
+        <message><![CDATA[One or more child tests had errors]]></message>
+      </failure>
+      <test-suite type="TestSuite" id="1216" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="157" result="Failed" site="Child" start-time="2026-12-15 04:03:01Z" end-time="2026-12-15 04:03:36Z" duration="34.804356" total="2" passed="1" failed="1" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <failure>
+          <message><![CDATA[One or more child tests had errors]]></message>
+        </failure>
+        <test-suite type="TestSuite" id="1217" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="157" result="Failed" site="Child" start-time="2026-12-15 04:03:01Z" end-time="2026-12-15 04:03:36Z" duration="34.803816" total="2" passed="1" failed="1" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <failure>
+            <message><![CDATA[One or more child tests had errors]]></message>
+          </failure>
+          <test-suite type="TestSuite" id="1221" name="PlayTests" fullname="Neuralife.VirtualHand.PlayTests" runstate="Runnable" testcasecount="139" result="Failed" site="Child" start-time="2026-12-15 04:03:01Z" end-time="2026-12-15 04:03:36Z" duration="34.803103" total="2" passed="1" failed="1" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <failure>
+              <message><![CDATA[One or more child tests had errors]]></message>
+            </failure>
+            <test-suite type="TestFixture" id="1050" name="CODEXH12005ScenePlayModeTests" fullname="Neuralife.VirtualHand.PlayTests.CODEXH12005ScenePlayModeTests" classname="Neuralife.VirtualHand.PlayTests.CODEXH12005ScenePlayModeTests" runstate="Runnable" testcasecount="20" result="Passed" start-time="2026-12-15 04:03:01Z" end-time="2026-12-15 04:03:03Z" duration="1.467018" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1070" name="TwoFingerPianoUnisonOnlyStopsAtLastRelease" fullname="Neuralife.VirtualHand.PlayTests.CODEXH12005ScenePlayModeTests.TwoFingerPianoUnisonOnlyStopsAtLastRelease" methodname="TwoFingerPianoUnisonOnlyStopsAtLastRelease" classname="Neuralife.VirtualHand.PlayTests.CODEXH12005ScenePlayModeTests" runstate="Runnable" seed="629957892" result="Passed" start-time="2026-12-15 04:03:01Z" end-time="2026-12-15 04:03:03Z" duration="1.460083" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+HOI unison tip error mm (0.00, 0.00, 0.00) (0.00, 0.00, 0.00)
+]]></output>
+              </test-case>
+            </test-suite>
+            <test-suite type="TestFixture" id="1117" name="HoiAdlInputTests" fullname="Neuralife.VirtualHand.PlayTests.HoiAdlInputTests" classname="Neuralife.VirtualHand.PlayTests.HoiAdlInputTests" runstate="Runnable" testcasecount="1" result="Failed" site="Child" start-time="2026-12-15 04:03:03Z" end-time="2026-12-15 04:03:36Z" duration="33.333256" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <failure>
+                <message><![CDATA[One or more child tests had errors]]></message>
+              </failure>
+              <test-case id="1118" name="PourWithWristAndFingerInput" fullname="Neuralife.VirtualHand.PlayTests.HoiAdlInputTests.PourWithWristAndFingerInput" methodname="PourWithWristAndFingerInput" classname="Neuralife.VirtualHand.PlayTests.HoiAdlInputTests" runstate="Runnable" seed="1610211637" result="Failed" start-time="2026-12-15 04:03:03Z" end-time="2026-12-15 04:03:36Z" duration="33.312968" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <failure>
+                  <message><![CDATA[Wrist command refused ]]></message>
+                  <stack-trace><![CDATA[at Neuralife.VirtualHand.PlayTests.HoiAdlInputTests+<>c__DisplayClass0_0+<<PourWithWristAndFingerInput>g__Move|2>d.MoveNext () [0x001ee] in C:\Users\Ait\Desktop\Brain-computer Rehabilitation\HOI-20261215\Desktop\Assets\VirtualHand\Tests\PlayMode\HoiAdlInputTests.cs:84
+at UnityEngine.TestTools.TestEnumerator+<Execute>d__7.MoveNext () [0x0003a] in .\Library\PackageCache\com.unity.test-framework@1.1.33\UnityEngine.TestRunner\NUnitExtensions\Attributes\TestEnumerator.cs:46
+]]></stack-trace>
+                </failure>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+HOI jug wrist residual mm (-0.04, 0.13, 0.00)
+HOI jug 1.62 5.84 3.82 92.82 95.09 0 
+HOI jug 0.94 4.85 2.98 92.78 95.05 0 
+HOI jug 0.35 3.87 2.16 92.74 95.02 0 
+HOI jug 0.32 2.90 1.33 92.70 94.99 0 
+HOI jug 0.25 1.93 0.52 92.66 94.96 5 
+HOI jug 0.18 0.98 0.50 92.64 94.94 7 
+HOI pour 5/22 accepted=True tilt=0.0 err=82.0 mm 
+HOI pour 10/22 accepted=True tilt=0.0 err=57.9 mm 
+HOI pour 15/22 accepted=True tilt=0.1 err=33.9 mm 
+HOI pour 20/22 accepted=True tilt=0.1 err=9.8 mm 
+HOI pour 5/72 accepted=True tilt=2.9 err=287.1 mm 
+HOI pour 10/72 accepted=True tilt=5.4 err=265.7 mm 
+HOI pour 15/72 accepted=True tilt=7.8 err=244.3 mm 
+HOI pour 20/72 accepted=True tilt=10.2 err=222.9 mm 
+HOI pour 25/72 accepted=True tilt=12.7 err=201.4 mm 
+HOI pour 30/72 accepted=True tilt=15.1 err=180.0 mm 
+HOI pour 35/72 accepted=True tilt=17.5 err=158.6 mm 
+HOI pour 40/72 accepted=True tilt=19.9 err=137.2 mm 
+HOI pour 45/72 accepted=True tilt=22.2 err=115.8 mm 
+HOI pour 50/72 accepted=True tilt=24.6 err=94.3 mm 
+HOI pour 55/72 accepted=True tilt=26.9 err=72.9 mm 
+HOI IK {"status":2,"jointAngles":{"shoulderFlexionDeg":85.60090637207031,"shoulderAbductionDeg":-20.0,"shoulderRotationDeg":12.15656852722168,"elbowFlexionDeg":10.201441764831543,"forearmPronationDeg":52.81552505493164,"wristFlexionDeg":48.26091384887695,"wristDeviationDeg":-9.033137321472168,"clavicleProtractionDeg":0.0,"clavicleElevationDeg":0.0,"clavicleAxialRotationDeg":0.0},"requestedWristBodyM":{"x":0.06251803785562515,"y":0.11594736576080322,"z":0.5813818573951721},"reachableWristBodyM":{"x":0.06251803785562515,"y":0.11594736576080322,"z":0.5813818573951721},"positionResidualM":0.0022702356800436975,"elbowPoleResidualM":0.018943101167678834,"orientationResidualDeg":0.1938266009092331,"iterations":40} The wrist IK result exceeds the configured position or orientation tolerance.
+HOI pour 58/72 accepted=False tilt=27.3 err=64.3 mm 
+]]></output>
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

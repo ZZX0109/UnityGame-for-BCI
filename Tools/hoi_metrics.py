@@ -23,7 +23,7 @@ def run(folder):
     inputs=[r for r in rows if r.get("kind")=="input"]
     for (id,hand),all_rows in signals.items():
         side=("Left","Right")[hand]
-        subset=[r for r in checks if id==601 and r["hand"]==side]
+        subset=[r for r in checks if id==int(r.get("object_id","601")) and r["hand"]==side]
         air=[r for r in subset if r["verdict"]=="air"]
         touch=[r for r in subset if r["verdict"]=="touch"]
         pos=lambda r:-2<=float(r["online_mm"])<=1

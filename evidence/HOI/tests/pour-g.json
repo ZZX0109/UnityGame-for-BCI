@@ -1,0 +1,22 @@
+{
+  "tag": "pour-g",
+  "shutdownTimeout": false,
+  "platform": "PlayMode",
+  "assembly": "Neuralife.VirtualHand.PlayTests;Neuralife.EyeTracking.PlayTests",
+  "filter": "PourWithWristAndFingerInput;ReplayRejectsStaleOrReplacedInputBeforeNewContacts;RecordedCupReplayHasOneBindingAndTerminalRelease",
+  "method": "",
+  "target": "",
+  "head": "2a55a02919464c776ba7005714ab1019e94f3be9",
+  "started": "2026-12-15T04:06:39.9890773Z",
+  "exitCode": 2,
+  "logSha256": "4266D85818D27A4190B3FD2BA3C48B40DCA7A16D97F4FA4A61330118FBED3007",
+  "total": "3",
+  "passed": "2",
+  "failed": "1",
+  "skipped": "0",
+  "inconclusive": "0",
+  "result": "Failed(Child)",
+  "exceptions": [
+    "Neuralife.VirtualHand.PlayTests.HoiAdlInputTests.PourWithWristAndFingerInput Failed Support lost in transfer at step 28"
+  ]
+}

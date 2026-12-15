@@ -15,6 +15,10 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         [HideInInspector] public bool leftGrip,rightGrip;
         BilateralTaskSuite _suite;
         internal BilateralTaskSuite ActiveSuite => _suite;
+        public float ReceivedL=>_suite?.MilkInCupL ?? 0;
+        public bool PausedMidway=>_suite!=null && _suite.PourPausedMidway;
+        public string Status => _suite?.StatusLine ?? "";
+        internal event Action<BilateralTaskSuite> TaskObserved;
         public BilateralTaskId Selected => _suite?.ActiveTask ?? BilateralTaskId.PourMilk;
         public bool HasScored=>_suite!=null && (_suite.PourSuccess || _suite.CapSeated ||
             _suite.LidLiftedOff || _suite.TrayDelivered || _suite.SliceThicknessesM.Count!=0);
@@ -68,7 +72,11 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         void Observe(PhysicalGraspLabDriver source)
         {
             _suite.ReadBindings(source);
-            if(!FreeCup) _suite.TickTask();
+            if(!FreeCup)
+            {
+                _suite.TickTask();
+                TaskObserved?.Invoke(_suite);
+            }
         }
 
         internal void CombineTraySupport(FingerContactHand hand,ref Pose pose)

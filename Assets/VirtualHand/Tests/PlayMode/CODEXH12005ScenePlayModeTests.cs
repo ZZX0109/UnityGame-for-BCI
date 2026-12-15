@@ -1719,6 +1719,60 @@ namespace Neuralife.VirtualHand.PlayTests
             SaveSessionEvidence(driver, "r24-piano-bimanual-chord.json");
         }
 
+        [UnityTest]
+        public IEnumerator TwoFingerPianoUnisonOnlyStopsAtLastRelease()
+        {
+            yield return EditorSceneManager.LoadSceneInPlayMode(ScenePath,
+                new LoadSceneParameters(LoadSceneMode.Single));
+            yield return null;
+            yield return null;
+            var router = Object.FindObjectOfType<HostContactBatchRouter>(true);
+            var driver = Object.FindObjectOfType<IntegratedDexterousInputLabDriver>(true);
+            Assert.IsTrue(driver.SoftwareReplayContactAuthorized);
+            driver.SetMode(DexterousInputLabMode.Piano);
+            for (int i=0; i<4; i++) yield return null;
+            driver.BeginTrial();
+            for (int i=0; i<4 && !driver.TrialStarted; i++) yield return null;
+            Assert.IsTrue(driver.TrialStarted);
+            var player = driver.piano.Player;
+            var board = driver.softwarePoseSource.boardFrame;
+            int id = driver.piano.KeyMap.Single(x=>x.Value=="C4").Key;
+            var key = router.targets.Single(x=>x && x.objectId==id);
+            var center = key.transform.position;
+            var up = key.transform.up*.04f;
+            var a = center + key.transform.forward*.032f;
+            var b = center - key.transform.forward*.032f;
+            var right = driver.softwarePoseSource.right;
+            var left = driver.softwarePoseSource.left;
+            const FingerContactFinger rm = FingerContactFinger.Thumb, lr = FingerContactFinger.Thumb;
+            var rs = router.handSamplers[(int)FingerContactHand.Right];
+            var ls = router.handSamplers[(int)FingerContactHand.Left];
+            SetFingerPoseAtTarget(right,board,key,FingerContactHand.Right,rm,true);
+            SetFingerPoseAtTarget(left,board,key,FingerContactHand.Left,lr,true);
+            for(int i=0;i<4;i++) yield return null;
+            yield return MoveTwoFingerTipsToPoints(right,rs,rm,a+up,left,ls,lr,b+up,board);
+            yield return MoveTwoFingerTipsToPoints(right,rs,rm,a,left,ls,lr,b,board);
+            for(int i=0;i<8;i++) yield return null;
+            rs.TryGetTipTransform(rm,out var rightTip,out _);
+            ls.TryGetTipTransform(lr,out var leftTip,out _);
+            Debug.Log("HOI unison tip error mm "+((rightTip.position-a)*1000).ToString("F2")+" "+((leftTip.position-b)*1000).ToString("F2"));
+            Assert.AreEqual(2,player.OnsetCount,player.SummaryLine());
+            Assert.IsTrue(player.Ledger.Where(e=>e.Kind==PianoContactPlayer.TerminalKind.NoteOn)
+                .All(e=>e.Note=="C4"));
+            var voice=Object.FindObjectsOfType<AudioSource>().Single(v=>v.clip && v.clip.name=="DexterousPiano_C4");
+            Assert.IsTrue(voice.isPlaying);
+            yield return MoveFingerTipToPoint(right,board,rs,rm,a+up);
+            for(int i=0;i<8;i++) yield return null;
+            Assert.AreEqual(1,player.TerminalCount);
+            Assert.IsTrue(player.IsNoteActive("C4") && voice.isPlaying);
+            yield return MoveFingerTipToPoint(left,board,ls,lr,b+up);
+            for(int i=0;i<8;i++) yield return null;
+            Assert.AreEqual(2,player.TerminalCount);
+            Assert.AreEqual(2,player.OnsetCount);
+            Assert.IsFalse(player.IsNoteActive("C4") || voice.isPlaying);
+            driver.EndTrial();
+        }
+
         private static Renderer[] GetModeVisualRenderers(Transform[] roots)
         {
             return (roots ?? new Transform[0]).Where(root => root != null)

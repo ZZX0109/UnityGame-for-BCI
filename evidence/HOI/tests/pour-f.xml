@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="1" result="Failed(Child)" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-15 04:04:54Z" end-time="2026-12-15 04:06:09Z" duration="75.7919417">
+  <test-suite type="TestSuite" id="1000" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="168" result="Failed" site="Child" start-time="2026-12-15 04:04:54Z" end-time="2026-12-15 04:06:09Z" duration="75.791942" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <failure>
+      <message><![CDATA[One or more child tests had errors]]></message>
+    </failure>
+    <test-suite type="Assembly" id="1215" name="Neuralife.VirtualHand.PlayTests.dll" fullname="C:/Users/Ait/Desktop/Brain-computer Rehabilitation/HOI-20261215/Desktop/Library/ScriptAssemblies/Neuralife.VirtualHand.PlayTests.dll" runstate="Runnable" testcasecount="161" result="Failed" site="Child" start-time="2026-12-15 04:04:54Z" end-time="2026-12-15 04:06:09Z" duration="75.785054" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="55808" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <failure>
+        <message><![CDATA[One or more child tests had errors]]></message>
+      </failure>
+      <test-suite type="TestSuite" id="1216" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="157" result="Failed" site="Child" start-time="2026-12-15 04:04:54Z" end-time="2026-12-15 04:06:09Z" duration="75.784300" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <failure>
+          <message><![CDATA[One or more child tests had errors]]></message>
+        </failure>
+        <test-suite type="TestSuite" id="1217" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="157" result="Failed" site="Child" start-time="2026-12-15 04:04:54Z" end-time="2026-12-15 04:06:09Z" duration="75.783854" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <failure>
+            <message><![CDATA[One or more child tests had errors]]></message>
+          </failure>
+          <test-suite type="TestSuite" id="1221" name="PlayTests" fullname="Neuralife.VirtualHand.PlayTests" runstate="Runnable" testcasecount="139" result="Failed" site="Child" start-time="2026-12-15 04:04:54Z" end-time="2026-12-15 04:06:09Z" duration="75.783324" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <failure>
+              <message><![CDATA[One or more child tests had errors]]></message>
+            </failure>
+            <test-suite type="TestFixture" id="1117" name="HoiAdlInputTests" fullname="Neuralife.VirtualHand.PlayTests.HoiAdlInputTests" classname="Neuralife.VirtualHand.PlayTests.HoiAdlInputTests" runstate="Runnable" testcasecount="1" result="Failed" site="Child" start-time="2026-12-15 04:04:54Z" end-time="2026-12-15 04:06:09Z" duration="75.781676" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <failure>
+                <message><![CDATA[One or more child tests had errors]]></message>
+              </failure>
+              <test-case id="1118" name="PourWithWristAndFingerInput" fullname="Neuralife.VirtualHand.PlayTests.HoiAdlInputTests.PourWithWristAndFingerInput" methodname="PourWithWristAndFingerInput" classname="Neuralife.VirtualHand.PlayTests.HoiAdlInputTests" runstate="Runnable" seed="1199969607" result="Failed" start-time="2026-12-15 04:04:54Z" end-time="2026-12-15 04:06:09Z" duration="75.775637" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <failure>
+                  <message><![CDATA[  No forward hit or insufficient volume
+  Expected: True
+  But was:  False
+]]></message>
+                  <stack-trace><![CDATA[at Neuralife.VirtualHand.PlayTests.HoiAdlInputTests+<PourWithWristAndFingerInput>d__0.MoveNext () [0x00cf9] in C:\Users\Ait\Desktop\Brain-computer Rehabilitation\HOI-20261215\Desktop\Assets\VirtualHand\Tests\PlayMode\HoiAdlInputTests.cs:134
+at UnityEngine.TestTools.TestEnumerator+<Execute>d__7.MoveNext () [0x0003a] in .\Library\PackageCache\com.unity.test-framework@1.1.33\UnityEngine.TestRunner\NUnitExtensions\Attributes\TestEnumerator.cs:46
+]]></stack-trace>
+                </failure>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+HOI input err=(0.05, 0.18, 0.00) gap=3.48 94.26 99.35 99.32 101.01 min=3.48 mask=0 
+HOI input err=(0.05, 0.18, 0.00) gap=2.96 5.89 97.06 97.20 99.28 min=2.96 mask=0 
+HOI input err=(0.05, 0.18, 0.00) gap=2.78 4.22 3.97 94.54 97.11 min=2.78 mask=0 
+HOI input err=(0.05, 0.18, 0.00) gap=2.57 2.67 2.70 2.71 94.67 min=2.57 mask=0 
+HOI input err=(0.05, 0.18, 0.00) gap=2.57 2.67 2.70 2.71 94.67 min=2.57 mask=0 
+HOI input err=(0.05, 0.18, 0.00) gap=1.86 1.85 1.85 2.66 94.63 min=1.85 mask=0 
+HOI input err=(0.05, 0.18, 0.00) gap=1.15 1.04 1.01 2.60 94.58 min=1.01 mask=0 
+HOI input err=(0.05, 0.19, 0.00) gap=0.42 0.20 0.15 2.55 94.53 min=0.15 mask=15 
+HOI cup moved (141.0, 0.0, -37.1) mm, tilt 0
+HOI jug wrist residual mm (-0.04, 0.13, 0.00)
+HOI jug 1.62 5.84 3.82 92.82 95.09 0 
+HOI jug 0.94 4.85 2.98 92.78 95.05 0 
+HOI jug 0.35 3.87 2.16 92.74 95.02 0 
+HOI jug 0.32 2.90 1.33 92.70 94.99 0 
+HOI jug 0.25 1.93 0.52 92.66 94.96 5 
+HOI jug 0.18 0.98 0.50 92.64 94.94 7 
+HOI pour 5/22 accepted=True tilt=0.1 err=82.0 mm 
+HOI pour 10/22 accepted=True tilt=0.1 err=58.0 mm 
+HOI pour 15/22 accepted=True tilt=0.0 err=33.9 mm 
+HOI pour 20/22 accepted=True tilt=0.1 err=9.8 mm 
+HOI pour 5/50 accepted=True tilt=3.7 err=179.1 mm 
+HOI pour 10/50 accepted=True tilt=6.8 err=159.2 mm 
+HOI pour 15/50 accepted=True tilt=10.0 err=139.3 mm 
+HOI pour 20/50 accepted=True tilt=13.1 err=119.4 mm 
+HOI pour 25/50 accepted=True tilt=16.4 err=99.5 mm 
+HOI pour 30/50 accepted=True tilt=19.6 err=79.6 mm 
+HOI pour 35/50 accepted=True tilt=22.7 err=59.7 mm 
+HOI pour 40/50 accepted=True tilt=26.0 err=39.8 mm 
+HOI pour 45/50 accepted=True tilt=29.1 err=19.9 mm 
+HOI pour 50/50 accepted=True tilt=32.3 err=0.3 mm 
+HOI pour 5/29 accepted=True tilt=29.6 err=0.6 mm 
+HOI pour 10/29 accepted=True tilt=34.7 err=0.5 mm 
+HOI pour 15/29 accepted=True tilt=39.8 err=0.4 mm 
+HOI pour 20/29 accepted=True tilt=45.0 err=0.4 mm 
+HOI pour 25/29 accepted=True tilt=50.3 err=0.3 mm 
+HOI final 0.000 L / spill 0.000 L  paused tilt 54.25167
+]]></output>
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

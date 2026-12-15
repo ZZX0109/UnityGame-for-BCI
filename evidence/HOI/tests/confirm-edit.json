@@ -1,0 +1,20 @@
+{
+  "tag": "confirm-edit",
+  "shutdownTimeout": false,
+  "platform": "EditMode",
+  "assembly": "Neuralife.VirtualHand.Tests;Neuralife.EyeTracking.EditTests",
+  "filter": "PhysicalGraspSceneTests;BilateralTaskSuiteTests;HoiGeometryTests;HoiPianoTests;HoiTimingTests",
+  "method": "",
+  "target": "",
+  "head": "2a55a02919464c776ba7005714ab1019e94f3be9",
+  "started": "2026-12-15T04:11:00.0621095Z",
+  "exitCode": 0,
+  "logSha256": "DAC89AA75331B103E94C1AE55C6673080DF300C6FB41158E3A70916AF9B285AA",
+  "total": "26",
+  "passed": "26",
+  "failed": "0",
+  "skipped": "0",
+  "inconclusive": "0",
+  "result": "Passed",
+  "exceptions": []
+}

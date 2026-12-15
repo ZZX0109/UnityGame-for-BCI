@@ -1,0 +1,22 @@
+{
+  "tag": "pour-f",
+  "shutdownTimeout": false,
+  "platform": "PlayMode",
+  "assembly": "Neuralife.VirtualHand.PlayTests;Neuralife.EyeTracking.PlayTests",
+  "filter": "PourWithWristAndFingerInput",
+  "method": "",
+  "target": "",
+  "head": "2a55a02919464c776ba7005714ab1019e94f3be9",
+  "started": "2026-12-15T04:04:25.6234592Z",
+  "exitCode": 2,
+  "logSha256": "345F2DECE43D88665C7B9DE572F2757A39921617A9DC3C8416B2FB583EB9CF90",
+  "total": "1",
+  "passed": "0",
+  "failed": "1",
+  "skipped": "0",
+  "inconclusive": "0",
+  "result": "Failed(Child)",
+  "exceptions": [
+    "Neuralife.VirtualHand.PlayTests.HoiAdlInputTests.PourWithWristAndFingerInput Failed   No forward hit or insufficient volume\n  Expected: True\n  But was:  False\n"
+  ]
+}

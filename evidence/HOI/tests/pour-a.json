@@ -1,0 +1,22 @@
+{
+  "tag": "pour-a",
+  "shutdownTimeout": false,
+  "platform": "PlayMode",
+  "assembly": "Neuralife.VirtualHand.PlayTests;Neuralife.EyeTracking.PlayTests",
+  "filter": "PourWithWristAndFingerInput",
+  "method": "",
+  "target": "",
+  "head": "fdb8dbbcb61cbb4ecb8a3dd3f696b76d8bab3210",
+  "started": "2026-12-15T03:54:57.3016121Z",
+  "exitCode": 2,
+  "logSha256": "7DEDD5B2B88A04AEAC2E481A92722F7F327D5418AFA4774F89B3A3A7A5A80355",
+  "total": "1",
+  "passed": "0",
+  "failed": "1",
+  "skipped": "0",
+  "inconclusive": "0",
+  "result": "Failed(Child)",
+  "exceptions": [
+    "Neuralife.VirtualHand.PlayTests.HoiAdlInputTests.PourWithWristAndFingerInput Failed   No jug binding\n  Expected: True\n  But was:  False\n"
+  ]
+}

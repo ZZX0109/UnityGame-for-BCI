@@ -49,12 +49,14 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         void OnEnable()
         {
             lab.ManualStepCompleted+=Observe;
+            if(TryGetComponent<BilateralTaskMenu>(out var menu)) menu.TaskObserved+=RecordTask;
             OnEnableCamera();
             lab.ManualStopping+=End;
         }
         void OnDisable()
         {
             lab.ManualStepCompleted-=Observe;
+            if(TryGetComponent<BilateralTaskMenu>(out var menu)) menu.TaskObserved-=RecordTask;
             Camera.onPostRender-=Draw;
             lab.ManualStopping-=End;
             End();
@@ -70,6 +72,25 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             cursor=lab.contactDriver.Records.Count;
             foreach(var item in lab.ManualTargets)
                 output.WriteLine(JsonUtility.ToJson(new Initial(item)));
+        }
+
+        [Serializable] class TaskFrame
+        {
+            public string kind="task",task,status;
+            public int step,render,slices;
+            public float receivedL,spillL,turns,depthM;
+            public bool paused,poured,unlockedAndLifted,inserted,twoSupports,delivered;
+        }
+
+        void RecordTask(BilateralTaskSuite s)
+        {
+            if(output==null) return;
+            output.WriteLine(JsonUtility.ToJson(new TaskFrame {
+                step=lab.ManualStep,render=Time.frameCount,task=s.ActiveTask.ToString(),status=s.StatusLine,
+                receivedL=s.MilkInCupL,spillL=s.MilkSpilledL,paused=s.PourPausedMidway,poured=s.PourSuccess,
+                turns=s.LidTurnProgress,unlockedAndLifted=s.LidLiftedOff,depthM=s.CapInsertDepthM,inserted=s.CapSeated,
+                twoSupports=s.TrayCarriedByBothHands,delivered=s.TrayDelivered,slices=s.SliceThicknessesM.Count
+            }));
         }
 
         [Serializable] class Initial
@@ -102,11 +123,43 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         }
 
         public bool Replaying => playback!=null;
+        public string ReplayEndReason { get; private set; }
+        Frame prior;
         public void Replay(string path)
         {
             End();
+            prior=null;
+            ReplayEndReason="";
             playback=new StreamReader(path);
             source="Replay";
+        }
+        static bool ValidChannels(float[] values)
+        {
+            if(values==null || values.Length!=20) return false;
+            foreach(float v in values) if(!(v>=0 && v<=1)) return false;
+            return true;
+        }
+        string ValidateFrame(Frame frame)
+        {
+            if(frame==null || frame.schema!="hoi/2" || frame.dt!=Time.fixedDeltaTime ||
+                frame.step<=0 || double.IsInfinity(frame.fixedS) || !(frame.fixedS>=0) ||
+                string.IsNullOrWhiteSpace(frame.session) || string.IsNullOrWhiteSpace(frame.source))
+                return "invalid_frame";
+            if(prior!=null)
+            {
+                if(prior.source!=frame.source || prior.session!=frame.session) return "source_changed";
+                if(frame.step!=prior.step+1 || frame.fixedS<=prior.fixedS) return "discontinuous_input";
+            }
+            if(frame.targets==null || frame.targets.Length!=lab.ManualTargets.Count) return "target_changed";
+            for(int j=0;j<frame.targets.Length;j++)
+                if(frame.targets[j]!=lab.ManualTargets[j].objectId) return "target_changed";
+            var origin=lab.ManualArms.trackingOrigin;
+            if(!origin || !(origin.localToWorldMatrix==frame.origin) || (prior!=null && !(prior.origin==frame.origin)))
+                return "origin_changed";
+            var a=frame.input;
+            if(a==null || !a.leftTarget.IsFinite || !a.rightTarget.IsFinite ||
+                !ValidChannels(a.leftHandControls20) || !ValidChannels(a.rightHandControls20)) return "invalid_pose";
+            return "";
         }
         internal void Submit()
         {
@@ -115,25 +168,27 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             {
                 string line=playback.ReadLine();
                 if(!line.Contains("\"kind\":\"input\"")) continue;
-                var frame=JsonUtility.FromJson<Frame>(line);
-                if(frame.schema!="hoi/2" || frame.dt!=Time.fixedDeltaTime || frame.targets.Length!=lab.ManualTargets.Count)
-                    break;
-                for(int i=0;i<frame.targets.Length;i++)
-                    if(frame.targets[i]!=lab.ManualTargets[i].objectId){ StopReplay(); return; }
+                Frame frame;
+                try { frame=JsonUtility.FromJson<Frame>(line); }
+                catch(ArgumentException) { StopReplay("malformed_frame"); return; }
+                string refusal=ValidateFrame(frame);
+                if(refusal!=""){StopReplay(refusal);return;}
                 var arms=lab.ManualArms;
                 var a=frame.input;
-                if(!arms.TrySetJointAngles(SeatedHandSide.Left,a.leftTarget,out _,out _) ||
-                    !arms.TrySetJointAngles(SeatedHandSide.Right,a.rightTarget,out _,out _) ||
+                if(!arms.TrySetBilateralJointAngles(a.leftTarget,a.rightTarget,out _,out _) ||
                     !arms.TrySetHandControls(SeatedHandSide.Left,a.leftHandControls20) ||
-                    !arms.TrySetHandControls(SeatedHandSide.Right,a.rightHandControls20)) break;
+                    !arms.TrySetHandControls(SeatedHandSide.Right,a.rightHandControls20))
+                { StopReplay("arm_refused");return; }
                 lab.contactDriver.ManualIntent[0]=frame.left;
                 lab.contactDriver.ManualIntent[1]=frame.right;
+                prior=frame;
                 return;
             }
-            StopReplay();
+            StopReplay("finished");
         }
-        void StopReplay()
+        void StopReplay(string reason)
         {
+            ReplayEndReason=reason;
             lab.contactDriver.ManualIntent[0]=lab.contactDriver.ManualIntent[1]=false;
             End();
         }
@@ -240,10 +295,17 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 output.WriteLine(JsonUtility.ToJson(new View{kind="ui_repaint",frame=Time.frameCount,step=lastPaint,t=Time.realtimeSinceStartupAsDouble}));
             }
             if(!Overlay) return;
-            GUI.Box(new Rect(8,Screen.height-65,650,60),$"Desktop • {lab.experimentCamera.name} • frame {Time.frameCount} / step {lab.ManualStep} • {(paused?"paused":"live")} • F8 / F9");
-            for(int h=0;h<2;h++)
-                if(lab.contactDriver.TryGetManualGraspProximity((FingerContactHand)h,lab.ManualTargets[0].objectId,out var o))
-                    GUI.Label(new Rect(16+h*315,Screen.height-40,315,25),$"{(FingerContactHand)h} {o.MinimumSkinDistanceM*1000:F2} mm  {o.RejectionReason}");
+            float y=Screen.height-44-23*lab.ManualTargets.Count;
+            GUI.Box(new Rect(8,y,810,Screen.height-y-6),
+                $"Desktop • driven skeleton / raw joints N/A • {lab.experimentCamera.name} • frame {Time.frameCount} / step {lab.ManualStep} • {(paused?"paused":"live")} • F8 / F9");
+            foreach(var target in lab.ManualTargets)
+            {
+                y+=23;
+                for(int h=0;h<2;h++)
+                    if(lab.contactDriver.TryGetManualGraspProximity((FingerContactHand)h,target.objectId,out var o))
+                        GUI.Label(new Rect(16+h*400,y,397,24),
+                            $"{(FingerContactHand)h} #{target.objectId} {o.MinimumSkinDistanceM*1000:F2} mm  {o.RejectionReason}");
+            }
         }
         void OnEnableCamera() => Camera.onPostRender+=Draw;
         void Draw(Camera cam)
@@ -278,21 +340,51 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                     }
                     if(lab.executor.TryGetBinding(item.objectId,out var b) && b.Valid && (int)b.OwnerHand==h)
                         Segment(skin.rootBone.position,b.DesiredWorldPositionM,Color.red);
-                    foreach(var col in item.GetComponentsInChildren<Collider>())
+                }
+            }
+            foreach(var item in lab.ManualTargets)
+                foreach(var col in item.GetComponentsInChildren<Collider>())
+                {
+                    if(!col.enabled) continue;
+                    var tr=col.transform;
+                    if(col is BoxCollider box)
                     {
-                        var bounds=col.bounds;
                         for(int a=0;a<8;a++)
                         {
-                            var point=bounds.min+Vector3.Scale(bounds.size,new Vector3(a&1,(a>>1)&1,(a>>2)&1));
+                            var v=new Vector3(a&1,(a>>1)&1,(a>>2)&1)-Vector3.one*.5f;
+                            var point=box.center+Vector3.Scale(box.size,v);
                             for(int d=0;d<3;d++) if((a&(1<<d))==0)
                             {
-                                var end=point; end[d]+=bounds.size[d];
-                                Segment(point,end,Color.green);
+                                var end=point; end[d]+=box.size[d];
+                                Segment(tr.TransformPoint(point),tr.TransformPoint(end),Color.green);
                             }
                         }
                     }
+                    else if(col is SphereCollider sphere)
+                    {
+                        var scale=tr.lossyScale;
+                        float radius=sphere.radius*Mathf.Max(Mathf.Abs(scale.x),Mathf.Max(Mathf.Abs(scale.y),Mathf.Abs(scale.z)));
+                        var center=tr.TransformPoint(sphere.center);
+                        for(int d=0;d<3;d++)
+                        {
+                            var axis=Vector3.zero; axis[d]=1;
+                            var r=Vector3.zero; r[(d+1)%3]=radius;
+                            for(int k=0;k<32;k++)
+                                Segment(center+Quaternion.AngleAxis(k*11.25f,axis)*r,
+                                    center+Quaternion.AngleAxis((k+1)*11.25f,axis)*r,Color.green);
+                        }
+                    }
+                    else if(col is MeshCollider mc && mc.sharedMesh && mc.sharedMesh.isReadable)
+                    {
+                        var mesh=mc.sharedMesh;
+                        var v=mesh.vertices;
+                        var tri=mesh.triangles;
+                        for(int k=0;k+2<tri.Length;k+=3)
+                            for(int d=0;d<3;d++)
+                                Segment(tr.TransformPoint(v[tri[k+d]]),
+                                    tr.TransformPoint(v[tri[k+(d+1)%3]]),Color.green);
+                    }
                 }
-            }
             GL.End();
             GL.PopMatrix();
         }

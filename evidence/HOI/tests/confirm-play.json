@@ -1,0 +1,20 @@
+{
+  "tag": "confirm-play",
+  "shutdownTimeout": false,
+  "platform": "PlayMode",
+  "assembly": "Neuralife.VirtualHand.PlayTests;Neuralife.EyeTracking.PlayTests",
+  "filter": "HoiDeskPlayTests;TwoFingerPianoUnisonOnlyStopsAtLastRelease;PhysicalGraspPhysicsPlayModeTests",
+  "method": "",
+  "target": "",
+  "head": "2a55a02919464c776ba7005714ab1019e94f3be9",
+  "started": "2026-12-15T04:11:25.6548270Z",
+  "exitCode": 0,
+  "logSha256": "A5501FCE94AA94F5F155CB454BD237B3078D8CCC8EA508FDFD8BE4ADC5C27441",
+  "total": "14",
+  "passed": "14",
+  "failed": "0",
+  "skipped": "0",
+  "inconclusive": "0",
+  "result": "Passed",
+  "exceptions": []
+}

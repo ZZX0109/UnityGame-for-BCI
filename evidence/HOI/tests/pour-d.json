@@ -1,0 +1,23 @@
+{
+  "tag": "pour-d",
+  "shutdownTimeout": false,
+  "platform": "PlayMode",
+  "assembly": "Neuralife.VirtualHand.PlayTests;Neuralife.EyeTracking.PlayTests",
+  "filter": "PourWithWristAndFingerInput;TwoFingerPianoUnisonOnlyStopsAtLastRelease",
+  "method": "",
+  "target": "",
+  "head": "fdb8dbbcb61cbb4ecb8a3dd3f696b76d8bab3210",
+  "started": "2026-12-15T04:00:57.2181958Z",
+  "exitCode": 2,
+  "logSha256": "9C89C32FB0958D633FA7D518810CC2FD8F4C5163AB72068CE34CF64EA12E620C",
+  "total": "2",
+  "passed": "0",
+  "failed": "2",
+  "skipped": "0",
+  "inconclusive": "0",
+  "result": "Failed(Child)",
+  "exceptions": [
+    "Neuralife.VirtualHand.PlayTests.CODEXH12005ScenePlayModeTests.TwoFingerPianoUnisonOnlyStopsAtLastRelease Failed   onsets=1 terminals=0 refusals=0 open=1 activeNotes=1\n  Expected: 2\n  But was:  1\n",
+    "Neuralife.VirtualHand.PlayTests.HoiAdlInputTests.PourWithWristAndFingerInput Failed Wrist command refused "
+  ]
+}
