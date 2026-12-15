@@ -21,7 +21,7 @@ namespace Neuralife.Wheelchair
         string blocked;
         Vector2 blockedDirection;
         Vector3 blockedPosition;
-        bool valid;
+        public bool InputValid { get; private set; }
 
         public void Observe(Transform axle, DriveSample sample, bool authorized, float v, float omega,
                             string hit, float dt, TrialRecorder log)
@@ -40,10 +40,10 @@ namespace Neuralife.Wheelchair
                 blockedDirection = sample.Axis.normalized;
                 blockedPosition = axle.position;
             }
-            if (sample.Valid != valid)
+            if (sample.Valid != InputValid)
             {
-                valid = sample.Valid;
-                log.Event(valid ? "input_valid" : "input_lost");
+                InputValid = sample.Valid;
+                log.Event(InputValid ? "input_valid" : "input_lost");
             }
 
             var p = axle.position;
@@ -58,7 +58,7 @@ namespace Neuralife.Wheelchair
             if (PassedDoor && p.z < 2.94f) PassedDoor = false;
             Distance = Vector2.Distance(new Vector2(p.x,p.z),Target);
             HeadingError = Mathf.DeltaAngle(90,yaw);
-            if (!valid || authorized) Parked = false;
+            if (!InputValid || authorized) Parked = false;
             else if (sample.Park && !Parked)
             {
                 Parked = true;

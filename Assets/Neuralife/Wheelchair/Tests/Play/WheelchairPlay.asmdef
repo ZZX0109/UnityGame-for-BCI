@@ -1,1 +1,1 @@
-{"name":"Neuralife.Wheelchair.PlayTests","references":["Neuralife.Wheelchair"],"optionalUnityReferences":["TestAssemblies"]}
+{"name":"Neuralife.Wheelchair.PlayTests","references":["Neuralife.Wheelchair","Unity.InputSystem","Unity.InputSystem.TestFramework"],"optionalUnityReferences":["TestAssemblies"]}

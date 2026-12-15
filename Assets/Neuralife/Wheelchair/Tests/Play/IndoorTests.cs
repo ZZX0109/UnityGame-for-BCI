@@ -1,8 +1,11 @@
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
 using UnityEngine.TestTools;
 using UnityEngine.SceneManagement;
 using System.Collections;
+using System.Linq;
 
 namespace Neuralife.Wheelchair.Tests
 {
@@ -36,6 +39,137 @@ namespace Neuralife.Wheelchair.Tests
             var input = new DriveSample { Axis = new Vector2(x,y), Confirm = confirm, Park = park, Valid = valid };
             for (int i=0; i<count; i++)
                 room.Advance(input,"Replay","BuildOutput/Wheelchair");
+        }
+
+        // Exercise the desktop Update -> FixedUpdate path with synthetic Input System
+        // devices. Never place the axle at the destination or inject DriveSamples.
+        delegate void MouseSteps(Vector2 push, bool held = true, Key key = Key.None, int count = 1);
+
+        void WithMouse(System.Action<MouseSteps> run)
+        {
+            var fixture = new InputTestFixture();
+            fixture.Setup();
+            try
+            {
+                var mouse = InputSystem.AddDevice<Mouse>();
+                var keyboard = InputSystem.AddDevice<Keyboard>();
+                room.enabled = false;
+                room.SendMessage("LateUpdate");
+                var camera = Camera.main;
+                var cap = axle.GetComponentsInChildren<Renderer>().Single(r => r.name == "Top");
+                Vector2 center = camera.WorldToScreenPoint(cap.bounds.center);
+                float radius = Mathf.Clamp(Screen.height*.105f,48,140);
+                void Frames(Vector2 push, bool held, Key key, int count)
+                {
+                    for (int i=0; i<count; i++)
+                    {
+                        InputSystem.QueueStateEvent(mouse, new MouseState {
+                            position = center + push*radius
+                        }.WithButton(MouseButton.Left,held));
+                        InputSystem.QueueStateEvent(keyboard,key == Key.None ? default : new KeyboardState(key));
+                        InputSystem.Update();
+                        room.SendMessage("Update");
+                        room.SendMessage("FixedUpdate");
+                    }
+                }
+                Frames(Vector2.zero,true,Key.None,1);
+                Assert.IsTrue(room.Authorized,"Valid grab at the projected joystick cap");
+                run(Frames);
+                room.FlushTrial();
+                Debug.Log("Synthetic mouse trial: "+room.TrialFolder);
+            }
+            finally { fixture.TearDown(); }
+        }
+
+        [TestCase(.9f)]
+        [TestCase(.8f)]
+        [TestCase(1.1f)]
+        public void MouseDrivesThroughDoorThenDocksOnce(float width)
+        {
+            room.SetDoor(width);
+            WithMouse(step =>
+            {
+                step(Vector2.up,count:405);
+                step(Vector2.zero,held:false);
+                Assert.IsTrue(room.Task.PassedDoor);
+                Assert.AreEqual("Parked",room.DriveStatus);
+                Assert.IsTrue(room.Task.Parked);
+                Assert.IsFalse(room.Task.Docked);
+                step(Vector2.zero);
+                step(Vector2.right,count:129);
+                step(Vector2.up,count:152);
+                Assert.LessOrEqual(room.Task.Distance,.10f);
+                Assert.LessOrEqual(Mathf.Abs(room.Task.HeadingError),10f);
+                step(Vector2.zero,held:false,count:24);
+                Assert.IsTrue(room.Task.Parked);
+                Assert.IsFalse(room.Authorized);
+                Assert.IsFalse(room.Task.Docked);
+                step(Vector2.zero,held:false);
+                Assert.IsTrue(room.Task.Docked);
+                Assert.AreEqual("DOCKED",room.DriveStatus);
+                step(Vector2.zero,held:false,count:3);
+                room.FlushTrial();
+                var events = ReadLog("events.csv");
+                Assert.AreEqual(1,System.Text.RegularExpressions.Regex.Matches(events,",docked,").Count);
+                StringAssert.Contains(",door_cleared,",events);
+                Assert.Less(events.IndexOf(",door_cleared,"), events.IndexOf(",park,"));
+                StringAssert.DoesNotContain(",blocked_start,",events);
+            });
+        }
+
+        [Test]
+        public void MouseNarrowDoorBlocksThenReverses()
+        {
+            room.SetDoor(.6f);
+            WithMouse(step =>
+            {
+                step(Vector2.up,count:380);
+                var blockedZ = axle.position.z;
+                Assert.Less(blockedZ,3);
+                Assert.IsNotNull(room.Guard.Hit);
+                step(Vector2.down,count:40);
+                Assert.Less(axle.position.z,blockedZ);
+                step(Vector2.zero,held:false,count:25);
+                Assert.IsTrue(room.Task.Parked);
+                Assert.IsFalse(room.Task.Docked);
+                Assert.IsFalse(room.Task.PassedDoor);
+            });
+        }
+
+        [Test]
+        public void MouseInterruptionOverridesParkingAndRequiresFreshGrip()
+        {
+            WithMouse(step =>
+            {
+                step(Vector2.up,count:8);
+                var stopped = axle.position;
+                step(Vector2.down*100,false,Key.Space,1);
+                Assert.IsFalse(room.Authorized);
+                Assert.IsFalse(room.Task.Parked,"Out-of-window release and Space must interrupt, not park");
+                Assert.AreEqual("Input interrupted",room.DriveStatus);
+                step(Vector2.up,count:3);
+                step(Vector2.zero);
+                Assert.IsFalse(room.Authorized,"Returning to center still held cannot authorize");
+                Assert.AreEqual("Stopped",room.DriveStatus);
+                step(Vector2.zero,held:false);
+                step(Vector2.zero);
+                Assert.IsTrue(room.Authorized);
+                step(Vector2.up,true,Key.Space,3);
+                Assert.IsTrue(room.Task.Parked);
+                Assert.IsFalse(room.Authorized);
+                Assert.AreEqual(stopped,axle.position);
+                room.FlushTrial();
+                var events = ReadLog("events.csv");
+                StringAssert.Contains(",input_lost,",events);
+                Assert.AreEqual(1,System.Text.RegularExpressions.Regex.Matches(events,",park,").Count);
+                Assert.AreEqual(1,ReadLog("drive.csv").TrimEnd().Split('\n').Skip(1)
+                    .Count(row => row.Split(',')[17] == "True"),"Space is one park pulse");
+                room.SendMessage("OnApplicationFocus",false);
+                room.SendMessage("OnApplicationFocus",true);
+                step(Vector2.zero,held:false);
+                Assert.IsFalse(room.Task.Parked,"A short interruption must cancel even a latched park");
+                Assert.AreEqual("Input interrupted",room.DriveStatus);
+            });
         }
 
         [Test]
