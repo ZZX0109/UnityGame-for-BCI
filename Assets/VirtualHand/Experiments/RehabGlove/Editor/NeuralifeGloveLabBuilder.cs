@@ -1,3 +1,4 @@
+#if UNITY_EDITOR
 // Rehab glove module r4: builds the NeuralifeGloveLab scene (work-order
 // module 3). Follows the accepted GraspGeometryLabBuilder pattern: a
 // MenuItem-built, deterministic scene wired from the real Elena
@@ -137,3 +138,6 @@ namespace Neuralife.VirtualHand.RehabGlove.Editor
         }
     }
 }
+
+
+#endif

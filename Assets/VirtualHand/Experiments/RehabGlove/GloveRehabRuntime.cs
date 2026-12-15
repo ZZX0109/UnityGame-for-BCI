@@ -55,7 +55,56 @@ namespace Neuralife.VirtualHand.RehabGlove
 
         GloveSmoother _smoother = new GloveSmoother(0.35f);
         GloveCalibration _calibration = new GloveCalibration();
-        SimulatedGloveSource _source;
+        IGloveDataSource _source;
+        public readonly GloveFrame[] Raw = new GloveFrame[2], Processed = new GloveFrame[2];
+        public readonly SampleStatus[] Status = new SampleStatus[2];
+        public readonly FitProfile[] Fit = new FitProfile[2];
+        public bool personalized;
+        public Exercise presentation = Exercise.Finger;
+        readonly float[] bounded = new float[5];
+        public double maxAge = .3;
+        public void Bind(IGloveDataSource source)
+        {
+            _source = source ?? throw new ArgumentNullException(nameof(source));
+            _smoother = new GloveSmoother(smoothingAlpha);
+            _limiter = null;
+            _calibration = new GloveCalibration();
+            for (int i = 0; i < 2; i++)
+            {
+                Raw[i] = Processed[i] = null; _hasFrame[i] = false; Status[i] = SampleStatus.Missing;
+                Fit[i] = null;
+            }
+        }
+        public void Display(GloveFrame frame)
+        {
+            int i = frame.Hand == SeatedHandSide.Right ? 1 : 0;
+            StoreFrame(i, frame);
+            _hasFrame[i] = true;
+            PoseChannels(frame);
+        }
+        internal void PoseChannels(GloveFrame frame)
+        {
+            int i = frame.Hand == SeatedHandSide.Right ? 1 : 0;
+            if (personalized)
+            {
+                // Only constrain visual joint travel. Observations remain unchanged for scoring.
+                for (int j = 0; j < 5; j++)
+                {
+                    float limit = presentation switch
+                    {
+                        Exercise.Ball => j == 0 ? .91f : j == 1 ? 1 : .76f,
+                        Exercise.Opposition => j == 0 ? .57f : j == 1 ? .645f : 1,
+                        Exercise.Cup => j == 0 ? .68f : j == 1 ? .958f : .699f,
+                        _ => 1
+                    };
+                    bounded[j] = Mathf.Min(limit, FitProfile.Response(frame.Bend[j], Fit[i]?.middle[j] ?? .5f) * (presentation == Exercise.Cup ? 1.52f : 1));
+                }
+                FitProfile.Map(bounded, _channels[i], null);
+            }
+            else Array.Copy(GloveToChannels.Map(frame), _channels[i], 20);
+            var rig = i == 1 ? rightDriver : leftDriver;
+            if (rig != null) rig.SetControls(_channels[i]);
+        }
         readonly GloveLatencyMonitor[] _latency =
         {
             new GloveLatencyMonitor(), new GloveLatencyMonitor(),
@@ -77,7 +126,7 @@ namespace Neuralife.VirtualHand.RehabGlove
         };
         readonly bool[] _lastConnected = { true, true };
         readonly bool[] _hasFrame = { false, false };
-        GloveFrame _mirrorScratch;
+        public float[] Channels(int side) => _channels[side];
 
         public bool IsCalibrated => _calibration.IsCalibrated;
         public bool LeftConnected { get; private set; }
@@ -100,7 +149,7 @@ namespace Neuralife.VirtualHand.RehabGlove
             if (mirrorEnabled) ApplyMirror(timeS);
         }
 
-        SimulatedGloveSource EnsureSource() =>
+        IGloveDataSource EnsureSource() =>
             _source ??= new SimulatedGloveSource(initialMode);
 
         void PollHand(SeatedHandSide hand, HandRigDriver driver,
@@ -109,25 +158,34 @@ namespace Neuralife.VirtualHand.RehabGlove
             var connected = EnsureSource().TryReadFrame(hand, timeS,
                 out var raw);
             var idx = hand == SeatedHandSide.Left ? 0 : 1;
-            if (_lastConnected[idx] != connected)
+            var status = SampleGate.Check(connected, raw, Raw[idx], hand, timeS, maxAge, EnsureSource().IsConnected);
+            if (status == SampleStatus.Fresh && raw.Provenance != _source.Provenance) status = SampleStatus.Invalid;
+            Status[idx] = status;
+            _lastConnected[idx] = status == SampleStatus.Fresh || status == SampleStatus.Missing;
+            LeftConnected = _lastConnected[0]; RightConnected = _lastConnected[1];
+            _hasFrame[idx] = false;
+            Processed[idx] = null;
+            if (status != SampleStatus.Fresh)
             {
-                _lastConnected[idx] = connected;
-                _hasFrame[idx] = false;
-                if (connected) _limiter?.Reset();
-            }
-            LeftConnected = _lastConnected[0];
-            RightConnected = _lastConnected[1];
-            if (!connected)
-            {
-                // stale pose held; the HUD shows the drop-out
+                if (status == SampleStatus.Disconnected) Raw[idx] = null;
+                if (status != SampleStatus.Missing) { _smoother.Clear(idx); _limiter?.Reset(idx); }
                 return;
             }
+            // A fresh sample may itself follow a long gap (e.g. app suspended).
+            if (Raw[idx] != null && raw.TimeS - Raw[idx].TimeS > maxAge)
+            {
+                _smoother.Clear(idx);
+                _limiter?.Reset(idx);
+            }
+            raw = raw.Clone();
+            raw.Origin = raw.Provenance;
+            Raw[idx] = raw;
             _latency[idx].Observe(raw.TimeS, timeS);
             if (recordFrames) Recorder.Record(raw);
 
-            var frame = _smoother.Filter(raw);
+            var frame = _smoother.Filter(raw, personalized);
             for (var f = 0; f < GloveFingers.Count; f++)
-                frame.Bend[f] = _calibration.Normalize(hand, f,
+                frame.Bend[f] = Fit[idx] != null ? Fit[idx].Normalize(f, frame.Bend[f]) : _calibration.Normalize(hand, f,
                     frame.Bend[f]);
             if (rateLimitPerSec > 0f)
             {
@@ -136,14 +194,9 @@ namespace Neuralife.VirtualHand.RehabGlove
                     _limiter = new GloveKinematicLimiter(rateLimitPerSec);
                 frame = _limiter.Apply(frame);
             }
-            StoreFrame(idx, frame);
+            Processed[idx] = frame;
             if (recordFrames) Recorder.Record(frame);
-            var mapped = GloveToChannels.Map(frame);
-            Array.Copy(mapped, _channels[idx], mapped.Length);
-            _hasFrame[idx] = true;
-
-            if (driver != null && _hasFrame[idx])
-                driver.SetControls(_channels[idx]);
+            if (!mirrorEnabled || mirrorHealthyHand == hand) Display(frame);
         }
 
         void StoreFrame(int idx, GloveFrame frame)
@@ -160,28 +213,11 @@ namespace Neuralife.VirtualHand.RehabGlove
             var affected = GloveMirror.Other(mirrorHealthyHand);
             var aIdx = hIdx == 0 ? 1 : 0;
 
-            if (_mirrorScratch == null)
-                _mirrorScratch = new GloveFrame
-                {
-                    Bend = new float[GloveFingers.Count],
-                };
-            _mirrorScratch.Hand = mirrorHealthyHand;
-            _mirrorScratch.TimeS = timeS;
-            _mirrorScratch.Provenance = _lane[hIdx];
-            _mirrorScratch.SourceId = SimulatedGloveSource.SourceName;
-            for (var f = 0; f < GloveFingers.Count; f++)
-                _mirrorScratch.Bend[f] = _bends[hIdx][f];
-
-            var mirrored = GloveMirror.Mirror(_mirrorScratch, affected,
+            var mirrored = GloveMirror.Mirror(Processed[hIdx], affected,
                 mirrorGain);
-            StoreFrame(aIdx, mirrored);
+            mirrored.Mirror = true;
             if (recordFrames) Recorder.Record(mirrored);
-            var mapped = GloveToChannels.Map(mirrored);
-            Array.Copy(mapped, _channels[aIdx], mapped.Length);
-            _hasFrame[aIdx] = true;
-            var driver = affected == SeatedHandSide.Left
-                ? leftDriver : rightDriver;
-            if (driver != null) driver.SetControls(_channels[aIdx]);
+            Display(mirrored);
         }
 
         /// <summary>The pipeline's five bends of the last frame for one
@@ -228,6 +264,6 @@ namespace Neuralife.VirtualHand.RehabGlove
         }
 
         public void SetMode(SimulatedGloveSource.Mode mode) =>
-            EnsureSource().SetMode(mode);
+            (EnsureSource() as SimulatedGloveSource)?.SetMode(mode);
     }
 }

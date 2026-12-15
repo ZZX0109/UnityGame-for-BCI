@@ -7,10 +7,8 @@
 //
 //   participation = activeWork / (activeWork + assistedWork)
 //
-// Work is |dbend| summed over fingers per tick, weighted by the tick
-// duration, so a sparse logger cannot dilute the index. Each tick
-// carries its own assist flag from the caller (the runtime knows which
-// lane drove the hand; a real device-assist adapter would assert it).
+// Work is |dbend| summed over fingers. Time only contributes to duration totals.
+// Labels describe observation conditions and cannot establish voluntary contribution.
 // An optional EMG activation proxy (0..1, seam for the P2 BCI module)
 // is accumulated as descriptive co-statistics but is NOT mixed into
 // the index — no fusion claims before the fusion algorithm exists.

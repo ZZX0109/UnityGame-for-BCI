@@ -2,6 +2,7 @@
   "name": "Neuralife.VirtualHand.PlayTests",
   "rootNamespace": "Neuralife.VirtualHand.PlayTests",
   "references": [
+    "Neuralife.VirtualHand.RehabGlove",
     "Neuralife.VirtualHand.Runtime",
     "Neuralife.VirtualHand.ContactGrasp",
     "Neuralife.VirtualHand.PhysicalGrasp",

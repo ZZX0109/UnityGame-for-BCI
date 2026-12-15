@@ -2,10 +2,7 @@
 // items 4 and 5) on the r8 task base — pure state machines, no scene,
 // EditMode-drivable.
 //
-// GlovePinchTask   — 捏取: thumb AND index must both reach the pinch
-//                    bend window and hold (the other three fingers are
-//                    not constrained: a real pinch leaves them free).
-//                    One unit per rep; N reps.
+// GlovePinchTask — isolated thumb/index flexion, never a physical contact measurement.
 // GloveBimanualTask— 双手协作: both hands' mean bends must enter the
 //                    target window AND stay within the symmetry
 //                    tolerance of each other (mirror-training core).
@@ -23,6 +20,7 @@ namespace Neuralife.VirtualHand.RehabGlove
     public sealed class GlovePinchTask : GloveTaskBase
     {
         readonly float _minBend;
+        bool waitForOpen;
 
         public GlovePinchTask(SeatedHandSide hand, int reps = 3,
             float minBend = 0.5f, double holdSeconds = 1.0)
@@ -38,13 +36,14 @@ namespace Neuralife.VirtualHand.RehabGlove
         {
             var thumb = Mathf.Clamp01(frame.Bend[GloveFingers.Thumb]);
             var index = Mathf.Clamp01(frame.Bend[GloveFingers.Index]);
-            return thumb >= _minBend && index >= _minBend;
+            if (thumb <= .25f && index <= .25f) waitForOpen = false;
+            return !waitForOpen && !frame.Mirror && thumb >= _minBend && index >= _minBend &&
+                frame.Bend[2] < .3f && frame.Bend[3] < .3f && frame.Bend[4] < .3f;
         }
 
         protected override void OnUnitCompleted()
         {
-            // a rep is one held pinch; the operator resets by opening
-            // the pinch (target zone exits), which r8's base handles
+            waitForOpen = true;
         }
     }
 
@@ -64,7 +63,7 @@ namespace Neuralife.VirtualHand.RehabGlove
         readonly int _reps;
         readonly float[] _rightBend = new float[GloveFingers.Count];
         readonly float[] _leftBend = new float[GloveFingers.Count];
-        double _heldSeconds, _lastTimeS = double.NaN;
+        double _heldSeconds;
         double _lastLeftTimeS = double.NaN, _lastRightTimeS = double.NaN;
         GloveTaskState _state;
         int _repsCompleted;
@@ -110,17 +109,18 @@ namespace Neuralife.VirtualHand.RehabGlove
             if (_state == GloveTaskState.Completed) return;
 
             bool left = frame.Hand == SeatedHandSide.Left;
-            if (frame.Mirror || !frame.Sane()) { _heldSeconds=0; paired=double.NaN; _hasLeft=_hasRight=false; return; }
-            if (left) { Store(_leftBend,frame);_lastLeftTimeS=frame.TimeS; _hasLeft=true; }
-            else { Store(_rightBend,frame);_lastRightTimeS=frame.TimeS; _hasRight=true; }
+            if (frame.Mirror || !frame.Sane() || frame.TimeS <= (left ? _lastLeftTimeS : _lastRightTimeS)) { _heldSeconds = 0; paired = double.NaN; _hasLeft = _hasRight = false; return; }
+            if (left) { Store(_leftBend, frame); _lastLeftTimeS = frame.TimeS; _hasLeft = true; }
+            else { Store(_rightBend, frame); _lastRightTimeS = frame.TimeS; _hasRight = true; }
             if (!_hasLeft || !_hasRight) return;
-            if (Math.Abs(_lastLeftTimeS-_lastRightTimeS)>.05) {paired=double.NaN;_heldSeconds=0;return;}
-            double now=Math.Max(_lastLeftTimeS,_lastRightTimeS);
-            if (!double.IsNaN(paired) && now>paired) Advance(now,paired);
-            paired=now;
-            _hasLeft=_hasRight=false;
+            if (Math.Abs(_lastLeftTimeS - _lastRightTimeS) > .05) { paired = double.NaN; _heldSeconds = 0; return; }
+            double now = Math.Max(_lastLeftTimeS, _lastRightTimeS);
+            if (now - paired > .5) _heldSeconds = 0;
+            else if (!double.IsNaN(paired) && now > paired) Advance(now, paired);
+            paired = now;
+            _hasLeft = _hasRight = false;
         }
-        double paired=double.NaN;
+        double paired = double.NaN;
         bool needsRelease;
 
         static void Store(float[] slot, GloveFrame frame)
@@ -136,9 +136,9 @@ namespace Neuralife.VirtualHand.RehabGlove
             if (dt <= 0) return;
             var leftMean = Mean(_leftBend);
             var rightMean = Mean(_rightBend);
-            if(needsRelease)
+            if (needsRelease)
             {
-                if(leftMean<=.35f && rightMean<=.35f)needsRelease=false;
+                if (leftMean <= .35f && rightMean <= .35f) needsRelease = false;
                 return;
             }
             var inZone =
@@ -151,7 +151,7 @@ namespace Neuralife.VirtualHand.RehabGlove
                 _state = GloveTaskState.Holding;
                 if (_heldSeconds >= _holdSeconds)
                 {
-                    _repsCompleted++; needsRelease=true;
+                    _repsCompleted++; needsRelease = true;
                     _heldSeconds = 0;
                     _state = GloveTaskState.Waiting;
                     if (_repsCompleted >= _reps)

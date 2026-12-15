@@ -35,18 +35,8 @@ namespace Neuralife.VirtualHand.Tests
             _controller.taskType = GloveTrainingTaskType.GraspRelease;
             _controller.reps = 1;
             _controller.holdSeconds = 0.4f;
-            // the EMA floor of the trigger-fist oscillation is ≈0.26,
-            // so the default 0.2 release zone is unreachable — the
-            // operator raises it (that is why the field is exposed)
             _controller.releaseBend = 0.35f;
             _controller.ResetTask();
-
-            // trigger-fist mode cycles the mean bend 0→1→0 continuously
-            // (note: the runtime polls both hands per tick, so the
-            // trigger advances twice per controller tick). Rather than
-            // pinning exact zone timings against the EMA lag, run 10s
-            // — several full cycles — and require completion of both
-            // 0.4s holds somewhere within them.
             _runtime.SetMode(SimulatedGloveSource.Mode.TriggerFist);
             _runtime.Tick(0.0);
             _controller.TickTraining(0.01);
@@ -88,7 +78,7 @@ namespace Neuralife.VirtualHand.Tests
         }
 
         [Test]
-        public void PinchTask_TriggerFistIncludesPinch()
+        public void PinchTask_FistRejectedAndIsolatedFlexionAccepted()
         {
             _controller.taskType = GloveTrainingTaskType.Pinch;
             _controller.reps = 1;
@@ -98,15 +88,21 @@ namespace Neuralife.VirtualHand.Tests
             _runtime.SetMode(SimulatedGloveSource.Mode.TriggerFist);
             _runtime.Tick(0.0);
             _controller.TickTraining(0.01);
-            // pinch zone (thumb&index ≥ 0.5) spans t∈[1.0,3.0] of the
-            // 4s fist cycle — 2s ≥ 0.7s of hold
             for (var i = 1; i <= 16; i++)
             {
                 _runtime.Tick(i * 0.25);
                 _controller.TickTraining(i * 0.25 + 0.01);
             }
-            Assert.AreEqual(1, _controller.UnitsCompleted,
-                "a full fist includes a thumb+index pinch");
+            Assert.AreEqual(0,_controller.UnitsCompleted,"whole-hand flexion cannot qualify");
+            var source=new PracticeSource{info=new SessionInfo{task=Exercise.Opposition,hand=SeatedHandSide.Right}};
+            _runtime.Bind(source);
+            for(int i=17;i<=24;i++)
+            {
+                source.values[1][0]=source.values[1][1]=.8f;
+                _runtime.Tick(i*.25);
+                _controller.TickTraining(i*.25+.01);
+            }
+            Assert.AreEqual(1,_controller.UnitsCompleted,"isolated thumb and index flexion");
             Assert.AreEqual(GloveTaskState.Completed, _controller.State);
         }
 

@@ -41,14 +41,13 @@ namespace Neuralife.VirtualHand.RehabGlove
         GlovePerformanceAnalyzer _performance;
         GloveParticipationAnalyzer _participation;
         GloveSessionClassifier _classifier;
-        GloveFrame _scratch;
         double _lastTimeS = double.NaN;
         bool _started;
 
         public GloveSessionClassifier Classifier => _classifier;
         public int FramesObserved => _performance?.FrameCount ?? 0;
 
-        void Awake() => ResetSession(GloveProvenance.Estimated);
+        public void EndSession() => _started = false;
 
         /// <summary>Starts a fresh assessment session for one lane.
         /// Call after the runtime's pipeline lane is known (the
@@ -59,11 +58,6 @@ namespace Neuralife.VirtualHand.RehabGlove
                 lane);
             _participation = new GloveParticipationAnalyzer(assessedHand);
             _classifier = new GloveSessionClassifier(assessedHand);
-            _scratch = new GloveFrame
-            {
-                Hand = assessedHand,
-                Bend = new float[GloveFingers.Count],
-            };
             _lastTimeS = double.NaN;
             _started = true;
         }
@@ -74,20 +68,16 @@ namespace Neuralife.VirtualHand.RehabGlove
         public void TickAssessment(double timeS)
         {
             if (!_started || runtime == null) return;
-            if (!runtime.TryGetBends(assessedHand, out var bends)) return;
+            var observation=runtime.Processed[assessedHand==SeatedHandSide.Left?0:1];
+            if (observation==null || observation.Mirror) return;
+            timeS=observation.TimeS;
             if (!double.IsNaN(_lastTimeS) && timeS <= _lastTimeS) return;
             _lastTimeS = timeS;
 
-            _scratch.TimeS = timeS;
-            _scratch.Provenance = runtime.GetLastProvenance(assessedHand);
-            _scratch.SourceId = "assessment";
-            for (var f = 0; f < GloveFingers.Count; f++)
-                _scratch.Bend[f] = bends[f];
-
-            _performance.Observe(_scratch);
-            _participation.Observe(_scratch, deviceAssisted,
+            _performance.Observe(observation);
+            _participation.Observe(observation, deviceAssisted,
                 PollEmg(timeS));
-            _classifier.Observe(_scratch, deviceAssisted);
+            _classifier.Observe(observation, deviceAssisted);
         }
 
         /// <summary>EMG proxy priority: a connected aux source wins,

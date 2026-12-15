@@ -1,0 +1,12 @@
+seconds,event,phase,completed
+0,start,Open,0
+0,advance,Approach,0
+0.53333333333333333,advance,Hold,0
+0.9,disconnect,Open,0
+4.9,advance,Open,0
+6.4,advance,Approach,0
+8.5333333333333332,advance,Hold,0
+9.5333333333333332,advance,Release,0
+10.4,advance,Confirm,0
+11.4,advance,Approach,1
+11.966666666666667,fixture,Approach,1

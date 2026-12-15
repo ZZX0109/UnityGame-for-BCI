@@ -1,8 +1,9 @@
+#if UNITY_EDITOR
 // Rehab glove module r15: builds the NeuralifeRehabTrainingLab scene
 // (module 6, item 3 — the four-mode integration). Real Elena
 // FirstPersonHands + GloveRehabRuntime + GloveTrainingController (four
 // task engines) + GloveAssessmentController + GloveIntentAssist (mode
-// 4's permit drives the assist flag) + GloveHud + first-person camera.
+// 4's permit is software-only) + GloveHud + first-person camera.
 // Same accepted recipe as the r4/r9 builders. Descriptive software
 // scoring only; no clinical claim.
 using System;
@@ -98,7 +99,7 @@ namespace Neuralife.VirtualHand.RehabGlove.Editor
             var intent = intentObject.AddComponent<GloveIntentAssist>();
             intent.runtime = runtime;
             intent.assessment = assessment;
-            intent.auxSource = new SimulatedEmgSource();
+            // Deliberately no auxiliary signal without a connected source.
 
             var hudObject = new GameObject("GloveHud");
             hudObject.transform.SetParent(root.transform, false);
@@ -130,3 +131,6 @@ namespace Neuralife.VirtualHand.RehabGlove.Editor
         }
     }
 }
+
+
+#endif

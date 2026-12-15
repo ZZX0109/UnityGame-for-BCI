@@ -1,0 +1,16 @@
+seconds,event,phase,completed
+0,start,Open,0
+0,advance,Approach,0
+0.53333333333333333,advance,Hold,0
+1.5333333333333334,advance,Release,0
+2.4,advance,Confirm,0
+3.4,advance,Approach,1
+4.5333333333333332,advance,Hold,1
+5.5333333333333332,advance,Release,1
+6.4,advance,Confirm,1
+7.4,advance,Approach,2
+8.5333333333333332,advance,Hold,2
+9.5333333333333332,advance,Release,2
+10.4,advance,Confirm,2
+11.4,advance,Complete,3
+11.966666666666667,fixture,Complete,3
