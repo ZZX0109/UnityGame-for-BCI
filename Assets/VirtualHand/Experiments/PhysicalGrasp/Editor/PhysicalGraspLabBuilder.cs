@@ -191,7 +191,7 @@ namespace Neuralife.VirtualHand.Editor
         /// pips are dark sphere studs so the "which face is up" read
         /// is unambiguous on camera and on device.
         /// </summary>
-        static PhysicalGraspBody CreateDie(Transform parent, float sizeM)
+        static Rigidbody CreateDie(Transform parent, float sizeM)
         {
             GameObject die = GameObject.CreatePrimitive(PrimitiveType.Cube);
             die.name = "InHand_Die";
@@ -215,16 +215,8 @@ namespace Neuralife.VirtualHand.Editor
             CreatePipCluster(die.transform, Vector3.up, 5, sizeM,
                 pipColor);
 
-            var profile = die.AddComponent<PhysicalGraspBody>();
-            profile.objectId = 11;
-            profile.body = body;
-            profile.colliders = die.GetComponentsInChildren<Collider>()
-                .Where(value => value != null && !value.isTrigger).ToArray();
-            var graspTarget = die.AddComponent<GraspGeometryTarget>();
-            graspTarget.targetId = "inhand_die";
-            graspTarget.shape = GraspGeometryTarget.SurfaceShape.Box;
-            graspTarget.boxSizeM = new Vector3(sizeM, sizeM, sizeM);
-            return profile;
+            die.SetActive(false);
+            return body;
         }
 
         static void CreatePipCluster(Transform die, Vector3 faceNormal,
@@ -248,10 +240,11 @@ namespace Neuralife.VirtualHand.Editor
                                faceNormal == Vector3.left
                     ? Vector3.forward
                     : Vector3.right;
-                pip.transform.localPosition = local +
-                    side * offset.x + Vector3.up * offset.y;
+                pip.GetComponent<Collider>().enabled = false;
+                pip.transform.localPosition = (local +
+                    side * offset.x + (faceNormal == Vector3.up ? Vector3.forward : Vector3.up) * offset.y) / sizeM;
                 pip.transform.localScale = new Vector3(pipRadius * 2f,
-                    pipRadius * 2f, pipRadius * 2f);
+                    pipRadius * 2f, pipRadius * 2f) / sizeM;
                 pip.GetComponent<Renderer>().sharedMaterial = pipMaterial;
             }
         }
@@ -295,7 +288,7 @@ namespace Neuralife.VirtualHand.Editor
         /// the pen displacement relative to the palm across the band
         /// separation.
         /// </summary>
-        static PhysicalGraspBody CreatePen(Transform parent, float lengthM)
+        static Rigidbody CreatePen(Transform parent, float lengthM)
         {
             GameObject pen = GameObject.CreatePrimitive(
                 PrimitiveType.Cylinder);
@@ -331,17 +324,8 @@ namespace Neuralife.VirtualHand.Editor
                     bandMaterial;
             }
 
-            var profile = pen.AddComponent<PhysicalGraspBody>();
-            profile.objectId = 12;
-            profile.body = body;
-            profile.colliders = pen.GetComponentsInChildren<Collider>()
-                .Where(value => value != null && !value.isTrigger).ToArray();
-            var graspTarget = pen.AddComponent<GraspGeometryTarget>();
-            graspTarget.targetId = "inhand_pen";
-            graspTarget.shape = GraspGeometryTarget.SurfaceShape.Cylinder;
-            graspTarget.cylinderRadiusM = 0.004f;
-            graspTarget.cylinderHeightM = lengthM;
-            return profile;
+            pen.SetActive(false);
+            return body;
         }
 
         /// <summary>
@@ -350,8 +334,8 @@ namespace Neuralife.VirtualHand.Editor
         /// training bodies.
         /// </summary>
         static void CreateOperatorRuntime(Transform root,
-            PhysicalGraspLabDriver physicalDriver, PhysicalGraspBody die,
-            PhysicalGraspBody pen)
+            PhysicalGraspLabDriver physicalDriver, Rigidbody die,
+            Rigidbody pen)
         {
             GameObject operatorObject = new GameObject(
                 "InHandOperatorRuntime");
