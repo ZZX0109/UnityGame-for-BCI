@@ -12,7 +12,7 @@ namespace Neuralife.G2
         public readonly float inverseMass;
         Vector3 inverseDiagonal;
         Vector3 x,y,z;
-        public MovingSolid(SolidPose initial,float kilograms)
+        public MovingSolid(SolidPose initial,float kilograms,Vector3? specificInertia=null)
         {
             pose=initial;inverseMass=1/kilograms;
             var h=pose.half;
@@ -25,6 +25,7 @@ namespace Neuralife.G2
                 diag=new Vector3(a,.5f*r2,a);
             }
             else diag=new Vector3(h.y*h.y+h.z*h.z,r2+h.z*h.z,r2+h.y*h.y)/3;
+            if(specificInertia.HasValue)diag=specificInertia.Value;
             inverseDiagonal=new Vector3(inverseMass/diag.x,inverseMass/diag.y,inverseMass/diag.z);
             Axes();
         }
@@ -66,7 +67,8 @@ namespace Neuralife.G2
         {
             public MovingSolid a,b;
             public Vector3 n,r,s,external,tangent;
-            public float normal,invK,softness,bias,mu;
+            public float normal,invK,softness,bias,mu,patch,spin;
+            public Vector3 rolling;
             public int digit,kind;
             public Vector3 Relative=>a.Velocity(r)-(b==null?external:b.Velocity(s));
             void Impulse(Vector3 impulse)
@@ -91,6 +93,22 @@ namespace Neuralife.G2
                 trial-=n*Vector3.Dot(trial,n);
                 var next=Vector3.ClampMagnitude(trial,mu*normal);
                 Impulse(next-tangent);tangent=next;
+                // Finite soft pad: static torsional friction about the patch normal,
+                // bounded by its load. It can only remove relative spin.
+                if(kind==Floor&&patch>0)
+                {
+                    // Bounded rolling resistance for the rubber ball on the flat tray.
+                    var w=a.Omega;
+                    var tangentSpin=w-n*Vector3.Dot(w,n);
+                    var damped=Vector3.ClampMagnitude(rolling-tangentSpin/Vector3.Dot(n,a.InverseInertia(n)),patch*mu*normal);
+                    a.angularMomentum+=damped-rolling;rolling=damped;
+                }
+                else if(patch>0)
+                {
+                    float maximum=patch*mu*normal;
+                    float valueSpin=Clamp(spin-Vector3.Dot(a.Omega,n)/Vector3.Dot(n,a.InverseInertia(n)),-maximum,maximum);
+                    a.angularMomentum+=n*(valueSpin-spin);spin=valueSpin;
+                }
             }
         }
         public const int Floor=0,Rail=1,Peer=2,Hand=3;
@@ -99,17 +117,20 @@ namespace Neuralife.G2
         int count;
         public void Begin(){count=0;}
         public void Add(MovingSolid a,SolidPose other,int kind,float mu,float dt,
-            MovingSolid b=null,int digit=-1,Vector3 external=default)
+            MovingSolid b=null,int digit=-1,Vector3 external=default,float patch=0)
         {
             bool pad=kind==Hand;
             int n=SolidGeometry.Contacts(a.pose,other,pad?0:.00003f,hits);
-            for(int i=0;i<n;i++)
-            {
-                var hit=hits[i];
+            for(int i=0;i<n;i++)AddPoint(a,other,hits[i],kind,mu,dt,b,digit,external,patch);
+        }
+        public void AddPoint(MovingSolid a,SolidPose other,SurfaceHit hit,int kind,float mu,float dt,
+            MovingSolid b=null,int digit=-1,Vector3 external=default,float patch=0)
+        {
+                bool pad=kind==Hand;
                 if(count>=patches.Length)throw new InvalidOperationException("Too many contact points");
                 ref var c=ref patches[count++];
                 c=new Contact{a=a,b=b,r=hit.point-a.pose.p,s=hit.point-other.p,n=hit.normal,
-                    kind=kind,digit=digit,mu=mu,external=external};
+                    kind=kind,digit=digit,mu=mu,external=external,patch=patch};
                 float k=a.Effective(c.r,c.n)+(b==null?0:b.Effective(c.s,c.n));
                 if(pad)
                 {
@@ -126,7 +147,6 @@ namespace Neuralife.G2
                 }
                 c.invK=1/(k+c.softness);
                 depth=Max(depth,-hit.gap);
-            }
         }
         float depth;
         public void Solve(SolidFrame frame,MovingSolid primary)
@@ -143,7 +163,7 @@ namespace Neuralife.G2
                 if(c.kind==Peer)frame.peer=true;
                 if(c.kind!=Hand)continue;
                 Vector3 impulse=c.n*c.normal+c.tangent;
-                frame.impulse+=impulse;frame.twist+=Vector3.Cross(c.r,impulse);
+                frame.impulse+=impulse;frame.twist+=Vector3.Cross(c.r,impulse)+c.n*c.spin;
                 frame.loads[c.digit]+=c.normal;
                 frame.mask|=1<<c.digit;
             }

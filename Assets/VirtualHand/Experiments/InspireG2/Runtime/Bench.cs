@@ -14,7 +14,7 @@ namespace Neuralife.G2
         public float diameter=.038f,eccentricity;
         public bool stall,offline,wrap,selfTest,movable;
         public float mass=.06f,friction=.85f;
-        public Vector3 handGoal;
+        public Vector3 handGoal,spawn;
         public int dropEvery,probe;
         public string request="";
         public Setup Copy()=>(Setup)MemberwiseClone();
@@ -158,7 +158,8 @@ namespace Neuralife.G2
             else if(solids==null)
             {
                 solids=new DexterityWorld(fk.m,s);
-                if(DexterityWorld.HandScene(s.arena))Array.Copy(DexterousPose.Neutral(),current,13);
+                if(FingerWalk.Active(s.arena))Array.Copy(new FingerWalk(fk.m,s.arena).Next(null),current,13);
+                else if(DexterityWorld.HandScene(s.arena))Array.Copy(DexterousPose.Neutral(),current,13);
             }
             if(!s.movable)body=null;
             else

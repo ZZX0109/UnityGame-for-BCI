@@ -7,6 +7,7 @@ namespace Neuralife.G2
     {
         Transform space,marker,second,trail;
         Arena previous;
+        Mesh spoolMesh,beadMesh;
 
         public Vector3 ScreenPoint(Vector3 p)=>cam.WorldToScreenPoint(block.parent.TransformPoint(World(p)));
         Transform Node(Transform parent,string name)
@@ -19,7 +20,46 @@ namespace Neuralife.G2
         {
             var body=Node(space,name);
             var scale=Size(pose.half);
-            if(pose.shape==SolidShape.Ball)
+            if(pose.shape==SolidShape.Mesh)
+            {
+                bool bead=previous==Arena.Bead;
+                ref Mesh surfaceMesh=ref (bead?ref beadMesh:ref spoolMesh);
+                if(!surfaceMesh)
+                {
+                    var work=new MeshWorkpiece(bead);
+                    var indices=work.indices;
+                    for(int i=0;i<indices.Length;i+=3)
+                        (indices[i],indices[i+2])=(indices[i+2],indices[i]);
+                    surfaceMesh=new Mesh{vertices=System.Array.ConvertAll(work.vertices,World),triangles=indices};
+                    surfaceMesh.RecalculateNormals();surfaceMesh.RecalculateBounds();owned.Add(surfaceMesh);
+                    if(bead)
+                    {
+                        var plain=new System.Collections.Generic.List<int>();
+                        var accent=new System.Collections.Generic.List<int>();
+                        for(int k=0;k<indices.Length;k+=3)
+                        {
+                            var p=work.vertices[indices[k]];
+                            var set=Mathf.Abs(p.z)<.0013f||(p.z>.006f&&p.x>.011f&&p.y<0)?accent:plain;
+                            set.Add(indices[k]);set.Add(indices[k+1]);set.Add(indices[k+2]);
+                        }
+                        surfaceMesh.subMeshCount=2;
+                        surfaceMesh.SetTriangles(plain,0);surfaceMesh.SetTriangles(accent,1);
+                    }
+                }
+                body.gameObject.AddComponent<MeshFilter>().sharedMesh=surfaceMesh;
+                var renderer=body.gameObject.AddComponent<MeshRenderer>();
+                if(bead){renderer.sharedMaterials=new[]{surface,stripe};return body;}
+                renderer.sharedMaterial=surface;
+                for(int i=0;i<3;i++)
+                {
+                    var stripeNode=Shape(PrimitiveType.Cube,body,stripe,1);
+                    stripeNode.localScale=new Vector3(.011f,.00022f,.0023f);
+                    var rot=Quaternion.Euler(0,120*i+20,0);
+                    stripeNode.localRotation=rot;
+                    stripeNode.localPosition=rot*new Vector3(.014f,MeshWorkpiece.HalfHeight,0);
+                }
+            }
+            else if(pose.shape==SolidShape.Ball)
             {
                 Shape(PrimitiveType.Sphere,body,surface,scale.x);
                 var hoop=Shape(PrimitiveType.Cylinder,body,stripe,1);
@@ -76,8 +116,8 @@ namespace Neuralife.G2
                 for(int j=-5;j<=5;j++)
                 {
                     var line=Shape(PrimitiveType.Cube,space,rulePaint,1);
-                    line.localPosition=World(new Vector3(.105f,.05f*j,DexterityWorld.TableHeight(mode)+.00005f));
-                    line.localScale=new Vector3(.00055f,.0001f,.24f);
+                    line.localPosition=World(new Vector3(FingerWalk.Active(mode)?0:.105f,.05f*j,DexterityWorld.TableHeight(mode)+.00005f));
+                    line.localScale=new Vector3(.00055f,.0001f,FingerWalk.Active(mode)?.48f:.24f);
                 }
                 marker=BodyNode(frame.item,orangePaint,stripePaint,"Primary");
                 if(mode==Arena.Impact)second=BodyNode(frame.other,otherPaint,stripePaint,"Secondary");
@@ -91,6 +131,7 @@ namespace Neuralife.G2
             trail.localScale=new Vector3(.035f,.0001f,.035f);
             trail.localPosition=World(new Vector3(body.p.x,body.p.y,DexterityWorld.TableHeight(mode)+.00025f));
             Vector3 focus=palm?new Vector3(.057f,.011f,.120f):new Vector3(.105f,0,.068f);
+            if(FingerWalk.Active(mode))focus=new Vector3(body.p.x*.55f,body.p.y*.65f,.102f);
             stageFocus=World(close?body.p:focus)-Focus;
         }
         Material shadowPaint;

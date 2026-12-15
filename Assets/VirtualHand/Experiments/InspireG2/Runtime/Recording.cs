@@ -92,7 +92,7 @@ namespace Neuralife.G2
             if(!order){previousTime=s.time;previousSource=s.source;hadFrame=true;}
             interrupted=lost;
             var f=bench.Tick(x,s.time,config);
-            var r=new Row{version=config.arena!=Arena.None?4:config.movable?3:2,solid=bench.Solid,motion=bench.Motion,segment=segment,boundary=boundary,input=Copy(s),target=x,feedback=f,
+            var r=new Row{version=FingerWalk.Active(config.arena)?5:config.arena!=Arena.None?4:config.movable?3:2,solid=bench.Solid,motion=bench.Motion,segment=segment,boundary=boundary,input=Copy(s),target=x,feedback=f,
                 setup=config.Copy(),calibration=map.cal.Copy(),external=external,annotations=pending.ToArray(),optimize=optimize};
             pending.Clear();external="";return r;
         }
@@ -154,7 +154,7 @@ namespace Neuralife.G2
         }
         public static void Validate(Row r,Mechanism model,double prev)
         {
-            if(r==null||(r.version!=1&&r.version!=2&&r.version!=3&&r.version!=4)||r.input==null||string.IsNullOrEmpty(r.input.source)||
+            if(r==null||(r.version!=1&&r.version!=2&&r.version!=3&&r.version!=4&&r.version!=5)||r.input==null||string.IsNullOrEmpty(r.input.source)||
                r.input.time<0||!double.IsFinite(r.input.time)||r.input.time<=prev||r.feedback?.zones?.Length!=8||
                r.target==null||r.setup==null||r.calibration==null)throw new InvalidDataException("schema/order");
             if(!r.calibration.Validate(r.input.source,out var reason))throw new InvalidDataException(reason);
@@ -176,7 +176,7 @@ namespace Neuralife.G2
                !Enum.IsDefined(typeof(Fixture),a.fixture)||a.probe<0||a.probe>=8||a.dropEvery<0||
                r.version>=2&&(!(a.diameter>0&&a.diameter<=.5f)||!float.IsFinite(a.eccentricity)))
                 throw new InvalidDataException("fixture");
-            if(r.version==4?(!DexterityWorld.Legal(a)||r.solid==null||!r.solid.Valid(a)||r.solid.ground!=y.supported||
+            if(r.version>=4?((r.version==5)!=FingerWalk.Active(a.arena)||!DexterityWorld.Legal(a)||r.solid==null||!r.solid.Valid(a)||r.solid.ground!=y.supported||
                 r.input.source!="MANUAL"||r.input.manual?.Length!=13||!model.Legal(r.input.manual)||!y.valid&&r.solid.mask!=0):a.arena!=Arena.None)
                 throw new InvalidDataException("rigid body frame");
             if(r.version==3?(!MotionFrame.Legal(a)||r.motion==null||!r.motion.Valid(y,x,a)):a.movable)
@@ -185,12 +185,30 @@ namespace Neuralife.G2
         }
         public static Row[] Load(string path,Mechanism model)
         {
-            double prev=-1;
+            double prev=-1;Row previous=null;
             var rows=File.ReadLines(path).Select(line=>{
                 var r=JsonUtility.FromJson<Row>(line);
                 if(r?.version==1 && r.setup!=null)r.setup.diameter=.038f;
                 Validate(r,model,prev);
-                prev=r.input.time;return r;
+                if(r.version==5||previous?.version==5)
+                {
+                    if(previous==null)
+                    {
+                        var basis=new FingerWalk(model,r.setup.arena).wrist;
+                        if(Mathf.Abs(Quaternion.Dot(basis,r.solid.wristQ))<.999999f||
+                            r.input.frame!=0||Math.Abs(r.input.time)>1e-7||
+                            (r.solid.item.p-FingerWalk.Start(r.setup)).magnitude>.0001f)
+                            throw new InvalidDataException("Invalid sequence origin");
+                    }
+                    else if(r.version!=5||previous.version!=5||r.setup.arena!=previous.setup.arena||
+                        !r.setup.spawn.Equals(previous.setup.spawn)||r.setup.mass!=previous.setup.mass||
+                        previous.session!=r.session||previous.input.frame+1!=r.input.frame||
+                        Math.Abs(r.input.time-prev-.025)>1e-6||
+                        (r.solid.wrist-previous.solid.wrist).magnitude>.0041f||
+                        Mathf.Abs(Quaternion.Dot(r.solid.wristQ,previous.solid.wristQ))<.999999f)
+                        throw new InvalidDataException("Interrupted handling recording");
+                }
+                previous=r;prev=r.input.time;return r;
             }).ToArray();
             if(rows.Length==0)throw new InvalidDataException("empty");
             return rows;
@@ -200,7 +218,7 @@ namespace Neuralife.G2
         {
             using(var w=new StreamWriter(new FileStream(path,FileMode.CreateNew)))
             {
-                bool includeSolid=rows.Any(r=>r.version==4);
+                bool includeSolid=rows.Any(r=>r.version>=4);
                 w.WriteLine("time,frame,input,valid,algorithm,reason,feedback,feedback_valid,drive,target_rad,feedback_rad,zones_0_to_7,events,annotations_json,legacy_external,segment,boundary,feedback_time,request,contacts_json,motion_json"+(includeSolid?",solid_json":""));
                 foreach(var r in rows)
                 {
@@ -214,7 +232,7 @@ namespace Neuralife.G2
                           string.Join("|",y.zones.Select(z=>z.valid?N(z.level):""))+","+string.Join("|",y.zones.Select(z=>z.state))+","+
                           (i==0?marks:"")+","+(i==0?Field(r.external):"")+","+r.segment+","+Field(r.boundary)+","+
                           y.stamp.ToString("R",System.Globalization.CultureInfo.InvariantCulture)+","+Field(r.setup.request)+","+(i==0?contacts:"")+","+(i==0&&r.setup.movable?Field(JsonUtility.ToJson(r.motion)):"")+
-                          (includeSolid?","+(i==0&&r.version==4?Field(JsonUtility.ToJson(r.solid)):""):""));
+                          (includeSolid?","+(i==0&&r.version>=4?Field(JsonUtility.ToJson(r.solid)):""):""));
                     }
                 }
             }

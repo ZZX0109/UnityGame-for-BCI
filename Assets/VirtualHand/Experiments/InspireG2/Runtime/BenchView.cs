@@ -135,7 +135,8 @@ namespace Neuralife.G2
             bool arena=solid!=null&&setup.arena!=Arena.None;
             bool showHand=!arena||DexterityWorld.HandScene(setup.arena);
             bool activeBody=setup.movable&&motion!=null;
-            Vector3 hand=activeBody?motion.hand:Vector3.zero;
+            Vector3 hand=activeBody?motion.hand:solid?.wrist??Vector3.zero;
+            var attitude=solid?.wristQ??Quaternion.identity;
             stageFocus=Vector3.zero;
             table.gameObject.SetActive(activeBody);shadow.gameObject.SetActive(activeBody);landing.gameObject.SetActive(activeBody);
             if(activeBody)
@@ -158,10 +159,10 @@ namespace Neuralife.G2
             for(int i=0;i<32;i++)
             {
                 if(actual[i].gameObject.activeSelf!=showHand)actual[i].gameObject.SetActive(showHand);
-                actual[i].SetLocalPositionAndRotation(World(hand+fk.p[i]),World(fk.r[i]));
+                actual[i].SetLocalPositionAndRotation(World(hand+attitude*fk.p[i]),World(attitude*fk.r[i]));
                 bool changed=target!=null && ((fk.p[i]-desired.p[i]).sqrMagnitude>1e-7f || Quaternion.Angle(fk.r[i],desired.r[i])>.6f);
                 goal[i].gameObject.SetActive(showHand&&overlay&&changed);
-                if(target!=null)goal[i].SetLocalPositionAndRotation(World(hand+desired.p[i]),World(desired.r[i]));
+                if(target!=null)goal[i].SetLocalPositionAndRotation(World(hand+attitude*desired.p[i]),World(attitude*desired.r[i]));
             }
             for(int i=0;i<8;i++)
             {

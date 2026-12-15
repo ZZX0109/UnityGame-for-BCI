@@ -4,7 +4,7 @@ using static UnityEngine.Mathf;
 
 namespace Neuralife.G2
 {
-    public enum SolidShape { Ball, Box, Drum }
+    public enum SolidShape { Ball, Box, Drum, Mesh }
     [Serializable] public struct SolidPose
     {
         public SolidShape shape;
@@ -330,6 +330,7 @@ namespace Neuralife.G2
         public static int Contacts(SolidPose a,SolidPose b,float margin,SurfaceHit[] dst)
         {
             if(dst==null||dst.Length==0)return 0;
+            if(a.shape==SolidShape.Mesh||b.shape==SolidShape.Mesh)throw new ArgumentException("Use TriangleSurface for meshes");
             if(a.shape==SolidShape.Ball||b.shape==SolidShape.Ball)
             {
                 bool swap=a.shape!=SolidShape.Ball;

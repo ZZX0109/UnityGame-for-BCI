@@ -18,7 +18,8 @@ namespace Neuralife.G2
             Switch(Feed.Manual);knobs=new float[13];paused=true;
             for(int j=0;j<50;j++)Advance();
             foreach(string name in new[]{"open","pinch","foam","offline","points","edge","pinch_ik","tripod","cylinder","release","lift","carry","let_go","landed","wrap_lift","sliding","dropped",
-                "hand_ball","hand_shift","hand_turn","hand_block","hand_drum","hand_open","roll","drum","impact","box"})
+                "hand_ball","hand_shift","hand_turn","hand_block","hand_drum","hand_open","roll","drum","impact","box",
+                "seq_rest","seq_grip","seq_carry","seq_swap","seq_spin","seq_release","seq_mesh","seq_mesh_hold","seq_bead","seq_bead_swap","seq_bead_turn","seq_bead_release"})
             {
                 if(name=="pinch")SetPinch(.97f);
                 if(name=="foam")
@@ -41,7 +42,28 @@ namespace Neuralife.G2
                 }
                 if(name=="release")Trial("Release");
                 void Move(int frames){for(int t=0;t<frames;t++)Advance();}
-                if(name.StartsWith("hand_"))
+                if(name.StartsWith("seq_"))
+                {
+                    if(name=="seq_rest"||name=="seq_mesh")
+                    {
+                        StartHandling(name=="seq_mesh",Vector3.zero);paused=true;Move(20);Guide();
+                    }
+                    if(name=="seq_bead")
+                    {
+                        StartHandling(Arena.Bead,Vector3.zero);paused=true;Move(20);Guide();
+                    }
+                    if(name=="seq_bead_swap"){Move(486);HandlingCamera(true);}
+                    if(name=="seq_bead_turn")Move(1196);
+                    if(name=="seq_bead_release"){Move(200);HandlingCamera(false);}
+                    if(name=="seq_grip")Move(143);
+                    if(name=="seq_carry")Move(131);
+                    if(name=="seq_swap"){Move(212);HandlingCamera(true);}
+                    if(name=="seq_spin")Move(1196);
+                    if(name=="seq_release"){Move(200);HandlingCamera(false);}
+                    if(name=="seq_mesh_hold"){Move(478);HandlingCamera(true);}
+                    Debug.Log("[R5] "+name+" "+JsonUtility.ToJson(shown.solid));
+                }
+                else if(name.StartsWith("hand_"))
                 {
                     if(name=="hand_shift"){SetFingerGoal(6,0);Move(65);}
                     else if(name=="hand_open"){SetFingerGoal(0,18,true);Move(55);SolidCamera(Arena.PalmDrum);}

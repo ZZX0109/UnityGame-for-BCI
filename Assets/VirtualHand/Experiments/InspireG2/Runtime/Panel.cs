@@ -82,10 +82,13 @@ namespace Neuralife.G2
             T(18,15,"NEURALIFE    /    RH5DG2",19,teal);
             string[] modes={"手动","关键点","DB8 左→右","PICO","原样回放","重新计算","旧录制"};
             for(int i=0;i<7;i++)if(Btn(322+94*i,15,90,modes[i],i==(int)source))
-            {if(i==2)LoadDB(db,true);else Switch((Feed)i);}
+            {if(i==2)LoadDB(db,true);else if(i==0&&FingerWalk.Active(setup.arena)){setup=new Setup();ResetView(24,false);Switch(Feed.Manual);}else Switch((Feed)i);}
 
             T(987,15,view.detailed?"原始网格":"简化模型",13,amber,77);
-            if(Btn(1061,15,202,"R4   /   掌内操作与碰撞",setup.arena!=Arena.None))StartArena(Arena.Palm);
+            bool handling=FingerWalk.Active(setup.arena)||shown?.version==5;
+            if(Btn(1059,15,96,"R4 掌内碰撞",!handling&&setup.arena!=Arena.None)){StartArena(Arena.Palm);return;}
+            if(Btn(1160,15,105,"R5 自由操作",handling)){StartHandling(false,Vector3.zero);return;}
+            if(handling){SequencePanel();return;}
             if(setup.arena!=Arena.None||shown?.version==4){DynamicsPanel();return;}
             Skeleton();
             if(Btn(21,250,66,"关节",!carryPanel&&!calib&&!debug))carryPanel=calib=debug=false;

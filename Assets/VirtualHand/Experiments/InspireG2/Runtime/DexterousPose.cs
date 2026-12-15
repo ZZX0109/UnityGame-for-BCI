@@ -33,10 +33,18 @@ namespace Neuralife.G2
         {
             if(!Retarget.Finite(offset)||offset.magnitude>.02f||!float.IsFinite(open)||open<-.0004f||open>.015f||
                !(Abs(Quaternion.Dot(turn,turn)-1)<.001f))throw new ArgumentException("Pad target out of range");
+            for(int i=0;i<3;i++)goals[i]=Origin+offset+turn*(start[i]+start[i].normalized*open);
+            return SolvePads(goals);
+        }
+
+        readonly Vector3[] goals=new Vector3[3];
+        public float[] SolvePads(Vector3[] targets)
+        {
+            if(targets?.Length!=3||Array.Exists(targets,v=>!Retarget.Finite(v)))throw new ArgumentException("Pad targets");
             var q=Neutral();Residual=0;
             for(int i=0;i<3;i++)
             {
-                var goal=Origin+offset+turn*(start[i]+start[i].normalized*open);
+                var goal=targets[i];
                 var axes=Bench.Drives[i];
                 for(int iter=0;iter<14;iter++)
                 {
