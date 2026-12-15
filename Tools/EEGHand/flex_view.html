@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<title>单指屈伸复核 · Neuralife ECoG</title>
+<style>
+:root{--ink:#142f41;--muted:#536b7b;--line:#d8e3e7;--teal:#007064;--mint:#e5f5ef;--blue:#505ab0;--amber:#955016}
+*{box-sizing:border-box}body{margin:0;background:#f2f6f7;color:var(--ink);font:15px/1.55 system-ui,"Microsoft Yahei",sans-serif;font-variant-numeric:tabular-nums}
+header{background:#102f41;color:white}header>div,main{width:min(1140px,94%);margin:auto}
+.row,.controls,.legend,.playbar,.seg,.brand,.metric,.labels{display:flex;align-items:center;gap:12px}
+.row,.labels{justify-content:space-between;flex-wrap:wrap}header .row{padding:14px 0;gap:6px 18px}
+.brand{font-size:13px;font-weight:750;letter-spacing:2px}.brand span{color:#c5e2e6;letter-spacing:1px}
+header strong{font-size:14px;color:#bff5db}header small{color:#dfeaec;margin-left:10px}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(25px,3vw,32px);letter-spacing:1px}h2{font-size:18px}h3{font-size:15px}
+p,small,.muted{color:var(--muted);font-size:13px}.intro{margin:20px 0 16px}
+button,select{font:inherit;color:var(--ink);border:1px solid #c5d4da;background:white;border-radius:8px;cursor:pointer;min-height:38px;padding:6px 11px}
+button:disabled{opacity:.35;cursor:default}button:not(:disabled):hover,select:hover{border-color:var(--teal)}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #007969;outline-offset:3px}
+.controls{gap:8px;flex-wrap:wrap}.controls label{font-size:13px;display:flex;gap:7px;align-items:center}.controls select{font-size:15px;font-weight:650;max-width:160px}
+.nav{display:flex;gap:4px}.nav button{font-size:20px;padding:0;width:39px}
+.grid{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(355px,1fr);gap:16px}
+.panel{border:1px solid var(--line);border-radius:15px;background:white;padding:19px 21px;min-width:0;box-shadow:0 2px 4px #18384804}
+.cue{color:var(--teal);font-size:14px;font-weight:650;padding:3px 10px;background:var(--mint);border-radius:6px}
+.legend{flex-wrap:wrap;gap:4px 18px;color:var(--muted);font-size:13px;margin:10px 0 5px}
+.legend span{display:inline-flex;align-items:center;gap:6px}.legend i{display:inline-block;width:23px;border-top:3px solid var(--teal)}
+.legend .ref{border-color:var(--blue);border-top-style:dashed}.legend .copy{border-color:#956032;border-top-width:2px;border-top-style:dotted}
+#chart{display:block;width:100%;height:251px;cursor:crosshair;touch-action:pan-y}
+.playbar{margin:7px 0 9px}#play{background:var(--teal);border-color:var(--teal);color:white;min-width:74px;font-size:14px}
+#time{font-weight:700;min-width:65px;text-align:right}input{width:100%;min-width:0;margin:0;accent-color:var(--teal);height:34px;cursor:pointer}
+#values{font-size:14px;color:var(--ink);overflow-wrap:anywhere;margin:5px 0}
+.lanes{margin:10px 0}.lane{display:grid;grid-template-columns:46px minmax(0,1fr) 51px 51px;align-items:center;gap:7px;width:100%;padding:4px 8px;border:1px solid transparent;border-bottom-color:#e4ecee;font-size:14px}
+.lane>*{text-align:right}.lane b{text-align:left}.lane svg{width:100%;height:33px}.lane span:nth-last-child(2){color:var(--teal)}.lane span:last-child{color:var(--blue)}
+.lane[aria-pressed="true"]{background:#ebf8f4;border-color:#78c5b3}.lane.head{font-size:12px;color:var(--muted)}
+.gate{border-top:1px solid var(--line);padding-top:12px}.gate .row{margin:4px 0 5px;gap:3px 10px;font-size:14px}
+.good{color:var(--teal)}.wrong{color:var(--amber)}.summary{margin-top:16px}
+.seg{border-radius:10px;padding:3px;background:#edf2f4;gap:1px}.seg button{border-color:transparent;background:none;min-height:32px;font-size:13px;padding:4px 10px}
+.seg button[aria-pressed="true"]{background:white;box-shadow:0 1px 3px #2036441a;color:var(--teal);font-weight:700}
+.metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:15px 0}.metric{gap:2px;align-items:flex-start;flex-direction:column;border-left:3px solid #6cbca7;padding-left:12px}
+.metric:nth-child(even){border-color:#adb6cf}.metric strong{font-size:24px;line-height:1.4}.metric small{font-size:12px}
+table{width:100%;border-collapse:collapse;font-size:14px;text-align:right}td,th{padding:9px 8px;border-bottom:1px solid #e5ebee}
+th{font-weight:550;color:#415c6e;background:#f4f7f8;font-size:13px}th:first-child,td:first-child{text-align:left;font-weight:700}tr.selected td{background:#ecf8f4}
+.summary p{margin-top:10px}footer{margin:18px auto 30px;font-size:13px;color:var(--muted)}a{color:var(--teal)}
+@media(max-width:940px){.grid{grid-template-columns:1fr 350px;gap:10px}.panel{padding:15px}.lane{gap:4px}.metrics{gap:8px}.metric{padding-left:8px}th,td{padding:8px 5px}}
+@media(max-width:810px){
+.grid{grid-template-columns:minmax(0,1fr)}.intro{margin:14px 0}.metrics{grid-template-columns:1fr 1fr;gap:12px}.metric strong{font-size:21px}
+thead{display:none}table,tbody{display:block}tr{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));padding:9px 0;border-bottom:1px solid var(--line);gap:6px 3px}
+td,td:first-child{text-align:left;border:0;padding:0 3px;font-size:13px}td::before{content:attr(data-name);display:block;font-size:11px;color:var(--muted);font-weight:500}
+tr.selected{background:#ecf8f4}.controls{gap:6px}.controls label{gap:4px}.nav button{width:34px}
+}
+@media(max-width:500px){
+header .row{padding:11px 0}header strong,header small{font-size:12px}header small{margin-left:7px}.intro{gap:10px}
+.controls{width:100%;justify-content:space-between}.controls select{padding:5px 4px;max-width:88px}
+.panel{padding:14px 12px}.legend{font-size:12px;gap:8px}.legend i{width:15px}#chart{height:205px}
+#values{font-size:13px}.playbar{gap:8px}#play{min-width:62px;padding:4px}h2{font-size:17px}
+}
+</style>
+</head>
+<body>
+<header><div class="row">
+  <div class="brand"><svg width="35" height="23" viewBox="0 0 35 23" aria-hidden="true"><path d="M1 12h6l4-8 6 16 5-13 4 5h8" fill="none" stroke="#71e2be" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>NEURALIFE <span> M3b</span></div>
+  <div><strong>颅内 ECoG 工程基准</strong><small>与头皮 EEG 分开评估</small></div>
+</div></header>
+<main>
+  <div class="row intro">
+    <div><h1>单指屈伸复核</h1><p id="dataset"></p></div>
+    <div class="controls">
+      <label>记录<select id="record"></select></label>
+      <label>试次<select id="trial"></select></label>
+      <div class="nav"><button id="prev" aria-label="上一试次">‹</button><button id="next" aria-label="下一试次">›</button></div>
+    </div>
+  </div>
+  <div class="grid">
+    <section class="panel">
+      <div class="row"><h2 id="title">屈伸轨迹</h2><span id="cue" class="cue"></span></div>
+      <div class="legend"><span><i></i>ECoG 估计</span><span><i class="ref"></i>手套参考</span><span><i class="copy"></i>整手复制</span></div>
+      <svg id="chart" role="img" aria-label="指别轨迹，横轴为提示后秒数，纵轴为相对弯曲量"></svg>
+      <div class="playbar">
+        <button id="play">播放</button>
+        <input type="range" aria-label="提示后时间" id="scrub" min="0" max="15" value="7">
+        <output id="time" for="scrub"></output>
+      </div>
+      <p id="values"></p>
+      <p>每 125 ms 更新一次。参考值按各指归一化，估计值保留越界部分。虚线中断表示手套缺测。</p>
+    </section>
+    <section class="panel">
+      <div class="row"><h2>五指同步轨迹</h2><small>点选一行查看细节</small></div>
+      <div class="lanes">
+        <div class="lane head"><b>手指</b><span> </span><span>估计</span><span>手套</span></div>
+        <div id="digits"></div>
+      </div>
+      <div class="gate">
+        <h3>本试次五分类</h3>
+        <div class="row"><span>候选模型　<b id="candidate"></b></span><span>低频基线　<b id="baseline"></b></span></div>
+        <p>首秒结束后才给出分类结果。每试次仅计一次，分类只用于事后评分，不参与连续屈伸估计。</p>
+      </div>
+    </section>
+  </div>
+  <section class="panel summary">
+    <div class="row">
+      <h2 id="summaryTitle">留出集评分</h2>
+      <div class="seg"><button id="local" aria-pressed="true">当前记录</button><button id="all" aria-pressed="false">全部记录</button></div>
+    </div>
+    <div class="metrics" id="metrics"></div>
+    <table aria-label="各指连续屈伸误差和分类命中数">
+      <thead><tr id="columns"></tr></thead><tbody id="stats"></tbody>
+    </table>
+    <p id="contrast"></p>
+    <p>命中数按提示类别统计。平衡准确率只平均有试次的类别。MAE 是平均绝对误差，越小越好。残差按同帧有效指分别去均值，至少需两指。整手复制的残差恒为零。— 表示缺测或无法计算。</p>
+  </section>
+  <footer>
+    数据来自 <a href="https://purl.stanford.edu/zk881ps0522" target="_blank" rel="noopener noreferrer">Stanford ECoG 数据库 · fingerflex（2016）</a>，
+    数据库论文由 Kai J. Miller (2019) 发表。<a href="https://doi.org/10.1371/journal.pcbi.1002655" target="_blank" rel="noopener noreferrer">原始研究</a>发表于 2012 年。
+    本页按提示切分试次，对手套数据归一化，并进行分类、回归和回放。衍生数据按
+    <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0</a> 署名并以相同方式共享。
+    发表论文时，请在方法部分原样附上数据包 README 中的伦理声明。
+  </footer>
+</main>
+<script type="application/json" id="payload">__FLEX_DATA__</script>
+<script>
+
+"use strict";
+const $ = id => document.getElementById(id);
+const data = JSON.parse($("payload").textContent);
+const names = ["拇指", "食指", "中指", "环指", "小指"];
+const keys = ["thumb", "index", "middle", "ring", "little"];
+const records = Object.keys(data.records);
+const fmt = x => x == null ? "—" : x.toFixed(3);
+const pct = x => x == null ? "—" : (x * 100).toFixed(1) + "%";
+const trial = () => data.records[$("record").value][Number($("trial").value)];
+const slot = () => Number($("scrub").value);
+let digit = 0, pooled = false, timer = null;
+
+$("dataset").textContent = `Miller fingerflex · ${records.length} 条记录 · 每条留出 30 个试次`;
+records.forEach(id => $("record").add(new Option(id, id)));
+$("scrub").max = data.slots - 1;
+const lanes = names.map((name, i) => {
+    const button = document.createElement("button");
+    button.className = "lane";
+    button.innerHTML = `<b>${name}</b><svg aria-hidden="true"></svg><span></span><span></span>`;
+    button.onclick = () => { digit = i; render(); summary(); };
+    $("digits").append(button);
+    return button;
+});
+
+// The chart and the synchronized miniatures share vertical bounds within a trial.
+function plot(svg, frames, i, limits, full) {
+    const w = svg.clientWidth, h = svg.clientHeight;
+    if (!w || !h) return;
+    const [lo, hi] = limits;
+    const left = full ? 37 : 4, right = w - (full ? 20 : 4);
+    const top = full ? 13 : 4, bottom = h - (full ? 31 : 4);
+    const x = slot => left + (right - left) * (slot + 1) / data.slots;
+    const y = value => bottom - (bottom - top) * (value - lo) / (hi - lo);
+    const cursor = x(slot());
+    let markup = "";
+    if (full) {
+        const ticks = [0, .5, 1];
+        if (lo < -.15) ticks.unshift(lo);
+        if (hi > 1.15) ticks.push(hi);
+        for (const t of ticks) {
+            markup += `<path d="M${left} ${y(t)}H${right}" stroke="#dce6e9"/>
+                <text x="${left-7}" y="${y(t)+4}" text-anchor="end">${t.toFixed(1)}</text>`;
+        }
+        for (let t = 0; t <= 2; t += .5) {
+            const u = x(t*1000/data.step_ms - 1);
+            markup += `<path d="M${u} ${top}V${bottom}" stroke="#d5e0e6" stroke-dasharray="3 5"/>
+                <text x="${u}" y="${h-9}" text-anchor="middle">${t.toFixed(1)} s</text>`;
+        }
+        markup = `<g fill="#546c7a" font-size="11">${markup}</g>`;
+        svg.onpointerdown = e => {
+            const pos = (e.clientX - svg.getBoundingClientRect().left - left) / (right - left);
+            seek(Math.round(pos * data.slots) - 1);
+        };
+    }
+    markup += `<path d="M${cursor} ${top}V${bottom}" stroke="#658391" stroke-width="1.4"/>`;
+    function series(values, color, dash, width) {
+        let d = "", dots = "", pen = "M";
+        values.forEach((v, j) => {
+            if (v == null) { pen = "M"; return; }
+            d += `${pen}${x(j)} ${y(v)} `;
+            pen = "L";
+            const isolated = values[j-1] == null && values[j+1] == null;
+            if (j === slot() || isolated) {
+                dots += `<circle cx="${x(j)}" cy="${y(v)}" r="${full ? 4 : 2}" fill="${color}" stroke="white"/>`;
+            }
+        });
+        markup += `<path d="${d}" stroke="${color}" stroke-width="${width}" stroke-dasharray="${dash}" fill="none" stroke-linecap="round" stroke-linejoin="round"/>${dots}`;
+    }
+    if (full) series(frames.map(r => r.copy), "#956032", "1 5", 1.8);
+    series(frames.map(r => r.raw[i]), "#007064", "none", full ? 2.8 : 1.8);
+    series(frames.map(r => r.ref[i]), "#505ab0", full ? "6 5" : "3 3", full ? 2.5 : 1.6);
+    svg.innerHTML = markup;
+}
+
+function render() {
+    const t = trial(), frame = t.frames[slot()];
+    const ms = (slot() + 1) * data.step_ms;
+    $("title").textContent = `${names[digit]}屈伸轨迹`;
+    $("cue").textContent = `提示 · ${names[t.cue - 1]}`;
+    $("time").textContent = `${(ms / 1000).toFixed(3)} s`;
+    $("scrub").setAttribute("aria-valuetext", `提示后 ${ms} 毫秒`);
+    const refText = i => frame.ref[i] == null ? "缺测" : fmt(frame.ref[i]);
+    $("values").textContent = `估计 ${fmt(frame.raw[digit])}　手套 ${refText(digit)}　整手 ${fmt(frame.copy)}`;
+    const values = t.frames.flatMap(row => [...row.raw, row.copy]);
+    const limits = [Math.floor(10*Math.min(0, ...values))/10, Math.ceil(10*Math.max(1, ...values))/10];
+    plot($("chart"), t.frames, digit, limits, true);
+    lanes.forEach((el, i) => {
+        el.setAttribute("aria-pressed", i === digit);
+        const [, svg, raw, ref] = el.children;
+        raw.textContent = fmt(frame.raw[i]);
+        ref.textContent = refText(i);
+        plot(svg, t.frames, i, limits, false);
+    });
+    for (const [id, field] of [["candidate","predicted"], ["baseline","base_predicted"]]) {
+        const hit = t[field] === t.cue;
+        $(id).className = ms < 1000 ? "muted" : hit ? "good" : "wrong";
+        $(id).textContent = ms < 1000 ? "待首秒结束" : `${names[t[field]-1]} · ${hit ? "命中" : "未中"}`;
+    }
+}
+
+const columns = ["指别", "参考覆盖", "MAE", "整手 MAE", "残差 MAE", "零残差 MAE", "候选命中", "基线命中"];
+$("columns").innerHTML = columns.map(x => `<th scope="col">${x}</th>`).join("");
+function summary() {
+    const id = $("record").value;
+    const s = pooled ? data.pooled : data.by_record[id];
+    const {predicted:a, base_predicted:b} = s.classification;
+    $("local").setAttribute("aria-pressed", !pooled);
+    $("all").setAttribute("aria-pressed", pooled);
+    $("summaryTitle").textContent = `留出集评分 · ${pooled ? "全部记录" : id}`;
+    const classification = m => `${m.correct}/${m.n} · 平衡 ${pct(m.balanced_accuracy)}`;
+    $("metrics").innerHTML = [
+        ["候选五分类准确率", pct(a.accuracy), classification(a)],
+        ["低频基线准确率", pct(b.accuracy), classification(b)],
+        ["逐指估计 MAE", fmt(s.main.raw.mae), `整手复制 ${fmt(s.main.copy.mae)}`],
+        ["逐指残差 MAE", fmt(s.main.residual.mae), `零残差 ${fmt(s.main.zero_residual.mae)}`]
+    ].map(([k, v, note]) => `<div class="metric"><small>${k}</small><strong>${v}</strong><small>${note}</small></div>`).join("");
+    $("stats").innerHTML = keys.map((k, i) => {
+        const m = s.fingers[k];
+        const hits = r => r.support[k] ? `${r.correct_by_class[k]}/${r.support[k]}` : "—";
+        const cells = [names[i], pct(m.raw.coverage), fmt(m.raw.mae), fmt(m.copy.mae),
+                       fmt(m.residual.mae), fmt(m.zero_residual.mae), hits(a), hits(b)];
+        return `<tr class="${i === digit ? "selected" : ""}">` +
+            cells.map((v, j) => `<td data-name="${columns[j]}">${v}</td>`).join("") + "</tr>";
+    }).join("");
+    const k = keys[digit], iso = s.isolation.by_cue[k], finger = s.fingers[k];
+    $("contrast").textContent = `${names[digit]}有 ${finger.raw.n}/${s.n_frames} 帧参考，相关系数 ${fmt(finger.raw.r)}。` +
+        `提示${names[digit]}时，目标指减去其他有效指均值的试次平均差，手套 ${fmt(iso.ref_mean)}，估计 ${fmt(iso.raw_mean)}（${iso.n_trials}/${a.support[k]} 个试次可算）。`;
+}
+
+function pause() {
+    clearInterval(timer);
+    timer = null;
+    $("play").textContent = "播放";
+}
+function seek(n) {
+    pause();
+    $("scrub").value = Math.min(data.slots - 1, Math.max(0, n));
+    render();
+}
+function selectTrial(index) {
+    $("trial").value = index;
+    digit = trial().cue - 1;
+    $("prev").disabled = index === 0;
+    $("next").disabled = index === $("trial").length - 1;
+    seek(1000 / data.step_ms - 1);
+    summary();
+}
+function selectRecord() {
+    $("trial").replaceChildren();
+    data.records[$("record").value].forEach((t, i) => $("trial").add(new Option(`${t.trial} ${names[t.cue-1]}`, i)));
+    selectTrial(0);
+}
+$("record").onchange = selectRecord;
+$("trial").onchange = () => selectTrial(Number($("trial").value));
+$("prev").onclick = () => selectTrial(Number($("trial").value) - 1);
+$("next").onclick = () => selectTrial(Number($("trial").value) + 1);
+$("local").onclick = () => { pooled = false; summary(); };
+$("all").onclick = () => { pooled = true; summary(); };
+$("scrub").oninput = () => seek(slot());
+$("play").onclick = () => {
+    if (timer != null) { pause(); return; }
+    if (slot() === data.slots - 1) seek(0);
+    $("play").textContent = "暂停";
+    timer = setInterval(() => {
+        $("scrub").value = slot() + 1;
+        render();
+        if (slot() === data.slots - 1) pause();
+    }, data.step_ms);
+};
+window.addEventListener("resize", render);
+document.addEventListener("visibilitychange", () => { if (document.hidden) pause(); });
+selectRecord();
+</script>
+</body>
+</html>
