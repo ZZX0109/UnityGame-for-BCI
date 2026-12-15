@@ -70,10 +70,11 @@ namespace Neuralife.VirtualHand.RehabGlove
         /// <summary>Clears rate state, e.g. after a reconnect so the
         /// next frame re-initializes instead of chasing from stale
         /// values.</summary>
-        public void Reset()
+        public void Reset(int side = -1)
         {
             for (var h = 0; h < 2; h++)
             {
+                if (side >= 0 && side != h) continue;
                 _lastTimeS[h] = double.NaN;
                 for (var f = 0; f < GloveFingers.Count; f++)
                     _state[h][f] = float.NaN;

@@ -35,16 +35,21 @@ namespace Neuralife.VirtualHand.RehabGlove
 
         [Tooltip("Grasp zone: mean bend at/above this counts as gripping.")]
         [Range(0.3f, 0.9f)] public float graspBend = 0.6f;
-        [Tooltip("Release zone: mean bend at/below this counts as " +
-                 "opened. Keep above the EMA floor of the active " +
-                 "motion (~0.26 for trigger-fist at α=0.35).")]
+        [Tooltip("Release zone for the legacy task controller.")]
         [Range(0.1f, 0.5f)] public float releaseBend = 0.35f;
 
         GloveTaskBase _singleHandTask;
         GloveBimanualTask _bimanualTask;
-        GloveFrame _scratch;
         double _lastTimeS = double.NaN;
         bool _started;
+
+        public ExerciseSession Session { get; private set; }
+        public void Begin(SessionInfo info)
+        {
+            _started = false;
+            trainingHand = info.hand;
+            Session = new ExerciseSession(info);
+        }
 
         public GloveTaskState State => _singleHandTask != null
             ? _singleHandTask.State
@@ -56,11 +61,11 @@ namespace Neuralife.VirtualHand.RehabGlove
         public GloveTaskBase ActiveTask => _singleHandTask;
 
         /// <summary>0..1 completion of the active task.</summary>
-        public float Progress => _singleHandTask != null
+        public float Progress => Session != null ? (float)Session.Done / Session.Info.goal : _singleHandTask != null
             ? _singleHandTask.Progress
             : (_bimanualTask != null ? _bimanualTask.Progress : 0f);
 
-        public int UnitsCompleted => _singleHandTask != null
+        public int UnitsCompleted => Session != null ? Session.Done : _singleHandTask != null
             ? _singleHandTask.UnitsCompleted
             : (_bimanualTask != null ? _bimanualTask.RepsCompleted : 0);
 
@@ -68,6 +73,7 @@ namespace Neuralife.VirtualHand.RehabGlove
         /// parameter changes; Update feeds whichever engine exists.</summary>
         public void ResetTask()
         {
+            Session = null;
             switch (taskType)
             {
                 case GloveTrainingTaskType.GraspRelease:
@@ -100,6 +106,7 @@ namespace Neuralife.VirtualHand.RehabGlove
         /// both gloves.</summary>
         public void ResetBimanualTask(float symmetryTolerance = 0.15f)
         {
+            Session = null;
             _bimanualTask = new GloveBimanualTask(trainingHand, reps,
                 symmetryTolerance: symmetryTolerance,
                 holdSeconds: holdSeconds);
@@ -119,40 +126,20 @@ namespace Neuralife.VirtualHand.RehabGlove
 
             if (_singleHandTask != null)
             {
-                if (!runtime.TryGetBends(trainingHand, out var bends))
-                    return;
-                _singleHandTask.Update(MakeFrame(timeS, trainingHand,
-                    bends));
+                var observation = runtime.Processed[trainingHand == SeatedHandSide.Left ? 0 : 1];
+                if (observation != null && !observation.Mirror) _singleHandTask.Update(observation);
             }
             else if (_bimanualTask != null)
             {
-                if (runtime.TryGetBends(SeatedHandSide.Left, out var left))
-                    _bimanualTask.Observe(MakeFrame(timeS,
-                        SeatedHandSide.Left, left));
-                if (runtime.TryGetBends(SeatedHandSide.Right,
-                        out var right))
-                    _bimanualTask.Observe(MakeFrame(timeS,
-                        SeatedHandSide.Right, right));
+                if (runtime.Processed[0] != null && runtime.Processed[1] != null)
+                {
+                    _bimanualTask.Observe(runtime.Processed[0]);
+                    _bimanualTask.Observe(runtime.Processed[1]);
+                }
             }
         }
 
         void Update() => TickTraining(Time.timeAsDouble);
 
-        static GloveFrame MakeFrame(double timeS, SeatedHandSide hand,
-            float[] bends)
-        {
-            var frame = new GloveFrame
-            {
-                Hand = hand,
-                TimeS = timeS,
-                Provenance = GloveProvenance.Estimated,
-                SourceId = "training",
-                Bend = new float[GloveFingers.Count],
-            };
-            for (var f = 0; f < GloveFingers.Count; f++)
-                frame.Bend[f] = bends[f];
-            return frame;
-        }
     }
-
 }

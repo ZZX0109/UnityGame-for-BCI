@@ -74,6 +74,7 @@ namespace Neuralife.VirtualHand.RehabGlove
             return new GloveFrame
             {
                 Hand = hand,
+                Origin = provenance,
                 TimeS = timeS,
                 Provenance = provenance,
                 SourceId = sourceId,

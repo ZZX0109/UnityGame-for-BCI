@@ -24,8 +24,8 @@ namespace Neuralife.VirtualHand.RehabGlove
             new float[GloveFingers.Count],
         };
         readonly float _alpha;
-        readonly double[] last = { double.NaN,double.NaN };
-        public void Clear(int side) { last[side]=double.NaN; Array.Clear(_state[side],0,5); }
+        readonly double[] last = { double.NaN, double.NaN };
+        public void Clear(int side) { last[side] = double.NaN; Array.Clear(_state[side], 0, 5); }
 
         /// <param name="alpha">1 = raw pass-through, 0.1 = heavy smoothing.</param>
         public GloveSmoother(float alpha = 0.35f)
@@ -35,15 +35,15 @@ namespace Neuralife.VirtualHand.RehabGlove
             _alpha = alpha;
         }
 
-        public GloveFrame Filter(GloveFrame raw)
+        public GloveFrame Filter(GloveFrame raw, bool seedFromFirst = false)
         {
             if (raw == null) throw new ArgumentNullException(nameof(raw));
             var h = raw.Hand == SeatedHandSide.Left ? 0 : 1;
             var smoothed = raw.Clone();
-            smoothed.Origin=raw.Provenance;
-            var dt=raw.TimeS-last[h];
-            float alpha=double.IsNaN(dt)||dt<=0?_alpha:1-Mathf.Pow(1-_alpha,(float)dt*60);
-            last[h]=raw.TimeS;
+            smoothed.Origin = raw.Provenance;
+            var dt = raw.TimeS - last[h];
+            float alpha = double.IsNaN(dt) || dt <= 0 ? (seedFromFirst ? 1 : _alpha) : 1 - Mathf.Pow(1 - _alpha, (float)dt * 60);
+            last[h] = raw.TimeS;
             for (var f = 0; f < GloveFingers.Count; f++)
             {
                 _state[h][f] = Mathf.Lerp(_state[h][f], raw.Bend[f],
@@ -82,24 +82,24 @@ namespace Neuralife.VirtualHand.RehabGlove
             new bool[GloveFingers.Count],
         };
 
-        readonly CalibrationWindow[] windows={new CalibrationWindow(),new CalibrationWindow()};
-        readonly float[][] stableOpen=new float[2][];
-        readonly bool[] ready=new bool[2];
+        readonly CalibrationWindow[] windows = { new CalibrationWindow(), new CalibrationWindow() };
+        readonly float[][] stableOpen = new float[2][];
+        readonly bool[] ready = new bool[2];
         public bool IsCalibrated => ready[0] && ready[1];
 
         /// <summary>Folds one frame into the personal ROM envelope.</summary>
         public void Observe(GloveFrame frame)
         {
             if (frame == null) throw new ArgumentNullException(nameof(frame));
-            if(!frame.Sane() || frame.Mirror)return;
+            if (!frame.Sane() || frame.Mirror) return;
             var h = frame.Hand == SeatedHandSide.Left ? 0 : 1;
-            if(windows[h].Add(frame,out var mean))
+            if (windows[h].Add(frame, out var mean))
             {
-                if(Array.TrueForAll(mean,x=>x<.35f))stableOpen[h]=mean;
-                else if(stableOpen[h]!=null)
+                if (Array.TrueForAll(mean, x => x < .35f)) stableOpen[h] = mean;
+                else if (stableOpen[h] != null)
                 {
-                    ready[h]=true;
-                    for(int i=0;i<5;i++)ready[h]&=mean[i]-stableOpen[h][i]>=.25f;
+                    ready[h] = true;
+                    for (int i = 0; i < 5; i++) ready[h] &= mean[i] - stableOpen[h][i] >= .25f;
                 }
             }
             for (var f = 0; f < GloveFingers.Count; f++)

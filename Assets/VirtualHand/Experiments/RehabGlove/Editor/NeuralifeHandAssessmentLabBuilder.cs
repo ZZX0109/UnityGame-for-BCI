@@ -1,3 +1,4 @@
+#if UNITY_EDITOR
 // Rehab glove module r9: builds the NeuralifeHandAssessmentLab scene
 // (module 5 closure). Same accepted recipe as NeuralifeGloveLabBuilder
 // — real Elena FirstPersonHands prefab, live control components
@@ -133,3 +134,6 @@ namespace Neuralife.VirtualHand.RehabGlove.Editor
         }
     }
 }
+
+
+#endif
