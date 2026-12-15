@@ -74,6 +74,7 @@ namespace Neuralife.VirtualHand.Editor
             GameObject driverObject = new GameObject("PhysicalGraspLabDriver");
             driverObject.transform.SetParent(contents.Root.transform, false);
             var physicalDriver = driverObject.AddComponent<PhysicalGraspLabDriver>();
+            driverObject.AddComponent<EegHandPlayback>().enabled = false;
             driverObject.AddComponent<PhysicalGraspGaze>();
             physicalDriver.experimentCamera = contents.Root.GetComponentInChildren<Camera>();
             physicalDriver.dropCatcherRenderer = contents.Root.transform.Find("PhysicalEnvironment/DropCatcher")
