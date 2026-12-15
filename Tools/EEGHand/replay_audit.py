@@ -31,21 +31,27 @@ def expected(data, session):
             p = dict(seq=seq, trial_id=f"{p['run']}-{seq:03d}", time_s=p["time"],
                      duration_s=p["duration"], action=p["intent"], score=p["confidence"])
         else:
-            check(p["schema"] == "eeg-hand/1" and p["mode"] == "class" and p["side"] == "R"
+            check(p["schema"] == "eeg-hand/1" and p["mode"] == session["mode"] in ("class", "grip")
+                  and p["side"] == "R"
                   and all(p[k] == session[k] for k in IDENTITY)
                   and f"R{p['run']:02d}" == session["run"], f"line {line}: run mismatch")
+            if p["mode"] == "grip":
+                grip, = p["values"]
+                check(type(grip) in (int, float) and 0 <= grip <= 1 and "score" not in p
+                      and "action" not in p, f"line {line}: invalid grip")
+                p.update(grip=grip, action="GRIP", score=-1)
         check(p["seq"] not in rows, f"line {line}: duplicate seq")
         rows[p["seq"]] = dict(p, line=line)
     check(len(rows) == session["available"] > 0, "prediction count mismatch")
     return rows
 
 
-def target(session, action):
+def target(session, action, amplitude=None):
     if action in ("left", "rest", "NO_DATA"):
         return session["initial20"]
     if action in ("right", "both"):
         return session["fist20"]
-    grip = session[action.lower() + "Grip"]
+    grip = amplitude if action == "GRIP" else session[action.lower() + "Grip"]
     return [a + grip * (b - a) for a, b in zip(session["open20"], session["fist20"], strict=True)]
 
 
@@ -60,14 +66,18 @@ def windows(inventory, session, rows):
     runs = [r for r in data["runs"] if f"R{r['run']:02d}" == session["run"]]
     check(len(runs) == 1, "missing or duplicate inventory run")
     run = runs[0]
-    by_id = {w["trial_id"]: w for w in run["windows"]}
-    check(len(by_id) == len(run["windows"]) == len(rows) and
-          set(by_id) == {p["trial_id"] for p in rows.values()}, "inventory trial mismatch")
-    for p in rows.values():
-        w = by_id[p["trial_id"]]
+    by_seq = {}
+    check(len(run["windows"]) == len(rows), "inventory frame count mismatch")
+    for (seq, p), w in zip(rows.items(), run["windows"], strict=True):
+        check(p["trial_id"] == w["trial_id"] and seq == w.get("seq", seq), "inventory trial mismatch")
         check(p["time_s"] >= w["stop_sample_exclusive"] / run["sampling_hz"],
               f"{p['trial_id']}: prediction precedes window end")
-    return by_id
+        if session["mode"] == "grip":
+            check(p["time_s"] == w["stop_sample_exclusive"] / run["sampling_hz"]
+                  and w["stop_sample_exclusive"] - w["start_sample"] == run["sampling_hz"]
+                  and p["time_s"] == w["glove_sample"] / 64, "unaligned grip window")
+        by_seq[seq] = w
+    return by_seq
 
 
 def audit(pred, folder, inventory=None):
@@ -92,6 +102,8 @@ def audit(pred, folder, inventory=None):
             if seq:
                 check(seq in rows, f"{where}: unknown prediction")
                 p = rows[seq]
+                if "grip" in p:
+                    check(math.isclose(x["grip"], p["grip"], abs_tol=1e-8), f"{where}: grip mismatch")
                 check(all(x[k] == p[k] for k in ("trial_id", "action", "line")) and
                       all(math.isclose(x[k], p[k], abs_tol=1e-8) for k in ("time_s", "duration_s", "score")),
                       f"{where}: prediction mismatch")
@@ -105,7 +117,7 @@ def audit(pred, folder, inventory=None):
             else:
                 check(x["action"] == "NO_DATA", f"{where}: expected NO_DATA")
                 gap_count += x["kind"] == "applied"
-            check(distance(x["requested20"], target(s, x["action"])) <= TOL,
+            check(distance(x["requested20"], target(s, x["action"], x.get("grip"))) <= TOL,
                   f"{where}: incorrect right-hand target")
             check(abs(distance(x["applied20"], x["requested20"]) - x["maxDifference"]) <= TOL,
                   f"{where}: incorrect pose difference")
@@ -115,7 +127,9 @@ def audit(pred, folder, inventory=None):
         events = groups[seq]
         row = {k: s[k] for k in (*IDENTITY, "run")}
         row.update({k: p[k] for k in ("trial_id", "seq", "action", "score", "time_s", "duration_s")})
-        row.update(samples.get(p["trial_id"], {}))
+        if "grip" in p:
+            row["grip"] = p["grip"]
+        row.update(samples.get(seq, {}))
         row["status"] = "not_reached"
         report.append(row)
         if not events:
