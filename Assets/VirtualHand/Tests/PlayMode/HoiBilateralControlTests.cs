@@ -3,6 +3,7 @@ using System.Collections;
 using System.Linq;
 using Neuralife.VirtualHand.Experiments.PhysicalGrasp;
 using Neuralife.VirtualHand.Interaction;
+using Neuralife.VirtualHand.Experiments.ContactGrasp;
 using Neuralife.VirtualHand.UpperLimb;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -73,42 +74,86 @@ namespace Neuralife.VirtualHand.PlayTests
             lab.contactDriver.TryGetManualGraspProximity(side==Side.Left?FingerContactHand.Left:FingerContactHand.Right,id,out var obs);
             var w=Wrist(side);
             var obj=Item(id);
+            if(id==11 || id==12) Debug.Log("INPUT wrist "+w.eulerAngles.ToString("F3"));
             var g=string.Join(",",Enumerable.Range(0,3).Select(k=>(obs.DistanceM((FingerContactFinger)k)*1000).ToString("F2")));
             Debug.Log($"INPUT {id} {side} held={Bound(id)} pos={(obj.position*1000).ToString("F2")} angle={obj.eulerAngles.ToString("F1")} delta={((obj.position-w.position)*1000).ToString("F2")} mask={obs.SupportMask} gaps={g} min={obs.MinimumSkinDistanceM*1000:F2} {obs.RejectionReason} {menu.Status}");
         }
 
-        IEnumerator Reach(Side side,int id,Vector3 delta,float[] controls,float above=.028f,float yaw=0)
+        IEnumerator Reach(Side side,int id,Vector3 delta,float[] controls,float above=.028f,float yaw=0,float pitch=0,float roll=0)
         {
             var w=Wrist(side);
             var body=Item(id);
-            lab.contactDriver.ManualIntent[side==Side.Left?0:1]=true;
+            int hand=side==Side.Left?0:1;
+            bool lateGrip=id==609||id==11||id==12;
+            lab.contactDriver.ManualIntent[hand]=!lateGrip;
             Pose(side,Digits());
             yield return new WaitForSeconds(.2f);
             var initial=w.rotation;
+            var attitude0=Quaternion.Euler(pitch,0,roll)*initial;
+            if(id==11||id==12)
+            {
+                // Probe reachability through the same arm solver before sending
+                // the first simulation step. No target or joint is moved by hand.
+                bool possible=false;
+                var home=w.position;
+                var mid=new Vector3(home.x,home.y,-.245f);
+                for(int index=0;index<=40;index++)
+                {
+                    float candidate=yaw+((index+1)/2)*(index%2==1?3:-3);
+                    var heading=Quaternion.AngleAxis(candidate,Vector3.up);
+                    var final=body.position-heading*delta;
+                    var att=heading*attitude0;
+                    bool Possible(Vector3 loc,Quaternion rot) =>
+                        lab.ManualArms.TrySetWristTargetWorld(side,loc,rot,
+                            UpperLimbInputProvenance.KinematicInference,"physical_grasp_lab_desktop",out _);
+                    if(!Possible(final,att)||!Possible(final+above*Vector3.up,att)) continue;
+                    if(!Enumerable.Range(1,10).All(k=>Possible(Vector3.Lerp(mid,final+above*Vector3.up,k*.1f),
+                        Quaternion.Slerp(initial,att,k*.1f)))) continue;
+                    possible=true;
+                    yaw=candidate;
+                    break;
+                }
+                Aim(side,home,initial);
+                Debug.Log($"INPUT planned {id} {possible} yaw {yaw} center {body.position}");
+                Assert.True(possible,"No feasible arm path");
+            }
             var turn=Quaternion.AngleAxis(yaw,Vector3.up);
-            var q=turn*initial;
+            var q=turn*attitude0;
             delta=turn*delta;
             var start=w.position;
-            var goal=body.position-delta+Vector3.up*above;
-            foreach(var dest in new[]{new Vector3(start.x,start.y,Mathf.Min(-.245f,goal.z)),goal})
+            // Approach the vertical rod from the open side of the pinch.
+            // A vertical approach with the palm over the shaft is obstructed.
+            var approach=id==12?turn*V(43,0,15.65f):Vector3.up*above;
+            var goal=body.position-delta+approach;
+            bool tilted=pitch!=0 || roll!=0;
+            foreach(var dest in new[]{new Vector3(id==12?goal.x:start.x,start.y,tilted?-.245f:Mathf.Min(-.245f,goal.z)),goal})
             {
-                int steps=Mathf.CeilToInt((dest-start).magnitude/.016f);
+                var attitude=tilted && dest!=goal?initial:q;
+                int steps=Mathf.Max(1,Mathf.CeilToInt((dest-start).magnitude/.016f),
+                    Mathf.CeilToInt(Quaternion.Angle(initial,attitude)/3));
                 for(int k=1;k<=steps;k++)
                 {
-                    Aim(side,Vector3.Lerp(start,dest,k/(float)steps),Quaternion.Slerp(initial,q,k/(float)steps));
+                    Aim(side,Vector3.Lerp(start,dest,k/(float)steps),Quaternion.Slerp(initial,attitude,k/(float)steps));
                     for(int n=0;n<4;n++) yield return Tick;
                 }
                 start=dest;
-                initial=q;
+                initial=attitude;
             }
             yield return new WaitForSeconds(.35f);
             Pose(side,controls);
             yield return new WaitForSeconds(.45f);
             Sample(side,id);
-            for(int k=1;k<=10;k++)
+            int descend=id==12?26:10;
+            for(int k=1;k<=descend;k++)
             {
-                Aim(side,goal-Vector3.up*(above*k/10),q);
+                Aim(side,goal-approach*(k/(float)descend),q);
                 for(int n=0;n<3;n++) yield return Tick;
+            }
+            if(lateGrip)
+            {
+                yield return new WaitForSeconds(.16f);
+                Sample(side,id);
+                lab.contactDriver.ManualIntent[hand]=true;
             }
             yield return new WaitForSeconds(.25f);
             Sample(side,id);
@@ -146,6 +191,56 @@ namespace Neuralife.VirtualHand.PlayTests
 
         static float[] Narrow()=>Digits(1,.22468f,.27399f,.91983f,.55802f,.48332f,.24166f,.03334f);
 
+        [UnityTest] public IEnumerator DieLiveTripodRelativeMotion()
+        {
+            yield return OperatorInput(false);
+        }
+
+        [UnityTest] public IEnumerator PenLiveSupportAtFirstBand()
+        {
+            yield return OperatorInput(true);
+        }
+
+        IEnumerator OperatorInput(bool pen)
+        {
+            var op=Object.FindObjectOfType<InHandOperatorRuntime>(true);
+            Assert.True(op.StartAction(pen?InHandOperatorRuntime.TrainingAction.PenRegrip:
+                InHandOperatorRuntime.TrainingAction.DiceFlip));
+            yield return new WaitForSeconds(1);
+            rec=lab.GetComponent<HoiRecorder>();
+            rec.Begin(System.IO.Path.GetFullPath("evidence/HOI/input-"+(pen?"Pen":"Die")+"-"+System.DateTime.UtcNow.ToString("HHmmss")),"SyntheticDesktop");
+            int id=pen?12:11;
+            var right=Side.Right;
+            if(pen)
+                yield return Reach(right,id,V(-95.23f,-39.93f,119.82f),
+                    Digits(1,.0652f,.1134f,.9705f,.6079f,.5427f,.3198f,.3586f),.03f,0,25,-25);
+            else
+                yield return Reach(right,id,V(-82.12f,-113.94f,94.08f),
+                    Digits(.81743f,.34696f,.74982f,.47107f,.33627f,.65207f,.86248f,.15082f,.6888f,.4936f,.346f,.187f),
+                    .032f,-6,20,5);
+            rec.Capture("contact");
+            Assert.True(Bound(id),"No physical support");
+            Assert.AreEqual(InHandOperatorRuntime.OperatorPhase.Holding,op.Phase);
+            if(pen) Assert.True(op.FirstBandSeen,"No first band");
+            yield return Travel(right,id,V(0,20,0),9,6);
+            Assert.AreNotEqual(InHandOperatorRuntime.OperatorPhase.Achieved,op.Phase,"Whole hand motion must not score");
+            var initialAngle=op.AccumulatedFlipDeg;
+            int before=op.TargetUpdates;
+            for(int k=0;k<10;k++)
+            {
+                op.ApplyFinger(pen?1:0,.003f);
+                if(!pen) op.ApplyFinger(1,-.002f);
+                for(int j=0;j<6;j++) yield return Tick;
+                Sample(right,id);
+                Debug.Log($"INPUT training {id} step={k} angle={op.AccumulatedFlipDeg} axial={op.CurrentGripM*1000} first={op.FirstBandSeen} shifted={op.GripShiftM*1000} applied={op.TargetUpdates} {op.LastRefusal}");
+                Assert.True(Bound(id));
+            }
+            rec.Capture("finger-adjustment");
+            rec.End();
+            Assert.Greater(op.TargetUpdates,before,"Finger motion must reach the constraint");
+            if(!pen) Assert.Greater(Mathf.Abs(op.AccumulatedFlipDeg-initialAngle),.1f);
+        }
+
         [UnityTest] public IEnumerator WrongSideTwoPadsOnSmallSphereDoNotBind()
         {
             Assert.True(lab.StartManualMode());
@@ -153,17 +248,72 @@ namespace Neuralife.VirtualHand.PlayTests
             rec=lab.GetComponent<HoiRecorder>();
             rec.Begin(System.IO.Path.GetFullPath("evidence/HOI/input-WrongSide-"+System.DateTime.UtcNow.ToString("HHmmss")),"SyntheticDesktop");
             var pose=Digits(.99933f,.04593f,.01089f,1,.59937f,.54594f,.41850f,.00782f);
-            yield return Reach(Side.Left,404,V(90.17f,-60.82f,131.97f),pose);
+            // Render the actual diagnostic overlay for every observed fixed step in
+            // this one profiling trial. This measures CPU draw submission, not display.
+            var camera=lab.experimentCamera;
+            var original=camera.targetTexture;
+            var target=RenderTexture.GetTemporary(640,400,16);
+            var previous=RenderTexture.active;
+            void Draw(PhysicalGraspLabDriver source) { camera.Render(); }
+            rec.Overlay=true;
+            camera.targetTexture=target;
+            lab.ManualStepCompleted+=Draw;
+            try
+            {
+                yield return Reach(Side.Left,404,V(90.17f,-60.82f,131.97f),pose);
+            }
+            finally
+            {
+                lab.ManualStepCompleted-=Draw;
+                rec.Overlay=false;
+                camera.targetTexture=original;
+                RenderTexture.active=previous;
+                RenderTexture.ReleaseTemporary(target);
+            }
             Assert.True(lab.contactDriver.TryGetManualGraspProximity(FingerContactHand.Left,404,out var obs));
             float dot=Vector3.Dot(obs.Sample(0).Surface.SurfaceNormalWorld,obs.Sample(1).Surface.SurfaceNormalWorld);
             Debug.Log("INPUT 404 same hemisphere dot="+dot);
             rec.Capture("same-side");
-            rec.End();
             Assert.Greater(dot,0);
             Assert.GreaterOrEqual(obs.MinimumSkinDistanceM,-.002f);
             for(int k=0;k<2;k++) Assert.LessOrEqual(obs.DistanceM((FingerContactFinger)k),.001f);
             Assert.Zero(obs.SupportMask);
             Assert.False(Bound(404));
+            // Move the same fingertips into the surface along the sampled normal.
+            // The point must remain visible, but can never authorize a binding.
+            var w=Wrist(Side.Left);
+            var origin=w.position;
+            var q=w.rotation;
+            var normal=obs.Sample(0).Surface.SurfaceNormalWorld.normalized;
+            Debug.Log("INPUT deep normal "+normal.ToString("F3"));
+            for(int step=1;step<=14;step++)
+            {
+                Aim(Side.Left,origin-normal*(step*.001f),q);
+                for(int n=0;n<4;n++)
+                {
+                    yield return Tick;
+                    Assert.False(Bound(404));
+                }
+            }
+            for(int n=0;n<14;n++) yield return Tick;
+            Sample(Side.Left,404);
+            Assert.True(lab.contactDriver.TryGetManualGraspProximity(FingerContactHand.Left,404,out obs));
+            // Desktop depenetration limits actual motion to a 0.35 mm overlap.
+            // Keep that guard active, and test the raw ingress threshold separately.
+            Assert.GreaterOrEqual(obs.MinimumSkinDistanceM,-.00036f);
+            Assert.Less(obs.MinimumSkinDistanceM,0);
+            Assert.Zero(obs.SupportMask);
+            rec.Capture("deep-command-limited");
+            rec.End();
+        }
+
+        [Test] public void InvalidAndDeepSkinNeverAuthorizeSupport()
+        {
+            Assert.AreEqual("skin_penetration_over_2mm",ContactGraspLabDriver.ManualSkinRefusal(true,-.00201f));
+            Assert.AreEqual("",ContactGraspLabDriver.ManualSkinRefusal(true,-.002f));
+            foreach(float v in new[]{float.PositiveInfinity,float.NegativeInfinity,float.NaN})
+                Assert.AreEqual("invalid_skin_sample",ContactGraspLabDriver.ManualSkinRefusal(true,v));
+            Assert.AreEqual("invalid_skin_sample",ContactGraspLabDriver.ManualSkinRefusal(false,0));
         }
 
         [UnityTest] public IEnumerator CarryByTwoHandles()
@@ -221,13 +371,16 @@ namespace Neuralife.VirtualHand.PlayTests
             Assert.True(menu.HasScored);
         }
 
-        [UnityTest] public IEnumerator TwistInHandAndLift()
+        [UnityTest, Timeout(900000)] public IEnumerator TwistInHandAndLift()
         {
             yield return Begin(BilateralTaskId.UnscrewLid);
             var grip=Digits(.742f,.42f,.871f,.25f,.55f,.468f,.659f,0,.6888f,.4936f,.346f,.187f);
             var twist=Digits(.77237f,.58646f,.78194f,.07837f,.62072f,.6485f,.63192f,0,.6888f,.4936f,.346f,.187f);
             for(int i=0;i<12;i++) if(i%4!=3) grip[i]=Mathf.Max(0,grip[i]-.045f);
-            yield return Reach(Side.Left,606,V(64.6f,-80.66f,103.84f),grip,0,28);
+            yield return Reach(Side.Right,607,V(-79,-85.85f,107.4f),twist,0,-30);
+            var approach=Wrist(Side.Right).position;
+            var attitude=Wrist(Side.Right).rotation;
+            yield return Reach(Side.Left,606,V(64.6f,-96.66f,103.84f),grip,0,28);
             for(int k=0;k<20&&!Bound(606);k++)
             {
                 lab.contactDriver.TryGetManualGraspProximity(FingerContactHand.Left,606,out var obs);
@@ -241,45 +394,74 @@ namespace Neuralife.VirtualHand.PlayTests
             }
             Sample(Side.Left,606);
             var lid=Item(607);
-            yield return Reach(Side.Right,607,V(-79,-67.85f,107.4f),twist,.018f,-30);
+            for(int j=1;j<=10;j++)
+            {
+                Aim(Side.Right,approach+V(0,-1.59f*j,0),attitude);
+                for(int k=0;k<4;k++) yield return Tick;
+            }
+            for(int n=0;n<12;n++) yield return Tick;
+            Sample(Side.Right,607);
             rec.Capture("seated");
             Assert.True(Bound(606)&&Bound(607));
             var w=Wrist(Side.Right);
             var initial=w.rotation;
             var delta=lid.position-w.position;
-            for(int cycle=0;cycle<50 && menu.Turns<3;cycle++)
+            yield return Travel(Side.Right,607,V(0,1.4f,0),2,8);
+            for(int cycle=0;cycle<65 && menu.Turns<3;cycle++)
             {
+                // Stay in the current grasp frame while steering the centre
+                // gradually back over the jar. Never teleport the free body.
                 var center=lid.position;
+                var drift=Vector3.ProjectOnPlane(Item(606).position-center,Vector3.up);
+                var steer=Vector3.ClampMagnitude(drift*.5f,.0008f);
+                delta=lid.position-w.position;
+                var baseline=menu.Turns;
                 for(int j=1;j<=10;j++)
                 {
-                    var turn=Quaternion.AngleAxis(j*3,Vector3.up);
-                    Aim(Side.Right,center-turn*delta,turn*initial);
-                    for(int n=0;n<4;n++) yield return Tick;
+                    var turn=Quaternion.AngleAxis(j*2.2f,Vector3.up);
+                    Aim(Side.Right,center+steer*(j*.1f)-turn*delta,turn*initial);
+                    for(int n=0;n<7;n++) yield return Tick;
                     if(!Bound(607)||!Bound(606)) { Sample(Side.Left,606); Sample(Side.Right,607); }
                     Assert.True(Bound(606)&&Bound(607),"lost during turn "+cycle+" step "+j);
                 }
                 for(int n=0;n<6;n++) yield return Tick;
                 Sample(Side.Right,607);
+                if(cycle>=1) Assert.Greater(menu.Turns,baseline+.001f,"No physical rotation in this grip");
                 if(menu.Turns>=3) break;
                 lab.contactDriver.ManualIntent[1]=false;
                 for(int n=0;n<5;n++) yield return Tick;
                 Assert.False(Bound(607));
-                for(int j=0;j<=12;j++)
+                var raised=lid.position+V(0,12,0);
+                for(int j=10;j>=0;j--)
                 {
-                    var reset=Quaternion.AngleAxis(Mathf.Clamp(11-j,0,10)*3,Vector3.up);
-                    var rise=V(0,Mathf.Min(1,Mathf.Min(j,12-j))*17,0);
-                    Aim(Side.Right,lid.position-reset*delta+rise,reset*initial);
-                    for(int n=0;n<4;n++) yield return Tick;
+                    var reset=Quaternion.AngleAxis(j*2.2f,Vector3.up);
+                    Aim(Side.Right,raised-reset*delta,reset*initial);
+                    for(int n=0;n<(j==10||j==0?21:6);n++) yield return Tick;
                 }
                 lab.contactDriver.ManualIntent[1]=true;
-                for(int n=0;n<12;n++) yield return Tick;
+                var aim=lid.position-Quaternion.AngleAxis(-30,Vector3.up)*V(-79,-69.55f,107.4f);
+                for(int k=1;k<=6;k++)
+                {
+                    Aim(Side.Right,aim+V(0,(6-k)*2,0),initial);
+                    for(int n=0;n<4;n++) yield return Tick;
+                }
+                for(int n=0;n<14;n++) yield return Tick;
                 if(!Bound(607)) Sample(Side.Right,607);
                 Assert.True(Bound(607),"failed to regrip "+cycle);
+                yield return Travel(Side.Right,607,V(0,2,0),2,7);
             }
             Assert.GreaterOrEqual(menu.Turns,3);
             Assert.False(menu.HasScored);
             rec.Capture("unlocked");
-            yield return Travel(Side.Right,607,V(0,48,0),20);
+            for(int j=1;j<=24;j++)
+            {
+                var rotation=Quaternion.AngleAxis(22-j*.9f,Vector3.up);
+                Aim(Side.Right,Item(606).position+V(0,64+2*j,0)-rotation*delta,rotation*initial);
+                for(int n=0;n<7;n++) yield return Tick;
+                Assert.True(Bound(606)&&Bound(607));
+            }
+            for(int n=0;n<28;n++) yield return Tick;
+            Sample(Side.Right,607);
             rec.Capture("removed");
             rec.End();
             Assert.True(menu.HasScored);
@@ -292,17 +474,26 @@ namespace Neuralife.VirtualHand.PlayTests
             var cap=Item(609);
             var left=Digits(1,.17971f,.16168f,.86448f,.55512f,.48397f,.42481f,.14851f);
             var right=Digits(.83076f,0,.33375f,1,.39966f,.56468f,.49555f,.38557f);
-            yield return Reach(Side.Left,609,V(86.44f,-65.2f,136.88f),left);
+            yield return Reach(Side.Left,609,V(97.05f,-50.06f,127.57f),left,.029f,0,20,25);
             yield return Reach(Side.Right,608,V(-81.61f,-101.3f,144.32f),right);
             rec.Capture("attempt");
             Assert.True(Bound(608)&&Bound(609));
             yield return Travel(Side.Right,608,V(0,96,0),24);
-            yield return Travel(Side.Left,609,V(110,12,0),37);
+            yield return Travel(Side.Left,609,V(0,12,0),6,8);
+            yield return Travel(Side.Left,609,V(110,0,0),37);
             yield return Travel(Side.Right,608,cap.position+V(0,135,0)-pen.position,40);
             yield return new WaitForSeconds(2);
             Assert.False(menu.HasScored);
+            Sample(Side.Left,608);
+            Assert.True(lab.contactDriver.TryGetManualGraspProximity(FingerContactHand.Left,608,out var shaft));
+            Assert.True(BilateralTaskSuite.ShaftClear(shaft.MinimumSkinDistanceM),"Pen intersects the other hand");
             rec.Capture("aligned");
-            yield return Travel(Side.Right,608,cap.position+V(0,69,0)-pen.position,22);
+            Vector3 center=cap.position+V(0,95,0);
+            yield return Travel(Side.Right,608,center+V(0,6,0)-pen.position,24,7);
+            yield return Travel(Side.Right,608,center-V(0,26,0)-pen.position,64,2);
+            Sample(Side.Left,608);
+            Assert.True(lab.contactDriver.TryGetManualGraspProximity(FingerContactHand.Left,608,out shaft));
+            Assert.True(BilateralTaskSuite.ShaftClear(shaft.MinimumSkinDistanceM));
             rec.Capture("seated");
             rec.End();
             Assert.True(menu.HasScored);

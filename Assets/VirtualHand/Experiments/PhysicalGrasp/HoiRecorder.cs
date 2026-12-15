@@ -86,6 +86,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             public string kind="task",task,status;
             public int step,render,slices;
             public float receivedL,spillL,turns,depthM;
+            public bool insertionBlocked;
             public bool paused,poured,unlockedAndLifted,inserted,twoSupports,delivered;
         }
 
@@ -94,6 +95,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             if(output==null) return;
             output.WriteLine(JsonUtility.ToJson(new TaskFrame {
                 step=lab.ManualStep,render=Time.frameCount,task=s.ActiveTask.ToString(),status=s.StatusLine,
+                insertionBlocked=s.InsertionBlocked,
                 receivedL=s.MilkInCupL,spillL=s.MilkSpilledL,paused=s.PourPausedMidway,poured=s.PourSuccess,
                 turns=s.LidTurnProgress,unlockedAndLifted=s.LidLiftedOff,depthM=s.CapInsertDepthM,inserted=s.CapSeated,
                 twoSupports=s.TrayCarriedByBothHands,delivered=s.TrayDelivered,slices=s.SliceThicknessesM.Count
@@ -204,6 +206,14 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             lab.contactDriver.ManualIntent[0]=lab.contactDriver.ManualIntent[1]=false;
             End();
         }
+        [Serializable] class TrainingFrame
+        {
+            public string kind="training",action,phase,refusal;
+            public int step,render,mask,top,requests;
+            public float angle,projection,shift;
+            public bool firstBand,alternated;
+        }
+
         [Serializable] class Point
         {
             public string kind="skin",basis="deformed_mesh",state,refusal,source;
@@ -214,6 +224,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             public Vector3 finger,surface,normal;
             public float gap,slipM,errorM,tangentMps;
             public bool valid,velocityValid,held;
+            public float minimumFullSkinM;
         }
 
         void Observe(PhysicalGraspLabDriver driver)
@@ -230,6 +241,15 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 origin=driver.ManualArms.trackingOrigin.localToWorldMatrix,targets=new int[lab.ManualTargets.Count]};
             for(int i=0;i<frame.targets.Length;i++) frame.targets[i]=lab.ManualTargets[i].objectId;
             output.WriteLine(JsonUtility.ToJson(frame));
+            if(frame.targets.Length==1 && (frame.targets[0]==11 || frame.targets[0]==12))
+            {
+                var op=driver.ActiveTraining;
+                if(op && op.TrainingActive) output.WriteLine(JsonUtility.ToJson(new TrainingFrame{
+                    step=step,render=Time.frameCount,action=op.Action.ToString(),phase=op.Phase.ToString(),
+                    refusal=op.LastRefusal,mask=op.ActiveMask,top=op.PipShownOnTop,requests=op.TargetUpdates,
+                    angle=op.AccumulatedFlipDeg,projection=op.CurrentGripM,shift=op.GripShiftM,
+                    firstBand=op.FirstBandSeen,alternated=op.SupportChanged}));
+            }
             while(cursor<route.Records.Count)
                 output.WriteLine(JsonUtility.ToJson(route.Records[cursor++]));
             foreach(var item in lab.ManualTargets)
@@ -251,7 +271,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                         bool held=bound && b.OwnerHand==hand;
                         var r=new Point{step=step,id=id,hand=h,digit=d,render=Time.frameCount,source=source,
                             stamp=time,epoch=identity.Epoch,revision=identity.Revision,vertex=sample.SourceVertexIndex,
-                            mask=contact.SupportMask,valid=sample.Valid,refusal=contact.RejectionReason,
+                            mask=contact.SupportMask,valid=sample.Valid,refusal=contact.RejectionReason,minimumFullSkinM=contact.MinimumSkinDistanceM,
                             held=held,generation=held?b.BindingGeneration:0,state=feedback.State.ToString(),
                             gap=projection.SignedDistanceM,normal=projection.SurfaceNormalWorld,
                             finger=sample.HandSurfaceWorldM,surface=projection.SurfaceWorldM,

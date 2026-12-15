@@ -1,0 +1,13 @@
+{
+  "tag": "s2-adl17",
+  "shutdownTimeout": false,
+  "platform": "PlayMode",
+  "assembly": "Neuralife.VirtualHand.PlayTests;Neuralife.EyeTracking.PlayTests",
+  "filter": "InsertCapByBothWrists;DieLiveTripodRelativeMotion;PenLiveSupportAtFirstBand;WrongSideTwoPadsOnSmallSphereDoNotBind;AllTenFingerIdentitiesCanTypeTheSameSpatialKey;SpatialFunctionKeysAppendDeleteRepeatAndConfirm;SpatialShiftAndLetterUseTwoIndependentFingerEpisodes;StandardTouchTypingRejectsWrongFingerAndRequiresOppositePinkyShift;TrackingLossCancelsHeldShiftAndRecoveryDoesNotCreateGhostModifier;UserControlledArbitraryFingerTypesSpatialTargetAndReleases;PianoRejectsSideIngressAndOccludedWhite;TwoFingerPianoUnisonOnlyStopsAtLastRelease",
+  "method": "",
+  "target": "",
+  "head": "bddf416ac5f135717c5233bac55c7cd04856fc7a",
+  "started": "2026-12-15T05:22:55.4353597Z",
+  "exitCode": 1,
+  "logSha256": "200E81C746D782072321EBC57BF063315BF675D3B9969ABC3712E7F0EA600C01"
+}

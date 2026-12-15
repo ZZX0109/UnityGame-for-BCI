@@ -1,0 +1,23 @@
+{
+  "tag": "s2-adl23",
+  "shutdownTimeout": false,
+  "platform": "PlayMode",
+  "assembly": "Neuralife.VirtualHand.PlayTests;Neuralife.EyeTracking.PlayTests",
+  "filter": "InsertCapByBothWrists;DieLiveTripodRelativeMotion;PenLiveSupportAtFirstBand",
+  "method": "",
+  "target": "",
+  "head": "7fe93a8bd72c9d386d533bae230d438e2bff03c8",
+  "started": "2026-12-15T05:32:47.7009024Z",
+  "exitCode": 2,
+  "logSha256": "FF0AEAA16131777083F6478C3A4AE52B4984EA49EE0CCE2149BE6EB905C1E7FB",
+  "total": "3",
+  "passed": "1",
+  "failed": "2",
+  "skipped": "0",
+  "inconclusive": "0",
+  "result": "Failed(Child)",
+  "exceptions": [
+    "Neuralife.VirtualHand.PlayTests.HoiBilateralControlTests.DieLiveTripodRelativeMotion Failed   No physical support\n  Expected: True\n  But was:  False\n",
+    "Neuralife.VirtualHand.PlayTests.HoiBilateralControlTests.PenLiveSupportAtFirstBand Failed   No physical support\n  Expected: True\n  But was:  False\n"
+  ]
+}

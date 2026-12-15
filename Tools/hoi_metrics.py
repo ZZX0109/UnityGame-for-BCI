@@ -59,6 +59,7 @@ def run(folder):
             ts=next((p["t"] for p in paints if p["step"]>=r["FixedStepIndex"] and p["t"]>=r["ReceivedTime"]),None)
             if ts is not None: latency.append(1000*(ts-r["ReceivedTime"]))
         depth=[max(0,-r["gap"]*1000) for r in good]
+        whole=[max(0,-r["minimumFullSkinM"]*1000) for r in frames if "minimumFullSkinM" in r and math.isfinite(r["minimumFullSkinM"])]
         held=[r for r in frames if r["held"]]
         slide=[r["tangentMps"]*1000 for r in good if r["velocityValid"]]
         gens=[r["generation"] for r in held]
@@ -70,6 +71,8 @@ def run(folder):
             held_steps=len(held),generations=len(set(gens)),held_no_support=sum(r["mask"]==0 for r in held),
             air_hold="N/A" if not subset else sum(r["held"] and all(c["verdict"]=="air" for c in subset if int(c["step"])==r["step"]) for r in frames if any(int(c["step"])==r["step"] for c in subset)),
             duplicate_acquires=max(0,len(acquired)-len(set(gens))),loss_residue="N/A",
+            full_skin_steps=len(whole),full_depth_mm_max=q(whole,1),full_depth_mm_p95=q(whole,.95),
+            deep_refused_steps=sum(r.get("refusal")=="skin_penetration_over_2mm" for r in frames),
             depth_mm_max=q(depth,1),depth_mm_p95=q(depth,.95),slip_mm_p95=q([r["slipM"]*1000 for r in held],.95),
             tangent_mmps_p95=q(slide,.95),tangent_count=len(slide),ui_ms_p50=q(latency,.5),ui_ms_p95=q(latency,.95),
             overlay_draw_n=len(draws),overlay_draw_ms_p50=q(draws,.5),overlay_draw_ms_p95=q(draws,.95),

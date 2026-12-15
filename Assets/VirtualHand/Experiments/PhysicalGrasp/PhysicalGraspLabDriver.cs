@@ -417,6 +417,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 executor.ReleaseAll();
         }
 
+        internal event Action<PhysicalGraspLabDriver> ManualAnchorsReady;
         public event Action<PhysicalGraspLabDriver> ManualStepCompleted;
         public event Action ManualStopping;
         public Collider DeskTable => practiceTable;
@@ -491,6 +492,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             if (!contactDriver.StepManualGrasp(_scenarioFixedStep + 1,pair))
                 return;
             RefreshAuthorizedAnchors();
+            ManualAnchorsReady?.Invoke(this);
             executor.PhysicsStep(++_executorHostStepSequence, Time.fixedDeltaTime);
             // A carrying hand must give the dynamic prop time to follow the
             // user's wrist motion without a transient invalid skin overlap.
@@ -635,6 +637,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             }
         }
 
+        internal InHandOperatorRuntime ActiveTraining {get; set;}
+
         public void ResetLab()
         {
             Initialize();
@@ -642,7 +646,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             {
                 var menu = GetComponent<BilateralTaskMenu>();
                 if (menu && menu.ActiveSuite != null) { menu.RestartTask(); return; }
-                var training=GetComponentInChildren<InHandOperatorRuntime>();
+                var training=ActiveTraining;
                 if(training && training.TrainingActive){training.StartAction(training.Action);return;}
                 StopManualMode();
                 StartManualMode();

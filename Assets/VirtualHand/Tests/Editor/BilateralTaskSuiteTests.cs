@@ -14,6 +14,15 @@ namespace Neuralife.VirtualHand.Tests
             s.BuildAll();
         }
         [TearDown] public void TearDown() => s.DestroyAll();
+        [TestCase(-.00554f,false)]
+        [TestCase(-.00253f,false)]
+        [TestCase(float.NaN,false)]
+        [TestCase(float.PositiveInfinity,false)]
+        [TestCase(.0001f,true)]
+        public void InsertionRequiresFreeShaftAcrossWholeHand(float gap,bool allowed)
+        {
+            Assert.AreEqual(allowed,BilateralTaskSuite.ShaftClear(gap));
+        }
         void Tick(int n=1) { for(int i=0;i<n;i++) s.TickTask(); }
         void Pair(BilateralProp a,BilateralProp b)
         {

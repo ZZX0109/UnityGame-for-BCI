@@ -1,0 +1,20 @@
+{
+  "tag": "s2-guard-b",
+  "shutdownTimeout": false,
+  "platform": "EditMode",
+  "assembly": "Neuralife.VirtualHand.Tests;Neuralife.EyeTracking.EditTests",
+  "filter": "BilateralTaskSuiteTests;PhysicalHandInteractorTests;InHandOperatorRuntimeTests",
+  "method": "",
+  "target": "",
+  "head": "bddf416ac5f135717c5233bac55c7cd04856fc7a",
+  "started": "2026-12-15T05:24:50.2288592Z",
+  "exitCode": 0,
+  "logSha256": "783654F685A148C92236B08025F91F99FD20EB5B91AC8BC00801E9BE6D4923F8",
+  "total": "37",
+  "passed": "37",
+  "failed": "0",
+  "skipped": "0",
+  "inconclusive": "0",
+  "result": "Passed",
+  "exceptions": []
+}

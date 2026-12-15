@@ -926,8 +926,7 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp
                 bool sampled = sampler.TrySampleObjectClearance(target, epoch, revision,
                     out var samples, out float closest, out float otherSkin, out int mask,
                     supportGap, oppositionLimit);
-                string rejection = !sampled ? "invalid_skin_sample" :
-                    closest < -0.002f ? "skin_penetration_over_2mm" : string.Empty;
+                string rejection = ManualSkinRefusal(sampled,closest);
                 if (rejection.Length != 0)
                     mask = 0;
                 if (sampled)
@@ -998,6 +997,10 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp
 
         // Raw surfaces have already been recorded for every prop. Only
         // this winner enters the host, whose debounce is keyed by object.
+        internal static string ManualSkinRefusal(bool sampled,float closest) =>
+            !sampled || float.IsNaN(closest) || float.IsInfinity(closest) ? "invalid_skin_sample" :
+            closest < -0.002f ? "skin_penetration_over_2mm" : string.Empty;
+
         internal static bool PreferManualCandidate(bool owned,int mask,float gap,int id,
             bool currentOwned,int currentMask,float currentGap,int currentId)
         {

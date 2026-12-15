@@ -1,0 +1,13 @@
+{
+  "tag": "s2-guard",
+  "shutdownTimeout": false,
+  "platform": "EditMode",
+  "assembly": "Neuralife.VirtualHand.Tests;Neuralife.EyeTracking.EditTests",
+  "filter": "BilateralTaskSuiteTests;PhysicalHandInteractorTests;InHandOperatorRuntimeTests",
+  "method": "",
+  "target": "",
+  "head": "bddf416ac5f135717c5233bac55c7cd04856fc7a",
+  "started": "2026-12-15T05:23:19.9697446Z",
+  "exitCode": 1,
+  "logSha256": "876F87905B0EF3CF0874B081B56596E08BB0C33F7F5A09EE4D0460E0788B7A5F"
+}

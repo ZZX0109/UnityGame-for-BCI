@@ -1,0 +1,24 @@
+{
+  "tag": "s2-adl21",
+  "shutdownTimeout": false,
+  "platform": "PlayMode",
+  "assembly": "Neuralife.VirtualHand.PlayTests;Neuralife.EyeTracking.PlayTests",
+  "filter": "InsertCapByBothWrists;DieLiveTripodRelativeMotion;PenLiveSupportAtFirstBand",
+  "method": "",
+  "target": "",
+  "head": "7fe93a8bd72c9d386d533bae230d438e2bff03c8",
+  "started": "2026-12-15T05:28:41.0759826Z",
+  "exitCode": 2,
+  "logSha256": "0C49792C802B25080B9214D7EB7346A511248FC7068D6E87BD24EBE10B723344",
+  "total": "3",
+  "passed": "0",
+  "failed": "3",
+  "skipped": "0",
+  "inconclusive": "0",
+  "result": "Failed(Child)",
+  "exceptions": [
+    "Neuralife.VirtualHand.PlayTests.HoiBilateralControlTests.DieLiveTripodRelativeMotion Failed   IK Right (162.14, 155.26, -223.35) The wrist IK result exceeds the configured position or orientation tolerance.\n  Expected: True\n  But was:  False\n",
+    "Neuralife.VirtualHand.PlayTests.HoiBilateralControlTests.InsertCapByBothWrists Failed   Expected: True\n  But was:  False\n",
+    "Neuralife.VirtualHand.PlayTests.HoiBilateralControlTests.PenLiveSupportAtFirstBand Failed   IK Right (166.61, 123.53, -190.47) The wrist IK result exceeds the configured position or orientation tolerance.\n  Expected: True\n  But was:  False\n"
+  ]
+}

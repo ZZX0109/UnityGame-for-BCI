@@ -1,0 +1,25 @@
+{
+  "tag": "s2-adl19",
+  "shutdownTimeout": false,
+  "platform": "PlayMode",
+  "assembly": "Neuralife.VirtualHand.PlayTests;Neuralife.EyeTracking.PlayTests",
+  "filter": "InsertCapByBothWrists;DieLiveTripodRelativeMotion;PenLiveSupportAtFirstBand;WrongSideTwoPadsOnSmallSphereDoNotBind",
+  "method": "",
+  "target": "",
+  "head": "bddf416ac5f135717c5233bac55c7cd04856fc7a",
+  "started": "2026-12-15T05:25:29.6731110Z",
+  "exitCode": 2,
+  "logSha256": "7AE46F92D5B688E00B76E33D2B27D65359AC079C908119C092987D339B02C451",
+  "total": "4",
+  "passed": "0",
+  "failed": "4",
+  "skipped": "0",
+  "inconclusive": "0",
+  "result": "Failed(Child)",
+  "exceptions": [
+    "Neuralife.VirtualHand.PlayTests.HoiBilateralControlTests.DieLiveTripodRelativeMotion Failed   IK Right (185.71, 145.83, -257.63) The wrist IK result exceeds the configured position or orientation tolerance.\n  Expected: True\n  But was:  False\n",
+    "Neuralife.VirtualHand.PlayTests.HoiBilateralControlTests.InsertCapByBothWrists Failed   Lost 609 step 4\n  Expected: True\n  But was:  False\n",
+    "Neuralife.VirtualHand.PlayTests.HoiBilateralControlTests.PenLiveSupportAtFirstBand Failed   IK Right (183.61, 143.45, -301.65) The wrist IK result exceeds the configured position or orientation tolerance.\n  Expected: True\n  But was:  False\n",
+    "Neuralife.VirtualHand.PlayTests.HoiBilateralControlTests.WrongSideTwoPadsOnSmallSphereDoNotBind Failed   Expected: less than -0.00200000009f\n  But was:  -0.000350003131f\n"
+  ]
+}

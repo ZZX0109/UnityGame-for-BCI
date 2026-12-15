@@ -46,6 +46,8 @@ def inspect(folder):
         return next((step for step,row in rows.items() if predicate(row)),'N/A')
     return dict(session=folder.name,task=stage,source='SyntheticDesktop',steps=len(rows),
         first_step=min(rows),last_step=max(rows),success_edges=json.dumps(scores),
+        repeated_scores=max(0,len(scores)-(3 if stage=="CutPotato" else 1)),
+        shaft_blocked_steps=sum(r["insertionBlocked"] and "shaft blocked" in r["status"] for r in rows.values()) if stage=="CapPen" and 'insertionBlocked' in rows[last] else "N/A",
         first_two_supports=first(lambda r:r["twoSupports"]),two_support_steps=supported,
         first_unlock_turns=first(lambda r:r['turns']>=3),
         maximum_turns=round(max(r['turns'] for r in rows.values()),5),

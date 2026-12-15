@@ -1,0 +1,24 @@
+{
+  "tag": "s2-adl20",
+  "shutdownTimeout": false,
+  "platform": "PlayMode",
+  "assembly": "Neuralife.VirtualHand.PlayTests;Neuralife.EyeTracking.PlayTests",
+  "filter": "InsertCapByBothWrists;DieLiveTripodRelativeMotion;PenLiveSupportAtFirstBand;WrongSideTwoPadsOnSmallSphereDoNotBind;InvalidAndDeepSkinNeverAuthorizeSupport",
+  "method": "",
+  "target": "",
+  "head": "3759789ea32d24ea3dc51afd817423fa1a4664c1",
+  "started": "2026-12-15T05:27:02.1282747Z",
+  "exitCode": 2,
+  "logSha256": "89B46A2CBE2A80A1716EE47DDE095158E9D55D94016934FDEC0BE5633AB350BC",
+  "total": "5",
+  "passed": "2",
+  "failed": "3",
+  "skipped": "0",
+  "inconclusive": "0",
+  "result": "Failed(Child)",
+  "exceptions": [
+    "Neuralife.VirtualHand.PlayTests.HoiBilateralControlTests.DieLiveTripodRelativeMotion Failed   IK Right (165.00, 139.27, -154.48) The wrist target is outside the reachable arm workspace.\n  Expected: True\n  But was:  False\n",
+    "Neuralife.VirtualHand.PlayTests.HoiBilateralControlTests.InsertCapByBothWrists Failed   Lost 609 step 4\n  Expected: True\n  But was:  False\n",
+    "Neuralife.VirtualHand.PlayTests.HoiBilateralControlTests.PenLiveSupportAtFirstBand Failed   IK Right (137.79, 127.03, -204.64) The wrist IK result exceeds the configured position or orientation tolerance.\n  Expected: True\n  But was:  False\n"
+  ]
+}

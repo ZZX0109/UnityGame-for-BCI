@@ -123,6 +123,9 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         public BilateralProp Cap;
         public float CapInsertDepthM;
         public bool CapSeated;
+        public bool InsertionBlocked {get; private set;}
+        public static bool ShaftClear(float minGapM) =>
+            !float.IsInfinity(minGapM) && minGapM>=-.0005f;
 
         // ---- task 5: carry tray ----
         public BilateralProp Tray;
@@ -371,7 +374,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             _hasLid=_lidUnlocked=_capApproach=_transported=_sliceReady=_knifeWasOverPotato=false;
             _lastDepth=_previousSliceHeight=0;
             TrayCarriedByBothHands=TrayDelivered=TrayDropped=TrayTiltedSpill=false;
-            LidLiftedOff=CapSeated=PourPausedMidway=PourSuccess=false;
+            InsertionBlocked=LidLiftedOff=CapSeated=PourPausedMidway=PourSuccess=false;
             LidTurnProgress=CapInsertDepthM=MilkInCupL=MilkSpilledL=0;
             SliceThicknessesM.Clear();
             foreach (var prop in ActiveProps)
@@ -419,6 +422,15 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                     prop.Held=true;
                     prop.Holder=feedback.Owner.Value==FingerContactHand.Left?SeatedHandSide.Left:SeatedHandSide.Right;
                 }
+            }
+            if(ActiveTask==BilateralTaskId.CapPen)
+            {
+                // A valid pinch on the cap does not prove that the shaft can
+                // pass through the mouth. Check the full other-hand surface.
+                InsertionBlocked=!Pair(Cap,Pen) ||
+                    !lab.contactDriver.TryGetManualGraspProximity(
+                        Cap.Holder==SeatedHandSide.Left?FingerContactHand.Left:FingerContactHand.Right,
+                        Pen.Id,out var shaftContact) || !ShaftClear(shaftContact.MinimumSkinDistanceM);
             }
             TrayCarriedByBothHands=false;
             if (ActiveTask!=BilateralTaskId.CarryTray || !Tray.Held) return;
@@ -565,14 +577,14 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             float depth=-tip.y;
             float room=.5f*(Cap.Size.x-Pen.Size.x)-.001f;
             var entry=tip+axis*(Mathf.Max(depth,0)/Mathf.Max(.01f,axis.y));
-            bool aligned=Pair(Cap,Pen) && axis.y>.99f &&
+            bool aligned=!InsertionBlocked && Pair(Cap,Pen) && axis.y>.99f &&
                 tip.x*tip.x+tip.z*tip.z<room*room && entry.x*entry.x+entry.z*entry.z<room*room;
             if(!aligned || depth>Cap.Size.y-.001f || depth-_lastDepth>.015f) _capApproach=false;
             if(aligned && depth<=0 && depth>=-.05f) _capApproach=true;
             CapInsertDepthM=_capApproach ? Mathf.Max(0,depth) : 0;
             if(CapInsertDepthM>=CapInsertRequiredM-.000001f) CapSeated=true;
             _lastDepth=depth;
-            StatusLine=$"{CapInsertDepthM*1000:F1} / 24 mm  "+(CapSeated?"done":aligned?"aligned":"outside");
+            StatusLine=$"{CapInsertDepthM*1000:F1} / 24 mm  "+(CapSeated?"done":InsertionBlocked && Pair(Cap,Pen)?"shaft blocked by hand":aligned?"aligned":"outside");
         }
 
         void TickCarryTray()
