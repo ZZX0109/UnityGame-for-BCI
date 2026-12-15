@@ -1,0 +1,191 @@
+using UnityEngine;
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using Neuralife.VirtualHand;
+using static UnityEngine.Mathf;
+namespace Neuralife.G2
+{
+    public enum Feed {Manual,Points,DB8,OpenXR,Original,Recompute,Contact}
+    public partial class InspireLab : MonoBehaviour
+    {
+        public Transform stand;
+        public Feed source;
+        public Setup setup=new Setup();
+        public Mechanism model;
+        public Row shown;
+        public string notice="";
+        public bool paused,optimize=true,ghost=true;
+        public int cursor;
+        public float speed=1;
+        public float pinch;
+        public string inputPath="";
+        public string revision;
+        public Session engine;
+        public float[] knobs;
+        Camera cam;
+        BenchView view;
+        FK fk,aim;
+        BareHandTrackingSource tracking;
+        TextMesh headset;
+        Sample[] clip;
+        Row[] rows;
+        int db,selected=4;
+        double clock;
+        float[] lastQ=new float[13];
+        bool mirror;
+        string hash="",sessionId;
+        StreamWriter log;
+        float[] lineA=new float[160],lineB=new float[160],touch=new float[160];
+        int history,losses,freeN,stopN;
+        float freeSum,stopSum,ms;
+        bool lastBad;
+        public static string Folder=>Path.Combine(Application.persistentDataPath,"InspireG2");
+        public bool RecordingActive=>log!=null;
+        public void SetPinch(float v){pinch=Clamp01(v);knobs=Inputs.Pinch(pinch);}
+        void Awake()
+        {
+            model=Mechanism.Load();cam=GetComponentInChildren<Camera>();tracking=GetComponent<BareHandTrackingSource>();
+            fk=new FK(model);aim=new FK(model);
+            stand=new GameObject("Fixture").transform;stand.SetParent(transform,false);view=new BenchView(stand,cam,model);SetPinch(.2f);
+            Directory.CreateDirectory(Folder);inputPath=Directory.GetFiles(Folder,"*.jsonl").OrderByDescending(x=>x).FirstOrDefault()??"";
+            Switch(Application.platform==RuntimePlatform.Android?Feed.OpenXR:Feed.Manual);
+            if(Application.platform==RuntimePlatform.Android)
+            {
+                stand.position=new Vector3(0,-.15f,.66f);cam.orthographic=false;cam.nearClipPlane=.02f;
+                var h=new GameObject("Telemetry");headset=h.AddComponent<TextMesh>();
+                h.transform.SetParent(cam.transform,false);h.transform.localPosition=new Vector3(-.18f,.175f,.65f);
+                headset.characterSize=.0025f;headset.fontSize=64;h.transform.localScale=Vector3.one*.14f;
+            }
+            Debug.Log("[G2] ready "+source+" full mesh="+view.detailed);
+        }
+        public void Switch(Feed mode)
+        {
+            StopLog();source=mode;clip=null;rows=null;cursor=history=losses=freeN=stopN=0;
+            lastBad=false;freeSum=stopSum=0;clock=0;shown=null;paused=false;hash="";notice="";
+            Array.Clear(lastQ,0,13);
+            var prior=engine;
+            engine=new Session(model);
+            if(prior!=null && mode!=Feed.Original && mode!=Feed.Recompute && (mode==Feed.Points||mode==Feed.OpenXR||mode==Feed.Contact))engine.map.cal=prior.map.cal;
+            tracking.enabled=mode==Feed.OpenXR;
+            try
+            {
+                if(mode==Feed.DB8)
+                {
+                    string file=Path.Combine(Application.streamingAssetsPath,"Replays/db8/db8_S1_"+Recording.Files[db]+".jsonl");
+                    clip=Recording.Mirror(File.ReadAllText(file),mirror);
+                    hash=Recording.Digest(file);
+                }
+                if(mode==Feed.Original||mode==Feed.Recompute||mode==Feed.Contact)
+                {
+                    hash=Recording.Digest(inputPath);
+                    if(mode==Feed.Contact)clip=Recording.Contact(inputPath);
+                    else rows=Recording.Load(inputPath,model);
+                }
+            }
+            catch(Exception e){paused=true;notice="Cannot open / "+e.Message;}
+        }
+        public void LoadDB(int n,bool explicitMirror){mirror=explicitMirror;db=n;Switch(Feed.DB8);}
+        public void TogglePause()
+        {
+            paused=!paused;
+            if(source!=Feed.OpenXR)return;
+            if(paused){engine.map.Reset();tracking.enabled=false;shown=null;StopLog();}
+            else Switch(source);
+        }
+        public void BeginLog()
+        {
+            if(RecordingActive||source==Feed.Original)return;
+            Switch(source);if(paused)return;
+            sessionId=DateTime.Now.ToString("yyyyMMdd-HHmmss-fff")+"-"+Guid.NewGuid().ToString("N").Substring(0,5);
+            var path=Path.Combine(Folder,sessionId+".jsonl");
+            log=new StreamWriter(new FileStream(path,FileMode.CreateNew,FileAccess.Write,FileShare.Read)){AutoFlush=true};
+            inputPath=path;notice="Recording "+sessionId;
+        }
+        public void StopLog()
+        {
+            if(log!=null){log.Dispose();log=null;notice="Saved "+sessionId;}
+        }
+        void OnDestroy(){StopLog();view?.Dispose();}
+        void OnApplicationPause(bool p)
+        {
+            if(p&&engine!=null){StopLog();engine.map.Reset();paused=true;shown=null;tracking.enabled=false;}
+            if(!p&&source==Feed.OpenXR&&engine!=null)Switch(source);
+        }
+        double Due(int i)=>rows!=null?rows[i].input.time-rows[0].input.time:clip!=null?clip[i].time-clip[0].time:i*.025;
+        int Count=>rows?.Length??clip?.Length??(source==Feed.Points?480:int.MaxValue);
+        public void Advance()
+        {
+            if(cursor>=Count || (source==Feed.DB8||source==Feed.Contact)&&clip==null ||
+                (source==Feed.Original||source==Feed.Recompute)&&rows==null){paused=true;StopLog();return;}
+            Sample s;
+            if(source==Feed.OpenXR)
+            {
+                double now=Time.realtimeSinceStartupAsDouble;
+                s=new Sample{source="OPENXR_RIGHT",points=new Vector3[26],valid=new bool[26]};
+                bool ok=tracking.CopyRight(s.points,s.valid,out var f,out var t);
+                if(ok&&now-t<=.15 && f==shown?.input.frame&&shown.input.fault==null)return;
+                if(ok&&now-t<=.15){s.time=t;s.frame=f;}
+                else {s.time=now;s.frame=Time.frameCount;s.fault="NO LIVE RIGHT HAND";}
+            }
+            else if(rows!=null)s=rows[cursor].input;
+            else if(clip!=null)s=clip[cursor];
+            else if(source==Feed.Points)s=Inputs.Clip(cursor);
+            else s=new Sample{time=Due(cursor),frame=cursor,source="MANUAL",manual=(float[])knobs.Clone()};
+            var watch=System.Diagnostics.Stopwatch.StartNew();
+            if(source==Feed.Original)shown=rows[cursor];
+            else
+            {
+                if(source==Feed.Recompute)engine.map.cal=rows[cursor].calibration;
+                shown=engine.Run(s,s.time,optimize,source==Feed.Recompute?rows[cursor].setup:setup);
+                shown.code=revision;shown.session=sessionId;shown.inputHash=hash;
+            }
+            ms=(float)watch.Elapsed.TotalMilliseconds;
+            if(log!=null)log.WriteLine(JsonUtility.ToJson(shown));
+            var x=shown.target;var y=shown.feedback;
+            if(y.valid)lastQ=y.q;
+            bool bad=!x.valid||!y.valid;
+            if(bad&&!lastBad)losses++;
+            lastBad=bad;
+            fk.Set(lastQ);if(x.valid)aim.Set(x.q);
+            int k=history++%160;
+            lineA[k]=x.valid?aim.Gap*1000:-100;lineB[k]=y.valid?fk.Gap*1000:-100;
+            touch[k]=y.valid&&y.zones[0].valid?y.zones[0].level:-100;
+            if(!bad)
+            {
+                float e=Abs(lineA[k]-lineB[k]);
+                if(shown.setup.fixture==Fixture.Air){freeSum+=e;freeN++;}
+                else if(y.bilateral){stopSum+=e;stopN++;}
+            }
+            cursor++;
+            if(cursor>=Count){paused=true;StopLog();}
+        }
+        void LateUpdate()
+        {
+            if(!paused)
+            {
+                if(source==Feed.OpenXR)Advance();
+                else
+                {
+                    clock+=Time.unscaledDeltaTime*speed;
+                    for(int n=0;n<24&&!paused&&cursor<Count&&Due(cursor)<=clock;n++)Advance();
+                }
+            }
+            if(headset)
+            {
+                var node=UnityEngine.XR.XRNode.CenterEye;
+                cam.transform.SetPositionAndRotation(UnityEngine.XR.InputTracking.GetLocalPosition(node),UnityEngine.XR.InputTracking.GetLocalRotation(node));
+                headset.text="RH5DG2   OPENXR / SIMULATION\n"+(shown?.target.valid==true?"RIGHT HAND   "+(fk.Gap*1000).ToString("F1")+" mm":"TRACKING LOST");
+            }
+            else
+            {
+                if(Input.GetMouseButton(1)){view.yaw+=Input.GetAxis("Mouse X")*4;view.pitch-=Input.GetAxis("Mouse Y")*4;}
+                view.distance=Clamp(view.distance-Input.mouseScrollDelta.y*.012f,.047f,.28f);
+            }
+            var config=shown?.setup??setup;
+            view.Draw(lastQ,shown?.target.valid==true?shown.target.q:null,shown?.feedback,config,
+                new Vector3(.11f,.036f,.152f)+(config.fixture==Fixture.OneSide?engine.bench.axis*.025f:Vector3.zero),engine.bench.axis,ghost);
+        }
+    }
+}

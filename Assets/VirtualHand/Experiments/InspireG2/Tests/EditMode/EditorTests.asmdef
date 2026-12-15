@@ -1,0 +1,12 @@
+{
+  "name": "Neuralife.InspireG2.EditorTests",
+  "references": [
+    "Neuralife.InspireG2"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "optionalUnityReferences": [
+    "TestAssemblies"
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "name": "Neuralife.InspireG2.Editor",
+  "references": [
+    "Neuralife.InspireG2",
+    "Neuralife.VirtualHand.BareHandFreedom.Editor", "Neuralife.VirtualHand.BareHandFreedom"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "optionalUnityReferences": []
+}

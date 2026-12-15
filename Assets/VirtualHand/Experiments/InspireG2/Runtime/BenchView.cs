@@ -1,0 +1,142 @@
+using System;
+using UnityEngine;
+using System.IO;
+using System.Collections.Generic;
+using static Neuralife.G2.FK;
+
+namespace Neuralife.G2
+{
+    public sealed class BenchView
+    {
+        readonly Transform[] actual=new Transform[32],goal=new Transform[32],dots=new Transform[8];
+        readonly List<UnityEngine.Object> owned=new List<UnityEngine.Object>();
+        readonly Camera cam;
+        readonly Transform block,foam;
+        readonly FK fk,desired;
+        readonly Material idle,active,missing;
+        public bool detailed;
+        public float distance=.228f,yaw=24,pitch=6;
+        public bool close;
+        public Vector3 Focus=>close?World(new Vector3(.108f,.035f,.15f)):new Vector3(.022f,.101f,-.042f);
+        Material Paint(Color c)
+        {
+            var m=new Material(Shader.Find("Standard")){color=c};owned.Add(m);
+            m.SetFloat("_Metallic",.22f);
+            m.SetFloat("_Glossiness",.45f);
+            if(c.a<1)
+            {
+                m.SetInt("_SrcBlend",5);m.SetInt("_DstBlend",10);m.SetInt("_ZWrite",0);
+                m.EnableKeyword("_ALPHABLEND_ON");m.renderQueue=3000;
+            }
+            return m;
+        }
+        static Transform Shape(PrimitiveType type,Transform root,Material m,float size)
+        {
+            var g=GameObject.CreatePrimitive(type);g.transform.SetParent(root,false);
+            UnityEngine.Object.Destroy(g.GetComponent<Collider>());
+            g.transform.localScale=Vector3.one*size;g.GetComponent<Renderer>().sharedMaterial=m;
+            return g.transform;
+        }
+        Mesh Read(BinaryReader b)
+        {
+            b.ReadBytes(80);int count=checked(b.ReadInt32()*3);
+            if(count<3||count>1000000)throw new InvalidDataException();
+            var v=new Vector3[count];var t=new int[count];
+            for(int k=0;k<count;k+=3)
+            {
+                b.ReadBytes(12);
+                for(int j=0;j<3;j++)
+                {
+                    v[k+j]=World(new Vector3(b.ReadSingle(),b.ReadSingle(),b.ReadSingle()));
+                    t[k+j]=k+2-j;
+                }
+                b.ReadUInt16();
+            }
+            var mesh=new Mesh{indexFormat=UnityEngine.Rendering.IndexFormat.UInt32,vertices=v,triangles=t};
+            mesh.RecalculateNormals();mesh.RecalculateBounds();owned.Add(mesh);return mesh;
+        }
+        public BenchView(Transform root,Camera camera,Mechanism m)
+        {
+            cam=camera;fk=new FK(m);desired=new FK(m);
+            var white=Paint(new Color(.68f,.75f,.82f));var dark=Paint(new Color(.24f,.31f,.4f));
+            idle=Paint(new Color(.09f,.47f,.55f));active=Paint(new Color(1,.39f,.07f));missing=Paint(Color.gray);
+            var ghost=Paint(new Color(.13f,.8f,.95f,.29f));
+            var asset=Resources.Load<TextAsset>("G2Geometry");detailed=asset;
+            using(var b=asset?new BinaryReader(new MemoryStream(asset.bytes)):null)
+            for(int i=0;i<32;i++)
+            {
+                var link=m.nodes[i];
+                Mesh mesh=asset?Read(b):null;
+                var mat=link.link.Contains("sensor")?idle:link.drive>=0||link.link.Contains("palm")?white:dark;
+                for(int k=0;k<2;k++)
+                {
+                    var group=k==0?actual:goal;var paint=k==0?mat:ghost;
+                    var g=new GameObject((k==0?"Actual ":"Target ")+link.link);group[i]=g.transform;g.transform.SetParent(root,false);
+                    if(mesh)
+                    {
+                        g.AddComponent<MeshFilter>().sharedMesh=mesh;
+                        g.AddComponent<MeshRenderer>().sharedMaterial=paint;
+                    }
+                    else
+                    {
+                        if(i==1)
+                        {
+                            var palm=Shape(PrimitiveType.Cube,g.transform,paint,1);
+                            palm.localPosition=World(new Vector3(.006f,0,.089f));palm.localScale=new Vector3(.082f,.123f,.031f);
+                        }
+                        if(i>1 && i<30)
+                        {
+                            Shape(PrimitiveType.Sphere,g.transform,paint,.014f);
+                            foreach(var child in m.nodes)if(child.parent==i)
+                            {
+                                var d=World(child.p);
+                                var rod=Shape(PrimitiveType.Cylinder,g.transform,paint,.012f);
+                                rod.localPosition=d*.5f;rod.localRotation=Quaternion.FromToRotation(Vector3.up,d);
+                                rod.localScale=new Vector3(.013f,d.magnitude*.5f,.013f);
+                            }
+                        }
+                    }
+                }
+            }
+            for(int j=0;j<8;j++)dots[j]=Shape(PrimitiveType.Sphere,root,idle,.009f);
+            var orange=Paint(new Color(.92f,.52f,.24f));
+            block=Shape(PrimitiveType.Cylinder,root,orange,1);
+            foam=Shape(PrimitiveType.Cube,root,orange,1);
+        }
+        public void CameraPose()
+        {
+            if(cam.stereoEnabled||Application.platform==RuntimePlatform.Android)return;
+            cam.orthographic=true;cam.orthographicSize=distance;
+            cam.transform.rotation=Quaternion.Euler(pitch,yaw,0);
+            cam.transform.position=Focus-cam.transform.forward*.52f;
+        }
+        public void Draw(float[] q,float[] target,Feedback f,Setup setup,Vector3 center,Vector3 axis,bool overlay)
+        {
+            fk.Set(q);if(target!=null)desired.Set(target);
+            for(int i=0;i<32;i++)
+            {
+                actual[i].SetPositionAndRotation(World(fk.p[i]),World(fk.r[i]));
+                bool changed=target!=null && ((fk.p[i]-desired.p[i]).sqrMagnitude>1e-7f || Quaternion.Angle(fk.r[i],desired.r[i])>.6f);
+                goal[i].gameObject.SetActive(overlay&&changed);
+                if(target!=null)goal[i].SetPositionAndRotation(World(desired.p[i]),World(desired.r[i]));
+            }
+            for(int i=0;i<8;i++)
+            {
+                var zone=f?.zones[i];
+                var mat=zone==null||!zone.valid?missing:zone.level>0?active:idle;
+                dots[i].position=World(fk.pad[i]+fk.normal[i]*.006f);
+                dots[i].GetComponent<Renderer>().sharedMaterial=mat;
+                if(detailed&&i<5)actual[fk.sensors[i]].GetComponent<Renderer>().sharedMaterial=mat;
+            }
+            block.gameObject.SetActive(setup.fixture==Fixture.Cylinder);
+            foam.gameObject.SetActive(setup.fixture!=Fixture.Air && setup.fixture!=Fixture.Cylinder);
+            foam.position=World(center);
+            foam.rotation=Quaternion.LookRotation(World(axis),World(Vector3.up));
+            foam.localScale=new Vector3(.038f,.038f,setup.thickness);
+            block.position=World(center);block.rotation=Quaternion.FromToRotation(Vector3.up,World(axis));
+            block.localScale=new Vector3(.038f,setup.thickness*.5f,.038f);
+            CameraPose();
+        }
+        public void Dispose(){foreach(var x in owned)UnityEngine.Object.Destroy(x);}
+    }
+}

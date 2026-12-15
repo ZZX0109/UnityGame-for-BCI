@@ -1,0 +1,10 @@
+{
+  "name": "Neuralife.InspireG2.PlayModeTests",
+  "references": [
+    "Neuralife.InspireG2"
+  ],
+  "includePlatforms": [],
+  "optionalUnityReferences": [
+    "TestAssemblies"
+  ]
+}

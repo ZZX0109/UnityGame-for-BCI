@@ -1,0 +1,8 @@
+{
+  "name": "Neuralife.InspireG2",
+  "references": [
+    "Neuralife.VirtualHand.BareHandFreedom"
+  ],
+  "includePlatforms": [],
+  "optionalUnityReferences": []
+}
