@@ -1,0 +1,24 @@
+{
+  "tag": "s2-route",
+  "shutdownTimeout": false,
+  "platform": "PlayMode",
+  "assembly": "Neuralife.VirtualHand.PlayTests;Neuralife.EyeTracking.PlayTests",
+  "filter": "R12FirstPersonRuntimeTests;TwoFingerPianoUnison;RecordedCupReplayHasOneBinding",
+  "method": "",
+  "target": "",
+  "head": "0b72ac48164b6503c4d78ad710ca40b300c74594",
+  "started": "2026-12-15T04:30:02.0639186Z",
+  "exitCode": 2,
+  "logSha256": "754E5613797FE3054AB2409447E55D982DEE76103A4C97C6DE7BA85BD86712FC",
+  "total": "8",
+  "passed": "5",
+  "failed": "3",
+  "skipped": "0",
+  "inconclusive": "0",
+  "result": "Failed(Child)",
+  "exceptions": [
+    "Neuralife.VirtualHand.PlayTests.CODEXH12005ScenePlayModeTests.TwoFingerPianoUnisonOnlyStopsAtLastRelease Failed   onsets=0 terminals=0 refusals=0 open=0 activeNotes=0\n  Expected: 2\n  But was:  0\n",
+    "Neuralife.VirtualHand.PlayTests.R12FirstPersonRuntimeTests.K13HostFeedsConfirmedHandoverAndEpochCancellation Failed   Expected: True\n  But was:  False\n",
+    "Neuralife.VirtualHand.PlayTests.R12FirstPersonRuntimeTests.MeasuredContactOnlyCancelsOnceAndRequiresSeparationAfterLoss Failed   Expected: True\n  But was:  False\n"
+  ]
+}

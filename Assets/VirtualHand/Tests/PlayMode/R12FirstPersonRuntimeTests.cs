@@ -93,6 +93,8 @@ namespace Neuralife.VirtualHand.PlayTests
                 Is.EqualTo(new[] { (1L, true), (1L, false), (2L, true), (2L, false), (3L, true) }));
             Assert.That(transitions.Count(item => item.Item1 == SeatedHandSide.Right), Is.EqualTo(1));
 
+            // An expired tracked FinalOutput must not mask the controller
+            // for even a single render pass.
             h.Clock.Advance(.251);
             h.Tick(Grip(.55f));
             Assert.That(h.Pair.LeftSource, Is.EqualTo(ControllerHandPair.PoseSource.Controller));

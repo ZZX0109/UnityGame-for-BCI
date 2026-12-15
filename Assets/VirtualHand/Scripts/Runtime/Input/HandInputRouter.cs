@@ -738,38 +738,27 @@ namespace Neuralife.VirtualHand
                 return false;
             Side route = side == SeatedHandSide.Left ? _left :
                          side == SeatedHandSide.Right ? _right : null;
-            if (route != null && trackedSource)
+            // Render the accepted wrist before the control write, including
+            // the first frame of a new epoch. Hiding the rig on a revision
+            // change would also disable its driver and prevent that write.
+            // Only TryGetRoutedFrame can authorize a corresponding contact.
+            if (route != null && trackedSource &&
+                trackedSource.TryGetAcceptedFrame(side, out var frame, out _, out _) &&
+                frame.wristPositionValid && frame.wristRotationValid)
             {
-                // Bootstrap seam. Production hand roots ship disabled and are
-                // brought up by the first valid wrist pose; a production write
-                // needs an already active rig, so requiring a routed epoch
-                // before any wrist pose can render would keep the rig hidden
-                // forever. Once the router has written once, only the routed
-                // pose counts.
-                if (route.Epoch == 0)
-                {
-                    if (trackedSource.TryGetAcceptedFrame(side, out var bootstrap,
-                                                          out _, out _) &&
-                        bootstrap.wristPositionValid && bootstrap.wristRotationValid)
-                    {
-                        pose = new Pose(bootstrap.wristPosition, bootstrap.wristRotation);
-                        return true;
-                    }
-                }
-                else if (trackedSource.TryGetAcceptedFrame(side, out var frame,
-                                                           out long epoch, out long revision) &&
-                         route.Epoch == epoch && route.Revision == revision &&
-                         frame.wristPositionValid && frame.wristRotationValid)
-                {
-                    pose = new Pose(frame.wristPosition, frame.wristRotation);
-                    return true;
-                }
+                pose = new Pose(frame.wristPosition, frame.wristRotation);
+                return true;
             }
 
             if (route == null)
                 return false;
             var ingress = route.Ingress;
-            if (!ingress.Provider.TryGetWrist(side, out var position, out var rotation))
+            // This render query precedes ApplySide, which clears expired
+            // tracking later in the tick. A cached tracked FinalOutput has
+            // no grant and must never impersonate a live software wrist.
+            var lane = ingress.Lane(ingress.OutputSource);
+            if (lane == null || !lane.Active || lane.Grant == null ||
+                !ingress.Provider.TryGetWrist(side, out var position, out var rotation))
                 return false;
             pose = new Pose(position, rotation);
             return true;

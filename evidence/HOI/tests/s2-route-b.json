@@ -1,0 +1,20 @@
+{
+  "tag": "s2-route-b",
+  "shutdownTimeout": false,
+  "platform": "PlayMode",
+  "assembly": "Neuralife.VirtualHand.PlayTests;Neuralife.EyeTracking.PlayTests",
+  "filter": "R12FirstPersonRuntimeTests;TwoFingerPianoUnison;RecordedCupReplayHasOneBinding;AuthorizedManualIngressPlayModeTests;R24KeyboardSurfacePlayModeTests",
+  "method": "",
+  "target": "",
+  "head": "0b72ac48164b6503c4d78ad710ca40b300c74594",
+  "started": "2026-12-15T04:31:00.5377085Z",
+  "exitCode": 0,
+  "logSha256": "DE32694E973C33399489FE1DDEA245746B70C1BDCCDDF1D8536D6FA258F216F4",
+  "total": "14",
+  "passed": "14",
+  "failed": "0",
+  "skipped": "0",
+  "inconclusive": "0",
+  "result": "Passed",
+  "exceptions": []
+}
