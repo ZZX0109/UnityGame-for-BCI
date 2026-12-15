@@ -21,8 +21,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         public PhysicalGraspExecutor executor;
 
         [Header("Training objects")]
-        public PhysicalGraspBody die;
-        public PhysicalGraspBody pen;
+        public Rigidbody die;
+        public Rigidbody pen;
 
         [Header("Dice flip gating")]
         [Min(10f)] public float diceFlipSuccessDeg = 90f;
@@ -89,7 +89,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         /// settling physics cannot score an achievement.</summary>
         public bool OperatorActed { get; private set; }
 
-        PhysicalGraspBody _held;
+        Rigidbody _held;
         Quaternion _palmAtArm = Quaternion.identity;
         Quaternion _initialRotation;
         Vector3 _initialPosition, _penAxis;
@@ -97,14 +97,6 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         float _nextFrameTime, _expires;
         readonly float[] _curls = new float[5];
 
-
-        // These optional task bodies share the scene but not the replay desk.
-        // Neither may fall through the central box on scene load.
-        void Awake()
-        {
-            if (die) die.gameObject.SetActive(false);
-            if (pen) pen.gameObject.SetActive(false);
-        }
 
         void Start()
         {
@@ -148,13 +140,13 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             StopAction();
             Action = action;
             _held = action == TrainingAction.DiceFlip ? die : pen;
-            if (_held == null || _held.body == null)
+            if (_held == null)
             {
                 LastRefusal = "training-body-missing";
                 return false;
             }
             // The centre of the table is occupied by the large replay box.
-            var body = _held.body;
+            var body = _held;
             bool cube = _held == die;
             var orientation = cube ? Quaternion.Euler(0, 180, 90) : Quaternion.Euler(0, 0, -90);
             body.transform.SetPositionAndRotation(new Vector3(0, cube ? .026f : .005f, -.285f), orientation);
@@ -264,12 +256,12 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             if (!OperatorRunning || Time.fixedTime >= _pushUntil) return;
             // Overcome the gravitational moment around the bottom edge. Stop
             // applying torque once the centre of mass has rolled over that edge.
-            if (Vector3.Dot(die.body.rotation * Vector3.forward, Vector3.up) < .60f)
+            if (Vector3.Dot(die.rotation * Vector3.forward, Vector3.up) < .60f)
             {
                 // Lift the rear edge with the thumb rather than spinning the
                 // centre into the table. Retain gravity and the real contact patch.
-                die.body.AddForceAtPosition(Vector3.up * (die.body.mass * 10f),
-                    die.body.position - Vector3.forward * .023f);
+                die.AddForceAtPosition(Vector3.up * (die.mass * 10f),
+                    die.position - Vector3.forward * .023f);
             }
         }
 
@@ -296,7 +288,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             if (!OperatorRunning) return;
             if (_held == die && key == OperatorKey.DiceTipPush) _pushUntil = Time.fixedTime + .17f;
             if (_held == pen && (key == OperatorKey.PenWalkFwd || key == OperatorKey.PenWalkBack))
-                pen.body.AddForce(pen.body.rotation * Vector3.up * (key == OperatorKey.PenWalkFwd ? .45f : -.45f),
+                pen.AddForce(pen.rotation * Vector3.up * (key == OperatorKey.PenWalkFwd ? .45f : -.45f),
                     ForceMode.VelocityChange);
             switch (key)
             {
@@ -344,8 +336,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
 
         void Release()
         {
-            if (_held != null && _held.body != null)
-                _held.body.useGravity = true;
+            if (_held != null)
+                _held.useGravity = true;
             Phase = OperatorPhase.Dropped;
             OperatorRunning = false;
             LastRefusal = "released";
@@ -370,10 +362,10 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             }
             // success gate 2: the die rotation RELATIVE to the palm
             Quaternion dieRelative = Quaternion.Inverse(palm.rotation) *
-                                      _held.body.rotation;
+                                      _held.rotation;
             AccumulatedFlipDeg = Quaternion.Angle(_initialRotation, dieRelative);
-            bool threeUp = Vector3.Dot(_held.body.rotation * Vector3.forward, Vector3.up) > .9659f;
-            PipShownOnTop = threeUp ? 3 : Vector3.Dot(_held.body.rotation * Vector3.right, Vector3.up) > .9659f ? 2 : 0;
+            bool threeUp = Vector3.Dot(_held.rotation * Vector3.forward, Vector3.up) > .9659f;
+            PipShownOnTop = threeUp ? 3 : Vector3.Dot(_held.rotation * Vector3.right, Vector3.up) > .9659f ? 2 : 0;
             if (AccumulatedFlipDeg >= diceFlipSuccessDeg && threeUp)
             {
                 PipShownOnTop = 3;
@@ -388,7 +380,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             // the held band marker rides the pen; the shift is measured
             // palm-relative so carrying the whole hand cannot score
             Vector3 palmLocal = Quaternion.Inverse(palm.rotation) *
-                                (_held.body.position - palm.position);
+                                (_held.position - palm.position);
             GripShiftM = Vector3.Dot(palmLocal - _initialPosition, _penAxis);
             float crossed = GripShiftM;
             if (crossed >= penBandSeparationM)
