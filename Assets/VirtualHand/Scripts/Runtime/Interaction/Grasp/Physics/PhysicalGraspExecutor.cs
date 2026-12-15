@@ -195,6 +195,10 @@ namespace Neuralife.VirtualHand.Interaction.Grasp.Physics
 
         [Header("Lifecycle")]
         public bool initializeOnAwake = true;
+
+        // The desktop replay scenes have independently calibrated initial conditions.
+        // Only live/recorded tabletop tasks opt into coincident anchor creation.
+        internal bool SpawnAnchorAtGripPose { get; set; }
         public bool physicsStepInFixedUpdate = true;
         public bool throwOnSubmitRefusal = true;
 
@@ -1494,6 +1498,11 @@ namespace Neuralife.VirtualHand.Interaction.Grasp.Physics
             {
                 hideFlags = HideFlags.DontSave,
             };
+            // Set the spawn pose before PhysX registers the interpolated body.
+            // A first MovePosition from world zero injects velocity and an
+            // angular impulse even when the accepted hand is stationary.
+            if (SpawnAnchorAtGripPose)
+                anchorObject.transform.SetPositionAndRotation(actualPose.position, actualPose.rotation);
             Rigidbody anchorBody = anchorObject.AddComponent<Rigidbody>();
             anchorBody.isKinematic = true;
             anchorBody.useGravity = false;

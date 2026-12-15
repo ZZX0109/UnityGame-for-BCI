@@ -605,6 +605,21 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 !CheckSphereStage(stage, holdsObject, _stageRepeat >= stage.Repeats))
                 return;
 
+            // Curl commands reach the rig through a rate limiter. Keep the
+            // outgoing supports eligible until the new contacts have actually
+            // passed the FSM, surface check and single authorized rebase.
+            // u remains clamped at the final commanded curl during settling.
+            bool awaitOverlap =
+                (SelectedScenario == InHandManipulationScenario.FingerTransferRegrasp &&
+                 stage.Action == StageAction.ContactSetRebase) ||
+                (SelectedScenario == InHandManipulationScenario.GraspModeSwitch &&
+                 (stage.Action == StageAction.Reference || stage.Action == StageAction.ContactSetRebase));
+            if (awaitOverlap && holdsObject && !_referenceValid &&
+                _stageRepeat >= stage.Repeats && _stageRepeat < stage.Repeats + 40)
+            {
+                UpdateStatus(stage.Phase);
+                return;
+            }
             if (_stageRepeat >= Mathf.Max(1, stage.Repeats))
             {
                 _stageRepeat = 0;
@@ -617,6 +632,13 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
 
         void PrepareStage(Stage stage)
         {
+            // A contact-set rebase establishes support while the departing digit
+            // is still opening. Start the next manipulation from a new measured
+            // constellation, retaining the original wrist lock and live joint.
+            if (_stageIndex > 0 && _stages[_stageIndex - 1].Action == StageAction.ContactSetRebase &&
+                (stage.Action == StageAction.ManipulateTranslation ||
+                 stage.Action == StageAction.ManipulateRotation))
+                _referenceValid = false;
             if (stage.Action != StageAction.SlipThresholdFailure)
                 RestoreSlipLimit();
             if (stage.Action == StageAction.Reference ||
@@ -1144,6 +1166,18 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 return;
             }
 
+            // The opening thumb cannot supply the actuation evidence for a
+            // four-finger cage. Preserve the full 20-channel L2 in the trace.
+            if (stage.Action == StageAction.ManipulateTranslation &&
+                SelectedScenario == InHandManipulationScenario.FingerTransferRegrasp &&
+                ControlDelta(contactDriver.handSamplers[0].handDriver.LastControls,
+                    _referenceControls, stage.FingerMask) < 0.05f)
+            {
+                _lastTargetAccepted = _lastTargetClamped = false;
+                _lastTargetRefusal = "insufficient_finger_actuation";
+                return;
+            }
+
             bool includeRotation = stage.Action == StageAction.ManipulateRotation;
             if (!InHandManipulationMath.TrySolvePalmRelativeTarget(
                     _referenceConstellation, current, _referenceObjectPalm,
@@ -1152,6 +1186,16 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 _lastTargetAccepted = _lastTargetClamped = false;
                 _lastTargetRefusal = reason;
                 return;
+            }
+
+            if (SelectedScenario == InHandManipulationScenario.CylinderTranslation)
+            {
+                // Preferred-depth sampling can switch vertices around a curved
+                // fingertip. Filter those changes from the last committed target,
+                // never from a rejected sample. The executor still owns all limits.
+                float blend = 1f - Mathf.Exp(-Time.fixedDeltaTime / 0.060f);
+                requested.position = Vector3.Lerp(binding.PalmRelativePositionM,
+                    requested.position, blend);
             }
 
             if (includeRotation && TryGetPalmRotationAxisConstraint(
@@ -1167,7 +1211,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 // before the existing axis constraint so one accepted sample
                 // cannot rotate the soft joint far enough to shed the tripod.
                 if (SelectedScenario == InHandManipulationScenario.CylinderRotationX)
-                    angleDeg *= 0.15f;
+                    angleDeg *= 0.25f;
                 float sign = Mathf.Sign(Vector3.Dot(
                     new Vector3(fingerDelta.x, fingerDelta.y, fingerDelta.z),
                     constrainedAxis));
@@ -1792,7 +1836,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                     Quaternion.Inverse(palmRotation) * body.rotation));
         }
 
-        static float ControlDelta(float[] current, float[] reference)
+        static float ControlDelta(float[] current, float[] reference, int fingerMask = 31)
         {
             if (current == null || reference == null || current.Length != 20 ||
                 reference.Length != 20)
@@ -1800,6 +1844,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             float sum = 0f;
             for (int i = 0; i < 20; i++)
             {
+                if ((fingerMask & (1 << (i / 4))) == 0) continue;
                 float delta = current[i] - reference[i];
                 sum += delta * delta;
             }
@@ -1907,10 +1952,12 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 case InHandManipulationScenario.CylinderRotationY:
                     return PositiveStages(GraspGeometryTarget.SurfaceShape.Cylinder,
                         "cylinder-y", true,
-                        // Differential thumb/index/middle flexion tilts the
-                        // tripod basis around palm Y without moving the wrist.
+                        // Keep the index as the supporting pad. Curling it
+                        // away from the cylinder face breaks tripod contact
+                        // before the routed actuation reaches the solver gate.
+                        // Roll the thumb against the extending middle finger.
                         C(0.40f, 0.10f, 0.70f, 0.08f, 0.08f),
-                        C(0.43f, 0.22f, 0.58f, 0.08f, 0.08f),
+                        C(0.48f, 0.10f, 0.58f, 0.08f, 0.08f),
                         Mask(0, 1, 2));
                 case InHandManipulationScenario.FingerTransferRegrasp:
                     return TransferStages();
@@ -1989,6 +2036,10 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             // same 0.05 evidence/actuation gate without pushing any fingertip
             // outside the strict analytic/PhysX surface band.
             float[] otherFingersDriveCurls = C(0.02f, 0.48f, 0.48f, 0.48f, 0.21f);
+            // Rejoin at the displaced box, keeping the four supporting digits
+            // at their post-translation curls while the thumb closes.
+            float[] returnCurls = C(0.50f, 0.48f, 0.48f, 0.48f, 0.21f);
+            float[] returnPinch = C(0.50f, 0.48f, 0.08f, 0.08f, 0.08f);
             float[] pinchCurls = C(0.45f, 0.45f, 0.08f, 0.08f, 0.08f);
             return new[]
             {
@@ -2020,11 +2071,11 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 S("thumb_return_overlap",
                     GraspGeometryTarget.SurfaceShape.Box,
                     StageAction.ContactSetRebase, 8, all,
-                    otherFingersDriveCurls, allCurls),
+                    otherFingersDriveCurls, returnCurls),
                 S("other_fingers_release_to_thumb",
                     GraspGeometryTarget.SurfaceShape.Box,
                     StageAction.ContactSetRebase, 8, thumbIndex,
-                    allCurls, pinchCurls),
+                    returnCurls, returnPinch),
                 // After proving a continuous round-trip transfer on the same
                 // binding, separate on a fresh epoch and reacquire through the
                 // same authorized chain to retain the explicit regrasp case.

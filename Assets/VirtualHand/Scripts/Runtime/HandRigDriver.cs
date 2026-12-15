@@ -518,6 +518,10 @@ namespace Neuralife.VirtualHand
 
         HandInputRouter _controlWriter;
 
+        // The full tracked skin consumes the same authorized 26-joint observation
+        // after both hands have routed. Never write a second pose over its bind frame.
+        internal bool UsesTrackedJointSkin { get; set; }
+
         internal bool TryClaimControlWriter(HandInputRouter writer)
         {
             if (_controlWriter && _controlWriter != writer) return false;
@@ -535,7 +539,12 @@ namespace Neuralife.VirtualHand
             if (!isActiveAndEnabled || !writer || _controlWriter != writer ||
                 !IsValidControlArray(controls))
                 return false;
-            ApplyInstantControls(controls);
+            if (UsesTrackedJointSkin)
+            {
+                Array.Copy(controls, _target, 20);
+                Array.Copy(controls, _current, 20);
+            }
+            else ApplyInstantControls(controls);
             return true;
         }
 

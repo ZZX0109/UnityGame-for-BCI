@@ -220,7 +220,7 @@ namespace Neuralife.VirtualHand.Editor
         public static void BuildPicoDualArmsLab() => BuildPicoScene(DualArmsScenePath,
             "com.neuralife.barehandfreedomlab.dualarms", "Game04 Dual Arms", "BareHandDualArmsLab.apk");
 
-        static void BuildPicoScene(string scenePath, string packageName, string productName, string apkName)
+        internal static void BuildPicoScene(string scenePath, string packageName, string productName, string apkName)
         {
             const BuildTarget target = BuildTarget.Android;
             const BuildTargetGroup group = BuildTargetGroup.Android;

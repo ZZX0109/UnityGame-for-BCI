@@ -316,6 +316,23 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
             return true;
         }
 
+        // Read only distal vertices for compound task colliders. Use the
+        // exact same bake and world-space projection as R19 geometry queries.
+        internal bool ReadDistalSkin(List<Vector3> points, List<int> fingers)
+        {
+            points.Clear();
+            fingers.Clear();
+            if (!skinRenderer || !skinRenderer.enabled || (!_resolved && !TryResolve(out _)) ||
+                !BakeWorldSnapshot(out _)) return false;
+            for (int i = 0; i < _fingerByVertex.Length; ++i)
+            {
+                if (_fingerByVertex[i] < 0) continue;
+                points.Add(_snapshotWorldVertices[i]);
+                fingers.Add(_fingerByVertex[i]);
+            }
+            return points.Count > 0;
+        }
+
         bool BakeWorldSnapshot(out string reason)
         {
             reason = string.Empty;

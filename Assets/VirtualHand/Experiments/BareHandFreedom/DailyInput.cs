@@ -1,0 +1,87 @@
+using System;
+using System.IO;
+using Neuralife.VirtualHand.Tracking;
+using UnityEngine;
+using UnityEngine.XR.Hands;
+
+namespace Neuralife.VirtualHand
+{
+    // Explicit joint IDs: the storage index is not the XRHandJointID value.
+    // Publish at most once per side per observation. Loss starts a fresh epoch,
+    // including when just one wrist disappears. Never synthesize a missing hand.
+    internal sealed class DailyInput : ITrackedJointEpochSource
+    {
+        public double Timestamp { get; private set; }
+        public bool IsRunning { get; set; }
+        public string TrackingOriginId => "Game04/TrackingSpace";
+        public string InputSource { get; }
+        readonly BareHandJointFrame[] frames;
+        readonly long[] epochs = { 1, 1 };
+        readonly double[] last = { -1, -1 };
+        readonly bool[] present = new bool[2];
+
+        public DailyInput(BareHandJointFrame left, BareHandJointFrame right, bool replay)
+        {
+            frames = new[] {left, right};
+            InputSource = replay ? "replay" : "device";
+        }
+
+        public long GetSourceEpoch(SeatedHandSide side) => epochs[side == SeatedHandSide.Left ? 0 : 1];
+
+        public bool TryGetJoints(SeatedHandSide side, out TrackedJointSample[] samples)
+        {
+            samples = null;
+            int i = side == SeatedHandSide.Left ? 0 : 1;
+            var f = frames[i];
+            if (!IsRunning || !f.IsTracked || f.ValidJointCount != BareHandJointFrame.JointCount)
+            {
+                if (present[i]) { epochs[i]++; present[i] = false; }
+                return false;
+            }
+            if (!(f.UpdatedAt > last[i]) || double.IsInfinity(f.UpdatedAt)) return false;
+            Timestamp = last[i] = f.UpdatedAt;
+            present[i] = true;
+            samples = new TrackedJointSample[BareHandJointFrame.JointCount];
+            for (int j = 0; j < samples.Length; ++j)
+            {
+                var id = XRHandJointIDUtility.FromIndex(j);
+                samples[j].JointId = (int)id;
+                samples[j].IsValid = f.TryGetJoint(id, out samples[j].Pose);
+            }
+            return true;
+        }
+
+        internal static bool ReadPair(TextReader reader, BareHandJointFrame left,
+                                      BareHandJointFrame right, out Pose head)
+        {
+            head = default;
+            string a = reader.ReadLine(), b = reader.ReadLine();
+            if (a == null && b == null) return false;
+            if (b == null) throw new InvalidDataException("Incomplete hand pair");
+            var l = JsonUtility.FromJson<BareHandDualArmRig.ContactFrame>(a);
+            var r = JsonUtility.FromJson<BareHandDualArmRig.ContactFrame>(b);
+            if (l == null || r == null || l.side != "Left" || r.side != "Right" ||
+                l.frame != r.frame || l.time != r.time || l.time < 0 || double.IsInfinity(l.time) ||
+                l.time <= left.UpdatedAt || !Valid(l) || !Valid(r))
+                throw new InvalidDataException("Mismatched or non-monotone hand pair");
+            head = l.head;
+            float norm = Quaternion.Dot(head.rotation,head.rotation);
+            if (!(head.position.sqrMagnitude < float.PositiveInfinity && norm > 1e-8f && norm < float.PositiveInfinity))
+                throw new InvalidDataException("Invalid head pose");
+            head.rotation = Quaternion.Normalize(head.rotation);
+            Load(l, left);
+            Load(r, right);
+            return true;
+        }
+
+        static bool Valid(BareHandDualArmRig.ContactFrame f) =>
+            f.valid?.Length == BareHandJointFrame.JointCount && f.tracked?.Length == BareHandJointFrame.JointCount;
+
+        static void Load(BareHandDualArmRig.ContactFrame sample, BareHandJointFrame f)
+        {
+            f.BeginFrame(sample.time);
+            for (int i=0; i<sample.valid.Length; ++i)
+                if (sample.valid[i]) f.SetJoint(XRHandJointIDUtility.FromIndex(i), sample.tracked[i]);
+        }
+    }
+}

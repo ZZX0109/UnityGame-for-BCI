@@ -5,6 +5,7 @@
         "Neuralife.VirtualHand.Runtime",
         "Neuralife.UpperLimb.Core",
         "Unity.XR.Hands",
+        "Unity.InputSystem",
         "Unity.XR.Management",
         "Unity.XR.OpenXR",
         "UnityEngine.UI"

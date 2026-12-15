@@ -5,6 +5,7 @@
         "Neuralife.VirtualHand.Runtime",
         "Neuralife.VirtualHand.BareHandFreedom",
         "Unity.XR.Hands",
+        "Neuralife.UpperLimb.Core",
         "Unity.XR.OpenXR",
         "UnityEditor.TestRunner",
         "UnityEngine.TestRunner"

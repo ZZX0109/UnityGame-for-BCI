@@ -1,0 +1,234 @@
+using System;
+using System.Collections.Generic;
+using Neuralife.VirtualHand.Interaction;
+using Neuralife.VirtualHand.Interaction.Geometry;
+using Neuralife.VirtualHand.Interaction.Grasp;
+using Neuralife.VirtualHand.Interaction.Grasp.Physics;
+using Neuralife.VirtualHand.Interaction.Grasp.Preview;
+using Neuralife.VirtualHand.Interaction.Manipulation;
+using UnityEngine;
+
+namespace Neuralife.VirtualHand
+{
+    // The display solver never supplies contact authority. Only routed samples can
+    // enter the Host. Physics consumes the newest approved target at its own step.
+    internal sealed class DailyInteraction
+    {
+        readonly VirtualHandHost host;
+        readonly DailyWorld world;
+        readonly GraspConstraintCommandMapper mapper;
+        readonly Hand[] hands;
+        readonly List<Vector3> tips = new List<Vector3>(10);
+        readonly HashSet<int> bound = new HashSet<int>();
+        internal string Fault { get; private set; }
+        internal long Revision(int i) => hands[i].identity.Revision;
+        internal int Mask(int i) => hands[i].mask;
+        internal int Target(int i) => hands[i].target;
+        internal string Motion(int i) => hands[i].motion;
+        internal float SkinGap(int i,int finger) => hands[i].best[finger].SignedDistance;
+        internal float[] Gaps(int i)
+        {
+            if (!world.Tracking[i]) return Array.Empty<float>();
+            var distances = new float[5];
+            for (int j=0; j<5; ++j)
+                distances[j] = SkinGap(i,j);
+            return distances;
+        }
+        internal double Timestamp(int i) => hands[i].stamp;
+
+        internal DailyInteraction(VirtualHandHost host, DailyWorld world,
+                                  ElenaSkinContactSampler left, ElenaSkinContactSampler right)
+        {
+            this.host = host;
+            this.world = world;
+            mapper = new GraspConstraintCommandMapper(world.Executor);
+            hands = new[] { new Hand(left), new Hand(right) };
+        }
+
+        internal void Sample(BareHandDualArmRig rig, Pose? head)
+        {
+            for (int i=0; i<2; ++i)
+            {
+                var h = hands[i];
+                h.motion = "idle";
+                h.fresh = host.TryGetContactFrame(i == 0 ? SeatedHandSide.Left : SeatedHandSide.Right,
+                    out var frame, out long epoch, out long revision);
+                if (h.fresh)
+                {
+                    h.frame.BeginFrame(frame.timestamp);
+                    for (int j=0; j<frame.jointValidity.Length; ++j)
+                        if (frame.jointValidity[j])
+                            h.frame.SetJoint(UnityEngine.XR.Hands.XRHandJointIDUtility.FromIndex(j), frame.jointPoses[j]);
+                    h.stamp = frame.timestamp;
+                    h.identity = new GraspObservationIdentity((FingerContactHand)i, epoch, revision);
+                }
+                else if (!host.inputRouter.TryGetRoutedFrame(i == 0 ? SeatedHandSide.Left : SeatedHandSide.Right,
+                             out _, out _, out _, out _))
+                {
+                    h.frame.Clear();
+                    h.mask = h.target = 0;
+                    h.reference = default;
+                }
+            }
+
+            rig.Apply(hands[0].frame, hands[1].frame, head);
+            tips.Clear();
+            for (int i=0; i<2; ++i)
+            {
+                Hand h = hands[i];
+                bool visible = h.skin.skinRenderer.enabled && h.frame.IsTracked;
+                world.Tracking[i] = visible;
+                if (visible) foreach (var tip in h.tipBones) tips.Add(tip.position);
+                if (h.fresh) h.Observe(host, world, visible);
+            }
+            if (world.Tips.Length != tips.Count) world.Tips = new Vector3[tips.Count];
+            tips.CopyTo(world.Tips);
+            foreach (var edge in host.DrainFingerContactEvents())
+            {
+                var h = hands[(int)edge.Hand];
+                int bit = 1 << (int)edge.Finger;
+                if (edge.Type == FingerContactEventType.Down) h.mask |= bit;
+                if (edge.Type == FingerContactEventType.Up || edge.Type == FingerContactEventType.Cancel)
+                    h.mask &= ~bit;
+            }
+            foreach (var t in host.DrainGraspTransitions())
+            {
+                if (t.Type == GraspTransitionType.HandoverPending || t.Type == GraspTransitionType.HandoverAborted)
+                    continue;
+                Hand h = hands[(int)t.OwnerHand];
+                var body = world.Bodies[t.ObjectId];
+                var obs = new GraspConstraintObservation(h.identity, new Pose(body.position, body.rotation), h.palm);
+                var result = mapper.Submit(t, obs);
+                if (!result.Accepted) { Fault = result.Refusal.ToString(); return; }
+                world.ReleasedNormally[t.ObjectId] = t.Type == GraspTransitionType.GraspReleased &&
+                    world.Tracking[(int)t.OwnerHand];
+                if (t.HasOwner) bound.Add(t.ObjectId);
+                else bound.Remove(t.ObjectId);
+                h.reference = default;
+            }
+            foreach (int id in bound)
+            {
+                if (!world.Executor.TryGetBinding(id, out var binding))
+                {
+                    Fault = "Binding lost";
+                    return;
+                }
+                var h = hands[(int)binding.OwnerHand];
+                if (!h.fresh || !world.Tracking[(int)binding.OwnerHand]) continue;
+                if (!world.Executor.UpdateAuthorizedAnchor(h.identity, h.palm, h.stamp, out var refusal))
+                {
+                    Fault = refusal.ToString();
+                    return;
+                }
+                h.DriveFingers(world, binding);
+            }
+        }
+
+        internal bool LostBinding()
+        {
+            foreach (int id in bound)
+                if (!world.Executor.TryGetBinding(id, out _)) return true;
+            return false;
+        }
+
+        sealed class Hand
+        {
+            internal readonly BareHandJointFrame frame = new BareHandJointFrame();
+            internal readonly ElenaSkinContactSampler skin;
+            internal readonly Transform[] tipBones = new Transform[5];
+            internal bool fresh;
+            internal int mask, target;
+            internal string motion;
+            internal Pose palm;
+            internal double stamp;
+            internal GraspObservationIdentity identity;
+            internal InHandConstellation reference;
+            Pose relative;
+            readonly List<Vector3> points = new List<Vector3>();
+            readonly List<int> fingers = new List<int>();
+            readonly List<InHandFingerPoint> constellation = new List<InHandFingerPoint>(5);
+            internal readonly FingerContactSample[] best = new FingerContactSample[5];
+
+            internal Hand(ElenaSkinContactSampler sampler)
+            {
+                skin = sampler;
+                for (int i=0; i<5; ++i)
+                    if (!skin.TryGetTipTransform((FingerContactFinger)i, out tipBones[i], out _))
+                        throw new InvalidOperationException(skin.ResolveError);
+            }
+
+            internal void Observe(VirtualHandHost host, DailyWorld w, bool visible)
+            {
+                bool valid = visible && skin.ReadDistalSkin(points, fingers);
+                if (valid) palm = new Pose(skin.PalmReference.position, skin.PalmReference.rotation);
+                for (int i=0; i<5; ++i)
+                    best[i] = new FingerContactSample { Hand = skin.hand, Finger = (FingerContactFinger)i,
+                        SignedDistance = .02f, Normal = Vector3.up, Valid = valid,
+                        TruthSource = FingerContactTruthSource.InferredContact };
+                if (valid)
+                {
+                    for (int k=0; k<w.Grips.Count; ++k)
+                    {
+                        var col = w.Grips[k];
+                        int id = w.Ids[k];
+                        if (!col || !col.enabled || !col.gameObject.activeInHierarchy) continue;
+                        Bounds bounds = col.bounds;
+                        bounds.Expand(.012f);
+                        for (int j=0; j<points.Count; ++j)
+                        {
+                            int finger = fingers[j];
+                            if (w.Fine[id] && finger > 1) continue;
+                            Vector3 p = points[j];
+                            if (!bounds.Contains(p)) continue;
+                            ref var candidate = ref best[finger];
+                            if (candidate.SignedDistance == 0) continue;
+                            Vector3 q = col.ClosestPoint(p);
+                            float gap = Vector3.Distance(p,q);
+                            if (gap >= candidate.SignedDistance) continue;
+                            candidate.SignedDistance = gap;
+                            candidate.Point = q;
+                            candidate.Normal = gap > .00001f ? (p-q)/gap : (p-col.bounds.center).normalized;
+                            candidate.ObjectId = id;
+                        }
+                    }
+                }
+                // A departing finger keeps its previous object ID for Up debounce.
+                // A switch to another object produces Cancel, never a fake release.
+                for (int i=0; i<5; ++i)
+                {
+                    if (best[i].ObjectId == 0) best[i].ObjectId = previous[i];
+                    else previous[i] = best[i].ObjectId;
+                    host.SubmitFingerContact(best[i], identity.Epoch, identity.Revision);
+                }
+                target = best[0].SignedDistance < .004f ? best[0].ObjectId : 0;
+            }
+
+            readonly int[] previous = new int[5];
+
+            internal void DriveFingers(DailyWorld w, PhysicalGraspBindingSnapshot b)
+            {
+                constellation.Clear();
+                for (int i=0; i<5; ++i)
+                    if ((mask & (1 << i)) != 0 && best[i].ObjectId == b.ObjectId && best[i].SignedDistance < .004f)
+                        constellation.Add(new InHandFingerPoint((FingerContactFinger)i, tipBones[i].position));
+                bool rotate = constellation.Count >= 3;
+                if (constellation.Count < 2 ||
+                    !InHandManipulationMath.TryBuildConstellation(palm, constellation, rotate, out var current, out _))
+                {
+                    reference = default;
+                    return;
+                }
+                if (!reference.Valid || current.FingerMask != reference.FingerMask)
+                {
+                    reference = current;
+                    relative = new Pose(b.PalmRelativePositionM, b.PalmRelativeRotationXyzw);
+                    return;
+                }
+                if (InHandManipulationMath.TrySolvePalmRelativeTarget(reference, current, relative, rotate,
+                    out var targetPose, out _))
+                    motion = w.Executor.TryUpdateAuthorizedPalmRelativeTarget(b.ObjectId,identity,palm,targetPose,stamp,
+                        out var refusal,out bool clamped) ? clamped ? "clamped" : "accepted" : refusal.ToString();
+            }
+        }
+    }
+}
