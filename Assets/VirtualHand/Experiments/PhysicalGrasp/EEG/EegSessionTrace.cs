@@ -27,6 +27,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             public long step, revision;
             public int seq, line, bindings;
             public double time_s, duration_s, score, grip, playback_s, delay_s, fixed_s;
+            public double[] fingers;
             public float[] requested20, applied20;
             public bool targetAccepted, routed, tableLimited, held, paused;
             public bool contactObserved;
@@ -93,6 +94,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             s.duration_s = row?.Duration ?? 0;
             s.score = row?.Score ?? -1;
             s.grip = row?.Grip ?? -1;
+            s.fingers = row?.Fingers;
             s.playback_s = clock.Position;
             s.delay_s = row == null || kind == "sample" ? 0 : clock.Position - row.Time;
             s.fixed_s = Time.fixedTimeAsDouble;

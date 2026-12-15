@@ -205,17 +205,86 @@ namespace Neuralife.VirtualHand.Tests
             Refused(Grip + "\n" + next.Replace("4.5", "4.624"), 2);
         }
 
+        const string FingerValues = "[0,0.5,0.62,0.68,1]";
+        static string Fingers => Grip.Replace("\"grip\"", "\"fingers\"").Replace("[0.64]", FingerValues);
+
         [Test]
-        public void RecognizesFiveFingerPredictionsButNeverPlaysThem()
+        public void FiveFingerWindowsKeepSeparateValuesAndShareOneTrial()
         {
-            const string values = "[0,0.5,0.62,0.68,1]";
-            string row = Prefix + "\"mode\":\"fingers\",\"values\":" + values + "}";
-            StringAssert.Contains("not supported", Assert.Throws<IOException>(() => Load(row)).Message);
-            foreach (string invalid in new[] { "[0,1]", "[1.1]", "[NaN]", "[1,0,1,0,-1]" })
+            var next = Fingers.Replace("\"seq\":1", "\"seq\":2").Replace("4.5", "4.625")
+                .Replace(FingerValues, "[1, 0.75, 0.5, 0.25, 0]");
+            var data = Load(Fingers + "\n" + next);
+            Assert.That(data.Mode, Is.EqualTo("fingers"));
+            Assert.That(data.Decisions.All(d => d.TrialId == "009-001" && d.Action == "FINGERS" &&
+                d.Score == -1 && d.Grip == -1 && d.Duration == .125), Is.True);
+            var clock = new EegTimeline(data);
+            clock.Advance(4.5);
+            CollectionAssert.AreEqual(new[] { 0d, .5, .62, .68, 1d }, clock.Current.Fingers);
+            clock.Advance(.125);
+            CollectionAssert.AreEqual(new[] { 1d, .75, .5, .25, 0d }, clock.Current.Fingers);
+            clock.Advance(.125);
+            Assert.That(clock.Finished, Is.True);
+            Assert.That(clock.SkippedCount, Is.Zero);
+            foreach (string row in new[] { Legacy, Class, Grip })
+                Assert.That(Load(row).Decisions[0].Fingers, Is.Null);
+        }
+
+        [TestCase(0)]
+        [TestCase(1)]
+        [TestCase(2)]
+        [TestCase(3)]
+        [TestCase(4)]
+        public void OneFingerMovesOnlyItsOwnThreeFlexionControls(int digit)
+        {
+            var values = new[] { "0", "0", "0", "0", "0" };
+            var open = PoseLibrary.Rest();
+            var fist = PoseLibrary.Fist();
+            var baseline = PoseLibrary.Point();
+            var target = new float[20];
+            foreach (string amount in new[] { "1", "0.25" })
             {
-                var error = Assert.Throws<IOException>(() => Load(row.Replace(values, invalid)));
-                StringAssert.DoesNotContain("not supported", error.Message);
+                values[digit] = amount;
+                var command = Load(Fingers.Replace(FingerValues, "[" + string.Join(",", values) + "]"))
+                    .Decisions[0];
+                EegHandMapper.Map(command, open, fist, baseline, target, .2f, .3f, .7f);
+                for (int channel = 0; channel < target.Length; channel++)
+                {
+                    float expected = open[channel];
+                    if (channel / 4 == digit && channel % 4 < 3)
+                        expected = amount == "1" ? fist[channel] : Mathf.Lerp(open[channel], fist[channel], .25f);
+                    Assert.That(target[channel], Is.EqualTo(expected), "channel " + channel);
+                }
             }
+        }
+
+        [Test]
+        public void FiveFingerInputsRejectMalformedOrIncompleteFrames()
+        {
+            foreach (string invalid in new[] { "[]", "0.5", "[0,1,0,1]", "[0,1,0,1,0,1]",
+                "[1.1,0,0,0,0]", "[1,0,1,0,-1]", "[0,NaN,0,1,0]", "[0,0,1e999,0,0]",
+                "[0,null,0,1,0]", "[0,1,\"0.5\",0,1]", "[0,1,0,1,]", "[0,1,0,1,[1]]" })
+                Refused(Fingers.Replace(FingerValues, invalid));
+            Refused(Fingers.Replace("prediction", "glove"));
+            Refused(Fingers.Replace("\"R\"", "\"L\""));
+            Refused(Fingers.Replace("}", ",\"action\":\"FINGERS\"}"));
+            Refused(Fingers.Replace("}", ",\"fingers\":" + FingerValues + "}"));
+            Refused(Fingers.Replace("}", ",\"score\":0.9}"));
+            var next = Fingers.Replace("\"seq\":1", "\"seq\":2").Replace("4.5", "4.625");
+            Refused(Grip + "\n" + next, 2);
+            Refused(Fingers + "\n" + next.Replace("4.625", "4.624"), 2);
+            Refused(Fingers + "\n" + next.Replace("\"seq\":2", "\"seq\":1"), 2);
+            Refused(Fingers + "\n" + next.Replace(FingerValues, "[0,1,0,1,null]"), 2);
+        }
+
+        [Test]
+        public void InvalidatedFingerFrameCannotPartiallyOverwriteTheTarget()
+        {
+            var command = Load(Fingers).Decisions[0];
+            command.Fingers[4] = double.NaN;
+            var target = PoseLibrary.Point();
+            Assert.Throws<ArgumentOutOfRangeException>(() =>
+                EegHandMapper.Map(command, PoseLibrary.Rest(), PoseLibrary.Fist(), PoseLibrary.Point(), target));
+            CollectionAssert.AreEqual(PoseLibrary.Point(), target);
         }
 
         [Test]

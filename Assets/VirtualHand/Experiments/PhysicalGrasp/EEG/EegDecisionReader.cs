@@ -13,9 +13,11 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         public readonly int Seq, Line;
         public readonly string TrialId, Action;
         public readonly double Time, Duration, Score, End, Grip;
+        // Thumb through little finger, only present for a five-value prediction.
+        public readonly double[] Fingers;
 
         internal EegDecision(int seq, int line, string trialId, string action,
-            decimal time, decimal duration, double score, double grip = -1)
+            decimal time, decimal duration, double score, double grip = -1, double[] fingers = null)
         {
             Seq = seq;
             Line = line;
@@ -26,6 +28,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             End = (double)(time + duration);
             Score = score;
             Grip = grip;
+            Fingers = fingers;
             if (time < 0 || duration <= 0 || End <= Time)
                 throw new FormatException("Time must be non-negative and duration positive.");
         }
@@ -116,6 +119,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                         decimal duration = fields.Seconds("duration_s");
                         string action = null;
                         double score = -1, grip = -1;
+                        double[] fingers = null;
                         switch (rowMode)
                         {
                             case "class":
@@ -132,11 +136,12 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                                 grip = fields.Values(1)[0];
                                 break;
                             case "fingers":
-                                fields.Values(5);
+                                action = "FINGERS";
+                                fingers = fields.Values(5);
                                 break;
                             default: throw new FormatException("Unknown EEG mode.");
                         }
-                        entry = new EegDecision(seq, lineNumber, trial, action, time, duration, score, grip);
+                        entry = new EegDecision(seq, lineNumber, trial, action, time, duration, score, grip, fingers);
                     }
 
                     fields.RequireEmpty();
@@ -181,8 +186,6 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                             throw new FormatException("Legacy frame does not match its wire record.");
                     }
                 }
-                if (mode == "fingers")
-                    throw new FormatException("Five-finger playback is not supported.");
                 if (selected.Count == 0) throw new FormatException("No predictions for " + run + ".");
                 return new EegRecording(hash, dataset, subject, session, run, mode, selected);
             }

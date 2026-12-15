@@ -193,6 +193,49 @@ namespace Neuralife.VirtualHand.PlayTests.R19
             finally { File.Delete(file); }
         }
 
+        [UnityTest]
+        public IEnumerator FiveIsolatedTargetsUseOnlyTheirOwnFlexionChannels()
+        {
+            yield return Manual();
+            var baseline = Target(Right);
+            var left = Target(SeatedHandSide.Left);
+            var hand = lab.contactDriver.ActiveGraspHost.GetHand(Right);
+            var open = PoseLibrary.OpenPose(hand);
+            var fist = PoseLibrary.FistPose(hand);
+            string path = Path.Combine(Application.temporaryCachePath, Guid.NewGuid().ToString("N") + ".jsonl");
+            try
+            {
+                File.WriteAllLines(path, Enumerable.Range(0, 5).Select(digit =>
+                    "{\"schema\":\"eeg-hand/1\",\"dataset\":\"Fixture\",\"source\":\"prediction\",\"subject\":\"S02\"," +
+                    "\"session\":\"ME\",\"run\":9,\"side\":\"R\",\"mode\":\"fingers\",\"trial_id\":\"isolation\"," +
+                    $"\"seq\":{digit+1},\"time_s\":{digit},\"duration_s\":0.75,\"values\":[" +
+                    string.Join(",", Enumerable.Range(0, 5).Select(i => i == digit ? "1" : "0")) + "]}"));
+                Assert.That(eeg.LoadFile(path), Is.True, eeg.Status);
+                Assert.That(eeg.Play(), Is.True, eeg.Status);
+                for (int digit = 0; digit < 5; digit++)
+                {
+                    yield return Until(digit + 0.60);
+                    Assert.That(eeg.Current?.Seq, Is.EqualTo(digit + 1));
+                    var requested = Target(Right);
+                    bool changed = false;
+                    for (int i = 0; i < requested.Length; i++)
+                    {
+                        float expected = i / 4 == digit && i % 4 != 3 ? fist[i] : open[i];
+                        Assert.That(requested[i], Is.EqualTo(expected).Within(1e-5f), $"digit {digit}, control {i}");
+                        changed |= Mathf.Abs(requested[i] - open[i]) > 1e-4f;
+                    }
+                    Assert.That(changed, Is.True, $"No flexion on digit {digit}");
+                    Assert.That(Target(SeatedHandSide.Left), Is.EqualTo(left));
+                    Assert.That(lab.executor.ActiveBindingCount, Is.Zero);
+                }
+                yield return new WaitForSeconds(0.5f);
+                Assert.That(eeg.HasControl, Is.False);
+                Assert.That(Target(Right), Is.EqualTo(baseline));
+                SaveTrace("isolated-fingers");
+            }
+            finally { File.Delete(path); }
+        }
+
         // Two full runs can exceed the runner's default three-minute wall-clock
         // timeout. Each run still has its own watchdog and per-step assertions.
         [UnityTest, Timeout(1800000)]
@@ -222,7 +265,7 @@ namespace Neuralife.VirtualHand.PlayTests.R19
         IEnumerator ReplaySession(string root, string session, float[] baseline)
         {
             string mode = Option("-eegMode") ?? "class";
-            Assert.That(mode == "class" || (mode == "grip" && session == "ME"), Is.True);
+            Assert.That(mode == "class" || ((mode == "grip" || mode == "fingers") && session == "ME"), Is.True);
             var left = Target(SeatedHandSide.Left);
             var hand = lab.contactDriver.ActiveGraspHost.GetHand(Right);
             var open = PoseLibrary.OpenPose(hand);
@@ -248,15 +291,23 @@ namespace Neuralife.VirtualHand.PlayTests.R19
                     Assert.That(last, Is.SameAs(eeg.Recording.Decisions[seen++]));
                     float grip = mode == "grip" ? (float)last.Grip :
                         last.Action == "OPEN" ? 0 : last.Action == "CLOSE" ? 1 : 0.5f;
-                    if (mode == "grip")
+                    if (mode != "class")
                     {
-                        Assert.That(last.Action, Is.EqualTo("GRIP"));
+                        Assert.That(last.Action, Is.EqualTo(mode == "grip" ? "GRIP" : "FINGERS"));
                         Assert.That(last.Score, Is.EqualTo(-1d));
                         Assert.That(last.Duration, Is.EqualTo(0.125d));
                     }
                     Assert.That(Target(SeatedHandSide.Left), Is.EqualTo(left));
                     Assert.That(lab.executor.ActiveBindingCount, Is.Zero);
-                    Assert.That(Target(Right), Is.EqualTo(PoseLibrary.Lerp(open, fist, grip)).Within(1e-5f));
+                    var expected = PoseLibrary.Lerp(open, fist, grip);
+                    if (mode == "fingers")
+                    {
+                        Assert.That(last.Fingers, Has.Length.EqualTo(5));
+                        for (int i = 0; i < 20; i++)
+                            expected[i] = i % 4 == 3 ? open[i] :
+                                Mathf.Lerp(open[i], fist[i], (float)last.Fingers[i / 4]);
+                    }
+                    Assert.That(Target(Right), Is.EqualTo(expected).Within(1e-5f));
                     Assert.That(eeg.Position - last.Time, Is.InRange(0d, eeg.Speed * Time.fixedDeltaTime + 1e-5));
                 }
                 Assert.That(seen, Is.EqualTo(eeg.Recording.Count), eeg.Status);

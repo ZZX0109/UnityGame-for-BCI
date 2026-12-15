@@ -302,6 +302,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 $"{Recording.Dataset} · {Recording.Subject} · {Recording.Session} · {Recording.Run} · {Recording.Mode}";
             GUILayout.Label(source + $"    {Position:F2} s");
             GUILayout.Label(Current == null ? "NO_DATA" :
+                Current.Action == "FINGERS" ? $"#{Current.Seq}  拇→小  {Current.Fingers[0]:F2}  " +
+                    $"{Current.Fingers[1]:F2}  {Current.Fingers[2]:F2}  {Current.Fingers[3]:F2}  {Current.Fingers[4]:F2}" :
                 Current.Action == "GRIP" ? $"#{Current.Seq}  {Current.TrialId}   开合度 {Current.Grip:F3}" :
                 $"#{Current.Seq}  {Current.TrialId}   {Current.Action}   分数 {Current.Score:F3}");
             GUILayout.BeginHorizontal();

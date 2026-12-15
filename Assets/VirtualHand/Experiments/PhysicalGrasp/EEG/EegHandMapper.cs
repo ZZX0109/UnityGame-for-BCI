@@ -28,6 +28,9 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 case "REST": grip = restGrip; break;
                 case "CLOSE": grip = closeGrip; break;
                 case "GRIP": grip = (float)current.Grip; break;
+                case "FINGERS":
+                    MapFingers(current.Fingers, open, fist, target);
+                    return;
                 default: throw new ArgumentException("Unknown EEG prediction.");
             }
             if (!(grip >= 0f && grip <= 1f))
@@ -39,6 +42,28 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             }
             for (int i = 0; i < 20; i++)
                 target[i] = Mathf.Lerp(open[i], fist[i], grip);
+        }
+
+        static void MapFingers(double[] fingers, float[] open, float[] fist, float[] target)
+        {
+            // Validate the entire array before writing, even if a caller has
+            // mutated a previously valid recording after it was loaded.
+            if (fingers?.Length != 5)
+                throw new ArgumentException("Expected five finger values.", nameof(fingers));
+            foreach (double value in fingers)
+                if (!(value >= 0 && value <= 1))
+                    throw new ArgumentOutOfRangeException(nameof(fingers));
+
+            for (int digit = 0; digit < 5; digit++)
+            {
+                int start = digit * 4;
+                float amount = (float)fingers[digit];
+                for (int channel = start; channel < start + 3; channel++)
+                    target[channel] = amount == 1f ? fist[channel] :
+                        Mathf.Lerp(open[channel], fist[channel], amount);
+                // Opposition and spread are derived from the open hand profile.
+                target[start + 3] = open[start + 3];
+            }
         }
     }
 }

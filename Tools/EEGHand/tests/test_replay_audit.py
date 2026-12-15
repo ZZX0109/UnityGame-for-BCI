@@ -58,6 +58,27 @@ class ReplayAuditTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "target"):
             self.run_audit()
 
+    def test_fingers_require_same_values_and_neutral_spread_in_trace(self):
+        values = [0, .25, .5, .75, 1]
+        row = json.loads(self.pred.read_text(encoding="utf-8"))
+        del row["action"], row["score"]
+        row.update(mode="fingers", values=values, duration_s=.125)
+        self.pred.write_text(json.dumps(row), encoding="utf-8")
+        self.session.update(mode="fingers", sha256=hashlib.sha256(self.pred.read_bytes()).hexdigest())
+        self.window.update(start_sample=768, glove_sample=160, seq=1)
+        for event in self.events:
+            target = [v for amount in values for v in (amount, amount, amount, 0)]
+            event.update(action="FINGERS", grip=-1, score=-1, duration_s=.125,
+                         fingers=values.copy(), requested20=target, applied20=target, maxDifference=0)
+        self.assertTrue(self.run_audit()[0]["complete"])
+        self.events[1]["fingers"].reverse()
+        with self.assertRaisesRegex(ValueError, "finger mismatch"):
+            self.run_audit()
+        self.events[1]["fingers"].reverse()
+        self.events[2]["requested20"][19] = .5
+        with self.assertRaisesRegex(ValueError, "target"):
+            self.run_audit()
+
     def test_early_publication_and_file_substitution(self):
         self.window["stop_sample_exclusive"] += 1
         with self.assertRaisesRegex(ValueError, "precedes"):
