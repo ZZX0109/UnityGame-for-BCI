@@ -86,3 +86,36 @@ python -B -m unittest discover -s Design/Wheelchair -p test_trial_summary.py
 #### 用驾驶指令复验存档
 
 PlayMode 运行 `Indoor3CommandsReproduceDriveAndEvents`。以六轮车输入重新计算 726 + 446 个物理步，除试次 ID 和输入来源外逐列核对时间、指令、车体位置与方向、轮角、授权、时效及停靠误差。逐项对照驾驶事件的时间、对象与原因。桌面取物事件只在离线时间线上查看，不向驾驶回放注入姿态或抓握。另测 12° 斜向接近门框后倒出和 5 mm 桌腿挡住脚踏。四项均通过，见 `BuildOutput/EW1215/archive-new.xml`。本轮两个 PlayMode 批次共 27 项，无重复用例。
+
+### 2026-12-15 · GitHub 复审后的交互和多目标选择
+
+基线为 `6ea06ca8d94a5a8eb79009cdbb70937ac18d5503`，程序源码为 `f54ca1ba1c859db38023aed68cce9dc018639e0b`。使用 Unity 2022.3.62f3c1 和原场景 `Assets/Neuralife/Wheelchair/WheelchairIndoor.unity`。旧版操作请结合下列变更阅读。
+
+#### 操杆、取杯和回放
+
+- Windows 下先对准杆帽再按住鼠标左键，锁定按下时的投影和行程。方向键转视角不会改变相对推杆量。松手或空格驻车。出窗、杆帽不再可见、切俯视、失焦或失追会中断，需重新握杆。
+- 驻车显示 DOCKED 后按 C。空手时 1 / 2 / 3 重置左中右杯位。鼠标靠近杯子按住左键，E 抬高，保持悬空移入杯垫，再按 Q 垂直下降至支撑面，松手。运动学杯子无残余速度，杯底在垫内且高度误差小于 0.1 mm 才视为落稳。回到桌面后拖动不算搬运。高处释放、过远、垫外放低或中断分别记失败。按 C 离桌后需重新授权。
+- 实际杯心和侧握点均要在假定肩点的可达范围内。Inspector 的 tableReachMetres 默认为 0.70 m，属工程配置。仍由 SeatedDriver 显示原有 Elena 右手。未测指尖受力或光学手姿，未接入真实物理抓握。
+- 每次 cup_attempt 的 reason 带槽位、右手、杯心世界坐标、模式、输入和臂长。旧日志没有提供的元数据保持未知。新 `table.ndjson` 单独记桌面进入、指针像素及射线、按压、保持、升降、重置和退出。同一物理步按 sequence 排序。回放向相同的取杯逻辑注入输入，重新计算动作与结果，不以录下的杯位驱动物体。旧版只有驾驶指令的记录仍能回放驾驶。
+- 在 Unity 中将 replayFolder 指向下方 TableReplay 目录。也可启动 Windows 版并传 `--wheelchair-replay "试次绝对目录"`。重放结果另存并带 replay_of，Esc 取消。HTML 是事件和轨迹查看器，完整取杯指令重演请使用 Unity 或 Windows 程序。
+
+#### 在驻车位置比较三个选择目标
+
+1. Windows 按 C 进入桌面，空手按 T。左蓝、中黄、右粉三个目标同时出现，按提示移动鼠标并单击。方向键可以转头，Home 回正。每次再按 T 发起下一次，三次一组随机排列。C 取消或满 12 秒超时。观察、提示和点击彼此独立。桌面模拟鼠标不作为眼动，桌面相机朝向也不代表头显测量。
+2. PICO 先在未授权时用右扳机切换到所需观察通道。驾驶仍由左摇杆和 A 授权。DOCKED 且居中后按住 Y 再按 A 进入桌面。右手柄瞄准，按住扳机拿杯，Y 升、X 降，松开放回。空手 Y 重置中杯，A 启动选择，扳机确认，B 取消或退出。离桌后须先松键、归中，再按 A。手柄离线或丢失追踪时中断。此路径仅构建，尚无头显操作记录。
+3. `choice.ndjson` 将提示 requested 仅写入开始记录，selected 仅写入结束记录。每个 sample 独立记录头向、眼动和指针。-1 缺测，0 未命中，1 至 3 对应三个目标。腕方向使用 MouseProxy 或 RightController 代理。预测只读取确认前 500 ms 的观察，不读取答案、确认帧和之后的数据。与最终实际选择比对，是否遵从提示单列。
+4. A 固定中间为阶段先验，B 使用头向，C 使用眼动，D 要求头眼腕均可用且至少两路投向同一目标。连续两次同目标才给出通道预测，失追、过期或无效样本保留弃权。分别统计全体和共同有效子集，附误选、未确认、提前量及任务时间。阶段、目标选择和抓杯是不同任务。没有真实眼动和共同有效试次时不能推断眼动增益。
+5. `timeline.csv` 增加 input_age_s。用输入系统自身的时钟测读取年龄，再加事件与读取之间的 Unity 单调时间差。重复设备更新不刷新年龄。观察提前 110 ms 且设备数据实际已过去 250 ms 时可保留观察，但不能进入 150 ms 新鲜输入计数。设备更新时间不等于相机曝光时间，时钟不可比时留空。
+
+#### 合成复现
+
+```powershell
+python -B -m unittest discover -s Design/Wheelchair -p "test_*.py"
+python -B Design/Wheelchair/trial_summary.py Evidence/Wheelchair/Review1215/TableReplay --html table.html
+python -B Design/Wheelchair/intent_comparison.py Evidence/Wheelchair/Review1215/ThreeTargets --json
+```
+
+- 修复前四项 Unity 反例失败。鼠标静止时改变视角产生约 0.37° 的偏航，恒定前推时产生约 0.22°。贴桌拖动被计为放置，点杯缘绕过可达限制。修复后 PlayMode 38/38，含原过街 2 项，EditMode 6/6，Python 11/11。重建合成数据的 5 项为上述用例子集，不重复计数。
+- [TableReplay](Evidence/Wheelchair/Review1215/TableReplay) 从旧路线驾驶指令驶至停靠区，再注入鼠标操作。一次抓空后重新抓持、抬高、搬运、放回、离桌。Windows 无图形批处理实际重放 724 个物理步，17 个事件与原记录逐项一致。退出前车体锁定。无图形检查不评价渲染。
+- [ThreeTargets](Evidence/Wheelchair/Review1215/ThreeTargets) 单独布置停靠位置，依次模拟点击左、中、右，再取消一次。三个确认均与本次随机提示不同，全部保留。没有真实眼动，共同有效样本 0。结果仅验证计分和事件链，不评价用户准确性。
+- 原始本机测试证据位于 BuildOutput/EW1215 下的 controls-before.xml、review-replay.xml、review-edit.xml、chair2-data.xml、chair2-player-result.txt 和 review-report。真机仍需依次确认眼动权限、冷启动、0.90 m 驾驶、0.60 m 倒出、断联恢复、取放切换及独立选择。两个 Android 构建请顺序执行，避免共享 Gradle 进程被另一编辑器退出时停止。
