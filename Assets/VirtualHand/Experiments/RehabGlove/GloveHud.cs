@@ -29,6 +29,9 @@ namespace Neuralife.VirtualHand.RehabGlove
             sensor = source; mounting = condition; info.kind = InputKind.Sensor;
             ResetPage();
         }
+        PracticeReview review;
+        internal int SavedRows=>log?.Count??0;
+        internal bool Audited=>verified;
         PracticeLog log;
         Timeline replay;
         GlovePerformanceAnalyzer rawMetrics;
@@ -58,13 +61,14 @@ namespace Neuralife.VirtualHand.RehabGlove
         bool closing, calibrationInvalid;
         int fitEpoch, epoch;
         void CancelFit(){ capture=null; fit=null; }
+        string ProfileSuffix=>info.subject=="DEMO01"?"":"_"+info.subject;
         bool ValidFit(int index)
         {
             var prof=runtime.Fit[index];
-            var key="G1_"+Uri.EscapeDataString(info.source)+"_"+(index==1?"Right":"Left")+"_normalized_"+Uri.EscapeDataString(info.wear);
+            var key="G1_"+Uri.EscapeDataString(info.source)+"_"+(index==1?"Right":"Left")+"_normalized_"+Uri.EscapeDataString(info.wear)+ProfileSuffix;
             return prof==null ? !Measured : prof.Valid(key);
         }
-        string Key => "G1_" + Uri.EscapeDataString(info.source) + "_" + info.hand + "_normalized_" + Uri.EscapeDataString(info.wear);
+        string Key => "G1_" + Uri.EscapeDataString(info.source) + "_" + info.hand + "_normalized_" + Uri.EscapeDataString(info.wear)+ProfileSuffix;
         string FitFile => Path.Combine(Root, Key + ".json");
         string Library => Path.Combine(Root,Measured?"ReadOnly":"Demo",info.subject);
         string baselineFolder;
@@ -93,13 +97,13 @@ namespace Neuralife.VirtualHand.RehabGlove
             QualitySettings.vSyncCount = 0;
             stage = new PracticeStage(runtime);
             debug = gameObject.scene.name != "NeuralifeRehabTrainingLab";
-            BuildUI();
+            BuildUI(); BuildImports();
             ResetPage();
             try{ int recovered=SessionFiles.Recover(Root);if(recovered>0)notice=$"发现 {recovered} 份未完成会话，仅保留已落盘部分"; }
             catch(Exception e){Fail(e);}
             Application.targetFrameRate = 60;
             if (reviewPath != null)
-                gameObject.AddComponent<PracticeReview>();
+                this.review=gameObject.AddComponent<PracticeReview>();
         }
 
         void ClearInput()
@@ -183,6 +187,7 @@ namespace Neuralife.VirtualHand.RehabGlove
         }
         void Update()
         {
+            if(offline.activeSelf){InspectFile();return;}
             if (timing.activeSelf)
             {
                 if (Input.GetKeyDown(KeyCode.Escape)) timing.SetActive(false);

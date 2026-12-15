@@ -120,7 +120,10 @@ namespace Neuralife.VirtualHand.RehabGlove
         bool InfoBoth=>info.task==Exercise.Both;
         void Consume(double time,bool live)
         {
+                long begin=review?System.Diagnostics.Stopwatch.GetTimestamp():0;
+                int backlog=review&&Measured?sensor.Pending:0;
                 runtime.Tick(time);
+                long processed=review?System.Diagnostics.Stopwatch.GetTimestamp():0;
                 for (int i = 0; i < 2; i++)
                     if (runtime.TryGetBends(i == 1 ? SeatedHandSide.Right : SeatedHandSide.Left, out var values))
                         pose[i] = values;
@@ -164,6 +167,7 @@ namespace Neuralife.VirtualHand.RehabGlove
                     }
                     if (info.task == Exercise.Finger && Count != before && Count < 5) stage.BakeGuide(Count);
                     Save(reason);
+                    if(review)review.Processed(begin,processed,System.Diagnostics.Stopwatch.GetTimestamp(),backlog);
                     if (Current == Phase.Complete) Finish("complete");
                 }
                 else if(Measured && (!sensor.IsConnected || fitEpoch!=sensor.Epoch))CancelFit();

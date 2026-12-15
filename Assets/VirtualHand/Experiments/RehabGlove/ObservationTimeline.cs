@@ -14,10 +14,13 @@ namespace Neuralife.VirtualHand.RehabGlove
         long lastId = -1;
         double deadline, local = -1;
         public RequestState State { get; private set; }
-        public ObservationTimeline(TextWriter output)
+        readonly string keys;
+        public ObservationTimeline(TextWriter output,string sessionId="synthetic",int trialId=0)
         {
+            if(string.IsNullOrWhiteSpace(sessionId)||sessionId.IndexOfAny(new[]{',','\n','\r'})>=0||trialId<0)throw new ArgumentException();
+            keys=","+sessionId+","+trialId;
             this.output = output;
-            output.WriteLine("id,event,device_seconds,arrival_seconds,offset_seconds,age_seconds,value,origin,status");
+            output.WriteLine("id,event,device_seconds,arrival_seconds,offset_seconds,age_seconds,value,origin,status,sessionId,trial");
         }
         public void Tick(double now)
         {
@@ -26,7 +29,7 @@ namespace Neuralife.VirtualHand.RehabGlove
             if ((State == RequestState.Waiting || State == RequestState.Acknowledged) && now >= deadline)
             {
                 State = RequestState.Expired;
-                output.WriteLine(FormattableString.Invariant($"{lastId},expiry,,{now:R},,,,software,Expired"));
+                output.WriteLine(FormattableString.Invariant($"{lastId},expiry,,{now:R},,,,software,Expired{keys}"));
             }
         }
         public bool Receive(long id, SignalType type, double source, double now, float value, GloveProvenance origin,
@@ -60,7 +63,7 @@ namespace Neuralife.VirtualHand.RehabGlove
                     if (accepted) State = RequestState.Observed;
                     break;
             }
-            output.WriteLine(FormattableString.Invariant($"{id},{type},{source:R},{now:R},{offset:R},{age:R},{value:R},{origin},{(accepted ? State.ToString() : "rejected")}"));
+            output.WriteLine(FormattableString.Invariant($"{id},{type},{source:R},{now:R},{offset:R},{age:R},{value:R},{origin},{(accepted ? State.ToString() : "rejected")}{keys}"));
             return accepted;
         }
     }

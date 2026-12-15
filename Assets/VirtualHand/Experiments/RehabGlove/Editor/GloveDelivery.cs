@@ -42,6 +42,12 @@ namespace Neuralife.VirtualHand.RehabGlove.Editor
                 foreach(string name in new[]{"session.json","frames.csv","events.csv","result.json"})
                     System.IO.File.Copy(System.IO.Path.Combine(example,name),System.IO.Path.Combine(dest,name),true);
             }
+            const string folder="BuildOutput/Practice/";
+            System.IO.Directory.CreateDirectory(folder+"Imports");
+            foreach(string source in System.IO.Directory.GetFiles("evidence/GLM-GLOVE-REHAB/SecondPass/Imports"))
+                System.IO.File.Copy(source,folder+"Imports/"+System.IO.Path.GetFileName(source),true);
+            System.IO.File.WriteAllLines(folder+"scenes.txt",scenes);
+            System.IO.File.WriteAllText(folder+"version.txt",SessionFiles.Revision());
             Debug.Log("Glove Player "+summary.totalSize+" bytes");
         }
     }

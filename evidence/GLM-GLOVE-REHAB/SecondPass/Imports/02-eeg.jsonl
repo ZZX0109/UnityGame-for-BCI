@@ -1,0 +1,3 @@
+{"schema": "eeg-hand/1", "source": "prediction", "mode": "class", "subject": "DEMO01", "side": "R", "dataset": "synthetic", "session": "SIM", "run": 1, "trial_id": "T0", "seq": 1, "time_s": 0, "duration_s": 1.5, "score": 0.7, "action": "REST"}
+{"schema": "eeg-hand/1", "source": "prediction", "mode": "class", "subject": "DEMO01", "side": "R", "dataset": "synthetic", "session": "SIM", "run": 1, "trial_id": "T1", "seq": 2, "time_s": 2, "duration_s": 1.5, "score": 0.7, "action": "OPEN"}
+{"schema": "eeg-hand/1", "source": "prediction", "mode": "class", "subject": "DEMO01", "side": "R", "dataset": "synthetic", "session": "SIM", "run": 1, "trial_id": "T2", "seq": 3, "time_s": 4, "duration_s": 1.5, "score": 0.7, "action": "CLOSE"}

@@ -84,6 +84,7 @@ namespace Neuralife.VirtualHand.RehabGlove
                 Expect(h.Count==i+1,"count "+i);
             }
             if(h.State==GloveHud.Page.Live)Click("End");
+            Expect(h.Audited,"sealed");
             Click("Baseline");yield return Shot("baseline-refused");
             Click("Export");yield return Shot("receipt");
             Click("Replay");yield return new WaitForSecondsRealtime(.55f);

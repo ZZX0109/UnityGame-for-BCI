@@ -45,11 +45,13 @@ namespace Neuralife.VirtualHand.RehabGlove
             camera.nearClipPlane = .008f;
             camera.farClipPlane = 6;
             camera.fieldOfView = 50;
+            QualitySettings.antiAliasing=4;
+            QualitySettings.shadowDistance=2f;
             RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
             RenderSettings.ambientLight = new Color(.32f, .34f, .40f);
             var light = Object.FindObjectOfType<Light>();
             light.transform.rotation = Quaternion.Euler(56, -34, 0);
-            light.intensity = .55f; light.shadowStrength = .44f; light.shadows = LightShadows.Soft; light.shadowBias = .008f; light.shadowNormalBias = .1f;
+            light.intensity = .55f; light.shadowStrength = .32f; light.shadows = LightShadows.Soft; light.shadowBias = .008f; light.shadowNormalBias = .1f;
             var fill = new GameObject("Bounce").AddComponent<Light>();
             fill.type = LightType.Directional; fill.transform.rotation = Quaternion.Euler(35, 145, 0); fill.intensity = .16f;
             var desk = Part("Ash", PrimitiveType.Cube, new Vector3(3, .05f, 3), new Color(1, .97f, .915f));

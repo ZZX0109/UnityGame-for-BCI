@@ -13,6 +13,8 @@ namespace Neuralife.VirtualHand.RehabGlove
         bool fixedContact;
         int generation;
         public PadContact[] Pads=>readers[side].Pads;
+        public float TipDistance=>Vector3.Distance(Pads[0].point+Pads[0].normal*Pads[0].gap*.001f,
+            Pads[1].point+Pads[1].normal*Pads[1].gap*.001f)*1000;
         public float MinGap=>readers[side].MinGap;
         public float PeakMm=>soft.PeakMm;
         public float Radius=>target.sphereRadiusM;
@@ -63,7 +65,7 @@ namespace Neuralife.VirtualHand.RehabGlove
             collar=Cylinder("Inset",.033f,.005f,ceramic);
             post=Cylinder("Post",.006f,.1f,ceramic);
             head=Part("Joint",PrimitiveType.Sphere,Vector3.one*.016f,accent);
-            arm=Cylinder("Link",.004f,.06f,ceramic);
+            arm=Cylinder("Support bridge",.004f,.06f,ceramic);
             for(int i=0;i<5;i++)
             {
                 var t=Part("Pad "+i,PrimitiveType.Sphere,Vector3.one*.004f,new Color(1,.72f,.13f));

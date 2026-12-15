@@ -82,7 +82,20 @@ namespace Neuralife.VirtualHand.RehabGlove
             h = GetComponent<GloveHud>();
             yield return new WaitForSecondsRealtime(.7f);
             if (Array.IndexOf(args, "-record") >= 0) StartCoroutine(Record());
+            if(Array.IndexOf(args,"-metrics")>=0)
+            {
+                yield return Benchmark(Array.IndexOf(args,"-soak")>=0?1800:24,Array.IndexOf(args,"-inspect")>=0);
+                yield break;
+            }
+            if(Array.IndexOf(args,"-ioTest")>=0)
+            {
+                Click("Start");yield return new WaitForSecondsRealtime(60);Application.Quit(1);yield break;
+            }
             yield return Shot("open");
+            if(Array.IndexOf(args,"-recoverTest")>=0)
+            {
+                Debug.Log("RECOVERY "+h.Message);Application.Quit();yield break;
+            }
             if (Array.IndexOf(args,"-contactReview")>=0)
             {
                 yield return Survey(Array.IndexOf(args,"-leftHand")>=0,Array.IndexOf(args,"-smallBall")>=0);
@@ -90,6 +103,8 @@ namespace Neuralife.VirtualHand.RehabGlove
             }
             if (Array.IndexOf(args, "-poses") >= 0)
             {
+                Click("Imports");yield return Shot("import");Click("Observe");yield return new WaitForSecondsRealtime(2f);yield return Shot("sampleGap",.01f);
+                Click("NextFile");yield return Shot("predictions");Click("ReturnMenu");
                 Click("Goal"); yield return Shot("guide"); Click("Goal");
                 Click("Debug"); yield return null; yield return null;
                 Click("Timing"); yield return Shot("events");

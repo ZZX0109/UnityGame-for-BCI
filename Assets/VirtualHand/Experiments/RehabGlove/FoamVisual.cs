@@ -9,7 +9,9 @@ namespace Neuralife.VirtualHand.RehabGlove
         readonly Mesh mesh;
         readonly Transform ball;
         readonly Vector3[] rest,work;
-        readonly Material material;
+        readonly Material reference,solid;
+        Material material;
+        readonly Renderer surface;
         readonly Vector3[] normals=new Vector3[5];
         readonly float[] dent=new float[5];
         readonly Color neutral=new Color(.105f,.41f,.86f);
@@ -17,20 +19,16 @@ namespace Neuralife.VirtualHand.RehabGlove
         public float PeakMm {get;private set;}
         public FoamVisual(Transform t)
         {
-            ball=t;material=t.GetComponent<Renderer>().material;
+            ball=t;surface=t.GetComponent<Renderer>();solid=surface.material;
+            reference=new Material(Resources.Load<Shader>("NeuralifePractice/Reference"));
             mesh=t.GetComponent<MeshFilter>().mesh;mesh.MarkDynamic();
             rest=mesh.vertices;work=new Vector3[rest.Length];
-            material.SetFloat("_Glossiness",.32f);
+            solid.SetFloat("_Glossiness",.23f);
         }
         public void Reset(bool ghost)
         {
-            bool alpha=ghost;
-            material.SetOverrideTag("RenderType",alpha?"Transparent":"Opaque");
-            material.SetInt("_SrcBlend",(int)(alpha?BlendMode.SrcAlpha:BlendMode.One));
-            material.SetInt("_DstBlend",(int)(alpha?BlendMode.OneMinusSrcAlpha:BlendMode.Zero));
-            material.SetInt("_ZWrite",alpha?0:1);
-            material.renderQueue=alpha?3000:2000;
-            if(alpha)material.EnableKeyword("_ALPHABLEND_ON");else material.DisableKeyword("_ALPHABLEND_ON");
+            surface.sharedMaterial=material=ghost?reference:solid;
+            surface.shadowCastingMode=ghost?ShadowCastingMode.Off:ShadowCastingMode.On;
             material.color=ghost?new Color(.16f,.57f,.93f,.32f):neutral;
             System.Array.Clear(dent,0,5);
             PeakMm=0;mesh.vertices=rest;mesh.RecalculateNormals();

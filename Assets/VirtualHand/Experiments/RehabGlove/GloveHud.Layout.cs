@@ -153,7 +153,7 @@ namespace Neuralife.VirtualHand.RehabGlove
             other = ActionButton(p, "Other", "按住另一侧", 48, 537, 264, 38, () => { });
             other.gameObject.AddComponent<PressPad>().change = x => Second = x;
             disconnect = ActionButton(p, "Link", "模拟断线", 48, 537, 264, 38, ToggleLink);
-            thumbOnly=ActionButton(p,"Thumb","仅弯拇指",356,551,149,43,()=>{});
+            thumbOnly=ActionButton(p,"Thumb","仅弯拇指",359,552,149,42,()=>{});
             thumbOnly.gameObject.AddComponent<PressPad>().change=x=>thumbPress=x;
             pause = ActionButton(p, "Pause", "暂停", 48, 584, 126, 42, Pause);
             ActionButton(p, "Reset", "重置", 186, 584, 126, 42, ResetPage);
@@ -220,8 +220,9 @@ namespace Neuralife.VirtualHand.RehabGlove
             {
                 string reason=t.outcome switch {
                     "complete"=>"已完成","disconnect"=>"模拟断线","pause"=>"暂停","below_target"=>"未达到要求","short_hold"=>"保持不足",
-                    "slip"=>"握持超时","ended"=>"提前结束","reset"=>"复位","contact_lost"=>"接触失效",_=>"输入中断"};
-                rows+=$"\n{t.id:00}   "+(t.target>=0?fingersCN[t.target]+"  ":"")+$"{reason}     保持 {t.held:F2} 秒";
+                    "slip"=>"松脱超时","ended"=>"提前结束","reset"=>"复位","contact_lost"=>"接触失效",_=>"输入中断"};
+                if(t.target<0) rows+=$"\n{t.id:00}    {reason}     保持 {t.held:F2} 秒";
+                else rows+=$"\n{fingersCN[t.target]}  {reason}   "+(t.qualified>=0?$"{t.qualified-t.begin:F2}s 达标":$"{t.held:F2}s 保持")+$"   联动 {t.spill:P0}";
             }
             return rows;
         }
@@ -314,6 +315,7 @@ namespace Neuralife.VirtualHand.RehabGlove
             clock.text = Current == Phase.Hold || Current == Phase.Confirm ? $"{score.Held:F1} 秒" : $"{(int)elapsed / 60:00}:{(int)elapsed % 60:00}";
             if(ready)
             {
+                Set(subject,"对象  "+info.subject);
                 for(int i=0;i<5;i++)
                 {
                     bool current=i==(int)info.task;
@@ -346,6 +348,12 @@ namespace Neuralife.VirtualHand.RehabGlove
                 hint.text = "按住空格轻握水杯，松开后保持张开   ·   按 X 可测试过度握合";
             if (both && (score == null || !score.HasPair)) details.text = "等待双侧新样本   /   配对时差不可用";
             if (both && info.kind == InputKind.Mirror) details.text = "对侧未测量   /   配对时差不可用";
+            if(!ready && !done && !paused && !playing && score!=null)
+            {
+                if(info.task==Exercise.Cup)details.text=score.Feedback+"   /   弯曲 "+ExerciseSession.Mean(pose[Side]).ToString("P0")+"   ·   未测握力";
+                if(info.task==Exercise.Finger && score.Feedback!="")hint.text=score.Feedback+"   ·   按 1–5 独立控制";
+                if(info.task==Exercise.Both && score.HasPair)details.text+=$"    共同保持 {score.Ledger.JointHold:F2} 秒    有效配对 {Math.Min(1,score.Ledger.Paired/Math.Max(.001,elapsed)):P0}";
+            }
             if (warning || signalFault)
             {
                 details.text = "保留最后姿态   /   没有新观测，不计时长";
@@ -359,7 +367,7 @@ namespace Neuralife.VirtualHand.RehabGlove
                 if(replay.Ended)hint.text="回放结束   /   "+replay.Grade+(info.contact?"，仅复算已记录的接触证据":"");
                 else hint.text=$"回放  {elapsed:F1} / {replay.Result.seconds:F1} 秒     {speed:F1}x     原始、处理与显示值可在数据页查看";
             }
-            if(info.contact && !done && !warning && !paused)
+            if(info.contact && !done && !warning && !signalFault && !paused)
             {
                 title.text=ready?"虚拟接触训练":prompt;
                 subtitle.text=info.task==Exercise.Ball?"拇指与至少两指对向接触\n稳定后保持 1 秒，再分离":"拇指、食指从两侧触球\n稳定后保持 1 秒，再分离";
@@ -371,9 +379,14 @@ namespace Neuralife.VirtualHand.RehabGlove
                             "thumb"=>"请让拇指和其他手指一起接近球面",
                             "supported"=>Current==Phase.Release?"已达标，请松开，等指腹与球面分离":"多点支撑已形成，请继续保持",
                             "settling"=>"保持接触，正在确认稳定性",
-                            _=>"按住蓝色按钮对握   ·   可先试「仅弯拇指」，观察局部触碰"
+                            _=>"按住蓝色按钮对握   ·   可先试「仅弯拇指」，观察距离变化"
                         };
-                if(!ready)details.text=stage.Contact+"     /     "+(score.Support.Stable?"对向支撑":"固定球面");
+                if(!ready)
+                {
+                    details.text=stage.Contact+"   /   "+(score.Support.Stable?"对向支撑":"固定球面");
+                    if(info.task==Exercise.Opposition && stage.Pads[0].valid && stage.Pads[1].valid)
+                        details.text+=$"   指间 {stage.TipDistance:F1} mm   稳定 {score.Support.StableSeconds:F2} 秒";
+                }
             }
             else if(ready&&selectable)hint.text="点击左侧模式按钮切换屈伸与接触   ·   半透明球只作动作参照";
             if(done)
@@ -383,6 +396,8 @@ namespace Neuralife.VirtualHand.RehabGlove
                 details.text=$"屈伸 {result.flexCount} 次   ·   虚拟接触 {result.contactCount} 次   ·   "+(verified?"原始重算一致":"未完成核验")+"   ·   握力未测";
                 if(info.task!=Exercise.Ball&&!info.contact)details.text=$"{names[(int)info.task]}  {Count} 次   ·   "+(verified?"原始重算一致":"未完成核验");
             }
+            if(done && info.task==Exercise.Both && info.kind!=InputKind.Mirror)
+                details.text=$"共同保持 {result.jointHold:F2} 秒   ·   配对覆盖 {Math.Min(1,result.pairedSeconds/Math.Max(.001,result.seconds)):P0}   ·   "+(Measured?"只读观测":"模拟输入");
             if (done && info.task==Exercise.Finger) details.text = $"有效指对 {result.pairs} / 10    ·    " + (result.pairs == 0 ? "无法评估独立性，" + result.exclusion : "弯曲独立指数 " + result.independence) + "    /    设备助力未知";
             if (debug)
             {
