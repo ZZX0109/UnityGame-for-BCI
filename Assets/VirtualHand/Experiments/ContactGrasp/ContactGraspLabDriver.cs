@@ -80,6 +80,8 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp
         {
             public string EvidenceBasis;
             public bool Touch, Swept, GripIntent;
+            public int SweepVertex;
+            public Vector3 SweepFromLocalM, SweepToLocalM;
             public int RenderFrame;
             public double ReceivedTime;
             public string RecordKind;
@@ -713,8 +715,16 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp
         }
 
         ManualGraspProximity?[,] _manualProximity;
-        struct SurfaceHistory
+        internal struct SurfaceHistory
         {
+            internal int Instance, ObjectId;
+            internal double Stamp;
+            internal bool Continues(GraspGeometryTarget target, long epoch, long revision, int step, double stamp)
+            {
+                return target && Instance==target.GetInstanceID() && ObjectId==target.objectId &&
+                    Epoch==epoch && Step>0 && Step+1==step && revision==Revision+1 &&
+                    stamp>Stamp && stamp-Stamp<=.15;
+            }
             public long Epoch, Revision;
             public int Step, Vertex;
             public bool Touch;
@@ -731,17 +741,23 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp
             {
                 var sample=skin[d];
                 ref var old=ref _history[(int)hand,slot,d];
-                bool continuous=old.Epoch==epoch && old.Step>0 && old.Step+1==_manualFixedStep &&
-                    revision>old.Revision && old.Vertex==sample.SourceVertexIndex;
+                bool continuous=old.Continues(target,epoch,revision,_manualFixedStep,stamp);
                 float gap=sample.Surface.SignedDistanceM;
                 bool touch=sample.Valid && gap>=-.002f &&
-                    gap <= (old.Touch && old.Epoch==epoch && old.Step+1==_manualFixedStep ?
+                    gap <= (old.Touch && continuous ?
                         VirtualHandHost.ManualContactExitM : VirtualHandHost.ManualContactEnterM);
                 Vector3 local=target.transform.InverseTransformPoint(sample.HandSurfaceWorldM);
+                Vector3 end=local;
+                if(continuous && old.Vertex!=sample.SourceVertexIndex)
+                {
+                    if(_manualSamplers[(int)hand].TryReadSnapshotVertex(epoch,revision,old.Vertex,d,out var now))
+                        end=target.transform.InverseTransformPoint(now);
+                    else continuous=false;
+                }
                 bool swept=sample.Valid && continuous && !old.Touch && !touch &&
-                    (local-old.Point).sqrMagnitude>.000004f &&
-                    target.SweptTouch(old.Point,local,VirtualHandHost.ManualContactEnterM);
-                if (touch || old.Touch || swept || gap < -.002f)
+                    (end-old.Point).sqrMagnitude>.000004f &&
+                    target.SweptTouch(old.Point,end,VirtualHandHost.ManualContactEnterM);
+                if (touch || (continuous && old.Touch) || swept || gap < -.002f)
                 {
                     var row=GeometryRow(ManualGraspScenario,"manual",stamp,epoch,revision,new Candidate(target,sample),gap,false);
                     row.RecordKind="surface_observation";
@@ -749,9 +765,15 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp
                     row.EvidenceBasis="skin_vertex";
                     row.Touch=touch;
                     row.Swept=swept;
+                    if(swept)
+                    {
+                        row.SweepVertex=old.Vertex;
+                        row.SweepFromLocalM=old.Point;
+                        row.SweepToLocalM=end;
+                    }
                     row.GripIntent=ManualIntent[(int)hand];
                     row.ContactEvent=!sample.Valid || gap<-.002f ? "Anomaly" :
-                        touch ? (old.Touch && old.Epoch==epoch && old.Step+1==_manualFixedStep ? "Stay" : "Touch") :
+                        touch ? (old.Touch && continuous ? "Stay" : "Touch") :
                         swept ? "SweptTouch" : "Exit";
                     row.Validity=sample.Valid;
                     row.HandSurfaceWorldM=sample.HandSurfaceWorldM;
@@ -764,6 +786,7 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp
                     _records.Add(row);
                 }
                 old=sample.Valid ? new SurfaceHistory { Epoch=epoch,Revision=revision,Step=_manualFixedStep,
+                    Instance=target.GetInstanceID(),ObjectId=target.objectId,Stamp=stamp,
                     Point=local,Vertex=sample.SourceVertexIndex,Touch=touch } : default;
             }
         }
@@ -863,7 +886,14 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp
                 return;
             }
 
-            if (_seenEpoch[(int)hand] == epoch && revision <= _seenRevision[(int)hand]) return;
+            if (_seenEpoch[(int)hand]>epoch ||
+                (_seenEpoch[(int)hand]==epoch && revision<=_seenRevision[(int)hand]))
+            {
+                observation.Validity=false;
+                observation.InvalidReason="stale_manual_observation";
+                _records.Add(observation);
+                return;
+            }
             _seenEpoch[(int)hand]=epoch;
             _seenRevision[(int)hand]=revision;
             ElenaSkinContactSampler sampler = _manualSamplers[(int)hand];
@@ -907,11 +937,8 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp
                             distance = Mathf.Min(distance, samples[finger].Surface.SignedDistanceM);
                     distance = Mathf.Max(distance, samples[0].Surface.SignedDistanceM);
                 }
-                bool suitable = mask != 0;
-                bool selectedSuitable = selectedSupportMask != 0;
-                if (selectedOwned || (!owned && selected != null &&
-                    ((!suitable && selectedSuitable) || (suitable == selectedSuitable && distance >= bestDistance))))
-                    continue;
+                if(selected && !PreferManualCandidate(owned,mask,distance,target.objectId,
+                    selectedOwned,selectedSupportMask,bestDistance,selected.objectId)) continue;
                 selected = target;
                 selectedSamples = samples;
                 selectedRejection = rejection;
@@ -961,6 +988,17 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp
                 }
                 _records.Add(row);
             }
+        }
+
+        // Raw surfaces have already been recorded for every prop. Only
+        // this winner enters the host, whose debounce is keyed by object.
+        internal static bool PreferManualCandidate(bool owned,int mask,float gap,int id,
+            bool currentOwned,int currentMask,float currentGap,int currentId)
+        {
+            if(owned!=currentOwned) return owned;
+            if((mask!=0)!=(currentMask!=0)) return mask!=0;
+            if(gap!=currentGap) return gap<currentGap;
+            return id<currentId;
         }
 
         void ClearStepObservations()

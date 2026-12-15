@@ -1,0 +1,32 @@
+{
+  "tag": "s2-old",
+  "shutdownTimeout": false,
+  "platform": "PlayMode",
+  "assembly": "Neuralife.VirtualHand.PlayTests;Neuralife.EyeTracking.PlayTests",
+  "filter": "AllTenFingerIdentitiesCanTypeTheSameSpatialKey;SpatialFunctionKeysAppendDeleteRepeatAndConfirm;SpatialShiftAndLetterUseTwoIndependentFingerEpisodes;StandardTouchTypingRejectsWrongFingerAndRequiresOppositePinkyShift;TrackingLossCancelsHeldShiftAndRecoveryDoesNotCreateGhostModifier;UserControlledArbitraryFingerTypesSpatialTargetAndReleases;CylinderRotation_TwoAxesAreFingerDrivenInsideWristBound;FingerGaiting_TwoCyclesKeepOneBindingAndExactMasks;FingerTransfer_RebasesOnceAndKeepsOneBinding;SphereAndBoxRotation_DeclareCorrectObservability;Translation_MultipleShapesAndDirectionsFollowElenaTipCentroid",
+  "method": "",
+  "target": "",
+  "head": "0b72ac48164b6503c4d78ad710ca40b300c74594",
+  "started": "2026-12-15T04:31:59.0183293Z",
+  "exitCode": 2,
+  "logSha256": "6F0B9C8A96BA0DF15125EF1B0A1150639B33221F51E3E586BA4C458757D9D673",
+  "total": "11",
+  "passed": "0",
+  "failed": "11",
+  "skipped": "0",
+  "inconclusive": "0",
+  "result": "Failed(Child)",
+  "exceptions": [
+    "Neuralife.VirtualHand.PlayTests.CODEXH12005ScenePlayModeTests.AllTenFingerIdentitiesCanTypeTheSameSpatialKey Failed   Aiming must finish above the cap before the requested stroke.\n  Expected: 4\n  But was:  5\n",
+    "Neuralife.VirtualHand.PlayTests.CODEXH12005ScenePlayModeTests.SpatialFunctionKeysAppendDeleteRepeatAndConfirm Failed   Backspace did not cross its configured long-press threshold\n  Expected: True\n  But was:  False\n",
+    "Neuralife.VirtualHand.PlayTests.CODEXH12005ScenePlayModeTests.SpatialShiftAndLetterUseTwoIndependentFingerEpisodes Failed   actual left-thumb contact with the Shift target did not latch Shift\n  Expected: True\n  But was:  False\n",
+    "Neuralife.VirtualHand.PlayTests.CODEXH12005ScenePlayModeTests.StandardTouchTypingRejectsWrongFingerAndRequiresOppositePinkyShift Failed System.InvalidOperationException : Sequence contains no matching element",
+    "Neuralife.VirtualHand.PlayTests.CODEXH12005ScenePlayModeTests.TrackingLossCancelsHeldShiftAndRecoveryDoesNotCreateGhostModifier Failed   actual left-thumb contact with Shift did not latch the modifier\n  Expected: True\n  But was:  False\n",
+    "Neuralife.VirtualHand.PlayTests.CODEXH12005ScenePlayModeTests.UserControlledArbitraryFingerTypesSpatialTargetAndReleases Failed   submit=3760,hostRefused=20,drained=0,missing=0,lastRefusal=host_contact_submit_refused:Right.Little:epoch=1:revision=5,hasTip=True,tip=(-0.1338, 0.8198, -0.0245),projection=0.0288,projectionExact=0.0288354568,threshold=-0.005,nearTargets=1017:0.0288354568,1023:0.0327248946,1001:0.0327249058,1019:0.03969869,needsSeparation=False,lastSample=376,target=(-0.1338, 0.7850, -0.0245),frameWrist=(-0.1397, -0.8338, -0.0585),wristTransform=(-0.1397, 1.0606, -0.0244),rigRoot=(-0.1356, 1.0879, -0.0218),rightSource=Tracked,leftSource=Tracked,trace=\n  Expected string length 1 but was 0. Strings differ at index 0.\n  Expected: \"q\"\n  But was:  <string.Empty>\n  -----------^\n",
+    "Neuralife.VirtualHand.PlayTests.R19.InHandManipulationLabScenePlayModeTests.CylinderRotation_TwoAxesAreFingerDrivenInsideWristBound Failed   Expected: greater than 2\n  But was:  2\n",
+    "Neuralife.VirtualHand.PlayTests.R19.InHandManipulationLabScenePlayModeTests.FingerGaiting_TwoCyclesKeepOneBindingAndExactMasks Failed   gait_cycle1_recontact_ring never reached its exact contact set\n  Expected: greater than or equal to 0\n  But was:  -1\n",
+    "Neuralife.VirtualHand.PlayTests.R19.InHandManipulationLabScenePlayModeTests.FingerTransfer_RebasesOnceAndKeepsOneBinding Failed   Every transfer/regrasp sample must keep one live binding.\n  Expected: True\n  But was:  False\n",
+    "Neuralife.VirtualHand.PlayTests.R19.InHandManipulationLabScenePlayModeTests.SphereAndBoxRotation_DeclareCorrectObservability Failed   SphereRotation\n  Expected: True\n  But was:  False\n",
+    "Neuralife.VirtualHand.PlayTests.R19.InHandManipulationLabScenePlayModeTests.Translation_MultipleShapesAndDirectionsFollowElenaTipCentroid Failed   Fingertip-to-palm control must move the Rigidbody inward.\n  Expected: less than 0.119503923f\n  But was:  0.123681903f\n"
+  ]
+}

@@ -3,6 +3,7 @@ using System;
 using System.Collections;
 using System.Linq;
 using Neuralife.VirtualHand.Experiments.PhysicalGrasp;
+using Neuralife.VirtualHand.Experiments.ContactGrasp;
 using Neuralife.VirtualHand.Interaction;
 using Neuralife.VirtualHand.Interaction.Geometry;
 using Neuralife.VirtualHand.UpperLimb;
@@ -215,6 +216,8 @@ namespace Neuralife.VirtualHand.PlayTests
             Assert.True(lab.StartManualMode());
             yield return new WaitForSeconds(1.1f);
             const SeatedHandSide side=SeatedHandSide.Left;
+            var rec=lab.GetComponent<HoiRecorder>();
+            rec.Begin(System.IO.Path.GetFullPath("evidence/HOI/pinch-"+DateTime.UtcNow.ToString("HHmmss")),"SyntheticDesktop");
             var rig=lab.contactDriver.ActiveGraspHost.GetHand(side);
             var open=PoseLibrary.OpenPose(rig);
             Assert.True(lab.ManualArms.TrySetHandControls(side,open));
@@ -256,6 +259,8 @@ namespace Neuralife.VirtualHand.PlayTests
                 Debug.Log($"HOI pinch {k} {obs.DistanceM(FingerContactFinger.Thumb)*1000:F2} {obs.DistanceM(FingerContactFinger.Index)*1000:F2} mask={obs.SupportMask}");
             }
             Assert.True(lab.executor.TryGetBinding(404,out var b) && b.Valid);
+            rec.Capture("opposed");
+            Debug.Log("HOI 404 normals "+obs.Sample(0).Surface.SurfaceNormalWorld+" "+obs.Sample(1).Surface.SurfaceNormalWorld);
             Assert.True(lab.TryNudgeManualWrist(side,.020f*Vector3.up));
             yield return new WaitForSeconds(.65f);
             Assert.True(lab.TryGetManualGraspFeedback(404,out var fb) && fb.State==ManualGraspState.Lifted);
@@ -265,6 +270,78 @@ namespace Neuralife.VirtualHand.PlayTests
             Assert.True(lab.contactDriver.ManualIntent[0]);
             Assert.False(lab.executor.TryGetBinding(404,out _));
             Debug.Log("HOI 404 support lost while grip input remained active");
+            rec.Capture("drop");
+            Assert.True(lab.ManualArms.TrySetHandControls(side,open));
+            yield return new WaitForSeconds(.5f);
+            foreach(var axis in new[]{Vector3.up,Vector3.right,Vector3.forward,Vector3.up})
+                for(int k=0;k<8;k++)
+                {
+                    float d=Vector3.Dot(body.transform.position-wrist.position-wrist.rotation*offset,axis);
+                    if(Mathf.Abs(d)<.0002f) break;
+                    Assert.True(lab.TryNudgeManualWrist(side,axis*Mathf.Clamp(d,-.008f,.008f)));
+                    yield return new WaitForSeconds(.25f);
+                }
+            Assert.False(lab.executor.TryGetBinding(404,out _));
+            Array.Copy(index,0,channels,4,4);
+            Array.Copy(thumb,channels,4);
+            Assert.True(lab.ManualArms.TrySetHandControls(side,channels));
+            yield return new WaitForSeconds(.55f);
+            for(int k=0;k<18 && !lab.executor.TryGetBinding(404,out _);k++)
+            {
+                Assert.True(lab.contactDriver.TryGetManualGraspProximity(FingerContactHand.Left,404,out obs));
+                Debug.Log($"HOI regrip {k} thumb={obs.DistanceM(FingerContactFinger.Thumb)*1000:F2} index={obs.DistanceM(FingerContactFinger.Index)*1000:F2} mask={obs.SupportMask} {obs.RejectionReason}");
+                for(int j=0;j<2;j++)
+                {
+                    float gap=obs.DistanceM((FingerContactFinger)j);
+                    float delta=gap>.0007f?.0035f:gap<-.0003f?-.002f:0;
+                    for(int n=0;n<3;n++) channels[j*4+n]=Mathf.Clamp01(channels[j*4+n]+delta);
+                }
+                Assert.True(lab.ManualArms.TrySetHandControls(side,channels));
+                yield return new WaitForSeconds(.16f);
+            }
+            Assert.True(lab.executor.TryGetBinding(404,out var second) && second.Valid,"404 did not rebind after drop");
+            Assert.Greater(second.BindingGeneration,b.BindingGeneration);
+            rec.Capture("regrasp");
+            lab.contactDriver.ManualIntent[0]=false;
+            Assert.True(lab.ManualArms.TrySetHandControls(side,open));
+            yield return new WaitForSeconds(.45f);
+            Assert.False(lab.executor.TryGetBinding(404,out _));
+            rec.Capture("release");
+            rec.End();
+        }
+
+        [UnityTest] public IEnumerator SweepContinuityAndCompetitionAcrossTwoLiveTargets()
+        {
+            Assert.True(menu.BeginTask(BilateralTaskId.PourMilk));
+            yield return Ready();
+            var a=lab.ManualTargets.Single(x=>x.objectId==601);
+            var b=lab.ManualTargets.Single(x=>x.objectId==602);
+            var history=new ContactGraspLabDriver.SurfaceHistory{
+                Epoch=3,Revision=8,Step=21,Stamp=1,Instance=a.GetInstanceID(),ObjectId=a.objectId
+            };
+            Assert.True(history.Continues(a,3,9,22,1.02));
+            Assert.False(history.Continues(b,3,9,22,1.02));
+            Assert.False(history.Continues(a,4,9,22,1.02));
+            Assert.False(history.Continues(a,3,10,22,1.02));
+            Assert.False(history.Continues(a,3,9,23,1.04));
+            Assert.False(history.Continues(a,3,9,22,1.3));
+            Assert.False(history.Continues(a,3,9,22,1));
+            // Geometry-only counterexample on actual scene shapes. A swept
+            // observation has no authority to become a grasp on either prop.
+            Vector3 start=a.transform.position+Vector3.left*.08f;
+            Vector3 finish=b.transform.position+Vector3.right*.08f;
+            foreach(var target in new[]{a,b})
+            {
+                Assert.True(target.SweptTouch(target.transform.InverseTransformPoint(start),
+                    target.transform.InverseTransformPoint(finish),.001f));
+                Assert.False(lab.executor.TryGetBinding(target.objectId,out _));
+            }
+            Assert.True(ContactGraspLabDriver.PreferManualCandidate(true,0,.005f,601,false,3,0,602));
+            Assert.False(ContactGraspLabDriver.PreferManualCandidate(false,3,0,602,true,0,.005f,601));
+            Assert.True(ContactGraspLabDriver.PreferManualCandidate(false,3,.001f,601,false,0,0,602));
+            Assert.True(ContactGraspLabDriver.PreferManualCandidate(false,3,.001f,601,false,3,.001f,602));
+            Assert.False(ContactGraspLabDriver.PreferManualCandidate(false,3,.001f,602,false,3,.001f,601));
+            Assert.False(menu.HasScored);
         }
 
         [UnityTest] public IEnumerator EmptyCloseSwitchResetAndOpen()

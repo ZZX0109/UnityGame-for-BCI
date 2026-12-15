@@ -598,6 +598,19 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
             return bestMask;
         }
 
+        // Reuse the accepted skin snapshot. If the closest vertex switched,
+        // sweep the old vertex to its own current position, never between
+        // two unrelated points on a moving fingertip.
+        internal bool TryReadSnapshotVertex(long epoch,long revision,int vertex,int finger,out Vector3 world)
+        {
+            world=default;
+            if(!_hasAcceptedSnapshot || epoch!=_snapshotEpoch || revision!=_snapshotRevision ||
+                _snapshotWorldVertices==null || (uint)vertex>=(uint)_snapshotWorldVertices.Length ||
+                _fingerByVertex[vertex]!=finger) return false;
+            world=_snapshotWorldVertices[vertex];
+            return IsFinite(world.x) && IsFinite(world.y) && IsFinite(world.z);
+        }
+
         bool EnsureAcceptedSnapshot(long epoch, long revision, out string reason)
         {
             reason = string.Empty;

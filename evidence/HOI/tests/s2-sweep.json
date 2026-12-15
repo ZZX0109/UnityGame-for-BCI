@@ -1,0 +1,20 @@
+{
+  "tag": "s2-sweep",
+  "shutdownTimeout": false,
+  "platform": "PlayMode",
+  "assembly": "Neuralife.VirtualHand.PlayTests;Neuralife.EyeTracking.PlayTests",
+  "filter": "SweepContinuityAndCompetition;IndependentPinchAirOneDigitLiftAndSupportLoss;RecordedCupReplayHasOneBinding",
+  "method": "",
+  "target": "",
+  "head": "fd39c1fe50e92ef866f0bb968b44827ae6af4dfa",
+  "started": "2026-12-15T04:35:17.5972523Z",
+  "exitCode": 0,
+  "logSha256": "0E73AEAD8DE696C0CD73FAF233C4AFCFA9BC73C3E6ACB045A26331CACE995183",
+  "total": "3",
+  "passed": "3",
+  "failed": "0",
+  "skipped": "0",
+  "inconclusive": "0",
+  "result": "Passed",
+  "exceptions": []
+}
