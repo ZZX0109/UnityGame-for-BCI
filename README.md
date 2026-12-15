@@ -70,3 +70,7 @@ Windows x64。
   无真值补正）。**不承诺任何数据分类准确率**，数字仅供参考，详见
   `Results/data/DATA_SUMMARY.md`。
 - DB8 右手为左手镜像，来源见 `db8_provenance.json`。传感器值经过归一化，手指间距为虚拟模型上的测量值。测试范围、实机截图与 DeepSeek Harness 二审记录见 [开发结果](RESULTS.md)。
+
+## 2026-12-15 接触与抓握实验
+
+[启动与复跑](evidence/HOI/README.md) · [57 项开发记录](evidence/HOI/tasks.md) · [24 组分层验收](evidence/HOI/cases.md)
