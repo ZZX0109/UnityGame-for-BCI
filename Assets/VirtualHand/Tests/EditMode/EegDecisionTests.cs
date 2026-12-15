@@ -211,9 +211,15 @@ namespace Neuralife.VirtualHand.Tests
         [Test]
         public void IntracranialReplayIsSeparatedFromScalpPredictions()
         {
-            var row = Fingers.Replace("Ofner2017", "MillerECoG");
+            var row = Fingers.Replace("Ofner2017", "MillerECoG").Replace("S02", "bp")
+                .Replace("009-001", "bp-121").Replace("\"run\":9", "\"run\":1");
             Assert.That(Load(row).IsEcog, Is.True);
             Assert.That(Load(Fingers).IsEcog, Is.False);
+            Refused(row.Replace("bp", "cc"));
+            Refused(row.Replace("bp", "S02"));
+            Refused(row.Replace("bp-121", "bp-120"));
+            Refused(row.Replace("\"run\":1", "\"run\":9"));
+            Refused(row + "\n" + row.Replace("\"seq\":1", "\"seq\":2").Replace("4.5", "5.0"), 2);
             Refused(row.Replace("\"ME\"", "\"MI\""));
             Refused(row.Replace("0.125", "0.25"));
             Refused(Grip.Replace("Ofner2017", "MillerECoG"));

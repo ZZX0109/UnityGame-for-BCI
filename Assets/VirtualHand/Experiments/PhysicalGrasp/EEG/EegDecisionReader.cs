@@ -118,9 +118,17 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                         int seq = fields.PositiveInt("seq");
                         decimal time = fields.Seconds("time_s");
                         decimal duration = fields.Seconds("duration_s");
-                        if (rowDataset == "MillerECoG" &&
-                            (rowSession != "ME" || rowMode != "fingers" || duration != 0.125m))
-                            throw new FormatException("MillerECoG requires ME finger estimates at 125 ms.");
+                        if (rowDataset == "MillerECoG")
+                        {
+                            // The verified archive also contains left-hand and incomplete records.
+                            bool right = rowSubject == "bp" || rowSubject == "ht" ||
+                                         rowSubject == "wc" || rowSubject == "zt";
+                            string expectedTrial = rowSubject + "-" + (121 + (rowCount - 1) / 16).ToString(Invariant);
+                            if (!right || rowSession != "ME" || rowMode != "fingers" || rowRun != "R01" ||
+                                duration != 0.125m || seq != rowCount || seq > 480 || trial != expectedTrial ||
+                                (previous != null && trial == previous.TrialId && (double)time != previous.End))
+                                throw new FormatException("Expected a right-hand MillerECoG ME trial at 125 ms.");
+                        }
                         string action = null;
                         double score = -1, grip = -1;
                         double[] fingers = null;
