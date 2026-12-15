@@ -61,7 +61,7 @@ namespace Neuralife.Wheelchair
             if (Count == 0) throw new InvalidDataException("Empty replay");
 
             // Boundaries validate the input archive. They never inject a cup pose or an outcome.
-            var boundaries = new Queue<(long time, string action)>();
+            var boundaries = new Queue<(long time, string action, bool startsBatch)>();
             using var events = File.OpenText(Path.Combine(folder,"events.csv"));
             if (events.ReadLine() != TrialRecorder.EventHeader) throw new InvalidDataException("Unknown event schema");
             while ((line = events.ReadLine()) != null)
@@ -70,11 +70,12 @@ namespace Neuralife.Wheelchair
                 if (r.Length != 8 || r[0] != TrialId) throw new InvalidDataException("Invalid replay event");
                 if (PhysicalTable && (r[3] == "choice_start" || r[3] == "choice_end" ||
                     r[3] == "pad_start" || r[3] == "pad_end"))
-                    boundaries.Enqueue((long.Parse(r[1],CultureInfo.InvariantCulture),r[3]));
+                    boundaries.Enqueue((long.Parse(r[1],CultureInfo.InvariantCulture),r[3],
+                        r[3]=="choice_start" && r[6].Contains(";batch=1")));
                 if (PhysicalTable && (r[3] == "table_enter" || (r[3] == "table_exit" && r[6] != "dock_lost")))
                 {
                     string action = r[3] == "table_enter" ? "enter" : r[6] == "interrupted" ? "interrupt" : "exit";
-                    boundaries.Enqueue((long.Parse(r[1],CultureInfo.InvariantCulture),action));
+                    boundaries.Enqueue((long.Parse(r[1],CultureInfo.InvariantCulture),action,false));
                 }
                 if (r[3] != "door_width" && !(r[3] == "drive_disabled" && r[6] == "interrupted")) continue;
                 long us = long.Parse(r[1],CultureInfo.InvariantCulture);
@@ -111,7 +112,8 @@ namespace Neuralife.Wheelchair
                 else if (c.action != "enter" && c.action != "exit" && c.action != "interrupt")
                     throw new InvalidDataException("Unknown table command");
                 if (PhysicalTable && c.action != "pointer" &&
-                    (boundaries.Count == 0 || boundaries.Dequeue() != (TimeUs((int)c.physics_tick),c.action)))
+                    (boundaries.Count == 0 || boundaries.Dequeue() !=
+                        (TimeUs((int)c.physics_tick),c.action,c.action=="choice_start" && c.batch)))
                     throw new InvalidDataException("Inconsistent physical table boundary");
                 table.Enqueue(c);
                 previous = c.physics_tick;

@@ -298,7 +298,7 @@ namespace Neuralife.Wheelchair.Tests
         }
 
         ConfigurableJoint CarryToPad(MouseSteps step, System.Func<Transform,Vector2> point,
-            Transform cup, Transform pad, Vector3 parked, bool multi=false, string expected="placed")
+            Transform cup, Transform pad, Vector3 parked, bool multi=false, string expected="placed",Transform occupied=null)
         {
             var pickup = point(cup);
             step(pickup,false);
@@ -315,10 +315,25 @@ namespace Neuralife.Wheelchair.Tests
             step(pickup,true,Key.E);
             step(pickup,count:multi ? 110 : 60);
             Assert.Greater(body.position.y-from.y,.12f);
+            void Drag(Vector2 goal)
+            {
+                for (int j=1; j<=90; j++)
+                    step(Vector2.Lerp(pickup,goal,j/90f));
+                step(goal,count:multi ? 120 : 100);
+                pickup = goal;
+            }
+            if (occupied)
+            {
+                Drag(point(occupied));
+                Assert.AreEqual(1,room.Cup.PadAt(body.position));
+                var height = body.position.y;
+                step(pickup,true,Key.Q);
+                step(pickup,count:20);
+                Assert.IsTrue(room.Cup.Holding);
+                Assert.AreEqual(height,body.position.y,.003f,"Must not descend onto an occupied pad");
+            }
             var place = point(pad);
-            for (int j=1; j<=90; j++)
-                step(Vector2.Lerp(pickup,place,j/90f));
-            step(place,count:multi ? 120 : 100);
+            Drag(place);
             Assert.IsTrue(room.Cup.Holding,room.Cup.Status);
             step(place,true,Key.Q);
             step(place,count:multi ? 65 : 60);
@@ -428,7 +443,10 @@ namespace Neuralife.Wheelchair.Tests
         [UnityTest] public IEnumerator MultiPadCorrection() => RunMultiPad(false);
         [UnityTest] public IEnumerator MultiPadCorrectionInterrupted() => RunMultiPad(true);
 
-        IEnumerator RunMultiPad(bool interrupt)
+        [UnityTest] public IEnumerator MultiBatch() => RunMultiPad(false,true);
+        [UnityTest] public IEnumerator MultiBatchInterrupted() => RunMultiPad(true,true);
+
+        IEnumerator RunMultiPad(bool interrupt,bool batch=false)
         {
             var original = Physics.simulationMode;
             var fixture = new InputTestFixture();
@@ -439,10 +457,21 @@ namespace Neuralife.Wheelchair.Tests
                 var step = BeginMouse(true);
                 var point = DriveToTable(step,out var parked);
                 room.observation = LookSource.SimulatedMouse;
-                Transform SelectCup(int slot)
+                void RejectOccupied(Transform target,bool pad)
                 {
-                    step(Vector2.zero,false,Key.P);
+                    var p = point(target);
+                    step(p,false,count:3);
+                    Assert.AreEqual(0,pad ? room.CandidatePad : room.CandidateCup);
+                    step(p,true,count:2);
+                    step(p,false);
+                    Assert.IsTrue(room.Choosing && !room.Cup.Holding && !room.Authorized);
+                    Assert.AreEqual(0,pad ? room.Cup.SelectedPad : room.Cup.SelectedSlot);
+                }
+                Transform SelectCup(int slot,Transform occupied=null)
+                {
+                    step(Vector2.zero,false,batch ? Key.N : Key.P);
                     Assert.IsTrue(room.Choosing);
+                    if (occupied) RejectOccupied(occupied,false);
                     var cup = room.Cup.Options[slot-1];
                     step(point(cup),false,count:3);
                     Assert.AreEqual(slot,room.CandidateCup);
@@ -454,8 +483,9 @@ namespace Neuralife.Wheelchair.Tests
                     Assert.IsFalse(room.Cup.Holding || room.Authorized);
                     return cup;
                 }
-                Transform SelectPad(int slot)
+                Transform SelectPad(int slot,Transform occupied=null)
                 {
+                    if (occupied) RejectOccupied(occupied,true);
                     var pad = room.Cup.Pads[slot-1];
                     step(point(pad),false,count:3);
                     Assert.AreEqual(slot,room.CandidatePad);
@@ -464,6 +494,83 @@ namespace Neuralife.Wheelchair.Tests
                     Assert.IsFalse(room.Choosing || room.Cup.Holding || room.Authorized);
                     Assert.AreEqual(slot,room.Cup.SelectedPad);
                     return pad;
+                }
+
+                if (batch)
+                {
+                    var blue = SelectCup(1);
+                    var a = SelectPad(1);
+                    CarryToPad(step,point,blue,a,parked,true);
+                    var firstRest = blue.position;
+                    void CheckProgress(int count)
+                    {
+                        Assert.IsTrue(room.AtTable && room.Cup.Batch && !room.Authorized);
+                        Assert.AreEqual(count,room.Cup.CompletedCount);
+                        Assert.AreEqual(count==3,room.Cup.CanExit);
+                        Assert.AreEqual(403,room.Cup.PadOwner(1));
+                        Assert.AreEqual(count>=2 ? 404 : 0,room.Cup.PadOwner(2));
+                        Assert.AreEqual(count==3 ? 405 : 0,room.Cup.PadOwner(3));
+                        Assert.AreSame(blue,room.Cup.Options[0]);
+                        Assert.Less(Vector3.Distance(firstRest,blue.position),.005f);
+                        Assert.AreEqual(parked,axle.position);
+                    }
+                    foreach (var key in new[] { Key.C, Key.P, Key.T })
+                    {
+                        step(point(a),false,key);
+                        Assert.IsFalse(room.Choosing);
+                        CheckProgress(1);
+                    }
+
+                    var gold = SelectCup(2,blue);
+                    var b = SelectPad(2,a);
+                    CheckProgress(1);
+                    if (interrupt)
+                    {
+                        room.SendMessage("OnApplicationFocus",false);
+                        room.SendMessage("OnApplicationFocus",true);
+                        step(Vector2.zero,false,count:2);
+                        Assert.IsFalse(room.AtTable || room.Choosing || room.Cup.Holding || room.Authorized);
+                        Assert.AreEqual(parked,axle.position);
+                        room.FlushTrial();
+                        var partial = ReadLog("events.csv").Split('\n');
+                        Assert.AreEqual(1,partial.Count(r => r.Contains(",cup_attempt,")));
+                        Assert.AreEqual(1,partial.Count(r => r.Contains(",cup_placed,")));
+                        StringAssert.Contains(",table_exit,",ReadLog("events.csv"));
+                        Debug.Log("Batch trial interrupted: "+room.TrialFolder);
+                        yield break;
+                    }
+
+                    // An incorrect landing must not reserve the remaining cup's pad.
+                    var c = room.Cup.Pads[2];
+                    var missed = CarryToPad(step,point,gold,c,parked,true,"wrong_pad",a);
+                    var onWrongPad = gold.position;
+                    step(point(gold),false,Key.N);
+                    Assert.IsTrue(!room.Choosing && room.Cup.NeedsCorrection);
+                    CheckProgress(1);
+                    yield return null; // Let Unity retire the released joint before regripping.
+                    Assert.IsTrue(!missed);
+                    Assert.AreSame(gold,room.Cup.Options[1]);
+                    Assert.Less(Vector3.Distance(onWrongPad,gold.position),.005f);
+                    CarryToPad(step,point,gold,b,parked,true);
+                    var secondRest = gold.position;
+                    CheckProgress(2);
+
+                    var pink = SelectCup(3);
+                    Assert.AreSame(c,SelectPad(3));
+                    CarryToPad(step,point,pink,c,parked,true);
+                    CheckProgress(3);
+                    Assert.AreSame(gold,room.Cup.Options[1]);
+                    Assert.Less(Vector3.Distance(secondRest,gold.position),.005f);
+                    LeaveTableAndDrive(step,point(c),parked);
+                    var rows = ReadLog("events.csv").Split('\n');
+                    Assert.AreEqual(1,rows.Count(r => r.Contains(",tray_blocked,") && r.Contains("pad=A;id=403")));
+                    Assert.AreEqual(4,rows.Count(r => r.Contains(",tray_snapshot,")));
+                    Assert.AreEqual(4,rows.Count(r => r.Contains(",cup_held,")));
+                    Assert.AreEqual(3,rows.Count(r => r.Contains(",cup_placed,")));
+                    Assert.AreEqual(1,rows.Count(r => r.Contains(",cup_failed,") && r.Contains("wrong_pad;")));
+                    Assert.AreEqual(3,rows.Count(r => r.Contains(",pad_end,") && r.Contains("assist=SimulatedMouse")));
+                    Debug.Log("Batch trial placed: "+room.TrialFolder);
+                    yield break;
                 }
 
                 var middle = SelectCup(2);

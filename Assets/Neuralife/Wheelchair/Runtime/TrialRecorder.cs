@@ -11,14 +11,14 @@ namespace Neuralife.Wheelchair
     {
         public string trial_id, action, assist, reason;
         public int attempt, requested, selected, candidate;
-        public bool multi;
+        public bool multi, batch;
         public bool IsPad => action == "pad_start" || action == "pad_end";
         public bool IsChoice => action == "choice_start" || action == "choice_end" || IsPad;
         public bool ValidChoice
         {
             get
             {
-                if (!IsChoice || attempt < 1 || (IsPad && !multi) ||
+                if (!IsChoice || attempt < 1 || ((IsPad || batch) && !multi) ||
                     (multi ? requested != 0 : requested < 1 || requested > 3) ||
                     selected < 0 || selected > 3 || candidate < 0 || candidate > 3) return false;
                 if (action == "choice_start" || action == "pad_start") return selected == 0 && candidate == 0;

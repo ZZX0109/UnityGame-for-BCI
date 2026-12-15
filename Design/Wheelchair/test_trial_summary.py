@@ -92,10 +92,10 @@ class PhysicalCupTests(unittest.TestCase):
         self.drive[-1].update(actual_v='.15',cmd_v='.15',x_m='1.473')
         self.events, self.timeline = [], []
 
-    def log(self, tick, kind, reason='', t=None, z=4.40, **extra):
+    def log(self, tick, kind, reason='', t=None, z=4.40, body=404, **extra):
         cup = kind.startswith('cup_')
         if cup:
-            reason += f';mode=physical;hand=Right;id=404;x_m=2.10;y_m=.805;z_m={z}'
+            reason += f';mode=physical;hand=Right;id={body};x_m=2.10;y_m=.805;z_m={z}'
         line = dict(trial_id='A',t_us=str(tick*20000),reason=reason)
         if kind != 'look':
             self.events.append(dict(line,event_type=kind,object_id='Cup' if cup else '',
@@ -136,39 +136,84 @@ class PhysicalCupTests(unittest.TestCase):
                     if r[key].startswith('cup_'):
                         r['reason'] += ';attempt=1;target=2;pad=teal'
 
-    def multi_route(self, landings=('A','B')):
-        """Two independent confirmations, then one or more physical attempts."""
+    def multi_route(self, landings=('A','B'), batch=()):
+        # A single V5 round or several V6 rounds on the same tabletop.
         self.log(0,'docked')
         self.log(1,'table_enter')
-        self.log(2,'choice_start','start;attempt=1;requested=0;pad=pending;multi=1')
-        self.log(3,'choice_end','confirmed;attempt=1;requested=0;selected=2;assist=SimulatedMouse;candidate=2;id=404;pad=pending;multi=1')
-        self.log(3,'pad_start','start;attempt=1;id=404')
-        self.log(4,'pad_end','confirmed;attempt=1;selected=2;candidate=2;assist=OpenXREye;id=404;pad=B')
-        t = 5
-        start = 'none'
-        for binding,pad in enumerate(landings,17):
-            def cup(i,event,reason,actual='none'):
-                self.log(t+i,'cup_'+event,reason+';attempt=1;target=2;pad=B;actual_pad='+actual,
-                         z={'none':4.4,'A':4.48,'B':4.36,'C':4.24}[actual])
-            cup(0,'attempt','press;slot=center;input=mouse',start)
-            cup(1,'contact','touch;finger=Index')
-            cup(2,'held',f'held;binding={binding}')
-            cup(3,'lifted','clear')
-            cup(4,'transported','over_pad')
-            cup(5,'released',f'open;binding={binding}')
-            cup(18,'settled','stable;stable_s=.26',pad)
-            if pad=='B':
-                cup(18,'placed','placed',pad)
-            else:
-                cup(18,'failed','wrong_pad',pad)
-            t += 20
-            start = pad
+        t, binding = 2, 17
+        pads = dict.fromkeys('ABC',0)
+        for attempt,(slot,goal,stops) in enumerate(batch or [(2,'B',landings)],1):
+            body, dest = 402+slot, 'ABC'.index(goal)+1
+            phase = f'attempt={attempt};requested=0'
+            self.log(t,'choice_start',f'start;{phase};pad=pending;multi=1'+(';batch=1' if batch else ''))
+            if not stops:
+                self.log(t+1,'choice_end',f'cancelled;{phase};selected=0;assist=None;candidate=0;id=0;pad=pending;multi=1')
+                t += 2
+                continue
+            self.log(t+1,'choice_end',f'confirmed;{phase};selected={slot};assist=SimulatedMouse;candidate={slot};id={body};pad=pending;multi=1')
+            self.log(t+1,'pad_start',f'start;attempt={attempt};id={body}')
+            self.log(t+2,'pad_end',f'confirmed;attempt={attempt};selected={dest};candidate={dest};assist=OpenXREye;id={body};pad={goal}')
+            t += 3
+            start = 'none'
+            for pad in stops:
+                def cup(i,event,reason,actual='none'):
+                    self.log(t+i,'cup_'+event,reason+f';attempt={attempt};target={slot};pad={goal};actual_pad={actual}',
+                             body=body,z={'none':4.4,'A':4.48,'B':4.36,'C':4.24}[actual])
+                cup(0,'attempt','press;slot='+('left','center','right')[slot-1]+';input=mouse',start)
+                cup(1,'contact','touch;finger=Index')
+                cup(2,'held',f'held;binding={binding}')
+                cup(3,'lifted','clear')
+                cup(4,'transported','over_pad')
+                cup(5,'released',f'open;binding={binding}')
+                cup(18,'settled','stable;stable_s=.26',pad)
+                if pad==goal:
+                    cup(18,'placed','placed',pad)
+                    if batch:
+                        pads[pad] = body
+                        state = f';attempt={attempt};'+''.join(f'{k}={v};' for k,v in pads.items())+'drift_m=.0001'
+                        self.log(t+18,'tray_snapshot','placed'+state)
+                else:
+                    cup(18,'failed','wrong_pad',pad)
+                t += 20
+                binding += 1
+                start = pad
+        if batch:
+            self.log(t,'tray_snapshot','exit'+state)
         self.log(t,'table_exit')
         self.log(t+1,'drive_enabled','hand')
         self.log(t+1,'dock_cancelled')
         self.drive[1:-2] = [dict(self.drive[1],t_us=str(i*20000)) for i in range(1,t+1)]
         for i,row in enumerate(self.drive):
             row['t_us'] = str(i*20000)
+
+    def test_batch_preserves_three_confirmed_cups_through_regrip_and_reselection(self):
+        self.multi_route(batch=[(2,'C','AC'),(1,'A',''),(1,'B','B'),(3,'A','A')])
+        data = self.run_summary()
+        self.assertEqual([data[k] for k in ('linked_placements','corrections','batch_completed','batch_cycles')],[3,1,1,1])
+        tray = data['table_sessions'][0]['tray_snapshots']
+        self.assertEqual([snap['attempt'] for snap in tray],[1,3,4,4])
+        self.assertEqual(tray[-1]['pads'],dict(A=405,B=403,C=404))
+        self.session.update(input_source='Replay',replay_of='source')
+        data = self.run_summary()
+        self.assertEqual((data['batch_completed'],data['batch_cycles'],data['linked_cycles']),(1,0,0))
+
+    def test_batch_requires_distinct_cups_pads_and_continuous_support(self):
+        for batch in ([(2,'C','C')],[(2,'C','C'),(2,'B','B'),(3,'A','A')],
+                      [(2,'C','C'),(1,'C','C'),(3,'A','A')]):
+            self.setUp()
+            self.multi_route(batch=batch)
+            data = self.run_summary()
+            self.assertEqual((data['batch_completed'],data['linked_cycles']),(0,0))
+        self.setUp()
+        self.multi_route(batch=[(2,'C','C'),(1,'B','B'),(3,'A','A')])
+        end = next(i for i,e in enumerate(self.events) if e['reason'].startswith('exit;'))
+        for i,old,new in [(end,'C=404','C=403'),(end,'drift_m=.0001','drift_m=.006'),
+                          (end,'exit','placed'),(end,'attempt=3','attempt=1')]:
+            rows = self.events.copy()
+            rows[i] = dict(rows[i],reason=rows[i]['reason'].replace(old,new))
+            self.assertEqual(summarize(self.session,self.drive,rows)['linked_cycles'],0)
+        self.events.insert(end,dict(self.events[end],event_type='tray_invalid'))
+        self.assertEqual(self.run_summary()['batch_completed'],0)
 
     def test_pad_choice_and_regrip_are_independent(self):
         self.multi_route()

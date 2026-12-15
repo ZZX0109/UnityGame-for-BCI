@@ -27,6 +27,10 @@ nav button span:first-child{font:14px ui-monospace,monospace}nav button span:las
 #grasp .selection{background:#eff5fa;padding:12px 15px;border:none;border-radius:10px}
 #grasp button{background:#e5f4f2;color:#085954;font-size:14px;margin:6px 6px 3px 0;padding:5px 9px}
 #grasp button:hover{background:#c8e7e2}#grasp p{overflow-wrap:anywhere}
+#grasp .snapshot{display:grid;grid-template-columns:repeat(3,1fr);width:100%;gap:5px;margin:6px 0;padding:8px}
+.snapshot span{border-radius:5px;background:white;color:#253f4c;padding:5px 0}
+.snapshot [data-cup="403"]{background:#cee5ff}.snapshot [data-cup="404"]{background:#ffe3a2}.snapshot [data-cup="405"]{background:#ffd9e9}
+.snapshot b{grid-column:1/-1;text-align:left;font-weight:500}
 footer{overflow-wrap:anywhere}footer p{margin-top:5px}
 @media(max-width:760px){article{grid-template-columns:1fr}#panel{height:370px}header{flex-wrap:wrap}svg{height:460px;max-height:60vh}.controls{gap:4px}.controls button,.controls select{padding:6px 8px}}
 </style></head><body><main>
@@ -58,7 +62,7 @@ footer{overflow-wrap:anywhere}footer p{margin-top:5px}
 <div class="controls"><button id="play">播放</button><button id="back">上一步</button><button id="next">下一步</button>
 <select id="speed" aria-label="播放速度"><option value=".1">0.1×</option><option value=".5">0.5×</option><option selected value="1">1×</option><option value="2">2×</option></select></div></div>
 </section>
-<aside><section id="state"><small id="clock"></small><h2 id="action"></h2><p id="look"></p><p id="item"></p></section>
+<aside><section id="state"><small id="clock"></small><h2 id="action"></h2><p id="look"></p><p id="item"></p><p id="tray" hidden></p></section>
 <section id="panel"><div class="row"><h2>事件导航</h2><small id="count"></small></div><nav id="events" aria-label="点击定位事件"></nav></section></aside></article>
 <section id="grasp" hidden><h2>目标选择与虚拟手物理取放 · Unity 模拟</h2>
 <small>选取下方阶段可跳转至对应事件。接触与约束时长按物理步计算，观察提前量按 Unity 单调时钟计算。</small></section>
@@ -70,10 +74,10 @@ footer{overflow-wrap:anywhere}footer p{margin-top:5px}
 'use strict';
 const $=id=>document.getElementById(id), set=(id,v)=>$(id).textContent=v;
 const s=JSON.parse($('record').textContent), f=s.frames, e=s.events, last=f.length-1;
-const names={drive_enabled:'启用驾驶',drive_disabled:'停止驾驶',input_valid:'输入有效',input_lost:'输入中断',door_cleared:'通过门框',door_width:'调整门宽',blocked_start:'行进受阻',blocked_end:'受阻结束',park:'主动驻车',docked:'已停靠',dock_cancelled:'撤销停靠',table_enter:'进入取物模式',table_exit:'退出取物模式',table_denied:'暂不可取物',choice_start:'选择杯子',choice_end:'杯子选择结果',pad_start:'选择杯垫',pad_end:'杯垫选择结果',cup_reset:'重置杯子',cup_attempt:'尝试拿杯',cup_contact:'接触杯子',cup_held:'持有杯子',cup_transported:'搬运到杯垫',cup_released:'释放杯子',cup_settled:'落稳',cup_lifted:'抬起杯子',cup_placed:'放回杯子',cup_failed:'取放失败',desktop_mode:'切换控制方式'};
+const names={drive_enabled:'启用驾驶',drive_disabled:'停止驾驶',input_valid:'输入有效',input_lost:'输入中断',door_cleared:'通过门框',door_width:'调整门宽',blocked_start:'行进受阻',blocked_end:'受阻结束',park:'主动驻车',docked:'已停靠',dock_cancelled:'撤销停靠',table_enter:'进入取物模式',table_exit:'退出取物模式',table_denied:'暂不可取物',tray_snapshot:'杯垫占用',tray_blocked:'阻止下降',tray_invalid:'已放杯受扰',choice_start:'选择杯子',choice_end:'杯子选择结果',pad_start:'选择杯垫',pad_end:'杯垫选择结果',cup_reset:'重置杯子',cup_attempt:'尝试拿杯',cup_contact:'接触杯子',cup_held:'持有杯子',cup_transported:'搬运到杯垫',cup_released:'释放杯子',cup_settled:'落稳',cup_lifted:'抬起杯子',cup_placed:'放回杯子',cup_failed:'取放失败',desktop_mode:'切换控制方式'};
 const reasons={position:'位置超出范围',heading:'航向偏差过大',in_zone:'位于停靠区',before_door:'尚未过门',not_docked:'尚未停靠',interrupted:'输入中断',out_of_reach:'超出范围',missed:'未命中',no_contact:'未接触',no_binding:'未形成约束',not_carried:'未完成搬运',incomplete_evidence:'阶段记录不全',missing_end:'缺少结束事件',mixed_identity:'对象、手侧或约束不一致',lost_grip:'失去抓握',lost_constraint:'约束丢失',slipped:'滑脱',invalid_contact:'接触无效',unstable:'未能落稳',not_lifted:'未抬起',off_pad:'偏离放置区',dropped:'提前松手',left:'左侧',right:'右侧',center:'中间'};
 Object.assign(reasons,{start:'开始选择',confirmed:'已确认',wrong_target:'选择错误',wrong_cup:'抓错杯子',placed:'指定杯落稳',miss:'未选中',cancelled:'取消',timeout:'超时',
-  wrong_pad:'放错杯垫',missing_pad:'缺少杯垫确认',invalid_landing:'落点与记录不符',invalid_regrip:'重抓位置不连续',
+  exit:'离桌核对',occupied:'杯垫已占用',support_or_drift:'支撑丢失或位移超限',wrong_pad:'放错杯垫',missing_pad:'缺少杯垫确认',invalid_landing:'落点与记录不符',invalid_regrip:'重抓位置不连续',
   no_grasp:'未发起抓取',incomplete_cycle:'联动未完成',completed:'完整联动',replayed:'回放复现放置',cup_reset:'已重置',
   choice_start:'已更换提示',input_lost:'输入中断',table_enter:'新一轮停靠',dock_cancelled:'停靠已取消',hand:'手动握杆'});
 const source={MouseProxy:'鼠标确认',RightController:'右手柄确认',None:'未使用',HeadDirection:'头向',SimulatedMouse:'模拟鼠标',OpenXREye:'OpenXR 眼动通道',Off:'关闭'};
@@ -99,7 +103,36 @@ const buttons=e.map((r,j)=>{
   $('events').append(button); return button;
 });
 // Keep the event index even for simultaneous touches in one physics step.
-const physical=s.physical_attempts, tasks=s.table_sessions, linked=s.linked_attempts||[];
+const physical=s.physical_attempts||[], tasks=s.table_sessions||[], linked=s.linked_attempts||[];
+const snapshots=new Map();
+function batchPanel(panel,table,index){
+  if(!table.batch) return;
+  const box=document.createElement('div'), title=document.createElement('b');
+  title.textContent='停靠 '+(index+1)+' · 连续取放　'+(table.batch_complete?'三杯全部放稳并核对':'未完成三杯核对')+
+    (table.batch_complete && table.linked_cycle?' · 已重握并行驶':'');
+  box.append(title);
+  for(const snap of table.tray_snapshots||[]){
+    const event=e[snap.event_index];
+    if(event?.event!=='tray_snapshot' || !snap.pads) continue;
+    const row=document.createElement('button'), head=document.createElement('b'), cells=[];
+    row.className='snapshot';
+    row.onclick=()=>buttons[snap.event_index].click();
+    const drift=Number.isFinite(snap.drift_m)?(snap.drift_m*1000).toFixed(3)+' mm':'缺测';
+    head.textContent=sec(snap.t_us)+'　'+(snap.stage==='exit'?'离桌核对':'选择 '+snap.attempt+' 放稳')+'　已放杯最大位移 '+drift;
+    row.append(head);
+    for(const name of ['A','B','C']){
+      const id=snap.pads[name], cell=document.createElement('span');
+      const cup=lookup({0:'空',403:'蓝杯 403',404:'金杯 404',405:'粉杯 405'},id);
+      cell.dataset.cup=id;
+      cell.textContent=name+' · '+(cup||'缺测');
+      cells.push(cell.textContent);
+      row.append(cell);
+    }
+    snapshots.set(event,cells.join('　'));
+    box.append(row);
+  }
+  panel.append(box);
+}
 const slot=n=>['未命中','左侧蓝杯','中间金杯','右侧粉杯'][n]||'未知';
 const pad=n=>['未命中','A','B','C'][n]||'未知';
 const support=name=>['A','B','C'].includes(name)?name:'无支撑记录';
@@ -118,11 +151,15 @@ const lookText=g=>{
   const fresh=age==null?'输入年龄未知':('输入年龄 '+(age*1000).toFixed(1)+' ms'+(g.fresh_input?'':'（已过期）'));
   return lookup(source,g.source)+' / '+g.target+' · 读取提前 '+(g.lead_s*1000).toFixed(1)+' ms · '+fresh;
 };
-if(physical.length||linked.length){
+if(physical.length||linked.length||tasks.some(t=>t.batch)){
   const panel=$('grasp');
   panel.hidden=false;
   if(linked.length) $('summary').textContent+='　指定杯落稳 '+s.linked_placements+' 次　重握后恢复驾驶 '+s.linked_cycles+' 次';
   if(linked.some(c=>c.multi)) $('summary').textContent+='　错垫 '+s.wrong_placements+' 次　原位重抓 '+s.regrasps+' 次　纠正 '+s.corrections+' 次';
+  if(tasks.some(t=>t.batch)){
+    $('summary').textContent+='　完成三杯核对 '+s.batch_completed+' 批　占用阻止下降 '+(s.counts.tray_blocked||0)+' 次　整批重握行驶 '+s.batch_cycles+' 次';
+    tasks.forEach((table,index)=>batchPanel(panel,table,index));
+  }
   linked.forEach(c=>{
     const box=document.createElement('div'), heading=document.createElement('b'), line=document.createElement('p');
     box.className='selection';
@@ -204,6 +241,11 @@ function draw(index,chosen){
   set('width','门宽 '+width.toFixed(2)+' m');
   for(const id of ['left','right']) $(id).setAttribute('width',1-width/2);
   $('right').setAttribute('x',width/2);
+  if(snapshots.size){
+    const snap=history.find(x=>snapshots.has(x)||x.event==='table_enter');
+    $('tray').hidden=!snapshots.has(snap);
+    set('tray',snapshots.has(snap)?'最近确认的占用　'+snapshots.get(snap):'');
+  }
   const latest=history.find(a=>a.cup_m || a.event==='choice_start' || a.event==='table_enter');
   const a=latest?.cup_m?latest:null, p=a?.cup_m;
   const choice=linked.find(c=>c.stage_events[r?.event]===j);

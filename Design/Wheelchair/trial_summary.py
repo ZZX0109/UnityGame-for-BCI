@@ -365,6 +365,63 @@ def placement_result(c, physical):
     return 'placed'
 
 
+def attempt_id(fields):
+    raw = fields.get('attempt','')
+    return int(raw) if raw.isdecimal() and len(raw)<=10 else 0
+
+
+def tray_snapshot(item, index):
+    fields = cup_fields(item['reason'])
+    def occupant(pad):
+        body = fields.get(pad)
+        return int(body) if body=='0' or body in CHOICE_BODIES.values() else None
+    return dict(t_us=item['t_us'], event_index=index, stage=item['reason'].partition(';')[0],
+                attempt=attempt_id(fields), pads={k:occupant(k) for k in PADS.values()},
+                drift_m=number(fields.get('drift_m')))
+
+
+def batch_complete(table, choices, physical):
+    # Reconstruct occupancy from independently verified placements. An exported
+    # snapshot alone cannot prove a pickup, a correction or a complete visit.
+    snapshots = table['tray_snapshots']
+    pads = dict.fromkeys(PADS.values(),0)
+    if table.get('tray_invalid') or not table['locked'] or table.get('exit_reason')!='' or len(snapshots)!=len(pads)+1:
+        return False
+    drift = 0
+    for snap in snapshots:
+        if snap['drift_m'] is None or not drift<=snap['drift_m']<=MAX_REGRIP_DRIFT_M:
+            return False
+        drift = snap['drift_m']
+    count = previous = 0
+    for c in choices:
+        if not previous and not c['batch']:  # Earlier single rounds can precede N.
+            continue
+        if not c['batch'] or not c['multi'] or c['attempt']<=previous or count==len(pads):
+            return False
+        previous = c['attempt']
+        if not c['placed']:
+            if c['physical_attempts'] or c['result'] not in ('cancelled','miss','timeout'):
+                return False
+            continue
+        pad, body = c['pad'], int(c['body_id'])
+        if pads[pad] or body in pads.values():
+            return False
+        for n in c['physical_attempts']:
+            grip = physical[n-1]
+            if grip['reason']=='wrong_pad' and pads[grip['actual_pad']]:
+                return False
+        placed = physical[c['physical_attempt']-1]
+        pads[pad] = body
+        snap = snapshots[count]
+        if (snap['stage']!='placed' or snap['attempt']!=previous or snap['pads']!=pads or
+            snap['t_us']!=placed['stages_us']['placed'] or snap['event_index']<=placed['stage_events']['placed']):
+            return False
+        count += 1
+    end = snapshots[-1]
+    return (count==len(pads) and end['stage']=='exit' and end['attempt']==previous and
+            end['t_us']==table['exit_us'] and end['pads']==pads)
+
+
 def choice_result(c, tables):
     """Many valid placements can share one exit, joystick regrip and departure."""
     if not c['placed']:
@@ -446,10 +503,10 @@ def summarize(session, drive, events, timeline=()):
             choice = None
         if kind == 'choice_start':
             fields = cup_fields(reason)
-            attempt = fields.get('attempt','')
-            choice = dict(multi=fields.get('multi')=='1' and fields.get('requested')=='0',pad_choice=None,
+            choice = dict(batch=fields.get('batch')=='1',
+                          multi=fields.get('multi')=='1' and fields.get('requested')=='0',pad_choice=None,
                           physical_attempts=[], wrong_placements=0, regrasps=0, corrections=0,
-                          attempt=int(attempt) if attempt.isdecimal() and len(attempt)<=10 else 0,
+                          attempt=attempt_id(fields),
                           requested=slot_number(fields.get('requested')), pad=fields.get('pad'),
                           table_session=len(tables) if at_table else None, after_dock=docked and at_table,
                           start_us=int(stamp), end_us=None, stage_events=dict(choice_start=len(route)-1),
@@ -457,6 +514,13 @@ def summarize(session, drive, events, timeline=()):
                           selection='missing_end', matched=False, physical_attempt=None,
                           invalidated_by=None, next_prompt=False, replayed=replayed, placed=False, linked_cycle=False)
             linked.append(choice)
+            if at_table and choice['batch']:
+                tables[-1]['batch'] = True
+        elif kind == 'tray_invalid' and at_table:
+            tables[-1].update(batch=True,tray_invalid=reason or 'invalid')
+        elif kind == 'tray_snapshot' and at_table:
+            tables[-1]['batch'] = True
+            tables[-1]['tray_snapshots'].append(tray_snapshot(item,len(route)-1))
         elif kind == 'choice_end' and choice:
             if choice['end_us'] is not None:
                 choice['invalidated_by'] = 'mixed_identity'
@@ -472,7 +536,8 @@ def summarize(session, drive, events, timeline=()):
             at_table = True
             tables.append(dict(enter_us=int(stamp), exit_us=None, locked=None, reauthorized_us=None,
                                regripped_us=None, resumed_us=None, completed_cycle=False,
-                               linked_placements=0, linked_cycle=False))
+                               linked_placements=0, linked_cycle=False,
+                               batch=False, batch_complete=False, tray_snapshots=[]))
         elif kind == 'table_exit' and at_table:
             at_table = False
             tables[-1].update(exit_us=int(stamp), exit_reason=reason)
@@ -517,6 +582,12 @@ def summarize(session, drive, events, timeline=()):
     for c in linked:
         c['result'] = placement_result(c,physical)
     table_checks(drive,tables,physical,number(session.get('fixed_dt_s')),route)
+    for i,table in enumerate(tables,1):
+        if table['batch']:
+            choices = (c for c in linked if c['table_session']==i)
+            table['batch_complete'] = batch_complete(table,choices,physical)
+            if not table['batch_complete'] or replayed:
+                table['completed_cycle'] = False
     for c in linked:
         c['result'] = choice_result(c,tables)
     source = session['input_source']
@@ -528,6 +599,8 @@ def summarize(session, drive, events, timeline=()):
                 physical_attempts=physical, table_sessions=tables, linked_attempts=linked,
                 linked_placements=sum(t['linked_placements'] for t in tables),
                 linked_cycles=sum(t['linked_cycle'] for t in tables),
+                batch_completed=sum(t['batch_complete'] for t in tables),
+                batch_cycles=sum(t['batch_complete'] and t['linked_cycle'] for t in tables),
                 wrong_placements=sum(c['wrong_placements'] for c in linked),
                 regrasps=sum(c['regrasps'] for c in linked), corrections=sum(c['corrections'] for c in linked),
                 look_sources=sources, max_lead_s=MAX_LEAD_S,
@@ -599,6 +672,8 @@ def report(s):
     if s['linked_attempts']:
         yield (f"三目标选择 {len(s['linked_attempts'])} 次，指定杯落稳 {s['linked_placements']} 次，"
                f"完成重握并恢复驾驶 {s['linked_cycles']} 次。回放不重复计入重握。")
+    if any(t['batch'] for t in s['table_sessions']):
+        yield f"三杯连续放妥 {s['batch_completed']} 批，完成重握并恢复驾驶 {s['batch_cycles']} 批。"
     if any(c['multi'] for c in s['linked_attempts']):
         yield (f"错垫落稳 {s['wrong_placements']} 次，原位重抓 {s['regrasps']} 次，"
                f"纠正到目标垫 {s['corrections']} 次。")
@@ -633,6 +708,10 @@ def report(s):
         yield (f"桌面阶段 {i}　车体{lock}　重新授权{'已记录' if table['reauthorized_us'] is not None else '未记录'}"
                f"　重新握杆{'已记录' if table['regripped_us'] is not None else '未记录'}"
                f"　恢复行驶{'已记录' if table['resumed_us'] is not None else '未记录'}")
+        for snap in table['tray_snapshots']:
+            slots = '　'.join(f"{pad} {body if body else '空' if body==0 else '缺测'}" for pad,body in snap['pads'].items())
+            drift = '缺测' if snap['drift_m'] is None else f"{1000*snap['drift_m']:.3f} mm"
+            yield f"  {snap['t_us']/1e6:.3f} s　{snap['stage']}　{slots}　已放杯最大漂移 {drift}"
     if not s['kinematic_attempts'] and not s['physical_attempts']:
         yield '取放未测。'
     if not s['look_sources']:

@@ -30,6 +30,7 @@ namespace Neuralife.Wheelchair
         int previous, prompted;
         double started, expires, lastStamp;
         string cue;
+        TableCup batch;
         TrialRecorder log;
         public bool Active { get; private set; }
         internal bool ChoosingPad { get; private set; }
@@ -64,10 +65,11 @@ namespace Neuralife.Wheelchair
             return marker.transform;
         }
 
-        public void Begin(TrialRecorder recorder, float tableHeight, Transform[] cups=null, bool free=false)
+        public void Begin(TrialRecorder recorder, float tableHeight, Transform[] cups=null, bool free=false, TableCup continuous=null)
         {
             if (Active || recorder == null) return;
             ChoosingPad = false;
+            batch = continuous;
             linked = cups != null;
             if (linked && cups.Length != 3) throw new ArgumentException("Expected three cup bodies");
             log = recorder;
@@ -142,7 +144,8 @@ namespace Neuralife.Wheelchair
                 var surface = PadSurface(ray,out _);
                 if (surface)
                     for (int i=0; i<bodies.Length; ++i)
-                        if (bodies[i].enabled && surface == bodies[i].transform) return i+1;
+                        if (bodies[i].enabled && surface == bodies[i].transform)
+                            return batch == null || batch.Available(i+1,true) ? i+1 : 0;
                 return 0;
             }
             float near = Physics.Raycast(ray,out var wall,4,1,QueryTriggerInteraction.Ignore) ? wall.distance : 4;
@@ -167,7 +170,9 @@ namespace Neuralife.Wheelchair
                 near = entry;
                 slot = i+1;
             }
-            return slot;
+            // A completed cup still occludes its surroundings. Never look
+            // through it to accept a different object behind it.
+            return slot==0 || batch==null || batch.Available(slot,false) ? slot : 0;
         }
 
         void Suggest(int slot)
@@ -251,6 +256,12 @@ namespace Neuralife.Wheelchair
             if (now > expires || (currentMode.HasValue && currentMode.Value != source)) Invalidate();
             if (!confirm && (!acceptGaze || Candidate == 0)) return;
             int chosen = confirm ? Hit(pointer) : Candidate;
+            if (batch!=null && (chosen<=0 || !batch.Available(chosen,ChoosingPad)))
+            {
+                Invalidate();
+                Prompt = ChoosingPad ? "Select an empty pad (A / B / C)" : "Select a remaining cup";
+                return;
+            }
             if (chosen <= 0) { End("miss"); return; }
             Assist = confirm ? (controller ? "RightController" : "MouseProxy") : source.ToString();
             End(linked && Requested != 0 && chosen != Requested ? "wrong_target" : "confirmed",chosen);
