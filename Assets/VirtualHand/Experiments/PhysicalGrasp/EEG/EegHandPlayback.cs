@@ -40,7 +40,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         public string LogDirectory { get; private set; }
         public EegRecording Recording { get; private set; }
         public double Position => clock?.Position ?? 0d;
-        public EegDecision Current => clock?.Current;
+        public EegDecision Current => HasControl ? clock.Current : null;
         public float Speed
         {
             get => speed;
@@ -71,6 +71,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         public bool LoadFile(string path, string runId = null)
         {
             Stop("切换文件");
+            LogDirectory = null;
             Recording = null;
             clock = null;
             predictionPath = path ?? "";
@@ -193,7 +194,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                     lab.ManualArms != arms || lab.EegInput != this)
                 { Stop("桌面连接已改变", false); return; }
                 if (predictionPath != loadedPath || run != loadedRun)
-                { Stop("文件已改变，请重新加载"); Recording = null; clock = null; return; }
+                { Stop("文件已改变，请重新加载"); Recording = null; clock = null; LogDirectory = null; return; }
                 if (lab.PresetBusy || (menu && menu.ActiveSuite != null))
                 { Stop("已切换任务"); return; }
                 if (lab.HasGrasp) { Stop("持物干扰，已交回抓握控制", false); return; }
@@ -284,6 +285,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 StopPlayback();
                 predictionPath = path;
                 run = selection;
+                LogDirectory = null;
                 Recording = null;
                 clock = null;
                 Status = "请加载当前文件，Run 留空选择首轮";

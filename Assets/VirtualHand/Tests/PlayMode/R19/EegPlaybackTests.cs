@@ -93,6 +93,7 @@ namespace Neuralife.VirtualHand.PlayTests.R19
                 Capture("S002-" + eeg.Current.Seq + "-" + eeg.Current.Action);
             }
             eeg.StopPlayback();
+            Assert.That(eeg.Current, Is.Null);
             Assert.That(Target(Right), Is.EqualTo(initial));
             SaveTrace("S002-R12");
             Assert.That(lab.TrySetManualGripPose(Right, 405, ManualGripPose.Wrap), Is.True);
@@ -127,6 +128,7 @@ namespace Neuralife.VirtualHand.PlayTests.R19
             yield return Until(0.05);
             Assert.That(eeg.Current, Is.Null);
             Assert.That(eeg.LoadFile(S002.Replace("predictions", "truth")), Is.False);
+            Assert.That(eeg.LogDirectory, Is.Null);
             Assert.That(eeg.Recording, Is.Null);
             Assert.That(eeg.Play(), Is.False);
             Assert.That(lab.EegOwnsRightFingers, Is.False);
@@ -215,10 +217,18 @@ namespace Neuralife.VirtualHand.PlayTests.R19
 
         IEnumerator ReplaySession(string root, string session, float[] baseline)
         {
+            var hand = lab.contactDriver.ActiveGraspHost.GetHand(Right);
+            var open = PoseLibrary.OpenPose(hand);
+            var fist = PoseLibrary.FistPose(hand);
             foreach (string run in new[] { "R09", "R10" })
             {
                 var path = Path.Combine(root, session, "predictions", run + ".jsonl");
                 Assert.That(eeg.LoadFile(path), Is.True, eeg.Status);
+                Assert.That(eeg.Recording.Dataset, Is.EqualTo("Ofner2017"));
+                Assert.That(eeg.Recording.Subject, Is.EqualTo("S02"));
+                Assert.That(eeg.Recording.Session, Is.EqualTo(session));
+                Assert.That(eeg.Recording.Run, Is.EqualTo(run));
+                Assert.That(eeg.Recording.Mode, Is.EqualTo("class"));
                 Assert.That(eeg.Play(), Is.True, eeg.Status);
                 int seen = 0;
                 EegDecision last = null;
@@ -229,6 +239,8 @@ namespace Neuralife.VirtualHand.PlayTests.R19
                     if (eeg.Current == null || eeg.Current == last) continue;
                     last = eeg.Current;
                     Assert.That(last, Is.SameAs(eeg.Recording.Decisions[seen++]));
+                    float grip = last.Action == "OPEN" ? 0 : last.Action == "CLOSE" ? 1 : 0.5f;
+                    Assert.That(Target(Right), Is.EqualTo(PoseLibrary.Lerp(open, fist, grip)).Within(1e-5f));
                     Assert.That(eeg.Position - last.Time, Is.LessThan(2 * Time.fixedDeltaTime + 1e-5));
                 }
                 Assert.That(seen, Is.EqualTo(eeg.Recording.Count), eeg.Status);
