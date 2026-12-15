@@ -220,6 +220,48 @@ namespace Neuralife.VirtualHand.Editor
         public static void BuildPicoDualArmsLab() => BuildPicoScene(DualArmsScenePath,
             "com.neuralife.barehandfreedomlab.dualarms", "Game04 Dual Arms", "BareHandDualArmsLab.apk");
 
+        public const string ContactScene=Directory+"/BareHandContactCheck.unity";
+        [MenuItem(Menu+"Build PICO contact check")]
+        public static void BuildContactCheck()
+        {
+            CreateContactCheck();
+            BuildPicoScene(ContactScene,"com.neuralife.barehandfreedomlab.contact","Neuralife Contact Check","ContactCheck.apk");
+        }
+        public static void CreateContactCheck()
+        {
+            var scene=EditorSceneManager.OpenScene(DualArmsScenePath,OpenSceneMode.Single);
+            var lab=UnityEngine.Object.FindObjectOfType<BareHandFreedomLab>();
+            var space=GameObject.Find("Tracking space").transform;
+            var observer=lab.gameObject.AddComponent<BareHandContactCheck>();
+            observer.lab=lab;
+            observer.space=space;
+            var desk=GameObject.CreatePrimitive(PrimitiveType.Cube);
+            desk.name="Contact check table";
+            desk.transform.SetParent(space,false);
+            desk.transform.localPosition=new Vector3(0,.725f,.38f);
+            desk.transform.localScale=new Vector3(.9f,.05f,.52f);
+            var cup=new GameObject("Cup 601 • observation only").transform;
+            cup.SetParent(space,false);
+            cup.localPosition=new Vector3(.08f,.8f,.34f);
+            observer.cup=cup;
+            for(int i=0;i<32;i++)
+            {
+                var wall=GameObject.CreatePrimitive(PrimitiveType.Cube).transform;
+                wall.SetParent(cup,false);
+                wall.localRotation=Quaternion.Euler(0,i*360f/32,0);
+                wall.localPosition=wall.localRotation*Vector3.forward*.036f;
+                wall.localScale=new Vector3(.00739f,.1f,.003f);
+            }
+            var disk=GameObject.CreatePrimitive(PrimitiveType.Cylinder).transform;
+            disk.SetParent(cup,false);
+            disk.localPosition=Vector3.down*.0485f;
+            disk.localScale=new Vector3(.075f,.0015f,.075f);
+            UnityEngine.Object.DestroyImmediate(disk.GetComponent<Collider>());
+            var floor=disk.gameObject.AddComponent<MeshCollider>();
+            floor.sharedMesh=disk.GetComponent<MeshFilter>().sharedMesh;
+            if(!EditorSceneManager.SaveScene(scene,ContactScene,true)) throw new InvalidOperationException(ContactScene);
+        }
+
         static void BuildPicoScene(string scenePath, string packageName, string productName, string apkName)
         {
             const BuildTarget target = BuildTarget.Android;
@@ -252,7 +294,7 @@ namespace Neuralife.VirtualHand.Editor
             EditorUtility.SetDirty(settings);
             AssetDatabase.SaveAssets();
 
-            string output = Environment.GetEnvironmentVariable("NEURALIFE_BARE_HAND_APK_PATH");
+            string output = scenePath==ContactScene?null:Environment.GetEnvironmentVariable("NEURALIFE_BARE_HAND_APK_PATH");
             if (string.IsNullOrWhiteSpace(output))
                 output = Path.GetFullPath("Builds/BareHandFreedom/PICO/" + apkName);
 

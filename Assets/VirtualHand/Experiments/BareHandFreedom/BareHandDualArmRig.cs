@@ -64,6 +64,7 @@ namespace Neuralife.VirtualHand
             public Pose[] tracked;
             public Pose[] model;
             public bool modelVisible;
+            public long dynamicSequence;
             public int receivedFrame, calibration;
             public int[] trackingState;
             public float[] radii;
@@ -322,6 +323,7 @@ namespace Neuralife.VirtualHand
                 var sample = new ContactFrame
                 {
                     frame = frameNumber, time = time, side = _side.ToString(), head = headPose,
+                    dynamicSequence=input.Sequence,
                     receivedFrame = input.ReceivedFrame, receivedTime = input.IsTracked ? input.UpdatedAt : -1,
                     calibration = Samples, trackingState = input.TrackingState, radii = input.Radius,
                     mappingMs = mappingMs,

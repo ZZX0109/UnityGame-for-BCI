@@ -1,0 +1,13 @@
+{
+  "tag": "apk-a",
+  "shutdownTimeout": false,
+  "platform": "EditMode",
+  "assembly": "Neuralife.VirtualHand.Tests;Neuralife.EyeTracking.EditTests",
+  "filter": "",
+  "method": "Neuralife.VirtualHand.Editor.BareHandFreedomLabBuilder.BuildContactCheck",
+  "target": "Android",
+  "head": "8d9e8ae19d191a5244e55bd9849a3b3681fbc363",
+  "started": "2026-12-15T03:29:01.6762905Z",
+  "exitCode": 1,
+  "logSha256": "A3E8334123DC06C6B1BAA53C1D9332403EFBCE5C273878438E31C278199B3C7D"
+}

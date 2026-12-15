@@ -1,0 +1,5 @@
+package: name='com.neuralife.barehandfreedomlab.contact' versionCode='1' versionName='1.0' platformBuildVersionName='14' platformBuildVersionCode='34' compileSdkVersion='34' compileSdkVersionCodename='14'
+sdkVersion:'29'
+targetSdkVersion:'34'
+application-label:'Neuralife Contact Check'
+native-code: 'arm64-v8a'

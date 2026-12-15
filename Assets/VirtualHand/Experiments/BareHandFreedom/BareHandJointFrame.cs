@@ -29,6 +29,7 @@ namespace Neuralife.VirtualHand
         readonly bool[] _valid = new bool[JointCount];
         internal readonly float[] Radius = new float[JointCount];
         internal readonly int[] TrackingState = new int[JointCount];
+        internal long Sequence {get;private set;}
         internal int ReceivedFrame { get; private set; } = -1;
         double _updatedAt = double.NegativeInfinity;
 
@@ -39,6 +40,7 @@ namespace Neuralife.VirtualHand
         internal void BeginFrame(double timestamp)
         {
             Clear();
+            Sequence++;
             _updatedAt = timestamp;
             ReceivedFrame = Time.frameCount;
         }

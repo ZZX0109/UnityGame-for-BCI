@@ -1,0 +1,22 @@
+{
+  "tag": "xr-a",
+  "shutdownTimeout": false,
+  "platform": "EditMode",
+  "assembly": "Neuralife.VirtualHand.BareHandFreedom.Tests",
+  "filter": "",
+  "method": "",
+  "target": "",
+  "head": "8d9e8ae19d191a5244e55bd9849a3b3681fbc363",
+  "started": "2026-12-15T03:28:22.3178004Z",
+  "exitCode": 0,
+  "logSha256": "86EB5B6A46D4AE2098358D345CFE79EB16FE11DD8A394F19CEB4C01F2F92CB5C",
+  "total": "19",
+  "passed": "18",
+  "failed": "0",
+  "skipped": "1",
+  "inconclusive": "0",
+  "result": "Skipped:Ignored",
+  "exceptions": [
+    "Neuralife.VirtualHand.Tests.HandContactReplayTests.ReplayRecordedHandContact Skipped No captured hand trace supplied."
+  ]
+}

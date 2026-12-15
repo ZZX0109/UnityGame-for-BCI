@@ -11,6 +11,8 @@ namespace Neuralife.VirtualHand
         const double MaxFrameAgeS = 0.15;
         XRHandSubsystem _subsystem;
         bool _paused;
+        internal long DynamicSequence, RenderSequence, Epoch;
+        internal bool LeftFresh,RightFresh;
         bool _reportedLeft;
         bool _reportedRight;
 
@@ -48,6 +50,8 @@ namespace Neuralife.VirtualHand
             if (_subsystem == subsystem) return;
             if (_subsystem != null)
                 _subsystem.updatedHands -= ReadHands;
+            Epoch++;
+            LeftFresh=RightFresh=false;
             Left.Clear();
             Right.Clear();
             _reportedLeft = _reportedRight = false;
@@ -62,8 +66,12 @@ namespace Neuralife.VirtualHand
         void ReadHands(XRHandSubsystem subsystem, XRHandSubsystem.UpdateSuccessFlags flags,
                        XRHandSubsystem.UpdateType updateType)
         {
-            if (subsystem != _subsystem || updateType != XRHandSubsystem.UpdateType.Dynamic)
-                return;
+            if(subsystem!=_subsystem) return;
+            if(updateType==XRHandSubsystem.UpdateType.BeforeRender){ RenderSequence++; return; }
+            if(updateType!=XRHandSubsystem.UpdateType.Dynamic) return;
+            DynamicSequence++;
+            LeftFresh=subsystem.leftHand.isTracked && (flags & XRHandSubsystem.UpdateSuccessFlags.LeftHandJoints)!=0;
+            RightFresh=subsystem.rightHand.isTracked && (flags & XRHandSubsystem.UpdateSuccessFlags.RightHandJoints)!=0;
 
             double now = Time.realtimeSinceStartupAsDouble;
             ReadHand(subsystem.leftHand, Left, flags, XRHandSubsystem.UpdateSuccessFlags.LeftHandJoints, now);
