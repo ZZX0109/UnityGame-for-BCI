@@ -109,23 +109,19 @@ namespace Neuralife.VirtualHand.RehabGlove
             if (frame == null) throw new ArgumentNullException(nameof(frame));
             if (_state == GloveTaskState.Completed) return;
 
-            if (frame.Hand == SeatedHandSide.Left)
-            {
-                Store(_leftBend, frame);
-                _hasLeft = true;
-                if (!double.IsNaN(_lastRightTimeS))
-                    Advance(frame.TimeS, _lastRightTimeS);
-                _lastLeftTimeS = frame.TimeS;
-            }
-            else
-            {
-                Store(_rightBend, frame);
-                _hasRight = true;
-                if (!double.IsNaN(_lastLeftTimeS))
-                    Advance(frame.TimeS, _lastLeftTimeS);
-                _lastRightTimeS = frame.TimeS;
-            }
+            bool left = frame.Hand == SeatedHandSide.Left;
+            if (frame.Mirror || !frame.Sane()) { _heldSeconds=0; paired=double.NaN; _hasLeft=_hasRight=false; return; }
+            if (left) { Store(_leftBend,frame);_lastLeftTimeS=frame.TimeS; _hasLeft=true; }
+            else { Store(_rightBend,frame);_lastRightTimeS=frame.TimeS; _hasRight=true; }
+            if (!_hasLeft || !_hasRight) return;
+            if (Math.Abs(_lastLeftTimeS-_lastRightTimeS)>.05) {paired=double.NaN;_heldSeconds=0;return;}
+            double now=Math.Max(_lastLeftTimeS,_lastRightTimeS);
+            if (!double.IsNaN(paired) && now>paired) Advance(now,paired);
+            paired=now;
+            _hasLeft=_hasRight=false;
         }
+        double paired=double.NaN;
+        bool needsRelease;
 
         static void Store(float[] slot, GloveFrame frame)
         {
@@ -140,6 +136,11 @@ namespace Neuralife.VirtualHand.RehabGlove
             if (dt <= 0) return;
             var leftMean = Mean(_leftBend);
             var rightMean = Mean(_rightBend);
+            if(needsRelease)
+            {
+                if(leftMean<=.35f && rightMean<=.35f)needsRelease=false;
+                return;
+            }
             var inZone =
                 leftMean >= _targetBend - _symmetryTolerance &&
                 rightMean >= _targetBend - _symmetryTolerance &&
@@ -150,7 +151,7 @@ namespace Neuralife.VirtualHand.RehabGlove
                 _state = GloveTaskState.Holding;
                 if (_heldSeconds >= _holdSeconds)
                 {
-                    _repsCompleted++;
+                    _repsCompleted++; needsRelease=true;
                     _heldSeconds = 0;
                     _state = GloveTaskState.Waiting;
                     if (_repsCompleted >= _reps)

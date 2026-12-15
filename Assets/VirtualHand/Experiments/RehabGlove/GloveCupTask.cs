@@ -17,6 +17,7 @@ namespace Neuralife.VirtualHand.RehabGlove
 {
     public sealed class GloveCupTask : GloveTaskBase
     {
+        bool released = true;
         readonly float _graspBend;
         readonly float _squeezeBend;
         readonly float _lapseSeconds;
@@ -51,11 +52,13 @@ namespace Neuralife.VirtualHand.RehabGlove
         protected override bool InTargetZone(GloveFrame frame)
         {
             var mean = MeanBend(frame);
-            return mean >= _graspBend && mean <= _squeezeBend;
+            if(mean < .35f) released = true;
+            return released && mean >= _graspBend && mean <= _squeezeBend;
         }
 
         protected override void OnUnitCompleted()
         {
+            released=false;
             // one held cup per unit; nothing extra to book
         }
     }

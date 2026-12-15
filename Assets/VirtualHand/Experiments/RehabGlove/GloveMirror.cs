@@ -26,7 +26,7 @@ namespace Neuralife.VirtualHand.RehabGlove
             if (gain < 0f) gain = 0f;
             var mirrored = new GloveFrame
             {
-                Hand = targetHand,
+                Hand = targetHand, Mirror=true, Origin=source.Origin,
                 TimeS = source.TimeS,
                 Provenance = GloveProvenance.Estimated,
                 SourceId = source.SourceId + ".mirror",

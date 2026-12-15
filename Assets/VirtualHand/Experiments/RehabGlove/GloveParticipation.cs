@@ -98,12 +98,12 @@ namespace Neuralife.VirtualHand.RehabGlove
                     work += Math.Abs(bends[f] - _previousBend[f]);
                 if (assisted)
                 {
-                    _assistedWork += work * dt;
+                    _assistedWork += work;
                     _assistTimeS += dt;
                 }
                 else
                 {
-                    _activeWork += work * dt;
+                    _activeWork += work;
                 }
                 _previousBend = bends;
                 _previousTimeS = frame.TimeS;
@@ -138,7 +138,7 @@ namespace Neuralife.VirtualHand.RehabGlove
             var total = _activeWork + _assistedWork;
             metrics.ParticipationIndex = total > 1e-9
                 ? Mathf.Clamp01((float)(_activeWork / total))
-                : 0f;
+                : float.NaN;
             return metrics;
         }
     }

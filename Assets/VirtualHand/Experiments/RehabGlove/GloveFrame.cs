@@ -45,19 +45,26 @@ namespace Neuralife.VirtualHand.RehabGlove
         public SeatedHandSide Hand;
         public float[] Bend = new float[GloveFingers.Count];
         public double TimeS;
+        public double ReceivedS;
+        public long Sequence;
+        public int ValidMask = 31;
+        public string Unit = "normalized", Role = "input";
+        public GloveProvenance Origin;
+        public bool Mirror;
+        public bool Sane()
+        {
+            if (!double.IsFinite(TimeS) || !double.IsFinite(ReceivedS) || ValidMask != 31 ||
+                Unit != "normalized" || Bend == null || Bend.Length != 5) return false;
+            foreach(var x in Bend) if (!float.IsFinite(x) || x < 0 || x > 1) return false;
+            return true;
+        }
         public GloveProvenance Provenance;
         public string SourceId = "unknown";
 
         public GloveFrame Clone()
         {
-            var copy = new GloveFrame
-            {
-                Hand = Hand,
-                TimeS = TimeS,
-                Provenance = Provenance,
-                SourceId = SourceId,
-            };
-            Array.Copy(Bend, copy.Bend, GloveFingers.Count);
+            var copy = (GloveFrame)MemberwiseClone();
+            copy.Bend = (float[])Bend.Clone();
             return copy;
         }
 

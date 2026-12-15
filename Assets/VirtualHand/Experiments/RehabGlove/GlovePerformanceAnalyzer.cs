@@ -16,7 +16,8 @@ namespace Neuralife.VirtualHand.RehabGlove
 {
     public struct GlovePerformanceMetrics
     {
-        public int FrameCount;
+        public int FrameCount, ValidPairs;
+        public string Exclusion;
         public double DurationS;
         /// <summary>Per-finger observed bend range (max-min), 0..1.</summary>
         public float[] Rom;
@@ -138,7 +139,7 @@ namespace Neuralife.VirtualHand.RehabGlove
                 Individuation = 0f,
                 Provenance = _lane,
             };
-            if (_frames == 0) return metrics;
+            if (_frames == 0) {metrics.Exclusion="暂无样本";return metrics;}
 
             for (var f = 0; f < GloveFingers.Count; f++)
             {
@@ -156,18 +157,20 @@ namespace Neuralife.VirtualHand.RehabGlove
                         Mathf.Clamp01(1f - (float)cv);
                 }
             }
-            metrics.Individuation = ComputeIndividuation();
+            metrics.Individuation = ComputeIndividuation(out metrics.ValidPairs);
+            if(metrics.ValidPairs==0) metrics.Exclusion=Array.Exists(metrics.Rom,x=>x>.001f)?"缺少共同变化的指对":"静止";
             return metrics;
         }
 
         /// <summary>Mean over finger pairs of 1 - |correlation| of the
         /// bend traces; the synergistic fist (all fingers together)
         /// scores ~0, independently moving fingers score near 1.</summary>
-        float ComputeIndividuation()
+        float ComputeIndividuation(out int pairs)
         {
+            pairs=0;
             if (_frames < 2) return 0f;
             double sum = 0;
-            var pairs = 0;
+
             for (var i = 0; i < GloveFingers.Count; i++)
             for (var j = i + 1; j < GloveFingers.Count; j++)
             {
@@ -178,18 +181,14 @@ namespace Neuralife.VirtualHand.RehabGlove
                 var varJ = _sqSum[j] / _frames -
                            (_sum[j] / _frames) * (_sum[j] / _frames);
                 var denom = Math.Sqrt(Math.Max(0.0, varI * varJ));
-                if (denom < 1e-9)
-                {
-                    sum += 1.0; // a stuck finger fails the pair
-                }
-                else
+                if(varI<1e-7 || varJ<1e-7) continue;
                 {
                     var r = cov / denom;
                     sum += 1.0 - Math.Min(1.0, Math.Abs(r));
                 }
                 pairs++;
             }
-            return pairs == 0 ? 0f : Mathf.Clamp01((float)(sum / pairs));
+            return pairs == 0 ? float.NaN : Mathf.Clamp01((float)(sum / pairs));
         }
     }
 }

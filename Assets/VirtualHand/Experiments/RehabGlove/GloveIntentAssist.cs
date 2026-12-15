@@ -1,16 +1,4 @@
-// Rehab glove module r15: the intent-driven mount (module 6, item 3).
-// GloveIntentAssist drives the r13 GloveIntentGate from live inputs and
-// writes its permit into the assessment chain's assist flag — the
-// scene-side realization of 意图驱动模式 (mode 4):
-//
-//   BCI intent (demo: manual field; real: a confidence adapter)
-//   + optional EMG corroboration (r12 seam)
-//   + motion present (from the runtime pipeline)
-//   → debounced permit → deviceAssisted on the assessment controller
-//
-// The demo confidence field is explicitly a PRESET stand-in: a real
-// BCI classifier adapter will replace it behind the same property.
-// Software interlock only; no patient data, no clinical claim.
+// The intent gate can only grant a software permit. No device acknowledgement or motion is inferred.
 using System;
 using UnityEngine;
 
@@ -21,7 +9,7 @@ namespace Neuralife.VirtualHand.RehabGlove
     {
         public GloveRehabRuntime runtime;
 
-        [Tooltip("The assessment whose assist flag this gate drives.")]
+        [Tooltip("Reference hand for motion observations.")]
         public GloveAssessmentController assessment;
 
         [Tooltip("BCI intent confidence 0..1. PRESET stand-in until a " +
@@ -76,11 +64,11 @@ namespace Neuralife.VirtualHand.RehabGlove
 
             // motion present: the assessed hand's mean bend left rest
             var motion = false;
-            if (assessment != null &&
-                runtime.TryGetBends(assessment.assessedHand,
-                    out var bends))
+            var frame=assessment?runtime.Processed[assessment.assessedHand==SeatedHandSide.Left?0:1]:null;
+            if(frame!=null && !frame.Mirror)
             {
-                var mean = 0f;
+                var bends=frame.Bend;
+                var mean=0f;
                 for (var f = 0; f < GloveFingers.Count; f++)
                     mean += bends[f];
                 mean /= GloveFingers.Count;
@@ -90,9 +78,7 @@ namespace Neuralife.VirtualHand.RehabGlove
             }
 
             var emg = -1f;
-            if (auxSource == null)
-                auxSource = new SimulatedEmgSource(); // scene default
-            if (auxSource.TryReadActivation(
+            if (auxSource != null && auxSource.TryReadActivation(
                     assessment != null
                         ? assessment.assessedHand
                         : SeatedHandSide.Right, timeS, out var sample))
@@ -101,10 +87,6 @@ namespace Neuralife.VirtualHand.RehabGlove
             _gate.Update(timeS, intentConfidence, emg < 0f ? 0f : emg,
                 motion);
 
-            // the permit IS the assist flag of the assessment chain in
-            // intent-driven mode (mode 4)
-            if (assessment != null)
-                assessment.deviceAssisted = Permit;
         }
 
         void Update() => TickIntent(Time.timeAsDouble);
