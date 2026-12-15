@@ -1,5 +1,9 @@
 # Game04 VirtualHand — Data Tools (GLM task B)
 
+The [EEG right-hand replay guide](EEGHand/README.md) covers the existing
+PhysioNet predictions, separate Ofner ME and MI decoders, Unity controls
+and offline verification of the routed hand poses.
+
 Real-data pipeline for the virtual hand demo: EEG motor-imagery decoding
 (PhysioNet eegmmidb) and CyberGlove kinematic replay (Ninapro DB8), both
 exported as UTF-8 JSONL conforming to the frozen contract in
