@@ -173,3 +173,18 @@ python -B Design/Wheelchair/trial_summary.py Evidence/Wheelchair/LinkedChoice/Tr
 python -B Design/Wheelchair/trial_summary.py Evidence/Wheelchair/MultiPad/Trial --html BuildOutput/Wheelchair/multi-pad.html
 .\BuildOutput\Wheelchair\Windows\NeuralifeWheelchair.exe --wheelchair-replay "$PWD\Evidence\Wheelchair\MultiPad\Trial"
 ```
+
+## 2026-12-15 V6 一次停靠连续放置三只杯子
+
+在 WheelchairIndoor 驾驶到 DOCKED，按 C 进入桌面。在 Off 下按两次 G 可用鼠标模拟指向。按 N 开始连续任务，指向剩余杯身后按 Enter，再指向空垫并单独按一次 Enter。也可逐项单击。重新按住已选杯，见 Joint 后按 E，Lifted 后拖动，核对 Above 和 Target，按 Q 降低，见 Lowered 再松手。放错空垫后原地重抓送回原定目标。放对后按 N 继续。三杯放稳后按 C 离桌并重新握杆倒车。Esc 或失焦中断，不计整批完成。P、T 仍分别启动 V5、V4 练习。
+
+- PICO 停车时右扳机切换 OpenXREye，停靠后 Y+A 进桌，松键再按 X+A 开始连续模式。每阶段 A 确认候选或右扳机指向点选。松开再按扳机抓取，Y 抬起、X 降低、松开释放。A 下一件，全部放对后 B 离桌，摇杆归中并松键后再按 A 授权。选择中 B 取消，选择外 Y+B 中断未完成的批次。
+- TableCommand 沿用四个选择边界，batch=true 时仅首次布置。每次 N 只更新选择和高亮，保留三个动态刚体与原有抓握执行器。新布局垫距 15 cm，给相邻杯把留出间隙。V5 单轮仍为 12 cm。CupPadContact 逐垫跟踪实际支撑。已完成的杯和垫不进入新候选，下降同时检查当前杯底和腕部目标。每步检查已放杯的支撑、姿态、速度和相对各自放稳位置的位移，失去稳定支撑或漂移超过 5 mm 会中断本批。
+- 每次 cup_placed 后以及正常离桌前记 tray_snapshot。A/B/C 值为已完成的杯体编号，0 表示尚未完成，drift_m 为各杯放稳以来三维位移的累计最大值。tray_blocked 记录已占用垫的下降拒绝。离线分析按物体、目标、落稳事件与快照独立复核，区分 batch_completed 与含重新握杆驾驶的 batch_cycles。回放不会重复记为人工握杆。
+- [合成试次](Evidence/Wheelchair/Continuous/Trial) 中，蓝杯 403 先放 A，金杯 404 在 A 上方下降被阻止，误放 C 后在原处重抓，约束编号从 2 变为 3，最终放到 B。粉杯 405 随后放到空出的 C。4 次搬运均有五指接触，连续稳定支撑 0.26 秒。2167 个锁车步内无车体运动，已放杯最大位移小于 0.001 mm。三杯核对后重新握杆，倒车约 6.5 cm。另一次在仅完成一件后失焦，整批完成和恢复驾驶均为 0。
+- [构建与回放核对](Evidence/Wheelchair/Continuous/Results.json) 对应 Unity 2022.3.62f3c1、构建 9933e55。PlayMode 50 项、EditMode 6 项、Python 29 项通过。Windows 无图形回放复算 2915 个驾驶步、78 个事件、2107 条桌面输入和 2079 条物理采样，兼容 V5 三杯三垫试次。样例为 SimulatedMouse 合成输入，PICO 仅验证 arm64 构建和清单，未做真人、真机眼动、手柄或视觉质量验收。
+
+```powershell
+python -B Design/Wheelchair/trial_summary.py Evidence/Wheelchair/Continuous/Trial --html BuildOutput/Wheelchair/batch.html
+.\BuildOutput\Wheelchair\Windows\NeuralifeWheelchair.exe --wheelchair-replay "$PWD\Evidence\Wheelchair\Continuous\Trial"
+```

@@ -1,0 +1,35 @@
+{
+    "replay_of": "",
+    "trial_id": "c4aa57d80ab74355a9a12b2d42631259",
+    "input_source": "Desktop",
+    "unity": "2022.3.62f3c1",
+    "build_sha": "9933e55b2309ffcd12d169bd54267ef7547d368b",
+    "scene_version": "indoor-3",
+    "provenance": "Synthetic",
+    "table_mode": "physical",
+    "chair_profile": {
+        "track": 0.5400000214576721,
+        "radius": 0.1599999964237213,
+        "width": 0.6800000071525574,
+        "length": 1.100000023841858,
+        "forward": 0.6000000238418579,
+        "reverse": 0.30000001192092898,
+        "creep": 0.15000000596046449,
+        "yawDeg": 35.0,
+        "acceleration": 0.5,
+        "braking": 0.800000011920929,
+        "wheelLimit": 0.800000011920929,
+        "deadzone": 0.11999999731779099,
+        "timeout": 0.20000000298023225,
+        "sweepResolution": 0.004999999888241291,
+        "seatHeight": 0.49000000953674319,
+        "eyeHeight": 1.1679999828338624,
+        "tableHeight": 0.7599999904632568
+    },
+    "door_width_m": 0.8999999761581421,
+    "fixed_dt_s": 0.019999999552965165,
+    "dock_xz_m": {
+        "x": 1.4700000286102296,
+        "y": 4.5
+    }
+}

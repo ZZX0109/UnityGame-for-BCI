@@ -1,0 +1,270 @@
+{
+  "unity": "2022.3.62f3c1",
+  "build": "9933e55b2309ffcd12d169bd54267ef7547d368b",
+  "provenance": "Synthetic",
+  "live_device": false,
+  "source_trial": "c4aa57d80ab74355a9a12b2d42631259",
+  "assist": "SimulatedMouse",
+  "free_confirmations": {
+    "cup": 3,
+    "pad": 3
+  },
+  "metrics": {
+    "occupied_refusal_us": 32099999,
+    "held_y_delta_400ms_m": 0.0,
+    "placed_cup_max_drift_m": 5.96046448e-08,
+    "batch_completed": 1,
+    "batch_cycles": 1,
+    "drive_steps": 2915,
+    "events": 78,
+    "table_commands": 2107,
+    "cup_samples": 2079,
+    "locked_steps": 2167,
+    "transfers": [
+      {
+        "attempt": 1,
+        "cup": 1,
+        "object_id": 403,
+        "binding": 1,
+        "joint_steps": 413,
+        "peak_clearance_m": 0.2814527153968811,
+        "max_slip_m": 0.0035886168479919434,
+        "carry_m": 0.10308030089215514,
+        "from_pad": "none",
+        "to_pad": "A",
+        "goal": "A",
+        "outcome": "placed",
+        "pad_center_error_m": 8.442856693601297e-06,
+        "stable_steps": 13,
+        "release_to_settle_s": 0.26
+      },
+      {
+        "attempt": 2,
+        "cup": 2,
+        "object_id": 404,
+        "binding": 2,
+        "joint_steps": 659,
+        "peak_clearance_m": 0.2814527153968811,
+        "max_slip_m": 0.003588557243347168,
+        "carry_m": 0.21242598884786795,
+        "from_pad": "none",
+        "to_pad": "C",
+        "goal": "B",
+        "outcome": "wrong_pad",
+        "pad_center_error_m": 7.699507179221786e-06,
+        "stable_steps": 13,
+        "release_to_settle_s": 0.26
+      },
+      {
+        "attempt": 2,
+        "cup": 2,
+        "object_id": 404,
+        "binding": 3,
+        "joint_steps": 443,
+        "peak_clearance_m": 0.13948160409927368,
+        "max_slip_m": 0.0035884976387023926,
+        "carry_m": 0.15000104906069572,
+        "from_pad": "C",
+        "to_pad": "B",
+        "goal": "B",
+        "outcome": "placed",
+        "pad_center_error_m": 6.5087625827697304e-06,
+        "stable_steps": 13,
+        "release_to_settle_s": 0.26
+      },
+      {
+        "attempt": 3,
+        "cup": 3,
+        "object_id": 405,
+        "binding": 4,
+        "joint_steps": 428,
+        "peak_clearance_m": 0.28145283460617065,
+        "max_slip_m": 0.0035884976387023926,
+        "carry_m": 0.10308291442003206,
+        "from_pad": "none",
+        "to_pad": "C",
+        "goal": "C",
+        "outcome": "placed",
+        "pad_center_error_m": 7.488572341682677e-06,
+        "stable_steps": 13,
+        "release_to_settle_s": 0.26
+      }
+    ],
+    "resumed_distance_m": 0.06499987417188577,
+    "wrong_placements": 1,
+    "regrasps": 1,
+    "corrections": 1,
+    "regrip_distance_m": 3.299999995487468e-08,
+    "placed": 3,
+    "linked_cycles": 1
+  },
+  "table_session": {
+    "enter_us": 14320000,
+    "exit_us": 57659999,
+    "locked": true,
+    "reauthorized_us": 57779999,
+    "regripped_us": 57779999,
+    "resumed_us": 57799999,
+    "completed_cycle": true,
+    "linked_placements": 3,
+    "linked_cycle": true,
+    "batch": true,
+    "batch_complete": true,
+    "tray_snapshots": [
+      {
+        "t_us": 23759999,
+        "event_index": 26,
+        "stage": "placed",
+        "attempt": 1,
+        "pads": {
+          "A": 403,
+          "B": 0,
+          "C": 0
+        },
+        "drift_m": 0.0
+      },
+      {
+        "t_us": 47799999,
+        "event_index": 56,
+        "stage": "placed",
+        "attempt": 2,
+        "pads": {
+          "A": 403,
+          "B": 404,
+          "C": 0
+        },
+        "drift_m": 5.96046448e-08
+      },
+      {
+        "t_us": 57439999,
+        "event_index": 73,
+        "stage": "placed",
+        "attempt": 3,
+        "pads": {
+          "A": 403,
+          "B": 404,
+          "C": 405
+        },
+        "drift_m": 5.96046448e-08
+      },
+      {
+        "t_us": 57659999,
+        "event_index": 74,
+        "stage": "exit",
+        "attempt": 3,
+        "pads": {
+          "A": 403,
+          "B": 404,
+          "C": 405
+        },
+        "drift_m": 5.96046448e-08
+      }
+    ],
+    "exit_reason": "",
+    "approached": true,
+    "lock_steps": 2167
+  },
+  "replay": {
+    "trial": "3c1b027d95e643e0bb8270711a3e4f8b",
+    "source_trial": "c4aa57d80ab74355a9a12b2d42631259",
+    "counts": {
+      "drive.csv": 2915,
+      "events.csv": 78,
+      "table.ndjson": 2107,
+      "cup-physics.ndjson": 2079
+    },
+    "drive_matches": true,
+    "event_types_and_times_match": true,
+    "original_table_fields_match": true,
+    "discrete_physics_match": true,
+    "max_delta": {
+      "clearance_m": 2.4437904357910156e-06,
+      "angular_speed_rad_s": 0.0024588201195001602,
+      "cup_m": 1.861383487654653e-05,
+      "velocity_m_s": 0.00044671119385477064,
+      "cup_angle_deg": 0.024741300117783662,
+      "slip_m": 2.2314488887786865e-06,
+      "palm_m": 6.848052318737541e-07,
+      "tilt_deg": 0.01978234015405178
+    },
+    "new_grip_measured": false
+  },
+  "legacy_v5_replay": {
+    "trial": "63c6ce44066547bdb4ac493b14f4e7a0",
+    "source_trial": "bdcf38c614e2444ebc2083ef61cdad13",
+    "counts": {
+      "drive.csv": 2189,
+      "events.csv": 57,
+      "table.ndjson": 1413,
+      "cup-physics.ndjson": 1387
+    },
+    "drive_matches": true,
+    "event_types_and_times_match": true,
+    "original_table_fields_match": true,
+    "discrete_physics_match": true,
+    "max_delta": {
+      "clearance_m": 8.58306884765625e-06,
+      "angular_speed_rad_s": 0.003175861667841673,
+      "palm_m": 1.8506258364033728e-06,
+      "cup_m": 2.5009032177178498e-05,
+      "velocity_m_s": 0.000613431597143255,
+      "cup_angle_deg": 0.031835055717475094,
+      "slip_m": 1.2067696843587328e-05,
+      "tilt_deg": 0.01978234015405178
+    },
+    "new_grip_measured": false
+  },
+  "negative": {
+    "trial": "e29150fc07b14f08b92cd24f5ba0dd47",
+    "table_session": {
+      "enter_us": 14320000,
+      "exit_us": 24459999,
+      "locked": true,
+      "reauthorized_us": null,
+      "regripped_us": null,
+      "resumed_us": null,
+      "completed_cycle": false,
+      "linked_placements": 1,
+      "linked_cycle": false,
+      "batch": true,
+      "batch_complete": false,
+      "tray_snapshots": [
+        {
+          "t_us": 23759999,
+          "event_index": 26,
+          "stage": "placed",
+          "attempt": 1,
+          "pads": {
+            "A": 403,
+            "B": 0,
+            "C": 0
+          },
+          "drift_m": 0.0
+        }
+      ],
+      "exit_reason": "interrupted",
+      "approached": true,
+      "lock_steps": 507
+    },
+    "physical_attempts": 1,
+    "linked_cycles": 0,
+    "batch_cycles": 0
+  },
+  "verification": {
+    "play_mode": 50,
+    "edit_mode": 6,
+    "python": 29,
+    "windows": "headless",
+    "pico": "build_and_manifest_only"
+  },
+  "apk_sha256": "03d4bb606442ae8b7626868af81717a446ec337f1e987fc8b7dd5b62f289e13d",
+  "files_sha256": {
+    "session.json": "9c51651e45ca0aff8bcd0dfa0bfb1221b5aa841cae3baab681e4494b7e296784",
+    "drive.csv": "0f20ca9d5637548f6673cef35d6c88aae8860ae013c68361cf9010173bd38ae7",
+    "events.csv": "70578ba3c4e4f2690246d7aeb952647a39da658bc9a43cdd1eab046e788f5dc9",
+    "choice.ndjson": "63da4b66ae500f6918b129e7e6f3d800ccbd9ea1683351e43713c8f21a266244",
+    "cup-physics.ndjson": "84edd9a31ef1bef7da4068028e0c62e3c206673715f123e791d03b631841a134",
+    "timeline.csv": "03252048cdfd9b512b1a56b74abc1a5bacaa71f67699aaad3befb66bfe314976",
+    "table.ndjson": "d4ac51437f48f7083ead8dc452f0514f8150325cf2c1c159dffb807db597e151"
+  }
+}
