@@ -17,7 +17,10 @@ namespace Neuralife.G2
             notice="每次先点起点并等到位，再选动作。夹具固定，不评估提起或滑移";
             if(action=="Release")
             {
-                if(setup.wrap){knobs=new float[13];pinch=0;}else SetPinch(0);
+                // Pinch(0) still bends index MCP. From the grazing pose its first
+                // two steps would drive the pad ~4.7 mm into the box edge.
+                // Release toward neutral through the same swept collision gate.
+                knobs=new float[13];pinch=0;
             }
             else
             {
