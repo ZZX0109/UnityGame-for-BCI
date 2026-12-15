@@ -1,0 +1,119 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="3" result="Failed(Child)" total="3" passed="2" failed="1" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-15 03:36:25Z" end-time="2026-12-15 03:36:58Z" duration="32.587823">
+  <test-suite type="TestSuite" id="1000" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="165" result="Failed" site="Child" start-time="2026-12-15 03:36:25Z" end-time="2026-12-15 03:36:58Z" duration="32.587823" total="3" passed="2" failed="1" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <failure>
+      <message><![CDATA[One or more child tests had errors]]></message>
+    </failure>
+    <test-suite type="Assembly" id="1211" name="Neuralife.VirtualHand.PlayTests.dll" fullname="C:/Users/Ait/Desktop/Brain-computer Rehabilitation/HOI-20261215/Desktop/Library/ScriptAssemblies/Neuralife.VirtualHand.PlayTests.dll" runstate="Runnable" testcasecount="158" result="Failed" site="Child" start-time="2026-12-15 03:36:25Z" end-time="2026-12-15 03:36:58Z" duration="32.581538" total="3" passed="2" failed="1" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="26664" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <failure>
+        <message><![CDATA[One or more child tests had errors]]></message>
+      </failure>
+      <test-suite type="TestSuite" id="1212" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="154" result="Failed" site="Child" start-time="2026-12-15 03:36:25Z" end-time="2026-12-15 03:36:58Z" duration="32.580456" total="3" passed="2" failed="1" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <failure>
+          <message><![CDATA[One or more child tests had errors]]></message>
+        </failure>
+        <test-suite type="TestSuite" id="1213" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="154" result="Failed" site="Child" start-time="2026-12-15 03:36:25Z" end-time="2026-12-15 03:36:58Z" duration="32.579521" total="3" passed="2" failed="1" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <failure>
+            <message><![CDATA[One or more child tests had errors]]></message>
+          </failure>
+          <test-suite type="TestSuite" id="1217" name="PlayTests" fullname="Neuralife.VirtualHand.PlayTests" runstate="Runnable" testcasecount="136" result="Failed" site="Child" start-time="2026-12-15 03:36:25Z" end-time="2026-12-15 03:36:58Z" duration="32.578720" total="3" passed="2" failed="1" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <failure>
+              <message><![CDATA[One or more child tests had errors]]></message>
+            </failure>
+            <test-suite type="TestFixture" id="1116" name="HoiDeskPlayTests" fullname="Neuralife.VirtualHand.PlayTests.HoiDeskPlayTests" classname="Neuralife.VirtualHand.PlayTests.HoiDeskPlayTests" runstate="Runnable" testcasecount="4" result="Failed" site="Child" start-time="2026-12-15 03:36:25Z" end-time="2026-12-15 03:36:58Z" duration="32.575869" total="3" passed="2" failed="1" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <failure>
+                <message><![CDATA[One or more child tests had errors]]></message>
+              </failure>
+              <test-case id="1118" name="CupInputOnlyAdl" fullname="Neuralife.VirtualHand.PlayTests.HoiDeskPlayTests.CupInputOnlyAdl" methodname="CupInputOnlyAdl" classname="Neuralife.VirtualHand.PlayTests.HoiDeskPlayTests" runstate="Runnable" seed="600706177" result="Failed" start-time="2026-12-15 03:36:25Z" end-time="2026-12-15 03:36:39Z" duration="13.318931" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <failure>
+                  <message><![CDATA[  Expected: True
+  But was:  False
+]]></message>
+                  <stack-trace><![CDATA[at Neuralife.VirtualHand.PlayTests.HoiDeskPlayTests+<CupInputOnly>d__7.MoveNext () [0x00504] in C:\Users\Ait\Desktop\Brain-computer Rehabilitation\HOI-20261215\Desktop\Assets\VirtualHand\Tests\PlayMode\HoiDeskPlayTests.cs:100
+at UnityEngine.TestTools.TestEnumerator+<Execute>d__7.MoveNext () [0x0003a] in .\Library\PackageCache\com.unity.test-framework@1.1.33\UnityEngine.TestRunner\NUnitExtensions\Attributes\TestEnumerator.cs:46
+]]></stack-trace>
+                </failure>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+HOI input err=(0.04, 0.18, 0.00) gap=3.11 94.68 99.46 99.11 100.75 min=3.11 mask=0 
+HOI input err=(0.04, 0.18, 0.00) gap=0.56 5.53 97.16 97.01 99.06 min=0.56 mask=0 
+HOI input err=(0.04, 0.18, 0.00) gap=0.31 3.76 4.91 94.38 96.95 min=0.31 mask=0 
+HOI input err=(0.04, 0.18, 0.00) gap=0.11 2.13 3.48 4.78 94.57 min=0.11 mask=0 
+HOI input err=(0.04, 0.18, 0.00) gap=0.11 2.13 3.48 4.78 94.57 min=0.11 mask=0 
+HOI input err=(0.04, 0.18, 0.00) gap=-0.35 2.11 2.88 4.78 94.56 min=-0.35 mask=0 
+HOI input err=(0.04, 0.18, 0.00) gap=-0.35 2.11 2.87 4.78 94.56 min=-0.35 mask=0 
+HOI input err=(0.04, 0.18, 0.00) gap=-0.35 2.11 2.87 4.78 94.56 min=-0.35 mask=0 
+HOI input err=(0.04, 0.18, 0.00) gap=-0.35 2.11 2.87 4.78 94.56 min=-0.35 mask=0 
+HOI input err=(0.04, 0.18, 0.00) gap=-0.35 2.11 2.87 4.78 94.56 min=-0.35 mask=0 
+HOI input err=(0.04, 0.18, 0.00) gap=-0.35 2.11 2.87 4.78 94.56 min=-0.35 mask=0 
+HOI input err=(0.04, 0.18, 0.00) gap=-0.35 2.11 2.87 4.78 94.56 min=-0.35 mask=0 
+HOI input err=(0.04, 0.18, 0.00) gap=-0.35 2.11 2.87 4.78 94.56 min=-0.35 mask=0 
+HOI input err=(0.04, 0.18, 0.00) gap=-0.35 2.11 2.87 4.78 94.56 min=-0.35 mask=0 
+]]></output>
+              </test-case>
+              <test-case id="1117" name="CupInputOnlyFree" fullname="Neuralife.VirtualHand.PlayTests.HoiDeskPlayTests.CupInputOnlyFree" methodname="CupInputOnlyFree" classname="Neuralife.VirtualHand.PlayTests.HoiDeskPlayTests" runstate="Runnable" seed="665612728" result="Passed" start-time="2026-12-15 03:36:39Z" end-time="2026-12-15 03:36:48Z" duration="9.675073" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+HOI input err=(0.05, 0.18, 0.00) gap=3.47 94.26 99.35 99.32 101.00 min=3.47 mask=0 
+HOI input err=(0.05, 0.18, 0.00) gap=2.97 5.88 97.05 97.20 99.27 min=2.97 mask=0 
+HOI input err=(0.05, 0.18, 0.00) gap=2.78 4.21 3.97 94.54 97.11 min=2.78 mask=0 
+HOI input err=(0.05, 0.18, 0.00) gap=2.57 2.67 2.69 2.71 94.67 min=2.57 mask=0 
+HOI input err=(0.05, 0.18, 0.00) gap=2.57 2.67 2.69 2.71 94.67 min=2.57 mask=0 
+HOI input err=(0.05, 0.18, 0.00) gap=1.86 1.85 1.85 2.65 94.62 min=1.85 mask=0 
+HOI input err=(0.05, 0.18, 0.00) gap=1.15 1.04 1.00 2.60 94.58 min=1.00 mask=0 
+HOI input err=(0.05, 0.19, 0.00) gap=0.41 0.20 0.15 2.56 94.53 min=0.15 mask=15 
+HOI scale (-0.15163, 0.15163, 0.15163)
+HOI binding {"Valid":true,"ObjectId":601,"OwnerHand":0,"Mode":2,"LastCommandSequence":2,"LastTransitionSequence":2,"BindingGeneration":1,"SourceEpoch":1,"SourceRevision":314,"AnchorTimestampS":21.464624300000005,"PalmRelativePositionM":{"x":-0.12528207898139954,"y":0.09573297947645188,"z":0.024566449224948884},"PalmRelativeRotationXyzw":{"x":-0.5341556668281555,"y":-0.6412367224693298,"z":-0.3247913718223572,"w":0.4449763298034668},"DesiredWorldPositionM":{"x":-0.13999998569488526,"y":0.04999997466802597,"z":-0.13999998569488526},"DesiredWorldRotationXyzw":{"x":0.0,"y":0.0,"z":0.0,"w":1.0},"ActualWorldPositionM":{"x":-0.13999871909618379,"y":0.050003621727228168,"z":-0.14000175893306733},"ActualWorldRotationXyzw":{"x":-0.000020549246983136982,"y":-8.301243497044197e-7,"z":-0.000013754154679190833,"w":1.0},"PositionErrorM":0.00000424849213231937,"AngularErrorDeg":0.0,"SlipM":0.00000424849213231937,"MaxObservedSlipM":0.00000424849213231937,"AppliedForceLimitN":4.0,"AppliedTorqueLimitNm":0.006000000052154064,"HasPendingRelativeTarget":false,"LastRelativeTargetCommitStep":0,"RelativeTargetCommitCount":0}
+HOI rotated {"Valid":true,"ObjectId":601,"OwnerHand":0,"Mode":2,"LastCommandSequence":2,"LastTransitionSequence":2,"BindingGeneration":1,"SourceEpoch":1,"SourceRevision":426,"AnchorTimestampS":23.6030291,"PalmRelativePositionM":{"x":-0.12528207898139954,"y":0.09573297947645188,"z":0.024566449224948884},"PalmRelativeRotationXyzw":{"x":-0.5341556668281555,"y":-0.6412367224693298,"z":-0.3247913718223572,"w":0.4449763298034668},"DesiredWorldPositionM":{"x":-0.13119080662727357,"y":0.07513051480054856,"z":-0.14084620773792268},"DesiredWorldRotationXyzw":{"x":-0.0024621356278657915,"y":0.009887351654469967,"z":0.033701181411743167,"w":0.9993800520896912},"ActualWorldPositionM":{"x":-0.13119184970855714,"y":0.07491588592529297,"z":-0.14084620773792268},"ActualWorldRotationXyzw":{"x":-0.0016775489784777165,"y":0.009474578313529492,"z":0.022232646122574807,"w":0.9997066259384155},"PositionErrorM":0.00021466199541464448,"AngularErrorDeg":1.1756821870803834,"SlipM":0.00021466199541464448,"MaxObservedSlipM":0.001676594722084701,"AppliedForceLimitN":4.0,"AppliedTorqueLimitNm":0.006000000052154064,"HasPendingRelativeTarget":false,"LastRelativeTargetCommitStep":0,"RelativeTargetCommitCount":0}
+]]></output>
+              </test-case>
+              <test-case id="1119" name="RecordedCupReplayHasOneBindingAndTerminalRelease" fullname="Neuralife.VirtualHand.PlayTests.HoiDeskPlayTests.RecordedCupReplayHasOneBindingAndTerminalRelease" methodname="RecordedCupReplayHasOneBindingAndTerminalRelease" classname="Neuralife.VirtualHand.PlayTests.HoiDeskPlayTests" runstate="Runnable" seed="1674118262" result="Passed" start-time="2026-12-15 03:36:48Z" end-time="2026-12-15 03:36:58Z" duration="9.575466" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+HOI playback acquire=1 lifted=True release=1
+]]></output>
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

@@ -86,11 +86,13 @@ namespace Neuralife.VirtualHand.PlayTests.R19
                 Assert.That(sampler.handDriver.nativeProfile,
                     Is.SameAs(expectedDriver.nativeProfile),
                     sampler.hand + " must use the profile from the real Elena asset.");
-                Assert.That(expectedPrefab.GetComponentsInChildren<
-                        SkinnedMeshRenderer>(true)
-                    .Select(value => value.sharedMesh),
-                    Does.Contain(sampler.skinRenderer.sharedMesh),
-                    sampler.hand + " must use a skin mesh from the real Elena asset.");
+                // FirstPersonHands overrides the imported cuff mesh with the released bare palm.
+                var palm=UnityEditor.AssetDatabase.LoadAssetAtPath<Mesh>(
+                    "Assets/VirtualHand/Models/ElenaFF/Generated/BareForearms/ElenaPalms.asset");
+                Assert.IsNotNull(palm);
+                Assert.AreSame(palm,sampler.skinRenderer.sharedMesh);
+                Assert.IsTrue(sampler.skinRenderer.transform.IsChildOf(sampler.handDriver.transform),
+                    sampler.hand+" sampler must read the driven hand, never the forearm.");
             }
 
             GraspGeometryTarget[] markerTargets = targets.Where(value =>

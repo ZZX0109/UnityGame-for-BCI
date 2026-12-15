@@ -20,9 +20,15 @@ namespace Neuralife.VirtualHand.PlayTests
         [UnitySetUp]
         public IEnumerator LoadSavedDemo()
         {
+#if UNITY_EDITOR
+            var op = UnityEditor.SceneManagement.EditorSceneManager.LoadSceneInPlayMode(
+                "Assets/VirtualHand/Scenes/Archive/Demo.unity",new LoadSceneParameters(LoadSceneMode.Single));
+            Assert.True(op.IsValid());
+#else
             var op = SceneManager.LoadSceneAsync(SceneName);
             Assert.IsNotNull(op, "Demo must be registered in Build Settings; regenerate the scene first.");
             while (!op.isDone) yield return null;
+#endif
             yield return null;
         }
 

@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="2" result="Passed" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-15 03:23:07Z" end-time="2026-12-15 03:23:28Z" duration="20.9703262">
+  <test-suite type="TestSuite" id="1000" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="164" result="Passed" start-time="2026-12-15 03:23:07Z" end-time="2026-12-15 03:23:28Z" duration="20.970326" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1210" name="Neuralife.VirtualHand.PlayTests.dll" fullname="C:/Users/Ait/Desktop/Brain-computer Rehabilitation/HOI-20261215/Desktop/Library/ScriptAssemblies/Neuralife.VirtualHand.PlayTests.dll" runstate="Runnable" testcasecount="157" result="Passed" start-time="2026-12-15 03:23:07Z" end-time="2026-12-15 03:23:28Z" duration="20.963636" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="58492" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1211" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="153" result="Passed" start-time="2026-12-15 03:23:07Z" end-time="2026-12-15 03:23:28Z" duration="20.962822" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1212" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="153" result="Passed" start-time="2026-12-15 03:23:07Z" end-time="2026-12-15 03:23:28Z" duration="20.962221" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1216" name="PlayTests" fullname="Neuralife.VirtualHand.PlayTests" runstate="Runnable" testcasecount="135" result="Passed" start-time="2026-12-15 03:23:07Z" end-time="2026-12-15 03:23:28Z" duration="20.961570" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="1116" name="HoiDeskPlayTests" fullname="Neuralife.VirtualHand.PlayTests.HoiDeskPlayTests" classname="Neuralife.VirtualHand.PlayTests.HoiDeskPlayTests" runstate="Runnable" testcasecount="3" result="Passed" start-time="2026-12-15 03:23:07Z" end-time="2026-12-15 03:23:28Z" duration="20.959833" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1118" name="CupInputOnlyAdl" fullname="Neuralife.VirtualHand.PlayTests.HoiDeskPlayTests.CupInputOnlyAdl" methodname="CupInputOnlyAdl" classname="Neuralife.VirtualHand.PlayTests.HoiDeskPlayTests" runstate="Runnable" seed="561294542" result="Passed" start-time="2026-12-15 03:23:07Z" end-time="2026-12-15 03:23:18Z" duration="11.075365" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+HOI input err=(0.05, 0.18, 0.00) gap=3.53 94.26 99.35 99.32 101.01 min=3.53 mask=0 
+HOI input err=(0.05, 0.18, 0.00) gap=2.97 5.88 97.06 97.20 99.28 min=2.97 mask=0 
+HOI input err=(0.05, 0.18, 0.00) gap=2.78 4.21 3.97 94.54 97.11 min=2.78 mask=0 
+HOI input err=(0.05, 0.18, 0.00) gap=2.57 2.67 2.69 2.72 94.67 min=2.57 mask=0 
+HOI input err=(0.05, 0.18, 0.00) gap=2.57 2.67 2.69 2.71 94.67 min=2.57 mask=0 
+HOI input err=(0.05, 0.18, 0.00) gap=1.86 1.85 1.85 2.66 94.63 min=1.85 mask=0 
+HOI input err=(0.05, 0.18, 0.00) gap=1.15 1.04 1.00 2.60 94.58 min=1.00 mask=0 
+HOI input err=(0.05, 0.18, 0.00) gap=0.42 0.20 0.15 2.55 94.53 min=0.15 mask=15 
+HOI scale (-0.15163, 0.15163, 0.15163)
+HOI binding {"Valid":true,"ObjectId":601,"OwnerHand":0,"Mode":2,"LastCommandSequence":2,"LastTransitionSequence":2,"BindingGeneration":1,"SourceEpoch":1,"SourceRevision":324,"AnchorTimestampS":9.266582700000003,"PalmRelativePositionM":{"x":-0.12528496980667115,"y":0.0957321971654892,"z":0.024570029228925706},"PalmRelativeRotationXyzw":{"x":-0.534160852432251,"y":-0.641237735748291,"z":-0.3247776925563812,"w":0.44497862458229067},"DesiredWorldPositionM":{"x":-0.13999995589256288,"y":0.049999937415122989,"z":-0.13999994099140168},"DesiredWorldRotationXyzw":{"x":0.0,"y":0.0,"z":0.0,"w":1.0},"ActualWorldPositionM":{"x":-0.14000223577022553,"y":0.050003618001937869,"z":-0.13999994099140168},"ActualWorldRotationXyzw":{"x":5.516387773241149e-7,"y":-6.093421802688681e-7,"z":0.0000236391497310251,"w":1.0},"PositionErrorM":0.0000043294990064168818,"AngularErrorDeg":0.0,"SlipM":0.0000043294990064168818,"MaxObservedSlipM":0.000004329524472268531,"AppliedForceLimitN":4.0,"AppliedTorqueLimitNm":0.006000000052154064,"HasPendingRelativeTarget":false,"LastRelativeTargetCommitStep":0,"RelativeTargetCommitCount":0}
+HOI rotated {"Valid":true,"ObjectId":601,"OwnerHand":0,"Mode":2,"LastCommandSequence":2,"LastTransitionSequence":2,"BindingGeneration":1,"SourceEpoch":1,"SourceRevision":423,"AnchorTimestampS":11.706214400000003,"PalmRelativePositionM":{"x":-0.12528496980667115,"y":0.0957321971654892,"z":0.024570029228925706},"PalmRelativeRotationXyzw":{"x":-0.534160852432251,"y":-0.641237735748291,"z":-0.3247776925563812,"w":0.44497862458229067},"DesiredWorldPositionM":{"x":-0.13118624687194825,"y":0.07515959441661835,"z":-0.14083722233772279},"DesiredWorldRotationXyzw":{"x":-0.0025311114732176067,"y":0.009860321879386902,"z":0.03373108059167862,"w":0.9993791580200195},"ActualWorldPositionM":{"x":-0.13118666410446168,"y":0.07494498789310456,"z":-0.1408371925354004},"ActualWorldRotationXyzw":{"x":-0.0017432254971936346,"y":0.009173966944217682,"z":0.02086692862212658,"w":0.9997386932373047},"PositionErrorM":0.00021461493452079594,"AngularErrorDeg":1.46443772315979,"SlipM":0.00021461493452079594,"MaxObservedSlipM":0.0016843234188854695,"AppliedForceLimitN":4.0,"AppliedTorqueLimitNm":0.006000000052154064,"HasPendingRelativeTarget":false,"LastRelativeTargetCommitStep":0,"RelativeTargetCommitCount":0}
+]]></output>
+              </test-case>
+              <test-case id="1117" name="CupInputOnlyFree" fullname="Neuralife.VirtualHand.PlayTests.HoiDeskPlayTests.CupInputOnlyFree" methodname="CupInputOnlyFree" classname="Neuralife.VirtualHand.PlayTests.HoiDeskPlayTests" runstate="Runnable" seed="1001986281" result="Passed" start-time="2026-12-15 03:23:18Z" end-time="2026-12-15 03:23:28Z" duration="9.877673" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+HOI input err=(0.05, 0.18, 0.00) gap=3.47 94.26 99.35 99.32 101.00 min=3.47 mask=0 
+HOI input err=(0.05, 0.18, 0.00) gap=2.97 5.88 97.05 97.20 99.27 min=2.97 mask=0 
+HOI input err=(0.05, 0.18, 0.00) gap=2.78 4.21 3.97 94.54 97.11 min=2.78 mask=0 
+HOI input err=(0.05, 0.18, 0.00) gap=2.57 2.67 2.69 2.71 94.67 min=2.57 mask=0 
+HOI input err=(0.05, 0.18, 0.00) gap=2.57 2.67 2.69 2.71 94.67 min=2.57 mask=0 
+HOI input err=(0.05, 0.18, 0.00) gap=1.86 1.85 1.85 2.65 94.62 min=1.85 mask=0 
+HOI input err=(0.05, 0.18, 0.00) gap=1.15 1.04 1.00 2.60 94.58 min=1.00 mask=0 
+HOI input err=(0.05, 0.19, 0.00) gap=0.41 0.20 0.15 2.56 94.53 min=0.15 mask=15 
+HOI scale (-0.15163, 0.15163, 0.15163)
+HOI binding {"Valid":true,"ObjectId":601,"OwnerHand":0,"Mode":2,"LastCommandSequence":2,"LastTransitionSequence":2,"BindingGeneration":1,"SourceEpoch":1,"SourceRevision":320,"AnchorTimestampS":19.3637492,"PalmRelativePositionM":{"x":-0.12528207898139954,"y":0.09573297947645188,"z":0.024566449224948884},"PalmRelativeRotationXyzw":{"x":-0.5341556668281555,"y":-0.6412367224693298,"z":-0.3247913718223572,"w":0.4449763298034668},"DesiredWorldPositionM":{"x":-0.13999998569488526,"y":0.04999997466802597,"z":-0.13999998569488526},"DesiredWorldRotationXyzw":{"x":0.0,"y":0.0,"z":0.0,"w":1.0},"ActualWorldPositionM":{"x":-0.13999871909618379,"y":0.050003621727228168,"z":-0.14000175893306733},"ActualWorldRotationXyzw":{"x":-0.00002056586708931718,"y":-7.749316637273296e-7,"z":-0.000013722702533414122,"w":1.0},"PositionErrorM":0.00000424849213231937,"AngularErrorDeg":0.0,"SlipM":0.00000424849213231937,"MaxObservedSlipM":0.00000424849213231937,"AppliedForceLimitN":4.0,"AppliedTorqueLimitNm":0.006000000052154064,"HasPendingRelativeTarget":false,"LastRelativeTargetCommitStep":0,"RelativeTargetCommitCount":0}
+HOI rotated {"Valid":true,"ObjectId":601,"OwnerHand":0,"Mode":2,"LastCommandSequence":2,"LastTransitionSequence":2,"BindingGeneration":1,"SourceEpoch":1,"SourceRevision":435,"AnchorTimestampS":21.6224213,"PalmRelativePositionM":{"x":-0.12528207898139954,"y":0.09573297947645188,"z":0.024566449224948884},"PalmRelativeRotationXyzw":{"x":-0.5341556668281555,"y":-0.6412367224693298,"z":-0.3247913718223572,"w":0.4449763298034668},"DesiredWorldPositionM":{"x":-0.13119080662727357,"y":0.07513051480054856,"z":-0.14084620773792268},"DesiredWorldRotationXyzw":{"x":-0.0024621356278657915,"y":0.009887351654469967,"z":0.033701181411743167,"w":0.9993800520896912},"ActualWorldPositionM":{"x":-0.1311911940574646,"y":0.07491590827703476,"z":-0.14084620773792268},"ActualWorldRotationXyzw":{"x":-0.0017266357317566872,"y":0.009197580628097058,"z":0.020816078409552575,"w":0.9997395873069763},"PositionErrorM":0.00021461489086505026,"AngularErrorDeg":1.4697728157043458,"SlipM":0.00021461489086505026,"MaxObservedSlipM":0.0016765801701694728,"AppliedForceLimitN":4.0,"AppliedTorqueLimitNm":0.006000000052154064,"HasPendingRelativeTarget":false,"LastRelativeTargetCommitStep":0,"RelativeTargetCommitCount":0}
+]]></output>
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

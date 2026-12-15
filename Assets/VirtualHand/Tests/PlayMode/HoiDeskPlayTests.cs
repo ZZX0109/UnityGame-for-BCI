@@ -64,6 +64,18 @@ namespace Neuralife.VirtualHand.PlayTests
             lab.ManualArms.TrySetHandControls(side,controls);
             yield return new WaitForSeconds(.3f);
             rec.Capture("empty");
+            IEnumerator SettleArm()
+            {
+                int quiet=0;
+                for(int i=0;i<55 && quiet<5;i++)
+                {
+                    var a=wrist.position;
+                    var q=wrist.rotation;
+                    yield return new WaitForFixedUpdate();
+                    quiet=(wrist.position-a).sqrMagnitude<1e-11f && Quaternion.Angle(q,wrist.rotation)<.01f?quiet+1:0;
+                }
+            }
+            yield return SettleArm();
             var offset=new Vector3(-.076106f,.104639f,.093561f);
             foreach(var axis in new[]{Vector3.right,Vector3.up,Vector3.forward,Vector3.up})
                 for(int i=0;i<17;i++)
@@ -72,6 +84,7 @@ namespace Neuralife.VirtualHand.PlayTests
                     if(Mathf.Abs(d)<.00025f) break;
                     if(!lab.TryNudgeManualWrist(side,axis*Mathf.Clamp(d,-.02f,.02f))) break;
                     yield return new WaitForSeconds(.22f);
+                    yield return SettleArm();
                 }
             var goal=new float[]{.742f,.42f,.871f,.25f,.55f,.468f,.659f,0,.6888f,.4936f,.346f,.187f,.779f,.699f,.515f,0,0,0,0,.5f};
             for(int i=0;i<4;i++)
@@ -91,13 +104,21 @@ namespace Neuralife.VirtualHand.PlayTests
             Report();
             for(int k=1;k<=9 && !lab.executor.TryGetBinding(601,out _);k++)
             {
-                for(int i=0;i<16;i++) if(i%4!=3) controls[i]=goal[i]+.005f*k;
+                lab.contactDriver.TryGetManualGraspProximity(FingerContactHand.Left,601,out var gap);
+                for(int i=0;i<16;i++)
+                    if(i%4!=3)
+                    {
+                        float g=gap.DistanceM((FingerContactFinger)(i/4));
+                        if(g>.00065f) controls[i]+=.005f;
+                        else if(g<0) controls[i]-=.0025f;
+                    }
                 lab.ManualArms.TrySetHandControls(side,controls);
                 yield return new WaitForSeconds(.17f);
                 Report();
 
             }
             Assert.True(lab.executor.TryGetBinding(601,out var grasp) && grasp.Valid);
+            Debug.Log("HOI scale "+lab.ManualSampler(side).skinRenderer.transform.lossyScale.ToString("F5"));
             Debug.Log("HOI binding "+JsonUtility.ToJson(grasp));
             rec.Capture("bound");
             for(int i=0;i<4;i++)
@@ -114,13 +135,99 @@ namespace Neuralife.VirtualHand.PlayTests
             Assert.True(lab.executor.TryGetBinding(601,out var moved) && moved.Valid);
             Debug.Log("HOI rotated "+JsonUtility.ToJson(moved));
             Assert.Greater(Quaternion.Angle(grasp.ActualWorldRotationXyzw,moved.ActualWorldRotationXyzw),1f);
-            lab.contactDriver.ManualIntent[0]=false;
+            for(int j=0;j<20;j++) controls[j]=j%4==3?.5f:0;
+            lab.ManualArms.TrySetHandControls(side,controls);
             yield return new WaitForSeconds(.3f);
+            lab.contactDriver.ManualIntent[0]=false;
             rec.Capture("release");
             lab.ManualStepCompleted-=FirstTouch;
             rec.End();
             Assert.True(first);
             Assert.False(lab.executor.TryGetBinding(601,out _));
+        }
+
+        [UnityTest] public IEnumerator RecordedCupReplayHasOneBindingAndTerminalRelease()
+        {
+            Assert.True(menu.BeginTask(BilateralTaskId.PourMilk,true));
+            yield return Ready();
+            var rec=lab.GetComponent<HoiRecorder>();
+            const string input="evidence/HOI/free-032319/events.ndjson.gz";
+            using(var raw=System.IO.File.OpenRead(input))
+            using(var zip=new System.IO.Compression.GZipStream(raw,System.IO.Compression.CompressionMode.Decompress))
+            using(var output=System.IO.File.Create("Temp/HOI-controls.ndjson")) zip.CopyTo(output);
+            rec.Replay("Temp/HOI-controls.ndjson");
+            int starts=0,ends=0;
+            bool previous=false,lifted=false;
+            for(int n=0;n<800 && (rec.Replaying || previous);n++)
+            {
+                yield return new WaitForFixedUpdate();
+                bool bound=lab.executor.TryGetBinding(601,out var b) && b.Valid;
+                if(bound && !previous) starts++;
+                if(previous && !bound) ends++;
+                previous=bound;
+                if(lab.TryGetManualGraspFeedback(601,out var fb) && fb.State==ManualGraspState.Lifted) lifted=true;
+            }
+            Debug.Log($"HOI playback acquire={starts} lifted={lifted} release={ends}");
+            Assert.AreEqual(1,starts);
+            Assert.IsTrue(lifted);
+            Assert.AreEqual(1,ends);
+        }
+
+        [UnityTest] public IEnumerator IndependentPinchAirOneDigitLiftAndSupportLoss()
+        {
+            Assert.True(lab.StartManualMode());
+            yield return new WaitForSeconds(1.1f);
+            const SeatedHandSide side=SeatedHandSide.Left;
+            var rig=lab.contactDriver.ActiveGraspHost.GetHand(side);
+            var open=PoseLibrary.OpenPose(rig);
+            Assert.True(lab.ManualArms.TrySetHandControls(side,open));
+            var offset=new Vector3(-.043878f,.162566f,.0571f);
+            var wrist=lab.ManualWrist(side);
+            var body=lab.ManualTargets.Single(t=>t.objectId==404);
+            foreach(var axis in new[]{Vector3.right,Vector3.forward,Vector3.up})
+                for(int i=0;i<16;i++)
+                {
+                    float d=Vector3.Dot(body.transform.position-wrist.position-wrist.rotation*offset,axis);
+                    if(Mathf.Abs(d)<.0004f) break;
+                    float amount=Mathf.Abs(d);
+                    float step=amount>=.018f?.020f:amount>=.0045f?.005f:amount>=.0008f?.001f:.0005f;
+                    Assert.True(lab.TryNudgeManualWrist(side,axis*(step*Mathf.Sign(d))));
+                    yield return new WaitForSeconds(step>=.005f?.26f:.1f);
+                }
+            var channels=(float[])open.Clone();
+            // Independent finger channel inputs. No grip preset is applied.
+            float[] index={.861f*.55f,.617f*.55f,.515f*.55f,.213f};
+            Array.Copy(index,0,channels,4,4);
+            Assert.True(lab.ManualArms.TrySetHandControls(side,channels));
+            yield return new WaitForSeconds(.36f);
+            Assert.False(lab.executor.TryGetBinding(404,out _));
+            var thumb=new[]{.957f,.188f,.171f,.908f};
+            Array.Copy(thumb,channels,4);
+            Assert.True(lab.ManualArms.TrySetHandControls(side,channels));
+            yield return new WaitForSeconds(.62f);
+            lab.contactDriver.TryGetManualGraspProximity(FingerContactHand.Left,404,out var obs);
+            Debug.Log($"HOI pinch gaps={obs.DistanceM(FingerContactFinger.Thumb)*1000:F2} {obs.DistanceM(FingerContactFinger.Index)*1000:F2} mask={obs.SupportMask} {obs.RejectionReason}");
+            for(int k=0;k<15 && !lab.executor.TryGetBinding(404,out _);k++)
+            {
+                for(int finger=0;finger<=1;finger++)
+                    if(obs.DistanceM((FingerContactFinger)finger)>.00065f)
+                        for(int joint=0;joint<3;joint++)
+                            channels[finger*4+joint]=Mathf.Clamp01(channels[finger*4+joint]+.004f);
+                Assert.True(lab.ManualArms.TrySetHandControls(side,channels));
+                yield return new WaitForSeconds(.15f);
+                lab.contactDriver.TryGetManualGraspProximity(FingerContactHand.Left,404,out obs);
+                Debug.Log($"HOI pinch {k} {obs.DistanceM(FingerContactFinger.Thumb)*1000:F2} {obs.DistanceM(FingerContactFinger.Index)*1000:F2} mask={obs.SupportMask}");
+            }
+            Assert.True(lab.executor.TryGetBinding(404,out var b) && b.Valid);
+            Assert.True(lab.TryNudgeManualWrist(side,.020f*Vector3.up));
+            yield return new WaitForSeconds(.65f);
+            Assert.True(lab.TryGetManualGraspFeedback(404,out var fb) && fb.State==ManualGraspState.Lifted);
+            Array.Copy(open,4,channels,4,4);
+            lab.ManualArms.TrySetHandControls(side,channels);
+            yield return new WaitForSeconds(.5f);
+            Assert.True(lab.contactDriver.ManualIntent[0]);
+            Assert.False(lab.executor.TryGetBinding(404,out _));
+            Debug.Log("HOI 404 support lost while grip input remained active");
         }
 
         [UnityTest] public IEnumerator EmptyCloseSwitchResetAndOpen()
@@ -149,6 +256,16 @@ namespace Neuralife.VirtualHand.PlayTests
                 {
                     Assert.True(item.TryValidate(out string why),why);
                     Assert.False(lab.executor.TryGetBinding(item.objectId,out _));
+                    Assert.False(menu.HasScored);
+                    Assert.False(menu.HasAnyBinding);
+                }
+                if(k>=0)
+                {
+                    var rec=lab.GetComponent<HoiRecorder>();
+                    rec.Begin(System.IO.Path.GetFullPath("evidence/HOI/negatives/"+menu.Selected),"SyntheticDesktop");
+                    yield return new WaitForFixedUpdate();
+                    rec.Capture("empty");
+                    rec.End();
                 }
                 menu.RestartTask();
                 yield return Ready();

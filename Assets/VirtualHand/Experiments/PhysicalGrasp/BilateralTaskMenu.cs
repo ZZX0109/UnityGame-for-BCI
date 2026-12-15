@@ -16,6 +16,9 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         BilateralTaskSuite _suite;
         internal BilateralTaskSuite ActiveSuite => _suite;
         public BilateralTaskId Selected => _suite?.ActiveTask ?? BilateralTaskId.PourMilk;
+        public bool HasScored=>_suite!=null && (_suite.PourSuccess || _suite.CapSeated ||
+            _suite.LidLiftedOff || _suite.TrayDelivered || _suite.SliceThicknessesM.Count!=0);
+        public bool HasAnyBinding=>lab && lab.executor && lab.executor.ActiveBindingCount!=0;
         public bool FreeCup { get; private set; }
         bool _paired;
         ulong _generation;
@@ -96,6 +99,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
 
         void OnGUI()
         {
+            if(!lab || !lab.showOnGui || lab.externalExperimentControl) return;
             _window=GUILayout.Window(0x6211,_window,DrawMenu,"ADL  |  Desktop  •  Skin / constraint");
         }
         void DrawMenu(int id)

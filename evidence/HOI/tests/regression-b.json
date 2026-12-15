@@ -1,0 +1,20 @@
+{
+  "tag": "regression-b",
+  "shutdownTimeout": false,
+  "platform": "PlayMode",
+  "assembly": "Neuralife.VirtualHand.PlayTests;Neuralife.EyeTracking.PlayTests",
+  "filter": "PlayModeTaskTests;R20DemoIntegrationPlayModeTests;PhysicalGraspLabScenePlayModeTests.Manual;PhysicalGraspLabScenePlayModeTests.ProductionScene_Manual",
+  "method": "",
+  "target": "",
+  "head": "5532bab5da068de12d4b56baee79db39c75ca02a",
+  "started": "2026-12-15T03:33:39.0144319Z",
+  "exitCode": 0,
+  "logSha256": "40F1CA717B3DD1B05F2531D1B2E9F61C98B871A1944BA6D531FC91090FC38A5C",
+  "total": "22",
+  "passed": "22",
+  "failed": "0",
+  "skipped": "0",
+  "inconclusive": "0",
+  "result": "Passed",
+  "exceptions": []
+}

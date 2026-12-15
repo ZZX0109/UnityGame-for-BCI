@@ -1,0 +1,22 @@
+{
+  "tag": "record-a",
+  "shutdownTimeout": false,
+  "platform": "PlayMode",
+  "assembly": "Neuralife.VirtualHand.PlayTests;Neuralife.EyeTracking.PlayTests",
+  "filter": "RecordedCupReplay;CupInputOnly",
+  "method": "",
+  "target": "",
+  "head": "5532bab5da068de12d4b56baee79db39c75ca02a",
+  "started": "2026-12-15T03:36:09.2728892Z",
+  "exitCode": 2,
+  "logSha256": "E4B092BD4B539D546302BEC4ABFAB2807F730D72078DB1B6873BD753C5345C22",
+  "total": "3",
+  "passed": "2",
+  "failed": "1",
+  "skipped": "0",
+  "inconclusive": "0",
+  "result": "Failed(Child)",
+  "exceptions": [
+    "Neuralife.VirtualHand.PlayTests.HoiDeskPlayTests.CupInputOnlyAdl Failed   Expected: True\n  But was:  False\n"
+  ]
+}

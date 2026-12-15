@@ -1,0 +1,22 @@
+{
+  "tag": "neg-a",
+  "shutdownTimeout": false,
+  "platform": "PlayMode",
+  "assembly": "Neuralife.VirtualHand.PlayTests;Neuralife.EyeTracking.PlayTests",
+  "filter": "IndependentPinchAir;EmptyCloseSwitchResetAndOpen;ProductionScene_DesktopHandoverShowsSingleTransfer",
+  "method": "",
+  "target": "",
+  "head": "5532bab5da068de12d4b56baee79db39c75ca02a",
+  "started": "2026-12-15T03:38:36.9397257Z",
+  "exitCode": 2,
+  "logSha256": "A5B644CA782F212F546EE148AD81A74972B8231DF420547E70CD14A32E7F28F9",
+  "total": "3",
+  "passed": "2",
+  "failed": "1",
+  "skipped": "0",
+  "inconclusive": "0",
+  "result": "Failed(Child)",
+  "exceptions": [
+    "Neuralife.VirtualHand.PlayTests.HoiDeskPlayTests.IndependentPinchAirOneDigitLiftAndSupportLoss Failed   Expected: True\n  But was:  False\n"
+  ]
+}

@@ -9,6 +9,12 @@ if($Target){$opts+=@('-buildTarget',$Target)}
 if($Method){$opts+=@('-quit','-executeMethod',$Method)}else{
 $opts+=@('-runTests','-testPlatform',$Platform,'-assemblyNames',('"' + $Assembly + '"'),'-testResults',('"' + $stem + '.xml"'))
 if($Filter){$opts+=@('-testFilter',('"' + $Filter + '"'))}}
+if($Target -eq 'Android'){
+    $localTemp=Join-Path $Project 'Library/HOI-android-tmp'
+    New-Item -ItemType Directory -Force -Path $localTemp | Out-Null
+    $env:TMP=$localTemp
+    $env:TEMP=$localTemp
+}
 $hash=git -C $Project rev-parse HEAD
 $begin=[datetime]::UtcNow
 $p=Start-Process -FilePath $Editor -ArgumentList $opts -WindowStyle Hidden -PassThru -WorkingDirectory $Project
@@ -23,7 +29,11 @@ while(-not $p.WaitForExit(10000)){
         }
     }
 }
-$r=[ordered]@{tag=$Tag;shutdownTimeout=$hungAfterXml;platform=$Platform;assembly=$Assembly;filter=$Filter;method=$Method;target=$Target;head=$hash;started=$begin.ToString("o");exitCode=$p.ExitCode;logSha256=(Get-FileHash "$stem.log").Hash}
+for($retry=0;$retry -lt 10;$retry++){
+    try {$logHash=(Get-FileHash "$stem.log" -ErrorAction Stop).Hash; break}
+    catch {Start-Sleep -Milliseconds 500}
+}
+$r=[ordered]@{tag=$Tag;shutdownTimeout=$hungAfterXml;platform=$Platform;assembly=$Assembly;filter=$Filter;method=$Method;target=$Target;head=$hash;started=$begin.ToString("o");exitCode=$p.ExitCode;logSha256=$logHash}
 if(Test-Path "$stem.xml"){
 [xml]$doc=Get-Content -Raw -Encoding UTF8 "$stem.xml"
 $t=$doc.'test-run'

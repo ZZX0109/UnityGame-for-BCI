@@ -84,6 +84,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         public float AccumulatedFlipDeg { get; private set; }
         public float GripShiftM { get; private set; }
         public string LastRefusal { get; private set; } = string.Empty;
+        public bool TrainingActive => _held!=null;
         public bool OperatorRunning { get; private set; }
 
         /// <summary>True once the operator has driven at least one
@@ -295,7 +296,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         }
         void OnGUI()
         {
-            if(!physicalLab || !physicalLab.isActiveAndEnabled) return;
+            if(!physicalLab || !physicalLab.isActiveAndEnabled || !physicalLab.showOnGui || physicalLab.externalExperimentControl) return;
             GUILayout.BeginArea(new Rect(Screen.width-390,Screen.height-113,380,110),GUI.skin.box);
             GUILayout.BeginHorizontal();
             if(GUILayout.Button("Die")) StartAction(TrainingAction.DiceFlip);

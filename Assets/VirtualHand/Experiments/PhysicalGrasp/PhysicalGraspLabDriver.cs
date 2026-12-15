@@ -464,6 +464,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         }
 
         HoiRecorder _recorder;
+        public double LastManualMs {get;private set;}
+        public long LastManualBytes {get;private set;}
         void TickManualMode()
         {
             if(!_recorder) _recorder=GetComponent<HoiRecorder>() ?? gameObject.AddComponent<HoiRecorder>();
@@ -482,6 +484,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 _manualDesk.SetTabletopWristRest();
             }
 
+            long startTicks=System.Diagnostics.Stopwatch.GetTimestamp();
+            long allocated=GC.GetAllocatedBytesForCurrentThread();
             if (!contactDriver.StepManualGrasp(_scenarioFixedStep + 1))
                 return;
             RefreshAuthorizedAnchors();
@@ -493,6 +497,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             _manualDesk.Arms.maximumJointAccelerationDegPerSecondSquared = holding ? 125f : 720f;
             _manualDesk.ObserveGrasps();
             RecordBodies(null);
+            LastManualBytes=GC.GetAllocatedBytesForCurrentThread()-allocated;
+            LastManualMs=(System.Diagnostics.Stopwatch.GetTimestamp()-startTicks)*1000.0/System.Diagnostics.Stopwatch.Frequency;
             ManualStepCompleted?.Invoke(this);
         }
 
@@ -634,6 +640,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             {
                 var menu = GetComponent<BilateralTaskMenu>();
                 if (menu && menu.ActiveSuite != null) { menu.RestartTask(); return; }
+                var training=GetComponentInChildren<InHandOperatorRuntime>();
+                if(training && training.TrainingActive){training.StartAction(training.Action);return;}
                 StopManualMode();
                 StartManualMode();
                 return;

@@ -1,0 +1,20 @@
+{
+  "tag": "pinch-b",
+  "shutdownTimeout": true,
+  "platform": "PlayMode",
+  "assembly": "Neuralife.VirtualHand.PlayTests;Neuralife.EyeTracking.PlayTests",
+  "filter": "IndependentPinchAir",
+  "method": "",
+  "target": "",
+  "head": "5532bab5da068de12d4b56baee79db39c75ca02a",
+  "started": "2026-12-15T03:39:52.5505629Z",
+  "exitCode": -1,
+  "logSha256": "600377402707675A21F83CF9FED80A61FD22C995E6D05685EDD674B94610F0DF",
+  "total": "1",
+  "passed": "1",
+  "failed": "0",
+  "skipped": "0",
+  "inconclusive": "0",
+  "result": "Passed",
+  "exceptions": []
+}

@@ -17,7 +17,9 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             public string schema="hoi/2",kind="input",source,session,version;
             public int step,render;
             public float dt;
-            public double fixedS,receivedS;
+            public double fixedS,receivedS,contactAndPhysicsMs;
+            public long contactAndPhysicsBytes;
+            public bool overlay;
             public UpperLimbPoseSnapshot input;
             public bool left,right;
             public Matrix4x4 origin;
@@ -99,6 +101,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             paused=one=false;
         }
 
+        public bool Replaying => playback!=null;
         public void Replay(string path)
         {
             End();
@@ -153,6 +156,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             var route=driver.contactDriver;
             int step=driver.ManualStep;
             var frame=new Frame{source=source,version=Application.unityVersion,session=Path.GetFileName(folder),step=step,
+                contactAndPhysicsMs=lab.LastManualMs,contactAndPhysicsBytes=lab.LastManualBytes,overlay=Overlay,
                 render=Time.frameCount,dt=Time.fixedDeltaTime,fixedS=Time.fixedTimeAsDouble,
                 receivedS=Time.realtimeSinceStartupAsDouble,input=driver.ManualArms.CapturePoseSnapshot(),
                 left=route.ManualIntent[0],right=route.ManualIntent[1],random=UnityEngine.Random.state,
@@ -224,11 +228,18 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             if(Input.GetKeyDown(KeyCode.F11) && output!=null) Capture("manual");
             if(Input.GetKeyDown(KeyCode.F12) && output==null && folder!=null) Replay(Path.Combine(folder,"events.ndjson"));
         }
+        int lastPaint=-1;
         Material lines;
         void OnDestroy(){if(lines) Destroy(lines);}
         void OnGUI()
         {
-            if(!lab.ManualContactReady || !Overlay) return;
+            if(!lab.ManualContactReady) return;
+            if(output!=null && Event.current.type==EventType.Repaint && lastPaint!=lab.ManualStep)
+            {
+                lastPaint=lab.ManualStep;
+                output.WriteLine(JsonUtility.ToJson(new View{kind="ui_repaint",frame=Time.frameCount,step=lastPaint,t=Time.realtimeSinceStartupAsDouble}));
+            }
+            if(!Overlay) return;
             GUI.Box(new Rect(8,Screen.height-65,650,60),$"Desktop • {lab.experimentCamera.name} • frame {Time.frameCount} / step {lab.ManualStep} • {(paused?"paused":"live")} • F8 / F9");
             for(int h=0;h<2;h++)
                 if(lab.contactDriver.TryGetManualGraspProximity((FingerContactHand)h,lab.ManualTargets[0].objectId,out var o))
@@ -311,7 +322,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             {
                 var skin=lab.ManualSampler(side).skinRenderer;
                 var mesh=new Mesh();
-                skin.BakeMesh(mesh);
+                skin.BakeMesh(mesh,true);
                 int offset=1;
                 using(var file=new StreamWriter(path+"-"+side+".obj")) Export(file,mesh,skin.transform,ref offset);
                 Destroy(mesh);

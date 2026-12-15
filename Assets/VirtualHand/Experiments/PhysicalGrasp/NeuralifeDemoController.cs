@@ -126,8 +126,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
 
             foreach (var name in new[] {
                 "ContactGraspStatus", "PhysicalGraspStatus",   // giant center texts
-                "FiveFingerContactVisualization",              // contact-normal lines
-                "ReusableContactTargets" })                    // debug target markers
+                "FiveFingerContactVisualization" })            // leave the physical target hierarchy active
             {
                 var go = GameObject.Find(name);
                 if (go != null) go.SetActive(false);

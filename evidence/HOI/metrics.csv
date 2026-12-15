@@ -1,0 +1,7 @@
+session,platform,source,object_id,hand,frames,first_contacts,invalid,fp,fn,uncertain,held_steps,generations,held_no_support,air_hold,duplicate_acquires,loss_residue,depth_mm_max,depth_mm_p95,slip_mm_p95,tangent_mmps_p95,tangent_count,ui_ms_p50,ui_ms_p95,manual_ms_p50,manual_ms_p95,step_alloc_bytes_p95
+adl-033746,WinEditor,SyntheticDesktop,601,Left,497,3,0,0/18,0/10,2,110,1,1,0,0,N/A,0.51277,0,1.50965,29.59354,389,N/A,N/A,10.7794,15.0356,N/A
+adl-033746,WinEditor,SyntheticDesktop,601,Right,497,0,0,0/30,N/A,0,0,0,0,0,0,N/A,0,0,N/A,N/A,0,N/A,N/A,10.7794,15.0356,N/A
+adl-033746,WinEditor,SyntheticDesktop,602,Left,497,0,0,N/A,N/A,0,0,0,0,N/A,0,N/A,0,0,N/A,N/A,0,N/A,N/A,10.7794,15.0356,N/A
+adl-033746,WinEditor,SyntheticDesktop,602,Right,497,0,0,N/A,N/A,0,0,0,0,N/A,0,N/A,0,0,N/A,N/A,0,N/A,N/A,10.7794,15.0356,N/A
+free-033759,WinEditor,SyntheticDesktop,601,Left,516,3,0,0/18,0/10,2,117,1,1,0,0,N/A,0.5584,0,1.50965,29.29904,417,N/A,N/A,7.1349,11.3688,N/A
+free-033759,WinEditor,SyntheticDesktop,601,Right,516,0,0,0/30,N/A,0,0,0,0,0,0,N/A,0,0,N/A,N/A,0,N/A,N/A,7.1349,11.3688,N/A
