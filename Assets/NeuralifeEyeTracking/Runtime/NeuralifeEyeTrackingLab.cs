@@ -411,7 +411,7 @@ namespace Neuralife.EyeTracking
             }
             progress=(float)((pointOrdinal+dt/secondsPerPoint)/planned.Length);
             if(dt<secondsPerPoint) return;
-            log.Write(frame,TaskName,"region",expected:Expected,stimulus:stimulus,result:stats.Report(false));
+            log.Write(frame,TaskName,"region",expected:Expected,stimulus:stimulus,result:stats.Report(false)+";"+profile.RegionDescription(index));
             if(pointOrdinal+1==planned.Length) { Finish("complete"); return; }
             index=planned[++pointOrdinal]-1; region=now; stats=new GazeMeasurement(); PrepareTargets();
         }
@@ -427,8 +427,11 @@ namespace Neuralife.EyeTracking
             if(task==EyeTask.NinePoints)
                 metrics+=$";coverage={coverage};missing_ids={string.Join("|",missing)};mean_weight=frame";
             LastResult=reason+";"+metrics;
-            if(task==EyeTask.NinePoints && reason=="complete" && profile.Freeze())
-                log.Write(frame,TaskName,"profile_ready",result:profile.Description);
+            if(task==EyeTask.NinePoints && reason=="complete" && planned==AllPoints)
+            {
+                bool ready=profile.Freeze();
+                log.Write(frame,TaskName,ready?"profile_ready":"profile_rejected",result:profile.Description);
+            }
             heat.Export(log,frame,TaskName);
             log.Write(frame,TaskName,"end",result:LastResult+";duration_s="+GazeLog.Number(frame.Time-started));
             log.Dispose(); notice=log.Error??T("记录已保存至 EyeLab 文件夹","CSV saved in EyeLab folder");
@@ -441,6 +444,8 @@ namespace Neuralife.EyeTracking
                     notice+=T("    缺测 ","    Missing ")+string.Join(", ",missing);
                 else
                     notice+=T("    逐帧均误差 ","    Frame mean ")+nine.MeanAngle.ToString("0.00")+"°";
+                if(profile.Rejection!=null && missing.Count==0)
+                    notice+=T("    样本质量不足，保留默认阈值","    Insufficient quality, using defaults");
                 if(missing.Count==0 && !double.IsNaN(nine.EyeInHeadMotion))
                     notice+=T("    头动 ","    Head ")+nine.HeadMotion.ToString("0.0")+"°"+
                         T("    眼相对头 ","    Eye in head ")+nine.EyeInHeadMotion.ToString("0.0")+"°";

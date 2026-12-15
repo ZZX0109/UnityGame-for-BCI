@@ -52,6 +52,9 @@ namespace Neuralife.EyeTracking.Tests
             string original=lab.LastFile;
             var rows=File.ReadAllLines(original);
             StringAssert.Contains("planned_ids=1|2|3|4|5|6|7|8|9",rows[1]);
+            Assert.AreEqual(9,rows.Count(r=>r.Contains("profile_frames=")));
+            Assert.True(rows.Any(r=>r.Contains("\"profile_rejected\"")));
+            Assert.False(rows.Any(r=>r.Contains("\"profile_ready\"")));
             StringAssert.Contains("device_model=",rows[1]);
             StringAssert.Contains("calibration=unknown",rows[1]);
             StringAssert.Contains("input_clock=unavailable",rows[1]);
@@ -306,6 +309,17 @@ namespace Neuralife.EyeTracking.Tests
             Assert.True(samples.Any(s=>s.Contains("contact_Down") && s.Contains("REPLAY")));
             Assert.True(samples.Any(s=>s.Contains("constraint_acquired") && s.Contains("comparison=match;prior=101")));
             Assert.True(samples.Any(s=>s.Contains("intent_result") && s.Contains("prediction=match")));
+            // Check the published contact stream rather than just the predictor's internal state.
+            string Episode(string line) => System.Text.RegularExpressions.Regex.Match(line,@"episode_id=([0-9]+)").Groups[1].Value;
+            var result=samples.First(s=>s.Contains("intent_result") && s.Contains("prediction=match"));
+            string episode=Episode(result);
+            Assert.IsNotEmpty(episode);
+            var observed=samples.Where(s=>Episode(s)==episode).ToArray();
+            Assert.AreEqual(1,observed.Count(s=>s.Contains("intent_before_contact")));
+            Assert.AreEqual(1,observed.Count(s=>s.Contains("intent_result")));
+            Assert.True(observed[0].Contains("intent_before_contact"));
+            Assert.True(observed[1].Contains("contact_Down") && observed[1].Contains("remaining=1"));
+            Assert.Greater(System.Array.IndexOf(observed,result),1);
             Assert.True(samples.Any(s=>s.Contains("first_fixation") && s.Contains("\"101\"")));
             Assert.False(samples.Any(s=>s.Contains("first_fixation") && s.Contains("\"202\"")));
             Assert.False(samples.Any(s=>s.Contains("OpenXREye")));

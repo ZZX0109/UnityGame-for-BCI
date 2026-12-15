@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace Neuralife.EyeTracking
@@ -57,6 +58,61 @@ namespace Neuralife.EyeTracking
                 return t-x.Time<=.15?x:default;
             }
             return default;
+        }
+    }
+
+    // Groups the already-confirmed edges emitted by the host. Gaze loss can clear
+    // the predictor without replacing an abstention or a prediction frozen at Down.
+    public sealed class GazeContactEpisodes
+    {
+        public sealed class Episode
+        {
+            public readonly long Id;
+            public readonly double Start;
+            public readonly GazeIntentPredictor.Estimate Prediction;
+            public bool HasStart => !double.IsNaN(Start);
+            internal readonly HashSet<int> Fingers =
+                new HashSet<int>();
+            public int Remaining => Fingers.Count;
+            internal bool Reported;
+            internal Episode(long id,double start,GazeIntentPredictor.Estimate prediction)
+            { Id=id; Start=start; Prediction=prediction; }
+        }
+
+        readonly Dictionary<(string,string),Episode> active =
+            new Dictionary<(string,string),Episode>();
+        long sequence;
+        public void Clear() => active.Clear();
+
+        public Episode Observe(string hand,string obj,int finger,string edge,double time,
+                               GazeIntentPredictor intent,out bool first)
+        {
+            first=false;
+            var key=(hand,obj);
+            active.TryGetValue(key,out var episode);
+            if(edge=="Up" || edge=="Cancel")
+            {
+                if(episode!=null && episode.Fingers.Remove(finger) && episode.Remaining==0)
+                    active.Remove(key);
+                return episode;
+            }
+            if(edge!="Down" && edge!="Held") return null;
+            if(episode==null)
+            {
+                // Recording may begin while a finger is already on the object.
+                first=edge=="Down";
+                episode=new Episode(++sequence,first?time:double.NaN,first?intent.Before(time):default);
+                active.Add(key,episode);
+            }
+            episode.Fingers.Add(finger);
+            return episode;
+        }
+
+        public Episode FirstHold(string hand,string obj)
+        {
+            if(!active.TryGetValue((hand,obj),out var episode) || episode.Reported) return null;
+            episode.Reported=true;
+            return episode;
         }
     }
 
