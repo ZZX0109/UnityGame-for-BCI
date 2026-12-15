@@ -1,0 +1,13 @@
+{
+  "tag": "s2-adl25",
+  "shutdownTimeout": false,
+  "platform": "PlayMode",
+  "assembly": "Neuralife.VirtualHand.PlayTests;Neuralife.EyeTracking.PlayTests",
+  "filter": "DieLiveTripodRelativeMotion;PenLiveSupportAtFirstBand;PenScoringNeedsTwoBandsNewSupportAndStableLift;DieScoringSeparatesWholeWristEdgeAndRelativeTurn;InHandOperatorRuntimeTests",
+  "method": "",
+  "target": "",
+  "head": "cd60b64b0cc520dd4dc344b73c1ea1dda9e4aa6c",
+  "started": "2026-12-15T05:37:03.3189148Z",
+  "exitCode": 1,
+  "logSha256": "F7DABB9F54BCDA7D05F030D5434802FA54DD94F4B811954016CB6E05EB95898B"
+}

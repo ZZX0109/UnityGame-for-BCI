@@ -1,0 +1,131 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="2" result="Passed" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-15 05:36:08Z" end-time="2026-12-15 05:36:26Z" duration="17.7700487">
+  <test-suite type="TestSuite" id="1000" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="182" result="Passed" start-time="2026-12-15 05:36:08Z" end-time="2026-12-15 05:36:26Z" duration="17.770049" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1231" name="Neuralife.VirtualHand.PlayTests.dll" fullname="C:/Users/Ait/Desktop/Brain-computer Rehabilitation/HOI-20261215/Desktop/Library/ScriptAssemblies/Neuralife.VirtualHand.PlayTests.dll" runstate="Runnable" testcasecount="175" result="Passed" start-time="2026-12-15 05:36:08Z" end-time="2026-12-15 05:36:26Z" duration="17.763497" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="14516" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1232" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="171" result="Passed" start-time="2026-12-15 05:36:08Z" end-time="2026-12-15 05:36:26Z" duration="17.762752" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1233" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="171" result="Passed" start-time="2026-12-15 05:36:08Z" end-time="2026-12-15 05:36:26Z" duration="17.762256" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1237" name="PlayTests" fullname="Neuralife.VirtualHand.PlayTests" runstate="Runnable" testcasecount="153" result="Passed" start-time="2026-12-15 05:36:08Z" end-time="2026-12-15 05:36:26Z" duration="17.761351" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="1121" name="HoiBilateralControlTests" fullname="Neuralife.VirtualHand.PlayTests.HoiBilateralControlTests" classname="Neuralife.VirtualHand.PlayTests.HoiBilateralControlTests" runstate="Runnable" testcasecount="8" result="Passed" start-time="2026-12-15 05:36:08Z" end-time="2026-12-15 05:36:26Z" duration="17.758464" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1122" name="DieLiveTripodRelativeMotion" fullname="Neuralife.VirtualHand.PlayTests.HoiBilateralControlTests.DieLiveTripodRelativeMotion" methodname="DieLiveTripodRelativeMotion" classname="Neuralife.VirtualHand.PlayTests.HoiBilateralControlTests" runstate="Runnable" seed="312412456" result="Passed" start-time="2026-12-15 05:36:08Z" end-time="2026-12-15 05:36:16Z" duration="8.192133" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+INPUT planned 11 True yaw -6 center (0.09, 0.03, -0.10)
+INPUT wrist (42.720, 222.290, 255.589)
+INPUT 11 Right held=False pos=(85.00, 25.00, -95.00) angle=(0.0, 0.0, 0.0) delta=(-91.49, -145.88, 84.91) mask=0 gaps=27.15,30.31,1.99 min=1.99 grip_input_open 
+INPUT wrist (42.705, 222.195, 255.394)
+INPUT 11 Right held=False pos=(85.00, 25.00, -95.00) angle=(0.0, 0.0, 0.0) delta=(-91.51, -113.98, 85.04) mask=0 gaps=0.21,0.12,0.59 min=0.02 grip_input_open 
+INPUT wrist (42.705, 222.195, 255.394)
+INPUT 11 Right held=True pos=(85.01, 25.00, -95.00) angle=(0.0, 0.0, 360.0) delta=(-91.50, -113.98, 85.05) mask=7 gaps=0.22,0.11,0.58 min=0.03  
+INPUT wrist (42.721, 222.232, 255.456)
+INPUT 11 Right held=True pos=(84.94, 44.79, -94.92) angle=(360.0, 0.0, 360.0) delta=(-91.56, -114.18, 85.12) mask=7 gaps=0.21,0.14,0.59 min=0.14  
+INPUT wrist (42.721, 222.232, 255.456)
+INPUT 11 Right held=True pos=(85.15, 44.64, -94.96) angle=(0.1, 359.4, 0.4) delta=(-91.35, -114.33, 85.08) mask=7 gaps=0.12,0.38,0.50 min=0.12  
+INPUT training 11 step=0 angle=0.7219889 axial=0 first=False shifted=0 applied=2 
+INPUT wrist (42.721, 222.232, 255.456)
+INPUT 11 Right held=True pos=(85.36, 44.50, -95.00) angle=(0.2, 358.8, 0.8) delta=(-91.15, -114.47, 85.04) mask=7 gaps=0.20,0.60,0.53 min=0.07  
+INPUT training 11 step=1 angle=1.464972 axial=0 first=False shifted=0 applied=4 
+INPUT wrist (42.721, 222.232, 255.456)
+INPUT 11 Right held=True pos=(85.56, 44.36, -95.03) angle=(0.3, 358.3, 1.2) delta=(-90.94, -114.61, 85.01) mask=7 gaps=0.13,0.77,0.46 min=0.08  
+INPUT training 11 step=2 angle=2.073686 axial=0 first=False shifted=0 applied=6 
+INPUT wrist (42.721, 222.232, 255.456)
+INPUT 11 Right held=True pos=(85.77, 44.22, -95.06) angle=(0.4, 357.8, 1.5) delta=(-90.73, -114.75, 84.98) mask=7 gaps=0.06,0.96,0.38 min=0.06  
+INPUT training 11 step=3 angle=2.7041 axial=0 first=False shifted=0 applied=8 
+INPUT wrist (42.721, 222.232, 255.456)
+INPUT 11 Right held=True pos=(85.98, 44.09, -95.09) angle=(0.5, 357.3, 1.9) delta=(-90.52, -114.88, 84.95) mask=7 gaps=-0.01,1.17,0.38 min=-0.01  
+INPUT training 11 step=4 angle=3.342573 axial=0 first=False shifted=0 applied=10 
+INPUT wrist (42.721, 222.232, 255.456)
+INPUT 11 Right held=True pos=(86.19, 43.96, -95.12) angle=(0.6, 356.8, 2.2) delta=(-90.32, -115.01, 84.92) mask=7 gaps=-0.07,1.40,0.29 min=-0.07  
+INPUT training 11 step=5 angle=3.969702 axial=0 first=False shifted=0 applied=12 
+INPUT wrist (42.721, 222.232, 255.456)
+INPUT 11 Right held=True pos=(86.39, 43.83, -95.15) angle=(0.7, 356.2, 2.5) delta=(-90.11, -115.14, 84.90) mask=7 gaps=-0.14,1.64,0.32 min=-0.14  
+INPUT training 11 step=6 angle=4.592197 axial=0 first=False shifted=0 applied=14 
+INPUT wrist (42.721, 222.232, 255.456)
+INPUT 11 Right held=True pos=(86.60, 43.71, -95.17) angle=(0.8, 355.7, 2.9) delta=(-89.90, -115.26, 84.87) mask=7 gaps=-0.20,1.89,0.32 min=-0.20  
+INPUT training 11 step=7 angle=5.210834 axial=0 first=False shifted=0 applied=16 
+INPUT wrist (42.721, 222.232, 255.456)
+INPUT 11 Right held=True pos=(86.81, 43.59, -95.19) angle=(0.9, 355.2, 3.2) delta=(-89.69, -115.38, 84.85) mask=7 gaps=-0.26,2.14,0.22 min=-0.26  
+INPUT training 11 step=8 angle=5.824435 axial=0 first=False shifted=0 applied=18 
+INPUT wrist (42.721, 222.232, 255.456)
+INPUT 11 Right held=True pos=(87.02, 43.47, -95.20) angle=(1.0, 354.7, 3.5) delta=(-89.49, -115.50, 84.84) mask=7 gaps=-0.32,2.38,0.28 min=-0.32  
+INPUT training 11 step=9 angle=6.433483 axial=0 first=False shifted=0 applied=20 
+]]></output>
+              </test-case>
+              <test-case id="1123" name="PenLiveSupportAtFirstBand" fullname="Neuralife.VirtualHand.PlayTests.HoiBilateralControlTests.PenLiveSupportAtFirstBand" methodname="PenLiveSupportAtFirstBand" classname="Neuralife.VirtualHand.PlayTests.HoiBilateralControlTests" runstate="Runnable" seed="1806598117" result="Passed" start-time="2026-12-15 05:36:16Z" end-time="2026-12-15 05:36:26Z" duration="9.559558" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+INPUT planned 12 True yaw 0 center (0.08, 0.08, -0.07)
+INPUT wrist (16.683, 246.247, 267.821)
+INPUT 12 Right held=False pos=(84.83, 80.02, -70.48) angle=(359.6, 358.5, 0.1) delta=(-138.25, -39.96, 104.23) mask=0 gaps=36.03,34.87,111.77 min=34.87 grip_input_open 
+INPUT wrist (16.728, 246.273, 267.878)
+INPUT 12 Right held=False pos=(84.83, 80.02, -70.48) angle=(359.6, 358.5, 0.1) delta=(-95.23, -39.93, 119.82) mask=0 gaps=0.51,0.19,74.54 min=0.19 grip_input_open 
+INPUT wrist (16.728, 246.273, 267.878)
+INPUT 12 Right held=True pos=(84.83, 80.02, -70.47) angle=(359.7, 358.5, 0.1) delta=(-95.23, -39.93, 119.83) mask=3 gaps=0.52,0.18,74.52 min=0.18  
+INPUT wrist (16.742, 246.292, 267.927)
+INPUT 12 Right held=True pos=(84.83, 100.00, -70.42) angle=(359.6, 358.5, 0.1) delta=(-95.23, -39.94, 119.86) mask=3 gaps=0.51,0.19,74.55 min=0.19  
+INPUT wrist (16.742, 246.292, 267.927)
+INPUT 12 Right held=True pos=(84.86, 99.86, -70.91) angle=(359.6, 358.5, 0.1) delta=(-95.19, -40.08, 119.37) mask=3 gaps=0.29,0.14,74.97 min=0.14  
+INPUT training 12 step=0 angle=0 axial=-29.86086 first=True shifted=0.1256391 applied=2 
+INPUT wrist (16.742, 246.292, 267.927)
+INPUT 12 Right held=True pos=(84.89, 99.74, -71.40) angle=(359.6, 358.5, 0.0) delta=(-95.16, -40.20, 118.88) mask=3 gaps=0.07,0.09,75.38 min=0.07  
+INPUT training 12 step=1 angle=0 axial=-29.85879 first=True shifted=0.1277067 applied=4 
+INPUT wrist (16.742, 246.292, 267.927)
+INPUT 12 Right held=True pos=(84.93, 99.61, -71.89) angle=(359.6, 358.5, 0.1) delta=(-95.13, -40.33, 118.39) mask=3 gaps=-0.15,0.03,75.81 min=-0.15  
+INPUT training 12 step=2 angle=0 axial=-30.66248 first=True shifted=-0.67598 applied=6 
+INPUT wrist (16.742, 246.292, 267.927)
+INPUT 12 Right held=True pos=(84.96, 99.49, -72.38) angle=(359.6, 358.5, 0.1) delta=(-95.09, -40.45, 117.90) mask=3 gaps=-0.37,-0.04,76.23 min=-0.37  
+INPUT training 12 step=3 angle=0 axial=-30.66197 first=True shifted=-0.6754752 applied=8 
+INPUT wrist (16.742, 246.292, 267.927)
+INPUT 12 Right held=True pos=(85.00, 99.38, -72.87) angle=(359.6, 358.5, 0.1) delta=(-95.05, -40.56, 117.41) mask=3 gaps=-0.58,-0.11,76.65 min=-0.58  
+INPUT training 12 step=4 angle=0 axial=-30.66199 first=True shifted=-0.6754882 applied=10 
+INPUT wrist (16.742, 246.292, 267.927)
+INPUT 12 Right held=True pos=(85.04, 99.26, -73.36) angle=(359.6, 358.5, 0.1) delta=(-95.01, -40.67, 116.93) mask=3 gaps=-0.78,-0.18,77.07 min=-0.78  
+INPUT training 12 step=5 angle=0 axial=-30.66319 first=True shifted=-0.6766878 applied=12 
+INPUT wrist (16.742, 246.292, 267.927)
+INPUT 12 Right held=True pos=(85.08, 99.16, -73.84) angle=(359.6, 358.5, 0.1) delta=(-94.97, -40.78, 116.44) mask=3 gaps=-0.98,-0.26,77.49 min=-0.98  
+INPUT training 12 step=6 angle=0 axial=-31.49946 first=True shifted=-1.512963 applied=14 
+INPUT wrist (16.742, 246.292, 267.927)
+INPUT 12 Right held=True pos=(85.12, 99.05, -74.32) angle=(359.6, 358.5, 0.1) delta=(-94.93, -40.88, 115.96) mask=3 gaps=-1.17,-0.36,77.91 min=-1.17  
+INPUT training 12 step=7 angle=0 axial=-31.50167 first=True shifted=-1.515176 applied=16 
+INPUT wrist (16.742, 246.292, 267.927)
+INPUT 12 Right held=True pos=(85.16, 98.96, -74.80) angle=(359.6, 358.5, 0.1) delta=(-94.89, -40.98, 115.48) mask=3 gaps=-1.36,-0.45,78.32 min=-1.36  
+INPUT training 12 step=8 angle=0 axial=-31.50473 first=True shifted=-1.518235 applied=18 
+INPUT wrist (16.742, 246.292, 267.927)
+INPUT 12 Right held=True pos=(85.20, 98.86, -75.28) angle=(359.6, 358.5, 0.1) delta=(-94.85, -41.08, 115.00) mask=3 gaps=-1.58,-0.53,78.74 min=-1.58  
+INPUT training 12 step=9 angle=0 axial=-31.3897 first=True shifted=-1.403205 applied=20 
+]]></output>
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

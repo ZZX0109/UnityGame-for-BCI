@@ -191,6 +191,54 @@ namespace Neuralife.VirtualHand.PlayTests
 
         static float[] Narrow()=>Digits(1,.22468f,.27399f,.91983f,.55802f,.48332f,.24166f,.03334f);
 
+        [Test] public void PenScoringNeedsTwoBandsNewSupportAndStableLift()
+        {
+            for(int repeat=0;repeat<2;repeat++)
+            {
+                var progress=new InHandOperatorRuntime.TrainingProgress();
+                for(int k=0;k<12;k++) Assert.False(progress.ObservePen(7,.03f,.06f,true));
+                Assert.False(progress.First);
+                Assert.False(progress.ObservePen(7,-.03f,.06f,true));
+                Assert.True(progress.First);
+                for(int k=0;k<12;k++)
+                {
+                    Assert.False(progress.ObservePen(7,-.03f,.06f,true));
+                    Assert.False(progress.ObservePen(3,.03f,.06f,true));
+                }
+                Assert.False(progress.Alternated);
+                for(int k=0;k<60;k++)
+                    Assert.False(progress.ObservePen(11,-.03f+.001f*k,.06f,true));
+                Assert.True(progress.Alternated);
+                Assert.False(progress.ObservePen(9,.03f,.06f,false));
+                for(int k=0;k<7;k++) Assert.False(progress.ObservePen(9,.03f,.06f,true));
+                Assert.False(progress.ObservePen(1,.03f,.06f,true));
+                Assert.Zero(progress.Stable);
+                for(int k=0;k<8;k++) Assert.AreEqual(k==7,progress.ObservePen(9,.03f,.06f,true));
+            }
+        }
+
+        [TestCase(0f)]
+        [TestCase(37f)]
+        [TestCase(-52f)]
+        public void DieScoringSeparatesWholeWristEdgeAndRelativeTurn(float heading)
+        {
+            var progress=new InHandOperatorRuntime.TrainingProgress();
+            var initialPalm=Quaternion.Euler(19,heading,-21);
+            var start=Quaternion.Inverse(initialPalm);
+            var target=Quaternion.Euler(-90,0,0);
+            int top=InHandOperatorRuntime.TopFace(target,Physics.gravity);
+            Assert.AreEqual(3,top);
+            var wristOnly=InHandOperatorRuntime.RelativeAngle(start,target*initialPalm,target);
+            var rotation=InHandOperatorRuntime.RelativeAngle(start,initialPalm,Quaternion.Euler(-95,0,0));
+            for(int k=0;k<12;k++)
+            {
+                Assert.False(progress.ObserveDie(wristOnly,90,top,true));
+                Assert.False(progress.ObserveDie(rotation,90,0,true));
+                Assert.False(progress.ObserveDie(rotation,90,top,false));
+            }
+            for(int k=0;k<8;k++) Assert.AreEqual(k==7,progress.ObserveDie(rotation,90,top,true));
+        }
+
         [UnityTest] public IEnumerator DieLiveTripodRelativeMotion()
         {
             yield return OperatorInput(false);

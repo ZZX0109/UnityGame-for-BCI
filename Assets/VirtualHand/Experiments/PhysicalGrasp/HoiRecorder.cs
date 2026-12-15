@@ -209,7 +209,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         [Serializable] class TrainingFrame
         {
             public string kind="training",action,phase,refusal;
-            public int step,render,mask,top,requests;
+            public int step,render,mask,top,requests,stableSteps;
             public float angle,projection,shift;
             public bool firstBand,alternated;
         }
@@ -246,7 +246,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 var op=driver.ActiveTraining;
                 if(op && op.TrainingActive) output.WriteLine(JsonUtility.ToJson(new TrainingFrame{
                     step=step,render=Time.frameCount,action=op.Action.ToString(),phase=op.Phase.ToString(),
-                    refusal=op.LastRefusal,mask=op.ActiveMask,top=op.PipShownOnTop,requests=op.TargetUpdates,
+                    stableSteps=op.StableSteps,refusal=op.LastRefusal,mask=op.ActiveMask,top=op.PipShownOnTop,requests=op.TargetUpdates,
                     angle=op.AccumulatedFlipDeg,projection=op.CurrentGripM,shift=op.GripShiftM,
                     firstBand=op.FirstBandSeen,alternated=op.SupportChanged}));
             }

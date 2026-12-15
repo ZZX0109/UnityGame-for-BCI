@@ -1,0 +1,7 @@
+session,source,task,steps,start,end,first_support,first_A,support_change,success_step,masks,observed_angle_deg_max,start_mm,forward_mm_max,last_target_updates,last_phase,last_refusal,stable_steps_max
+input-Die-053610,SyntheticDesktop,DiceFlip,312,55,366,228,N/A,N/A,N/A,7,6.433483123779297,N/A,N/A,20,Holding,,N/A
+input-Pen-053618,SyntheticDesktop,PenRegrip,387,57,443,295,295,N/A,N/A,3,N/A,-29.9865,0.8102,20,Holding,,N/A
+input-Die-053313,SyntheticDesktop,DiceFlip,194,52,245,N/A,N/A,N/A,N/A,N/A,N/A,N/A,N/A,0,Ready,waiting_for_opposing_contact,N/A
+input-Pen-053401,SyntheticDesktop,PenRegrip,227,55,281,N/A,N/A,N/A,N/A,N/A,N/A,N/A,N/A,0,Ready,waiting_for_opposing_contact,N/A
+input-Die-053820,SyntheticDesktop,DiceFlip,312,57,368,230,N/A,N/A,N/A,7,6.433605194091797,N/A,N/A,20,Holding,,0
+input-Pen-053830,SyntheticDesktop,PenRegrip,384,55,438,296,296,N/A,N/A,3,N/A,-29.9865,0.8102,20,Holding,,0

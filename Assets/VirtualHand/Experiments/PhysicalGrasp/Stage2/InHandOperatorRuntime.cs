@@ -83,7 +83,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             TrainingAction.DiceFlip;
         public int PipShownOnTop { get; private set; }
         public float AccumulatedFlipDeg { get; private set; }
-        public float GripShiftM { get; private set; }
+        public float GripShiftM => progress.Shift;
         public string LastRefusal { get; private set; } = string.Empty;
         public bool TrainingActive => _held!=null;
         public bool OperatorRunning { get; private set; }
@@ -96,13 +96,56 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         PhysicalGraspBody _held;
         Quaternion initial;
         ulong generation;
-        float since,first;
-        bool bandA,alternated;
-        public bool FirstBandSeen=>bandA;
-        public bool SupportChanged=>alternated;
-        public float CurrentGripM{get;private set;}
+        float since;
+        TrainingProgress progress;
+        public bool FirstBandSeen=>progress.First;
+        public bool SupportChanged=>progress.Alternated;
+        public float CurrentGripM=>progress.Projection;
+        public int StableSteps=>progress.Stable;
         public int ActiveMask{get;private set;}
-        int support,stable;
+
+        // A score belongs to one uninterrupted physical binding. Only an
+        // authorized in-place contact rebase preserves these measurements.
+        public struct TrainingProgress
+        {
+            public bool First {get;private set;}
+            public bool Alternated {get;private set;}
+            public float Projection {get;private set;}
+            public float Shift {get;private set;}
+            public int Stable {get;private set;}
+            int firstMask;
+            float start;
+            public bool ObservePen(int mask,float projection,float separation,bool liftedAndDriven)
+            {
+                if((mask&~31)!=0 || (mask&(mask-1))==0 || !(separation>0) ||
+                    float.IsNaN(projection) || float.IsInfinity(projection))
+                { Stable=0; return false; }
+                Projection=projection;
+                float band=separation*.5f;
+                if(!First && Mathf.Abs(projection+band)<.003f)
+                {
+                    First=true;
+                    start=projection;
+                    firstMask=mask;
+                }
+                if(!First) return false;
+                // Require an incoming support digit before accepting a gait.
+                // Loss of one finger from a tripod by itself is insufficient.
+                Alternated|=(mask&~firstMask)!=0 && (mask&firstMask)!=0;
+                Shift=Projection-start;
+                return Count(liftedAndDriven && Alternated && Mathf.Abs(projection-band)<.003f &&
+                    Shift>=separation);
+            }
+            public bool ObserveDie(float angle,float required,int face,bool liftedAndDriven)
+            {
+                return Count(liftedAndDriven && face==3 && required>0 && angle>=required && angle<=180);
+            }
+            bool Count(bool ok)
+            {
+                Stable=ok ? Mathf.Min(Stable+1,8) : 0;
+                return Stable==8;
+            }
+        }
         SeatedHandSide side=SeatedHandSide.Right;
         public static Vector3 FaceNormal(int face)
         {
@@ -187,9 +230,10 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             physicalLab.ManualStopping+=Clear;
             Phase=OperatorPhase.Ready;
             OperatorRunning=true;
-            OperatorActed=bandA=alternated=false;
-            stable=support=PipShownOnTop=0;
-            AccumulatedFlipDeg=GripShiftM=CurrentGripM=0;
+            OperatorActed=false;
+            progress=default;
+            PipShownOnTop=0;
+            AccumulatedFlipDeg=0;
             ActiveMask=0;
             generation=0;
             side=SeatedHandSide.Right;
@@ -213,8 +257,13 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         void Update()
         {
             if(!OperatorRunning) return;
+            bool fine=Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
             foreach(var binding in fingerBindings)
-                if(Input.GetKeyDown(binding.key)) ApplyFinger(binding.fingerIndex,binding.curlDelta);
+            {
+                if(fine && Input.GetKey(binding.key))
+                    ApplyFinger(binding.fingerIndex,binding.curlDelta*Mathf.Min(.04f,Time.deltaTime*.35f));
+                else if(!fine && Input.GetKeyDown(binding.key)) ApplyFinger(binding.fingerIndex,binding.curlDelta);
+            }
             if(Input.GetKeyDown(KeyCode.Space)) PressKey(OperatorKey.ReleaseAll);
         }
         public void ApplyFinger(int digit,float delta)
@@ -349,17 +398,20 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 initial=Quaternion.Inverse(palm.rotation)*body.rotation;
                 Phase=OperatorPhase.Holding;
                 LastRefusal="";
-                bandA=alternated=false;
-                stable=0;
+                progress=default;
+                OperatorActed=false;
+                TargetUpdates=0;
                 since=Time.fixedTime;
             }
             if(Time.fixedTime-since>maxHoldSeconds){Finish(OperatorPhase.TimedOut,"timeout");return;}
             ActiveMask=contact.SupportMask;
-            bool ok=false;
+            bool ok;
+            bool eligible=OperatorActed && feedback.State==ManualGraspState.Lifted;
             if(Action==TrainingAction.DiceFlip)
             {
                 AccumulatedFlipDeg=RelativeAngle(initial,palm.rotation,body.rotation);
-                ok=AccumulatedFlipDeg>=diceFlipSuccessDeg && PipShownOnTop==3;
+                ok=progress.ObserveDie(AccumulatedFlipDeg,diceFlipSuccessDeg,PipShownOnTop,
+                    eligible && TargetUpdates>0);
             }
             else
             {
@@ -370,25 +422,15 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                     value+=contact.Sample(i).Surface.ObjectLocalPositionM.y;
                     count++;
                 }
-                if(count<2){stable=0;return;}
-                value/=count;
-                CurrentGripM=value;
-                float band=penBandSeparationM*.5f;
-                if(!bandA && Mathf.Abs(value+band)<.003f){first=value;bandA=true;support=contact.SupportMask;}
-                if(bandA)
-                {
-                    if(contact.SupportMask!=support) alternated=true;
-                    GripShiftM=value-first;
-                    ok=alternated && Mathf.Abs(value-band)<.003f && GripShiftM>=penBandSeparationM;
-                }
+                ok=progress.ObservePen(contact.SupportMask,count>1?value/count:float.NaN,
+                    penBandSeparationM,eligible);
             }
-            stable=ok && OperatorActed && feedback.State==ManualGraspState.Lifted ? stable+1 : 0;
-            if(stable>=8) Phase=OperatorPhase.Achieved;
+            if(ok) Phase=OperatorPhase.Achieved;
         }
         void OnGUI()
         {
             if(!physicalLab || !physicalLab.isActiveAndEnabled || !physicalLab.showOnGui || physicalLab.externalExperimentControl) return;
-            GUILayout.BeginArea(new Rect(Screen.width-390,Screen.height-113,380,110),GUI.skin.box);
+            GUILayout.BeginArea(new Rect(Screen.width-390,Screen.height-143,380,140),GUI.skin.box);
             GUILayout.BeginHorizontal();
             if(GUILayout.Button("Die")) StartAction(TrainingAction.DiceFlip);
             if(GUILayout.Button("Pen")) StartAction(TrainingAction.PenRegrip);
@@ -397,6 +439,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             if(_held)
             {
                 GUILayout.Label($"J I K / U O L   •   Space release   •   {Phase}   {LastRefusal}");
+                GUILayout.Label($"Shift fine  •  band A {(FirstBandSeen?"yes":"-")}  •  gait {(SupportChanged?"yes":"-")}  •  stable {StableSteps}/8");
                 GUILayout.Label($"Top {(PipShownOnTop==0?"?":PipShownOnTop.ToString())}  /  {AccumulatedFlipDeg:F1}°   •   {GripShiftM*1000:F1} mm");
             }
             GUILayout.EndArea();
