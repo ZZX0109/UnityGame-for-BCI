@@ -8,7 +8,7 @@ namespace Neuralife.Wheelchair
     [Serializable]
     internal struct ChoiceSample
     {
-        public string trial_id, @event, wrist_source, reason, candidate_source, assist;
+        public string trial_id, @event, stage, wrist_source, reason, candidate_source, assist;
         public int attempt, frame, requested, selected, head, eye, wrist, candidate;
         public long physics_tick, t_us;
         public double unity_time_s, eye_time_s, eye_age_s;
@@ -27,11 +27,13 @@ namespace Neuralife.Wheelchair
         Transform highlight;
         bool linked, controller;
         LookSource source;
-        int previous;
+        int previous, prompted;
         double started, expires, lastStamp;
         string cue;
         TrialRecorder log;
         public bool Active { get; private set; }
+        internal bool ChoosingPad { get; private set; }
+        string Stage => ChoosingPad ? "pad" : "cup";
         public string Prompt { get; private set; }
         internal int Requested { get; private set; }
         internal int Attempt { get; private set; }
@@ -41,8 +43,12 @@ namespace Neuralife.Wheelchair
         internal string Reason { get; private set; }
         public TableChoice(Transform parent) { this.parent = parent; }
 
-        static string Label(int slot) => slot == 1 ? "LEFT (blue)" :
-            slot == 2 ? "CENTER (gold)" : "RIGHT (pink)";
+        string Label(int slot) => ChoosingPad
+            ? (slot == 1 ? "A (left)" : slot == 2 ? "B (center)" : "C (right)")
+            : (slot == 1 ? "LEFT (blue)" : slot == 2 ? "CENTER (gold)" : "RIGHT (pink)");
+
+        internal static Color PadTint(int slot) => slot == 1 ? new Color(.03f,.72f,.76f) :
+            slot == 2 ? new Color(.64f,.32f,.96f) : new Color(.23f,.77f,.31f);
 
         internal static Color Tint(int slot) => slot == 1 ? new Color(.08f,.49f,1) :
             slot == 2 ? new Color(1,.78f,.1f) : new Color(.96f,.2f,.51f);
@@ -58,9 +64,10 @@ namespace Neuralife.Wheelchair
             return marker.transform;
         }
 
-        public void Begin(TrialRecorder recorder, float tableHeight, Transform[] cups=null)
+        public void Begin(TrialRecorder recorder, float tableHeight, Transform[] cups=null, bool free=false)
         {
             if (Active || recorder == null) return;
+            ChoosingPad = false;
             linked = cups != null;
             if (linked && cups.Length != 3) throw new ArgumentException("Expected three cup bodies");
             log = recorder;
@@ -78,30 +85,66 @@ namespace Neuralife.Wheelchair
                 }
                 targets[i].gameObject.SetActive(true);
             }
-            if (Attempt%3 == 0)
+            if (!free && prompted%3 == 0)
                 for (int i=2; i>0; --i)
                 {
                     int j = random.Next(i+1);
                     int temp = order[i]; order[i] = order[j]; order[j] = temp;
                 }
-            Requested = order[Attempt%3];
+            // Free choices never consume the balanced sequence of experiment cues.
+            Requested = free ? 0 : order[prompted++%3];
             ++Attempt;
+            StartStage(free ? "Choose a cup" : "Select " + Label(Requested));
+        }
+
+        internal void BeginPads(Transform[] pads)
+        {
+            if (Active || ChoosingPad || !linked || Requested != 0 || Selected == 0 || Reason != "confirmed")
+                throw new InvalidOperationException("A confirmed free cup selection is required");
+            if (pads == null || pads.Length != bodies.Length)
+                throw new ArgumentException("Expected three placement pads");
+            for (int i=0; i<bodies.Length; ++i) bodies[i] = pads[i].GetComponent<Renderer>();
+            ChoosingPad = true;
+            StartStage("Choose pad A / B / C");
+        }
+
+        void StartStage(string prompt)
+        {
             Active = true;
-            started = Time.realtimeSinceStartupAsDouble;
+            started = expires = Time.realtimeSinceStartupAsDouble;
             source = LookSource.Off;
             controller = false;
             previous = Candidate = Selected = 0;
             lastStamp = -1;
             Assist = "None";
             Reason = "";
-            Prompt = cue = "Select " + Label(Requested);
-            log.Choice(new ChoiceSample { @event="start", attempt=Attempt, requested=Requested });
+            Prompt = cue = prompt;
+            log.Choice(new ChoiceSample { @event="start", attempt=Attempt, stage=Stage, requested=Requested });
+        }
+
+        // Pad selection and passive observation share the exact physical hit.
+        // The pads and cup hulls are on Ignore Raycast, the room is on Default.
+        internal static Transform PadSurface(Ray ray, out float distance)
+        {
+            distance = 0;
+            if (!Physics.Raycast(ray,out var hit,4,1 | (1<<2),QueryTriggerInteraction.Ignore) ||
+                hit.normal.y < .85f) return null;
+            distance = hit.distance;
+            return hit.collider.transform;
         }
 
         int Hit(Ray ray)
         {
             if (!(ray.direction.sqrMagnitude >= .99f && ray.direction.sqrMagnitude <= 1.01f &&
                   ray.origin.sqrMagnitude < float.PositiveInfinity)) return -1;
+            if (ChoosingPad)
+            {
+                var surface = PadSurface(ray,out _);
+                if (surface)
+                    for (int i=0; i<bodies.Length; ++i)
+                        if (bodies[i].enabled && surface == bodies[i].transform) return i+1;
+                return 0;
+            }
             float near = Physics.Raycast(ray,out var wall,4,1,QueryTriggerInteraction.Ignore) ? wall.distance : 4;
             int slot = 0;
             for (int i=0; i<3; ++i)
@@ -193,7 +236,7 @@ namespace Neuralife.Wheelchair
             int eyeHit = tracked ? Hit(eye) : -1;
             if (linked) Observe(mode == LookSource.SimulatedMouse ? wrist : eyeHit,tracked ? stamp : -1,tracked ? age : -1);
             log.Choice(new ChoiceSample {
-                @event="sample", attempt=Attempt, head=Hit(head), eye=eyeHit,
+                @event="sample", attempt=Attempt, stage=Stage, head=Hit(head), eye=eyeHit,
                 eye_time_s=tracked ? stamp : -1, eye_age_s=tracked ? age : -1, wrist=wrist,
                 wrist_source=controller ? "RightController" : "MouseProxy", candidate=Candidate,
                 candidate_source=Candidate > 0 ? source.ToString() : "None"
@@ -210,7 +253,7 @@ namespace Neuralife.Wheelchair
             int chosen = confirm ? Hit(pointer) : Candidate;
             if (chosen <= 0) { End("miss"); return; }
             Assist = confirm ? (controller ? "RightController" : "MouseProxy") : source.ToString();
-            End(linked && chosen != Requested ? "wrong_target" : "confirmed",chosen);
+            End(linked && Requested != 0 && chosen != Requested ? "wrong_target" : "confirmed",chosen);
         }
 
         public void End(string reason, int selected=0)
@@ -223,10 +266,11 @@ namespace Neuralife.Wheelchair
             if (!linked) foreach (var target in targets) target.gameObject.SetActive(false);
             if (highlight) highlight.gameObject.SetActive(false);
             log.Choice(new ChoiceSample {
-                @event="end", attempt=Attempt, selected=Selected, reason=Reason, assist=Assist,
+                @event="end", attempt=Attempt, stage=Stage, selected=Selected, reason=Reason, assist=Assist,
                 candidate=Candidate, candidate_source=Candidate > 0 ? source.ToString() : "None"
             });
-            Prompt = selected == 0 ? "No selection" : selected == Requested ? "Correct" : "Other target";
+            Prompt = selected == 0 ? "No selection" : Requested == 0 ? "Selected " + Label(selected) :
+                selected == Requested ? "Correct" : "Other target";
         }
     }
 }

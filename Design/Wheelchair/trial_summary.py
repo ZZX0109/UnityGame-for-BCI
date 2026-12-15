@@ -33,7 +33,7 @@ def observations(timeline, physical=False):
         if t is None or r.get('valid') == 'False' or kind in ('pause','resume','blur','focus','input_lost'):
             prior = None
         # An observation may precede the press but must belong to the same table visit.
-        if physical and (kind in ('table_enter','table_exit','choice_start','cup_failed','cup_placed','cup_reset','dock_cancelled')
+        if physical and (kind in ('table_enter','table_exit','choice_start','pad_start','cup_failed','cup_placed','cup_reset','dock_cancelled')
                          or (kind=='cup_attempt' and cup_open)):
             prior, boundary, cup_open = None, t, False
         if kind=='cup_attempt':
@@ -86,6 +86,9 @@ def observations(timeline, physical=False):
                             fresh_input=None if event_age is None else event_age <= MAX_LEAD_S)
             # t_us identifies the copy of this event in events.csv, never the nearest look.
             by_event[r['t_us'], kind, r['reason']].append((t, look))
+            if physical and kind=='pad_end':
+                # The last pad observation can explain the confirmation, not the ensuing grasp.
+                prior, boundary = None, t
     return sources, by_event
 
 
@@ -97,6 +100,13 @@ CHOICE_BODIES = {1:'403', 2:'404', 3:'405'}
 CHOICE_LOOKS = {1:'CupLeft', 2:'CupCenter', 3:'CupRight'}
 CHOICE_FIELDS = ('attempt','target','pad')
 ASSISTED = ('SimulatedMouse','OpenXREye')
+PADS = {1:'A', 2:'B', 3:'C'}
+MAX_REGRIP_DRIFT_M = .005
+
+
+def position(fields):
+    p = [number(fields.get(k)) for k in ('x_m','y_m','z_m')]
+    return p if None not in p else None
 
 
 def slot_number(value):
@@ -135,18 +145,34 @@ def physical_event(a, event, index):
         a['grasp'] = fields.get('grasp')
     if stage == 'settled':
         a['stable_s'] = number(fields.get('stable_s'))
+        a['settled_pad'] = fields.get('actual_pad')
+        a['settled_position_m'] = position(fields)
     if stage in ('held','lifted','transported','released','settled'):
         a[stage] = True
     if stage in ('placed','failed'):
-        if stage == 'placed':
-            if a['reason'] == 'mixed_identity':
-                return
-            if (tuple(stamps) != PHYSICAL_SEQUENCE or not a['body_id'] or
+        a['actual_pad'] = fields.get('actual_pad')
+        a['end_position_m'] = position(fields)
+        reason = event['reason'].partition(';')[0]
+        if a['reason']=='mixed_identity':
+            return
+        if stage=='placed' or reason=='wrong_pad':
+            if (tuple(stamps) != PHYSICAL_SEQUENCE[:-1]+(stage,) or not a['body_id'] or
                 not a['binding'] or a['binding']=='0' or
                 not a['contacts'][0]['finger'] or not a['after_dock'] or not a['object_id'] or not a['hand']):
                 a['reason'] = 'incomplete_evidence'
                 return
-        a.update(outcome=stage, reason=event['reason'].partition(';')[0])
+            pad = a['choice_fields']['pad']
+            if pad in PADS.values() or reason=='wrong_pad':
+                if (a['actual_pad'] not in PADS.values() or a['settled_pad']!=a['actual_pad'] or
+                    (a['actual_pad']==pad)!=(stage=='placed') or (stage=='placed' and reason!='placed') or
+                    not a['end_position_m'] or not a['settled_position_m'] or
+                    math.dist(a['end_position_m'],a['settled_position_m'])>MAX_REGRIP_DRIFT_M):
+                    a['reason'] = 'invalid_landing'
+                    return
+                if (a['stable_s'] or 0)<.25-1e-6 or stamps['settled']-stamps['released']<249999:
+                    a['reason'] = 'unstable'
+                    return
+        a.update(outcome=stage, reason=reason)
 
 
 def physical_durations(a):
@@ -225,9 +251,16 @@ def table_checks(drive, sessions, attempts, fixed_dt, route):
             if a['table_session']==i+1:
                 a['table_locked'] = table['locked']
                 if (a['outcome']=='placed' and table['approached'] and table['locked']
+                    and (not a['choice_fields']['attempt'] or a.get('verified_placement'))
                     and table['regripped_us'] is not None and table['resumed_us'] is not None
                     and table['exit_reason'] not in ('interrupted','dock_lost')):
                     table['completed_cycle'] = True
+
+
+def confirmation_ok(result):
+    # The recorded click may deliberately override the preceding candidate.
+    return (result['candidate']==result['selected'] if result['assisted']
+            else result['assist'] in ('MouseProxy','RightController'))
 
 
 def confirm_choice(c, item, index):
@@ -237,19 +270,87 @@ def confirm_choice(c, item, index):
              body_id=fields.get('id'), end_us=item['t_us'])
     c['stage_events']['choice_end'] = index
     c['assisted'] = c['assist'] in ASSISTED
-    c['matched'] = (c['selection']=='confirmed' and c['after_dock'] and
+    cue_ok = (fields.get('multi')=='1' and fields.get('requested')=='0' and c['pad']=='pending'
+              if c['multi'] else c['requested']==c['selected'] and c['pad']=='teal')
+    c['matched'] = (c['selection']=='confirmed' and c['after_dock'] and cue_ok and c['selected']!=0 and
                     c['attempt']>0 and fields.get('attempt')==str(c['attempt']) and
-                    c['requested']==c['selected']!=0 and fields.get('requested')==str(c['requested']) and
-                    c['body_id']==CHOICE_BODIES[c['selected']] and fields.get('pad')==c['pad']=='teal' and
-                    (c['candidate']==c['selected'] if c['assisted'] else c['assist'] in ('MouseProxy','RightController')))
+                    fields.get('requested')==str(c['requested']) and fields.get('pad')==c['pad'] and
+                    c['body_id']==CHOICE_BODIES[c['selected']] and confirmation_ok(c))
 
 
-def choice_result(c, physical, tables):
-    """Many valid placements can share one exit, joystick regrip and departure."""
+def pad_event(c, item, index):
+    fields = cup_fields(item['reason'])
+    stage = item['event']
+    if (not c['multi'] or not c['matched'] or stage in c['stage_events'] or
+        fields.get('attempt')!=str(c['attempt']) or fields.get('id')!=c['body_id'] or
+        (stage=='pad_end' and 'pad_start' not in c['stage_events'])):
+        c['invalidated_by'] = 'mixed_identity'
+        return
+    c['stage_events'][stage] = index
+    if stage=='pad_start':
+        return
+    assist = fields.get('assist','None')
+    result = dict(selection=item['reason'].partition(';')[0], selected=slot_number(fields.get('selected')),
+                  candidate=slot_number(fields.get('candidate')), assist=assist, assisted=assist in ASSISTED,
+                  pad=fields.get('pad'), end_us=item['t_us'])
+    result['matched'] = (result['selection']=='confirmed' and result['selected']!=0 and
+                         result['pad']==PADS[result['selected']] and confirmation_ok(result))
+    c['pad_choice'] = result
+    if result['matched']:
+        c['pad'] = result['pad']
+
+
+def check_regrips(c, physical):
+    # A new press alone is not a regrip. The cup must still rest on the previous
+    # pad, at the measured position, when a different constraint takes ownership.
+    wrong = None
+    bindings = set()
+    for n in c['physical_attempts']:
+        a = physical[n-1]
+        if (a['choice_fields']!=dict(attempt=str(c['attempt']),target=str(c['selected']),pad=c['pad']) or
+            a['table_session']!=c['table_session'] or a['body_id']!=c['body_id'] or a['reason']=='mixed_identity'):
+            return 'mixed_identity'
+        if a['outcome']=='incomplete':
+            return a['reason']
+        if not a['held']:
+            continue
+        key = a['binding']
+        if not key or not key.isdecimal() or len(key)>20 or int(key)<=0 or int(key) in bindings:
+            return 'mixed_identity'
+        bindings.add(int(key))
+        if wrong:
+            start, end = a['start_position_m'], wrong['end_position_m']
+            if (a['start_pad']!=wrong['actual_pad'] or start is None or end is None or
+                math.dist(start,end)>MAX_REGRIP_DRIFT_M or a['t_us']<=wrong['stages_us']['failed'] or
+                a['hand']!=wrong['hand'] or a['object_id']!=wrong['object_id']):
+                return 'invalid_regrip'
+            a['regrip_from'] = wrong['binding']
+            a['regrip_distance_m'] = math.dist(start,end)
+            c['regrasps'] += 1
+            wrong = None
+        if a['reason']=='wrong_pad':
+            wrong = a
+            c['wrong_placements'] += 1
+        elif a['outcome']=='placed':
+            if n!=c['physical_attempt']:
+                return 'mixed_identity'
+            c['corrections'] = int('regrip_from' in a)
+
+
+def placement_result(c, physical):
     if c['invalidated_by']:
         return c['invalidated_by']
     if not c['matched']:
         return 'mixed_identity' if c['selection']=='confirmed' else c['selection']
+    if c['multi']:
+        pad = c['pad_choice']
+        if not pad:
+            return 'missing_pad'
+        if not pad['matched']:
+            return 'mixed_identity' if pad['selection']=='confirmed' else pad['selection']
+        error = check_regrips(c,physical)
+        if error:
+            return error
     if not c['physical_attempt']:
         return 'no_grasp'
     a = physical[c['physical_attempt']-1]
@@ -260,9 +361,16 @@ def choice_result(c, physical, tables):
         return a['reason']
     if min(a['stable_s'] or 0, a['release_to_settle_s'] or 0)<.25-1e-6:
         return 'unstable'
+    a['verified_placement'] = c['placed'] = True
+    return 'placed'
+
+
+def choice_result(c, tables):
+    """Many valid placements can share one exit, joystick regrip and departure."""
+    if not c['placed']:
+        return c['result']
     table = tables[c['table_session']-1]
     table['linked_placements'] += 1
-    c['placed'] = True
     if c['replayed']:
         return 'replayed'
     if c['next_prompt']:
@@ -310,8 +418,14 @@ def summarize(session, drive, events, timeline=()):
         label = {'door_cleared':'Door', 'cup_attempt':'Cup'}.get(kind)
         if kind == 'park' and reason == 'in_zone':
             label = 'Dock'
+        if kind=='pad_end' and choice and choice['multi'] and reason.startswith('confirmed;'):
+            pad = cup_fields(reason).get('pad')
+            if pad in PADS.values():
+                label = 'Pad'+pad
         if label and look:
             baseline = 'Cup' if at_table else 'Dock' if passed else 'Door'
+            if kind=='pad_end':
+                baseline = 'PadB'
             if kind=='cup_attempt' and choice and choice['matched']:
                 # Three cups are visible. A generic "Cup" must not mask a wrong-side look.
                 label = CHOICE_LOOKS[choice['selected']]
@@ -333,7 +447,9 @@ def summarize(session, drive, events, timeline=()):
         if kind == 'choice_start':
             fields = cup_fields(reason)
             attempt = fields.get('attempt','')
-            choice = dict(attempt=int(attempt) if attempt.isdecimal() and len(attempt)<=10 else 0,
+            choice = dict(multi=fields.get('multi')=='1' and fields.get('requested')=='0',pad_choice=None,
+                          physical_attempts=[], wrong_placements=0, regrasps=0, corrections=0,
+                          attempt=int(attempt) if attempt.isdecimal() and len(attempt)<=10 else 0,
                           requested=slot_number(fields.get('requested')), pad=fields.get('pad'),
                           table_session=len(tables) if at_table else None, after_dock=docked and at_table,
                           start_us=int(stamp), end_us=None, stage_events=dict(choice_start=len(route)-1),
@@ -346,6 +462,8 @@ def summarize(session, drive, events, timeline=()):
                 choice['invalidated_by'] = 'mixed_identity'
             else:
                 confirm_choice(choice,item,len(route)-1)
+        elif kind in ('pad_start','pad_end') and choice:
+            pad_event(choice,item,len(route)-1)
         elif kind == 'door_cleared':
             passed = True
         elif kind in ('docked','dock_cancelled'):
@@ -363,14 +481,14 @@ def summarize(session, drive, events, timeline=()):
         elif kind == 'cup_attempt':
             fields = cup_fields(reason)
             mode = fields.get('mode',session.get('table_mode'))
-            center = [number(fields.get(k)) for k in ('x_m','y_m','z_m')]
             pending = dict(slot=fields.get('slot',slot), hand=fields.get('hand') or r['chair_part'],
                            mode=mode, pointer=fields.get('input'), reach_m=number(fields.get('reach_m')),
-                           start_position_m=center if None not in center else None,
+                           start_position_m=position(fields),
                            after_dock=docked and at_table, prior_look=look, held=False,
                            lifted=False, outcome='incomplete', reason='missing_end', t_us=int(stamp))
             if mode == 'physical':
-                pending.update(choice_fields={k:fields.get(k) for k in CHOICE_FIELDS},
+                pending.update(start_pad=fields.get('actual_pad'), actual_pad=None,
+                               choice_fields={k:fields.get(k) for k in CHOICE_FIELDS},
                                stages_us=dict(attempt=int(stamp)), stage_events=dict(attempt=len(route)-1),
                                contacts=[], binding=None, body_id=fields.get('id'), grasp=None, stable_s=None,
                                object_id=r['object_id'], precontact_look=None, table_locked=None,
@@ -379,7 +497,10 @@ def summarize(session, drive, events, timeline=()):
                 physical.append(pending)
                 # A missed grasp may be retried without reselecting the cup.
                 if choice and choice['matched']:
+                    if choice['multi'] and not choice['pad_choice']:
+                        choice['invalidated_by'] = 'missing_pad'
                     choice['physical_attempt'] = len(physical)
+                    choice['physical_attempts'].append(len(physical))
             else:
                 attempts.append(pending)
         elif pending and pending['mode']=='physical' and kind.startswith('cup_'):
@@ -393,9 +514,11 @@ def summarize(session, drive, events, timeline=()):
             pending = None
     for a in physical:
         physical_durations(a)
+    for c in linked:
+        c['result'] = placement_result(c,physical)
     table_checks(drive,tables,physical,number(session.get('fixed_dt_s')),route)
     for c in linked:
-        c['result'] = choice_result(c,physical,tables)
+        c['result'] = choice_result(c,tables)
     source = session['input_source']
     return dict(trial_id=trial, scene=session['scene_version'], build_sha=session.get('build_sha'),
                 input_source=source, provenance=session.get('provenance') or ('Replay' if source=='Replay' else 'unknown'),
@@ -405,6 +528,8 @@ def summarize(session, drive, events, timeline=()):
                 physical_attempts=physical, table_sessions=tables, linked_attempts=linked,
                 linked_placements=sum(t['linked_placements'] for t in tables),
                 linked_cycles=sum(t['linked_cycle'] for t in tables),
+                wrong_placements=sum(c['wrong_placements'] for c in linked),
+                regrasps=sum(c['regrasps'] for c in linked), corrections=sum(c['corrections'] for c in linked),
                 look_sources=sources, max_lead_s=MAX_LEAD_S,
                 candidate_comparison=scores or None, fresh_input_pairs=fresh_pairs)
 
@@ -438,9 +563,11 @@ def write_replay(path, summary, session, drive):
     for r in events:
         if r['event'].startswith('cup_'):
             values = cup_fields(r['reason'])
-            point = [number(values.get(k)) for k in ('x_m','y_m','z_m')]
-            if None not in point:
+            point = position(values)
+            if point:
                 r['cup_m'] = point
+            if 'actual_pad' in values:
+                r.update(pad=values.get('pad'), actual_pad=values['actual_pad'])
         if r['event']=='door_width' and not 0 < float(r['reason']) < 2:
             raise ValueError('Invalid door width')
     payload = json.dumps(dict(summary,frames=frames,dock=dock,events=events), separators=(',',':'), allow_nan=False)
@@ -472,10 +599,18 @@ def report(s):
     if s['linked_attempts']:
         yield (f"三目标选择 {len(s['linked_attempts'])} 次，指定杯落稳 {s['linked_placements']} 次，"
                f"完成重握并恢复驾驶 {s['linked_cycles']} 次。回放不重复计入重握。")
+    if any(c['multi'] for c in s['linked_attempts']):
+        yield (f"错垫落稳 {s['wrong_placements']} 次，原位重抓 {s['regrasps']} 次，"
+               f"纠正到目标垫 {s['corrections']} 次。")
     for c in s['linked_attempts']:
         mode = '回放原输入' if c['replayed'] else '辅助' if c['assisted'] else '直接确认' if c['matched'] else '未确认'
-        yield (f"三目标 {c['attempt']}　提示 {c['requested']}　候选 {c['candidate'] or '无'}　选择 {c['selected'] or '无'}"
-               f"　{mode} {c['assist']}　杯体 {c['body_id'] if c['matched'] else '无'}　杯垫 {c['pad']}　联动 {c['result']}")
+        cue = '自由选择' if c['multi'] else f"提示 {c['requested']}"
+        yield (f"三目标 {c['attempt']}　{cue}　候选 {c['candidate'] or '无'}　选择 {c['selected'] or '无'}"
+               f"　{mode} {c['assist']}　杯体 {c['body_id'] if c['matched'] else '无'}　联动 {c['result']}")
+        if c['multi']:
+            p = c['pad_choice']
+            yield (f"  杯垫候选 {PADS.get(p['candidate'],'无')}　确认 {p['pad'] if p['matched'] else '无'}"
+                   f"　{p['assist']}　{p['selection']}") if p else '  缺少杯垫确认'
     def seconds(t):
         return f'{t:.3f} s' if t is not None else '缺测'
     for i,a in enumerate(s['physical_attempts'],1):
@@ -485,6 +620,11 @@ def report(s):
         if look:
             obs += '　' + {None:'输入年龄未知',True:'输入在窗内',False:'输入已过期'}[look['fresh_input']]
         yield f"Unity 物理取放 {i}　{a['slot']}　{a['hand']}　{a['outcome']} / {a['reason']}"
+        if a['choice_fields']['pad'] in PADS.values():
+            yield f"  目标垫 {a['choice_fields']['pad']}　结束时支撑 {a['actual_pad'] or '缺测'}"
+        if 'regrip_from' in a:
+            yield (f"  原位重抓　约束 {a['regrip_from']} → {a['binding']}　"
+                   f"两次操作之间位移 {a['regrip_distance_m']*1000:.2f} mm")
         yield f"  首触前观察 {obs}　触指 {fingers or '无记录'}　约束 {a['binding'] or '无记录'}"
         yield (f"  接触至持有 {seconds(a['contact_to_hold_s'])}　持有至释放 {seconds(a['hold_to_release_s'])}"
                f"　释放至落稳 {seconds(a['release_to_settle_s'])}")
@@ -502,7 +642,7 @@ def report(s):
     if not s['candidate_comparison']:
         yield '缺少可配对的先前目标，未比较候选。'
     if s['linked_attempts'] and s['candidate_comparison']:
-        yield '三目标取杯的路线基准固定为中间杯。'
+        yield '三目标取杯的路线基准固定为中间杯。多杯垫选择的基准固定为 B 垫。'
     for source, score in (s['candidate_comparison'] or {}).items():
         yield (f"{source} 离线事件对照 {score['paired']} 对，路线阶段命中 {score['route_hits']}，"
                f"先前目标命中 {score['look_hits']}，确认输入年龄在窗内 {s['fresh_input_pairs'][source]} 对。仅计事件，不能证明驾驶收益。")

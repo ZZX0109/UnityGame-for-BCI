@@ -68,7 +68,8 @@ namespace Neuralife.Wheelchair
             {
                 var r = line.Split(',');
                 if (r.Length != 8 || r[0] != TrialId) throw new InvalidDataException("Invalid replay event");
-                if (PhysicalTable && (r[3] == "choice_start" || r[3] == "choice_end"))
+                if (PhysicalTable && (r[3] == "choice_start" || r[3] == "choice_end" ||
+                    r[3] == "pad_start" || r[3] == "pad_end"))
                     boundaries.Enqueue((long.Parse(r[1],CultureInfo.InvariantCulture),r[3]));
                 if (PhysicalTable && (r[3] == "table_enter" || (r[3] == "table_exit" && r[6] != "dock_lost")))
                 {

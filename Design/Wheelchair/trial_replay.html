@@ -70,9 +70,10 @@ footer{overflow-wrap:anywhere}footer p{margin-top:5px}
 'use strict';
 const $=id=>document.getElementById(id), set=(id,v)=>$(id).textContent=v;
 const s=JSON.parse($('record').textContent), f=s.frames, e=s.events, last=f.length-1;
-const names={drive_enabled:'启用驾驶',drive_disabled:'停止驾驶',input_valid:'输入有效',input_lost:'输入中断',door_cleared:'通过门框',door_width:'调整门宽',blocked_start:'行进受阻',blocked_end:'受阻结束',park:'主动驻车',docked:'已停靠',dock_cancelled:'撤销停靠',table_enter:'进入取物模式',table_exit:'退出取物模式',table_denied:'暂不可取物',choice_start:'提示目标',choice_end:'选择结果',cup_reset:'重置杯子',cup_attempt:'尝试拿杯',cup_contact:'接触杯子',cup_held:'持有杯子',cup_transported:'搬运到杯垫',cup_released:'释放杯子',cup_settled:'落稳',cup_lifted:'抬起杯子',cup_placed:'放回杯子',cup_failed:'取放失败',desktop_mode:'切换控制方式'};
+const names={drive_enabled:'启用驾驶',drive_disabled:'停止驾驶',input_valid:'输入有效',input_lost:'输入中断',door_cleared:'通过门框',door_width:'调整门宽',blocked_start:'行进受阻',blocked_end:'受阻结束',park:'主动驻车',docked:'已停靠',dock_cancelled:'撤销停靠',table_enter:'进入取物模式',table_exit:'退出取物模式',table_denied:'暂不可取物',choice_start:'选择杯子',choice_end:'杯子选择结果',pad_start:'选择杯垫',pad_end:'杯垫选择结果',cup_reset:'重置杯子',cup_attempt:'尝试拿杯',cup_contact:'接触杯子',cup_held:'持有杯子',cup_transported:'搬运到杯垫',cup_released:'释放杯子',cup_settled:'落稳',cup_lifted:'抬起杯子',cup_placed:'放回杯子',cup_failed:'取放失败',desktop_mode:'切换控制方式'};
 const reasons={position:'位置超出范围',heading:'航向偏差过大',in_zone:'位于停靠区',before_door:'尚未过门',not_docked:'尚未停靠',interrupted:'输入中断',out_of_reach:'超出范围',missed:'未命中',no_contact:'未接触',no_binding:'未形成约束',not_carried:'未完成搬运',incomplete_evidence:'阶段记录不全',missing_end:'缺少结束事件',mixed_identity:'对象、手侧或约束不一致',lost_grip:'失去抓握',lost_constraint:'约束丢失',slipped:'滑脱',invalid_contact:'接触无效',unstable:'未能落稳',not_lifted:'未抬起',off_pad:'偏离放置区',dropped:'提前松手',left:'左侧',right:'右侧',center:'中间'};
 Object.assign(reasons,{start:'开始选择',confirmed:'已确认',wrong_target:'选择错误',wrong_cup:'抓错杯子',placed:'指定杯落稳',miss:'未选中',cancelled:'取消',timeout:'超时',
+  wrong_pad:'放错杯垫',missing_pad:'缺少杯垫确认',invalid_landing:'落点与记录不符',invalid_regrip:'重抓位置不连续',
   no_grasp:'未发起抓取',incomplete_cycle:'联动未完成',completed:'完整联动',replayed:'回放复现放置',cup_reset:'已重置',
   choice_start:'已更换提示',input_lost:'输入中断',table_enter:'新一轮停靠',dock_cancelled:'停靠已取消',hand:'手动握杆'});
 const source={MouseProxy:'鼠标确认',RightController:'右手柄确认',None:'未使用',HeadDirection:'头向',SimulatedMouse:'模拟鼠标',OpenXREye:'OpenXR 眼动通道',Off:'关闭'};
@@ -100,11 +101,13 @@ const buttons=e.map((r,j)=>{
 // Keep the event index even for simultaneous touches in one physics step.
 const physical=s.physical_attempts, tasks=s.table_sessions, linked=s.linked_attempts||[];
 const slot=n=>['未命中','左侧蓝杯','中间金杯','右侧粉杯'][n]||'未知';
+const pad=n=>['未命中','A','B','C'][n]||'未知';
+const support=name=>['A','B','C'].includes(name)?name:'无支撑记录';
 const mode=c=>(c.replayed?'原试次 · ':'')+lookup(source,c.assist)+(c.assisted?'辅助':'');
-function stageButtons(box,stages){
+function stageButtons(box,stages,caption){
   for(const idx of Object.values(stages)){
     const button=document.createElement('button');
-    button.textContent=label(e[idx])+' '+sec(e[idx].t_us);
+    button.textContent=(caption||label(e[idx]))+' '+sec(e[idx].t_us);
     button.onclick=()=>buttons[idx].click();
     box.append(button);
   }
@@ -119,16 +122,33 @@ if(physical.length||linked.length){
   const panel=$('grasp');
   panel.hidden=false;
   if(linked.length) $('summary').textContent+='　指定杯落稳 '+s.linked_placements+' 次　重握后恢复驾驶 '+s.linked_cycles+' 次';
+  if(linked.some(c=>c.multi)) $('summary').textContent+='　错垫 '+s.wrong_placements+' 次　原位重抓 '+s.regrasps+' 次　纠正 '+s.corrections+' 次';
   linked.forEach(c=>{
     const box=document.createElement('div'), heading=document.createElement('b'), line=document.createElement('p');
     box.className='selection';
     heading.textContent='选择 '+c.attempt+'　'+lookup(reasons,c.result)+'　'+mode(c);
-    line.textContent='提示 '+slot(c.requested)+'　候选 '+slot(c.candidate)+'　确认 '+slot(c.selected)+
-      (c.matched?'　杯体 '+c.body_id+' → 青色杯垫':'')+(c.physical_attempt?'　取放记录 '+c.physical_attempt:'');
+    line.textContent=(c.multi?'自由选杯':'提示 '+slot(c.requested))+'　候选 '+slot(c.candidate)+'　确认 '+slot(c.selected)+
+      (c.matched?'　杯体 '+c.body_id+(c.multi?'':' → 青色杯垫'):'');
     box.append(heading,line);
+    if(c.multi){
+      const dest=document.createElement('p'), p=c.pad_choice;
+      dest.textContent=p?'杯垫候选 '+pad(p.candidate)+'　确认 '+(p.matched?p.pad:'无')+'　'+mode(p):'缺少杯垫确认';
+      box.append(dest);
+      const landings=(c.physical_attempts||[]).map(n=>physical[n-1]).filter(a=>a.reason==='wrong_pad'||a.outcome==='placed');
+      if(landings.length){
+        const route=document.createElement('p');
+        route.textContent='落垫顺序　'+landings.map(a=>support(a.actual_pad)).join(' → ')+
+          '　错垫 '+c.wrong_placements+' 次　原位重抓 '+c.regrasps+' 次　纠正 '+c.corrections+' 次';
+        box.append(route);
+      }
+    }
     stageButtons(box,c.stage_events);
-    const grasp=physical[c.physical_attempt-1];
-    if(grasp) stageButtons(box,{attempt:grasp.stage_events.attempt});
+    for(const n of c.physical_attempts||[]){
+      const a=physical[n-1];
+      stageButtons(box,{attempt:a.stage_events.attempt},a.regrip_from?'重抓 '+n:'取杯 '+n);
+      if(a.reason==='wrong_pad') stageButtons(box,{failed:a.stage_events.failed},'错放到 '+support(a.actual_pad));
+      if(a.outcome==='placed') stageButtons(box,{placed:a.stage_events.placed},a.regrip_from?'纠正落稳':'落稳');
+    }
     if(c.linked_cycle){
       const t=tasks[c.table_session-1].regripped_us;
       const j=e.findIndex(r=>r.t_us===t && r.event==='drive_enabled' && r.reason==='hand');
@@ -147,6 +167,9 @@ if(physical.length||linked.length){
     function note(text){const p=document.createElement('p');p.textContent=text;box.append(p)}
     const fingers=[...new Set(a.contacts.map(c=>c.finger).filter(Boolean))];
     const time=v=>v==null?'缺测':v.toFixed(3)+' s';
+    if(a.actual_pad) note('目标杯垫 '+a.choice_fields.pad+'　结束时支撑 '+support(a.actual_pad));
+    if(a.regrip_from) note('原位重抓　约束 '+a.regrip_from+' → '+a.binding+
+      '　两次操作之间位移 '+(a.regrip_distance_m*1000).toFixed(2)+' mm');
     note('首触前观察　'+lookText(a.precontact_look));
     note('触指 '+(fingers.join('、')||'未记录')+'　约束 '+(a.binding||'未记录')+'　接触至持有 '+time(a.contact_to_hold_s)+'　释放至落稳 '+time(a.release_to_settle_s));
     if(table && a.outcome==='placed' && !physical.slice(n+1).some(next=>next.table_session===a.table_session)){
@@ -183,12 +206,18 @@ function draw(index,chosen){
   $('right').setAttribute('x',width/2);
   const latest=history.find(a=>a.cup_m || a.event==='choice_start' || a.event==='table_enter');
   const a=latest?.cup_m?latest:null, p=a?.cup_m;
-  const choice=linked.find(c=>c.stage_events.choice_start===j || c.stage_events.choice_end===j);
+  const choice=linked.find(c=>c.stage_events[r?.event]===j);
   $('cup').setAttribute('visibility',p?'visible':'hidden');
   if(p){ $('cup').setAttribute('cx',p[0]); $('cup').setAttribute('cy',p[2]) }
   if(choice){
-    set('item','提示 '+slot(choice.requested)+(r.event==='choice_start'?'':'　候选 '+slot(choice.candidate)+'　确认 '+slot(choice.selected)+'　'+mode(choice)));
-  }else set('item',a?'最近杯子事件　'+label(a)+(p?' · XYZ '+p.map(pos).join(', ')+' m':' · 坐标缺测'):'暂无取放记录');
+    if(r.event.startsWith('pad_')){
+      const dest=choice.pad_choice;
+      set('item','杯体 '+choice.body_id+(r.event==='pad_start'?'　等待选择杯垫':
+        '　候选垫 '+pad(dest.candidate)+'　确认 '+(dest.matched?dest.pad:'无')+'　'+mode(dest)));
+    }else set('item',(choice.multi?'自由选杯':'提示 '+slot(choice.requested))+
+      (r.event==='choice_start'?'':'　候选 '+slot(choice.candidate)+'　确认 '+slot(choice.selected)+'　'+mode(choice)));
+  }else set('item',a?'最近杯子事件　'+label(a)+(a.pad?'　目标 '+a.pad+'　支撑 '+support(a.actual_pad):'')+
+    (p?' · XYZ '+p.map(pos).join(', ')+' m':' · 坐标缺测'):'暂无取放记录');
 }
 function stop(){playing=false; cancelAnimationFrame(raf); set('play',i===last?'重播':'播放')}
 function run(now){

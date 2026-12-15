@@ -10,17 +10,40 @@ namespace Neuralife.Wheelchair
         readonly SeatedDriver driver;
         readonly Transform cup, pad;
         readonly Vector3 spawn, originalPad;
-        readonly Color originalColor;
+        readonly Color originalColor, originalPadColor;
+        readonly Vector3 padScale;
+        Transform shelf;
+        const float ShelfRise = .14f;
+        public Transform[] Pads { get; private set; }
+        public bool Multi { get; private set; }
+        public int SelectedPad { get; private set; }
+        public bool NeedsCorrection { get; private set; }
+        public bool ChoosingPad => pending == "pad_end";
+        internal static string PadName(int slot) => slot switch { 1=>"A", 2=>"B", 3=>"C", _=>"none" };
+        internal string Destination => Multi ? PadName(SelectedPad) : "teal";
+        // Maintain the original 14 cm lift above the highest support.
+        internal float CarryY => pad.GetComponent<Renderer>().bounds.max.y + halfHeight + .14f;
         public Transform[] Options { get; private set; }
         public int SelectedSlot { get; private set; }
         public int Attempt { get; private set; }
         int cue;
         Plane carryPlane;
-        bool awaitingSelection;
+        string pending;
         public bool Guided => Attempt != 0;
-        public bool AwaitingSelection => awaitingSelection;
-        public string SelectionHint { get; private set; }
-        internal string LinkFields => Guided ? ";attempt="+Attempt+";target="+SelectedSlot+";pad=teal" : "";
+        public bool AwaitingSelection => pending != null;
+        string selectionHint;
+        public string SelectionHint
+        {
+            get
+            {
+                if (!Multi || !Holding) return selectionHint;
+                int over = PadAt(Options[SelectedSlot-1].position);
+                return over != 0 ? "Above "+PadName(over)+"   |   Target "+Destination :
+                    "Carry to highlighted pad "+Destination;
+            }
+            private set => selectionHint = value;
+        }
+        internal string LinkFields => Guided ? ";attempt="+Attempt+";target="+SelectedSlot+";pad="+Destination : "";
         internal static int BodyId(int slot) => slot switch {
             1 => 403, 2 => 404, 3 => 405, _ => throw new System.ArgumentOutOfRangeException(nameof(slot))
         };
@@ -37,7 +60,7 @@ namespace Neuralife.Wheelchair
         bool legacyHolding;
         string legacyStatus;
         public bool Holding { get => physics ? physics.Bound : legacyHolding; private set => legacyHolding = value; }
-        public bool CanExit => physics ? !physics.Busy : !Holding;
+        public bool CanExit => physics ? !physics.Busy && !NeedsCorrection : !Holding;
         public string Status { get => physics ? physics.Status : legacyStatus; private set => legacyStatus = value; }
         internal float Radius => radius;
         internal void Step(float dt) { if (physics) physics.Step(dt); }
@@ -51,6 +74,8 @@ namespace Neuralife.Wheelchair
             pad = room.transform.Find("Placement pad");
             spawn = cup.position;
             originalPad = pad.position;
+            padScale = pad.localScale;
+            originalPadColor = pad.GetComponent<Renderer>().material.color;
             originalColor = cup.GetComponent<Renderer>().material.color;
             table = room.transform.Find("Table").GetComponent<Renderer>().bounds;
             var size = cup.GetComponent<Renderer>().bounds.extents;
@@ -89,8 +114,13 @@ namespace Neuralife.Wheelchair
                     Options = new[] { Object.Instantiate(cup,cup.parent), cup, Object.Instantiate(cup,cup.parent) };
                     Options[0].name = "Cup left";
                     Options[2].name = "Cup right";
+                    Pads = new[] { Object.Instantiate(pad,pad.parent),pad,Object.Instantiate(pad,pad.parent) };
+                    Pads[0].name = "Pad A";
+                    Pads[2].name = "Pad C";
                     physics = cup.gameObject.AddComponent<PhysicalCup>();
-                    physics.Configure(this,driver,pad);
+                    physics.Configure(this,driver);
+                    Pads[0].gameObject.SetActive(false);
+                    Pads[2].gameObject.SetActive(false);
                     Options[0].gameObject.SetActive(false);
                     Options[2].gameObject.SetActive(false);
                 }
@@ -112,20 +142,45 @@ namespace Neuralife.Wheelchair
         }
 
         // Only reset unconstrained bodies on explicit task setup. The 150 mm
-        // spacing clears each neighbouring handle. The pad is right of the row.
-        void SetLayout(bool triple)
+        // spacing clears each neighbouring handle. V4 keeps its original pad.
+        void SetLayout(bool triple,bool multi=false)
         {
-            Attempt = SelectedSlot = cue = 0;
-            awaitingSelection = false;
-            SelectionHint = null;
-            pad.position = triple ? new Vector3(2.05f,originalPad.y,4.13f) : originalPad;
+            Attempt = SelectedSlot = SelectedPad = cue = 0;
+            pending = SelectionHint = null;
+            NeedsCorrection = false;
+            Multi = multi;
+            // The raised rear row is visible behind the three cup bodies. The
+            // shoulder limit and hand-to-handle offset remain unchanged.
+            if (multi && !shelf)
+            {
+                shelf = GameObject.CreatePrimitive(PrimitiveType.Cube).transform;
+                shelf.name = "Placement shelf";
+                shelf.gameObject.layer = 2;
+                shelf.SetParent(pad.parent,false);
+                shelf.position = new Vector3(2.15f,table.max.y+ShelfRise/2,4.36f);
+                shelf.localScale = new Vector3(.138f,ShelfRise,.44f);
+                shelf.GetComponent<Collider>().contactOffset = .0005f;
+                Paint(shelf,new Color(.22f,.29f,.35f));
+            }
+            if (shelf) shelf.gameObject.SetActive(multi);
+            for (int i=0; i<Pads.Length; ++i)
+            {
+                var place = Pads[i];
+                place.gameObject.SetActive(multi || place == pad);
+                if (!place.gameObject.activeSelf) continue;
+                place.position = multi ? new Vector3(2.135f,originalPad.y+ShelfRise,4.36f+(1-i)*.12f) :
+                    triple ? new Vector3(2.05f,originalPad.y,4.13f) : originalPad;
+                place.localScale = multi ? new Vector3(.11f,padScale.y,.11f) : padScale;
+                Paint(place,multi ? TableChoice.PadTint(i+1) : originalPadColor);
+            }
             for (int i=0; i<Options.Length; ++i)
             {
                 var item = Options[i];
                 item.gameObject.SetActive(triple || item == cup);
                 if (!item.gameObject.activeSelf) continue;
                 Paint(item,triple ? TableChoice.Tint(i+1) : originalColor);
-                Vector3 point = triple ? new Vector3(2.05f,spawn.y,4.44f+(1-i)*.15f) : spawn;
+                Vector3 point = multi ? new Vector3(2.04f,spawn.y,4.40f+(1-i)*.15f) :
+                    triple ? new Vector3(2.05f,spawn.y,4.44f+(1-i)*.15f) : spawn;
                 PhysicalCup.ResetPose(item.GetComponent<Rigidbody>(),point);
             }
             physics.SelectCup(cup);
@@ -144,37 +199,83 @@ namespace Neuralife.Wheelchair
         bool Choose(TableCommand input)
         {
             if (!physics || !CanExit || !input.ValidChoice) return false;
+            string details = ";attempt="+input.attempt;
             if (input.action == "choice_start")
             {
-                if (awaitingSelection || input.attempt <= Attempt) return false;
-                SetLayout(true);
+                if (AwaitingSelection || input.attempt <= Attempt) return false;
+                SetLayout(true,input.multi);
                 Attempt = input.attempt;
                 cue = input.requested;
-                awaitingSelection = true;
-                log.Table(input);
-                log.Event("choice_start","start;attempt="+Attempt+";requested="+cue+";pad=teal");
-                return true;
+                pending = "choice_end";
+                details += ";requested="+cue+(Multi ? ";pad=pending;multi=1" : ";pad=teal");
             }
-            if (!awaitingSelection || input.attempt != Attempt || input.requested != cue) return false;
-            awaitingSelection = false;
-            log.Table(input);
-            if (input.reason == "confirmed")
+            else
             {
-                SelectedSlot = input.selected;
-                slot = SelectedSlot == 1 ? "left" : SelectedSlot == 2 ? "center" : "right";
-                var selected = Options[SelectedSlot-1];
-                physics.SelectCup(selected);
-                // The pointer moves from the centre of the cup to the pad surface.
-                // Project onto that plane continuously, avoiding a jump at the pad edge.
-                Vector3 delta = selected.position - pad.position;
-                carryPlane = new Plane(new Vector3(0,delta.z,-delta.y),pad.position);
-                SelectionHint = "Take "+slot.ToUpperInvariant()+" cup to teal pad";
+                if (input.action != pending || input.attempt != Attempt || input.requested != cue ||
+                    Multi != input.multi) return false;
+                pending = null;
+                bool confirmed = input.reason == "confirmed";
+                string selection = ";selected="+input.selected+";assist="+input.assist+";candidate="+input.candidate;
+                if (input.action == "choice_end")
+                {
+                    if (confirmed)
+                    {
+                        SelectedSlot = input.selected;
+                        slot = SelectedSlot == 1 ? "left" : SelectedSlot == 2 ? "center" : "right";
+                        physics.SelectCup(Options[SelectedSlot-1]);
+                        if (Multi) pending = "pad_start";
+                    }
+                    details += ";requested="+cue+selection+";id="+(confirmed ? BodyId(SelectedSlot) : 0)+
+                        (Multi ? ";pad=pending;multi=1" : ";pad=teal");
+                }
+                else if (input.action == "pad_start")
+                {
+                    pending = "pad_end";
+                    details += ";id="+BodyId(SelectedSlot);
+                }
+                else
+                {
+                    SelectedPad = confirmed ? input.selected : 0;
+                    // Retain a visual cue for the confirmed destination. All pads
+                    // remain solid and valid landing surfaces, even when dimmed.
+                    if (confirmed)
+                        for (int i=0; i<Pads.Length; ++i)
+                            if (i+1 != SelectedPad)
+                                Paint(Pads[i],Color.Lerp(TableChoice.PadTint(i+1),Color.black,.65f));
+                    details += selection+";id="+BodyId(SelectedSlot)+";pad="+Destination;
+                }
+                if (!AwaitingSelection)
+                {
+                    if (confirmed)
+                    {
+                        PrepareCarry(Options[SelectedSlot-1].position);
+                        SelectionHint = "Take "+slot.ToUpperInvariant()+" cup to pad "+Destination;
+                    }
+                    else SelectionHint = input.reason+"  |  choose again";
+                }
             }
-            else SelectionHint = input.reason+"  |  choose again";
-            log.Event("choice_end",input.reason+";attempt="+Attempt+";requested="+cue+
-                ";selected="+input.selected+";assist="+input.assist+";candidate="+input.candidate+
-                ";id="+(SelectedSlot==0 ? 0 : BodyId(SelectedSlot))+";pad=teal");
+            log.Table(input);
+            log.Event(input.action,(input.action.EndsWith("_start") ? "start" : input.reason)+details);
             return true;
+        }
+
+        // Use the actual starting pose for each grip. No reset or pose write is
+        // permitted between an incorrect landing and its correction.
+        internal void PrepareCarry(Vector3 start)
+        {
+            var goal = Multi ? Pads[SelectedPad-1].position : pad.position;
+            Vector3 d = start-goal;
+            // First transfer crosses the shelf front. A regrip moves along the shelf.
+            var normal = Multi && Mathf.Abs(d.x)>.05f ?
+                new Vector3(-d.y,d.x,0) : new Vector3(0,d.z,-d.y);
+            carryPlane = new Plane(normal.sqrMagnitude > 1e-6f ? normal : Vector3.up,goal);
+        }
+
+        internal void Landed(int actual)
+        {
+            NeedsCorrection = actual != SelectedPad;
+            SelectionHint = NeedsCorrection ? "Wrong pad "+PadName(actual)+"  |  Regrip the same cup, move to "+Destination :
+                "Placed on "+Destination+"  |  C exit and regrip stick";
         }
 
         internal void Exit(bool interrupted)
@@ -193,8 +294,25 @@ namespace Neuralife.Wheelchair
         }
 
         float PadDistance(Vector3 p) => Vector2.Distance(new Vector2(p.x,p.z),new Vector2(pad.position.x,pad.position.z));
-        internal float RestY(Vector3 p) => (PadDistance(p) < padRadius + radius ?
-            pad.GetComponent<Renderer>().bounds.max.y : table.max.y) + halfHeight;
+        internal float RestY(Vector3 p)
+        {
+            if (Multi && p.x < shelf.position.x - shelf.localScale.x*.5f) return spawn.y;
+            return Multi || PadDistance(p) < padRadius + radius ?
+                pad.GetComponent<Renderer>().bounds.max.y+halfHeight : table.max.y+halfHeight;
+        }
+
+        // The complete cup footprint must be within a single disk.
+        internal int PadAt(Vector3 p)
+        {
+            if (!Multi) return PadDistance(p) + radius <= padRadius ? 2 : 0;
+            for (int i=0; i<Pads.Length; ++i)
+            {
+                var offset = p-Pads[i].position;
+                float limit = Pads[i].localScale.x*.5f-radius;
+                if (offset.x*offset.x+offset.z*offset.z <= limit*limit) return i+1;
+            }
+            return 0;
+        }
 
         void Finish(string outcome)
         {
@@ -208,7 +326,7 @@ namespace Neuralife.Wheelchair
             driver.ReachCup(cup.position + GripOffset,0);
         }
 
-        internal bool OnPad(Vector3 p) => PadDistance(p) + radius <= padRadius;
+        internal bool OnPad(Vector3 p) => PadAt(p) != 0;
 
         // Same shoulder assumption as Design/Wheelchair/reach_check.py. Check the
         // centre and the side grip together, both at acquisition and while moving.
@@ -239,9 +357,14 @@ namespace Neuralife.Wheelchair
 
         internal bool Aim(Ray ray,out Vector3 target)
         {
-            var aimPlane = Guided && Holding ? carryPlane : new Plane(Vector3.up,spawn);
+            var aimHeight = Multi && ChoosingPad ? pad.position :
+                Multi && SelectedSlot > 0 ? Options[SelectedSlot-1].position : spawn;
+            var aimPlane = Guided && Holding ? carryPlane : new Plane(Vector3.up,aimHeight);
             bool hit = aimPlane.Raycast(ray,out float distance);
             target = ray.GetPoint(distance);
+            if (Multi && Holding && new Plane(Vector3.up,pad.position).Raycast(ray,out float shelfHit) &&
+                PadAt(ray.GetPoint(shelfHit)) != 0)
+                target = ray.GetPoint(shelfHit);
             if (Holding && !Guided && new Plane(Vector3.up,pad.position).Raycast(ray,out float padHit) &&
                 PadDistance(ray.GetPoint(padHit)) <= padRadius)
                 target = ray.GetPoint(padHit);
@@ -251,10 +374,10 @@ namespace Neuralife.Wheelchair
         internal bool Apply(TableCommand input)
         {
             if (!room.AtTable || room.Authorized) return false;
-            if (input.IsChoice) return (room.Task.Docked || input.action == "choice_end") && Choose(input);
-            if (!room.Task.Docked || awaitingSelection || !(input.reach > 0 && input.reach <= 2)) return false;
+            if (input.IsChoice) return (room.Task.Docked || input.action == "choice_end" || input.action == "pad_end") && Choose(input);
+            if (!room.Task.Docked || AwaitingSelection || !(input.reach > 0 && input.reach <= 2)) return false;
             // Failed confirmation never falls back to free grabbing. T starts a new layout.
-            if (Guided && (SelectedSlot == 0 || Status == "placed")) return true;
+            if (Guided && (SelectedSlot == 0 || (Multi && SelectedPad == 0) || Status == "placed")) return true;
             log?.Table(input);
             if (!physics && Holding && !input.held)
             {

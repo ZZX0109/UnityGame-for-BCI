@@ -26,8 +26,20 @@ namespace Neuralife.Wheelchair
         TrialRecorder log;
         Transform handle;
         Rigidbody body;
-        CupPadContact pad;
-        Vector3 destination, start;
+        CupPadContact[] supports;
+        int ActualPad
+        {
+            get
+            {
+                int place = desk.PadAt(body.position);
+                return place != 0 && supports[place-1].Supported ? place : 0;
+            }
+        }
+        void WatchCup()
+        {
+            foreach (var surface in supports) surface.Watch(body);
+        }
+        Vector3 destination, start, graspOffset;
         bool pressed, lifting, transported, released, descending;
         float elapsed, stable, reach, closure;
         int level;
@@ -42,15 +54,28 @@ namespace Neuralife.Wheelchair
         public float Slip { get; private set; }
         public int ContactMask { get; private set; }
         public string Hint => $"Drive locked  |  {Status}  |  {(Bound ? "Joint" : "Free")}  |  slip {Slip*1000:F1} mm\n" +
-            (released ? "Wait for the cup to settle on the pad\n" :
-             !Busy && desk.Guided && Status == "out_of_reach" ? "C exit and dock closer to the table\n" :
-             !Busy && desk.Guided ? (Status == "placed" ? "C exit then grip stick   T another trial\n" :
-              desk.SelectedSlot == 0 ? "T choose again   C exit\n" : "Hold left on confirmed cup   Carry to teal pad\n") :
-             !Busy ? "T three cups   Hold left on cup   1/2/3 reset   C exit\n" :
-             !Bound ? "Keep holding until Joint appears\n" :
-             !lifting ? "Press E to lift   Wait until Lifted before moving\n" :
-             !desk.OnPad(body.position) ? "Move above the teal pad   Keep holding\n" :
-             Status == "Lowered" ? "Release the cup on the pad\n" : "Press Q to lower   Release only when Lowered\n");
+            NextAction()+"\n";
+
+        string NextAction()
+        {
+            if (released) return "Wait for the cup to settle";
+            if (!Busy)
+            {
+                if (desk.NeedsCorrection) return $"Regrip here   E lift   Q lower on {desk.Destination}   Esc abort";
+                if (!desk.Guided) return "P cup + pad    T three cups    Hold cup    C exit";
+                if (Status == "out_of_reach") return "C exit and dock closer to the table";
+                if (Status == "placed") return "C exit then regrip stick   P new pair";
+                if (desk.SelectedSlot == 0 || desk.Multi && desk.SelectedPad == 0)
+                    return (desk.Multi ? "P" : "T")+" choose again   C exit";
+                return "Hold selected cup   Move to "+desk.Destination+" pad";
+            }
+            if (!Bound) return "Keep holding until Joint appears";
+            if (!lifting) return "Press E to lift   Wait until Lifted before moving";
+            int over = desk.PadAt(body.position);
+            if (over==0) return "Move above "+desk.Destination+" pad   Keep holding";
+            if (desk.Multi && over!=desk.SelectedPad) return "Wrong pad   Aim for "+desk.Destination+"   E to lift if lowered";
+            return Status=="Lowered" ? "Release the cup on the pad" : "Press Q to lower   Release only when Lowered";
+        }
 
         // Ignore Raycast is excluded from the vehicle's layer-0 sweep, but collides with the support.
         static Collider Hull(Transform part)
@@ -81,13 +106,17 @@ namespace Neuralife.Wheelchair
             return spec;
         }
 
-        internal void Configure(TableCup task, SeatedDriver seated, Transform support)
+        internal void Configure(TableCup task, SeatedDriver seated)
         {
             desk = task;
             driver = seated;
             skin = new ElenaGripContacts(driver.Fingers);
-            Hull(support);
-            pad = support.gameObject.AddComponent<CupPadContact>();
+            supports = new CupPadContact[task.Pads.Length];
+            for (int i=0;i<supports.Length;i++)
+            {
+                Hull(task.Pads[i]);
+                supports[i] = task.Pads[i].gameObject.AddComponent<CupPadContact>();
+            }
             var specs = new PhysicalGraspBody[task.Options.Length];
             for (int i=0; i<specs.Length; ++i)
                 specs[i] = Prepare(task.Options[i],TableCup.BodyId(i+1));
@@ -113,7 +142,7 @@ namespace Neuralife.Wheelchair
             Id = spec.objectId;
             body = spec.body;
             handle = cup.Find("Cup grip");
-            pad.Watch(body);
+            WatchCup();
             Slip = 0;
             Status = "Aim at cup";
         }
@@ -136,7 +165,7 @@ namespace Neuralife.Wheelchair
         {
             if (Busy || Bound) return;
             ResetPose(body,p);
-            pad.Watch(body);
+            WatchCup();
             Status = "Aim at cup";
         }
 
@@ -154,7 +183,8 @@ namespace Neuralife.Wheelchair
         {
             Vector3 p = body.position;
             log.Event(kind,reason+";mode=physical;hand=Right;id="+Id+";x_m="+F(p.x)+
-                ";y_m="+F(p.y)+";z_m="+F(p.z)+extra+desk.LinkFields,"Elena_R/Cup");
+                ";y_m="+F(p.y)+";z_m="+F(p.z)+extra+desk.LinkFields+
+                (desk.Multi ? ";actual_pad="+TableCup.PadName(ActualPad) : ""),"Elena_R/Cup");
         }
 
         internal void Input(TableCommand input,bool hit,Vector3 p,string slot)
@@ -178,6 +208,10 @@ namespace Neuralife.Wheelchair
                 { Finish("wrong_cup"); return; }
                 if ((p-start).magnitude > desk.Radius || Vector3.Angle(body.rotation*Vector3.up,Vector3.up)>10)
                 { Finish("missed"); return; }
+                if (desk.Multi) desk.PrepareCarry(start);
+                // Keep the commanded rigid grip fixed. A small support impact must
+                // not be fed back to the palm target as an extra wrist movement.
+                graspOffset = body.rotation * TableCup.GripOffset;
                 destination = start;
                 Status = "Reaching";
             }
@@ -192,13 +226,14 @@ namespace Neuralife.Wheelchair
                 level = Mathf.Clamp(level + (input.up ? 1 : -1),0,desk.Guided ? 1 : 3);
                 descending = input.down && level == 0;
             }
-            if (level > 0 && lifting && !input.down)
+            if (level > 0 && lifting && !input.down && (!desk.Multi || body.position.y >= desk.CarryY-.012f))
             {
                 destination.x = p.x;
                 destination.z = p.z;
             }
             // Clear the other handles before translating across the three-cup row.
-            destination.y = desk.RestY(destination)+(desk.Guided ? .14f : .04f)*level;
+            destination.y = desk.Multi && level > 0 ? desk.CarryY :
+                desk.RestY(destination)+(desk.Guided ? .14f : .04f)*level;
             if (!desk.Reachable(destination,reach)) Finish("out_of_reach");
         }
 
@@ -252,13 +287,15 @@ namespace Neuralife.Wheelchair
             elapsed += dt;
             if (released)
             {
-                bool still = pad.Supported && desk.OnPad(body.position) && Upright() &&
+                int actual = ActualPad;
+                bool still = actual != 0 && Upright() &&
                     Mathf.Abs(Gap()) <= .003f && body.velocity.magnitude < .02f && body.angularVelocity.magnitude < .2f;
                 stable = still ? stable+dt : 0;
                 if (stable >= StableSeconds)
                 {
                     Record("cup_settled","stable",";stable_s="+F(stable));
-                    Finish("placed");
+                    if (desk.Multi) desk.Landed(actual);
+                    Finish(desk.NeedsCorrection ? "wrong_pad" : "placed");
                 }
                 else if (elapsed > 2) Finish("unstable");
                 else LogStep();
@@ -269,7 +306,7 @@ namespace Neuralife.Wheelchair
             if (generation != 0 && !held) { Finish("lost_constraint"); return; }
             if (!pressed && !held && generation == 0) { Finish("no_contact"); return; }
             if (!desk.Reachable(body.position,reach)) { Finish("out_of_reach"); return; }
-            Vector3 aim = destination + body.rotation * TableCup.GripOffset;
+            Vector3 aim = destination + (desk.Multi ? graspOffset : body.rotation * TableCup.GripOffset);
             var next = Vector3.MoveTowards(driver.Grip,aim,(held ? .14f : .65f)*dt);
             bool close = pressed && (held || (next-aim).sqrMagnitude < .000004f);
             closure = close ? Mathf.MoveTowards(closure,1,dt/.10f) : 0;
@@ -291,7 +328,8 @@ namespace Neuralife.Wheelchair
                     Status = "Held";
                     Record("cup_held","joint",";binding="+generation+";grasp="+b.Mode);
                 }
-                bool above = Gap() >= (desk.Guided ? .128f : Clearance);
+                bool above = desk.Multi ? body.position.y >= desk.CarryY-.012f :
+                    Gap() >= (desk.Guided ? .128f : Clearance);
                 if (!lifting && above && level>0)
                 {
                     lifting = true;
@@ -307,7 +345,7 @@ namespace Neuralife.Wheelchair
                 }
                 if (lifting && above)
                     Status = desk.OnPad(body.position) ? "Over pad" : "Lifted";
-                if (lifting && Gap() < .004f)
+                if (lifting && Gap() < .004f && (!desk.Multi || descending))
                 {
                     if (!transported || !desk.OnPad(body.position)) { Finish("off_pad"); return; }
                     Status = "Lowered";
@@ -335,7 +373,8 @@ namespace Neuralife.Wheelchair
             log.PhysicsSample(new CupStep {
                 object_id=Id, binding=(long)generation, phase=Status, joint=Bound,
                 attempt=desk.Attempt, target=desk.SelectedSlot,
-                finger_mask=ContactMask, pad_contact=pad.Supported, slip_m=Slip,
+                finger_mask=ContactMask, pad_contact=ActualPad != 0, slip_m=Slip,
+                requested_pad=desk.SelectedPad, actual_pad=desk.Multi ? ActualPad : 0,
                 palm_m=driver.Palm.position, cup_m=body.position, cup_xyzw=body.rotation,
                 velocity_m_s=body.velocity, clearance_m=Gap(),
                 angular_speed_rad_s=body.angularVelocity.magnitude, tilt_deg=Vector3.Angle(body.rotation*Vector3.up,Vector3.up)
@@ -365,7 +404,7 @@ namespace Neuralife.Wheelchair
     {
         public string trial_id, phase;
         public long t_us, binding;
-        public int object_id, finger_mask, attempt, target;
+        public int object_id, finger_mask, attempt, target, requested_pad, actual_pad;
         public bool joint, pad_contact;
         public float slip_m, clearance_m, angular_speed_rad_s, tilt_deg;
         public Vector3 palm_m, cup_m, velocity_m_s;

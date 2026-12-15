@@ -92,10 +92,10 @@ class PhysicalCupTests(unittest.TestCase):
         self.drive[-1].update(actual_v='.15',cmd_v='.15',x_m='1.473')
         self.events, self.timeline = [], []
 
-    def log(self, tick, kind, reason='', t=None, **extra):
+    def log(self, tick, kind, reason='', t=None, z=4.40, **extra):
         cup = kind.startswith('cup_')
         if cup:
-            reason += ';mode=physical;hand=Right;id=404;x_m=2.10;y_m=.805;z_m=4.40'
+            reason += f';mode=physical;hand=Right;id=404;x_m=2.10;y_m=.805;z_m={z}'
         line = dict(trial_id='A',t_us=str(tick*20000),reason=reason)
         if kind != 'look':
             self.events.append(dict(line,event_type=kind,object_id='Cup' if cup else '',
@@ -135,6 +135,100 @@ class PhysicalCupTests(unittest.TestCase):
                 for r in rows:
                     if r[key].startswith('cup_'):
                         r['reason'] += ';attempt=1;target=2;pad=teal'
+
+    def multi_route(self, landings=('A','B')):
+        """Two independent confirmations, then one or more physical attempts."""
+        self.log(0,'docked')
+        self.log(1,'table_enter')
+        self.log(2,'choice_start','start;attempt=1;requested=0;pad=pending;multi=1')
+        self.log(3,'choice_end','confirmed;attempt=1;requested=0;selected=2;assist=SimulatedMouse;candidate=2;id=404;pad=pending;multi=1')
+        self.log(3,'pad_start','start;attempt=1;id=404')
+        self.log(4,'pad_end','confirmed;attempt=1;selected=2;candidate=2;assist=OpenXREye;id=404;pad=B')
+        t = 5
+        start = 'none'
+        for binding,pad in enumerate(landings,17):
+            def cup(i,event,reason,actual='none'):
+                self.log(t+i,'cup_'+event,reason+';attempt=1;target=2;pad=B;actual_pad='+actual,
+                         z={'none':4.4,'A':4.48,'B':4.36,'C':4.24}[actual])
+            cup(0,'attempt','press;slot=center;input=mouse',start)
+            cup(1,'contact','touch;finger=Index')
+            cup(2,'held',f'held;binding={binding}')
+            cup(3,'lifted','clear')
+            cup(4,'transported','over_pad')
+            cup(5,'released',f'open;binding={binding}')
+            cup(18,'settled','stable;stable_s=.26',pad)
+            if pad=='B':
+                cup(18,'placed','placed',pad)
+            else:
+                cup(18,'failed','wrong_pad',pad)
+            t += 20
+            start = pad
+        self.log(t,'table_exit')
+        self.log(t+1,'drive_enabled','hand')
+        self.log(t+1,'dock_cancelled')
+        self.drive[1:-2] = [dict(self.drive[1],t_us=str(i*20000)) for i in range(1,t+1)]
+        for i,row in enumerate(self.drive):
+            row['t_us'] = str(i*20000)
+
+    def test_pad_choice_and_regrip_are_independent(self):
+        self.multi_route()
+        data = self.run_summary()
+        c, = data['linked_attempts']
+        self.assertEqual((c['assist'],c['pad_choice']['assist']),('SimulatedMouse','OpenXREye'))
+        self.assertEqual(c['physical_attempts'],[1,2])
+        a,b = data['physical_attempts']
+        self.assertEqual((a['actual_pad'],b['start_pad'],b['actual_pad']),('A','A','B'))
+        self.assertEqual((b['regrip_from'],b['binding'],b['regrip_distance_m']),('17','18',0))
+        for key in ('wrong_placements','regrasps','corrections','linked_cycles','linked_placements'):
+            self.assertEqual(data[key],1,key)
+        self.session.update(input_source='Replay',replay_of='source')
+        self.assertEqual(self.run_summary()['linked_cycles'],0)
+
+    def test_wrong_landing_never_completes_a_cycle(self):
+        self.multi_route(('A',))
+        data = self.run_summary()
+        self.assertEqual(data['linked_attempts'][0]['result'],'wrong_pad')
+        self.assertEqual(data['wrong_placements'],1)
+        for key in ('regrasps','corrections','linked_cycles','linked_placements'):
+            self.assertEqual(data[key],0,key)
+
+    def test_direct_pad_choice_and_correct_first_landing(self):
+        self.multi_route(('B',))
+        p = next(r for r in self.events if r['event_type']=='pad_end')
+        p['reason'] = p['reason'].replace('OpenXREye','RightController').replace('candidate=2','candidate=1')
+        data = self.run_summary()
+        self.assertFalse(data['linked_attempts'][0]['pad_choice']['assisted'])
+        self.assertEqual((data['linked_placements'],data['linked_cycles']),(1,1))
+        self.assertEqual((data['wrong_placements'],data['regrasps'],data['corrections']),(0,0,0))
+
+    def test_invalid_destination_or_discontinuous_regrip(self):
+        self.multi_route()
+        for kind,old,new in [('pad_end','confirmed','cancelled'),('pad_end','id=404','id=405'),
+                             ('pad_end','candidate=2','candidate=1'),('pad_end','pad=B','pad=A'),
+                             ('cup_attempt','z_m=4.48','z_m=4.36'),('cup_attempt','actual_pad=A','actual_pad=C'),
+                             ('cup_placed','actual_pad=B','actual_pad=A'),('cup_failed','actual_pad=A','actual_pad=B')]:
+            with self.subTest(kind=kind,old=old,new=new):
+                rows = [dict(r,reason=r['reason'].replace(old,new)) if r['event_type']==kind else r for r in self.events]
+                self.assertNotEqual(rows,self.events)
+                s = summarize(self.session,self.drive,rows)
+                self.assertEqual((s['linked_placements'],s['linked_cycles'],s['corrections']),(0,0,0))
+        for missing in ('pad_start','pad_end'):
+            rows = [r for r in self.events if r['event_type']!=missing]
+            self.assertEqual(summarize(self.session,self.drive,rows)['linked_cycles'],0)
+        for r in self.events:
+            r['reason'] = r['reason'].replace('binding=18','binding=17')
+        self.assertEqual(self.run_summary()['regrasps'],0)
+        self.assertEqual(self.run_summary()['linked_cycles'],0)
+
+    def test_missed_click_is_not_a_regrip_and_keyboard_is_not_regrip(self):
+        self.multi_route()
+        i = max(i for i,r in enumerate(self.events) if r['event_type']=='cup_attempt')
+        press = self.events[i]
+        self.events[i:i] = [press,dict(press,event_type='cup_failed',reason=press['reason'].replace('press','missed'))]
+        next(r for r in self.events if r['event_type']=='drive_enabled')['reason']=''
+        data = self.run_summary()
+        self.assertEqual((data['wrong_placements'],data['regrasps'],data['corrections']),(1,1,1))
+        self.assertEqual((data['linked_placements'],data['linked_cycles']),(1,0))
 
     def test_choice_links_to_same_body_and_regrip(self):
         self.full_route(linked=True)

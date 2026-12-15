@@ -11,18 +11,21 @@ namespace Neuralife.Wheelchair
     {
         public string trial_id, action, assist, reason;
         public int attempt, requested, selected, candidate;
-        public bool IsChoice => action == "choice_start" || action == "choice_end";
+        public bool multi;
+        public bool IsPad => action == "pad_start" || action == "pad_end";
+        public bool IsChoice => action == "choice_start" || action == "choice_end" || IsPad;
         public bool ValidChoice
         {
             get
             {
-                if (!IsChoice || attempt < 1 || requested < 1 || requested > 3 ||
+                if (!IsChoice || attempt < 1 || (IsPad && !multi) ||
+                    (multi ? requested != 0 : requested < 1 || requested > 3) ||
                     selected < 0 || selected > 3 || candidate < 0 || candidate > 3) return false;
-                if (action == "choice_start") return selected == 0 && candidate == 0;
+                if (action == "choice_start" || action == "pad_start") return selected == 0 && candidate == 0;
                 if (selected == 0) return assist == "None" && (reason == "cancelled" ||
                     reason == "interrupted" || reason == "dock_lost" || reason == "timeout" ||
                     reason == "miss" || reason == "shutdown");
-                if (reason != (requested == selected ? "confirmed" : "wrong_target")) return false;
+                if (reason != (multi || requested == selected ? "confirmed" : "wrong_target")) return false;
                 return assist == "MouseProxy" || assist == "RightController" ||
                     ((assist == "SimulatedMouse" || assist == "OpenXREye") && candidate == selected);
             }

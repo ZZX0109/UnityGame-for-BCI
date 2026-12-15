@@ -45,41 +45,46 @@ namespace Neuralife.Wheelchair.Tests
         // devices. Never place the axle at the destination or inject DriveSamples.
         delegate void MouseSteps(Vector2 push, bool held = true, Key key = Key.None, int count = 1);
 
+        MouseSteps BeginMouse(bool simulate)
+        {
+            var mouse = InputSystem.AddDevice<Mouse>();
+            var keyboard = InputSystem.AddDevice<Keyboard>();
+            room.enabled = false;
+            room.SendMessage("LateUpdate");
+            var camera = Camera.main;
+            var cap = axle.GetComponentsInChildren<Renderer>().Single(r => r.name == "Top");
+            Vector2 center = camera.WorldToScreenPoint(cap.bounds.center);
+            float radius = Mathf.Clamp(Screen.height*.105f,48,140);
+            void Frames(Vector2 push, bool held, Key key, int count)
+            {
+                for (int i=0; i<count; i++)
+                {
+                    // One deterministic Input System update per simulated physics step.
+                    InputSystem.Update();
+                    InputState.Change(mouse, new MouseState {
+                        position = center + push*radius
+                    }.WithButton(MouseButton.Left,held));
+                    InputState.Change(keyboard,key == Key.None ? default : new KeyboardState(key));
+                    Assert.AreSame(mouse,Mouse.current);
+                    Assert.AreEqual(held,mouse.leftButton.isPressed, "Synthetic mouse state was not delivered");
+                    room.SendMessage("Update");
+                    room.SendMessage("FixedUpdate");
+                    if (simulate) Physics.Simulate(Time.fixedDeltaTime);
+                    room.SendMessage("LateUpdate");
+                }
+            }
+            Frames(Vector2.zero,true,Key.None,1);
+            Assert.IsTrue(room.Authorized,"Valid grab at the projected joystick cap");
+            return Frames;
+        }
+
         void WithMouse(System.Action<MouseSteps> run, bool simulate = false)
         {
             var fixture = new InputTestFixture();
             fixture.Setup();
             try
             {
-                var mouse = InputSystem.AddDevice<Mouse>();
-                var keyboard = InputSystem.AddDevice<Keyboard>();
-                room.enabled = false;
-                room.SendMessage("LateUpdate");
-                var camera = Camera.main;
-                var cap = axle.GetComponentsInChildren<Renderer>().Single(r => r.name == "Top");
-                Vector2 center = camera.WorldToScreenPoint(cap.bounds.center);
-                float radius = Mathf.Clamp(Screen.height*.105f,48,140);
-                void Frames(Vector2 push, bool held, Key key, int count)
-                {
-                    for (int i=0; i<count; i++)
-                    {
-                        // One deterministic Input System update per simulated physics step.
-                        InputSystem.Update();
-                        InputState.Change(mouse, new MouseState {
-                            position = center + push*radius
-                        }.WithButton(MouseButton.Left,held));
-                        InputState.Change(keyboard,key == Key.None ? default : new KeyboardState(key));
-                        Assert.AreSame(mouse,Mouse.current);
-                        Assert.AreEqual(held,mouse.leftButton.isPressed, "Synthetic mouse state was not delivered");
-                        room.SendMessage("Update");
-                        room.SendMessage("FixedUpdate");
-                        if (simulate) Physics.Simulate(Time.fixedDeltaTime);
-                        room.SendMessage("LateUpdate");
-                    }
-                }
-                Frames(Vector2.zero,true,Key.None,1);
-                Assert.IsTrue(room.Authorized,"Valid grab at the projected joystick cap");
-                run(Frames);
+                run(BeginMouse(simulate));
                 room.FlushTrial();
                 Debug.Log("Synthetic mouse trial: "+room.TrialFolder);
             }
@@ -88,6 +93,26 @@ namespace Neuralife.Wheelchair.Tests
 
         // Drive with the same synthetic mouse path as the original fixture, then
         // step Unity physics between inputs. No body poses or contacts are injected.
+        System.Func<Transform,Vector2> DriveToTable(MouseSteps step,out Vector3 parked)
+        {
+            step(Vector2.up,count:405);
+            step(Vector2.zero,false);
+            step(Vector2.zero);
+            step(Vector2.right,count:129);
+            step(Vector2.up,count:152);
+            step(Vector2.zero,false,count:27);
+            Assert.IsTrue(room.Task.Docked);
+            parked = axle.position;
+            var camera = Camera.main;
+            var cap = axle.GetComponentsInChildren<Renderer>().Single(r => r.name=="Top");
+            Vector2 center = camera.WorldToScreenPoint(cap.bounds.center);
+            Vector2 Point(Transform t) => ((Vector2)camera.WorldToScreenPoint(t.position) - center) /
+                Mathf.Clamp(Screen.height*.105f,48,140);
+            step(Vector2.zero,false,Key.C);
+            Assert.IsTrue(room.AtTable && !room.Authorized);
+            return Point;
+        }
+
         void WithTable(System.Action<MouseSteps,System.Func<Transform,Vector2>,Vector3> run)
         {
             Assert.IsTrue(room.PhysicalTable);
@@ -97,22 +122,8 @@ namespace Neuralife.Wheelchair.Tests
             {
                 WithMouse(step =>
                 {
-                    step(Vector2.up,count:405);
-                    step(Vector2.zero,false);
-                    step(Vector2.zero);
-                    step(Vector2.right,count:129);
-                    step(Vector2.up,count:152);
-                    step(Vector2.zero,false,count:27);
-                    Assert.IsTrue(room.Task.Docked);
-                    var parked = axle.position;
-                    var camera = Camera.main;
-                    var cap = axle.GetComponentsInChildren<Renderer>().Single(r => r.name=="Top");
-                    Vector2 center = camera.WorldToScreenPoint(cap.bounds.center);
-                    Vector2 Point(Transform t) => ((Vector2)camera.WorldToScreenPoint(t.position) - center) /
-                        Mathf.Clamp(Screen.height*.105f,48,140);
-                    step(Vector2.zero,false,Key.C);
-                    Assert.IsTrue(room.AtTable && !room.Authorized);
-                    run(step,Point,parked);
+                    var point = DriveToTable(step,out var parked);
+                    run(step,point,parked);
                 },true);
             }
             finally { Physics.simulationMode = original; }
@@ -286,6 +297,45 @@ namespace Neuralife.Wheelchair.Tests
             });
         }
 
+        ConfigurableJoint CarryToPad(MouseSteps step, System.Func<Transform,Vector2> point,
+            Transform cup, Transform pad, Vector3 parked, bool multi=false, string expected="placed")
+        {
+            var pickup = point(cup);
+            step(pickup,false);
+            var cups = room.Cup.Options;
+            var initial = cups.Select(t => t.position).ToArray();
+            var body = cup.GetComponent<Rigidbody>();
+            var from = body.position;
+            step(pickup,count:60);
+            // A released joint can await destruction until the next render frame.
+            var joint = body.GetComponents<ConfigurableJoint>().SingleOrDefault(j => j && j.connectedBody);
+            Assert.IsTrue(room.Cup.Holding && !body.isKinematic && joint && joint.connectedBody.isKinematic,
+                $"{cup.name} was not bound: {room.Cup.Status}");
+            Assert.Less(Vector3.Distance(body.position,from),.005f,"Binding moved the cup before lifting");
+            step(pickup,true,Key.E);
+            step(pickup,count:multi ? 110 : 60);
+            Assert.Greater(body.position.y-from.y,.12f);
+            var place = point(pad);
+            for (int j=1; j<=90; j++)
+                step(Vector2.Lerp(pickup,place,j/90f));
+            step(place,count:multi ? 120 : 100);
+            Assert.IsTrue(room.Cup.Holding,room.Cup.Status);
+            step(place,true,Key.Q);
+            step(place,count:multi ? 65 : 60);
+            Assert.AreEqual("Lowered",room.Cup.Status);
+            step(place,false,count:25);
+            Assert.AreEqual(expected,room.Cup.Status);
+            Assert.Less(Vector3.Distance(body.position,pad.position+Vector3.up*.046f),.005f);
+            Assert.IsTrue(!joint || !joint.connectedBody);
+            Assert.IsFalse(room.Cup.Holding || room.Authorized);
+            Assert.AreEqual(parked,axle.position);
+            for (int i=0; i<cups.Length; ++i)
+                if (cups[i]!=cup)
+                    Assert.Less(Vector3.Distance(cups[i].position,initial[i]),.003f,
+                        $"Distractor {i+1} moved while transporting {cup.name}");
+            return joint;
+        }
+
         [TestCase("placed")]
         [TestCase("rejected")]
         public void LinkedChoiceAndRedrive(string outcome)
@@ -341,34 +391,7 @@ namespace Neuralife.Wheelchair.Tests
                     }
 
                     Assert.AreEqual(cue,room.Cup.SelectedSlot);
-                    step(pickup,false);
-                    var initial = cups.Select(t => t.position).ToArray();
-                    step(pickup,count:60);
-                    var body = cup.GetComponent<Rigidbody>();
-                    var joint = body.GetComponent<ConfigurableJoint>();
-                    Assert.IsTrue(room.Cup.Holding && !body.isKinematic && joint && joint.connectedBody,
-                        $"Cup {cue} was not bound: {room.Cup.Status}");
-                    step(pickup,true,Key.E);
-                    step(pickup,count:60);
-                    Assert.Greater(body.position.y-initial[cue-1].y,.12f);
-                    var place = point(pad);
-                    for (int j=1; j<=90; j++)
-                        step(Vector2.Lerp(pickup,place,j/90f));
-                    step(place,count:100);
-                    Assert.IsTrue(room.Cup.Holding,room.Cup.Status);
-                    step(place,true,Key.Q);
-                    step(place,count:60);
-                    Assert.AreEqual("Lowered",room.Cup.Status);
-                    step(place,false,count:25);
-                    Assert.AreEqual("placed",room.Cup.Status);
-                    Assert.Less(Vector3.Distance(body.position,pad.position+Vector3.up*.046f),.005f);
-                    Assert.IsTrue(!joint || !joint.connectedBody);
-                    Assert.IsFalse(room.Cup.Holding || room.Authorized);
-                    Assert.AreEqual(parked,axle.position);
-                    for (int i=0; i<cups.Length; ++i)
-                        if (cups[i]!=cup)
-                            Assert.Less(Vector3.Distance(cups[i].position,initial[i]),.003f,
-                                $"Distractor {i+1} moved while transporting cup {cue}");
+                    CarryToPad(step,point,cup,pad,parked);
                 }
                 Assert.AreEqual(7,seen,"One balanced block must exercise all three cups");
                 LeaveTableAndDrive(step,point(pad),parked);
@@ -377,6 +400,129 @@ namespace Neuralife.Wheelchair.Tests
                 StringAssert.Contains("assist=SimulatedMouse",events);
                 Debug.Log("Linked cup trial placed: "+room.TrialFolder);
             });
+        }
+
+        [Test]
+        public void MultiPadPointerSelectionIsIndependentOfGaze()
+        {
+            WithTable((step,point,parked) =>
+            {
+                room.observation = LookSource.Off;
+                step(Vector2.zero,false,Key.P);
+                var cup = room.Cup.Options[2];
+                var pad = room.Cup.Pads[0];
+                step(point(cup),true);
+                step(point(pad),true,count:3);
+                Assert.IsTrue(room.Choosing && room.Cup.SelectedPad == 0 && !room.Cup.Holding);
+                step(point(pad),false);
+                step(point(pad),true);
+                Assert.AreEqual(3,room.Cup.SelectedSlot);
+                Assert.AreEqual(1,room.Cup.SelectedPad);
+                Assert.IsFalse(room.Choosing || room.Cup.Holding);
+                CarryToPad(step,point,cup,pad,parked,true);
+                room.FlushTrial();
+                Assert.AreEqual(2,ReadLog("events.csv").Split('\n').Count(r=>r.Contains("assist=MouseProxy")));
+            });
+        }
+
+        [UnityTest] public IEnumerator MultiPadCorrection() => RunMultiPad(false);
+        [UnityTest] public IEnumerator MultiPadCorrectionInterrupted() => RunMultiPad(true);
+
+        IEnumerator RunMultiPad(bool interrupt)
+        {
+            var original = Physics.simulationMode;
+            var fixture = new InputTestFixture();
+            fixture.Setup();
+            try
+            {
+                Physics.simulationMode = SimulationMode.Script;
+                var step = BeginMouse(true);
+                var point = DriveToTable(step,out var parked);
+                room.observation = LookSource.SimulatedMouse;
+                Transform SelectCup(int slot)
+                {
+                    step(Vector2.zero,false,Key.P);
+                    Assert.IsTrue(room.Choosing);
+                    var cup = room.Cup.Options[slot-1];
+                    step(point(cup),false,count:3);
+                    Assert.AreEqual(slot,room.CandidateCup);
+                    Assert.AreEqual(0,room.Cup.SelectedSlot);
+                    step(point(cup),false,Key.Enter);
+                    Assert.IsTrue(room.Choosing,"A second independent confirmation is required");
+                    Assert.AreEqual(slot,room.Cup.SelectedSlot);
+                    Assert.AreEqual(0,room.Cup.SelectedPad);
+                    Assert.IsFalse(room.Cup.Holding || room.Authorized);
+                    return cup;
+                }
+                Transform SelectPad(int slot)
+                {
+                    var pad = room.Cup.Pads[slot-1];
+                    step(point(pad),false,count:3);
+                    Assert.AreEqual(slot,room.CandidatePad);
+                    Assert.AreEqual(0,room.Cup.SelectedPad);
+                    step(point(pad),false,Key.Enter);
+                    Assert.IsFalse(room.Choosing || room.Cup.Holding || room.Authorized);
+                    Assert.AreEqual(slot,room.Cup.SelectedPad);
+                    return pad;
+                }
+
+                var middle = SelectCup(2);
+                if (interrupt)
+                {
+                    // The held confirmation key cannot authorize the destination.
+                    step(point(room.Cup.Pads[2]),false,Key.Enter,count:4);
+                    Assert.IsTrue(room.Choosing);
+                    Assert.AreEqual(0,room.Cup.SelectedPad);
+                    room.SendMessage("OnApplicationFocus",false);
+                    room.SendMessage("OnApplicationFocus",true);
+                    step(Vector2.zero,false,count:2);
+                    Assert.IsFalse(room.AtTable || room.Choosing || room.Cup.Holding || room.Authorized);
+                    Assert.AreEqual(parked,axle.position);
+                    room.FlushTrial();
+                    StringAssert.DoesNotContain(",cup_attempt,",ReadLog("events.csv"));
+                    StringAssert.DoesNotContain(",cup_placed,",ReadLog("events.csv"));
+                    Debug.Log("Multi pad trial interrupted: "+room.TrialFolder);
+                    yield break;
+                }
+
+                var right = SelectPad(3);
+                var wrong = room.Cup.Pads[0];
+                var first = CarryToPad(step,point,middle,wrong,parked,true,"wrong_pad");
+                var landed = middle.position;
+                room.FlushTrial();
+                StringAssert.Contains(",cup_failed,Cup,Elena_R,wrong_pad;",ReadLog("events.csv"));
+                StringAssert.DoesNotContain(",cup_placed,",ReadLog("events.csv"));
+                foreach (var key in new[] { Key.C, Key.T, Key.P })
+                {
+                    step(point(middle),false,key);
+                    Assert.IsTrue(room.AtTable && !room.Choosing && !room.Authorized);
+                    Assert.AreEqual(2,room.Cup.SelectedSlot);
+                    Assert.AreEqual(3,room.Cup.SelectedPad);
+                    Assert.AreSame(middle,room.Cup.Options[1]);
+                    Assert.Less(Vector3.Distance(middle.position,landed),.003f,"Wrong pad must not trigger a reset");
+                }
+                // The executor disconnects immediately but Unity retires the old joint
+                // at the end of the render frame. Do not bypass its existing-joint guard.
+                yield return null;
+                Assert.IsTrue(!first);
+                var second = CarryToPad(step,point,middle,right,parked,true);
+                Assert.AreNotSame(first,second,"Correction must acquire a fresh joint on the same body");
+
+                var left = SelectCup(1);
+                var center = SelectPad(2);
+                CarryToPad(step,point,left,center,parked,true);
+                LeaveTableAndDrive(step,point(center),parked);
+                var events = ReadLog("events.csv").Split('\n');
+                Assert.AreEqual(3,events.Count(line => line.Contains(",cup_held,")));
+                Assert.AreEqual(2,events.Count(line => line.Contains(",cup_placed,")));
+                Assert.AreEqual(2,events.Count(line => line.Contains(",pad_end,") && line.Contains("assist=SimulatedMouse")));
+                Debug.Log("Multi pad trial placed: "+room.TrialFolder);
+            }
+            finally
+            {
+                Physics.simulationMode = original;
+                fixture.TearDown();
+            }
         }
 
         [TestCase(.9f)]

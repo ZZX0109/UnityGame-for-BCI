@@ -33,7 +33,8 @@ namespace Neuralife.Wheelchair
         public bool Choosing => choice.Active;
         public string ChoicePrompt => choice.Prompt;
         public int RequestedCup => choice.Requested;
-        public int CandidateCup => choice.Active ? choice.Candidate : 0;
+        public int CandidateCup => choice.Active && !choice.ChoosingPad ? choice.Candidate : 0;
+        public int CandidatePad => choice.Active && choice.ChoosingPad ? choice.Candidate : 0;
         bool blockTrigger;
         bool inhibitDrive;
         double? inputTime;
@@ -44,10 +45,10 @@ namespace Neuralife.Wheelchair
         public string ObservedTarget => feedback.Target;
         public bool AtTable { get; private set; }
 
-        void BeginChoice()
+        void BeginChoice(bool multi=false)
         {
-            choice.Begin(log,profile.tableHeight,PhysicalTable ? Cup.Options : null);
-            if (PhysicalTable && !Cup.Apply(new TableCommand { action="choice_start",
+            choice.Begin(log,profile.tableHeight,PhysicalTable ? Cup.Options : null,multi);
+            if (PhysicalTable && !Cup.Apply(new TableCommand { action="choice_start",multi=multi,
                 requested=choice.Requested,attempt=choice.Attempt })) Interrupt();
         }
 
@@ -59,10 +60,20 @@ namespace Neuralife.Wheelchair
             if (cancel != null) choice.End(cancel);
             else choice.Update(tablePointer,click,accept,observation);
             if (choice.Active || !PhysicalTable) return;
-            if (!Cup.Apply(new TableCommand { action="choice_end",attempt=choice.Attempt,
-                requested=choice.Requested,selected=choice.Selected,candidate=choice.Candidate,
-                assist=choice.Assist,reason=choice.Reason }))
-                Debug.LogError("Invalid cup selection boundary");
+            bool padStage = choice.ChoosingPad;
+            if (!Cup.Apply(new TableCommand { action=padStage ? "pad_end" : "choice_end",
+                attempt=choice.Attempt,multi=Cup.Multi,requested=choice.Requested,selected=choice.Selected,
+                candidate=choice.Candidate,assist=choice.Assist,reason=choice.Reason }))
+            {
+                Debug.LogError("Invalid selection boundary");
+                return;
+            }
+            if (Cup.Multi && !padStage && choice.Reason == "confirmed")
+            {
+                if (!Cup.Apply(new TableCommand { action="pad_start",multi=true,attempt=choice.Attempt }))
+                { Interrupt(); return; }
+                choice.BeginPads(Cup.Pads);
+            }
         }
 
         public void ToggleTable()
@@ -446,8 +457,9 @@ namespace Neuralife.Wheelchair
                         if (k.cKey.wasPressedThisFrame) ResolveChoice(cancel:"cancelled");
                         else ResolveChoice(pointer.leftButton.wasPressedThisFrame,k.enterKey.wasPressedThisFrame);
                     }
-                    else if (k.tKey.wasPressedThisFrame && Cup.CanExit && !pointer.leftButton.isPressed)
-                        BeginChoice();
+                    else if ((k.tKey.wasPressedThisFrame || PhysicalTable && k.pKey.wasPressedThisFrame) &&
+                        Cup.CanExit && !pointer.leftButton.isPressed)
+                        BeginChoice(PhysicalTable && k.pKey.wasPressedThisFrame);
                     else
                     {
                         if (!Cup.Poll(view,pointer,k)) { Interrupt(); return; }
@@ -571,7 +583,7 @@ namespace Neuralife.Wheelchair
             if (Cup.CanExit && !b.Select.Held)
             {
                 if (b.Reset.Pressed) { SwitchTable(); return true; }
-                if (b.Undo.Pressed) { BeginChoice(); return true; }
+                if (b.Undo.Pressed) { BeginChoice(PhysicalTable && b.Auxiliary.Held); return true; }
             }
             return Cup.Apply(new TableCommand {
                 action="pointer", origin=tablePointer.origin, direction=tablePointer.direction,
@@ -590,14 +602,14 @@ namespace Neuralife.Wheelchair
         {
             if (log == null && observation != LookSource.Off && replayState == null && !paused && !unfocused)
                 BeginTrial(PicoXR.Requested ? "PICO" : "Desktop",Application.persistentDataPath);
-            feedback.Sample(observation,driver.Target,doorWidth,log,!paused && !unfocused,Cup.Guided ? Cup.Options : null);
+            feedback.Sample(observation,driver.Target,doorWidth,log,!paused && !unfocused,Cup.Guided ? Cup.Options : null,Cup.Multi ? Cup.Pads : null);
             if (choice.Active)
                 choice.Sample(new Ray(view.transform.position,view.transform.forward),feedback.EyeRay,
                     feedback.EyeStamp,feedback.EyeAge,tablePointer,PicoXR.Requested,observation);
             if (PicoXR.Requested)
             {
                 string hint = !AtTable ? null : choice.Active ? choice.Prompt + "\nA accept gaze   R trigger choose   B cancel" :
-                    $"Cup {Cup.Status}   Hold trigger   Y up / X down\nA targets   B exit   {Cup.SelectionHint ?? "Y reset (empty)"}";
+                    $"Cup {Cup.Status}   Hold trigger   Y up / X down\nY+A cup + pad   A cups   B exit   {Cup.SelectionHint ?? "Y reset (empty)"}";
                 feedback.Display(DriveStatus,slow,Task,doorWidth,hint);
                 return;
             }
@@ -709,7 +721,7 @@ namespace Neuralife.Wheelchair
                 }
             }
             if (AtTable && !choice.Active)
-                GUI.Label(new Rect(15,155,600,26),(Cup.CanExit ? "T  Three targets    " : "") + (Cup.Guided ? Cup.SelectionHint : PhysicalTable ? "G twice from Off for mouse gaze" : choice.Prompt));
+                GUI.Label(new Rect(15,155,600,26),(Cup.CanExit ? "P  Cup + pad    T  Three cups    " : "") + (Cup.Guided ? Cup.SelectionHint : PhysicalTable ? "G twice from Off for mouse gaze" : choice.Prompt));
             GUI.Label(new Rect(15,132,550,26),(choice.Active && PhysicalTable ? "G  Candidate source    " : "G  Observe only    ") + feedback.Status);
             GUI.Box(new Rect(12,12,420,116),$"{replayState ?? "Desktop"} | {DriveStatus} | {drive.Speed:F2} m/s | Door {doorWidth:F2} m\n" +
                 (replayState == null ? controls : $"Step {replay?.Step}/{replay?.Count}   Tab view   Esc cancel\nRestart scene to change source\n") +

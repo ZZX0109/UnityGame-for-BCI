@@ -96,6 +96,26 @@ class ChoiceTests(unittest.TestCase):
         self.assertIsNone(result['common']['models']['C']['accuracy_scored'])
         self.assertEqual(result['attempts'][-1]['reason'],'missing_end')
 
+    def test_free_cup_and_pad_share_attempt_but_never_supply_a_cue(self):
+        cup = [dict(r,stage='cup') for r in trial(cue=0)]
+        cup[-1].update(reason='confirmed',assist='SimulatedMouse')
+        pad = [dict(r,stage='pad',attempt=1) for r in trial(2,selected=2,cue=0)]
+        pad[-1].update(reason='confirmed',assist='OpenXREye')
+        late = dict(cup[1],frame=350,unity_time_s=3.5)
+        data = compare(SESSION,cup+pad[:1]+[late]+pad[1:])
+        self.assertEqual(data['excluded_late_samples'],1)
+        self.assertEqual(data['all_trials']['free_confirmed'],2)
+        self.assertEqual(data['all_trials']['wrong_choice'],0)
+        self.assertEqual(data['all_trials']['followed_cue'],0)
+        self.assertEqual(data['all_trials']['models']['C']['scored'],0)
+        self.assertEqual(data['by_stage']['pad']['confirmed'],1)
+        self.assertTrue(all(a['compliant'] is None for a in data['attempts']))
+        self.assertIn('杯垫 1 次','\n'.join(report(data)))
+        with self.assertRaises(ValueError):
+            compare(SESSION,pad)
+        with self.assertRaises(ValueError):
+            compare(SESSION,trial()+pad)
+
     def test_reject_mixed_ids_and_inverted_clocks(self):
         for altered in (dict(attempt=2),dict(trial_id='wrong'),dict(frame=1),dict(unity_time_s=float('nan'))):
             rows = trial()

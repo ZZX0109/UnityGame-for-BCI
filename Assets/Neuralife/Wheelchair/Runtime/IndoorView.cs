@@ -76,7 +76,8 @@ namespace Neuralife.Wheelchair
                     "Y+B door width    R click center    R trigger gaze" : "Y slow   X/B park   R click center   R trigger gaze (stopped)");
         }
 
-        public void Sample(LookSource mode, Vector3 handle, float width, TrialRecorder log, bool active, Transform[] cups=null)
+        public void Sample(LookSource mode, Vector3 handle, float width, TrialRecorder log, bool active,
+                           Transform[] cups=null, Transform[] pads=null)
         {
             EyeRay = default;
             EyeStamp = EyeAge = -1;
@@ -139,14 +140,26 @@ namespace Neuralife.Wheelchair
                     var bounds = cups[i].GetComponent<Renderer>().bounds;
                     Aim(i==0 ? "CupLeft" : i==1 ? "CupCenter" : "CupRight",bounds.center,bounds.size);
                 }
-                Aim("Pad",pad.bounds.center,pad.bounds.size);
+                if (pads == null) Aim("Pad",pad.bounds.center,pad.bounds.size);
+                else
+                {
+                    var surface = TableChoice.PadSurface(ray,out var distance);
+                    if (surface && distance < nearest)
+                        for (int i=0; i<pads.Length; ++i)
+                            if (surface == pads[i])
+                            {
+                                Target = i==0 ? "PadA" : i==1 ? "PadB" : "PadC";
+                                nearest = distance;
+                                break;
+                            }
+                }
                 if (Target!=null)
                 {
                     highlight.position = ray.GetPoint(nearest);
                     highlight.localScale = Vector3.one*Mathf.Clamp(.015f*nearest,.008f,.04f);
                 }
             }
-            highlight.gameObject.SetActive(Target!=null);
+            highlight.gameObject.SetActive(!rig && Target!=null);
             Status = reason ?? mode+" "+(Target ?? "-");
             log?.Trace("look",mode.ToString(),reason==null,Target,reason,clock,EyeAge >= 0 ? (double?)EyeAge : null);
         }

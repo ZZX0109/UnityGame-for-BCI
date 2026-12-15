@@ -109,9 +109,10 @@ def evaluate(start, samples, end):
     sources = {r.get('wrist_source') for r in before
                if r['unity_time_s'] >= begin and r.get('wrist_source') in WRIST_SOURCES}
     source = next(iter(sources)) if len(sources) == 1 else 'Mixed' if sources else 'Unavailable'
-    return dict(attempt=start['attempt'], requested=start['requested'], selected=selected,
+    return dict(attempt=start['attempt'], stage=start.get('stage','cup'),
+                requested=start['requested'], selected=selected, assist=end.get('assist') if end else None,
                 reason=end['reason'] if end else 'missing_end', duration_s=stop-opening if end else None,
-                compliant=(selected == start['requested']) if selected else None,
+                compliant=(selected == start['requested']) if selected and start['requested'] else None,
                 wrist_source=source, wrist=wrist, models=models,
                 common=bool(selected) and all(p['valid'] for p in models.values()))
 
@@ -122,13 +123,15 @@ def ratio(x, n):
 
 def metrics(attempts):
     confirmed = [a for a in attempts if a['selected']]
-    n = len(confirmed)
-    result = dict(total=len(attempts), confirmed=n, unconfirmed=len(attempts)-n,
-                  followed_cue=sum(a['compliant'] for a in confirmed),
-                  wrong_choice=sum(not a['compliant'] for a in confirmed),
-                  mean_completion_s=mean(a['duration_s'] for a in confirmed) if n else None, models={})
+    # A self-selected destination is not an independent experimental label.
+    cued = [a for a in confirmed if a['requested']]
+    n = len(cued)
+    result = dict(total=len(attempts), confirmed=len(confirmed), unconfirmed=len(attempts)-len(confirmed),
+                  free_confirmed=len(confirmed)-n, followed_cue=sum(a['compliant'] for a in cued),
+                  wrong_choice=sum(not a['compliant'] for a in cued),
+                  mean_completion_s=mean(a['duration_s'] for a in confirmed) if confirmed else None, models={})
     for model in 'ABCD':
-        pairs = [(a['models'][model],a['selected']) for a in confirmed]
+        pairs = [(a['models'][model],a['selected']) for a in cued]
         scored = [(p,y) for p,y in pairs if p['target'] is not None]
         k = len(scored)
         correct = sum(p['target'] == y for p,y in scored)
@@ -153,14 +156,24 @@ def compare(session, rows):
         if not finite(t) or t < 0 or t < last_time or type(frame) is not int or frame < max(last_frame,0):
             raise ValueError('Invalid or reversed Unity clock')
         last_time, last_frame = t, frame
+        stage = r.get('stage','cup')
+        if stage not in ('cup','pad'):
+            raise ValueError('Unknown selection stage')
+        key = number,stage
         if r['event'] == 'start':
-            if start or number in seen or type(r['requested']) is not int or r['requested'] not in (1,2,3):
+            allowed = (0,) if stage=='pad' else (0,1,2,3) if 'stage' in r else (1,2,3)
+            if start or key in seen or type(r['requested']) is not int or r['requested'] not in allowed:
                 raise ValueError('Invalid or overlapping prompt')
-            start, samples = r, []
-            seen.add(number)
-        elif r['event'] == 'sample' and number in seen and (not start or number != start['attempt']):
+            if stage=='pad':
+                cup = attempts[-1] if attempts else None
+                if not (cup and cup['stage']=='cup' and cup['attempt']==number and cup['requested']==0
+                        and cup['selected'] and cup['reason']=='confirmed'):
+                    raise ValueError('Missing free cup confirmation before pad')
+            start, samples, active = r, [], key
+            seen.add(key)
+        elif r['event'] == 'sample' and key in seen and (not start or key != active):
             excluded_late_samples += 1
-        elif not start or number != start['attempt']:
+        elif not start or key != active:
             raise ValueError('Observation outside an active attempt')
         elif r['event'] == 'sample':
             samples.append(r)
@@ -178,6 +191,7 @@ def compare(session, rows):
     return dict(trial_id=trial, build_sha=session.get('build_sha'), input_source=session.get('input_source'),
                 provenance=session.get('provenance','unknown'), window_s=WINDOW_S, max_age_s=MAX_AGE_S,
                 all_trials=metrics(attempts), common=metrics([a for a in attempts if a['common']]),
+                by_stage={s:metrics([a for a in attempts if a['stage']==s]) for s in ('cup','pad')},
                 by_wrist_source={s:metrics([a for a in attempts if a['wrist_source']==s]) for s in sources},
                 excluded_late_samples=excluded_late_samples, attempts=attempts)
 
@@ -192,6 +206,10 @@ def read_trial(folder):
 def report(data):
     yield f"{data['trial_id']}  {data['provenance']}  {data['input_source']}  {', '.join(data['by_wrist_source'])}"
     yield 'A 固定中间　B 头向　C 眼动　D 头眼腕表决。选择提示与确认结果均未用于预测。'
+    stages = data['by_stage']
+    if data['all_trials']['free_confirmed']:
+        yield (f"自由确认杯子 {stages['cup']['free_confirmed']} 次，杯垫 {stages['pad']['free_confirmed']} 次。"
+               "按提示选择和预测评分只统计有提示的确认。")
     for title,key in [('全体','all_trials'),('共同有效且已确认','common')]:
         group = data[key]
         yield (f"{title} {group['total']} 次，未确认 {group['unconfirmed']}，"
