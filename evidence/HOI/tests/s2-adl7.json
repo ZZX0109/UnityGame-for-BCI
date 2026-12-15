@@ -1,0 +1,23 @@
+{
+  "tag": "s2-adl7",
+  "shutdownTimeout": false,
+  "platform": "PlayMode",
+  "assembly": "Neuralife.VirtualHand.PlayTests;Neuralife.EyeTracking.PlayTests",
+  "filter": "PianoRejectsSideIngressAndOccludedWhite;InsertCapByBothWrists;TwistInHandAndLift;WrongSideTwoPadsOnSmallSphereDoNotBind",
+  "method": "",
+  "target": "",
+  "head": "e2b974108112dab4db81fd49e5575c6f6aa52c4e",
+  "started": "2026-12-15T04:51:21.2536345Z",
+  "exitCode": 2,
+  "logSha256": "EFACCD37FDF503FE52D89292E5A4FEF7BD9122DE359EC841330784D6C6F18D03",
+  "total": "4",
+  "passed": "2",
+  "failed": "2",
+  "skipped": "0",
+  "inconclusive": "0",
+  "result": "Failed(Child)",
+  "exceptions": [
+    "Neuralife.VirtualHand.PlayTests.CODEXH12005ScenePlayModeTests.PianoRejectsSideIngressAndOccludedWhite Failed   Expected: 2\n  But was:  3\n",
+    "Neuralife.VirtualHand.PlayTests.HoiBilateralControlTests.TwistInHandAndLift Failed   Expected: True\n  But was:  False\n"
+  ]
+}

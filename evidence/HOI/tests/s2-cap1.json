@@ -1,0 +1,22 @@
+{
+  "tag": "s2-cap1",
+  "shutdownTimeout": false,
+  "platform": "PlayMode",
+  "assembly": "Neuralife.VirtualHand.PlayTests;Neuralife.EyeTracking.PlayTests",
+  "filter": "InsertCapByBothWrists",
+  "method": "",
+  "target": "",
+  "head": "e2b974108112dab4db81fd49e5575c6f6aa52c4e",
+  "started": "2026-12-15T04:41:38.3045231Z",
+  "exitCode": 2,
+  "logSha256": "4C52799CC64A911DB285B358B4434B92945B206756889F2DCC62EF04F240CBE6",
+  "total": "1",
+  "passed": "0",
+  "failed": "1",
+  "skipped": "0",
+  "inconclusive": "0",
+  "result": "Failed(Child)",
+  "exceptions": [
+    "Neuralife.VirtualHand.PlayTests.HoiBilateralControlTests.InsertCapByBothWrists Failed System.NullReferenceException : Object reference not set to an instance of an object"
+  ]
+}

@@ -14,6 +14,49 @@ namespace Neuralife.VirtualHand.PlayTests
 {
     public class HoiAdlInputTests
     {
+        // Offline reachability survey for synthetic inputs. No target or scoring access.
+        [UnityTest, Explicit("Local calibration only")]
+        public IEnumerator SurveyReachablePads()
+        {
+            yield return EditorSceneManager.LoadSceneInPlayMode(
+                "Assets/VirtualHand/Experiments/PhysicalGrasp/PhysicalGraspLab.unity",
+                new LoadSceneParameters(LoadSceneMode.Single));
+            yield return null;
+            var lab=Object.FindObjectOfType<PhysicalGraspLabDriver>();
+            Assert.True(lab.StartManualMode());
+            yield return new WaitForSeconds(1);
+            using(var stream=new System.IO.BinaryWriter(System.IO.File.Create("Temp/hoi-pads.bin")))
+            {
+                float[] goal={.957f,.188f,.171f,.908f,.474f,.339f,.283f,.213f,0,0,0,.5f,0,0,0,.5f,0,0,0,.5f};
+                float[] cup={.742f,.42f,.871f,.25f,.55f,.468f,.659f,0,.6888f,.4936f,.346f,.187f,0,0,0,.5f,0,0,0,.5f};
+                var random=new System.Random(572);
+                for(int n=0;n<54;n++)
+                {
+                    var controls=(float[])(n%5==4?cup:goal).Clone();
+                    if(n>0 && n!=4)
+                        for(int j=0;j<8;j++) controls[j]=Mathf.Clamp01(controls[j]+(float)(random.NextDouble()-.5)*.46f);
+                    foreach(var side in new[]{SeatedHandSide.Right,SeatedHandSide.Left})
+                        Assert.True(lab.ManualArms.TrySetHandControls(side,controls));
+                    yield return new WaitForSeconds(.28f);
+                    foreach(var side in new[]{SeatedHandSide.Right,SeatedHandSide.Left})
+                    {
+                        var w=lab.ManualWrist(side);
+                        var sampler=lab.ManualSampler(side);
+                        Assert.True(sampler.TryReadBakedSkin(out var v,out var d));
+                        stream.Write(v.Count);
+                        foreach(float val in controls) stream.Write(val);
+                        var q=w.rotation;
+                        foreach(float val in new[]{w.position.x,w.position.y,w.position.z,q.x,q.y,q.z,q.w}) stream.Write(val);
+                        for(int j=0;j<v.Count;j++)
+                        {
+                            var a=v[j]-w.position;
+                            stream.Write((float)d[j]);stream.Write(a.x);stream.Write(a.y);stream.Write(a.z);
+                        }
+                    }
+                }
+            }
+        }
+
         // Closed-loop software input, never a device success or an object pose writer.
         [UnityTest] public IEnumerator PourWithWristAndFingerInput()
         {

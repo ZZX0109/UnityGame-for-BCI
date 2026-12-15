@@ -32,6 +32,10 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
 
         [Header("Geometry in object-local metres")]
         [Min(0.0001f)] public float sphereRadiusM = 0.03f;
+        // Two optional raised grips share the rigid body's local axes.
+        // Keep the exposed hull in the same frame as the visible child boxes.
+        [HideInInspector] public Vector3 gripSizeM;
+        [HideInInspector] public float gripSpacingM;
         public Vector3 boxSizeM = new Vector3(0.04f, 0.02f, 0.06f);
         [Min(0.0001f)] public float cylinderRadiusM = 0.02f;
         [Min(0.0001f)] public float cylinderHeightM = 0.08f;
@@ -157,6 +161,27 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
                     break;
                 case SurfaceShape.Box:
                     ProjectBox(local, boxSizeM * 0.5f, out closest, out normal, out signedDistance);
+                    if(gripSpacingM>0)
+                    {
+                        var offset=new Vector3(Mathf.Sign(local.x)*gripSpacingM*.5f,
+                            (boxSizeM.y+gripSizeM.y)*.5f,0);
+                        var p=local-offset;
+                        // Ignore the buried seam when inside the grip footprint.
+                        if(Mathf.Abs(p.x)<gripSizeM.x*.5f && Mathf.Abs(p.z)<gripSizeM.z*.5f &&
+                            local.y>=0)
+                        {
+                            var half=gripSizeM*.5f;
+                            half.y+=boxSizeM.y*.5f;
+                            offset.y-=boxSizeM.y*.5f;
+                            ProjectBox(local-offset,half,out closest,out normal,out signedDistance);
+                            closest+=offset;
+                        }
+                        else
+                        {
+                            ProjectBox(p,gripSizeM*.5f,out var g,out var n,out var sd);
+                            if(sd<signedDistance) { closest=g+offset; normal=n; signedDistance=sd; }
+                        }
+                    }
                     break;
                 case SurfaceShape.Cylinder:
                     if (wallM > 0)
@@ -184,7 +209,11 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
                     return IsPositiveFinite(sphereRadiusM);
                 case SurfaceShape.Box:
                     return IsPositiveFinite(boxSizeM.x) && IsPositiveFinite(boxSizeM.y) &&
-                           IsPositiveFinite(boxSizeM.z);
+                           IsPositiveFinite(boxSizeM.z) && (gripSpacingM==0 ||
+                            (IsPositiveFinite(gripSpacingM) && IsPositiveFinite(gripSizeM.x) &&
+                             IsPositiveFinite(gripSizeM.y) && IsPositiveFinite(gripSizeM.z) &&
+                             gripSpacingM>=gripSizeM.x && gripSpacingM+gripSizeM.x<=boxSizeM.x+.000001f &&
+                             gripSizeM.z<=boxSizeM.z));
                 case SurfaceShape.Cylinder:
                     return IsPositiveFinite(cylinderRadiusM) && IsPositiveFinite(cylinderHeightM) &&
                         IsFinite(wallM) && wallM >= 0 && wallM < Mathf.Min(cylinderHeightM, cylinderRadiusM);

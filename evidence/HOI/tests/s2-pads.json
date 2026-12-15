@@ -1,0 +1,20 @@
+{
+  "tag": "s2-pads",
+  "shutdownTimeout": false,
+  "platform": "PlayMode",
+  "assembly": "Neuralife.VirtualHand.PlayTests;Neuralife.EyeTracking.PlayTests",
+  "filter": "SurveyReachablePads",
+  "method": "",
+  "target": "",
+  "head": "fd39c1fe50e92ef866f0bb968b44827ae6af4dfa",
+  "started": "2026-12-15T04:38:43.4066694Z",
+  "exitCode": 0,
+  "logSha256": "AD394DE83617901D3232440C502C0644A2064CD023675E3B65A7D1594635AEBB",
+  "total": "1",
+  "passed": "1",
+  "failed": "0",
+  "skipped": "0",
+  "inconclusive": "0",
+  "result": "Passed",
+  "exceptions": []
+}

@@ -1,0 +1,24 @@
+{
+  "tag": "s2-adl3",
+  "shutdownTimeout": false,
+  "platform": "PlayMode",
+  "assembly": "Neuralife.VirtualHand.PlayTests;Neuralife.EyeTracking.PlayTests",
+  "filter": "HoiBilateralControlTests",
+  "method": "",
+  "target": "",
+  "head": "e2b974108112dab4db81fd49e5575c6f6aa52c4e",
+  "started": "2026-12-15T04:43:12.8614304Z",
+  "exitCode": 2,
+  "logSha256": "91C81DE95395879E4099FE9A67FD247873947F9467BF6EC445FB8DAB869A9684",
+  "total": "3",
+  "passed": "0",
+  "failed": "3",
+  "skipped": "0",
+  "inconclusive": "0",
+  "result": "Failed(Child)",
+  "exceptions": [
+    "Neuralife.VirtualHand.PlayTests.HoiBilateralControlTests.CarryByTwoHandles Failed   67 mm  need both supports\n  Expected: True\n  But was:  False\n",
+    "Neuralife.VirtualHand.PlayTests.HoiBilateralControlTests.ControlledVolumeCycles Failed   IK Right (193.07, 154.76, -379.37) The wrist IK result exceeds the configured position or orientation tolerance.\n  Expected: True\n  But was:  False\n",
+    "Neuralife.VirtualHand.PlayTests.HoiBilateralControlTests.InsertCapByBothWrists Failed   Expected: True\n  But was:  False\n"
+  ]
+}

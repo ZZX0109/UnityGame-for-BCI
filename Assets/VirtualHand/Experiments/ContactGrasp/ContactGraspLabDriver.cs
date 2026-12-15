@@ -853,12 +853,14 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp
             _manualFixedStep = 0;
         }
 
-        public bool StepManualGrasp(int fixedStep)
+        int pairedSupport;
+        public bool StepManualGrasp(int fixedStep,int previousPair=0)
         {
             if (!isActiveAndEnabled || _manualGraspGrant == null || _mapper == null)
                 return false;
             if (fixedStep <= _manualFixedStep) return false;
             _manualFixedStep = fixedStep;
+            pairedSupport=previousPair;
             ClearStepObservations();
             Array.Clear(_manualProximity, 0, _manualProximity.Length);
             CaptureManualGrasp(FingerContactHand.Left);
@@ -915,8 +917,12 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp
                 GraspGeometryTarget target = _manualGraspTargets[i];
                 bool owned = _manualHost.GraspCoordinator.TryGetOwner(target.objectId, out var owner)
                              && owner == hand;
-                float supportGap = owned ? VirtualHandHost.ManualContactExitM : VirtualHandHost.ManualContactEnterM;
-                float oppositionLimit = owned ? -0.1f : -0.4f;
+                // The other handle is a second validated support, never a second owner.
+                // Use exit hysteresis only after a paired step on this same binding.
+                bool retaining=owned || (target.gripSpacingM>0 && target.objectId==pairedSupport &&
+                    _manualHost.GraspCoordinator.TryGetOwner(target.objectId,out _));
+                float supportGap = retaining ? VirtualHandHost.ManualContactExitM : VirtualHandHost.ManualContactEnterM;
+                float oppositionLimit = retaining ? -0.1f : -0.4f;
                 bool sampled = sampler.TrySampleObjectClearance(target, epoch, revision,
                     out var samples, out float closest, out float otherSkin, out int mask,
                     supportGap, oppositionLimit);

@@ -191,32 +191,32 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 new Color(0.95f, 0.95f, 0.98f));
             Potato = MakeProp("Bilateral Potato", PrimitiveType.Sphere,
                 Vector3.one * 0.065f,
-                DeskPoint(-0.13f, 0.0405f, 0.14f),
+                DeskPoint(0.021f, 0.0405f, 0.28f),
                 new Color(0.76f, 0.55f, 0.25f));
             Board = MakeProp("Bilateral Board", PrimitiveType.Cube,
                 new Vector3(0.22f, 0.008f, 0.14f),
-                DeskPoint(-0.13f, 0.004f, 0.14f),
+                DeskPoint(0.021f, 0.004f, 0.28f),
                 new Color(0.88f, 0.83f, 0.72f));
 
             Knife = MakeProp("Bilateral Knife", PrimitiveType.Cube,
-                new Vector3(0.012f, 0.03f, 0.16f),
-                DeskPoint(0.15f, 0.015f, 0.14f),
+                new Vector3(0.16f, 0.03f, 0.012f),
+                DeskPoint(0.118f, 0.015f, 0.18f),
                 new Color(0.82f, 0.84f, 0.88f));
             Jar = MakeProp("Bilateral Jar", PrimitiveType.Cylinder,
                 new Vector3(0.088f, 0.055f, 0.088f),
-                DeskPoint(-0.14f, 0.055f, 0.24f),
+                DeskPoint(-0.030f, 0.055f, 0.26f),
                 new Color(0.55f, 0.75f, 0.6f));
             Lid = MakeProp("Bilateral JarLid", PrimitiveType.Cylinder,
                 new Vector3(0.05f, 0.007f, 0.05f),
-                DeskPoint(-0.14f, 0.117f, 0.24f),
+                DeskPoint(-0.030f, 0.117f, 0.26f),
                 new Color(0.85f, 0.6f, 0.2f));
             Pen = MakeProp("Bilateral Pen", PrimitiveType.Cylinder,
                 new Vector3(0.012f, 0.07f, 0.012f),
-                DeskPoint(0.15f, 0.07f, 0.24f),
+                DeskPoint(0.115f, 0.07f, 0.295f),
                 new Color(0.2f, 0.2f, 0.75f));
             Cap = MakeProp("Bilateral PenCap", PrimitiveType.Cylinder,
                 new Vector3(0.016f, 0.025f, 0.016f),
-                DeskPoint(-0.15f, 0.025f, 0.24f),
+                DeskPoint(-0.115f, 0.025f, 0.295f),
                 new Color(0.15f, 0.15f, 0.55f));
             Tray = MakeProp("Bilateral Tray", PrimitiveType.Cube,
                 new Vector3(0.26f, 0.012f, 0.18f),
@@ -286,6 +286,14 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 }
             }
             else Part(shape,scale,Vector3.zero,Quaternion.identity);
+            if(name=="Bilateral Tray")
+            {
+                target.gripSpacingM=.23f;
+                target.gripSizeM=new Vector3(.030f,.030f,.012f);
+                foreach(int sign in new[]{-1,1})
+                    Part(PrimitiveType.Cube,target.gripSizeM,
+                        new Vector3(sign*target.gripSpacingM*.5f,(size.y+target.gripSizeM.y)*.5f,0),Quaternion.identity);
+            }
             target.sceneCollider=colliders[0];
             var profile=root.AddComponent<PhysicalGraspBody>();
             profile.objectId=target.objectId;
@@ -298,6 +306,20 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             profile.angularDamper=.001f;
             profile.maxForceN=10f;
             profile.maxTorqueNm=.015f;
+            // Long spans transmit the supported load off-centre. Use bounded
+            // rotational drives so the tray does not pitch out of the second grip.
+            if(target.gripSpacingM>0)
+            {
+                profile.angularSpring=7f;
+                profile.angularDamper=.08f;
+                profile.maxTorqueNm=.35f;
+            }
+            else if(name=="Bilateral Jar" || name=="Bilateral JarLid" || name=="Bilateral Pen" || name=="Bilateral PenCap" || name=="Bilateral Knife")
+            {
+                profile.angularSpring=.8f;
+                profile.angularDamper=.012f;
+                profile.maxTorqueNm=.08f;
+            }
             profile.maxSlipM=.012f;
             return new BilateralProp { Name=name,Root=root,Body=profile.body,Profile=profile,
                 Collider=target.sceneCollider,Size=size,Initial=position,InitialRotation=root.transform.rotation };

@@ -1,0 +1,22 @@
+{
+  "tag": "s2-cap2",
+  "shutdownTimeout": false,
+  "platform": "PlayMode",
+  "assembly": "Neuralife.VirtualHand.PlayTests;Neuralife.EyeTracking.PlayTests",
+  "filter": "InsertCapByBothWrists",
+  "method": "",
+  "target": "",
+  "head": "e2b974108112dab4db81fd49e5575c6f6aa52c4e",
+  "started": "2026-12-15T04:42:20.4314030Z",
+  "exitCode": 2,
+  "logSha256": "73B109D0CDF51143047728BE20FBF7A6D64A927AFBE0351E69180161F9675CBA",
+  "total": "1",
+  "passed": "0",
+  "failed": "1",
+  "skipped": "0",
+  "inconclusive": "0",
+  "result": "Failed(Child)",
+  "exceptions": [
+    "Neuralife.VirtualHand.PlayTests.HoiBilateralControlTests.InsertCapByBothWrists Failed   IK Right (177.91, 148.51, -401.11) The wrist IK result exceeds the configured position or orientation tolerance.\n  Expected: True\n  But was:  False\n"
+  ]
+}

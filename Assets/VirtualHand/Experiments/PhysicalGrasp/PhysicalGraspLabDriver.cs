@@ -486,7 +486,9 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
 
             long startTicks=System.Diagnostics.Stopwatch.GetTimestamp();
             long allocated=GC.GetAllocatedBytesForCurrentThread();
-            if (!contactDriver.StepManualGrasp(_scenarioFixedStep + 1))
+            var previous=GetComponent<BilateralTaskMenu>()?.ActiveSuite;
+            int pair=previous!=null && previous.TrayCarriedByBothHands ? previous.Tray.Id : 0;
+            if (!contactDriver.StepManualGrasp(_scenarioFixedStep + 1,pair))
                 return;
             RefreshAuthorizedAnchors();
             executor.PhysicsStep(++_executorHostStepSequence, Time.fixedDeltaTime);

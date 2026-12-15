@@ -1,0 +1,25 @@
+{
+  "tag": "s2-adl5",
+  "shutdownTimeout": false,
+  "platform": "PlayMode",
+  "assembly": "Neuralife.VirtualHand.PlayTests;Neuralife.EyeTracking.PlayTests",
+  "filter": "HoiBilateralControlTests;PianoRejectsSideIngressAndOccludedWhite",
+  "method": "",
+  "target": "",
+  "head": "e2b974108112dab4db81fd49e5575c6f6aa52c4e",
+  "started": "2026-12-15T04:47:21.0370049Z",
+  "exitCode": 2,
+  "logSha256": "1AB7839881EEEBDA15F1467C9AE63AEA5E6B7032DF9558FEFC20F45EA43224D7",
+  "total": "5",
+  "passed": "1",
+  "failed": "4",
+  "skipped": "0",
+  "inconclusive": "0",
+  "result": "Failed(Child)",
+  "exceptions": [
+    "Neuralife.VirtualHand.PlayTests.CODEXH12005ScenePlayModeTests.PianoRejectsSideIngressAndOccludedWhite Failed   Expected: True\n  But was:  False\n",
+    "Neuralife.VirtualHand.PlayTests.HoiBilateralControlTests.ControlledVolumeCycles Failed   IK Right (121.23, 80.84, -239.42) The wrist IK result exceeds the configured position or orientation tolerance.\n  Expected: True\n  But was:  False\n",
+    "Neuralife.VirtualHand.PlayTests.HoiBilateralControlTests.InsertCapByBothWrists Failed   IK Right (196.93, 235.35, -224.43) The wrist IK result exceeds the configured position or orientation tolerance.\n  Expected: True\n  But was:  False\n",
+    "Neuralife.VirtualHand.PlayTests.HoiBilateralControlTests.TwistInHandAndLift Failed   IK Left (-79.60, 135.66, -203.84) The wrist IK result exceeds the configured position or orientation tolerance.\n  Expected: True\n  But was:  False\n"
+  ]
+}

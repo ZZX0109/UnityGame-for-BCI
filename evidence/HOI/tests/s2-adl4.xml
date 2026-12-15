@@ -1,0 +1,160 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="4" result="Failed(Child)" total="4" passed="0" failed="4" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-15 04:45:22Z" end-time="2026-12-15 04:46:32Z" duration="70.2357681">
+  <test-suite type="TestSuite" id="1000" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="177" result="Failed" site="Child" start-time="2026-12-15 04:45:22Z" end-time="2026-12-15 04:46:32Z" duration="70.235768" total="4" passed="0" failed="4" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <failure>
+      <message><![CDATA[One or more child tests had errors]]></message>
+    </failure>
+    <test-suite type="Assembly" id="1226" name="Neuralife.VirtualHand.PlayTests.dll" fullname="C:/Users/Ait/Desktop/Brain-computer Rehabilitation/HOI-20261215/Desktop/Library/ScriptAssemblies/Neuralife.VirtualHand.PlayTests.dll" runstate="Runnable" testcasecount="170" result="Failed" site="Child" start-time="2026-12-15 04:45:22Z" end-time="2026-12-15 04:46:32Z" duration="70.229153" total="4" passed="0" failed="4" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="20644" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <failure>
+        <message><![CDATA[One or more child tests had errors]]></message>
+      </failure>
+      <test-suite type="TestSuite" id="1227" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="166" result="Failed" site="Child" start-time="2026-12-15 04:45:22Z" end-time="2026-12-15 04:46:32Z" duration="70.228613" total="4" passed="0" failed="4" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <failure>
+          <message><![CDATA[One or more child tests had errors]]></message>
+        </failure>
+        <test-suite type="TestSuite" id="1228" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="166" result="Failed" site="Child" start-time="2026-12-15 04:45:22Z" end-time="2026-12-15 04:46:32Z" duration="70.228338" total="4" passed="0" failed="4" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <failure>
+            <message><![CDATA[One or more child tests had errors]]></message>
+          </failure>
+          <test-suite type="TestSuite" id="1232" name="PlayTests" fullname="Neuralife.VirtualHand.PlayTests" runstate="Runnable" testcasecount="148" result="Failed" site="Child" start-time="2026-12-15 04:45:22Z" end-time="2026-12-15 04:46:32Z" duration="70.227813" total="4" passed="0" failed="4" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <failure>
+              <message><![CDATA[One or more child tests had errors]]></message>
+            </failure>
+            <test-suite type="TestFixture" id="1050" name="CODEXH12005ScenePlayModeTests" fullname="Neuralife.VirtualHand.PlayTests.CODEXH12005ScenePlayModeTests" classname="Neuralife.VirtualHand.PlayTests.CODEXH12005ScenePlayModeTests" runstate="Runnable" testcasecount="21" result="Failed" site="Child" start-time="2026-12-15 04:45:22Z" end-time="2026-12-15 04:45:24Z" duration="2.233085" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <failure>
+                <message><![CDATA[One or more child tests had errors]]></message>
+              </failure>
+              <test-case id="1070" name="PianoRejectsSideIngressAndOccludedWhite" fullname="Neuralife.VirtualHand.PlayTests.CODEXH12005ScenePlayModeTests.PianoRejectsSideIngressAndOccludedWhite" methodname="PianoRejectsSideIngressAndOccludedWhite" classname="Neuralife.VirtualHand.PlayTests.CODEXH12005ScenePlayModeTests" runstate="Runnable" seed="662978372" result="Failed" start-time="2026-12-15 04:45:22Z" end-time="2026-12-15 04:45:24Z" duration="2.225228" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <failure>
+                  <message><![CDATA[  Expected: less than 0.00039999999f
+  But was:  0.412558436f
+]]></message>
+                  <stack-trace><![CDATA[at Neuralife.VirtualHand.PlayTests.CODEXH12005ScenePlayModeTests+<>c__DisplayClass20_0+<<PianoRejectsSideIngressAndOccludedWhite>g__At|4>d.MoveNext () [0x000ab] in C:\Users\Ait\Desktop\Brain-computer Rehabilitation\HOI-20261215\Desktop\Assets\VirtualHand\Tests\PlayMode\CODEXH12005ScenePlayModeTests.cs:1757
+at UnityEngine.TestTools.TestEnumerator+<Execute>d__7.MoveNext () [0x0003a] in .\Library\PackageCache\com.unity.test-framework@1.1.33\UnityEngine.TestRunner\NUnitExtensions\Attributes\TestEnumerator.cs:46
+]]></stack-trace>
+                </failure>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+              </test-case>
+            </test-suite>
+            <test-suite type="TestFixture" id="1121" name="HoiBilateralControlTests" fullname="Neuralife.VirtualHand.PlayTests.HoiBilateralControlTests" classname="Neuralife.VirtualHand.PlayTests.HoiBilateralControlTests" runstate="Runnable" testcasecount="3" result="Failed" site="Child" start-time="2026-12-15 04:45:24Z" end-time="2026-12-15 04:46:32Z" duration="67.991220" total="3" passed="0" failed="3" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <failure>
+                <message><![CDATA[One or more child tests had errors]]></message>
+              </failure>
+              <test-case id="1122" name="CarryByTwoHandles" fullname="Neuralife.VirtualHand.PlayTests.HoiBilateralControlTests.CarryByTwoHandles" methodname="CarryByTwoHandles" classname="Neuralife.VirtualHand.PlayTests.HoiBilateralControlTests" runstate="Runnable" seed="66200943" result="Failed" start-time="2026-12-15 04:45:24Z" end-time="2026-12-15 04:46:01Z" duration="37.392672" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <failure>
+                  <message><![CDATA[  66 mm  carrying
+  Expected: True
+  But was:  False
+]]></message>
+                  <stack-trace><![CDATA[at Neuralife.VirtualHand.PlayTests.HoiBilateralControlTests+<CarryByTwoHandles>d__18.MoveNext () [0x002cd] in C:\Users\Ait\Desktop\Brain-computer Rehabilitation\HOI-20261215\Desktop\Assets\VirtualHand\Tests\PlayMode\HoiBilateralControlTests.cs:157
+at UnityEngine.TestTools.TestEnumerator+<Execute>d__7.MoveNext () [0x0003a] in .\Library\PackageCache\com.unity.test-framework@1.1.33\UnityEngine.TestRunner\NUnitExtensions\Attributes\TestEnumerator.cs:46
+]]></stack-trace>
+                </failure>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+INPUT 610 Left held=False pos=(0.00, 6.00, -260.00) angle=(0.0, 0.0, 0.0) delta=(195.00, -94.56, 139.38) mask=0 gaps=8.08,10.16,100.35 min=8.08  180 mm  need both supports
+INPUT 610 Left held=True pos=(-0.01, 4.83, -260.01) angle=(0.2, 360.0, 359.4) delta=(194.99, -67.82, 139.37) mask=3 gaps=0.17,0.02,74.52 min=-0.90  180 mm  need both supports
+INPUT 610 Right held=True pos=(-0.01, 4.83, -260.01) angle=(0.2, 360.0, 359.4) delta=(-195.00, -94.56, 139.38) mask=0 gaps=9.18,10.84,101.50 min=9.18  180 mm  need both supports
+INPUT 610 Right held=True pos=(-0.02, 4.77, -260.04) angle=(0.2, 360.0, 359.4) delta=(-195.01, -67.51, 139.39) mask=3 gaps=0.14,0.03,76.84 min=-0.35  180 mm  carrying
+INPUT 610 Left held=True pos=(-0.40, 15.53, -259.48) angle=(0.2, 359.8, 0.2) delta=(194.60, -73.04, 139.90) mask=3 gaps=0.39,0.76,80.86 min=0.39  179 mm  carrying
+INPUT 610 Right held=True pos=(-0.40, 15.53, -259.48) angle=(0.2, 359.8, 0.2) delta=(-195.39, -74.12, 139.94) mask=3 gaps=0.92,0.60,81.24 min=0.60  179 mm  carrying
+INPUT 610 Left held=True pos=(-0.31, 15.58, -236.30) angle=(0.3, 359.9, 0.0) delta=(194.69, -73.07, 139.53) mask=3 gaps=-0.22,1.11,80.54 min=-0.22  157 mm  need both supports
+INPUT 610 Right held=True pos=(-0.31, 15.58, -236.30) angle=(0.3, 359.9, 0.0) delta=(-195.28, -74.72, 139.57) mask=0 gaps=0.21,1.44,82.33 min=0.21  157 mm  need both supports
+INPUT 610 Left held=True pos=(-0.30, 15.57, -212.43) angle=(0.3, 359.9, 360.0) delta=(194.70, -73.22, 139.43) mask=3 gaps=-0.22,1.08,80.49 min=-0.22  133 mm  need both supports
+INPUT 610 Right held=True pos=(-0.30, 15.57, -212.43) angle=(0.3, 359.9, 360.0) delta=(-195.28, -74.24, 139.38) mask=0 gaps=0.05,1.45,81.88 min=0.05  133 mm  need both supports
+INPUT 610 Left held=True pos=(-0.32, 15.73, -188.27) angle=(0.2, 359.9, 360.0) delta=(194.68, -73.10, 139.51) mask=3 gaps=-0.27,1.09,80.42 min=-0.27  109 mm  carrying
+INPUT 610 Right held=True pos=(-0.32, 15.73, -188.27) angle=(0.2, 359.9, 360.0) delta=(-195.31, -72.70, 139.64) mask=3 gaps=0.16,0.83,80.40 min=0.16  109 mm  carrying
+INPUT 610 Left held=True pos=(-0.36, 15.39, -164.06) angle=(0.2, 359.8, 359.8) delta=(194.66, -73.48, 139.66) mask=3 gaps=-0.20,1.03,80.42 min=-0.20  84 mm  carrying
+INPUT 610 Right held=True pos=(-0.36, 15.39, -164.06) angle=(0.2, 359.8, 359.8) delta=(-195.35, -71.69, 139.72) mask=3 gaps=0.35,0.41,79.62 min=0.35  84 mm  carrying
+]]></output>
+              </test-case>
+              <test-case id="1123" name="ControlledVolumeCycles" fullname="Neuralife.VirtualHand.PlayTests.HoiBilateralControlTests.ControlledVolumeCycles" methodname="ControlledVolumeCycles" classname="Neuralife.VirtualHand.PlayTests.HoiBilateralControlTests" runstate="Runnable" seed="464483560" result="Failed" start-time="2026-12-15 04:46:01Z" end-time="2026-12-15 04:46:20Z" duration="18.642886" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <failure>
+                  <message><![CDATA[  IK Right (58.19, 104.52, -279.49) The wrist IK result exceeds the configured position or orientation tolerance.
+  Expected: True
+  But was:  False
+]]></message>
+                  <stack-trace><![CDATA[at Neuralife.VirtualHand.PlayTests.HoiBilateralControlTests.Aim (Neuralife.VirtualHand.SeatedHandSide hand, UnityEngine.Vector3 pos, UnityEngine.Quaternion q) [0x00000] in C:\Users\Ait\Desktop\Brain-computer Rehabilitation\HOI-20261215\Desktop\Assets\VirtualHand\Tests\PlayMode\HoiBilateralControlTests.cs:66
+at Neuralife.VirtualHand.PlayTests.HoiBilateralControlTests+<Travel>d__16.MoveNext () [0x0005a] in C:\Users\Ait\Desktop\Brain-computer Rehabilitation\HOI-20261215\Desktop\Assets\VirtualHand\Tests\PlayMode\HoiBilateralControlTests.cs:120
+at UnityEngine.TestTools.TestEnumerator+<Execute>d__7.MoveNext () [0x0003a] in .\Library\PackageCache\com.unity.test-framework@1.1.33\UnityEngine.TestRunner\NUnitExtensions\Attributes\TestEnumerator.cs:46
+]]></stack-trace>
+                </failure>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+INPUT 605 Right held=False pos=(175.00, 15.00, -140.00) angle=(0.0, 0.0, 0.0) delta=(-79.98, -73.56, 139.37) mask=0 gaps=8.13,10.25,100.46 min=8.13  0 / 3
+INPUT 605 Right held=True pos=(175.16, 14.15, -139.83) angle=(0.8, 0.0, 359.3) delta=(-79.96, -47.32, 139.50) mask=3 gaps=0.26,-0.17,76.25 min=-0.90  0 / 3
+INPUT 605 Right held=True pos=(175.00, 103.47, -139.85) angle=(359.9, 360.0, 359.9) delta=(-80.12, -51.00, 139.48) mask=3 gaps=0.14,0.66,79.77 min=0.14  0 / 3
+INPUT 605 Right held=True pos=(-21.91, 105.33, -140.06) angle=(359.9, 360.0, 359.9) delta=(-80.09, -51.19, 139.42) mask=3 gaps=0.14,0.66,79.77 min=0.14  0 / 3
+]]></output>
+              </test-case>
+              <test-case id="1124" name="InsertCapByBothWrists" fullname="Neuralife.VirtualHand.PlayTests.HoiBilateralControlTests.InsertCapByBothWrists" methodname="InsertCapByBothWrists" classname="Neuralife.VirtualHand.PlayTests.HoiBilateralControlTests" runstate="Runnable" seed="185803065" result="Failed" start-time="2026-12-15 04:46:20Z" end-time="2026-12-15 04:46:32Z" duration="11.933745" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <failure>
+                  <message><![CDATA[  IK Right (231.66, 207.31, -284.44) The wrist IK result exceeds the configured position or orientation tolerance.
+  Expected: True
+  But was:  False
+]]></message>
+                  <stack-trace><![CDATA[at Neuralife.VirtualHand.PlayTests.HoiBilateralControlTests.Aim (Neuralife.VirtualHand.SeatedHandSide hand, UnityEngine.Vector3 pos, UnityEngine.Quaternion q) [0x00000] in C:\Users\Ait\Desktop\Brain-computer Rehabilitation\HOI-20261215\Desktop\Assets\VirtualHand\Tests\PlayMode\HoiBilateralControlTests.cs:66
+at Neuralife.VirtualHand.PlayTests.HoiBilateralControlTests+<Travel>d__16.MoveNext () [0x0005a] in C:\Users\Ait\Desktop\Brain-computer Rehabilitation\HOI-20261215\Desktop\Assets\VirtualHand\Tests\PlayMode\HoiBilateralControlTests.cs:120
+at UnityEngine.TestTools.TestEnumerator+<Execute>d__7.MoveNext () [0x0003a] in .\Library\PackageCache\com.unity.test-framework@1.1.33\UnityEngine.TestRunner\NUnitExtensions\Attributes\TestEnumerator.cs:46
+]]></stack-trace>
+                </failure>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+INPUT 609 Left held=False pos=(-150.01, 25.00, -139.99) angle=(0.0, 0.0, 0.0) delta=(86.42, -93.20, 136.87) mask=0 gaps=15.59,13.99,109.80 min=13.99  0.0 / 24 mm  outside
+INPUT 609 Left held=True pos=(-150.07, 25.05, -139.96) angle=(359.9, 0.4, 0.0) delta=(86.38, -65.16, 136.91) mask=3 gaps=0.14,0.63,83.33 min=0.14  0.0 / 24 mm  outside
+INPUT 608 Right held=False pos=(150.05, 70.01, -140.11) angle=(359.9, 0.7, 0.0) delta=(-81.64, -129.09, 144.20) mask=0 gaps=17.98,16.41,100.93 min=16.41  0.0 / 24 mm  outside
+INPUT 608 Right held=True pos=(150.95, 70.12, -139.23) angle=(0.5, 5.4, 0.1) delta=(-80.71, -101.19, 145.20) mask=3 gaps=-0.01,-0.26,73.28 min=-0.26  0.0 / 24 mm  outside
+]]></output>
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

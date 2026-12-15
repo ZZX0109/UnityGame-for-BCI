@@ -15,6 +15,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         [HideInInspector] public bool leftGrip,rightGrip;
         BilateralTaskSuite _suite;
         internal BilateralTaskSuite ActiveSuite => _suite;
+        public float Turns=>_suite?.LidTurnProgress ?? 0;
+        public bool TwoSupports=>_suite!=null && _suite.TrayCarriedByBothHands;
         public float ReceivedL=>_suite?.MilkInCupL ?? 0;
         public bool PausedMidway=>_suite!=null && _suite.PourPausedMidway;
         public string Status => _suite?.StatusLine ?? "";
