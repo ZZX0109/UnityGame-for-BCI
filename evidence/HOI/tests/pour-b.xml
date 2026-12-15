@@ -1,0 +1,160 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="8" result="Failed(Child)" total="8" passed="7" failed="1" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-15 03:57:27Z" end-time="2026-12-15 03:57:51Z" duration="24.4586707">
+  <test-suite type="TestSuite" id="1000" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="167" result="Failed" site="Child" start-time="2026-12-15 03:57:27Z" end-time="2026-12-15 03:57:51Z" duration="24.458671" total="8" passed="7" failed="1" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <failure>
+      <message><![CDATA[One or more child tests had errors]]></message>
+    </failure>
+    <test-suite type="Assembly" id="1214" name="Neuralife.VirtualHand.PlayTests.dll" fullname="C:/Users/Ait/Desktop/Brain-computer Rehabilitation/HOI-20261215/Desktop/Library/ScriptAssemblies/Neuralife.VirtualHand.PlayTests.dll" runstate="Runnable" testcasecount="160" result="Failed" site="Child" start-time="2026-12-15 03:57:27Z" end-time="2026-12-15 03:57:51Z" duration="24.450699" total="8" passed="7" failed="1" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="60184" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <failure>
+        <message><![CDATA[One or more child tests had errors]]></message>
+      </failure>
+      <test-suite type="TestSuite" id="1215" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="156" result="Failed" site="Child" start-time="2026-12-15 03:57:27Z" end-time="2026-12-15 03:57:51Z" duration="24.449579" total="8" passed="7" failed="1" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <failure>
+          <message><![CDATA[One or more child tests had errors]]></message>
+        </failure>
+        <test-suite type="TestSuite" id="1216" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="156" result="Failed" site="Child" start-time="2026-12-15 03:57:27Z" end-time="2026-12-15 03:57:51Z" duration="24.448920" total="8" passed="7" failed="1" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <failure>
+            <message><![CDATA[One or more child tests had errors]]></message>
+          </failure>
+          <test-suite type="TestSuite" id="1220" name="PlayTests" fullname="Neuralife.VirtualHand.PlayTests" runstate="Runnable" testcasecount="138" result="Failed" site="Child" start-time="2026-12-15 03:57:27Z" end-time="2026-12-15 03:57:51Z" duration="24.447957" total="8" passed="7" failed="1" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <failure>
+              <message><![CDATA[One or more child tests had errors]]></message>
+            </failure>
+            <test-suite type="TestFixture" id="1116" name="HoiAdlInputTests" fullname="Neuralife.VirtualHand.PlayTests.HoiAdlInputTests" classname="Neuralife.VirtualHand.PlayTests.HoiAdlInputTests" runstate="Runnable" testcasecount="1" result="Failed" site="Child" start-time="2026-12-15 03:57:27Z" end-time="2026-12-15 03:57:51Z" duration="23.798882" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <failure>
+                <message><![CDATA[One or more child tests had errors]]></message>
+              </failure>
+              <test-case id="1117" name="PourWithWristAndFingerInput" fullname="Neuralife.VirtualHand.PlayTests.HoiAdlInputTests.PourWithWristAndFingerInput" methodname="PourWithWristAndFingerInput" classname="Neuralife.VirtualHand.PlayTests.HoiAdlInputTests" runstate="Runnable" seed="537194657" result="Failed" start-time="2026-12-15 03:57:27Z" end-time="2026-12-15 03:57:51Z" duration="23.792169" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <failure>
+                  <message><![CDATA[Support lost in transfer at step 42]]></message>
+                  <stack-trace><![CDATA[at Neuralife.VirtualHand.PlayTests.HoiAdlInputTests+<>c__DisplayClass0_0+<<PourWithWristAndFingerInput>g__Move|2>d.MoveNext () [0x001b2] in C:\Users\Ait\Desktop\Brain-computer Rehabilitation\HOI-20261215\Desktop\Assets\VirtualHand\Tests\PlayMode\HoiAdlInputTests.cs:83
+at UnityEngine.TestTools.TestEnumerator+<Execute>d__7.MoveNext () [0x0003a] in .\Library\PackageCache\com.unity.test-framework@1.1.33\UnityEngine.TestRunner\NUnitExtensions\Attributes\TestEnumerator.cs:46
+]]></stack-trace>
+                </failure>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+HOI jug wrist residual mm (-0.04, 0.13, 0.00)
+HOI jug 1.62 5.84 3.82 92.82 95.09 0 
+HOI jug 0.94 4.85 2.98 92.78 95.05 0 
+HOI jug 0.35 3.87 2.16 92.74 95.02 0 
+HOI jug 0.32 2.90 1.33 92.70 94.99 0 
+HOI jug 0.25 1.93 0.52 92.66 94.96 5 
+HOI jug 0.17 1.00 0.52 92.64 94.94 7 
+HOI pour 5/30 accepted=True tilt=0.1 err=146.0 mm
+HOI pour 10/30 accepted=True tilt=0.1 err=116.8 mm
+HOI pour 15/30 accepted=True tilt=0.1 err=87.6 mm
+HOI pour 20/30 accepted=True tilt=0.0 err=58.5 mm
+HOI pour 23/30 accepted=False tilt=0.2 err=46.6 mm
+HOI pour 24/30 accepted=False tilt=0.1 err=46.6 mm
+HOI pour 25/30 accepted=False tilt=0.1 err=46.6 mm
+HOI pour 26/30 accepted=False tilt=0.1 err=46.6 mm
+HOI pour 27/30 accepted=False tilt=0.2 err=46.6 mm
+HOI pour 28/30 accepted=False tilt=0.2 err=46.6 mm
+HOI pour 29/30 accepted=False tilt=0.1 err=46.6 mm
+HOI pour 30/30 accepted=False tilt=0.1 err=46.6 mm
+HOI pour 5/52 accepted=True tilt=0.4 err=240.8 mm
+HOI pour 6/52 accepted=False tilt=0.2 err=240.8 mm
+HOI pour 7/52 accepted=False tilt=0.3 err=240.8 mm
+HOI pour 8/52 accepted=False tilt=0.3 err=240.8 mm
+HOI pour 9/52 accepted=False tilt=0.2 err=240.8 mm
+HOI pour 10/52 accepted=False tilt=0.2 err=240.8 mm
+HOI pour 11/52 accepted=False tilt=0.2 err=240.8 mm
+HOI pour 12/52 accepted=False tilt=0.2 err=240.8 mm
+HOI pour 13/52 accepted=False tilt=0.2 err=240.8 mm
+HOI pour 14/52 accepted=False tilt=0.2 err=240.8 mm
+HOI pour 15/52 accepted=False tilt=0.2 err=240.8 mm
+HOI pour 16/52 accepted=False tilt=0.2 err=240.8 mm
+HOI pour 17/52 accepted=False tilt=0.2 err=240.8 mm
+HOI pour 18/52 accepted=False tilt=0.2 err=240.8 mm
+HOI pour 19/52 accepted=False tilt=0.2 err=240.8 mm
+HOI pour 20/52 accepted=False tilt=0.2 err=240.8 mm
+HOI pour 21/52 accepted=False tilt=0.2 err=240.8 mm
+HOI pour 22/52 accepted=False tilt=0.2 err=240.8 mm
+HOI pour 23/52 accepted=False tilt=0.2 err=240.8 mm
+HOI pour 24/52 accepted=False tilt=0.2 err=240.8 mm
+HOI pour 25/52 accepted=False tilt=0.2 err=240.8 mm
+HOI pour 26/52 accepted=False tilt=0.2 err=240.8 mm
+HOI pour 27/52 accepted=False tilt=0.2 err=240.8 mm
+HOI pour 28/52 accepted=False tilt=0.2 err=240.8 mm
+HOI pour 29/52 accepted=False tilt=0.2 err=240.8 mm
+HOI pour 30/52 accepted=False tilt=0.2 err=240.8 mm
+HOI pour 31/52 accepted=False tilt=0.2 err=240.8 mm
+HOI pour 32/52 accepted=False tilt=0.2 err=240.8 mm
+HOI pour 33/52 accepted=False tilt=0.2 err=240.8 mm
+HOI pour 34/52 accepted=False tilt=0.2 err=240.8 mm
+HOI pour 35/52 accepted=False tilt=0.2 err=240.8 mm
+HOI pour 36/52 accepted=False tilt=0.2 err=240.8 mm
+HOI pour 37/52 accepted=False tilt=0.2 err=240.8 mm
+HOI pour 38/52 accepted=False tilt=0.2 err=240.8 mm
+HOI pour 39/52 accepted=False tilt=0.2 err=240.8 mm
+HOI pour 40/52 accepted=False tilt=0.2 err=240.8 mm
+HOI pour 42/52 accepted=True tilt=0.7 err=202.1 mm
+]]></output>
+              </test-case>
+            </test-suite>
+            <test-suite type="TestSuite" id="1221" name="R19" fullname="Neuralife.VirtualHand.PlayTests.R19" runstate="Runnable" testcasecount="31" result="Passed" start-time="2026-12-15 03:57:51Z" end-time="2026-12-15 03:57:51Z" duration="0.645959" total="7" passed="7" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="TestFixture" id="1206" name="PhysicalGraspPhysicsPlayModeTests" fullname="Neuralife.VirtualHand.PlayTests.R19.PhysicalGraspPhysicsPlayModeTests" classname="Neuralife.VirtualHand.PlayTests.R19.PhysicalGraspPhysicsPlayModeTests" runstate="Runnable" testcasecount="7" result="Passed" start-time="2026-12-15 03:57:51Z" end-time="2026-12-15 03:57:51Z" duration="0.332555" total="7" passed="7" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="1207" name="Attach_UsesRealConfigurableJointAndTracksTranslation" fullname="Neuralife.VirtualHand.PlayTests.R19.PhysicalGraspPhysicsPlayModeTests.Attach_UsesRealConfigurableJointAndTracksTranslation" methodname="Attach_UsesRealConfigurableJointAndTracksTranslation" classname="Neuralife.VirtualHand.PlayTests.R19.PhysicalGraspPhysicsPlayModeTests" runstate="Runnable" seed="505385711" result="Passed" start-time="2026-12-15 03:57:51Z" end-time="2026-12-15 03:57:51Z" duration="0.096264" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                  </properties>
+                </test-case>
+                <test-case id="1208" name="JointDrive_TracksRotationWithoutTransformTeleport" fullname="Neuralife.VirtualHand.PlayTests.R19.PhysicalGraspPhysicsPlayModeTests.JointDrive_TracksRotationWithoutTransformTeleport" methodname="JointDrive_TracksRotationWithoutTransformTeleport" classname="Neuralife.VirtualHand.PlayTests.R19.PhysicalGraspPhysicsPlayModeTests" runstate="Runnable" seed="572301234" result="Passed" start-time="2026-12-15 03:57:51Z" end-time="2026-12-15 03:57:51Z" duration="0.026213" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                  </properties>
+                </test-case>
+                <test-case id="1212" name="LowFrictionLightBody_TracksBetterThanHighFrictionHeavyBody" fullname="Neuralife.VirtualHand.PlayTests.R19.PhysicalGraspPhysicsPlayModeTests.LowFrictionLightBody_TracksBetterThanHighFrictionHeavyBody" methodname="LowFrictionLightBody_TracksBetterThanHighFrictionHeavyBody" classname="Neuralife.VirtualHand.PlayTests.R19.PhysicalGraspPhysicsPlayModeTests" runstate="Runnable" seed="1553724592" result="Passed" start-time="2026-12-15 03:57:51Z" end-time="2026-12-15 03:57:51Z" duration="0.008260" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                  </properties>
+                </test-case>
+                <test-case id="1213" name="NonFiniteAnchorAndPose_AreRejectedWithoutPoisoningPhysics" fullname="Neuralife.VirtualHand.PlayTests.R19.PhysicalGraspPhysicsPlayModeTests.NonFiniteAnchorAndPose_AreRejectedWithoutPoisoningPhysics" methodname="NonFiniteAnchorAndPose_AreRejectedWithoutPoisoningPhysics" classname="Neuralife.VirtualHand.PlayTests.R19.PhysicalGraspPhysicsPlayModeTests" runstate="Runnable" seed="421432221" result="Passed" start-time="2026-12-15 03:57:51Z" end-time="2026-12-15 03:57:51Z" duration="0.004775" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                  </properties>
+                </test-case>
+                <test-case id="1210" name="Release_StopsFollowingAndRestoresGravityLifecycle" fullname="Neuralife.VirtualHand.PlayTests.R19.PhysicalGraspPhysicsPlayModeTests.Release_StopsFollowingAndRestoresGravityLifecycle" methodname="Release_StopsFollowingAndRestoresGravityLifecycle" classname="Neuralife.VirtualHand.PlayTests.R19.PhysicalGraspPhysicsPlayModeTests" runstate="Runnable" seed="138455086" result="Passed" start-time="2026-12-15 03:57:51Z" end-time="2026-12-15 03:57:51Z" duration="0.016517" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                  </properties>
+                </test-case>
+                <test-case id="1209" name="Transfer_PreservesOneJointAndTracksOnlyReceivingAnchor" fullname="Neuralife.VirtualHand.PlayTests.R19.PhysicalGraspPhysicsPlayModeTests.Transfer_PreservesOneJointAndTracksOnlyReceivingAnchor" methodname="Transfer_PreservesOneJointAndTracksOnlyReceivingAnchor" classname="Neuralife.VirtualHand.PlayTests.R19.PhysicalGraspPhysicsPlayModeTests" runstate="Runnable" seed="882743922" result="Passed" start-time="2026-12-15 03:57:51Z" end-time="2026-12-15 03:57:51Z" duration="0.022865" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                  </properties>
+                </test-case>
+                <test-case id="1211" name="TwoObjects_HaveIndependentBindingsAndOppositeMotion" fullname="Neuralife.VirtualHand.PlayTests.R19.PhysicalGraspPhysicsPlayModeTests.TwoObjects_HaveIndependentBindingsAndOppositeMotion" methodname="TwoObjects_HaveIndependentBindingsAndOppositeMotion" classname="Neuralife.VirtualHand.PlayTests.R19.PhysicalGraspPhysicsPlayModeTests" runstate="Runnable" seed="1430929771" result="Passed" start-time="2026-12-15 03:57:51Z" end-time="2026-12-15 03:57:51Z" duration="0.021723" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                  </properties>
+                </test-case>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

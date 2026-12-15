@@ -68,38 +68,53 @@ namespace Neuralife.VirtualHand.Tests.R19
             foreach(var target in geometry)
                 Assert.That(target.GetComponent<PhysicalGraspBody>().objectId, Is.EqualTo(target.objectId));
             var table=GameObject.Find("StaticTable").GetComponent<Collider>();
-            foreach(var extra in allBodies.Except(bodies))
-                foreach(var part in extra.colliders)
+            // Inactive Collider.bounds is empty at the world origin, inside the
+            // table. Check the actual colliders including the pen's convex mesh.
+            var parked = allBodies.Except(bodies).ToArray();
+            Assert.True(parked.All(x => !x.gameObject.activeSelf));
+            try
+            {
+                foreach (var extra in parked) extra.gameObject.SetActive(true);
+                Physics.SyncTransforms();
+                foreach (var extra in parked)
+                    foreach (var part in extra.colliders)
+                    {
+                        Assert.Greater(part.bounds.size.sqrMagnitude, 0f);
+                        Assert.False(part.bounds.Intersects(table.bounds), extra.name+" spawned inside table");
+                        foreach (var body in allBodies.Except(new[]{extra}))
+                            Assert.False(body.colliders.Any(c=>part.bounds.Intersects(c.bounds)),
+                                extra.name+" overlaps body "+body.objectId);
+                    }
+                CollectionAssert.AreEqual(new[] { 101, 202, 303 },
+                    targets.Select(value => value.objectId));
+                CollectionAssert.AreEquivalent(new[]
                 {
-                    Assert.False(part.bounds.Intersects(table.bounds), extra.name+" spawned inside table");
-                    foreach(var body in bodies)
-                        Assert.False(body.colliders.Any(c=>part.bounds.Intersects(c.bounds)),
-                            extra.name+" overlaps replay body "+body.objectId);
-                }
-            CollectionAssert.AreEqual(new[] { 101, 202, 303 },
-                targets.Select(value => value.objectId));
-            CollectionAssert.AreEquivalent(new[]
-            {
-                GraspGeometryTarget.SurfaceShape.Sphere,
-                GraspGeometryTarget.SurfaceShape.Box,
-                GraspGeometryTarget.SurfaceShape.Cylinder,
-            }, targets.Select(value => value.shape));
-            Assert.That(All<Joint>(), Is.Empty,
-                "a Joint may exist only after an authorized runtime Attach");
+                    GraspGeometryTarget.SurfaceShape.Sphere,
+                    GraspGeometryTarget.SurfaceShape.Box,
+                    GraspGeometryTarget.SurfaceShape.Cylinder,
+                }, targets.Select(value => value.shape));
+                Assert.That(All<Joint>(), Is.Empty,
+                    "a Joint may exist only after an authorized runtime Attach");
 
-            GameObject hands = GameObject.Find("FirstPersonHands_ProductionPrefab");
-            Assert.That(hands, Is.Not.Null);
-            foreach (PhysicalGraspBody body in allBodies)
-            {
-                Assert.That(body.TryValidate(out PhysicalGraspRefusal refusal,
-                    out string reason), Is.True, refusal + ":" + reason);
-                Assert.That(body.body, Is.Not.Null);
-                Assert.That(body.body.isKinematic, Is.False);
-                Assert.That(body.body.useGravity, Is.True);
-                Assert.That(body.transform.IsChildOf(hands.transform), Is.False);
-                Assert.That(body.GetComponentsInChildren<Collider>(true)
-                    .Any(value => !value.isTrigger), Is.True);
+                GameObject hands = GameObject.Find("FirstPersonHands_ProductionPrefab");
+                Assert.That(hands, Is.Not.Null);
+                foreach (PhysicalGraspBody body in allBodies)
+                {
+                    Assert.That(body.TryValidate(out PhysicalGraspRefusal refusal,
+                        out string reason), Is.True, refusal + ":" + reason);
+                    Assert.That(body.body, Is.Not.Null);
+                    Assert.That(body.body.isKinematic, Is.False);
+                    Assert.That(body.body.useGravity, Is.True);
+                    Assert.That(body.transform.IsChildOf(hands.transform), Is.False);
+                    Assert.That(body.GetComponentsInChildren<Collider>(true)
+                        .Any(value => !value.isTrigger), Is.True);
+                }
             }
+            finally
+            {
+                foreach (var extra in parked) extra.gameObject.SetActive(false);
+            }
+
         }
 
         [Test]

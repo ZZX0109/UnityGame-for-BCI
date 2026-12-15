@@ -1,0 +1,22 @@
+{
+  "tag": "edit-d",
+  "shutdownTimeout": false,
+  "platform": "EditMode",
+  "assembly": "Neuralife.VirtualHand.Tests;Neuralife.EyeTracking.EditTests",
+  "filter": "",
+  "method": "",
+  "target": "",
+  "head": "fdb8dbbcb61cbb4ecb8a3dd3f696b76d8bab3210",
+  "started": "2026-12-15T03:59:59.1956819Z",
+  "exitCode": 2,
+  "logSha256": "B82824B7F2B1EE7C3EAAAA80FA5941ADE11C7B05D973F4D3E35E98914D61AC08",
+  "total": "724",
+  "passed": "723",
+  "failed": "1",
+  "skipped": "0",
+  "inconclusive": "0",
+  "result": "Failed(Child)",
+  "exceptions": [
+    "Neuralife.VirtualHand.Tests.R19.PhysicalGraspSceneTests.Scene_HasThreeReusableDynamicTargetsAndNoSerializedJoint Failed   MissingCollider:every collider must be non-null and attached to the declared Rigidbody\n  Expected: True\n  But was:  False\n"
+  ]
+}

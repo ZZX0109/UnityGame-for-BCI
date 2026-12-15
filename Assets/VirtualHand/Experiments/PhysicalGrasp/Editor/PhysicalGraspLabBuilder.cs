@@ -217,10 +217,11 @@ namespace Neuralife.VirtualHand.Editor
         {
             var obj=new GameObject(label);
             obj.transform.SetParent(parent,false);
+            obj.transform.localPosition=new Vector3(id==11?-.30f:.30f,.25f,.30f);
             var body=obj.AddComponent<Rigidbody>();
             var prop=obj.AddComponent<PhysicalGraspBody>();
             var geo=obj.AddComponent<GraspGeometryTarget>();
-            geo.targetId=label;
+            geo.targetId=label.ToLowerInvariant();
             geo.objectId=prop.objectId=id;
             geo.shape=id==11 ? GraspGeometryTarget.SurfaceShape.Box : GraspGeometryTarget.SurfaceShape.Cylinder;
             geo.boxSizeM=size;

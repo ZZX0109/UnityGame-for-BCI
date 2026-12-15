@@ -1,0 +1,22 @@
+{
+  "tag": "final-edit",
+  "shutdownTimeout": false,
+  "platform": "EditMode",
+  "assembly": "Neuralife.VirtualHand.Tests;Neuralife.EyeTracking.EditTests",
+  "filter": "",
+  "method": "",
+  "target": "",
+  "head": "fdb8dbbcb61cbb4ecb8a3dd3f696b76d8bab3210",
+  "started": "2026-12-15T03:43:05.5080509Z",
+  "exitCode": 2,
+  "logSha256": "C30B2E7392D01529F339A81A0184755679651F5E217980F5C11D09115392BF5A",
+  "total": "724",
+  "passed": "723",
+  "failed": "1",
+  "skipped": "0",
+  "inconclusive": "0",
+  "result": "Failed(Child)",
+  "exceptions": [
+    "Neuralife.VirtualHand.Tests.R19.PhysicalGraspSceneTests.Scene_HasThreeReusableDynamicTargetsAndNoSerializedJoint Failed System.InvalidOperationException : Sequence contains no matching element"
+  ]
+}

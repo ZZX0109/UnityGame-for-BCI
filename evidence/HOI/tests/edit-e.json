@@ -1,0 +1,20 @@
+{
+  "tag": "edit-e",
+  "shutdownTimeout": false,
+  "platform": "EditMode",
+  "assembly": "Neuralife.VirtualHand.Tests;Neuralife.EyeTracking.EditTests",
+  "filter": "",
+  "method": "",
+  "target": "",
+  "head": "fdb8dbbcb61cbb4ecb8a3dd3f696b76d8bab3210",
+  "started": "2026-12-15T04:01:57.2784659Z",
+  "exitCode": 0,
+  "logSha256": "81DBC0D70F9DDD37DFD85FFFFEA4E04F3C4B22ED020EEF8222914A97F74A0EE8",
+  "total": "724",
+  "passed": "724",
+  "failed": "0",
+  "skipped": "0",
+  "inconclusive": "0",
+  "result": "Passed",
+  "exceptions": []
+}

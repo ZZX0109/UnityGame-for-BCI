@@ -1,0 +1,22 @@
+{
+  "tag": "edit-b",
+  "shutdownTimeout": false,
+  "platform": "EditMode",
+  "assembly": "Neuralife.VirtualHand.Tests;Neuralife.EyeTracking.EditTests",
+  "filter": "",
+  "method": "",
+  "target": "",
+  "head": "fdb8dbbcb61cbb4ecb8a3dd3f696b76d8bab3210",
+  "started": "2026-12-15T03:55:49.7482279Z",
+  "exitCode": 2,
+  "logSha256": "D77452C60DC5CEA158D9E8221F94507AE740866717CECCC1BC9171608C718BCD",
+  "total": "724",
+  "passed": "723",
+  "failed": "1",
+  "skipped": "0",
+  "inconclusive": "0",
+  "result": "Failed(Child)",
+  "exceptions": [
+    "Neuralife.VirtualHand.Tests.R19.PhysicalGraspSceneTests.Scene_HasThreeReusableDynamicTargetsAndNoSerializedJoint Failed   InHand_Die spawned inside table\n  Expected: False\n  But was:  True\n"
+  ]
+}

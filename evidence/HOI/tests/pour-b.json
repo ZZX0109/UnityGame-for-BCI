@@ -1,0 +1,22 @@
+{
+  "tag": "pour-b",
+  "shutdownTimeout": false,
+  "platform": "PlayMode",
+  "assembly": "Neuralife.VirtualHand.PlayTests;Neuralife.EyeTracking.PlayTests",
+  "filter": "PourWithWristAndFingerInput;PhysicalGraspPhysicsPlayModeTests",
+  "method": "",
+  "target": "",
+  "head": "fdb8dbbcb61cbb4ecb8a3dd3f696b76d8bab3210",
+  "started": "2026-12-15T03:57:09.2277582Z",
+  "exitCode": 2,
+  "logSha256": "DCBF812A47BF6EEE0A2D2FE68490895A01E687A8D2869BC53465DEF120BCC322",
+  "total": "8",
+  "passed": "7",
+  "failed": "1",
+  "skipped": "0",
+  "inconclusive": "0",
+  "result": "Failed(Child)",
+  "exceptions": [
+    "Neuralife.VirtualHand.PlayTests.HoiAdlInputTests.PourWithWristAndFingerInput Failed Support lost in transfer at step 42"
+  ]
+}

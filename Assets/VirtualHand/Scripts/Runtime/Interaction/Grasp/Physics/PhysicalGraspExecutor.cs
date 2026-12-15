@@ -4,6 +4,7 @@ using System.Text;
 using Neuralife.VirtualHand.Interaction;
 using Neuralife.VirtualHand.Interaction.Grasp.Preview;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 namespace Neuralife.VirtualHand.Interaction.Grasp.Physics
 {
@@ -327,7 +328,14 @@ namespace Neuralife.VirtualHand.Interaction.Grasp.Physics
 
         public void Initialize()
         {
-            Initialize(FindObjectsOfType<PhysicalGraspBody>(true));
+            // Additive labs, parked training props and local physics scenes
+            // must not be imported into an unrelated executor on Awake.
+            var scene = gameObject.scene.GetPhysicsScene();
+            var local = new List<PhysicalGraspBody>();
+            foreach (var body in FindObjectsOfType<PhysicalGraspBody>())
+                if (body.isActiveAndEnabled && body.gameObject.scene.GetPhysicsScene() == scene)
+                    local.Add(body);
+            Initialize(local);
         }
 
         public void Initialize(IEnumerable<PhysicalGraspBody> bodies)

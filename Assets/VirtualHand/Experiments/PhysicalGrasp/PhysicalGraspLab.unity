@@ -5415,7 +5415,7 @@ Transform:
   m_GameObject: {fileID: 1311675794}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalPosition: {x: 0.3, y: 0.25, z: 0.3}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -5437,7 +5437,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   objectId: 12
-  targetId: InHand_Pen
+  targetId: inhand_pen
   shape: 2
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03
@@ -5530,7 +5530,7 @@ Transform:
   m_GameObject: {fileID: 1314440381}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalPosition: {x: -0.3, y: 0.25, z: 0.3}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -5571,7 +5571,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   objectId: 11
-  targetId: InHand_Die
+  targetId: inhand_die
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03

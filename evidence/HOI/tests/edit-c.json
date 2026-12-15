@@ -1,0 +1,22 @@
+{
+  "tag": "edit-c",
+  "shutdownTimeout": false,
+  "platform": "EditMode",
+  "assembly": "Neuralife.VirtualHand.Tests;Neuralife.EyeTracking.EditTests",
+  "filter": "",
+  "method": "",
+  "target": "",
+  "head": "fdb8dbbcb61cbb4ecb8a3dd3f696b76d8bab3210",
+  "started": "2026-12-15T03:57:58.0524152Z",
+  "exitCode": 2,
+  "logSha256": "D21DA57201E0F485B99900009CDE71D56CFD4D24BB89C2D4895A474F8856804A",
+  "total": "724",
+  "passed": "723",
+  "failed": "1",
+  "skipped": "0",
+  "inconclusive": "0",
+  "result": "Failed(Child)",
+  "exceptions": [
+    "Neuralife.VirtualHand.Tests.R19.PhysicalGraspSceneTests.Scene_HasThreeReusableDynamicTargetsAndNoSerializedJoint Failed   InHand_Die overlaps body 101\n  Expected: False\n  But was:  True\n"
+  ]
+}

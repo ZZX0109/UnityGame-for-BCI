@@ -50,6 +50,8 @@ namespace Neuralife.VirtualHand.PlayTests.R19
             var host = new GameObject("R19-Executor");
             SceneManager.MoveGameObjectToScene(host, _scene);
             _executor = host.AddComponent(_executorType);
+            Assert.That(ReadMember<int>(_executor, "RegisteredObjectCount"), Is.Zero,
+                "A local physics scene must never auto-register other scenes' bodies.");
             SetOptional(_executor, false, "physicsStepInFixedUpdate");
             Invoke(_executor, "Initialize", Array.CreateInstance(_bodyType, 0));
             _commandSequence = 0;
