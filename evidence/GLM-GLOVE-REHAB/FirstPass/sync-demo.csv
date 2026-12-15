@@ -1,0 +1,8 @@
+id,event,device_seconds,arrival_seconds,offset_seconds,age_seconds,value,origin,status
+1,Intent,0,0,,,1,Preset,Idle
+1,Emg,0.08,0.08,,,1,Preset,Idle
+1,Permission,0.15,0.15,0,0,1,Preset,Waiting
+1,Permission,0.18,0.18,0,0,1,Preset,rejected
+1,Cancel,0.21,0.21,0,0,1,Preset,Cancelled
+1,Acknowledgement,0.24,0.24,0,0,1,Preset,rejected
+1,Display,1.25,1.25,0,0,1,Preset,Cancelled

@@ -1,0 +1,71 @@
+EndPlay - MeshProbe
+FOAM open Right 0.525 mm
+SKIN Right Ball min_mm=0.392 k=15 at=(-6.98, -32.03, 93.81)
+SKIN Right Opposition min_mm=0.503 k=13 at=(-23.69, -68.54, 158.52)
+SKIN Right Cup min_mm=0.926 k=11 at=(-27.49, -44.53, 78.70)
+FOAM open Left 0.525 mm
+SKIN Left Ball min_mm=0.392 k=15 at=(6.98, -32.03, 93.81)
+SKIN Left Opposition min_mm=0.503 k=13 at=(23.69, -68.54, 158.52)
+SKIN Left Cup min_mm=0.926 k=11 at=(27.49, -44.53, 78.70)
+Checks
+Initialize engine version: 2022.3.62f3c1 (1623fc0bbb97)
+    Renderer: NVIDIA GeForce RTX 4060 (ID=0x2882)
+FIT task 0 1
+FIT task 1 0
+Cycle failed 1
+FIT task 2 1
+FIT task 3 1
+FIT task 4 1
+STANDARD 0 Result 3
+STANDARD 1 Result 3
+SAMPLE replay True 3
+FocusOK
+Initialize engine version: 2022.3.62f3c1 (1623fc0bbb97)
+    Renderer: NVIDIA GeForce RTX 4060 (ID=0x2882)
+FIT task 0 1
+FIT task 1 1
+FIT task 2 1
+FIT task 3 1
+FIT task 4 1
+STANDARD 0 Result 3
+STANDARD 1 Result 3
+SAMPLE replay True 3
+Demo720
+Initialize engine version: 2022.3.62f3c1 (1623fc0bbb97)
+    Renderer: NVIDIA GeForce RTX 4060 (ID=0x2882)
+CYCLE release 0 Release
+CYCLE open 0 Approach 1
+CYCLE release 1 Release
+CYCLE open 1 Approach 2
+CYCLE release 2 Release
+CYCLE open 2 Complete 3
+PERF 1280x720 frames=711 p50=16.67 p95=17.38 max=80.14 over20=19 managed_sampled=5148672
+REVIEW finish Result 3 20261215_025726_696_fd8bd7
+REVIEW replay True 3
+REVIEW gap 0 20261215_025753_491_753908
+REVIEW gap replay True 0
+Demo1080
+Initialize engine version: 2022.3.62f3c1 (1623fc0bbb97)
+    Renderer: NVIDIA GeForce RTX 4060 (ID=0x2882)
+CYCLE release 0 Release
+CYCLE open 0 Approach 1
+CYCLE release 1 Release
+CYCLE open 1 Approach 2
+CYCLE release 2 Release
+CYCLE open 2 Complete 3
+PERF 1920x1080 frames=714 p50=16.67 p95=16.67 max=75.79 over20=11 managed_sampled=5566464
+REVIEW finish Result 3 20261215_025820_580_1bcd75
+REVIEW replay True 3
+REVIEW gap 0 20261215_025847_299_f975f1
+REVIEW gap replay True 0
+DemoTasks
+Initialize engine version: 2022.3.62f3c1 (1623fc0bbb97)
+    Renderer: NVIDIA GeForce RTX 4060 (ID=0x2882)
+FIT task 0 1
+FIT task 1 1
+FIT task 2 1
+FIT task 3 1
+FIT task 4 1
+STANDARD 0 Result 3
+STANDARD 1 Result 3
+SAMPLE replay True 3

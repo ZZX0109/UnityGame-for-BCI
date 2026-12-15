@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="1" result="Passed" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-15 01:41:50Z" end-time="2026-12-15 01:41:52Z" duration="1.29881">
+  <test-suite type="TestSuite" id="1000" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="155" result="Passed" start-time="2026-12-15 01:41:50Z" end-time="2026-12-15 01:41:52Z" duration="1.298810" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1196" name="Neuralife.VirtualHand.PlayTests.dll" fullname="C:/Users/Ait/.codex/worktrees/glove-firstpass-1215/UnityGame-for-BCI/Library/ScriptAssemblies/Neuralife.VirtualHand.PlayTests.dll" runstate="Runnable" testcasecount="155" result="Passed" start-time="2026-12-15 01:41:50Z" end-time="2026-12-15 01:41:52Z" duration="1.292546" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="25816" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <test-suite type="TestFixture" id="1006" name="GloveExperienceTests" fullname="GloveExperienceTests" classname="GloveExperienceTests" runstate="Runnable" testcasecount="1" result="Passed" start-time="2026-12-15 01:41:50Z" end-time="2026-12-15 01:41:52Z" duration="1.290596" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-case id="1007" name="Before" fullname="GloveExperienceTests.Before" methodname="Before" classname="GloveExperienceTests" runstate="Runnable" seed="1388394163" result="Passed" start-time="2026-12-15 01:41:50Z" end-time="2026-12-15 01:41:52Z" duration="1.284388" asserts="0">
+          <properties>
+            <property name="_JOINTYPE" value="UnityCombinatorial" />
+          </properties>
+          <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+        </test-case>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

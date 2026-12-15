@@ -1,0 +1,295 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="1" result="Failed(Child)" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-15 02:36:24Z" end-time="2026-12-15 02:36:45Z" duration="20.7508822">
+  <test-suite type="TestSuite" id="1000" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="157" result="Failed" site="Child" start-time="2026-12-15 02:36:24Z" end-time="2026-12-15 02:36:45Z" duration="20.750882" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <failure>
+      <message><![CDATA[One or more child tests had errors]]></message>
+    </failure>
+    <test-suite type="Assembly" id="1198" name="Neuralife.VirtualHand.PlayTests.dll" fullname="C:/Users/Ait/.codex/worktrees/glove-firstpass-1215/UnityGame-for-BCI/Library/ScriptAssemblies/Neuralife.VirtualHand.PlayTests.dll" runstate="Runnable" testcasecount="157" result="Failed" site="Child" start-time="2026-12-15 02:36:24Z" end-time="2026-12-15 02:36:45Z" duration="20.742945" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="53784" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <failure>
+        <message><![CDATA[One or more child tests had errors]]></message>
+      </failure>
+      <test-suite type="TestSuite" id="1199" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="150" result="Failed" site="Child" start-time="2026-12-15 02:36:24Z" end-time="2026-12-15 02:36:45Z" duration="20.742492" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <failure>
+          <message><![CDATA[One or more child tests had errors]]></message>
+        </failure>
+        <test-suite type="TestSuite" id="1200" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="150" result="Failed" site="Child" start-time="2026-12-15 02:36:24Z" end-time="2026-12-15 02:36:45Z" duration="20.742356" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <failure>
+            <message><![CDATA[One or more child tests had errors]]></message>
+          </failure>
+          <test-suite type="TestSuite" id="1201" name="Experiments" fullname="Neuralife.VirtualHand.Experiments" runstate="Runnable" testcasecount="3" result="Failed" site="Child" start-time="2026-12-15 02:36:24Z" end-time="2026-12-15 02:36:45Z" duration="20.741310" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <failure>
+              <message><![CDATA[One or more child tests had errors]]></message>
+            </failure>
+            <test-suite type="TestSuite" id="1202" name="PhysicalGrasp" fullname="Neuralife.VirtualHand.Experiments.PhysicalGrasp" runstate="Runnable" testcasecount="3" result="Failed" site="Child" start-time="2026-12-15 02:36:24Z" end-time="2026-12-15 02:36:45Z" duration="20.741147" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <failure>
+                <message><![CDATA[One or more child tests had errors]]></message>
+              </failure>
+              <test-suite type="TestFixture" id="1010" name="InHandOperatorRuntimeTests" fullname="Neuralife.VirtualHand.Experiments.PhysicalGrasp.InHandOperatorRuntimeTests" classname="Neuralife.VirtualHand.Experiments.PhysicalGrasp.InHandOperatorRuntimeTests" runstate="Runnable" testcasecount="3" result="Failed" site="Child" start-time="2026-12-15 02:36:24Z" end-time="2026-12-15 02:36:45Z" duration="20.740444" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <failure>
+                  <message><![CDATA[One or more child tests had errors]]></message>
+                </failure>
+                <test-case id="1011" name="DiceFlip_RelativeRotation_Scores" fullname="Neuralife.VirtualHand.Experiments.PhysicalGrasp.InHandOperatorRuntimeTests.DiceFlip_RelativeRotation_Scores" methodname="DiceFlip_RelativeRotation_Scores" classname="Neuralife.VirtualHand.Experiments.PhysicalGrasp.InHandOperatorRuntimeTests" runstate="Runnable" seed="1678761497" result="Failed" start-time="2026-12-15 02:36:24Z" end-time="2026-12-15 02:36:45Z" duration="20.734483" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                  </properties>
+                  <failure>
+                    <message><![CDATA[  the die flip scored relative to the palm
+  Expected: Achieved
+  But was:  Holding
+]]></message>
+                    <stack-trace><![CDATA[at Neuralife.VirtualHand.Experiments.PhysicalGrasp.InHandOperatorRuntimeTests+<DiceFlip_RelativeRotation_Scores>d__3.MoveNext () [0x00140] in C:\Users\Ait\.codex\worktrees\glove-firstpass-1215\UnityGame-for-BCI\Assets\VirtualHand\Tests\PlayMode\R19\InHandOperatorRuntimeTests.cs:63
+at UnityEngine.TestTools.TestEnumerator+<Execute>d__7.MoveNext () [0x0003a] in .\Library\PackageCache\com.unity.test-framework@1.1.33\UnityEngine.TestRunner\NUnitExtensions\Attributes\TestEnumerator.cs:46
+]]></stack-trace>
+                  </failure>
+                  <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+DIE q=(0.00, 180.00, 90.00) up=5.64808E-08 palm=0
+DIE q=(359.95, 180.00, 89.97) up=0.000800957 palm=0
+DIE q=(0.02, 180.00, 90.01) up=-0.0004088024 palm=0
+DIE q=(0.00, 180.00, 90.00) up=2.448768E-05 palm=0
+DIE q=(0.00, 180.00, 90.00) up=3.917212E-06 palm=0
+DIE q=(0.00, 180.00, 90.00) up=-4.50334E-07 palm=0
+DIE q=(0.00, 180.00, 90.00) up=1.029316E-07 palm=0
+DIE q=(0.00, 180.00, 90.00) up=3.921832E-08 palm=0
+DIE q=(0.00, 180.00, 90.00) up=2.534352E-08 palm=0
+DIE q=(0.00, 180.00, 90.00) up=2.293E-07 palm=0
+DIE q=(0.00, 180.00, 90.00) up=2.217239E-07 palm=0
+DIE q=(359.99, 180.00, 89.95) up=0.0001668554 palm=0
+DIE q=(359.99, 180.00, 89.95) up=0.0001691826 palm=0
+DIE q=(359.99, 180.00, 89.95) up=0.0001537523 palm=0
+DIE q=(0.00, 180.00, 90.00) up=3.185411E-05 palm=0
+DIE q=(0.00, 180.00, 90.00) up=-6.785343E-06 palm=0
+DIE q=(0.00, 180.00, 90.00) up=2.906823E-06 palm=0
+DIE q=(0.00, 180.00, 90.00) up=4.361118E-08 palm=0
+DIE q=(0.00, 180.00, 90.00) up=1.677076E-07 palm=0
+DIE q=(0.00, 180.00, 90.00) up=2.070969E-07 palm=0
+DIE q=(0.00, 180.00, 89.97) up=5.654755E-05 palm=0
+DIE q=(359.99, 180.00, 89.95) up=0.0001668069 palm=0
+DIE q=(359.99, 180.00, 89.95) up=0.0001588156 palm=0
+DIE q=(359.99, 180.00, 89.95) up=0.000153704 palm=0
+DIE q=(0.00, 180.00, 90.00) up=-8.641895E-06 palm=0
+DIE q=(0.00, 180.00, 90.00) up=-6.764673E-06 palm=0
+DIE q=(0.00, 180.00, 90.00) up=1.80763E-06 palm=0
+DIE q=(0.00, 180.00, 90.00) up=-1.007706E-07 palm=0
+DIE q=(0.00, 180.00, 90.00) up=1.607232E-07 palm=0
+DIE q=(0.00, 180.00, 89.97) up=5.652171E-05 palm=0
+DIE q=(359.99, 180.00, 89.95) up=0.0001667427 palm=0
+DIE q=(359.99, 180.00, 89.95) up=0.0001591518 palm=0
+DIE q=(359.99, 180.00, 89.95) up=0.0001536587 palm=0
+DIE q=(0.00, 180.00, 90.00) up=-8.635974E-06 palm=0
+DIE q=(0.00, 180.00, 90.00) up=-6.757064E-06 palm=0
+DIE q=(0.00, 180.00, 90.00) up=1.813963E-06 palm=0
+DIE q=(0.00, 180.00, 90.00) up=3.010177E-07 palm=0
+DIE q=(0.00, 180.00, 90.00) up=4.397371E-07 palm=0
+DIE q=(0.00, 180.00, 89.97) up=5.64576E-05 palm=0
+DIE q=(359.99, 180.00, 89.95) up=0.0001667739 palm=0
+DIE q=(359.99, 180.00, 89.95) up=0.000159145 palm=0
+DIE q=(359.99, 180.00, 89.95) up=0.000153671 palm=0
+DIE q=(0.00, 180.00, 90.00) up=-8.620109E-06 palm=0
+DIE q=(0.00, 180.00, 90.00) up=-6.720014E-06 palm=0
+DIE q=(0.00, 180.00, 90.00) up=1.798619E-06 palm=0
+DIE q=(0.00, 180.00, 90.00) up=2.467441E-07 palm=0
+DIE q=(0.00, 180.00, 90.00) up=4.454228E-07 palm=0
+DIE q=(0.00, 180.00, 89.97) up=5.648601E-05 palm=0
+DIE q=(359.99, 180.00, 89.95) up=0.0001667832 palm=0
+DIE q=(359.99, 180.00, 89.95) up=0.0001588491 palm=0
+DIE q=(359.99, 180.00, 89.95) up=0.0001537183 palm=0
+DIE q=(0.00, 180.00, 90.00) up=-8.581988E-06 palm=0
+DIE q=(0.00, 180.00, 90.00) up=-6.736589E-06 palm=0
+DIE q=(0.00, 180.00, 90.00) up=1.793941E-06 palm=0
+DIE q=(0.00, 180.00, 90.00) up=-3.821697E-09 palm=0
+DIE q=(0.00, 180.00, 90.00) up=4.566277E-07 palm=0
+DIE q=(0.00, 180.00, 89.97) up=5.65166E-05 palm=0
+DIE q=(359.99, 180.00, 89.95) up=0.0001667756 palm=0
+DIE q=(359.99, 180.00, 89.95) up=0.0001588415 palm=0
+DIE q=(359.99, 180.00, 89.95) up=0.0001536917 palm=0
+DIE q=(0.00, 180.00, 90.00) up=-8.620938E-06 palm=0
+DIE q=(0.00, 180.00, 90.00) up=-6.739196E-06 palm=0
+DIE q=(0.00, 180.00, 90.00) up=1.777797E-06 palm=0
+DIE q=(0.00, 180.00, 90.00) up=-2.5193E-08 palm=0
+DIE q=(0.00, 180.00, 90.00) up=4.765366E-07 palm=0
+DIE q=(0.00, 180.00, 89.97) up=5.649234E-05 palm=0
+DIE q=(359.99, 180.00, 89.95) up=0.0001774326 palm=0
+DIE q=(359.99, 180.00, 89.95) up=0.0001591798 palm=0
+DIE q=(0.00, 180.00, 89.98) up=7.700171E-05 palm=0
+DIE q=(0.00, 180.00, 90.00) up=-8.496926E-06 palm=0
+DIE q=(0.00, 180.00, 90.00) up=1.060777E-06 palm=0
+DIE q=(0.00, 180.00, 90.00) up=1.828458E-06 palm=0
+DIE q=(0.00, 180.00, 90.00) up=2.316665E-08 palm=0
+DIE q=(0.00, 180.00, 90.00) up=1.759499E-07 palm=0
+DIE q=(0.00, 180.00, 89.97) up=5.63936E-05 palm=0
+DIE q=(359.99, 180.00, 89.95) up=0.0001772765 palm=0
+DIE q=(359.99, 180.00, 89.95) up=0.0001588902 palm=0
+DIE q=(0.00, 180.00, 89.98) up=7.690052E-05 palm=0
+DIE q=(0.00, 180.00, 90.00) up=-8.576926E-06 palm=0
+DIE q=(0.00, 180.00, 90.00) up=1.006789E-06 palm=0
+DIE q=(0.00, 180.00, 90.00) up=1.652469E-06 palm=0
+DIE q=(0.00, 180.00, 90.00) up=3.289006E-07 palm=0
+DIE q=(0.00, 180.00, 90.00) up=3.822879E-07 palm=0
+DIE q=(0.00, 180.00, 89.97) up=5.651145E-05 palm=0
+DIE q=(359.99, 180.00, 89.95) up=0.0001773562 palm=0
+DIE q=(359.99, 180.00, 89.95) up=0.0001588363 palm=0
+DIE q=(0.00, 180.00, 89.98) up=7.703016E-05 palm=0
+DIE q=(0.00, 180.00, 90.00) up=-8.640271E-06 palm=0
+DIE q=(0.00, 180.00, 90.00) up=1.130465E-06 palm=0
+DIE q=(0.00, 180.00, 90.00) up=6.037194E-07 palm=0
+DIE q=(0.00, 180.00, 90.00) up=-2.844445E-08 palm=0
+DIE q=(0.00, 180.00, 90.00) up=4.809817E-07 palm=0
+DIE q=(359.99, 180.00, 89.96) up=0.0001194102 palm=0
+DIE q=(359.99, 180.00, 89.95) up=0.0001773928 palm=0
+DIE q=(359.99, 180.00, 89.95) up=0.0001544097 palm=0
+DIE q=(0.00, 180.00, 89.98) up=7.702669E-05 palm=0
+DIE q=(0.00, 180.00, 90.00) up=-1.626868E-05 palm=0
+DIE q=(0.00, 180.00, 90.00) up=1.031965E-06 palm=0
+DIE q=(0.00, 180.00, 90.00) up=5.227821E-07 palm=0
+DIE q=(0.00, 180.00, 90.00) up=-1.050566E-07 palm=0
+DIE q=(0.00, 180.00, 90.00) up=2.0076E-07 palm=0
+DIE q=(359.99, 180.00, 89.96) up=0.0001193945 palm=0
+DIE q=(359.99, 180.00, 89.95) up=0.0001774152 palm=0
+DIE q=(359.99, 180.00, 89.95) up=0.0001542033 palm=0
+DIE q=(0.00, 180.00, 89.98) up=7.703827E-05 palm=0
+DIE q=(0.00, 180.00, 90.00) up=-1.618491E-05 palm=0
+DIE q=(0.00, 180.00, 90.00) up=1.211541E-06 palm=0
+DIE q=(0.00, 180.00, 90.00) up=6.848395E-07 palm=0
+DIE q=(0.00, 180.00, 90.00) up=2.431898E-08 palm=0
+DIE q=(0.00, 180.00, 90.00) up=1.952521E-07 palm=0
+DIE q=(359.99, 180.00, 89.96) up=0.000119396 palm=0
+DIE q=(359.99, 180.00, 89.95) up=0.0001773784 palm=0
+DIE q=(359.99, 180.00, 89.95) up=0.0001540331 palm=0
+DIE q=(0.00, 180.00, 89.98) up=7.680769E-05 palm=0
+DIE q=(0.00, 180.00, 90.00) up=-1.619578E-05 palm=0
+DIE q=(0.00, 180.00, 90.00) up=1.04674E-06 palm=0
+DIE q=(0.00, 180.00, 90.00) up=5.130314E-07 palm=0
+DIE q=(0.00, 180.00, 90.00) up=-2.014076E-08 palm=0
+DIE q=(0.00, 180.00, 90.00) up=1.594763E-07 palm=0
+DIE q=(359.99, 180.00, 89.96) up=0.0001194229 palm=0
+DIE q=(359.99, 180.00, 89.95) up=0.0001773864 palm=0
+DIE q=(359.99, 180.00, 89.95) up=0.000154041 palm=0
+DIE q=(0.00, 180.00, 89.98) up=7.702038E-05 palm=0
+DIE q=(0.00, 180.00, 90.00) up=-1.618804E-05 palm=0
+DIE q=(0.00, 180.00, 90.00) up=1.349016E-06 palm=0
+DIE q=(0.00, 180.00, 90.00) up=5.823113E-07 palm=0
+DIE q=(0.00, 180.00, 90.00) up=1.373837E-07 palm=0
+DIE q=(0.00, 180.00, 90.00) up=2.091228E-07 palm=0
+DIE q=(359.99, 180.00, 89.96) up=0.0001195312 palm=0
+DIE q=(359.99, 180.00, 89.95) up=0.000168683 palm=0
+DIE q=(359.99, 180.00, 89.95) up=0.0001543781 palm=0
+DIE q=(0.00, 180.00, 90.00) up=3.212614E-05 palm=0
+DIE q=(0.00, 180.00, 90.00) up=-1.600388E-05 palm=0
+DIE q=(0.00, 180.00, 90.00) up=2.885108E-06 palm=0
+DIE q=(0.00, 180.00, 90.00) up=5.8775E-07 palm=0
+DIE q=(0.00, 180.00, 90.00) up=9.833093E-08 palm=0
+DIE q=(0.00, 180.00, 90.00) up=4.76377E-07 palm=0
+DIE q=(359.99, 180.00, 89.96) up=0.0001195405 palm=0
+DIE q=(359.99, 180.00, 89.95) up=0.0001689211 palm=0
+DIE q=(359.99, 180.00, 89.95) up=0.0001543112 palm=0
+DIE q=(0.00, 180.00, 90.00) up=3.234539E-05 palm=0
+DIE q=(0.00, 180.00, 90.00) up=-1.600849E-05 palm=0
+DIE q=(0.00, 180.00, 90.00) up=2.461112E-06 palm=0
+DIE q=(0.00, 180.00, 90.00) up=5.193788E-07 palm=0
+DIE q=(0.00, 180.00, 90.00) up=1.258159E-07 palm=0
+DIE q=(0.00, 180.00, 90.00) up=1.855797E-07 palm=0
+DIE q=(359.99, 180.00, 89.96) up=0.0001193992 palm=0
+DIE q=(359.99, 180.00, 89.95) up=0.0001687798 palm=0
+DIE q=(359.99, 180.00, 89.95) up=0.0001540172 palm=0
+DIE q=(0.00, 180.00, 90.00) up=3.202166E-05 palm=0
+DIE q=(0.00, 180.00, 90.00) up=-1.621948E-05 palm=0
+DIE q=(0.00, 180.00, 90.00) up=2.931765E-06 palm=0
+DIE q=(0.00, 180.00, 90.00) up=3.239848E-07 palm=0
+DIE q=(0.00, 180.00, 90.00) up=1.562648E-07 palm=0
+DIE q=(0.00, 180.00, 90.00) up=1.775015E-07 palm=0
+DIE q=(359.99, 180.00, 89.96) up=0.0001193753 palm=0
+DIE q=(359.99, 180.00, 89.95) up=0.0001686986 palm=0
+DIE q=(359.99, 180.00, 89.95) up=0.0001540887 palm=0
+DIE q=(0.00, 180.00, 90.00) up=3.210448E-05 palm=0
+DIE q=(0.00, 180.00, 90.00) up=-1.590765E-05 palm=0
+DIE q=(0.00, 180.00, 90.00) up=2.685264E-06 palm=0
+DIE q=(0.00, 180.00, 90.00) up=6.128485E-07 palm=0
+DIE q=(0.00, 180.00, 90.00) up=2.829192E-07 palm=0
+DIE q=(0.00, 180.00, 90.00) up=1.717508E-07 palm=0
+DIE q=(359.99, 180.00, 89.96) up=0.0001195323 palm=0
+DIE q=(359.99, 180.00, 89.95) up=0.0001688175 palm=0
+DIE q=(359.99, 180.00, 89.95) up=0.0001541885 palm=0
+DIE q=(0.00, 180.00, 90.00) up=3.213334E-05 palm=0
+DIE q=(0.00, 180.00, 90.00) up=-1.600231E-05 palm=0
+DIE q=(0.00, 180.00, 90.00) up=2.780934E-06 palm=0
+DIE q=(0.00, 180.00, 90.00) up=4.742733E-07 palm=0
+DIE q=(0.00, 180.00, 90.00) up=8.627103E-08 palm=0
+DIE q=(0.00, 180.00, 90.00) up=4.627536E-07 palm=0
+DIE q=(0.00, 180.00, 89.97) up=5.648712E-05 palm=0
+DIE q=(359.99, 180.00, 89.95) up=0.0001773883 palm=0
+DIE q=(359.99, 180.00, 89.95) up=0.0001588112 palm=0
+DIE q=(0.00, 180.00, 89.98) up=7.701562E-05 palm=0
+DIE q=(0.00, 180.00, 90.00) up=-8.676869E-06 palm=0
+DIE q=(0.00, 180.00, 90.00) up=1.085472E-06 palm=0
+DIE q=(0.00, 180.00, 90.00) up=1.800716E-06 palm=0
+DIE q=(0.00, 180.00, 90.00) up=-1.383614E-08 palm=0
+DIE q=(0.00, 180.00, 90.00) up=1.390281E-07 palm=0
+DIE q=(359.99, 180.00, 89.96) up=0.000119484 palm=0
+DIE q=(359.99, 180.00, 89.95) up=0.00017739 palm=0
+DIE q=(359.99, 180.00, 89.95) up=0.0001542164 palm=0
+DIE q=(0.00, 180.00, 89.98) up=7.702616E-05 palm=0
+DIE q=(0.00, 180.00, 90.00) up=-1.602329E-05 palm=0
+DIE q=(0.00, 180.00, 90.00) up=1.109478E-06 palm=0
+DIE q=(0.00, 180.00, 90.00) up=5.875063E-07 palm=0
+DIE q=(0.00, 180.00, 90.00) up=-1.313401E-08 palm=0
+DIE q=(0.00, 180.00, 90.00) up=4.742324E-07 palm=0
+DIE q=(359.99, 180.00, 89.96) up=0.0001195427 palm=0
+DIE q=(359.99, 180.00, 89.95) up=0.0001774107 palm=0
+DIE q=(359.99, 180.00, 89.95) up=0.0001540273 palm=0
+DIE q=(0.00, 180.00, 89.98) up=7.70506E-05 palm=0
+DIE q=(0.00, 180.00, 90.00) up=-1.597753E-05 palm=0
+DIE q=(0.00, 180.00, 90.00) up=9.797805E-07 palm=0
+DIE q=(0.00, 180.00, 90.00) up=6.051569E-07 palm=0
+DIE q=(0.00, 180.00, 90.00) up=-7.663402E-09 palm=0
+DIE q=(0.00, 180.00, 90.00) up=4.400299E-07 palm=0
+DIE q=(359.99, 180.00, 89.96) up=0.0001193897 palm=0
+DIE q=(359.99, 180.00, 89.95) up=0.0001774292 palm=0
+DIE q=(359.99, 180.00, 89.95) up=0.000154084 palm=0
+DIE q=(0.00, 180.00, 89.98) up=7.708447E-05 palm=0
+DIE q=(0.00, 180.00, 90.00) up=-1.631303E-05 palm=0
+DIE q=(0.00, 180.00, 90.00) up=1.322965E-06 palm=0
+DIE q=(0.00, 180.00, 90.00) up=6.015725E-07 palm=0
+DIE q=(0.00, 180.00, 90.00) up=1.556973E-07 palm=0
+DIE q=(0.00, 180.00, 90.00) up=2.044299E-07 palm=0
+DIE q=(359.99, 180.00, 89.96) up=0.0001195291 palm=0
+DIE q=(359.99, 180.00, 89.95) up=0.000177378 palm=0
+DIE q=(359.99, 180.00, 89.95) up=0.0001542234 palm=0
+DIE q=(0.00, 180.00, 89.98) up=7.706834E-05 palm=0
+DIE q=(0.00, 180.00, 90.00) up=-1.601423E-05 palm=0
+DIE q=(0.00, 180.00, 90.00) up=1.101203E-06 palm=0
+DIE q=(0.00, 180.00, 90.00) up=6.112477E-07 palm=0
+DIE q=(0.00, 180.00, 90.00) up=8.240022E-10 palm=0
+DIE q=(0.00, 180.00, 90.00) up=4.833273E-07 palm=0
+DIE q=(359.99, 180.00, 89.96) up=0.0001194095 palm=0
+DIE q=(359.99, 180.00, 89.95) up=0.0001773917 palm=0
+DIE q=(359.99, 180.00, 89.95) up=0.0001543708 palm=0
+DIE q=(0.00, 180.00, 89.98) up=7.676377E-05 palm=0
+DIE q=(0.00, 180.00, 90.00) up=-1.598382E-05 palm=0
+DIE q=(0.00, 180.00, 90.00) up=1.271097E-06 palm=0
+DIE q=(0.00, 180.00, 90.00) up=6.700111E-07 palm=0
+DIE q=(0.00, 180.00, 90.00) up=-6.474693E-09 palm=0
+DIE q=(0.00, 180.00, 90.00) up=1.64704E-07 palm=0
+]]></output>
+                </test-case>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

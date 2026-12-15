@@ -1,0 +1,19 @@
+{
+    "count": 0,
+    "interruptions": 1,
+    "frames": 354,
+    "samples": 102,
+    "pairs": 10,
+    "exclusion": "",
+    "independence": "0",
+    "seconds": 5.975420704111457,
+    "end": "ended",
+    "match": "default_Right_Ball_Manual_desktop_normalized_factory_unknown",
+    "rawSpan": [
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0
+    ]
+}

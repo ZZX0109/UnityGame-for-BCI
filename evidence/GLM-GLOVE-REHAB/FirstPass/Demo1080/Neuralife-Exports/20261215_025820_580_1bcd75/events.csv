@@ -1,0 +1,16 @@
+seconds,event,phase,completed
+0,start,Open,0
+0.075785301625728607,advance,Approach,0
+0.739097598940134,advance,Hold,0
+1.739395696669817,advance,Release,0
+3.8997987844049931,advance,Confirm,0
+4.9000915829092264,advance,Approach,1
+5.7834276761859655,advance,Hold,1
+6.78361177444458,advance,Release,1
+7.500281373038888,advance,Confirm,1
+8.50030087120831,advance,Approach,2
+9.1368335671722889,advance,Hold,2
+10.136846071109176,advance,Release,2
+10.870227972045541,advance,Confirm,2
+11.870232369750738,advance,Complete,3
+11.870232369750738,complete,Complete,3

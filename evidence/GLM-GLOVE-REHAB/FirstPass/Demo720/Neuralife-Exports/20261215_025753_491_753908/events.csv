@@ -1,0 +1,7 @@
+seconds,event,phase,completed
+0,start,Open,0
+0.020018899813294411,advance,Approach,0
+0.72432840429246426,advance,Hold,0
+1.2379109039902687,disconnect,Open,0
+5.4852165039628744,advance,Approach,0
+5.9754207041114569,ended,Approach,0
