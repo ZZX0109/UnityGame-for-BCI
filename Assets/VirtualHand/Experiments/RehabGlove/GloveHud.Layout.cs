@@ -19,7 +19,8 @@ namespace Neuralife.VirtualHand.RehabGlove
         }
         public void OnPointerUp(PointerEventData e) { if (e.pointerId == owner) OnDisable(); }
         public void OnPointerExit(PointerEventData e) => OnPointerUp(e);
-        void OnDisable() { owner = null; change?.Invoke(false); }
+        void OnDisable()=>Cancel();
+        public void Cancel() { owner = null; change?.Invoke(false); }
     }
 
     public sealed partial class GloveHud
@@ -113,7 +114,7 @@ namespace Neuralife.VirtualHand.RehabGlove
             badge = Label(canvas, "", 405, 30, 384, 51, 17, Ink, true);
             ActionButton(canvas, "View", "切换视角", 810, 36, 128, 42, stage.View);
             goal = ActionButton(canvas, "Goal", "目标提示", 948, 36, 132, 42, () => stage.Guide = !stage.Guide);
-            ActionButton(canvas, "Debug", "数据与标定", 1090, 36, 148, 42, () => debug = !debug);
+            ActionButton(canvas, "Debug", "数据与标定", 1090, 36, 148, 42, ToggleDiagnostics);
             Panel(canvas, 24, 110, 312, 586, Color.white);
             status = Label(canvas, "", 50, 131, 268, 32, 17, Blue);
             title = Label(canvas, "", 50, 166, 264, 52, 32, Ink);
@@ -167,7 +168,7 @@ namespace Neuralife.VirtualHand.RehabGlove
             ActionButton(p,"Pick","选择基线",48,633,130,47,SelectBaseline);
             ActionButton(p, "Again", "再次训练", 186, 633, 126, 47, ResetPage, true);
             trialView=Label(p,"",375,146,325,245,17,Ink);
-            var report=Panel(p,356,135,360,262,new Color(1,1,1,.96f));
+            var report=Panel(p,356,151,360,254,new Color(1,1,1,.96f));
             report.transform.SetAsFirstSibling();
             playback = Group("Review"); p = playback.transform;
             stopReplay = ActionButton(p, "StopReplay", "暂停", 48, 480, 126, 45, Pause);
@@ -182,7 +183,7 @@ namespace Neuralife.VirtualHand.RehabGlove
 
             diagnostics = Group("Data"); p = diagnostics.transform;
             Panel(p, 960, 120, 296, 479, Color.white);
-            Label(p, "归一化均值   0–1", 978, 128, 159, 34, 15, Ink);
+            Label(p, "弯曲均值   0–1", 978, 128, 159, 34, 15, Ink);
             BuildTiming(p);
             chart = new Texture2D(Width, Height, TextureFormat.RGBA32, false);
             var graph = Box(p, "RawProcessed", 984, 165, Width, Height).gameObject.AddComponent<RawImage>();
@@ -199,7 +200,7 @@ namespace Neuralife.VirtualHand.RehabGlove
             ActionButton(p, "OpenFit", "采集张开", 978, 466, 120, 40, () => StartFit(false));
             ActionButton(p, "CloseFit", "采集握合", 1108, 466, 124, 40, () => StartFit(true));
             ActionButton(p, "Reload", "重载标定", 978, 512, 120, 40, LoadFit);
-            ActionButton(p, "Close", "收起", 1108, 512, 124, 40, (() => debug = false));
+            ActionButton(p, "Close", "收起", 1108, 512, 124, 40, ToggleDiagnostics);
             for (int i = 0; i < 3; i++)
             {
                 int index = i;
@@ -215,7 +216,7 @@ namespace Neuralife.VirtualHand.RehabGlove
         string RowsText()
         {
             int total=score.Ledger.Rows.Count;
-            string rows=total==0?"暂无尝试":$"共尝试 {total} 次    完成 {Count} 次";
+            string rows=total==0?"暂无尝试":$"完成 {Count} / {total} 次尝试    {(float)Count/total:P0}";
             foreach(var t in score.Ledger.Rows.GetRange(Math.Max(0,total-6),Math.Min(6,total)))
             {
                 string reason=t.outcome switch {
@@ -274,6 +275,7 @@ namespace Neuralife.VirtualHand.RehabGlove
             lastStamp = frame.TimeS; hadFrame = true;
         }
         float nextDraw;
+        Page lastPage;
         void Refresh()
         {
             bool ready = State == Page.Ready, playing = State == Page.Playback, paused = State == Page.Paused,
@@ -285,7 +287,8 @@ namespace Neuralife.VirtualHand.RehabGlove
             taskMode.gameObject.SetActive(selectable);nextTask.gameObject.SetActive(!selectable);
             thumbOnly.gameObject.SetActive(info.contact&&info.kind==InputKind.Manual);
             thumbOnly.interactable=!paused&&!lost;
-            if (Time.unscaledTime < nextDraw) return;
+            if (Time.unscaledTime < nextDraw && lastPage==State) return;
+            lastPage=State;
             nextDraw = Time.unscaledTime + .045f;
             string hand = Side == 1 ? "右手" : "左手";
             bool warning = !done && lost || playing && replay.Reason == "disconnect";
@@ -346,7 +349,8 @@ namespace Neuralife.VirtualHand.RehabGlove
                 details.text = $"拇指 {pose[Side][0]:P0}    食指 {pose[Side][1]:P0}    中指 {pose[Side][2]:P0}    无名指 {pose[Side][3]:P0}    小指 {pose[Side][4]:P0}";
             if (info.task == Exercise.Cup && !done && !playing && info.kind == InputKind.Manual)
                 hint.text = "按住空格轻握水杯，松开后保持张开   ·   按 X 可测试过度握合";
-            if (both && (score == null || !score.HasPair)) details.text = "等待双侧新样本   /   配对时差不可用";
+            if(ready)details.text="选择训练与输入方式   ·   当前对象 "+info.subject;
+            if (!ready && both && (score == null || !score.HasPair)) details.text = "等待双侧新样本   /   配对时差不可用";
             if (both && info.kind == InputKind.Mirror) details.text = "对侧未测量   /   配对时差不可用";
             if(!ready && !done && !paused && !playing && score!=null)
             {
@@ -364,8 +368,8 @@ namespace Neuralife.VirtualHand.RehabGlove
             {
                 Set(slow,speed==1?"慢放 0.5x":"恢复 1x");
                 rail.rectTransform.sizeDelta=new Vector2(840*Mathf.Clamp01((float)(elapsed/Math.Max(.001,replay.Result.seconds))),6);
-                if(replay.Ended)hint.text="回放结束   /   "+replay.Grade+(info.contact?"，仅复算已记录的接触证据":"");
-                else hint.text=$"回放  {elapsed:F1} / {replay.Result.seconds:F1} 秒     {speed:F1}x     原始、处理与显示值可在数据页查看";
+                if(replay.Ended)hint.text="回放结束   /   "+replay.Grade+(info.contact&&!replay.GeometryVerified?"，仅复算已记录的接触证据":"");
+                else hint.text=$"回放  {elapsed:F1} / {replay.Result.seconds:F1} 秒     {speed:F1}x     数据页可看原始、处理及第 1 关节显示通道";
             }
             if(info.contact && !done && !warning && !signalFault && !paused)
             {
@@ -392,13 +396,14 @@ namespace Neuralife.VirtualHand.RehabGlove
             if(done)
             {
                 trialView.text=RowsText();
-                hint.text=result.exclusionPolicy!=""?"记录已保留   ·   "+result.exclusionPolicy:"已记录   ·   可查看回放，或选择同条件基线进行对照";
+                hint.text=Checking?"正在复核长记录，请稍候…":!verified?"未完成核验，暂不可用于对照":result.exclusionPolicy!=""?"记录已保留   ·   "+result.exclusionPolicy:"已记录   ·   可查看回放，或选择同条件基线进行对照";
                 details.text=$"屈伸 {result.flexCount} 次   ·   虚拟接触 {result.contactCount} 次   ·   "+(verified?"原始重算一致":"未完成核验")+"   ·   握力未测";
                 if(info.task!=Exercise.Ball&&!info.contact)details.text=$"{names[(int)info.task]}  {Count} 次   ·   "+(verified?"原始重算一致":"未完成核验");
             }
             if(done && info.task==Exercise.Both && info.kind!=InputKind.Mirror)
                 details.text=$"共同保持 {result.jointHold:F2} 秒   ·   配对覆盖 {Math.Min(1,result.pairedSeconds/Math.Max(.001,result.seconds)):P0}   ·   "+(Measured?"只读观测":"模拟输入");
             if (done && info.task==Exercise.Finger) details.text = $"有效指对 {result.pairs} / 10    ·    " + (result.pairs == 0 ? "无法评估独立性，" + result.exclusion : "弯曲独立指数 " + result.independence) + "    /    设备助力未知";
+            if(done && info.kind==InputKind.Mirror)details.text="镜像示意   ·   无独立对侧观测，不能作为主动运动成绩";
             if (debug)
             {
                 float[] raw = playing ? (Side == 0 ? replay.RawL : replay.RawR) : runtime.Processed[Side] != null ? runtime.Raw[Side]?.Bend : null;
@@ -406,7 +411,9 @@ namespace Neuralife.VirtualHand.RehabGlove
                 for (int i = 0; i < 5; i++)
                 {
                     var value = pose[Side][i];
-                    fingers[i].text = $"{fingersCN[i]}      原始 {(raw?[i].ToString("F2") ?? "—")}     处理 {(raw == null ? "—" : value.ToString("F2"))}";
+                    var c=playing?(Side==0?replay.ChannelsL:replay.ChannelsR):runtime.Channels(Side);
+                    string N(float? n)=>n.HasValue?n.Value.ToString("F2"):"—";
+                    fingers[i].text=$"{fingersCN[i]}  原 {N(raw?[i])}  处理 {(raw==null?"—":N(value))}  显示 {N(c?[4*i])}";
                     bars[i].rectTransform.sizeDelta = new Vector2(226 * value, 4);
                 }
                 string state = playing ? "回放" : lost ? "已断开" : runtime.Status[Side] switch { SampleStatus.Fresh => "新样本", SampleStatus.Stale => "样本过期", SampleStatus.Disconnected => "已断开", SampleStatus.Invalid => "无效", _ => "等待数据" };

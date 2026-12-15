@@ -8,7 +8,7 @@ namespace Neuralife.VirtualHand.RehabGlove
     {
         readonly Mesh mesh;
         readonly Transform ball;
-        readonly Vector3[] rest,work;
+        readonly Vector3[] rest,work,radial,shading;
         readonly Material reference,solid;
         Material material;
         readonly Renderer surface;
@@ -23,6 +23,8 @@ namespace Neuralife.VirtualHand.RehabGlove
             reference=new Material(Resources.Load<Shader>("NeuralifePractice/Reference"));
             mesh=t.GetComponent<MeshFilter>().mesh;mesh.MarkDynamic();
             rest=mesh.vertices;work=new Vector3[rest.Length];
+            radial=new Vector3[rest.Length];shading=new Vector3[rest.Length];
+            for(int k=0;k<rest.Length;k++)radial[k]=rest[k].normalized;
             solid.SetFloat("_Glossiness",.23f);
         }
         public void Reset(bool ghost)
@@ -31,7 +33,7 @@ namespace Neuralife.VirtualHand.RehabGlove
             surface.shadowCastingMode=ghost?ShadowCastingMode.Off:ShadowCastingMode.On;
             material.color=ghost?new Color(.16f,.57f,.93f,.32f):neutral;
             System.Array.Clear(dent,0,5);
-            PeakMm=0;mesh.vertices=rest;mesh.RecalculateNormals();
+            PeakMm=0;mesh.vertices=rest;mesh.normals=radial;
         }
         public void Draw(ContactSupport contact,PadContact[] pads,bool ghost,bool qualified)
         {
@@ -59,17 +61,20 @@ namespace Neuralife.VirtualHand.RehabGlove
             PeakMm=0;
             for(int i=0;i<rest.Length;i++)
             {
-                var n=rest[i].normalized;
-                float d=0;
+                var n=radial[i];
+                float d=0;Vector3 slope=Vector3.zero;
                 for(int j=0;j<5;j++)if(dent[j]>0)
                 {
-                    float radial=Mathf.Clamp01((Vector3.Dot(n,normals[j])-.915f)/.085f);
-                    d=Mathf.Max(d,dent[j]*radial*radial);
+                    float falloff=Mathf.Clamp01((Vector3.Dot(n,normals[j])-.915f)/.085f);
+                    if(dent[j]*falloff*falloff<=d)continue;
+                    d=dent[j]*falloff*falloff;
+                    slope=Vector3.ProjectOnPlane(normals[j],n)*(2*dent[j]*falloff/.085f);
                 }
                 work[i]=rest[i]-n*(d*.001f/ball.localScale.x);
+                shading[i]=(n+slope/(ball.localScale.x*500-d)).normalized;
                 PeakMm=Mathf.Max(PeakMm,d);
             }
-            mesh.vertices=work;mesh.RecalculateNormals();
+            mesh.vertices=work;mesh.normals=shading;
         }
     }
 }

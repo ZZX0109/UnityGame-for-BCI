@@ -54,7 +54,11 @@ public class GloveContactSceneTests
             if(h.Count==1 && ok)passes++;
             Click("End");
             Debug.Log($"END {k} count={h.Count} {h.Message}");
-            using(var timeline=new Timeline(h.Folder)){timeline.Advance(60);Assert.IsTrue(timeline.Verified);}
+            using(var timeline=new Timeline(h.Folder,h.Stage))
+            {
+                timeline.Advance(60);
+                Assert.IsTrue(timeline.Verified);Assert.IsTrue(timeline.GeometryVerified);
+            }
             Click("Again");yield return null;
         }
         Assert.AreEqual(4,passes);

@@ -54,7 +54,7 @@ namespace Neuralife.VirtualHand.RehabGlove
         void Click(string id)
         {
             var o = GameObject.Find(id);
-            if (!o || !o.GetComponent<Button>().interactable) throw new Exception("Inactive " + id);
+            if (!o || !o.TryGetComponent<Button>(out var b) || !b.interactable) throw new Exception("Inactive " + id);
             ExecuteEvents.Execute(o, Pointer(o), ExecuteEvents.pointerClickHandler);
         }
         void Press(bool down)
@@ -112,7 +112,7 @@ namespace Neuralife.VirtualHand.RehabGlove
                 Click("OpenFit"); yield return new WaitForSecondsRealtime(.9f);
                 Click("CloseFit"); h.Pressing = true; yield return new WaitForSecondsRealtime(1.6f); h.Pressing = false;
                 yield return Shot("calibration"); Click("Close");
-                Click("Side"); yield return Shot("left"); Click("Side");
+                Click("Side"); yield return Shot("left"); Click("Side");yield return null;
                 for (int k = 0; k < 5; k++)
                 {
                     if(k>0)Click("Task"+k);
@@ -127,7 +127,7 @@ namespace Neuralife.VirtualHand.RehabGlove
                     yield return new WaitForSecondsRealtime(1.65f);
                     Debug.Log("FIT task " + k + " " + h.Count);
                     if (h.Count != 1) { failed = true; Debug.LogError("Cycle failed " + k); }
-                    Click("Reset");
+                    Click("Reset");yield return new WaitForSecondsRealtime(.12f);
                 }
                 Click("Task0"); Click("Mode");
                 for (int trial = 0; trial < 2; trial++)
@@ -135,9 +135,17 @@ namespace Neuralife.VirtualHand.RehabGlove
                     Click("Start"); yield return new WaitForSecondsRealtime(12.8f);
                     Debug.Log("STANDARD " + trial + " " + h.State + " " + h.Count);
                     if (h.State != GloveHud.Page.Result) { Click("End"); Application.Quit(2); yield break; }
-                    if (trial == 0) Click("Baseline");
-                    else { Click("Compare"); yield return Shot("comparison"); }
-                    Click("Again");
+                    if (trial == 0)
+                    {
+                        Click("Baseline");
+                        Expect(h.Message.Contains("基线"),"saved baseline");
+                    }
+                    else
+                    {
+                        Click("Pick");Click("Compare");yield return Shot("comparison");
+                        Expect(GameObject.Find("Dismiss")!=null,"shown comparison");Click("Dismiss");
+                    }
+                    Click("Again");yield return new WaitForSecondsRealtime(.12f);
                 }
                 Click("Example");
                 yield return new WaitForSecondsRealtime(.7f);
@@ -174,12 +182,12 @@ namespace Neuralife.VirtualHand.RehabGlove
             yield return new WaitForSecondsRealtime(14);
             Debug.Log($"REVIEW replay {h.ReplayDone} {h.Count}");
             failed = !h.ReplayDone || h.Count != 3;
-            Click("Back"); Click("Start"); yield return new WaitForSecondsRealtime(.45f);
+            Click("Back");yield return new WaitForSecondsRealtime(.12f); Click("Start"); yield return new WaitForSecondsRealtime(.45f);
             Press(true); yield return new WaitForSecondsRealtime(.77f); Click("Link");
             yield return Shot("disconnect");
             yield return new WaitForSecondsRealtime(4);
             Click("Link"); yield return new WaitForSecondsRealtime(.5f);
-            Click("End"); Debug.Log($"REVIEW gap {h.Count} {h.Folder}");
+            Click("End");yield return new WaitForSecondsRealtime(.12f); Debug.Log($"REVIEW gap {h.Count} {h.Folder}");
             Click("Export"); Click("Replay"); yield return new WaitForSecondsRealtime(1.7f); yield return Shot("playback");
             yield return new WaitForSecondsRealtime(5.2f);
             Debug.Log($"REVIEW gap replay {h.ReplayDone} {h.Count}");

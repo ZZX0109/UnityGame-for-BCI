@@ -21,9 +21,11 @@ namespace Neuralife.VirtualHand.RehabGlove
         string last="";
         int eventLine=1;
         readonly int main;
-        public ReplayAudit(string dir,ExerciseSession session)
+        readonly PracticeStage geometry;
+        public int GeometryFrames {get;private set;}
+        public ReplayAudit(string dir,ExerciseSession session,PracticeStage stage)
         {
-            score=session;
+            score=session;geometry=stage;
             main=Info.hand==SeatedHandSide.Left?0:1;
             pipeline=new ObservationPipeline(Info.smoothing);
             metrics=new GlovePerformanceAnalyzer(Info.hand,Info.kind==InputKind.Sensor?GloveProvenance.Measured:GloveProvenance.Preset);
@@ -65,7 +67,7 @@ namespace Neuralife.VirtualHand.RehabGlove
         public void Apply(string[] r,int n,double t,float[] l,float[] right,float[] dl,float[] dr,float[] cl,float[] cr)
         {
             var p=poses.ReadLine()?.Split(',');
-            Check(p?.Length==15&&p[0]==r[0]&&p[12]=="fixed"&&p[13]==Info.mapping,"poses.csv",n,"time/map");
+            Check(p?.Length==15&&p[11]=="1"&&double.IsFinite(D(p[14]))&&p[0]==r[0]&&p[12]=="fixed"&&p[13]==Info.mapping,"poses.csv",n,"time/map");
             Check(r[33]==Info.id&&r[30]==(Info.kind==InputKind.Mirror?GloveMirror.Other(Info.hand).ToString():""),"samples.csv",n,"session/role");
             GloveFrame Read(int i,float[] raw)
             {
@@ -81,8 +83,8 @@ namespace Neuralife.VirtualHand.RehabGlove
                 var f=GloveFrame.Neutral(side,D(r[start]),origin,Uri.UnescapeDataString(r[28+i]));
                 f.Bend=raw;f.Sequence=long.Parse(r[start+2]);f.ReceivedS=D(r[start+1]);f.ValidMask=int.Parse(r[start+3]);
                 f.Role=Uri.UnescapeDataString(r[26+i]);
-                Check(f.Sane()&&f.SourceId==Info.source&&f.ReceivedS>=f.TimeS&&r[24+i]==origin.ToString()&&
-                    (Info.kind==InputKind.Sensor||f.Role==Info.kind.ToString()),"samples.csv",n,"sourceId/role "+Info.source);
+                Check(f.Sane()&&f.Sequence>0&&f.SourceId==Info.source&&f.ReceivedS>=f.TimeS&&r[24+i]==origin.ToString()&&
+                    (Info.kind==InputKind.Sensor?f.Role=="capture"||f.Role=="input":f.Role==Info.kind.ToString()),"samples.csv",n,"sourceId/role "+Info.source);
                 if(epoch!=epochs[i])
                 {
                     Check(epoch>epochs[i],"samples.csv",n,"connection epoch");
@@ -105,9 +107,32 @@ namespace Neuralife.VirtualHand.RehabGlove
                 return value;
             }
             var a=Read(0,l);var b=Read(1,right);
+            if(Info.kind==InputKind.Mirror)
+            {
+                var active=main==0?a:b;
+                if(active!=null)
+                {
+                    Check((main==0?b:a)==null,"samples.csv",n,"mirrored side must be unobserved");
+                    var mirrored=GloveMirror.Mirror(active,GloveMirror.Other(active.Hand),Info.mirrorGain);
+                    int copy=1-main;
+                    Vector(r[16+copy],mirrored.Bend,n,"mirror","samples.csv");
+                    Vector(p[7+copy],mirrored.Bend,n,"mirror");
+                    ObservationPipeline.Present(mirrored.Bend,Info.secondaryFit,Info.task,bounded,channels);
+                    Vector(r[22+copy],channels,n,"mirror channels","samples.csv");
+                    Vector(p[9+copy],channels,n,"mirror channels");
+                }
+            }
             string reason=r[1];
             var primary=main==0?a:b;
-            if(Info.contact&&primary!=null)ContactRecord.Read(contacts,score,primary,n-1,pads);
+            if(Info.contact&&primary!=null)
+            {
+                ContactRecord.Read(contacts,score,primary,n-1,pads);
+                if(geometry!=null)
+                {
+                    geometry.Reconstruct(primary,Info.primaryFit,main==0?cl:cr,pads,n-1);
+                    GeometryFrames++;
+                }
+            }
             if(reason=="pause"||reason=="disconnect"||reason=="device_lost"||reason=="invalid"||reason=="stale"||reason=="epoch"||reason=="overflow"||reason=="order"||reason=="missing")
             {
                 score.Break(reason);
@@ -129,6 +154,10 @@ namespace Neuralife.VirtualHand.RehabGlove
             Event(result.seconds,result.end);
             Check(events.ReadLine()==null&&poses.ReadLine()==null,"events.csv/poses.csv",eventLine,"end of stream");
             var m=metrics.Build();
+            Check(result.exclusionPolicy==BaselinePolicy.Reject(Info,result,true) && result.level=="recorded","result.json",1,"baseline");
+            if(!string.IsNullOrEmpty(result.independence))
+                Check(m.ValidPairs==0 ? result.independence=="unknown" : Math.Abs(D(result.independence)-m.Individuation)<1e-5,"result.json",1,"pairs");
+
             Check(result.samples==m.FrameCount&&result.pairs==m.ValidPairs&&score.Ledger.Rows.Count==result.attempts&&
                 result.count==score.Done&&result.interruptions==score.Interruptions&&
                 result.contactCount==(Info.contact?score.Done:0)&&result.flexCount==(Info.contact?0:score.Done)&&

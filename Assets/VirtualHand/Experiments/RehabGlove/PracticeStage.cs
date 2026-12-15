@@ -37,6 +37,7 @@ namespace Neuralife.VirtualHand.RehabGlove
                 skin[i].handDriver = h; skin[i].hand = (FingerContactHand)i;
                 if(!skin[i].TryResolve(out string reason))throw new System.InvalidOperationException(reason);
                 readers[i]=new SkinReader(skin[i],wrists[i]);
+                unconstrained[i]=new SkinReader(skin[i],wrists[i]);
                 Debug.Log($"Rig {h.name} parent {h.transform.parent.name} wrist {wrists[i].name} skin {reason}");
             }
             camera = Object.FindObjectOfType<Camera>();
@@ -148,6 +149,7 @@ namespace Neuralife.VirtualHand.RehabGlove
         void PositionCamera()
         {
             var center = new Vector3(0, .018f, .09f);
+            if(fixedContact && task==Exercise.Opposition && view==0)center.z+=.036f;
             var angle = view == 1 ? new Vector3(side==1?-.36f:.36f, .13f, -.055f) : view == 2 ? new Vector3(0, .2f, -.36f) :
                 new Vector3(.102f, .35f, -.162f);
             camera.transform.position = center + angle * (both ? 1.32f : 1);

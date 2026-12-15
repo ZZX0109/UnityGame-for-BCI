@@ -8,14 +8,22 @@ namespace Neuralife.VirtualHand.RehabGlove
     // A new pair advances only the shorter continuous timeline. Never reuse time over a break.
     public sealed class BimanualClock
     {
-        double cursor=double.NaN;
-        public void Reset()=>cursor=double.NaN;
+        double cursor;
+        bool started;
+        public void Reset()=>started=false;
         public double Advance(double a,double b)
         {
-            double through=Math.Min(a,b);
-            if(double.IsNaN(cursor))cursor=Math.Max(a,b);
-            double dt=Math.Max(0,through-cursor);
-            cursor=Math.Max(cursor,through);
+            if(!double.IsFinite(a)||!double.IsFinite(b)){ Reset(); return 0; }
+            if(!started)
+            {
+                cursor=a>b?a:b;
+                started=true;
+                return 0;
+            }
+            double through=a<b?a:b;
+            if(through<=cursor)return 0;
+            double dt=through-cursor;
+            cursor=through;
             return dt;
         }
     }
@@ -28,16 +36,20 @@ namespace Neuralife.VirtualHand.RehabGlove
             public double open,begin,qualified=-1,release=-1,end,held,weight,sum,squares,spill,spillAt=-1;
             public string outcome;
             public readonly float[] min=new float[5],max=new float[5],reference=new float[5];
+            // Continue observing after qualification, until the first sample outside the target.
+            public double exit=-1,afterQualified;
+            public double Opening=>release>=exit && exit>=0 ? release-exit : double.NaN;
             public double Spread(int j)=>max[j]-min[j];
-            public double Deviation=>weight>0?Math.Sqrt(Math.Max(0,squares/weight-Math.Pow(sum/weight,2))):double.NaN;
+            public int intervals;
+            public double Deviation=>intervals>=2 && weight>0?Math.Sqrt(Math.Max(0,squares/weight-Math.Pow(sum/weight,2))):double.NaN;
             public string Csv()
             {
                 string V(double n)=>n<0||!double.IsFinite(n)?"":n.ToString("R",CultureInfo.InvariantCulture);
                 return string.Join(",",id,target,V(open),V(begin),V(qualified),V(release),V(end),outcome,V(held),V(Deviation),
-                    V(Spread(0)),V(Spread(1)),V(Spread(2)),V(Spread(3)),V(Spread(4)),target<0?"":V(spill),spillDigit,V(spillAt));
+                    V(Spread(0)),V(Spread(1)),V(Spread(2)),V(Spread(3)),V(Spread(4)),target<0?"":V(spill),spillDigit,V(spillAt),V(exit),V(afterQualified),V(Opening),V(weight),V(weight>0?sum/weight:double.NaN));
             }
         }
-        public const string Header="trial,target,open_s,attempt_s,qualified_s,release_s,end_s,outcome,hold_s,sd,thumb,index,middle,ring,little,maxOther,digit,when_s";
+        public const string Header="trial,target,open_s,attempt_s,qualified_s,release_s,end_s,outcome,hold_s,sd,thumb,index,middle,ring,little,maxOther,digit,when_s,exit_s,post_qualified_hold_s,opening_s,continuous_window_s,window_mean";
         public readonly List<Trial> Rows=new();
         public Trial Current {get;private set;}
         public double Last {get;private set;}
@@ -64,9 +76,13 @@ namespace Neuralife.VirtualHand.RehabGlove
                 double change=Math.Abs(v[i]-t.reference[i]);
                 if(target>=0 && i!=target && change>t.spill){t.spill=change;t.spillDigit=i;t.spillAt=Last;}
             }
-            if(before==Phase.Hold && good && dt>0)
+            bool continuing=before==Phase.Release && t.exit<0;
+            if(continuing&&!good)t.exit=Last;
+            if((before==Phase.Hold || continuing) && good && dt>0)
             {
                 double x=target>=0?v[target]:ExerciseSession.Mean(v);
+                t.intervals++;
+                if(continuing)t.afterQualified+=dt;
                 t.held+=dt;t.weight+=dt;t.sum+=dt*x;t.squares+=dt*x*x;
             }
         }
@@ -78,7 +94,9 @@ namespace Neuralife.VirtualHand.RehabGlove
         }
         public void ResetSegment()
         {
-            if(Current!=null)Current.weight=Current.sum=Current.squares=0;
+            if(Current==null)return;
+            Current.weight=Current.sum=Current.squares=0;
+            Current.intervals=0;
         }
     }
 }

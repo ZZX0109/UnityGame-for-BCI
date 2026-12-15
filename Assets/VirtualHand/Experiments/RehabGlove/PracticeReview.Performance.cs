@@ -63,7 +63,10 @@ namespace Neuralife.VirtualHand.RehabGlove
             if(h.Pressing)Down("Hold",false);
             submittedSamples=h.SavedRows;
             long managed=GC.GetTotalMemory(false);
-            var final=Clock.StartNew();Click("End");final.Stop();
+            var final=Clock.StartNew();Click("End");
+            double blockingMs=final.Elapsed.TotalMilliseconds;
+            while(h.Checking && final.Elapsed.TotalSeconds<120)yield return null;
+            final.Stop();
             Expect(h.State==GloveHud.Page.Result && h.Audited && h.Count==0,"stress finalized");
             long bytes=Directory.GetFiles(h.Folder).Sum(q=>new FileInfo(q).Length);
             int rows=File.ReadLines(Path.Combine(h.Folder,"samples.csv")).Count()-1;
@@ -76,7 +79,7 @@ namespace Neuralife.VirtualHand.RehabGlove
             var summary="metric_ms,n,p50,p95,p99,max\n"+Stats("frame",samples.Select(x=>(double)x))+
                 Stats("sample_to_processed",processing)+Stats("processed_to_end_of_frame",submit)+Stats("postprocess_incl_write",writes);
             File.WriteAllText(Path.Combine(folder,"timings.csv"),summary);
-            string run=FormattableString.Invariant($"wall_s={actual:F3} size={Screen.width}x{Screen.height} diagnostics={diagnostics} target={duration} vSync={QualitySettings.vSyncCount} frames={samples.Count} issued={processing.Count} submitted={submittedSamples} persisted={rows} lost={submittedSamples-rows} peakPending={depth} managedStart={firstMemory} peakManaged={peak} managedEnd={managed} peakAllocated={peakAllocated} bytes={bytes} pause={pausedTimes} sealAndVerify_ms={final.Elapsed.TotalMilliseconds:F2} verified={h.Audited} host={SystemInfo.operatingSystem} gpu={SystemInfo.graphicsDeviceName} cpu={SystemInfo.processorType} unity={Application.unityVersion}");
+            string run=FormattableString.Invariant($"wall_s={actual:F3} size={Screen.width}x{Screen.height} diagnostics={diagnostics} target={duration} vSync={QualitySettings.vSyncCount} frames={samples.Count} issued={processing.Count} submitted={submittedSamples} persisted={rows} lost={submittedSamples-rows} peakPending={depth} managedStart={firstMemory} peakManaged={peak} managedEnd={managed} peakAllocated={peakAllocated} bytes={bytes} pause={pausedTimes} sealBlocking_ms={blockingMs:F2} sealAndVerify_ms={final.Elapsed.TotalMilliseconds:F2} verified={h.Audited} host={SystemInfo.operatingSystem} gpu={SystemInfo.graphicsDeviceName} cpu={SystemInfo.processorType} unity={Application.unityVersion}");
             File.WriteAllText(Path.Combine(folder,"benchmark.txt"),run);
             Debug.Log("PERF "+run);
             Application.Quit(failed?2:0);

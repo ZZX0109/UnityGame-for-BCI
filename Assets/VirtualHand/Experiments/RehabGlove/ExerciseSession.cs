@@ -16,7 +16,7 @@ namespace Neuralife.VirtualHand.RehabGlove
         public InputKind kind;
         public float hold = 1, release = .35f, close = .60f, grace = .30f, maxAge = .3f, skew = .05f;
         public int goal = 3;
-        public float smoothing, maxRate;
+        public float smoothing, maxRate,mirrorGain=1;
         public FitProfile primaryFit, secondaryFit;
         public string wear = "default";
         public string subject="DEMO01",role="capture",policy="continuous-v2",mapping="Elena-2",clock="source-intersection-v2";
@@ -61,6 +61,17 @@ namespace Neuralife.VirtualHand.RehabGlove
         public double Skew { get; private set; }
         public string Reason { get; private set; } = "";
         GloveFrame pendingPrimary, pendingOther;
+        // Unpaired observations are still constraints on the next overlap. A brief
+        // opening on the faster side must not disappear when its successor arrives.
+        bool interruptedHold,interruptedOpen;
+        void CheckIntermediate(GloveFrame f,GloveFrame peer)
+        {
+            if(f==null || Legacy)return;
+            if(!f.Sane() || f.Mirror){interruptedHold=interruptedOpen=true;return;}
+            float x=Mean(f.Bend);
+            interruptedHold|=x<Info.close || (peer!=null && peer.Sane() && Math.Abs(x-Mean(peer.Bend))>.15f);
+            interruptedOpen|=x>Info.release;
+        }
         double previous = double.NaN, other = double.NaN, lapse;
         public ExerciseSession(SessionInfo info,bool legacy=false) { Info = info; Legacy=legacy; }
         public float Fraction => Mathf.Clamp01((float)Held / Info.hold);
@@ -70,6 +81,7 @@ namespace Neuralife.VirtualHand.RehabGlove
             if (Reason.Length == 0 && reason != "pause") Interruptions++;
             Ledger.End(reason);pair.Reset();Support.Reset();evidenceTime=double.NaN;LastOverlap=0;
             pendingPrimary = pendingOther = null;
+            interruptedHold=interruptedOpen=false;
             Reason = reason;
             previous = other = double.NaN;
             Held = lapse = 0; Stage = Phase.Open;
@@ -89,6 +101,8 @@ namespace Neuralife.VirtualHand.RehabGlove
                 Accept(primary);
                 return Reason;
             }
+            if(primary!=null)CheckIntermediate(pendingPrimary,secondary??pendingOther);
+            if(secondary!=null)CheckIntermediate(pendingOther,primary??pendingPrimary);
             if (primary != null) pendingPrimary = primary;
             if (secondary != null) pendingOther = secondary;
             if (pendingPrimary == null || pendingOther == null) return "waiting";
@@ -136,8 +150,9 @@ namespace Neuralife.VirtualHand.RehabGlove
                     other = b.TimeS;
                     float opposite = Mean(b.Bend);
                     Difference = Math.Abs(mean - opposite);
-                    good &= opposite >= Info.close && Difference <= .15;
-                    open &= opposite <= Info.release;
+                    good &= opposite >= Info.close && Difference <= .15 && !interruptedHold;
+                    open &= opposite <= Info.release && !interruptedOpen;
+                    interruptedHold=interruptedOpen=false;
                     break;
             }
             if(Info.contact)
@@ -163,17 +178,22 @@ namespace Neuralife.VirtualHand.RehabGlove
                     if (!good)
                     {
                         Ledger.ResetSegment();lapse += dt;
-                        if (Info.task != Exercise.Cup || lapse > Info.grace)
+                        if (Info.task != Exercise.Cup || lapse > Info.grace+1e-7)
                         { Held = lapse = 0; Stage = Phase.Approach;Ledger.End(Info.task==Exercise.Cup?"slip":"short_hold"); }
                     }
                     else
                     {
+                        if(lapse>0 && lapse+dt>Info.grace+1e-7 && !Legacy)
+                        {
+                            Ledger.End("slip");Held=lapse=0;Stage=Phase.Approach;break;
+                        }
                         if (lapse == 0) {Held += dt;if(both)Ledger.JointHold+=dt;}
                         lapse = 0;
                         if (Held + 1e-6 >= Info.hold) { Stage = Phase.Release; Held = 0; if(trial!=null)trial.qualified=a.TimeS; }
                     }
                     break;
                 case Phase.Release:
+                    if(both && good && trial!=null && trial.exit<0)Ledger.JointHold+=dt;
                     if(Info.contact && open)
                     {
                         if(trial!=null)trial.release=a.TimeS;

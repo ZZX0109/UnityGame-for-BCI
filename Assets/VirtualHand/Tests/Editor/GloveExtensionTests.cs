@@ -115,6 +115,38 @@ public class GloveExtensionTests
         var bytes=Directory.GetFiles(w.Folder).Sum(f=>new FileInfo(f).Length);
         UnityEngine.Debug.Log($"ACCEL frames={w.Count} wall_ms={timer.ElapsedMilliseconds} cpu_sample_ms={Stats(costs)} cpu_total_ms={Stats(all)} write_max_ms={w.MaxWriteTicks*ms:F4} managed={initial}/{peak} bytes={bytes} audit={timeline.Verified}");
     }
+    [Test] public void B16_UnavailableAndSynchronized()
+    {
+        for(int n=0;n<3;n++)
+        {
+            var a=new GlovePerformanceAnalyzer(R,GloveProvenance.Preset);
+            for(int i=0;i<33;i++)
+            {
+                float v=i/32f;
+                a.Observe(n==0?Pose(i,0):n==1?Pose(i,v,0,0,0,0):Pose(i,v));
+            }
+            var metrics=a.Build();
+            if(n==2){Assert.AreEqual(10,metrics.ValidPairs);Assert.AreEqual(0,metrics.Individuation,1e-5);}
+            else {Assert.AreEqual(0,metrics.ValidPairs);Assert.IsTrue(float.IsNaN(metrics.Individuation));Assert.IsNotEmpty(metrics.Exclusion);}
+        }
+    }
+    [Test] public void T03_MissingTransient()
+    {
+        var s=new ExerciseSession(new SessionInfo{hand=R,task=Exercise.Both});
+        void Pair(double time,float value)
+        {
+            var a=Pose(time,value);var b=a.Clone();b.Hand=L;
+            s.Ingest(a,b);
+        }
+        Pair(0,0);Pair(.05,1);Pair(.15,1);
+        Assert.AreEqual(Phase.Hold,s.Stage);
+        s.Ingest(Pose(.155,0),null);
+        Pair(.2,1);
+        Assert.AreEqual(Phase.Approach,s.Stage);Assert.AreEqual(0,s.Held);
+        var stream=new ReadOnlyGlove("desktop");stream.Connect();
+        var feedback=Pose(0,1);feedback.Role="actuator";feedback.Provenance=GloveProvenance.Measured;
+        Assert.IsFalse(stream.Submit(feedback));Assert.AreEqual(0,stream.Pending);
+    }
     [Test] public void X03_IndependentPredictions()
     {
         const string path=Samples+"02-eeg.jsonl";

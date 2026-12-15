@@ -10,7 +10,7 @@ namespace Neuralife.VirtualHand.RehabGlove
         public int digit,generation;
         public SeatedHandSide side;
         public string target;
-        public float gap;
+        public float gap,priorGap,boundDelta;
         public Vector3 point,normal;
         public bool Usable=>valid && float.IsFinite(gap)&&Math.Abs(normal.sqrMagnitude-1)<.01f&&float.IsFinite(point.sqrMagnitude);
     }

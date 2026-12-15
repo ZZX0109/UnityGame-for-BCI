@@ -16,7 +16,8 @@ public class GloveExperienceTests
     static void Click(string id)
     {
         var go=GameObject.Find(id);
-        Assert.IsTrue(go.GetComponent<Button>().interactable);
+        Assert.IsNotNull(go,id);
+        Assert.IsTrue(go.GetComponent<Button>().interactable,id);
         ExecuteEvents.Execute(go,new PointerEventData(EventSystem.current),ExecuteEvents.pointerClickHandler);
     }
     [UnityTest] public IEnumerator Entry()
@@ -120,12 +121,12 @@ public class GloveExperienceTests
         float worst=0;
         foreach(var side in new[]{SeatedHandSide.Right,SeatedHandSide.Left})
         {
-            if(side==SeatedHandSide.Left){Click("Side");Click("Task");Click("Task");}
+            if(side==SeatedHandSide.Left)Click("Side");
             var hand=side==SeatedHandSide.Right?runtime.rightDriver:runtime.leftDriver;
             var skin=hand.GetComponentInChildren<SkinnedMeshRenderer>(true);
             for(int task=0;task<4;task++)
             {
-                if(task!=0)Click("Task");
+                Click("Task"+task);
                 if(task==1)continue;
                 float min=100;
                 int deepest=0;

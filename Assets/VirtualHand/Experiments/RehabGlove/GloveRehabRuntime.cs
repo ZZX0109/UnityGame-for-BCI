@@ -80,7 +80,7 @@ namespace Neuralife.VirtualHand.RehabGlove
             _calibration = new GloveCalibration();
             for (int i = 0; i < 2; i++)
             {
-                Raw[i] = Processed[i] = null; _hasFrame[i] = false; Status[i] = SampleStatus.Missing;
+                Raw[i] = Processed[i] = Received[i] = null; _hasFrame[i] = false; Status[i] = SampleStatus.Missing;
                 Fit[i] = null;
             }
         }

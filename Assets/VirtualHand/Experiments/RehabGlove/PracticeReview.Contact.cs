@@ -62,7 +62,6 @@ namespace Neuralife.VirtualHand.RehabGlove
             Click("Pause");yield return Shot("pause");Click("Pause");
             yield return new WaitForSecondsRealtime(.6f);
             Expect(!h.Pressing && h.Count==0 && h.Scoring.Support.Clear,"pause clears hold");
-            Down("Hold",false);
             Down("Hold",true);yield return new WaitForSecondsRealtime(.91f);
             Click("Link");
             yield return BothViews("07-lost");
@@ -84,11 +83,15 @@ namespace Neuralife.VirtualHand.RehabGlove
                 Expect(h.Count==i+1,"count "+i);
             }
             if(h.State==GloveHud.Page.Live)Click("End");
+            yield return null;
             Expect(h.Audited,"sealed");
             Click("Baseline");yield return Shot("baseline-refused");
             Click("Export");yield return Shot("receipt");
             Click("Replay");yield return new WaitForSecondsRealtime(.55f);
             Click("Speed");Click("GoGap");yield return Shot("replay");
+            Click("Speed");
+            yield return new WaitForSecondsRealtime(19);
+            Expect(h.ReplayDone&&h.Count==3&&h.Message.Contains("虚拟接触已复核"),"full contact replay");
             Click("Back");
         }
     }

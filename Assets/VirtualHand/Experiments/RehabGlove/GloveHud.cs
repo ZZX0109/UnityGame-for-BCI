@@ -106,8 +106,16 @@ namespace Neuralife.VirtualHand.RehabGlove
                 this.review=gameObject.AddComponent<PracticeReview>();
         }
 
+        void ToggleDiagnostics()
+        {
+            debug=!debug;
+            if(!debug)CancelFit();
+        }
         void ClearInput()
         {
+            if(hold)hold.GetComponent<PressPad>().Cancel();
+            if(other)other.GetComponent<PressPad>().Cancel();
+            if(thumbOnly)thumbOnly.GetComponent<PressPad>().Cancel();
             Pressing = Second = thumbPress = false;
             blocked = true;
             foreach (var a in practice.values) Array.Clear(a, 0, 5);
@@ -187,13 +195,18 @@ namespace Neuralife.VirtualHand.RehabGlove
         }
         void Update()
         {
+            if(comparisons && comparisons.activeSelf)
+            {
+                if(Input.GetKeyDown(KeyCode.Escape))comparisons.SetActive(false);
+                return;
+            }
             if(offline.activeSelf){InspectFile();return;}
             if (timing.activeSelf)
             {
                 if (Input.GetKeyDown(KeyCode.Escape)) timing.SetActive(false);
                 return;
             }
-            if (Input.GetKeyDown(KeyCode.F2)) debug = !debug;
+            if (Input.GetKeyDown(KeyCode.F2)) ToggleDiagnostics();
             if (Input.GetKeyDown(KeyCode.V)) stage.View();
             if (State == Page.Playback)
             {
@@ -209,6 +222,8 @@ namespace Neuralife.VirtualHand.RehabGlove
                             pose[0] = replay.Left; pose[1] = replay.Right;
                             if (replay.ChannelsL != null)
                             {
+                                Array.Copy(replay.ChannelsL,runtime.Channels(0),20);
+                                Array.Copy(replay.ChannelsR,runtime.Channels(1),20);
                                 runtime.leftDriver.SetControls(replay.ChannelsL);
                                 runtime.rightDriver.SetControls(replay.ChannelsR);
                             }
@@ -240,6 +255,7 @@ namespace Neuralife.VirtualHand.RehabGlove
         void StartFit(bool close)
         {
             if (State != Page.Ready || !Measured && info.kind != InputKind.Manual) { notice = "请先回到准备页并选择手动模拟"; return; }
+            if(Measured&&!sensor.IsConnected){notice="请先连接只读采集源";return;}
             if(close && fit==null)fit=CalibrationStore.Copy(runtime.Fit[Side]);
             if(!close || fit?.closed!=null)fitEpoch=sensor?.Epoch??0;
             if (close && fit?.open == null) { notice = "请先采集张开"; return; }

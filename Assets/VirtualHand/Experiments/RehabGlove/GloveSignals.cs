@@ -68,7 +68,7 @@ namespace Neuralife.VirtualHand.RehabGlove
                     return Reject("source");
                 int i = f.Hand == SeatedHandSide.Left ? 0 : 1;
                 var q = pending[i];
-                bool invalid = !f.Sane() || f.Mirror || f.Provenance != Provenance || f.Sequence <= 0 ||
+                bool invalid = (f.Role!="input" && f.Role!="capture") || !f.Sane() || f.Mirror || f.Provenance != Provenance || f.Sequence <= 0 ||
                     f.ReceivedS < f.TimeS || f.TimeS < 0 || f.Epoch != 0 && f.Epoch != Epoch;
                 if (!invalid && last[i] == f.Sequence) return Reject("duplicate");
                 string fault = invalid ? "invalid" : last[i] != 0 && (f.Sequence < last[i] || f.TimeS <= stamps[i]) ?

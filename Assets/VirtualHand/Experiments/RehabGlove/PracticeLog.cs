@@ -26,7 +26,7 @@ namespace Neuralife.VirtualHand.RehabGlove
         readonly StreamWriter frames, events, poses, contacts;
         public const string Extra=",epochL,epochR,sessionId,trial,qualityL,qualityR";
         public const string PoseHeader="time_s,sourceL,sourceR,smoothL,smoothR,normalizedL,normalizedR,displayL,displayR,channelsL,channelsR,estimated,wrist,map,submit_s";
-        public const string ContactHeader="t,hand,digit,objectId,generation,seq,step,x,y,z,nx,ny,nz,gap_mm,valid,state,evidence,skin_min_mm";
+        public const string ContactHeader="t,hand,digit,objectId,generation,seq,step,x,y,z,nx,ny,nz,gap_mm,valid,state,evidence,skin_min_mm,unconstrained_gap_mm,max_control_delta";
         public const string EventHeader="seconds,event,phase,completed,trial,permit,ack,motion,reason";
         public bool V2 => session.Info.version==SessionFiles.Schema;
         readonly string staging;
@@ -159,7 +159,8 @@ namespace Neuralife.VirtualHand.RehabGlove
         readonly StreamReader reader;
         readonly ReplayAudit audit;
         public bool Verified { get;private set; }
-        public string Grade=>Verified?"原始重算一致":Ended?"已核对阶段":"仅回放";
+        public bool GeometryVerified=>Verified&&Info.contact&&audit?.GeometryFrames>0&&audit.GeometryFrames==Result.samples;
+        public string Grade=>GeometryVerified?"虚拟接触已复核":Verified?"原始重算一致":Ended?"已核对阶段":"仅回放";
         public double Next=>next;
         string[] row;
         double next;
@@ -167,7 +168,7 @@ namespace Neuralife.VirtualHand.RehabGlove
         public int Count { get; private set; }
         public float[] Left, Right, ChannelsL, ChannelsR, RawL, RawR;
         public string Reason { get; private set; } = "";
-        public Timeline(string folder)
+        public Timeline(string folder,PracticeStage stage=null)
         {
             bool modern=File.Exists(Path.Combine(folder,"config.json"));
             var manifest=modern?SessionFiles.Check(folder):null;
@@ -187,9 +188,10 @@ namespace Neuralife.VirtualHand.RehabGlove
             Session = new ExerciseSession(Info,!modern);
             if(modern)
             {
-                if(manifest.sessionId!=Info.id||manifest.signature!=Info.Signature||manifest.subject!=Info.subject)
+                if(manifest.algorithm!="ema-fit-2" || manifest.capabilities!=(Info.kind==InputKind.Sensor?"normalized-5/read-only":"desktop/simulated") ||
+                   manifest.sessionId!=Info.id||manifest.signature!=Info.Signature||manifest.subject!=Info.subject)
                     throw new InvalidDataException("config.json 条件签名不符");
-                audit=new ReplayAudit(folder,Session);
+                audit=new ReplayAudit(folder,Session,stage);
             }
             reader = new StreamReader(Path.Combine(folder,modern?"samples.csv":"frames.csv"));
             try
@@ -209,9 +211,10 @@ namespace Neuralife.VirtualHand.RehabGlove
             row = reader.ReadLine()?.Split(',');
             if (row == null)
             {
-                if(audit!=null){audit.Complete(Result);Verified=true;}
+                if(audit!=null)audit.Complete(Result);
                 if (Count != Result.frames || Session.Done != Result.count || Session.Interruptions != Result.interruptions)
                     throw new InvalidDataException("result mismatch");
+                Verified=audit!=null;
                 return;
             }
             if (row.Length != (audit==null?31:37) || Number(row[0]) < next || Number(row[0]) > Result.seconds + .001) throw new InvalidDataException();

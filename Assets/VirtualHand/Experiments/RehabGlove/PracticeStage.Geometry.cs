@@ -19,9 +19,59 @@ namespace Neuralife.VirtualHand.RehabGlove
         public float PeakMm=>soft.PeakMm;
         public float Radius=>target.sphereRadiusM;
         public Vector3 Center=>target.transform.position;
+        readonly SkinReader[] unconstrained=new SkinReader[2];
+        readonly float[] reference=new float[20];
+        void Sample(GloveFrame f,string id,float[] controls,FitProfile fit)
+        {
+            var sensor=readers[side];
+            sensor.Read(target,generation,id,f.Hand,controls);
+            // Sample the operator's *unlimited virtual pose* on the same rig. Neither the
+            // unconstrained mesh nor the foam shader is a source of scoring evidence.
+            FitProfile.Map(f.Bend,reference,fit);
+            bool limited=false;
+            for(int k=0;k<20;k++)limited|=Mathf.Abs(reference[k]-controls[k])>1e-6f;
+            var probe=unconstrained[side];
+            if(limited && !probe.Current(target,generation,reference))
+            {
+                try
+                {
+                    hands[side].SetControls(reference);
+                    probe.Read(target,generation,id,f.Hand,reference);
+                }
+                finally { hands[side].SetControls(controls); }
+            }
+            for(int j=0;j<6;j++)
+            {
+                ref var pad=ref sensor.Pads[j];
+                var original=limited?probe.Pads[j]:pad;
+                pad.priorGap=original.gap;
+                pad.boundDelta=0;
+                if(j<5)for(int k=j*4;k<j*4+4;k++)
+                    pad.boundDelta=Mathf.Max(pad.boundDelta,Mathf.Abs(reference[k]-controls[k]));
+            }
+        }
+
+        internal void Reconstruct(GloveFrame f,FitProfile fit,float[] channels,PadContact[] expected,int step)
+        {
+            if(!fixedContact || expected[0].target!=(task==Exercise.Ball?"foam72":"pinch32") ||
+                f.Hand!=(side==1?SeatedHandSide.Right:SeatedHandSide.Left))
+                throw new System.IO.InvalidDataException("回放对象与场景不匹配");
+            // Use each sample, even if the player skips a display frame or seeks to an interruption.
+            hands[side].SetControls(channels);
+            Sample(f,expected[0].target,channels,fit);
+            for(int j=0;j<6;j++)
+            {
+                var actual=Pads[j];var wanted=expected[j];
+                if(!wanted.valid||actual.valid!=wanted.valid||Mathf.Abs(actual.gap-wanted.gap)>.05f ||
+                    (actual.normal-wanted.normal).sqrMagnitude>.0001f ||
+                    Vector3.Distance(actual.point,wanted.point)>.00005f ||
+                    Mathf.Abs(actual.priorGap-wanted.priorGap)>.05f || Mathf.Abs(actual.boundDelta-wanted.boundDelta)>1e-5f)
+                    throw new System.IO.InvalidDataException($"contacts.csv 第 {step} 步区域 {j} 虚拟网格不符");
+            }
+        }
         public void Measure(ExerciseSession session,GloveFrame f)
         {
-            readers[side].Read(target,generation,session.ObjectId,f.Hand,owner.Channels(side));
+            Sample(f,session.ObjectId,owner.Channels(side),owner.Fit[side]);
             session.Sense(f,Pads,MinGap);
         }
         static Mesh Revolve(string name,params Vector2[] profile)

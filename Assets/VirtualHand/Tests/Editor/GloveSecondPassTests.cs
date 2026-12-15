@@ -34,9 +34,10 @@ public class GloveSecondPassTests
         }
         Assert.AreEqual(11,count);Assert.AreEqual(4856,total);
     }
-    static string Record(bool gap=false,int hz=60,int repetitions=3)
+    static string Record(bool gap=false,int hz=60,int repetitions=3,bool finger=false)
     {
         var info=new SessionInfo{hand=R,kind=InputKind.Manual,source="desktop",smoothing=.35f,version=SessionFiles.Schema,id=Guid.NewGuid().ToString("N")};
+        if(finger){info.task=Exercise.Finger; info.goal=repetitions=5;}
         var s=new ExerciseSession(info);var pipe=new ObservationPipeline(info.smoothing);
         var raw=new GloveFrame[2];var mapped=new GloveFrame[2];var channels=new float[20];var left=new float[20];
         var metrics=new GlovePerformanceAnalyzer(R,GloveProvenance.Preset);
@@ -55,8 +56,9 @@ public class GloveSecondPassTests
             else
             {
                 var sample=Sample(t,SimulatedGloveSource.Standard(t),i+1);
+                if(finger)for(int d=0;d<5;d++)if(d!=(int)(t/4))sample.Bend[d]=0;
                 raw[1]=sample;metrics.Observe(sample);mapped[1]=pipe.Process(sample,null,0);
-                ui=mapped[1].Bend;ObservationPipeline.Present(ui,null,Exercise.Ball,new float[5],channels);
+                ui=mapped[1].Bend;ObservationPipeline.Present(ui,null,info.task,new float[5],channels);
                 var why=s.Ingest(mapped[1],null);
                 w.Write(t,why,raw,mapped,blank,ui,false,left,channels,pipe.Smooth);
             }
@@ -64,8 +66,37 @@ public class GloveSecondPassTests
         }
         var m=metrics.Build();
         w.Finish(new Summary{count=s.Done,seconds=t,interruptions=s.Interruptions,rawSpan=m.Rom,pairs=m.ValidPairs,
-            match=info.Match,samples=m.FrameCount,end=s.Done==3?"complete":"ended"});
+            match=info.Match,samples=m.FrameCount,end=s.Done==info.goal?"complete":"ended"});
         return w.Folder;
+    }
+    [Test] public void SingleFingerDenominator()
+    {
+        var a=Record(finger:true);var b=Record(finger:true);
+        var table=Path.Combine(b,"compare.csv");
+        StringAssert.Contains("共 5 轮",BaselinePolicy.Compare(a,b,table));
+        var rows=File.ReadAllLines(table).Skip(1).Take(5).ToArray();
+        Assert.AreEqual(5,rows.Length);
+        foreach(var line in rows)
+        {
+            var c=line.Split(',');
+            Assert.Greater(Num(c[1]),.95);Assert.Greater(Num(c[2]),.95);
+            Assert.AreEqual("1",c[4]);Assert.AreEqual("1",c[5]);
+        }
+    }
+    [TestCase(1.2)][TestCase(4.0)]
+    public void DistinguishContinuedHoldFromOpening(double duration)
+    {
+        var s=new ExerciseSession(new SessionInfo{hand=R,kind=InputKind.Manual});
+        s.Accept(Sample(0,0,1));
+        int n=(int)(duration*60)+1;
+        for(int i=1;i<=n;i++)s.Accept(Sample(i/60d,1,i+1));
+        s.Accept(Sample((n+1)/60d,.5f,n+2));
+        for(int i=n+2;i<=n+62;i++)s.Accept(Sample(i/60d,0,i+1));
+        var trial=s.Ledger.Rows.Single();
+        Assert.AreEqual(duration,trial.held,1e-6);
+        Assert.AreEqual(duration-1,trial.afterQualified,1e-6);
+        Assert.AreEqual(1/60d,trial.Opening,1e-6);
+        Assert.AreEqual(1,s.Done);
     }
     [Test] public void B03_B04_Comparable()
     {
@@ -127,6 +158,22 @@ public class GloveSecondPassTests
             Assert.AreEqual(Num(r[2]),f.closed[0]);Assert.AreEqual("v1",f.version);
         }
     }
+#if UNITY_EDITOR_WIN
+    [Test] public void R04_KeepReadOnlyCalibration()
+    {
+        var file=Path.Combine(Temp,Guid.NewGuid()+".json");
+        var f=CalibrationStore.Commit(file,"demo",new FitProfile{key="demo",open=Five(.1f),closed=Five(.9f),version="ok"});
+        var bytes=File.ReadAllBytes(file);
+        File.SetAttributes(file,FileAttributes.ReadOnly);
+        try
+        {
+            f.version="blocked";
+            Assert.Catch<Exception>(()=>CalibrationStore.Commit(file,"demo",f));
+            CollectionAssert.AreEqual(bytes,File.ReadAllBytes(file));
+        }
+        finally{File.SetAttributes(file,FileAttributes.Normal);}
+    }
+#endif
     [Test] public void B11_Intersection()
     {
         double total=0;var clock=new BimanualClock();
@@ -142,7 +189,7 @@ public class GloveSecondPassTests
         foreach(string line in File.ReadLines(F+"input120.csv").Skip(1))
         {
             var r=line.Split(',');var raw=Sample(double.Parse(r[1],Inv),Num(r[2]),int.Parse(r[0]));
-            raw.Provenance=GloveProvenance.Measured;
+            raw.Provenance=GloveProvenance.Measured;raw.Role="capture";
             Assert.IsTrue(s.Submit(raw));
             if(raw.Sequence%2==0)while(s.TryReadFrame(R,raw.TimeS,out var x))
             {Assert.AreEqual(++n,x.Sequence);if(n==26)Assert.AreEqual(0,x.Bend[0]);
@@ -159,7 +206,7 @@ public class GloveSecondPassTests
         var b=new ReadOnlyGlove("desktop",2);b.Connect();
         void Send(int i,string expected=null)
         {
-            var f=Sample(i,1,i);f.Provenance=GloveProvenance.Measured;
+            var f=Sample(i,1,i);f.Provenance=GloveProvenance.Measured;f.Role="capture";
             if(i==6)f.ValidMask=1;
             b.Submit(f);
             if(expected!=null)Assert.AreEqual(expected,b.LatestIssue);

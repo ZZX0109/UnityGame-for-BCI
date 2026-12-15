@@ -114,8 +114,11 @@ namespace Neuralife.VirtualHand.RehabGlove
             if(a.assist!=b.assist||a.unit!=b.unit)return "助力状态或单位不同";
             return a.Signature==b.Signature?"":"阈值、标定快照或协议版本不同";
         }
-        public static string Compare(string first,string current,string output)
+        public static string Compare(string first,string current,string output)=>Compare(first,current,output,out _);
+        public static string Compare(string first,string current,string output,out bool available)
         {
+            available=false;
+            if(Path.GetFullPath(first)==Path.GetFullPath(current))return "请选择另一次完整记录";
             using var a=new Timeline(first);using var b=new Timeline(current);
             a.Advance(double.MaxValue);b.Advance(double.MaxValue);
             foreach(var record in new[]{a,b})
@@ -125,6 +128,7 @@ namespace Neuralife.VirtualHand.RehabGlove
             }
             string mismatch=Mismatch(a.Info,b.Info);
             if(mismatch!="")return mismatch;
+            if(a.Info.id==b.Info.id)return "基线和本次是同一次记录";
             using var writer=File.CreateText(output);
             writer.WriteLine("metric,before,after,delta,validBefore,validAfter,minBefore,maxBefore,minAfter,maxAfter,interruptionsBefore,interruptionsAfter");
             string report="";
@@ -138,9 +142,11 @@ namespace Neuralife.VirtualHand.RehabGlove
                 writer.WriteLine(FormattableString.Invariant($"{label},{l:R},{r:R},{r-l:R},{x.Length},{y.Length},{x[0]:R},{x[x.Length-1]:R},{y[0]:R},{y[y.Length-1]:R},{a.Result.interruptions},{b.Result.interruptions}"));
                 if(label=="hold_s")report=$"中位保持 {l:F2} → {r:F2} 秒，差 {r-l:+0.00;-0.00;0.00} 秒，共 {x.Length} 轮";
             }
-            for(int i=0;i<5;i++)Metric(GloveFingers.Names[i],t=>t.Spread(i));
-            Metric("hold_s",t=>t.held);Metric("to_qualified_s",t=>t.qualified-t.begin);Metric("release_s",t=>t.release-t.qualified);
+            for(int i=0;i<5;i++)Metric(GloveFingers.Names[i],
+                t=>a.Info.task!=Exercise.Finger || t.target==i ? t.Spread(i) : double.NaN);
+            Metric("hold_s",t=>t.held);Metric("to_qualified_s",t=>t.qualified-t.begin);Metric("release_s",t=>t.Opening);
             Metric("stable_sd",t=>t.Deviation);if(a.Info.task==Exercise.Finger)Metric("non_target",t=>t.spill);
+            available=true;
             return report;
         }
     }

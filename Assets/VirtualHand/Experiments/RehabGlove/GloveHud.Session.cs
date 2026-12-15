@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Linq;
+using System.Threading.Tasks;
 using UnityEngine;
 
 namespace Neuralife.VirtualHand.RehabGlove
@@ -18,6 +19,7 @@ namespace Neuralife.VirtualHand.RehabGlove
                 info.task == Exercise.Both && runtime.Fit[1 - Side] == null))
             { notice = "需要已连接且标定有效的采集侧"; return; }
             CancelFit(); notice = error = ""; debug = false;
+            info.mirrorGain=runtime.mirrorGain;
             epoch=Measured?sensor.Epoch:1;
             if(Measured)sensor.Discard();
             verified=false;info.id = DateTime.UtcNow.ToString("yyyyMMdd_HHmmss_fff") + "_" + Guid.NewGuid().ToString("N").Substring(0, 6);
@@ -44,10 +46,41 @@ namespace Neuralife.VirtualHand.RehabGlove
             error = e is InvalidDataException ? "记录冲突  "+e.Message : "文件操作失败，请检查目录或记录完整性";
             Debug.LogWarning("Practice: " + e.Message);
         }
+        internal bool Checking {get; private set;}
+        CanvasGroup resultButtons;
+
+        // Only file reads, numeric reconstruction and comparison run off-thread.
+        // Geometry re-evaluation is confined to interactive replay on the Unity thread.
+        static bool Recompute(string directory)
+        {
+            using var reader=new Timeline(directory);
+            reader.Advance(double.MaxValue);
+            return reader.Verified;
+        }
+        async void CheckRecording(string directory)
+        {
+            try
+            {
+                Checking=true;
+                if(!resultButtons)resultButtons=results.AddComponent<CanvasGroup>();
+                resultButtons.interactable=false;
+                notice="正在逐条复核记录…";
+                bool ok=await Task.Run(()=>Recompute(directory));
+                if(!this || State!=Page.Result || directory!=Folder)return;
+                verified=ok;
+                notice=result.exclusionPolicy!=""?result.exclusionPolicy:"原始重算一致  ·  "+(Measured?"只读观测":"模拟演示");
+            }
+            catch(Exception e){if(this)Fail(e);}
+            finally
+            {
+                Checking=false;
+                if(resultButtons)resultButtons.interactable=true;
+            }
+        }
         void Finish(string reason)
         {
             if (State != Page.Live && State != Page.Paused) return;
-            State = Page.Result;
+            State = Page.Result;stage.Guide=false;
             assessment.EndSession(); ClearInput();
             var metrics = rawMetrics.Build();
             result = new Summary
@@ -66,12 +99,14 @@ namespace Neuralife.VirtualHand.RehabGlove
             try
             {
                 log?.Finish(result);
-                if(log!=null)
+                if(log!=null && reason!="reset" && reason!="io")
                 {
-                    using var reader=new Timeline(Folder);
-                    reader.Advance(double.MaxValue);
-                    verified=reader.Verified;
-                    notice=result.exclusionPolicy!=""?result.exclusionPolicy:"原始重算一致  ·  "+(Measured?"只读观测":"模拟演示");
+                    if(log.Count>1200)CheckRecording(Folder);
+                    else
+                    {
+                        verified=Recompute(Folder);
+                        notice=result.exclusionPolicy!=""?result.exclusionPolicy:"原始重算一致  ·  "+(Measured?"只读观测":"模拟演示");
+                    }
                 }
             }
             catch (Exception e) { Fail(e); }
@@ -182,7 +217,10 @@ namespace Neuralife.VirtualHand.RehabGlove
                 var files=Directory.Exists(Library)?Directory.GetFiles(Library,"*.txt",SearchOption.AllDirectories):Array.Empty<string>();
                 if(files.Length==0){notice="没有可选基线";return;}
                 Array.Sort(files,StringComparer.Ordinal);
-                baselineFolder=File.ReadAllText(files[selection++%files.Length]);
+                string directory=File.ReadAllText(files[selection++%files.Length]);
+                var id=Path.GetFileName(directory);
+                if(id=="."||id==".."||string.IsNullOrEmpty(id))throw new InvalidDataException("基线编号无效");
+                baselineFolder=Path.Combine(Root,id);
                 notice="已选择基线 "+Path.GetFileName(baselineFolder);
             }
             catch(Exception e){Fail(e);}
@@ -197,14 +235,18 @@ namespace Neuralife.VirtualHand.RehabGlove
                 {
                     using var check=new Timeline(Folder);check.Advance(double.MaxValue);
                     if(!check.Verified)return;
-                    var dir=Path.Combine(Library,info.Signature);
+                    // Only the directory index is shortened. Comparison still checks the full signature.
+                    var dir=Path.Combine(Library,info.Signature.Substring(0,16));
                     Directory.CreateDirectory(dir);
-                    File.WriteAllText(Path.Combine(dir,info.id+"_"+Guid.NewGuid().ToString("N")+".txt"),Folder);
+                    using(var stream=new StreamWriter(new FileStream(Path.Combine(dir,Guid.NewGuid().ToString("N")+".txt"),FileMode.CreateNew)))
+                        stream.Write(info.id);
                     baselineFolder=Folder;notice="已保存"+(Measured?"只读":"演示")+"基线 "+info.id;return;
                 }
                 if(string.IsNullOrEmpty(baselineFolder)){notice="请先选择基线";return;}
                 if(baselineFolder==Folder){notice="请选择另一次完整记录";return;}
-                notice=BaselinePolicy.Compare(baselineFolder,Folder,Path.Combine(Folder,"comparison.csv"));
+                var path=Path.Combine(Folder,"comparison.csv");
+                notice=BaselinePolicy.Compare(baselineFolder,Folder,path,out bool available);
+                if(available)ShowComparison(path);
             }
             catch(Exception e){Fail(e);}
         }
@@ -214,9 +256,14 @@ namespace Neuralife.VirtualHand.RehabGlove
             {
                 string dest = Path.Combine(reviewPath ?? (useDesktop ? Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory) :
                     Application.persistentDataPath), "Neuralife-Exports", Path.GetFileName(Folder));
-                Directory.CreateDirectory(dest);
+                // A second export must neither replace a previous snapshot nor mix its files.
+                if(Directory.Exists(dest))dest+="_"+Guid.NewGuid().ToString("N").Substring(0,6);
+                var temp=dest+".part";
+                if(Directory.Exists(temp))throw new IOException("Unfinished export");
+                Directory.CreateDirectory(temp);
                 foreach (string file in Directory.GetFiles(Folder))
-                    File.Copy(file, Path.Combine(dest, Path.GetFileName(file)), true);
+                    File.Copy(file, Path.Combine(temp, Path.GetFileName(file)));
+                Directory.Move(temp,dest);
                 notice = reviewPath == null ? "已导出至 " + (useDesktop ? "桌面" : "本地数据目录") + " / Neuralife-Exports" : "已导出至验收目录 / Neuralife-Exports";
                 error = "";
             }
@@ -239,7 +286,7 @@ namespace Neuralife.VirtualHand.RehabGlove
                 var gap=File.ReadLines(Path.Combine(Folder,"events.csv")).Skip(1).Select(x=>x.Split(','))
                     .FirstOrDefault(r=>r[1]=="device_lost"||r[1]=="disconnect"||r[1]=="pause"||r[1]=="stale");
                 if(gap==null){notice="本次没有信号中断";return;}
-                Play(Folder);elapsed=Math.Max(0,double.Parse(gap[0],System.Globalization.CultureInfo.InvariantCulture)-.35);
+                var priorSpeed=speed;Play(Folder);speed=priorSpeed;elapsed=Math.Max(0,double.Parse(gap[0],System.Globalization.CultureInfo.InvariantCulture)-.35);
             }
             catch(Exception e){Fail(e);}
         }
@@ -247,9 +294,10 @@ namespace Neuralife.VirtualHand.RehabGlove
         {
             try
             {
-                error=""; var next = new Timeline(folder);
+                error=""; var next = new Timeline(folder,stage);
                 returnInfo ??= info;
                 replay?.Dispose(); replay = next;
+                speed=1;
                 State = Page.Playback; freeze = lost = false; ResetTrace(); notice = error = "";
                 Folder = folder; elapsed = 0; info = next.Info; score = next.Session;
                 runtime.Fit[Side] = info.primaryFit; runtime.Fit[1 - Side] = info.secondaryFit;

@@ -34,11 +34,15 @@ namespace Neuralife.VirtualHand.RehabGlove
                 palm[i]=n.Contains("_base")||n.StartsWith("hand.")||n.Contains("_01.")?5:-1;
             }
         }
-        public void Read(GraspGeometryTarget target,int gen,string id,SeatedHandSide hand,float[] channels)
+        public bool Current(GraspGeometryTarget target,int gen,float[] channels)
         {
             bool changed=gen!=generation||!pose.Equals(root.localToWorldMatrix)||!center.Equals(target.transform.position);
             for(int j=0;j<20;j++)changed|=channels[j]!=previous[j];
-            if(!changed)return;
+            return !changed;
+        }
+        public void Read(GraspGeometryTarget target,int gen,string id,SeatedHandSide hand,float[] channels)
+        {
+            if(Current(target,gen,channels))return;
             generation=gen;pose=root.localToWorldMatrix;center=target.transform.position;
             Array.Copy(channels,previous,20);
             Array.Fill(distance,float.MaxValue);Array.Fill(closest,-1);
@@ -72,7 +76,7 @@ namespace Neuralife.VirtualHand.RehabGlove
         public static string Line(PadContact a,double t,long seq,int step,ContactSupport.Evidence state,float min)
         {
             var p=a.point;var n=a.normal;
-            return FormattableString.Invariant($"{t:R},{a.side},{a.digit},{a.target},{a.generation},{seq},{step},{p.x:R},{p.y:R},{p.z:R},{n.x:R},{n.y:R},{n.z:R},{a.gap:R},{(a.valid?1:0)},{state},ElenaSkin,{min:R}");
+            return FormattableString.Invariant($"{t:R},{a.side},{a.digit},{a.target},{a.generation},{seq},{step},{p.x:R},{p.y:R},{p.z:R},{n.x:R},{n.y:R},{n.z:R},{a.gap:R},{(a.valid?1:0)},{state},ElenaSkin,{min:R},{a.priorGap:R},{a.boundDelta:R}");
         }
         public static void Read(StreamReader reader,ExerciseSession session,GloveFrame f,int tick,PadContact[] pads)
         {
@@ -81,13 +85,13 @@ namespace Neuralife.VirtualHand.RehabGlove
             {
                 var r=reader.ReadLine()?.Split(',');
                 float N(int j)=>float.Parse(r[j],Inv);
-                if(r?.Length!=18||r[1]!=f.Hand.ToString()||int.Parse(r[2])!=i||r[3]!=session.ObjectId||
+                if(r?.Length!=20 || !float.IsFinite(N(18)) || !(N(19)>=0 && N(19)<=1)||r[1]!=f.Hand.ToString()||int.Parse(r[2])!=i||r[3]!=session.ObjectId||
                     long.Parse(r[5])!=f.Sequence||int.Parse(r[6])!=tick||Math.Abs(double.Parse(r[0],Inv)-f.TimeS)>1e-6||r[16]!="ElenaSkin")
                     throw new InvalidDataException($"contacts.csv 记录不匹配，步 {tick} 指 {i}");
                 if(i==0){label=r[15];minimum=N(17);}
                 if(label!=r[15]||!float.IsFinite(minimum)||N(17)!=minimum)throw new InvalidDataException("contacts.csv 状态不一致");
                 pads[i]=new PadContact{digit=i,target=r[3],generation=int.Parse(r[4]),side=f.Hand,point=new Vector3(N(7),N(8),N(9)),
-                    normal=new Vector3(N(10),N(11),N(12)),gap=N(13),valid=r[14]=="1"};
+                    normal=new Vector3(N(10),N(11),N(12)),gap=N(13),valid=r[14]=="1",priorGap=N(18),boundDelta=N(19)};
             }
             session.Sense(f,pads,minimum);
             if(session.Support.State.ToString()!=label)throw new InvalidDataException($"contacts.csv 判据冲突 {tick}");
