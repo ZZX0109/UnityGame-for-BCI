@@ -1,0 +1,20 @@
+{
+  "tag": "bench-edit",
+  "shutdownTimeout": false,
+  "platform": "EditMode",
+  "assembly": "Neuralife.InspireG2.EditorTests",
+  "filter": "",
+  "method": "",
+  "target": "",
+  "head": "df4c7c61798b7638a19c252b5f27d354a1520f49",
+  "started": "2026-12-15T03:29:56.5777051Z",
+  "exitCode": 0,
+  "logSha256": "13A130D447D3EA348FA21591979067D400A8914F61052A444B566270E5B8A6A0",
+  "total": "11",
+  "passed": "11",
+  "failed": "0",
+  "skipped": "0",
+  "inconclusive": "0",
+  "result": "Passed",
+  "exceptions": []
+}

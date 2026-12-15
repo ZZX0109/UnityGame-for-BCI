@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="11" result="Passed" total="11" passed="11" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-15 03:30:11Z" end-time="2026-12-15 03:30:11Z" duration="0.572442">
+  <test-suite type="TestSuite" id="1959" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="831" result="Passed" start-time="2026-12-15 03:30:11Z" end-time="2026-12-15 03:30:11Z" duration="0.572442" total="11" passed="11" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1973" name="Neuralife.InspireG2.EditorTests.dll" fullname="C:/Users/Ait/Desktop/Brain-computer Rehabilitation/HOI-20261215/Bench/Library/ScriptAssemblies/Neuralife.InspireG2.EditorTests.dll" runstate="Runnable" testcasecount="11" result="Passed" start-time="2026-12-15 03:30:11Z" end-time="2026-12-15 03:30:11Z" duration="0.563573" total="11" passed="11" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="58464" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1974" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="11" result="Passed" start-time="2026-12-15 03:30:11Z" end-time="2026-12-15 03:30:11Z" duration="0.563361" total="11" passed="11" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1975" name="G2" fullname="Neuralife.G2" runstate="Runnable" testcasecount="11" result="Passed" start-time="2026-12-15 03:30:11Z" end-time="2026-12-15 03:30:11Z" duration="0.560190" total="11" passed="11" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestFixture" id="1960" name="HoiBenchTests" fullname="Neuralife.G2.HoiBenchTests" classname="Neuralife.G2.HoiBenchTests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-12-15 03:30:11Z" end-time="2026-12-15 03:30:11Z" duration="0.025016" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-case id="1961" name="CornersCapsAndAxis" fullname="Neuralife.G2.HoiBenchTests.CornersCapsAndAxis" methodname="CornersCapsAndAxis" classname="Neuralife.G2.HoiBenchTests" runstate="Runnable" seed="464355561" result="Passed" start-time="2026-12-15 03:30:11Z" end-time="2026-12-15 03:30:11Z" duration="0.014526" asserts="0">
+              <properties />
+              <output><![CDATA[HOI cylinder clearance 1.071066 mm
+]]></output>
+            </test-case>
+            <test-case id="1962" name="InvalidCannotHold" fullname="Neuralife.G2.HoiBenchTests.InvalidCannotHold" methodname="InvalidCannotHold" classname="Neuralife.G2.HoiBenchTests" runstate="Runnable" seed="1809363115" result="Passed" start-time="2026-12-15 03:30:11Z" end-time="2026-12-15 03:30:11Z" duration="0.003531" asserts="0">
+              <properties />
+            </test-case>
+          </test-suite>
+          <test-suite type="TestSuite" id="1976" name="Tests" fullname="Neuralife.G2.Tests" runstate="Runnable" testcasecount="9" result="Passed" start-time="2026-12-15 03:30:11Z" end-time="2026-12-15 03:30:11Z" duration="0.530977" total="9" passed="9" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="1963" name="Verification" fullname="Neuralife.G2.Tests.Verification" classname="Neuralife.G2.Tests.Verification" runstate="Runnable" testcasecount="9" result="Passed" start-time="2026-12-15 03:30:11Z" end-time="2026-12-15 03:30:11Z" duration="0.530483" total="9" passed="9" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1965" name="BadFrames" fullname="Neuralife.G2.Tests.Verification.BadFrames" methodname="BadFrames" classname="Neuralife.G2.Tests.Verification" runstate="Runnable" seed="1834717118" result="Passed" start-time="2026-12-15 03:30:11Z" end-time="2026-12-15 03:30:11Z" duration="0.007581" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1971" name="Compare" fullname="Neuralife.G2.Tests.Verification.Compare" methodname="Compare" classname="Neuralife.G2.Tests.Verification" runstate="Runnable" seed="976820219" result="Passed" start-time="2026-12-15 03:30:11Z" end-time="2026-12-15 03:30:11Z" duration="0.160229" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1966" name="Database" fullname="Neuralife.G2.Tests.Verification.Database" methodname="Database" classname="Neuralife.G2.Tests.Verification" runstate="Runnable" seed="1079344525" result="Passed" start-time="2026-12-15 03:30:11Z" end-time="2026-12-15 03:30:11Z" duration="0.012622" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1969" name="FiveLevels" fullname="Neuralife.G2.Tests.Verification.FiveLevels" methodname="FiveLevels" classname="Neuralife.G2.Tests.Verification" runstate="Runnable" seed="1638033390" result="Passed" start-time="2026-12-15 03:30:11Z" end-time="2026-12-15 03:30:11Z" duration="0.044070" asserts="0">
+                <properties />
+                <output><![CDATA[gap 0.06341523
+gap 0.04763683
+gap 0.03165558
+gap 0.01585042
+gap 2.316665E-05
+]]></output>
+              </test-case>
+              <test-case id="1967" name="GeometricProbes" fullname="Neuralife.G2.Tests.Verification.GeometricProbes" methodname="GeometricProbes" classname="Neuralife.G2.Tests.Verification" runstate="Runnable" seed="1081585188" result="Passed" start-time="2026-12-15 03:30:11Z" end-time="2026-12-15 03:30:11Z" duration="0.001917" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1972" name="RecordReplay" fullname="Neuralife.G2.Tests.Verification.RecordReplay" methodname="RecordReplay" classname="Neuralife.G2.Tests.Verification" runstate="Runnable" seed="160891092" result="Passed" start-time="2026-12-15 03:30:11Z" end-time="2026-12-15 03:30:11Z" duration="0.078501" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1968" name="StopsAndFaults" fullname="Neuralife.G2.Tests.Verification.StopsAndFaults" methodname="StopsAndFaults" classname="Neuralife.G2.Tests.Verification" runstate="Runnable" seed="1871072085" result="Passed" start-time="2026-12-15 03:30:11Z" end-time="2026-12-15 03:30:11Z" duration="0.027720" asserts="0">
+                <properties />
+                <output><![CDATA[Air 0.02 gap 0.0004841825 idle/idle/idle/idle/idle/idle/idle/idle
+Missing 0.026 gap 0.02604693 hold/missing/idle/idle/idle/idle/idle/idle
+OneSide 0.026 gap 0.039726 idle/hold/idle/idle/idle/idle/idle/idle
+Foam 0.036 gap 0.03604083 hold/hold/idle/idle/idle/idle/idle/idle
+Foam 0.017 gap 0.01705018 hold/hold/idle/idle/idle/idle/idle/idle
+]]></output>
+              </test-case>
+              <test-case id="1970" name="SyntheticContactPairsAndRecompute" fullname="Neuralife.G2.Tests.Verification.SyntheticContactPairsAndRecompute" methodname="SyntheticContactPairsAndRecompute" classname="Neuralife.G2.Tests.Verification" runstate="Runnable" seed="1821198683" result="Passed" start-time="2026-12-15 03:30:11Z" end-time="2026-12-15 03:30:11Z" duration="0.190055" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1964" name="Topology" fullname="Neuralife.G2.Tests.Verification.Topology" methodname="Topology" classname="Neuralife.G2.Tests.Verification" runstate="Runnable" seed="1108169443" result="Passed" start-time="2026-12-15 03:30:11Z" end-time="2026-12-15 03:30:11Z" duration="0.003903" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

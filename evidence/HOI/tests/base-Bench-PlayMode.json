@@ -1,0 +1,19 @@
+{
+  "tag": "base-Bench-PlayMode",
+  "platform": "PlayMode",
+  "assembly": "Neuralife.InspireG2.PlayModeTests",
+  "filter": "",
+  "method": "",
+  "target": "",
+  "head": "df4c7c61798b7638a19c252b5f27d354a1520f49",
+  "started": "2026-12-15T03:01:44.9384586Z",
+  "exitCode": 0,
+  "logSha256": "95FE09E7A06B73B498623B28AC4B7E0B0039BDC968B0A062D5C85A02E75CEBB0",
+  "total": "1",
+  "passed": "1",
+  "failed": "0",
+  "skipped": "0",
+  "inconclusive": "0",
+  "result": "Passed",
+  "exceptions": []
+}

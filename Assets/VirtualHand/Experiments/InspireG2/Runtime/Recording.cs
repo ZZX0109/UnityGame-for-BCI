@@ -103,14 +103,20 @@ namespace Neuralife.G2
         {
             using(var w=new StreamWriter(new FileStream(path,FileMode.CreateNew)))
             {
-                w.WriteLine("time,frame,input,valid,algorithm,reason,feedback,feedback_valid,drive,target_rad,feedback_rad,zones_0_to_7,events");
+                w.WriteLine("time,frame,input,valid,algorithm,reason,feedback,feedback_valid,drive,target_rad,feedback_rad,zones_0_to_7,events,zone_valid,attempt_gap_m,final_gap_m,blocked_m,simulated_level,duration_s");
                 foreach(var r in rows)
                 for(int i=0;i<13;i++)
                 {
                     var x=r.target;var y=r.feedback;
                     string N(float v)=>v.ToString("R",System.Globalization.CultureInfo.InvariantCulture);
                     w.WriteLine(FormattableString.Invariant($"{r.input.time:R},{r.input.frame},{r.input.source},{x.valid},{x.algorithm},{x.reason},{y.source},{y.valid},{i+1},{(x.valid?N(x.q[i]):"")},{(y.valid?N(y.q[i]):"")},")+
-                      string.Join("|",y.zones.Select(z=>z.valid?N(z.level):""))+","+string.Join("|",y.zones.Select(z=>z.state)));
+                      string.Join("|",y.zones.Select(z=>z.valid?N(z.level):""))+","+string.Join("|",y.zones.Select(z=>z.state))+","+
+                      string.Join("|",y.zones.Select(z=>z.valid?"1":"0"))+","+
+                      string.Join("|",y.zones.Select(z=>z.hasGeometry?N(z.attemptedGapM):""))+","+
+                      string.Join("|",y.zones.Select(z=>z.hasGeometry?N(z.finalGapM):""))+","+
+                      string.Join("|",y.zones.Select(z=>z.hasGeometry?N(z.blockedM):""))+","+
+                      string.Join("|",y.zones.Select(z=>z.valid?N(z.level):""))+","+
+                      string.Join("|",y.zones.Select(z=>z.valid?N(z.seconds):"")));
                 }
             }
         }

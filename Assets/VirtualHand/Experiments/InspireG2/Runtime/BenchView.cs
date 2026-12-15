@@ -102,7 +102,7 @@ namespace Neuralife.G2
             var orange=Paint(new Color(.92f,.52f,.24f));
             block=Shape(PrimitiveType.Cylinder,root,orange,1);
             foam=Shape(PrimitiveType.Cube,root,orange,1);
-            probe=Shape(PrimitiveType.Sphere,root,orange,.006f);
+            probe=Shape(PrimitiveType.Sphere,root,orange,2*Bench.ProbeRadius);
         }
         public void CameraPose()
         {
@@ -125,7 +125,7 @@ namespace Neuralife.G2
             {
                 var zone=f?.zones[i];
                 var mat=zone==null||!zone.valid?missing:zone.level>0?active:idle;
-                dots[i].position=World(fk.pad[i]+fk.normal[i]*.006f);
+                dots[i].position=World(fk.pad[i]+fk.normal[i]*FK.Radius);
                 dots[i].GetComponent<Renderer>().sharedMaterial=mat;
                 if(detailed&&i<5)actual[fk.sensors[i]].GetComponent<Renderer>().sharedMaterial=mat;
             }

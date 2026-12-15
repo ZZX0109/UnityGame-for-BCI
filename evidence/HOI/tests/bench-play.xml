@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="1" result="Passed" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-15 03:30:33Z" end-time="2026-12-15 03:30:33Z" duration="0.3754741">
+  <test-suite type="TestSuite" id="1000" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="151" result="Passed" start-time="2026-12-15 03:30:33Z" end-time="2026-12-15 03:30:33Z" duration="0.375474" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1003" name="Neuralife.InspireG2.PlayModeTests.dll" fullname="C:/Users/Ait/Desktop/Brain-computer Rehabilitation/HOI-20261215/Bench/Library/ScriptAssemblies/Neuralife.InspireG2.PlayModeTests.dll" runstate="Runnable" testcasecount="1" result="Passed" start-time="2026-12-15 03:30:33Z" end-time="2026-12-15 03:30:33Z" duration="0.371326" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="48828" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1004" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="1" result="Passed" start-time="2026-12-15 03:30:33Z" end-time="2026-12-15 03:30:33Z" duration="0.371023" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1005" name="G2" fullname="Neuralife.G2" runstate="Runnable" testcasecount="1" result="Passed" start-time="2026-12-15 03:30:33Z" end-time="2026-12-15 03:30:33Z" duration="0.370907" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1006" name="Play" fullname="Neuralife.G2.Play" runstate="Runnable" testcasecount="1" result="Passed" start-time="2026-12-15 03:30:33Z" end-time="2026-12-15 03:30:33Z" duration="0.370705" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="1001" name="LabPlay" fullname="Neuralife.G2.Play.LabPlay" classname="Neuralife.G2.Play.LabPlay" runstate="Runnable" testcasecount="1" result="Passed" start-time="2026-12-15 03:30:33Z" end-time="2026-12-15 03:30:33Z" duration="0.370083" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1002" name="Operate" fullname="Neuralife.G2.Play.LabPlay.Operate" methodname="Operate" classname="Neuralife.G2.Play.LabPlay" runstate="Runnable" seed="1183557456" result="Passed" start-time="2026-12-15 03:30:33Z" end-time="2026-12-15 03:30:33Z" duration="0.364418" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[[G2] ready Manual full mesh=False
+[G2] ready Manual full mesh=False
+]]></output>
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>
