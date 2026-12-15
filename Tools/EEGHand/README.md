@@ -1,6 +1,6 @@
 # Game04 右手 EEG 离线回放
 
-基线 [1598fed3](https://github.com/ZZX0109/UnityGame-for-BCI/commit/1598fed343b3f596421493cb58843ac41be3a369)。首轮接入旧四分类预测（M0）和 Ofner 2017 三分类（M1）。控制范围限现有右手的 20 个归一化手指通道，保留 Elena 原生模型、裸露手腕与前臂、左手、双腕位置、桌面接触和抓握权限。眼动无需开启。
+基线 [1598fed3](https://github.com/ZZX0109/UnityGame-for-BCI/commit/1598fed343b3f596421493cb58843ac41be3a369)。支持旧四分类预测（M0）、Ofner 2017 三分类（M1）和 [运动执行连续开合度（M2）](M2.md)。控制范围限现有右手的 20 个归一化手指通道，保留 Elena 原生模型、裸露手腕与前臂、左手、双腕位置、桌面接触和抓握权限。眼动无需开启。
 
 ## 在编辑器中查看
 
@@ -12,7 +12,8 @@
 ### 如何理解动作
 
 - M0 保留 `HandMotionFrame` 版本 1 的原始意图。`right / both` 请求握合，`left / rest` 回启动姿态。S002 R12 在 2.5、6.6、10.7、14.8、18.9 秒依次预测 `rest / right / right / right / rest`。6.6 秒的提示是左拳，10.7 秒为静息，右手都应合拢。
-- M1 只接受每行一个 `eeg-hand/1` 对象的 UTF-8 JSONL。单文件单轮，`source=prediction`、`side=R`、`mode=class`，动作 `OPEN / REST / CLOSE` 在原生张手与握拳姿态间默认映射为 0、0.5、1。分数未校准，仅记录。`grip`、`fingers` 检查格式后明确拒绝播放。
+- M1 只接受每行一个 `eeg-hand/1` 对象的 UTF-8 JSONL。单文件单轮，`source=prediction`、`side=R`、`mode=class`，动作 `OPEN / REST / CLOSE` 在原生张手与握拳姿态间默认映射为 0、0.5、1。分数未校准，仅记录。
+- M2 的 `mode=grip` 每帧有一个 `values` 数值，直接在原生张手和握拳之间插值。在同一试次内重复 `trial_id`，各帧有独立时间与序号。仅接受预测，拒绝手套参考和额外标签。`fingers` 仍只检查格式后拒绝播放。
 - 只有一个 FixedUpdate 时钟。写入在上肢处理前完成，之后核对同一步路由。区间左闭右开，空档 `NO_DATA` 返回启动姿态，和 `REST` 分开统计。初始姿态已张开时，`OPEN` 可以没有可见位移。2× 时 0.5 秒命令只有约 0.25 秒的物理时间，平滑过程可能来不及完成。
 - 预测入口不能加载 `reference`、`truth`、手套或关节数组。分类评分单独离线配对。持物必须以原工程的物理约束与所有权为准。
 
@@ -107,4 +108,4 @@ Ofner S02 的两种模式各有 10 个 GDF、420 个提示，排除其余四种�
 
 Ofner P.、Schwarz A.、Pereira J.、Müller-Putz G. R.（2017），[BNCI 001-2017](https://bnci-horizon-2020.eu/database/data-sets) · [Zenodo 834976](https://zenodo.org/records/834976) · [作者说明](https://lampz.tugraz.at/~bci/database/001-2017/dataset_description.pdf) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)。本实验筛选三种提示、滤波、切窗、分类并生成衍生结果。旧样例来自 [PhysioNet EEGMMIDB](https://physionet.org/content/eegmmidb/1.0.0/)。不同数据集的 S002 和 S02 独立处理。
 
-任务提示只用于定位、训练和独立评分。ME 与 MI 分开训练，手套和外骨骼均不进入分类。单人、已知提示时间的离线结果不能说明连续控制、临床效果或硬件性能。M2/M3 尚待验证传感器方向、饱和、时序对齐和训练侧基线。
+任务提示只用于定位、训练和独立评分。ME 与 MI 分开训练，手套和外骨骼均不进入分类。单人、已知提示时间的离线结果不能说明自主控制、临床效果或硬件性能。M2 在指定试次内做连续回归，受到手套跨轮漂移和较低跟踪相关性的限制。M3 五指独立控制尚未验证。
