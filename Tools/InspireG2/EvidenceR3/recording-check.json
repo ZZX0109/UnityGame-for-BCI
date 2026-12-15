@@ -1,0 +1,47 @@
+[
+  {
+    "file": "motion.jsonl",
+    "sha256": "b1cf7b6392409c952ca98bdf0f2261284fc3bded042c814c120857d10b8154f9",
+    "frames": 300,
+    "source_MANUAL": 300,
+    "v3": 300,
+    "idle": 1803,
+    "grip_frames": 196,
+    "slipping_frames": 4,
+    "supported_frames": 165,
+    "released_frames": 0,
+    "dropped_frames": 1,
+    "annotations": 0,
+    "start": 3,
+    "bilateral_frames": 198,
+    "tripod_frames": 198,
+    "hold": 591,
+    "release": 3
+  },
+  {
+    "file": "sample.jsonl",
+    "sha256": "5af86b13c76745718bd3b345cbffc1d2b0d5d606376e0e8a20b8488557ea572e",
+    "frames": 360,
+    "source_MANUAL": 360,
+    "v2": 360,
+    "idle": 2482,
+    "annotations": 0,
+    "start": 2,
+    "hold": 274,
+    "bilateral_frames": 135,
+    "release": 2,
+    "invalid_target": 10,
+    "invalid_feedback": 15,
+    "missing": 120
+  },
+  {
+    "file": "points.jsonl",
+    "sha256": "8e99d42a60229fc80387854ac5478bab9fc594e4334300306c4e830eef319ac7",
+    "frames": 480,
+    "source_SYNTHETIC": 480,
+    "v2": 480,
+    "idle": 3840,
+    "annotations": 0,
+    "invalid_target": 20
+  }
+]

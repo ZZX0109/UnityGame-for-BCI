@@ -1,0 +1,404 @@
+{
+  "runtime_commit": "b2f6142a1f5fa8320a005dcc5dc439c7e1d5d0d2",
+  "unity": "2022.3.62f3c1",
+  "target": "Windows x64",
+  "device_connected": false,
+  "build": "Success",
+  "exit_code": 0,
+  "sha256": {
+    "InspireG2Lab.exe": "059c313352892718258a120b87bdc6fc7c23ce67181084abe14f86f204f5dddb",
+    "Neuralife.InspireG2.dll": "4a45124d46def5c3c074cd2e1f64d1ff323114ff3b60591f5855cdd1f8405dfd"
+  },
+  "captures": {
+    "1280": {
+      "full_mesh": true,
+      "screens": 17,
+      "frames": {
+        "lift": {
+          "hand": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": 0.07999994605779648
+          },
+          "position": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": 0.07999994605779648
+          },
+          "velocity": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": 6.258487701416016e-07
+          },
+          "grip": true,
+          "supported": false,
+          "slipping": false,
+          "released": false,
+          "dropped": false,
+          "limitN": 1.502885103225708,
+          "slip": 0.0,
+          "normalN": 1.7681000232696533,
+          "contacts": 3,
+          "state": "Lifted"
+        },
+        "carry": {
+          "hand": {
+            "x": 0.0,
+            "y": 0.09999991208314896,
+            "z": 0.07999994605779648
+          },
+          "position": {
+            "x": 0.0,
+            "y": 0.09999991208314896,
+            "z": 0.07999994605779648
+          },
+          "velocity": {
+            "x": 0.0,
+            "y": 1.0728654160629958e-06,
+            "z": 6.258487701416016e-07
+          },
+          "grip": true,
+          "supported": false,
+          "slipping": false,
+          "released": false,
+          "dropped": false,
+          "limitN": 1.50288724899292,
+          "slip": 0.0,
+          "normalN": 1.7681025266647339,
+          "contacts": 3,
+          "state": "Lifted"
+        },
+        "let_go": {
+          "hand": {
+            "x": 0.0,
+            "y": 0.09999991208314896,
+            "z": 0.08000002056360245
+          },
+          "position": {
+            "x": 0.0,
+            "y": 0.09999991208314896,
+            "z": 0.05148977041244507
+          },
+          "velocity": {
+            "x": 0.0,
+            "y": 1.0728654160629958e-06,
+            "z": -0.7357489466667175
+          },
+          "grip": false,
+          "supported": false,
+          "slipping": false,
+          "released": false,
+          "dropped": false,
+          "limitN": 0.0,
+          "slip": 0.0,
+          "normalN": 0.0,
+          "contacts": 0,
+          "state": "Falling"
+        },
+        "landed": {
+          "hand": {
+            "x": 0.0,
+            "y": 0.09999991208314896,
+            "z": 0.08000002056360245
+          },
+          "position": {
+            "x": 0.0,
+            "y": 0.09999991208314896,
+            "z": 0.0
+          },
+          "velocity": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": 0.0
+          },
+          "grip": false,
+          "supported": true,
+          "slipping": false,
+          "released": false,
+          "dropped": false,
+          "limitN": 0.0,
+          "slip": 0.0,
+          "normalN": 0.0,
+          "contacts": 0,
+          "state": "Released"
+        },
+        "wrap_lift": {
+          "hand": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": 0.07999994605779648
+          },
+          "position": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": 0.07999994605779648
+          },
+          "velocity": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": 6.258487701416016e-07
+          },
+          "grip": true,
+          "supported": false,
+          "slipping": false,
+          "released": false,
+          "dropped": false,
+          "limitN": 2.92980694770813,
+          "slip": 0.0,
+          "normalN": 3.446831703186035,
+          "contacts": 8,
+          "state": "Lifted"
+        },
+        "sliding": {
+          "hand": {
+            "x": 0.0,
+            "y": 0.09999991208314896,
+            "z": 0.07999994605779648
+          },
+          "position": {
+            "x": 0.0011968689505010843,
+            "y": 0.09999991208314896,
+            "z": 0.07755725830793381
+          },
+          "velocity": {
+            "x": 0.08704501390457153,
+            "y": 1.0728836059570312e-06,
+            "z": -0.1776498556137085
+          },
+          "grip": true,
+          "supported": false,
+          "slipping": true,
+          "released": false,
+          "dropped": false,
+          "limitN": 0.06893663108348846,
+          "slip": 0.0027201506309211254,
+          "normalN": 3.446831703186035,
+          "contacts": 10,
+          "state": "Sliding"
+        },
+        "dropped": {
+          "hand": {
+            "x": 0.0,
+            "y": 0.09999991208314896,
+            "z": 0.08000002056360245
+          },
+          "position": {
+            "x": 0.020297296345233917,
+            "y": 0.09999991208314896,
+            "z": 0.0
+          },
+          "velocity": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": 0.0
+          },
+          "grip": false,
+          "supported": true,
+          "slipping": false,
+          "released": false,
+          "dropped": false,
+          "limitN": 0.0,
+          "slip": 0.008457241579890251,
+          "normalN": 0.0,
+          "contacts": 0,
+          "state": "Dropped"
+        }
+      }
+    },
+    "1920": {
+      "full_mesh": true,
+      "screens": 17,
+      "frames": {
+        "lift": {
+          "hand": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": 0.07999994605779648
+          },
+          "position": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": 0.07999994605779648
+          },
+          "velocity": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": 6.258487701416016e-07
+          },
+          "grip": true,
+          "supported": false,
+          "slipping": false,
+          "released": false,
+          "dropped": false,
+          "limitN": 1.502885103225708,
+          "slip": 0.0,
+          "normalN": 1.7681000232696533,
+          "contacts": 3,
+          "state": "Lifted"
+        },
+        "carry": {
+          "hand": {
+            "x": 0.0,
+            "y": 0.09999991208314896,
+            "z": 0.07999994605779648
+          },
+          "position": {
+            "x": 0.0,
+            "y": 0.09999991208314896,
+            "z": 0.07999994605779648
+          },
+          "velocity": {
+            "x": 0.0,
+            "y": 1.0728654160629958e-06,
+            "z": 6.258487701416016e-07
+          },
+          "grip": true,
+          "supported": false,
+          "slipping": false,
+          "released": false,
+          "dropped": false,
+          "limitN": 1.50288724899292,
+          "slip": 0.0,
+          "normalN": 1.7681025266647339,
+          "contacts": 3,
+          "state": "Lifted"
+        },
+        "let_go": {
+          "hand": {
+            "x": 0.0,
+            "y": 0.09999991208314896,
+            "z": 0.08000002056360245
+          },
+          "position": {
+            "x": 0.0,
+            "y": 0.09999991208314896,
+            "z": 0.05148977041244507
+          },
+          "velocity": {
+            "x": 0.0,
+            "y": 1.0728654160629958e-06,
+            "z": -0.7357489466667175
+          },
+          "grip": false,
+          "supported": false,
+          "slipping": false,
+          "released": false,
+          "dropped": false,
+          "limitN": 0.0,
+          "slip": 0.0,
+          "normalN": 0.0,
+          "contacts": 0,
+          "state": "Falling"
+        },
+        "landed": {
+          "hand": {
+            "x": 0.0,
+            "y": 0.09999991208314896,
+            "z": 0.08000002056360245
+          },
+          "position": {
+            "x": 0.0,
+            "y": 0.09999991208314896,
+            "z": 0.0
+          },
+          "velocity": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": 0.0
+          },
+          "grip": false,
+          "supported": true,
+          "slipping": false,
+          "released": false,
+          "dropped": false,
+          "limitN": 0.0,
+          "slip": 0.0,
+          "normalN": 0.0,
+          "contacts": 0,
+          "state": "Released"
+        },
+        "wrap_lift": {
+          "hand": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": 0.07999994605779648
+          },
+          "position": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": 0.07999994605779648
+          },
+          "velocity": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": 6.258487701416016e-07
+          },
+          "grip": true,
+          "supported": false,
+          "slipping": false,
+          "released": false,
+          "dropped": false,
+          "limitN": 2.92980694770813,
+          "slip": 0.0,
+          "normalN": 3.446831703186035,
+          "contacts": 8,
+          "state": "Lifted"
+        },
+        "sliding": {
+          "hand": {
+            "x": 0.0,
+            "y": 0.09999991208314896,
+            "z": 0.07999994605779648
+          },
+          "position": {
+            "x": 0.0011968689505010843,
+            "y": 0.09999991208314896,
+            "z": 0.07755725830793381
+          },
+          "velocity": {
+            "x": 0.08704501390457153,
+            "y": 1.0728836059570312e-06,
+            "z": -0.1776498556137085
+          },
+          "grip": true,
+          "supported": false,
+          "slipping": true,
+          "released": false,
+          "dropped": false,
+          "limitN": 0.06893663108348846,
+          "slip": 0.0027201506309211254,
+          "normalN": 3.446831703186035,
+          "contacts": 10,
+          "state": "Sliding"
+        },
+        "dropped": {
+          "hand": {
+            "x": 0.0,
+            "y": 0.09999991208314896,
+            "z": 0.08000002056360245
+          },
+          "position": {
+            "x": 0.020297296345233917,
+            "y": 0.09999991208314896,
+            "z": 0.0
+          },
+          "velocity": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": 0.0
+          },
+          "grip": false,
+          "supported": true,
+          "slipping": false,
+          "released": false,
+          "dropped": false,
+          "limitN": 0.0,
+          "slip": 0.008457241579890251,
+          "normalN": 0.0,
+          "contacts": 0,
+          "state": "Dropped"
+        }
+      }
+    }
+  }
+}
