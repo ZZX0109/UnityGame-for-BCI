@@ -280,7 +280,8 @@ namespace Neuralife.Wheelchair
             { EndReplay("Drive command during table task"); return; }
             ApplySample(input,"Replay",replayRoot);
             if (replay.Step == replay.Count && ReplayTable())
-                EndReplay(AtTable && Cup.Holding ? "Replay ended during carry" : "Replay complete");
+                EndReplay(!AtTable ? "Replay complete" : Cup.CanExit ?
+                    "Replay ended at table" : "Replay ended during manipulation");
         }
 
         bool ReplayTable()

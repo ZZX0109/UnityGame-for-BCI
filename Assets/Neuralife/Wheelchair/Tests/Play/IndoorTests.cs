@@ -207,6 +207,17 @@ namespace Neuralife.Wheelchair.Tests
                     room.FlushTrial();
                     StringAssert.Contains(",cup_settled,",ReadLog("events.csv"));
                     StringAssert.Contains(",cup_placed,",ReadLog("events.csv"));
+
+                    // A capture missing its exit command cannot silently pass as a complete replay.
+                    var folder = System.IO.Directory.CreateDirectory(
+                        "BuildOutput/Wheelchair/InterruptedReplay/"+System.Guid.NewGuid().ToString("N")).FullName;
+                    foreach (var name in new[]{"session.json","events.csv","drive.csv"})
+                        System.IO.File.WriteAllText(folder+"/"+name,ReadLog(name));
+                    var lines = ReadLog("table.ndjson").TrimEnd().Split('\n');
+                    System.IO.File.WriteAllLines(folder+"/table.ndjson",lines.Take(lines.Length-1));
+                    var error = Assert.Throws<System.IO.InvalidDataException>(() =>
+                        new TrialReplay(folder,room.profile,room.Task.Target,Time.fixedDeltaTime));
+                    StringAssert.Contains("Missing physical table boundary",error.Message);
                 },true);
             }
             finally { Physics.simulationMode = original; }

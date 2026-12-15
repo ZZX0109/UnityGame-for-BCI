@@ -60,14 +60,19 @@ namespace Neuralife.Wheelchair
             }
             if (Count == 0) throw new InvalidDataException("Empty replay");
 
-            int tableEntries = 0;
+            // Boundaries validate the input archive. They never inject a cup pose or an outcome.
+            var boundaries = new Queue<(long time, string action)>();
             using var events = File.OpenText(Path.Combine(folder,"events.csv"));
             if (events.ReadLine() != TrialRecorder.EventHeader) throw new InvalidDataException("Unknown event schema");
             while ((line = events.ReadLine()) != null)
             {
                 var r = line.Split(',');
                 if (r.Length != 8 || r[0] != TrialId) throw new InvalidDataException("Invalid replay event");
-                if (r[3] == "table_enter") ++tableEntries;
+                if (PhysicalTable && (r[3] == "table_enter" || (r[3] == "table_exit" && r[6] != "dock_lost")))
+                {
+                    string action = r[3] == "table_enter" ? "enter" : r[6] == "interrupted" ? "interrupt" : "exit";
+                    boundaries.Enqueue((long.Parse(r[1],CultureInfo.InvariantCulture),action));
+                }
                 if (r[3] != "door_width" && !(r[3] == "drive_disabled" && r[6] == "interrupted")) continue;
                 long us = long.Parse(r[1],CultureInfo.InvariantCulture);
                 if (r[3] == "door_width" && !(Number(r[6]) > 0 && Number(r[6]) < 2))
@@ -78,7 +83,7 @@ namespace Neuralife.Wheelchair
             string commands = Path.Combine(folder,"table.ndjson");
             if (!File.Exists(commands))
             {
-                if (PhysicalTable && tableEntries > 0) throw new InvalidDataException("Missing physical table inputs");
+                if (boundaries.Count != 0) throw new InvalidDataException("Missing physical table inputs");
                 return; // Older archives only contain driving inputs.
             }
             long previous = 0;
@@ -97,11 +102,13 @@ namespace Neuralife.Wheelchair
                 }
                 else if (c.action != "enter" && c.action != "exit" && c.action != "interrupt")
                     throw new InvalidDataException("Unknown table command");
-                if (c.action == "enter") --tableEntries;
+                if (PhysicalTable && c.action != "pointer" &&
+                    (boundaries.Count == 0 || boundaries.Dequeue() != (TimeUs((int)c.physics_tick),c.action)))
+                    throw new InvalidDataException("Inconsistent physical table boundary");
                 table.Enqueue(c);
                 previous = c.physics_tick;
             }
-            if (PhysicalTable && tableEntries != 0) throw new InvalidDataException("Inconsistent physical table entries");
+            if (boundaries.Count != 0) throw new InvalidDataException("Missing physical table boundary");
         }
 
         internal bool TryTable(out TableCommand command)
