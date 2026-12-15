@@ -2729,20 +2729,20 @@ MonoBehaviour:
     goalZone: {fileID: 1457401787}
   - objectId: 303
     goalZone: {fileID: 410340049}
-  autoRun: 1
+  autoRun: 0
   externalExperimentControl: 0
   autoStepIntervalS: 0.12
   replaySourceStepS: 0.016666668
   resetSettleDelayS: 0.05
   exportRelativePath: Assets/VirtualHand/Experiments/PhysicalGrasp/PhysicalGraspTrace.ndjson
   statusText: {fileID: 549306958}
-  dropCatcherRenderer: {fileID: 0}
-  experimentCamera: {fileID: 0}
+  dropCatcherRenderer: {fileID: 458417469}
+  experimentCamera: {fileID: 1107860915}
   showOnGui: 1
-  acceptanceEntry: 0
-  manualArmsPrefab: {fileID: 0}
+  acceptanceEntry: 1
+  manualArmsPrefab: {fileID: 3294260618841039104, guid: 9fca00ec05ef4dfd847be36f2f30edbc, type: 3}
   practiceTable: {fileID: 539006737}
-  propInspectionMaterial: {fileID: 0}
+  propInspectionMaterial: {fileID: 1562610000}
 --- !u!4 &707713677
 Transform:
   m_ObjectHideFlags: 0
@@ -2877,9 +2877,9 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 751733361}
   serializedVersion: 2
-  m_LocalRotation: {x: -0, y: -0, z: 0.7071068, w: 0.7071068}
-  m_LocalPosition: {x: 0.024, y: 0, z: 0}
-  m_LocalScale: {x: 0.06, y: 0.12, z: 0.06}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0.375, z: 0}
+  m_LocalScale: {x: 1.03, y: 0.04, z: 1.03}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 1875201710}
@@ -3839,9 +3839,9 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1016254110}
   serializedVersion: 2
-  m_LocalRotation: {x: -0, y: -0, z: 0.7071068, w: 0.7071068}
-  m_LocalPosition: {x: -0.024, y: 0, z: 0}
-  m_LocalScale: {x: 0.06, y: 0.12, z: 0.06}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: -0.375, z: 0}
+  m_LocalScale: {x: 1.03, y: 0.04, z: 1.03}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 1875201710}
@@ -7465,7 +7465,7 @@ Transform:
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: -0, z: -0.7071068, w: 0.7071068}
   m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 0.16, y: 0.004, z: 0.004}
+  m_LocalScale: {x: 0.008, y: 0.08, z: 0.008}
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 1016254114}

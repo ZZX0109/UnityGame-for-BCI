@@ -79,12 +79,30 @@ namespace Neuralife.VirtualHand.Editor
             physicalDriver.physicalBodies = bodies;
             physicalDriver.targets = contents.Targets;
             physicalDriver.goalZones = goals;
-            physicalDriver.autoRun = true;
+            physicalDriver.autoRun = false;
             physicalDriver.autoStepIntervalS = 0.12f;
             physicalDriver.exportRelativePath = TracePath;
             physicalDriver.replaySourceStepS = 1f / 60f;
             physicalDriver.resetSettleDelayS = 0.05f;
             physicalDriver.statusText = CreateStatusText(contents.Root.transform);
+            // Rebuilding the lab must retain the same entry and rig as the saved scene.
+            Transform environment = contents.Root.transform.Find("PhysicalEnvironment");
+            var table = environment.Find("StaticTable").GetComponent<Collider>();
+            physicalDriver.experimentCamera = contents.Root.transform.Find("ExperimentCamera").GetComponent<Camera>();
+            physicalDriver.dropCatcherRenderer = environment.Find("DropCatcher").GetComponent<Renderer>();
+            var arms = AssetDatabase.LoadAssetAtPath<GameObject>(
+                "Assets/VirtualHand/Experiments/UpperLimbCore/UpperLimbBareArmLabRig.prefab");
+            if (!arms) throw new InvalidOperationException("Upper limb rig is missing.");
+            var binding = new SerializedObject(physicalDriver);
+            binding.FindProperty("acceptanceEntry").boolValue = true;
+            binding.FindProperty("manualArmsPrefab").objectReferenceValue = arms;
+            binding.FindProperty("practiceTable").objectReferenceValue = table;
+            binding.FindProperty("propInspectionMaterial").objectReferenceValue =
+                goals[0].goalZone.GetComponent<Renderer>().sharedMaterial;
+            binding.ApplyModifiedPropertiesWithoutUndo();
+            var bilateral = driverObject.AddComponent<BilateralTaskMenu>();
+            bilateral.lab = physicalDriver;
+            bilateral.deskTable = table;
             CreateOperatorRuntime(contents.Root.transform, physicalDriver,
                 die, pen);
 
@@ -285,7 +303,7 @@ namespace Neuralife.VirtualHand.Editor
             pen.transform.SetParent(parent, false);
             // Unity cylinder axis is Y; lay the pen along X for a
             // natural pencil grip
-            pen.transform.localScale = new Vector3(lengthM, 0.004f, 0.004f);
+            pen.transform.localScale = new Vector3(0.008f, lengthM * .5f, 0.008f);
             pen.transform.rotation = Quaternion.Euler(0f, 0f, -90f);
             pen.GetComponent<Renderer>().sharedMaterial =
                 CreateMaterial("R19_PenMaterial",
@@ -306,10 +324,9 @@ namespace Neuralife.VirtualHand.Editor
                     PrimitiveType.Cylinder);
                 ring.name = "GripBand" + band;
                 ring.transform.SetParent(pen.transform, false);
-                float x = halfLength * (band == 0 ? -0.30f : 0.30f);
-                ring.transform.localPosition = new Vector3(x, 0f, 0f);
-                ring.transform.localScale = new Vector3(0.06f, 0.12f, 0.06f);
-                ring.transform.rotation = Quaternion.identity;
+                float y = (band == 0 ? -.03f : .03f) / halfLength;
+                ring.transform.localPosition = new Vector3(0f, y, 0f);
+                ring.transform.localScale = new Vector3(1.03f, .04f, 1.03f);
                 ring.GetComponent<Renderer>().sharedMaterial =
                     bandMaterial;
             }

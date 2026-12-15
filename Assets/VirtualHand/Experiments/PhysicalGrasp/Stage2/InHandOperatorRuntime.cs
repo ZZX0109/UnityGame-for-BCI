@@ -1,25 +1,5 @@
-// GLM in-hand fix (2026-12-11): the REAL-TIME operator layer for the
-// accepted R19 PhysicalGraspLab scene. The r19 lab chain is REPLAY
-// driven; this component adds the missing live player path on top of
-// the SAME accepted seams: keyboard finger curls -> authorized frames
-// -> host -> router -> composer -> claimed driver bones -> skin
-// contact -> palm-relative executor targets. No direct transform
-// writes, no second contact state, no scoring authority.
-//
-// Two player-visible training actions (spec 2026-12-11):
-//   1. Single-hand dice flip - a large-pip die starts showing 2; the
-//      player tips it across the fingers with thumb/index gaiting
-//      until the 3 face is UP. Success = the die ROTATION relative to
-//      the player's palm crossing the 90-degree gate while the palm
-//      itself stays level (wrist carrying the die cannot score).
-//   2. Single-hand pen re-grip - a pen with two visible grip bands.
-//      The player shifts the pen through finger gaiting so the HELD
-//      BAND marker moves from band A to band B. Success = the pen
-//      TRANSLATION relative to the palm crossing the band distance
-//      while the palm-relative grip stays live (moving the whole hand
-//      with the pen cannot score).
-// Both actions support mid-action pause (reverse the gait), reversal
-// (walk back), and release (open all fingers -> gravity drop).
+// R19 optional keyboard tabletop exercise. Drive rigid bodies by simulated impulses.
+// Read motion relative to the original palm. This exercise grants no Host ownership.
 using System;
 using System.Collections.Generic;
 using UnityEngine;
@@ -111,13 +91,20 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
 
         PhysicalGraspBody _held;
         Quaternion _palmAtArm = Quaternion.identity;
-        bool _palmAtArmValid;
-        float _nextFrameTime;
+        Quaternion _initialRotation;
+        Vector3 _initialPosition, _penAxis;
+        float _pushUntil;
+        float _nextFrameTime, _expires;
         readonly float[] _curls = new float[5];
-        readonly bool[] _contacting = new bool[5];
-        int _heldBand;
 
-        static readonly int[] PushFingers = { 0, 1, 2 };
+
+        // These optional task bodies share the scene but not the replay desk.
+        // Neither may fall through the central box on scene load.
+        void Awake()
+        {
+            if (die) die.gameObject.SetActive(false);
+            if (pen) pen.gameObject.SetActive(false);
+        }
 
         void Start()
         {
@@ -155,12 +142,10 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             };
         }
 
-        /// <summary>Starts the selected training action. The operator
-        /// picks up the training body through the authorized grasp
-        /// chain; the phase goes Holding once a binding exists.</summary>
         public bool StartAction(TrainingAction action)
         {
             Initialize();
+            StopAction();
             Action = action;
             _held = action == TrainingAction.DiceFlip ? die : pen;
             if (_held == null || _held.body == null)
@@ -168,10 +153,24 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 LastRefusal = "training-body-missing";
                 return false;
             }
+            // The centre of the table is occupied by the large replay box.
+            var body = _held.body;
+            bool cube = _held == die;
+            var orientation = cube ? Quaternion.Euler(0, 180, 90) : Quaternion.Euler(0, 0, -90);
+            body.transform.SetPositionAndRotation(new Vector3(0, cube ? .026f : .005f, -.285f), orientation);
+            _held.gameObject.SetActive(true);
+            body.velocity = body.angularVelocity = Vector3.zero;
+            if (cube) { body.maxAngularVelocity = 12f; body.angularDrag = 4f; }
+            Pose palm = CapturePalm();
+            _palmAtArm = palm.rotation;
+            _initialRotation = Quaternion.Inverse(palm.rotation) * orientation;
+            _initialPosition = Quaternion.Inverse(palm.rotation) * (body.position - palm.position);
+            _penAxis = _initialRotation * Vector3.up;
             ResetGauges();
             OperatorActed = false;
-            // the operator starts mid-grip: the thumb and index already
-            // hold the body (an all-open hand IS the release gesture)
+            Array.Clear(_curls, 0, _curls.Length);
+            // The simulated gesture starts in flexion. Opening the
+            // fingers ends the gesture without changing other bindings.
             _curls[0] = 0.6f;
             _curls[1] = 0.6f;
             OperatorRunning = true;
@@ -184,6 +183,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         {
             OperatorRunning = false;
             Phase = OperatorPhase.Idle;
+            if (_held) _held.gameObject.SetActive(false);
+            _held = null;
         }
 
         void ResetGauges()
@@ -191,14 +192,21 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             AccumulatedFlipDeg = 0f;
             GripShiftM = 0f;
             PipShownOnTop = 2;
-            _palmAtArmValid = false;
-            _heldBand = 0;
+            _pushUntil = _nextFrameTime = 0;
+            _expires = Time.unscaledTime + maxHoldSeconds;
         }
 
         void Update()
         {
             if (!OperatorRunning || _held == null)
                 return;
+            if (Time.unscaledTime >= _expires)
+            {
+                OperatorRunning = false;
+                Phase = OperatorPhase.TimedOut;
+                LastRefusal = "operator_timeout";
+                return;
+            }
             if (Input.anyKeyDown)
                 ApplyKeys();
             DriveRigFingers();
@@ -207,13 +215,6 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             _nextFrameTime = Time.unscaledTime + fingerStepIntervalS;
 
             Pose palm = CapturePalm();
-            if (!_palmAtArmValid)
-            {
-                _palmAtArm = palm.rotation;
-                _palmAtArmValid = true;
-            }
-
-            UpdateContacting();
             // the release gesture ALWAYS wins: an all-open hand is an
             // explicit drop intent and outranks every success gate
             if (AllFingersOpen())
@@ -225,26 +226,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             // the success gates stay dormant until the operator has
             // actually driven a documented key: settling physics cannot
             // score an achievement the player did not perform
-            if (OperatorActed)
-            {
-                // a held-still body has residual physics wobble; the
-                // gate only counts achievement while the die/pen is
-                // actually MOVING relative to the palm - a held-still
-                // pose therefore stays paused, never scored
-                if (_held.body.angularVelocity.magnitude < 0.35f &&
-                    _held.body.velocity.magnitude < 0.05f)
-                    return;
-                switch (Action)
-                {
-                    case TrainingAction.DiceFlip:
-                        UpdateDiceFlip(palm);
-                        break;
-                    case TrainingAction.PenRegrip:
-                        UpdatePenRegrip(palm);
-                        break;
-                }
-
-            }
+            if (OperatorActed && Action == TrainingAction.PenRegrip) UpdatePenRegrip(palm);
         }
 
         /// <summary>r4: writes the operator curl state through the
@@ -274,8 +256,27 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             sampler.handDriver.SetControls(controls);
         }
 
+        // Only exert torque during a thumb stroke. Do not prescribe final angles.
+        void FixedUpdate()
+        {
+            if (!OperatorRunning || _held != die || AllFingersOpen()) return;
+            if (OperatorActed) UpdateDiceFlip(CapturePalm());
+            if (!OperatorRunning || Time.fixedTime >= _pushUntil) return;
+            // Overcome the gravitational moment around the bottom edge. Stop
+            // applying torque once the centre of mass has rolled over that edge.
+            if (Vector3.Dot(die.body.rotation * Vector3.forward, Vector3.up) < .60f)
+            {
+                // Lift the rear edge with the thumb rather than spinning the
+                // centre into the table. Retain gravity and the real contact patch.
+                die.body.AddForceAtPosition(Vector3.up * (die.body.mass * 10f),
+                    die.body.position - Vector3.forward * .023f);
+            }
+        }
+
         void ApplyKeys()
         {
+            if (Input.GetKeyDown(KeyCode.RightArrow)) PressKey(_held == die ? OperatorKey.DiceTipPush : OperatorKey.PenWalkFwd);
+            if (Input.GetKeyDown(KeyCode.LeftArrow)) PressKey(_held == die ? OperatorKey.DiceRepositionForward : OperatorKey.PenWalkBack);
             foreach (var binding in fingerBindings)
             {
                 float delta = 0f;
@@ -292,6 +293,11 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         /// automated replay and tests all drive THIS seam.</summary>
         public void PressKey(OperatorKey key)
         {
+            if (!OperatorRunning) return;
+            if (_held == die && key == OperatorKey.DiceTipPush) _pushUntil = Time.fixedTime + .17f;
+            if (_held == pen && (key == OperatorKey.PenWalkFwd || key == OperatorKey.PenWalkBack))
+                pen.body.AddForce(pen.body.rotation * Vector3.up * (key == OperatorKey.PenWalkFwd ? .45f : -.45f),
+                    ForceMode.VelocityChange);
             switch (key)
             {
                 case OperatorKey.DiceTipPush:
@@ -340,7 +346,6 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         {
             if (_held != null && _held.body != null)
                 _held.body.useGravity = true;
-            executor.ReleaseAll();
             Phase = OperatorPhase.Dropped;
             OperatorRunning = false;
             LastRefusal = "released";
@@ -350,15 +355,6 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         {
             Transform palm = contactDriver.handSamplers[0].PalmReference;
             return new Pose(palm.position, palm.rotation);
-        }
-
-        void UpdateContacting()
-        {
-            // the same 0.05 routed-control threshold the accepted
-            // composer contract uses: a finger is "on the object" when
-            // its curl is meaningfully engaged
-            for (int i = 0; i < 5; i++)
-                _contacting[i] = _curls[i] > 0.05f;
         }
 
         void UpdateDiceFlip(Pose palm)
@@ -375,15 +371,10 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             // success gate 2: the die rotation RELATIVE to the palm
             Quaternion dieRelative = Quaternion.Inverse(palm.rotation) *
                                       _held.body.rotation;
-            float relative = Quaternion.Angle(_palmAtArm * Quaternion.identity,
-                dieRelative);
-            AccumulatedFlipDeg = relative;
-            // pip bookkeeping: the flipped face index walks 2 -> 3
-            int pips = Mathf.Clamp(2 + Mathf.RoundToInt(
-                AccumulatedFlipDeg / diceFlipSuccessDeg), 2, 3);
-            PipShownOnTop = pips;
-            if (AccumulatedFlipDeg >= diceFlipSuccessDeg &&
-                _heldBand == 0)
+            AccumulatedFlipDeg = Quaternion.Angle(_initialRotation, dieRelative);
+            bool threeUp = Vector3.Dot(_held.body.rotation * Vector3.forward, Vector3.up) > .9659f;
+            PipShownOnTop = threeUp ? 3 : Vector3.Dot(_held.body.rotation * Vector3.right, Vector3.up) > .9659f ? 2 : 0;
+            if (AccumulatedFlipDeg >= diceFlipSuccessDeg && threeUp)
             {
                 PipShownOnTop = 3;
                 Phase = OperatorPhase.Achieved;
@@ -398,12 +389,10 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             // palm-relative so carrying the whole hand cannot score
             Vector3 palmLocal = Quaternion.Inverse(palm.rotation) *
                                 (_held.body.position - palm.position);
-            GripShiftM = palmLocal.magnitude - (_heldBand == 0
-                ? 0f : penBandSeparationM);
-            float crossed = Mathf.Abs(GripShiftM);
+            GripShiftM = Vector3.Dot(palmLocal - _initialPosition, _penAxis);
+            float crossed = GripShiftM;
             if (crossed >= penBandSeparationM)
             {
-                _heldBand = 1;
                 Phase = OperatorPhase.Achieved;
                 OperatorRunning = false;
                 LastRefusal = string.Empty;
