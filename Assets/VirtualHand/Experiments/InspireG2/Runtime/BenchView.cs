@@ -6,7 +6,7 @@ using static Neuralife.G2.FK;
 
 namespace Neuralife.G2
 {
-    public sealed class BenchView
+    public sealed partial class BenchView
     {
         readonly Transform[] actual=new Transform[32],goal=new Transform[32],dots=new Transform[8];
         readonly List<UnityEngine.Object> owned=new List<UnityEngine.Object>();
@@ -130,8 +130,10 @@ namespace Neuralife.G2
             cam.transform.rotation=Quaternion.Euler(pitch,yaw,0);
             cam.transform.position=Focus+stageFocus-cam.transform.forward*.52f;
         }
-        public void Draw(float[] q,float[] target,Feedback f,Setup setup,Vector3 center,Vector3 axis,bool overlay,MotionFrame motion=null)
+        public void Draw(float[] q,float[] target,Feedback f,Setup setup,Vector3 center,Vector3 axis,bool overlay,MotionFrame motion=null,SolidFrame solid=null)
         {
+            bool arena=solid!=null&&setup.arena!=Arena.None;
+            bool showHand=!arena||DexterityWorld.HandScene(setup.arena);
             bool activeBody=setup.movable&&motion!=null;
             Vector3 hand=activeBody?motion.hand:Vector3.zero;
             stageFocus=Vector3.zero;
@@ -155,15 +157,17 @@ namespace Neuralife.G2
             fk.Set(q);if(target!=null)desired.Set(target);
             for(int i=0;i<32;i++)
             {
+                if(actual[i].gameObject.activeSelf!=showHand)actual[i].gameObject.SetActive(showHand);
                 actual[i].SetLocalPositionAndRotation(World(hand+fk.p[i]),World(fk.r[i]));
                 bool changed=target!=null && ((fk.p[i]-desired.p[i]).sqrMagnitude>1e-7f || Quaternion.Angle(fk.r[i],desired.r[i])>.6f);
-                goal[i].gameObject.SetActive(overlay&&changed);
+                goal[i].gameObject.SetActive(showHand&&overlay&&changed);
                 if(target!=null)goal[i].SetLocalPositionAndRotation(World(hand+desired.p[i]),World(desired.r[i]));
             }
             for(int i=0;i<8;i++)
             {
                 var zone=f?.zones[i];
                 var mat=f==null||!f.valid||zone==null||!zone.valid?missing:zone.level>0?active:idle;
+                dots[i].gameObject.SetActive(showHand&&!arena);
                 dots[i].localPosition=World(hand+fk.pad[i]+fk.normal[i]*.006f);
                 dots[i].GetComponent<Renderer>().sharedMaterial=mat;
                 if(detailed&&i<5)actual[fk.sensors[i]].GetComponent<Renderer>().sharedMaterial=mat;
@@ -178,6 +182,7 @@ namespace Neuralife.G2
             foam.localScale=new Vector3(.038f,.038f,setup.thickness);
             block.localPosition=World(center);block.localRotation=Quaternion.FromToRotation(Vector3.up,World(axis));
             block.localScale=new Vector3(ContactGeometry.Radius(setup)*2,setup.thickness*.5f,ContactGeometry.Radius(setup)*2);
+            SolidView(arena?setup.arena:Arena.None,solid);
             CameraPose();
         }
         public void Dispose(){foreach(var x in owned)UnityEngine.Object.Destroy(x);}

@@ -83,7 +83,10 @@ namespace Neuralife.G2
             string[] modes={"手动","关键点","DB8 左→右","PICO","原样回放","重新计算","旧录制"};
             for(int i=0;i<7;i++)if(Btn(322+94*i,15,90,modes[i],i==(int)source))
             {if(i==2)LoadDB(db,true);else Switch((Feed)i);}
-            T(1000,15,view.detailed?"天工右手  /  仿真台架":"简化模型  /  仿真台架",16,amber);
+
+            T(987,15,view.detailed?"原始网格":"简化模型",13,amber,77);
+            if(Btn(1061,15,202,"R4   /   掌内操作与碰撞",setup.arena!=Arena.None))StartArena(Arena.Palm);
+            if(setup.arena!=Arena.None||shown?.version==4){DynamicsPanel();return;}
             Skeleton();
             if(Btn(21,250,66,"关节",!carryPanel&&!calib&&!debug))carryPanel=calib=debug=false;
             if(Btn(91,250,66,"标定",calib)){calib=true;carryPanel=debug=false;}

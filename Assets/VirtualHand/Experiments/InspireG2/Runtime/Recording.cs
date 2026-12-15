@@ -34,6 +34,7 @@ namespace Neuralife.G2
         public Setup setup;
         public bool optimize;
         public MotionFrame motion;
+        public SolidFrame solid;
     }
 
     public class Session
@@ -91,7 +92,7 @@ namespace Neuralife.G2
             if(!order){previousTime=s.time;previousSource=s.source;hadFrame=true;}
             interrupted=lost;
             var f=bench.Tick(x,s.time,config);
-            var r=new Row{version=config.movable?3:2,motion=bench.Motion,segment=segment,boundary=boundary,input=Copy(s),target=x,feedback=f,
+            var r=new Row{version=config.arena!=Arena.None?4:config.movable?3:2,solid=bench.Solid,motion=bench.Motion,segment=segment,boundary=boundary,input=Copy(s),target=x,feedback=f,
                 setup=config.Copy(),calibration=map.cal.Copy(),external=external,annotations=pending.ToArray(),optimize=optimize};
             pending.Clear();external="";return r;
         }
@@ -153,7 +154,7 @@ namespace Neuralife.G2
         }
         public static void Validate(Row r,Mechanism model,double prev)
         {
-            if(r==null||(r.version!=1&&r.version!=2&&r.version!=3)||r.input==null||string.IsNullOrEmpty(r.input.source)||
+            if(r==null||(r.version!=1&&r.version!=2&&r.version!=3&&r.version!=4)||r.input==null||string.IsNullOrEmpty(r.input.source)||
                r.input.time<0||!double.IsFinite(r.input.time)||r.input.time<=prev||r.feedback?.zones?.Length!=8||
                r.target==null||r.setup==null||r.calibration==null)throw new InvalidDataException("schema/order");
             if(!r.calibration.Validate(r.input.source,out var reason))throw new InvalidDataException(reason);
@@ -175,6 +176,9 @@ namespace Neuralife.G2
                !Enum.IsDefined(typeof(Fixture),a.fixture)||a.probe<0||a.probe>=8||a.dropEvery<0||
                r.version>=2&&(!(a.diameter>0&&a.diameter<=.5f)||!float.IsFinite(a.eccentricity)))
                 throw new InvalidDataException("fixture");
+            if(r.version==4?(!DexterityWorld.Legal(a)||r.solid==null||!r.solid.Valid(a)||r.solid.ground!=y.supported||
+                r.input.source!="MANUAL"||r.input.manual?.Length!=13||!model.Legal(r.input.manual)||!y.valid&&r.solid.mask!=0):a.arena!=Arena.None)
+                throw new InvalidDataException("rigid body frame");
             if(r.version==3?(!MotionFrame.Legal(a)||r.motion==null||!r.motion.Valid(y,x,a)):a.movable)
                 throw new InvalidDataException("motion frame");
             if(r.annotations!=null&&r.annotations.Any(e=>e==null||!e.Valid()))throw new InvalidDataException("annotation");
@@ -196,7 +200,8 @@ namespace Neuralife.G2
         {
             using(var w=new StreamWriter(new FileStream(path,FileMode.CreateNew)))
             {
-                w.WriteLine("time,frame,input,valid,algorithm,reason,feedback,feedback_valid,drive,target_rad,feedback_rad,zones_0_to_7,events,annotations_json,legacy_external,segment,boundary,feedback_time,request,contacts_json,motion_json");
+                bool includeSolid=rows.Any(r=>r.version==4);
+                w.WriteLine("time,frame,input,valid,algorithm,reason,feedback,feedback_valid,drive,target_rad,feedback_rad,zones_0_to_7,events,annotations_json,legacy_external,segment,boundary,feedback_time,request,contacts_json,motion_json"+(includeSolid?",solid_json":""));
                 foreach(var r in rows)
                 {
                     var x=r.target;var y=r.feedback;
@@ -208,7 +213,8 @@ namespace Neuralife.G2
                         w.WriteLine(FormattableString.Invariant($"{r.input.time:R},{r.input.frame},{Field(r.input.source)},{x.valid},{Field(x.algorithm)},{Field(x.reason)},{Field(y.source)},{y.valid},{i+1},{(x.valid?N(x.q[i]):"")},{(y.valid?N(y.q[i]):"")},")+
                           string.Join("|",y.zones.Select(z=>z.valid?N(z.level):""))+","+string.Join("|",y.zones.Select(z=>z.state))+","+
                           (i==0?marks:"")+","+(i==0?Field(r.external):"")+","+r.segment+","+Field(r.boundary)+","+
-                          y.stamp.ToString("R",System.Globalization.CultureInfo.InvariantCulture)+","+Field(r.setup.request)+","+(i==0?contacts:"")+","+(i==0&&r.setup.movable?Field(JsonUtility.ToJson(r.motion)):""));
+                          y.stamp.ToString("R",System.Globalization.CultureInfo.InvariantCulture)+","+Field(r.setup.request)+","+(i==0?contacts:"")+","+(i==0&&r.setup.movable?Field(JsonUtility.ToJson(r.motion)):"")+
+                          (includeSolid?","+(i==0&&r.version==4?Field(JsonUtility.ToJson(r.solid)):""):""));
                     }
                 }
             }

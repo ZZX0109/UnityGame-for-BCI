@@ -17,7 +17,8 @@ namespace Neuralife.G2
             yield return new WaitForSecondsRealtime(4f);
             Switch(Feed.Manual);knobs=new float[13];paused=true;
             for(int j=0;j<50;j++)Advance();
-            foreach(string name in new[]{"open","pinch","foam","offline","points","edge","pinch_ik","tripod","cylinder","release","lift","carry","let_go","landed","wrap_lift","sliding","dropped"})
+            foreach(string name in new[]{"open","pinch","foam","offline","points","edge","pinch_ik","tripod","cylinder","release","lift","carry","let_go","landed","wrap_lift","sliding","dropped",
+                "hand_ball","hand_shift","hand_turn","hand_block","hand_drum","hand_open","roll","drum","impact","box"})
             {
                 if(name=="pinch")SetPinch(.97f);
                 if(name=="foam")
@@ -40,7 +41,27 @@ namespace Neuralife.G2
                 }
                 if(name=="release")Trial("Release");
                 void Move(int frames){for(int t=0;t<frames;t++)Advance();}
-                if(name=="lift"||name=="wrap_lift")
+                if(name.StartsWith("hand_"))
+                {
+                    if(name=="hand_shift"){SetFingerGoal(6,0);Move(65);}
+                    else if(name=="hand_open"){SetFingerGoal(0,18,true);Move(55);SolidCamera(Arena.PalmDrum);}
+                    else
+                    {
+                        StartArena(name=="hand_block"?Arena.PalmBox:name=="hand_drum"?Arena.PalmDrum:Arena.Palm);
+                        paused=true;Move(40);
+                        if(name!="hand_ball")
+                        {
+                            SetFingerGoal(0,18);Move(65);
+                            ResetView(31,true);view.pitch=16;view.distance=.083f;
+                        }
+                    }
+                }
+                else if(name=="roll"||name=="drum"||name=="impact"||name=="box")
+                {
+                    StartArena(name=="roll"?Arena.Roll:name=="drum"?Arena.Drum:name=="impact"?Arena.Impact:Arena.Box);
+                    paused=true;Move(name=="impact"?36:name=="box"?5:45);
+                }
+                else if(name=="lift"||name=="wrap_lift")
                 {
                     StartCarry(name=="wrap_lift");paused=true;Move(32);
                     CloseLoad();Move(80);HandTarget(Vector3.forward*.08f);Move(60);
@@ -55,6 +76,7 @@ namespace Neuralife.G2
                 }
                 else if(name=="dropped")Move(48);
                 else Move(45);
+                if(shown.version==4)Debug.Log("[R4] "+name+" "+JsonUtility.ToJson(shown.solid));
                 if(shown.setup.movable)Debug.Log("[R3] "+name+" "+JsonUtility.ToJson(shown.motion));
                 for(int k=0;k<8;k++)yield return null;
                 yield return new WaitForEndOfFrame();

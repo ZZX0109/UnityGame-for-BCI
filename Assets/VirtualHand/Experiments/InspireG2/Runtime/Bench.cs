@@ -8,6 +8,8 @@ namespace Neuralife.G2
     [Serializable] public class Setup
     {
         public Fixture fixture;
+        public Arena arena;
+        public float launch,spin;
         public float thickness=.026f,rate=4,delay=.06f,baseline=.03f;
         public float diameter=.038f,eccentricity;
         public bool stall,offline,wrap,selfTest,movable;
@@ -35,6 +37,8 @@ namespace Neuralife.G2
     public class Bench
     {
         Transport body;
+        DexterityWorld solids;
+        public SolidFrame Solid {get;private set;}
         public MotionFrame Motion {get;private set;}
         readonly FK fk;
         readonly Queue<(double time,float[] q)> pending=new Queue<(double,float[])>();
@@ -63,8 +67,8 @@ namespace Neuralife.G2
         public static readonly int[][] Drives={new[]{10,11,12},new[]{4,5,9},new[]{2,3,8},new[]{1,7},new[]{0,6}};
         // Each proximal and middle segment is sampled by three 5 mm spheres. No mesh collision is inferred.
         const int Pieces=6;
-        const float SegmentRadius=.005f;
-        static Vector3 Joint(FK f,int i,int k)
+        internal const float SegmentRadius=.005f;
+        internal static Vector3 Joint(FK f,int i,int k)
         {
             int j=f.sensors[i]-3+k/3;
             return Vector3.Lerp(f.p[j],f.p[j+1],.25f*(1+k%3));
@@ -149,6 +153,13 @@ namespace Neuralife.G2
             if(last>=0&&(t<=last||t-last>.150000001))ResetSegment();
             float dt=last<0?.025f:Clamp((float)(t-last),.0001f,.05f);
             last=t;
+            Solid=null;
+            if(s.arena==Arena.None)solids=null;
+            else if(solids==null)
+            {
+                solids=new DexterityWorld(fk.m,s);
+                if(DexterityWorld.HandScene(s.arena))Array.Copy(DexterousPose.Neutral(),current,13);
+            }
             if(!s.movable)body=null;
             else
             {
@@ -176,6 +187,19 @@ namespace Neuralife.G2
                 for(int j=10;j<=12;j++)span=Max(span,Abs(Goal(j)-current[j]));
                 if(span>dt*s.rate)
                     for(int j=10;j<=12;j++)next[j]=Lerp(current[j],Goal(j),dt*s.rate/span);
+            }
+            if(solids!=null)
+            {
+                bool online=!lost&&!(s.dropEvery>0&&++seq%s.dropEvery==0);
+                if(!online)Array.Copy(current,next,13);
+                Solid=solids.Advance(current,next,s,dt,online);
+                Array.Copy(next,current,13);
+                if(online)lastPacket=t;
+                var reaction=new Feedback{valid=online,stamp=lastPacket,q=online?next:null,arrived=online,
+                    reason=online?"":lost?"offline":"packet loss"};
+                solids.Feedback(Solid,reaction,durations,dt,online);
+                if(online)for(int j=0;j<13;j++)if(Abs(next[j]-x.q[j])>.002f)reaction.arrived=false;
+                return reaction;
             }
             var trialPose=body==null?null:(float[])next.Clone();
             var planned=new float[ContactGeometry.Wrap(s)?8+5*Pieces:8];

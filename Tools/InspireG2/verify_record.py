@@ -113,12 +113,79 @@ def _motion(row):
     require(sum(m[k] for k in ('grip', 'released', 'dropped')) <= 1, 'conflicting grip events')
 
 
+_ARENAS = {1: 'palm', 2: 'roll', 3: 'drum', 4: 'impact',
+           5: 'box', 6: 'palm_drum', 7: 'palm_box'}
+_HAND_ARENAS = (1, 6, 7)
+
+
+def _quaternion(obj, key):
+    q = obj[key]
+    require(isinstance(q, dict), key + ' needs a Quaternion')
+    values = tuple(_single(q[k]) for k in 'xyzw')
+    require(abs(sum(v*v for v in values) - 1) < .0001, key + ' not unit length')
+    return values
+
+
+def _pose(body, shape):
+    require(_integer(body, 'shape') == shape, 'wrong solid shape')
+    p, half = _point3(body, 'p'), _point3(body, 'half')
+    require(sum(v*v for v in p) < 100, 'solid position out of bounds')
+    require(min(half) > 0 and sum(v*v for v in half) < _single(.2)**2,
+            'invalid solid half extents')
+    _quaternion(body, 'q')
+
+
+def _solid(row, model):
+    """Validate a v4 snapshot, not a physical performance claim."""
+    a, s, f, inp = (row[k] for k in ('setup', 'solid', 'feedback', 'input'))
+    mode = _integer(a, 'arena')
+    hand = mode in _HAND_ARENAS
+    require(isinstance(s, dict) and mode in _ARENAS, 'missing solid or unknown arena')
+    require(a['fixture'] == 0 and not _flag(a, 'selfTest') and not _flag(a, 'wrap')
+            and not any(_point3(a, 'handGoal')), 'v4 requires a stationary wrist and no fixture')
+    launch, spin = _single(a['launch']), _single(a['spin'])
+    require(_single(.01) <= _single(a['mass']) <= _single(.15) and
+            0 <= _single(a['friction']) <= 1.5 and
+            0 <= launch <= _single(.8) and abs(spin) <= 25 and
+            (not hand or launch == spin == 0), 'invalid rigid setup or palm launch')
+    require(inp['source'] == 'MANUAL', 'v4 requires manual simulation input')
+    _vector({'valid': True, 'q': inp['manual']}, model, 'manual')
+    _pose(s['item'], 2 if mode in (3, 6) else 1 if mode in (5, 7) else 0)
+    for key in ('v', 'omega', 'impulse', 'twist'):
+        _point3(s, key)
+    require(0 <= _single(s['pen']) < _single(.1), 'invalid penetration')
+    wrist = _quaternion(s, 'wristQ')
+    require(not any(_point3(s, 'wrist')) and not any(wrist[:3]) and abs(wrist[3]) == 1,
+            'wrist moved')
+    for key in ('ground', 'wall', 'peer'):
+        require(type(s[key]) is bool, 'solid.' + key + ' must be boolean')
+    require(f['supported'] is s['ground'], 'solid support disagrees with feedback')
+    # Other arenas serialize an unused default struct with a zero quaternion.
+    if mode == 4:
+        _pose(s['other'], 0)
+        _point3(s, 'otherV')
+        _point3(s, 'otherOmega')
+    else:
+        require(not s['peer'], 'peer collision outside impact arena')
+    require(isinstance(s['loads'], list) and len(s['loads']) == 8, 'need 8 load channels')
+    mask = 0
+    for i, raw in enumerate(s['loads']):
+        load = _single(raw)
+        require(load >= 0, 'negative contact impulse')
+        if load > 0:
+            mask |= 1 << i
+    require(_integer(s, 'mask') == mask and (mask == 0 or (hand and _flag(f, 'valid'))),
+            'contact mask inconsistent with loads, arena or feedback')
+
+
 def validate(row, model, prev=-1):
     """Raise ValueError for one inconsistent Unity session row, else return its time."""
     version = _integer(row, 'version')
-    require(version in (1, 2, 3), 'schema version')
+    require(version in (1, 2, 3, 4), 'schema version')
     s, x, y, a = (row[k] for k in ('input', 'target', 'feedback', 'setup'))
     require(_flag(a, 'movable') == (version == 3), 'movable setup requires schema v3')
+    if version != 4 and 'arena' in a:
+        require(_integer(a, 'arena') == 0, 'solid arena requires schema v4')
     t = _number(s['time'])
     require(t >= 0 and t > prev, 'input clock order')
     require(isinstance(s['source'], str) and s['source'], 'missing input source')
@@ -151,6 +218,8 @@ def validate(row, model, prev=-1):
             _contact(contact, online)
     if version == 3:
         _motion(row)
+    if version == 4:
+        _solid(row, model)
     events = row.get('annotations')
     if events is not None:
         require(isinstance(events, list), 'annotations array')
@@ -189,6 +258,14 @@ def inspect(path, model):
             if row['version'] == 3:
                 for key in ('grip', 'slipping', 'supported', 'released', 'dropped'):
                     counts[key + '_frames'] += int(row['motion'][key])
+            if row['version'] == 4:
+                solid = row['solid']
+                counts['arena_' + _ARENAS[row['setup']['arena']]] += 1
+                counts['hand_load_frames'] += int(solid['mask'] != 0)
+                for key in ('ground', 'wall', 'peer'):
+                    counts[key + '_frames'] += int(solid[key])
+                counts['peak_penetration_mm'] = max(counts['peak_penetration_mm'],
+                                                    _single(solid['pen']) * 1000)
             counts['annotations'] += len(row.get('annotations') or [])
     require(counts['frames'] > 0, f'{path.name}: empty')
     return dict(file=path.name, sha256=digest.hexdigest(), **counts)

@@ -69,9 +69,10 @@ namespace Neuralife.G2
         public void Switch(Feed mode)
         {
             StopLog();
+            if(mode!=Feed.Manual&&setup.arena!=Arena.None){setup=new Setup();speed=1;ResetView(24,false);}
             if(mode!=Feed.Manual&&setup.movable){setup=new Setup();carryPanel=false;speed=1;}
             if(source==Feed.Manual && mode!=Feed.Manual && setup.fixture==Fixture.Probe)setup.fixture=Fixture.Air;
-            probe=0;source=mode;clip=null;rows=null;cursor=history=losses=freeN=stopN=0;
+            ResetSolids();probe=0;source=mode;clip=null;rows=null;cursor=history=losses=freeN=stopN=0;
             lastBad=false;freeSum=stopSum=0;clock=0;shown=null;paused=false;hash="";notice="";
             Array.Clear(lastQ,0,13);
             var prior=engine;
@@ -145,7 +146,11 @@ namespace Neuralife.G2
             else if(rows!=null)s=rows[cursor].input;
             else if(clip!=null)s=clip[cursor];
             else if(source==Feed.Points)s=Inputs.Clip(cursor);
-            else s=new Sample{time=Due(cursor),frame=cursor,source="MANUAL",manual=(float[])knobs.Clone()};
+            else
+            {
+                if(DexterityWorld.HandScene(setup.arena))AdvanceFingers();
+                s=new Sample{time=Due(cursor),frame=cursor,source="MANUAL",manual=(float[])knobs.Clone()};
+            }
             var watch=System.Diagnostics.Stopwatch.StartNew();
             if(source==Feed.Original)shown=rows[cursor];
             else
@@ -153,6 +158,7 @@ namespace Neuralife.G2
                 shown=source==Feed.Recompute?engine.Recompute(rows[cursor],optimize):engine.Run(s,s.time,optimize,setup);
                 shown.code=revision;shown.session=sessionId;shown.inputHash=hash;
             }
+            if(shown.version==4)ObserveSolid();
             ms=(float)watch.Elapsed.TotalMilliseconds;
             if(log!=null)
             {
@@ -198,11 +204,11 @@ namespace Neuralife.G2
             else
             {
                 if(Input.GetMouseButton(1)){view.yaw+=Input.GetAxis("Mouse X")*4;view.pitch-=Input.GetAxis("Mouse Y")*4;}
-                view.distance=Clamp(view.distance-Input.mouseScrollDelta.y*.012f,.047f,.28f);
+                view.distance=Clamp(view.distance-Input.mouseScrollDelta.y*.012f,.047f,shown?.version==4?.52f:.28f);
             }
             var config=shown?.setup??setup;
             view.Draw(lastQ,shown?.target.valid==true?shown.target.q:null,shown?.feedback,config,
-                ContactGeometry.Center(config),ContactGeometry.Axis(config),ghost,shown?.motion);
+                ContactGeometry.Center(config),ContactGeometry.Axis(config),ghost,shown?.motion,shown?.version==4?shown.solid:null);
         }
     }
 }
