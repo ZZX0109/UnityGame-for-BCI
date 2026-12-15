@@ -201,7 +201,7 @@ namespace Neuralife.VirtualHand.PlayTests.R19
             yield return Manual();
             var baseline = Target(Right);
             string rate = Option("-eegSpeed") ?? "1";
-            Assert.That(rate, Is.AnyOf("0.5", "1", "2"));
+            Assert.That(rate == "0.5" || rate == "1" || rate == "2", Is.True, "Invalid -eegSpeed");
             eeg.Speed = rate == "2" ? 2f : rate == "0.5" ? 0.5f : 1f;
             string selected = Option("-eegSession");
             Assert.That(selected == null || selected == "ME" || selected == "MI", Is.True);
