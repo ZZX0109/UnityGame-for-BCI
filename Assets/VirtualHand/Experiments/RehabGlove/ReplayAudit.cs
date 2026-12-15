@@ -11,7 +11,8 @@ namespace Neuralife.VirtualHand.RehabGlove
         readonly ExerciseSession score;
         SessionInfo Info=>score.Info;
         readonly ObservationPipeline pipeline;
-        readonly StreamReader events,poses,trials;
+        readonly StreamReader events,poses,trials,contacts;
+        readonly PadContact[] pads=new PadContact[6];
         readonly GlovePerformanceAnalyzer metrics;
         readonly long[] seq=new long[2];
         readonly double[] stamps={double.NaN,double.NaN};
@@ -28,6 +29,8 @@ namespace Neuralife.VirtualHand.RehabGlove
             metrics=new GlovePerformanceAnalyzer(Info.hand,Info.kind==InputKind.Sensor?GloveProvenance.Measured:GloveProvenance.Preset);
             try
             {
+                contacts=File.OpenText(Path.Combine(dir,"contacts.csv"));
+                Check(contacts.ReadLine()==PracticeLog.ContactHeader,"contacts.csv",1,"schema");
                 events=File.OpenText(Path.Combine(dir,"events.csv"));poses=File.OpenText(Path.Combine(dir,"poses.csv"));
                 trials=File.OpenText(Path.Combine(dir,"trials.csv"));
                 Check(events.ReadLine()==PracticeLog.EventHeader&&poses.ReadLine()==PracticeLog.PoseHeader&&trials.ReadLine()==TrialLedger.Header,"CSV header",1,"schema");
@@ -35,7 +38,7 @@ namespace Neuralife.VirtualHand.RehabGlove
             }
             catch{Dispose();throw;}
         }
-        public void Dispose(){events?.Dispose();poses?.Dispose();trials?.Dispose();}
+        public void Dispose(){contacts?.Dispose();events?.Dispose();poses?.Dispose();trials?.Dispose();}
         static void Check(bool ok,string file,int n,string expected)
         {
             if(!ok)throw new InvalidDataException($"{file}:{n} 预期 {expected}");
@@ -43,7 +46,13 @@ namespace Neuralife.VirtualHand.RehabGlove
         void Event(double t,string name)
         {
             string expected=PracticeLog.EventLine(score,t,name,true);
-            Check(events.ReadLine()==expected,"events.csv",++eventLine,expected);
+            // JsonUtility rounds the final double in result.json. Compare time numerically,
+            // retaining exact equality for the whole event payload.
+            string row=events.ReadLine();
+            int comma=row?.IndexOf(',')??-1;
+            Check(comma>0 && double.TryParse(row.Substring(0,comma),NumberStyles.Float,CultureInfo.InvariantCulture,out var actual)
+                && Math.Abs(actual-t)<=1e-9 && row.Substring(comma)==expected.Substring(expected.IndexOf(',')),
+                "events.csv",++eventLine,expected);
         }
         static double D(string s)=>double.Parse(s,CultureInfo.InvariantCulture);
         static void Vector(string text,float[] expected,int n,string label,string file="poses.csv")
@@ -97,6 +106,8 @@ namespace Neuralife.VirtualHand.RehabGlove
             }
             var a=Read(0,l);var b=Read(1,right);
             string reason=r[1];
+            var primary=main==0?a:b;
+            if(Info.contact&&primary!=null)ContactRecord.Read(contacts,score,primary,n-1,pads);
             if(reason=="pause"||reason=="disconnect"||reason=="device_lost"||reason=="invalid"||reason=="stale"||reason=="epoch"||reason=="overflow"||reason=="order"||reason=="missing")
             {
                 score.Break(reason);
@@ -113,6 +124,7 @@ namespace Neuralife.VirtualHand.RehabGlove
         }
         public void Complete(Summary result)
         {
+            Check(contacts.ReadLine()==null,"contacts.csv",result.frames,"end");
             score.End(result.end);
             Event(result.seconds,result.end);
             Check(events.ReadLine()==null&&poses.ReadLine()==null,"events.csv/poses.csv",eventLine,"end of stream");

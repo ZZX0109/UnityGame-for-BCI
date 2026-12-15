@@ -249,7 +249,8 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
             return _deskPoseStamp;
         }
 
-        internal bool TryReadBakedSkin(out IReadOnlyList<Vector3> worldVertices,
+        /// <summary>Read-only view of the current pose. Consume before the next sampler call.</summary>
+        public bool TryReadBakedSkin(out IReadOnlyList<Vector3> worldVertices,
             out IReadOnlyList<int> distalFingerByVertex)
         {
             worldVertices = null;

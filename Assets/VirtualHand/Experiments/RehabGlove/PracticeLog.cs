@@ -26,7 +26,7 @@ namespace Neuralife.VirtualHand.RehabGlove
         readonly StreamWriter frames, events, poses, contacts;
         public const string Extra=",epochL,epochR,sessionId,trial,qualityL,qualityR";
         public const string PoseHeader="time_s,sourceL,sourceR,smoothL,smoothR,normalizedL,normalizedR,displayL,displayR,channelsL,channelsR,estimated,wrist,map,submit_s";
-        public const string ContactHeader="t,hand,digit,objectId,generation,seq,step,x,y,z,nx,ny,nz,gap_mm,valid,state,evidence";
+        public const string ContactHeader="t,hand,digit,objectId,generation,seq,step,x,y,z,nx,ny,nz,gap_mm,valid,state,evidence,skin_min_mm";
         public const string EventHeader="seconds,event,phase,completed,trial,permit,ack,motion,reason";
         public bool V2 => session.Info.version==SessionFiles.Schema;
         readonly string staging;

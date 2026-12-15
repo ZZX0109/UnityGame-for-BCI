@@ -26,6 +26,10 @@ namespace Neuralife.VirtualHand.RehabGlove.Editor
             NeuralifeGloveLabBuilder.BuildScene();
             NeuralifeHandAssessmentLabBuilder.BuildScene();
             NeuralifeRehabTrainingLabBuilder.BuildScene();
+            Package();
+        }
+        public static void Package()
+        {
             var scenes=new[]{NeuralifeRehabTrainingLabBuilder.ScenePath,NeuralifeGloveLabBuilder.ScenePath,NeuralifeHandAssessmentLabBuilder.ScenePath};
             var summary=BuildPipeline.BuildPlayer(scenes,"BuildOutput/Practice/Neuralife.exe",BuildTarget.StandaloneWindows64,BuildOptions.None).summary;
             if(summary.result!=BuildResult.Succeeded)throw new System.Exception(summary.result.ToString());

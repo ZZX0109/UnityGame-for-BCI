@@ -10,6 +10,8 @@ namespace Neuralife.VirtualHand.RehabGlove
         void Begin()
         {
             if (State != Page.Ready) return;
+            if(info.contact&&(info.task!=Exercise.Ball&&info.task!=Exercise.Opposition || info.kind==InputKind.Mirror))
+            {notice="请选择单手采集或手动模拟";return;}
             if(calibrationInvalid || !ValidFit(Side) || info.task==Exercise.Both && !ValidFit(1-Side))
             { notice="需要有效标定才能开始";return; }
             if (Measured && (!sensor.IsConnected || runtime.Fit[Side] == null ||
@@ -146,7 +148,20 @@ namespace Neuralife.VirtualHand.RehabGlove
                         if(!string.IsNullOrEmpty(rejected?.Fault))reason=rejected.Fault;
                         score.Break(reason);runtime.Pipeline.Reset(0);runtime.Pipeline.Reset(1);
                     }
-                    else reason = score.Ingest(frame, runtime.Processed[1 - Side]);
+                    else
+                    {
+                        if(info.contact && frame!=null)
+                        {
+                            stage.Measure(score,frame);
+                            try
+                            {
+                                foreach(var pad in stage.Pads)
+                                    log.Contact(ContactRecord.Line(pad,frame.TimeS,frame.Sequence,log.Count+1,score.Support.State,stage.MinGap));
+                            }
+                            catch(Exception e){Fail(e);Finish("io");return;}
+                        }
+                        reason = score.Ingest(frame, runtime.Processed[1 - Side]);
+                    }
                     if (info.task == Exercise.Finger && Count != before && Count < 5) stage.BakeGuide(Count);
                     Save(reason);
                     if (Current == Phase.Complete) Finish("complete");
@@ -212,6 +227,17 @@ namespace Neuralife.VirtualHand.RehabGlove
             string dir = Application.isEditor ? "evidence/GLM-GLOVE-REHAB/FirstPass/Samples" :
                 Path.Combine(Application.dataPath, "..", "Samples");
             Play(Path.Combine(dir, exampleNames[example++ % exampleNames.Length]));
+        }
+        void JumpGap()
+        {
+            try
+            {
+                var gap=File.ReadLines(Path.Combine(Folder,"events.csv")).Skip(1).Select(x=>x.Split(','))
+                    .FirstOrDefault(r=>r[1]=="device_lost"||r[1]=="disconnect"||r[1]=="pause"||r[1]=="stale");
+                if(gap==null){notice="本次没有信号中断";return;}
+                Play(Folder);elapsed=Math.Max(0,double.Parse(gap[0],System.Globalization.CultureInfo.InvariantCulture)-.35);
+            }
+            catch(Exception e){Fail(e);}
         }
         void Play(string folder)
         {

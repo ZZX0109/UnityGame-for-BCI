@@ -67,6 +67,35 @@ public class GloveIntegrityProbe
         Assert.AreEqual(120,n);
         yield break;
     }
+    [UnityTest] public IEnumerator MixedLimits()
+    {
+        yield return Enter();
+        var h=UnityEngine.Object.FindObjectOfType<GloveHud>();
+        var r=h.runtime;
+        var skin=r.rightDriver.GetComponent<ElenaSkinContactSampler>();
+        var f=GloveFrame.Neutral(SeatedHandSide.Right,0,GloveProvenance.Preset,"desktop");
+        var session=new ExerciseSession(new SessionInfo{hand=f.Hand,contact=true});
+        using var trace=new StreamWriter("BuildOutput/mixed.csv");
+        trace.WriteLine("task,other,thumb,index,thumbGap,indexGap,minimum");
+        foreach(var task in new[]{Exercise.Ball,Exercise.Opposition})
+        {
+            h.Stage.Setup(new SessionInfo{hand=f.Hand,contact=true,task=task});
+            r.presentation=task;
+            float[] a=task==Exercise.Ball?new[]{0,.4f,.55f,.64f,.66f,.67f,.68f,.685f,.69f}:new[]{0,.33f,.42f,.46f,.48f,.49f,.5f,.51f,.52f,.53f,.54f,.55f,.56f};
+            float[] b=task==Exercise.Ball?new[]{0,.35f,.56f,.7f,.8f,.835f}:new[]{0,.32f,.44f,.5f,.56f,.6f,.64f,.65f,.66f,.67f,.675f,.68f};
+            foreach(float rest in new[]{0f,.4f,1f})
+            foreach(float x in a)foreach(float y in b)
+            {
+                f.Bend[0]=x;f.Bend[1]=y;
+                for(int j=2;j<5;j++)f.Bend[j]=rest*(task==Exercise.Ball?(j==2?.752f:j==3?.8424f:.88f):.48f);
+                r.Display(f);
+                h.Stage.Measure(session,f);
+                var pads=h.Stage.Pads;
+                Assert.GreaterOrEqual(h.Stage.MinGap,-.5f,$"{task} {rest} {x} {y}");
+                trace.WriteLine(FormattableString.Invariant($"{task},{rest},{x},{y},{pads[0].gap},{pads[1].gap},{h.Stage.MinGap}"));
+            }
+        }
+    }
     [UnityTest] public IEnumerator Atlas()
     {
         yield return Enter();
@@ -76,10 +105,11 @@ public class GloveIntegrityProbe
         var render=skin.skinRenderer;
         var mesh=new Mesh();
         var target=UnityEngine.Object.FindObjectOfType<GraspGeometryTarget>();
-        using var data=new BinaryWriter(File.Create("BuildOutput/atlas.bin"));
+        using var data=new BinaryWriter(File.Create("BuildOutput/atlas2.bin"));
         var w=r.rightDriver.transform.parent;
-        for(int k=0;k<=50;k++){
-            var f=new GloveFrame{Hand=SeatedHandSide.Right,Bend=Five(k/50f)};
+        for(int k=0;k<=152;k++){
+            var f=new GloveFrame{Hand=SeatedHandSide.Right,Bend=Five((k%51)/50f)};
+            if(k>=51)for(int j=k<102?2:1;j<5;j++)f.Bend[j]=0;
             r.presentation=Exercise.Finger;r.Display(f);
             render.BakeMesh(mesh,true);
             data.Write(mesh.vertexCount);

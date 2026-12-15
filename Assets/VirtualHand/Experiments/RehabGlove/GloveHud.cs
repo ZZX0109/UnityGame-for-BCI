@@ -44,6 +44,8 @@ namespace Neuralife.VirtualHand.RehabGlove
         public string Root { get; private set; }
         string reviewPath;
         public bool Pressing, Second;
+        bool thumbPress;
+        float speed=1;
         bool lost, freeze, debug, blocked;
         double elapsed;
         int Side => info.hand == SeatedHandSide.Right ? 1 : 0;
@@ -102,7 +104,7 @@ namespace Neuralife.VirtualHand.RehabGlove
 
         void ClearInput()
         {
-            Pressing = Second = false;
+            Pressing = Second = thumbPress = false;
             blocked = true;
             foreach (var a in practice.values) Array.Clear(a, 0, 5);
         }
@@ -143,6 +145,7 @@ namespace Neuralife.VirtualHand.RehabGlove
                 info.hand = main;
             }
             foreach (var v in pose) Array.Clear(v, 0, 5);
+            if(info.task!=Exercise.Ball&&info.task!=Exercise.Opposition||info.kind==InputKind.Mirror)info.contact=false;
             runtime.presentation = info.task;
             ShowPose();
             ResetTrace();
@@ -169,6 +172,7 @@ namespace Neuralife.VirtualHand.RehabGlove
             {
                 bool selected = info.task == Exercise.Finger ? i == Count : info.task != Exercise.Opposition || i < 2;
                 float target = a && (capture != null || selected) ? (capture == null && info.task == Exercise.Cup ? .66f : 1) : 0;
+                if(thumbPress&&i==0)target=1;
                 if (!blocked && Input.GetKey(KeyCode.Alpha1 + i)) target = 1;
                 if (!blocked && info.task == Exercise.Cup && Input.GetKey(KeyCode.X)) target = 1;
                 var main = practice.values[Side];
@@ -190,7 +194,7 @@ namespace Neuralife.VirtualHand.RehabGlove
             {
                 if (!freeze && !replay.Ended)
                 {
-                    elapsed += Time.unscaledDeltaTime;
+                    elapsed += Time.unscaledDeltaTime*speed;
                     try
                     {
                         int prior = Count;
@@ -224,7 +228,7 @@ namespace Neuralife.VirtualHand.RehabGlove
                 int batch=Measured?Math.Max(1,sensor.Pending):1;
                 while(batch-->0&&(State==Page.Live || State==Page.Ready))Consume(time,live);
             }
-            stage.Draw(pose[Side]);
+            stage.Draw(pose[Side],score,State==Page.Playback);
             Refresh();
         }
 

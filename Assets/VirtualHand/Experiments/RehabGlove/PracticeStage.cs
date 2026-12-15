@@ -4,7 +4,7 @@ using Neuralife.VirtualHand.Interaction.Geometry;
 
 namespace Neuralife.VirtualHand.RehabGlove
 {
-    public sealed class PracticeStage
+    public sealed partial class PracticeStage
     {
         readonly Camera camera;
         readonly HandRigDriver[] hands;
@@ -35,7 +35,8 @@ namespace Neuralife.VirtualHand.RehabGlove
                 wrists[i] = wrist.parent ? wrist : h.transform;
                 skin[i] = h.gameObject.AddComponent<ElenaSkinContactSampler>();
                 skin[i].handDriver = h; skin[i].hand = (FingerContactHand)i;
-                skin[i].TryResolve(out string reason);
+                if(!skin[i].TryResolve(out string reason))throw new System.InvalidOperationException(reason);
+                readers[i]=new SkinReader(skin[i],wrists[i]);
                 Debug.Log($"Rig {h.name} parent {h.transform.parent.name} wrist {wrists[i].name} skin {reason}");
             }
             camera = Object.FindObjectOfType<Camera>();
@@ -54,9 +55,9 @@ namespace Neuralife.VirtualHand.RehabGlove
             var desk = Part("Ash", PrimitiveType.Cube, new Vector3(3, .05f, 3), new Color(1, .97f, .915f));
             desk.position = Vector3.down * .119f;
             var mat = Part("Training mat", PrimitiveType.Cylinder, new Vector3(.63f, .002f, .52f), new Color(.74f, .81f, .84f));
-            mat.position = new Vector3(0, -.092f, .03f);
+            Rounded(mat); mat.position = new Vector3(0, -.092f, .03f);
             var disc = Part("Inset", PrimitiveType.Cylinder, new Vector3(.622f, .001f, .512f), new Color(.88f, .94f, .94f));
-            disc.position = mat.position + Vector3.up * .002f;
+            Rounded(disc); disc.position = mat.position + Vector3.up * .002f;
             target = new GameObject("Training surface").AddComponent<GraspGeometryTarget>();
             ball = Object.Instantiate(Resources.Load<GameObject>("NeuralifePractice/Foam")).transform;
             var foam = ball.GetComponent<Renderer>().material;
@@ -64,15 +65,20 @@ namespace Neuralife.VirtualHand.RehabGlove
             var noise = new System.Random(21);
             for (int i = 0; i < 65536; i++) texture.SetPixel(i % 256, i / 256, Color.Lerp(Color.white, Color.gray, (float)noise.NextDouble() * .26f));
             texture.Apply(); foam.mainTexture = texture; foam.mainTextureScale = new Vector2(3, 2);
+            soft=new FoamVisual(ball);CreateMount();
             cup = new GameObject("Cup").transform;
             void Band(float y, float r, float h, Color tint)
             {
                 var t = Part("Ceramic", PrimitiveType.Cylinder, new Vector3(r, h * .5f, r), tint);
-                t.SetParent(cup, false); t.localPosition = Vector3.up * y;
+                Rounded(t);t.SetParent(cup, false); t.localPosition = Vector3.up * y;
             }
             Band(0, .056f, .096f, new Color(.08f, .56f, .58f));
             Band(.047f, .058f, .004f, Color.white);
             Band(.0491f, .051f, .0003f, new Color(.025f, .2f, .26f));
+            var lip=Part("Glazed lip",PrimitiveType.Cylinder,Vector3.one,new Color(.79f,.91f,.93f));
+            lip.SetParent(cup,false);
+            lip.GetComponent<MeshFilter>().sharedMesh=Revolve("Rim",new Vector2(.028f,.042f),new Vector2(.029f,.048f),
+                new Vector2(.0285f,.0504f),new Vector2(.027f,.051f),new Vector2(.025f,.05f),new Vector2(.0247f,.046f));
             Band(-.046f, .057f, .003f, Color.white);
             for (int i = -2; i <= 2; i++) Band(i * .005f, .0566f, .0012f, new Color(.32f, .79f, .76f));
             guide = new GameObject("Target silhouette", typeof(MeshFilter), typeof(MeshRenderer));
@@ -112,7 +118,7 @@ namespace Neuralife.VirtualHand.RehabGlove
         {
             side = info.hand == SeatedHandSide.Right ? 1 : 0;
             both = info.task == Exercise.Both || info.kind == InputKind.Mirror;
-            task = info.task;
+            task = info.task; generation++;fixedContact=info.contact && (task==Exercise.Ball||task==Exercise.Opposition);
             for (int i = 0; i < 2; i++)
             {
                 float sign = i == 0 ? -1 : 1;
@@ -124,12 +130,14 @@ namespace Neuralife.VirtualHand.RehabGlove
             cup.gameObject.SetActive(task == Exercise.Cup);
             target.shape = task == Exercise.Cup ? GraspGeometryTarget.SurfaceShape.Cylinder : GraspGeometryTarget.SurfaceShape.Sphere;
             target.cylinderHeightM = .096f; target.cylinderRadiusM = .028f;
-            target.sphereRadiusM = task == Exercise.Opposition ? .014f : .036f;
+            target.sphereRadiusM = task == Exercise.Opposition ? .016f : .036f;
             var w = wrists[side];
-            target.transform.position = w.TransformPoint(task == Exercise.Opposition ? new Vector3((side == 1 ? -1 : 1) * .031f, -.068f, .146f) :
-                task == Exercise.Cup ? new Vector3((side == 1 ? 1 : -1) * .021f, -.071f, .090f) : FoamCenter(side, 0));
+            target.transform.position = w.TransformPoint(task == Exercise.Opposition ? new Vector3((side == 1 ? -1 : 1) * .033f, -.068f, .144f) :
+                task == Exercise.Cup ? new Vector3((side == 1 ? 1 : -1) * .021f, -.071f, .090f) : BallPoint());
             target.transform.rotation = cup.rotation = w.rotation * Quaternion.Euler(0, 0, side == 1 ? -90 : 90);
             ball.position = cup.position = target.transform.position;
+            ball.localScale=Vector3.one*(2*target.sphereRadiusM);
+            soft.Reset(!fixedContact);PlaceMount();
             Contact = "虚拟动作示意"; sampleAt = 0;
             BakeGuide(0);
             PositionCamera();
@@ -138,38 +146,11 @@ namespace Neuralife.VirtualHand.RehabGlove
         void PositionCamera()
         {
             var center = new Vector3(0, .018f, .09f);
-            var angle = view == 1 ? new Vector3(.38f, .15f, -.025f) : view == 2 ? new Vector3(0, .2f, -.36f) :
+            var angle = view == 1 ? new Vector3(side==1?-.36f:.36f, .13f, -.055f) : view == 2 ? new Vector3(0, .2f, -.36f) :
                 new Vector3(.102f, .35f, -.162f);
             camera.transform.position = center + angle * (both ? 1.32f : 1);
             camera.transform.LookAt(center);
             camera.transform.position -= camera.transform.right * (both ? .097f : .071f);
-        }
-        // Wrist-local support measured on the open-to-flexed Elena palm. This is
-        // a foam visual model only. It never writes to the wrist or to the score.
-        static Vector3 FoamCenter(int side, float bend) => new Vector3(
-            side == 1 ? .005f : -.005f, -.0611f - .0036f * bend * bend, .090f + .0022f * bend);
-
-        public void Draw(float[] pose)
-        {
-            float compression = Mathf.Max(pose);
-            if (task == Exercise.Ball)
-                ball.position = target.transform.position = wrists[side].TransformPoint(FoamCenter(side, compression));
-            target.sphereRadiusM = task == Exercise.Opposition ? .014f : .036f - .004f * compression;
-            ball.localScale = 2 * target.sphereRadiusM * Vector3.one;
-            if (guide.activeSelf != Guide) guide.SetActive(Guide);
-            if (Time.unscaledTime < sampleAt) return;
-            bool changed = sampleAt == 0;
-            for (int i = 0; i < 5; i++) changed |= Mathf.Abs(sampled[i] - pose[i]) > .00005f;
-            if (!changed) return;
-            System.Array.Copy(pose, sampled, 5);
-            sampleAt = Time.unscaledTime + .10f;
-            if (!ball.gameObject.activeSelf && !cup.gameObject.activeSelf) { Contact = "手型估算"; return; }
-            if (skin[side].TrySampleAllClosestSurfaces(target, out var samples))
-            {
-                float a = samples[0].Surface.SignedDistanceM * 1000, b = samples[1].Surface.SignedDistanceM * 1000;
-                Contact = $"虚拟表面间距   拇指 {a:F1}   食指 {b:F1} mm";
-            }
-            else Contact = "表面接触待验证";
         }
     }
 }

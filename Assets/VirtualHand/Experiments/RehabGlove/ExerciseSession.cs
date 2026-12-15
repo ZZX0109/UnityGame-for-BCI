@@ -41,6 +41,15 @@ namespace Neuralife.VirtualHand.RehabGlove
         public string Feedback {get;private set;}="";
         public double LastOverlap {get;private set;}
         public void End(string reason)=>Ledger.End(reason);
+        public readonly ContactSupport Support=new();
+        public string ObjectId=>Info.task==Exercise.Opposition?"pinch32":"foam72";
+        double evidenceTime=double.NaN;
+        public void Sense(GloveFrame f,PadContact[] pads,float minimum)
+        {
+            evidenceTime=f.TimeS;
+            if(minimum< -2 || pads==null||pads.Length<6)Support.Cancel("deep");
+            else Support.Observe(f.TimeS,pads,ObjectId,pads[0].generation,Info.hand,Info.task==Exercise.Opposition);
+        }
         public bool Legacy {get;}
         
         public int Done { get; private set; }
@@ -59,7 +68,7 @@ namespace Neuralife.VirtualHand.RehabGlove
         {
             if (Stage == Phase.Complete) return;
             if (Reason.Length == 0 && reason != "pause") Interruptions++;
-            Ledger.End(reason);pair.Reset();LastOverlap=0;
+            Ledger.End(reason);pair.Reset();Support.Reset();evidenceTime=double.NaN;LastOverlap=0;
             pendingPrimary = pendingOther = null;
             Reason = reason;
             previous = other = double.NaN;
@@ -131,6 +140,12 @@ namespace Neuralife.VirtualHand.RehabGlove
                     open &= opposite <= Info.release;
                     break;
             }
+            if(Info.contact)
+            {
+                if(a.TimeS!=evidenceTime||Support.State==ContactSupport.Evidence.Cancelled)
+                { Break("contact_lost");return; }
+                open=Support.Clear; good=Support.Stable && (Info.task!=Exercise.Opposition || good);
+            }
             previous = a.TimeS; Reason = "";
             Feedback=Info.task==Exercise.Cup?(mean>.85f?"握合过度":mean<.45f?"低于持杯范围":"保持区间"):
                 Info.task==Exercise.Finger && !good && !open?"非目标指联动或弯曲不足":
@@ -159,7 +174,12 @@ namespace Neuralife.VirtualHand.RehabGlove
                     }
                     break;
                 case Phase.Release:
-                    if(open){Stage=Phase.Confirm;if(trial!=null)trial.release=a.TimeS;pair.Reset();if(both)pair.Advance(a.TimeS,b.TimeS);}
+                    if(Info.contact && open)
+                    {
+                        if(trial!=null)trial.release=a.TimeS;
+                        Ledger.End("complete");Held=0;Stage=++Done>=Info.goal?Phase.Complete:Phase.Approach;
+                    }
+                    else if(open){Stage=Phase.Confirm;if(trial!=null)trial.release=a.TimeS;pair.Reset();if(both)pair.Advance(a.TimeS,b.TimeS);}
                     break;
                 case Phase.Confirm:
                     if (!open) { Held = 0; Stage = Phase.Release; }

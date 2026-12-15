@@ -36,6 +36,11 @@ namespace Neuralife.VirtualHand.RehabGlove
         Text[] fingers = new Text[5];
         Image[] bars = new Image[5];
         GameObject menu, live, results, playback, diagnostics;
+        Button taskMode, thumbOnly, slow;
+        Image rail;
+        Text trialView;
+        readonly Button[] tasks=new Button[5];
+        GameObject dial;
         Button nextTask, nextMode, nextSide, disconnect, pause, hold, other, stopReplay, exportLocation, goal;
         static readonly string[] names = { "握球训练", "单指训练", "拇食指协同", "持杯训练", "双手协作" };
         static readonly string[] modes = { "手动模拟", "标准示范", "自由波形", "镜像目标", "只读设备" };
@@ -113,15 +118,16 @@ namespace Neuralife.VirtualHand.RehabGlove
             status = Label(canvas, "", 50, 131, 268, 32, 17, Blue);
             title = Label(canvas, "", 50, 166, 264, 52, 32, Ink);
             subtitle = Label(canvas, "", 50, 222, 260, 66, 18, Ink);
+            dial=Group("Dial");
             var circle = Shape(true);
             foreach (var color in new[] { Pale, Blue })
             {
-                ring = Panel(canvas, 106, 302, 148, 148, color);
+                ring = Panel(dial.transform, 106, 302, 148, 148, color);
                 ring.sprite = circle; ring.type = Image.Type.Filled; ring.fillMethod = Image.FillMethod.Radial360;
                 ring.fillOrigin = (int)Image.Origin360.Top;
             }
-            progress = Label(canvas, "", 104, 338, 152, 53, 34, Ink, true);
-            clock = Label(canvas, "", 104, 388, 152, 32, 15, Ink, true);
+            progress = Label(dial.transform, "", 104, 338, 152, 53, 34, Ink, true);
+            clock = Label(dial.transform, "", 104, 388, 152, 32, 15, Ink, true);
             alert = Label(canvas, "", 355, 99, 875, 44, 19, Col("9C381A"), true);
             Panel(canvas, 356, 609, 900, 87, Color.white);
             hint = Label(canvas, "", 380, 619, 852, 36, 20, Ink, true);
@@ -129,7 +135,13 @@ namespace Neuralife.VirtualHand.RehabGlove
 
             menu = Group("Prepare");
             var p = menu.transform;
-            nextTask = ActionButton(p, "Task", "", 48, 474, 264, 44, () => { info.task = (Exercise)(((int)info.task + 1) % 5); ResetPage(); });
+            for(int i=0;i<5;i++)
+            {
+                int index=i;
+                tasks[i]=ActionButton(p,"Task"+i,names[i],48,298+34*i,264,30,()=>{info.task=(Exercise)index;info.contact=false;ResetPage();});
+            }
+            taskMode=ActionButton(p,"Contact","",48,474,264,44,()=>{info.contact=!info.contact;ResetPage();});
+            nextTask=ActionButton(p,"Task","下一项",48,474,264,44,()=>{info.task=(Exercise)(((int)info.task+1)%5);ResetPage();});
             nextMode = ActionButton(p, "Mode", "", 48, 528, 160, 44, () => { info.kind = (InputKind)(((int)info.kind + 1) % (sensor == null ? 4 : 5)); ResetPage(); });
             nextSide = ActionButton(p, "Side", "", 218, 528, 94, 44, () => { info.hand = GloveMirror.Other(info.hand); ResetPage(); });
             ActionButton(p, "Start", "开始训练", 48, 584, 264, 52, Begin, true);
@@ -141,6 +153,8 @@ namespace Neuralife.VirtualHand.RehabGlove
             other = ActionButton(p, "Other", "按住另一侧", 48, 537, 264, 38, () => { });
             other.gameObject.AddComponent<PressPad>().change = x => Second = x;
             disconnect = ActionButton(p, "Link", "模拟断线", 48, 537, 264, 38, ToggleLink);
+            thumbOnly=ActionButton(p,"Thumb","仅弯拇指",356,551,149,43,()=>{});
+            thumbOnly.gameObject.AddComponent<PressPad>().change=x=>thumbPress=x;
             pause = ActionButton(p, "Pause", "暂停", 48, 584, 126, 42, Pause);
             ActionButton(p, "Reset", "重置", 186, 584, 126, 42, ResetPage);
             ActionButton(p, "End", "结束并查看结果", 48, 638, 264, 42, () => Finish("ended"));
@@ -152,12 +166,19 @@ namespace Neuralife.VirtualHand.RehabGlove
             ActionButton(p, "Compare", "前后对比", 186, 578, 126, 43, () => Compare(false));
             ActionButton(p,"Pick","选择基线",48,633,130,47,SelectBaseline);
             ActionButton(p, "Again", "再次训练", 186, 633, 126, 47, ResetPage, true);
+            trialView=Label(p,"",375,146,325,245,17,Ink);
+            var report=Panel(p,356,135,360,262,new Color(1,1,1,.96f));
+            report.transform.SetAsFirstSibling();
             playback = Group("Review"); p = playback.transform;
             stopReplay = ActionButton(p, "StopReplay", "暂停", 48, 480, 126, 45, Pause);
             ActionButton(p, "Restart", "重播", 186, 480, 126, 45, () => Play(Folder));
             ActionButton(p, "Previous", "历史记录", 48, 538, 126, 45, History);
             ActionButton(p, "NextExample", "下一样例", 186, 538, 126, 45, Example);
-            ActionButton(p, "Back", "返回训练", 48, 615, 264, 54, ResetPage, true);
+            slow=ActionButton(p,"Speed","慢放",48,590,126,40,()=>speed=speed==1?.5f:1);
+            ActionButton(p,"GoGap","跳到中断",186,590,126,40,JumpGap);
+            Panel(p,385,596,840,6,Col("CAD9ED"));
+            rail=Panel(p,385,596,0,6,Blue);
+            ActionButton(p, "Back", "返回训练", 48, 639, 264, 42, ResetPage, true);
 
             diagnostics = Group("Data"); p = diagnostics.transform;
             Panel(p, 960, 120, 296, 479, Color.white);
@@ -190,6 +211,19 @@ namespace Neuralife.VirtualHand.RehabGlove
                     else notice = "编辑器中请打开 " + route;
                 });
             }
+        }
+        string RowsText()
+        {
+            int total=score.Ledger.Rows.Count;
+            string rows=total==0?"暂无尝试":$"共尝试 {total} 次    完成 {Count} 次";
+            foreach(var t in score.Ledger.Rows.GetRange(Math.Max(0,total-6),Math.Min(6,total)))
+            {
+                string reason=t.outcome switch {
+                    "complete"=>"已完成","disconnect"=>"模拟断线","pause"=>"暂停","below_target"=>"未达到要求","short_hold"=>"保持不足",
+                    "slip"=>"握持超时","ended"=>"提前结束","reset"=>"复位","contact_lost"=>"接触失效",_=>"输入中断"};
+                rows+=$"\n{t.id:00}   "+(t.target>=0?fingersCN[t.target]+"  ":"")+$"{reason}     保持 {t.held:F2} 秒";
+            }
+            return rows;
         }
         static void Set(Button b, string value) => b.GetComponentInChildren<Text>(true).text = value;
         const int Width = 242, Height = 44;
@@ -245,6 +279,11 @@ namespace Neuralife.VirtualHand.RehabGlove
                 done = State == Page.Result, both = info.task == Exercise.Both;
             menu.SetActive(ready); live.SetActive(State == Page.Live || paused); results.SetActive(done);
             playback.SetActive(playing); diagnostics.SetActive(debug);
+            dial.SetActive(!ready);
+            bool selectable=(info.task==Exercise.Ball||info.task==Exercise.Opposition)&&info.kind!=InputKind.Mirror;
+            taskMode.gameObject.SetActive(selectable);nextTask.gameObject.SetActive(!selectable);
+            thumbOnly.gameObject.SetActive(info.contact&&info.kind==InputKind.Manual);
+            thumbOnly.interactable=!paused&&!lost;
             if (Time.unscaledTime < nextDraw) return;
             nextDraw = Time.unscaledTime + .045f;
             string hand = Side == 1 ? "右手" : "左手";
@@ -273,7 +312,17 @@ namespace Neuralife.VirtualHand.RehabGlove
             ring.fillAmount = done ? (float)Count / goalCount : score?.Fraction ?? 0;
             progress.text = Count + " / " + goalCount;
             clock.text = Current == Phase.Hold || Current == Phase.Confirm ? $"{score.Held:F1} 秒" : $"{(int)elapsed / 60:00}:{(int)elapsed % 60:00}";
-            Set(nextTask, names[(int)info.task] + "     ›"); Set(nextMode, modes[(int)info.kind] + "  ›"); Set(nextSide, hand + "  ›");
+            if(ready)
+            {
+                for(int i=0;i<5;i++)
+                {
+                    bool current=i==(int)info.task;
+                    tasks[i].image.color=current?Col("D4E7FA"):Col("F3F6FB");
+                    Set(tasks[i],(current?"●  ":"")+names[i]);
+                }
+                Set(taskMode,info.contact?"虚拟接触训练   ›":info.task==Exercise.Ball?"屈伸训练   ›":"协同弯曲   ›");
+            }
+            Set(nextTask,"切换下一项  ›"); Set(nextMode, modes[(int)info.kind] + "  ›"); Set(nextSide, hand + "  ›");
             Set(pause, paused ? "继续" : "暂停"); Set(disconnect, lost ? "恢复模拟输入" : "模拟断线");
             Set(stopReplay, freeze ? "继续" : "暂停"); Set(exportLocation, useDesktop ? "位置：桌面" : "位置：本地");
             Set(goal, stage.Guide ? "关闭提示" : "目标提示");
@@ -303,7 +352,38 @@ namespace Neuralife.VirtualHand.RehabGlove
                 if (!playing) hint.text = Measured ? "请检查输入源与标定" : "点击「恢复模拟输入」，重新张开后再握合";
             }
             if (playing && replay.Ended) hint.text = "回放结束   /   已按原始时间轴复核阶段和次数";
-            if (done) details.text = $"有效指对 {result.pairs} / 10    ·    " + (result.pairs == 0 ? "无法评估独立性，" + result.exclusion : "弯曲独立指数 " + result.independence) + "    /    设备助力未知";
+            if (playing)
+            {
+                Set(slow,speed==1?"慢放 0.5x":"恢复 1x");
+                rail.rectTransform.sizeDelta=new Vector2(840*Mathf.Clamp01((float)(elapsed/Math.Max(.001,replay.Result.seconds))),6);
+                if(replay.Ended)hint.text="回放结束   /   "+replay.Grade+(info.contact?"，仅复算已记录的接触证据":"");
+                else hint.text=$"回放  {elapsed:F1} / {replay.Result.seconds:F1} 秒     {speed:F1}x     原始、处理与显示值可在数据页查看";
+            }
+            if(info.contact && !done && !warning && !paused)
+            {
+                title.text=ready?"虚拟接触训练":prompt;
+                subtitle.text=info.task==Exercise.Ball?"拇指与至少两指对向接触\n稳定后保持 1 秒，再分离":"拇指、食指从两侧触球\n稳定后保持 1 秒，再分离";
+                if(!playing && info.kind==InputKind.Manual)
+                    hint.text=ready?"选择模式后开始训练   ·   固定托架上的虚拟接触，不测量握力":
+                        score?.Support.Reason switch
+                        {
+                            "opposition"=>"触到球了，还需要从不同方向支撑。松开后按住握合按钮。",
+                            "thumb"=>"请让拇指和其他手指一起接近球面",
+                            "supported"=>Current==Phase.Release?"已达标，请松开，等指腹与球面分离":"多点支撑已形成，请继续保持",
+                            "settling"=>"保持接触，正在确认稳定性",
+                            _=>"按住蓝色按钮对握   ·   可先试「仅弯拇指」，观察局部触碰"
+                        };
+                if(!ready)details.text=stage.Contact+"     /     "+(score.Support.Stable?"对向支撑":"固定球面");
+            }
+            else if(ready&&selectable)hint.text="点击左侧模式按钮切换屈伸与接触   ·   半透明球只作动作参照";
+            if(done)
+            {
+                trialView.text=RowsText();
+                hint.text=result.exclusionPolicy!=""?"记录已保留   ·   "+result.exclusionPolicy:"已记录   ·   可查看回放，或选择同条件基线进行对照";
+                details.text=$"屈伸 {result.flexCount} 次   ·   虚拟接触 {result.contactCount} 次   ·   "+(verified?"原始重算一致":"未完成核验")+"   ·   握力未测";
+                if(info.task!=Exercise.Ball&&!info.contact)details.text=$"{names[(int)info.task]}  {Count} 次   ·   "+(verified?"原始重算一致":"未完成核验");
+            }
+            if (done && info.task==Exercise.Finger) details.text = $"有效指对 {result.pairs} / 10    ·    " + (result.pairs == 0 ? "无法评估独立性，" + result.exclusion : "弯曲独立指数 " + result.independence) + "    /    设备助力未知";
             if (debug)
             {
                 float[] raw = playing ? (Side == 0 ? replay.RawL : replay.RawR) : runtime.Processed[Side] != null ? runtime.Raw[Side]?.Bend : null;

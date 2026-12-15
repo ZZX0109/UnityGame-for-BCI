@@ -8,7 +8,7 @@ using System.IO;
 namespace Neuralife.VirtualHand.RehabGlove
 {
     // Opt-in standalone acceptance. Dispatch the same events as the pointer input module.
-    public class PracticeReview : MonoBehaviour
+    public partial class PracticeReview : MonoBehaviour
     {
         GloveHud h;
         string folder;
@@ -34,6 +34,7 @@ namespace Neuralife.VirtualHand.RehabGlove
             Directory.CreateDirectory(dir);
             double start = Time.realtimeSinceStartupAsDouble;
             int last = -1;
+            File.WriteAllText(Path.Combine(folder,"video-clock.csv"),"tick10,wall_sec,page,phase,count,thumb_mm,index_mm,middle_mm,ring_mm,little_mm,dent_mm,mask,stable_s\n");
             while (true)
             {
                 yield return new WaitForEndOfFrame();
@@ -42,6 +43,11 @@ namespace Neuralife.VirtualHand.RehabGlove
                 var tex = ScreenCapture.CaptureScreenshotAsTexture();
                 File.WriteAllBytes(Path.Combine(dir, tick.ToString("D5") + ".jpg"), tex.EncodeToJPG(87));
                 Destroy(tex);
+                var p=h.Stage.Pads;
+                var g=h.Scoring?.Support;
+                bool valid=h.State==GloveHud.Page.Live && p[0].valid && g!=null && g.State!=ContactSupport.Evidence.Cancelled;
+                string gaps=valid?FormattableString.Invariant($"{p[0].gap},{p[1].gap},{p[2].gap},{p[3].gap},{p[4].gap}"):",,,,";
+                File.AppendAllText(Path.Combine(folder,"video-clock.csv"),FormattableString.Invariant($"{tick},{Time.realtimeSinceStartupAsDouble-start},{h.State},{h.Current},{h.Count},{gaps},{h.Stage.PeakMm},{g?.Mask},{g?.StableSeconds}\n"));
                 last = tick;
             }
         }
@@ -49,7 +55,7 @@ namespace Neuralife.VirtualHand.RehabGlove
         {
             var o = GameObject.Find(id);
             if (!o || !o.GetComponent<Button>().interactable) throw new Exception("Inactive " + id);
-            ExecuteEvents.Execute(o, new PointerEventData(EventSystem.current), ExecuteEvents.pointerClickHandler);
+            ExecuteEvents.Execute(o, Pointer(o), ExecuteEvents.pointerClickHandler);
         }
         void Press(bool down)
         {
@@ -58,9 +64,9 @@ namespace Neuralife.VirtualHand.RehabGlove
             if (down) ExecuteEvents.Execute(o, e, ExecuteEvents.pointerDownHandler);
             else ExecuteEvents.Execute(o, e, ExecuteEvents.pointerUpHandler);
         }
-        IEnumerator Shot(string name)
+        IEnumerator Shot(string name,float delay=.18f)
         {
-            yield return new WaitForSecondsRealtime(.18f);
+            yield return new WaitForSecondsRealtime(delay);
             yield return new WaitForEndOfFrame();
             var tex = ScreenCapture.CaptureScreenshotAsTexture();
             File.WriteAllBytes(Path.Combine(folder, name + ".png"), tex.EncodeToPNG());
@@ -77,6 +83,11 @@ namespace Neuralife.VirtualHand.RehabGlove
             yield return new WaitForSecondsRealtime(.7f);
             if (Array.IndexOf(args, "-record") >= 0) StartCoroutine(Record());
             yield return Shot("open");
+            if (Array.IndexOf(args,"-contactReview")>=0)
+            {
+                yield return Survey(Array.IndexOf(args,"-leftHand")>=0,Array.IndexOf(args,"-smallBall")>=0);
+                yield return new WaitForSecondsRealtime(.35f);Application.Quit(failed?2:0);yield break;
+            }
             if (Array.IndexOf(args, "-poses") >= 0)
             {
                 Click("Goal"); yield return Shot("guide"); Click("Goal");
@@ -89,7 +100,7 @@ namespace Neuralife.VirtualHand.RehabGlove
                 Click("Side"); yield return Shot("left"); Click("Side");
                 for (int k = 0; k < 5; k++)
                 {
-                    if (k > 0) Click("Task");
+                    if(k>0)Click("Task"+k);
                     Click("Start"); yield return new WaitForSecondsRealtime(.3f);
                     if (k == 4) ExecuteEvents.Execute(GameObject.Find("Other"), new PointerEventData(EventSystem.current) { pointerId = 194 }, ExecuteEvents.pointerDownHandler);
                     Press(true);
@@ -103,7 +114,7 @@ namespace Neuralife.VirtualHand.RehabGlove
                     if (h.Count != 1) { failed = true; Debug.LogError("Cycle failed " + k); }
                     Click("Reset");
                 }
-                Click("Task"); Click("Mode");
+                Click("Task0"); Click("Mode");
                 for (int trial = 0; trial < 2; trial++)
                 {
                     Click("Start"); yield return new WaitForSecondsRealtime(12.8f);
