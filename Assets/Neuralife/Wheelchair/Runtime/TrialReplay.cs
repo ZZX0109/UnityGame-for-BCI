@@ -68,6 +68,8 @@ namespace Neuralife.Wheelchair
             {
                 var r = line.Split(',');
                 if (r.Length != 8 || r[0] != TrialId) throw new InvalidDataException("Invalid replay event");
+                if (PhysicalTable && (r[3] == "choice_start" || r[3] == "choice_end"))
+                    boundaries.Enqueue((long.Parse(r[1],CultureInfo.InvariantCulture),r[3]));
                 if (PhysicalTable && (r[3] == "table_enter" || (r[3] == "table_exit" && r[6] != "dock_lost")))
                 {
                     string action = r[3] == "table_enter" ? "enter" : r[6] == "interrupted" ? "interrupt" : "exit";
@@ -100,6 +102,10 @@ namespace Neuralife.Wheelchair
                         c.direction.sqrMagnitude < 1.01f && c.origin.sqrMagnitude < float.PositiveInfinity &&
                         c.pointer.sqrMagnitude < float.PositiveInfinity) || c.reset < 0 || c.reset > 3 ||
                         (c.pressed && !c.held)) throw new InvalidDataException("Invalid pointer command");
+                }
+                else if (c.IsChoice)
+                {
+                    if (!PhysicalTable || !c.ValidChoice) throw new InvalidDataException("Invalid cup selection");
                 }
                 else if (c.action != "enter" && c.action != "exit" && c.action != "interrupt")
                     throw new InvalidDataException("Unknown table command");

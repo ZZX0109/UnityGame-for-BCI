@@ -24,12 +24,13 @@ nav button[aria-current=true]{background:#0a706e;color:white}
 nav button span:first-child{font:14px ui-monospace,monospace}nav button span:last-child{font-size:13px;opacity:.85}
 #grasp{margin:0 0 16px;padding:14px 18px}
 #grasp>div{border-top:1px solid #e1e9ec;padding:10px 0 4px;margin-top:8px}
+#grasp .selection{background:#eff5fa;padding:12px 15px;border:none;border-radius:10px}
 #grasp button{background:#e5f4f2;color:#085954;font-size:14px;margin:6px 6px 3px 0;padding:5px 9px}
 #grasp button:hover{background:#c8e7e2}#grasp p{overflow-wrap:anywhere}
 footer{overflow-wrap:anywhere}footer p{margin-top:5px}
 @media(max-width:760px){article{grid-template-columns:1fr}#panel{height:370px}header{flex-wrap:wrap}svg{height:460px;max-height:60vh}.controls{gap:4px}.controls button,.controls select{padding:6px 8px}}
 </style></head><body><main>
-<header><div><b>NEURALIFE　/　室内轮椅</b><h1>驾驶与取放回放</h1></div><span id="badge"></span></header>
+<header><div><b>NEURALIFE　/　室内轮椅</b><h1>驾驶、目标选择与取放</h1></div><span id="badge"></span></header>
 <p id="summary"></p>
 <article><section>
 <figure><svg viewBox="0 0 420 560" role="img" aria-label="X、Z 世界坐标俯视图，显示导出的车轴轨迹与航向">
@@ -59,7 +60,7 @@ footer{overflow-wrap:anywhere}footer p{margin-top:5px}
 </section>
 <aside><section id="state"><small id="clock"></small><h2 id="action"></h2><p id="look"></p><p id="item"></p></section>
 <section id="panel"><div class="row"><h2>事件导航</h2><small id="count"></small></div><nav id="events" aria-label="点击定位事件"></nav></section></aside></article>
-<section id="grasp" hidden><h2>虚拟手物理取放 · Unity 模拟</h2>
+<section id="grasp" hidden><h2>目标选择与虚拟手物理取放 · Unity 模拟</h2>
 <small>选取下方阶段可跳转至对应事件。接触与约束时长按物理步计算，观察提前量按 Unity 单调时钟计算。</small></section>
 <footer><p id="sources"></p><p>按记录的物理步播放，虚线是完整路线。车轴点来自 Unity 世界坐标 X、Z 和航向角。杯子仅标记最近一次有记录的位置，不对手指姿态或受力进行推断。</p>
 <p>观察只按 Unity 单调时间匹配事件之前 150 ms 内的有效目标。物理步时间与单调时钟独立。模拟输入和回放不能验证真机眼动或物理抓取。</p><p id="metadata"></p></footer>
@@ -69,9 +70,12 @@ footer{overflow-wrap:anywhere}footer p{margin-top:5px}
 'use strict';
 const $=id=>document.getElementById(id), set=(id,v)=>$(id).textContent=v;
 const s=JSON.parse($('record').textContent), f=s.frames, e=s.events, last=f.length-1;
-const names={drive_enabled:'启用驾驶',drive_disabled:'停止驾驶',input_valid:'输入有效',input_lost:'输入中断',door_cleared:'通过门框',door_width:'调整门宽',blocked_start:'行进受阻',blocked_end:'受阻结束',park:'主动驻车',docked:'已停靠',dock_cancelled:'撤销停靠',table_enter:'进入取物模式',table_exit:'退出取物模式',table_denied:'暂不可取物',cup_reset:'重置杯子',cup_attempt:'尝试拿杯',cup_contact:'接触杯子',cup_held:'持有杯子',cup_transported:'搬运到杯垫',cup_released:'释放杯子',cup_settled:'落稳',cup_lifted:'抬起杯子',cup_placed:'放回杯子',cup_failed:'取放失败',desktop_mode:'切换控制方式'};
+const names={drive_enabled:'启用驾驶',drive_disabled:'停止驾驶',input_valid:'输入有效',input_lost:'输入中断',door_cleared:'通过门框',door_width:'调整门宽',blocked_start:'行进受阻',blocked_end:'受阻结束',park:'主动驻车',docked:'已停靠',dock_cancelled:'撤销停靠',table_enter:'进入取物模式',table_exit:'退出取物模式',table_denied:'暂不可取物',choice_start:'提示目标',choice_end:'选择结果',cup_reset:'重置杯子',cup_attempt:'尝试拿杯',cup_contact:'接触杯子',cup_held:'持有杯子',cup_transported:'搬运到杯垫',cup_released:'释放杯子',cup_settled:'落稳',cup_lifted:'抬起杯子',cup_placed:'放回杯子',cup_failed:'取放失败',desktop_mode:'切换控制方式'};
 const reasons={position:'位置超出范围',heading:'航向偏差过大',in_zone:'位于停靠区',before_door:'尚未过门',not_docked:'尚未停靠',interrupted:'输入中断',out_of_reach:'超出范围',missed:'未命中',no_contact:'未接触',no_binding:'未形成约束',not_carried:'未完成搬运',incomplete_evidence:'阶段记录不全',missing_end:'缺少结束事件',mixed_identity:'对象、手侧或约束不一致',lost_grip:'失去抓握',lost_constraint:'约束丢失',slipped:'滑脱',invalid_contact:'接触无效',unstable:'未能落稳',not_lifted:'未抬起',off_pad:'偏离放置区',dropped:'提前松手',left:'左侧',right:'右侧',center:'中间'};
-const source={HeadDirection:'头向',SimulatedMouse:'模拟鼠标',OpenXREye:'OpenXR 眼动通道',Off:'关闭'};
+Object.assign(reasons,{start:'开始选择',confirmed:'已确认',wrong_target:'选择错误',wrong_cup:'抓错杯子',placed:'指定杯落稳',miss:'未选中',cancelled:'取消',timeout:'超时',
+  no_grasp:'未发起抓取',incomplete_cycle:'联动未完成',completed:'完整联动',replayed:'回放复现放置',cup_reset:'已重置',
+  choice_start:'已更换提示',input_lost:'输入中断',table_enter:'新一轮停靠',dock_cancelled:'停靠已取消',hand:'手动握杆'});
+const source={MouseProxy:'鼠标确认',RightController:'右手柄确认',None:'未使用',HeadDirection:'头向',SimulatedMouse:'模拟鼠标',OpenXREye:'OpenXR 眼动通道',Off:'关闭'};
 const label=r=>lookup(names,r.event);
 const sec=t=>(t/1e6).toFixed(2)+' s', pos=v=>v.toFixed(3);
 const lookup=(a,k)=>Object.hasOwn(a,k)?a[k]:k;
@@ -94,16 +98,44 @@ const buttons=e.map((r,j)=>{
   $('events').append(button); return button;
 });
 // Keep the event index even for simultaneous touches in one physics step.
-const physical=s.physical_attempts, tasks=s.table_sessions;
+const physical=s.physical_attempts, tasks=s.table_sessions, linked=s.linked_attempts||[];
+const slot=n=>['未命中','左侧蓝杯','中间金杯','右侧粉杯'][n]||'未知';
+const mode=c=>(c.replayed?'原试次 · ':'')+lookup(source,c.assist)+(c.assisted?'辅助':'');
+function stageButtons(box,stages){
+  for(const idx of Object.values(stages)){
+    const button=document.createElement('button');
+    button.textContent=label(e[idx])+' '+sec(e[idx].t_us);
+    button.onclick=()=>buttons[idx].click();
+    box.append(button);
+  }
+}
 const lookText=g=>{
   if(!g) return '缺测';
   const age=g.event_input_age_s;
   const fresh=age==null?'输入年龄未知':('输入年龄 '+(age*1000).toFixed(1)+' ms'+(g.fresh_input?'':'（已过期）'));
   return lookup(source,g.source)+' / '+g.target+' · 读取提前 '+(g.lead_s*1000).toFixed(1)+' ms · '+fresh;
 };
-if(physical.length){
+if(physical.length||linked.length){
   const panel=$('grasp');
   panel.hidden=false;
+  if(linked.length) $('summary').textContent+='　指定杯落稳 '+s.linked_placements+' 次　重握后恢复驾驶 '+s.linked_cycles+' 次';
+  linked.forEach(c=>{
+    const box=document.createElement('div'), heading=document.createElement('b'), line=document.createElement('p');
+    box.className='selection';
+    heading.textContent='选择 '+c.attempt+'　'+lookup(reasons,c.result)+'　'+mode(c);
+    line.textContent='提示 '+slot(c.requested)+'　候选 '+slot(c.candidate)+'　确认 '+slot(c.selected)+
+      (c.matched?'　杯体 '+c.body_id+' → 青色杯垫':'')+(c.physical_attempt?'　取放记录 '+c.physical_attempt:'');
+    box.append(heading,line);
+    stageButtons(box,c.stage_events);
+    const grasp=physical[c.physical_attempt-1];
+    if(grasp) stageButtons(box,{attempt:grasp.stage_events.attempt});
+    if(c.linked_cycle){
+      const t=tasks[c.table_session-1].regripped_us;
+      const j=e.findIndex(r=>r.t_us===t && r.event==='drive_enabled' && r.reason==='hand');
+      if(j>=0) stageButtons(box,{grip:j});
+    }
+    panel.append(box);
+  });
   physical.forEach((a,n)=>{
     const box=document.createElement('div'), heading=document.createElement('b');
     const table=tasks[a.table_session-1];
@@ -111,18 +143,13 @@ if(physical.length){
     const result=a.outcome==='placed'?'落垫成功':(a.outcome==='failed'?'失败':'未完成')+' · '+lookup(reasons,a.reason);
     heading.textContent='第 '+(n+1)+' 次　'+result+'　'+lock;
     box.append(heading,document.createElement('br'));
-    for(const [stage,idx] of Object.entries(a.stage_events)){
-      const button=document.createElement('button');
-      button.textContent=label(e[idx])+' '+sec(e[idx].t_us);
-      button.onclick=()=>buttons[idx].click();
-      box.append(button);
-    }
+    stageButtons(box,a.stage_events);
     function note(text){const p=document.createElement('p');p.textContent=text;box.append(p)}
     const fingers=[...new Set(a.contacts.map(c=>c.finger).filter(Boolean))];
     const time=v=>v==null?'缺测':v.toFixed(3)+' s';
     note('首触前观察　'+lookText(a.precontact_look));
     note('触指 '+(fingers.join('、')||'未记录')+'　约束 '+(a.binding||'未记录')+'　接触至持有 '+time(a.contact_to_hold_s)+'　释放至落稳 '+time(a.release_to_settle_s));
-    if(table && a.outcome==='placed'){
+    if(table && a.outcome==='placed' && !physical.slice(n+1).some(next=>next.table_session===a.table_session)){
       const step=t=>t==null?'未记录':sec(t);
       note('离桌 '+step(table.exit_us)+'　重新授权 '+step(table.reauthorized_us)+'　重握操纵杆 '+step(table.regripped_us)+'　恢复行驶 '+step(table.resumed_us));
     }
@@ -154,10 +181,14 @@ function draw(index,chosen){
   set('width','门宽 '+width.toFixed(2)+' m');
   for(const id of ['left','right']) $(id).setAttribute('width',1-width/2);
   $('right').setAttribute('x',width/2);
-  const a=history.find(a=>a.cup_m), p=a?.cup_m;
+  const latest=history.find(a=>a.cup_m || a.event==='choice_start' || a.event==='table_enter');
+  const a=latest?.cup_m?latest:null, p=a?.cup_m;
+  const choice=linked.find(c=>c.stage_events.choice_start===j || c.stage_events.choice_end===j);
   $('cup').setAttribute('visibility',p?'visible':'hidden');
   if(p){ $('cup').setAttribute('cx',p[0]); $('cup').setAttribute('cy',p[2]) }
-  set('item',a?'最近杯子事件　'+label(a)+(p?' · XYZ '+p.map(pos).join(', ')+' m':' · 坐标缺测'):'暂无取放记录');
+  if(choice){
+    set('item','提示 '+slot(choice.requested)+(r.event==='choice_start'?'':'　候选 '+slot(choice.candidate)+'　确认 '+slot(choice.selected)+'　'+mode(choice)));
+  }else set('item',a?'最近杯子事件　'+label(a)+(p?' · XYZ '+p.map(pos).join(', ')+' m':' · 坐标缺测'):'暂无取放记录');
 }
 function stop(){playing=false; cancelAnimationFrame(raf); set('play',i===last?'重播':'播放')}
 function run(now){

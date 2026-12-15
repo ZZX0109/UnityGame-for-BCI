@@ -9,7 +9,24 @@ namespace Neuralife.Wheelchair
     [Serializable]
     internal struct TableCommand
     {
-        public string trial_id, action;
+        public string trial_id, action, assist, reason;
+        public int attempt, requested, selected, candidate;
+        public bool IsChoice => action == "choice_start" || action == "choice_end";
+        public bool ValidChoice
+        {
+            get
+            {
+                if (!IsChoice || attempt < 1 || requested < 1 || requested > 3 ||
+                    selected < 0 || selected > 3 || candidate < 0 || candidate > 3) return false;
+                if (action == "choice_start") return selected == 0 && candidate == 0;
+                if (selected == 0) return assist == "None" && (reason == "cancelled" ||
+                    reason == "interrupted" || reason == "dock_lost" || reason == "timeout" ||
+                    reason == "miss" || reason == "shutdown");
+                if (reason != (requested == selected ? "confirmed" : "wrong_target")) return false;
+                return assist == "MouseProxy" || assist == "RightController" ||
+                    ((assist == "SimulatedMouse" || assist == "OpenXREye") && candidate == selected);
+            }
+        }
         public long physics_tick;
         public int sequence, reset;
         public Vector2 pointer;
@@ -94,6 +111,8 @@ namespace Neuralife.Wheelchair
             choice ??= new StreamWriter(Path.Combine(Folder,"choice.ndjson"));
             sample.trial_id = id;
             sample.frame = Time.frameCount;
+            sample.physics_tick = tick;
+            sample.t_us = us;
             sample.unity_time_s = Time.realtimeSinceStartupAsDouble;
             choice.WriteLine(JsonUtility.ToJson(sample));
             if (sample.@event == "end") choice.Flush();

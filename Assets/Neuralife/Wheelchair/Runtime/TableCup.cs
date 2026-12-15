@@ -9,7 +9,21 @@ namespace Neuralife.Wheelchair
         readonly WheelchairIndoor room;
         readonly SeatedDriver driver;
         readonly Transform cup, pad;
-        readonly Vector3 spawn;
+        readonly Vector3 spawn, originalPad;
+        readonly Color originalColor;
+        public Transform[] Options { get; private set; }
+        public int SelectedSlot { get; private set; }
+        public int Attempt { get; private set; }
+        int cue;
+        Plane carryPlane;
+        bool awaitingSelection;
+        public bool Guided => Attempt != 0;
+        public bool AwaitingSelection => awaitingSelection;
+        public string SelectionHint { get; private set; }
+        internal string LinkFields => Guided ? ";attempt="+Attempt+";target="+SelectedSlot+";pad=teal" : "";
+        internal static int BodyId(int slot) => slot switch {
+            1 => 403, 2 => 404, 3 => 405, _ => throw new System.ArgumentOutOfRangeException(nameof(slot))
+        };
         readonly Bounds table;
         readonly float radius, halfHeight, padRadius;
         // The baked Elena grip fits a 22 mm handle, not the 70 mm cup body.
@@ -36,6 +50,8 @@ namespace Neuralife.Wheelchair
             cup = room.transform.Find("Cup reference");
             pad = room.transform.Find("Placement pad");
             spawn = cup.position;
+            originalPad = pad.position;
+            originalColor = cup.GetComponent<Renderer>().material.color;
             table = room.transform.Find("Table").GetComponent<Renderer>().bounds;
             var size = cup.GetComponent<Renderer>().bounds.extents;
             radius = size.x;
@@ -68,13 +84,97 @@ namespace Neuralife.Wheelchair
             {
                 if (!physics)
                 {
+                    // Copy the existing visual and handle before adding physics. The two
+                    // neighbours reuse the same contact and grasp chain as the centre cup.
+                    Options = new[] { Object.Instantiate(cup,cup.parent), cup, Object.Instantiate(cup,cup.parent) };
+                    Options[0].name = "Cup left";
+                    Options[2].name = "Cup right";
                     physics = cup.gameObject.AddComponent<PhysicalCup>();
                     physics.Configure(this,driver,pad);
+                    Options[0].gameObject.SetActive(false);
+                    Options[2].gameObject.SetActive(false);
+                }
+                if (Guided)
+                {
+                    SetLayout(false);
+                    slot = "center";
                 }
                 physics.Enter(recorder);
             }
             driver.Release();
             Status = "Aim at cup";
+        }
+
+        static void Paint(Transform item,Color color)
+        {
+            foreach (var renderer in item.GetComponentsInChildren<Renderer>())
+                renderer.material.color = color;
+        }
+
+        // Only reset unconstrained bodies on explicit task setup. The 150 mm
+        // spacing clears each neighbouring handle. The pad is right of the row.
+        void SetLayout(bool triple)
+        {
+            Attempt = SelectedSlot = cue = 0;
+            awaitingSelection = false;
+            SelectionHint = null;
+            pad.position = triple ? new Vector3(2.05f,originalPad.y,4.13f) : originalPad;
+            for (int i=0; i<Options.Length; ++i)
+            {
+                var item = Options[i];
+                item.gameObject.SetActive(triple || item == cup);
+                if (!item.gameObject.activeSelf) continue;
+                Paint(item,triple ? TableChoice.Tint(i+1) : originalColor);
+                Vector3 point = triple ? new Vector3(2.05f,spawn.y,4.44f+(1-i)*.15f) : spawn;
+                PhysicalCup.ResetPose(item.GetComponent<Rigidbody>(),point);
+            }
+            physics.SelectCup(cup);
+            Physics.SyncTransforms();
+        }
+
+        internal bool HitsOtherCup(Vector3 p)
+        {
+            foreach (var option in Options)
+                if (option != Options[SelectedSlot-1] &&
+                    Vector3.ProjectOnPlane(option.position-p,Vector3.up).sqrMagnitude <= radius*radius)
+                    return true;
+            return false;
+        }
+
+        bool Choose(TableCommand input)
+        {
+            if (!physics || !CanExit || !input.ValidChoice) return false;
+            if (input.action == "choice_start")
+            {
+                if (awaitingSelection || input.attempt <= Attempt) return false;
+                SetLayout(true);
+                Attempt = input.attempt;
+                cue = input.requested;
+                awaitingSelection = true;
+                log.Table(input);
+                log.Event("choice_start","start;attempt="+Attempt+";requested="+cue+";pad=teal");
+                return true;
+            }
+            if (!awaitingSelection || input.attempt != Attempt || input.requested != cue) return false;
+            awaitingSelection = false;
+            log.Table(input);
+            if (input.reason == "confirmed")
+            {
+                SelectedSlot = input.selected;
+                slot = SelectedSlot == 1 ? "left" : SelectedSlot == 2 ? "center" : "right";
+                var selected = Options[SelectedSlot-1];
+                physics.SelectCup(selected);
+                // The pointer moves from the centre of the cup to the pad surface.
+                // Project onto that plane continuously, avoiding a jump at the pad edge.
+                Vector3 delta = selected.position - pad.position;
+                carryPlane = new Plane(new Vector3(0,delta.z,-delta.y),pad.position);
+                SelectionHint = "Take "+slot.ToUpperInvariant()+" cup to teal pad";
+            }
+            else SelectionHint = input.reason+"  |  choose again";
+            log.Event("choice_end",input.reason+";attempt="+Attempt+";requested="+cue+
+                ";selected="+input.selected+";assist="+input.assist+";candidate="+input.candidate+
+                ";id="+(SelectedSlot==0 ? 0 : BodyId(SelectedSlot))+";pad=teal");
+            return true;
         }
 
         internal void Exit(bool interrupted)
@@ -137,10 +237,24 @@ namespace Neuralife.Wheelchair
             });
         }
 
+        internal bool Aim(Ray ray,out Vector3 target)
+        {
+            var aimPlane = Guided && Holding ? carryPlane : new Plane(Vector3.up,spawn);
+            bool hit = aimPlane.Raycast(ray,out float distance);
+            target = ray.GetPoint(distance);
+            if (Holding && !Guided && new Plane(Vector3.up,pad.position).Raycast(ray,out float padHit) &&
+                PadDistance(ray.GetPoint(padHit)) <= padRadius)
+                target = ray.GetPoint(padHit);
+            return hit;
+        }
+
         internal bool Apply(TableCommand input)
         {
-            if (!room.AtTable || !room.Task.Docked || room.Authorized || !(input.reach > 0 && input.reach <= 2))
-                return false;
+            if (!room.AtTable || room.Authorized) return false;
+            if (input.IsChoice) return (room.Task.Docked || input.action == "choice_end") && Choose(input);
+            if (!room.Task.Docked || awaitingSelection || !(input.reach > 0 && input.reach <= 2)) return false;
+            // Failed confirmation never falls back to free grabbing. T starts a new layout.
+            if (Guided && (SelectedSlot == 0 || Status == "placed")) return true;
             log?.Table(input);
             if (!physics && Holding && !input.held)
             {
@@ -151,7 +265,7 @@ namespace Neuralife.Wheelchair
                     !settled ? "off_pad" : !carried ? "not_carried" : "placed");
                 return true;
             }
-            if (CanExit && !input.held && input.reset >= 1 && input.reset <= 3)
+            if (!Guided && CanExit && !input.held && input.reset >= 1 && input.reset <= 3)
             {
                 slot = input.reset == 1 ? "left" : input.reset == 3 ? "right" : "center";
                 Vector3 point = spawn + Vector3.forward*((2-input.reset)*.09f);
@@ -161,13 +275,7 @@ namespace Neuralife.Wheelchair
                 Record("cup_reset",slot);
             }
 
-            var ray = input.Ray;
-            bool hit = new Plane(Vector3.up,spawn).Raycast(ray,out float distance);
-            Vector3 target = ray.GetPoint(distance);
-            if (Holding && new Plane(Vector3.up,pad.position).Raycast(ray,out float padHit) &&
-                PadDistance(ray.GetPoint(padHit)) <= padRadius)
-                target = ray.GetPoint(padHit);
-
+            bool hit = Aim(input.Ray,out var target);
             if (physics)
             {
                 physics.Input(input,hit,target,slot);

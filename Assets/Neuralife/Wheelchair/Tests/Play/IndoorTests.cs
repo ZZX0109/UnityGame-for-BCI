@@ -88,11 +88,7 @@ namespace Neuralife.Wheelchair.Tests
 
         // Drive with the same synthetic mouse path as the original fixture, then
         // step Unity physics between inputs. No body poses or contacts are injected.
-        [TestCase("placed")]
-        [TestCase("dropped")]
-        [TestCase("not_lifted")]
-        [TestCase("interrupted")]
-        public void PhysicalCarryAndRedrive(string outcome)
+        void WithTable(System.Action<MouseSteps,System.Func<Transform,Vector2>,Vector3> run)
         {
             Assert.IsTrue(room.PhysicalTable);
             var original = Physics.simulationMode;
@@ -112,115 +108,275 @@ namespace Neuralife.Wheelchair.Tests
                     var camera = Camera.main;
                     var cap = axle.GetComponentsInChildren<Renderer>().Single(r => r.name=="Top");
                     Vector2 center = camera.WorldToScreenPoint(cap.bounds.center);
-                    Vector2 Point(Vector3 p) => ((Vector2)camera.WorldToScreenPoint(p) - center) /
+                    Vector2 Point(Transform t) => ((Vector2)camera.WorldToScreenPoint(t.position) - center) /
                         Mathf.Clamp(Screen.height*.105f,48,140);
-                    var cup = room.transform.Find("Cup reference");
-                    var pad = room.transform.Find("Placement pad");
-                    Vector2 pickup = Point(cup.position), place = Point(pad.position);
                     step(Vector2.zero,false,Key.C);
-                    var task = cup.GetComponent<PhysicalCup>();
-                    var body = cup.GetComponent<Rigidbody>();
-                    Assert.IsTrue(room.AtTable && task && body && !body.isKinematic);
-                    room.observation = LookSource.SimulatedMouse;
-                    step(place,false,count:2);
-                    Assert.AreEqual("Pad",room.ObservedTarget);
-                    step(pickup,false,count:4);
-                    Assert.AreEqual("Cup",room.ObservedTarget);
-                    Assert.IsFalse(task.Bound);
-                    step(pickup,count:2);
-                    Assert.IsFalse(task.Bound,"A click alone cannot attach the cup");
-                    step(pickup,count:50);
-                    room.FlushTrial();
-                    Debug.Log("Physical cup trial "+outcome+": "+room.TrialFolder);
-                    Assert.IsTrue(task.Bound,room.Cup.Status+" "+ReadLog("events.csv"));
-                    Assert.AreEqual(3,task.ContactMask & 3,"Thumb and index must really contact");
-                    var joint = body.GetComponent<ConfigurableJoint>();
-                    Assert.IsTrue(joint && joint.connectedBody && joint.connectedBody.isKinematic);
-                    float before = body.position.y;
-                    step(pickup,true,Key.C);
-                    Assert.IsTrue(room.AtTable);
-                    if (outcome == "not_lifted")
-                    {
-                        var originalPosition = body.position;
-                        step(place,count:35);
-                        step(place,false,count:5);
-                        Assert.Less(Vector3.Distance(body.position,originalPosition),.003f);
-                        Assert.IsFalse(task.Bound || room.Authorized);
-                        Assert.AreEqual(outcome,task.Status);
-                        room.FlushTrial();
-                        StringAssert.DoesNotContain(",cup_placed,",ReadLog("events.csv"));
-                        return;
-                    }
-                    step(pickup,true,Key.E);
-                    step(pickup,count:30);
-                    Assert.IsTrue(task.Bound,room.Cup.Status);
-                    Assert.Greater(body.position.y-before,.03f);
-                    Assert.AreEqual(parked,axle.position);
-                    Assert.IsFalse(room.Authorized);
-                    if (outcome=="interrupted")
-                    {
-                        room.SendMessage("OnApplicationFocus",false);
-                        room.SendMessage("OnApplicationFocus",true);
-                        step(pickup,false,count:2);
-                        Assert.IsFalse(room.AtTable);
-                        Assert.IsFalse(room.Authorized);
-                    }
-                    else
-                    {
-                        step(place,count:105);
-                        Assert.IsTrue(task.Bound,room.Cup.Status);
-                        Assert.Less(Mathf.Abs(body.position.z-pad.position.z),.008f);
-                        if (outcome=="placed")
-                        {
-                            step(place,true,Key.Q);
-                            step(place,count:25);
-                        }
-                        step(place,false,count:4);
-                        if (outcome == "placed")
-                        {
-                            step(place,false,Key.C);
-                            Assert.IsTrue(room.AtTable && !task.Bound && !room.Authorized);
-                        }
-                        step(place,false,count:24);
-                    }
-                    Assert.IsFalse(task.Bound);
-                    Assert.IsTrue(!joint || !joint.connectedBody);
-                    Assert.AreEqual(outcome,task.Status);
-                    room.FlushTrial();
-                    if (outcome!="placed")
-                    {
-                        StringAssert.DoesNotContain(",cup_placed,",ReadLog("events.csv"));
-                        return;
-                    }
-                    Assert.IsTrue(room.Task.Docked);
-                    Assert.AreEqual(parked,axle.position);
-                    step(place,false,Key.C);
-                    Assert.IsFalse(room.AtTable);
-                    step(Vector2.up,false,count:3);
-                    step(Vector2.zero,false,count:2);
-                    Assert.AreEqual("Stick",room.ObservedTarget);
-                    Assert.IsFalse(room.Authorized);
-                    step(Vector2.zero);
-                    Assert.IsTrue(room.Authorized);
-                    step(Vector2.down,count:25);
-                    Assert.Greater(Vector3.Distance(axle.position,parked),.04f);
-                    room.FlushTrial();
-                    StringAssert.Contains(",cup_settled,",ReadLog("events.csv"));
-                    StringAssert.Contains(",cup_placed,",ReadLog("events.csv"));
-
-                    // A capture missing its exit command cannot silently pass as a complete replay.
-                    var folder = System.IO.Directory.CreateDirectory(
-                        "BuildOutput/Wheelchair/InterruptedReplay/"+System.Guid.NewGuid().ToString("N")).FullName;
-                    foreach (var name in new[]{"session.json","events.csv","drive.csv"})
-                        System.IO.File.WriteAllText(folder+"/"+name,ReadLog(name));
-                    var lines = ReadLog("table.ndjson").Replace("\r","").TrimEnd().Split('\n');
-                    System.IO.File.WriteAllLines(folder+"/table.ndjson",lines.Take(lines.Length-1));
-                    var error = Assert.Throws<System.IO.InvalidDataException>(() =>
-                        new TrialReplay(folder,room.profile,room.Task.Target,Time.fixedDeltaTime));
-                    StringAssert.Contains("Missing physical table boundary",error.Message);
+                    Assert.IsTrue(room.AtTable && !room.Authorized);
+                    run(step,Point,parked);
                 },true);
             }
             finally { Physics.simulationMode = original; }
+        }
+
+        void LeaveTableAndDrive(MouseSteps step, Vector2 place, Vector3 parked)
+        {
+            Assert.IsTrue(room.Task.Docked);
+            Assert.AreEqual(parked,axle.position);
+            step(place,false,Key.C);
+            Assert.IsFalse(room.AtTable);
+            step(Vector2.up,false,count:3);
+            step(Vector2.zero,false,count:2);
+            Assert.AreEqual("Stick",room.ObservedTarget);
+            Assert.IsFalse(room.Authorized);
+            step(Vector2.zero);
+            Assert.IsTrue(room.Authorized);
+            step(Vector2.down,count:25);
+            Assert.Greater(Vector3.Distance(axle.position,parked),.04f);
+            room.FlushTrial();
+        }
+
+        [TestCase("placed")]
+        [TestCase("dropped")]
+        [TestCase("not_lifted")]
+        [TestCase("interrupted")]
+        public void PhysicalCarryAndRedrive(string outcome)
+        {
+            WithTable((step,point,parked) =>
+            {
+                var cup = room.transform.Find("Cup reference");
+                var pad = room.transform.Find("Placement pad");
+                Vector2 pickup = point(cup), place = point(pad);
+                var task = cup.GetComponent<PhysicalCup>();
+                var body = cup.GetComponent<Rigidbody>();
+                Assert.IsTrue(room.AtTable && task && body && !body.isKinematic);
+                room.observation = LookSource.SimulatedMouse;
+                step(place,false,count:2);
+                Assert.AreEqual("Pad",room.ObservedTarget);
+                step(pickup,false,count:4);
+                Assert.AreEqual("Cup",room.ObservedTarget);
+                Assert.IsFalse(task.Bound);
+                step(pickup,count:2);
+                Assert.IsFalse(task.Bound,"A click alone cannot attach the cup");
+                step(pickup,count:50);
+                room.FlushTrial();
+                Debug.Log("Physical cup trial "+outcome+": "+room.TrialFolder);
+                Assert.IsTrue(task.Bound,room.Cup.Status+" "+ReadLog("events.csv"));
+                Assert.AreEqual(3,task.ContactMask & 3,"Thumb and index must really contact");
+                var joint = body.GetComponent<ConfigurableJoint>();
+                Assert.IsTrue(joint && joint.connectedBody && joint.connectedBody.isKinematic);
+                float before = body.position.y;
+                step(pickup,true,Key.C);
+                Assert.IsTrue(room.AtTable);
+                if (outcome == "not_lifted")
+                {
+                    var originalPosition = body.position;
+                    step(place,count:35);
+                    step(place,false,count:5);
+                    Assert.Less(Vector3.Distance(body.position,originalPosition),.003f);
+                    Assert.IsFalse(task.Bound || room.Authorized);
+                    Assert.AreEqual(outcome,task.Status);
+                    room.FlushTrial();
+                    StringAssert.DoesNotContain(",cup_placed,",ReadLog("events.csv"));
+                    return;
+                }
+                step(pickup,true,Key.E);
+                step(pickup,count:30);
+                Assert.IsTrue(task.Bound,room.Cup.Status);
+                Assert.Greater(body.position.y-before,.03f);
+                Assert.AreEqual(parked,axle.position);
+                Assert.IsFalse(room.Authorized);
+                if (outcome=="interrupted")
+                {
+                    room.SendMessage("OnApplicationFocus",false);
+                    room.SendMessage("OnApplicationFocus",true);
+                    step(pickup,false,count:2);
+                    Assert.IsFalse(room.AtTable);
+                    Assert.IsFalse(room.Authorized);
+                }
+                else
+                {
+                    step(place,count:105);
+                    Assert.IsTrue(task.Bound,room.Cup.Status);
+                    Assert.Less(Mathf.Abs(body.position.z-pad.position.z),.008f);
+                    if (outcome=="placed")
+                    {
+                        step(place,true,Key.Q);
+                        step(place,count:25);
+                    }
+                    step(place,false,count:4);
+                    if (outcome == "placed")
+                    {
+                        step(place,false,Key.C);
+                        Assert.IsTrue(room.AtTable && !task.Bound && !room.Authorized);
+                    }
+                    step(place,false,count:24);
+                }
+                Assert.IsFalse(task.Bound);
+                Assert.IsTrue(!joint || !joint.connectedBody);
+                Assert.AreEqual(outcome,task.Status);
+                room.FlushTrial();
+                if (outcome!="placed")
+                {
+                    StringAssert.DoesNotContain(",cup_placed,",ReadLog("events.csv"));
+                    return;
+                }
+                LeaveTableAndDrive(step,place,parked);
+                StringAssert.Contains(",cup_settled,",ReadLog("events.csv"));
+                StringAssert.Contains(",cup_placed,",ReadLog("events.csv"));
+
+                // A capture missing its exit command cannot silently pass as a complete replay.
+                var folder = System.IO.Directory.CreateDirectory(
+                    "BuildOutput/Wheelchair/InterruptedReplay/"+System.Guid.NewGuid().ToString("N")).FullName;
+                foreach (var name in new[]{"session.json","events.csv","drive.csv"})
+                    System.IO.File.WriteAllText(folder+"/"+name,ReadLog(name));
+                var lines = ReadLog("table.ndjson").Replace("\r","").TrimEnd().Split('\n');
+                System.IO.File.WriteAllLines(folder+"/table.ndjson",lines.Take(lines.Length-1));
+                var error = Assert.Throws<System.IO.InvalidDataException>(() =>
+                    new TrialReplay(folder,room.profile,room.Task.Target,Time.fixedDeltaTime));
+                StringAssert.Contains("Missing physical table boundary",error.Message);
+            });
+        }
+
+        [Test]
+        public void EyeCandidateNeedsDistinctFreshRaysAndExplicitConfirmation()
+        {
+            // Synthetic OpenXR-shaped samples exercise the selector, not a device.
+            WithTable((step,point,parked) =>
+            {
+                step(Vector2.zero,false,Key.T);
+                using var recorder = new TrialRecorder("BuildOutput/Wheelchair/Candidate","Synthetic",
+                    room.profile,room.doorWidth,Time.fixedDeltaTime,room.Task.Target,physicalTable:true);
+                var selector = new TableChoice(room.transform);
+                selector.Begin(recorder,room.profile.tableHeight,room.Cup.Options);
+                Ray LookAt(int slot)
+                {
+                    var p = room.Cup.Options[slot-1].position;
+                    return Camera.main.ScreenPointToRay(Camera.main.WorldToScreenPoint(p));
+                }
+                int slot = selector.Requested;
+                var eye = LookAt(slot);
+                var other = LookAt(slot%3+1);
+                void Sample(double stamp,double age=0) =>
+                    selector.Sample(default,eye,stamp,age,other,true,LookSource.OpenXREye);
+                Sample(1); Sample(1);
+                Assert.AreEqual(0,selector.Candidate);
+                Sample(2);
+                Assert.AreEqual(slot,selector.Candidate);
+                Assert.IsTrue(selector.Active);
+                Sample(3,.16);
+                selector.Update(other,false,true,LookSource.OpenXREye);
+                Assert.IsTrue(selector.Active);
+                Assert.AreEqual(0,selector.Candidate);
+                Sample(4); Sample(5); Sample(4);
+                Assert.AreEqual(0,selector.Candidate);
+                Sample(6); Sample(7);
+                selector.Sample(default,default,-1,-1,other,true,LookSource.OpenXREye);
+                selector.Update(other,false,true,LookSource.OpenXREye);
+                Assert.IsTrue(selector.Active);
+                Sample(8); Sample(9);
+                selector.Update(other,false,true,LookSource.Off);
+                Assert.IsTrue(selector.Active);
+                Sample(10); Sample(11);
+                selector.Update(other,false,true,LookSource.OpenXREye);
+                Assert.AreEqual(slot,selector.Selected);
+                Assert.AreEqual("OpenXREye",selector.Assist);
+                Assert.IsFalse(room.Cup.Holding || room.Authorized);
+                Assert.AreEqual(parked,axle.position);
+                step(Vector2.zero,false,Key.C);
+            });
+        }
+
+        [TestCase("placed")]
+        [TestCase("rejected")]
+        public void LinkedChoiceAndRedrive(string outcome)
+        {
+            WithTable((step,point,parked) =>
+            {
+                var pad = room.transform.Find("Placement pad");
+                int seen = 0;
+                for (int round=0; round<3; ++round)
+                {
+                    // Read the cue like a participant. Only an input event can choose a cup.
+                    room.observation = LookSource.SimulatedMouse;
+                    step(Vector2.zero,false,Key.T);
+                    Assert.IsTrue(room.Choosing && !room.Authorized);
+                    int cue = room.RequestedCup;
+                    Assert.That(cue,Is.InRange(1,3));
+                    seen |= 1 << (cue-1);
+                    var cups = room.Cup.Options;
+                    var cup = cups[cue-1];
+                    var other = cups[cue%3];
+                    var pickup = point(cup);
+                    step(outcome=="placed" ? pickup : point(other),false,count:3);
+                    Assert.AreEqual(outcome=="placed" ? cue : cue%3+1,room.CandidateCup);
+                    Assert.IsTrue(room.Choosing && !room.Cup.Holding);
+                    Assert.AreEqual(0,room.Cup.SelectedSlot);
+                    step(outcome=="placed" ? pickup : point(other),false,Key.Enter);
+                    Assert.IsFalse(room.Choosing);
+                    if (outcome=="rejected")
+                    {
+                        Assert.AreEqual(0,room.Cup.SelectedSlot);
+                        step(pickup,count:60);
+                        Assert.IsFalse(room.Cup.Holding);
+                        step(pickup,false);
+                        room.observation = LookSource.Off;
+                        step(pickup,false,Key.T);
+                        cue = room.RequestedCup;
+                        pickup = point(room.Cup.Options[cue-1]);
+                        step(pickup,false,count:3);
+                        step(pickup,false,Key.Enter);
+                        Assert.IsTrue(room.Choosing,"A stale gaze candidate cannot survive a new cue");
+                        step(pickup,count:60);
+                        Assert.AreEqual(cue,room.Cup.SelectedSlot);
+                        Assert.IsFalse(room.Cup.Holding,"Selection is not a grasp press");
+                        step(pickup,false);
+                        step(point(room.Cup.Options[cue%3]),count:60);
+                        Assert.IsFalse(room.Cup.Holding || room.Authorized);
+                        Assert.AreEqual("wrong_cup",room.Cup.Status);
+                        Assert.AreEqual(parked,axle.position);
+                        room.FlushTrial();
+                        StringAssert.DoesNotContain(",cup_held,",ReadLog("events.csv"));
+                        Debug.Log("Linked cup trial rejected: "+room.TrialFolder);
+                        return;
+                    }
+
+                    Assert.AreEqual(cue,room.Cup.SelectedSlot);
+                    step(pickup,false);
+                    var initial = cups.Select(t => t.position).ToArray();
+                    step(pickup,count:60);
+                    var body = cup.GetComponent<Rigidbody>();
+                    var joint = body.GetComponent<ConfigurableJoint>();
+                    Assert.IsTrue(room.Cup.Holding && !body.isKinematic && joint && joint.connectedBody,
+                        $"Cup {cue} was not bound: {room.Cup.Status}");
+                    step(pickup,true,Key.E);
+                    step(pickup,count:60);
+                    Assert.Greater(body.position.y-initial[cue-1].y,.12f);
+                    var place = point(pad);
+                    for (int j=1; j<=90; j++)
+                        step(Vector2.Lerp(pickup,place,j/90f));
+                    step(place,count:100);
+                    Assert.IsTrue(room.Cup.Holding,room.Cup.Status);
+                    step(place,true,Key.Q);
+                    step(place,count:60);
+                    Assert.AreEqual("Lowered",room.Cup.Status);
+                    step(place,false,count:25);
+                    Assert.AreEqual("placed",room.Cup.Status);
+                    Assert.Less(Vector3.Distance(body.position,pad.position+Vector3.up*.046f),.005f);
+                    Assert.IsTrue(!joint || !joint.connectedBody);
+                    Assert.IsFalse(room.Cup.Holding || room.Authorized);
+                    Assert.AreEqual(parked,axle.position);
+                    for (int i=0; i<cups.Length; ++i)
+                        if (cups[i]!=cup)
+                            Assert.Less(Vector3.Distance(cups[i].position,initial[i]),.003f,
+                                $"Distractor {i+1} moved while transporting cup {cue}");
+                }
+                Assert.AreEqual(7,seen,"One balanced block must exercise all three cups");
+                LeaveTableAndDrive(step,point(pad),parked);
+                var events = ReadLog("events.csv");
+                Assert.AreEqual(3,events.Split('\n').Count(line => line.Contains(",cup_placed,")));
+                StringAssert.Contains("assist=SimulatedMouse",events);
+                Debug.Log("Linked cup trial placed: "+room.TrialFolder);
+            });
         }
 
         [TestCase(.9f)]

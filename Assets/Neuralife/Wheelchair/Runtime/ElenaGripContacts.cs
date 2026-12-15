@@ -71,7 +71,6 @@ namespace Neuralife.Wheelchair
             var frame = new GameObject("Grip projection") { hideFlags = HideFlags.HideAndDontSave };
             cylinder = frame.AddComponent<GraspGeometryTarget>();
             cylinder.shape = GraspGeometryTarget.SurfaceShape.Cylinder;
-            cylinder.objectId = PhysicalCup.Id;
             cylinder.targetId = "Cup grip";
             Bake();
             var uv = new List<Vector2>();
@@ -103,11 +102,12 @@ namespace Neuralife.Wheelchair
             lastWeight = weight;
         }
 
-        internal bool Sample(Transform grip, float radius, float halfHeight)
+        internal bool Sample(Transform grip, int objectId, float radius, float halfHeight)
         {
             Array.Clear(points,0,points.Length);
             if (!resolved || !skin || skin.sharedMesh != source || !grip || !cylinder) return false;
             cylinder.transform.SetPositionAndRotation(grip.position,grip.rotation);
+            cylinder.objectId = objectId;
             cylinder.cylinderRadiusM = radius;
             cylinder.cylinderHeightM = 2*halfHeight;
             Bake();

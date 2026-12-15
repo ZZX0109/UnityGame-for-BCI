@@ -32,6 +32,8 @@ namespace Neuralife.Wheelchair
         Transform cursor;
         public bool Choosing => choice.Active;
         public string ChoicePrompt => choice.Prompt;
+        public int RequestedCup => choice.Requested;
+        public int CandidateCup => choice.Active ? choice.Candidate : 0;
         bool blockTrigger;
         bool inhibitDrive;
         double? inputTime;
@@ -42,6 +44,27 @@ namespace Neuralife.Wheelchair
         public string ObservedTarget => feedback.Target;
         public bool AtTable { get; private set; }
 
+        void BeginChoice()
+        {
+            choice.Begin(log,profile.tableHeight,PhysicalTable ? Cup.Options : null);
+            if (PhysicalTable && !Cup.Apply(new TableCommand { action="choice_start",
+                requested=choice.Requested,attempt=choice.Attempt })) Interrupt();
+        }
+
+        // Selecting never sends a grip press. Both desktop and XR use these
+        // boundaries; replay feeds the recorded decision, never a measured pose.
+        void ResolveChoice(bool click=false,bool accept=false,string cancel=null)
+        {
+            if (!choice.Active) return;
+            if (cancel != null) choice.End(cancel);
+            else choice.Update(tablePointer,click,accept,observation);
+            if (choice.Active || !PhysicalTable) return;
+            if (!Cup.Apply(new TableCommand { action="choice_end",attempt=choice.Attempt,
+                requested=choice.Requested,selected=choice.Selected,candidate=choice.Candidate,
+                assist=choice.Assist,reason=choice.Reason }))
+                Debug.LogError("Invalid cup selection boundary");
+        }
+
         public void ToggleTable()
         {
             if (replayState == null) SwitchTable();
@@ -49,7 +72,7 @@ namespace Neuralife.Wheelchair
 
         void SwitchTable()
         {
-            if (AtTable && !Cup.CanExit) return;
+            if (AtTable && (!Cup.CanExit || Cup.AwaitingSelection)) return;
             if (!AtTable && (!Task.Docked || drive.Authorized || confirm || (replayState == null && !valid)))
             {
                 log?.Event("table_denied","not_docked");
@@ -66,7 +89,7 @@ namespace Neuralife.Wheelchair
             }
             else
             {
-                choice.End("cancelled");
+                ResolveChoice(cancel:"cancelled");
                 Cup.Exit(false);
                 ResetPointer();
                 inhibitDrive = PicoXR.Requested;
@@ -280,7 +303,8 @@ namespace Neuralife.Wheelchair
             { EndReplay("Drive command during table task"); return; }
             ApplySample(input,"Replay",replayRoot);
             if (replay.Step == replay.Count && ReplayTable())
-                EndReplay(!AtTable ? "Replay complete" : Cup.CanExit ?
+                EndReplay(!AtTable ? "Replay complete" : Cup.AwaitingSelection ?
+                    "Replay ended during selection" : Cup.CanExit ?
                     "Replay ended at table" : "Replay ended during manipulation");
         }
 
@@ -289,7 +313,7 @@ namespace Neuralife.Wheelchair
             while (replay.TryTable(out var c))
             {
                 if (c.action == "interrupt" && AtTable) { Interrupt(); continue; }
-                if (c.action == "pointer" && AtTable && Cup.Apply(c)) continue;
+                if ((c.action == "pointer" || c.IsChoice) && AtTable && Cup.Apply(c)) continue;
                 if ((c.action == "enter" && !AtTable) || (c.action == "exit" && AtTable))
                 {
                     SwitchTable();
@@ -305,7 +329,7 @@ namespace Neuralife.Wheelchair
         {
             if (AtTable)
             {
-                choice.End("interrupted");
+                ResolveChoice(cancel:"interrupted");
                 ResetPointer();
                 inhibitDrive = PicoXR.Requested;
                 log?.Table(new TableCommand { action = "interrupt" });
@@ -419,11 +443,11 @@ namespace Neuralife.Wheelchair
                     tablePointer = view.ScreenPointToRay(pointer.position.ReadValue());
                     if (choice.Active)
                     {
-                        if (k.cKey.wasPressedThisFrame) choice.End("cancelled");
-                        else choice.Update(tablePointer,pointer.leftButton.wasPressedThisFrame);
+                        if (k.cKey.wasPressedThisFrame) ResolveChoice(cancel:"cancelled");
+                        else ResolveChoice(pointer.leftButton.wasPressedThisFrame,k.enterKey.wasPressedThisFrame);
                     }
                     else if (k.tKey.wasPressedThisFrame && Cup.CanExit && !pointer.leftButton.isPressed)
-                        choice.Begin(log,profile.tableHeight);
+                        BeginChoice();
                     else
                     {
                         if (!Cup.Poll(view,pointer,k)) { Interrupt(); return; }
@@ -523,15 +547,20 @@ namespace Neuralife.Wheelchair
                 cursor.SetParent(transform,false);
                 cursor.localScale = Vector3.one * .012f;
             }
-            float height = profile.tableHeight + (choice.Active ? .14f : .045f);
-            bool visible = new Plane(Vector3.up,Vector3.up*height).Raycast(tablePointer,out float d) && d < 3;
+            bool visible = Cup.Aim(tablePointer,out var point);
+            if (choice.Active && !PhysicalTable)
+            {
+                visible = new Plane(Vector3.up,Vector3.up*(profile.tableHeight+.14f)).Raycast(tablePointer,out float d);
+                point = tablePointer.GetPoint(d);
+            }
+            visible &= (point-tablePointer.origin).sqrMagnitude < 9;
             cursor.gameObject.SetActive(visible);
-            if (visible) cursor.position = tablePointer.GetPoint(d);
+            if (visible) cursor.position = point;
             if (choice.Active)
             {
-                if (b.Reset.Pressed) choice.End("cancelled");
-                else choice.Update(tablePointer,b.Select.Pressed);
-                if (!choice.Active) blockTrigger = true;
+                if (b.Reset.Pressed) ResolveChoice(cancel:"cancelled");
+                else ResolveChoice(b.Select.Pressed,b.Undo.Pressed);
+                if (!choice.Active) blockTrigger = b.Select.Held;
                 return true;
             }
             if (blockTrigger)
@@ -542,7 +571,7 @@ namespace Neuralife.Wheelchair
             if (Cup.CanExit && !b.Select.Held)
             {
                 if (b.Reset.Pressed) { SwitchTable(); return true; }
-                if (b.Undo.Pressed) { choice.Begin(log,profile.tableHeight); return true; }
+                if (b.Undo.Pressed) { BeginChoice(); return true; }
             }
             return Cup.Apply(new TableCommand {
                 action="pointer", origin=tablePointer.origin, direction=tablePointer.direction,
@@ -561,14 +590,14 @@ namespace Neuralife.Wheelchair
         {
             if (log == null && observation != LookSource.Off && replayState == null && !paused && !unfocused)
                 BeginTrial(PicoXR.Requested ? "PICO" : "Desktop",Application.persistentDataPath);
-            feedback.Sample(observation,driver.Target,doorWidth,log,!paused && !unfocused);
+            feedback.Sample(observation,driver.Target,doorWidth,log,!paused && !unfocused,Cup.Guided ? Cup.Options : null);
             if (choice.Active)
                 choice.Sample(new Ray(view.transform.position,view.transform.forward),feedback.EyeRay,
-                    feedback.EyeStamp,feedback.EyeAge,tablePointer,PicoXR.Requested);
+                    feedback.EyeStamp,feedback.EyeAge,tablePointer,PicoXR.Requested,observation);
             if (PicoXR.Requested)
             {
-                string hint = !AtTable ? null : choice.Active ? choice.Prompt + "\nR trigger confirm   B cancel" :
-                    $"Cup {Cup.Status}   Hold trigger   Y up / X down\nY reset (empty)   A targets   B exit   {choice.Prompt}";
+                string hint = !AtTable ? null : choice.Active ? choice.Prompt + "\nA accept gaze   R trigger choose   B cancel" :
+                    $"Cup {Cup.Status}   Hold trigger   Y up / X down\nA targets   B exit   {Cup.SelectionHint ?? "Y reset (empty)"}";
                 feedback.Display(DriveStatus,slow,Task,doorWidth,hint);
                 return;
             }
@@ -625,7 +654,8 @@ namespace Neuralife.Wheelchair
             Vector2 delta = DifferentialDrive.Wheels(v,omega,profile.track)*(dt*fraction/profile.radius);
             angles += delta;
             driver.Roll(delta);
-            if (replay != null && PhysicalTable && !AtTable && !drive.Authorized) driver.Release();
+            if ((PicoXR.Requested || replay != null && PhysicalTable) && !AtTable && !drive.Authorized)
+                driver.Release();
             else if (AtTable || (Manual && source == "Desktop"))
             {
                 if (!drive.Authorized && driver.Holding) driver.Release();
@@ -635,7 +665,7 @@ namespace Neuralife.Wheelchair
             Task.Observe(Axle,sample,drive.Authorized,v*fraction,omega*fraction,Guard.Hit,dt,log);
             if (AtTable && !Task.Docked)
             {
-                choice.End("dock_lost");
+                ResolveChoice(cancel:"dock_lost");
                 ResetPointer();
                 Cup.Exit(true);
                 AtTable = false;
@@ -664,7 +694,7 @@ namespace Neuralife.Wheelchair
                 ? "Mouse: aim at cap, hold left + drag to drive\nRelease / Space park   M keyboard   Tab view   Arrows look\n"
                 : "Enter enable at neutral   WASD drive   Shift creep\nSpace park   M hand   Tab view   Arrows look   Home center\n";
             if (AtTable) controls = choice.Active ?
-                choice.Prompt + "\nClick confirm   Arrows look   C cancel   12 s\n" : Cup.Hint;
+                choice.Prompt + "\nEnter accept candidate   Click choose   C cancel   12 s\n" : Cup.Hint;
             else if (Task.Docked) controls = "C pick and place\n" + controls.Substring(controls.IndexOf('\n')+1);
             if (!AtTable && Manual && !TopView && Cap.z > 0)
             {
@@ -678,9 +708,9 @@ namespace Neuralife.Wheelchair
                     GUI.Label(new Rect(point.x+r-3,Screen.height-point.y-11,12,22),"]");
                 }
             }
-            if (AtTable && !choice.Active && Cup.CanExit)
-                GUI.Label(new Rect(15,155,600,26),"T  Three targets    " + choice.Prompt);
-            GUI.Label(new Rect(15,132,550,26),"G  Observe only    " + feedback.Status);
+            if (AtTable && !choice.Active)
+                GUI.Label(new Rect(15,155,600,26),(Cup.CanExit ? "T  Three targets    " : "") + (Cup.Guided ? Cup.SelectionHint : PhysicalTable ? "G twice from Off for mouse gaze" : choice.Prompt));
+            GUI.Label(new Rect(15,132,550,26),(choice.Active && PhysicalTable ? "G  Candidate source    " : "G  Observe only    ") + feedback.Status);
             GUI.Box(new Rect(12,12,420,116),$"{replayState ?? "Desktop"} | {DriveStatus} | {drive.Speed:F2} m/s | Door {doorWidth:F2} m\n" +
                 (replayState == null ? controls : $"Step {replay?.Step}/{replay?.Count}   Tab view   Esc cancel\nRestart scene to change source\n") +
                  (log == null ? "Clear the doorway, then turn right\n" : $"{(Task.Docked ? "DOCKED" : Task.PassedDoor ? "Turn right and park" : "Clear door")} | {Task.Distance:F2} m | {Task.HeadingError:F1} deg\n") +

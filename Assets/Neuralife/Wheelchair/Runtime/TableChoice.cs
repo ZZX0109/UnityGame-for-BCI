@@ -1,113 +1,232 @@
 using System;
 using UnityEngine;
 
+[assembly:System.Runtime.CompilerServices.InternalsVisibleTo("Neuralife.Wheelchair.PlayTests")]
+
 namespace Neuralife.Wheelchair
 {
     [Serializable]
     internal struct ChoiceSample
     {
-        public string trial_id, @event, wrist_source, reason;
-        public int attempt, frame, requested, selected, head, eye, wrist;
+        public string trial_id, @event, wrist_source, reason, candidate_source, assist;
+        public int attempt, frame, requested, selected, head, eye, wrist, candidate;
+        public long physics_tick, t_us;
         public double unity_time_s, eye_time_s, eye_age_s;
     }
 
-    // Selection only. The cue appears on a separate prompt. Neither the observation
-    // rays nor the confirmer can read it. Only the start row contains the answer.
+    // The cue is shown separately. Candidate computation never sees the answer.
+    // Only explicit user input can accept a candidate or choose another object.
     internal sealed class TableChoice
     {
+        const double FreshSeconds = .15;
         readonly Transform[] targets = new Transform[3];
         readonly Transform parent;
         readonly System.Random random = new System.Random();
         readonly int[] order = {1,2,3};
-        int attempt, requested;
-        float started;
+        readonly Renderer[] bodies = new Renderer[3];
+        Transform highlight;
+        bool linked, controller;
+        LookSource source;
+        int previous;
+        double started, expires, lastStamp;
+        string cue;
         TrialRecorder log;
         public bool Active { get; private set; }
         public string Prompt { get; private set; }
+        internal int Requested { get; private set; }
+        internal int Attempt { get; private set; }
+        internal int Candidate { get; private set; }
+        internal int Selected { get; private set; }
+        internal string Assist { get; private set; }
+        internal string Reason { get; private set; }
         public TableChoice(Transform parent) { this.parent = parent; }
 
         static string Label(int slot) => slot == 1 ? "LEFT (blue)" :
             slot == 2 ? "CENTER (gold)" : "RIGHT (pink)";
 
-        public void Begin(TrialRecorder recorder, float tableHeight)
+        internal static Color Tint(int slot) => slot == 1 ? new Color(.08f,.49f,1) :
+            slot == 2 ? new Color(1,.78f,.1f) : new Color(.96f,.2f,.51f);
+
+        Transform Marker(string name, Color color, float diameter)
+        {
+            var marker = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            marker.name = name;
+            marker.GetComponent<Collider>().enabled = false;
+            marker.transform.SetParent(parent,false);
+            marker.transform.localScale = Vector3.one*diameter;
+            marker.GetComponent<Renderer>().material.color = color;
+            return marker.transform;
+        }
+
+        public void Begin(TrialRecorder recorder, float tableHeight, Transform[] cups=null)
         {
             if (Active || recorder == null) return;
+            linked = cups != null;
+            if (linked && cups.Length != 3) throw new ArgumentException("Expected three cup bodies");
             log = recorder;
             for (int i=0; i<3; i++)
             {
+                if (linked)
+                {
+                    bodies[i] = cups[i].GetComponent<Renderer>();
+                    continue;
+                }
                 if (!targets[i])
                 {
-                    var marker = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-                    marker.name = "Choice " + (i+1);
-                    marker.GetComponent<Collider>().enabled = false;
-                    marker.transform.SetParent(parent,false);
-                    marker.transform.position = new Vector3(2.29f,tableHeight+.14f,4.5f+(1-i)*.23f);
-                    marker.transform.localScale = Vector3.one*.119f;
-                    marker.GetComponent<Renderer>().material.color = i==0 ? new Color(.08f,.49f,1) :
-                        i==1 ? new Color(1,.78f,.1f) : new Color(.96f,.2f,.51f);
-                    targets[i] = marker.transform;
+                    targets[i] = Marker("Choice " + (i+1),Tint(i+1),.119f);
+                    targets[i].position = new Vector3(2.29f,tableHeight+.14f,4.5f+(1-i)*.23f);
                 }
                 targets[i].gameObject.SetActive(true);
             }
-            if (attempt%3 == 0)
+            if (Attempt%3 == 0)
                 for (int i=2; i>0; --i)
                 {
                     int j = random.Next(i+1);
                     int temp = order[i]; order[i] = order[j]; order[j] = temp;
                 }
-            requested = order[attempt%3];
-            ++attempt;
+            Requested = order[Attempt%3];
+            ++Attempt;
             Active = true;
-            started = Time.unscaledTime;
-            Prompt = "Select " + Label(requested);
-            log.Choice(new ChoiceSample { @event="start", attempt=attempt, requested=requested });
+            started = Time.realtimeSinceStartupAsDouble;
+            source = LookSource.Off;
+            controller = false;
+            previous = Candidate = Selected = 0;
+            lastStamp = -1;
+            Assist = "None";
+            Reason = "";
+            Prompt = cue = "Select " + Label(Requested);
+            log.Choice(new ChoiceSample { @event="start", attempt=Attempt, requested=Requested });
         }
 
         int Hit(Ray ray)
         {
-            if (ray.direction.sqrMagnitude < .99f) return -1;
-            float near = Physics.Raycast(ray, out var wall, 4, 1, QueryTriggerInteraction.Ignore) ? wall.distance : 4;
+            if (!(ray.direction.sqrMagnitude >= .99f && ray.direction.sqrMagnitude <= 1.01f &&
+                  ray.origin.sqrMagnitude < float.PositiveInfinity)) return -1;
+            float near = Physics.Raycast(ray,out var wall,4,1,QueryTriggerInteraction.Ignore) ? wall.distance : 4;
             int slot = 0;
             for (int i=0; i<3; ++i)
             {
-                Vector3 d = targets[i].position - ray.origin;
-                float along = Vector3.Dot(d,ray.direction);
-                float h = .0595f*.0595f - (d.sqrMagnitude - along*along);
-                if (h < 0 || along <= 0) continue;
-                float entry = along - Mathf.Sqrt(h);
-                if (entry >= near) continue;
+                float entry;
+                if (linked)
+                {
+                    if (!bodies[i] || !bodies[i].enabled || !bodies[i].gameObject.activeInHierarchy ||
+                        !bodies[i].bounds.IntersectRay(ray,out entry)) continue;
+                }
+                else
+                {
+                    Vector3 d = targets[i].position - ray.origin;
+                    float along = Vector3.Dot(d,ray.direction);
+                    float h = .0595f*.0595f - (d.sqrMagnitude - along*along);
+                    if (h < 0 || along <= 0) continue;
+                    entry = along - Mathf.Sqrt(h);
+                }
+                if (entry < 0 || entry >= near) continue;
                 near = entry;
                 slot = i+1;
             }
             return slot;
         }
 
-        public void Sample(Ray head, Ray eye, double stamp, double age, Ray pointer, bool controller)
+        void Suggest(int slot)
+        {
+            if (slot == Candidate) return;
+            Candidate = slot;
+            Prompt = cue;
+            if (slot == 0)
+            {
+                if (highlight) highlight.gameObject.SetActive(false);
+                return;
+            }
+            Prompt += "   Candidate " + Label(slot);
+            if (!highlight) highlight = Marker("Choice candidate",new Color(.15f,1,.74f),.025f);
+            var bounds = bodies[slot-1].bounds;
+            highlight.position = bounds.center + Vector3.up*(bounds.extents.y+.024f);
+            highlight.gameObject.SetActive(true);
+        }
+
+        void Invalidate()
+        {
+            previous = 0;
+            Suggest(0);
+        }
+
+        // Source timestamps identify independent OpenXR updates. Real time bounds
+        // their remaining lifetime even when no new sample arrives before Enter/A.
+        void Observe(int hit, double stamp, double age)
+        {
+            double now = Time.realtimeSinceStartupAsDouble;
+            if (now > expires) Invalidate();
+            if (source == LookSource.OpenXREye)
+            {
+                if (stamp < lastStamp || stamp < 0 || age < 0 || age > FreshSeconds || now-age < started)
+                { Invalidate(); return; }
+                if (stamp == lastStamp)
+                {
+                    if (hit != previous) Invalidate();
+                    expires = Math.Min(expires,now+FreshSeconds-age);
+                    return;
+                }
+                lastStamp = stamp;
+            }
+            else if (source == LookSource.SimulatedMouse && !controller) age = 0;
+            else { Invalidate(); return; }
+            if (hit <= 0) { Invalidate(); return; }
+            expires = now+FreshSeconds-age;
+            Suggest(previous == hit ? hit : 0);
+            previous = hit;
+        }
+
+        public void Sample(Ray head, Ray eye, double stamp, double age, Ray pointer, bool controller,
+                           LookSource mode=LookSource.Off)
         {
             if (!Active) return;
+            if (source != mode || this.controller != controller)
+            {
+                Invalidate();
+                lastStamp = -1;
+            }
+            source = mode;
+            this.controller = controller;
+            int wrist = Hit(pointer);
+            bool tracked = mode == LookSource.OpenXREye && stamp >= 0 && stamp < double.PositiveInfinity &&
+                           age >= 0 && age <= FreshSeconds;
+            int eyeHit = tracked ? Hit(eye) : -1;
+            if (linked) Observe(mode == LookSource.SimulatedMouse ? wrist : eyeHit,tracked ? stamp : -1,tracked ? age : -1);
             log.Choice(new ChoiceSample {
-                @event="sample", attempt=attempt, head=Hit(head), eye=Hit(eye),
-                eye_time_s=stamp, eye_age_s=age, wrist=Hit(pointer),
-                wrist_source=controller ? "RightController" : "MouseProxy"
+                @event="sample", attempt=Attempt, head=Hit(head), eye=eyeHit,
+                eye_time_s=tracked ? stamp : -1, eye_age_s=tracked ? age : -1, wrist=wrist,
+                wrist_source=controller ? "RightController" : "MouseProxy", candidate=Candidate,
+                candidate_source=Candidate > 0 ? source.ToString() : "None"
             });
         }
 
-        public void Update(Ray pointer, bool confirm)
+        public void Update(Ray pointer, bool confirm, bool acceptGaze=false, LookSource? currentMode=null)
         {
             if (!Active) return;
-            if (Time.unscaledTime-started >= 12) { End("timeout"); return; }
-            if (!confirm) return;
-            int chosen = Hit(pointer);
-            End(chosen <= 0 ? "miss" : "confirmed",Mathf.Max(0,chosen));
+            double now = Time.realtimeSinceStartupAsDouble;
+            if (now-started >= 12) { End("timeout"); return; }
+            if (now > expires || (currentMode.HasValue && currentMode.Value != source)) Invalidate();
+            if (!confirm && (!acceptGaze || Candidate == 0)) return;
+            int chosen = confirm ? Hit(pointer) : Candidate;
+            if (chosen <= 0) { End("miss"); return; }
+            Assist = confirm ? (controller ? "RightController" : "MouseProxy") : source.ToString();
+            End(linked && chosen != Requested ? "wrong_target" : "confirmed",chosen);
         }
 
         public void End(string reason, int selected=0)
         {
             if (!Active) return;
+            if (Time.realtimeSinceStartupAsDouble > expires && selected == 0) Invalidate();
             Active = false;
-            foreach (var target in targets) target.gameObject.SetActive(false);
-            log.Choice(new ChoiceSample { @event="end", attempt=attempt, selected=selected, reason=reason });
-            Prompt = selected == 0 ? "No selection" : selected == requested ? "Correct" : "Other target";
+            Selected = selected;
+            Reason = reason;
+            if (!linked) foreach (var target in targets) target.gameObject.SetActive(false);
+            if (highlight) highlight.gameObject.SetActive(false);
+            log.Choice(new ChoiceSample {
+                @event="end", attempt=Attempt, selected=Selected, reason=Reason, assist=Assist,
+                candidate=Candidate, candidate_source=Candidate > 0 ? source.ToString() : "None"
+            });
+            Prompt = selected == 0 ? "No selection" : selected == Requested ? "Correct" : "Other target";
         }
     }
 }

@@ -106,9 +106,12 @@ class PhysicalCupTests(unittest.TestCase):
     def run_summary(self):
         return summarize(self.session,self.drive,self.events,self.timeline)
 
-    def full_route(self):
+    def full_route(self, linked=False):
         self.log(0,'docked')
         self.log(1,'table_enter')
+        if linked:
+            self.log(1,'choice_start','start;attempt=1;requested=2;pad=teal')
+            self.log(2,'choice_end','confirmed;attempt=1;requested=2;selected=2;assist=SimulatedMouse;candidate=2;id=404;pad=teal')
         self.log(2,'look',source_time_s='704.00',input_age_s='.01')
         self.log(3,'cup_attempt','press;slot=center;input=mouse')
         self.log(4,'cup_contact','touch;finger=Index')
@@ -118,11 +121,86 @@ class PhysicalCupTests(unittest.TestCase):
         self.log(7,'cup_lifted')
         self.log(8,'cup_transported')
         self.log(9,'cup_released','open;binding=17')
-        self.log(11,'cup_settled')
-        self.log(11,'cup_placed','placed')
-        self.log(12,'table_exit')
-        self.log(14,'drive_enabled','hand')
-        self.log(14,'dock_cancelled')
+        delay = 11 if linked else 0
+        self.log(11+delay,'cup_settled','stable;stable_s=.26')
+        self.log(11+delay,'cup_placed','placed')
+        self.log(12+delay,'table_exit')
+        self.log(14+delay,'drive_enabled','hand')
+        self.log(14+delay,'dock_cancelled')
+        if linked:
+            self.drive[10:10] = [self.drive[10].copy() for _ in range(delay)]
+            for i,row in enumerate(self.drive):
+                row['t_us'] = str(20000*i)
+            for rows,key in [(self.events,'event_type'),(self.timeline,'event')]:
+                for r in rows:
+                    if r[key].startswith('cup_'):
+                        r['reason'] += ';attempt=1;target=2;pad=teal'
+
+    def test_choice_links_to_same_body_and_regrip(self):
+        self.full_route(linked=True)
+        data = self.run_summary()
+        c, = data['linked_attempts']
+        self.assertEqual((c['requested'],c['candidate'],c['selected'],c['body_id']),(2,2,2,'404'))
+        self.assertTrue(c['matched'] and c['linked_cycle'] and c['assisted'])
+        self.assertEqual(c['assist'],'SimulatedMouse')
+        self.assertTrue(data['table_sessions'][0]['linked_cycle'])
+        self.session.update(input_source='Replay',replay_of='source')
+        c, = self.run_summary()['linked_attempts']
+        self.assertTrue(c['replayed'])
+        self.assertFalse(c['linked_cycle'])
+
+    def test_three_placements_share_one_exit_and_regrip(self):
+        self.full_route(linked=True)
+        end = next(i for i,e in enumerate(self.events) if e['event_type']=='table_exit')
+        # Repeat the table segment only. Keep exactly one approach, exit and restart.
+        seq, departure = self.events[2:end], self.events[end:]
+        width = (int(departure[0]['t_us'])-int(seq[0]['t_us']))//20000
+        self.events = self.events[:2]
+        for i in range(3):
+            for e in seq:
+                reason = e['reason'].replace('attempt=1',f'attempt={i+1}').replace('id=404',f'id={403+i}')
+                for key in ('requested','selected','candidate','target'):
+                    reason = reason.replace(key+'=2',f'{key}={i+1}')
+                self.events.append(dict(e,t_us=str(int(e['t_us'])+i*width*20000),reason=reason))
+        for e in departure:
+            self.events.append(dict(e,t_us=str(int(e['t_us'])+2*width*20000)))
+        self.drive[10:10] = [self.drive[10].copy() for _ in range(2*width)]
+        for i,r in enumerate(self.drive):
+            r['t_us'] = str(i*20000)
+        data = summarize(self.session,self.drive,self.events)
+        self.assertEqual([c['result'] for c in data['linked_attempts']],['placed','placed','completed'])
+        self.assertEqual((data['linked_placements'], data['linked_cycles']),(3,1))
+
+    def test_choice_does_not_join_foreign_or_interrupted_events(self):
+        self.full_route(linked=True)
+        for kind,old,new in [('choice_end','confirmed','wrong_target'),('choice_end','confirmed','cancelled'),
+                             ('choice_end','selected=2','selected=1'),('choice_end','id=404','id=403'),
+                             ('choice_end','candidate=2','candidate=1'),('cup_attempt','attempt=1','attempt=2'),
+                             ('cup_held','target=2','target=3'),('cup_settled','stable_s=.26','stable_s=.06'),
+                             ('cup_placed','pad=teal','pad=red'),('table_exit','','interrupted'),
+                             ('drive_enabled','hand','')]:
+            with self.subTest(kind=kind,change=new):
+                e = next(e for e in self.events if e['event_type']==kind)
+                original = e['reason']
+                e['reason'] = original.replace(old,new)
+                data = self.run_summary()
+                e['reason'] = original
+                self.assertFalse(data['linked_attempts'][0]['linked_cycle'])
+                self.assertFalse(data['table_sessions'][0]['linked_cycle'])
+
+    def test_pointer_retry_but_no_silent_reuse_after_reset(self):
+        self.full_route(linked=True)
+        end = self.events[3]
+        end['reason'] = end['reason'].replace('SimulatedMouse','MouseProxy').replace('candidate=2','candidate=0')
+        press = self.events[4]
+        self.events[4:4] = [press, dict(press,event_type='cup_failed',reason=press['reason'].replace('press','missed'))]
+        c, = self.run_summary()['linked_attempts']
+        self.assertTrue(c['linked_cycle'])
+        self.assertFalse(c['assisted'])
+        self.assertEqual(c['physical_attempt'],2)
+        self.events.insert(6,dict(press,event_type='cup_reset'))
+        c, = self.run_summary()['linked_attempts']
+        self.assertFalse(c['linked_cycle'])
 
     def test_first_touch_not_later_finger_and_full_cycle(self):
         self.full_route()

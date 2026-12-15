@@ -76,7 +76,7 @@ namespace Neuralife.Wheelchair
                     "Y+B door width    R click center    R trigger gaze" : "Y slow   X/B park   R click center   R trigger gaze (stopped)");
         }
 
-        public void Sample(LookSource mode, Vector3 handle, float width, TrialRecorder log, bool active)
+        public void Sample(LookSource mode, Vector3 handle, float width, TrialRecorder log, bool active, Transform[] cups=null)
         {
             EyeRay = default;
             EyeStamp = EyeAge = -1;
@@ -133,7 +133,12 @@ namespace Neuralife.Wheelchair
                 Aim("Door",new Vector3(0,1.05f,3),new Vector3(width,2.1f,.12f));
                 Aim("Dock",dock,new Vector3(.5f,.02f,.58f));
                 Aim("Stick",handle,Vector3.one*.06f);
-                Aim("Cup",cup.bounds.center,cup.bounds.size);
+                if (cups == null) Aim("Cup",cup.bounds.center,cup.bounds.size);
+                else for (int i=0; i<cups.Length; ++i)
+                {
+                    var bounds = cups[i].GetComponent<Renderer>().bounds;
+                    Aim(i==0 ? "CupLeft" : i==1 ? "CupCenter" : "CupRight",bounds.center,bounds.size);
+                }
                 Aim("Pad",pad.bounds.center,pad.bounds.size);
                 if (Target!=null)
                 {
