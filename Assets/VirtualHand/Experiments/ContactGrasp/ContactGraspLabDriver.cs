@@ -78,6 +78,10 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp
         [Serializable]
         public sealed class TraceRecord
         {
+            public string EvidenceBasis;
+            public bool Touch, Swept, GripIntent;
+            public int RenderFrame;
+            public double ReceivedTime;
             public string RecordKind;
             public string ScenarioId;
             public string Phase;
@@ -703,11 +707,66 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp
                 RejectionReason = rejectionReason;
             }
 
+            public ElenaSkinContactSampler.SkinSample Sample(int digit) => _samples[digit];
             public float DistanceM(FingerContactFinger finger) =>
                 _samples == null ? float.NaN : _samples[(int)finger].Surface.SignedDistanceM;
         }
 
         ManualGraspProximity?[,] _manualProximity;
+        struct SurfaceHistory
+        {
+            public long Epoch, Revision;
+            public int Step, Vertex;
+            public bool Touch;
+            public Vector3 Point;
+        }
+        SurfaceHistory[,,] _history;
+        readonly long[] _seenEpoch = new long[2], _seenRevision = new long[2];
+        public readonly bool[] ManualIntent = { true, true };
+
+        void ObserveSurface(int slot, GraspGeometryTarget target, ElenaSkinContactSampler.SkinSample[] skin,
+            FingerContactHand hand, long epoch, long revision, double stamp, int supports, string refusal)
+        {
+            for (int d=0; d<skin.Length; d++)
+            {
+                var sample=skin[d];
+                ref var old=ref _history[(int)hand,slot,d];
+                bool continuous=old.Epoch==epoch && old.Step>0 && old.Step+1==_manualFixedStep &&
+                    revision>old.Revision && old.Vertex==sample.SourceVertexIndex;
+                float gap=sample.Surface.SignedDistanceM;
+                bool touch=sample.Valid && gap>=-.002f &&
+                    gap <= (old.Touch && old.Epoch==epoch && old.Step+1==_manualFixedStep ?
+                        VirtualHandHost.ManualContactExitM : VirtualHandHost.ManualContactEnterM);
+                Vector3 local=target.transform.InverseTransformPoint(sample.HandSurfaceWorldM);
+                bool swept=sample.Valid && continuous && !old.Touch && !touch &&
+                    (local-old.Point).sqrMagnitude>.000004f &&
+                    target.SweptTouch(old.Point,local,VirtualHandHost.ManualContactEnterM);
+                if (touch || old.Touch || swept || gap < -.002f)
+                {
+                    var row=GeometryRow(ManualGraspScenario,"manual",stamp,epoch,revision,new Candidate(target,sample),gap,false);
+                    row.RecordKind="surface_observation";
+                    row.SourceType="MANUAL";
+                    row.EvidenceBasis="skin_vertex";
+                    row.Touch=touch;
+                    row.Swept=swept;
+                    row.GripIntent=ManualIntent[(int)hand];
+                    row.ContactEvent=!sample.Valid || gap<-.002f ? "Anomaly" :
+                        touch ? (old.Touch && old.Epoch==epoch && old.Step+1==_manualFixedStep ? "Stay" : "Touch") :
+                        swept ? "SweptTouch" : "Exit";
+                    row.Validity=sample.Valid;
+                    row.HandSurfaceWorldM=sample.HandSurfaceWorldM;
+                    row.ContactPosition=sample.Surface.SurfaceWorldM;
+                    row.ContactNormal=sample.Surface.SurfaceNormalWorld;
+                    row.RenderFrame=Time.frameCount;
+                    row.ReceivedTime=Time.realtimeSinceStartupAsDouble;
+                    row.InvalidReason=refusal.Length!=0 ? refusal :
+                        touch && (supports & (1<<d))==0 ? "finger_without_opposing_support" : "";
+                    _records.Add(row);
+                }
+                old=sample.Valid ? new SurfaceHistory { Epoch=epoch,Revision=revision,Step=_manualFixedStep,
+                    Point=local,Vertex=sample.SourceVertexIndex,Touch=touch } : default;
+            }
+        }
 
         public bool TryGetManualGraspProximity(FingerContactHand hand, int objectId, out ManualGraspProximity proximity)
         {
@@ -738,6 +797,9 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp
             _manualWrists = wrists;
             _manualGraspGrant = grant;
             _manualGraspTargets = manualTargets;
+            _history=new SurfaceHistory[2,manualTargets.Length,5];
+            _seenEpoch[0]=_seenEpoch[1]=long.MinValue;
+
             _manualProximity = new ManualGraspProximity?[2, manualTargets.Length];
             _records.Clear();
             _sampleSequence = 0;
@@ -772,6 +834,7 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp
         {
             if (!isActiveAndEnabled || _manualGraspGrant == null || _mapper == null)
                 return false;
+            if (fixedStep <= _manualFixedStep) return false;
             _manualFixedStep = fixedStep;
             ClearStepObservations();
             Array.Clear(_manualProximity, 0, _manualProximity.Length);
@@ -800,6 +863,9 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp
                 return;
             }
 
+            if (_seenEpoch[(int)hand] == epoch && revision <= _seenRevision[(int)hand]) return;
+            _seenEpoch[(int)hand]=epoch;
+            _seenRevision[(int)hand]=revision;
             ElenaSkinContactSampler sampler = _manualSamplers[(int)hand];
             StorePalm(hand, sampler.PalmReference, epoch, revision, timestamp);
             observation.WristPositionM = _manualWrists[(int)hand].position;
@@ -828,6 +894,9 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp
                     closest < -0.002f ? "skin_penetration_over_2mm" : string.Empty;
                 if (rejection.Length != 0)
                     mask = 0;
+                if (sampled)
+                    ObserveSurface(i,target,samples,hand,epoch,revision,timestamp,mask,rejection);
+                if (!ManualIntent[(int)hand]) { mask=0; rejection="grip_input_open"; }
                 if (sampled)
                     _manualProximity[(int)hand, i] = new ManualGraspProximity(samples, closest, mask, rejection);
                 float distance = float.PositiveInfinity;

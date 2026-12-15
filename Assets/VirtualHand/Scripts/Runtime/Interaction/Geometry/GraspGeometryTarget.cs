@@ -35,6 +35,8 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
         public Vector3 boxSizeM = new Vector3(0.04f, 0.02f, 0.06f);
         [Min(0.0001f)] public float cylinderRadiusM = 0.02f;
         [Min(0.0001f)] public float cylinderHeightM = 0.08f;
+        [Tooltip("Metres. Zero is solid. A positive thickness leaves a cavity open at local +Y.")]
+        public float wallM;
         public Vector2 planeSizeM = new Vector2(0.10f, 0.10f);
 
         [Tooltip("Optional scene collider. Geometry remains analytic and does not create contact authority.")]
@@ -157,7 +159,9 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
                     ProjectBox(local, boxSizeM * 0.5f, out closest, out normal, out signedDistance);
                     break;
                 case SurfaceShape.Cylinder:
-                    ProjectCylinder(local, cylinderRadiusM, cylinderHeightM * 0.5f,
+                    if (wallM > 0)
+                        ProjectVessel(local, out closest, out normal, out signedDistance);
+                    else ProjectCylinder(local, cylinderRadiusM, cylinderHeightM * 0.5f,
                         out closest, out normal, out signedDistance);
                     break;
                 case SurfaceShape.Plane:
@@ -182,7 +186,8 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
                     return IsPositiveFinite(boxSizeM.x) && IsPositiveFinite(boxSizeM.y) &&
                            IsPositiveFinite(boxSizeM.z);
                 case SurfaceShape.Cylinder:
-                    return IsPositiveFinite(cylinderRadiusM) && IsPositiveFinite(cylinderHeightM);
+                    return IsPositiveFinite(cylinderRadiusM) && IsPositiveFinite(cylinderHeightM) &&
+                        IsFinite(wallM) && wallM >= 0 && wallM < Mathf.Min(cylinderHeightM, cylinderRadiusM);
                 case SurfaceShape.Plane:
                     return IsPositiveFinite(planeSizeM.x) && IsPositiveFinite(planeSizeM.y);
                 default:
@@ -235,6 +240,51 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
                 closest = new Vector3(p.x, p.y, normal.z * half.z);
                 signedDistance = -gap.z;
             }
+        }
+
+        // Closest segment in a radial half-section, revolved about local Y.
+        // The symmetry axis is not a wall. Skin samples have zero proxy radius.
+        void ProjectVessel(Vector3 p, out Vector3 closest, out Vector3 normal, out float distance)
+        {
+            float h = cylinderHeightM * .5f, r = cylinderRadiusM, inner = r - wallM;
+            float x = new Vector2(p.x, p.z).magnitude;
+            Vector3 u = x > Epsilon ? new Vector3(p.x, 0, p.z) / x : Vector3.right;
+            float best = float.PositiveInfinity;
+            Vector3 q = default, face = default;
+            void Edge(float a, float b, Vector3 n)
+            {
+                float d = (a-x)*(a-x) + (b-p.y)*(b-p.y);
+                if (d >= best) return;
+                best = d;
+                q = u*a + Vector3.up*b;
+                face = n;
+            }
+            Edge(r, Mathf.Clamp(p.y, -h, h), u);
+            Edge(inner, Mathf.Clamp(p.y, -h + wallM, h), -u);
+            Edge(Mathf.Clamp(x, inner, r), h, Vector3.up);
+            Edge(Mathf.Min(x, inner), -h + wallM, Vector3.up);
+            Edge(Mathf.Min(x, r), -h, Vector3.down);
+            bool inside = x < r && Mathf.Abs(p.y) < h && (x > inner || p.y < -h + wallM);
+            distance = Mathf.Sqrt(best) * (inside ? -1f : 1f);
+            closest = q;
+            normal = Mathf.Abs(distance) > 1e-6f ? (p-q)/distance : face;
+        }
+
+        // Sweep the same visible vertex in target-local coordinates. This is
+        // diagnostic only: a missed interval cannot establish a persistent grasp.
+        public bool SweptTouch(Vector3 a, Vector3 b, float threshold)
+        {
+            if (!IsFinite(a) || !IsFinite(b) || !IsFinite(threshold) || !TryValidate(out _)) return false;
+            float length = Vector3.Distance(a,b);
+            if (length < Epsilon) return false;
+            float t = 0f;
+            for (int j=0; j<64 && t<=1f; j++)
+            {
+                if (!TryProjectLocal(Vector3.Lerp(a,b,t), out _, out _, out float gap)) return false;
+                if (gap <= threshold + 1e-6f) return true;
+                t += (gap - threshold) / length;
+            }
+            return false;
         }
 
         static void ProjectCylinder(Vector3 p, float radius, float halfHeight,
@@ -310,6 +360,12 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
 
         static bool HasUnitPositiveScale(Transform value)
         {
+            for (Transform node = value; node; node = node.parent)
+            {
+                Vector3 local = node.localScale;
+                if (!IsFinite(local) || (local-Vector3.one).sqrMagnitude > ScaleTolerance*ScaleTolerance)
+                    return false;
+            }
             Vector3 scale = value.lossyScale;
             return IsFinite(scale) && Mathf.Abs(scale.x - 1f) <= ScaleTolerance &&
                    Mathf.Abs(scale.y - 1f) <= ScaleTolerance &&
