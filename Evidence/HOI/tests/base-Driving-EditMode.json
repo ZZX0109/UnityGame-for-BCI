@@ -1,0 +1,19 @@
+{
+  "tag": "base-Driving-EditMode",
+  "platform": "EditMode",
+  "assembly": "Neuralife.Wheelchair.EditorTests",
+  "filter": "",
+  "method": "",
+  "target": "",
+  "head": "49ddc4c46f3381770cdd8299645a171377fb7d51",
+  "started": "2026-12-15T03:02:13.1533276Z",
+  "exitCode": -1,
+  "logSha256": "31DCFC36CF971CA0C5E975B1BAD1EB770FBC438970037F1EA00CE290B4CE4EE9",
+  "total": "5",
+  "passed": "5",
+  "failed": "0",
+  "skipped": "0",
+  "inconclusive": "0",
+  "result": "Passed",
+  "exceptions": []
+}

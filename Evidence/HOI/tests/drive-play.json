@@ -1,0 +1,20 @@
+{
+  "tag": "drive-play",
+  "shutdownTimeout": false,
+  "platform": "PlayMode",
+  "assembly": "Neuralife.Wheelchair.PlayTests",
+  "filter": "",
+  "method": "",
+  "target": "",
+  "head": "49ddc4c46f3381770cdd8299645a171377fb7d51",
+  "started": "2026-12-15T03:32:01.4764207Z",
+  "exitCode": 0,
+  "logSha256": "6584DF0F3DEDC2F8FE6377FE74DCE479B4D0E54D242B9E202386DA5101AFA7F6",
+  "total": "9",
+  "passed": "9",
+  "failed": "0",
+  "skipped": "0",
+  "inconclusive": "0",
+  "result": "Passed",
+  "exceptions": []
+}

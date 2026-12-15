@@ -14,6 +14,8 @@ namespace Neuralife.Wheelchair
         readonly Transform[] jamb = new Transform[2];
         SeatedDriver driver;
         bool mouseHand = true;
+        public string InputEvidence { get; private set; }="Idle";
+        public string InputDevice { get; private set; }="Unknown";
         bool Manual => mouseHand && !PicoXR.Requested && replayState == null;
         float ThrowPixels => Mathf.Clamp(Screen.height*.105f,48,140);
         Vector3 Cap => view.WorldToScreenPoint(driver.Target);
@@ -319,6 +321,11 @@ namespace Neuralife.Wheelchair
             else driver.Steer(drive.Authorized && sample.Axis.magnitude > profile.deadzone ? sample.Axis : Vector2.zero);
             if (fraction < 1) drive.Block();
             Task.Observe(Axle,sample,drive.Authorized,v*fraction,omega*fraction,Guard.Hit,dt,log);
+            bool pointer=source=="Desktop" && Manual;
+            InputDevice=replayState!=null?"Replay":pointer?"Mouse":source=="Desktop"?"Keyboard":
+                source=="PICO"?"XRController":source;
+            InputEvidence=pointer && driver.Holding?"AssistedHold":pointer?"Pointer":"DriveInput";
+            log.RecordSource(InputDevice,InputEvidence,sample.Valid);
             log.Record(sample,v,omega,fraction,Axle,angles,drive.Authorized,Task,dt);
         }
 
@@ -328,7 +335,7 @@ namespace Neuralife.Wheelchair
         {
             if (PicoXR.Requested) return;
             string controls = Manual
-                ? "Mouse: aim at cap, hold left + drag to drive\nRelease to park   M keyboard   Tab view   Arrows look\n"
+                ? "Mouse • AssistedHold   Aim at cap, hold left + drag to drive\nRelease to park   M keyboard   Tab view   Arrows look\n"
                 : "Enter enable at neutral   WASD drive   Shift creep\nSpace park   M hand   Tab view   Arrows look   Home center\n";
             if (Manual && !TopView && Cap.z > 0)
             {

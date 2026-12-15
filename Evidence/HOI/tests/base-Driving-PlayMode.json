@@ -1,0 +1,19 @@
+{
+  "tag": "base-Driving-PlayMode",
+  "platform": "PlayMode",
+  "assembly": "Neuralife.Wheelchair.PlayTests",
+  "filter": "",
+  "method": "",
+  "target": "",
+  "head": "49ddc4c46f3381770cdd8299645a171377fb7d51",
+  "started": "2026-12-15T03:09:56.8096746Z",
+  "exitCode": -1,
+  "logSha256": "13A8F6086219F5843FB697CB9686107BE2A66DA14F815355FC8FC52FC0665DF4",
+  "total": "9",
+  "passed": "9",
+  "failed": "0",
+  "skipped": "0",
+  "inconclusive": "0",
+  "result": "Passed",
+  "exceptions": []
+}

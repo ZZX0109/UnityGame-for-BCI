@@ -18,7 +18,7 @@ namespace Neuralife.Wheelchair
         internal const string Header = "trial_id,t_us,input_source,stick_x,stick_y,cmd_v,cmd_yaw_rate,actual_v,actual_yaw_rate,x_m,z_m,yaw_deg,wheel_left_rad,wheel_right_rad,valid,confirm,slow,park,authorized,age_s,dock_error_m,heading_error_deg";
         internal const string EventHeader = "trial_id,t_us,event_id,event_type,object_id,chair_part,reason,assist_mode";
         readonly string id = Guid.NewGuid().ToString("N");
-        readonly StreamWriter drive, events;
+        readonly StreamWriter drive, events, sources;
         readonly string source;
         int eventId;
         long tick, us;
@@ -37,6 +37,8 @@ namespace Neuralife.Wheelchair
             File.WriteAllText(Path.Combine(Folder,"session.json"),JsonUtility.ToJson(session,true));
             drive = new StreamWriter(Path.Combine(Folder,"drive.csv"));
             events = new StreamWriter(Path.Combine(Folder,"events.csv"));
+            sources=new StreamWriter(Path.Combine(Folder,"input_sources.csv"));
+            sources.WriteLine("trial_id,t_us,input_source,evidence,valid");
             drive.WriteLine(Header);
             events.WriteLine(EventHeader);
         }
@@ -56,7 +58,11 @@ namespace Neuralife.Wheelchair
             if (tick % 50 == 0) Flush();
         }
 
-        public void Flush() { drive.Flush(); events.Flush(); }
-        public void Dispose() { drive.Dispose(); events.Dispose(); }
+        public void RecordSource(string device,string evidence,bool valid)
+        {
+            sources.WriteLine($"{id},{us},{device},{evidence},{valid}");
+        }
+        public void Flush() { drive.Flush(); events.Flush(); sources.Flush(); }
+        public void Dispose() { drive.Dispose(); events.Dispose(); sources.Dispose(); }
     }
 }

@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="5" result="Passed" total="5" passed="5" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-15 03:03:00Z" end-time="2026-12-15 03:03:00Z" duration="0.0487012">
+  <test-suite type="TestSuite" id="1420" name="StreetCrossing" fullname="StreetCrossing" runstate="Runnable" testcasecount="328" result="Passed" start-time="2026-12-15 03:03:00Z" end-time="2026-12-15 03:03:00Z" duration="0.048701" total="5" passed="5" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1534" name="Neuralife.Wheelchair.EditorTests.dll" fullname="C:/Users/Ait/Desktop/Brain-computer Rehabilitation/HOI-20261215/Driving/Library/ScriptAssemblies/Neuralife.Wheelchair.EditorTests.dll" runstate="Runnable" testcasecount="5" result="Passed" start-time="2026-12-15 03:03:00Z" end-time="2026-12-15 03:03:00Z" duration="0.038960" total="5" passed="5" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="60028" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1535" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="5" result="Passed" start-time="2026-12-15 03:03:00Z" end-time="2026-12-15 03:03:00Z" duration="0.038574" total="5" passed="5" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1536" name="Wheelchair" fullname="Neuralife.Wheelchair" runstate="Runnable" testcasecount="5" result="Passed" start-time="2026-12-15 03:03:00Z" end-time="2026-12-15 03:03:00Z" duration="0.035598" total="5" passed="5" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1537" name="Tests" fullname="Neuralife.Wheelchair.Tests" runstate="Runnable" testcasecount="5" result="Passed" start-time="2026-12-15 03:03:00Z" end-time="2026-12-15 03:03:00Z" duration="0.031987" total="5" passed="5" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="1527" name="DriveTests" fullname="Neuralife.Wheelchair.Tests.DriveTests" classname="Neuralife.Wheelchair.Tests.DriveTests" runstate="Runnable" testcasecount="5" result="Passed" start-time="2026-12-15 03:03:00Z" end-time="2026-12-15 03:03:00Z" duration="0.027710" total="5" passed="5" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1533" name="NeutralAndFreshConfirmationRequiredAfterLoss" fullname="Neuralife.Wheelchair.Tests.DriveTests.NeutralAndFreshConfirmationRequiredAfterLoss" methodname="NeutralAndFreshConfirmationRequiredAfterLoss" classname="Neuralife.Wheelchair.Tests.DriveTests" runstate="Runnable" seed="1584009583" result="Passed" start-time="2026-12-15 03:03:00Z" end-time="2026-12-15 03:03:00Z" duration="0.012994" asserts="0">
+                <properties />
+              </test-case>
+              <test-suite type="ParameterizedMethod" id="1532" name="WheelSigns" fullname="Neuralife.Wheelchair.Tests.DriveTests.WheelSigns" classname="Neuralife.Wheelchair.Tests.DriveTests" runstate="Runnable" testcasecount="4" result="Passed" start-time="2026-12-15 03:03:00Z" end-time="2026-12-15 03:03:00Z" duration="0.003379" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="1528" name="WheelSigns(0.5f,0,0.5f,0.5f)" fullname="Neuralife.Wheelchair.Tests.DriveTests.WheelSigns(0.5f,0,0.5f,0.5f)" methodname="WheelSigns" classname="Neuralife.Wheelchair.Tests.DriveTests" runstate="Runnable" seed="304568580" result="Passed" start-time="2026-12-15 03:03:00Z" end-time="2026-12-15 03:03:00Z" duration="0.001011" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="1529" name="WheelSigns(0,0.5f,-0.135f,0.135f)" fullname="Neuralife.Wheelchair.Tests.DriveTests.WheelSigns(0,0.5f,-0.135f,0.135f)" methodname="WheelSigns" classname="Neuralife.Wheelchair.Tests.DriveTests" runstate="Runnable" seed="856585060" result="Passed" start-time="2026-12-15 03:03:00Z" end-time="2026-12-15 03:03:00Z" duration="0.000115" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="1530" name="WheelSigns(0.4f,0.5f,0.265f,0.535f)" fullname="Neuralife.Wheelchair.Tests.DriveTests.WheelSigns(0.4f,0.5f,0.265f,0.535f)" methodname="WheelSigns" classname="Neuralife.Wheelchair.Tests.DriveTests" runstate="Runnable" seed="1894153293" result="Passed" start-time="2026-12-15 03:03:00Z" end-time="2026-12-15 03:03:00Z" duration="0.000058" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="1531" name="WheelSigns(-0.2f,0,-0.2f,-0.2f)" fullname="Neuralife.Wheelchair.Tests.DriveTests.WheelSigns(-0.2f,0,-0.2f,-0.2f)" methodname="WheelSigns" classname="Neuralife.Wheelchair.Tests.DriveTests" runstate="Runnable" seed="2134046231" result="Passed" start-time="2026-12-15 03:03:00Z" end-time="2026-12-15 03:03:00Z" duration="0.000042" asserts="0">
+                  <properties />
+                </test-case>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

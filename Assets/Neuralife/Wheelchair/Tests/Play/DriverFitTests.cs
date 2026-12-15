@@ -50,6 +50,8 @@ namespace Neuralife.Wheelchair.Tests
             room.SendMessage("FixedUpdate");
             Assert.IsTrue(room.Authorized);
             Assert.AreEqual(Vector3.zero,room.Axle.position);
+            Assert.AreEqual("AssistedHold",room.InputEvidence);
+            Assert.AreEqual("Mouse",room.InputDevice);
             Capture("driving");
             camera.fieldOfView=55;
             camera.transform.position=new Vector3(.87f,1.06f,1.36f);
@@ -78,6 +80,7 @@ namespace Neuralife.Wheelchair.Tests
             room.SendMessage("FixedUpdate");
             Assert.IsFalse(room.Authorized);
             Assert.AreEqual(stop,room.Axle.position);
+            Assert.AreEqual("Pointer",room.InputEvidence);
             Assert.Less(Vector3.Distance(room.Axle.InverseTransformPoint(grip.bounds.center),new Vector3(.27f,.799f,.261f)),.001f);
         }
     }

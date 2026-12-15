@@ -1,0 +1,20 @@
+{
+  "tag": "drive-edit",
+  "shutdownTimeout": false,
+  "platform": "EditMode",
+  "assembly": "Neuralife.Wheelchair.EditorTests",
+  "filter": "",
+  "method": "",
+  "target": "",
+  "head": "49ddc4c46f3381770cdd8299645a171377fb7d51",
+  "started": "2026-12-15T03:31:29.9873495Z",
+  "exitCode": 0,
+  "logSha256": "B6805F112EA2DBF5B6C5647DB0F07CE9BCB89A721D730DE251523B58AE7D4833",
+  "total": "5",
+  "passed": "5",
+  "failed": "0",
+  "skipped": "0",
+  "inconclusive": "0",
+  "result": "Passed",
+  "exceptions": []
+}

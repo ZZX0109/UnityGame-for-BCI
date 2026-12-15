@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="9" result="Passed" total="9" passed="9" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-15 03:32:14Z" end-time="2026-12-15 03:32:15Z" duration="0.4622738">
+  <test-suite type="TestSuite" id="1000" name="StreetCrossing" fullname="StreetCrossing" runstate="Runnable" testcasecount="98" result="Passed" start-time="2026-12-15 03:32:14Z" end-time="2026-12-15 03:32:15Z" duration="0.462274" total="9" passed="9" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1070" name="Neuralife.Wheelchair.PlayTests.dll" fullname="C:/Users/Ait/Desktop/Brain-computer Rehabilitation/HOI-20261215/Driving/Library/ScriptAssemblies/Neuralife.Wheelchair.PlayTests.dll" runstate="Runnable" testcasecount="9" result="Passed" start-time="2026-12-15 03:32:14Z" end-time="2026-12-15 03:32:15Z" duration="0.458145" total="9" passed="9" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="56476" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1071" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="9" result="Passed" start-time="2026-12-15 03:32:14Z" end-time="2026-12-15 03:32:15Z" duration="0.457748" total="9" passed="9" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1072" name="Wheelchair" fullname="Neuralife.Wheelchair" runstate="Runnable" testcasecount="9" result="Passed" start-time="2026-12-15 03:32:14Z" end-time="2026-12-15 03:32:15Z" duration="0.457633" total="9" passed="9" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1073" name="Tests" fullname="Neuralife.Wheelchair.Tests" runstate="Runnable" testcasecount="9" result="Passed" start-time="2026-12-15 03:32:14Z" end-time="2026-12-15 03:32:15Z" duration="0.457528" total="9" passed="9" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="1058" name="DriverFitTests" fullname="Neuralife.Wheelchair.Tests.DriverFitTests" classname="Neuralife.Wheelchair.Tests.DriverFitTests" runstate="Runnable" testcasecount="1" result="Passed" start-time="2026-12-15 03:32:14Z" end-time="2026-12-15 03:32:15Z" duration="0.196498" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1059" name="DrivingView" fullname="Neuralife.Wheelchair.Tests.DriverFitTests.DrivingView" methodname="DrivingView" classname="Neuralife.Wheelchair.Tests.DriverFitTests" runstate="Runnable" seed="345524027" result="Passed" start-time="2026-12-15 03:32:14Z" end-time="2026-12-15 03:32:15Z" duration="0.190995" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[Grip (0.2700, 0.7990, 0.2610) (0.0262, 0.0410, 0.0262)
+ElbowPad (-0.2700, 0.7000, 0.0320) (0.0920, 0.0400, 0.3920)
+ElbowPad.001 (0.2700, 0.7000, 0.0320) (0.0920, 0.0400, 0.3920)
+Footrest_L (-0.1100, 0.1020, 0.5450) (0.2100, 0.0300, 0.2420)
+Elena_L (-0.2469, 0.7456, 0.1613) (0.1361, 0.0543, 0.3175)
+Elena_R (0.2790, 0.7799, 0.1708) (0.0956, 0.1192, 0.2741)
+]]></output>
+              </test-case>
+            </test-suite>
+            <test-suite type="TestFixture" id="1060" name="IndoorTests" fullname="Neuralife.Wheelchair.Tests.IndoorTests" classname="Neuralife.Wheelchair.Tests.IndoorTests" runstate="Runnable" testcasecount="8" result="Passed" start-time="2026-12-15 03:32:15Z" end-time="2026-12-15 03:32:15Z" duration="0.260216" total="8" passed="8" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="ParameterizedMethod" id="1065" name="ArchivedCommandsReproduceRoute" fullname="Neuralife.Wheelchair.Tests.IndoorTests.ArchivedCommandsReproduceRoute" classname="Neuralife.Wheelchair.Tests.IndoorTests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-12-15 03:32:15Z" end-time="2026-12-15 03:32:15Z" duration="0.093933" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="1063" name="ArchivedCommandsReproduceRoute(&quot;95dccf72f41945d4b32753e5faf39f1c&quot;,716)" fullname="Neuralife.Wheelchair.Tests.IndoorTests.ArchivedCommandsReproduceRoute(&quot;95dccf72f41945d4b32753e5faf39f1c&quot;,716)" methodname="ArchivedCommandsReproduceRoute" classname="Neuralife.Wheelchair.Tests.IndoorTests" runstate="Runnable" seed="1567416284" result="Passed" start-time="2026-12-15 03:32:15Z" end-time="2026-12-15 03:32:15Z" duration="0.060743" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="1064" name="ArchivedCommandsReproduceRoute(&quot;14b8184b2b334eedb38edf1524b1310b&quot;,421)" fullname="Neuralife.Wheelchair.Tests.IndoorTests.ArchivedCommandsReproduceRoute(&quot;14b8184b2b334eedb38edf1524b1310b&quot;,421)" methodname="ArchivedCommandsReproduceRoute" classname="Neuralife.Wheelchair.Tests.IndoorTests" runstate="Runnable" seed="1470085995" result="Passed" start-time="2026-12-15 03:32:15Z" end-time="2026-12-15 03:32:15Z" duration="0.032511" asserts="0">
+                  <properties />
+                </test-case>
+              </test-suite>
+              <test-case id="1066" name="DesktopViews" fullname="Neuralife.Wheelchair.Tests.IndoorTests.DesktopViews" methodname="DesktopViews" classname="Neuralife.Wheelchair.Tests.IndoorTests" runstate="Runnable" seed="155455062" result="Passed" start-time="2026-12-15 03:32:15Z" end-time="2026-12-15 03:32:15Z" duration="0.041727" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+              </test-case>
+              <test-case id="1067" name="DoorClearance" fullname="Neuralife.Wheelchair.Tests.IndoorTests.DoorClearance" methodname="DoorClearance" classname="Neuralife.Wheelchair.Tests.IndoorTests" runstate="Runnable" seed="815416818" result="Passed" start-time="2026-12-15 03:32:15Z" end-time="2026-12-15 03:32:15Z" duration="0.029157" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1068" name="FootplateSweepsBetweenClearEndpoints" fullname="Neuralife.Wheelchair.Tests.IndoorTests.FootplateSweepsBetweenClearEndpoints" methodname="FootplateSweepsBetweenClearEndpoints" classname="Neuralife.Wheelchair.Tests.IndoorTests" runstate="Runnable" seed="2047741476" result="Passed" start-time="2026-12-15 03:32:15Z" end-time="2026-12-15 03:32:15Z" duration="0.012393" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1069" name="LookingSidewaysDoesNotSteer" fullname="Neuralife.Wheelchair.Tests.IndoorTests.LookingSidewaysDoesNotSteer" methodname="LookingSidewaysDoesNotSteer" classname="Neuralife.Wheelchair.Tests.IndoorTests" runstate="Runnable" seed="1172750239" result="Passed" start-time="2026-12-15 03:32:15Z" end-time="2026-12-15 03:32:15Z" duration="0.012535" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1061" name="ReplayDoorTurnAndPark" fullname="Neuralife.Wheelchair.Tests.IndoorTests.ReplayDoorTurnAndPark" methodname="ReplayDoorTurnAndPark" classname="Neuralife.Wheelchair.Tests.IndoorTests" runstate="Runnable" seed="499396036" result="Passed" start-time="2026-12-15 03:32:15Z" end-time="2026-12-15 03:32:15Z" duration="0.040896" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1062" name="ReplayOneContinuousBlockAndReverse" fullname="Neuralife.Wheelchair.Tests.IndoorTests.ReplayOneContinuousBlockAndReverse" methodname="ReplayOneContinuousBlockAndReverse" classname="Neuralife.Wheelchair.Tests.IndoorTests" runstate="Runnable" seed="699342688" result="Passed" start-time="2026-12-15 03:32:15Z" end-time="2026-12-15 03:32:15Z" duration="0.026746" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>
