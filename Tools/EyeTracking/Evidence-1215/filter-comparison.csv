@@ -1,0 +1,16 @@
+source,path,filter,valid,step_rms_deg,lag_s,wrong_first,confirmed,trials
+Synthetic,Static,Raw,530,0.76,,1,5,5
+Synthetic,Static,MovingAverage,530,0.154791,,1,5,5
+Synthetic,Static,EMA,530,0.121524,,1,5,5
+Synthetic,Static,OneEuro,530,0.037992,,1,5,5
+Synthetic,Static,Kalman,530,0.220603,,1,5,5
+Synthetic,Horizontal,Raw,530,0.789666,0.07,1,5,5
+Synthetic,Horizontal,MovingAverage,530,0.261484,0.09,2,5,5
+Synthetic,Horizontal,EMA,530,0.241602,0.1,2,5,5
+Synthetic,Horizontal,OneEuro,530,0.212022,0.13,2,5,5
+Synthetic,Horizontal,Kalman,530,0.307984,0.07,1,5,5
+Synthetic,Circle,Raw,530,0.811949,0.08,1,5,5
+Synthetic,Circle,MovingAverage,530,0.333635,0.1,2,5,5
+Synthetic,Circle,EMA,530,0.317407,0.1,2,5,5
+Synthetic,Circle,OneEuro,530,0.293546,0.13,2,5,5
+Synthetic,Circle,Kalman,530,0.372706,0.08,1,5,5

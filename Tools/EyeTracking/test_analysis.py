@@ -139,6 +139,8 @@ class QualityTests(unittest.TestCase):
         self.assertEqual((u['count'],u['intervals']), (7,2))
         self.assertAlmostEqual(u['rms_raw_deg'], 0)
         self.assertIsNone(u['hz'])
+        self.assertEqual([i['kind'] for i in u['anomalies']],
+                         ['clock_reversed','clock_missing','tracking_invalid','source_gap'])
         self.assertIsNone(analyze([sample(0)])['updates']['rms_raw_deg'])
 
     def test_loss_and_end_reason_are_independent(self):
@@ -158,6 +160,8 @@ class QualityTests(unittest.TestCase):
             self.assertEqual(m['coverage'],'7/9')
             self.assertAlmostEqual(m['targets']['2']['valid_time_s'], .98)
             self.assertIn('7/9',page([m]))
+            self.assertEqual([i['first_sample'] for i in m['updates']['anomalies'] if i['kind']=='tracking_invalid'],[101,301])
+            self.assertIn('异常片段',page([m]))
         self.assertFalse(analyze(rows)['complete_record'])
 
     def test_retry_is_not_full_coverage_and_stopped_is_not_complete(self):

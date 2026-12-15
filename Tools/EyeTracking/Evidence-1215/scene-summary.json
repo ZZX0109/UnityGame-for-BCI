@@ -1,0 +1,266 @@
+{
+  "source": "SimulatedMouse with synthetic update times",
+  "repeat": {
+    "50": {
+      "frame_rms_deg": 1.0,
+      "count": 50,
+      "update_rms_deg": 1.0,
+      "hz": 50.0
+    },
+    "100": {
+      "frame_rms_deg": 0.7035264706814485,
+      "count": 50,
+      "update_rms_deg": 1.0,
+      "hz": 50.0
+    }
+  },
+  "unity_scene": "Eye Lab / PhysicalGraspLab, HeadDirection, synthetic",
+  "points": [
+    {
+      "source": "HeadDirection",
+      "samples": 29754,
+      "end_reason": "complete",
+      "task_completed": true,
+      "coverage": "7/9",
+      "missing_ids": [
+        "3",
+        "7"
+      ],
+      "full_nine": false,
+      "evaluable": false,
+      "targets": {
+        "1": {
+          "n": 1537,
+          "mean_deg": 13.879476774649858,
+          "mean_mm": 558.129,
+          "valid_time_s": 0.1999379999999995,
+          "updates": 0,
+          "update_time_s": null,
+          "update_mean_deg": null
+        },
+        "2": {
+          "n": 1433,
+          "mean_deg": 6.49387181001697,
+          "mean_mm": 257.109,
+          "valid_time_s": 0.1999689999999994,
+          "updates": 0,
+          "update_time_s": null,
+          "update_mean_deg": null
+        },
+        "4": {
+          "n": 1082,
+          "mean_deg": 12.441217267467994,
+          "mean_mm": 498.32500000000005,
+          "valid_time_s": 0.20006400000000113,
+          "updates": 0,
+          "update_time_s": null,
+          "update_mean_deg": null
+        },
+        "5": {
+          "n": 1032,
+          "mean_deg": 1.3716134551137587,
+          "mean_mm": 54.083,
+          "valid_time_s": 0.20009699999999953,
+          "updates": 0,
+          "update_time_s": null,
+          "update_mean_deg": null
+        },
+        "6": {
+          "n": 1067,
+          "mean_deg": 9.953936355554115,
+          "mean_mm": 396.409,
+          "valid_time_s": 0.20007499999999823,
+          "updates": 0,
+          "update_time_s": null,
+          "update_mean_deg": null
+        },
+        "8": {
+          "n": 903,
+          "mean_deg": 7.378010835308284,
+          "mean_mm": 292.481,
+          "valid_time_s": 0.20002500000000012,
+          "updates": 0,
+          "update_time_s": null,
+          "update_mean_deg": null
+        },
+        "9": {
+          "n": 941,
+          "mean_deg": 12.231278330168871,
+          "mean_mm": 489.653,
+          "valid_time_s": 0.20013199999999998,
+          "updates": 0,
+          "update_time_s": null,
+          "update_mean_deg": null
+        }
+      }
+    },
+    {
+      "source": "HeadDirection",
+      "samples": 8076,
+      "end_reason": "complete",
+      "task_completed": true,
+      "coverage": "2/2",
+      "missing_ids": [],
+      "full_nine": false,
+      "evaluable": true,
+      "targets": {
+        "3": {
+          "n": 1389,
+          "mean_deg": 11.739276729418226,
+          "mean_mm": 469.383,
+          "valid_time_s": 0.19997299999999996,
+          "updates": 0,
+          "update_time_s": null,
+          "update_mean_deg": null
+        },
+        "7": {
+          "n": 1373,
+          "mean_deg": 14.288782785372662,
+          "mean_mm": 575.2810000000001,
+          "valid_time_s": 0.19328700000000154,
+          "updates": 0,
+          "update_time_s": null,
+          "update_mean_deg": null
+        }
+      }
+    },
+    {
+      "source": "HeadDirection",
+      "samples": 1,
+      "end_reason": "stopped",
+      "task_completed": false,
+      "coverage": "0/9",
+      "missing_ids": [
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6",
+        "7",
+        "8",
+        "9"
+      ],
+      "full_nine": false,
+      "evaluable": false,
+      "targets": {}
+    },
+    {
+      "source": "HeadDirection",
+      "samples": 32784,
+      "end_reason": "complete",
+      "task_completed": true,
+      "coverage": "9/9",
+      "missing_ids": [],
+      "full_nine": true,
+      "evaluable": true,
+      "targets": {
+        "1": {
+          "n": 1436,
+          "mean_deg": 13.879476774649858,
+          "mean_mm": 558.129,
+          "valid_time_s": 0.19997299999999996,
+          "updates": 0,
+          "update_time_s": null,
+          "update_mean_deg": null
+        },
+        "2": {
+          "n": 1276,
+          "mean_deg": 6.49387181001697,
+          "mean_mm": 257.109,
+          "valid_time_s": 0.2000150000000005,
+          "updates": 0,
+          "update_time_s": null,
+          "update_mean_deg": null
+        },
+        "3": {
+          "n": 1462,
+          "mean_deg": 11.739276729418226,
+          "mean_mm": 469.383,
+          "valid_time_s": 0.19992500000000035,
+          "updates": 0,
+          "update_time_s": null,
+          "update_mean_deg": null
+        },
+        "4": {
+          "n": 1330,
+          "mean_deg": 12.441217267467994,
+          "mean_mm": 498.3250000000001,
+          "valid_time_s": 0.19974200000000053,
+          "updates": 0,
+          "update_time_s": null,
+          "update_mean_deg": null
+        },
+        "5": {
+          "n": 1344,
+          "mean_deg": 1.3716134551137587,
+          "mean_mm": 54.083,
+          "valid_time_s": 0.20006199999999907,
+          "updates": 0,
+          "update_time_s": null,
+          "update_mean_deg": null
+        },
+        "6": {
+          "n": 963,
+          "mean_deg": 9.953936355554115,
+          "mean_mm": 396.409,
+          "valid_time_s": 0.20003799999999927,
+          "updates": 0,
+          "update_time_s": null,
+          "update_mean_deg": null
+        },
+        "7": {
+          "n": 882,
+          "mean_deg": 14.288782785372662,
+          "mean_mm": 575.2810000000001,
+          "valid_time_s": 0.20004199999999983,
+          "updates": 0,
+          "update_time_s": null,
+          "update_mean_deg": null
+        },
+        "8": {
+          "n": 1437,
+          "mean_deg": 7.378010835308284,
+          "mean_mm": 292.481,
+          "valid_time_s": 0.20015200000000277,
+          "updates": 0,
+          "update_time_s": null,
+          "update_mean_deg": null
+        },
+        "9": {
+          "n": 1506,
+          "mean_deg": 12.231278330168871,
+          "mean_mm": 489.653,
+          "valid_time_s": 0.1999840000000006,
+          "updates": 0,
+          "update_time_s": null,
+          "update_mean_deg": null
+        }
+      }
+    }
+  ],
+  "hand_eye": [
+    {
+      "attempt_id": "1",
+      "target": "404",
+      "hand_source": "MANUAL",
+      "hold_kind": "physical_constraint",
+      "looked": [
+        "404"
+      ],
+      "prior": "",
+      "contact_id": "404",
+      "held": "404",
+      "side": "Left",
+      "bound_s": 4.12,
+      "lifted_s": 5.08,
+      "released_s": 7.4,
+      "stable_s": 0.26,
+      "duration_s": 7.66,
+      "gaze_missing": true,
+      "outcome": "placed",
+      "reason": "stable_on_table",
+      "comparison": "unscored"
+    }
+  ]
+}

@@ -272,19 +272,29 @@ def update_quality(samples, regions):
     steps, filtered_steps = [], []
     prev_frame = prev_update = last_clock = source = None
     elapsed = 0.
-    for r in samples:
+    anomalies = []
+    def flag(kind):
+        # One-based sample index within the segment. Coalesce consecutive affected rows.
+        if anomalies and anomalies[-1]['kind']==kind and anomalies[-1]['last_sample']==index-1:
+            anomalies[-1].update(last_sample=index, end_s=t)
+        else:
+            anomalies.append(dict(kind=kind, first_sample=index, last_sample=index, start_s=t, end_s=t))
+    for index, r in enumerate(samples,1):
         t = float(r['time_s'])
         if r['source'] != source:
             prev_frame = prev_update = last_clock = None
             source = r['source']
         if r['valid'] != '1':
+            flag('tracking_invalid')
             prev_frame = prev_update = None
             continue
         key = r['expected_id'] if r['error_deg'] else None
         if prev_frame:
             dt = t-prev_frame[0]
             if not 0 < dt <= .15:
-                counts['render_reversed' if dt <= 0 else 'render_gap'] += 1
+                issue = 'render_reversed' if dt <= 0 else 'render_gap'
+                counts[issue] += 1
+                flag(issue)
                 prev_update = None
             elif key and prev_frame[1] == key:
                 frame_time[key] += dt
@@ -296,7 +306,9 @@ def update_quality(samples, regions):
         except ValueError:
             stamp = None
         if stamp is None:
-            counts['missing'] += 1
+            if source=='OpenXREye' or r.get('source_time_s'):
+                flag('clock_missing')
+                counts['missing'] += 1
             prev_update = None
             continue
         # Keep the high-water mark across dropout. A stale pose cannot start a new pair.
@@ -304,9 +316,14 @@ def update_quality(samples, regions):
             if stamp == last_clock:
                 counts['repeated'] += 1
             else:
+                flag('clock_reversed')
                 counts['reversed'] += 1
                 prev_update = None
             continue
+        if last_clock is not None and stamp-last_clock > .15:
+            counts['gaps'] += 1
+            flag('source_gap')
+            prev_update = None
         last_clock = stamp
         counts['count'] += 1
         raw, filtered = vec(r, 'dir_'), vec(r, 'filtered_d')
@@ -315,8 +332,8 @@ def update_quality(samples, regions):
             per_target[key].append(angle(raw, ideal))
         if prev_update:
             dt = stamp-prev_update[0]
-            if dt > .15 or t-prev_update[1] > .15:
-                counts['gaps'] += 1
+            if t-prev_update[1] > .15:
+                flag('delayed_update')
             else:
                 elapsed += dt
                 counts['intervals'] += 1
@@ -334,7 +351,7 @@ def update_quality(samples, regions):
     reliable = bool(elapsed) and not any(counts[k] for k in ('reversed','missing','render_reversed'))
     return dict(**{k:counts[k] for k in ('count','intervals','repeated','missing','reversed','gaps',
                                          'render_reversed','render_gap')},
-                repeat_fraction=counts['repeated']/known if known else None,
+                anomalies=anomalies, repeat_fraction=counts['repeated']/known if known else None,
                 hz=counts['intervals']/elapsed if reliable else None,
                 rms_raw_deg=rms(steps), rms_filtered_deg=rms(filtered_steps),
                 mean_target_deg=mean([v for group in per_target.values() for v in group]))
@@ -519,6 +536,12 @@ table{width:100%;text-align:left}td,th{border-bottom:1px solid #dbe7e9;padding:4
         parts.append(f'<section><h2>{n:02}　{html.escape(item["task"])}　<span class="{cls}">{badge}</span></h2>')
         if not item['complete_record']:
             parts.append('<p>未收到结束事件，数据不完整。</p>')
+        info=item['options']
+        if 'device_model' in info:
+            details='　'.join(html.escape(f'{key}={info[key]}') for key in
+                ('device_model','os','app_version','eye_device','eye_extension','eye_permission','calibration','input_clock','board_m')
+                if key in info)
+            parts.append(f'<details><summary>环境、权限与面板距离</summary>{details}</details>')
         valid = item['valid_fraction']
         cards = [('采样帧',item['samples']),('有效帧',fmt(100*valid,1)+'%' if valid is not None else '—'),
                  ('中断 / 时间缺口',f"{item['lost']} / {item['gap']}"),('I-VT / I-DT 段',f"{item['ivt_runs']} / {item['idt_runs']}"),
@@ -535,7 +558,23 @@ table{width:100%;text-align:left}td,th{border-bottom:1px solid #dbe7e9;padding:4
                          "频率仅描述连续段内可观察到的更新时间，无法推算眼部相机曝光频率。</p>")
         else:
             parts.append('<p>该来源没有独立输入时钟，仅提供逐帧统计。</p>')
+        if u['anomalies']:
+            parts.append(f"<details><summary>异常片段 {len(u['anomalies'])} 段，展开定位</summary>"
+                         "<table><tr><th>类型</th><th>段内采样序号</th><th>本机时间 s</th></tr>")
+            for issue in u['anomalies']:
+                parts.append(f"<tr><td>{issue['kind']}</td><td>{issue['first_sample']}–{issue['last_sample']}</td>"
+                             f"<td>{issue['start_s']:.3f}–{issue['end_s']:.3f}</td></tr>")
+            parts.append('</table></details>')
         if item['task']=='NinePoints':
+            parts.append('<div class="grid" style="grid-template-columns:repeat(3,1fr)">')
+            for key in '123456789':
+                v = item['targets'].get(key)
+                value = '未计划' if key not in item['planned_ids'] else '缺测'
+                if v:
+                    value = fmt(v['mean_deg'])+'° · '+fmt(v['valid_time_s'])+' s'
+                bg = '#fff0d7' if value=='缺测' else '#e4f6ef' if v else '#f5f6f8'
+                parts.append(f'<div style="background:{bg}">区域 {key}<strong>{value}</strong></div>')
+            parts.append('</div><small>逐点帧均角误差与连续有效时长，按实验面板方位排列。缺测点不参与均值。</small>')
             label = '九点' if len(item['planned_ids'])==9 else '单独补测'
             missing = '、'.join(item['missing_ids'])
             parts.append(f"<p><b>{label}覆盖 {item['coverage']}</b>　"+
