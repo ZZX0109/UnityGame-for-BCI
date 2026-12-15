@@ -30,6 +30,36 @@ namespace Neuralife.Wheelchair.Editor
             return sha;
         }
 
+        [MenuItem("Neuralife/Wheelchair/Build Windows")]
+        public static void Windows()
+        {
+            string sha = Revision();
+            string folder = "BuildOutput/Wheelchair/Windows";
+            Directory.CreateDirectory(folder);
+            string product = PlayerSettings.productName, version = PlayerSettings.bundleVersion;
+            var mode = PlayerSettings.fullScreenMode;
+            try
+            {
+                PlayerSettings.productName = "Neuralife Wheelchair";
+                PlayerSettings.bundleVersion = "1.0+" + sha;
+                PlayerSettings.fullScreenMode = FullScreenMode.Windowed;
+                var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions {
+                    target = BuildTarget.StandaloneWindows64, scenes = new[] { Scene },
+                    locationPathName = folder + "/NeuralifeWheelchair.exe"
+                });
+                if (report.summary.result != BuildResult.Succeeded)
+                    throw new BuildFailedException(report.summary.result.ToString());
+                File.Copy("Design/Wheelchair/Elena.md",folder+"/Elena.md",true);
+            }
+            finally
+            {
+                PlayerSettings.productName = product;
+                PlayerSettings.bundleVersion = version;
+                PlayerSettings.fullScreenMode = mode;
+                AssetDatabase.SaveAssets();
+            }
+        }
+
         [MenuItem("Neuralife/Wheelchair/Build PICO APK")]
         public static void Android()
         {
@@ -66,17 +96,21 @@ namespace Neuralife.Wheelchair.Editor
                 });
                 if (report.summary.result != BuildResult.Succeeded)
                     throw new BuildFailedException(report.summary.result.ToString());
+                File.Copy("Design/Wheelchair/Elena.md",folder+"/Elena.md",true);
                 File.WriteAllText(folder+"/build.txt", $"{sha}\n{Scene}\n{AppId}\n{Application.unityVersion}\n");
             }
             finally
             {
-                gaze.enabled = enabled;
-                pico.isEyeTracking = eye;
                 PlayerSettings.productName = product;
                 PlayerSettings.SetApplicationIdentifier(group, id);
                 PlayerSettings.bundleVersion = version;
                 PlayerSettings.colorSpace = color;
                 EditorUserBuildSettings.buildAppBundle = bundle;
+                // Player builds unload Resources. Restore the reloaded assets, not stale native handles.
+                gaze = OpenXRSettings.GetSettingsForBuildTargetGroup(group).GetFeature<EyeGazeInteraction>();
+                pico = PICOProjectSetting.GetProjectConfig();
+                gaze.enabled = enabled;
+                pico.isEyeTracking = eye;
                 EditorUtility.SetDirty(gaze);
                 EditorUtility.SetDirty(pico);
                 AssetDatabase.SaveAssets();
