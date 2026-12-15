@@ -89,6 +89,7 @@ namespace Neuralife.Wheelchair
             long previous = 0;
             foreach (var record in File.ReadLines(commands))
             {
+                if (string.IsNullOrWhiteSpace(record)) throw new InvalidDataException("Empty table command");
                 var c = JsonUtility.FromJson<TableCommand>(record);
                 if (c.trial_id != TrialId || c.sequence != table.Count + 1 ||
                     c.physics_tick < previous || c.physics_tick > Count)

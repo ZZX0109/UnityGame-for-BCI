@@ -213,7 +213,7 @@ namespace Neuralife.Wheelchair.Tests
                         "BuildOutput/Wheelchair/InterruptedReplay/"+System.Guid.NewGuid().ToString("N")).FullName;
                     foreach (var name in new[]{"session.json","events.csv","drive.csv"})
                         System.IO.File.WriteAllText(folder+"/"+name,ReadLog(name));
-                    var lines = ReadLog("table.ndjson").TrimEnd().Split('\n');
+                    var lines = ReadLog("table.ndjson").Replace("\r","").TrimEnd().Split('\n');
                     System.IO.File.WriteAllLines(folder+"/table.ndjson",lines.Take(lines.Length-1));
                     var error = Assert.Throws<System.IO.InvalidDataException>(() =>
                         new TrialReplay(folder,room.profile,room.Task.Target,Time.fixedDeltaTime));
