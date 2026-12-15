@@ -1,0 +1,7 @@
+# Keep byte-exact Unity/Windows captures for verification of the recorded hashes.
+*.csv -text whitespace=cr-at-eol
+*.jsonl -text whitespace=cr-at-eol
+*.json -text whitespace=cr-at-eol
+*.txt -text whitespace=cr-at-eol
+*.xml -text whitespace=cr-at-eol
+*.zip binary

@@ -1,8 +1,14 @@
-# Neuralife · RH5DG2 右手台架 · 第四轮离线版
+# Neuralife · RH5DG2 右手台架 · 第五轮离线版
+
+## 第五轮 · 自由抓取、连续换指与通孔网格
+
+运行 Windows/InspireG2Lab.exe，点「R5 自由操作」→「通孔球」→「引导全流程 · 可重抓」。点「跟随物体」查看指尖卸载和再次承载。待物体落桌、手指张开并撤离后，再点引导就能从落点重新抓起。也可单独调节抓取中心、掌内偏移、转角、换指和摩擦。右上角「R4 掌内碰撞」保留上一轮实验。
+
+[操作、方法和限制](Round5.md) · [标记球复算](EvidenceR5/sequence-audit.json) · [网格及重抓复算](EvidenceR5/regrip-audit.json) · [场景截图](EvidenceR5/screens) · [四段原始录制](EvidenceR5/recordings.zip)
 
 ## 第四轮 · 主动掌内操作和刚体接触
 
-运行 Windows/InspireG2Lab.exe，点击右上角「R4 / 掌内操作与碰撞」。以三指持球开始，点「读数归零」后可单独平移、旋转或同步调节。选「追踪近景」看接触，选「全景」看手腕。双球、滚筒及斜盒是独立的自由物体实验。仅使用仿真数据。
+运行 Windows/InspireG2Lab.exe，点击右上角「R4 掌内碰撞」。以三指持球开始，点「读数归零」后可单独平移、旋转或同步调节。选「追踪近景」看接触，选「全景」看手腕。双球、滚筒及斜盒是独立的自由物体实验。仅使用仿真数据。
 
 [操作、算法和局限](Round4.md) · [固定腕位与滚动复算](EvidenceR4/dexterity-audit.json) · [原始轨迹](EvidenceR4/dexterity.csv) · [场景实测截图](EvidenceR4/screens)
 

@@ -1,0 +1,27 @@
+{
+  "accepted": {
+    "file": "ok.jsonl",
+    "sha256": "6bea1032d9340f178a25f4a89c720db361bc017b76cbe12340e215e9d64a711c",
+    "frames": 7,
+    "source_MANUAL": 7,
+    "v2": 7,
+    "idle": 48,
+    "annotations": 5,
+    "invalid_feedback": 1,
+    "missing": 8
+  },
+  "legacy_projection": true,
+  "csv_annotations": 5,
+  "rejected_count": 9,
+  "rejected": {
+    "bad-age.jsonl": "bad-age.jsonl:1: feedback age",
+    "bad-angle.jsonl": "bad-angle.jsonl:1: feedback drive 2 outside limits",
+    "bad-bilateral.jsonl": "bad-bilateral.jsonl:1: missing feedback carries a result",
+    "bad-calibration.jsonl": "bad-calibration.jsonl:1: invalid calibration or source",
+    "bad-contact.jsonl": "bad-contact.jsonl:1: invalid contact flags",
+    "bad-future.jsonl": "bad-future.jsonl:1: feedback age",
+    "bad-level.jsonl": "bad-level.jsonl:1: invalid contact",
+    "bad-marker.jsonl": "bad-marker.jsonl:1: missing event clock",
+    "bad-zone.jsonl": "bad-zone.jsonl:1: live zone on missing feedback or invalid level"
+  }
+}
