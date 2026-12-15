@@ -1,0 +1,22 @@
+{
+  "tag": "movie-a",
+  "shutdownTimeout": false,
+  "platform": "PlayMode",
+  "assembly": "Neuralife.VirtualHand.PlayTests;Neuralife.EyeTracking.PlayTests",
+  "filter": "HoiControlMovieTests",
+  "method": "",
+  "target": "",
+  "head": "2a55a02919464c776ba7005714ab1019e94f3be9",
+  "started": "2026-12-15T04:13:19.1749737Z",
+  "exitCode": 2,
+  "logSha256": "09CB62DFECC58AA8BE4CF92ACB246825CB6BD26195F432C8575A3ABEE895212C",
+  "total": "2",
+  "passed": "1",
+  "failed": "1",
+  "skipped": "0",
+  "inconclusive": "0",
+  "result": "Failed(Child)",
+  "exceptions": [
+    "Neuralife.VirtualHand.PlayTests.HoiControlMovieTests.CapturePourControlReplay Failed   Expected: True\n  But was:  False\n"
+  ]
+}

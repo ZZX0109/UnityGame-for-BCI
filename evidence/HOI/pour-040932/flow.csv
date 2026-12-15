@@ -1,0 +1,93 @@
+step,render,status,received_l,spilled_l,paused_midway,scored
+63,22,0.000 L / spill 0.000 L  paused,0.0,0.0,False,False
+1960,17618,0.004 L / spill 0.000 L  pouring,0.0044,0.0,False,False
+1961,17618,0.009 L / spill 0.000 L  pouring,0.0088,0.0,False,False
+1962,17618,0.013 L / spill 0.000 L  pouring,0.0132,0.0,False,False
+1963,17618,0.018 L / spill 0.000 L  pouring,0.0176,0.0,False,False
+1964,17618,0.022 L / spill 0.000 L  pouring,0.022,0.0,False,False
+1965,17618,0.026 L / spill 0.000 L  pouring,0.0264,0.0,False,False
+1966,17618,0.031 L / spill 0.000 L  pouring,0.0308,0.0,False,False
+1967,17618,0.035 L / spill 0.000 L  pouring,0.0352,0.0,False,False
+1968,17618,0.040 L / spill 0.000 L  pouring,0.0396,0.0,False,False
+1969,17619,0.044 L / spill 0.000 L  pouring,0.044,0.0,False,False
+1970,17619,0.048 L / spill 0.000 L  pouring,0.0484,0.0,False,False
+1971,17619,0.053 L / spill 0.000 L  pouring,0.0528,0.0,False,False
+1972,17619,0.057 L / spill 0.000 L  pouring,0.0572,0.0,False,False
+1973,17619,0.062 L / spill 0.000 L  pouring,0.0616,0.0,False,False
+1974,17619,0.066 L / spill 0.000 L  pouring,0.066,0.0,False,False
+1975,17619,0.070 L / spill 0.000 L  pouring,0.0704,0.0,False,False
+1976,17619,0.075 L / spill 0.000 L  pouring,0.0748,0.0,False,False
+1977,17619,0.079 L / spill 0.000 L  pouring,0.0792,0.0,False,False
+1978,17619,0.084 L / spill 0.000 L  pouring,0.0836,0.0,False,False
+1979,17619,0.088 L / spill 0.000 L  pouring,0.088,0.0,False,False
+1980,17619,0.092 L / spill 0.000 L  pouring,0.0924,0.0,False,False
+1981,17619,0.097 L / spill 0.000 L  pouring,0.0968,0.0,False,False
+1982,17619,0.101 L / spill 0.000 L  pouring,0.1012,0.0,False,False
+1983,17619,0.106 L / spill 0.000 L  pouring,0.1056,0.0,False,False
+1984,17619,0.110 L / spill 0.000 L  pouring,0.11,0.0,False,False
+1985,17619,0.114 L / spill 0.000 L  pouring,0.1144,0.0,False,False
+1986,17620,0.119 L / spill 0.000 L  pouring,0.1188,0.0,False,False
+1987,17620,0.123 L / spill 0.000 L  pouring,0.1232,0.0,False,False
+1988,17620,0.128 L / spill 0.000 L  pouring,0.1276,0.0,False,False
+1989,17620,0.132 L / spill 0.000 L  pouring,0.132,0.0,False,False
+1990,17620,0.136 L / spill 0.000 L  pouring,0.1364,0.0,False,False
+1991,17620,0.141 L / spill 0.000 L  pouring,0.1408,0.0,False,False
+1992,17620,0.145 L / spill 0.000 L  pouring,0.1452,0.0,False,False
+1993,17620,0.150 L / spill 0.000 L  pouring,0.1496,0.0,False,False
+1994,17620,0.154 L / spill 0.000 L  pouring,0.154,0.0,False,False
+1995,17620,0.154 L / spill 0.004 L  outside / below opening,0.154,0.0044,True,False
+1996,17620,0.154 L / spill 0.009 L  outside / below opening,0.154,0.0088,True,False
+1997,17620,0.154 L / spill 0.013 L  outside / below opening,0.154,0.0132,True,False
+1998,17620,0.154 L / spill 0.018 L  outside / below opening,0.154,0.0176,True,False
+1999,17620,0.154 L / spill 0.022 L  outside / below opening,0.154,0.022,True,False
+2000,17620,0.154 L / spill 0.026 L  outside / below opening,0.154,0.0264,True,False
+2001,17620,0.154 L / spill 0.031 L  outside / below opening,0.154,0.0308,True,False
+2002,17621,0.154 L / spill 0.035 L  outside / below opening,0.154,0.0352,True,False
+2003,17621,0.154 L / spill 0.040 L  outside / below opening,0.154,0.0396,True,False
+2004,17621,0.154 L / spill 0.044 L  outside / below opening,0.154,0.044,True,False
+2005,17621,0.154 L / spill 0.048 L  outside / below opening,0.154,0.0484,True,False
+2006,17621,0.154 L / spill 0.053 L  outside / below opening,0.154,0.0528,True,False
+2007,17621,0.154 L / spill 0.057 L  outside / below opening,0.154,0.0572,True,False
+2008,17621,0.154 L / spill 0.062 L  outside / below opening,0.154,0.0616,True,False
+2009,17621,0.154 L / spill 0.066 L  outside / below opening,0.154,0.066,True,False
+2010,17621,0.154 L / spill 0.070 L  outside / below opening,0.154,0.0704,True,False
+2011,17621,0.154 L / spill 0.075 L  outside / below opening,0.154,0.0748,True,False
+2012,17621,0.154 L / spill 0.079 L  outside / below opening,0.154,0.0792,True,False
+2013,17621,0.154 L / spill 0.084 L  outside / below opening,0.154,0.0836,True,False
+2014,17621,0.154 L / spill 0.088 L  outside / below opening,0.154,0.088,True,False
+2015,17621,0.154 L / spill 0.092 L  outside / below opening,0.154,0.0924,True,False
+2016,17621,0.154 L / spill 0.097 L  outside / below opening,0.154,0.0968,True,False
+2017,17621,0.154 L / spill 0.101 L  outside / below opening,0.154,0.1012,True,False
+2018,17621,0.154 L / spill 0.106 L  outside / below opening,0.154,0.1056,True,False
+2019,17622,0.154 L / spill 0.110 L  outside / below opening,0.154,0.11,True,False
+2020,17622,0.154 L / spill 0.114 L  outside / below opening,0.154,0.1144,True,False
+2021,17622,0.154 L / spill 0.119 L  outside / below opening,0.154,0.1188,True,False
+2022,17622,0.154 L / spill 0.123 L  outside / below opening,0.154,0.1232,True,False
+2023,17622,0.154 L / spill 0.128 L  outside / below opening,0.154,0.1276,True,False
+2024,17622,0.154 L / spill 0.132 L  outside / below opening,0.154,0.132,True,False
+2025,17622,0.154 L / spill 0.136 L  outside / below opening,0.154,0.1364,True,False
+2026,17622,0.154 L / spill 0.141 L  outside / below opening,0.154,0.1408,True,False
+2027,17622,0.154 L / spill 0.145 L  outside / below opening,0.154,0.1452,True,False
+2028,17622,0.154 L / spill 0.150 L  outside / below opening,0.154,0.1496,True,False
+2029,17622,0.154 L / spill 0.154 L  outside / below opening,0.154,0.154,True,False
+2030,17622,0.154 L / spill 0.158 L  outside / below opening,0.154,0.1584,True,False
+2031,17622,0.154 L / spill 0.163 L  outside / below opening,0.154,0.1628,True,False
+2032,17622,0.154 L / spill 0.167 L  outside / below opening,0.154,0.1672,True,False
+2033,17622,0.154 L / spill 0.172 L  outside / below opening,0.154,0.1716,True,False
+2034,17622,0.154 L / spill 0.176 L  outside / below opening,0.154,0.176,True,False
+2035,17622,0.154 L / spill 0.180 L  outside / below opening,0.154,0.1804,True,False
+2036,17623,0.154 L / spill 0.185 L  outside / below opening,0.154,0.1848,True,False
+2037,17623,0.154 L / spill 0.189 L  outside / below opening,0.154,0.1892,True,False
+2038,17623,0.154 L / spill 0.194 L  outside / below opening,0.154,0.1936,True,False
+2039,17623,0.154 L / spill 0.198 L  outside / below opening,0.154,0.198,True,False
+2040,17623,0.158 L / spill 0.198 L  pouring,0.1584,0.198,True,False
+2041,17623,0.163 L / spill 0.198 L  pouring,0.1628,0.198,True,False
+2042,17623,0.167 L / spill 0.198 L  pouring,0.1672,0.198,True,False
+2043,17623,0.172 L / spill 0.198 L  pouring,0.1716,0.198,True,False
+2044,17623,0.176 L / spill 0.198 L  pouring,0.176,0.198,True,False
+2045,17623,0.180 L / spill 0.198 L  pouring,0.1804,0.198,True,False
+2046,17623,0.185 L / spill 0.198 L  pouring,0.1848,0.198,True,False
+2047,17623,0.189 L / spill 0.198 L  pouring,0.1892,0.198,True,False
+2048,17623,0.194 L / spill 0.198 L  pouring,0.1936,0.198,True,False
+2049,17623,0.198 L / spill 0.198 L  pouring,0.198,0.198,True,False
+2050,17623,0.202 L / spill 0.198 L  done,0.2024,0.198,True,True
