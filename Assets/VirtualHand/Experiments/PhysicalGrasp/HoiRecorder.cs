@@ -1,0 +1,373 @@
+using System;
+using System.IO;
+using System.Collections.Generic;
+using System.Globalization;
+using UnityEngine;
+using Neuralife.VirtualHand.Interaction;
+using Neuralife.VirtualHand.Interaction.Geometry;
+using Neuralife.VirtualHand.UpperLimb;
+
+namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+{
+    // Read-only observer. Playback submits only arm targets and per-joint inputs.
+    public sealed class HoiRecorder : MonoBehaviour
+    {
+        [Serializable] public class Frame
+        {
+            public string schema="hoi/2",kind="input",source,session,version;
+            public int step,render;
+            public float dt;
+            public double fixedS,receivedS;
+            public UpperLimbPoseSnapshot input;
+            public bool left,right;
+            public Matrix4x4 origin;
+            public UnityEngine.Random.State random;
+            public int[] targets;
+        }
+
+        struct Previous
+        {
+            public ulong generation;
+            public long epoch,revision;
+            public int step,vertex;
+            public double stamp;
+            public Vector3 p;
+        }
+        readonly Dictionary<(int,int,int),Previous> history=new Dictionary<(int,int,int),Previous>();
+        PhysicalGraspLabDriver lab;
+        StreamWriter output;
+        string folder,source;
+        int cursor,seq;
+        StreamReader playback;
+        public bool Overlay;
+        bool paused,one;
+        float previousSpeed;
+        public string Folder => folder;
+        void Awake() { lab=GetComponent<PhysicalGraspLabDriver>(); }
+        void OnEnable()
+        {
+            lab.ManualStepCompleted+=Observe;
+            OnEnableCamera();
+            lab.ManualStopping+=End;
+        }
+        void OnDisable()
+        {
+            lab.ManualStepCompleted-=Observe;
+            Camera.onPostRender-=Draw;
+            lab.ManualStopping-=End;
+            End();
+        }
+        public void Begin(string path,string inputSource="Desktop")
+        {
+            End();
+            Directory.CreateDirectory(path);
+            folder=path;
+            source=inputSource;
+            output=new StreamWriter(Path.Combine(path,"events.ndjson"),false);
+            output.AutoFlush=false;
+            cursor=lab.contactDriver.Records.Count;
+            foreach(var item in lab.ManualTargets)
+                output.WriteLine(JsonUtility.ToJson(new Initial(item)));
+        }
+
+        [Serializable] class Initial
+        {
+            public string kind="initial",basis="Unity rigidbody + skin vertex",units="m";
+            public float enter=.001f,exit=.004f,deep=-.002f,acquireDot=-.4f,retainDot=-.1f;
+            public int id;
+            public Vector3 position,dimensions;
+            public Quaternion rotation;
+            public float wall;
+            public Initial(GraspGeometryTarget item)
+            {
+                id=item.objectId;
+                position=item.transform.position;
+                rotation=item.transform.rotation;
+                dimensions=item.DimensionsM;
+                wall=item.wallM;
+            }
+        }
+
+        public void End()
+        {
+            output?.Dispose();
+            output=null;
+            playback?.Dispose();
+            playback=null;
+            history.Clear();
+            if(paused) Time.timeScale=previousSpeed;
+            paused=one=false;
+        }
+
+        public void Replay(string path)
+        {
+            End();
+            playback=new StreamReader(path);
+            source="Replay";
+        }
+        internal void Submit()
+        {
+            if(playback==null || !lab.ManualContactReady) return;
+            while(!playback.EndOfStream)
+            {
+                string line=playback.ReadLine();
+                if(!line.Contains("\"kind\":\"input\"")) continue;
+                var frame=JsonUtility.FromJson<Frame>(line);
+                if(frame.schema!="hoi/2" || frame.dt!=Time.fixedDeltaTime || frame.targets.Length!=lab.ManualTargets.Count)
+                    break;
+                for(int i=0;i<frame.targets.Length;i++)
+                    if(frame.targets[i]!=lab.ManualTargets[i].objectId){ StopReplay(); return; }
+                var arms=lab.ManualArms;
+                var a=frame.input;
+                if(!arms.TrySetJointAngles(SeatedHandSide.Left,a.leftTarget,out _,out _) ||
+                    !arms.TrySetJointAngles(SeatedHandSide.Right,a.rightTarget,out _,out _) ||
+                    !arms.TrySetHandControls(SeatedHandSide.Left,a.leftHandControls20) ||
+                    !arms.TrySetHandControls(SeatedHandSide.Right,a.rightHandControls20)) break;
+                lab.contactDriver.ManualIntent[0]=frame.left;
+                lab.contactDriver.ManualIntent[1]=frame.right;
+                return;
+            }
+            StopReplay();
+        }
+        void StopReplay()
+        {
+            lab.contactDriver.ManualIntent[0]=lab.contactDriver.ManualIntent[1]=false;
+            End();
+        }
+        [Serializable] class Point
+        {
+            public string kind="skin",basis="deformed_mesh",state,refusal,source;
+            public int step,render,id,hand,digit,vertex,mask;
+            public long epoch,revision;
+            public ulong generation;
+            public double stamp;
+            public Vector3 finger,surface,normal;
+            public float gap,slipM,errorM,tangentMps;
+            public bool valid,velocityValid,held;
+        }
+
+        void Observe(PhysicalGraspLabDriver driver)
+        {
+            if(one) { Time.timeScale=0; one=false; }
+            if(output==null) return;
+            var route=driver.contactDriver;
+            int step=driver.ManualStep;
+            var frame=new Frame{source=source,version=Application.unityVersion,session=Path.GetFileName(folder),step=step,
+                render=Time.frameCount,dt=Time.fixedDeltaTime,fixedS=Time.fixedTimeAsDouble,
+                receivedS=Time.realtimeSinceStartupAsDouble,input=driver.ManualArms.CapturePoseSnapshot(),
+                left=route.ManualIntent[0],right=route.ManualIntent[1],random=UnityEngine.Random.state,
+                origin=driver.ManualArms.trackingOrigin.localToWorldMatrix,targets=new int[lab.ManualTargets.Count]};
+            for(int i=0;i<frame.targets.Length;i++) frame.targets[i]=lab.ManualTargets[i].objectId;
+            output.WriteLine(JsonUtility.ToJson(frame));
+            while(cursor<route.Records.Count)
+                output.WriteLine(JsonUtility.ToJson(route.Records[cursor++]));
+            foreach(var item in lab.ManualTargets)
+            {
+                int id=item.objectId;
+                bool bound=lab.executor.TryGetBinding(id,out var b) && b.Valid;
+                var body=item.GetComponent<Rigidbody>();
+                lab.TryGetManualGraspFeedback(id,out var feedback);
+                for(int h=0;h<2;h++)
+                {
+                    var hand=(FingerContactHand)h;
+                    if(!route.TryGetLatestAuthorizedPalm(hand,out var identity,out _,out var time) ||
+                        !route.TryGetManualGraspProximity(hand,id,out var contact)) continue;
+                    for(int d=0;d<5;d++)
+                    {
+                        var sample=contact.Sample(d);
+                        var projection=sample.Surface;
+                        var key=(id,h,d);
+                        bool held=bound && b.OwnerHand==hand;
+                        var r=new Point{step=step,id=id,hand=h,digit=d,render=Time.frameCount,source=source,
+                            stamp=time,epoch=identity.Epoch,revision=identity.Revision,vertex=sample.SourceVertexIndex,
+                            mask=contact.SupportMask,valid=sample.Valid,refusal=contact.RejectionReason,
+                            held=held,generation=held?b.BindingGeneration:0,state=feedback.State.ToString(),
+                            gap=projection.SignedDistanceM,normal=projection.SurfaceNormalWorld,
+                            finger=sample.HandSurfaceWorldM,surface=projection.SurfaceWorldM,
+                            slipM=b.SlipM,errorM=b.PositionErrorM};
+                        if(held && r.valid && (r.mask&(1<<d))!=0 && r.gap>=-.002f && r.gap<=.004f)
+                        {
+                            if(history.TryGetValue(key,out var last) && last.generation==r.generation &&
+                                last.vertex==r.vertex && last.epoch==r.epoch && last.revision<r.revision &&
+                                last.step+1==step && time>last.stamp && time-last.stamp<.1)
+                            {
+                                var relative=(r.finger-last.p)/(float)(time-last.stamp)-body.GetPointVelocity(r.finger);
+                                r.tangentMps=Vector3.ProjectOnPlane(relative,r.normal).magnitude;
+                                r.velocityValid=true;
+                            }
+                            history[key]=new Previous{epoch=r.epoch,revision=r.revision,stamp=time,step=step,
+                                generation=r.generation,vertex=r.vertex,p=r.finger};
+                        }
+                        else history.Remove(key);
+                        output.WriteLine(JsonUtility.ToJson(r));
+                    }
+                }
+            }
+        }
+
+        void Update()
+        {
+            if(!lab.ManualContactReady) return;
+            if(Input.GetKeyDown(KeyCode.F7)) Overlay=!Overlay;
+            if(Input.GetKeyDown(KeyCode.F8))
+            {
+                if(!paused) previousSpeed=Time.timeScale;
+                paused=!paused;
+                Time.timeScale=paused?0:previousSpeed;
+            }
+            if(paused && Input.GetKeyDown(KeyCode.F9)){one=true;Time.timeScale=previousSpeed;}
+            if(Input.GetKeyDown(KeyCode.F10))
+            {
+                if(output==null) Begin(Path.Combine(Application.persistentDataPath,"HOI",DateTime.UtcNow.ToString("yyyyMMdd-HHmmss-fff")));
+                else End();
+            }
+            if(Input.GetKeyDown(KeyCode.F11) && output!=null) Capture("manual");
+            if(Input.GetKeyDown(KeyCode.F12) && output==null && folder!=null) Replay(Path.Combine(folder,"events.ndjson"));
+        }
+        Material lines;
+        void OnDestroy(){if(lines) Destroy(lines);}
+        void OnGUI()
+        {
+            if(!lab.ManualContactReady || !Overlay) return;
+            GUI.Box(new Rect(8,Screen.height-65,650,60),$"Desktop • {lab.experimentCamera.name} • frame {Time.frameCount} / step {lab.ManualStep} • {(paused?"paused":"live")} • F8 / F9");
+            for(int h=0;h<2;h++)
+                if(lab.contactDriver.TryGetManualGraspProximity((FingerContactHand)h,lab.ManualTargets[0].objectId,out var o))
+                    GUI.Label(new Rect(16+h*315,Screen.height-40,315,25),$"{(FingerContactHand)h} {o.MinimumSkinDistanceM*1000:F2} mm  {o.RejectionReason}");
+        }
+        void OnEnableCamera() => Camera.onPostRender+=Draw;
+        void Draw(Camera cam)
+        {
+            if(!Overlay || !lab.ManualContactReady) return;
+            if(!lines)
+            {
+                lines=new Material(Shader.Find("Hidden/Internal-Colored")){hideFlags=HideFlags.HideAndDontSave};
+                lines.SetInt("_ZTest",8);
+                lines.SetInt("_ZWrite",0);
+            }
+            lines.SetPass(0);
+            GL.PushMatrix();
+            GL.Begin(GL.LINES);
+            void Segment(Vector3 a,Vector3 b,Color color){GL.Color(color);GL.Vertex(a);GL.Vertex(b);}
+            for(int h=0;h<2;h++)
+            {
+                var skin=lab.ManualSampler(h==0?SeatedHandSide.Left:SeatedHandSide.Right).skinRenderer;
+                foreach(var bone in skin.bones)
+                    if(bone && bone.parent) Segment(bone.position,bone.parent.position,Color.cyan);
+                foreach(var item in lab.ManualTargets)
+                {
+                    if(!lab.contactDriver.TryGetManualGraspProximity((FingerContactHand)h,item.objectId,out var contact)) continue;
+                    for(int d=0;d<5;d++)
+                    {
+                        var sample=contact.Sample(d);
+                        if(!sample.Valid) continue;
+                        Vector3 p=sample.Surface.SurfaceWorldM;
+                        if(sample.Surface.SignedDistanceM>.025f) continue;
+                        Segment(sample.HandSurfaceWorldM,p,Color.yellow);
+                        Segment(p,p+.014f*sample.Surface.SurfaceNormalWorld,Color.magenta);
+                    }
+                    if(lab.executor.TryGetBinding(item.objectId,out var b) && b.Valid && (int)b.OwnerHand==h)
+                        Segment(skin.rootBone.position,b.DesiredWorldPositionM,Color.red);
+                    foreach(var col in item.GetComponentsInChildren<Collider>())
+                    {
+                        var bounds=col.bounds;
+                        for(int a=0;a<8;a++)
+                        {
+                            var point=bounds.min+Vector3.Scale(bounds.size,new Vector3(a&1,(a>>1)&1,(a>>2)&1));
+                            for(int d=0;d<3;d++) if((a&(1<<d))==0)
+                            {
+                                var end=point; end[d]+=bounds.size[d];
+                                Segment(point,end,Color.green);
+                            }
+                        }
+                    }
+                }
+            }
+            GL.End();
+            GL.PopMatrix();
+        }
+        [Serializable] class View { public string kind="render"; public int frame,step; public double t; }
+        void LateUpdate()
+        {
+            if(output!=null) output.WriteLine(JsonUtility.ToJson(new View{frame=Time.frameCount,step=lab.ManualStep,t=Time.realtimeSinceStartupAsDouble}));
+        }
+
+        public void Capture(string label)
+        {
+            if(output==null || !lab.ManualContactReady) return;
+            string key=$"{lab.ManualStep:D5}-{Time.frameCount:D5}-{++seq:D2}-{label}";
+            var dir=Path.Combine(folder,"captures");
+            Directory.CreateDirectory(dir);
+            string path=Path.Combine(dir,key);
+            foreach(var item in lab.ManualTargets)
+            {
+                using(var file=new StreamWriter(path+"-"+item.objectId+".obj"))
+                {
+                    int offset=1;
+                    foreach(var filter in item.GetComponentsInChildren<MeshFilter>())
+                        Export(file,filter.sharedMesh,filter.transform,ref offset);
+                }
+            }
+            foreach(var side in new[]{SeatedHandSide.Left,SeatedHandSide.Right})
+            {
+                var skin=lab.ManualSampler(side).skinRenderer;
+                var mesh=new Mesh();
+                skin.BakeMesh(mesh);
+                int offset=1;
+                using(var file=new StreamWriter(path+"-"+side+".obj")) Export(file,mesh,skin.transform,ref offset);
+                Destroy(mesh);
+            }
+            var backup=RenderTexture.active;
+            var active=Overlay;
+            var cam=new GameObject("HOI capture").AddComponent<Camera>();
+            var rt=RenderTexture.GetTemporary(960,600,24);
+            var pixels=new Texture2D(960,600,TextureFormat.RGB24,false);
+            try
+            {
+                var eye=lab.experimentCamera;
+                cam.CopyFrom(eye);
+                cam.enabled=false;
+                cam.targetTexture=rt;
+                cam.aspect=1.6f;
+                cam.transform.SetPositionAndRotation(eye.transform.position,eye.transform.rotation);
+                void Shot(string suffix)
+                {
+                    cam.Render();
+                    RenderTexture.active=rt;
+                    pixels.ReadPixels(new Rect(0,0,960,600),0,0);
+                    pixels.Apply();
+                    File.WriteAllBytes(path+"-"+suffix+".png",pixels.EncodeToPNG());
+                }
+                Overlay=false;
+                Shot("desk");
+                Vector3 p=lab.ManualTargets[0].transform.position;
+                cam.transform.position=p+new Vector3(.35f,.21f,-.21f);
+                cam.transform.LookAt(p);
+                cam.nearClipPlane=.005f;
+                Shot("side");
+                Overlay=true;
+                Shot("overlay");
+            }
+            finally
+            {
+                Overlay=active;
+                cam.targetTexture=null;
+                RenderTexture.active=backup;
+                RenderTexture.ReleaseTemporary(rt);
+                Destroy(cam.gameObject);
+                Destroy(pixels);
+            }
+        }
+        static void Export(StreamWriter f,Mesh mesh,Transform transform,ref int first)
+        {
+            var v=mesh.vertices;
+            foreach(var x in v)
+            {
+                Vector3 w=transform.TransformPoint(x);
+                f.WriteLine(FormattableString.Invariant($"v {w.x:R} {w.y:R} {w.z:R}"));
+            }
+            var index=mesh.triangles;
+            for(int i=0;i<index.Length;i+=3) f.WriteLine($"f {first+index[i]} {first+index[i+1]} {first+index[i+2]}");
+            first+=v.Length;
+        }
+    }
+}

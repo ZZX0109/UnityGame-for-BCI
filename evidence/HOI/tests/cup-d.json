@@ -1,0 +1,20 @@
+{
+  "tag": "cup-d",
+  "shutdownTimeout": false,
+  "platform": "PlayMode",
+  "assembly": "Neuralife.VirtualHand.PlayTests;Neuralife.EyeTracking.PlayTests",
+  "filter": "CupInputOnly",
+  "method": "",
+  "target": "",
+  "head": "d05a8aca1647ec22d1c67fb8cab5931efce4f55d",
+  "started": "2026-12-15T03:17:43.9642202Z",
+  "exitCode": 0,
+  "logSha256": "4D624824FC24D1667E54A7EE89359DA33B90AC8AC1017BB0AFB5FED4CCB6680F",
+  "total": "2",
+  "passed": "2",
+  "failed": "0",
+  "skipped": "0",
+  "inconclusive": "0",
+  "result": "Passed",
+  "exceptions": []
+}

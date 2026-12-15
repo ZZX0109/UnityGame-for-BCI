@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="1" result="Passed" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-15 03:13:53Z" end-time="2026-12-15 03:14:02Z" duration="8.8240463">
+  <test-suite type="TestSuite" id="1000" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="163" result="Passed" start-time="2026-12-15 03:13:53Z" end-time="2026-12-15 03:14:02Z" duration="8.824046" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1209" name="Neuralife.VirtualHand.PlayTests.dll" fullname="C:/Users/Ait/Desktop/Brain-computer Rehabilitation/HOI-20261215/Desktop/Library/ScriptAssemblies/Neuralife.VirtualHand.PlayTests.dll" runstate="Runnable" testcasecount="156" result="Passed" start-time="2026-12-15 03:13:53Z" end-time="2026-12-15 03:14:02Z" duration="8.816564" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="20564" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1210" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="152" result="Passed" start-time="2026-12-15 03:13:53Z" end-time="2026-12-15 03:14:02Z" duration="8.815599" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1211" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="152" result="Passed" start-time="2026-12-15 03:13:53Z" end-time="2026-12-15 03:14:02Z" duration="8.815048" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1215" name="PlayTests" fullname="Neuralife.VirtualHand.PlayTests" runstate="Runnable" testcasecount="134" result="Passed" start-time="2026-12-15 03:13:53Z" end-time="2026-12-15 03:14:02Z" duration="8.813878" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="1116" name="HoiDeskPlayTests" fullname="Neuralife.VirtualHand.PlayTests.HoiDeskPlayTests" classname="Neuralife.VirtualHand.PlayTests.HoiDeskPlayTests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-12-15 03:13:53Z" end-time="2026-12-15 03:14:02Z" duration="8.811794" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1117" name="CupInputOnly" fullname="Neuralife.VirtualHand.PlayTests.HoiDeskPlayTests.CupInputOnly" methodname="CupInputOnly" classname="Neuralife.VirtualHand.PlayTests.HoiDeskPlayTests" runstate="Runnable" seed="2085745599" result="Passed" start-time="2026-12-15 03:13:53Z" end-time="2026-12-15 03:14:02Z" duration="8.804036" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+HOI input err=(0.05, 0.18, 0.00) gap=3.47 94.26 99.35 99.32 101.00 min=3.47 mask=0 
+HOI input err=(0.05, 0.18, 0.00) gap=2.97 5.88 97.05 97.20 99.27 min=2.97 mask=0 
+HOI input err=(0.05, 0.18, 0.00) gap=2.78 4.21 3.97 94.54 97.11 min=2.78 mask=0 
+HOI input err=(0.05, 0.18, 0.00) gap=2.57 2.67 2.69 2.71 94.67 min=2.57 mask=0 
+HOI input err=(0.05, 0.18, 0.00) gap=2.57 2.67 2.69 2.71 94.67 min=2.57 mask=0 
+HOI input err=(0.05, 0.18, 0.00) gap=1.86 1.85 1.85 2.65 94.62 min=1.85 mask=0 
+HOI input err=(0.05, 0.18, 0.00) gap=1.15 1.04 1.00 2.60 94.58 min=1.00 mask=0 
+HOI input err=(0.05, 0.19, 0.00) gap=0.41 0.20 0.15 2.56 94.53 min=0.15 mask=15 
+]]></output>
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

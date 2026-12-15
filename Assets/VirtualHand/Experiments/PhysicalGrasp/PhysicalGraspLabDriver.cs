@@ -418,6 +418,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
 
         public event Action<PhysicalGraspLabDriver> ManualStepCompleted;
         public event Action ManualStopping;
+        public Collider DeskTable => practiceTable;
         public int ManualStep => _scenarioFixedStep;
         public Transform ManualWrist(SeatedHandSide side) => _manualDesk?.Wrists[side==SeatedHandSide.Left?0:1];
         public ElenaSkinContactSampler ManualSampler(SeatedHandSide side) => _manualDesk?.Samplers[side==SeatedHandSide.Left?0:1];
@@ -461,8 +462,11 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             return true;
         }
 
+        HoiRecorder _recorder;
         void TickManualMode()
         {
+            if(!_recorder) _recorder=GetComponent<HoiRecorder>() ?? gameObject.AddComponent<HoiRecorder>();
+            _recorder.Submit();
             if (!_manualContactReady)
             {
                 if (!_manualDesk.Arms.TryGetManualGraspGrant(out var grant))
