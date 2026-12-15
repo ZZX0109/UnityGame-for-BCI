@@ -183,7 +183,7 @@ namespace Neuralife.G2
             foam.localScale=new Vector3(.038f,.038f,setup.thickness);
             block.localPosition=World(center);block.localRotation=Quaternion.FromToRotation(Vector3.up,World(axis));
             block.localScale=new Vector3(ContactGeometry.Radius(setup)*2,setup.thickness*.5f,ContactGeometry.Radius(setup)*2);
-            SolidView(arena?setup.arena:Arena.None,solid);
+            SolidView(arena?setup.arena:Arena.None,solid,setup);
             CameraPose();
         }
         public void Dispose(){foreach(var x in owned)UnityEngine.Object.Destroy(x);}

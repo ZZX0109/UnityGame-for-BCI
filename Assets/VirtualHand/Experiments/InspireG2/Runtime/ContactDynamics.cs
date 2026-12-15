@@ -66,10 +66,11 @@ namespace Neuralife.G2
         struct Contact
         {
             public MovingSolid a,b;
-            public Vector3 n,r,s,external,tangent;
+            public Vector3 n,r,s,external,tangent,angularVelocity;
             public float normal,invK,softness,bias,mu,patch,spin;
             public Vector3 rolling;
             public int digit,kind;
+            public bool padHit;
             public Vector3 Relative=>a.Velocity(r)-(b==null?external:b.Velocity(s));
             void Impulse(Vector3 impulse)
             {
@@ -106,7 +107,7 @@ namespace Neuralife.G2
                 else if(patch>0)
                 {
                     float maximum=patch*mu*normal;
-                    float valueSpin=Clamp(spin-Vector3.Dot(a.Omega,n)/Vector3.Dot(n,a.InverseInertia(n)),-maximum,maximum);
+                    float valueSpin=Clamp(spin-Vector3.Dot(a.Omega-angularVelocity,n)/Vector3.Dot(n,a.InverseInertia(n)),-maximum,maximum);
                     a.angularMomentum+=n*(valueSpin-spin);spin=valueSpin;
                 }
             }
@@ -115,7 +116,8 @@ namespace Neuralife.G2
         readonly Contact[] patches=new Contact[128];
         readonly SurfaceHit[] hits=new SurfaceHit[4];
         int count;
-        public void Begin(){count=0;}
+        bool hasPad;
+        public void Begin(){count=0;hasPad=false;}
         public void Add(MovingSolid a,SolidPose other,int kind,float mu,float dt,
             MovingSolid b=null,int digit=-1,Vector3 external=default,float patch=0)
         {
@@ -124,13 +126,14 @@ namespace Neuralife.G2
             for(int i=0;i<n;i++)AddPoint(a,other,hits[i],kind,mu,dt,b,digit,external,patch);
         }
         public void AddPoint(MovingSolid a,SolidPose other,SurfaceHit hit,int kind,float mu,float dt,
-            MovingSolid b=null,int digit=-1,Vector3 external=default,float patch=0)
+            MovingSolid b=null,int digit=-1,Vector3 external=default,float patch=0,bool padHit=false,Vector3 angularVelocity=default)
         {
                 bool pad=kind==Hand;
                 if(count>=patches.Length)throw new InvalidOperationException("Too many contact points");
+                hasPad|=padHit;
                 ref var c=ref patches[count++];
                 c=new Contact{a=a,b=b,r=hit.point-a.pose.p,s=hit.point-other.p,n=hit.normal,
-                    kind=kind,digit=digit,mu=mu,external=external,patch=patch};
+                    kind=kind,digit=digit,mu=mu,external=external,patch=patch,padHit=padHit,angularVelocity=angularVelocity};
                 float k=a.Effective(c.r,c.n)+(b==null?0:b.Effective(c.s,c.n));
                 if(pad)
                 {
@@ -152,7 +155,7 @@ namespace Neuralife.G2
         public void Solve(SolidFrame frame,MovingSolid primary)
         {
             frame.pen=Max(frame.pen,depth);depth=0;
-            for(int j=0;j<12;j++)
+            for(int j=0;j<(hasPad?36:12);j++)
                 for(int k=0;k<count;k++)patches[(j&1)==0?k:count-1-k].Resolve();
             for(int k=0;k<count;k++)
             {
@@ -166,6 +169,7 @@ namespace Neuralife.G2
                 frame.impulse+=impulse;frame.twist+=Vector3.Cross(c.r,impulse)+c.n*c.spin;
                 frame.loads[c.digit]+=c.normal;
                 frame.mask|=1<<c.digit;
+                if(c.padHit)frame.padMask|=1<<c.digit;
             }
         }
     }

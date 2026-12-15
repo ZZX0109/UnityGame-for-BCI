@@ -61,12 +61,12 @@ def rotate(v, axis, angle):
 
 class Pads:
     """Independently locate the RH5DG2 pad centres from measured drive angles."""
-    def __init__(self, path):
+    def __init__(self, path, fingers=('thumb', 'index', 'middle')):
         blob = path.read_bytes()
         self.digest = hashlib.sha256(blob).hexdigest()
         nodes = json.loads(blob)['nodes']
         self.chains = []
-        for finger in ('thumb', 'index', 'middle'):
+        for finger in fingers:
             idx = next((i for i, n in enumerate(nodes) if n['link'] == f'right_{finger}_force_sensor'), -1)
             require(idx >= 0, 'missing force sensor')
             chain = []

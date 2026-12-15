@@ -9,14 +9,16 @@ namespace Neuralife.G2
     {
         public const float Waist=.01875f, Bore=.007f, Rim=.022f, HalfHeight=.016f;
         const int Sectors=64, Quarter=4, HalfRings=4*(Quarter+1), Rings=2*HalfRings;
-        public readonly Vector3[] vertices=new Vector3[Rings*Sectors];
-        public readonly int[] indices=new int[Rings*Sectors*6];
+        public readonly Vector3[] vertices;
+        public readonly int[] indices;
+        readonly float bound=.028f;
         public readonly Vector3 inertia; // diagonal of I / mass (m^2), about the centre of mass
         public readonly float volume;    // m^3
 
         public const float BeadHalfHeight=.0183f, BeadBore=.0035f;
         public MeshWorkpiece(bool bead=false)
         {
+            vertices=new Vector3[Rings*Sectors];indices=new int[Rings*Sectors*6];
             // Four 1 mm fillets per end, joined by straight runs. Reversing the
             // profile at the opposite end closes both the bore and the waist.
             int ring=0;
@@ -63,15 +65,62 @@ namespace Neuralife.G2
                 Fillet(8,15,90,180);
             }
 
-            int k=0;
-            for(int i=0;i<Rings;i++)
-            for(int j=0;j<Sectors;j++)
+            Triangulate(Rings,Sectors);
+            inertia=Integrate(out volume);
+        }
+
+        // RH5 handle family, longitudinal axis Y. Through hole, variable outside
+        // profile and flat contact seats. The IK reads sections from the same mesh.
+        public const int Slices=13,Facets=48;
+        public static Vector3 Extent(int type,float diameter)
+        {
+            float r=diameter*.5f;
+            return new Vector3(r,.052f,type==1?r*.78f:type==2?r*.91f:r);
+        }
+        public MeshWorkpiece(int profile,float diameter)
+        {
+            if(profile<0||profile>4||!(diameter>=.032f&&diameter<=.050f))throw new ArgumentOutOfRangeException();
+            Vector3 h=Extent(profile,diameter);
+            bound=h.magnitude;
+            vertices=new Vector3[(Slices+2)*Facets];indices=new int[vertices.Length*6];
+            for(int i=0;i<Slices+2;i++)
             {
-                int next=(j+1)%Sectors,a=i*Sectors,b=((i+1)%Rings)*Sectors;
+                int row=Math.Min(i,Slices-1);
+                float y=i==Slices+1?-h.y:h.y*(2f*row/(Slices-1)-1);
+                double taper=profile==3?.86+.14*y*y/(h.y*h.y):1;
+                for(int j=0;j<Facets;j++)
+                {
+                    double t=j*(2*Math.PI/Facets),c=Math.Cos(t),s=Math.Sin(t);
+                    double d=1;
+                    if(profile==2)d=Math.Pow(Math.Pow(c,6)+Math.Pow(s,6),-1.0/6);
+                    if(profile==4)d=1/Math.Cos(t-Math.Round(t*4/Math.PI)*Math.PI/4);
+                    var v=i<Slices?new Vector3((float)(d*taper*h.x*c),y,(float)(-d*taper*h.z*s)):
+                        new Vector3((float)(.006*c),y,(float)(-.006*s));
+                    vertices[i*Facets+j]=v;
+                }
+            }
+            Triangulate(Slices+2,Facets);
+            inertia=Integrate(out volume);
+        }
+        public float HalfWidth(float y)
+        {
+            float t=Mathf.Clamp01(.5f+y/.104f)*(Slices-1);int i=Mathf.FloorToInt(t);
+            return Mathf.Lerp(vertices[i*Facets].x,vertices[Math.Min(Slices-1,i+1)*Facets].x,t-i);
+        }
+        void Triangulate(int rings,int sectors)
+        {
+            int k=0;
+            for(int i=0;i<rings;i++)
+            for(int j=0;j<sectors;j++)
+            {
+                int next=(j+1)%sectors,a=i*sectors,b=((i+1)%rings)*sectors;
                 // d(theta) cross d(profile) is the outward normal.
                 indices[k++]=a+j;indices[k++]=a+next;indices[k++]=b+next;
                 indices[k++]=a+j;indices[k++]=b+next;indices[k++]=b+j;
             }
+        }
+        Vector3 Integrate(out float volume)
+        {
             // Integrate the signed tetrahedra (0,a,b,c). Opposite octants cancel
             // first and cross moments. Interior faces subtract the through-hole.
             double vol=0,xx=0,yy=0,zz=0;
@@ -87,7 +136,7 @@ namespace Neuralife.G2
                 zz+=dv*SquareMoment(a.z,b.z,c.z);
             }
             volume=(float)vol;
-            inertia=new Vector3((float)((yy+zz)/vol),(float)((xx+zz)/vol),(float)((xx+yy)/vol));
+            return new Vector3((float)((yy+zz)/vol),(float)((xx+zz)/vol),(float)((xx+yy)/vol));
         }
 
         static double SquareMoment(double a,double b,double c)
@@ -110,7 +159,7 @@ namespace Neuralife.G2
             var n=planeNormal/length;
             float offset=Vector3.Dot(center-planePoint,n);
             if(!float.IsFinite(offset))throw new ArgumentException("Non-finite centre or plane");
-            if(offset>margin+.028f)return 0; // enclosing sphere, not a collision proxy
+            if(offset>margin+bound)return 0; // enclosing sphere, not a collision proxy
             var axis=new Quaternion(-rotation.x,-rotation.y,-rotation.z,rotation.w)*n;
             var active=candidates??(candidates=new int[vertices.Length]);
             int count=0,first=-1;

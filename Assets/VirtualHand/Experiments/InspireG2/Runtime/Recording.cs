@@ -92,7 +92,7 @@ namespace Neuralife.G2
             if(!order){previousTime=s.time;previousSource=s.source;hadFrame=true;}
             interrupted=lost;
             var f=bench.Tick(x,s.time,config);
-            var r=new Row{version=FingerWalk.Active(config.arena)?5:config.arena!=Arena.None?4:config.movable?3:2,solid=bench.Solid,motion=bench.Motion,segment=segment,boundary=boundary,input=Copy(s),target=x,feedback=f,
+            var r=new Row{version=config.arena==Arena.Adaptive?6:FingerWalk.Active(config.arena)?5:config.arena!=Arena.None?4:config.movable?3:2,solid=bench.Solid,motion=bench.Motion,segment=segment,boundary=boundary,input=Copy(s),target=x,feedback=f,
                 setup=config.Copy(),calibration=map.cal.Copy(),external=external,annotations=pending.ToArray(),optimize=optimize};
             pending.Clear();external="";return r;
         }
@@ -154,7 +154,7 @@ namespace Neuralife.G2
         }
         public static void Validate(Row r,Mechanism model,double prev)
         {
-            if(r==null||(r.version!=1&&r.version!=2&&r.version!=3&&r.version!=4&&r.version!=5)||r.input==null||string.IsNullOrEmpty(r.input.source)||
+            if(r==null||(r.version!=1&&r.version!=2&&r.version!=3&&r.version!=4&&r.version!=5&&r.version!=6)||r.input==null||string.IsNullOrEmpty(r.input.source)||
                r.input.time<0||!double.IsFinite(r.input.time)||r.input.time<=prev||r.feedback?.zones?.Length!=8||
                r.target==null||r.setup==null||r.calibration==null)throw new InvalidDataException("schema/order");
             if(!r.calibration.Validate(r.input.source,out var reason))throw new InvalidDataException(reason);
@@ -176,7 +176,7 @@ namespace Neuralife.G2
                !Enum.IsDefined(typeof(Fixture),a.fixture)||a.probe<0||a.probe>=8||a.dropEvery<0||
                r.version>=2&&(!(a.diameter>0&&a.diameter<=.5f)||!float.IsFinite(a.eccentricity)))
                 throw new InvalidDataException("fixture");
-            if(r.version>=4?((r.version==5)!=FingerWalk.Active(a.arena)||!DexterityWorld.Legal(a)||r.solid==null||!r.solid.Valid(a)||r.solid.ground!=y.supported||
+            if(r.version>=4?((r.version==6)!=(a.arena==Arena.Adaptive)||(r.version==5)!=FingerWalk.Active(a.arena)||!DexterityWorld.Legal(a)||r.solid==null||!r.solid.Valid(a)||r.solid.ground!=y.supported||
                 r.input.source!="MANUAL"||r.input.manual?.Length!=13||!model.Legal(r.input.manual)||!y.valid&&r.solid.mask!=0):a.arena!=Arena.None)
                 throw new InvalidDataException("rigid body frame");
             if(r.version==3?(!MotionFrame.Legal(a)||r.motion==null||!r.motion.Valid(y,x,a)):a.movable)
@@ -190,6 +190,24 @@ namespace Neuralife.G2
                 var r=JsonUtility.FromJson<Row>(line);
                 if(r?.version==1 && r.setup!=null)r.setup.diameter=.038f;
                 Validate(r,model,prev);
+                if(r.version==6||previous?.version==6)
+                {
+                    var a=r.setup;
+                    if(previous==null)
+                    {
+                        if(r.input.frame!=0||Math.Abs(r.input.time)>1e-7||
+                            (r.solid.item.p-AdaptiveGrip.Position(a)).magnitude>.0001f)
+                            throw new InvalidDataException("Invalid adaptive start");
+                    }
+                    else if(r.version!=6||previous.version!=6||previous.session!=r.session||
+                        previous.setup.profile!=a.profile||previous.setup.diameter!=a.diameter||
+                        !previous.setup.spawn.Equals(a.spawn)||previous.setup.heading!=a.heading||
+                        previous.setup.mass!=a.mass||previous.setup.barrier!=a.barrier||
+                        previous.input.frame+1!=r.input.frame||Math.Abs(r.input.time-prev-.025)>1e-6||
+                        Quaternion.Angle(r.solid.wristQ,previous.solid.wristQ)>1.64f||
+                        (r.solid.wrist-previous.solid.wrist).magnitude>.011f)
+                        throw new InvalidDataException("Interrupted adaptive trial");
+                }
                 if(r.version==5||previous?.version==5)
                 {
                     if(previous==null)

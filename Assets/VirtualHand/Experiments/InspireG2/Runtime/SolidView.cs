@@ -7,7 +7,30 @@ namespace Neuralife.G2
     {
         Transform space,marker,second,trail;
         Arena previous;
-        Mesh spoolMesh,beadMesh;
+        Mesh spoolMesh,beadMesh,adaptiveMesh,gateMesh;
+        int profile;
+        float diameter;
+        bool barrier;
+
+        Mesh DisplayMesh(Vector3[] vertices,int[] indices,bool marks)
+        {
+            for(int i=0;i<indices.Length;i+=3)(indices[i],indices[i+2])=(indices[i+2],indices[i]);
+            var mesh=new Mesh{vertices=System.Array.ConvertAll(vertices,World),triangles=indices};
+            mesh.RecalculateNormals();mesh.RecalculateBounds();owned.Add(mesh);
+            if(marks)
+            {
+                var plain=new System.Collections.Generic.List<int>();
+                var accent=new System.Collections.Generic.List<int>();
+                for(int i=0;i<indices.Length;i+=3)
+                {
+                    int face=i/6,section=face/MeshWorkpiece.Facets,sector=face%MeshWorkpiece.Facets;
+                    var set=section==1||sector==5||sector==6?accent:plain;
+                    set.Add(indices[i]);set.Add(indices[i+1]);set.Add(indices[i+2]);
+                }
+                mesh.subMeshCount=2;mesh.SetTriangles(plain,0);mesh.SetTriangles(accent,1);
+            }
+            return mesh;
+        }
 
         public Vector3 ScreenPoint(Vector3 p)=>cam.WorldToScreenPoint(block.parent.TransformPoint(World(p)));
         Transform Node(Transform parent,string name)
@@ -22,6 +45,15 @@ namespace Neuralife.G2
             var scale=Size(pose.half);
             if(pose.shape==SolidShape.Mesh)
             {
+                if(previous==Arena.Adaptive)
+                {
+                    if(adaptiveMesh){owned.Remove(adaptiveMesh);Object.Destroy(adaptiveMesh);}
+                    var handle=new MeshWorkpiece(profile,diameter);
+                    adaptiveMesh=DisplayMesh(handle.vertices,handle.indices,true);
+                    body.gameObject.AddComponent<MeshFilter>().sharedMesh=adaptiveMesh;
+                    body.gameObject.AddComponent<MeshRenderer>().sharedMaterials=new[]{surface,stripe};
+                    return body;
+                }
                 bool bead=previous==Arena.Bead;
                 ref Mesh surfaceMesh=ref (bead?ref beadMesh:ref spoolMesh);
                 if(!surfaceMesh)
@@ -89,7 +121,7 @@ namespace Neuralife.G2
             return body;
         }
         Material floorPaint,bumpPaint,orangePaint,otherPaint,stripePaint,rulePaint;
-        void SolidView(Arena mode,SolidFrame frame)
+        void SolidView(Arena mode,SolidFrame frame,Setup setup)
         {
             if(mode==Arena.None)
             {
@@ -102,10 +134,22 @@ namespace Neuralife.G2
                 rulePaint=Paint(new Color(.25f,.44f,.48f));orangePaint=Paint(new Color(.98f,.39f,.09f));
                 otherPaint=Paint(new Color(.12f,.78f,.72f));stripePaint=Paint(new Color(.13f,.10f,.17f));
             }
-            if(mode!=previous||!space)
+            if(mode!=previous||!space||mode==Arena.Adaptive&&(profile!=setup.profile||diameter!=setup.diameter||barrier!=setup.barrier))
             {
+                profile=setup.profile;diameter=setup.diameter;barrier=setup.barrier;
                 if(space){space.gameObject.SetActive(false);Object.Destroy(space.gameObject);}
                 previous=mode;space=Node(block.parent,"Rigid experiment");
+                if(mode==Arena.Adaptive&&barrier)
+                {
+                    var wall=Node(space,"Mesh aperture");
+                    if(!gateMesh)
+                    {
+                        var rim=new MeshGate(null);
+                        gateMesh=DisplayMesh(rim.vertices,rim.indices,false);
+                    }
+                    wall.gameObject.AddComponent<MeshFilter>().sharedMesh=gateMesh;
+                    wall.gameObject.AddComponent<MeshRenderer>().sharedMaterial=bumpPaint;
+                }
                 var geometry=DexterityWorld.Environment(mode);
                 for(int j=0;j<geometry.Length;j++)
                 {
@@ -116,8 +160,8 @@ namespace Neuralife.G2
                 for(int j=-5;j<=5;j++)
                 {
                     var line=Shape(PrimitiveType.Cube,space,rulePaint,1);
-                    line.localPosition=World(new Vector3(FingerWalk.Active(mode)?0:.105f,.05f*j,DexterityWorld.TableHeight(mode)+.00005f));
-                    line.localScale=new Vector3(.00055f,.0001f,FingerWalk.Active(mode)?.48f:.24f);
+                    line.localPosition=World(new Vector3(DexterityWorld.Transfer(mode)?0:.105f,.05f*j,DexterityWorld.TableHeight(mode)+.00005f));
+                    line.localScale=new Vector3(.00055f,.0001f,DexterityWorld.Transfer(mode)?.48f:.24f);
                 }
                 marker=BodyNode(frame.item,orangePaint,stripePaint,"Primary");
                 if(mode==Arena.Impact)second=BodyNode(frame.other,otherPaint,stripePaint,"Secondary");
@@ -131,7 +175,8 @@ namespace Neuralife.G2
             trail.localScale=new Vector3(.035f,.0001f,.035f);
             trail.localPosition=World(new Vector3(body.p.x,body.p.y,DexterityWorld.TableHeight(mode)+.00025f));
             Vector3 focus=palm?new Vector3(.057f,.011f,.120f):new Vector3(.105f,0,.068f);
-            if(FingerWalk.Active(mode))focus=new Vector3(body.p.x*.55f,body.p.y*.65f,.102f);
+            if(DexterityWorld.Transfer(mode))focus=new Vector3(body.p.x*.55f,body.p.y*.65f,.102f);
+            if(mode==Arena.Adaptive)focus=new Vector3(.021f+body.p.x*.45f,body.p.y*.55f,.124f);
             stageFocus=World(close?body.p:focus)-Focus;
         }
         Material shadowPaint;

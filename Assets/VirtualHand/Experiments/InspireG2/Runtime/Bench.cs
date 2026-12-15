@@ -15,6 +15,11 @@ namespace Neuralife.G2
         public bool stall,offline,wrap,selfTest,movable;
         public float mass=.06f,friction=.85f;
         public Vector3 handGoal,spawn;
+        public Quaternion attitude=Quaternion.identity;
+        public int profile;
+        public float heading;
+        public bool barrier,aboutWrist;
+        public Vector3 wristGoal;
         public int dropEvery,probe;
         public string request="";
         public Setup Copy()=>(Setup)MemberwiseClone();
@@ -158,7 +163,8 @@ namespace Neuralife.G2
             else if(solids==null)
             {
                 solids=new DexterityWorld(fk.m,s);
-                if(FingerWalk.Active(s.arena))Array.Copy(new FingerWalk(fk.m,s.arena).Next(null),current,13);
+                if(s.arena==Arena.Adaptive)Array.Copy(new AdaptiveGrip(fk.m,s).Next(null),current,13);
+                else if(FingerWalk.Active(s.arena))Array.Copy(new FingerWalk(fk.m,s.arena).Next(null),current,13);
                 else if(DexterityWorld.HandScene(s.arena))Array.Copy(DexterousPose.Neutral(),current,13);
             }
             if(!s.movable)body=null;

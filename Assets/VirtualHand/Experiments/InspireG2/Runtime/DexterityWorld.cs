@@ -4,7 +4,7 @@ using static UnityEngine.Mathf;
 
 namespace Neuralife.G2
 {
-    public enum Arena { None, Palm, Roll, Drum, Impact, Box, PalmDrum, PalmBox, Transfer, Spool, Bead }
+    public enum Arena { None, Palm, Roll, Drum, Impact, Box, PalmDrum, PalmBox, Transfer, Spool, Bead, Adaptive }
 
     [Serializable] public sealed class SolidFrame
     {
@@ -12,7 +12,10 @@ namespace Neuralife.G2
         public Vector3 v,omega,otherV,otherOmega,impulse,twist,wrist;
         public Quaternion wristQ;
         public float[] loads=new float[8];
-        public int mask,triangleChecks,meshContacts;
+        public Vector3 firstPoint,firstNormal,gateImpulse;
+        public float impactFraction;
+        public int meshImpacts,meshPairs,conservativeStops;
+        public int mask,triangleChecks,meshContacts,padMask,sweepQueries,sweepHits;
         public float pen;
         public bool ground,wall,peer;
         public bool Valid(Setup cfg)
@@ -23,7 +26,17 @@ namespace Neuralife.G2
             if(!PoseValid(item)||!Retarget.Finite(v)||!Retarget.Finite(omega)||!Retarget.Finite(impulse)||
                 !Retarget.Finite(twist)||!(pen>=0&&pen<.1f)||loads?.Length!=8||
                 !Retarget.Finite(wrist)||!(Abs(Quaternion.Dot(wristQ,wristQ)-1)<.0001f))return false;
-            if(FingerWalk.Active(cfg.arena))
+            if(cfg.arena==Arena.Adaptive)
+            {
+                var target=wrist+wristQ*AdaptiveGrip.Center(cfg);
+                if(!Retarget.Finite(gateImpulse)||!Retarget.Finite(firstPoint)||!Retarget.Finite(firstNormal)||
+                    !(impactFraction>=0&&impactFraction<=1)||meshImpacts<0||meshPairs<0||conservativeStops<0||
+                    wall!=(meshImpacts>0)||!cfg.barrier&&(wall||meshPairs!=0||conservativeStops!=0))return false;
+                if(!DexterityWorld.Workspace(target)||triangleChecks<meshContacts||meshContacts<0||mask!=0&&meshContacts==0||
+                    padMask<0||padMask>31||(padMask&~mask)!=0||sweepQueries<sweepHits||sweepHits<0||
+                    (item.half-MeshWorkpiece.Extent(cfg.profile,cfg.diameter)).sqrMagnitude>1e-14f)return false;
+            }
+            else if(FingerWalk.Active(cfg.arena))
             {
                 var target=wrist+wristQ*FingerWalk.Center;
                 Vector3 extent=cfg.arena==Arena.Spool?new Vector3(MeshWorkpiece.Rim,MeshWorkpiece.Rim,MeshWorkpiece.HalfHeight):
@@ -52,30 +65,35 @@ namespace Neuralife.G2
     public sealed class DexterityWorld
     {
         public const float Deck=.032f;
-        public static float TableHeight(Arena mode)=>FingerWalk.Active(mode)?0:HandScene(mode)?.004f:Deck;
+        public static float TableHeight(Arena mode)=>Transfer(mode)?0:HandScene(mode)?.004f:Deck;
         readonly ContactDynamics solver=new ContactDynamics();
         readonly MovingSolid item,other;
         readonly SolidPose[] room;
         readonly FK fk;
         readonly Vector3[] old=new Vector3[38],end=new Vector3[38];
         readonly Setup start;
-        readonly bool palm,transfer;
-        readonly Quaternion wristQ=Quaternion.identity;
+        readonly bool palm,transfer,adaptive;
+        readonly Vector3 graspOffset;
+        public static bool Transfer(Arena a)=>a==Arena.Adaptive||FingerWalk.Active(a);
+        Quaternion wristQ=Quaternion.identity;
         Vector3 hand,handSpeed;
         readonly MeshWorkpiece workpiece;
+        readonly MeshGate gate;
         readonly TriangleSurface surface;
         readonly SurfaceHit[] meshHits=new SurfaceHit[4];
-        public static bool HandScene(Arena mode)=>FingerWalk.Active(mode)||mode==Arena.Palm||mode==Arena.PalmDrum||mode==Arena.PalmBox;
-        public static SolidShape Shape(Arena mode)=>mode==Arena.Spool||mode==Arena.Bead?SolidShape.Mesh:mode==Arena.Drum||mode==Arena.PalmDrum?SolidShape.Drum:
+        public static bool HandScene(Arena mode)=>Transfer(mode)||mode==Arena.Palm||mode==Arena.PalmDrum||mode==Arena.PalmBox;
+        public static SolidShape Shape(Arena mode)=>mode==Arena.Adaptive||mode==Arena.Spool||mode==Arena.Bead?SolidShape.Mesh:mode==Arena.Drum||mode==Arena.PalmDrum?SolidShape.Drum:
             mode==Arena.Box||mode==Arena.PalmBox?SolidShape.Box:SolidShape.Ball;
-        public static Setup Config(Arena mode)=>new Setup{arena=mode,mass=.024f,friction=FingerWalk.Active(mode)?1.1f:.8f,rate=3,delay=0,
-            handGoal=FingerWalk.Active(mode)?new Vector3(.01f,-.02f,FingerWalk.Height(mode)+.068f):Vector3.zero,
+        public static Setup Config(Arena mode)=>new Setup{arena=mode,mass=.024f,friction=Transfer(mode)?1.1f:.8f,rate=3,delay=0,
+            handGoal=mode==Arena.Adaptive?new Vector3(0,0,.1f):FingerWalk.Active(mode)?new Vector3(.01f,-.02f,FingerWalk.Height(mode)+.068f):Vector3.zero,
             launch=mode==Arena.Impact?.54f:mode==Arena.Box?.115f:HandScene(mode)?0:.30f,
             spin=mode==Arena.Box?3:0};
         public static bool Workspace(Vector3 v)=>Abs(v.x)<=.121f&&Abs(v.y)<=.205f&&v.z>=.010f&&v.z<=.19f;
-        public static bool Legal(Setup s)=>s.arena>Arena.None&&s.arena<=Arena.Bead&&
+        public static bool Legal(Setup s)=>s.arena>Arena.None&&s.arena<=Arena.Adaptive&&
+            (s.arena!=Arena.Adaptive||s.profile>=0&&s.profile<=4&&s.diameter>=.032f&&s.diameter<=.05f&&
+             Abs(s.heading)<=180&&Retarget.Finite(s.wristGoal)&&s.wristGoal.sqrMagnitude<.36f&&Abs(Quaternion.Dot(s.attitude,s.attitude)-1)<.00001f)&&
             !s.movable&&!s.selfTest&&!s.wrap&&s.fixture==Fixture.Air&&
-            (FingerWalk.Active(s.arena)?Workspace(s.handGoal)&&Abs(s.spawn.x)<=.07f&&Abs(s.spawn.y)<=.12f&&s.spawn.z==0:
+            (Transfer(s.arena)?Workspace(s.handGoal)&&Abs(s.spawn.x)<=.07f&&Abs(s.spawn.y)<=.12f&&s.spawn.z==0:
             s.handGoal.Equals(Vector3.zero))&&
             s.friction>=0&&s.friction<=1.5f&&s.mass>=.01f&&s.mass<=.15f&&
             s.launch>=0&&s.launch<=.8f&&Abs(s.spin)<=25&&(!HandScene(s.arena)||s.launch==0&&s.spin==0);
@@ -88,7 +106,7 @@ namespace Neuralife.G2
                 half=new Vector3(w,l,.025f),q=Quaternion.AngleAxis(angle,Vector3.forward)};
             var deck=new SolidPose{shape=SolidShape.Box,p=new Vector3(.105f,0,TableHeight(mode)-.006f),
                 half=new Vector3(.135f,.29f,.006f),q=Quaternion.identity};
-            if(FingerWalk.Active(mode))
+            if(Transfer(mode))
             {
                 deck.p.x=0;deck.half=new Vector3(.24f,.34f,.006f);
                 return new[]{deck};
@@ -107,8 +125,20 @@ namespace Neuralife.G2
             start=config.Copy();palm=HandScene(start.arena);fk=new FK(model);
             room=Environment(start.arena);
             var p=Sphere(new Vector3(.105f,-.18f,Deck+.018f),.018f);
-            transfer=FingerWalk.Active(start.arena);
-            if(transfer)
+            adaptive=start.arena==Arena.Adaptive;transfer=Transfer(start.arena);
+            graspOffset=adaptive?AdaptiveGrip.Center(start):FingerWalk.Center;
+            if(adaptive)
+            {
+                hand=AdaptiveGrip.Park(start);
+                p.p=AdaptiveGrip.Position(start);p.shape=SolidShape.Mesh;
+                p.q=AdaptiveGrip.Yaw(start.heading);
+                wristQ=p.q*AdaptiveGrip.Basis;
+                p.half=MeshWorkpiece.Extent(start.profile,start.diameter);
+                workpiece=new MeshWorkpiece(start.profile,start.diameter);
+                surface=new TriangleSurface(workpiece.vertices,workpiece.indices);
+                if(start.barrier)gate=new MeshGate(workpiece);
+            }
+            else if(transfer)
             {
                 hand=FingerWalk.Park(start);
                 wristQ=new FingerWalk(model,start.arena).wrist;
@@ -169,17 +199,29 @@ namespace Neuralife.G2
         }
         public SolidFrame Advance(float[] before,float[] after,Setup s,float dt,bool online)
         {
-            if(!Legal(s)||s.arena!=start.arena||s.mass!=start.mass||s.launch!=start.launch||s.spin!=start.spin||!s.spawn.Equals(start.spawn)||
+            if(adaptive&&(s.profile!=start.profile||s.diameter!=start.diameter||s.heading!=start.heading||s.barrier!=start.barrier)
+               ||!Legal(s)||s.arena!=start.arena||s.mass!=start.mass||s.launch!=start.launch||s.spin!=start.spin||!s.spawn.Equals(start.spawn)||
                !(dt>0&&dt<=.05f)||!fk.m.Legal(before)||!fk.m.Legal(after))
                 throw new ArgumentException("Start a new trial for a different solid or launch");
             var frame=new SolidFrame{wrist=fk.m.nodes[0].p,wristQ=fk.m.nodes[0].r};
             int steps=CeilToInt(dt*1000);
             float h=dt/steps;
+            Vector3 angular=Vector3.zero;
             if(palm){Locations(before,old);Locations(after,end);}
             if(transfer)
             {
-                var origin=hand-wristQ*FingerWalk.Center;
-                var diff=s.handGoal-hand;
+                var origin=hand-wristQ*graspOffset;
+                var oldQ=wristQ;
+                bool about=adaptive&&s.aboutWrist;
+                if(adaptive&&online)
+                {
+                        var desired=Quaternion.RotateTowards(wristQ,s.attitude*AdaptiveGrip.Basis,48*dt).normalized;
+                        if(!about||Workspace(origin+desired*graspOffset))wristQ=desired;
+                        var dq=wristQ*Quaternion.Inverse(oldQ);
+                        var vector=new Vector3(dq.x,dq.y,dq.z);
+                        if(vector.magnitude>1e-7f)angular=vector*(Sign(dq.w)*2*Atan2(vector.magnitude,Abs(dq.w))/(dt*vector.magnitude));
+                    }
+                var diff=about?s.wristGoal-origin:s.handGoal-hand;
                 // Brake over the final centimetres. Never use a payload target.
                 var want=Vector3.ClampMagnitude(diff*15f,.16f);
                 handSpeed=online?Vector3.MoveTowards(handSpeed,want,dt*2):Vector3.zero;
@@ -187,11 +229,16 @@ namespace Neuralife.G2
                 if(!online)delta=Vector3.zero;
                 else if((diff-delta).sqrMagnitude<1e-12f||Vector3.Dot(diff,diff-delta)<=0)
                 {delta=diff;handSpeed=Vector3.zero;}
+                if(about)
+                {
+                    hand=origin+wristQ*graspOffset;
+                    if(!Workspace(hand+delta)){delta=Vector3.zero;handSpeed=Vector3.zero;}
+                }
                 hand+=delta;
-                frame.wrist=hand-wristQ*FingerWalk.Center;frame.wristQ=wristQ;
+                frame.wrist=hand-wristQ*graspOffset;frame.wristQ=wristQ;
                 for(int j=0;j<old.Length;j++)
                 {
-                    old[j]=origin+wristQ*old[j];
+                    old[j]=origin+oldQ*old[j];
                     end[j]=frame.wrist+wristQ*end[j];
                 }
             }
@@ -221,20 +268,43 @@ namespace Neuralife.G2
                     for(int j=0;j<old.Length;j++)
                     {
                         var pos=Vector3.LerpUnclamped(old[j],end[j],(float)i/steps);
-                        if((pos-item.pose.p).sqrMagnitude>.0025f)continue;
+                        if((pos-item.pose.p).sqrMagnitude>(adaptive?.0056f:.0025f))continue;
                         var proxy=Sphere(pos,Radius(j));
                         var velocity=(end[j]-old[j])/dt;
                         if(surface!=null)
                         {
                             var p=item.pose;
-                            int n=surface.Contacts(Quaternion.Inverse(p.q)*(pos-p.p),Radius(j),0,meshHits,out int tested);
+                            var local=Quaternion.Inverse(p.q)*(pos-p.p);
+                            int n=surface.Contacts(local,Radius(j),0,meshHits,out int tested);
                             frame.triangleChecks+=tested;frame.meshContacts+=n;
+                            if(adaptive&&n==0)
+                            {
+                                // In a moving mesh frame sweep the full relative chord, not a
+                                // ray from the previous pad centre against a frozen object.
+                                frame.sweepQueries++;
+                                var omega=item.Omega;
+                                var q1=Quaternion.AngleAxis(omega.magnitude*h*Rad2Deg,omega.normalized)*p.q;
+                                var next=Quaternion.Inverse(q1)*(pos-p.p+(velocity-item.v)*h);
+                                if(surface.Sweep(local,next,Radius(j),out float t,out var hit,out int checks))
+                                {
+                                    frame.sweepHits++;frame.meshContacts++;
+                                    var at=Quaternion.Slerp(p.q,q1,t);
+                                    hit.point=p.p+item.v*(t*h)+at*hit.point;
+                                    hit.normal=-(at*hit.normal);
+                                    hit.gap=Min(0,Vector3.Dot(at*(next-local)*(1-t),-hit.normal));
+                                    solver.AddPoint(item,proxy,hit,ContactDynamics.Hand,s.friction,h,
+                                        digit:Finger(j),external:velocity+Vector3.Cross(angular,hit.point-pos),
+                                        angularVelocity:angular,patch:adaptive?.0012f:.00055f,padHit:j<5);
+                                }
+                                frame.triangleChecks+=checks;
+                            }
                             for(int k=0;k<n;k++)
                             {
                                 var hit=meshHits[k];
                                 hit.point=p.p+p.q*hit.point;hit.normal=-(p.q*hit.normal);
                                 solver.AddPoint(item,proxy,hit,ContactDynamics.Hand,s.friction,h,
-                                    digit:Finger(j),external:velocity,patch:.00055f);
+                                    digit:Finger(j),external:velocity+Vector3.Cross(angular,hit.point-pos),
+                                        angularVelocity:angular,patch:adaptive?.0012f:.00055f,padHit:adaptive&&j<5);
                             }
                         }
                         else solver.Add(item,proxy,ContactDynamics.Hand,s.friction,h,
@@ -242,7 +312,8 @@ namespace Neuralife.G2
                     }
                 }
                 solver.Solve(frame,item);
-                item.Integrate(h);other?.Integrate(h);
+                if(gate!=null)gate.Advance(item,h,frame);else item.Integrate(h);
+                other?.Integrate(h);
             }
             frame.item=item.pose;frame.v=item.v;frame.omega=item.Omega;
             if(other!=null){frame.other=other.pose;frame.otherV=other.v;frame.otherOmega=other.Omega;}
@@ -273,6 +344,7 @@ namespace Neuralife.G2
                 f.zones[i]=Bench.Measure(palm&&live,frame.loads[i]/(dt*2),dt,ref durations[i]);
             }
             f.bilateral=live&&(frame.mask&3)==3&&Vector3.Dot(f.contacts[0].normal,f.contacts[1].normal)<-.4f;
+            if(adaptive)f.wrapContact=frame.padMask==31;
             f.tripod=f.bilateral&&(frame.mask&4)!=0&&Vector3.Dot(f.contacts[0].normal,f.contacts[2].normal)<-.4f;
         }
     }

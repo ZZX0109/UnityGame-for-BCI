@@ -19,7 +19,8 @@ namespace Neuralife.G2
             for(int j=0;j<50;j++)Advance();
             foreach(string name in new[]{"open","pinch","foam","offline","points","edge","pinch_ik","tripod","cylinder","release","lift","carry","let_go","landed","wrap_lift","sliding","dropped",
                 "hand_ball","hand_shift","hand_turn","hand_block","hand_drum","hand_open","roll","drum","impact","box",
-                "seq_rest","seq_grip","seq_carry","seq_swap","seq_spin","seq_release","seq_mesh","seq_mesh_hold","seq_bead","seq_bead_swap","seq_bead_turn","seq_bead_release"})
+                "seq_rest","seq_grip","seq_carry","seq_swap","seq_spin","seq_release","seq_mesh","seq_mesh_hold","seq_bead","seq_bead_swap","seq_bead_turn","seq_bead_release",
+                "five_ready","five_close","five_lift","five_turn","five_down","five_done","five_ellipse","five_waist","five_prism","five_rim"})
             {
                 if(name=="pinch")SetPinch(.97f);
                 if(name=="foam")
@@ -42,7 +43,32 @@ namespace Neuralife.G2
                 }
                 if(name=="release")Trial("Release");
                 void Move(int frames){for(int t=0;t<frames;t++)Advance();}
-                if(name.StartsWith("seq_"))
+                if(name.StartsWith("five_"))
+                {
+                    void Begin(int profile,float diameter,float angle,bool gate=false)
+                    {
+                        StartAdaptive(profile,diameter,angle,gate);paused=true;Move(16);AutoPick();
+                    }
+                    if(name=="five_ready")Begin(0,.044f,0);
+                    if(name=="five_close")Move(144);
+                    if(name=="five_lift"){Move(78);AdaptiveCamera(true);}
+                    if(name=="five_turn"){Move(132);AdaptiveCamera(false);}
+                    if(name=="five_down")Move(190);
+                    if(name=="five_done")Move(140);
+                    if(name=="five_ellipse"){Begin(1,.038f,25);Move(246);}
+                    if(name=="five_waist"){Begin(3,.046f,12);Move(294);AdaptiveCamera(true);}
+                    if(name=="five_prism"){Begin(4,.040f,-18);Move(373);}
+                    if(name=="five_rim")
+                    {
+                        Begin(2,.041f,0,true);Move(225);
+                        ManualGoal(new Vector3(.074f,-.042f,.10f),Vector3.zero,true);Move(64);
+                        ManualGoal(new Vector3(.074f,.117f,.10f),Vector3.zero,true);
+                        for(int tick=0;tick<85&&!shown.solid.wall;tick++)Move(1);
+                        view.yaw=32;view.pitch=23;
+                    }
+                    Debug.Log("[R6] "+name+" "+JsonUtility.ToJson(shown.solid));
+                }
+                else if(name.StartsWith("seq_"))
                 {
                     if(name=="seq_rest"||name=="seq_mesh")
                     {

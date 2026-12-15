@@ -72,7 +72,7 @@ namespace Neuralife.G2
             if(mode!=Feed.Manual&&setup.arena!=Arena.None){setup=new Setup();speed=1;ResetView(24,false);}
             if(mode!=Feed.Manual&&setup.movable){setup=new Setup();carryPanel=false;speed=1;}
             if(source==Feed.Manual && mode!=Feed.Manual && setup.fixture==Fixture.Probe)setup.fixture=Fixture.Air;
-            ResetSolids();ResetSequence();probe=0;source=mode;clip=null;rows=null;cursor=history=losses=freeN=stopN=0;
+            ResetSolids();ResetSequence();ResetAdaptive();probe=0;source=mode;clip=null;rows=null;cursor=history=losses=freeN=stopN=0;
             lastBad=false;freeSum=stopSum=0;clock=0;shown=null;paused=false;hash="";notice="";
             Array.Clear(lastQ,0,13);
             var prior=engine;
@@ -92,7 +92,7 @@ namespace Neuralife.G2
                 {
                     hash=Recording.Digest(inputPath);
                     if(mode==Feed.Contact)clip=Recording.Contact(inputPath);
-                    else {rows=Recording.Load(inputPath,model);if(rows.Length>0&&rows[0].version==5)HandlingCamera(false);}
+                    else {rows=Recording.Load(inputPath,model);if(rows.Length>0&&rows[0].version==5)HandlingCamera(false);else if(rows.Length>0&&rows[0].version==6)AdaptiveCamera(false);}
                 }
             }
             catch(Exception e){paused=true;notice="Cannot open / "+e.Message;}
@@ -148,7 +148,7 @@ namespace Neuralife.G2
             else if(source==Feed.Points)s=Inputs.Clip(cursor);
             else
             {
-                if(walk!=null)AdvanceSequence();else if(DexterityWorld.HandScene(setup.arena))AdvanceFingers();
+                if(gripper!=null)AdvanceAdaptive();else if(walk!=null)AdvanceSequence();else if(DexterityWorld.HandScene(setup.arena))AdvanceFingers();
                 s=new Sample{time=Due(cursor),frame=cursor,source="MANUAL",manual=(float[])knobs.Clone()};
             }
             var watch=System.Diagnostics.Stopwatch.StartNew();
@@ -158,7 +158,7 @@ namespace Neuralife.G2
                 shown=source==Feed.Recompute?engine.Recompute(rows[cursor],optimize):engine.Run(s,s.time,optimize,setup);
                 shown.code=revision;shown.session=sessionId;shown.inputHash=hash;
             }
-            if(shown.version==5)ObserveSequence();else if(shown.version==4)ObserveSolid();
+            if(shown.version==6)ObserveAdaptive();else if(shown.version==5)ObserveSequence();else if(shown.version==4)ObserveSolid();
             ms=(float)watch.Elapsed.TotalMilliseconds;
             if(log!=null)
             {

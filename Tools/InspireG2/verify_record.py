@@ -115,8 +115,8 @@ def _motion(row):
 
 
 _ARENAS = {1: 'palm', 2: 'roll', 3: 'drum', 4: 'impact', 5: 'box',
-           6: 'palm_drum', 7: 'palm_box', 8: 'transfer', 9: 'spool', 10: 'bead'}
-_HAND_ARENAS = (1, 6, 7, 8, 9, 10)
+           6: 'palm_drum', 7: 'palm_box', 8: 'transfer', 9: 'spool', 10: 'bead', 11: 'adaptive'}
+_HAND_ARENAS = (1, 6, 7, 8, 9, 10, 11)
 _TRANSFER = (8, 9, 10)
 # FingerWalk's frozen RH5DG2 basis. Inverse LookRotation of the negative
 # thumb/index/middle plane normal and its in-plane Y axis at Neutral().
@@ -173,12 +173,12 @@ def _transfer(a, s, mode, q):
 
 
 def _solid(row, model):
-    """Validate a v4 or v5 snapshot, not a physical performance claim."""
+    """Validate a v4, v5 or v6 snapshot, not a physical performance claim."""
     a, s, f, inp = (row[k] for k in ('setup', 'solid', 'feedback', 'input'))
     mode = _integer(a, 'arena')
     hand = mode in _HAND_ARENAS
     require(isinstance(s, dict) and mode in _ARENAS, 'missing solid or unknown arena')
-    require((mode in _TRANSFER) == (row['version'] == 5), 'arena and schema mismatch')
+    require((mode == 11) == (row['version'] == 6) and (mode in _TRANSFER) == (row['version'] == 5), 'arena and schema mismatch')
     require(a['fixture'] == 0 and not _flag(a, 'selfTest') and not _flag(a, 'wrap'),
             'solid requires no fixture')
     launch, spin = _single(a['launch']), _single(a['spin'])
@@ -188,12 +188,38 @@ def _solid(row, model):
             (not hand or launch == spin == 0), 'invalid rigid setup or palm launch')
     require(inp['source'] == 'MANUAL', 'solid requires manual simulation input')
     _vector({'valid': True, 'q': inp['manual']}, model, 'manual')
-    _pose(s['item'], 3 if mode in (9, 10) else 2 if mode in (3, 6) else 1 if mode in (5, 7) else 0)
+    _pose(s['item'], 3 if mode in (9, 10, 11) else 2 if mode in (3, 6) else 1 if mode in (5, 7) else 0)
     for key in ('v', 'omega', 'impulse', 'twist'):
         _point3(s, key)
     require(0 <= _single(s['pen']) < _single(.1), 'invalid penetration')
     wrist = _quaternion(s, 'wristQ')
-    if mode in _TRANSFER:
+    if mode == 11:
+        k = _integer(a, 'profile')
+        r = _single(a['diameter'])*.5
+        require(0 <= k <= 4 and _single(.016) <= r <= _single(.025), 'invalid profile')
+        sx, sy, sz = _point3(a, 'spawn')
+        require(abs(sx) <= _single(.07) and abs(sy) <= _single(.12) and sz == 0 and
+                abs(_single(a['heading'])) <= 180 and _workspace(_point3(a,'handGoal')), 'invalid work area')
+        _quaternion(a, 'attitude')
+        half = (r, .052, r*(.78 if k == 1 else .91 if k == 2 else 1))
+        require(math.dist(half, _point3(s['item'], 'half')) < 1e-7, 'unexpected handle dimensions')
+        _flag(a, 'aboutWrist')
+        require(math.hypot(*_point3(a, 'wristGoal')) < .6, 'invalid wrist reference')
+        hits = _integer(s, 'meshImpacts')
+        pairs = _integer(s, 'meshPairs')
+        stops = _integer(s, 'conservativeStops')
+        impulse = _point3(s, 'gateImpulse')
+        normal = _point3(s, 'firstNormal')
+        _point3(s, 'firstPoint')
+        require(0 <= _single(s['impactFraction']) <= 1 and min(hits, pairs, stops) >= 0 and
+                s['wall'] == (hits > 0) and (not hits or abs(math.hypot(*normal)-1) < .0001) and
+                (_flag(a, 'barrier') or not (hits or pairs or stops or any(impulse))), 'invalid gate event')
+        pad = _integer(s, 'padMask')
+        require(0 <= pad < 32 and pad & ~s['mask'] == 0, 'invalid individual pad mask')
+        require(0 <= _integer(s, 'sweepHits') <= _integer(s, 'sweepQueries') and
+                0 <= _integer(s, 'meshContacts') <= _integer(s, 'triangleChecks') and
+                (not s['mask'] or s['meshContacts']), 'invalid contact counters')
+    elif mode in _TRANSFER:
         _transfer(a, s, mode, wrist)
     else:
         require(not any(_point3(a, 'handGoal')), 'v4 requires a stationary wrist')
@@ -223,7 +249,7 @@ def _solid(row, model):
 def validate(row, model, prev=-1):
     """Raise ValueError for one inconsistent Unity session row, else return its time."""
     version = _integer(row, 'version')
-    require(version in (1, 2, 3, 4, 5), 'schema version')
+    require(version in (1, 2, 3, 4, 5, 6), 'schema version')
     s, x, y, a = (row[k] for k in ('input', 'target', 'feedback', 'setup'))
     require(_flag(a, 'movable') == (version == 3), 'movable setup requires schema v3')
     if version < 4 and 'arena' in a:
@@ -285,34 +311,43 @@ def inspect(path, model):
             try:
                 row = json.loads(raw.decode('utf-8-sig' if n == 1 else 'utf-8'))
                 timestamp = validate(row, model, previous)
-                if row['version'] == 5:
+                if row['version'] in (5, 6):
                     a, solid = row['setup'], row['solid']
-                    require(_integer(row['input'], 'frame') == n-1, 'v5 frame discontinuity')
+                    require(_integer(row['input'], 'frame') == n-1, 'v5/v6 frame discontinuity')
                     identity = (a['arena'], _point3(a, 'spawn'), _single(a['mass']), row.get('session'))
+                    adaptive = row['version'] == 6
+                    if adaptive:
+                        identity += (a['profile'], a['diameter'], a['heading'], a['barrier'])
                     wrist = _point3(solid, 'wrist')
                     if n == 1:
                         transfer_id = identity
                         pos = _point3(solid['item'], 'p')
                         start = (*identity[1][:2], .016 if a['arena'] == 9 else .0183 if a['arena'] == 10 else .01875)
+                        if adaptive:
+                            start = (*identity[1][:2], solid['item']['half']['z'])
                         require(timestamp <= 1e-7 and math.dist(pos, start) <= .0001,
-                                'invalid v5 sequence origin')
+                                'invalid v5/v6 sequence origin')
                         initial_height = pos[2]
                         counts['wrist_travel_mm'] = 0.
                     else:
-                        require(identity == transfer_id, 'v5 session or body changed')
+                        require(identity == transfer_id, 'v5/v6 session or body changed')
                         step = math.dist(wrist, last_wrist)
                         # R5 handling records advance in 25 ms ticks at most 4 mm per tick.
-                        require(abs(timestamp-previous-.025) <= 1e-6, 'v5 time discontinuity')
-                        require(step <= .0041, 'v5 wrist speed or reset')
+                        require(abs(timestamp-previous-.025) <= 1e-6, 'v5/v6 time discontinuity')
+                        if adaptive:
+                            cosine = abs(sum(u*v for u,v in zip(prev_q, _quaternion(solid, 'wristQ'))))
+                            require(cosine > math.cos(math.radians(.83)), 'angular step')
+                        require(step <= (.011 if adaptive else .0041), 'wrist speed or reset')
                         counts['wrist_travel_mm'] += step*1000
                     last_wrist = wrist
+                    prev_q = _quaternion(solid, 'wristQ')
                     counts['peak_center_rise_mm'] = max(counts['peak_center_rise_mm'],
                                                         (solid['item']['p']['z']-initial_height)*1000)
                     counts['triangle_checks'] += solid['triangleChecks']
                     counts['mesh_contacts'] += solid['meshContacts']
                     counts['mesh_contact_frames'] += int(solid['meshContacts'] > 0)
                 else:
-                    require(transfer_id is None, 'v5 recording changed schema')
+                    require(transfer_id is None, 'v5/v6 recording changed schema')
                 previous = timestamp
             except (KeyError, TypeError, AttributeError, ValueError, OverflowError) as exc:
                 raise ValueError(f'{path.name}:{n}: {exc}') from exc

@@ -41,8 +41,13 @@ namespace Neuralife.G2
         public float[] SolvePads(Vector3[] targets)
         {
             if(targets?.Length!=3||Array.Exists(targets,v=>!Retarget.Finite(v)))throw new ArgumentException("Pad targets");
-            var q=Neutral();Residual=0;
-            for(int i=0;i<3;i++)
+            return Fit(Neutral(),targets,0);
+        }
+
+        internal float[] Fit(float[] q,Vector3[] targets,int first)
+        {
+            Residual=0;
+            for(int i=first;i<targets.Length;i++)
             {
                 var goal=targets[i];
                 var axes=Bench.Drives[i];
@@ -51,7 +56,7 @@ namespace Neuralife.G2
                     fk.Set(q);Vector3 p=fk.pad[i],err=goal-p;
                     if(err.sqrMagnitude<1e-12f)break;
                     var a=Vector3.right*1e-6f;var b=Vector3.up*1e-6f;var c=Vector3.forward*1e-6f;
-                    for(int k=0;k<3;k++)
+                    for(int k=0;k<axes.Length;k++)
                     {
                         int j=axes[k];float v=q[j];
                         float step=v+.0007f>fk.m.hi[j]?-.0007f:.0007f;
@@ -63,7 +68,7 @@ namespace Neuralife.G2
                     float det=Vector3.Dot(a,cross);
                     if(det<1e-20f)break;
                     Vector3 inv=(err.x*cross+err.y*Vector3.Cross(c,a)+err.z*Vector3.Cross(a,b))/det;
-                    for(int k=0;k<3;k++)
+                    for(int k=0;k<axes.Length;k++)
                     {
                         int j=axes[k];
                         q[j]=Clamp(q[j]+Clamp(Vector3.Dot(columns[k],inv),-.10f,.10f),fk.m.lo[j],fk.m.hi[j]);

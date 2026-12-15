@@ -213,6 +213,141 @@ namespace Neuralife.G2
                 }
         }
 
+        // A linearly moving sphere intersects a triangle's radius offset at a
+        // face, finite edge cylinder or vertex sphere. Coordinates, including
+        // the whole segment, must be in one rigid local frame. No temporal sampling.
+        struct PadPath
+        {
+            public Vector3 start,end;
+            public float radius;
+            public double best;
+            public SurfaceHit hit;
+            public int tests;
+
+            // Solve |p + t*v|² = r². Use the stable entering root and retain
+            // tangencies. Double intermediates keep long, fast casts accurate.
+            double Entry(double x,double y,double z,double u,double v,double w)
+            {
+                double c=x*x+y*y+z*z-(double)radius*radius;
+                if(c<=0)return 0;
+                double b=x*u+y*v+z*w;
+                if(b>=0)return double.PositiveInfinity;
+                double a=u*u+v*v+w*w,disc=b*b-a*c;
+                if(disc < -2e-15*b*b)return double.PositiveInfinity;
+                return c/(-b+Math.Sqrt(Math.Max(0,disc)));
+            }
+
+            Vector3 At(double t)=>new Vector3(
+                (float)(start.x+t*((double)end.x-start.x)),
+                (float)(start.y+t*((double)end.y-start.y)),
+                (float)(start.z+t*((double)end.z-start.z)));
+
+            void Record(double t,Vector3 point,Vector3 fallback)
+            {
+                var offset=At(t)-point;
+                float distance=offset.magnitude;
+                float gap=t==0?Min(0,distance-radius):0;
+                if(t>best||t==best&&gap>=hit.gap)return;
+                best=t;
+                hit=new SurfaceHit{point=point,gap=gap,normal=distance>1e-10f?offset/distance:fallback};
+            }
+
+            void Side(Vector3 a,Vector3 b,Vector3 normal)
+            {
+                double x=(double)start.x-a.x,y=(double)start.y-a.y,z=(double)start.z-a.z;
+                double u=(double)end.x-start.x,v=(double)end.y-start.y,w=(double)end.z-start.z;
+                double t=Entry(x,y,z,u,v,w);
+                if(t<=best)Record(t,a,normal);
+                double i=(double)b.x-a.x,j=(double)b.y-a.y,k=(double)b.z-a.z;
+                double inv=1/(i*i+j*j+k*k),s=(x*i+y*j+z*k)*inv,ds=(u*i+v*j+w*k)*inv;
+                // Reject projection intervals entirely outside the finite edge.
+                if(Math.Max(s,s+ds*best)<0||Math.Min(s,s+ds*best)>1)return;
+                t=Entry(x-i*s,y-j*s,z-k*s,u-i*ds,v-j*ds,w-k*ds);
+                if(t>best)return;
+                double alpha=s+t*ds;
+                if(alpha>=0&&alpha<=1)Record(t,a+(b-a)*(float)alpha,normal);
+            }
+
+            static double Height(Vector3 p,Vector3 a,Vector3 n)=>
+                ((double)p.x-a.x)*n.x+((double)p.y-a.y)*n.y+((double)p.z-a.z)*n.z;
+
+            public void Triangle(Vector3 a,Vector3 b,Vector3 c,Vector3 n)
+            {
+                double h=Height(start,a,n),speed=Height(end,start,n);
+                double t=0;
+                if(Math.Abs(h)>radius)
+                {
+                    if(h*speed>=0)return;
+                    t=((h<0?-radius:radius)-h)/speed;
+                    if(t>best)return;
+                }
+                Vector3 p=At(t);
+                if(Vector3.Dot(Vector3.Cross(b-a,p-a),n)>=0&&
+                   Vector3.Dot(Vector3.Cross(c-b,p-b),n)>=0&&
+                   Vector3.Dot(Vector3.Cross(a-c,p-c),n)>=0)
+                {
+                    float gap=t==0?(float)Math.Abs(h)-radius:0;
+                    if(t<best||gap<hit.gap)
+                    {
+                        best=t;
+                        hit=new SurfaceHit{point=p-n*Vector3.Dot(p-a,n),gap=gap,
+                            normal=h<0||h==0&&speed>0?-n:n};
+                    }
+                    return;
+                }
+                Side(a,b,n);Side(b,c,n);Side(c,a,n);
+            }
+
+            // Slabs of an expanded box conservatively enclose its rounded offset.
+            bool Clip(double a,double b,double lo,double hi,ref double enter,ref double exit)
+            {
+                lo-=radius+Epsilon;hi+=radius+Epsilon;
+                if(b==a)return a>=lo&&a<=hi;
+                double u=(lo-a)/(b-a),v=(hi-a)/(b-a);
+                enter=Math.Max(enter,Math.Min(u,v));exit=Math.Min(exit,Math.Max(u,v));
+                return enter<=exit;
+            }
+
+            public bool Overlaps(Vector3 lo,Vector3 hi)
+            {
+                double t=0,e=best;
+                return Clip(start.x,end.x,lo.x,hi.x,ref t,ref e)&&
+                       Clip(start.y,end.y,lo.y,hi.y,ref t,ref e)&&
+                       Clip(start.z,end.z,lo.z,hi.z,ref t,ref e);
+            }
+        }
+
+        void SweepNode(Node node,ref PadPath cast)
+        {
+            if(!cast.Overlaps(node.min,node.max))return;
+            if(node.left!=null)
+            {
+                SweepNode(node.left,ref cast);
+                SweepNode(node.right,ref cast);
+                return;
+            }
+            cast.tests+=node.count;
+            for(int i=node.first;i<node.first+node.count;i++)
+            {
+                var f=faces[i];
+                cast.Triangle(points[f.a],points[f.b],points[f.c],f.n);
+            }
+        }
+
+        // Earliest fraction in [0,1]. Initial overlap reports the deepest
+        // penetration at t=0. The point is on the mesh, the normal toward the pad.
+        public bool Sweep(Vector3 start,Vector3 end,float radius,out float fraction,out SurfaceHit hit,out int tested)
+        {
+            if(!Finite(start)||!Finite(end)||!(radius>0&&float.IsFinite(radius)))
+                throw new ArgumentException("Invalid pad sweep");
+            var cast=new PadPath{start=start,end=end,radius=radius,best=1,
+                hit=new SurfaceHit{gap=float.PositiveInfinity}};
+            SweepNode(root,ref cast);
+            fraction=(float)cast.best;tested=cast.tests;hit=cast.hit;
+            if(float.IsFinite(hit.gap))return true;
+            hit=default;return false;
+        }
+
         public int Contacts(Vector3 center,float radius,float margin,SurfaceHit[] dst)=>
             Contacts(center,radius,margin,dst,out _);
 
