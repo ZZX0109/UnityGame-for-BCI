@@ -51,7 +51,7 @@ namespace Neuralife.Wheelchair
         public float Move(Transform axle, float distance, float yaw, float resolution)
         {
             Hit = null;
-            if (distance == 0 && yaw == 0) return 1;
+            if (distance == 0 && yaw == 0) return Clear(axle.position,axle.rotation,Vector3.zero) ? 1 : 0;
             int n = Mathf.Max(1, Mathf.CeilToInt((Mathf.Abs(distance) + radius * Mathf.Abs(yaw)) / resolution));
             var half = Quaternion.AngleAxis(yaw * Mathf.Rad2Deg / (2*n), Vector3.up);
             var pos = axle.position;

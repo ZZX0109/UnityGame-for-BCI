@@ -17,6 +17,30 @@ namespace Neuralife.Wheelchair.Tests
         }
 
         [Test]
+        public void RepeatedStickIsValidOnlyWhileDeviceTimeIsFresh()
+        {
+            var drive = new DifferentialDrive(new WheelchairProfile());
+            void Read(double now, double update, Vector2 axis, bool confirm=false)
+            {
+                bool valid = WheelchairIndoor.FreshUpdate(now,update,.2f,out var age);
+                drive.Tick(axis,valid,age,confirm,false,.02f);
+            }
+            Read(0,0,Vector2.zero,true);
+            for (int i=1;i<=25;i++) Read(i*.02,i*.02,Vector2.up);
+            Assert.Greater(drive.Speed,.2f);
+            Read(.71,.50,Vector2.up);
+            Assert.IsFalse(drive.Authorized);
+            Read(.72,.72,Vector2.up,true);
+            Assert.IsFalse(drive.Authorized);
+            Read(.73,.73,Vector2.zero,true);
+            Assert.IsTrue(drive.Authorized);
+            Read(.74,.75,Vector2.zero,true);
+            Assert.IsFalse(drive.Authorized);
+            Read(.75,double.NaN,Vector2.zero,true);
+            Assert.IsFalse(drive.Authorized);
+        }
+
+        [Test]
         public void NeutralAndFreshConfirmationRequiredAfterLoss()
         {
             var d = new DifferentialDrive(new WheelchairProfile());

@@ -6,7 +6,7 @@ namespace Neuralife.Wheelchair
     public sealed class SeatedDriver
     {
         readonly Transform left, right, hand, handle;
-        readonly Vector3 handRest, handleRest;
+        readonly Vector3 handRest, handleRest, gripRest;
         readonly Transform axle;
         readonly SkinnedMeshRenderer fingers;
         const float Travel = .007f;
@@ -68,11 +68,20 @@ namespace Neuralife.Wheelchair
             fingers = hand.GetComponent<SkinnedMeshRenderer>();
             handRest = axle.InverseTransformPoint(hand.position);
             handleRest = axle.InverseTransformPoint(handle.position);
+            gripRest = axle.InverseTransformPoint(Part(chair,"Grip").GetComponent<Renderer>().bounds.center);
             var skin = new Material(Shader.Find("Standard")) {
                 mainTexture = Resources.Load<Texture2D>("ElenaHand_BaseColor")
             };
             skin.SetFloat("_Glossiness",.24f);
             foreach (var renderer in hands.GetComponentsInChildren<Renderer>()) renderer.sharedMaterial = skin;
+        }
+
+        // Reuse the original hand-to-grip offset and Release blend shape.
+        // Only this class writes the hand, including during parked table work.
+        internal void ReachCup(Vector3 gripCenter, bool closed)
+        {
+            hand.position = gripCenter + axle.TransformVector(handRest - gripRest);
+            fingers.SetBlendShapeWeight(0,closed ? 0 : 100);
         }
 
         public void Steer(Vector2 command)

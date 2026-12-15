@@ -1,7 +1,9 @@
 using Neuralife.XR;
 using UnityEngine;
 using UnityEngine.InputSystem;
-using UnityEngine.XR;
+using UnityEngine.InputSystem.Controls;
+using UnityEngine.InputSystem.LowLevel;
+using UnityEngine.InputSystem.XR;
 
 namespace Neuralife.Wheelchair
 {
@@ -18,18 +20,30 @@ namespace Neuralife.Wheelchair
         float ThrowPixels => Mathf.Clamp(Screen.height*.105f,48,140);
         Vector3 Cap => view.WorldToScreenPoint(driver.Target);
 
+        public LookSource observation;
+        IndoorView feedback;
+        double? inputTime;
+        public TableCup Cup { get; private set; }
+        public string ObservedTarget => feedback.Target;
         public bool AtTable { get; private set; }
 
         public void ToggleTable()
         {
-            if (PicoXR.Requested || replayState != null) return;
+            if (PicoXR.Requested || replayState != null || (AtTable && !Cup.CanExit)) return;
             if (!AtTable && (!Task.Docked || drive.Authorized || confirm || !valid))
             {
                 log?.Event("table_denied","not_docked");
                 return;
             }
             AtTable = !AtTable;
-            driver.Release();
+            if (AtTable)
+            {
+                TopView = false;
+                look = 0;
+                pitch = 28;
+                Cup.Enter(log);
+            }
+            else Cup.Exit(false);
             stick = Vector2.zero;
             confirm = park = false;
             log?.Event(AtTable ? "table_enter" : "table_exit");
@@ -118,7 +132,10 @@ namespace Neuralife.Wheelchair
             Box("South",new Vector3(2,1,3),new Vector3(2,2,.1f),wall);
             Box("Start",new Vector3(0,1,-1),new Vector3(2,2,.1f),wall);
             Box("Table",new Vector3(2.4f,p.tableHeight-.03f,4.5f),new Vector3(.8f,.06f,1.5f),new Color(.75f,.46f,.25f));
-            // Fixed layout references only. No pickup authority or changes to replay collisions.
+            // Static visual aids and kinematic props never join the vehicle sweep.
+            var zone = Box("Dock",new Vector3(Task.Target.x,.002f,Task.Target.y),
+                new Vector3(.5f,.004f,.58f),new Color(.13f,.51f,.49f));
+            zone.GetComponent<Collider>().enabled = false;
             void Marker(string label,float z,float diameter,float height,Color color)
             {
                 var marker = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
@@ -152,7 +169,9 @@ namespace Neuralife.Wheelchair
             view.nearClipPlane = .035f;
             view.transform.SetParent(Axle,false);
             view.transform.localPosition = Vector3.up*p.eyeHeight;
-            PicoRig.Attach(view, Axle,p.eyeHeight);
+            var rig = PicoRig.Attach(view, Axle,p.eyeHeight);
+            Cup = new TableCup(this,driver);
+            feedback = new IndoorView(view,rig,transform.Find("Cup reference"),Task.Target);
             // Register the walls built after SetDoor before the first swept move.
             Physics.SyncTransforms();
         }
@@ -216,6 +235,8 @@ namespace Neuralife.Wheelchair
 
         void Interrupt()
         {
+            if (AtTable) { Cup.Exit(true); AtTable = false; log?.Event("table_exit","interrupted"); }
+            inputTime = null;
             if (drive.Authorized) log?.Event("drive_disabled","interrupted");
             if (Manual) driver.Release();
             else driver.Steer(Vector2.zero);
@@ -226,8 +247,8 @@ namespace Neuralife.Wheelchair
             valid = confirm = park = false;
             stick = Vector2.zero;
         }
-        void OnApplicationFocus(bool focus) { unfocused = !focus; if (!focus) Suspend(); }
-        void OnApplicationPause(bool pause) { paused = pause; if (pause) Suspend(); }
+        void OnApplicationFocus(bool focus) { unfocused = !focus; log?.Trace(focus?"focus":"blur","Application"); if (!focus) Suspend(); }
+        void OnApplicationPause(bool pause) { paused = pause; log?.Trace(pause?"pause":"resume","Application"); if (pause) Suspend(); }
 
         void Suspend()
         {
@@ -252,13 +273,29 @@ namespace Neuralife.Wheelchair
             stamp = Time.realtimeSinceStartupAsDouble;
             if (PicoXR.Requested)
             {
-                var left = InputDevices.GetDeviceAtXRNode(XRNode.LeftHand);
                 var buttons = PicoXR.Controls;
-                if (!PicoXR.HeadTracked || !left.TryGetFeatureValue(UnityEngine.XR.CommonUsages.isTracked,out bool tracked)
-                    || !tracked || !left.TryGetFeatureValue(UnityEngine.XR.CommonUsages.primary2DAxis,out stick)
-                    ) { Interrupt(); return; }
-                park |= buttons.Pause.Held || buttons.Reset.Held;
-                confirm |= buttons.Undo.Pressed;
+                if (buttons.Select.Pressed && !drive.Authorized)
+                {
+                    observation = observation == LookSource.Off ? LookSource.HeadDirection :
+                        observation == LookSource.HeadDirection ? LookSource.OpenXREye : LookSource.Off;
+#if UNITY_ANDROID && !UNITY_EDITOR
+                    if (observation == LookSource.OpenXREye && !Neuralife.GazeInput.OpenXRGaze.Authorized && !drive.Authorized)
+                        UnityEngine.Android.Permission.RequestUserPermission(Neuralife.GazeInput.OpenXRGaze.Permission);
+#endif
+                }
+                // Timestamp and stick must be from the very same Input System device.
+                var left = XRController.leftHand;
+                var axis = left?.TryGetChildControl<Vector2Control>("thumbstick") ??
+                    left?.TryGetChildControl<Vector2Control>("primary2DAxis");
+                if (!PicoXR.HeadTracked || left == null || !left.added || !left.enabled ||
+                    !left.isTracked.isPressed || axis == null ||
+                    !FreshUpdate(InputState.currentTime, left.lastUpdateTime, profile.timeout, out double age))
+                { Interrupt(); return; }
+                stamp -= age;
+                inputTime = left.lastUpdateTime;
+                stick = axis.ReadValue();
+                park |= buttons.Pause.Pressed || buttons.Reset.Pressed;
+                confirm = !park && !buttons.Pause.Held && !buttons.Reset.Held && (confirm || buttons.Undo.Pressed);
                 slow = buttons.Auxiliary.Held;
             }
             else
@@ -266,8 +303,10 @@ namespace Neuralife.Wheelchair
                 var k = Keyboard.current;
                 if (k == null) { Interrupt(); return; }
                 if (k.escapeKey.isPressed) { Interrupt(); return; }
+                if (k.gKey.wasPressedThisFrame) observation = (LookSource)(((int)observation+1)%4);
                 if (AtTable)
                 {
+                    if (!Cup.Poll(view,Mouse.current,k)) { Interrupt(); return; }
                     if (k.cKey.wasPressedThisFrame) ToggleTable();
                     valid = true;
                     return;
@@ -321,9 +360,18 @@ namespace Neuralife.Wheelchair
             valid = true;
         }
 
+        public static bool FreshUpdate(double now,double updated,float timeout,out double age)
+        {
+            age = now - updated;
+            return age >= 0 && age <= timeout;
+        }
+
         void LateUpdate()
         {
-            if (PicoXR.Requested) return;
+            if (log == null && observation != LookSource.Off && replayState == null && !paused && !unfocused)
+                BeginTrial(PicoXR.Requested ? "PICO" : "Desktop",Application.persistentDataPath);
+            feedback.Sample(observation,driver.Target,doorWidth,log,!paused && !unfocused);
+            if (PicoXR.Requested) { feedback.Display(DriveStatus,slow,Task); return; }
             view.orthographic = TopView;
             view.orthographicSize = 4;
             if (TopView) view.transform.SetPositionAndRotation(new Vector3(.9f,8,2.5f), Quaternion.Euler(90,0,0));
@@ -356,10 +404,16 @@ namespace Neuralife.Wheelchair
             ApplySample(sample,source,root);
         }
 
+        void BeginTrial(string source,string root)
+        {
+            log ??= new TrialRecorder(System.IO.Path.Combine(root,"Wheelchair"),source,profile,doorWidth,
+                Time.fixedDeltaTime,Task.Target,replay?.TrialId,replay?.LegacyGeometry == true);
+        }
+
         void ApplySample(DriveSample sample, string source, string root)
         {
             float dt = Time.fixedDeltaTime;
-            log ??= new TrialRecorder(System.IO.Path.Combine(root,"Wheelchair"),source,profile,doorWidth,dt,Task.Target,replay?.TrialId,replay?.LegacyGeometry == true);
+            BeginTrial(source,root);
             sample.Valid &= sample.Age >= 0 && sample.Age <= profile.timeout && sample.Axis.sqrMagnitude <= 2.01f;
             bool prior = drive.Authorized;
             drive.Tick(sample.Axis,sample.Valid && !sample.Park,sample.Age,sample.Confirm,sample.Slow,dt);
@@ -376,7 +430,8 @@ namespace Neuralife.Wheelchair
             else driver.Steer(drive.Authorized && sample.Axis.magnitude > profile.deadzone ? sample.Axis : Vector2.zero);
             if (fraction < 1) drive.Block();
             Task.Observe(Axle,sample,drive.Authorized,v*fraction,omega*fraction,Guard.Hit,dt,log);
-            log.Record(sample,v,omega,fraction,Axle,angles,drive.Authorized,Task,dt);
+            if (AtTable && !Task.Docked) { Cup.Exit(true); AtTable = false; log?.Event("table_exit","dock_lost"); }
+            log.Record(sample,v,omega,fraction,Axle,angles,drive.Authorized,Task,dt,inputTime);
         }
 
         void OnDestroy() => log?.Dispose();
@@ -387,8 +442,8 @@ namespace Neuralife.Wheelchair
             string controls = Manual
                 ? "Mouse: aim at cap, hold left + drag to drive\nRelease / Space park   M keyboard   Tab view   Arrows look\n"
                 : "Enter enable at neutral   WASD drive   Shift creep\nSpace park   M hand   Tab view   Arrows look   Home center\n";
-            if (AtTable) controls = "Table layout only - drive locked\nC return to driving\n";
-            else if (Task.Docked) controls = "C inspect cup layout\n" + controls.Substring(controls.IndexOf('\n')+1);
+            if (AtTable) controls = Cup.Hint;
+            else if (Task.Docked) controls = "C pick and place\n" + controls.Substring(controls.IndexOf('\n')+1);
             if (!AtTable && Manual && !TopView && Cap.z > 0)
             {
                 var point = Cap;
@@ -401,6 +456,7 @@ namespace Neuralife.Wheelchair
                     GUI.Label(new Rect(point.x+r-3,Screen.height-point.y-11,12,22),"]");
                 }
             }
+            GUI.Label(new Rect(15,132,550,26),"G  Observe only    " + feedback.Status);
             GUI.Box(new Rect(12,12,420,116),$"{replayState ?? "Desktop"} | {DriveStatus} | {drive.Speed:F2} m/s | Door {doorWidth:F2} m\n" +
                 (replayState == null ? controls : $"Step {replay?.Step}/{replay?.Count}   Tab view   Esc cancel\nRestart scene to change source\n") +
                  (log == null ? "Clear the doorway, then turn right\n" : $"{(Task.Docked ? "DOCKED" : Task.PassedDoor ? "Turn right and park" : "Clear door")} | {Task.Distance:F2} m | {Task.HeadingError:F1} deg\n") +

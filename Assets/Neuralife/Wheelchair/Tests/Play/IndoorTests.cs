@@ -63,13 +63,17 @@ namespace Neuralife.Wheelchair.Tests
                 {
                     for (int i=0; i<count; i++)
                     {
-                        InputSystem.QueueStateEvent(mouse, new MouseState {
+                        // One deterministic Input System update per simulated physics step.
+                        InputSystem.Update();
+                        InputState.Change(mouse, new MouseState {
                             position = center + push*radius
                         }.WithButton(MouseButton.Left,held));
-                        InputSystem.QueueStateEvent(keyboard,key == Key.None ? default : new KeyboardState(key));
-                        InputSystem.Update();
+                        InputState.Change(keyboard,key == Key.None ? default : new KeyboardState(key));
+                        Assert.AreSame(mouse,Mouse.current);
+                        Assert.AreEqual(held,mouse.leftButton.isPressed, "Synthetic mouse state was not delivered");
                         room.SendMessage("Update");
                         room.SendMessage("FixedUpdate");
+                        room.SendMessage("LateUpdate");
                     }
                 }
                 Frames(Vector2.zero,true,Key.None,1);
@@ -89,6 +93,14 @@ namespace Neuralife.Wheelchair.Tests
             room.SetDoor(width);
             WithMouse(step =>
             {
+                void Glance(Vector3 where,string expected)
+                {
+                    room.observation = LookSource.HeadDirection;
+                    Camera.main.transform.LookAt(where);
+                    room.SendMessage("LateUpdate");
+                    Assert.AreEqual(expected,room.ObservedTarget);
+                }
+                if (width == .9f) Glance(new Vector3(0,1,3),"Door");
                 step(Vector2.up,count:405);
                 step(Vector2.zero,held:false);
                 Assert.IsTrue(room.Task.PassedDoor);
@@ -97,6 +109,7 @@ namespace Neuralife.Wheelchair.Tests
                 Assert.IsFalse(room.Task.Docked);
                 step(Vector2.zero);
                 step(Vector2.right,count:129);
+                if (width == .9f) Glance(new Vector3(room.Task.Target.x,0,room.Task.Target.y),"Dock");
                 step(Vector2.up,count:152);
                 Assert.LessOrEqual(room.Task.Distance,.10f);
                 Assert.LessOrEqual(Mathf.Abs(room.Task.HeadingError),10f);
@@ -114,6 +127,37 @@ namespace Neuralife.Wheelchair.Tests
                 StringAssert.Contains(",door_cleared,",events);
                 Assert.Less(events.IndexOf(",door_cleared,"), events.IndexOf(",park,"));
                 StringAssert.DoesNotContain(",blocked_start,",events);
+                if (width != .9f) return;
+
+                // Same session, camera and mouse from spawn to table. No placement of the vehicle by the test.
+                var parked = axle.position;
+                var cup = room.transform.Find("Cup reference");
+                var pad = room.transform.Find("Placement pad");
+                var camera = Camera.main;
+                var cap = axle.GetComponentsInChildren<Renderer>().Single(r => r.name == "Top");
+                Vector2 center = camera.WorldToScreenPoint(cap.bounds.center);
+                Vector2 Offset(Transform target) =>
+                    ((Vector2)camera.WorldToScreenPoint(target.position)-center)/Mathf.Clamp(Screen.height*.105f,48,140);
+                step(Vector2.zero,false,Key.C);
+                Assert.IsTrue(room.AtTable);
+                room.observation = LookSource.SimulatedMouse;
+                step(Offset(cup),false);
+                Assert.AreEqual("Cup",room.ObservedTarget);
+                step(Offset(cup));
+                step(Offset(cup),true,Key.E);
+                step(Offset(pad));
+                step(Offset(pad),true,Key.Q);
+                step(Offset(pad),false);
+                Assert.AreEqual("placed",room.Cup.Status);
+                Assert.AreEqual(parked,axle.position);
+                step(Offset(pad),false,Key.C);
+                Assert.IsFalse(room.Authorized);
+                step(Vector2.zero);
+                Assert.IsTrue(room.Authorized);
+                room.FlushTrial();
+                var timeline = ReadLog("timeline.csv");
+                StringAssert.Contains(",look,SimulatedMouse,True,Cup,",timeline);
+                StringAssert.Contains(",cup_placed,Elena_R,,Cup,placed;mode=kinematic",timeline);
             });
         }
 
@@ -222,9 +266,16 @@ namespace Neuralife.Wheelchair.Tests
         {
             room.enabled = false;
             string folder = "Evidence/Wheelchair/Docking/"+id;
+            room.observation = LookSource.HeadDirection;
             room.BeginReplay(folder,"BuildOutput/Wheelchair");
             Assert.Throws<System.InvalidOperationException>(() => Samples(1,confirm:true));
-            for (int step=0;step<count+1;step++) room.StepReplay();
+            for (int step=0;step<count+1;step++)
+            {
+                room.StepReplay();
+                if (step==30) room.observation = LookSource.OpenXREye; // no device
+                if (step==60) room.observation = LookSource.Off;
+                room.SendMessage("LateUpdate");
+            }
             Assert.IsFalse(room.Authorized);
             StringAssert.Contains(id,ReadLog("session.json"));
             foreach (var name in new[]{"drive.csv","events.csv"})
@@ -274,6 +325,32 @@ namespace Neuralife.Wheelchair.Tests
                 }
 #endif
             }
+        }
+
+        [Test]
+        public void LookingAndLosingGazeCannotSteerOrConfirm()
+        {
+            var camera = Camera.main;
+            room.enabled = false;
+            room.observation = LookSource.HeadDirection;
+            camera.transform.LookAt(new Vector3(0,1,3));
+            room.SendMessage("LateUpdate");
+            Assert.AreEqual("Door",room.ObservedTarget);
+            room.observation = LookSource.OpenXREye;
+            room.SendMessage("LateUpdate");
+            Assert.IsNull(room.ObservedTarget,"Missing OpenXR eyes must not become head direction");
+            Assert.IsFalse(room.Authorized || room.Task.Parked);
+            Assert.AreEqual(Vector3.zero,axle.position);
+        }
+
+        [Test]
+        public void IdleOverlapIsDetectedWithoutMotion()
+        {
+            axle.position = new Vector3(.35f,0,3);
+            var before = axle.position;
+            Assert.AreEqual(0,Move(0));
+            Assert.IsNotNull(room.Guard.Hit);
+            Assert.AreEqual(before,axle.position);
         }
 
         [Test]
