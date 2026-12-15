@@ -80,6 +80,7 @@ def windows(inventory, session, rows):
     by_seq = {}
     check(len(run["windows"]) == len(rows), "inventory frame count mismatch")
     ecog = session["dataset"] == "MillerECoG"
+    digit = session["dataset"] == "LeeUHD"
     origin = run.get("origin_sample", 0)
     if ecog:
         check(data.get("modality") == "ECoG" and run["sampling_hz"] == 1000
@@ -88,12 +89,32 @@ def windows(inventory, session, rows):
               and origin >= 0, "incorrect ECoG origin or modality")
     else:
         check(origin == 0, "unexpected scalp EEG time shift")
+    if digit:
+        check(session["session"] == "ME" and session["mode"] == "fingers"
+              and session["subject"] == "S2" and run["sampling_hz"] == 600
+              and data.get("modality") == "EEG" and data.get("glove") is False
+              and list(rows) == list(range(1, 76)), "invalid single-finger command stream")
     for (seq, p), w in zip(rows.items(), run["windows"], strict=True):
         check(p["trial_id"] == w["trial_id"] and seq == w.get("seq", seq), "inventory trial mismatch")
         source_time = (w["stop_sample_exclusive"] - origin) / run["sampling_hz"]
         check(p["time_s"] >= source_time,
               f"{p['trial_id']}: prediction precedes window end")
-        if session["mode"] in ("grip", "fingers"):
+        if digit:
+            trial, phase = divmod(seq-1, 3)
+            previous = run["windows"][3*trial]
+            start = w["cue_sample"]
+            expected_values = [0.5] * 5
+            check(type(w["predicted_digit"]) is int and 0 <= w["predicted_digit"] < 5,
+                  "invalid predicted digit")
+            if phase == 1:
+                expected_values[w["predicted_digit"]] = 0.
+            check(w["trial_id"] == f"S2-{session['run']}-{trial+1:03}" and w["phase"] == phase
+                  and w["predicted_digit"] == previous["predicted_digit"]
+                  and start == previous["cue_sample"] and w["stop_sample_exclusive"] == start+1800
+                  and "glove_sample" not in w and p["values"] == expected_values
+                  and abs(p["time_s"]-source_time-(0., .5, 1.5)[phase]) < 1e-8
+                  and p["duration_s"] == (.5, 1., .5)[phase], "wrong finger, phase or time")
+        elif session["mode"] in ("grip", "fingers"):
             glove_time = (w["glove_sample"]-origin) / 1000 if ecog else w["glove_sample"] / 64
             check(p["time_s"] == source_time
                   and w["stop_sample_exclusive"] - w["start_sample"] == run["sampling_hz"]
@@ -109,7 +130,8 @@ def windows(inventory, session, rows):
 
 def audit(pred, folder, inventory=None):
     s = json.loads((folder / "session.json").read_text(encoding="utf-8"))
-    source = "ECOG_OFFLINE_PREDICTION" if s["dataset"] == "MillerECoG" else "EEG_OFFLINE_PREDICTION"
+    source = {"MillerECoG": "ECOG_OFFLINE_PREDICTION", "LeeUHD": "EEG_DIGIT_COMMAND"}.get(
+        s["dataset"], "EEG_OFFLINE_PREDICTION")
     check(s["source"] == source and s["side"] == "R" and
           s["mapping"] == "right-hand/1", "unexpected session type")
     data = pred.read_bytes()

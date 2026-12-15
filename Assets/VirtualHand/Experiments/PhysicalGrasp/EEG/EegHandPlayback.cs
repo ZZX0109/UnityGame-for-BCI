@@ -260,7 +260,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             panel.x = Mathf.Clamp(panel.x, 0, Mathf.Max(0, Screen.width - panel.width));
             panel.y = Mathf.Clamp(panel.y, 0, Mathf.Max(0, Screen.height - 55));
             panel = GUILayout.Window(GetInstanceID(), panel, DrawPanel, Recording?.IsEcog == true
-                ? "ECoG  ·  颅内信号工程测试" : "EEG  ·  右手离线预测");
+                ? "ECoG  ·  颅内信号工程测试" : Recording?.IsDigitCommand == true
+                ? "头皮 EEG  ·  单指分类指令" : "EEG  ·  右手离线预测");
         }
 
         void DrawPanel(int id)

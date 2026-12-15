@@ -50,7 +50,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 DateTime.UtcNow.ToString("yyyyMMddTHHmmssfff") + "-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(Folder);
             info = new Session {
-                source = data.IsEcog ? "ECOG_OFFLINE_PREDICTION" : "EEG_OFFLINE_PREDICTION",
+                source = data.IsEcog ? "ECOG_OFFLINE_PREDICTION" :
+                    data.IsDigitCommand ? "EEG_DIGIT_COMMAND" : "EEG_OFFLINE_PREDICTION",
                 dataset = data.Dataset, subject = data.Subject, session = data.Session,
                 run = data.Run, mode = data.Mode, file = Path.GetFileName(file), sha256 = data.Sha256,
                 available = data.Count, initial20 = initial, open20 = open, fist20 = fist,

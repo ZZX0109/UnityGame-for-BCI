@@ -39,6 +39,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         public readonly string Sha256, Dataset, Subject, Session, Run, Mode;
         public readonly IReadOnlyList<EegDecision> Decisions;
         public bool IsEcog => Dataset == "MillerECoG";
+        public bool IsDigitCommand => Dataset == "LeeUHD";
         public int Count => Decisions.Count;
         public double Duration => Decisions[Count - 1].End;
 
@@ -153,6 +154,26 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                                 break;
                             default: throw new FormatException("Unknown EEG mode.");
                         }
+                        if (rowDataset == "LeeUHD")
+                        {
+                            // Three commands per decision. Never interpret them as glove observations.
+                            int phase = (rowCount - 1) % 3;
+                            string id = "S2-" + rowRun + "-" + ((rowCount - 1) / 3 + 1).ToString("D3", Invariant);
+                            if (rowSubject != "S2" || rowSession != "ME" || rowMode != "fingers" ||
+                                (rowRun != "R09" && rowRun != "R10" && rowRun != "R02") ||
+                                seq != rowCount || rowCount > 75 || trial != id ||
+                                duration != (phase == 1 ? 1m : 0.5m) ||
+                                (phase != 0 && Math.Abs((double)time - previous.End) > 1e-7))
+                                throw new FormatException("Invalid LeeUHD single-finger decision.");
+                            int extensions = 0;
+                            foreach (double value in fingers)
+                            {
+                                if (value == 0d) extensions++;
+                                else if (value != 0.5d) throw new FormatException("Expected half-flexed neutral.");
+                            }
+                            if (extensions != (phase == 1 ? 1 : 0))
+                                throw new FormatException("Expected neutral, single extension, neutral.");
+                        }
                         entry = new EegDecision(seq, lineNumber, trial, action, time, duration, score, grip, fingers);
                     }
 
@@ -180,6 +201,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                     if (rowRun == run) selected.Add(entry);
                 }
                 if (rowCount == 0) throw new FormatException("No predictions.");
+                if (dataset == "LeeUHD" && rowCount != 75)
+                    throw new FormatException("Expected 25 complete LeeUHD decisions.");
                 if (mode == "legacy")
                 {
                     // ReplaySource sorts its result and fills optional defaults.

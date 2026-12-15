@@ -209,6 +209,33 @@ namespace Neuralife.VirtualHand.Tests
         static string Fingers => Grip.Replace("\"grip\"", "\"fingers\"").Replace("[0.64]", FingerValues);
 
         [Test]
+        public void ScalpDigitCommandsRequireAFullRunAndOneExtendedFinger()
+        {
+            var rows = new List<string>();
+            for (int i = 0; i < 75; i++)
+            {
+                int phase = i % 3;
+                var values = Enumerable.Repeat("0.5", 5).ToArray();
+                if (phase == 1) values[i / 3 % 5] = "0";
+                double time = 10 + 8 * (i / 3) + new[] { 0d, 0.5d, 1.5d }[phase];
+                rows.Add(Fingers.Replace("Ofner2017", "LeeUHD").Replace("S02", "S2")
+                    .Replace("009-001", "S2-R09-" + (i / 3 + 1).ToString("D3"))
+                    .Replace("\"seq\":1", "\"seq\":" + (i + 1))
+                    .Replace("4.5", time.ToString(System.Globalization.CultureInfo.InvariantCulture))
+                    .Replace("0.125", phase == 1 ? "1" : "0.5")
+                    .Replace(FingerValues, "[" + string.Join(",", values) + "]"));
+            }
+            var data = Load(string.Join("\n", rows));
+            Assert.That(data.IsDigitCommand, Is.True);
+            Assert.That(data.IsEcog, Is.False);
+            Assert.That(data.Decisions[13].Fingers[4], Is.EqualTo(0));
+            Refused(rows[0]);
+            Refused(rows[0].Replace("S2-R09", "S2-R10"));
+            Refused(rows[0] + "\n" + rows[1].Replace("[0,0.5,", "[0,0,"), 2);
+            Refused(rows[0] + "\n" + rows[1].Replace("10.5", "11.5"), 2);
+        }
+
+        [Test]
         public void IntracranialReplayIsSeparatedFromScalpPredictions()
         {
             var row = Fingers.Replace("Ofner2017", "MillerECoG").Replace("S02", "bp")

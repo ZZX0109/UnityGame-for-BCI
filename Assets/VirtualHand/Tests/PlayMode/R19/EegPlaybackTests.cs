@@ -267,15 +267,18 @@ namespace Neuralife.VirtualHand.PlayTests.R19
             string mode = Option("-eegMode") ?? "class";
             string dataset = Option("-eegDataset") ?? "Ofner2017";
             bool ecog = dataset == "MillerECoG";
-            Assert.That(dataset == "Ofner2017" || (ecog && mode == "fingers" && session == "ME"), Is.True);
+            bool digit = dataset == "LeeUHD";
+            Assert.That(dataset == "Ofner2017" || ((ecog || digit) && mode == "fingers" && session == "ME"), Is.True);
             Assert.That(mode == "class" || ((mode == "grip" || mode == "fingers") && session == "ME"), Is.True);
             var left = Target(SeatedHandSide.Left);
             var hand = lab.contactDriver.ActiveGraspHost.GetHand(Right);
             var open = PoseLibrary.OpenPose(hand);
             var fist = PoseLibrary.FistPose(hand);
-            foreach (string run in ecog ? new[] { "R01" } : new[] { "R09", "R10" })
+            var runs = ecog ? new[] { "R01" } : digit && Option("-eegPilot") == "1"
+                ? new[] { "R02" } : new[] { "R09", "R10" };
+            foreach (string run in runs)
             {
-                var path = Path.Combine(ecog ? root : Path.Combine(root, session), "predictions", run + ".jsonl");
+                var path = Path.Combine(ecog || digit ? root : Path.Combine(root, session), "predictions", run + ".jsonl");
                 Assert.That(eeg.LoadFile(path), Is.True, eeg.Status);
                 Assert.That(eeg.Recording.Dataset, Is.EqualTo(dataset));
                 Assert.That(eeg.Recording.IsEcog, Is.EqualTo(ecog));
@@ -283,6 +286,12 @@ namespace Neuralife.VirtualHand.PlayTests.R19
                 {
                     Assert.That(eeg.Recording.Subject, Is.EqualTo("bp"));
                     Assert.That(eeg.Recording.Count, Is.EqualTo(30 * 16));
+                }
+                else if (digit)
+                {
+                    Assert.That(eeg.Recording.IsDigitCommand, Is.True);
+                    Assert.That(eeg.Recording.Subject, Is.EqualTo("S2"));
+                    Assert.That(eeg.Recording.Count, Is.EqualTo(25 * 3));
                 }
                 else Assert.That(eeg.Recording.Subject, Is.EqualTo("S02"));
                 Assert.That(eeg.Recording.Session, Is.EqualTo(session));
@@ -304,7 +313,7 @@ namespace Neuralife.VirtualHand.PlayTests.R19
                     {
                         Assert.That(last.Action, Is.EqualTo(mode == "grip" ? "GRIP" : "FINGERS"));
                         Assert.That(last.Score, Is.EqualTo(-1d));
-                        Assert.That(last.Duration, Is.EqualTo(0.125d));
+                        Assert.That(last.Duration, Is.EqualTo(digit ? (last.Seq % 3 == 2 ? 1d : 0.5d) : 0.125d));
                     }
                     Assert.That(Target(SeatedHandSide.Left), Is.EqualTo(left));
                     Assert.That(lab.executor.ActiveBindingCount, Is.Zero);
@@ -323,7 +332,7 @@ namespace Neuralife.VirtualHand.PlayTests.R19
                 Assert.That(eeg.Position, Is.EqualTo(eeg.Recording.Duration));
                 Assert.That(eeg.HasControl, Is.False);
                 Assert.That(Target(Right), Is.EqualTo(baseline));
-                SaveTrace((ecog ? dataset : session) + "-" + run);
+                SaveTrace((ecog || digit ? dataset : session) + "-" + run);
             }
         }
 

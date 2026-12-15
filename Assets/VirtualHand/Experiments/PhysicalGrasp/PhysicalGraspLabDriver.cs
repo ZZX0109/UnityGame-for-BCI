@@ -2023,7 +2023,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             if (TryGetComponent<EegHandPlayback>(out var eeg))
             {
                 bool showEeg = GUILayout.Toggle(eeg.enabled, eeg.Recording?.IsEcog == true
-                    ? "ECoG · 右手离线回放" : "EEG · 右手离线回放");
+                    ? "ECoG · 右手离线回放" : eeg.Recording?.IsDigitCommand == true
+                    ? "EEG · 单指伸展指令" : "EEG · 右手离线回放");
                 if (showEeg != eeg.enabled) eeg.enabled = showEeg;
             }
 
