@@ -155,10 +155,15 @@ namespace Neuralife.VirtualHand.PlayTests
             float paused=menu.ReceivedL;
             for(int k=0;k<6;k++) yield return new WaitForFixedUpdate();
             Assert.AreEqual(paused,menu.ReceivedL);
-            yield return Move(aim,goalRotation,9,3);
+            yield return Move(aim-Vector3.right*.014f,goalRotation,12,3);
             for(int k=0;k<90 && !menu.HasScored;k++) yield return new WaitForFixedUpdate();
             Debug.Log("HOI final "+menu.Status+" tilt "+Vector3.Angle(jug.up,Vector3.up));
             rec.Capture("pour");
+            // Preserve the actual steady command after reaching the window.
+            // A replay must not have to finish on the very last input step.
+            for(int j=0;j<48;j++) yield return new WaitForFixedUpdate();
+            Assert.True(lab.executor.TryGetBinding(602,out var last) && last.Valid);
+            rec.Capture("settled");
             rec.End();
             Assert.True(menu.HasScored,"No forward hit or insufficient volume");
         }

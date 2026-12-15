@@ -32,7 +32,7 @@ namespace Neuralife.VirtualHand.PlayTests
             var lab=Object.FindObjectOfType<PhysicalGraspLabDriver>();
             Assert.True(lab.ManualContactReady);
             var rec=lab.GetComponent<HoiRecorder>();
-            var id=free?"free-032319":"pour-040932";
+            var id=free?"free-032319":"pour-041549";
             var dir=Path.GetFullPath("evidence/HOI/replay-"+System.DateTime.UtcNow.ToString("HHmmss")+"-"+id);
             Directory.CreateDirectory(dir);
             var tmp="Temp/"+id+".ndjson";
@@ -48,6 +48,7 @@ namespace Neuralife.VirtualHand.PlayTests
             var rt=RenderTexture.GetTemporary(w,h,24);
             var tex=new Texture2D(w,h,TextureFormat.RGBA32,false);
             int k=0,count=0;
+            bool savedAction=false;
             bool gotCup=false,gotJug=false,released=false,lifted=false;
             try
             {
@@ -75,8 +76,12 @@ namespace Neuralife.VirtualHand.PlayTests
                             tex.ReadPixels(new Rect(0,0,w,h),0,0);
                             tex.Apply();
                             encoder.AddFrame(tex);
-                            if(count==0 || (free?lifted:menu.HasScored))
+                            bool action = free ? lifted : menu.HasScored;
+                            if(count==0 || (action && !savedAction))
+                            {
                                 File.WriteAllBytes(Path.Combine(dir,"preview.png"),tex.EncodeToPNG());
+                                savedAction=action;
+                            }
                         }
                         finally { RenderTexture.active=before; }
                         table.WriteLine(string.Format(CultureInfo.InvariantCulture,"{0},{1},{2},{3},{4},{5:F5},{6},{7}",

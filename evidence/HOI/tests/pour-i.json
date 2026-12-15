@@ -1,0 +1,20 @@
+{
+  "tag": "pour-i",
+  "shutdownTimeout": false,
+  "platform": "PlayMode",
+  "assembly": "Neuralife.VirtualHand.PlayTests;Neuralife.EyeTracking.PlayTests",
+  "filter": "PourWithWristAndFingerInput",
+  "method": "",
+  "target": "",
+  "head": "b0a2cc958b43e6466e0d5e25d3759da7f306bf38",
+  "started": "2026-12-15T04:15:30.0204561Z",
+  "exitCode": 0,
+  "logSha256": "7E37937E4A52996994A02463C8C20F09ED08B5392FF96F5D92E48473DA165B77",
+  "total": "1",
+  "passed": "1",
+  "failed": "0",
+  "skipped": "0",
+  "inconclusive": "0",
+  "result": "Passed",
+  "exceptions": []
+}

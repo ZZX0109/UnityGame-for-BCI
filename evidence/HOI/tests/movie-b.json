@@ -1,0 +1,20 @@
+{
+  "tag": "movie-b",
+  "shutdownTimeout": false,
+  "platform": "PlayMode",
+  "assembly": "Neuralife.VirtualHand.PlayTests;Neuralife.EyeTracking.PlayTests",
+  "filter": "HoiControlMovieTests",
+  "method": "",
+  "target": "",
+  "head": "defa16d31e79f4d6a466ba1cff5e8093716e21cc",
+  "started": "2026-12-15T04:17:35.5860451Z",
+  "exitCode": 0,
+  "logSha256": "83BDFB4F2D65D0DF20FD49FA91B983450304468392D717D1EBDF01BB627F69BC",
+  "total": "2",
+  "passed": "2",
+  "failed": "0",
+  "skipped": "0",
+  "inconclusive": "0",
+  "result": "Passed",
+  "exceptions": []
+}
