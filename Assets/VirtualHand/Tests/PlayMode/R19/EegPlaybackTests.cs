@@ -200,7 +200,9 @@ namespace Neuralife.VirtualHand.PlayTests.R19
             if (string.IsNullOrEmpty(root)) Assert.Ignore("Supply -eegRuns with the S02 results directory");
             yield return Manual();
             var baseline = Target(Right);
-            eeg.Speed = 2;
+            string rate = Option("-eegSpeed") ?? "1";
+            Assert.That(rate, Is.AnyOf("0.5", "1", "2"));
+            eeg.Speed = rate == "2" ? 2f : rate == "0.5" ? 0.5f : 1f;
             string selected = Option("-eegSession");
             Assert.That(selected == null || selected == "ME" || selected == "MI", Is.True);
             // Let the test runner process several real fixed steps per display frame.
@@ -241,7 +243,7 @@ namespace Neuralife.VirtualHand.PlayTests.R19
                     Assert.That(last, Is.SameAs(eeg.Recording.Decisions[seen++]));
                     float grip = last.Action == "OPEN" ? 0 : last.Action == "CLOSE" ? 1 : 0.5f;
                     Assert.That(Target(Right), Is.EqualTo(PoseLibrary.Lerp(open, fist, grip)).Within(1e-5f));
-                    Assert.That(eeg.Position - last.Time, Is.LessThan(2 * Time.fixedDeltaTime + 1e-5));
+                    Assert.That(eeg.Position - last.Time, Is.InRange(0d, eeg.Speed * Time.fixedDeltaTime + 1e-5));
                 }
                 Assert.That(seen, Is.EqualTo(eeg.Recording.Count), eeg.Status);
                 Assert.That(eeg.Position, Is.EqualTo(eeg.Recording.Duration));
