@@ -1,0 +1,137 @@
+[
+  {
+    "trial_id": "40202fff363b42ef9bd1b7cf5938e282",
+    "input_source": "Desktop",
+    "provenance": "Synthetic",
+    "build_sha": "01a6d2bb87a9666c85e1bc11832a2254a31070b3",
+    "door_width_m": 0.8999999761581421,
+    "drive_rows": 726,
+    "counts": {
+      "drive_enabled": 3,
+      "input_valid": 1,
+      "door_cleared": 1,
+      "drive_disabled": 2,
+      "park": 2,
+      "docked": 1,
+      "table_enter": 1,
+      "cup_attempt": 1,
+      "cup_held": 1,
+      "cup_lifted": 1,
+      "cup_placed": 1,
+      "table_exit": 1,
+      "dock_cancelled": 1
+    },
+    "ended_docked": false,
+    "kinematic_attempts": [
+      {
+        "slot": null,
+        "after_dock": true,
+        "prior_look": {
+          "source": "SimulatedMouse",
+          "target": "Cup",
+          "unity_time_s": 1.5651764999999997,
+          "source_time_s": null,
+          "lead_s": 0.00016360000000048558
+        },
+        "held": true,
+        "lifted": true,
+        "outcome": "placed",
+        "reason": "placed",
+        "t_us": 14380000
+      }
+    ],
+    "look_sources": {
+      "HeadDirection": {
+        "rows": 719,
+        "valid": 719,
+        "targets": {
+          "Door": 194,
+          "Dock": 1
+        }
+      },
+      "SimulatedMouse": {
+        "rows": 8,
+        "valid": 8,
+        "targets": {
+          "Cup": 6,
+          "Stick": 1
+        }
+      }
+    }
+  },
+  {
+    "trial_id": "3d413481fbc5410cbf0f9fe900f9789a",
+    "input_source": "Desktop",
+    "provenance": "Synthetic",
+    "build_sha": "01a6d2bb87a9666c85e1bc11832a2254a31070b3",
+    "door_width_m": 0.800000011920929,
+    "drive_rows": 717,
+    "counts": {
+      "drive_enabled": 2,
+      "input_valid": 1,
+      "door_cleared": 1,
+      "drive_disabled": 2,
+      "park": 2,
+      "docked": 1
+    },
+    "ended_docked": true,
+    "kinematic_attempts": [],
+    "look_sources": {}
+  },
+  {
+    "trial_id": "131a9849312b4711b6c69a404faebd23",
+    "input_source": "Desktop",
+    "provenance": "Synthetic",
+    "build_sha": "01a6d2bb87a9666c85e1bc11832a2254a31070b3",
+    "door_width_m": 1.100000023841858,
+    "drive_rows": 717,
+    "counts": {
+      "drive_enabled": 2,
+      "input_valid": 1,
+      "door_cleared": 1,
+      "drive_disabled": 2,
+      "park": 2,
+      "docked": 1
+    },
+    "ended_docked": true,
+    "kinematic_attempts": [],
+    "look_sources": {}
+  },
+  {
+    "trial_id": "b9526da32d8b473cbc59fd0c7c19a870",
+    "input_source": "Desktop",
+    "provenance": "Synthetic",
+    "build_sha": "01a6d2bb87a9666c85e1bc11832a2254a31070b3",
+    "door_width_m": 0.8999999761581421,
+    "drive_rows": 20,
+    "counts": {
+      "drive_enabled": 2,
+      "input_valid": 2,
+      "drive_disabled": 2,
+      "input_lost": 2,
+      "park": 1
+    },
+    "ended_docked": false,
+    "kinematic_attempts": [],
+    "look_sources": {}
+  },
+  {
+    "trial_id": "997ebe74ca8d4e37ac45a6ddc96b97cc",
+    "input_source": "Desktop",
+    "provenance": "Synthetic",
+    "build_sha": "01a6d2bb87a9666c85e1bc11832a2254a31070b3",
+    "door_width_m": 0.6000000238418579,
+    "drive_rows": 446,
+    "counts": {
+      "drive_enabled": 1,
+      "input_valid": 1,
+      "blocked_start": 1,
+      "blocked_end": 1,
+      "drive_disabled": 1,
+      "park": 1
+    },
+    "ended_docked": false,
+    "kinematic_attempts": [],
+    "look_sources": {}
+  }
+]

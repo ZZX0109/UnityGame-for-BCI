@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>Neuralife · 室内驾驶回放</title>
+<style>
+*{box-sizing:border-box}body{background:#f1f5f5;color:#142f3c;margin:0;font:15px/1.55 system-ui,"Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+main{width:min(1040px,94%);margin:24px auto}header,.row,.controls{display:flex;align-items:center;justify-content:space-between;gap:10px}
+small,footer{color:#516978;font-size:13px}b{color:#0a706e}header b{letter-spacing:2px;font-size:13px}
+h1,h2,p{margin:0}h1{font-size:27px}h2{font-size:17px}#badge{font-weight:650;background:#ffead0;color:#813d09;border-radius:8px;padding:6px 12px}
+article{display:grid;grid-template-columns:1fr 1.08fr;gap:16px;margin:16px 0}section{border-radius:16px;overflow:hidden;background:white;border:1px solid #dce5e8;min-width:0}
+figure{background:#102c3b;margin:0;padding:6px 0}svg{display:block;margin:auto;max-height:54vh;width:100%;height:506px}
+text{font:14px system-ui,"Microsoft YaHei",sans-serif;fill:#b6d1df}.measure{font-size:18px;fill:#fff;font-weight:600}
+#play{background:#0a706e;color:white;min-width:78px}.transport{padding:14px 18px}input{width:100%;margin:10px 0;accent-color:#087a75}
+button,select{font:inherit;color:inherit;border:0;background:#eaf1f2;border-radius:8px;padding:6px 10px;cursor:pointer}
+button:hover,select:hover{background:#d7eaea}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #d69a3e}
+aside{display:grid;grid-template-rows:auto 1fr;gap:14px;min-width:0}
+#state{background:#e0f3ed;border:1px solid #c3ded6;padding:16px 20px;min-height:155px}
+#state h2{font-size:22px;margin-bottom:6px}#state p{overflow-wrap:anywhere}
+#panel{display:flex;flex-direction:column;min-height:320px}
+#panel .row{padding:14px 20px;border-bottom:1px solid #dce5e8}
+nav{flex:1;height:0;overflow:auto;padding:6px 8px}
+nav button{display:grid;grid-template-columns:78px 1fr auto;align-items:center;text-align:left;width:100%;gap:8px;background:white;padding:8px 12px}
+nav button[aria-current=true]{background:#0a706e;color:white}
+nav button span:first-child{font:14px ui-monospace,monospace}nav button span:last-child{font-size:13px;opacity:.85}
+footer{overflow-wrap:anywhere}footer p{margin-top:5px}
+@media(max-width:760px){article{grid-template-columns:1fr}#panel{height:370px}header{flex-wrap:wrap}svg{height:460px;max-height:60vh}.controls{gap:4px}.controls button,.controls select{padding:6px 8px}}
+</style></head><body><main>
+<header><div><b>NEURALIFE　/　室内轮椅</b><h1>驾驶与取放回放</h1></div><span id="badge"></span></header>
+<p id="summary"></p>
+<article><section>
+<figure><svg viewBox="0 0 420 560" role="img" aria-label="X、Z 世界坐标俯视图，显示导出的车轴轨迹与航向">
+<defs><pattern id="grid" width=".5" height=".5" patternUnits="userSpaceOnUse"><path d="M0 .5V0H.5" fill="none" stroke="#385664" stroke-width=".012"/></pattern></defs>
+<!-- WheelchairIndoor.Awake/SetDoor, Unity metres. Z points up and X right. -->
+<g transform="translate(124 464) scale(74 -74)">
+<path d="M-1 -1V6H3V3H1V-1Z" fill="url(#grid)" stroke="#71909e" stroke-width=".10"/>
+<g fill="#e8b575"><rect id="left" x="-1" y="2.94" height=".12"/><rect id="right" y="2.94" height=".12"/></g>
+<rect x="2" y="3.75" width=".8" height="1.5" fill="#795d48" rx=".04"/>
+<rect id="dock" width=".5" height=".58" fill="#1e6465" stroke="#87dac8" stroke-width=".03" stroke-dasharray=".08 .04"/>
+<g fill="none" stroke-linecap="round" stroke-linejoin="round"><polyline id="path" stroke="#81a9bc" stroke-width=".035" stroke-dasharray=".08 .08"/>
+<polyline id="trail" stroke="#63e7ca" stroke-width=".056"/></g>
+<circle id="cup" r=".065" fill="#ffd091" stroke="#fff" stroke-width=".02" visibility="hidden"/>
+<g id="axle"><circle r=".215" fill="#0d434b" stroke="#cafff2" stroke-width=".03"/><path d="M0 .33L-.148 -.13L0 -.06L.148 -.13Z" fill="#68f5db"/></g>
+</g>
+<text x="233" y="86" text-anchor="middle">停靠区</text><text x="302" y="68" text-anchor="middle">桌面</text>
+<text x="124" y="216" text-anchor="middle" id="width"></text><text x="124" y="502" text-anchor="middle">起点</text>
+<text x="237" y="300">车轴位置 · 米</text><text class="measure" id="position" x="237" y="326"></text>
+<text x="237" y="361">航向角</text><text class="measure" id="yaw" x="237" y="387"></text>
+<text x="237" y="423">停靠位置误差</text><text class="measure" id="distance" x="237" y="449"></text>
+<text x="237" y="497">↑ +Z　→ +X</text><path d="M237 515h74" stroke="#a4c4ce" stroke-width="2"/><text x="321" y="520">1 m</text>
+</svg></figure>
+<div class="transport"><div class="row"><b id="elapsed"></b><small id="step"></small></div>
+<input type="range" id="seek" min="0" value="0" aria-label="按物理步定位">
+<div class="controls"><button id="play">播放</button><button id="back">上一步</button><button id="next">下一步</button>
+<select id="speed" aria-label="播放速度"><option value=".1">0.1×</option><option value=".5">0.5×</option><option selected value="1">1×</option><option value="2">2×</option></select></div></div>
+</section>
+<aside><section id="state"><small id="clock"></small><h2 id="action"></h2><p id="look"></p><p id="item"></p></section>
+<section id="panel"><div class="row"><h2>事件导航</h2><small id="count"></small></div><nav id="events" aria-label="点击定位事件"></nav></section></aside></article>
+<footer><p id="sources"></p><p>按记录的物理步播放，虚线是完整路线。车轴点来自 Unity 世界坐标 X、Z 和航向角。杯子仅标记最近一次运动学事件的位置，无手指或抓力估计。</p>
+<p>观察只按 Unity 单调时间匹配事件之前 150 ms 内的有效目标。物理步时间与单调时钟独立。模拟输入和回放不能验证真机眼动或物理抓取。</p><p id="metadata"></p></footer>
+</main>
+<script type="application/json" id="record">__TRIAL__</script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id), set=(id,v)=>$(id).textContent=v;
+const s=JSON.parse($('record').textContent), f=s.frames, e=s.events, last=f.length-1;
+const names={drive_enabled:'启用驾驶',drive_disabled:'停止驾驶',input_valid:'输入有效',input_lost:'输入中断',door_cleared:'通过门框',door_width:'调整门宽',blocked_start:'行进受阻',blocked_end:'受阻结束',park:'主动驻车',docked:'已停靠',dock_cancelled:'撤销停靠',table_enter:'进入取物模式',table_exit:'退出取物模式',table_denied:'暂不可取物',cup_reset:'重置杯子',cup_attempt:'尝试拿杯',cup_held:'持有杯子',cup_lifted:'抬起杯子',cup_placed:'放回杯子',cup_failed:'取放失败',desktop_mode:'切换控制方式'};
+const reasons={position:'位置超出范围',heading:'航向偏差过大',in_zone:'位于停靠区',before_door:'尚未过门',not_docked:'尚未停靠',interrupted:'输入中断',out_of_reach:'超出范围',missed:'未命中',not_lifted:'未抬起',off_pad:'偏离放置区',dropped:'提前松手',left:'左侧',right:'右侧',center:'中间'};
+const source={HeadDirection:'头向',SimulatedMouse:'模拟鼠标',OpenXREye:'OpenXR 眼动通道',Off:'关闭'};
+const label=r=>lookup(names,r.event);
+const sec=t=>(t/1e6).toFixed(2)+' s', pos=v=>v.toFixed(3);
+const lookup=(a,k)=>Object.hasOwn(a,k)?a[k]:k;
+const points=f.map(p=>p[1]+','+p[2]);
+$('path').setAttribute('points',points.join(' '));
+$('dock').setAttribute('x',s.dock[0]-.25); $('dock').setAttribute('y',s.dock[1]-.29);
+set('badge',lookup({Synthetic:'合成输入',Replay:'回放输入',unknown:'来源未核验'},s.provenance)+' · '+s.input_source);
+set('summary','过门 '+(s.counts.door_cleared||0)+' 次　受阻 '+(s.counts.blocked_start||0)+' 次　停靠 '+(s.counts.docked||0)+' 次　撤销 '+(s.counts.dock_cancelled||0)+' 次　末态'+(s.ended_docked?'已':'未')+'停靠');
+set('metadata',s.scene+'　试次 '+s.trial_id+'　构建 '+(s.build_sha||'未知'));
+set('sources','观察来源　'+(Object.entries(s.look_sources).map(([k,v])=>lookup(source,k)+' '+v.valid+'/'+v.rows+' 帧有效').join('　')||'未测'));
+set('count',e.length+' 项 · 点击定位并暂停');
+$('seek').max=last;
+let i=0, active=-1, playing=false, start=0, cursor=0, raf;
+const buttons=e.map((r,j)=>{
+  const button=document.createElement('button'), reason=r.reason.split(';')[0];
+  for (const value of [sec(r.t_us),label(r),lookup(reasons,reason) || r.object_id]){
+    const span=document.createElement('span'); span.textContent=value; button.append(span);
+  }
+  button.onclick=()=>{let k=0; while(k<last && f[k+1][0]<=r.t_us) k++; draw(k,j);stop()};
+  $('events').append(button); return button;
+});
+function draw(index,chosen){
+  i=index; $('seek').value=i;
+  const [t,x,z,yaw,dist]=f[i];
+  $('axle').setAttribute('transform','translate('+x+' '+z+') rotate('+(-yaw)+')');
+  $('trail').setAttribute('points',points.slice(0,i+1).join(' '));
+  set('elapsed',sec(t)+' / '+sec(f[last][0])); set('step','物理步 '+(i+1)+' / '+f.length);
+  set('position',pos(x)+' , '+pos(z)); set('yaw',yaw.toFixed(2)+'°'); set('distance',dist===null?'缺测':pos(dist)+' m');
+  let j=chosen??e.length-1; if(chosen===undefined) while(j>=0 && e[j].t_us>t) j--;
+  if(active===j && active!==-1) return;
+  if(active>=0) buttons[active].removeAttribute('aria-current');
+  active=j;
+  if(j>=0){
+    const b=buttons[j], nav=$('events'); b.setAttribute('aria-current','true');
+    const dy=b.getBoundingClientRect().top-nav.getBoundingClientRect().top;
+    if(dy<0||dy+b.offsetHeight>nav.clientHeight) nav.scrollTop+=dy-nav.clientHeight/2;
+  }
+  const r=e[j], gaze=r?.prior_look;
+  set('action',r?label(r):'等待首个事件');
+  set('clock',r?'事件 '+sec(r.t_us)+'　Unity 单调时钟 '+(r.unity_time_s===null?'缺测':r.unity_time_s.toFixed(6)+' s'):'');
+  set('look','事件前观察　'+(gaze?lookup(source,gaze.source)+' / '+gaze.target+' · 提前 '+(gaze.lead_s*1000).toFixed(2)+' ms':'缺测'));
+  const history=e.slice(0,j+1).reverse(), door=history.find(a=>a.event==='door_width');
+  const width=Number(door?door.reason:s.door_width_m);
+  set('width','门宽 '+width.toFixed(2)+' m');
+  for(const id of ['left','right']) $(id).setAttribute('width',1-width/2);
+  $('right').setAttribute('x',width/2);
+  const a=history.find(a=>a.event.startsWith('cup_')), p=a?.cup_m;
+  $('cup').setAttribute('visibility',p?'visible':'hidden');
+  if(p){ $('cup').setAttribute('cx',p[0]); $('cup').setAttribute('cy',p[2]) }
+  set('item',a?'最近杯子事件　'+label(a)+(p?' · XYZ '+p.map(pos).join(', ')+' m':' · 坐标缺测'):'暂无取放记录');
+}
+function stop(){playing=false; cancelAnimationFrame(raf); set('play',i===last?'重播':'播放')}
+function run(now){
+  if(!playing) return;
+  cursor+=Math.max(0,now-start)*1000*Number($('speed').value); start=now;
+  let k=i; while(k<last && f[k+1][0]<=cursor) k++;
+  if(k!==i) draw(k);
+  if(i===last) stop(); else raf=requestAnimationFrame(run);
+}
+$('play').onclick=()=>{
+  if(playing){stop();return}
+  if(i===last) draw(0);
+  playing=true; set('play','暂停'); cursor=f[i][0]; start=performance.now(); raf=requestAnimationFrame(run);
+};
+$('seek').oninput=()=>{draw(Number($('seek').value));stop()};
+$('back').onclick=()=>{draw(Math.max(0,i-1));stop()};
+$('next').onclick=()=>{draw(Math.min(last,i+1));stop()};
+draw(0);
+</script></body></html>

@@ -50,3 +50,35 @@ Unity 2022.3.62f3c1 Roslyn 按 Bee 响应文件独立编译 Runtime 和 PlayTest
 ### D7 桌面阶段切换（2026-12-14 16:00）
 Unity 2022.3.62f3c1 定向 PlayMode DriverFitTests.DrivingView 通过，见 BuildOutput/Wheelchair/tableGate.xml 和 tableGate.log。覆盖手控松手驻车、重新握杆取消、目标位稳定 0.5 秒、未稳拒绝、进入后屏蔽驾驶确认与前进、退出后需重新授权。测试将车移到门后及停车位，未跑全程驾驶。未测试物理键盘空格。
 桌面 DOCKED 后按 C 进入观察，C 退出。新增 table_denied/table_enter/table_exit 事件。世界固定橙色圆柱与青色垫仅作布局参照，未开启碰撞或抓取。下一步独立接入右手离杆及圆柱接触授权，验证过远和穿桌反例，再做抬放。PICO 待真机。
+
+### 2026-12-15 · indoor-3 驾驶、观察和桌面取杯
+
+本轮从本地 `8603e30` 继续，保留此前已实现的松手驻车与桌面切换。默认鼠标路径的问题集中在鼠标出窗、空格与中断同时发生，以及原测试没有实际从起点驶达。独立构建对应 `01a6d2bb87a9666c85e1bc11832a2254a31070b3`，Unity 2022.3.62f3c1。入口仍是 `Assets/Neuralife/Wheelchair/WheelchairIndoor.unity`，原过街场景仍排在工程构建列表第一位。
+
+#### 在 Windows 走完一趟
+
+1. 对准黄色摇杆顶部，近场按住左键后向前拖动，过门后右转。松手或空格主动驻车。在目标区连续满足 25 个 20 ms 物理步后显示 DOCKED。失焦、鼠标出窗和 Esc 按中断处理，中断优先，恢复后需重新握杆。
+2. 门前未授权时用 1 / 2 / 3 / 4 选择 1.10 / 0.90 / 0.80 / 0.60 m。M 切换键盘，归中后按 Enter 授权，WASD 驾驶，左 Shift 慢行。方向键转视角，Home 回正，Tab 切换俯视。
+3. 按 G 在关闭、头向、模拟鼠标和 OpenXR 眼动之间切换。门、停车位、摇杆、杯子的 ID 分别为 Door、Dock、Stick、Cup。只高亮和记日志，失追不代替输入、不确认、不转向。两工程共用同一版 `Assets/NeuralifeGazeInput`。合并时保留一份及其 GUID。
+4. DOCKED 后按 C 离杆。车辆锁定，桌面模式下 1 / 2 / 3 将杯子放在左、中、右。指向杯子近处按住左键，E 升高 4 cm，移至杯垫，Q 降低 4 cm，松开放回。松手后按 C 退出，重新握杆才可驾驶。TableCup 用 0.70 m 可达假设、桌沿和杯垫边界判断，SeatedDriver 继续独占原 Elena 右手显示。桌面操作为运动学代理，未测量抓力、手部光学追踪或真实肩肘运动。
+
+#### 独立构建和上机
+
+Unity 菜单 Neuralife → Wheelchair → Build Windows，或切至 Android 后选 Build PICO APK。安卓仅包含轮椅场景，包名 `com.neuralife.wheelchair.vr`，构建号随包保存。沿用仓库 PICO OpenXR 和现有 PicoRig。Elena 许可见 [资产说明](Design/Wheelchair/Elena.md)。
+
+- 左摇杆归中，右 A 授权，左 Y 慢行，左 X 或右 B 驻车。右摇杆按下回正视角。门前 z < 2 m、未授权、居中且无待处理命令时，按住 Y 再按 B，门宽按 0.90 → 0.80 → 0.60 → 1.10 → 0.90 m 循环。
+- 未授权时右扳机切换关闭、头向、OpenXR 眼动。选择眼动时才请求权限。拒绝或失追时保留缺测。左手柄的输入系统更新时间与同一设备的摇杆值配对，拒绝无追踪、异常时刻、未来时间戳或超过 0.2 s 的旧数据。持续推杆且设备持续更新可正常驾驶。该时间表示设备更新，无法排除同一设备其他通道更新时单独摇杆轴冻结。
+- 待真机冷启动并核对 0.90 m 穿门、右转、驻车和 0.60 m 受阻后倒出，保留两段日志和录屏，再补 1.10 / 0.80 m、摘戴、断连与重新授权。当前头显入口使用手柄，未开启光学手与手柄并行驾驶。桌面取杯在 Windows 使用。
+
+#### 复算与证据
+
+Windows 数据在 `%USERPROFILE%/AppData/LocalLow/DefaultCompany/Neuralife Wheelchair/Wheelchair/<trial_id>`，编辑器产品目录为 StreetCrossing。保留 session.json、drive.csv、events.csv，新增 timeline.csv。t_us 为物理步累计微秒，unity_time_s 为 Unity 单调秒，source_time_s 为可空的输入时间。按试次及单调时间找事件之前 150 ms 内最近的有效观察，失追、切源和空目标会切断配对。批处理加速时物理时长与真实运行时长不同，不能据此估算人的反应时间。候选一致性仅作描述，未用于辅助驾驶。
+
+```powershell
+python -B Design/Wheelchair/trial_summary.py Evidence/Wheelchair/Indoor3/40202fff363b42ef9bd1b7cf5938e282 --html route.html
+python -B Design/Wheelchair/trial_summary.py Evidence/Wheelchair/Indoor3/997ebe74ca8d4e37ac45a6ddc96b97cc --json
+python -B -m unittest discover -s Design/Wheelchair -p test_trial_summary.py
+```
+
+- [五次模拟场景](Evidence/Wheelchair/Indoor3/scenarios.json) 均由实际 Unity 场景注入合成输入。0.90、0.80、1.10 m 各过门并停靠一次。0.90 m 在 13.780 s 区内驻车，含首步的第 25 步于 14.260 s 达标，误差 1.72 mm、0.30°。随后取放杯子，车体全程锁定，离桌重新授权后撤销停靠。门和车位使用头向观察，杯子使用模拟鼠标。0.60 m 在 4.840 s 摇杆碰门框，倒出后无停靠。另测中断与恢复。
+- 本地 BuildOutput/EW1215 下 w2-edit.xml 6/6，indoor-release.xml 23/23（含原过街 2 项和旧 indoor-2 两条 716、421 步回放），Python 3/3。两种构建通过。浏览器策略未允许本地文件预览，HTML 回放做了脚本检查，视觉布局待核。人工试次和头显试次均为 0。

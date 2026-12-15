@@ -108,13 +108,44 @@ def summarize(session, drive, events, timeline=()):
                 candidate_comparison=scores or None)
 
 
-def read_trial(folder):
+def load_trial(folder):
     def rows(filename):
         with (folder / filename).open(encoding='utf-8-sig', newline='') as stream:
             return list(csv.DictReader(stream))
     session = json.loads((folder / 'session.json').read_text(encoding='utf-8-sig'))
-    return summarize(session, rows('drive.csv'), rows('events.csv'),
-                     rows('timeline.csv') if (folder / 'timeline.csv').exists() else [])
+    return session, rows('drive.csv'), rows('events.csv'), rows('timeline.csv') if (folder / 'timeline.csv').exists() else []
+
+
+def read_trial(folder):
+    return summarize(*load_trial(folder))
+
+
+def write_replay(path, summary, session, drive):
+    """Single-file viewer. Only numeric poses plus the public summary are embedded."""
+    if path.suffix.lower() not in ('.html', '.htm') or path.is_symlink():
+        raise ValueError('Choose an HTML output file')
+    if summary['scene'] not in ('indoor-2','indoor-3'):
+        raise ValueError('Unknown indoor geometry')
+    dock = [float(session['dock_xz_m'][k]) for k in ('x','y')]
+    frames = []
+    for r in drive:
+        t = int(r['t_us'])
+        if frames and t <= frames[-1][0]:
+            raise ValueError('Expected increasing physics times')
+        frames.append([t, float(r['x_m']), float(r['z_m']), float(r['yaw_deg']), number(r.get('dock_error_m'))])
+    events = [dict(r) for r in summary['events']]
+    for r in events:
+        if r['event'].startswith('cup_'):
+            values = dict(v.split('=',1) for v in r['reason'].split(';') if '=' in v)
+            point = [number(values.get(k)) for k in ('x_m','y_m','z_m')]
+            if None not in point:
+                r['cup_m'] = point
+        if r['event']=='door_width' and not 0 < float(r['reason']) < 2:
+            raise ValueError('Invalid door width')
+    payload = json.dumps(dict(summary,frames=frames,dock=dock,events=events), separators=(',',':'), allow_nan=False)
+    template = Path(__file__).with_name('trial_replay.html').read_text(encoding='utf-8')
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(template.replace('__TRIAL__',payload.replace('<',r'\u003c')),encoding='utf-8')
 
 
 def report(s):
@@ -151,9 +182,13 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('folder', type=Path)
     parser.add_argument('--json', action='store_true')
+    parser.add_argument('--html', type=Path, help='Also write a standalone offline route replay')
     parser.add_argument('--synthetic', action='store_true', help='Mark a known legacy test missing provenance')
     args = parser.parse_args()
-    data = read_trial(args.folder)
+    logs = load_trial(args.folder)
+    data = summarize(*logs)
     if args.synthetic and data['provenance']=='unknown':
         data['provenance'] = 'Synthetic'
+    if args.html:
+        write_replay(args.html, data, logs[0], logs[1])
     print(json.dumps(data, ensure_ascii=False, indent=2, allow_nan=False) if args.json else '\n'.join(report(data)))
