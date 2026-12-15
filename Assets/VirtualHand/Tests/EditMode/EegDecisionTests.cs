@@ -228,6 +228,9 @@ namespace Neuralife.VirtualHand.Tests
             var data = Load(string.Join("\n", rows));
             Assert.That(data.IsDigitCommand, Is.True);
             Assert.That(data.IsEcog, Is.False);
+            var development = string.Join("\n", rows).Replace("S2-R09", "S2-R07").Replace("\"run\":9", "\"run\":7");
+            Assert.That(Load(development).IsDigitCommand, Is.True);
+            Refused(development.Replace("S2-R07", "S2-R08").Replace("\"run\":7", "\"run\":8"));
             Assert.That(data.Decisions[13].Fingers[4], Is.EqualTo(0));
             Refused(rows[0]);
             Refused(rows[0].Replace("S2-R09", "S2-R10"));

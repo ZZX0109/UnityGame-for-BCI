@@ -275,7 +275,8 @@ namespace Neuralife.VirtualHand.PlayTests.R19
             var open = PoseLibrary.OpenPose(hand);
             var fist = PoseLibrary.FistPose(hand);
             var runs = ecog ? new[] { "R01" } : digit && Option("-eegPilot") == "1"
-                ? new[] { "R02" } : new[] { "R09", "R10" };
+                ? new[] { "R02" } : digit && Option("-eegDevelopment") == "1"
+                ? new[] { "R07" } : new[] { "R09", "R10" };
             foreach (string run in runs)
             {
                 var path = Path.Combine(ecog || digit ? root : Path.Combine(root, session), "predictions", run + ".jsonl");

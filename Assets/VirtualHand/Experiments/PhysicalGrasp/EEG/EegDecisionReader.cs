@@ -160,7 +160,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                             int phase = (rowCount - 1) % 3;
                             string id = "S2-" + rowRun + "-" + ((rowCount - 1) / 3 + 1).ToString("D3", Invariant);
                             if (rowSubject != "S2" || rowSession != "ME" || rowMode != "fingers" ||
-                                (rowRun != "R09" && rowRun != "R10" && rowRun != "R02") ||
+                                (rowRun != "R09" && rowRun != "R10" && rowRun != "R02" && rowRun != "R07") ||
                                 seq != rowCount || rowCount > 75 || trial != id ||
                                 duration != (phase == 1 ? 1m : 0.5m) ||
                                 (phase != 0 && Math.Abs((double)time - previous.End) > 1e-7))
