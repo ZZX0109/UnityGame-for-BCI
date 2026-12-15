@@ -158,3 +158,18 @@ python -B Design/Wheelchair/trial_summary.py Evidence/Wheelchair/PhysicalCup/Tri
 python -B Design/Wheelchair/trial_summary.py Evidence/Wheelchair/LinkedChoice/Trial --html BuildOutput/Wheelchair/linked.html
 .\BuildOutput\Wheelchair\Windows\NeuralifeWheelchair.exe --wheelchair-replay "$PWD\Evidence\Wheelchair\LinkedChoice\Trial"
 ```
+
+## 2026-12-15 V5 自选杯子和落垫，放错后原地重抓
+
+在 WheelchairIndoor 驾驶穿门并停靠，看到 DOCKED 后按 C 进入桌面。按 P 开始三杯三垫自由选择。桌面从 Off 按两次 G 可选 SimulatedMouse。先指向一只杯，看见 Candidate 后按 Enter。再指向后排的 A（左青）、B（中紫）或 C（右绿），松开并再次按 Enter。也可以在每一阶段分别点击，松开后再抓。每阶段有 12 秒。原先按 T 的三杯单垫练习和原单杯入口保持可用。
+
+- 对准已选杯身重新按住左键，等 Joint 后按 E 抬起。看到 Lifted 后保持按住并拖向高台。对准目标垫，核对 Above 和 Target，按 Q，等 Lowered 再松手。以实际支撑、姿态、速度和连续稳定时间判定落垫。若提示 Wrong pad，在原落点按住同一只杯并重复搬运。纠正期间保留原目标，C、P、T 不能跳过纠正。Esc 可以中断。放对后按 C 离桌，重新按住杆顶向下拖动倒车。再次按 P 将重置桌面开始新轮次。
+- PICO 停车时用右扳机切换 OpenXREye，确认权限。停靠后 Y+A 进桌，松开后再 Y+A 进入双选择。每阶段按 A 确认注视候选，或用右手柄扳机点选。松开再按扳机抓杯，Y 抬、X 降，松扳机释放。放对后 B 离桌、摇杆回中再按 A 恢复驾驶授权。仅验证 arm64 APK 构建和清单，未做头显实测。
+- 复用 TableChoice、OpenXRGaze 和既有物理取杯执行链。两次确认共用 attempt，choice.ndjson 用 stage=cup/pad 分开，每阶段单独清空候选，requested=0 表示自由选择，不算提示命中率。OpenXREye 需要两次独立新鲜样本。真实输入缺失时不生成眼动记录来补齐。桌面代理记录 SimulatedMouse 或 MouseProxy。三垫共用 CupPadContact，搬运由 Elena 座椅版手部采样、接触状态机、抓握协调器和同一个约束执行器完成。
+- [合成试次](Evidence/Wheelchair/MultiPad/Trial) 将中杯 404 的目标定为 C，先放到 A，再在 A 原地重抓并搬到 C，关节绑定由 1 变为 2。下一轮将左杯 403 直接放到 B。三次均检测到五指接触和至少 0.26 秒连续稳定支撑。锁车 1441 步，离桌后重新握杆倒车约 6.5 cm。失焦中断测试在第二次确认前退出，无抓取。所有样例均为软件模拟，不能推断真实眼动、抓握力或驾驶能力。
+- [核对结果](Evidence/Wheelchair/MultiPad/Results.json) 对应 Unity 2022.3.62f3c1 构建 219024d，PlayMode 48 项、EditMode 6 项、Python 27 项通过。Windows 无图形回放复算 2189 个驾驶步、57 个事件、1413 条桌面输入、1387 条物理采样。事件类型和时间、约束与落垫状态一致，最大杯心差约 0.0251 mm，最大姿态差约 0.032°。回放读取已确认的选择和操作指令，不注入杯体轨迹或生成新的握杆证据。V4 回放的 1958 个驾驶步及 55 个事件也已核对。
+
+```powershell
+python -B Design/Wheelchair/trial_summary.py Evidence/Wheelchair/MultiPad/Trial --html BuildOutput/Wheelchair/multi-pad.html
+.\BuildOutput\Wheelchair\Windows\NeuralifeWheelchair.exe --wheelchair-replay "$PWD\Evidence\Wheelchair\MultiPad\Trial"
+```
