@@ -344,6 +344,23 @@ namespace Neuralife.Wheelchair.Tests
         }
 
         [Test]
+        public void HeadsetDoorSelectionOnlyAtRestBeforeEntry()
+        {
+            room.enabled = false;
+            Assert.IsFalse(room.CycleDoor(Vector2.up));
+            foreach (var width in new[]{.8f,.6f,1.1f,.9f})
+            {
+                Assert.IsTrue(room.CycleDoor(Vector2.zero));
+                Assert.AreEqual(width,room.doorWidth);
+            }
+            Samples(1,confirm:true);
+            Assert.IsFalse(room.CycleDoor(Vector2.zero));
+            Samples(305,y:1);
+            Samples(1,park:true);
+            Assert.IsFalse(room.CycleDoor(Vector2.zero));
+        }
+
+        [Test]
         public void IdleOverlapIsDetectedWithoutMotion()
         {
             axle.position = new Vector3(.35f,0,3);

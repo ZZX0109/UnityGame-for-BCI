@@ -104,6 +104,15 @@ namespace Neuralife.Wheelchair
             Physics.SyncTransforms();
         }
 
+        // Alternate door widths are selectable in the standalone headset without a keyboard.
+        public bool CycleDoor(Vector2 axis)
+        {
+            if (replayState != null || AtTable || drive.Authorized || confirm || park ||
+                Axle.position.z >= 2 || !(axis.magnitude <= profile.deadzone)) return false;
+            SetDoor(doorWidth == .9f ? .8f : doorWidth == .8f ? .6f : doorWidth == .6f ? 1.1f : .9f);
+            return true;
+        }
+
         void Awake()
         {
             var p = profile;
@@ -294,9 +303,10 @@ namespace Neuralife.Wheelchair
                 stamp -= age;
                 inputTime = left.lastUpdateTime;
                 stick = axis.ReadValue();
-                park |= buttons.Pause.Pressed || buttons.Reset.Pressed;
-                confirm = !park && !buttons.Pause.Held && !buttons.Reset.Held && (confirm || buttons.Undo.Pressed);
                 slow = buttons.Auxiliary.Held;
+                bool setup = slow && buttons.Reset.Pressed && !buttons.Pause.Held && CycleDoor(stick);
+                park |= buttons.Pause.Pressed || (buttons.Reset.Pressed && !setup);
+                confirm = !park && !buttons.Pause.Held && !buttons.Reset.Held && (confirm || buttons.Undo.Pressed);
             }
             else
             {
@@ -371,7 +381,7 @@ namespace Neuralife.Wheelchair
             if (log == null && observation != LookSource.Off && replayState == null && !paused && !unfocused)
                 BeginTrial(PicoXR.Requested ? "PICO" : "Desktop",Application.persistentDataPath);
             feedback.Sample(observation,driver.Target,doorWidth,log,!paused && !unfocused);
-            if (PicoXR.Requested) { feedback.Display(DriveStatus,slow,Task); return; }
+            if (PicoXR.Requested) { feedback.Display(DriveStatus,slow,Task,doorWidth); return; }
             view.orthographic = TopView;
             view.orthographicSize = 4;
             if (TopView) view.transform.SetPositionAndRotation(new Vector3(.9f,8,2.5f), Quaternion.Euler(90,0,0));

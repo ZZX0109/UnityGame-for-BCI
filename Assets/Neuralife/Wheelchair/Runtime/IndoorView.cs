@@ -55,15 +55,16 @@ namespace Neuralife.Wheelchair
             prompt.raycastTarget = false;
         }
 
-        public void Display(string state, bool slow, DockingTask task)
+        public void Display(string state, bool slow, DockingTask task, float width)
         {
             if (!prompt || Time.unscaledTime < refresh) return;
             refresh = Time.unscaledTime+.1f;
             string next = !task.InputValid || state=="Stopped" ? "Center stick, release and press A" :
                 task.Docked ? "Docked at table" : !task.PassedDoor ? "Clear door" : "Turn right to dock";
-            prompt.text = $"{state}  {(slow ? "SLOW" : "")}  {next}\n" +
+            prompt.text = $"{state}  {(slow ? "SLOW" : "")}  {next}  |  Door {width:F2} m\n" +
                 $"Dock  {task.Distance:F2} m   Heading {task.HeadingError:+0.0;-0.0;0} deg   {Status}\n" +
-                "Y slow   X/B park   R stick center   R trigger gaze (stopped)";
+                (!task.PassedDoor && (state=="Stopped" || task.Parked) ?
+                    "Y+B door width    R click center    R trigger gaze" : "Y slow   X/B park   R click center   R trigger gaze (stopped)");
         }
 
         public void Sample(LookSource mode, Vector3 handle, float width, TrialRecorder log, bool active)
