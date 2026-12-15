@@ -116,29 +116,29 @@ namespace Neuralife.G2
             fk.Set(q);if(target!=null)desired.Set(target);
             for(int i=0;i<32;i++)
             {
-                actual[i].SetPositionAndRotation(World(fk.p[i]),World(fk.r[i]));
+                actual[i].SetLocalPositionAndRotation(World(fk.p[i]),World(fk.r[i]));
                 bool changed=target!=null && ((fk.p[i]-desired.p[i]).sqrMagnitude>1e-7f || Quaternion.Angle(fk.r[i],desired.r[i])>.6f);
                 goal[i].gameObject.SetActive(overlay&&changed);
-                if(target!=null)goal[i].SetPositionAndRotation(World(desired.p[i]),World(desired.r[i]));
+                if(target!=null)goal[i].SetLocalPositionAndRotation(World(desired.p[i]),World(desired.r[i]));
             }
             for(int i=0;i<8;i++)
             {
                 var zone=f?.zones[i];
-                var mat=zone==null||!zone.valid?missing:zone.level>0?active:idle;
-                dots[i].position=World(fk.pad[i]+fk.normal[i]*.006f);
+                var mat=f==null||!f.valid||zone==null||!zone.valid?missing:zone.level>0?active:idle;
+                dots[i].localPosition=World(fk.pad[i]+fk.normal[i]*.006f);
                 dots[i].GetComponent<Renderer>().sharedMaterial=mat;
                 if(detailed&&i<5)actual[fk.sensors[i]].GetComponent<Renderer>().sharedMaterial=mat;
             }
             block.gameObject.SetActive(setup.fixture==Fixture.Cylinder);
-            probe.gameObject.SetActive(setup.fixture==Fixture.Probe);
+            probe.gameObject.SetActive(setup.fixture==Fixture.Probe&&!setup.selfTest);
             int probeIndex=Mathf.Clamp(setup.probe,0,7);
-            probe.position=World(fk.pad[probeIndex]+fk.normal[probeIndex]*.0075f);
+            probe.localPosition=World(fk.pad[probeIndex]+fk.normal[probeIndex]*.0075f);
             foam.gameObject.SetActive(setup.fixture!=Fixture.Air && setup.fixture!=Fixture.Cylinder && setup.fixture!=Fixture.Probe);
-            foam.position=World(center);
-            foam.rotation=Quaternion.LookRotation(World(axis),World(Vector3.up));
+            foam.localPosition=World(center);
+            foam.localRotation=Quaternion.LookRotation(World(axis),World(Vector3.up));
             foam.localScale=new Vector3(.038f,.038f,setup.thickness);
-            block.position=World(center);block.rotation=Quaternion.FromToRotation(Vector3.up,World(axis));
-            block.localScale=new Vector3(.038f,setup.thickness*.5f,.038f);
+            block.localPosition=World(center);block.localRotation=Quaternion.FromToRotation(Vector3.up,World(axis));
+            block.localScale=new Vector3(ContactGeometry.Radius(setup)*2,setup.thickness*.5f,ContactGeometry.Radius(setup)*2);
             CameraPose();
         }
         public void Dispose(){foreach(var x in owned)UnityEngine.Object.Destroy(x);}

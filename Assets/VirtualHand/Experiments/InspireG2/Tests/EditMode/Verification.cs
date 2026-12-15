@@ -160,7 +160,7 @@ namespace Neuralife.G2.Tests
         {
             using(var w=new StreamWriter(root+"ab.csv"))
             {
-                w.WriteLine("method,frame,desired,gap,microseconds,limits,status,mode,"+string.Join(",",m.names));
+                w.WriteLine("method,frame,desired,gap,microseconds,limits,status,mode,source,input_hash,"+string.Join(",",m.names));
                 foreach(bool opt in new[]{false,true})
                 {
                     var a=new Retarget(m);var fk=new FK(m);
@@ -169,7 +169,7 @@ namespace Neuralife.G2.Tests
                         var s=Inputs.Clip(i,i<480);long t=Stopwatch.GetTimestamp();
                         var y=a.Map(s,s.time,opt);double us=(Stopwatch.GetTimestamp()-t)*1e6/Stopwatch.Frequency;
                         if(y.valid)fk.Set(y.q);
-                        w.WriteLine(FormattableString.Invariant($"{(opt?"B":"A")},{i},{y.desired:R},{(y.valid?fk.Gap:-1):R},{us:F3},{y.limits},{y.reason},{y.algorithm},")+
+                        w.WriteLine(FormattableString.Invariant($"{(opt?"B":"A")},{i},{y.desired:R},{(y.valid?fk.Gap:-1):R},{us:F3},{y.limits},{y.reason},{y.algorithm},{s.source},{Recording.InputHash(s)},")+
                             (y.valid?string.Join(",",y.q.Select(q=>q.ToString("R",System.Globalization.CultureInfo.InvariantCulture))):new string(',',12)));
                     }
                 }

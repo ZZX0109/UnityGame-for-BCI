@@ -17,7 +17,7 @@ namespace Neuralife.G2
             yield return new WaitForSecondsRealtime(4f);
             Switch(Feed.Manual);knobs=new float[13];paused=true;
             for(int j=0;j<50;j++)Advance();
-            foreach(string name in new[]{"open","pinch","foam","offline","points"})
+            foreach(string name in new[]{"open","pinch","foam","offline","points","edge","pinch_ik","tripod","cylinder","release"})
             {
                 if(name=="pinch")SetPinch(.97f);
                 if(name=="foam")
@@ -29,12 +29,22 @@ namespace Neuralife.G2
                 }
                 if(name=="offline")setup.offline=true;
                 if(name=="points"){setup=new Setup();Switch(Feed.Points);paused=true;for(int j=0;j<115;j++)Advance();}
+                if(name=="edge"||name=="pinch_ik"||name=="tripod"||name=="cylinder")
+                {
+                    setup=new Setup();Switch(Feed.Manual);paused=true;
+                    Trial(name=="edge"?"Approach":name=="cylinder"?"Open":"Start");
+                    for(int j=0;j<36;j++)Advance();
+                    Trial(name=="edge"?"Edge":name=="tripod"?"Tripod":name=="pinch_ik"?"Pinch":"Wrap");
+                    ResetView(name=="cylinder"?32:name=="tripod"?12:58,name!="cylinder");
+                    if(name=="cylinder")view.distance=.165f;
+                }
+                if(name=="release")Trial("Release");
                 for(int j=0;j<45;j++)Advance();
                 for(int k=0;k<8;k++)yield return null;
                 yield return new WaitForEndOfFrame();
                 var image=ScreenCapture.CaptureScreenshotAsTexture();
                 File.WriteAllBytes(Path.Combine(path,name+".png"),image.EncodeToPNG());
-                Debug.Log("[G2] "+name+" "+image.width+"x"+image.height+" gap="+fk.Gap+" bilateral="+shown.feedback.bilateral);
+                Debug.Log("[G2] "+name+" "+image.width+"x"+image.height+" gap="+fk.Gap+" bilateral="+shown.feedback.bilateral+" tripod="+shown.feedback.tripod+" wrap="+shown.feedback.wrapContact);
                 Destroy(image);
             }
             Application.Quit();

@@ -7,11 +7,26 @@ using UnityEngine;
 
 namespace Neuralife.G2
 {
+    [Serializable] public class Annotation
+    {
+        public string eventId,kind,source,clock,trial;
+        public double time;
+        public int item;
+        public Annotation Copy()=>(Annotation)MemberwiseClone();
+        public bool Valid()=>double.IsFinite(time) && time>=0 &&
+            (kind=="select"||kind=="confirm"||kind=="open"||kind=="close"||kind=="rest") &&
+            !string.IsNullOrWhiteSpace(source)&&!string.IsNullOrWhiteSpace(trial)&&
+            !string.IsNullOrWhiteSpace(clock)&&!string.IsNullOrWhiteSpace(eventId);
+    }
+
     [Serializable] public class Row
     {
-        public int version=1;
+        public int version=2;
+        public int segment;
+        public string boundary="";
         public string geometry="TianGong-01adf773-SI-1";
         public string session,code,inputHash,external;
+        public Annotation[] annotations=Array.Empty<Annotation>();
         public Sample input;
         public Calibration calibration;
         public Target target;
@@ -19,24 +34,65 @@ namespace Neuralife.G2
         public Setup setup;
         public bool optimize;
     }
+
     public class Session
     {
         public readonly Mechanism model;
         public readonly Retarget map;
         public readonly Bench bench;
         public string external="";
+        readonly List<Annotation> pending=new List<Annotation>();
+        int segment;
+        bool hadFrame,interrupted;
+        string previousSource;
+        double previousTime;
         public Session(Mechanism m){model=m;map=new Retarget(m);bench=new Bench(m);}
         public void Mark(double time,string action,int id)
         {
-            if((action!="select"&&action!="confirm")||!double.IsFinite(time))throw new ArgumentException();
-            external+=FormattableString.Invariant($"{time:R}/{action}/{id} ");
+            Mark(new Annotation{eventId=Guid.NewGuid().ToString("N"),kind=action,time=time,item=id,
+                source="external",clock="session_seconds",trial="local"});
+        }
+        public void Mark(Annotation e)
+        {
+            if(e==null||!e.Valid())throw new ArgumentException("Invalid annotation");
+            pending.Add(e.Copy());
+            external+=FormattableString.Invariant($"{e.time:R}/{e.kind}/{e.item} ");
+        }
+        static Sample Copy(Sample s)=>new Sample{source=s.source,side=s.side,time=s.time,frame=s.frame,
+            mirror=s.mirror,fault=s.fault,manual=s.manual?.ToArray(),leftJoints=s.leftJoints?.ToArray(),
+            points=s.points?.ToArray(),valid=s.valid?.ToArray()};
+        public Row Recompute(Row recorded,bool optimize)
+        {
+            if(!recorded.calibration.Validate(recorded.input.source,out var why))throw new InvalidDataException(why);
+            map.cal=recorded.calibration.Copy();
+            var r=Run(recorded.input,recorded.input.time,optimize,recorded.setup);
+            // Historical annotations are copied only. Never dispatch them through Mark or a control channel.
+            r.annotations=(recorded.annotations??Array.Empty<Annotation>()).Select(e=>e.Copy()).ToArray();
+            r.external=recorded.external;
+            return r;
         }
         public Row Run(Sample s,double now,bool optimize,Setup config)
         {
+            if(s==null||!double.IsFinite(s.time)||s.time<0)throw new ArgumentException("sample clock");
+            bool changed=hadFrame && s.source!=previousSource;
+            bool gap=hadFrame && s.time-previousTime>.150000001;
+            bool order=hadFrame&&!changed&&s.time<=previousTime;
+            string boundary=changed?"source":gap?"gap":order?"order":interrupted?"resume":"";
+            if(changed)map.Reset();
             var x=map.Map(s,now,optimize);
+            bool lost=!x.valid||config.offline;
+            if(boundary!=""||lost)
+            {
+                bench.ResetSegment();
+                if(!interrupted)segment++;
+                if(boundary==""||lost)boundary=config.offline?"offline":x.reason;
+            }
+            if(!order){previousTime=s.time;previousSource=s.source;hadFrame=true;}
+            interrupted=lost;
             var f=bench.Tick(x,s.time,config);
-            var r=new Row{input=s,target=x,feedback=f,setup=config,calibration=map.cal,external=external,optimize=optimize};
-            external="";return r;
+            var r=new Row{segment=segment,boundary=boundary,input=Copy(s),target=x,feedback=f,
+                setup=config.Copy(),calibration=map.cal.Copy(),external=external,annotations=pending.ToArray(),optimize=optimize};
+            pending.Clear();external="";return r;
         }
     }
     public static class Recording
@@ -74,43 +130,83 @@ namespace Neuralife.G2
             if(prev!=null||samples.Count==0)throw new InvalidDataException("missing pair");
             return samples.ToArray();
         }
+        public static string InputHash(Sample sample)
+        {
+            using(var sha=SHA256.Create())
+                return BitConverter.ToString(sha.ComputeHash(System.Text.Encoding.UTF8.GetBytes(JsonUtility.ToJson(sample)))).Replace("-","").ToLowerInvariant();
+        }
         public static string Digest(string file)
         {
             using(var sha=SHA256.Create())using(var stream=File.OpenRead(file))
                 return BitConverter.ToString(sha.ComputeHash(stream)).Replace("-","");
+        }
+        static bool ZoneValid(Zone z,bool online)
+        {
+            if(z==null||!float.IsFinite(z.level)||!float.IsFinite(z.seconds)||z.seconds<0)return false;
+            if(!z.valid)return z.state=="missing"&&z.level==0&&z.seconds==0&&!z.hasNormal&&!z.hasShear&&!z.hasDirection&&!z.hasProximity;
+            if(!online||z.level<0||z.level>1||z.hasNormal&&!float.IsFinite(z.normal)||
+               z.hasShear&&!float.IsFinite(z.shear)||z.hasDirection&&!float.IsFinite(z.direction)||
+               z.hasProximity&&!float.IsFinite(z.proximity))return false;
+            return z.level>0?(z.state=="start"||z.state=="hold")&&z.seconds>0:
+                (z.state=="release"||z.state=="idle")&&z.seconds==0;
+        }
+        public static void Validate(Row r,Mechanism model,double prev)
+        {
+            if(r==null||(r.version!=1&&r.version!=2)||r.input==null||string.IsNullOrEmpty(r.input.source)||
+               r.input.time<0||!double.IsFinite(r.input.time)||r.input.time<=prev||r.feedback?.zones?.Length!=8||
+               r.target==null||r.setup==null||r.calibration==null)throw new InvalidDataException("schema/order");
+            if(!r.calibration.Validate(r.input.source,out var reason))throw new InvalidDataException(reason);
+            var x=r.target;var y=r.feedback;var a=r.setup;
+            if((x.valid?!model.Legal(x.q):x.q?.Length>0)||(y.valid?!model.Legal(y.q):y.q?.Length>0)||
+               !double.IsFinite(y.stamp)||y.valid&&(y.stamp<0||y.stamp>r.input.time+.0001||r.input.time-y.stamp>.150000001)||
+               !y.valid&&(y.bilateral||y.arrived||y.tripod||y.wrapContact)||
+               y.zones.Any(z=>!ZoneValid(z,y.valid))||
+               y.bilateral&&!(y.zones[0].level>0&&y.zones[1].level>0)||
+               y.tripod&&!(y.bilateral&&y.zones[0].level>0&&y.zones[1].level>0&&y.zones[2].level>0))
+                throw new InvalidDataException("feedback validity/time/zone mismatch");
+            if(r.version==2&&(y.contacts==null||y.contacts.Length!=(ContactGeometry.Wrap(a)?38:8)||
+               y.contacts.Any(c=>c==null||!y.valid&&c.valid||c.touching&&!c.valid||
+                   !Retarget.Finite(c.center)||!Retarget.Finite(c.point)||!Retarget.Finite(c.normal)||
+                   !float.IsFinite(c.radius)||c.radius<=0||!float.IsFinite(c.facing)||!float.IsFinite(c.gap)||
+                   !float.IsFinite(c.candidateGap)||!float.IsFinite(c.compression))))
+                throw new InvalidDataException("contact geometry");
+            if(!(a.thickness>0&&a.thickness<=.5f&&a.delay>=0&&a.delay<=2&&a.rate>=0&&a.rate<=20&&a.baseline>=0&&a.baseline<=1)||
+               !Enum.IsDefined(typeof(Fixture),a.fixture)||a.probe<0||a.probe>=8||a.dropEvery<0||
+               r.version==2&&(!(a.diameter>0&&a.diameter<=.5f)||!float.IsFinite(a.eccentricity)))
+                throw new InvalidDataException("fixture");
+            if(r.annotations!=null&&r.annotations.Any(e=>e==null||!e.Valid()))throw new InvalidDataException("annotation");
         }
         public static Row[] Load(string path,Mechanism model)
         {
             double prev=-1;
             var rows=File.ReadLines(path).Select(line=>{
                 var r=JsonUtility.FromJson<Row>(line);
-                if(r==null||r.version!=1||r.input==null||r.input.time<0||!double.IsFinite(r.input.time)||r.input.time<=prev||
-                    r.feedback?.zones?.Length!=8||r.target==null||r.setup==null||r.calibration==null||
-                    r.target.valid&&!model.Legal(r.target.q)||r.feedback.valid&&!model.Legal(r.feedback.q)||
-                    !double.IsFinite(r.feedback.stamp)||r.feedback.valid&&(r.feedback.stamp<0||r.feedback.stamp>r.input.time+.0001||r.input.time-r.feedback.stamp>.15)||
-                    !float.IsFinite(r.setup.thickness)||!float.IsFinite(r.setup.delay)||!float.IsFinite(r.setup.rate)||
-                    r.setup.delay<0||r.setup.delay>2||r.setup.rate<0||r.setup.rate>20||!Enum.IsDefined(typeof(Fixture),r.setup.fixture)||
-                    r.feedback.zones.Any(z=>z==null||z.valid&&(!(z.level>=0&&z.level<=1)||
-                      z.hasNormal&&!float.IsFinite(z.normal)||z.hasShear&&!float.IsFinite(z.shear)||
-                      z.hasDirection&&!float.IsFinite(z.direction)||z.hasProximity&&!float.IsFinite(z.proximity))))throw new InvalidDataException("invalid recording");
-                prev=r.input.time;
-                return r;
+                if(r?.version==1 && r.setup!=null)r.setup.diameter=.038f;
+                Validate(r,model,prev);
+                prev=r.input.time;return r;
             }).ToArray();
             if(rows.Length==0)throw new InvalidDataException("empty");
             return rows;
         }
+        static string Field(string value)=>"\""+(value??"").Replace("\"","\"\"")+"\"";
         public static void Csv(string path,Row[] rows)
         {
             using(var w=new StreamWriter(new FileStream(path,FileMode.CreateNew)))
             {
-                w.WriteLine("time,frame,input,valid,algorithm,reason,feedback,feedback_valid,drive,target_rad,feedback_rad,zones_0_to_7,events");
+                w.WriteLine("time,frame,input,valid,algorithm,reason,feedback,feedback_valid,drive,target_rad,feedback_rad,zones_0_to_7,events,annotations_json,legacy_external,segment,boundary,feedback_time,request,contacts_json");
                 foreach(var r in rows)
-                for(int i=0;i<13;i++)
                 {
                     var x=r.target;var y=r.feedback;
                     string N(float v)=>v.ToString("R",System.Globalization.CultureInfo.InvariantCulture);
-                    w.WriteLine(FormattableString.Invariant($"{r.input.time:R},{r.input.frame},{r.input.source},{x.valid},{x.algorithm},{x.reason},{y.source},{y.valid},{i+1},{(x.valid?N(x.q[i]):"")},{(y.valid?N(y.q[i]):"")},")+
-                      string.Join("|",y.zones.Select(z=>z.valid?N(z.level):""))+","+string.Join("|",y.zones.Select(z=>z.state)));
+                    string marks=Field("["+string.Join(",",(r.annotations??Array.Empty<Annotation>()).Select(a=>JsonUtility.ToJson(a)))+"]");
+                    string contacts=Field("["+string.Join(",",(y.contacts??Array.Empty<ContactSample>()).Select(a=>JsonUtility.ToJson(a)))+"]");
+                    for(int i=0;i<13;i++)
+                    {
+                        w.WriteLine(FormattableString.Invariant($"{r.input.time:R},{r.input.frame},{Field(r.input.source)},{x.valid},{Field(x.algorithm)},{Field(x.reason)},{Field(y.source)},{y.valid},{i+1},{(x.valid?N(x.q[i]):"")},{(y.valid?N(y.q[i]):"")},")+
+                          string.Join("|",y.zones.Select(z=>z.valid?N(z.level):""))+","+string.Join("|",y.zones.Select(z=>z.state))+","+
+                          (i==0?marks:"")+","+(i==0?Field(r.external):"")+","+r.segment+","+Field(r.boundary)+","+
+                          y.stamp.ToString("R",System.Globalization.CultureInfo.InvariantCulture)+","+Field(r.setup.request)+","+(i==0?contacts:""));
+                    }
                 }
             }
         }

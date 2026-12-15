@@ -65,33 +65,6 @@ namespace Neuralife.G2
         }
     }
 
-    [Serializable] public class Calibration
-    {
-        public string version="bench-v1",inputSource="";
-        public float open=1.08333f,closed=.19444f;
-        public float[] neutral,half,flex,splay,opposed;
-        public void Capture(int i,float[] q,float ratio)
-        {
-            var v=(float[])q.Clone();
-            if(i==0){neutral=v;open=ratio;}
-            if(i==1)half=v;
-            if(i==2)flex=v;
-            if(i==3)splay=v;
-            if(i==4){opposed=v;closed=ratio;}
-        }
-        public float Apply(int i,float v,Mechanism m)
-        {
-            if(neutral?.Length!=13)return v;
-            float a=neutral[i];
-            if(i==3||i==5)return splay?.Length==13 && Abs(splay[i]-a)>.02f?(v-a)*m.hi[i]/Abs(splay[i]-a):v;
-            var end=i>=10?opposed:flex;
-            if(end?.Length!=13 || end[i]<=a+.03f)return v;
-            if(half?.Length==13 && half[i]>a+.01f && half[i]<end[i]-.01f)
-                return .5f*m.hi[i]*(v<=half[i]?InverseLerp(a,half[i],v):1+InverseLerp(half[i],end[i],v));
-            return m.hi[i]*InverseLerp(a,end[i],v);
-        }
-    }
-
     [Serializable] public class Target
     {
         public bool valid;
@@ -100,7 +73,7 @@ namespace Neuralife.G2
         public float desired,ratio;
     }
 
-    public class Retarget
+    public partial class Retarget
     {
         readonly Mechanism m;
         readonly FK fk;
@@ -110,10 +83,10 @@ namespace Neuralife.G2
         public float[] raw;
         public Calibration cal=new Calibration();
         public Retarget(Mechanism m){this.m=m;fk=new FK(m);}
-        public void Reset(){prior=filtered=raw=null;time=-1;frame=-1;source=null;}
+        public void Reset(){InvalidateWindow();time=-1;frame=-1;source=null;}
         static bool Good(float[] q,int n)=>q?.Length==n && Array.TrueForAll(q,float.IsFinite);
         public static bool Finite(Vector3 p)=>float.IsFinite(p.x)&&float.IsFinite(p.y)&&float.IsFinite(p.z);
-        Target Invalid(string reason){prior=filtered=raw=null;return new Target{reason=reason};}
+        Target Invalid(string reason){InvalidateWindow();return new Target{reason=reason};}
         bool Angles(Sample s,out float[] q,out float ratio)
         {
             q=new float[13];ratio=0;
@@ -132,8 +105,23 @@ namespace Neuralife.G2
                 var a=p[k+1]-p[k];var b=p[k+2]-p[k+1];
                 if(a.magnitude<.005f||b.magnitude<.004f||(p[k+3]-p[k+2]).magnitude<.002f)return false;
                 q[new[]{4,2,1,0}[i]]=Atan2(Vector3.Dot(a,z),Vector3.Dot(a,y));
-                var axis=Vector3.Cross(a,z);
-                q[9-i]=Vector3.SignedAngle(a,b,axis.sqrMagnitude<1e-8f?-x:axis)*Deg2Rad;
+                // Carry the palm's lateral direction onto the proximal bone. A cross
+                // product with z would vanish at MCP 90 deg and reverse beyond it.
+                var along=a.normalized;
+                var hinge=Vector3.ProjectOnPlane(-x,along);
+                if(hinge.sqrMagnitude<.0625f)return false;
+                var toward=Vector3.Cross(hinge.normalized,along);
+                float cosine=Vector3.Dot(b,along),sine=Vector3.Dot(b,toward);
+                // The index-to-pinky line can slope even on a planar palm. Use this
+                // approximate hinge only for the sign, and the actual two links for
+                // the bend magnitude. A mostly lateral bend has no reliable sign.
+                float bend=Vector3.Cross(along,b).magnitude;
+                if(Abs(sine)<.25f*bend)
+                {
+                    if(cosine<=0 || bend>.01f*b.magnitude)return false;
+                    bend=Abs(sine); // sub-degree noise at full extension
+                }
+                q[9-i]=Atan2(sine<0?-bend:bend,cosine);
                 if(i<2)q[5-2*i]=-Atan2(Vector3.Dot(a,x),Vector3.ProjectOnPlane(a,x).magnitude);
             }
             if((p[5]-p[4]).magnitude<.003f || (p[4]-p[3]).magnitude<.003f || (p[3]-p[2]).magnitude<.003f)return false;
@@ -150,8 +138,11 @@ namespace Neuralife.G2
             if(source!=s.source){Reset();source=s.source;}
             if(!double.IsFinite(now)||!double.IsFinite(s.time)||s.time<0||s.time>now+.00001||now-s.time>.15)return Invalid("stale");
             if(s.frame<=frame||s.time<=time)return Invalid("order");
-            float dt=(float)(s.time-time);time=s.time;frame=s.frame;
-            if(dt>.15)prior=filtered=null;
+            double interval=s.time-time;
+            float dt=(float)interval;time=s.time;frame=s.frame;
+            if(interval>.150000001)InvalidateWindow();
+            if(cal==null)return Invalid("missing calibration");
+            if(!cal.Validate(s.source,out string error))return Invalid(error);
             if(!string.IsNullOrEmpty(s.fault))return Invalid(s.fault);
             bool db=s.source=="DB8_LEFT_MIRRORED",manual=s.source=="MANUAL";
             if(s.side!=(db?"Left":"Right"))return Invalid("side");
@@ -172,6 +163,7 @@ namespace Neuralife.G2
             {
                 if(!Angles(s,out q,out ratio)||!Good(q,13)||!float.IsFinite(ratio))return Invalid("joints/plane");
                 raw=(float[])q.Clone();
+                Observe(raw,ratio,s.frame,s.time);
                 for(int i=0;i<13;i++)q[i]=cal.Apply(i,q[i],m);
             }
             if(!Good(q,13))return Invalid("nonfinite");

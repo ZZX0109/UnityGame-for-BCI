@@ -61,7 +61,8 @@ namespace Neuralife.G2
                 stand.position=new Vector3(0,-.15f,.66f);cam.orthographic=false;cam.nearClipPlane=.02f;
                 var h=new GameObject("Telemetry");headset=h.AddComponent<TextMesh>();
                 h.transform.SetParent(cam.transform,false);h.transform.localPosition=new Vector3(-.18f,.175f,.65f);
-                headset.characterSize=.0025f;headset.fontSize=64;h.transform.localScale=Vector3.one*.14f;
+                headset.characterSize=.0016f;headset.fontSize=48;h.transform.localScale=Vector3.one*.19f;
+                CreateHeadsetMenu();
             }
             Debug.Log("[G2] ready "+source+" full mesh="+view.detailed);
         }
@@ -74,7 +75,7 @@ namespace Neuralife.G2
             Array.Clear(lastQ,0,13);
             var prior=engine;
             engine=new Session(model);
-            if(prior!=null && prior.map.cal.inputSource==mode.ToString())engine.map.cal=prior.map.cal;
+            if(prior!=null && prior.map.cal.inputSource==mode.ToString())engine.map.cal=prior.map.cal.Copy();
             engine.map.cal.inputSource=mode.ToString();
             tracking.enabled=mode==Feed.OpenXR;
             try
@@ -108,17 +109,18 @@ namespace Neuralife.G2
             Switch(source);if(paused)return;
             sessionId=DateTime.Now.ToString("yyyyMMdd-HHmmss-fff")+"-"+Guid.NewGuid().ToString("N").Substring(0,5);
             var path=Path.Combine(Folder,sessionId+".jsonl");
-            log=new StreamWriter(new FileStream(path,FileMode.CreateNew,FileAccess.Write,FileShare.Read)){AutoFlush=true};
+            try{log=new StreamWriter(new FileStream(path,FileMode.CreateNew,FileAccess.Write,FileShare.Read)){AutoFlush=true};}
+            catch(Exception e){notice="Record failed: "+e.Message;return;}
             inputPath=path;notice="Recording "+sessionId;
         }
         public void StopLog()
         {
-            if(log!=null){log.Dispose();log=null;notice="Saved "+sessionId;}
+            if(log!=null){var sink=log;log=null;try{sink.Dispose();notice="Saved "+sessionId;}catch(IOException e){notice=e.Message;}}
         }
         void OnDestroy(){StopLog();view?.Dispose();}
         void OnApplicationPause(bool p)
         {
-            if(p&&engine!=null){StopLog();engine.map.Reset();paused=true;shown=null;tracking.enabled=false;}
+            if(p&&engine!=null){CancelDwell();StopLog();engine.map.Reset();paused=true;shown=null;tracking.enabled=false;}
             if(!p&&source==Feed.OpenXR&&engine!=null)Switch(source);
         }
         double Due(int i)=>rows!=null?rows[i].input.time-rows[0].input.time:clip!=null?clip[i].time-clip[0].time:i*.025;
@@ -145,15 +147,14 @@ namespace Neuralife.G2
             if(source==Feed.Original)shown=rows[cursor];
             else
             {
-                if(source==Feed.Recompute)engine.map.cal=rows[cursor].calibration;
-                shown=engine.Run(s,s.time,optimize,source==Feed.Recompute?rows[cursor].setup:setup);
+                shown=source==Feed.Recompute?engine.Recompute(rows[cursor],optimize):engine.Run(s,s.time,optimize,setup);
                 shown.code=revision;shown.session=sessionId;shown.inputHash=hash;
             }
             ms=(float)watch.Elapsed.TotalMilliseconds;
             if(log!=null)
             {
                 try{log.WriteLine(JsonUtility.ToJson(shown));}
-                catch(IOException e){log=null;notice=e.Message;}
+                catch(IOException e){StopLog();notice=e.Message;}
             }
             var x=shown.target;var y=shown.feedback;
             if(shown.setup.fixture==Fixture.Probe)probe=Clamp(shown.setup.probe,0,7);
@@ -189,7 +190,7 @@ namespace Neuralife.G2
             {
                 var node=UnityEngine.XR.XRNode.CenterEye;
                 cam.transform.SetPositionAndRotation(UnityEngine.XR.InputTracking.GetLocalPosition(node),UnityEngine.XR.InputTracking.GetLocalRotation(node));
-                headset.text="RH5DG2   OPENXR / SIMULATION\n"+(shown?.target.valid==true?"RIGHT HAND   "+(fk.Gap*1000).ToString("F1")+" mm":"TRACKING LOST");
+                HeadsetUpdate();
             }
             else
             {
@@ -198,7 +199,7 @@ namespace Neuralife.G2
             }
             var config=shown?.setup??setup;
             view.Draw(lastQ,shown?.target.valid==true?shown.target.q:null,shown?.feedback,config,
-                new Vector3(.11f,.036f,.152f)+(config.fixture==Fixture.OneSide?engine.bench.axis*.025f:Vector3.zero),engine.bench.axis,ghost);
+                ContactGeometry.Center(config),ContactGeometry.Axis(config),ghost);
         }
     }
 }
