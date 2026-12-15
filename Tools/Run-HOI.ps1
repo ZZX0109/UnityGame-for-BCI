@@ -1,0 +1,26 @@
+param([Parameter(Mandatory=$true)][string]$Tag,[string]$Platform='EditMode',[string]$Assembly='Neuralife.VirtualHand.Tests;Neuralife.EyeTracking.EditTests',[string]$Filter='', [string]$Project=(Resolve-Path "$PSScriptRoot/..").Path,[string]$Editor='D:\SoftwareManagement\Unity\2022.3.62f3c1\Editor\Unity.exe',[string]$Method='', [string]$Target='')
+$ErrorActionPreference='Stop'
+$dir=Join-Path $Project 'evidence/HOI/tests'
+New-Item -ItemType Directory -Force -Path $dir | Out-Null
+$stem=Join-Path $dir $Tag
+if((Test-Path "$stem.log") -or (Test-Path "$stem.xml")){throw 'Please choose an unused run tag'}
+$opts=@('-batchmode','-force-d3d11','-projectPath',('"' + $Project + '"'),'-logFile',('"' + $stem + '.log"'))
+if($Target){$opts+=@('-buildTarget',$Target)}
+if($Method){$opts+=@('-quit','-executeMethod',$Method)}else{
+$opts+=@('-runTests','-testPlatform',$Platform,'-assemblyNames',('"' + $Assembly + '"'),'-testResults',('"' + $stem + '.xml"'))
+if($Filter){$opts+=@('-testFilter',('"' + $Filter + '"'))}}
+$hash=git -C $Project rev-parse HEAD
+$begin=[datetime]::UtcNow
+$p=Start-Process -FilePath $Editor -ArgumentList $opts -WindowStyle Hidden -PassThru -WorkingDirectory $Project
+$p.WaitForExit()
+$r=[ordered]@{tag=$Tag;platform=$Platform;assembly=$Assembly;filter=$Filter;method=$Method;target=$Target;head=$hash;started=$begin.ToString("o");exitCode=$p.ExitCode;logSha256=(Get-FileHash "$stem.log").Hash}
+if(Test-Path "$stem.xml"){
+[xml]$doc=Get-Content -Raw -Encoding UTF8 "$stem.xml"
+$t=$doc.'test-run'
+foreach($field in 'total','passed','failed','skipped','inconclusive','result'){$r[$field]=$t.GetAttribute($field)}
+$r['exceptions']=@($doc.SelectNodes("//test-case[@result!='Passed']")|ForEach-Object { $_.fullname+' '+$_.result+' '+$_.SelectSingleNode('failure/message|reason/message').InnerText })
+}
+$r|ConvertTo-Json -Depth 4|Set-Content "$stem.json" -Encoding UTF8
+[pscustomobject]$r | Select-Object -Property * -ExcludeProperty exceptions | ConvertTo-Json -Compress
+if(!$Method -and (!$t -or [int]$t.total -eq 0 -or [int]$t.failed -gt 0)){exit 2}
+exit $p.ExitCode

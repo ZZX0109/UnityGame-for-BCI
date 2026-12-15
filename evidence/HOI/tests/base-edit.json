@@ -1,0 +1,21 @@
+{
+  "tag": "base-edit",
+  "platform": "EditMode",
+  "assembly": "Neuralife.VirtualHand.Tests;Neuralife.EyeTracking.EditTests",
+  "filter": "",
+  "method": "",
+  "target": "",
+  "head": "7688ae4c174e02226b0164ddc3138bb672f4a407",
+  "started": "2026-12-15T02:56:14.8945902Z",
+  "exitCode": 2,
+  "logSha256": "843E48A830327F32138457B8F30FC9848004EF01534746B91486C72490B1FE1D",
+  "total": "720",
+  "passed": "719",
+  "failed": "1",
+  "skipped": "0",
+  "inconclusive": "0",
+  "result": "Failed(Child)",
+  "exceptions": [
+    "Neuralife.VirtualHand.Tests.CODEXH12005ConsumerTests.PianoLayoutSupportsConfigurableKeyCountAndMidiRange Failed   Expected string length 2 but was 3. Strings differ at index 1.\n  Expected: \"B0\"\n  But was:  \"B-1\"\n  ------------^\n"
+  ]
+}
