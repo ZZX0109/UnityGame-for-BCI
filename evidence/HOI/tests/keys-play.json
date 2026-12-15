@@ -1,0 +1,20 @@
+{
+  "tag": "keys-play",
+  "shutdownTimeout": false,
+  "platform": "PlayMode",
+  "assembly": "Neuralife.VirtualHand.PlayTests;Neuralife.EyeTracking.PlayTests",
+  "filter": "Piano;R24KeyboardSurfacePlayModeTests;NineKey",
+  "method": "",
+  "target": "",
+  "head": "01e9a14cb05abb9a8fe9e72cbebeb88424016e4a",
+  "started": "2026-12-15T03:24:59.3624999Z",
+  "exitCode": 0,
+  "logSha256": "A2076419F248F4684052C354B0C88C2BB96E071A7DB78EDDEA7A7E0E61DE8783",
+  "total": "7",
+  "passed": "7",
+  "failed": "0",
+  "skipped": "0",
+  "inconclusive": "0",
+  "result": "Passed",
+  "exceptions": []
+}

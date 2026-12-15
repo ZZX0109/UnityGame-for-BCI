@@ -29,6 +29,10 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
     [DefaultExecutionOrder(20)]
     public sealed class HostContactBatchRouter : MonoBehaviour
     {
+        [Range(.001f,.009f)] public float pianoWhiteTravelM=.005f;
+        [Range(.001f,.009f)] public float pianoBlackTravelM=.004f;
+        struct Approach { public int id; public long epoch; public bool armed; }
+        readonly Approach[] approaches=new Approach[10];
         private sealed class TargetRoute
         {
             public GraspGeometryTarget Geometry;
@@ -259,6 +263,7 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
             bool cancelFrame = pendingCancelFrames > 0;
             if (cancelFrame)
             {
+                Array.Clear(approaches,0,approaches.Length);
                 SubmitInvalidFrameForAllTrackedActors();
                 pendingCancelFrames--;
                 if (keyboardSurface == null) return;
@@ -273,6 +278,7 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
             for (int i = 0; i < preparedFrames.Length; i++)
                 if (preparedFrames[i].Sampler != null)
                     SubmitHandFrame((FingerContactHand)i, preparedFrames[i]);
+                else Array.Clear(approaches,i*5,5);
         }
 
         private PreparedHandFrame PrepareHandFrame(FingerContactHand hand, bool cancelFrame)
@@ -410,7 +416,17 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
                     // Only distal skin can begin a guarded key press. A bone-only observation can release it.
                     distance = guarded && route.Keyboard ? maximumCandidateDistanceM + 0.001f :
                         projection.SignedDistanceM;
+                    if(route.Piano)
+                    {
+                        var prev=approaches[actor];
+                        bool armed=distance>=0 || (prev.id==route.Geometry.objectId && prev.epoch==epoch && prev.armed);
+                        approaches[actor]=new Approach{id=route.Geometry.objectId,epoch=epoch,armed=armed};
+                        physicalClearance=distance;
+                        distance=PianoKeySurface.Switch(distance,route.Geometry.targetId.Contains("#")?
+                            pianoBlackTravelM:pianoWhiteTravelM,armed);
+                    }
                 }
+                if(!route.Piano) approaches[actor]=default;
 
                 var sample = new FingerContactSample
                 {
@@ -519,6 +535,7 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
         private void SubmitInvalidActor(FingerContactHand hand, FingerContactFinger finger,
             int actor, long epoch, long revision, FingerContactTruthSource truth, double sampleTime)
         {
+            approaches[actor]=default;
             Vector3 point = Vector3.zero;
             if (handSamplers != null && handSamplers.Length > (int)hand &&
                 handSamplers[(int)hand] != null &&
@@ -576,9 +593,25 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
             out GraspGeometryTarget.Projection selectedProjection)
         {
             selectedProjection = default;
+            if(UsesPiano && targets!=null)
+            {
+                TargetRoute visible=null;
+                foreach(var key in targets)
+                {
+                    if(!key || !routeByObject.TryGetValue(key.objectId,out var route) || !route.Piano ||
+                       !PianoKeySurface.Project(key,point,out var top) || top.SignedDistanceM>maximumCandidateDistanceM)
+                        continue;
+                    if(visible!=null && (top.SignedDistanceM>selectedProjection.SignedDistanceM ||
+                       (Mathf.Approximately(top.SignedDistanceM,selectedProjection.SignedDistanceM) &&
+                       route.Priority<=visible.Priority))) continue;
+                    visible=route;
+                    selectedProjection=top;
+                }
+                if(visible!=null) return visible;
+            }
             if (activeObjectByActor.TryGetValue(actor, out int activeId) &&
                 routeByObject.TryGetValue(activeId, out TargetRoute activeRoute) &&
-                IsModeEnabled(activeRoute) && activeRoute.Geometry.TryProject(point, out var activeProjection))
+                !activeRoute.Piano && IsModeEnabled(activeRoute) && activeRoute.Geometry.TryProject(point, out var activeProjection))
             {
                 TargetRoute bestContact = null;
                 GraspGeometryTarget.Projection bestContactProjection = default;
@@ -589,7 +622,7 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
                         GraspGeometryTarget candidate = targets[i];
                         if (candidate == null || candidate.objectId == activeId ||
                             !routeByObject.TryGetValue(candidate.objectId, out TargetRoute candidateRoute) ||
-                            !IsModeEnabled(candidateRoute) ||
+                            candidateRoute.Piano || !IsModeEnabled(candidateRoute) ||
                             !candidate.TryProject(point, out var candidateProjection))
                             continue;
                         if (candidateProjection.SignedDistanceM <= -targetSwitchPenetrationM &&
@@ -620,7 +653,7 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
                     GraspGeometryTarget candidate = targets[i];
                     if (candidate == null ||
                         !routeByObject.TryGetValue(candidate.objectId, out TargetRoute candidateRoute) ||
-                        !IsModeEnabled(candidateRoute) ||
+                        candidateRoute.Piano || !IsModeEnabled(candidateRoute) ||
                         !candidate.TryProject(point, out var projection))
                         continue;
                     float absDistance = Mathf.Abs(projection.SignedDistanceM);

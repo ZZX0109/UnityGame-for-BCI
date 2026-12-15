@@ -1,0 +1,20 @@
+{
+  "tag": "keys-edit",
+  "shutdownTimeout": false,
+  "platform": "EditMode",
+  "assembly": "Neuralife.VirtualHand.Tests;Neuralife.EyeTracking.EditTests",
+  "filter": "HoiPianoTests;Piano;CODEXH12005ConsumerTests",
+  "method": "",
+  "target": "",
+  "head": "01e9a14cb05abb9a8fe9e72cbebeb88424016e4a",
+  "started": "2026-12-15T03:24:36.9191928Z",
+  "exitCode": 0,
+  "logSha256": "AFC672C7DF669AD1535F2BE15EF8A0E93C6D240F02E987AA51363AA272839BCD",
+  "total": "14",
+  "passed": "14",
+  "failed": "0",
+  "skipped": "0",
+  "inconclusive": "0",
+  "result": "Passed",
+  "exceptions": []
+}
