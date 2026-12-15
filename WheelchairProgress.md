@@ -138,3 +138,23 @@ python -B Packages/com.neuralife.hand-grasp/Tools~/sync.py
 python -B Design/Wheelchair/trial_summary.py Evidence/Wheelchair/PhysicalCup/Trial --html BuildOutput/Wheelchair/physical.html
 .\BuildOutput\Wheelchair\Windows\NeuralifeWheelchair.exe --wheelchair-replay "$PWD\Evidence\Wheelchair\PhysicalCup\Trial"
 ```
+
+## 2026-12-15 眼动辅助三目标与驻车取杯
+
+在原有 WheelchairIndoor 场景内，驾驶穿门并驻车，看到 DOCKED 后按 C。在桌面从 Off 按两次 G 选择 SimulatedMouse，再按 T。原三目标提示现在对应三只实体杯。左蓝 403、中金 404、右粉 405 分别保留独立刚体。青色垫是指定放置区。T 会在手部空闲时复位布局并按三轮平衡顺序给出新提示。直接在 C 后抓杯仍能使用原单杯任务。
+
+1. 等待 Candidate，按 Enter 确认候选，或手动单击选择。选错、超时、撤销后须重新开始。松开并重新按住对应杯身，等到 Joint。
+2. 轻按 E 抬高约 14 cm，待 Lifted 后保持左键，拖向青色垫。到 Over pad 后按 Q 降低，看到 Lowered 再松开。杯底落在垫内、向上支撑且稳定至少 0.25 秒后计入 placed。
+3. T 可继续下一杯。C 离桌后须重新握杆并推动。PICO 沿用 Y+A 进桌，A 开始选择及接受有效候选，右扳机可直接选择，松开再按才抓取，Y/X 升降，B 离桌，回中再按 A 重新授权。头显确认不等于桌面手动重握。
+
+### 实现与边界
+
+- TableChoice 复用原遮挡和目标选择机制。OpenXREye 使用已有 OpenXRGaze 输入，两次连续命中同一杯且来源时间戳独立递增才提示，样本最大年龄为 150 ms。重复、失追、超时、时钟倒退及切源不能凑成新候选。候选不读随机提示，最后由用户主动确认。鼠标代理记录 SimulatedMouse，eye 缺测值为 -1。
+- 复用 TableCup、ElenaGripContacts、五指接触状态机、物权协调器、命令映射和 PhysicalGraspExecutor。三只杯共享同一手部写入链与一个执行器。CupPadContact 在共用杯垫上只接受已选刚体的支撑。拖动射线按杯身至垫面的连续平面投影。搬运中只移动手部目标，不写杯体位置。三杯模式先越过其他杯把再平移。手部仍为 Elena 座椅版开合网格与 40 点采样。
+- [合成试次](Evidence/Wheelchair/LinkedChoice/Trial) 以 trial_id、attempt、target、object_id、binding 及物理时间关联。choice.ndjson 记录提示、候选与确认，table.ndjson 记录选择边界和用户操作，cup-physics.ndjson 保存实际物理解算。Unity 单调时钟与物理微秒分开使用。测试每个输入步手动推进物理，相同渲染帧的记录不能算作真实眼动独立更新。回放沿用确认指令，不读取已记录的杯子姿态，也不伪造新的眼动和握杆证据。
+- [核对结果](Evidence/Wheelchair/LinkedChoice/Results.json) 对应 Unity 2022.3.62f3c1 和构建 e31d8c1。PlayMode 45 项、EditMode 6 项、Python 21 项通过。正例以中、右、左顺序放置三次，取杯阶段锁车 1210 步，每杯释放后均稳定 0.26 秒，重新握杆并恢复行驶一次。负例覆盖错误候选、无信号确认、确认时持续按住、错杯抓取。单独用合成射线验证眼动时钟和独立手柄确认。Windows 无图形回放复现 1958 个驾驶步、55 个事件的类型与时刻、1172 条桌面命令、1161 条杯体物理采样。上一版单杯试次的 999 个驾驶步和 25 个事件也已重放。PICO arm64 构建与权限声明通过，未做头显、真实眼动、真人手部或渲染质量验收。
+
+```powershell
+python -B Design/Wheelchair/trial_summary.py Evidence/Wheelchair/LinkedChoice/Trial --html BuildOutput/Wheelchair/linked.html
+.\BuildOutput\Wheelchair\Windows\NeuralifeWheelchair.exe --wheelchair-replay "$PWD\Evidence\Wheelchair\LinkedChoice\Trial"
+```

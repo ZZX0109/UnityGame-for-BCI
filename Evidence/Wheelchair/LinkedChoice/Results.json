@@ -1,0 +1,100 @@
+{
+  "unity": "2022.3.62f3c1",
+  "build": "e31d8c19ea1747c89a069e4c4ccec8841d2a3350",
+  "provenance": "Synthetic",
+  "live_device": false,
+  "source_trial": "56a058b67ce14d5185a6bf0177cdeb5c",
+  "assist": "SimulatedMouse",
+  "metrics": {
+    "drive_steps": 1958,
+    "events": 55,
+    "table_commands": 1172,
+    "cup_samples": 1161,
+    "locked_steps": 1210,
+    "cups": [
+      {
+        "attempt": 1,
+        "cup": 2,
+        "object_id": 404,
+        "binding": 1,
+        "joint_steps": 342,
+        "peak_clearance_m": 0.14039254188537598,
+        "max_slip_m": 0.0035868287086486816,
+        "carry_m": 0.3100004196533723,
+        "pad_center_error_m": 4.972330215558955e-06,
+        "release_to_settle_s": 0.26
+      },
+      {
+        "attempt": 2,
+        "cup": 3,
+        "object_id": 405,
+        "binding": 2,
+        "joint_steps": 356,
+        "peak_clearance_m": 0.13946819305419922,
+        "max_slip_m": 0.0035882603842765093,
+        "carry_m": 0.16092254870229789,
+        "pad_center_error_m": 1.0125888269552595e-05,
+        "release_to_settle_s": 0.26
+      },
+      {
+        "attempt": 3,
+        "cup": 1,
+        "object_id": 403,
+        "binding": 3,
+        "joint_steps": 333,
+        "peak_clearance_m": 0.14048415422439575,
+        "max_slip_m": 0.0035867691040039062,
+        "carry_m": 0.4600009918435939,
+        "pad_center_error_m": 4.560159060891458e-06,
+        "release_to_settle_s": 0.26
+      }
+    ],
+    "resumed_distance_m": 0.06499987417188577
+  },
+  "table_session": {
+    "enter_us": 14320000,
+    "exit_us": 38519999,
+    "locked": true,
+    "reauthorized_us": 38639999,
+    "regripped_us": 38639999,
+    "resumed_us": 38659999,
+    "completed_cycle": true,
+    "linked_placements": 3,
+    "linked_cycle": true,
+    "exit_reason": "",
+    "approached": true,
+    "lock_steps": 1210
+  },
+  "replay": {
+    "trial": "2d76314e5c1740bca03233c19c5dfab8",
+    "matching_drive": true,
+    "matching_event_types_and_times": true,
+    "matching_table_inputs": true,
+    "matching_physics_samples": true,
+    "new_grip_measured": false,
+    "legacy_single_cup": {
+      "trial": "05ac6ac42edc46a087af2f0db77267a1",
+      "drive_steps": 999,
+      "events": 25
+    }
+  },
+  "negative": {
+    "trial": "64f3b877c22a4af09d33302f89065d95",
+    "results": [
+      "wrong_target",
+      "wrong_cup"
+    ],
+    "any_joint": false,
+    "linked_placements": 0,
+    "linked_cycles": 0
+  },
+  "files_sha256": {
+    "session.json": "268885905f80c171d740856ec0072a90d2e5bade95b2e614f5a6051fa13a79f3",
+    "drive.csv": "0866d5cfd87a33d3cfb2c9fbf7e243f31b4c55c93880c8eb77cbc76855301098",
+    "events.csv": "65c2f70e7c5b2e2ec5cd531e25c190d0408f9f356f911c0412e123dc4f75a235",
+    "choice.ndjson": "5b3585254514934df673b21b22add8c928eb945e91957823814fbeedf4940554",
+    "cup-physics.ndjson": "4a61f872e9c7623e458df8e932787ae38eb50253b28f41877b7e0754347943a4",
+    "timeline.csv": "4276392860580537f9ee04ea7cca3737ac4eb8ac414015723c03ebc8dec03bb1",
+    "table.ndjson": "6cffa5f63e55d422726f7c94bbce4f3ecbb50818e20965db94bc968ca478718d"
+  }
+}
