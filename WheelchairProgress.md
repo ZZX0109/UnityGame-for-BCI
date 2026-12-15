@@ -82,3 +82,7 @@ python -B -m unittest discover -s Design/Wheelchair -p test_trial_summary.py
 
 - [五次模拟场景](Evidence/Wheelchair/Indoor3/scenarios.json) 均由实际 Unity 场景注入合成输入。0.90、0.80、1.10 m 各过门并停靠一次。0.90 m 在 13.780 s 区内驻车，含首步的第 25 步于 14.260 s 达标，误差 1.72 mm、0.30°。随后取放杯子，车体全程锁定，离桌重新授权后撤销停靠。门和车位使用头向观察，杯子使用模拟鼠标。0.60 m 在 4.840 s 摇杆碰门框，倒出后无停靠。另测中断与恢复。
 - 本地 BuildOutput/EW1215 下 w2-edit.xml 6/6，indoor-release.xml 23/23（含原过街 2 项和旧 indoor-2 两条 716、421 步回放），Python 3/3。两种构建通过。浏览器策略未允许本地文件预览，HTML 回放做了脚本检查，视觉布局待核。人工试次和头显试次均为 0。
+
+#### 用驾驶指令复验存档
+
+PlayMode 运行 `Indoor3CommandsReproduceDriveAndEvents`。以六轮车输入重新计算 726 + 446 个物理步，除试次 ID 和输入来源外逐列核对时间、指令、车体位置与方向、轮角、授权、时效及停靠误差。逐项对照驾驶事件的时间、对象与原因。桌面取物事件只在离线时间线上查看，不向驾驶回放注入姿态或抓握。另测 12° 斜向接近门框后倒出和 5 mm 桌腿挡住脚踏。四项均通过，见 `BuildOutput/EW1215/archive-new.xml`。本轮两个 PlayMode 批次共 27 项，无重复用例。

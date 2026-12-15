@@ -291,6 +291,42 @@ namespace Neuralife.Wheelchair.Tests
                 }
             }
         }
+        // Re-simulate the six-wheel chair from input, without injecting recorded poses.
+        // Table and cup events are observations, not driving commands to replay.
+        [TestCase("40202fff363b42ef9bd1b7cf5938e282",726)]
+        [TestCase("997ebe74ca8d4e37ac45a6ddc96b97cc",446)]
+        public void Indoor3CommandsReproduceDriveAndEvents(string id, int count)
+        {
+            room.enabled = false;
+            string folder = "Evidence/Wheelchair/Indoor3/" + id;
+            room.BeginReplay(folder,"BuildOutput/Wheelchair");
+            for (int i=0; i<count; i++) room.StepReplay();
+            var original = System.IO.File.ReadAllLines(folder+"/drive.csv");
+            var replay = ReadLog("drive.csv").TrimEnd().Split('\n');
+            Assert.AreEqual(count+1,original.Length);
+            Assert.AreEqual(original.Length,replay.Length);
+            for (int i=1; i<original.Length; i++)
+            {
+                var expected = original[i].Split(',');
+                var actual = replay[i].TrimEnd().Split(',');
+                Assert.AreNotEqual(id,actual[0]);
+                Assert.AreEqual("Replay",actual[2]);
+                // Compare every timestamp, input, pose, wheel angle, authorization and dock error.
+                expected[0] = actual[0];
+                expected[2] = "Replay";
+                CollectionAssert.AreEqual(expected,actual,"drive.csv row "+i);
+            }
+
+            string DriveEvent(string line)
+            {
+                var row = line.TrimEnd().Split(',');
+                return row[1]+","+string.Join(",",row.Skip(3));
+            }
+            var driving = System.IO.File.ReadLines(folder+"/events.csv").Skip(1)
+                .Where(line => !line.Split(',')[3].StartsWith("cup_") && !line.Split(',')[3].StartsWith("table_"));
+            CollectionAssert.AreEqual(driving.Select(DriveEvent).ToArray(),
+                ReadLog("events.csv").TrimEnd().Split('\n').Skip(1).Select(DriveEvent).ToArray());
+        }
 #endif
 
         [UnityTest]
@@ -383,6 +419,29 @@ namespace Neuralife.Wheelchair.Tests
             Assert.Less(Move(4),1);
             axle.position = Vector3.forward*4;
             Assert.Less(Move(-4),1);
+        }
+
+        [Test]
+        public void DiagonalApproachClipsJambAndCanBackOut()
+        {
+            axle.SetPositionAndRotation(new Vector3(0,0,1.6f),Quaternion.Euler(0,12,0));
+            Assert.AreEqual(1,Move(0));
+            Assert.Less(Move(2.4f),1);
+            StringAssert.EndsWith("Jamb 1",room.Guard.Hit);
+            Assert.AreEqual(1,Move(-.2f));
+        }
+
+        [Test]
+        public void ThinLegStopsStraightFootplateSweep()
+        {
+            var leg = room.transform.Find("Leg near 1");
+            leg.localScale = new Vector3(.005f,.7f,.005f);
+            leg.position = new Vector3(0,.35f,1.15f);
+            Physics.SyncTransforms();
+            Assert.AreEqual(1,Move(0));
+            Assert.Less(Move(2),1);
+            Assert.AreEqual("Footplate/Leg near 1",room.Guard.Hit);
+            Assert.AreEqual(1,Move(-.1f));
         }
 
         [Test]
