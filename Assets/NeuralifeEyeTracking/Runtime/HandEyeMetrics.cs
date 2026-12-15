@@ -8,6 +8,24 @@ namespace Neuralife.EyeTracking
     public sealed class HandEyeMetrics
     {
         public double Start { get; }
+        public const string Schema="hand-eye/2";
+        public int Assisted { get; private set; }
+        readonly Dictionary<(string,string),double> sourceEvents=new Dictionary<(string,string),double>();
+        public bool FirstSourceEvent(string id,string kind,double time)
+        {
+            if(string.IsNullOrEmpty(id) || !(!double.IsNaN(time) && !double.IsInfinity(time)) || time<0 || sourceEvents.ContainsKey((id,kind))) return false;
+            sourceEvents[(id,kind)]=time;
+            if(kind=="task_hold") Assisted++;
+            return true;
+        }
+        public string Constraint(string id,string hand,double time,bool synchronized)
+        {
+            FirstSourceEvent(id,"constraint_acquired",time);
+            if(synchronized && (!double.IsNaN(time) && !double.IsInfinity(time))) return Grasp(id,hand,time);
+            Grabs++;
+            LastComparison="unscored";
+            return "comparison=unscored;reason=clock_uncalibrated";
+        }
         public int Grabs { get; private set; }
         public int Eligible { get; private set; }
         public int Matches { get; private set; }
@@ -95,7 +113,7 @@ namespace Neuralife.EyeTracking
 
         public double OtherFraction(string target) => ValidSeconds>0 ?
             1-(duration.TryGetValue(target,out var d)?d:0)/ValidSeconds:double.NaN;
-        public string Summary() => $"grabs={Grabs};scored={Eligible};matches={Matches};switches={Switches};wrist_turns={Corrections};agreement="+
+        public string Summary() => $"schema={Schema};grabs={Grabs};assisted={Assisted};scored={Eligible};matches={Matches};switches={Switches};wrist_turns={Corrections};agreement="+
             (Eligible==0?"":GazeLog.Number((double)Matches/Eligible));
     }
 }

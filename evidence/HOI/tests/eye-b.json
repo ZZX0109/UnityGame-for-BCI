@@ -1,0 +1,20 @@
+{
+  "tag": "eye-b",
+  "shutdownTimeout": false,
+  "platform": "PlayMode",
+  "assembly": "Neuralife.EyeTracking.PlayTests",
+  "filter": "PhysicalSceneObservesExistingContactAndManualDesk",
+  "method": "",
+  "target": "",
+  "head": "aa12221c5714da57573b118799238c9db412ab5c",
+  "started": "2026-12-15T03:28:25.0814299Z",
+  "exitCode": 0,
+  "logSha256": "65DE2B035CF18C8F4E7FCE393236AB3FE2354E07A8B03881EF2E075B511E64A0",
+  "total": "1",
+  "passed": "1",
+  "failed": "0",
+  "skipped": "0",
+  "inconclusive": "0",
+  "result": "Passed",
+  "exceptions": []
+}

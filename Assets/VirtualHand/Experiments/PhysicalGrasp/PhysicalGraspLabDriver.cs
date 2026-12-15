@@ -133,6 +133,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             public string source_type;
             public string physics_source;
             public double timestamp_s;
+            public bool lifted;
             public float fixed_time_s;
             public int fixed_step_index;
             public bool tracking_running;
@@ -1186,6 +1187,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                     source_type = manual ? "MANUAL" : SourceType,
                     physics_source = PhysicsSource,
                     timestamp_s = manual ? Time.fixedTimeAsDouble : _sourceTimestampS,
+                    lifted=manual && TryGetManualGraspFeedback(profile.objectId,out var observation) &&
+                        observation.State==ManualGraspState.Lifted,
                     fixed_time_s = scenarioFixedTimeS,
                     fixed_step_index = fixedStepIndex,
                     tracking_running = !manual && stage.Running,

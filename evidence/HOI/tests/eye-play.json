@@ -1,0 +1,22 @@
+{
+  "tag": "eye-play",
+  "shutdownTimeout": false,
+  "platform": "PlayMode",
+  "assembly": "Neuralife.EyeTracking.PlayTests",
+  "filter": "",
+  "method": "",
+  "target": "",
+  "head": "aa12221c5714da57573b118799238c9db412ab5c",
+  "started": "2026-12-15T03:26:24.8217935Z",
+  "exitCode": 2,
+  "logSha256": "0F3C977F49A68CA406171E0C30F3B461C87CB1E94321DCDA0BAAFA4C94994AD1",
+  "total": "7",
+  "passed": "6",
+  "failed": "1",
+  "skipped": "0",
+  "inconclusive": "0",
+  "result": "Failed(Child)",
+  "exceptions": [
+    "Neuralife.EyeTracking.Tests.EyeLabPlayTests.PhysicalSceneObservesExistingContactAndManualDesk Failed   Expected: True\n  But was:  False\n"
+  ]
+}

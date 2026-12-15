@@ -1,0 +1,20 @@
+{
+  "tag": "eye-edit",
+  "shutdownTimeout": false,
+  "platform": "EditMode",
+  "assembly": "Neuralife.EyeTracking.EditTests",
+  "filter": "",
+  "method": "",
+  "target": "",
+  "head": "01e9a14cb05abb9a8fe9e72cbebeb88424016e4a",
+  "started": "2026-12-15T03:25:56.6561464Z",
+  "exitCode": 0,
+  "logSha256": "952631D1D158536507B9D8760D0C3E0D6514FFB5024193A001B7FE004B341C5D",
+  "total": "30",
+  "passed": "30",
+  "failed": "0",
+  "skipped": "0",
+  "inconclusive": "0",
+  "result": "Passed",
+  "exceptions": []
+}

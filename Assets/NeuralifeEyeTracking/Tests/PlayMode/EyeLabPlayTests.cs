@@ -304,7 +304,7 @@ namespace Neuralife.EyeTracking.Tests
             Object.Destroy(probe.gameObject);
             var samples=File.ReadAllLines(gaze.LastFile);
             Assert.True(samples.Any(s=>s.Contains("contact_Down") && s.Contains("REPLAY")));
-            Assert.True(samples.Any(s=>s.Contains("constraint_acquired") && s.Contains("comparison=match;prior=101")));
+            Assert.True(samples.Any(s=>s.Contains("constraint_acquired") && s.Contains("comparison=unscored;reason=clock_uncalibrated")));
             Assert.True(samples.Any(s=>s.Contains("intent_result") && s.Contains("prediction=match")));
             Assert.True(samples.Any(s=>s.Contains("first_fixation") && s.Contains("\"101\"")));
             Assert.False(samples.Any(s=>s.Contains("first_fixation") && s.Contains("\"202\"")));

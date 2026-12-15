@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="1" result="Passed" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-15 03:28:39Z" end-time="2026-12-15 03:28:45Z" duration="6.4225496">
+  <test-suite type="TestSuite" id="1000" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="164" result="Passed" start-time="2026-12-15 03:28:39Z" end-time="2026-12-15 03:28:45Z" duration="6.422550" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1009" name="Neuralife.EyeTracking.PlayTests.dll" fullname="C:/Users/Ait/Desktop/Brain-computer Rehabilitation/HOI-20261215/Desktop/Library/ScriptAssemblies/Neuralife.EyeTracking.PlayTests.dll" runstate="Runnable" testcasecount="7" result="Passed" start-time="2026-12-15 03:28:39Z" end-time="2026-12-15 03:28:45Z" duration="6.415514" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="42432" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1010" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="7" result="Passed" start-time="2026-12-15 03:28:39Z" end-time="2026-12-15 03:28:45Z" duration="6.415081" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1011" name="EyeTracking" fullname="Neuralife.EyeTracking" runstate="Runnable" testcasecount="7" result="Passed" start-time="2026-12-15 03:28:39Z" end-time="2026-12-15 03:28:45Z" duration="6.414899" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1012" name="Tests" fullname="Neuralife.EyeTracking.Tests" runstate="Runnable" testcasecount="7" result="Passed" start-time="2026-12-15 03:28:39Z" end-time="2026-12-15 03:28:45Z" duration="6.414723" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="1001" name="EyeLabPlayTests" fullname="Neuralife.EyeTracking.Tests.EyeLabPlayTests" classname="Neuralife.EyeTracking.Tests.EyeLabPlayTests" runstate="Runnable" testcasecount="7" result="Passed" start-time="2026-12-15 03:28:39Z" end-time="2026-12-15 03:28:45Z" duration="6.414034" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1008" name="PhysicalSceneObservesExistingContactAndManualDesk" fullname="Neuralife.EyeTracking.Tests.EyeLabPlayTests.PhysicalSceneObservesExistingContactAndManualDesk" methodname="PhysicalSceneObservesExistingContactAndManualDesk" classname="Neuralife.EyeTracking.Tests.EyeLabPlayTests" runstate="Runnable" seed="1435519623" result="Passed" start-time="2026-12-15 03:28:39Z" end-time="2026-12-15 03:28:45Z" duration="6.407283" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[EyeLab] CSV C:/Users/Ait/AppData/LocalLow/DefaultCompany/Game04-VirtualHand\EyeLab\GraspGaze_20261215_032840_036_9a72fb.csv
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[EyeLab] CSV C:/Users/Ait/AppData/LocalLow/DefaultCompany/Game04-VirtualHand\EyeLab\GraspGaze_20261215_032845_191_bf4021.csv
+]]></output>
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

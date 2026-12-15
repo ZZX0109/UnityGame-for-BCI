@@ -1,0 +1,129 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="7" result="Failed(Child)" total="7" passed="6" failed="1" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-15 03:26:40Z" end-time="2026-12-15 03:27:14Z" duration="34.2413854">
+  <test-suite type="TestSuite" id="1000" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="164" result="Failed" site="Child" start-time="2026-12-15 03:26:40Z" end-time="2026-12-15 03:27:14Z" duration="34.241385" total="7" passed="6" failed="1" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <failure>
+      <message><![CDATA[One or more child tests had errors]]></message>
+    </failure>
+    <test-suite type="Assembly" id="1009" name="Neuralife.EyeTracking.PlayTests.dll" fullname="C:/Users/Ait/Desktop/Brain-computer Rehabilitation/HOI-20261215/Desktop/Library/ScriptAssemblies/Neuralife.EyeTracking.PlayTests.dll" runstate="Runnable" testcasecount="7" result="Failed" site="Child" start-time="2026-12-15 03:26:40Z" end-time="2026-12-15 03:27:14Z" duration="34.237229" total="7" passed="6" failed="1" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="60208" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <failure>
+        <message><![CDATA[One or more child tests had errors]]></message>
+      </failure>
+      <test-suite type="TestSuite" id="1010" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="7" result="Failed" site="Child" start-time="2026-12-15 03:26:40Z" end-time="2026-12-15 03:27:14Z" duration="34.236815" total="7" passed="6" failed="1" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <failure>
+          <message><![CDATA[One or more child tests had errors]]></message>
+        </failure>
+        <test-suite type="TestSuite" id="1011" name="EyeTracking" fullname="Neuralife.EyeTracking" runstate="Runnable" testcasecount="7" result="Failed" site="Child" start-time="2026-12-15 03:26:40Z" end-time="2026-12-15 03:27:14Z" duration="34.236676" total="7" passed="6" failed="1" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <failure>
+            <message><![CDATA[One or more child tests had errors]]></message>
+          </failure>
+          <test-suite type="TestSuite" id="1012" name="Tests" fullname="Neuralife.EyeTracking.Tests" runstate="Runnable" testcasecount="7" result="Failed" site="Child" start-time="2026-12-15 03:26:40Z" end-time="2026-12-15 03:27:14Z" duration="34.236505" total="7" passed="6" failed="1" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <failure>
+              <message><![CDATA[One or more child tests had errors]]></message>
+            </failure>
+            <test-suite type="TestFixture" id="1001" name="EyeLabPlayTests" fullname="Neuralife.EyeTracking.Tests.EyeLabPlayTests" classname="Neuralife.EyeTracking.Tests.EyeLabPlayTests" runstate="Runnable" testcasecount="7" result="Failed" site="Child" start-time="2026-12-15 03:26:40Z" end-time="2026-12-15 03:27:14Z" duration="34.235731" total="7" passed="6" failed="1" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <failure>
+                <message><![CDATA[One or more child tests had errors]]></message>
+              </failure>
+              <test-case id="1007" name="GuidedLiftUsesTheManualDeskAndRealPhysicalFeedback" fullname="Neuralife.EyeTracking.Tests.EyeLabPlayTests.GuidedLiftUsesTheManualDeskAndRealPhysicalFeedback" methodname="GuidedLiftUsesTheManualDeskAndRealPhysicalFeedback" classname="Neuralife.EyeTracking.Tests.EyeLabPlayTests" runstate="Runnable" seed="1980874424" result="Passed" start-time="2026-12-15 03:26:40Z" end-time="2026-12-15 03:26:54Z" duration="14.539096" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[EyeLab] CSV C:/Users/Ait/AppData/LocalLow/DefaultCompany/Game04-VirtualHand\EyeLab\GraspGaze_20261215_032643_148_0d34c7.csv
+]]></output>
+              </test-case>
+              <test-case id="1005" name="NearPinchCannotBeCompletedByDwellAlone" fullname="Neuralife.EyeTracking.Tests.EyeLabPlayTests.NearPinchCannotBeCompletedByDwellAlone" methodname="NearPinchCannotBeCompletedByDwellAlone" classname="Neuralife.EyeTracking.Tests.EyeLabPlayTests" runstate="Runnable" seed="1571549770" result="Passed" start-time="2026-12-15 03:26:54Z" end-time="2026-12-15 03:26:56Z" duration="1.168380" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[[EyeLab] Move mouse into view XR=False extension=False device=False head=False eyePermission=True
+[EyeLab] Camera direction XR=False extension=False device=False head=False eyePermission=True
+[EyeLab] CSV C:/Users/Ait/AppData/LocalLow/DefaultCompany/Game04-VirtualHand\EyeLab\EyeLab_20261215_032655_039_687376.csv
+]]></output>
+              </test-case>
+              <test-case id="1002" name="NinePointsReportsMissingRegionsAndSeparateRetry" fullname="Neuralife.EyeTracking.Tests.EyeLabPlayTests.NinePointsReportsMissingRegionsAndSeparateRetry" methodname="NinePointsReportsMissingRegionsAndSeparateRetry" classname="Neuralife.EyeTracking.Tests.EyeLabPlayTests" runstate="Runnable" seed="45823722" result="Passed" start-time="2026-12-15 03:26:56Z" end-time="2026-12-15 03:27:02Z" duration="6.306328" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[[EyeLab] Move mouse into view XR=False extension=False device=False head=False eyePermission=True
+[EyeLab] Camera direction XR=False extension=False device=False head=False eyePermission=True
+[EyeLab] CSV C:/Users/Ait/AppData/LocalLow/DefaultCompany/Game04-VirtualHand\EyeLab\EyeLab_20261215_032656_170_beac24.csv
+[EyeLab] CSV C:/Users/Ait/AppData/LocalLow/DefaultCompany/Game04-VirtualHand\EyeLab\EyeLab_20261215_032701_156_d90e48.csv
+[EyeLab] CSV C:/Users/Ait/AppData/LocalLow/DefaultCompany/Game04-VirtualHand\EyeLab\EyeLab_20261215_032702_264_16174b.csv
+[EyeLab] Move mouse into view XR=False extension=False device=False head=False eyePermission=True
+[EyeLab] Camera direction XR=False extension=False device=False head=False eyePermission=True
+]]></output>
+              </test-case>
+              <test-case id="1003" name="NineRegionsAndFiveTrajectories" fullname="Neuralife.EyeTracking.Tests.EyeLabPlayTests.NineRegionsAndFiveTrajectories" methodname="NineRegionsAndFiveTrajectories" classname="Neuralife.EyeTracking.Tests.EyeLabPlayTests" runstate="Runnable" seed="972735516" result="Passed" start-time="2026-12-15 03:27:02Z" end-time="2026-12-15 03:27:09Z" duration="7.076564" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[[EyeLab] Move mouse into view XR=False extension=False device=False head=False eyePermission=True
+[EyeLab] Camera direction XR=False extension=False device=False head=False eyePermission=True
+[EyeLab] CSV C:/Users/Ait/AppData/LocalLow/DefaultCompany/Game04-VirtualHand\EyeLab\EyeLab_20261215_032702_514_233cfc.csv
+[EyeLab] CSV C:/Users/Ait/AppData/LocalLow/DefaultCompany/Game04-VirtualHand\EyeLab\EyeLab_20261215_032708_372_f65fb2.csv
+[EyeLab] CSV C:/Users/Ait/AppData/LocalLow/DefaultCompany/Game04-VirtualHand\EyeLab\EyeLab_20261215_032708_577_b2994f.csv
+[EyeLab] CSV C:/Users/Ait/AppData/LocalLow/DefaultCompany/Game04-VirtualHand\EyeLab\EyeLab_20261215_032708_780_a4d12d.csv
+[EyeLab] CSV C:/Users/Ait/AppData/LocalLow/DefaultCompany/Game04-VirtualHand\EyeLab\EyeLab_20261215_032708_984_803cf7.csv
+[EyeLab] CSV C:/Users/Ait/AppData/LocalLow/DefaultCompany/Game04-VirtualHand\EyeLab\EyeLab_20261215_032709_187_5f88f2.csv
+]]></output>
+              </test-case>
+              <test-case id="1008" name="PhysicalSceneObservesExistingContactAndManualDesk" fullname="Neuralife.EyeTracking.Tests.EyeLabPlayTests.PhysicalSceneObservesExistingContactAndManualDesk" methodname="PhysicalSceneObservesExistingContactAndManualDesk" classname="Neuralife.EyeTracking.Tests.EyeLabPlayTests" runstate="Runnable" seed="828443043" result="Failed" start-time="2026-12-15 03:27:09Z" end-time="2026-12-15 03:27:13Z" duration="3.985798" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <failure>
+                  <message><![CDATA[  Expected: True
+  But was:  False
+]]></message>
+                  <stack-trace><![CDATA[at Neuralife.EyeTracking.Tests.EyeLabPlayTests+<PhysicalSceneObservesExistingContactAndManualDesk>d__9.MoveNext () [0x002a6] in C:\Users\Ait\Desktop\Brain-computer Rehabilitation\HOI-20261215\Desktop\Assets\NeuralifeEyeTracking\Tests\PlayMode\EyeLabPlayTests.cs:307
+at UnityEngine.TestTools.TestEnumerator+<Execute>d__7.MoveNext () [0x0003a] in .\Library\PackageCache\com.unity.test-framework@1.1.33\UnityEngine.TestRunner\NUnitExtensions\Attributes\TestEnumerator.cs:46
+]]></stack-trace>
+                </failure>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[EyeLab] CSV C:/Users/Ait/AppData/LocalLow/DefaultCompany/Game04-VirtualHand\EyeLab\GraspGaze_20261215_032709_978_86f5c9.csv
+]]></output>
+              </test-case>
+              <test-case id="1004" name="RaycastDwellSearchAndExternalBci" fullname="Neuralife.EyeTracking.Tests.EyeLabPlayTests.RaycastDwellSearchAndExternalBci" methodname="RaycastDwellSearchAndExternalBci" classname="Neuralife.EyeTracking.Tests.EyeLabPlayTests" runstate="Runnable" seed="984854165" result="Passed" start-time="2026-12-15 03:27:13Z" end-time="2026-12-15 03:27:14Z" duration="1.149479" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[[EyeLab] Move mouse into view XR=False extension=False device=False head=False eyePermission=True
+[EyeLab] Camera direction XR=False extension=False device=False head=False eyePermission=True
+[EyeLab] CSV C:/Users/Ait/AppData/LocalLow/DefaultCompany/Game04-VirtualHand\EyeLab\EyeLab_20261215_032713_566_d6281c.csv
+[EyeLab] CSV C:/Users/Ait/AppData/LocalLow/DefaultCompany/Game04-VirtualHand\EyeLab\EyeLab_20261215_032714_019_cd49d5.csv
+[EyeLab] CSV C:/Users/Ait/AppData/LocalLow/DefaultCompany/Game04-VirtualHand\EyeLab\EyeLab_20261215_032714_022_6c43c9.csv
+]]></output>
+              </test-case>
+              <test-case id="1006" name="SmallObjectAssistanceRequiresLineOfSight" fullname="Neuralife.EyeTracking.Tests.EyeLabPlayTests.SmallObjectAssistanceRequiresLineOfSight" methodname="SmallObjectAssistanceRequiresLineOfSight" classname="Neuralife.EyeTracking.Tests.EyeLabPlayTests" runstate="Runnable" seed="536280982" result="Passed" start-time="2026-12-15 03:27:14Z" end-time="2026-12-15 03:27:14Z" duration="0.003203" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

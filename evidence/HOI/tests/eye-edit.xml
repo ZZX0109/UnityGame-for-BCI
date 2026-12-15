@@ -1,0 +1,133 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="30" result="Passed" total="30" passed="30" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-15 03:26:15Z" end-time="2026-12-15 03:26:15Z" duration="0.1066026">
+  <test-suite type="TestSuite" id="1894" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="774" result="Passed" start-time="2026-12-15 03:26:15Z" end-time="2026-12-15 03:26:15Z" duration="0.106603" total="30" passed="30" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1930" name="Neuralife.EyeTracking.EditTests.dll" fullname="C:/Users/Ait/Desktop/Brain-computer Rehabilitation/HOI-20261215/Desktop/Library/ScriptAssemblies/Neuralife.EyeTracking.EditTests.dll" runstate="Runnable" testcasecount="30" result="Passed" start-time="2026-12-15 03:26:15Z" end-time="2026-12-15 03:26:15Z" duration="0.097381" total="30" passed="30" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="34796" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1931" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="30" result="Passed" start-time="2026-12-15 03:26:15Z" end-time="2026-12-15 03:26:15Z" duration="0.097197" total="30" passed="30" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1932" name="EyeTracking" fullname="Neuralife.EyeTracking" runstate="Runnable" testcasecount="30" result="Passed" start-time="2026-12-15 03:26:15Z" end-time="2026-12-15 03:26:15Z" duration="0.093563" total="30" passed="30" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestFixture" id="1895" name="HoiTimingTests" fullname="Neuralife.EyeTracking.HoiTimingTests" classname="Neuralife.EyeTracking.HoiTimingTests" runstate="Runnable" testcasecount="1" result="Passed" start-time="2026-12-15 03:26:15Z" end-time="2026-12-15 03:26:15Z" duration="0.016073" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-case id="1896" name="NoInferredHoldTimeAndNoAssistedDoubleCount" fullname="Neuralife.EyeTracking.HoiTimingTests.NoInferredHoldTimeAndNoAssistedDoubleCount" methodname="NoInferredHoldTimeAndNoAssistedDoubleCount" classname="Neuralife.EyeTracking.HoiTimingTests" runstate="Runnable" seed="1417014403" result="Passed" start-time="2026-12-15 03:26:15Z" end-time="2026-12-15 03:26:15Z" duration="0.009664" asserts="0">
+              <properties />
+            </test-case>
+          </test-suite>
+          <test-suite type="TestSuite" id="1933" name="Tests" fullname="Neuralife.EyeTracking.Tests" runstate="Runnable" testcasecount="29" result="Passed" start-time="2026-12-15 03:26:15Z" end-time="2026-12-15 03:26:15Z" duration="0.073484" total="29" passed="29" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="1897" name="EyeTrackingTests" fullname="Neuralife.EyeTracking.Tests.EyeTrackingTests" classname="Neuralife.EyeTracking.Tests.EyeTrackingTests" runstate="Runnable" testcasecount="11" result="Passed" start-time="2026-12-15 03:26:15Z" end-time="2026-12-15 03:26:15Z" duration="0.026189" total="11" passed="11" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1909" name="CsvDoesNotInventInvalidRayOrLoseProvenance" fullname="Neuralife.EyeTracking.Tests.EyeTrackingTests.CsvDoesNotInventInvalidRayOrLoseProvenance" methodname="CsvDoesNotInventInvalidRayOrLoseProvenance" classname="Neuralife.EyeTracking.Tests.EyeTrackingTests" runstate="Runnable" seed="964359219" result="Passed" start-time="2026-12-15 03:26:15Z" end-time="2026-12-15 03:26:15Z" duration="0.008785" asserts="0">
+                <properties />
+                <output><![CDATA[[EyeLab] CSV C:/Users/Ait/AppData/Local/Temp/DefaultCompany/Game04-VirtualHand\Unit_20261215_032615_186_2a2be1.csv
+]]></output>
+              </test-case>
+              <test-case id="1908" name="CsvPreservesDistinctSourceClockTicksAndMissingTime" fullname="Neuralife.EyeTracking.Tests.EyeTrackingTests.CsvPreservesDistinctSourceClockTicksAndMissingTime" methodname="CsvPreservesDistinctSourceClockTicksAndMissingTime" classname="Neuralife.EyeTracking.Tests.EyeTrackingTests" runstate="Runnable" seed="51636471" result="Passed" start-time="2026-12-15 03:26:15Z" end-time="2026-12-15 03:26:15Z" duration="0.004378" asserts="0">
+                <properties />
+                <output><![CDATA[[EyeLab] CSV C:/Users/Ait/AppData/Local/Temp/DefaultCompany/Game04-VirtualHand\Clock_20261215_032615_193_04635c.csv
+]]></output>
+              </test-case>
+              <test-case id="1905" name="KnownOffsetAndMissingSamplesAreAccountedFor" fullname="Neuralife.EyeTracking.Tests.EyeTrackingTests.KnownOffsetAndMissingSamplesAreAccountedFor" methodname="KnownOffsetAndMissingSamplesAreAccountedFor" classname="Neuralife.EyeTracking.Tests.EyeTrackingTests" runstate="Runnable" seed="1301098120" result="Passed" start-time="2026-12-15 03:26:15Z" end-time="2026-12-15 03:26:15Z" duration="0.002475" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1898" name="LossPausesDwellAndLongGapDropsIt" fullname="Neuralife.EyeTracking.Tests.EyeTrackingTests.LossPausesDwellAndLongGapDropsIt" methodname="LossPausesDwellAndLongGapDropsIt" classname="Neuralife.EyeTracking.Tests.EyeTrackingTests" runstate="Runnable" seed="1636818074" result="Passed" start-time="2026-12-15 03:26:15Z" end-time="2026-12-15 03:26:15Z" duration="0.000569" asserts="0">
+                <properties />
+              </test-case>
+              <test-suite type="ParameterizedMethod" id="1902" name="NoStaleConfirmationAcrossLossTargetOrSource" fullname="Neuralife.EyeTracking.Tests.EyeTrackingTests.NoStaleConfirmationAcrossLossTargetOrSource" classname="Neuralife.EyeTracking.Tests.EyeTrackingTests" runstate="Runnable" testcasecount="3" result="Passed" start-time="2026-12-15 03:26:15Z" end-time="2026-12-15 03:26:15Z" duration="0.001268" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="1899" name="NoStaleConfirmationAcrossLossTargetOrSource(Pinch)" fullname="Neuralife.EyeTracking.Tests.EyeTrackingTests.NoStaleConfirmationAcrossLossTargetOrSource(Pinch)" methodname="NoStaleConfirmationAcrossLossTargetOrSource" classname="Neuralife.EyeTracking.Tests.EyeTrackingTests" runstate="Runnable" seed="2127452972" result="Passed" start-time="2026-12-15 03:26:15Z" end-time="2026-12-15 03:26:15Z" duration="0.000267" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="1900" name="NoStaleConfirmationAcrossLossTargetOrSource(NearPinch)" fullname="Neuralife.EyeTracking.Tests.EyeTrackingTests.NoStaleConfirmationAcrossLossTargetOrSource(NearPinch)" methodname="NoStaleConfirmationAcrossLossTargetOrSource" classname="Neuralife.EyeTracking.Tests.EyeTrackingTests" runstate="Runnable" seed="1747306622" result="Passed" start-time="2026-12-15 03:26:15Z" end-time="2026-12-15 03:26:15Z" duration="0.000040" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="1901" name="NoStaleConfirmationAcrossLossTargetOrSource(BCI)" fullname="Neuralife.EyeTracking.Tests.EyeTrackingTests.NoStaleConfirmationAcrossLossTargetOrSource(BCI)" methodname="NoStaleConfirmationAcrossLossTargetOrSource" classname="Neuralife.EyeTracking.Tests.EyeTrackingTests" runstate="Runnable" seed="688904556" result="Passed" start-time="2026-12-15 03:26:15Z" end-time="2026-12-15 03:26:15Z" duration="0.000024" asserts="0">
+                  <properties />
+                </test-case>
+              </test-suite>
+              <test-case id="1907" name="OnlyPriorRecentFixationsEnterAgreement" fullname="Neuralife.EyeTracking.Tests.EyeTrackingTests.OnlyPriorRecentFixationsEnterAgreement" methodname="OnlyPriorRecentFixationsEnterAgreement" classname="Neuralife.EyeTracking.Tests.EyeTrackingTests" runstate="Runnable" seed="1826744028" result="Passed" start-time="2026-12-15 03:26:15Z" end-time="2026-12-15 03:26:15Z" duration="0.001588" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1903" name="PinchRequiresOpenAndFreshBothTips" fullname="Neuralife.EyeTracking.Tests.EyeTrackingTests.PinchRequiresOpenAndFreshBothTips" methodname="PinchRequiresOpenAndFreshBothTips" classname="Neuralife.EyeTracking.Tests.EyeTrackingTests" runstate="Runnable" seed="706112995" result="Passed" start-time="2026-12-15 03:26:15Z" end-time="2026-12-15 03:26:15Z" duration="0.000180" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1906" name="PursuitFindsKnown120msDelay" fullname="Neuralife.EyeTracking.Tests.EyeTrackingTests.PursuitFindsKnown120msDelay" methodname="PursuitFindsKnown120msDelay" classname="Neuralife.EyeTracking.Tests.EyeTrackingTests" runstate="Runnable" seed="1138035293" result="Passed" start-time="2026-12-15 03:26:15Z" end-time="2026-12-15 03:26:15Z" duration="0.002113" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1904" name="TransformsOriginOnceAndRejectsInvalidPose" fullname="Neuralife.EyeTracking.Tests.EyeTrackingTests.TransformsOriginOnceAndRejectsInvalidPose" methodname="TransformsOriginOnceAndRejectsInvalidPose" classname="Neuralife.EyeTracking.Tests.EyeTrackingTests" runstate="Runnable" seed="1412549968" result="Passed" start-time="2026-12-15 03:26:15Z" end-time="2026-12-15 03:26:15Z" duration="0.000875" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+            <test-suite type="TestFixture" id="1910" name="SignalTests" fullname="Neuralife.EyeTracking.Tests.SignalTests" classname="Neuralife.EyeTracking.Tests.SignalTests" runstate="Runnable" testcasecount="18" result="Passed" start-time="2026-12-15 03:26:15Z" end-time="2026-12-15 03:26:15Z" duration="0.046698" total="18" passed="18" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1926" name="AttemptCannotTurnALostGazeOrAFallingObjectIntoSuccess" fullname="Neuralife.EyeTracking.Tests.SignalTests.AttemptCannotTurnALostGazeOrAFallingObjectIntoSuccess" methodname="AttemptCannotTurnALostGazeOrAFallingObjectIntoSuccess" classname="Neuralife.EyeTracking.Tests.SignalTests" runstate="Runnable" seed="1885712057" result="Passed" start-time="2026-12-15 03:26:15Z" end-time="2026-12-15 03:26:15Z" duration="0.000872" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1927" name="AttemptRequiresContinuousStableReturnAndRetainsHeldIdentity" fullname="Neuralife.EyeTracking.Tests.SignalTests.AttemptRequiresContinuousStableReturnAndRetainsHeldIdentity" methodname="AttemptRequiresContinuousStableReturnAndRetainsHeldIdentity" classname="Neuralife.EyeTracking.Tests.SignalTests" runstate="Runnable" seed="1482670877" result="Passed" start-time="2026-12-15 03:26:15Z" end-time="2026-12-15 03:26:15Z" duration="0.000184" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1925" name="AttemptUsesPriorSustainedHitAndSeparatesTouchFromBinding" fullname="Neuralife.EyeTracking.Tests.SignalTests.AttemptUsesPriorSustainedHitAndSeparatesTouchFromBinding" methodname="AttemptUsesPriorSustainedHitAndSeparatesTouchFromBinding" classname="Neuralife.EyeTracking.Tests.SignalTests" runstate="Runnable" seed="535590408" result="Passed" start-time="2026-12-15 03:26:15Z" end-time="2026-12-15 03:26:15Z" duration="0.000216" asserts="0">
+                <properties />
+              </test-case>
+              <test-suite type="ParameterizedMethod" id="1916" name="AttenuatesJitterResetsWithoutMixingSources" fullname="Neuralife.EyeTracking.Tests.SignalTests.AttenuatesJitterResetsWithoutMixingSources" classname="Neuralife.EyeTracking.Tests.SignalTests" runstate="Runnable" testcasecount="4" result="Passed" start-time="2026-12-15 03:26:15Z" end-time="2026-12-15 03:26:15Z" duration="0.004364" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="1912" name="AttenuatesJitterResetsWithoutMixingSources(MovingAverage)" fullname="Neuralife.EyeTracking.Tests.SignalTests.AttenuatesJitterResetsWithoutMixingSources(MovingAverage)" methodname="AttenuatesJitterResetsWithoutMixingSources" classname="Neuralife.EyeTracking.Tests.SignalTests" runstate="Runnable" seed="143258836" result="Passed" start-time="2026-12-15 03:26:15Z" end-time="2026-12-15 03:26:15Z" duration="0.002013" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="1913" name="AttenuatesJitterResetsWithoutMixingSources(EMA)" fullname="Neuralife.EyeTracking.Tests.SignalTests.AttenuatesJitterResetsWithoutMixingSources(EMA)" methodname="AttenuatesJitterResetsWithoutMixingSources" classname="Neuralife.EyeTracking.Tests.SignalTests" runstate="Runnable" seed="1614497684" result="Passed" start-time="2026-12-15 03:26:15Z" end-time="2026-12-15 03:26:15Z" duration="0.000173" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="1914" name="AttenuatesJitterResetsWithoutMixingSources(OneEuro)" fullname="Neuralife.EyeTracking.Tests.SignalTests.AttenuatesJitterResetsWithoutMixingSources(OneEuro)" methodname="AttenuatesJitterResetsWithoutMixingSources" classname="Neuralife.EyeTracking.Tests.SignalTests" runstate="Runnable" seed="2032358097" result="Passed" start-time="2026-12-15 03:26:15Z" end-time="2026-12-15 03:26:15Z" duration="0.000064" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="1915" name="AttenuatesJitterResetsWithoutMixingSources(Kalman)" fullname="Neuralife.EyeTracking.Tests.SignalTests.AttenuatesJitterResetsWithoutMixingSources(Kalman)" methodname="AttenuatesJitterResetsWithoutMixingSources" classname="Neuralife.EyeTracking.Tests.SignalTests" runstate="Runnable" seed="1785791166" result="Passed" start-time="2026-12-15 03:26:15Z" end-time="2026-12-15 03:26:15Z" duration="0.000082" asserts="0">
+                  <properties />
+                </test-case>
+              </test-suite>
+              <test-case id="1911" name="CompareIdenticalSyntheticSamples" fullname="Neuralife.EyeTracking.Tests.SignalTests.CompareIdenticalSyntheticSamples" methodname="CompareIdenticalSyntheticSamples" classname="Neuralife.EyeTracking.Tests.SignalTests" runstate="Runnable" seed="1528988073" result="Passed" start-time="2026-12-15 03:26:15Z" end-time="2026-12-15 03:26:15Z" duration="0.029883" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1928" name="EyeInHeadDiagnosticExcludesCameraAndHeadOnlyChannels" fullname="Neuralife.EyeTracking.Tests.SignalTests.EyeInHeadDiagnosticExcludesCameraAndHeadOnlyChannels" methodname="EyeInHeadDiagnosticExcludesCameraAndHeadOnlyChannels" classname="Neuralife.EyeTracking.Tests.SignalTests" runstate="Runnable" seed="1176322133" result="Passed" start-time="2026-12-15 03:26:15Z" end-time="2026-12-15 03:26:15Z" duration="0.000480" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1920" name="HeatmapAndCsvPreserveUnfilteredSpaceAndExcludeMissingTime" fullname="Neuralife.EyeTracking.Tests.SignalTests.HeatmapAndCsvPreserveUnfilteredSpaceAndExcludeMissingTime" methodname="HeatmapAndCsvPreserveUnfilteredSpaceAndExcludeMissingTime" classname="Neuralife.EyeTracking.Tests.SignalTests" runstate="Runnable" seed="1549401184" result="Passed" start-time="2026-12-15 03:26:15Z" end-time="2026-12-15 03:26:15Z" duration="0.004629" asserts="0">
+                <properties />
+                <output><![CDATA[[EyeLab] CSV C:/Users/Ait/AppData/Local/Temp/DefaultCompany/Game04-VirtualHand\Signal_20261215_032615_247_e8bbcb.csv
+]]></output>
+              </test-case>
+              <test-case id="1924" name="LiftRequiresCorrectObjectClearanceAndContinuousOwner" fullname="Neuralife.EyeTracking.Tests.SignalTests.LiftRequiresCorrectObjectClearanceAndContinuousOwner" methodname="LiftRequiresCorrectObjectClearanceAndContinuousOwner" classname="Neuralife.EyeTracking.Tests.SignalTests" runstate="Runnable" seed="1394877890" result="Passed" start-time="2026-12-15 03:26:15Z" end-time="2026-12-15 03:26:15Z" duration="0.000319" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1919" name="LockIsNotASelectionOrAnEyeMovement" fullname="Neuralife.EyeTracking.Tests.SignalTests.LockIsNotASelectionOrAnEyeMovement" methodname="LockIsNotASelectionOrAnEyeMovement" classname="Neuralife.EyeTracking.Tests.SignalTests" runstate="Runnable" seed="177580941" result="Passed" start-time="2026-12-15 03:26:15Z" end-time="2026-12-15 03:26:15Z" duration="0.000529" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1921" name="NearPinchRequiresHandRawGazeLockAndThreeDimensionalReach" fullname="Neuralife.EyeTracking.Tests.SignalTests.NearPinchRequiresHandRawGazeLockAndThreeDimensionalReach" methodname="NearPinchRequiresHandRawGazeLockAndThreeDimensionalReach" classname="Neuralife.EyeTracking.Tests.SignalTests" runstate="Runnable" seed="1695371706" result="Passed" start-time="2026-12-15 03:26:15Z" end-time="2026-12-15 03:26:15Z" duration="0.000366" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1923" name="PredictionDoesNotUseContactOrFutureTargets" fullname="Neuralife.EyeTracking.Tests.SignalTests.PredictionDoesNotUseContactOrFutureTargets" methodname="PredictionDoesNotUseContactOrFutureTargets" classname="Neuralife.EyeTracking.Tests.SignalTests" runstate="Runnable" seed="1641016878" result="Passed" start-time="2026-12-15 03:26:15Z" end-time="2026-12-15 03:26:15Z" duration="0.000834" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1922" name="ProfileRequiresEveryRegionAndDistinctEyeSamples" fullname="Neuralife.EyeTracking.Tests.SignalTests.ProfileRequiresEveryRegionAndDistinctEyeSamples" methodname="ProfileRequiresEveryRegionAndDistinctEyeSamples" classname="Neuralife.EyeTracking.Tests.SignalTests" runstate="Runnable" seed="967571244" result="Passed" start-time="2026-12-15 03:26:15Z" end-time="2026-12-15 03:26:15Z" duration="0.002041" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1918" name="QuietMovementCanPassVelocityButFailDispersion" fullname="Neuralife.EyeTracking.Tests.SignalTests.QuietMovementCanPassVelocityButFailDispersion" methodname="QuietMovementCanPassVelocityButFailDispersion" classname="Neuralife.EyeTracking.Tests.SignalTests" runstate="Runnable" seed="349561145" result="Passed" start-time="2026-12-15 03:26:15Z" end-time="2026-12-15 03:26:15Z" duration="0.000115" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1929" name="SpatialDeviationUsesRecentRawSameObjectOnly" fullname="Neuralife.EyeTracking.Tests.SignalTests.SpatialDeviationUsesRecentRawSameObjectOnly" methodname="SpatialDeviationUsesRecentRawSameObjectOnly" classname="Neuralife.EyeTracking.Tests.SignalTests" runstate="Runnable" seed="2025161196" result="Passed" start-time="2026-12-15 03:26:15Z" end-time="2026-12-15 03:26:15Z" duration="0.000360" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1917" name="WorldAndHeadRelativeMotionAndCandidateAreDifferent" fullname="Neuralife.EyeTracking.Tests.SignalTests.WorldAndHeadRelativeMotionAndCandidateAreDifferent" methodname="WorldAndHeadRelativeMotionAndCandidateAreDifferent" classname="Neuralife.EyeTracking.Tests.SignalTests" runstate="Runnable" seed="950355260" result="Passed" start-time="2026-12-15 03:26:15Z" end-time="2026-12-15 03:26:15Z" duration="0.000287" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>
