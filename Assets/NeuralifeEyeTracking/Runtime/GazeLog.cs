@@ -61,7 +61,12 @@ namespace Neuralife.EyeTracking
             Scalar(q.x); Scalar(q.y); Scalar(q.z); Scalar(q.w);
             Field(hit); Point(point); Scalar(dwell); Field(expected); Point(stimulus);
             Scalar(angle); Scalar(offset); Field(hand); Field(handSource); Field(objectId);
-            Scalar(kind=="sample"?frame.InputTime:sourceTime); Field(result);
+            // Preserve clock identity. Rounding to display precision can merge distinct updates.
+            double stamp=kind=="sample"?frame.InputTime:sourceTime;
+            line.Append(',');
+            if(!double.IsNaN(stamp) && !double.IsInfinity(stamp))
+                line.Append(stamp.ToString("R",CultureInfo.InvariantCulture));
+            Field(result);
             if(processing==null) line.Append(',',19);
             else
             {

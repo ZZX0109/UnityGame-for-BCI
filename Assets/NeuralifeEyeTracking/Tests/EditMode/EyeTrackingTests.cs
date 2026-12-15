@@ -23,6 +23,7 @@ namespace Neuralife.EyeTracking.Tests
         }
 
         [TestCase(ConfirmMode.Pinch)]
+        [TestCase(ConfirmMode.NearPinch)]
         [TestCase(ConfirmMode.BCI)]
         public void NoStaleConfirmationAcrossLossTargetOrSource(ConfirmMode mode)
         {
@@ -107,6 +108,30 @@ namespace Neuralife.EyeTracking.Tests
             m.Grasp("A","Left",1.2); m.Grasp("B","Right",1.3);
             m.Observe(1.4,false,null); m.Grasp("A","Left",1.41);
             Assert.AreEqual(3,m.Grabs); Assert.AreEqual(2,m.Eligible); Assert.AreEqual(1,m.Matches);
+        }
+
+        [Test]
+        public void CsvPreservesDistinctSourceClockTicksAndMissingTime()
+        {
+            string path;
+            using(var log=new GazeLog("Clock",Application.temporaryCachePath))
+            {
+                path=log.FilePath;
+                double[] times={0,0,0.0000001,double.NaN,0.02,0.01};
+                for(int i=0;i<times.Length;i++)
+                    log.Write(new GazeFrame(i*.01,GazeSource.OpenXREye,new Ray(Vector3.zero,Vector3.forward),
+                        Pose.identity,true,true,"synthetic",times[i]),"NinePoints","sample");
+            }
+            var rows=File.ReadAllLines(path);
+            int col=System.Array.IndexOf(rows[0].Split(','),"source_time_s");
+            string Stamp(int i)=>rows[i].Split(',')[col];
+            double Parse(int i)=>double.Parse(Stamp(i),System.Globalization.CultureInfo.InvariantCulture);
+            Assert.AreEqual(7,rows.Length);
+            Assert.Zero(Parse(1));
+            Assert.AreEqual(Stamp(1), Stamp(2));
+            Assert.AreEqual(0.0000001,Parse(3));
+            Assert.AreEqual("",Stamp(4));
+            Assert.Greater(Parse(5),Parse(6));
         }
 
         [Test]

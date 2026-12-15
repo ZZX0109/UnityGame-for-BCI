@@ -46,7 +46,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         readonly Dictionary<string,(Vector3 position,double time)> rest=new Dictionary<string,(Vector3,double)>();
         readonly HashSet<string> reaching=new HashSet<string>();
         readonly int[] trialIds={404,405,406,407};
-        int trialIndex;
+        int trialIndex,attemptId,attemptContactIndex;
         public string RequestedObject=>trial.Active?trial.Target:null;
         public string Prediction=>intent.Current.Target;
         Collider previousHit;
@@ -97,11 +97,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         }
         void EndSegment()
         {
-            if(trial.Active)
-            {
-                log.Write(frame,scope,"trial_cancel",expected:trial.Target,result:"segment_end");
-                trial=new GazeLiftTrial();
-            }
+            if(trial.Observing) InterruptAttempt("cancelled","segment_end",frame);
+
             if(suite!=null)
                 log.Write(frame,scope,"task_state",handSource:"ADL_KINEMATIC",result:
                     $"pour={suite.PourSuccess};slices={suite.SliceThicknessesM.Count};lid={suite.LidLiftedOff};cap={suite.CapSeated};tray={suite.TrayDelivered};dropped={suite.TrayDropped}");
@@ -248,7 +245,12 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             if(oldPrediction!=Prediction)
                 log.Write(frame,scope,"intent",Prediction,point,result:"score="+GazeLog.Number(intent.Current.Score));
             if (Metrics.Observe(frame.Time,frame.Valid,raw,processing.RawPoint))
-                log.Write(frame,scope,"first_fixation",raw,processing.RawPoint,result:Metrics.Timing(raw,"",frame.Time));
+                log.Write(frame,scope,"first_fixation",raw,processing.RawPoint,
+                    result:Metrics.Timing(raw,"",frame.Time)+";definition=sustained_raw_hit;min_s=0.1");
+            if(trial.Look(frame.Time,frame.Valid,raw))
+                log.Write(frame,scope,"attempt_look",raw,processing.RawPoint,expected:trial.Target,
+                    handSource:"MANUAL",sourceTime:frame.InputTime,
+                    result:$"attempt_id={attemptId};definition=sustained_raw_hit;min_s=0.1");
             log.Write(frame,scope,"sample",Hover,point,dwell.Seconds,
                 result:previousHit && caster.Assisted?"near_score="+GazeLog.Number(caster.LastScore):null,processing:processing);
         }
@@ -307,7 +309,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
 
         public bool StartLiftTrial(int requested=0)
         {
-            if(!Recording || trial.Active || scope!="ManualDesk" || !lab.ManualContactReady || !frame.Valid) return false;
+            if(!Recording || trial.Observing || scope!="ManualDesk" || !lab.ManualContactReady || !frame.Valid) return false;
             if(requested!=0 && Array.IndexOf(trialIds,requested)<0) return false;
             foreach(int id in trialIds)
                 if(!lab.TryGetManualGraspFeedback(id,out var state) || state.Owner.HasValue) return false;
@@ -321,30 +323,90 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                     int temp=trialIds[n]; trialIds[n]=trialIds[j]; trialIds[j]=temp;
                 }
             }
-            trial.Arm(trialIds[i].ToString(),Time.fixedTimeAsDouble);
+            trial.Arm(trialIds[i].ToString(),Time.fixedTimeAsDouble,frame.Time);
+            attemptId++; attemptContactIndex=lab.contactDriver.Records.Count;
             intent.Clear(); contactsByHand.Clear();
             log.Write(frame,scope,"trial_begin",expected:trial.Target,sourceTime:trial.Start,
-                result:requested==0?"random":"explicit");
+                result:(requested==0?"random":"explicit")+";attempt_id="+attemptId);
+            WriteAttempt("attempt_begin",frame);
             return true;
         }
 
         // Sample the existing feedback after the driver on every physics step, including render stalls.
         void FixedUpdate()
         {
-            if(!Recording || !trial.Active || Scope!=scope || !lab.ManualContactReady) return;
-            string heldId=null,side=null;
-            float clearance=0;
-            foreach(int id in trialIds)
-                if(lab.TryGetManualGraspFeedback(id,out var feedback) && feedback.Owner.HasValue)
-                {
-                    side=feedback.Owner.Value.ToString(); heldId=id.ToString(); clearance=feedback.TableClearanceM;
-                    if(heldId!=trial.Target) break;
-                }
+            if(!Recording || !trial.Observing || Scope!=scope || sensor.source!=frame.Source) return;
             double time=Time.fixedTimeAsDouble;
-            if(trial.Step(time,heldId,side,clearance))
-                log.Write(sensor.Sample(),scope,"trial_end",expected:trial.Target,hand:side??trial.Owner,handSource:"MANUAL",
+            // A Down can be published on the same physics step as a terminal wrong-object hold,
+            // before LateUpdate writes the contact stream. Ignore rows predating the F7 request.
+            var contacts=lab.contactDriver.Records;
+            while(trial.ContactId==null && attemptContactIndex<contacts.Count)
+            {
+                var c=contacts[attemptContactIndex++];
+                if(c.Validity && c.SourceType=="MANUAL" && c.RecordKind=="contact_event" && c.ContactEvent=="Down")
+                    trial.Contact(c.ObjectId.ToString());
+            }
+            var records=lab.Records;
+            PhysicalGraspLabDriver.PhysicalTraceRecord observed=null;
+            ManualGraspFeedback feedback=default;
+            int count=0;
+            for(int i=records.Count-1;i>=0 && records[i].timestamp_s==time;i--)
+            {
+                var row=records[i];
+                if(!row.validity || row.source_type!="MANUAL" ||
+                    !lab.TryGetManualGraspFeedback(row.object_id,out var state)) break;
+                if(state.Owner.HasValue && (!row.has_owner || !row.constraint_active ||
+                    row.owner_hand!=state.Owner.Value.ToString())) break;
+                if(state.Owner.HasValue || observed==null && row.object_id.ToString()==trial.Target)
+                {
+                    if(observed==null || !feedback.Owner.HasValue || observed.object_id.ToString()==trial.Target)
+                    { observed=row; feedback=state; }
+                }
+                count++;
+            }
+            // A stale cached Owner or Placed is not a new physics sample.
+            if(observed==null || count!=trialIds.Length)
+            { InterruptAttempt("missing","missing_physics_step",sensor.Sample()); return; }
+            string heldId=feedback.Owner.HasValue?observed.object_id.ToString():null;
+            string side=feedback.Owner?.ToString();
+            float clearance=feedback.TableClearanceM;
+            bool firstHold=heldId!=null && trial.HeldId==null, wasReleased=trial.Released;
+            var gaze=firstHold?sensor.Sample():frame;
+            bool liftEnded=trial.ObserveBody(time,heldId,side,clearance,
+                feedback.State==ManualGraspState.Placed,GazeSensor.Now,gaze.Valid);
+            if(!firstHold && !liftEnded && wasReleased==trial.Released && trial.Observing) return;
+            if(!firstHold) gaze=sensor.Sample();
+            Vector3 point=observed.body_position_world_m;
+            if(firstHold) WriteAttempt("attempt_bound",gaze,point,clearance);
+            if(liftEnded)
+            {
+                log.Write(gaze,scope,"trial_end",expected:trial.Target,hand:side??trial.Owner,handSource:"MANUAL",
                     objectId:heldId,sourceTime:time,result:"outcome="+trial.Outcome+";elapsed_s="+GazeLog.Number(time-trial.Start)+
-                    ";clearance_m="+GazeLog.Number(clearance));
+                    ";clearance_m="+GazeLog.Number(clearance)+";attempt_id="+attemptId);
+                if(trial.Outcome=="lifted") WriteAttempt("attempt_lifted",gaze,point,clearance);
+            }
+            if(!wasReleased && trial.Released) WriteAttempt("attempt_released",gaze,point,clearance);
+            if(!trial.Observing) WriteAttempt("attempt_end",gaze,point,clearance);
+        }
+
+        void InterruptAttempt(string outcome,string reason,GazeFrame gaze)
+        {
+            if(trial.Active)
+                log.Write(gaze,scope,"trial_cancel",expected:trial.Target,result:reason+";attempt_id="+attemptId);
+            trial.EndObservation(outcome,reason);
+            WriteAttempt("attempt_end",gaze);
+            trial=new GazeLiftTrial();
+        }
+
+        void WriteAttempt(string kind,GazeFrame gaze,Vector3? point=null,double clearance=double.NaN)
+        {
+            double time=Time.fixedTimeAsDouble;
+            string result=$"attempt_id={attemptId};hold_kind=physical_constraint;elapsed_s={GazeLog.Number(time-trial.Start)}"+
+                $";clearance_m={GazeLog.Number(clearance)};contact_id={trial.ContactId};prior={trial.Prior};comparison={trial.Comparison}";
+            if(kind=="attempt_end")
+                result+=$";outcome={trial.Result};reason={trial.Reason};gaze_missing={trial.GazeMissing};stable_s={GazeLog.Number(trial.StableSeconds)}";
+            log.Write(gaze,scope,kind,trial.Prior,point,expected:trial.Target,hand:trial.HeldBy,handSource:"MANUAL",
+                objectId:trial.HeldId,sourceTime:time,result:result);
         }
 
         void RecordHold(string id,string side,string source,double timestamp,string kind)
@@ -382,10 +444,10 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             if(Recording)
             {
                 GUI.Box(new Rect(area.x,area.y-61,296,26),
-                    $"Intent {Prediction??"—"}  |  Lift {trial.Successes}/{trial.Attempts}  {trial.Outcome}");
+                    $"Intent {Prediction??"—"}  |  Lift {trial.Successes}/{trial.Attempts}  {trial.Result??trial.Outcome}");
                 if(scope=="ManualDesk" && GUI.Button(new Rect(area.x,area.y-32,148,30),
                     trial.Active?"Lift "+trial.Target+" "+(trial.Target=="404"?"small ball":trial.Target=="405"?"large ball":
-                        trial.Target=="406"?"box":"cylinder"):"F7   Lift trial")) StartLiftTrial();
+                        trial.Target=="406"?"box":"cylinder"):trial.Observing?"Return "+trial.Target:"F7   Lift trial")) StartLiftTrial();
             }
             const string labScene="Assets/NeuralifeEyeTracking/NeuralifeEyeTrackingLab.unity";
             if(SceneUtility.GetBuildIndexByScenePath(labScene)>=0 &&

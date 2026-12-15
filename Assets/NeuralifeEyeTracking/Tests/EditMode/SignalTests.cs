@@ -11,6 +11,61 @@ namespace Neuralife.EyeTracking.Tests
             new GazeFrame(t,source,new Ray(Vector3.zero,Quaternion.Euler(0,yaw,0)*Vector3.forward),
                 new Pose(Vector3.zero,Quaternion.Euler(0,head,0)),ok,true,"test");
 
+        [Test]
+        public void CompareIdenticalSyntheticSamples()
+        {
+            var board = new GameObject("Synthetic plane");
+            board.transform.position = Vector3.forward * 1.8f;
+            try
+            {
+                var report = new System.Text.StringBuilder("source,path,filter,valid,step_rms_deg,lag_s,wrong_first,confirmed,trials\n");
+                foreach (string path in new[]{"Static","Horizontal","Circle"})
+                foreach (Smoothing mode in System.Enum.GetValues(typeof(Smoothing)))
+                {
+                    var filter = new GazeFilter{mode=mode};
+                    var metric = new GazeMeasurement();
+                    var selection = new GazeSelection();
+                    int wrong=0, confirmed=0;
+                    bool done=false;
+                    // Five independent choices. Bias, periodic jitter and identical loss on all filters.
+                    for (int i=0;i<600;i++)
+                    {
+                        if (i%120==0) { selection.Reset(); done=false; }
+                        double t=i*.01;
+                        Vector3 Goal(float time) => new Vector3(path=="Static"?0:.32f*Mathf.Sin(3*time),
+                            path=="Circle"?.32f*Mathf.Cos(3*time):0,1.8f);
+                        bool ok = i%120<106;
+                        Vector3 seen=Goal((float)t-.08f);
+                        float bias=i/120==3?1.7f:.35f;
+                        var raw = new Ray(Vector3.zero, Quaternion.Euler(0,bias+(i%2==0?.38f:-.38f),0)*seen);
+                        var frame = new GazeFrame(t,GazeSource.SimulatedMouse,raw,Pose.identity,ok,false,"Synthetic");
+                        var ray = filter.Apply(frame);
+                        var output = new GazeFrame(t,frame.Source,ray,Pose.identity,ok,false,"Synthetic");
+                        var goal = Goal((float)t);
+                        metric.Observe(output,goal,board.transform,path!="Static",out _,out _);
+                        // A neighbour is 2.4 degrees to the right of the expected target.
+                        var hit = Vector3.Angle(ray.direction,goal) <= Vector3.Angle(ray.direction,
+                            Quaternion.Euler(0,2.4f,0)*goal)?"A":"B";
+                        if (!done && selection.Step(output,hit,ConfirmMode.Dwell,.3f,false))
+                        {
+                            done = true;
+                            confirmed++;
+                            if (hit!="A") wrong++;
+                        }
+                    }
+                    Assert.AreEqual(530,metric.Valid);
+                    var lag = metric.LagSeconds();
+                    if (path!="Static") Assert.IsTrue(lag.HasValue);
+                    if (mode==Smoothing.Raw && path=="Horizontal") Assert.AreEqual(.08,lag.Value,.02);
+                    report.AppendLine($"Synthetic,{path},{mode},{metric.Valid},{GazeLog.Number(metric.RmsStep)},"+
+                        $"{GazeLog.Number(lag??double.NaN)},{wrong},{confirmed},5");
+                }
+                Directory.CreateDirectory("BuildOutput/EyeLab");
+                File.WriteAllText("BuildOutput/EyeLab/filter-comparison.csv",report.ToString());
+            }
+            finally { Object.DestroyImmediate(board); }
+        }
+
         [TestCase(Smoothing.MovingAverage)]
         [TestCase(Smoothing.EMA)]
         [TestCase(Smoothing.OneEuro)]
@@ -163,6 +218,73 @@ namespace Neuralife.EyeTracking.Tests
             Assert.True(t.Step(2.9,"A","Right",.02f));
             t.Arm("A",3); Assert.True(t.Step(48,null,null,0));
             Assert.AreEqual(4,t.Attempts); Assert.AreEqual(1,t.Successes);
+        }
+
+        [Test]
+        public void AttemptUsesPriorSustainedHitAndSeparatesTouchFromBinding()
+        {
+            var t=new GazeLiftTrial();
+            t.Arm("A",0,51);
+            Assert.False(t.Look(51,true,"A"));
+            Assert.True(t.Look(51.1,true,"A"));
+            t.Contact("B");
+            Assert.True(t.ObserveBody(.2,"B","Left",0,false,51.12,true));
+            Assert.AreEqual("wrong_object",t.Result);
+            Assert.AreEqual("mismatch",t.Comparison);
+            Assert.AreEqual("A",t.Prior);
+            Assert.AreEqual("B",t.HeldId);
+            t.Arm("A",1);
+            t.ObserveBody(46,null,null,0,false,46,true);
+            Assert.AreEqual("no_contact",t.Result);
+            Assert.AreEqual("unscored",t.Comparison);
+            t.Arm("A",50);
+            t.Contact("A");
+            t.ObserveBody(95,null,null,0,false,95,true);
+            Assert.AreEqual("contact_only",t.Result);
+            Assert.IsNull(t.HeldId);
+        }
+
+        [Test]
+        public void AttemptCannotTurnALostGazeOrAFallingObjectIntoSuccess()
+        {
+            var t=new GazeLiftTrial();
+            t.Arm("A",0);
+            t.Look(0,true,"A"); t.Look(.1,true,"A");
+            t.Look(.11,false,null); t.Look(.12,true,"A");
+            for(int i=0;i<4;i++) t.ObserveBody(.13+i*.1,"A","Right",.04f,false,.13+i*.1,true);
+            Assert.AreEqual("unscored",t.Comparison);
+            Assert.True(t.GazeMissing);
+            Assert.AreEqual("lifted",t.Outcome);
+            Assert.True(t.Observing);
+            t.ObserveBody(.45,null,null,.04f,false,.45,true);
+            Assert.AreEqual("dropped",t.Result);
+            t.ObserveBody(1,null,null,0,true,1,true);
+            Assert.AreEqual("dropped",t.Result);
+            t.Arm("B",2);
+            t.ObserveBody(2.02,"B","Left",float.NaN,false,2.02,true);
+            Assert.AreEqual("missing",t.Result);
+            Assert.AreEqual("unscored",t.Comparison);
+        }
+
+        [Test]
+        public void AttemptRequiresContinuousStableReturnAndRetainsHeldIdentity()
+        {
+            var t=new GazeLiftTrial();
+            t.Arm("A",0);
+            t.Look(0,true,"A"); t.Look(.1,true,"A");
+            for(int i=0;i<4;i++) t.ObserveBody(.12+i*.1,"A","Left",.02f,false,.12+i*.1,true);
+            Assert.AreEqual("match",t.Comparison);
+            t.ObserveBody(.5,null,null,0,true,.5,true);
+            t.ObserveBody(.6,null,null,0,false,.6,true);
+            t.ObserveBody(.7,null,null,0,true,.7,true);
+            t.ObserveBody(.8,null,null,0,true,.8,true);
+            t.ObserveBody(.9,null,null,0,true,.9,true);
+            Assert.True(t.Observing);
+            t.ObserveBody(1,null,null,0,true,1,true);
+            Assert.AreEqual("placed",t.Result);
+            Assert.AreEqual("A",t.HeldId);
+            Assert.AreEqual("Left",t.HeldBy);
+            Assert.That(t.StableSeconds,Is.EqualTo(.3).Within(1e-6));
         }
 
         [Test]

@@ -109,5 +109,85 @@ class ReplayTests(unittest.TestCase):
         self.assertAlmostEqual(1,metrics['mean_target_deg'])
 
 
+
+class QualityTests(unittest.TestCase):
+    def test_duplicate_rendering_keeps_update_precision(self):
+        for repeat in (1, 2):
+            rows = []
+            for i in range(50):
+                for j in range(repeat):
+                    r = sample((i+j/repeat)*.02, i%2)
+                    r['source_time_s'] = str(i*.02)
+                    rows.append(r)
+            m = analyze(rows)
+            self.assertAlmostEqual(m['static_rms_raw_deg'], math.sqrt(49/(50*repeat-1)))
+            u = m['updates']
+            self.assertEqual(u['count'], 50)
+            self.assertAlmostEqual(u['repeat_fraction'], (repeat-1)/repeat)
+            self.assertAlmostEqual(u['rms_raw_deg'], 1)
+            self.assertAlmostEqual(u['hz'], 50)
+            self.assertAlmostEqual(m['targets']['1']['update_time_s'], .98)
+
+    def test_gaps_loss_backwards_and_missing_do_not_join_pairs(self):
+        rows = []
+        for i, stamp in enumerate(('0', '.02', '.01', '.02', '.04', '', '.06', 'lost', '.08', '.40', '.42')):
+            r = sample(i*.02, 0 if i < 2 else 10, stamp!='lost')
+            r.update(source='OpenXREye', source_time_s=stamp)
+            rows.append(r)
+        u = analyze(rows)['updates']
+        self.assertEqual((u['repeated'],u['reversed'],u['missing'],u['gaps']), (1,1,1,1))
+        self.assertEqual((u['count'],u['intervals']), (7,2))
+        self.assertAlmostEqual(u['rms_raw_deg'], 0)
+        self.assertIsNone(u['hz'])
+        self.assertIsNone(analyze([sample(0)])['updates']['rms_raw_deg'])
+
+    def test_loss_and_end_reason_are_independent(self):
+        rows = []
+        for region in range(1,10):
+            for j in range(50):
+                r = sample(region+j*.02, .1, region not in (3,7))
+                r.update(expected_id=str(region),source='OpenXREye',source_time_s=r['time_s'])
+                rows.append(r)
+        for reason in ('complete','stopped'):
+            m = analyze(rows+[dict(event='end',result=reason+';duration_s=10')])
+            self.assertTrue(m['complete_record'])
+            self.assertEqual(m['task_completed'],reason=='complete')
+            self.assertEqual(m['end_reason'],reason)
+            self.assertFalse(m['evaluable'])
+            self.assertEqual(m['missing_ids'],['3','7'])
+            self.assertEqual(m['coverage'],'7/9')
+            self.assertAlmostEqual(m['targets']['2']['valid_time_s'], .98)
+            self.assertIn('7/9',page([m]))
+        self.assertFalse(analyze(rows)['complete_record'])
+
+    def test_retry_is_not_full_coverage_and_stopped_is_not_complete(self):
+        from pico_coverage import evidence
+        rows = [defaultdict(str,sample(0),event='begin',result='planned_ids=3|7;retry_of=first.csv')]
+        for i in range(16):
+            r = sample(i*.02)
+            r.update(expected_id='3' if i<8 else '7',source_time_s=r['time_s'])
+            rows.append(r)
+        rows.append(defaultdict(str,sample(.4),event='end',result='complete;duration_s=0.4'))
+        for r in rows:
+            r['source']='OpenXREye'
+        m = analyze(rows)
+        self.assertEqual(m['coverage'],'2/2')
+        self.assertTrue(m['evaluable'])
+        self.assertFalse(m['full_nine'])
+        self.assertTrue(evidence([m])[3][1].startswith('0 '))
+        rows[-1]['result']='stopped;duration_s=0.4'
+        self.assertFalse(analyze(rows)['evaluable'])
+
+    def test_render_or_source_boundaries_split_measurement(self):
+        a,b,c = sample(.05),sample(.04,20),sample(.07,30)
+        for i,r in enumerate((a,b,c)):
+            r['source_time_s']=str(i*.01)
+        c['source']='HeadDirection'
+        m = analyze([a,b,c])
+        self.assertIsNone(m['updates']['rms_raw_deg'])
+        self.assertIsNone(m['static_rms_raw_deg'])
+        self.assertEqual(m['updates']['render_reversed'],1)
+
+
 if __name__=='__main__':
     unittest.main()

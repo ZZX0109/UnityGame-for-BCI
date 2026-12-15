@@ -1,5 +1,5 @@
 {
   "name": "Neuralife.EyeTracking",
   "rootNamespace": "Neuralife.EyeTracking",
-  "references": ["Unity.XR.OpenXR", "Unity.XR.Management", "Unity.XR.Hands", "Unity.InputSystem", "UnityEngine.UI"]
+  "references": ["Unity.XR.OpenXR", "Unity.XR.Management", "Unity.XR.Hands", "Unity.InputSystem", "UnityEngine.UI", "Neuralife.GazeInput"]
 }

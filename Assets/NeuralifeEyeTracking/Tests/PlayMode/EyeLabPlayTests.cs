@@ -25,6 +25,64 @@ namespace Neuralife.EyeTracking.Tests
         }
 
         [UnityTest]
+        public IEnumerator NinePointsReportsMissingRegionsAndSeparateRetry()
+        {
+            yield return Load(Lab);
+            var lab=Object.FindObjectOfType<NeuralifeEyeTrackingLab>();
+            lab.sensor.source=GazeSource.HeadDirection;
+            lab.Switch(EyeTask.NinePoints);
+            yield return null;
+            lab.secondsPerPoint=.55f;
+            lab.Toggle();
+            var camera=lab.sensor.view.transform;
+            var initial=camera.rotation;
+            double deadline=GazeSensor.Now+10;
+            while(lab.Running && GazeSensor.Now<deadline)
+            {
+                // A camera ray facing away from the panel yields no scorable points in regions 3 and 7.
+                bool miss=lab.ExpectedTarget=="3" || lab.ExpectedTarget=="7";
+                camera.rotation=miss?initial*Quaternion.Euler(0,180,0):initial;
+                yield return null;
+            }
+            camera.rotation=initial;
+            Assert.False(lab.Running);
+            StringAssert.StartsWith("complete;",lab.LastResult);
+            StringAssert.Contains("coverage=7/9",lab.LastResult);
+            StringAssert.Contains("missing_ids=3|7",lab.LastResult);
+            string original=lab.LastFile;
+            var rows=File.ReadAllLines(original);
+            StringAssert.Contains("planned_ids=1|2|3|4|5|6|7|8|9",rows[1]);
+            StringAssert.Contains("device_model=",rows[1]);
+            StringAssert.Contains("calibration=unknown",rows[1]);
+            StringAssert.Contains("input_clock=unavailable",rows[1]);
+            Assert.True(lab.GetComponentsInChildren<UnityEngine.UI.Text>().Any(t=>
+                t.text=="补测缺失点" || t.text=="Retry missing"));
+            lab.RetryMissing();
+            Assert.True(lab.Running);
+            Assert.AreEqual("3",lab.ExpectedTarget);
+            deadline=GazeSensor.Now+4;
+            while(lab.Running && GazeSensor.Now<deadline) yield return null;
+            Assert.False(lab.Running);
+            StringAssert.Contains("coverage=2/2",lab.LastResult);
+            var retry=File.ReadAllLines(lab.LastFile);
+            StringAssert.Contains("planned_ids=3|7;retry_of="+Path.GetFileName(original),retry[1]);
+            CollectionAssert.AreEqual(new[]{"3","7"},retry.Where(r=>r.Contains("\"region\""))
+                .Select(r=>r.Split(',')[25].Trim('"')).ToArray());
+            lab.Toggle();
+            yield return null;
+            lab.Toggle();
+            StringAssert.StartsWith("stopped;",lab.LastResult);
+            Assert.AreEqual("1",lab.ExpectedTarget);
+            lab.sensor.source=GazeSource.SimulatedMouse;
+            yield return null;
+            lab.sensor.source=GazeSource.HeadDirection;
+            yield return null;
+            lab.RetryMissing();
+            Assert.False(lab.Running,"A source change must discard the pending retry.");
+            CollectionAssert.AreEqual(rows,File.ReadAllLines(original));
+        }
+
+        [UnityTest]
         public IEnumerator NineRegionsAndFiveTrajectories()
         {
             yield return Load(Lab);
@@ -167,6 +225,7 @@ namespace Neuralife.EyeTracking.Tests
             gaze.Begin();
             Assert.False(gaze.StartLiftTrial(123456));
             Assert.True(gaze.StartLiftTrial(id));
+            yield return new WaitForSeconds(.18f);
             Assert.True(lab.TrySetManualGripPose(hand,id,null));
             Assert.True(lab.TryGetManualPropAim(hand,id,ManualGripPose.Pinch,out var aim));
             var axes=aim.y>.001f?new[]{Vector3.right,Vector3.up,Vector3.forward}:new[]{Vector3.right,Vector3.forward,Vector3.up};
@@ -189,10 +248,27 @@ namespace Neuralife.EyeTracking.Tests
             }
             Assert.True(lab.TryGetManualGraspFeedback(id,out var feedback));
             Assert.AreEqual(ManualGraspState.Lifted,feedback.State);
+            for(int i=0;i<2;i++)
+            {
+                Assert.True(lab.TryNudgeManualWrist(hand,Vector3.down*.02f));
+                yield return new WaitForSeconds(.65f);
+            }
+            Assert.True(lab.TrySetManualGripPose(hand,id,null));
+            yield return new WaitForSeconds(1.2f);
+            Assert.True(lab.TryGetManualGraspFeedback(id,out var placed));
+            Assert.AreEqual(ManualGraspState.Placed,placed.State);
             gaze.Stop();
             Object.Destroy(camera.gameObject);
             var data=File.ReadAllLines(gaze.LastFile);
             Assert.True(data.Any(s=>s.Contains("outcome=lifted")));
+            var events=data.Where(s=>s.Contains("\"attempt_")).ToArray();
+            Assert.True(events.Any(s=>s.Contains("\"attempt_look\"") && s.Contains("sustained_raw_hit")));
+            var end=events.Single(s=>s.Contains("\"attempt_end\""));
+            StringAssert.Contains("outcome=placed",end);
+            StringAssert.Contains("contact_id=404",end);
+            StringAssert.Contains("\"MANUAL\",\"404\"",end);
+            CollectionAssert.AreEqual(new[]{"attempt_begin","attempt_bound","attempt_lifted","attempt_released","attempt_end"},
+                events.Where(s=>!s.Contains("\"attempt_look\"")).Select(s=>s.Split(',')[2].Trim('"')).ToArray());
             Assert.True(data.Any(s=>s.Contains("reach_start") && s.Contains("Left")));
             Assert.True(data.Any(s=>s.Contains("constraint_acquired") && s.Contains("MANUAL")));
         }
@@ -243,6 +319,7 @@ namespace Neuralife.EyeTracking.Tests
             gaze.Stop();
             Assert.True(File.ReadAllLines(gaze.LastFile).Any(s=>s.Contains("ManualDesk")));
             Assert.True(File.ReadAllLines(gaze.LastFile).Any(s=>s.Contains("trial_cancel")));
+            Assert.True(File.ReadAllLines(gaze.LastFile).Any(s=>s.Contains("attempt_end") && s.Contains("outcome=cancelled")));
             Assert.AreEqual(0,gaze.Metrics.Grabs);
         }
     }

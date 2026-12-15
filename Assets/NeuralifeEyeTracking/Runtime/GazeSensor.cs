@@ -3,10 +3,9 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.XR;
 using UnityEngine.XR.Hands;
-using UnityEngine.XR.OpenXR;
 using UnityEngine.XR.OpenXR.Features.Interactions;
 using UnityEngine.InputSystem;
-using UnityEngine.InputSystem.LowLevel;
+using Neuralife.GazeInput;
 using XRDevice = UnityEngine.XR.InputDevice;
 using Usages = UnityEngine.XR.CommonUsages;
 
@@ -14,7 +13,7 @@ namespace Neuralife.EyeTracking
 {
     public sealed class GazeSensor : MonoBehaviour
     {
-        public const string EyePermission = "com.picovr.permission.EYE_TRACKING";
+        public const string EyePermission = OpenXRGaze.Permission;
         public const string HandPermission = "com.picovr.permission.HAND_TRACKING";
         public Camera view;
         public Transform trackingOrigin;
@@ -99,8 +98,7 @@ namespace Neuralife.EyeTracking
 
         public static bool PoseValid(Vector3 p, Quaternion q)
         {
-            float norm = Quaternion.Dot(q, q);
-            return GazeFrame.Finite(p) && norm > .98f && norm < 1.02f;
+            return OpenXRGaze.PoseValid(p, q);
         }
 
         void BeforeRender()
@@ -121,15 +119,31 @@ namespace Neuralife.EyeTracking
             if (driveHead) view.transform.SetPositionAndRotation(trackedHead.position, trackedHead.rotation);
         }
 
+        internal string TrialMetadata()
+        {
+            // Do not collect device IDs, treat calibration as unknown even after opening Settings.
+            string Value(string s) => string.IsNullOrEmpty(s)?"unknown":s.Replace(';',' ').Replace('\r',' ').Replace('\n',' ');
+            var eye=InputSystem.GetDevice<EyeGazeInteraction.EyeGazeDevice>();
+            bool available=eye!=null && eye.added && eye.enabled;
+            string clock=source==GazeSource.OpenXREye?"InputSystem.lastUpdateTime":"unavailable";
+#if UNITY_ANDROID && !UNITY_EDITOR
+            string permission=CanReadEye?"granted":"denied";
+#else
+            string permission="not_applicable";
+#endif
+            return $";device_model={Value(SystemInfo.deviceModel)};os={Value(SystemInfo.operatingSystem)};app_version={Value(Application.version)}"+
+                $";eye_extension={EyeExtension};eye_device={available};eye_permission={permission};calibration=unknown;input_clock={clock}";
+        }
+
         public GazeFrame Sample()
         {
             double t = Now;
             if (t >= refresh)
             {
                 refresh = t + .5;
-                CanReadEye = Authorized(EyePermission);
+                CanReadEye = OpenXRGaze.Authorized;
                 CanReadHand = !requiresHandPermission || Authorized(HandPermission);
-                EyeExtension = XRSettings.isDeviceActive && OpenXRRuntime.IsExtensionEnabled(EyeGazeInteraction.extensionString);
+                EyeExtension = OpenXRGaze.Extension;
                 SubsystemManager.GetSubsystems(hands);
             }
             UpdateHead();
@@ -147,21 +161,11 @@ namespace Neuralife.EyeTracking
                     return new GazeFrame(t, source, new Ray(head.position, head.rotation * Vector3.forward),
                         head, true, HasHead, HasHead ? "Head direction" : "Camera direction");
             }
-            var eye = InputSystem.GetDevice<EyeGazeInteraction.EyeGazeDevice>();
-            HasEyeDevice = eye != null && eye.added && eye.enabled;
-            if (!CanReadEye) return Invalid("Eye access required");
-            if (!EyeExtension) return Invalid("Eye extension inactive");
-            if (!HasEyeDevice) return Invalid("No eye device");
-            if (!HasHead) return Invalid("Head tracking lost");
-            double updated = eye.lastUpdateTime;
-            double age = InputState.currentTime - updated;
-            if (!(age >= -.02 && age <= .15)) return Invalid("Stale eye pose");
-            var pose = eye.pose.ReadValue();
-            const InputTrackingState both = InputTrackingState.Position | InputTrackingState.Rotation;
-            if (!pose.isTracked || (pose.trackingState & both) != both || !PoseValid(pose.position, pose.rotation))
-                return Invalid("Eye tracking lost");
-            return new GazeFrame(t, source, GazeFrame.ToWorld(trackingOrigin, pose.position, pose.rotation),
-                head, true, true, "OpenXR eye", updated);
+            string failure = OpenXRGaze.Read(CanReadEye, EyeExtension, HasHead, trackingOrigin,
+                out var available, out var ray, out var updated);
+            HasEyeDevice = available;
+            return failure != null ? Invalid(failure) :
+                new GazeFrame(t, source, ray, head, true, true, "OpenXR eye", updated);
         }
 
         public Vector3? LeftPoint { get; private set; }

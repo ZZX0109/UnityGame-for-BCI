@@ -42,9 +42,7 @@ namespace Neuralife.EyeTracking
         // OpenXR returns the combined pose in tracking space, not head-local coordinates.
         public static Ray ToWorld(Transform origin, Vector3 position, Quaternion rotation)
         {
-            var direction = rotation * Vector3.forward;
-            return origin ? new Ray(origin.TransformPoint(position), origin.TransformDirection(direction)) :
-                new Ray(position, direction);
+            return Neuralife.GazeInput.OpenXRGaze.ToWorld(origin, position, rotation);
         }
     }
 

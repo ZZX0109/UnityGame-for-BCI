@@ -51,11 +51,26 @@ def interaction(rows):
     dwell = Counter()
     last_sample = None
     latest = {}
+    attempts, choices, hold_counts = {}, {}, Counter()
+    # Selection presents each of the nine targets once in a permuted order. Search presents one.
+    planned = {'Selection': 9, 'Search': 1}.get(rows[0].get('task')) if rows else None
     for r in rows:
-        event, t = r['event'], float(r['time_s'])
+        event = r['event']
+        if event in ('begin','end') and not r.get('time_s'):
+            continue
+        t = float(r['time_s'])
+        if planned and r.get('expected_id') and event in ('begin','sample','near_attempt','select'):
+            expected = r['expected_id']
+            if expected not in choices:
+                choices[expected] = dict(first_choice=None, confirms=0, wrong=0, completed=False, elapsed_s=None)
         if event == 'sample':
-            if r['source']=='OpenXREye' and r['valid']=='1' and r['source_time_s']:
-                readings.add(float(r['source_time_s']))
+            if r['source']=='OpenXREye' and r['valid']=='1':
+                try:
+                    stamp = scalar(r.get('source_time_s'))
+                except ValueError:
+                    stamp = None
+                if stamp is not None:
+                    readings.add(stamp)
             if last_sample and r['valid']=='1':
                 dt=t-last_sample[0]
                 if 0<dt<=.15 and last_sample[1]:
@@ -111,7 +126,48 @@ def interaction(rows):
             phases.append(dict(hand=key,object_id=obj,hold_s=t,
                                first_reach_minus_gaze_s=scalar(info.get('hand_minus_gaze_s')),
                                hold_minus_gaze_s=scalar(info.get('since_gaze_s'))))
-        if event=='trial_begin':
+        if event in ('constraint_acquired','task_hold'):
+            replay = r['task'].startswith('Replay/') or r['hand_source'].upper()=='REPLAY'
+            group = 'replay' if replay else 'kinematic' if event=='task_hold' else 'physical_constraint'
+            hold_counts[group] += 1
+        if event=='select' and planned and r['expected_id']:
+            choice = choices[r['expected_id']]
+            if not choice['confirms']:
+                choice['first_choice'] = r['target_id']
+            choice['confirms'] += 1
+            if r['target_id']==r['expected_id']:
+                choice.update(completed=True,elapsed_s=scalar(info.get('elapsed_s')))
+            else:
+                choice['wrong'] += 1
+        elif event.startswith('attempt_') and info.get('attempt_id'):
+            # Do not promote a legacy lift, replay or ADL hold to a successful return.
+            aid = info['attempt_id']
+            timeline[-1].update(attempt_id=aid,point_m=vec(r,'point_'),source_time_s=scalar(r.get('source_time_s')),
+                                source_clock='input' if event=='attempt_look' else 'physics')
+            if event=='attempt_begin' and aid not in attempts:
+                attempts[aid] = dict(attempt_id=aid,target=r['expected_id'],hand_source=r['hand_source'],
+                    hold_kind=info.get('hold_kind'),looked=[],prior='',contact_id='',held='',side='',
+                    bound_s=None,lifted_s=None,released_s=None,stable_s=None,duration_s=None,gaze_missing=None,
+                    outcome='incomplete',reason='missing_end',comparison='unscored')
+            attempt = attempts.get(aid)
+            if not attempt or attempt['outcome']!='incomplete':
+                continue
+            if event=='attempt_look' and r['target_id'] and r['target_id'] not in attempt['looked']:
+                attempt['looked'].append(r['target_id'])
+            elif event in ('attempt_bound','attempt_lifted','attempt_released'):
+                attempt[event.removeprefix('attempt_')+'_s'] = scalar(info.get('elapsed_s'))
+                attempt.update(held=obj or attempt['held'],side=side or attempt['side'],
+                               prior=info.get('prior',attempt['prior']),contact_id=info.get('contact_id',attempt['contact_id']))
+            elif event=='attempt_end':
+                attempt.update(outcome=info.get('outcome','missing'),reason=info.get('reason',''),
+                    prior=info.get('prior',''),contact_id=info.get('contact_id',''),
+                    held=obj or attempt['held'],side=side or attempt['side'],
+                    duration_s=scalar(info.get('elapsed_s')),stable_s=scalar(info.get('stable_s')),
+                    gaze_missing={'True':True,'False':False}.get(info.get('gaze_missing')))
+                # Only use the pre-grasp sustained hit recorded at acquisition, never a later look.
+                if attempt['prior'] and attempt['held'] and info.get('comparison') in ('match','mismatch'):
+                    attempt['comparison'] = 'match' if attempt['prior']==attempt['held'] else 'mismatch'
+        elif event=='trial_begin':
             pending=(t,r['expected_id'])
         elif event in ('trial_end','trial_cancel') and pending:
             trials.append(dict(target=pending[1],held=obj,side=side,duration_s=t-pending[0],
@@ -133,7 +189,23 @@ def interaction(rows):
                 errors.append(1000*float(r['offset_m']))
         elif event=='handover':
             outcomes['handover']+=1
+    attempts = list(attempts.values())
+    status = Counter(a['comparison'] for a in attempts)
+    summary = dict(total=len(attempts),scored=status['match']+status['mismatch'],matches=status['match'])
+    selection = None
+    if planned:
+        confirmed = sum(bool(c['confirms']) for c in choices.values())
+        first = sum(c['first_choice']==k for k,c in choices.items())
+        done = sum(c['completed'] for c in choices.values())
+        end = rows[-1]['result'] if rows[-1]['event']=='end' else ''
+        selection = dict(planned=planned, presented=len(choices), confirmed_targets=confirmed,
+            first_correct=first, first_accuracy=first/confirmed if confirmed else None,
+            wrong_confirms=sum(c['wrong'] for c in choices.values()),
+            retries=sum(c['confirms'] for c in choices.values())-confirmed, targets=choices,
+            completed=done, unfinished=planned-done, completion_s=scalar(fields(end).get('duration_s'))
+            if done==planned and end.partition(';')[0]=='complete' else None)
     return dict(predictions=pairings,events=timeline,trials=trials,counts=dict(outcomes),hands=motions,
+                attempts=attempts,attempt_summary=summary,hold_counts=dict(hold_counts),selection=selection,
                 reaches=segments,holds=phases,mean_near_mm=mean(errors),dwell_s=dict(dwell),distinct_eye_updates=len(readings))
 
 
@@ -142,6 +214,30 @@ def interaction_html(result):
     blocks=[]
     if result['distinct_eye_updates']:
         blocks.append(f"<p>不同的 OpenXR 输入更新时间 {result['distinct_eye_updates']} 个</p>")
+    selection = result['selection']
+    if selection:
+        accuracy = selection['first_accuracy']
+        rate = fmt(100*accuracy,1)+'%' if accuracy is not None else '—'
+        blocks.append(f"<p>首选正确 {selection['first_correct']} / {selection['confirmed_targets']} 个已确认目标（{rate}）　"
+                      f"错误确认 {selection['wrong_confirms']} 次　重试 {selection['retries']} 次　"
+                      f"已呈现 {selection['presented']} / {selection['planned']}　计划中未完成 {selection['unfinished']}　"
+                      f"任务完成用时 {fmt(selection['completion_s'])} s</p>")
+    if result['attempts'] or result['hold_counts'] or any(e['event']=='first_fixation' for e in result['events']):
+        blocks.append('<p>first_fixation 表示原始射线在同一物体上持续命中至少 100 ms，独立于 I-VT 和 I-DT。</p>')
+    if result['hold_counts']:
+        h = result['hold_counts']
+        blocks.append(f"<p>物理约束 {h.get('physical_constraint',0)}　运动学持有 {h.get('kinematic',0)}　回放持有 {h.get('replay',0)}</p>")
+    if result['attempts']:
+        s = result['attempt_summary']
+        blocks.append(f"<p>取放尝试 {s['total']}　可评分 {s['scored']}　抓握前持续命中与持有物体匹配 {s['matches']}</p>")
+        blocks.append('<table><tr><th>尝试</th><th>指令</th><th>持续命中</th><th>抓握前</th><th>首次接触</th><th>持有</th>'
+                      '<th>约束 / 抬起 / 释放 s</th><th>稳定 s</th><th>匹配</th><th>结果</th></tr>')
+        for a in result['attempts']:
+            values = (a['attempt_id'],a['target'],'、'.join(a['looked']),a['prior'],a['contact_id'],a['held'],
+                      ' / '.join(fmt(a[k]) for k in ('bound_s','lifted_s','released_s')),fmt(a['stable_s']),a['comparison'],
+                      ' '.join(filter(None,[a['outcome'],a['reason'],'曾失追' if a['gaze_missing'] else ''])))
+            blocks.append('<tr>'+''.join('<td>'+html.escape(v or '—')+'</td>' for v in values)+'</tr>')
+        blocks.append('</table>')
     if result['predictions']:
         n=c.get('match',0)+c.get('mismatch',0)
         blocks.append(f"<p>提前预测命中 {c.get('match',0)} / {n}　放弃预测 {c.get('abstain',0)} 次　交接 {c.get('handover',0)} 次</p>")
@@ -156,7 +252,7 @@ def interaction_html(result):
     for s in result['reaches']:
         blocks.append(f"<p>{html.escape(s['hand'])}　伸手段起点 {fmt(s['start_s'])} s　持续 {fmt(s['duration_s'])} s　直线距离 / 路程 {fmt(s['straightness'],3)}</p>")
     for s in result['holds']:
-        blocks.append(f"<p>{html.escape(s['hand'])}　物体 {html.escape(s['object_id'])}　首次伸手减首次注视 {fmt(s['first_reach_minus_gaze_s'],3)} s　物理持有减首次注视 {fmt(s['hold_minus_gaze_s'],3)} s</p>")
+        blocks.append(f"<p>{html.escape(s['hand'])}　物体 {html.escape(s['object_id'])}　首次伸手减首次持续命中 {fmt(s['first_reach_minus_gaze_s'],3)} s　约束建立减首次持续命中 {fmt(s['hold_minus_gaze_s'],3)} s</p>")
     if result['dwell_s']:
         blocks.append('<p>直接命中时长　'+'　'.join(f'{html.escape(k)} · {v:.2f}s' for k,v in result['dwell_s'].items())+'</p>')
     if result['events']:
@@ -166,6 +262,108 @@ def interaction_html(result):
             blocks.append('<tr>'+''.join('<td>'+html.escape(v)+'</td>' for v in values)+'</tr>')
         blocks.append('</table></details>')
     return ''.join(blocks)
+
+
+def update_quality(samples, regions):
+    """Keep every render row, but measure steps only between consecutive fresh updates."""
+    counts = Counter()
+    frame_time, update_time = Counter(), Counter()
+    per_target = defaultdict(list)
+    steps, filtered_steps = [], []
+    prev_frame = prev_update = last_clock = source = None
+    elapsed = 0.
+    for r in samples:
+        t = float(r['time_s'])
+        if r['source'] != source:
+            prev_frame = prev_update = last_clock = None
+            source = r['source']
+        if r['valid'] != '1':
+            prev_frame = prev_update = None
+            continue
+        key = r['expected_id'] if r['error_deg'] else None
+        if prev_frame:
+            dt = t-prev_frame[0]
+            if not 0 < dt <= .15:
+                counts['render_reversed' if dt <= 0 else 'render_gap'] += 1
+                prev_update = None
+            elif key and prev_frame[1] == key:
+                frame_time[key] += dt
+            if prev_frame[1] != key:
+                prev_update = None
+        prev_frame = (t, key)
+        try:
+            stamp = scalar(r.get('source_time_s'))
+        except ValueError:
+            stamp = None
+        if stamp is None:
+            counts['missing'] += 1
+            prev_update = None
+            continue
+        # Keep the high-water mark across dropout. A stale pose cannot start a new pair.
+        if last_clock is not None and stamp <= last_clock:
+            if stamp == last_clock:
+                counts['repeated'] += 1
+            else:
+                counts['reversed'] += 1
+                prev_update = None
+            continue
+        last_clock = stamp
+        counts['count'] += 1
+        raw, filtered = vec(r, 'dir_'), vec(r, 'filtered_d')
+        if key:
+            ideal = tuple(x-y for x,y in zip(vec(r,'stimulus_'), vec(r,'origin_')))
+            per_target[key].append(angle(raw, ideal))
+        if prev_update:
+            dt = stamp-prev_update[0]
+            if dt > .15 or t-prev_update[1] > .15:
+                counts['gaps'] += 1
+            else:
+                elapsed += dt
+                counts['intervals'] += 1
+                if key:
+                    update_time[key] += dt
+                    if r['task']=='NinePoints':
+                        steps.append(angle(prev_update[2], raw))
+                        filtered_steps.append(angle(prev_update[3], filtered))
+        prev_update = (stamp, t, raw, filtered)
+    for key, values in regions.items():
+        values.update(valid_time_s=frame_time[key], updates=len(per_target[key]),
+                      update_time_s=update_time[key] if per_target[key] else None,
+                      update_mean_deg=mean(per_target[key]))
+    known = counts['count']+counts['repeated']+counts['reversed']
+    reliable = bool(elapsed) and not any(counts[k] for k in ('reversed','missing','render_reversed'))
+    return dict(**{k:counts[k] for k in ('count','intervals','repeated','missing','reversed','gaps',
+                                         'render_reversed','render_gap')},
+                repeat_fraction=counts['repeated']/known if known else None,
+                hz=counts['intervals']/elapsed if reliable else None,
+                rms_raw_deg=rms(steps), rms_filtered_deg=rms(filtered_steps),
+                mean_target_deg=mean([v for group in per_target.values() for v in group]))
+
+
+def completion(rows, options, targets, updates, valid):
+    nine = rows[0]['task']=='NinePoints'
+    closed = rows[-1]['event']=='end'
+    result = rows[-1]['result'] if closed else ''
+    prefix = result.partition(';')[0]
+    reason = prefix if prefix and '=' not in prefix else None
+    complete = reason=='complete'
+    summary = dict(complete_record=closed, end_reason=reason, task_completed=complete,
+                   last_result=fields(result))
+    if nine:
+        ids = list('123456789')
+        planned = options.get('planned_ids','|'.join(ids)).split('|')
+        if len(set(planned))!=len(planned) or not set(planned).issubset(ids):
+            raise ValueError('Invalid nine-point plan')
+        missing = [k for k in planned if k not in targets]
+        summary.update(planned_ids=planned, missing_ids=missing, full_nine=not missing and len(planned)==9,
+                       coverage=f'{len(planned)-len(missing)}/{len(planned)}')
+        valid = valid and not missing
+        if rows[0]['source']=='OpenXREye':
+            valid = valid and all(targets[k]['updates'] for k in planned)
+    if rows[0]['source']=='OpenXREye':
+        valid = valid and updates['hz'] is not None
+    summary['evaluable'] = bool(complete and valid)
+    return summary
 
 
 def analyze(rows):
@@ -218,7 +416,7 @@ def analyze(rows):
             if r['offset_m']:
                 offsets[target].append(float(r['offset_m'])*1000)
         dt = t-prev[0] if prev else None
-        if not prev or dt <= 0 or dt > .15:
+        if not prev or dt <= 0 or dt > .15 or prev[5] != r['source']:
             if prev:
                 count['gap'] += 1
             active = t
@@ -241,14 +439,14 @@ def analyze(rows):
         count['assisted'] += int('near_score=' in r['result'])
         count['lock'] += int('Lock' in r['transition'].split('|'))
         ivt, idt = quiet, r['idt']=='1'
-        prev = (t, raw, filtered, target, primed)
+        prev = (t, raw, filtered, target, primed, r['source'])
     events = Counter(r['event'] for r in rows)
     accepted = [fields(r['result']) for r in rows if r['event']=='select']
     contacts = [float(r['offset_m'])*1000 for r in rows if r['event']=='contact_Down' and r['offset_m']]
     heats = [(*vec(r, 'point_'), float(r['dwell_s'])) for r in rows if r['event']=='heat_voxel']
-    end = fields(rows[-1]['result']) if rows[-1]['event']=='end' else {}
     by_region = {key:dict(n=len(values), mean_deg=mean(values), mean_mm=mean(offsets[key]))
                  for key,values in sorted(error.items())}
+    updates = update_quality(samples, by_region)
     return dict(task=rows[0]['task'], source=rows[0]['source'], options=options, samples=len(samples),coordination=interaction(rows),
                 valid_fraction=count['valid']/len(samples) if samples else None, lost=count['loss'],
                 gap=count['gap'], recoveries_s=recoveries, ivt_runs=count['ivt'], idt_runs=count['idt'],
@@ -260,7 +458,8 @@ def analyze(rows):
                 confirms=len(accepted), correct=sum(r.get('correct')=='True' for r in accepted),
                 contacts=events['contact_Down'], contact_pairs=len(contacts), mean_contact_mm=mean(contacts),
                 constraint_acquired=events['constraint_acquired'], task_holds=events['task_hold'],
-                complete_record=bool(events['end']), last_result=end, heat_xyzt=heats)
+                updates=updates, heat_xyzt=heats,
+                **completion(rows, options, by_region, updates, count['valid']))
 
 
 def read_file(path):
@@ -325,24 +524,41 @@ table{width:100%;text-align:left}td,th{border-bottom:1px solid #dbe7e9;padding:4
                  ('中断 / 时间缺口',f"{item['lost']} / {item['gap']}"),('I-VT / I-DT 段',f"{item['ivt_runs']} / {item['idt_runs']}"),
                  ('扫视候选',item['saccade_candidates']),('锁定次数',item['locks'])]
         parts.append('<div class="grid">'+''.join(f'<div>{label}<strong>{val}</strong></div>' for label,val in cards)+'</div>')
+        reason = html.escape(item['end_reason'] or '未记录')
+        parts.append(f"<p>文件{'已收尾' if item['complete_record'] else '未收尾'}　任务{'已完成' if item['task_completed'] else '未确认完成'}（{reason}）　"
+                     f"本段{'可评估' if item['evaluable'] else '仅供复盘'}。设备能力和校准仍需独立确认。</p>")
+        u = item['updates']
+        if src=='OpenXREye' or u['count']:
+            parts.append(f"<p>独立输入更新 {u['count']} 次　相邻更新频率 {fmt(u['hz'])} Hz　"
+                         f"重复 {u['repeated']} 帧（{fmt(100*u['repeat_fraction'],1)+'%' if u['repeat_fraction'] is not None else '—'}）　"
+                         f"逆序 {u['reversed']}　时钟缺失 {u['missing']}　更新间隙 {u['gaps']}　渲染逆序 {u['render_reversed']}。"
+                         "频率仅描述连续段内可观察到的更新时间，无法推算眼部相机曝光频率。</p>")
+        else:
+            parts.append('<p>该来源没有独立输入时钟，仅提供逐帧统计。</p>')
         if item['task']=='NinePoints':
-            parts.append(f"<p>目标平均角误差 {fmt(item['mean_target_deg'])}°　点内相邻帧 RMS　原始 {fmt(item['static_rms_raw_deg'],3)}°　滤波 {fmt(item['static_rms_filtered_deg'],3)}°</p>")
+            label = '九点' if len(item['planned_ids'])==9 else '单独补测'
+            missing = '、'.join(item['missing_ids'])
+            parts.append(f"<p><b>{label}覆盖 {item['coverage']}</b>　"+
+                         (f"覆盖不足，请在实验面板补测 {missing} 区。" if missing else "各计划区域均有有效帧。")+"</p>")
+            parts.append(f"<p>按有效帧加权的平均角误差 {fmt(item['mean_target_deg'])}°　点内相邻帧 RMS　原始 {fmt(item['static_rms_raw_deg'],3)}°　滤波 {fmt(item['static_rms_filtered_deg'],3)}°</p>")
+            if u['count']:
+                parts.append(f"<p>按独立更新加权的平均角误差 {fmt(u['mean_target_deg'])}°　点内相邻更新 RMS　原始 {fmt(u['rms_raw_deg'],3)}°　滤波 {fmt(u['rms_filtered_deg'],3)}°</p>")
             if src=='OpenXREye':
                 result = item['last_result']
                 parts.append(f"<p>相对首个有效样本，头部转角最大 {fmt(result.get('head_range_deg'))}°　眼相对头部转角最大 {fmt(result.get('eye_in_head_deg'))}°。请结合逐点命中检查。</p>")
-            parts.append('<table><tr><th>区域</th><th>有效帧</th><th>平均误差 °</th><th>平面偏移 mm</th></tr>')
-            for j in range(1,10):
+            parts.append('<table><tr><th>区域</th><th>有效帧</th><th>有效秒</th><th>更新数</th><th>帧均误差 °</th><th>更新均误差 °</th><th>平面偏移 mm</th></tr>')
+            for j in item["planned_ids"]:
                 v = item['targets'].get(str(j),{})
-                parts.append(f'<tr><td>{j}</td><td>{v.get("n",0)}</td><td>{fmt(v.get("mean_deg"))}</td><td>{fmt(v.get("mean_mm"),1)}</td></tr>')
+                parts.append(f'<tr><td>{j}</td><td>{v.get("n",0)}</td><td>{fmt(v.get("valid_time_s"),3)}</td><td>{v.get("updates",0) if u["count"] else "—"}</td><td>{fmt(v.get("mean_deg"))}</td><td>{fmt(v.get("update_mean_deg"))}</td><td>{fmt(v.get("mean_mm"),1)}</td></tr>')
             parts.append('</table>')
         elif item['task'].startswith('Pursuit'):
             parts.append(f"<p>目标平均角误差 {fmt(item['mean_target_deg'])}°　估计追随滞后 {fmt(item['last_result'].get('lag_s'))} s</p>")
         elif item['task'] in ('Search','Selection'):
-            parts.append(f"<p>确认 {item['confirms']} 次　正确 {item['correct']} 次</p>")
+            parts.append(f"<p>确认方式 {html.escape(item['options'].get('mode','—'))}　确认 {item['confirms']} 次　正确 {item['correct']} 次</p>")
         else:
             end = item['last_result']
-            parts.append(f"<p>接触 {item['contacts']}　实际约束建立 {item['constraint_acquired']}　运动学持有 {item['task_holds']}　"
-                         f"注视与抓握匹配 {fmt(end.get('matches'),0)} / {fmt(end.get('scored'),0)}　"
+            parts.append(f"<p>接触 {item['contacts']}　"
+                         f"全段持续命中与持有匹配 {fmt(end.get('matches'),0)} / {fmt(end.get('scored'),0)}　"
                          f"同期同物体接触偏差 {fmt(item['mean_contact_mm'])} mm（{item['contact_pairs']} 对）</p>")
         parts.append(interaction_html(item['coordination']))
         points = item['heat_xyzt']

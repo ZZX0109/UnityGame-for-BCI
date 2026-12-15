@@ -70,11 +70,100 @@ namespace Neuralife.EyeTracking
         public double Start {get;private set;}
         public int Attempts {get;private set;}
         public int Successes {get;private set;}
-        double lifted,last;
-        public void Arm(string target,double now)
+        // Keep the original lift endpoint. The optional return observation continues after it.
+        public bool Observing=>Target!=null && Result==null;
+        public string Result {get;private set;}
+        public string Reason {get;private set;}
+        public string HeldId {get;private set;}
+        public string HeldBy {get;private set;}
+        public string ContactId {get;private set;}
+        public string Prior {get;private set;}
+        public string Comparison {get;private set;}
+        public bool GazeMissing {get;private set;}
+        public bool Released {get;private set;}
+        public double StableSeconds {get;private set;}
+        const float LiftGapM=.005f;
+        const double HoldSeconds=.25;
+        HandEyeMetrics looks;
+        double lifted,last,settled,lastLook;
+        public void Arm(string target,double now,double? gazeStart=null)
         {
             if(Active || string.IsNullOrEmpty(target)) throw new InvalidOperationException();
-            Target=target; Owner=Outcome=null; Start=last=now; lifted=double.NaN;
+            Target=target; Owner=Outcome=null; Start=last=now; lifted=settled=double.NaN;
+            HeldId=HeldBy=ContactId=Prior=Result=Reason=null;
+            Comparison="unscored"; Released=GazeMissing=false; StableSeconds=0;
+            lastLook=gazeStart??now;
+            looks=new HandEyeMetrics(lastLook);
+        }
+
+        // Use the same direct-ray 100 ms criterion as the segment, with no pre-arm history.
+        public bool Look(double time,bool valid,string raw)
+        {
+            if(!Observing) return false;
+            GazeMissing|=!valid || time-lastLook>.15;
+            lastLook=time;
+            return HeldId==null && looks.Observe(time,valid,raw);
+        }
+
+        public void Contact(string id)
+        {
+            if(Observing && ContactId==null) ContactId=id;
+        }
+
+        public void EndObservation(string result,string reason)
+        {
+            if(!Observing) return;
+            Result=result; Reason=reason;
+            if(result=="missing" || result=="cancelled")
+            {
+                Comparison="unscored";
+                if(Active) Outcome="cancelled";
+            }
+        }
+
+        // 'placed' is the manual desk's existing over-table, height and low-velocity predicate.
+        // Score the gaze once, at the first verified binding. Gaze and physics clocks never mix.
+        public bool ObserveBody(double now,string id,string side,float gap,bool placed,double gazeTime,bool gazeValid)
+        {
+            if(!Observing || !(now>=last)) return false;
+            if(float.IsNaN(gap) || float.IsInfinity(gap))
+            { EndObservation("missing","invalid_clearance"); return false; }
+            if(!gazeValid || gazeTime-lastLook>.15) Look(gazeTime,false,null);
+            if(id!=null && side!=null && HeldId==null)
+            {
+                HeldId=id; HeldBy=side;
+                looks.Grasp(id,side,gazeTime);
+                Comparison=looks.LastComparison;
+                if(Comparison!="unscored") Prior=looks.Candidate;
+            }
+            if(Active)
+            {
+                if(!Step(now,id,side,gap)) return false;
+                if(Outcome=="timeout")
+                    EndObservation(HeldId!=null?"not_lifted":ContactId!=null?"contact_only":"no_contact","lift_timeout");
+                else if(Outcome!="lifted") EndObservation(Outcome,Outcome);
+                return true;
+            }
+            if(now-last>.15) settled=double.NaN;
+            last=now;
+            if(now-Start>=45) { EndObservation("not_returned","return_timeout"); return false; }
+            if(side!=null)
+            {
+                if(id!=Target || Released) EndObservation("released_early","changed_grasp");
+                else HeldBy=side;
+                return false;
+            }
+            if(!Released)
+            {
+                Released=true;
+                // Falling and subsequently coming to rest must not count as a controlled return.
+                if(gap>=LiftGapM) { EndObservation("dropped","released_above_table"); return false; }
+            }
+            if(!placed) { settled=double.NaN; StableSeconds=0; return false; }
+            if(double.IsNaN(settled)) settled=now;
+            StableSeconds=now-settled;
+            if(StableSeconds>=HoldSeconds) EndObservation("placed","stable_on_table");
+            return false;
         }
         public bool Step(double now,string id,string side,float gap)
         {
@@ -86,12 +175,12 @@ namespace Neuralife.EyeTracking
             else if(Owner!=null && side==null) Outcome="released_early";
             else if(side!=null && id==Target)
             {
-                if(Owner!=side || !(gap>=.005f) || float.IsInfinity(gap)) lifted=double.NaN;
+                if(Owner!=side || !(gap>=LiftGapM) || float.IsInfinity(gap)) lifted=double.NaN;
                 Owner=side;
-                if(gap>=.005f && !float.IsInfinity(gap))
+                if(gap>=LiftGapM && !float.IsInfinity(gap))
                 {
                     if(double.IsNaN(lifted)) lifted=now;
-                    if(now-lifted>=.25) Outcome="lifted";
+                    if(now-lifted>=HoldSeconds) Outcome="lifted";
                 }
             }
             if(Active) return false;
