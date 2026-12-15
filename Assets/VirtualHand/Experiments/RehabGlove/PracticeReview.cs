@@ -14,7 +14,7 @@ namespace Neuralife.VirtualHand.RehabGlove
         string folder;
         readonly System.Collections.Generic.List<float> samples = new System.Collections.Generic.List<float>();
         long peak;
-        bool measure;
+        bool measure, failed;
         void Update()
         {
             if (!measure) return;
@@ -100,7 +100,7 @@ namespace Neuralife.VirtualHand.RehabGlove
                     if (k == 4) ExecuteEvents.Execute(GameObject.Find("Other"), new PointerEventData(EventSystem.current) { pointerId = 194 }, ExecuteEvents.pointerUpHandler);
                     yield return new WaitForSecondsRealtime(1.65f);
                     Debug.Log("FIT task " + k + " " + h.Count);
-                    if (h.Count != 1) Debug.LogError("Cycle failed " + k);
+                    if (h.Count != 1) { failed = true; Debug.LogError("Cycle failed " + k); }
                     Click("Reset");
                 }
                 Click("Task"); Click("Mode");
@@ -118,7 +118,7 @@ namespace Neuralife.VirtualHand.RehabGlove
                 Click("StopReplay"); yield return Shot("pausedReplay"); Click("StopReplay");
                 yield return new WaitForSecondsRealtime(12);
                 Debug.Log($"SAMPLE replay {h.ReplayDone} {h.Count}");
-                Application.Quit(); yield break;
+                Application.Quit(!failed && h.ReplayDone && h.Count == 3 ? 0 : 2); yield break;
             }
             Click("Start"); measure = true;
             yield return new WaitForSecondsRealtime(.4f);
@@ -147,6 +147,7 @@ namespace Neuralife.VirtualHand.RehabGlove
             Click("Location"); Click("Export"); yield return Shot("export"); Click("Replay");
             yield return new WaitForSecondsRealtime(14);
             Debug.Log($"REVIEW replay {h.ReplayDone} {h.Count}");
+            failed = !h.ReplayDone || h.Count != 3;
             Click("Back"); Click("Start"); yield return new WaitForSecondsRealtime(.45f);
             Press(true); yield return new WaitForSecondsRealtime(.77f); Click("Link");
             yield return Shot("disconnect");
@@ -156,7 +157,7 @@ namespace Neuralife.VirtualHand.RehabGlove
             Click("Export"); Click("Replay"); yield return new WaitForSecondsRealtime(1.7f); yield return Shot("playback");
             yield return new WaitForSecondsRealtime(5.2f);
             Debug.Log($"REVIEW gap replay {h.ReplayDone} {h.Count}");
-            Application.Quit();
+            Application.Quit(!failed && h.ReplayDone && h.Count == 0 ? 0 : 2);
         }
     }
 }
