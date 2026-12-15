@@ -219,6 +219,9 @@ namespace Neuralife.VirtualHand.PlayTests.R19
 
         IEnumerator ReplaySession(string root, string session, float[] baseline)
         {
+            string mode = Option("-eegMode") ?? "class";
+            Assert.That(mode == "class" || (mode == "grip" && session == "ME"), Is.True);
+            var left = Target(SeatedHandSide.Left);
             var hand = lab.contactDriver.ActiveGraspHost.GetHand(Right);
             var open = PoseLibrary.OpenPose(hand);
             var fist = PoseLibrary.FistPose(hand);
@@ -230,7 +233,7 @@ namespace Neuralife.VirtualHand.PlayTests.R19
                 Assert.That(eeg.Recording.Subject, Is.EqualTo("S02"));
                 Assert.That(eeg.Recording.Session, Is.EqualTo(session));
                 Assert.That(eeg.Recording.Run, Is.EqualTo(run));
-                Assert.That(eeg.Recording.Mode, Is.EqualTo("class"));
+                Assert.That(eeg.Recording.Mode, Is.EqualTo(mode));
                 Assert.That(eeg.Play(), Is.True, eeg.Status);
                 int seen = 0;
                 EegDecision last = null;
@@ -241,7 +244,16 @@ namespace Neuralife.VirtualHand.PlayTests.R19
                     if (eeg.Current == null || eeg.Current == last) continue;
                     last = eeg.Current;
                     Assert.That(last, Is.SameAs(eeg.Recording.Decisions[seen++]));
-                    float grip = last.Action == "OPEN" ? 0 : last.Action == "CLOSE" ? 1 : 0.5f;
+                    float grip = mode == "grip" ? (float)last.Grip :
+                        last.Action == "OPEN" ? 0 : last.Action == "CLOSE" ? 1 : 0.5f;
+                    if (mode == "grip")
+                    {
+                        Assert.That(last.Action, Is.EqualTo("GRIP"));
+                        Assert.That(last.Score, Is.EqualTo(-1d));
+                        Assert.That(last.Duration, Is.EqualTo(0.125d));
+                    }
+                    Assert.That(Target(SeatedHandSide.Left), Is.EqualTo(left));
+                    Assert.That(lab.executor.ActiveBindingCount, Is.Zero);
                     Assert.That(Target(Right), Is.EqualTo(PoseLibrary.Lerp(open, fist, grip)).Within(1e-5f));
                     Assert.That(eeg.Position - last.Time, Is.InRange(0d, eeg.Speed * Time.fixedDeltaTime + 1e-5));
                 }

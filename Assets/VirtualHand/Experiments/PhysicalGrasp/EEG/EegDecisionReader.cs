@@ -12,10 +12,10 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
     {
         public readonly int Seq, Line;
         public readonly string TrialId, Action;
-        public readonly double Time, Duration, Score, End;
+        public readonly double Time, Duration, Score, End, Grip;
 
         internal EegDecision(int seq, int line, string trialId, string action,
-            decimal time, decimal duration, double score)
+            decimal time, decimal duration, double score, double grip = -1)
         {
             Seq = seq;
             Line = line;
@@ -25,6 +25,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             Duration = (double)duration;
             End = (double)(time + duration);
             Score = score;
+            Grip = grip;
             if (time < 0 || duration <= 0 || End <= Time)
                 throw new FormatException("Time must be non-negative and duration positive.");
         }
@@ -114,7 +115,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                         decimal time = fields.Seconds("time_s");
                         decimal duration = fields.Seconds("duration_s");
                         string action = null;
-                        double score = 0;
+                        double score = -1, grip = -1;
                         switch (rowMode)
                         {
                             case "class":
@@ -125,12 +126,17 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                                 if (!trialIds.Add(trial)) throw new FormatException("Duplicate trial_id.");
                                 break;
                             case "grip":
+                                // Multiple windows can share a trial. Each window
+                                // is identified by its original time and sequence.
+                                action = "GRIP";
+                                grip = fields.Values(1)[0];
+                                break;
                             case "fingers":
-                                fields.CheckValues(rowMode == "grip" ? 1 : 5);
+                                fields.Values(5);
                                 break;
                             default: throw new FormatException("Unknown EEG mode.");
                         }
-                        entry = new EegDecision(seq, lineNumber, trial, action, time, duration, score);
+                        entry = new EegDecision(seq, lineNumber, trial, action, time, duration, score, grip);
                     }
 
                     fields.RequireEmpty();
@@ -175,8 +181,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                             throw new FormatException("Legacy frame does not match its wire record.");
                     }
                 }
-                if (mode == "grip" || mode == "fingers")
-                    throw new FormatException($"Recognized {mode} predictions. Continuous playback is not supported.");
+                if (mode == "fingers")
+                    throw new FormatException("Five-finger playback is not supported.");
                 if (selected.Count == 0) throw new FormatException("No predictions for " + run + ".");
                 return new EegRecording(hash, dataset, subject, session, run, mode, selected);
             }
@@ -273,13 +279,16 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 return x;
             }
 
-            public void CheckValues(int count)
+            public double[] Values(int count)
             {
                 string raw = Take("values");
                 if (raw[0] != '[') throw new FormatException("Expected values array.");
                 string[] items = raw.Substring(1, raw.Length - 2).Split(',');
                 if (items.Length != count) throw new FormatException($"Expected {count} values.");
-                foreach (string item in items) Normalized(item.Trim(' ', '\t'), "values");
+                var values = new double[count];
+                for (int i = 0; i < count; i++)
+                    values[i] = Normalized(items[i].Trim(' ', '\t'), "values");
+                return values;
             }
 
             public void RequireEmpty()

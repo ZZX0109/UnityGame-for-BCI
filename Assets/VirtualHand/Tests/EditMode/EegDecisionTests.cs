@@ -151,11 +151,65 @@ namespace Neuralife.VirtualHand.Tests
             Refused(Class + "\n" + Legacy.Replace("2.5", "8.5"), 2);
         }
 
-        [TestCase("grip", "[0.64]")]
-        [TestCase("fingers", "[0,0.5,0.62,0.68,1]")]
-        public void RecognizesContinuousModesButNeverPlaysThem(string mode, string values)
+        static string Grip => Prefix.Replace("\"duration_s\":0.5", "\"duration_s\":0.125") +
+            "\"mode\":\"grip\",\"values\":[0.64]}";
+
+        [Test]
+        public void GripReusesTrialIdsAndMapsEachWindowDirectlyAt125Ms()
         {
-            string row = Prefix + "\"mode\":\"" + mode + "\",\"values\":" + values + "}";
+            var first = Grip.Replace("0.64", "0");
+            var middle = Grip.Replace("\"seq\":1", "\"seq\":2").Replace("4.5", "4.625");
+            var last = Grip.Replace("\"seq\":1", "\"seq\":3").Replace("4.5", "4.75").Replace("0.64", "1");
+            var data = Load(first + "\n" + middle + "\n" + last);
+            Assert.That(data.Mode, Is.EqualTo("grip"));
+            Assert.That(data.Count, Is.EqualTo(3));
+            Assert.That(data.Decisions.All(d => d.TrialId == "009-001" && d.Action == "GRIP" &&
+                d.Score == -1 && d.Duration == 0.125), Is.True);
+            CollectionAssert.AreEqual(new[] { 0d, 0.64, 1d }, data.Decisions.Select(d => d.Grip));
+            var open = PoseLibrary.Rest();
+            var fist = PoseLibrary.Fist();
+            var baseline = PoseLibrary.Point();
+            var target = new float[20];
+            var clock = new EegTimeline(data);
+            clock.Advance(4.5);
+            foreach (var expected in new[] { open, PoseLibrary.Lerp(open, fist, 0.64f), fist })
+            {
+                // Non-default class endpoints must have no effect on grip.
+                EegHandMapper.Map(clock.Current, open, fist, baseline, target, 0.1f, 0.4f, 0.8f);
+                CollectionAssert.AreEqual(expected, target);
+                clock.Advance(0.125);
+            }
+            Assert.That(clock.Finished, Is.True);
+            Assert.That(clock.Current, Is.Null);
+            Assert.That(clock.SkippedCount, Is.Zero);
+            Assert.That(Load(Class).Decisions[0].Grip, Is.EqualTo(-1));
+            Assert.That(Load(Legacy).Decisions[0].Grip, Is.EqualTo(-1));
+        }
+
+        [Test]
+        public void GripRejectsReferencesMalformedValuesMixedModesAndOverlaps()
+        {
+            foreach (string invalid in new[] { "[]", "0.7", "[0,1]", "[1.1]", "[-0.1]", "[NaN]",
+                "[1e999]", "[null]", "[\"0.5\"]", "[0.6,]" })
+                Refused(Grip.Replace("[0.64]", invalid));
+            Refused(Grip.Replace("prediction", "glove"));
+            Refused(Grip.Replace("prediction", "labels"));
+            Refused(Grip.Replace("}", ",\"grip_ref\":0.5}"));
+            Refused(Grip.Replace("}", ",\"score\":0.5}"));
+            Refused(Grip.Replace("\"R\"", "\"L\""));
+            Refused(Grip + "\n" + Second, 2);
+            Refused(Grip + "\n" + Grip.Replace("4.5", "4.625"), 2);
+            var next = Grip.Replace("\"seq\":1", "\"seq\":2");
+            Refused(Grip + "\n" + next, 2);
+            Refused(Grip + "\n" + next.Replace("4.5", "4.4"), 2);
+            Refused(Grip + "\n" + next.Replace("4.5", "4.624"), 2);
+        }
+
+        [Test]
+        public void RecognizesFiveFingerPredictionsButNeverPlaysThem()
+        {
+            const string values = "[0,0.5,0.62,0.68,1]";
+            string row = Prefix + "\"mode\":\"fingers\",\"values\":" + values + "}";
             StringAssert.Contains("not supported", Assert.Throws<IOException>(() => Load(row)).Message);
             foreach (string invalid in new[] { "[0,1]", "[1.1]", "[NaN]", "[1,0,1,0,-1]" })
             {

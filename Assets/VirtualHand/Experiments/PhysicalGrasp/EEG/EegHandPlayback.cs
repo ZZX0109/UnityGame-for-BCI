@@ -102,8 +102,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             if (waiting) return true;
             if (lab.PresetBusy || (menu && menu.ActiveSuite != null) || lab.HasGrasp)
                 return Refuse("请先结束预设、双手任务或持物操作");
-            if (!(speed >= 0.5f && speed <= 2 && openGrip >= 0 && openGrip < restGrip &&
-                  restGrip < closeGrip && closeGrip <= 1))
+            if (!(speed >= 0.5f && speed <= 2) || (Recording.Mode == "class" &&
+                !(openGrip >= 0 && openGrip < restGrip && restGrip < closeGrip && closeGrip <= 1)))
                 return Refuse("请检查倍率和张开、中立、握合的映射顺序");
             if (!lab.ManualMode && !lab.StartManualMode()) return Refuse("无法启动手动桌面");
             arms = lab.ManualArms;
@@ -299,9 +299,10 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             GUILayout.EndHorizontal();
 
             string source = Recording == null ? "未加载" :
-                $"{Recording.Dataset} · {Recording.Subject} · {Recording.Session} · {Recording.Run}";
+                $"{Recording.Dataset} · {Recording.Subject} · {Recording.Session} · {Recording.Run} · {Recording.Mode}";
             GUILayout.Label(source + $"    {Position:F2} s");
             GUILayout.Label(Current == null ? "NO_DATA" :
+                Current.Action == "GRIP" ? $"#{Current.Seq}  {Current.TrialId}   开合度 {Current.Grip:F3}" :
                 $"#{Current.Seq}  {Current.TrialId}   {Current.Action}   分数 {Current.Score:F3}");
             GUILayout.BeginHorizontal();
             GUI.enabled = gui && Recording != null && !waiting;

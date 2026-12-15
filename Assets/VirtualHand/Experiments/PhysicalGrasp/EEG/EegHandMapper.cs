@@ -27,6 +27,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 case "OPEN": grip = openGrip; break;
                 case "REST": grip = restGrip; break;
                 case "CLOSE": grip = closeGrip; break;
+                case "GRIP": grip = (float)current.Grip; break;
                 default: throw new ArgumentException("Unknown EEG prediction.");
             }
             if (!(grip >= 0f && grip <= 1f))
