@@ -1,6 +1,6 @@
 {
-  "sha256": "dfc7769ab377bf72e912dca8029bf9560f5009730136ccf01ed0cc69a56e1f74",
-  "bytes": 28313264,
+  "sha256": "e350e6254dc297f661b7221f475d57295da853009964fb220f10ca1ee93158c9",
+  "bytes": 28316044,
   "scene": "Assets/VirtualHand/Experiments/BareHandFreedom/BareHandContactCheck.unity",
   "platform": "Android",
   "runtime": "XRHands on OpenXR (configured, no device observation)",
@@ -14,5 +14,6 @@
     "lib/arm64-v8a/libopenxr_loader.so",
     "lib/arm64-v8a/libopenxr_pico.so"
   ],
-  "sceneInBuild": true
+  "sceneInBuild": true,
+  "buildReceipt": "tests/s2-apk.json"
 }

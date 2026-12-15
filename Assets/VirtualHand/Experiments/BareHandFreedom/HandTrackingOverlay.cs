@@ -34,6 +34,8 @@ namespace Neuralife.VirtualHand
             }
         }
 
+        internal void Hide() { raw.enabled=mapped.enabled=false; }
+
         internal void Draw(BareHandJointFrame frame, Transform[] joints, Transform space, bool visible)
         {
             raw.enabled = frame.ValidJointCount == BareHandJointFrame.JointCount;

@@ -350,8 +350,29 @@ namespace Neuralife.VirtualHand.Tests
             Assert.That(leftPalm.enabled && rightPalm.enabled, Is.True);
             Assert.That(Vector3.Distance(recovered.position, leftTrackedWrist.position), Is.LessThan(.001f));
             lab.dualArms.DrawOverlay(left, right);
-            Assert.That(Object.FindObjectsOfType<LineRenderer>().Count(line =>
-                line.enabled && line.sharedMaterial.shader.name == "Neuralife/HandTrackingOverlay"), Is.EqualTo(4));
+            var lines=Object.FindObjectsOfType<LineRenderer>().Where(line =>
+                line.enabled && line.sharedMaterial.shader.name == "Neuralife/HandTrackingOverlay").ToArray();
+            Assert.That(lines.Length, Is.EqualTo(4));
+            using(var audit=new System.IO.StringWriter())
+            {
+                lab.dualArms.WriteContactFrame(audit,left,right,2.0);
+                var frames=audit.ToString().Split(new[]{'\n'},System.StringSplitOptions.RemoveEmptyEntries);
+                Assert.AreEqual(2,frames.Length);
+                var row=JsonUtility.FromJson<BareHandDualArmRig.ContactFrame>(frames[0]);
+                Assert.AreEqual("Left",row.side);
+                Assert.AreEqual(26,row.rawBoneM.Length);
+                Assert.AreEqual(26,row.modelBoneM.Length);
+                Assert.AreEqual(left.Sequence,row.dynamicSequence);
+                Assert.Greater(row.rawPalmWidthM,.01f);
+                Assert.Greater(row.modelPalmWidthM,.01f);
+                Assert.AreEqual(26,row.preDisplay.Length);
+                Assert.AreEqual(26,row.corrected.Length);
+                Assert.True(row.isRigidOrigin);
+            }
+            lab.dualArms.HideOverlay();
+            Assert.IsTrue(lines.All(l=>!l.enabled));
+            lab.dualArms.DrawOverlay(left,right);
+            Assert.IsTrue(lines.All(l=>l.enabled));
             left.Clear();
             lab.dualArms.Apply(left, right);
             lab.dualArms.DrawOverlay(left, right);

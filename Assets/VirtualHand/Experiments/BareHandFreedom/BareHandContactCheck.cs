@@ -12,6 +12,13 @@ namespace Neuralife.VirtualHand
         public BareHandFreedomLab lab;
         public Transform space,cup;
         public bool captureOnApproach=true;
+        [Tooltip("Cyan XR joints, orange Elena joints. Display only.")]
+        public bool showSkeletons;
+        bool overlayDrawn;
+        void Update()
+        {
+            if(Input.GetKeyDown(KeyCode.F7)) showSkeletons=!showSkeletons;
+        }
         readonly bool[] near={false,false};
         readonly bool[] request={false,false};
         readonly long[] evidenceSequence={0,0};
@@ -47,7 +54,8 @@ namespace Neuralife.VirtualHand
         {
             public string schema="bare-check/2",source="XRHands",basis="tip_sphere",phase,side,status;
             public int step,frame,objectId=601,count;
-            public long epoch,dynamicSequence,renderSequence;
+            public long epoch,dynamicSequence,renderSequence,jointSequence;
+            public double sampleTime;
             public double t;
             public Matrix4x4 origin;
             public Pose target;
@@ -61,6 +69,7 @@ namespace Neuralife.VirtualHand
             public bool Pinch { get; private set; }
             public bool Accept(long origin,long sample,bool valid,float width,float separation)
             {
+                if(origin<epoch || origin<0 || sample<=0) return false;
                 if(origin!=epoch){last=-1;epoch=origin;Pinch=false;}
                 if(!valid || !(width>.01f && width<.25f) || !(separation>=0 && separation<.5f))
                 { Pinch=false; last=Math.Max(last,sample); return false; }
@@ -96,6 +105,8 @@ namespace Neuralife.VirtualHand
         void OnDisable()
         {
             Application.onBeforeRender-=Render;
+            if(overlayDrawn && lab && lab.dualArms) lab.dualArms.HideOverlay();
+            overlayDrawn=false;
             writer?.Dispose();
             writer=null;
             if(baked) Destroy(baked);
@@ -110,7 +121,11 @@ namespace Neuralife.VirtualHand
         }
         void LateUpdate()
         {
-            if(!lab.dualArms || (!Source.LeftFresh && !Source.RightFresh) || lastDisplay==Source.DynamicSequence) return;
+            if(!lab.dualArms) return;
+            if(showSkeletons) lab.dualArms.DrawOverlay(Source.Left,Source.Right);
+            else if(overlayDrawn) lab.dualArms.HideOverlay();
+            overlayDrawn=showSkeletons;
+            if((!Source.LeftFresh && !Source.RightFresh) || lastDisplay==Source.DynamicSequence) return;
             lastDisplay=Source.DynamicSequence;
             writer.WriteLine(JsonUtility.ToJson(Stamp("Dynamic")));
             lab.dualArms.WriteContactFrame(writer,Source.Left,Source.Right,Time.realtimeSinceStartupAsDouble);
@@ -123,13 +138,19 @@ namespace Neuralife.VirtualHand
             step++;
             bool moved=space.position!=origin || space.rotation!=rotation;
             if(moved){origin=space.position;rotation=space.rotation;originId++;}
-            bool l=Source.Left.IsTracked && Source.LeftFresh;
-            bool r=Source.Right.IsTracked && Source.RightFresh;
+            double now=Time.realtimeSinceStartupAsDouble;
+            bool l=Source.LeftFresh && Timely(Source.Left,now);
+            bool r=Source.RightFresh && Timely(Source.Right,now);
             if(!moved && l==leftValid && r==rightValid && last==Source.DynamicSequence) return;
             last=Source.DynamicSequence; leftValid=l;rightValid=r;
             Probe(0,Source.Left,Source.Right,l&&!moved,r&&!moved);
             Probe(1,Source.Right,Source.Left,r&&!moved,l&&!moved);
             if(step%50==0) writer.Flush();
+        }
+        internal static bool Timely(BareHandJointFrame frame,double now)
+        {
+            double age=now-frame.UpdatedAt;
+            return frame.IsTracked && age>=0 && age<.15 && frame.ValidJointCount==BareHandJointFrame.JointCount;
         }
         internal static Vector3 Center(BareHandJointFrame frame,int digit,Vector3 p,float r)
         {
@@ -141,12 +162,15 @@ namespace Neuralife.VirtualHand
             var row=Stamp("FixedUpdate");
             row.side=h==0?"Left":"Right";
             row.count=input.ValidJointCount;
+            row.sampleTime=input.IsTracked ? input.UpdatedAt : -1;
+            row.jointSequence=input.Sequence;
             row.status=!input.IsTracked?"lost":!fresh?"missing_or_origin_changed":"invalid_joint";
             input.TryGetJoint(XRHandJointID.IndexProximal,out var a);
             input.TryGetJoint(XRHandJointID.LittleProximal,out var b);
             row.width=Vector3.Distance(a.position,b.position);
-            bool valid=fresh && input.ValidJointCount==BareHandJointFrame.JointCount &&
-                Time.realtimeSinceStartupAsDouble-input.UpdatedAt<.15;
+            bool valid=fresh && Timely(input,row.t);
+            if(input.IsTracked && row.count!=BareHandJointFrame.JointCount) row.status="invalid_joint";
+            else if(input.IsTracked && !Timely(input,row.t)) row.status="stale_or_future";
             row.valid=gate[h].Accept(row.epoch,input.Sequence,valid,row.width,input.PinchDistanceM);
             row.pinch=gate[h].Pinch;
             row.crossGap=row.sameGap=-1;

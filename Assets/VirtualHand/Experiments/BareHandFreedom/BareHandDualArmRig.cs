@@ -68,10 +68,29 @@ namespace Neuralife.VirtualHand
             public int receivedFrame, calibration;
             public int[] trackingState;
             public float[] radii;
+            public float[] rawBoneM,modelBoneM;
+            public float rawPalmWidthM,modelPalmWidthM;
+            public Matrix4x4 trackingToWorld;
+            public string units="m";
+            public bool isRigidOrigin;
             public double receivedTime;
             public float mappingMs, beforeDepthMm, afterDepthMm, maxCorrectionMm;
         }
 
+        // XR joint indices: wrist, palm and five distinct finger chains.
+        // Never join a tip to the next metacarpal. Missing spans stay -1.
+        internal static float[] BoneSpans(Pose[] joints,bool[] visible)
+        {
+            var lengths=new float[joints.Length];
+            for(int i=0;i<joints.Length;i++)
+            {
+                int parent=i==0?-1:(i==1 || i==2 || i==6 || i==11 || i==16 || i==21)?0:i-1;
+                lengths[i]=parent<0 || (visible!=null && (!visible[i] || !visible[parent]))?
+                    -1f:Vector3.Distance(joints[i].position,joints[parent].position);
+            }
+            return lengths;
+        }
+        internal void HideOverlay() { _left?.HideOverlay(); _right?.HideOverlay(); }
         Material overlayMaterial;
         internal void DrawOverlay(BareHandJointFrame left, BareHandJointFrame right)
         {
@@ -299,6 +318,7 @@ namespace Neuralife.VirtualHand
             }
 
             HandTrackingOverlay overlay;
+            internal void HideOverlay()=>overlay?.Hide();
             internal void Draw(BareHandJointFrame input, Material material)
             {
                 if (overlay == null) overlay = new HandTrackingOverlay(_space, material);
@@ -345,6 +365,16 @@ namespace Neuralife.VirtualHand
                     sample.model[i] = new Pose(_space.InverseTransformPoint(joint.position),
                         toTracking * joint.rotation);
                 }
+                int index=XRHandJointID.IndexProximal.ToIndex();
+                int little=XRHandJointID.LittleProximal.ToIndex();
+                sample.trackingToWorld=_space.localToWorldMatrix;
+                sample.isRigidOrigin=(_space.lossyScale-Vector3.one).sqrMagnitude<1e-8f;
+                sample.rawBoneM=BoneSpans(sample.tracked,sample.valid);
+                sample.modelBoneM=_visible?BoneSpans(sample.model,null):null;
+                sample.rawPalmWidthM=sample.valid[index] && sample.valid[little]?
+                    Vector3.Distance(sample.tracked[index].position,sample.tracked[little].position):-1f;
+                sample.modelPalmWidthM=_visible?
+                    Vector3.Distance(sample.model[index].position,sample.model[little].position):-1f;
                 writer.WriteLine(JsonUtility.ToJson(sample));
             }
         }

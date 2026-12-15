@@ -1,0 +1,13 @@
+{
+  "tag": "s2-apk",
+  "shutdownTimeout": false,
+  "platform": "EditMode",
+  "assembly": "Neuralife.VirtualHand.Tests;Neuralife.EyeTracking.EditTests",
+  "filter": "",
+  "method": "Neuralife.VirtualHand.Editor.BareHandFreedomLabBuilder.BuildContactCheck",
+  "target": "Android",
+  "head": "42081c6323d999a3542a748b72740f84a7343f74",
+  "started": "2026-12-15T04:31:49.9294642Z",
+  "exitCode": 0,
+  "logSha256": "36A56A1A8B3DFABD3DF5C7138F164AB89C59C3BBCCFE3FAF133474C924F73187"
+}
