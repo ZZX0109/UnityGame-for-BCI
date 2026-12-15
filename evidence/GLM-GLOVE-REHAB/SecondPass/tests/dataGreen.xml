@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="14" result="Passed" total="14" passed="14" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-15 05:21:45Z" end-time="2026-12-15 05:21:47Z" duration="2.2527405">
+  <test-suite type="TestSuite" id="1992" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="866" result="Passed" start-time="2026-12-15 05:21:45Z" end-time="2026-12-15 05:21:47Z" duration="2.252741" total="14" passed="14" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="2967" name="Neuralife.VirtualHand.Tests.dll" fullname="C:/Users/Ait/.codex/worktrees/glove-g14-1215/UnityGame-for-BCI/Library/ScriptAssemblies/Neuralife.VirtualHand.Tests.dll" runstate="Runnable" testcasecount="816" result="Passed" start-time="2026-12-15 05:21:45Z" end-time="2026-12-15 05:21:47Z" duration="2.245032" total="14" passed="14" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="59772" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+      </properties>
+      <test-suite type="TestFixture" id="2058" name="GloveSecondPassTests" fullname="GloveSecondPassTests" classname="GloveSecondPassTests" runstate="Runnable" testcasecount="14" result="Passed" start-time="2026-12-15 05:21:45Z" end-time="2026-12-15 05:21:47Z" duration="2.239730" total="14" passed="14" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-case id="2059" name="B01_B02_ReadOnly" fullname="GloveSecondPassTests.B01_B02_ReadOnly" methodname="B01_B02_ReadOnly" classname="GloveSecondPassTests" runstate="Runnable" seed="1182551672" result="Passed" start-time="2026-12-15 05:21:45Z" end-time="2026-12-15 05:21:45Z" duration="0.086858" asserts="0">
+          <properties />
+        </test-case>
+        <test-case id="2060" name="B03_B04_Comparable" fullname="GloveSecondPassTests.B03_B04_Comparable" methodname="B03_B04_Comparable" classname="GloveSecondPassTests" runstate="Runnable" seed="953092411" result="Passed" start-time="2026-12-15 05:21:45Z" end-time="2026-12-15 05:21:45Z" duration="0.386756" asserts="0">
+          <properties />
+        </test-case>
+        <test-suite type="ParameterizedMethod" id="2064" name="B05_B14_B15_Interrupted" fullname="GloveSecondPassTests.B05_B14_B15_Interrupted" classname="GloveSecondPassTests" runstate="Runnable" testcasecount="3" result="Passed" start-time="2026-12-15 05:21:45Z" end-time="2026-12-15 05:21:46Z" duration="0.742522" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-case id="2061" name="B05_B14_B15_Interrupted(30)" fullname="GloveSecondPassTests.B05_B14_B15_Interrupted(30)" methodname="B05_B14_B15_Interrupted" classname="GloveSecondPassTests" runstate="Runnable" seed="261318693" result="Passed" start-time="2026-12-15 05:21:45Z" end-time="2026-12-15 05:21:45Z" duration="0.247830" asserts="0">
+            <properties />
+          </test-case>
+          <test-case id="2062" name="B05_B14_B15_Interrupted(60)" fullname="GloveSecondPassTests.B05_B14_B15_Interrupted(60)" methodname="B05_B14_B15_Interrupted" classname="GloveSecondPassTests" runstate="Runnable" seed="997302334" result="Passed" start-time="2026-12-15 05:21:45Z" end-time="2026-12-15 05:21:45Z" duration="0.233987" asserts="0">
+            <properties />
+          </test-case>
+          <test-case id="2063" name="B05_B14_B15_Interrupted(90)" fullname="GloveSecondPassTests.B05_B14_B15_Interrupted(90)" methodname="B05_B14_B15_Interrupted" classname="GloveSecondPassTests" runstate="Runnable" seed="1586635204" result="Passed" start-time="2026-12-15 05:21:45Z" end-time="2026-12-15 05:21:46Z" duration="0.256532" asserts="0">
+            <properties />
+          </test-case>
+        </test-suite>
+        <test-suite type="ParameterizedMethod" id="2070" name="B06_B07_Integrity" fullname="GloveSecondPassTests.B06_B07_Integrity" classname="GloveSecondPassTests" runstate="Runnable" testcasecount="5" result="Passed" start-time="2026-12-15 05:21:46Z" end-time="2026-12-15 05:21:47Z" duration="0.964153" total="5" passed="5" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-case id="2065" name="B06_B07_Integrity(&quot;raw&quot;)" fullname="GloveSecondPassTests.B06_B07_Integrity(&quot;raw&quot;)" methodname="B06_B07_Integrity" classname="GloveSecondPassTests" runstate="Runnable" seed="1368771617" result="Passed" start-time="2026-12-15 05:21:46Z" end-time="2026-12-15 05:21:46Z" duration="0.201880" asserts="0">
+            <properties />
+            <output><![CDATA[VERIFY raw samples.csv:81 预期 filteredR[0]=0.7081285
+]]></output>
+          </test-case>
+          <test-case id="2066" name="B06_B07_Integrity(&quot;source&quot;)" fullname="GloveSecondPassTests.B06_B07_Integrity(&quot;source&quot;)" methodname="B06_B07_Integrity" classname="GloveSecondPassTests" runstate="Runnable" seed="1134832708" result="Passed" start-time="2026-12-15 05:21:46Z" end-time="2026-12-15 05:21:46Z" duration="0.175087" asserts="0">
+            <properties />
+            <output><![CDATA[VERIFY source samples.csv:81 预期 sourceId/role desktop
+]]></output>
+          </test-case>
+          <test-case id="2067" name="B06_B07_Integrity(&quot;tail&quot;)" fullname="GloveSecondPassTests.B06_B07_Integrity(&quot;tail&quot;)" methodname="B06_B07_Integrity" classname="GloveSecondPassTests" runstate="Runnable" seed="385755981" result="Passed" start-time="2026-12-15 05:21:46Z" end-time="2026-12-15 05:21:46Z" duration="0.194899" asserts="0">
+            <properties />
+            <output><![CDATA[VERIFY tail events.csv:15 预期 11.416666666666666,complete,Confirm,2,3,0,,,no_device_evidence
+]]></output>
+          </test-case>
+          <test-case id="2068" name="B06_B07_Integrity(&quot;events&quot;)" fullname="GloveSecondPassTests.B06_B07_Integrity(&quot;events&quot;)" methodname="B06_B07_Integrity" classname="GloveSecondPassTests" runstate="Runnable" seed="106883313" result="Passed" start-time="2026-12-15 05:21:46Z" end-time="2026-12-15 05:21:47Z" duration="0.195156" asserts="0">
+            <properties />
+            <output><![CDATA[VERIFY events events.csv:16 预期 11.416666666666666,complete,Complete,3,3,0,,,no_device_evidence
+]]></output>
+          </test-case>
+          <test-case id="2069" name="B06_B07_Integrity(&quot;result&quot;)" fullname="GloveSecondPassTests.B06_B07_Integrity(&quot;result&quot;)" methodname="B06_B07_Integrity" classname="GloveSecondPassTests" runstate="Runnable" seed="1751105178" result="Passed" start-time="2026-12-15 05:21:47Z" end-time="2026-12-15 05:21:47Z" duration="0.195372" asserts="0">
+            <properties />
+            <output><![CDATA[VERIFY result result.json:1 预期 count/metrics
+]]></output>
+          </test-case>
+        </test-suite>
+        <test-case id="2071" name="B08_B09_B10_Atomic" fullname="GloveSecondPassTests.B08_B09_B10_Atomic" methodname="B08_B09_B10_Atomic" classname="GloveSecondPassTests" runstate="Runnable" seed="736610591" result="Passed" start-time="2026-12-15 05:21:47Z" end-time="2026-12-15 05:21:47Z" duration="0.017274" asserts="0">
+          <properties />
+        </test-case>
+        <test-case id="2072" name="B11_Intersection" fullname="GloveSecondPassTests.B11_Intersection" methodname="B11_Intersection" classname="GloveSecondPassTests" runstate="Runnable" seed="1090314485" result="Passed" start-time="2026-12-15 05:21:47Z" end-time="2026-12-15 05:21:47Z" duration="0.001782" asserts="0">
+          <properties />
+        </test-case>
+        <test-case id="2073" name="B12_B13_Drain" fullname="GloveSecondPassTests.B12_B13_Drain" methodname="B12_B13_Drain" classname="GloveSecondPassTests" runstate="Runnable" seed="1379693910" result="Passed" start-time="2026-12-15 05:21:47Z" end-time="2026-12-15 05:21:47Z" duration="0.026441" asserts="0">
+          <properties />
+        </test-case>
+        <test-case id="2074" name="R04_KeepIncomplete" fullname="GloveSecondPassTests.R04_KeepIncomplete" methodname="R04_KeepIncomplete" classname="GloveSecondPassTests" runstate="Runnable" seed="1469112205" result="Passed" start-time="2026-12-15 05:21:47Z" end-time="2026-12-15 05:21:47Z" duration="0.005716" asserts="0">
+          <properties />
+        </test-case>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

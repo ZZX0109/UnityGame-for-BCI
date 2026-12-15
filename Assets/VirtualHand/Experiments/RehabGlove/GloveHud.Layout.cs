@@ -150,7 +150,8 @@ namespace Neuralife.VirtualHand.RehabGlove
             ActionButton(p, "Replay", "回放本次", 48, 525, 264, 43, () => Play(Folder));
             ActionButton(p, "Baseline", "保存基线", 48, 578, 130, 43, () => Compare(true));
             ActionButton(p, "Compare", "前后对比", 186, 578, 126, 43, () => Compare(false));
-            ActionButton(p, "Again", "再次训练", 48, 633, 264, 47, ResetPage, true);
+            ActionButton(p,"Pick","选择基线",48,633,130,47,SelectBaseline);
+            ActionButton(p, "Again", "再次训练", 186, 633, 126, 47, ResetPage, true);
             playback = Group("Review"); p = playback.transform;
             stopReplay = ActionButton(p, "StopReplay", "暂停", 48, 480, 126, 45, Pause);
             ActionButton(p, "Restart", "重播", 186, 480, 126, 45, () => Play(Folder));

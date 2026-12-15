@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="4" result="Passed" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-15 05:18:30Z" end-time="2026-12-15 05:18:52Z" duration="21.6023007">
+  <test-suite type="TestSuite" id="1000" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="161" result="Passed" start-time="2026-12-15 05:18:30Z" end-time="2026-12-15 05:18:52Z" duration="21.602301" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1203" name="Neuralife.VirtualHand.PlayTests.dll" fullname="C:/Users/Ait/.codex/worktrees/glove-g14-1215/UnityGame-for-BCI/Library/ScriptAssemblies/Neuralife.VirtualHand.PlayTests.dll" runstate="Runnable" testcasecount="161" result="Passed" start-time="2026-12-15 05:18:30Z" end-time="2026-12-15 05:18:52Z" duration="21.594902" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="55680" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <test-suite type="TestFixture" id="1006" name="GloveExperienceTests" fullname="GloveExperienceTests" classname="GloveExperienceTests" runstate="Runnable" testcasecount="3" result="Passed" start-time="2026-12-15 05:18:30Z" end-time="2026-12-15 05:18:51Z" duration="21.052705" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-case id="1007" name="Entry" fullname="GloveExperienceTests.Entry" methodname="Entry" classname="GloveExperienceTests" runstate="Runnable" seed="1063227067" result="Passed" start-time="2026-12-15 05:18:30Z" end-time="2026-12-15 05:18:43Z" duration="12.912589" asserts="0">
+          <properties>
+            <property name="_JOINTYPE" value="UnityCombinatorial" />
+          </properties>
+          <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+Rig ElenaHand_L parent Left wrist wrist Left wrist skin 
+Rig ElenaHand_R parent Right wrist wrist Right wrist skin 
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+Rig ElenaHand_L parent Left wrist wrist Left wrist skin 
+Rig ElenaHand_R parent Right wrist wrist Right wrist skin 
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+Rig ElenaHand_L parent Left wrist wrist Left wrist skin 
+Rig ElenaHand_R parent Right wrist wrist Right wrist skin 
+]]></output>
+        </test-case>
+        <test-case id="1008" name="ReadOnlyContract" fullname="GloveExperienceTests.ReadOnlyContract" methodname="ReadOnlyContract" classname="GloveExperienceTests" runstate="Runnable" seed="1272924545" result="Passed" start-time="2026-12-15 05:18:43Z" end-time="2026-12-15 05:18:51Z" duration="8.131261" asserts="0">
+          <properties>
+            <property name="_JOINTYPE" value="UnityCombinatorial" />
+          </properties>
+          <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+Rig ElenaHand_L parent Left wrist wrist Left wrist skin 
+Rig ElenaHand_R parent Right wrist wrist Right wrist skin 
+]]></output>
+        </test-case>
+      </test-suite>
+      <test-suite type="TestFixture" id="1010" name="GloveIntegrityProbe" fullname="GloveIntegrityProbe" classname="GloveIntegrityProbe" runstate="Runnable" testcasecount="3" result="Passed" start-time="2026-12-15 05:18:51Z" end-time="2026-12-15 05:18:52Z" duration="0.536418" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-case id="1012" name="ExactInput" fullname="GloveIntegrityProbe.ExactInput" methodname="ExactInput" classname="GloveIntegrityProbe" runstate="Runnable" seed="556503829" result="Passed" start-time="2026-12-15 05:18:51Z" end-time="2026-12-15 05:18:51Z" duration="0.033396" asserts="0">
+          <properties>
+            <property name="_JOINTYPE" value="UnityCombinatorial" />
+          </properties>
+        </test-case>
+        <test-case id="1011" name="ProtectLoadedEndpoints" fullname="GloveIntegrityProbe.ProtectLoadedEndpoints" methodname="ProtectLoadedEndpoints" classname="GloveIntegrityProbe" runstate="Runnable" seed="997535350" result="Passed" start-time="2026-12-15 05:18:51Z" end-time="2026-12-15 05:18:52Z" duration="0.500428" asserts="0">
+          <properties>
+            <property name="_JOINTYPE" value="UnityCombinatorial" />
+          </properties>
+          <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+Rig ElenaHand_L parent Left wrist wrist Left wrist skin 
+Rig ElenaHand_R parent Right wrist wrist Right wrist skin 
+B08 reloaded=.90 candidate=.56 active=0.9
+]]></output>
+        </test-case>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

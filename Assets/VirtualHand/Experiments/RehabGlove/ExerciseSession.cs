@@ -19,12 +19,30 @@ namespace Neuralife.VirtualHand.RehabGlove
         public float smoothing, maxRate;
         public FitProfile primaryFit, secondaryFit;
         public string wear = "default";
+        public string subject="DEMO01",role="capture",policy="continuous-v2",mapping="Elena-2",clock="source-intersection-v2";
+        public bool allowRecovery,contact;
+        public string geometry="fixed-2";
+        public string Signature
+        {
+            get
+            {
+                var c=(SessionInfo)MemberwiseClone();c.id="";
+                return SessionFiles.HashText(JsonUtility.ToJson(c));
+            }
+        }
         public string Match => wear + "_" + hand + "_" + task + "_" + kind + "_" + source + "_" + unit + "_" + calibration + "_" + assist;
     }
 
     public sealed class ExerciseSession
     {
         public readonly SessionInfo Info;
+        public readonly TrialLedger Ledger=new();
+        readonly BimanualClock pair=new();
+        public string Feedback {get;private set;}="";
+        public double LastOverlap {get;private set;}
+        public void End(string reason)=>Ledger.End(reason);
+        public bool Legacy {get;}
+        
         public int Done { get; private set; }
         public int Interruptions { get; private set; }
         public Phase Stage { get; private set; }
@@ -35,12 +53,13 @@ namespace Neuralife.VirtualHand.RehabGlove
         public string Reason { get; private set; } = "";
         GloveFrame pendingPrimary, pendingOther;
         double previous = double.NaN, other = double.NaN, lapse;
-        public ExerciseSession(SessionInfo info) { Info = info; }
+        public ExerciseSession(SessionInfo info,bool legacy=false) { Info = info; Legacy=legacy; }
         public float Fraction => Mathf.Clamp01((float)Held / Info.hold);
         public void Break(string reason)
         {
             if (Stage == Phase.Complete) return;
             if (Reason.Length == 0 && reason != "pause") Interruptions++;
+            Ledger.End(reason);pair.Reset();LastOverlap=0;
             pendingPrimary = pendingOther = null;
             Reason = reason;
             previous = other = double.NaN;
@@ -102,7 +121,9 @@ namespace Neuralife.VirtualHand.RehabGlove
                     Skew = Math.Abs(a.TimeS - b.TimeS);
                     if (Skew > Info.skew || !double.IsNaN(other) && (b.TimeS <= other || b.TimeS - other > Info.maxAge))
                     { Break("unpaired"); return; }
-                    if (!double.IsNaN(other)) dt = Math.Min(dt, b.TimeS - other);
+                    if (Legacy) { if(!double.IsNaN(other))dt=Math.Min(dt,b.TimeS-other); }
+                    else dt=pair.Advance(a.TimeS,b.TimeS);
+                    LastOverlap=dt; Ledger.Paired+=dt;
                     other = b.TimeS;
                     float opposite = Mean(b.Bend);
                     Difference = Math.Abs(mean - opposite);
@@ -111,28 +132,39 @@ namespace Neuralife.VirtualHand.RehabGlove
                     break;
             }
             previous = a.TimeS; Reason = "";
+            Feedback=Info.task==Exercise.Cup?(mean>.85f?"握合过度":mean<.45f?"低于持杯范围":"保持区间"):
+                Info.task==Exercise.Finger && !good && !open?"非目标指联动或弯曲不足":
+                Info.task==Exercise.Opposition && !good && !open?"请只弯拇指和食指":"";
+            Ledger.Observe(a,Stage,open,good,Info.task==Exercise.Finger?Done:-1,lapse==0?dt:0);
+            var trial=Ledger.Current;
             switch (Stage)
             {
                 case Phase.Open: if (open) Stage = Phase.Approach; break;
-                case Phase.Approach: if (good) Stage = Phase.Hold; break;
+                case Phase.Approach:
+                    if(good) {Stage=Phase.Hold;pair.Reset();if(both)pair.Advance(a.TimeS,b.TimeS);}
+                    else if(open && trial!=null)Ledger.End("below_target");
+                    break;
                 case Phase.Hold:
                     if (!good)
                     {
-                        lapse += dt;
-                        if (Info.task != Exercise.Cup || lapse > Info.grace) { Held = lapse = 0; Stage = Phase.Approach; }
+                        Ledger.ResetSegment();lapse += dt;
+                        if (Info.task != Exercise.Cup || lapse > Info.grace)
+                        { Held = lapse = 0; Stage = Phase.Approach;Ledger.End(Info.task==Exercise.Cup?"slip":"short_hold"); }
                     }
                     else
                     {
-                        if (lapse == 0) Held += dt;
+                        if (lapse == 0) {Held += dt;if(both)Ledger.JointHold+=dt;}
                         lapse = 0;
-                        if (Held + 1e-6 >= Info.hold) { Stage = Phase.Release; Held = 0; }
+                        if (Held + 1e-6 >= Info.hold) { Stage = Phase.Release; Held = 0; if(trial!=null)trial.qualified=a.TimeS; }
                     }
                     break;
-                case Phase.Release: if (open) Stage = Phase.Confirm; break;
+                case Phase.Release:
+                    if(open){Stage=Phase.Confirm;if(trial!=null)trial.release=a.TimeS;pair.Reset();if(both)pair.Advance(a.TimeS,b.TimeS);}
+                    break;
                 case Phase.Confirm:
                     if (!open) { Held = 0; Stage = Phase.Release; }
                     else if ((Held += dt) + 1e-6 >= Info.hold)
-                    { Held = 0; Stage = ++Done >= Info.goal ? Phase.Complete : Phase.Approach; }
+                    { Ledger.End("complete"); Held = 0; Stage = ++Done >= Info.goal ? Phase.Complete : Phase.Approach; }
                     break;
             }
         }
@@ -153,7 +185,11 @@ namespace Neuralife.VirtualHand.RehabGlove
         {
             frame = null;
             if (offline || info.kind == InputKind.Mirror && side != info.hand) return false;
-            if (info.kind == InputKind.Wave) return wave.TryReadFrame(side, t, out frame);
+            if (info.kind == InputKind.Wave)
+            {
+                if(!wave.TryReadFrame(side,t,out frame))return false;
+                frame.SourceId=Name; frame.Role=info.kind.ToString();return true;
+            }
             frame = GloveFrame.Neutral(side, t, Provenance, Name);
             frame.Sequence = (long)(t * 1000000) + 1;
             frame.Origin = Provenance;

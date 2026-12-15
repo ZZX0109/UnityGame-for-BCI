@@ -10,6 +10,7 @@ namespace Neuralife.VirtualHand.Tests
     public sealed class RehabGloveFirstPassTests
     {
         const string Evidence = "BuildOutput/G1Regression/";
+        [OneTimeSetUp] public void Isolate(){Directory.CreateDirectory(Evidence);}
         const SeatedHandSide R = SeatedHandSide.Right, L = SeatedHandSide.Left;
         static GloveFrame Frame(double t, float x = 0, SeatedHandSide side = R)
         {

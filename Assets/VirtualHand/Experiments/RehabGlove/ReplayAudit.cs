@@ -1,0 +1,134 @@
+using System;
+using System.IO;
+using System.Globalization;
+using UnityEngine;
+
+namespace Neuralife.VirtualHand.RehabGlove
+{
+    // Verify file integrity first, then reproduce the observation path independently of the display columns.
+    sealed class ReplayAudit : IDisposable
+    {
+        readonly ExerciseSession score;
+        SessionInfo Info=>score.Info;
+        readonly ObservationPipeline pipeline;
+        readonly StreamReader events,poses,trials;
+        readonly GlovePerformanceAnalyzer metrics;
+        readonly long[] seq=new long[2];
+        readonly double[] stamps={double.NaN,double.NaN};
+        readonly int[] epochs=new int[2];
+        readonly float[] bounded=new float[5],channels=new float[20];
+        string last="";
+        int eventLine=1;
+        readonly int main;
+        public ReplayAudit(string dir,ExerciseSession session)
+        {
+            score=session;
+            main=Info.hand==SeatedHandSide.Left?0:1;
+            pipeline=new ObservationPipeline(Info.smoothing);
+            metrics=new GlovePerformanceAnalyzer(Info.hand,Info.kind==InputKind.Sensor?GloveProvenance.Measured:GloveProvenance.Preset);
+            try
+            {
+                events=File.OpenText(Path.Combine(dir,"events.csv"));poses=File.OpenText(Path.Combine(dir,"poses.csv"));
+                trials=File.OpenText(Path.Combine(dir,"trials.csv"));
+                Check(events.ReadLine()==PracticeLog.EventHeader&&poses.ReadLine()==PracticeLog.PoseHeader&&trials.ReadLine()==TrialLedger.Header,"CSV header",1,"schema");
+                Event(0,"start");
+            }
+            catch{Dispose();throw;}
+        }
+        public void Dispose(){events?.Dispose();poses?.Dispose();trials?.Dispose();}
+        static void Check(bool ok,string file,int n,string expected)
+        {
+            if(!ok)throw new InvalidDataException($"{file}:{n} 预期 {expected}");
+        }
+        void Event(double t,string name)
+        {
+            string expected=PracticeLog.EventLine(score,t,name,true);
+            Check(events.ReadLine()==expected,"events.csv",++eventLine,expected);
+        }
+        static double D(string s)=>double.Parse(s,CultureInfo.InvariantCulture);
+        static void Vector(string text,float[] expected,int n,string label,string file="poses.csv")
+        {
+            var parts=text.Split('|');
+            Check(parts.Length==expected.Length,file,n,label);
+            for(int j=0;j<expected.Length;j++)
+                if(!(Math.Abs(D(parts[j])-expected[j])<=1e-5))Check(false,file,n,$"{label}[{j}]={expected[j]:R}");
+        }
+        public void Apply(string[] r,int n,double t,float[] l,float[] right,float[] dl,float[] dr,float[] cl,float[] cr)
+        {
+            var p=poses.ReadLine()?.Split(',');
+            Check(p?.Length==15&&p[0]==r[0]&&p[12]=="fixed"&&p[13]==Info.mapping,"poses.csv",n,"time/map");
+            Check(r[33]==Info.id&&r[30]==(Info.kind==InputKind.Mirror?GloveMirror.Other(Info.hand).ToString():""),"samples.csv",n,"session/role");
+            GloveFrame Read(int i,float[] raw)
+            {
+                int start=4+4*i;
+                if(raw==null)
+                {
+                    Check(r[14+i]==""&&r[start]==""&&p[1+i]==""&&p[5+i]=="","samples.csv",n,"missing");
+                    return null;
+                }
+                var side=i==0?SeatedHandSide.Left:SeatedHandSide.Right;
+                var origin=Info.kind==InputKind.Sensor?GloveProvenance.Measured:GloveProvenance.Preset;
+                int epoch=int.Parse(r[31+i]);
+                var f=GloveFrame.Neutral(side,D(r[start]),origin,Uri.UnescapeDataString(r[28+i]));
+                f.Bend=raw;f.Sequence=long.Parse(r[start+2]);f.ReceivedS=D(r[start+1]);f.ValidMask=int.Parse(r[start+3]);
+                f.Role=Uri.UnescapeDataString(r[26+i]);
+                Check(f.Sane()&&f.SourceId==Info.source&&f.ReceivedS>=f.TimeS&&r[24+i]==origin.ToString()&&
+                    (Info.kind==InputKind.Sensor||f.Role==Info.kind.ToString()),"samples.csv",n,"sourceId/role "+Info.source);
+                if(epoch!=epochs[i])
+                {
+                    Check(epoch>epochs[i],"samples.csv",n,"connection epoch");
+                    pipeline.Reset(i);epochs[i]=epoch;seq[i]=0;stamps[i]=double.NaN;
+                }
+                Check(f.Sequence>seq[i]&&(double.IsNaN(stamps[i])||f.TimeS>stamps[i])&&r[start+2]==p[1+i],"samples.csv",n,"sequence/time");
+                if(f.TimeS-stamps[i]>Info.maxAge)pipeline.Reset(i);
+                seq[i]=f.Sequence;stamps[i]=f.TimeS;
+                var fit=i==main?Info.primaryFit:Info.secondaryFit;
+                var value=pipeline.Process(f,fit,Info.maxRate);
+                Vector(r[14+i],value.Bend,n,i==1?"filteredR":"filteredL","samples.csv");
+                Vector(p[3+i],pipeline.Smooth[i],n,"smooth");
+                Vector(p[5+i],value.Bend,n,"normalized");
+                Vector(p[7+i],value.Bend,n,"display");
+                Vector(r[16+i],value.Bend,n,"display","samples.csv");
+                ObservationPipeline.Present(value.Bend,fit,Info.task,bounded,channels);
+                Vector(r[22+i],channels,n,"channels","samples.csv");
+                Vector(p[9+i],channels,n,"channels");
+                if(i==main)metrics.Observe(f);
+                return value;
+            }
+            var a=Read(0,l);var b=Read(1,right);
+            string reason=r[1];
+            if(reason=="pause"||reason=="disconnect"||reason=="device_lost"||reason=="invalid"||reason=="stale"||reason=="epoch"||reason=="overflow"||reason=="order"||reason=="missing")
+            {
+                score.Break(reason);
+                for(int i=0;i<2;i++) pipeline.Reset(i);
+            }
+            else
+            {
+                var expected=score.Ingest(main==0?a:b,main==0?b:a);
+                Check(expected==reason,"samples.csv",n,"reason "+expected);
+            }
+            Check(r[34]==score.Ledger.Number.ToString(),"samples.csv",n,"trialId");
+            string state=reason+"."+score.Stage;
+            if(state!=last){Event(t,reason==""?"advance":reason);last=state;}
+        }
+        public void Complete(Summary result)
+        {
+            score.End(result.end);
+            Event(result.seconds,result.end);
+            Check(events.ReadLine()==null&&poses.ReadLine()==null,"events.csv/poses.csv",eventLine,"end of stream");
+            var m=metrics.Build();
+            Check(result.samples==m.FrameCount&&result.pairs==m.ValidPairs&&score.Ledger.Rows.Count==result.attempts&&
+                result.count==score.Done&&result.interruptions==score.Interruptions&&
+                result.contactCount==(Info.contact?score.Done:0)&&result.flexCount==(Info.contact?0:score.Done)&&
+                Math.Abs(result.pairedSeconds-score.Ledger.Paired)<1e-5&&Math.Abs(result.jointHold-score.Ledger.JointHold)<1e-5,"result.json",1,"count/metrics");
+            if(result.samples>0)
+            {
+                Check(result.rawSpan?.Length==5,"result.json",1,"span");
+                for(int i=0;i<5;i++)Check(Math.Abs(m.Rom[i]-result.rawSpan[i])<1e-5,"result.json",1,"span "+i);
+            }
+            foreach(var trial in score.Ledger.Rows)
+                Check(trials.ReadLine()==trial.Csv(),"trials.csv",trial.id+1,trial.Csv());
+            Check(trials.ReadLine()==null,"trials.csv",result.attempts+2,"end of trials");
+        }
+    }
+}

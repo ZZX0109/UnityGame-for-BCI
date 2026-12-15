@@ -1,4 +1,6 @@
 using System;
+using System.IO;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace Neuralife.VirtualHand.RehabGlove
@@ -22,38 +24,108 @@ namespace Neuralife.VirtualHand.RehabGlove
     }
 
     // Adapter boundary for already decoded, normalized observations. No transport or device writes.
+    // Each hand is a bounded FIFO. Producer threads never touch a Unity object.
     public sealed class ReadOnlyGlove : IGloveDataSource
     {
-        readonly GloveFrame[] pending = new GloveFrame[2];
+        readonly Queue<GloveFrame>[] pending = { new(), new() };
+        readonly long[] last = new long[2];
+        readonly double[] stamps = new double[2];
+        readonly int capacity;
         public string Name { get; }
         volatile bool connected;
         public bool IsConnected => connected;
         public GloveProvenance Provenance => GloveProvenance.Measured;
         public int Overwrites { get; private set; }
-        public ReadOnlyGlove(string name) { Name = name; }
-        public void Connect() { lock (pending) connected = true; }
-        public void Disconnect() { lock (pending) { connected = false; Array.Clear(pending, 0, 2); } }
-        public bool Submit(GloveFrame f)
+        public int Peak { get; private set; }
+        public int Epoch { get; private set; }
+        public int Rejected { get; private set; }
+        public string LatestIssue { get; private set; } = "";
+        public int Pending { get { lock(pending) return Math.Max(pending[0].Count,pending[1].Count); } }
+        public ReadOnlyGlove(string name, int capacity = 512)
         {
-            if (f == null || !f.Sane() || f.Mirror || f.Provenance != Provenance || f.SourceId != Name ||
-               f.Sequence <= 0 || f.ReceivedS < f.TimeS || (f.Hand != SeatedHandSide.Left && f.Hand != SeatedHandSide.Right)) return false;
+            Name = name;
+            this.capacity = capacity > 1 ? capacity : throw new ArgumentOutOfRangeException(nameof(capacity));
+        }
+        public void Connect()
+        {
             lock (pending)
             {
-                if (!IsConnected) return false;
+                if (connected) return;
+                Epoch++;
+                Array.Clear(last, 0, 2);
+                connected = true;
+            }
+        }
+        public void Discard() { lock (pending) foreach (var q in pending) q.Clear(); }
+        public void Disconnect() { lock (pending) { connected = false; Discard(); } }
+        bool Reject(string reason) { Rejected++; LatestIssue = reason; return false; }
+        public bool Submit(GloveFrame f)
+        {
+            lock(pending)
+            {
+                if (!connected) return Reject("disconnected");
+                if (f == null || f.SourceId != Name || f.Hand != SeatedHandSide.Left && f.Hand != SeatedHandSide.Right)
+                    return Reject("source");
                 int i = f.Hand == SeatedHandSide.Left ? 0 : 1;
-                if (pending[i] != null) { if (pending[i].Sequence >= f.Sequence) return false; Overwrites++; }
-                pending[i] = f.Clone();
-                return true;
+                var q = pending[i];
+                bool invalid = !f.Sane() || f.Mirror || f.Provenance != Provenance || f.Sequence <= 0 ||
+                    f.ReceivedS < f.TimeS || f.TimeS < 0 || f.Epoch != 0 && f.Epoch != Epoch;
+                if (!invalid && last[i] == f.Sequence) return Reject("duplicate");
+                string fault = invalid ? "invalid" : last[i] != 0 && (f.Sequence < last[i] || f.TimeS <= stamps[i]) ?
+                    "order" : last[i] != 0 && f.Sequence != last[i]+1 ? "missing" : "";
+                var copy = invalid ? GloveFrame.Neutral(f.Hand, double.IsFinite(f.TimeS)?f.TimeS:0, Provenance, Name) : f.Clone();
+                copy.Sequence = f.Sequence; copy.Epoch = Epoch;
+                if (invalid) copy.ValidMask = 0;
+                if (fault == "missing") { copy.MissingFrom = last[i]+1; copy.MissingTo = f.Sequence-1; }
+                if (q.Count >= capacity)
+                {
+                    copy.MissingFrom = q.Peek().Sequence; copy.MissingTo = last[i];
+                    Overwrites += q.Count; q.Clear(); fault = "overflow";
+                }
+                // Before the first valid connection sample there is no hold to invalidate.
+                if (invalid && last[i] == 0) return Reject("invalid");
+                copy.Fault = fault;
+                q.Enqueue(copy); Peak = Math.Max(Peak,q.Count);
+                if (!invalid && f.Sequence > last[i] && (last[i]==0 || stamps[i]<f.TimeS))
+                { last[i]=f.Sequence; stamps[i]=f.TimeS; }
+                return fault == "" || Reject(fault);
             }
         }
         public bool TryReadFrame(SeatedHandSide hand, double now, out GloveFrame frame)
         {
             lock (pending)
             {
-                int i = hand == SeatedHandSide.Left ? 0 : 1;
-                frame = pending[i]; pending[i] = null;
+                var q = pending[hand == SeatedHandSide.Left ? 0 : 1];
+                frame = q.Count==0 ? null : q.Dequeue();
                 return frame != null;
             }
+        }
+    }
+
+    public static class CalibrationStore
+    {
+        public static FitProfile Copy(FitProfile f) => f == null ? null : new FitProfile
+        {
+            key=f.key, version=f.version, open=(float[])f.open?.Clone(), closed=(float[])f.closed?.Clone(),
+            middle=(float[])f.middle?.Clone()
+        };
+        public static FitProfile Commit(string path,string key,FitProfile draft)
+        {
+            if (draft==null || !draft.Valid(key) || Array.Exists(draft.open,x=>x>.35f) || Array.Exists(draft.closed,x=>x<.55f))
+                throw new InvalidDataException("标定跨度不足");
+            Directory.CreateDirectory(Path.GetDirectoryName(path));
+            string temp=path+"."+Guid.NewGuid().ToString("N")+".part";
+            try
+            {
+                File.WriteAllText(temp,JsonUtility.ToJson(draft,true));
+                var saved=JsonUtility.FromJson<FitProfile>(File.ReadAllText(temp));
+                if (!saved.Valid(key) || saved.version!=draft.version || JsonUtility.ToJson(saved)!=JsonUtility.ToJson(draft))
+                    throw new InvalidDataException("标定文件回读失败");
+                if(File.Exists(path)) File.Replace(temp,path,null);
+                else File.Move(temp,path);
+                return saved;
+            }
+            finally { if(File.Exists(temp)) File.Delete(temp); }
         }
     }
 

@@ -1,0 +1,505 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="123" result="Failed(Child)" total="123" passed="120" failed="3" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-15 05:20:10Z" end-time="2026-12-15 05:20:16Z" duration="6.1269486">
+  <test-suite type="TestSuite" id="1992" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="866" result="Failed" site="Child" start-time="2026-12-15 05:20:10Z" end-time="2026-12-15 05:20:16Z" duration="6.126949" total="123" passed="120" failed="3" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <failure>
+      <message><![CDATA[One or more child tests had errors]]></message>
+    </failure>
+    <test-suite type="Assembly" id="2967" name="Neuralife.VirtualHand.Tests.dll" fullname="C:/Users/Ait/.codex/worktrees/glove-g14-1215/UnityGame-for-BCI/Library/ScriptAssemblies/Neuralife.VirtualHand.Tests.dll" runstate="Runnable" testcasecount="816" result="Failed" site="Child" start-time="2026-12-15 05:20:10Z" end-time="2026-12-15 05:20:16Z" duration="6.116444" total="123" passed="120" failed="3" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="54088" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+      </properties>
+      <failure>
+        <message><![CDATA[One or more child tests had errors]]></message>
+      </failure>
+      <test-suite type="TestFixture" id="2058" name="GloveSecondPassTests" fullname="GloveSecondPassTests" classname="GloveSecondPassTests" runstate="Runnable" testcasecount="14" result="Failed" site="Child" start-time="2026-12-15 05:20:10Z" end-time="2026-12-15 05:20:11Z" duration="1.892180" total="14" passed="11" failed="3" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <failure>
+          <message><![CDATA[One or more child tests had errors]]></message>
+        </failure>
+        <test-case id="2059" name="B01_B02_ReadOnly" fullname="GloveSecondPassTests.B01_B02_ReadOnly" methodname="B01_B02_ReadOnly" classname="GloveSecondPassTests" runstate="Runnable" seed="1583858255" result="Passed" start-time="2026-12-15 05:20:10Z" end-time="2026-12-15 05:20:10Z" duration="0.101577" asserts="0">
+          <properties />
+        </test-case>
+        <test-case id="2060" name="B03_B04_Comparable" fullname="GloveSecondPassTests.B03_B04_Comparable" methodname="B03_B04_Comparable" classname="GloveSecondPassTests" runstate="Runnable" seed="1000100706" result="Passed" start-time="2026-12-15 05:20:10Z" end-time="2026-12-15 05:20:10Z" duration="0.329498" asserts="0">
+          <properties />
+        </test-case>
+        <test-suite type="ParameterizedMethod" id="2064" name="B05_B14_B15_Interrupted" fullname="GloveSecondPassTests.B05_B14_B15_Interrupted" classname="GloveSecondPassTests" runstate="Runnable" testcasecount="3" result="Failed" site="Child" start-time="2026-12-15 05:20:10Z" end-time="2026-12-15 05:20:11Z" duration="0.594393" total="3" passed="0" failed="3" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <failure>
+            <message><![CDATA[One or more child tests had errors]]></message>
+          </failure>
+          <test-case id="2061" name="B05_B14_B15_Interrupted(30)" fullname="GloveSecondPassTests.B05_B14_B15_Interrupted(30)" methodname="B05_B14_B15_Interrupted" classname="GloveSecondPassTests" runstate="Runnable" seed="270655686" result="Failed" start-time="2026-12-15 05:20:10Z" end-time="2026-12-15 05:20:10Z" duration="0.199938" asserts="0">
+            <properties />
+            <failure>
+              <message><![CDATA[  Expected: 3
+  But was:  2
+]]></message>
+              <stack-trace><![CDATA[at GloveSecondPassTests.B05_B14_B15_Interrupted (System.Int32 hz) [0x00028] in C:\Users\Ait\.codex\worktrees\glove-g14-1215\UnityGame-for-BCI\Assets\VirtualHand\Tests\Editor\GloveSecondPassTests.cs:85
+]]></stack-trace>
+            </failure>
+          </test-case>
+          <test-case id="2062" name="B05_B14_B15_Interrupted(60)" fullname="GloveSecondPassTests.B05_B14_B15_Interrupted(60)" methodname="B05_B14_B15_Interrupted" classname="GloveSecondPassTests" runstate="Runnable" seed="305356027" result="Failed" start-time="2026-12-15 05:20:10Z" end-time="2026-12-15 05:20:10Z" duration="0.196412" asserts="0">
+            <properties />
+            <failure>
+              <message><![CDATA[  Expected: 3
+  But was:  2
+]]></message>
+              <stack-trace><![CDATA[at GloveSecondPassTests.B05_B14_B15_Interrupted (System.Int32 hz) [0x00028] in C:\Users\Ait\.codex\worktrees\glove-g14-1215\UnityGame-for-BCI\Assets\VirtualHand\Tests\Editor\GloveSecondPassTests.cs:85
+]]></stack-trace>
+            </failure>
+          </test-case>
+          <test-case id="2063" name="B05_B14_B15_Interrupted(90)" fullname="GloveSecondPassTests.B05_B14_B15_Interrupted(90)" methodname="B05_B14_B15_Interrupted" classname="GloveSecondPassTests" runstate="Runnable" seed="682563623" result="Failed" start-time="2026-12-15 05:20:10Z" end-time="2026-12-15 05:20:11Z" duration="0.195854" asserts="0">
+            <properties />
+            <failure>
+              <message><![CDATA[  Expected: 3
+  But was:  2
+]]></message>
+              <stack-trace><![CDATA[at GloveSecondPassTests.B05_B14_B15_Interrupted (System.Int32 hz) [0x00028] in C:\Users\Ait\.codex\worktrees\glove-g14-1215\UnityGame-for-BCI\Assets\VirtualHand\Tests\Editor\GloveSecondPassTests.cs:85
+]]></stack-trace>
+            </failure>
+          </test-case>
+        </test-suite>
+        <test-suite type="ParameterizedMethod" id="2070" name="B06_B07_Integrity" fullname="GloveSecondPassTests.B06_B07_Integrity" classname="GloveSecondPassTests" runstate="Runnable" testcasecount="5" result="Passed" start-time="2026-12-15 05:20:11Z" end-time="2026-12-15 05:20:11Z" duration="0.835153" total="5" passed="5" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-case id="2065" name="B06_B07_Integrity(&quot;raw&quot;)" fullname="GloveSecondPassTests.B06_B07_Integrity(&quot;raw&quot;)" methodname="B06_B07_Integrity" classname="GloveSecondPassTests" runstate="Runnable" seed="1098691546" result="Passed" start-time="2026-12-15 05:20:11Z" end-time="2026-12-15 05:20:11Z" duration="0.148910" asserts="0">
+            <properties />
+            <output><![CDATA[VERIFY raw samples.csv:81 预期 filteredR[0]=0.7081285
+]]></output>
+          </test-case>
+          <test-case id="2066" name="B06_B07_Integrity(&quot;source&quot;)" fullname="GloveSecondPassTests.B06_B07_Integrity(&quot;source&quot;)" methodname="B06_B07_Integrity" classname="GloveSecondPassTests" runstate="Runnable" seed="581903262" result="Passed" start-time="2026-12-15 05:20:11Z" end-time="2026-12-15 05:20:11Z" duration="0.136089" asserts="0">
+            <properties />
+            <output><![CDATA[VERIFY source samples.csv:81 预期 sourceId/role desktop
+]]></output>
+          </test-case>
+          <test-case id="2067" name="B06_B07_Integrity(&quot;tail&quot;)" fullname="GloveSecondPassTests.B06_B07_Integrity(&quot;tail&quot;)" methodname="B06_B07_Integrity" classname="GloveSecondPassTests" runstate="Runnable" seed="1169911269" result="Passed" start-time="2026-12-15 05:20:11Z" end-time="2026-12-15 05:20:11Z" duration="0.177772" asserts="0">
+            <properties />
+            <output><![CDATA[VERIFY tail events.csv:15 预期 11.416666666666666,complete,Confirm,2,3,0,,,no_device_evidence
+]]></output>
+          </test-case>
+          <test-case id="2068" name="B06_B07_Integrity(&quot;events&quot;)" fullname="GloveSecondPassTests.B06_B07_Integrity(&quot;events&quot;)" methodname="B06_B07_Integrity" classname="GloveSecondPassTests" runstate="Runnable" seed="307946181" result="Passed" start-time="2026-12-15 05:20:11Z" end-time="2026-12-15 05:20:11Z" duration="0.172133" asserts="0">
+            <properties />
+            <output><![CDATA[VERIFY events events.csv:16 预期 11.416666666666666,complete,Complete,3,3,0,,,no_device_evidence
+]]></output>
+          </test-case>
+          <test-case id="2069" name="B06_B07_Integrity(&quot;result&quot;)" fullname="GloveSecondPassTests.B06_B07_Integrity(&quot;result&quot;)" methodname="B06_B07_Integrity" classname="GloveSecondPassTests" runstate="Runnable" seed="856825234" result="Passed" start-time="2026-12-15 05:20:11Z" end-time="2026-12-15 05:20:11Z" duration="0.198394" asserts="0">
+            <properties />
+            <output><![CDATA[VERIFY result result.json:1 预期 count/metrics
+]]></output>
+          </test-case>
+        </test-suite>
+        <test-case id="2071" name="B08_B09_B10_Atomic" fullname="GloveSecondPassTests.B08_B09_B10_Atomic" methodname="B08_B09_B10_Atomic" classname="GloveSecondPassTests" runstate="Runnable" seed="240516388" result="Passed" start-time="2026-12-15 05:20:11Z" end-time="2026-12-15 05:20:11Z" duration="0.015696" asserts="0">
+          <properties />
+        </test-case>
+        <test-case id="2072" name="B11_Intersection" fullname="GloveSecondPassTests.B11_Intersection" methodname="B11_Intersection" classname="GloveSecondPassTests" runstate="Runnable" seed="1726580681" result="Passed" start-time="2026-12-15 05:20:11Z" end-time="2026-12-15 05:20:11Z" duration="0.001910" asserts="0">
+          <properties />
+        </test-case>
+        <test-case id="2073" name="B12_B13_Drain" fullname="GloveSecondPassTests.B12_B13_Drain" methodname="B12_B13_Drain" classname="GloveSecondPassTests" runstate="Runnable" seed="799715687" result="Passed" start-time="2026-12-15 05:20:11Z" end-time="2026-12-15 05:20:11Z" duration="0.002095" asserts="0">
+          <properties />
+        </test-case>
+        <test-case id="2074" name="R04_KeepIncomplete" fullname="GloveSecondPassTests.R04_KeepIncomplete" methodname="R04_KeepIncomplete" classname="GloveSecondPassTests" runstate="Runnable" seed="516923171" result="Passed" start-time="2026-12-15 05:20:11Z" end-time="2026-12-15 05:20:11Z" duration="0.004525" asserts="0">
+          <properties />
+        </test-case>
+      </test-suite>
+      <test-suite type="TestSuite" id="2968" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="800" result="Passed" start-time="2026-12-15 05:20:11Z" end-time="2026-12-15 05:20:16Z" duration="4.220794" total="109" passed="109" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="2969" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="800" result="Passed" start-time="2026-12-15 05:20:11Z" end-time="2026-12-15 05:20:16Z" duration="4.217637" total="109" passed="109" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="2971" name="Tests" fullname="Neuralife.VirtualHand.Tests" runstate="Runnable" testcasecount="775" result="Passed" start-time="2026-12-15 05:20:11Z" end-time="2026-12-15 05:20:16Z" duration="4.214510" total="109" passed="109" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="2299" name="RehabGloveFirstPassTests" fullname="Neuralife.VirtualHand.Tests.RehabGloveFirstPassTests" classname="Neuralife.VirtualHand.Tests.RehabGloveFirstPassTests" runstate="Runnable" testcasecount="23" result="Passed" start-time="2026-12-15 05:20:11Z" end-time="2026-12-15 05:20:15Z" duration="3.734532" total="23" passed="23" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="2313" name="CalibrationAndControlOrdering" fullname="Neuralife.VirtualHand.Tests.RehabGloveFirstPassTests.CalibrationAndControlOrdering" methodname="CalibrationAndControlOrdering" classname="Neuralife.VirtualHand.Tests.RehabGloveFirstPassTests" runstate="Runnable" seed="925840392" result="Passed" start-time="2026-12-15 05:20:11Z" end-time="2026-12-15 05:20:12Z" duration="0.003998" asserts="0">
+                <properties />
+              </test-case>
+              <test-suite type="ParameterizedMethod" id="2307" name="CupGrace" fullname="Neuralife.VirtualHand.Tests.RehabGloveFirstPassTests.CupGrace" classname="Neuralife.VirtualHand.Tests.RehabGloveFirstPassTests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-12-15 05:20:12Z" end-time="2026-12-15 05:20:12Z" duration="0.001075" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="2305" name="CupGrace(0.15f,False)" fullname="Neuralife.VirtualHand.Tests.RehabGloveFirstPassTests.CupGrace(0.15f,False)" methodname="CupGrace" classname="Neuralife.VirtualHand.Tests.RehabGloveFirstPassTests" runstate="Runnable" seed="268543641" result="Passed" start-time="2026-12-15 05:20:12Z" end-time="2026-12-15 05:20:12Z" duration="0.000469" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2306" name="CupGrace(0.35f,True)" fullname="Neuralife.VirtualHand.Tests.RehabGloveFirstPassTests.CupGrace(0.35f,True)" methodname="CupGrace" classname="Neuralife.VirtualHand.Tests.RehabGloveFirstPassTests" runstate="Runnable" seed="1973016856" result="Passed" start-time="2026-12-15 05:20:12Z" end-time="2026-12-15 05:20:12Z" duration="0.000095" asserts="0">
+                  <properties />
+                </test-case>
+              </test-suite>
+              <test-suite type="ParameterizedMethod" id="2310" name="EqualDisplacement" fullname="Neuralife.VirtualHand.Tests.RehabGloveFirstPassTests.EqualDisplacement" classname="Neuralife.VirtualHand.Tests.RehabGloveFirstPassTests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-12-15 05:20:12Z" end-time="2026-12-15 05:20:12Z" duration="0.002656" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="2308" name="EqualDisplacement(30,90)" fullname="Neuralife.VirtualHand.Tests.RehabGloveFirstPassTests.EqualDisplacement(30,90)" methodname="EqualDisplacement" classname="Neuralife.VirtualHand.Tests.RehabGloveFirstPassTests" runstate="Runnable" seed="2128199447" result="Passed" start-time="2026-12-15 05:20:12Z" end-time="2026-12-15 05:20:12Z" duration="0.000472" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2309" name="EqualDisplacement(90,30)" fullname="Neuralife.VirtualHand.Tests.RehabGloveFirstPassTests.EqualDisplacement(90,30)" methodname="EqualDisplacement" classname="Neuralife.VirtualHand.Tests.RehabGloveFirstPassTests" runstate="Runnable" seed="1339499954" result="Passed" start-time="2026-12-15 05:20:12Z" end-time="2026-12-15 05:20:12Z" duration="0.000062" asserts="0">
+                  <properties />
+                </test-case>
+              </test-suite>
+              <test-case id="2323" name="IndependentClocksAndStaleHold" fullname="Neuralife.VirtualHand.Tests.RehabGloveFirstPassTests.IndependentClocksAndStaleHold" methodname="IndependentClocksAndStaleHold" classname="Neuralife.VirtualHand.Tests.RehabGloveFirstPassTests" runstate="Runnable" seed="757359245" result="Passed" start-time="2026-12-15 05:20:12Z" end-time="2026-12-15 05:20:12Z" duration="0.000741" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2324" name="LimiterResetsOnlyDisconnectedSide" fullname="Neuralife.VirtualHand.Tests.RehabGloveFirstPassTests.LimiterResetsOnlyDisconnectedSide" methodname="LimiterResetsOnlyDisconnectedSide" classname="Neuralife.VirtualHand.Tests.RehabGloveFirstPassTests" runstate="Runnable" seed="142307911" result="Passed" start-time="2026-12-15 05:20:12Z" end-time="2026-12-15 05:20:12Z" duration="0.000330" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2326" name="LongRecording" fullname="Neuralife.VirtualHand.Tests.RehabGloveFirstPassTests.LongRecording" methodname="LongRecording" classname="Neuralife.VirtualHand.Tests.RehabGloveFirstPassTests" runstate="Runnable" seed="1610872980" result="Passed" start-time="2026-12-15 05:20:12Z" end-time="2026-12-15 05:20:15Z" duration="3.553083" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2325" name="MapNoiseAndStep" fullname="Neuralife.VirtualHand.Tests.RehabGloveFirstPassTests.MapNoiseAndStep" methodname="MapNoiseAndStep" classname="Neuralife.VirtualHand.Tests.RehabGloveFirstPassTests" runstate="Runnable" seed="978594731" result="Passed" start-time="2026-12-15 05:20:15Z" end-time="2026-12-15 05:20:15Z" duration="0.003952" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2314" name="Multimodal" fullname="Neuralife.VirtualHand.Tests.RehabGloveFirstPassTests.Multimodal" methodname="Multimodal" classname="Neuralife.VirtualHand.Tests.RehabGloveFirstPassTests" runstate="Runnable" seed="229075622" result="Passed" start-time="2026-12-15 05:20:15Z" end-time="2026-12-15 05:20:15Z" duration="0.001766" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2312" name="ReadOnlySource" fullname="Neuralife.VirtualHand.Tests.RehabGloveFirstPassTests.ReadOnlySource" methodname="ReadOnlySource" classname="Neuralife.VirtualHand.Tests.RehabGloveFirstPassTests" runstate="Runnable" seed="1081979885" result="Passed" start-time="2026-12-15 05:20:15Z" end-time="2026-12-15 05:20:15Z" duration="0.000382" asserts="0">
+                <properties />
+              </test-case>
+              <test-suite type="ParameterizedMethod" id="2322" name="RecordAndRecompute" fullname="Neuralife.VirtualHand.Tests.RehabGloveFirstPassTests.RecordAndRecompute" classname="Neuralife.VirtualHand.Tests.RehabGloveFirstPassTests" runstate="Runnable" testcasecount="7" result="Passed" start-time="2026-12-15 05:20:15Z" end-time="2026-12-15 05:20:15Z" duration="0.153708" total="7" passed="7" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="2315" name="RecordAndRecompute(Ball,&quot;success&quot;)" fullname="Neuralife.VirtualHand.Tests.RehabGloveFirstPassTests.RecordAndRecompute(Ball,&quot;success&quot;)" methodname="RecordAndRecompute" classname="Neuralife.VirtualHand.Tests.RehabGloveFirstPassTests" runstate="Runnable" seed="335486514" result="Passed" start-time="2026-12-15 05:20:15Z" end-time="2026-12-15 05:20:15Z" duration="0.032676" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2316" name="RecordAndRecompute(Ball,&quot;disconnect&quot;)" fullname="Neuralife.VirtualHand.Tests.RehabGloveFirstPassTests.RecordAndRecompute(Ball,&quot;disconnect&quot;)" methodname="RecordAndRecompute" classname="Neuralife.VirtualHand.Tests.RehabGloveFirstPassTests" runstate="Runnable" seed="373866945" result="Passed" start-time="2026-12-15 05:20:15Z" end-time="2026-12-15 05:20:15Z" duration="0.017435" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2317" name="RecordAndRecompute(Ball,&quot;partial&quot;)" fullname="Neuralife.VirtualHand.Tests.RehabGloveFirstPassTests.RecordAndRecompute(Ball,&quot;partial&quot;)" methodname="RecordAndRecompute" classname="Neuralife.VirtualHand.Tests.RehabGloveFirstPassTests" runstate="Runnable" seed="1069091585" result="Passed" start-time="2026-12-15 05:20:15Z" end-time="2026-12-15 05:20:15Z" duration="0.020054" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2318" name="RecordAndRecompute(Cup,&quot;cup&quot;)" fullname="Neuralife.VirtualHand.Tests.RehabGloveFirstPassTests.RecordAndRecompute(Cup,&quot;cup&quot;)" methodname="RecordAndRecompute" classname="Neuralife.VirtualHand.Tests.RehabGloveFirstPassTests" runstate="Runnable" seed="8156840" result="Passed" start-time="2026-12-15 05:20:15Z" end-time="2026-12-15 05:20:15Z" duration="0.020560" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2319" name="RecordAndRecompute(Finger,&quot;finger&quot;)" fullname="Neuralife.VirtualHand.Tests.RehabGloveFirstPassTests.RecordAndRecompute(Finger,&quot;finger&quot;)" methodname="RecordAndRecompute" classname="Neuralife.VirtualHand.Tests.RehabGloveFirstPassTests" runstate="Runnable" seed="511678211" result="Passed" start-time="2026-12-15 05:20:15Z" end-time="2026-12-15 05:20:15Z" duration="0.025357" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2320" name="RecordAndRecompute(Opposition,&quot;coordination&quot;)" fullname="Neuralife.VirtualHand.Tests.RehabGloveFirstPassTests.RecordAndRecompute(Opposition,&quot;coordination&quot;)" methodname="RecordAndRecompute" classname="Neuralife.VirtualHand.Tests.RehabGloveFirstPassTests" runstate="Runnable" seed="1018638435" result="Passed" start-time="2026-12-15 05:20:15Z" end-time="2026-12-15 05:20:15Z" duration="0.018001" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2321" name="RecordAndRecompute(Both,&quot;pair&quot;)" fullname="Neuralife.VirtualHand.Tests.RehabGloveFirstPassTests.RecordAndRecompute(Both,&quot;pair&quot;)" methodname="RecordAndRecompute" classname="Neuralife.VirtualHand.Tests.RehabGloveFirstPassTests" runstate="Runnable" seed="189193766" result="Passed" start-time="2026-12-15 05:20:15Z" end-time="2026-12-15 05:20:15Z" duration="0.018159" asserts="0">
+                  <properties />
+                </test-case>
+              </test-suite>
+              <test-case id="2304" name="RejectInvalidSequences" fullname="Neuralife.VirtualHand.Tests.RehabGloveFirstPassTests.RejectInvalidSequences" methodname="RejectInvalidSequences" classname="Neuralife.VirtualHand.Tests.RehabGloveFirstPassTests" runstate="Runnable" seed="753042302" result="Passed" start-time="2026-12-15 05:20:15Z" end-time="2026-12-15 05:20:15Z" duration="0.000887" asserts="0">
+                <properties />
+              </test-case>
+              <test-suite type="ParameterizedMethod" id="2303" name="StandardCycles" fullname="Neuralife.VirtualHand.Tests.RehabGloveFirstPassTests.StandardCycles" classname="Neuralife.VirtualHand.Tests.RehabGloveFirstPassTests" runstate="Runnable" testcasecount="3" result="Passed" start-time="2026-12-15 05:20:15Z" end-time="2026-12-15 05:20:15Z" duration="0.006704" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="2300" name="StandardCycles(30)" fullname="Neuralife.VirtualHand.Tests.RehabGloveFirstPassTests.StandardCycles(30)" methodname="StandardCycles" classname="Neuralife.VirtualHand.Tests.RehabGloveFirstPassTests" runstate="Runnable" seed="788916044" result="Passed" start-time="2026-12-15 05:20:15Z" end-time="2026-12-15 05:20:15Z" duration="0.001336" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2301" name="StandardCycles(60)" fullname="Neuralife.VirtualHand.Tests.RehabGloveFirstPassTests.StandardCycles(60)" methodname="StandardCycles" classname="Neuralife.VirtualHand.Tests.RehabGloveFirstPassTests" runstate="Runnable" seed="464491216" result="Passed" start-time="2026-12-15 05:20:15Z" end-time="2026-12-15 05:20:15Z" duration="0.001840" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2302" name="StandardCycles(90)" fullname="Neuralife.VirtualHand.Tests.RehabGloveFirstPassTests.StandardCycles(90)" methodname="StandardCycles" classname="Neuralife.VirtualHand.Tests.RehabGloveFirstPassTests" runstate="Runnable" seed="1652257441" result="Passed" start-time="2026-12-15 05:20:15Z" end-time="2026-12-15 05:20:15Z" duration="0.002732" asserts="0">
+                  <properties />
+                </test-case>
+              </test-suite>
+              <test-case id="2311" name="UnknownIsNotZero" fullname="Neuralife.VirtualHand.Tests.RehabGloveFirstPassTests.UnknownIsNotZero" methodname="UnknownIsNotZero" classname="Neuralife.VirtualHand.Tests.RehabGloveFirstPassTests" runstate="Runnable" seed="1354848493" result="Passed" start-time="2026-12-15 05:20:15Z" end-time="2026-12-15 05:20:15Z" duration="0.000250" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+            <test-suite type="TestFixture" id="2327" name="RehabGlovePipelineTests" fullname="Neuralife.VirtualHand.Tests.RehabGlovePipelineTests" classname="Neuralife.VirtualHand.Tests.RehabGlovePipelineTests" runstate="Runnable" testcasecount="8" result="Passed" start-time="2026-12-15 05:20:15Z" end-time="2026-12-15 05:20:15Z" duration="0.003979" total="8" passed="8" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="2333" name="Calibration_PersonalRange_RescalesToFullSpan" fullname="Neuralife.VirtualHand.Tests.RehabGlovePipelineTests.Calibration_PersonalRange_RescalesToFullSpan" methodname="Calibration_PersonalRange_RescalesToFullSpan" classname="Neuralife.VirtualHand.Tests.RehabGlovePipelineTests" runstate="Runnable" seed="1784731085" result="Passed" start-time="2026-12-15 05:20:15Z" end-time="2026-12-15 05:20:15Z" duration="0.001008" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2335" name="ChannelMap_AllValuesValid_ForDriverContract" fullname="Neuralife.VirtualHand.Tests.RehabGlovePipelineTests.ChannelMap_AllValuesValid_ForDriverContract" methodname="ChannelMap_AllValuesValid_ForDriverContract" classname="Neuralife.VirtualHand.Tests.RehabGlovePipelineTests" runstate="Runnable" seed="308159956" result="Passed" start-time="2026-12-15 05:20:15Z" end-time="2026-12-15 05:20:15Z" duration="0.000968" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2334" name="ChannelMap_FrozenContract_TwentyChannels" fullname="Neuralife.VirtualHand.Tests.RehabGlovePipelineTests.ChannelMap_FrozenContract_TwentyChannels" methodname="ChannelMap_FrozenContract_TwentyChannels" classname="Neuralife.VirtualHand.Tests.RehabGlovePipelineTests" runstate="Runnable" seed="873450544" result="Passed" start-time="2026-12-15 05:20:15Z" end-time="2026-12-15 05:20:15Z" duration="0.000219" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2328" name="SimulatedSource_Continuous_ProducesDistinctFingers" fullname="Neuralife.VirtualHand.Tests.RehabGlovePipelineTests.SimulatedSource_Continuous_ProducesDistinctFingers" methodname="SimulatedSource_Continuous_ProducesDistinctFingers" classname="Neuralife.VirtualHand.Tests.RehabGlovePipelineTests" runstate="Runnable" seed="1790761641" result="Passed" start-time="2026-12-15 05:20:15Z" end-time="2026-12-15 05:20:15Z" duration="0.000275" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2330" name="SimulatedSource_ForcedDisconnect_StopsFrames" fullname="Neuralife.VirtualHand.Tests.RehabGlovePipelineTests.SimulatedSource_ForcedDisconnect_StopsFrames" methodname="SimulatedSource_ForcedDisconnect_StopsFrames" classname="Neuralife.VirtualHand.Tests.RehabGlovePipelineTests" runstate="Runnable" seed="1774648413" result="Passed" start-time="2026-12-15 05:20:15Z" end-time="2026-12-15 05:20:15Z" duration="0.000183" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2329" name="SimulatedSource_TriggerFist_AllFingersTogether" fullname="Neuralife.VirtualHand.Tests.RehabGlovePipelineTests.SimulatedSource_TriggerFist_AllFingersTogether" methodname="SimulatedSource_TriggerFist_AllFingersTogether" classname="Neuralife.VirtualHand.Tests.RehabGlovePipelineTests" runstate="Runnable" seed="2090275497" result="Passed" start-time="2026-12-15 05:20:15Z" end-time="2026-12-15 05:20:15Z" duration="0.000138" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2331" name="Smoother_ConvergesTowardInput_WithoutOvershoot" fullname="Neuralife.VirtualHand.Tests.RehabGlovePipelineTests.Smoother_ConvergesTowardInput_WithoutOvershoot" methodname="Smoother_ConvergesTowardInput_WithoutOvershoot" classname="Neuralife.VirtualHand.Tests.RehabGlovePipelineTests" runstate="Runnable" seed="233646207" result="Passed" start-time="2026-12-15 05:20:15Z" end-time="2026-12-15 05:20:15Z" duration="0.000268" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2332" name="Smoother_MeasuredInput_BecomesEstimated" fullname="Neuralife.VirtualHand.Tests.RehabGlovePipelineTests.Smoother_MeasuredInput_BecomesEstimated" methodname="Smoother_MeasuredInput_BecomesEstimated" classname="Neuralife.VirtualHand.Tests.RehabGlovePipelineTests" runstate="Runnable" seed="1290753495" result="Passed" start-time="2026-12-15 05:20:15Z" end-time="2026-12-15 05:20:15Z" duration="0.000095" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+            <test-suite type="TestFixture" id="2336" name="RehabGloveR10Tests" fullname="Neuralife.VirtualHand.Tests.RehabGloveR10Tests" classname="Neuralife.VirtualHand.Tests.RehabGloveR10Tests" runstate="Runnable" testcasecount="6" result="Passed" start-time="2026-12-15 05:20:15Z" end-time="2026-12-15 05:20:15Z" duration="0.002195" total="6" passed="6" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="2341" name="BimanualTask_AsymmetryBlocksTheZone" fullname="Neuralife.VirtualHand.Tests.RehabGloveR10Tests.BimanualTask_AsymmetryBlocksTheZone" methodname="BimanualTask_AsymmetryBlocksTheZone" classname="Neuralife.VirtualHand.Tests.RehabGloveR10Tests" runstate="Runnable" seed="1600384099" result="Passed" start-time="2026-12-15 05:20:15Z" end-time="2026-12-15 05:20:15Z" duration="0.000455" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2342" name="BimanualTask_ErrorPaths" fullname="Neuralife.VirtualHand.Tests.RehabGloveR10Tests.BimanualTask_ErrorPaths" methodname="BimanualTask_ErrorPaths" classname="Neuralife.VirtualHand.Tests.RehabGloveR10Tests" runstate="Runnable" seed="221696259" result="Passed" start-time="2026-12-15 05:20:15Z" end-time="2026-12-15 05:20:15Z" duration="0.000368" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2340" name="BimanualTask_SymmetricHold_CompletesRep" fullname="Neuralife.VirtualHand.Tests.RehabGloveR10Tests.BimanualTask_SymmetricHold_CompletesRep" methodname="BimanualTask_SymmetricHold_CompletesRep" classname="Neuralife.VirtualHand.Tests.RehabGloveR10Tests" runstate="Runnable" seed="1077810311" result="Passed" start-time="2026-12-15 05:20:15Z" end-time="2026-12-15 05:20:15Z" duration="0.000147" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2338" name="PinchTask_IndexAlone_DoesNotCount" fullname="Neuralife.VirtualHand.Tests.RehabGloveR10Tests.PinchTask_IndexAlone_DoesNotCount" methodname="PinchTask_IndexAlone_DoesNotCount" classname="Neuralife.VirtualHand.Tests.RehabGloveR10Tests" runstate="Runnable" seed="1939165973" result="Passed" start-time="2026-12-15 05:20:15Z" end-time="2026-12-15 05:20:15Z" duration="0.000297" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2339" name="PinchTask_ThreeReps_Sequential" fullname="Neuralife.VirtualHand.Tests.RehabGloveR10Tests.PinchTask_ThreeReps_Sequential" methodname="PinchTask_ThreeReps_Sequential" classname="Neuralife.VirtualHand.Tests.RehabGloveR10Tests" runstate="Runnable" seed="2101607959" result="Passed" start-time="2026-12-15 05:20:15Z" end-time="2026-12-15 05:20:15Z" duration="0.000122" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2337" name="PinchTask_ThumbAndIndexHold_CompletesRep" fullname="Neuralife.VirtualHand.Tests.RehabGloveR10Tests.PinchTask_ThumbAndIndexHold_CompletesRep" methodname="PinchTask_ThumbAndIndexHold_CompletesRep" classname="Neuralife.VirtualHand.Tests.RehabGloveR10Tests" runstate="Runnable" seed="384965850" result="Passed" start-time="2026-12-15 05:20:15Z" end-time="2026-12-15 05:20:15Z" duration="0.000138" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+            <test-suite type="TestFixture" id="2343" name="RehabGloveR11Tests" fullname="Neuralife.VirtualHand.Tests.RehabGloveR11Tests" classname="Neuralife.VirtualHand.Tests.RehabGloveR11Tests" runstate="Runnable" testcasecount="5" result="Passed" start-time="2026-12-15 05:20:15Z" end-time="2026-12-15 05:20:15Z" duration="0.005896" total="5" passed="5" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="2347" name="Bimanual_MirrorMode_FeedsBothHands" fullname="Neuralife.VirtualHand.Tests.RehabGloveR11Tests.Bimanual_MirrorMode_FeedsBothHands" methodname="Bimanual_MirrorMode_FeedsBothHands" classname="Neuralife.VirtualHand.Tests.RehabGloveR11Tests" runstate="Runnable" seed="1768444680" result="Passed" start-time="2026-12-15 05:20:15Z" end-time="2026-12-15 05:20:15Z" duration="0.002574" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2344" name="GraspRelease_ProgressesOnRuntimeFrames" fullname="Neuralife.VirtualHand.Tests.RehabGloveR11Tests.GraspRelease_ProgressesOnRuntimeFrames" methodname="GraspRelease_ProgressesOnRuntimeFrames" classname="Neuralife.VirtualHand.Tests.RehabGloveR11Tests" runstate="Runnable" seed="1400764799" result="Passed" start-time="2026-12-15 05:20:15Z" end-time="2026-12-15 05:20:15Z" duration="0.000496" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2348" name="NullRuntime_AndRepeatedTimestamps_AreSafe" fullname="Neuralife.VirtualHand.Tests.RehabGloveR11Tests.NullRuntime_AndRepeatedTimestamps_AreSafe" methodname="NullRuntime_AndRepeatedTimestamps_AreSafe" classname="Neuralife.VirtualHand.Tests.RehabGloveR11Tests" runstate="Runnable" seed="463879046" result="Passed" start-time="2026-12-15 05:20:15Z" end-time="2026-12-15 05:20:15Z" duration="0.000176" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2346" name="PinchTask_FistRejectedAndIsolatedFlexionAccepted" fullname="Neuralife.VirtualHand.Tests.RehabGloveR11Tests.PinchTask_FistRejectedAndIsolatedFlexionAccepted" methodname="PinchTask_FistRejectedAndIsolatedFlexionAccepted" classname="Neuralife.VirtualHand.Tests.RehabGloveR11Tests" runstate="Runnable" seed="40404145" result="Passed" start-time="2026-12-15 05:20:15Z" end-time="2026-12-15 05:20:15Z" duration="0.000383" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2345" name="SingleFinger_ProgressesFingerByFinger" fullname="Neuralife.VirtualHand.Tests.RehabGloveR11Tests.SingleFinger_ProgressesFingerByFinger" methodname="SingleFinger_ProgressesFingerByFinger" classname="Neuralife.VirtualHand.Tests.RehabGloveR11Tests" runstate="Runnable" seed="1905982398" result="Passed" start-time="2026-12-15 05:20:15Z" end-time="2026-12-15 05:20:15Z" duration="0.000272" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+            <test-suite type="TestFixture" id="2349" name="RehabGloveR12Tests" fullname="Neuralife.VirtualHand.Tests.RehabGloveR12Tests" classname="Neuralife.VirtualHand.Tests.RehabGloveR12Tests" runstate="Runnable" testcasecount="5" result="Passed" start-time="2026-12-15 05:20:15Z" end-time="2026-12-15 05:20:15Z" duration="0.002478" total="5" passed="5" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="2353" name="Controller_AuxSourceOverridesManualField" fullname="Neuralife.VirtualHand.Tests.RehabGloveR12Tests.Controller_AuxSourceOverridesManualField" methodname="Controller_AuxSourceOverridesManualField" classname="Neuralife.VirtualHand.Tests.RehabGloveR12Tests" runstate="Runnable" seed="181930428" result="Passed" start-time="2026-12-15 05:20:15Z" end-time="2026-12-15 05:20:15Z" duration="0.001198" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2354" name="Controller_WithoutAuxSource_ManualFieldStillWorks" fullname="Neuralife.VirtualHand.Tests.RehabGloveR12Tests.Controller_WithoutAuxSource_ManualFieldStillWorks" methodname="Controller_WithoutAuxSource_ManualFieldStillWorks" classname="Neuralife.VirtualHand.Tests.RehabGloveR12Tests" runstate="Runnable" seed="1640283773" result="Passed" start-time="2026-12-15 05:20:15Z" end-time="2026-12-15 05:20:15Z" duration="0.000228" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2351" name="SimulatedEmg_DisconnectStopsReads" fullname="Neuralife.VirtualHand.Tests.RehabGloveR12Tests.SimulatedEmg_DisconnectStopsReads" methodname="SimulatedEmg_DisconnectStopsReads" classname="Neuralife.VirtualHand.Tests.RehabGloveR12Tests" runstate="Runnable" seed="1278837475" result="Passed" start-time="2026-12-15 05:20:15Z" end-time="2026-12-15 05:20:15Z" duration="0.000129" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2352" name="SimulatedEmg_HandsTrackIndependently" fullname="Neuralife.VirtualHand.Tests.RehabGloveR12Tests.SimulatedEmg_HandsTrackIndependently" methodname="SimulatedEmg_HandsTrackIndependently" classname="Neuralife.VirtualHand.Tests.RehabGloveR12Tests" runstate="Runnable" seed="788709916" result="Passed" start-time="2026-12-15 05:20:15Z" end-time="2026-12-15 05:20:15Z" duration="0.000088" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2350" name="SimulatedEmg_ProducesPresetSamplesInUnitRange" fullname="Neuralife.VirtualHand.Tests.RehabGloveR12Tests.SimulatedEmg_ProducesPresetSamplesInUnitRange" methodname="SimulatedEmg_ProducesPresetSamplesInUnitRange" classname="Neuralife.VirtualHand.Tests.RehabGloveR12Tests" runstate="Runnable" seed="1014548047" result="Passed" start-time="2026-12-15 05:20:15Z" end-time="2026-12-15 05:20:15Z" duration="0.000209" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+            <test-suite type="TestFixture" id="2355" name="RehabGloveR13Tests" fullname="Neuralife.VirtualHand.Tests.RehabGloveR13Tests" classname="Neuralife.VirtualHand.Tests.RehabGloveR13Tests" runstate="Runnable" testcasecount="5" result="Passed" start-time="2026-12-15 05:20:15Z" end-time="2026-12-15 05:20:15Z" duration="0.002005" total="5" passed="5" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="2357" name="Arm_BrokenCondition_RestartsDebounce" fullname="Neuralife.VirtualHand.Tests.RehabGloveR13Tests.Arm_BrokenCondition_RestartsDebounce" methodname="Arm_BrokenCondition_RestartsDebounce" classname="Neuralife.VirtualHand.Tests.RehabGloveR13Tests" runstate="Runnable" seed="444198243" result="Passed" start-time="2026-12-15 05:20:15Z" end-time="2026-12-15 05:20:15Z" duration="0.000374" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2356" name="Arm_RequiresSustainedIntent" fullname="Neuralife.VirtualHand.Tests.RehabGloveR13Tests.Arm_RequiresSustainedIntent" methodname="Arm_RequiresSustainedIntent" classname="Neuralife.VirtualHand.Tests.RehabGloveR13Tests" runstate="Runnable" seed="1284707237" result="Passed" start-time="2026-12-15 05:20:15Z" end-time="2026-12-15 05:20:15Z" duration="0.000124" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2359" name="EmgCorroboration_WhenRequired_BlocksArming" fullname="Neuralife.VirtualHand.Tests.RehabGloveR13Tests.EmgCorroboration_WhenRequired_BlocksArming" methodname="EmgCorroboration_WhenRequired_BlocksArming" classname="Neuralife.VirtualHand.Tests.RehabGloveR13Tests" runstate="Runnable" seed="1359965743" result="Passed" start-time="2026-12-15 05:20:15Z" end-time="2026-12-15 05:20:15Z" duration="0.000078" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2358" name="Engaged_BriefDip_DoesNotStall_Session" fullname="Neuralife.VirtualHand.Tests.RehabGloveR13Tests.Engaged_BriefDip_DoesNotStall_Session" methodname="Engaged_BriefDip_DoesNotStall_Session" classname="Neuralife.VirtualHand.Tests.RehabGloveR13Tests" runstate="Runnable" seed="884643685" result="Passed" start-time="2026-12-15 05:20:15Z" end-time="2026-12-15 05:20:15Z" duration="0.000109" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2360" name="InvalidInputs_FailSafe" fullname="Neuralife.VirtualHand.Tests.RehabGloveR13Tests.InvalidInputs_FailSafe" methodname="InvalidInputs_FailSafe" classname="Neuralife.VirtualHand.Tests.RehabGloveR13Tests" runstate="Runnable" seed="2032224720" result="Passed" start-time="2026-12-15 05:20:15Z" end-time="2026-12-15 05:20:15Z" duration="0.000300" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+            <test-suite type="TestFixture" id="2361" name="RehabGloveR14Tests" fullname="Neuralife.VirtualHand.Tests.RehabGloveR14Tests" classname="Neuralife.VirtualHand.Tests.RehabGloveR14Tests" runstate="Runnable" testcasecount="5" result="Passed" start-time="2026-12-15 05:20:15Z" end-time="2026-12-15 05:20:15Z" duration="0.002798" total="5" passed="5" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="2364" name="CupHold_GripReadjust_ToleratedWithinLapse" fullname="Neuralife.VirtualHand.Tests.RehabGloveR14Tests.CupHold_GripReadjust_ToleratedWithinLapse" methodname="CupHold_GripReadjust_ToleratedWithinLapse" classname="Neuralife.VirtualHand.Tests.RehabGloveR14Tests" runstate="Runnable" seed="192709975" result="Passed" start-time="2026-12-15 05:20:15Z" end-time="2026-12-15 05:20:15Z" duration="0.000294" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2362" name="CupHold_InBandCompletes" fullname="Neuralife.VirtualHand.Tests.RehabGloveR14Tests.CupHold_InBandCompletes" methodname="CupHold_InBandCompletes" classname="Neuralife.VirtualHand.Tests.RehabGloveR14Tests" runstate="Runnable" seed="790862855" result="Passed" start-time="2026-12-15 05:20:15Z" end-time="2026-12-15 05:20:15Z" duration="0.000095" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2363" name="CupHold_OverSqueeze_ExitsBand" fullname="Neuralife.VirtualHand.Tests.RehabGloveR14Tests.CupHold_OverSqueeze_ExitsBand" methodname="CupHold_OverSqueeze_ExitsBand" classname="Neuralife.VirtualHand.Tests.RehabGloveR14Tests" runstate="Runnable" seed="2098339722" result="Passed" start-time="2026-12-15 05:20:15Z" end-time="2026-12-15 05:20:15Z" duration="0.000096" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2365" name="CupHold_SustainedSlip_ResetsHold" fullname="Neuralife.VirtualHand.Tests.RehabGloveR14Tests.CupHold_SustainedSlip_ResetsHold" methodname="CupHold_SustainedSlip_ResetsHold" classname="Neuralife.VirtualHand.Tests.RehabGloveR14Tests" runstate="Runnable" seed="1329813302" result="Passed" start-time="2026-12-15 05:20:15Z" end-time="2026-12-15 05:20:15Z" duration="0.000077" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2366" name="ErrorPaths_Construction" fullname="Neuralife.VirtualHand.Tests.RehabGloveR14Tests.ErrorPaths_Construction" methodname="ErrorPaths_Construction" classname="Neuralife.VirtualHand.Tests.RehabGloveR14Tests" runstate="Runnable" seed="1912123671" result="Passed" start-time="2026-12-15 05:20:15Z" end-time="2026-12-15 05:20:15Z" duration="0.000210" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+            <test-suite type="TestFixture" id="2367" name="RehabGloveR15Tests" fullname="Neuralife.VirtualHand.Tests.RehabGloveR15Tests" classname="Neuralife.VirtualHand.Tests.RehabGloveR15Tests" runstate="Runnable" testcasecount="4" result="Passed" start-time="2026-12-15 05:20:15Z" end-time="2026-12-15 05:20:15Z" duration="0.153635" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="2368" name="IntentAssist_GrantsSoftwarePermitOnly" fullname="Neuralife.VirtualHand.Tests.RehabGloveR15Tests.IntentAssist_GrantsSoftwarePermitOnly" methodname="IntentAssist_GrantsSoftwarePermitOnly" classname="Neuralife.VirtualHand.Tests.RehabGloveR15Tests" runstate="Runnable" seed="1480113298" result="Passed" start-time="2026-12-15 05:20:15Z" end-time="2026-12-15 05:20:15Z" duration="0.000625" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2369" name="IntentAssist_LostIntent_RevokesAssist" fullname="Neuralife.VirtualHand.Tests.RehabGloveR15Tests.IntentAssist_LostIntent_RevokesAssist" methodname="IntentAssist_LostIntent_RevokesAssist" classname="Neuralife.VirtualHand.Tests.RehabGloveR15Tests" runstate="Runnable" seed="1815110271" result="Passed" start-time="2026-12-15 05:20:15Z" end-time="2026-12-15 05:20:15Z" duration="0.000228" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2370" name="IntentAssist_SimulatedEmgCorroborates" fullname="Neuralife.VirtualHand.Tests.RehabGloveR15Tests.IntentAssist_SimulatedEmgCorroborates" methodname="IntentAssist_SimulatedEmgCorroborates" classname="Neuralife.VirtualHand.Tests.RehabGloveR15Tests" runstate="Runnable" seed="2068362069" result="Passed" start-time="2026-12-15 05:20:15Z" end-time="2026-12-15 05:20:15Z" duration="0.000205" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2371" name="TrainingLab_Scene_WiresAllMounts" fullname="Neuralife.VirtualHand.Tests.RehabGloveR15Tests.TrainingLab_Scene_WiresAllMounts" methodname="TrainingLab_Scene_WiresAllMounts" classname="Neuralife.VirtualHand.Tests.RehabGloveR15Tests" runstate="Runnable" seed="1093048300" result="Passed" start-time="2026-12-15 05:20:15Z" end-time="2026-12-15 05:20:15Z" duration="0.150888" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+            <test-suite type="TestFixture" id="2372" name="RehabGloveR2Tests" fullname="Neuralife.VirtualHand.Tests.RehabGloveR2Tests" classname="Neuralife.VirtualHand.Tests.RehabGloveR2Tests" runstate="Runnable" testcasecount="8" result="Passed" start-time="2026-12-15 05:20:15Z" end-time="2026-12-15 05:20:15Z" duration="0.009678" total="8" passed="8" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="2376" name="CsvRecorder_LongFormat_CarriesLaneAndTimestamp" fullname="Neuralife.VirtualHand.Tests.RehabGloveR2Tests.CsvRecorder_LongFormat_CarriesLaneAndTimestamp" methodname="CsvRecorder_LongFormat_CarriesLaneAndTimestamp" classname="Neuralife.VirtualHand.Tests.RehabGloveR2Tests" runstate="Runnable" seed="118175948" result="Passed" start-time="2026-12-15 05:20:15Z" end-time="2026-12-15 05:20:15Z" duration="0.001181" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2377" name="CsvRecorder_WriteReadRoundTrip" fullname="Neuralife.VirtualHand.Tests.RehabGloveR2Tests.CsvRecorder_WriteReadRoundTrip" methodname="CsvRecorder_WriteReadRoundTrip" classname="Neuralife.VirtualHand.Tests.RehabGloveR2Tests" runstate="Runnable" seed="1224034287" result="Passed" start-time="2026-12-15 05:20:15Z" end-time="2026-12-15 05:20:15Z" duration="0.004762" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2373" name="Mirror_CopiesBend_RetargetsHand_LabelsEstimated" fullname="Neuralife.VirtualHand.Tests.RehabGloveR2Tests.Mirror_CopiesBend_RetargetsHand_LabelsEstimated" methodname="Mirror_CopiesBend_RetargetsHand_LabelsEstimated" classname="Neuralife.VirtualHand.Tests.RehabGloveR2Tests" runstate="Runnable" seed="2007217846" result="Passed" start-time="2026-12-15 05:20:15Z" end-time="2026-12-15 05:20:15Z" duration="0.000285" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2374" name="Mirror_GainScalesAndClamps" fullname="Neuralife.VirtualHand.Tests.RehabGloveR2Tests.Mirror_GainScalesAndClamps" methodname="Mirror_GainScalesAndClamps" classname="Neuralife.VirtualHand.Tests.RehabGloveR2Tests" runstate="Runnable" seed="1009216177" result="Passed" start-time="2026-12-15 05:20:15Z" end-time="2026-12-15 05:20:15Z" duration="0.000142" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2375" name="Mirror_RejectsSameHandTarget" fullname="Neuralife.VirtualHand.Tests.RehabGloveR2Tests.Mirror_RejectsSameHandTarget" methodname="Mirror_RejectsSameHandTarget" classname="Neuralife.VirtualHand.Tests.RehabGloveR2Tests" runstate="Runnable" seed="1095685748" result="Passed" start-time="2026-12-15 05:20:15Z" end-time="2026-12-15 05:20:15Z" duration="0.000338" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2379" name="Runtime_MirrorDrivesDisconnectedHand_EstimatedLane" fullname="Neuralife.VirtualHand.Tests.RehabGloveR2Tests.Runtime_MirrorDrivesDisconnectedHand_EstimatedLane" methodname="Runtime_MirrorDrivesDisconnectedHand_EstimatedLane" classname="Neuralife.VirtualHand.Tests.RehabGloveR2Tests" runstate="Runnable" seed="1580075034" result="Passed" start-time="2026-12-15 05:20:15Z" end-time="2026-12-15 05:20:15Z" duration="0.000483" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2380" name="Runtime_Recording_CapturesRawAndPipelineLanes" fullname="Neuralife.VirtualHand.Tests.RehabGloveR2Tests.Runtime_Recording_CapturesRawAndPipelineLanes" methodname="Runtime_Recording_CapturesRawAndPipelineLanes" classname="Neuralife.VirtualHand.Tests.RehabGloveR2Tests" runstate="Runnable" seed="80555401" result="Passed" start-time="2026-12-15 05:20:15Z" end-time="2026-12-15 05:20:15Z" duration="0.000331" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2378" name="SimulatedSource_BothHandsAdvanceIndependently" fullname="Neuralife.VirtualHand.Tests.RehabGloveR2Tests.SimulatedSource_BothHandsAdvanceIndependently" methodname="SimulatedSource_BothHandsAdvanceIndependently" classname="Neuralife.VirtualHand.Tests.RehabGloveR2Tests" runstate="Runnable" seed="1876651197" result="Passed" start-time="2026-12-15 05:20:15Z" end-time="2026-12-15 05:20:15Z" duration="0.000127" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+            <test-suite type="TestFixture" id="2381" name="RehabGloveR3Tests" fullname="Neuralife.VirtualHand.Tests.RehabGloveR3Tests" classname="Neuralife.VirtualHand.Tests.RehabGloveR3Tests" runstate="Runnable" testcasecount="9" result="Passed" start-time="2026-12-15 05:20:15Z" end-time="2026-12-15 05:20:15Z" duration="0.002843" total="9" passed="9" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="2388" name="LatencyMonitor_RejectsImpossiblePairs" fullname="Neuralife.VirtualHand.Tests.RehabGloveR3Tests.LatencyMonitor_RejectsImpossiblePairs" methodname="LatencyMonitor_RejectsImpossiblePairs" classname="Neuralife.VirtualHand.Tests.RehabGloveR3Tests" runstate="Runnable" seed="599194859" result="Passed" start-time="2026-12-15 05:20:15Z" end-time="2026-12-15 05:20:15Z" duration="0.000297" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2387" name="LatencyMonitor_StatsOnKnownOffsets" fullname="Neuralife.VirtualHand.Tests.RehabGloveR3Tests.LatencyMonitor_StatsOnKnownOffsets" methodname="LatencyMonitor_StatsOnKnownOffsets" classname="Neuralife.VirtualHand.Tests.RehabGloveR3Tests" runstate="Runnable" seed="1857428073" result="Passed" start-time="2026-12-15 05:20:15Z" end-time="2026-12-15 05:20:15Z" duration="0.000138" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2389" name="LatencyMonitor_WindowEvictsOldest" fullname="Neuralife.VirtualHand.Tests.RehabGloveR3Tests.LatencyMonitor_WindowEvictsOldest" methodname="LatencyMonitor_WindowEvictsOldest" classname="Neuralife.VirtualHand.Tests.RehabGloveR3Tests" runstate="Runnable" seed="970601272" result="Passed" start-time="2026-12-15 05:20:15Z" end-time="2026-12-15 05:20:15Z" duration="0.000200" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2384" name="Limiter_FirstFrameAdoptsTarget_NoWakeUpSnap" fullname="Neuralife.VirtualHand.Tests.RehabGloveR3Tests.Limiter_FirstFrameAdoptsTarget_NoWakeUpSnap" methodname="Limiter_FirstFrameAdoptsTarget_NoWakeUpSnap" classname="Neuralife.VirtualHand.Tests.RehabGloveR3Tests" runstate="Runnable" seed="1275660690" result="Passed" start-time="2026-12-15 05:20:15Z" end-time="2026-12-15 05:20:15Z" duration="0.000126" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2385" name="Limiter_RangeAndLaneContract" fullname="Neuralife.VirtualHand.Tests.RehabGloveR3Tests.Limiter_RangeAndLaneContract" methodname="Limiter_RangeAndLaneContract" classname="Neuralife.VirtualHand.Tests.RehabGloveR3Tests" runstate="Runnable" seed="2049226733" result="Passed" start-time="2026-12-15 05:20:15Z" end-time="2026-12-15 05:20:15Z" duration="0.000421" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2386" name="Limiter_ResetRestoresFirstFrameBehavior" fullname="Neuralife.VirtualHand.Tests.RehabGloveR3Tests.Limiter_ResetRestoresFirstFrameBehavior" methodname="Limiter_ResetRestoresFirstFrameBehavior" classname="Neuralife.VirtualHand.Tests.RehabGloveR3Tests" runstate="Runnable" seed="883898869" result="Passed" start-time="2026-12-15 05:20:15Z" end-time="2026-12-15 05:20:15Z" duration="0.000103" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2383" name="Limiter_SmallDeltasPassThroughUnchanged" fullname="Neuralife.VirtualHand.Tests.RehabGloveR3Tests.Limiter_SmallDeltasPassThroughUnchanged" methodname="Limiter_SmallDeltasPassThroughUnchanged" classname="Neuralife.VirtualHand.Tests.RehabGloveR3Tests" runstate="Runnable" seed="1578791274" result="Passed" start-time="2026-12-15 05:20:15Z" end-time="2026-12-15 05:20:15Z" duration="0.000080" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2382" name="Limiter_SplitsAJumpAcrossTicks" fullname="Neuralife.VirtualHand.Tests.RehabGloveR3Tests.Limiter_SplitsAJumpAcrossTicks" methodname="Limiter_SplitsAJumpAcrossTicks" classname="Neuralife.VirtualHand.Tests.RehabGloveR3Tests" runstate="Runnable" seed="2089676189" result="Passed" start-time="2026-12-15 05:20:15Z" end-time="2026-12-15 05:20:15Z" duration="0.000098" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2390" name="Runtime_RateLimitPathAndLatencyWired" fullname="Neuralife.VirtualHand.Tests.RehabGloveR3Tests.Runtime_RateLimitPathAndLatencyWired" methodname="Runtime_RateLimitPathAndLatencyWired" classname="Neuralife.VirtualHand.Tests.RehabGloveR3Tests" runstate="Runnable" seed="2083851843" result="Passed" start-time="2026-12-15 05:20:15Z" end-time="2026-12-15 05:20:15Z" duration="0.000380" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+            <test-suite type="TestFixture" id="2391" name="RehabGloveR4SceneTests" fullname="Neuralife.VirtualHand.Tests.RehabGloveR4SceneTests" classname="Neuralife.VirtualHand.Tests.RehabGloveR4SceneTests" runstate="Runnable" testcasecount="3" result="Passed" start-time="2026-12-15 05:20:15Z" end-time="2026-12-15 05:20:16Z" duration="0.140598" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="2392" name="Scene_Exists" fullname="Neuralife.VirtualHand.Tests.RehabGloveR4SceneTests.Scene_Exists" methodname="Scene_Exists" classname="Neuralife.VirtualHand.Tests.RehabGloveR4SceneTests" runstate="Runnable" seed="1544494506" result="Passed" start-time="2026-12-15 05:20:16Z" end-time="2026-12-15 05:20:16Z" duration="0.000390" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2394" name="Scene_HudWired_AndFirstPersonCameraPresent" fullname="Neuralife.VirtualHand.Tests.RehabGloveR4SceneTests.Scene_HudWired_AndFirstPersonCameraPresent" methodname="Scene_HudWired_AndFirstPersonCameraPresent" classname="Neuralife.VirtualHand.Tests.RehabGloveR4SceneTests" runstate="Runnable" seed="292641996" result="Passed" start-time="2026-12-15 05:20:16Z" end-time="2026-12-15 05:20:16Z" duration="0.000649" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2393" name="Scene_WiresRuntimeToElenaDrivers" fullname="Neuralife.VirtualHand.Tests.RehabGloveR4SceneTests.Scene_WiresRuntimeToElenaDrivers" methodname="Scene_WiresRuntimeToElenaDrivers" classname="Neuralife.VirtualHand.Tests.RehabGloveR4SceneTests" runstate="Runnable" seed="1588539318" result="Passed" start-time="2026-12-15 05:20:16Z" end-time="2026-12-15 05:20:16Z" duration="0.000407" asserts="0">
+                <properties />
+                <output><![CDATA[Unloading the last loaded scene Assets/VirtualHand/Experiments/RehabGlove/NeuralifeGloveLab.unity(build index: -1), is not supported. Please use SceneManager.LoadScene()/EditorSceneManager.OpenScene() to switch to another scene.
+]]></output>
+              </test-case>
+            </test-suite>
+            <test-suite type="TestFixture" id="2395" name="RehabGloveR5Tests" fullname="Neuralife.VirtualHand.Tests.RehabGloveR5Tests" classname="Neuralife.VirtualHand.Tests.RehabGloveR5Tests" runstate="Runnable" testcasecount="6" result="Passed" start-time="2026-12-15 05:20:16Z" end-time="2026-12-15 05:20:16Z" duration="0.004332" total="6" passed="6" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="2401" name="AssistedLane_SessionProducesAssistedMetrics" fullname="Neuralife.VirtualHand.Tests.RehabGloveR5Tests.AssistedLane_SessionProducesAssistedMetrics" methodname="AssistedLane_SessionProducesAssistedMetrics" classname="Neuralife.VirtualHand.Tests.RehabGloveR5Tests" runstate="Runnable" seed="276509925" result="Passed" start-time="2026-12-15 05:20:16Z" end-time="2026-12-15 05:20:16Z" duration="0.000291" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2400" name="EmptySession_BuildsZeroedMetrics" fullname="Neuralife.VirtualHand.Tests.RehabGloveR5Tests.EmptySession_BuildsZeroedMetrics" methodname="EmptySession_BuildsZeroedMetrics" classname="Neuralife.VirtualHand.Tests.RehabGloveR5Tests" runstate="Runnable" seed="146849780" result="Passed" start-time="2026-12-15 05:20:16Z" end-time="2026-12-15 05:20:16Z" duration="0.000161" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2398" name="Individuation_FistNearZero_IndependentFingersHigh" fullname="Neuralife.VirtualHand.Tests.RehabGloveR5Tests.Individuation_FistNearZero_IndependentFingersHigh" methodname="Individuation_FistNearZero_IndependentFingersHigh" classname="Neuralife.VirtualHand.Tests.RehabGloveR5Tests" runstate="Runnable" seed="702174790" result="Passed" start-time="2026-12-15 05:20:16Z" end-time="2026-12-15 05:20:16Z" duration="0.000311" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2399" name="LaneMismatch_AndHandMismatch_Throw" fullname="Neuralife.VirtualHand.Tests.RehabGloveR5Tests.LaneMismatch_AndHandMismatch_Throw" methodname="LaneMismatch_AndHandMismatch_Throw" classname="Neuralife.VirtualHand.Tests.RehabGloveR5Tests" runstate="Runnable" seed="2097020348" result="Passed" start-time="2026-12-15 05:20:16Z" end-time="2026-12-15 05:20:16Z" duration="0.000262" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2396" name="Rom_TracksPerFingerRange" fullname="Neuralife.VirtualHand.Tests.RehabGloveR5Tests.Rom_TracksPerFingerRange" methodname="Rom_TracksPerFingerRange" classname="Neuralife.VirtualHand.Tests.RehabGloveR5Tests" runstate="Runnable" seed="1656528326" result="Passed" start-time="2026-12-15 05:20:16Z" end-time="2026-12-15 05:20:16Z" duration="0.000194" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2397" name="Speed_ConstantRamp_MatchesSlopeWithStableScore" fullname="Neuralife.VirtualHand.Tests.RehabGloveR5Tests.Speed_ConstantRamp_MatchesSlopeWithStableScore" methodname="Speed_ConstantRamp_MatchesSlopeWithStableScore" classname="Neuralife.VirtualHand.Tests.RehabGloveR5Tests" runstate="Runnable" seed="564357003" result="Passed" start-time="2026-12-15 05:20:16Z" end-time="2026-12-15 05:20:16Z" duration="0.000116" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+            <test-suite type="TestFixture" id="2402" name="RehabGloveR6Tests" fullname="Neuralife.VirtualHand.Tests.RehabGloveR6Tests" classname="Neuralife.VirtualHand.Tests.RehabGloveR6Tests" runstate="Runnable" testcasecount="5" result="Passed" start-time="2026-12-15 05:20:16Z" end-time="2026-12-15 05:20:16Z" duration="0.001908" total="5" passed="5" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="2406" name="EmgProxy_CoStatisticsOnly_NeverIntoIndex" fullname="Neuralife.VirtualHand.Tests.RehabGloveR6Tests.EmgProxy_CoStatisticsOnly_NeverIntoIndex" methodname="EmgProxy_CoStatisticsOnly_NeverIntoIndex" classname="Neuralife.VirtualHand.Tests.RehabGloveR6Tests" runstate="Runnable" seed="858142888" result="Passed" start-time="2026-12-15 05:20:16Z" end-time="2026-12-15 05:20:16Z" duration="0.000249" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2407" name="ErrorPaths_HandMismatch_Rewind_BadEmg_Null" fullname="Neuralife.VirtualHand.Tests.RehabGloveR6Tests.ErrorPaths_HandMismatch_Rewind_BadEmg_Null" methodname="ErrorPaths_HandMismatch_Rewind_BadEmg_Null" classname="Neuralife.VirtualHand.Tests.RehabGloveR6Tests" runstate="Runnable" seed="544563311" result="Passed" start-time="2026-12-15 05:20:16Z" end-time="2026-12-15 05:20:16Z" duration="0.000212" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2405" name="Participation_AllActive_AndAllAssisted" fullname="Neuralife.VirtualHand.Tests.RehabGloveR6Tests.Participation_AllActive_AndAllAssisted" methodname="Participation_AllActive_AndAllAssisted" classname="Neuralife.VirtualHand.Tests.RehabGloveR6Tests" runstate="Runnable" seed="1248550146" result="Passed" start-time="2026-12-15 05:20:16Z" end-time="2026-12-15 05:20:16Z" duration="0.000110" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2404" name="Participation_EqualDisplacement_IndependentOfDuration" fullname="Neuralife.VirtualHand.Tests.RehabGloveR6Tests.Participation_EqualDisplacement_IndependentOfDuration" methodname="Participation_EqualDisplacement_IndependentOfDuration" classname="Neuralife.VirtualHand.Tests.RehabGloveR6Tests" runstate="Runnable" seed="2017281201" result="Passed" start-time="2026-12-15 05:20:16Z" end-time="2026-12-15 05:20:16Z" duration="0.000102" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2403" name="Participation_SplitsWorkByAssistFlag" fullname="Neuralife.VirtualHand.Tests.RehabGloveR6Tests.Participation_SplitsWorkByAssistFlag" methodname="Participation_SplitsWorkByAssistFlag" classname="Neuralife.VirtualHand.Tests.RehabGloveR6Tests" runstate="Runnable" seed="1905093387" result="Passed" start-time="2026-12-15 05:20:16Z" end-time="2026-12-15 05:20:16Z" duration="0.000098" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+            <test-suite type="TestFixture" id="2408" name="RehabGloveR7Tests" fullname="Neuralife.VirtualHand.Tests.RehabGloveR7Tests" classname="Neuralife.VirtualHand.Tests.RehabGloveR7Tests" runstate="Runnable" testcasecount="6" result="Passed" start-time="2026-12-15 05:20:16Z" end-time="2026-12-15 05:20:16Z" duration="0.004838" total="6" passed="6" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="2411" name="Classifier_CsvBlock_ListsEverySegment" fullname="Neuralife.VirtualHand.Tests.RehabGloveR7Tests.Classifier_CsvBlock_ListsEverySegment" methodname="Classifier_CsvBlock_ListsEverySegment" classname="Neuralife.VirtualHand.Tests.RehabGloveR7Tests" runstate="Runnable" seed="1881119238" result="Passed" start-time="2026-12-15 05:20:16Z" end-time="2026-12-15 05:20:16Z" duration="0.000389" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2412" name="Classifier_ErrorPaths" fullname="Neuralife.VirtualHand.Tests.RehabGloveR7Tests.Classifier_ErrorPaths" methodname="Classifier_ErrorPaths" classname="Neuralife.VirtualHand.Tests.RehabGloveR7Tests" runstate="Runnable" seed="192314241" result="Passed" start-time="2026-12-15 05:20:16Z" end-time="2026-12-15 05:20:16Z" duration="0.000191" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2409" name="Classifier_SplitsSegmentsByAssistFlag" fullname="Neuralife.VirtualHand.Tests.RehabGloveR7Tests.Classifier_SplitsSegmentsByAssistFlag" methodname="Classifier_SplitsSegmentsByAssistFlag" classname="Neuralife.VirtualHand.Tests.RehabGloveR7Tests" runstate="Runnable" seed="580827192" result="Passed" start-time="2026-12-15 05:20:16Z" end-time="2026-12-15 05:20:16Z" duration="0.000262" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2410" name="Classifier_WorkShare_IgnoresIdleTicks" fullname="Neuralife.VirtualHand.Tests.RehabGloveR7Tests.Classifier_WorkShare_IgnoresIdleTicks" methodname="Classifier_WorkShare_IgnoresIdleTicks" classname="Neuralife.VirtualHand.Tests.RehabGloveR7Tests" runstate="Runnable" seed="1076529509" result="Passed" start-time="2026-12-15 05:20:16Z" end-time="2026-12-15 05:20:16Z" duration="0.000110" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2413" name="ComparisonReport_DeltaTable" fullname="Neuralife.VirtualHand.Tests.RehabGloveR7Tests.ComparisonReport_DeltaTable" methodname="ComparisonReport_DeltaTable" classname="Neuralife.VirtualHand.Tests.RehabGloveR7Tests" runstate="Runnable" seed="1523619945" result="Passed" start-time="2026-12-15 05:20:16Z" end-time="2026-12-15 05:20:16Z" duration="0.000380" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2414" name="ComparisonReport_RejectsMismatchedInputs" fullname="Neuralife.VirtualHand.Tests.RehabGloveR7Tests.ComparisonReport_RejectsMismatchedInputs" methodname="ComparisonReport_RejectsMismatchedInputs" classname="Neuralife.VirtualHand.Tests.RehabGloveR7Tests" runstate="Runnable" seed="265930509" result="Passed" start-time="2026-12-15 05:20:16Z" end-time="2026-12-15 05:20:16Z" duration="0.000329" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+            <test-suite type="TestFixture" id="2415" name="RehabGloveR8Tests" fullname="Neuralife.VirtualHand.Tests.RehabGloveR8Tests" classname="Neuralife.VirtualHand.Tests.RehabGloveR8Tests" runstate="Runnable" testcasecount="6" result="Passed" start-time="2026-12-15 05:20:16Z" end-time="2026-12-15 05:20:16Z" duration="0.002602" total="6" passed="6" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="2421" name="ErrorPaths_ConstructionAndFrames" fullname="Neuralife.VirtualHand.Tests.RehabGloveR8Tests.ErrorPaths_ConstructionAndFrames" methodname="ErrorPaths_ConstructionAndFrames" classname="Neuralife.VirtualHand.Tests.RehabGloveR8Tests" runstate="Runnable" seed="1099809872" result="Passed" start-time="2026-12-15 05:20:16Z" end-time="2026-12-15 05:20:16Z" duration="0.000430" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2416" name="GraspTask_FullRepCounts" fullname="Neuralife.VirtualHand.Tests.RehabGloveR8Tests.GraspTask_FullRepCounts" methodname="GraspTask_FullRepCounts" classname="Neuralife.VirtualHand.Tests.RehabGloveR8Tests" runstate="Runnable" seed="933216091" result="Passed" start-time="2026-12-15 05:20:16Z" end-time="2026-12-15 05:20:16Z" duration="0.000169" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2417" name="GraspTask_HoldBrokenResets" fullname="Neuralife.VirtualHand.Tests.RehabGloveR8Tests.GraspTask_HoldBrokenResets" methodname="GraspTask_HoldBrokenResets" classname="Neuralife.VirtualHand.Tests.RehabGloveR8Tests" runstate="Runnable" seed="472927828" result="Passed" start-time="2026-12-15 05:20:16Z" end-time="2026-12-15 05:20:16Z" duration="0.000138" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2420" name="Progress_StaysWithinUnitRange" fullname="Neuralife.VirtualHand.Tests.RehabGloveR8Tests.Progress_StaysWithinUnitRange" methodname="Progress_StaysWithinUnitRange" classname="Neuralife.VirtualHand.Tests.RehabGloveR8Tests" runstate="Runnable" seed="1764820054" result="Passed" start-time="2026-12-15 05:20:16Z" end-time="2026-12-15 05:20:16Z" duration="0.000148" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2419" name="SingleFingerTask_CyclesThroughAllFingers" fullname="Neuralife.VirtualHand.Tests.RehabGloveR8Tests.SingleFingerTask_CyclesThroughAllFingers" methodname="SingleFingerTask_CyclesThroughAllFingers" classname="Neuralife.VirtualHand.Tests.RehabGloveR8Tests" runstate="Runnable" seed="751413666" result="Passed" start-time="2026-12-15 05:20:16Z" end-time="2026-12-15 05:20:16Z" duration="0.000168" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2418" name="SingleFingerTask_FistDoesNotCount" fullname="Neuralife.VirtualHand.Tests.RehabGloveR8Tests.SingleFingerTask_FistDoesNotCount" methodname="SingleFingerTask_FistDoesNotCount" classname="Neuralife.VirtualHand.Tests.RehabGloveR8Tests" runstate="Runnable" seed="1549888772" result="Passed" start-time="2026-12-15 05:20:16Z" end-time="2026-12-15 05:20:16Z" duration="0.000091" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+            <test-suite type="TestFixture" id="2422" name="RehabGloveR9Tests" fullname="Neuralife.VirtualHand.Tests.RehabGloveR9Tests" classname="Neuralife.VirtualHand.Tests.RehabGloveR9Tests" runstate="Runnable" testcasecount="5" result="Passed" start-time="2026-12-15 05:20:16Z" end-time="2026-12-15 05:20:16Z" duration="0.131982" total="5" passed="5" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="2427" name="AssessmentLab_Scene_WiresRuntimeAndController" fullname="Neuralife.VirtualHand.Tests.RehabGloveR9Tests.AssessmentLab_Scene_WiresRuntimeAndController" methodname="AssessmentLab_Scene_WiresRuntimeAndController" classname="Neuralife.VirtualHand.Tests.RehabGloveR9Tests" runstate="Runnable" seed="1114103750" result="Passed" start-time="2026-12-15 05:20:16Z" end-time="2026-12-15 05:20:16Z" duration="0.127992" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2423" name="Controller_AccumulatesFrames_AllThreeAnalyzers" fullname="Neuralife.VirtualHand.Tests.RehabGloveR9Tests.Controller_AccumulatesFrames_AllThreeAnalyzers" methodname="Controller_AccumulatesFrames_AllThreeAnalyzers" classname="Neuralife.VirtualHand.Tests.RehabGloveR9Tests" runstate="Runnable" seed="563617835" result="Passed" start-time="2026-12-15 05:20:16Z" end-time="2026-12-15 05:20:16Z" duration="0.000585" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2424" name="Controller_AssistToggle_SplitsParticipation" fullname="Neuralife.VirtualHand.Tests.RehabGloveR9Tests.Controller_AssistToggle_SplitsParticipation" methodname="Controller_AssistToggle_SplitsParticipation" classname="Neuralife.VirtualHand.Tests.RehabGloveR9Tests" runstate="Runnable" seed="1853055843" result="Passed" start-time="2026-12-15 05:20:16Z" end-time="2026-12-15 05:20:16Z" duration="0.000302" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2425" name="Controller_ComparisonCsv_FromBaseline" fullname="Neuralife.VirtualHand.Tests.RehabGloveR9Tests.Controller_ComparisonCsv_FromBaseline" methodname="Controller_ComparisonCsv_FromBaseline" classname="Neuralife.VirtualHand.Tests.RehabGloveR9Tests" runstate="Runnable" seed="1916849228" result="Passed" start-time="2026-12-15 05:20:16Z" end-time="2026-12-15 05:20:16Z" duration="0.000290" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2426" name="Controller_NullRuntime_NoOp" fullname="Neuralife.VirtualHand.Tests.RehabGloveR9Tests.Controller_NullRuntime_NoOp" methodname="Controller_NullRuntime_NoOp" classname="Neuralife.VirtualHand.Tests.RehabGloveR9Tests" runstate="Runnable" seed="891426916" result="Passed" start-time="2026-12-15 05:20:16Z" end-time="2026-12-15 05:20:16Z" duration="0.000143" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

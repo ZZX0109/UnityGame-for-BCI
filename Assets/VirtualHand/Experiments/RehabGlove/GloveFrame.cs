@@ -46,7 +46,9 @@ namespace Neuralife.VirtualHand.RehabGlove
         public float[] Bend = new float[GloveFingers.Count];
         public double TimeS;
         public double ReceivedS;
-        public long Sequence;
+        public long Sequence, MissingFrom, MissingTo;
+        public int Epoch;
+        public string Fault = "";
         public int ValidMask = 31;
         public string Unit = "normalized", Role = "input";
         public GloveProvenance Origin;

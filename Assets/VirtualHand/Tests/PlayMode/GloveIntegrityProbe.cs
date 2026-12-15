@@ -39,6 +39,21 @@ public class GloveIntegrityProbe
         Assert.AreEqual(original,File.ReadAllText(path));
         Assert.AreEqual(.90f,h.runtime.Fit[1].closed[0]);
         Assert.AreEqual(version,h.runtime.Fit[1].version);
+        Call("StartFit",false);Call("CompleteFit",Five(.2f));
+        Call("OnApplicationFocus",false);
+        Assert.IsNull(type.GetField("fit",flags).GetValue(h));
+        Call("StartFit",false);Call("CompleteFit",Five(.2f));
+        UnityEngine.GameObject.Find("Side").GetComponent<UnityEngine.UI.Button>().onClick.Invoke();
+        Assert.IsNull(type.GetField("fit",flags).GetValue(h));
+        Assert.AreEqual(original,File.ReadAllText(path));
+        h.UseReadOnly(sensor,"independent-left");Call("StartFit",false);Call("CompleteFit",Five(.15f));
+        Call("StartFit",true);Call("CompleteFit",Five(.92f));
+        var uid=h.runtime.Fit[0].version;
+        yield return Enter();
+        h=UnityEngine.Object.FindObjectOfType<GloveHud>();
+        h.UseReadOnly(sensor,"independent-left");
+        UnityEngine.GameObject.Find("Side").GetComponent<UnityEngine.UI.Button>().onClick.Invoke();
+        Assert.AreEqual(uid,h.runtime.Fit[0].version);
     }
     [UnityTest] public IEnumerator ExactInput()
     {
