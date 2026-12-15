@@ -1,0 +1,140 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="3" result="Failed(Child)" total="3" passed="1" failed="2" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-15 05:11:11Z" end-time="2026-12-15 05:11:12Z" duration="1.5051296">
+  <test-suite type="TestSuite" id="1000" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="161" result="Failed" site="Child" start-time="2026-12-15 05:11:11Z" end-time="2026-12-15 05:11:12Z" duration="1.505130" total="3" passed="1" failed="2" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <failure>
+      <message><![CDATA[One or more child tests had errors]]></message>
+    </failure>
+    <test-suite type="Assembly" id="1203" name="Neuralife.VirtualHand.PlayTests.dll" fullname="C:/Users/Ait/.codex/worktrees/glove-g14-1215/UnityGame-for-BCI/Library/ScriptAssemblies/Neuralife.VirtualHand.PlayTests.dll" runstate="Runnable" testcasecount="161" result="Failed" site="Child" start-time="2026-12-15 05:11:11Z" end-time="2026-12-15 05:11:12Z" duration="1.497835" total="3" passed="1" failed="2" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="55376" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <failure>
+        <message><![CDATA[One or more child tests had errors]]></message>
+      </failure>
+      <test-suite type="TestFixture" id="1010" name="GloveIntegrityProbe" fullname="GloveIntegrityProbe" classname="GloveIntegrityProbe" runstate="Runnable" testcasecount="3" result="Failed" site="Child" start-time="2026-12-15 05:11:11Z" end-time="2026-12-15 05:11:12Z" duration="1.495642" total="3" passed="1" failed="2" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <failure>
+          <message><![CDATA[One or more child tests had errors]]></message>
+        </failure>
+        <test-case id="1013" name="Atlas" fullname="GloveIntegrityProbe.Atlas" methodname="Atlas" classname="GloveIntegrityProbe" runstate="Runnable" seed="1349544252" result="Passed" start-time="2026-12-15 05:11:11Z" end-time="2026-12-15 05:11:12Z" duration="0.908544" asserts="0">
+          <properties>
+            <property name="_JOINTYPE" value="UnityCombinatorial" />
+          </properties>
+          <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+Rig ElenaHand_L parent Left wrist wrist Left wrist skin 
+Rig ElenaHand_R parent Right wrist wrist Right wrist skin 
+BONE _rootJoint
+BONE pulse.R_01
+BONE hand.R_02
+BONE thumb_base.R_03
+BONE thumb_Ctrl.R_04
+BONE thumb_Ctrl.R_end_049
+BONE thumb_Ctrl_01.R_05
+BONE thumb_Ctrl_02.R_06
+BONE thumb_Ctrl_03.R_07
+BONE thumb_Ctrl_03.R_end_050
+BONE thumb_01.R_08
+BONE thumb_02.R_09
+BONE thumb_03.R_010
+BONE thumb_03.R_end_051
+BONE hand.R.001_011
+BONE index_base.R_012
+BONE index_Ctrl.R_013
+BONE index_Ctrl.R_end_00
+BONE index_Ctrl_01.R_014
+BONE index_Ctrl_02.R_015
+BONE index_Ctrl_03.R_016
+BONE index_Ctrl_03.R_end_052
+BONE index_01.R_017
+BONE index_02.R_018
+BONE index_03.R_019
+BONE index_03.R_end_053
+BONE middle_base.R_020
+BONE middle_Ctrl.R_021
+BONE middle_Ctrl.R_end_054
+BONE middle_Ctrl_01.R_022
+BONE middle_Ctrl_02.R_023
+BONE middle_Ctrl_03.R_024
+BONE middle_Ctrl_03.R_end_055
+BONE middle_01.R_025
+BONE middle_02.R_026
+BONE middle_03.R_027
+BONE middle_03.R_end_056
+BONE ring_base.R_028
+BONE ring_Ctrl.R_029
+BONE ring_Ctrl.R_end_057
+BONE ring_Ctrl_01.R_030
+BONE ring_Ctrl_02.R_031
+BONE ring_Ctrl_03.R_032
+BONE ring_Ctrl_03.R_end_058
+BONE ring_01.R_033
+BONE ring_02.R_034
+BONE ring_03.R_035
+BONE ring_03.R_end_059
+BONE pinky_base.R_036
+BONE pinky_Ctrl.R_037
+BONE pinky_Ctrl.R_end_060
+BONE pinky_Ctrl_01.R_038
+BONE pinky_Ctrl_02.R_039
+BONE pinky_Ctrl_03.R_040
+BONE pinky_Ctrl_03.R_end_061
+BONE pinky_01.R_041
+BONE pinky_02.R_042
+BONE pinky_03.R_043
+BONE pinky_03.R_end_062
+BONE index_tip.R_044
+BONE index_tip.R_end_063
+BONE middle_tip.R_045
+BONE middle_tip.R_end_064
+BONE ring_tip.R_046
+BONE ring_tip.R_end_065
+BONE pinky_tip.R_047
+BONE pinky_tip.R_end_066
+BONE thumb_tip.R_048
+BONE thumb_tip.R_end_067
+]]></output>
+        </test-case>
+        <test-case id="1012" name="ExactInput" fullname="GloveIntegrityProbe.ExactInput" methodname="ExactInput" classname="GloveIntegrityProbe" runstate="Runnable" seed="1866990856" result="Failed" start-time="2026-12-15 05:11:12Z" end-time="2026-12-15 05:11:12Z" duration="0.027120" asserts="0">
+          <properties>
+            <property name="_JOINTYPE" value="UnityCombinatorial" />
+          </properties>
+          <failure>
+            <message><![CDATA[  Expected: 120
+  But was:  60
+]]></message>
+            <stack-trace><![CDATA[at GloveIntegrityProbe+<ExactInput>d__4.MoveNext () [0x00094] in C:\Users\Ait\.codex\worktrees\glove-g14-1215\UnityGame-for-BCI\Assets\VirtualHand\Tests\PlayMode\GloveIntegrityProbe.cs:52
+at UnityEngine.TestTools.TestEnumerator+<Execute>d__7.MoveNext () [0x0003a] in .\Library\PackageCache\com.unity.test-framework@1.1.33\UnityEngine.TestRunner\NUnitExtensions\Attributes\TestEnumerator.cs:46
+]]></stack-trace>
+          </failure>
+        </test-case>
+        <test-case id="1011" name="ProtectLoadedEndpoints" fullname="GloveIntegrityProbe.ProtectLoadedEndpoints" methodname="ProtectLoadedEndpoints" classname="GloveIntegrityProbe" runstate="Runnable" seed="1245929719" result="Failed" start-time="2026-12-15 05:11:12Z" end-time="2026-12-15 05:11:12Z" duration="0.552377" asserts="0">
+          <properties>
+            <property name="_JOINTYPE" value="UnityCombinatorial" />
+          </properties>
+          <failure>
+            <message><![CDATA[  Expected: 0.899999976f
+  But was:  0.560000002f
+]]></message>
+            <stack-trace><![CDATA[at GloveIntegrityProbe+<ProtectLoadedEndpoints>d__3.MoveNext () [0x001bd] in C:\Users\Ait\.codex\worktrees\glove-g14-1215\UnityGame-for-BCI\Assets\VirtualHand\Tests\PlayMode\GloveIntegrityProbe.cs:40
+at UnityEngine.TestTools.TestEnumerator+<Execute>d__7.MoveNext () [0x0003a] in .\Library\PackageCache\com.unity.test-framework@1.1.33\UnityEngine.TestRunner\NUnitExtensions\Attributes\TestEnumerator.cs:46
+]]></stack-trace>
+          </failure>
+          <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+Rig ElenaHand_L parent Left wrist wrist Left wrist skin 
+Rig ElenaHand_R parent Right wrist wrist Right wrist skin 
+B08 reloaded=.90 candidate=.56 active=0.56
+]]></output>
+        </test-case>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

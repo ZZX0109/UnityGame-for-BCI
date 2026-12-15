@@ -1,0 +1,5 @@
+﻿case,thumb,index,middle,ring,little,mean,legacy_radius_mm,closure_threshold_met
+open,0,0,0,0,0,0,36,0
+thumb,1,0,0,0,0,0.2,32,0
+no_thumb,0,1,1,1,1,0.8,32,1
+all,1,1,1,1,1,1,32,1

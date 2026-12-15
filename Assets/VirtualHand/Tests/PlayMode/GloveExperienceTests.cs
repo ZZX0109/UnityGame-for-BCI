@@ -110,8 +110,8 @@ public class GloveExperienceTests
         var capture=new Texture2D(1280,720,TextureFormat.RGB24,false);
         camera.targetTexture=rt;camera.Render();RenderTexture.active=rt;
         capture.ReadPixels(new Rect(0,0,1280,720),0,0);capture.Apply();
-        Directory.CreateDirectory("evidence/GLM-GLOVE-REHAB/FirstPass");
-        File.WriteAllBytes("evidence/GLM-GLOVE-REHAB/FirstPass/after-same-camera.png",capture.EncodeToPNG());
+        Directory.CreateDirectory("BuildOutput/G1Regression");
+        File.WriteAllBytes("BuildOutput/G1Regression/after-same-camera.png",capture.EncodeToPNG());
         camera.targetTexture=null;RenderTexture.active=previous;RenderTexture.ReleaseTemporary(rt);Object.Destroy(capture);
         camera.transform.SetPositionAndRotation(original.GetColumn(3),original.rotation);
         camera.fieldOfView=fov;

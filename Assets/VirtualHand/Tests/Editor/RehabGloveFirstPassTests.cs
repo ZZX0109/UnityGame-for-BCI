@@ -9,7 +9,7 @@ namespace Neuralife.VirtualHand.Tests
 {
     public sealed class RehabGloveFirstPassTests
     {
-        const string Evidence = "evidence/GLM-GLOVE-REHAB/FirstPass/";
+        const string Evidence = "BuildOutput/G1Regression/";
         const SeatedHandSide R = SeatedHandSide.Right, L = SeatedHandSide.Left;
         static GloveFrame Frame(double t, float x = 0, SeatedHandSide side = R)
         {

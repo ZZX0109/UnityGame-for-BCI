@@ -1,0 +1,25 @@
+{
+  "source": "synthetic",
+  "version": "glove-plan-tests/1",
+  "notes": "Unit tests for pure functions only. No device or patient data. Contact means eligible candidate only, not held or scored.",
+  "pair_jitter": {
+    "old_s": 0.7,
+    "intersection_s": 0.995,
+    "hold_one_second": false
+  },
+  "input120": {
+    "samples": 120,
+    "zero_seq": 26
+  },
+  "contacts": {
+    "one": false,
+    "no_thumb": false,
+    "wrong_ball": false,
+    "same_side": false,
+    "separated": false,
+    "deep": false,
+    "invalid": false,
+    "stable": true,
+    "brief": false
+  }
+}

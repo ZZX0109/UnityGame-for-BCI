@@ -1,0 +1,25 @@
+finalEdit {'Passed': 170} glove class: 109
+allPlay {'Passed': 29} glove class: 3
+endPlay {'Passed': 15} glove class: 3
+r19verified {'Passed': 35} glove class: 0
+allPlay vs endPlay overlap 15
+coordination rows 360 reps 3 interruptions 0 mismatched stages 0 
+cup rows 360 reps 3 interruptions 0 mismatched stages 0 
+disconnect rows 360 reps 1 interruptions 1 mismatched stages 0 
+finger rows 600 reps 5 interruptions 0 mismatched stages 0 
+pair rows 360 reps 3 interruptions 0 mismatched stages 0 
+partial rows 360 reps 0 interruptions 0 mismatched stages 0 
+success rows 360 reps 3 interruptions 0 mismatched stages 0 
+20261215_025820_580_1bcd75 rows 695 reps 3 interruptions 0 mismatched stages 0 max EMA error 6.63e-08
+20261215_025847_299_f975f1 rows 357 reps 0 interruptions 1 mismatched stages 0 max EMA error 5.36e-08
+in-memory rawR=0 counterexample, filtered vs raw replay counts: 3 0
+20261215_025726_696_fd8bd7 rows 690 reps 3 interruptions 0 mismatched stages 0 max EMA error 8.57e-08
+20261215_025753_491_753908 rows 354 reps 0 interruptions 1 mismatched stages 0 max EMA error 5.86e-08
+total rows: 4856
+Demo720 G1 comparison eligibility True counts 3 0 raw deltas [0.0, 0.0, 0.0, 0.0, 0.0]
+Demo1080 G1 comparison eligibility True counts 3 0 raw deltas [0.0, 0.0, 0.0, 0.0, 0.0]
+Model checks only, synthetic examples:
+[1, 0, 0, 0, 0] ball radius (mm) 32 mean 0.2 above grasp threshold False
+[0, 1, 1, 1, 1] ball radius (mm) 32 mean 0.8 above grasp threshold True
+[1, 1, 1, 1, 1] ball radius (mm) 32 mean 1.0 above grasp threshold True
+Alternating 5 ms / 25 ms pair offset, 30 Hz streams, dt credited after 1s: 0.7

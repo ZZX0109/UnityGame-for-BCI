@@ -1,0 +1,4 @@
+Pair clock: legacy 0.700 s, valid intersection 0.995 s
+Input: 120 samples, one zero at seq 26
+Contacts: 9 synthetic cases, candidates = ['stable']
+Fixture checks OK. 41 planned acceptance cases. Unity execution is separate.
