@@ -38,6 +38,9 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         readonly Dictionary<(int,int,int),Previous> history=new Dictionary<(int,int,int),Previous>();
         PhysicalGraspLabDriver lab;
         StreamWriter output;
+        Unity.Profiling.ProfilerRecorder frameGc;
+        int firstFrame;
+        int lastDraw=-1;
         string folder,source;
         int cursor,seq;
         StreamReader playback;
@@ -69,6 +72,10 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             source=inputSource;
             output=new StreamWriter(Path.Combine(path,"events.ndjson"),false);
             output.AutoFlush=false;
+            lastDraw=lastPaint=-1;
+            firstFrame=Time.frameCount;
+            frameGc=Unity.Profiling.ProfilerRecorder.StartNew(Unity.Profiling.ProfilerCategory.Memory,
+                "GC Allocated In Frame",1);
             cursor=lab.contactDriver.Records.Count;
             foreach(var item in lab.ManualTargets)
                 output.WriteLine(JsonUtility.ToJson(new Initial(item)));
@@ -98,7 +105,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             public string kind="initial",basis="Unity rigidbody + skin vertex",units="m";
             public float enter=.001f,exit=.004f,deep=-.002f,acquireDot=-.4f,retainDot=-.1f;
             public int id;
-            public Vector3 position,dimensions;
+            public Vector3 position,dimensions,gripSize;
+            public float gripSpacing;
             public Quaternion rotation;
             public float wall;
             public Initial(GraspGeometryTarget item)
@@ -107,12 +115,16 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 position=item.transform.position;
                 rotation=item.transform.rotation;
                 dimensions=item.DimensionsM;
+                gripSpacing=item.gripSpacingM;
+                gripSize=item.gripSizeM;
                 wall=item.wallM;
             }
         }
 
         public void End()
         {
+            if(frameGc.Valid) frameGc.Dispose();
+            frameGc=default;
             output?.Dispose();
             output=null;
             playback?.Dispose();
@@ -387,11 +399,19 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 }
             GL.End();
             GL.PopMatrix();
+            if(output!=null && cam==lab.experimentCamera && lastDraw!=lab.ManualStep)
+            {
+                lastDraw=lab.ManualStep;
+                output.WriteLine(JsonUtility.ToJson(new View{kind="overlay_draw",frame=Time.frameCount,
+                    step=lastDraw,t=Time.realtimeSinceStartupAsDouble}));
+            }
         }
-        [Serializable] class View { public string kind="render"; public int frame,step; public double t; }
+        [Serializable] class View { public string kind="render"; public int frame,step; public double t;
+            public long previousFrameGcBytes=-1; }
         void LateUpdate()
         {
-            if(output!=null) output.WriteLine(JsonUtility.ToJson(new View{frame=Time.frameCount,step=lab.ManualStep,t=Time.realtimeSinceStartupAsDouble}));
+            if(output!=null) output.WriteLine(JsonUtility.ToJson(new View{frame=Time.frameCount,step=lab.ManualStep,t=Time.realtimeSinceStartupAsDouble,
+                previousFrameGcBytes=Time.frameCount>firstFrame && frameGc.Valid && frameGc.Count>0 ? frameGc.LastValue : -1}));
         }
 
         public void Capture(string label)

@@ -1,0 +1,26 @@
+{
+  "tag": "s2-adl9",
+  "shutdownTimeout": false,
+  "platform": "PlayMode",
+  "assembly": "Neuralife.VirtualHand.PlayTests;Neuralife.EyeTracking.PlayTests",
+  "filter": "AllTenFingerIdentitiesCanTypeTheSameSpatialKey;SpatialFunctionKeysAppendDeleteRepeatAndConfirm;SpatialShiftAndLetterUseTwoIndependentFingerEpisodes;StandardTouchTypingRejectsWrongFingerAndRequiresOppositePinkyShift;TrackingLossCancelsHeldShiftAndRecoveryDoesNotCreateGhostModifier;UserControlledArbitraryFingerTypesSpatialTargetAndReleases;TwistInHandAndLift",
+  "method": "",
+  "target": "",
+  "head": "d3cac191441978b0b410d854d67c0f316d6f18d6",
+  "started": "2026-12-15T04:54:52.5415229Z",
+  "exitCode": 2,
+  "logSha256": "F06E9F0FC35CCE19EED0A1B3DEAA1ACBDA107C5FFEADBEA8BE3FDE017E42CD1C",
+  "total": "7",
+  "passed": "2",
+  "failed": "5",
+  "skipped": "0",
+  "inconclusive": "0",
+  "result": "Failed(Child)",
+  "exceptions": [
+    "Neuralife.VirtualHand.PlayTests.CODEXH12005ScenePlayModeTests.AllTenFingerIdentitiesCanTypeTheSameSpatialKey Failed   Expected: 10\n  But was:  4\n",
+    "Neuralife.VirtualHand.PlayTests.CODEXH12005ScenePlayModeTests.SpatialShiftAndLetterUseTwoIndependentFingerEpisodes Failed   actual left-thumb contact with the Shift target did not latch Shift\n  Expected: True\n  But was:  False\n",
+    "Neuralife.VirtualHand.PlayTests.CODEXH12005ScenePlayModeTests.StandardTouchTypingRejectsWrongFingerAndRequiresOppositePinkyShift Failed   Expected string length 1 but was 0. Strings differ at index 0.\n  Expected: \"a\"\n  But was:  <string.Empty>\n  -----------^\n",
+    "Neuralife.VirtualHand.PlayTests.CODEXH12005ScenePlayModeTests.TrackingLossCancelsHeldShiftAndRecoveryDoesNotCreateGhostModifier Failed   actual left-thumb contact with Shift did not latch the modifier\n  Expected: True\n  But was:  False\n",
+    "Neuralife.VirtualHand.PlayTests.HoiBilateralControlTests.TwistInHandAndLift Failed   Expected: True\n  But was:  False\n"
+  ]
+}

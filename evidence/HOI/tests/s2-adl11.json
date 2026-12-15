@@ -1,0 +1,23 @@
+{
+  "tag": "s2-adl11",
+  "shutdownTimeout": false,
+  "platform": "PlayMode",
+  "assembly": "Neuralife.VirtualHand.PlayTests;Neuralife.EyeTracking.PlayTests",
+  "filter": "AllTenFingerIdentitiesCanTypeTheSameSpatialKey;SpatialFunctionKeysAppendDeleteRepeatAndConfirm;SpatialShiftAndLetterUseTwoIndependentFingerEpisodes;StandardTouchTypingRejectsWrongFingerAndRequiresOppositePinkyShift;TrackingLossCancelsHeldShiftAndRecoveryDoesNotCreateGhostModifier;UserControlledArbitraryFingerTypesSpatialTargetAndReleases;TwistInHandAndLift;PianoRejectsSideIngressAndOccludedWhite;TwoFingerPianoUnisonOnlyStopsAtLastRelease",
+  "method": "",
+  "target": "",
+  "head": "d3cac191441978b0b410d854d67c0f316d6f18d6",
+  "started": "2026-12-15T04:57:27.7451619Z",
+  "exitCode": 2,
+  "logSha256": "E3CD3A88531C920E5D0AA46E26014C329FDB10D7958D0AD7AFFCE4D0BC0F937E",
+  "total": "9",
+  "passed": "7",
+  "failed": "2",
+  "skipped": "0",
+  "inconclusive": "0",
+  "result": "Failed(Child)",
+  "exceptions": [
+    "Neuralife.VirtualHand.PlayTests.CODEXH12005ScenePlayModeTests.SpatialShiftAndLetterUseTwoIndependentFingerEpisodes Failed   Expected string length 1 but was 0. Strings differ at index 0.\n  Expected: \"A\"\n  But was:  <string.Empty>\n  -----------^\n",
+    "Neuralife.VirtualHand.PlayTests.HoiBilateralControlTests.TwistInHandAndLift Failed   IK Right (48.98, 203.53, -229.63) The wrist IK result exceeds the configured position or orientation tolerance.\n  Expected: True\n  But was:  False\n"
+  ]
+}

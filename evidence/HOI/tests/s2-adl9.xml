@@ -1,0 +1,218 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="7" result="Failed(Child)" total="7" passed="2" failed="5" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-15 04:55:06Z" end-time="2026-12-15 04:55:43Z" duration="37.7261442">
+  <test-suite type="TestSuite" id="1000" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="179" result="Failed" site="Child" start-time="2026-12-15 04:55:06Z" end-time="2026-12-15 04:55:43Z" duration="37.726144" total="7" passed="2" failed="5" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <failure>
+      <message><![CDATA[One or more child tests had errors]]></message>
+    </failure>
+    <test-suite type="Assembly" id="1228" name="Neuralife.VirtualHand.PlayTests.dll" fullname="C:/Users/Ait/Desktop/Brain-computer Rehabilitation/HOI-20261215/Desktop/Library/ScriptAssemblies/Neuralife.VirtualHand.PlayTests.dll" runstate="Runnable" testcasecount="172" result="Failed" site="Child" start-time="2026-12-15 04:55:06Z" end-time="2026-12-15 04:55:43Z" duration="37.719382" total="7" passed="2" failed="5" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="34868" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <failure>
+        <message><![CDATA[One or more child tests had errors]]></message>
+      </failure>
+      <test-suite type="TestSuite" id="1229" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="168" result="Failed" site="Child" start-time="2026-12-15 04:55:06Z" end-time="2026-12-15 04:55:43Z" duration="37.718740" total="7" passed="2" failed="5" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <failure>
+          <message><![CDATA[One or more child tests had errors]]></message>
+        </failure>
+        <test-suite type="TestSuite" id="1230" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="168" result="Failed" site="Child" start-time="2026-12-15 04:55:06Z" end-time="2026-12-15 04:55:43Z" duration="37.718527" total="7" passed="2" failed="5" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <failure>
+            <message><![CDATA[One or more child tests had errors]]></message>
+          </failure>
+          <test-suite type="TestSuite" id="1234" name="PlayTests" fullname="Neuralife.VirtualHand.PlayTests" runstate="Runnable" testcasecount="150" result="Failed" site="Child" start-time="2026-12-15 04:55:06Z" end-time="2026-12-15 04:55:43Z" duration="37.717048" total="7" passed="2" failed="5" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <failure>
+              <message><![CDATA[One or more child tests had errors]]></message>
+            </failure>
+            <test-suite type="TestFixture" id="1050" name="CODEXH12005ScenePlayModeTests" fullname="Neuralife.VirtualHand.PlayTests.CODEXH12005ScenePlayModeTests" classname="Neuralife.VirtualHand.PlayTests.CODEXH12005ScenePlayModeTests" runstate="Runnable" testcasecount="21" result="Failed" site="Child" start-time="2026-12-15 04:55:06Z" end-time="2026-12-15 04:55:29Z" duration="23.392959" total="6" passed="2" failed="4" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <failure>
+                <message><![CDATA[One or more child tests had errors]]></message>
+              </failure>
+              <test-case id="1062" name="AllTenFingerIdentitiesCanTypeTheSameSpatialKey" fullname="Neuralife.VirtualHand.PlayTests.CODEXH12005ScenePlayModeTests.AllTenFingerIdentitiesCanTypeTheSameSpatialKey" methodname="AllTenFingerIdentitiesCanTypeTheSameSpatialKey" classname="Neuralife.VirtualHand.PlayTests.CODEXH12005ScenePlayModeTests" runstate="Runnable" seed="1514179714" result="Failed" start-time="2026-12-15 04:55:06Z" end-time="2026-12-15 04:55:16Z" duration="10.548522" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                  <property name="Category" value="CODEXH12005" />
+                </properties>
+                <failure>
+                  <message><![CDATA[  Expected: 10
+  But was:  4
+]]></message>
+                  <stack-trace><![CDATA[at Neuralife.VirtualHand.PlayTests.CODEXH12005ScenePlayModeTests+<AllTenFingerIdentitiesCanTypeTheSameSpatialKey>d__12.MoveNext () [0x002a8] in C:\Users\Ait\Desktop\Brain-computer Rehabilitation\HOI-20261215\Desktop\Assets\VirtualHand\Tests\PlayMode\CODEXH12005ScenePlayModeTests.cs:1078
+at UnityEngine.TestTools.TestEnumerator+<Execute>d__7.MoveNext () [0x0003a] in .\Library\PackageCache\com.unity.test-framework@1.1.33\UnityEngine.TestRunner\NUnitExtensions\Attributes\TestEnumerator.cs:46
+]]></stack-trace>
+                </failure>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+HOI hover Thumb gap=-9.820759 other=-1 error=(0.00, 0.00, 0.00) correction=(-2.63, -0.95, -3.04)
+HOI type Left Thumb keyboard-letter-Q  
+HOI hover Index gap=8.831501 other=2 error=(0.00, 0.00, 0.00) correction=(-1.56, -2.94, 1.04)
+HOI type Left Index keyboard-letter-Q q Q/Held/Left.Index Q/ContactCandidate/Left.Index Q/Held/Left.Index Q/ContactCandidate/Left.Index
+HOI hover Middle gap=2.693713 other=1 error=(0.00, 0.00, 0.00) correction=(-1.68, -3.30, 1.62)
+HOI type Left Middle keyboard-letter-Q qq Q/Held/Left.Middle Q/ContactCandidate/Left.Middle Q/Held/Left.Middle Q/ContactCandidate/Left.Middle
+HOI hover Ring gap=-8.099318 other=1 error=(0.00, 0.00, 0.00) correction=(-1.73, -3.85, 1.43)
+HOI type Left Ring keyboard-letter-Q qqc C/Held/Left.Index C/ContactCandidate/Left.Index C/Held/Left.Index C/ContactCandidate/Left.Index
+HOI hover Little gap=-13.87882 other=3 error=(0.00, 0.00, 0.00) correction=(-0.16, -1.86, 1.28)
+HOI type Left Little keyboard-letter-Q qqcd D/Held/Left.Ring D/ContactCandidate/Left.Ring D/Held/Left.Ring D/ContactCandidate/Left.Ring
+HOI hover Thumb gap=-9.820759 other=-1 error=(0.00, 0.00, 0.00) correction=(2.63, -0.95, -3.04)
+HOI type Right Thumb keyboard-letter-Q qqcde E/Held/Right.Index E/ContactCandidate/Right.Index E/Held/Right.Index E/ContactCandidate/Right.Index
+HOI hover Index gap=8.83156 other=2 error=(0.00, 0.00, 0.00) correction=(1.56, -2.94, 1.04)
+HOI type Right Index keyboard-letter-Q qqcdeq Q/Held/Right.Index Q/ContactCandidate/Right.Index Q/Held/Right.Index Q/ContactCandidate/Right.Index
+HOI hover Middle gap=2.693594 other=1 error=(4.22, -16.10, 0.00) correction=(5.90, -19.41, 1.62)
+HOI type Right Middle keyboard-letter-Q qqcdeqq Q/Held/Right.Middle Q/ContactCandidate/Right.Middle Q/Held/Right.Middle Q/ContactCandidate/Right.Middle
+HOI hover Ring gap=-8.099318 other=1 error=(-34.84, -24.43, 0.00) correction=(-33.12, -28.28, 1.43)
+HOI type Right Ring keyboard-letter-Q qqcdeqq Q/ContactCandidate/Right.Middle Q/Held/Right.Middle Q/ContactCandidate/Right.Middle Q/Up/Right.Middle
+HOI hover Little gap=-13.8787 other=3 error=(0.00, -13.12, -7.88) correction=(0.16, -14.98, -6.61)
+HOI type Right Little keyboard-letter-Q qqcdeqq Q/ContactCandidate/Right.Middle Q/Held/Right.Middle Q/ContactCandidate/Right.Middle Q/Up/Right.Middle
+]]></output>
+              </test-case>
+              <test-case id="1065" name="SpatialFunctionKeysAppendDeleteRepeatAndConfirm" fullname="Neuralife.VirtualHand.PlayTests.CODEXH12005ScenePlayModeTests.SpatialFunctionKeysAppendDeleteRepeatAndConfirm" methodname="SpatialFunctionKeysAppendDeleteRepeatAndConfirm" classname="Neuralife.VirtualHand.PlayTests.CODEXH12005ScenePlayModeTests" runstate="Runnable" seed="1713734728" result="Passed" start-time="2026-12-15 04:55:16Z" end-time="2026-12-15 04:55:22Z" duration="6.029713" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                  <property name="Category" value="CODEXH12005" />
+                </properties>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+HOI hover Index gap=8.83156 other=2 error=(0.00, 0.00, 0.00) correction=(1.56, -2.94, 1.04)
+HOI type Right Index keyboard-letter-Q q Q/Held/Right.Index Q/ContactCandidate/Right.Index Q/Held/Right.Index Q/ContactCandidate/Right.Index
+HOI hover Index gap=8.831442 other=2 error=(0.00, 0.00, 0.00) correction=(1.56, -2.94, 1.04)
+HOI type Right Index keyboard-function-space q  Space/Held/Right.Index Space/ContactCandidate/Right.Index Space/Held/Right.Index Space/ContactCandidate/Right.Index
+HOI hover Index gap=8.83162 other=2 error=(0.00, 0.00, 0.00) correction=(1.56, -2.94, 1.04)
+HOI type Right Index keyboard-letter-A q a A/Held/Right.Index A/ContactCandidate/Right.Index A/Held/Right.Index A/ContactCandidate/Right.Index
+HOI hover Index gap=8.83162 other=2 error=(0.00, 0.00, 0.00) correction=(1.56, -2.94, 1.04)
+HOI type Right Index keyboard-letter-A q aa A/Held/Right.Index A/ContactCandidate/Right.Index A/Held/Right.Index A/ContactCandidate/Right.Index
+HOI hover Index gap=8.83156 other=2 error=(0.00, 0.00, 0.00) correction=(1.56, -2.94, 1.04)
+HOI type Right Index keyboard-function-backspace q a Backspace/Held/Right.Index Backspace/ContactCandidate/Right.Index Backspace/Held/Right.Index Backspace/ContactCandidate/Right.Index
+HOI hover Index gap=8.831501 other=2 error=(0.00, 0.00, 0.00) correction=(1.56, -2.94, 1.04)
+HOI type Right Index keyboard-function-enter q
+ Enter/Held/Right.Index Enter/ContactCandidate/Right.Index Enter/Held/Right.Index Enter/ContactCandidate/Right.Index
+]]></output>
+              </test-case>
+              <test-case id="1056" name="SpatialShiftAndLetterUseTwoIndependentFingerEpisodes" fullname="Neuralife.VirtualHand.PlayTests.CODEXH12005ScenePlayModeTests.SpatialShiftAndLetterUseTwoIndependentFingerEpisodes" methodname="SpatialShiftAndLetterUseTwoIndependentFingerEpisodes" classname="Neuralife.VirtualHand.PlayTests.CODEXH12005ScenePlayModeTests" runstate="Runnable" seed="1725062754" result="Failed" start-time="2026-12-15 04:55:22Z" end-time="2026-12-15 04:55:24Z" duration="1.245027" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                  <property name="Category" value="CODEXH12005" />
+                </properties>
+                <failure>
+                  <message><![CDATA[  actual left-thumb contact with the Shift target did not latch Shift
+  Expected: True
+  But was:  False
+]]></message>
+                  <stack-trace><![CDATA[at Neuralife.VirtualHand.PlayTests.CODEXH12005ScenePlayModeTests+<SpatialShiftAndLetterUseTwoIndependentFingerEpisodes>d__6.MoveNext () [0x005ca] in C:\Users\Ait\Desktop\Brain-computer Rehabilitation\HOI-20261215\Desktop\Assets\VirtualHand\Tests\PlayMode\CODEXH12005ScenePlayModeTests.cs:560
+at UnityEngine.TestTools.TestEnumerator+<Execute>d__7.MoveNext () [0x0003a] in .\Library\PackageCache\com.unity.test-framework@1.1.33\UnityEngine.TestRunner\NUnitExtensions\Attributes\TestEnumerator.cs:46
+]]></stack-trace>
+                </failure>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+HOI hover Thumb gap=-9.820819 other=-1 error=(0.00, 0.00, 0.00) correction=(-2.63, -0.95, -3.04)
+]]></output>
+              </test-case>
+              <test-case id="1052" name="StandardTouchTypingRejectsWrongFingerAndRequiresOppositePinkyShift" fullname="Neuralife.VirtualHand.PlayTests.CODEXH12005ScenePlayModeTests.StandardTouchTypingRejectsWrongFingerAndRequiresOppositePinkyShift" methodname="StandardTouchTypingRejectsWrongFingerAndRequiresOppositePinkyShift" classname="Neuralife.VirtualHand.PlayTests.CODEXH12005ScenePlayModeTests" runstate="Runnable" seed="1325020093" result="Failed" start-time="2026-12-15 04:55:24Z" end-time="2026-12-15 04:55:26Z" duration="2.029497" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                  <property name="Category" value="CODEXH12005" />
+                </properties>
+                <failure>
+                  <message><![CDATA[  Expected string length 1 but was 0. Strings differ at index 0.
+  Expected: "a"
+  But was:  <string.Empty>
+  -----------^
+]]></message>
+                  <stack-trace><![CDATA[at Neuralife.VirtualHand.PlayTests.CODEXH12005ScenePlayModeTests+<StandardTouchTypingRejectsWrongFingerAndRequiresOppositePinkyShift>d__2.MoveNext () [0x00236] in C:\Users\Ait\Desktop\Brain-computer Rehabilitation\HOI-20261215\Desktop\Assets\VirtualHand\Tests\PlayMode\CODEXH12005ScenePlayModeTests.cs:98
+at UnityEngine.TestTools.TestEnumerator+<Execute>d__7.MoveNext () [0x0003a] in .\Library\PackageCache\com.unity.test-framework@1.1.33\UnityEngine.TestRunner\NUnitExtensions\Attributes\TestEnumerator.cs:46
+]]></stack-trace>
+                </failure>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+HOI hover Index gap=8.83162 other=2 error=(0.00, 0.00, 0.00) correction=(1.56, -2.94, 1.04)
+HOI type Right Index keyboard-letter-A  A/Rejected/Right.Index A/ContactCandidate/Right.Index A/Rejected/Right.Index A/ContactCandidate/Right.Index
+HOI hover Little gap=-13.87876 other=3 error=(0.00, 0.00, 0.00) correction=(-0.16, -1.86, 1.28)
+HOI type Left Little keyboard-letter-A  C/Rejected/Left.Ring C/ContactCandidate/Left.Ring C/Rejected/Left.Ring C/ContactCandidate/Left.Ring
+]]></output>
+              </test-case>
+              <test-case id="1057" name="TrackingLossCancelsHeldShiftAndRecoveryDoesNotCreateGhostModifier" fullname="Neuralife.VirtualHand.PlayTests.CODEXH12005ScenePlayModeTests.TrackingLossCancelsHeldShiftAndRecoveryDoesNotCreateGhostModifier" methodname="TrackingLossCancelsHeldShiftAndRecoveryDoesNotCreateGhostModifier" classname="Neuralife.VirtualHand.PlayTests.CODEXH12005ScenePlayModeTests" runstate="Runnable" seed="1007795534" result="Failed" start-time="2026-12-15 04:55:26Z" end-time="2026-12-15 04:55:27Z" duration="1.220770" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                  <property name="Category" value="CODEXH12005" />
+                </properties>
+                <failure>
+                  <message><![CDATA[  actual left-thumb contact with Shift did not latch the modifier
+  Expected: True
+  But was:  False
+]]></message>
+                  <stack-trace><![CDATA[at Neuralife.VirtualHand.PlayTests.CODEXH12005ScenePlayModeTests+<TrackingLossCancelsHeldShiftAndRecoveryDoesNotCreateGhostModifier>d__7.MoveNext () [0x0042b] in C:\Users\Ait\Desktop\Brain-computer Rehabilitation\HOI-20261215\Desktop\Assets\VirtualHand\Tests\PlayMode\CODEXH12005ScenePlayModeTests.cs:703
+at UnityEngine.TestTools.TestEnumerator+<Execute>d__7.MoveNext () [0x0003a] in .\Library\PackageCache\com.unity.test-framework@1.1.33\UnityEngine.TestRunner\NUnitExtensions\Attributes\TestEnumerator.cs:46
+]]></stack-trace>
+                </failure>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+HOI hover Thumb gap=-9.820819 other=-1 error=(0.00, 0.00, 0.00) correction=(-2.63, -0.95, -3.04)
+]]></output>
+              </test-case>
+              <test-case id="1055" name="UserControlledArbitraryFingerTypesSpatialTargetAndReleases" fullname="Neuralife.VirtualHand.PlayTests.CODEXH12005ScenePlayModeTests.UserControlledArbitraryFingerTypesSpatialTargetAndReleases" methodname="UserControlledArbitraryFingerTypesSpatialTargetAndReleases" classname="Neuralife.VirtualHand.PlayTests.CODEXH12005ScenePlayModeTests" runstate="Runnable" seed="1089496606" result="Passed" start-time="2026-12-15 04:55:27Z" end-time="2026-12-15 04:55:29Z" duration="2.308606" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                  <property name="Category" value="CODEXH12005" />
+                </properties>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+HOI hover Middle gap=2.693653 other=1 error=(-5.91, -5.91, 0.00) correction=(-4.23, -9.21, 1.62)
+]]></output>
+              </test-case>
+            </test-suite>
+            <test-suite type="TestFixture" id="1121" name="HoiBilateralControlTests" fullname="Neuralife.VirtualHand.PlayTests.HoiBilateralControlTests" classname="Neuralife.VirtualHand.PlayTests.HoiBilateralControlTests" runstate="Runnable" testcasecount="5" result="Failed" site="Child" start-time="2026-12-15 04:55:29Z" end-time="2026-12-15 04:55:43Z" duration="14.315132" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <failure>
+                <message><![CDATA[One or more child tests had errors]]></message>
+              </failure>
+              <test-case id="1125" name="TwistInHandAndLift" fullname="Neuralife.VirtualHand.PlayTests.HoiBilateralControlTests.TwistInHandAndLift" methodname="TwistInHandAndLift" classname="Neuralife.VirtualHand.PlayTests.HoiBilateralControlTests" runstate="Runnable" seed="269821236" result="Failed" start-time="2026-12-15 04:55:29Z" end-time="2026-12-15 04:55:43Z" duration="14.293107" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <failure>
+                  <message><![CDATA[  Expected: True
+  But was:  False
+]]></message>
+                  <stack-trace><![CDATA[at Neuralife.VirtualHand.PlayTests.HoiBilateralControlTests+<TwistInHandAndLift>d__21.MoveNext () [0x0027c] in C:\Users\Ait\Desktop\Brain-computer Rehabilitation\HOI-20261215\Desktop\Assets\VirtualHand\Tests\PlayMode\HoiBilateralControlTests.cs:251
+at UnityEngine.TestTools.TestEnumerator+<Execute>d__7.MoveNext () [0x0003a] in .\Library\PackageCache\com.unity.test-framework@1.1.33\UnityEngine.TestRunner\NUnitExtensions\Attributes\TestEnumerator.cs:46
+]]></stack-trace>
+                </failure>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+INPUT 606 Left held=False pos=(-30.00, 55.00, -120.00) angle=(0.0, 0.0, 0.0) delta=(105.82, -96.66, 61.36) mask=0 gaps=2.58,3.94,3.23 min=2.58  0.00 / 3 turns  0.0 mm  seated rotation
+INPUT 606 Left held=False pos=(-30.00, 55.00, -120.00) angle=(0.0, 0.0, 0.0) delta=(105.82, -96.66, 61.36) mask=0 gaps=2.58,3.94,3.23 min=2.58  0.00 / 3 turns  0.0 mm  seated rotation
+INPUT 606 Left held=True pos=(-30.00, 55.00, -120.01) angle=(360.0, 0.0, 0.0) delta=(105.82, -96.66, 61.35) mask=7 gaps=0.35,0.46,0.22 min=0.22  0.00 / 3 turns  0.0 mm  seated rotation
+INPUT 607 Right held=False pos=(-30.01, 116.99, -120.03) angle=(360.0, 0.0, 0.0) delta=(-163.20, -10.21, 234.15) mask=0 gaps=175.47,108.37,93.48 min=83.25  0.00 / 3 turns  0.0 mm  seated rotation
+INPUT 607 Right held=False pos=(-30.01, 116.99, -120.03) angle=(360.0, 0.0, 0.0) delta=(-152.08, -12.37, 228.52) mask=0 gaps=168.21,104.22,86.40 min=86.40  0.00 / 3 turns  0.0 mm  seated rotation
+]]></output>
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

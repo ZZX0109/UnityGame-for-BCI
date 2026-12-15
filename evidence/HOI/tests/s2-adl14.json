@@ -1,0 +1,23 @@
+{
+  "tag": "s2-adl14",
+  "shutdownTimeout": false,
+  "platform": "PlayMode",
+  "assembly": "Neuralife.VirtualHand.PlayTests;Neuralife.EyeTracking.PlayTests",
+  "filter": "AllTenFingerIdentitiesCanTypeTheSameSpatialKey;SpatialFunctionKeysAppendDeleteRepeatAndConfirm;SpatialShiftAndLetterUseTwoIndependentFingerEpisodes;StandardTouchTypingRejectsWrongFingerAndRequiresOppositePinkyShift;TrackingLossCancelsHeldShiftAndRecoveryDoesNotCreateGhostModifier;UserControlledArbitraryFingerTypesSpatialTargetAndReleases;TwistInHandAndLift;PianoRejectsSideIngressAndOccludedWhite;TwoFingerPianoUnisonOnlyStopsAtLastRelease",
+  "method": "",
+  "target": "",
+  "head": "d3cac191441978b0b410d854d67c0f316d6f18d6",
+  "started": "2026-12-15T05:05:13.1958876Z",
+  "exitCode": 2,
+  "logSha256": "2E7A91C1114BE1AD5CE561B084A0570F80652C71D875CAB486558114ABACF5D7",
+  "total": "9",
+  "passed": "7",
+  "failed": "2",
+  "skipped": "0",
+  "inconclusive": "0",
+  "result": "Failed(Child)",
+  "exceptions": [
+    "Neuralife.VirtualHand.PlayTests.CODEXH12005ScenePlayModeTests.SpatialShiftAndLetterUseTwoIndependentFingerEpisodes Failed   String lengths are both 1. Strings differ at index 0.\n  Expected: \"A\"\n  But was:  \"X\"\n  -----------^\n",
+    "Neuralife.VirtualHand.PlayTests.HoiBilateralControlTests.TwistInHandAndLift Failed   failed to regrip 19\n  Expected: True\n  But was:  False\n"
+  ]
+}
