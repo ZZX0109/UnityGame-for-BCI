@@ -70,6 +70,16 @@ namespace Neuralife.G2.Tests
             }
             Assert.AreEqual(1750,n);
         }
+        [Test]public void GeometricProbes()
+        {
+            var b=new Bench(m);
+            for(int i=0;i<8;i++)
+            {
+                var f=b.Tick(new Target{valid=true,q=new float[13]},i*.025,new Setup{fixture=Fixture.Probe,probe=i});
+                for(int j=0;j<8;j++)Assert.AreEqual(i==j,f.zones[j].level>0);
+                Assert.False(f.bilateral);
+            }
+        }
         [Test]public void StopsAndFaults()
         {
             var fk=new FK(m);

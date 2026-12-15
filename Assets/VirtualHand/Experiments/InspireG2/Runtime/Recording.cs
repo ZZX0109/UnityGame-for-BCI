@@ -10,6 +10,7 @@ namespace Neuralife.G2
     [Serializable] public class Row
     {
         public int version=1;
+        public string geometry="TianGong-01adf773-SI-1";
         public string session,code,inputHash,external;
         public Sample input;
         public Calibration calibration;
@@ -67,7 +68,7 @@ namespace Neuralife.G2
                 var r=x.side=="Right"?x:prev;
                 if(samples.Count>0&&(samples.Last().frame>=r.frame||samples.Last().time>=r.time))throw new InvalidDataException("sequence");
                 samples.Add(new Sample{frame=r.frame,time=r.time,side=r.side,source=r.source=="SYNTHETIC_CONTACT"?"SYNTHETIC_CONTACT":"CONTACT_IMPORT",valid=r.valid,
-                    fault=r.receivedTime>0&&(r.receivedTime>r.time||r.time-r.receivedTime>.15)?"age":"",
+                    fault=r.receivedTime<0||r.receivedTime>0&&(r.receivedTime>r.time||r.time-r.receivedTime>.15)?"age":"",
                     points=r.tracked.Select(a=>a.position).ToArray()});prev=null;
             }
             if(prev!=null||samples.Count==0)throw new InvalidDataException("missing pair");
@@ -83,10 +84,15 @@ namespace Neuralife.G2
             double prev=-1;
             var rows=File.ReadLines(path).Select(line=>{
                 var r=JsonUtility.FromJson<Row>(line);
-                if(r.version!=1||r.input==null||!double.IsFinite(r.input.time)||r.input.time<=prev||
+                if(r==null||r.version!=1||r.input==null||r.input.time<0||!double.IsFinite(r.input.time)||r.input.time<=prev||
                     r.feedback?.zones?.Length!=8||r.target==null||r.setup==null||r.calibration==null||
                     r.target.valid&&!model.Legal(r.target.q)||r.feedback.valid&&!model.Legal(r.feedback.q)||
-                    r.feedback.zones.Any(z=>z==null||z.valid&&!float.IsFinite(z.level)))throw new InvalidDataException("invalid recording");
+                    !double.IsFinite(r.feedback.stamp)||r.feedback.valid&&(r.feedback.stamp<0||r.feedback.stamp>r.input.time+.0001||r.input.time-r.feedback.stamp>.15)||
+                    !float.IsFinite(r.setup.thickness)||!float.IsFinite(r.setup.delay)||!float.IsFinite(r.setup.rate)||
+                    r.setup.delay<0||r.setup.delay>2||r.setup.rate<0||r.setup.rate>20||!Enum.IsDefined(typeof(Fixture),r.setup.fixture)||
+                    r.feedback.zones.Any(z=>z==null||z.valid&&(!(z.level>=0&&z.level<=1)||
+                      z.hasNormal&&!float.IsFinite(z.normal)||z.hasShear&&!float.IsFinite(z.shear)||
+                      z.hasDirection&&!float.IsFinite(z.direction)||z.hasProximity&&!float.IsFinite(z.proximity))))throw new InvalidDataException("invalid recording");
                 prev=r.input.time;
                 return r;
             }).ToArray();

@@ -4,13 +4,13 @@ using System.Collections.Generic;
 using static UnityEngine.Mathf;
 namespace Neuralife.G2
 {
-    public enum Fixture { Air,Foam,OneSide,Missing,Cylinder }
+    public enum Fixture { Air,Foam,OneSide,Missing,Cylinder,Probe }
     [Serializable] public class Setup
     {
         public Fixture fixture;
         public float thickness=.026f,rate=4,delay=.06f,baseline=.03f;
         public bool stall,offline;
-        public int dropEvery;
+        public int dropEvery,probe;
     }
     [Serializable] public class Zone
     {
@@ -48,6 +48,7 @@ namespace Neuralife.G2
         public float Separation(Vector3 p,Setup s)
         {
             if(s.fixture==Fixture.Air)return 1;
+            if(s.fixture==Fixture.Probe)return Vector3.Distance(p,center)-.009f;
             var d=p-center;
             float z=Vector3.Dot(d,axis);
             Vector3 u=Vector3.Cross(Vector3.up,axis).normalized;
@@ -76,7 +77,7 @@ namespace Neuralife.G2
                 next[i]=MoveTowards(current[i],v,dt*s.rate);
             }
             float[] pressure=new float[8];
-            if(s.fixture!=Fixture.Air)
+            if(s.fixture!=Fixture.Air && s.fixture!=Fixture.Probe)
             {
                 fk.Set(current);
                 var old=new float[5];
@@ -102,6 +103,11 @@ namespace Neuralife.G2
             }
             Array.Copy(next,current,13);
             fk.Set(current);
+            if(s.fixture==Fixture.Probe)
+            {
+                int k=Clamp(s.probe,0,7);
+                center=fk.pad[k]+fk.normal[k]*.0075f;
+            }
             bool drop=s.dropEvery>0&&++seq%s.dropEvery==0;
             bool ok=!s.offline&&!drop;
             if(ok)lastPacket=t;
@@ -113,7 +119,7 @@ namespace Neuralife.G2
                 float level=Max(pressure[i],-Separation(fk.pad[i],s)/.003f)-s.baseline;
                 y.zones[i]=Measure(valid,level,dt,ref durations[i]);
             }
-            y.bilateral=y.zones[0].level>0 && y.zones[1].level>0 &&
+            y.bilateral=s.fixture!=Fixture.Probe&&y.zones[0].level>0 && y.zones[1].level>0 &&
                 Vector3.Dot(fk.pad[0]-center,axis)<0 && Vector3.Dot(fk.pad[1]-center,axis)>0;
             if(y.arrived)for(int i=0;i<13;i++)if(Abs(x.q[i]-next[i])>.002f)y.arrived=false;
             return y;

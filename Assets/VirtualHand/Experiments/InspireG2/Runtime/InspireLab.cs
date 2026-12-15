@@ -43,6 +43,11 @@ namespace Neuralife.G2
         bool lastBad;
         public static string Folder=>Path.Combine(Application.persistentDataPath,"InspireG2");
         public bool RecordingActive=>log!=null;
+        public void Step()
+        {
+            if(source==Feed.OpenXR || cursor>=Count)return;
+            paused=true;Advance();if(cursor>0)clock=Due(cursor-1);
+        }
         public void SetPinch(float v){pinch=Clamp01(v);knobs=Inputs.Pinch(pinch);}
         void Awake()
         {
@@ -62,12 +67,15 @@ namespace Neuralife.G2
         }
         public void Switch(Feed mode)
         {
-            StopLog();source=mode;clip=null;rows=null;cursor=history=losses=freeN=stopN=0;
+            StopLog();
+            if(source==Feed.Manual && mode!=Feed.Manual && setup.fixture==Fixture.Probe)setup.fixture=Fixture.Air;
+            probe=0;source=mode;clip=null;rows=null;cursor=history=losses=freeN=stopN=0;
             lastBad=false;freeSum=stopSum=0;clock=0;shown=null;paused=false;hash="";notice="";
             Array.Clear(lastQ,0,13);
             var prior=engine;
             engine=new Session(model);
-            if(prior!=null && mode!=Feed.Original && mode!=Feed.Recompute && (mode==Feed.Points||mode==Feed.OpenXR||mode==Feed.Contact))engine.map.cal=prior.map.cal;
+            if(prior!=null && prior.map.cal.inputSource==mode.ToString())engine.map.cal=prior.map.cal;
+            engine.map.cal.inputSource=mode.ToString();
             tracking.enabled=mode==Feed.OpenXR;
             try
             {
@@ -142,8 +150,13 @@ namespace Neuralife.G2
                 shown.code=revision;shown.session=sessionId;shown.inputHash=hash;
             }
             ms=(float)watch.Elapsed.TotalMilliseconds;
-            if(log!=null)log.WriteLine(JsonUtility.ToJson(shown));
+            if(log!=null)
+            {
+                try{log.WriteLine(JsonUtility.ToJson(shown));}
+                catch(IOException e){log=null;notice=e.Message;}
+            }
             var x=shown.target;var y=shown.feedback;
+            if(shown.setup.fixture==Fixture.Probe)probe=Clamp(shown.setup.probe,0,7);
             if(y.valid)lastQ=y.q;
             bool bad=!x.valid||!y.valid;
             if(bad&&!lastBad)losses++;
@@ -151,7 +164,7 @@ namespace Neuralife.G2
             fk.Set(lastQ);if(x.valid)aim.Set(x.q);
             int k=history++%160;
             lineA[k]=x.valid?aim.Gap*1000:-100;lineB[k]=y.valid?fk.Gap*1000:-100;
-            touch[k]=y.valid&&y.zones[0].valid?y.zones[0].level:-100;
+            touch[k]=y.valid&&y.zones[probe].valid?y.zones[probe].level:-100;
             if(!bad)
             {
                 float e=Abs(lineA[k]-lineB[k]);

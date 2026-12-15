@@ -11,7 +11,7 @@ namespace Neuralife.G2
         readonly Transform[] actual=new Transform[32],goal=new Transform[32],dots=new Transform[8];
         readonly List<UnityEngine.Object> owned=new List<UnityEngine.Object>();
         readonly Camera cam;
-        readonly Transform block,foam;
+        readonly Transform block,foam,probe;
         readonly FK fk,desired;
         readonly Material idle,active,missing;
         public bool detailed;
@@ -102,6 +102,7 @@ namespace Neuralife.G2
             var orange=Paint(new Color(.92f,.52f,.24f));
             block=Shape(PrimitiveType.Cylinder,root,orange,1);
             foam=Shape(PrimitiveType.Cube,root,orange,1);
+            probe=Shape(PrimitiveType.Sphere,root,orange,.006f);
         }
         public void CameraPose()
         {
@@ -129,7 +130,10 @@ namespace Neuralife.G2
                 if(detailed&&i<5)actual[fk.sensors[i]].GetComponent<Renderer>().sharedMaterial=mat;
             }
             block.gameObject.SetActive(setup.fixture==Fixture.Cylinder);
-            foam.gameObject.SetActive(setup.fixture!=Fixture.Air && setup.fixture!=Fixture.Cylinder);
+            probe.gameObject.SetActive(setup.fixture==Fixture.Probe);
+            int zone=Mathf.Clamp(setup.probe,0,7);
+            probe.position=World(fk.pad[zone]+fk.normal[zone]*.0075f);
+            foam.gameObject.SetActive(setup.fixture!=Fixture.Air && setup.fixture!=Fixture.Cylinder && setup.fixture!=Fixture.Probe);
             foam.position=World(center);
             foam.rotation=Quaternion.LookRotation(World(axis),World(Vector3.up));
             foam.localScale=new Vector3(.038f,.038f,setup.thickness);

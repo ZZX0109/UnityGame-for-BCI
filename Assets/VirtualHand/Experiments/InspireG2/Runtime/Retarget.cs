@@ -67,7 +67,7 @@ namespace Neuralife.G2
 
     [Serializable] public class Calibration
     {
-        public string version="bench-v1";
+        public string version="bench-v1",inputSource="";
         public float open=1.08333f,closed=.19444f;
         public float[] neutral,half,flex,splay,opposed;
         public void Capture(int i,float[] q,float ratio)

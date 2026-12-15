@@ -10,6 +10,7 @@ namespace Neuralife.G2
         GUIStyle text,button;
         Font font;
         bool calib;
+        int probe;
         string[] labels={"小指 MCP","无名 MCP","中指 MCP","中指侧摆","食指 MCP","食指侧摆","小指 PIP","无名 PIP","中指 PIP","食指 PIP","拇指侧摆","拇指 MCP","拇指 DIP"};
         void Box(float x,float y,float w,float h,Color c){GUI.color=c;GUI.DrawTexture(new Rect(x,y,w,h),Texture2D.whiteTexture);GUI.color=Color.white;}
         void T(float x,float y,string s,int size=14,Color? col=null,float w=300)
@@ -23,8 +24,8 @@ namespace Neuralife.G2
         void Line(Vector2 a,Vector2 b,Color c,float width=2)
         {
             var matrix=GUI.matrix;
-            GUIUtility.RotateAroundPivot(Atan2(b.y-a.y,b.x-a.x)*Rad2Deg,a);
-            Box(a.x,a.y,Vector2.Distance(a,b),width,c);GUI.matrix=matrix;
+            GUI.matrix=matrix*Matrix4x4.TRS(a,Quaternion.Euler(0,0,Atan2(b.y-a.y,b.x-a.x)*Rad2Deg),Vector3.one);
+            Box(0,-width*.5f,Vector2.Distance(a,b),width,c);GUI.matrix=matrix;
         }
         void Trace(float[] values,float y,float scale,Color col)
         {
@@ -96,17 +97,17 @@ namespace Neuralife.G2
                     {engine.map.cal.Capture(i,engine.map.raw,shown.target.ratio);notice="标定  "+names[i];}
                     else notice="需要原始右手关键点";
                 }
-                if(Btn(24,535,264,"恢复默认标定"))engine.map.cal=new Calibration();
+                if(Btn(24,535,264,"恢复默认标定"))engine.map.cal=new Calibration{inputSource=source.ToString()};
                 if(Btn(24,571,264,"保存至本机"))File.WriteAllText(Path.Combine(Folder,"profile.json"),JsonUtility.ToJson(engine.map.cal,true));
-                if(Btn(24,607,264,"读取标定")){var f=Path.Combine(Folder,"profile.json");if(File.Exists(f))engine.map.cal=JsonUtility.FromJson<Calibration>(File.ReadAllText(f));}
+                if(Btn(24,607,264,"读取标定")){var f=Path.Combine(Folder,"profile.json");if(File.Exists(f))try{var v=JsonUtility.FromJson<Calibration>(File.ReadAllText(f));if(v?.inputSource==source.ToString()&&v.version=="bench-v1")engine.map.cal=v;else notice="标定来源或版本不匹配";}catch(Exception e){notice=e.Message;}}
             }
             else for(int i=0;i<13;i++)
             {
                 float y=286+31*i;
-                if(Btn(21,y,87,(i+1)+" "+labels[i],i==selected))selected=i;
+                if(Btn(21,y,96,(i+1)+" "+labels[i],i==selected))selected=i;
                 float v=shown?.target.valid==true?shown.target.q[i]:0;
                 GUI.enabled=source==Feed.Manual;
-                float q=Slider(114,y,124,GUI.enabled?knobs[i]:v,model.lo[i],model.hi[i]);
+                float q=Slider(121,y,117,GUI.enabled?knobs[i]:v,model.lo[i],model.hi[i]);
                 if(GUI.enabled&&q!=knobs[i]){knobs[i]=q;selected=i;}
                 GUI.enabled=true;T(246,y,(v*Rad2Deg).ToString("F1")+"°",13,teal);
             }
@@ -143,7 +144,7 @@ namespace Neuralife.G2
                 inputPath=GUI.TextField(new Rect(335,607,580,24),inputPath);
             }
             if(Btn(336,641,75,paused?"继续":"暂停"))TogglePause();
-            if(Btn(415,641,57,"单帧")&&source!=Feed.OpenXR){paused=true;Advance();if(cursor<Count)clock=Due(cursor);}
+            if(Btn(415,641,57,"单帧")&&source!=Feed.OpenXR)Step();
             if(Btn(476,641,65,"回开头"))Switch(source);
             if(Btn(545,641,60,speed+"×"))speed=speed>=2?.5f:speed*2;
             if(Btn(609,641,91,log==null?"录制新段":"结束保存",log!=null)){if(log==null)BeginLog();else StopLog();}
@@ -163,20 +164,28 @@ namespace Neuralife.G2
             T(959,128,(x?.valid==true?D(x.q[selected]):"—")+"   /   "+(ok?D(y.q[selected]):"—")+"   /   "+(ok&&x.valid?D(x.q[selected]-y.q[selected]):"—"),19);
             T(959,162,"指腹间距 mm     "+(x?.valid==true?(aim.Gap*1000).ToString("F1"):"—")+"   /   "+(ok?(fk.Gap*1000).ToString("F1"):"—"),14);
             Box(960,191,295,68,new Color(.04f,.07f,.11f));Trace(lineA,256,100,teal);Trace(lineB,256,100,amber);
-            T(959,263,"触觉 · 无量纲     拇指 "+(y?.zones[0].valid==true?y.zones[0].seconds.ToString("F2")+" s":"—"),14);
+            T(959,263,"触觉 · 点选区域测试   "+(y?.zones[probe].valid==true?y.zones[probe].seconds.ToString("F2")+" s":"—"),14);
             Trace(touch,349,1,amber);
             for(int j=0;j<8;j++)
             {
                 var z=y?.zones[j];float p=959+37*j;
                 Box(p,354,34,27,z==null||!z.valid?Color.gray:z.level>0?amber:new Color(.09f,.29f,.35f));
                 T(p+2,354,new[]{"拇","食","中","环","小","掌1","掌2","掌3"}[j],13);
+                if(GUI.Button(new Rect(p,354,34,46),"",GUIStyle.none))
+                {
+                    probe=j;Array.Clear(touch,0,touch.Length);
+                    if(source==Feed.Manual){setup.probe=j;setup.fixture=Fixture.Probe;notice="仿真测试探头 · 切回空载退出";}
+                }
                 T(p,382,z!=null&&z.valid?z.level.ToString("F1"):"—",12);
             }
-            T(959,410,!ok?"反馈失效":y.bilateral?"双侧接触 · 夹具支撑":y.arrived?"已到目标":"运动中 / 单侧受阻",15,amber);
+            T(959,410,shown?.setup.fixture==Fixture.Probe&&ok?"模拟探头  /  "+(probe+1)+"   "+y.zones[probe].state:!ok?"反馈失效":y.bilateral?"双侧接触 · 夹具支撑":y.arrived?"已到目标":"运动中 / 单侧受阻",15,amber);
             GUI.enabled=source!=Feed.Original && source!=Feed.Recompute;
             var config=GUI.enabled?setup:shown?.setup??setup;
             string[] objects={"空载","泡棉","单侧","缺测","圆柱"};
-            for(int i=0;i<5;i++)if(Btn(958+60*i,444,57,objects[i],(int)config.fixture==i))setup.fixture=(Fixture)i;
+            for(int i=0;i<5;i++)if(Btn(958+60*i,444,57,objects[i],(int)config.fixture==i))
+            {
+                setup.fixture=(Fixture)i;probe=0;notice=i==0?"":"先将捏合调至 0%，再慢慢合拢";
+            }
             float Adjust(int yPos,string s,float v,float a,float b,string fmt)
             {T(960,yPos,s+" "+v.ToString(fmt),13);return Slider(1090,yPos,160,v,a,b);}
             setup.thickness=.001f*Adjust(478,"厚度 mm",config.thickness*1000,12,42,"F1");
