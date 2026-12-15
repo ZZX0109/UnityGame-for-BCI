@@ -1,0 +1,175 @@
+{
+  "status": "PASS",
+  "scope": "RH5DG2 R4 offline simulation only",
+  "sha256": "b899dff141b3a888598361721207ff8a2f32c240df1682dd8e02d7f076ac31ad",
+  "pad_fk_model_sha256": "863730adc67580083ac76c59b8cbd80ae210123380f7832f9837d32b4ae75685",
+  "trials": {
+    "shift": {
+      "frames": 160,
+      "max_penetration_mm": 0.7066121320000001,
+      "path_mm": 6.084278553554479,
+      "rotation_path_deg": 0.19703188375430578,
+      "net_mm": 5.996995175324308,
+      "net_deg": 0.06272155916455122,
+      "translation_xyz_mm": [
+        -0.0019440000000037205,
+        5.996994799999999,
+        -0.0008500000000244423
+      ],
+      "rotation_vector_deg": [
+        0.03143656902707756,
+        -0.018069399145574105,
+        -0.05117844200790029
+      ],
+      "max_finger_excursion_deg": [
+        3.806286402642372,
+        10.458017350676538,
+        8.55003930229692
+      ],
+      "max_impulse_error_Ns": 4.020680494367855e-09,
+      "max_angular_impulse_error_Nms": 1.3587248425212775e-11,
+      "tripod_frames_of_80": 80,
+      "fk_pad_gap_range_mm": [
+        -0.7066070612433365,
+        -0.2756567114329863
+      ]
+    },
+    "turn": {
+      "frames": 160,
+      "max_penetration_mm": 0.7065208629999999,
+      "path_mm": 0.10702530635532592,
+      "rotation_path_deg": 23.77445230838127,
+      "net_mm": 0.019105685470296382,
+      "net_deg": 23.59770465991959,
+      "translation_xyz_mm": [
+        0.011607999999996288,
+        0.015007299999997975,
+        -0.002250000000009189
+      ],
+      "rotation_vector_deg": [
+        0.014833860042494708,
+        -0.020977410289285906,
+        23.597690673488465
+      ],
+      "max_finger_excursion_deg": [
+        3.141084522439331,
+        5.6903131536079155,
+        12.112366635604113
+      ],
+      "max_impulse_error_Ns": 4.020680494367855e-09,
+      "max_angular_impulse_error_Nms": 1.1706701600762145e-11,
+      "tripod_frames_of_80": 80,
+      "fk_pad_gap_range_mm": [
+        -0.7065181015449059,
+        -0.27105927025647575
+      ]
+    },
+    "still": {
+      "frames": 160,
+      "max_penetration_mm": 0.705947168,
+      "path_mm": 0.08804420784465998,
+      "rotation_path_deg": 0.19215188740794473,
+      "net_mm": 0.003727609292833685,
+      "net_deg": 0.06367389348212328,
+      "translation_xyz_mm": [
+        0.0,
+        -0.0037252000000022323,
+        -0.00013400000001273504
+      ],
+      "rotation_vector_deg": [
+        0.035446345746686994,
+        -0.017501324191529864,
+        -0.049916179099787655
+      ],
+      "max_finger_excursion_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "max_impulse_error_Ns": 4.020680494367855e-09,
+      "max_angular_impulse_error_Nms": 1.1706701600762145e-11,
+      "tripod_frames_of_80": 80,
+      "max_drift_mm": 0.005591907098656908,
+      "max_drift_deg": 0.09548607523064657,
+      "fk_pad_gap_range_mm": [
+        -0.7059482640043007,
+        -0.2752652288270912
+      ]
+    },
+    "open": {
+      "frames": 160,
+      "max_penetration_mm": 1.01206359,
+      "path_mm": 504.708379125667,
+      "rotation_path_deg": 1372.9939397075773,
+      "net_mm": 163.1890426316913,
+      "net_deg": 86.3968084292427,
+      "translation_xyz_mm": [
+        38.369213000000016,
+        -72.06371240000001,
+        -141.29857920000003
+      ],
+      "rotation_vector_deg": [
+        -20.428359967704413,
+        -45.27486708133355,
+        70.691421166622
+      ],
+      "max_finger_excursion_deg": [
+        11.229789438069698,
+        6.98814277367055,
+        6.634038584278319
+      ],
+      "max_impulse_error_Ns": 1.8360000001660383e-08,
+      "max_angular_impulse_error_Nms": 1.4829462920612716e-11,
+      "landing_frame": 55,
+      "first_airborne_frame": 44,
+      "wall_frames": [
+        51,
+        78
+      ]
+    },
+    "roll": {
+      "frames": 160,
+      "max_penetration_mm": 0.06283074620000001,
+      "path_mm": 518.14040466989,
+      "rotation_path_deg": 1654.5991743546033,
+      "roll_frames": [
+        0,
+        80
+      ],
+      "roll_mm": 428.5660629999999,
+      "max_slip_mm_s": 1.0800000005417587e-05,
+      "roll_error_mm": 0.0062156891126475405
+    },
+    "drum": {
+      "frames": 160,
+      "max_penetration_mm": 7.450581000000001e-06,
+      "path_mm": 490.89808867576124,
+      "rotation_path_deg": 1562.0717334253923,
+      "roll_frames": [
+        0,
+        86
+      ],
+      "roll_mm": 430.00504200000006,
+      "max_slip_mm_s": 0.0002046224824881542,
+      "roll_error_mm": 0.0050478219364123245
+    },
+    "impact": {
+      "frames": 160,
+      "max_penetration_mm": 0.286083668,
+      "path_mm": 319.206688091811,
+      "rotation_path_deg": 1038.5719541249503,
+      "peer_hit": 12,
+      "wall_hit": 46,
+      "secondary_displacement_mm": 167.63235815323299
+    },
+    "box": {
+      "frames": 160,
+      "max_penetration_mm": 0.954516232,
+      "path_mm": 121.99834902978029,
+      "rotation_path_deg": 106.75869769538461,
+      "landing_frame": 5,
+      "peak_turn_deg": 45.40029068815681
+    }
+  },
+  "errors": []
+}

@@ -1,0 +1,282 @@
+{
+  "status": "PASS",
+  "scope": "R5 offline single-ball transfer",
+  "errors": [],
+  "sha256": "239c765a931ebad4bf3c6f21255eb0dd4ee972139744302d1f245cf15b983a00",
+  "pad_fk_model_sha256": "863730adc67580083ac76c59b8cbd80ae210123380f7832f9837d32b4ae75685",
+  "frames": 1878,
+  "phases": {
+    "rest": [
+      0,
+      19
+    ],
+    "approach": [
+      20,
+      114
+    ],
+    "grasp": [
+      115,
+      162
+    ],
+    "lift": [
+      163,
+      220
+    ],
+    "carry": [
+      221,
+      290
+    ],
+    "shift": [
+      291,
+      350
+    ],
+    "turn": [
+      351,
+      452
+    ],
+    "walk": [
+      453,
+      1700
+    ],
+    "lower": [
+      1701,
+      1766
+    ],
+    "release": [
+      1767,
+      1811
+    ],
+    "retreat": [
+      1812,
+      1877
+    ]
+  },
+  "delivery": {
+    "lift_mm": 70.00015379999999,
+    "carry_xy_mm": 85.58830568154359,
+    "retreat_roll_mm": 0.0,
+    "withdrawal_mm": 80.00001299999998,
+    "delivered_xy_mm": 85.71664130016794
+  },
+  "dynamics": {
+    "airborne_frames": 1564,
+    "max_linear_error_Ns": 2.381732710138631e-08,
+    "max_angular_error_Nms": 2.8457725907136317e-11,
+    "max_penetration_mm": 1.14688184
+  },
+  "geometry": {
+    "contact_gap_range_mm": [
+      -1.146894570791238,
+      0.19948477487631738
+    ],
+    "minimum_opposition_angle_deg": 146.77729006324978,
+    "initial_clearance_mm": 44.83691799222001,
+    "final_clearance_mm": 56.268204658738256
+  },
+  "in_hand": {
+    "shift_mm": 5.000840055321598,
+    "wrist_drift_mm": 0.0,
+    "wrist_drift_deg": 0.0,
+    "walk_center_excursion_mm": 0.4797283561753779,
+    "regrips_per_finger": {
+      "index": 12,
+      "middle": 12
+    },
+    "signed_full_turns": 1.242870876682179,
+    "exchanges": 24,
+    "regrips": [
+      {
+        "digit": "index",
+        "off_frame": 496,
+        "regrip_frame": 522,
+        "max_gap_mm": 1.2346873241718908,
+        "pad_motion_mm": 7.0394312342853995
+      },
+      {
+        "digit": "middle",
+        "off_frame": 528,
+        "regrip_frame": 553,
+        "max_gap_mm": 1.0988611415894638,
+        "pad_motion_mm": 6.8176409555497255
+      },
+      {
+        "digit": "index",
+        "off_frame": 600,
+        "regrip_frame": 626,
+        "max_gap_mm": 1.31946581835834,
+        "pad_motion_mm": 7.0394312342853995
+      },
+      {
+        "digit": "middle",
+        "off_frame": 633,
+        "regrip_frame": 657,
+        "max_gap_mm": 1.025871589529886,
+        "pad_motion_mm": 6.814627963920099
+      },
+      {
+        "digit": "index",
+        "off_frame": 703,
+        "regrip_frame": 730,
+        "max_gap_mm": 1.3869077917138868,
+        "pad_motion_mm": 7.052067149131138
+      },
+      {
+        "digit": "middle",
+        "off_frame": 737,
+        "regrip_frame": 761,
+        "max_gap_mm": 0.9672079693662013,
+        "pad_motion_mm": 6.814627963920099
+      },
+      {
+        "digit": "index",
+        "off_frame": 807,
+        "regrip_frame": 834,
+        "max_gap_mm": 1.4282275085769573,
+        "pad_motion_mm": 7.052067149131138
+      },
+      {
+        "digit": "middle",
+        "off_frame": 841,
+        "regrip_frame": 865,
+        "max_gap_mm": 0.9634502618942313,
+        "pad_motion_mm": 6.814627963920099
+      },
+      {
+        "digit": "index",
+        "off_frame": 911,
+        "regrip_frame": 938,
+        "max_gap_mm": 1.430378425202704,
+        "pad_motion_mm": 7.052067149131138
+      },
+      {
+        "digit": "middle",
+        "off_frame": 945,
+        "regrip_frame": 969,
+        "max_gap_mm": 1.0013597153979652,
+        "pad_motion_mm": 6.814627963920099
+      },
+      {
+        "digit": "index",
+        "off_frame": 1015,
+        "regrip_frame": 1042,
+        "max_gap_mm": 1.3908761485172307,
+        "pad_motion_mm": 7.052067149131138
+      },
+      {
+        "digit": "middle",
+        "off_frame": 1049,
+        "regrip_frame": 1073,
+        "max_gap_mm": 1.0659586665266503,
+        "pad_motion_mm": 6.814627963920099
+      },
+      {
+        "digit": "index",
+        "off_frame": 1120,
+        "regrip_frame": 1146,
+        "max_gap_mm": 1.3218783219615307,
+        "pad_motion_mm": 7.0394312342853995
+      },
+      {
+        "digit": "middle",
+        "off_frame": 1153,
+        "regrip_frame": 1178,
+        "max_gap_mm": 1.1389499270376535,
+        "pad_motion_mm": 6.814627963920099
+      },
+      {
+        "digit": "index",
+        "off_frame": 1224,
+        "regrip_frame": 1250,
+        "max_gap_mm": 1.2411664676635226,
+        "pad_motion_mm": 7.0394312342853995
+      },
+      {
+        "digit": "middle",
+        "off_frame": 1256,
+        "regrip_frame": 1282,
+        "max_gap_mm": 1.2010833142098425,
+        "pad_motion_mm": 6.8176409555497255
+      },
+      {
+        "digit": "index",
+        "off_frame": 1328,
+        "regrip_frame": 1353,
+        "max_gap_mm": 1.1709587264757908,
+        "pad_motion_mm": 7.0394312342853995
+      },
+      {
+        "digit": "middle",
+        "off_frame": 1360,
+        "regrip_frame": 1386,
+        "max_gap_mm": 1.2365113278146305,
+        "pad_motion_mm": 6.8176409555497255
+      },
+      {
+        "digit": "index",
+        "off_frame": 1432,
+        "regrip_frame": 1457,
+        "max_gap_mm": 1.1289260598917623,
+        "pad_motion_mm": 7.0394312342853995
+      },
+      {
+        "digit": "middle",
+        "off_frame": 1464,
+        "regrip_frame": 1490,
+        "max_gap_mm": 1.2377597774189484,
+        "pad_motion_mm": 6.8176409555497255
+      },
+      {
+        "digit": "index",
+        "off_frame": 1536,
+        "regrip_frame": 1561,
+        "max_gap_mm": 1.1257305575054273,
+        "pad_motion_mm": 7.0394312342853995
+      },
+      {
+        "digit": "middle",
+        "off_frame": 1568,
+        "regrip_frame": 1594,
+        "max_gap_mm": 1.2045883721516857,
+        "pad_motion_mm": 6.8176409555497255
+      },
+      {
+        "digit": "index",
+        "off_frame": 1640,
+        "regrip_frame": 1666,
+        "max_gap_mm": 1.1614366163150374,
+        "pad_motion_mm": 7.0394312342853995
+      },
+      {
+        "digit": "middle",
+        "off_frame": 1672,
+        "regrip_frame": 1698,
+        "max_gap_mm": 1.1544174588407636,
+        "pad_motion_mm": 6.8176409555497255
+      }
+    ],
+    "rotation": {
+      "twist_x_deg": 447.43351560558443,
+      "projected_x_deg": 447.4205347657995,
+      "angular_rate_x_deg": 447.34207872411247,
+      "unsigned_path_deg": 457.34890617201665,
+      "endpoint_deg": 87.43739804745523,
+      "peak_swing_deg": 1.1377584200950956
+    },
+    "turn": {
+      "twist_x_deg": 18.86930875489547,
+      "projected_x_deg": 18.86928359528567,
+      "angular_rate_x_deg": 18.86638179656331,
+      "unsigned_path_deg": 18.915769548882917,
+      "endpoint_deg": 18.870867481017687,
+      "peak_swing_deg": 0.2381494816063003
+    },
+    "walk": {
+      "twist_x_deg": 428.5641946457448,
+      "projected_x_deg": 428.55125117051364,
+      "angular_rate_x_deg": 428.4756969275492,
+      "unsigned_path_deg": 438.43313662313375,
+      "endpoint_deg": 68.5671434554085,
+      "peak_swing_deg": 0.9551938426010849
+    }
+  }
+}

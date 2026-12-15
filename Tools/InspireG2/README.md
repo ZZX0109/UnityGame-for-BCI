@@ -1,4 +1,10 @@
-# Neuralife · RH5DG2 右手台架 · 第五轮离线版
+# Neuralife · RH5DG2 右手台架 · 第六轮离线版
+
+## 第六轮 · 五指自主抓握、六自由度转腕和连续网格碰撞
+
+运行 Windows/InspireG2Lab.exe，点「R6 五指抓取」，选择工件，点「五指自主抓取」。用「接触近景」观察五指负载和转腕。手动操作可以在抓取中心与腕部基座间切换，挡板用于连续网格碰撞试验。全程为软件仿真。
+
+[使用和复验](Round6.md) · [五种工件数据](EvidenceR6/adaptive-audit.json) · [原始录制](EvidenceR6/recordings.zip) · [Windows 画面](EvidenceR6/screens)
 
 ## 第五轮 · 自由抓取、连续换指与通孔网格
 

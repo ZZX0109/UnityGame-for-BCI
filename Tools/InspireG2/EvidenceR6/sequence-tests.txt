@@ -1,0 +1,38 @@
+test_chatter_without_finger_separation (__main__.SpinGates.test_chatter_without_finger_separation) ... ok
+test_insufficient_or_non_alternating_regrips (__main__.SpinGates.test_insufficient_or_non_alternating_regrips) ... ok
+test_oscillation_is_not_a_large_turn (__main__.SpinGates.test_oscillation_is_not_a_large_turn) ... ok
+test_partial_turn_is_insufficient (__main__.SpinGates.test_partial_turn_is_insufficient) ... ok
+test_signed_450_degrees (__main__.SpinGates.test_signed_450_degrees) ... ok
+test_wrong_spin_axis (__main__.SpinGates.test_wrong_spin_axis) ... ok
+test_wrong_spin_sign (__main__.SpinGates.test_wrong_spin_sign) ... ok
+test_zero_spin_rate (__main__.SpinGates.test_zero_spin_rate) ... ok
+test_clock_restart (__main__.TraceGates.test_clock_restart) ... ok
+test_deep_penetration (__main__.TraceGates.test_deep_penetration) ... ok
+test_duplicate_frame (__main__.TraceGates.test_duplicate_frame) ... ok
+test_external_lift_assist (__main__.TraceGates.test_external_lift_assist) ... ok
+test_external_torque (__main__.TraceGates.test_external_torque) ... ok
+test_false_support (__main__.TraceGates.test_false_support) ... ok
+test_incompatible_joint_motion (__main__.TraceGates.test_incompatible_joint_motion) ... ok
+test_joint_unreachable (__main__.TraceGates.test_joint_unreachable) ... ok
+test_missed_release (__main__.TraceGates.test_missed_release) ... ok
+test_missing_phase (__main__.TraceGates.test_missing_phase) ... ok
+test_no_carry (__main__.TraceGates.test_no_carry) ... ok
+test_no_lift (__main__.TraceGates.test_no_lift) ... ok
+test_no_regrip (__main__.TraceGates.test_no_regrip) ... ok
+test_no_withdrawal (__main__.TraceGates.test_no_withdrawal) ... ok
+test_non_unit (__main__.TraceGates.test_non_unit) ... ok
+test_nonfinite_data (__main__.TraceGates.test_nonfinite_data) ... ok
+test_optimized_python (__main__.TraceGates.test_optimized_python) ... ok
+test_pre_attached (__main__.TraceGates.test_pre_attached) ... ok
+test_suspended_by_one_finger (__main__.TraceGates.test_suspended_by_one_finger) ... ok
+test_teleport (__main__.TraceGates.test_teleport) ... ok
+test_trial_rename (__main__.TraceGates.test_trial_rename) ... ok
+test_unsettled_load (__main__.TraceGates.test_unsettled_load) ... ok
+test_unsupported_force (__main__.TraceGates.test_unsupported_force) ... ok
+test_whole_quaternion_inversion (__main__.TraceGates.test_whole_quaternion_inversion) ... ok
+test_wrist_assistance (__main__.TraceGates.test_wrist_assistance) ... ok
+
+----------------------------------------------------------------------
+Ran 33 tests in 1.987s
+
+OK
