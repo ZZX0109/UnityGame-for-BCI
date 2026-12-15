@@ -1,0 +1,530 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>单指伸展分类复核 · Neuralife</title>
+<style>
+:root {
+  color-scheme: light;
+  --ink:#102f38; --muted:#536d74; --line:#d9e3e3; --teal:#007668; --light:#d6f2eb;
+  --red:#a93e23; --warm:#fbe5dc; --navy:#0d303b; --mono:Consolas,"SFMono-Regular",monospace;
+}
+*{box-sizing:border-box}
+body{margin:0;background:#f3f6f5;color:var(--ink);font:15px/1.55 "Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+button,select,input{font:inherit;color:inherit;accent-color:var(--teal)}
+button,select{cursor:pointer;background:white;border:1px solid #cbdad9;border-radius:9px;font-weight:600;padding:7px 13px}
+button:hover:not(:disabled),select:hover{border-color:#3d8a81}
+button:disabled{color:#839598;cursor:default}
+button:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid #c28c30;outline-offset:3px}
+a{color:inherit;text-underline-offset:4px}
+h1,h2,h3,p,figure{margin:0}
+h1{font-size:clamp(26px,3vw,38px);line-height:1.24;letter-spacing:.01em;font-weight:650}
+h2{font-size:20px;line-height:1.35}
+h3{font-size:16px;font-weight:650}
+small,.note{font-size:13px;line-height:1.6;color:var(--muted)}
+.mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.wrap{width:min(1160px,94%);margin:auto}
+header{background:var(--navy);color:#f9ffff;padding-bottom:26px}
+.top,.between,.controls,.row,.legend{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.top,.between{justify-content:space-between}
+.top{min-height:65px;border-bottom:1px solid #37545d}
+.brand{font-size:17px;letter-spacing:.04em;display:inline-flex;align-items:center;gap:10px;font-weight:650}
+.brand small{font-weight:400;padding-left:12px;border-left:1px solid #4f6971;color:#c4d6db}
+nav{display:flex;gap:23px;font-size:14px;color:#c9dcdf}
+nav a{text-decoration:none}
+nav a:hover{text-decoration:underline}
+.hero{display:grid;grid-template-columns:minmax(320px,1fr) auto;align-items:center;gap:25px;padding-top:24px}
+.kicker{display:flex;gap:10px;align-items:center;font-size:12px;letter-spacing:.07em;font-weight:650;color:#9de1d7;margin-bottom:8px}
+.kicker b{font-size:12px;letter-spacing:.02em;background:#234c55;color:#c6f1ed;padding:2px 9px;border-radius:5px}
+.hero p{font-size:14px;color:#b7cfd5;margin-top:9px}
+#kpis{display:flex;align-items:center;gap:22px}
+.kpi{border-left:1px solid #3f626b;padding-left:21px;min-width:112px}
+.kpi span{display:block;font-size:13px;color:#c8d9db}
+.kpi strong{font:500 clamp(24px,2.7vw,34px)/1.3 var(--mono);display:block;letter-spacing:-.03em;margin:4px 0}
+.kpi:first-child strong{color:#77e5cf}
+.kpi small{display:block;color:#b0c8cd;font-size:12px}
+main{padding:22px 0 38px}
+.card{background:white;border:1px solid var(--line);border-radius:16px;box-shadow:0 2px 3px #0d303b04;padding:23px;min-width:0}
+.grid{display:grid;gap:18px;grid-template-columns:1fr 1fr;margin-top:18px}
+.toolbar{margin-bottom:16px;gap:12px}
+.controls{gap:8px}
+.controls select{min-height:38px}
+#trialSelect{font-size:14px;font-family:var(--mono)}
+#previous,#next{font-size:19px;padding:2px 11px;min-height:38px}
+#model{font-size:14px}
+#trialId{color:var(--teal);font-size:15px}
+.chip{display:inline-flex;align-items:center;justify-content:center;gap:5px;font-size:13px;font-weight:650;border-radius:6px;line-height:1.5;padding:4px 9px;background:var(--light);color:#006256}
+.chip.miss{background:var(--warm);color:var(--red)}
+#clock{margin-top:6px}
+#verdict{display:grid;grid-template-columns:1fr auto 1fr auto;align-items:center;gap:16px;background:#f1f6f5;border-radius:10px;padding:13px 17px;margin:15px 0 17px}
+#verdict strong{display:block;font-size:23px;font-weight:650;line-height:1.25}
+#prediction{color:var(--teal)}
+.arrow{color:#7c969a}
+.legend{font-size:12px;color:var(--muted);gap:11px}
+.key:before{content:"";display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px;background:var(--teal)}
+.key.cue:before{background:white;box-shadow:inset 0 0 0 2px #b3482a}
+.prob{display:grid;grid-template-columns:58px 1fr 62px;gap:10px;align-items:center;height:31px}
+.prob .bar{height:13px;position:relative;background:#eff3f3;border-radius:4px}
+.prob .bar:after{content:"";position:absolute;left:20%;top:-5px;bottom:-5px;border-left:1px dashed #72898e}
+.fill{display:block;background:#97b9ba;height:100%;border-radius:4px}
+.pick .fill{background:var(--teal)}
+.pick{font-weight:650;color:var(--teal)}
+.actual .bar{outline:1.5px solid #b3482a;outline-offset:2px}
+.actual .label{color:var(--red);font-weight:650}
+.value{text-align:right;font-family:var(--mono)}
+#phase{color:#006658;font-size:15px;font-weight:650}
+#target{position:relative;margin-top:13px}
+.stage{display:grid;grid-template-columns:1fr 2fr 1fr;position:relative;gap:4px}
+.stage b{display:flex;justify-content:center;align-items:center;flex-direction:column;background:#e8eeef;min-height:57px;border-radius:7px;font-size:14px;font-weight:600}
+.stage b.active{background:#184550;color:#fff}
+.stage b small{color:inherit;font-size:12px;opacity:.86;font-family:var(--mono)}
+.targetRow{display:grid;grid-template-columns:58px 1fr;gap:10px;align-items:center;min-height:30px;font-size:13px}
+.track .targetRow .stage{height:23px}
+#observed{margin-top:12px;padding:10px;background:#f3f7f7;border-radius:8px}
+#observedValues{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;font-size:12px;color:#526770}
+#observedValues span{text-align:center}
+#observedValues b{display:block;background:white;border:1px solid #c8dada;border-radius:4px;margin-top:3px;padding:3px 0;font:600 14px var(--mono)}
+#observedValues b.focus{color:var(--teal);border-color:var(--teal)}
+.track{margin-top:10px;position:relative}
+.track .stage span{display:flex;align-items:center;justify-content:center;border-radius:3px;background:#ecf1f0;color:#637980;font-size:12px}
+.track .stage .extend{background:var(--teal);color:white;font-weight:600}
+#playhead{position:absolute;inset:0 0 0 68px;pointer-events:none}
+#marker{position:absolute;width:2px;top:0;bottom:0;background:#c46f25}
+#marker:before{content:"";position:absolute;width:8px;height:8px;border-radius:50%;background:inherit;top:-3px;left:-3px}
+.transport{display:grid;grid-template-columns:90px 1fr 69px;gap:12px;align-items:center;margin-top:9px}
+#play{background:#103c46;color:white;font-size:14px;min-height:37px}
+#scrub{width:100%;margin:0;cursor:pointer}
+#elapsed{font:14px var(--mono);text-align:right}
+#trialSection{margin-top:18px}
+#trials{margin-top:14px}
+.trialRun{display:grid;grid-template-columns:48px 1fr;align-items:center;gap:10px;margin-top:10px}
+.trialRun>span{font:600 14px var(--mono)}
+.cells{display:grid;grid-template-columns:repeat(25,1fr);gap:5px}
+.trial{position:relative;padding:6px 0;font:600 13px var(--mono);min-height:39px;border:none;border-radius:6px;background:var(--light);color:#006455}
+.trial.miss{background:var(--warm);color:var(--red)}
+.trial[aria-current=true]{outline:2px solid var(--navy);outline-offset:2px}
+.trial:hover{box-shadow:inset 0 0 0 2px var(--navy)}
+.trial small{display:block;color:inherit;font-size:11px;line-height:1.15}
+#performance{margin-top:28px}
+table{border-collapse:separate;border-spacing:4px;width:100%;text-align:center;font-size:14px;margin:9px -4px 6px}
+th{font-size:13px;font-weight:550;color:var(--muted)}
+td{padding:6px 0;font-family:var(--mono)}
+#confusion td{padding:0}
+#confusion td button,#confusion td span{font:600 14px/32px var(--mono);padding:0;width:100%;display:block;border:0;border-radius:5px}
+#confusion td button:hover{outline:2px solid var(--teal)}
+#confusion td span{background:#f4f6f6;color:#74888b}
+#confusion .rate{font-weight:600;font-family:var(--mono);padding-left:4px}
+#comparison{border-spacing:0;margin:12px 0}
+#comparison th,#comparison td{padding:10px 4px;border-bottom:1px solid #e8eded}
+#comparison th:first-child{text-align:left}
+#comparison button{padding:5px 6px;font-size:13px;border-color:transparent}
+#comparison .chosen button{background:var(--light);color:var(--teal)}
+#paired{margin:12px 0;color:#39575d;font-size:14px}
+#mi{border-left:5px solid #7162ac;background:#fdfcff;margin-top:22px}
+#mi .kicker{color:#625393;margin:0 0 7px}
+.miGroup{margin:18px 0;padding-top:15px;border-top:1px solid #e3dfed}
+.miCards{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:12px 0}
+.miStat{padding:14px 16px;border:1px solid #e4def0;border-radius:9px;color:#584488}
+.miStat strong{font:600 25px var(--mono);display:block;margin:6px 0}
+.miStat span{display:block;font-size:13px}
+details{margin-top:15px;color:var(--muted);font-size:13px}
+summary{cursor:pointer;font-weight:600}
+details p{margin-top:8px}
+#hashes{overflow-wrap:anywhere;font:12px/1.65 var(--mono)}
+footer{margin-top:22px;padding:15px 2px 0;border-top:1px solid var(--line);color:var(--muted);font-size:13px}
+@media(max-width:960px){
+  .hero{grid-template-columns:1fr;gap:17px}
+  #kpis{gap:20px}
+  .kpi:first-child{padding-left:0;border:0}
+  .grid{grid-template-columns:1fr}
+  .cells{grid-template-columns:repeat(13,1fr)}
+  .card{padding:18px}
+}
+@media(max-width:600px){
+  .wrap{width:93%}
+  .top{padding:12px 0;gap:9px}
+  .brand{font-size:16px}
+  nav{gap:16px;font-size:13px}
+  header{padding-bottom:18px}
+  .hero{padding-top:18px}
+  #kpis{justify-content:space-between;gap:5px}
+  .kpi{min-width:0;padding-left:9px}
+  .kpi strong{font-size:22px}
+  .kpi small{font-size:11px}
+  .kpi span,.note{font-size:12px}
+  .controls{gap:5px}
+  #model,#trialSelect{font-size:13px;padding:6px}
+  .card{padding:15px;border-radius:12px}
+  #verdict{padding:11px;gap:9px}
+  #verdict strong{font-size:19px}
+  .cells{grid-template-columns:repeat(5,1fr);gap:7px}
+  .trialRun{grid-template-columns:1fr;gap:5px}
+  .miCards{grid-template-columns:1fr}
+  h2{font-size:18px}
+  th,#comparison button,#comparison td{font-size:12px}
+  table{border-spacing:2px;font-size:12px}
+  #comparison th,#comparison td{padding:7px 1px}
+  .targetRow{grid-template-columns:48px 1fr;gap:5px}
+  #playhead{left:53px}
+  .stage b{font-size:13px}
+}
+@media print{body{background:white}.card{break-inside:avoid}header,button,.stage b,.fill{print-color-adjust:exact}.transport,nav{display:none}}
+</style>
+</head>
+<body>
+<header>
+<div class="wrap">
+  <div class="top">
+    <div class="brand">
+      <svg viewBox="0 0 37 30" width="37" height="30" aria-hidden="true" fill="none" stroke="#7ae1cf" stroke-width="3" stroke-linecap="round">
+        <path d="M3 13v5m6-9v13M15 3v24M21 9v12M27 5v20M33 13v5"/>
+      </svg>
+      Neuralife <small>M3c　离线复核</small>
+    </div>
+    <nav aria-label="跳转"><a href="#review">逐次查看</a><a href="#performance">分类表现</a><a href="#mi">运动想象</a></nav>
+  </div>
+  <div class="hero">
+    <div>
+      <div class="kicker">LEE 2022　/　运动执行 ME <b id="split"></b></div>
+      <h1>单指伸展分类</h1>
+      <p>S2 右手 · 256 通道头皮 EEG · 600 Hz · 无手套记录</p>
+    </div>
+    <div id="kpis">
+      <div class="kpi"><span>平衡准确率</span><strong id="accuracy"></strong><small>随机猜测为 20%</small></div>
+      <div class="kpi"><span>正确 / 总试次</span><strong id="hits"></strong><small id="errors"></small></div>
+      <div class="kpi"><span>双侧置换 p 值</span><strong id="pValue"></strong><small id="draws"></small></div>
+    </div>
+  </div>
+</div>
+</header>
+<main class="wrap">
+  <noscript>请启用浏览器 JavaScript 以查看离线数据。</noscript>
+  <section id="review" aria-label="运动执行逐次复核">
+    <div class="between toolbar">
+      <div class="controls">
+        <label for="model">查看模型</label>
+        <select id="model"><option value="selected">所选模型</option><option value="broadband">宽频基线</option><option value="precue">提示前负对照</option></select>
+      </div>
+      <div class="controls">
+        <button id="previous" aria-label="上一次">←</button>
+        <select id="trialSelect" aria-label="选择试次"></select>
+        <button id="next" aria-label="下一次">→</button>
+        <span id="counter" class="mono note"></span>
+      </div>
+    </div>
+    <div class="grid">
+      <section class="card">
+        <div class="between"><h2>分类结果</h2><b id="trialId" class="mono"></b></div>
+        <p class="note" id="clock"></p>
+        <div id="verdict" aria-live="polite">
+          <div><small>实验提示</small><strong id="cue"></strong></div>
+          <span class="arrow">→</span>
+          <div><small>模型预测</small><strong id="prediction"></strong></div>
+          <span class="chip" id="status"></span>
+        </div>
+        <div class="between">
+          <h3>五指分类概率</h3>
+          <div class="legend"><span class="key">预测</span><span class="key cue">提示</span></div>
+        </div>
+        <div id="probabilities" style="margin:10px 0 5px"></div>
+        <p class="note">虚线标记均匀分布的 20%。概率描述分类结果，不能当作手指伸展幅度。</p>
+      </section>
+      <section class="card">
+        <div class="between"><h2>动作目标</h2><span id="phase"></span></div>
+        <p id="targetHint" class="note" style="margin-top:6px"></p>
+        <div id="target">
+          <div class="targetRow"><span>阶段</span><div class="stage" id="stages">
+            <b>半屈<small>0.5 s</small></b><b>单指全伸<small>1.0 s</small></b><b>半屈<small>0.5 s</small></b>
+          </div></div>
+          <div class="track">
+            <div id="lanes"></div>
+            <div id="playhead"><span id="marker"></span></div>
+          </div>
+          <div class="transport">
+            <button id="play">播放目标</button>
+            <input type="range" id="scrub" min="0" max="2000" step="1" value="0" aria-label="动作目标时间，毫秒">
+            <output class="mono" id="elapsed" for="scrub">0.00 s</output>
+          </div>
+        </div>
+        <div id="observed" hidden>
+          <div class="between"><strong>Unity 实际屈伸值</strong><span id="sampleTime" class="mono note"></span></div>
+          <div id="observedValues"></div>
+        </div>
+        <p class="note" style="margin-top:10px" id="motionNote"></p>
+      </section>
+    </div>
+    <div class="card" id="trialSection">
+      <div class="between"><h2>全部试次</h2><div class="legend">
+        <span class="chip">✓ 正确</span><span class="chip miss">× 错误</span>
+        <span>按原顺序保留，点击编号查看</span></div>
+      </div>
+      <div id="trials"></div>
+    </div>
+  </section>
+  <section id="performance">
+    <div class="between">
+      <h2>分类表现</h2>
+      <span class="note" id="scope"></span>
+    </div>
+    <div class="grid">
+      <div class="card">
+        <h3 id="matrixTitle"></h3>
+        <table id="confusion" aria-label="混淆计数和每指召回率"></table>
+        <p class="note">行是实验提示，列是预测。最后一列为该指召回率。点击非零计数可依次查看对应试次。</p>
+      </div>
+      <div class="card">
+        <h3>模型和负对照</h3>
+        <table id="comparison"></table>
+        <p id="paired"></p>
+        <p class="note">表中 p 值为轮内标签置换的双侧结果，括号内为 Holm 校正值。提示前负对照用于检查提示发生前是否已有分类信息。</p>
+      </div>
+    </div>
+    <details>
+      <summary>展开评分方法与文件校验值</summary>
+      <p id="methods"></p>
+      <p>本页只评估能否识别提示的手指，视觉刺激与运动相关信号都可能影响结果。单一参与者的试次可能相关，轮内置换假设标签在同一轮内可交换。</p>
+      <p>生成时逐项重算并比对 Lee 分数。以下是输入文件的 SHA-256 校验值。</p>
+      <div id="hashes"></div>
+    </details>
+  </section>
+  <section class="card" id="mi">
+    <div class="kicker">OPENNEURO　/　运动想象 MI</div>
+    <h2>想象单指动作</h2>
+    <p class="note" style="margin-top:7px">独立数据集 ds008446，随机提示，手侧未确认，无手套记录。各组独立评估提示类别，不参与上方动作演示或 Lee 的统计。</p>
+    <div id="miBody"></div>
+  </section>
+  <footer>Neuralife · M3c　/　Lee et al. (2022) · DOI 10.3389/fnins.2022.1009878　/　Damm et al. · DOI 10.18112/openneuro.ds008446.v1.0.1</footer>
+</main>
+<script id="data" type="application/json">__M3C_DATA__</script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const {scores, trials, split, mi, mi2, mi3, traces} = JSON.parse($("data").textContent);
+const labels = {thumb:"拇指",index:"食指",middle:"中指",ring:"无名指",little:"小指"};
+const modelNames = {selected:"所选模型",broadband:"宽频基线",precue:"提示前负对照"};
+const digits = scores.fingers;
+const percent = x => (100*x).toFixed(1)+"%";
+const pText = x => x < .001 ? "<0.001" : x.toFixed(3);
+const runName = n => "R"+String(n).padStart(2,"0");
+const text = (id, value) => { $(id).textContent = value; };
+function add(parent, tag, value, cls) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (value != null) e.textContent = value;
+  parent.appendChild(e);
+  return e;
+}
+let index = 0, model = "selected", frame = null;
+const trialButtons = [];
+const title = {pilot:"试运行 · R02",development:"开发验证 · R07",test:"留出测试 · R09–10"}[split];
+text("split", title);
+document.title = title + " · " + document.title;
+text("draws", scores.permutation.draws.toLocaleString("zh-CN")+" 次轮内置换");
+text("scope", title+"　·　每指 "+(trials.length/5)+" 次　·　单名参与者");
+text("methods", ({pilot:"试运行仅检查流程，不能代替留出测试。",
+  development:"在前六轮选取分频融合并按同轮历史预测校正偏差。R07 只用于开发与动作检查，不计入最终测试。",
+  test:"本页展示两轮留出试次。"})[split]+
+  "按每指召回率的平均值计算平衡准确率。各指试次数相等，因此数值等于总准确率。每轮保持每类 5 次，独立打乱提示标签。双侧检验比较与 20% 的绝对偏离，随机种子为 "+scores.permutation.seed+"。");
+for (const [name, hash] of Object.entries(scores.input_sha256)) add($("hashes"),"div",name+"　"+hash);
+for (const run of scores.runs) {
+  const line = add($("trials"),"div",null,"trialRun");
+  add(line,"span",runName(run));
+  const cells = add(line,"div",null,"cells");
+  trials.forEach((r,i)=>{
+    if (r.run !== run) return;
+    const option = add($("trialSelect"),"option",r.trial_id);
+    option.value = String(i);
+    const btn = add(cells,"button",null,"trial");
+    btn.dataset.index = i;
+    btn.addEventListener("click",()=>choose(i));
+    trialButtons.push(btn);
+  });
+}
+function stop() {
+  if (frame !== null) cancelAnimationFrame(frame);
+  frame = null;
+  text("play",Number($("scrub").value) >= 2000 ? "重新播放" : "播放目标");
+}
+const outputs = digits.map(d=>add(add($("observedValues"),"span",labels[d]),"b","—"));
+function position(ms) {
+  const t = Math.max(0,Math.min(2000,Math.round(ms)));
+  const step = t < 500 ? 0 : t < 1500 ? 1 : 2;
+  $("scrub").value = t;
+  $("marker").style.left = (t/20)+"%";
+  text("phase", ["准备 · 半屈",labels[trials[index].predictions[model]]+"全伸","返回 · 半屈"][step]);
+  text("elapsed",(t/1000).toFixed(2)+" s");
+  const samples = model==="selected" && traces && traces[trials[index].trial_id];
+  $("observed").hidden = !samples;
+  if (samples) {
+    const sample = samples.findLast(row=>row[0] <= t);
+    text("sampleTime",sample ? sample[0]+" ms" : "等待物理步");
+    outputs.forEach((e,j)=>{
+      e.textContent = sample ? sample[j+1].toFixed(3) : "—";
+      e.classList.toggle("focus",step===1 && trials[index].predictions.selected===digits[j]);
+    });
+  }
+  text("motionNote",samples ? "各指显示当前时刻之前最近一个物理步的三路屈伸均值。0 为全伸，0.5 为半屈。无手套实测。"
+    : "这里演示分类生成的指令。其余四指保持半屈。该视图无实测轨迹。");
+  $("scrub").setAttribute("aria-valuetext",$("phase").textContent+"，"+t+" 毫秒");
+  Array.from($("stages").children).forEach((b,i)=>b.classList.toggle("active",i===step));
+}
+$("scrub").addEventListener("input",()=>{ position(Number($("scrub").value)); stop(); });
+$("play").addEventListener("click",()=>{
+  if (frame !== null) { stop(); return; }
+  const value = Number($("scrub").value);
+  const start = performance.now() - (value >= 2000 ? 0 : value);
+  const tick = now => {
+    position(now-start);
+    if (now-start >= 2000) stop();
+    else frame = requestAnimationFrame(tick);
+  };
+  text("play","暂停");
+  frame = requestAnimationFrame(tick);
+});
+function choose(i) {
+  index = Math.max(0,Math.min(trials.length-1,i));
+  const r = trials[index], answer = r.predictions[model], ok = answer === r.cue;
+  $("trialSelect").value = String(index);
+  $("previous").disabled = index === 0;
+  $("next").disabled = index === trials.length-1;
+  text("counter",(index+1)+" / "+trials.length);
+  text("trialId",r.trial_id);
+  const sec = x => (x/scores.fs_hz).toFixed(3);
+  text("clock","提示时刻 "+sec(r.cue_sample)+" s　·　"+
+    (model==="precue" ? "负对照仅使用提示前信号" :
+     "判定时刻 "+sec(r.stop_sample_exclusive)+" s"));
+  text("cue",labels[r.cue]); text("prediction",labels[answer]);
+  text("status",ok?"✓ 正确":"× 错误");
+  $("status").className = "chip"+(ok?"":" miss");
+  $("probabilities").replaceChildren(); $("lanes").replaceChildren();
+  digits.forEach((d,j)=>{
+    const prob = r.probabilities[model][j];
+    const line = add($("probabilities"),"div",null,"prob"+(d===answer?" pick":"")+(d===r.cue?" actual":""));
+    add(line,"span",labels[d],"label");
+    const bar = add(line,"div",null,"bar");
+    add(bar,"span",null,"fill").style.width = (prob*100)+"%";
+    add(line,"span",percent(prob),"value").title = String(prob);
+    const track = add($("lanes"),"div",null,"targetRow");
+    add(track,"span",labels[d]);
+    const cells = add(track,"div",null,"stage");
+    add(cells,"span","半屈");
+    add(cells,"span",d===answer?"全伸":"半屈",d===answer?"extend":"");
+    add(cells,"span","半屈");
+  });
+  text("targetHint", (model==="precue"?"仅作负对照演示。":"")+
+    (ok ? "按模型预测，伸展"+labels[answer]+"。" :
+     "提示为"+labels[r.cue]+"，演示保留错误预测，伸展"+labels[answer]+"。"));
+  trialButtons.forEach((btn,j)=>btn.setAttribute("aria-current",j===index?"true":"false"));
+  position(0); stop();
+}
+function updateMatrix(metrics) {
+  const table = $("confusion");
+  table.replaceChildren();
+  text("matrixTitle",modelNames[model]+" · 混淆计数与召回率");
+  const header = add(add(table,"thead"),"tr");
+  for (const name of ["提示↓",...digits.map(d=>labels[d]),"召回"]) add(header,"th",name).scope="col";
+  const body = add(table,"tbody");
+  digits.forEach((cue,i)=>{
+    const row = add(body,"tr");
+    add(row,"th",labels[cue]).scope = "row";
+    digits.forEach((pred,j)=>{
+      const n = metrics.confusion[i][j], cell = add(row,"td");
+      if (!n) { add(cell,"span","0"); return; }
+      const button = add(cell,"button",String(n));
+      const alpha = .13+.83*n/metrics.support[cue];
+      button.style.background = "rgba("+(i===j?"0,118,104,":"187,66,34,")+alpha+")";
+      button.style.color = alpha>.69 ? "white" : i===j ? "#003d36" : "#62200e";
+      button.title = labels[cue]+"提示，预测为"+labels[pred]+"，共 "+n+" 次";
+      button.setAttribute("aria-label",button.title);
+      button.onclick = ()=>{
+        const subset = trials.map((r,k)=>r.cue===cue && r.predictions[model]===pred ? k : -1).filter(k=>k>=0);
+        choose(subset.find(k=>k>index) ?? subset[0]);
+        $("review").scrollIntoView({block:"start"});
+      };
+    });
+    add(row,"td",Math.round(metrics.recall[cue]*100)+"%","rate");
+  });
+}
+function updateModel(value) {
+  model = value;
+  $("model").value = model;
+  const a = scores.models[model];
+  text("accuracy",percent(a.balanced_accuracy));
+  text("hits",a.correct+" / "+a.n);
+  text("errors","错误 "+a.errors+" 次");
+  text("pValue",pText(a.permutation_p_two_sided));
+  trialButtons.forEach((button,i)=>{
+    const r = trials[i], prediction = r.predictions[model], ok = prediction===r.cue;
+    button.className = "trial"+(ok?"":" miss");
+    button.textContent = String(r.seq).padStart(2,"0");
+    add(button,"small",ok?"✓":"×");
+    button.title = r.trial_id+"　提示 "+labels[r.cue]+"　预测 "+labels[prediction]+"　"+(ok?"正确":"错误");
+    button.setAttribute("aria-label",button.title);
+  });
+  updateMatrix(a);
+  const table = $("comparison");
+  table.replaceChildren();
+  const header = add(add(table,"thead"),"tr");
+  for (const name of ["模型","正确","准确率","p（校正）"]) add(header,"th",name);
+  const body = add(table,"tbody");
+  for (const [name, title] of Object.entries(modelNames)) {
+    const v = scores.models[name], row = add(body,"tr",null,name===model?"chosen":"");
+    const btn = add(add(row,"th"),"button",title);
+    btn.onclick = ()=>updateModel(name);
+    btn.setAttribute("aria-pressed",String(name===model));
+    add(row,"td",v.correct);
+    add(row,"td",percent(v.accuracy));
+    add(row,"td",pText(v.permutation_p_two_sided)+" ("+pText(v.permutation_p_two_sided_holm)+")");
+  }
+  const pair = scores.paired.selected_vs_broadband;
+  text("paired","同一试次中，仅所选模型正确 "+pair.first_only+" 次，仅宽频基线正确 "+pair.second_only+
+       " 次。配对 McNemar 精确检验的双侧 p 值为 "+pText(pair.p_two_sided)+"。");
+  choose(index);
+}
+$("model").onchange = e => updateModel(e.target.value);
+$("trialSelect").onchange = e => choose(Number(e.target.value));
+$("previous").onclick = ()=>choose(index-1);
+$("next").onclick = ()=>choose(index+1);
+document.addEventListener("keydown",e=>{
+  if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || ["INPUT","SELECT","BUTTON"].includes(e.target.tagName)) return;
+  if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+    e.preventDefault();
+    choose(index+(e.key === "ArrowLeft"?-1:1));
+  }
+});
+function renderGroup(mi, group) {
+  const block = add($("miBody"),"div",null,"miGroup");
+  block.id = "miGroup"+group;
+  const cohort = ["05–08","09–12","13–20"][group-1];
+  const name = group===3?"空间协方差独立复验":"融合模型第 "+group+" 组";
+  add(block,"h3",name+"　·　编号 "+cohort+"　·　纳入 "+mi.subjects.length+" 人");
+  const cards = add(block,"div",null,"miCards");
+  cards.id = group===1?"miCards":"miCards"+group;
+  const base = group===3?"宽频基线":"相对频带基线";
+  for (const [key,title] of [[mi.selected,"所选方法"],[mi.baseline,base],["precue","提示前负对照"]]) {
+    const row = mi.methods[key], card = add(cards,"div",null,"miStat");
+    add(card,"span",title+" · "+key);
+    add(card,"strong",percent(row.accuracy));
+    add(card,"span",row.correct+" / "+row.n+" 正确，单侧 p 值 "+pText(row.p_greater));
+  }
+  const counts = mi.methods[mi.selected].hits_per_subject;
+  add(block,"p","所选方法在各参与者第 2 轮的正确次数为 "+
+      mi.subjects.map((s,i)=>s+"　"+counts[i]+"/75").join("，")+"。","note");
+}
+function renderMI() {
+  if (!mi && !mi2 && !mi3) { add($("miBody"),"p","运动想象结果未完成，暂不显示分数。","note"); return; }
+  if (mi) renderGroup(mi,1);
+  if (mi2) renderGroup(mi2,2);
+  if (mi3) {
+    renderGroup(mi3,3);
+    add($("miGroup3"),"p","空间协方差方法是查看前两组结果后挑选的。仅本组用于独立复验。第一轮不完整者排除，三组分开计分。","note");
+  }
+  add($("miBody"),"p","此处引用独立评分文件。每人在第 1 轮校准，置换检验在每 5 次提示的区块内进行。视觉提示也可能影响分类。","note");
+}
+renderMI();
+updateModel("selected");
+</script>
+</body>
+</html>

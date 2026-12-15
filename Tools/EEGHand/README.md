@@ -1,5 +1,7 @@
 # Game04 右手 EEG 离线回放
 
+**[M3c · 头皮脑电单指伸展与跨轮验证](M3c.md)** 新增 Lee S2 头皮 EEG 五分类、逐物理步单指隔离检查和 OpenNeuro 独立复验。右手加载 `M3c/UHD/development/playback/predictions/R07.jsonl`，日志标为 `EEG_DIGIT_COMMAND`。该轮用于开发和回放，每次决策选择一指伸展，实体手套角度仍缺测。第 8 轮下载中断，第 9–10 轮保留未测。
+
 **[M3b · 单指数据与五指控制复核](M3b.md)** 新增 OpenNeuro 五类头皮运动想象、Ofner S07 小指参考和 Miller 同步手套实验。只有最后一项使用颅内 ECoG，界面和日志单独标记为 `ECOG_OFFLINE_PREDICTION`。对应的右手回放文件是 `M3b/Miller/predictions/R01.jsonl`。
 
 基线 [1598fed3](https://github.com/ZZX0109/UnityGame-for-BCI/commit/1598fed343b3f596421493cb58843ac41be3a369)。支持旧四分类预测（M0）、Ofner 2017 三分类（M1）、[连续开合度（M2）](M2.md) 和 [五路屈伸回放及运动想象分类对照（M3）](M3.md)。控制范围限现有右手的 20 个归一化手指通道，保留 Elena 原生模型、裸露手腕与前臂、左手、双腕位置、桌面接触和抓握权限。眼动无需开启。
