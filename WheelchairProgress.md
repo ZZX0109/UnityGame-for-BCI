@@ -119,3 +119,22 @@ python -B Design/Wheelchair/intent_comparison.py Evidence/Wheelchair/Review1215/
 - [TableReplay](Evidence/Wheelchair/Review1215/TableReplay) 从旧路线驾驶指令驶至停靠区，再注入鼠标操作。一次抓空后重新抓持、抬高、搬运、放回、离桌。Windows 无图形批处理实际重放 724 个物理步，17 个事件与原记录逐项一致。退出前车体锁定。无图形检查不评价渲染。
 - [ThreeTargets](Evidence/Wheelchair/Review1215/ThreeTargets) 单独布置停靠位置，依次模拟点击左、中、右，再取消一次。三个确认均与本次随机提示不同，全部保留。没有真实眼动，共同有效样本 0。结果仅验证计分和事件链，不评价用户准确性。
 - 原始本机测试证据位于 BuildOutput/EW1215 下的 controls-before.xml、review-replay.xml、review-edit.xml、chair2-data.xml、chair2-player-result.txt 和 review-report。真机仍需依次确认眼动权限、冷启动、0.90 m 驾驶、0.60 m 倒出、断联恢复、取放切换及独立选择。两个 Android 构建请顺序执行，避免共享 Gradle 进程被另一编辑器退出时停止。
+
+## 2026-12-15 驻车物理取杯与重新握杆
+
+`Assets/Neuralife/Wheelchair/WheelchairIndoor.unity` 在运行时直接装配取杯任务。门后右转，松开摇杆驻车，等待 DOCKED。按 C，指向杯身按住左键，等到 Joint 后按 E。看到 Lifted 时移到青色杯垫中心，Over pad 后按 Q，等 Lowered 再松手。放稳显示 placed，按 C 离桌，重新按住杆顶再拖动。按 1、2、3 可在空闲时复位杯子。G 切换观察源。头显沿用 Y+A、右扳机、Y/X、B、摇杆回中后 A。操作期间驾驶锁定，桌面手动握杆、键盘确认和回放确认分别记账。
+
+### 复用与数据约定
+
+- [虚拟手抓握包](Packages/com.neuralife.hand-grasp/README.md) 固定到同仓库 9fcabff9，8 份源文件和 8 个原 GUID 文件逐字节核对。轮椅使用原接触状态机、双手物权协调器、约束命令映射器和物理执行器。若未来并入带完整虚拟手的工程，只保留一份抓握运行时代码。两分支 OpenXRGaze.cs 的 SHA-256 相同，继续由 IndoorView 观察 Cup、Pad、Stick，视线不能触发抓取或授权。
+- SeatedDriver 仍是手的唯一写入方。座椅版 Elena 右手是烘焙网格与 Release 形态键。ElenaGripContacts 按原始蒙皮权重定位的 40 个 UV 锚点采样实际网格，按指选最小有符号距离。原 GraspGeometryTarget 对直径 22 mm 的圆柱杯把做投影。接近和离开阈值为 4 和 8 mm，连续两步确认。掌部参考是已标定的握持中心。接触是网格距离代理，手指没有独立刚体，也没有光学手追或真实握力。
+- PhysicalCup 将手部操作接到动态杯体 404 和原 ConfigurableJoint 执行器。按住仅发起接近。需有物权和有效关节，杯底离开支撑至少 15 mm、水平搬运至少 50 mm、杯底落在垫内、主动降低后松手。解约后有向上支撑、杯底间隙绝对值不超过 3 mm、倾角小于 8°、线速度小于 0.02 m/s、角速度小于 0.2 rad/s，稳定至少 0.25 秒才成功。抓持中不写杯子位姿。高处松手、未抬起和失焦均解除约束并记失败。
+- [合成试次](Evidence/Wheelchair/PhysicalCup/Trial) 的 session.json 记录 physical，旧版归档走原运动学回放。table.ndjson 是按物理步排序的手部输入。cup-physics.ndjson 是世界坐标下的解算结果，时间为微秒，长度为米，四元数按 XYZW，finger_mask 从低位起为拇、食、中、无名、小指。cup_contact 的 px/py/pz 和 nx/ny/nz 为接触点及单位法线。按 trial_id、t_us 对齐，视线用 timeline.csv 的 Unity 单调时钟。禁止把鼠标观察解释为设备眼动。证据文件以仓库 LF 换行保存。
+- [核对结果](Evidence/Wheelchair/PhysicalCup/Results.json) 对应 Unity 2022.3.62f3c1 和构建 2ea4234。999 步从起点驶过门、停靠、取放再倒车。桌面锁定 251 步，五指产生接触，关节持有 182 步。抬高约 40.2 mm，搬运 200 mm，松手 260 ms 后落稳。19.460 s 手动重握，19.480 s 恢复移动，倒车约 65 mm。Windows 无图形程序用输入重演，核对 999 步运动、25 个事件的类型与时刻、253 条桌面指令和 230 条物理采样。回放不生成新的手动握杆证据，不能单独算第二次人工完成。
+- cb563e9 通过 PlayMode 42 项、EditMode 6 项，Python 17 项通过。随后修复物理回放截断处理，2ea4234 定向复测 5 项通过，含原运动学兼容路径、丢失离桌命令、物理正例及三种失败路径。Windows 和 PICO arm64 构建成功。未做真实设备、实人或渲染质量验收。
+
+```powershell
+python -B Packages/com.neuralife.hand-grasp/Tools~/sync.py
+python -B Design/Wheelchair/trial_summary.py Evidence/Wheelchair/PhysicalCup/Trial --html BuildOutput/Wheelchair/physical.html
+.\BuildOutput\Wheelchair\Windows\NeuralifeWheelchair.exe --wheelchair-replay "$PWD\Evidence\Wheelchair\PhysicalCup\Trial"
+```

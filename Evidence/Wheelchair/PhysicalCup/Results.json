@@ -1,0 +1,96 @@
+{
+  "provenance": "Synthetic",
+  "build": "2ea423451500fa4969b852d98828a2ded0203eff",
+  "unity": "2022.3.62f3c1",
+  "metrics": {
+    "ticks": 999,
+    "events": 25,
+    "physics_samples": 230,
+    "joint_steps": 182,
+    "max_slip_m": 0.003586829174309969,
+    "peak_clearance_m": 0.040186166763305664,
+    "carry_m": 0.20000028615359602,
+    "stable_steps": 13,
+    "resumed_distance_m": 0.06499987417188577
+  },
+  "player": {
+    "trial": "12d879abd469482bbbe012418b4226d8",
+    "source": "4c0a34fb303b4700ba452866d1c02812",
+    "matching_motion": true,
+    "matching_table_commands": true,
+    "matching_cup_samples": true,
+    "matching_event_times": true,
+    "fresh_grip_recorded": false
+  },
+  "cases": {
+    "placed": {
+      "trial_id": "4c0a34fb303b4700ba452866d1c02812",
+      "events_us": {
+        "attempt": 14460000,
+        "contact": 15100000,
+        "held": 15140000,
+        "lifted": 15640000,
+        "transported": 17360000,
+        "released": 18780000,
+        "settled": 19040000,
+        "placed": 19040000
+      },
+      "outcome": "placed",
+      "regripped_us": 19460000,
+      "resumed_us": 19480000,
+      "completed_cycle": true
+    },
+    "dropped": {
+      "trial_id": "611d6cd37d8246f3861ae520cef8df59",
+      "events_us": {
+        "attempt": 14460000,
+        "contact": 15100000,
+        "held": 15140000,
+        "lifted": 15640000,
+        "transported": 17360000,
+        "released": 18260000,
+        "failed": 18260000
+      },
+      "outcome": "dropped",
+      "regripped_us": null,
+      "resumed_us": null,
+      "completed_cycle": false
+    },
+    "not_lifted": {
+      "trial_id": "41765e0e500e447dbae811e5b210b28b",
+      "events_us": {
+        "attempt": 14460000,
+        "contact": 15100000,
+        "held": 15140000,
+        "released": 16240000,
+        "failed": 16240000
+      },
+      "outcome": "not_lifted",
+      "regripped_us": null,
+      "resumed_us": null,
+      "completed_cycle": false
+    },
+    "interrupted": {
+      "trial_id": "6f9391156ed24faab950e8d894027ca6",
+      "events_us": {
+        "attempt": 14460000,
+        "contact": 15100000,
+        "held": 15140000,
+        "lifted": 15640000,
+        "failed": 16140000
+      },
+      "outcome": "interrupted",
+      "regripped_us": null,
+      "resumed_us": null,
+      "completed_cycle": false
+    }
+  },
+  "files_sha256": {
+    "session.json": "d2f0aabce898d991f978dcbdf85ea3c0c0996df83f10be1849ec8f84c68bb08f",
+    "drive.csv": "3eff79df39cc0743361edb118333f98d2198cb614e0dc3aa812d548d90e8c4d4",
+    "events.csv": "c9727ff13f21b250062776e6bae66cf6893202badc043ef7fa45be5d90668397",
+    "timeline.csv": "626cb221f9d5d7f9ccf0d90110089b830d5aa0ea9476b29e5a0836794463a62e",
+    "table.ndjson": "4f9c11c3f1e17b47e623711f6aca2efbe793f69fea8774c2df9834a8cb50088e",
+    "cup-physics.ndjson": "f4f3f59162b382a4a7fc24bfdf72359976cd1a431b6060886fa15081f5a11c39"
+  }
+}
