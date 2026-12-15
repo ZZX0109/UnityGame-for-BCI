@@ -1,0 +1,1 @@
+index PIP mean absolute delta (steady) old=0.010818 new=0.010140; threshold .50 frames 1/1; invalid 0/0

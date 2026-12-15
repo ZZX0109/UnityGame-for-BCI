@@ -1,0 +1,1 @@
+60 Hz accelerated, writer + session, rows=108000, wall_ms=1895, managed_start=415600640, sampled_peak=486133760, sample_every=300

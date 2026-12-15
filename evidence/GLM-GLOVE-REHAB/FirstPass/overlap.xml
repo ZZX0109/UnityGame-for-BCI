@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="1" result="Failed(Child)" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-15 02:27:39Z" end-time="2026-12-15 02:27:48Z" duration="8.2922327">
+  <test-suite type="TestSuite" id="1000" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="157" result="Failed" site="Child" start-time="2026-12-15 02:27:39Z" end-time="2026-12-15 02:27:48Z" duration="8.292233" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <failure>
+      <message><![CDATA[One or more child tests had errors]]></message>
+    </failure>
+    <test-suite type="Assembly" id="1198" name="Neuralife.VirtualHand.PlayTests.dll" fullname="C:/Users/USER/.codex/worktrees/glove-firstpass-1215/UnityGame-for-BCI/Library/ScriptAssemblies/Neuralife.VirtualHand.PlayTests.dll" runstate="Runnable" testcasecount="157" result="Failed" site="Child" start-time="2026-12-15 02:27:39Z" end-time="2026-12-15 02:27:48Z" duration="8.285691" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="55240" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <failure>
+        <message><![CDATA[One or more child tests had errors]]></message>
+      </failure>
+      <test-suite type="TestSuite" id="1199" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="150" result="Failed" site="Child" start-time="2026-12-15 02:27:39Z" end-time="2026-12-15 02:27:48Z" duration="8.284747" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <failure>
+          <message><![CDATA[One or more child tests had errors]]></message>
+        </failure>
+        <test-suite type="TestSuite" id="1200" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="150" result="Failed" site="Child" start-time="2026-12-15 02:27:39Z" end-time="2026-12-15 02:27:48Z" duration="8.284027" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <failure>
+            <message><![CDATA[One or more child tests had errors]]></message>
+          </failure>
+          <test-suite type="TestSuite" id="1204" name="PlayTests" fullname="Neuralife.VirtualHand.PlayTests" runstate="Runnable" testcasecount="132" result="Failed" site="Child" start-time="2026-12-15 02:27:39Z" end-time="2026-12-15 02:27:48Z" duration="8.283230" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <failure>
+              <message><![CDATA[One or more child tests had errors]]></message>
+            </failure>
+            <test-suite type="TestSuite" id="1205" name="R19" fullname="Neuralife.VirtualHand.PlayTests.R19" runstate="Runnable" testcasecount="31" result="Failed" site="Child" start-time="2026-12-15 02:27:39Z" end-time="2026-12-15 02:27:48Z" duration="8.282098" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <failure>
+                <message><![CDATA[One or more child tests had errors]]></message>
+              </failure>
+              <test-suite type="TestFixture" id="1177" name="PhysicalGraspLabScenePlayModeTests" fullname="Neuralife.VirtualHand.PlayTests.R19.PhysicalGraspLabScenePlayModeTests" classname="Neuralife.VirtualHand.PlayTests.R19.PhysicalGraspLabScenePlayModeTests" runstate="Runnable" testcasecount="12" result="Failed" site="Child" start-time="2026-12-15 02:27:39Z" end-time="2026-12-15 02:27:48Z" duration="8.281235" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <failure>
+                  <message><![CDATA[One or more child tests had errors]]></message>
+                </failure>
+                <test-case id="1178" name="ProductionScene_FinePinchLiftsTranslatesAndReleases" fullname="Neuralife.VirtualHand.PlayTests.R19.PhysicalGraspLabScenePlayModeTests.ProductionScene_FinePinchLiftsTranslatesAndReleases" methodname="ProductionScene_FinePinchLiftsTranslatesAndReleases" classname="Neuralife.VirtualHand.PlayTests.R19.PhysicalGraspLabScenePlayModeTests" runstate="Runnable" seed="841784615" result="Failed" start-time="2026-12-15 02:27:39Z" end-time="2026-12-15 02:27:48Z" duration="8.275219" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                  </properties>
+                  <failure>
+                    <message><![CDATA[  Expected: True
+  But was:  False
+]]></message>
+                    <stack-trace><![CDATA[at Neuralife.VirtualHand.PlayTests.R19.PhysicalGraspLabScenePlayModeTests+<ProductionScene_FinePinchLiftsTranslatesAndReleases>d__3.MoveNext () [0x00c80] in C:\Users\USER\.codex\worktrees\glove-firstpass-1215\UnityGame-for-BCI\Assets\VirtualHand\Tests\PlayMode\R19\PhysicalGraspLabScenePlayModeTests.cs:186
+at UnityEngine.TestTools.TestEnumerator+<Execute>d__7.MoveNext () [0x0003a] in .\Library\PackageCache\com.unity.test-framework@1.1.33\UnityEngine.TestRunner\NUnitExtensions\Attributes\TestEnumerator.cs:46
+]]></stack-trace>
+                  </failure>
+                  <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+Neighbour 24 Visual_Sphere / Center: (-0.49, 0.02, 0.00), Extents: (0.02, 0.02, 0.02)
+Neighbour 48 Visual_Sphere / Center: (-0.49, 0.04, 0.00), Extents: (0.02, 0.02, 0.02)
+Neighbour 72 Visual_Sphere / Center: (-0.49, 0.03, 0.00), Extents: (0.02, 0.02, 0.02), Visual_Box / Center: (-0.33, 0.16, 0.06), Extents: (0.21, 0.16, 0.19)
+Neighbour 96 Visual_Sphere / Center: (-0.49, 0.04, 0.00), Extents: (0.02, 0.02, 0.02), Visual_Box / Center: (-0.32, 0.16, 0.04), Extents: (0.21, 0.16, 0.18)
+Neighbour 120 Visual_Sphere / Center: (-0.49, 0.04, 0.00), Extents: (0.02, 0.02, 0.02), Visual_Box / Center: (-0.31, 0.16, 0.04), Extents: (0.21, 0.16, 0.18)
+Neighbour 144 Visual_Sphere / Center: (-0.49, 0.04, 0.00), Extents: (0.02, 0.02, 0.02), Visual_Box / Center: (-0.31, 0.16, 0.04), Extents: (0.21, 0.16, 0.18)
+Neighbour 168 Visual_Sphere / Center: (-0.47, 0.02, 0.00), Extents: (0.02, 0.02, 0.02), Visual_Box / Center: (-0.32, 0.16, 0.04), Extents: (0.21, 0.16, 0.18)
+Neighbour 192 StaticTable / Center: (0.00, -0.03, 0.07), Extents: (0.73, 0.03, 0.45), Visual_Sphere / Center: (-0.46, 0.02, 0.00), Extents: (0.02, 0.02, 0.02), Visual_Box / Center: (-0.32, 0.16, 0.04), Extents: (0.21, 0.16, 0.18)
+Neighbour 216 StaticTable / Center: (0.00, -0.03, 0.07), Extents: (0.73, 0.03, 0.45), Visual_Sphere / Center: (-0.45, 0.02, 0.00), Extents: (0.02, 0.02, 0.02), Visual_Box / Center: (-0.32, 0.16, 0.04), Extents: (0.21, 0.16, 0.18)
+Neighbour 240 StaticTable / Center: (0.00, -0.03, 0.07), Extents: (0.73, 0.03, 0.45), Visual_Sphere / Center: (-0.44, 0.02, 0.00), Extents: (0.02, 0.02, 0.02), Visual_Box / Center: (-0.32, 0.16, 0.04), Extents: (0.21, 0.16, 0.18)
+Neighbour 264 StaticTable / Center: (0.00, -0.03, 0.07), Extents: (0.73, 0.03, 0.45), Visual_Sphere / Center: (-0.44, 0.02, 0.00), Extents: (0.02, 0.02, 0.02), Visual_Box / Center: (-0.32, 0.16, 0.04), Extents: (0.21, 0.16, 0.18)
+Neighbour 288 StaticTable / Center: (0.00, -0.03, 0.07), Extents: (0.73, 0.03, 0.45), Visual_Box / Center: (-0.32, 0.16, 0.04), Extents: (0.21, 0.16, 0.18), Visual_Sphere / Center: (-0.44, 0.02, 0.00), Extents: (0.02, 0.02, 0.02)
+Neighbour 312 StaticTable / Center: (0.00, -0.03, 0.07), Extents: (0.73, 0.03, 0.45), Visual_Box / Center: (-0.32, 0.16, 0.04), Extents: (0.21, 0.16, 0.18), Visual_Sphere / Center: (-0.43, 0.02, 0.00), Extents: (0.02, 0.02, 0.02)
+Neighbour 336 StaticTable / Center: (0.00, -0.03, 0.07), Extents: (0.73, 0.03, 0.45), Visual_Box / Center: (-0.32, 0.16, 0.04), Extents: (0.21, 0.16, 0.18), Visual_Sphere / Center: (-0.43, 0.02, 0.00), Extents: (0.02, 0.02, 0.02)
+Neighbour 360 StaticTable / Center: (0.00, -0.03, 0.07), Extents: (0.73, 0.03, 0.45), Visual_Box / Center: (-0.32, 0.16, 0.04), Extents: (0.21, 0.16, 0.18), Visual_Sphere / Center: (-0.43, 0.02, 0.00), Extents: (0.02, 0.02, 0.02)
+]]></output>
+                </test-case>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

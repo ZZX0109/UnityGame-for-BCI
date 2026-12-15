@@ -1,0 +1,120 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="12" result="Passed" total="12" passed="12" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-15 02:45:26Z" end-time="2026-12-15 02:45:42Z" duration="15.8053159">
+  <test-suite type="TestSuite" id="1000" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="158" result="Passed" start-time="2026-12-15 02:45:26Z" end-time="2026-12-15 02:45:42Z" duration="15.805316" total="12" passed="12" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1199" name="Neuralife.VirtualHand.PlayTests.dll" fullname="C:/Users/USER/.codex/worktrees/glove-firstpass-1215/UnityGame-for-BCI/Library/ScriptAssemblies/Neuralife.VirtualHand.PlayTests.dll" runstate="Runnable" testcasecount="158" result="Passed" start-time="2026-12-15 02:45:26Z" end-time="2026-12-15 02:45:42Z" duration="15.799121" total="12" passed="12" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="30516" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1200" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="151" result="Passed" start-time="2026-12-15 02:45:26Z" end-time="2026-12-15 02:45:42Z" duration="15.798619" total="12" passed="12" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1201" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="151" result="Passed" start-time="2026-12-15 02:45:26Z" end-time="2026-12-15 02:45:42Z" duration="15.798479" total="12" passed="12" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1202" name="Experiments" fullname="Neuralife.VirtualHand.Experiments" runstate="Runnable" testcasecount="3" result="Passed" start-time="2026-12-15 02:45:26Z" end-time="2026-12-15 02:45:34Z" duration="7.629005" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestSuite" id="1203" name="PhysicalGrasp" fullname="Neuralife.VirtualHand.Experiments.PhysicalGrasp" runstate="Runnable" testcasecount="3" result="Passed" start-time="2026-12-15 02:45:26Z" end-time="2026-12-15 02:45:34Z" duration="7.628724" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="TestFixture" id="1010" name="InHandOperatorRuntimeTests" fullname="Neuralife.VirtualHand.Experiments.PhysicalGrasp.InHandOperatorRuntimeTests" classname="Neuralife.VirtualHand.Experiments.PhysicalGrasp.InHandOperatorRuntimeTests" runstate="Runnable" testcasecount="3" result="Passed" start-time="2026-12-15 02:45:26Z" end-time="2026-12-15 02:45:34Z" duration="7.627707" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="1011" name="DiceFlip_RelativeRotation_Scores" fullname="Neuralife.VirtualHand.Experiments.PhysicalGrasp.InHandOperatorRuntimeTests.DiceFlip_RelativeRotation_Scores" methodname="DiceFlip_RelativeRotation_Scores" classname="Neuralife.VirtualHand.Experiments.PhysicalGrasp.InHandOperatorRuntimeTests" runstate="Runnable" seed="1712657014" result="Passed" start-time="2026-12-15 02:45:26Z" end-time="2026-12-15 02:45:28Z" duration="1.545600" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                  </properties>
+                  <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+                </test-case>
+                <test-case id="1013" name="Pause_Reverse_Release_Behaviors" fullname="Neuralife.VirtualHand.Experiments.PhysicalGrasp.InHandOperatorRuntimeTests.Pause_Reverse_Release_Behaviors" methodname="Pause_Reverse_Release_Behaviors" classname="Neuralife.VirtualHand.Experiments.PhysicalGrasp.InHandOperatorRuntimeTests" runstate="Runnable" seed="1290265893" result="Passed" start-time="2026-12-15 02:45:28Z" end-time="2026-12-15 02:45:29Z" duration="1.453105" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                  </properties>
+                  <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+                </test-case>
+                <test-case id="1012" name="PenRegrip_RelativeShift_Scores" fullname="Neuralife.VirtualHand.Experiments.PhysicalGrasp.InHandOperatorRuntimeTests.PenRegrip_RelativeShift_Scores" methodname="PenRegrip_RelativeShift_Scores" classname="Neuralife.VirtualHand.Experiments.PhysicalGrasp.InHandOperatorRuntimeTests" runstate="Runnable" seed="398335861" result="Passed" start-time="2026-12-15 02:45:29Z" end-time="2026-12-15 02:45:34Z" duration="4.621994" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                  </properties>
+                  <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+                </test-case>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+          <test-suite type="TestSuite" id="1205" name="PlayTests" fullname="Neuralife.VirtualHand.PlayTests" runstate="Runnable" testcasecount="133" result="Passed" start-time="2026-12-15 02:45:34Z" end-time="2026-12-15 02:45:42Z" duration="8.167774" total="9" passed="9" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestSuite" id="1206" name="R19" fullname="Neuralife.VirtualHand.PlayTests.R19" runstate="Runnable" testcasecount="32" result="Passed" start-time="2026-12-15 02:45:34Z" end-time="2026-12-15 02:45:42Z" duration="8.162907" total="9" passed="9" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="TestFixture" id="1177" name="PhysicalGraspLabScenePlayModeTests" fullname="Neuralife.VirtualHand.PlayTests.R19.PhysicalGraspLabScenePlayModeTests" classname="Neuralife.VirtualHand.PlayTests.R19.PhysicalGraspLabScenePlayModeTests" runstate="Runnable" testcasecount="12" result="Passed" start-time="2026-12-15 02:45:34Z" end-time="2026-12-15 02:45:42Z" duration="8.034367" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="1178" name="ProductionScene_FinePinchLiftsTranslatesAndReleases" fullname="Neuralife.VirtualHand.PlayTests.R19.PhysicalGraspLabScenePlayModeTests.ProductionScene_FinePinchLiftsTranslatesAndReleases" methodname="ProductionScene_FinePinchLiftsTranslatesAndReleases" classname="Neuralife.VirtualHand.PlayTests.R19.PhysicalGraspLabScenePlayModeTests" runstate="Runnable" seed="1718308924" result="Passed" start-time="2026-12-15 02:45:34Z" end-time="2026-12-15 02:45:42Z" duration="8.032013" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                  </properties>
+                  <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+                </test-case>
+              </test-suite>
+              <test-suite type="TestFixture" id="1190" name="PhysicalGraspPhysicsPlayModeTests" fullname="Neuralife.VirtualHand.PlayTests.R19.PhysicalGraspPhysicsPlayModeTests" classname="Neuralife.VirtualHand.PlayTests.R19.PhysicalGraspPhysicsPlayModeTests" runstate="Runnable" testcasecount="8" result="Passed" start-time="2026-12-15 02:45:42Z" end-time="2026-12-15 02:45:42Z" duration="0.126892" total="8" passed="8" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="1192" name="Attach_UsesRealConfigurableJointAndTracksTranslation" fullname="Neuralife.VirtualHand.PlayTests.R19.PhysicalGraspPhysicsPlayModeTests.Attach_UsesRealConfigurableJointAndTracksTranslation" methodname="Attach_UsesRealConfigurableJointAndTracksTranslation" classname="Neuralife.VirtualHand.PlayTests.R19.PhysicalGraspPhysicsPlayModeTests" runstate="Runnable" seed="810747564" result="Passed" start-time="2026-12-15 02:45:42Z" end-time="2026-12-15 02:45:42Z" duration="0.027099" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                  </properties>
+                </test-case>
+                <test-case id="1191" name="DiscoveryIgnoresInactiveAndForeignProfiles" fullname="Neuralife.VirtualHand.PlayTests.R19.PhysicalGraspPhysicsPlayModeTests.DiscoveryIgnoresInactiveAndForeignProfiles" methodname="DiscoveryIgnoresInactiveAndForeignProfiles" classname="Neuralife.VirtualHand.PlayTests.R19.PhysicalGraspPhysicsPlayModeTests" runstate="Runnable" seed="1242178583" result="Passed" start-time="2026-12-15 02:45:42Z" end-time="2026-12-15 02:45:42Z" duration="0.002549" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                  </properties>
+                </test-case>
+                <test-case id="1193" name="JointDrive_TracksRotationWithoutTransformTeleport" fullname="Neuralife.VirtualHand.PlayTests.R19.PhysicalGraspPhysicsPlayModeTests.JointDrive_TracksRotationWithoutTransformTeleport" methodname="JointDrive_TracksRotationWithoutTransformTeleport" classname="Neuralife.VirtualHand.PlayTests.R19.PhysicalGraspPhysicsPlayModeTests" runstate="Runnable" seed="1038783923" result="Passed" start-time="2026-12-15 02:45:42Z" end-time="2026-12-15 02:45:42Z" duration="0.025571" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                  </properties>
+                </test-case>
+                <test-case id="1197" name="LowFrictionLightBody_TracksBetterThanHighFrictionHeavyBody" fullname="Neuralife.VirtualHand.PlayTests.R19.PhysicalGraspPhysicsPlayModeTests.LowFrictionLightBody_TracksBetterThanHighFrictionHeavyBody" methodname="LowFrictionLightBody_TracksBetterThanHighFrictionHeavyBody" classname="Neuralife.VirtualHand.PlayTests.R19.PhysicalGraspPhysicsPlayModeTests" runstate="Runnable" seed="983681258" result="Passed" start-time="2026-12-15 02:45:42Z" end-time="2026-12-15 02:45:42Z" duration="0.009486" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                  </properties>
+                </test-case>
+                <test-case id="1198" name="NonFiniteAnchorAndPose_AreRejectedWithoutPoisoningPhysics" fullname="Neuralife.VirtualHand.PlayTests.R19.PhysicalGraspPhysicsPlayModeTests.NonFiniteAnchorAndPose_AreRejectedWithoutPoisoningPhysics" methodname="NonFiniteAnchorAndPose_AreRejectedWithoutPoisoningPhysics" classname="Neuralife.VirtualHand.PlayTests.R19.PhysicalGraspPhysicsPlayModeTests" runstate="Runnable" seed="122400457" result="Passed" start-time="2026-12-15 02:45:42Z" end-time="2026-12-15 02:45:42Z" duration="0.004515" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                  </properties>
+                </test-case>
+                <test-case id="1195" name="Release_StopsFollowingAndRestoresGravityLifecycle" fullname="Neuralife.VirtualHand.PlayTests.R19.PhysicalGraspPhysicsPlayModeTests.Release_StopsFollowingAndRestoresGravityLifecycle" methodname="Release_StopsFollowingAndRestoresGravityLifecycle" classname="Neuralife.VirtualHand.PlayTests.R19.PhysicalGraspPhysicsPlayModeTests" runstate="Runnable" seed="1743975615" result="Passed" start-time="2026-12-15 02:45:42Z" end-time="2026-12-15 02:45:42Z" duration="0.014777" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                  </properties>
+                </test-case>
+                <test-case id="1194" name="Transfer_PreservesOneJointAndTracksOnlyReceivingAnchor" fullname="Neuralife.VirtualHand.PlayTests.R19.PhysicalGraspPhysicsPlayModeTests.Transfer_PreservesOneJointAndTracksOnlyReceivingAnchor" methodname="Transfer_PreservesOneJointAndTracksOnlyReceivingAnchor" classname="Neuralife.VirtualHand.PlayTests.R19.PhysicalGraspPhysicsPlayModeTests" runstate="Runnable" seed="414497407" result="Passed" start-time="2026-12-15 02:45:42Z" end-time="2026-12-15 02:45:42Z" duration="0.020597" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                  </properties>
+                </test-case>
+                <test-case id="1196" name="TwoObjects_HaveIndependentBindingsAndOppositeMotion" fullname="Neuralife.VirtualHand.PlayTests.R19.PhysicalGraspPhysicsPlayModeTests.TwoObjects_HaveIndependentBindingsAndOppositeMotion" methodname="TwoObjects_HaveIndependentBindingsAndOppositeMotion" classname="Neuralife.VirtualHand.PlayTests.R19.PhysicalGraspPhysicsPlayModeTests" runstate="Runnable" seed="777785705" result="Passed" start-time="2026-12-15 02:45:42Z" end-time="2026-12-15 02:45:42Z" duration="0.018602" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                  </properties>
+                </test-case>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

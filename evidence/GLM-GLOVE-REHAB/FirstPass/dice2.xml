@@ -1,0 +1,295 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="1" result="Failed(Child)" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-15 02:37:09Z" end-time="2026-12-15 02:37:30Z" duration="20.8354122">
+  <test-suite type="TestSuite" id="1000" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="157" result="Failed" site="Child" start-time="2026-12-15 02:37:09Z" end-time="2026-12-15 02:37:30Z" duration="20.835412" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <failure>
+      <message><![CDATA[One or more child tests had errors]]></message>
+    </failure>
+    <test-suite type="Assembly" id="1198" name="Neuralife.VirtualHand.PlayTests.dll" fullname="C:/Users/USER/.codex/worktrees/glove-firstpass-1215/UnityGame-for-BCI/Library/ScriptAssemblies/Neuralife.VirtualHand.PlayTests.dll" runstate="Runnable" testcasecount="157" result="Failed" site="Child" start-time="2026-12-15 02:37:09Z" end-time="2026-12-15 02:37:30Z" duration="20.828517" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="38260" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <failure>
+        <message><![CDATA[One or more child tests had errors]]></message>
+      </failure>
+      <test-suite type="TestSuite" id="1199" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="150" result="Failed" site="Child" start-time="2026-12-15 02:37:09Z" end-time="2026-12-15 02:37:30Z" duration="20.827987" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <failure>
+          <message><![CDATA[One or more child tests had errors]]></message>
+        </failure>
+        <test-suite type="TestSuite" id="1200" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="150" result="Failed" site="Child" start-time="2026-12-15 02:37:09Z" end-time="2026-12-15 02:37:30Z" duration="20.827815" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <failure>
+            <message><![CDATA[One or more child tests had errors]]></message>
+          </failure>
+          <test-suite type="TestSuite" id="1201" name="Experiments" fullname="Neuralife.VirtualHand.Experiments" runstate="Runnable" testcasecount="3" result="Failed" site="Child" start-time="2026-12-15 02:37:09Z" end-time="2026-12-15 02:37:30Z" duration="20.826389" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <failure>
+              <message><![CDATA[One or more child tests had errors]]></message>
+            </failure>
+            <test-suite type="TestSuite" id="1202" name="PhysicalGrasp" fullname="Neuralife.VirtualHand.Experiments.PhysicalGrasp" runstate="Runnable" testcasecount="3" result="Failed" site="Child" start-time="2026-12-15 02:37:09Z" end-time="2026-12-15 02:37:30Z" duration="20.826076" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <failure>
+                <message><![CDATA[One or more child tests had errors]]></message>
+              </failure>
+              <test-suite type="TestFixture" id="1010" name="InHandOperatorRuntimeTests" fullname="Neuralife.VirtualHand.Experiments.PhysicalGrasp.InHandOperatorRuntimeTests" classname="Neuralife.VirtualHand.Experiments.PhysicalGrasp.InHandOperatorRuntimeTests" runstate="Runnable" testcasecount="3" result="Failed" site="Child" start-time="2026-12-15 02:37:09Z" end-time="2026-12-15 02:37:30Z" duration="20.824845" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <failure>
+                  <message><![CDATA[One or more child tests had errors]]></message>
+                </failure>
+                <test-case id="1011" name="DiceFlip_RelativeRotation_Scores" fullname="Neuralife.VirtualHand.Experiments.PhysicalGrasp.InHandOperatorRuntimeTests.DiceFlip_RelativeRotation_Scores" methodname="DiceFlip_RelativeRotation_Scores" classname="Neuralife.VirtualHand.Experiments.PhysicalGrasp.InHandOperatorRuntimeTests" runstate="Runnable" seed="1281345534" result="Failed" start-time="2026-12-15 02:37:09Z" end-time="2026-12-15 02:37:30Z" duration="20.816977" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                  </properties>
+                  <failure>
+                    <message><![CDATA[  the die flip scored relative to the palm
+  Expected: Achieved
+  But was:  Holding
+]]></message>
+                    <stack-trace><![CDATA[at Neuralife.VirtualHand.Experiments.PhysicalGrasp.InHandOperatorRuntimeTests+<DiceFlip_RelativeRotation_Scores>d__3.MoveNext () [0x00140] in C:\Users\USER\.codex\worktrees\glove-firstpass-1215\UnityGame-for-BCI\Assets\VirtualHand\Tests\PlayMode\R19\InHandOperatorRuntimeTests.cs:63
+at UnityEngine.TestTools.TestEnumerator+<Execute>d__7.MoveNext () [0x0003a] in .\Library\PackageCache\com.unity.test-framework@1.1.33\UnityEngine.TestRunner\NUnitExtensions\Attributes\TestEnumerator.cs:46
+]]></stack-trace>
+                  </failure>
+                  <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+DIE q=(0.00, 180.00, 90.00) up=5.64808E-08 palm=0
+DIE q=(337.56, 180.95, 90.02) up=0.381685 palm=0
+DIE q=(293.63, 182.01, 89.31) up=0.9161729 palm=0
+DIE q=(304.79, 0.68, 270.25) up=0.8212551 palm=0
+DIE q=(321.78, 1.10, 269.91) up=0.6187035 palm=0
+DIE q=(352.97, 1.02, 269.99) up=0.122394 palm=0
+DIE q=(2.31, 0.69, 270.96) up=-0.04031694 palm=0
+DIE q=(359.87, 0.83, 270.00) up=0.002198046 palm=0
+DIE q=(359.98, 0.82, 269.99) up=0.0002777865 palm=0
+DIE q=(0.00, 0.82, 270.00) up=-5.241996E-05 palm=0
+DIE q=(0.00, 0.82, 270.00) up=-5.339738E-06 palm=0
+DIE q=(21.18, 1.59, 269.86) up=-0.3613471 palm=0
+DIE q=(58.51, 1.99, 271.08) up=-0.8527182 palm=0
+DIE q=(69.75, 180.20, 90.48) up=-0.938207 palm=0
+DIE q=(46.97, 180.81, 90.06) up=-0.7310044 palm=0
+DIE q=(12.83, 181.86, 89.14) up=-0.2220471 palm=0
+DIE q=(2.01, 181.63, 89.79) up=-0.03502602 palm=0
+DIE q=(359.78, 181.49, 90.01) up=0.003822912 palm=0
+DIE q=(0.04, 181.50, 90.01) up=-0.0007102014 palm=0
+DIE q=(0.00, 181.50, 90.00) up=1.701061E-05 palm=0
+DIE q=(356.89, 181.55, 90.06) up=0.05431485 palm=0
+DIE q=(342.74, 180.95, 89.88) up=0.2967345 palm=0
+DIE q=(293.14, 177.89, 92.27) up=0.919567 palm=0
+DIE q=(297.24, 2.05, 268.46) up=0.8891206 palm=0
+DIE q=(350.39, 1.76, 270.62) up=0.1669007 palm=0
+DIE q=(0.55, 1.99, 269.97) up=-0.009585523 palm=0
+DIE q=(0.02, 1.99, 270.01) up=-0.0003461335 palm=0
+DIE q=(359.99, 1.99, 270.00) up=0.0002497174 palm=0
+DIE q=(0.00, 1.99, 270.00) up=-9.043142E-06 palm=0
+DIE q=(3.11, 2.04, 269.87) up=-0.05422793 palm=0
+DIE q=(23.15, 2.00, 269.62) up=-0.3931693 palm=0
+DIE q=(68.76, 357.44, 268.14) up=-0.932097 palm=0
+DIE q=(63.18, 181.88, 93.90) up=-0.8924251 palm=0
+DIE q=(354.85, 178.21, 93.84) up=0.0897911 palm=0
+DIE q=(309.49, 174.31, 97.11) up=0.7717698 palm=0
+DIE q=(295.10, 181.79, 88.35) up=0.9055808 palm=0
+DIE q=(290.97, 181.63, 88.48) up=0.9337789 palm=0
+DIE q=(290.98, 180.00, 90.10) up=0.9337263 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+DIE q=(290.88, 180.11, 90.01) up=0.9343042 palm=0
+]]></output>
+                </test-case>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

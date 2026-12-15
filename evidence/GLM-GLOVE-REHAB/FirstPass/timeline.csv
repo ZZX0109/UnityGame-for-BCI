@@ -1,0 +1,16 @@
+id,event,device_seconds,arrival_seconds,offset_seconds,age_seconds,value,origin,status
+0,Intent,0,0,,,1,Preset,Idle
+0,Emg,0.01,0.01,,,1,Preset,Idle
+0,Movement,0.02,0.02,0,0,1,Preset,rejected
+1,Permission,0.03,0.03,,,1,Preset,rejected
+1,Permission,0.04,0.04,-1,1,1,Preset,rejected
+1,Permission,0.05,0.05,0,0,1,Preset,Waiting
+1,Permission,0.06,0.06,0,0,1,Preset,rejected
+1,Cancel,0.1,0.1,0,0,1,Preset,Cancelled
+1,Acknowledgement,0.2,0.2,0,0,1,Preset,rejected
+2,Permission,0.3,0.3,0,0,1,Preset,Waiting
+2,Acknowledgement,0.1,0.305,0,0.205,1,Preset,rejected
+2,Acknowledgement,0.31,0.31,0,0,1,Preset,Acknowledged
+2,expiry,,1.5,,,,software,Expired
+2,Movement,1.6,1.6,0,0,1,Preset,rejected
+2,Display,1.7,1.7,0,0,1,Preset,Expired

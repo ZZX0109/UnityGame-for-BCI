@@ -1,0 +1,145 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="35" result="Passed" total="35" passed="35" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-15 02:53:40Z" end-time="2026-12-15 02:53:42Z" duration="2.235558">
+  <test-suite type="TestSuite" id="1975" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="852" result="Passed" start-time="2026-12-15 02:53:40Z" end-time="2026-12-15 02:53:42Z" duration="2.235558" total="35" passed="35" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="2933" name="Neuralife.VirtualHand.Tests.dll" fullname="C:/Users/USER/.codex/worktrees/glove-firstpass-1215/UnityGame-for-BCI/Library/ScriptAssemblies/Neuralife.VirtualHand.Tests.dll" runstate="Runnable" testcasecount="802" result="Passed" start-time="2026-12-15 02:53:40Z" end-time="2026-12-15 02:53:42Z" duration="2.223608" total="35" passed="35" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="53508" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+      </properties>
+      <test-suite type="TestSuite" id="2934" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="800" result="Passed" start-time="2026-12-15 02:53:40Z" end-time="2026-12-15 02:53:42Z" duration="2.220362" total="35" passed="35" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="2935" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="800" result="Passed" start-time="2026-12-15 02:53:40Z" end-time="2026-12-15 02:53:42Z" duration="2.216500" total="35" passed="35" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="2937" name="Tests" fullname="Neuralife.VirtualHand.Tests" runstate="Runnable" testcasecount="775" result="Passed" start-time="2026-12-15 02:53:40Z" end-time="2026-12-15 02:53:42Z" duration="2.213152" total="35" passed="35" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestSuite" id="2938" name="R19" fullname="Neuralife.VirtualHand.Tests.R19" runstate="Runnable" testcasecount="38" result="Passed" start-time="2026-12-15 02:53:40Z" end-time="2026-12-15 02:53:42Z" duration="2.194730" total="35" passed="35" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="TestFixture" id="2859" name="ContactGraspReplayFingerTests" fullname="Neuralife.VirtualHand.Tests.R19.ContactGraspReplayFingerTests" classname="Neuralife.VirtualHand.Tests.R19.ContactGraspReplayFingerTests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-12-15 02:53:40Z" end-time="2026-12-15 02:53:41Z" duration="1.656321" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="2861" name="LatestHostOutputSnapshots_AreBoundedToOneReplayStep" fullname="Neuralife.VirtualHand.Tests.R19.ContactGraspReplayFingerTests.LatestHostOutputSnapshots_AreBoundedToOneReplayStep" methodname="LatestHostOutputSnapshots_AreBoundedToOneReplayStep" classname="Neuralife.VirtualHand.Tests.R19.ContactGraspReplayFingerTests" runstate="Runnable" seed="920175166" result="Passed" start-time="2026-12-15 02:53:40Z" end-time="2026-12-15 02:53:40Z" duration="0.830144" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2860" name="ReplayFingerCurl_RoutesToElenaWithoutMovingAuthorizedPalm" fullname="Neuralife.VirtualHand.Tests.R19.ContactGraspReplayFingerTests.ReplayFingerCurl_RoutesToElenaWithoutMovingAuthorizedPalm" methodname="ReplayFingerCurl_RoutesToElenaWithoutMovingAuthorizedPalm" classname="Neuralife.VirtualHand.Tests.R19.ContactGraspReplayFingerTests" runstate="Runnable" seed="1774492803" result="Passed" start-time="2026-12-15 02:53:40Z" end-time="2026-12-15 02:53:41Z" duration="0.818579" asserts="0">
+                  <properties />
+                </test-case>
+              </test-suite>
+              <test-suite type="TestFixture" id="2862" name="InHandManipulationMathTests" fullname="Neuralife.VirtualHand.Tests.R19.InHandManipulationMathTests" classname="Neuralife.VirtualHand.Tests.R19.InHandManipulationMathTests" runstate="Runnable" testcasecount="7" result="Passed" start-time="2026-12-15 02:53:41Z" end-time="2026-12-15 02:53:41Z" duration="0.013293" total="7" passed="7" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="2868" name="ContactSetChangeRequiresExplicitRebase" fullname="Neuralife.VirtualHand.Tests.R19.InHandManipulationMathTests.ContactSetChangeRequiresExplicitRebase" methodname="ContactSetChangeRequiresExplicitRebase" classname="Neuralife.VirtualHand.Tests.R19.InHandManipulationMathTests" runstate="Runnable" seed="1248084442" result="Passed" start-time="2026-12-15 02:53:41Z" end-time="2026-12-15 02:53:41Z" duration="0.003295" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2867" name="DuplicateMissingAndCollinearFingerSetsAreRejected" fullname="Neuralife.VirtualHand.Tests.R19.InHandManipulationMathTests.DuplicateMissingAndCollinearFingerSetsAreRejected" methodname="DuplicateMissingAndCollinearFingerSetsAreRejected" classname="Neuralife.VirtualHand.Tests.R19.InHandManipulationMathTests" runstate="Runnable" seed="1525669637" result="Passed" start-time="2026-12-15 02:53:41Z" end-time="2026-12-15 02:53:41Z" duration="0.000505" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2866" name="PointOrderDoesNotChangeMaximumAreaBasisOrTarget" fullname="Neuralife.VirtualHand.Tests.R19.InHandManipulationMathTests.PointOrderDoesNotChangeMaximumAreaBasisOrTarget" methodname="PointOrderDoesNotChangeMaximumAreaBasisOrTarget" classname="Neuralife.VirtualHand.Tests.R19.InHandManipulationMathTests" runstate="Runnable" seed="1694840550" result="Passed" start-time="2026-12-15 02:53:41Z" end-time="2026-12-15 02:53:41Z" duration="0.002587" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2869" name="QuaternionAngleTreatsWholeNegationAsEquivalent" fullname="Neuralife.VirtualHand.Tests.R19.InHandManipulationMathTests.QuaternionAngleTreatsWholeNegationAsEquivalent" methodname="QuaternionAngleTreatsWholeNegationAsEquivalent" classname="Neuralife.VirtualHand.Tests.R19.InHandManipulationMathTests" runstate="Runnable" seed="2004581096" result="Passed" start-time="2026-12-15 02:53:41Z" end-time="2026-12-15 02:53:41Z" duration="0.000488" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2865" name="ThreeFingerFrameRecoversClosedFormRigidRotation" fullname="Neuralife.VirtualHand.Tests.R19.InHandManipulationMathTests.ThreeFingerFrameRecoversClosedFormRigidRotation" methodname="ThreeFingerFrameRecoversClosedFormRigidRotation" classname="Neuralife.VirtualHand.Tests.R19.InHandManipulationMathTests" runstate="Runnable" seed="1379370901" result="Passed" start-time="2026-12-15 02:53:41Z" end-time="2026-12-15 02:53:41Z" duration="0.000612" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2864" name="TwoFingerTranslationMovesObjectWithoutInventingRotation" fullname="Neuralife.VirtualHand.Tests.R19.InHandManipulationMathTests.TwoFingerTranslationMovesObjectWithoutInventingRotation" methodname="TwoFingerTranslationMovesObjectWithoutInventingRotation" classname="Neuralife.VirtualHand.Tests.R19.InHandManipulationMathTests" runstate="Runnable" seed="832088767" result="Passed" start-time="2026-12-15 02:53:41Z" end-time="2026-12-15 02:53:41Z" duration="0.000516" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2863" name="WorldPointsUseRigidPalmPoseAndIgnoreTransformScale" fullname="Neuralife.VirtualHand.Tests.R19.InHandManipulationMathTests.WorldPointsUseRigidPalmPoseAndIgnoreTransformScale" methodname="WorldPointsUseRigidPalmPoseAndIgnoreTransformScale" classname="Neuralife.VirtualHand.Tests.R19.InHandManipulationMathTests" runstate="Runnable" seed="812550156" result="Passed" start-time="2026-12-15 02:53:41Z" end-time="2026-12-15 02:53:41Z" duration="0.000840" asserts="0">
+                  <properties />
+                </test-case>
+              </test-suite>
+              <test-suite type="TestFixture" id="2874" name="PhysicalGraspExecutorTests" fullname="Neuralife.VirtualHand.Tests.R19.PhysicalGraspExecutorTests" classname="Neuralife.VirtualHand.Tests.R19.PhysicalGraspExecutorTests" runstate="Runnable" testcasecount="23" result="Passed" start-time="2026-12-15 02:53:41Z" end-time="2026-12-15 02:53:41Z" duration="0.050700" total="23" passed="23" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="2884" name="ActualPhysicsStepDt_ScalesTheSingleCommitClamp" fullname="Neuralife.VirtualHand.Tests.R19.PhysicalGraspExecutorTests.ActualPhysicsStepDt_ScalesTheSingleCommitClamp" methodname="ActualPhysicsStepDt_ScalesTheSingleCommitClamp" classname="Neuralife.VirtualHand.Tests.R19.PhysicalGraspExecutorTests" runstate="Runnable" seed="100266128" result="Passed" start-time="2026-12-15 02:53:41Z" end-time="2026-12-15 02:53:41Z" duration="0.017243" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2876" name="Attach_CreatesExactlyOneJointAndNeverReparentsObject" fullname="Neuralife.VirtualHand.Tests.R19.PhysicalGraspExecutorTests.Attach_CreatesExactlyOneJointAndNeverReparentsObject" methodname="Attach_CreatesExactlyOneJointAndNeverReparentsObject" classname="Neuralife.VirtualHand.Tests.R19.PhysicalGraspExecutorTests" runstate="Runnable" seed="2026306841" result="Passed" start-time="2026-12-15 02:53:41Z" end-time="2026-12-15 02:53:41Z" duration="0.001577" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2877" name="Attach_RejectsMissingPosesAndObjectPoseMismatch" fullname="Neuralife.VirtualHand.Tests.R19.PhysicalGraspExecutorTests.Attach_RejectsMissingPosesAndObjectPoseMismatch" methodname="Attach_RejectsMissingPosesAndObjectPoseMismatch" classname="Neuralife.VirtualHand.Tests.R19.PhysicalGraspExecutorTests" runstate="Runnable" seed="890643619" result="Passed" start-time="2026-12-15 02:53:41Z" end-time="2026-12-15 02:53:41Z" duration="0.000757" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2888" name="CompositionUpdateBeforePhysicsStep_ExpiresPendingWithoutCommit" fullname="Neuralife.VirtualHand.Tests.R19.PhysicalGraspExecutorTests.CompositionUpdateBeforePhysicsStep_ExpiresPendingWithoutCommit" methodname="CompositionUpdateBeforePhysicsStep_ExpiresPendingWithoutCommit" classname="Neuralife.VirtualHand.Tests.R19.PhysicalGraspExecutorTests" runstate="Runnable" seed="386127013" result="Passed" start-time="2026-12-15 02:53:41Z" end-time="2026-12-15 02:53:41Z" duration="0.001355" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2890" name="ConflictingEqualIdentityAnchor_DoesNotReplacePendingPayload" fullname="Neuralife.VirtualHand.Tests.R19.PhysicalGraspExecutorTests.ConflictingEqualIdentityAnchor_DoesNotReplacePendingPayload" methodname="ConflictingEqualIdentityAnchor_DoesNotReplacePendingPayload" classname="Neuralife.VirtualHand.Tests.R19.PhysicalGraspExecutorTests" runstate="Runnable" seed="568752607" result="Passed" start-time="2026-12-15 02:53:41Z" end-time="2026-12-15 02:53:41Z" duration="0.002007" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2881" name="DiscontinuousOwnerAnchor_IsRefusedWithoutDroppingPendingTransfer" fullname="Neuralife.VirtualHand.Tests.R19.PhysicalGraspExecutorTests.DiscontinuousOwnerAnchor_IsRefusedWithoutDroppingPendingTransfer" methodname="DiscontinuousOwnerAnchor_IsRefusedWithoutDroppingPendingTransfer" classname="Neuralife.VirtualHand.Tests.R19.PhysicalGraspExecutorTests" runstate="Runnable" seed="509314828" result="Passed" start-time="2026-12-15 02:53:41Z" end-time="2026-12-15 02:53:41Z" duration="0.001588" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2889" name="NewerAnchorBeforePhysicsStep_ExpiresPendingWithoutRollback" fullname="Neuralife.VirtualHand.Tests.R19.PhysicalGraspExecutorTests.NewerAnchorBeforePhysicsStep_ExpiresPendingWithoutRollback" methodname="NewerAnchorBeforePhysicsStep_ExpiresPendingWithoutRollback" classname="Neuralife.VirtualHand.Tests.R19.PhysicalGraspExecutorTests" runstate="Runnable" seed="1128788874" result="Passed" start-time="2026-12-15 02:53:41Z" end-time="2026-12-15 02:53:41Z" duration="0.001651" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2879" name="ObservationEpochCannotRegressOrSwitchInsideOneBinding" fullname="Neuralife.VirtualHand.Tests.R19.PhysicalGraspExecutorTests.ObservationEpochCannotRegressOrSwitchInsideOneBinding" methodname="ObservationEpochCannotRegressOrSwitchInsideOneBinding" classname="Neuralife.VirtualHand.Tests.R19.PhysicalGraspExecutorTests" runstate="Runnable" seed="58560012" result="Passed" start-time="2026-12-15 02:53:41Z" end-time="2026-12-15 02:53:41Z" duration="0.000878" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2893" name="PalmRelativeRebase_DerivesLiveBodyPoseAndKeepsOriginalJoint" fullname="Neuralife.VirtualHand.Tests.R19.PhysicalGraspExecutorTests.PalmRelativeRebase_DerivesLiveBodyPoseAndKeepsOriginalJoint" methodname="PalmRelativeRebase_DerivesLiveBodyPoseAndKeepsOriginalJoint" classname="Neuralife.VirtualHand.Tests.R19.PhysicalGraspExecutorTests" runstate="Runnable" seed="834950985" result="Passed" start-time="2026-12-15 02:53:41Z" end-time="2026-12-15 02:53:41Z" duration="0.002524" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2894" name="PalmRelativeSeams_RejectInvalidLivePhysicsImmediately" fullname="Neuralife.VirtualHand.Tests.R19.PhysicalGraspExecutorTests.PalmRelativeSeams_RejectInvalidLivePhysicsImmediately" methodname="PalmRelativeSeams_RejectInvalidLivePhysicsImmediately" classname="Neuralife.VirtualHand.Tests.R19.PhysicalGraspExecutorTests" runstate="Runnable" seed="797260403" result="Passed" start-time="2026-12-15 02:53:41Z" end-time="2026-12-15 02:53:41Z" duration="0.000807" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2883" name="PalmRelativeTarget_RejectsWrongOwnerStaleTimeAndNonFinitePose" fullname="Neuralife.VirtualHand.Tests.R19.PhysicalGraspExecutorTests.PalmRelativeTarget_RejectsWrongOwnerStaleTimeAndNonFinitePose" methodname="PalmRelativeTarget_RejectsWrongOwnerStaleTimeAndNonFinitePose" classname="Neuralife.VirtualHand.Tests.R19.PhysicalGraspExecutorTests" runstate="Runnable" seed="121608592" result="Passed" start-time="2026-12-15 02:53:41Z" end-time="2026-12-15 02:53:41Z" duration="0.000937" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2875" name="Register_RequiresUniquePositiveIdRigidbodyAndCollider" fullname="Neuralife.VirtualHand.Tests.R19.PhysicalGraspExecutorTests.Register_RequiresUniquePositiveIdRigidbodyAndCollider" methodname="Register_RequiresUniquePositiveIdRigidbodyAndCollider" classname="Neuralife.VirtualHand.Tests.R19.PhysicalGraspExecutorTests" runstate="Runnable" seed="175728693" result="Passed" start-time="2026-12-15 02:53:41Z" end-time="2026-12-15 02:53:41Z" duration="0.000642" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2887" name="ReleaseAfterPhysicsStep_HasOneCommitAndOneTerminal" fullname="Neuralife.VirtualHand.Tests.R19.PhysicalGraspExecutorTests.ReleaseAfterPhysicsStep_HasOneCommitAndOneTerminal" methodname="ReleaseAfterPhysicsStep_HasOneCommitAndOneTerminal" classname="Neuralife.VirtualHand.Tests.R19.PhysicalGraspExecutorTests" runstate="Runnable" seed="2129839435" result="Passed" start-time="2026-12-15 02:53:41Z" end-time="2026-12-15 02:53:41Z" duration="0.001045" asserts="0">
+                  <properties />
+                </test-case>
+                <test-suite type="ParameterizedMethod" id="2898" name="ReleaseAndCancelReasons_DestroyBindingAndJoint" fullname="Neuralife.VirtualHand.Tests.R19.PhysicalGraspExecutorTests.ReleaseAndCancelReasons_DestroyBindingAndJoint" classname="Neuralife.VirtualHand.Tests.R19.PhysicalGraspExecutorTests" runstate="Runnable" testcasecount="3" result="Passed" start-time="2026-12-15 02:53:41Z" end-time="2026-12-15 02:53:41Z" duration="0.005161" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-case id="2895" name="ReleaseAndCancelReasons_DestroyBindingAndJoint(OwnerReleased)" fullname="Neuralife.VirtualHand.Tests.R19.PhysicalGraspExecutorTests.ReleaseAndCancelReasons_DestroyBindingAndJoint(OwnerReleased)" methodname="ReleaseAndCancelReasons_DestroyBindingAndJoint" classname="Neuralife.VirtualHand.Tests.R19.PhysicalGraspExecutorTests" runstate="Runnable" seed="175929685" result="Passed" start-time="2026-12-15 02:53:41Z" end-time="2026-12-15 02:53:41Z" duration="0.000851" asserts="0">
+                    <properties />
+                  </test-case>
+                  <test-case id="2896" name="ReleaseAndCancelReasons_DestroyBindingAndJoint(OwnerCancelled)" fullname="Neuralife.VirtualHand.Tests.R19.PhysicalGraspExecutorTests.ReleaseAndCancelReasons_DestroyBindingAndJoint(OwnerCancelled)" methodname="ReleaseAndCancelReasons_DestroyBindingAndJoint" classname="Neuralife.VirtualHand.Tests.R19.PhysicalGraspExecutorTests" runstate="Runnable" seed="202489390" result="Passed" start-time="2026-12-15 02:53:41Z" end-time="2026-12-15 02:53:41Z" duration="0.000442" asserts="0">
+                    <properties />
+                  </test-case>
+                  <test-case id="2897" name="ReleaseAndCancelReasons_DestroyBindingAndJoint(HandReset)" fullname="Neuralife.VirtualHand.Tests.R19.PhysicalGraspExecutorTests.ReleaseAndCancelReasons_DestroyBindingAndJoint(HandReset)" methodname="ReleaseAndCancelReasons_DestroyBindingAndJoint" classname="Neuralife.VirtualHand.Tests.R19.PhysicalGraspExecutorTests" runstate="Runnable" seed="810508018" result="Passed" start-time="2026-12-15 02:53:41Z" end-time="2026-12-15 02:53:41Z" duration="0.000410" asserts="0">
+                    <properties />
+                  </test-case>
+                </test-suite>
+                <test-case id="2886" name="ReleaseBeforePhysicsStep_ExpiresPendingWithoutCommit" fullname="Neuralife.VirtualHand.Tests.R19.PhysicalGraspExecutorTests.ReleaseBeforePhysicsStep_ExpiresPendingWithoutCommit" methodname="ReleaseBeforePhysicsStep_ExpiresPendingWithoutCommit" classname="Neuralife.VirtualHand.Tests.R19.PhysicalGraspExecutorTests" runstate="Runnable" seed="608474307" result="Passed" start-time="2026-12-15 02:53:41Z" end-time="2026-12-15 02:53:41Z" duration="0.001043" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2892" name="SlipAtConsumption_RefusesPendingWithoutApplyingIt" fullname="Neuralife.VirtualHand.Tests.R19.PhysicalGraspExecutorTests.SlipAtConsumption_RefusesPendingWithoutApplyingIt" methodname="SlipAtConsumption_RefusesPendingWithoutApplyingIt" classname="Neuralife.VirtualHand.Tests.R19.PhysicalGraspExecutorTests" runstate="Runnable" seed="1981481920" result="Passed" start-time="2026-12-15 02:53:41Z" end-time="2026-12-15 02:53:41Z" duration="0.000854" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2880" name="Transfer_RequiresPreviousOwnerAndKeepsTheOriginalSingleJoint" fullname="Neuralife.VirtualHand.Tests.R19.PhysicalGraspExecutorTests.Transfer_RequiresPreviousOwnerAndKeepsTheOriginalSingleJoint" methodname="Transfer_RequiresPreviousOwnerAndKeepsTheOriginalSingleJoint" classname="Neuralife.VirtualHand.Tests.R19.PhysicalGraspExecutorTests" runstate="Runnable" seed="1353493740" result="Passed" start-time="2026-12-15 02:53:41Z" end-time="2026-12-15 02:53:41Z" duration="0.000807" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2891" name="TransferAndRebase_ExpireOldGenerationAndKeepOneJoint" fullname="Neuralife.VirtualHand.Tests.R19.PhysicalGraspExecutorTests.TransferAndRebase_ExpireOldGenerationAndKeepOneJoint" methodname="TransferAndRebase_ExpireOldGenerationAndKeepOneJoint" classname="Neuralife.VirtualHand.Tests.R19.PhysicalGraspExecutorTests" runstate="Runnable" seed="768766416" result="Passed" start-time="2026-12-15 02:53:41Z" end-time="2026-12-15 02:53:41Z" duration="0.002213" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2882" name="TwentyNewerTargetsBeforeOnePhysicsStep_CommitOnceAndClampOnce" fullname="Neuralife.VirtualHand.Tests.R19.PhysicalGraspExecutorTests.TwentyNewerTargetsBeforeOnePhysicsStep_CommitOnceAndClampOnce" methodname="TwentyNewerTargetsBeforeOnePhysicsStep_CommitOnceAndClampOnce" classname="Neuralife.VirtualHand.Tests.R19.PhysicalGraspExecutorTests" runstate="Runnable" seed="1755259323" result="Passed" start-time="2026-12-15 02:53:41Z" end-time="2026-12-15 02:53:41Z" duration="0.002587" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2885" name="TwoObjects_CommitIndependentlyInOneHostPhysicsStep" fullname="Neuralife.VirtualHand.Tests.R19.PhysicalGraspExecutorTests.TwoObjects_CommitIndependentlyInOneHostPhysicsStep" methodname="TwoObjects_CommitIndependentlyInOneHostPhysicsStep" classname="Neuralife.VirtualHand.Tests.R19.PhysicalGraspExecutorTests" runstate="Runnable" seed="24118899" result="Passed" start-time="2026-12-15 02:53:41Z" end-time="2026-12-15 02:53:41Z" duration="0.001176" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2878" name="Update_RequiresStrictSequenceOwnerAndFreshObservation" fullname="Neuralife.VirtualHand.Tests.R19.PhysicalGraspExecutorTests.Update_RequiresStrictSequenceOwnerAndFreshObservation" methodname="Update_RequiresStrictSequenceOwnerAndFreshObservation" classname="Neuralife.VirtualHand.Tests.R19.PhysicalGraspExecutorTests" runstate="Runnable" seed="1126430041" result="Passed" start-time="2026-12-15 02:53:41Z" end-time="2026-12-15 02:53:41Z" duration="0.000767" asserts="0">
+                  <properties />
+                </test-case>
+              </test-suite>
+              <test-suite type="TestFixture" id="2899" name="PhysicalGraspSceneTests" fullname="Neuralife.VirtualHand.Tests.R19.PhysicalGraspSceneTests" classname="Neuralife.VirtualHand.Tests.R19.PhysicalGraspSceneTests" runstate="Runnable" testcasecount="3" result="Passed" start-time="2026-12-15 02:53:41Z" end-time="2026-12-15 02:53:42Z" duration="0.470029" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="2902" name="Scene_HasGoalsTableDropCatcherAndExplicitReplayLabels" fullname="Neuralife.VirtualHand.Tests.R19.PhysicalGraspSceneTests.Scene_HasGoalsTableDropCatcherAndExplicitReplayLabels" methodname="Scene_HasGoalsTableDropCatcherAndExplicitReplayLabels" classname="Neuralife.VirtualHand.Tests.R19.PhysicalGraspSceneTests" runstate="Runnable" seed="783249851" result="Passed" start-time="2026-12-15 02:53:41Z" end-time="2026-12-15 02:53:42Z" duration="0.147820" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2901" name="Scene_HasThreeReusableDynamicTargetsAndNoSerializedJoint" fullname="Neuralife.VirtualHand.Tests.R19.PhysicalGraspSceneTests.Scene_HasThreeReusableDynamicTargetsAndNoSerializedJoint" methodname="Scene_HasThreeReusableDynamicTargetsAndNoSerializedJoint" classname="Neuralife.VirtualHand.Tests.R19.PhysicalGraspSceneTests" runstate="Runnable" seed="1009681251" result="Passed" start-time="2026-12-15 02:53:42Z" end-time="2026-12-15 02:53:42Z" duration="0.169465" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2900" name="Scene_ReusesOneProductionAuthorityChainAndRealElenaPair" fullname="Neuralife.VirtualHand.Tests.R19.PhysicalGraspSceneTests.Scene_ReusesOneProductionAuthorityChainAndRealElenaPair" methodname="Scene_ReusesOneProductionAuthorityChainAndRealElenaPair" classname="Neuralife.VirtualHand.Tests.R19.PhysicalGraspSceneTests" runstate="Runnable" seed="514423041" result="Passed" start-time="2026-12-15 02:53:42Z" end-time="2026-12-15 02:53:42Z" duration="0.150869" asserts="0">
+                  <properties />
+                </test-case>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>
