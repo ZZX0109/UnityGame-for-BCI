@@ -131,8 +131,8 @@ namespace Neuralife.G2
             }
             block.gameObject.SetActive(setup.fixture==Fixture.Cylinder);
             probe.gameObject.SetActive(setup.fixture==Fixture.Probe);
-            int zone=Mathf.Clamp(setup.probe,0,7);
-            probe.position=World(fk.pad[zone]+fk.normal[zone]*.0075f);
+            int probeIndex=Mathf.Clamp(setup.probe,0,7);
+            probe.position=World(fk.pad[probeIndex]+fk.normal[probeIndex]*.0075f);
             foam.gameObject.SetActive(setup.fixture!=Fixture.Air && setup.fixture!=Fixture.Cylinder && setup.fixture!=Fixture.Probe);
             foam.position=World(center);
             foam.rotation=Quaternion.LookRotation(World(axis),World(Vector3.up));
