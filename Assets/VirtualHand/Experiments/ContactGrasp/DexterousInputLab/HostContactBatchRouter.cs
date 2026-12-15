@@ -157,6 +157,7 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
         public void RebuildTargetRoutes()
         {
             routeByObject.Clear();
+            if(piano) PianoKeySurface.Layout(piano.keysRoot);
             var descriptors = new Dictionary<int, KeyboardTargetDescriptor>();
             foreach (var layout in new[] { keyboardTargetDescriptors, nineKeyTargetDescriptors })
             {
@@ -599,7 +600,7 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
                 foreach(var key in targets)
                 {
                     if(!key || !routeByObject.TryGetValue(key.objectId,out var route) || !route.Piano ||
-                       !PianoKeySurface.Project(key,point,out var top) || top.SignedDistanceM>maximumCandidateDistanceM)
+                       !PianoKeySurface.Footprint(key,point,out var top) || top.SignedDistanceM>maximumCandidateDistanceM)
                         continue;
                     if(visible!=null && (top.SignedDistanceM>selectedProjection.SignedDistanceM ||
                        (Mathf.Approximately(top.SignedDistanceM,selectedProjection.SignedDistanceM) &&
@@ -607,7 +608,12 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
                     visible=route;
                     selectedProjection=top;
                 }
-                if(visible!=null) return visible;
+                if(visible!=null)
+                {
+                    if(selectedProjection.SignedDistanceM < -visible.Geometry.boxSizeM.y)
+                        return null;
+                    return visible;
+                }
             }
             if (activeObjectByActor.TryGetValue(actor, out int activeId) &&
                 routeByObject.TryGetValue(activeId, out TargetRoute activeRoute) &&

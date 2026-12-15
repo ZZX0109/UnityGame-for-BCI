@@ -574,6 +574,7 @@ namespace Neuralife.VirtualHand.PlayTests
             }
             for (int i = 0; i < 8; i++) yield return null;
 
+            Debug.Log("HOI chord "+string.Join(" ",driver.keyboard.Trace.Skip(Mathf.Max(0,driver.keyboard.Trace.Count-6)).Select(e=>e.Target+"/"+e.Kind+"/"+e.RefusalReason)));
             Assert.That(driver.keyboard.Text, Is.EqualTo("A"));
             Assert.That(driver.keyboard.ActiveEpisodeCount, Is.EqualTo(2));
             FingertipTextEvent shiftDown = driver.keyboard.Trace.Single(x =>
@@ -1720,6 +1721,75 @@ namespace Neuralife.VirtualHand.PlayTests
         }
 
         [UnityTest]
+        public IEnumerator PianoRejectsSideIngressAndOccludedWhite()
+        {
+            yield return EditorSceneManager.LoadSceneInPlayMode(ScenePath,
+                new LoadSceneParameters(LoadSceneMode.Single));
+            yield return null;
+            yield return null;
+            var router = Object.FindObjectOfType<HostContactBatchRouter>(true);
+            var driver = Object.FindObjectOfType<IntegratedDexterousInputLabDriver>(true);
+            Assert.IsTrue(driver.SoftwareReplayContactAuthorized);
+            driver.SetMode(DexterousInputLabMode.Piano);
+            for (int i=0; i<4; i++) yield return null;
+            driver.BeginTrial();
+            for (int i=0; i<4 && !driver.TrialStarted; i++) yield return null;
+            Assert.IsTrue(driver.TrialStarted);
+            var player = driver.piano.Player;
+            var board = driver.softwarePoseSource.boardFrame;
+            int id = driver.piano.KeyMap.Single(x=>x.Value=="C4").Key;
+            var key = router.targets.Single(x=>x && x.objectId==id);
+            int blackId=driver.piano.KeyMap.Single(x=>x.Value=="C#4").Key;
+            var black=router.targets.Single(x=>x && x.objectId==blackId);
+            var controls=driver.softwarePoseSource.right;
+            var sampler=router.handSamplers[(int)FingerContactHand.Right];
+            const FingerContactFinger digit=FingerContactFinger.Thumb;
+            SetFingerPoseAtTarget(controls,board,key,FingerContactHand.Right,digit,true);
+            controls.wristLocalEuler=new Vector3(52f,0,34);
+            for(int finger=1;finger<5;finger++)
+            {
+                controls.SetJointCurl(finger,0,.68f);
+                controls.SetJointCurl(finger,1,.80f);
+                controls.SetJointCurl(finger,2,.62f);
+            }
+            driver.softwarePoseSource.left.wristLocalPosition=new Vector3(-.35f,.22f,0);
+            for(int j=0;j<5;j++) yield return null;
+            var normal=key.transform.up;
+            var center=key.transform.position;
+            var outer=center-key.transform.forward*(key.boxSizeM.z*.5f+.004f);
+            var front=center-key.transform.forward*(key.boxSizeM.z*.5f-.012f);
+            IEnumerator At(Vector3 p)
+            {
+                yield return MoveFingerTipToPoint(controls,board,sampler,digit,p);
+                for(int j=0;j<6;j++) yield return null;
+                Assert.True(sampler.TryGetTipTransform(digit,out var tip,out _));
+                Debug.Log("HOI edge want "+p.ToString("F4")+" got "+tip.position.ToString("F4")+" "+player.SummaryLine());
+                Assert.Less((p-tip.position).magnitude,.0004f);
+            }
+            yield return At(outer+.04f*normal);
+            yield return At(outer);
+            yield return At(front);
+            Assert.Zero(player.OnsetCount,"lateral brush under the switch");
+            yield return At(front+.03f*normal);
+            yield return At(front);
+            Assert.True(player.IsNoteActive("C4"),player.SummaryLine());
+            yield return At(front+.03f*normal);
+            Assert.False(player.IsNoteActive("C4"));
+            var blackHit=black.transform.position-black.transform.right*(black.boxSizeM.x*.5f-.001f);
+            Debug.Log("HOI piano overlap "+key.boxSizeM.ToString("F4")+" "+black.boxSizeM.ToString("F4")+" "+key.transform.InverseTransformPoint(blackHit).ToString("F4"));
+            Assert.True(PianoKeySurface.Footprint(key,blackHit,out _));
+            yield return At(blackHit+.035f*normal);
+            yield return At(blackHit);
+            Assert.True(player.IsNoteActive("C#4") && !player.IsNoteActive("C4"),player.SummaryLine());
+            yield return At(blackHit-normal*(black.boxSizeM.y*.5f+.0005f));
+            yield return At(blackHit+.035f*normal);
+            foreach(var e in player.Ledger) Debug.Log("HOI edge event "+e.Note+" "+e.Kind+" "+e.Finger);
+            Assert.AreEqual(2,player.OnsetCount);
+            Assert.AreEqual(player.OnsetCount,player.TerminalCount);
+            driver.EndTrial();
+        }
+
+        [UnityTest]
         public IEnumerator TwoFingerPianoUnisonOnlyStopsAtLastRelease()
         {
             yield return EditorSceneManager.LoadSceneInPlayMode(ScenePath,
@@ -1780,12 +1850,68 @@ namespace Neuralife.VirtualHand.PlayTests
                 .Where(renderer => renderer != null).Distinct().ToArray();
         }
 
+        // Keep the commanded hover pose. Once a skin stop is active, feeding the
+        // rendered fingertip error back into the target winds up the wrist command.
+        sealed class Stroke
+        {
+            public bool aligned;
+            public Vector3 bias;
+            public bool chord;
+            public Vector3 hover,request;
+        }
+        static readonly System.Runtime.CompilerServices.ConditionalWeakTable<InteractiveHandPoseController.HandControls,Stroke>
+            strokes=new System.Runtime.CompilerServices.ConditionalWeakTable<InteractiveHandPoseController.HandControls,Stroke>();
+
         private static void SetFingerPoseAtTarget(
             InteractiveHandPoseController.HandControls controls, Transform board,
             GraspGeometryTarget target, FingerContactHand hand,
             FingerContactFinger finger, bool aboveSurface)
         {
             int fingerIndex = (int)finger;
+            strokes.Remove(controls);
+            var router=Object.FindObjectOfType<HostContactBatchRouter>(true);
+            if(router && router.keyboardTargetDescriptors.Any(k=>k.ObjectId==target.objectId))
+            {
+                var driver=Object.FindObjectOfType<IntegratedDexterousInputLabDriver>(true);
+                // Use the outer part of a wide modifier so two adjacent fingers
+                // do not have to occupy the same space above neighbouring keys.
+                var stroke=new Stroke{chord=driver.keyboard.IsShiftHeld && hand==FingerContactHand.Right};
+                if(fingerIndex==0 && target.boxSizeM.x>.06f)
+                    stroke.bias=board.right*(hand==FingerContactHand.Left?-.024f:.024f);
+                strokes.Add(controls,stroke);
+                if(!driver.keyboard.IsShiftHeld)
+                {
+                    var idle=hand==FingerContactHand.Left ? driver.softwarePoseSource.right : driver.softwarePoseSource.left;
+                    idle.wristLocalPosition=new Vector3(hand==FingerContactHand.Left?.31f:-.19f,.16f,-.16f);
+                    idle.wristLocalEuler=new Vector3(14,hand==FingerContactHand.Left?9:-9,0);
+                }
+                float sign=hand==FingerContactHand.Left?-1:1;
+                // Synthetic wrist orientations from the pre-contact skin survey.
+                // Input is independent of the key label and no pose changes follow a stop.
+                controls.wristLocalEuler=fingerIndex==0 ? new Vector3(30,0,65*sign) :
+                    fingerIndex==3 ? new Vector3(60,8*sign,-20*sign) :
+                    fingerIndex==4 ? (driver.keyboard.IsShiftHeld && hand==FingerContactHand.Right ?
+                        new Vector3(39,-30,-65) : new Vector3(65,8*sign,-50*sign)) :
+                    new Vector3(30,8*sign,0);
+                controls.wristLocalPosition=new Vector3(sign*.22f,.22f,stroke.chord?.145f:-.1f);
+                for(int j=0;j<5;j++)
+                {
+                    if(j==fingerIndex)
+                    {
+                        controls.SetJointCurl(j,0,.06f);
+                        controls.SetJointCurl(j,1,.14f);
+                        controls.SetJointCurl(j,2,.22f);
+                    }
+                    else if(j==0) controls.SetCurl(0,0);
+                    else
+                    {
+                        controls.SetJointCurl(j,0,.65f);
+                        controls.SetJointCurl(j,1,.80f);
+                        controls.SetJointCurl(j,2,.60f);
+                    }
+                }
+                return;
+            }
             float[] offsets = { -0.038f, -0.022f, -0.007f, 0.009f, 0.025f };
             float mirror = hand == FingerContactHand.Left ? -1f : 1f;
             Quaternion wristRotation = board.rotation * Quaternion.Euler(90f, 0f, 0f);
@@ -1836,8 +1962,7 @@ namespace Neuralife.VirtualHand.PlayTests
             bool guardedKeyboard = router.keyboardTargetDescriptors.Any(key => key.ObjectId == target.objectId);
             int downsBeforeAim = driver.keyboard.AcceptedDownCount;
             SetFingerPoseAtTarget(controls, board, target, hand, finger, true);
-            if (guardedKeyboard)
-                controls.wristLocalPosition += board.InverseTransformVector(projection.SurfaceNormalWorld * 0.13f);
+
             for (int i = 0; i < 4; i++) yield return null;
             yield return MoveFingerTipToPoint(controls, board, sampler, finger, approach);
             if (guardedKeyboard)
@@ -1845,7 +1970,7 @@ namespace Neuralife.VirtualHand.PlayTests
                     "Aiming must finish above the cap before the requested stroke.");
             Vector3 wristAtHover = controls.wristLocalPosition;
             Vector3 requestedStroke = driver.softwarePoseSource.boardFrame.InverseTransformVector(
-                point - approach - projection.SurfaceNormalWorld * 0.015f);
+                point - approach - projection.SurfaceNormalWorld * 0.022f);
             for (int step = 1; step <= 4; step++)
             {
                 float fraction = step / 4f;
@@ -1864,6 +1989,8 @@ namespace Neuralife.VirtualHand.PlayTests
             }
             for (int i = 0; i < 8; i++) yield return null;
 
+            if(guardedKeyboard)
+                Debug.Log("HOI type "+hand+" "+finger+" "+target.targetId+" "+driver.keyboard.Text+" "+string.Join(" ",driver.keyboard.Trace.Skip(Mathf.Max(0,driver.keyboard.Trace.Count-4)).Select(e=>e.Target+"/"+e.Kind+"/"+e.Tip)));
             if (waitForBackspaceAutoRepeat)
             {
                 double deadline = Time.realtimeSinceStartupAsDouble + 2d;
@@ -1893,6 +2020,65 @@ namespace Neuralife.VirtualHand.PlayTests
             InteractiveHandPoseController.HandControls controls, Transform board,
             ElenaSkinContactSampler sampler, FingerContactFinger finger, Vector3 desiredWorldPosition)
         {
+            if(strokes.TryGetValue(controls,out var stroke))
+            {
+                desiredWorldPosition+=stroke.bias;
+                if(!stroke.aligned)
+                {
+                    Assert.True(sampler.TryGetTipTransform(finger,out var tipAtRest,out _));
+                    if(finger==FingerContactFinger.Thumb || finger==FingerContactFinger.Little)
+                    {
+                        var diff=board.InverseTransformVector(tipAtRest.position-sampler.handDriver.transform.parent.position);
+                        var sign=sampler.hand==FingerContactHand.Left?-1:1;
+                        var seed=controls.wristLocalEuler;
+                        float best=-1;
+                        for(int yaw=-90;yaw<=90;yaw+=5)
+                        {
+                            var dir=Quaternion.AngleAxis(yaw-seed.y,Vector3.up)*diff;
+                            float rank=-sign*dir.x+(stroke.chord?-1.25f:.35f)*dir.z;
+                            if(rank>best){best=rank;controls.wristLocalEuler.y=yaw;}
+                        }
+                        Debug.Log("HOI approach "+finger+" "+diff.ToString("F3")+" yaw "+controls.wristLocalEuler.y);
+                        for(int k=0;k<8;k++) yield return null;
+                    }
+                    for(int attempt=0;attempt<4;attempt++)
+                    {
+                        var err=desiredWorldPosition-tipAtRest.position;
+                        if(err.magnitude<.0003f) break;
+                        controls.wristLocalPosition+=board.InverseTransformVector(err);
+                        for(int k=0;k<5;k++) yield return null;
+                    }
+                    if(sampler.TryReadBakedSkin(out var verts,out var digits))
+                    {
+                        int low=-1;
+                        for(int k=0;k<verts.Count;k++)
+                        {
+                            if(digits[k]==(int)finger)
+                            {
+                                if(low<0 || verts[k].y<verts[low].y) low=k;
+                            }
+
+                        }
+                        Assert.GreaterOrEqual(low,0);
+                        var pad=verts[low];
+                        var delta=board.InverseTransformVector(desiredWorldPosition-pad);
+                        delta.y=0;
+                        controls.wristLocalPosition+=delta;
+                    }
+                    Debug.Log("HOI adjusted "+finger+" "+controls.wristLocalPosition.ToString("F3")+" err="+((desiredWorldPosition-tipAtRest.position)*1000).ToString("F2"));
+                    stroke.hover=controls.wristLocalPosition;
+                    stroke.request=desiredWorldPosition;
+                    stroke.aligned=true;
+                }
+                else
+                {
+                    var delta=board.InverseTransformVector(desiredWorldPosition-stroke.request);
+                    delta.y*=1.55f;
+                    controls.wristLocalPosition=stroke.hover+delta;
+                }
+                for(int k=0;k<6;k++) yield return null;
+                yield break;
+            }
             for (int correctionIndex = 0; correctionIndex < 24; correctionIndex++)
             {
                 Assert.That(sampler.TryGetTipTransform(finger,

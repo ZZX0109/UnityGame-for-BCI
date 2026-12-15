@@ -1,0 +1,25 @@
+{
+  "tag": "s2-adl18",
+  "shutdownTimeout": false,
+  "platform": "PlayMode",
+  "assembly": "Neuralife.VirtualHand.PlayTests;Neuralife.EyeTracking.PlayTests",
+  "filter": "InsertCapByBothWrists;DieLiveTripodRelativeMotion;PenLiveSupportAtFirstBand;WrongSideTwoPadsOnSmallSphereDoNotBind;AllTenFingerIdentitiesCanTypeTheSameSpatialKey;SpatialFunctionKeysAppendDeleteRepeatAndConfirm;SpatialShiftAndLetterUseTwoIndependentFingerEpisodes;StandardTouchTypingRejectsWrongFingerAndRequiresOppositePinkyShift;TrackingLossCancelsHeldShiftAndRecoveryDoesNotCreateGhostModifier;UserControlledArbitraryFingerTypesSpatialTargetAndReleases;PianoRejectsSideIngressAndOccludedWhite;TwoFingerPianoUnisonOnlyStopsAtLastRelease",
+  "method": "",
+  "target": "",
+  "head": "bddf416ac5f135717c5233bac55c7cd04856fc7a",
+  "started": "2026-12-15T05:23:39.1853838Z",
+  "exitCode": 2,
+  "logSha256": "A1FD44830D66033872104162E69D4982E7DF18B99CE2F9AEEDC11C04E08DB8FA",
+  "total": "12",
+  "passed": "8",
+  "failed": "4",
+  "skipped": "0",
+  "inconclusive": "0",
+  "result": "Failed(Child)",
+  "exceptions": [
+    "Neuralife.VirtualHand.PlayTests.HoiBilateralControlTests.DieLiveTripodRelativeMotion Failed   IK Right (160.00, 132.00, -409.91) The wrist IK result exceeds the configured position or orientation tolerance.\n  Expected: True\n  But was:  False\n",
+    "Neuralife.VirtualHand.PlayTests.HoiBilateralControlTests.InsertCapByBothWrists Failed   IK Left (-160.00, 132.00, -395.00) The wrist IK result exceeds the configured position or orientation tolerance.\n  Expected: True\n  But was:  False\n",
+    "Neuralife.VirtualHand.PlayTests.HoiBilateralControlTests.PenLiveSupportAtFirstBand Failed   IK Right (160.00, 132.00, -396.61) The wrist IK result exceeds the configured position or orientation tolerance.\n  Expected: True\n  But was:  False\n",
+    "Neuralife.VirtualHand.PlayTests.HoiBilateralControlTests.WrongSideTwoPadsOnSmallSphereDoNotBind Failed   Expected: less than -0.00200000009f\n  But was:  -0.000348314643f\n"
+  ]
+}
