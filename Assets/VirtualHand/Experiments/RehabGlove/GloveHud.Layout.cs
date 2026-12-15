@@ -160,7 +160,7 @@ namespace Neuralife.VirtualHand.RehabGlove
 
             diagnostics = Group("Data"); p = diagnostics.transform;
             Panel(p, 960, 120, 296, 479, Color.white);
-            Label(p, "弯曲均值   /   归一化 0–1", 978, 128, 159, 34, 15, Ink);
+            Label(p, "归一化均值   0–1", 978, 128, 159, 34, 15, Ink);
             BuildTiming(p);
             chart = new Texture2D(Width, Height, TextureFormat.RGBA32, false);
             var graph = Box(p, "RawProcessed", 984, 165, Width, Height).gameObject.AddComponent<RawImage>();
