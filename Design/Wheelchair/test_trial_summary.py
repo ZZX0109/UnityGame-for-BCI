@@ -78,3 +78,135 @@ class TrialTests(unittest.TestCase):
         self.assertTrue(b['after_dock'] and b['held'] and b['lifted'])
         self.assertEqual(b['outcome'],'placed')
         self.assertEqual(s['candidate_comparison']['SimulatedMouse'],dict(paired=2,route_hits=2,look_hits=1))
+
+
+class PhysicalCupTests(unittest.TestCase):
+    def setUp(self):
+        self.session = dict(trial_id='A',scene_version='indoor-3',input_source='Desktop',
+                            table_mode='physical',provenance='Synthetic',door_width_m=.9,fixed_dt_s=.02)
+        self.drive = [dict(trial_id='A',t_us=str(i*20000),authorized=str(i>=14),
+                           confirm=str(i==14),valid='True',cmd_v='0',cmd_yaw_rate='0',
+                           actual_v='0',actual_yaw_rate='0',x_m='1.47',z_m='4.50',yaw_deg='90')
+                      for i in range(16)]
+        self.drive[0].update(actual_v='.05',cmd_v='.05',authorized='True')
+        self.drive[-1].update(actual_v='.15',cmd_v='.15',x_m='1.473')
+        self.events, self.timeline = [], []
+
+    def log(self, tick, kind, reason='', t=None, **extra):
+        cup = kind.startswith('cup_')
+        if cup:
+            reason += ';mode=physical;hand=Right;id=404;x_m=2.10;y_m=.805;z_m=4.40'
+        line = dict(trial_id='A',t_us=str(tick*20000),reason=reason)
+        if kind != 'look':
+            self.events.append(dict(line,event_type=kind,object_id='Cup' if cup else '',
+                                    chair_part='Elena_R' if cup else ''))
+        self.timeline.append(dict(line,event=kind,unity_time_s=10+tick*.02 if t is None else t,
+                                  source='OpenXREye',target_id='Cup',valid='True',**extra))
+
+    def run_summary(self):
+        return summarize(self.session,self.drive,self.events,self.timeline)
+
+    def full_route(self):
+        self.log(0,'docked')
+        self.log(1,'table_enter')
+        self.log(2,'look',source_time_s='704.00',input_age_s='.01')
+        self.log(3,'cup_attempt','press;slot=center;input=mouse')
+        self.log(4,'cup_contact','touch;finger=Index')
+        self.log(5,'look',source_time_s='704.06',input_age_s='.015')
+        self.log(5,'cup_contact','touch;finger=Thumb',t=10.11)
+        self.log(6,'cup_held','held;binding=17')
+        self.log(7,'cup_lifted')
+        self.log(8,'cup_transported')
+        self.log(9,'cup_released','open;binding=17')
+        self.log(11,'cup_settled')
+        self.log(11,'cup_placed','placed')
+        self.log(12,'table_exit')
+        self.log(14,'drive_enabled','hand')
+        self.log(14,'dock_cancelled')
+
+    def test_first_touch_not_later_finger_and_full_cycle(self):
+        self.full_route()
+        data = self.run_summary()
+        self.assertEqual(data['kinematic_attempts'], [])
+        a, = data['physical_attempts']
+        self.assertEqual([r['finger'] for r in a['contacts']],['Index','Thumb'])
+        self.assertEqual((a['slot'],a['binding'],a['outcome']),('center','17','placed'))
+        self.assertEqual((a['body_id'],a['stages_us']['contact']),('404',80000))
+        self.assertEqual((a['contact_to_hold_s'],a['release_to_settle_s']),(.04,.04))
+        self.assertAlmostEqual(a['precontact_look']['lead_s'],.04)
+        self.assertAlmostEqual(a['precontact_look']['event_input_age_s'],.05)
+        self.assertTrue(a['precontact_look']['fresh_input'])
+        table, = data['table_sessions']
+        self.assertTrue(table['locked'] and table['completed_cycle'])
+        self.assertEqual(table['regripped_us'],280000)
+        self.assertEqual((table['reauthorized_us'],table['resumed_us']),(280000,300000))
+
+    def test_failed_and_incomplete_are_not_placements(self):
+        self.log(0,'docked')
+        self.log(1,'table_enter')
+        self.log(2,'cup_attempt','press')
+        self.log(2,'look',t=10.05)
+        self.log(3,'cup_failed','out_of_reach')
+        self.log(4,'cup_attempt','press')
+        self.log(5,'cup_contact','touch;finger=Thumb')
+        self.log(6,'cup_placed','placed')
+        self.log(7,'table_exit')
+        a,b = self.run_summary()['physical_attempts']
+        self.assertEqual((a['outcome'],a['reason']),('failed','out_of_reach'))
+        self.assertIsNone(b['precontact_look'])
+        self.assertIsNone(b['contact_to_hold_s'])
+        self.assertEqual(b['outcome'],'incomplete')
+
+    def test_look_must_be_after_table_entry_and_precede_contact(self):
+        self.log(0,'docked')
+        self.log(1,'look')
+        self.log(2,'table_enter')
+        self.log(2,'cup_attempt')
+        self.log(3,'cup_contact','touch;finger=Thumb')
+        self.log(4,'look')
+        self.log(5,'cup_failed','no_binding')
+        self.log(6,'cup_attempt')
+        self.log(11,'look',t=10.23,source_time_s='4.23',input_age_s='.12')
+        self.log(14,'cup_contact','touch;finger=Index')
+        self.log(15,'cup_failed','no_binding')
+        a,b = self.run_summary()['physical_attempts']
+        self.assertIsNone(a['precontact_look'])
+        self.assertFalse(b['precontact_look']['fresh_input'])
+        self.assertIsNone(a['table_locked'])  # never exited
+
+    def test_locked_missing_motion_and_unauthorized_restart(self):
+        self.full_route()
+        for fields in (dict(authorized='True'),dict(actual_yaw_rate='0.01'),dict(x_m='1.55')):
+            with self.subTest(fields=fields):
+                saved = self.drive[5]
+                self.drive[5] = dict(saved,**fields)
+                s = self.run_summary()['table_sessions'][0]
+                self.assertFalse(s['locked'])
+                self.assertFalse(s['completed_cycle'])
+                self.drive[5] = saved
+        self.drive[14]['confirm']='False'
+        self.assertIsNone(self.run_summary()['table_sessions'][0]['reauthorized_us'])
+        del self.drive[5]
+        self.assertIsNone(self.run_summary()['table_sessions'][0]['locked'])
+
+    def test_resume_by_keyboard_does_not_prove_manual_grip(self):
+        self.full_route()
+        next(e for e in self.events if e['event_type']=='drive_enabled')['reason']=''
+        table, = self.run_summary()['table_sessions']
+        self.assertEqual(table['resumed_us'],300000)
+        self.assertIsNone(table['regripped_us'])
+        self.assertFalse(table['completed_cycle'])
+
+    def test_cannot_join_different_hands_bodies_or_bindings(self):
+        self.full_route()
+        for kind,old,new in [('cup_held','hand=Right','hand=Left'),
+                             ('cup_lifted','id=404','id=405'),
+                             ('cup_released','binding=17','binding=18')]:
+            with self.subTest(kind=kind):
+                event = next(e for e in self.events if e['event_type']==kind)
+                original = event['reason']
+                event['reason'] = original.replace(old,new)
+                data = self.run_summary()
+                event['reason'] = original
+                self.assertEqual(data['physical_attempts'][0]['outcome'],'incomplete')
+                self.assertFalse(data['table_sessions'][0]['completed_cycle'])

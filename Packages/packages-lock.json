@@ -1,5 +1,11 @@
 {
   "dependencies": {
+    "com.neuralife.hand-grasp": {
+      "version": "file:com.neuralife.hand-grasp",
+      "depth": 0,
+      "source": "embedded",
+      "dependencies": {}
+    },
     "com.neuralife.pico-xr": {
       "version": "file:com.neuralife.pico-xr",
       "depth": 0,

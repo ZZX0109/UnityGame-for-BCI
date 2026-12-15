@@ -3,7 +3,7 @@ using UnityEngine.InputSystem;
 
 namespace Neuralife.Wheelchair
 {
-    // Kinematic manipulation from an explicit pointer ray. No tracked hand, contact sensor or force inference.
+    // One input path for physical carrying and the old kinematic archives.
     public sealed class TableCup
     {
         readonly WheelchairIndoor room;
@@ -14,15 +14,20 @@ namespace Neuralife.Wheelchair
         readonly float radius, halfHeight, padRadius;
         // The baked Elena grip fits a 22 mm handle, not the 70 mm cup body.
         // Grip centre 91 mm above the surface leaves the wrist above the table.
-        static readonly Vector3 GripOffset = new Vector3(0,.046f,-.085f);
+        internal static readonly Vector3 GripOffset = new Vector3(0,.046f,-.085f);
         TrialRecorder log;
         string slot = "center";
         int liftSteps;
         bool lifted, carried;
-        public bool Holding { get; private set; }
-        public bool CanExit => !Holding;
-        public string Status { get; private set; }
-        public string Hint => $"Kinematic | {Status} | Drive locked\nMouse + hold left   E/Q +/-4cm   1/2/3 reset   C exit\n";
+        PhysicalCup physics;
+        bool legacyHolding;
+        string legacyStatus;
+        public bool Holding { get => physics ? physics.Bound : legacyHolding; private set => legacyHolding = value; }
+        public bool CanExit => physics ? !physics.Busy : !Holding;
+        public string Status { get => physics ? physics.Status : legacyStatus; private set => legacyStatus = value; }
+        internal float Radius => radius;
+        internal void Step(float dt) { if (physics) physics.Step(dt); }
+        public string Hint => physics ? physics.Hint : $"Kinematic | {Status} | Drive locked\nMouse + hold left   E/Q +/-4cm   1/2/3 reset   C exit\n";
 
         public TableCup(WheelchairIndoor room, SeatedDriver driver)
         {
@@ -38,8 +43,7 @@ namespace Neuralife.Wheelchair
             padRadius = pad.GetComponent<Renderer>().bounds.extents.x;
         }
 
-        // Small side handle on the reference cylinder, visual only. Leave the
-        // original tabletop and all collision filters intact for older trials.
+        // The physical task adds colliders to this handle only when the user enters it.
         void AddHandle()
         {
             void Part(PrimitiveType shape, string name, Vector3 offset, Vector3 scale)
@@ -60,13 +64,23 @@ namespace Neuralife.Wheelchair
         {
             log = recorder;
             if (!cup.Find("Cup grip")) AddHandle();
+            if (room.PhysicalTable)
+            {
+                if (!physics)
+                {
+                    physics = cup.gameObject.AddComponent<PhysicalCup>();
+                    physics.Configure(this,driver,pad);
+                }
+                physics.Enter(recorder);
+            }
             driver.Release();
             Status = "Aim at cup";
         }
 
         internal void Exit(bool interrupted)
         {
-            if (Holding) Finish(interrupted ? "interrupted" : "cancelled");
+            if (physics) physics.Exit();
+            else if (Holding) Finish(interrupted ? "interrupted" : "cancelled");
             driver.Release();
             log = null;
         }
@@ -75,11 +89,11 @@ namespace Neuralife.Wheelchair
         {
             var p = cup.position;
             log?.Event(kind,System.FormattableString.Invariant(
-                $"{reason};mode=kinematic;x_m={p.x:F4};y_m={p.y:F4};z_m={p.z:F4}{details}"),"Elena_R/Cup");
+                $"{reason};mode={(physics?"physical":"kinematic")};x_m={p.x:F4};y_m={p.y:F4};z_m={p.z:F4}{details}"),"Elena_R/Cup");
         }
 
         float PadDistance(Vector3 p) => Vector2.Distance(new Vector2(p.x,p.z),new Vector2(pad.position.x,pad.position.z));
-        float RestY(Vector3 p) => (PadDistance(p) < padRadius + radius ?
+        internal float RestY(Vector3 p) => (PadDistance(p) < padRadius + radius ?
             pad.GetComponent<Renderer>().bounds.max.y : table.max.y) + halfHeight;
 
         void Finish(string outcome)
@@ -91,14 +105,14 @@ namespace Neuralife.Wheelchair
             Record(outcome == "placed" ? "cup_placed" : "cup_failed",outcome);
             Holding = lifted = carried = false;
             liftSteps = 0;
-            driver.ReachCup(cup.position + GripOffset,false);
+            driver.ReachCup(cup.position + GripOffset,0);
         }
 
-        bool OnPad(Vector3 p) => PadDistance(p) + radius <= padRadius;
+        internal bool OnPad(Vector3 p) => PadDistance(p) + radius <= padRadius;
 
         // Same shoulder assumption as Design/Wheelchair/reach_check.py. Check the
         // centre and the side grip together, both at acquisition and while moving.
-        bool Reachable(Vector3 centre, float reach)
+        internal bool Reachable(Vector3 centre, float reach)
         {
             Vector3 shoulder = room.Axle.TransformPoint(new Vector3(.18f,1.04f,0));
             Vector3 grip = centre + GripOffset;
@@ -128,7 +142,7 @@ namespace Neuralife.Wheelchair
             if (!room.AtTable || !room.Task.Docked || room.Authorized || !(input.reach > 0 && input.reach <= 2))
                 return false;
             log?.Table(input);
-            if (Holding && !input.held)
+            if (!physics && Holding && !input.held)
             {
                 // At zero height the support locks the horizontal position. Unlike a
                 // rigidbody the kinematic cup has no residual velocity after lowering.
@@ -137,10 +151,12 @@ namespace Neuralife.Wheelchair
                     !settled ? "off_pad" : !carried ? "not_carried" : "placed");
                 return true;
             }
-            if (!Holding && !input.held && input.reset >= 1 && input.reset <= 3)
+            if (CanExit && !input.held && input.reset >= 1 && input.reset <= 3)
             {
                 slot = input.reset == 1 ? "left" : input.reset == 3 ? "right" : "center";
-                cup.position = spawn + Vector3.forward*((2-input.reset)*.09f);
+                Vector3 point = spawn + Vector3.forward*((2-input.reset)*.09f);
+                if (physics) physics.ResetFreeCup(point);
+                else cup.position = point;
                 Status = "Aim at cup";
                 Record("cup_reset",slot);
             }
@@ -151,6 +167,12 @@ namespace Neuralife.Wheelchair
             if (Holding && new Plane(Vector3.up,pad.position).Raycast(ray,out float padHit) &&
                 PadDistance(ray.GetPoint(padHit)) <= padRadius)
                 target = ray.GetPoint(padHit);
+
+            if (physics)
+            {
+                physics.Input(input,hit,target,slot);
+                return true;
+            }
 
             bool pressed = !Holding && input.pressed && input.held;
             if (pressed) Record("cup_attempt","press",System.FormattableString.Invariant(
@@ -203,7 +225,7 @@ namespace Neuralife.Wheelchair
                     Status = "lowered";
                 }
             }
-            driver.ReachCup((Holding ? cup.position : target) + GripOffset,Holding);
+            driver.ReachCup((Holding ? cup.position : target) + GripOffset,Holding ? 1 : 0);
             return true;
         }
     }

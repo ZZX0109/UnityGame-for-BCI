@@ -37,6 +37,7 @@ namespace Neuralife.Wheelchair.Tests
             yield return SceneManager.LoadSceneAsync("WheelchairIndoor");
             room = Object.FindObjectOfType<WheelchairIndoor>();
             room.enabled = false;
+            room.legacyKinematicTable = true; // Original instantaneous placement fixtures.
             fixture = new InputTestFixture();
             fixture.Setup();
             mouse = InputSystem.AddDevice<Mouse>();

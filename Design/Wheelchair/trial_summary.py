@@ -3,6 +3,7 @@ import argparse
 import csv
 import json
 import math
+from bisect import bisect_left
 from collections import Counter, defaultdict, deque
 from pathlib import Path
 
@@ -17,11 +18,13 @@ def number(value):
         return None
 
 
-def observations(timeline):
+def observations(timeline, physical=False):
     by_event = defaultdict(deque)
     sources = defaultdict(lambda: dict(rows=0, valid=0, targets=Counter(), updates=0, rereads=0))
     last = prior = None
     updates = {}
+    cup_open = False
+    boundary = None
     for r in timeline:
         kind, t = r['event'], number(r.get('unity_time_s'))
         if t is None or t < 0 or (last is not None and t < last):
@@ -29,6 +32,12 @@ def observations(timeline):
         last = t
         if t is None or r.get('valid') == 'False' or kind in ('pause','resume','blur','focus','input_lost'):
             prior = None
+        # An observation may precede the press but must belong to the same table visit.
+        if physical and (kind in ('table_enter','table_exit','cup_failed','cup_placed','cup_reset','dock_cancelled')
+                         or (kind=='cup_attempt' and cup_open)):
+            prior, boundary, cup_open = None, t, False
+        if kind=='cup_attempt':
+            cup_open = True
         if kind == 'look':
             source, target = r['source'], r['target_id']
             s = sources[source]
@@ -60,6 +69,11 @@ def observations(timeline):
                     read_age = None
                 if target and t is not None:
                     s['targets'][target] += 1
+                    # A repeated gaze read may still describe the previous attempt.
+                    if boundary is not None and (t<=boundary or
+                        (read_age is not None and t-read_age<=boundary) or
+                        (clock is not None and source in updates and updates[source][1]<=boundary)):
+                        continue
                     prior = dict(source=source, target=target, unity_time_s=t,
                                  source_time_s=clock, input_age_s=read_age, new_update=new_update)
         elif kind != 'physics':
@@ -75,6 +89,135 @@ def observations(timeline):
     return sources, by_event
 
 
+PHYSICAL_SEQUENCE = ('attempt','contact','held','lifted','transported','released','settled','placed')
+
+
+def cup_fields(reason):
+    return dict(v.split('=',1) for v in reason.split(';') if '=' in v)
+
+
+def physical_event(a, event, index):
+    """Read the first contact and constraint for this hand and cup only."""
+    stage, us = event['event'][4:], event['t_us']
+    fields = cup_fields(event['reason'])
+    if (fields.get('mode','physical') != 'physical' or
+        fields.get('hand') != a['hand'] or event['object_id'] != a['object_id'] or
+        fields.get('id') != a['body_id'] or
+        (stage == 'released' and fields.get('binding') != a['binding'])):
+        a['reason'] = 'mixed_identity'
+        return
+    stamps = a['stages_us']
+    if stage == 'contact':
+        a['contacts'].append(dict(finger=fields.get('finger'), t_us=us,
+                                  distance_m=number(fields.get('distance_m'))))
+        if stage not in stamps:
+            a['precontact_look'] = event['prior_look']
+    elif stage not in PHYSICAL_SEQUENCE and stage != 'failed':
+        return
+    if stage in stamps:
+        return
+    stamps[stage] = us
+    a['stage_events'][stage] = index
+    if stage == 'held':
+        a['binding'] = fields.get('binding')
+        a['grasp'] = fields.get('grasp')
+    if stage == 'settled':
+        a['stable_s'] = number(fields.get('stable_s'))
+    if stage in ('held','lifted','transported','released','settled'):
+        a[stage] = True
+    if stage in ('placed','failed'):
+        if stage == 'placed':
+            if a['reason'] == 'mixed_identity':
+                return
+            if (tuple(stamps) != PHYSICAL_SEQUENCE or not a['body_id'] or
+                not a['binding'] or a['binding']=='0' or
+                not a['contacts'][0]['finger'] or not a['after_dock'] or not a['object_id'] or not a['hand']):
+                a['reason'] = 'incomplete_evidence'
+                return
+        a.update(outcome=stage, reason=event['reason'].partition(';')[0])
+
+
+def physical_durations(a):
+    # Keep event times in physics microseconds, never subtract the gaze clock.
+    ts = a['stages_us']
+    for start,end,key in [('attempt','contact','attempt_to_contact_s'),
+                          ('contact','held','contact_to_hold_s'),('held','lifted','hold_to_lift_s'),
+                          ('lifted','transported','lift_to_transport_s'),
+                          ('transported','released','transport_to_release_s'),
+                          ('held','released','hold_to_release_s'),
+                          ('released','settled','release_to_settle_s'),
+                          ('settled','placed','settle_to_place_s'),
+                          ('attempt','failed' if 'failed' in ts else 'placed','duration_s')]:
+        a[key] = (ts[end]-ts[start])/1e6 if end in ts and start in ts and ts[end]>=ts[start] else None
+
+
+def table_checks(drive, sessions, attempts, fixed_dt, route):
+    """Table events precede their physics step. Exit is the first unlocked tick."""
+    # Neutral confirmation also works on the keyboard. Require an explicit
+    # hand event at the authorized tick to count a joystick regrip.
+    grips = {e['t_us'] for e in route if e['event']=='drive_enabled' and e['reason']=='hand'}
+    ticks = [int(r['t_us']) for r in drive]
+    if any(a>=b for a,b in zip(ticks,ticks[1:])):
+        raise ValueError('Expected increasing drive times')
+
+    def pose(row):
+        return [number(row.get(k)) for k in ('x_m','z_m','yaw_deg')]
+
+    def moving(row):
+        return any(abs(number(row.get(k)) or 0)>1e-6 for k in ('actual_v','actual_yaw_rate'))
+
+    for i,table in enumerate(sessions):
+        start, end = table['enter_us'], table['exit_us']
+        if end is None:
+            continue
+        nxt = sessions[i+1]['enter_us'] if i+1<len(sessions) else ticks[-1]+1
+        start_idx, stop_idx = bisect_left(ticks,start), bisect_left(ticks,end)
+        rows = drive[start_idx:stop_idx]
+        unknown = not rows or not fixed_dt or fixed_dt<=0
+        if not unknown:
+            instants = ticks[start_idx:stop_idx]+[end]
+            unknown = (instants[0] != start or
+                       any(abs(b-a-fixed_dt*1e6)>1.1 for a,b in zip(instants,instants[1:])))
+        prior_exit = sessions[i-1]['exit_us'] if i else 0
+        prior_idx = bisect_left(ticks,prior_exit) if prior_exit is not None else start_idx
+        table['approached'] = any(r.get('authorized')=='True' and moving(r) for r in drive[prior_idx:start_idx])
+        ref = pose(drive[max(0,start_idx-1)])
+        locked = True
+        for r in rows:
+            speed = [number(r.get(k)) for k in ('cmd_v','cmd_yaw_rate','actual_v','actual_yaw_rate')]
+            p = pose(r)
+            if None in p+ref+speed or r.get('authorized') not in ('True','False'):
+                unknown = True
+            if (r.get('authorized') == 'True' or any(abs(v)>1e-6 for v in speed if v is not None)
+                or any(abs(v-w)>1e-5 for v,w in zip(p,ref) if v is not None and w is not None)):
+                locked = False
+                break
+        table['locked'] = None if unknown and locked else locked
+        table['lock_steps'] = len(rows)
+        for r in drive[stop_idx:bisect_left(ticks,nxt)]:
+            t = int(r['t_us'])
+            if r.get('valid')!='True' or r.get('authorized')!='True':
+                if table['reauthorized_us'] is not None:
+                    break
+                continue
+            if table['reauthorized_us'] is None:
+                if r.get('confirm')!='True':
+                    break
+                table['reauthorized_us'] = t
+                if t in grips:
+                    table['regripped_us'] = t
+            if moving(r):
+                table['resumed_us'] = t
+                break
+        for a in attempts:
+            if a['table_session']==i+1:
+                a['table_locked'] = table['locked']
+                if (a['outcome']=='placed' and table['approached'] and table['locked']
+                    and table['regripped_us'] is not None and table['resumed_us'] is not None
+                    and table['exit_reason'] not in ('interrupted','dock_lost')):
+                    table['completed_cycle'] = True
+
+
 def summarize(session, drive, events, timeline=()):
     trial = session['trial_id']
     for rows in (drive, events, timeline):
@@ -83,12 +226,15 @@ def summarize(session, drive, events, timeline=()):
     steps = {r['t_us']: r for r in drive}
     if not steps or len(steps) != len(drive):
         raise ValueError('Missing drive log or duplicate physics time')
-    sources, pairs = observations(timeline)
+    uses_physics = session.get('table_mode')=='physical' or any(
+        r['event_type']=='cup_attempt' and cup_fields(r['reason']).get('mode')=='physical' for r in events)
+    sources, pairs = observations(timeline,uses_physics)
     route, attempts, counts = [], [], Counter()
     scores = defaultdict(lambda: dict(paired=0, route_hits=0, look_hits=0))
     fresh_pairs = Counter()
     docked = passed = at_table = False
     pending = slot = None
+    physical, tables = [], []
     for r in events:
         stamp, kind, reason = r['t_us'], r['event_type'], r['reason']
         matches = pairs[stamp, kind, reason]
@@ -99,6 +245,8 @@ def summarize(session, drive, events, timeline=()):
             step = steps.get(stamp, {})
             item.update(dock_error_m=number(step.get('dock_error_m')),
                         heading_error_deg=number(step.get('heading_error_deg')))
+        if route and item['t_us'] < route[-1]['t_us']:
+            raise ValueError('Reversed physical event time')
         route.append(item)
         counts[kind] += 1
         # Paired descriptive check only. Both candidates precede the same observed milestone.
@@ -113,34 +261,59 @@ def summarize(session, drive, events, timeline=()):
             score['paired'] += 1
             score['route_hits'] += int(baseline == label)
             score['look_hits'] += int(look['target'] == label)
+        if kind in ('table_enter','table_exit','cup_reset','dock_cancelled'):
+            pending = None
         if kind == 'door_cleared':
             passed = True
         elif kind in ('docked','dock_cancelled'):
             docked = kind == 'docked'
-        elif kind in ('table_enter','table_exit'):
-            at_table = kind == 'table_enter'
+        elif kind == 'table_enter':
+            at_table = True
+            tables.append(dict(enter_us=int(stamp), exit_us=None, locked=None, reauthorized_us=None,
+                               regripped_us=None, resumed_us=None, completed_cycle=False))
+        elif kind == 'table_exit' and at_table:
+            at_table = False
+            tables[-1].update(exit_us=int(stamp), exit_reason=reason)
         elif kind == 'cup_reset':
             slot = reason.split(';')[0]
         elif kind == 'cup_attempt':
-            fields = dict(v.split('=',1) for v in reason.split(';') if '=' in v)
+            fields = cup_fields(reason)
+            mode = fields.get('mode',session.get('table_mode'))
             center = [number(fields.get(k)) for k in ('x_m','y_m','z_m')]
             pending = dict(slot=fields.get('slot',slot), hand=fields.get('hand') or r['chair_part'],
-                           mode=fields.get('mode'), pointer=fields.get('input'), reach_m=number(fields.get('reach_m')),
+                           mode=mode, pointer=fields.get('input'), reach_m=number(fields.get('reach_m')),
                            start_position_m=center if None not in center else None,
                            after_dock=docked and at_table, prior_look=look, held=False,
                            lifted=False, outcome='incomplete', reason='missing_end', t_us=int(stamp))
-            attempts.append(pending)
+            if mode == 'physical':
+                pending.update(stages_us=dict(attempt=int(stamp)), stage_events=dict(attempt=len(route)-1),
+                               contacts=[], binding=None, body_id=fields.get('id'), grasp=None, stable_s=None,
+                               object_id=r['object_id'], precontact_look=None, table_locked=None,
+                               table_session=len(tables) if at_table else None,
+                               transported=False, released=False, settled=False)
+                physical.append(pending)
+            else:
+                attempts.append(pending)
+        elif pending and pending['mode']=='physical' and kind.startswith('cup_'):
+            physical_event(pending, item, len(route)-1)
+            if kind in ('cup_failed','cup_placed'):
+                pending = None
         elif pending and kind in ('cup_held','cup_lifted'):
             pending[kind[4:]] = True
         elif pending and kind in ('cup_failed','cup_placed'):
             pending.update(outcome=kind[4:], reason=reason.partition(';')[0])
             pending = None
+    for a in physical:
+        physical_durations(a)
+    table_checks(drive,tables,physical,number(session.get('fixed_dt_s')),route)
     source = session['input_source']
     return dict(trial_id=trial, scene=session['scene_version'], build_sha=session.get('build_sha'),
                 input_source=source, provenance=session.get('provenance') or ('Replay' if source=='Replay' else 'unknown'),
                 door_width_m=session['door_width_m'], drive_rows=len(drive), event_rows=len(events),
                 timeline_rows=len(timeline), counts=counts, ended_docked=docked, events=route,
-                kinematic_attempts=attempts, look_sources=sources, max_lead_s=MAX_LEAD_S,
+                table_mode=session.get('table_mode'), kinematic_attempts=attempts,
+                physical_attempts=physical, table_sessions=tables,
+                look_sources=sources, max_lead_s=MAX_LEAD_S,
                 candidate_comparison=scores or None, fresh_input_pairs=fresh_pairs)
 
 
@@ -172,7 +345,7 @@ def write_replay(path, summary, session, drive):
     events = [dict(r) for r in summary['events']]
     for r in events:
         if r['event'].startswith('cup_'):
-            values = dict(v.split('=',1) for v in r['reason'].split(';') if '=' in v)
+            values = cup_fields(r['reason'])
             point = [number(values.get(k)) for k in ('x_m','y_m','z_m')]
             if None not in point:
                 r['cup_m'] = point
@@ -204,8 +377,25 @@ def report(s):
         yield f"{r['t_us']/1e6:8.3f} s  {text}"
     for i,a in enumerate(s['kinematic_attempts'],1):
         yield f"运动学取放 {i}　{'停靠后' if a['after_dock'] else '停靠未确认'}　{a['outcome']} / {a['reason']}"
-    if not s['kinematic_attempts']:
-        yield '运动学取放未测。'
+    def seconds(t):
+        return f'{t:.3f} s' if t is not None else '缺测'
+    for i,a in enumerate(s['physical_attempts'],1):
+        fingers = ' / '.join(dict.fromkeys(c['finger'] for c in a['contacts'] if c['finger']))
+        look = a['precontact_look']
+        obs = '缺测' if not look else f"{look['source']}/{look['target']}　读取提前 {seconds(look['lead_s'])}"
+        if look:
+            obs += '　' + {None:'输入年龄未知',True:'输入在窗内',False:'输入已过期'}[look['fresh_input']]
+        yield f"Unity 物理取放 {i}　{a['slot']}　{a['hand']}　{a['outcome']} / {a['reason']}"
+        yield f"  首触前观察 {obs}　触指 {fingers or '无记录'}　约束 {a['binding'] or '无记录'}"
+        yield (f"  接触至持有 {seconds(a['contact_to_hold_s'])}　持有至释放 {seconds(a['hold_to_release_s'])}"
+               f"　释放至落稳 {seconds(a['release_to_settle_s'])}")
+    for i,table in enumerate(s['table_sessions'],1):
+        lock = {True:'锁定', False:'检测到授权或运动', None:'证据不足'}[table['locked']]
+        yield (f"桌面阶段 {i}　车体{lock}　重新授权{'已记录' if table['reauthorized_us'] is not None else '未记录'}"
+               f"　重新握杆{'已记录' if table['regripped_us'] is not None else '未记录'}"
+               f"　恢复行驶{'已记录' if table['resumed_us'] is not None else '未记录'}")
+    if not s['kinematic_attempts'] and not s['physical_attempts']:
+        yield '取放未测。'
     if not s['look_sources']:
         yield '无 look 记录，观察未测。'
     for source, stats in s['look_sources'].items():
@@ -215,7 +405,7 @@ def report(s):
     for source, score in (s['candidate_comparison'] or {}).items():
         yield (f"{source} 离线事件对照 {score['paired']} 对，路线阶段命中 {score['route_hits']}，"
                f"先前目标命中 {score['look_hits']}，确认输入年龄在窗内 {s['fresh_input_pairs'][source]} 对。仅计事件，不能证明驾驶收益。")
-    yield '无匹配视线时按缺测处理。该报告不验证真机眼动或物理抓取。'
+    yield '无匹配视线时按缺测处理。Unity 模拟接触与约束不代表真实眼动、握力或手部追踪。'
 
 
 if __name__ == '__main__':

@@ -1,0 +1,5 @@
+{
+  "name": "Neuralife.HandGrasp",
+  "rootNamespace": "Neuralife.VirtualHand.Interaction",
+  "references": []
+}

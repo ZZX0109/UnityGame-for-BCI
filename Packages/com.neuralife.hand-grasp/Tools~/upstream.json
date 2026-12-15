@@ -1,0 +1,22 @@
+{
+  "repository": "ZZX0109/UnityGame-for-BCI",
+  "commit": "9fcabff90a82ac54a8896bee35300afc488e0ce5",
+  "sha256": {
+    "FingerContactEvent.cs": "f1746b3cb346c5926484f46701ca8d7991c564615a53a5fc8a50fd2a27021584",
+    "FingerContactEvent.cs.meta": "0dbf5feb2e1582f50991adc8d9ce65d9ffe9b79d79be3ca14b6b6a03d3519f1b",
+    "FingerContactStateMachine.cs": "0d4f0868c3f05955b090d139680f0c8cdc66c5cd2230f61c4a36fab614a4ec4e",
+    "FingerContactStateMachine.cs.meta": "c1e67c46bf70e920a278213c8949a5484ee11a4c7f093b52ff4ee359f3d6d1f0",
+    "Geometry/GraspGeometryTarget.cs": "2127ef29a91022921c041a2183f595ba975511a961d245072f53dd32ba0d1d97",
+    "Geometry/GraspGeometryTarget.cs.meta": "677da6472e0a538174ce855f8a444e70234b3a6e7e83c67dbda3a2ff21ea5f9c",
+    "Grasp/BimanualGraspCoordinator.cs": "6960299ec7ee83cab5c38be9820f09ae7dfcefddf89d97c7462e6d78fb97ac2b",
+    "Grasp/BimanualGraspCoordinator.cs.meta": "afa5d9584cfea6f0e8a546c3b7de7888dab87b5e9de29e26db50f5d730ad397e",
+    "Grasp/Physics/PhysicalGraspBody.cs": "06f5760247278ed1a139a5c3877dac3a2dc49c2d4dbc228d16fd6873d4185272",
+    "Grasp/Physics/PhysicalGraspBody.cs.meta": "454ca56380c4bb1f77faad143eb1aa0ea2e7df5356d28b5e06ae9009948dd493",
+    "Grasp/Physics/PhysicalGraspExecutor.cs": "5248e46c34e8d07417e52e946738bdcda54e7cb36297294fc15684a62f3f745c",
+    "Grasp/Physics/PhysicalGraspExecutor.cs.meta": "1cf61b8ba770a95624fe22f09176bc6961ccfaa2722c4c81e44d23b635ac5c00",
+    "Grasp/Preview/GraspConstraintCommandMapper.cs": "dbdca83835c7fc23c57892d62d161de41a4176da55dd5983c6856651bfb68f0e",
+    "Grasp/Preview/GraspConstraintCommandMapper.cs.meta": "9e338aae98cd9ad132e0ee4c94ec01ec77992afcdef7781e418a287c369f7056",
+    "Grasp/Preview/GraspPreviewCommand.cs": "cbfbcd1ce08454caacc1f432dff9a2946c5c39c7358ecd6b8efa496e0d61cb2b",
+    "Grasp/Preview/GraspPreviewCommand.cs.meta": "aed3e066df8960bc8157ef2f43fb54e1f4d154a74da485d4c5a35c5dac393e88"
+  }
+}

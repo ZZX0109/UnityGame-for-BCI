@@ -1,0 +1,7 @@
+{
+  "name": "com.neuralife.hand-grasp",
+  "version": "1.0.0",
+  "displayName": "Neuralife Hand Grasp",
+  "unity": "2022.3",
+  "description": "Shared finger contact, grasp ownership, preview commands, geometric projection and physical constraint execution."
+}

@@ -1,1 +1,1 @@
-{"name":"Neuralife.Wheelchair","references":["Unity.InputSystem","Neuralife.PicoXR","Neuralife.GazeInput","UnityEngine.UI"]}
+{"name":"Neuralife.Wheelchair","references":["Unity.InputSystem","Neuralife.PicoXR","Neuralife.GazeInput","Neuralife.HandGrasp","UnityEngine.UI"]}

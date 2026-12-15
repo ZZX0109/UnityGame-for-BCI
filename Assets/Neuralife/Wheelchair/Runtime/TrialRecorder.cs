@@ -25,7 +25,7 @@ namespace Neuralife.Wheelchair
         internal class Session
         {
             public string replay_of, trial_id, input_source, unity, build_sha, scene_version = "indoor-2";
-            public string provenance;
+            public string provenance, table_mode;
             public WheelchairProfile chair_profile;
             public float door_width_m, fixed_dt_s;
             public Vector2 dock_xz_m;
@@ -36,21 +36,21 @@ namespace Neuralife.Wheelchair
         readonly string id = Guid.NewGuid().ToString("N");
         readonly StreamWriter drive, events, timeline;
         readonly string source;
-        StreamWriter table, choice;
+        StreamWriter table, choice, cupSteps;
         int eventId, tableSequence;
         long tick, us;
         public readonly string Folder;
         public static string Revision => Application.version.StartsWith("1.0+") && Application.version.Length == 44
             ? Application.version.Substring(4) : Environment.GetEnvironmentVariable("NEURALIFE_BUILD_SHA") ?? "unknown";
 
-        public TrialRecorder(string root, string source, WheelchairProfile profile, float width, float dt, Vector2 dock, string replayOf = null, bool legacyGeometry = false)
+        public TrialRecorder(string root, string source, WheelchairProfile profile, float width, float dt, Vector2 dock, string replayOf = null, bool legacyGeometry = false, bool physicalTable = false)
         {
             this.source = source;
             Folder = Path.Combine(root, id);
             Directory.CreateDirectory(Folder);
             var session = new Session {
                 scene_version = legacyGeometry ? "indoor-2" : "indoor-3", replay_of = replayOf, trial_id = id, input_source = source, unity = Application.unityVersion,
-                build_sha = Revision,
+                build_sha = Revision, table_mode = physicalTable ? "physical" : "kinematic",
                 provenance = source == "Replay" ? "Replay" : Application.isBatchMode ? "Synthetic" : source,
                 chair_profile = profile, door_width_m = width, fixed_dt_s = dt, dock_xz_m = dock
             };
@@ -81,6 +81,14 @@ namespace Neuralife.Wheelchair
             table.WriteLine(JsonUtility.ToJson(command));
         }
 
+        internal void PhysicsSample(CupStep sample)
+        {
+            cupSteps ??= new StreamWriter(Path.Combine(Folder,"cup-physics.ndjson"));
+            sample.trial_id = id;
+            sample.t_us = us;
+            cupSteps.WriteLine(JsonUtility.ToJson(sample));
+        }
+
         internal void Choice(ChoiceSample sample)
         {
             choice ??= new StreamWriter(Path.Combine(Folder,"choice.ndjson"));
@@ -108,7 +116,7 @@ namespace Neuralife.Wheelchair
             if (tick % 50 == 0) Flush();
         }
 
-        public void Flush() { drive.Flush(); events.Flush(); timeline.Flush(); table?.Flush(); choice?.Flush(); }
-        public void Dispose() { drive.Dispose(); events.Dispose(); timeline.Dispose(); table?.Dispose(); choice?.Dispose(); }
+        public void Flush() { drive.Flush(); events.Flush(); timeline.Flush(); table?.Flush(); choice?.Flush(); cupSteps?.Flush(); }
+        public void Dispose() { drive.Dispose(); events.Dispose(); timeline.Dispose(); table?.Dispose(); choice?.Dispose(); cupSteps?.Dispose(); }
     }
 }

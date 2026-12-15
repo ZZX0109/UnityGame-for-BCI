@@ -15,7 +15,7 @@ namespace Neuralife.Wheelchair
         readonly Queue<TableCommand> table = new Queue<TableCommand>();
         readonly float dt;
         public readonly float Width;
-        internal readonly bool LegacyGeometry;
+        internal readonly bool LegacyGeometry, PhysicalTable;
         public int Step { get; private set; }
         public int Count => inputs.Count;
         public string TrialId { get; }
@@ -33,6 +33,9 @@ namespace Neuralife.Wheelchair
             dt = timestep;
             var session = JsonUtility.FromJson<TrialRecorder.Session>(File.ReadAllText(Path.Combine(folder,"session.json")));
             TrialId = session.trial_id;
+            if (!string.IsNullOrEmpty(session.table_mode) && session.table_mode!="kinematic" && session.table_mode!="physical")
+                throw new InvalidDataException("Unknown table interaction mode");
+            PhysicalTable = session.table_mode == "physical";
             Width = session.door_width_m;
             LegacyGeometry = session.scene_version == "indoor-2";
             if (string.IsNullOrEmpty(TrialId) || (!LegacyGeometry && session.scene_version != "indoor-3") ||
@@ -57,12 +60,14 @@ namespace Neuralife.Wheelchair
             }
             if (Count == 0) throw new InvalidDataException("Empty replay");
 
+            int tableEntries = 0;
             using var events = File.OpenText(Path.Combine(folder,"events.csv"));
             if (events.ReadLine() != TrialRecorder.EventHeader) throw new InvalidDataException("Unknown event schema");
             while ((line = events.ReadLine()) != null)
             {
                 var r = line.Split(',');
                 if (r.Length != 8 || r[0] != TrialId) throw new InvalidDataException("Invalid replay event");
+                if (r[3] == "table_enter") ++tableEntries;
                 if (r[3] != "door_width" && !(r[3] == "drive_disabled" && r[6] == "interrupted")) continue;
                 long us = long.Parse(r[1],CultureInfo.InvariantCulture);
                 if (r[3] == "door_width" && !(Number(r[6]) > 0 && Number(r[6]) < 2))
@@ -71,7 +76,11 @@ namespace Neuralife.Wheelchair
                 list.Add(r);
             }
             string commands = Path.Combine(folder,"table.ndjson");
-            if (!File.Exists(commands)) return; // Older archives only contain driving inputs.
+            if (!File.Exists(commands))
+            {
+                if (PhysicalTable && tableEntries > 0) throw new InvalidDataException("Missing physical table inputs");
+                return; // Older archives only contain driving inputs.
+            }
             long previous = 0;
             foreach (var record in File.ReadLines(commands))
             {
@@ -88,9 +97,11 @@ namespace Neuralife.Wheelchair
                 }
                 else if (c.action != "enter" && c.action != "exit" && c.action != "interrupt")
                     throw new InvalidDataException("Unknown table command");
+                if (c.action == "enter") --tableEntries;
                 table.Enqueue(c);
                 previous = c.physics_tick;
             }
+            if (PhysicalTable && tableEntries != 0) throw new InvalidDataException("Inconsistent physical table entries");
         }
 
         internal bool TryTable(out TableCommand command)

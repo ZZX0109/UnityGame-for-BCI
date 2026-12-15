@@ -13,7 +13,7 @@ namespace Neuralife.Wheelchair
     {
         readonly Camera view;
         readonly PicoRig rig;
-        readonly Transform cup;
+        readonly Renderer cup, pad;
         readonly Vector3 dock;
         readonly Transform highlight;
         readonly Text prompt;
@@ -26,11 +26,12 @@ namespace Neuralife.Wheelchair
         public string Target { get; private set; }
         public string Status { get; private set; } = "Off";
 
-        public IndoorView(Camera view, PicoRig rig, Transform cup, Vector2 dock)
+        public IndoorView(Camera view, PicoRig rig, Transform cup, Transform pad, Vector2 dock)
         {
             this.view = view;
             this.rig = rig;
-            this.cup = cup;
+            this.cup = cup.GetComponent<Renderer>();
+            this.pad = pad.GetComponent<Renderer>();
             this.dock = new Vector3(dock.x,.01f,dock.y);
             var dot = GameObject.CreatePrimitive(PrimitiveType.Sphere);
             dot.name = "Read-only target";
@@ -132,7 +133,8 @@ namespace Neuralife.Wheelchair
                 Aim("Door",new Vector3(0,1.05f,3),new Vector3(width,2.1f,.12f));
                 Aim("Dock",dock,new Vector3(.5f,.02f,.58f));
                 Aim("Stick",handle,Vector3.one*.06f);
-                Aim("Cup",cup.position,Vector3.Scale(cup.localScale,new Vector3(1,2,1)));
+                Aim("Cup",cup.bounds.center,cup.bounds.size);
+                Aim("Pad",pad.bounds.center,pad.bounds.size);
                 if (Target!=null)
                 {
                     highlight.position = ray.GetPoint(nearest);

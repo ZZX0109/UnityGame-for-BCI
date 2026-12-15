@@ -11,7 +11,7 @@ namespace Neuralife.Wheelchair
     {
         public WheelchairProfile profile = new WheelchairProfile();
         public float doorWidth = .9f;
-        [Tooltip("Assumed shoulder reach for kinematic table tasks, in metres.")]
+        [Tooltip("Assumed shoulder reach for table tasks, in metres.")]
         [Range(.1f,2f)] public float tableReachMetres = .70f;
         public Transform Axle { get; private set; }
         public readonly ChairCollisionGuard Guard = new ChairCollisionGuard();
@@ -35,6 +35,9 @@ namespace Neuralife.Wheelchair
         bool blockTrigger;
         bool inhibitDrive;
         double? inputTime;
+        // Test fixtures for pre-physics archives. This is not a scene setting.
+        [System.NonSerialized] public bool legacyKinematicTable;
+        public bool PhysicalTable => replay?.PhysicalTable ?? !legacyKinematicTable;
         public TableCup Cup { get; private set; }
         public string ObservedTarget => feedback.Target;
         public bool AtTable { get; private set; }
@@ -205,7 +208,7 @@ namespace Neuralife.Wheelchair
             choice = new TableChoice(transform);
             rig = PicoRig.Attach(view, Axle,p.eyeHeight);
             Cup = new TableCup(this,driver);
-            feedback = new IndoorView(view,rig,transform.Find("Cup reference"),Task.Target);
+            feedback = new IndoorView(view,rig,transform.Find("Cup reference"),transform.Find("Placement pad"),Task.Target);
             // Register the walls built after SetDoor before the first swept move.
             Physics.SyncTransforms();
         }
@@ -261,6 +264,7 @@ namespace Neuralife.Wheelchair
 
         void EndReplay(string status)
         {
+            if (AtTable) Interrupt();
             driver.Steer(Vector2.zero);
             drive.Stop();
             replayState = status;
@@ -417,7 +421,7 @@ namespace Neuralife.Wheelchair
                         if (k.cKey.wasPressedThisFrame) choice.End("cancelled");
                         else choice.Update(tablePointer,pointer.leftButton.wasPressedThisFrame);
                     }
-                    else if (k.tKey.wasPressedThisFrame && !Cup.Holding && !pointer.leftButton.isPressed)
+                    else if (k.tKey.wasPressedThisFrame && Cup.CanExit && !pointer.leftButton.isPressed)
                         choice.Begin(log,profile.tableHeight);
                     else
                     {
@@ -534,7 +538,7 @@ namespace Neuralife.Wheelchair
                 blockTrigger = b.Select.Held;
                 return true;
             }
-            if (!Cup.Holding && !b.Select.Held)
+            if (Cup.CanExit && !b.Select.Held)
             {
                 if (b.Reset.Pressed) { SwitchTable(); return true; }
                 if (b.Undo.Pressed) { choice.Begin(log,profile.tableHeight); return true; }
@@ -602,7 +606,7 @@ namespace Neuralife.Wheelchair
         void BeginTrial(string source,string root)
         {
             log ??= new TrialRecorder(System.IO.Path.Combine(root,"Wheelchair"),source,profile,doorWidth,
-                Time.fixedDeltaTime,Task.Target,replay?.TrialId,replay?.LegacyGeometry == true);
+                Time.fixedDeltaTime,Task.Target,replay?.TrialId,replay?.LegacyGeometry == true,PhysicalTable);
         }
 
         void ApplySample(DriveSample sample, string source, string root)
@@ -612,13 +616,16 @@ namespace Neuralife.Wheelchair
             sample.Valid &= sample.Age >= 0 && sample.Age <= profile.timeout && sample.Axis.sqrMagnitude <= 2.01f;
             bool prior = drive.Authorized;
             drive.Tick(sample.Axis,sample.Valid && !sample.Park,sample.Age,sample.Confirm,sample.Slow,dt);
-            if (prior != drive.Authorized) log.Event(drive.Authorized ? "drive_enabled" : "drive_disabled");
+            if (prior != drive.Authorized)
+                log.Event(drive.Authorized ? "drive_enabled" : "drive_disabled",
+                    drive.Authorized && source == "Desktop" && Manual && driver.Holding ? "hand" : "");
             float v = drive.Speed, omega = drive.Omega;
             float fraction = Guard.Move(Axle,v*dt,-omega*dt,profile.sweepResolution);
             Vector2 delta = DifferentialDrive.Wheels(v,omega,profile.track)*(dt*fraction/profile.radius);
             angles += delta;
             driver.Roll(delta);
-            if (AtTable || (Manual && source == "Desktop"))
+            if (replay != null && PhysicalTable && !AtTable && !drive.Authorized) driver.Release();
+            else if (AtTable || (Manual && source == "Desktop"))
             {
                 if (!drive.Authorized && driver.Holding) driver.Release();
             }
@@ -634,7 +641,13 @@ namespace Neuralife.Wheelchair
                 inhibitDrive = PicoXR.Requested;
                 log?.Event("table_exit","dock_lost");
             }
+            if (AtTable) Cup.Step(dt);
             log.Record(sample,v,omega,fraction,Axle,angles,drive.Authorized,Task,dt,inputTime);
+        }
+
+        void OnDisable()
+        {
+            if (AtTable) Interrupt();
         }
 
         void OnDestroy()
@@ -664,7 +677,7 @@ namespace Neuralife.Wheelchair
                     GUI.Label(new Rect(point.x+r-3,Screen.height-point.y-11,12,22),"]");
                 }
             }
-            if (AtTable && !choice.Active)
+            if (AtTable && !choice.Active && Cup.CanExit)
                 GUI.Label(new Rect(15,155,600,26),"T  Three targets    " + choice.Prompt);
             GUI.Label(new Rect(15,132,550,26),"G  Observe only    " + feedback.Status);
             GUI.Box(new Rect(12,12,420,116),$"{replayState ?? "Desktop"} | {DriveStatus} | {drive.Speed:F2} m/s | Door {doorWidth:F2} m\n" +

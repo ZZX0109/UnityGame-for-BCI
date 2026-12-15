@@ -11,6 +11,10 @@ namespace Neuralife.Wheelchair
         readonly SkinnedMeshRenderer fingers;
         const float Travel = .007f;
         Vector2 origin;
+        internal SkinnedMeshRenderer Fingers => fingers;
+        // The baked mesh pivot is at the chair base. Use the calibrated grip frame.
+        internal Pose Palm => new Pose(Grip,hand.rotation);
+        internal Vector3 Grip => hand.position-axle.TransformVector(handRest-gripRest);
         public bool Holding { get; private set; }
         public bool Ready { get; private set; }
         public Vector3 Target => axle.TransformPoint(handleRest + Vector3.up*.103f);
@@ -78,10 +82,10 @@ namespace Neuralife.Wheelchair
 
         // Reuse the original hand-to-grip offset and Release blend shape.
         // Only this class writes the hand, including during parked table work.
-        internal void ReachCup(Vector3 gripCenter, bool closed)
+        internal void ReachCup(Vector3 gripCenter, float closure)
         {
             hand.position = gripCenter + axle.TransformVector(handRest - gripRest);
-            fingers.SetBlendShapeWeight(0,closed ? 0 : 100);
+            fingers.SetBlendShapeWeight(0,100*(1-Mathf.Clamp01(closure)));
         }
 
         public void Steer(Vector2 command)
