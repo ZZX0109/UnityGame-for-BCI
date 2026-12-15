@@ -185,170 +185,103 @@ namespace Neuralife.VirtualHand.Editor
         /// pips are dark sphere studs so the "which face is up" read
         /// is unambiguous on camera and on device.
         /// </summary>
-        static PhysicalGraspBody CreateDie(Transform parent, float sizeM)
+        [MenuItem("Neuralife/Virtual Hand/Refresh training props only")]
+        public static void RefreshTraining()
         {
-            GameObject die = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            die.name = "InHand_Die";
-            die.transform.SetParent(parent, false);
-            // Keep these optional props on the table, clear of the replay box at the origin.
-            die.transform.position = new Vector3(-.28f, sizeM*.5f+.003f, -.27f);
-            die.transform.localScale = new Vector3(sizeM, sizeM, sizeM);
-            var renderer = die.GetComponent<Renderer>();
-            renderer.sharedMaterial = CreateMaterial("R19_DieMaterial",
-                new Color(0.92f, 0.90f, 0.82f));
-            Rigidbody body = die.AddComponent<Rigidbody>();
-            body.mass = 0.05f;
-            body.useGravity = true;
-            body.interpolation = RigidbodyInterpolation.Interpolate;
-            body.collisionDetectionMode =
-                CollisionDetectionMode.ContinuousDynamic;
-
-            Color pipColor = new Color(0.05f, 0.05f, 0.08f);
-            CreatePipCluster(die.transform, Vector3.right, 2, sizeM,
-                pipColor);
-            CreatePipCluster(die.transform, Vector3.forward, 3, sizeM,
-                pipColor);
-            CreatePipCluster(die.transform, Vector3.up, 5, sizeM,
-                pipColor);
-
-            var profile = die.AddComponent<PhysicalGraspBody>();
-            profile.objectId = 11;
-            profile.body = body;
-            profile.colliders = die.GetComponentsInChildren<Collider>()
-                .Where(value => value != null && !value.isTrigger).ToArray();
-            var graspTarget = die.AddComponent<GraspGeometryTarget>();
-            graspTarget.objectId = profile.objectId;
-            graspTarget.targetId = "inhand_die";
-            graspTarget.shape = GraspGeometryTarget.SurfaceShape.Box;
-            graspTarget.boxSizeM = new Vector3(sizeM, sizeM, sizeM);
-            return profile;
+            var scene=EditorSceneManager.OpenScene(ScenePath,OpenSceneMode.Single);
+            var op=UnityEngine.Object.FindObjectOfType<InHandOperatorRuntime>(true);
+            if(!op || !op.die || !op.pen) throw new InvalidOperationException("Training references missing");
+            var root=op.transform.parent;
+            UnityEngine.Object.DestroyImmediate(op.die.gameObject);
+            UnityEngine.Object.DestroyImmediate(op.pen.gameObject);
+            op.die=CreateDie(root,.05f);
+            op.pen=CreatePen(root,.16f);
+            EditorUtility.SetDirty(op);
+            if(!EditorSceneManager.SaveScene(scene,ScenePath)) throw new InvalidOperationException("Save failed");
         }
 
-        static void CreatePipCluster(Transform die, Vector3 faceNormal,
-            int pipCount, float sizeM, Color pipColor)
+        static GameObject Detail(Transform parent,PrimitiveType shape,string label,
+            Vector3 at,Vector3 scale,Material material)
         {
-            Material pipMaterial =
-                CreateMaterial("R19_PipMaterial_" +
-                               faceNormal.x.ToString("0") + "_" +
-                               faceNormal.z.ToString("0"), pipColor);
-            float face = sizeM * 0.5f;
-            float pipRadius = sizeM * 0.07f;
-            var offsets = PipOffsets(pipCount, sizeM * 0.5f);
-            foreach (Vector2 offset in offsets)
+            var child=GameObject.CreatePrimitive(shape);
+            child.name=label;
+            child.transform.SetParent(parent,false);
+            child.transform.localPosition=at;
+            child.transform.localScale=scale;
+            child.GetComponent<Renderer>().sharedMaterial=material;
+            UnityEngine.Object.DestroyImmediate(child.GetComponent<Collider>());
+            return child;
+        }
+
+        static PhysicalGraspBody Training(Transform parent,string label,int id,Vector3 size)
+        {
+            var obj=new GameObject(label);
+            obj.transform.SetParent(parent,false);
+            var body=obj.AddComponent<Rigidbody>();
+            var prop=obj.AddComponent<PhysicalGraspBody>();
+            var geo=obj.AddComponent<GraspGeometryTarget>();
+            geo.targetId=label;
+            geo.objectId=prop.objectId=id;
+            geo.shape=id==11 ? GraspGeometryTarget.SurfaceShape.Box : GraspGeometryTarget.SurfaceShape.Cylinder;
+            geo.boxSizeM=size;
+            geo.cylinderHeightM=size.y;
+            geo.cylinderRadiusM=size.x*.5f;
+            var part=Detail(obj.transform,id==11?PrimitiveType.Cube:PrimitiveType.Cylinder,"Surface",
+                Vector3.zero,id==11?size:new Vector3(size.x,size.y*.5f,size.z),
+                CreateMaterial(label+"_Surface",id==11?Color.white:new Color(.15f,.34f,.8f)));
+            if(id==11) geo.sceneCollider=part.AddComponent<BoxCollider>();
+            else
             {
-                GameObject pip = GameObject.CreatePrimitive(
-                    PrimitiveType.Sphere);
-                pip.name = "Pip";
-                pip.transform.SetParent(die.transform, false);
-                Vector3 local = faceNormal * (face + pipRadius * 0.2f);
-                Vector3 side = faceNormal == Vector3.right ||
-                               faceNormal == Vector3.left
-                    ? Vector3.forward
-                    : Vector3.right;
-                pip.transform.localPosition = local +
-                    side * offset.x + Vector3.up * offset.y;
-                pip.transform.localScale = new Vector3(pipRadius * 2f,
-                    pipRadius * 2f, pipRadius * 2f);
-                pip.GetComponent<Renderer>().sharedMaterial = pipMaterial;
+                var col=part.AddComponent<MeshCollider>();
+                col.sharedMesh=part.GetComponent<MeshFilter>().sharedMesh;
+                col.convex=true;
+                geo.sceneCollider=col;
             }
+            geo.sceneCollider.contactOffset=.0004f;
+            prop.colliders=new[]{geo.sceneCollider};
+            prop.massKg=body.mass=id==11?.05f:.02f;
+            prop.body=body;
+            prop.linearSpring=1600;
+            prop.linearDamper=12;
+            prop.angularSpring=.03f;
+            prop.angularDamper=.001f;
+            prop.maxTorqueNm=.015f;
+            prop.maxForceN=10;
+            prop.maxSlipM=.012f;
+            if(!geo.TryValidate(out var error)) throw new InvalidOperationException(error);
+            obj.SetActive(false);
+            return prop;
         }
 
-        static Vector2[] PipOffsets(int pipCount, float halfExtent)
+        static PhysicalGraspBody CreateDie(Transform parent,float sizeM)
         {
-            float spread = halfExtent * 0.5f;
-            switch (pipCount)
+            var prop=Training(parent,"InHand_Die",11,Vector3.one*sizeM);
+            var material=CreateMaterial("Die pips",Color.black);
+            for(int face=1;face<=6;face++)
             {
-                case 2:
-                    return new[]
-                    {
-                        new Vector2(-spread, spread * 0.6f),
-                        new Vector2(spread, -spread * 0.6f),
-                    };
-                case 3:
-                    return new[]
-                    {
-                        new Vector2(-spread, spread),
-                        new Vector2(0f, 0f),
-                        new Vector2(spread, -spread),
-                    };
-                case 5:
-                    return new[]
-                    {
-                        new Vector2(-spread, spread),
-                        new Vector2(spread, spread),
-                        new Vector2(0f, 0f),
-                        new Vector2(-spread, -spread),
-                        new Vector2(spread, -spread),
-                    };
-                default:
-                    return new[] { Vector2.zero };
+                var n=InHandOperatorRuntime.FaceNormal(face);
+                var u=Vector3.Cross(n,Mathf.Abs(n.y)>.5f?Vector3.right:Vector3.up).normalized;
+                var v=Vector3.Cross(n,u);
+                void Pip(int x,int y) => Detail(prop.transform,PrimitiveType.Sphere,"Pip "+face,
+                    n*(sizeM*.5f)+.011f*(x*u+y*v),Vector3.one*.005f,material);
+                if(face%2==1) Pip(0,0);
+                if(face>=2) { Pip(1,1); Pip(-1,-1); }
+                if(face>=4) { Pip(-1,1); Pip(1,-1); }
+                if(face==6) { Pip(1,0); Pip(-1,0); }
             }
+            return prop;
         }
 
-        /// <summary>
-        /// r4 (2026-12-11 spec): builds the grip-training pen - a thin
-        /// cylinder with two contrasting grip bands. The bands are the
-        /// visible markers the operator shifts between; success reads
-        /// the pen displacement relative to the palm across the band
-        /// separation.
-        /// </summary>
-        static PhysicalGraspBody CreatePen(Transform parent, float lengthM)
+        static PhysicalGraspBody CreatePen(Transform parent,float lengthM)
         {
-            GameObject pen = GameObject.CreatePrimitive(
-                PrimitiveType.Cylinder);
-            pen.name = "InHand_Pen";
-            pen.transform.SetParent(parent, false);
-            pen.transform.position = new Vector3(.28f, lengthM*.5f+.005f, .405f);
-            // Unity cylinder axis is Y; lay the pen along X for a
-            // natural pencil grip
-            pen.transform.localScale = new Vector3(lengthM, 0.004f, 0.004f);
-            pen.transform.rotation = Quaternion.Euler(0f, 0f, -90f);
-            pen.GetComponent<Renderer>().sharedMaterial =
-                CreateMaterial("R19_PenMaterial",
-                    new Color(0.85f, 0.30f, 0.20f));
-            Rigidbody body = pen.AddComponent<Rigidbody>();
-            body.mass = 0.02f;
-            body.useGravity = true;
-            body.interpolation = RigidbodyInterpolation.Interpolate;
-            body.collisionDetectionMode =
-                CollisionDetectionMode.ContinuousDynamic;
-
-            Material bandMaterial = CreateMaterial("R19_PenBandMaterial",
-                new Color(0.95f, 0.85f, 0.15f));
-            float halfLength = lengthM * 0.5f;
-            for (int band = 0; band < 2; band++)
-            {
-                GameObject ring = GameObject.CreatePrimitive(
-                    PrimitiveType.Cylinder);
-                ring.name = "GripBand" + band;
-                ring.transform.SetParent(pen.transform, false);
-                float x = halfLength * (band == 0 ? -0.30f : 0.30f);
-                ring.transform.localPosition = new Vector3(x, 0f, 0f);
-                ring.transform.localScale = new Vector3(0.06f, 0.12f, 0.06f);
-                ring.transform.rotation = Quaternion.identity;
-                ring.GetComponent<Renderer>().sharedMaterial =
-                    bandMaterial;
-            }
-
-            var profile = pen.AddComponent<PhysicalGraspBody>();
-            profile.objectId = 12;
-            profile.body = body;
-            profile.colliders = pen.GetComponentsInChildren<Collider>()
-                .Where(value => value != null && !value.isTrigger).ToArray();
-            var graspTarget = pen.AddComponent<GraspGeometryTarget>();
-            graspTarget.objectId = profile.objectId;
-            graspTarget.targetId = "inhand_pen";
-            graspTarget.shape = GraspGeometryTarget.SurfaceShape.Cylinder;
-            graspTarget.cylinderRadiusM = 0.004f;
-            graspTarget.cylinderHeightM = lengthM;
-            return profile;
+            var prop=Training(parent,"InHand_Pen",12,new Vector3(.008f,lengthM,.008f));
+            var material=CreateMaterial("Pen bands",Color.yellow);
+            foreach(float y in new[]{-.03f,.03f})
+                Detail(prop.transform,PrimitiveType.Cylinder,y<0?"Band A":"Band B",
+                    Vector3.up*y,new Vector3(.0082f,.001f,.0082f),material);
+            return prop;
         }
 
-        /// <summary>
-        /// r4: attaches the real-time operator runtime to the lab root
-        /// and wires the accepted chain references plus the two
-        /// training bodies.
-        /// </summary>
         static void CreateOperatorRuntime(Transform root,
             PhysicalGraspLabDriver physicalDriver, PhysicalGraspBody die,
             PhysicalGraspBody pen)

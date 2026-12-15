@@ -1,25 +1,5 @@
-// GLM in-hand fix (2026-12-11): the REAL-TIME operator layer for the
-// accepted R19 PhysicalGraspLab scene. The r19 lab chain is REPLAY
-// driven; this component adds the missing live player path on top of
-// the SAME accepted seams: keyboard finger curls -> authorized frames
-// -> host -> router -> composer -> claimed driver bones -> skin
-// contact -> palm-relative executor targets. No direct transform
-// writes, no second contact state, no scoring authority.
-//
-// Two player-visible training actions (spec 2026-12-11):
-//   1. Single-hand dice flip - a large-pip die starts showing 2; the
-//      player tips it across the fingers with thumb/index gaiting
-//      until the 3 face is UP. Success = the die ROTATION relative to
-//      the player's palm crossing the 90-degree gate while the palm
-//      itself stays level (wrist carrying the die cannot score).
-//   2. Single-hand pen re-grip - a pen with two visible grip bands.
-//      The player shifts the pen through finger gaiting so the HELD
-//      BAND marker moves from band A to band B. Success = the pen
-//      TRANSLATION relative to the palm crossing the band distance
-//      while the palm-relative grip stays live (moving the whole hand
-//      with the pen cannot score).
-// Both actions support mid-action pause (reverse the gait), reversal
-// (walk back), and release (open all fingers -> gravity drop).
+using Neuralife.VirtualHand.Interaction;
+using Neuralife.VirtualHand.Interaction.Geometry;
 using System;
 using System.Collections.Generic;
 using UnityEngine;
@@ -79,6 +59,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             Achieved = 2,
             Dropped = 3,
             TimedOut = 4,
+            Ready = 5,
+            Released = 6,
         }
 
         /// <summary>One finger-curl axis the operator key drives. The
@@ -110,14 +92,33 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         public bool OperatorActed { get; private set; }
 
         PhysicalGraspBody _held;
-        Quaternion _palmAtArm = Quaternion.identity;
-        bool _palmAtArmValid;
-        float _nextFrameTime;
-        readonly float[] _curls = new float[5];
-        readonly bool[] _contacting = new bool[5];
-        int _heldBand;
-
-        static readonly int[] PushFingers = { 0, 1, 2 };
+        Quaternion initial;
+        ulong generation;
+        float since,first;
+        bool bandA,alternated;
+        int support,stable;
+        SeatedHandSide side=SeatedHandSide.Right;
+        public static Vector3 FaceNormal(int face)
+        {
+            switch(face)
+            {
+                case 1:return Vector3.down;
+                case 2:return Vector3.right;
+                case 3:return Vector3.forward;
+                case 4:return Vector3.back;
+                case 5:return Vector3.left;
+                case 6:return Vector3.up;
+                default:return Vector3.zero;
+            }
+        }
+        public static int TopFace(Quaternion orientation,Vector3 gravity)
+        {
+            for(int i=1;i<=6;i++)
+                if(Vector3.Dot(orientation*FaceNormal(i),-gravity.normalized)>.96f) return i;
+            return 0;
+        }
+        public static float RelativeAngle(Quaternion initialRelative,Quaternion palm,Quaternion body) =>
+            Quaternion.Angle(initialRelative,Quaternion.Inverse(palm)*body);
 
         void Start()
         {
@@ -155,259 +156,158 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             };
         }
 
-        /// <summary>Starts the selected training action. The operator
-        /// picks up the training body through the authorized grasp
-        /// chain; the phase goes Holding once a binding exists.</summary>
         public bool StartAction(TrainingAction action)
         {
             Initialize();
-            Action = action;
-            _held = action == TrainingAction.DiceFlip ? die : pen;
-            if (_held == null || _held.body == null)
-            {
-                LastRefusal = "training-body-missing";
-                return false;
-            }
-            ResetGauges();
-            OperatorActed = false;
-            // the operator starts mid-grip: the thumb and index already
-            // hold the body (an all-open hand IS the release gesture)
-            _curls[0] = 0.6f;
-            _curls[1] = 0.6f;
-            OperatorRunning = true;
-            Phase = OperatorPhase.Holding;
-            LastRefusal = string.Empty;
+            if(!Enum.IsDefined(typeof(TrainingAction),action)) return false;
+            if(physicalLab.ManualMode) physicalLab.UsePresetMode();
+            Action=action;
+            _held=action==TrainingAction.DiceFlip?die:pen;
+            if(!_held || !_held.body || !_held.TryGetComponent<GraspGeometryTarget>(out var geo) ||
+                !geo.TryValidate(out _) || !physicalLab.DeskTable) return false;
+            Bounds b=physicalLab.DeskTable.bounds;
+            _held.gameObject.SetActive(true);
+            _held.transform.SetPositionAndRotation(new Vector3(b.center.x+.14f,b.max.y+geo.DimensionsM.y*.5f,b.min.z+.20f),Quaternion.identity);
+            _held.body.position=_held.transform.position;
+            _held.body.rotation=Quaternion.identity;
+            if(!physicalLab.StartManualMode(new[]{_held})) { _held.gameObject.SetActive(false); return false; }
+            physicalLab.ManualStepCompleted+=Step;
+            physicalLab.ManualStopping+=Clear;
+            Phase=OperatorPhase.Ready;
+            OperatorRunning=true;
+            OperatorActed=bandA=alternated=false;
+            stable=support=PipShownOnTop=0;
+            AccumulatedFlipDeg=GripShiftM=0;
+            generation=0;
+            side=SeatedHandSide.Right;
+            LastRefusal="waiting_for_opposing_contact";
             return true;
         }
 
-        public void StopAction()
+        void Clear()
         {
-            OperatorRunning = false;
-            Phase = OperatorPhase.Idle;
+            physicalLab.ManualStopping-=Clear;
+            physicalLab.ManualStepCompleted-=Step;
+            if(_held) _held.gameObject.SetActive(false);
+            _held=null;
+            OperatorRunning=OperatorActed=false;
+            Phase=OperatorPhase.Idle;
         }
-
-        void ResetGauges()
-        {
-            AccumulatedFlipDeg = 0f;
-            GripShiftM = 0f;
-            PipShownOnTop = 2;
-            _palmAtArmValid = false;
-            _heldBand = 0;
-        }
-
+        void OnDisable() { if(_held && physicalLab) StopAction(); }
+        public void StopAction() { if(_held && physicalLab) physicalLab.UsePresetMode(); }
         void Update()
         {
-            if (!OperatorRunning || _held == null)
-                return;
-            if (Input.anyKeyDown)
-                ApplyKeys();
-            DriveRigFingers();
-            if (Time.unscaledTime < _nextFrameTime)
-                return;
-            _nextFrameTime = Time.unscaledTime + fingerStepIntervalS;
-
-            Pose palm = CapturePalm();
-            if (!_palmAtArmValid)
-            {
-                _palmAtArm = palm.rotation;
-                _palmAtArmValid = true;
-            }
-
-            UpdateContacting();
-            // the release gesture ALWAYS wins: an all-open hand is an
-            // explicit drop intent and outranks every success gate
-            if (AllFingersOpen())
-            {
-                Release();
-                return;
-            }
-
-            // the success gates stay dormant until the operator has
-            // actually driven a documented key: settling physics cannot
-            // score an achievement the player did not perform
-            if (OperatorActed)
-            {
-                // a held-still body has residual physics wobble; the
-                // gate only counts achievement while the die/pen is
-                // actually MOVING relative to the palm - a held-still
-                // pose therefore stays paused, never scored
-                if (_held.body.angularVelocity.magnitude < 0.35f &&
-                    _held.body.velocity.magnitude < 0.05f)
-                    return;
-                switch (Action)
-                {
-                    case TrainingAction.DiceFlip:
-                        UpdateDiceFlip(palm);
-                        break;
-                    case TrainingAction.PenRegrip:
-                        UpdatePenRegrip(palm);
-                        break;
-                }
-
-            }
+            if(!OperatorRunning) return;
+            foreach(var binding in fingerBindings)
+                if(Input.GetKeyDown(binding.key)) ApplyFinger(binding.fingerIndex,binding.curlDelta);
+            if(Input.GetKeyDown(KeyCode.Space)) PressKey(OperatorKey.ReleaseAll);
         }
-
-        /// <summary>r4: writes the operator curl state through the
-        /// ACCEPTED store seam (HandRigDriver.SetControls) - the same
-        /// 20-control contract the router/composer chain consumes.
-        /// Control layout: thumb chain 0..2, spread slots 3/7/11/15/19
-        /// at the neutral 0.5, per-finger flexion triples at
-        /// FlexionControlIndices.</summary>
-        void DriveRigFingers()
+        public void ApplyFinger(int digit,float delta)
         {
-            var sampler = contactDriver.handSamplers[0];
-            if (sampler == null || sampler.handDriver == null)
-                return;
-            var controls = new float[HandJointLab.ControlChannelCount];
-            for (int i = 3; i < 20; i += 4)
-                controls[i] = HandJointLab.NeutralSpread;
-            // per-finger flexion CHANNELS: thumb 0..2, index 3..5,
-            // middle 6..8, ring 9..11, little 12..14 (the 15-channel
-            // FlexionControlIndices blocks)
-            for (int finger = 0; finger < 5; finger++)
+            if(!OperatorRunning || digit<0 || digit>=5 || float.IsNaN(delta) || float.IsInfinity(delta)) return;
+            var arms=physicalLab.ManualArms;
+            for(int i=0;i<3;i++)
             {
-                float curl = _curls[finger];
-                for (int joint = 0; joint < 3; joint++)
-                    controls[HandJointLab.FlexionControlIndices[
-                        finger * 3 + joint]] = curl;
+                int index=digit*4+i;
+                float value=Mathf.Clamp01(arms.GetHandControlValue(side,index)+delta);
+                if(arms.TrySetHandControl(side,index,value)) OperatorActed=true;
             }
-            sampler.handDriver.SetControls(controls);
+            contactDriver.ManualIntent[side==SeatedHandSide.Left?0:1]=true;
         }
-
-        void ApplyKeys()
-        {
-            foreach (var binding in fingerBindings)
-            {
-                float delta = 0f;
-                if (Input.GetKeyDown(binding.key))
-                    delta = binding.curlDelta;
-                if (delta == 0f)
-                    continue;
-                _curls[binding.fingerIndex] =
-                    Mathf.Clamp01(_curls[binding.fingerIndex] + delta);
-            }
-        }
-
-        /// <summary>One documented operator action. Editor manual demo,
-        /// automated replay and tests all drive THIS seam.</summary>
         public void PressKey(OperatorKey key)
         {
-            switch (key)
+            if(!OperatorRunning) return;
+            switch(key)
             {
-                case OperatorKey.DiceTipPush:
-                    // the thumb pushes: index/middle relax while the
-                    // thumb curls onto the face
-                    _curls[0] = Mathf.Clamp01(_curls[0] + 0.2f);
-                    _curls[1] = Mathf.Clamp01(_curls[1] - 0.1f);
-                    _curls[2] = Mathf.Clamp01(_curls[2] - 0.1f);
-                    break;
-                case OperatorKey.DiceRepositionForward:
-                    // index/middle gait forward while the thumb holds
-                    _curls[1] = Mathf.Clamp01(_curls[1] + 0.25f);
-                    _curls[2] = Mathf.Clamp01(_curls[2] + 0.25f);
-                    _curls[0] = Mathf.Clamp01(_curls[0] - 0.15f);
-                    break;
-                case OperatorKey.PenWalkFwd:
-                    // alternate the index and middle grips forward
-                    _curls[1] = Mathf.Clamp01(_curls[1] + 0.3f);
-                    _curls[2] = Mathf.Clamp01(_curls[2] - 0.3f);
-                    break;
-                case OperatorKey.PenWalkBack:
-                    _curls[2] = Mathf.Clamp01(_curls[2] + 0.3f);
-                    _curls[1] = Mathf.Clamp01(_curls[1] - 0.3f);
-                    break;
+                case OperatorKey.DiceTipPush: ApplyFinger(0,.25f); break;
+                case OperatorKey.DiceRepositionForward: ApplyFinger(1,.25f); ApplyFinger(2,.25f); break;
+                case OperatorKey.PenWalkFwd: ApplyFinger(1,.25f); ApplyFinger(2,-.25f); break;
+                case OperatorKey.PenWalkBack: ApplyFinger(2,.25f); ApplyFinger(1,-.25f); break;
                 case OperatorKey.ReleaseAll:
-                    for (int i = 0; i < 5; i++)
-                        _curls[i] = 0f;
-                    // the explicit release resets the trial intent: the
-                    // gates re-dormant until the next manipulation key
-                    OperatorActed = false;
-                    return;
+                    for(int i=0;i<5;i++) ApplyFinger(i,-1);
+                    Finish(OperatorPhase.Released,"intentional_release");
+                    break;
             }
-            OperatorActed = true;
-            LastRefusal = string.Empty;
+        }
+        void Finish(OperatorPhase phase,string reason)
+        {
+            contactDriver.ManualIntent[0]=contactDriver.ManualIntent[1]=false;
+            Phase=phase;
+            LastRefusal=reason;
+            OperatorRunning=false;
         }
 
-        bool AllFingersOpen()
+        void Step(PhysicalGraspLabDriver lab)
         {
-            for (int i = 0; i < 5; i++)
-                if (_curls[i] > 0.05f)
-                    return false;
-            return true;
-        }
-
-        void Release()
-        {
-            if (_held != null && _held.body != null)
-                _held.body.useGravity = true;
-            executor.ReleaseAll();
-            Phase = OperatorPhase.Dropped;
-            OperatorRunning = false;
-            LastRefusal = "released";
-        }
-
-        Pose CapturePalm()
-        {
-            Transform palm = contactDriver.handSamplers[0].PalmReference;
-            return new Pose(palm.position, palm.rotation);
-        }
-
-        void UpdateContacting()
-        {
-            // the same 0.05 routed-control threshold the accepted
-            // composer contract uses: a finger is "on the object" when
-            // its curl is meaningfully engaged
-            for (int i = 0; i < 5; i++)
-                _contacting[i] = _curls[i] > 0.05f;
-        }
-
-        void UpdateDiceFlip(Pose palm)
-        {
-            // success gate 1: the palm stays level - a whole-wrist
-            // carry rotates the PALM too and cannot score
-            float palmDeviation = Quaternion.Angle(
-                _palmAtArm, palm.rotation);
-            if (palmDeviation > palmLevelToleranceDeg)
+            if(!OperatorRunning) return;
+            var body=_held.body;
+            if(Action==TrainingAction.DiceFlip) PipShownOnTop=body.angularVelocity.magnitude<.25f?
+                TopFace(body.rotation,Physics.gravity):0;
+            int id=_held.objectId;
+            if(!lab.TryGetManualGraspFeedback(id,out var feedback) || !feedback.Owner.HasValue ||
+               !executor.TryGetBinding(id,out var b) || !b.Valid ||
+               !contactDriver.TryGetLatestAuthorizedPalm(b.OwnerHand,out _,out Pose palm,out _) ||
+               !contactDriver.TryGetManualGraspProximity(b.OwnerHand,id,out var contact) || contact.SupportMask==0)
             {
-                LastRefusal = "wrist_carry_detected";
+                if(generation!=0) Finish(OperatorPhase.Dropped,"lost_support");
                 return;
             }
-            // success gate 2: the die rotation RELATIVE to the palm
-            Quaternion dieRelative = Quaternion.Inverse(palm.rotation) *
-                                      _held.body.rotation;
-            float relative = Quaternion.Angle(_palmAtArm * Quaternion.identity,
-                dieRelative);
-            AccumulatedFlipDeg = relative;
-            // pip bookkeeping: the flipped face index walks 2 -> 3
-            int pips = Mathf.Clamp(2 + Mathf.RoundToInt(
-                AccumulatedFlipDeg / diceFlipSuccessDeg), 2, 3);
-            PipShownOnTop = pips;
-            if (AccumulatedFlipDeg >= diceFlipSuccessDeg &&
-                _heldBand == 0)
+            side=b.OwnerHand==FingerContactHand.Left?SeatedHandSide.Left:SeatedHandSide.Right;
+            if(generation!=b.BindingGeneration)
             {
-                PipShownOnTop = 3;
-                Phase = OperatorPhase.Achieved;
-                OperatorRunning = false;
-                LastRefusal = string.Empty;
+                generation=b.BindingGeneration;
+                initial=Quaternion.Inverse(palm.rotation)*body.rotation;
+                Phase=OperatorPhase.Holding;
+                LastRefusal="";
+                bandA=alternated=false;
+                stable=0;
+                since=Time.fixedTime;
             }
+            if(Time.fixedTime-since>maxHoldSeconds){Finish(OperatorPhase.TimedOut,"timeout");return;}
+            bool ok=false;
+            if(Action==TrainingAction.DiceFlip)
+            {
+                AccumulatedFlipDeg=RelativeAngle(initial,palm.rotation,body.rotation);
+                ok=AccumulatedFlipDeg>=diceFlipSuccessDeg && PipShownOnTop==3;
+            }
+            else
+            {
+                float value=0;
+                int count=0;
+                for(int i=0;i<5;i++) if((contact.SupportMask&(1<<i))!=0)
+                {
+                    value+=contact.Sample(i).Surface.ObjectLocalPositionM.y;
+                    count++;
+                }
+                if(count<2){stable=0;return;}
+                value/=count;
+                float band=penBandSeparationM*.5f;
+                if(!bandA && Mathf.Abs(value+band)<.003f){first=value;bandA=true;support=contact.SupportMask;}
+                if(bandA)
+                {
+                    if(contact.SupportMask!=support) alternated=true;
+                    GripShiftM=value-first;
+                    ok=alternated && Mathf.Abs(value-band)<.003f && GripShiftM>=penBandSeparationM;
+                }
+            }
+            stable=ok && OperatorActed && feedback.State==ManualGraspState.Lifted ? stable+1 : 0;
+            if(stable>=8) Phase=OperatorPhase.Achieved;
         }
-
-        void UpdatePenRegrip(Pose palm)
+        void OnGUI()
         {
-            // the held band marker rides the pen; the shift is measured
-            // palm-relative so carrying the whole hand cannot score
-            Vector3 palmLocal = Quaternion.Inverse(palm.rotation) *
-                                (_held.body.position - palm.position);
-            GripShiftM = palmLocal.magnitude - (_heldBand == 0
-                ? 0f : penBandSeparationM);
-            float crossed = Mathf.Abs(GripShiftM);
-            if (crossed >= penBandSeparationM)
+            if(!physicalLab || !physicalLab.isActiveAndEnabled) return;
+            GUILayout.BeginArea(new Rect(Screen.width-390,Screen.height-113,380,110),GUI.skin.box);
+            GUILayout.BeginHorizontal();
+            if(GUILayout.Button("Die")) StartAction(TrainingAction.DiceFlip);
+            if(GUILayout.Button("Pen")) StartAction(TrainingAction.PenRegrip);
+            if(_held && GUILayout.Button("Exit")) StopAction();
+            GUILayout.EndHorizontal();
+            if(_held)
             {
-                _heldBand = 1;
-                Phase = OperatorPhase.Achieved;
-                OperatorRunning = false;
-                LastRefusal = string.Empty;
+                GUILayout.Label($"J I K / U O L   •   Space release   •   {Phase}   {LastRefusal}");
+                GUILayout.Label($"Top {(PipShownOnTop==0?"?":PipShownOnTop.ToString())}  /  {AccumulatedFlipDeg:F1}°   •   {GripShiftM*1000:F1} mm");
             }
+            GUILayout.EndArea();
         }
     }
 }

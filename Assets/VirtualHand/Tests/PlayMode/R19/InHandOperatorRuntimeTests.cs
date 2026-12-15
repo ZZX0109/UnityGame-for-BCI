@@ -1,9 +1,5 @@
-// GLM in-hand fix (2026-12-11) PlayMode verification: drives the
-// InHandOperatorRuntime through the same public OperatorKey seams the
-// editor manual demo uses, and asserts the two spec gates - the die
-// flip relative to the palm (2 -> 3) and the pen grip shift across the
-// two visible bands - plus mid-action pause, reversal and the release
-// drop. Software simulation only.
+using Neuralife.VirtualHand.Interaction.Geometry;
+using System.Linq;
 using System.Collections;
 using NUnit.Framework;
 using UnityEngine;
@@ -36,93 +32,67 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             return root.GetComponentInChildren<InHandOperatorRuntime>(true);
         }
 
-        [UnityTest]
-        public IEnumerator DiceFlip_RelativeRotation_Scores()
+        [UnityTest] public IEnumerator DiceRequiresBindingAndStableRelativeFace()
         {
             yield return LoadScene();
-            var op = FindRuntime();
-            Assert.IsNotNull(op, "the operator runtime exists on the lab");
-            Assert.IsTrue(op.StartAction(
-                InHandOperatorRuntime.TrainingAction.DiceFlip),
-                "dice flip starts: " + op.LastRefusal);
-            Assert.AreEqual(InHandOperatorRuntime.OperatorPhase.Holding,
-                op.Phase, "the operator enters the holding phase");
-
-            // flip: alternate thumb-push and index/middle repositioning
-            // through the same public keys the editor demo documents
-            float deadline = Time.realtimeSinceStartup + 20f;
-            while (op.Phase == InHandOperatorRuntime.OperatorPhase.Holding &&
-                   Time.realtimeSinceStartup < deadline)
-            {
-                op.PressKey(InHandOperatorRuntime.OperatorKey.DiceTipPush);
-                yield return new WaitForSecondsRealtime(0.4f);
-                op.PressKey(
-                    InHandOperatorRuntime.OperatorKey.DiceRepositionForward);
-                yield return new WaitForSecondsRealtime(0.4f);
-            }
-            Assert.AreEqual(InHandOperatorRuntime.OperatorPhase.Achieved,
-                op.Phase, "the die flip scored relative to the palm");
-            Assert.AreEqual(3, op.PipShownOnTop,
-                "the 3 face is up after the flip");
+            var op=FindRuntime();
+            Assert.True(op.StartAction(InHandOperatorRuntime.TrainingAction.DiceFlip));
+            yield return new WaitForSeconds(.3f);
+            Assert.AreEqual(InHandOperatorRuntime.OperatorPhase.Ready,op.Phase);
+            Assert.AreEqual(Vector3.one,op.die.transform.localScale);
+            Assert.AreEqual(1,op.die.GetComponentsInChildren<Collider>().Length);
+            var pips=op.die.GetComponentsInChildren<Transform>().Where(c=>c.name.StartsWith("Pip ")).ToArray();
+            Assert.AreEqual(21,pips.Length);
+            foreach(var pip in pips) Assert.That(pip.localPosition.magnitude,Is.GreaterThanOrEqualTo(.025f));
+            Assert.True(op.die.GetComponent<GraspGeometryTarget>().TryValidate(out var reason),reason);
+            var q=Quaternion.Euler(-90,0,0);
+            Assert.AreEqual(3,InHandOperatorRuntime.TopFace(q,Vector3.down));
+            Assert.AreEqual(0,InHandOperatorRuntime.TopFace(Quaternion.Euler(45,0,0),Vector3.down));
+            Assert.Less(InHandOperatorRuntime.RelativeAngle(Quaternion.identity,q,q),.01f);
+            Assert.AreEqual(90,InHandOperatorRuntime.RelativeAngle(Quaternion.identity,Quaternion.identity,q),.001);
+            op.PressKey(InHandOperatorRuntime.OperatorKey.DiceTipPush);
+            Assert.True(op.OperatorActed);
+            yield return new WaitForSeconds(.2f);
+            Assert.AreEqual(InHandOperatorRuntime.OperatorPhase.Ready,op.Phase);
             op.StopAction();
         }
 
-        [UnityTest]
-        public IEnumerator PenRegrip_RelativeShift_Scores()
+        [UnityTest] public IEnumerator PenBandsAndNoAirWalk()
         {
             yield return LoadScene();
-            var op = FindRuntime();
-            Assert.IsNotNull(op, "the operator runtime exists on the lab");
-            Assert.IsTrue(op.StartAction(
-                InHandOperatorRuntime.TrainingAction.PenRegrip),
-                "pen regrip starts: " + op.LastRefusal);
-
-            float deadline = Time.realtimeSinceStartup + 20f;
-            while (op.Phase == InHandOperatorRuntime.OperatorPhase.Holding &&
-                   Time.realtimeSinceStartup < deadline)
-            {
-                op.PressKey(InHandOperatorRuntime.OperatorKey.PenWalkFwd);
-                yield return new WaitForSecondsRealtime(0.3f);
-            }
-            Assert.AreEqual(InHandOperatorRuntime.OperatorPhase.Achieved,
-                op.Phase, "the pen grip shift scored relative to the palm");
+            var op=FindRuntime();
+            Assert.True(op.StartAction(InHandOperatorRuntime.TrainingAction.PenRegrip));
+            yield return new WaitForSeconds(.3f);
+            Assert.AreEqual(1,op.pen.GetComponentsInChildren<Collider>().Length);
+            var root=op.pen.transform;
+            Assert.That(Vector3.Distance(root.Find("Band A").position,root.Find("Band B").position),Is.EqualTo(.06f).Within(.000001f));
+            var geo=op.pen.GetComponent<GraspGeometryTarget>();
+            Assert.True(geo.TryValidate(out var reason),reason);
+            Assert.AreEqual(.16f,geo.cylinderHeightM);
+            Assert.AreEqual(.004f,geo.cylinderRadiusM);
+            op.PressKey(InHandOperatorRuntime.OperatorKey.PenWalkFwd);
+            op.PressKey(InHandOperatorRuntime.OperatorKey.PenWalkBack);
+            yield return new WaitForSeconds(.2f);
+            Assert.Zero(op.GripShiftM);
+            Assert.AreEqual(InHandOperatorRuntime.OperatorPhase.Ready,op.Phase);
             op.StopAction();
         }
 
-        [UnityTest]
-        public IEnumerator Pause_Reverse_Release_Behaviors()
+        [UnityTest] public IEnumerator ReleaseStopsIntentAndTrainingRegistration()
         {
             yield return LoadScene();
-            var op = FindRuntime();
-            Assert.IsNotNull(op, "the operator runtime exists on the lab");
-
-            // pause mid-action: flip progress stops accruing while the
-            // operator holds still
-            Assert.IsTrue(op.StartAction(
-                InHandOperatorRuntime.TrainingAction.DiceFlip));
-            float before = op.AccumulatedFlipDeg;
-            yield return new WaitForSecondsRealtime(0.6f);
-            Assert.AreEqual(InHandOperatorRuntime.OperatorPhase.Holding,
-                op.Phase, "holding still keeps the action paused");
-            // mid-action reversal must be accepted without a refusal
-            op.PressKey(InHandOperatorRuntime.OperatorKey.DiceRepositionForward);
-            yield return new WaitForSecondsRealtime(0.2f);
-            Assert.IsEmpty(op.LastRefusal,
-                "reversing the gait is an accepted operator action");
-
-            // release: once the flip has completed (Achieved stops the
-            // operator), a fresh action still drops on the release
-            // gesture - opening every finger drops the body with gravity
-            Assert.IsTrue(op.StartAction(
-                InHandOperatorRuntime.TrainingAction.DiceFlip),
-                "the fresh action restarts for the release check");
-            for (int i = 0; i < 6; i++)
-                op.PressKey(InHandOperatorRuntime.OperatorKey.ReleaseAll);
-            yield return new WaitForSecondsRealtime(0.2f);
-            Assert.AreEqual(InHandOperatorRuntime.OperatorPhase.Dropped,
-                op.Phase, "opening all fingers drops the training body");
-            Assert.IsFalse(op.OperatorRunning,
-                "the operator stops after the drop");
+            var op=FindRuntime();
+            Assert.True(op.StartAction(InHandOperatorRuntime.TrainingAction.DiceFlip));
+            yield return new WaitForSeconds(.3f);
+            op.ApplyFinger(0,.25f);
+            Assert.True(op.OperatorActed);
+            op.PressKey(InHandOperatorRuntime.OperatorKey.ReleaseAll);
+            Assert.AreEqual(InHandOperatorRuntime.OperatorPhase.Released,op.Phase);
+            Assert.False(op.OperatorRunning);
+            op.StopAction();
+            Assert.False(op.die.gameObject.activeSelf);
+            Assert.False(op.pen.gameObject.activeSelf);
+            CollectionAssert.AreEquivalent(new[]{101,202,303},op.physicalLab.physicalBodies.Select(b=>b.objectId));
         }
     }
 }

@@ -1,0 +1,13 @@
+{
+  "tag": "props-a",
+  "shutdownTimeout": false,
+  "platform": "EditMode",
+  "assembly": "Neuralife.VirtualHand.Tests;Neuralife.EyeTracking.EditTests",
+  "filter": "",
+  "method": "Neuralife.VirtualHand.Editor.PhysicalGraspLabBuilder.RefreshTraining",
+  "target": "",
+  "head": "0664192491b61437635ef69692c5ff01645dc3a8",
+  "started": "2026-12-15T03:19:33.8018213Z",
+  "exitCode": 0,
+  "logSha256": "505C674E99AF0F713B0EE4E3B2F5F450B0EEC0877AEB1E7E5086E17EF71AF716"
+}
