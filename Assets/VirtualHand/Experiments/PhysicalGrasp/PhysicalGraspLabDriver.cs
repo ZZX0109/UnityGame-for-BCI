@@ -416,8 +416,16 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 executor.ReleaseAll();
         }
 
-        public bool StartManualMode()
+        public event Action<PhysicalGraspLabDriver> ManualStepCompleted;
+        public event Action ManualStopping;
+        public int ManualStep => _scenarioFixedStep;
+        public Transform ManualWrist(SeatedHandSide side) => _manualDesk?.Wrists[side==SeatedHandSide.Left?0:1];
+        public ElenaSkinContactSampler ManualSampler(SeatedHandSide side) => _manualDesk?.Samplers[side==SeatedHandSide.Left?0:1];
+        public IReadOnlyList<GraspGeometryTarget> ManualTargets => _manualDesk?.Targets;
+        public bool StartManualMode() => StartManualMode(null);
+        public bool StartManualMode(PhysicalGraspBody[] taskBodies)
         {
+            if (taskBodies != null && ManualMode) StopManualMode();
             if (ManualMode)
                 return true;
             Initialize();
@@ -433,7 +441,11 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             contactDriver.host.IsEnabled = false;
             foreach (var profile in physicalBodies)
                 profile.gameObject.SetActive(false);
-            _manualDesk = new ManualGraspDesk(manualArmsPrefab, practiceTable, targets, executor);
+            contactDriver.ManualIntent[0]=contactDriver.ManualIntent[1]=taskBodies==null;
+            _manualDesk = new ManualGraspDesk(manualArmsPrefab, practiceTable, targets, executor, taskBodies);
+            _propNames = taskBodies == null ? DeskProps : _manualDesk.Labels;
+            _manualTargetsByHand[0]=0;
+            _manualTargetsByHand[1]=Math.Min(1, _propNames.Length-1);
             executor.Initialize(_manualDesk.Bodies);
             foreach (var profile in _manualDesk.Bodies)
                 profile.body.interpolation = RigidbodyInterpolation.None;
@@ -476,6 +488,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             _manualDesk.Arms.maximumJointAccelerationDegPerSecondSquared = holding ? 125f : 720f;
             _manualDesk.ObserveGrasps();
             RecordBodies(null);
+            ManualStepCompleted?.Invoke(this);
         }
 
         public bool TryNudgeManualWrist(SeatedHandSide side, Vector3 offset) =>
@@ -503,6 +516,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         {
             if (!ManualMode)
                 return;
+            ManualStopping?.Invoke();
             contactDriver.EndManualGrasp();
             executor.ReleaseAll();
             _manualContactReady = false;
@@ -613,6 +627,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             Initialize();
             if (ManualMode)
             {
+                var menu = GetComponent<BilateralTaskMenu>();
+                if (menu && menu.ActiveSuite != null) { menu.RestartTask(); return; }
                 StopManualMode();
                 StartManualMode();
                 return;
@@ -904,6 +920,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                     continue;
                 }
 
+                if (ManualMode && TryGetComponent<BilateralTaskMenu>(out var menu))
+                    menu.CombineTraySupport(hand,ref pose);
                 state.HasObservation = true;
                 state.Identity = identity;
                 state.Pose = pose;
@@ -1966,6 +1984,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             { "左手夹住球", "左手抬球，右食指试触", "右手两指接稳",
               "左手松开，物权交给右手", "右手带球移动", "右手松开，球落回桌面" };
         static readonly string[] DeskPresets = { "左手捏球", "左 → 右交接" };
+        string[] _propNames;
         static readonly string[] DeskProps = { "蓝球", "黄球", "长方体", "圆柱" };
         static readonly string[] DeskStepLabels = { "0.5 mm", "1 mm", "5 mm", "20 mm" };
         static readonly float[] DeskStepsM = { 0.0005f, 0.001f, 0.005f, 0.020f };
@@ -2037,7 +2056,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 return;
             }
 
-            _manualTargetsByHand[hand] = GUILayout.Toolbar(_manualTargetsByHand[hand], DeskProps);
+            _manualTargetsByHand[hand] = GUILayout.Toolbar(_manualTargetsByHand[hand], _propNames);
             int target = _manualTargetsByHand[hand];
             int objectId = _manualDesk.Targets[target].objectId;
             _manualPosesByHand[hand] = GUILayout.Toolbar(_manualPosesByHand[hand], DeskGripPoses);
@@ -2127,7 +2146,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 GUI.contentColor = new Color(0.60f, 1f, 0.73f);
             else if (feedback.State == ManualGraspState.Holding)
                 GUI.contentColor = new Color(1f, 0.86f, 0.53f);
-            GUILayout.Label(DeskProps[target] + " " + ManualPropSize(_manualDesk.Targets[target]) + " · " + status,
+            GUILayout.Label(_propNames[target] + " " + ManualPropSize(_manualDesk.Targets[target]) + " · " + status,
                 _manualStateStyle);
             GUI.contentColor = previousColor;
 
@@ -2135,6 +2154,15 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 return;
             GUILayout.Label($"指腹距表面（mm）  拇 {Gap(FingerContactFinger.Thumb)}  食 {Gap(FingerContactFinger.Index)}  " +
                 $"中 {Gap(FingerContactFinger.Middle)}  无名 {Gap(FingerContactFinger.Ring)}  小 {Gap(FingerContactFinger.Little)}");
+            int touched = 0;
+            for (int d=0;d<5;d++)
+            {
+                float gap = contact.DistanceM((FingerContactFinger)d);
+                if (gap >= -.002f && gap <= .001f) touched |= 1 << d;
+            }
+            GUILayout.Label($"握持输入 {(contactDriver.ManualIntent[(int)hand] ? "允许" : "松开")} · 接触 {Convert.ToString(touched,2).PadLeft(5,'0')} 小→拇 · 物理约束");
+            if (touched != 0 && contact.SupportMask == 0)
+                GUILayout.Label(contact.RejectionReason.Length > 0 ? contact.RejectionReason : "缺少对向支撑");
             if (ShowDiagnostics)
                 GUILayout.Label($"手部网格到道具的最小有符号距离 {contact.MinimumSkinDistanceM * 1000f:F2} mm");
             if (feedback.State == ManualGraspState.Unheld || feedback.State == ManualGraspState.Placed)

@@ -1,0 +1,153 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="34" result="Passed" total="34" passed="34" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-15 03:08:31Z" end-time="2026-12-15 03:08:32Z" duration="0.1771215">
+  <test-suite type="TestSuite" id="1890" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="772" result="Passed" start-time="2026-12-15 03:08:31Z" end-time="2026-12-15 03:08:32Z" duration="0.177122" total="34" passed="34" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="2763" name="Neuralife.VirtualHand.Tests.dll" fullname="C:/Users/Ait/Desktop/Brain-computer Rehabilitation/HOI-20261215/Desktop/Library/ScriptAssemblies/Neuralife.VirtualHand.Tests.dll" runstate="Runnable" testcasecount="693" result="Passed" start-time="2026-12-15 03:08:31Z" end-time="2026-12-15 03:08:32Z" duration="0.166037" total="34" passed="34" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="9620" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+      </properties>
+      <test-suite type="TestSuite" id="2764" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="691" result="Passed" start-time="2026-12-15 03:08:31Z" end-time="2026-12-15 03:08:32Z" duration="0.163874" total="34" passed="34" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="2765" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="691" result="Passed" start-time="2026-12-15 03:08:31Z" end-time="2026-12-15 03:08:32Z" duration="0.160033" total="34" passed="34" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="2767" name="Tests" fullname="Neuralife.VirtualHand.Tests" runstate="Runnable" testcasecount="666" result="Passed" start-time="2026-12-15 03:08:31Z" end-time="2026-12-15 03:08:32Z" duration="0.157401" total="34" passed="34" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="2148" name="BilateralTaskSuiteTests" fullname="Neuralife.VirtualHand.Tests.BilateralTaskSuiteTests" classname="Neuralife.VirtualHand.Tests.BilateralTaskSuiteTests" runstate="Runnable" testcasecount="20" result="Passed" start-time="2026-12-15 03:08:31Z" end-time="2026-12-15 03:08:32Z" duration="0.102566" total="20" passed="20" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="ParameterizedMethod" id="2160" name="CapCrossing" fullname="Neuralife.VirtualHand.Tests.BilateralTaskSuiteTests.CapCrossing" classname="Neuralife.VirtualHand.Tests.BilateralTaskSuiteTests" runstate="Runnable" testcasecount="3" result="Passed" start-time="2026-12-15 03:08:32Z" end-time="2026-12-15 03:08:32Z" duration="0.035269" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="2157" name="CapCrossing(0,False,False)" fullname="Neuralife.VirtualHand.Tests.BilateralTaskSuiteTests.CapCrossing(0,False,False)" methodname="CapCrossing" classname="Neuralife.VirtualHand.Tests.BilateralTaskSuiteTests" runstate="Runnable" seed="1534945933" result="Passed" start-time="2026-12-15 03:08:32Z" end-time="2026-12-15 03:08:32Z" duration="0.023496" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2158" name="CapCrossing(0.002f,True,False)" fullname="Neuralife.VirtualHand.Tests.BilateralTaskSuiteTests.CapCrossing(0.002f,True,False)" methodname="CapCrossing" classname="Neuralife.VirtualHand.Tests.BilateralTaskSuiteTests" runstate="Runnable" seed="71384461" result="Passed" start-time="2026-12-15 03:08:32Z" end-time="2026-12-15 03:08:32Z" duration="0.003474" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2159" name="CapCrossing(0,True,True)" fullname="Neuralife.VirtualHand.Tests.BilateralTaskSuiteTests.CapCrossing(0,True,True)" methodname="CapCrossing" classname="Neuralife.VirtualHand.Tests.BilateralTaskSuiteTests" runstate="Runnable" seed="1054298803" result="Passed" start-time="2026-12-15 03:08:32Z" end-time="2026-12-15 03:08:32Z" duration="0.003138" asserts="0">
+                  <properties />
+                </test-case>
+              </test-suite>
+              <test-case id="2168" name="CupAboveDeskAndNotABox" fullname="Neuralife.VirtualHand.Tests.BilateralTaskSuiteTests.CupAboveDeskAndNotABox" methodname="CupAboveDeskAndNotABox" classname="Neuralife.VirtualHand.Tests.BilateralTaskSuiteTests" runstate="Runnable" seed="1506331344" result="Passed" start-time="2026-12-15 03:08:32Z" end-time="2026-12-15 03:08:32Z" duration="0.005795" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2153" name="PourPauseResume" fullname="Neuralife.VirtualHand.Tests.BilateralTaskSuiteTests.PourPauseResume" methodname="PourPauseResume" classname="Neuralife.VirtualHand.Tests.BilateralTaskSuiteTests" runstate="Runnable" seed="1489812017" result="Passed" start-time="2026-12-15 03:08:32Z" end-time="2026-12-15 03:08:32Z" duration="0.003847" asserts="0">
+                <properties />
+              </test-case>
+              <test-suite type="ParameterizedMethod" id="2152" name="RejectPour" fullname="Neuralife.VirtualHand.Tests.BilateralTaskSuiteTests.RejectPour" classname="Neuralife.VirtualHand.Tests.BilateralTaskSuiteTests" runstate="Runnable" testcasecount="3" result="Passed" start-time="2026-12-15 03:08:32Z" end-time="2026-12-15 03:08:32Z" duration="0.010117" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="2149" name="RejectPour(0,-0.02f,80)" fullname="Neuralife.VirtualHand.Tests.BilateralTaskSuiteTests.RejectPour(0,-0.02f,80)" methodname="RejectPour" classname="Neuralife.VirtualHand.Tests.BilateralTaskSuiteTests" runstate="Runnable" seed="629623166" result="Passed" start-time="2026-12-15 03:08:32Z" end-time="2026-12-15 03:08:32Z" duration="0.003137" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2150" name="RejectPour(0.04f,0.1f,80)" fullname="Neuralife.VirtualHand.Tests.BilateralTaskSuiteTests.RejectPour(0.04f,0.1f,80)" methodname="RejectPour" classname="Neuralife.VirtualHand.Tests.BilateralTaskSuiteTests" runstate="Runnable" seed="1133653079" result="Passed" start-time="2026-12-15 03:08:32Z" end-time="2026-12-15 03:08:32Z" duration="0.002645" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2151" name="RejectPour(0,0.1f,54)" fullname="Neuralife.VirtualHand.Tests.BilateralTaskSuiteTests.RejectPour(0,0.1f,54)" methodname="RejectPour" classname="Neuralife.VirtualHand.Tests.BilateralTaskSuiteTests" runstate="Runnable" seed="12443366" result="Passed" start-time="2026-12-15 03:08:32Z" end-time="2026-12-15 03:08:32Z" duration="0.002668" asserts="0">
+                  <properties />
+                </test-case>
+              </test-suite>
+              <test-suite type="ParameterizedMethod" id="2156" name="RelativeTurnsThenLift" fullname="Neuralife.VirtualHand.Tests.BilateralTaskSuiteTests.RelativeTurnsThenLift" classname="Neuralife.VirtualHand.Tests.BilateralTaskSuiteTests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-12-15 03:08:32Z" end-time="2026-12-15 03:08:32Z" duration="0.007532" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="2154" name="RelativeTurnsThenLift(False)" fullname="Neuralife.VirtualHand.Tests.BilateralTaskSuiteTests.RelativeTurnsThenLift(False)" methodname="RelativeTurnsThenLift" classname="Neuralife.VirtualHand.Tests.BilateralTaskSuiteTests" runstate="Runnable" seed="1159372827" result="Passed" start-time="2026-12-15 03:08:32Z" end-time="2026-12-15 03:08:32Z" duration="0.003767" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2155" name="RelativeTurnsThenLift(True)" fullname="Neuralife.VirtualHand.Tests.BilateralTaskSuiteTests.RelativeTurnsThenLift(True)" methodname="RelativeTurnsThenLift" classname="Neuralife.VirtualHand.Tests.BilateralTaskSuiteTests" runstate="Runnable" seed="283145700" result="Passed" start-time="2026-12-15 03:08:32Z" end-time="2026-12-15 03:08:32Z" duration="0.003092" asserts="0">
+                  <properties />
+                </test-case>
+              </test-suite>
+              <test-suite type="ParameterizedMethod" id="2174" name="ResetClearsMotionAndScore" fullname="Neuralife.VirtualHand.Tests.BilateralTaskSuiteTests.ResetClearsMotionAndScore" classname="Neuralife.VirtualHand.Tests.BilateralTaskSuiteTests" runstate="Runnable" testcasecount="5" result="Passed" start-time="2026-12-15 03:08:32Z" end-time="2026-12-15 03:08:32Z" duration="0.015402" total="5" passed="5" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="2169" name="ResetClearsMotionAndScore(PourMilk)" fullname="Neuralife.VirtualHand.Tests.BilateralTaskSuiteTests.ResetClearsMotionAndScore(PourMilk)" methodname="ResetClearsMotionAndScore" classname="Neuralife.VirtualHand.Tests.BilateralTaskSuiteTests" runstate="Runnable" seed="318873643" result="Passed" start-time="2026-12-15 03:08:32Z" end-time="2026-12-15 03:08:32Z" duration="0.003500" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2170" name="ResetClearsMotionAndScore(UnscrewLid)" fullname="Neuralife.VirtualHand.Tests.BilateralTaskSuiteTests.ResetClearsMotionAndScore(UnscrewLid)" methodname="ResetClearsMotionAndScore" classname="Neuralife.VirtualHand.Tests.BilateralTaskSuiteTests" runstate="Runnable" seed="1590074461" result="Passed" start-time="2026-12-15 03:08:32Z" end-time="2026-12-15 03:08:32Z" duration="0.002492" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2171" name="ResetClearsMotionAndScore(CapPen)" fullname="Neuralife.VirtualHand.Tests.BilateralTaskSuiteTests.ResetClearsMotionAndScore(CapPen)" methodname="ResetClearsMotionAndScore" classname="Neuralife.VirtualHand.Tests.BilateralTaskSuiteTests" runstate="Runnable" seed="911340495" result="Passed" start-time="2026-12-15 03:08:32Z" end-time="2026-12-15 03:08:32Z" duration="0.002418" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2172" name="ResetClearsMotionAndScore(CarryTray)" fullname="Neuralife.VirtualHand.Tests.BilateralTaskSuiteTests.ResetClearsMotionAndScore(CarryTray)" methodname="ResetClearsMotionAndScore" classname="Neuralife.VirtualHand.Tests.BilateralTaskSuiteTests" runstate="Runnable" seed="1612750254" result="Passed" start-time="2026-12-15 03:08:32Z" end-time="2026-12-15 03:08:32Z" duration="0.003177" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2173" name="ResetClearsMotionAndScore(CutPotato)" fullname="Neuralife.VirtualHand.Tests.BilateralTaskSuiteTests.ResetClearsMotionAndScore(CutPotato)" methodname="ResetClearsMotionAndScore" classname="Neuralife.VirtualHand.Tests.BilateralTaskSuiteTests" runstate="Runnable" seed="249622755" result="Passed" start-time="2026-12-15 03:08:32Z" end-time="2026-12-15 03:08:32Z" duration="0.002838" asserts="0">
+                  <properties />
+                </test-case>
+              </test-suite>
+              <test-suite type="ParameterizedMethod" id="2164" name="TrayRequiresTransportAndSupport" fullname="Neuralife.VirtualHand.Tests.BilateralTaskSuiteTests.TrayRequiresTransportAndSupport" classname="Neuralife.VirtualHand.Tests.BilateralTaskSuiteTests" runstate="Runnable" testcasecount="3" result="Passed" start-time="2026-12-15 03:08:32Z" end-time="2026-12-15 03:08:32Z" duration="0.011230" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="2161" name="TrayRequiresTransportAndSupport(False,False)" fullname="Neuralife.VirtualHand.Tests.BilateralTaskSuiteTests.TrayRequiresTransportAndSupport(False,False)" methodname="TrayRequiresTransportAndSupport" classname="Neuralife.VirtualHand.Tests.BilateralTaskSuiteTests" runstate="Runnable" seed="116554979" result="Passed" start-time="2026-12-15 03:08:32Z" end-time="2026-12-15 03:08:32Z" duration="0.005263" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2162" name="TrayRequiresTransportAndSupport(True,False)" fullname="Neuralife.VirtualHand.Tests.BilateralTaskSuiteTests.TrayRequiresTransportAndSupport(True,False)" methodname="TrayRequiresTransportAndSupport" classname="Neuralife.VirtualHand.Tests.BilateralTaskSuiteTests" runstate="Runnable" seed="2021492971" result="Passed" start-time="2026-12-15 03:08:32Z" end-time="2026-12-15 03:08:32Z" duration="0.002616" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2163" name="TrayRequiresTransportAndSupport(True,True)" fullname="Neuralife.VirtualHand.Tests.BilateralTaskSuiteTests.TrayRequiresTransportAndSupport(True,True)" methodname="TrayRequiresTransportAndSupport" classname="Neuralife.VirtualHand.Tests.BilateralTaskSuiteTests" runstate="Runnable" seed="1334425517" result="Passed" start-time="2026-12-15 03:08:32Z" end-time="2026-12-15 03:08:32Z" duration="0.002535" asserts="0">
+                  <properties />
+                </test-case>
+              </test-suite>
+              <test-suite type="ParameterizedMethod" id="2167" name="VirtualActionNeedsFullCycle" fullname="Neuralife.VirtualHand.Tests.BilateralTaskSuiteTests.VirtualActionNeedsFullCycle" classname="Neuralife.VirtualHand.Tests.BilateralTaskSuiteTests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-12-15 03:08:32Z" end-time="2026-12-15 03:08:32Z" duration="0.006374" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="2165" name="VirtualActionNeedsFullCycle(False)" fullname="Neuralife.VirtualHand.Tests.BilateralTaskSuiteTests.VirtualActionNeedsFullCycle(False)" methodname="VirtualActionNeedsFullCycle" classname="Neuralife.VirtualHand.Tests.BilateralTaskSuiteTests" runstate="Runnable" seed="1726715162" result="Passed" start-time="2026-12-15 03:08:32Z" end-time="2026-12-15 03:08:32Z" duration="0.003172" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2166" name="VirtualActionNeedsFullCycle(True)" fullname="Neuralife.VirtualHand.Tests.BilateralTaskSuiteTests.VirtualActionNeedsFullCycle(True)" methodname="VirtualActionNeedsFullCycle" classname="Neuralife.VirtualHand.Tests.BilateralTaskSuiteTests" runstate="Runnable" seed="982362863" result="Passed" start-time="2026-12-15 03:08:32Z" end-time="2026-12-15 03:08:32Z" duration="0.002561" asserts="0">
+                  <properties />
+                </test-case>
+              </test-suite>
+            </test-suite>
+            <test-suite type="TestFixture" id="2039" name="CODEXH12005ConsumerTests" fullname="Neuralife.VirtualHand.Tests.CODEXH12005ConsumerTests" classname="Neuralife.VirtualHand.Tests.CODEXH12005ConsumerTests" runstate="Runnable" testcasecount="13" result="Passed" start-time="2026-12-15 03:08:32Z" end-time="2026-12-15 03:08:32Z" duration="0.040775" total="13" passed="13" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties>
+                <property name="Category" value="CODEXH12005" />
+              </properties>
+              <test-case id="2043" name="KeyboardMetricsExposeTypedUnavailableDenominators" fullname="Neuralife.VirtualHand.Tests.CODEXH12005ConsumerTests.KeyboardMetricsExposeTypedUnavailableDenominators" methodname="KeyboardMetricsExposeTypedUnavailableDenominators" classname="Neuralife.VirtualHand.Tests.CODEXH12005ConsumerTests" runstate="Runnable" seed="472404951" result="Passed" start-time="2026-12-15 03:08:32Z" end-time="2026-12-15 03:08:32Z" duration="0.004748" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2042" name="KeyboardMetricsUseAppliedActivationsAndCommittedTextDenominators" fullname="Neuralife.VirtualHand.Tests.CODEXH12005ConsumerTests.KeyboardMetricsUseAppliedActivationsAndCommittedTextDenominators" methodname="KeyboardMetricsUseAppliedActivationsAndCommittedTextDenominators" classname="Neuralife.VirtualHand.Tests.CODEXH12005ConsumerTests" runstate="Runnable" seed="10931482" result="Passed" start-time="2026-12-15 03:08:32Z" end-time="2026-12-15 03:08:32Z" duration="0.009505" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2045" name="KeyboardRejectsMalformedAndRepeatedHostEventsWithoutPoisoningRecovery" fullname="Neuralife.VirtualHand.Tests.CODEXH12005ConsumerTests.KeyboardRejectsMalformedAndRepeatedHostEventsWithoutPoisoningRecovery" methodname="KeyboardRejectsMalformedAndRepeatedHostEventsWithoutPoisoningRecovery" classname="Neuralife.VirtualHand.Tests.CODEXH12005ConsumerTests" runstate="Runnable" seed="921148388" result="Passed" start-time="2026-12-15 03:08:32Z" end-time="2026-12-15 03:08:32Z" duration="0.001883" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2044" name="KeyboardRejectsNonFiniteContactAndKeepsExportValidJson" fullname="Neuralife.VirtualHand.Tests.CODEXH12005ConsumerTests.KeyboardRejectsNonFiniteContactAndKeepsExportValidJson" methodname="KeyboardRejectsNonFiniteContactAndKeepsExportValidJson" classname="Neuralife.VirtualHand.Tests.CODEXH12005ConsumerTests" runstate="Runnable" seed="1520971017" result="Passed" start-time="2026-12-15 03:08:32Z" end-time="2026-12-15 03:08:32Z" duration="0.001342" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2048" name="PianoCancelReleasesOnlyItsFingerWhenAnotherFingerHoldsSameNote" fullname="Neuralife.VirtualHand.Tests.CODEXH12005ConsumerTests.PianoCancelReleasesOnlyItsFingerWhenAnotherFingerHoldsSameNote" methodname="PianoCancelReleasesOnlyItsFingerWhenAnotherFingerHoldsSameNote" classname="Neuralife.VirtualHand.Tests.CODEXH12005ConsumerTests" runstate="Runnable" seed="1302452621" result="Passed" start-time="2026-12-15 03:08:32Z" end-time="2026-12-15 03:08:32Z" duration="0.004982" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2040" name="PianoLayoutSupportsConfigurableKeyCountAndMidiRange" fullname="Neuralife.VirtualHand.Tests.CODEXH12005ConsumerTests.PianoLayoutSupportsConfigurableKeyCountAndMidiRange" methodname="PianoLayoutSupportsConfigurableKeyCountAndMidiRange" classname="Neuralife.VirtualHand.Tests.CODEXH12005ConsumerTests" runstate="Runnable" seed="14464079" result="Passed" start-time="2026-12-15 03:08:32Z" end-time="2026-12-15 03:08:32Z" duration="0.003128" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2046" name="PianoRecordsMultiFingerChordTimingAndHoldDuration" fullname="Neuralife.VirtualHand.Tests.CODEXH12005ConsumerTests.PianoRecordsMultiFingerChordTimingAndHoldDuration" methodname="PianoRecordsMultiFingerChordTimingAndHoldDuration" classname="Neuralife.VirtualHand.Tests.CODEXH12005ConsumerTests" runstate="Runnable" seed="1035787287" result="Passed" start-time="2026-12-15 03:08:32Z" end-time="2026-12-15 03:08:32Z" duration="0.002791" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2052" name="PianoRefusesInferredAndMalformedEventsWithoutCreatingNotes" fullname="Neuralife.VirtualHand.Tests.CODEXH12005ConsumerTests.PianoRefusesInferredAndMalformedEventsWithoutCreatingNotes" methodname="PianoRefusesInferredAndMalformedEventsWithoutCreatingNotes" classname="Neuralife.VirtualHand.Tests.CODEXH12005ConsumerTests" runstate="Runnable" seed="1900310053" result="Passed" start-time="2026-12-15 03:08:32Z" end-time="2026-12-15 03:08:32Z" duration="0.000380" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2047" name="PianoRejectsCrossFingerNonMonotonicOnsetWithoutCreatingGhostNote" fullname="Neuralife.VirtualHand.Tests.CODEXH12005ConsumerTests.PianoRejectsCrossFingerNonMonotonicOnsetWithoutCreatingGhostNote" methodname="PianoRejectsCrossFingerNonMonotonicOnsetWithoutCreatingGhostNote" classname="Neuralife.VirtualHand.Tests.CODEXH12005ConsumerTests" runstate="Runnable" seed="1722686900" result="Passed" start-time="2026-12-15 03:08:32Z" end-time="2026-12-15 03:08:32Z" duration="0.000293" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2051" name="PianoSceneExportKeepsRejectedNonFiniteEventsValidJson" fullname="Neuralife.VirtualHand.Tests.CODEXH12005ConsumerTests.PianoSceneExportKeepsRejectedNonFiniteEventsValidJson" methodname="PianoSceneExportKeepsRejectedNonFiniteEventsValidJson" classname="Neuralife.VirtualHand.Tests.CODEXH12005ConsumerTests" runstate="Runnable" seed="1088167069" result="Passed" start-time="2026-12-15 03:08:32Z" end-time="2026-12-15 03:08:32Z" duration="0.004249" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2050" name="PianoSyntheticExportExampleIsWrittenByRuntimeExporter" fullname="Neuralife.VirtualHand.Tests.CODEXH12005ConsumerTests.PianoSyntheticExportExampleIsWrittenByRuntimeExporter" methodname="PianoSyntheticExportExampleIsWrittenByRuntimeExporter" classname="Neuralife.VirtualHand.Tests.CODEXH12005ConsumerTests" runstate="Runnable" seed="2017211749" result="Passed" start-time="2026-12-15 03:08:32Z" end-time="2026-12-15 03:08:32Z" duration="0.001544" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2049" name="PianoTracePreservesEveryHostEventAndItsDecisionContext" fullname="Neuralife.VirtualHand.Tests.CODEXH12005ConsumerTests.PianoTracePreservesEveryHostEventAndItsDecisionContext" methodname="PianoTracePreservesEveryHostEventAndItsDecisionContext" classname="Neuralife.VirtualHand.Tests.CODEXH12005ConsumerTests" runstate="Runnable" seed="235515203" result="Passed" start-time="2026-12-15 03:08:32Z" end-time="2026-12-15 03:08:32Z" duration="0.001340" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2041" name="TenFingerBridgeSupportsShiftEnterSpaceAndBackspaceRepeat" fullname="Neuralife.VirtualHand.Tests.CODEXH12005ConsumerTests.TenFingerBridgeSupportsShiftEnterSpaceAndBackspaceRepeat" methodname="TenFingerBridgeSupportsShiftEnterSpaceAndBackspaceRepeat" classname="Neuralife.VirtualHand.Tests.CODEXH12005ConsumerTests" runstate="Runnable" seed="2130689031" result="Passed" start-time="2026-12-15 03:08:32Z" end-time="2026-12-15 03:08:32Z" duration="0.001874" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+            <test-suite type="TestFixture" id="2222" name="HoiGeometryTests" fullname="Neuralife.VirtualHand.Tests.HoiGeometryTests" classname="Neuralife.VirtualHand.Tests.HoiGeometryTests" runstate="Runnable" testcasecount="1" result="Passed" start-time="2026-12-15 03:08:32Z" end-time="2026-12-15 03:08:32Z" duration="0.002173" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="2223" name="CylinderMatchesIndependentDistanceAndRejectsAir" fullname="Neuralife.VirtualHand.Tests.HoiGeometryTests.CylinderMatchesIndependentDistanceAndRejectsAir" methodname="CylinderMatchesIndependentDistanceAndRejectsAir" classname="Neuralife.VirtualHand.Tests.HoiGeometryTests" runstate="Runnable" seed="275711293" result="Passed" start-time="2026-12-15 03:08:32Z" end-time="2026-12-15 03:08:32Z" duration="0.001353" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

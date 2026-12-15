@@ -1,0 +1,19 @@
+{
+  "tag": "p0-edit",
+  "platform": "EditMode",
+  "assembly": "Neuralife.VirtualHand.Tests;Neuralife.EyeTracking.EditTests",
+  "filter": "HoiGeometryTests;BilateralTaskSuiteTests;CODEXH12005ConsumerTests",
+  "method": "",
+  "target": "",
+  "head": "9229056c6652498a0e37a71cbdd5fb234968819e",
+  "started": "2026-12-15T03:08:14.6938241Z",
+  "exitCode": -1,
+  "logSha256": "1D0FB562713AF529ECB923FB98356E17FF60EC26C47E980F6AF3F21A230A2A9C",
+  "total": "34",
+  "passed": "34",
+  "failed": "0",
+  "skipped": "0",
+  "inconclusive": "0",
+  "result": "Passed",
+  "exceptions": []
+}

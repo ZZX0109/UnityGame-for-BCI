@@ -33,7 +33,7 @@ namespace Neuralife.VirtualHand.Tests
             Assert.That(fullRange[2087], Is.EqualTo("C8"));
             Dictionary<int, string> lowestRange = VirtualPianoLabDriver.DefaultKeyMap(12, 0);
             Assert.That(lowestRange[2000], Is.EqualTo("C-1"));
-            Assert.That(lowestRange[2011], Is.EqualTo("B0"));
+            Assert.That(lowestRange[2011], Is.EqualTo("B-1"));
 
             MethodInfo frequencyOf = typeof(PianoLabSceneDriver).GetMethod("FrequencyOf",
                 BindingFlags.NonPublic | BindingFlags.Static);

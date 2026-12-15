@@ -1,172 +1,123 @@
-// GLM bilateral task suite driver (H18-106 follow-on work order):
-// in-scene menu for the five bimanual ADL tasks over the accepted
-// PhysicalGraspLab manual desk. Hand input comes in as a world target
-// position + grip bool per side (editor test rig or PICO controller
-// route); the suite decides grabbing and scoring from the actual
-// manipulation. A player may pause, adjust and retry at any time.
 using System;
-using System.Collections.Generic;
+using System.Linq;
+using Neuralife.VirtualHand.Interaction;
 using UnityEngine;
 
 namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
 {
-    /// <summary>Scene-level menu + hand-follow driver for the five
-    /// bilateral tasks. Requires the accepted PhysicalGraspLabDriver
-    /// (manual desk) in the same scene.</summary>
     [DefaultExecutionOrder(20)]
     public sealed class BilateralTaskMenu : MonoBehaviour
     {
         public PhysicalGraspLabDriver lab;
-
-        [Tooltip("The same practice table the manual desk uses; the " +
-                 "task props are laid out on its bounds.")]
         public Collider deskTable;
-
-        [Header("Input (editor test rig or PICO controller)")]
-        [Tooltip("World target for the left hand.")]
-        public Transform leftHandTarget;
-        [Tooltip("World target for the right hand.")]
-        public Transform rightHandTarget;
-        [Tooltip("Grip input: true = grab/hold, false = release.")]
-        public bool leftGrip;
-        public bool rightGrip;
-
+        // Serialized legacy wiring only. Empty transforms have no source grant.
+        [HideInInspector] public Transform leftHandTarget, rightHandTarget;
+        [HideInInspector] public bool leftGrip,rightGrip;
         BilateralTaskSuite _suite;
         internal BilateralTaskSuite ActiveSuite => _suite;
-        bool _manualStarted;
-        bool _leftGripLatch;
-        bool _rightGripLatch;
-        readonly Dictionary<SeatedHandSide, BilateralProp> _held =
-            new Dictionary<SeatedHandSide, BilateralProp>();
-        GUIStyle _style;
-        Rect _menuRect = new Rect(12f, 12f, 480f, 220f);
-
-        public BilateralTaskId Selected =>
-            _suite != null ? _suite.ActiveTask : BilateralTaskId.PourMilk;
-
+        public BilateralTaskId Selected => _suite?.ActiveTask ?? BilateralTaskId.PourMilk;
+        public bool FreeCup { get; private set; }
+        bool _paired;
+        ulong _generation;
+        Vector3 _center,_baseline;
+        Pose _owner;
+        Rect _window=new Rect(0,12,470,150);
+        string _error="";
         void Awake()
         {
-            _menuRect.x = Mathf.Max(12f, Screen.width - _menuRect.width - 12f);
-            if (lab == null)
-                lab = GetComponent<PhysicalGraspLabDriver>();
+            if(!lab) lab=GetComponent<PhysicalGraspLabDriver>();
+            _window.x=Mathf.Max(12,Screen.width-_window.width-12);
+        }
+
+        public bool BeginTask(BilateralTaskId id,bool freeCup=false)
+        {
+            if(!lab || !deskTable || !Enum.IsDefined(typeof(BilateralTaskId),id)) return false;
+            if(lab.ManualMode) lab.UsePresetMode();
+            FreeCup=freeCup;
+            _suite=new BilateralTaskSuite(deskTable,Debug.Log) { SimDeltaTime=Time.fixedDeltaTime };
+            _suite.BuildAll();
+            _suite.SelectTask(freeCup?BilateralTaskId.PourMilk:id);
+            if(freeCup) _suite.Jug.Root.SetActive(false);
+            var bodies=_suite.ActiveProps.Where(p=>p.Root.activeSelf).Select(p=>p.Profile).ToArray();
+            if(!lab.StartManualMode(bodies))
+            {
+                Clear();
+                _error="Desktop hand source unavailable";
+                return false;
+            }
+            _error="";
+            lab.ManualStepCompleted+=Observe;
+            lab.ManualStopping+=Clear;
+            return true;
+        }
+
+        public void RestartTask() => BeginTask(Selected,FreeCup);
+        void Clear()
+        {
+            lab.ManualStepCompleted-=Observe;
+            lab.ManualStopping-=Clear;
+            _paired=FreeCup=leftGrip=rightGrip=false;
+            _suite?.DestroyAll();
+            _suite=null;
+        }
+        void OnDisable() { if(_suite!=null && lab) lab.UsePresetMode(); }
+
+        void Observe(PhysicalGraspLabDriver source)
+        {
+            _suite.ReadBindings(source);
+            if(!FreeCup) _suite.TickTask();
+        }
+
+        internal void CombineTraySupport(FingerContactHand hand,ref Pose pose)
+        {
+            if(Selected!=BilateralTaskId.CarryTray) return;
+            if(!lab.executor.TryGetBinding(_suite.Tray.Id,out var binding) || !binding.Valid ||
+                !_suite.Support(lab,SeatedHandSide.Left,out var a) || !_suite.Support(lab,SeatedHandSide.Right,out var b) ||
+                !lab.contactDriver.TryGetLatestAuthorizedPalm(FingerContactHand.Left,out _,out _,out var t0) ||
+                !lab.contactDriver.TryGetLatestAuthorizedPalm(FingerContactHand.Right,out _,out _,out var t1) ||
+                Math.Abs(t0-t1)>.0001)
+            {
+                _paired=false;
+                return;
+            }
+            if(binding.OwnerHand!=hand) return;
+            var mid=(a+b)*.5f;
+            if(!_paired || _generation!=binding.BindingGeneration)
+            {
+                _center=mid;
+                _baseline=b-a;
+                _owner=pose;
+                _generation=binding.BindingGeneration;
+                _paired=true;
+            }
+            var rotation=Quaternion.FromToRotation(_baseline,b-a);
+            pose=new Pose(mid+rotation*(_owner.position-_center),rotation*_owner.rotation);
         }
 
         void OnGUI()
         {
-            if (_style == null)
-            {
-                _style = new GUIStyle(GUI.skin.label) { wordWrap = true };
-            }
-            _menuRect = GUILayout.Window(0x6211, _menuRect, DrawMenu,
-                "Bilateral ADL suite (manual desk)");
+            _window=GUILayout.Window(0x6211,_window,DrawMenu,"ADL  |  Desktop  •  Skin / constraint");
         }
-
-        void DrawMenu(int windowId)
+        void DrawMenu(int id)
         {
-            if (!_manualStarted)
+            GUILayout.BeginHorizontal();
+            if(GUILayout.Button("Free cup")) BeginTask(BilateralTaskId.PourMilk,true);
+            foreach(BilateralTaskId task in Enum.GetValues(typeof(BilateralTaskId)))
+                if(GUILayout.Button(task.ToString())) BeginTask(task);
+            GUILayout.EndHorizontal();
+            if(_suite!=null)
             {
-                if (GUILayout.Button("Start manual desk"))
-                    StartSuite();
-                GUILayout.Label(_suite == null
-                    ? "Start the manual desk to enable the bilateral tasks."
-                    : "Bind deskTable + hand targets in the inspector.",
-                    _style);
-                GUI.DragWindow();
-                return;
+                GUILayout.Label(!lab.ManualContactReady?"Waiting for fresh arm input":FreeCup?"Free cup 601":_suite.StatusLine);
+                GUILayout.BeginHorizontal();
+                var intent=lab.contactDriver.ManualIntent;
+                intent[0]=GUILayout.Toggle(intent[0],"Left grip input");
+                intent[1]=GUILayout.Toggle(intent[1],"Right grip input");
+                if(GUILayout.Button("Reset")) RestartTask();
+                if(GUILayout.Button("Exit")) lab.UsePresetMode();
+                GUILayout.EndHorizontal();
             }
-
-            GUILayout.Label("Task (switch any time; the active task resets):");
-            GUILayout.BeginHorizontal();
-            foreach (BilateralTaskId id in Enum.GetValues(
-                         typeof(BilateralTaskId)))
-                if (GUILayout.Button(id.ToString()))
-                    _suite.SelectTask(id);
-            GUILayout.EndHorizontal();
-            GUILayout.Space(4);
-            GUILayout.Label(_suite.StatusLine, _style);
-            GUILayout.Label("Left grip: " + _leftGripLatch +
-                            "   Right grip: " + _rightGripLatch, _style);
-            GUILayout.BeginHorizontal();
-            if (GUILayout.Button("Reset task"))
-                _suite.ResetTask();
-            if (GUILayout.Button("Stop manual desk"))
-                StopSuite();
-            GUILayout.EndHorizontal();
+            else GUILayout.Label(_error);
             GUI.DragWindow();
-        }
-
-        void StartSuite()
-        {
-            if (!lab.StartManualMode())
-            {
-                Debug.LogWarning("[BilateralSuite] manual desk did not " +
-                                 "start — check manualArmsPrefab / " +
-                                 "practiceTable / contact driver");
-                return;
-            }
-            if (deskTable == null)
-            {
-                Debug.LogWarning("[BilateralSuite] bind deskTable in the " +
-                                 "inspector; props need the table bounds");
-                _manualStarted = true; // desk runs, tasks stay unpropped
-                return;
-            }
-            var bounds = deskTable.bounds;
-            _suite = new BilateralTaskSuite(
-                () => bounds.center, () => bounds.size,
-                message => Debug.Log("[BilateralSuite] " + message));
-            _suite.BuildAll();
-            _suite.SelectTask(BilateralTaskId.PourMilk);
-            _manualStarted = true;
-        }
-
-        void StopSuite()
-        {
-            if (_suite != null)
-            {
-                _suite.DestroyAll();
-                _suite = null;
-            }
-            if (lab.ManualMode)
-                lab.UsePresetMode();
-            _manualStarted = false;
-            _held.Clear();
-            _leftGripLatch = _rightGripLatch = false;
-        }
-
-        void Update()
-        {
-            if (!_manualStarted || _suite == null) return;
-            if (leftHandTarget == null || rightHandTarget == null) return;
-
-            TickHand(SeatedHandSide.Left, leftHandTarget,
-                ref _leftGripLatch, leftGrip);
-            TickHand(SeatedHandSide.Right, rightHandTarget,
-                ref _rightGripLatch, rightGrip);
-            _suite.TickTask();
-        }
-
-        void TickHand(SeatedHandSide side, Transform target,
-            ref bool latch, bool grip)
-        {
-            if (grip && !latch)
-            {
-                // rising edge: grab whatever is under the hand
-                if (_suite.TryGrab(side, target.position, out var prop))
-                    _held[side] = prop;
-                latch = true;
-            }
-            else if (!grip && latch)
-            {
-                // falling edge: release
-                _suite.Release(side);
-                _held.Remove(side);
-                latch = false;
-            }
-            if (_held.TryGetValue(side, out var held) && held.Held)
-                _suite.Follow(side, target.position, target.rotation);
-            else
-                _held.Remove(side);
         }
     }
 }

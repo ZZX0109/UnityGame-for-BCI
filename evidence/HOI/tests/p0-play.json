@@ -1,0 +1,20 @@
+{
+  "tag": "p0-play",
+  "shutdownTimeout": false,
+  "platform": "PlayMode",
+  "assembly": "Neuralife.VirtualHand.PlayTests;Neuralife.EyeTracking.PlayTests",
+  "filter": "HoiDeskPlayTests",
+  "method": "",
+  "target": "",
+  "head": "37173e6349c50a0b29afd687f79960ff6501de7c",
+  "started": "2026-12-15T03:10:27.4020836Z",
+  "exitCode": 0,
+  "logSha256": "D9392EB2E01D7C0D98E5BD9405F0F4F6B1DDFC2EE167141974DD05B0FC7ABA6D",
+  "total": "1",
+  "passed": "1",
+  "failed": "0",
+  "skipped": "0",
+  "inconclusive": "0",
+  "result": "Passed",
+  "exceptions": []
+}

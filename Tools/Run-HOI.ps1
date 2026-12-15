@@ -12,8 +12,18 @@ if($Filter){$opts+=@('-testFilter',('"' + $Filter + '"'))}}
 $hash=git -C $Project rev-parse HEAD
 $begin=[datetime]::UtcNow
 $p=Start-Process -FilePath $Editor -ArgumentList $opts -WindowStyle Hidden -PassThru -WorkingDirectory $Project
-$p.WaitForExit()
-$r=[ordered]@{tag=$Tag;platform=$Platform;assembly=$Assembly;filter=$Filter;method=$Method;target=$Target;head=$hash;started=$begin.ToString("o");exitCode=$p.ExitCode;logSha256=(Get-FileHash "$stem.log").Hash}
+$hungAfterXml=$false
+while(-not $p.WaitForExit(10000)){
+    if((Test-Path "$stem.xml") -and ((Get-Date)-(Get-Item "$stem.log").LastWriteTime).TotalSeconds -gt 45 -and ((Get-Content "$stem.log" -Tail 12) -match "LicenseClient-Ait channel disconnected successfully")){
+        [xml]$completed=Get-Content "$stem.xml" -Raw
+        if ($completed.'test-run'.result){
+            $hungAfterXml=$true
+            $p.Kill()
+            $p.WaitForExit()
+        }
+    }
+}
+$r=[ordered]@{tag=$Tag;shutdownTimeout=$hungAfterXml;platform=$Platform;assembly=$Assembly;filter=$Filter;method=$Method;target=$Target;head=$hash;started=$begin.ToString("o");exitCode=$p.ExitCode;logSha256=(Get-FileHash "$stem.log").Hash}
 if(Test-Path "$stem.xml"){
 [xml]$doc=Get-Content -Raw -Encoding UTF8 "$stem.xml"
 $t=$doc.'test-run'

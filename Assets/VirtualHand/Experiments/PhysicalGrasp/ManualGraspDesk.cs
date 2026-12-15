@@ -90,7 +90,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         readonly WristNudge?[] _lastNudge = new WristNudge?[2];
 
         public ManualGraspDesk(GameObject armsPrefab, Collider table, GraspGeometryTarget[] shapes,
-            PhysicalGraspExecutor executor)
+            PhysicalGraspExecutor executor, PhysicalGraspBody[] taskBodies = null)
         {
             Root = new GameObject("Manual grasp at the experiment table");
             UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(Root, table.gameObject.scene);
@@ -139,12 +139,19 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             }
             BindForearmSkin(rig);
 
-            Bodies = new PhysicalGraspBody[Props.Length];
+            Bodies = taskBodies ?? new PhysicalGraspBody[Props.Length];
             Targets = new GraspGeometryTarget[Bodies.Length];
             _hasHeld = new bool[Bodies.Length];
             _feedback = new ManualGraspFeedback[Bodies.Length];
             for (int i = 0; i < Bodies.Length; i++)
             {
+                if (taskBodies != null)
+                {
+                    Targets[i] = Bodies[i].GetComponent<GraspGeometryTarget>();
+                    if (!Targets[i] || !Targets[i].TryValidate(out _) || Targets[i].objectId != Bodies[i].objectId)
+                        throw new System.InvalidOperationException("Invalid manual target registration");
+                    continue;
+                }
                 var geometry = Props[i];
                 GraspGeometryTarget model = shapes.Single(item => item.shape == geometry.Shape);
                 Vector2 offset = geometry.DeskOffsetM;
@@ -184,6 +191,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             Arms.TrySetJointAngles(SeatedHandSide.Left, Arms.leftTarget.With(4, 85f).With(5, 15f), out _, out _);
             Arms.TrySetJointAngles(SeatedHandSide.Right, Arms.rightTarget.With(4, 85f).With(5, 15f), out _, out _);
         }
+
+        public string[] Labels => Targets.Select(target => target.name).ToArray();
 
         public bool SetFingerShape(SeatedHandSide side, int objectId, ManualGripPose? pose)
         {
@@ -314,6 +323,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         ManualGraspFeedback ReadGrasp(int index)
         {
             Bounds prop = Targets[index].sceneCollider.bounds;
+            foreach(var part in Bodies[index].colliders) prop.Encapsulate(part.bounds);
             float gap = prop.min.y - _table.max.y;
             if (TryGetBoundOwner(Targets[index].objectId, out var owner, out var mode))
             {
