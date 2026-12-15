@@ -1,0 +1,37 @@
+test_airborne_roll (__main__.DexterityReview.test_airborne_roll) ... ok
+test_deep_overlap (__main__.DexterityReview.test_deep_overlap) ... ok
+test_duplicate_time (__main__.DexterityReview.test_duplicate_time) ... ok
+test_fake_spin (__main__.DexterityReview.test_fake_spin) ... ok
+test_fake_wall (__main__.DexterityReview.test_fake_wall) ... ok
+test_frozen_joints (__main__.DexterityReview.test_frozen_joints) ... ok
+test_hovering_box (__main__.DexterityReview.test_hovering_box) ... ok
+test_impossible_deck_correction (__main__.DexterityReview.test_impossible_deck_correction) ... ok
+test_invalid_ball_orientation (__main__.DexterityReview.test_invalid_ball_orientation) ... ok
+test_invalid_joint (__main__.DexterityReview.test_invalid_joint) ... ok
+test_missing_box (__main__.DexterityReview.test_missing_box) ... ok
+test_missing_middle_contact (__main__.DexterityReview.test_missing_middle_contact) ... ok
+test_no_fingers (__main__.DexterityReview.test_no_fingers) ... ok
+test_no_wall (__main__.DexterityReview.test_no_wall) ... ok
+test_nonfinite (__main__.DexterityReview.test_nonfinite) ... ok
+test_nonphysical_torque (__main__.DexterityReview.test_nonphysical_torque) ... ok
+test_opposite_translation (__main__.DexterityReview.test_opposite_translation) ... ok
+test_opposite_turn (__main__.DexterityReview.test_opposite_turn) ... ok
+test_original_cli_optimized (__main__.DexterityReview.test_original_cli_optimized) ... ok
+test_relabelled_hold (__main__.DexterityReview.test_relabelled_hold) ... ok
+test_remote_peer (__main__.DexterityReview.test_remote_peer) ... ok
+test_slide_instead_of_roll (__main__.DexterityReview.test_slide_instead_of_roll) ... ok
+test_spurious_support (__main__.DexterityReview.test_spurious_support) ... ok
+test_stationary_wrist_rotation (__main__.DexterityReview.test_stationary_wrist_rotation) ... ok
+test_stationary_wrist_translation (__main__.DexterityReview.test_stationary_wrist_translation) ... ok
+test_teleport (__main__.DexterityReview.test_teleport) ... ok
+test_unmatched_start (__main__.DexterityReview.test_unmatched_start) ... ok
+test_unreachable_contact (__main__.DexterityReview.test_unreachable_contact) ... ok
+test_unresponsive_peer (__main__.DexterityReview.test_unresponsive_peer) ... ok
+test_unsettled_box (__main__.DexterityReview.test_unsettled_box) ... ok
+test_unsupported_load (__main__.DexterityReview.test_unsupported_load) ... ok
+test_whole_quaternion_sign_equivalence (__main__.DexterityReview.test_whole_quaternion_sign_equivalence) ... ok
+
+----------------------------------------------------------------------
+Ran 32 tests in 1.373s
+
+OK

@@ -1,0 +1,87 @@
+{
+  "status": "PASS",
+  "scope": "offline R3 translational simulation",
+  "sha256": "86ffb9ef3e796d27336cc0803322f093fe6754bbb2a1721cbcf3fbe71ff71f1a",
+  "trials": {
+    "box_carry": {
+      "frames": 300,
+      "shape": "box",
+      "peak_height_mm": 79.9999461,
+      "grip_frame": 47,
+      "lift_frame": 122,
+      "event_frame": 243,
+      "event": "released",
+      "landing_frame": 248,
+      "ballistic_samples": 4,
+      "worst_ballistic_delta_mm": 0.00011027942936234486,
+      "net_carry_mm": 99.99991,
+      "worst_relative_drift_mm": 0.0
+    },
+    "cylinder_carry": {
+      "frames": 300,
+      "shape": "cylinder",
+      "peak_height_mm": 79.9999461,
+      "grip_frame": 48,
+      "lift_frame": 122,
+      "event_frame": 243,
+      "event": "released",
+      "landing_frame": 248,
+      "ballistic_samples": 4,
+      "worst_ballistic_delta_mm": 0.00011027942936234486,
+      "net_carry_mm": 99.99991,
+      "worst_relative_drift_mm": 0.0
+    },
+    "box_slip": {
+      "frames": 300,
+      "shape": "box",
+      "peak_height_mm": 79.9999461,
+      "grip_frame": 47,
+      "lift_frame": 122,
+      "event_frame": 243,
+      "event": "dropped",
+      "landing_frame": 247,
+      "ballistic_samples": 3,
+      "worst_ballistic_delta_mm": 2.3865901565137225e-05,
+      "slip_start_frame": 240,
+      "friction_before": 0.85,
+      "friction_after": 0.02,
+      "relative_shift_mm": 20.176376841386993,
+      "reported_slip_mm": 12.0339235
+    },
+    "cylinder_slip": {
+      "frames": 300,
+      "shape": "cylinder",
+      "peak_height_mm": 79.9999461,
+      "grip_frame": 48,
+      "lift_frame": 122,
+      "event_frame": 241,
+      "event": "dropped",
+      "landing_frame": 245,
+      "ballistic_samples": 3,
+      "worst_ballistic_delta_mm": 8.185805234101068e-05,
+      "slip_start_frame": 240,
+      "friction_before": 0.85,
+      "friction_after": 0.02,
+      "relative_shift_mm": 10.403138430616025,
+      "reported_slip_mm": 8.457184
+    },
+    "empty": {
+      "frames": 300,
+      "shape": "box",
+      "peak_height_mm": 0.0
+    },
+    "lost": {
+      "frames": 300,
+      "shape": "box",
+      "peak_height_mm": 79.9999461,
+      "grip_frame": 47,
+      "lift_frame": 122,
+      "event_frame": 240,
+      "event": "dropped",
+      "landing_frame": 245,
+      "ballistic_samples": 4,
+      "worst_ballistic_delta_mm": 0.00011027942936234486
+    }
+  },
+  "errors": []
+}
