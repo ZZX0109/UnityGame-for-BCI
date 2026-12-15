@@ -1,0 +1,44 @@
+# Neuralife · RH5DG2 右手台架
+
+此版本为固定台架的软件实验。默认采用天工右手运动链。本地打包程序包含 32 个独立的原版 STL。功能分支仅保留关节数据、网格摘要和可重现的获取工具，缺少原始网格时界面标注“简化模型”。所有接触、角反馈和压力条均为软件估计。程序没有机器人通信驱动。
+
+## 三分钟体验
+
+1. Windows 保留整个 Windows 文件夹，运行 InspireG2Lab.exe。需要从工程打开时，在 Unity 2022.3.62f3c1 里选择 Neuralife → Inspire G2 → Open Lab，再按 Play。新场景没有加入旧版场景列表。
+2. 手动页拖动下方连续捏合，停在 20%、50%、80%。左列调单关节，点编号查看角差。右键拖动旋转视角，滚轮缩放。青色轮廓只在目标偏离反馈时显示。手动页和 DB8 左侧为示意骨架。关键点和有效裸手页才显示输入点投影。
+3. 把捏合调至 0%，点泡棉，保持 26 mm，再缓慢拖至 100%。观察橙色反馈曲线、两枚触觉指示和青色目标。先张开再换厚度或物体，避免把夹具插进已经闭合的手。切换单侧、缺测和断联。灰色为无数据，不能解释为零压力。手动页点任一触觉区域可放置模拟测试探头，点空载退出。
+4. 点关键点，查看 40 Hz 确定性合成输入的五档捏合、张开、单指、遮挡和断联。选 B 或 A 后点回开头对照。同一时间轴驱动，目标由人手点计算。选择 DB8 左→右即显式启用镜像。各段按内部时间独立播放。
+5. 点录制新段会以当前模式重新开段，结束保存后选择原样回放。录制期间切换输入自动结束本段。回放其他文件时先进入关键点页，在底部文本框粘贴完整 JSONL 路径，再点原样回放或重新计算。样本中 sample.jsonl 为手动台架受阻、松开、失追和模拟断联。points.jsonl 支持 A/B 重算。synthetic-contact.jsonl 用旧录制按钮导入，左右成对，只用右侧 tracked 和 valid。
+6. 使用暂停、单帧、倍速和回开头。导出 CSV 读取文本框中的已保存记录，另存新文件。记录目录按钮打开本地目录。手动角输入和 DB8 不通过指腹优化器。重新计算读取原始输入、设置、标定和当前选择的算法，忽略存档目标与反馈。原样回放仅展示存档结果。
+
+## 追踪与标定
+
+PICO 安装包采用独立应用 ID com.neuralife.inspireg2，启动进入右手 OpenXR 动态输入。需设备实际支持并启用裸手，保持手腕和五指可见。显示台架、追踪状态和模拟间距。头显版本聚焦实时输入，不提供 Windows 调参面板。无头显时选择 PICO 应显示无实时右手，不回退到模拟输入。未测设备稳定性与帧率。
+
+Windows 有原始点时可在标定页依序采集张手、半握、舒适屈曲、侧摆、对指，标定按输入来源匹配。中点或端点不合用时回退至直接映射。恢复默认后点保存可覆盖本机 profile.json。采集以本地 application.persistentDataPath/InspireG2 为根目录。请勿公开个人记录。外部事件 Session.Mark 仅注记选择和确认，不发出动作。
+
+## 复建和测试
+
+仓库基线 8d9e8ae19d191a5244e55bd9849a3b3681fbc363。运行时无新增包。使用现有 glTFast 压缩包、OpenXR 1.11.0、XR Hands 1.4.3、锁定 PICO SDK。首次 Unity 导入仍需要现有包缓存或网络。离线体验可直接用已构建程序。
+
+在仓库根目录执行下列命令。可选获取步骤从固定提交下载到 Library，核对全部摘要后写入本地 G2Geometry.bytes。关闭 Unity 再生成。自备 Python 3.10+，只有外部复算需要 NumPy，选做 HDF5 检查需要 h5py。
+
+```powershell
+python Tools/InspireG2/fetch_model.py
+$u='D:\SoftwareManagement\Unity\2022.3.62f3c1\Editor\Unity.exe'
+$env:G2_SHA=git rev-parse HEAD
+New-Item -ItemType Directory -Force Results/InspireG2
+function Invoke-G2Editor([string]$options) {
+    $p=Start-Process -WindowStyle Hidden -FilePath $u -ArgumentList ('-batchmode -projectPath "'+$PWD.Path+'" '+$options) -PassThru
+    $p.WaitForExit()
+    if($p.ExitCode -ne 0){throw $p.ExitCode}
+}
+Invoke-G2Editor '-buildTarget Win64 -quit -executeMethod Neuralife.G2.Editor.Build.Twice -logFile Results/InspireG2/gen.log'
+Invoke-G2Editor '-buildTarget Win64 -runTests -testPlatform EditMode -assemblyNames "Neuralife.InspireG2.EditorTests;Neuralife.VirtualHand.BareHandFreedom.Tests" -testResults Results/InspireG2/edit.xml -logFile Results/InspireG2/edit.log'
+Invoke-G2Editor '-buildTarget Win64 -runTests -testPlatform PlayMode -assemblyNames Neuralife.InspireG2.PlayModeTests -testResults Results/InspireG2/play.xml -logFile Results/InspireG2/play.log'
+python Tools/InspireG2/analyze.py Results/InspireG2 Library/RH5DG2-source/right.urdf
+Invoke-G2Editor '-buildTarget Win64 -quit -executeMethod Neuralife.G2.Editor.Build.Windows -logFile Results/InspireG2/win.log'
+Invoke-G2Editor '-buildTarget Android -quit -executeMethod Neuralife.G2.Editor.Build.Pico -logFile Results/InspireG2/apk.log'
+```
+
+Windows 使用 Builds/InspireG2/Windows 的完整目录。Android 构建使用原裸手构建器的独立场景入口，需在独立干净工作区执行，平台切换可能重写 XR 和 ProjectSettings 的序列化内容，检查并恢复本次 Unity 产生的设置差异。记录可见窗口截图时使用启动参数 -screen-fullscreen 0 -screen-width 1280 -screen-height 720 -g2-capture 后接新目录绝对路径。检查图片内容和 XML 实际测试数。
