@@ -62,7 +62,7 @@ namespace Neuralife.G2.Play
                 for(int i=0;i<48;i++)l.Step();
                 f=l.shown.feedback;
                 Assert.False(f.bilateral||f.tripod||f.wrapContact);
-                Assert.False(System.Array.Exists(f.contacts,c=>c.finger<5&&c.touching)),action+" still touching");
+                Assert.False(System.Array.Exists(f.contacts,c=>c.finger<5&&c.touching),action+" still touching");
                 Assert.True(f.arrived,action+" did not return to neutral");
             }
         }
