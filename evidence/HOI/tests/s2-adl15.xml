@@ -1,0 +1,149 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="2" result="Failed(Child)" total="2" passed="0" failed="2" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-15 05:10:47Z" end-time="2026-12-15 05:13:51Z" duration="183.8840718">
+  <test-suite type="TestSuite" id="1000" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="179" result="Failed" site="Child" start-time="2026-12-15 05:10:47Z" end-time="2026-12-15 05:13:51Z" duration="183.884072" total="2" passed="0" failed="2" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <failure>
+      <message><![CDATA[One or more child tests had errors]]></message>
+    </failure>
+    <test-suite type="Assembly" id="1228" name="Neuralife.VirtualHand.PlayTests.dll" fullname="C:/Users/Ait/Desktop/Brain-computer Rehabilitation/HOI-20261215/Desktop/Library/ScriptAssemblies/Neuralife.VirtualHand.PlayTests.dll" runstate="Runnable" testcasecount="172" result="Failed" site="Child" start-time="2026-12-15 05:10:47Z" end-time="2026-12-15 05:13:51Z" duration="183.871461" total="2" passed="0" failed="2" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="59752" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <failure>
+        <message><![CDATA[One or more child tests had errors]]></message>
+      </failure>
+      <test-suite type="TestSuite" id="1229" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="168" result="Failed" site="Child" start-time="2026-12-15 05:10:47Z" end-time="2026-12-15 05:13:51Z" duration="183.870517" total="2" passed="0" failed="2" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <failure>
+          <message><![CDATA[One or more child tests had errors]]></message>
+        </failure>
+        <test-suite type="TestSuite" id="1230" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="168" result="Failed" site="Child" start-time="2026-12-15 05:10:47Z" end-time="2026-12-15 05:13:51Z" duration="183.870063" total="2" passed="0" failed="2" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <failure>
+            <message><![CDATA[One or more child tests had errors]]></message>
+          </failure>
+          <test-suite type="TestSuite" id="1234" name="PlayTests" fullname="Neuralife.VirtualHand.PlayTests" runstate="Runnable" testcasecount="150" result="Failed" site="Child" start-time="2026-12-15 05:10:47Z" end-time="2026-12-15 05:13:51Z" duration="183.868516" total="2" passed="0" failed="2" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <failure>
+              <message><![CDATA[One or more child tests had errors]]></message>
+            </failure>
+            <test-suite type="TestFixture" id="1050" name="CODEXH12005ScenePlayModeTests" fullname="Neuralife.VirtualHand.PlayTests.CODEXH12005ScenePlayModeTests" classname="Neuralife.VirtualHand.PlayTests.CODEXH12005ScenePlayModeTests" runstate="Runnable" testcasecount="21" result="Failed" site="Child" start-time="2026-12-15 05:10:47Z" end-time="2026-12-15 05:10:51Z" duration="3.741351" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <failure>
+                <message><![CDATA[One or more child tests had errors]]></message>
+              </failure>
+              <test-case id="1056" name="SpatialShiftAndLetterUseTwoIndependentFingerEpisodes" fullname="Neuralife.VirtualHand.PlayTests.CODEXH12005ScenePlayModeTests.SpatialShiftAndLetterUseTwoIndependentFingerEpisodes" methodname="SpatialShiftAndLetterUseTwoIndependentFingerEpisodes" classname="Neuralife.VirtualHand.PlayTests.CODEXH12005ScenePlayModeTests" runstate="Runnable" seed="1841170219" result="Failed" start-time="2026-12-15 05:10:47Z" end-time="2026-12-15 05:10:51Z" duration="3.729597" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                  <property name="Category" value="CODEXH12005" />
+                </properties>
+                <failure>
+                  <message><![CDATA[  String lengths are both 1. Strings differ at index 0.
+  Expected: "A"
+  But was:  "Z"
+  -----------^
+]]></message>
+                  <stack-trace><![CDATA[at Neuralife.VirtualHand.PlayTests.CODEXH12005ScenePlayModeTests+<SpatialShiftAndLetterUseTwoIndependentFingerEpisodes>d__6.MoveNext () [0x007d7] in C:\Users\Ait\Desktop\Brain-computer Rehabilitation\HOI-20261215\Desktop\Assets\VirtualHand\Tests\PlayMode\CODEXH12005ScenePlayModeTests.cs:578
+at UnityEngine.TestTools.TestEnumerator+<Execute>d__7.MoveNext () [0x0003a] in .\Library\PackageCache\com.unity.test-framework@1.1.33\UnityEngine.TestRunner\NUnitExtensions\Attributes\TestEnumerator.cs:46
+]]></stack-trace>
+                </failure>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+HOI approach Thumb (-0.024, -0.145, 0.063) yaw 90
+HOI adjusted Thumb (-0.110, 0.180, -0.017) err=(0.00, 0.00, 0.00)
+HOI approach Little (-0.030, -0.168, 0.076) yaw -80
+HOI adjusted Little (-0.049, 0.203, 0.109) err=(-28.04, 0.00, 28.04)
+HOI chord Z/Held/ Z/ContactCandidate/host_fsm_debounce_pending Shift/Held/ Shift/ContactCandidate/host_fsm_debounce_pending Z/Held/ Z/ContactCandidate/host_fsm_debounce_pending
+]]></output>
+              </test-case>
+            </test-suite>
+            <test-suite type="TestFixture" id="1121" name="HoiBilateralControlTests" fullname="Neuralife.VirtualHand.PlayTests.HoiBilateralControlTests" classname="Neuralife.VirtualHand.PlayTests.HoiBilateralControlTests" runstate="Runnable" testcasecount="5" result="Failed" site="Child" start-time="2026-12-15 05:10:51Z" end-time="2026-12-15 05:13:51Z" duration="180.122927" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <failure>
+                <message><![CDATA[One or more child tests had errors]]></message>
+              </failure>
+              <test-case id="1125" name="TwistInHandAndLift" fullname="Neuralife.VirtualHand.PlayTests.HoiBilateralControlTests.TwistInHandAndLift" methodname="TwistInHandAndLift" classname="Neuralife.VirtualHand.PlayTests.HoiBilateralControlTests" runstate="Runnable" seed="1626873749" result="Failed" start-time="2026-12-15 05:10:51Z" end-time="2026-12-15 05:13:51Z" duration="180.098948" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <failure>
+                  <message><![CDATA[  failed to regrip 21
+  Expected: True
+  But was:  False
+]]></message>
+                  <stack-trace><![CDATA[at Neuralife.VirtualHand.PlayTests.HoiBilateralControlTests+<TwistInHandAndLift>d__21.MoveNext () [0x00933] in C:\Users\Ait\Desktop\Brain-computer Rehabilitation\HOI-20261215\Desktop\Assets\VirtualHand\Tests\PlayMode\HoiBilateralControlTests.cs:300
+at UnityEngine.TestTools.TestEnumerator+<Execute>d__7.MoveNext () [0x0003a] in .\Library\PackageCache\com.unity.test-framework@1.1.33\UnityEngine.TestRunner\NUnitExtensions\Attributes\TestEnumerator.cs:46
+]]></stack-trace>
+                </failure>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+INPUT 607 Right held=False pos=(-30.00, 117.00, -120.00) angle=(0.0, 0.0, 0.0) delta=(-122.14, -85.85, 53.51) mask=0 gaps=11.98,16.61,22.36 min=11.98  0.00 / 3 turns  0.0 mm  seated rotation
+INPUT 607 Right held=False pos=(-30.00, 117.00, -120.00) angle=(0.0, 0.0, 0.0) delta=(-122.14, -85.85, 53.51) mask=0 gaps=11.98,16.61,22.36 min=11.98  0.00 / 3 turns  0.0 mm  seated rotation
+INPUT 606 Left held=False pos=(-30.00, 55.00, -120.00) angle=(0.0, 0.0, 0.0) delta=(105.82, -96.66, 61.36) mask=0 gaps=2.58,3.94,3.23 min=2.58  0.00 / 3 turns  0.0 mm  seated rotation
+INPUT 606 Left held=False pos=(-30.00, 55.00, -120.00) angle=(0.0, 0.0, 0.0) delta=(105.82, -96.66, 61.36) mask=0 gaps=2.58,3.94,3.23 min=2.58  0.00 / 3 turns  0.0 mm  seated rotation
+INPUT 606 Left held=True pos=(-30.00, 55.00, -120.01) angle=(360.0, 0.0, 0.0) delta=(105.82, -96.66, 61.35) mask=7 gaps=0.35,0.46,0.22 min=0.22  0.00 / 3 turns  0.0 mm  seated rotation
+INPUT 607 Right held=True pos=(-30.01, 116.83, -120.02) angle=(360.0, 0.0, 0.0) delta=(-122.17, -70.18, 53.63) mask=3 gaps=0.40,1.12,18.19 min=0.40  0.00 / 3 turns  -0.2 mm  seated rotation
+INPUT 607 Right held=True pos=(-30.07, 118.21, -119.72) angle=(359.9, 0.0, 360.0) delta=(-122.21, -70.07, 53.74) mask=3 gaps=0.41,1.17,18.19 min=0.41  0.00 / 3 turns  1.2 mm  seated rotation
+INPUT 607 Right held=True pos=(-30.19, 118.04, -120.13) angle=(359.9, 21.9, 0.0) delta=(-93.34, -70.24, 95.34) mask=3 gaps=0.26,1.22,18.37 min=0.26  0.06 / 3 turns  1.1 mm  seated rotation
+INPUT 607 Right held=True pos=(-30.05, 118.72, -119.82) angle=(359.9, 22.0, 360.0) delta=(-122.11, -69.81, 53.68) mask=3 gaps=0.42,0.80,18.12 min=0.42  0.06 / 3 turns  1.7 mm  seated rotation
+INPUT 607 Right held=True pos=(-30.18, 118.72, -120.07) angle=(359.9, 43.9, 360.0) delta=(-93.27, -69.82, 95.36) mask=3 gaps=0.28,0.88,18.29 min=0.28  0.12 / 3 turns  1.7 mm  seated rotation
+INPUT 607 Right held=True pos=(-30.03, 118.72, -119.73) angle=(359.9, 44.0, 360.0) delta=(-122.12, -69.85, 53.77) mask=3 gaps=0.54,0.72,18.00 min=0.46  0.12 / 3 turns  1.7 mm  seated rotation
+INPUT 607 Right held=True pos=(-30.16, 118.76, -119.99) angle=(359.9, 65.9, 359.9) delta=(-93.24, -69.81, 95.48) mask=3 gaps=0.40,0.79,18.18 min=0.40  0.18 / 3 turns  1.8 mm  seated rotation
+INPUT 607 Right held=True pos=(-30.03, 118.71, -119.68) angle=(360.0, 66.0, 360.0) delta=(-122.12, -69.82, 53.66) mask=3 gaps=0.43,0.78,18.12 min=0.41  0.18 / 3 turns  1.7 mm  seated rotation
+INPUT 607 Right held=True pos=(-30.17, 118.80, -119.87) angle=(360.0, 87.9, 359.9) delta=(-93.27, -69.70, 95.44) mask=3 gaps=0.29,0.86,18.28 min=0.29  0.24 / 3 turns  1.8 mm  seated rotation
+INPUT 607 Right held=True pos=(-30.02, 118.63, -119.52) angle=(360.0, 88.0, 359.9) delta=(-122.09, -69.89, 53.70) mask=3 gaps=0.45,0.84,18.10 min=0.45  0.24 / 3 turns  1.6 mm  seated rotation
+INPUT 607 Right held=True pos=(-30.16, 118.62, -119.92) angle=(359.9, 109.9, 359.9) delta=(-93.23, -69.91, 95.37) mask=3 gaps=0.30,0.91,18.27 min=0.30  0.30 / 3 turns  1.6 mm  seated rotation
+INPUT 607 Right held=True pos=(-29.99, 118.65, -119.56) angle=(0.0, 110.0, 359.9) delta=(-122.09, -69.88, 53.71) mask=3 gaps=0.45,0.85,18.10 min=0.45  0.30 / 3 turns  1.7 mm  seated rotation
+INPUT 607 Right held=True pos=(-30.15, 118.64, -119.95) angle=(0.0, 131.9, 359.9) delta=(-93.23, -69.90, 95.38) mask=3 gaps=0.30,0.91,18.27 min=0.30  0.36 / 3 turns  1.7 mm  seated rotation
+INPUT 607 Right held=True pos=(-29.98, 118.65, -119.58) angle=(0.0, 132.0, 359.9) delta=(-122.09, -69.88, 53.72) mask=3 gaps=0.45,0.86,18.10 min=0.45  0.36 / 3 turns  1.7 mm  seated rotation
+INPUT 607 Right held=True pos=(-30.14, 118.72, -119.88) angle=(0.1, 153.9, 359.9) delta=(-93.23, -69.80, 95.45) mask=3 gaps=0.31,0.92,18.26 min=0.31  0.42 / 3 turns  1.7 mm  seated rotation
+INPUT 607 Right held=True pos=(-29.99, 118.65, -119.52) angle=(0.1, 154.0, 359.9) delta=(-122.09, -69.88, 53.72) mask=3 gaps=0.45,0.85,18.10 min=0.45  0.42 / 3 turns  1.6 mm  seated rotation
+INPUT 607 Right held=True pos=(-30.15, 118.61, -119.94) angle=(0.1, 175.9, 359.9) delta=(-93.23, -69.92, 95.36) mask=3 gaps=0.30,0.92,18.27 min=0.30  0.48 / 3 turns  1.6 mm  seated rotation
+INPUT 607 Right held=True pos=(-29.97, 118.63, -119.59) angle=(0.1, 176.0, 360.0) delta=(-122.08, -69.90, 53.71) mask=3 gaps=0.44,0.86,18.10 min=0.44  0.48 / 3 turns  1.6 mm  seated rotation
+INPUT 607 Right held=True pos=(-30.14, 118.61, -119.97) angle=(0.1, 197.9, 359.9) delta=(-93.23, -69.92, 95.36) mask=3 gaps=0.29,0.93,18.28 min=0.29  0.55 / 3 turns  1.6 mm  seated rotation
+INPUT 607 Right held=True pos=(-29.97, 118.68, -119.62) angle=(0.1, 198.0, 0.0) delta=(-122.09, -69.85, 53.70) mask=3 gaps=0.44,0.82,18.10 min=0.44  0.55 / 3 turns  1.7 mm  seated rotation
+INPUT 607 Right held=True pos=(-30.14, 118.67, -119.97) angle=(0.1, 219.9, 0.0) delta=(-93.24, -69.87, 95.37) mask=3 gaps=0.29,0.89,18.28 min=0.29  0.61 / 3 turns  1.7 mm  seated rotation
+INPUT 607 Right held=True pos=(-29.96, 118.59, -119.61) angle=(0.1, 220.0, 0.0) delta=(-122.07, -69.92, 53.67) mask=3 gaps=0.40,0.90,18.14 min=0.40  0.61 / 3 turns  1.6 mm  seated rotation
+INPUT 607 Right held=True pos=(-30.13, 118.57, -119.98) angle=(0.1, 241.9, 0.0) delta=(-93.23, -69.94, 95.32) mask=3 gaps=0.26,0.97,18.31 min=0.26  0.67 / 3 turns  1.6 mm  seated rotation
+INPUT 607 Right held=True pos=(-29.96, 118.67, -119.61) angle=(0.1, 242.0, 0.1) delta=(-122.08, -69.85, 53.68) mask=3 gaps=0.41,0.83,18.13 min=0.41  0.67 / 3 turns  1.7 mm  seated rotation
+INPUT 607 Right held=True pos=(-30.13, 118.64, -119.99) angle=(0.1, 263.9, 0.1) delta=(-93.24, -69.88, 95.32) mask=3 gaps=0.26,0.90,18.30 min=0.26  0.73 / 3 turns  1.7 mm  seated rotation
+INPUT 607 Right held=True pos=(-29.96, 118.66, -119.63) angle=(0.0, 264.0, 0.1) delta=(-122.08, -69.85, 53.66) mask=3 gaps=0.41,0.83,18.14 min=0.41  0.73 / 3 turns  1.7 mm  seated rotation
+INPUT 607 Right held=True pos=(-30.13, 118.62, -120.00) angle=(0.1, 285.9, 0.1) delta=(-93.24, -69.89, 95.31) mask=3 gaps=0.26,0.90,18.31 min=0.26  0.79 / 3 turns  1.6 mm  seated rotation
+INPUT 607 Right held=True pos=(-29.95, 118.65, -119.64) angle=(0.0, 286.0, 0.1) delta=(-122.07, -69.86, 53.65) mask=3 gaps=0.39,0.85,18.15 min=0.39  0.79 / 3 turns  1.6 mm  seated rotation
+INPUT 607 Right held=True pos=(-30.13, 118.62, -119.99) angle=(0.0, 307.9, 0.1) delta=(-93.24, -69.88, 95.30) mask=3 gaps=0.24,0.92,18.32 min=0.24  0.85 / 3 turns  1.6 mm  seated rotation
+INPUT 607 Right held=True pos=(-29.95, 118.64, -119.64) angle=(360.0, 308.0, 0.1) delta=(-122.07, -69.87, 53.64) mask=3 gaps=0.39,0.84,18.15 min=0.39  0.85 / 3 turns  1.6 mm  seated rotation
+INPUT 607 Right held=True pos=(-30.13, 118.74, -119.83) angle=(359.9, 329.9, 0.1) delta=(-93.24, -69.74, 95.41) mask=3 gaps=0.26,0.90,18.30 min=0.26  0.91 / 3 turns  1.8 mm  seated rotation
+INPUT 607 Right held=True pos=(-29.96, 118.63, -119.48) angle=(359.9, 330.1, 0.1) delta=(-122.06, -69.87, 53.65) mask=3 gaps=0.39,0.85,18.15 min=0.39  0.91 / 3 turns  1.6 mm  seated rotation
+INPUT 607 Right held=True pos=(-30.13, 118.59, -119.92) angle=(359.9, 351.9, 0.1) delta=(-93.23, -69.91, 95.29) mask=3 gaps=0.24,0.92,18.32 min=0.24  0.97 / 3 turns  1.6 mm  seated rotation
+INPUT 607 Right held=True pos=(-29.95, 118.63, -119.57) angle=(359.9, 352.1, 0.0) delta=(-122.06, -69.87, 53.64) mask=3 gaps=0.39,0.85,18.15 min=0.39  0.97 / 3 turns  1.6 mm  seated rotation
+INPUT 607 Right held=True pos=(-30.13, 118.61, -119.95) angle=(359.9, 13.9, 0.1) delta=(-93.24, -69.89, 95.30) mask=3 gaps=0.24,0.91,18.32 min=0.24  1.03 / 3 turns  1.6 mm  seated rotation
+INPUT 607 Right held=True pos=(-29.95, 118.65, -119.60) angle=(359.9, 14.0, 0.0) delta=(-122.07, -69.86, 53.65) mask=3 gaps=0.39,0.83,18.14 min=0.39  1.03 / 3 turns  1.6 mm  seated rotation
+INPUT 607 Right held=True pos=(-30.12, 118.60, -119.98) angle=(359.9, 35.9, 0.0) delta=(-93.24, -69.91, 95.29) mask=3 gaps=0.25,0.90,18.31 min=0.25  1.09 / 3 turns  1.6 mm  seated rotation
+INPUT 607 Right held=True pos=(-29.94, 118.63, -119.63) angle=(359.9, 36.0, 360.0) delta=(-122.06, -69.87, 53.64) mask=3 gaps=0.40,0.83,18.14 min=0.40  1.09 / 3 turns  1.6 mm  seated rotation
+INPUT 607 Right held=True pos=(-30.11, 118.60, -119.99) angle=(359.9, 57.9, 360.0) delta=(-93.23, -69.90, 95.29) mask=3 gaps=0.26,0.89,18.31 min=0.26  1.15 / 3 turns  1.6 mm  seated rotation
+INPUT 607 Right held=True pos=(-29.93, 118.65, -119.63) angle=(359.9, 58.0, 359.9) delta=(-122.07, -69.85, 53.65) mask=3 gaps=0.40,0.81,18.13 min=0.40  1.15 / 3 turns  1.7 mm  seated rotation
+INPUT 607 Right held=True pos=(-30.11, 118.61, -119.99) angle=(359.9, 79.9, 359.9) delta=(-93.23, -69.90, 95.30) mask=3 gaps=0.27,0.87,18.30 min=0.27  1.21 / 3 turns  1.6 mm  seated rotation
+INPUT 607 Right held=True pos=(-29.92, 118.65, -119.64) angle=(360.0, 80.0, 359.9) delta=(-122.06, -69.86, 53.65) mask=3 gaps=0.40,0.82,18.13 min=0.40  1.21 / 3 turns  1.6 mm  seated rotation
+INPUT 607 Right held=True pos=(-30.10, 118.62, -119.98) angle=(359.9, 101.9, 359.9) delta=(-93.22, -69.88, 95.31) mask=3 gaps=0.27,0.87,18.29 min=0.27  1.27 / 3 turns  1.7 mm  seated rotation
+INPUT 607 Right held=True pos=(-29.91, 118.70, -119.68) angle=(0.0, 102.0, 359.9) delta=(-122.07, -69.84, 53.66) mask=3 gaps=0.40,0.81,18.13 min=0.40  1.27 / 3 turns  1.7 mm  seated rotation
+INPUT 607 Right held=True pos=(-30.11, 118.68, -120.01) angle=(360.0, 123.9, 359.9) delta=(-93.23, -69.85, 95.32) mask=3 gaps=0.27,0.86,18.29 min=0.27  1.33 / 3 turns  1.7 mm  seated rotation
+INPUT 607 Right held=False pos=(-29.96, 116.99, -119.90) angle=(0.0, 124.0, 360.0) delta=(-107.99, -83.82, 77.80) mask=0 gaps=9.79,15.35,24.35 min=9.79 grip_input_open 1.33 / 3 turns  0.0 mm  seated rotation
+]]></output>
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

@@ -1,0 +1,23 @@
+{
+  "tag": "s2-adl15",
+  "shutdownTimeout": false,
+  "platform": "PlayMode",
+  "assembly": "Neuralife.VirtualHand.PlayTests;Neuralife.EyeTracking.PlayTests",
+  "filter": "SpatialShiftAndLetterUseTwoIndependentFingerEpisodes;TwistInHandAndLift",
+  "method": "",
+  "target": "",
+  "head": "e74b4117f0fbebf71ddcd4cbdae15e335c3c2a83",
+  "started": "2026-12-15T05:10:21.9839352Z",
+  "exitCode": 2,
+  "logSha256": "BA2AFFF07139060B11691D59B662011D2C8D2F78010EEE02C70F6D690435FE80",
+  "total": "2",
+  "passed": "0",
+  "failed": "2",
+  "skipped": "0",
+  "inconclusive": "0",
+  "result": "Failed(Child)",
+  "exceptions": [
+    "Neuralife.VirtualHand.PlayTests.CODEXH12005ScenePlayModeTests.SpatialShiftAndLetterUseTwoIndependentFingerEpisodes Failed   String lengths are both 1. Strings differ at index 0.\n  Expected: \"A\"\n  But was:  \"Z\"\n  -----------^\n",
+    "Neuralife.VirtualHand.PlayTests.HoiBilateralControlTests.TwistInHandAndLift Failed   failed to regrip 21\n  Expected: True\n  But was:  False\n"
+  ]
+}

@@ -1,0 +1,10 @@
+session,task,source,steps,first_step,last_step,success_edges,first_two_supports,two_support_steps,first_unlock_turns,maximum_turns,maximum_depth_mm,last_status,acquires,releases,worst_other_hand_shaft_gap_mm,first_binding,last_binding
+pour-041549,PourMilk,SyntheticDesktop,2079,62,2140,"[[2083, 1]]",N/A,0,N/A,0.0,0.0,0.202 L / spill 0.185 L  done,2,1,N/A,"[420, 0, 601, true]","[1391, 1, 602, true]"
+input-CapPen-045142,CapPen,SyntheticDesktop,1209,53,1261,"[[1232, 1]]",N/A,0,N/A,0.0,26.1364,26.1 / 24 mm  done,2,0,N/A,"[200, 0, 609, true]","[389, 1, 608, true]"
+input-CutPotato-045001,CutPotato,SyntheticDesktop,1171,52,1222,"[[664, 1], [933, 2], [1192, 3]]",N/A,0,N/A,0.0,0.0,3 / 3,1,0,N/A,"[184, 1, 605, true]","[184, 1, 605, true]"
+input-CarryTray-044745,CarryTray,SyntheticDesktop,589,60,648,"[[638, 1]]",339,302,N/A,0.0,0.0,66 mm  done,1,0,N/A,"[173, 0, 610, true]","[173, 0, 610, true]"
+input-CarryTray-044527,CarryTray,SyntheticDesktop,566,60,625,[],332,154,N/A,0.0,0.0,66 mm  carrying,1,0,N/A,"[167, 0, 610, true]","[167, 0, 610, true]"
+input-CapPen-044622,CapPen,SyntheticDesktop,400,60,459,[],N/A,0,N/A,0.0,0.0,0.0 / 24 mm  outside,2,0,N/A,"[202, 0, 609, true]","[385, 1, 608, true]"
+input-CutPotato-044824,CutPotato,SyntheticDesktop,606,63,668,[],N/A,0,N/A,0.0,0.0,0 / 3,1,0,N/A,"[192, 1, 605, true]","[192, 1, 605, true]"
+input-UnscrewLid-050056,UnscrewLid,SyntheticDesktop,5332,61,5392,[],N/A,0,N/A,1.08903,0.0,1.09 / 3 turns  -6.7 mm  seated rotation,21,19,N/A,"[454, 0, 606, true]","[5268, 1, 607, true]"
+input-UnscrewLid-051547,UnscrewLid,SyntheticDesktop,12918,63,12980,"[[12915, 1]]",N/A,0,12751,3.00003,0.0,3.00 / 3 turns  50.1 mm  done,51,49,N/A,"[461, 0, 606, true]","[12660, 1, 607, true]"

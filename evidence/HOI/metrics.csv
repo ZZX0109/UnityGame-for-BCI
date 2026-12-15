@@ -69,3 +69,15 @@ input-UnscrewLid-050056,WinEditor,SyntheticDesktop,606,Left,5332,6,0,N/A,N/A,0,4
 input-UnscrewLid-050056,WinEditor,SyntheticDesktop,606,Right,5332,7,0,N/A,N/A,0,0,0,0,N/A,0,N/A,0.00816,0,N/A,N/A,0,N/A,N/A,0,N/A,N/A,9625,3720,91554,15.936,16.7346,N/A
 input-UnscrewLid-050056,WinEditor,SyntheticDesktop,607,Left,5332,0,0,N/A,N/A,0,0,0,0,N/A,0,N/A,0,0,N/A,N/A,0,N/A,N/A,0,N/A,N/A,9625,3720,91554,15.936,16.7346,N/A
 input-UnscrewLid-050056,WinEditor,SyntheticDesktop,607,Right,5332,42,0,N/A,N/A,0,2530,20,0,N/A,0,N/A,1.15983,0,1.38227,18.26289,4279,N/A,N/A,0,N/A,N/A,9625,3720,91554,15.936,16.7346,N/A
+input-UnscrewLid-051547,WinEditor,SyntheticDesktop,606,Left,12918,9,0,0/6,0/3,6,12520,1,0,0,0,N/A,0,0,0.07897,3.18907,37544,N/A,N/A,0,N/A,N/A,8309,3722,2376114,16.4025,17.9816,N/A
+input-UnscrewLid-051547,WinEditor,SyntheticDesktop,606,Right,12918,50,0,0/15,N/A,0,0,0,0,0,0,N/A,0.11668,0,N/A,N/A,0,N/A,N/A,0,N/A,N/A,8309,3722,2376114,16.4025,17.9816,N/A
+input-UnscrewLid-051547,WinEditor,SyntheticDesktop,607,Left,12918,0,0,0/15,N/A,0,0,0,0,0,0,N/A,0,0,N/A,N/A,0,N/A,N/A,0,N/A,N/A,8309,3722,2376114,16.4025,17.9816,N/A
+input-UnscrewLid-051547,WinEditor,SyntheticDesktop,607,Right,12918,104,0,0/10,0/3,2,6392,50,0,0,0,N/A,0.65537,0,0.84904,20.37541,10773,N/A,N/A,0,N/A,N/A,8309,3722,2376114,16.4025,17.9816,N/A
+input-WrongSide-052235,WinEditor,SyntheticDesktop,404,Left,127,2,0,0/3,0/1,1,0,0,0,0,0,N/A,0.18856,0,N/A,N/A,0,N/A,N/A,2,7.2442,7.6038,429,7724,130652,10.6856,11.3923,N/A
+input-WrongSide-052235,WinEditor,SyntheticDesktop,404,Right,127,0,0,0/5,N/A,0,0,0,0,0,0,N/A,0,0,N/A,N/A,0,N/A,N/A,0,N/A,N/A,429,7724,130652,10.6856,11.3923,N/A
+input-WrongSide-052235,WinEditor,SyntheticDesktop,405,Left,127,0,0,0/5,N/A,0,0,0,0,0,0,N/A,0,0,N/A,N/A,0,N/A,N/A,0,N/A,N/A,429,7724,130652,10.6856,11.3923,N/A
+input-WrongSide-052235,WinEditor,SyntheticDesktop,405,Right,127,0,0,0/5,N/A,0,0,0,0,0,0,N/A,0,0,N/A,N/A,0,N/A,N/A,0,N/A,N/A,429,7724,130652,10.6856,11.3923,N/A
+input-WrongSide-052235,WinEditor,SyntheticDesktop,406,Left,127,0,0,0/5,N/A,0,0,0,0,0,0,N/A,0,0,N/A,N/A,0,N/A,N/A,0,N/A,N/A,429,7724,130652,10.6856,11.3923,N/A
+input-WrongSide-052235,WinEditor,SyntheticDesktop,406,Right,127,0,0,0/5,N/A,0,0,0,0,0,0,N/A,0,0,N/A,N/A,0,N/A,N/A,0,N/A,N/A,429,7724,130652,10.6856,11.3923,N/A
+input-WrongSide-052235,WinEditor,SyntheticDesktop,407,Left,127,0,0,0/5,N/A,0,0,0,0,0,0,N/A,0,0,N/A,N/A,0,N/A,N/A,0,N/A,N/A,429,7724,130652,10.6856,11.3923,N/A
+input-WrongSide-052235,WinEditor,SyntheticDesktop,407,Right,127,0,0,0/5,N/A,0,0,0,0,0,0,N/A,0,0,N/A,N/A,0,N/A,N/A,0,N/A,N/A,429,7724,130652,10.6856,11.3923,N/A

@@ -1,0 +1,23 @@
+{
+  "tag": "s2-adl16",
+  "shutdownTimeout": false,
+  "platform": "PlayMode",
+  "assembly": "Neuralife.VirtualHand.PlayTests;Neuralife.EyeTracking.PlayTests",
+  "filter": "SpatialShiftAndLetterUseTwoIndependentFingerEpisodes;DieLiveTripodRelativeMotion;PenLiveSupportAtFirstBand;WrongSideTwoPadsOnSmallSphereDoNotBind;TwistInHandAndLift",
+  "method": "",
+  "target": "",
+  "head": "bddf416ac5f135717c5233bac55c7cd04856fc7a",
+  "started": "2026-12-15T05:15:09.3369535Z",
+  "exitCode": 2,
+  "logSha256": "9ADF0070727B470AB2B95477CBCFE9D71CD4E466087DC53B696124AEF7C8C58C",
+  "total": "5",
+  "passed": "3",
+  "failed": "2",
+  "skipped": "0",
+  "inconclusive": "0",
+  "result": "Failed(Child)",
+  "exceptions": [
+    "Neuralife.VirtualHand.PlayTests.HoiBilateralControlTests.DieLiveTripodRelativeMotion Failed System.NullReferenceException : Object reference not set to an instance of an object",
+    "Neuralife.VirtualHand.PlayTests.HoiBilateralControlTests.PenLiveSupportAtFirstBand Failed System.NullReferenceException : Object reference not set to an instance of an object"
+  ]
+}
