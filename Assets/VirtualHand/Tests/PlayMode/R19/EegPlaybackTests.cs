@@ -193,7 +193,9 @@ namespace Neuralife.VirtualHand.PlayTests.R19
             finally { File.Delete(file); }
         }
 
-        [UnityTest]
+        // Two full runs can exceed the runner's default three-minute wall-clock
+        // timeout. Each run still has its own watchdog and per-step assertions.
+        [UnityTest, Timeout(1800000)]
         public IEnumerator HeldOutRunsUsePredictionFilesAlone()
         {
             string root = Option("-eegRuns");
