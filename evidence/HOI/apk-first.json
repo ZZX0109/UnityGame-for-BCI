@@ -1,0 +1,18 @@
+{
+  "sha256": "8704223328ad66ad6b2099ea2795ea0c70a338edbfdd63296bf1de410196016a",
+  "bytes": 28311812,
+  "scene": "Assets/VirtualHand/Experiments/BareHandFreedom/BareHandContactCheck.unity",
+  "platform": "Android",
+  "runtime": "XRHands on OpenXR (configured, no device observation)",
+  "levels": [
+    "assets/bin/Data/level0"
+  ],
+  "xr": [
+    "lib/arm64-v8a/libPICO_TOBAPI.so",
+    "lib/arm64-v8a/libUnityOpenXR.so",
+    "lib/arm64-v8a/libUnityOpenXRHands.so",
+    "lib/arm64-v8a/libopenxr_loader.so",
+    "lib/arm64-v8a/libopenxr_pico.so"
+  ],
+  "sceneInBuild": true
+}

@@ -62,7 +62,7 @@ namespace Neuralife.VirtualHand
             public Pose head;
             public bool[] valid;
             public Pose[] tracked;
-            public Pose[] model;
+            public Pose[] model,preDisplay,corrected;
             public bool modelVisible;
             public long dynamicSequence;
             public int receivedFrame, calibration;
@@ -91,6 +91,7 @@ namespace Neuralife.VirtualHand
             _right.WriteContactFrame(writer, right, replayHead ?? headPose, time, replayFrame ?? Time.frameCount, MappingMs);
         }
 
+        internal SkinnedMeshRenderer VisiblePalm(bool left) => (left?_left:_right)?.VisiblePalm;
         void Bind()
         {
             if (!forearmTwist.IsBound)
@@ -183,6 +184,7 @@ namespace Neuralife.VirtualHand
             float _roll;
             bool _hasPreviousElbow;
             bool _visible;
+            internal SkinnedMeshRenderer VisiblePalm=>_visible?_palmSkin:null;
             bool _reported;
 
             internal Arm(Transform rig, Transform space, UpperLimbForearmSkinTwist twist, Transform shoulder,
@@ -331,6 +333,8 @@ namespace Neuralife.VirtualHand
                     afterDepthMm = _visible ? _fingers.Contacts.After * 1000 : 0,
                     maxCorrectionMm = _visible ? _fingers.Contacts.MaxCorrection * 1000 : 0,
                     valid = new bool[count], tracked = new Pose[count], model = new Pose[count],
+                    preDisplay=_visible?_fingers.Contacts.BeforeDisplay:null,
+                    corrected=_visible?_fingers.Contacts.AfterDisplay:null,
                     modelVisible = _visible
                 };
                 Quaternion toTracking = Quaternion.Inverse(_space.rotation);

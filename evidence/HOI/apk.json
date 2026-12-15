@@ -1,6 +1,6 @@
 {
-  "sha256": "8704223328ad66ad6b2099ea2795ea0c70a338edbfdd63296bf1de410196016a",
-  "bytes": 28311812,
+  "sha256": "dfc7769ab377bf72e912dca8029bf9560f5009730136ccf01ed0cc69a56e1f74",
+  "bytes": 28313264,
   "scene": "Assets/VirtualHand/Experiments/BareHandFreedom/BareHandContactCheck.unity",
   "platform": "Android",
   "runtime": "XRHands on OpenXR (configured, no device observation)",

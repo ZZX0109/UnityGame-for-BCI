@@ -1,0 +1,141 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="19" result="Skipped:Ignored" total="19" passed="18" failed="0" inconclusive="0" skipped="1" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-15 03:45:12Z" end-time="2026-12-15 03:45:14Z" duration="1.6201912">
+  <test-suite type="TestSuite" id="1000" name="Neuralife Contact Check" fullname="Neuralife Contact Check" runstate="Runnable" testcasecount="822" result="Skipped" label="Ignored" start-time="2026-12-15 03:45:12Z" end-time="2026-12-15 03:45:14Z" duration="1.620191" total="19" passed="18" failed="0" inconclusive="0" skipped="1" asserts="0">
+    <properties />
+    <reason>
+      <message><![CDATA[One or more child tests were ignored]]></message>
+    </reason>
+    <test-suite type="Assembly" id="1026" name="Neuralife.VirtualHand.BareHandFreedom.Tests.dll" fullname="C:/Users/Ait/Desktop/Brain-computer Rehabilitation/HOI-20261215/Tracking/Library/ScriptAssemblies/Neuralife.VirtualHand.BareHandFreedom.Tests.dll" runstate="Runnable" testcasecount="19" result="Skipped" label="Ignored" start-time="2026-12-15 03:45:13Z" end-time="2026-12-15 03:45:14Z" duration="1.149312" total="19" passed="18" failed="0" inconclusive="0" skipped="1" asserts="0">
+      <properties>
+        <property name="_PID" value="52628" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+      </properties>
+      <reason>
+        <message><![CDATA[One or more child tests were ignored]]></message>
+      </reason>
+      <test-suite type="TestSuite" id="1027" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="19" result="Skipped" label="Ignored" start-time="2026-12-15 03:45:13Z" end-time="2026-12-15 03:45:14Z" duration="1.148242" total="19" passed="18" failed="0" inconclusive="0" skipped="1" asserts="0">
+        <properties />
+        <reason>
+          <message><![CDATA[One or more child tests were ignored]]></message>
+        </reason>
+        <test-suite type="TestSuite" id="1028" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="19" result="Skipped" label="Ignored" start-time="2026-12-15 03:45:13Z" end-time="2026-12-15 03:45:14Z" duration="1.148069" total="19" passed="18" failed="0" inconclusive="0" skipped="1" asserts="0">
+          <properties />
+          <reason>
+            <message><![CDATA[One or more child tests were ignored]]></message>
+          </reason>
+          <test-suite type="TestFixture" id="1001" name="HoiTrackingTests" fullname="Neuralife.VirtualHand.HoiTrackingTests" classname="Neuralife.VirtualHand.HoiTrackingTests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-12-15 03:45:13Z" end-time="2026-12-15 03:45:13Z" duration="0.005311" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-case id="1003" name="FullJointCountCannotTurnAnAirGapIntoContact" fullname="Neuralife.VirtualHand.HoiTrackingTests.FullJointCountCannotTurnAnAirGapIntoContact" methodname="FullJointCountCannotTurnAnAirGapIntoContact" classname="Neuralife.VirtualHand.HoiTrackingTests" runstate="Runnable" seed="846534468" result="Passed" start-time="2026-12-15 03:45:09Z" end-time="2026-12-15 03:45:09Z" duration="0.010287" asserts="0">
+              <properties />
+            </test-case>
+            <test-case id="1002" name="IgnoreBeforeRenderDuplicateAndRequireFreshPinch" fullname="Neuralife.VirtualHand.HoiTrackingTests.IgnoreBeforeRenderDuplicateAndRequireFreshPinch" methodname="IgnoreBeforeRenderDuplicateAndRequireFreshPinch" classname="Neuralife.VirtualHand.HoiTrackingTests" runstate="Runnable" seed="100194718" result="Passed" start-time="2026-12-15 03:45:09Z" end-time="2026-12-15 03:45:09Z" duration="0.000314" asserts="0">
+              <properties />
+            </test-case>
+          </test-suite>
+          <test-suite type="TestSuite" id="1029" name="Tests" fullname="Neuralife.VirtualHand.Tests" runstate="Runnable" testcasecount="17" result="Skipped" label="Ignored" start-time="2026-12-15 03:45:13Z" end-time="2026-12-15 03:45:14Z" duration="1.137753" total="17" passed="16" failed="0" inconclusive="0" skipped="1" asserts="0">
+            <properties />
+            <reason>
+              <message><![CDATA[One or more child tests were ignored]]></message>
+            </reason>
+            <test-suite type="TestFixture" id="1004" name="BareHandFreedomTests" fullname="Neuralife.VirtualHand.Tests.BareHandFreedomTests" classname="Neuralife.VirtualHand.Tests.BareHandFreedomTests" runstate="Runnable" testcasecount="11" result="Passed" start-time="2026-12-15 03:45:13Z" end-time="2026-12-15 03:45:14Z" duration="1.123498" total="11" passed="11" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1016" name="LiveHandSceneKeepsBothWristSeamsJoinedWhileTheFingersMove" fullname="Neuralife.VirtualHand.Tests.BareHandFreedomTests.LiveHandSceneKeepsBothWristSeamsJoinedWhileTheFingersMove" methodname="LiveHandSceneKeepsBothWristSeamsJoinedWhileTheFingersMove" classname="Neuralife.VirtualHand.Tests.BareHandFreedomTests" runstate="Runnable" seed="1645226141" result="Passed" start-time="2026-12-15 03:45:09Z" end-time="2026-12-15 03:45:11Z" duration="2.775133" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[[Bare Hand Freedom] Left skinned hand received a valid pose.
+[Bare Hand Freedom] Right skinned hand received a valid pose.
+]]></output>
+              </test-case>
+              <test-case id="1005" name="MeasuresEachIndexJointSeparately" fullname="Neuralife.VirtualHand.Tests.BareHandFreedomTests.MeasuresEachIndexJointSeparately" methodname="MeasuresEachIndexJointSeparately" classname="Neuralife.VirtualHand.Tests.BareHandFreedomTests" runstate="Runnable" seed="1952575811" result="Passed" start-time="2026-12-15 03:45:11Z" end-time="2026-12-15 03:45:11Z" duration="0.004036" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1011" name="ReadsSdkFramesAndClearsOnlyTheHandThatIsLost" fullname="Neuralife.VirtualHand.Tests.BareHandFreedomTests.ReadsSdkFramesAndClearsOnlyTheHandThatIsLost" methodname="ReadsSdkFramesAndClearsOnlyTheHandThatIsLost" classname="Neuralife.VirtualHand.Tests.BareHandFreedomTests" runstate="Runnable" seed="2122606539" result="Passed" start-time="2026-12-15 03:45:11Z" end-time="2026-12-15 03:45:11Z" duration="0.004152" asserts="0">
+                <properties />
+              </test-case>
+              <test-suite type="ParameterizedMethod" id="1010" name="RecognizesGesturesFromJointGeometry" fullname="Neuralife.VirtualHand.Tests.BareHandFreedomTests.RecognizesGesturesFromJointGeometry" classname="Neuralife.VirtualHand.Tests.BareHandFreedomTests" runstate="Runnable" testcasecount="4" result="Passed" start-time="2026-12-15 03:45:13Z" end-time="2026-12-15 03:45:13Z" duration="0.000341" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="1006" name="RecognizesGesturesFromJointGeometry(Open)" fullname="Neuralife.VirtualHand.Tests.BareHandFreedomTests.RecognizesGesturesFromJointGeometry(Open)" methodname="RecognizesGesturesFromJointGeometry" classname="Neuralife.VirtualHand.Tests.BareHandFreedomTests" runstate="Runnable" seed="453199309" result="Passed" start-time="2026-12-15 03:45:11Z" end-time="2026-12-15 03:45:11Z" duration="0.001190" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="1007" name="RecognizesGesturesFromJointGeometry(Fist)" fullname="Neuralife.VirtualHand.Tests.BareHandFreedomTests.RecognizesGesturesFromJointGeometry(Fist)" methodname="RecognizesGesturesFromJointGeometry" classname="Neuralife.VirtualHand.Tests.BareHandFreedomTests" runstate="Runnable" seed="1953408704" result="Passed" start-time="2026-12-15 03:45:11Z" end-time="2026-12-15 03:45:11Z" duration="0.000072" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="1008" name="RecognizesGesturesFromJointGeometry(Point)" fullname="Neuralife.VirtualHand.Tests.BareHandFreedomTests.RecognizesGesturesFromJointGeometry(Point)" methodname="RecognizesGesturesFromJointGeometry" classname="Neuralife.VirtualHand.Tests.BareHandFreedomTests" runstate="Runnable" seed="808946080" result="Passed" start-time="2026-12-15 03:45:11Z" end-time="2026-12-15 03:45:11Z" duration="0.000035" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="1009" name="RecognizesGesturesFromJointGeometry(Pinch)" fullname="Neuralife.VirtualHand.Tests.BareHandFreedomTests.RecognizesGesturesFromJointGeometry(Pinch)" methodname="RecognizesGesturesFromJointGeometry" classname="Neuralife.VirtualHand.Tests.BareHandFreedomTests" runstate="Runnable" seed="1524931844" result="Passed" start-time="2026-12-15 03:45:11Z" end-time="2026-12-15 03:45:11Z" duration="0.000087" asserts="0">
+                  <properties />
+                </test-case>
+              </test-suite>
+              <test-case id="1017" name="ReleasedDualArmsFollowTrackedHandsAndKeepBothSkinConnections" fullname="Neuralife.VirtualHand.Tests.BareHandFreedomTests.ReleasedDualArmsFollowTrackedHandsAndKeepBothSkinConnections" methodname="ReleasedDualArmsFollowTrackedHandsAndKeepBothSkinConnections" classname="Neuralife.VirtualHand.Tests.BareHandFreedomTests" runstate="Runnable" seed="2106059787" result="Passed" start-time="2026-12-15 03:45:11Z" end-time="2026-12-15 03:45:14Z" duration="2.512611" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[Game04 Dual Arms] Released bilateral skin bound to the tracking rig.
+[Bare Hand Freedom] Left skinned hand received a valid pose.
+[Game04 Dual Arms] Left full arm updated from tracked hand.
+[Bare Hand Freedom] Right skinned hand received a valid pose.
+[Game04 Dual Arms] Right full arm updated from tracked hand.
+]]></output>
+              </test-case>
+              <test-case id="1012" name="SceneUsesOnlyTheLiveHandSourceAndEnablesTheOpenXrFeature" fullname="Neuralife.VirtualHand.Tests.BareHandFreedomTests.SceneUsesOnlyTheLiveHandSourceAndEnablesTheOpenXrFeature" methodname="SceneUsesOnlyTheLiveHandSourceAndEnablesTheOpenXrFeature" classname="Neuralife.VirtualHand.Tests.BareHandFreedomTests" runstate="Runnable" seed="1728782516" result="Passed" start-time="2026-12-15 03:45:14Z" end-time="2026-12-15 03:45:14Z" duration="0.025985" asserts="0">
+                <properties />
+              </test-case>
+              <test-suite type="ParameterizedMethod" id="1015" name="SkinnedHandFollowsWristAndFingerPoseAndHidesAfterTrackingLoss" fullname="Neuralife.VirtualHand.Tests.BareHandFreedomTests.SkinnedHandFollowsWristAndFingerPoseAndHidesAfterTrackingLoss" classname="Neuralife.VirtualHand.Tests.BareHandFreedomTests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-12-15 03:45:14Z" end-time="2026-12-15 03:45:14Z" duration="0.024641" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="1013" name="SkinnedHandFollowsWristAndFingerPoseAndHidesAfterTrackingLoss(True)" fullname="Neuralife.VirtualHand.Tests.BareHandFreedomTests.SkinnedHandFollowsWristAndFingerPoseAndHidesAfterTrackingLoss(True)" methodname="SkinnedHandFollowsWristAndFingerPoseAndHidesAfterTrackingLoss" classname="Neuralife.VirtualHand.Tests.BareHandFreedomTests" runstate="Runnable" seed="198987100" result="Passed" start-time="2026-12-15 03:45:14Z" end-time="2026-12-15 03:45:14Z" duration="0.014671" asserts="0">
+                  <properties />
+                  <output><![CDATA[[Bare Hand Freedom] Left skinned hand received a valid pose.
+]]></output>
+                </test-case>
+                <test-case id="1014" name="SkinnedHandFollowsWristAndFingerPoseAndHidesAfterTrackingLoss(False)" fullname="Neuralife.VirtualHand.Tests.BareHandFreedomTests.SkinnedHandFollowsWristAndFingerPoseAndHidesAfterTrackingLoss(False)" methodname="SkinnedHandFollowsWristAndFingerPoseAndHidesAfterTrackingLoss" classname="Neuralife.VirtualHand.Tests.BareHandFreedomTests" runstate="Runnable" seed="616140455" result="Passed" start-time="2026-12-15 03:45:14Z" end-time="2026-12-15 03:45:14Z" duration="0.008085" asserts="0">
+                  <properties />
+                  <output><![CDATA[[Bare Hand Freedom] Right skinned hand received a valid pose.
+]]></output>
+                </test-case>
+              </test-suite>
+            </test-suite>
+            <test-suite type="TestFixture" id="1018" name="HandContactReplayTests" fullname="Neuralife.VirtualHand.Tests.HandContactReplayTests" classname="Neuralife.VirtualHand.Tests.HandContactReplayTests" runstate="Runnable" testcasecount="1" result="Skipped" label="Ignored" start-time="2026-12-15 03:45:14Z" end-time="2026-12-15 03:45:14Z" duration="0.006233" total="1" passed="0" failed="0" inconclusive="0" skipped="1" asserts="0">
+              <properties />
+              <reason>
+                <message><![CDATA[One or more child tests were ignored]]></message>
+              </reason>
+              <test-case id="1019" name="ReplayRecordedHandContact" fullname="Neuralife.VirtualHand.Tests.HandContactReplayTests.ReplayRecordedHandContact" methodname="ReplayRecordedHandContact" classname="Neuralife.VirtualHand.Tests.HandContactReplayTests" runstate="Runnable" seed="1486484200" result="Skipped" label="Ignored" start-time="2026-12-15 03:45:14Z" end-time="2026-12-15 03:45:14Z" duration="0.004895" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <reason>
+                  <message><![CDATA[No captured hand trace supplied.]]></message>
+                </reason>
+              </test-case>
+            </test-suite>
+            <test-suite type="TestFixture" id="1020" name="HandMappingTests" fullname="Neuralife.VirtualHand.Tests.HandMappingTests" classname="Neuralife.VirtualHand.Tests.HandMappingTests" runstate="Runnable" testcasecount="5" result="Passed" start-time="2026-12-15 03:45:14Z" end-time="2026-12-15 03:45:14Z" duration="0.007461" total="5" passed="5" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1024" name="CrossingHandsHaveBoundedCorrectionsAndNoMemoryAfterSeparation" fullname="Neuralife.VirtualHand.Tests.HandMappingTests.CrossingHandsHaveBoundedCorrectionsAndNoMemoryAfterSeparation" methodname="CrossingHandsHaveBoundedCorrectionsAndNoMemoryAfterSeparation" classname="Neuralife.VirtualHand.Tests.HandMappingTests" runstate="Runnable" seed="249454273" result="Passed" start-time="2026-12-15 03:45:14Z" end-time="2026-12-15 03:45:14Z" duration="0.001570" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1021" name="EverySdkIndexRoundTripsAndUsesDistinctNames" fullname="Neuralife.VirtualHand.Tests.HandMappingTests.EverySdkIndexRoundTripsAndUsesDistinctNames" methodname="EverySdkIndexRoundTripsAndUsesDistinctNames" classname="Neuralife.VirtualHand.Tests.HandMappingTests" runstate="Runnable" seed="1193286009" result="Passed" start-time="2026-12-15 03:45:14Z" end-time="2026-12-15 03:45:14Z" duration="0.000429" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1022" name="ParallelAndCrossingCapsulesUseClosestPoints" fullname="Neuralife.VirtualHand.Tests.HandMappingTests.ParallelAndCrossingCapsulesUseClosestPoints" methodname="ParallelAndCrossingCapsulesUseClosestPoints" classname="Neuralife.VirtualHand.Tests.HandMappingTests" runstate="Runnable" seed="709192516" result="Passed" start-time="2026-12-15 03:45:14Z" end-time="2026-12-15 03:45:14Z" duration="0.000456" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1025" name="SameHandContactPreservesDirectionsAndAllowsSliding" fullname="Neuralife.VirtualHand.Tests.HandMappingTests.SameHandContactPreservesDirectionsAndAllowsSliding" methodname="SameHandContactPreservesDirectionsAndAllowsSliding" classname="Neuralife.VirtualHand.Tests.HandMappingTests" runstate="Runnable" seed="521714561" result="Passed" start-time="2026-12-15 03:45:14Z" end-time="2026-12-15 03:45:14Z" duration="0.000316" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1023" name="SpreadIsSignedAndParallelIsNeutral" fullname="Neuralife.VirtualHand.Tests.HandMappingTests.SpreadIsSignedAndParallelIsNeutral" methodname="SpreadIsSignedAndParallelIsNeutral" classname="Neuralife.VirtualHand.Tests.HandMappingTests" runstate="Runnable" seed="461751323" result="Passed" start-time="2026-12-15 03:45:14Z" end-time="2026-12-15 03:45:14Z" duration="0.000906" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

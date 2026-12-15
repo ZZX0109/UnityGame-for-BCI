@@ -20,12 +20,15 @@ namespace Neuralife.VirtualHand
         }
         readonly Capsule[] segments = new Capsule[19];
         readonly Vector3[] delta = new Vector3[6];
+        internal readonly Pose[] BeforeDisplay=new Pose[BareHandJointFrame.JointCount];
+        internal readonly Pose[] AfterDisplay=new Pose[BareHandJointFrame.JointCount];
         internal Vector3 WristOffset => delta[Palm];
         internal float Before { get; private set; }
         internal float After { get; private set; }
         internal float MaxCorrection { get; private set; }
         internal void Prepare(Pose[] p, Vector3 dorsal, float width)
         {
+            Array.Copy(p,BeforeDisplay,Math.Min(p.Length,BeforeDisplay.Length));
             Array.Clear(delta, 0, delta.Length);
             Before = After = MaxCorrection = 0;
             float scale = Mathf.Clamp(width / .062f, .65f, 1.4f);
@@ -125,6 +128,7 @@ namespace Neuralife.VirtualHand
                 for (int k = 0; k < 4; k++)
                     display[2 + f * 5 + k].position += delta[f] - WristOffset;
             }
+            Array.Copy(display,AfterDisplay,Math.Min(display.Length,AfterDisplay.Length));
         }
 
         internal static Vector3 Gap(Vector3 a, Vector3 b, Vector3 c, Vector3 d)
