@@ -106,7 +106,9 @@ function draw(index,chosen){
   const r=e[j], gaze=r?.prior_look;
   set('action',r?label(r):'等待首个事件');
   set('clock',r?'事件 '+sec(r.t_us)+'　Unity 单调时钟 '+(r.unity_time_s===null?'缺测':r.unity_time_s.toFixed(6)+' s'):'');
-  set('look','事件前观察　'+(gaze?lookup(source,gaze.source)+' / '+gaze.target+' · 提前 '+(gaze.lead_s*1000).toFixed(2)+' ms':'缺测'));
+  const age=gaze?.event_input_age_s;
+  const fresh=age==null?'输入年龄未知':('输入年龄 '+(age*1000).toFixed(1)+' ms'+(gaze.fresh_input?'':'（已过期）'));
+  set('look','事件前观察　'+(gaze?lookup(source,gaze.source)+' / '+gaze.target+' · 读取提前 '+(gaze.lead_s*1000).toFixed(2)+' ms · '+fresh:'缺测'));
   const history=e.slice(0,j+1).reverse(), door=history.find(a=>a.event==='door_width');
   const width=Number(door?door.reason:s.door_width_m);
   set('width','门宽 '+width.toFixed(2)+' m');

@@ -20,6 +20,9 @@ namespace Neuralife.Wheelchair
         float refresh, permissionRefresh;
         bool permission, extension;
         LookSource previous;
+        public Ray EyeRay { get; private set; }
+        public double EyeStamp { get; private set; } = -1;
+        public double EyeAge { get; private set; } = -1;
         public string Target { get; private set; }
         public string Status { get; private set; } = "Off";
 
@@ -55,12 +58,17 @@ namespace Neuralife.Wheelchair
             prompt.raycastTarget = false;
         }
 
-        public void Display(string state, bool slow, DockingTask task, float width)
+        public void Display(string state, bool slow, DockingTask task, float width, string taskHint)
         {
             if (!prompt || Time.unscaledTime < refresh) return;
             refresh = Time.unscaledTime+.1f;
+            if (taskHint != null)
+            {
+                prompt.text = "DRIVE LOCKED   " + Status + "\n" + taskHint;
+                return;
+            }
             string next = !task.InputValid || state=="Stopped" ? "Center stick, release and press A" :
-                task.Docked ? "Docked at table" : !task.PassedDoor ? "Clear door" : "Turn right to dock";
+                task.Docked ? "Docked   Y+A table" : !task.PassedDoor ? "Clear door" : "Turn right to dock";
             prompt.text = $"{state}  {(slow ? "SLOW" : "")}  {next}  |  Door {width:F2} m\n" +
                 $"Dock  {task.Distance:F2} m   Heading {task.HeadingError:+0.0;-0.0;0} deg   {Status}\n" +
                 (!task.PassedDoor && (state=="Stopped" || task.Parked) ?
@@ -69,6 +77,8 @@ namespace Neuralife.Wheelchair
 
         public void Sample(LookSource mode, Vector3 handle, float width, TrialRecorder log, bool active)
         {
+            EyeRay = default;
+            EyeStamp = EyeAge = -1;
             if (mode == LookSource.Off && previous == mode) return;
             previous = mode;
             Ray ray = default;
@@ -97,7 +107,17 @@ namespace Neuralife.Wheelchair
                 }
                 reason = OpenXRGaze.Read(permission,extension,rig && PicoXR.HeadTracked,
                     rig ? rig.TrackingSpace : null,out _,out ray,out double stamp);
-                if (reason == null) clock = stamp;
+                if (reason == null)
+                {
+                    clock = stamp;
+                    double age = UnityEngine.InputSystem.LowLevel.InputState.currentTime - stamp;
+                    if (age >= 0 && age <= .15)
+                    {
+                        EyeRay = ray;
+                        EyeStamp = stamp;
+                        EyeAge = age;
+                    }
+                }
             }
             Target = null;
             if (reason == null)
@@ -121,7 +141,7 @@ namespace Neuralife.Wheelchair
             }
             highlight.gameObject.SetActive(Target!=null);
             Status = reason ?? mode+" "+(Target ?? "-");
-            log?.Trace("look",mode.ToString(),reason==null,Target,reason,clock);
+            log?.Trace("look",mode.ToString(),reason==null,Target,reason,clock,EyeAge >= 0 ? (double?)EyeAge : null);
         }
     }
 }

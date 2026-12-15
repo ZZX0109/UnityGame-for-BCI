@@ -12,6 +12,7 @@ namespace Neuralife.Wheelchair
     {
         readonly List<DriveSample> inputs = new List<DriveSample>();
         readonly Dictionary<long,List<string[]>> changes = new Dictionary<long,List<string[]>>();
+        readonly Queue<TableCommand> table = new Queue<TableCommand>();
         readonly float dt;
         public readonly float Width;
         internal readonly bool LegacyGeometry;
@@ -69,6 +70,35 @@ namespace Neuralife.Wheelchair
                 if (!changes.TryGetValue(us,out var list)) changes[us] = list = new List<string[]>();
                 list.Add(r);
             }
+            string commands = Path.Combine(folder,"table.ndjson");
+            if (!File.Exists(commands)) return; // Older archives only contain driving inputs.
+            long previous = 0;
+            foreach (var record in File.ReadLines(commands))
+            {
+                var c = JsonUtility.FromJson<TableCommand>(record);
+                if (c.trial_id != TrialId || c.sequence != table.Count + 1 ||
+                    c.physics_tick < previous || c.physics_tick > Count)
+                    throw new InvalidDataException("Invalid table trial, sequence or tick");
+                if (c.action == "pointer")
+                {
+                    if (!(c.reach > 0 && c.reach <= 2 && c.direction.sqrMagnitude > .99f &&
+                        c.direction.sqrMagnitude < 1.01f && c.origin.sqrMagnitude < float.PositiveInfinity &&
+                        c.pointer.sqrMagnitude < float.PositiveInfinity) || c.reset < 0 || c.reset > 3 ||
+                        (c.pressed && !c.held)) throw new InvalidDataException("Invalid pointer command");
+                }
+                else if (c.action != "enter" && c.action != "exit" && c.action != "interrupt")
+                    throw new InvalidDataException("Unknown table command");
+                table.Enqueue(c);
+                previous = c.physics_tick;
+            }
+        }
+
+        internal bool TryTable(out TableCommand command)
+        {
+            command = default;
+            if (table.Count == 0 || table.Peek().physics_tick != Step) return false;
+            command = table.Dequeue();
+            return true;
         }
 
         public DriveSample Next(Action<float> setDoor, Action interrupt)

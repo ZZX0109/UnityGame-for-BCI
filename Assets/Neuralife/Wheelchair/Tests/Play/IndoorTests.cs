@@ -161,6 +161,37 @@ namespace Neuralife.Wheelchair.Tests
             });
         }
 
+        [TestCase(false)]
+        [TestCase(true)]
+        public void GripIgnoresViewYawAtConstantPointer(bool forward)
+        {
+            WithMouse(step =>
+            {
+                var camera = Camera.main;
+                var cap = axle.GetComponentsInChildren<Renderer>().Single(r => r.name == "Top");
+                var push = forward ? Vector2.up : Vector2.zero;
+                foreach (int sign in new[] { -1, 1 })
+                {
+                    step(push,true,sign < 0 ? Key.LeftArrow : Key.RightArrow);
+                    // Bound the rendered yaw independently of the test runner's frame duration.
+                    camera.transform.localRotation = Quaternion.Euler(28,sign*6,0);
+                    Assert.IsTrue(camera.pixelRect.Contains(camera.WorldToScreenPoint(cap.bounds.center)));
+                    step(push,true,Key.Home);
+                    Assert.IsTrue(room.Authorized);
+                    Assert.AreEqual(0f,Mathf.DeltaAngle(0,axle.eulerAngles.y),.0001f);
+                }
+                Assert.AreEqual(forward,axle.position.z > 0);
+                if (!forward) Assert.AreEqual(Vector3.zero,axle.position);
+                room.FlushTrial();
+                foreach (var line in ReadLog("drive.csv").TrimEnd().Split('\n').Skip(1))
+                {
+                    var fields = line.Split(',');
+                    Assert.AreEqual(0,float.Parse(fields[8],System.Globalization.CultureInfo.InvariantCulture),.0001f);
+                    if (!forward) Assert.AreEqual(0,float.Parse(fields[7],System.Globalization.CultureInfo.InvariantCulture),.0001f);
+                }
+            });
+        }
+
         [Test]
         public void MouseNarrowDoorBlocksThenReverses()
         {
@@ -260,6 +291,74 @@ namespace Neuralife.Wheelchair.Tests
         }
 
 #if UNITY_EDITOR
+        [UnityTest]
+        public IEnumerator TableInputsReplayMissAndPlacement()
+        {
+            // Approach from spawn using only the recorded drive commands. Stop after docking.
+            room.enabled = false;
+            const string approach = "Evidence/Wheelchair/Indoor3/40202fff363b42ef9bd1b7cf5938e282";
+            var commands = new TrialReplay(approach,room.profile,room.Task.Target,Time.fixedDeltaTime);
+            while (!room.Task.Docked && commands.Step < commands.Count)
+                room.Advance(commands.Next(room.SetDoor,()=>Assert.Fail("Unexpected interruption")),
+                             "Desktop","BuildOutput/Wheelchair");
+            Assert.IsTrue(room.Task.Docked);
+            room.SendMessage("LateUpdate");
+            var devices = new InputTestFixture();
+            devices.Setup();
+            try
+            {
+                var mouse = InputSystem.AddDevice<Mouse>();
+                var keys = InputSystem.AddDevice<Keyboard>();
+                void Point(Vector3 target, bool hold=false, Key key=Key.None)
+                {
+                    InputSystem.Update();
+                    Vector2 position = Camera.main.WorldToScreenPoint(target);
+                    InputState.Change(mouse,new MouseState { position=position }.WithButton(MouseButton.Left,hold));
+                    InputState.Change(keys,key==Key.None ? default : new KeyboardState(key));
+                    room.SendMessage("Update");
+                    room.SendMessage("FixedUpdate");
+                    room.SendMessage("LateUpdate");
+                    Assert.IsFalse(room.Authorized);
+                }
+                var start = room.transform.Find("Cup reference").position;
+                var pad = room.transform.Find("Placement pad").position;
+                Point(start);
+                Point(start,false,Key.C);
+                Assert.IsTrue(room.AtTable);
+                Point(start+Vector3.forward*.06f,true);
+                Assert.AreEqual("missed",room.Cup.Status);
+                Point(start);
+                Point(start,true);
+                Point(start,true,Key.E);
+                Point(pad,true);
+                Point(pad,true,Key.Q);
+                Point(pad);
+                Assert.AreEqual("placed",room.Cup.Status);
+                Point(pad,false,Key.C);
+            }
+            finally { devices.TearDown(); }
+
+            room.FlushTrial();
+            string source = room.TrialFolder;
+            var expected = ReadLog("events.csv").TrimEnd().Split('\n').Skip(1)
+                .Select(row=>row.TrimEnd().Substring(32)).ToArray();
+            StringAssert.Contains("slot=center;hand=Right;input=mouse",ReadLog("events.csv"));
+            var final = room.transform.Find("Cup reference").position;
+            Debug.Log("Table replay source: "+source);
+            int count = ReadLog("drive.csv").TrimEnd().Split('\n').Length-1;
+            yield return Open();
+            room.enabled = false;
+            room.BeginReplay(source,"BuildOutput/Wheelchair");
+            for (int i=0; i<count; i++) room.StepReplay();
+            Assert.IsFalse(room.AtTable);
+            Assert.IsFalse(room.Authorized);
+            Assert.AreEqual("placed",room.Cup.Status);
+            Assert.Less(Vector3.Distance(final,room.transform.Find("Cup reference").position),.00001f);
+            var actual = ReadLog("events.csv").TrimEnd().Split('\n').Skip(1)
+                .Select(row=>row.TrimEnd().Substring(32)).ToArray();
+            CollectionAssert.AreEqual(expected,actual);
+        }
+
         [TestCase("95dccf72f41945d4b32753e5faf39f1c",716)]
         [TestCase("14b8184b2b334eedb38edf1524b1310b",421)]
         public void ArchivedCommandsReproduceRoute(string id,int count)

@@ -3,7 +3,7 @@ using UnityEngine.InputSystem;
 
 namespace Neuralife.Wheelchair
 {
-    // Desktop kinematic manipulation. No tracked hand, contact sensor or force inference.
+    // Kinematic manipulation from an explicit pointer ray. No tracked hand, contact sensor or force inference.
     public sealed class TableCup
     {
         readonly WheelchairIndoor room;
@@ -15,10 +15,10 @@ namespace Neuralife.Wheelchair
         // The baked Elena grip fits a 22 mm handle, not the 70 mm cup body.
         // Grip centre 91 mm above the surface leaves the wrist above the table.
         static readonly Vector3 GripOffset = new Vector3(0,.046f,-.085f);
-        const float Reach = .70f;
         TrialRecorder log;
-        float lift;
-        bool lifted;
+        string slot = "center";
+        int liftSteps;
+        bool lifted, carried;
         public bool Holding { get; private set; }
         public bool CanExit => !Holding;
         public string Status { get; private set; }
@@ -71,11 +71,11 @@ namespace Neuralife.Wheelchair
             log = null;
         }
 
-        void Record(string kind, string reason)
+        void Record(string kind, string reason, string details = "")
         {
             var p = cup.position;
             log?.Event(kind,System.FormattableString.Invariant(
-                $"{reason};mode=kinematic;x_m={p.x:F4};y_m={p.y:F4};z_m={p.z:F4}"),"Elena_R/Cup");
+                $"{reason};mode=kinematic;x_m={p.x:F4};y_m={p.y:F4};z_m={p.z:F4}{details}"),"Elena_R/Cup");
         }
 
         float PadDistance(Vector3 p) => Vector2.Distance(new Vector2(p.x,p.z),new Vector2(pad.position.x,pad.position.z));
@@ -89,64 +89,92 @@ namespace Neuralife.Wheelchair
             cup.position = new Vector3(p.x,RestY(p),p.z);
             Status = outcome;
             Record(outcome == "placed" ? "cup_placed" : "cup_failed",outcome);
-            Holding = lifted = false;
-            lift = 0;
+            Holding = lifted = carried = false;
+            liftSteps = 0;
             driver.ReachCup(cup.position + GripOffset,false);
+        }
+
+        bool OnPad(Vector3 p) => PadDistance(p) + radius <= padRadius;
+
+        // Same shoulder assumption as Design/Wheelchair/reach_check.py. Check the
+        // centre and the side grip together, both at acquisition and while moving.
+        bool Reachable(Vector3 centre, float reach)
+        {
+            Vector3 shoulder = room.Axle.TransformPoint(new Vector3(.18f,1.04f,0));
+            Vector3 grip = centre + GripOffset;
+            return centre.x >= table.min.x + radius && centre.x <= table.max.x - radius &&
+                grip.z >= table.min.z + .012f && centre.z <= table.max.z - radius &&
+                (centre-shoulder).sqrMagnitude <= reach*reach && (grip-shoulder).sqrMagnitude <= reach*reach;
         }
 
         internal bool Poll(Camera camera, Mouse mouse, Keyboard keys)
         {
-            if (!room.AtTable || !room.Task.Docked || room.Authorized || mouse == null ||
-                !camera.pixelRect.Contains(mouse.position.ReadValue())) return false;
-            bool held = mouse.leftButton.isPressed;
-            bool pressed = mouse.leftButton.wasPressedThisFrame && held;
-            if (Holding && !held)
+            if (mouse == null || !mouse.added || !mouse.enabled) return false;
+            var pointer = mouse.position.ReadValue();
+            if (!camera.pixelRect.Contains(pointer)) return false;
+            var ray = camera.ScreenPointToRay(pointer);
+            return Apply(new TableCommand {
+                action = "pointer", pointer = pointer, origin = ray.origin, direction = ray.direction,
+                reach = room.tableReachMetres,
+                held = mouse.leftButton.isPressed, pressed = mouse.leftButton.wasPressedThisFrame && mouse.leftButton.isPressed,
+                up = keys.eKey.wasPressedThisFrame, down = keys.qKey.wasPressedThisFrame,
+                reset = keys.digit1Key.wasPressedThisFrame ? 1 : keys.digit2Key.wasPressedThisFrame ? 2 :
+                    keys.digit3Key.wasPressedThisFrame ? 3 : 0
+            });
+        }
+
+        internal bool Apply(TableCommand input)
+        {
+            if (!room.AtTable || !room.Task.Docked || room.Authorized || !(input.reach > 0 && input.reach <= 2))
+                return false;
+            log?.Table(input);
+            if (Holding && !input.held)
             {
-                Finish(!lifted ? "not_lifted" : lift > .001f ? "dropped" :
-                    PadDistance(cup.position) + radius <= padRadius ? "placed" : "off_pad");
+                // At zero height the support locks the horizontal position. Unlike a
+                // rigidbody the kinematic cup has no residual velocity after lowering.
+                bool settled = OnPad(cup.position) && Mathf.Abs(cup.position.y-RestY(cup.position)) < .0001f;
+                Finish(!lifted ? "not_lifted" : liftSteps > 0 ? "dropped" :
+                    !settled ? "off_pad" : !carried ? "not_carried" : "placed");
                 return true;
             }
-            if (!Holding && !held && (keys.digit1Key.wasPressedThisFrame || keys.digit2Key.wasPressedThisFrame ||
-                                      keys.digit3Key.wasPressedThisFrame))
+            if (!Holding && !input.held && input.reset >= 1 && input.reset <= 3)
             {
-                int slot = keys.digit1Key.wasPressedThisFrame ? 1 : keys.digit3Key.wasPressedThisFrame ? -1 : 0;
-                cup.position = spawn + Vector3.forward*(slot*.09f);
+                slot = input.reset == 1 ? "left" : input.reset == 3 ? "right" : "center";
+                cup.position = spawn + Vector3.forward*((2-input.reset)*.09f);
                 Status = "Aim at cup";
-                Record("cup_reset",slot == 1 ? "left" : slot == -1 ? "right" : "center");
+                Record("cup_reset",slot);
             }
 
-            var ray = camera.ScreenPointToRay(mouse.position.ReadValue());
-            var plane = new Plane(Vector3.up,spawn);
-            bool hit = plane.Raycast(ray,out float distance);
+            var ray = input.Ray;
+            bool hit = new Plane(Vector3.up,spawn).Raycast(ray,out float distance);
             Vector3 target = ray.GetPoint(distance);
-            // Point at the visible pad surface, even while the cup is elevated.
             if (Holding && new Plane(Vector3.up,pad.position).Raycast(ray,out float padHit) &&
                 PadDistance(ray.GetPoint(padHit)) <= padRadius)
                 target = ray.GetPoint(padHit);
-            if (pressed) Record("cup_attempt","press");
+
+            bool pressed = !Holding && input.pressed && input.held;
+            if (pressed) Record("cup_attempt","press",System.FormattableString.Invariant(
+                $";slot={slot};hand=Right;input={(input.controller ? "controller" : "mouse")};reach_m={input.reach:R}"));
+            bool airborne = liftSteps > 0;
             if (Holding)
             {
-                if (keys.eKey.wasPressedThisFrame) lift = Mathf.Min(.12f,lift+.04f);
-                if (keys.qKey.wasPressedThisFrame) lift = Mathf.Max(0,lift-.04f);
-                if (!lifted) target = cup.position; // No sliding the cup to the pad without lifting.
+                if (input.up != input.down) liftSteps = Mathf.Clamp(liftSteps+(input.up ? 1 : -1),0,3);
+                // The pick-up and final descent are vertical. Only a step entirely
+                // above the table may move the cup laterally or count as transport.
+                if (!airborne || liftSteps == 0) target = cup.position;
             }
-            target.y = RestY(target) + lift;
-            var grip = target + GripOffset;
-            // Same assumed shoulder and reach as Design/Wheelchair/reach_check.py.
-            Vector3 shoulder = room.Axle.TransformPoint(new Vector3(.18f,1.04f,0));
-            bool reachable = hit && target.x >= table.min.x + radius && target.x <= table.max.x - radius &&
-                grip.z >= table.min.z + .012f && target.z <= table.max.z - radius &&
-                (target-shoulder).sqrMagnitude <= Reach*Reach && (grip-shoulder).sqrMagnitude <= Reach*Reach;
-            if (!reachable)
+            target.y = RestY(target) + liftSteps*.04f;
+            bool near = pressed && Vector3.Distance(target,cup.position) <= radius;
+            if (!hit || !Reachable(target,input.reach) || (near && !Reachable(cup.position,input.reach)))
             {
                 if (Holding || pressed) Finish("out_of_reach");
                 driver.Release();
                 return true;
             }
 
-            if (pressed && !Holding)
+            if (pressed)
             {
-                if (Vector3.Distance(target,cup.position) > radius)
+                if (!near)
                 {
                     Status = "missed";
                     Record("cup_failed",Status);
@@ -156,21 +184,26 @@ namespace Neuralife.Wheelchair
                     Holding = true;
                     Status = "held";
                     Record("cup_held","near_press");
-                    grip = cup.position + GripOffset;
                 }
             }
             else if (Holding)
             {
+                if (airborne && liftSteps > 0 && !OnPad(cup.position) && OnPad(target))
+                    carried = true;
                 cup.position = target;
-                if (!lifted && lift >= .03f)
+                if (!airborne && liftSteps > 0)
                 {
                     lifted = true;
                     Status = "lifted";
                     Record("cup_lifted",Status);
                 }
-                if (lifted && lift <= .001f) Status = "lowered";
+                if (airborne && liftSteps == 0)
+                {
+                    if (!OnPad(target)) { Finish("off_pad"); return true; }
+                    Status = "lowered";
+                }
             }
-            driver.ReachCup(grip,Holding);
+            driver.ReachCup((Holding ? cup.position : target) + GripOffset,Holding);
             return true;
         }
     }

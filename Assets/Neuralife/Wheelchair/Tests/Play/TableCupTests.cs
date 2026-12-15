@@ -70,6 +70,46 @@ namespace Neuralife.Wheelchair.Tests
         [TearDown]
         public void Close() => fixture?.TearDown();
 
+        [UnityTest]
+        public IEnumerator ThreeTargetsUseAnIndependentClickAndKeepDriveLocked()
+        {
+            var parked = room.Axle.position;
+            var cues = new System.Collections.Generic.HashSet<string>();
+            for (int i=0; i<3; ++i)
+            {
+                Point(cup.position,false,Key.T);
+                Assert.IsTrue(room.Choosing);
+                cues.Add(room.ChoicePrompt);
+                var target = room.transform.Find("Choice "+(i+1));
+                Assert.IsTrue(target.gameObject.activeSelf);
+                for (int n=0; n<3; n++)
+                {
+                    yield return null;
+                    Point(target.position,false);
+                    Assert.IsTrue(room.Choosing);
+                }
+                Point(target.position,true);
+                Assert.IsFalse(room.Choosing);
+                Point(target.position,false);
+                Assert.IsFalse(room.Cup.Holding);
+                Assert.IsFalse(room.Authorized);
+            }
+            Assert.AreEqual(3,cues.Count);
+            Point(cup.position,false,Key.T);
+            Point(cup.position,false,Key.C);
+            Assert.IsFalse(room.Choosing);
+            Assert.AreEqual(parked,room.Axle.position);
+            room.FlushTrial();
+            Debug.Log("Choice trial: "+room.TrialFolder);
+            using var stream = new System.IO.FileStream(room.TrialFolder+"/choice.ndjson",
+                System.IO.FileMode.Open,System.IO.FileAccess.Read,System.IO.FileShare.ReadWrite);
+            using var reader = new System.IO.StreamReader(stream);
+            string text = reader.ReadToEnd();
+            StringAssert.Contains("\"reason\":\"cancelled\"",text);
+            StringAssert.Contains("\"wrist_source\":\"MouseProxy\"",text);
+            for (int i=1;i<=3;i++) StringAssert.Contains("\"selected\":"+i,text);
+        }
+
         [TestCase(Key.Digit1,4.49f)]
         [TestCase(Key.Digit2,4.40f)]
         [TestCase(Key.Digit3,4.31f)]
@@ -108,6 +148,71 @@ namespace Neuralife.Wheelchair.Tests
             var cap = room.Axle.GetComponentsInChildren<Renderer>().Single(r=>r.name=="Top");
             Point(cap.bounds.center,true);
             Assert.IsTrue(room.Authorized,"Fresh centered grip after leaving the table");
+        }
+
+        [Test]
+        public void LowerAtOriginThenDragCannotPlace()
+        {
+            var parked = room.Axle.position;
+            var start = cup.position;
+            Point(start,true);
+            Point(start,true,Key.E);
+            Assert.AreEqual("lifted",room.Cup.Status);
+            Point(start,true,Key.Q);
+            Point(pad.position,true);
+            Point(pad.position,false);
+            Assert.AreEqual("off_pad",room.Cup.Status);
+            Assert.Less(Vector3.Distance(start,cup.position),.0001f);
+            Assert.AreEqual(parked,room.Axle.position);
+            Assert.IsFalse(room.Authorized);
+        }
+
+        [Test]
+        public void ReachableRimCannotAcquireUnreachableCup()
+        {
+            room.Axle.position = new Vector3(1.42f,0,4.50f);
+            var shoulder = room.Axle.TransformPoint(new Vector3(.18f,1.04f,0));
+            var rim = cup.position - Vector3.right*.033f;
+            Assert.Less(Vector3.Distance(shoulder,rim),.70f);
+            Assert.Greater(Vector3.Distance(shoulder,cup.position),.70f);
+            Point(rim,true);
+            Assert.IsFalse(room.Cup.Holding);
+            Assert.AreEqual("out_of_reach",room.Cup.Status);
+            Assert.IsTrue(room.AtTable);
+            Assert.IsFalse(room.Authorized);
+        }
+
+        [TestCase(Key.Digit1,1.47f,.68f,false)]
+        [TestCase(Key.Digit3,1.47f,.68f,true)]
+        [TestCase(Key.Digit2,1.42f,.75f,true)]
+        [TestCase(Key.Digit1,1.52f,.68f,true)]
+        public void AcquisitionUsesConfiguredReachAndActualParking(Key slot,float parkedX,float reach,bool expected)
+        {
+            room.Axle.position = new Vector3(parkedX,0,4.50f);
+            room.tableReachMetres = reach;
+            Point(cup.position,false,slot);
+            Point(cup.position,true);
+            Assert.AreEqual(expected,room.Cup.Holding);
+            Assert.AreEqual(expected ? "held" : "out_of_reach",room.Cup.Status);
+            Assert.IsFalse(room.Authorized);
+            Point(cup.position,false);
+        }
+
+        [Test]
+        public void RepeatedLiftOnPadIsNotAnotherTransfer()
+        {
+            Point(cup.position,true);
+            Point(cup.position,true,Key.E);
+            Point(pad.position,true);
+            Point(pad.position,true,Key.Q);
+            Point(pad.position,false);
+            Assert.AreEqual("placed",room.Cup.Status);
+            Point(cup.position,true);
+            Point(cup.position,true,Key.E);
+            Point(pad.position,true,Key.Q);
+            Point(pad.position,false);
+            Assert.AreEqual("not_carried",room.Cup.Status);
+            Assert.IsFalse(room.Authorized);
         }
 
         [Test]

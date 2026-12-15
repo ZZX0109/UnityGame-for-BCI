@@ -4,6 +4,21 @@ using UnityEngine;
 
 namespace Neuralife.Wheelchair
 {
+    // Store the pointer ray as well as pixels, so a different replay resolution does
+    // not move the cursor. No recorded hand or cup pose is applied to the scene.
+    [Serializable]
+    internal struct TableCommand
+    {
+        public string trial_id, action;
+        public long physics_tick;
+        public int sequence, reset;
+        public Vector2 pointer;
+        public Vector3 origin, direction;
+        public float reach;
+        public bool pressed, held, up, down, controller;
+        public Ray Ray => new Ray(origin,direction);
+    }
+
     public sealed class TrialRecorder : IDisposable
     {
         [Serializable]
@@ -21,7 +36,8 @@ namespace Neuralife.Wheelchair
         readonly string id = Guid.NewGuid().ToString("N");
         readonly StreamWriter drive, events, timeline;
         readonly string source;
-        int eventId;
+        StreamWriter table, choice;
+        int eventId, tableSequence;
         long tick, us;
         public readonly string Folder;
         public static string Revision => Application.version.StartsWith("1.0+") && Application.version.Length == 44
@@ -42,17 +58,37 @@ namespace Neuralife.Wheelchair
             drive = new StreamWriter(Path.Combine(Folder,"drive.csv"));
             events = new StreamWriter(Path.Combine(Folder,"events.csv"));
             timeline = new StreamWriter(Path.Combine(Folder,"timeline.csv"));
-            timeline.WriteLine("trial_id,physics_tick,t_us,unity_time_s,source_time_s,drive_source,event,source,valid,target_id,reason");
+            timeline.WriteLine("trial_id,physics_tick,t_us,unity_time_s,source_time_s,drive_source,event,source,valid,target_id,reason,input_age_s");
             drive.WriteLine(Header);
             events.WriteLine(EventHeader);
         }
 
         // Gaze rows are asynchronous. Pair by monotonic time, not by the upcoming physics tick.
         public void Trace(string kind, string channel, bool? valid = null, string target = null,
-                          string reason = null, double? sourceTime = null)
+                          string reason = null, double? sourceTime = null, double? inputAge = null)
         {
             string clock = sourceTime?.ToString("R", System.Globalization.CultureInfo.InvariantCulture);
-            timeline.WriteLine(FormattableString.Invariant($"{id},{tick},{us},{Time.realtimeSinceStartupAsDouble:R},{clock},{source},{kind},{channel},{valid},{target},{reason}"));
+            string age = inputAge?.ToString("R", System.Globalization.CultureInfo.InvariantCulture);
+            timeline.WriteLine(FormattableString.Invariant($"{id},{tick},{us},{Time.realtimeSinceStartupAsDouble:R},{clock},{source},{kind},{channel},{valid},{target},{reason},{age}"));
+        }
+
+        internal void Table(TableCommand command)
+        {
+            table ??= new StreamWriter(Path.Combine(Folder,"table.ndjson"));
+            command.trial_id = id;
+            command.physics_tick = tick;
+            command.sequence = ++tableSequence;
+            table.WriteLine(JsonUtility.ToJson(command));
+        }
+
+        internal void Choice(ChoiceSample sample)
+        {
+            choice ??= new StreamWriter(Path.Combine(Folder,"choice.ndjson"));
+            sample.trial_id = id;
+            sample.frame = Time.frameCount;
+            sample.unity_time_s = Time.realtimeSinceStartupAsDouble;
+            choice.WriteLine(JsonUtility.ToJson(sample));
+            if (sample.@event == "end") choice.Flush();
         }
 
         public void Event(string kind, string reason="", string hit=null)
@@ -65,14 +101,14 @@ namespace Neuralife.Wheelchair
         public void Record(DriveSample input, float speed, float omega, float fraction, Transform axle,
                            Vector2 angles, bool authorized, DockingTask task, float dt, double? inputTime = null)
         {
-            Trace("physics", source, input.Valid, sourceTime:inputTime);
+            Trace("physics", source, input.Valid, sourceTime:inputTime, inputAge:inputTime.HasValue ? (double?)input.Age : null);
             var p = axle.position;
             drive.WriteLine(FormattableString.Invariant($"{id},{us},{source},{input.Axis.x:R},{input.Axis.y:R},{speed:R},{omega:R},{speed*fraction:R},{omega*fraction:R},{p.x:R},{p.z:R},{axle.eulerAngles.y:R},{angles.x:R},{angles.y:R},{input.Valid},{input.Confirm},{input.Slow},{input.Park},{authorized},{input.Age:R},{task.Distance:R},{task.HeadingError:R}"));
             us = (long)Math.Round(++tick * (double)dt * 1000000);
             if (tick % 50 == 0) Flush();
         }
 
-        public void Flush() { drive.Flush(); events.Flush(); timeline.Flush(); }
-        public void Dispose() { drive.Dispose(); events.Dispose(); timeline.Dispose(); }
+        public void Flush() { drive.Flush(); events.Flush(); timeline.Flush(); table?.Flush(); choice?.Flush(); }
+        public void Dispose() { drive.Dispose(); events.Dispose(); timeline.Dispose(); table?.Dispose(); choice?.Dispose(); }
     }
 }
