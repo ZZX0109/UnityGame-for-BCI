@@ -4,20 +4,20 @@ using static UnityEngine.Mathf;
 
 namespace Neuralife.G2
 {
-    // One-shot IK for a supported object. Feed the bounded result through Bench's ordinary
+    // One-shot IK using the current object centre in hand coordinates. Feed the bounded result through Bench's ordinary
     // rate / delay / collision path. The solver never writes feedback or predicts success.
     public static class GraspPose
     {
-        public static float[] Tripod(Mechanism m,Setup s)=>Opposition(m,s,true);
-        public static float[] Pinch(Mechanism m,Setup s)=>Opposition(m,s,false);
-        static float[] Opposition(Mechanism m,Setup s,bool includeMiddle)
+        public static float[] Tripod(Mechanism m,Setup s,Vector3? center=null)=>Opposition(m,s,true,center);
+        public static float[] Pinch(Mechanism m,Setup s,Vector3? center=null)=>Opposition(m,s,false,center);
+        static float[] Opposition(Mechanism m,Setup s,bool includeMiddle,Vector3? observed)
         {
             var fk=new FK(m);
             var q=Inputs.Pinch(.89f);
             q[4]=1.083f;q[5]=.078f;q[9]=.107f;
             if(includeMiddle){q[2]=1.116f;q[3]=-.243f;q[8]=.11f;}
             q[10]=1.072f;q[11]=.197f;q[12]=.152f;
-            var center=ContactGeometry.Center(s);
+            var center=observed??ContactGeometry.Center(s);
             var z=ContactGeometry.Axis(s);
             var x=Vector3.Cross(Vector3.up,z).normalized;
             var y=Vector3.Cross(z,x);
@@ -40,11 +40,11 @@ namespace Neuralife.G2
             return q;
         }
 
-        public static float[] Wrap(Mechanism m,Setup s)
+        public static float[] Wrap(Mechanism m,Setup s,Vector3? observed=null)
         {
             var fk=new FK(m);
             float[] q=new float[13];
-            var c=ContactGeometry.Center(s);
+            var c=observed??ContactGeometry.Center(s);
             float size=InverseLerp(.030f,.046f,2*ContactGeometry.Radius(s));
             for(int j=0;j<13;j++)
                 q[j]=j==3||j==5?0:m.hi[j]*Lerp(.82f,.66f,size);

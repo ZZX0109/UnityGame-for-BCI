@@ -74,11 +74,51 @@ def _contact(c, online):
         _single(c[name])
 
 
+def _point3(obj, key):
+    v = obj[key]
+    require(isinstance(v, dict), key + ' needs a Vector3')
+    return tuple(_single(v[k]) for k in 'xyz')
+
+
+def _motion(row):
+    """Check independently recorded table clearance, grip and terminal events."""
+    setup, feedback, m = row['setup'], row['feedback'], row['motion']
+    require(isinstance(m, dict), 'missing motion snapshot')
+    require(not _flag(setup, 'selfTest') and setup['fixture'] in (1, 4) and
+            _flag(setup, 'wrap') == (setup['fixture'] == 4),
+            'use movable foam or a wrapped cylinder')
+    require(_single(.01) <= _single(setup['mass']) <= 1 and
+            0 <= _single(setup['friction']) <= 1.5, 'mass or friction outside range')
+    x, y, z = _point3(setup, 'handGoal')
+    require(abs(x) <= _single(.08) and abs(y) <= _single(.18) and 0 <= z <= _single(.16),
+            'hand goal outside travel')
+    _point3(m, 'hand')
+    _point3(m, 'velocity')
+    height = _point3(m, 'position')[2]
+    require(height >= 0, 'object below table')
+    for k in ('grip', 'slipping', 'supported', 'released', 'dropped'):
+        require(type(m[k]) is bool, 'motion.' + k + ' must be boolean')
+    require(feedback['supported'] is m['supported'] and m['supported'] == (height <= _single(1e-6)),
+            'support flag disagrees with table clearance')
+    require(_single(m['limitN']) >= 0 and _single(m['slip']) >= 0, 'negative force limit or slip')
+    load = _single(m['normalN'])
+    require(0 <= load <= _single(5.0001) and
+            abs(load*_single(setup['friction']) - _single(m['limitN'])) < 1e-5 and
+            (not m['grip'] or load > 0), 'inconsistent simulated load')
+    count = _integer(m, 'contacts')
+    require(0 <= count <= 38, 'contact count outside range')
+    require(not m['grip'] or (_flag(row['target'], 'valid') and _flag(feedback, 'valid') and count >= 2),
+            'grip without valid input, feedback and two contacts')
+    # A slide may reach the drop threshold in the very same simulation step.
+    require(sum(m[k] for k in ('grip', 'released', 'dropped')) <= 1, 'conflicting grip events')
+
+
 def validate(row, model, prev=-1):
     """Raise ValueError for one inconsistent Unity session row, else return its time."""
     version = _integer(row, 'version')
-    require(version in (1, 2), 'schema version')
+    require(version in (1, 2, 3), 'schema version')
     s, x, y, a = (row[k] for k in ('input', 'target', 'feedback', 'setup'))
+    require(_flag(a, 'movable') == (version == 3), 'movable setup requires schema v3')
     t = _number(s['time'])
     require(t >= 0 and t > prev, 'input clock order')
     require(isinstance(s['source'], str) and s['source'], 'missing input source')
@@ -101,7 +141,7 @@ def validate(row, model, prev=-1):
             0 <= _single(a['rate']) <= 20 and 0 <= _single(a['baseline']) <= 1 and
             0 <= _integer(a, 'fixture') < 6 and 0 <= _integer(a, 'probe') < 8 and
             _integer(a, 'dropEvery') >= 0, 'fixture')
-    if version == 2:
+    if version >= 2:
         require(0 < _single(a['diameter']) <= .5, 'diameter')
         _single(a['eccentricity'])
         size = 38 if a['fixture'] == 4 and _flag(a, 'wrap') else 8
@@ -109,6 +149,8 @@ def validate(row, model, prev=-1):
                 f'need {size} contact samples')
         for contact in y['contacts']:
             _contact(contact, online)
+    if version == 3:
+        _motion(row)
     events = row.get('annotations')
     if events is not None:
         require(isinstance(events, list), 'annotations array')
@@ -144,6 +186,9 @@ def inspect(path, model):
             for key in ('bilateral', 'tripod', 'wrapContact'):
                 if row['feedback'].get(key):
                     counts[key + '_frames'] += 1
+            if row['version'] == 3:
+                for key in ('grip', 'slipping', 'supported', 'released', 'dropped'):
+                    counts[key + '_frames'] += int(row['motion'][key])
             counts['annotations'] += len(row.get('annotations') or [])
     require(counts['frames'] > 0, f'{path.name}: empty')
     return dict(file=path.name, sha256=digest.hexdigest(), **counts)

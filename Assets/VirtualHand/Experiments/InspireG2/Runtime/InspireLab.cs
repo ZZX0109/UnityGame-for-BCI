@@ -69,6 +69,7 @@ namespace Neuralife.G2
         public void Switch(Feed mode)
         {
             StopLog();
+            if(mode!=Feed.Manual&&setup.movable){setup=new Setup();carryPanel=false;speed=1;}
             if(source==Feed.Manual && mode!=Feed.Manual && setup.fixture==Fixture.Probe)setup.fixture=Fixture.Air;
             probe=0;source=mode;clip=null;rows=null;cursor=history=losses=freeN=stopN=0;
             lastBad=false;freeSum=stopSum=0;clock=0;shown=null;paused=false;hash="";notice="";
@@ -106,6 +107,8 @@ namespace Neuralife.G2
         public void BeginLog()
         {
             if(RecordingActive||source==Feed.Original)return;
+            if(setup.movable&&(shown?.motion?.grip==true||setup.handGoal.sqrMagnitude>0||shown?.motion?.position.sqrMagnitude>0))
+            {notice="先点重置，开始录制后再抓握";return;}
             Switch(source);if(paused)return;
             sessionId=DateTime.Now.ToString("yyyyMMdd-HHmmss-fff")+"-"+Guid.NewGuid().ToString("N").Substring(0,5);
             var path=Path.Combine(Folder,sessionId+".jsonl");
@@ -199,7 +202,7 @@ namespace Neuralife.G2
             }
             var config=shown?.setup??setup;
             view.Draw(lastQ,shown?.target.valid==true?shown.target.q:null,shown?.feedback,config,
-                ContactGeometry.Center(config),ContactGeometry.Axis(config),ghost);
+                ContactGeometry.Center(config),ContactGeometry.Axis(config),ghost,shown?.motion);
         }
     }
 }

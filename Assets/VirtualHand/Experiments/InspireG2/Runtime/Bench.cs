@@ -10,7 +10,9 @@ namespace Neuralife.G2
         public Fixture fixture;
         public float thickness=.026f,rate=4,delay=.06f,baseline=.03f;
         public float diameter=.038f,eccentricity;
-        public bool stall,offline,wrap,selfTest;
+        public bool stall,offline,wrap,selfTest,movable;
+        public float mass=.06f,friction=.85f;
+        public Vector3 handGoal;
         public int dropEvery,probe;
         public string request="";
         public Setup Copy()=>(Setup)MemberwiseClone();
@@ -32,6 +34,8 @@ namespace Neuralife.G2
     }
     public class Bench
     {
+        Transport body;
+        public MotionFrame Motion {get;private set;}
         readonly FK fk;
         readonly Queue<(double time,float[] q)> pending=new Queue<(double,float[])>();
         public readonly float[] current=new float[13];
@@ -44,7 +48,7 @@ namespace Neuralife.G2
         public Bench(Mechanism model){fk=new FK(model);}
         public void ResetSegment()
         {
-            pending.Clear(); drive=null;last=-1;seq=0;
+            body?.Interrupt();pending.Clear(); drive=null;last=-1;seq=0;
             Array.Clear(durations,0,durations.Length);
         }
         public static Zone Measure(bool valid,float level,float dt,ref float duration)
@@ -55,7 +59,7 @@ namespace Neuralife.G2
                 state=!valid?"missing":hit?(was?"hold":"start"):was?"release":"idle"};
         }
         public float Separation(Vector3 p,Setup s)=>ContactGeometry.Distance(p,s,
-            s.fixture==Fixture.Probe?center:ContactGeometry.Center(s),FK.Radius,out _,out _);
+            s.fixture==Fixture.Probe||s.movable?center:ContactGeometry.Center(s),FK.Radius,out _,out _);
         public static readonly int[][] Drives={new[]{10,11,12},new[]{4,5,9},new[]{2,3,8},new[]{1,7},new[]{0,6}};
         // Each proximal and middle segment is sampled by three 5 mm spheres. No mesh collision is inferred.
         const int Pieces=6;
@@ -145,7 +149,15 @@ namespace Neuralife.G2
             if(last>=0&&(t<=last||t-last>.150000001))ResetSegment();
             float dt=last<0?.025f:Clamp((float)(t-last),.0001f,.05f);
             last=t;
-            center=ContactGeometry.Center(s);axis=ContactGeometry.Axis(s);
+            if(!s.movable)body=null;
+            else
+            {
+                if(!MotionFrame.Legal(s))throw new ArgumentException("Movable body parameters");
+                if(body==null)body=new Transport(s);
+                else if(!body.SameBody(s))throw new InvalidOperationException("Reset before changing the body");
+            }
+            Motion=null;
+            center=body?.Center??ContactGeometry.Center(s);axis=ContactGeometry.Axis(s);
             bool lost=s.offline||!x.valid;
             if(lost){pending.Clear();drive=null;}
             else
@@ -165,6 +177,7 @@ namespace Neuralife.G2
                 if(span>dt*s.rate)
                     for(int j=10;j<=12;j++)next[j]=Lerp(current[j],Goal(j),dt*s.rate/span);
             }
+            var trialPose=body==null?null:(float[])next.Clone();
             var planned=new float[ContactGeometry.Wrap(s)?8+5*Pieces:8];
             fk.Set(next);
             if(s.fixture==Fixture.Probe)
@@ -218,7 +231,22 @@ namespace Neuralife.G2
             if(ok)lastPacket=t;
             var y=new Feedback{stamp=lastPacket,valid=ok,q=ok?next:null,arrived=ok&&x.valid,
                 reason=s.offline?"offline":drop?"packet loss":""};
+            var before=body==null?null:(float[])durations.Clone();
             Trace(y,s,planned,dt,drive!=null);
+            if(body!=null)
+            {
+                Motion=body.Advance(s,y,!lost,dt,drive,current);
+                var moved=body.Center;
+                if((moved-center).sqrMagnitude>1e-16f)
+                {
+                    center=moved;
+                    Array.Copy(before,durations,8);
+                    fk.Set(trialPose);
+                    for(int i=0;i<8;i++)Clearance(fk,i,s,center,planned);
+                    fk.Set(current);Trace(y,s,planned,dt,drive!=null);
+                }
+                y.supported=Motion.supported;
+            }
             if(y.arrived)for(int i=0;i<13;i++)if(Abs(x.q[i]-next[i])>.002f)y.arrived=false;
             for(int j=0;j<13&&x.valid;j++)if(Abs(x.q[j]-fk.m.hi[j])<1e-5f||
                 (fk.m.lo[j]<0&&Abs(x.q[j]-fk.m.lo[j])<1e-5f))y.limits+=(j+1)+" ";

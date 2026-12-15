@@ -11,7 +11,8 @@ namespace Neuralife.G2
         readonly Transform[] actual=new Transform[32],goal=new Transform[32],dots=new Transform[8];
         readonly List<UnityEngine.Object> owned=new List<UnityEngine.Object>();
         readonly Camera cam;
-        readonly Transform block,foam,probe;
+        readonly Transform block,foam,probe,table,shadow,landing;
+        Vector3 stageFocus;
         readonly FK fk,desired;
         readonly Material idle,active,missing;
         public bool detailed;
@@ -99,6 +100,24 @@ namespace Neuralife.G2
                 }
             }
             for(int j=0;j<8;j++)dots[j]=Shape(PrimitiveType.Sphere,root,idle,.009f);
+            // This is a support plane for the payload, not a solid desk collider
+            // for the wrist. Show a reference grid rather than hiding the base.
+            table=new GameObject("Landing surface").transform;table.SetParent(root,false);
+            var grid=Paint(new Color(.10f,.20f,.28f));
+            var stripe=Paint(new Color(.23f,.45f,.52f));
+            void Rule(float x,float z,float width,float depth,Material mat)
+            {
+                var rail=Shape(PrimitiveType.Cube,table,mat,1);
+                rail.localPosition=new Vector3(x,-.00055f,z);
+                rail.localScale=new Vector3(width,.001f,depth);
+            }
+            for(int i=-4;i<=4;i++)Rule(i*.05f,0,.0009f,.20f,i==0?stripe:grid);
+            for(int i=-2;i<=2;i++)Rule(0,i*.05f,.40f,.0009f,i==-2?stripe:grid);
+            table.gameObject.SetActive(false);
+            landing=Shape(PrimitiveType.Cube,root,Paint(new Color(.05f,.51f,.45f)),1);
+            landing.name="100 mm landmark";landing.gameObject.SetActive(false);
+            shadow=Shape(PrimitiveType.Cylinder,root,Paint(new Color(.03f,.07f,.11f,.68f)),1);
+            shadow.name="Footprint";shadow.gameObject.SetActive(false);
             var orange=Paint(new Color(.92f,.52f,.24f));
             block=Shape(PrimitiveType.Cylinder,root,orange,1);
             foam=Shape(PrimitiveType.Cube,root,orange,1);
@@ -109,23 +128,43 @@ namespace Neuralife.G2
             if(cam.stereoEnabled||Application.platform==RuntimePlatform.Android)return;
             cam.orthographic=true;cam.orthographicSize=distance;
             cam.transform.rotation=Quaternion.Euler(pitch,yaw,0);
-            cam.transform.position=Focus-cam.transform.forward*.52f;
+            cam.transform.position=Focus+stageFocus-cam.transform.forward*.52f;
         }
-        public void Draw(float[] q,float[] target,Feedback f,Setup setup,Vector3 center,Vector3 axis,bool overlay)
+        public void Draw(float[] q,float[] target,Feedback f,Setup setup,Vector3 center,Vector3 axis,bool overlay,MotionFrame motion=null)
         {
+            bool activeBody=setup.movable&&motion!=null;
+            Vector3 hand=activeBody?motion.hand:Vector3.zero;
+            stageFocus=Vector3.zero;
+            table.gameObject.SetActive(activeBody);shadow.gameObject.SetActive(activeBody);landing.gameObject.SetActive(activeBody);
+            if(activeBody)
+            {
+                var rest=center;
+                var a=Vector3.Cross(Vector3.up,axis).normalized;
+                var b=Vector3.Cross(axis,a);
+                float bottom=rest.z-(setup.wrap?ContactGeometry.Radius(setup):
+                    .019f*(Mathf.Abs(a.z)+Mathf.Abs(b.z))+.5f*setup.thickness*Mathf.Abs(axis.z));
+                var plane=new Vector3(rest.x,rest.y,bottom);
+                table.localPosition=World(plane);
+                landing.localScale=new Vector3(.120f,.0007f,.062f);
+                landing.localPosition=World(plane)+Vector3.right*.10f;
+                center+=motion.position;
+                shadow.localScale=new Vector3(setup.wrap?.098f:.046f,.0002f,.04f);
+                shadow.localPosition=World(new Vector3(center.x,center.y,bottom+.0007f));
+                stageFocus=close?World(center)-Focus:World(rest+new Vector3(0,.045f,.026f))-Focus;
+            }
             fk.Set(q);if(target!=null)desired.Set(target);
             for(int i=0;i<32;i++)
             {
-                actual[i].SetLocalPositionAndRotation(World(fk.p[i]),World(fk.r[i]));
+                actual[i].SetLocalPositionAndRotation(World(hand+fk.p[i]),World(fk.r[i]));
                 bool changed=target!=null && ((fk.p[i]-desired.p[i]).sqrMagnitude>1e-7f || Quaternion.Angle(fk.r[i],desired.r[i])>.6f);
                 goal[i].gameObject.SetActive(overlay&&changed);
-                if(target!=null)goal[i].SetLocalPositionAndRotation(World(desired.p[i]),World(desired.r[i]));
+                if(target!=null)goal[i].SetLocalPositionAndRotation(World(hand+desired.p[i]),World(desired.r[i]));
             }
             for(int i=0;i<8;i++)
             {
                 var zone=f?.zones[i];
                 var mat=f==null||!f.valid||zone==null||!zone.valid?missing:zone.level>0?active:idle;
-                dots[i].localPosition=World(fk.pad[i]+fk.normal[i]*.006f);
+                dots[i].localPosition=World(hand+fk.pad[i]+fk.normal[i]*.006f);
                 dots[i].GetComponent<Renderer>().sharedMaterial=mat;
                 if(detailed&&i<5)actual[fk.sensors[i]].GetComponent<Renderer>().sharedMaterial=mat;
             }

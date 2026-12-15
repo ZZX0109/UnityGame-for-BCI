@@ -85,10 +85,15 @@ namespace Neuralife.G2
             {if(i==2)LoadDB(db,true);else Switch((Feed)i);}
             T(1000,15,view.detailed?"天工右手  /  仿真台架":"简化模型  /  仿真台架",16,amber);
             Skeleton();
-            if(Btn(21,250,91,"13 路控制",!calib&&!debug))calib=debug=false;
-            if(Btn(115,250,91,"人手标定",calib)){calib=true;debug=false;}
-            if(Btn(209,250,91,"接触几何",debug)){debug=true;calib=false;}
-            if(debug)GeometryPanel(sc);
+            if(Btn(21,250,66,"关节",!carryPanel&&!calib&&!debug))carryPanel=calib=debug=false;
+            if(Btn(91,250,66,"标定",calib)){calib=true;carryPanel=debug=false;}
+            if(Btn(161,250,66,"几何",debug)){debug=true;calib=carryPanel=false;}
+            if(Btn(231,250,69,"搬运",carryPanel))
+            {
+                if(!setup.movable)StartCarry();else {carryPanel=true;calib=debug=false;}
+            }
+            if(carryPanel)TransportPanel();
+            else if(debug)GeometryPanel(sc);
             else if(calib)
             {
                 T(24,284,"每姿势需连续 8 帧稳定右手关键点",14,muted);
@@ -115,7 +120,7 @@ namespace Neuralife.G2
                 if(GUI.enabled&&q!=knobs[i]){knobs[i]=q;selected=i;setup.request="";}
                 GUI.enabled=true;T(246,y,(v*Rad2Deg).ToString("F1")+"°",13,teal);
             }
-            if(!debug)T(22,680,source==Feed.Manual?"拖动滑块调节，点击编号查看反馈":"当前由输入驱动，可点击编号",13,muted);
+            if(!debug&&!carryPanel)T(22,680,source==Feed.Manual?"拖动滑块调节，点击编号查看反馈":"当前由输入驱动，可点击编号",13,muted);
             var x=shown?.target;var fdb=shown?.feedback;
             Box(322,64,610,debug?53:27,ink);
             if(debug)GeometryHeader();
@@ -128,10 +133,16 @@ namespace Neuralife.G2
             if(Btn(566,535,70,"复位"))ResetView(24,false);
             if(Btn(640,535,99,"目标叠加",ghost))ghost=!ghost;
             GUI.enabled=source==Feed.Points||source==Feed.OpenXR||source==Feed.Contact||source==Feed.Recompute;
-            if(Btn(743,535,179,optimize?"B  指腹约束修正":"A  连续关节角",optimize))optimize=!optimize;
+            if(shown?.setup.movable==true)
+            {
+                GUI.enabled=true;
+                if(Btn(743,535,179,"滑移慢放   0.05×",speed==.05f))speed=speed==.05f?1:.05f;
+            }
+            else if(Btn(743,535,179,optimize?"B  指腹约束修正":"A  连续关节角",optimize))optimize=!optimize;
             GUI.enabled=true;
             Box(324,570,608,142,ink);
-            if(source==Feed.Manual)
+            if(shown?.setup.movable==true)CarryReadout(shown.motion);
+            else if(source==Feed.Manual)
             {
                 bool custom=shown?.setup.request=="Wrap"||shown?.setup.request=="Tripod"||shown?.setup.request=="PinchIK";
                 T(337,577,"连续捏合",15,teal);
@@ -143,7 +154,7 @@ namespace Neuralife.G2
                 if(Btn(504,607,80,"两指捏")){SetPinch(1);setup.request="Pinch";}
                 if(Btn(588,607,80,"三指捏"))Trial("Tripod");
                 if(Btn(672,607,96,"圆柱包握"))Trial("Wrap");
-                T(782,607,"右拖旋转 · 滚轮缩放",12,muted);
+                if(Btn(782,607,133,"进入搬运实验",true))StartCarry();
             }
             else
             {
@@ -154,11 +165,11 @@ namespace Neuralife.G2
             if(Btn(336,641,75,paused?"继续":"暂停"))TogglePause();
             if(Btn(415,641,57,"单帧")&&source!=Feed.OpenXR)Step();
             if(Btn(476,641,65,"回开头"))Switch(source);
-            if(Btn(545,641,60,speed+"×"))speed=speed>=2?.5f:speed*2;
+            if(Btn(545,641,60,speed+"×"))speed=speed>=2?.5f:speed<.5f?1:speed*2;
             if(Btn(609,641,91,log==null?"录制新段":"结束保存",log!=null)){if(log==null)BeginLog();else StopLog();}
             if(Btn(704,641,89,"导出 CSV"))try{var file=Path.Combine(Folder,Guid.NewGuid().ToString("N")+".csv");Recording.Csv(file,Recording.Load(inputPath,model));notice=Path.GetFileName(file);}catch(Exception e){notice=e.Message;}
             if(Btn(797,641,118,"记录目录"))Application.OpenURL(new Uri(Folder).AbsoluteUri);
-            T(335,678,paused&&source!=Feed.Original&&source!=Feed.Recompute&&notice==""?"已暂停，参数更改下一帧生效":notice==""?"青色目标  /  橙色接触  /  灰色缺测     ·     固定夹具，不判定抓起":notice,13,muted,580);
+            T(335,678,paused&&source!=Feed.Original&&source!=Feed.Recompute&&notice==""?"已暂停，参数更改下一帧生效":notice==""&&shown?.setup.movable==true?"离线模拟  /  平移载荷 · 重力 · 有限摩擦":notice==""?"青色目标  /  橙色接触  /  灰色缺测     ·     固定夹具，不判定抓起":notice,13,muted,580);
             RightPanel(x,fdb);
         }
         void ResetView(float angle,bool close){view.yaw=angle;view.pitch=0;view.distance=close?.089f:.228f;view.close=close;}
@@ -172,7 +183,7 @@ namespace Neuralife.G2
             T(959,128,(x?.valid==true?D(x.q[selected]):"—")+"   /   "+(ok?D(y.q[selected]):"—")+"   /   "+(ok&&x.valid?D(x.q[selected]-y.q[selected]):"—"),19);
             T(959,162,"指腹间距 mm     "+(x?.valid==true?(aim.Gap*1000).ToString("F1"):"—")+"   /   "+(ok?(fk.Gap*1000).ToString("F1"):"—"),14);
             Box(960,191,295,68,new Color(.04f,.07f,.11f));Trace(lineA,256,100,teal);Trace(lineB,256,100,amber);
-            T(959,263,"触觉 · 点选探头   "+(ok&&y.zones[probe].valid?y.zones[probe].seconds.ToString("F2")+" s":"—"),14);
+            T(959,263,(shown?.setup.movable==true?"触觉 · 点选查看   ":"触觉 · 点选探头   ")+(ok&&y.zones[probe].valid?y.zones[probe].seconds.ToString("F2")+" s":"—"),14);
             Trace(touch,349,1,amber);
             for(int j=0;j<8;j++)
             {
@@ -182,16 +193,18 @@ namespace Neuralife.G2
                 if(GUI.Button(new Rect(p,354,34,46),"",GUIStyle.none))
                 {
                     probe=j;Array.Clear(touch,0,touch.Length);
-                    if(source==Feed.Manual){setup.probe=j;setup.fixture=Fixture.Probe;setup.request=setup.selfTest?"Self test":"Probe";setup.wrap=false;notice="接触几何页可切换单区自检与几何探头";}
+                    if(source==Feed.Manual&&!setup.movable){setup.probe=j;setup.fixture=Fixture.Probe;setup.request=setup.selfTest?"Self test":"Probe";setup.wrap=false;notice="接触几何页可切换单区自检与几何探头";}
                 }
                 T(p,382,ok&&z!=null&&z.valid?z.level.ToString("F1"):"—",12);
             }
             var config=shown?.setup??setup;
             string status=!ok?"反馈失效":config.fixture==Fixture.Probe?(config.selfTest?"单区自检":"几何探头")+" / "+(probe+1)+"  "+y.zones[probe].state:
                 y.wrapContact?"包覆接触":y.tripod?"三指接触":y.bilateral?"两指对夹":y.arrived?"已到目标":"运动中 / 单侧受阻";
-            T(959,410,status+(ok&&y.supported?"  ·  夹具支撑":"")+(paused?"  Ⅱ":""),15,amber);
+            T(959,410,status+(ok&&y.supported?(config.movable?"  ·  台面":"  ·  夹具支撑"):"")+(paused?"  Ⅱ":""),15,amber);
             GUI.enabled=source!=Feed.Original && source!=Feed.Recompute;
             var edit=GUI.enabled?setup:config.Copy();
+            var controlsEnabled=GUI.enabled;
+            GUI.enabled=controlsEnabled&&!config.movable;
             string[] objects={"空载","泡棉","单侧","缺测","圆柱"};
             for(int i=0;i<5;i++)if(Btn(958+60*i,444,57,objects[i],(int)config.fixture==i))
             {
@@ -199,9 +212,11 @@ namespace Neuralife.G2
                 edit.fixture=(Fixture)i;edit.wrap=edit.selfTest=false;edit.eccentricity=0;edit.diameter=.038f;
                 edit.request="";probe=0;notice=paused?"已排队，单帧或继续后生效":i==0?"":"先将捏合调至 0%，再慢慢合拢";
             }
+            GUI.enabled=controlsEnabled;
             float Adjust(int yPos,string s,float v,float a,float b,string fmt)
             {T(960,yPos,s+" "+v.ToString(fmt),13);return Slider(1090,yPos,160,v,a,b);}
-            if(edit.wrap)T(960,478,"圆柱长 100 mm   /   直径 "+(edit.diameter*1000).ToString("F0")+" mm",14,teal);
+            if(config.movable)T(960,478,config.wrap?"移动圆柱   /   直径 38 mm":"移动泡棉   /   厚度 26 mm",14,teal);
+            else if(edit.wrap)T(960,478,"圆柱长 100 mm   /   直径 "+(edit.diameter*1000).ToString("F0")+" mm",14,teal);
             else edit.thickness=.001f*Adjust(478,"厚度 mm",edit.thickness*1000,12,42,"F1");
             edit.delay=.001f*Adjust(510,"延迟 ms",edit.delay*1000,0,450,"F0");
             edit.rate=Adjust(542,"速度 rad/s",edit.rate,.3f,10,"F1");

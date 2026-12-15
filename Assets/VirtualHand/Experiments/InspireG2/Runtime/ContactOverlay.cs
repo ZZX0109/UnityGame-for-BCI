@@ -12,6 +12,7 @@ namespace Neuralife.G2
         public void Trial(string action)
         {
             if(source!=Feed.Manual)return;
+            if(setup.movable){if(action=="Release")OpenLoad();return;}
             calib=false;debug=true;
             setup.selfTest=false;
             notice="每次先点起点并等到位，再选动作。夹具固定，不评估提起或滑移";
@@ -76,7 +77,7 @@ namespace Neuralife.G2
                 if(i>=8){phalanx++;thumb|=c.finger==0;}
                 Vector2 Project(Vector3 v)
                 {
-                    var p=cam.WorldToScreenPoint(stand.TransformPoint(FK.World(v)));
+                    var p=cam.WorldToScreenPoint(stand.TransformPoint(FK.World(v+(config.movable?shown.motion.hand:Vector3.zero))));
                     return new Vector2((p.x-Screen.width*.5f)/scale+640,(Screen.height*.5f-p.y)/scale+360);
                 }
                 var origin=Project(c.center);var point=Project(c.point);
@@ -102,7 +103,7 @@ namespace Neuralife.G2
             T(24,478,config?.wrap==true?"触及指节代理 "+phalanx+(thumb?" · 含拇指节":" · 无拇指节"):
                 "圆环代理球  ·  白点最近点  ·  橙箭头法向",13,muted,278);
             T(24,501,"限位通道   "+(string.IsNullOrEmpty(y?.limits)?"—":y.limits),13,muted);
-            GUI.enabled=source==Feed.Manual;
+            GUI.enabled=source==Feed.Manual&&config?.movable!=true;
             if(Btn(22,531,87,"张手起点"))Trial("Open");
             if(Btn(114,531,87,"捏合起点"))Trial("Start");
             if(Btn(206,531,92,"释放"))Trial("Release");
@@ -120,7 +121,7 @@ namespace Neuralife.G2
             }
             GUI.enabled=true;
             T(24,655,"本帧  "+(config==null?Missing:config.fixture==Fixture.Air?"空载":config.fixture+"  "+(config.thickness*1000).ToString("F0")+" mm  偏心 "+Mm(config.eccentricity)),13,teal);
-            T(24,679,paused?"已暂停，参数更改下一帧生效":"固定支撑  /  抓起与滑移未评估",13,muted);
+            T(24,679,paused?"已暂停，参数更改下一帧生效":config?.movable==true?"移动物体  /  请在搬运页发指令":"固定支撑  /  抓起与滑移未评估",13,muted);
         }
     }
 }

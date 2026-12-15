@@ -17,7 +17,7 @@ namespace Neuralife.G2
             yield return new WaitForSecondsRealtime(4f);
             Switch(Feed.Manual);knobs=new float[13];paused=true;
             for(int j=0;j<50;j++)Advance();
-            foreach(string name in new[]{"open","pinch","foam","offline","points","edge","pinch_ik","tripod","cylinder","release"})
+            foreach(string name in new[]{"open","pinch","foam","offline","points","edge","pinch_ik","tripod","cylinder","release","lift","carry","let_go","landed","wrap_lift","sliding","dropped"})
             {
                 if(name=="pinch")SetPinch(.97f);
                 if(name=="foam")
@@ -39,7 +39,23 @@ namespace Neuralife.G2
                     if(name=="cylinder")view.distance=.165f;
                 }
                 if(name=="release")Trial("Release");
-                for(int j=0;j<45;j++)Advance();
+                void Move(int frames){for(int t=0;t<frames;t++)Advance();}
+                if(name=="lift"||name=="wrap_lift")
+                {
+                    StartCarry(name=="wrap_lift");paused=true;Move(32);
+                    CloseLoad();Move(80);HandTarget(Vector3.forward*.08f);Move(60);
+                }
+                else if(name=="carry"){HandTarget(new Vector3(0,.10f,.08f));Move(68);}
+                else if(name=="let_go"){OpenLoad();Move(6);}
+                else if(name=="landed")Move(50);
+                else if(name=="sliding")
+                {
+                    HandTarget(new Vector3(0,.10f,.08f));Move(68);
+                    setup.friction=.02f;Move(1);
+                }
+                else if(name=="dropped")Move(48);
+                else Move(45);
+                if(shown.setup.movable)Debug.Log("[R3] "+name+" "+JsonUtility.ToJson(shown.motion));
                 for(int k=0;k<8;k++)yield return null;
                 yield return new WaitForEndOfFrame();
                 var image=ScreenCapture.CaptureScreenshotAsTexture();
