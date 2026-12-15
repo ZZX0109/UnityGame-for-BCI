@@ -69,6 +69,23 @@ namespace Neuralife.VirtualHand.PlayTests.R19
         }
 
         [UnityTest]
+        public IEnumerator DiscoveryIgnoresInactiveAndForeignProfiles()
+        {
+            var foreign = new GameObject("Unconfigured foreign profile");
+            try
+            {
+                SceneManager.MoveGameObjectToScene(foreign, _previousActiveScene);
+                foreign.AddComponent(_bodyType);
+                var idle = new GameObject("Dormant optional prop");
+                idle.SetActive(false);
+                idle.AddComponent(_bodyType);
+                _executorType.GetMethod("Initialize", Type.EmptyTypes).Invoke(_executor, null);
+                yield return null;
+            }
+            finally { UnityEngine.Object.Destroy(foreign); }
+        }
+
+        [UnityTest]
         public IEnumerator Attach_UsesRealConfigurableJointAndTracksTranslation()
         {
             var body = CreateBody(401, new Vector3(0f, 0.6f, 0f), 1f, false);

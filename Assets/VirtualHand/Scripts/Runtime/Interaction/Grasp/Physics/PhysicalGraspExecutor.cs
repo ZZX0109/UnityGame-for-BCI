@@ -327,7 +327,11 @@ namespace Neuralife.VirtualHand.Interaction.Grasp.Physics
 
         public void Initialize()
         {
-            Initialize(FindObjectsOfType<PhysicalGraspBody>(true));
+            // Never auto-register another loaded lab's bodies or inactive
+            // task props. Explicit Initialize(bodies) retains strict validation.
+            var scene = gameObject.scene;
+            Initialize(Array.FindAll(FindObjectsOfType<PhysicalGraspBody>(),
+                item => item.gameObject.scene == scene));
         }
 
         public void Initialize(IEnumerable<PhysicalGraspBody> bodies)
