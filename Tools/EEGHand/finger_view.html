@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>右手五指估计复核 · Neuralife M3</title>
+<style>
+:root{--ink:#102f3d;--muted:#526875;--teal:#007562;--violet:#7353b5;--amber:#ae5816;--line:#dce5e7;--pale:#eaf5f1}
+*{box-sizing:border-box}body{margin:0;background:#f3f6f7;color:var(--ink);font:15px/1.55 system-ui,"Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+main,header>div{width:min(1120px,94%);margin:auto}header{background:#123442;color:#fff}
+header>div,.row,.tools,.frameInfo,.readout{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header>div{height:53px;font-size:13px;letter-spacing:1px}.brand{display:flex;align-items:center;gap:12px;font-weight:740;letter-spacing:2.4px}.brand svg{width:34px;height:26px}.brand span{padding-left:14px;border-left:1px solid #66818a;color:#bfe7db;letter-spacing:.5px}
+header .meta{color:#cee0e3}main{margin-bottom:48px}h1,h2,h3,p{margin:0}h1{font-size:clamp(24px,3vw,32px);letter-spacing:.5px}h2{font-size:19px}p{color:var(--muted)}.intro{padding:23px 0 16px;align-items:baseline}
+.pane{background:white;border:1px solid var(--line);border-radius:15px;box-shadow:0 2px 3px #153f4c04}
+.metrics{display:grid;grid-template-columns:1fr 1fr 1.18fr;padding:18px 0}
+.metrics>div{padding:0 24px}.metrics>div+div{border-left:1px solid var(--line)}
+h3{font-size:14px;font-weight:600;color:#415c68}.metric{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin:3px 0}
+.metric strong{font:660 29px/1.3 system-ui;color:var(--teal)}.metric span,.metrics p,.caption,footer{font-size:13px;color:var(--muted)}
+.metric span{font-weight:600}.metrics .mi strong{color:var(--ink)}
+article{margin-top:16px;padding:21px 24px}.tag{color:var(--teal);font-weight:700;font-size:12px;letter-spacing:1px;display:inline-block;margin-right:9px}
+.tools{justify-content:flex-start;gap:6px}button,select{font:inherit;color:inherit;background:#fff;border:1px solid #cbd8dc;border-radius:8px;min-height:36px;cursor:pointer;font-weight:520;font-size:14px;padding:5px 10px}select{min-width:177px}
+button:hover,select:hover{border-color:#6aa297;background:#f4faf7}button:disabled{opacity:.4;cursor:default}button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #5eaa9e;outline-offset:3px}
+.digits{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:16px 0 12px}
+.digit{display:flex;justify-content:space-between;align-items:center;gap:8px;min-width:0;border-color:var(--line);background:#f9fbfc;padding:9px 13px;text-align:left}
+.digit span{white-space:nowrap;font-weight:630}.digit[aria-pressed=true]{background:var(--pale);color:#005f53;border-color:#168772;box-shadow:inset 0 0 0 .5px #168772}
+.digit svg{width:76px;height:28px;max-width:48%;display:block}
+.digit:last-child span:after{content:"实验";font-size:10px;color:#954811;background:#fff0db;border-radius:4px;margin-left:4px;padding:2px 4px}
+.legend{display:flex;align-items:center;flex-wrap:wrap;gap:8px 22px;font-size:13px;margin:8px 0 0}.legend span{display:flex;align-items:center;gap:7px}
+i{display:inline-block;width:22px;border-top:3px solid currentColor}.copy i{border-top-style:dashed}.pred{color:var(--teal)}.copy{color:var(--amber)}.ref{color:var(--violet)}.legend .caption{margin-left:auto}
+#chart{width:100%;display:block;touch-action:pan-y;cursor:crosshair;overflow:visible;margin-top:4px}
+.scrub{padding:0 25px 0 40px}input[type=range]{width:100%;margin:0;accent-color:var(--teal);cursor:ew-resize;height:23px}
+.readout{margin:9px 0 13px;padding:13px 16px;display:grid;grid-template-columns:1.35fr repeat(3,1fr);background:#f5f8f9;border-radius:10px;gap:8px}
+.readout span{display:block;font-size:13px}.readout b{font-size:20px;font-weight:640;letter-spacing:.2px}
+.unity{color:#1b5ead}.unity i{border-top-style:dotted}.legend label:not([hidden]){display:flex;align-items:center;gap:5px;cursor:pointer}.legend input{width:16px;height:16px;accent-color:#1b5ead;margin:0}
+.readout.withUnity{grid-template-columns:1.4fr repeat(4,1fr)}
+#unityNote{border-top:1px solid var(--line);padding-top:9px;margin-top:9px}
+#context{font-size:13px}.explain{padding:11px 14px;background:#fff5e8;border-left:3px solid #cc7939;color:#754318;margin-top:10px;font-size:14px}
+table{border-collapse:collapse;width:100%;font-size:14px;text-align:right;white-space:nowrap}td,th{padding:11px 12px;border-bottom:1px solid var(--line)}th{font-weight:600;color:var(--muted);background:#f4f8f9}
+td:first-child,th:first-child{text-align:left}tbody tr:last-child td{border:none}.table{margin:15px 0;overflow-x:auto}.table .strong{font-weight:700;color:var(--teal)}
+footer{padding:20px 2px}.summary{margin:7px 0;font-size:14px}.statTitle{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}.statTitle select{min-width:130px}
+@media(max-width:830px){.metrics>div{padding:0 14px}.digit{padding:9px}.digit svg{max-width:40%}.metric{gap:3px 8px}.metric strong{font-size:25px}article{padding:17px}.readout{padding:10px 12px}.intro{gap:2px}.legend .caption{margin-left:0}.digit:last-child svg{display:none}}
+@media(max-width:620px){
+ body{font-size:14px}.intro{padding:17px 1px 12px}.intro p{font-size:13px}header>div{height:46px}.brand{gap:7px;font-size:12px;letter-spacing:1.8px}.brand span{display:none}header .meta{font-size:12px}
+ .metrics{grid-template-columns:1fr 1fr;padding:13px 0}.metrics>div{padding:0 12px}.metrics>div.mi{border-left:none;border-top:1px solid var(--line);grid-column:1/-1;margin-top:12px;padding-top:10px;display:flex;align-items:baseline;gap:3px 9px;flex-wrap:wrap}
+ .mi .metric{margin:0}.metrics .mi strong{font-size:19px}.metrics p,.metric span{font-size:12px}.metrics .mi p{flex-basis:100%}h3{font-size:13px}
+ article{padding:14px 12px}h2{font-size:17px}.tools{width:100%;display:grid;grid-template-columns:40px 1fr 40px}.tools button,.tools select{min-height:40px;min-width:0;max-width:100%;padding:6px}.tools .stepText{display:none}
+ .digits{gap:5px;margin:12px 0}.digit{display:flex;flex-direction:column;gap:3px;padding:6px 2px;font-size:13px}.digit svg,.digit:last-child svg{display:block;max-width:90%;height:21px}.digit:last-child span:after{display:none}.legend{gap:5px 12px;font-size:12px}.legend i{width:16px}
+ .legend .caption{width:100%;font-size:12px}.readout,.readout.withUnity{grid-template-columns:1fr 1fr;gap:8px 14px}.readout.withUnity>div:first-child{grid-column:1/-1;display:flex;gap:8px;align-items:center}.readout b{font-size:18px}
+ .table{margin:12px -4px}td,th{padding:8px;font-size:13px}td:first-child,th:first-child{position:sticky;left:0;background:#f5f8fa;box-shadow:1px 0 var(--line)}
+ .statTitle select{min-width:95px;font-size:13px}.tag{font-size:11px;margin-right:4px}.summary{font-size:13px}
+}
+</style>
+</head>
+<body>
+<header><div>
+<div class="brand"><svg viewBox="0 0 40 28" aria-hidden="true"><path d="M1 14h7l4-10 6 20 6-16 3 9 3-3h9" fill="none" stroke="#86e4c2" stroke-width="3.2" stroke-linejoin="round"/></svg>NEURALIFE<span>EEG 离线复核</span></div>
+<div class="meta">M3　·　S02　/　R09–10</div>
+</div></header>
+<main>
+<div class="row intro"><h1>右手五指运动估计</h1><p>运动执行（ME） · 36 个试次 · 864 帧 · 每 125 毫秒更新</p></div>
+<section class="pane metrics" aria-label="留出数据对照">
+<div><h3>四指平均绝对误差</h3><div class="metric"><strong id="four"></strong><span id="copy"></span></div><p id="fourNote"></p></div>
+<div><h3>整手平均绝对误差</h3><div class="metric"><strong id="whole"></strong><span id="m2"></span></div><p id="wholeNote"></p></div>
+<div class="mi"><h3>运动想象（MI）正确试次 · M1 → 二阶段实验</h3><div class="metric"><strong id="mi"></strong></div><p id="activation"></p></div>
+</section>
+<article class="pane" aria-labelledby="traces">
+<div class="row">
+<h2 id="traces"><span class="tag">ME</span>逐试次曲线</h2>
+<div class="tools">
+<button id="prev" aria-label="上一试次">‹<span class="stepText"> 上一试次</span></button>
+<select id="trial" aria-label="选择试次"></select>
+<button id="next" aria-label="下一试次"><span class="stepText">下一试次 </span>›</button>
+</div>
+</div>
+<div id="digits" class="digits" role="group" aria-label="选择手指"></div>
+<div class="legend">
+<span class="pred"><i></i><span id="predName"></span></span>
+<span class="copy"><i></i>整手复制</span>
+<span class="ref"><i></i><span id="refName"></span></span>
+<label class="unity" id="unityControl" hidden><input type="checkbox" id="showUnity" checked><i></i>Unity 末步</label>
+<span id="coverage" class="caption"></span>
+</div>
+<svg id="chart" role="img"></svg>
+<div class="scrub"><input id="frame" type="range" min="0" max="23" step="1" value="0" aria-label="选择时间帧"></div>
+<output id="readout" class="readout" for="frame">
+<div><span id="frameLabel"></span><b id="time"></b></div>
+<div class="pred"><span id="predictionLabel"></span><b id="prediction"></b></div>
+<div class="copy"><span>整手复制</span><b id="copied"></b></div>
+<div class="ref"><span id="refLabel"></span><b id="reference"></b></div>
+<div class="unity" id="unityValue" hidden><span>Unity 末步</span><b id="executed"></b></div>
+</output>
+<p id="context"></p>
+<p class="caption" id="unityNote" hidden></p>
+<p id="proxyNote" class="explain" hidden>小指没有可靠的双向屈伸参考。第五路回归估计的是相对中立位的握合变化，仅与通过质量筛查的实验代理对照。整手曲线仅供观察同步性，小指不计入四指误差。</p>
+</article>
+<article class="pane">
+<div class="statTitle"><h2><span class="tag">ME</span>逐指误差与同步性</h2><select id="scope" aria-label="统计范围"><option>两轮合计</option><option>R09</option><option>R10</option></select></div>
+<p class="summary">对同一批有参考的指帧，比较逐指估计和把一个整手估计复制给各指的效果。平均绝对误差越低越好。</p>
+<div class="table"><table>
+<thead><tr><th>手指</th><th>有效参考</th><th>逐指误差</th><th>复制误差</th><th>相关系数</th><th>去均值后相关</th></tr></thead>
+<tbody id="results"></tbody>
+</table></div>
+<p id="contrast" class="summary"></p><p id="limits" class="caption"></p>
+</article>
+<article class="pane">
+<h2><span class="tag">MI</span>想象握合的识别与误触发</h2>
+<p class="summary">三分类功率模型直接判断张开、握合或静息。二阶段实验保留 M1 的所有静息判断，仅对其余试次用脑电分频功率区分张开和握合。运动想象按任务提示评分，没有同步手套真值。</p>
+<div class="table"><table><thead><tr><th>模型</th><th>正确试次</th><th>平衡准确率</th><th>宏平均 F1</th><th>握合召回</th><th>静息误触发</th><th>静息错握合</th><th>全部错握合</th></tr></thead><tbody id="miTable"></tbody></table></div>
+<p class="caption">静息误触发指静息时预测为张开或握合。全部错握合按张开与静息试次合计。</p>
+<p class="explain" id="transfer"></p>
+</article>
+<footer>Ofner、Schwarz、Pereira、Müller-Putz（2017） · BNCI 001-2017 · DOI 10.5281/zenodo.834976 · CC BY 4.0<br>本页为 S02 单人的离线衍生结果。所有曲线与统计已嵌入页面，无需联网。</footer>
+</main>
+<script>
+'use strict'
+const data=/*DATA*/null
+const $=id=>document.getElementById(id), put=(id,t)=>$(id).textContent=t
+const f=(x,n=3)=>x==null?'—':x.toFixed(n)
+const frac=(a,b)=>a+' / '+b
+const digits=['拇指','食指','中指','环指','小指']
+const {all,mi:{M1:old,power,movement_power:staged},me,trials}=data
+put('four',f(all.four.mae,4));put('copy','整手复制 '+f(all.four.copy,4))
+put('fourNote','拇指至环指 · '+all.four.n.toLocaleString('zh-CN')+' 个有效指帧')
+put('whole',f(all.whole.mae,4));put('m2','重训 M2 '+f(all.whole.copy,4))
+put('wholeNote','同一整手参考 · '+all.whole.n+' 个有效帧')
+const correct=a=>a.correct+'/'+a.n, recall=a=>a.correct_closes+'/'+a.support.CLOSE
+put('mi',correct(old)+' → '+correct(staged))
+put('activation','握合召回 '+recall(old)+' → '+recall(staged)+' · 静息误触发均为 '+staged.rest_false_activations+'/'+staged.support.REST)
+const change=me.M1.correct>me.movement_power.correct?'降至':me.M1.correct<me.movement_power.correct?'升至':'保持在'
+put('transfer','同一二阶段策略用于运动执行（ME）分类时，正确试次从 M1 的 '+correct(me.M1)+' '+change+' '+correct(me.movement_power)+'。R09–10 的原模型结果在开发时已知，以上分类实验均为回顾性对照，正式模型未替换。')
+function row(id,items,strong=-1){
+ const tr=$(id).insertRow()
+ items.forEach((txt,i)=>{const cell=tr.insertCell();cell.textContent=txt;if(i===strong)cell.className='strong'})
+}
+for(const [name,a] of [['原 M1',old],['三分类功率',power],['二阶段实验',staged]])row('miTable',[name,correct(a),f(100*a.balanced_accuracy,2)+'%',f(a.macro_f1,4),frac(a.correct_closes,a.support.CLOSE),frac(a.rest_false_activations,a.support.REST),frac(a.rest_as_close,a.support.REST),frac(a.false_closes,a.non_close_cues)])
+function stats(){
+ const s=[all,...data.by_run][$('scope').selectedIndex]
+ $('results').replaceChildren()
+ s.fingers.forEach((v,i)=>row('results',[digits[i],frac(v.n,s.n),f(v.mae,4),f(v.copy,4),f(v.r),f(s.residuals[i].r)],f(v.mae,4)===f(v.copy,4)?-1:v.mae<v.copy?2:3))
+ row('results',['小指','无主参考','—','—','—','—'])
+ put('contrast','去均值后，逐指平均绝对误差为 '+f(s.centered.mae,4)+'，整手复制为 '+f(s.centered.copy,4)+'。每帧至少有两指可用时，在相同的有效手指上分别减去估计均值和参考均值。同步开合也能产生较高的原始相关系数，无法据此证明单指独立控制。')
+ put('limits','小指实验代理覆盖 '+frac(s.proxy_n,s.n)+' 帧。缺测或常量序列的相关系数显示为 —。同一试次内的相邻帧共享脑电样本。')
+}
+$('scope').onchange=stats;stats()
+const chart=$('chart'), slider=$('frame')
+let trial=0,digit=0
+const strokes=['#007562','#b6631e','#7653b6','#1b5ead']
+const toggle=$('showUnity')
+$('unityControl').hidden=!data.unity
+toggle.onchange=draw
+const x0=40,x1=25
+const pad=n=>String(n).padStart(2,'0')
+trials.forEach((t,i)=>$('trial').add(new Option('R'+pad(t.run)+'  ·  试次 '+t.id,i)))
+const buttons=digits.map((name,index)=>{
+ const button=document.createElement('button')
+ button.className='digit';button.type='button';button.setAttribute('aria-label',name+(index===4?'实验代理':''))
+ button.innerHTML='<span>'+name+'</span><svg aria-hidden="true" viewBox="0 0 76 28"></svg>'
+ button.onclick=()=>{digit=index;refresh()}
+ $('digits').append(button);return button
+})
+function refresh(){
+ const rows=trials[trial].frames
+ $('trial').selectedIndex=trial;$('prev').disabled=trial===0;$('next').disabled=trial===trials.length-1
+ buttons.forEach((button,i)=>{
+  const active=digit===i
+  button.setAttribute('aria-pressed',active)
+  const path=rows.map((v,j)=>(j?'L':'M')+(2+j*72/23)+' '+(25-22*Math.max(0,Math.min(1,v.raw[i])))).join(' ')
+  button.lastElementChild.innerHTML='<path d="'+path+'" fill="none" stroke="'+(active?'#007562':'#758e9b')+'" stroke-width="1.8" stroke-linejoin="round"/>'
+ })
+ const little=digit===4
+ put('predName',little?'小指实验估计':'逐指估计');put('predictionLabel',digits[digit]+(little?'实验估计':'估计'))
+ put('refName',little?'小指实验代理':'手套参考');put('refLabel',little?'实验代理':'手套参考')
+ put('coverage',(little?'代理':'参考')+'有效 '+frac(rows.filter(r=>reference(r)!=null).length,24)+' 帧')
+ $('proxyNote').hidden=!little
+ chart.setAttribute('aria-label',trials[trial].id+' '+digits[digit]+' 曲线，横轴为本试次首帧后的秒数，纵轴为归一化开合度')
+ draw()
+}
+function reference(r){return digit===4?r.proxy:r.fingers[digit]}
+function draw(){
+ const rows=trials[trial].frames,k=Number(slider.value),a=rows[k]
+ const series=[rows.map(r=>r.raw[digit]),rows.map(r=>r.copy),rows.map(reference)]
+ const visible=!!data.unity&&toggle.checked
+ $('readout').className='readout'+(visible?' withUnity':'')
+ $('unityValue').hidden=$('unityNote').hidden=!visible
+ if(visible){
+  series.push(rows.map(r=>r.unity[digit]))
+  put('executed',f(a.unity[digit]))
+  const u=data.unity
+  put('unityNote','Unity 末步将每指三路执行值投影到张开至握拳的方向，不参与评分。当前帧 20 路执行值与目标的最大绝对偏差为 '+f(a.difference,4)+'。各试次首帧有 '+u.first_exceeded+'/'+trials.length+' 帧超过 0.02，其余帧有 '+u.later_settled+'/'+u.later+' 帧不超过 0.02。')
+ }
+ const values=series.flat().filter(n=>n!=null)
+ const low=Math.floor(4*Math.min(0,...values))/4,high=Math.ceil(4*Math.max(1,...values))/4
+ const w=Math.max(chart.clientWidth,230),h=w<570?193:218,top=16
+ const x=j=>x0+(w-x0-x1)*j/23,y=v=>top+h*(high-v)/(high-low)
+ chart.setAttribute('viewBox','0 0 '+w+' '+(h+50))
+ let svg=''
+ const label=(x,y,t,align='middle')=>'<text x="'+x+'" y="'+y+'" text-anchor="'+align+'" font-size="12" fill="#516a76">'+t+'</text>'
+ for(let i=0;i<=4;i++){
+   const value=low+(high-low)*i/4
+   svg+='<path d="M'+x0+' '+y(value)+' H'+x(23)+'" stroke="#dce6e8"/>'+label(x0-8,y(value)+4,f(value,2),'end')
+ }
+ for(let j=0;j<24;j+=w<510?8:4)svg+=label(x(j),h+38,f(rows[j].t-rows[0].t,1)+' s')
+ svg+='<path d="M'+x(k)+' '+top+'v'+h+'" stroke="#69848d" stroke-dasharray="3 4"/>'
+ const dot=(j,v,c,size)=>'<circle cx="'+x(j)+'" cy="'+y(v)+'" r="'+size+'" fill="'+c+'" stroke="white" stroke-width="1.5"/>'
+ for(const i of visible?[1,2,0,3]:[1,2,0]){
+  let path='',points='',start=true
+  series[i].forEach((v,j)=>{
+   if(v==null){start=true;return}
+   if(start && series[i][j+1]==null)points+=dot(j,v,strokes[i],3)
+   path+=(start?'M':'L')+x(j)+' '+y(v)+' ';start=false
+  })
+  svg+='<path d="'+path+'" fill="none" stroke="'+strokes[i]+'" stroke-width="'+(i===0?3:2.2)+'" stroke-dasharray="'+(i===1?'6 5':i===3?'1 6':'none')+'" stroke-linecap="round" stroke-linejoin="round"/>'+points
+ }
+ series.forEach((s,i)=>{if(s[k]!=null)svg+=dot(k,s[k],strokes[i],4.6)})
+ chart.innerHTML=svg
+ put('frameLabel','第 '+pad(k+1)+' / 24 帧 · 源时间')
+ put('time',f(a.t,3)+' s');put('prediction',f(a.raw[digit]));put('copied',f(a.copy));put('reference',reference(a)==null?'缺测':f(reference(a)))
+ slider.setAttribute('aria-valuetext','第 '+(k+1)+' 帧，源时间 '+f(a.t)+' 秒')
+ put('context','轮内序号 '+a.seq+' · 横轴从本试次首帧起算。估计值取自限幅前的模型输出，手套参考缺测处断开。'+(digit===4?'':'0 表示张开，0.5 为中立，1 表示握合。'))
+}
+function choose(i){trial=Math.min(trials.length-1,Math.max(i,0));refresh()}
+$('prev').onclick=()=>choose(trial-1);$('next').onclick=()=>choose(trial+1)
+$('trial').onchange=e=>choose(e.target.selectedIndex)
+slider.oninput=draw
+function scrub(e){
+ const r=chart.getBoundingClientRect()
+ slider.value=Math.round(23*(e.clientX-r.left-x0)/(r.width-x0-x1))
+ draw()
+}
+chart.onpointerdown=e=>{chart.setPointerCapture(e.pointerId);scrub(e)}
+chart.onpointermove=e=>{if(chart.hasPointerCapture(e.pointerId))scrub(e)}
+window.addEventListener('resize',draw)
+refresh()
+</script>
+</body>
+</html>
