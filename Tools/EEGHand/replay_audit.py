@@ -79,22 +79,38 @@ def windows(inventory, session, rows):
     run = runs[0]
     by_seq = {}
     check(len(run["windows"]) == len(rows), "inventory frame count mismatch")
+    ecog = session["dataset"] == "MillerECoG"
+    origin = run.get("origin_sample", 0)
+    if ecog:
+        check(data.get("modality") == "ECoG" and run["sampling_hz"] == 1000
+              and session["session"] == "ME" and session["mode"] == "fingers"
+              and type(origin) is int and origin == run["windows"][0]["cue_sample"] - 1000
+              and origin >= 0, "incorrect ECoG origin or modality")
+    else:
+        check(origin == 0, "unexpected scalp EEG time shift")
     for (seq, p), w in zip(rows.items(), run["windows"], strict=True):
         check(p["trial_id"] == w["trial_id"] and seq == w.get("seq", seq), "inventory trial mismatch")
-        check(p["time_s"] >= w["stop_sample_exclusive"] / run["sampling_hz"],
+        source_time = (w["stop_sample_exclusive"] - origin) / run["sampling_hz"]
+        check(p["time_s"] >= source_time,
               f"{p['trial_id']}: prediction precedes window end")
         if session["mode"] in ("grip", "fingers"):
-            check(p["time_s"] == w["stop_sample_exclusive"] / run["sampling_hz"]
+            glove_time = (w["glove_sample"]-origin) / 1000 if ecog else w["glove_sample"] / 64
+            check(p["time_s"] == source_time
                   and w["stop_sample_exclusive"] - w["start_sample"] == run["sampling_hz"]
-                  and p["time_s"] == w["glove_sample"] / 64
+                  and p["time_s"] == glove_time
                   and p["duration_s"] == 0.125, "unaligned continuous window")
+            if ecog:
+                check(w["slot"] == (seq-1) % 16 and
+                      w["stop_sample_exclusive"] == w["cue_sample"] + 125*(w["slot"]+1),
+                      "invalid ECoG slot")
         by_seq[seq] = w
     return by_seq
 
 
 def audit(pred, folder, inventory=None):
     s = json.loads((folder / "session.json").read_text(encoding="utf-8"))
-    check(s["source"] == "EEG_OFFLINE_PREDICTION" and s["side"] == "R" and
+    source = "ECOG_OFFLINE_PREDICTION" if s["dataset"] == "MillerECoG" else "EEG_OFFLINE_PREDICTION"
+    check(s["source"] == source and s["side"] == "R" and
           s["mapping"] == "right-hand/1", "unexpected session type")
     data = pred.read_bytes()
     check(hashlib.sha256(data).hexdigest() == s["sha256"], "prediction hash mismatch")
@@ -176,7 +192,7 @@ def audit(pred, folder, inventory=None):
                    table_limited=any(e["tableLimited"] for e in poses),
                    held_or_bound=any(e["held"] or e["bindings"] for e in poses),
                    requested20=first["requested20"], final20=final["applied20"])
-    summary = {k: s[k] for k in (*IDENTITY, "run", "sha256", "revision", "speed", "available",
+    summary = {k: s[k] for k in (*IDENTITY, "source", "run", "sha256", "revision", "speed", "available",
                                  "received", "submitted", "applied", "skipped", "rejected",
                                  "endReason", "restored")}
     applied = [r for r in report if r["status"] == "applied"]

@@ -2022,7 +2022,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
 
             if (TryGetComponent<EegHandPlayback>(out var eeg))
             {
-                bool showEeg = GUILayout.Toggle(eeg.enabled, "EEG · 右手离线回放");
+                bool showEeg = GUILayout.Toggle(eeg.enabled, eeg.Recording?.IsEcog == true
+                    ? "ECoG · 右手离线回放" : "EEG · 右手离线回放");
                 if (showEeg != eeg.enabled) eeg.enabled = showEeg;
             }
 
@@ -2114,7 +2115,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 GUILayout.Label("腕与前臂");
                 _showArmJoints = GUILayout.Toggle(_showArmJoints, "同时显示肩和肘");
                 DrawDeskJoints();
-                if (lockFingers) GUILayout.Label("EEG 正在控制右手手指，停止回放后可手动调整。");
+                if (lockFingers) GUILayout.Label("离线预测正在控制右手手指，停止回放后可手动调整。");
                 for (int i = 0; !lockFingers && i < DeskFingers.Length; i++)
                 {
                     float previous = ManualArms.GetHandControlValue(_activeHand, i);

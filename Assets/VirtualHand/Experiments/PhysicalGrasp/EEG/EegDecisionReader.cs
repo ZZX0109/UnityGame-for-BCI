@@ -38,6 +38,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
     {
         public readonly string Sha256, Dataset, Subject, Session, Run, Mode;
         public readonly IReadOnlyList<EegDecision> Decisions;
+        public bool IsEcog => Dataset == "MillerECoG";
         public int Count => Decisions.Count;
         public double Duration => Decisions[Count - 1].End;
 
@@ -117,6 +118,9 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                         int seq = fields.PositiveInt("seq");
                         decimal time = fields.Seconds("time_s");
                         decimal duration = fields.Seconds("duration_s");
+                        if (rowDataset == "MillerECoG" &&
+                            (rowSession != "ME" || rowMode != "fingers" || duration != 0.125m))
+                            throw new FormatException("MillerECoG requires ME finger estimates at 125 ms.");
                         string action = null;
                         double score = -1, grip = -1;
                         double[] fingers = null;

@@ -209,6 +209,18 @@ namespace Neuralife.VirtualHand.Tests
         static string Fingers => Grip.Replace("\"grip\"", "\"fingers\"").Replace("[0.64]", FingerValues);
 
         [Test]
+        public void IntracranialReplayIsSeparatedFromScalpPredictions()
+        {
+            var row = Fingers.Replace("Ofner2017", "MillerECoG");
+            Assert.That(Load(row).IsEcog, Is.True);
+            Assert.That(Load(Fingers).IsEcog, Is.False);
+            Refused(row.Replace("\"ME\"", "\"MI\""));
+            Refused(row.Replace("0.125", "0.25"));
+            Refused(Grip.Replace("Ofner2017", "MillerECoG"));
+            Refused(row + "\n" + Fingers.Replace("\"seq\":1", "\"seq\":2").Replace("4.5", "4.625"), 2);
+        }
+
+        [Test]
         public void FiveFingerWindowsKeepSeparateValuesAndShareOneTrial()
         {
             var next = Fingers.Replace("\"seq\":1", "\"seq\":2").Replace("4.5", "4.625")

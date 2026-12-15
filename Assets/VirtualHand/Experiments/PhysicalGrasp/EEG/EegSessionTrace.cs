@@ -11,7 +11,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         [Serializable]
         sealed class Session
         {
-            public string source = "EEG_OFFLINE_PREDICTION", side = "R", mapping = "right-hand/1";
+            public string source, side = "R", mapping = "right-hand/1";
             public string clock = "Unity FixedUpdate, seconds from run origin";
             public string dataset, subject, session, run, mode, file, sha256, model, revision, unity, endReason;
             public float speed, fixedDeltaTime, openGrip, restGrip, closeGrip;
@@ -50,6 +50,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 DateTime.UtcNow.ToString("yyyyMMddTHHmmssfff") + "-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(Folder);
             info = new Session {
+                source = data.IsEcog ? "ECOG_OFFLINE_PREDICTION" : "EEG_OFFLINE_PREDICTION",
                 dataset = data.Dataset, subject = data.Subject, session = data.Session,
                 run = data.Run, mode = data.Mode, file = Path.GetFileName(file), sha256 = data.Sha256,
                 available = data.Count, initial20 = initial, open20 = open, fist20 = fist,
