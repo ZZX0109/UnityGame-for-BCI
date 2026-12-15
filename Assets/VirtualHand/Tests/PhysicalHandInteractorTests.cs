@@ -28,6 +28,34 @@ namespace Neuralife.VirtualHand.Tests
             };
         }
 
+        [Test]
+        public void ReceiverWithdrawingBeforeOwnerReleaseCannotTakeCup()
+        {
+            var gate=new BimanualGraspCoordinator();
+            const FingerContactHand owner=FingerContactHand.Left, receiver=FingerContactHand.Right;
+            const FingerContactEventType down=FingerContactEventType.Down, up=FingerContactEventType.Up;
+            const FingerContactFinger thumb=FingerContactFinger.Thumb, index=FingerContactFinger.Index;
+            gate.ConsumeAuthorizedFrame(new[]{Ev(down,owner,thumb,601,1),Ev(down,owner,index,601,1)});
+            Assert.True(gate.TryGetOwner(601,out var h)&&h==owner);
+            gate.ConsumeAuthorizedFrame(new[]{Ev(down,receiver,thumb,601,2),Ev(down,receiver,index,601,2)});
+            Assert.True(gate.TryGetOwner(601,out h)&&h==owner);
+            gate.ConsumeAuthorizedFrame(new[]{Ev(up,receiver,thumb,601,3),Ev(up,receiver,index,601,3)});
+            Assert.True(gate.TryGetOwner(601,out h)&&h==owner);
+            gate.ConsumeAuthorizedFrame(new[]{Ev(up,owner,thumb,601,4),Ev(up,owner,index,601,4)});
+            Assert.False(gate.TryGetOwner(601,out _));
+        }
+
+        [Test]
+        public void DigitsOnSeparateObjectsCannotCombineIntoPinch()
+        {
+            var gate=new BimanualGraspCoordinator();
+            gate.ConsumeAuthorizedFrame(new[]{
+                Ev(FingerContactEventType.Down,FingerContactHand.Right,FingerContactFinger.Thumb,601,1),
+                Ev(FingerContactEventType.Down,FingerContactHand.Right,FingerContactFinger.Index,602,1)});
+            Assert.False(gate.TryGetOwner(601,out _));
+            Assert.False(gate.TryGetOwner(602,out _));
+        }
+
         private static BimanualGraspCoordinator coordinator = new BimanualGraspCoordinator();
 
         private static GraspTransition T(GraspTransitionType type, FingerContactHand owner,

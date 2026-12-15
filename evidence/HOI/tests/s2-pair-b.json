@@ -1,0 +1,20 @@
+{
+  "tag": "s2-pair-b",
+  "shutdownTimeout": false,
+  "platform": "EditMode",
+  "assembly": "Neuralife.VirtualHand.Tests;Neuralife.EyeTracking.EditTests",
+  "filter": "HoiLegacyPair;PhysicalHandInteractorTests;BilateralTaskSuiteTests",
+  "method": "",
+  "target": "",
+  "head": "d3cac191441978b0b410d854d67c0f316d6f18d6",
+  "started": "2026-12-15T05:04:52.5668754Z",
+  "exitCode": 0,
+  "logSha256": "994720CD71771A2916C88DED73C23BAA77EEC9B2454D3EB60AAF90F52210109E",
+  "total": "39",
+  "passed": "39",
+  "failed": "0",
+  "skipped": "0",
+  "inconclusive": "0",
+  "result": "Passed",
+  "exceptions": []
+}

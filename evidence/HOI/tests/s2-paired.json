@@ -1,0 +1,22 @@
+{
+  "tag": "s2-paired",
+  "shutdownTimeout": false,
+  "platform": "EditMode",
+  "assembly": "Neuralife.VirtualHand.Tests;Neuralife.EyeTracking.EditTests",
+  "filter": "HoiLegacyPair;PhysicalHandInteractorTests;BilateralTaskSuiteTests",
+  "method": "",
+  "target": "",
+  "head": "d3cac191441978b0b410d854d67c0f316d6f18d6",
+  "started": "2026-12-15T05:04:10.8693203Z",
+  "exitCode": 2,
+  "logSha256": "1E359C2EC0E787CED9420B773AD96CDFA2258F1408DF7BCCE357EE9CD32047B9",
+  "total": "39",
+  "passed": "38",
+  "failed": "1",
+  "skipped": "0",
+  "inconclusive": "0",
+  "result": "Failed(Child)",
+  "exceptions": [
+    "Neuralife.VirtualHand.Tests.HoiLegacyPair.SameFixedFramesAfterReset(\"UnscrewLid\",False) Failed   Legacy false positive not reproduced\n  Expected: greater than or equal to 0\n  But was:  -1\n"
+  ]
+}
