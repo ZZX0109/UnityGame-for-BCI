@@ -329,7 +329,7 @@ MonoBehaviour:
   speed: 1
   pinch: 0
   inputPath:
-  revision: 5f67e3164ea26f3828765b28d004238a35f316b8
+  revision: 4154753f76e9d01646dca67218715fe818875e9f
   knobs: []
 --- !u!114 &225659196
 MonoBehaviour:

@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="2" result="Failed(Child)" total="2" passed="1" failed="1" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-15 02:39:57Z" end-time="2026-12-15 02:39:59Z" duration="1.985044">
+  <test-suite type="TestSuite" id="1000" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="152" result="Failed" site="Child" start-time="2026-12-15 02:39:57Z" end-time="2026-12-15 02:39:59Z" duration="1.985044" total="2" passed="1" failed="1" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <failure>
+      <message><![CDATA[One or more child tests had errors]]></message>
+    </failure>
+    <test-suite type="Assembly" id="1005" name="Neuralife.InspireG2.PlayModeTests.dll" fullname="[PROJECT]/Library/ScriptAssemblies/Neuralife.InspireG2.PlayModeTests.dll" runstate="Runnable" testcasecount="2" result="Failed" site="Child" start-time="2026-12-15 02:39:57Z" end-time="2026-12-15 02:39:59Z" duration="1.979455" total="2" passed="1" failed="1" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="53424" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <failure>
+        <message><![CDATA[One or more child tests had errors]]></message>
+      </failure>
+      <test-suite type="TestSuite" id="1006" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="2" result="Failed" site="Child" start-time="2026-12-15 02:39:57Z" end-time="2026-12-15 02:39:59Z" duration="1.978906" total="2" passed="1" failed="1" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <failure>
+          <message><![CDATA[One or more child tests had errors]]></message>
+        </failure>
+        <test-suite type="TestSuite" id="1007" name="G2" fullname="Neuralife.G2" runstate="Runnable" testcasecount="2" result="Failed" site="Child" start-time="2026-12-15 02:39:57Z" end-time="2026-12-15 02:39:59Z" duration="1.978722" total="2" passed="1" failed="1" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <failure>
+            <message><![CDATA[One or more child tests had errors]]></message>
+          </failure>
+          <test-suite type="TestSuite" id="1008" name="Play" fullname="Neuralife.G2.Play" runstate="Runnable" testcasecount="2" result="Failed" site="Child" start-time="2026-12-15 02:39:57Z" end-time="2026-12-15 02:39:59Z" duration="1.978437" total="2" passed="1" failed="1" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <failure>
+              <message><![CDATA[One or more child tests had errors]]></message>
+            </failure>
+            <test-suite type="TestFixture" id="1001" name="LabPlay" fullname="Neuralife.G2.Play.LabPlay" classname="Neuralife.G2.Play.LabPlay" runstate="Runnable" testcasecount="1" result="Passed" start-time="2026-12-15 02:39:57Z" end-time="2026-12-15 02:39:59Z" duration="1.126365" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1002" name="Operate" fullname="Neuralife.G2.Play.LabPlay.Operate" methodname="Operate" classname="Neuralife.G2.Play.LabPlay" runstate="Runnable" seed="1707607859" result="Passed" start-time="2026-12-15 02:39:57Z" end-time="2026-12-15 02:39:59Z" duration="1.116424" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[[G2] ready Manual full mesh=True
+[G2] ready Manual full mesh=True
+]]></output>
+              </test-case>
+            </test-suite>
+            <test-suite type="TestFixture" id="1003" name="StandAudit" fullname="Neuralife.G2.Play.StandAudit" classname="Neuralife.G2.Play.StandAudit" runstate="Runnable" testcasecount="1" result="Failed" site="Child" start-time="2026-12-15 02:39:59Z" end-time="2026-12-15 02:39:59Z" duration="0.850759" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <failure>
+                <message><![CDATA[One or more child tests had errors]]></message>
+              </failure>
+              <test-case id="1004" name="HeadsetPlacement" fullname="Neuralife.G2.Play.StandAudit.HeadsetPlacement" methodname="HeadsetPlacement" classname="Neuralife.G2.Play.StandAudit" runstate="Runnable" seed="1066108860" result="Failed" start-time="2026-12-15 02:39:59Z" end-time="2026-12-15 02:39:59Z" duration="0.846233" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <failure>
+                  <message><![CDATA[  Expected: less than 9.99999997E-07f
+  But was:  0.676830888f
+]]></message>
+                  <stack-trace><![CDATA[at Neuralife.G2.Play.StandAudit+<HeadsetPlacement>d__0.MoveNext () [0x000fa] in [PROJECT]\Assets\VirtualHand\Experiments\InspireG2\Tests\PlayMode\StandAudit.cs:21
+at UnityEngine.TestTools.TestEnumerator+<Execute>d__7.MoveNext () [0x0003a] in .\Library\PackageCache\com.unity.test-framework@1.1.33\UnityEngine.TestRunner\NUnitExtensions\Attributes\TestEnumerator.cs:46
+]]></stack-trace>
+                </failure>
+                <output><![CDATA[[G2] ready Manual full mesh=True
+]]></output>
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

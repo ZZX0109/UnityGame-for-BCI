@@ -1,0 +1,31 @@
+{
+  "recording": {
+    "file": "points.jsonl",
+    "sha256": "67cf3bd87c3ab85685b3919a88da4961df38620a4bc46d214baab3727a34dd58",
+    "frames": 480,
+    "source_SYNTHETIC": 480,
+    "v2": 480,
+    "idle": 3840,
+    "annotations": 0,
+    "invalid_target": 20
+  },
+  "invalid_intervals": [
+    {
+      "invalid_start": 10.75,
+      "recovered": 11.0,
+      "max_channel_jump_rad": 0.9227858334779739
+    },
+    {
+      "invalid_start": 11.25,
+      "recovered": 11.5,
+      "max_channel_jump_rad": 0.2520359754562378
+    }
+  ],
+  "silent_intervals": [],
+  "actual_modes_on_valid_optimized_requests": {
+    "B": 400,
+    "A": 60
+  },
+  "actual_B_per_valid_request": 0.8695652173913043,
+  "labelled_intent": null
+}

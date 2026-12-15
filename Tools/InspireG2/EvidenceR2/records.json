@@ -1,0 +1,28 @@
+[
+  {
+    "file": "points.jsonl",
+    "sha256": "67cf3bd87c3ab85685b3919a88da4961df38620a4bc46d214baab3727a34dd58",
+    "frames": 480,
+    "source_SYNTHETIC": 480,
+    "v2": 480,
+    "idle": 3840,
+    "annotations": 0,
+    "invalid_target": 20
+  },
+  {
+    "file": "sample.jsonl",
+    "sha256": "d1450ca338a0760b6f5b4cc4d6564813f0bc264ba5251013b55323733ae42d83",
+    "frames": 360,
+    "source_MANUAL": 360,
+    "v2": 360,
+    "idle": 2482,
+    "annotations": 0,
+    "start": 2,
+    "hold": 274,
+    "bilateral_frames": 135,
+    "release": 2,
+    "invalid_target": 10,
+    "invalid_feedback": 15,
+    "missing": 120
+  }
+]

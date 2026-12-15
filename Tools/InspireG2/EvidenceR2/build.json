@@ -1,0 +1,47 @@
+{
+  "code": "4154753f76e9d01646dca67218715fe818875e9f",
+  "sha256": {
+    "InspireG2Lab.exe": "059c313352892718258a120b87bdc6fc7c23ce67181084abe14f86f204f5dddb",
+    "InspireG2.apk": "c0fdb306e5a18f5ca4f389eb30a09b01eda4b99ab48ba47ec0cde1d657522d7b",
+    "Neuralife.InspireG2.dll": "b539e5326d8b60d1f2e774272ed10aea2f57464106196a91f61b40dcce6985d6"
+  },
+  "pico_install": "NOT_RUN",
+  "device": "NOT_RUN",
+  "robot_io": "NOT_RUN",
+  "desktop": {
+    "1280": [
+      "[G2] ready Manual full mesh=True",
+      "[G2] open 1280x720 gap=0.1630068 bilateral=False tripod=False wrap=False",
+      "[G2] pinch 1280x720 gap=0.002445877 bilateral=False tripod=False wrap=False",
+      "[G2] foam 1280x720 gap=0.02604692 bilateral=True tripod=False wrap=False",
+      "[G2] offline 1280x720 gap=0.02604692 bilateral=False tripod=False wrap=False",
+      "[G2] points 1280x720 gap=0.03173415 bilateral=False tripod=False wrap=False",
+      "[G2] edge 1280x720 gap=0.1109077 bilateral=False tripod=False wrap=False",
+      "[G2] pinch_ik 1280x720 gap=0.02673952 bilateral=True tripod=False wrap=False",
+      "[G2] tripod 1280x720 gap=0.02673952 bilateral=True tripod=True wrap=False",
+      "[G2] cylinder 1280x720 gap=0.02033095 bilateral=False tripod=False wrap=True",
+      "[G2] release 1280x720 gap=0.1630068 bilateral=False tripod=False wrap=False"
+    ],
+    "1920": [
+      "[G2] ready Manual full mesh=True",
+      "[G2] open 1920x1080 gap=0.1630068 bilateral=False tripod=False wrap=False",
+      "[G2] pinch 1920x1080 gap=0.002445877 bilateral=False tripod=False wrap=False",
+      "[G2] foam 1920x1080 gap=0.02604692 bilateral=True tripod=False wrap=False",
+      "[G2] offline 1920x1080 gap=0.02604692 bilateral=False tripod=False wrap=False",
+      "[G2] points 1920x1080 gap=0.03173415 bilateral=False tripod=False wrap=False",
+      "[G2] edge 1920x1080 gap=0.1109077 bilateral=False tripod=False wrap=False",
+      "[G2] pinch_ik 1920x1080 gap=0.02673952 bilateral=True tripod=False wrap=False",
+      "[G2] tripod 1920x1080 gap=0.02673952 bilateral=True tripod=True wrap=False",
+      "[G2] cylinder 1920x1080 gap=0.02033095 bilateral=False tripod=False wrap=True",
+      "[G2] release 1920x1080 gap=0.1630068 bilateral=False tripod=False wrap=False"
+    ]
+  },
+  "finalWin2": [
+    "Build Finished, Result: Success.",
+    "Exiting without the bug reporter. Application will terminate with return code 0"
+  ],
+  "finalPico2": [
+    "Build Finished, Result: Success.",
+    "Exiting without the bug reporter. Application will terminate with return code 0"
+  ]
+}

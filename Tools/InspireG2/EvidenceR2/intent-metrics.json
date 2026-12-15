@@ -1,0 +1,32 @@
+{
+  "recording": {
+    "file": "ok.jsonl",
+    "sha256": "476862ca68bba24b7f0161991f442aced8743fd5dcc671b32b3d004fc6b7e49b",
+    "frames": 7,
+    "source_MANUAL": 7,
+    "v2": 7,
+    "idle": 48,
+    "annotations": 5,
+    "invalid_feedback": 1,
+    "missing": 8
+  },
+  "invalid_intervals": [],
+  "silent_intervals": [],
+  "actual_modes_on_valid_optimized_requests": {},
+  "actual_B_per_valid_request": null,
+  "labelled_intent": {
+    "trials": 4,
+    "counts": {
+      "open/open": 1,
+      "rejects": 1,
+      "rests": 2,
+      "false_triggers": 1,
+      "rest/close": 1,
+      "rest/rest": 1,
+      "close/reject": 1
+    },
+    "rejection_fraction": 0.25,
+    "false_trigger_per_rest": 0.5,
+    "median_correct_action_latency_ms": 28.99999999999997
+  }
+}

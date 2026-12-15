@@ -1,0 +1,6 @@
+method,request_B,eligible_B,actual_B,executed_eligible_B,outside_domain,fallback,invalid,unknown_mode,B_coverage,heldout_n,middle_n,middle_mae_mm,middle_actual_B_n,middle_actual_B_mae_mm,limited,fk_max_delta_mm,worst_frame,worst_mm,min_gap_mm,overlap_mm,mean_us,p95_us,levels_mm,mean_plateau_sd_mm,worst_plateau_sd_mm
+A,0,0,0,0,0,0,40,0,,460,263,129.88292004287166,0,,0,0.0,103,161.41190566688869,163.00681757700443,0.0,0.0,0.0,163.0068|163.0068|163.0068|163.0068|163.0068,0.0,0.0
+B,960,860,0,0,920,0,40,0,0.0,460,263,129.88292004287166,0,,0,0.0,103,161.41190566688869,163.00681757700443,0.0,0.0,0.0,163.0068|163.0068|163.0068|163.0068|163.0068,0.0,0.0
+
+FAIL 2191 violations coverage, heldout_error_mm, middle_error_or_coverage, plateau_bias_mm, plateau_step_mm, unexpected_outside_domain, unexpected_solver
+Exit=2
