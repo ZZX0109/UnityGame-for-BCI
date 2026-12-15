@@ -71,5 +71,6 @@ def audit(folder):
     hashes={str(f.relative_to(folder)):hashlib.sha256(f.read_bytes()).hexdigest() for f in files if f.is_file()}
     (folder/"sha256.json").write_text(json.dumps(hashes,indent=2))
 
-for arg in sys.argv[1:]:
-    audit(Path(arg))
+if __name__=='__main__':
+    for arg in sys.argv[1:]:
+        audit(Path(arg))
