@@ -595,7 +595,7 @@ namespace Neuralife.VirtualHand.PlayTests.R19
                 Vector3 across=giver==SeatedHandSide.Left?Vector3.right:Vector3.left;
                 // First clear the row of resting props and bring the wrists forward.
                 if(id!=406)
-                    for(int n=0;n<(id==407?4:2);n++)
+                    for(int n=0;n<(id==407?1:2);n++)
                     {
                         yield return MoveDeskHand(desk,giver,Vector3.forward);
                         Assert.True(host.TryGetGraspOwner(id,out hand) && hand==original,"lost advancing");

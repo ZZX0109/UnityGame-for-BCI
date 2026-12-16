@@ -91,7 +91,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         readonly WristNudge?[] _lastNudge = new WristNudge?[2];
 
         public ManualGraspDesk(GameObject armsPrefab, Collider table, GraspGeometryTarget[] shapes,
-            PhysicalGraspExecutor executor, PhysicalGraspBody[] taskBodies = null, bool mirrorLayout = false, bool acrossBox = false)
+            PhysicalGraspExecutor executor, PhysicalGraspBody[] taskBodies = null, bool mirrorLayout = false, int exchangeProp = -1)
         {
             Root = new GameObject("Manual grasp at the experiment table");
             UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(Root, table.gameObject.scene);
@@ -140,7 +140,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             }
             BindForearmSkin(rig);
 
-            _acrossBox=acrossBox;
+            _acrossBox=exchangeProp==2;
             Bodies = taskBodies ?? new PhysicalGraspBody[Props.Length];
             Targets = new GraspGeometryTarget[Bodies.Length];
             _hasHeld = new bool[Bodies.Length];
@@ -157,7 +157,14 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 var geometry = Props[i];
                 GraspGeometryTarget model = shapes.Single(item => item.shape == geometry.Shape);
                 Vector2 offset = geometry.DeskOffsetM;
-                if(acrossBox)
+                if(exchangeProp==0 || exchangeProp==3)
+                {
+                    // Reserve the transfer corridor before the trial starts. Keep all colliders.
+                    if(i==1) offset=new Vector2(.212f,.412f);
+                    if(i==2) offset=new Vector2(-.16f,.416f);
+                    if(i==0 && exchangeProp==3) offset=new Vector2(-.255f,.086f);
+                }
+                if(_acrossBox)
                 {
                     // Leave the whole bar accessible from either side on a fresh exchange desk.
                     if(i==0) offset=new Vector2(-.254f,.088f);
