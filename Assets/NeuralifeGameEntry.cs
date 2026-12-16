@@ -61,12 +61,43 @@ internal sealed class NeuralifeGameEntry : MonoBehaviour
             if (component == null) ++missing;
             else if (component.isActiveAndEnabled && component.GetType().Name == controller) ++active;
         }
-        var image = ScreenCapture.CaptureScreenshotAsTexture();
-        var png = Path.Combine(Application.dataPath, "..", scene.name + "-smoke.png");
-        File.WriteAllBytes(png, image.EncodeToPNG());
-        Destroy(image);
-        Debug.Log($"[NeuralifeSmoke] scene={scene.path} cameras={Camera.allCamerasCount} missing={missing} controller={controller} active={active}");
-        Application.Quit(active == 1 && missing == 0 && Camera.allCamerasCount > 0 ? 0 : 1);
+        // A hidden standalone window can return a black swap-chain frame.
+        // Read the actual scene camera. Screen-space overlay UI is not part of this check.
+        var cameras = Camera.allCameras;
+        bool rendered = cameras.Length == 1 && CaptureScene(cameras[0], scene.name);
+        Debug.Log($"[NeuralifeSmoke] scene={scene.path} cameras={Camera.allCamerasCount} missing={missing} controller={controller} active={active} cameraImage={rendered}");
+        Application.Quit(active == 1 && missing == 0 && rendered ? 0 : 1);
+    }
+
+    private static bool CaptureScene(Camera camera, string scene)
+    {
+        const int width = 1280, height = 720;
+        var target = RenderTexture.GetTemporary(width, height, 24, RenderTextureFormat.ARGB32);
+        var original = camera.targetTexture;
+        var active = RenderTexture.active;
+        var image = new Texture2D(width, height, TextureFormat.RGB24, false);
+        try
+        {
+            camera.targetTexture = target;
+            camera.Render();
+            RenderTexture.active = target;
+            image.ReadPixels(new Rect(0, 0, width, height), 0, 0);
+            image.Apply();
+            var png = Path.Combine(Application.dataPath, "..", scene + "-smoke.png");
+            File.WriteAllBytes(png, image.EncodeToPNG());
+            var pixels = image.GetPixels32();
+            var first = pixels[0];
+            foreach (var pixel in pixels)
+                if (pixel.r != first.r || pixel.g != first.g || pixel.b != first.b) return true;
+            return false;
+        }
+        finally
+        {
+            camera.targetTexture = original;
+            RenderTexture.active = active;
+            RenderTexture.ReleaseTemporary(target);
+            Destroy(image);
+        }
     }
 }
 #endif
