@@ -425,6 +425,7 @@ namespace Neuralife.VirtualHand.PlayTests
                 yield return new WaitForSeconds(.16f);
             }
             Sample(Side.Left,id);
+            foreach(var prop in lab.ManualTargets) Sample(Side.Left,prop.objectId);
             Assert.True(Bound(id),menu.Status);
         }
 

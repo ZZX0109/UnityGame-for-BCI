@@ -121,7 +121,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             ? Supported(Cup,SeatedHandSide.Left) && Supported(Jug,SeatedHandSide.Right)
             : ActiveTask==BilateralTaskId.CutPotato &&
               (Supported(Potato,SeatedHandSide.Left) ||
-               (holderLink && holderLink.connectedBody==Potato.Body && Supported(Holder,SeatedHandSide.Left))) &&
+               (holderLink && holderLink.connectedBody==Holder.Body && Supported(Holder,SeatedHandSide.Left))) &&
               Supported(Knife,SeatedHandSide.Right) && _toolClear;
         public bool PourQuality => !PourInterrupted && MilkSpilledL<=Mathf.Max(0,SpillLimitL) && ValidPourSeconds>0;
 
@@ -437,8 +437,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             }
             if(Holder.Root.activeSelf && !holderLink)
             {
-                holderLink=Holder.Root.AddComponent<FixedJoint>();
-                holderLink.connectedBody=Potato.Body;
+                holderLink=Potato.Root.AddComponent<FixedJoint>();
+                holderLink.connectedBody=Holder.Body;
                 holderLink.enableCollision=true;
             }
             StatusLine = ActiveTask + " reset";
