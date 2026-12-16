@@ -340,7 +340,8 @@ namespace ClawMachine.Tests.PlayMode
             Assert.IsFalse(task.Prize.Released);
         }
 
-        [UnityTest, Category("Stress")]
+        // The runner defaults to 180 s. Match the existing 600 s soak limit without changing any per-grab deadline.
+        [UnityTest, Category("Stress"), Timeout(600000)]
         public IEnumerator ThirtyPhysicalGrabsAndTwentyInterruptedResets_LeaveNoOldAttachments()
         {
             yield return LoadScene();
