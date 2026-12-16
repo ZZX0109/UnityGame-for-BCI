@@ -25,10 +25,11 @@
         "BareHandFreedomLab",
         "BareHandDualArmsLab",
         "BareHandContactCheck",
-        "Cup"
+        "Cup",
+        "Training"
       ],
-      "how": "需要 OpenXR 手追踪。静态杯按 F7 对照骨架。Cup 从外侧用拇食指夹杯，松手释放，重启复位。头显安装包见 Builds/tracking。",
-      "limits": "杯为推断接触，肩肘为估算。无头显可能无手，PICO 真机待测。",
+      "how": "需要 OpenXR 手追踪。静态杯按 F7 对照骨架。Cup 从外侧用拇食指夹杯，松手释放，重启复位。头显安装包见 Builds/tracking。 Training 用数字 1–7 切换双手与掌内任务，R 重置。头显用食指在 PREV、RESET 或 NEXT 停留 0.8 秒。",
+      "limits": "杯为推断接触，肩肘为估算。无头显可能无手，PICO 真机待测。 训练接触为指尖球体与真实碰撞体的几何推断，未通过真机全流程验收。",
       "project": "repair-tracking/UnityGame-for-BCI",
       "remote": "integration/neuralife-tracking"
     },

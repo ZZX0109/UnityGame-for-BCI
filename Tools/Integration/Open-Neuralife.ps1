@@ -92,8 +92,8 @@ if ($Editor) {
     $null = Resolve-NeuralifePath (Join-Path $working ([IO.Path]::GetFileNameWithoutExtension($program) + '_Data'))
     $null = Resolve-NeuralifePath (Join-Path $working 'UnityPlayer.dll')
     $arguments = @('-screen-fullscreen','0','-screen-width','1440','-screen-height','900')
-    if ($entry.id -eq 'tracking' -and $sceneName -eq 'Cup') {
-        $arguments += @('-nlCup','-nlScene','BareHandContactCheck')
+    if ($entry.id -eq 'tracking' -and $sceneName -in @('Cup','Training')) {
+        $arguments += @(('-nl'+$sceneName),'-nlScene','BareHandContactCheck')
     } elseif ($entry.id -eq 'wheelchair' -and $sceneName -eq 'WheelchairReplay') {
         $trial=Resolve-NeuralifePath (Join-Path $working 'Trial')
         foreach ($part in @('session.json','timeline.csv','drive.csv','events.csv','table.ndjson')) {

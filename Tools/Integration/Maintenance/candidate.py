@@ -42,7 +42,7 @@ def refresh(args):
         for apk in sorted(exe.parent.glob('*.apk')):
             with zipfile.ZipFile(apk) as z:
                 arm=all('lib/arm64-v8a/'+item in z.namelist() for item in ('libunity.so','libil2cpp.so'))
-            m['android'].append(dict(path=apk.relative_to(folder).as_posix(),arm64=arm,source=read('win.sha')))
+            m['android'].append(dict(path=apk.relative_to(folder).as_posix(),arm64=arm,source=read(apk.stem+'.apk.sha') if (ev/(apk.stem+'.apk.sha')).exists() else read('win.sha')))
         runs={}
         for f in sorted(ev.glob('*.xml')):
             x=ET.parse(f).getroot()
