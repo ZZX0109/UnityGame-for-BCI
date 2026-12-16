@@ -302,8 +302,11 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         bool padPending,unloading;
         // Project measured skin motion onto the operator axis. Contact migration
         // without motion of the same pad material cannot turn or slide an object.
-        bool PadMotion(Pose palm,int mask,bool rotate,out float travel,out bool rolling)
+        bool PadMotion(Pose palm,int mask,bool rotate,out float travel,out bool rolling,out Vector3 residual)
         {
+            residual=Vector3.zero;
+            var meanLever=Vector3.zero;
+            int count=0;
             travel=0;
             rolling=false;
             int migrated=0;
@@ -319,6 +322,12 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 var offset=point-(palm.position+palm.rotation*p.Previous);
                 if(offset.sqrMagnitude>.003f*.003f) return false;
                 var tangent=rotate?Vector3.Cross(axis,point-body.position):axis;
+                if(rotate)
+                {
+                    count++;
+                    residual+=offset;
+                    meanLever+=tangent;
+                }
                 if(rotate || (mask&4)==0 || j==2)
                 {
                     travel+=Vector3.Dot(tangent,offset);
@@ -329,6 +338,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             rolling=migrated>=2;
             if(norm<1e-6f) return false;
             travel/=norm;
+            if(count>0) residual=Vector3.ClampMagnitude((residual-travel*meanLever)/count,.00035f);
             return true;
         }
 
@@ -372,7 +382,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                         (pad.Surface.SignedDistanceM>.004f?body.transform.up*.00065f:Vector3.zero);
                 }
                 else if(Action==TrainingAction.DiceFlip)
-                    delta=correction+Vector3.Cross(Vector3.left,surface-body.position)*(.009f*direction);
+                    delta=correction+Vector3.Cross(Vector3.left,surface-body.position)*(.009f*direction)
+                        +Vector3.up*(.000085f*direction);
                 else delta=correction-((obs.SupportMask&4)==0 || j==2?body.transform.up*(.0005f*direction):Vector3.zero);
                 planned|=sampler.handDriver.TryPlanPadMotion(j,tip,surface,delta,padPlan);
             }
@@ -463,8 +474,9 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             padPending=false;
             float travel=0;
             bool rolling=false;
+            Vector3 residual=default;
             bool measured=advancing && !unloading && padMask==obs.SupportMask &&
-                PadMotion(palm,obs.SupportMask,rotate,out travel,out rolling);
+                PadMotion(palm,obs.SupportMask,rotate,out travel,out rolling,out residual);
             if(advancing)
             {
                 for(int j=0;j<5;j++)
@@ -518,7 +530,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                         var patch=obs.Sample(j).Surface;
                         yieldM+=patch.SurfaceNormalWorld*Mathf.Clamp(patch.SignedDistanceM-.00055f,-.001f,.001f);
                     }
-                    desired.position+=q*Vector3.ClampMagnitude(yieldM*.32f,Mathf.Min(.0004f,Mathf.Abs(travel)*.026f));
+                    desired.position+=q*Vector3.ClampMagnitude(yieldM*.32f+residual,Mathf.Min(.0004f,Mathf.Abs(travel)*.026f));
                     desired.rotation=Quaternion.AngleAxis(travel*Mathf.Rad2Deg,q*Vector3.left)*desired.rotation;
                 }
                 else desired.position+=q*(-_held.body.transform.up)*travel;

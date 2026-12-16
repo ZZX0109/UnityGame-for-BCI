@@ -567,6 +567,41 @@ namespace Neuralife.VirtualHand.PlayTests.R19
         [UnityTest] public IEnumerator DeskExchangeCylinderFromLeft() => Exchange(407,SeatedHandSide.Left);
         [UnityTest] public IEnumerator DeskExchangeCylinderFromRight() => Exchange(407,SeatedHandSide.Right);
 
+        static IEnumerator ProbeBallReceiver(PhysicalGraspLabDriver lab,SeatedHandSide take,Vector3 point)
+        {
+            var w=lab.ManualWrist(take);
+            var start=w.position;
+            var initial=w.rotation;
+            float sign=take==SeatedHandSide.Right?1:-1;
+            var centre=new Vector3(.043878f*sign,.162566f,.057100f);
+            bool Send(Vector3 p,Quaternion q) => lab.ManualArms.TrySetWristTargetWorld(take,p,q,
+                UpperLimbInputProvenance.KinematicInference,"physical_grasp_lab_desktop",out _);
+            bool ok=false;
+            var final=initial;
+            Vector3 target=default;
+            foreach(var e in new[]{new Vector3(51,4,-60),new Vector3(61,0,-58),
+                new Vector3(54,-19,-77),new Vector3(67,-9,-59),new Vector3(50,0,-55)})
+            {
+                final=Quaternion.Euler(e.x,e.y*sign,e.z*sign)*initial;
+                target=point-final*centre;
+                ok=Send(target,final);
+                Debug.Log($"Receiver {e} wrist {target} admissible {ok} {lab.ManualArms.LastAdmissionError}");
+                if(ok) break;
+            }
+            Assert.True(Send(start,initial));
+            Assert.True(ok,"No clear orthogonal wrist orientation within joint limits");
+            Assert.True(lab.TrySetManualGripPose(take,404,ManualGripPose.Pinch,true));
+            for(int i=1;i<=48;i++)
+            {
+                float u=i/48f;
+                Assert.True(Send(Vector3.Lerp(start,target,u),Quaternion.Slerp(initial,final,Mathf.Min(1,u*1.45f))),
+                    "Receiver approach "+i+" "+lab.ManualArms.LastAdmissionError);
+                yield return new WaitForSeconds(.10f);
+            }
+            yield return new WaitForSeconds(.4f);
+            Assert.Less(Vector3.Distance(w.position,target),.001f,"opposing wrist did not arrive");
+        }
+
         static IEnumerator Exchange(int id,SeatedHandSide giver)
         {
             yield return EditorSceneManager.LoadSceneInPlayMode(ScenePath,new LoadSceneParameters(LoadSceneMode.Single));
@@ -626,8 +661,8 @@ namespace Neuralife.VirtualHand.PlayTests.R19
                     yield return new WaitForSeconds(.45f);
                     for(int k=0;k<4;k++) yield return MoveDeskHand(desk,take,Vector3.forward);
                 }
-                if(id!=406)
-                    for(int n=0;n<(id==404?9:7);n++)
+                if(id==407)
+                    for(int n=0;n<7;n++)
                     {
                         Assert.True(desk.TryYawManualWrist(take,take==SeatedHandSide.Left?5:-5),"receiver yaw "+n);
                         yield return new WaitForSeconds(.18f);
@@ -635,14 +670,15 @@ namespace Neuralife.VirtualHand.PlayTests.R19
                 if(id==407)
                 {
                     // Slide around the free end, below the upper hand, then rise along the axis.
-                    for(int k=0;k<2;k++) yield return MoveDeskHand(desk,take,Vector3.down);
+                    yield return MoveDeskHand(desk,take,Vector3.down);
                     Assert.True(desk.TrySetManualGripPose(take,id,grip));
                     yield return new WaitForSeconds(.55f);
                     for(int j=16;j<19;j++) Assert.True(desk.ManualArms.TrySetHandControl(take,j,.72f));
                     yield return new WaitForSeconds(.3f);
-                    rec.Capture("lower-entry");
+                    Assert.True(host.TryGetGraspOwner(id,out hand) && hand==original,"lost during lower approach");
                 }
-                yield return AlignDeskHand(desk,take,id,grip,2);
+                if(id==404) yield return ProbeBallReceiver(desk,take,item.transform.position);
+                else yield return AlignDeskHand(desk,take,id,grip,2);
                 Assert.True(desk.TrySetManualGripPose(take,id,grip));
                 yield return new WaitForSeconds(.6f);
                 Assert.True(host.TryGetGraspOwner(id,out hand) && hand==original,"premature transfer");
