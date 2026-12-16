@@ -51,6 +51,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         Func<Collider,bool> selectable;
         string message;
         string Scope => menu && menu.ActiveSuite!=null ? "ADL/"+menu.Selected :
+            lab.EegOwnsRightFingers ? "Replay/EEG_Right" :
+            lab.HoiPlayback ? "Replay/HOI" :
             lab.ManualMode ? "ManualDesk" : "Replay/"+lab.SelectedScenario;
 
         void Awake()
@@ -307,7 +309,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
 
         public bool StartLiftTrial(int requested=0)
         {
-            if(!Recording || trial.Observing || scope!="ManualDesk" || !lab.ManualContactReady || !frame.Valid) return false;
+            if(!Recording || trial.Observing || scope!="ManualDesk" || Scope!=scope || !lab.ManualContactReady || !frame.Valid) return false;
             if(requested!=0 && Array.IndexOf(trialIds,requested)<0) return false;
             foreach(int id in trialIds)
                 if(!lab.TryGetManualGraspFeedback(id,out var state) || state.Owner.HasValue) return false;
@@ -349,7 +351,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             }
             if(!trial.Observing) return;
             double time=Time.fixedTimeAsDouble;
-            // The first contact for an explicit F7 attempt is independent of gaze prediction.
+            // The first contact for an explicit F6 attempt is independent of gaze prediction.
             // A terminal wrong-object hold can occur on this same step.
             var contacts=lab.contactDriver.Records;
             while(trial.ContactId==null && attemptContactIndex<contacts.Count)
@@ -463,7 +465,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                     $"Intent {Prediction??"—"}  |  Lift {trial.Successes}/{trial.Attempts}  {trial.Result??trial.Outcome}");
                 if(scope=="ManualDesk" && GUI.Button(new Rect(area.x,area.y-32,148,30),
                     trial.Active?"Lift "+trial.Target+" "+(trial.Target=="404"?"small ball":trial.Target=="405"?"large ball":
-                        trial.Target=="406"?"box":"cylinder"):trial.Observing?"Return "+trial.Target:"F7   Lift trial")) StartLiftTrial();
+                        trial.Target=="406"?"box":"cylinder"):trial.Observing?"Return "+trial.Target:"F6   Lift trial")) StartLiftTrial();
             }
             const string labScene="Assets/NeuralifeEyeTracking/NeuralifeEyeTrackingLab.unity";
             if(SceneUtility.GetBuildIndexByScenePath(labScene)>=0 &&

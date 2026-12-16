@@ -132,6 +132,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             public string sample_id;
             public string source_type;
             public string physics_source;
+            // Keep Host authorization (source_type) separate from the producer of the target.
+            public string right_finger_source;
             public double timestamp_s;
             public bool lifted;
             public float fixed_time_s;
@@ -312,7 +314,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         public BilateralUpperLimbController ManualArms => _manualDesk?.Arms;
         internal EegHandPlayback EegInput { get; set; }
         public bool EegOwnsRightFingers => EegInput && (EegInput.Waiting || EegInput.HasControl);
-        internal bool PresetBusy => ActiveTraining || (_recorder && _recorder.Replaying) || externalExperimentControl || _manualStepRequested ||
+        internal bool HoiPlayback => _recorder && _recorder.Replaying;
+        internal bool PresetBusy => ActiveTraining || (_recorder && _recorder.Busy) || externalExperimentControl || _manualStepRequested ||
             _stepThroughPhase || (autoRun && !_autoComplete);
         internal bool TryReadRightClearance(out int id, out float clearance)
         {
@@ -330,6 +333,21 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                     }
             if (id != 0) return true;
             clearance = 0;
+            return false;
+        }
+        // A left-hand binding may stop a replay, but cannot prevent restoring free right fingers.
+        internal bool RightHandOccupied()
+        {
+            var host = contactDriver.ActiveGraspHost;
+            foreach (var target in _manualDesk.Targets)
+            {
+                if (!target) continue;
+                int id = target.objectId;
+                if (host && host.TryGetGraspOwner(id, out var owner) && owner == FingerContactHand.Right)
+                    return true;
+                if (executor.TryGetBinding(id, out var binding) && binding.Valid && binding.OwnerHand == FingerContactHand.Right)
+                    return true;
+            }
             return false;
         }
         internal bool HasGrasp
@@ -1239,6 +1257,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                         CultureInfo.InvariantCulture),
                     source_type = manual ? "MANUAL" : SourceType,
                     physics_source = PhysicsSource,
+                    right_finger_source = !manual ? SourceType : HoiPlayback ? "HOI_REPLAY" :
+                        EegInput && EegInput.HasControl ? EegInput.InputSource : "MANUAL",
                     timestamp_s = manual ? Time.fixedTimeAsDouble : _sourceTimestampS,
                     lifted=manual && TryGetManualGraspFeedback(profile.objectId,out var observation) &&
                         observation.State==ManualGraspState.Lifted,

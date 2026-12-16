@@ -27,13 +27,16 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         EegDecision previous;
         readonly float[] target = new float[20];
         float[] initial, open, fist;
+        readonly float[] manualTarget = new float[20];
         Vector3 grips;
         float rate;
         string loadedPath, loadedRun;
-        bool waiting, changed, firstStep;
+        bool waiting, changed, firstStep, resuming, restoredOnPause;
         long step, beforeRevision;
         double waitUntil;
-        public bool HasControl => trace != null;
+        public bool HasControl => trace != null && !Paused;
+        internal string InputSource => Recording.IsEcog ? "ECOG_OFFLINE_PREDICTION" :
+            Recording.IsDigitCommand ? "EEG_DIGIT_COMMAND" : "EEG_OFFLINE_PREDICTION";
         public bool Paused { get; private set; }
         public bool Waiting => waiting;
         public string Status { get; private set; } = "选择预测文件并加载";
@@ -47,7 +50,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             set
             {
                 if (!(value >= 0.5f && value <= 2f)) throw new ArgumentOutOfRangeException(nameof(value));
-                if (!HasControl && !waiting) speed = value;
+                if (trace == null && !waiting) speed = value;
             }
         }
 
@@ -98,17 +101,25 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 return Refuse("请先启用抓握桌面和 EEG");
             if (Recording == null || predictionPath != loadedPath || run != loadedRun)
                 return Refuse("请先加载当前预测文件");
-            if (HasControl) { Paused = false; Status = "播放中"; return true; }
+            if (HasControl) return true;
             if (waiting) return true;
             if (lab.PresetBusy || (menu && menu.ActiveSuite != null) || lab.HasGrasp)
                 return Refuse("请先结束预设、双手任务或持物操作");
             if (!(speed >= 0.5f && speed <= 2) || (Recording.Mode == "class" &&
                 !(openGrip >= 0 && openGrip < restGrip && restGrip < closeGrip && closeGrip <= 1)))
                 return Refuse("请检查倍率和张开、中立、握合的映射顺序");
+            if (Paused)
+            {
+                if (!Ready) { Stop("右手连接已改变"); return false; }
+                CaptureManualTarget();
+                resuming = true;
+                Paused = false;
+                Status = "播放中";
+                return true;
+            }
             if (!lab.ManualMode && !lab.StartManualMode()) return Refuse("无法启动手动桌面");
             arms = lab.ManualArms;
-            if (!Paused) clock.Reset();
-            Paused = false;
+            clock.Reset();
             waiting = true;
             waitUntil = Time.realtimeSinceStartupAsDouble + 15;
             rate = speed;
@@ -117,12 +128,28 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             return true;
         }
 
+        void CaptureManualTarget()
+        {
+            for (int i = 0; i < manualTarget.Length; i++)
+                manualTarget[i] = arms.GetHandControlValue(Right, i);
+        }
+
+        bool RestoreManualTarget() => SameDesk && lab.executor && !lab.RightHandOccupied() &&
+            arms.TrySetHandControls(Right, manualTarget);
+
         public void Pause()
         {
-            if (!HasControl && !waiting) return;
-            Stop("已暂停");
-            Paused = true;
-            Status = "已暂停";
+            if (waiting) { Stop("已取消等待"); return; }
+            if (!HasControl) return;
+            // Keep a single stream, step counter and clock. Manual edits during the
+            // pause must survive Stop, and become the return pose on resume.
+            try
+            {
+                restoredOnPause = RestoreManualTarget();
+                Paused = true;
+                Status = restoredOnPause ? "已暂停" : "已暂停，右手目标未恢复";
+            }
+            catch (Exception ex) { Stop("暂停中断 · " + ex.Message); }
         }
 
         public bool Restart()
@@ -145,14 +172,14 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         void Stop(string reason, bool restore = true)
         {
             if (!waiting && !HasControl && !Paused) return;
-            waiting = Paused = false;
+            bool wasPaused = Paused;
+            waiting = Paused = resuming = false;
             Status = reason;
             var closing = trace;
             trace = null;
             try
             {
-                bool restored = closing != null && restore && SameDesk && lab.executor &&
-                    !lab.HasGrasp && arms.TrySetHandControls(Right, initial);
+                bool restored = wasPaused ? restoredOnPause : closing != null && restore && RestoreManualTarget();
                 closing?.Finish(clock, reason, restored);
             }
             catch (Exception ex) { Status = reason + " · " + ex.Message; }
@@ -175,8 +202,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 if (Time.realtimeSinceStartupAsDouble >= waitUntil) Stop("右手输入授权超时");
                 return;
             }
-            initial = new float[20];
-            for (int i = 0; i < 20; i++) initial[i] = arms.GetHandControlValue(Right, i);
+            CaptureManualTarget();
+            initial = (float[])manualTarget.Clone();
             open = PoseLibrary.OpenPose(hand);
             fist = PoseLibrary.FistPose(hand);
             trace = new EegSessionTrace(loadedPath, Recording, hand, rate, grips, initial, open, fist);
@@ -199,7 +226,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 { Stop("文件已改变，请重新加载"); Recording = null; clock = null; LogDirectory = null; return; }
                 if (lab.PresetBusy || (menu && menu.ActiveSuite != null))
                 { Stop("已切换任务"); return; }
-                if (lab.HasGrasp) { Stop("持物干扰，已交回抓握控制", false); return; }
+                if (lab.HasGrasp) { Stop("持物干扰，已交回抓握控制"); return; }
                 if (waiting) Acquire();
                 if (!HasControl) return;
                 if (!Ready) { Stop("右手授权或模型已改变"); return; }
@@ -209,16 +236,19 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 // Unity stores 20 ms as a float slightly below 0.02. Recover its
                 // configured precision so a cue on a step boundary fires on that step.
                 double interval = Math.Round(Time.fixedDeltaTime, 9);
-                if (!Paused) clock.Advance(firstStep ? 0 : interval * rate, Skipped);
+                clock.Advance(firstStep ? 0 : interval * rate, Skipped);
                 if (clock.Finished) { Stop("播放结束"); return; }
                 changed = firstStep || previous != Current;
                 firstStep = false;
-                if (!changed) return;
+                if (!changed && !resuming) return;
+                resuming = false;
                 previous = Current;
                 EegHandMapper.Map(Current, open, fist, initial, target, grips.x, grips.y, grips.z);
                 bool accepted = arms.TrySetHandControls(Right, target);
-                trace.Write(accepted ? "submit" : "rejected", Current, clock, step, target, accepted,
-                    false, lab, hand, Paused, accepted ? "" : arms.LastAdmissionError);
+                // Reapplying the same interval after manual input is a sample, not a second decision.
+                if (changed || !accepted)
+                    trace.Write(accepted ? "submit" : "rejected", Current, clock, step, target, accepted,
+                        false, lab, hand, Paused, accepted ? "" : arms.LastAdmissionError);
                 if (!accepted) Stop("右手拒绝目标 · " + arms.LastAdmissionError);
             }
             catch (Exception ex) { Stop("EEG 输入中断 · " + ex.Message); }
@@ -249,7 +279,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                     !freshContact ? "contact_observation_unavailable" : "";
                 trace.Write(!routed ? "rejected" : changed ? "applied" : "sample", Current,
                     clock, step, target, true, routed, lab, hand, Paused, reason);
-                if (held) Stop("持物干扰，已交回抓握控制", false);
+                if (held) Stop("持物干扰，已交回抓握控制");
                 else if (!routed) Stop("右手路由未更新 · " + arms.LastAdmissionError);
             }
             catch (Exception ex) { Stop("EEG 记录中断 · " + ex.Message); }
@@ -296,7 +326,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             }
             if (GUILayout.Button("加载")) LoadFile(predictionPath, run);
             bool gui = GUI.enabled;
-            GUI.enabled = gui && !HasControl && !waiting;
+            GUI.enabled = gui && trace == null && !waiting;
             foreach (float value in Rates)
                 if (GUILayout.Toggle(speed == value, value + "×", GUI.skin.button)) speed = value;
             GUI.enabled = gui;

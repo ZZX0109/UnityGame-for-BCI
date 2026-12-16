@@ -137,6 +137,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         }
 
         public bool Replaying => playback!=null;
+        internal bool Busy => Replaying || output!=null || paused;
         public string ReplayEndReason { get; private set; }
         Frame prior;
         public void Replay(string path)
@@ -301,14 +302,14 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         {
             if(!lab.ManualContactReady) return;
             if(Input.GetKeyDown(KeyCode.F7)) Overlay=!Overlay;
-            if(Input.GetKeyDown(KeyCode.F8))
+            if(!lab.EegOwnsRightFingers && Input.GetKeyDown(KeyCode.Pause))
             {
                 if(!paused) previousSpeed=Time.timeScale;
                 paused=!paused;
                 Time.timeScale=paused?0:previousSpeed;
             }
-            if(paused && Input.GetKeyDown(KeyCode.F9)){one=true;Time.timeScale=previousSpeed;}
-            if(Input.GetKeyDown(KeyCode.F10))
+            if(paused && Input.GetKeyDown(KeyCode.Period)){one=true;Time.timeScale=previousSpeed;}
+            if(!lab.EegOwnsRightFingers && Input.GetKeyDown(KeyCode.F10))
             {
                 if(output==null) Begin(Path.Combine(Application.persistentDataPath,"HOI",DateTime.UtcNow.ToString("yyyyMMdd-HHmmss-fff")));
                 else End();
@@ -330,7 +331,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             if(!Overlay) return;
             float y=Screen.height-44-23*lab.ManualTargets.Count;
             GUI.Box(new Rect(8,y,810,Screen.height-y-6),
-                $"Desktop • driven skeleton / raw joints N/A • {lab.experimentCamera.name} • frame {Time.frameCount} / step {lab.ManualStep} • {(paused?"paused":"live")} • F8 / F9");
+                $"Desktop • driven skeleton / raw joints N/A • {lab.experimentCamera.name} • frame {Time.frameCount} / step {lab.ManualStep} • {(paused?"paused":"live")} • Pause / .");
             foreach(var target in lab.ManualTargets)
             {
                 y+=23;

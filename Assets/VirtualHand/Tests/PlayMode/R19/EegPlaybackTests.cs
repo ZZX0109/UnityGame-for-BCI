@@ -83,6 +83,19 @@ namespace Neuralife.VirtualHand.PlayTests.R19
                 Assert.That(eeg.Position - expected.Item1, Is.LessThanOrEqualTo(Time.fixedDeltaTime + 1e-5));
                 var request = expected.Item2 == "right" ? closed : initial;
                 Assert.That(Target(Right), Is.EqualTo(request).Within(1e-5f));
+                if (expected.Item1 == 6.6)
+                {
+                    Assert.That(lab.Records.Last().right_finger_source, Is.EqualTo("EEG_OFFLINE_PREDICTION"));
+                    var folder = eeg.LogDirectory;
+                    eeg.Pause();
+                    Assert.False(lab.EegOwnsRightFingers);
+                    Assert.That(Target(Right), Is.EqualTo(initial));
+                    yield return new WaitForFixedUpdate();
+                    Assert.True(eeg.Play(), eeg.Status);
+                    yield return Until(6.7);
+                    Assert.AreEqual(folder, eeg.LogDirectory);
+                    Assert.That(Target(Right), Is.EqualTo(request).Within(1e-5f));
+                }
                 yield return Until(expected.Item1 + 0.5);
                 Assert.That(Target(SeatedHandSide.Left), Is.EqualTo(other));
                 Assert.That(Vector3.Distance(wrist.position, position), Is.LessThan(0.001f));
