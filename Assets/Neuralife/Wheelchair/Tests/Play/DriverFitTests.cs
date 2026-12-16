@@ -123,8 +123,15 @@ namespace Neuralife.Wheelchair.Tests
             Assert.IsFalse(room.Authorized);
             Assert.AreEqual("Missing",room.InputEvidence);
             room.FlushTrial();
-            var drive = System.IO.File.ReadAllLines(room.TrialFolder+"/drive.csv");
-            var sources = System.IO.File.ReadAllLines(room.TrialFolder+"/input_sources.csv");
+            string[] Rows(string file)
+            {
+                using var stream = new System.IO.FileStream(room.TrialFolder+"/"+file,
+                    System.IO.FileMode.Open,System.IO.FileAccess.Read,System.IO.FileShare.ReadWrite);
+                using var reader = new System.IO.StreamReader(stream);
+                return reader.ReadToEnd().TrimEnd().Split('\n').Select(line=>line.TrimEnd()).ToArray();
+            }
+            var drive = Rows("drive.csv");
+            var sources = Rows("input_sources.csv");
             Assert.AreEqual(drive.Length,sources.Length);
             for(int i=1;i<drive.Length;i++)
             {
