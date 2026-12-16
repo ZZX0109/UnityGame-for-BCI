@@ -254,7 +254,8 @@ namespace Neuralife.Wheelchair
         public string replayFolder;
         TrialReplay replay;
         string replayState;
-        string replayRoot;
+        string replayRoot,reviewFolder;
+        bool shotDriving,shotTable,shotReturn;
 
         void Start()
         {
@@ -263,11 +264,19 @@ namespace Neuralife.Wheelchair
             {
                 string[] args = System.Environment.GetCommandLineArgs();
                 int index = System.Array.IndexOf(args,"--wheelchair-replay");
-                if (index >= 0 && index+1 < args.Length) replayFolder = args[index+1];
+                if (index >= 0 && index+1 < args.Length)
+                {
+                    replayFolder = args[index+1];
+                    int capture=System.Array.IndexOf(args,"--wheelchair-review");
+                    if(capture>=0 && capture+1<args.Length) {
+                        reviewFolder=args[capture+1];
+                        System.IO.Directory.CreateDirectory(reviewFolder);
+                    }
+                }
             }
 #endif
             if (string.IsNullOrWhiteSpace(replayFolder)) return;
-            try { BeginReplay(replayFolder, Application.persistentDataPath); }
+            try { BeginReplay(replayFolder, reviewFolder ?? Application.persistentDataPath); }
             catch (System.Exception e)
             {
                 replayState = "Replay rejected";
@@ -635,6 +644,41 @@ namespace Neuralife.Wheelchair
             {
                 view.transform.localPosition = Vector3.up*profile.eyeHeight;
                 view.transform.localRotation = Quaternion.Euler(pitch,look,0);
+            }
+            if(reviewFolder!=null && replay!=null)
+            {
+                if(!shotDriving && replay.Step>50) { Shot("driving"); shotDriving=true; }
+                if(!shotTable && AtTable) { Shot("docked"); shotTable=true; }
+                if(shotTable && !shotReturn && !AtTable) { Shot("return"); shotReturn=true; }
+                if(replayState!="Replay") {
+                    Debug.Log("[Wheelchair] "+replayState);
+                    Application.Quit(replayState=="Replay complete"?0:2);
+                }
+            }
+        }
+
+        // Explicit offline review only. No input or physics is advanced by capture.
+        void Shot(string phase)
+        {
+            var previous=RenderTexture.active;
+            var original=view.targetTexture;
+            var rt=RenderTexture.GetTemporary(Screen.width,Screen.height,24);
+            var pixels=new Texture2D(rt.width,rt.height,TextureFormat.RGB24,false);
+            try
+            {
+                view.targetTexture=rt;
+                view.Render();
+                RenderTexture.active=rt;
+                pixels.ReadPixels(new Rect(0,0,rt.width,rt.height),0,0);
+                pixels.Apply();
+                System.IO.File.WriteAllBytes(System.IO.Path.Combine(reviewFolder,phase+".png"),pixels.EncodeToPNG());
+            }
+            finally
+            {
+                Destroy(pixels);
+                view.targetTexture=original;
+                RenderTexture.active=previous;
+                RenderTexture.ReleaseTemporary(rt);
             }
         }
 
