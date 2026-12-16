@@ -3,6 +3,7 @@ param(
     [string]$Module,
     [string]$Scene,
     [switch]$Editor,
+    [switch]$Smoke,
     [switch]$DryRun
 )
 $ErrorActionPreference = 'Stop'
@@ -101,8 +102,19 @@ if ($Editor) {
         $arguments += @('--wheelchair-replay',('"'+$trial+'"'))
     } elseif ($entry.playerSelector) { $arguments += @('-nlScene',$sceneName) }
 }
+if ($Smoke) {
+    if ($Editor -or $entry.id -ne 'desktop') { throw '自动退出检查仅用于桌面虚拟手独立程序。' }
+    $log=Join-Path $PSScriptRoot ("Evidence/desktop/" + $sceneName + ".launch.log")
+    $arguments+=@('-nlSmoke','-logFile',('"'+$log+'"'))
+}
 if ($DryRun) {
     Write-Output ("OK {0} {1} {2} {3}" -f $Module,$sceneName,$program,($arguments -join " "))
+    return
+}
+if ($Smoke) {
+    $test=Start-Process -FilePath $program -WorkingDirectory $working -ArgumentList $arguments -WindowStyle Hidden -PassThru
+    if (!$test.WaitForExit(60000)) { throw '启动检查超时，请核对进程和日志。' }
+    if ($test.ExitCode -ne 0) { throw "启动失败 $log" }
     return
 }
 Start-Process -FilePath $program -WorkingDirectory $working -ArgumentList $arguments -WindowStyle Normal

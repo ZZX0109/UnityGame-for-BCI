@@ -62,7 +62,7 @@ def refresh(args):
             if path.exists():
                 m['artifacts'][path.relative_to(folder).as_posix()]=dict(source=source)
         if k=='rh5':
-            m['archivedAnalysis']=dict(analysisAt=base,recordingRevision='3c6ce81f',freshDeviceRun=False)
+            m['archivedAnalysis']=dict(analysisAt=base,recordingRevision=json.loads(read('adaptive.json'))['trials']['cylinder']['code'] if (ev/'adaptive.json').exists() else None,freshDeviceRun=False)
         m['scenePaths']={}
         if (ev/'audit.json').exists():
             paths=json.loads(read('audit.json'))['scenes']
