@@ -183,6 +183,31 @@ namespace Neuralife.VirtualHand.Tests
             }
         }
 
+        [TestCase("none",3)]
+        [TestCase("hover",0)]
+        [TestCase("lost",0)]
+        [TestCase("slip",0)]
+        [TestCase("overlap",0)]
+        public void SurfaceStrokesNeedUnbrokenSupport(string fault,int count)
+        {
+            s.SelectTask(BilateralTaskId.CutPotato);
+            Pair(s.Potato,s.Knife);
+            s.Knife.SupportMask=3;
+            s.ObserveToolGap(fault=="overlap"?-.001f:.01f);
+            for(int n=0;n<3;n++)
+            {
+                foreach(float height in new[]{.065f,.055f,.0475f,.048f,.0475f})
+                {
+                    s.Potato.SupportMask=fault=="hover" || (fault=="lost" && height==.055f)?0:3;
+                    s.Potato.Root.transform.position=s.Potato.Initial+Vector3.right*(fault=="slip" && height<.06f?.008f:0);
+                    s.Knife.Root.transform.position=s.Potato.Position+Vector3.up*height;
+                    Physics.SyncTransforms();
+                    Tick();
+                }
+                Assert.AreEqual(count>0?n+1:0,s.SliceThicknessesM.Count);
+            }
+        }
+
         [Test] public void CupAboveDeskAndNotABox()
         {
             s.SelectTask(BilateralTaskId.PourMilk);

@@ -107,7 +107,12 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         public float SpillLimitL { get; set; } = .03f;
         public float ValidPourSeconds { get; private set; }
         public bool PourInterrupted { get; private set; }
-        bool _toolClear;
+        bool _toolClear,_liveContacts;
+        public void ObserveToolGap(float meters)
+        {
+            _liveContacts=true;
+            _toolClear=meters>0 && !float.IsInfinity(meters);
+        }
         Vector3 _cutStart;
         // Editor fixtures supply contact masks explicitly. A held flag alone never qualifies.
         static bool Supported(BilateralProp prop, SeatedHandSide side) =>
@@ -380,8 +385,6 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             SetActive(BilateralTaskId.UnscrewLid, Jar, Lid, JarGrip);
             SetActive(BilateralTaskId.CapPen, Pen, Cap);
             SetActive(BilateralTaskId.CarryTray, Tray, CupOnTray);
-            if (Practice && id==BilateralTaskId.CutPotato && Application.isPlaying)
-                Physics.IgnoreCollision(Knife.Collider,Potato.Collider,true);
             ResetTask();
         }
 
@@ -399,7 +402,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         {
             _stable=0;
             ValidPourSeconds=0;
-            PourInterrupted=_toolClear=false;
+            PourInterrupted=_toolClear=_liveContacts=false;
             _hasLid=_lidUnlocked=_capApproach=_transported=_sliceReady=_knifeWasOverPotato=false;
             _lastDepth=_previousSliceHeight=0;
             TrayCarriedByBothHands=TrayDelivered=TrayDropped=TrayTiltedSpill=false;
@@ -455,9 +458,9 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                     prop.Holder=feedback.Owner.Value==FingerContactHand.Left?SeatedHandSide.Left:SeatedHandSide.Right;
                 }
             }
-            _toolClear=ActiveTask==BilateralTaskId.CutPotato &&
-                lab.contactDriver.TryGetManualGraspProximity(FingerContactHand.Left,Knife.Id,out var tool) &&
-                tool.MinimumSkinDistanceM>0;
+            if(ActiveTask==BilateralTaskId.CutPotato)
+                ObserveToolGap(lab.contactDriver.TryGetManualGraspProximity(FingerContactHand.Left,Knife.Id,out var tool)
+                    ? tool.MinimumSkinDistanceM : float.NaN);
             if(ActiveTask==BilateralTaskId.CapPen)
             {
                 // A valid pinch on the cap does not prove that the shaft can
@@ -625,7 +628,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             CapInsertDepthM=_capApproach ? Mathf.Max(0,depth) : 0;
             if(CapInsertDepthM>=CapInsertRequiredM-.000001f) CapSeated=true;
             _lastDepth=depth;
-            StatusLine=$"{CapInsertDepthM*1000:F1} / 24 mm  "+(CapSeated?"done":InsertionBlocked && Pair(Cap,Pen)?"shaft blocked by hand":aligned?"aligned":"outside");
+            StatusLine=$"{CapInsertDepthM*1000:F1} / 24 mm  "+(CapSeated?"完成":!Pair(Cap,Pen)?"请双手分别持笔与帽":InsertionBlocked?"手指挡住入口":!aligned?"方向或轴线偏离":!_capApproach?"退出至入口重新对准":"已对准，缓慢插入");
         }
 
         void TickCarryTray()
@@ -634,28 +637,28 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             bool supported=!CupOnTray.Held && Mathf.Abs(q.x)<=.1f && Mathf.Abs(q.z)<=.06f &&
                 Mathf.Abs(q.y-.006f)<.004f && Vector3.Dot(Up(CupOnTray),Up(Tray))>.98f;
             if(Vector3.Angle(Up(Tray),-Physics.gravity)>TraySpillTiltDeg) TrayTiltedSpill=true;
-            if(!supported) TrayDropped=true;
+            if(_transported && (!supported || !TrayCarriedByBothHands)) TrayDropped=true;
             float distance=Vector3.ProjectOnPlane(CupOnTray.Position-TrayTargetCenter,Up(Tray)).magnitude;
             if(!TrayCarriedByBothHands || !supported) _transported=false;
             else if(distance>TrayTargetRadiusM && Tray.Position.y>Tray.Initial.y+.008f) _transported=true;
             bool steady=Tray.Body.velocity.magnitude<.02f && CupOnTray.Body.velocity.magnitude<.02f &&
                 Tray.Body.angularVelocity.magnitude<.2f && CupOnTray.Body.angularVelocity.magnitude<.2f;
-            if(_transported && steady && !TrayTiltedSpill && distance<=TrayTargetRadiusM) _stable++;
+            if(_transported && steady && !TrayDropped && !TrayTiltedSpill && Tray.Position.y>Tray.Initial.y+.008f && distance<=TrayTargetRadiusM) _stable++;
             else _stable=0;
             if(_stable>=10) TrayDelivered=true;
-            StatusLine=$"{distance*1000:F0} mm  "+(TrayDelivered?"done":TrayTiltedSpill?"spill":
-                !supported?"unsupported":!TrayCarriedByBothHands?"need both supports":"carrying");
+            StatusLine=$"{distance*1000:F0} mm  "+(TrayDelivered?"完成":TrayTiltedSpill?"倾斜超限，请重试":TrayDropped?"失去支撑，请重试":
+                !supported?"请扶稳杯子":!TrayCarriedByBothHands?"两手分别托住两端":!_transported?"从起点提起":"移动至目标区并停稳");
         }
 
         void TickCutPotato()
         {
             // Virtual scoring volume. No task object is teleported by the scorer.
             Vector3 v=Quaternion.Inverse(Board.Rotation)*(Knife.Position-Potato.Position);
-            if(!Practice)
+            if(!Practice || _liveContacts)
             {
                 // Score a downstroke ending at the physical surface. No pass-through.
                 Vector3 q=Quaternion.Inverse(Board.Rotation)*(Potato.Position-Board.Position);
-                bool stable=BothSupported && Mathf.Abs(q.y-.0365f)<.005f && Mathf.Abs(q.x)<.077f &&
+                bool stable=(Practice?Knife.Held && !Potato.Held && _toolClear:BothSupported) && Mathf.Abs(q.y-.0365f)<.005f && Mathf.Abs(q.x)<.077f &&
                     Mathf.Abs(q.z)<.038f && Potato.Body.velocity.magnitude<.04f &&
                     Mathf.Abs(v.x)<.029f && Mathf.Abs(v.z)<.065f;
                 if(!stable || (_sliceReady && (Vector3.Distance(Potato.Position,_cutStart)>.005f ||
@@ -670,9 +673,10 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 }
                 _previousSliceHeight=v.y;
                 StatusLine=$"{SliceThicknessesM.Count} / 3　"+(SliceThicknessesM.Count==3?"完成":
-                    !_toolClear?"左手避开工具":!stable?"需双手持稳并对准":_sliceReady?"下压至表面":"抬起工具复位");
+                    !_toolClear?"左手避开工具":!stable?(Practice?"持工具对准":"需双手持稳并对准"):_sliceReady?"下压至表面":"抬起工具复位");
                 return;
             }
+            // Historical volume samples only. Live trials always have contact observations.
             bool valid=Knife.Held && !Potato.Held && Mathf.Abs(v.x)<.029f && Mathf.Abs(v.z)<.065f;
             if(!valid || Mathf.Abs(v.y-_previousSliceHeight)>.035f)
                 _sliceReady=_knifeWasOverPotato=false;
