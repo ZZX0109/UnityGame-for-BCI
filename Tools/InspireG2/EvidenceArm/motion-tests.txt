@@ -1,0 +1,25 @@
+test_airborne_table_support (__main__.CarryReview.test_airborne_table_support) ... ok
+test_duplicate_time (__main__.CarryReview.test_duplicate_time) ... ok
+test_empty_hand_grip (__main__.CarryReview.test_empty_hand_grip) ... ok
+test_insufficient_nonzero_force (__main__.CarryReview.test_insufficient_nonzero_force) ... ok
+test_invalid_gravity (__main__.CarryReview.test_invalid_gravity) ... ok
+test_invalid_source (__main__.CarryReview.test_invalid_source) ... ok
+test_lift_labels_without_clearance (__main__.CarryReview.test_lift_labels_without_clearance) ... ok
+test_lost_treated_as_release (__main__.CarryReview.test_lost_treated_as_release) ... ok
+test_missing_frame (__main__.CarryReview.test_missing_frame) ... ok
+test_missing_trial (__main__.CarryReview.test_missing_trial) ... ok
+test_moved_object_without_wrist (__main__.CarryReview.test_moved_object_without_wrist) ... ok
+test_no_horizontal_transport (__main__.CarryReview.test_no_horizontal_transport) ... ok
+test_nonfinite (__main__.CarryReview.test_nonfinite) ... ok
+test_repeated_event (__main__.CarryReview.test_repeated_event) ... ok
+test_slip_only_in_labels (__main__.CarryReview.test_slip_only_in_labels) ... ok
+test_teleport (__main__.CarryReview.test_teleport) ... ok
+test_too_few_contacts (__main__.CarryReview.test_too_few_contacts) ... ok
+test_unchanged_friction (__main__.CarryReview.test_unchanged_friction) ... ok
+test_unmodified_cli_optimized (__main__.CarryReview.test_unmodified_cli_optimized) ... ok
+test_zero_traction_still_follows_hand (__main__.CarryReview.test_zero_traction_still_follows_hand) ... ok
+
+----------------------------------------------------------------------
+Ran 20 tests in 0.751s
+
+OK

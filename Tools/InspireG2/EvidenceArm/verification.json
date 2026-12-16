@@ -1,0 +1,97 @@
+{
+  "baseline": "c4f3304dbdac7e0c60042b5ab07e4df1e26b9309",
+  "source": "d02b7e6a51c77e6c94ea3ef61aa4eef13ce6aa7e",
+  "tests": {
+    "ArmBaselineEdit": {
+      "passed": "17",
+      "failed": "0",
+      "skipped": "0",
+      "duration": "29.2857378"
+    },
+    "ArmBaselinePlay": {
+      "passed": "4",
+      "failed": "0",
+      "skipped": "0",
+      "duration": "18.6643223"
+    },
+    "ArmEdit": {
+      "passed": "144",
+      "failed": "0",
+      "skipped": "1",
+      "duration": "1.4631286"
+    },
+    "ArmPlay": {
+      "passed": "18",
+      "failed": "0",
+      "skipped": "0",
+      "duration": "95.1625574"
+    },
+    "ArmShared": {
+      "passed": "1",
+      "failed": "0",
+      "skipped": "0",
+      "duration": "1.1473426"
+    }
+  },
+  "unity": "2022.3.62f3c1",
+  "desktop": "Build Finished, Result: Success.",
+  "captures": 57,
+  "log": [
+    "[G2] ready Manual full mesh=True revision=d02b7e6a51c77e6c94ea3ef61aa4eef13ce6aa7e",
+    "[Arm] arm_full manual-open  (-0.01600, -0.04200, 0.02200) 0 ",
+    "[Arm] arm_close close  (-0.01600, -0.04202, 0.02222) 31 ",
+    "[Arm] arm_carry carry  (0.02000, 0.00948, 0.10422) 31 ",
+    "[Arm] arm_turn rotate  (0.02000, 0.04689, 0.10418) 31 ",
+    "[Arm] arm_place manual-open  (0.02096, 0.04698, 0.02196) 0 工件已放稳，可再次自主抓取",
+    "[Arm] arm_waist carry  (0.02016, -0.01454, 0.10421) 31 ",
+    "[Arm] arm_lock manual-close all locked (0.02016, -0.01454, 0.10421) 31 已从当前反馈接管",
+    "[Arm] arm_plate manual-open collision stop plate J5 (-0.01600, -0.04200, 0.02200) 0 已从当前反馈接管"
+  ],
+  "win_exe_sha256": "059c313352892718258a120b87bdc6fc7c23ce67181084abe14f86f204f5dddb",
+  "assembly_sha256": "743a76d579b33e9417613f673a998da6d5c564120eb1b76851a6aa43b0e38e21",
+  "original_csv": "eb5bff3eb51af50b39cbbb91503edbc26f5320be468a99226d866743b64163ba",
+  "rebuilt_csv": "eb5bff3eb51af50b39cbbb91503edbc26f5320be468a99226d866743b64163ba",
+  "files": {
+    "adaptive-audit.json": "6b8a44ae8610ea644af71920c12ffdaac850a8b31169700b440fffd1f9b781ac",
+    "adaptive-tests.txt": "9d1a6d28132d7ac3bab63ec0de8da21ef3691d428caaea5b92adeaf6a24c81eb",
+    "arm-audit.json": "c3703185cc926acd5eeeb596d648ac65fba5eb90e01e8fc8173d8a82e371c9b3",
+    "arm-matched.csv": "cb8ae2d2566f37a9245a1b7de41dfdd7fb294b98ddc6716abcfdf9aa85de28c2",
+    "arm-pair0.csv": "0fe6544ffa5538e19f6532078d4fae4d85a32dffb8e7dcc32a15b930f4ee9dbe",
+    "arm-pair1.csv": "c65e5a2c2f38f847774a0f7c172c381d39cefcaff9c17953594ba0d5999d87ad",
+    "arm-pair2.csv": "598331b2a74d61950d4b121a6c5a4e4333c931c300944279d028e3c9950606c2",
+    "arm-pair3.csv": "2e58739b3665ef2aa509232165fd592656d1afb20f420a7ab3ad3e8aadc649ba",
+    "arm-pair4.csv": "34d757e66d425902b4d57c14f0391acb46432fa5140ce889b9d2e030ce454bb4",
+    "arm-success0.csv": "073c9073569a58770c85c9a4477b48353e31fb968150afbe95c9aa468463e560",
+    "arm-success1.csv": "073c9073569a58770c85c9a4477b48353e31fb968150afbe95c9aa468463e560",
+    "arm-success2.csv": "073c9073569a58770c85c9a4477b48353e31fb968150afbe95c9aa468463e560",
+    "arm-verify.json": "ea1041c7afce1189375cf4effeb4a4cf703dd7f5f83bab7397df1ad61e64d8dc",
+    "arm-zero0.csv": "073c9073569a58770c85c9a4477b48353e31fb968150afbe95c9aa468463e560",
+    "arm-zero1.csv": "3aae8afc7902704935952490a791482e33fb74d3cf865c33c89fb1e1c48a2b8d",
+    "arm-zero2.csv": "baff00df87352dc96f0d617e4613cdc3b8c87fb2a8dcd969c132eb30c5a5710e",
+    "arm-zero3.csv": "ec56364d111f4878c74761e612256ca29035d4d83da3356fb0bb5e9d7809c3ca",
+    "arm-zero4.csv": "e2fc2bb221c85b7830685c226fa897faf405ab436b2809825a1c94645e802d05",
+    "arm705.csv": "5b24b806341f511324c6fd6748b9c8d459a20bf884899f4824478bf8647e5ae7",
+    "arm_carry.png": "be26d71d4b26319658865cd24560c6b3f01fd500eab644bf27d368381faa5e6d",
+    "arm_close.png": "600c5bd96548cde758dcc45ee0cb085da12870d490387559e421f780b6b9a02a",
+    "arm_full.png": "a6cbf572ca9ba998368962dd0de6315ef239935e4ad2144e9a8667110f8087c9",
+    "arm_lock.png": "dd6419b3b374c2229b8239b57025dffdab43e5b6133eb44ac9a0f80f7421e94b",
+    "arm_place.png": "51dafc53617a609b00fe923175f736fd1db4035f4279abc48a5ac3cca4c38663",
+    "arm_plate.png": "bd56e6a3d47202918eea88b2487c56d0fb6c15116a7f801470b23a17ef770a17",
+    "arm_turn.png": "9a81110504c00e8fc975dd12bc2c82c1cab2cd005187a36abf42a8f6f20edfe1",
+    "arm_waist.png": "06190b2cd01d6d6366f90e1d078363e54079335a2034f3ad1242c19675b674f2",
+    "ArmBaselineEdit.xml": "5271989bf3d0c76dabe4faadfa45e8d746045903b6d869b29c11055c9c059290",
+    "ArmBaselinePlay.xml": "47977a248fa16cdc060005927207094af4ae2b5ef4ad79bb26eb03e60b371510",
+    "ArmEdit.xml": "46257d00d3ca21f264a9209a9d1f2afe933f69441cc49b7ce4b1beca18982678",
+    "ArmPlay.xml": "6cde1684ca035e5930c88ec47f8e56c41589cbc0b6028edbc1390b7c98fa3363",
+    "ArmShared.xml": "2bb64d71fc9b55d4417f0d8518d8ce6604ec2c811a9400e06a8258c2e54808bd",
+    "dexterity-tests.txt": "05f63aff8137ce89bc0f8a609896a639d20827b71163894355f8e40384834a08",
+    "first.csv": "733bbcc7c3846357aa0e9272aea0cccf16e9f00a14b0e3cbe2eeabe67de1a63a",
+    "legacy-verify.json": "848b7c76620bf74e0e2e34644e9d55e60f37736bb4fe0d3d2ce56b4b89e4e465",
+    "motion-tests.txt": "deb4819e7caff2faa2e84c2249d1c4a2ea07e27fae600536af3e0e410d67211f",
+    "recordings.zip": "46d28052fcf3749672fe82ffd3fcb566c88ed36cf9e49bebe75fb41758fd8359",
+    "sequence-tests.txt": "83f60e1a947692b63cdc18d1e2c40ae8d8e7da09333ba26533131d04bb1138bd",
+    "shared-alignment.csv": "6dec4103eb2a1c7b6773ec8574418c57376c59d137d709aa93064c859227bb13",
+    "shared.json": "f6e9fef9f6329d2b97769e9f62650a6120babc006a8132e11fc7a67b47e6ab1a",
+    "strict-tests.txt": "a3550cc5592fdc065b667f85c2dcc721c8e489568b07975f34434facc138102e"
+  }
+}

@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="4" result="Passed" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-16 07:25:48Z" end-time="2026-12-16 07:26:06Z" duration="18.6643223">
+  <test-suite type="TestSuite" id="1000" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="161" result="Passed" start-time="2026-12-16 07:25:48Z" end-time="2026-12-16 07:26:06Z" duration="18.664322" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1018" name="Neuralife.InspireG2.PlayModeTests.dll" fullname="PROJECT/Library/ScriptAssemblies/Neuralife.InspireG2.PlayModeTests.dll" runstate="Runnable" testcasecount="11" result="Passed" start-time="2026-12-16 07:25:48Z" end-time="2026-12-16 07:26:06Z" duration="18.657580" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="19668" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1019" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="11" result="Passed" start-time="2026-12-16 07:25:48Z" end-time="2026-12-16 07:26:06Z" duration="18.657227" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1020" name="G2" fullname="Neuralife.G2" runstate="Runnable" testcasecount="11" result="Passed" start-time="2026-12-16 07:25:48Z" end-time="2026-12-16 07:26:06Z" duration="18.657057" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1021" name="Play" fullname="Neuralife.G2.Play" runstate="Runnable" testcasecount="11" result="Passed" start-time="2026-12-16 07:25:48Z" end-time="2026-12-16 07:26:06Z" duration="18.656902" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="1001" name="AdaptiveSceneTests" fullname="Neuralife.G2.Play.AdaptiveSceneTests" classname="Neuralife.G2.Play.AdaptiveSceneTests" runstate="Runnable" testcasecount="4" result="Passed" start-time="2026-12-16 07:25:48Z" end-time="2026-12-16 07:26:06Z" duration="18.656025" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1003" name="GraspedMeshActuallyMeetsRimAndWristCanRetreat" fullname="Neuralife.G2.Play.AdaptiveSceneTests.GraspedMeshActuallyMeetsRimAndWristCanRetreat" methodname="GraspedMeshActuallyMeetsRimAndWristCanRetreat" classname="Neuralife.G2.Play.AdaptiveSceneTests" runstate="Runnable" seed="71318484" result="Passed" start-time="2026-12-16 07:25:48Z" end-time="2026-12-16 07:25:50Z" duration="2.687915" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[[G2] ready Manual full mesh=True revision=c4f3304dbdac7e0c60042b5ab07e4df1e26b9309
+first collision True y 0.09096068 hit 45 normal (0.00, -1.00, 0.00) mask 31 caps 0
+]]></output>
+              </test-case>
+              <test-case id="1002" name="IndependentWidthsAndHeadings" fullname="Neuralife.G2.Play.AdaptiveSceneTests.IndependentWidthsAndHeadings" methodname="IndependentWidthsAndHeadings" classname="Neuralife.G2.Play.AdaptiveSceneTests" runstate="Runnable" seed="238245514" result="Passed" start-time="2026-12-16 07:25:50Z" end-time="2026-12-16 07:26:05Z" duration="14.598604" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[[G2] ready Manual full mesh=True revision=c4f3304dbdac7e0c60042b5ab07e4df1e26b9309
+trial 0 size 0.034 angle -36 frames 659 load 392 penetration 1.166784 last 0 retreat 工件已放稳，可再次自主抓取
+trial 1 size 0.048 angle 61 frames 659 load 391 penetration 1.184674 last 0 retreat 工件已放稳，可再次自主抓取
+trial 2 size 0.039 angle -57 frames 659 load 394 penetration 1.272967 last 0 retreat 工件已放稳，可再次自主抓取
+trial 3 size 0.042 angle 37 frames 659 load 394 penetration 1.177065 last 0 retreat 工件已放稳，可再次自主抓取
+trial 4 size 0.049 angle 71 frames 659 load 394 penetration 1.310603 last 0 retreat 工件已放稳，可再次自主抓取
+]]></output>
+              </test-case>
+              <test-case id="1005" name="NoFrictionDoesNotAttachAndDeliver" fullname="Neuralife.G2.Play.AdaptiveSceneTests.NoFrictionDoesNotAttachAndDeliver" methodname="NoFrictionDoesNotAttachAndDeliver" classname="Neuralife.G2.Play.AdaptiveSceneTests" runstate="Runnable" seed="1754085607" result="Passed" start-time="2026-12-16 07:26:05Z" end-time="2026-12-16 07:26:06Z" duration="0.925625" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[[G2] ready Manual full mesh=True revision=c4f3304dbdac7e0c60042b5ab07e4df1e26b9309
+]]></output>
+              </test-case>
+              <test-case id="1004" name="WristPivotRemainsStationaryThroughRotation" fullname="Neuralife.G2.Play.AdaptiveSceneTests.WristPivotRemainsStationaryThroughRotation" methodname="WristPivotRemainsStationaryThroughRotation" classname="Neuralife.G2.Play.AdaptiveSceneTests" runstate="Runnable" seed="109196501" result="Passed" start-time="2026-12-16 07:26:06Z" end-time="2026-12-16 07:26:06Z" duration="0.437165" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[[G2] ready Manual full mesh=True revision=c4f3304dbdac7e0c60042b5ab07e4df1e26b9309
+]]></output>
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

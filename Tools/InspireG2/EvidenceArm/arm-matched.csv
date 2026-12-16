@@ -1,0 +1,11 @@
+index,mode,size,angle,solved,completed,frames,five,peakPenMm,peakLiftMm,drop,errorMm,stage,stop
+0,free,0.034,-36,True,True,677,392,1.166784,82.19899,False,0.5620112,retreat,工件已放稳，可再次自主抓取
+0,arm,0.034,-36,True,True,677,392,1.16748,82.19369,False,0.7018178,retreat,工件已放稳，可再次自主抓取
+1,free,0.048,61,True,True,677,391,1.184674,82.15161,False,0.4608512,retreat,工件已放稳，可再次自主抓取
+1,arm,0.048,61,False,False,18,0,0,0,False,96.00521,manual-open,start IK
+2,free,0.039,-57,True,True,677,394,1.272967,82.26364,False,0.07677274,retreat,工件已放稳，可再次自主抓取
+2,arm,0.039,-57,False,False,366,234,1.186446,82.26215,False,82.22739,rotate,IK unreachable / limit
+3,free,0.042,37,True,True,677,394,1.177065,82.22489,False,0.7487357,retreat,工件已放稳，可再次自主抓取
+3,arm,0.042,37,False,False,20,0,1.862645E-06,0,False,96.00521,align,IK unreachable / limit
+4,free,0.049,71,True,True,677,394,1.310603,82.27203,False,0.07280372,retreat,工件已放稳，可再次自主抓取
+4,arm,0.049,71,False,False,18,0,0.009858981,0,False,96.02798,manual-open,start IK

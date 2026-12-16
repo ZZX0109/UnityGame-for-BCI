@@ -1,0 +1,9 @@
+{
+  "source": "SYNTHETIC_CONTACT",
+  "trial": "shared-240",
+  "paired": 240,
+  "worst_source_delta_mm": 4.535362264463038e-05,
+  "hand_span_range_mm": 61.439423859870914,
+  "g2_gap_range_mm": 160.17045,
+  "actual_B": 240
+}

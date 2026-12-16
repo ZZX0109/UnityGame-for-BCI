@@ -1,0 +1,17 @@
+test_all_zero_request_B_never_ran (__main__.AnalyzerReview.test_all_zero_request_B_never_ran) ... ok
+test_disallow_mixed_human_rows (__main__.AnalyzerReview.test_disallow_mixed_human_rows) ... ok
+test_duplicate_frame (__main__.AnalyzerReview.test_duplicate_frame) ... ok
+test_fallback (__main__.AnalyzerReview.test_fallback) ... ok
+test_invalid_everywhere (__main__.AnalyzerReview.test_invalid_everywhere) ... ok
+test_match_physical_gap (__main__.AnalyzerReview.test_match_physical_gap) ... ok
+test_misordered (__main__.AnalyzerReview.test_misordered) ... ok
+test_missing_segment (__main__.AnalyzerReview.test_missing_segment) ... ok
+test_pair_digest_mismatch (__main__.AnalyzerReview.test_pair_digest_mismatch) ... ok
+test_plateau_moved (__main__.AnalyzerReview.test_plateau_moved) ... ok
+test_refuse_nonfinite (__main__.AnalyzerReview.test_refuse_nonfinite) ... ok
+test_synthetic_compare_passes (__main__.AnalyzerReview.test_synthetic_compare_passes) ... ok
+
+----------------------------------------------------------------------
+Ran 12 tests in 1.949s
+
+OK

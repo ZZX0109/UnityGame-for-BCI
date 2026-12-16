@@ -1,0 +1,19 @@
+test_external_impulse (__main__.AdaptiveChecks.test_external_impulse) ... ok
+test_flipped_normals (__main__.AdaptiveChecks.test_flipped_normals) ... ok
+test_ghost_pad (__main__.AdaptiveChecks.test_ghost_pad) ... ok
+test_illegal_dimension (__main__.AdaptiveChecks.test_illegal_dimension) ... ok
+test_non_unit_attitude (__main__.AdaptiveChecks.test_non_unit_attitude) ... ok
+test_quaternion_hemisphere (__main__.AdaptiveChecks.test_quaternion_hemisphere) ... ok
+test_reference (__main__.AdaptiveChecks.test_reference) ... ok
+test_skip_sweep (__main__.AdaptiveChecks.test_skip_sweep) ... ok
+test_stale_ring_sensor (__main__.AdaptiveChecks.test_stale_ring_sensor) ... ok
+test_swapped_profile (__main__.AdaptiveChecks.test_swapped_profile) ... ok
+test_time_gap (__main__.AdaptiveChecks.test_time_gap) ... ok
+test_wall_without_geometry (__main__.AdaptiveChecks.test_wall_without_geometry) ... ok
+test_wrist_jump (__main__.AdaptiveChecks.test_wrist_jump) ... ok
+test_wrong_shape (__main__.AdaptiveChecks.test_wrong_shape) ... ok
+
+----------------------------------------------------------------------
+Ran 14 tests in 1.108s
+
+OK

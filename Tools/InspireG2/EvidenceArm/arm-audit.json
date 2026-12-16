@@ -1,0 +1,218 @@
+{
+  "samples": 705,
+  "tracking": {
+    "geometric": {
+      "mm": {
+        "p95": 0.0004250425112451588,
+        "peak": 0.0008902893431068157
+      },
+      "degrees": {
+        "p95": 5.231843177780879e-05,
+        "peak": 0.00019751551910634972
+      },
+      "peak_rad_s": 0.7746564,
+      "peak_rad_s2": 2.042711999999991,
+      "centre_lag_ms": 5.7804371976194066e-05
+    },
+    "rate_limited": {
+      "mm": {
+        "p95": 0.00041321045252707165,
+        "peak": 0.0008902893431068157
+      },
+      "degrees": {
+        "p95": 5.006160852790536e-05,
+        "peak": 0.00018659096197233148
+      },
+      "peak_rad_s": 0.7746527999999997,
+      "peak_rad_s2": 2.042675199999966,
+      "centre_lag_ms": 8.624075656440916e-05
+    },
+    "manual_smoothing": {
+      "mm": {
+        "p95": 3.1638278316606883,
+        "peak": 3.460954564909205
+      },
+      "degrees": {
+        "p95": 1.3131394562268515,
+        "peak": 1.4237574699003392
+      },
+      "peak_rad_s": 0.7712936400000003,
+      "peak_rad_s2": 1.9004576000000384,
+      "centre_lag_ms": 41.251049856714715
+    }
+  },
+  "trials": {
+    "arm-blocked": {
+      "n": 96,
+      "sha256": "25bfcc607d488410caac62f307491a629f675b36e0b4cf51c7b2d614566ecd83",
+      "max_root_mm": 8.898352384329201e-05,
+      "max_root_deg": 1.435107078547966e-05,
+      "air_five": 0,
+      "lift_mm": 0.0,
+      "xy_mm": 0.0,
+      "landing_error_mm": 96.0052081920559,
+      "stops": [
+        "IK unreachable / limit",
+        "all locked",
+        "collision stop plate J5"
+      ],
+      "penetration_mm": 0
+    },
+    "arm-gap": {
+      "n": 253,
+      "sha256": "6f439a83ab468c455083d11339b74a60686f009623f910240957f418c53c1049",
+      "max_root_mm": 0.000140247350074108,
+      "max_root_deg": 1.921440469598633e-05,
+      "air_five": 118,
+      "lift_mm": 82.21715688705444,
+      "xy_mm": 38.48893212295016,
+      "landing_error_mm": 89.04730102194702,
+      "stops": [
+        "input gap"
+      ],
+      "penetration_mm": 1.1757751926779747
+    },
+    "arm-locked": {
+      "n": 32,
+      "sha256": "5fd24595bc05f5c1e46c3127a3f14f4b5c31d00521fd8d08c7b825fd6fe1b0f9",
+      "max_root_mm": 7.519860742193729e-05,
+      "max_root_deg": 1.097141723207412e-05,
+      "air_five": 0,
+      "lift_mm": 0.0,
+      "xy_mm": 0.0,
+      "landing_error_mm": 96.0052081920559,
+      "stops": [
+        "all locked"
+      ],
+      "penetration_mm": 0
+    },
+    "arm-pair0": {
+      "n": 677,
+      "sha256": "6bc0f231fe519a29b367def8b3d070ff98b42ab9509a763647e42b8630ceb823",
+      "max_root_mm": 0.00016464082064712414,
+      "max_root_deg": 2.4372722880296725e-05,
+      "air_five": 392,
+      "lift_mm": 82.19368383288383,
+      "xy_mm": 95.84513809110894,
+      "landing_error_mm": 0.7018156070508089,
+      "stops": [],
+      "penetration_mm": 1.167480368167162
+    },
+    "arm-pair1": {
+      "n": 18,
+      "sha256": "2787b5bc321115f5ad066fc27707ae70a74e16700ad5d52ae46e2f1c7a6e0560",
+      "max_root_mm": 7.519860742193729e-05,
+      "max_root_deg": 1.097141723207412e-05,
+      "air_five": 0,
+      "lift_mm": 0.0,
+      "xy_mm": 0.0,
+      "landing_error_mm": 96.0052081920559,
+      "stops": [
+        "start IK"
+      ],
+      "penetration_mm": 0
+    },
+    "arm-pair2": {
+      "n": 366,
+      "sha256": "0be4bbc62a6d98b49712ec09befb721c4760483ae01f05f13adf2cca5d1a805b",
+      "max_root_mm": 0.0001895037528993734,
+      "max_root_deg": 3.219071151998169e-05,
+      "air_five": 234,
+      "lift_mm": 82.26215280592442,
+      "xy_mm": 95.88108511567046,
+      "landing_error_mm": 82.22738955496906,
+      "stops": [
+        "IK unreachable / limit"
+      ],
+      "penetration_mm": 1.1864458210766315
+    },
+    "arm-pair3": {
+      "n": 20,
+      "sha256": "c07752348bd5afad30ceb1179e7a996fccbcd0aea6e6644a5d1fb77fb0e6e450",
+      "max_root_mm": 8.4862273141109e-05,
+      "max_root_deg": 1.1000633355894364e-05,
+      "air_five": 0,
+      "lift_mm": 0.0,
+      "xy_mm": 0.0,
+      "landing_error_mm": 96.0052081920559,
+      "stops": [
+        "IK unreachable / limit"
+      ],
+      "penetration_mm": 1.862645149230957e-06
+    },
+    "arm-pair4": {
+      "n": 18,
+      "sha256": "8d330db5620e9225439951890d9a3a2a997fb81da72b2f83c8b41cae14599296",
+      "max_root_mm": 7.519860742193729e-05,
+      "max_root_deg": 1.097141723207412e-05,
+      "air_five": 0,
+      "lift_mm": 0.0,
+      "xy_mm": 0.022797996934952183,
+      "landing_error_mm": 96.02797470000816,
+      "stops": [
+        "start IK"
+      ],
+      "penetration_mm": 0.009858980774879456
+    },
+    "arm-roundtrip": {
+      "n": 677,
+      "sha256": "33b60daf19ee2d5329efea5e15e89ed564e25de73873c04e9dd1d0110555c53a",
+      "max_root_mm": 0.00014913283444912984,
+      "max_root_deg": 2.140118964982882e-05,
+      "air_five": 394,
+      "lift_mm": 82.21715688705444,
+      "xy_mm": 96.37681029044963,
+      "landing_error_mm": 1.0157962643856224,
+      "stops": [],
+      "penetration_mm": 1.1757751926779747
+    },
+    "arm-success0": {
+      "n": 677,
+      "sha256": "33b60daf19ee2d5329efea5e15e89ed564e25de73873c04e9dd1d0110555c53a",
+      "max_root_mm": 0.00014913283444912984,
+      "max_root_deg": 2.140118964982882e-05,
+      "air_five": 394,
+      "lift_mm": 82.21715688705444,
+      "xy_mm": 96.37681029044963,
+      "landing_error_mm": 1.0157962643856224,
+      "stops": [],
+      "penetration_mm": 1.1757751926779747
+    },
+    "arm-success1": {
+      "n": 677,
+      "sha256": "33b60daf19ee2d5329efea5e15e89ed564e25de73873c04e9dd1d0110555c53a",
+      "max_root_mm": 0.00014913283444912984,
+      "max_root_deg": 2.140118964982882e-05,
+      "air_five": 394,
+      "lift_mm": 82.21715688705444,
+      "xy_mm": 96.37681029044963,
+      "landing_error_mm": 1.0157962643856224,
+      "stops": [],
+      "penetration_mm": 1.1757751926779747
+    },
+    "arm-success2": {
+      "n": 677,
+      "sha256": "33b60daf19ee2d5329efea5e15e89ed564e25de73873c04e9dd1d0110555c53a",
+      "max_root_mm": 0.00014913283444912984,
+      "max_root_deg": 2.140118964982882e-05,
+      "air_five": 394,
+      "lift_mm": 82.21715688705444,
+      "xy_mm": 96.37681029044963,
+      "landing_error_mm": 1.0157962643856224,
+      "stops": [],
+      "penetration_mm": 1.1757751926779747
+    },
+    "arm-zero-friction": {
+      "n": 197,
+      "sha256": "5abda3e5c467c4a9374778d89f2798fda3b1d9c37e8bc158821d209e12b2c9ef",
+      "max_root_mm": 0.00011746204443653492,
+      "max_root_deg": 1.6322871338328886e-05,
+      "air_five": 0,
+      "lift_mm": 0.029478222131729126,
+      "xy_mm": 1.9326653240638196,
+      "landing_error_mm": 95.32966970256945,
+      "stops": [],
+      "penetration_mm": 1.1190176010131836
+    }
+  }
+}
