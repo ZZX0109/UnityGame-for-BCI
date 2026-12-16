@@ -761,6 +761,51 @@ namespace Neuralife.VirtualHand
             }
             ApplyNativeThumbOpposition(v);        }
 
+        // Project a small user-requested displacement of one material point onto
+        // the four controls of its digit. Sample the actual native hierarchy and
+        // restore it before returning. The router still owns all pose writes.
+        readonly float[] probeControls=new float[20];
+        readonly Vector3[] columns=new Vector3[4];
+        public bool TryPlanPadMotion(int digit,Transform tip,Vector3 point,Vector3 delta,float[] result)
+        {
+            if(_nativeTransforms==null || !tip || !tip.IsChildOf(transform) || digit<0 || digit>=5 ||
+                result==null || result.Length!=20 || !(delta.sqrMagnitude>0 && delta.sqrMagnitude<=.000025f))
+                return false;
+            int first=digit*4;
+            var anchor=tip.InverseTransformPoint(point);
+            Array.Copy(_current,probeControls,20);
+            try
+            {
+                for(int i=0;i<4;i++)
+                {
+                    int k=first+i;
+                    float epsilon=_current[k]>.998f?-.002f:.002f;
+                    probeControls[k]+=epsilon;
+                    ApplyNative(probeControls);
+                    columns[i]=(tip.TransformPoint(anchor)-point)/epsilon;
+                    probeControls[k]=_current[k];
+                    result[k]=_current[k];
+                }
+            }
+            finally { ApplyNative(_current); }
+            var error=delta;
+            // Bounded coordinate descent on the damped local Jacobian. Saturating
+            // one channel leaves the residual available to the remaining joints.
+            const float lambda=.000025f;
+            for(int n=0;n<14;n++)
+            for(int i=0;i<4;i++)
+            {
+                int k=first+i;
+                var col=columns[i];
+                float x=result[k]-_current[k];
+                float change=(Vector3.Dot(error,col)-lambda*x)/(col.sqrMagnitude+lambda);
+                float next=Mathf.Clamp01(_current[k]+Mathf.Clamp(x+change,-.024f,.024f));
+                error-=col*(next-result[k]);
+                result[k]=next;
+            }
+            return error.sqrMagnitude<delta.sqrMagnitude;
+        }
+
         float NativeFlexWeight(int control, float[] v)
         {
             if (control >= 0) return Mathf.Clamp01(v[control]);

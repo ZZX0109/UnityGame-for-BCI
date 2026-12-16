@@ -290,6 +290,41 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             }
             if(Input.GetKeyDown(KeyCode.Space)) PressKey(OperatorKey.ReleaseAll);
         }
+        readonly float[] padPlan=new float[20];
+        // The operator chooses the axis direction. This only sends hand inputs.
+        // Object motion remains a consequence of the live grip and measured tips.
+        public bool NudgePads(float direction,bool recruit=false)
+        {
+            if(Phase!=OperatorPhase.Holding || !OperatorRunning || !_held ||
+               !(Mathf.Abs(direction)>0 && Mathf.Abs(direction)<=1) ||
+               (side==SeatedHandSide.Right && physicalLab.EegOwnsRightFingers)) return false;
+            var sampler=physicalLab.ManualSampler(side);
+            var hand=side==SeatedHandSide.Left?FingerContactHand.Left:FingerContactHand.Right;
+            if(!contactDriver.TryGetManualGraspProximity(hand,_held.objectId,out var obs) ||
+                !StableSupport(obs.SupportMask,false) || obs.RejectionReason.Length!=0) return false;
+            var body=_held.body;
+            bool planned=false;
+            for(int i=0;i<20;i++) padPlan[i]=physicalLab.ManualArms.GetHandControlValue(side,i);
+            for(int j=0;j<5;j++)
+            {
+                if(recruit?j!=2:(obs.SupportMask&(1<<j))==0) continue;
+                var pad=obs.Sample(j);
+                if(!pad.Valid || !sampler.TryGetTipTransform((FingerContactFinger)j,out var tip,out _)) continue;
+                var n=pad.Surface.SurfaceNormalWorld;
+                var surface=pad.HandSurfaceWorldM;
+                var correction=-n*Mathf.Clamp(pad.Surface.SignedDistanceM-.00025f,-.0006f,recruit?.0012f:.0006f);
+                Vector3 delta;
+                if(recruit) delta=correction;
+                else if(Action==TrainingAction.DiceFlip)
+                    delta=correction+Vector3.Cross(Vector3.left,surface-body.position)*(.014f*direction);
+                else delta=correction-body.transform.up*(.0005f*direction);
+                planned|=sampler.handDriver.TryPlanPadMotion(j,tip,surface,delta,padPlan);
+            }
+            if(!planned || !physicalLab.ManualArms.TrySetHandControls(side,padPlan)) return false;
+            OperatorActed=true;
+            return true;
+        }
+
         public void ApplyFinger(int digit,float delta)
         {
             if(!OperatorRunning || digit<0 || digit>=5 || float.IsNaN(delta) || float.IsInfinity(delta)) return;
@@ -347,6 +382,9 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                !contactDriver.TryGetManualGraspProximity(binding.OwnerHand,id,out var obs) ||
                obs.SupportMask==0 || obs.RejectionReason.Length!=0)
             { reference=default; return; }
+            if(Input.GetKey(KeyCode.M)) NudgePads(1,true);
+            else if(Input.GetKey(KeyCode.LeftBracket)!=Input.GetKey(KeyCode.RightBracket))
+                NudgePads(Input.GetKey(KeyCode.RightBracket)?1:-1);
             var sampler=lab.ManualSampler(side);
             points.Clear();
             for(int digit=0;digit<5;digit++)
@@ -474,7 +512,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 GUILayout.Label("1–5 屈指 / 6–0 伸指 · 左 Ctrl 张合 · Shift 微调");
                 GUILayout.Label($"支撑 {Convert.ToString(ActiveMask,2).PadLeft(5,'0')} · 掌转 {PalmTurn:F1}° · 相对移笔 {RelativeSlide*1000:F1} mm");
                 GUILayout.Label(Action==TrainingAction.DiceFlip?"三指抬起，掌转不超 "+palmLevelToleranceDeg+"°，翻到 3 朝上":"抬起后换指支撑，从 A 向 B 挪笔并保持");
-                GUILayout.Label($"J I K / U O L   •   Space release   •   {Phase}   {LastRefusal}");
+                GUILayout.Label($"[ / ] 反向 / 正向指腹微动 · M 中指靠近 · 空格松开   •   {Phase}   {LastRefusal}");
                 GUILayout.Label($"Shift fine  •  band A {(FirstBandSeen?"yes":"-")}  •  gait {(SupportChanged?"yes":"-")}  •  stable {StableSteps}/8");
                 GUILayout.Label($"Top {(PipShownOnTop==0?"?":PipShownOnTop.ToString())}  /  {AccumulatedFlipDeg:F1}°   •   {GripShiftM*1000:F1} mm");
             }

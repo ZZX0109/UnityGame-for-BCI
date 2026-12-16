@@ -258,7 +258,10 @@ namespace Neuralife.VirtualHand.PlayTests
             yield return OperatorInput(true);
         }
 
-        IEnumerator OperatorInput(bool pen)
+        [UnityTest] public IEnumerator ContinuousDieRoll() => OperatorInput(false,true);
+        [UnityTest] public IEnumerator ContinuousPenWalk() => OperatorInput(true,true);
+
+        IEnumerator OperatorInput(bool pen,bool rolling=false)
         {
             var op=Object.FindObjectOfType<InHandOperatorRuntime>(true);
             Assert.True(op.StartAction(pen?InHandOperatorRuntime.TrainingAction.PenRegrip:
@@ -281,6 +284,25 @@ namespace Neuralife.VirtualHand.PlayTests
             if(pen) Assert.True(op.FirstBandSeen,"No first band");
             yield return Travel(right,id,V(0,20,0),9,6);
             Assert.AreNotEqual(InHandOperatorRuntime.OperatorPhase.Achieved,op.Phase,"Whole hand motion must not score");
+            if(rolling)
+            {
+                for(int j=0;j<240 && op.Phase==InHandOperatorRuntime.OperatorPhase.Holding;j++)
+                {
+                    bool recruit=pen && j<82 && !op.SupportChanged;
+                    op.NudgePads(1,recruit);
+                    yield return Tick;
+                    if(j%16==0)
+                    {
+                        Sample(right,id);
+                        Debug.Log($"PAD {id} frame {j} angle {op.AccumulatedFlipDeg:F1} face {op.PipShownOnTop} shift {op.RelativeSlide*1000:F1} projection {op.CurrentGripM*1000:F1} mask {op.ActiveMask} targets {op.TargetUpdates} {op.LastRefusal}");
+                    }
+                }
+                for(int j=0;j<14;j++) yield return Tick;
+                rec.Capture("result");
+                rec.End();
+                Assert.AreEqual(InHandOperatorRuntime.OperatorPhase.Achieved,op.Phase,op.LastRefusal);
+                yield break;
+            }
             var initialAngle=op.AccumulatedFlipDeg;
             int before=op.TargetUpdates;
             for(int k=0;k<10;k++)
