@@ -567,6 +567,35 @@ namespace Neuralife.VirtualHand.PlayTests.R19
         [UnityTest] public IEnumerator DeskExchangeCylinderFromLeft() => Exchange(407,SeatedHandSide.Left);
         [UnityTest] public IEnumerator DeskExchangeCylinderFromRight() => Exchange(407,SeatedHandSide.Right);
 
+        [UnityTest] public IEnumerator EndGripWorkspace()
+        {
+            yield return EditorSceneManager.LoadSceneInPlayMode(ScenePath,
+                new LoadSceneParameters(LoadSceneMode.Single));
+            yield return null;
+            var lab=UnityEngine.Object.FindObjectOfType<PhysicalGraspLabDriver>();
+            Assert.True(lab.StartTransferDesk(3,SeatedHandSide.Left));
+            yield return new WaitForSeconds(1);
+            var side=SeatedHandSide.Right;
+            var wrist=lab.ManualWrist(side);
+            var initial=wrist.rotation;
+            var start=wrist.position;
+            var offset=new Vector3(.076106f,.104639f,.093561f);
+            bool Try(Vector3 p,Quaternion q)=>lab.ManualArms.TrySetWristTargetWorld(side,p,q,
+                UpperLimbInputProvenance.KinematicInference,"physical_grasp_lab_desktop",out _);
+            int count=0;
+            for(int tilt=-30;tilt<=30;tilt+=10)
+            for(int angle=-180;angle<180;angle+=10)
+            {
+                var q=Quaternion.AngleAxis(angle,Vector3.up)*Quaternion.AngleAxis(180+tilt,Vector3.forward)*initial;
+                var p=new Vector3(.008f,.189f,-.188f)-q*offset;
+                if(p.x<.03f || p.z>-.135f || p.y<.058f || !Try(p,q)) continue;
+                count++;
+                Debug.Log($"End grip {tilt} yaw {angle} p {p.ToString("F4")}");
+                Try(start,initial);
+            }
+            Assert.Greater(count,0,"No admissible wrist pose below cylinder");
+        }
+
         static IEnumerator ProbeBallReceiver(PhysicalGraspLabDriver lab,SeatedHandSide take,Vector3 point)
         {
             yield return MoveDeskHand(lab,take,Vector3.up);
@@ -631,7 +660,7 @@ namespace Neuralife.VirtualHand.PlayTests.R19
                         yield return new WaitForSeconds(.22f);
                         Assert.True(host.TryGetGraspOwner(id,out hand) && hand==original,"lost turning");
                     }
-                if(id!=406) for(int k=0;k<2;k++) yield return MoveDeskHand(desk,giver,Vector3.up);
+                if(id==407) for(int k=0;k<2;k++) yield return MoveDeskHand(desk,giver,Vector3.up);
                 int steps=Mathf.RoundToInt(Mathf.Abs(item.transform.position.x)/.02f);
                 for(int i=0;i<steps;i++)
                 {
@@ -639,6 +668,7 @@ namespace Neuralife.VirtualHand.PlayTests.R19
                     yield return new WaitForSeconds(.33f);
                     Assert.True(host.TryGetGraspOwner(id,out hand) && hand==original,"lost in transport");
                 }
+                if(id==404) yield return MoveDeskHand(desk,giver,Vector3.up);
                 Assert.True(desk.TrySetManualGripPose(take,id,null));
                 if(id==407)
                 {
@@ -690,6 +720,7 @@ namespace Neuralife.VirtualHand.PlayTests.R19
                 Assert.AreEqual(1,desk.TransferCount);
                 yield return MoveDeskHand(desk,giver,-across);
                 Assert.Less(Vector3.Distance(previous,item.transform.position),.01f,"tether");
+                if(id==404) yield return MoveDeskHand(desk,giver,Vector3.up);
                 Assert.True(desk.TrySetManualGripPose(take,id,null));
                 yield return new WaitForSeconds(1.2f);
                 Assert.False(host.TryGetGraspOwner(id,out _));
