@@ -596,26 +596,33 @@ namespace Neuralife.VirtualHand.PlayTests.R19
             Assert.Greater(count,0,"No admissible wrist pose below cylinder");
         }
 
-        static IEnumerator ProbeBallReceiver(PhysicalGraspLabDriver lab,SeatedHandSide take,Vector3 point)
+        static IEnumerator ApproachReceiver(PhysicalGraspLabDriver lab,SeatedHandSide take,Vector3 point,int id,ManualGripPose grip)
         {
-            yield return MoveDeskHand(lab,take,Vector3.up);
-            yield return MoveDeskHand(lab,take,Vector3.up);
             var w=lab.ManualWrist(take);
             var start=w.position;
             var initial=w.rotation;
             float sign=take==SeatedHandSide.Right?1:-1;
-            var centre=new Vector3(.043878f*sign,.162566f,.057100f);
+            var centre=id==404?new Vector3(.043878f*sign,.162566f,.057100f):
+                new Vector3(.076106f*sign,.104639f,.093561f);
             bool Send(Vector3 p,Quaternion q) => lab.ManualArms.TrySetWristTargetWorld(take,p,q,
                 UpperLimbInputProvenance.KinematicInference,"physical_grasp_lab_desktop",out _);
-            var final=Quaternion.Euler(51,4*sign,-60*sign)*initial;
+            var final=(id==404?Quaternion.Euler(51,4*sign,-60*sign):
+                Quaternion.Euler(0,-90*sign,180))*initial;
             var target=point-final*centre;
-            Assert.True(lab.TrySetManualGripPose(take,404,ManualGripPose.Pinch,true));
+            Assert.True(lab.TrySetManualGripPose(take,id,grip,true));
+            if(id==407)
+            {
+                var high=target+new Vector3(sign*.092f,.065f,-.048f);
+                Assert.True(Send(high,final),"palm up "+lab.ManualArms.LastAdmissionError);
+                yield return new WaitForSeconds(1.4f);
+                Debug.Log($"Palm up {high} attained {w.position} error {Quaternion.Angle(final,w.rotation)}");
+            }
             yield return new WaitForSeconds(.4f);
             // Let the same speed-limited joint solver perform admission and
             // swept collision checks along the path, as for a UI target.
             Assert.True(Send(target,final),lab.ManualArms.LastAdmissionError);
             yield return new WaitForSeconds(1.7f);
-            Debug.Log($"Ball receiver {take} start {start} target {target} actual {w.position} angle {Quaternion.Angle(final,w.rotation)}");
+            Debug.Log($"Receiver {id} {take} start {start} target {target} actual {w.position} angle {Quaternion.Angle(final,w.rotation)}");
             Assert.Less(Vector3.Distance(w.position,target),.001f,"opposing wrist did not arrive");
         }
 
@@ -670,32 +677,7 @@ namespace Neuralife.VirtualHand.PlayTests.R19
                 }
                 if(id==404) yield return MoveDeskHand(desk,giver,Vector3.up);
                 Assert.True(desk.TrySetManualGripPose(take,id,null));
-                if(id==407)
-                {
-                    // Move outboard before turning; approach the lower band from the side.
-                    yield return MoveDeskHand(desk,take,across);
-                    yield return MoveDeskHand(desk,take,across);
-                    Assert.True(desk.TrySetManualGripPose(take,id,grip,true));
-                    yield return new WaitForSeconds(.45f);
-                    for(int k=0;k<4;k++) yield return MoveDeskHand(desk,take,Vector3.forward);
-                }
-                if(id==407)
-                    for(int n=0;n<7;n++)
-                    {
-                        Assert.True(desk.TryYawManualWrist(take,take==SeatedHandSide.Left?5:-5),"receiver yaw "+n);
-                        yield return new WaitForSeconds(.18f);
-                    }
-                if(id==407)
-                {
-                    // Slide around the free end, below the upper hand, then rise along the axis.
-                    yield return MoveDeskHand(desk,take,Vector3.down);
-                    Assert.True(desk.TrySetManualGripPose(take,id,grip));
-                    yield return new WaitForSeconds(.55f);
-                    for(int j=16;j<19;j++) Assert.True(desk.ManualArms.TrySetHandControl(take,j,.72f));
-                    yield return new WaitForSeconds(.3f);
-                    Assert.True(host.TryGetGraspOwner(id,out hand) && hand==original,"lost during lower approach");
-                }
-                if(id==404) yield return ProbeBallReceiver(desk,take,item.transform.position);
+                if(id!=406) yield return ApproachReceiver(desk,take,item.transform.position,id,grip);
                 else yield return AlignDeskHand(desk,take,id,grip,2);
                 Assert.True(desk.TrySetManualGripPose(take,id,grip));
                 yield return new WaitForSeconds(.6f);
