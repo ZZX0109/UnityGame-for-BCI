@@ -481,7 +481,26 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         public ElenaSkinContactSampler ManualSampler(SeatedHandSide side) => _manualDesk?.Samplers[side==SeatedHandSide.Left?0:1];
         public IReadOnlyList<GraspGeometryTarget> ManualTargets => _manualDesk?.Targets;
         public bool StartManualMode() => StartManualMode(null);
-        public bool StartManualMode(PhysicalGraspBody[] taskBodies)
+        int giver=-1;
+        int transferTarget;
+        FingerContactHand? transferOwner;
+        public int TransferCount { get; private set; }
+        public bool StartTransferDesk(int target,SeatedHandSide from)
+        {
+            if(target<0 || target>=DeskProps.Length || (from!=SeatedHandSide.Left && from!=SeatedHandSide.Right)) return false;
+            if(ManualMode) StopManualMode();
+            bool left=from==SeatedHandSide.Left;
+            // Rebuild the empty trial in the requested orientation, never move a live object.
+            if(!StartManualMode(null,(target==0 || target==2)!=left)) return false;
+            _activeHand=from;
+            giver=left?0:1;
+            transferTarget=target;
+            _manualTargetsByHand[0]=_manualTargetsByHand[1]=target;
+            _manualPosesByHand[0]=_manualPosesByHand[1]=(int)(target==3?ManualGripPose.Wrap:ManualGripPose.Pinch);
+            return true;
+        }
+
+        public bool StartManualMode(PhysicalGraspBody[] taskBodies, bool mirrorLayout=false)
         {
             if (taskBodies != null && ManualMode) StopManualMode();
             if (ManualMode)
@@ -500,7 +519,10 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             foreach (var profile in physicalBodies)
                 profile.gameObject.SetActive(false);
             contactDriver.ManualIntent[0]=contactDriver.ManualIntent[1]=taskBodies==null;
-            _manualDesk = new ManualGraspDesk(manualArmsPrefab, practiceTable, targets, executor, taskBodies);
+            transferOwner=null;
+            TransferCount=0;
+            giver=-1;
+            _manualDesk = new ManualGraspDesk(manualArmsPrefab, practiceTable, targets, executor, taskBodies,mirrorLayout);
             _propNames = taskBodies == null ? DeskProps : _manualDesk.Labels;
             _manualTargetsByHand[0]=0;
             _manualTargetsByHand[1]=Math.Min(1, _propNames.Length-1);
@@ -558,6 +580,12 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             RecordBodies(null);
             LastManualBytes=GC.GetAllocatedBytesForCurrentThread()-allocated;
             LastManualMs=(System.Diagnostics.Stopwatch.GetTimestamp()-startTicks)*1000.0/System.Diagnostics.Stopwatch.Frequency;
+            if(giver>=0 && TryGetManualGraspFeedback(_manualDesk.Targets[transferTarget].objectId,out var state))
+            {
+                if(transferOwner==(FingerContactHand)giver && state.Owner==(FingerContactHand)(1-giver) &&
+                    state.State==ManualGraspState.Lifted) TransferCount++;
+                transferOwner=state.Owner;
+            }
             ManualStepCompleted?.Invoke(this);
         }
 
@@ -705,6 +733,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 if (menu && menu.ActiveSuite != null) { menu.RestartTask(); return; }
                 var training=ActiveTraining;
                 if(training && training.TrainingActive){training.StartAction(training.Action);return;}
+                if(giver>=0) { StartTransferDesk(transferTarget,giver==0?SeatedHandSide.Left:SeatedHandSide.Right); return; }
                 StopManualMode();
                 StartManualMode();
                 return;
@@ -2153,6 +2182,22 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             _manualScroll = GUILayout.BeginScrollView(_manualScroll,
                 GUILayout.MaxHeight(Mathf.Max(150f, Screen.height - 215f)));
             GUILayout.BeginHorizontal();
+            if(_propNames==DeskProps)
+            {
+                if(GUILayout.Button("新局 左→右")) { StartTransferDesk(target,SeatedHandSide.Left); GUIUtility.ExitGUI(); }
+                if(GUILayout.Button("新局 右→左")) { StartTransferDesk(target,SeatedHandSide.Right); GUIUtility.ExitGUI(); }
+                if(giver>=0 && GUILayout.Button("普通桌面")) { StopManualMode(); StartManualMode(); GUIUtility.ExitGUI(); }
+                GUILayout.EndHorizontal();
+                if(giver>=0)
+                {
+                    var next=(FingerContactHand)(1-giver);
+                    TryGetManualGraspFeedback(_manualDesk.Targets[transferTarget].objectId,out var state);
+                    string hint=TransferCount>1?"多次交接，请重试":state.Owner==next?(TransferCount==1?"物权已交接，移走原手，放稳后张开接手":"接手先拿到，未完成交接"):
+                        state.Owner.HasValue?"切换接手，建立对向支撑，再张开原手":"先抓起道具移到中间";
+                    GUILayout.Label((giver==0?"左→右 ":"右→左 ")+_propNames[transferTarget]+" · "+hint);
+                }
+                GUILayout.BeginHorizontal();
+            }
             bool lockFingers = _activeHand == SeatedHandSide.Right && EegOwnsRightFingers;
             bool previousGui = GUI.enabled;
             GUI.enabled = previousGui && !lockFingers;

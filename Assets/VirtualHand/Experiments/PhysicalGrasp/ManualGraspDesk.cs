@@ -90,7 +90,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         readonly WristNudge?[] _lastNudge = new WristNudge?[2];
 
         public ManualGraspDesk(GameObject armsPrefab, Collider table, GraspGeometryTarget[] shapes,
-            PhysicalGraspExecutor executor, PhysicalGraspBody[] taskBodies = null)
+            PhysicalGraspExecutor executor, PhysicalGraspBody[] taskBodies = null, bool mirrorLayout = false)
         {
             Root = new GameObject("Manual grasp at the experiment table");
             UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(Root, table.gameObject.scene);
@@ -155,6 +155,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 var geometry = Props[i];
                 GraspGeometryTarget model = shapes.Single(item => item.shape == geometry.Shape);
                 Vector2 offset = geometry.DeskOffsetM;
+                if(mirrorLayout) offset.x=-offset.x;
                 Bodies[i] = PlaceProp(404 + i, front + new Vector3(offset.x, 0f, offset.y),
                     model, geometry.SizeM, out Targets[i]);
             }

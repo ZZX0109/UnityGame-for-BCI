@@ -553,14 +553,21 @@ namespace Neuralife.VirtualHand.PlayTests.R19
             CheckManualDeskProp(407, "cylinder", new Vector3(0.080f, 0.1375f, 0.080f), SeatedHandSide.Right,
                 ManualGripPose.Wrap, GraspMode.Power);
 
+        [UnityTest] public IEnumerator MirrorSphereRight() =>
+            CheckManualDeskProp(404,"right-blue",Vector3.one*.030f,SeatedHandSide.Right,ManualGripPose.Pinch,GraspMode.Pinch,true);
+        [UnityTest] public IEnumerator MirrorCuboidRight() =>
+            CheckManualDeskProp(406,"right-block",new Vector3(.225f,.042f,.039f),SeatedHandSide.Right,ManualGripPose.Pinch,GraspMode.Pinch,true);
+        [UnityTest] public IEnumerator MirrorCylinderLeft() =>
+            CheckManualDeskProp(407,"left-cylinder",new Vector3(.08f,.1375f,.08f),SeatedHandSide.Left,ManualGripPose.Wrap,GraspMode.Power,true);
+
         static IEnumerator CheckManualDeskProp(int objectId, string name, Vector3 size, SeatedHandSide side,
-            ManualGripPose pose, GraspMode expectedMode)
+            ManualGripPose pose, GraspMode expectedMode,bool transferDesk=false)
         {
             yield return EditorSceneManager.LoadSceneInPlayMode(ScenePath,
                 new LoadSceneParameters(LoadSceneMode.Single));
             yield return null;
             var driver = UnityEngine.Object.FindObjectOfType<PhysicalGraspLabDriver>();
-            Assert.That(driver.StartManualMode(), Is.True);
+            Assert.That(transferDesk?driver.StartTransferDesk(objectId-404,side):driver.StartManualMode(), Is.True);
             driver.ManualSideView = true;
             yield return new WaitForSeconds(1.10f);
             Assert.That(driver.ManualContactReady, Is.True);
@@ -620,7 +627,7 @@ namespace Neuralife.VirtualHand.PlayTests.R19
                 System.Threading.Thread.Sleep(280);
                 yield return new WaitForFixedUpdate();
                 Assert.That(host.TryGetGraspOwner(target.objectId, out var afterHitch), Is.True);
-                Assert.That(afterHitch, Is.EqualTo(FingerContactHand.Left));
+                Assert.That(afterHitch, Is.EqualTo(expectedOwner));
             }
             Vector3 wristAtAcquisition = wrist.position;
             yield return MoveDeskHand(driver, side, Vector3.up);
