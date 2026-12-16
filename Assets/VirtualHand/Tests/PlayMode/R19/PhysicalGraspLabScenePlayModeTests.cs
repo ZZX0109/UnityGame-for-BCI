@@ -608,7 +608,7 @@ namespace Neuralife.VirtualHand.PlayTests.R19
                         yield return new WaitForSeconds(.22f);
                         Assert.True(host.TryGetGraspOwner(id,out hand) && hand==original,"lost turning");
                     }
-                if(id==407) yield return MoveDeskHand(desk,giver,Vector3.up);
+                if(id==407) for(int k=0;k<3;k++) yield return MoveDeskHand(desk,giver,Vector3.up);
                 int steps=Mathf.RoundToInt(Mathf.Abs(item.transform.position.x)/.02f);
                 for(int i=0;i<steps;i++)
                 {
@@ -632,6 +632,14 @@ namespace Neuralife.VirtualHand.PlayTests.R19
                         Assert.True(desk.TryYawManualWrist(take,take==SeatedHandSide.Left?5:-5),"receiver yaw "+n);
                         yield return new WaitForSeconds(.18f);
                     }
+                if(id==407)
+                {
+                    // Slide around the free end, below the upper hand, then rise along the axis.
+                    yield return MoveDeskHand(desk,take,Vector3.down);
+                    Assert.True(desk.TrySetManualGripPose(take,id,grip));
+                    yield return new WaitForSeconds(.55f);
+                    rec.Capture("lower-entry");
+                }
                 yield return AlignDeskHand(desk,take,id,grip,2);
                 Assert.True(desk.TrySetManualGripPose(take,id,grip));
                 yield return new WaitForSeconds(.6f);
@@ -890,7 +898,7 @@ namespace Neuralife.VirtualHand.PlayTests.R19
             // Follow the on-screen axes with the same discrete steps as the buttons.
             Assert.That(driver.TryGetManualPropAim(side, objectId, pose, out var initial), Is.True);
             var axes = passes>1 && objectId==407
-                ? new[] { Vector3.up, Vector3.forward, Vector3.right }
+                ? new[] { Vector3.forward, Vector3.right, Vector3.up }
                 : initial.y > 0.001f
                 ? new[] { Vector3.right, Vector3.up, Vector3.forward }
                 : new[] { Vector3.right, Vector3.forward, Vector3.up };
