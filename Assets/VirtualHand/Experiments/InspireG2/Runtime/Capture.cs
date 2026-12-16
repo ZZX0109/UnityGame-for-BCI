@@ -6,6 +6,34 @@ namespace Neuralife.G2
 {
     public partial class InspireLab
     {
+        // Hidden Windows players can present a stale swap chain. Render the actual
+        // scene camera into a fresh target for the review harness only.
+        Texture2D CaptureFrame()
+        {
+
+            var previous=RenderTexture.active;
+            var original=cam.targetTexture;
+            var rt=RenderTexture.GetTemporary(Screen.width,Screen.height,24);
+
+            try
+            {
+                cam.targetTexture=rt;
+
+                cam.Render();
+                RenderTexture.active=rt;
+                var pixels=new Texture2D(rt.width,rt.height,TextureFormat.RGB24,false);
+                pixels.ReadPixels(new Rect(0,0,rt.width,rt.height),0,0);
+                pixels.Apply();
+                return pixels;
+            }
+            finally
+            {
+
+                cam.targetTexture=original;
+                RenderTexture.active=previous;
+                RenderTexture.ReleaseTemporary(rt);
+            }
+        }
         IEnumerator Start()
         {
             if(Application.platform!=RuntimePlatform.WindowsPlayer)yield break;
@@ -128,7 +156,7 @@ namespace Neuralife.G2
                 if(shown.setup.movable)Debug.Log("[R3] "+name+" "+JsonUtility.ToJson(shown.motion));
                 for(int k=0;k<8;k++)yield return null;
                 yield return new WaitForEndOfFrame();
-                var image=ScreenCapture.CaptureScreenshotAsTexture();
+                var image=CaptureFrame();
                 File.WriteAllBytes(Path.Combine(path,name+".png"),image.EncodeToPNG());
                 Debug.Log("[G2] "+name+" "+image.width+"x"+image.height+" gap="+fk.Gap+" bilateral="+shown.feedback.bilateral+" tripod="+shown.feedback.tripod+" wrap="+shown.feedback.wrapContact);
                 Destroy(image);
