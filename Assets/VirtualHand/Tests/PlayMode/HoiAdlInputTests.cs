@@ -58,7 +58,9 @@ namespace Neuralife.VirtualHand.PlayTests
         }
 
         // Closed-loop software input, never a device success or an object pose writer.
-        [UnityTest] public IEnumerator PourWithWristAndFingerInput()
+        [UnityTest] public IEnumerator PourWithWristAndFingerInput()=>Pour(true);
+        [UnityTest] public IEnumerator SimultaneousCupAndJug()=>Pour(false);
+        IEnumerator Pour(bool practice)
         {
             yield return EditorSceneManager.LoadSceneInPlayMode(
                 "Assets/VirtualHand/Experiments/PhysicalGrasp/PhysicalGraspLab.unity",
@@ -66,7 +68,7 @@ namespace Neuralife.VirtualHand.PlayTests
             yield return null;
             var lab=Object.FindObjectOfType<PhysicalGraspLabDriver>();
             var menu=Object.FindObjectOfType<BilateralTaskMenu>();
-            Assert.True(menu.BeginTask(BilateralTaskId.PourMilk,practice:true));
+            Assert.True(menu.BeginTask(BilateralTaskId.PourMilk,practice:practice));
             yield return new WaitForSeconds(1.2f);
             Assert.True(lab.ManualContactReady);
             var rec=lab.GetComponent<HoiRecorder>();
@@ -105,6 +107,8 @@ namespace Neuralife.VirtualHand.PlayTests
             }
             yield return new WaitForSeconds(.45f);
             rec.Capture("cup-arrived");
+            if(practice)
+            {
             for(int k=0;k<20;k++) controls[k]=k%4==3?.5f:0;
             lab.ManualArms.TrySetHandControls(helper,controls);
             yield return new WaitForSeconds(.4f);
@@ -112,6 +116,7 @@ namespace Neuralife.VirtualHand.PlayTests
             Assert.False(menu.HasAnyBinding);
             Assert.True(lab.ManualArms.TrySetJointAngles(helper,rest,out _,out _));
             yield return new WaitForSeconds(.75f);
+            }
             Debug.Log("HOI cup moved "+((cup.position-cupStart)*1000).ToString("F1")+" mm, tilt "+Vector3.Angle(cup.up,Vector3.up));
             var offset=new Vector3(.076106f,.104639f,.093561f);
             var command=new float[20];
@@ -130,7 +135,7 @@ namespace Neuralife.VirtualHand.PlayTests
             Debug.Log("HOI jug wrist residual mm "+((jug.position-Vector3.up*.011f-wrist.position-wrist.rotation*offset)*1000).ToString("F2"));
             float[] goal={.742f,.42f,.871f,.25f,.55f,.468f,.659f,0,.6888f,.4936f,.346f,.187f,0,0,0,.5f};
             for(int i=0;i<16;i++) command[i]=Mathf.Clamp01(goal[i]-(i%4==3?0:.045f));
-            for(int k=0;k<26&&!menu.HasAnyBinding;k++)
+            for(int k=0;k<26&&!lab.executor.TryGetBinding(602,out _);k++)
             {
                 lab.ManualArms.TrySetHandControls(side,command);
                 yield return new WaitForSeconds(.2f);
@@ -190,6 +195,19 @@ namespace Neuralife.VirtualHand.PlayTests
             Debug.Log("HOI start "+menu.Status+" tilt "+Vector3.Angle(jug.up,Vector3.up));
             Assert.Greater(menu.ReceivedL,0);
             Assert.False(menu.HasScored);
+            if(!practice)
+            {
+                for(int n=0;n<85&&!menu.HasScored;n++) yield return new WaitForFixedUpdate();
+                Debug.Log("Bilateral final "+menu.Status);
+                rec.Capture("both");
+                Assert.True(menu.HasScored,menu.Status);
+                yield return Move(aim,Quaternion.Euler(0,-26,-42),29);
+                Assert.True(lab.executor.TryGetBinding(601,out var cupGrip) && cupGrip.Valid);
+                Assert.True(lab.executor.TryGetBinding(602,out var jugGrip) && jugGrip.Valid);
+                Assert.Less(Vector3.Angle(jug.up,Vector3.up),55);
+                rec.End();
+                yield break;
+            }
             yield return Move(aim+Vector3.right*.044f,goalRotation,9,3);
             for(int k=0;k<12;k++) yield return new WaitForFixedUpdate();
             Debug.Log("HOI outside "+menu.Status);
