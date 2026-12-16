@@ -607,16 +607,14 @@ namespace Neuralife.VirtualHand.PlayTests.R19
             bool Send(Vector3 p,Quaternion q) => lab.ManualArms.TrySetWristTargetWorld(take,p,q,
                 UpperLimbInputProvenance.KinematicInference,"physical_grasp_lab_desktop",out _);
             var final=(id==404?Quaternion.Euler(54,-19*sign,-77*sign):
-                Quaternion.Euler(0,-70*sign,180))*initial;
-            var target=point-final*centre;
-            Assert.True(lab.TrySetManualGripPose(take,id,grip,id!=404));
-            if(id==404)
+                Quaternion.Euler(0,-90*sign,180))*initial;
+            if(id==407)
             {
-                // Narrow the aperture before entering the free sector between donor digits.
-                for(int i=0;i<8;i++) if(i%4!=3)
-                    Assert.True(lab.ManualArms.TrySetHandControl(take,i,
-                        lab.ManualArms.GetHandControlValue(take,i)*.91f));
+                var prop=lab.ManualTargets.Single(x=>x.objectId==id);
+                final=Quaternion.FromToRotation(Vector3.up,prop.transform.up)*final;
             }
+            var target=point-final*centre;
+            Assert.True(id==404?lab.TryNarrowPinch(take):lab.TrySetManualGripPose(take,id,grip,true));
             yield return new WaitForSeconds(.7f);
             Debug.Log($"Stage {id} wrist {w.position}");
             yield return new WaitForSeconds(.4f);
@@ -636,16 +634,15 @@ namespace Neuralife.VirtualHand.PlayTests.R19
             Debug.Log($"Turn {id} pronation {(take==SeatedHandSide.Right?arms.RightCurrent:arms.LeftCurrent).Get(4)} {w.position.ToString("F4")} {arms.IsGraspTableLimited(take)} {arms.CollisionMotionLimited}");
             if(id==407)
             {
-                Assert.True(arms.TrySetJointAngles(take,turn.With(3,goal.Get(3)),out _,out _));
+                Assert.True(arms.TrySetJointAngles(take,turn.With(3,goal.Get(3)+6f),out _,out _));
                 yield return new WaitForSeconds(1.8f);
             }
             Assert.True(arms.TrySetJointAngles(take,goal,out _,out _));
             for(int frame=0;frame<25 && Vector3.Distance(w.position,target)>.0004f;frame++)
             {
                 yield return new WaitForSeconds(.18f);
-                Debug.Log($"Move {id} {frame} p {w.position.ToString("F4")} coll {arms.CollisionMotionLimited} gap {lab.ManualSampler(take).OppositeClearance(Matrix4x4.identity):F5} table {arms.IsGraspTableLimited(take)} "+JsonUtility.ToJson(arms.RightCurrent));
             }
-            Debug.Log("wanted "+JsonUtility.ToJson(arms.rightTarget));
+            Debug.Log("wanted "+JsonUtility.ToJson(goal));
             Debug.Log($"Table {lab.ManualArms.IsGraspTableLimited(take)} Receiver {id} {take} start {start} target {target} actual {w.position} angle {Quaternion.Angle(final,w.rotation)}");
             Assert.Less(Vector3.Distance(w.position,target),.001f,"opposing wrist did not arrive");
         }
@@ -700,6 +697,16 @@ namespace Neuralife.VirtualHand.PlayTests.R19
                     Assert.True(host.TryGetGraspOwner(id,out hand) && hand==original,"lost in transport");
                 }
                 if(id==404) yield return MoveDeskHand(desk,giver,Vector3.up);
+                if(id==407)
+                {
+                    // Lift around the shoulder within ROM instead of a vertical
+                    // Cartesian move at the limit of wrist deviation.
+                    var arms=desk.ManualArms;
+                    var held=giver==SeatedHandSide.Left?arms.LeftCurrent:arms.RightCurrent;
+                    Assert.True(arms.TrySetJointAngles(giver,held.With(0,held.Get(0)+4f),out _,out _));
+                    yield return new WaitForSeconds(.55f);
+                    Assert.True(host.TryGetGraspOwner(id,out hand) && hand==original,"lost on shoulder lift");
+                }
                 Assert.True(desk.TrySetManualGripPose(take,id,null));
                 if(id!=406) yield return ApproachReceiver(desk,take,item.transform.position,id,grip);
                 else yield return AlignDeskHand(desk,take,id,grip,2);

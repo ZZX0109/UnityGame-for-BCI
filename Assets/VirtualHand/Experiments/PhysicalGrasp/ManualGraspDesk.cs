@@ -247,9 +247,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             switch (pose.Value)
             {
                 case ManualGripPose.Pinch:
-                    controls = ManualPinchPose.Build(hand);
-                    for (int i = 4; i <= 6; i++)
-                        controls[i] *= 0.55f;
+                    controls = PinchControls(hand);
                     break;
                 case ManualGripPose.Tripod:
                     controls = ManualPinchPose.Build(hand);
@@ -268,6 +266,20 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                     return false;
             }
             return Arms.TrySetHandControls(side, prepare ? PoseLibrary.Lerp(PoseLibrary.OpenPose(hand), controls,.67f) : controls);
+        }
+
+        static float[] PinchControls(HandRigDriver hand)
+        {
+            var shape=ManualPinchPose.Build(hand);
+            for(int i=4;i<=6;i++) shape[i]*=.55f;
+            return shape;
+        }
+
+        public bool SetNarrowPinch(SeatedHandSide side)
+        {
+            var shape=PinchControls(Host.GetHand(side));
+            for(int i=0;i<8;i++) if(i%4!=3) shape[i]*=.91f;
+            return Arms.TrySetHandControls(side,shape);
         }
 
         public bool TryNudgeWrist(SeatedHandSide side, Vector3 offset,float degrees=0,Vector3 axis=default)

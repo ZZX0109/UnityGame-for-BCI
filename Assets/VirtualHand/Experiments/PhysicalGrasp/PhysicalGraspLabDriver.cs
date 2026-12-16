@@ -605,6 +605,10 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             !(side == SeatedHandSide.Right && EegOwnsRightFingers) &&
             ManualContactReady && IsDeskHand(side) && _manualDesk.SetFingerShape(side, objectId, pose,prepare);
 
+        public bool TryNarrowPinch(SeatedHandSide side) =>
+            ManualContactReady && IsDeskHand(side) && !(side==SeatedHandSide.Right && EegOwnsRightFingers) &&
+            _manualDesk.SetNarrowPinch(side);
+
         public bool TryGetManualPropAim(SeatedHandSide side, int objectId, ManualGripPose pose, out Vector3 wristOffset)
         {
             wristOffset = default;
@@ -2208,7 +2212,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                     {
                         bool pair=(sample.SupportMask & (sample.SupportMask-1))!=0 && string.IsNullOrEmpty(sample.RejectionReason);
                         hint=pair?"接手已支撑，可切回原手张开":transferTarget==3?
-                            "原手握上端，接手从侧面环握下端":"原手保持，接手未稳。分开两手指节，调整腕向";
+                            "原手握上端，接手掌心向上从下端包握":transferTarget==0?"原手保持，接手窄捏，两手指节错开后再合拢":"原手保持，接手未稳。分开两手指节，调整腕向";
                     }
                     GUILayout.Label((giver==0?"左→右 ":"右→左 ")+_propNames[transferTarget]+" · "+hint);
                 }
@@ -2221,6 +2225,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 TrySetManualGripPose(_activeHand, objectId, null);
             if (GUILayout.Button("预弯"))
                 TrySetManualGripPose(_activeHand,objectId,pose,true);
+            if (objectId==404 && pose==ManualGripPose.Pinch && GUILayout.Button("窄捏"))
+                TryNarrowPinch(_activeHand);
             if (GUILayout.Button("合拢"))
                 TrySetManualGripPose(_activeHand, objectId, pose);
             GUI.enabled = previousGui;
@@ -2452,8 +2458,11 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         {
             GUILayout.BeginHorizontal();
             GUILayout.Label(label, GUILayout.Width(87f));
+            float step=max-min > 1f ? .1f : .005f;
+            if(GUILayout.Button("−",GUILayout.Width(23))) value=Mathf.Max(min,value-step);
             float result = GUILayout.HorizontalSlider(value, min, max);
-            GUILayout.Label(result.ToString("F2", CultureInfo.InvariantCulture), GUILayout.Width(42f));
+            if(GUILayout.Button("+",GUILayout.Width(23))) result=Mathf.Min(max,result+step);
+            GUILayout.Label(result.ToString("F2", CultureInfo.InvariantCulture), GUILayout.Width(48f));
             GUILayout.EndHorizontal();
             return result;
         }
