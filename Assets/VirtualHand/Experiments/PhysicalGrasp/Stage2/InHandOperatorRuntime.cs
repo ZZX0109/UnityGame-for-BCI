@@ -364,7 +364,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             for(int i=0;i<20;i++) padPlan[i]=physicalLab.ManualArms.GetHandControlValue(side,i);
             for(int j=0;j<5;j++)
             {
-                if(recruit?j!=2:(obs.SupportMask&(1<<j))==0) continue;
+                bool roll=Action==TrainingAction.DiceFlip;
+                if(recruit && !roll ? j!=2 : (obs.SupportMask&(1<<j))==0) continue;
                 var pad=obs.Sample(j);
                 if(!pad.Valid || !sampler.TryGetTipTransform((FingerContactFinger)j,out var tip,out _)) continue;
                 if(closest!=null && closest[j].Valid && closest[j].Surface.SignedDistanceM<0)
@@ -373,7 +374,14 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 var surface=pad.HandSurfaceWorldM;
                 var correction=-n*Mathf.Clamp(pad.Surface.SignedDistanceM-(Action==TrainingAction.DiceFlip?.00055f:.00025f),-.0006f,recruit?.0012f:.0006f);
                 Vector3 delta;
-                if(recruit)
+                if(recruit && roll)
+                {
+                    // Re-seat one pad at a time. The remaining contacts support
+                    // the object, and the unloaded digit contributes no traction.
+                    var back=Vector3.ProjectOnPlane(Vector3.Cross(Vector3.right,surface-body.position),n);
+                    delta=correction+(j==(direction>0?1:2)?back.normalized*.00035f:Vector3.zero);
+                }
+                else if(recruit)
                 {
                     // The passive pinch supports the pen while the working digit
                     // unloads radially, then slides back along the outside.
@@ -389,7 +397,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             }
             if(!planned || !physicalLab.ManualArms.TrySetHandControls(side,padPlan)) return false;
             unloading=recruit;
-            padPending=!recruit || direction<0;
+            padPending=!recruit || direction<0 || Action==TrainingAction.DiceFlip;
             OperatorActed=true;
             return true;
         }
@@ -629,7 +637,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 GUILayout.Label("1–5 屈指 / 6–0 伸指 · 左 Ctrl 张合 · Shift 微调");
                 GUILayout.Label($"支撑 {Convert.ToString(ActiveMask,2).PadLeft(5,'0')} · 掌转 {PalmTurn:F1}° · 相对移笔 {RelativeSlide*1000:F1} mm");
                 GUILayout.Label(Action==TrainingAction.DiceFlip?"三指抬起，掌转不超 "+palmLevelToleranceDeg+"°，翻到 3 朝上":"抬起后换指支撑，从 A 向 B 挪笔并保持");
-                GUILayout.Label($"[ / ] 反向 / 正向指腹微动 · M 靠近 N 退指 · 空格松开   •   {Phase}   {LastRefusal}");
+                GUILayout.Label($"[ / ] 反向 / 正向指腹微动 · M / N 换指 · 空格松开   •   {Phase}   {LastRefusal}");
                 GUILayout.Label($"Shift fine  •  band A {(FirstBandSeen?"yes":"-")}  •  gait {(SupportChanged?"yes":"-")}  •  stable {StableSteps}/8");
                 GUILayout.Label($"Top {(PipShownOnTop==0?"?":PipShownOnTop.ToString())}  /  {AccumulatedFlipDeg:F1}°   •   {GripShiftM*1000:F1} mm");
             }

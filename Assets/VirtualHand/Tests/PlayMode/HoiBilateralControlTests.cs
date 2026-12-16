@@ -290,7 +290,11 @@ namespace Neuralife.VirtualHand.PlayTests
                 int pulls=0;
                 for(int j=0;j<620 && op.Phase==InHandOperatorRuntime.OperatorPhase.Holding;j++)
                 {
-                    if(!pen) op.NudgePads(1);
+                    if(!pen)
+                    {
+                        if(j>=206 && j<316) op.NudgePads(j<261?1:-1,true);
+                        else op.NudgePads(1);
+                    }
                     else
                     {
                         if(stroke==0 && op.SupportChanged) stroke=1;

@@ -594,7 +594,7 @@ namespace Neuralife.VirtualHand.PlayTests.R19
             for(int i=1;i<=48;i++)
             {
                 float u=i/48f;
-                Assert.True(Send(Vector3.Lerp(start,target,u),Quaternion.Slerp(initial,final,Mathf.Min(1,u*1.45f))),
+                Assert.True(Send(Vector3.Lerp(start,target,u)+Vector3.up*(.06f*Mathf.Sin(Mathf.PI*u)),Quaternion.Slerp(initial,final,u*u)),
                     "Receiver approach "+i+" "+lab.ManualArms.LastAdmissionError);
                 yield return new WaitForSeconds(.10f);
             }
