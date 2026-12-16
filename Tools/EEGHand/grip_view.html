@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Neuralife · 连续开合度核对</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f2f5f4;color:#142f3c;font:15px/1.65 system-ui,"Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+main{width:min(1120px,94vw);margin:32px auto 64px;border-top:5px solid #116d65}
+header{padding:20px 0 12px}small,a,b{color:#09665f}small{font-weight:700;letter-spacing:1px}
+h1,h2,p{margin:5px 0 10px}h1{font-size:clamp(24px,4vw,36px)}h2{font-size:20px}
+p{color:#465c65}article,section{background:white;border:1px solid #d9e3e3;border-radius:14px;padding:22px}
+article{margin:14px 0}.row,.controls,.legend{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.row section{flex:1 1 200px}section b{display:block;font-size:30px}section span{color:#48626c;font-size:14px}
+.controls{justify-content:space-between}.controls div{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+button,select{border:1px solid #bccfcf;border-radius:7px;background:#fff;color:inherit;font:inherit;padding:5px 10px;cursor:pointer}
+button:hover,button:focus-visible,select:focus-visible{background:#ecf7f6;border-color:#08776b}
+button:disabled{color:#aaa;cursor:default}
+.legend{margin:14px 0 0;font-size:14px;gap:6px 18px}.legend label{cursor:pointer;font-weight:600}
+input{accent-color:#09665f;vertical-align:middle}input[type=range]{width:100%;margin:0;cursor:ew-resize}
+svg{width:100%;display:block;touch-action:pan-y;cursor:crosshair}
+output{display:flex;flex-wrap:wrap;gap:4px 18px;margin:12px 0;font-size:14px}
+.note{padding:9px 14px;background:#fff4e4;color:#844500;border-left:3px solid #ce8625}
+table{border-collapse:collapse;width:100%;white-space:nowrap;text-align:right;font-size:14px}td,th{padding:8px;border-bottom:1px solid #e0ebeb}th:first-child,td:first-child{text-align:left}th{background:#f3f7f7}
+.links{display:flex;flex-wrap:wrap;gap:6px 20px}a{text-underline-offset:4px}
+@media(max-width:600px){main{margin-top:14px}section,article{padding:12px}.row section{flex-basis:135px}section b{font-size:24px}button,select{padding:5px 7px}output{gap:3px 13px}}
+</style>
+<main>
+<header>
+<small>NEURALIFE　/　GAME 04　　M2　·　S02 ME</small>
+<h1>右手连续开合度核对</h1>
+<p>每次用过去 1 秒的 61 路脑电估计整手开合度。每 125 毫秒更新一次。0 表示张开，1 表示握合。</p>
+</header>
+<div class="row">
+<section>留出帧数<b id="coverage"></b><span id="duration"></span></section>
+<section>平均绝对误差<b id="mae"></b><span id="compare"></span></section>
+<section>相关系数<b id="corr"></b><span>相对手套参考</span></section>
+<section>Unity 已应用<b id="routed"></b><span id="delay"></span></section>
+</div>
+<article>
+<div class="controls">
+<h2>逐试次曲线</h2>
+<div><button id="prev">上一条</button><select id="trial" aria-label="选择试次"></select><button id="next">下一条</button></div>
+</div>
+<div class="legend" id="legend"></div>
+<svg id="plot" role="img" aria-label="同一试次的脑电预测、手套参考和虚拟右手开合曲线"></svg>
+<input type="range" min="0" step="1" id="frame" value="0" aria-label="选择时间帧">
+<output id="values"></output>
+<p>拖动滑块查看源时间和幅度。Unity 曲线将每条指令最后一个有效物理步的 20 路实际控制量投影到原生张手与握拳姿态之间。它反映平滑与限位后的执行结果。</p>
+</article>
+<article>
+<h2>按整轮比较</h2>
+<div style="overflow:auto"><table><thead><tr><th>轮次</th><th>EEG 误差</th><th>训练均值误差</th><th>时间模板误差</th><th>EEG 相关</th><th>模板相关</th></tr></thead><tbody id="stats"></tbody></table></div>
+<p>误差取平均绝对值，越低越好。模板仅使用提示后的经过时间。重叠窗口来自同一批试次，不能当作独立样本。训练均值是常数，相关系数无定义。</p>
+<p id="interpretation"></p>
+<p class="note" id="quality"></p>
+<p id="sensitivity"></p>
+<p id="physical"></p>
+<div class="links"><a href="ME/report/pairs.csv">逐帧配对</a><a href="ME/report/metrics.json">全部指标</a>
+<a href="ME/report/sensitivity.csv">参考对照</a><a href="ME/isolation.json">时序与隔离</a>
+<a href="Unity/ME-R09/replay.csv">R09 姿态</a><a href="Unity/ME-R10/replay.csv">R10 姿态</a></div>
+</article>
+<p>Ofner、Schwarz、Pereira、Müller-Putz（2017） · <a href="https://zenodo.org/records/834976">原始数据</a> · CC BY 4.0。此页展示单人运动执行数据的离线衍生结果。</p>
+</main>
+<script>
+const data=/*DATA*/null
+const $=id=>document.getElementById(id)
+const f=(n,p=3)=>n==null?'—':n.toFixed(p)
+const {metrics:m,alternate:a,trials,audits}=data
+const keys=Object.keys(trials)
+const sum=key=>audits.reduce((s,r)=>s+r[key],0)
+const describe=(id,t)=>$(id).textContent=t
+describe('coverage',m.valid_frames+' / '+m.union_frames)
+describe('duration',keys.length+' 个试次 · '+m.valid_duration_s+' 秒')
+describe('mae',f(m.raw.mae))
+describe('compare','时间模板 '+f(m.template.mae))
+describe('corr',f(m.raw.correlation))
+if(m.raw.correlation!=null && m.template.correlation!=null && m.raw.mae<m.template.mae && m.raw.correlation<m.template.correlation){
+ describe('interpretation','脑电预测的平均误差低于时间模板，但与手套参考的相关系数也较低。不能仅凭平均误差判定跟踪效果更好。')
+}
+describe('routed',sum('applied')+' / '+sum('available'))
+describe('delay','最大回放延迟 '+f(1000*Math.max(...audits.map(r=>r.max_delay_s)),2)+' ms')
+describe('physical','在每条指令的有效期内，有 '+sum('settled')+' 帧的最大通道偏差降至 0.02 以内并保持到最后一次采样。跳过 '+sum('skipped')+' 帧，拒绝 '+sum('rejected')+' 帧，持物或绑定 '+sum('held_or_bound')+' 帧。')
+const flat=Object.keys(a.by_run).filter(r=>a.by_run[r].quality.middle.status==='flat')
+describe('quality','校准后中指参考恒定的轮次为 '+(flat.join('、')||'无')+'。小指可用帧占比 '+f(m.finger_coverage.little*100,1)+'%。导出时间一致无法证明传感器没有延迟。')
+describe('sensitivity','事后复查排除整轮恒定或缺测的手指，保留至少三指的帧。未改动预测或重新训练。此时平均绝对误差为 '+f(a.raw.mae)+'，相关系数为 '+f(a.raw.correlation)+'。')
+for(const [id,r] of [...Object.entries(m.by_run),['合计',m]]){
+ const tr=$('stats').insertRow()
+ for(const v of [id,f(r.raw.mae),f(r.mean.mae),f(r.template.mae),f(r.raw.correlation),f(r.template.correlation)])tr.insertCell().textContent=v
+}
+const series=[
+ ['reference','手套参考','#6747b4',''],
+ ['prediction','脑电预测','#00746b',''],
+ ['pose','Unity 执行','#cc5d13','5 4'],
+ ['alternate','排除恒定手指','#ab3868','3 4'],
+ ['template','时间模板','#586f86','7 4']
+]
+for(const [k,title,color] of series){
+ let label=document.createElement('label'),box=document.createElement('input')
+ box.type='checkbox';box.id=k;box.checked=['reference','prediction','pose'].includes(k)
+ box.style.accentColor=label.style.color=color
+ box.onchange=draw;label.append(box,' '+title);$('legend').append(label)
+}
+keys.forEach((k,i)=>$('trial').add(new Option('试次 '+k,i)))
+let i=0
+function change(n){
+ i=Math.max(0,Math.min(keys.length-1,n))
+ $('trial').selectedIndex=i
+ $('frame').max=trials[keys[i]].length-1
+ $('prev').disabled=i===0;$('next').disabled=i===keys.length-1
+ draw()
+}
+function draw(){
+ const rows=trials[keys[i]],plot=$('plot'),w=Math.max(plot.clientWidth,260)
+ const h=w<520?218:255, x=j=>38+(w-56)*j/(rows.length-1),y=v=>12+h*(1-v)
+ plot.setAttribute('viewBox','0 0 '+w+' '+(h+48))
+ let svg=''
+ const text=(x,y,t)=>'<text x="'+x+'" y="'+y+'" text-anchor="middle" font-size="12" fill="#435c69">'+t+'</text>'
+ for(let n=0;n<=4;n++){
+  svg+='<path d="M38 '+y(n/4)+'H'+(w-18)+'" stroke="#d6e4e6"/>'+text(16,y(n/4)+4,f(n/4,2))
+ }
+ for(let j=0;j<rows.length;j+=(w<530?8:4))svg+=text(x(j),h+33,f(rows[j].t-rows[0].t,1)+' s')
+ const j=Number($('frame').value), r=rows[j]
+ svg+='<path d="M'+x(j)+' 12v'+h+'" stroke="#486673" stroke-dasharray="3 4"/>'
+ const out=$('values')
+ out.replaceChildren()
+ function reading(t,c){const span=document.createElement('span');span.textContent=t;span.style.color=c;out.append(span)}
+ reading('源时间 '+f(r.t)+' s','#183a47')
+ for(const [k,label,color,dash] of series){
+  if(!$(k).checked)continue
+  let path='',start=true
+  rows.forEach((v,n)=>{if(v[k]==null){start=true;return}path+=(start?'M':'L')+x(n)+' '+y(v[k]);start=false})
+  svg+='<path d="'+path+'" stroke="'+color+'" stroke-width="2.5" stroke-dasharray="'+dash+'" fill="none" stroke-linejoin="round"/>'
+  if(r[k]!=null)svg+='<circle cx="'+x(j)+'" cy="'+y(r[k])+'" r="4" fill="'+color+'" stroke="white"/>'
+  reading(label+' '+f(r[k]),color)
+ }
+ reading('回放延迟 '+f(r.delay,2)+' ms','#486673')
+ plot.innerHTML=svg
+}
+$('prev').onclick=()=>change(i-1)
+$('next').onclick=()=>change(i+1)
+$('trial').onchange=e=>change(Number(e.target.value))
+$('frame').oninput=draw
+$('plot').onpointerdown=e=>{
+ const rect=$('plot').getBoundingClientRect()
+ $('frame').value=Math.round((e.clientX-rect.left-38)/(rect.width-56)*Number($('frame').max))
+ draw()
+}
+window.addEventListener('resize',draw)
+change(0)
+</script>
+</html>

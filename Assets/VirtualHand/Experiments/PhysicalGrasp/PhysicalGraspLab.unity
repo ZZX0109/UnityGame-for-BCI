@@ -2750,6 +2750,7 @@ GameObject:
   - component: {fileID: 707713676}
   - component: {fileID: 707713678}
   - component: {fileID: 707713679}
+  - component: {fileID: 707713680}
   m_Layer: 0
   m_Name: PhysicalGraspLabDriver
   m_TagString: Untagged
@@ -2757,6 +2758,24 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
+--- !u!114 &707713680
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 707713675}
+  m_Enabled: 0
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1ebf65c15e664e43a91a74dbf7ebff57, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  predictionPath: Replays/eeg/eeg_S002_predictions.jsonl
+  run:
+  speed: 1
+  openGrip: 0
+  restGrip: 0.5
+  closeGrip: 1
 --- !u!114 &707713676
 MonoBehaviour:
   m_ObjectHideFlags: 0

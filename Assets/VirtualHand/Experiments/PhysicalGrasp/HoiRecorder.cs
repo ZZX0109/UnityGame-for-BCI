@@ -141,6 +141,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         Frame prior;
         public void Replay(string path)
         {
+            if (lab && lab.EegOwnsRightFingers) { ReplayEndReason="eeg_active"; return; }
             End();
             prior=null;
             ReplayEndReason="";

@@ -310,6 +310,40 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         public bool ManualMode => _manualDesk != null;
         public bool ManualContactReady => _manualContactReady;
         public BilateralUpperLimbController ManualArms => _manualDesk?.Arms;
+        internal EegHandPlayback EegInput { get; set; }
+        public bool EegOwnsRightFingers => EegInput && (EegInput.Waiting || EegInput.HasControl);
+        internal bool PresetBusy => ActiveTraining || (_recorder && _recorder.Replaying) || externalExperimentControl || _manualStepRequested ||
+            _stepThroughPhase || (autoRun && !_autoComplete);
+        internal bool TryReadRightClearance(out int id, out float clearance)
+        {
+            id = 0;
+            clearance = float.PositiveInfinity;
+            if (ManualContactReady)
+                foreach (var target in _manualDesk.Targets)
+                    if (target && contactDriver.TryGetManualGraspProximity(
+                        FingerContactHand.Right, target.objectId, out var observation) &&
+                        observation.MinimumSkinDistanceM < clearance &&
+                        !float.IsInfinity(observation.MinimumSkinDistanceM))
+                    {
+                        id = target.objectId;
+                        clearance = observation.MinimumSkinDistanceM;
+                    }
+            if (id != 0) return true;
+            clearance = 0;
+            return false;
+        }
+        internal bool HasGrasp
+        {
+            get
+            {
+                if (executor && executor.ActiveBindingCount > 0) return true;
+                var host = contactDriver ? contactDriver.ActiveGraspHost : null;
+                if (!host) return false;
+                foreach (var target in ManualMode ? _manualDesk.Targets : targets)
+                    if (target && host.TryGetGraspOwner(target.objectId, out _)) return true;
+                return false;
+            }
+        }
         public bool ManualSideView
         {
             get => _manualSideView;
@@ -373,6 +407,9 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             if (ManualMode)
             {
                 TickManualMode();
+                // Both the arm route (-20) and this desk's contact step (+10)
+                // have now run. Observe the actual hand before the next command.
+                if (EegInput) EegInput.ObserveHand();
                 return;
             }
             if (externalExperimentControl)
@@ -510,6 +547,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             ManualContactReady && IsDeskHand(side) && _manualDesk.TryNudgeWrist(side, offset);
 
         public bool TrySetManualGripPose(SeatedHandSide side, int objectId, ManualGripPose? pose) =>
+            !(side == SeatedHandSide.Right && EegOwnsRightFingers) &&
             ManualContactReady && IsDeskHand(side) && _manualDesk.SetFingerShape(side, objectId, pose);
 
         public bool TryGetManualPropAim(SeatedHandSide side, int objectId, ManualGripPose pose, out Vector3 wristOffset)
@@ -531,6 +569,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         {
             if (!ManualMode)
                 return;
+            if (EegInput) EegInput.DeskClosing();
             ManualStopping?.Invoke();
             contactDriver.EndManualGrasp();
             executor.ReleaseAll();
@@ -2021,6 +2060,14 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             else if (mode == 1 && ManualMode)
                 UsePresetMode();
 
+            if (TryGetComponent<EegHandPlayback>(out var eeg))
+            {
+                bool showEeg = GUILayout.Toggle(eeg.enabled, eeg.Recording?.IsEcog == true
+                    ? "ECoG · 右手离线回放" : eeg.Recording?.IsDigitCommand == true
+                    ? "EEG · 单指伸展指令" : "EEG · 右手离线回放");
+                if (showEeg != eeg.enabled) eeg.enabled = showEeg;
+            }
+
             if (ManualMode)
                 DrawManualDeskControls();
             else
@@ -2086,10 +2133,14 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             _manualScroll = GUILayout.BeginScrollView(_manualScroll,
                 GUILayout.MaxHeight(Mathf.Max(150f, Screen.height - 215f)));
             GUILayout.BeginHorizontal();
+            bool lockFingers = _activeHand == SeatedHandSide.Right && EegOwnsRightFingers;
+            bool previousGui = GUI.enabled;
+            GUI.enabled = previousGui && !lockFingers;
             if (GUILayout.Button("张开"))
                 TrySetManualGripPose(_activeHand, objectId, null);
             if (GUILayout.Button("合拢"))
                 TrySetManualGripPose(_activeHand, objectId, pose);
+            GUI.enabled = previousGui;
             if (GUILayout.Button(ManualSideView ? "切俯视" : "切侧视"))
                 ManualSideView = !ManualSideView;
             if (GUILayout.Button("复位桌面"))
@@ -2105,7 +2156,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 GUILayout.Label("腕与前臂");
                 _showArmJoints = GUILayout.Toggle(_showArmJoints, "同时显示肩和肘");
                 DrawDeskJoints();
-                for (int i = 0; i < DeskFingers.Length; i++)
+                if (lockFingers) GUILayout.Label("离线预测正在控制右手手指，停止回放后可手动调整。");
+                for (int i = 0; !lockFingers && i < DeskFingers.Length; i++)
                 {
                     float previous = ManualArms.GetHandControlValue(_activeHand, i);
                     float next = DeskSlider(DeskFingers[i], previous, 0f, 1f);
