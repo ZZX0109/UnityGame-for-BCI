@@ -600,21 +600,29 @@ namespace Neuralife.VirtualHand.PlayTests.R19
                         yield return MoveDeskHand(desk,giver,Vector3.forward);
                         Assert.True(host.TryGetGraspOwner(id,out hand) && hand==original,"lost advancing");
                     }
+                // Turn the loaded wrist before crossing the midline to stay inside the elbow workspace.
+                if(id==407)
+                    for(int n=0;n<6;n++)
+                    {
+                        Assert.True(desk.TryYawManualWrist(giver,across.x*5),"giver yaw "+n+" "+desk.ManualArms.LastAdmissionError);
+                        yield return new WaitForSeconds(.22f);
+                        Assert.True(host.TryGetGraspOwner(id,out hand) && hand==original,"lost turning");
+                    }
                 int steps=Mathf.RoundToInt(Mathf.Abs(item.transform.position.x)/.02f);
                 for(int i=0;i<steps;i++)
                 {
-                    Assert.True(desk.TryNudgeManualWrist(giver,across*.02f),"handover approach");
+                    Assert.True(desk.TryNudgeManualWrist(giver,across*.02f),"handover approach "+i+" "+desk.ManualArms.LastAdmissionError);
                     yield return new WaitForSeconds(.33f);
                     Assert.True(host.TryGetGraspOwner(id,out hand) && hand==original,"lost in transport");
                 }
                 Assert.True(desk.TrySetManualGripPose(take,id,null));
                 if(id!=406)
-                    for(int n=0;n<7;n++)
+                    for(int n=0;n<(id==404?9:6);n++)
                     {
                         Assert.True(desk.TryYawManualWrist(take,take==SeatedHandSide.Left?5:-5),"receiver yaw "+n);
                         yield return new WaitForSeconds(.18f);
                     }
-                yield return AlignDeskHand(desk,take,id,grip);
+                yield return AlignDeskHand(desk,take,id,grip,2);
                 Assert.True(desk.TrySetManualGripPose(take,id,grip));
                 yield return new WaitForSeconds(.6f);
                 Assert.True(host.TryGetGraspOwner(id,out hand) && hand==original,"premature transfer");
@@ -865,13 +873,14 @@ namespace Neuralife.VirtualHand.PlayTests.R19
         }
 
         static IEnumerator AlignDeskHand(PhysicalGraspLabDriver driver, SeatedHandSide side, int objectId,
-            ManualGripPose pose = ManualGripPose.Pinch)
+            ManualGripPose pose = ManualGripPose.Pinch,int passes=1)
         {
             // Follow the on-screen axes with the same discrete steps as the buttons.
             Assert.That(driver.TryGetManualPropAim(side, objectId, pose, out var initial), Is.True);
             var axes = initial.y > 0.001f
                 ? new[] { Vector3.right, Vector3.up, Vector3.forward }
                 : new[] { Vector3.right, Vector3.forward, Vector3.up };
+            for(int pass=0;pass<passes;pass++)
             foreach (Vector3 axis in axes)
             {
                 for (int attempt = 0; attempt < 15; attempt++)
