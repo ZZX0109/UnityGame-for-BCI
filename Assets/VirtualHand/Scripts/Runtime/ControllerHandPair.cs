@@ -12,7 +12,10 @@ namespace Neuralife.VirtualHand
         public Transform trackingOrigin;
         [Tooltip("Seated body midline: position is a point on the plane and right is its normal.")]
         public Transform sagittalPlane;
-        public enum PoseSource { Hidden, Controller, Mirror, Provider }
+        public enum PoseSource { Hidden, Controller, Mirror, Provider, DesktopRig }
+        // Opt in per desktop host only. Never expose a model wrist as a measurement.
+        public Transform DesktopLeftMount { get; set; }
+        public Transform DesktopRightMount { get; set; }
         public PoseSource LeftSource { get; private set; }
         public PoseSource RightSource { get; private set; }
 
@@ -112,6 +115,17 @@ namespace Neuralife.VirtualHand
             // A pending mirror is updated directly below. Avoid deactivating then reactivating its mesh every frame.
             if (displayMode == SeatedHandDisplayMode.Mirror && sagittalPlane && origin &&
                 operatingHand != SeatedHandSide.Unspecified && side != operatingHand) return PoseSource.Hidden;
+            var model = side == SeatedHandSide.Left ? DesktopLeftMount : DesktopRightMount;
+            if (model && hand && !sample.tracked && displayMode != SeatedHandDisplayMode.Mirror && wrist.trackingSpace)
+            {
+                var space = wrist.trackingSpace;
+                // Match the calibrated Elena mount, not the avatar's raw arm-bone basis.
+                var rotation = model.rotation * Quaternion.Inverse(hand.transform.rotation);
+                var anchor = model.position + rotation * (wrist.transform.position - hand.transform.position);
+                var localPose = new Pose(space.InverseTransformPoint(anchor),
+                    Quaternion.Inverse(space.rotation) * rotation * wrist.transform.rotation);
+                return wrist.ApplyRigPose(localPose, ShouldDisplayHand(side)) ? PoseSource.DesktopRig : PoseSource.Hidden;
+            }
             if (!wrist.ApplyTrackedPose(sample.pose, sample.tracked && ShouldDisplayHand(side))) return PoseSource.Hidden;
             ApplyGrip(side, side, hand, controls, sample.grip);
             return PoseSource.Controller;

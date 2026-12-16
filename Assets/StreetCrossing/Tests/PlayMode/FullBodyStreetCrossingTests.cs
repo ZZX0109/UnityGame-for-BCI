@@ -367,14 +367,23 @@ namespace StreetCrossing.Tests.PlayMode
                     bool left = sideSigns[i] < 0;
                     Transform wrist = left ? pose.leftWrist : pose.rightWrist;
                     Assert.NotNull(wrist, (left ? "Left" : "Right") + " wrist bone is missing.");
-                    var handBones = wrist.GetComponentsInChildren<Transform>(true);
+                    // The bilateral runtime renders the routed hands in first person.
+                    // Sample the visible mesh and its own bones, never a hidden body duplicate.
+                    Assert.IsTrue(binding.IsUpperLimbRuntimeReady);
+                    var hand = left ? binding.DesktopShowcase.leftHand : binding.DesktopShowcase.rightHand;
+                    Assert.NotNull(hand);
+                    Assert.AreEqual(left, hand.IsMirrored);
+                    Assert.IsTrue(hand.transform.IsChildOf(binding.UpperLimbHandsInstance.transform));
+                    var handBones = hand.GetComponentsInChildren<Transform>(true);
                     Transform palm = handBones.Single(t => t.name == "hand.R_02");
                     Transform fingertip = handBones.Single(t => t.name == "middle_tip.R_045");
-                    var aligner = palm.GetComponentInParent<ElenaWristAligner>();
+                    var aligner = wrist.GetComponentInChildren<ElenaWristAligner>(true);
                     Assert.NotNull(aligner, (left ? "Left" : "Right") + " Elena hand alignment root is missing.");
-                    handRenderers[i] = aligner.GetComponentInChildren<SkinnedMeshRenderer>(true);
+                    Assert.IsFalse(aligner.GetComponentInChildren<SkinnedMeshRenderer>(true).enabled,
+                        "Body and routed hands must not render together.");
+                    handRenderers[i] = hand.GetComponentInChildren<SkinnedMeshRenderer>(true);
                     Assert.NotNull(handRenderers[i], (left ? "Left" : "Right") + " skinned hand mesh is missing.");
-                    Assert.IsTrue(handRenderers[i].enabled, (left ? "Left" : "Right") + " skinned hand mesh is disabled.");
+                    Assert.IsTrue(handRenderers[i].enabled && handRenderers[i].gameObject.activeInHierarchy, (left ? "Left" : "Right") + " skinned hand mesh is disabled.");
 
                     Vector3 wristViewport = eye.WorldToViewportPoint(palm.position);
                     Vector3 tipViewport = eye.WorldToViewportPoint(fingertip.position);

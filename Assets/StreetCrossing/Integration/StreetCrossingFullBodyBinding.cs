@@ -268,7 +268,15 @@ namespace StreetCrossing.Integration
             _firstPerson = true;
 
             PrimeBaseline(PlayerRoot.position, PlayerRoot.forward);
-            EnsureUpperLimbRuntime();
+            if (EnsureUpperLimbRuntime() && !PicoXR.Requested)
+            {
+                // Joint zero means straight. Seed this host once from the visible
+                // pose so the first FK tick does not straighten both elbows.
+                if (Adapter.poseController.TryGetUpperLimbGeometry(SeatedHandSide.Left, out var left))
+                    UpperLimbController.leftTarget.elbowFlexionDeg = left.restElbowFlexionDeg;
+                if (Adapter.poseController.TryGetUpperLimbGeometry(SeatedHandSide.Right, out var right))
+                    UpperLimbController.rightTarget.elbowFlexionDeg = right.restElbowFlexionDeg;
+            }
             return true;
         }
 
@@ -383,6 +391,15 @@ namespace StreetCrossing.Integration
             Array.Copy(leftRenderers, 0, _embeddedHandRenderers, 0, leftRenderers.Length);
             Array.Copy(rightRenderers, 0, _embeddedHandRenderers, leftRenderers.Length, rightRenderers.Length);
             _overlayHandRenderers = UpperLimbHandsInstance.GetComponentsInChildren<Renderer>(true);
+            // The avatar already has clothed forearms. Drawing the standalone
+            // cuffs on top causes an intersecting second sleeve when looking down.
+            foreach (var renderer in _overlayHandRenderers)
+                if (renderer.name == "Woven wrist cuff") renderer.enabled = false;
+            if (!PicoXR.Requested && UpperLimbHandsInstance.TryGetComponent(out ControllerHandPair pair))
+            {
+                pair.DesktopLeftMount = leftHand.GetComponentInChildren<HandRigDriver>(true)?.transform;
+                pair.DesktopRightMount = rightHand.GetComponentInChildren<HandRigDriver>(true)?.transform;
+            }
             _embeddedHandRendererDefaults = CaptureEnabledStates(_embeddedHandRenderers);
             _overlayHandRendererDefaults = CaptureEnabledStates(_overlayHandRenderers);
             _upperLimbRendererCacheReady = _embeddedHandRenderers.Length > 0 && _overlayHandRenderers.Length > 0;
