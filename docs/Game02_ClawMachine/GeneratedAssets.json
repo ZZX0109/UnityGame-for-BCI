@@ -36,5 +36,5 @@
   "Assets/ClawMachine/Scenes/ClawMachineScene.unity": "3c805b3bc4237f18cbf11b1a14a47451349d1c30ff6dc2e5d672f1368e1358ef",
   "Assets/ClawMachine/Scripts/ClawMachine.Runtime.asmdef": "c4952c0c40e9847b26937eb0804063d6162f30f62c110c119b3b1c81a480ff57",
   "Assets/ClawMachine/Tests/EditMode/ClawMachine.EditModeTests.asmdef": "5efbced96684890422d41c345908c33491b93e35441ef2667f257aedc6fb5b90",
-  "Assets/ClawMachine/Tests/PlayMode/ClawMachine.PlayModeTests.asmdef": "aa070ded41bf457a283d395ca0337b87d33889a0698ced310a999ade9c285f1c"
+  "Assets/ClawMachine/Tests/PlayMode/ClawMachine.PlayModeTests.asmdef": "c1b8539970b9127e19b1d9f2efedd5b379d804511e409f862c63643d87fb8b5e"
 }

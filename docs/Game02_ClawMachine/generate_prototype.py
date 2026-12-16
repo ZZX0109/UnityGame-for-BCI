@@ -505,7 +505,7 @@ def build():
         'Scripts/ClawMachine.Runtime.asmdef':dict(name='ClawMachine.Runtime',rootNamespace='ClawMachine',references=['Unity.TextMeshPro','Unity.ugui','Neuralife.PicoXR'],autoReferenced=True),
         'Editor/ClawMachine.Editor.asmdef':dict(name='ClawMachine.Editor',rootNamespace='ClawMachine.Editor',references=['ClawMachine.Runtime','Unity.TextMeshPro','Unity.ugui','BCIShared.TMP.Editor'],includePlatforms=['Editor']),
         'Tests/EditMode/ClawMachine.EditModeTests.asmdef':dict(name='ClawMachine.EditModeTests',references=['ClawMachine.Runtime','ClawMachine.Editor','ClawMachine.TestDrivers','UnityEngine.TestRunner','UnityEditor.TestRunner','Unity.TextMeshPro','Unity.ugui'],includePlatforms=['Editor'],overrideReferences=True,precompiledReferences=['nunit.framework.dll'],autoReferenced=False,defineConstraints=['UNITY_INCLUDE_TESTS']),
-        'Tests/PlayMode/ClawMachine.PlayModeTests.asmdef':dict(name='ClawMachine.PlayModeTests',references=['ClawMachine.Runtime','UnityEngine.TestRunner','UnityEditor.TestRunner','Unity.TextMeshPro','Unity.ugui'],overrideReferences=True,precompiledReferences=['nunit.framework.dll'],autoReferenced=False,defineConstraints=['UNITY_INCLUDE_TESTS'])}
+        'Tests/PlayMode/ClawMachine.PlayModeTests.asmdef':dict(name='ClawMachine.PlayModeTests',references=['ClawMachine.Runtime','UnityEngine.TestRunner','UnityEditor.TestRunner','Unity.TextMeshPro','Unity.ugui','Neuralife.PicoXR'],overrideReferences=True,precompiledReferences=['nunit.framework.dll'],autoReferenced=False,defineConstraints=['UNITY_INCLUDE_TESTS'])}
     for path,data in assemblies.items():output(path,json.dumps(data,indent=2)+'\n')
 
 

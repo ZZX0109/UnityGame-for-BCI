@@ -68,7 +68,7 @@ def check():
     # Audit source requirements: configuration assets and dependencies, not gameplay proof.
     manifests=json.loads((ROOT/'Packages/manifest.json').read_text(encoding="utf-8"))
     if manifests['dependencies'].get('com.unity.textmeshpro')!='3.0.6':errors.append('TMP must remain pinned3.0.6')
-    targets=[];seeds=[]
+    targets=[];seeds=[];ids=[]
     for name in ('C01','C02','C03','C04'):
         path=BASE/'Challenges'/f'{name}.asset'
         if not path.exists():errors.append('Missing challenge '+name);continue
@@ -76,9 +76,20 @@ def check():
         spawns=re.findall(r'^  - prizeId: (.+)$',data,re.M)
         if target not in spawns:errors.append(name+': target is not among configured spawns')
         if name!='C01' and len(spawns)<3:errors.append(name+': needs three configured prize choices')
+        ids.append(GUID.search(Path(str(path)+'.meta').read_text(encoding='utf-8')).group(1))
+        if name=='C02' and ('followUpTargetId: amber-fox' not in data or 'amber-fox' not in spawns):
+            errors.append('C02 must require the second prize, amber-fox')
+        if name=='C03' and ('carouselEnabled: 1' not in data or 'carouselRadius: 0.21' not in data):
+            errors.append('C03 must run on the rotating carousel')
         targets.append(target);seeds.append(re.search(r'^  seed: (.+)$',data,re.M).group(1))
         if 'failedAttemptResetPolicy: 0' not in data:errors.append(name+': failed attempt policy not declared')
-    if len(set(targets[:3]))!=3 or len(set(seeds))!=4:errors.append('C01-C03 targets must differ; all four challenge seeds must be distinct')
+    # The authored scene now binds three challenges. C04 is the original carousel asset.
+    scene=(BASE/'Scenes/ClawMachineScene.unity').read_text(encoding='utf-8')
+    bound=re.search(r'^  challenges:\n((?:  - .+\n)+)',scene,re.M)
+    if not bound or GUID.findall(bound.group(1)) != ids[:3] or len(set(ids))!=4:
+        errors.append('Only C01, C02, C03 must be assigned, in order, retaining the distinct C04 asset')
+    if targets!=['mint-parcel','cloud-bunny','cloud-bunny','cloud-bunny'] or len(set(seeds[:3]))!=3:
+        errors.append('Unexpected target sequence or repeated seed among the three live challenges')
     carousel=(BASE/'Challenges/C04.asset').read_text(encoding='utf-8')
     if 'carouselEnabled: 1' not in carousel or 'carouselRadius: 0.21' not in carousel:
         errors.append('C04 must enable the reachable rotating target carousel')

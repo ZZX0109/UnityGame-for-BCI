@@ -63,6 +63,41 @@ def package_asset_guids(root, errors):
     return {TMP_SETTINGS_GUID}
 
 
+def resolved_script_guids(root):
+    """Resolve only locked UPM scripts from this checkout. Stale caches are not evidence."""
+    try:
+        packages = root / "Packages"
+        declared = json.loads((packages / "manifest.json").read_text(encoding="utf-8-sig"))["dependencies"]
+        locked = json.loads((packages / "packages-lock.json").read_text(encoding="utf-8-sig"))["dependencies"]
+    except (OSError, ValueError, KeyError, TypeError):
+        return
+    for name, entry in locked.items():
+        if not isinstance(entry, dict) or not re.fullmatch(r"[A-Za-z0-9_.-]+", name):
+            continue
+        source, version = entry.get("source"), entry.get("version")
+        if name == "com.unity.textmeshpro" or not version:
+            continue  # TMP_Settings is checked separately, including source-only checkouts.
+        if source == "embedded":
+            package = packages / name
+        elif source in {"builtin", "registry", "git"} and declared.get(name) == version:
+            revision = entry.get("hash", "")[:10] if source == "git" else version
+            if not re.fullmatch(r"[A-Za-z0-9_.-]+", revision):
+                continue
+            package = root / "Library" / "PackageCache" / (name + "@" + revision)
+        else:
+            continue
+        if not (package / "package.json").is_file():
+            continue
+        descriptor = json.loads((package / "package.json").read_text(encoding="utf-8-sig"))
+        if descriptor.get("name") != name or (source == "registry" and descriptor.get("version") != version):
+            continue
+        for meta in package.rglob("*.cs.meta"):
+            if meta.with_suffix("").is_file():
+                match = re.search(r"^guid:\s*([0-9a-f]{32})\s*$", meta.read_text(encoding="utf-8-sig"), re.M)
+                if match:
+                    yield match.group(1)
+
+
 def check_project(root):
     root = Path(root)
     errors = []
@@ -116,6 +151,7 @@ def check_project(root):
             errors.append(f"Missing meta: {rel}")
 
     package_guids = package_asset_guids(root, errors)
+    package_guids.update(resolved_script_guids(root))
     sources = list(assets.rglob("*")) + list((root / "ProjectSettings").glob("*"))
     for path in sources:
         if not path.is_file() or path.suffix not in SERIALIZED:
