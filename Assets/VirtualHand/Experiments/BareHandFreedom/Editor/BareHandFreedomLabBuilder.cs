@@ -195,7 +195,7 @@ namespace Neuralife.VirtualHand.Editor
                 PlayerSettings.defaultScreenHeight = 720;
                 report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
                 {
-                    scenes = new[] { ScenePath },
+                    scenes = new[] { ScenePath, DualArmsScenePath, ContactScene },
                     target = BuildTarget.StandaloneWindows64,
                     locationPathName = output
                 });
@@ -261,6 +261,9 @@ namespace Neuralife.VirtualHand.Editor
             floor.sharedMesh=disk.GetComponent<MeshFilter>().sharedMesh;
             if(!EditorSceneManager.SaveScene(scene,ContactScene,true)) throw new InvalidOperationException(ContactScene);
         }
+
+        public static void BuildCup() => BuildPicoScene(ContactScene,
+            "com.neuralife.barehandfreedomlab.cup","Neuralife Cup","Cup.apk");
 
         static void BuildPicoScene(string scenePath, string packageName, string productName, string apkName)
         {

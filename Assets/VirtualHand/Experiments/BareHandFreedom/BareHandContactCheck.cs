@@ -1,11 +1,13 @@
 using System;
 using System.IO;
+using Neuralife.VirtualHand.Interaction;
+using Neuralife.VirtualHand.Interaction.Grasp;
 using UnityEngine;
 using UnityEngine.XR.Hands;
 
 namespace Neuralife.VirtualHand
 {
-    // This package has no desktop grasp authority. All observations are read-only.
+    // Observation remains the default. Only the Cup player creates a movable copy.
     [DefaultExecutionOrder(200)]
     public sealed class BareHandContactCheck : MonoBehaviour
     {
@@ -94,11 +96,130 @@ namespace Neuralife.VirtualHand
         bool leftValid,rightValid;
         Vector3 origin;
         Quaternion rotation;
-        long originId;
+        long originId,previousEpoch=-1;
         BareHandTrackingSource Source=>lab.source;
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        static void SelectScene()
+        {
+            if(Application.isEditor || Application.platform!=RuntimePlatform.WindowsPlayer) return;
+            var args=Environment.GetCommandLineArgs();
+            int i=Array.IndexOf(args,"-nlScene");
+            if(i<0 || ++i>=args.Length) return;
+            string name=args[i];
+            if(name=="BareHandDualArmsLab" || name=="BareHandContactCheck")
+                UnityEngine.SceneManagement.SceneManager.LoadScene(name);
+        }
+
+        internal sealed class CupGrip
+        {
+            readonly FingerContactStateMachine contacts=new FingerContactStateMachine(.0008f,.0025f,2,1);
+            readonly BimanualGraspCoordinator coordinator=new BimanualGraspCoordinator();
+            readonly bool[] blocked=new bool[2];
+            readonly Vector3[] anchors=new Vector3[2];
+            public readonly int[] Masks=new int[2];
+            public int Owner {get;private set;}=-1;
+            public Vector3 Target {get;private set;}
+            Vector3 offset;
+            public void Sample(int h,bool valid,Vector3[] points,float[] gaps,Transform cup,double time)
+            {
+                var hand=(FingerContactHand)h;
+                int mask=0;
+                if(valid)
+                {
+                    Vector3 thumb=cup.InverseTransformPoint(points[0]);
+                    for(int i=0;i<5;i++)
+                    {
+                        var q=cup.InverseTransformPoint(points[i]);
+                        if(!(Mathf.Abs(q.y)<.05f && gaps[i]>=-.003f && gaps[i]<=.0025f &&
+                            q.x*q.x+q.z*q.z>.0375f*.0375f)) continue;
+                        if(i==0 || q.x*thumb.x+q.z*thumb.z<0) mask|=1<<i;
+                    }
+                }
+                if(!valid) blocked[h]=true;
+                else if(blocked[h]) {
+                    bool clear=true;
+                    for(int j=0;j<5;j++) clear &= gaps[j]>.006f;
+                    if(clear) blocked[h]=false;
+                }
+                // The pinch pair defines a stable anchor, never jump to a new centroid.
+                Masks[h]=blocked[h] || (mask&3)!=3 ? 0 : mask;
+                if(!valid || blocked[h]) { contacts.CancelHand(hand,time); return; }
+                // A voluntary opening must emit Up. Cancel is reserved for tracking loss.
+                if(Masks[h]==0) mask=0;
+                anchors[h]=(points[0]+points[1])*.5f;
+                for(int i=0;i<5;i++)
+                {
+                    Vector3 normal=Vector3.ProjectOnPlane(points[i]-cup.position,cup.up).normalized;
+                    contacts.Step(new FingerContactSample{Valid=true,Time=time,
+                        Hand=hand,Finger=(FingerContactFinger)i,ObjectId=601,SignedDistance=(mask&(1<<i))!=0?gaps[i]:.01f,
+                        Normal=normal,Point=cup.position+normal*.0375f+Vector3.Project(points[i]-cup.position,cup.up),
+                        TruthSource=FingerContactTruthSource.InferredContact});
+                }
+            }
+            public void Resolve(Vector3 position)
+            {
+                coordinator.ConsumeAuthorizedFrame(contacts.DrainEvents());
+                int next=coordinator.TryGetOwner(601,out var who)?(int)who:-1;
+                if(next>=0 && Masks[next]==0) next=-1;
+                if(next>=0 && next!=Owner) offset=position-anchors[next];
+                Owner=next;
+                Target=Owner<0?position:anchors[Owner]+offset;
+                if(Owner>=0 && (Target-position).sqrMagnitude>.025f*.025f)
+                {
+                    coordinator.ResetHand((FingerContactHand)Owner);
+                    blocked[Owner]=true;
+                    Owner=-1;
+                }
+            }
+        }
+        CupGrip grip;
+        Transform original;
+        Rigidbody body;
+        readonly Vector3[] points=new Vector3[5];
+        Vector3 rest;
+        [Serializable] sealed class Motion {
+            public string schema="cup-motion/1",source="XRHands/inferred",state;
+            public int step,owner,left,right;
+            public float lift,travel;
+            public Vector3 position,velocity;
+        }
+        internal static void ApplyGrip(CupGrip grip,Rigidbody body)
+        {
+            grip.Resolve(body.position);
+            if(grip.Owner>=0)
+                body.AddForce(Vector3.ClampMagnitude(2400f*(grip.Target-body.position)-75f*body.velocity,35f),ForceMode.Acceleration);
+        }
+        void Drive()
+        {
+            if(grip==null) return;
+            ApplyGrip(grip,body);
+            var d=body.position-rest;
+            float lift=body.position.y-.05f*Mathf.Abs(body.transform.up.y)-
+                .0375f*Vector3.ProjectOnPlane(body.transform.up,Vector3.up).magnitude-(rest.y-.05f);
+            float travel=Vector3.ProjectOnPlane(d,Vector3.up).magnitude;
+            writer.WriteLine(JsonUtility.ToJson(new Motion{step=step,owner=grip.Owner,left=grip.Masks[0],
+                right=grip.Masks[1],position=body.position,velocity=body.velocity,lift=lift,travel=travel,
+                state=grip.Owner<0?"free":lift<.01f?"held":travel<.05f?"lifted":"transported"}));
+        }
+
         void OnEnable()
         {
             writer=new StreamWriter(Path.Combine(Application.persistentDataPath,"contact-check-"+DateTime.UtcNow.Ticks+".ndjson"));
+            if(Application.identifier=="com.neuralife.barehandfreedomlab.cup" ||
+                Array.IndexOf(Environment.GetCommandLineArgs(),"-nlCup")>=0)
+            {
+                original=cup;
+                cup=Instantiate(original,original.parent,false);
+                cup.name="Cup 601 • dynamic";
+                original.gameObject.SetActive(false);
+                cup.GetComponentInChildren<MeshCollider>().convex=true;
+                body=cup.gameObject.AddComponent<Rigidbody>();
+                body.mass=.16f;
+                body.collisionDetectionMode=CollisionDetectionMode.ContinuousDynamic;
+                cup.SetParent(null,true);
+                rest=body.position;
+                grip=new CupGrip();
+            }
             origin=space.position; rotation=space.rotation;
             Application.onBeforeRender+=Render;
         }
@@ -107,6 +228,10 @@ namespace Neuralife.VirtualHand
             Application.onBeforeRender-=Render;
             if(overlayDrawn && lab && lab.dualArms) lab.dualArms.HideOverlay();
             overlayDrawn=false;
+            if(original) {
+                Destroy(cup.gameObject); cup=original; original=null; cup.gameObject.SetActive(true);
+                grip=null;
+            }
             writer?.Dispose();
             writer=null;
             if(baked) Destroy(baked);
@@ -136,15 +261,17 @@ namespace Neuralife.VirtualHand
         void FixedUpdate()
         {
             step++;
-            bool moved=space.position!=origin || space.rotation!=rotation;
+            bool moved=space.position!=origin || space.rotation!=rotation || (previousEpoch>=0 && previousEpoch!=Source.Epoch);
+            previousEpoch=Source.Epoch;
             if(moved){origin=space.position;rotation=space.rotation;originId++;}
             double now=Time.realtimeSinceStartupAsDouble;
             bool l=Source.LeftFresh && Timely(Source.Left,now);
             bool r=Source.RightFresh && Timely(Source.Right,now);
-            if(!moved && l==leftValid && r==rightValid && last==Source.DynamicSequence) return;
+            if(!moved && l==leftValid && r==rightValid && last==Source.DynamicSequence) { Drive(); return; }
             last=Source.DynamicSequence; leftValid=l;rightValid=r;
             Probe(0,Source.Left,Source.Right,l&&!moved,r&&!moved);
             Probe(1,Source.Right,Source.Left,r&&!moved,l&&!moved);
+            Drive();
             if(step%50==0) writer.Flush();
         }
         internal static bool Timely(BareHandJointFrame frame,double now)
@@ -187,7 +314,8 @@ namespace Neuralife.VirtualHand
                     row.radii[i]=radius;
                     // XR tip is a skin endpoint. Place the proxy centre towards its distal joint.
                     Vector3 center=Center(input,i,finger.position,radius);
-                    row.gaps[i]=CupGap(cup.InverseTransformPoint(space.TransformPoint(center)),radius);
+                    points[i]=space.TransformPoint(center);
+                    row.gaps[i]=CupGap(cup.InverseTransformPoint(points[i]),radius);
                     if(row.gaps[i]<.005f) approach=true;
                     for(int j=0;j<5;j++)
                     {
@@ -206,6 +334,8 @@ namespace Neuralife.VirtualHand
                 near[h]=approach;
             }
             else { near[h]=false;request[h]=false; }
+            if(grip!=null && (row.valid || !valid))
+                grip.Sample(h,row.valid && row.basis=="tip_sphere",points,row.gaps,cup,row.t);
             writer.WriteLine(JsonUtility.ToJson(row));
         }
     }

@@ -5,6 +5,65 @@ namespace Neuralife.VirtualHand
 {
     public class HoiTrackingTests
     {
+        [TestCase(0)] [TestCase(1)]
+        public void CupNeedsOppositionAndFreshReentry(int h)
+        {
+            var go=new GameObject("cup");
+            try {
+                var g=new BareHandContactCheck.CupGrip();
+                var v=new Vector3[5];
+                var gap=new float[]{0,0,1,1,1};
+                double t=0;
+                void Tick(bool ok=true) {
+                    g.Sample(h,ok,v,gap,go.transform,t+=.02);
+                    g.Resolve(go.transform.position);
+                }
+                v[0]=v[1]=Vector3.left*.045f;
+                Tick(); Tick(); Assert.AreEqual(-1,g.Owner);
+                v[1]=-v[0];
+                Tick(); Assert.AreEqual(-1,g.Owner);
+                Tick(); Assert.AreEqual(h,g.Owner);
+                v[0]+=Vector3.up*.006f; v[1]+=Vector3.up*.006f;
+                Tick(); Assert.That(g.Target.y,Is.EqualTo(.006f).Within(.0001f));
+                Tick(false); Tick(); Tick(); Assert.AreEqual(-1,g.Owner);
+                gap[0]=gap[1]=.02f; Tick();
+                gap[0]=gap[1]=0; Tick(); Tick(); Assert.AreEqual(h,g.Owner);
+                gap[1]=.03f; Tick(); Assert.AreEqual(-1,g.Owner);
+            } finally { Object.DestroyImmediate(go); }
+        }
+
+        [TestCase(0)] [TestCase(1)]
+        public void SimulatedLiftTransferRelease(int giver)
+        {
+            var previous=Physics.simulationMode;
+            Assert.IsEmpty(Object.FindObjectsOfType<Rigidbody>(),"Use an empty EditMode scene");
+            Physics.simulationMode=SimulationMode.Script;
+            var go=new GameObject("test cup");
+            var body=go.AddComponent<Rigidbody>();
+            try {
+                var g=new BareHandContactCheck.CupGrip();
+                var v=new Vector3[5];
+                var gap=new float[]{0,0,1,1,1};
+                for(int n=0;n<100;n++) {
+                    var p=Vector3.up*(.001f*Mathf.Min(50,n))+Vector3.forward*(.001f*Mathf.Max(0,n-25));
+                    v[0]=p+Vector3.left*.045f; v[1]=p+Vector3.right*.045f;
+                    for(int h=0;h<2;h++) {
+                        gap[1]=(h==giver?n<65:n>=58)?.0001f:.02f;
+                        g.Sample(h,true,v,gap,go.transform,n*.02+.01);
+                    }
+                    BareHandContactCheck.ApplyGrip(g,body);
+                    Physics.Simulate(.02f);
+                    if(n>2) Assert.AreEqual(n<65?giver:1-giver,g.Owner,"frame "+n);
+                }
+                Assert.Greater(body.position.y,.035f);
+                Assert.Greater(body.position.z,.055f);
+                g.Sample(1-giver,false,v,gap,go.transform,2.1);
+                BareHandContactCheck.ApplyGrip(g,body);
+                Assert.AreEqual(-1,g.Owner);
+                for(int i=0;i<10;i++) Physics.Simulate(.02f);
+                Assert.Less(body.position.y,0);
+            } finally { Object.DestroyImmediate(go); Physics.simulationMode=previous; }
+        }
         [Test] public void IgnoreBeforeRenderDuplicateAndRequireFreshPinch()
         {
             var gate=new BareHandContactCheck.Gate();
