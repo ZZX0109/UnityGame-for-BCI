@@ -16,12 +16,12 @@ namespace VRUsability.Tests
         [UnityTest]
         public IEnumerator RealMenuStartsAndResumesWithAWithoutControllerAim()
         {
-            bool preview = EditorPrefs.GetBool(PicoXR.PreviewKey, false);
+            bool preview = SessionState.GetBool(PicoXR.PreviewKey, false);
             var previousStore = FirstPersonSokoban.SaveSystem.SaveManager.Store;
             try
             {
                 FirstPersonSokoban.SaveSystem.SaveManager.Store = new FirstPersonSokoban.SaveSystem.InMemorySaveStore();
-                EditorPrefs.SetBool(PicoXR.PreviewKey, true);
+                SessionState.SetBool(PicoXR.PreviewKey, true);
                 yield return SceneManager.LoadSceneAsync("PuzzleScene", LoadSceneMode.Single);
                 var game = Object.FindObjectOfType<FirstPersonSokoban.Core.PuzzleGameManager>();
                 FirstPersonSokoban.Core.PuzzleGameManager.AutoPauseOnFocusLoss = false;
@@ -109,7 +109,7 @@ namespace VRUsability.Tests
                 Time.timeScale = 1;
                 FirstPersonSokoban.Core.PuzzleGameManager.AutoPauseOnFocusLoss = true;
                 FirstPersonSokoban.SaveSystem.SaveManager.Store = previousStore;
-                EditorPrefs.SetBool(PicoXR.PreviewKey, preview);
+                SessionState.SetBool(PicoXR.PreviewKey, preview);
                 Set("Ready", false); Set("HeadTracked", false); Set("RightTracked", false);
             }
         }
