@@ -14,6 +14,30 @@ function Resolve-NeuralifePath([string]$Location) {
     if (!(Test-Path -LiteralPath $Location)) { throw "找不到 $Location" }
     return (Get-Item -LiteralPath $Location).FullName
 }
+if ($manifest.scope -eq 'candidate') {
+    foreach ($item in $items) {
+        $folder = Split-Path -Parent (Join-Path $PSScriptRoot $item.exe)
+        $base = [IO.Path]::GetFileNameWithoutExtension($item.exe)
+        foreach ($part in @("$base.exe","UnityPlayer.dll",($base + "_Data/globalgamemanagers"))) {
+            if (!(Test-Path -LiteralPath (Join-Path $folder $part))) {
+                $item.status = "不可用，缺少 $part"
+                break
+            }
+        }
+    }
+}
+if (!$Module -and $manifest.scope -eq 'candidate') {
+    Write-Host 'NEURALIFE   |   演示工作台' -ForegroundColor Cyan
+    $groups = @($items | Group-Object product)
+    for ($i=0; $i -lt $groups.Count; ++$i) {
+        Write-Host ("[{0}] {1}   {2}" -f ($i+1), $groups[$i].Name, ($groups[$i].Group.status -join ' / '))
+    }
+    $number = [int](Read-Host '输入产品编号')
+    if ($number -lt 1 -or $number -gt $groups.Count) {throw '产品编号无效'}
+    $items = @($groups[$number-1].Group)
+    $interactive = $true
+    if ($items.Count -eq 1) { $Module = $items[0].id }
+}
 if (!$Module) {
     Write-Host 'Neuralife 本地版本' -ForegroundColor Cyan
     for ($i=0; $i -lt $items.Count; ++$i) {
@@ -26,6 +50,7 @@ if (!$Module) {
 }
 $entry = $items | Where-Object { $_.id -eq $Module }
 if (!$entry) { throw ('可选模块为 ' + ($items.id -join ', ')) }
+if ($manifest.scope -eq 'candidate' -and $entry.status -like '不可用*') {throw $entry.status}
 Write-Host $entry.how
 Write-Host $entry.tests
 Write-Host $entry.limits -ForegroundColor Yellow
@@ -62,10 +87,12 @@ if ($Editor) {
     $null = Resolve-NeuralifePath (Join-Path $working ([IO.Path]::GetFileNameWithoutExtension($program) + '_Data'))
     $null = Resolve-NeuralifePath (Join-Path $working 'UnityPlayer.dll')
     $arguments = @('-screen-fullscreen','0','-screen-width','1440','-screen-height','900')
-    if ($entry.playerSelector) { $arguments += @('-nlScene',$sceneName) }
+    if ($entry.id -eq 'tracking' -and $sceneName -eq 'Cup') {
+        $arguments += @('-nlCup','-nlScene','BareHandContactCheck')
+    } elseif ($entry.playerSelector) { $arguments += @('-nlScene',$sceneName) }
 }
 if ($DryRun) {
-    Write-Output ("OK {0} {1} {2}" -f $Module,$sceneName,$program)
+    Write-Output ("OK {0} {1} {2} {3}" -f $Module,$sceneName,$program,($arguments -join " "))
     return
 }
 Start-Process -FilePath $program -WorkingDirectory $working -ArgumentList $arguments -WindowStyle Normal

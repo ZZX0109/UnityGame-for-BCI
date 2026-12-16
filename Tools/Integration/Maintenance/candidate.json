@@ -1,0 +1,77 @@
+{
+  "modules": [
+    {
+      "id": "desktop",
+      "name": "虚拟手桌面",
+      "product": "虚拟手",
+      "exe": "Builds/desktop/NeuralifeDesktop.exe",
+      "scenes": [
+        "PhysicalGraspLab",
+        "NeuralifeUpperLimbLab",
+        "InHandManipulationLab",
+        "DexterousInputLab"
+      ],
+      "how": "鼠标选择手动抓握，先选道具，再移腕和合拢。新局选择交接方向，切到接手建立支撑再张开原手。复位桌面可重试。",
+      "limits": "桌面模拟，双向交接及掌内达标待人工复核。",
+      "project": "repair-desktop/UnityGame-for-BCI",
+      "remote": "integration/neuralife-desktop"
+    },
+    {
+      "id": "tracking",
+      "name": "PICO 裸手与双臂",
+      "product": "虚拟手",
+      "exe": "Builds/tracking/BareHandFreedomLab.exe",
+      "scenes": [
+        "BareHandFreedomLab",
+        "BareHandDualArmsLab",
+        "BareHandContactCheck",
+        "Cup"
+      ],
+      "how": "需要 OpenXR 手追踪。静态杯按 F7 对照骨架。Cup 从外侧用拇食指夹杯，松手释放，重启复位。头显安装包见 Builds/tracking。",
+      "limits": "杯为推断接触，肩肘为估算。无头显可能无手，PICO 真机待测。",
+      "project": "repair-tracking/UnityGame-for-BCI",
+      "remote": "integration/neuralife-tracking"
+    },
+    {
+      "id": "wheelchair",
+      "name": "虚拟轮椅",
+      "product": "虚拟轮椅",
+      "exe": "Builds/wheelchair/NeuralifeWheelchair.exe",
+      "scenes": [
+        "WheelchairIndoor"
+      ],
+      "how": "按住鼠标左键拖动摇杆。M 切换键盘，回中按 Enter 授权，WASD 驾驶，空格停车。DOCKED 后 C 入桌，N 选择，E 抬起，Q 下降，三杯归位后 C 离桌。重新启动可复位。",
+      "limits": "指令回放已验证，真人驾驶与 PICO 待测。",
+      "project": "repair-wheelchair/UnityGame-for-BCI",
+      "remote": "integration/neuralife-wheelchair"
+    },
+    {
+      "id": "glove",
+      "name": "康复手套",
+      "product": "康复手套",
+      "exe": "Builds/glove/Neuralife.exe",
+      "scenes": [
+        "NeuralifeRehabTrainingLab",
+        "NeuralifeGloveLab",
+        "NeuralifeHandAssessmentLab"
+      ],
+      "how": "选择手动模拟和训练项目，开始后空格屈指，松开张开，数字 1–5 分指。点重置重来。",
+      "limits": "五项模拟，未接 ZRH300。目标和估算不代表实测。",
+      "project": "repair-glove/UnityGame-for-BCI",
+      "remote": "integration/neuralife-glove"
+    },
+    {
+      "id": "rh5",
+      "name": "灵巧手",
+      "product": "灵巧手",
+      "exe": "Builds/rh5/InspireG2Lab.exe",
+      "scenes": [
+        "InspireG2Lab"
+      ],
+      "how": "五指抓取页选工件，点应用并复位，再选五指自主抓取。手动页可做八区探头自测。",
+      "limits": "仅离线仿真，不控制实体。",
+      "project": "repair-rh5/UnityGame-for-BCI",
+      "remote": "integration/neuralife-rh5"
+    }
+  ]
+}

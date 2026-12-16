@@ -11,20 +11,26 @@ def main():
     parser.add_argument("--fetch",action="store_true")
     args=parser.parse_args()
     seen=set()
-    for m in json.loads((args.root/"versions.json").read_text(encoding="utf8"))["modules"]:
+    manifest=json.loads((args.root/"versions.json").read_text(encoding="utf8"))
+    for m in manifest["modules"]:
         root=Path(m["project"])
+        if not root.is_absolute():root=Path.home()/".codex/worktrees"/root
+        if not root.is_dir():
+            print(m['name'],"checkout missing");continue
         print(m["name"],git(root,"status","-sb").splitlines()[0])
         if git(root,"rev-parse","HEAD")!=m["head"]:print("  INTEGRATION HEAD CHANGED")
         if git(root,"status","--porcelain","--untracked-files=no"):print("  TRACKED CHANGES")
         for item in m["inputs"]:
             path=Path(item.get("checkout") or root)
             common=git(path,"rev-parse","--path-format=absolute","--git-common-dir")
-            if args.fetch and common not in seen:
+            branch=item["branch"]
+            key=(common,branch)
+            if args.fetch and key not in seen:
                 url=git(path,"remote","get-url","origin")
                 if not url.lower().removesuffix(".git").endswith(("github.com:zzx0109/unitygame-for-bci","github.com/zzx0109/unitygame-for-bci")):
                     raise ValueError("Check origin before fetch")
-                git(path,"fetch","origin","--tags")
-                seen.add(common)
+                git(path,"fetch","--no-tags","origin","refs/heads/"+branch+":refs/remotes/origin/"+branch)
+                seen.add(key)
             branch=item["branch"]
             for kind,prefix in [("local","refs/heads/"),("origin","refs/remotes/origin/")]:
                 ref=prefix+branch
