@@ -160,6 +160,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 if(acrossBox)
                 {
                     // Leave the whole bar accessible from either side on a fresh exchange desk.
+                    if(i==0) offset=new Vector2(-.254f,.088f);
                     if(i==2) offset.x=0;
                     if(i==1) offset=new Vector2(-.246f,.26f);
                 }
