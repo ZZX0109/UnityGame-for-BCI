@@ -634,8 +634,14 @@ namespace Neuralife.VirtualHand.PlayTests.R19
             Debug.Log($"Turn {id} pronation {(take==SeatedHandSide.Right?arms.RightCurrent:arms.LeftCurrent).Get(4)} {w.position.ToString("F4")} {arms.IsGraspTableLimited(take)} {arms.CollisionMotionLimited}");
             if(id==407)
             {
-                Assert.True(arms.TrySetJointAngles(take,turn.With(3,goal.Get(3)+6f),out _,out _));
+                // Pass below the end face before rising into a wrap. Moving
+                // horizontally at final height would sweep through the solid cap.
+                var under=goal.With(3,goal.Get(3)-5f);
+                Assert.True(arms.TrySetJointAngles(take,under.With(1,20),out _,out _));
                 yield return new WaitForSeconds(1.8f);
+                Assert.True(arms.TrySetJointAngles(take,under,out _,out _));
+                yield return new WaitForSeconds(2.8f);
+                Debug.Log($"Under {id} {w.position.ToString("F4")} table {arms.IsGraspTableLimited(take)}");
             }
             Assert.True(arms.TrySetJointAngles(take,goal,out _,out _));
             for(int frame=0;frame<25 && Vector3.Distance(w.position,target)>.0004f;frame++)
@@ -703,7 +709,7 @@ namespace Neuralife.VirtualHand.PlayTests.R19
                     // Cartesian move at the limit of wrist deviation.
                     var arms=desk.ManualArms;
                     var held=giver==SeatedHandSide.Left?arms.LeftCurrent:arms.RightCurrent;
-                    Assert.True(arms.TrySetJointAngles(giver,held.With(0,held.Get(0)+4f),out _,out _));
+                    Assert.True(arms.TrySetJointAngles(giver,held.With(0,held.Get(0)+7f),out _,out _));
                     yield return new WaitForSeconds(.55f);
                     Assert.True(host.TryGetGraspOwner(id,out hand) && hand==original,"lost on shoulder lift");
                 }
