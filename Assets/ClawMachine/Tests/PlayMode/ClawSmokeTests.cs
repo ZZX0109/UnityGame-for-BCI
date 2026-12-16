@@ -347,7 +347,20 @@ namespace ClawMachine.Tests.PlayMode
             Assert.NotNull(game);
             game.SetInputSource(new QuietInput());
             Assert.IsTrue(game.SelectChallenge(0));
+            // Preserve the ordinary real-time run. An explicit second clock profile
+            // lets CI distinguish a render-loop stall from a PhysX regression.
+            float previousCapture = Time.captureDeltaTime;
+            if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-nlRender60") >= 0)
+                Time.captureDeltaTime = 1f / 60f;
+            try { yield return CheckGrabCycles(); }
+            finally { Time.captureDeltaTime = previousCapture; }
+        }
+
+        IEnumerator CheckGrabCycles()
+        {
             float globalDeadline = Time.realtimeSinceStartup + 600;
+            float simulationDeadline = Time.time + 600;
+            Debug.Log($"[ClawSoakClock] capture={Time.captureDeltaTime} fixed={Time.fixedDeltaTime} scale={Time.timeScale}");
             int previousSession = 0;
             for (int run = 0; run < 30; run++)
             {
@@ -365,12 +378,15 @@ namespace ClawMachine.Tests.PlayMode
                 float deadline = Mathf.Min(globalDeadline, Time.realtimeSinceStartup + 75);
                 while (task.Session.State != GraspState.Result && task.Session.State != GraspState.Error && Time.realtimeSinceStartup < deadline)
                     yield return null;
-                Assert.AreEqual(GraspState.Result, task.Session.State, "Real-time soak watchdog at grab " + run + "; " + task.Diagnostic);
+                Assert.AreEqual(GraspState.Result, task.Session.State,
+                    $"Real-time soak watchdog at grab {run}; t={Time.time} fixed={Time.fixedTime} scale={Time.timeScale} " +
+                    $"paused={task.Session.Paused} enabled={task.isActiveAndEnabled} frame={Time.frameCount} {task.Diagnostic}");
                 Assert.IsTrue(task.Session.Awarded, "Physical soak grab " + run + " failed: " + task.Session.Failure);
                 Assert.AreEqual(1, task.Session.AttemptId);
                 Assert.IsFalse(task.Gripper.IsHolding);
                 Assert.AreEqual(0, task.Gripper.GetComponents<FixedJoint>().Length);
                 Assert.Less(task.Driver.CurrentVelocity.sqrMagnitude, 0.000001f);
+                Assert.Less(Time.time, simulationDeadline, "600 simulation-second watchdog");
                 Debug.Log("Claw soak: completed physical grab " + (run + 1) + "/30.");
             }
             GraspState[] checkpoints = { GraspState.Approaching, GraspState.ContactDescent, GraspState.Closing,
@@ -409,6 +425,7 @@ namespace ClawMachine.Tests.PlayMode
                 Assert.Less(task.Prize.Body.angularVelocity.sqrMagnitude, 0.000001f);
                 yield return null;
                 Assert.AreEqual(0, task.Gripper.GetComponents<FixedJoint>().Length);
+                Assert.Less(Time.time, simulationDeadline, "600 simulation-second watchdog");
                 Debug.Log("Claw soak: completed interrupted reset " + (reset + 1) + "/20 at " + checkpoint + ".");
             }
             Assert.Less(Time.realtimeSinceStartup, globalDeadline, "The soak exceeded its total real-time budget.");
