@@ -33,7 +33,9 @@ class ReplayTests(unittest.TestCase):
     def test_device_coverage_excludes_proxies_and_stale_input(self):
         from pico_coverage import evidence
         rows = [sample(i/60) for i in range(12)]
-        rows.append(defaultdict(str,rows[-1],event='end'))
+        rows.insert(0,defaultdict(str,rows[0],event='begin',
+                    result='board_m=1.8;planned_ids=1|2|3|4|5|6|7|8|9'))
+        rows.append(defaultdict(str,rows[-1],event='end',result='complete'))
         for source in ('SimulatedMouse','HeadDirection','OpenXREye'):
             for row in rows:
                 row.update(source=source,source_time_s='0.2')
@@ -110,6 +112,107 @@ class ReplayTests(unittest.TestCase):
 
 
 
+class SegmentTests(unittest.TestCase):
+    @staticmethod
+    def trial(plan='1|2|3|4|5|6|7|8|9', retry='', points=2):
+        rows = [defaultdict(str, sample(0), event='begin',
+                 result=f'planned_ids={plan};retry_of={retry};board_m=1.8')]
+        for i in plan.split('|'):
+            for j in range(points):
+                r = sample(int(i)+j*.02, .1)
+                r.update(expected_id=i, source_time_s=r['time_s'])
+                rows.append(r)
+        rows.append(defaultdict(str, sample(10), event='end',result='complete;duration_s=10'))
+        for r in rows:
+            r.update(source='OpenXREye')
+        return rows
+
+    @staticmethod
+    def read_csv(rows):
+        import csv
+        import tempfile
+        from pathlib import Path
+        from analyze_gaze import read_file
+        header = set('saccade_candidate_s raw_target ivt idt hand hand_source target_id object_id result '
+                     'transition point_x point_y point_z world_deg_s'.split())
+        for r in rows:
+            header.update(r)
+        with tempfile.TemporaryDirectory() as folder:
+            p = Path(folder)/'synthetic.csv'
+            with p.open('w', newline='', encoding='utf-8') as f:
+                writer = csv.DictWriter(f, fieldnames=sorted(header))
+                writer.writeheader()
+                writer.writerows(rows)
+            return list(read_file(p))
+
+    def test_full_coverage_requires_begin_even_with_nine_fresh_regions(self):
+        from pico_coverage import evidence
+        rows = self.trial()
+        for m in (analyze(rows[1:]), self.read_csv(rows[1:])[0]):
+            self.assertTrue(m['complete_record'])
+            self.assertFalse(m['evaluable'])
+            self.assertFalse(m['full_nine'])
+            self.assertFalse(m['has_begin'] or m['metadata_ok'] or m['valid_segment'])
+            self.assertIn('missing_begin', m['segment_issues'])
+            self.assertEqual(m['samples'],18)
+            self.assertTrue(evidence([m])[3][1].startswith('0 '))
+        good = analyze(rows)
+        self.assertTrue(good['has_begin'] and good['metadata_ok'] and good['valid_segment'])
+        self.assertTrue(good['full_nine'] and good['evaluable'])
+        self.assertTrue(evidence([good])[3][1].startswith('1 '))
+
+    def test_boundaries_and_mixed_sources_preserve_diagnostics(self):
+        from pico_coverage import evidence
+        rows = self.trial()
+        for broken in (rows[:-1], rows[-1:], [rows[0],rows[-1]], rows+rows,
+                       rows[:-1]+[defaultdict(str,rows[-1],result='source_changed')]):
+            m = analyze(broken)
+            self.assertFalse(m['evaluable'] or m['full_nine'])
+            self.assertTrue(evidence([m])[3][1].startswith('0 '))
+        parts = self.read_csv(rows + rows)
+        self.assertEqual(len(parts),2)
+        self.assertFalse(analyze([dict(event='end',result='complete')])['valid_segment'])
+        self.assertTrue(evidence(parts)[3][1].startswith('2 '))
+        for key,value in [('task','Search'), ('source','HeadDirection')]:
+            mixed = self.trial()
+            mixed[5][key] = value
+            self.assertFalse(analyze(mixed)['valid_segment'])
+            parts = self.read_csv(mixed)
+            self.assertEqual(sum(x['samples'] for x in parts),18)
+            self.assertIn('inconsistent_'+key,parts[0]['segment_issues'])
+            self.assertTrue(all(not p['valid_segment'] for p in parts))
+            self.assertTrue(evidence(parts)[3][1].startswith('0 '))
+
+    def test_profile_quality_is_separate_from_grid_coverage(self):
+        rows = self.trial()
+        rows.insert(-1,defaultdict(str,rows[-1],event='region',expected_id='9',
+            result='profile_frames=100;tracked=95;independent=80;scored=77;excluded=60;fit=17'))
+        rows.insert(-1,defaultdict(str,rows[-1],event='profile_rejected',
+            result='profile_median_deg=12;profile_reason=median_error'))
+        m = analyze(rows)
+        self.assertTrue(m['full_nine'])
+        self.assertEqual(m['reported_profile']['regions']['9']['excluded'],60)
+        self.assertIn('质量未通过，median_error',page([m]))
+
+    def test_no_fabricated_plan_distance_or_full_retry(self):
+        from pico_coverage import evidence
+        for options in ('', 'board_m=1.8','planned_ids=1|1|3;board_m=1.8',
+                        'planned_ids=1|2|3|4|5|6|7|8|9;board_m=nan',
+                        'planned_ids=1|2|3|4|5|6|7|8|9;board_m=0',
+                        'planned_ids=1|2|3|4|5|6|7|8|9;board_m=oops'):
+            rows = self.trial()
+            rows[0]['result'] = options
+            m = analyze(rows)
+            self.assertFalse(m['metadata_ok'] or m['valid_segment'] or m['evaluable'])
+            self.assertIn('仅供复盘',page([m]))
+            self.assertTrue(evidence([m])[3][1].startswith('0 '))
+        retry = analyze(self.trial(retry='invalid.csv'))
+        self.assertTrue(retry['evaluable'])
+        self.assertFalse(retry['full_nine'])
+        self.assertTrue(evidence([retry])[3][1].startswith('0 '))
+        self.assertIn('补测 1 段',evidence([retry])[3][1])
+
+
 class QualityTests(unittest.TestCase):
     def test_duplicate_rendering_keeps_update_precision(self):
         for repeat in (1, 2):
@@ -166,7 +269,7 @@ class QualityTests(unittest.TestCase):
 
     def test_retry_is_not_full_coverage_and_stopped_is_not_complete(self):
         from pico_coverage import evidence
-        rows = [defaultdict(str,sample(0),event='begin',result='planned_ids=3|7;retry_of=first.csv')]
+        rows = [defaultdict(str,sample(0),event='begin',result='board_m=1.8;planned_ids=3|7;retry_of=first.csv')]
         for i in range(16):
             r = sample(i*.02)
             r.update(expected_id='3' if i<8 else '7',source_time_s=r['time_s'])

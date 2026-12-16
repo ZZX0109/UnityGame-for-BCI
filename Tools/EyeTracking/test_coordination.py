@@ -1,4 +1,4 @@
-"""Offline E3 regression with synthetic Unity event rows."""
+"""Offline contact and coordination regression with synthetic Unity event rows."""
 import unittest
 from collections import defaultdict
 
@@ -8,6 +8,93 @@ from analyze_gaze import analyze, interaction, page
 def row(event, t, *, task='ManualDesk', expected='A', target='', obj='', result='', **extra):
     return defaultdict(str, event=event, time_s=str(t), task=task, source='SimulatedMouse',
                        expected_id=expected, target_id=target, object_id=obj, result=result, **extra)
+
+
+class ContactEpisodeTests(unittest.TestCase):
+    @staticmethod
+    def event(t, episode=None, guess=None, hand="Left", obj="404", kind=None):
+        result = '' if episode is None else f'episode_id={episode}'
+        kind = kind or ('intent_result' if guess is None else 'intent_before_contact')
+        if guess is not None:
+            result += ';lead_s=0.15' if guess else ';abstain'
+        if kind=='contact_Up':
+            result += ';remaining=0'
+        return row(kind, t, hand=hand, obj=obj, target=guess or '', result=result, hand_source='MANUAL')
+
+    def test_closed_id_cannot_reopen_or_overwrite_a_new_contact(self):
+        emit = self.event
+        old = [emit(1,1,'405'),emit(1.1,1,kind='contact_Up'),emit(1.2,1,'404'),emit(1.45,1)]
+        self.assertTrue(interaction(old)['predictions'][0]['uncertain'])
+        fresh = [emit(1,1,'404'),emit(1.1,2,'405'),emit(1.2,1,'404'),emit(1.45,2)]
+        p, = interaction(fresh)['predictions']
+        self.assertEqual((p['episode_id'],p['status'],p['uncertain']),('2','mismatch',False))
+        self.assertAlmostEqual(p['contact_to_hold_s'],.35)
+
+    def test_malformed_episode_identity_cannot_score(self):
+        for field,invalid in [('hand_source',''),('hand',''),('hand','Unknown'),('object_id','  '),
+                              ('episode_id','-5'),('episode_id','0'),('episode_id','1.5'),('episode_id','01')]:
+            with self.subTest(field=field,invalid=invalid):
+                episode = invalid if field=='episode_id' else 8
+                rows = [self.event(1,episode,'404'),self.event(2,episode)]
+                if field!='episode_id':
+                    for r in rows:
+                        r[field] = invalid
+                stats = interaction(rows)
+                self.assertEqual(stats['prediction_summary']['scored'],0)
+                self.assertTrue(stats['predictions'][0]['uncertain'])
+
+    def test_unknown_remaining_count_bars_scoring_but_partial_release_keeps_start(self):
+        emit = self.event
+        for remaining in ('',';remaining=-1',';remaining=6',';remaining=1'):
+            with self.subTest(remaining=remaining):
+                up = emit(1.1,1,kind='contact_Up')
+                up['result'] = 'episode_id=1'+remaining
+                stats = interaction([emit(1,1,'405'),up,emit(1.2,1,'404'),emit(1.45,1)])
+                p, = stats['predictions']
+                self.assertEqual(p['uncertain'],remaining!=';remaining=1')
+                if not p['uncertain']:
+                    self.assertEqual(p['status'],'mismatch')
+                    self.assertAlmostEqual(p['contact_to_hold_s'],.45)
+
+    def test_old_multi_finger_record_does_not_rewrite_prediction(self):
+        emit = self.event
+        stats = interaction([emit(1, None, '405'),emit(1.4,None,'404'),emit(1.45)])
+        p, = stats['predictions']
+        self.assertEqual((p['status'],p['predicted']), ('mismatch','405'))
+        self.assertAlmostEqual(p['contact_to_hold_s'],.45)
+        self.assertTrue(p['uncertain'])
+        self.assertEqual(stats['prediction_summary']['scored'],0)
+
+    def test_lock_first_including_abstention_and_split_by_hand(self):
+        emit = self.event
+        stats = interaction([emit(1,1,'405'),emit(1,2,'',hand='Right'),
+                             emit(1.4,1,'404'),emit(1.4,2,'404',hand='Right'),
+                             emit(1.45,1),emit(1.46,2,hand='Right'),emit(1.5,1),
+                             emit(1.6,3,'404'),emit(1.8,3)])
+        a,b,c = stats['predictions']
+        self.assertEqual((a['episode_id'],a['status'],a['predicted']),('1','mismatch','405'))
+        self.assertAlmostEqual(a['contact_to_hold_s'],.45)
+        self.assertEqual((b['side'],b['predicted'],b['status']),('Right','','abstain'))
+        self.assertEqual((c['episode_id'],c['status']),('3','match'))
+        self.assertEqual(stats['prediction_summary'],dict(total=3,scored=2,matches=1,abstain=1,uncertain=0))
+
+    def test_missing_or_stale_start_is_not_an_eligible_prediction(self):
+        emit = self.event
+        stats = interaction([emit(1,1,'404'),emit(1.1,1,kind='contact_Up'),emit(1.2,1),
+                             emit(1.3,2,'404'),emit(1.4,2,hand='Right'),emit(1.5,3),
+                             emit(1.6,2,kind='trial_cancel'), emit(1.7,2)])
+        self.assertEqual(stats['prediction_summary']['scored'],0)
+        self.assertEqual(len(stats['predictions']),4)
+        self.assertTrue(all(p['uncertain'] for p in stats['predictions']))
+
+    def test_numbered_contact_after_all_fingers_leave_is_a_new_episode(self):
+        emit = self.event
+        rows = [emit(1,1,'405'),emit(1.01,1,kind='contact_Up'),
+                emit(1.02,2,'404'),emit(1.03,1,kind='contact_Up'),emit(1.05,2)]
+        c = interaction(rows)
+        p, = c['predictions']
+        self.assertEqual((p['status'],p['episode_id'],p['uncertain']),('match','2',False))
+        self.assertAlmostEqual(p['contact_to_hold_s'],.03)
 
 
 class CoordinationTests(unittest.TestCase):

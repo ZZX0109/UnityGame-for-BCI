@@ -1,0 +1,364 @@
+{
+  "provenance": "Synthetic Unity tests, not headset trials",
+  "baseline": "7688ae4c174e02226b0164ddc3138bb672f4a407",
+  "tests": {
+    "quality-before": {
+      "total": "2",
+      "passed": "0",
+      "failed": "2",
+      "skipped": "0"
+    },
+    "review-play": {
+      "total": "7",
+      "passed": "7",
+      "failed": "0",
+      "skipped": "0"
+    },
+    "review-edit-clean": {
+      "total": "33",
+      "passed": "33",
+      "failed": "0",
+      "skipped": "0"
+    }
+  },
+  "segments": [
+    {
+      "task": "ManualDesk",
+      "source": "HeadDirection",
+      "samples": 5091,
+      "complete_record": true,
+      "has_begin": true,
+      "metadata_ok": true,
+      "valid_segment": true,
+      "end_reason": null,
+      "evaluable": false,
+      "prediction_summary": {
+        "total": 1,
+        "scored": 0,
+        "matches": 0,
+        "abstain": 1,
+        "uncertain": 0
+      }
+    },
+    {
+      "task": "NinePoints",
+      "source": "HeadDirection",
+      "samples": 31193,
+      "complete_record": true,
+      "has_begin": true,
+      "metadata_ok": true,
+      "valid_segment": true,
+      "end_reason": "complete",
+      "evaluable": false,
+      "full_nine": false,
+      "missing_ids": [
+        "3",
+        "7"
+      ],
+      "reported_profile": {
+        "regions": {
+          "1": {
+            "profile_frames": 1390,
+            "tracked": 1390,
+            "independent": 1390,
+            "scored": 1390,
+            "excluded": 1390,
+            "fit": 0
+          },
+          "2": {
+            "profile_frames": 1284,
+            "tracked": 1284,
+            "independent": 1284,
+            "scored": 1284,
+            "excluded": 1284,
+            "fit": 0
+          },
+          "3": {
+            "profile_frames": 1264,
+            "tracked": 1264,
+            "independent": 1264,
+            "scored": 0,
+            "excluded": 0,
+            "fit": 0
+          },
+          "4": {
+            "profile_frames": 1135,
+            "tracked": 1135,
+            "independent": 1135,
+            "scored": 1135,
+            "excluded": 1135,
+            "fit": 0
+          },
+          "5": {
+            "profile_frames": 1152,
+            "tracked": 1152,
+            "independent": 1152,
+            "scored": 1152,
+            "excluded": 0,
+            "fit": 1152
+          },
+          "6": {
+            "profile_frames": 1163,
+            "tracked": 1163,
+            "independent": 1163,
+            "scored": 1163,
+            "excluded": 1163,
+            "fit": 0
+          },
+          "7": {
+            "profile_frames": 1597,
+            "tracked": 1597,
+            "independent": 1597,
+            "scored": 0,
+            "excluded": 0,
+            "fit": 0
+          },
+          "8": {
+            "profile_frames": 1128,
+            "tracked": 1128,
+            "independent": 1128,
+            "scored": 1128,
+            "excluded": 1128,
+            "fit": 0
+          },
+          "9": {
+            "profile_frames": 1050,
+            "tracked": 1050,
+            "independent": 1050,
+            "scored": 1050,
+            "excluded": 1050,
+            "fit": 0
+          }
+        },
+        "result": {
+          "profile_scored": "8302",
+          "profile_median_deg": "9.953937",
+          "profile_pairs": "24",
+          "profile_reason": "median_error",
+          "event": "profile_rejected"
+        }
+      },
+      "prediction_summary": {
+        "total": 0,
+        "scored": 0,
+        "matches": 0,
+        "abstain": 0,
+        "uncertain": 0
+      }
+    },
+    {
+      "task": "NinePoints",
+      "source": "HeadDirection",
+      "samples": 8788,
+      "complete_record": true,
+      "has_begin": true,
+      "metadata_ok": true,
+      "valid_segment": true,
+      "end_reason": "complete",
+      "evaluable": true,
+      "full_nine": false,
+      "missing_ids": [],
+      "reported_profile": {
+        "regions": {
+          "3": {
+            "profile_frames": 1518,
+            "tracked": 1518,
+            "independent": 1518,
+            "scored": 1518,
+            "excluded": 1518,
+            "fit": 0
+          },
+          "7": {
+            "profile_frames": 1508,
+            "tracked": 1508,
+            "independent": 1508,
+            "scored": 1508,
+            "excluded": 1508,
+            "fit": 0
+          }
+        },
+        "result": {}
+      },
+      "prediction_summary": {
+        "total": 0,
+        "scored": 0,
+        "matches": 0,
+        "abstain": 0,
+        "uncertain": 0
+      }
+    },
+    {
+      "task": "NinePoints",
+      "source": "HeadDirection",
+      "samples": 1,
+      "complete_record": true,
+      "has_begin": true,
+      "metadata_ok": true,
+      "valid_segment": true,
+      "end_reason": "stopped",
+      "evaluable": false,
+      "full_nine": false,
+      "missing_ids": [
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6",
+        "7",
+        "8",
+        "9"
+      ],
+      "reported_profile": {
+        "regions": {},
+        "result": {}
+      },
+      "prediction_summary": {
+        "total": 0,
+        "scored": 0,
+        "matches": 0,
+        "abstain": 0,
+        "uncertain": 0
+      }
+    },
+    {
+      "task": "NinePoints",
+      "source": "HeadDirection",
+      "samples": 38137,
+      "complete_record": true,
+      "has_begin": true,
+      "metadata_ok": true,
+      "valid_segment": true,
+      "end_reason": "complete",
+      "evaluable": true,
+      "full_nine": true,
+      "missing_ids": [],
+      "reported_profile": {
+        "regions": {
+          "1": {
+            "profile_frames": 1508,
+            "tracked": 1508,
+            "independent": 1508,
+            "scored": 1508,
+            "excluded": 1508,
+            "fit": 0
+          },
+          "2": {
+            "profile_frames": 1419,
+            "tracked": 1419,
+            "independent": 1419,
+            "scored": 1419,
+            "excluded": 1419,
+            "fit": 0
+          },
+          "3": {
+            "profile_frames": 1504,
+            "tracked": 1504,
+            "independent": 1504,
+            "scored": 1504,
+            "excluded": 1504,
+            "fit": 0
+          },
+          "4": {
+            "profile_frames": 1294,
+            "tracked": 1294,
+            "independent": 1294,
+            "scored": 1294,
+            "excluded": 1294,
+            "fit": 0
+          },
+          "5": {
+            "profile_frames": 1444,
+            "tracked": 1444,
+            "independent": 1444,
+            "scored": 1444,
+            "excluded": 0,
+            "fit": 1444
+          },
+          "6": {
+            "profile_frames": 1579,
+            "tracked": 1579,
+            "independent": 1579,
+            "scored": 1579,
+            "excluded": 1579,
+            "fit": 0
+          },
+          "7": {
+            "profile_frames": 1566,
+            "tracked": 1566,
+            "independent": 1566,
+            "scored": 1566,
+            "excluded": 1566,
+            "fit": 0
+          },
+          "8": {
+            "profile_frames": 1495,
+            "tracked": 1495,
+            "independent": 1495,
+            "scored": 1495,
+            "excluded": 1495,
+            "fit": 0
+          },
+          "9": {
+            "profile_frames": 1557,
+            "tracked": 1557,
+            "independent": 1557,
+            "scored": 1557,
+            "excluded": 1557,
+            "fit": 0
+          }
+        },
+        "result": {
+          "profile_scored": "13366",
+          "profile_median_deg": "11.739277",
+          "profile_pairs": "24",
+          "profile_reason": "median_error",
+          "event": "profile_rejected"
+        }
+      },
+      "prediction_summary": {
+        "total": 0,
+        "scored": 0,
+        "matches": 0,
+        "abstain": 0,
+        "uncertain": 0
+      }
+    },
+    {
+      "task": "Replay/FinePinch",
+      "source": "HeadDirection",
+      "samples": 8171,
+      "complete_record": true,
+      "has_begin": true,
+      "metadata_ok": true,
+      "valid_segment": true,
+      "end_reason": null,
+      "evaluable": false,
+      "prediction_summary": {
+        "total": 1,
+        "scored": 1,
+        "matches": 1,
+        "abstain": 0,
+        "uncertain": 0
+      }
+    },
+    {
+      "task": "ManualDesk",
+      "source": "HeadDirection",
+      "samples": 73,
+      "complete_record": true,
+      "has_begin": true,
+      "metadata_ok": true,
+      "valid_segment": true,
+      "end_reason": null,
+      "evaluable": false,
+      "prediction_summary": {
+        "total": 0,
+        "scored": 0,
+        "matches": 0,
+        "abstain": 0,
+        "uncertain": 0
+      }
+    }
+  ]
+}

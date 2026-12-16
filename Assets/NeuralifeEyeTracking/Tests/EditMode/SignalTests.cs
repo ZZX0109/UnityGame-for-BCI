@@ -12,6 +12,46 @@ namespace Neuralife.EyeTracking.Tests
                 new Pose(Vector3.zero,Quaternion.Euler(0,head,0)),ok,true,"test");
 
         [Test]
+        public void FirstFingerLocksPredictionUntilLastExitAcrossBothHands()
+        {
+            var history=new GazeIntentPredictor();
+            var episodes=new GazeContactEpisodes();
+            for(int i=50;i<100;i++) history.Observe(Frame(i*.01),"405",Vector3.forward,true,null,default);
+            var first=episodes.Observe("Left","404",1,"Down",1,history,out var opened);
+            Assert.True(opened);
+            Assert.AreEqual("405",first.Prediction.Target);
+            history.Clear();
+            var right=episodes.Observe("Right","404",1,"Down",1.01,history,out opened);
+            Assert.True(opened);
+            Assert.AreNotEqual(first.Id,right.Id);
+            Assert.IsNull(right.Prediction.Target);
+            for(int i=102;i<140;i++) history.Observe(Frame(i*.01),"404",Vector3.forward,true,null,default);
+            Assert.AreEqual("404",history.Before(1.4).Target);
+            Assert.AreSame(first,episodes.Observe("Left","404",0,"Down",1.4,history,out opened));
+            Assert.False(opened);
+            episodes.Observe("Right","404",0,"Down",1.4,history,out _);
+            episodes.Observe("Left","404",1,"Up",1.41,history,out _);
+            Assert.AreEqual(1,first.Remaining);
+            var held=episodes.FirstHold("Left","404");
+            Assert.AreEqual("405",held.Prediction.Target);
+            Assert.AreEqual(.45,1.45-held.Start,1e-7);
+            Assert.IsNull(episodes.FirstHold("Right","404").Prediction.Target);
+            Assert.IsNull(episodes.FirstHold("Left","404"));
+            episodes.Observe("Left","404",0,"Cancel",1.46,history,out _);
+            var next=episodes.Observe("Left","404",2,"Down",1.47,history,out opened);
+            Assert.True(opened);
+            Assert.AreNotEqual(first.Id,next.Id);
+            Assert.AreEqual("404",next.Prediction.Target);
+            episodes.Clear();
+            Assert.IsNull(episodes.FirstHold("Left","404"));
+            episodes.Observe("Left","404",0,"Held",1.48,history,out opened);
+            Assert.False(opened);
+            episodes.Observe("Left","404",1,"Down",1.49,history,out opened);
+            Assert.False(opened);
+            Assert.False(episodes.FirstHold("Left","404").HasStart);
+        }
+
+        [Test]
         public void CompareIdenticalSyntheticSamples()
         {
             var board = new GameObject("Synthetic plane");
@@ -169,6 +209,44 @@ namespace Neuralife.EyeTracking.Tests
             Assert.AreEqual("look_first",Try(true,false,Vector3.zero,"B"));
             Assert.AreEqual("look_first",Try(true,false,Vector3.zero,"A",null));
             Assert.AreEqual("out_of_range",Try(true,false,Vector3.forward*.04f));
+        }
+
+        [TestCase(true)]
+        [TestCase(false)]
+        public void ProfileCannotCherryPickGoodSamples(bool largeErrors)
+        {
+            var p = new GazeProfile();
+            for(int i=0;i<900;i++)
+            {
+                bool good = i%100 < 10;
+                p.Observe(Frame(i*.02,ok:largeErrors || good),i/100,good ? .5 : 12);
+            }
+            Assert.False(p.Freeze(),"Ten good frames must not hide 90 inaccurate or untracked frames.");
+            Assert.AreEqual(largeErrors ? "median_error" : "tracking_coverage",p.Rejection);
+            Assert.AreEqual(largeErrors ? 12 : .5,p.MedianError);
+            Assert.AreEqual(largeErrors
+                ? "profile_frames=100;tracked=100;independent=100;scored=100;excluded=90;fit=10"
+                : "profile_frames=100;tracked=10;independent=10;scored=10;excluded=0;fit=10",p.RegionDescription(8));
+        }
+
+        [Test]
+        public void ProfileChecksEachRegionAndDoesNotDoubleCountFreshInput()
+        {
+            var p=new GazeProfile();
+            for(int i=0;i<180;i++)
+                p.Observe(new GazeFrame(i*.01,GazeSource.OpenXREye,new Ray(Vector3.zero,Vector3.forward),
+                    Pose.identity,true,true,"synthetic",(i/2)*.02),i/20,i%2==0 ? .5 : 12);
+            Assert.True(p.Freeze());
+            Assert.AreEqual(.5,p.MedianError);
+            StringAssert.Contains("tracked=20;independent=10;scored=10;excluded=0;fit=10",p.RegionDescription(0));
+            p=new GazeProfile();
+            for(int i=0;i<180;i++) p.Observe(Frame(i*.02),i/20,i<5 ? 12 : .5);
+            Assert.False(p.Freeze());
+            Assert.AreEqual("outlier_fraction",p.Rejection);
+            p=new GazeProfile();
+            for(int i=0;i<180;i++) p.Observe(Frame(i*.02),i/20,i<5 ? double.NaN : .5);
+            Assert.False(p.Freeze());
+            Assert.AreEqual("scoring_coverage",p.Rejection);
         }
 
         [Test]

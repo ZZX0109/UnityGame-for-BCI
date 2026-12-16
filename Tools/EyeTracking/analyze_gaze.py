@@ -50,12 +50,14 @@ def interaction(rows):
     previous = {}
     dwell = Counter()
     last_sample = None
-    latest = {}
+    starts, consumed, last_episode = {}, set(), {}
     attempts, choices, hold_counts = {}, {}, Counter()
     # Selection presents each of the nine targets once in a permuted order. Search presents one.
     planned = {'Selection': 9, 'Search': 1}.get(rows[0].get('task')) if rows else None
     for r in rows:
         event = r['event']
+        if event in ('begin','end','trial_begin','trial_cancel','attempt_end'):
+            starts.clear()
         if event in ('begin','end') and not r.get('time_s'):
             continue
         t = float(r['time_s'])
@@ -173,22 +175,55 @@ def interaction(rows):
             trials.append(dict(target=pending[1],held=obj,side=side,duration_s=t-pending[0],
                                outcome=info.get('outcome','cancelled')))
             pending=None
-        elif event=='intent_before_contact':
-            latest[(side,obj)]=(t,r['target_id'],scalar(info.get('lead_s')))
-        elif event=='intent_result':
-            if (side,obj) not in latest:
-                continue
-            start,guess,lead=latest.pop((side,obj))
-            status='abstain' if not guess or lead is None or lead<.1 else 'match' if guess==obj else 'mismatch'
-            outcomes[status]+=1
-            pairings.append(dict(side=side,actual=obj,predicted=guess,lead_s=lead,contact_to_hold_s=t-start,
-                                 source=r['hand_source'],status=status))
+        elif event in ('intent_before_contact','intent_result','contact_Up','contact_Cancel'):
+            # A second Down cannot improve a prediction made before the first finger arrived.
+            episode = info.get('episode_id') or None
+            identity = (r['hand_source'],side,obj)
+            token = identity + (episode,)
+            # Unity publishes increasing positive Int64 IDs. Preserve the high-water mark
+            # even after release or cancellation so stale rows cannot restart an episode.
+            valid_id = (episode and len(episode)<=19 and episode.isascii() and episode.isdigit()
+                        and not episode.startswith('0') and int(episode)<2**63)
+            number = int(episode) if valid_id else 0
+            previous_id = last_episode.get(identity,0)
+            complete_key = bool(r['hand_source'].strip() and side in ('Left','Right') and obj.strip())
+            if number>previous_id:
+                last_episode[identity] = number
+                starts.pop(identity,None)
+            if event in ('contact_Up','contact_Cancel'):
+                # A missing finger count cannot establish that any contact remains.
+                if not number or (number==previous_id and info.get('remaining') not in ('1','2','3','4','5')):
+                    starts.pop(identity,None)
+            elif event=='intent_before_contact':
+                legacy = episode is None and not previous_id and identity not in starts
+                if legacy or (complete_key and number>previous_id):
+                    starts[identity] = (episode,t,r['target_id'],scalar(info.get('lead_s')))
+            elif token not in consumed:
+                if episode:
+                    consumed.add(token)
+                first = starts.get(identity)
+                known = first is not None and first[0]==episode and t>=first[1]
+                if known:
+                    _,start,guess,lead = starts.pop(identity)
+                    status = ('abstain' if not guess or lead is None or not .1<=lead<=.15 else
+                              'match' if guess==obj else 'mismatch')
+                    # Keep legacy diagnostic counts, never include them in the scored denominator.
+                    outcomes[status]+=1
+                else:
+                    start,guess,lead,status = None,'',None,'unknown'
+                pairings.append(dict(side=side,actual=obj,predicted=guess,lead_s=lead,
+                    contact_to_hold_s=t-start if known else None,source=r['hand_source'],status=status,
+                    episode_id=episode,uncertain=not known or not episode,
+                    reason='missing_or_invalid_start' if not known else 'legacy_no_episode' if not episode else ''))
         elif event=='near_attempt':
             outcomes['near_'+r['result']]+=1
             if r['offset_m']:
                 errors.append(1000*float(r['offset_m']))
         elif event=='handover':
             outcomes['handover']+=1
+    eligible = Counter(p['status'] for p in pairings if not p['uncertain'])
+    prediction_summary = dict(total=len(pairings),scored=eligible['match']+eligible['mismatch'],
+        matches=eligible['match'],abstain=eligible['abstain'],uncertain=sum(p['uncertain'] for p in pairings))
     attempts = list(attempts.values())
     status = Counter(a['comparison'] for a in attempts)
     summary = dict(total=len(attempts),scored=status['match']+status['mismatch'],matches=status['match'])
@@ -204,7 +239,7 @@ def interaction(rows):
             retries=sum(c['confirms'] for c in choices.values())-confirmed, targets=choices,
             completed=done, unfinished=planned-done, completion_s=scalar(fields(end).get('duration_s'))
             if done==planned and end.partition(';')[0]=='complete' else None)
-    return dict(predictions=pairings,events=timeline,trials=trials,counts=dict(outcomes),hands=motions,
+    return dict(predictions=pairings,prediction_summary=prediction_summary,events=timeline,trials=trials,counts=dict(outcomes),hands=motions,
                 attempts=attempts,attempt_summary=summary,hold_counts=dict(hold_counts),selection=selection,
                 reaches=segments,holds=phases,mean_near_mm=mean(errors),dwell_s=dict(dwell),distinct_eye_updates=len(readings))
 
@@ -239,8 +274,17 @@ def interaction_html(result):
             blocks.append('<tr>'+''.join('<td>'+html.escape(v or '—')+'</td>' for v in values)+'</tr>')
         blocks.append('</table>')
     if result['predictions']:
-        n=c.get('match',0)+c.get('mismatch',0)
-        blocks.append(f"<p>提前预测命中 {c.get('match',0)} / {n}　放弃预测 {c.get('abstain',0)} 次　交接 {c.get('handover',0)} 次</p>")
+        s = result['prediction_summary']
+        blocks.append(f"<p>首触前预测命中 {s['matches']} / {s['scored']}　弃权 {s['abstain']}　"
+                      f"起点不确定（不计分） {s['uncertain']}　交接 {c.get('handover',0)} 次</p>")
+        blocks.append('<table><tr><th>接触编号</th><th>来源</th><th>手</th><th>首触前预测</th>'
+                      '<th>持有物体</th><th>提前 s</th><th>首触至持有 s</th><th>结果</th></tr>')
+        for p in result['predictions']:
+            label = '不确定' if p['uncertain'] else p['status']
+            values = (p['episode_id'],p['source'],p['side'],p['predicted'],p['actual'],
+                      fmt(p['lead_s']),fmt(p['contact_to_hold_s']),label)
+            blocks.append('<tr>'+''.join('<td>'+html.escape(v or '—')+'</td>' for v in values)+'</tr>')
+        blocks.append('</table>')
     if result['trials']:
         passed=sum(v['outcome']=='lifted' for v in result['trials'])
         cancelled=sum(v['outcome']=='cancelled' for v in result['trials'])
@@ -357,29 +401,81 @@ def update_quality(samples, regions):
                 mean_target_deg=mean([v for group in per_target.values() for v in group]))
 
 
-def completion(rows, options, targets, updates, valid):
-    nine = rows[0]['task']=='NinePoints'
-    closed = rows[-1]['event']=='end'
-    result = rows[-1]['result'] if closed else ''
+def reported_profile(rows):
+    """Unity uses unrounded timestamps and angles. Preserve recorded fit counts separately."""
+    regions = {}
+    result = {}
+    for row in rows:
+        if row['event']=='region':
+            data = fields(row['result'])
+            if 'profile_frames' in data:
+                keys = ('profile_frames','tracked','independent','scored','excluded','fit')
+                regions[row['expected_id']] = {k:int(data[k]) if data.get(k,'').isdigit() else None for k in keys}
+        elif row['event'] in ('profile_ready','profile_rejected'):
+            result = dict(fields(row['result']), event=row['event'])
+    return dict(regions=regions, result=result)
+
+
+def completion(rows, options, targets, updates, valid, events):
+    # An end marker, intact trial, completed task and scorable run are separate facts.
+    first, last = rows[0], rows[-1]
+    nine = first.get('task')=='NinePoints'
+    opened, closed = first['event']=='begin', last['event']=='end'
+    result = last['result'] if closed else ''
     prefix = result.partition(';')[0]
     reason = prefix if prefix and '=' not in prefix else None
     complete = reason=='complete'
-    summary = dict(complete_record=closed, end_reason=reason, task_completed=complete,
-                   last_result=fields(result))
+    issues = []
+    if not opened:
+        issues.append('missing_begin')
+    if not closed:
+        issues.append('missing_end')
+    if events['begin']>1 or events['end']>1:
+        issues.append('multiple_segments')
+    if not events['sample']:
+        issues.append('no_samples')
+    for key in ('source','task'):
+        if not first.get(key) or any(r.get(key)!=first[key] for r in rows):
+            issues.append('inconsistent_'+key)
+    summary = dict(has_begin=opened, complete_record=closed, end_reason=reason,
+                   task_completed=complete, last_result=fields(result))
+    metadata_ok = opened
     if nine:
         ids = list('123456789')
-        planned = options.get('planned_ids','|'.join(ids)).split('|')
-        if len(set(planned))!=len(planned) or not set(planned).issubset(ids):
-            raise ValueError('Invalid nine-point plan')
+        plan = options.get('planned_ids','').split('|')
+        retry = bool(options.get('retry_of','').strip())
+        valid_plan = (len(set(plan))==len(plan) and set(plan).issubset(ids)
+                      and (len(plan)==9 or retry))
+        # The default grid lets us review orphan samples. Never credit it as a declared plan.
+        planned = plan if valid_plan else ids
+        if not valid_plan or not set(targets).issubset(planned):
+            metadata_ok = False
+            issues.append('invalid_plan')
+        try:
+            distance = scalar(options.get('board_m'))
+        except ValueError:
+            distance = None
+        if distance is None or distance<=0:
+            metadata_ok = False
+            issues.append('invalid_distance')
+        if opened:
+            keys = Counter(pair.partition('=')[0] for pair in first['result'].split(';') if '=' in pair)
+            if any(keys[k]>1 for k in ('planned_ids','board_m','retry_of')):
+                metadata_ok = False
+                issues.append('ambiguous_metadata')
         missing = [k for k in planned if k not in targets]
-        summary.update(planned_ids=planned, missing_ids=missing, full_nine=not missing and len(planned)==9,
+        summary.update(planned_ids=planned, plan_inferred=not valid_plan, retry=retry, missing_ids=missing,
+                       reported_profile=reported_profile(rows),
                        coverage=f'{len(planned)-len(missing)}/{len(planned)}')
         valid = valid and not missing
-        if rows[0]['source']=='OpenXREye':
+        if first.get('source')=='OpenXREye':
             valid = valid and all(targets[k]['updates'] for k in planned)
-    if rows[0]['source']=='OpenXREye':
+    if first.get('source')=='OpenXREye':
         valid = valid and updates['hz'] is not None
-    summary['evaluable'] = bool(complete and valid)
+    evaluable = bool(not issues and complete and valid)
+    summary.update(metadata_ok=metadata_ok, valid_segment=not issues, segment_issues=issues, evaluable=evaluable)
+    if nine:
+        summary['full_nine'] = evaluable and len(planned)==9 and not retry
     return summary
 
 
@@ -464,7 +560,8 @@ def analyze(rows):
     by_region = {key:dict(n=len(values), mean_deg=mean(values), mean_mm=mean(offsets[key]))
                  for key,values in sorted(error.items())}
     updates = update_quality(samples, by_region)
-    return dict(task=rows[0]['task'], source=rows[0]['source'], options=options, samples=len(samples),coordination=interaction(rows),
+    return dict(task=rows[0].get('task',''), source=rows[0].get('source',''), options=options,
+                samples=len(samples), coordination=interaction(rows),
                 valid_fraction=count['valid']/len(samples) if samples else None, lost=count['loss'],
                 gap=count['gap'], recoveries_s=recoveries, ivt_runs=count['ivt'], idt_runs=count['idt'],
                 saccade_candidates=count['saccades'], assisted_frames=count['assisted'], locks=count['lock'],
@@ -476,7 +573,7 @@ def analyze(rows):
                 contacts=events['contact_Down'], contact_pairs=len(contacts), mean_contact_mm=mean(contacts),
                 constraint_acquired=events['constraint_acquired'], task_holds=events['task_hold'],
                 updates=updates, heat_xyzt=heats,
-                **completion(rows, options, by_region, updates, count['valid']))
+                **completion(rows, options, by_region, updates, count['valid'], events))
 
 
 def read_file(path):
@@ -485,9 +582,14 @@ def read_file(path):
         for row in csv.DictReader(f):
             if None in row or None in row.values():
                 raise ValueError(f'{path.name}: wrong CSV field count')
-            if part and (row['event']=='begin' or (part[0]['task'],part[0]['source']) != (row['task'],row['source'])):
-                yield analyze(part)
-                part = []
+            if part:
+                changes = [key for key in ('task','source') if part[0][key]!=row[key]]
+                if row['event']=='begin' or changes:
+                    fragment = analyze(part)
+                    if row['event']!='begin':
+                        fragment['segment_issues'].extend('inconsistent_'+key for key in changes)
+                    yield fragment
+                    part = []
             part.append(row)
             if row['event']=='end':
                 yield analyze(part)
@@ -536,6 +638,12 @@ table{width:100%;text-align:left}td,th{border-bottom:1px solid #dbe7e9;padding:4
         parts.append(f'<section><h2>{n:02}　{html.escape(item["task"])}　<span class="{cls}">{badge}</span></h2>')
         if not item['complete_record']:
             parts.append('<p>未收到结束事件，数据不完整。</p>')
+        if item['segment_issues']:
+            notes = {'missing_begin':'缺开始行', 'missing_end':'缺结束行', 'multiple_segments':'包含多个试次',
+                     'no_samples':'无采样行', 'inconsistent_source':'来源不一致', 'inconsistent_task':'任务不一致',
+                     'invalid_plan':'计划缺失或异常', 'invalid_distance':'面板距离缺失或异常',
+                     'ambiguous_metadata':'计划或距离字段重复'}
+            parts.append('<p>不纳入正式统计，'+'、'.join(notes[k] for k in item['segment_issues'])+'。</p>')
         info=item['options']
         if 'device_model' in info:
             details='　'.join(html.escape(f'{key}={info[key]}') for key in
@@ -575,10 +683,10 @@ table{width:100%;text-align:left}td,th{border-bottom:1px solid #dbe7e9;padding:4
                 bg = '#fff0d7' if value=='缺测' else '#e4f6ef' if v else '#f5f6f8'
                 parts.append(f'<div style="background:{bg}">区域 {key}<strong>{value}</strong></div>')
             parts.append('</div><small>逐点帧均角误差与连续有效时长，按实验面板方位排列。缺测点不参与均值。</small>')
-            label = '九点' if len(item['planned_ids'])==9 else '单独补测'
+            label = '参考九宫格' if item['plan_inferred'] else '单独补测' if item['retry'] else '九点'
             missing = '、'.join(item['missing_ids'])
             parts.append(f"<p><b>{label}覆盖 {item['coverage']}</b>　"+
-                         (f"覆盖不足，请在实验面板补测 {missing} 区。" if missing else "各计划区域均有有效帧。")+"</p>")
+                         (f"缺测 {missing} 区。" if missing else "各区域均有有效帧。")+"</p>")
             parts.append(f"<p>按有效帧加权的平均角误差 {fmt(item['mean_target_deg'])}°　点内相邻帧 RMS　原始 {fmt(item['static_rms_raw_deg'],3)}°　滤波 {fmt(item['static_rms_filtered_deg'],3)}°</p>")
             if u['count']:
                 parts.append(f"<p>按独立更新加权的平均角误差 {fmt(u['mean_target_deg'])}°　点内相邻更新 RMS　原始 {fmt(u['rms_raw_deg'],3)}°　滤波 {fmt(u['rms_filtered_deg'],3)}°</p>")
@@ -590,6 +698,22 @@ table{width:100%;text-align:left}td,th{border-bottom:1px solid #dbe7e9;padding:4
                 v = item['targets'].get(str(j),{})
                 parts.append(f'<tr><td>{j}</td><td>{v.get("n",0)}</td><td>{fmt(v.get("valid_time_s"),3)}</td><td>{v.get("updates",0) if u["count"] else "—"}</td><td>{fmt(v.get("mean_deg"))}</td><td>{fmt(v.get("update_mean_deg"))}</td><td>{fmt(v.get("mean_mm"),1)}</td></tr>')
             parts.append('</table>')
+            profile = item['reported_profile']
+            if profile['regions']:
+                result = profile['result']
+                reason = result.get('profile_reason','')
+                status = '质量未通过，'+html.escape(reason) if reason else (
+                    '采集时通过质量检查' if result.get('event')=='profile_ready' else '未产生阈值')
+                parts.append(f'<details><summary>个体阈值 · {status}</summary>'
+                             f'<p>采集端稳定期统计。全部可评分独立输入的角误差中位数 '
+                             f'{html.escape(result.get("profile_median_deg") or "—")}°。'
+                             '应测帧含失追，独立输入去除重复读取，剔除数仅计误差超过 6° 的输入。</p>'
+                             '<table><tr><th>区域</th><th>应测帧</th><th>有效追踪帧</th><th>独立输入</th>'
+                             '<th>可评分</th><th>剔除</th><th>拟合候选</th></tr>')
+                for k, counts in profile['regions'].items():
+                    parts.append('<tr><td>'+html.escape(k)+'</td>'+''.join(
+                        f'<td>{fmt(value,0)}</td>' for value in counts.values())+'</tr>')
+                parts.append('</table></details>')
         elif item['task'].startswith('Pursuit'):
             parts.append(f"<p>目标平均角误差 {fmt(item['mean_target_deg'])}°　估计追随滞后 {fmt(item['last_result'].get('lag_s'))} s</p>")
         elif item['task'] in ('Search','Selection'):
