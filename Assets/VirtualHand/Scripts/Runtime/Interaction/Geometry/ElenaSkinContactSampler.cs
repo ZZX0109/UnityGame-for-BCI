@@ -214,27 +214,43 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
         int otherStamp = -1;
         // Last three bone segments per finger, metres. The proxy is used only
         // as a motion stop. It can never award support, ownership or a score.
+        readonly Vector3[] chain = new Vector3[20];
+        readonly Bounds[] fingerBounds = new Bounds[5];
+
+        void ReadChains(Matrix4x4 delta)
+        {
+            for (int i = 0; i < 5; i++)
+            {
+                var joint = _tipTransforms[i];
+                var box = new Bounds(delta.MultiplyPoint3x4(joint.position), Vector3.zero);
+                for (int j = 0; j < 4; j++, joint = joint.parent)
+                {
+                    var point = delta.MultiplyPoint3x4(joint.position);
+                    chain[4*i+j] = point;
+                    box.Encapsulate(point);
+                }
+                box.Expand(i == 0 ? .018f : .015f);
+                fingerBounds[i] = box;
+            }
+        }
+
         public float OppositeClearance(Matrix4x4 delta)
         {
             var other = OppositeDeskHand;
             if (!other || !_resolved || !other._resolved) return float.PositiveInfinity;
+            ReadChains(delta);
+            other.ReadChains(Matrix4x4.identity);
             float gap = float.PositiveInfinity;
             for (int i = 0; i < 5; i++)
-            {
-                var a = _tipTransforms[i];
-                for (int s = 0; s < 3 && a && a.parent; s++, a = a.parent)
+                for (int j = 0; j < 5; j++)
                 {
-                    var p = delta.MultiplyPoint3x4(a.position);
-                    var q = delta.MultiplyPoint3x4(a.parent.position);
-                    for (int j = 0; j < 5; j++)
-                    {
-                        var b = other._tipTransforms[j];
-                        float radius = (i == 0 ? .009f : .0075f) + (j == 0 ? .009f : .0075f);
-                        for (int t = 0; t < 3 && b && b.parent; t++, b = b.parent)
-                            gap = Mathf.Min(gap, HandRigDriver.SegmentDistance(p,q,b.position,b.parent.position) - radius);
-                    }
+                    if (!fingerBounds[i].Intersects(other.fingerBounds[j])) continue;
+                    float radius = (i == 0 ? .009f : .0075f) + (j == 0 ? .009f : .0075f);
+                    for (int a = 4*i; a < 4*i+3; a++)
+                        for (int b = 4*j; b < 4*j+3; b++)
+                            gap = Mathf.Min(gap, HandRigDriver.SegmentDistance(chain[a],chain[a+1],
+                                other.chain[b],other.chain[b+1]) - radius);
                 }
-            }
             return gap;
         }
 

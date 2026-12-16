@@ -2198,6 +2198,12 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                     TryGetManualGraspFeedback(_manualDesk.Targets[transferTarget].objectId,out var state);
                     string hint=TransferCount>1?"多次交接，请重试":state.Owner==next?(TransferCount==1?"物权已交接，移走原手，放稳后张开接手":"接手先拿到，未完成交接"):
                         state.Owner.HasValue?"切换接手，建立对向支撑，再张开原手":"先抓起道具移到中间";
+                    if (state.Owner.HasValue && state.Owner!=next && TransferCount==0 && ManualContactReady &&
+                        contactDriver.TryGetManualGraspProximity(next,_manualDesk.Targets[transferTarget].objectId,out var sample))
+                    {
+                        bool pair=(sample.SupportMask & (sample.SupportMask-1))!=0 && string.IsNullOrEmpty(sample.RejectionReason);
+                        hint=pair?"接手已支撑，可切回原手张开":"原手保持，接手未稳。分开两手指节，调整腕向";
+                    }
                     GUILayout.Label((giver==0?"左→右 ":"右→左 ")+_propNames[transferTarget]+" · "+hint);
                 }
                 GUILayout.BeginHorizontal();

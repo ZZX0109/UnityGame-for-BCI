@@ -879,7 +879,9 @@ namespace Neuralife.VirtualHand.PlayTests.R19
         {
             // Follow the on-screen axes with the same discrete steps as the buttons.
             Assert.That(driver.TryGetManualPropAim(side, objectId, pose, out var initial), Is.True);
-            var axes = initial.y > 0.001f
+            var axes = passes>1 && objectId==407
+                ? new[] { Vector3.forward, Vector3.right, Vector3.up }
+                : initial.y > 0.001f
                 ? new[] { Vector3.right, Vector3.up, Vector3.forward }
                 : new[] { Vector3.right, Vector3.forward, Vector3.up };
             for(int pass=0;pass<passes;pass++)

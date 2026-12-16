@@ -617,7 +617,10 @@ namespace Neuralife.VirtualHand
             for (int channel = first; channel < first + 4; channel++)
                 _target[channel] = Mathf.Lerp(_current[channel], requested[channel], amount);
             ApplyPose(_target);
-            return GraspDeskSampler.MeasureDeskClearance() >= minimumClearance;
+            // Most blocked close attempts hit the opposite hand before the
+            // prop. Avoid another full BakeMesh when that already fails.
+            return GraspDeskSampler.OppositeClearance(Matrix4x4.identity) - DesktopGraspPenetrationToleranceM >= minimumClearance &&
+                GraspDeskSampler.MeasureDeskClearance() >= minimumClearance;
         }
 
         internal bool SmoothRoutedControls(HandInputRouter writer, float[] controls, float smooth, float dt)
