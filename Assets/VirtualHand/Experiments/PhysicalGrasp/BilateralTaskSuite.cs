@@ -265,7 +265,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             // Removable work holder. Its contact authorises the left grip only
             // while the physical link to the actual workpiece remains intact.
             Holder=MakeProp("Bilateral Holder",PrimitiveType.Cylinder,
-                new Vector3(.088f,.055f,.088f),DeskPoint(-.174f,.055f,.28f),new Color(.25f,.53f,.66f));
+                new Vector3(.088f,.055f,.088f),DeskPoint(-.174f,.055f,.26f),new Color(.25f,.53f,.66f));
             Holder.Root.SetActive(false);
             TrayTargetCenter = DeskPoint(0f, 0f, 0.30f);
         }
@@ -328,7 +328,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             }
             else Part(shape,scale,Vector3.zero,Quaternion.identity);
             if(name=="Bilateral Holder")
-                Part(PrimitiveType.Cube,new Vector3(.119f,.012f,.018f),new Vector3(.103f,-.0145f,0),Quaternion.identity);
+                Part(PrimitiveType.Cube,new Vector3(.12f,.012f,.018f),new Vector3(.103f,-.0145f,.01056f),Quaternion.Euler(0,-5.86f,0));
             if(name=="Bilateral JarGrip")
                 Part(PrimitiveType.Cube,new Vector3(.057f,.016f,.026f),new Vector3(.0705f,-.037f,0),Quaternion.identity);
             if(name=="Bilateral Tray")
