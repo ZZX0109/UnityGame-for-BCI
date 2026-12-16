@@ -122,7 +122,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             : ActiveTask==BilateralTaskId.CutPotato && Supported(Potato,SeatedHandSide.Left) &&
               Supported(Knife,SeatedHandSide.Right) && _toolClear;
         public bool PourQuality => !PourInterrupted && MilkSpilledL<=Mathf.Max(0,SpillLimitL) && ValidPourSeconds>0;
-        
+
 
         // ---- task 2: cut potato ----
         public BilateralProp Potato;

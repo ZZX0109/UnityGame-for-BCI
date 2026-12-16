@@ -63,6 +63,18 @@ def refresh(args):
                 m['artifacts'][path.relative_to(folder).as_posix()]=dict(source=source)
         if k=='rh5':
             m['archivedAnalysis']=dict(analysisAt=base,recordingRevision=json.loads(read('adaptive.json'))['trials']['cylinder']['code'] if (ev/'adaptive.json').exists() else None,freshDeviceRun=False)
+        for path in ev.glob('*.sha'):
+            group=path.stem
+            for item in [ev/group,ev/(group+'.log')]:
+                if item.exists():
+                    m['artifacts'][item.relative_to(folder).as_posix()]=dict(source=read(path.name))
+        if (ev/'sources.json').exists():
+            for group,source in json.loads(read('sources.json')).items():
+                item=ev/group
+                if item.exists():
+                    m['artifacts'][item.relative_to(folder).as_posix()]=dict(source=source)
+        for item in ev.glob('*.launch.log'):
+            m['artifacts'][item.relative_to(folder).as_posix()]=dict(source=m['buildSHA'],sha256=sha(item))
         m['scenePaths']={}
         if (ev/'audit.json').exists():
             paths=json.loads(read('audit.json'))['scenes']
