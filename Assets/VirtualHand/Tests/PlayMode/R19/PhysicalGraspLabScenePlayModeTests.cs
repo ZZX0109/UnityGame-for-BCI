@@ -609,11 +609,13 @@ namespace Neuralife.VirtualHand.PlayTests.R19
             var final=(id==404?Quaternion.Euler(54,-19*sign,-77*sign):
                 Quaternion.Euler(0,-100*sign,180))*initial;
             var target=point-final*centre;
-            Assert.True(lab.TrySetManualGripPose(take,id,grip,true));
+            Assert.True(lab.TrySetManualGripPose(take,id,grip,id!=404));
             if(id==404)
             {
-                for(int i=8;i<20;i++) if(i%4!=3)
-                    Assert.True(lab.ManualArms.TrySetHandControl(take,i,.72f));
+                // Narrow the aperture before entering the free sector between donor digits.
+                for(int i=0;i<8;i++) if(i%4!=3)
+                    Assert.True(lab.ManualArms.TrySetHandControl(take,i,
+                        lab.ManualArms.GetHandControlValue(take,i)*.91f));
             }
             yield return new WaitForSeconds(.7f);
             Debug.Log($"Stage {id} wrist {w.position}");
@@ -630,12 +632,12 @@ namespace Neuralife.VirtualHand.PlayTests.R19
             yield return new WaitForSeconds(1);
             var turn=ready.With(4,goal.Get(4)).With(5,goal.Get(5)).With(6,goal.Get(6));
             Assert.True(arms.TrySetJointAngles(take,turn,out _,out _));
-            yield return new WaitForSeconds(2.2f);
-            Debug.Log($"Turn {id} {w.position.ToString("F4")} {arms.IsGraspTableLimited(take)} {arms.CollisionMotionLimited}");
+            yield return new WaitForSeconds(id==407?4.6f:2.25f);
+            Debug.Log($"Turn {id} pronation {(take==SeatedHandSide.Right?arms.RightCurrent:arms.LeftCurrent).Get(4)} {w.position.ToString("F4")} {arms.IsGraspTableLimited(take)} {arms.CollisionMotionLimited}");
             if(id==407)
             {
                 Assert.True(arms.TrySetJointAngles(take,turn.With(3,goal.Get(3)),out _,out _));
-                yield return new WaitForSeconds(1.25f);
+                yield return new WaitForSeconds(1.8f);
             }
             Assert.True(arms.TrySetJointAngles(take,goal,out _,out _));
             for(int frame=0;frame<25 && Vector3.Distance(w.position,target)>.0004f;frame++)
