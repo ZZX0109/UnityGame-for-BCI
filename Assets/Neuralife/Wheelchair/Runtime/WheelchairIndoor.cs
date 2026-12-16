@@ -18,6 +18,8 @@ namespace Neuralife.Wheelchair
         readonly Transform[] jamb = new Transform[2];
         SeatedDriver driver;
         bool mouseHand = true;
+        public string InputEvidence { get; private set; } = "Idle";
+        public string InputDevice { get; private set; } = "Unknown";
         bool Manual => mouseHand && !PicoXR.Requested && replayState == null;
         Vector2 gripCapPixels;
         float gripThrowPixels;
@@ -670,6 +672,11 @@ namespace Neuralife.Wheelchair
             BeginTrial(source,root);
             sample.Valid &= sample.Age >= 0 && sample.Age <= profile.timeout && sample.Axis.sqrMagnitude <= 2.01f;
             bool prior = drive.Authorized;
+            bool pointer = source == "Desktop" && (Manual || AtTable);
+            InputDevice = source == "Replay" ? "Replay" : pointer ? "Mouse" :
+                source == "Desktop" ? "Keyboard" : source == "PICO" ? "XRController" : source;
+            InputEvidence = !sample.Valid ? "Missing" : source == "Replay" ? "Replay" :
+                AtTable ? "DriveLocked" : pointer ? (driver.Holding ? "AssistedHold" : "Pointer") : "DriveInput";
             drive.Tick(sample.Axis,sample.Valid && !sample.Park,sample.Age,sample.Confirm,sample.Slow,dt);
             if (prior != drive.Authorized)
                 log.Event(drive.Authorized ? "drive_enabled" : "drive_disabled",
@@ -699,7 +706,7 @@ namespace Neuralife.Wheelchair
             }
             if (AtTable && Cup.Batch && !Cup.CheckPlaced()) Interrupt();
             if (AtTable) Cup.Step(dt);
-            log.Record(sample,v,omega,fraction,Axle,angles,drive.Authorized,Task,dt,inputTime);
+            log.Record(sample,v,omega,fraction,Axle,angles,drive.Authorized,Task,dt,inputTime,InputDevice,InputEvidence);
         }
 
         void OnDisable()
@@ -717,7 +724,7 @@ namespace Neuralife.Wheelchair
         {
             if (PicoXR.Requested) return;
             string controls = Manual
-                ? "Mouse: aim at cap, hold left + drag to drive\nRelease / Space park   M keyboard   Tab view   Arrows look\n"
+                ? "Mouse · AssistedHold: aim at cap, hold left + drag\nRelease / Space park   M keyboard   Tab view   Arrows look\n"
                 : "Enter enable at neutral   WASD drive   Shift creep\nSpace park   M hand   Tab view   Arrows look   Home center\n";
             if (AtTable) controls = choice.Active ?
                 choice.Prompt + "\nEnter accept candidate   Click choose   C cancel   12 s\n" : Cup.Hint;

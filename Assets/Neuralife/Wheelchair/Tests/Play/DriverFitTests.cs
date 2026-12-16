@@ -50,6 +50,8 @@ namespace Neuralife.Wheelchair.Tests
             room.SendMessage("FixedUpdate");
             Assert.IsTrue(room.Authorized);
             Assert.AreEqual(Vector3.zero,room.Axle.position);
+            Assert.AreEqual("AssistedHold",room.InputEvidence);
+            Assert.AreEqual("Mouse",room.InputDevice);
             Capture("driving");
             camera.fieldOfView=55;
             camera.transform.position=new Vector3(.87f,1.06f,1.36f);
@@ -78,6 +80,7 @@ namespace Neuralife.Wheelchair.Tests
             room.SendMessage("FixedUpdate");
             Assert.IsFalse(room.Authorized);
             Assert.AreEqual(stop,room.Axle.position);
+            Assert.AreEqual("Pointer",room.InputEvidence);
             Assert.IsTrue(room.Task.Parked, "Release must reach the docking task as a park sample");
             Assert.Less(Vector3.Distance(room.Axle.InverseTransformPoint(grip.bounds.center),new Vector3(.27f,.799f,.261f)),.001f);
             // Isolate the parking gate at the target without replaying the driving route.
@@ -108,12 +111,31 @@ namespace Neuralife.Wheelchair.Tests
             room.Advance(new DriveSample{Valid=true,Axis=Vector2.up},"Desktop","BuildOutput/Wheelchair");
             Assert.IsFalse(room.Authorized);
             Assert.AreEqual(parked,room.Axle.position);
+            Assert.AreEqual("DriveLocked",room.InputEvidence);
             room.ToggleTable();
             Assert.IsFalse(room.AtTable);
             Assert.IsFalse(room.Authorized);
             room.HandInput(Vector2.zero,true,true);
             room.SendMessage("FixedUpdate");
             Assert.IsTrue(room.Authorized);
+            room.SendMessage("OnApplicationFocus",false);
+            room.SendMessage("FixedUpdate");
+            Assert.IsFalse(room.Authorized);
+            Assert.AreEqual("Missing",room.InputEvidence);
+            room.FlushTrial();
+            var drive = System.IO.File.ReadAllLines(room.TrialFolder+"/drive.csv");
+            var sources = System.IO.File.ReadAllLines(room.TrialFolder+"/input_sources.csv");
+            Assert.AreEqual(drive.Length,sources.Length);
+            for(int i=1;i<drive.Length;i++)
+            {
+                var row = drive[i].Split(',');
+                var evidence = sources[i].Split(',');
+                Assert.AreEqual(row[0],evidence[0]);
+                Assert.AreEqual(row[1],evidence[1]);
+                Assert.AreEqual(row[14],evidence[4]);
+            }
+            Assert.IsTrue(sources.Any(line=>line.EndsWith(",Mouse,AssistedHold,True")));
+            Assert.IsTrue(sources.Last().EndsWith(",Mouse,Missing,False"));
         }
     }
 }

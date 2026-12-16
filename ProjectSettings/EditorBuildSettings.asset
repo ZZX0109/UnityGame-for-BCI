@@ -6,11 +6,11 @@ EditorBuildSettings:
   serializedVersion: 2
   m_Scenes:
   - enabled: 1
-    path: Assets/StreetCrossing/Scenes/StreetCrossingScene.unity
-    guid: a4bd782e05635156889fb9f1f8c3a9a9
-  - enabled: 1
     path: Assets/Neuralife/Wheelchair/WheelchairIndoor.unity
     guid: 7a6a7688b61a4c5fa283ef25155696fb
+  - enabled: 0
+    path: Assets/StreetCrossing/Scenes/StreetCrossingScene.unity
+    guid: a4bd782e05635156889fb9f1f8c3a9a9
   m_configObjects:
     com.unity.xr.management.loader_settings: {fileID: 11400000, guid: 307fc7afec2e53b49bfc65329b13b604, type: 2}
     com.unity.xr.openxr.settings4: {fileID: 11400000, guid: cc440c1781e50a24cb515c43c6cd2df6, type: 2}

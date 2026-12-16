@@ -54,7 +54,7 @@ namespace Neuralife.Wheelchair
         internal const string Header = "trial_id,t_us,input_source,stick_x,stick_y,cmd_v,cmd_yaw_rate,actual_v,actual_yaw_rate,x_m,z_m,yaw_deg,wheel_left_rad,wheel_right_rad,valid,confirm,slow,park,authorized,age_s,dock_error_m,heading_error_deg";
         internal const string EventHeader = "trial_id,t_us,event_id,event_type,object_id,chair_part,reason,assist_mode";
         readonly string id = Guid.NewGuid().ToString("N");
-        readonly StreamWriter drive, events, timeline;
+        readonly StreamWriter drive, events, timeline, sources;
         readonly string source;
         StreamWriter table, choice, cupSteps;
         int eventId, tableSequence;
@@ -79,6 +79,8 @@ namespace Neuralife.Wheelchair
             events = new StreamWriter(Path.Combine(Folder,"events.csv"));
             timeline = new StreamWriter(Path.Combine(Folder,"timeline.csv"));
             timeline.WriteLine("trial_id,physics_tick,t_us,unity_time_s,source_time_s,drive_source,event,source,valid,target_id,reason,input_age_s");
+            sources = new StreamWriter(Path.Combine(Folder,"input_sources.csv"));
+            sources.WriteLine("trial_id,t_us,input_source,evidence,valid");
             drive.WriteLine(Header);
             events.WriteLine(EventHeader);
         }
@@ -129,16 +131,19 @@ namespace Neuralife.Wheelchair
         }
 
         public void Record(DriveSample input, float speed, float omega, float fraction, Transform axle,
-                           Vector2 angles, bool authorized, DockingTask task, float dt, double? inputTime = null)
+                           Vector2 angles, bool authorized, DockingTask task, float dt, double? inputTime = null,
+                           string device = "Unknown", string evidence = "Unknown")
         {
             Trace("physics", source, input.Valid, sourceTime:inputTime, inputAge:inputTime.HasValue ? (double?)input.Age : null);
+            // Keep legacy drive rows byte-compatible and key provenance by the same physics timestamp.
+            sources.WriteLine($"{id},{us},{device},{evidence},{input.Valid}");
             var p = axle.position;
             drive.WriteLine(FormattableString.Invariant($"{id},{us},{source},{input.Axis.x:R},{input.Axis.y:R},{speed:R},{omega:R},{speed*fraction:R},{omega*fraction:R},{p.x:R},{p.z:R},{axle.eulerAngles.y:R},{angles.x:R},{angles.y:R},{input.Valid},{input.Confirm},{input.Slow},{input.Park},{authorized},{input.Age:R},{task.Distance:R},{task.HeadingError:R}"));
             us = (long)Math.Round(++tick * (double)dt * 1000000);
             if (tick % 50 == 0) Flush();
         }
 
-        public void Flush() { drive.Flush(); events.Flush(); timeline.Flush(); table?.Flush(); choice?.Flush(); cupSteps?.Flush(); }
-        public void Dispose() { drive.Dispose(); events.Dispose(); timeline.Dispose(); table?.Dispose(); choice?.Dispose(); cupSteps?.Dispose(); }
+        public void Flush() { drive.Flush(); events.Flush(); timeline.Flush(); sources.Flush(); table?.Flush(); choice?.Flush(); cupSteps?.Flush(); }
+        public void Dispose() { drive.Dispose(); events.Dispose(); timeline.Dispose(); sources.Dispose(); table?.Dispose(); choice?.Dispose(); cupSteps?.Dispose(); }
     }
 }
