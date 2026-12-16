@@ -93,6 +93,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         readonly bool _acrossBox;
         readonly PhysicalGraspExecutor _executor;
         readonly bool[] _hasHeld;
+        readonly bool _looseProps;
+        bool _passiveSupport;
         readonly ManualGraspFeedback[] _feedback;
         readonly WristNudge?[] _lastNudge = new WristNudge?[2];
 
@@ -159,6 +161,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             Bodies = taskBodies ?? new PhysicalGraspBody[Props.Length];
             Targets = new GraspGeometryTarget[Bodies.Length];
             _hasHeld = new bool[Bodies.Length];
+            _looseProps=taskBodies==null;
             _feedback = new ManualGraspFeedback[Bodies.Length];
             for (int i = 0; i < Bodies.Length; i++)
             {
@@ -362,7 +365,15 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         public void ObserveGrasps()
         {
             for (int index = 0; index < Targets.Length; index++)
+            {
                 _feedback[index] = ReadGrasp(index);
+                if(_looseProps && _hasHeld[index] && !_feedback[index].Owner.HasValue)
+                    _passiveSupport=true;
+            }
+            // Before first release the contact guard already bounds approach.
+            // Once a prop is free to fall keep both passive surfaces live.
+            if(_passiveSupport)
+                foreach(var sampler in Samplers) sampler.SyncDeskSupport(Root.transform);
         }
 
         public bool TryGetFeedback(int objectId, out ManualGraspFeedback feedback)

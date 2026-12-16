@@ -110,8 +110,45 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
             TryResolve(out _);
         }
 
+        // A released rigidbody can cross stationary skin even though the arm
+        // sweep is safe. Give PhysX a passive surface from the same snapshot.
+        MeshCollider _support;
+        Mesh _supportMesh;
+        Vector3[] _supportPoints;
+        int _supportRevision=-1;
+
+        public void SyncDeskSupport(Transform desk)
+        {
+            if(_bakedMesh==null || _snapshotWorldVertices==null || _supportRevision==_bakedSnapshotCount) return;
+            bool create=!_support;
+            if(create)
+            {
+                var node=new GameObject(hand+" passive skin");
+                node.transform.SetParent(desk,false);
+                node.AddComponent<Rigidbody>().isKinematic=true;
+                _support=node.AddComponent<MeshCollider>();
+                _support.contactOffset=.0001f;
+                _supportMesh=new Mesh { name=node.name };
+                _supportMesh.MarkDynamic();
+                _supportPoints=new Vector3[_snapshotWorldVertices.Length];
+            }
+            var local=desk.worldToLocalMatrix;
+            for(int i=0;i<_supportPoints.Length;i++)
+                _supportPoints[i]=local.MultiplyPoint3x4(_snapshotWorldVertices[i]);
+            _supportMesh.vertices=_supportPoints;
+            if(create) _supportMesh.triangles=_bakedMesh.triangles;
+            _supportMesh.RecalculateBounds();
+            _support.sharedMesh=_supportMesh;
+            _supportRevision=_bakedSnapshotCount;
+        }
+
         void OnDestroy()
         {
+            if(_supportMesh)
+            {
+                if(Application.isPlaying) Destroy(_supportMesh);
+                else DestroyImmediate(_supportMesh);
+            }
             if (_bakedMesh == null)
                 return;
             if (Application.isPlaying)

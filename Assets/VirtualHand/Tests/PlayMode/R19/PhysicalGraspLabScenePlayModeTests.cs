@@ -749,7 +749,22 @@ namespace Neuralife.VirtualHand.PlayTests.R19
                     Assert.Less(Vector3.Distance(previous,item.transform.position),.01f,"withdrawal dragged object");
                 }
                 Assert.True(desk.TrySetManualGripPose(take,id,null));
-                yield return new WaitForSeconds(1.2f);
+                float worst=0;
+                for(int k=0;k<120;k++)
+                {
+                    yield return new WaitForFixedUpdate();
+                    if(desk.contactDriver.TryGetManualGraspProximity(receiver,id,out var reading))
+                        worst=Mathf.Min(worst,reading.MinimumSkinDistanceM);
+                    if(k==18 && id==407)
+                    {
+                        rec.Capture("open");
+                        var arms=desk.ManualArms;
+                        var a=take==SeatedHandSide.Left?arms.LeftCurrent:arms.RightCurrent;
+                        Assert.True(arms.TrySetJointAngles(take,a.With(1,22).With(4,10),out _,out _));
+                    }
+                }
+                Debug.Log($"Release {id} minimum {worst*1000:F2} mm");
+                Assert.GreaterOrEqual(worst,-.002f,"Penetration after release");
                 Assert.False(host.TryGetGraspOwner(id,out _));
                 Assert.AreEqual(0,desk.executor.ActiveBindingCount);
                 Assert.True(desk.TryGetManualGraspFeedback(id,out current) && current.State==ManualGraspState.Placed);
