@@ -10,6 +10,18 @@ namespace Neuralife.VirtualHand.RehabGlove
     [DefaultExecutionOrder(20)]
     public sealed partial class GloveHud : MonoBehaviour
     {
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        static void SelectTrainingScene()
+        {
+            if(Application.platform!=RuntimePlatform.WindowsPlayer) return;
+            var args=Environment.GetCommandLineArgs();
+            int i=Array.IndexOf(args,"-nlScene");
+            if(i<0 || ++i>=args.Length) return;
+            var name=args[i];
+            if(name=="NeuralifeGloveLab" || name=="NeuralifeHandAssessmentLab")
+                SceneManager.LoadScene(name);
+        }
+
         public GloveRehabRuntime runtime;
         public bool showBars = true;
         GloveTrainingController training;

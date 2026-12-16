@@ -40,7 +40,7 @@ namespace Neuralife.VirtualHand.RehabGlove
                 yield return new WaitForEndOfFrame();
                 int tick = (int)((Time.realtimeSinceStartupAsDouble - start) * 10);
                 if (tick <= last) continue;
-                var tex = ScreenCapture.CaptureScreenshotAsTexture();
+                var tex = CaptureFrame();
                 File.WriteAllBytes(Path.Combine(dir, tick.ToString("D5") + ".jpg"), tex.EncodeToJPG(87));
                 Destroy(tex);
                 var p=h.Stage.Pads;
@@ -64,11 +64,52 @@ namespace Neuralife.VirtualHand.RehabGlove
             if (down) ExecuteEvents.Execute(o, e, ExecuteEvents.pointerDownHandler);
             else ExecuteEvents.Execute(o, e, ExecuteEvents.pointerUpHandler);
         }
+        // Hidden Windows players can present a stale swap chain. Render the actual
+        // scene camera into a fresh target for the review harness only.
+        Texture2D CaptureFrame()
+        {
+            var cam=Camera.main ?? Camera.allCameras[0];
+            var previous=RenderTexture.active;
+            var original=cam.targetTexture;
+            var rt=RenderTexture.GetTemporary(Screen.width,Screen.height,24);
+            var overlays=System.Array.FindAll(FindObjectsOfType<Canvas>(),c=>c.isRootCanvas && c.renderMode==RenderMode.ScreenSpaceOverlay);
+            var previousCameras=System.Array.ConvertAll(overlays,c=>c.worldCamera);
+            var planes=System.Array.ConvertAll(overlays,c=>c.planeDistance);
+            try
+            {
+                cam.targetTexture=rt;
+                foreach(var canvas in overlays)
+                {
+                    canvas.worldCamera=cam;
+                    canvas.planeDistance=cam.nearClipPlane+.01f;
+                    canvas.renderMode=RenderMode.ScreenSpaceCamera;
+                }
+                Canvas.ForceUpdateCanvases();
+                cam.Render();
+                RenderTexture.active=rt;
+                var pixels=new Texture2D(rt.width,rt.height,TextureFormat.RGB24,false);
+                pixels.ReadPixels(new Rect(0,0,rt.width,rt.height),0,0);
+                pixels.Apply();
+                return pixels;
+            }
+            finally
+            {
+                for(int i=0;i<overlays.Length;i++)
+                {
+                    overlays[i].renderMode=RenderMode.ScreenSpaceOverlay;
+                    overlays[i].worldCamera=previousCameras[i];
+                    overlays[i].planeDistance=planes[i];
+                }
+                cam.targetTexture=original;
+                RenderTexture.active=previous;
+                RenderTexture.ReleaseTemporary(rt);
+            }
+        }
         IEnumerator Shot(string name,float delay=.18f)
         {
             yield return new WaitForSecondsRealtime(delay);
             yield return new WaitForEndOfFrame();
-            var tex = ScreenCapture.CaptureScreenshotAsTexture();
+            var tex = CaptureFrame();
             File.WriteAllBytes(Path.Combine(folder, name + ".png"), tex.EncodeToPNG());
             Destroy(tex);
         }
