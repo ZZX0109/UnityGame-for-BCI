@@ -136,7 +136,23 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
             for(int i=0;i<_supportPoints.Length;i++)
                 _supportPoints[i]=local.MultiplyPoint3x4(_snapshotWorldVertices[i]);
             _supportMesh.vertices=_supportPoints;
-            if(create) _supportMesh.triangles=_bakedMesh.triangles;
+            if(create)
+            {
+                // The mirrored Elena hand has reversed winding after baking
+                // to desk coordinates. PhysX triangle contacts are one-sided.
+                var triangles=_bakedMesh.triangles;
+                var o=_supportPoints[0];
+                double signedVolume=0;
+                for(int i=0;i<triangles.Length;i+=3)
+                {
+                    var a=_supportPoints[triangles[i]]-o;
+                    var b=_supportPoints[triangles[i+1]]-o;
+                    var c=_supportPoints[triangles[i+2]]-o;
+                    signedVolume+=Vector3.Dot(a,Vector3.Cross(b,c));
+                }
+                if(signedVolume<0) System.Array.Reverse(triangles);
+                _supportMesh.triangles=triangles;
+            }
             _supportMesh.RecalculateBounds();
             _support.sharedMesh=_supportMesh;
             _supportRevision=_bakedSnapshotCount;
