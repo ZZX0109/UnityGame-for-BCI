@@ -593,6 +593,13 @@ namespace Neuralife.VirtualHand.PlayTests.R19
                 yield return MoveDeskHand(desk,giver,Vector3.up);
                 Assert.True(desk.TryGetManualGraspFeedback(id,out var current) && current.State==ManualGraspState.Lifted,"lift");
                 Vector3 across=giver==SeatedHandSide.Left?Vector3.right:Vector3.left;
+                // First clear the row of resting props and bring the wrists forward.
+                if(id!=406)
+                    for(int n=0;n<(id==407?4:2);n++)
+                    {
+                        yield return MoveDeskHand(desk,giver,Vector3.forward);
+                        Assert.True(host.TryGetGraspOwner(id,out hand) && hand==original,"lost advancing");
+                    }
                 int steps=Mathf.RoundToInt(Mathf.Abs(item.transform.position.x)/.02f);
                 for(int i=0;i<steps;i++)
                 {
@@ -601,6 +608,12 @@ namespace Neuralife.VirtualHand.PlayTests.R19
                     Assert.True(host.TryGetGraspOwner(id,out hand) && hand==original,"lost in transport");
                 }
                 Assert.True(desk.TrySetManualGripPose(take,id,null));
+                if(id!=406)
+                    for(int n=0;n<7;n++)
+                    {
+                        Assert.True(desk.TryYawManualWrist(take,take==SeatedHandSide.Left?5:-5),"receiver yaw "+n);
+                        yield return new WaitForSeconds(.18f);
+                    }
                 yield return AlignDeskHand(desk,take,id,grip);
                 Assert.True(desk.TrySetManualGripPose(take,id,grip));
                 yield return new WaitForSeconds(.6f);

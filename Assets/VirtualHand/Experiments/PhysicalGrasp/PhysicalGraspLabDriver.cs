@@ -589,6 +589,10 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             ManualStepCompleted?.Invoke(this);
         }
 
+        public bool TryYawManualWrist(SeatedHandSide side,float degrees) =>
+            ManualContactReady && IsDeskHand(side) && Mathf.Abs(degrees)<=5 &&
+            _manualDesk.TryNudgeWrist(side,Vector3.zero,degrees);
+
         public bool TryNudgeManualWrist(SeatedHandSide side, Vector3 offset) =>
             ManualContactReady && IsDeskHand(side) && _manualDesk.TryNudgeWrist(side, offset);
 
@@ -2214,6 +2218,10 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
 
             if (ManualContactReady)
             {
+                GUILayout.BeginHorizontal();
+                if(GUILayout.Button("腕向左转 5°")) TryYawManualWrist(_activeHand,-5);
+                if(GUILayout.Button("腕向右转 5°")) TryYawManualWrist(_activeHand,5);
+                GUILayout.EndHorizontal();
                 DrawManualAim(objectId, pose);
                 DrawWristMovement();
                 if (ManualArms.IsGraspTableLimited(_activeHand))
@@ -2342,7 +2350,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
 
         void DrawManualAim(int objectId, ManualGripPose pose)
         {
-            if (executor.TryGetBinding(objectId, out _))
+            if (executor.TryGetBinding(objectId,out var held) && held.Valid &&
+                held.OwnerHand==(_activeHand==SeatedHandSide.Left?FingerContactHand.Left:FingerContactHand.Right))
                 return;
             if (!TryGetManualPropAim(_activeHand, objectId, pose, out Vector3 offset))
             {
