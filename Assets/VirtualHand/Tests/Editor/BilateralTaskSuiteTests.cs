@@ -101,6 +101,22 @@ namespace Neuralife.VirtualHand.Tests
             Assert.AreEqual(!whole,s.LidLiftedOff);
         }
 
+        [Test] public void SideGripRequiresConnectedBottleAndUnlockBeforeLift()
+        {
+            s.SelectTask(BilateralTaskId.UnscrewLid);
+            Assert.AreEqual(612,s.JarGrip.Id);
+            var link=s.JarGrip.Root.GetComponent<FixedJoint>();
+            Assert.AreSame(s.Jar.Body,link.connectedBody);
+            Assert.True(link.enableCollision);
+            Pair(s.JarGrip,s.Lid);
+            s.Lid.Root.transform.position+=Vector3.up*.05f;
+            Tick(); Assert.False(s.LidLiftedOff);
+            s.Lid.Root.transform.position=s.Lid.Initial;
+            link.connectedBody=null;
+            Tick(); s.Lid.Root.transform.rotation=Quaternion.Euler(0,20,0); Tick();
+            Assert.Zero(s.LidTurnProgress);
+        }
+
         [TestCase(0,false,false)]
         [TestCase(.002f,true,false)]
         [TestCase(0,true,true)]

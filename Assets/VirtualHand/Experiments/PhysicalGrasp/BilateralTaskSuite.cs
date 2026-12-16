@@ -129,7 +129,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         bool _knifeWasOverPotato;
 
         // ---- task 3: unscrew lid ----
-        public BilateralProp Jar;
+        public BilateralProp Jar,JarGrip;
+        FixedJoint jarLink;
         public BilateralProp Lid;
         public float LidTurnProgress; // cumulative signed turns
         public bool LidLiftedOff;
@@ -246,6 +247,13 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 new Vector3(0.06f, 0.045f, 0.06f),
                 DeskPoint(0f, 0.057f, 0.12f),
                 new Color(0.9f, 0.9f, 0.95f));
+            // A second, rigidly connected grip keeps the stabilising palm out of the lid's swept volume.
+            // Construct last so all existing IDs and old recordings keep their meaning.
+            JarGrip=MakeProp("Bilateral JarGrip",PrimitiveType.Cylinder,
+                new Vector3(.088f,.055f,.088f),DeskPoint(-.174f,.055f,.26f),new Color(.32f,.56f,.42f));
+            jarLink=JarGrip.Root.AddComponent<FixedJoint>();
+            jarLink.connectedBody=Jar.Body;
+            jarLink.enableCollision=true;
             TrayTargetCenter = DeskPoint(0f, 0f, 0.30f);
         }
 
@@ -306,6 +314,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 }
             }
             else Part(shape,scale,Vector3.zero,Quaternion.identity);
+            if(name=="Bilateral JarGrip")
+                Part(PrimitiveType.Cube,new Vector3(.068f,.016f,.026f),new Vector3(.072f,-.037f,0),Quaternion.identity);
             if(name=="Bilateral Tray")
             {
                 target.gripSpacingM=.23f;
@@ -334,7 +344,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 profile.angularDamper=.08f;
                 profile.maxTorqueNm=.35f;
             }
-            else if(name=="Bilateral Jar" || name=="Bilateral JarLid" || name=="Bilateral Pen" || name=="Bilateral PenCap" || name=="Bilateral Knife")
+            else if(name=="Bilateral JarGrip" || name=="Bilateral Jar" || name=="Bilateral JarLid" || name=="Bilateral Pen" || name=="Bilateral PenCap" || name=="Bilateral Knife")
             {
                 profile.angularSpring=.8f;
                 profile.angularDamper=.012f;
@@ -367,7 +377,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             // stale collider interferes with the current task
             SetActive(BilateralTaskId.PourMilk, Cup, Jug);
             SetActive(BilateralTaskId.CutPotato, Potato, Knife, Board);
-            SetActive(BilateralTaskId.UnscrewLid, Jar, Lid);
+            SetActive(BilateralTaskId.UnscrewLid, Jar, Lid, JarGrip);
             SetActive(BilateralTaskId.CapPen, Pen, Cap);
             SetActive(BilateralTaskId.CarryTray, Tray, CupOnTray);
             if (Practice && id==BilateralTaskId.CutPotato && Application.isPlaying)
@@ -420,7 +430,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                     yield return Board;
                     break;
                 case BilateralTaskId.UnscrewLid:
-                    yield return Jar; yield return Lid;
+                    yield return Jar; yield return Lid; yield return JarGrip;
                     break;
                 case BilateralTaskId.CapPen:
                     yield return Pen; yield return Cap;
@@ -579,7 +589,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             Quaternion rel=inv*Lid.Rotation;
             Vector3 delta=inv*(Lid.Position-Jar.Position);
             float rise=delta.y-(Lid.Size.y+Jar.Size.y)*.5f;
-            bool coaxial=Pair(Jar,Lid) && delta.x*delta.x+delta.z*delta.z<.008f*.008f
+            bool stabilised=Pair(Jar,Lid) || (jarLink && jarLink.connectedBody==Jar.Body && Pair(JarGrip,Lid));
+            bool coaxial=stabilised && delta.x*delta.x+delta.z*delta.z<.008f*.008f
                 && Vector3.Dot(Up(Jar),Up(Lid))>.98f;
             bool seated=coaxial && Mathf.Abs(rise)<.004f;
             if(_lidUnlocked)
@@ -595,8 +606,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             }
             _relativeLid=rel;
             _hasLid=seated;
-            StatusLine=$"{LidTurnProgress:F2} / 3 turns  {rise*1000:F1} mm  "+
-                (LidLiftedOff?"done":_lidUnlocked?"unlocked":"seated rotation");
+            StatusLine=$"{LidTurnProgress:F2} / 3 圈  {rise*1000:F1} mm  "+
+                (LidLiftedOff?"完成":!stabilised?"左手握侧柄，右手握盖":!coaxial?"保持同轴":_lidUnlocked?"已解锁，请上提":"保持贴合旋转");
         }
 
         void TickCapPen()

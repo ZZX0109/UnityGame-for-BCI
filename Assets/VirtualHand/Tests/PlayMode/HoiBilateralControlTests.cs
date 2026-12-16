@@ -428,10 +428,10 @@ namespace Neuralife.VirtualHand.PlayTests
             yield return Reach(Side.Right,607,V(-79,-85.85f,107.4f),twist,0,-30);
             var approach=Wrist(Side.Right).position;
             var attitude=Wrist(Side.Right).rotation;
-            yield return Reach(Side.Left,606,V(64.6f,-96.66f,103.84f),grip,0,28);
-            for(int k=0;k<20&&!Bound(606);k++)
+            yield return Reach(Side.Left,612,V(64.6f,-96.66f,103.84f),grip,0,28);
+            for(int k=0;k<20&&!Bound(612);k++)
             {
-                lab.contactDriver.TryGetManualGraspProximity(FingerContactHand.Left,606,out var obs);
+                lab.contactDriver.TryGetManualGraspProximity(FingerContactHand.Left,612,out var obs);
                 for(int j=0;j<3;j++)
                 {
                     float gap=obs.DistanceM((FingerContactFinger)j);
@@ -440,7 +440,7 @@ namespace Neuralife.VirtualHand.PlayTests
                 Pose(Side.Left,grip);
                 yield return new WaitForSeconds(.16f);
             }
-            Sample(Side.Left,606);
+            Sample(Side.Left,612);
             var lid=Item(607);
             for(int j=1;j<=10;j++)
             {
@@ -450,7 +450,7 @@ namespace Neuralife.VirtualHand.PlayTests
             for(int n=0;n<12;n++) yield return Tick;
             Sample(Side.Right,607);
             rec.Capture("seated");
-            Assert.True(Bound(606)&&Bound(607));
+            Assert.True(Bound(612)&&Bound(607));
             var w=Wrist(Side.Right);
             var initial=w.rotation;
             var delta=lid.position-w.position;
@@ -469,8 +469,8 @@ namespace Neuralife.VirtualHand.PlayTests
                     var turn=Quaternion.AngleAxis(j*2.2f,Vector3.up);
                     Aim(Side.Right,center+steer*(j*.1f)-turn*delta,turn*initial);
                     for(int n=0;n<7;n++) yield return Tick;
-                    if(!Bound(607)||!Bound(606)) { Sample(Side.Left,606); Sample(Side.Right,607); }
-                    Assert.True(Bound(606)&&Bound(607),"lost during turn "+cycle+" step "+j);
+                    if(!Bound(607)||!Bound(612)) { Sample(Side.Left,612); Sample(Side.Right,607); }
+                    Assert.True(Bound(612)&&Bound(607),"lost during turn "+cycle+" step "+j);
                 }
                 for(int n=0;n<6;n++) yield return Tick;
                 Sample(Side.Right,607);
@@ -506,7 +506,7 @@ namespace Neuralife.VirtualHand.PlayTests
                 var rotation=Quaternion.AngleAxis(22-j*.9f,Vector3.up);
                 Aim(Side.Right,Item(606).position+V(0,64+2*j,0)-rotation*delta,rotation*initial);
                 for(int n=0;n<7;n++) yield return Tick;
-                Assert.True(Bound(606)&&Bound(607));
+                Assert.True(Bound(612)&&Bound(607));
             }
             for(int n=0;n<28;n++) yield return Tick;
             Sample(Side.Right,607);
