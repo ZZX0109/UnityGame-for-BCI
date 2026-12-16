@@ -1,0 +1,702 @@
+// Desktop 4579cb9c BilateralTaskSuite and InHandOperatorRuntime. Same prop construction and scoring,
+// with measured XR support replacing the desktop-only contact adapter.
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using UnityEngine;
+using Neuralife.VirtualHand.Interaction;
+
+using Neuralife.VirtualHand.Interaction.Grasp.Physics;
+
+namespace Neuralife.VirtualHand.TrackedTasks
+{
+    internal enum SeatedHandSide { Left,Right }
+    public enum BilateralTaskId
+    {
+        PourMilk = 0,
+        CutPotato = 1,
+        UnscrewLid = 2,
+        CapPen = 3,
+        CarryTray = 4,
+    }
+
+    // Production ownership is copied only from a matching live Host + joint.
+    internal class BilateralProp
+    {
+        public string Name;
+        public GameObject Root;
+        public Rigidbody Body;
+        public Collider Collider;
+        /// <summary>World-space collider size recorded at build time;
+        /// EditMode has no physics refresh, so bounds are computed
+        /// from this instead of Collider.bounds.</summary>
+        public Vector3 Size;
+        public int SupportMask;
+        public bool Held;
+        public SeatedHandSide? Holder;
+        /// <summary>Second grip for two-hand carries (the tray).</summary>
+        public SeatedHandSide? SecondHolder;
+
+        public Vector3 Position => Root.transform.position;
+        public Quaternion Rotation => Root.transform.rotation;
+
+        public PhysicalGraspBody Profile;
+        public int Id => Profile.objectId;
+        public Vector3 Initial;
+        public Quaternion InitialRotation;
+        public void ClearOwnership()
+        {
+            SupportMask=0;
+            Holder = SecondHolder = null;
+            Held = false;
+        }
+    }
+
+    /// <summary>The five-task bimanual suite. One instance drives all
+    /// tasks; the menu selects the active one and reset/retry is free.
+    /// Scoring is decided by the actual manipulation only.</summary>
+    internal sealed class BilateralTaskSuite
+    {
+        // ---- shared desk constants (metres, litres) ----
+        public const float PourFlowRateLPerSecond = 0.22f;
+        public const float JugCapacityL = 1.0f;
+        public const float CupCapacityL = 0.5f;
+        public const float TargetFillFraction = 0.5f;
+        public const float SuccessHalfWindowL = 0.05f; // ±0.05 L of target
+        public const float PourTiltThresholdDeg = 55f;
+        public const float SliceMinM = 0.006f;
+        public const float SliceMaxM = 0.024f;
+        public const float LidRequiredTurns = 3f;
+        public const float CapInsertRequiredM = 0.024f;
+        public const float TraySpillTiltDeg = 25f;
+
+        readonly Func<Vector3> _deskCenter;
+        readonly Func<Vector3> _deskSize;
+        readonly Action<string> _log;
+        readonly BoxCollider _desk;
+        int _nextId=600;
+        bool _lidUnlocked, _capApproach, _transported, _sliceReady;
+        int _stable;
+        float _lastDepth, _previousSliceHeight;
+        Quaternion _relativeLid;
+        bool _hasLid;
+        public IEnumerable<BilateralProp> ActiveProps => PropsFor(ActiveTask);
+        public BilateralTaskSuite(Collider desk, Action<string> log)
+            : this(()=>desk.bounds.center, ()=>desk.bounds.size, log) { _desk = desk as BoxCollider; }
+
+
+        public BilateralTaskId ActiveTask { get; private set; } =
+            BilateralTaskId.PourMilk;
+
+        // ---- task 1: pour milk ----
+        public BilateralProp Cup;
+        public BilateralProp Jug;
+        public float MilkInCupL;
+        public float MilkSpilledL;
+        /// <summary>True when a pour was interrupted mid-fill: the jug
+        /// left the cup mouth while the cup was below the target.</summary>
+        public bool PourPausedMidway;
+        public bool PourSuccess;
+        public bool Practice { get; set; }
+        public float SpillLimitL { get; set; } = .03f;
+        public float ValidPourSeconds { get; private set; }
+        public bool PourInterrupted { get; private set; }
+        bool _toolClear,_liveContacts;
+        public void ObserveToolGap(float meters)
+        {
+            _liveContacts=true;
+            _toolClear=meters>0 && !float.IsInfinity(meters);
+        }
+        Vector3 _cutStart;
+        // Editor fixtures supply contact masks explicitly. A held flag alone never qualifies.
+        static bool Supported(BilateralProp prop, SeatedHandSide side) =>
+            prop.Held && prop.Holder==side && (prop.SupportMask & (prop.SupportMask-1) & 31)!=0;
+        public bool BothSupported => ActiveTask==BilateralTaskId.PourMilk
+            ? Supported(Cup,SeatedHandSide.Left) && Supported(Jug,SeatedHandSide.Right)
+            : ActiveTask==BilateralTaskId.CutPotato &&
+              (Supported(Potato,SeatedHandSide.Left) ||
+               (holderLink && holderLink.connectedBody==Holder.Body && Supported(Holder,SeatedHandSide.Left))) &&
+              Supported(Knife,SeatedHandSide.Right) && _toolClear;
+        public bool PourQuality => !PourInterrupted && MilkSpilledL<=Mathf.Max(0,SpillLimitL) && ValidPourSeconds>0;
+
+
+        // ---- task 2: cut potato ----
+        public BilateralProp Potato,Holder;
+        FixedJoint holderLink;
+        public BilateralProp Knife;
+        /// <summary>Cutting board the potato rests on; the left hand
+        /// grips it to re-position potato+board as one unit.</summary>
+        public BilateralProp Board;
+        public List<float> SliceThicknessesM = new List<float>();
+        bool _knifeWasOverPotato;
+
+        // ---- task 3: unscrew lid ----
+        public BilateralProp Jar,JarGrip;
+        FixedJoint jarLink;
+        public BilateralProp Lid;
+        public float LidTurnProgress; // cumulative signed turns
+        public bool LidLiftedOff;
+
+
+        // ---- task 4: cap the pen ----
+        public BilateralProp Pen;
+        public BilateralProp Cap;
+        public float CapInsertDepthM;
+        public bool CapSeated;
+        public bool InsertionBlocked {get; private set;}
+        public static bool ShaftClear(float minGapM) =>
+            !float.IsInfinity(minGapM) && minGapM>=-.0005f;
+
+        // ---- task 5: carry tray ----
+        public BilateralProp Tray;
+        public BilateralProp CupOnTray;
+        public Vector3 TrayTargetCenter;
+        public float TrayTargetRadiusM = 0.09f;
+        /// <summary>Grip-to-grip span used to map a two-hand height
+        /// difference onto a tray pitch angle.</summary>
+        public float TraySpanM = 0.24f;
+        public bool TrayTiltedSpill;
+        public bool TrayDropped;
+        public bool TrayDelivered;
+        /// <summary>Both hands on the tray: true after the second grip
+        /// lands, false again once either hand releases.</summary>
+        public bool TrayCarriedByBothHands { get; private set; }
+
+        public string StatusLine { get; private set; } = string.Empty;
+
+        /// <summary>Seconds per TickTask step. Negative = the real
+        /// Time.deltaTime; tests inject a fixed step so EditMode runs
+        /// are deterministic.</summary>
+        public float SimDeltaTime = -1f;
+
+        float Delta() =>
+            SimDeltaTime >= 0f ? SimDeltaTime : Time.deltaTime;
+
+        public BilateralTaskSuite(Func<Vector3> deskCenter,
+            Func<Vector3> deskSize, Action<string> log)
+        {
+            _deskCenter = deskCenter;
+            _deskSize = deskSize;
+            _log = log ?? (_ => { });
+        }
+
+        /// <summary>Desk-relative point: x is left/right across the
+        /// desk, z is distance from the front edge, y is height above
+        /// the tabletop.</summary>
+        Vector3 DeskPoint(float offsetX, float heightAboveTop,
+            float frontOffsetZ)
+        {
+            if (_desk)
+            {
+                Vector3 origin = _desk.transform.TransformPoint(_desk.center +
+                    new Vector3(0, _desk.size.y*.5f, -_desk.size.z*.5f));
+                return origin + _desk.transform.rotation * new Vector3(offsetX,heightAboveTop,frontOffsetZ);
+            }
+            var size = _deskSize();
+            var frontZ = _deskCenter().z - size.z * 0.5f;
+            // left(-x) to right(+x) across the table; the caller passes
+            // offsets already oriented for a front-seated player
+            return new Vector3(_deskCenter().x + offsetX,
+                _deskCenter().y + size.y * 0.5f + heightAboveTop,
+                frontZ + frontOffsetZ);
+        }
+
+        /// <summary>Builds the five tasks' props on the desk.</summary>
+        public void BuildAll()
+        {
+            Cup = MakeProp("Bilateral Cup", PrimitiveType.Cylinder,
+                new Vector3(0.075f, 0.05f, 0.075f),
+                DeskPoint(-0.14f, 0.05f, 0.24f),
+                new Color(0.85f, 0.93f, 1f, 0.55f));
+            Jug = MakeProp("Bilateral MilkJug", PrimitiveType.Cylinder,
+                new Vector3(0.09f, 0.0375f, 0.09f),
+                DeskPoint(0.16f, 0.0375f, 0.26f),
+                new Color(0.95f, 0.95f, 0.98f));
+            Potato = MakeProp("Bilateral Potato", PrimitiveType.Sphere,
+                Vector3.one * 0.065f,
+                DeskPoint(0.021f, 0.0405f, 0.28f),
+                new Color(0.76f, 0.55f, 0.25f));
+            Board = MakeProp("Bilateral Board", PrimitiveType.Cube,
+                new Vector3(0.22f, 0.008f, 0.14f),
+                DeskPoint(0.021f, 0.004f, 0.28f),
+                new Color(0.88f, 0.83f, 0.72f));
+
+            Knife = MakeProp("Bilateral Knife", PrimitiveType.Cube,
+                new Vector3(0.16f, 0.03f, 0.012f),
+                DeskPoint(0.118f, 0.015f, 0.18f),
+                new Color(0.82f, 0.84f, 0.88f));
+            Jar = MakeProp("Bilateral Jar", PrimitiveType.Cylinder,
+                new Vector3(0.088f, 0.055f, 0.088f),
+                DeskPoint(-0.030f, 0.055f, 0.26f),
+                new Color(0.55f, 0.75f, 0.6f));
+            Lid = MakeProp("Bilateral JarLid", PrimitiveType.Cylinder,
+                new Vector3(0.05f, 0.007f, 0.05f),
+                DeskPoint(-0.030f, 0.117f, 0.26f),
+                new Color(0.85f, 0.6f, 0.2f));
+            Pen = MakeProp("Bilateral Pen", PrimitiveType.Cylinder,
+                new Vector3(0.012f, 0.07f, 0.012f),
+                DeskPoint(0.115f, 0.07f, 0.295f),
+                new Color(0.2f, 0.2f, 0.75f));
+            Cap = MakeProp("Bilateral PenCap", PrimitiveType.Cylinder,
+                new Vector3(0.016f, 0.025f, 0.016f),
+                DeskPoint(-0.115f, 0.025f, 0.295f),
+                new Color(0.15f, 0.15f, 0.55f));
+            Tray = MakeProp("Bilateral Tray", PrimitiveType.Cube,
+                new Vector3(0.26f, 0.012f, 0.18f),
+                DeskPoint(0f, 0.006f, 0.12f),
+                new Color(0.65f, 0.5f, 0.35f));
+            CupOnTray = MakeProp("Bilateral TrayCup", PrimitiveType.Cylinder,
+                new Vector3(0.06f, 0.045f, 0.06f),
+                DeskPoint(0f, 0.057f, 0.12f),
+                new Color(0.9f, 0.9f, 0.95f));
+            // A second, rigidly connected grip keeps the stabilising palm out of the lid's swept volume.
+            // Construct last so all existing IDs and old recordings keep their meaning.
+            JarGrip=MakeProp("Bilateral JarGrip",PrimitiveType.Cylinder,
+                new Vector3(.088f,.055f,.088f),DeskPoint(-.174f,.055f,.26f),new Color(.32f,.56f,.42f));
+            jarLink=Jar.Root.AddComponent<FixedJoint>();
+            jarLink.connectedBody=JarGrip.Body;
+            jarLink.enableCollision=true;
+            // Removable work holder. Its contact authorises the left grip only
+            // while the physical link to the actual workpiece remains intact.
+            Holder=MakeProp("Bilateral Holder",PrimitiveType.Cylinder,
+                new Vector3(.088f,.055f,.088f),DeskPoint(-.174f,.055f,.26f),new Color(.25f,.53f,.66f));
+            Holder.Root.SetActive(false);
+            TrayTargetCenter = DeskPoint(0f, 0f, 0.30f);
+        }
+
+        /// <summary>Makes one prop primitive. Cylinder/sphere scale
+        /// semantics: cylinders are 1 m x 2 m at scale 1 (so y is half
+        /// the wanted height), spheres are 1 m at scale 1.</summary>
+        internal BilateralProp MakeProp(string name, PrimitiveType shape,
+            Vector3 scale, Vector3 position, Color color)
+        {
+            var root = new GameObject(name);
+            root.transform.SetPositionAndRotation(position, _desk ? _desk.transform.rotation : Quaternion.identity);
+            var size = shape == PrimitiveType.Cylinder ? Vector3.Scale(scale,new Vector3(1,2,1)) : scale;
+            var id=++_nextId;
+            float wallM=0,spacing=0;
+            var gripSize=Vector3.zero;
+            if (name=="Bilateral Cup" || name=="Bilateral TrayCup" || name=="Bilateral MilkJug")
+                wallM=.003f;
+            if (name=="Bilateral PenCap") wallM=.001f;
+            var colliders=new List<Collider>();
+            void Part(PrimitiveType type,Vector3 dimensions,Vector3 offset,Quaternion rotation)
+            {
+                var part=GameObject.CreatePrimitive(type);
+                part.name="Surface";
+                part.transform.SetParent(root.transform,false);
+                part.transform.localScale=dimensions;
+                part.transform.localPosition=offset;
+                part.transform.localRotation=rotation;
+                var block=new MaterialPropertyBlock();
+                block.SetColor("_Color",color);
+                part.GetComponent<Renderer>().SetPropertyBlock(block);
+                Collider col=part.GetComponent<Collider>();
+                if(type==PrimitiveType.Cylinder)
+                {
+                    UnityEngine.Object.DestroyImmediate(col);
+                    var disk=part.AddComponent<MeshCollider>();
+                    disk.sharedMesh=part.GetComponent<MeshFilter>().sharedMesh;
+                    disk.convex=true;
+                    col=disk;
+                }
+                col.contactOffset=.0005f;
+                colliders.Add(col);
+            }
+            if(wallM>0)
+            {
+                const int n=32;
+                float wall=wallM, radius=size.x*.5f;
+                Part(shape,new Vector3(size.x,wall*.5f,size.z),Vector3.down*((size.y-wall)*.5f),Quaternion.identity);
+                for(int k=0;k<n;k++)
+                {
+                    var q=Quaternion.Euler(0,360f*k/n,0);
+                    Part(PrimitiveType.Cube,new Vector3(2*radius*Mathf.Tan(Mathf.PI/n),size.y-wall,wall),
+                        q*Vector3.forward*(radius-wall*.5f)+Vector3.up*(wall*.5f),q);
+                }
+            }
+            else Part(shape,scale,Vector3.zero,Quaternion.identity);
+            if(name=="Bilateral Holder")
+                Part(PrimitiveType.Cube,new Vector3(.12f,.012f,.018f),new Vector3(.103f,-.0145f,.01056f),Quaternion.Euler(0,-5.86f,0));
+            if(name=="Bilateral JarGrip")
+                Part(PrimitiveType.Cube,new Vector3(.057f,.016f,.026f),new Vector3(.0705f,-.037f,0),Quaternion.identity);
+            if(name=="Bilateral Tray")
+            {
+                spacing=.23f;
+                gripSize=new Vector3(.030f,.030f,.012f);
+                foreach(int sign in new[]{-1,1})
+                    Part(PrimitiveType.Cube,gripSize,
+                        new Vector3(sign*spacing*.5f,(size.y+gripSize.y)*.5f,0),Quaternion.identity);
+            }
+            var profile=root.AddComponent<PhysicalGraspBody>();
+            profile.objectId=id;
+            profile.body=root.AddComponent<Rigidbody>();
+            profile.colliders=colliders.ToArray();
+            profile.massKg=profile.body.mass=.035f;
+            profile.linearSpring=1600f;
+            profile.linearDamper=12f;
+            profile.angularSpring=.03f;
+            profile.angularDamper=.001f;
+            profile.maxForceN=10f;
+            profile.maxTorqueNm=.015f;
+            // Long spans transmit the supported load off-centre. Use bounded
+            // rotational drives so the tray does not pitch out of the second grip.
+            if(spacing>0)
+            {
+                profile.angularSpring=7f;
+                profile.angularDamper=.08f;
+                profile.maxTorqueNm=.35f;
+            }
+            else if(name=="Bilateral Holder" || name=="Bilateral JarGrip" || name=="Bilateral Jar" || name=="Bilateral JarLid" || name=="Bilateral Pen" || name=="Bilateral PenCap" || name=="Bilateral Knife")
+            {
+                profile.angularSpring=.8f;
+                profile.angularDamper=.012f;
+                profile.maxTorqueNm=.08f;
+            }
+            profile.maxSlipM=.012f;
+            return new BilateralProp { Name=name,Root=root,Body=profile.body,Profile=profile,
+                Collider=colliders[0],Size=size,Initial=position,InitialRotation=root.transform.rotation };
+        }
+
+        /// <summary>Destroys every prop root (menu stop / desk teardown).
+        /// EditMode teardown requires DestroyImmediate.</summary>
+        public void DestroyAll()
+        {
+            if (Practice && Holder.Root)
+            {
+                if(Application.isPlaying) UnityEngine.Object.Destroy(Holder.Root);
+                else UnityEngine.Object.DestroyImmediate(Holder.Root);
+            }
+            foreach (BilateralTaskId task in Enum.GetValues(
+                         typeof(BilateralTaskId)))
+                foreach (var prop in PropsFor(task))
+                    if (prop.Root != null)
+                    {
+                        prop.Root.SetActive(false);
+                        if (Application.isPlaying) UnityEngine.Object.Destroy(prop.Root);
+                        else UnityEngine.Object.DestroyImmediate(prop.Root);
+                    }
+        }
+
+        public void SelectTask(BilateralTaskId id)
+        {
+            ActiveTask = id;
+            // props outside the active task are parked disabled so no
+            // stale collider interferes with the current task
+            SetActive(BilateralTaskId.PourMilk, Cup, Jug);
+            SetActive(BilateralTaskId.CutPotato, Potato, Knife, Board);
+            Holder.ClearOwnership();
+            Holder.Root.SetActive(id==BilateralTaskId.CutPotato && !Practice);
+            SetActive(BilateralTaskId.UnscrewLid, Jar, Lid, JarGrip);
+            SetActive(BilateralTaskId.CapPen, Pen, Cap);
+            SetActive(BilateralTaskId.CarryTray, Tray, CupOnTray);
+            ResetTask();
+        }
+
+        void SetActive(BilateralTaskId task, params BilateralProp[] props)
+        {
+            bool on = ActiveTask == task;
+            foreach (var prop in props)
+            {
+                prop.Root.SetActive(on);
+                prop.ClearOwnership();
+            }
+        }
+
+        public void ResetTask()
+        {
+            _stable=0;
+            ValidPourSeconds=0;
+            PourInterrupted=_toolClear=_liveContacts=false;
+            _hasLid=_lidUnlocked=_capApproach=_transported=_sliceReady=_knifeWasOverPotato=false;
+            _lastDepth=_previousSliceHeight=0;
+            TrayCarriedByBothHands=TrayDelivered=TrayDropped=TrayTiltedSpill=false;
+            InsertionBlocked=LidLiftedOff=CapSeated=PourPausedMidway=PourSuccess=false;
+            LidTurnProgress=CapInsertDepthM=MilkInCupL=MilkSpilledL=0;
+            SliceThicknessesM.Clear();
+            foreach (var prop in ActiveProps)
+            {
+                prop.ClearOwnership();
+                prop.Body.isKinematic=false;
+                prop.Body.velocity=prop.Body.angularVelocity=Vector3.zero;
+                prop.Root.transform.SetPositionAndRotation(prop.Initial,prop.InitialRotation);
+                prop.Body.position=prop.Initial;
+                prop.Body.rotation=prop.InitialRotation;
+            }
+            if(Holder.Root.activeSelf && !holderLink)
+            {
+                holderLink=Potato.Root.AddComponent<FixedJoint>();
+                holderLink.connectedBody=Holder.Body;
+                holderLink.enableCollision=true;
+            }
+            StatusLine = ActiveTask + " reset";
+        }
+
+        IEnumerable<BilateralProp> PropsFor(BilateralTaskId id)
+        {
+            switch (id)
+            {
+                case BilateralTaskId.PourMilk:
+                    yield return Cup; yield return Jug;
+                    break;
+                case BilateralTaskId.CutPotato:
+                    yield return Potato; yield return Knife;
+                    yield return Board;
+                    if(!Practice) yield return Holder;
+                    break;
+                case BilateralTaskId.UnscrewLid:
+                    yield return Jar; yield return Lid; yield return JarGrip;
+                    break;
+                case BilateralTaskId.CapPen:
+                    yield return Pen; yield return Cap;
+                    break;
+                case BilateralTaskId.CarryTray:
+                    yield return Tray; yield return CupOnTray;
+                    break;
+            }
+        }
+
+
+        internal void ReadContactPairs(bool both,bool blocked)
+        {
+            TrayCarriedByBothHands=both;
+            InsertionBlocked=blocked;
+        }
+
+        /// <summary>Runs the active task's physics/scoring tick once
+        /// per frame, after both hands have followed.</summary>
+        public void TickTask()
+        {
+            switch (ActiveTask)
+            {
+                case BilateralTaskId.PourMilk:
+                    TickPourMilk();
+                    break;
+                case BilateralTaskId.CutPotato:
+                    TickCutPotato();
+                    break;
+                case BilateralTaskId.UnscrewLid:
+                    TickUnscrewLid();
+                    break;
+                case BilateralTaskId.CapPen:
+                    TickCapPen();
+                    break;
+                case BilateralTaskId.CarryTray:
+                    TickCarryTray();
+                    break;
+            }
+        }
+
+        static Vector3 Up(BilateralProp p) => p.Rotation * Vector3.up;
+        static Vector3 Top(BilateralProp p) => p.Position + Up(p)*(p.Size.y*.5f);
+        static bool Pair(BilateralProp a,BilateralProp b) =>
+            a.Held && b.Held && a.Holder.HasValue && b.Holder.HasValue && a.Holder!=b.Holder;
+
+        void TickPourMilk()
+        {
+            var down=Physics.gravity.normalized;
+            var normal=Up(Cup);
+            float denominator=Vector3.Dot(down,normal);
+            bool flowing=Jug.Held && Vector3.Angle(-down,Up(Jug))>=PourTiltThresholdDeg;
+            var offset=Top(Jug)-Top(Cup);
+            float travel=denominator<-.001f ? -Vector3.Dot(offset,normal)/denominator : -1;
+            bool inside=travel>0 && (offset+travel*down).magnitude < Cup.Size.x*.5f-.003f;
+            if(!Practice && !PourSuccess && (flowing || MilkInCupL>0) && !BothSupported)
+                PourInterrupted=true;
+            if(!PourSuccess && flowing)
+            {
+                float amount=Mathf.Clamp(PourFlowRateLPerSecond*Delta(),0,JugCapacityL-MilkInCupL-MilkSpilledL);
+                float received=inside?Mathf.Min(amount,CupCapacityL-MilkInCupL):0;
+                MilkInCupL+=received;
+                MilkSpilledL+=amount-received;
+                if(BothSupported && amount>0) ValidPourSeconds+=amount/PourFlowRateLPerSecond;
+                PourSuccess=(Practice || PourQuality) && Mathf.Abs(MilkInCupL-CupCapacityL*TargetFillFraction)<=SuccessHalfWindowL;
+            }
+            if(!PourSuccess && MilkInCupL>0 && !(inside && flowing)) PourPausedMidway=true;
+            string reason=PourSuccess?"完成":!Practice && PourInterrupted?"支撑中断，请重试":
+                !Practice && MilkSpilledL>SpillLimitL?"洒出超限，请重试":!flowing?"暂停":inside?"入杯":"偏离杯口";
+            StatusLine=$"入杯 {MilkInCupL*1000:F0} / 200–300 mL　洒出 {MilkSpilledL*1000:F0} mL　"+
+                (Practice?"":$"上限 {SpillLimitL*1000:F0} mL　双手 {ValidPourSeconds:F1}s　")+reason;
+        }
+
+        void TickUnscrewLid()
+        {
+            Quaternion inv=Quaternion.Inverse(Jar.Rotation);
+            Quaternion rel=inv*Lid.Rotation;
+            Vector3 delta=inv*(Lid.Position-Jar.Position);
+            float rise=delta.y-(Lid.Size.y+Jar.Size.y)*.5f;
+            bool stabilised=Pair(Jar,Lid) || (jarLink && jarLink.connectedBody==JarGrip.Body && Pair(JarGrip,Lid));
+            bool coaxial=stabilised && delta.x*delta.x+delta.z*delta.z<.008f*.008f
+                && Vector3.Dot(Up(Jar),Up(Lid))>.98f;
+            bool seated=coaxial && Mathf.Abs(rise)<.004f;
+            if(_lidUnlocked)
+            {
+                if(coaxial && rise>=.04f) LidLiftedOff=true;
+            }
+            else if(seated && _hasLid)
+            {
+                var dq=rel*Quaternion.Inverse(_relativeLid);
+                float change=Mathf.DeltaAngle(0,2*Mathf.Atan2(dq.y,dq.w)*Mathf.Rad2Deg);
+                if(Mathf.Abs(change)<120) LidTurnProgress+=change/360f;
+                _lidUnlocked=LidTurnProgress>=LidRequiredTurns-.00001f;
+            }
+            _relativeLid=rel;
+            _hasLid=seated;
+            StatusLine=$"{LidTurnProgress:F2} / 3 圈  {rise*1000:F1} mm  "+
+                (LidLiftedOff?"完成":!stabilised?"左手握侧柄，右手握盖":!coaxial?"保持同轴":_lidUnlocked?"已解锁，请上提":"保持贴合旋转");
+        }
+
+        void TickCapPen()
+        {
+            var inv=Quaternion.Inverse(Cap.Rotation);
+            var tip=inv*(Pen.Position-Up(Pen)*(.5f*Pen.Size.y)-Top(Cap));
+            var axis=inv*Up(Pen);
+            float depth=-tip.y;
+            float room=.5f*(Cap.Size.x-Pen.Size.x)-.001f;
+            var entry=tip+axis*(Mathf.Max(depth,0)/Mathf.Max(.01f,axis.y));
+            bool aligned=!InsertionBlocked && Pair(Cap,Pen) && axis.y>.99f &&
+                tip.x*tip.x+tip.z*tip.z<room*room && entry.x*entry.x+entry.z*entry.z<room*room;
+            if(!aligned || depth>Cap.Size.y-.001f || depth-_lastDepth>.015f) _capApproach=false;
+            if(aligned && depth<=0 && depth>=-.05f) _capApproach=true;
+            CapInsertDepthM=_capApproach ? Mathf.Max(0,depth) : 0;
+            if(CapInsertDepthM>=CapInsertRequiredM-.000001f) CapSeated=true;
+            _lastDepth=depth;
+            StatusLine=$"{CapInsertDepthM*1000:F1} / 24 mm  "+(CapSeated?"完成":!Pair(Cap,Pen)?"请双手分别持笔与帽":InsertionBlocked?"手指挡住入口":!aligned?"方向或轴线偏离":!_capApproach?"退出至入口重新对准":"已对准，缓慢插入");
+        }
+
+        void TickCarryTray()
+        {
+            var q=Quaternion.Inverse(Tray.Rotation)*(CupOnTray.Position-Up(CupOnTray)*.045f-Tray.Position);
+            bool supported=!CupOnTray.Held && Mathf.Abs(q.x)<=.1f && Mathf.Abs(q.z)<=.06f &&
+                Mathf.Abs(q.y-.006f)<.004f && Vector3.Dot(Up(CupOnTray),Up(Tray))>.98f;
+            if(Vector3.Angle(Up(Tray),-Physics.gravity)>TraySpillTiltDeg) TrayTiltedSpill=true;
+            if(_transported && (!supported || !TrayCarriedByBothHands)) TrayDropped=true;
+            float distance=Vector3.ProjectOnPlane(CupOnTray.Position-TrayTargetCenter,Up(Tray)).magnitude;
+            if(!TrayCarriedByBothHands || !supported) _transported=false;
+            else if(distance>TrayTargetRadiusM && Tray.Position.y>Tray.Initial.y+.008f) _transported=true;
+            bool steady=Tray.Body.velocity.magnitude<.02f && CupOnTray.Body.velocity.magnitude<.02f &&
+                Tray.Body.angularVelocity.magnitude<.2f && CupOnTray.Body.angularVelocity.magnitude<.2f;
+            if(_transported && steady && !TrayDropped && !TrayTiltedSpill && Tray.Position.y>Tray.Initial.y+.008f && distance<=TrayTargetRadiusM) _stable++;
+            else _stable=0;
+            if(_stable>=10) TrayDelivered=true;
+            StatusLine=$"{distance*1000:F0} mm  "+(TrayDelivered?"完成":TrayTiltedSpill?"倾斜超限，请重试":TrayDropped?"失去支撑，请重试":
+                !supported?"请扶稳杯子":!TrayCarriedByBothHands?"两手分别托住两端":!_transported?"从起点提起":"移动至目标区并停稳");
+        }
+
+        void TickCutPotato()
+        {
+            // Virtual scoring volume. No task object is teleported by the scorer.
+            Vector3 v=Quaternion.Inverse(Board.Rotation)*(Knife.Position-Potato.Position);
+            if(!Practice || _liveContacts)
+            {
+                // Score a downstroke ending at the physical surface. No pass-through.
+                Vector3 q=Quaternion.Inverse(Board.Rotation)*(Potato.Position-Board.Position);
+                bool stable=(Practice?Knife.Held && !Potato.Held && _toolClear:BothSupported) && Mathf.Abs(q.y-.0365f)<.005f && Mathf.Abs(q.x)<.077f &&
+                    Mathf.Abs(q.z)<.038f && Potato.Body.velocity.magnitude<.04f &&
+                    Mathf.Abs(v.x)<.029f && Mathf.Abs(v.z)<.065f;
+                if(!stable || (_sliceReady && (Vector3.Distance(Potato.Position,_cutStart)>.005f ||
+                    Mathf.Abs(v.y-_previousSliceHeight)>.035f))) _sliceReady=false;
+                if(stable && v.y>.06f) { _sliceReady=true; _cutStart=Potato.Position; }
+                float gap=Vector3.Distance(Knife.Collider.ClosestPoint(Potato.Position),Potato.Position)-Potato.Size.x*.5f;
+                if(_sliceReady && v.y<_previousSliceHeight && v.y>.03f && v.y<.051f &&
+                    gap>=-.002f && gap<=.001f && SliceThicknessesM.Count<3)
+                {
+                    SliceThicknessesM.Add(Mathf.Clamp(Mathf.Abs(v.x)*.35f,SliceMinM,SliceMaxM));
+                    _sliceReady=false;
+                }
+                _previousSliceHeight=v.y;
+                StatusLine=$"{SliceThicknessesM.Count} / 3　"+(SliceThicknessesM.Count==3?"完成":
+                    !_toolClear?"左手避开工具":!stable?(Practice?"持工具对准":"需双手持稳并对准"):_sliceReady?"下压至表面":"抬起工具复位");
+                return;
+            }
+            // Historical volume samples only. Live trials always have contact observations.
+            bool valid=Knife.Held && !Potato.Held && Mathf.Abs(v.x)<.029f && Mathf.Abs(v.z)<.065f;
+            if(!valid || Mathf.Abs(v.y-_previousSliceHeight)>.035f)
+                _sliceReady=_knifeWasOverPotato=false;
+            if(valid && v.y>.05f) _sliceReady=true;
+            if(valid && _sliceReady && v.y<=0 && _previousSliceHeight>0)
+                _knifeWasOverPotato=true;
+            if(valid && _knifeWasOverPotato && v.y<=-.013f && SliceThicknessesM.Count<3)
+            {
+                SliceThicknessesM.Add(Mathf.Clamp(Mathf.Abs(v.x)*.35f,SliceMinM,SliceMaxM));
+                _knifeWasOverPotato=_sliceReady=false;
+            }
+            _previousSliceHeight=v.y;
+            StatusLine=$"{SliceThicknessesM.Count} / 3";
+        }
+    }
+
+    internal static class InHand
+    {
+        public static bool StableSupport(int mask,bool rotate)
+        {
+            int m=mask&31;
+            if(m==0 || mask!=m) return false;
+            m&=m-1;
+            return rotate?(m&(m-1))!=0:m!=0;
+        }
+        public struct TrainingProgress
+        {
+            public bool First {get;private set;}
+            public bool Alternated {get;private set;}
+            public float Projection {get;private set;}
+            public float Shift {get;private set;}
+            public int Stable {get;private set;}
+            int firstMask;
+            float start;
+            public bool ObservePen(int mask,float projection,float separation,bool liftedAndDriven)
+            {
+                if((mask&~31)!=0 || (mask&(mask-1))==0 || !(separation>0) ||
+                    float.IsNaN(projection) || float.IsInfinity(projection))
+                { Stable=0; return false; }
+                Projection=projection;
+                float band=separation*.5f;
+                if(!First && Mathf.Abs(projection+band)<.003f)
+                {
+                    First=true;
+                    start=projection;
+                    firstMask=mask;
+                }
+                if(!First) return false;
+                // Require an incoming support digit before accepting a gait.
+                // Loss of one finger from a tripod by itself is insufficient.
+                Alternated|=(mask&~firstMask)!=0 && (mask&firstMask)!=0;
+                Shift=Projection-start;
+                return Count(liftedAndDriven && Alternated && Mathf.Abs(projection-band)<.003f &&
+                    Shift>=separation);
+            }
+            public bool ObserveDie(float angle,float required,int face,bool liftedAndDriven)
+            {
+                return Count(liftedAndDriven && face==3 && required>0 && angle>=required && angle<=180);
+            }
+            bool Count(bool ok)
+            {
+                Stable=ok ? Mathf.Min(Stable+1,8) : 0;
+                return Stable==8;
+            }
+        }
+        public static Vector3 FaceNormal(int face)
+        {
+            switch(face)
+            {
+                case 1:return Vector3.down;
+                case 2:return Vector3.right;
+                case 3:return Vector3.forward;
+                case 4:return Vector3.back;
+                case 5:return Vector3.left;
+                case 6:return Vector3.up;
+                default:return Vector3.zero;
+            }
+        }
+        public static int TopFace(Quaternion orientation,Vector3 gravity)
+        {
+            for(int i=1;i<=6;i++)
+                if(Vector3.Dot(orientation*FaceNormal(i),-gravity.normalized)>.96f) return i;
+            return 0;
+        }
+        public static float RelativeAngle(Quaternion initialRelative,Quaternion palm,Quaternion body) =>
+            Quaternion.Angle(initialRelative,Quaternion.Inverse(palm)*body);
+
+    }
+}

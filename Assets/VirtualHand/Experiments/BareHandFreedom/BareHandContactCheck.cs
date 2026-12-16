@@ -17,8 +17,14 @@ namespace Neuralife.VirtualHand
         [Tooltip("Cyan XR joints, orange Elena joints. Display only.")]
         public bool showSkeletons;
         bool overlayDrawn;
+        TrackedTasks.TrackedDesk training;
         void Update()
         {
+            if(training!=null)
+            {
+                for(int i=0;i<7;i++) if(Input.GetKeyDown((KeyCode)((int)KeyCode.Alpha1+i))) training.Select(i);
+                if(Input.GetKeyDown(KeyCode.R)) training.Select(training.Mode);
+            }
             if(Input.GetKeyDown(KeyCode.F7)) showSkeletons=!showSkeletons;
         }
         readonly bool[] near={false,false};
@@ -205,7 +211,13 @@ namespace Neuralife.VirtualHand
         void OnEnable()
         {
             writer=new StreamWriter(Path.Combine(Application.persistentDataPath,"contact-check-"+DateTime.UtcNow.Ticks+".ndjson"));
-            if(Application.identifier=="com.neuralife.barehandfreedomlab.cup" ||
+            if(Application.identifier=="com.neuralife.barehandfreedomlab.training" ||
+                Array.IndexOf(Environment.GetCommandLineArgs(),"-nlTraining")>=0)
+            {
+                training=new TrackedTasks.TrackedDesk(space.Find("Contact check table").GetComponent<BoxCollider>(),writer);
+                cup.gameObject.SetActive(false);
+            }
+            else if(Application.identifier=="com.neuralife.barehandfreedomlab.cup" ||
                 Array.IndexOf(Environment.GetCommandLineArgs(),"-nlCup")>=0)
             {
                 original=cup;
@@ -232,6 +244,7 @@ namespace Neuralife.VirtualHand
                 Destroy(cup.gameObject); cup=original; original=null; cup.gameObject.SetActive(true);
                 grip=null;
             }
+            if(training!=null) { training.Dispose(); training=null; cup.gameObject.SetActive(true); }
             writer?.Dispose();
             writer=null;
             if(baked) Destroy(baked);
@@ -267,10 +280,11 @@ namespace Neuralife.VirtualHand
             double now=Time.realtimeSinceStartupAsDouble;
             bool l=Source.LeftFresh && Timely(Source.Left,now);
             bool r=Source.RightFresh && Timely(Source.Right,now);
-            if(!moved && l==leftValid && r==rightValid && last==Source.DynamicSequence) { Drive(); return; }
+            if(!moved && l==leftValid && r==rightValid && last==Source.DynamicSequence) { training?.Step(step,false); Drive(); return; }
             last=Source.DynamicSequence; leftValid=l;rightValid=r;
             Probe(0,Source.Left,Source.Right,l&&!moved,r&&!moved);
             Probe(1,Source.Right,Source.Left,r&&!moved,l&&!moved);
+            training?.Step(step,true);
             Drive();
             if(step%50==0) writer.Flush();
         }
@@ -334,6 +348,12 @@ namespace Neuralife.VirtualHand
                 near[h]=approach;
             }
             else { near[h]=false;request[h]=false; }
+            if(training!=null && (row.valid || !valid))
+            {
+                bool found=input.TryGetJoint(XRHandJointID.Palm,out var palm);
+                training.Sample(h,found && row.valid && row.basis=="tip_sphere",points,row.radii,
+                    new Pose(space.TransformPoint(palm.position),space.rotation*palm.rotation),row.t);
+            }
             if(grip!=null && (row.valid || !valid))
                 grip.Sample(h,row.valid && row.basis=="tip_sphere",points,row.gaps,cup,row.t);
             writer.WriteLine(JsonUtility.ToJson(row));

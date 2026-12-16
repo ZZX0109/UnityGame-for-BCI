@@ -262,6 +262,8 @@ namespace Neuralife.VirtualHand.Editor
             if(!EditorSceneManager.SaveScene(scene,ContactScene,true)) throw new InvalidOperationException(ContactScene);
         }
 
+        public static void BuildTraining() => BuildPicoScene(ContactScene,
+            "com.neuralife.barehandfreedomlab.training","Neuralife Tracked Tasks","Training.apk");
         public static void BuildCup() => BuildPicoScene(ContactScene,
             "com.neuralife.barehandfreedomlab.cup","Neuralife Cup","Cup.apk");
 
