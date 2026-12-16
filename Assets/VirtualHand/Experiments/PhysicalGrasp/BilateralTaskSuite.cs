@@ -251,8 +251,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             // Construct last so all existing IDs and old recordings keep their meaning.
             JarGrip=MakeProp("Bilateral JarGrip",PrimitiveType.Cylinder,
                 new Vector3(.088f,.055f,.088f),DeskPoint(-.174f,.055f,.26f),new Color(.32f,.56f,.42f));
-            jarLink=JarGrip.Root.AddComponent<FixedJoint>();
-            jarLink.connectedBody=Jar.Body;
+            jarLink=Jar.Root.AddComponent<FixedJoint>();
+            jarLink.connectedBody=JarGrip.Body;
             jarLink.enableCollision=true;
             TrayTargetCenter = DeskPoint(0f, 0f, 0.30f);
         }
@@ -315,7 +315,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             }
             else Part(shape,scale,Vector3.zero,Quaternion.identity);
             if(name=="Bilateral JarGrip")
-                Part(PrimitiveType.Cube,new Vector3(.068f,.016f,.026f),new Vector3(.072f,-.037f,0),Quaternion.identity);
+                Part(PrimitiveType.Cube,new Vector3(.057f,.016f,.026f),new Vector3(.0705f,-.037f,0),Quaternion.identity);
             if(name=="Bilateral Tray")
             {
                 target.gripSpacingM=.23f;
@@ -589,7 +589,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             Quaternion rel=inv*Lid.Rotation;
             Vector3 delta=inv*(Lid.Position-Jar.Position);
             float rise=delta.y-(Lid.Size.y+Jar.Size.y)*.5f;
-            bool stabilised=Pair(Jar,Lid) || (jarLink && jarLink.connectedBody==Jar.Body && Pair(JarGrip,Lid));
+            bool stabilised=Pair(Jar,Lid) || (jarLink && jarLink.connectedBody==JarGrip.Body && Pair(JarGrip,Lid));
             bool coaxial=stabilised && delta.x*delta.x+delta.z*delta.z<.008f*.008f
                 && Vector3.Dot(Up(Jar),Up(Lid))>.98f;
             bool seated=coaxial && Mathf.Abs(rise)<.004f;

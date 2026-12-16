@@ -105,8 +105,9 @@ namespace Neuralife.VirtualHand.Tests
         {
             s.SelectTask(BilateralTaskId.UnscrewLid);
             Assert.AreEqual(612,s.JarGrip.Id);
-            var link=s.JarGrip.Root.GetComponent<FixedJoint>();
-            Assert.AreSame(s.Jar.Body,link.connectedBody);
+            var link=s.Jar.Root.GetComponent<FixedJoint>();
+            Assert.AreSame(s.JarGrip.Body,link.connectedBody);
+            Assert.IsNull(s.JarGrip.Root.GetComponent<Joint>());
             Assert.True(link.enableCollision);
             Pair(s.JarGrip,s.Lid);
             s.Lid.Root.transform.position+=Vector3.up*.05f;
