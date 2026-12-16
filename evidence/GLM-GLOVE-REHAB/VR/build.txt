@@ -1,0 +1,55 @@
+Unity 2022.3.62f3c1 / Windows x64 / local branch codex/glove-pico-vr
+Verify.log
+VRLAB open BareHandFreedomLab nodes 249
+VRLAB open BareHandDualArmsLab nodes 288
+VRLAB open BareHandContactCheck nodes 323
+VRLAB open NeuralifeGloveLab nodes 180
+VRLAB open NeuralifeHandAssessmentLab nodes 179
+VRLAB open NeuralifeRehabTrainingLab nodes 181
+VRLAB V01 two builds identical a406e5fde63d228b0e3c00e6e927871c0fa7dbabdce72e1a0dccd384aef9b601
+Exiting batchmode successfully now!
+Desktop.log
+VRLAB open BareHandFreedomLab nodes 249
+VRLAB open BareHandDualArmsLab nodes 288
+VRLAB open BareHandContactCheck nodes 323
+VRLAB open NeuralifeGloveLab nodes 180
+VRLAB open NeuralifeHandAssessmentLab nodes 179
+VRLAB open NeuralifeRehabTrainingLab nodes 181
+VRLAB V01 two builds identical a406e5fde63d228b0e3c00e6e927871c0fa7dbabdce72e1a0dccd384aef9b601
+VRLAB source 3a53536fc45976c64e7ddd25911dc7c568664de3
+VRLAB Preview built
+Exiting batchmode successfully now!
+Android.log
+VRLAB Android com.neuralife.rehabglove.vr Assets/VirtualHand/Experiments/RehabGloveVR/NeuralifeGloveVRLab.unity 3a53536fc45976c64e7ddd25911dc7c568664de3
+VRLAB source 3a53536fc45976c64e7ddd25911dc7c568664de3
+Exiting batchmode successfully now!
+legacyBuild.log + legacyTest.log
+CHECK thumb no grasp True Live Approach 0
+CHECK pointer exit True Live Approach 0
+CHECK pause clears hold True Live Approach 0
+CHECK disconnect no point True Live Approach 0
+CHECK held 0 True Live Release 0
+CHECK count 0 True Live Approach 1
+CHECK held 1 True Live Release 1
+CHECK count 1 True Live Approach 2
+CHECK held 2 True Live Release 2
+CHECK count 2 True Result Complete 3 有中断，仅供探索性查看
+CHECK sealed True Result Complete 3 有中断，仅供探索性查看
+CHECK full contact replay True Playback Complete 3 虚拟接触已复核  ·  3 次
+FinalRun.log
+[XR] [33328] [15:10:01.922][Error  ] xrEnumerateInstanceExtensionProperties: XR_ERROR_RUNTIME_UNAVAILABLE
+[XR] [33328] [15:10:01.922][Error  ] xrEnumerateInstanceExtensionProperties: XR_ERROR_RUNTIME_UNAVAILABLE
+[XR] [33328] [15:10:01.922][Error  ] xrEnumerateInstanceExtensionProperties: XR_ERROR_RUNTIME_UNAVAILABLE
+[XR] [33328] [15:10:01.922][Error  ] xrEnumerateInstanceExtensionProperties: XR_ERROR_RUNTIME_UNAVAILABLE
+[XR] [33328] [15:10:01.922][Error  ] xrCreateInstance: XR_ERROR_RUNTIME_UNAVAILABLE
+VRLAB PROOF Proof\20261216071004 3a53536fc45976c64e7ddd25911dc7c568664de3
+VRLAB finished failures=0
+FontTools subset, 563 codepoints / 237 CJK characters in VR sources / 0 missing
+Build.ps1 verified after each target, Git comparison to tracking follows
+unchanged Assets/Resources/PICOProjectSetting.asset
+unchanged Assets/XR/Settings/OpenXR Package Settings.asset
+unchanged Assets/XR/XRGeneralSettingsPerBuildTarget.asset
+unchanged ProjectSettings/ProjectSettings.asset
+unchanged Packages/manifest.json
+unchanged Packages/packages-lock.json
+unchanged ProjectSettings/EditorBuildSettings.asset

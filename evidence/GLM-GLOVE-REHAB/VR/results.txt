@@ -1,0 +1,63 @@
+PROOF Proof\20261216071004 3a53536fc45976c64e7ddd25911dc7c568664de3
+V02 Left 0 = 0,1,2,3
+V02 Left 1 = 4,5,6,7
+V02 Left 2 = 8,9,10
+V02 Left 3 = 12,13,14,15
+V02 Left 4 = 16,17,18,19
+V02 Right 0 = 0,1,2,3
+V02 Right 1 = 4,5,6,7
+V02 Right 2 = 8,9,10
+V02 Right 3 = 12,13,14,15
+V02 Right 4 = 16,17,18,19
+V02 PASS
+V03 PASS
+V04 Left synthetic max mm=0.00000 deg=0.0000
+V04 Right synthetic max mm=0.00000 deg=0.0000
+V04 PASS
+V05 PASS
+V06 72 Hz 3 Approach Hold Release Confirm Approach Hold Release Confirm Approach Hold Release Confirm Complete Proof\20261216071004\20261216_071005_056_b85248
+V06 90 Hz 3 Approach Hold Release Confirm Approach Hold Release Confirm Approach Hold Release Confirm Complete Proof\20261216071004\20261216_071005_208_12ba39
+V06 120 Hz 3 Approach Hold Release Confirm Approach Hold Release Confirm Approach Hold Release Confirm Complete Proof\20261216071004\20261216_071005_573_172aef
+V06 PASS
+V07 PASS
+V08 hover separated Approach 0
+V08 one opposition Approach 0
+V08 split opposition Approach 0
+V08 pre supported Open 0
+V08 deep deep Open 0
+V08 sameSide opposition Approach 0
+V08 PASS
+V09 3 interrupted 1 peak mm 0.7555 recovered True Proof\20261216071004\20261216_071006_036_5c1860
+V09 PASS
+V10 PASS
+V11 submitted 268 delivered 8 refused 4 overwritten 256 range 11-266
+V11 PASS
+V12 PASS
+full Finger Demo 1 contact=False 5 Result Proof\20261216071004\20261216_071008_733_4bfea5
+V13 Finger PASS
+negative Finger 0 Proof\20261216071004\20261216_071008_918_271e95
+V13 negative Finger PASS
+full Opposition Demo 1 contact=True 3 Result Proof\20261216071004\20261216_071009_005_31841d
+V13 Opposition PASS
+negative Opposition 0 Proof\20261216071004\20261216_071009_977_b3733e
+V13 negative Opposition PASS
+full Cup Demo 1 contact=False 3 Result Proof\20261216071004\20261216_071010_380_bdf1c8
+V13 Cup PASS
+negative Cup 0 Proof\20261216071004\20261216_071010_534_d00f81
+V13 negative Cup PASS
+full Both Demo 1 contact=False 3 Result Proof\20261216071004\20261216_071010_621_9e1db2
+V13 Both PASS
+negative Both 0 Proof\20261216071004\20261216_071010_822_e19321
+V13 negative Both PASS
+full Opposition Demo 1 contact=False 3 Result Proof\20261216071004\20261216_071010_896_a515ab
+V13 flex opposition PASS
+full Ball Demo 0 contact=True 3 Result Proof\20261216071004\20261216_071011_039_c512c5
+left contact PASS
+full Ball Mirror 0 contact=False 3 Result Proof\20261216071004\20261216_071012_086_86564d
+V14 mirror PASS
+V14 PASS
+V15 Proof\20261216071004\Exports\20261216_071006_036_5c1860
+V15 PC PASS
+V15 embedded PASS
+incomplete PASS
+finished failures=0

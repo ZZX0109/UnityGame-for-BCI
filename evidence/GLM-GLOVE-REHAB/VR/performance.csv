@@ -1,0 +1,5 @@
+environment,revision,model,system,hand,condition,duration_s,refresh_Hz,p50_ms,p95_ms,p99_ms,dropped_measured,dropped_estimate,over_budget_fraction,wrist_valid,longest_loss_s,reacquired,max_jump_m,drift_observed,status
+PICO,3a53536fc45976c64e7ddd25911dc7c568664de3,,,Left,bare,,,,,,,,,,,,,,外部阻塞
+PICO,3a53536fc45976c64e7ddd25911dc7c568664de3,,,Left,gloved,,,,,,,,,,,,,,外部阻塞
+PICO,3a53536fc45976c64e7ddd25911dc7c568664de3,,,Right,bare,,,,,,,,,,,,,,外部阻塞
+PICO,3a53536fc45976c64e7ddd25911dc7c568664de3,,,Right,gloved,,,,,,,,,,,,,,外部阻塞

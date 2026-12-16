@@ -1,0 +1,6 @@
+model,firmware,authorized_api,evidence_id,physical_side,capture_or_actuation,observed_or_target,channel,field,unit,polarity,open,closed,valid_bit,sequence,device_time_unit,unity_receive_s,offset_s,uncertainty_s,native_reference,verification
+ZRH300,,,,,,,thumb,,,,,,,,,,,,,pending
+ZRH300,,,,,,,index,,,,,,,,,,,,,pending
+ZRH300,,,,,,,middle,,,,,,,,,,,,,pending
+ZRH300,,,,,,,ring,,,,,,,,,,,,,pending
+ZRH300,,,,,,,little,,,,,,,,,,,,,pending
