@@ -491,7 +491,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             if(ManualMode) StopManualMode();
             bool left=from==SeatedHandSide.Left;
             // Rebuild the empty trial in the requested orientation, never move a live object.
-            if(!StartManualMode(null,(target==0 || target==2)!=left)) return false;
+            if(!StartManualMode(null,(target==0 || target==2)!=left,target==2)) return false;
             _activeHand=from;
             giver=left?0:1;
             transferTarget=target;
@@ -500,7 +500,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             return true;
         }
 
-        public bool StartManualMode(PhysicalGraspBody[] taskBodies, bool mirrorLayout=false)
+        public bool StartManualMode(PhysicalGraspBody[] taskBodies, bool mirrorLayout=false,bool acrossBox=false)
         {
             if (taskBodies != null && ManualMode) StopManualMode();
             if (ManualMode)
@@ -522,7 +522,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             transferOwner=null;
             TransferCount=0;
             giver=-1;
-            _manualDesk = new ManualGraspDesk(manualArmsPrefab, practiceTable, targets, executor, taskBodies,mirrorLayout);
+            _manualDesk = new ManualGraspDesk(manualArmsPrefab, practiceTable, targets, executor, taskBodies,mirrorLayout,acrossBox);
             _propNames = taskBodies == null ? DeskProps : _manualDesk.Labels;
             _manualTargetsByHand[0]=0;
             _manualTargetsByHand[1]=Math.Min(1, _propNames.Length-1);

@@ -84,13 +84,14 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         public readonly GraspGeometryTarget[] Targets;
         public readonly Bounds WorkArea;
         readonly Bounds _table;
+        readonly bool _acrossBox;
         readonly PhysicalGraspExecutor _executor;
         readonly bool[] _hasHeld;
         readonly ManualGraspFeedback[] _feedback;
         readonly WristNudge?[] _lastNudge = new WristNudge?[2];
 
         public ManualGraspDesk(GameObject armsPrefab, Collider table, GraspGeometryTarget[] shapes,
-            PhysicalGraspExecutor executor, PhysicalGraspBody[] taskBodies = null, bool mirrorLayout = false)
+            PhysicalGraspExecutor executor, PhysicalGraspBody[] taskBodies = null, bool mirrorLayout = false, bool acrossBox = false)
         {
             Root = new GameObject("Manual grasp at the experiment table");
             UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(Root, table.gameObject.scene);
@@ -139,6 +140,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             }
             BindForearmSkin(rig);
 
+            _acrossBox=acrossBox;
             Bodies = taskBodies ?? new PhysicalGraspBody[Props.Length];
             Targets = new GraspGeometryTarget[Bodies.Length];
             _hasHeld = new bool[Bodies.Length];
@@ -155,6 +157,12 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 var geometry = Props[i];
                 GraspGeometryTarget model = shapes.Single(item => item.shape == geometry.Shape);
                 Vector2 offset = geometry.DeskOffsetM;
+                if(acrossBox)
+                {
+                    // Leave the whole bar accessible from either side on a fresh exchange desk.
+                    if(i==2) offset.x=0;
+                    if(i==1) offset=new Vector2(-.246f,.26f);
+                }
                 if(mirrorLayout) offset.x=-offset.x;
                 Bodies[i] = PlaceProp(404 + i, front + new Vector3(offset.x, 0f, offset.y),
                     model, geometry.SizeM, out Targets[i]);
@@ -262,6 +270,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             Pose command = WristCommandPose(side);
             wristOffset = Bodies[target].body.position - command.rotation * centerInWrist -
                 Wrists[hand].position;
+            if(_acrossBox && objectId==406)
+                wristOffset+=Bodies[target].body.rotation*Vector3.right*(side==SeatedHandSide.Left?-.09f:.09f);
             // The right palm approaches the long face slightly lower than the left.
             // Calibrate the on-screen aim only. No wrist motion or contact tolerance changes.
             if(side==SeatedHandSide.Right && objectId==406 && pose==ManualGripPose.Pinch)
