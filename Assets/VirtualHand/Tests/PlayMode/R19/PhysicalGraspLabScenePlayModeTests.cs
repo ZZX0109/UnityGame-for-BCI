@@ -560,6 +560,82 @@ namespace Neuralife.VirtualHand.PlayTests.R19
         [UnityTest] public IEnumerator MirrorCylinderLeft() =>
             CheckManualDeskProp(407,"left-cylinder",new Vector3(.08f,.1375f,.08f),SeatedHandSide.Left,ManualGripPose.Wrap,GraspMode.Power,true);
 
+        [UnityTest] public IEnumerator DeskExchangeBallFromLeft() => Exchange(404,SeatedHandSide.Left);
+        [UnityTest] public IEnumerator DeskExchangeBallFromRight() => Exchange(404,SeatedHandSide.Right);
+        [UnityTest] public IEnumerator DeskExchangeBoxFromLeft() => Exchange(406,SeatedHandSide.Left);
+        [UnityTest] public IEnumerator DeskExchangeBoxFromRight() => Exchange(406,SeatedHandSide.Right);
+        [UnityTest] public IEnumerator DeskExchangeCylinderFromLeft() => Exchange(407,SeatedHandSide.Left);
+        [UnityTest] public IEnumerator DeskExchangeCylinderFromRight() => Exchange(407,SeatedHandSide.Right);
+
+        static IEnumerator Exchange(int id,SeatedHandSide giver)
+        {
+            yield return EditorSceneManager.LoadSceneInPlayMode(ScenePath,new LoadSceneParameters(LoadSceneMode.Single));
+            yield return null;
+            var desk=UnityEngine.Object.FindObjectOfType<PhysicalGraspLabDriver>();
+            Assert.True(desk.StartTransferDesk(id-404,giver));
+            yield return new WaitForSeconds(1.1f);
+            var take=giver==SeatedHandSide.Left?SeatedHandSide.Right:SeatedHandSide.Left;
+            var grip=id==407?ManualGripPose.Wrap:ManualGripPose.Pinch;
+            var host=desk.contactDriver.ActiveGraspHost;
+            var original=giver==SeatedHandSide.Left?FingerContactHand.Left:FingerContactHand.Right;
+            string dir=Environment.GetEnvironmentVariable("NEURALIFE_FINE_PINCH_EVIDENCE_DIR");
+            string name="exchange-"+id+"-"+giver;
+            var item=desk.ManualTargets.Single(x=>x.objectId==id);
+            var rec=desk.GetComponent<HoiRecorder>();
+            if(!string.IsNullOrEmpty(dir)) rec.Begin(System.IO.Path.Combine(dir,name),"SyntheticDesktop");
+            try
+            {
+                Assert.True(desk.TrySetManualGripPose(giver,id,null));
+                yield return AlignDeskHand(desk,giver,id,grip);
+                Assert.True(desk.TrySetManualGripPose(giver,id,grip));
+                yield return new WaitForSeconds(.65f);
+                Assert.True(host.TryGetGraspOwner(id,out var hand) && hand==original,"giver acquire");
+                yield return MoveDeskHand(desk,giver,Vector3.up);
+                Assert.True(desk.TryGetManualGraspFeedback(id,out var current) && current.State==ManualGraspState.Lifted,"lift");
+                Vector3 across=giver==SeatedHandSide.Left?Vector3.right:Vector3.left;
+                int steps=Mathf.RoundToInt(Mathf.Abs(item.transform.position.x)/.02f);
+                for(int i=0;i<steps;i++)
+                {
+                    Assert.True(desk.TryNudgeManualWrist(giver,across*.02f),"handover approach");
+                    yield return new WaitForSeconds(.33f);
+                    Assert.True(host.TryGetGraspOwner(id,out hand) && hand==original,"lost in transport");
+                }
+                Assert.True(desk.TrySetManualGripPose(take,id,null));
+                yield return AlignDeskHand(desk,take,id,grip);
+                Assert.True(desk.TrySetManualGripPose(take,id,grip));
+                yield return new WaitForSeconds(.6f);
+                rec.Capture("both");
+                Assert.True(host.TryGetGraspOwner(id,out hand) && hand==original,"premature transfer");
+                var receiver=original==FingerContactHand.Left?FingerContactHand.Right:FingerContactHand.Left;
+                Assert.True(desk.contactDriver.TryGetManualGraspProximity(receiver,id,out var observed) &&
+                    (observed.SupportMask&(observed.SupportMask-1))!=0 && string.IsNullOrEmpty(observed.RejectionReason),"receiver lacks contact");
+                var previous=item.transform.position;
+                Assert.True(desk.TrySetManualGripPose(giver,id,null));
+                for(int i=0;i<32;i++)
+                {
+                    yield return new WaitForFixedUpdate();
+                    Assert.Less(Vector3.Distance(previous,item.transform.position),.01f,"jump");
+                    Assert.AreEqual(1,desk.executor.ActiveBindingCount);
+                    Assert.True(host.TryGetGraspOwner(id,out hand));
+                    previous=item.transform.position;
+                }
+                Assert.AreEqual(receiver,hand);
+                Assert.AreEqual(1,desk.TransferCount);
+                yield return MoveDeskHand(desk,giver,-across);
+                Assert.Less(Vector3.Distance(previous,item.transform.position),.01f,"tether");
+                Assert.True(desk.TrySetManualGripPose(take,id,null));
+                yield return new WaitForSeconds(1.2f);
+                Assert.False(host.TryGetGraspOwner(id,out _));
+                Assert.AreEqual(0,desk.executor.ActiveBindingCount);
+                Assert.True(desk.TryGetManualGraspFeedback(id,out current) && current.State==ManualGraspState.Placed);
+            }
+            finally
+            {
+                CaptureScene(desk.experimentCamera,dir,name+"-last.png");
+                rec.End();
+            }
+        }
+
         static IEnumerator CheckManualDeskProp(int objectId, string name, Vector3 size, SeatedHandSide side,
             ManualGripPose pose, GraspMode expectedMode,bool transferDesk=false)
         {
