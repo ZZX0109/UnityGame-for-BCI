@@ -52,7 +52,7 @@ if ($Editor) {
     $file = Resolve-NeuralifePath (Join-Path $project $asset)
     $program = Resolve-NeuralifePath $entry.editor
     $working = $project
-    $arguments = @('-projectPath',('"' + $project + '"'),'-openfile',('"' + $file + '"'))
+    $arguments = @('-buildTarget','Win64','-projectPath',('"' + $project + '"'),'-openfile',('"' + $file + '"'))
     if (!$DryRun -and (Test-Path -LiteralPath (Join-Path $project 'Temp/UnityLockfile'))) {
         throw '该工程已有 Unity 锁。请在已打开的编辑器中打开 ' + $file
     }
