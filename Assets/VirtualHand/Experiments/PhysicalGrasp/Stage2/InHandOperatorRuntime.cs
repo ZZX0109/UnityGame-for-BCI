@@ -224,6 +224,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             _held=action==TrainingAction.DiceFlip?die:pen;
             if(!_held || !_held.body || !_held.TryGetComponent<GraspGeometryTarget>(out var geo) ||
                 !geo.TryValidate(out _) || !physicalLab.DeskTable) return false;
+            activeGeometry=geo;
             Bounds b=physicalLab.DeskTable.bounds;
             _held.gameObject.SetActive(true);
             _held.transform.SetPositionAndRotation(new Vector3(b.center.x+.085f,b.max.y+geo.DimensionsM.y*.5f,b.min.z+(action==TrainingAction.DiceFlip ? .285f : .31f)),Quaternion.identity);
@@ -332,6 +333,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         }
 
         readonly float[] padPlan=new float[20];
+        GraspGeometryTarget activeGeometry;
         // The operator chooses the axis direction. This only sends hand inputs.
         // Object motion remains a consequence of the live grip and measured tips.
         public bool NudgePads(float direction,bool recruit=false)
@@ -345,15 +347,21 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 !StableSupport(obs.SupportMask,false) || obs.RejectionReason.Length!=0) return false;
             var body=_held.body;
             bool planned=false;
+            // A qualifying support point may be on the opposite side of a
+            // corner from the minimum. Back away from the deepest vertex.
+            var closest=Action==TrainingAction.DiceFlip && obs.MinimumSkinDistanceM<0 &&
+                sampler.TrySampleAllClosestSurfaces(activeGeometry,out var skin)?skin:null;
             for(int i=0;i<20;i++) padPlan[i]=physicalLab.ManualArms.GetHandControlValue(side,i);
             for(int j=0;j<5;j++)
             {
                 if(recruit?j!=2:(obs.SupportMask&(1<<j))==0) continue;
                 var pad=obs.Sample(j);
                 if(!pad.Valid || !sampler.TryGetTipTransform((FingerContactFinger)j,out var tip,out _)) continue;
+                if(closest!=null && closest[j].Valid && closest[j].Surface.SignedDistanceM<0)
+                    pad=closest[j];
                 var n=pad.Surface.SurfaceNormalWorld;
                 var surface=pad.HandSurfaceWorldM;
-                var correction=-n*Mathf.Clamp(pad.Surface.SignedDistanceM-.00025f,-.0006f,recruit?.0012f:.0006f);
+                var correction=-n*Mathf.Clamp(pad.Surface.SignedDistanceM-(Action==TrainingAction.DiceFlip?.00055f:.00025f),-.0006f,recruit?.0012f:.0006f);
                 Vector3 delta;
                 if(recruit)
                 {
@@ -508,7 +516,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                     {
                         if((obs.SupportMask&(1<<j))==0) continue;
                         var patch=obs.Sample(j).Surface;
-                        yieldM+=patch.SurfaceNormalWorld*Mathf.Clamp(patch.SignedDistanceM-.00025f,-.001f,.001f);
+                        yieldM+=patch.SurfaceNormalWorld*Mathf.Clamp(patch.SignedDistanceM-.00055f,-.001f,.001f);
                     }
                     desired.position+=q*Vector3.ClampMagnitude(yieldM*.32f,Mathf.Min(.0004f,Mathf.Abs(travel)*.026f));
                     desired.rotation=Quaternion.AngleAxis(travel*Mathf.Rad2Deg,q*Vector3.left)*desired.rotation;
