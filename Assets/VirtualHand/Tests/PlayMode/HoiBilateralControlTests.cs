@@ -38,7 +38,7 @@ namespace Neuralife.VirtualHand.PlayTests
 
         IEnumerator Begin(BilateralTaskId task)
         {
-            Assert.True(menu.BeginTask(task));
+            Assert.True(menu.BeginTask(task,practice:task==BilateralTaskId.CutPotato));
             yield return new WaitForSeconds(1);
             Assert.True(lab.ManualContactReady);
             Assert.False(menu.HasAnyBinding || menu.HasScored);

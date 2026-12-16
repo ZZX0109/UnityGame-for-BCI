@@ -23,14 +23,15 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         internal event Action<BilateralTaskSuite> TaskObserved;
         public BilateralTaskId Selected => _suite?.ActiveTask ?? BilateralTaskId.PourMilk;
         public bool HasScored=>_suite!=null && (_suite.PourSuccess || _suite.CapSeated ||
-            _suite.LidLiftedOff || _suite.TrayDelivered || _suite.SliceThicknessesM.Count!=0);
+            _suite.LidLiftedOff || _suite.TrayDelivered || _suite.SliceThicknessesM.Count>=3);
         public bool HasAnyBinding=>lab && lab.executor && lab.executor.ActiveBindingCount!=0;
         public bool FreeCup { get; private set; }
+        [Min(0)] public float spillLimitMl=30;
         bool _paired;
         ulong _generation;
         Vector3 _center,_baseline;
         Pose _owner;
-        Rect _window=new Rect(0,12,470,150);
+        Rect _window=new Rect(0,12,510,184);
         string _error="";
         void Awake()
         {
@@ -38,12 +39,12 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             _window.x=Mathf.Max(12,Screen.width-_window.width-12);
         }
 
-        public bool BeginTask(BilateralTaskId id,bool freeCup=false)
+        public bool BeginTask(BilateralTaskId id,bool freeCup=false,bool practice=false)
         {
             if(!lab || !deskTable || !Enum.IsDefined(typeof(BilateralTaskId),id)) return false;
             if(lab.ManualMode) lab.UsePresetMode();
             FreeCup=freeCup;
-            _suite=new BilateralTaskSuite(deskTable,Debug.Log) { SimDeltaTime=Time.fixedDeltaTime };
+            _suite=new BilateralTaskSuite(deskTable,Debug.Log) { SimDeltaTime=Time.fixedDeltaTime, Practice=practice, SpillLimitL=Mathf.Max(0,spillLimitMl)/1000f };
             _suite.BuildAll();
             _suite.SelectTask(freeCup?BilateralTaskId.PourMilk:id);
             if(freeCup) _suite.Jug.Root.SetActive(false);
@@ -60,7 +61,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             return true;
         }
 
-        public void RestartTask() => BeginTask(Selected,FreeCup);
+        public void RestartTask() => BeginTask(Selected,FreeCup,_suite!=null && _suite.Practice);
         void Clear()
         {
             lab.ManualStepCompleted-=Observe;
@@ -112,22 +113,29 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             if(!lab || !lab.showOnGui || lab.externalExperimentControl) return;
             _window=GUILayout.Window(0x6211,_window,DrawMenu,"ADL  |  Desktop  •  Skin / constraint");
         }
+        static readonly string[] Labels={"倒奶","切片","拧盖","盖笔帽","端托盘"};
+        static readonly string[] Guides={"左手持续持杯，右手持壶倾倒","左手扶稳，右手抬起再下压，完成三次","分持瓶身和盖，相对旋转三圈后上提 40 mm","对准开口再插入 24 mm，保持手指避让","左右两端各自支撑，抬起后运至目标并停稳"};
         void DrawMenu(int id)
         {
             GUILayout.BeginHorizontal();
             if(GUILayout.Button("Free cup")) BeginTask(BilateralTaskId.PourMilk,true);
             foreach(BilateralTaskId task in Enum.GetValues(typeof(BilateralTaskId)))
-                if(GUILayout.Button(task.ToString())) BeginTask(task);
+                if(GUILayout.Button(Labels[(int)task])) BeginTask(task);
+            GUILayout.EndHorizontal();
+            GUILayout.BeginHorizontal();
+            if(GUILayout.Button("桌面练习 · 倒奶")) BeginTask(BilateralTaskId.PourMilk,false,true);
+            if(GUILayout.Button("桌面练习 · 切片")) BeginTask(BilateralTaskId.CutPotato,false,true);
             GUILayout.EndHorizontal();
             if(_suite!=null)
             {
+                if(!FreeCup) GUILayout.Label(_suite.Practice?"桌面练习 · 不计入双手成绩":"双手 · "+Guides[(int)Selected]);
                 GUILayout.Label(!lab.ManualContactReady?"Waiting for fresh arm input":FreeCup?"Free cup 601":_suite.StatusLine);
                 GUILayout.BeginHorizontal();
                 var intent=lab.contactDriver.ManualIntent;
-                intent[0]=GUILayout.Toggle(intent[0],"Left grip input");
-                intent[1]=GUILayout.Toggle(intent[1],"Right grip input");
-                if(GUILayout.Button("Reset")) RestartTask();
-                if(GUILayout.Button("Exit")) lab.UsePresetMode();
+                intent[0]=GUILayout.Toggle(intent[0],"左手抓握");
+                intent[1]=GUILayout.Toggle(intent[1],"右手抓握");
+                if(GUILayout.Button("重试")) RestartTask();
+                if(GUILayout.Button("退出")) lab.UsePresetMode();
                 GUILayout.EndHorizontal();
             }
             else GUILayout.Label(_error);

@@ -45,9 +45,34 @@ namespace Neuralife.VirtualHand.Tests
             Pour(x,y,angle); Tick(100);
             Assert.Zero(s.MilkInCupL);
         }
+        [TestCase(0,0,false)]
+        [TestCase(1,0,false)]
+        [TestCase(3,42,false)]
+        [TestCase(3,0,true)]
+        public void BilateralPourRequiresTwoSupportsAndSpillBudget(int mask,int wasted,bool ok)
+        {
+            s.SelectTask(BilateralTaskId.PourMilk);
+            s.Cup.Held=true; s.Cup.Holder=SeatedHandSide.Left; s.Cup.SupportMask=mask;
+            s.Jug.Holder=SeatedHandSide.Right; s.Jug.SupportMask=3;
+            Pour(.06f,.1f); Tick(wasted);
+            Pour(0,.1f); Tick(46);
+            Assert.That(s.MilkInCupL,Is.EqualTo(.2024f).Within(.0001f));
+            Assert.AreEqual(ok,s.PourSuccess);
+        }
+        [Test] public void LostCupCannotResumeForCredit()
+        {
+            s.SelectTask(BilateralTaskId.PourMilk);
+            s.Cup.Held=true; s.Cup.Holder=SeatedHandSide.Left; s.Cup.SupportMask=3;
+            s.Jug.Holder=SeatedHandSide.Right; s.Jug.SupportMask=3;
+            Pour(0,.1f); Tick(20); s.Cup.ClearOwnership(); Tick(1);
+            s.Cup.Held=true; s.Cup.Holder=SeatedHandSide.Left; s.Cup.SupportMask=3; Tick(26);
+            Assert.True(s.PourInterrupted); Assert.False(s.PourSuccess);
+            s.ResetTask(); Assert.False(s.PourInterrupted); Assert.Zero(s.ValidPourSeconds);
+        }
         [Test] public void PourPauseResume()
         {
             s.SelectTask(BilateralTaskId.PourMilk);
+            s.Practice=true;
             Pour(0,.1f); Tick(20);
             float start=s.MilkInCupL;
             Assert.That(start,Is.EqualTo(.088f).Within(.00001f));
@@ -124,6 +149,7 @@ namespace Neuralife.VirtualHand.Tests
         public void VirtualActionNeedsFullCycle(bool controlled)
         {
             s.SelectTask(BilateralTaskId.CutPotato);
+            s.Practice=true;
             s.Knife.Held=controlled;
             s.Knife.Root.transform.position=s.Potato.Position;
             Tick(40);

@@ -37,6 +37,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         /// EditMode has no physics refresh, so bounds are computed
         /// from this instead of Collider.bounds.</summary>
         public Vector3 Size;
+        public int SupportMask;
         public bool Held;
         public SeatedHandSide? Holder;
         /// <summary>Second grip for two-hand carries (the tray).</summary>
@@ -51,6 +52,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         public Quaternion InitialRotation;
         public void ClearOwnership()
         {
+            SupportMask=0;
             Holder = SecondHolder = null;
             Held = false;
         }
@@ -101,6 +103,21 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         /// left the cup mouth while the cup was below the target.</summary>
         public bool PourPausedMidway;
         public bool PourSuccess;
+        public bool Practice { get; set; }
+        public float SpillLimitL { get; set; } = .03f;
+        public float ValidPourSeconds { get; private set; }
+        public bool PourInterrupted { get; private set; }
+        bool _toolClear;
+        Vector3 _cutStart;
+        // Editor fixtures supply contact masks explicitly. A held flag alone never qualifies.
+        static bool Supported(BilateralProp prop, SeatedHandSide side) =>
+            prop.Held && prop.Holder==side && (prop.SupportMask & (prop.SupportMask-1) & 31)!=0;
+        public bool BothSupported => ActiveTask==BilateralTaskId.PourMilk
+            ? Supported(Cup,SeatedHandSide.Left) && Supported(Jug,SeatedHandSide.Right)
+            : ActiveTask==BilateralTaskId.CutPotato && Supported(Potato,SeatedHandSide.Left) &&
+              Supported(Knife,SeatedHandSide.Right) && _toolClear;
+        public bool PourQuality => !PourInterrupted && MilkSpilledL<=Mathf.Max(0,SpillLimitL) && ValidPourSeconds>0;
+        
 
         // ---- task 2: cut potato ----
         public BilateralProp Potato;
@@ -353,7 +370,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             SetActive(BilateralTaskId.UnscrewLid, Jar, Lid);
             SetActive(BilateralTaskId.CapPen, Pen, Cap);
             SetActive(BilateralTaskId.CarryTray, Tray, CupOnTray);
-            if (id==BilateralTaskId.CutPotato && Application.isPlaying)
+            if (Practice && id==BilateralTaskId.CutPotato && Application.isPlaying)
                 Physics.IgnoreCollision(Knife.Collider,Potato.Collider,true);
             ResetTask();
         }
@@ -371,6 +388,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         public void ResetTask()
         {
             _stable=0;
+            ValidPourSeconds=0;
+            PourInterrupted=_toolClear=false;
             _hasLid=_lidUnlocked=_capApproach=_transported=_sliceReady=_knifeWasOverPotato=false;
             _lastDepth=_previousSliceHeight=0;
             TrayCarriedByBothHands=TrayDelivered=TrayDropped=TrayTiltedSpill=false;
@@ -419,10 +438,16 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 prop.ClearOwnership();
                 if(lab.TryGetManualGraspFeedback(prop.Id,out var feedback) && feedback.Owner.HasValue)
                 {
+                    if(lab.contactDriver.TryGetManualGraspProximity(feedback.Owner.Value,prop.Id,out var proximity)
+                        && string.IsNullOrEmpty(proximity.RejectionReason))
+                        prop.SupportMask=proximity.SupportMask & 31;
                     prop.Held=true;
                     prop.Holder=feedback.Owner.Value==FingerContactHand.Left?SeatedHandSide.Left:SeatedHandSide.Right;
                 }
             }
+            _toolClear=ActiveTask==BilateralTaskId.CutPotato &&
+                lab.contactDriver.TryGetManualGraspProximity(FingerContactHand.Left,Knife.Id,out var tool) &&
+                tool.MinimumSkinDistanceM>0;
             if(ActiveTask==BilateralTaskId.CapPen)
             {
                 // A valid pinch on the cap does not prove that the shaft can
@@ -530,17 +555,22 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             var offset=Top(Jug)-Top(Cup);
             float travel=denominator<-.001f ? -Vector3.Dot(offset,normal)/denominator : -1;
             bool inside=travel>0 && (offset+travel*down).magnitude < Cup.Size.x*.5f-.003f;
+            if(!Practice && !PourSuccess && (flowing || MilkInCupL>0) && !BothSupported)
+                PourInterrupted=true;
             if(!PourSuccess && flowing)
             {
                 float amount=Mathf.Clamp(PourFlowRateLPerSecond*Delta(),0,JugCapacityL-MilkInCupL-MilkSpilledL);
                 float received=inside?Mathf.Min(amount,CupCapacityL-MilkInCupL):0;
                 MilkInCupL+=received;
                 MilkSpilledL+=amount-received;
-                PourSuccess=Mathf.Abs(MilkInCupL-CupCapacityL*TargetFillFraction)<=SuccessHalfWindowL;
+                if(BothSupported && amount>0) ValidPourSeconds+=amount/PourFlowRateLPerSecond;
+                PourSuccess=(Practice || PourQuality) && Mathf.Abs(MilkInCupL-CupCapacityL*TargetFillFraction)<=SuccessHalfWindowL;
             }
             if(!PourSuccess && MilkInCupL>0 && !(inside && flowing)) PourPausedMidway=true;
-            StatusLine=$"{MilkInCupL:F3} L / spill {MilkSpilledL:F3} L  "+
-                (PourSuccess?"done":!flowing?"paused":inside?"pouring":"outside / below opening");
+            string reason=PourSuccess?"完成":!Practice && PourInterrupted?"支撑中断，请重试":
+                !Practice && MilkSpilledL>SpillLimitL?"洒出超限，请重试":!flowing?"暂停":inside?"入杯":"偏离杯口";
+            StatusLine=$"入杯 {MilkInCupL*1000:F0} / 200–300 mL　洒出 {MilkSpilledL*1000:F0} mL　"+
+                (Practice?"":$"上限 {SpillLimitL*1000:F0} mL　双手 {ValidPourSeconds:F1}s　")+reason;
         }
 
         void TickUnscrewLid()
@@ -610,6 +640,28 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         {
             // Virtual scoring volume. No task object is teleported by the scorer.
             Vector3 v=Quaternion.Inverse(Board.Rotation)*(Knife.Position-Potato.Position);
+            if(!Practice)
+            {
+                // Score a downstroke ending at the physical surface. No pass-through.
+                Vector3 q=Quaternion.Inverse(Board.Rotation)*(Potato.Position-Board.Position);
+                bool stable=BothSupported && Mathf.Abs(q.y-.0365f)<.005f && Mathf.Abs(q.x)<.077f &&
+                    Mathf.Abs(q.z)<.038f && Potato.Body.velocity.magnitude<.04f &&
+                    Mathf.Abs(v.x)<.029f && Mathf.Abs(v.z)<.065f;
+                if(!stable || (_sliceReady && (Vector3.Distance(Potato.Position,_cutStart)>.005f ||
+                    Mathf.Abs(v.y-_previousSliceHeight)>.035f))) _sliceReady=false;
+                if(stable && v.y>.06f) { _sliceReady=true; _cutStart=Potato.Position; }
+                float gap=Vector3.Distance(Knife.Collider.ClosestPoint(Potato.Position),Potato.Position)-Potato.Size.x*.5f;
+                if(_sliceReady && v.y<_previousSliceHeight && v.y>.03f && v.y<.051f &&
+                    gap>=-.002f && gap<=.001f && SliceThicknessesM.Count<3)
+                {
+                    SliceThicknessesM.Add(Mathf.Clamp(Mathf.Abs(v.x)*.35f,SliceMinM,SliceMaxM));
+                    _sliceReady=false;
+                }
+                _previousSliceHeight=v.y;
+                StatusLine=$"{SliceThicknessesM.Count} / 3　"+(SliceThicknessesM.Count==3?"完成":
+                    !_toolClear?"左手避开工具":!stable?"需双手持稳并对准":_sliceReady?"下压至表面":"抬起工具复位");
+                return;
+            }
             bool valid=Knife.Held && !Potato.Held && Mathf.Abs(v.x)<.029f && Mathf.Abs(v.z)<.065f;
             if(!valid || Mathf.Abs(v.y-_previousSliceHeight)>.035f)
                 _sliceReady=_knifeWasOverPotato=false;

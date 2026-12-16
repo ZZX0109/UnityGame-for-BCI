@@ -85,7 +85,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         {
             public string kind="task",task,status;
             public int step,render,slices;
-            public float receivedL,spillL,turns,depthM;
+            public float receivedL,spillL,turns,depthM,validPourSeconds,spillLimitL;
+            public bool practice,bothSupported,pourInterrupted;
             public bool insertionBlocked;
             public bool paused,poured,unlockedAndLifted,inserted,twoSupports,delivered;
         }
@@ -95,7 +96,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             if(output==null) return;
             output.WriteLine(JsonUtility.ToJson(new TaskFrame {
                 step=lab.ManualStep,render=Time.frameCount,task=s.ActiveTask.ToString(),status=s.StatusLine,
-                insertionBlocked=s.InsertionBlocked,
+                insertionBlocked=s.InsertionBlocked,practice=s.Practice,bothSupported=s.BothSupported,
+                validPourSeconds=s.ValidPourSeconds,spillLimitL=s.SpillLimitL,pourInterrupted=s.PourInterrupted,
                 receivedL=s.MilkInCupL,spillL=s.MilkSpilledL,paused=s.PourPausedMidway,poured=s.PourSuccess,
                 turns=s.LidTurnProgress,unlockedAndLifted=s.LidLiftedOff,depthM=s.CapInsertDepthM,inserted=s.CapSeated,
                 twoSupports=s.TrayCarriedByBothHands,delivered=s.TrayDelivered,slices=s.SliceThicknessesM.Count

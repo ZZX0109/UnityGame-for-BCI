@@ -66,7 +66,7 @@ namespace Neuralife.VirtualHand.PlayTests
             yield return null;
             var lab=Object.FindObjectOfType<PhysicalGraspLabDriver>();
             var menu=Object.FindObjectOfType<BilateralTaskMenu>();
-            Assert.True(menu.BeginTask(BilateralTaskId.PourMilk));
+            Assert.True(menu.BeginTask(BilateralTaskId.PourMilk,practice:true));
             yield return new WaitForSeconds(1.2f);
             Assert.True(lab.ManualContactReady);
             var rec=lab.GetComponent<HoiRecorder>();
