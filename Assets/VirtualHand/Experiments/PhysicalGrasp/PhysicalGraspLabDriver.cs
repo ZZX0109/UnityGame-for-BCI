@@ -2202,7 +2202,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                         contactDriver.TryGetManualGraspProximity(next,_manualDesk.Targets[transferTarget].objectId,out var sample))
                     {
                         bool pair=(sample.SupportMask & (sample.SupportMask-1))!=0 && string.IsNullOrEmpty(sample.RejectionReason);
-                        hint=pair?"接手已支撑，可切回原手张开":"原手保持，接手未稳。分开两手指节，调整腕向";
+                        hint=pair?"接手已支撑，可切回原手张开":transferTarget==3?
+                            "原手握上端，接手从侧面环握下端":"原手保持，接手未稳。分开两手指节，调整腕向";
                     }
                     GUILayout.Label((giver==0?"左→右 ":"右→左 ")+_propNames[transferTarget]+" · "+hint);
                 }

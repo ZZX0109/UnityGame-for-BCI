@@ -280,6 +280,11 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             Pose command = WristCommandPose(side);
             wristOffset = Bodies[target].body.position - command.rotation * centerInWrist -
                 Wrists[hand].position;
+            // Reserve the lower band for the receiving hand. This only changes
+            // the displayed displacement, never the grip or the IK solution.
+            if(objectId==407 && _executor.TryGetBinding(objectId,out var held) && held.Valid &&
+                (int)held.OwnerHand!=hand)
+                wristOffset-=Bodies[target].body.rotation*Vector3.up*.086f;
             if(_acrossBox && objectId==406)
                 wristOffset+=Bodies[target].body.rotation*Vector3.right*(side==SeatedHandSide.Left?-.09f:.09f);
             // The right palm approaches the long face slightly lower than the left.
