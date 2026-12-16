@@ -75,10 +75,54 @@ namespace Neuralife.VirtualHand.RehabGlove
             }
         }
 
+        // A stale or concurrently written .part must not block a new attempt.
+        // Publish only this attempt's complete directory, never overwrite a prior one.
+        public static string ExportSnapshot(string source,string destination)
+        {
+            if (Directory.Exists(destination))
+                destination += "_" + Guid.NewGuid().ToString("N").Substring(0,8);
+            string staging = destination+"."+Guid.NewGuid().ToString("N")+".part";
+            string[] inputs = Directory.GetFiles(source);
+            if (inputs.Length == 0 || source.EndsWith(".part",StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException("未完成的记录不能导出");
+            Directory.CreateDirectory(staging);
+            try
+            {
+                foreach (string file in inputs)
+                {
+                    if (file.EndsWith(".part",StringComparison.OrdinalIgnoreCase))
+                        throw new IOException("记录仍在写入，请稍后重试");
+                    File.Copy(file,Path.Combine(staging,Path.GetFileName(file)));
+                }
+                if (File.Exists(Path.Combine(staging,"manifest.json"))) Validate(staging);
+                Publish(staging,destination);
+                return destination;
+            }
+            catch
+            {
+                // Only files in this request's private staging directory belong to us.
+                try
+                {
+                    foreach (var file in Directory.GetFiles(staging)) File.Delete(file);
+                    Directory.Delete(staging);
+                }
+                catch (Exception cleanup) when (cleanup is IOException || cleanup is UnauthorizedAccessException)
+                { Debug.LogWarning("未完成的临时导出已隔离 " + cleanup.Message); }
+                throw;
+            }
+        }
+
         public static Manifest Check(string dir)
         {
+            if(dir.EndsWith(".part",StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException("incomplete 未完整保存");
+            return Validate(dir);
+        }
+
+        static Manifest Validate(string dir)
+        {
             string path=Path.Combine(dir,"manifest.json");
-            if(dir.EndsWith(".part")||!File.Exists(path))throw new InvalidDataException("incomplete 未完整保存");
+            if(!File.Exists(path))throw new InvalidDataException("incomplete 未完整保存");
             var m=JsonUtility.FromJson<Manifest>(File.ReadAllText(path));
             if(m==null||!m.finished||m.schema!=Schema||m.files?.Length!=Names.Length)throw new InvalidDataException("manifest.json 版本或完结状态不符");
             for(int i=0;i<Names.Length;i++)

@@ -256,14 +256,7 @@ namespace Neuralife.VirtualHand.RehabGlove
             {
                 string dest = Path.Combine(reviewPath ?? (useDesktop ? Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory) :
                     Application.persistentDataPath), "Neuralife-Exports", Path.GetFileName(Folder));
-                // A second export must neither replace a previous snapshot nor mix its files.
-                if(Directory.Exists(dest))dest+="_"+Guid.NewGuid().ToString("N").Substring(0,6);
-                var temp=dest+".part";
-                if(Directory.Exists(temp))throw new IOException("Unfinished export");
-                Directory.CreateDirectory(temp);
-                foreach (string file in Directory.GetFiles(Folder))
-                    File.Copy(file, Path.Combine(temp, Path.GetFileName(file)));
-                SessionFiles.Publish(temp,dest);
+                SessionFiles.ExportSnapshot(Folder,dest);
                 notice = reviewPath == null ? "已导出至 " + (useDesktop ? "桌面" : "本地数据目录") + " / Neuralife-Exports" : "已导出至验收目录 / Neuralife-Exports";
                 error = "";
             }

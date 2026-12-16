@@ -69,6 +69,28 @@ public class GloveSecondPassTests
             match=info.Match,samples=m.FrameCount,end=s.Done==info.goal?"complete":"ended"});
         return w.Folder;
     }
+    [Test] public void LockedSnapshotCanRetryWithoutOverwritingOtherExports()
+    {
+        string source=Record();
+        string root=Path.Combine(Temp,Guid.NewGuid().ToString("N"));
+        string dest=Path.Combine(root,"session");
+        Directory.CreateDirectory(dest+".part");
+        File.WriteAllText(Path.Combine(dest+".part","prior"),"preserve");
+        using(File.Open(Path.Combine(source,"result.json"),FileMode.Open,FileAccess.Read,FileShare.None))
+            Assert.Catch<IOException>(()=>SessionFiles.ExportSnapshot(source,dest));
+        Assert.False(Directory.Exists(dest));
+        Assert.AreEqual(1,Directory.GetDirectories(root).Length);
+        Assert.AreEqual(dest,SessionFiles.ExportSnapshot(source,dest));
+        var first=SessionFiles.Check(dest);
+        var second=SessionFiles.ExportSnapshot(source,dest);
+        Assert.AreNotEqual(dest,second);
+        Assert.AreEqual(first.sessionId,SessionFiles.Check(second).sessionId);
+        Assert.AreEqual("preserve",File.ReadAllText(Path.Combine(dest+".part","prior")));
+        File.AppendAllText(Path.Combine(source,"poses.csv"),"truncated");
+        Assert.Throws<InvalidDataException>(()=>SessionFiles.ExportSnapshot(source,dest));
+        Assert.AreEqual(first.sessionId,SessionFiles.Check(dest).sessionId);
+    }
+
     [Test] public void FinishNeverReplacesConcurrentSnapshot()
     {
         var info = new SessionInfo { hand=R, kind=InputKind.Manual, version=SessionFiles.Schema,
