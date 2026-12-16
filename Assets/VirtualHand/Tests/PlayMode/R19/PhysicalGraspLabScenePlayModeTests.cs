@@ -622,6 +622,8 @@ namespace Neuralife.VirtualHand.PlayTests.R19
                     // Move outboard before turning; approach the lower band from the side.
                     yield return MoveDeskHand(desk,take,across);
                     yield return MoveDeskHand(desk,take,across);
+                    Assert.True(desk.TrySetManualGripPose(take,id,grip,true));
+                    yield return new WaitForSeconds(.45f);
                     for(int k=0;k<4;k++) yield return MoveDeskHand(desk,take,Vector3.forward);
                 }
                 if(id!=406)

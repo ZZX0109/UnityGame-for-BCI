@@ -596,9 +596,9 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         public bool TryNudgeManualWrist(SeatedHandSide side, Vector3 offset) =>
             ManualContactReady && IsDeskHand(side) && _manualDesk.TryNudgeWrist(side, offset);
 
-        public bool TrySetManualGripPose(SeatedHandSide side, int objectId, ManualGripPose? pose) =>
+        public bool TrySetManualGripPose(SeatedHandSide side, int objectId, ManualGripPose? pose, bool prepare=false) =>
             !(side == SeatedHandSide.Right && EegOwnsRightFingers) &&
-            ManualContactReady && IsDeskHand(side) && _manualDesk.SetFingerShape(side, objectId, pose);
+            ManualContactReady && IsDeskHand(side) && _manualDesk.SetFingerShape(side, objectId, pose,prepare);
 
         public bool TryGetManualPropAim(SeatedHandSide side, int objectId, ManualGripPose pose, out Vector3 wristOffset)
         {
@@ -2214,6 +2214,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             GUI.enabled = previousGui && !lockFingers;
             if (GUILayout.Button("张开"))
                 TrySetManualGripPose(_activeHand, objectId, null);
+            if (GUILayout.Button("预弯"))
+                TrySetManualGripPose(_activeHand,objectId,pose,true);
             if (GUILayout.Button("合拢"))
                 TrySetManualGripPose(_activeHand, objectId, pose);
             GUI.enabled = previousGui;

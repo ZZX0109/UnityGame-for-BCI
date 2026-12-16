@@ -212,7 +212,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
 
         public string[] Labels => Targets.Select(target => target.name).ToArray();
 
-        public bool SetFingerShape(SeatedHandSide side, int objectId, ManualGripPose? pose)
+        public bool SetFingerShape(SeatedHandSide side, int objectId, ManualGripPose? pose, bool prepare=false)
         {
             HandRigDriver hand = Host.GetHand(side);
             if (!pose.HasValue)
@@ -222,7 +222,9 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 return false;
             int reference = FindGripReference(objectId, pose.Value);
             if (reference >= 0 && GripReferences[reference].Controls != null)
-                return Arms.TrySetHandControls(side, GripReferences[reference].Controls);
+                return Arms.TrySetHandControls(side, prepare
+                    ? PoseLibrary.Lerp(PoseLibrary.OpenPose(hand), GripReferences[reference].Controls,.67f)
+                    : GripReferences[reference].Controls);
 
             float[] controls;
             switch (pose.Value)
@@ -248,7 +250,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 default:
                     return false;
             }
-            return Arms.TrySetHandControls(side, controls);
+            return Arms.TrySetHandControls(side, prepare ? PoseLibrary.Lerp(PoseLibrary.OpenPose(hand), controls,.67f) : controls);
         }
 
         public bool TryNudgeWrist(SeatedHandSide side, Vector3 offset,float yaw=0)
