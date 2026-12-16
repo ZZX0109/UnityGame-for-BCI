@@ -607,7 +607,7 @@ namespace Neuralife.VirtualHand.PlayTests.R19
             bool Send(Vector3 p,Quaternion q) => lab.ManualArms.TrySetWristTargetWorld(take,p,q,
                 UpperLimbInputProvenance.KinematicInference,"physical_grasp_lab_desktop",out _);
             var final=(id==404?Quaternion.Euler(54,-19*sign,-77*sign):
-                Quaternion.Euler(0,-100*sign,180))*initial;
+                Quaternion.Euler(0,-90*sign,180))*initial;
             var target=point-final*centre;
             Assert.True(lab.TrySetManualGripPose(take,id,grip,id!=404));
             if(id==404)
@@ -627,12 +627,12 @@ namespace Neuralife.VirtualHand.PlayTests.R19
             var arms=lab.ManualArms;
             var goal=take==SeatedHandSide.Right?arms.rightTarget:arms.leftTarget;
             var ready=goal.With(1,6).With(2,0).With(4,85).With(5,15).With(6,0);
-            if(id==407) ready=ready.With(1,20).With(3,goal.Get(3)+35);
+            if(id==407) ready=ready.With(1,20).With(3,goal.Get(3)+28);
             Assert.True(arms.TrySetJointAngles(take,ready,out _,out _));
             yield return new WaitForSeconds(1);
             var turn=ready.With(4,goal.Get(4)).With(5,goal.Get(5)).With(6,goal.Get(6));
             Assert.True(arms.TrySetJointAngles(take,turn,out _,out _));
-            yield return new WaitForSeconds(id==407?4.6f:2.25f);
+            yield return new WaitForSeconds(id==407?4.6f:2.6f);
             Debug.Log($"Turn {id} pronation {(take==SeatedHandSide.Right?arms.RightCurrent:arms.LeftCurrent).Get(4)} {w.position.ToString("F4")} {arms.IsGraspTableLimited(take)} {arms.CollisionMotionLimited}");
             if(id==407)
             {
@@ -691,7 +691,7 @@ namespace Neuralife.VirtualHand.PlayTests.R19
                         yield return new WaitForSeconds(.22f);
                         Assert.True(host.TryGetGraspOwner(id,out hand) && hand==original,"lost turning");
                     }
-                if(id==407) for(int k=0;k<2;k++) yield return MoveDeskHand(desk,giver,Vector3.up);
+                if(id==407) for(int k=0;k<3;k++) yield return MoveDeskHand(desk,giver,Vector3.up);
                 int steps=Mathf.RoundToInt(Mathf.Abs(item.transform.position.x)/.02f);
                 for(int i=0;i<steps;i++)
                 {

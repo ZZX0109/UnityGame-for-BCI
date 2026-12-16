@@ -178,6 +178,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                     if(i==1) offset=new Vector2(.212f,.412f);
                     if(i==2) offset=new Vector2(-.16f,.416f);
                     if(i==0 && exchangeProp==3) offset=new Vector2(-.255f,.086f);
+                    // Clear the receiving forearm sweep on the small-ball desk.
+                    if(i==3 && exchangeProp==0) offset=new Vector2(.046f,.412f);
                 }
                 if(_acrossBox)
                 {
