@@ -241,6 +241,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             Phase=OperatorPhase.Ready;
             OperatorRunning=true;
             OperatorActed=false;
+            padMask=0; padPending=false;
             progress=default;
             PipShownOnTop=0;
             AccumulatedFlipDeg=0;
@@ -290,6 +291,46 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             }
             if(Input.GetKeyDown(KeyCode.Space)) PressKey(OperatorKey.ReleaseAll);
         }
+        struct PadTrack
+        {
+            public Transform Tip;
+            public Vector3 Material,Previous,Patch;
+        }
+        readonly PadTrack[] pads=new PadTrack[5];
+        int padMask;
+        bool padPending;
+        // Project measured skin motion onto the operator axis. Contact migration
+        // without motion of the same pad material cannot turn or slide an object.
+        bool PadMotion(Pose palm,int mask,bool rotate,out float travel,out bool rolling)
+        {
+            travel=0;
+            rolling=false;
+            int migrated=0;
+            float norm=0;
+            var body=_held.body;
+            var axis=rotate?Vector3.left:-body.transform.up;
+            for(int j=0;j<5;j++)
+            {
+                if((mask&(1<<j))==0) continue;
+                ref var p=ref pads[j];
+                if(!p.Tip) return false;
+                var point=p.Tip.TransformPoint(p.Material);
+                var offset=point-(palm.position+palm.rotation*p.Previous);
+                if(offset.sqrMagnitude>.003f*.003f) return false;
+                var tangent=rotate?Vector3.Cross(axis,point-body.position):axis;
+                if(rotate || (mask&4)==0 || j==2)
+                {
+                    travel+=Vector3.Dot(tangent,offset);
+                    norm+=tangent.sqrMagnitude;
+                }
+                if((body.transform.InverseTransformPoint(point)-p.Patch).sqrMagnitude>.0001f) migrated++;
+            }
+            rolling=migrated>=2;
+            if(norm<1e-6f) return false;
+            travel/=norm;
+            return true;
+        }
+
         readonly float[] padPlan=new float[20];
         // The operator chooses the axis direction. This only sends hand inputs.
         // Object motion remains a consequence of the live grip and measured tips.
@@ -317,10 +358,11 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 if(recruit) delta=correction;
                 else if(Action==TrainingAction.DiceFlip)
                     delta=correction+Vector3.Cross(Vector3.left,surface-body.position)*(.014f*direction);
-                else delta=correction-body.transform.up*(.0005f*direction);
+                else delta=correction-((obs.SupportMask&4)==0 || j==2?body.transform.up*(.0005f*direction):Vector3.zero);
                 planned|=sampler.handDriver.TryPlanPadMotion(j,tip,surface,delta,padPlan);
             }
             if(!planned || !physicalLab.ManualArms.TrySetHandControls(side,padPlan)) return false;
+            padPending=!recruit;
             OperatorActed=true;
             return true;
         }
@@ -400,8 +442,29 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             // may keep the joint but never supply an invented twist.
             if(!InHandManipulationMath.TryBuildConstellation(palm,points,rotate,out var now,out var why))
             { reference=default; LastRefusal=why; return; }
-            bool changed=lastSet!=0 && lastSet!=obs.SupportMask;
-            if(!reference.Valid || changed || (rotate &&
+            bool advancing=padPending;
+            padPending=false;
+            float travel=0;
+            bool rolling=false;
+            bool measured=advancing && padMask==obs.SupportMask &&
+                PadMotion(palm,obs.SupportMask,rotate,out travel,out rolling);
+            if(advancing)
+            {
+                for(int j=0;j<5;j++)
+                {
+                    if((obs.SupportMask&(1<<j))==0) continue;
+                    ref var pad=ref pads[j];
+                    if(!sampler.TryGetTipTransform((FingerContactFinger)j,out pad.Tip,out _)) return;
+                    var point=obs.Sample(j).HandSurfaceWorldM;
+                    pad.Material=pad.Tip.InverseTransformPoint(point);
+                    pad.Previous=Quaternion.Inverse(palm.rotation)*(point-palm.position);
+                    if(rolling || padMask!=obs.SupportMask) pad.Patch=_held.body.transform.InverseTransformPoint(point);
+                }
+                padMask=obs.SupportMask;
+            }
+            else padMask=0;
+            bool changed=rolling || lastSet!=0 && lastSet!=obs.SupportMask;
+            if((!reference.Valid && !advancing) || changed || (rotate && !advancing &&
                 (reference.FirstBasisFinger!=now.FirstBasisFinger ||
                  reference.SecondBasisFinger!=now.SecondBasisFinger ||
                  reference.ThirdBasisFinger!=now.ThirdBasisFinger)))
@@ -418,8 +481,21 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 referenceObject=new Pose(binding.PalmRelativePositionM,binding.PalmRelativeRotationXyzw);
                 return;
             }
-            if(!InHandManipulationMath.TrySolvePalmRelativeTarget(reference,now,referenceObject,rotate,
-                out var desired,out why)) { LastRefusal=why; return; }
+            Pose desired;
+            if(advancing)
+            {
+                // Re-anchor the free 3-D solver so leaving axis control never
+                // sends a stale command back to the executor.
+                reference=default;
+                if(!measured) return;
+                var q=Quaternion.Inverse(palm.rotation);
+                desired=new Pose(binding.PalmRelativePositionM,binding.PalmRelativeRotationXyzw);
+                if(rotate)
+                    desired.rotation=Quaternion.AngleAxis(travel*Mathf.Rad2Deg,q*Vector3.left)*desired.rotation;
+                else desired.position+=q*(-_held.body.transform.up)*travel;
+            }
+            else if(!InHandManipulationMath.TrySolvePalmRelativeTarget(reference,now,referenceObject,rotate,
+                out desired,out why)) { LastRefusal=why; return; }
             if((desired.position-binding.PalmRelativePositionM).sqrMagnitude<1e-10f &&
                 Quaternion.Angle(desired.rotation,binding.PalmRelativeRotationXyzw)<.05f) return;
             if(!executor.TryUpdateAuthorizedPalmRelativeTarget(id,identity,palm,desired,time,

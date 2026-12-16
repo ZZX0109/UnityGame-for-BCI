@@ -282,13 +282,13 @@ namespace Neuralife.VirtualHand.PlayTests
             Assert.True(Bound(id),"No physical support");
             Assert.AreEqual(InHandOperatorRuntime.OperatorPhase.Holding,op.Phase);
             if(pen) Assert.True(op.FirstBandSeen,"No first band");
-            yield return Travel(right,id,V(0,20,0),9,6);
+            yield return Travel(right,id,V(0,rolling && pen?85:20,0),rolling && pen?28:9,6);
             Assert.AreNotEqual(InHandOperatorRuntime.OperatorPhase.Achieved,op.Phase,"Whole hand motion must not score");
             if(rolling)
             {
-                for(int j=0;j<240 && op.Phase==InHandOperatorRuntime.OperatorPhase.Holding;j++)
+                for(int j=0;j<390 && op.Phase==InHandOperatorRuntime.OperatorPhase.Holding;j++)
                 {
-                    bool recruit=pen && j<82 && !op.SupportChanged;
+                    bool recruit=pen && j<165 && !op.SupportChanged;
                     op.NudgePads(1,recruit);
                     yield return Tick;
                     if(j%16==0)
