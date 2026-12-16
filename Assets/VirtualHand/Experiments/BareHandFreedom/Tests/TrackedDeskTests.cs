@@ -33,6 +33,45 @@ namespace Neuralife.VirtualHand
             finally { Object.DestroyImmediate(table); }
         }
 
+        [TestCase(0)] [TestCase(1)] [TestCase(2)] [TestCase(3)] [TestCase(4)] [TestCase(6)]
+        public void MeasuredPairsAcquireAndRelease(int mode)
+        {
+            var table=GameObject.CreatePrimitive(PrimitiveType.Cube);
+            try
+            {
+                table.transform.localScale=new Vector3(.9f,.05f,.52f);
+                using var desk=new TrackedDesk(table.GetComponent<BoxCollider>(),TextWriter.Null);
+                desk.Select(mode);
+                var s=desk.Suite;
+                var left=new[]{s.Cup,s.Holder,s.JarGrip,s.Cap,s.Tray,null,desk.Objects[0].item}[mode];
+                var right=new[]{s.Jug,s.Knife,s.Lid,s.Pen,s.Tray,null,null}[mode];
+                var radii=new[]{.008f,.008f,.008f,.008f,.008f};
+                for(int k=0;k<5;k++)
+                {
+                    void Input(int h,BilateralProp prop)
+                    {
+                        var p=prop.Position;
+                        float radius=prop.Size.z*.5f;
+                        if(prop==s.Tray) {p+=new Vector3(h==0?-.115f:.115f,.021f,0);radius=.006f;}
+                        var offset=Vector3.forward*(radius+.0078f);
+                        var tips=new[]{p+offset,p-offset,Vector3.one,Vector3.one,Vector3.one};
+                        desk.Sample(h,k<4,tips,radii,Pose.identity,(k+1)*.02);
+                    }
+                    Input(0,left);
+                    if(right!=null) Input(1,right);
+                    desk.Step(k,true);
+                    if(k==3)
+                    {
+                        Assert.True(left.Held,left.Name);
+                        if(right!=null) Assert.True(right.Held,right.Name);
+                        if(mode==4) Assert.True(s.TrayCarriedByBothHands);
+                    }
+                }
+                foreach(var c in desk.Objects) Assert.False(c.item.Held);
+            }
+            finally { Object.DestroyImmediate(table); }
+        }
+
         [TestCase(0)] [TestCase(1)]
         public void OpposedContactRequiredAndRecoveryRequiresClearance(int h)
         {

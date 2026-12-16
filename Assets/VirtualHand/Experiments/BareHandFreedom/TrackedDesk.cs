@@ -24,6 +24,7 @@ namespace Neuralife.VirtualHand.TrackedTasks
             public readonly int[] masks=new int[2];
             public readonly BilateralProp item;
             int owner=-1,previousMask;
+            int simultaneous;
             Quaternion orientation;
             Vector3 offset;
             bool paired;
@@ -97,7 +98,8 @@ namespace Neuralife.VirtualHand.TrackedTasks
                 host.ConsumeAuthorizedFrame(fsm.DrainEvents());
                 int next=host.TryGetOwner(item.Id,out var who)?(int)who:-1;
                 if(next>=0 && masks[next]==0) next=-1;
-                bool both=tray && next>=0 && masks[0]!=0 && masks[1]!=0;
+                simultaneous=tray && masks[0]!=0 && masks[1]!=0?Math.Min(2,simultaneous+1):0;
+                bool both=next>=0 && simultaneous==2;
                 if(tray && !both) next=-1;
                 item.ClearOwnership();
                 if(next>=0)
@@ -283,6 +285,12 @@ namespace Neuralife.VirtualHand.TrackedTasks
                 status=$"Slide {slide*1000:F0} mm  gait {progress.Alternated}";
             }
         }
+        int Owner(int h)
+        {
+            foreach(var c in objects) if(c.item.Held &&
+                ((int)c.item.Holder.Value==h || c.item.SecondHolder==(SeatedHandSide)h)) return c.item.Id;
+            return -1;
+        }
         string status;
         public void Step(int step,bool fresh)
         {
@@ -327,7 +335,7 @@ namespace Neuralife.VirtualHand.TrackedTasks
                 status="";
             }
             var hint=Mode<5?new[]{"Left cup / right jug","Left blue grip / right tool","Left green grip / right lid","Align openings","Hold both ends"}[Mode]:status;
-            label.text=$"< PREV      RESET      NEXT >\n{Mode+1} / 7   {names[Mode]}   {(done?"OK":hint)}\nL {claimed[0]}   R {claimed[1]}   {(dwell>0?dwell.ToString("F1"):"")}";
+            label.text=$"< PREV      RESET      NEXT >\n{Mode+1} / 7   {names[Mode]}   {(done?"OK":hint)}\nL {Owner(0)}   R {Owner(1)}   {(dwell>0?dwell.ToString("F1"):"")}";
         }
     }
 }

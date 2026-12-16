@@ -348,7 +348,7 @@ namespace Neuralife.VirtualHand
                 near[h]=approach;
             }
             else { near[h]=false;request[h]=false; }
-            if(training!=null && (row.valid || !valid))
+            if(training!=null)
             {
                 bool found=input.TryGetJoint(XRHandJointID.Palm,out var palm);
                 training.Sample(h,found && row.valid && row.basis=="tip_sphere",points,row.radii,
