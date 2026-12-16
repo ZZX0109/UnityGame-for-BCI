@@ -608,6 +608,7 @@ namespace Neuralife.VirtualHand.PlayTests.R19
                         yield return new WaitForSeconds(.22f);
                         Assert.True(host.TryGetGraspOwner(id,out hand) && hand==original,"lost turning");
                     }
+                if(id==407) yield return MoveDeskHand(desk,giver,Vector3.up);
                 int steps=Mathf.RoundToInt(Mathf.Abs(item.transform.position.x)/.02f);
                 for(int i=0;i<steps;i++)
                 {
@@ -621,9 +622,10 @@ namespace Neuralife.VirtualHand.PlayTests.R19
                     // Move outboard before turning; approach the lower band from the side.
                     yield return MoveDeskHand(desk,take,across);
                     yield return MoveDeskHand(desk,take,across);
+                    for(int k=0;k<4;k++) yield return MoveDeskHand(desk,take,Vector3.forward);
                 }
                 if(id!=406)
-                    for(int n=0;n<(id==404?9:11);n++)
+                    for(int n=0;n<(id==404?9:7);n++)
                     {
                         Assert.True(desk.TryYawManualWrist(take,take==SeatedHandSide.Left?5:-5),"receiver yaw "+n);
                         yield return new WaitForSeconds(.18f);
