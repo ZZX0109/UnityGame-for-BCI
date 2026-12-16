@@ -569,6 +569,8 @@ namespace Neuralife.VirtualHand.PlayTests.R19
 
         static IEnumerator ProbeBallReceiver(PhysicalGraspLabDriver lab,SeatedHandSide take,Vector3 point)
         {
+            yield return MoveDeskHand(lab,take,Vector3.up);
+            yield return MoveDeskHand(lab,take,Vector3.up);
             var w=lab.ManualWrist(take);
             var start=w.position;
             var initial=w.rotation;
@@ -629,7 +631,7 @@ namespace Neuralife.VirtualHand.PlayTests.R19
                         yield return new WaitForSeconds(.22f);
                         Assert.True(host.TryGetGraspOwner(id,out hand) && hand==original,"lost turning");
                     }
-                if(id==407) for(int k=0;k<2;k++) yield return MoveDeskHand(desk,giver,Vector3.up);
+                if(id!=406) for(int k=0;k<2;k++) yield return MoveDeskHand(desk,giver,Vector3.up);
                 int steps=Mathf.RoundToInt(Mathf.Abs(item.transform.position.x)/.02f);
                 for(int i=0;i<steps;i++)
                 {

@@ -96,6 +96,15 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             Root = new GameObject("Manual grasp at the experiment table");
             UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(Root, table.gameObject.scene);
             Root.SetActive(false);
+            // Keep the underside of the hand and the front of the training
+            // objects readable in both the desk camera and contact captures.
+            var fill=new GameObject("Desk diffuse fill").AddComponent<Light>();
+            fill.transform.SetParent(Root.transform,false);
+            fill.type=LightType.Directional;
+            fill.transform.rotation=Quaternion.LookRotation(new Vector3(-.48f,-.24f,-1f));
+            fill.color=new Color(.92f,.96f,1f);
+            fill.intensity=.72f;
+            fill.shadows=LightShadows.None;
             GameObject rig = Object.Instantiate(armsPrefab, Root.transform, false);
             var body = rig.GetComponent<FullBodyPoseController>();
             Transform space = body.bodySpace;
