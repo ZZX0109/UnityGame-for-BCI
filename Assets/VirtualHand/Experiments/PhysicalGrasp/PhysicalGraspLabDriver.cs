@@ -581,7 +581,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             bool holding = executor.ActiveBindingCount > 0;
             _manualDesk.Arms.maximumJointSpeedDegPerSecond = holding ? 38f : 180f;
             _manualDesk.Arms.maximumJointAccelerationDegPerSecondSquared = holding ? 125f : 720f;
-            _manualDesk.ObserveGrasps();
+            _manualDesk.ObserveGrasps(contactDriver);
             RecordBodies(null);
             LastManualBytes=GC.GetAllocatedBytesForCurrentThread()-allocated;
             LastManualMs=(System.Diagnostics.Stopwatch.GetTimestamp()-startTicks)*1000.0/System.Diagnostics.Stopwatch.Frequency;
@@ -2301,7 +2301,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                     status = $"已抓住 · {owner} · {grip}";
                     break;
                 case ManualGraspState.Released:
-                    status = "已松手";
+                    status = "已松手 · 待离手并落稳";
                     break;
                 case ManualGraspState.Placed:
                     status = "已松手 · 已落桌";

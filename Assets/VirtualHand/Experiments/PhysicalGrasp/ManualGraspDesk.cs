@@ -1,4 +1,5 @@
 using System.Linq;
+using Neuralife.VirtualHand.Experiments.ContactGrasp;
 using Neuralife.VirtualHand.Body;
 using Neuralife.VirtualHand.Interaction;
 using Neuralife.VirtualHand.Interaction.Geometry;
@@ -362,11 +363,11 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             _executor.TryGetBinding(objectId, out var binding) && binding.Valid &&
             binding.Mode == mode && binding.OwnerHand == owner;
 
-        public void ObserveGrasps()
+        public void ObserveGrasps(ContactGraspLabDriver contacts)
         {
             for (int index = 0; index < Targets.Length; index++)
             {
-                _feedback[index] = ReadGrasp(index);
+                _feedback[index] = ReadGrasp(index,contacts);
                 if(_looseProps && _hasHeld[index] && !_feedback[index].Owner.HasValue)
                     _passiveSupport=true;
             }
@@ -387,7 +388,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             return true;
         }
 
-        ManualGraspFeedback ReadGrasp(int index)
+        ManualGraspFeedback ReadGrasp(int index,ContactGraspLabDriver contacts)
         {
             Bounds prop = Targets[index].sceneCollider.bounds;
             foreach(var part in Bodies[index].colliders) prop.Encapsulate(part.bounds);
@@ -404,6 +405,13 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             bool overTable = center.x >= _table.min.x && center.x <= _table.max.x &&
                 center.z >= _table.min.z && center.z <= _table.max.z;
             bool settled = overTable && Mathf.Abs(gap) <= 0.002f && body.velocity.sqrMagnitude <= 0.0016f;
+            // Ground contact alone can be a false positive when the object
+            // settles through a stationary open hand.
+            if(settled && _hasHeld[index] && _looseProps)
+                for(int h=0;h<Samplers.Length;h++)
+                    if(!contacts.TryGetManualGraspProximity((FingerContactHand)h,Targets[index].objectId,out var sample)
+                       || !sample.ValidSkinClearance)
+                        settled=false;
             var state = !_hasHeld[index] ? ManualGraspState.Unheld :
                 settled ? ManualGraspState.Placed : ManualGraspState.Released;
             return new ManualGraspFeedback(state, null, GraspMode.None, Mathf.Max(0f, gap));

@@ -695,6 +695,7 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp
 
         public readonly struct ManualGraspProximity
         {
+            public bool ValidSkinClearance => ManualSkinRefusal(true,MinimumSkinDistanceM).Length==0;
             readonly ElenaSkinContactSampler.SkinSample[] _samples;
             public readonly float MinimumSkinDistanceM;
             public readonly int SupportMask;

@@ -753,8 +753,11 @@ namespace Neuralife.VirtualHand.PlayTests.R19
                 for(int k=0;k<120;k++)
                 {
                     yield return new WaitForFixedUpdate();
-                    if(desk.contactDriver.TryGetManualGraspProximity(receiver,id,out var reading))
+                    foreach(var side in new[]{original,receiver})
+                    {
+                        Assert.True(desk.contactDriver.TryGetManualGraspProximity(side,id,out var reading));
                         worst=Mathf.Min(worst,reading.MinimumSkinDistanceM);
+                    }
                     if(k==18 && id==407)
                     {
                         rec.Capture("open");
@@ -763,7 +766,8 @@ namespace Neuralife.VirtualHand.PlayTests.R19
                         Assert.True(arms.TrySetJointAngles(take,a.With(1,22).With(4,10),out _,out _));
                     }
                 }
-                Debug.Log($"Release {id} minimum {worst*1000:F2} mm");
+                rec.Capture("settled");
+                Debug.Log($"Release {id} {giver} minimum {worst*1000:F2} mm");
                 Assert.GreaterOrEqual(worst,-.002f,"Penetration after release");
                 Assert.False(host.TryGetGraspOwner(id,out _));
                 Assert.AreEqual(0,desk.executor.ActiveBindingCount);
