@@ -119,13 +119,16 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             prop.Held && prop.Holder==side && (prop.SupportMask & (prop.SupportMask-1) & 31)!=0;
         public bool BothSupported => ActiveTask==BilateralTaskId.PourMilk
             ? Supported(Cup,SeatedHandSide.Left) && Supported(Jug,SeatedHandSide.Right)
-            : ActiveTask==BilateralTaskId.CutPotato && Supported(Potato,SeatedHandSide.Left) &&
+            : ActiveTask==BilateralTaskId.CutPotato &&
+              (Supported(Potato,SeatedHandSide.Left) ||
+               (holderLink && holderLink.connectedBody==Potato.Body && Supported(Holder,SeatedHandSide.Left))) &&
               Supported(Knife,SeatedHandSide.Right) && _toolClear;
         public bool PourQuality => !PourInterrupted && MilkSpilledL<=Mathf.Max(0,SpillLimitL) && ValidPourSeconds>0;
 
 
         // ---- task 2: cut potato ----
-        public BilateralProp Potato;
+        public BilateralProp Potato,Holder;
+        FixedJoint holderLink;
         public BilateralProp Knife;
         /// <summary>Cutting board the potato rests on; the left hand
         /// grips it to re-position potato+board as one unit.</summary>
@@ -259,6 +262,11 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             jarLink=Jar.Root.AddComponent<FixedJoint>();
             jarLink.connectedBody=JarGrip.Body;
             jarLink.enableCollision=true;
+            // Removable work holder. Its contact authorises the left grip only
+            // while the physical link to the actual workpiece remains intact.
+            Holder=MakeProp("Bilateral Holder",PrimitiveType.Cylinder,
+                new Vector3(.088f,.055f,.088f),DeskPoint(-.174f,.055f,.28f),new Color(.25f,.53f,.66f));
+            Holder.Root.SetActive(false);
             TrayTargetCenter = DeskPoint(0f, 0f, 0.30f);
         }
 
@@ -319,6 +327,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 }
             }
             else Part(shape,scale,Vector3.zero,Quaternion.identity);
+            if(name=="Bilateral Holder")
+                Part(PrimitiveType.Cube,new Vector3(.119f,.012f,.018f),new Vector3(.103f,-.0145f,0),Quaternion.identity);
             if(name=="Bilateral JarGrip")
                 Part(PrimitiveType.Cube,new Vector3(.057f,.016f,.026f),new Vector3(.0705f,-.037f,0),Quaternion.identity);
             if(name=="Bilateral Tray")
@@ -349,7 +359,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 profile.angularDamper=.08f;
                 profile.maxTorqueNm=.35f;
             }
-            else if(name=="Bilateral JarGrip" || name=="Bilateral Jar" || name=="Bilateral JarLid" || name=="Bilateral Pen" || name=="Bilateral PenCap" || name=="Bilateral Knife")
+            else if(name=="Bilateral Holder" || name=="Bilateral JarGrip" || name=="Bilateral Jar" || name=="Bilateral JarLid" || name=="Bilateral Pen" || name=="Bilateral PenCap" || name=="Bilateral Knife")
             {
                 profile.angularSpring=.8f;
                 profile.angularDamper=.012f;
@@ -364,6 +374,11 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         /// EditMode teardown requires DestroyImmediate.</summary>
         public void DestroyAll()
         {
+            if (Practice && Holder.Root)
+            {
+                if(Application.isPlaying) UnityEngine.Object.Destroy(Holder.Root);
+                else UnityEngine.Object.DestroyImmediate(Holder.Root);
+            }
             foreach (BilateralTaskId task in Enum.GetValues(
                          typeof(BilateralTaskId)))
                 foreach (var prop in PropsFor(task))
@@ -382,6 +397,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             // stale collider interferes with the current task
             SetActive(BilateralTaskId.PourMilk, Cup, Jug);
             SetActive(BilateralTaskId.CutPotato, Potato, Knife, Board);
+            Holder.ClearOwnership();
+            Holder.Root.SetActive(id==BilateralTaskId.CutPotato && !Practice);
             SetActive(BilateralTaskId.UnscrewLid, Jar, Lid, JarGrip);
             SetActive(BilateralTaskId.CapPen, Pen, Cap);
             SetActive(BilateralTaskId.CarryTray, Tray, CupOnTray);
@@ -418,6 +435,12 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 prop.Body.position=prop.Initial;
                 prop.Body.rotation=prop.InitialRotation;
             }
+            if(Holder.Root.activeSelf && !holderLink)
+            {
+                holderLink=Holder.Root.AddComponent<FixedJoint>();
+                holderLink.connectedBody=Potato.Body;
+                holderLink.enableCollision=true;
+            }
             StatusLine = ActiveTask + " reset";
         }
 
@@ -431,6 +454,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 case BilateralTaskId.CutPotato:
                     yield return Potato; yield return Knife;
                     yield return Board;
+                    if(!Practice) yield return Holder;
                     break;
                 case BilateralTaskId.UnscrewLid:
                     yield return Jar; yield return Lid; yield return JarGrip;

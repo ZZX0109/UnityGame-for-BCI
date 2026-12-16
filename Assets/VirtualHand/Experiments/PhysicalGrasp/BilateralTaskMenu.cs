@@ -114,7 +114,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             _window=GUILayout.Window(0x6211,_window,DrawMenu,"ADL  |  Desktop  •  Skin / constraint");
         }
         static readonly string[] Labels={"倒奶","切片","拧盖","盖笔帽","端托盘"};
-        static readonly string[] Guides={"左手持续持杯，右手持壶倾倒","左手扶稳，右手抬起再下压，完成三次","左手握绿色侧柄，右手转盖三圈后上提 40 mm","对准开口再插入 24 mm，保持手指避让","左右两端各自支撑，抬起后运至目标并停稳"};
+        static readonly string[] Guides={"左手持续持杯，右手持壶倾倒","左手握蓝色侧柄扶稳，右手抬起再下压，完成三次","左手握绿色侧柄，右手转盖三圈后上提 40 mm","对准开口再插入 24 mm，保持手指避让","左右两端各自支撑，抬起后运至目标并停稳"};
         void DrawMenu(int id)
         {
             GUILayout.BeginHorizontal();

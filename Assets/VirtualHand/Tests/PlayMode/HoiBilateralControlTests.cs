@@ -36,9 +36,9 @@ namespace Neuralife.VirtualHand.PlayTests
 
         }
 
-        IEnumerator Begin(BilateralTaskId task)
+        IEnumerator Begin(BilateralTaskId task,bool practice=false)
         {
-            Assert.True(menu.BeginTask(task,practice:task==BilateralTaskId.CutPotato));
+            Assert.True(menu.BeginTask(task,practice:practice));
             yield return new WaitForSeconds(1);
             Assert.True(lab.ManualContactReady);
             Assert.False(menu.HasAnyBinding || menu.HasScored);
@@ -408,14 +408,37 @@ namespace Neuralife.VirtualHand.PlayTests
             Assert.True(menu.HasScored,menu.Status);
         }
 
-        [UnityTest] public IEnumerator ControlledVolumeCycles()
+        IEnumerator Stabilise(int id)
         {
-            yield return Begin(BilateralTaskId.CutPotato);
+            var grip=Digits(.742f,.42f,.871f,.25f,.55f,.468f,.659f,0,.6888f,.4936f,.346f,.187f);
+            for(int i=0;i<12;i++) if(i%4!=3) grip[i]=Mathf.Max(0,grip[i]-.045f);
+            yield return Reach(Side.Left,id,V(64.6f,-96.66f,103.84f),grip,0,28);
+            for(int k=0;k<20&&!Bound(id);k++)
+            {
+                lab.contactDriver.TryGetManualGraspProximity(FingerContactHand.Left,id,out var obs);
+                for(int j=0;j<3;j++)
+                {
+                    float gap=obs.DistanceM((FingerContactFinger)j);
+                    for(int m=0;m<3;m++) grip[4*j+m]=Mathf.Clamp01(grip[4*j+m]+(gap>.00065f?.005f:gap<-.0001f?-.002f:0));
+                }
+                Pose(Side.Left,grip);
+                yield return new WaitForSeconds(.16f);
+            }
+            Sample(Side.Left,id);
+            Assert.True(Bound(id),menu.Status);
+        }
+
+        [UnityTest] public IEnumerator ControlledVolumeCycles() => Cycles(true);
+        [UnityTest] public IEnumerator BilateralCycles() => Cycles(false);
+        IEnumerator Cycles(bool practice)
+        {
+            yield return Begin(BilateralTaskId.CutPotato,practice);
             yield return Reach(Side.Right,605,V(-133,-45.56f,139.38f),Narrow());
             rec.Capture("acquired");
             Assert.True(Bound(605));
             yield return Travel(Side.Right,605,V(0,93,0),22);
             yield return Travel(Side.Right,605,Item(603).position+V(19,65,0)-Item(605).position,49,4);
+            if(!practice) yield return Stabilise(613);
             for(int k=1;k<=3;k++)
             {
                 // The workpiece is solid now. Stop at measured surface contact;
@@ -423,6 +446,7 @@ namespace Neuralife.VirtualHand.PlayTests
                 var separation=Item(605).position.y-Item(603).position.y;
                 yield return Travel(Side.Right,605,Vector3.up*(.0475f-separation),18);
                 yield return new WaitForSeconds(.2f);
+                if(!practice) { Sample(Side.Left,613); Sample(Side.Right,605); rec.Capture("stroke-"+k); }
                 Assert.That(menu.Status,Does.StartWith(k+" /"));
                 Assert.True(Bound(605));
                 if(k!=3) yield return Travel(Side.Right,605,V(0,18,0),18);
@@ -435,25 +459,11 @@ namespace Neuralife.VirtualHand.PlayTests
         [UnityTest, Timeout(900000)] public IEnumerator TwistInHandAndLift()
         {
             yield return Begin(BilateralTaskId.UnscrewLid);
-            var grip=Digits(.742f,.42f,.871f,.25f,.55f,.468f,.659f,0,.6888f,.4936f,.346f,.187f);
             var twist=Digits(.77237f,.58646f,.78194f,.07837f,.62072f,.6485f,.63192f,0,.6888f,.4936f,.346f,.187f);
-            for(int i=0;i<12;i++) if(i%4!=3) grip[i]=Mathf.Max(0,grip[i]-.045f);
             yield return Reach(Side.Right,607,V(-79,-85.85f,107.4f),twist,0,-30);
             var approach=Wrist(Side.Right).position;
             var attitude=Wrist(Side.Right).rotation;
-            yield return Reach(Side.Left,612,V(64.6f,-96.66f,103.84f),grip,0,28);
-            for(int k=0;k<20&&!Bound(612);k++)
-            {
-                lab.contactDriver.TryGetManualGraspProximity(FingerContactHand.Left,612,out var obs);
-                for(int j=0;j<3;j++)
-                {
-                    float gap=obs.DistanceM((FingerContactFinger)j);
-                    for(int m=0;m<3;m++) grip[4*j+m]=Mathf.Clamp01(grip[4*j+m]+(gap>.00065f?.005f:gap<-.0001f?-.002f:0));
-                }
-                Pose(Side.Left,grip);
-                yield return new WaitForSeconds(.16f);
-            }
-            Sample(Side.Left,612);
+            yield return Stabilise(612);
             var lid=Item(607);
             for(int j=1;j<=10;j++)
             {
