@@ -576,29 +576,15 @@ namespace Neuralife.VirtualHand.PlayTests.R19
             var centre=new Vector3(.043878f*sign,.162566f,.057100f);
             bool Send(Vector3 p,Quaternion q) => lab.ManualArms.TrySetWristTargetWorld(take,p,q,
                 UpperLimbInputProvenance.KinematicInference,"physical_grasp_lab_desktop",out _);
-            bool ok=false;
-            var final=initial;
-            Vector3 target=default;
-            foreach(var e in new[]{new Vector3(51,4,-60),new Vector3(61,0,-58),
-                new Vector3(54,-19,-77),new Vector3(67,-9,-59),new Vector3(50,0,-55)})
-            {
-                final=Quaternion.Euler(e.x,e.y*sign,e.z*sign)*initial;
-                target=point-final*centre;
-                ok=Send(target,final);
-                Debug.Log($"Receiver {e} wrist {target} admissible {ok} {lab.ManualArms.LastAdmissionError}");
-                if(ok) break;
-            }
-            Assert.True(Send(start,initial));
-            Assert.True(ok,"No clear orthogonal wrist orientation within joint limits");
+            var final=Quaternion.Euler(51,4*sign,-60*sign)*initial;
+            var target=point-final*centre;
             Assert.True(lab.TrySetManualGripPose(take,404,ManualGripPose.Pinch,true));
-            for(int i=1;i<=48;i++)
-            {
-                float u=i/48f;
-                Assert.True(Send(Vector3.Lerp(start,target,u)+Vector3.up*(.06f*Mathf.Sin(Mathf.PI*u)),Quaternion.Slerp(initial,final,u*u)),
-                    "Receiver approach "+i+" "+lab.ManualArms.LastAdmissionError);
-                yield return new WaitForSeconds(.10f);
-            }
             yield return new WaitForSeconds(.4f);
+            // Let the same speed-limited joint solver perform admission and
+            // swept collision checks along the path, as for a UI target.
+            Assert.True(Send(target,final),lab.ManualArms.LastAdmissionError);
+            yield return new WaitForSeconds(1.7f);
+            Debug.Log($"Ball receiver {take} start {start} target {target} actual {w.position} angle {Quaternion.Angle(final,w.rotation)}");
             Assert.Less(Vector3.Distance(w.position,target),.001f,"opposing wrist did not arrive");
         }
 

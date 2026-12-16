@@ -288,12 +288,18 @@ namespace Neuralife.VirtualHand.PlayTests
             {
                 int stroke=0;
                 int pulls=0;
-                for(int j=0;j<620 && op.Phase==InHandOperatorRuntime.OperatorPhase.Holding;j++)
+                for(int j=0;j<1250 && op.Phase==InHandOperatorRuntime.OperatorPhase.Holding;j++)
                 {
                     if(!pen)
                     {
-                        if(j>=206 && j<316) op.NudgePads(j<261?1:-1,true);
-                        else op.NudgePads(1);
+                        // Once the pads run out of travel, unload each in
+                        // turn. The tests issue the same M/N and ] commands.
+                        int phase=(j+54)%260;
+                        if(op.AccumulatedFlipDeg<90.5f)
+                        {
+                            if(j>=206 && phase<110) op.NudgePads(phase<55?1:-1,true);
+                            else op.NudgePads(1);
+                        }
                     }
                     else
                     {
