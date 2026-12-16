@@ -31,7 +31,15 @@ def lock(folder,trees,editor):
         root = trees/("nl-"+key)/"UnityGame-for-BCI"
         assert info["id"]==key
         checks = audit(root,editor)
-        assert checks["branch"]=="integration/neuralife-"+key,checks["branch"]
+        if checks["branch"]!="integration/neuralife-"+key:
+            raise ValueError(f"Wrong branch in {key}")
+        if len(checks["status"].splitlines()) > 1:
+            raise ValueError(f"{key} has local changes. Review them before promotion.")
+        if not checks["enabled"] or checks["enabled"][0]!=info["scene"]:
+            raise ValueError(f"Inspect the default scene of {key}")
+        for entry in info["evidence"]:
+            if not (note.parent/entry).exists():
+                raise FileNotFoundError(note.parent/entry)
         if checks["head"] != info["head"]:
             raise ValueError(f"{key} HEAD changed since verification. Review the diff and re-test before updating the receipt.")
         if checks["missingMeta"] or checks["duplicateGuid"] or checks["duplicateAsmdef"] or checks["invalidBuildRefs"]:
@@ -59,11 +67,24 @@ def lock(folder,trees,editor):
             inputs.append(identity(branch,info.get("ports",{}).get(branch,inventory[branch]["origin"])))
         buildsha=info.get("buildHead") or info.get("buildSHA") or info["head"]
         if not re.fullmatch("[a-f0-9]{40}",buildsha):raise ValueError(key)
+        for revision in {buildsha,info.get("apkHead",buildsha),info["base"]}:
+            if not re.fullmatch("[a-f0-9]{40}",revision):
+                raise ValueError(f"Invalid SHA in {key}")
+            subprocess.run(["git","-C",str(root),"merge-base","--is-ancestor",revision,info["head"]],check=True)
         artifacts=[]
         for f in sorted((folder/"Builds"/key).rglob("*")):
             if not f.is_file() or f.suffix.lower() not in (".exe",".apk") or f.name.startswith("UnityCrashHandler"):continue
             if f.suffix.lower()=='.exe' and f.name!=Path(info.get("exe","")).name:continue
-            artifacts.append(dict(path=f.relative_to(folder).as_posix(),sha256=digest(f),bytes=f.stat().st_size))
+            kind=f.suffix.lower()[1:]
+            revision=info.get("apkHead",buildsha) if kind=="apk" else buildsha
+            hashvalue=digest(f)
+            if info.get(kind+"Sha256",hashvalue).lower()!=hashvalue:
+                raise ValueError(f"Checksum mismatch: {key} {kind}")
+            artifacts.append(dict(path=f.relative_to(folder).as_posix(),sha256=hashvalue,
+                                  bytes=f.stat().st_size,buildCommit=revision))
+        expected={info[k] for k in ("exe","apk") if info.get(k)}
+        if {row["path"] for row in artifacts}!=expected:
+            raise ValueError(f"Receipt and deployed packages differ for {key}")
         if info.get('exe') and not any(row["path"]==info['exe'] for row in artifacts): raise FileNotFoundError(info['exe'])
         package=folder/"Builds"/key
         lines=[]
@@ -99,6 +120,8 @@ def lock(folder,trees,editor):
             "工程 "+chr(96)+m["project"]+chr(96)+"  ",
             "默认场景 "+chr(96)+m["scene"]+chr(96)+"  ",
             "版本 "+chr(96)+m['branch']+" @ "+m["head"][:10]+chr(96)+" · [验证记录](Evidence/"+k+"/module.json)",""])
+        if m.get("apk"):
+            doc.extend([f'另有 [Android ARM64 安装包](<{m["apk"]}>) · {Path(m.get("apkScene",m["scene"])).stem}，未做头显实测。',""])
         for s in m["scenes"]:
             if s==m["scene"]:continue
             mode="程序" if m["playerSelector"] else "编辑器"
