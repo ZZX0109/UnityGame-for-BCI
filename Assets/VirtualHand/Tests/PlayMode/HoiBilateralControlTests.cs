@@ -418,10 +418,14 @@ namespace Neuralife.VirtualHand.PlayTests
             yield return Travel(Side.Right,605,Item(603).position+V(19,65,0)-Item(605).position,49,4);
             for(int k=1;k<=3;k++)
             {
-                yield return Travel(Side.Right,605,V(0,-80,0),20);
+                // The workpiece is solid now. Stop at measured surface contact;
+                // pushing another 60 mm would wrench the tool out of the grip.
+                var separation=Item(605).position.y-Item(603).position.y;
+                yield return Travel(Side.Right,605,Vector3.up*(.0475f-separation),18);
                 yield return new WaitForSeconds(.2f);
                 Assert.That(menu.Status,Does.StartWith(k+" /"));
-                if(k!=3) yield return Travel(Side.Right,605,V(0,80,0),20);
+                Assert.True(Bound(605));
+                if(k!=3) yield return Travel(Side.Right,605,V(0,18,0),18);
             }
             rec.Capture("cycles");
             rec.End();

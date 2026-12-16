@@ -262,6 +262,10 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             Pose command = WristCommandPose(side);
             wristOffset = Bodies[target].body.position - command.rotation * centerInWrist -
                 Wrists[hand].position;
+            // The right palm approaches the long face slightly lower than the left.
+            // Calibrate the on-screen aim only. No wrist motion or contact tolerance changes.
+            if(side==SeatedHandSide.Right && objectId==406 && pose==ManualGripPose.Pinch)
+                wristOffset += new Vector3(0,.0005f,.0005f);
             return true;
         }
 
