@@ -72,6 +72,7 @@ namespace ClawMachine.Tests.PlayMode
                 new Pose(0, "C01-side.png", -75, 18),
                 new Pose(0, "C01-back.png", 180, 12),
                 new Pose(1, "C02-toys.png", 25, 20),
+                new Pose(1, "C02-counterweight.png", -50, 30),
                 new Pose(2, "C03-carousel.png", 28, 22)
             };
             try

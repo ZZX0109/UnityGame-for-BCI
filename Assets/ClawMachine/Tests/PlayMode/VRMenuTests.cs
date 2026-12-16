@@ -13,9 +13,9 @@ namespace ClawMachine.Tests.PlayMode
  {
   [UnityTest] public IEnumerator StartAndResumeWithoutRay()
   {
-   bool preview=EditorPrefs.GetBool(PicoXR.PreviewKey,false);
+   bool preview=SessionState.GetBool(PicoXR.PreviewKey,false);
    try {
-    EditorPrefs.SetBool(PicoXR.PreviewKey,true);
+    SessionState.SetBool(PicoXR.PreviewKey,true);
     yield return SceneManager.LoadSceneAsync("ClawMachineScene",LoadSceneMode.Single);
     foreach(var runtime in Object.FindObjectsOfType<PicoXR>()) { runtime.StopAllCoroutines(); runtime.enabled=false; }
     typeof(PicoXR).GetProperty("HeadTracked").SetValue(null,true);
@@ -33,7 +33,7 @@ namespace ClawMachine.Tests.PlayMode
    } finally {
     foreach(var runtime in Object.FindObjectsOfType<PicoXR>()) Object.DestroyImmediate(runtime.gameObject);
     typeof(PicoXR).GetProperty("HeadTracked").SetValue(null,false);
-    EditorPrefs.SetBool(PicoXR.PreviewKey,preview); Time.timeScale=1;
+    SessionState.SetBool(PicoXR.PreviewKey,preview); Time.timeScale=1;
    }
   }
  }
