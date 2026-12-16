@@ -6,6 +6,7 @@ using FirstPersonSokoban.PlayerSystem;
 using FirstPersonSokoban.SaveSystem;
 using FirstPersonSokoban.UI;
 using FirstPersonSokoban.Presentation;
+using Neuralife.XR;
 using UnityEngine;
 
 namespace FirstPersonSokoban.Core
@@ -17,7 +18,6 @@ namespace FirstPersonSokoban.Core
         /// <summary>批处理测试可关闭失焦自动暂停，避免 headless 环境误触发。</summary>
         public static bool AutoPauseOnFocusLoss { get; set; } = true;
 
-        private const string FirstPushTutorial = "教学 · 对准箱子正面按 E 推动  ·  Z 撤销  ·  R 重置";
         private const float RestartConfirmWindow = 2.5f;
         private const int DeadlockStatesPerFrame = 200;
         private const int DeadlockCacheLimit = 128;
@@ -34,11 +34,8 @@ namespace FirstPersonSokoban.Core
 
         private GamePhase phaseBeforePause;
         private float restartConfirmUntil;
-        private bool tutorialActive;
         private bool deadlockActive;
         private bool hasSession;
-        private bool firstDeadlockExplained;
-        private readonly HashSet<int> introducedLevels = new HashSet<int>();
         private float pendingDistance;
         private float pendingElapsed;
 
@@ -95,6 +92,7 @@ namespace FirstPersonSokoban.Core
 
         private void Update()
         {
+            if (PicoXR.Requested && PicoXR.Ready && !PicoXR.HeadTracked) { RequestFocusPause(); return; }
             // timeScale 在暂停时为 0，失焦/暂停期间不会累计有效游戏时间。
             if (Phase == GamePhase.Playing || Phase == GamePhase.Animating)
                 ElapsedSeconds += Time.deltaTime;
@@ -105,16 +103,16 @@ namespace FirstPersonSokoban.Core
                 return;
             }
 
-            if (Input.GetKeyDown(KeyCode.Escape))
+            if (PicoXR.Requested ? PicoXR.Controls.Pause.Pressed : Input.GetKeyDown(KeyCode.Escape))
             {
                 HandleEscape();
                 return;
             }
 
             if (Phase != GamePhase.Playing) return;
-            if (Input.GetKeyDown(KeyCode.R)) { RequestRestart(); return; }
-            if (Input.GetKeyDown(KeyCode.Z)) { Undo(); return; }
-            if (Input.GetKeyDown(KeyCode.E)) { TryPush(); return; }
+            if (PicoXR.Requested ? PicoXR.Controls.Reset.Pressed : Input.GetKeyDown(KeyCode.R)) { RequestRestart(); return; }
+            if (PicoXR.Requested ? PicoXR.Controls.Undo.Pressed && PicoMenuNavigation.ConfirmFrame != Time.frameCount : Input.GetKeyDown(KeyCode.Z)) { Undo(); return; }
+            if (PicoXR.Requested ? PicoXR.PrimaryPressed : Input.GetKeyDown(KeyCode.E)) { TryPush(); return; }
             UpdateInteractionPrompt();
         }
 
@@ -174,6 +172,7 @@ namespace FirstPersonSokoban.Core
             deadlockActive = false;
             ui.SetDeadlock(false, string.Empty);
             ui.DismissDeadlockExplanation();
+            ui.ClearMessage();
             ui.SetLevel(CurrentLevelIndex + 1, CurrentLevelTitle);
             ui.SetStats(CountCompletedGoals(), Board.Definition.Goals.Count, Board.EffectivePushCount);
         }
@@ -184,11 +183,9 @@ namespace FirstPersonSokoban.Core
             Phase = GamePhase.Playing;
             hasSession = true;
             restartConfirmUntil = 0f;
-            tutorialActive = CurrentLevelIndex == 0;
             loader.Player.SetInputLocked(false);
             LockCursor(true);
             ui.ShowHUD();
-            ui.SetGuidance(tutorialActive ? FirstPushTutorial : string.Empty);
             UpdateInteractionPrompt();
         }
 
@@ -198,33 +195,7 @@ namespace FirstPersonSokoban.Core
         {
             int target = Mathf.Clamp(levelIndex, 0, LevelCount - 1);
             if (CanContinueSession && target == CurrentLevelIndex) { ContinueSession(); return; }
-            ConfirmDiscard("切换关卡将放弃本关进度，是否继续？", () => StartLevelWithIntroduction(target));
-        }
-
-        private void StartLevelWithIntroduction(int levelIndex)
-        {
-            StartLevel(levelIndex);
-            if (introducedLevels.Add(CurrentLevelIndex))
-            {
-                Pause();
-                ui.ShowMechanism(CurrentLevelTitle, LevelCatalog.Get(CurrentLevelIndex).Subtitle,
-                    MechanismDescription(CurrentLevelIndex), Resume);
-            }
-        }
-
-        private static string MechanismDescription(int index)
-        {
-            switch (index)
-            {
-                case 0: return "先用 WASD 移动、鼠标观察。对准箱子正面按 E 推一格。Z 撤销，R 连按两次重置。";
-                case 1: return "内墙会遮住直达路线。先观察转角两侧，确认下一次推动后还能绕到箱子背面。";
-                case 2: return "两间展厅通过连廊相接。逐箱规划运输路线，留意箱子是否挡住另一箱的通道。";
-                case 3: return "距离目标更近未必就是正确方向。先沿回廊观察，再确定可以换向的位置。";
-                case 4: return "入口只有一格宽。观察哪个箱子挡住通路，先为自己打开进入内厅的空间。";
-                case 5: return "箱子可能需要临时让位。停车前检查是否还能绕到另一侧，把箱子推回主路线。";
-                case 6: return "先对齐狭口，再连续推动。箱子贴近非目标墙边可能无法返回，随时可用 Z 撤销。";
-                default: return "连通的展厅需要安排先后次序。先观察深处与入口的关系，避免已归位箱子挡住后续路线。";
-            }
+            ConfirmDiscard("切换关卡将放弃本关进度，是否继续？", () => StartLevel(target));
         }
 
         public void ContinueSession()
@@ -310,7 +281,6 @@ namespace FirstPersonSokoban.Core
         public void RestartLevel()
         {
             StartLevel(CurrentLevelIndex);
-            ui.FlashMessage("关卡已重置");
             LabAudio.Play(SoundCue.Reset);
         }
 
@@ -343,9 +313,6 @@ namespace FirstPersonSokoban.Core
             loader.SyncViews(Board);
             loader.Player.SetLookRotation(snapshot.PlayerYaw, snapshot.PlayerPitch);
             loader.Player.Teleport(snapshot.PlayerWorld);
-            tutorialActive = CurrentLevelIndex == 0 && Board.PushCount == 0;
-            ui.SetGuidance(tutorialActive ? FirstPushTutorial : string.Empty);
-            ui.FlashMessage("已撤销上一次推动");
             LabAudio.Play(SoundCue.Undo);
             preview.Hide();
             SetHighlight(null);
@@ -378,6 +345,7 @@ namespace FirstPersonSokoban.Core
                 return;
             }
 
+            ui.ClearMessage();
             PushResult push = assessment.Result;
             Phase = GamePhase.Animating;
             loader.Player.SetInputLocked(true);
@@ -395,7 +363,6 @@ namespace FirstPersonSokoban.Core
             pendingElapsed = ElapsedSeconds;
             Board.ApplyPush(push);
             aim.Box.SetGridPosition(push.BoxTo);
-            tutorialActive = false;
             ui.SetGuidance(string.Empty);
             ui.SetInteractionPrompt(string.Empty, false);
             ui.SetMovementAssist(string.Empty);
@@ -412,6 +379,7 @@ namespace FirstPersonSokoban.Core
         {
             float duration = GameSettings.PushAnimationDuration;
             Vector3 step = new Vector3(push.Direction.x, 0f, push.Direction.y) * grid.CellSize;
+            if (PicoXR.Requested) duration = Mathf.Max(duration, step.magnitude * 1.5f / (0.94f * 1.2f));
             Vector3 playerStart = loader.Player.transform.position;
             Vector3 playerTarget = playerStart + step;
             Vector3 boxStart = box.transform.position;
@@ -513,72 +481,17 @@ namespace FirstPersonSokoban.Core
 
         private void UpdateInteractionPrompt()
         {
-            ui.SetMovementAssist(string.Empty);
+            // Keep visual selection feedback; text is shown only after a failed push.
             AimResult aim = loader.Interactor.EvaluateAim();
-            if (!aim.HasBox)
-            {
-                SetHighlight(null);
-                preview.Hide();
-                ui.SetInteractionPrompt(string.Empty, false);
-                ui.SetGuidance(tutorialActive ? FirstPushTutorial : aim.Hint);
-                return;
-            }
+            SetHighlight(aim.HasBox ? aim.Box : null);
+            if (!aim.HasBox) { preview.Hide(); return; }
 
             Vector2Int playerGrid = grid.WorldToGrid(loader.Player.transform.position);
-            bool aligned = IsAlignedForPush(playerGrid, aim.Box.GridPosition);
             PushAssessment assessment = PushDiagnostics.Evaluate(
-                Board, aim.Box.GridPosition, playerGrid, aligned);
-
-            SetHighlight(aim.Box);
-            if (assessment.CanPush)
-            {
-                if (AssistanceEnabled)
-                {
-                    preview.Show(grid.GridToWorld(assessment.Result.BoxTo));
-                    ui.SetMovementAssist("推动方向 " + DirectionArrow(assessment.Result.Direction) + "  ·  箱子前进一格");
-                }
-                else preview.Hide();
-                // 多箱场景明确写出当前锁定的箱子，避免辅助瞄准「选中了旁边那个」。
-                string selector = SelectedBoxLabel(aim.Box);
-                ui.SetInteractionPrompt(string.IsNullOrEmpty(selector) ? "E  推动箱子" : "E  推动 " + selector,
-                    true, true);
-                ui.SetGuidance(tutorialActive ? FirstPushTutorial : string.Empty);
-            }
-            else
-            {
-                preview.Hide();
-                string hint = PushDiagnostics.HintFor(assessment.Reason);
-                ui.SetInteractionPrompt(string.IsNullOrEmpty(hint) ? "调整站位后再推" : hint, true, false);
-                ui.SetGuidance(tutorialActive ? FirstPushTutorial : assessment.Message);
-                if (AssistanceEnabled && assessment.Reason == PushDenyReason.StanceOffset)
-                {
-                    Vector3 center = grid.GridToWorld(playerGrid, loader.Player.transform.position.y);
-                    Vector2Int direction = aim.Box.GridPosition - playerGrid;
-                    Vector3 correction = direction.x != 0
-                        ? new Vector3(0f, 0f, center.z - loader.Player.transform.position.z)
-                        : new Vector3(center.x - loader.Player.transform.position.x, 0f, 0f);
-                    float side = Vector3.Dot(correction, loader.Player.transform.right);
-                    ui.SetMovementAssist(Mathf.Abs(side) > 0.05f
-                        ? (side < 0f ? "← 向左横移到箱子中线" : "向右横移到箱子中线 →")
-                        : "稍向后退，回到相邻格中心再推");
-                }
-            }
-        }
-
-        private string DirectionArrow(Vector2Int direction)
-        {
-            Vector3 world = new Vector3(direction.x, 0f, direction.y);
-            Vector3 local = loader.Player.transform.InverseTransformDirection(world);
-            if (Mathf.Abs(local.x) > Mathf.Abs(local.z)) return local.x < 0f ? "←" : "→";
-            return local.z < 0f ? "↓" : "↑";
-        }
-
-        private string SelectedBoxLabel(BoxView box)
-        {
-            if (box == null || loader.Boxes == null || loader.Boxes.Count <= 1) return string.Empty;
-            for (int i = 0; i < loader.Boxes.Count; i++)
-                if (loader.Boxes[i] == box) return $"第 {i + 1} 号箱";
-            return string.Empty;
+                Board, aim.Box.GridPosition, playerGrid, IsAlignedForPush(playerGrid, aim.Box.GridPosition));
+            if (AssistanceEnabled && assessment.CanPush)
+                preview.Show(grid.GridToWorld(assessment.Result.BoxTo));
+            else preview.Hide();
         }
 
         /// <summary>
@@ -633,16 +546,8 @@ namespace FirstPersonSokoban.Core
 
         private void ApplyDeadlockReport(DeadlockReport report)
         {
-            bool wasDeadlocked = deadlockActive;
+            // Keep diagnostics and solver behavior without unsolicited hint overlays.
             deadlockActive = report.Status == DeadlockStatus.Deadlocked;
-            if (deadlockActive && !wasDeadlocked) LabAudio.Play(SoundCue.Warning);
-            ui.SetDeadlock(deadlockActive,
-                deadlockActive ? report.Reason + "  ·  Z 撤销 / R 重置" : string.Empty);
-            if (deadlockActive && !firstDeadlockExplained)
-            {
-                firstDeadlockExplained = true;
-                ui.ShowDeadlockExplanation("死锁表示当前箱位已无法全部归位。按 Z 撤销，或连按两次 R 重新开始。ESC 关闭此说明。");
-            }
         }
 
         private void CancelDeadlockSearch()
@@ -678,6 +583,7 @@ namespace FirstPersonSokoban.Core
 
         private static void LockCursor(bool locked)
         {
+            if (PicoXR.Requested) locked = false;
             Cursor.lockState = locked ? CursorLockMode.Locked : CursorLockMode.None;
             Cursor.visible = !locked;
         }

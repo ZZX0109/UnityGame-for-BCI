@@ -186,10 +186,16 @@ namespace FirstPersonSokoban.UI
             text.text = content;
             text.fontSize = fontSize;
             text.fontStyle = style;
+            if (Neuralife.XR.PicoXR.Requested)
+            {
+                text.fontSize = Mathf.Max(24, Mathf.RoundToInt(fontSize * 1.18f));
+                text.fontStyle = FontStyle.Bold;
+                rect.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, Mathf.Max(size.y, text.fontSize * 1.6f));
+            }
             text.color = color;
             text.alignment = alignment;
             text.horizontalOverflow = HorizontalWrapMode.Wrap;
-            text.verticalOverflow = VerticalWrapMode.Truncate;
+            text.verticalOverflow = Neuralife.XR.PicoXR.Requested ? VerticalWrapMode.Overflow : VerticalWrapMode.Truncate;
             text.raycastTarget = false;
             return text;
         }

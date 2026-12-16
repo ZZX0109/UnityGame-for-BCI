@@ -156,28 +156,36 @@ namespace FirstPersonSokoban.Tests.PlayMode
         }
 
         [UnityTest]
-        public IEnumerator FirstMechanismCard_IsSkippableUntimedAndOnlyOncePerLevel()
+        public IEnumerator StartingLevels_ShowsOnlyBottomControlsWithoutIntroduction()
         {
             game.RequestStartLevel(1);
-            Assert.IsTrue(ui.MechanismOpen);
-            Assert.AreEqual(GamePhase.Paused, game.Phase);
-            float elapsed = game.ElapsedSeconds;
-            yield return null;
-            yield return null;
-            Assert.AreEqual(elapsed, game.ElapsedSeconds);
-            game.HandleEscape();
             Assert.IsFalse(ui.MechanismOpen);
             Assert.AreEqual(GamePhase.Playing, game.Phase);
-            game.ShowMenu();
-            game.RequestStartLevel(1);
+            Assert.IsFalse(game.Loader.Player.InputLocked);
+            yield return null;
+            AssertQuietHud();
+            game.ShowMenu(); game.RequestStartLevel(1);
             Assert.IsFalse(ui.MechanismOpen);
             yield return null;
             game.RequestStartLevel(2);
             Assert.IsTrue(ui.ConfirmationOpen);
             ui.ConfirmPendingAction();
-            Assert.IsTrue(ui.MechanismOpen);
+            Assert.IsFalse(ui.MechanismOpen);
+            Assert.AreEqual(GamePhase.Playing, game.Phase);
             Assert.AreEqual(2, game.CurrentLevelIndex);
-            ui.DismissMechanism();
+            AssertQuietHud();
+        }
+
+        private void AssertQuietHud()
+        {
+            int controls = 0;
+            foreach (var text in ui.GetComponentsInChildren<UnityEngine.UI.Text>())
+                if (text.name == "Control Labels") controls++;
+            Assert.AreEqual(1, controls);
+            foreach (var group in ui.GetComponentsInChildren<CanvasGroup>(true))
+                if (group.name == "Guidance" || group.name == "Movement Assist" || group.name == "Interaction" ||
+                    group.name == "Deadlock" || group.name == "Deadlock Explanation" || group.name == "Level Mechanism")
+                    Assert.IsFalse(group.gameObject.activeInHierarchy, group.name);
         }
 
         [UnityTest]
@@ -203,7 +211,7 @@ namespace FirstPersonSokoban.Tests.PlayMode
         }
 
         [UnityTest]
-        public IEnumerator FirstDeadlockExplanation_CanCloseAndDoesNotRepeatAfterUndo()
+        public IEnumerator Deadlock_RemainsDetectableWithoutExplanatoryOverlays()
         {
             game.StartLevel(6);
             yield return new WaitForFixedUpdate();
@@ -222,8 +230,7 @@ namespace FirstPersonSokoban.Tests.PlayMode
             game.TryPush();
             yield return FinishPush();
             Assert.IsTrue(game.DeadlockActive);
-            Assert.IsTrue(ui.DeadlockExplanationOpen);
-            game.HandleEscape();
+            AssertQuietHud();
             Assert.IsFalse(ui.DeadlockExplanationOpen);
             Assert.AreEqual(GamePhase.Playing, game.Phase);
             game.Undo();
@@ -253,9 +260,17 @@ namespace FirstPersonSokoban.Tests.PlayMode
             Assert.IsTrue(game.Loader.Interactor.EvaluateAim().HasBox);
             Assert.AreEqual(PushDenyReason.StanceOffset, PushDiagnostics.Evaluate(
                 game.Board, new Vector2Int(3, 4), new Vector2Int(4, 4), false).Reason);
-            Assert.IsNotEmpty(ui.CurrentMovementAssist);
+            Assert.IsEmpty(ui.CurrentMovementAssist);
+            AssertQuietHud();
             game.TryPush();
             Assert.AreEqual(0, game.Board.PushCount);
+            CanvasGroup toast = null;
+            foreach (var group in ui.GetComponentsInChildren<CanvasGroup>(true))
+                if (group.name == "Toast") toast = group;
+            Assert.NotNull(toast); Assert.IsTrue(toast.gameObject.activeInHierarchy);
+            StringAssert.Contains("站正", toast.GetComponentInChildren<UnityEngine.UI.Text>().text);
+            yield return new WaitForSecondsRealtime(2.2f);
+            Assert.IsFalse(toast.gameObject.activeSelf, "Failure feedback should disappear automatically.");
             game.SetAssistanceEnabled(false);
             Assert.IsEmpty(ui.CurrentMovementAssist);
             game.TryPush();
@@ -267,6 +282,7 @@ namespace FirstPersonSokoban.Tests.PlayMode
             game.TryPush();
             yield return FinishPush();
             Assert.AreEqual(1, game.Board.PushCount);
+            Assert.IsFalse(toast.gameObject.activeSelf, "A successful push clears the previous failure message.");
             Assert.IsEmpty(ui.CurrentMovementAssist);
         }
 

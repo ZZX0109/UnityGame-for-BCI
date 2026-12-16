@@ -2,7 +2,8 @@
   "name": "FirstPersonSokoban.Runtime",
   "rootNamespace": "FirstPersonSokoban",
   "references": [
-    "Neuralife.VirtualHand.Runtime"
+    "Neuralife.VirtualHand.Runtime",
+    "Neuralife.PicoXR"
   ],
   "includePlatforms": [],
   "excludePlatforms": [],

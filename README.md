@@ -1,5 +1,7 @@
 # 第一人称三维推箱子
 
+PICO VR：左摇杆移动、头显瞄准、右扳机推箱，A 撤销。[串流、一体机构建与手柄操作](Packages/com.neuralife.pico-xr/README.md)。
+
 Unity **2022.3.62f3c1 中国版**，目标 Windows x64。八关空间规划游戏，使用 WASD 和鼠标操作。
 
 2026-11-26 第一人称修复版：打开 `Assets/FirstPersonSokoban/Scenes/PuzzleScene.unity` 后先退出旧 Play，再等脚本编译完成并重新按 Play。场景内的玩家和相机在运行时创建，编辑状态的 Scene 视图不会显示完整关卡；进入 Play 后看 **Game** 标签。电脑端默认显示双手，按 **V** 切换写实／蓝色透明。已修复脸部进入镜头和手臂被错误放大到画面顶部的问题。可直接运行的 Windows 包位于 `BuildOutput/Windows-FaceHands-20261126/FirstPersonSokoban.exe`，须保留同目录的 Data、DLL 和其他文件。
@@ -18,6 +20,8 @@ Unity **2022.3.62f3c1 中国版**，目标 Windows x64。八关空间规划游�
 | R | 连按两次确认重置 |
 | Esc | 暂停／继续；设置页先返回上一层 |
 | V | 写实／蓝色透明虚拟手切换 |
+
+游戏中只保留底部操作栏；推箱失败时短暂提示靠近、站正或避开障碍，随后自动消失。关卡直接开始，不再弹教学说明。
 
 失焦自动暂停，返回后手动继续。详细关卡与人工检查见 [八关说明](Validation/LevelRedesign-20261113.md) 和 [测试清单](Validation/ManualTest-20261112.md)。
 

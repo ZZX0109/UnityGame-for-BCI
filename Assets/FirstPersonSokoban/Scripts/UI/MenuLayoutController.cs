@@ -146,6 +146,7 @@ namespace FirstPersonSokoban.UI
 
         public void Apply(float screenWidth, float screenHeight, bool force)
         {
+            if (Neuralife.XR.PicoXR.Requested) { screenWidth = 1920; screenHeight = 1080; }
             if (!force && screenWidth == lastWidth && screenHeight == lastHeight) return;
             lastWidth = Mathf.RoundToInt(screenWidth);
             lastHeight = Mathf.RoundToInt(screenHeight);
@@ -153,6 +154,12 @@ namespace FirstPersonSokoban.UI
             MenuLayoutSpec spec = ComputeSpec(screenWidth, screenHeight);
             LastSpec = spec;
             if (identityGroup == null || levelPanel == null) return;
+            if (Neuralife.XR.PicoXR.Requested)
+            {
+                identityGroup.gameObject.SetActive(false);
+                Set(levelPanel, Vector2.one * 0.5f, Vector2.one * 0.5f, Vector2.zero, new Vector2(1100, 910));
+                return;
+            }
 
             Set(identityGroup, spec.IdentityAnchor, spec.IdentityPivot,
                 spec.IdentityPosition, spec.IdentitySize);

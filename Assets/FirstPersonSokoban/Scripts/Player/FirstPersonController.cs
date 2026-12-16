@@ -1,4 +1,5 @@
 using FirstPersonSokoban.Core;
+using Neuralife.XR;
 using UnityEngine;
 
 namespace FirstPersonSokoban.PlayerSystem
@@ -16,6 +17,8 @@ namespace FirstPersonSokoban.PlayerSystem
         private float pitch;
         private float sensitivity = 2.2f;
         private bool invertY;
+        private PicoRig xrRig;
+        private float measuredRoomscale;
 
         public Camera PlayerCamera => playerCamera;
         public bool InputLocked { get; private set; }
@@ -30,6 +33,7 @@ namespace FirstPersonSokoban.PlayerSystem
             characterController = GetComponent<CharacterController>();
             playerCamera = GetComponentInChildren<Camera>(true);
             ApplyCameraHeight();
+            xrRig = PicoRig.Attach(playerCamera, transform, cameraHeight);
         }
 
         private void OnValidate()
@@ -40,6 +44,7 @@ namespace FirstPersonSokoban.PlayerSystem
 
         private void ApplyCameraHeight()
         {
+            if (xrRig) return;
             if (playerCamera == null) playerCamera = GetComponentInChildren<Camera>(true);
             if (playerCamera == null) return;
             Vector3 position = playerCamera.transform.localPosition;
@@ -59,11 +64,27 @@ namespace FirstPersonSokoban.PlayerSystem
         {
             sensitivity = GameSettings.MouseSensitivity;
             invertY = GameSettings.InvertY;
-            if (playerCamera != null) playerCamera.fieldOfView = GameSettings.FieldOfView;
+            if (playerCamera != null && !PicoXR.Requested) playerCamera.fieldOfView = GameSettings.FieldOfView;
         }
 
         private void Update()
         {
+            if (PicoXR.Requested)
+            {
+                if (xrRig)
+                {
+                    if (!InputLocked) DistanceTravelled += Mathf.Max(0, xrRig.RoomscaleDistance - measuredRoomscale);
+                    measuredRoomscale = xrRig.RoomscaleDistance;
+                }
+                if (InputLocked || !playerCamera || !PicoXR.MovementAllowed) return;
+                if (xrRig) xrRig.SnapTurn(PicoXR.Controls.TurnDegrees);
+                Vector3 motion = PicoControls.PlanarMotion(playerCamera.transform, PicoXR.Controls.Move) * 1.2f;
+                if (characterController.isGrounded && verticalVelocity < 0) verticalVelocity = -2;
+                verticalVelocity += gravity * Time.deltaTime;
+                motion.y = verticalVelocity;
+                MoveAndMeasure(motion * Mathf.Min(Time.deltaTime, 0.1f));
+                return;
+            }
             if (InputLocked || playerCamera == null) return;
 
             float yaw = Input.GetAxisRaw("Mouse X") * sensitivity;
@@ -85,7 +106,7 @@ namespace FirstPersonSokoban.PlayerSystem
         public void SetLookPitch(float degrees)
         {
             pitch = Mathf.Clamp(degrees, -82f, 82f);
-            if (playerCamera != null)
+            if (playerCamera != null && !PicoXR.Requested)
                 playerCamera.transform.localRotation = Quaternion.Euler(pitch, 0f, 0f);
         }
 
@@ -108,6 +129,7 @@ namespace FirstPersonSokoban.PlayerSystem
             transform.position = position;
             characterController.enabled = wasEnabled;
             verticalVelocity = 0f;
+            if (xrRig) xrRig.Recenter();
         }
 
         public void MoveControlled(Vector3 delta)
