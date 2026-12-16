@@ -239,6 +239,15 @@ namespace Neuralife.VirtualHand.PlayTests
             for(int k=0;k<8;k++) Assert.AreEqual(k==7,progress.ObserveDie(rotation,90,top,true));
         }
 
+        [Test] public void ActiveTrainingNeedsRealDigitSets()
+        {
+            Assert.False(InHandOperatorRuntime.StableSupport(2,false));
+            Assert.False(InHandOperatorRuntime.StableSupport(3,true));
+            Assert.False(InHandOperatorRuntime.StableSupport(35,false));
+            Assert.True(InHandOperatorRuntime.StableSupport(13,true));
+            Assert.True(InHandOperatorRuntime.StableSupport(9,false));
+        }
+
         [UnityTest] public IEnumerator DieLiveTripodRelativeMotion()
         {
             yield return OperatorInput(false);

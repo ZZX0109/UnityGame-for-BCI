@@ -214,7 +214,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         {
             public string kind="training",action,phase,refusal;
             public int step,render,mask,top,requests,stableSteps;
-            public float angle,projection,shift;
+            public float angle,projection,shift,palmTurn,relativeSlide;
             public bool firstBand,alternated;
         }
 
@@ -251,7 +251,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 if(op && op.TrainingActive) output.WriteLine(JsonUtility.ToJson(new TrainingFrame{
                     step=step,render=Time.frameCount,action=op.Action.ToString(),phase=op.Phase.ToString(),
                     stableSteps=op.StableSteps,refusal=op.LastRefusal,mask=op.ActiveMask,top=op.PipShownOnTop,requests=op.TargetUpdates,
-                    angle=op.AccumulatedFlipDeg,projection=op.CurrentGripM,shift=op.GripShiftM,
+                    palmTurn=op.PalmTurn,relativeSlide=op.RelativeSlide,angle=op.AccumulatedFlipDeg,projection=op.CurrentGripM,shift=op.GripShiftM,
                     firstBand=op.FirstBandSeen,alternated=op.SupportChanged}));
             }
             while(cursor<route.Records.Count)
@@ -491,6 +491,12 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 cam.transform.LookAt(p);
                 cam.nearClipPlane=.005f;
                 Shot("side");
+                cam.transform.position=p+new Vector3(0,.12f,-.52f);
+                cam.transform.LookAt(p);
+                Shot("front");
+                cam.transform.position=p+Vector3.up*.52f;
+                cam.transform.LookAt(p,Vector3.forward);
+                Shot("top");
                 Overlay=true;
                 Shot("overlay");
             }
