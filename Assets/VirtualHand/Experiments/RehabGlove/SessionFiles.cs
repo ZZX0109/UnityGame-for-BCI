@@ -60,6 +60,21 @@ namespace Neuralife.VirtualHand.RehabGlove
                 files=Names.Select(n=>Inspect(dir,n)).ToArray()};
             File.WriteAllText(Path.Combine(dir,"manifest.json"),JsonUtility.ToJson(m,true));
         }
+        // A Windows reader may briefly lock a just-written file. Keep a single
+        // atomic rename and never copy over a previous session or export.
+        internal static void Publish(string staging, string destination)
+        {
+            for (int attempt = 0; ; attempt++)
+            {
+                try { Directory.Move(staging, destination); return; }
+                catch (IOException) when (Path.DirectorySeparatorChar == '\\' && attempt < 3
+                    && Directory.Exists(staging) && !Directory.Exists(destination) && !File.Exists(destination))
+                {
+                    System.Threading.Thread.Sleep(10 << attempt);
+                }
+            }
+        }
+
         public static Manifest Check(string dir)
         {
             string path=Path.Combine(dir,"manifest.json");

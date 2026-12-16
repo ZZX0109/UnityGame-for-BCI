@@ -69,6 +69,20 @@ public class GloveSecondPassTests
             match=info.Match,samples=m.FrameCount,end=s.Done==info.goal?"complete":"ended"});
         return w.Folder;
     }
+    [Test] public void FinishNeverReplacesConcurrentSnapshot()
+    {
+        var info = new SessionInfo { hand=R, kind=InputKind.Manual, version=SessionFiles.Schema,
+            id=Guid.NewGuid().ToString("N") };
+        using var log = new PracticeLog(Temp, new ExerciseSession(info));
+        Directory.CreateDirectory(log.Folder);
+        string prior = Path.Combine(log.Folder, "manifest.json");
+        File.WriteAllText(prior, "previous snapshot");
+        Assert.Throws<IOException>(() => log.Finish(new Summary { end="ended" }));
+        Assert.AreEqual("previous snapshot", File.ReadAllText(prior));
+        Assert.IsTrue(File.Exists(Path.Combine(log.Folder + ".part", "manifest.json")));
+        Assert.Throws<InvalidDataException>(() => SessionFiles.Check(log.Folder + ".part"));
+    }
+
     [Test] public void SingleFingerDenominator()
     {
         var a=Record(finger:true);var b=Record(finger:true);

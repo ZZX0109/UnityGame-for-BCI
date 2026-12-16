@@ -263,7 +263,7 @@ namespace Neuralife.VirtualHand.RehabGlove
                 Directory.CreateDirectory(temp);
                 foreach (string file in Directory.GetFiles(Folder))
                     File.Copy(file, Path.Combine(temp, Path.GetFileName(file)));
-                Directory.Move(temp,dest);
+                SessionFiles.Publish(temp,dest);
                 notice = reviewPath == null ? "已导出至 " + (useDesktop ? "桌面" : "本地数据目录") + " / Neuralife-Exports" : "已导出至验收目录 / Neuralife-Exports";
                 error = "";
             }

@@ -141,7 +141,7 @@ namespace Neuralife.VirtualHand.RehabGlove
             var path = Path.Combine(staging, "result.json");
             File.WriteAllText(path + ".part", JsonUtility.ToJson(result, true));
             File.Move(path + ".part", path);
-            if(V2){SessionFiles.Seal(staging,session.Info);Directory.Move(staging,Folder);}
+            if(V2){SessionFiles.Seal(staging,session.Info);SessionFiles.Publish(staging,Folder);}
         }
         public void Dispose()
         {
