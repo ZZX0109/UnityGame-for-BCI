@@ -286,10 +286,20 @@ namespace Neuralife.VirtualHand.PlayTests
             Assert.AreNotEqual(InHandOperatorRuntime.OperatorPhase.Achieved,op.Phase,"Whole hand motion must not score");
             if(rolling)
             {
-                for(int j=0;j<390 && op.Phase==InHandOperatorRuntime.OperatorPhase.Holding;j++)
+                int stroke=0;
+                for(int j=0;j<620 && op.Phase==InHandOperatorRuntime.OperatorPhase.Holding;j++)
                 {
-                    bool recruit=pen && j<165 && !op.SupportChanged;
-                    op.NudgePads(1,recruit);
+                    if(!pen) op.NudgePads(1);
+                    else
+                    {
+                        if(stroke==0 && op.SupportChanged) stroke=1;
+                        if(stroke==1 && op.RelativeSlide>.031f) stroke=2;
+                        if(stroke>=2 && stroke<67) { op.NudgePads(-1,true); stroke++; }
+                        else if(stroke==0 || (stroke==67 && (op.ActiveMask&4)==0)) op.NudgePads(1,true);
+                        else if(op.RelativeSlide<.0605f) op.NudgePads(1);
+                        else if((op.ActiveMask&4)!=0) op.NudgePads(-1,true);
+                        else if(op.CurrentGripM<.0302f) op.NudgePads(1);
+                    }
                     yield return Tick;
                     if(j%16==0)
                     {

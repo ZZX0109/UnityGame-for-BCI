@@ -298,7 +298,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         }
         readonly PadTrack[] pads=new PadTrack[5];
         int padMask;
-        bool padPending;
+        bool padPending,unloading;
         // Project measured skin motion onto the operator axis. Contact migration
         // without motion of the same pad material cannot turn or slide an object.
         bool PadMotion(Pose palm,int mask,bool rotate,out float travel,out bool rolling)
@@ -318,7 +318,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 var offset=point-(palm.position+palm.rotation*p.Previous);
                 if(offset.sqrMagnitude>.003f*.003f) return false;
                 var tangent=rotate?Vector3.Cross(axis,point-body.position):axis;
-                if(rotate || (mask&4)==0 || j==2)
+                if(rotate?j!=0:(mask&4)==0 || j==2)
                 {
                     travel+=Vector3.Dot(tangent,offset);
                     norm+=tangent.sqrMagnitude;
@@ -355,14 +355,22 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 var surface=pad.HandSurfaceWorldM;
                 var correction=-n*Mathf.Clamp(pad.Surface.SignedDistanceM-.00025f,-.0006f,recruit?.0012f:.0006f);
                 Vector3 delta;
-                if(recruit) delta=correction;
+                if(recruit)
+                {
+                    // The passive pinch supports the pen while the working digit
+                    // unloads radially, then slides back along the outside.
+                    delta=direction>0?correction:
+                        n*Mathf.Clamp(.006f-pad.Surface.SignedDistanceM,-.001f,.001f)+
+                        (pad.Surface.SignedDistanceM>.004f?body.transform.up*.00065f:Vector3.zero);
+                }
                 else if(Action==TrainingAction.DiceFlip)
-                    delta=correction+Vector3.Cross(Vector3.left,surface-body.position)*(.014f*direction);
+                    delta=correction+(j==0?Vector3.zero:Vector3.Cross(Vector3.left,surface-body.position)*(.012f*direction));
                 else delta=correction-((obs.SupportMask&4)==0 || j==2?body.transform.up*(.0005f*direction):Vector3.zero);
                 planned|=sampler.handDriver.TryPlanPadMotion(j,tip,surface,delta,padPlan);
             }
             if(!planned || !physicalLab.ManualArms.TrySetHandControls(side,padPlan)) return false;
-            padPending=!recruit;
+            unloading=recruit;
+            padPending=true;
             OperatorActed=true;
             return true;
         }
@@ -424,7 +432,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                !contactDriver.TryGetManualGraspProximity(binding.OwnerHand,id,out var obs) ||
                obs.SupportMask==0 || obs.RejectionReason.Length!=0)
             { reference=default; return; }
-            if(Input.GetKey(KeyCode.M)) NudgePads(1,true);
+            if(Input.GetKey(KeyCode.N)) NudgePads(-1,true);
+            else if(Input.GetKey(KeyCode.M)) NudgePads(1,true);
             else if(Input.GetKey(KeyCode.LeftBracket)!=Input.GetKey(KeyCode.RightBracket))
                 NudgePads(Input.GetKey(KeyCode.RightBracket)?1:-1);
             var sampler=lab.ManualSampler(side);
@@ -446,7 +455,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             padPending=false;
             float travel=0;
             bool rolling=false;
-            bool measured=advancing && padMask==obs.SupportMask &&
+            bool measured=advancing && !unloading && padMask==obs.SupportMask &&
                 PadMotion(palm,obs.SupportMask,rotate,out travel,out rolling);
             if(advancing)
             {
@@ -588,7 +597,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 GUILayout.Label("1–5 屈指 / 6–0 伸指 · 左 Ctrl 张合 · Shift 微调");
                 GUILayout.Label($"支撑 {Convert.ToString(ActiveMask,2).PadLeft(5,'0')} · 掌转 {PalmTurn:F1}° · 相对移笔 {RelativeSlide*1000:F1} mm");
                 GUILayout.Label(Action==TrainingAction.DiceFlip?"三指抬起，掌转不超 "+palmLevelToleranceDeg+"°，翻到 3 朝上":"抬起后换指支撑，从 A 向 B 挪笔并保持");
-                GUILayout.Label($"[ / ] 反向 / 正向指腹微动 · M 中指靠近 · 空格松开   •   {Phase}   {LastRefusal}");
+                GUILayout.Label($"[ / ] 反向 / 正向指腹微动 · M 靠近 N 退指 · 空格松开   •   {Phase}   {LastRefusal}");
                 GUILayout.Label($"Shift fine  •  band A {(FirstBandSeen?"yes":"-")}  •  gait {(SupportChanged?"yes":"-")}  •  stable {StableSteps}/8");
                 GUILayout.Label($"Top {(PipShownOnTop==0?"?":PipShownOnTop.ToString())}  /  {AccumulatedFlipDeg:F1}°   •   {GripShiftM*1000:F1} mm");
             }
