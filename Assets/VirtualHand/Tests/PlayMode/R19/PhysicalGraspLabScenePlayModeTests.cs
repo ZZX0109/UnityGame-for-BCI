@@ -616,8 +616,14 @@ namespace Neuralife.VirtualHand.PlayTests.R19
                     Assert.True(host.TryGetGraspOwner(id,out hand) && hand==original,"lost in transport");
                 }
                 Assert.True(desk.TrySetManualGripPose(take,id,null));
+                if(id==407)
+                {
+                    // Move outboard before turning; approach the lower band from the side.
+                    yield return MoveDeskHand(desk,take,across);
+                    yield return MoveDeskHand(desk,take,across);
+                }
                 if(id!=406)
-                    for(int n=0;n<(id==404?9:10);n++)
+                    for(int n=0;n<(id==404?9:11);n++)
                     {
                         Assert.True(desk.TryYawManualWrist(take,take==SeatedHandSide.Left?5:-5),"receiver yaw "+n);
                         yield return new WaitForSeconds(.18f);
