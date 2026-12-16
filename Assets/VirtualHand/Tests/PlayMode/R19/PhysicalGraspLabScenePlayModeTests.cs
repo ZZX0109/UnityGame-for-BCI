@@ -623,11 +623,20 @@ namespace Neuralife.VirtualHand.PlayTests.R19
             Debug.Log($"Request {id} {target.ToString("F4")} {point.ToString("F4")}");
             Assert.True(Send(target,final),lab.ManualArms.LastAdmissionError);
             var arms=lab.ManualArms;
-            Debug.Log("goal "+JsonUtility.ToJson(arms.rightTarget));
+            var goal=take==SeatedHandSide.Right?arms.rightTarget:arms.leftTarget;
+            var ready=goal.With(1,6).With(2,0).With(4,85).With(5,15).With(6,0);
+            if(id==407) ready=ready.With(3,goal.Get(3)+18);
+            Assert.True(arms.TrySetJointAngles(take,ready,out _,out _));
+            yield return new WaitForSeconds(1);
+            var turn=ready.With(4,goal.Get(4)).With(5,goal.Get(5)).With(6,goal.Get(6));
+            Assert.True(arms.TrySetJointAngles(take,turn,out _,out _));
+            yield return new WaitForSeconds(1.5f);
+            Debug.Log($"Turn {id} {w.position.ToString("F4")} {arms.IsGraspTableLimited(take)} {arms.CollisionMotionLimited}");
+            Assert.True(arms.TrySetJointAngles(take,goal,out _,out _));
             for(int frame=0;frame<12;frame++)
             {
                 yield return new WaitForSeconds(.18f);
-                Debug.Log($"Move {id} {frame} p {w.position.ToString("F4")} gap {lab.ManualSampler(take).OppositeClearance(Matrix4x4.identity):F5} table {arms.IsGraspTableLimited(take)} "+JsonUtility.ToJson(arms.RightCurrent));
+                Debug.Log($"Move {id} {frame} p {w.position.ToString("F4")} coll {arms.CollisionMotionLimited} gap {lab.ManualSampler(take).OppositeClearance(Matrix4x4.identity):F5} table {arms.IsGraspTableLimited(take)} "+JsonUtility.ToJson(arms.RightCurrent));
             }
             Debug.Log("wanted "+JsonUtility.ToJson(arms.rightTarget));
             Debug.Log($"Table {lab.ManualArms.IsGraspTableLimited(take)} Receiver {id} {take} start {start} target {target} actual {w.position} angle {Quaternion.Angle(final,w.rotation)}");

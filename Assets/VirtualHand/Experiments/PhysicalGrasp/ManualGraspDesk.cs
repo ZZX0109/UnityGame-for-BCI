@@ -58,6 +58,12 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         // hand and never change the current wrist or decide contact ownership.
         static readonly (int ObjectId, ManualGripPose Pose, Vector3 CenterInRightWristM, float[] Controls)[] GripReferences =
         {
+            // Wrist-local material centres from the supported operator grips.
+            // These only guide the distance display and the finger buttons.
+            (11, ManualGripPose.Tripod, new Vector3(.050652f,.142191f,.076245f),
+                GripControls(.81743f,.34696f,.74982f,.47107f,.33627f,.65207f,.86248f,.15082f,.6888f,.4936f,.346f,.187f)),
+            (12, ManualGripPose.Pinch, new Vector3(.021526f,.148919f,.048808f),
+                GripControls(1,.0652f,.1134f,.9705f,.6079f,.5427f,.3198f,.3586f)),
             (404, ManualGripPose.Pinch, new Vector3(0.043878f, 0.162566f, 0.057100f), null),
             (406, ManualGripPose.Pinch, new Vector3(0.041741f, 0.145335f, 0.066699f),
                 GripControls(1f, 0.729f, 0f, 0.568f, 0.54f, 0.428f, 0.082f, 0.311f)),
