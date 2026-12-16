@@ -162,7 +162,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                     // Leave the whole bar accessible from either side on a fresh exchange desk.
                     if(i==0) offset=new Vector2(-.254f,.088f);
                     if(i==2) offset.x=0;
-                    if(i==1) offset=new Vector2(-.246f,.26f);
+                    if(i==1) offset=new Vector2(-.215f,.412f);
+                    if(i==3) offset=new Vector2(.215f,.412f);
                 }
                 if(mirrorLayout) offset.x=-offset.x;
                 Bodies[i] = PlaceProp(404 + i, front + new Vector3(offset.x, 0f, offset.y),
