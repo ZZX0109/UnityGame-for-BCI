@@ -1,0 +1,5 @@
+source,role,side,epoch,seq,t_us,kind,unit,channel,value,valid
+synthetic,capture,R,1,1,0,bend,normalized,thumb,0.05,1
+synthetic,capture,R,1,2,20000,bend,normalized,thumb,0.33,1
+synthetic,capture,R,1,3,40000,bend,normalized,thumb,,0
+synthetic,capture,R,1,4,60000,bend,normalized,thumb,0.65,1

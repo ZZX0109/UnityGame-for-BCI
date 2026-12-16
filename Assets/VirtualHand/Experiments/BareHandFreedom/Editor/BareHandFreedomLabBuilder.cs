@@ -262,7 +262,7 @@ namespace Neuralife.VirtualHand.Editor
             if(!EditorSceneManager.SaveScene(scene,ContactScene,true)) throw new InvalidOperationException(ContactScene);
         }
 
-        static void BuildPicoScene(string scenePath, string packageName, string productName, string apkName)
+        public static void BuildPicoScene(string scenePath, string packageName, string productName, string apkName)
         {
             const BuildTarget target = BuildTarget.Android;
             const BuildTargetGroup group = BuildTargetGroup.Android;
@@ -294,7 +294,7 @@ namespace Neuralife.VirtualHand.Editor
             EditorUtility.SetDirty(settings);
             AssetDatabase.SaveAssets();
 
-            string output = scenePath==ContactScene?null:Environment.GetEnvironmentVariable("NEURALIFE_BARE_HAND_APK_PATH");
+            string output = scenePath.Contains("/RehabGloveVR/") ? Path.GetFullPath("BuildOutput/GloveVR/" + apkName) : scenePath==ContactScene?null:Environment.GetEnvironmentVariable("NEURALIFE_BARE_HAND_APK_PATH");
             if (string.IsNullOrWhiteSpace(output))
                 output = Path.GetFullPath("Builds/BareHandFreedom/PICO/" + apkName);
 

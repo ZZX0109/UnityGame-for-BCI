@@ -1,0 +1,5 @@
+{"schema": "eeg-hand/1", "source": "prediction", "mode": "grip", "subject": "DEMO01", "side": "R", "dataset": "synthetic", "session": "SIM", "run": 1, "trial_id": "T0", "seq": 1, "time_s": 0, "duration_s": 0.8, "values": [0.32]}
+{"schema": "eeg-hand/1", "source": "prediction", "mode": "grip", "subject": "DEMO01", "side": "R", "dataset": "synthetic", "session": "SIM", "run": 1, "trial_id": "T0", "seq": 2, "time_s": 1, "duration_s": 0.8, "values": [0.6]}
+{"schema": "eeg-hand/1", "source": "prediction", "mode": "grip", "subject": "DEMO01", "side": "R", "dataset": "synthetic", "session": "SIM", "run": 1, "trial_id": "T0", "seq": 3, "time_s": 2, "duration_s": 0.8, "values": [0.9]}
+{"schema": "eeg-hand/1", "source": "prediction", "mode": "grip", "subject": "DEMO01", "side": "R", "dataset": "synthetic", "session": "SIM", "run": 1, "trial_id": "T0", "seq": 4, "time_s": 3, "duration_s": 0.8, "values": [0.55]}
+{"schema": "eeg-hand/1", "source": "prediction", "mode": "grip", "subject": "DEMO01", "side": "R", "dataset": "synthetic", "session": "SIM", "run": 1, "trial_id": "T0", "seq": 5, "time_s": 4, "duration_s": 0.8, "values": [0.18]}

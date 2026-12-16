@@ -1,0 +1,21 @@
+{
+  "name": "Neuralife.VirtualHand.RehabGloveVR.Editor",
+  "references": [
+    "Neuralife.VirtualHand.RehabGloveVR",
+    "Neuralife.VirtualHand.Runtime",
+    "Neuralife.VirtualHand.RehabGlove",
+    "Neuralife.VirtualHand.BareHandFreedom",
+    "Neuralife.VirtualHand.BareHandFreedom.Editor",
+    "Neuralife.UpperLimb.Core",
+    "Unity.XR.CoreUtils",
+    "Unity.InputSystem",
+    "UnityEngine.UI",
+    "Unity.XR.Management",
+    "Unity.XR.Management.Editor",
+    "Unity.XR.OpenXR",
+    "Unity.XR.Hands"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ]
+}

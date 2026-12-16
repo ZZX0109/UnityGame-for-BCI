@@ -316,6 +316,19 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
             return true;
         }
 
+        // Read through the tracking rig's bake path. Never associate a new pose with a cached grasp revision.
+        public bool TryReadBakedSkin(out IReadOnlyList<Vector3> worldVertices, out IReadOnlyList<int> distalFingerByVertex)
+        {
+            worldVertices = null;
+            distalFingerByVertex = null;
+            if (!_resolved && !TryResolve(out _)) return false;
+            InvalidateAcceptedSnapshot();
+            if (!BakeWorldSnapshot(out _)) return false;
+            worldVertices = _snapshotWorldVertices;
+            distalFingerByVertex = _fingerByVertex;
+            return true;
+        }
+
         bool BakeWorldSnapshot(out string reason)
         {
             reason = string.Empty;
