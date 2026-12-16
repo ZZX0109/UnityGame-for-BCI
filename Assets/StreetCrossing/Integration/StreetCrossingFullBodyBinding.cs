@@ -345,7 +345,8 @@ namespace StreetCrossing.Integration
             // Keep the controller's ROM/kinematic constraints active and leave its
             // optional metric torso proxy disabled until such landmarks are specified.
             UpperLimbController.preventProxyPenetration = false;
-            UpperLimbController.applyNaturalSeatedPoseOnStart = true;
+            // Keep the desktop eye-camera pose selected above when the runtime starts.
+            UpperLimbController.applyNaturalSeatedPoseOnStart = PicoXR.Requested;
             UpperLimbController.sourceId = "Neuralife.StreetCrossing.UpperLimb";
             // StreetTrackedHands already submits optical/controller wrist targets
             // through this controller. The generic router bridge is for hosts that
