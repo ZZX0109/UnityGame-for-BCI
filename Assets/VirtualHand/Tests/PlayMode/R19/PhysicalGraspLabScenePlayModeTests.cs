@@ -610,19 +610,21 @@ namespace Neuralife.VirtualHand.PlayTests.R19
                 Quaternion.Euler(0,-90*sign,180))*initial;
             var target=point-final*centre;
             Assert.True(lab.TrySetManualGripPose(take,id,grip,true));
-            if(id==407)
+            var arm=take==SeatedHandSide.Right?lab.ManualArms.rightTarget:lab.ManualArms.leftTarget;
+            Assert.True(lab.ManualArms.TrySetJointAngles(take,arm.With(3,128f),out _,out _));
+            if(id==404)
             {
-                var high=target+new Vector3(sign*.092f,.065f,-.048f);
-                Assert.True(Send(high,final),"palm up "+lab.ManualArms.LastAdmissionError);
-                yield return new WaitForSeconds(1.4f);
-                Debug.Log($"Palm up {high} attained {w.position} error {Quaternion.Angle(final,w.rotation)}");
+                for(int i=8;i<20;i++) if(i%4!=3)
+                    Assert.True(lab.ManualArms.TrySetHandControl(take,i,.72f));
             }
+            yield return new WaitForSeconds(.7f);
+            Debug.Log($"Stage {id} wrist {w.position}");
             yield return new WaitForSeconds(.4f);
             // Let the same speed-limited joint solver perform admission and
             // swept collision checks along the path, as for a UI target.
             Assert.True(Send(target,final),lab.ManualArms.LastAdmissionError);
             yield return new WaitForSeconds(1.7f);
-            Debug.Log($"Receiver {id} {take} start {start} target {target} actual {w.position} angle {Quaternion.Angle(final,w.rotation)}");
+            Debug.Log($"Table {lab.ManualArms.IsGraspTableLimited(take)} Receiver {id} {take} start {start} target {target} actual {w.position} angle {Quaternion.Angle(final,w.rotation)}");
             Assert.Less(Vector3.Distance(w.position,target),.001f,"opposing wrist did not arrive");
         }
 
