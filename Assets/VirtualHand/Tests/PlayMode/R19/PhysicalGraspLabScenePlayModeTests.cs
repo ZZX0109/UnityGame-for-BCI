@@ -604,11 +604,11 @@ namespace Neuralife.VirtualHand.PlayTests.R19
                 yield return AlignDeskHand(desk,take,id,grip);
                 Assert.True(desk.TrySetManualGripPose(take,id,grip));
                 yield return new WaitForSeconds(.6f);
-                rec.Capture("both");
                 Assert.True(host.TryGetGraspOwner(id,out hand) && hand==original,"premature transfer");
                 var receiver=original==FingerContactHand.Left?FingerContactHand.Right:FingerContactHand.Left;
                 Assert.True(desk.contactDriver.TryGetManualGraspProximity(receiver,id,out var observed) &&
                     (observed.SupportMask&(observed.SupportMask-1))!=0 && string.IsNullOrEmpty(observed.RejectionReason),"receiver lacks contact");
+                rec.Capture("both");
                 var previous=item.transform.position;
                 Assert.True(desk.TrySetManualGripPose(giver,id,null));
                 for(int i=0;i<32;i++)

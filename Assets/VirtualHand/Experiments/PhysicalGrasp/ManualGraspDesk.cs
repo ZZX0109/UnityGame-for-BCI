@@ -424,12 +424,14 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             profile.maxForceN = 10f;
             profile.angularSpring = 0.03f;
             profile.angularDamper = 0.001f;
-            if (target.shape == GraspGeometryTarget.SurfaceShape.Cylinder)
+            bool bar=_acrossBox && target.shape==GraspGeometryTarget.SurfaceShape.Box;
+            if (bar || target.shape == GraspGeometryTarget.SurfaceShape.Cylinder)
             {
-                // Tune the tilt drive for the tall cylinder's transverse inertia.
-                // Its longer side amplifies overshoot at the finger contacts.
+                // Critical damping about the transverse axis. Off-centre grips magnify
+                // residual yaw oscillation into fingertip penetration on the long faces.
                 float radius = target.cylinderRadiusM;
-                float inertia = profile.massKg * (3f * radius * radius + sizeM.y * sizeM.y) / 12f;
+                float inertia = profile.massKg * (bar ? sizeM.x*sizeM.x+sizeM.z*sizeM.z :
+                    3f * radius * radius + sizeM.y * sizeM.y) / 12f;
                 const float tiltFrequencyRadPerSecond = 38f;
                 profile.angularSpring = inertia * tiltFrequencyRadPerSecond * tiltFrequencyRadPerSecond;
                 profile.angularDamper = 2f * inertia * tiltFrequencyRadPerSecond;
