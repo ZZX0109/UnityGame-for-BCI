@@ -210,10 +210,43 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
 
         // These stamps describe geometry only. Input revisions and contact
         // debounce still advance even when the same geometry is read again.
+        internal ElenaSkinContactSampler OppositeDeskHand;
+        int otherStamp = -1;
+        // Last three bone segments per finger, metres. The proxy is used only
+        // as a motion stop. It can never award support, ownership or a score.
+        public float OppositeClearance(Matrix4x4 delta)
+        {
+            var other = OppositeDeskHand;
+            if (!other || !_resolved || !other._resolved) return float.PositiveInfinity;
+            float gap = float.PositiveInfinity;
+            for (int i = 0; i < 5; i++)
+            {
+                var a = _tipTransforms[i];
+                for (int s = 0; s < 3 && a && a.parent; s++, a = a.parent)
+                {
+                    var p = delta.MultiplyPoint3x4(a.position);
+                    var q = delta.MultiplyPoint3x4(a.parent.position);
+                    for (int j = 0; j < 5; j++)
+                    {
+                        var b = other._tipTransforms[j];
+                        float radius = (i == 0 ? .009f : .0075f) + (j == 0 ? .009f : .0075f);
+                        for (int t = 0; t < 3 && b && b.parent; t++, b = b.parent)
+                            gap = Mathf.Min(gap, HandRigDriver.SegmentDistance(p,q,b.position,b.parent.position) - radius);
+                    }
+                }
+            }
+            return gap;
+        }
+
         internal (int Pose, int Surfaces) ReadDeskState()
         {
             foreach (var target in _deskTargets)
                 RefreshDeskProp(target, _deskProps[target]);
+            if (OppositeDeskHand && OppositeDeskHand._resolved && OppositeDeskHand._skinBones != null)
+            {
+                int stamp = OppositeDeskHand.ReadDeskPoseStamp();
+                if (stamp != otherStamp) { otherStamp = stamp; _deskSurfaceStamp++; }
+            }
             return ((_resolved || TryResolve(out _)) ? ReadDeskPoseStamp() : 0, _deskSurfaceStamp);
         }
 
@@ -278,9 +311,10 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
         {
             if (!TryReadBakedSkin(out var vertices, out _))
                 return float.NegativeInfinity;
-            return Mathf.Min(MeasurePropClearance(_deskTargets, vertices, Matrix4x4.identity),
+            return Mathf.Min(OppositeClearance(Matrix4x4.identity) - HandRigDriver.DesktopGraspPenetrationToleranceM,
+                Mathf.Min(MeasurePropClearance(_deskTargets, vertices, Matrix4x4.identity),
                 MeasureTableClearance(_deskTable, vertices, Matrix4x4.identity) -
-                HandRigDriver.DesktopGraspPenetrationToleranceM);
+                HandRigDriver.DesktopGraspPenetrationToleranceM));
         }
 
         internal static float MeasureTableClearance(Bounds table, IReadOnlyList<Vector3> vertices,

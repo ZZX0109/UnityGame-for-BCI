@@ -487,11 +487,14 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 Overlay=false;
                 Shot("desk");
                 Vector3 p=lab.ManualTargets[0].transform.position;
+                foreach(var target in lab.ManualTargets)
+                    if(lab.executor.TryGetBinding(target.objectId,out var bound) && bound.Valid)
+                    { p=target.transform.position; break; }
                 cam.transform.position=p+new Vector3(.35f,.21f,-.21f);
                 cam.transform.LookAt(p);
                 cam.nearClipPlane=.005f;
                 Shot("side");
-                cam.transform.position=p+new Vector3(0,.12f,-.52f);
+                cam.transform.position=p+new Vector3(0,.12f,.45f);
                 cam.transform.LookAt(p);
                 Shot("front");
                 cam.transform.position=p+Vector3.up*.52f;

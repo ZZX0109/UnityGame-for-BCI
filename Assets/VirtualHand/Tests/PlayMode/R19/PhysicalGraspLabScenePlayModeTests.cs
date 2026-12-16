@@ -630,6 +630,8 @@ namespace Neuralife.VirtualHand.PlayTests.R19
                 Assert.True(desk.contactDriver.TryGetManualGraspProximity(receiver,id,out var observed) &&
                     (observed.SupportMask&(observed.SupportMask-1))!=0 && string.IsNullOrEmpty(observed.RejectionReason),"receiver lacks contact");
                 rec.Capture("both");
+                Assert.GreaterOrEqual(desk.ManualSampler(take).OppositeClearance(Matrix4x4.identity),-.00001f,
+                    "receiver intersects giver");
                 var previous=item.transform.position;
                 Assert.True(desk.TrySetManualGripPose(giver,id,null));
                 for(int i=0;i<32;i++)

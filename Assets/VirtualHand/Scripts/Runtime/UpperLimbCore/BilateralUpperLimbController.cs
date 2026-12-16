@@ -361,6 +361,8 @@ namespace Neuralife.VirtualHand.UpperLimb
             GraspGeometryTarget[] props, PhysicalGraspExecutor executor, Bounds table)
         {
             _graspSkin = skin;
+            skin[0].OppositeDeskHand = skin[1];
+            skin[1].OppositeDeskHand = skin[0];
             _graspProps = props;
             _graspExecutor = executor;
             _graspClearanceLimits = new float[props.Length];
@@ -421,6 +423,7 @@ namespace Neuralife.VirtualHand.UpperLimb
             float tableSkinLimit = Mathf.Min(0f, ElenaSkinContactSampler.MeasureTableClearance(
                 _graspTable, vertices, Matrix4x4.identity));
             float tableArmLimit = Mathf.Min(0f, ArmTableClearance(startPose));
+            float otherLimit = Mathf.Min(0f, sampler.OppositeClearance(Matrix4x4.identity));
             UpperLimbJointAngles requested = next;
             float maxAngle = 0f;
             for (int i = 0; i < 10; i++)
@@ -435,6 +438,7 @@ namespace Neuralife.VirtualHand.UpperLimb
                 Vector3 position = UpperLimbCoordinateFrames.BodyToWorldPosition(bodySpace, pose.wristPositionBodyM);
                 Quaternion rotation = UpperLimbCoordinateFrames.BodyToWorldRotation(bodySpace, pose.wristRotationBody);
                 var delta = Matrix4x4.TRS(position, rotation, Vector3.one) * fromWorld;
+                if (sampler.OppositeClearance(delta) < otherLimit) return false;
                 if (ArmTableClearance(pose) < tableArmLimit ||
                     ElenaSkinContactSampler.MeasureTableClearance(_graspTable, vertices, delta) < tableSkinLimit)
                 {

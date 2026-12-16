@@ -125,7 +125,7 @@ namespace Neuralife.VirtualHand
         }
 
         /// <summary>Shortest distance between two line segments.</summary>
-        static float SegmentDistance(Vector3 p1, Vector3 q1, Vector3 p2, Vector3 q2)
+        internal static float SegmentDistance(Vector3 p1, Vector3 q1, Vector3 p2, Vector3 q2)
         {
             Vector3 d1 = q1 - p1;
             Vector3 d2 = q2 - p2;
