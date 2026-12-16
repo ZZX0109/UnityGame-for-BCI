@@ -32,7 +32,7 @@ def refresh(args):
         ok=exe.is_file() and (ev/(win+'.exit')).is_file() and read(win+'.exit')=='0'
         m.update(scene=m['scenes'][0],playerSelector=len(m['scenes'])>1,status='Windows 可启动' if ok else '不可用，尚未构建',
                  base=base,head=git('rev-parse','HEAD'),branch=git('branch','--show-current'),buildSHA=read(win+'.sha') if ok else None,
-                 inputs=[dict(branch=m['remote'],selected=base,origin=base)],editor=str(args.editor))
+                 inputs=[dict(branch=m['remote'],selected=base,origin=base,local=base)],editor=str(args.editor))
         if args.audit:
             result=audit(project,args.editor)
             result.pop('project',None)
