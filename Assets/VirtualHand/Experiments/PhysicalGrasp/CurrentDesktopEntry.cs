@@ -61,6 +61,33 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                     ok &= !lab.EegOwnsRightFingers;
                 }
             }
+            var folder=Environment.GetEnvironmentVariable("NL_SMOKE_CAMERA");
+            if(ok && !string.IsNullOrEmpty(folder))
+            {
+                yield return new WaitForSecondsRealtime(.65f);
+                Directory.CreateDirectory(folder);
+                var camera=Camera.main ?? Camera.allCameras[0];
+                var before=camera.targetTexture;
+                var previous=RenderTexture.active;
+                var rt=RenderTexture.GetTemporary(1280,800,24);
+                var pixels=new Texture2D(rt.width,rt.height,TextureFormat.RGB24,false);
+                try
+                {
+                    camera.targetTexture=rt;
+                    camera.Render();
+                    RenderTexture.active=rt;
+                    pixels.ReadPixels(new Rect(0,0,rt.width,rt.height),0,0);
+                    pixels.Apply();
+                    File.WriteAllBytes(Path.Combine(folder,active.name+".png"),pixels.EncodeToPNG());
+                }
+                finally
+                {
+                    camera.targetTexture=before;
+                    RenderTexture.active=previous;
+                    Destroy(pixels);
+                    RenderTexture.ReleaseTemporary(rt);
+                }
+            }
             Debug.Log($"[NL] scene={active.name} missing={missing} cameras={Camera.allCamerasCount} ok={ok}");
             Application.Quit(ok ? 0 : 3);
         }

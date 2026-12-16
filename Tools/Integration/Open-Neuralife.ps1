@@ -89,6 +89,9 @@ if ($Editor) {
     $arguments = @('-screen-fullscreen','0','-screen-width','1440','-screen-height','900')
     if ($entry.id -eq 'tracking' -and $sceneName -eq 'Cup') {
         $arguments += @('-nlCup','-nlScene','BareHandContactCheck')
+    } elseif ($entry.id -eq 'wheelchair' -and $sceneName -eq 'WheelchairReplay') {
+        $trial=Resolve-NeuralifePath (Join-Path $working 'Trial')
+        $arguments += @('--wheelchair-replay',('"'+$trial+'"'))
     } elseif ($entry.playerSelector) { $arguments += @('-nlScene',$sceneName) }
 }
 if ($DryRun) {

@@ -38,9 +38,10 @@
       "product": "虚拟轮椅",
       "exe": "Builds/wheelchair/NeuralifeWheelchair.exe",
       "scenes": [
-        "WheelchairIndoor"
+        "WheelchairIndoor",
+        "WheelchairReplay"
       ],
-      "how": "按住鼠标左键拖动摇杆。M 切换键盘，回中按 Enter 授权，WASD 驾驶，空格停车。DOCKED 后 C 入桌，N 选择，E 抬起，Q 下降，三杯归位后 C 离桌。重新启动可复位。",
+      "how": "按住鼠标左键拖动摇杆。M 切换键盘，回中按 Enter 授权，WASD 驾驶，空格停车。DOCKED 后 C 入桌，N 选择，E 抬起，Q 下降，三杯归位后 C 离桌。重新启动可复位。 WheelchairReplay 单独播放离线试次，不能操作。",
       "limits": "指令回放已验证，真人驾驶与 PICO 待测。",
       "project": "repair-wheelchair/UnityGame-for-BCI",
       "remote": "integration/neuralife-wheelchair"
