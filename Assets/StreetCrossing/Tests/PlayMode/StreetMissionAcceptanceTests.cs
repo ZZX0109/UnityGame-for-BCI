@@ -39,6 +39,9 @@ namespace StreetCrossing.Tests.PlayMode
                 "Only one binding may own the pedestrian.");
             game = Object.FindObjectOfType<StreetGameManager>(); game.AutoPauseOnFocusLoss = false; game.PersistMissionProgress = false;
             input = new RouteInput { game = game }; game.SetInputSource(input);
+            // The scene binding creates its body in Update, after activation.
+            yield return null;
+            Assert.IsTrue(Object.FindObjectOfType<StreetCrossing.Integration.StreetCrossingFullBodyBinding>().IsWired);
         }
         [UnityTearDown]
         public IEnumerator Cleanup()
