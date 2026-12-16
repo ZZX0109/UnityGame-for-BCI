@@ -64,6 +64,89 @@ namespace Neuralife.VirtualHand
                 Assert.Less(body.position.y,0);
             } finally { Object.DestroyImmediate(go); Physics.simulationMode=previous; }
         }
+        [TestCase(0)] [TestCase(1)]
+        public void RecordedSceneCupWithMeasuredGaps(int giver)
+        {
+            const string scenePath="Assets/VirtualHand/Experiments/BareHandFreedom/BareHandContactCheck.unity";
+            var previous=Physics.simulationMode;
+            Assert.IsEmpty(Object.FindObjectsOfType<Rigidbody>(),"Run in empty editor");
+            var scene=UnityEditor.SceneManagement.EditorSceneManager.OpenScene(scenePath,
+                UnityEditor.SceneManagement.OpenSceneMode.Additive);
+            try
+            {
+                Physics.simulationMode=SimulationMode.Script;
+                var lab=Object.FindObjectOfType<BareHandContactCheck>();
+                var desk=GameObject.Find("Contact check table").GetComponent<BoxCollider>();
+                var cup=Object.Instantiate(lab.cup,lab.cup.parent,false);
+                lab.cup.gameObject.SetActive(false);
+                cup.GetComponentInChildren<MeshCollider>().convex=true;
+                Assert.AreEqual(32,cup.GetComponentsInChildren<BoxCollider>().Length);
+                var rb=cup.gameObject.AddComponent<Rigidbody>();
+                rb.mass=.16f;
+                rb.collisionDetectionMode=CollisionDetectionMode.ContinuousDynamic;
+                cup.SetParent(null,true);
+                Physics.SyncTransforms();
+                var start=rb.position;
+                var g=new BareHandContactCheck.CupGrip();
+                var pts=new Vector3[5];
+                var gaps=new float[5];
+                int transfers=0, last=-1;
+                float peak=0;
+                string dir=System.Environment.GetEnvironmentVariable("NL_CUP_TRIAL");
+                using(var log=string.IsNullOrEmpty(dir)?null:new System.IO.StreamWriter(
+                    System.IO.Path.Combine(dir,"cup-from-"+giver+".ndjson")))
+                for(int n=0;n<365;n++)
+                {
+                    // Both input trajectories depend only on the initial pose and clock.
+                    // Approach different sides and heights without steering toward the moving cup.
+                    var center=start+Vector3.up*(.0008f*Mathf.Clamp(n-30,0,75))+
+                        Vector3.forward*(.0008f*Mathf.Clamp(n-110,0,80));
+                    for(int h=0;h<2;h++)
+                    {
+                        bool first=h==giver;
+                        var axis=first?Vector3.right:Vector3.forward;
+                        float opening=first ? Mathf.Clamp(20-n,0,10)+Mathf.Clamp(n-225,0,10) :
+                            Mathf.Clamp(208-n,0,10)+Mathf.Clamp(n-255,0,10);
+                        for(int i=0;i<5;i++)
+                        {
+                            float radius=i<2?.0455f+.0015f*opening:.09f;
+                            pts[i]=center+Vector3.up*((first?-.016f:.016f)+.008f*i)+axis*(i==0?-radius:radius);
+                            gaps[i]=BareHandContactCheck.CupGap(cup.InverseTransformPoint(pts[i]),.008f);
+                        }
+                        g.Sample(h,true,pts,gaps,cup,.02*n+.01);
+                        log?.WriteLine(JsonUtility.ToJson(new CupSample{n=n,hand=h,thumb=pts[0],index=pts[1],
+                            thumbGap=gaps[0],indexGap=gaps[1],mask=g.Masks[h],position=rb.position,previousOwner=g.Owner}));
+                    }
+                    BareHandContactCheck.ApplyGrip(g,rb);
+                    Physics.Simulate(.02f);
+                    peak=Mathf.Max(peak,rb.position.y-start.y);
+                    if(last>=0 && g.Owner>=0 && last!=g.Owner) transfers++;
+                    last=g.Owner;
+                    if(n<16 || n>260) Assert.AreEqual(-1,g.Owner,"unintended grip "+n);
+                    if(n>=24 && n<=225) Assert.AreEqual(giver,g.Owner,"original "+n);
+                    if(n>=229 && n<=255) Assert.AreEqual(1-giver,g.Owner,"receiver "+n);
+                    if(n==250) Assert.Greater(rb.position.y-start.y,.05f);
+                }
+                Assert.AreEqual(1,transfers);
+                Assert.Greater(peak,.05f);
+                Assert.Greater(rb.position.z-start.z,.05f);
+                Assert.AreEqual(desk.bounds.max.y+.05f,rb.position.y,.002f);
+                Assert.Less(rb.velocity.magnitude,.01f);
+            }
+            finally
+            {
+                Physics.simulationMode=previous;
+                UnityEditor.SceneManagement.EditorSceneManager.CloseScene(scene,true);
+            }
+        }
+        [System.Serializable] sealed class CupSample
+        {
+            public string source="synthetic_proxies";
+            public int n,hand,mask,previousOwner;
+            public Vector3 thumb,index,position;
+            public float thumbGap,indexGap;
+        }
+
         [Test] public void IgnoreBeforeRenderDuplicateAndRequireFreshPinch()
         {
             var gate=new BareHandContactCheck.Gate();
