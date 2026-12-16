@@ -161,7 +161,7 @@ namespace StreetCrossing.Editor
                 }
 
                 // One realistic pedestrian.
-                PlaceModel(AssetRoot + "Pedestrians/Athletic_man.fbx", new Vector3(0, 0, 2.2f), 1f, "Realistic pedestrian");
+                PlaceModel(AssetRoot + "Pedestrians/StreetPedestrian_Trimmed.fbx", new Vector3(0, 0, 2.2f), 1f, "Realistic pedestrian");
 
                 // Two refined procedural street trees. FBX import can arrive at 0.01
                 // scale, so normalise against measured height before placing.

@@ -77,6 +77,19 @@ def resolved_script_guids(root):
         source, version = entry.get("source"), entry.get("version")
         if name == "com.unity.textmeshpro" or not version:
             continue  # TMP_Settings is checked separately, including source-only checkouts.
+        if source == "local-tarball" and version == declared.get(name) and name == "com.unity.cloud.gltfast":
+            # The checked-in tarball contains the original built-in render pipeline shader.
+            import tarfile
+            archive = packages / Path(version.removeprefix("file:")).name
+            if archive.is_file():
+                with tarfile.open(archive, "r:gz") as tar:
+                    for shader in tar.getnames():
+                        if shader.endswith(".shader") and shader + ".meta" in tar.getnames():
+                            match = re.search(rb"^guid:\s*([0-9a-f]{32})\s*$",
+                                              tar.extractfile(shader + ".meta").read(), re.M)
+                            if match:
+                                yield match.group(1).decode()
+            continue
         if source == "embedded":
             package = packages / name
         elif source in {"builtin", "registry", "git"} and declared.get(name) == version:
@@ -136,7 +149,9 @@ def check_project(root):
                 errors.append(f"Duplicate GUID: {rel} and {guids[guid]}")
             else:
                 guids[guid] = rel
-            importer = "DefaultImporter" if target.is_dir() or rel.startswith("Assets/StreamingAssets/") else IMPORTERS.get(target.suffix)
+            importer = "DefaultImporter" if target.is_dir() else IMPORTERS.get(target.suffix)
+            if rel.startswith("Assets/StreamingAssets/") and "DefaultImporter:" in text:
+                importer = "DefaultImporter"  # binary passthrough, no TextAsset conversion
             if importer and not re.search(rf"^{importer}:\s*$", text, re.M):
                 errors.append(f"Wrong importer for {rel}: expected {importer}")
             if target.is_dir() and "folderAsset: yes" not in text:

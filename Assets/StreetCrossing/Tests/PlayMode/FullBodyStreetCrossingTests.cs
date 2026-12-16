@@ -555,6 +555,11 @@ namespace StreetCrossing.Tests.PlayMode
             Assert.NotNull(locomotion, "LowerBodyPoseController missing on the body instance.");
 
             Assert.Less(driver.MoveBlend, 0.05f, "Walk blend should start near rest before any movement.");
+            var rig = body.GetComponentInChildren<FullBodyPoseController>();
+            Assert.NotNull(rig);
+            var upper = new[] { rig.leftUpperArm, rig.rightUpperArm, rig.leftElbow, rig.rightElbow };
+            var lower = new[] { rig.leftElbow, rig.rightElbow, rig.leftWrist, rig.rightWrist };
+            var lengths = upper.Select((bone, i) => Vector3.Distance(bone.position, lower[i].position)).ToArray();
             float pathBefore = locomotion.PathDistanceMeters;
 
             input.movement = Vector2.up; // real CharacterController movement through the fake input source
@@ -582,6 +587,9 @@ namespace StreetCrossing.Tests.PlayMode
             {
                 yield return null;
                 moved = Mathf.Max(moved, Quaternion.Angle(thighRest, thigh.rotation));
+                for (int segment = 0; segment < lengths.Length; ++segment)
+                    Assert.That(Vector3.Distance(upper[segment].position, lower[segment].position),
+                        Is.EqualTo(lengths[segment]).Within(0.001f), upper[segment].name + " stretched while walking");
                 if (Mathf.Abs(Mathf.DeltaAngle(driver.PhaseRadians, phaseBefore)) > 2f * Mathf.PI)
                     break;
             }
