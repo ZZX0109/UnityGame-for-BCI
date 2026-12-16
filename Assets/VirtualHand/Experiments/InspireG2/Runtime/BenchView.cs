@@ -121,7 +121,7 @@ namespace Neuralife.G2
             var orange=Paint(new Color(.92f,.52f,.24f));
             block=Shape(PrimitiveType.Cylinder,root,orange,1);
             foam=Shape(PrimitiveType.Cube,root,orange,1);
-            probe=Shape(PrimitiveType.Sphere,root,orange,.006f);
+            probe=Shape(PrimitiveType.Sphere,root,orange,2*ContactGeometry.ProbeRadius);
         }
         public void CameraPose()
         {
@@ -169,14 +169,14 @@ namespace Neuralife.G2
                 var zone=f?.zones[i];
                 var mat=f==null||!f.valid||zone==null||!zone.valid?missing:zone.level>0?active:idle;
                 dots[i].gameObject.SetActive(showHand&&!arena);
-                dots[i].localPosition=World(hand+fk.pad[i]+fk.normal[i]*.006f);
+                dots[i].localPosition=World(hand+fk.pad[i]+fk.normal[i]*FK.Radius);
                 dots[i].GetComponent<Renderer>().sharedMaterial=mat;
                 if(detailed&&i<5)actual[fk.sensors[i]].GetComponent<Renderer>().sharedMaterial=mat;
             }
             block.gameObject.SetActive(setup.fixture==Fixture.Cylinder);
             probe.gameObject.SetActive(setup.fixture==Fixture.Probe&&!setup.selfTest);
             int probeIndex=Mathf.Clamp(setup.probe,0,7);
-            probe.localPosition=World(fk.pad[probeIndex]+fk.normal[probeIndex]*.0075f);
+            probe.localPosition=World(hand+ContactGeometry.ProbeCenter(fk,probeIndex));
             foam.gameObject.SetActive(setup.fixture!=Fixture.Air && setup.fixture!=Fixture.Cylinder && setup.fixture!=Fixture.Probe);
             foam.localPosition=World(center);
             foam.localRotation=Quaternion.LookRotation(World(axis),World(Vector3.up));

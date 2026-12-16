@@ -6,12 +6,15 @@ EditorBuildSettings:
   serializedVersion: 2
   m_Scenes:
   - enabled: 1
+    path: Assets/VirtualHand/Experiments/InspireG2/InspireG2Lab.unity
+    guid: 6a7ee7cb2a8d3b34bb5e837d0b101b69
+  - enabled: 0
     path: Assets/VirtualHand/Scenes/NeuralifeDemoHub.unity
     guid: 7c226611bc6af1e41975c89fc795faae
-  - enabled: 1
+  - enabled: 0
     path: Assets/VirtualHand/Experiments/PhysicalGrasp/PhysicalGraspLab.unity
     guid: 8675aed9bc7489d4fa636dcbb6dd872b
-  - enabled: 1
+  - enabled: 0
     path: Assets/VirtualHand/Experiments/UpperLimbCore/NeuralifeUpperLimbLab.unity
     guid: 988beda355054aa4abcce4319751b743
   m_configObjects:

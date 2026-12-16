@@ -87,9 +87,9 @@ namespace Neuralife.G2
             T(245,15,view.detailed?"原始网格":"简化模型",13,amber,79);
             bool five=setup.arena==Arena.Adaptive||shown?.version==6;
             bool handling=FingerWalk.Active(setup.arena)||shown?.version==5;
-            if(Btn(982,15,90,"R4 掌内碰撞",!five&&!handling&&setup.arena!=Arena.None)){StartArena(Arena.Palm);return;}
-            if(Btn(1077,15,90,"R5 自由操作",handling)){StartHandling(false,Vector3.zero);return;}
-            if(Btn(1172,15,96,"R6 五指抓取",five)){StartAdaptive(0,.044f,0,false);return;}
+            if(Btn(982,15,90,"掌内碰撞",!five&&!handling&&setup.arena!=Arena.None)){StartArena(Arena.Palm);return;}
+            if(Btn(1077,15,90,"自由操作",handling)){StartHandling(false,Vector3.zero);return;}
+            if(Btn(1172,15,96,"五指抓取",five)){StartAdaptive(0,.044f,0,false);return;}
             if(five){AdaptivePanel();return;}
             if(handling){SequencePanel();return;}
             if(setup.arena!=Arena.None||shown?.version==4){DynamicsPanel();return;}

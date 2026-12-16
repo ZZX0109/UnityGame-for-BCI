@@ -237,11 +237,20 @@ namespace Neuralife.G2
             using(var w=new StreamWriter(new FileStream(path,FileMode.CreateNew)))
             {
                 bool includeSolid=rows.Any(r=>r.version>=4);
-                w.WriteLine("time,frame,input,valid,algorithm,reason,feedback,feedback_valid,drive,target_rad,feedback_rad,zones_0_to_7,events,annotations_json,legacy_external,segment,boundary,feedback_time,request,contacts_json,motion_json"+(includeSolid?",solid_json":""));
+                w.WriteLine("time,frame,input,valid,algorithm,reason,feedback,feedback_valid,drive,target_rad,feedback_rad,zones_0_to_7,events,annotations_json,legacy_external,segment,boundary,feedback_time,request,zone_valid,attempt_gap_m,final_gap_m,blocked_m,simulated_level,duration_s,contacts_json,motion_json"+(includeSolid?",solid_json":""));
                 foreach(var r in rows)
                 {
                     var x=r.target;var y=r.feedback;
                     string N(float v)=>v.ToString("R",System.Globalization.CultureInfo.InvariantCulture);
+                    // The first eight R2/R3 contacts are the five pads and three palm zones.
+                    // Solid fixtures have their own contacts. Missing and legacy channels stay blank.
+                    string Zones(Func<Zone,string> value)=>string.Join("|",y.zones.Select(value));
+                    string Gaps(Func<ContactSample,float> value)=>string.Join("|",y.zones.Select((z,index)=>
+                        z.valid && r.version>=2 && r.version<=3 && y.contacts?[index]?.valid==true
+                            ? N(value(y.contacts[index])) : ""));
+                    string evidence=Zones(z=>z.valid?"1":"0")+","+Gaps(c=>c.candidateGap)+","+Gaps(c=>c.gap)+","+
+                        Gaps(c=>Mathf.Max(0,c.gap-c.candidateGap))+","+Zones(z=>z.valid&&y.source=="SIM"?N(z.level):"")+","+
+                        Zones(z=>z.valid?N(z.seconds):"");
                     string marks=Field("["+string.Join(",",(r.annotations??Array.Empty<Annotation>()).Select(a=>JsonUtility.ToJson(a)))+"]");
                     string contacts=Field("["+string.Join(",",(y.contacts??Array.Empty<ContactSample>()).Select(a=>JsonUtility.ToJson(a)))+"]");
                     for(int i=0;i<13;i++)
@@ -249,7 +258,7 @@ namespace Neuralife.G2
                         w.WriteLine(FormattableString.Invariant($"{r.input.time:R},{r.input.frame},{Field(r.input.source)},{x.valid},{Field(x.algorithm)},{Field(x.reason)},{Field(y.source)},{y.valid},{i+1},{(x.valid?N(x.q[i]):"")},{(y.valid?N(y.q[i]):"")},")+
                           string.Join("|",y.zones.Select(z=>z.valid?N(z.level):""))+","+string.Join("|",y.zones.Select(z=>z.state))+","+
                           (i==0?marks:"")+","+(i==0?Field(r.external):"")+","+r.segment+","+Field(r.boundary)+","+
-                          y.stamp.ToString("R",System.Globalization.CultureInfo.InvariantCulture)+","+Field(r.setup.request)+","+(i==0?contacts:"")+","+(i==0&&r.setup.movable?Field(JsonUtility.ToJson(r.motion)):"")+
+                          y.stamp.ToString("R",System.Globalization.CultureInfo.InvariantCulture)+","+Field(r.setup.request)+","+evidence+","+(i==0?contacts:"")+","+(i==0&&r.setup.movable?Field(JsonUtility.ToJson(r.motion)):"")+
                           (includeSolid?","+(i==0&&r.version>=4?Field(JsonUtility.ToJson(r.solid)):""):""));
                     }
                 }

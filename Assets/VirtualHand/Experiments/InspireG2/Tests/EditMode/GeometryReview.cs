@@ -24,6 +24,7 @@ namespace Neuralife.G2.Tests
                 Assert.Less((hit+(d+.006f)*n-p).magnitude,.000001f);
             }
             Check(25,0,0,0);Check(0,0,19,0);Check(24,24,0,Mathf.Sqrt(50)-6);
+            Check(24,24,18,Mathf.Sqrt(75)-6);
             Check(22,23,25,7);Check(0,0,0,-19);Check(0,0,18,-1);Check(0,0,20,1);
             s.fixture=Fixture.Cylinder;
             Check(25,0,0,0);Check(0,0,19,0);Check(22,0,17,-1);Check(24,0,18,Mathf.Sqrt(50)-6);
@@ -60,6 +61,31 @@ namespace Neuralife.G2.Tests
                 for(int j=0;j<8;j++)Assert.AreEqual(k==j,y.zones[j].level>0);
                 Assert.False(y.contacts.Any(c=>c.touching));
             }
+        }
+        [Test] public void ProbeLossClearsEveryZoneWithoutCarryingTouchTime()
+        {
+            var b=new Bench(m);
+            var x=new Target{valid=true,q=new float[13]};
+            var s=new Setup{fixture=Fixture.Probe};
+            int frame=0;
+            for(int i=0;i<8;i++)
+            {
+                s.probe=i;
+                var hit=b.Tick(x,.025*frame++,s);
+                Assert.AreEqual(-ContactGeometry.ProbeRadius*.5f,hit.contacts[i].gap,1e-7f);
+                Assert.AreEqual("start",hit.zones[i].state);
+                Assert.AreEqual(.025f,hit.zones[i].seconds,1e-6f);
+                s.dropEvery=1;
+                Assert.True(b.Tick(x,.025*frame++,s).zones.All(z=>!z.valid&&z.seconds==0));
+                s.dropEvery=0;
+                var missing=b.Tick(new Target{valid=false},.025*frame++,s);
+                Assert.False(missing.bilateral||missing.wrapContact);
+                Assert.True(missing.zones.All(z=>!z.valid&&z.seconds==0));
+                Assert.True(missing.contacts.All(c=>!c.valid&&!c.touching));
+            }
+            s.fixture=Fixture.Missing;
+            var one=b.Tick(x,.025*frame,s);
+            Assert.False(one.zones[1].valid||one.bilateral);
         }
         [Test] public void EndCapSameSideAndDuplicateContactsDoNotQualify()
         {

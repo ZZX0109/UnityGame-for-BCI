@@ -12,6 +12,14 @@ namespace Neuralife.G2.Editor
     public static class Build
     {
         public const string PathName="Assets/VirtualHand/Experiments/InspireG2/InspireG2Lab.unity";
+        // Stamp the built scene only. Never attribute new sessions to the serialized R6 scene revision.
+        [UnityEditor.Callbacks.PostProcessScene]
+        public static void StampLab()
+        {
+            if(!BuildPipeline.isBuildingPlayer)return;
+            var lab=UnityEngine.Object.FindObjectOfType<InspireLab>();
+            if(lab!=null)lab.revision=Environment.GetEnvironmentVariable("G2_SHA")??"local";
+        }
         [MenuItem("Neuralife/Inspire G2/Open Lab")]
         public static void Open(){if(EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())EditorSceneManager.OpenScene(PathName);}
         [MenuItem("Neuralife/Inspire G2/Rebuild Lab")]

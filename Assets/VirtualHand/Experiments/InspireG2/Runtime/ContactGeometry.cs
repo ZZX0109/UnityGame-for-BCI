@@ -15,6 +15,9 @@ namespace Neuralife.G2
 
     public static class ContactGeometry
     {
+        public const float ProbeRadius=.003f;
+        // Place the centre halfway through the probe travel, shared by the indicator and the sampler.
+        public static Vector3 ProbeCenter(FK fk,int i)=>fk.pad[i]+fk.normal[i]*(FK.Radius+ProbeRadius*.5f);
         public static readonly Vector3 Inclined=new Vector3(-.38f,-.23f,.90f).normalized;
         public static bool Wrap(Setup s)=>s.fixture==Fixture.Cylinder && s.wrap;
         public static Vector3 Axis(Setup s)=>Wrap(s)?Vector3.up:Inclined;
@@ -37,8 +40,8 @@ namespace Neuralife.G2
             if(s.fixture==Fixture.Probe)
             {
                 if(d.sqrMagnitude>1e-14f)normal=d/d.magnitude;
-                nearest=center+.003f*normal;
-                return d.magnitude-radius-.003f;
+                nearest=center+ProbeRadius*normal;
+                return d.magnitude-radius-ProbeRadius;
             }
             var axis=Axis(s);
             float h=s.thickness*.5f,z=Vector3.Dot(d,axis);

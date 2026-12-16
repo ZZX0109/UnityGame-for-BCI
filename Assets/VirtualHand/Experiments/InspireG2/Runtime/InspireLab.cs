@@ -51,6 +51,7 @@ namespace Neuralife.G2
         public void SetPinch(float v){pinch=Clamp01(v);knobs=Inputs.Pinch(pinch);}
         void Awake()
         {
+            if(Application.isEditor)revision=Environment.GetEnvironmentVariable("G2_SHA")??"local";
             model=Mechanism.Load();cam=GetComponentInChildren<Camera>();tracking=GetComponent<BareHandTrackingSource>();
             fk=new FK(model);aim=new FK(model);
             stand=new GameObject("Fixture").transform;stand.SetParent(transform,false);view=new BenchView(stand,cam,model);SetPinch(.2f);
@@ -64,7 +65,7 @@ namespace Neuralife.G2
                 headset.characterSize=.0016f;headset.fontSize=48;h.transform.localScale=Vector3.one*.19f;
                 CreateHeadsetMenu();
             }
-            Debug.Log("[G2] ready "+source+" full mesh="+view.detailed);
+            Debug.Log("[G2] ready "+source+" full mesh="+view.detailed+" revision="+revision);
         }
         public void Switch(Feed mode)
         {

@@ -91,21 +91,21 @@ namespace Neuralife.G2
                 }
             return best;
         }
-        void Trace(Feedback y,Setup s,float[] planned,float dt,bool driveValid)
+        void Trace(Feedback y,Setup s,float[] planned,float dt,bool driveValid,bool targetValid)
         {
             bool probe=s.fixture==Fixture.Probe;
             bool[] digit=new bool[5];
             y.contacts=new ContactSample[planned.Length];
             for(int i=0;i<8;i++)
             {
-                bool valid=y.valid&&!(s.fixture==Fixture.Missing&&i==1);
+                bool valid=y.valid&&targetValid&&!(s.fixture==Fixture.Missing&&i==1);
                 var sample=ContactGeometry.Sample(fk.pad[i],fk.normal[i],i,i<5?"pad":"palm",FK.Radius,s,center,planned[i],valid);
                 y.contacts[i]=sample;
                 // A dedicated channel self-test never claims physical contact.
                 float amount=0;
                 if(probe)
                 {
-                    amount=s.selfTest?(i==s.probe?1:0):Max(0,-sample.gap/.003f);
+                    amount=s.selfTest?(i==s.probe?1:0):Max(0,-sample.gap/ContactGeometry.ProbeRadius);
                     sample.touching=!s.selfTest&&valid&&sample.gap<=0;
                     if(s.selfTest)sample.valid=false;
                 }
@@ -119,7 +119,7 @@ namespace Neuralife.G2
                 {
                     int j=8+i*Pieces+k;
                     var sample=ContactGeometry.Sample(Joint(fk,i,k),Vector3.zero,i,k<3?"proximal":"middle",
-                        SegmentRadius,s,center,planned[j],y.valid);
+                        SegmentRadius,s,center,planned[j],y.valid&&targetValid);
                     y.contacts[j]=sample;
                 }
                 y.wrapContact=SideWrap(y.contacts,axis);
@@ -214,7 +214,7 @@ namespace Neuralife.G2
             if(s.fixture==Fixture.Probe)
             {
                 int k=Clamp(s.probe,0,7);
-                center=fk.pad[k]+fk.normal[k]*.0075f;
+                center=ContactGeometry.ProbeCenter(fk,k);
             }
             var end=new float[8];
             for(int i=0;i<8;i++)end[i]=Clearance(fk,i,s,center,planned);
@@ -263,7 +263,7 @@ namespace Neuralife.G2
             var y=new Feedback{stamp=lastPacket,valid=ok,q=ok?next:null,arrived=ok&&x.valid,
                 reason=s.offline?"offline":drop?"packet loss":""};
             var before=body==null?null:(float[])durations.Clone();
-            Trace(y,s,planned,dt,drive!=null);
+            Trace(y,s,planned,dt,drive!=null,x.valid);
             if(body!=null)
             {
                 Motion=body.Advance(s,y,!lost,dt,drive,current);
@@ -274,7 +274,7 @@ namespace Neuralife.G2
                     Array.Copy(before,durations,8);
                     fk.Set(trialPose);
                     for(int i=0;i<8;i++)Clearance(fk,i,s,center,planned);
-                    fk.Set(current);Trace(y,s,planned,dt,drive!=null);
+                    fk.Set(current);Trace(y,s,planned,dt,drive!=null,x.valid);
                 }
                 y.supported=Motion.supported;
             }
