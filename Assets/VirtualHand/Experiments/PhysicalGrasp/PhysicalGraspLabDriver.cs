@@ -483,6 +483,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         public bool StartManualMode() => StartManualMode(null);
         int giver=-1;
         int transferTarget;
+        internal int CaptureTargetIndex=>giver>=0?transferTarget:0;
         FingerContactHand? transferOwner;
         public int TransferCount { get; private set; }
         public bool StartTransferDesk(int target,SeatedHandSide from)

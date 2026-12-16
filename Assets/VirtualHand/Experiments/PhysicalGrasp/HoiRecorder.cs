@@ -486,7 +486,9 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 }
                 Overlay=false;
                 Shot("desk");
-                Vector3 p=lab.ManualTargets[0].transform.position;
+                // After the binding is released, keep the selected exchange
+                // object in frame, including the open-hand and settled shots.
+                Vector3 p=lab.ManualTargets[lab.CaptureTargetIndex].transform.position;
                 foreach(var target in lab.ManualTargets)
                     if(lab.executor.TryGetBinding(target.objectId,out var bound) && bound.Valid)
                     { p=target.transform.position; break; }
