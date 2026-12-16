@@ -25,7 +25,7 @@ namespace Neuralife.EyeTracking.Tests
         }
 
         [Test]
-        public void AlignmentNeedsFreshEyeSamplesAtAllThreePoints()
+        public void AlignmentNeedsFreshEyeSamplesAtAllSeventeenPoints()
         {
             var check=new VrEyeCheck();
             double time=1;
@@ -43,10 +43,108 @@ namespace Neuralife.EyeTracking.Tests
             Sample(GazeSource.OpenXREye,false,time,Vector3.forward);
             for(int i=0;i<7;i++) Sample(GazeSource.OpenXREye,true,time,Vector3.forward);
             Assert.Zero(check.Index);
-            for(int i=0;i<4;i++) Sample(GazeSource.OpenXREye,true,time,Vector3.forward);
+            for(int i=0;i<11;i++) Sample(GazeSource.OpenXREye,true,time,Vector3.forward);
             Assert.AreEqual(1,check.Index);
-            for(int i=0;i<22;i++) Sample(GazeSource.OpenXREye,true,time,Vector3.forward);
-            Assert.False(check.Active);
+            for(int i=0;i<250;i++) Sample(GazeSource.OpenXREye,true,time,Vector3.forward);
+            Assert.True(check.Failed,"A stationary eye ray cannot define an affine map");
+            Assert.True(check.Active);
+            Assert.False(check.Correcting);
+        }
+
+        [TestCase(true,false)]
+        [TestCase(false,false)]
+        [TestCase(true,true)]
+        public void TwelvePointFitRequiresIndependentValidation(bool bias,bool corruptValidation)
+        {
+            var check=new VrEyeCheck();
+            var origin=new Vector3(.2f,1.4f,.1f);
+            double time=0;
+            var locations=new System.Collections.Generic.HashSet<Vector2>();
+            GazeFrame Eye(Vector3 local,Quaternion head)
+            {
+                time+=.02;
+                return new GazeFrame(time,GazeSource.OpenXREye,new Ray(origin,head*local.normalized),
+                    new Pose(origin,head),true,true,"synthetic",time);
+            }
+            Vector3 Misaligned(Vector3 goal) => bias ?
+                new Vector3(1.05f*goal.x+.06f*goal.y+.09f,.95f*goal.y-.04f,1) : goal;
+            for(int i=0;i<17;i++)
+            {
+                Assert.True(check.Active);
+                Assert.True(locations.Add(check.Point));
+                var p=check.Point/1200;
+                var goal=new Vector3(p.x,p.y,1);
+                var head=Quaternion.Euler(3,21,0);
+                var target=origin+head*goal;
+                var measured=Misaligned(goal);
+                if(corruptValidation && i==16) measured.x-=.13f;
+                for(int j=0;j<60 && i==check.Index;j++)
+                {
+                    var f=Eye(measured,head);
+                    Assert.AreEqual(f.Ray,check.Apply(f,f.Ray),"No application before validation");
+                    check.Observe(f,target);
+                }
+                Assert.AreEqual(i+1,check.Index);
+            }
+            Assert.AreEqual(corruptValidation,check.Failed);
+            Assert.AreEqual(bias && !corruptValidation,check.Correcting);
+            Assert.AreEqual(corruptValidation,check.Active);
+            var pose=Quaternion.Euler(-8,-28,12);
+            var desired=new Vector3(-.19f,.08f,1);
+            var sample=Eye(Misaligned(desired),pose);
+            var pipeline=new GazeProcessing();
+            pipeline.Process(sample,check);
+            float before=Vector3.Angle(sample.Ray.direction,pose*desired);
+            float after=Vector3.Angle(pipeline.Interaction.direction,pose*desired);
+            if(bias) Assert.Greater(before,3);
+            if(corruptValidation) Assert.AreEqual(before,after,.05);
+            else Assert.Less(after,.05f);
+            Assert.AreEqual(origin,pipeline.Interaction.origin);
+            Assert.AreEqual(before,Vector3.Angle(sample.Ray.direction,pose*desired),.001);
+            var other=new GazeFrame(4,GazeSource.HeadDirection,sample.Ray,sample.Head,true,true,"test");
+            Assert.AreEqual(other.Ray,check.Apply(other,other.Ray));
+            Debug.Log($"Synthetic gaze: raw={before:F3} applied={after:F3} "+check.Metadata);
+        }
+
+        [UnityTest]
+        public IEnumerator CalibratedRaySelectsOnlyOneNumberWhileRawRayMisses()
+        {
+            yield return Load(Lab);
+            var lab=Object.FindObjectOfType<NeuralifeEyeTrackingLab>();
+            lab.Switch(EyeTask.Selection);
+            var board=lab.Board;
+            Physics.SyncTransforms();
+            var origin=lab.sensor.view.transform.position;
+            var head=lab.sensor.view.transform.rotation;
+            var check=new VrEyeCheck();
+            double t=1;
+            GazeFrame Sample(Vector3 target)
+            {
+                var aim=Quaternion.Inverse(head)*(target-origin);
+                aim.x+=.09f*aim.z;
+                t+=.02;
+                return new GazeFrame(t,GazeSource.OpenXREye,new Ray(origin,head*aim.normalized),
+                    new Pose(origin,head),true,true,"synthetic",t);
+            }
+            for(int i=0;i<17;i++)
+            {
+                var target=board.Root.TransformPoint(check.Point);
+                for(int j=0;j<60 && i==check.Index;j++) check.Observe(Sample(target),target);
+                Assert.AreEqual(i+1,check.Index);
+            }
+            Assert.True(check.Correcting);
+            int selected=0;
+            var dwell=new GazeSelection();
+            for(int i=0;i<100;i++)
+            {
+                var s=Sample(board.Targets[0].Transform.position);
+                lab.processing.Process(s,check);
+                Assert.AreNotEqual("1",board.Hit(s.Ray)?.Id);
+                var hit=board.Hit(lab.processing.Interaction)?.Id;
+                Assert.AreEqual("1",hit);
+                if(dwell.Step(s,hit,ConfirmMode.Dwell,lab.dwellSeconds,false)) selected++;
+            }
+            Assert.AreEqual(1,selected);
         }
 
         [UnityTest]
@@ -57,6 +155,7 @@ namespace Neuralife.EyeTracking.Tests
             var ui=lab.Board;
             lab.sensor.source=GazeSource.HeadDirection;
             lab.Switch(EyeTask.Selection);
+            lab.sensor.source=GazeSource.OpenXREye;
             lab.StartAlignment();
             lab.Toggle();
             Assert.False(lab.Running);
@@ -82,7 +181,7 @@ namespace Neuralife.EyeTracking.Tests
                     RenderTexture.active=rt;
                     tex.ReadPixels(new Rect(0,0,1280,800),0,0);
                     tex.Apply();
-                    File.WriteAllBytes(Path.Combine(folder,"eyeCheckPreview.png"),tex.EncodeToPNG());
+                    File.WriteAllBytes(Path.Combine(folder,"eye12Preview.png"),tex.EncodeToPNG());
                 }
                 finally
                 {

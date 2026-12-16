@@ -74,7 +74,7 @@ namespace Neuralife.EyeTracking
             Label(T("设备与输入","DEVICE"),-614,-112,244,42,23,Dim,true);
             Source = Button("",-623,-175,246,62,source);
             Permission = Button(T("申请设备权限","Request access"),-623,-248,246,62,permission);
-            Calibration = Button(T("系统眼动校准","Calibration"),-623,-321,246,62,calibration);
+            Calibration = Button(T("12 点校准","Calibration"),-623,-321,246,62,calibration);
 
             Panel("Experiment",-34,-20,880,660,Field);
             Title=Label("",-117,258,626,62,32,White,true,TextAnchor.MiddleCenter);
@@ -150,13 +150,13 @@ namespace Neuralife.EyeTracking
             Method.Show(!active);
             Value.Show(!active);
             Filter.Show(!active);
-            taskLabel.text=active ? T("启动检查","GET READY") : T("训练项目","TASKS");
+            taskLabel.text=active ? T("视线校准","GET READY") : T("训练项目","TASKS");
             metricsLabel.text=active ? T("操作提示","INSTRUCTIONS") : T("实时指标","MEASUREMENTS");
             optionsLabel.enabled=!active;
-            checkSteps.text=active ? T("1   允许眼动权限\n\n2   看中央亮点\n\n3   看左上和右下\n\n完成后进入训练",
-                "1   Allow eye access\n\n2   Look at center\n\n3   Follow both dots\n\nThen select a task") : "";
-            Calibration.Move(active ? -34 : -623, active ? -208 : -321);
-            if(active) Calibration.Transform.SetAsLastSibling();
+            checkSteps.text=active ? T("1   戴稳头显\n\n2   注视 12 个亮点\n\n3   验证 5 个新点\n\n通过后进入训练",
+                "1   Adjust headset\n\n2   Follow 12 dots\n\n3   Verify on 5 dots\n\nThen select a task") : "";
+            Calibration.Label.text=active ? T("重新校准","Restart") : T("12 点校准","Calibrate");
+            Calibration.Move(-623,-321);
             menuFill.transform.SetAsLastSibling();
             cursor.transform.SetAsLastSibling();
             headDot.transform.SetAsLastSibling();

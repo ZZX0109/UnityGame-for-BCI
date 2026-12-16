@@ -16,7 +16,7 @@ MonoBehaviour:
   isEyeTracking: 1
   MRSafeguard: 0
   isHandTracking: 1
-  isEyeTrackingCalibration: 1
+  isEyeTrackingCalibration: 0
   highFrequencyHand: 0
   displayFrequency: 0
   contentProtectFlags: 0

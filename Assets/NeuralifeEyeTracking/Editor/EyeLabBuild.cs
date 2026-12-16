@@ -85,7 +85,7 @@ namespace Neuralife.EyeTracking.Editor
             var pico = PICOProjectSetting.GetProjectConfig();
             pico.isEyeTracking = true;
             pico.isHandTracking = true;
-            pico.isEyeTrackingCalibration = true; // Request the PICO system flow on app launch.
+            pico.isEyeTrackingCalibration = false; // Eye Lab performs its own calibration without a PUI activity.
             EditorUtility.SetDirty(pico);
             EditorUtility.SetDirty(settings);
             AssetDatabase.SaveAssets();
@@ -102,8 +102,8 @@ namespace Neuralife.EyeTracking.Editor
                 if(!xr.GetFeatures<OpenXRFeature>().Any(f=>f && f.enabled && f.GetType().Name==expected))
                     throw new BuildFailedException(expected+" missing or disabled after configuration");
             var pico=PICOProjectSetting.GetProjectConfig();
-            if(!pico.isEyeTracking || !pico.isHandTracking || !pico.isEyeTrackingCalibration)
-                throw new BuildFailedException("PICO tracking or launch calibration disabled");
+            if(!pico.isEyeTracking || !pico.isHandTracking || pico.isEyeTrackingCalibration)
+                throw new BuildFailedException("Require eye and hand tracking with in-app calibration");
             Debug.Log("[EyeLab] PICO configuration OK. Runtime permission and tracked samples still required.");
         }
 
@@ -161,8 +161,10 @@ namespace Neuralife.EyeTracking.Editor
             var useDefault = PlayerSettings.GetUseDefaultGraphicsAPIs(BuildTarget.Android);
             var bundle = EditorUserBuildSettings.buildAppBundle;
             var product = PlayerSettings.productName;
+            var originalCode = PlayerSettings.Android.bundleVersionCode;
             try
             {
+                if (trial) PlayerSettings.Android.bundleVersionCode=Math.Max(originalCode,2);
                 PlayerSettings.productName = trial ? "Neuralife Eye Check" : "Neuralife Eye Lab";
                 PlayerSettings.SetApplicationIdentifier(group, trial ? AppId+".check" : AppId);
                 PlayerSettings.SetScriptingBackend(group, ScriptingImplementation.IL2CPP);
@@ -191,6 +193,7 @@ namespace Neuralife.EyeTracking.Editor
                     settings.ApplyModifiedPropertiesWithoutUndo();
                 }
                 PlayerSettings.SetScriptingBackend(group, backend);
+                PlayerSettings.Android.bundleVersionCode = originalCode;
                 PlayerSettings.Android.targetArchitectures = architectures;
                 PlayerSettings.Android.minSdkVersion = min;
                 PlayerSettings.SetGraphicsAPIs(BuildTarget.Android, apis);
