@@ -101,6 +101,15 @@ namespace Neuralife.VirtualHand.Tests
                 Assert.That(left.IsTracked, Is.False);
                 Assert.That(left.ValidJointCount, Is.Zero);
                 Assert.That(right.IsTracked, Is.True);
+
+                BareHandFixtureProvider.LeftTracked = true;
+                flags = subsystem.TryUpdateHands(XRHandSubsystem.UpdateType.Dynamic);
+                ReadSides(subsystem, flags, left, right, 1.02);
+                Assert.That(left.IsTracked && right.IsTracked, Is.True);
+                Assert.That(left.ValidJointCount, Is.EqualTo(25));
+                Assert.That(right.ValidJointCount, Is.EqualTo(26));
+                Assert.That(left.TryGetJoint(XRHandJointID.LittleTip, out Pose restored), Is.True);
+                Assert.That(restored.position, Is.EqualTo(trackedTip.position));
             }
             finally
             {
