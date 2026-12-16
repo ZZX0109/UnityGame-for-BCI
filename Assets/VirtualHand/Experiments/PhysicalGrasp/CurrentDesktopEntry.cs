@@ -1,0 +1,69 @@
+using System;
+using System.Collections;
+using System.IO;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+{
+    // The external launcher and editor use the same saved scenes, with no second hand host.
+    public sealed class CurrentDesktopEntry : MonoBehaviour
+    {
+#if UNITY_STANDALONE_WIN && !UNITY_EDITOR
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        static void Boot()
+        {
+            var args = Environment.GetCommandLineArgs();
+            int index = Array.IndexOf(args, "-nlScene");
+            var selected = index >= 0 && index + 1 < args.Length ? args[index + 1] : "PhysicalGraspLab";
+            bool smoke = Array.IndexOf(args, "-nlSmoke") >= 0;
+            for (int i = 0; i < SceneManager.sceneCountInBuildSettings; ++i)
+            {
+                if (!String.Equals(Path.GetFileNameWithoutExtension(SceneUtility.GetScenePathByBuildIndex(i)),
+                        selected, StringComparison.OrdinalIgnoreCase)) continue;
+                if (i == 0 && !smoke) return;
+                var entry = new GameObject("Desktop scene selector").AddComponent<CurrentDesktopEntry>();
+                DontDestroyOnLoad(entry.gameObject);
+                entry.StartCoroutine(entry.Open(i, smoke));
+                return;
+            }
+            Debug.LogError("Unknown desktop scene: " + selected);
+            if (smoke) Application.Quit(2);
+        }
+
+        IEnumerator Open(int index, bool smoke)
+        {
+            if (index != SceneManager.GetActiveScene().buildIndex)
+                yield return SceneManager.LoadSceneAsync(index, LoadSceneMode.Single);
+            if (!smoke) { Destroy(gameObject); yield break; }
+            for (int i = 0; i < 15; i++) yield return null;
+            var active = SceneManager.GetActiveScene();
+            int missing = 0;
+            foreach (var root in active.GetRootGameObjects())
+                foreach (var part in root.GetComponentsInChildren<Component>(true))
+                    if (!part) missing++;
+            bool ok = active.buildIndex == index && missing == 0 && Camera.allCamerasCount > 0;
+            if (active.name == "PhysicalGraspLab")
+            {
+                var lab = FindObjectOfType<PhysicalGraspLabDriver>();
+                var eeg = lab ? lab.GetComponent<EegHandPlayback>() : null;
+                ok &= eeg && !eeg.enabled && lab.GetComponent<PhysicalGraspGaze>() && lab.StartManualMode();
+                if (ok)
+                {
+                    eeg.enabled = true;
+                    ok &= eeg.LoadFile("Replays/eeg/eeg_S002_predictions.jsonl", "R12") && eeg.Play();
+                    var until = Time.realtimeSinceStartup + 20;
+                    while (ok && (eeg.Waiting || eeg.HasControl) && eeg.Position < 0.2 &&
+                           Time.realtimeSinceStartup < until) yield return null;
+                    ok &= eeg.HasControl && eeg.Position >= 0.2;
+                    Debug.Log("[NL] R12 " + eeg.Status + " seconds=" + eeg.Position);
+                    eeg.StopPlayback();
+                    ok &= !lab.EegOwnsRightFingers;
+                }
+            }
+            Debug.Log($"[NL] scene={active.name} missing={missing} cameras={Camera.allCamerasCount} ok={ok}");
+            Application.Quit(ok ? 0 : 3);
+        }
+#endif
+    }
+}
