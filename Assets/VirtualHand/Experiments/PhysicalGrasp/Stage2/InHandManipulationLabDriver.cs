@@ -2036,7 +2036,9 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             int littleSupport = Mask(0, 1, 2, 4);
             float[] baseCurls = C(0.45f, 0.45f, 0.45f, 0.45f, 0.05f);
             float[] allCurls = C(0.45f, 0.45f, 0.45f, 0.45f, 0.13f);
-            float[] littleCurls = C(0.45f, 0.45f, 0.45f, 0.02f, 0.13f);
+            // Avoid fully extending the released ring finger. It must reach
+            // the original support set before the next digit leaves.
+            float[] littleCurls = C(0.45f, 0.45f, 0.45f, 0.20f, 0.13f);
             return new[]
             {
                 S("gait_acquire", GraspGeometryTarget.SurfaceShape.Box,
