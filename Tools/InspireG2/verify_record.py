@@ -178,7 +178,7 @@ def _solid(row, model):
     mode = _integer(a, 'arena')
     hand = mode in _HAND_ARENAS
     require(isinstance(s, dict) and mode in _ARENAS, 'missing solid or unknown arena')
-    require((mode == 11) == (row['version'] == 6) and (mode in _TRANSFER) == (row['version'] == 5), 'arena and schema mismatch')
+    require((mode == 11) == (row['version'] in (6, 7)) and (mode in _TRANSFER) == (row['version'] == 5), 'arena and schema mismatch')
     require(a['fixture'] == 0 and not _flag(a, 'selfTest') and not _flag(a, 'wrap'),
             'solid requires no fixture')
     launch, spin = _single(a['launch']), _single(a['spin'])
@@ -199,12 +199,12 @@ def _solid(row, model):
         require(0 <= k <= 4 and _single(.016) <= r <= _single(.025), 'invalid profile')
         sx, sy, sz = _point3(a, 'spawn')
         require(abs(sx) <= _single(.07) and abs(sy) <= _single(.12) and sz == 0 and
-                abs(_single(a['heading'])) <= 180 and _workspace(_point3(a,'handGoal')), 'invalid work area')
+                abs(_single(a['heading'])) <= 180 and (math.hypot(*_point3(a,'handGoal')) < 3 if row['version']==7 else _workspace(_point3(a,'handGoal'))), 'invalid work area')
         _quaternion(a, 'attitude')
         half = (r, .052, r*(.78 if k == 1 else .91 if k == 2 else 1))
         require(math.dist(half, _point3(s['item'], 'half')) < 1e-7, 'unexpected handle dimensions')
         _flag(a, 'aboutWrist')
-        require(math.hypot(*_point3(a, 'wristGoal')) < .6, 'invalid wrist reference')
+        require(math.hypot(*_point3(a, 'wristGoal')) < (3 if row['version']==7 else .6), 'invalid wrist reference')
         hits = _integer(s, 'meshImpacts')
         pairs = _integer(s, 'meshPairs')
         stops = _integer(s, 'conservativeStops')
@@ -249,9 +249,20 @@ def _solid(row, model):
 def validate(row, model, prev=-1):
     """Raise ValueError for one inconsistent Unity session row, else return its time."""
     version = _integer(row, 'version')
-    require(version in (1, 2, 3, 4, 5, 6), 'schema version')
+    require(version in (1, 2, 3, 4, 5, 6, 7), 'schema version')
     s, x, y, a = (row[k] for k in ('input', 'target', 'feedback', 'setup'))
     require(_flag(a, 'movable') == (version == 3), 'movable setup requires schema v3')
+    require(_flag(a, 'arm') == (version == 7), 'arm command version')
+    if version == 7:
+        state = row['solid']['arm']
+        require(0 <= _integer(a, 'armLocks') <= 127 and _integer(a, 'armEpoch') >= 0, 'arm options')
+        for array in [a['armQ'], state['actual'], state['desired'], state['velocity']]:
+            require(len(array) == 7 and all(math.isfinite(_single(v)) for v in array), 'arm vector')
+        _point3(state, 'goal')
+        _point3(state, 'closest')
+        _quaternion(state, 'rotation')
+        require(state['digest'] == '42689a4899a5c79bac1840b841f630d3e955dcfc2cc0102068910915cd7e4112',
+                'wrong arm asset')
     if version < 4 and 'arena' in a:
         require(_integer(a, 'arena') == 0, 'solid arena requires schema v4 or v5')
     t = _number(s['time'])
@@ -311,13 +322,13 @@ def inspect(path, model):
             try:
                 row = json.loads(raw.decode('utf-8-sig' if n == 1 else 'utf-8'))
                 timestamp = validate(row, model, previous)
-                if row['version'] in (5, 6):
+                if row['version'] in (5, 6, 7):
                     a, solid = row['setup'], row['solid']
                     require(_integer(row['input'], 'frame') == n-1, 'v5/v6 frame discontinuity')
                     identity = (a['arena'], _point3(a, 'spawn'), _single(a['mass']), row.get('session'))
-                    adaptive = row['version'] == 6
+                    adaptive = row['version'] in (6, 7)
                     if adaptive:
-                        identity += (a['profile'], a['diameter'], a['heading'], a['barrier'])
+                        identity += (a['profile'], a['diameter'], a['heading'], a['barrier'], row['version'])
                     wrist = _point3(solid, 'wrist')
                     if n == 1:
                         transfer_id = identity
@@ -333,12 +344,21 @@ def inspect(path, model):
                         require(identity == transfer_id, 'v5/v6 session or body changed')
                         step = math.dist(wrist, last_wrist)
                         # R5 handling records advance in 25 ms ticks at most 4 mm per tick.
-                        require(abs(timestamp-previous-.025) <= 1e-6, 'v5/v6 time discontinuity')
-                        if adaptive:
-                            cosine = abs(sum(u*v for u,v in zip(prev_q, _quaternion(solid, 'wristQ'))))
-                            require(cosine > math.cos(math.radians(.83)), 'angular step')
-                        require(step <= (.011 if adaptive else .0041), 'wrist speed or reset')
+                        if row['version'] == 7:
+                            frame = solid['arm']
+                            require(abs(timestamp-previous-.025) <= 1e-6 or
+                                    .15 < timestamp-previous <= 10 and frame['stop']=='input gap', 'arm clock')
+                            for p, q, speed in zip(last_arm, frame['actual'], frame['velocity']):
+                                require(abs(speed) <= 2.80001 and abs(q-p-speed*.025)<2e-6, 'arm continuity')
+                        else:
+                            require(abs(timestamp-previous-.025) <= 1e-6, 'v5/v6 time discontinuity')
+                            if adaptive:
+                                cosine = abs(sum(u*v for u,v in zip(prev_q, _quaternion(solid, 'wristQ'))))
+                                require(cosine > math.cos(math.radians(.83)), 'angular step')
+                            require(step <= (.011 if adaptive else .0041), 'wrist speed or reset')
                         counts['wrist_travel_mm'] += step*1000
+                    if row['version'] == 7:
+                        last_arm = solid['arm']['actual']
                     last_wrist = wrist
                     prev_q = _quaternion(solid, 'wristQ')
                     counts['peak_center_rise_mm'] = max(counts['peak_center_rise_mm'],

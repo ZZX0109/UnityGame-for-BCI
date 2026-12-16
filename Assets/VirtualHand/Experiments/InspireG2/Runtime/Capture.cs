@@ -10,6 +10,7 @@ namespace Neuralife.G2
         {
             if(Application.platform!=RuntimePlatform.WindowsPlayer)yield break;
             var args=Environment.GetCommandLineArgs();
+            if(Array.IndexOf(args,"-g2-arm")>=0)StartAdaptive(0,.044f,0,false,true);
             int i=Array.IndexOf(args,"-g2-capture");
             if(i<0||i+1>=args.Length)yield break;
             string path=args[i+1];Directory.CreateDirectory(path);
@@ -20,8 +21,9 @@ namespace Neuralife.G2
             foreach(string name in new[]{"open","pinch","foam","offline","points","edge","pinch_ik","tripod","cylinder","release","lift","carry","let_go","landed","wrap_lift","sliding","dropped",
                 "hand_ball","hand_shift","hand_turn","hand_block","hand_drum","hand_open","roll","drum","impact","box",
                 "seq_rest","seq_grip","seq_carry","seq_swap","seq_spin","seq_release","seq_mesh","seq_mesh_hold","seq_bead","seq_bead_swap","seq_bead_turn","seq_bead_release",
-                "five_ready","five_close","five_lift","five_turn","five_down","five_done","five_ellipse","five_waist","five_prism","five_rim"})
+                "five_ready","five_close","five_lift","five_turn","five_down","five_done","five_ellipse","five_waist","five_prism","five_rim","arm_full","arm_close","arm_carry","arm_turn","arm_place","arm_waist","arm_lock","arm_plate"})
             {
+                if(Array.IndexOf(args,"-arm-only")>=0&&!name.StartsWith("arm_"))continue;
                 if(name=="pinch")SetPinch(.97f);
                 if(name=="foam")
                 {
@@ -43,7 +45,19 @@ namespace Neuralife.G2
                 }
                 if(name=="release")Trial("Release");
                 void Move(int frames){for(int t=0;t<frames;t++)Advance();}
-                if(name.StartsWith("five_"))
+                if(name.StartsWith("arm_"))
+                {
+                    if(name=="arm_full"){StartAdaptive(0,.044f,0,false,true);paused=true;Move(18);AutoPick();}
+                    if(name=="arm_close"){Move(143);ArmCamera(2);ghost=false;}
+                    if(name=="arm_carry"){Move(113);ArmCamera(0);armTab=1;}
+                    if(name=="arm_turn"){Move(92);ArmCamera(1);armTab=0;}
+                    if(name=="arm_place"){Move(322);ArmCamera(0);}
+                    if(name=="arm_waist"){StartAdaptive(3,.044f,0,false,true);paused=true;Move(18);AutoPick();Move(250);ArmCamera(2);ghost=false;view.yaw=-61;view.pitch=10;}
+                    if(name=="arm_lock"){ghost=true;ArmFault(1);paused=true;Move(4);armTab=3;ArmCamera(1);}
+                    if(name=="arm_plate"){StartAdaptive(0,.044f,0,false,true);paused=true;Move(18);ArmFault(2);paused=true;Move(60);armTab=3;ArmCamera(0);}
+                    Debug.Log("[Arm] "+name+" "+shown.setup.request+" "+shown.solid.arm.stop+" "+shown.solid.item.p.ToString("F5")+" "+shown.solid.padMask+" "+notice);
+                }
+                else if(name.StartsWith("five_"))
                 {
                     void Begin(int profile,float diameter,float angle,bool gate=false)
                     {
@@ -128,7 +142,24 @@ namespace Neuralife.G2
                 if(shown.setup.movable)Debug.Log("[R3] "+name+" "+JsonUtility.ToJson(shown.motion));
                 for(int k=0;k<8;k++)yield return null;
                 yield return new WaitForEndOfFrame();
+                // Keep the normal desktop screenshot path. A hidden DXGI
+                // window may supply no backbuffer; render the scene camera.
                 var image=ScreenCapture.CaptureScreenshotAsTexture();
+                if(image.GetPixel(30,30).maxColorComponent<.01f&&image.GetPixel(image.width/2,image.height/2).maxColorComponent<.01f)
+                {
+                    Debug.Log("[Capture] offscreen camera "+name);
+                    var prev=RenderTexture.active;
+                    var rt=RenderTexture.GetTemporary(image.width,image.height,24);
+                    try
+                    {
+                        cam.targetTexture=rt;cam.Render();
+                        RenderTexture.active=rt;
+                        image.ReadPixels(new Rect(0,0,image.width,image.height),0,0);
+                        image.Apply();
+                        if(image.GetPixel(30,30).maxColorComponent<.01f)throw new InvalidDataException("Empty camera "+name);
+                    }
+                    finally{cam.targetTexture=null;RenderTexture.active=prev;RenderTexture.ReleaseTemporary(rt);}
+                }
                 File.WriteAllBytes(Path.Combine(path,name+".png"),image.EncodeToPNG());
                 Debug.Log("[G2] "+name+" "+image.width+"x"+image.height+" gap="+fk.Gap+" bilateral="+shown.feedback.bilateral+" tripod="+shown.feedback.tripod+" wrap="+shown.feedback.wrapContact);
                 Destroy(image);

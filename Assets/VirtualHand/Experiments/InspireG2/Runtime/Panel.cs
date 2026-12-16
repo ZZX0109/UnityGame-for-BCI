@@ -81,15 +81,18 @@ namespace Neuralife.G2
             Box(0,0,1280,57,ink);Box(10,66,303,646,ink);Box(946,66,324,646,ink);
             T(18,15,"NEURALIFE  /  RH5DG2",17,teal);
             string[] modes={"手动","关键点","DB8 左→右","PICO","原样回放","重新计算","旧录制"};
-            for(int i=0;i<7;i++)if(Btn(322+94*i,15,90,modes[i],i==(int)source))
+            for(int i=0;i<7;i++)if(Btn(322+80*i,15,77,modes[i],i==(int)source))
             {if(i==2)LoadDB(db,true);else if(i==0&&DexterityWorld.Transfer(setup.arena)){setup=new Setup();ResetView(24,false);Switch(Feed.Manual);}else Switch((Feed)i);}
 
             T(245,15,view.detailed?"原始网格":"简化模型",13,amber,79);
-            bool five=setup.arena==Arena.Adaptive||shown?.version==6;
+            bool arm=setup.arm||shown?.version==7;
+            bool five=setup.arena==Arena.Adaptive&&!arm||shown?.version==6;
             bool handling=FingerWalk.Active(setup.arena)||shown?.version==5;
-            if(Btn(982,15,90,"掌内碰撞",!five&&!handling&&setup.arena!=Arena.None)){StartArena(Arena.Palm);return;}
-            if(Btn(1077,15,90,"自由操作",handling)){StartHandling(false,Vector3.zero);return;}
-            if(Btn(1172,15,96,"五指抓取",five)){StartAdaptive(0,.044f,0,false);return;}
+            if(Btn(882,15,85,"掌内碰撞",!arm&&!five&&!handling&&setup.arena!=Arena.None)){StartArena(Arena.Palm);return;}
+            if(Btn(970,15,85,"自由操作",handling)){StartHandling(false,Vector3.zero);return;}
+            if(Btn(1058,15,88,"五指抓取",five)){StartAdaptive(0,.044f,0,false);return;}
+            if(Btn(1150,15,117,"机械臂联动",arm)){StartAdaptive(0,.044f,0,false,true);return;}
+            if(arm){ArmPanel();return;}
             if(five){AdaptivePanel();return;}
             if(handling){SequencePanel();return;}
             if(setup.arena!=Arena.None||shown?.version==4){DynamicsPanel();return;}

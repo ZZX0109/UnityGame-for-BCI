@@ -1,0 +1,214 @@
+{
+  "digest": "42689a4899a5c79bac1840b841f630d3e955dcfc2cc0102068910915cd7e4112",
+  "joints": [
+    {
+      "name": "shoulder_pitch_r_joint",
+      "parent": "waist_pitch_link",
+      "link": "shoulder_pitch_r_link",
+      "axis": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "p": [
+        0.0,
+        -0.14552,
+        0.18664
+      ],
+      "rpy": [
+        -0.087266,
+        0.0,
+        0.0
+      ],
+      "lo": -2.844886680750757,
+      "hi": 2.844886680750757,
+      "speed": 7.218332720398149,
+      "sha": "9b9dc61efc9a07cae7eb8bff9098450eebf6b8acb511912ad3efe410ab3272d0"
+    },
+    {
+      "name": "shoulder_roll_r_joint",
+      "parent": "shoulder_pitch_r_link",
+      "link": "shoulder_roll_r_link",
+      "axis": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "p": [
+        0.0,
+        -0.0678,
+        0.0
+      ],
+      "rpy": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "lo": -3.3335788713091694,
+      "hi": 0.19198621771937624,
+      "speed": 7.218332720398149,
+      "sha": "7c7d2ebae0ae6e08a7e1e9c020e5df8326ddb88b502c695b08949d453222b5dc"
+    },
+    {
+      "name": "shoulder_yaw_r_joint",
+      "parent": "shoulder_roll_r_link",
+      "link": "shoulder_yaw_r_link",
+      "axis": [
+        0.0,
+        0.0,
+        1.0
+      ],
+      "p": [
+        0.0,
+        0.0,
+        -0.1004
+      ],
+      "rpy": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "lo": -2.844886680750757,
+      "hi": 2.844886680750757,
+      "speed": 11.455294012539582,
+      "sha": "4c0848dab7e19c7aa5a3a8105d5fb15c9b65733009227603ca28e2664af047c4"
+    },
+    {
+      "name": "elbow_pitch_r_joint",
+      "parent": "shoulder_yaw_r_link",
+      "link": "elbow_pitch_r_link",
+      "axis": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "p": [
+        0.02,
+        0.0,
+        -0.1596
+      ],
+      "rpy": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "lo": -2.548180707911721,
+      "hi": 0.19198621771937624,
+      "speed": 11.455294012539582,
+      "sha": "9dc8cd8d3b7b9835553f12ef8eaa5c4384d8ef7b8c44b0a4c16b8b57d7b875e8"
+    },
+    {
+      "name": "elbow_yaw_r_joint",
+      "parent": "elbow_pitch_r_link",
+      "link": "elbow_yaw_r_link",
+      "axis": [
+        0.0,
+        0.0,
+        1.0
+      ],
+      "p": [
+        -0.02,
+        0.0,
+        -0.104
+      ],
+      "rpy": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "lo": -2.844886680750757,
+      "hi": 2.844886680750757,
+      "speed": 18.325957145940457,
+      "sha": "285d347a478eef8cb00fcb5dedd56f0dcf16d05bab560acfdb8d62ce4ace686d"
+    },
+    {
+      "name": "wrist_pitch_r_joint",
+      "parent": "elbow_yaw_r_link",
+      "link": "wrist_pitch_r_link",
+      "axis": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "p": [
+        0.0,
+        0.0,
+        -0.0944
+      ],
+      "rpy": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "lo": -1.3264502315156903,
+      "hi": 1.3264502315156903,
+      "speed": 18.325957145940457,
+      "sha": "1250df7f8cae57b2f609e016998171dfb773aaeb1adfc0eacd8f5ac8f704fd9c"
+    },
+    {
+      "name": "wrist_roll_r_joint",
+      "parent": "wrist_pitch_r_link",
+      "link": "wrist_roll_r_link",
+      "axis": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "p": [
+        0.0,
+        0.0,
+        -0.062
+      ],
+      "rpy": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "lo": -1.3264502315156903,
+      "hi": 1.3264502315156903,
+      "speed": 18.325957145940457,
+      "sha": "f1e7e526776cfe3a3f4bba13e6970a5975e8cd3dc4904e1fc1b1d520fece5f35"
+    }
+  ],
+  "fh": {
+    "p": [
+      0.0,
+      0.0,
+      -0.044
+    ],
+    "rpy": [
+      3.141592653589793,
+      0.0,
+      1.5707963267948966
+    ]
+  },
+  "hp": {
+    "p": [
+      0.0,
+      0.0,
+      -0.0075
+    ],
+    "rpy": [
+      0.0,
+      0.0,
+      0.0
+    ]
+  },
+  "sp": {
+    "p": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "rpy": [
+      0.0,
+      0.0,
+      0.0
+    ]
+  },
+  "bench": [
+    -0.48,
+    0.35,
+    0.28
+  ]
+}

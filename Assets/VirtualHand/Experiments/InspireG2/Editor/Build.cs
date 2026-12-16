@@ -9,8 +9,21 @@ using System.IO;
 using System.Reflection;
 namespace Neuralife.G2.Editor
 {
+    // Exclude the standalone XR bootstrap from this player only, after
+    // the XR package has populated the list. Do not persist loader changes.
+    public sealed class OfflineWindow:UnityEditor.Build.IPreprocessBuildWithReport
+    {
+        public int callbackOrder=>10000;
+        public void OnPreprocessBuild(BuildReport report)
+        {
+            if(!Build.offline||report.summary.platform!=BuildTarget.StandaloneWindows64)return;
+            var assets=PlayerSettings.GetPreloadedAssets();
+            PlayerSettings.SetPreloadedAssets(Array.FindAll(assets,x=>!(x is UnityEngine.XR.Management.XRGeneralSettings)));
+        }
+    }
     public static class Build
     {
+        internal static bool offline;
         public const string PathName="Assets/VirtualHand/Experiments/InspireG2/InspireG2Lab.unity";
         // Stamp the built scene only. Never attribute new sessions to the serialized R6 scene revision.
         [UnityEditor.Callbacks.PostProcessScene]
@@ -47,13 +60,20 @@ namespace Neuralife.G2.Editor
         public static void Windows()
         {
             var name=PlayerSettings.productName;var mode=PlayerSettings.fullScreenMode;
+            // Desktop lab is offline. Leave Android and the other build targets intact.
+            var originalAssets=PlayerSettings.GetPreloadedAssets();
             try
             {
+                offline=true;
                 PlayerSettings.productName="Neuralife Inspire G2";PlayerSettings.fullScreenMode=FullScreenMode.Windowed;
                 var report=BuildPipeline.BuildPlayer(new BuildPlayerOptions{scenes=new[]{PathName},target=BuildTarget.StandaloneWindows64,locationPathName="Builds/InspireG2/Windows/InspireG2Lab.exe"});
                 if(report.summary.result!=BuildResult.Succeeded)throw new Exception(report.summary.result.ToString());
+                // Unity also writes a native loader pre-init key independently of XR Management.
+                const string boot="Builds/InspireG2/Windows/InspireG2Lab_Data/boot.config";
+                var lines=File.ReadAllLines(boot);
+                File.WriteAllLines(boot,Array.FindAll(lines,x=>!x.StartsWith("xrsdk-pre-init-library=",StringComparison.Ordinal)));
             }
-            finally{PlayerSettings.productName=name;PlayerSettings.fullScreenMode=mode;}
+            finally{offline=false;PlayerSettings.SetPreloadedAssets(originalAssets);PlayerSettings.productName=name;PlayerSettings.fullScreenMode=mode;}
         }
         public static void Pico()
         {

@@ -6,6 +6,7 @@ namespace Neuralife.G2
     public partial class InspireLab
     {
         AdaptiveGrip gripper;
+        bool independent;
         static readonly string[] Shapes={"圆柱","椭圆柱","圆角方柱","细腰轴","八棱柱"};
         static readonly string[] Stages={"手动","上方对齐","下探","五指闭合","抬升","横移","搬运","绕 X 轴","绕 Y 轴","绕 Z 轴","回正","触桌","松指","撤离"};
         int stage,ticks,steady,loadedFrames,gateCount;
@@ -15,11 +16,12 @@ namespace Neuralife.G2
         public bool AutoActive=>stage>0;
         public bool CompletedTransfer {get;private set;}
         public bool HasFive=>shown?.solid?.padMask==31;
-        public void StartAdaptive(int profile,float diameter,float heading,bool barrier)
+        public void StartAdaptive(int profile,float diameter,float heading,bool barrier,bool arm=false)
         {
             setup=AdaptiveGrip.Config(profile,diameter,new Vector3(-.016f,-.042f,0),heading);
+            setup.arm=arm;if(arm)setup.armQ=DexArm.Seed();
             setup.barrier=barrier;carryPanel=debug=calib=false;speed=1;
-            Switch(Feed.Manual);AdaptiveCamera(false);
+            Switch(Feed.Manual);AdaptiveCamera(false);if(arm)ArmCamera(0);
         }
         void AdaptiveCamera(bool near)
         {
@@ -27,7 +29,7 @@ namespace Neuralife.G2
         }
         void ResetAdaptive()
         {
-            gripper=null;stage=ticks=steady=loadedFrames=gateCount=0;CompletedTransfer=false;
+            independent=false;gripper=null;stage=ticks=steady=loadedFrames=gateCount=0;CompletedTransfer=false;
             if(setup.arena!=Arena.Adaptive)return;
             gripper=new AdaptiveGrip(model,setup);setup.aboutWrist=false;setup.wristGoal=Vector3.zero;
             nextDiameter=setup.diameter;nextHeading=setup.heading;
@@ -40,11 +42,20 @@ namespace Neuralife.G2
             var f=shown.solid;
             if(f.padMask==31&&!f.ground)loadedFrames++;
             gateCount+=f.meshImpacts;
+            if(setup.arm&&f.arm.stop=="input gap")
+            {
+                // Discard stale arm AND finger targets, even outside automatic operation.
+                StopAdaptive("输入断档，请从反馈接管");
+                setup.armJoint=false;
+                setup.armQ=(float[])f.arm.actual.Clone();
+                independent=true;
+                knobs=(float[])(shown.feedback.q??lastQ).Clone();
+            }
         }
         public bool AutoPick()
         {
             var f=shown?.solid;
-            if(gripper==null||AutoActive||f==null||!f.ground||f.mask!=0||gripper.closing||
+            if(gripper==null||setup.arm&&(setup.armJoint||f?.arm?.stop!="")||AutoActive||f==null||!f.ground||f.mask!=0||gripper.closing||
                 ToolPoint(f,setup).z<f.item.p.z+.04f||Abs(f.item.p.x)>.11f||Abs(f.item.p.y)>.17f)
             {notice="需先张手、抬到物体上方，等物体在工作区内落稳";return false;}
             // Estimate the long axis from the actual pose after a previous placement.
@@ -58,7 +69,7 @@ namespace Neuralife.G2
         }
         public void ManualGoal(Vector3 position,Vector3 degrees,bool close)
         {
-            if(gripper==null||!DexterityWorld.Workspace(position)||!Retarget.Finite(degrees)||
+            if(gripper==null||(!setup.arm?!DexterityWorld.Workspace(position):!Retarget.Finite(position)||position.sqrMagnitude>=9)||!Retarget.Finite(degrees)||
                 Max(Abs(degrees.x),Max(Abs(degrees.y),Abs(degrees.z)))>180)throw new System.ArgumentException("Invalid wrist input");
             stage=0;setup.aboutWrist=false;angles=degrees;setup.handGoal=position;gripper.closing=close;CompletedTransfer=false;
         }
@@ -74,9 +85,10 @@ namespace Neuralife.G2
         {
             stage=0;notice=message;
             var f=shown.solid;
-            setup.handGoal=ToolPoint(f,setup);
+            setup.aboutWrist=false;setup.handGoal=ToolPoint(f,setup);
             neutral=f.wristQ*Quaternion.Inverse(AdaptiveGrip.Basis);angles=Vector3.zero;
         }
+        bool AtRotation(SolidFrame f)=>!setup.arm||f.arm.positionError<.00015f&&f.arm.angleError<.05f;
         void AdvanceAdaptive()
         {
             var f=shown?.solid;
@@ -86,7 +98,7 @@ namespace Neuralife.G2
                 bool At(Vector3 p,int wait)
                 {
                     setup.handGoal=p;
-                    return ticks>=wait&&Vector3.Distance(ToolPoint(f,setup),p)<.00015f;
+                    return ticks>=wait&&(!setup.arm||f.arm.angleError<.05f)&&Vector3.Distance(ToolPoint(f,setup),p)<.00015f;
                 }
                 void Next(string key,bool ok)
                 {
@@ -94,7 +106,10 @@ namespace Neuralife.G2
                     if(ok){stage++;ticks=0;}
                 }
                 Vector3 dz=Vector3.forward,up=dz*.082f;
-                if(ticks>150)StopAdaptive("未达到接触或位置要求，已停止自动操作");
+                if(setup.arm&&f.arm.stop!="")StopAdaptive(f.arm.stop);
+                else if(setup.arm&&stage>=4&&stage<=11&&((f.padMask&1)==0||(f.padMask&30)==0))
+                    StopAdaptive("失去对向支撑，已停止搬运");
+                else if(ticks>150)StopAdaptive("未达到接触或位置要求，已停止自动操作");
                 else if(f.wall||f.conservativeStops>0)StopAdaptive("网格阻挡，请后撤");
                 else if(stage>=5&&stage<=10&&(f.ground||(f.padMask&1)==0||(f.padMask&30)==0))
                     StopAdaptive("失去对向支撑，已停止搬运");
@@ -111,15 +126,16 @@ namespace Neuralife.G2
                     case 6:Next("carry",At(place+up,60));break;
                     case 7:case 8:case 9:
                         angles=(stage==7?Vector3.right:stage==8?Vector3.up:Vector3.forward)*26;
-                        Next("rotate",ticks>=44);break;
-                    case 10:angles=Vector3.zero;Next("restore",ticks>=48);break;
+                        Next("rotate",ticks>=44&&AtRotation(f));break;
+                    case 10:angles=Vector3.zero;Next("restore",ticks>=48&&AtRotation(f));break;
                     case 11:
                         At(place-dz*Min(.0014f,.00055f+Max(0,ticks-62)*.00002f),1);
                         Next("lower",ticks>=62&&f.ground&&f.padMask==31);break;
-                    case 12:gripper.closing=false;Next("release",ticks>=50&&f.mask==0&&f.ground);break;
+                    case 12:steady=0;gripper.closing=false;Next("release",ticks>=50&&f.mask==0&&f.ground);break;
                     case 13:
                         setup.request="retreat";
-                        if(At(place+up,65))
+                        steady=f.mask==0&&f.ground?steady+1:0;
+                        if(At(place+up,65)&&(!setup.arm||steady>=20))
                         {
                             CompletedTransfer=f.mask==0&&f.ground&&Vector3.Distance(f.item.p,place)<.01f;
                             stage=0;notice=CompletedTransfer?"工件已放稳，可再次自主抓取":"请检查实际落点";
@@ -130,7 +146,7 @@ namespace Neuralife.G2
             else setup.request=gripper.closing?"manual-close":"manual-open";
             setup.attitude=(Quaternion.AngleAxis(angles.z,Vector3.forward)*Quaternion.AngleAxis(angles.y,Vector3.up)*
                 Quaternion.AngleAxis(angles.x,Vector3.right)*neutral).normalized;
-            knobs=gripper.Next(f);
+            if(!setup.arm||!independent)knobs=gripper.Next(f);
         }
 
         void AdaptivePanel()

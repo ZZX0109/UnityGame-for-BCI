@@ -19,10 +19,18 @@ namespace Neuralife.G2
         public int profile;
         public float heading;
         public bool barrier,aboutWrist;
+        public bool arm,armJoint,armPlate;
+        public int armLocks,armEpoch;
+        public float[] armQ;
         public Vector3 wristGoal;
         public int dropEvery,probe;
         public string request="";
-        public Setup Copy()=>(Setup)MemberwiseClone();
+        public Setup Copy()
+        {
+            var c=(Setup)MemberwiseClone();
+            if(armQ!=null)c.armQ=(float[])armQ.Clone();
+            return c;
+        }
     }
     [Serializable] public class Zone
     {
