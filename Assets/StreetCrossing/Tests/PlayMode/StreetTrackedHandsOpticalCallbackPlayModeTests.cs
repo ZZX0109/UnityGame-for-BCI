@@ -233,7 +233,8 @@ namespace StreetCrossing.Tests.PlayMode
 
             leftStart = _poseController.leftWrist.position;
             rightStart = _poseController.rightWrist.position;
-            leftTarget = leftStart;
+            // Hold the original sensor target. Feeding the solved wrist back as
+            // a new target would turn the first IK residual into a second command.
             rightTarget = rightStart + _body.transform.right * 0.015f;
             SetSyntheticHands(leftTarget, rightTarget, fist: false);
             for (int i = 0; i < 60; i++)
@@ -246,8 +247,11 @@ namespace StreetCrossing.Tests.PlayMode
             AssertTrackedWristOwner(SeatedHandSide.Right);
             Assert.Less(Vector3.Distance(_poseController.rightWrist.position, rightTarget), 0.012f,
                 "The bilateral solver should drive the saved right wrist to its callback target.");
-            Assert.Less(Vector3.Distance(_poseController.leftWrist.position, leftTarget), 0.003f,
-                "The unchanged left target should not drift during right optical motion.");
+            float leftDrift = Vector3.Distance(_poseController.leftWrist.position, leftStart);
+            float leftTargetError = Vector3.Distance(_poseController.leftWrist.position, leftTarget);
+            Debug.Log($"[OpticalIsolation] fixed left target {leftTarget:F5}, drift={leftDrift:F6} m, target error={leftTargetError:F6} m");
+            Assert.Less(leftDrift, 0.003f, "The unchanged left target should not drift during right optical motion.");
+            Assert.Less(leftTargetError, 0.012f, "Left target accuracy must also be maintained.");
 
             SetSyntheticHands(leftTarget, rightTarget, fist: true);
             for (int i = 0; i < 20; i++)

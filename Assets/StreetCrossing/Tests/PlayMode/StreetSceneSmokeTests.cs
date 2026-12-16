@@ -26,6 +26,7 @@ namespace StreetCrossing.Tests.PlayMode
         {
             FullBodyWiringLogs.ExpectWiringSequence();
             yield return SceneManager.LoadSceneAsync("StreetCrossingScene", LoadSceneMode.Single);
+            Assert.AreEqual(1, Object.FindObjectsOfType<StreetCrossing.Integration.StreetCrossingFullBodyBinding>().Length);
             StreetGameManager game = Object.FindObjectOfType<StreetGameManager>();
             Assert.That(game, Is.Not.Null); game.AutoPauseOnFocusLoss = false; game.SetInputSource(new QuietInput());
             Assert.That(game.State, Is.EqualTo(StreetGameState.Menu));

@@ -33,7 +33,10 @@ namespace StreetCrossing.Tests.PlayMode
         public IEnumerator Setup()
         {
             originalScale = Time.timeScale; Time.timeScale = 3;
+            FullBodyWiringLogs.ExpectWiringSequence();
             yield return SceneManager.LoadSceneAsync("StreetCrossingScene");
+            Assert.AreEqual(1, Object.FindObjectsOfType<StreetCrossing.Integration.StreetCrossingFullBodyBinding>().Length,
+                "Only one binding may own the pedestrian.");
             game = Object.FindObjectOfType<StreetGameManager>(); game.AutoPauseOnFocusLoss = false; game.PersistMissionProgress = false;
             input = new RouteInput { game = game }; game.SetInputSource(input);
         }
@@ -102,6 +105,7 @@ namespace StreetCrossing.Tests.PlayMode
         {
             for (int variant = 0; variant < 3; variant++)
             {
+                FullBodyWiringLogs.ExpectWiringSequence();
                 game.ReturnToMenu(); game.SelectScenario(district); game.SelectMission(tier); game.SelectVariant(variant); game.StartPractice();
                 Assert.AreEqual("S0" + (district + 1) + "-T" + (tier + 1), game.Mission.missionId);
                 for (int leg = 0; leg < game.SegmentCount; leg++)

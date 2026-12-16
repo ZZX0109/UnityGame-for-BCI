@@ -115,7 +115,18 @@ namespace StreetCrossing.Integration
         /// Runtime bootstrap. AfterSceneLoad guarantees scene objects (the player controller)
         /// already exist; <see cref="EnsureWiring"/> keeps retrying otherwise.
         /// </summary>
-        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+        static void RegisterLegacyBootstrap()
+        {
+            UnityEngine.SceneManagement.SceneManager.sceneLoaded -= WireLegacyScene;
+            UnityEngine.SceneManagement.SceneManager.sceneLoaded += WireLegacyScene;
+        }
+
+        static void WireLegacyScene(UnityEngine.SceneManagement.Scene scene, UnityEngine.SceneManagement.LoadSceneMode mode)
+        {
+            if (scene.name == "StreetCrossingScene") Bootstrap();
+        }
+
         public static void Bootstrap()
         {
             // The shipping StreetCrossing scene owns a serialized binding instance
@@ -126,7 +137,10 @@ namespace StreetCrossing.Integration
                 return;
 
             var host = new GameObject("StreetCrossingFullBodyBinding");
-            DontDestroyOnLoad(host);
+            // Keep the compatibility host on its own street. A persistent one would
+            // bind again alongside the next scene's serialized avatar.
+            UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(host,
+                UnityEngine.SceneManagement.SceneManager.GetSceneByName("StreetCrossingScene"));
             host.AddComponent<StreetCrossingFullBodyBinding>();
         }
 
