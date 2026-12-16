@@ -140,7 +140,15 @@ namespace Neuralife.VirtualHand.PlayTests
                 initial=attitude;
             }
             yield return new WaitForSeconds(.35f);
-            Pose(side,controls);
+            if(id==11 || id==12)
+            {
+                var shape=id==11?ManualGripPose.Tripod:ManualGripPose.Pinch;
+                Assert.False(lab.contactDriver.ManualIntent[hand]);
+                Assert.True(lab.TrySetManualGripPose(side,id,shape));
+                Assert.True(lab.TryGetManualPropAim(side,id,shape,out var correction));
+                Assert.Less((correction+approach).magnitude,.002f,"displayed aim differs from operator grip");
+            }
+            else Pose(side,controls);
             yield return new WaitForSeconds(.45f);
             Sample(side,id);
             int descend=id==12?26:10;
@@ -273,10 +281,10 @@ namespace Neuralife.VirtualHand.PlayTests
             var right=Side.Right;
             if(pen)
                 yield return Reach(right,id,V(-95.23f,-39.93f,119.82f),
-                    Digits(1,.0652f,.1134f,.9705f,.6079f,.5427f,.3198f,.3586f),.03f,0,25,-25);
+                    null,.03f,0,25,-25);
             else
                 yield return Reach(right,id,V(-82.12f,-113.94f,94.08f),
-                    Digits(.81743f,.34696f,.74982f,.47107f,.33627f,.65207f,.86248f,.15082f,.6888f,.4936f,.346f,.187f),
+                    null,
                     .032f,-6,20,5);
             rec.Capture("contact");
             Assert.True(Bound(id),"No physical support");
