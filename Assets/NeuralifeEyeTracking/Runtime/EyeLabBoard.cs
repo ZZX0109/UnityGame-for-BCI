@@ -29,7 +29,8 @@ namespace Neuralife.EyeTracking
         internal readonly Item Start, Method, Value, Source, Permission, Calibration, Filter;
         internal readonly Text Title, Hint, Values, State, Notice, Help, Summary, Device;
         internal readonly Image Progress;
-        readonly Image cursor, headDot, focus, fingerDot;
+        readonly Image cursor, headDot, focus, fingerDot, menuFill;
+        readonly Text taskLabel, optionsLabel, checkSteps, metricsLabel;
         readonly List<Item> items = new List<Item>();
         readonly Dictionary<Collider,Item> hits = new Dictionary<Collider,Item>();
         readonly Font font;
@@ -62,13 +63,14 @@ namespace Neuralife.EyeTracking
             Filter = Button("",243,392,252,60,filter);
             Device = Label("",482,393,202,70,21,Dim,false,TextAnchor.MiddleRight);
             State = Label("",673,393,192,72,23,Sea,true,TextAnchor.MiddleCenter);
-            Label(T("训练项目","TASKS"),-614,286,244,42,23,Dim,true);
+            taskLabel=Label(T("训练项目","TASKS"),-614,286,244,42,23,Dim,true);
             string[] names = { T("九点精度","Nine points"), T("平滑追踪","Pursuit"), T("视觉搜索","Search"), T("注视选择","Selection") };
             for (int i=0;i<4;i++)
             {
                 int index = i;
                 Tabs[i] = Button("0" + (i+1) + "   " + names[i],-623,213-i*79,246,65,()=>tab(index));
             }
+            checkSteps=Label("",-614,102,248,282,24,Ink,false,TextAnchor.UpperLeft);
             Label(T("设备与输入","DEVICE"),-614,-112,244,42,23,Dim,true);
             Source = Button("",-623,-175,246,62,source);
             Permission = Button(T("申请设备权限","Request access"),-623,-248,246,62,permission);
@@ -81,9 +83,9 @@ namespace Neuralife.EyeTracking
             Progress=Panel("Progress",-474,-346,0,8,Hex(0x36dbc1));
             Progress.rectTransform.pivot = new Vector2(0,.5f);
             Panel("Metrics",589,-20,314,660,White);
-            Label(T("实时指标","MEASUREMENTS"),592,263,254,48,25,Sea,true);
+            metricsLabel=Label(T("实时指标","MEASUREMENTS"),592,263,254,48,25,Sea,true);
             Values=Label("",591,118,253,234,21,Ink,false,TextAnchor.UpperLeft);
-            Label(T("任务设置","OPTIONS"),591,-22,253,48,22,Dim,true);
+            optionsLabel=Label(T("任务设置","OPTIONS"),591,-22,253,48,22,Dim,true);
             Method=Button("",590,-86,262,62,mode);
             Value=Button("",590,-159,262,62,value);
             Summary=Label("",591,-222,258,52,19,Dim,false,TextAnchor.MiddleCenter);
@@ -100,8 +102,11 @@ namespace Neuralife.EyeTracking
                 Targets[i].Label.color=Ink;
                 Targets[i].Show(false);
             }
+            menuFill = Panel("Menu dwell",0,0,0,7,Gold);
+            menuFill.rectTransform.pivot = new Vector2(0,.5f);
+            menuFill.enabled=false;
             cursor = Panel("Gaze point",0,0,28,28,Color.white,ring);
-            headDot = Panel("Head pointer",0,0,11,11,Gold,disc);
+            headDot = Panel("Head pointer",0,0,18,18,Gold,disc);
             fingerDot=Panel("Finger midpoint",0,0,40,40,Hex(0x68f5d3),ring);
             fingerDot.enabled=false;
             Cursor(null,null,null);
@@ -138,6 +143,34 @@ namespace Neuralife.EyeTracking
             focus.enabled = hover?.Id != null;
             if (focus.enabled) focus.rectTransform.anchoredPosition = hover.Image.rectTransform.anchoredPosition;
         }
+        internal void AlignmentLayout(bool active)
+        {
+            foreach(var tab in Tabs) tab.Show(!active);
+            Start.Show(!active);
+            Method.Show(!active);
+            Value.Show(!active);
+            Filter.Show(!active);
+            taskLabel.text=active ? T("启动检查","GET READY") : T("训练项目","TASKS");
+            metricsLabel.text=active ? T("操作提示","INSTRUCTIONS") : T("实时指标","MEASUREMENTS");
+            optionsLabel.enabled=!active;
+            checkSteps.text=active ? T("1   允许眼动权限\n\n2   看中央亮点\n\n3   看左上和右下\n\n完成后进入训练",
+                "1   Allow eye access\n\n2   Look at center\n\n3   Follow both dots\n\nThen select a task") : "";
+            Calibration.Move(active ? -34 : -623, active ? -208 : -321);
+            if(active) Calibration.Transform.SetAsLastSibling();
+            menuFill.transform.SetAsLastSibling();
+            cursor.transform.SetAsLastSibling();
+            headDot.transform.SetAsLastSibling();
+        }
+
+        internal void MenuProgress(Item item,float amount)
+        {
+            menuFill.enabled=item!=null && amount>0;
+            if (!menuFill.enabled) return;
+            var rect=item.Image.rectTransform;
+            menuFill.rectTransform.anchoredPosition=rect.anchoredPosition-rect.sizeDelta*.5f+Vector2.up*4;
+            menuFill.rectTransform.sizeDelta=new Vector2(rect.sizeDelta.x*amount,7);
+        }
+
         internal void Finger(Vector3? point) => SetDot(fingerDot,point);
         void SetDot(Image dot, Vector3? point)
         {

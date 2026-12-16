@@ -24,6 +24,95 @@ namespace Neuralife.EyeTracking.Tests
             yield return null;
         }
 
+        [Test]
+        public void AlignmentNeedsFreshEyeSamplesAtAllThreePoints()
+        {
+            var check=new VrEyeCheck();
+            double time=1;
+            void Sample(GazeSource source, bool valid, double stamp, Vector3 direction)
+            {
+                time+=.05;
+                check.Observe(new GazeFrame(time,source,new Ray(Vector3.zero,direction),Pose.identity,
+                    valid,true,"synthetic",stamp),Vector3.forward);
+            }
+            for(int i=0;i<15;i++) Sample(GazeSource.HeadDirection,true,time,Vector3.forward);
+            for(int i=0;i<15;i++) Sample(GazeSource.OpenXREye,true,2,Vector3.forward);
+            for(int i=0;i<15;i++) Sample(GazeSource.OpenXREye,true,time,Vector3.right);
+            Assert.Zero(check.Index);
+            for(int i=0;i<7;i++) Sample(GazeSource.OpenXREye,true,time,Vector3.forward);
+            Sample(GazeSource.OpenXREye,false,time,Vector3.forward);
+            for(int i=0;i<7;i++) Sample(GazeSource.OpenXREye,true,time,Vector3.forward);
+            Assert.Zero(check.Index);
+            for(int i=0;i<4;i++) Sample(GazeSource.OpenXREye,true,time,Vector3.forward);
+            Assert.AreEqual(1,check.Index);
+            for(int i=0;i<22;i++) Sample(GazeSource.OpenXREye,true,time,Vector3.forward);
+            Assert.False(check.Active);
+        }
+
+        [UnityTest]
+        public IEnumerator VrMenuWithoutControllerAndStartupGate()
+        {
+            yield return Load(Lab);
+            var lab=Object.FindObjectOfType<NeuralifeEyeTrackingLab>();
+            var ui=lab.Board;
+            lab.sensor.source=GazeSource.HeadDirection;
+            lab.Switch(EyeTask.Selection);
+            lab.StartAlignment();
+            lab.Toggle();
+            Assert.False(lab.Running);
+            Assert.False(ui.Start.Image.gameObject.activeSelf);
+            yield return null;
+            Physics.SyncTransforms();
+            var from=lab.sensor.view.transform.position;
+            var calibration=ui.Hit(new Ray(from,ui.Calibration.Transform.position-from));
+            Assert.AreSame(ui.Calibration,calibration);
+            Assert.IsNull(lab.LastFile);
+            string folder=System.Environment.GetEnvironmentVariable("NL_EYE_SCREEN");
+            if(!string.IsNullOrEmpty(folder))
+            {
+                var camera=lab.sensor.view;
+                var rt=RenderTexture.GetTemporary(1280,800,24);
+                var old=RenderTexture.active;
+                var before=camera.targetTexture;
+                var tex=new Texture2D(1280,800,TextureFormat.RGB24,false);
+                try
+                {
+                    camera.targetTexture=rt;
+                    camera.Render();
+                    RenderTexture.active=rt;
+                    tex.ReadPixels(new Rect(0,0,1280,800),0,0);
+                    tex.Apply();
+                    File.WriteAllBytes(Path.Combine(folder,"eyeCheckPreview.png"),tex.EncodeToPNG());
+                }
+                finally
+                {
+                    camera.targetTexture=before;
+                    RenderTexture.active=old;
+                    RenderTexture.ReleaseTemporary(rt);
+                    Object.Destroy(tex);
+                }
+            }
+            for(int i=0;i<=11;i++) Assert.False(lab.HandleVrMenu(calibration,null,false,i*.1));
+            Assert.True(lab.HandleVrMenu(calibration,null,false,1.21));
+            for(int i=13;i<35;i++) Assert.False(lab.HandleVrMenu(calibration,null,false,i*.1));
+            Assert.IsNull(lab.LastFile);
+            Assert.False(lab.HandleVrMenu(null,null,false,3.5));
+            for(int i=0;i<=11;i++) Assert.False(lab.HandleVrMenu(ui.Source,null,false,4+i*.1));
+            Assert.True(lab.HandleVrMenu(ui.Source,null,false,5.21));
+            Assert.True(ui.Start.Image.gameObject.activeSelf);
+            lab.sensor.source=GazeSource.HeadDirection;
+            lab.Switch(EyeTask.NinePoints);
+            for(int i=0;i<=11;i++) Assert.False(lab.HandleVrMenu(null,ui.Tabs[3],false,6+i*.1));
+            Assert.True(lab.HandleVrMenu(null,ui.Tabs[3],false,7.21));
+            Assert.AreEqual(EyeTask.Selection,lab.task);
+            for(int i=0;i<=11;i++) Assert.False(lab.HandleVrMenu(ui.Start,null,false,8+i*.1));
+            Assert.True(lab.HandleVrMenu(ui.Start,null,false,9.21));
+            for(int i=93;i<115;i++) Assert.False(lab.HandleVrMenu(ui.Start,null,false,i*.1));
+            Assert.True(lab.Running);
+            Assert.Zero(lab.SelectionCount);
+            lab.Toggle();
+        }
+
         [UnityTest]
         public IEnumerator NinePointsReportsMissingRegionsAndSeparateRetry()
         {

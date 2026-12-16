@@ -52,6 +52,15 @@ namespace Neuralife.EyeTracking
         int index, wrong, shapeSeed, correct;
         string previousHit, bciTarget, notice = "";
         bool centered, triggerDown, useFast;
+        readonly VrMenuHold menuHold=new VrMenuHold();
+        VrEyeCheck check;
+        internal EyeLabBoard Board => ui;
+        internal void StartAlignment() { check=new VrEyeCheck(); Switch(task); }
+        bool Checking => check!=null && check.Active;
+        bool paused;
+#if UNITY_ANDROID && !UNITY_EDITOR
+        bool requestEye;
+#endif
         string deviceStatus;
         double bciTime = double.NaN;
         float progress, pathSeed;
@@ -73,6 +82,9 @@ namespace Neuralife.EyeTracking
             if (!sensor.view) sensor.view = Camera.main;
 #if UNITY_ANDROID && !UNITY_EDITOR
             sensor.source = GazeSource.OpenXREye;
+            task=EyeTask.Selection;
+            requestEye=true;
+            check=new VrEyeCheck();
 #endif
             ui = new EyeLabBoard(transform, sensor.view, i => Switch((EyeTask)i), Toggle, CycleSource,
                 CycleMethod, CycleValue, RequestPermission, Calibration, CycleFilter);
@@ -116,7 +128,7 @@ namespace Neuralife.EyeTracking
             Transform head = camera.transform;
             var axis = Quaternion.Euler(0,head.eulerAngles.y,0);
             float distance = distanceIndex==0?1.2f:distanceIndex==1?1.8f:2.4f;
-            if(Near) distance=reachM;
+            if(Near && !Checking) distance=reachM;
             ui.Root.localScale = Vector3.one*(.0015f * distance/1.8f);
             if (!XRSettings.isDeviceActive)
             {
@@ -154,6 +166,7 @@ namespace Neuralife.EyeTracking
         {
             if (Running) Finish("source_changed");
             sensor.source=(GazeSource)(((int)sensor.source+1) % (Application.platform == RuntimePlatform.Android ? 2 : 3));
+            check=XRSettings.isDeviceActive && sensor.source==GazeSource.OpenXREye ? new VrEyeCheck() : null;
             Switch(task);
         }
         void CycleMethod()
@@ -175,11 +188,34 @@ namespace Neuralife.EyeTracking
             else { distanceIndex=(distanceIndex+1)%3; Center(); }
             Switch(task);
         }
-        void Calibration() { if(Running) Finish("calibration"); sensor.OpenCalibration(); notice=sensor.Message; }
+        void Calibration()
+        {
+            if(Running) Finish("calibration");
+            if(XRSettings.isDeviceActive)
+            {
+                sensor.source=GazeSource.OpenXREye;
+                StartAlignment();
+            }
+            sensor.OpenCalibration();
+            notice=sensor.Message;
+        }
         void RequestPermission() { if (Running) Finish("permission"); sensor.RequestAccess(); notice=sensor.Message; }
 
         void PrepareTargets()
         {
+            ui.AlignmentLayout(Checking);
+            profileButton.Show(!Checking);
+            if(Checking)
+            {
+                foreach(var target in ui.Targets) target.Show(false);
+                var dot=ui.Targets[0];
+                dot.Show(true);
+                dot.Move(check.Point.x,check.Point.y);
+                ui.Shape(dot,0,68);
+                dot.Tint(Gold);
+                dot.Label.text="+";
+                return;
+            }
             for(int i=0;i<9;i++)
             {
                 var item=ui.Targets[i];
@@ -231,6 +267,7 @@ namespace Neuralife.EyeTracking
 
         void Begin(bool retry)
         {
+            if(Checking) return;
             if (frame.Source!=sensor.source)
             {
                 Tune(false); profile=null; missing.Clear();
@@ -276,7 +313,24 @@ namespace Neuralife.EyeTracking
         static bool Trigger(XRNode side)
         {
             var controller=InputDevices.GetDeviceAtXRNode(side);
-            return controller.TryGetFeatureValue(CommonUsages.triggerButton,out bool down) && down;
+            return (controller.TryGetFeatureValue(CommonUsages.triggerButton,out bool down) && down) ||
+                (controller.TryGetFeatureValue(CommonUsages.trigger,out float amount) && amount>.75f);
+        }
+
+        internal bool HandleVrMenu(Item head, Item eyes, bool click, double now)
+        {
+            // Looking away from a trial must never select a menu by accident.
+            Item item=head?.Press!=null ? head : null;
+            if (Checking && item!=ui.Permission && item!=ui.Calibration && item!=ui.Source) item=null;
+            if (Running && !click && item!=ui.Start) item=null;
+            if (!Running && !Checking && item==null && eyes!=null &&
+                (eyes==ui.Start || Array.IndexOf(ui.Tabs,eyes)>=0)) item=eyes;
+            bool fire=menuHold.Step(item,item==head,now,click && item==head);
+            ui.MenuProgress(item,menuHold.Progress);
+            if (!fire) return false;
+            Debug.Log("[EyeLab] menu "+item.Image.name+" via "+(click && item==head?"press":item==head?"head dwell":"eye dwell"));
+            item.Press();
+            return true;
         }
 
         void Update()
@@ -291,7 +345,15 @@ namespace Neuralife.EyeTracking
                 deviceStatus=frame.Status;
                 Debug.Log($"[EyeLab] {deviceStatus} XR={vr} extension={sensor.EyeExtension} device={sensor.HasEyeDevice} head={frame.HeadTracked} eyePermission={sensor.CanReadEye}");
             }
+            if (paused || (!Application.isFocused && !Application.isEditor)) return;
             if (vr && sensor.HasHead && !centered) { Center(); centered=true; }
+#if UNITY_ANDROID && !UNITY_EDITOR
+            if (requestEye && vr && centered)
+            {
+                requestEye=false;
+                if (!sensor.CanReadEye) UnityEngine.Android.Permission.RequestUserPermission(GazeSensor.EyePermission);
+            }
+#endif
             if (!vr && (layoutWidth!=Screen.width || layoutHeight!=Screen.height)) Center();
             if(Input.GetKeyDown(KeyCode.R)) { if(Running) Finish("recenter"); Center(); }
             if(Input.GetKeyDown(KeyCode.Space)) Toggle();
@@ -303,7 +365,7 @@ namespace Neuralife.EyeTracking
                 sensor.view.ScreenPointToRay(Input.mousePosition);
             if (Running && task==EyeTask.Pursuit) MoveBall((float)(frame.Time-started));
             Physics.SyncTransforms();
-            var menu=ui.Hit(pointer);
+            var menu=vr && !frame.HeadTracked ? null : ui.Hit(pointer);
             processing.Process(frame);
             var hover=frame.Valid?ui.Hit(processing.Interaction):null;
             hoverId=hover?.Id;
@@ -311,9 +373,28 @@ namespace Neuralife.EyeTracking
             processing.RawTarget=frame.Valid?ui.Hit(frame.Ray)?.Id:null;
             processing.RawPoint=frame.Valid?ui.Intersection(frame.Ray):null;
             processing.Resolve(frame,hoverId);
-            ui.Cursor(point,vr?ui.Intersection(pointer):null,menu?.Press!=null?menu:hover);
-            ui.Finger(Near?(LeftTurn?sensor.LeftPoint:sensor.RightPoint):null);
-            if (click && menu?.Press!=null) { menu.Press(); return; }
+            ui.Cursor(point,vr && frame.HeadTracked?ui.Intersection(pointer):null,menu?.Press!=null?menu:hover);
+            ui.Finger(!Checking && Near?(LeftTurn?sensor.LeftPoint:sensor.RightPoint):null);
+            if (vr)
+            {
+                if (HandleVrMenu(menu,hover,click,frame.Time)) return;
+            }
+            else if (click && menu?.Press!=null) { menu.Press(); return; }
+            if (Checking)
+            {
+                if (check.Observe(frame,ui.Targets[0].Transform.position))
+                {
+                    Debug.Log("[EyeLab] alignment point "+check.Index+"/3");
+                    PrepareTargets();
+                    if (!Checking)
+                    {
+                        processing.Reset();
+                        Center();
+                        notice=T("检查完成。注视「开始记录」1.2 秒进入训练","Ready. Look at Start for 1.2 s.");
+                    }
+                    displayNext=0;
+                }
+            }
             if (Running) Tick(hover?.Id,point,pinch);
             if (frame.Time>=displayNext) { Display(); displayNext=frame.Time+.1; }
         }
@@ -500,11 +581,47 @@ namespace Neuralife.EyeTracking
                 "\n"+T("逐帧 RMS   ","Frame RMS   ")+N(stats.RmsStep,"°");
             ui.Progress.rectTransform.sizeDelta=new Vector2(880*Mathf.Clamp01(progress),8);
             ui.Notice.text=log?.Error??(notice.Length>0?notice:Running?T("正在本地记录","Recording locally"):T("预览中，点击开始后记录","Preview • press Start to record"));
-            ui.Help.text=XRSettings.isDeviceActive?T("黄点对准菜单，按扳机或捏合","Head pointer + trigger or pinch"):T("空格 开始 / 保存     R 面板回正","Space  Start / stop     R  Recenter");
+            ui.Help.text=XRSettings.isDeviceActive?T("黄点对准按钮停留 1.2 秒，或按扳机","Aim yellow dot for 1.2 s or press trigger"):T("空格 开始 / 保存     R 面板回正","Space  Start / stop     R  Recenter");
+            if (Checking)
+            {
+                ui.Title.text=T("眼动对准检查   ","Check gaze   ")+(check.Index+1)+" / 3";
+                ui.Hint.text=!sensor.CanReadEye ? T("请允许眼动权限。可用黄点停留选择左侧权限按钮","Allow eye access. Aim yellow dot at Request access.") :
+                    !frame.Valid ? T("等待眼动信号。请戴稳头显，可使用下方系统眼动校准","Waiting for eyes. Check headset fit or open Calibration.") :
+                    T("保持头部稳定，依次看亮点，白圈跟随视线","Keep head still and look at each dot. White ring follows gaze.");
+                ui.Progress.rectTransform.sizeDelta=new Vector2(880*check.Progress,8);
+                ui.Notice.text=T("对不准时，转头把黄点停在下方「系统眼动校准」1.2 秒","To recalibrate, aim the yellow dot at Calibration for 1.2 s");
+                ui.Values.text=T("只检查眼动信号\n不会记录训练成绩\n\n黄点跟随头部\n白圈跟随眼睛","Signal check only\nNo trial recorded\n\nUse Calibration\nfor system setup");
+                ui.Source.Label.text=T("切换到头向预览","Head preview");
+                ui.Summary.text=T("每点持续注视 0.45 秒","Hold each dot for 0.45 s");
+                ui.Help.text=T("黄点停留 1.2 秒或按扳机","Yellow dot 1.2 s or trigger");
+                return;
+            }
+            if (XRSettings.isDeviceActive && !Running && notice.Length==0)
+                ui.Notice.text=T("注视任务或开始按钮 1.2 秒。其他设置请用黄点","Look at task or Start for 1.2 s. Use yellow dot for settings.");
             ui.Summary.text=sensor.HandsTracked?T("手部追踪有效","Hands tracked"):T("未检测到手部","Hands unavailable");
         }
 
-        void OnApplicationPause(bool paused) { if(paused) Finish("paused"); }
+        void OnApplicationFocus(bool focus)
+        {
+            if(!focus)
+            {
+                check?.Interrupt();
+                menuHold.Clear();
+                triggerDown=true;
+            }
+            else if(!Running) centered=false;
+        }
+
+        void OnApplicationPause(bool value)
+        {
+            paused=value;
+            if(value)
+            {
+                Finish("paused");
+                OnApplicationFocus(false);
+            }
+            else centered=false;
+        }
         void OnDisable() { Finish("disabled"); }
         void OnDestroy() { ui?.Dispose(); }
     }

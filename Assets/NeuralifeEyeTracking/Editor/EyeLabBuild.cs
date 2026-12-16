@@ -85,7 +85,7 @@ namespace Neuralife.EyeTracking.Editor
             var pico = PICOProjectSetting.GetProjectConfig();
             pico.isEyeTracking = true;
             pico.isHandTracking = true;
-            pico.isEyeTrackingCalibration = false; // Operator opens PICO system calibration explicitly.
+            pico.isEyeTrackingCalibration = true; // Request the PICO system flow on app launch.
             EditorUtility.SetDirty(pico);
             EditorUtility.SetDirty(settings);
             AssetDatabase.SaveAssets();
@@ -102,8 +102,8 @@ namespace Neuralife.EyeTracking.Editor
                 if(!xr.GetFeatures<OpenXRFeature>().Any(f=>f && f.enabled && f.GetType().Name==expected))
                     throw new BuildFailedException(expected+" missing or disabled after configuration");
             var pico=PICOProjectSetting.GetProjectConfig();
-            if(!pico.isEyeTracking || !pico.isHandTracking)
-                throw new BuildFailedException("PICO permission declarations missing");
+            if(!pico.isEyeTracking || !pico.isHandTracking || !pico.isEyeTrackingCalibration)
+                throw new BuildFailedException("PICO tracking or launch calibration disabled");
             Debug.Log("[EyeLab] PICO configuration OK. Runtime permission and tracked samples still required.");
         }
 
@@ -138,7 +138,12 @@ namespace Neuralife.EyeTracking.Editor
         }
 
         [MenuItem("Neuralife/Eye Tracking/Build PICO APK")]
-        public static void BuildAndroid()
+        public static void BuildAndroid() => BuildEyeApk(false);
+
+        [MenuItem("Neuralife/Eye Tracking/Build side-by-side PICO calibration test")]
+        public static void BuildCalibrationTest() => BuildEyeApk(true);
+
+        static void BuildEyeApk(bool trial)
         {
             if (EditorUserBuildSettings.activeBuildTarget != BuildTarget.Android)
                 throw new BuildFailedException("Switch to Android before building the PICO lab");
@@ -158,8 +163,8 @@ namespace Neuralife.EyeTracking.Editor
             var product = PlayerSettings.productName;
             try
             {
-                PlayerSettings.productName = "Neuralife Eye Lab";
-                PlayerSettings.SetApplicationIdentifier(group, AppId);
+                PlayerSettings.productName = trial ? "Neuralife Eye Check" : "Neuralife Eye Lab";
+                PlayerSettings.SetApplicationIdentifier(group, trial ? AppId+".check" : AppId);
                 PlayerSettings.SetScriptingBackend(group, ScriptingImplementation.IL2CPP);
                 PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
                 PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel29;
@@ -170,7 +175,8 @@ namespace Neuralife.EyeTracking.Editor
                 Directory.CreateDirectory("BuildOutput/EyeLab");
                 var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions {
                     scenes = new[] { Scene }, target = BuildTarget.Android,
-                    locationPathName = "BuildOutput/EyeLab/NeuralifeEyeTrackingLab.apk"
+                    locationPathName = trial ? "BuildOutput/EyeLab/NeuralifeEyeCheck.apk" :
+                        "BuildOutput/EyeLab/NeuralifeEyeTrackingLab.apk"
                 });
                 if (report.summary.result != BuildResult.Succeeded) throw new BuildFailedException(report.summary.result.ToString());
             }
