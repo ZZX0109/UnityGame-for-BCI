@@ -318,7 +318,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 var offset=point-(palm.position+palm.rotation*p.Previous);
                 if(offset.sqrMagnitude>.003f*.003f) return false;
                 var tangent=rotate?Vector3.Cross(axis,point-body.position):axis;
-                if(rotate?j!=0:(mask&4)==0 || j==2)
+                if(rotate || (mask&4)==0 || j==2)
                 {
                     travel+=Vector3.Dot(tangent,offset);
                     norm+=tangent.sqrMagnitude;
@@ -364,13 +364,13 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                         (pad.Surface.SignedDistanceM>.004f?body.transform.up*.00065f:Vector3.zero);
                 }
                 else if(Action==TrainingAction.DiceFlip)
-                    delta=correction+(j==0?Vector3.zero:Vector3.Cross(Vector3.left,surface-body.position)*(.012f*direction));
+                    delta=correction+Vector3.Cross(Vector3.left,surface-body.position)*(.009f*direction);
                 else delta=correction-((obs.SupportMask&4)==0 || j==2?body.transform.up*(.0005f*direction):Vector3.zero);
                 planned|=sampler.handDriver.TryPlanPadMotion(j,tip,surface,delta,padPlan);
             }
             if(!planned || !physicalLab.ManualArms.TrySetHandControls(side,padPlan)) return false;
             unloading=recruit;
-            padPending=true;
+            padPending=!recruit || direction<0;
             OperatorActed=true;
             return true;
         }
@@ -500,7 +500,19 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 var q=Quaternion.Inverse(palm.rotation);
                 desired=new Pose(binding.PalmRelativePositionM,binding.PalmRelativeRotationXyzw);
                 if(rotate)
+                {
+                    // A rolling cube must be free to yield to the pads. Fit the
+                    // translational residual of the surface normal equations.
+                    var yieldM=Vector3.zero;
+                    for(int j=0;j<5;j++)
+                    {
+                        if((obs.SupportMask&(1<<j))==0) continue;
+                        var patch=obs.Sample(j).Surface;
+                        yieldM+=patch.SurfaceNormalWorld*Mathf.Clamp(patch.SignedDistanceM-.00025f,-.001f,.001f);
+                    }
+                    desired.position+=q*Vector3.ClampMagnitude(yieldM*.32f,Mathf.Min(.0004f,Mathf.Abs(travel)*.026f));
                     desired.rotation=Quaternion.AngleAxis(travel*Mathf.Rad2Deg,q*Vector3.left)*desired.rotation;
+                }
                 else desired.position+=q*(-_held.body.transform.up)*travel;
             }
             else if(!InHandManipulationMath.TrySolvePalmRelativeTarget(reference,now,referenceObject,rotate,
