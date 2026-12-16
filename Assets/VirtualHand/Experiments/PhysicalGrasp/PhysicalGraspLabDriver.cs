@@ -526,6 +526,11 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             _propNames = taskBodies == null ? DeskProps : _manualDesk.Labels;
             _manualTargetsByHand[0]=0;
             _manualTargetsByHand[1]=Math.Min(1, _propNames.Length-1);
+            if(taskBodies!=null && taskBodies.Length==1 && (taskBodies[0].objectId==11 || taskBodies[0].objectId==12))
+            {
+                _activeHand=SeatedHandSide.Right;
+                _manualPosesByHand[0]=_manualPosesByHand[1]=(int)(taskBodies[0].objectId==11?ManualGripPose.Tripod:ManualGripPose.Pinch);
+            }
             executor.Initialize(_manualDesk.Bodies);
             foreach (var profile in _manualDesk.Bodies)
                 profile.body.interpolation = RigidbodyInterpolation.None;
@@ -2231,6 +2236,20 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 if(GUILayout.Button("腕向左转 5°")) TryYawManualWrist(_activeHand,-5);
                 if(GUILayout.Button("腕向右转 5°")) TryYawManualWrist(_activeHand,5);
                 GUILayout.EndHorizontal();
+                if (ActiveTraining)
+                {
+                    var intent=contactDriver.ManualIntent;
+                    GUI.enabled=previousGui && !lockFingers && ActiveTraining.OperatorRunning;
+                    intent[hand]=GUILayout.Toggle(intent[hand],"允许当前手抓握 · 两侧接触后勾选");
+                    GUI.enabled=previousGui;
+                    GUILayout.Label(objectId==11?"三指捏 · 从上方下降，合拢后微调":"两指捏 · 从笔侧面靠近 A 环");
+                    GUILayout.BeginHorizontal();
+                    if(GUILayout.Button("俯 1°")) TiltWrist(Vector3.right);
+                    if(GUILayout.Button("仰 1°")) TiltWrist(Vector3.left);
+                    if(GUILayout.Button("滚转 −1°")) TiltWrist(Vector3.back);
+                    if(GUILayout.Button("滚转 +1°")) TiltWrist(Vector3.forward);
+                    GUILayout.EndHorizontal();
+                }
                 DrawManualAim(objectId, pose);
                 DrawWristMovement();
                 if (ManualArms.IsGraspTableLimited(_activeHand))
@@ -2399,6 +2418,12 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             if (GUILayout.Button("收回 / Z−")) NudgeWrist(Vector3.back * step);
             if (GUILayout.Button("前伸 / Z+")) NudgeWrist(Vector3.forward * step);
             GUILayout.EndHorizontal();
+        }
+
+        void TiltWrist(Vector3 axis)
+        {
+            _deskNotice = _manualDesk.TryNudgeWrist(_activeHand,Vector3.zero,1f,axis)
+                ? string.Empty : "当前腕角超出活动范围。";
         }
 
         void NudgeWrist(Vector3 offset)

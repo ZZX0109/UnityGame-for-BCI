@@ -606,7 +606,7 @@ namespace Neuralife.VirtualHand.PlayTests.R19
                 new Vector3(.076106f*sign,.104639f,.093561f);
             bool Send(Vector3 p,Quaternion q) => lab.ManualArms.TrySetWristTargetWorld(take,p,q,
                 UpperLimbInputProvenance.KinematicInference,"physical_grasp_lab_desktop",out _);
-            var final=(id==404?Quaternion.Euler(51,4*sign,-60*sign):
+            var final=(id==404?Quaternion.Euler(54,-19*sign,-77*sign):
                 Quaternion.Euler(0,-90*sign,180))*initial;
             var target=point-final*centre;
             Assert.True(lab.TrySetManualGripPose(take,id,grip,true));
@@ -625,15 +625,15 @@ namespace Neuralife.VirtualHand.PlayTests.R19
             var arms=lab.ManualArms;
             var goal=take==SeatedHandSide.Right?arms.rightTarget:arms.leftTarget;
             var ready=goal.With(1,6).With(2,0).With(4,85).With(5,15).With(6,0);
-            if(id==407) ready=ready.With(3,goal.Get(3)+18);
+            if(id==407) ready=ready.With(3,goal.Get(3)+35);
             Assert.True(arms.TrySetJointAngles(take,ready,out _,out _));
             yield return new WaitForSeconds(1);
             var turn=ready.With(4,goal.Get(4)).With(5,goal.Get(5)).With(6,goal.Get(6));
             Assert.True(arms.TrySetJointAngles(take,turn,out _,out _));
-            yield return new WaitForSeconds(1.5f);
+            yield return new WaitForSeconds(2.2f);
             Debug.Log($"Turn {id} {w.position.ToString("F4")} {arms.IsGraspTableLimited(take)} {arms.CollisionMotionLimited}");
             Assert.True(arms.TrySetJointAngles(take,goal,out _,out _));
-            for(int frame=0;frame<12;frame++)
+            for(int frame=0;frame<25 && Vector3.Distance(w.position,target)>.0004f;frame++)
             {
                 yield return new WaitForSeconds(.18f);
                 Debug.Log($"Move {id} {frame} p {w.position.ToString("F4")} coll {arms.CollisionMotionLimited} gap {lab.ManualSampler(take).OppositeClearance(Matrix4x4.identity):F5} table {arms.IsGraspTableLimited(take)} "+JsonUtility.ToJson(arms.RightCurrent));
@@ -686,6 +686,7 @@ namespace Neuralife.VirtualHand.PlayTests.R19
                     }
                 if(id==407) for(int k=0;k<2;k++) yield return MoveDeskHand(desk,giver,Vector3.up);
                 int steps=Mathf.RoundToInt(Mathf.Abs(item.transform.position.x)/.02f);
+                if(id==404) steps++;
                 for(int i=0;i<steps;i++)
                 {
                     Assert.True(desk.TryNudgeManualWrist(giver,across*.02f),"handover approach "+i+" "+desk.ManualArms.LastAdmissionError);

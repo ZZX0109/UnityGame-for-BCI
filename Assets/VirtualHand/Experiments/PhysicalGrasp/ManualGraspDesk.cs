@@ -268,12 +268,12 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             return Arms.TrySetHandControls(side, prepare ? PoseLibrary.Lerp(PoseLibrary.OpenPose(hand), controls,.67f) : controls);
         }
 
-        public bool TryNudgeWrist(SeatedHandSide side, Vector3 offset,float yaw=0)
+        public bool TryNudgeWrist(SeatedHandSide side, Vector3 offset,float degrees=0,Vector3 axis=default)
         {
             int index = HandIndex(side);
             Pose command = WristCommandPose(side);
             command.position += offset;
-            if(yaw!=0) command.rotation=Quaternion.AngleAxis(yaw,Vector3.up)*command.rotation;
+            if(degrees!=0) command.rotation=Quaternion.AngleAxis(degrees,axis==default?Vector3.up:axis)*command.rotation;
             if (!Arms.TrySetWristTargetWorld(side, command.position, command.rotation,
                 UpperLimbInputProvenance.KinematicInference, "physical_grasp_lab_desktop", out _))
                 return false;
