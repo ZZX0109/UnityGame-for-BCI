@@ -625,7 +625,7 @@ namespace Neuralife.VirtualHand.PlayTests.R19
             var arms=lab.ManualArms;
             var goal=take==SeatedHandSide.Right?arms.rightTarget:arms.leftTarget;
             var ready=goal.With(1,6).With(2,0).With(4,85).With(5,15).With(6,0);
-            if(id==407) ready=ready.With(1,20).With(3,goal.Get(3)+30);
+            if(id==407) ready=ready.With(1,34).With(3,goal.Get(3)+30);
             Assert.True(arms.TrySetJointAngles(take,ready,out _,out _));
             yield return new WaitForSeconds(1);
             var turn=ready.With(4,goal.Get(4)).With(5,goal.Get(5)).With(6,goal.Get(6));
@@ -637,10 +637,10 @@ namespace Neuralife.VirtualHand.PlayTests.R19
                 // Pass below the end face before rising into a wrap. Moving
                 // horizontally at final height would sweep through the solid cap.
                 var under=goal.With(3,goal.Get(3)-5f);
-                Assert.True(arms.TrySetJointAngles(take,under.With(1,20),out _,out _));
+                Assert.True(arms.TrySetJointAngles(take,under.With(1,23),out _,out _));
                 yield return new WaitForSeconds(1.8f);
                 Assert.True(arms.TrySetJointAngles(take,under,out _,out _));
-                yield return new WaitForSeconds(2.8f);
+                yield return new WaitForSeconds(4f);
                 Debug.Log($"Under {id} {w.position.ToString("F4")} table {arms.IsGraspTableLimited(take)}");
             }
             Assert.True(arms.TrySetJointAngles(take,goal,out _,out _));
@@ -650,6 +650,8 @@ namespace Neuralife.VirtualHand.PlayTests.R19
             }
             Debug.Log("wanted "+JsonUtility.ToJson(goal));
             Debug.Log($"Table {lab.ManualArms.IsGraspTableLimited(take)} Receiver {id} {take} start {start} target {target} actual {w.position} angle {Quaternion.Angle(final,w.rotation)}");
+            if(Vector3.Distance(w.position,target)>=.001f)
+                lab.GetComponent<HoiRecorder>().Capture("blocked");
             Assert.Less(Vector3.Distance(w.position,target),.001f,"opposing wrist did not arrive");
         }
 
