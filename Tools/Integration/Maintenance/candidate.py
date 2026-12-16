@@ -53,6 +53,22 @@ def refresh(args):
             runs[name]=dict(source=(read(src.name) if src.exists() else base if name in ('edit','play','baselineEdit','baselinePlay') else None),
                             **{i:int(x.get(i,'0')) for i in ('passed','failed','skipped')})
         m['evidence']=runs
+        m['artifacts']={p.relative_to(folder).as_posix():dict(sha256=sha(p),source=v['source'])
+                        for name,v in runs.items() for p in [ev/(name+'.xml')]}
+        for group,source in [('camera',m['buildSHA']),('before',runs.get('lidBefore',{}).get('source')),
+                             ('after',runs.get('lidAfter',{}).get('source')),('contact',base),
+                             ('adaptive.json',None),('negative.log',base),('python.log',base)]:
+            path=ev/group
+            if path.exists():
+                m['artifacts'][path.relative_to(folder).as_posix()]=dict(source=source)
+        if k=='rh5':
+            m['archivedAnalysis']=dict(analysisAt=base,recordingRevision='3c6ce81f',freshDeviceRun=False)
+        m['scenePaths']={}
+        if (ev/'audit.json').exists():
+            paths=json.loads(read('audit.json'))['scenes']
+            for scene in m['scenes']:
+                matches=[p for p in paths if Path(p).stem==scene]
+                if len(matches)==1:m['scenePaths'][scene]=matches[0]
         m['tests']='验证详情见 DEMO_MATRIX.md 和 Evidence/'+k
         print(k,m['head'][:10],m['status'],len(m['files']),len(m['android']))
     cfg['scope']='candidate'

@@ -73,7 +73,11 @@ if ($Scene) {
 $sceneName = [IO.Path]::GetFileNameWithoutExtension($asset)
 if (!$entry.exe -or $entry.exe -notlike '*.exe' -or ($asset -ne $entry.scene -and !$entry.playerSelector)) { $Editor = $true }
 if ($Editor) {
-    $project = Resolve-NeuralifePath $entry.project
+    if ($manifest.scope -eq 'candidate') {
+        $asset = $entry.scenePaths.$sceneName
+        if (!$asset) { throw '此选项只在独立程序中提供。' }
+        $project = Resolve-NeuralifePath (Join-Path (Join-Path $HOME '.codex/worktrees') $entry.project)
+    } else { $project = Resolve-NeuralifePath $entry.project }
     $file = Resolve-NeuralifePath (Join-Path $project $asset)
     $program = Resolve-NeuralifePath $entry.editor
     $working = $project
@@ -91,6 +95,9 @@ if ($Editor) {
         $arguments += @('-nlCup','-nlScene','BareHandContactCheck')
     } elseif ($entry.id -eq 'wheelchair' -and $sceneName -eq 'WheelchairReplay') {
         $trial=Resolve-NeuralifePath (Join-Path $working 'Trial')
+        foreach ($part in @('session.json','timeline.csv','drive.csv','events.csv','table.ndjson')) {
+            $null=Resolve-NeuralifePath (Join-Path $trial $part)
+        }
         $arguments += @('--wheelchair-replay',('"'+$trial+'"'))
     } elseif ($entry.playerSelector) { $arguments += @('-nlScene',$sceneName) }
 }
