@@ -415,6 +415,18 @@ namespace Neuralife.VirtualHand.Tests
             lab.enabled=false;
             var check=Object.FindObjectOfType<BareHandContactCheck>();
             check.StartTraining();
+            var eye=new Pose(new Vector3(.15f,0,-.13f),Quaternion.Euler(27,31,0));
+            var yaw=Quaternion.Euler(0,31,0);
+            check.PlaceTraining(eye);
+            var table=check.space.Find("Contact check table");
+            var panel=lab.trackingStatus.GetComponentInParent<Canvas>().transform;
+            Assert.That(panel.parent,Is.EqualTo(check.space));
+            Assert.Less(Vector3.Distance(table.localPosition,eye.position+yaw*new Vector3(0,-.445f,.4f)),.001f);
+            var fixedPanel=panel.position;
+            var fixedDesk=table.position;
+            check.PlaceTraining(new Pose(Vector3.up,Quaternion.Euler(0,-30,0)));
+            Assert.AreEqual(fixedDesk,table.position);
+            Assert.AreEqual(fixedPanel,panel.position);
             var rig=lab.dualArms;
             var body=rig.GetComponent<FullBodyPoseController>();
             var twist=rig.GetComponent<UpperLimbForearmSkinTwist>();
@@ -422,13 +434,13 @@ namespace Neuralife.VirtualHand.Tests
             var right=new BareHandJointFrame();
             var a=DualArmFixtureJoints(body.leftWrist,true,out _);
             var b=DualArmFixtureJoints(body.rightWrist,false,out _);
-            SetSkinTestPose(left,a,new Pose(new Vector3(-.15f,.9f,.23f),Quaternion.Euler(-12,-22,34)),Quaternion.Euler(32,0,0));
-            SetSkinTestPose(right,b,new Pose(new Vector3(.15f,.91f,.23f),Quaternion.Euler(-8,18,-52)),Quaternion.Euler(35,0,0));
-            rig.Apply(left,right,new Pose(new Vector3(0,1.23f,0),Quaternion.identity));
+            SetSkinTestPose(left,a,new Pose(eye.position+yaw*new Vector3(-.15f,-.29f,.23f),yaw*Quaternion.Euler(-12,-22,34)),Quaternion.Euler(32,0,0));
+            SetSkinTestPose(right,b,new Pose(eye.position+yaw*new Vector3(.15f,-.28f,.23f),yaw*Quaternion.Euler(-8,18,-52)),Quaternion.Euler(35,0,0));
+            rig.Apply(left,right,eye);
             yield return null;
             foreach(var upper in twist.proximalSkin.GetComponentsInChildren<SkinnedMeshRenderer>())
                 if (upper.name.EndsWith("upper arm skin")) Assert.True(upper.forceRenderingOff);
-            CaptureDualArmsPreview(check.space);
+            CaptureDualArmsPreview(check.space,eye);
             foreach (var arm in new[]{twist.leftForearmSkin,twist.rightForearmSkin})
             {
                 var mesh=new Mesh();
@@ -444,10 +456,11 @@ namespace Neuralife.VirtualHand.Tests
             yield return new ExitPlayMode();
         }
 
-        static void CaptureDualArmsPreview(Transform space=null)
+        static void CaptureDualArmsPreview(Transform space=null,Pose eye=default)
         {
             string path = System.Environment.GetEnvironmentVariable("NEURALIFE_DUAL_ARMS_PREVIEW");
             if (string.IsNullOrWhiteSpace(path)) return;
+            if(space) path=System.IO.Path.ChangeExtension(path,"desk.png");
             var camera = new GameObject("Dual arms evidence camera").AddComponent<Camera>();
             camera.enabled = false;
             camera.clearFlags = CameraClearFlags.SolidColor;
@@ -460,8 +473,9 @@ namespace Neuralife.VirtualHand.Tests
             if (space)
             {
                 camera.orthographic=false;
-                camera.fieldOfView=64;
-                camera.transform.SetPositionAndRotation(space.TransformPoint(0,1.23f,0),space.rotation*Quaternion.Euler(44,0,0));
+                camera.fieldOfView=86;
+                camera.nearClipPlane=Camera.main.nearClipPlane;
+                camera.transform.SetPositionAndRotation(space.TransformPoint(eye.position),space.rotation*eye.rotation);
             }
             var target = RenderTexture.GetTemporary(1280, 720, 24);
             var image = new Texture2D(target.width, target.height, TextureFormat.RGB24, false);

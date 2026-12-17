@@ -18,8 +18,20 @@ namespace Neuralife.VirtualHand
         public bool showSkeletons;
         bool overlayDrawn;
         TrackedTasks.TrackedDesk training;
+        BoxCollider trainingTable;
+        Transform measurements;
+        bool pendingPlacement;
+
         void Update()
         {
+            if (pendingPlacement)
+            {
+                var hmd=UnityEngine.XR.InputDevices.GetDeviceAtXRNode(UnityEngine.XR.XRNode.Head);
+                if (hmd.TryGetFeatureValue(UnityEngine.XR.CommonUsages.isTracked,out bool tracked) && tracked &&
+                    hmd.TryGetFeatureValue(UnityEngine.XR.CommonUsages.devicePosition,out var pos) &&
+                    hmd.TryGetFeatureValue(UnityEngine.XR.CommonUsages.deviceRotation,out var rot))
+                    PlaceTraining(new Pose(pos,rot));
+            }
             if(training!=null)
             {
                 for(int i=0;i<7;i++) if(Input.GetKeyDown((KeyCode)((int)KeyCode.Alpha1+i))) training.Select(i);
@@ -210,10 +222,34 @@ namespace Neuralife.VirtualHand
 
         internal void StartTraining()
         {
-            if (training!=null) return;
+            if (training!=null || pendingPlacement) return;
             lab.dualArms.ShowShortWrists();
-            training=new TrackedTasks.TrackedDesk(space.Find("Contact check table").GetComponent<BoxCollider>(),writer);
             cup.gameObject.SetActive(false);
+            trainingTable=space.Find("Contact check table").GetComponent<BoxCollider>();
+            measurements=lab.trackingStatus.GetComponentInParent<Canvas>(true).transform;
+            measurements.SetParent(space,false);
+            measurements.gameObject.SetActive(false);
+            trainingTable.gameObject.SetActive(false);
+            pendingPlacement=true;
+        }
+
+        // Device origin has no guaranteed floor height. Capture yaw once, never follow head motion.
+        internal void PlaceTraining(Pose head)
+        {
+            if (!pendingPlacement) return;
+            var forward=Vector3.ProjectOnPlane(head.forward,Vector3.up);
+            if (forward.sqrMagnitude<.04f) return;
+            var yaw=Quaternion.LookRotation(forward);
+            float height=trainingTable.size.y*trainingTable.transform.localScale.y;
+            trainingTable.transform.SetLocalPositionAndRotation(
+                head.position+yaw*new Vector3(0,-.42f-height*.5f,.4f),yaw);
+            measurements.SetLocalPositionAndRotation(head.position+yaw*new Vector3(0,.065f,.98f),yaw);
+            measurements.localScale=Vector3.one*.00067f;
+            measurements.gameObject.SetActive(true);
+            trainingTable.gameObject.SetActive(true);
+            training=new TrackedTasks.TrackedDesk(trainingTable,writer);
+            pendingPlacement=false;
+            Debug.Log($"[Training] anchored head={head.position:F3} desk={trainingTable.transform.localPosition:F3} yaw={yaw.eulerAngles.y:F1}");
         }
         void OnEnable()
         {
@@ -250,7 +286,8 @@ namespace Neuralife.VirtualHand
                 Destroy(cup.gameObject); cup=original; original=null; cup.gameObject.SetActive(true);
                 grip=null;
             }
-            if(training!=null) { training.Dispose(); training=null; cup.gameObject.SetActive(true); }
+            pendingPlacement=false;
+            if(training!=null) { training.Dispose(); training=null; if(cup) cup.gameObject.SetActive(true); }
             writer?.Dispose();
             writer=null;
             if(baked) Destroy(baked);
@@ -279,6 +316,7 @@ namespace Neuralife.VirtualHand
         long lastDisplay=-1;
         void FixedUpdate()
         {
+            if(pendingPlacement) return;
             step++;
             bool moved=space.position!=origin || space.rotation!=rotation || (previousEpoch>=0 && previousEpoch!=Source.Epoch);
             previousEpoch=Source.Epoch;

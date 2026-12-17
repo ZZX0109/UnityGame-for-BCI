@@ -184,7 +184,8 @@ namespace Neuralife.VirtualHand.TrackedTasks
         {
             objects.Clear();
             Suite?.DestroyAll();
-            if(small!=null) { small.Root.SetActive(false); Remove(small.Root); small=null; }
+            if(small!=null && small.Root) { small.Root.SetActive(false); Remove(small.Root); }
+            small=null;
             progress=default;
             claimed[0]=claimed[1]=side=-1;
             done=false;
@@ -194,7 +195,7 @@ namespace Neuralife.VirtualHand.TrackedTasks
             if(Application.isPlaying) UnityEngine.Object.Destroy(o);
             else UnityEngine.Object.DestroyImmediate(o);
         }
-        public void Dispose(){ Clear(); Remove(label.gameObject); }
+        public void Dispose(){ Clear(); if(label) Remove(label.gameObject); }
         public void Select(int index)
         {
             if(index<0 || index>=names.Length) return;

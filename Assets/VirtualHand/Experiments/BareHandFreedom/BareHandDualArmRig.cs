@@ -323,7 +323,7 @@ namespace Neuralife.VirtualHand
                 }
             }
 
-            // Only the runtime wrist-bend mesh is edited. Keep the entire 34 mm bend zone intact.
+            // Only the runtime wrist-bend mesh is edited. Preserve the palm seam and original bone weights.
             internal void Shorten()
             {
                 _upperSkin.forceRenderingOff = true;
@@ -340,18 +340,20 @@ namespace Neuralife.VirtualHand
                 {
                     var delta = vertices[i]-wrist;
                     float depth = Vector3.Dot(delta,axis);
-                    if (depth<=.04f) continue;
+                    if (depth<=.012f) continue;
                     float t = tags[i]==Vector2.right ? 1 : Mathf.InverseLerp(.04f,end,depth);
                     float round = Mathf.Clamp01((t-.65f)/.35f)*Mathf.PI*.5f;
-                    float length = .04f + .022f*Mathf.Min(1,t/.65f) + .009f*Mathf.Sin(round);
-                    vertices[i] = wrist + axis*length + (delta-axis*depth)*Mathf.Cos(round);
+                    float length = Mathf.Min(depth,.04f) + .022f*Mathf.Min(1,t/.65f) + .009f*Mathf.Sin(round);
+                    // Avoid squeezing the thicker mid-forearm silhouette into the short wrist.
+                    float radial=1f-.21f*Mathf.SmoothStep(0,1,Mathf.InverseLerp(.012f,.06f,depth));
+                    vertices[i] = wrist + axis*length + (delta-axis*depth)*(radial*Mathf.Cos(round));
                 }
                 var normals = mesh.normals;
                 mesh.vertices = vertices;
                 mesh.RecalculateNormals();
                 var rounded = mesh.normals;
                 for (int i=0; i<vertices.Length; i++)
-                    if (Vector3.Dot(vertices[i]-wrist,axis)<=.04f) rounded[i]=normals[i];
+                    if (Vector3.Dot(vertices[i]-wrist,axis)<=.012f) rounded[i]=normals[i];
                 mesh.normals = rounded;
             }
 
