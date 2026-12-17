@@ -6,6 +6,130 @@ namespace Neuralife.VirtualHand
 {
     public class TrackedDeskTests
     {
+        [Test]
+        public void PourPadsRequireExteriorOppositionAndLiftUnderGravity()
+        {
+            var table=GameObject.CreatePrimitive(PrimitiveType.Cube);
+            var simulation=Physics.simulationMode;
+            try
+            {
+                Physics.simulationMode=SimulationMode.Script;
+                table.transform.localScale=new Vector3(.9f,.05f,.52f);
+                using var desk=new TrackedDesk(table.GetComponent<BoxCollider>(),TextWriter.Null);
+                var cup=desk.Suite.Cup;
+                var jug=desk.Suite.Jug;
+                var tips=new Vector3[5];
+                var radii=new float[5];
+                for(int j=0;j<5;j++) radii[j]=HandDisplayContacts.PadRadius(j,.062f);
+                float y=0;
+                void Tick(int step,float pressure,bool oppose=true)
+                {
+                    for(int h=0;h<2;h++)
+                    {
+                        var prop=h==0?cup:jug;
+                        var centre=prop.Initial+Vector3.up*y;
+                        float radius=prop.Size.x*.5f;
+                        tips[0]=centre+Vector3.right*(radius+radii[0]-pressure);
+                        tips[1]=centre+(oppose?Vector3.left:Vector3.right)*(radius+radii[1]-pressure);
+                        tips[2]=centre+Vector3.forward*(radius-.01f);
+                        tips[3]=tips[4]=Vector3.one;
+                        desk.Sample(h,true,tips,radii,Pose.identity,.02*step);
+                    }
+                    desk.Step(step,true);
+                    Physics.Simulate(.02f);
+                }
+                Tick(1,-.012f);Tick(2,.005f,false);Tick(3,.005f,false);
+                Assert.False(cup.Held || jug.Held);
+                Tick(4,-.010f);Tick(5,.005f);Tick(6,.005f);
+                for(int i=7;i<62;i++)
+                {
+                    y=Mathf.Min(.08f,y+.002f);
+                    Tick(i,.005f);
+                    Assert.True(desk.Suite.BothSupported,"step "+i);
+                }
+                Assert.Greater(cup.Position.y-cup.Initial.y,.06f);
+                Assert.Greater(jug.Position.y-jug.Initial.y,.06f);
+                Assert.True(cup.Body.useGravity && jug.Body.useGravity);
+                Tick(62,-.02f);
+                Assert.False(cup.Held || jug.Held);
+                for(int i=0;i<45;i++) Physics.Simulate(.02f);
+                Assert.That(cup.Position.y,Is.EqualTo(cup.Initial.y).Within(.005f));
+                Assert.That(jug.Position.y,Is.EqualTo(jug.Initial.y).Within(.005f));
+            }
+            finally { Physics.simulationMode=simulation;Object.DestroyImmediate(table); }
+        }
+
+        [Test]
+        public void VesselDeepEntryAndLostTrackingCannotAcquire()
+        {
+            var table=GameObject.CreatePrimitive(PrimitiveType.Cube);
+            try
+            {
+                table.transform.localScale=new Vector3(.9f,.05f,.52f);
+                using var desk=new TrackedDesk(table.GetComponent<BoxCollider>(),TextWriter.Null);
+                var cup=desk.Suite.Cup;
+                var fingers=new Vector3[5];
+                var radii=new[]{.008f,.008f,.008f,.008f,.008f};
+                int step=0;
+                void Pair(float separation,bool valid=true)
+                {
+                    var v=Vector3.right*separation;
+                    fingers[0]=cup.Position+v;
+                    fingers[1]=cup.Position-v;
+                    fingers[2]=fingers[3]=fingers[4]=Vector3.one;
+                    desk.Sample(0,valid,fingers,radii,Pose.identity,++step*.02);
+                    desk.Step(step,true);
+                }
+                Pair(.065f);
+                Pair(.021f); Pair(.021f); Pair(.021f);
+                Assert.False(cup.Held);
+                Pair(.065f);
+                Pair(.041f);Pair(.041f);Pair(.041f);
+                Assert.True(cup.Held);
+                Pair(.041f,false);
+                Assert.False(cup.Held);
+                Pair(.041f);Pair(.041f);Pair(.041f);
+                Assert.False(cup.Held);
+            }
+            finally { Object.DestroyImmediate(table); }
+        }
+
+        [Test]
+        public void DisplayPadsStopAtCupAndTableWithoutEditingInput()
+        {
+            var table=GameObject.CreatePrimitive(PrimitiveType.Cube);
+            var space=new GameObject("Tracking space");
+            try
+            {
+                table.transform.localScale=new Vector3(.9f,.05f,.52f);
+                using var desk=new TrackedDesk(table.GetComponent<BoxCollider>(),TextWriter.Null);
+                var solver=new HandDisplayContacts();
+                var poses=new Pose[BareHandJointFrame.JointCount];
+                var cup=desk.Suite.Cup;
+                for(int f=0;f<5;f++)
+                {
+                    var edge=cup.Position+(f==0?Vector3.right:Vector3.left)*(.0375f+.002f);
+                    if(f>1) edge=new Vector3(.25f,.022f,.04f*f);
+                    for(int j=0;j<5;j++)
+                        poses[1+5*f+j]=new Pose(edge+Vector3.up*((4-j)*.02f),Quaternion.identity);
+                }
+                var before=poses[5].position;
+                solver.Prepare(poses,Vector3.forward,.062f);
+                solver.Constrain(desk,space.transform);
+                Assert.AreEqual(before,poses[5].position);
+                solver.Apply(poses);
+                for(int f=0;f<5;f++)
+                {
+                    float r=HandDisplayContacts.PadRadius(f,.062f);
+                    Vector3 centre=poses[5+5*f].position+solver.WristOffset+Vector3.up*(.85f*r);
+                    Assert.Less(desk.TablePush(centre,r),.0001f);
+                    Assert.Greater(desk.NearestGap(centre,r),-.0001f);
+                }
+                Assert.False(cup.Held);
+            }
+            finally { Object.DestroyImmediate(table);Object.DestroyImmediate(space); }
+        }
+
         [Test] public void EmptyAndLostHandsNeverScoreOrRetain()
         {
             var table=GameObject.CreatePrimitive(PrimitiveType.Cube);

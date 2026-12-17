@@ -417,14 +417,18 @@ namespace Neuralife.VirtualHand.Tests
             check.StartTraining();
             var eye=new Pose(new Vector3(.15f,0,-.13f),Quaternion.Euler(27,31,0));
             var yaw=Quaternion.Euler(0,31,0);
-            check.PlaceTraining(eye);
+            check.ObserveHead(new Pose(Vector3.zero,Quaternion.Euler(0,0,180)),true,0);
+            Assert.False(check.space.Find("Contact check table").gameObject.activeSelf);
+            check.ObserveHead(eye,true,1);
+            Assert.False(check.space.Find("Contact check table").gameObject.activeSelf);
+            check.ObserveHead(eye,true,1.8);
             var table=check.space.Find("Contact check table");
             var panel=lab.trackingStatus.GetComponentInParent<Canvas>().transform;
             Assert.That(panel.parent,Is.EqualTo(check.space));
             Assert.Less(Vector3.Distance(table.localPosition,eye.position+yaw*new Vector3(0,-.445f,.4f)),.001f);
             var fixedPanel=panel.position;
             var fixedDesk=table.position;
-            check.PlaceTraining(new Pose(Vector3.up,Quaternion.Euler(0,-30,0)));
+            check.ObserveHead(new Pose(Vector3.up,Quaternion.Euler(0,-30,0)),true,2);
             Assert.AreEqual(fixedDesk,table.position);
             Assert.AreEqual(fixedPanel,panel.position);
             var rig=lab.dualArms;
@@ -440,6 +444,7 @@ namespace Neuralife.VirtualHand.Tests
             yield return null;
             foreach(var upper in twist.proximalSkin.GetComponentsInChildren<SkinnedMeshRenderer>())
                 if (upper.name.EndsWith("upper arm skin")) Assert.True(upper.forceRenderingOff);
+            rig.Desk.Step(0,false);
             CaptureDualArmsPreview(check.space,eye);
             foreach (var arm in new[]{twist.leftForearmSkin,twist.rightForearmSkin})
             {
@@ -453,6 +458,13 @@ namespace Neuralife.VirtualHand.Tests
                 Assert.That(depth,Is.InRange(.055f,.085f));
                 Object.Destroy(mesh);
             }
+            check.ObserveHead(new Pose(Vector3.zero,Quaternion.Euler(0,0,180)),true,3);
+            Assert.False(table.gameObject.activeSelf);
+            var seated=new Pose(new Vector3(-.58f,.48f,.09f),Quaternion.Euler(38,6,0));
+            check.ObserveHead(seated,true,4);
+            check.ObserveHead(seated,true,4.8);
+            Assert.That(table.localPosition.y,Is.EqualTo(.035f).Within(.001f));
+            Assert.That(Quaternion.Angle(table.localRotation,Quaternion.Euler(0,6,0)),Is.LessThan(.01f));
             yield return new ExitPlayMode();
         }
 

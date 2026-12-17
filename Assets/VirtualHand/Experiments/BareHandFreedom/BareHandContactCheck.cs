@@ -22,16 +22,49 @@ namespace Neuralife.VirtualHand
         Transform measurements;
         bool pendingPlacement;
 
+        int resumeMode;
+        Pose candidate;
+        double stableSince=-1;
+        void OnApplicationPause(bool paused)
+        {
+            if (paused && trainingTable) ResetPlacement();
+        }
+
+        void ResetPlacement()
+        {
+            stableSince=-1;
+            if (training==null) return;
+            resumeMode=training.Mode;
+            lab.dualArms.Desk=null;
+            training.Dispose();
+            training=null;
+            trainingTable.gameObject.SetActive(false);
+            measurements.gameObject.SetActive(false);
+            pendingPlacement=true;
+        }
+
+        // The device also reports poses when set down upside down. Use the same camera space
+        // as the rendered hands, after the tracked pose driver has updated, not a stale device pose.
+        internal void ObserveHead(Pose head,bool tracked,double now)
+        {
+            if (!tracked || head.up.y<.45f)
+            {
+                stableSince=-1;
+                if (tracked && head.up.y<0) ResetPlacement();
+                return;
+            }
+            if (!pendingPlacement) return;
+            if (stableSince<0 || (candidate.position-head.position).sqrMagnitude>.035f*.035f ||
+                Quaternion.Angle(candidate.rotation,head.rotation)>7f)
+            {
+                candidate=head;
+                stableSince=now;
+            }
+            if (now-stableSince>=.7) PlaceTraining(head);
+        }
+
         void Update()
         {
-            if (pendingPlacement)
-            {
-                var hmd=UnityEngine.XR.InputDevices.GetDeviceAtXRNode(UnityEngine.XR.XRNode.Head);
-                if (hmd.TryGetFeatureValue(UnityEngine.XR.CommonUsages.isTracked,out bool tracked) && tracked &&
-                    hmd.TryGetFeatureValue(UnityEngine.XR.CommonUsages.devicePosition,out var pos) &&
-                    hmd.TryGetFeatureValue(UnityEngine.XR.CommonUsages.deviceRotation,out var rot))
-                    PlaceTraining(new Pose(pos,rot));
-            }
             if(training!=null)
             {
                 for(int i=0;i<7;i++) if(Input.GetKeyDown((KeyCode)((int)KeyCode.Alpha1+i))) training.Select(i);
@@ -238,7 +271,7 @@ namespace Neuralife.VirtualHand
         {
             if (!pendingPlacement) return;
             var forward=Vector3.ProjectOnPlane(head.forward,Vector3.up);
-            if (forward.sqrMagnitude<.04f) return;
+            if (head.up.y<.45f || forward.sqrMagnitude<.04f) return;
             var yaw=Quaternion.LookRotation(forward);
             float height=trainingTable.size.y*trainingTable.transform.localScale.y;
             trainingTable.transform.SetLocalPositionAndRotation(
@@ -248,7 +281,9 @@ namespace Neuralife.VirtualHand
             measurements.gameObject.SetActive(true);
             trainingTable.gameObject.SetActive(true);
             pendingPlacement=false;
-            training=new TrackedTasks.TrackedDesk(trainingTable,writer);
+            Physics.SyncTransforms();
+            training=new TrackedTasks.TrackedDesk(trainingTable,writer,resumeMode,lab.trackingStatus.font);
+            lab.dualArms.Desk=training;
             Debug.Log($"[Training] anchored head={head.position:F3} desk={trainingTable.transform.localPosition:F3} yaw={yaw.eulerAngles.y:F1}");
         }
         void OnEnable()
@@ -287,6 +322,7 @@ namespace Neuralife.VirtualHand
                 grip=null;
             }
             pendingPlacement=false;
+            if(lab && lab.dualArms) lab.dualArms.Desk=null;
             if(training!=null) { training.Dispose(); training=null; if(cup) cup.gameObject.SetActive(true); }
             writer?.Dispose();
             writer=null;
@@ -297,12 +333,20 @@ namespace Neuralife.VirtualHand
             origin=space.localToWorldMatrix,target=new Pose(cup.position,cup.rotation)};
         void Render()
         {
+            if(trainingTable) return;
             if(writer!=null && display!=Source.RenderSequence)
             { display=Source.RenderSequence; writer.WriteLine(JsonUtility.ToJson(Stamp("BeforeRender"))); }
         }
         void LateUpdate()
         {
             if(!lab.dualArms) return;
+            if (trainingTable && UnityEngine.XR.XRSettings.isDeviceActive)
+            {
+                var device=UnityEngine.XR.InputDevices.GetDeviceAtXRNode(UnityEngine.XR.XRNode.Head);
+                var head=lab.dualArms.TrackingHead;
+                ObserveHead(head,device.TryGetFeatureValue(UnityEngine.XR.CommonUsages.isTracked,out bool tracked) && tracked,
+                    Time.realtimeSinceStartupAsDouble);
+            }
             if(showSkeletons) lab.dualArms.DrawOverlay(Source.Left,Source.Right);
             else if(overlayDrawn) lab.dualArms.HideOverlay();
             overlayDrawn=showSkeletons;
@@ -310,6 +354,7 @@ namespace Neuralife.VirtualHand
             lastDisplay=Source.DynamicSequence;
             writer.WriteLine(JsonUtility.ToJson(Stamp("Dynamic")));
             lab.dualArms.WriteContactFrame(writer,Source.Left,Source.Right,Time.realtimeSinceStartupAsDouble);
+            if(trainingTable) return;
             CaptureSkin(0,Source.Left);
             CaptureSkin(1,Source.Right);
         }
@@ -345,6 +390,11 @@ namespace Neuralife.VirtualHand
         void Probe(int h,BareHandJointFrame input,BareHandJointFrame other,bool fresh,bool otherFresh)
         {
             var row=Stamp("FixedUpdate");
+            if(training!=null)
+            {
+                row.objectId=-1; // Per-object ownership is in tracked-training records.
+                row.target=default;
+            }
             row.side=h==0?"Left":"Right";
             row.count=input.ValidJointCount;
             row.sampleTime=input.IsTracked ? input.UpdatedAt : -1;
@@ -361,6 +411,7 @@ namespace Neuralife.VirtualHand
             row.crossGap=row.sameGap=-1;
             if(row.valid)
             {
+                float width=training==null?0:lab.dualArms.DisplayWidth(h==0);
                 row.status="observed";
                 bool approach=false;
                 row.sameGap=row.crossGap=1;
@@ -369,20 +420,28 @@ namespace Neuralife.VirtualHand
                     input.TryGetJoint(Tips[i],out var finger);
                     float radius=input.Radius[Tips[i].ToIndex()];
                     if(radius<=0){radius=.008f;row.basis="tip_sphere_with_8mm_fallback";}
+                    else if(training!=null && width>0)
+                    {
+                        // PICO may report a uniform 15 mm radius for every digit.
+                        radius=HandDisplayContacts.PadRadius(i,width);
+                        if(row.basis=="tip_sphere") row.basis="mapped_pad";
+                    }
                     row.radii[i]=radius;
                     // XR tip is a skin endpoint. Place the proxy centre towards its distal joint.
                     Vector3 center=Center(input,i,finger.position,radius);
                     points[i]=space.TransformPoint(center);
-                    row.gaps[i]=CupGap(cup.InverseTransformPoint(points[i]),radius);
+                    row.gaps[i]=training!=null?training.NearestGap(points[i],radius):
+                        CupGap(cup.InverseTransformPoint(points[i]),radius);
                     if(row.gaps[i]<.005f) approach=true;
                     for(int j=0;j<5;j++)
                     {
-                        float r=input.Radius[Tips[j].ToIndex()];
+                        float r=width>0?HandDisplayContacts.PadRadius(j,width):input.Radius[Tips[j].ToIndex()];
                         if(i!=j && input.TryGetJoint(Tips[j],out var s))
                             row.sameGap=Mathf.Min(row.sameGap,Vector3.Distance(Center(input,j,s.position,r>0?r:.008f),center)-radius-(r>0?r:.008f));
                         if(otherFresh && other.TryGetJoint(Tips[j],out var t))
                         {
-                            r=other.Radius[Tips[j].ToIndex()];
+                            float opposite=training==null?0:lab.dualArms.DisplayWidth(h!=0);
+                            r=opposite>0?HandDisplayContacts.PadRadius(j,opposite):other.Radius[Tips[j].ToIndex()];
                             row.crossGap=Mathf.Min(row.crossGap,Vector3.Distance(Center(other,j,t.position,r>0?r:.008f),center)-radius-(r>0?r:.008f));
                         }
                     }
@@ -395,7 +454,7 @@ namespace Neuralife.VirtualHand
             if(training!=null)
             {
                 bool found=input.TryGetJoint(XRHandJointID.Palm,out var palm);
-                training.Sample(h,found && row.valid && row.basis=="tip_sphere",points,row.radii,
+                training.Sample(h,found && row.valid && row.basis=="mapped_pad",points,row.radii,
                     new Pose(space.TransformPoint(palm.position),space.rotation*palm.rotation),row.t);
             }
             if(grip!=null && (row.valid || !valid))

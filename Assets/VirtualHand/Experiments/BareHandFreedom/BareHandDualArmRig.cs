@@ -39,6 +39,10 @@ namespace Neuralife.VirtualHand
             forearmTwist = twist;
         }
 
+        internal TrackedTasks.TrackedDesk Desk { get; set; }
+        internal Pose TrackingHead => new Pose(trackingSpace.InverseTransformPoint(head.position),
+            Quaternion.Inverse(trackingSpace.rotation)*head.rotation);
+        internal float DisplayWidth(bool left) => (left?_left:_right)?.Width ?? 0;
         internal float MappingMs { get; private set; }
         internal int Calibration(bool left) => (left ? _left : _right)?.Samples ?? 0;
 
@@ -56,6 +60,11 @@ namespace Neuralife.VirtualHand
             var a = _left.Prepare(left);
             var b = _right.Prepare(right);
             HandDisplayContacts.Solve(a, b);
+            if (Desk!=null)
+            {
+                a?.Constrain(Desk,trackingSpace);
+                b?.Constrain(Desk,trackingSpace);
+            }
             if (a != null) _left.Apply();
             if (b != null) _right.Apply();
             MappingMs = (float)((Time.realtimeSinceStartupAsDouble - start) * 1000);
@@ -264,6 +273,7 @@ namespace Neuralife.VirtualHand
             }
 
             Pose palm;
+            internal float Width => _fingers.Width;
             internal int Samples => _fingers.Samples;
             internal HandDisplayContacts Prepare(BareHandJointFrame frame)
             {

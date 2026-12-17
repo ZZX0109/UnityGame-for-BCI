@@ -12,6 +12,10 @@ namespace Neuralife.VirtualHand
         const float FingerLimit = .0079f;
         const float WristLimit = .0045f;
         static readonly float[] Radii = { .0092f, .0079f, .0081f, .0077f, .0069f };
+        internal const float MaxPadPush=.014f;
+        internal static float PadRadius(int finger,float width) =>
+            Radii[finger]*Mathf.Clamp(width/.062f,.65f,1.4f)*.95f;
+
         struct Capsule
         {
             public Vector3 a, b;
@@ -118,6 +122,74 @@ namespace Neuralife.VirtualHand
                 delta[f] = target;
             }
             else delta[f] = Vector3.ClampMagnitude(delta[f] + offset, FingerLimit);
+        }
+
+        // Solve on the display copy only. Sensor history stays untouched for the contact gate.
+        internal void Constrain(TrackedTasks.TrackedDesk desk,Transform space)
+        {
+            float lift=0;
+            foreach(var s in segments)
+            {
+                var offset=delta[s.finger];
+                lift=Mathf.Max(lift,desk.TablePush(space.TransformPoint(s.a+offset),s.r));
+                lift=Mathf.Max(lift,desk.TablePush(space.TransformPoint(s.b+offset),s.r));
+            }
+            if(lift>0)
+            {
+                var shift=space.InverseTransformVector(Vector3.up*lift);
+                for(int i=0;i<delta.Length;i++) delta[i]+=shift;
+            }
+            // Move the hand as a unit when the palm or a deeply compressed digit hits a vessel.
+            // This display response cannot authorize the grip; only measured pads enter the FSM.
+            foreach(var contact in desk.Objects)
+            {
+                if(contact.item!=desk.Suite.Cup && contact.item!=desk.Suite.Jug) continue;
+                Vector3 shift=Vector3.zero;
+                foreach(var s in segments)
+                {
+                    var p=space.TransformPoint(s.b+delta[s.finger]);
+                    float gap=contact.Gap(p,s.r,out var normal);
+                    float excess=-gap-(s.finger==Palm?0:MaxPadPush);
+                    if(excess>shift.magnitude) shift=normal*excess;
+                }
+                if(shift.y<0) shift.y=0;
+                var local=space.InverseTransformVector(shift);
+                for(int i=0;i<delta.Length;i++) delta[i]+=local;
+            }
+            for(int f=0;f<5;f++)
+            {
+                var push=Vector3.zero;
+                for(int k=0;k<3;k++)
+                {
+                    var s=segments[3*f+k];
+                    var a=space.TransformPoint(s.a+delta[f]);
+                    var b=space.TransformPoint(s.b+delta[f]);
+                    foreach(var contact in desk.Objects)
+                    {
+                        var prop=contact.item;
+                        float reach=prop.Size.magnitude*.5f+.08f;
+                        if((prop.Position-b).sqrMagnitude>reach*reach) continue;
+                        for(int j=0;j<3;j++)
+                        {
+                            var point=Vector3.Lerp(a,b,.5f*j)+push;
+                            float gap=contact.Gap(point,s.r,out var n);
+                            if(gap<0) push-=n*gap;
+                        }
+                    }
+                }
+                push=Vector3.ClampMagnitude(push,MaxPadPush);
+                if(push.y<0)
+                {
+                    float correction=0;
+                    for(int k=0;k<3;k++)
+                    {
+                        var s=segments[3*f+k];
+                        correction=Mathf.Max(correction,desk.TablePush(space.TransformPoint(s.b+delta[f])+push,s.r));
+                    }
+                    push.y+=correction;
+                }
+                delta[f]+=space.InverseTransformVector(push);
+            }
         }
 
         internal void Apply(Pose[] display)

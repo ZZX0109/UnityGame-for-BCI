@@ -13,6 +13,7 @@ namespace Neuralife.VirtualHand
         readonly Segment[] _segments = new Segment[15];
         readonly Pose[] _poses = new Pose[BareHandJointFrame.JointCount];
         readonly TrackedPalmBinding _fit;
+        internal float Width => _fit?.Width ?? 0;
         internal int Samples => _fit?.Samples ?? 0;
         internal readonly HandDisplayContacts Contacts = new HandDisplayContacts();
         bool _reported;
