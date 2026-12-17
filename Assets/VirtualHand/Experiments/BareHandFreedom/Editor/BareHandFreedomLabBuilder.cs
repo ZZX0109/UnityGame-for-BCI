@@ -224,7 +224,7 @@ namespace Neuralife.VirtualHand.Editor
         [MenuItem(Menu+"Build PICO contact check")]
         public static void BuildContactCheck()
         {
-            CreateContactCheck();
+            if (!File.Exists(ContactScene)) CreateContactCheck();
             BuildPicoScene(ContactScene,"com.neuralife.barehandfreedomlab.contact","Neuralife Contact Check","ContactCheck.apk");
         }
         public static void CreateContactCheck()
@@ -260,6 +260,15 @@ namespace Neuralife.VirtualHand.Editor
             var floor=disk.gameObject.AddComponent<MeshCollider>();
             floor.sharedMesh=disk.GetComponent<MeshFilter>().sharedMesh;
             if(!EditorSceneManager.SaveScene(scene,ContactScene,true)) throw new InvalidOperationException(ContactScene);
+        }
+
+        public static void BuildPicoSet()
+        {
+            BuildPicoLab();
+            BuildPicoDualArmsLab();
+            BuildContactCheck();
+            BuildCup();
+            BuildTraining();
         }
 
         public static void BuildTraining() => BuildPicoScene(ContactScene,
