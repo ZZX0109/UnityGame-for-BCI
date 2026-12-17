@@ -146,7 +146,7 @@ namespace Neuralife.VirtualHand
                 var shift=space.InverseTransformVector(Vector3.up*lift);
                 for(int i=0;i<delta.Length;i++) delta[i]+=shift;
             }
-            if(desk.Mode==0)
+            if(desk.Mode==0 || desk.Mode==2)
             {
                 SolveVessels(desk,space,sampleTime);
                 return;
@@ -260,8 +260,8 @@ namespace Neuralife.VirtualHand
         // Extra Elena skin above the shaft radius at the base of each digit.
         // Taper this allowance along the first phalanx, not over the pads.
         static readonly float[] KnuckleMargin = { .0065f, .0065f, .007f, .008f, .004f, .004f };
-        readonly Wall[] walls=new Wall[2];
-        readonly bool[] thumbWrap=new bool[2];
+        readonly Wall[] walls=new Wall[3];
+        readonly bool[] thumbWrap=new bool[3];
         readonly Quaternion[] thumbTurns=new Quaternion[3];
         bool articulated;
         double thumbTime=double.NaN;

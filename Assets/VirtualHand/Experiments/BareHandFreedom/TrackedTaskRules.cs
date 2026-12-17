@@ -81,6 +81,14 @@ namespace Neuralife.VirtualHand.TrackedTasks
         float _lastDepth, _previousSliceHeight;
         Quaternion _relativeLid;
         bool _hasLid;
+        HingeJoint thread;
+        public bool Threaded => thread && !_lidUnlocked;
+        public bool Unlocked => _lidUnlocked;
+        public Vector3 Lip { get; private set; }
+        public Vector3 Impact { get; private set; }
+        public bool OnTarget { get; private set; }
+        public bool Flowing { get; private set; }
+        public float JugTilt { get; private set; }
         public IEnumerable<BilateralProp> ActiveProps => PropsFor(ActiveTask);
         public BilateralTaskSuite(Collider desk, Action<string> log)
             : this(()=>desk.bounds.center, ()=>desk.bounds.size, log) { _desk = desk as BoxCollider; }
@@ -208,11 +216,11 @@ namespace Neuralife.VirtualHand.TrackedTasks
             Cup = MakeProp("Bilateral Cup", PrimitiveType.Cylinder,
                 new Vector3(0.075f, 0.05f, 0.075f),
                 DeskPoint(-0.14f, 0.05f, 0.24f),
-                new Color(0.85f, 0.93f, 1f, 0.55f));
+                new Color(.10f,.53f,.84f));
             Jug = MakeProp("Bilateral MilkJug", PrimitiveType.Cylinder,
                 new Vector3(0.09f, 0.0375f, 0.09f),
                 DeskPoint(0.16f, 0.0375f, 0.26f),
-                new Color(0.95f, 0.95f, 0.98f));
+                new Color(.94f,.48f,.12f));
             Potato = MakeProp("Bilateral Potato", PrimitiveType.Sphere,
                 Vector3.one * 0.065f,
                 DeskPoint(0.021f, 0.0405f, 0.28f),
@@ -224,15 +232,15 @@ namespace Neuralife.VirtualHand.TrackedTasks
 
             Knife = MakeProp("Bilateral Knife", PrimitiveType.Cube,
                 new Vector3(0.16f, 0.03f, 0.012f),
-                DeskPoint(0.118f, 0.015f, 0.18f),
+                DeskPoint(0.134f, 0.015f, 0.155f),
                 new Color(0.82f, 0.84f, 0.88f));
             Jar = MakeProp("Bilateral Jar", PrimitiveType.Cylinder,
                 new Vector3(0.088f, 0.055f, 0.088f),
                 DeskPoint(-0.030f, 0.055f, 0.26f),
                 new Color(0.55f, 0.75f, 0.6f));
             Lid = MakeProp("Bilateral JarLid", PrimitiveType.Cylinder,
-                new Vector3(0.05f, 0.007f, 0.05f),
-                DeskPoint(-0.030f, 0.117f, 0.26f),
+                new Vector3(0.05f, 0.014f, 0.05f),
+                DeskPoint(-0.030f, 0.124f, 0.26f),
                 new Color(0.85f, 0.6f, 0.2f));
             Pen = MakeProp("Bilateral Pen", PrimitiveType.Cylinder,
                 new Vector3(0.012f, 0.07f, 0.012f),
@@ -315,6 +323,13 @@ namespace Neuralife.VirtualHand.TrackedTasks
                     Part(PrimitiveType.Cube,new Vector3(2*radius*Mathf.Tan(Mathf.PI/n),size.y-wall,wall),
                         q*Vector3.forward*(radius-wall*.5f)+Vector3.up*(wall*.5f),q);
                 }
+            }
+            else if(name=="Bilateral Knife")
+            {
+                // Blade and raised grip are distinct solids, balanced on a flat lower edge.
+                Part(shape,new Vector3(.09f,.03f,.012f),Vector3.left*.035f,Quaternion.identity);
+                color=new Color(.08f,.27f,.46f);
+                Part(shape,new Vector3(.07f,.03f,.028f),Vector3.right*.045f,Quaternion.identity);
             }
             else Part(shape,scale,Vector3.zero,Quaternion.identity);
             if(name=="Bilateral Holder")
@@ -430,6 +445,20 @@ namespace Neuralife.VirtualHand.TrackedTasks
                 holderLink.connectedBody=Holder.Body;
                 holderLink.enableCollision=true;
             }
+            if(ActiveTask==BilateralTaskId.UnscrewLid && !thread)
+            {
+                thread=Lid.Root.AddComponent<HingeJoint>();
+                thread.connectedBody=Jar.Body;
+                thread.axis=Vector3.up;
+                thread.autoConfigureConnectedAnchor=false;
+                thread.anchor=Vector3.down*(Lid.Size.y*.5f);
+                thread.connectedAnchor=Vector3.up*(Jar.Size.y*.5f);
+                thread.enableCollision=true;
+                thread.enablePreprocessing=false;
+                Lid.Body.solverIterations=Jar.Body.solverIterations=12;
+            }
+            Flowing=OnTarget=false;
+            JugTilt=0;
             StatusLine = ActiveTask + " reset";
         }
 
@@ -498,26 +527,38 @@ namespace Neuralife.VirtualHand.TrackedTasks
             var down=Physics.gravity.normalized;
             var normal=Up(Cup);
             float denominator=Vector3.Dot(down,normal);
-            bool flowing=Jug.Held && Jug.SupportMask!=0 && Vector3.Angle(-down,Up(Jug))>=PourTiltThresholdDeg;
-            var offset=Top(Jug)-Top(Cup);
+            var up=Up(Jug);
+            JugTilt=Vector3.Angle(-down,up);
+            // Use the same low point on the lip for scoring, the aiming line and the stream.
+            Lip=Top(Jug)+Vector3.ProjectOnPlane(down,up).normalized*(Jug.Size.x*.5f-.003f);
+            var offset=Lip-Top(Cup);
             float travel=denominator<-.001f ? -Vector3.Dot(offset,normal)/denominator : -1;
-            bool inside=travel>0 && (offset+travel*down).magnitude < Cup.Size.x*.5f-.003f;
-            if(!Practice && !PourSuccess && (flowing || MilkInCupL>0) && !BothSupported)
+            OnTarget=travel>0 && (offset+travel*down).magnitude < Cup.Size.x*.5f-.003f;
+            Impact=OnTarget?Lip+travel*down: Lip+down*Mathf.Max(0,Lip.y-(Cup.Initial.y-Cup.Size.y*.5f));
+            float remaining=Mathf.Max(0,JugCapacityL-MilkInCupL-MilkSpilledL);
+            Flowing=!PourSuccess && Jug.Held && Jug.SupportMask!=0 && JugTilt>=PourTiltThresholdDeg && remaining>0;
+            if(!Practice && !PourSuccess && (Flowing || MilkInCupL>0) && !BothSupported)
                 PourInterrupted=true;
-            if(!PourSuccess && flowing)
+            if(Flowing)
             {
-                float amount=Mathf.Clamp(PourFlowRateLPerSecond*Delta(),0,JugCapacityL-MilkInCupL-MilkSpilledL);
-                float received=inside?Mathf.Min(amount,CupCapacityL-MilkInCupL):0;
+                float amount=Mathf.Min(PourFlowRateLPerSecond*Delta(),remaining);
+                float received=OnTarget?Mathf.Min(amount,CupCapacityL-MilkInCupL):0;
                 MilkInCupL+=received;
                 MilkSpilledL+=amount-received;
                 if(BothSupported && amount>0) ValidPourSeconds+=amount/PourFlowRateLPerSecond;
-                PourSuccess=(Practice || PourQuality) && Mathf.Abs(MilkInCupL-CupCapacityL*TargetFillFraction)<=SuccessHalfWindowL;
             }
-            if(!PourSuccess && MilkInCupL>0 && !(inside && flowing)) PourPausedMidway=true;
+            float target=CupCapacityL*TargetFillFraction;
+            bool inRange=Mathf.Abs(MilkInCupL-target)<=SuccessHalfWindowL;
+            // Finish on the user's return stroke, never auto-stop a still tilted jug at 200 mL.
+            if(!Flowing && JugTilt<PourTiltThresholdDeg && inRange && (Practice || (BothSupported && PourQuality)))
+                PourSuccess=true;
+            if(!PourSuccess && MilkInCupL>0 && !(OnTarget && Flowing)) PourPausedMidway=true;
             string reason=PourSuccess?"完成":!Practice && PourInterrupted?"支撑中断，请重试":
-                !Practice && MilkSpilledL>SpillLimitL?"洒出超限，请重试":!flowing?"暂停":inside?"入杯":"偏离杯口";
-            StatusLine=$"入杯 {MilkInCupL*1000:F0} / 200–300 mL　洒出 {MilkSpilledL*1000:F0} mL　"+
-                (Practice?"":$"上限 {SpillLimitL*1000:F0} mL　双手 {ValidPourSeconds:F1}s　")+reason;
+                !Practice && MilkSpilledL>SpillLimitL?"洒出超限，请重试":MilkInCupL>target+SuccessHalfWindowL?"过量，请重试":
+                !BothSupported?"左手握蓝杯，右手握橙壶":inRange?"立即扶正奶壶":
+                OnTarget?(Flowing?(MilkInCupL>=.14f?"准备扶正奶壶":"正在入杯"):"已对准，右壶倾至55°"):
+                JugTilt<10?"右壶抬过杯口，向左倾":"移动右壶，让线变绿";
+            StatusLine=$"入杯 {MilkInCupL*1000:F0} / 200-300 mL   洒出 {MilkSpilledL*1000:F0} / {SpillLimitL*1000:F0} mL   {JugTilt:F0}°   {reason}";
         }
 
         void TickUnscrewLid()
@@ -526,7 +567,8 @@ namespace Neuralife.VirtualHand.TrackedTasks
             Quaternion rel=inv*Lid.Rotation;
             Vector3 delta=inv*(Lid.Position-Jar.Position);
             float rise=delta.y-(Lid.Size.y+Jar.Size.y)*.5f;
-            bool stabilised=Pair(Jar,Lid) || (jarLink && jarLink.connectedBody==JarGrip.Body && Pair(JarGrip,Lid));
+            bool stabilised=Supported(Lid,SeatedHandSide.Right) && (Supported(Jar,SeatedHandSide.Left) ||
+                (jarLink && jarLink.connectedBody==JarGrip.Body && Supported(JarGrip,SeatedHandSide.Left)));
             bool coaxial=stabilised && delta.x*delta.x+delta.z*delta.z<.008f*.008f
                 && Vector3.Dot(Up(Jar),Up(Lid))>.98f;
             bool seated=coaxial && Mathf.Abs(rise)<.004f;
@@ -538,13 +580,20 @@ namespace Neuralife.VirtualHand.TrackedTasks
             {
                 var dq=rel*Quaternion.Inverse(_relativeLid);
                 float change=Mathf.DeltaAngle(0,2*Mathf.Atan2(dq.y,dq.w)*Mathf.Rad2Deg);
-                if(Mathf.Abs(change)<120) LidTurnProgress+=change/360f;
+                // Seen from above, positive Unity Y rotation tightens the cap.
+                if(Mathf.Abs(change)<120) LidTurnProgress=Mathf.Max(0,LidTurnProgress-change/360f);
                 _lidUnlocked=LidTurnProgress>=LidRequiredTurns-.00001f;
+                if(_lidUnlocked && thread)
+                {
+                    if(Application.isPlaying) UnityEngine.Object.Destroy(thread);
+                    else UnityEngine.Object.DestroyImmediate(thread);
+                    thread=null;
+                }
             }
             _relativeLid=rel;
             _hasLid=seated;
             StatusLine=$"{LidTurnProgress:F2} / 3 圈  {rise*1000:F1} mm  "+
-                (LidLiftedOff?"完成":!stabilised?"左手握侧柄，右手握盖":!coaxial?"保持同轴":_lidUnlocked?"已解锁，请上提":"保持贴合旋转");
+                (LidLiftedOff?"完成":!stabilised?"左手握侧柄，右手握盖":!coaxial?"保持同轴":_lidUnlocked?"已解锁，向上提40毫米":"逆时针转，可松手换握");
         }
 
         void TickCapPen()
@@ -590,16 +639,20 @@ namespace Neuralife.VirtualHand.TrackedTasks
             Vector3 v=Quaternion.Inverse(Board.Rotation)*(Knife.Position-Potato.Position);
             if(!Practice || _liveContacts)
             {
-                // Score a downstroke ending at the physical surface. No pass-through.
+                // Score a downstroke ending at the physical blade surface. No pass-through.
+                var blade=Knife.Collider.transform;
+                v=Quaternion.Inverse(Board.Rotation)*(blade.position-Potato.Position);
                 Vector3 q=Quaternion.Inverse(Board.Rotation)*(Potato.Position-Board.Position);
                 bool stable=(Practice?Knife.Held && !Potato.Held && _toolClear:BothSupported) && Mathf.Abs(q.y-.0365f)<.005f && Mathf.Abs(q.x)<.077f &&
                     Mathf.Abs(q.z)<.038f && Potato.Body.velocity.magnitude<.04f &&
-                    Mathf.Abs(v.x)<.029f && Mathf.Abs(v.z)<.065f;
+                    Mathf.Abs(v.x)<.029f && Mathf.Abs(v.z)<.065f &&
+                    Vector3.Dot(blade.up,Up(Board))>.92f;
                 if(!stable || (_sliceReady && (Vector3.Distance(Potato.Position,_cutStart)>.005f ||
                     Mathf.Abs(v.y-_previousSliceHeight)>.035f))) _sliceReady=false;
                 if(stable && v.y>.06f) { _sliceReady=true; _cutStart=Potato.Position; }
                 float gap=Vector3.Distance(Knife.Collider.ClosestPoint(Potato.Position),Potato.Position)-Potato.Size.x*.5f;
-                if(_sliceReady && v.y<_previousSliceHeight && v.y>.03f && v.y<.051f &&
+                var contact=blade.InverseTransformPoint(Knife.Collider.ClosestPoint(Potato.Position));
+                if(_sliceReady && contact.y<-.48f && v.y<_previousSliceHeight && v.y>.03f && v.y<.051f &&
                     gap>=-.002f && gap<=.001f && SliceThicknessesM.Count<3)
                 {
                     SliceThicknessesM.Add(Mathf.Clamp(Mathf.Abs(v.x)*.35f,SliceMinM,SliceMaxM));
@@ -607,7 +660,9 @@ namespace Neuralife.VirtualHand.TrackedTasks
                 }
                 _previousSliceHeight=v.y;
                 StatusLine=$"{SliceThicknessesM.Count} / 3　"+(SliceThicknessesM.Count==3?"完成":
-                    !_toolClear?"左手避开工具":!stable?(Practice?"持工具对准":"需双手持稳并对准"):_sliceReady?"下压至表面":"抬起工具复位");
+                    !Practice && !Supported(Holder,SeatedHandSide.Left) && !Supported(Potato,SeatedHandSide.Left)?"握稳两柄，抬刀对准土豆":
+                    !_toolClear?"左手避开刀刃":!Practice && !BothSupported?"右手握住刀柄":
+                    !stable?"刀刃朝下，对准土豆":_sliceReady?"下压至表面":"抬刀再切");
                 return;
             }
             // Historical volume samples only. Live trials always have contact observations.

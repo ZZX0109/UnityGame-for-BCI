@@ -432,6 +432,14 @@ namespace Neuralife.VirtualHand.Tests
             Assert.AreEqual(fixedDesk,table.position);
             Assert.AreEqual(fixedPanel,panel.position);
             var rig=lab.dualArms;
+            // Isolate props for the stream close-up. The pose fixture below is not
+            // the source of the simulated pad inputs and should not appear as such.
+            if(!string.IsNullOrWhiteSpace(System.Environment.GetEnvironmentVariable("NEURALIFE_DUAL_ARMS_PREVIEW")))
+            {
+                var cameraPose=new Pose(eye.position+yaw*new Vector3(-.272f,-.158f,.108f),yaw*Quaternion.Euler(23,31,0));
+                PreviewStream(rig.Desk,check.space,cameraPose);
+                rig.Desk.Select(0);
+            }
             var body=rig.GetComponent<FullBodyPoseController>();
             var twist=rig.GetComponent<UpperLimbForearmSkinTwist>();
             var left=new BareHandJointFrame();
@@ -446,6 +454,13 @@ namespace Neuralife.VirtualHand.Tests
                 if (upper.name.EndsWith("upper arm skin")) Assert.True(upper.forceRenderingOff);
             rig.Desk.Step(0,false);
             CaptureDualArmsPreview(check.space,eye);
+            for(int task=1;task<=2;task++)
+            {
+                rig.Desk.Select(task);
+                rig.Desk.Step(task,false);
+                yield return null;
+                CaptureDualArmsPreview(check.space,eye,"task"+task+".png");
+            }
             foreach (var arm in new[]{twist.leftForearmSkin,twist.rightForearmSkin})
             {
                 var mesh=new Mesh();
@@ -469,11 +484,15 @@ namespace Neuralife.VirtualHand.Tests
             yield return new ExitPlayMode();
         }
 
-        static void CaptureDualArmsPreview(Transform space=null,Pose eye=default)
+        // Keep the closure outside the coroutine: EnterPlayMode reloads managed state.
+        static void PreviewStream(TrackedTasks.TrackedDesk desk,Transform space,Pose camera) =>
+            KitchenMotionTests.PreviewPour(desk,()=>CaptureDualArmsPreview(space,camera,"milk.png"));
+
+        static void CaptureDualArmsPreview(Transform space=null,Pose eye=default,string suffix="desk.png")
         {
             string path = System.Environment.GetEnvironmentVariable("NEURALIFE_DUAL_ARMS_PREVIEW");
             if (string.IsNullOrWhiteSpace(path)) return;
-            if(space) path=System.IO.Path.ChangeExtension(path,"desk.png");
+            if(space) path=System.IO.Path.ChangeExtension(path,suffix);
             var camera = new GameObject("Dual arms evidence camera").AddComponent<Camera>();
             camera.enabled = false;
             camera.clearFlags = CameraClearFlags.SolidColor;
@@ -486,7 +505,7 @@ namespace Neuralife.VirtualHand.Tests
             if (space)
             {
                 camera.orthographic=false;
-                camera.fieldOfView=86;
+                camera.fieldOfView=suffix=="milk.png"?50:86;
                 camera.nearClipPlane=Camera.main.nearClipPlane;
                 camera.transform.SetPositionAndRotation(space.TransformPoint(eye.position),space.rotation*eye.rotation);
             }

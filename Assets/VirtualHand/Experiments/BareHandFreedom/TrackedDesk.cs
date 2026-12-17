@@ -14,14 +14,25 @@ namespace Neuralife.VirtualHand.TrackedTasks
         internal sealed class Contact
         {
             readonly FingerContactStateMachine fsm=new FingerContactStateMachine(.0008f,.0025f,2,1);
-            readonly BimanualGraspCoordinator host=new BimanualGraspCoordinator();
+            readonly BimanualGraspCoordinator host;
+            // Only desk tools use a thumb opposed by another digit after a roll.
+            // Keep shared Pinch/Tripod/Power priorities and all other desks unchanged.
+            static GraspModePolicy[] ToolPolicies()
+            {
+                var modes=GraspModePolicy.Defaults();
+                Array.Resize(ref modes,modes.Length+1);
+                modes[modes.Length-1]=new GraspModePolicy(GraspMode.Pinch,
+                    new[]{FingerContactFinger.Thumb},
+                    new[]{FingerContactFinger.Middle,FingerContactFinger.Ring,FingerContactFinger.Little},1);
+                return modes;
+            }
             readonly Vector3[] normals=new Vector3[5],surface=new Vector3[5];
             readonly float[] gaps=new float[5];
             readonly bool[] blocked=new bool[2];
             readonly Vector3[] centres=new Vector3[2];
             readonly Quaternion[] attitude=new Quaternion[2];
             public readonly float[] projection=new float[2];
-            public readonly float[] clearance=new float[2];
+            public readonly float[] clearance={float.NaN,float.NaN};
             public readonly int[] masks=new int[2];
             public readonly BilateralProp item;
             int owner=-1,previousMask;
@@ -43,8 +54,8 @@ namespace Neuralife.VirtualHand.TrackedTasks
             int simultaneous;
             Quaternion orientation;
             Vector3 offset;
-            bool paired;
-            readonly bool vessel;
+            bool paired,wasThreaded;
+            readonly bool vessel,knife;
             const int Probes=13; // tip centre, then four subdivisions per measured phalanx
             readonly bool[,,] outside=new bool[2,5,Probes];
             readonly Renderer[] walls;
@@ -65,12 +76,14 @@ namespace Neuralife.VirtualHand.TrackedTasks
                 if(blocked[side] || clearance[side]<-HandDisplayContacts.MaxPadPush) return "未握  请松开";
                 return clearance[side]<=.0008f?"未握  请对准":"未握";
             }
-            public Contact(BilateralProp p,bool vessel=false)
+            public Contact(BilateralProp p,bool vessel=false,bool knife=false)
             {
                 item=p;
                 this.vessel=vessel;
+                this.knife=knife;
+                host=new BimanualGraspCoordinator(vessel?ToolPolicies():null);
                 if(!vessel) return;
-                walls=p.Root.GetComponentsInChildren<Renderer>();
+                walls=knife?new[]{p.Profile.colliders[1].GetComponent<Renderer>()}:p.Root.GetComponentsInChildren<Renderer>();
                 original=new MaterialPropertyBlock();
                 walls[0].GetPropertyBlock(original);
                 tint=new MaterialPropertyBlock();
@@ -81,6 +94,11 @@ namespace Neuralife.VirtualHand.TrackedTasks
             {
                 get
                 {
+                    if(knife)
+                    {
+                        float bottom=Mathf.Min(item.Collider.bounds.min.y,item.Profile.colliders[1].bounds.min.y);
+                        return bottom-item.Initial.y+item.Size.y*.5f;
+                    }
                     float cosine=Mathf.Abs((item.Rotation*Vector3.up).y);
                     float extent=cosine*item.Size.y+Mathf.Sqrt(Mathf.Max(0,1-cosine*cosine))*item.Size.x;
                     return item.Position.y-item.Initial.y+(item.Size.y-extent)*.5f;
@@ -100,12 +118,36 @@ namespace Neuralife.VirtualHand.TrackedTasks
                 feedback=state;
                 tint.SetColor("_Color",state==3?new Color(.12f,.83f,.43f):
                     state==2?new Color(.08f,.65f,.98f):new Color(1,.69f,.15f));
+                // Keep the identifying colour of the two vessels in every phase.
+                // Their captions and front volume gauges provide feedback.
+                if(walls.Length>2) return;
                 foreach(var wall in walls) wall.SetPropertyBlock(state==0?original:tint);
             }
 
             // Outer grasp envelope for fingers only. The physical vessel and pour opening stay hollow.
             public float Gap(Vector3 point,float radius,out Vector3 normal)
             {
+                if(knife)
+                {
+                    var inv=Quaternion.Inverse(item.Rotation);
+                    var local=inv*(point-item.Position);
+                    float best=float.PositiveInfinity;
+                    normal=Vector3.zero;
+                    foreach(var col in item.Profile.colliders)
+                    {
+                        var v=local-col.transform.localPosition;
+                        var ext=col.transform.localScale*.5f;
+                        var q=new Vector3(Mathf.Abs(v.x),Mathf.Abs(v.y),Mathf.Abs(v.z))-ext;
+                        var edge=Vector3.Max(q,Vector3.zero);
+                        float gap=edge.magnitude+Mathf.Min(0,Mathf.Max(q.x,Mathf.Max(q.y,q.z)))-radius;
+                        if(gap>=best) continue;
+                        best=gap;
+                        var axis=edge.sqrMagnitude>1e-12f?edge.normalized:
+                            q.x>=q.y && q.x>=q.z?Vector3.right:q.y>=q.z?Vector3.up:Vector3.forward;
+                        normal=item.Rotation*Vector3.Scale(axis,new Vector3(Mathf.Sign(v.x),Mathf.Sign(v.y),Mathf.Sign(v.z)));
+                    }
+                    return best;
+                }
                 if(vessel)
                 {
                     Vector3 up=item.Rotation*Vector3.up;
@@ -179,13 +221,14 @@ namespace Neuralife.VirtualHand.TrackedTasks
                     return;
                 }
                 bool nearPair=false;
+                float coreLimit=knife?.007f:item.Size.x*.25f;
                 var worldToProp=Quaternion.Inverse(item.Rotation);
                 float min=float.MaxValue;
                 int a=-1,b=-1,c=-1;
                 for(int j=0;j<5;j++)
                 {
                     gaps[j]=1;
-                    bool crossed=false;
+                    bool throughCore=false;
                     bool supported=holding && (previousMask&(1<<j))!=0;
                     int count=vessel && chain!=null?Probes:1;
                     for(int k=0;k<count;k++)
@@ -216,16 +259,22 @@ namespace Neuralife.VirtualHand.TrackedTasks
                                 // established pad onto the same side of the shell. A new finger,
                                 // cut through the core, or entry from above is never promoted.
                                 bool sameWall=supported && outside[h,j,k] &&
-                                    gap+radius>=-item.Size.x*.25f &&
+                                    gap+radius>=-coreLimit &&
                                     Vector3.Dot(worldToProp*normal,supportNormals[j])>.5f;
                                 if(!sameWall)
                                 {
                                     outside[h,j,k]=false;
-                                    crossed=true;
+                                    // A single occluded sample may not cancel a different,
+                                    // measured pad on the same wall. Crossing the core still vetoes it.
+                                    if(!supported || gap+radius < -coreLimit ||
+                                        Vector3.Dot(worldToProp*normal,supportNormals[j])<0) throughCore=true;
                                 }
                             }
                             if(gap<-.002f && !outside[h,j,k]) continue;
-                            if(Mathf.Abs(Vector3.Dot(normal,item.Rotation*Vector3.up))>.65f) continue;
+                            var localNormal=worldToProp*normal;
+                            if(Mathf.Abs(localNormal.y)>.65f) continue;
+                            if(knife && (Mathf.Abs(localNormal.z)<.7f ||
+                                (worldToProp*(point-item.Position)).x<-.001f)) continue;
                         }
                         if(gap>=gaps[j]) continue;
                         gaps[j]=gap;
@@ -233,7 +282,7 @@ namespace Neuralife.VirtualHand.TrackedTasks
                         surface[j]=point-normal*(gap+radius);
                     }
                     // A phalanx passing through the shell is not a valid wrap.
-                    if(vessel && crossed) gaps[j]=1;
+                    if(vessel && throughCore) gaps[j]=1;
                     if(tray && Mathf.Abs(item.Root.transform.InverseTransformPoint(surface[j]).x-(h==0?-.115f:.115f))>.023f)
                         gaps[j]=1;
                 }
@@ -386,12 +435,20 @@ namespace Neuralife.VirtualHand.TrackedTasks
                 Phase=GripPhase.Slipped;
                 Resolve(false);
             }
-            public void Drive()
+            public void Drive(bool threaded=false)
             {
-                if(owner<0) return;
+                if(owner<0) { wasThreaded=false; return; }
                 var body=item.Body;
+                // A threaded cap is allowed to turn, but cannot translate. On release
+                // of the joint start the lifting spring at the actual constrained pose.
+                if(wasThreaded && !threaded)
+                {
+                    target=body.position;
+                    offset=Quaternion.Inverse(attitude[owner])*(target-centres[owner]);
+                }
+                wasThreaded=threaded;
                 var delta=target-body.position;
-                if(delta.sqrMagnitude>.025f*.025f)
+                if(!threaded && delta.sqrMagnitude>.025f*.025f)
                 {
                     host.ResetHand((FingerContactHand)owner);
                     if(vessel) { Phase=GripPhase.Slipped; weakSince=-1; }
@@ -413,20 +470,62 @@ namespace Neuralife.VirtualHand.TrackedTasks
                 // turn the vessel or count towards the task. Gravity stays active.
                 var acceleration=Vector3.ClampMagnitude(delta*spring-damper*body.velocity,35);
                 if(weakSince>=0 && !pressureSupport) acceleration*=.75f;
-                body.AddForce(acceleration,ForceMode.Acceleration);
+                if(!threaded) body.AddForce(acceleration,ForceMode.Acceleration);
                 if(weakSince>=0) return;
                 var q=rotation*Quaternion.Inverse(body.rotation);
                 q.ToAngleAxis(out float angle,out Vector3 axis);
                 if(angle>180) angle-=360;
                 var turn=angle==0?Vector3.zero:axis*(angle*Mathf.Deg2Rad);
-                body.AddTorque(Vector3.ClampMagnitude(turn*800-34*body.angularVelocity,150),ForceMode.Acceleration);
+                var torque=turn*800-34*body.angularVelocity;
+                if(threaded) torque=Vector3.Project(torque,body.rotation*Vector3.up);
+                body.AddTorque(Vector3.ClampMagnitude(torque,150),ForceMode.Acceleration);
             }
         }
         readonly List<Contact> objects=new List<Contact>();
         readonly BoxCollider desk;
         readonly TextMesh label;
+        TabletopFeedback feedback;
+        Font taskFont;
         readonly TextWriter log;
         readonly Pose[] palms=new Pose[2];
+        readonly Rigidbody[] supports=new Rigidbody[2];
+
+        // XR Hands local -Y points out of the palm. A palm-up hand provides a
+        // unilateral contact surface, never an owner or a task support bit.
+        void PalmSurface(int h,bool valid,Pose palm)
+        {
+            var support=supports[h];
+            if(!valid || (palm.rotation*Vector3.down).y<.5f)
+            {
+                if(support) support.gameObject.SetActive(false);
+                return;
+            }
+            if(!support)
+            {
+                support=supports[h]=new GameObject("Tracked palm "+h).AddComponent<Rigidbody>();
+                support.isKinematic=true;
+                support.collisionDetectionMode=CollisionDetectionMode.ContinuousSpeculative;
+                var pad=support.gameObject.AddComponent<BoxCollider>();
+                pad.size=new Vector3(.074f,.018f,.084f);
+                pad.contactOffset=.0005f;
+                support.gameObject.SetActive(false);
+            }
+            if(!support.gameObject.activeSelf)
+            {
+                // Do not spawn a collision shape inside an existing rigid body.
+                if(Physics.CheckBox(palm.position,new Vector3(.037f,.009f,.042f),palm.rotation,
+                    Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore)) return;
+                support.transform.SetPositionAndRotation(palm.position,palm.rotation);
+                support.gameObject.SetActive(true);
+            }
+            else if((support.position-palm.position).sqrMagnitude>.06f*.06f)
+                support.gameObject.SetActive(false);
+            else
+            {
+                support.MovePosition(palm.position);
+                support.MoveRotation(palm.rotation);
+            }
+        }
         readonly Vector3[] tips=new Vector3[2];
         readonly bool[] tracked=new bool[2];
         readonly int[] claimed={-1,-1};
@@ -451,7 +550,7 @@ namespace Neuralife.VirtualHand.TrackedTasks
             frame=desk.transform.rotation;
             front=desk.transform.TransformPoint(desk.center+new Vector3(0,desk.size.y*.5f,-desk.size.z*.5f));
             label=new GameObject("Training / touch for 0.8 s").AddComponent<TextMesh>();
-            label.transform.SetPositionAndRotation(front+frame*new Vector3(0,.21f,.39f),frame*Quaternion.Euler(18,0,0));
+            label.transform.SetPositionAndRotation(front+frame*new Vector3(0,.274f,.365f),frame*Quaternion.Euler(18,0,0));
             label.anchor=TextAnchor.MiddleCenter;
             label.alignment=TextAlignment.Center;
             if(font)
@@ -464,8 +563,16 @@ namespace Neuralife.VirtualHand.TrackedTasks
         }
         void Clear()
         {
+            feedback?.Dispose();
+            feedback=null;
             foreach(var c in objects) if(c.caption) Remove(c.caption.transform.parent.gameObject);
             objects.Clear();
+            for(int h=0;h<2;h++) if(supports[h])
+            {
+                supports[h].gameObject.SetActive(false);
+                Remove(supports[h].gameObject);
+                supports[h]=null;
+            }
             Suite?.DestroyAll();
             if(small!=null && small.Root) { small.Root.SetActive(false); Remove(small.Root); }
             small=null;
@@ -480,21 +587,21 @@ namespace Neuralife.VirtualHand.TrackedTasks
         }
         public void Dispose(){ Clear(); if(label) Remove(label.gameObject); }
         // Keep status above the work area and level even when the jug tilts.
-        Text Caption(BilateralProp item)
+        Text Caption(int side)
         {
             var panel=new GameObject("Vessel status",typeof(RectTransform),typeof(Canvas),typeof(Image));
             panel.GetComponent<Canvas>().renderMode=RenderMode.WorldSpace;
             var rect=(RectTransform)panel.transform;
             rect.sizeDelta=new Vector2(420,74);
             rect.localScale=Vector3.one*.00037f;
-            rect.SetPositionAndRotation(item.Initial+frame*new Vector3(item==Suite.Cup?-.036f:.036f,.14f,.105f),frame*Quaternion.Euler(28,0,0));
+            rect.SetPositionAndRotation(front+frame*new Vector3(side==0?-.143f:.143f,.144f,.417f),frame*Quaternion.Euler(28,0,0));
             var bg=panel.GetComponent<Image>();
             bg.raycastTarget=false;
             bg.color=new Color(.018f,.046f,.091f,.94f);
             var text=new GameObject("Grip",typeof(RectTransform),typeof(Text)).GetComponent<Text>();
             text.rectTransform.SetParent(rect,false);
             text.rectTransform.sizeDelta=rect.sizeDelta;
-            text.font=Resources.Load<Font>("Fonts/NotoSansCJK_Subset");
+            text.font=taskFont;
             text.alignment=TextAnchor.MiddleCenter;
             text.fontSize=46;
             text.raycastTarget=false;
@@ -505,6 +612,9 @@ namespace Neuralife.VirtualHand.TrackedTasks
             if(index<0 || index>=names.Length) return;
             Clear();
             Mode=index;
+            status=string.Empty;
+            label.GetComponent<MeshRenderer>().enabled=index>2 || !Application.isPlaying;
+            if(index<=2 && Application.isPlaying) taskFont=Resources.Load<Font>("Fonts/DeskSC");
             Suite=new BilateralTaskSuite(desk,null){SimDeltaTime=Time.fixedDeltaTime};
             Suite.BuildAll();
             Suite.SelectTask((BilateralTaskId)index);
@@ -512,9 +622,11 @@ namespace Neuralife.VirtualHand.TrackedTasks
             {
                 foreach(var p in Suite.ActiveProps)
                 {
-                    var contact=new Contact(p,p==Suite.Cup || p==Suite.Jug);
-                    contact.expectedHand=p==Suite.Jug?1:0;
-                    if(index==0 && Application.isPlaying) contact.caption=Caption(p);
+                    bool tool=p==Suite.Knife;
+                    bool grip=p==Suite.Jug || p==Suite.Cup || p==Suite.Holder || p==Suite.JarGrip || p==Suite.Jar || p==Suite.Lid || tool;
+                    var contact=new Contact(p,grip,tool);
+                    contact.expectedHand=p==Suite.Jug || tool || p==Suite.Lid?1:0;
+                    if(grip && p!=Suite.Jar && Application.isPlaying) contact.caption=Caption(contact.expectedHand);
                     objects.Add(contact);
                 }
             }
@@ -537,6 +649,8 @@ namespace Neuralife.VirtualHand.TrackedTasks
                     tag.transform.localRotation=Quaternion.LookRotation(-normal,Mathf.Abs(normal.y)>.5f?Vector3.forward:Vector3.up);
                 }
             }
+            if(index<=2 && Application.isPlaying)
+                feedback=new TabletopFeedback(Suite,label.transform,taskFont);
             Physics.SyncTransforms();
         }
         internal float TablePush(Vector3 point,float radius)
@@ -554,6 +668,7 @@ namespace Neuralife.VirtualHand.TrackedTasks
         public void Sample(int h,bool valid,Vector3[] fingers,float[] radii,Pose palm,double time,Vector3[] chain=null)
         {
             palms[h]=palm;
+            if(Mode==0) PalmSurface(h,valid && chain!=null,palm);
             tips[h]=fingers[1];
             tracked[h]=valid;
             int active=claimed[h];
@@ -568,8 +683,10 @@ namespace Neuralife.VirtualHand.TrackedTasks
         }
         [Serializable] sealed class Entry
         {
-            public string schema="tracked-training/1",source="XRHands/inferred",status,grip;
-            public int step,mode,id,owner,left,right;
+            public string schema="tracked-training/1",source=Application.isBatchMode?"Unity/batch-simulation":"XRHands/inferred",status,grip;
+            public int step,mode,id,owner,left,right,support;
+            public bool flowing,onTarget,success;
+            public float receivedMl,spilledMl;
             public float leftGapMm,rightGapMm;
             public Vector3 position;
             public Quaternion orientation;
@@ -626,7 +743,7 @@ namespace Neuralife.VirtualHand.TrackedTasks
             foreach(var c in objects)
             {
                 if(!fresh && !double.IsNaN(now)) c.ExpireRecovery(now);
-                c.Drive();
+                c.Drive(c.item==Suite.Lid && Suite.Threaded);
                 c.ShowSupport();
                 if(c.item==Suite.Knife) Suite.ObserveToolGap(c.clearance[0]);
                 if(c.item==Suite.Pen && Suite.Cap.Held)
@@ -644,7 +761,9 @@ namespace Neuralife.VirtualHand.TrackedTasks
             {
                 var p=c.item;
                 log.WriteLine(JsonUtility.ToJson(new Entry{step=step,mode=Mode,id=p.Id,owner=p.Held?(int)p.Holder.Value:-1,
-                    grip=Mode==0?c.Phase.ToString():null,left=c.masks[0],right=c.masks[1],
+                    grip=Mode<=2?c.Phase.ToString():null,left=c.masks[0],right=c.masks[1],
+                    support=p.SupportMask,success=done,flowing=Suite.Flowing,onTarget=Suite.OnTarget,
+                    receivedMl=Suite.MilkInCupL*1000,spilledMl=Suite.MilkSpilledL*1000,
                     leftGapMm=tracked[0]?c.clearance[0]*1000:9999,rightGapMm=tracked[1]?c.clearance[1]*1000:9999,position=p.Position,orientation=p.Rotation,status=status}));
             }
             int button=-1;
@@ -655,12 +774,13 @@ namespace Neuralife.VirtualHand.TrackedTasks
                     button=v.x<-.035f?0:v.x>.035f?2:1;
             }
             if(button!=hover) {hover=button;dwell=0;}
-            if(hover>=0 && (dwell+=Time.fixedDeltaTime)>=.8f)
+            if(hover>=0 && dwell>=0 && (dwell+=Time.fixedDeltaTime)>=.8f)
             {
                 Select((Mode+hover-1+names.Length)%names.Length);
-                dwell=-100;
+                dwell=-1;
                 status="";
             }
+            if(feedback!=null) { feedback.Refresh(hover,dwell); return; }
             var hint=Mode<5?new[]{"Left cup / right jug","Left blue grip / right tool","Left green grip / right lid","Align openings","Hold both ends"}[Mode]:status;
             string Feedback(int h)
             {
@@ -672,7 +792,6 @@ namespace Neuralife.VirtualHand.TrackedTasks
                 foreach(var o in objects) nearest=Mathf.Min(nearest,o.clearance[h]);
                 return nearest< -HandDisplayContacts.MaxPadPush?"OPEN":nearest<=.0008f?"OPPOSE":$"{nearest*1000:F0}mm";
             }
-            if(Mode==0 && !done && Suite.BothSupported) hint=$"{Suite.MilkInCupL*1000:F0} ml   spill {Suite.MilkSpilledL*1000:F0}";
             string hands=Mode==0?"":$"L {Feedback(0)}   R {Feedback(1)}";
             label.text=$"< PREV      RESET      NEXT >\n{Mode+1} / 7   {names[Mode]}   {(done?"OK":hint)}\n{hands}   {(dwell>0?dwell.ToString("F1"):"")}";
         }

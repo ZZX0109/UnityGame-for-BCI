@@ -464,9 +464,9 @@ namespace Neuralife.VirtualHand
             if(training!=null)
             {
                 bool found=input.TryGetJoint(XRHandJointID.Palm,out var palm);
-                if(found && row.valid && training.Mode==0) ReadPhalanges(input,space,phalanges);
+                if(found && row.valid && training.Mode<=2) ReadPhalanges(input,space,phalanges);
                 training.Sample(h,found && row.valid && row.basis=="mapped_pad",points,row.radii,
-                    new Pose(space.TransformPoint(palm.position),space.rotation*palm.rotation),row.t,training.Mode==0?phalanges:null);
+                    new Pose(space.TransformPoint(palm.position),space.rotation*palm.rotation),row.t,training.Mode<=2?phalanges:null);
             }
             if(grip!=null && (row.valid || !valid))
                 grip.Sample(h,row.valid && row.basis=="tip_sphere",points,row.gaps,cup,row.t);
