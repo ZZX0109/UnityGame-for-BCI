@@ -147,6 +147,133 @@ namespace Neuralife.EyeTracking.Tests
             Assert.AreEqual(1,selected);
         }
 
+        static void CapturePanel(Camera camera,string name)
+        {
+            string folder=System.Environment.GetEnvironmentVariable("NL_EYE_SCREEN");
+            if(!string.IsNullOrEmpty(folder))
+            {
+
+                var rt=RenderTexture.GetTemporary(1280,800,24);
+                var old=RenderTexture.active;
+                var before=camera.targetTexture;
+                var tex=new Texture2D(1280,800,TextureFormat.RGB24,false);
+                try
+                {
+                    camera.targetTexture=rt;
+                    camera.Render();
+                    RenderTexture.active=rt;
+                    tex.ReadPixels(new Rect(0,0,1280,800),0,0);
+                    tex.Apply();
+                    File.WriteAllBytes(Path.Combine(folder,name+".png"),tex.EncodeToPNG());
+                }
+                finally
+                {
+                    camera.targetTexture=before;
+                    RenderTexture.active=old;
+                    RenderTexture.ReleaseTemporary(rt);
+                    Object.Destroy(tex);
+                }
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator RestartFromLeftButtonPreservesPanelPose()
+        {
+            yield return Load(Lab);
+            var lab=Object.FindObjectOfType<NeuralifeEyeTrackingLab>();
+            var ui=lab.Board;
+            var camera=lab.sensor.view;
+            var head=camera.transform;
+            lab.sensor.source=GazeSource.OpenXREye;
+            lab.StartAlignment();
+            yield return null;
+            var center=ui.Root.position;
+            var axis=ui.Root.rotation;
+            var facing=head.rotation;
+            for(int attempt=0;attempt<2;attempt++)
+            {
+                head.LookAt(ui.Calibration.Transform);
+                Physics.SyncTransforms();
+                var button=ui.Hit(new Ray(head.position,head.forward));
+                Assert.AreSame(ui.Calibration,button);
+                double start=attempt*3;
+                for(int i=0;i<12;i++)
+                    Assert.False(lab.HandleVrMenu(button,null,false,start+i*.1));
+                Assert.True(lab.HandleVrMenu(button,null,false,start+1.21));
+                head.rotation=facing;
+                lab.HandleVrMenu(null,null,false,start+1.3);
+                float yaw=Quaternion.Angle(axis,ui.Root.rotation);
+                float shift=Vector3.Distance(center,ui.Root.position);
+                Debug.Log($"Restart {attempt+1}: yaw={yaw:F4} deg, translation={shift*1000:F3} mm");
+                Assert.Less(yaw,.01f);
+                Assert.Less(shift,.0001f);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator VrPanelZoomKeepsAllTargetsAndMenusInView()
+        {
+            yield return Load(Lab);
+            var lab=Object.FindObjectOfType<NeuralifeEyeTrackingLab>();
+            var ui=lab.Board;
+            var camera=lab.sensor.view;
+            var head=camera.transform;
+            head.SetPositionAndRotation(new Vector3(.15f,1.55f,-.2f),Quaternion.Euler(0,17,0));
+            var forward=head.rotation;
+            var origin=head.position;
+            lab.CaptureAnchor(true);
+            lab.StartAlignment();
+            yield return null;
+            var center=ui.Root.position;
+            var scale=ui.Root.localScale.x;
+            Assert.AreEqual(.0015f*1.25f,scale,1e-6);
+            Assert.AreEqual(1.8f,Vector3.Distance(origin,center),.0001f);
+            var projection=Matrix4x4.Perspective(90f,1,.05f,10f);
+            Assert.AreEqual(1.25f,NeuralifeEyeTrackingLab.LimitZoom(projection,.033f,1.8f),.001f);
+            projection.m02=.19f;
+            float limited=NeuralifeEyeTrackingLab.LimitZoom(projection,.033f,1.8f);
+            Assert.That(limited,Is.InRange(1f,1.24f));
+            Assert.LessOrEqual(limited*.65f+.033f/1.8f,.81f*.96f+.0001f);
+            var corners=new Vector3[4];
+            ((RectTransform)ui.Root).GetWorldCorners(corners);
+            foreach(float side in new[]{-1f,1f})
+            foreach(var corner in corners)
+            {
+                var v=Quaternion.Inverse(forward)*(corner-origin)-Vector3.right*(side*.033f);
+                Assert.Less(Mathf.Abs(v.x/v.z),.96f);
+                Assert.Less(Mathf.Abs(v.y/v.z),.96f);
+            }
+            var originalFov=camera.fieldOfView;
+            camera.fieldOfView=70;
+            CapturePanel(camera,"eyePanelCalibration");
+            head.LookAt(ui.Calibration.Transform);
+            var ray=new Ray(head.position,head.forward);
+            Physics.SyncTransforms();
+            Assert.AreSame(ui.Calibration,ui.Hit(ray));
+            for(int i=0;i<=12;i++) lab.HandleVrMenu(ui.Calibration,null,false,i*.101);
+            Assert.AreEqual(center,ui.Root.position);
+            Assert.Less(Quaternion.Angle(forward,ui.Root.rotation),.01f);
+            lab.HandleVrMenu(null,null,false,1.5);
+            lab.HandleVrMenu(ui.Source,null,true,2);
+            lab.Switch(EyeTask.Selection);
+            Assert.AreEqual(center,ui.Root.position);
+            head.rotation=forward;
+            yield return null;
+            Physics.SyncTransforms();
+            foreach(var button in ui.Targets.Concat(ui.Tabs).Concat(new[]{ui.Start,ui.Calibration,ui.Method,ui.Value}))
+                Assert.AreSame(button,ui.Hit(new Ray(origin,button.Transform.position-origin)));
+            CapturePanel(camera,"eyePanelSelection");
+            head.LookAt(ui.Method.Transform);
+            ui.Method.Press();
+            Assert.AreEqual(center,ui.Root.position);
+            lab.Switch(EyeTask.NinePoints);
+            ui.Value.Press();
+            Assert.Less(Vector3.Distance(origin+forward*Vector3.forward*2.4f,ui.Root.position),.0001f);
+            Assert.Less(Quaternion.Angle(forward,ui.Root.rotation),.01f);
+            camera.fieldOfView=originalFov;
+            Debug.Log($"VR mock panel: zoom={scale/.0015f:F2}, both eyes in view, edge hit tests passed");
+        }
+
         [UnityTest]
         public IEnumerator VrMenuWithoutControllerAndStartupGate()
         {
@@ -166,31 +293,7 @@ namespace Neuralife.EyeTracking.Tests
             var calibration=ui.Hit(new Ray(from,ui.Calibration.Transform.position-from));
             Assert.AreSame(ui.Calibration,calibration);
             Assert.IsNull(lab.LastFile);
-            string folder=System.Environment.GetEnvironmentVariable("NL_EYE_SCREEN");
-            if(!string.IsNullOrEmpty(folder))
-            {
-                var camera=lab.sensor.view;
-                var rt=RenderTexture.GetTemporary(1280,800,24);
-                var old=RenderTexture.active;
-                var before=camera.targetTexture;
-                var tex=new Texture2D(1280,800,TextureFormat.RGB24,false);
-                try
-                {
-                    camera.targetTexture=rt;
-                    camera.Render();
-                    RenderTexture.active=rt;
-                    tex.ReadPixels(new Rect(0,0,1280,800),0,0);
-                    tex.Apply();
-                    File.WriteAllBytes(Path.Combine(folder,"eye12Preview.png"),tex.EncodeToPNG());
-                }
-                finally
-                {
-                    camera.targetTexture=before;
-                    RenderTexture.active=old;
-                    RenderTexture.ReleaseTemporary(rt);
-                    Object.Destroy(tex);
-                }
-            }
+            CapturePanel(lab.sensor.view,"eye12Preview");
             for(int i=0;i<=11;i++) Assert.False(lab.HandleVrMenu(calibration,null,false,i*.1));
             Assert.True(lab.HandleVrMenu(calibration,null,false,1.21));
             for(int i=13;i<35;i++) Assert.False(lab.HandleVrMenu(calibration,null,false,i*.1));

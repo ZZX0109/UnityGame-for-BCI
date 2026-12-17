@@ -164,7 +164,7 @@ namespace Neuralife.EyeTracking.Editor
             var originalCode = PlayerSettings.Android.bundleVersionCode;
             try
             {
-                if (trial) PlayerSettings.Android.bundleVersionCode=Math.Max(originalCode,2);
+                if (trial) PlayerSettings.Android.bundleVersionCode=Math.Max(originalCode,3);
                 PlayerSettings.productName = trial ? "Neuralife Eye Check" : "Neuralife Eye Lab";
                 PlayerSettings.SetApplicationIdentifier(group, trial ? AppId+".check" : AppId);
                 PlayerSettings.SetScriptingBackend(group, ScriptingImplementation.IL2CPP);
