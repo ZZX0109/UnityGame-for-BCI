@@ -247,8 +247,8 @@ namespace Neuralife.VirtualHand
             measurements.localScale=Vector3.one*.00067f;
             measurements.gameObject.SetActive(true);
             trainingTable.gameObject.SetActive(true);
-            training=new TrackedTasks.TrackedDesk(trainingTable,writer);
             pendingPlacement=false;
+            training=new TrackedTasks.TrackedDesk(trainingTable,writer);
             Debug.Log($"[Training] anchored head={head.position:F3} desk={trainingTable.transform.localPosition:F3} yaw={yaw.eulerAngles.y:F1}");
         }
         void OnEnable()
