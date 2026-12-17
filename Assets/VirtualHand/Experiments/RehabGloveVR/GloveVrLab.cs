@@ -10,7 +10,7 @@ using System.Collections.Generic;
 
 namespace Neuralife.VirtualHand.GloveVR
 {
-    public enum ScreenMode { Setup, Align, Confirm, Live, Paused, Stop, Result, Replay, Settings }
+    public enum ScreenMode { Setup, Align, Confirm, Live, Paused, Stop, Result, Replay, Settings, Grip, Tasks }
     public sealed partial class GloveVrLab : MonoBehaviour
     {
         public Camera head;
@@ -63,7 +63,7 @@ namespace Neuralife.VirtualHand.GloveVR
         float speed=1;
         readonly List<XRInputSubsystem> subsystems=new();
         string Key(int i)=>"Elena-2."+wristMode+"."+i;
-        string FingerKey(int i)=>Key(i)+"."+(OpticalDigits?DigitInput.Optical:digits);
+        string FingerKey(int i)=>OpticalDigits?OptKey(i):Key(i)+"."+digits;
         string FingerFile(int i)=>Path.Combine(Root,FingerKey(i)+".json");
         public void Boot()
         {
@@ -91,7 +91,7 @@ namespace Neuralife.VirtualHand.GloveVR
             rig.Bind(device.Source);
             desk=new VrDesk(this);
             panel=new VrPanel(this);
-            Configure();
+            if(simulation)Configure();else {side=1;QuickGrip(true);}
             #if UNITY_STANDALONE_WIN || UNITY_EDITOR
             if(proof)StartCoroutine(Proof());
             else {
@@ -161,22 +161,56 @@ namespace Neuralife.VirtualHand.GloveVR
         }
         void Clear()
         {
+            window.Reset();
             rig.ClearObservations();device.Flush();segment++;
             foreach(var h in history)h.Reset();
             previous=0;lastInput=now;
+        }
+        readonly CurlWindow window=new();
+        readonly GloveFrame[] preview={GloveFrame.Neutral(SeatedHandSide.Left,0,GloveProvenance.Preset,"preview"),
+            GloveFrame.Neutral(SeatedHandSide.Right,0,GloveProvenance.Preset,"preview")};
+        double previewAt=double.NegativeInfinity;
+        public bool PreviewReady=>now-previewAt<=.15;
+        string OptKey(int i)=>"Elena-2.Optical.fingers."+i;
+        // Explicit initial optical response, independent of the wrist source. Saved personal spans take precedence.
+        internal static FitProfile DefaultResponse(string key)=>new FitProfile{
+            key=key,version="optical-v2",open=new[]{.19f,.05f,.06f,.04f,.04f},
+            closed=new[]{.64f,.76f,.76f,.74f,.72f},middle=new[]{.5f,.5f,.5f,.5f,.5f}};
+        void PreviewFingers(bool fresh){
+            if(!fresh||!OpticalDigits)return;
+            for(int i=0;i<2;i++){
+                if(Follow&&i!=side||page==ScreenMode.Live&&(Dual||i==side))continue;
+                var joints=Optical(i);
+                var value=preview[i];
+                if(!(i==0?optical.LeftFresh:optical.RightFresh)||!joints.IsTracked||
+                   now-joints.UpdatedAt>.15||!VrMath.Optical(joints,value.Bend)){
+                    if(i==side){window.Reset();previewAt=double.NegativeInfinity;}
+                    continue;
+                }
+                if(i==side){previewAt=joints.UpdatedAt;window.Add(previewAt,value.Bend);}
+                var fitProfile=rig.Fit[i];
+                if(fitProfile!=null)for(int j=0;j<5;j++)value.Bend[j]=fitProfile.Normalize(j,value.Bend[j]);
+                Display(i,value);
+                if(Follow)Display(1-i,GloveMirror.Mirror(value,Hand(1-i),1));
+            }
+        }
+        void QuickGrip(bool spatial){
+            task=Exercise.Ball;digits=DigitInput.Optical;contact=spatial;
+            wristMode=spatial?WristInput.Optical:WristInput.Fixed;
+            Configure();Page(ScreenMode.Grip);
         }
         public void Configure()
         {
             if(log!=null)Finish("change");
             timeline?.Dispose();timeline=null;
-            Clear();score=null;Reason="";Aligned=false;sequence=0;lastDynamic=-1;
+            Clear();score=null;Reason="";note="";open=null;previewAt=double.NegativeInfinity;Aligned=false;sequence=0;lastDynamic=-1;
             if(Follow&&Dual)task=Exercise.Ball;
             if((task!=Exercise.Ball&&task!=Exercise.Opposition)||wristMode==WristInput.Fixed)contact=false;
             rig.presentation=task;
             for(int i=0;i<2;i++){
                 var key=Key(i);
                 fit[i]=!proof&&PlayerPrefs.HasKey(key)?JsonUtility.FromJson<WristFit>(PlayerPrefs.GetString(key)):new WristFit{side=i,source=wristMode.ToString()};
-                rig.Fit[i]=null;
+                rig.Fit[i]=OpticalDigits?DefaultResponse(FingerKey(i)):null;
                 if(File.Exists(FingerFile(i))){
                     var f=JsonUtility.FromJson<FitProfile>(File.ReadAllText(FingerFile(i)));
                     if(f.Valid(FingerKey(i)))rig.Fit[i]=f;
@@ -248,6 +282,7 @@ namespace Neuralife.VirtualHand.GloveVR
             if(!Aligned||log!=null||wristMode==WristInput.Fixed&&contact)return false;
             if(digits==DigitInput.Device&&!device.Source.IsConnected){note="设备未连接";return false;}
             if(!simulation&&!poseReady){note="等待头显定位";return false;}
+            if(OpticalDigits&&!PreviewReady){note="先把训练手放到视野中，再确认";return false;}
             if(wristMode==WristInput.Optical&&(!history[side].Latest.valid||Dual&&!history[1-side].Latest.valid)){
                 note="请让手腕进入视野";return false;}
             var info=new SessionInfo{
@@ -279,12 +314,15 @@ namespace Neuralife.VirtualHand.GloveVR
             now=time;sequence++;
             bool fresh=lastDynamic!=optical.DynamicSequence;
             lastDynamic=optical.DynamicSequence;
-            if(lastEpoch!=optical.Epoch&&lastEpoch>=0&&(wristMode==WristInput.Optical||OpticalDigits))Interrupt("epoch");
+            if(lastEpoch!=optical.Epoch&&lastEpoch>=0&&(wristMode==WristInput.Optical||OpticalDigits)){
+                window.Reset();open=null;previewAt=double.NegativeInfinity;Interrupt("epoch");
+            }
             lastEpoch=optical.Epoch;
             if(page==ScreenMode.Result||page==ScreenMode.Replay)return;
             if(page==ScreenMode.Live&&previous>0)DemoTime+=Math.Min(time-previous,.1);
             previous=time;
             Capture(time,fresh);
+            PreviewFingers(fresh);
             if(page!=ScreenMode.Live)return;
             if(wristMode==WristInput.Optical&&(!history[side].Latest.valid||Dual&&!history[1-side].Latest.valid||time-history[side].Latest.time>.15||Dual&&time-history[1-side].Latest.time>.15)){
                 if(fresh||now-lastInput>.15)Interrupt("wrist");return;

@@ -93,8 +93,14 @@ namespace Neuralife.VirtualHand.GloveVR
                 }
             }
             switch(lab.page){
+                case ScreenMode.Grip:
+                    Row(0,"+reach","伸手抓球 · 虚拟接触","stationary","定腕握球 · 只看屈伸");
+                    Row(1,"gripSide","切换手侧 · "+lab.SideName,"settings","五指标定","home","更多训练");break;
+                case ScreenMode.Tasks:
+                    Row(0,"t0","握球训练","t1","单指训练","t2","拇食协同");
+                    Row(1,"t3","固定持杯","t4","双手协作","home","返回");break;
                 case ScreenMode.Setup:
-                    Row(0,"task","项目 · "+lab.NameTask,"side",lab.SideName,"mode",lab.contact?"虚拟接触":"屈伸训练","settings","标定与位置");
+                    Row(0,"task","选择项目","ball","快速握球","side",lab.SideName,"mode",lab.contact?"虚拟接触":"屈伸训练","settings","标定与位置");
                     Row(1,"wrist",lab.WristName,"digits",lab.DigitName,"replay",lab.Last==null?"示例回放":"上次回放","+align","坐姿对齐");break;
                 case ScreenMode.Align:Row(0,"+set","保持面向正前方，确认定位");
                     if(lab.score==null)Row(1,"home","返回");break;
@@ -102,10 +108,10 @@ namespace Neuralife.VirtualHand.GloveVR
                 case ScreenMode.Live:Row(0,"+pause","暂停训练","debug","诊断");break;
                 case ScreenMode.Paused:Row(0,"+resume","确认恢复","align","重新定位","end","结束训练");break;
                 case ScreenMode.Stop:Row(0,"cancel","取消","+stop","确认结束");break;
-                case ScreenMode.Result:Row(0,"home","返回","replay","回放","export","导出记录","+again","再试一次");break;
+                case ScreenMode.Result:Row(0,"home","返回","ball","快速握球","replay","回放","export","导出记录","+again","再试一次");break;
                 case ScreenMode.Replay:Row(0,"freeze","暂停或继续","fast","倍速","repeat","从头回放","home","返回");break;
                 case ScreenMode.Settings:Row(0,"higher","升高","lower","降低","near","拉近","far","推远","resetFit","恢复默认");
-                    Row(1,"fit","标定手腕","open","采集张开","closed","采集握合","example","示例回放","+home","返回");break;
+                    Row(1,"fit","标定手腕","open","采集张开","closed","采集握合","example","示例回放","ball","快速握球","+home","返回");break;
             }
             Draw();
         }
@@ -136,7 +142,7 @@ namespace Neuralife.VirtualHand.GloveVR
         {
             var s=lab.score;
             title.text=lab.page switch{ScreenMode.Paused=>"已暂停",ScreenMode.Result=>"本次结果",ScreenMode.Align=>"坐姿对齐",
-                ScreenMode.Settings=>"位置与标定",ScreenMode.Replay=>"记录回放",_=>lab.NameTask};
+                ScreenMode.Grip=>"快速握球",ScreenMode.Tasks=>"训练项目",ScreenMode.Settings=>"位置与标定",ScreenMode.Replay=>"记录回放",_=>lab.NameTask};
             source.text=lab.page==ScreenMode.Replay?"回放   /   "+lab.SourceName:lab.SourceName;
             prompt.text=lab.Prompt;detail.text=lab.Detail;
             count.text=s==null||lab.page==ScreenMode.Replay?"VR":s.Done+" / "+s.Info.goal;

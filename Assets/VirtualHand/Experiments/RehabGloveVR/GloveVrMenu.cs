@@ -12,6 +12,22 @@ namespace Neuralife.VirtualHand.GloveVR
         public string DigitName=>new[]{"模拟示范","光学估算","手动模拟","只读手套","模拟镜像","光学镜像"}[(int)digits];
         public string SideName=>Dual?"双手":side==1?"右手":"左手";
         public string SourceName=>SideName+"   /   "+WristName+"   /   "+DigitName+(contact?"   /   虚拟接触":"   /   屈伸");
+        static readonly string[] Names={"拇指","食指","中指","环指","小指"};
+        string FingerHint(){
+            int target=Math.Min(score.Done,4),other=-1;
+            var a=bends[side];
+            for(int j=0;j<5;j++)if(j!=target&&a[j]>.2f&&(other<0||a[j]>a[other]))other=j;
+            return other<0?"弯"+Names[target]+"至 55%，保持 1 秒":"弯"+Names[target]+"，放松"+Names[other]+"至 20% 以下";
+        }
+        string FingerLevels(){
+            var a=bends[side];
+            string levels="";
+            for(int j=0;j<5;j++){
+                bool pad=page==ScreenMode.Live&&contact&&(score.Support.Mask&(1<<j))!=0;
+                levels+=(pad?" ●":"  ")+Names[j][0]+Mathf.RoundToInt(100*a[j])+"%";
+            }
+            return levels;
+        }
         public string Prompt
         {
             get{
@@ -22,20 +38,28 @@ namespace Neuralife.VirtualHand.GloveVR
                     "pause"=>"恢复时请先张开手掌","origin"=>"请重新对齐座位",_=>"输入已中断，请确认来源后恢复"};
                 if(page==ScreenMode.Result)return "已完成 "+score.Done+" / "+score.Info.goal+"    中断 "+score.Interruptions+" 次";
                 if(page==ScreenMode.Replay)return "历史回放   "+clock.ToString("F1")+" s    "+speed+"×    "+timeline.Session.Done+" 次";
+                if(page==ScreenMode.Grip)return "低头看桌上的球，头向停留选择握球方式";
+                if(page==ScreenMode.Tasks)return "选择训练项目";
+                if(page==ScreenMode.Settings&&OpticalDigits)return "手型保持半秒，先采集张开，再采集握合";
                 if(page==ScreenMode.Settings)return "掌心朝下，手腕放在同侧标志上方约 6 厘米";
                 if(page==ScreenMode.Align)return "平视前方，对齐后桌面保持固定";
                 if(page==ScreenMode.Stop)return "保留已完成次数并结束本次训练？";
                 if(page==ScreenMode.Confirm)return "确认手侧和来源后开始";
                 if(page!=ScreenMode.Live)return digits==DigitInput.Device&&!device.Source.IsConnected?"只读设备未连接":contact?"先离开球面，再形成对向支撑":"选择手侧和输入，再对齐座位";
+                if(score.Stage==Phase.Approach&&task==Exercise.Finger)return FingerHint();
                 if(score.Stage==Phase.Approach&&score.Feedback!="")return score.Feedback;
+                if(score.Stage==Phase.Open&&task==Exercise.Finger){
+                    var a=bends[side];int max=0;
+                    for(int j=1;j<5;j++)if(a[j]>a[max])max=j;
+                    return a[max]>.25f?"先放松"+Names[max]+"至 25% 以下":"请保持张开";
+                }
                 if(score.Stage==Phase.Open)return contact?"请先与球分离":"请张开手掌";
                 if(score.Stage==Phase.Release||score.Stage==Phase.Confirm)return contact?"请与球分离":"松开并保持";
                 if(score.Stage==Phase.Hold)return "保持动作   "+score.Held.ToString("F1")+" / 1 秒";
                 if(contact)return score.Support.Mask==0?"靠近固定球":"请用拇指与其余手指对握";
-                if(task==Exercise.Finger)return "仅弯曲"+new[]{"拇指","食指","中指","环指","小指"}[Math.Min(score.Done,4)];
                 if(task==Exercise.Opposition)return "只弯拇指和食指";
                 if(task==Exercise.Cup)return score.Feedback+"   45% – 85%";
-                return Dual?"请同时握合双手":"握合并保持";
+                return Dual?"请同时握合双手":"五指平均握合至 60%，保持 1 秒";
             }
         }
         public string Detail{
@@ -43,8 +67,13 @@ namespace Neuralife.VirtualHand.GloveVR
                 if(page==ScreenMode.Replay)return timeline.Info.id==Path.GetFileName(playbackFolder)&&playbackFolder.Contains("Samples")?"随包模拟示例 · 不计新成绩":"历史记录 · 不计新成绩";
                 if(page==ScreenMode.Live&&debug)return $"腕 {history[side].Latest.seq}   指 {liveWrites}   代次 {origin}   间距 {desk.Gap:F2} mm";
                 if(Follow)return "蓝色为镜像目标，位置示意 · 对侧未测量";
-                if(page==ScreenMode.Live&&task==Exercise.Finger)return "拇   食   中   环   小      "+string.Join("    ",Array.ConvertAll(bends[side],x=>x.ToString("P0")));
-                if(page==ScreenMode.Live&&contact)return $"固定目标   ·   拇 食 中 环 小    {string.Join(" ",Array.ConvertAll(new[]{1,2,4,8,16},b=>(score.Support.Mask&b)==0?"○":"●"))}";
+                if(OpticalDigits&&(page==ScreenMode.Grip||page==ScreenMode.Confirm||page==ScreenMode.Align||page==ScreenMode.Settings)){
+                    if(!PreviewReady)return "未看清"+SideName+"五指，请把整只手放进视野";
+                    return (rig.Fit[side]?.version=="optical-v2"?"预设":"已标定")+FingerLevels();
+                }
+                if(page==ScreenMode.Live&&task==Exercise.Finger)return FingerLevels();
+                if(page==ScreenMode.Live&&contact)return "● 接触"+FingerLevels();
+                if(page==ScreenMode.Live&&task==Exercise.Ball)return "平均 "+Mathf.RoundToInt(ExerciseSession.Mean(bends[side])*100)+"%"+FingerLevels();
                 if(page==ScreenMode.Live&&Dual)return $"共同保持 {score.Held:F1} s    差值 {score.Difference:P0}   时差 {score.Skew*1000:F0} ms";
                 if(page==ScreenMode.Settings&&wristMode==WristInput.Optical&&history[side].Latest.valid){
                     var p=desk.Mark(side);var q=desk.root.rotation*Quaternion.Euler(0,side==1?-12:12,0);
@@ -105,18 +134,27 @@ namespace Neuralife.VirtualHand.GloveVR
         void FitDigits(bool closed)
         {
             if(!OpticalDigits||!Optical(side).IsTracked||now-Optical(side).UpdatedAt>.15){note="请选光学手指并完整展示手掌";return;}
-            var a=new float[5];if(!VrMath.Optical(Optical(side),a)){note="手指被遮挡";return;}
+            if(!window.Read(now,out var a)){note="保持手型半秒再采集";return;}
+            window.Reset();
+            if(!closed)for(int i=0;i<5;i++)if(a[i]>.35f){note="请再伸展"+Names[i]+"，重新采集张开";return;}
             if(!closed){open=a;openKey=FingerKey(side);note="已采集张开，请握合";return;}
             if(open==null||openKey!=FingerKey(side)){note="请先采集张开";return;}
+            for(int i=0;i<5;i++)if(a[i]-open[i]<.25f){note=Names[i]+"跨度不足，请重新握合";return;}
             var fitDraft=new FitProfile{key=openKey,version=Guid.NewGuid().ToString("N"),open=open,closed=a};
-            try{rig.Fit[side]=CalibrationStore.Commit(FingerFile(side),openKey,fitDraft);note="五指范围已保存";}
+            try{rig.Fit[side]=CalibrationStore.CommitOptical(FingerFile(side),openKey,fitDraft);open=null;note="五指范围已保存";}
             catch(InvalidDataException){note="标定跨度不足，请重新采集";}
         }
         public void Act(string key)
         {
             note="";
             switch(key){
-                case "task":task=(Exercise)(((int)task+1)%5);if(Dual&&Follow)digits=DigitInput.Demo;Configure();break;
+                case "ball":QuickGrip(true);break;
+                case "gripSide":side=1-side;QuickGrip(true);break;
+                case "reach":QuickGrip(true);Page(ScreenMode.Align);break;
+                case "stationary":QuickGrip(false);Page(ScreenMode.Align);break;
+                case "task":Page(ScreenMode.Tasks);break;
+                case "t0":case "t1":case "t2":case "t3":case "t4":
+                    task=(Exercise)(key[1]-'0');if(Dual&&Follow)digits=DigitInput.Demo;Configure();break;
                 case "side":side=1-side;Configure();break;
                 case "mode":if(wristMode==WristInput.Fixed||task!=Exercise.Ball&&task!=Exercise.Opposition){note="当前仅支持屈伸";return;}
                     contact=!contact;Configure();break;
@@ -143,7 +181,7 @@ namespace Neuralife.VirtualHand.GloveVR
                 case "fit":FitWrist();break;
                 case "open":FitDigits(false);break;
                 case "closed":FitDigits(true);break;
-                case "resetFit":PlayerPrefs.DeleteKey(Key(side));rig.Fit[side]=null;fit[side]=new WristFit{side=side,source=wristMode.ToString()};
+                case "resetFit":PlayerPrefs.DeleteKey(Key(side));open=null;window.Reset();rig.Fit[side]=OpticalDigits?DefaultResponse(FingerKey(side)):null;fit[side]=new WristFit{side=side,source=wristMode.ToString()};
                     if(File.Exists(FingerFile(side)))File.Move(FingerFile(side),FingerFile(side)+"."+DateTime.UtcNow.Ticks+".bak");note="已恢复默认标定";break;
                 case "replay":Replay(Last??VrRecord.Sample(exampleData,Root));break;
                 case "example":Replay(VrRecord.Sample(exampleData,Root));break;

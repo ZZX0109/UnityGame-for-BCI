@@ -132,7 +132,7 @@ namespace Neuralife.VirtualHand.GloveVR
                 Finish("simulated-adapter");Setup(Exercise.Ball,false,DigitInput.Optical,1,WristInput.Optical);
                 optical.DynamicSequence++;Feed(1,now+.02,true);Tick(.02);Expect(Begin(),"optical");
                 optical.DynamicSequence++;Feed(1,now+.02,true);Tick(.02);
-                Expect(bends[1].SequenceEqual(open)&&liveWrites==1,"residual");Finish("simulated-joints");
+                Expect(Enumerable.Range(0,5).All(i=>Mathf.Abs(bends[1][i]-rig.Fit[1].Normalize(i,open[i]))<1e-5f)&&liveWrites==1,"residual");Finish("simulated-joints");
             }finally{device.Source.Disconnect();}
         }
         void Cadence(){
@@ -327,6 +327,40 @@ namespace Neuralife.VirtualHand.GloveVR
             Test("incomplete",()=>{Setup();Expect(Begin(),"partial");Tick();var path=log.Folder+".part";log.Dispose();log=null;
                 Expect(SessionFiles.Recover(Root)>0&&File.Exists(path+"/incomplete.txt"),"recover");
                 try{VrRecord.Review(path);throw new Exception("incomplete accepted");}catch(IOException){}});
+            Test("Grip menu",()=>{
+                Setup();DwellOn("task");DwellOn("t1");Expect(task==Exercise.Finger&&!desk.ball.gameObject.activeSelf,"finger");
+                DwellOn("ball");
+                void Hands(){optical.DynamicSequence++;Feed(1,now+.02,true);Tick(.02);}
+                Hands();Expect(page==ScreenMode.Grip&&contact&&desk.ball.gameObject.activeSelf&&PreviewReady&&score==null,"entry");
+                Photo("entry");
+                foreach(var key in new[]{"stationary","reach"}){
+                    Act("ball");DwellOn(key);DwellOn("set");Hands();
+                    Expect(contact==(key=="reach")&&OpticalDigits&&desk.ball.gameObject.activeSelf,"ball mode");
+                    DwellOn("begin");Hands();Expect(page==ScreenMode.Live&&liveWrites==1,"start");
+                    Finish("preview");
+                }
+            });
+            Test("Optical response",()=>{
+                var f=DefaultResponse("check");
+                float Mean(float[] a)=>a.Select((x,i)=>f.Normalize(i,x)).Average();
+                Expect(f.Valid("check")&&Mean(new[]{.51f,.67f,.64f,.58f,.50f})>.60f&&
+                    Mean(new[]{.22f,.09f,.09f,.07f,.06f})<.20f&&f.Normalize(0,.26f)<.2f,"range");
+                var w=new CurlWindow();
+                for(int i=0;i<20;i++)w.Add(0,f.open);
+                Expect(!w.Read(0,out _),"duplicate");
+                for(int i=1;i<20;i++)w.Add(i*.02,f.open);
+                Expect(w.Read(.39,out var m)&&m.SequenceEqual(f.open)&&!w.Read(.6,out _),"fresh");
+                w.Add(.4,f.closed);Expect(!w.Read(.41,out _),"unstable");
+                w.Add(.8,f.closed);Expect(!w.Read(.81,out _),"gap");
+                f.closed[4]=.49f;CalibrationStore.CommitOptical(Root+"/fixture-fit.json","check",f);
+                f.closed[4]=.20f;
+                try{CalibrationStore.CommitOptical(Root+"/fixture-fit.json","check",f);throw new Exception("span");}
+                catch(InvalidDataException){}
+                const string trial="1,-1,0.4,1,2,3,4,complete,5,6,7,8,9,10,11,,-1,,12,13,14,15,16";
+                Expect(ReplayAudit.SameVrTrial(trial.Replace("0.4","0.4000000001"),trial)&&
+                    !ReplayAudit.SameVrTrial(trial.Replace("complete","lost"),trial)&&
+                    !ReplayAudit.SameVrTrial(trial.Replace("0.4","0.401"),trial),"trial tolerance");
+            });
             Note("finished failures="+failed);
             Application.Quit(failed==0?0:2);
         }

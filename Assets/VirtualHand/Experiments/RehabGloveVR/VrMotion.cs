@@ -139,6 +139,46 @@ namespace Neuralife.VirtualHand.GloveVR
             translation=delta;rotation=q;return true;
         }
     }
+    // A short stationary observation, independent of display refresh and head dwell time.
+    internal sealed class CurlWindow
+    {
+        const int N=64;
+        readonly double[] ts=new double[N];
+        readonly float[,] samples=new float[N,5];
+        int pos,count;
+        public void Reset(){count=pos=0;}
+        public void Add(double t,float[] raw)
+        {
+            if(!double.IsFinite(t)||raw==null||raw.Length!=5){Reset();return;}
+            if(count>0){
+                var dt=t-ts[(pos+N-1)%N];
+                if(dt<=0)return;
+                if(dt>.1)Reset();
+            }
+            for(int i=0;i<5;i++){
+                if(!(raw[i]>=0&&raw[i]<=1)){Reset();return;}
+                samples[pos,i]=raw[i];
+            }
+            ts[pos]=t;pos=(pos+1)%N;count=Math.Min(count+1,N);
+        }
+        public bool Read(double time,out float[] median)
+        {
+            median=new float[5];
+            if(count<8||time<ts[(pos+N-1)%N]||time-ts[(pos+N-1)%N]>.12)return false;
+            int n=0;
+            while(n<count&&time-ts[(pos+N-1-n)%N]<=.45)n++;
+            if(n<8||ts[(pos+N-1)%N]-ts[(pos+N-n)%N]<.25)return false;
+            float[] values=new float[n];
+            for(int i=0;i<5;i++){
+                for(int j=0;j<n;j++)values[j]=samples[(pos+N-1-j)%N,i];
+                Array.Sort(values);
+                if(values[n-1-n/10]-values[n/10]>.09f)return false;
+                median[i]=values[n/2];
+                if(Mathf.Abs(samples[(pos+N-1)%N,i]-median[i])>.09f)return false;
+            }
+            return true;
+        }
+    }
     public static class VrMath
     {
         public static Pose Anchor(Pose head,float below,float distance)

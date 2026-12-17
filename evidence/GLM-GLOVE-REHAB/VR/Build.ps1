@@ -32,4 +32,7 @@ try{
     }
 }
 Select-String -Path $log -Pattern '^VRLAB |^PICO bare-hand test built'|ForEach-Object {$_.Line}
-if($Action -eq 'Android'){Get-FileHash "$out/NeuralifeGloveVR.apk" -Algorithm SHA256}
+if($Action -eq 'Android'){
+    $apk=if($env:NEURALIFE_GRIP_TEST -eq '1'){'NeuralifeGripVR.apk'}else{'NeuralifeGloveVR.apk'}
+    Get-FileHash "$out/$apk" -Algorithm SHA256
+}

@@ -109,9 +109,13 @@ namespace Neuralife.VirtualHand.RehabGlove
             key=f.key, version=f.version, open=(float[])f.open?.Clone(), closed=(float[])f.closed?.Clone(),
             middle=(float[])f.middle?.Clone()
         };
-        public static FitProfile Commit(string path,string key,FitProfile draft)
+        public static FitProfile Commit(string path,string key,FitProfile draft)=>Save(path,key,draft,false);
+        internal static FitProfile CommitOptical(string path,string key,FitProfile draft)=>Save(path,key,draft,true);
+        static FitProfile Save(string path,string key,FitProfile draft,bool optical)
         {
-            if (draft==null || !draft.Valid(key) || Array.Exists(draft.open,x=>x>.35f) || Array.Exists(draft.closed,x=>x<.55f))
+            // A smaller optical excursion can still be valid. Valid() requires >=0.25 span on every finger.
+            if (draft==null || !draft.Valid(key) || Array.Exists(draft.open,x=>x>.35f) ||
+                (!optical && Array.Exists(draft.closed,x=>x<.55f)))
                 throw new InvalidDataException("标定跨度不足");
             Directory.CreateDirectory(Path.GetDirectoryName(path));
             string temp=path+"."+Guid.NewGuid().ToString("N")+".part";

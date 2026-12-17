@@ -8,6 +8,22 @@ namespace Neuralife.VirtualHand.RehabGlove
     // Verify file integrity first, then reproduce the observation path independently of the display columns.
     sealed class ReplayAudit : IDisposable
     {
+        // Mono and IL2CPP can differ in the last digits of round-trip numeric fields.
+        // Keep the schema, identifiers, missing values, outcomes and file hashes strict.
+        internal static bool SameVrTrial(string row,string expected)
+        {
+            if(row==null)return false;
+            var a=row.Split(',');var b=expected.Split(',');
+            if(a.Length!=23||b.Length!=23)return false;
+            for(int i=0;i<23;i++){
+                if(a[i]==b[i])continue;
+                if(i==0||i==1||i==7||i==16||a[i]==""||b[i]=="")return false;
+                if(!double.TryParse(a[i],NumberStyles.Float,CultureInfo.InvariantCulture,out double x)||
+                   !double.TryParse(b[i],NumberStyles.Float,CultureInfo.InvariantCulture,out double y)||
+                   !double.IsFinite(x)||!double.IsFinite(y)||Math.Abs(x-y)>1e-8)return false;
+            }
+            return true;
+        }
         readonly ExerciseSession score;
         SessionInfo Info=>score.Info;
         readonly ObservationPipeline pipeline;
@@ -167,8 +183,10 @@ namespace Neuralife.VirtualHand.RehabGlove
                 Check(result.rawSpan?.Length==5,"result.json",1,"span");
                 for(int i=0;i<5;i++)Check(Math.Abs(m.Rom[i]-result.rawSpan[i])<1e-5,"result.json",1,"span "+i);
             }
-            foreach(var trial in score.Ledger.Rows)
-                Check(trials.ReadLine()==trial.Csv(),"trials.csv",trial.id+1,trial.Csv());
+            foreach(var trial in score.Ledger.Rows){
+                var row=trials.ReadLine();var wanted=trial.Csv();
+                Check(row==wanted||Info.geometry=="vr-fixed-1"&&SameVrTrial(row,wanted),"trials.csv",trial.id+1,wanted);
+            }
             Check(trials.ReadLine()==null,"trials.csv",result.attempts+2,"end of trials");
         }
     }
