@@ -326,7 +326,9 @@ namespace Neuralife.VirtualHand.TrackedTasks
             var profile=root.AddComponent<PhysicalGraspBody>();
             profile.objectId=id;
             profile.body=root.AddComponent<Rigidbody>();
-            if(name=="Bilateral Knife") profile.body.collisionDetectionMode=CollisionDetectionMode.ContinuousDynamic;
+            bool pouring=name=="Bilateral Cup" || name=="Bilateral MilkJug";
+            if(pouring || name=="Bilateral Potato" || name=="Bilateral Knife")
+                profile.body.collisionDetectionMode=CollisionDetectionMode.ContinuousDynamic;
             profile.colliders=colliders.ToArray();
             profile.massKg=profile.body.mass=.035f;
             profile.linearSpring=1600f;

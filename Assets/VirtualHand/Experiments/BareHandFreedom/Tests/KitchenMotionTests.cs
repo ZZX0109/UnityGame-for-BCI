@@ -197,6 +197,135 @@ namespace Neuralife.VirtualHand
             Assert.False(s.Jug.Held);
         }
 
+        [TestCase(true)]
+        [TestCase(false)]
+        public void SidewaysCupMeetsVerticalPalmOnlyWhileTracked(bool tracked)
+        {
+            var cup=s.Cup;
+            // Start on the side, rolling across the table towards the edge of the hand.
+            var start=cup.Initial+Vector3.down*.0125f;
+            cup.Body.rotation=Quaternion.Euler(90,0,0);
+            cup.Body.position=start;
+            cup.Body.velocity=Vector3.right*.65f;
+            cup.Body.angularVelocity=Vector3.back*7;
+            var wall=start+Vector3.right*.135f;
+            for(int i=0;i<34;i++)
+            {
+                for(int j=0;j<5;j++) tips[j]=wall+Vector3.up*.15f;
+                for(int j=0;j<15;j++) chain[j]=tips[j/3]+Vector3.up*(j%3+1)*.018f;
+                desk.Sample(0,tracked || i==0,tips,pads,new Pose(wall,Quaternion.Euler(0,0,90)),step*Dt,chain);
+                Sim();
+                Assert.False(cup.Held || s.PourSuccess);
+                if(tracked) Assert.Less(cup.Position.x,wall.x-.043f,"cup passed through palm at "+i);
+            }
+            Assert.Greater(cup.Position.x-start.x,tracked?.055f:.145f);
+        }
+
+        [TestCase(true)]
+        [TestCase(false)]
+        public void RollingPotatoMeetsSingleIndexWithoutOwnership(bool tracked)
+        {
+            desk.Select(1);
+            var potato=s.Potato;
+            potato.Body.velocity=Vector3.left*.48f;
+            potato.Body.angularVelocity=Vector3.forward*7;
+            var finger=potato.Initial+Vector3.left*.075f;
+            float farthest=0;
+            for(int i=0;i<24;i++)
+            {
+                for(int f=0;f<5;f++)
+                {
+                    tips[f]=f==1?finger-Vector3.forward*.026f:finger+Vector3.up*.14f;
+                    for(int k=0;k<3;k++) chain[f*3+k]=tips[f]+Vector3.forward*(k+1)*.018f;
+                }
+                desk.Sample(1,tracked,tips,pads,new Pose(finger+Vector3.forward*.13f,Quaternion.identity),step*Dt,chain);
+                Sim();
+                farthest=Mathf.Max(farthest,potato.Initial.x-potato.Position.x);
+                Assert.False(potato.Held || s.Knife.Held);
+                Assert.Zero(s.SliceThicknessesM.Count);
+            }
+            if(tracked) Assert.That(farthest,Is.InRange(.025f,.038f));
+            else Assert.Greater(farthest,.08f);
+        }
+
+        [Test] public void SubstituteDigitMustDebounceBeforePouring()
+        {
+            var p=s.Jug.Initial;
+            void Grip(float pressure,int digit)
+            {
+                Input(1,p,Quaternion.identity,.045f-pressure,digit);
+                Sim();
+            }
+            Grip(-.02f,1);
+            Grip(.002f,1);Grip(.002f,1);
+            Assert.True(s.Jug.Held && s.Jug.SupportMask==3);
+            Grip(.002f,2);
+            Assert.True(s.Jug.Held);
+            Assert.Zero(s.Jug.SupportMask);
+            Assert.False(s.Flowing);
+            Grip(.002f,2);
+            Assert.True(s.Jug.Held && s.Jug.SupportMask==5);
+            Grip(-.03f,2);
+            Assert.False(s.Jug.Held);
+        }
+
+        [Test] public void JugDroppedObliquelyCannotInterlockWithCup()
+        {
+            // Initial geometry in metres from an oblique just-released jug. Once
+            // released neither body is constrained or moved by the test.
+            var cup=s.Cup;
+            var jug=s.Jug;
+            cup.Body.rotation=Quaternion.Euler(-5,20,0);
+            jug.Body.position=cup.Initial+new Vector3(.030f,.114f,.035f);
+            jug.Body.rotation=Quaternion.Euler(-14,-14,14);
+            jug.Body.velocity=Vector3.down*.45f;
+            Physics.SyncTransforms();
+            float worst=0;
+            bool collided=false;
+            for(int i=0;i<36;i++)
+            {
+                Sim();
+                collided|=cup.Body.velocity.sqrMagnitude>.0025f;
+                foreach(var a in cup.Profile.colliders)
+                foreach(var b in jug.Profile.colliders)
+                {
+                    if(!a.bounds.Intersects(b.bounds)) continue;
+                    if(Physics.ComputePenetration(a,a.transform.position,a.transform.rotation,
+                        b,b.transform.position,b.transform.rotation,out _,out float depth))
+                        worst=Mathf.Max(worst,depth);
+                }
+                Assert.False(cup.Held || jug.Held || s.PourSuccess);
+            }
+            Assert.True(collided,"the falling jug must transfer momentum to the cup");
+            Assert.Less(worst,.002f,"penetration approaching the 3 mm wall thickness");
+        }
+
+        [Test] public void RollWithoutOppositionCannotAcquireOrHoldIndefinitely()
+        {
+            var p=s.Jug.Initial;
+            void Tick(float angle,float radius)
+            {
+                for(int f=0;f<5;f++)
+                {
+                    var axis=Quaternion.Euler(0,f==0?0:angle,0)*Vector3.forward;
+                    tips[f]=p+(f<2?axis*radius:Vector3.up*.18f);
+                    for(int k=0;k<3;k++) chain[f*3+k]=tips[f]+axis*((k+1)*.016f);
+                }
+                desk.Sample(1,true,tips,pads,new Pose(p,Quaternion.identity),step*Dt,chain);
+                Sim();
+            }
+            Tick(109,.08f); Tick(109,.049f); Tick(109,.049f);
+            Assert.False(s.Jug.Held);
+            Tick(126,.049f); Tick(126,.049f);
+            Assert.True(s.Jug.Held);
+            Tick(109,.049f);
+            Assert.True(s.Jug.Held);
+            Assert.Zero(s.Jug.SupportMask);
+            Assert.False(s.Flowing);
+            for(int i=0;i<4;i++) Tick(109,.049f);
+            Assert.False(s.Jug.Held);
+        }
+
         [Test] public void UpturnedHandsCatchWithoutOwningAndWithdrawalDrops()
         {
             var centre=s.Jug.Initial;

@@ -65,8 +65,8 @@ namespace Neuralife.VirtualHand
                 a?.Constrain(Desk,trackingSpace,left.UpdatedAt);
                 b?.Constrain(Desk,trackingSpace,right.UpdatedAt);
             }
-            if (a != null) _left.Apply(wristsOnly);
-            if (b != null) _right.Apply(wristsOnly);
+            if (a != null) _left.Apply(wristsOnly,Desk);
+            if (b != null) _right.Apply(wristsOnly,Desk);
             MappingMs = (float)((Time.realtimeSinceStartupAsDouble - start) * 1000);
         }
 
@@ -287,7 +287,7 @@ namespace Neuralife.VirtualHand
                 return _fingers.Contacts;
             }
 
-            internal void Apply(bool shortWrist)
+            internal void Apply(bool shortWrist,TrackedTasks.TrackedDesk desk)
             {
                 Quaternion palmWorld = _space.rotation * palm.rotation;
                 Quaternion wristRotation = palmWorld * _wristInPalm;
@@ -304,6 +304,19 @@ namespace Neuralife.VirtualHand
 
                 Vector3 upper = (solved.ElbowPositionMeters - shoulder).normalized;
                 Vector3 lower = (solved.SolvedWristPositionMeters - solved.ElbowPositionMeters).normalized;
+                // In the wrist-only view the 71 mm forearm segment must clear the table
+                // too. Change the untracked forearm slope, never the measured grip.
+                if(shortWrist && desk!=null && desk.Mode<=2)
+                {
+                    var end=wristTarget-lower*.062f;
+                    float rise=desk.TablePush(end,.032f);
+                    if(rise>0)
+                    {
+                        float y=Mathf.Clamp(lower.y-rise/.062f,-.98f,.98f);
+                        var flat=Vector3.ProjectOnPlane(lower,Vector3.up).normalized;
+                        if(flat.sqrMagnitude>.5f) lower=flat*Mathf.Sqrt(1-y*y)+Vector3.up*y;
+                    }
+                }
                 Vector3 normal = Vector3.Cross(upper, lower);
                 if (normal.sqrMagnitude < 0.0001f)
                     normal = Vector3.ProjectOnPlane(_rig.TransformDirection(_bendNormal), lower);

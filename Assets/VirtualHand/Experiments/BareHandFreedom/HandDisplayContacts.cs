@@ -16,6 +16,9 @@ namespace Neuralife.VirtualHand
         internal static float PadRadius(int finger,float width) =>
             Radii[finger]*Mathf.Clamp(width/.062f,.65f,1.4f)*.95f;
 
+        internal static float SegmentRadius(float pad,int fromTip) =>
+            pad*(fromTip==0?1:fromTip==1?1/.95f:1.1f/.95f);
+
         struct Capsule
         {
             public Vector3 a, b;
@@ -46,7 +49,7 @@ namespace Neuralife.VirtualHand
                 for (int k = 0; k < 3; k++)
                 {
                     Vector3 a = p[first+k].position, b = p[first+k+1].position;
-                    float r = Radii[f] * scale * (k == 0 ? 1.1f : k == 2 ? .95f : 1);
+                    float r = SegmentRadius(Radii[f]*scale*.95f,2-k);
                     // XR tips mark the skin end, not the centre of a spherical cap.
                     if (k == 2) b = Vector3.MoveTowards(b, a, r * .85f);
                     segments[f*3+k] = new Capsule { a = a, b = b, r = r, finger = f };
@@ -132,7 +135,20 @@ namespace Neuralife.VirtualHand
         internal void Constrain(TrackedTasks.TrackedDesk desk,Transform space,double sampleTime=double.NaN)
         {
             onDesk=true;
+            // The wrist rim extends below the metacarpal capsules in a side grip.
             float lift=0;
+            if(desk.Mode<=2)
+            {
+                var wrist=BeforeDisplay[0].position;
+                var across=BeforeDisplay[22].position-BeforeDisplay[7].position;
+                if(across.sqrMagnitude>.001f)
+                {
+                    var localUp=space.InverseTransformDirection(Vector3.up);
+                    float lateral=Mathf.Abs(Vector3.Dot(localUp,across.normalized));
+                    float radius=Mathf.Lerp(.032f,.036f,lateral*lateral);
+                    lift=desk.TablePush(space.TransformPoint(wrist+WristOffset),radius);
+                }
+            }
             for(int i=0;i<segments.Length;i++)
             {
                 var s=segments[i];
@@ -146,9 +162,9 @@ namespace Neuralife.VirtualHand
                 var shift=space.InverseTransformVector(Vector3.up*lift);
                 for(int i=0;i<delta.Length;i++) delta[i]+=shift;
             }
-            if(desk.Mode==0 || desk.Mode==2)
+            if(desk.Mode<=2)
             {
-                SolveVessels(desk,space,sampleTime);
+                SolveSurfaces(desk,space,sampleTime);
                 return;
             }
             for(int f=0;f<5;f++)
@@ -222,17 +238,30 @@ namespace Neuralife.VirtualHand
             }
         }
 
+        internal static float BoxGap(Vector3 v,Vector3 half,out Vector3 normal)
+        {
+            var q=new Vector3(Mathf.Abs(v.x),Mathf.Abs(v.y),Mathf.Abs(v.z))-half;
+            var edge=Vector3.Max(q,Vector3.zero);
+            var axis=edge.sqrMagnitude>1e-12f?edge.normalized:
+                q.x>=q.y && q.x>=q.z?Vector3.right:q.y>=q.z?Vector3.up:Vector3.forward;
+            normal=Vector3.Scale(axis,new Vector3(Mathf.Sign(v.x),Mathf.Sign(v.y),Mathf.Sign(v.z)));
+            return edge.magnitude+Mathf.Min(0,Mathf.Max(q.x,Mathf.Max(q.y,q.z)));
+        }
+
         // Solve in tracking space. Each base stays attached to the hand while
         // the entire digit swings around it. Never use these poses for ownership.
         struct Wall
         {
             public Vector3 centre,axis;
             public float radius,half;
-            public bool held;
+            public bool held,sphere;
+            public Vector3 boxHalf;
+            public Quaternion rotation;
             // A digit wrapping down the side has a single contact branch at the lip.
             // Switching individual samples to the top plane can flick the thumb up.
             public bool Wraps(Vector3 tip)
             {
+                if(sphere || boxHalf.x>0) return false;
                 var v=tip-centre;
                 float y=Vector3.Dot(v,axis);
                 return Mathf.Abs(y)<half && (v-y*axis).sqrMagnitude>radius*radius*.25f;
@@ -240,6 +269,17 @@ namespace Neuralife.VirtualHand
             public float Depth(Vector3 point,float pad,out Vector3 normal,bool wrap=false)
             {
                 var v=point-centre;
+                if(sphere)
+                {
+                    normal=v.sqrMagnitude>1e-10f?v.normalized:Vector3.up;
+                    return radius+pad-v.magnitude;
+                }
+                if(boxHalf.x>0)
+                {
+                    float d=BoxGap(Quaternion.Inverse(rotation)*v,boxHalf,out var n);
+                    normal=rotation*n;
+                    return pad+.00125f-d;
+                }
                 float y=Vector3.Dot(v,axis);
                 var radial=v-y*axis;
                 float distance=radial.magnitude;
@@ -260,13 +300,14 @@ namespace Neuralife.VirtualHand
         // Extra Elena skin above the shaft radius at the base of each digit.
         // Taper this allowance along the first phalanx, not over the pads.
         static readonly float[] KnuckleMargin = { .0065f, .0065f, .007f, .008f, .004f, .004f };
-        readonly Wall[] walls=new Wall[3];
-        readonly bool[] thumbWrap=new bool[3];
+        // The cutting task has a board, a potato, a handle and a thin blade.
+        readonly Wall[] walls=new Wall[4];
+        readonly bool[] thumbWrap=new bool[4];
         readonly Quaternion[] thumbTurns=new Quaternion[3];
         bool articulated;
         double thumbTime=double.NaN;
         Vector3 lastBase;
-        void SolveVessels(TrackedTasks.TrackedDesk desk,Transform space,double sampleTime)
+        void SolveSurfaces(TrackedTasks.TrackedDesk desk,Transform space,double sampleTime)
         {
             var up=space.InverseTransformDirection(Vector3.up);
             int count=0;
@@ -276,8 +317,18 @@ namespace Neuralife.VirtualHand
                 var p=entry.item;
                 var centre=space.InverseTransformPoint(p.Position);
                 if((palm-centre).sqrMagnitude>.29f*.29f) continue;
-                walls[count++]=new Wall {centre=centre,axis=space.InverseTransformDirection(p.Rotation*Vector3.up),
-                    radius=p.Size.x*.5f+.00025f,half=p.Size.y*.5f,held=p.Held};
+                if(p.Collider is BoxCollider)
+                {
+                    foreach(var part in p.Profile.colliders)
+                    {
+                        var t=part.transform;
+                        walls[count++]=new Wall{centre=space.InverseTransformPoint(t.position),
+                            rotation=Quaternion.Inverse(space.rotation)*t.rotation,
+                            boxHalf=t.lossyScale*.5f,held=p.Held};
+                    }
+                }
+                else walls[count++]=new Wall {centre=centre,axis=space.InverseTransformDirection(p.Rotation*Vector3.up),
+                    radius=p.Size.x*.5f+.00025f,half=p.Size.y*.5f,held=p.Held,sphere=p.Collider is SphereCollider};
             }
             var tableTop=desk.Suite.Cup.Initial-Vector3.up*desk.Suite.Cup.Size.y*.5f;
             var floor=Vector3.Dot(space.InverseTransformPoint(tableTop),up);
@@ -292,12 +343,22 @@ namespace Neuralife.VirtualHand
                     // and knuckles escaping through opposite sides of the cup.
                     var reference=palm+WristOffset+shift;
                     wall.Depth(reference,0,out var outward);
-                    if(Vector3.Dot(outward,up)<-.65f)
+                    // The palm may legitimately be below a falling vessel.
+                    bool underside=Vector3.Dot(outward,up)<-.65f;
+                    if(underside && desk.TablePush(space.TransformPoint(reference),.035f)>0)
                     {
                         outward=Vector3.ProjectOnPlane(reference-wall.centre,up).normalized;
                         if(outward.sqrMagnitude<.5f) outward=space.InverseTransformDirection(Vector3.back);
                     }
                     float move=0;
+                    if(wall.boxHalf.x>0)
+                    {
+                        // Resolve the wrist rim and fleshy thumb web as part of the palm.
+                        var wrist=BeforeDisplay[0].position+WristOffset+shift;
+                        var web=Vector3.Lerp(segments[0].a,segments[0].b,.21f)+WristOffset+shift;
+                        move=Mathf.Max(move,wall.Depth(wrist,.033f,out _));
+                        move=Mathf.Max(move,wall.Depth(web,.023f,out _));
+                    }
                     for(int i=0;i<segments.Length;i++)
                     {
                         var s=segments[i];
@@ -333,7 +394,9 @@ namespace Neuralife.VirtualHand
                     }
                     shift+=outward*move;
                 }
-                shift+=up*Mathf.Max(0,-Vector3.Dot(shift,up));
+                float drop=Mathf.Max(0,-Vector3.Dot(shift,up));
+                if(drop>0 && desk.TablePush(space.TransformPoint(palm+WristOffset+shift),.025f)>0)
+                    shift+=up*drop;
                 if((shift-previous).sqrMagnitude<1e-10f)break;
             }
             for(int i=0;i<delta.Length;i++)delta[i]+=shift;
@@ -378,9 +441,9 @@ namespace Neuralife.VirtualHand
                             for(int c=0;c<=count;c++)
                             {
                                 Vector3 n=up;
-                                float depth=c==count?floor+s.r-Vector3.Dot(root+v,up):
+                                float depth=c==count?floor+s.r+.0008f-Vector3.Dot(root+v,up):
                                     walls[c].Depth(root+v,pad,out n,f==0 && thumbWrap[c]);
-                                if(depth>0 && c==count && desk.TablePush(space.TransformPoint(root+v),s.r)<=0)continue;
+                                if(depth>0 && c==count && desk.TablePush(space.TransformPoint(root+v),s.r+.0008f)<=0)continue;
                                 if(depth<=.00001f || v.sqrMagnitude<1e-10f)continue;
                                 max=Mathf.Max(max,depth);
                                 // Let MCP/IP absorb distal contact before rotating the whole

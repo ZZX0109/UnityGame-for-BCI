@@ -142,6 +142,8 @@ namespace Neuralife.VirtualHand.TrackedTasks
                 received=new Liquid(task.Cup,milk);
                 stream=Mark(root,PrimitiveType.Cylinder,"Milk stream",Vector3.zero,Vector3.one,milk);
                 aim=Mark(root,PrimitiveType.Cylinder,"Pour aim",Vector3.zero,Vector3.one,mint);
+                stream.gameObject.SetActive(false);
+                aim.gameObject.SetActive(false);
                 // Colour bands identify the vessels even while the grip tint is active.
                 foreach(var p in new[]{task.Cup,task.Jug})
                 {
