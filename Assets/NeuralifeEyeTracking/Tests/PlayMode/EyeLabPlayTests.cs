@@ -154,6 +154,152 @@ namespace Neuralife.EyeTracking.Tests
             Assert.AreEqual(1,selected);
         }
 
+        // Inject head-local vertical bias into OpenXR-shaped frames, not into the UI.
+        static void PointSample(VrEyeCheck c, float error=0, float pitch=0)
+        {
+            var p=c.Point/960;
+            var pose=new Pose(new Vector3(.15f,1.55f,-.24f),Quaternion.Euler(pitch,28,0));
+            var origin=pose.position+pose.rotation*new Vector3(0,.008f,.02f);
+            Vector3 goal=new Vector3(p.x,p.y,1);
+            var measured=Quaternion.AngleAxis(error,Vector3.right)*goal;
+            measured/=measured.z;
+            measured+=new Vector3(.14f,-.10f,0);
+            for(int i=0;i<60;i++)
+            {
+                double t=1+c.Index*2+i*.02;
+                var frame=new GazeFrame(t,GazeSource.OpenXREye,new Ray(origin,pose.rotation*measured.normalized),
+                    pose,true,true,"synthetic",t);
+                if(c.Observe(frame,origin+pose.rotation*goal)) return;
+            }
+            Assert.Fail("Did not acquire point "+c.Index);
+        }
+
+        static void WithBias(VrEyeCheck c,float typical,float worst)
+        {
+            for(int i=0;i<17;i++)
+            {
+                Assert.AreEqual(i,c.Index);
+                PointSample(c,i==14?worst:i<12?0:typical,(i%3-1)*4);
+            }
+        }
+
+        [Test]
+        public void TrainingPolicyChecksRecordedAggregatesAndRejectsRegression()
+        {
+            // Recorded summaries only. The original per-frame gaze is unavailable.
+            Assert.True(VrEyeCheck.TrainingImproves(9.31f,10.73f,1.52f,2.53f));
+            Assert.True(VrEyeCheck.TrainingImproves(9.34f,10.38f,1.07f,2.08f));
+            Assert.False(VrEyeCheck.TrainingImproves(9.34f,10.38f,1.07f,3.01f));
+            Assert.False(VrEyeCheck.TrainingImproves(9.34f,10.38f,2.01f,2.8f));
+            Assert.False(VrEyeCheck.TrainingImproves(1.6f,2.1f,1.2f,2.4f));
+            Assert.False(VrEyeCheck.TrainingImproves(1.4f,2.8f,1.5f,2.4f));
+        }
+
+        [TestCase(1.27f,2.62f)]
+        [TestCase(.82f,2.18f)]
+        public void TrainingRetainsGazeAndNeedsFreshIndependentVerification(float typical,float worst)
+        {
+            var c=new VrEyeCheck();
+            WithBias(c,typical,worst);
+            Debug.Log($"Synthetic raw vertical={c.Vertical:F2} mapped={c.CorrectedVertical:F2} "+c.Metadata);
+            Assert.Less(c.Vertical,-4);
+            Assert.Less(Mathf.Abs(c.CorrectedVertical),2);
+            Assert.True(c.TrainingOnly && c.Correcting && !c.Active && !c.Strict);
+            Assert.AreEqual(14,c.RetryIndex);
+            StringAssert.Contains("strict_pass=0",c.Metadata);
+            var head=new Pose(Vector3.zero,Quaternion.Euler(11,-31,2));
+            var ray=new Ray(head.position,head.rotation*new Vector3(.14f,-.10f,1).normalized);
+            var frame=new GazeFrame(0,GazeSource.OpenXREye,ray,head,true,true,"synthetic",0);
+            Assert.Less(Vector3.Angle(head.rotation*Vector3.forward,c.Apply(frame,ray).direction),.05f);
+            var bad=c.Repeat();
+            Assert.False(bad.Correcting);
+            PointSample(bad,5);
+            Assert.True(bad.Failed);
+            Assert.False(bad.BetterThan(c));
+            Assert.True(c.Correcting);
+            var retry=c.Repeat();
+            Assert.AreEqual(14,retry.Index);
+            PointSample(retry);
+            Assert.True(retry.Measured && retry.TrainingOnly && !retry.Strict);
+            Assert.True(retry.BetterThan(c));
+            Assert.AreEqual(-1,retry.RetryIndex);
+            var verify=retry.Repeat();
+            for(int i=12;i<17;i++)
+            {
+                Assert.AreEqual(i,verify.Index);
+                Assert.False(verify.Correcting);
+                PointSample(verify);
+            }
+            Assert.True(verify.Strict && verify.Correcting && !verify.TrainingOnly);
+            Assert.True(verify.BetterThan(retry));
+            StringAssert.Contains("strict_pass=1",verify.Metadata);
+        }
+
+        [Test]
+        public void SingleBadFitSampleNeedsOnlyItsReplacement()
+        {
+            var c=new VrEyeCheck();
+            for(int i=0;i<12;i++) PointSample(c,i==3?6:0);
+            Assert.True(c.Failed && !c.Correcting);
+            Assert.AreEqual(3,c.RetryIndex);
+            var retry=c.Repeat();
+            Assert.AreEqual(3,retry.Index);
+            PointSample(retry);
+            Assert.False(retry.Failed);
+            Assert.AreEqual(12,retry.Index);
+            for(int i=12;i<17;i++) PointSample(retry);
+            Assert.True(retry.Strict && retry.Correcting);
+        }
+
+        [UnityTest]
+        public IEnumerator TrainingMenuRetakeKeepsPriorWhenReplacementFails()
+        {
+            yield return Load(Lab);
+            var lab=Object.FindObjectOfType<NeuralifeEyeTrackingLab>();
+            var ui=lab.Board;
+            var cam=lab.sensor.view;
+            cam.fieldOfView=54;
+            lab.CaptureAnchor(true);
+            lab.sensor.source=GazeSource.OpenXREye;
+            lab.StartAlignment();
+            var c=lab.Alignment;
+            WithBias(c,.82f,2.18f);
+            lab.AcceptCalibration();
+            lab.Switch(EyeTask.Selection);
+            yield return null;
+            Assert.AreEqual(EyeLabBoard.Phase.Choose,ui.Stage);
+            Assert.True(ui.Calibration.Image.gameObject.activeInHierarchy);
+            CapturePanel(cam,"training",4);
+            ui.More.Press();
+            yield return null;
+            CapturePanel(cam,"vertical",4);
+            ui.More.Press();
+            yield return null;
+            Assert.True(lab.HandleVrMenu(ui.Calibration,null,true,1));
+            Assert.AreEqual(14,lab.Alignment.Index);
+            PointSample(lab.Alignment,5);
+            lab.Switch(lab.task);
+            yield return null;
+            Assert.AreEqual(EyeLabBoard.Phase.Retry,ui.Stage);
+            CapturePanel(cam,"keep-previous",4);
+            Physics.SyncTransforms();
+            foreach(var item in new[]{ui.Calibration,ui.More,ui.Source})
+                Assert.AreSame(item,ui.Hit(new Ray(cam.transform.position,item.Transform.position-cam.transform.position)));
+            Assert.True(lab.HandleVrMenu(ui.Source,null,true,2));
+            Assert.AreSame(c,lab.Alignment);
+            Assert.AreEqual(GazeSource.OpenXREye,lab.sensor.source);
+            Assert.True(c.Correcting && !c.Strict);
+            Assert.True(lab.HandleVrMenu(ui.Calibration,null,true,3));
+            PointSample(lab.Alignment);
+            lab.AcceptCalibration();
+            lab.Switch(lab.task);
+            yield return null;
+            Assert.True(lab.Alignment.TrainingOnly);
+            CapturePanel(cam,"verify",4);
+            Assert.True(lab.HandleVrMenu(ui.Calibration,null,true,4));
+            Assert.True(lab.Alignment.Rechecking && lab.Alignment.Index==12);
+        }
+
         static void CapturePanel(Camera camera,string name,int samples=1)
         {
             string folder=System.Environment.GetEnvironmentVariable("NL_EYE_SCREEN");

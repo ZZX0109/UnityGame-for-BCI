@@ -173,7 +173,7 @@ namespace Neuralife.EyeTracking
             headDot.transform.SetAsLastSibling();
         }
 
-        internal void Layout(Phase next,Item profile,bool needsPermission)
+        internal void Layout(Phase next,Item profile,bool needsPermission,bool canRepeat)
         {
             Stage=next;
             foreach(var item in items)
@@ -212,13 +212,19 @@ namespace Neuralife.EyeTracking
                     Place(needsPermission?Permission:Calibration,-160,-140,true);
                     break;
                 case Phase.Retry:
-                    Place(Calibration,-160,-152,true);
-                    Place(Source,160,-152);
+                    Place(Calibration,canRepeat?-288:-160,-152,true);
+                    Place(Source,canRepeat?0:160,-152);
+                    if(canRepeat)
+                    {
+                        More.Label.text=T("全部重采","Restart all");
+                        Place(More,288,-152);
+                    }
                     break;
                 case Phase.Choose:
                     for(int i=0;i<Tabs.Length;i++) Place(Tabs[i],i%2==0?-154:154,66-i/2*88);
-                    Place(More,-154,-140);
-                    Place(Start,154,-140,true);
+                    Place(More,canRepeat?-288:-154,-140);
+                    if(canRepeat) Place(Calibration,0,-140);
+                    Place(Start,canRepeat?288:154,-140,true);
                     break;
                 case Phase.Settings:
                     Place(Method,-150,116); Place(Value,150,116);

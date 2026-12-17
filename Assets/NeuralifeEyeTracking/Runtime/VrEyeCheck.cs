@@ -19,11 +19,44 @@ namespace Neuralife.EyeTracking
         };
         readonly Vector2[] observed=new Vector2[Points.Length], expected=new Vector2[Points.Length];
         readonly float[] dx=new float[128], dy=new float[128];
+        readonly float[] goalX=new float[128], goalY=new float[128];
+        readonly float[] pitch=new float[128], originHeight=new float[128], originEffect=new float[128];
         Vector2 xAxis=Vector2.right, yAxis=Vector2.up, offset;
         double start=double.NaN, last=double.NaN;
         int count;
         public int Index { get; private set; }
-        public bool Validating => Index>=FitCount;
+        public bool Validating => Index>=FitCount && !(Failed && !Measured);
+        public bool TrainingOnly { get; private set; }
+        public bool Strict => Measured && !Failed && !TrainingOnly;
+        public int RetryIndex { get; private set; }=-1;
+        public bool CanRepeat => !RawTrial && (RetryIndex>=0 || TrainingOnly || Failed && Measured);
+        public int Retakes { get; private set; }
+        public bool SinglePoint { get; private set; }
+        public bool Rechecking { get; private set; }
+        public float CorrectedVertical { get; private set; }
+        public string PointDetails { get; private set; }
+
+        // Work on a new attempt. The last accepted calibration remains immutable.
+        public VrEyeCheck Repeat()
+        {
+            if(!CanRepeat || RawTrial) return null;
+            var next=new VrEyeCheck {
+                Index=RetryIndex>=0?RetryIndex:FitCount, SinglePoint=RetryIndex>=0,
+                Retakes=Retakes+1, Rechecking=RetryIndex<0,
+                xAxis=xAxis, yAxis=yAxis, offset=offset
+            };
+            observed.CopyTo(next.observed,0);
+            expected.CopyTo(next.expected,0);
+            return next;
+        }
+
+        public bool BetterThan(VrEyeCheck prior)
+        {
+            if(!Measured || Failed) return false;
+            if(prior==null) return true;
+            if(Strict!=prior.Strict) return Strict;
+            return Mean<prior.Mean || (Mean==prior.Mean && Worst<prior.Worst);
+        }
         public bool Failed { get; private set; }
         public bool Measured => Index==Points.Length;
         public bool Active => !RawTrial && (Failed || Index<Points.Length);
@@ -48,7 +81,10 @@ namespace Neuralife.EyeTracking
         public float Worst { get; private set; }
         public string Metadata => RawTrial ? ";app_calibration=unverified_raw;calibration_failure="+Failure :
             Active ? ";app_calibration=none" :
-            ";app_calibration="+(Correcting?"affine12":"raw_verified")+";validation_n=5;raw_mean_deg="+
+            ";app_calibration="+(TrainingOnly?"affine12_training":Correcting?"affine12":"raw_verified")+
+            ";strict_pass="+(Strict?"1":"0")+";retakes="+Retakes+";partial_validation="+(SinglePoint?"1":"0")+
+            ";vertical_raw_deg="+GazeLog.Number(Vertical)+";vertical_candidate_deg="+GazeLog.Number(CorrectedVertical)+
+            ";validation_n=5;raw_mean_deg="+
             GazeLog.Number(RawMean)+";applied_mean_deg="+GazeLog.Number(Mean)+";max_deg="+GazeLog.Number(Worst)+
             ";affine="+GazeLog.Number(xAxis.x)+"|"+GazeLog.Number(yAxis.x)+"|"+GazeLog.Number(offset.x)+"|"+
             GazeLog.Number(xAxis.y)+"|"+GazeLog.Number(yAxis.y)+"|"+GazeLog.Number(offset.y);
@@ -72,6 +108,13 @@ namespace Neuralife.EyeTracking
             var local=Quaternion.Inverse(head)*filtered.direction;
             if(local.z<.6f) return filtered;
             return new Ray(filtered.origin,head*Direction(Map(Slope(local))));
+        }
+
+        static float Elevation(Vector3 v) => Mathf.Atan2(v.y,Mathf.Sqrt(v.x*v.x+v.z*v.z))*Mathf.Rad2Deg;
+        float Median(float[] values)
+        {
+            System.Array.Sort(values,0,count);
+            return values[count/2];
         }
 
         public bool Observe(GazeFrame frame, Vector3 target)
@@ -98,19 +141,36 @@ namespace Neuralife.EyeTracking
             var p=Slope(eye);
             var q=Slope(goal);
             var delta=q-p;
+            goalX[count]=q.x; goalY[count]=q.y;
+            pitch[count]=Elevation(frame.Head.rotation*Vector3.forward);
+            originHeight[count]=1000*(inverse*(frame.Ray.origin-frame.Head.position)).y;
+            originEffect[count]=Elevation(inverse*(target-frame.Head.position))-Elevation(goal);
             dx[count]=delta.x; dy[count]=delta.y; count++;
             Progress=Mathf.Clamp01((float)((t-start-Settle)/Hold));
             if(count<dx.Length && (Progress<1 || count<10)) return false;
             if(Progress<1 || !Stable(dx) || !Stable(dy))
             { Interrupt(); Unstable=true; return false; }
 
-            // Store one robust correspondence per location, independent of render rate.
-            expected[Index]=q;
+            // Use the same stable window for both gaze and target.
+            expected[Index]=new Vector2(Median(goalX),Median(goalY));
             observed[Index]=expected[Index]-new Vector2(dx[count/2],dy[count/2]);
-            Index++;
+            var raw=Direction(observed[Index]);
+            var aim=Direction(expected[Index]);
+            PointDetails=$"id={Index+1} n={count} pitch={Median(pitch):F2} eyeYmm={Median(originHeight):F1} "+
+                $"originEffect={Median(originEffect):F2} targetY={Elevation(aim):F2} rawYerr={Elevation(raw)-Elevation(aim):F2}";
+            if(Validating)
+            {
+                var mapped=Direction(Map(observed[Index]));
+                PointDetails+=$" correctedYerr={Elevation(mapped)-Elevation(aim):F2} error={Vector3.Angle(mapped,aim):F2}";
+            }
             Interrupt();
             Unstable=false;
-            if(Index==FitCount) Failed=!Fit();
+            Index=SinglePoint?(Validating?Points.Length:FitCount):Index+1;
+            if(Index==FitCount)
+            {
+                SinglePoint=false;
+                Failed=!Fit();
+            }
             if(Index==Points.Length) Validate();
             return true;
         }
@@ -121,60 +181,102 @@ namespace Neuralife.EyeTracking
             return samples[count*9/10]-samples[count/10] <= .045f;
         }
 
+        // Find an isolated bad location only if the other eleven define a bounded fit.
+        // A leave-one-out model is diagnostic only. All 12 points are required for use.
         bool Fit()
         {
+            if(Solve(-1,out var reason,out var details,out _))
+            {
+                FitDetails=details;
+                return true;
+            }
+            Failure=reason; FitDetails=details;
+            float best=float.PositiveInfinity;
+            for(int k=0;k<FitCount;k++)
+            {
+                if(!Solve(k,out _,out _,out float score) || score>=best || Error(k)<=3) continue;
+                RetryIndex=k;
+                best=score;
+            }
+            if(RetryIndex>=0) FitDetails+=" retryFit="+(RetryIndex+1);
+            return false;
+        }
+
+        float Error(int i) => Vector3.Angle(Direction(Map(observed[i])),Direction(expected[i]));
+
+        bool Solve(int skip,out string reason,out string details,out float score)
+        {
+            reason=details=null; score=0;
+            int n=skip<0?FitCount:FitCount-1;
             Vector2 a=default,b=default;
-            for(int i=0;i<FitCount;i++) { a+=observed[i]; b+=expected[i]; }
-            a/=FitCount; b/=FitCount;
+            for(int i=0;i<FitCount;i++)
+                if(i!=skip) { a+=observed[i]; b+=expected[i]; }
+            a/=n; b/=n;
             float xx=0,xy=0,yy=0;
             Vector2 bx=default,by=default;
             for(int i=0;i<FitCount;i++)
             {
+                if(i==skip) continue;
                 var p=observed[i]-a;
                 var q=expected[i]-b;
                 xx+=p.x*p.x; xy+=p.x*p.y; yy+=p.y*p.y;
                 bx+=q*p.x; by+=q*p.y;
             }
             float det=xx*yy-xy*xy;
-            if(det<.005f) { Failure="coverage"; return false; } // Includes a fixed eye ray while following with the head.
+            if(det<.005f) { reason="coverage"; return false; }
             xAxis=(yy*bx-xy*by)/det;
             yAxis=(xx*by-xy*bx)/det;
             offset=b-xAxis*a.x-yAxis*a.y;
-            FitDetails=$" xDeviation={(xAxis-Vector2.right).magnitude:F3} yDeviation={(yAxis-Vector2.up).magnitude:F3} offset={offset.magnitude:F3}";
-            if((xAxis-Vector2.right).magnitude>.4f || (yAxis-Vector2.up).magnitude>.4f ||
-                offset.magnitude>.26f) { Failure="transform"; return false; }
+            float x=(xAxis-Vector2.right).magnitude, y=(yAxis-Vector2.up).magnitude;
+            if(skip<0) details=$" xDeviation={x:F3} yDeviation={y:F3} offset={offset.magnitude:F3} correctionY={offset.y:F3}";
+            if(x>.4f || y>.4f || offset.magnitude>.26f) { reason="transform"; return false; }
             for(int i=0;i<FitCount;i++)
-                if(Vector3.Angle(Direction(Map(observed[i])),Direction(expected[i]))>3)
-                { Failure="residual_"+(i+1); return false; }
+            {
+                if(i==skip) continue;
+                float error=Error(i);
+                if(error>3) { reason="residual_"+(i+1); return false; }
+                score+=error*error;
+            }
             return true;
         }
+
+        internal static bool TrainingImproves(float rawMean,float rawWorst,float mean,float worst)
+            => mean<=2 && worst<=3 && mean<rawMean && worst<rawWorst;
 
         void Validate()
         {
             float rawWorst=0;
+            int worstId=FitCount;
             for(int i=FitCount;i<Points.Length;i++)
             {
                 var target=Direction(expected[i]);
                 float raw=Vector3.Angle(Direction(observed[i]),target);
                 float corrected=Vector3.Angle(Direction(Map(observed[i])),target);
-                // Signed head-local elevation in degrees. Down is negative.
-                Vertical+=Mathf.Rad2Deg*(Mathf.Asin(Direction(observed[i]).y)-Mathf.Asin(target.y));
+                if(corrected>Worst) worstId=i;
+                Vertical+=Elevation(Direction(observed[i]))-Elevation(target);
+                CorrectedVertical+=Elevation(Direction(Map(observed[i])))-Elevation(target);
                 RawMean+=raw; Mean+=corrected;
                 rawWorst=Mathf.Max(rawWorst,raw); Worst=Mathf.Max(Worst,corrected);
             }
             RawMean/=Points.Length-FitCount; Mean/=Points.Length-FitCount;
             // Never make a usable raw ray worse. Both options must pass the same bounds.
             Vertical/=Points.Length-FitCount;
+            CorrectedVertical/=Points.Length-FitCount;
             CandidateMean=Mean;
             CandidateWorst=Worst;
-            bool rawOk=RawMean<=1.25f && rawWorst<=1.75f;
-            Correcting=Mean<=1.25f && Worst<=1.75f && Mean<RawMean && (!rawOk || Worst<=rawWorst);
+            // A targeted retake cannot confer a strict pass. Only five fresh points can.
+            bool rawOk=!SinglePoint && RawMean<=1.25f && rawWorst<=1.75f;
+            bool precise=Mean<=1.25f && Worst<=1.75f;
+            Correcting=!SinglePoint && precise && Mean<RawMean && (!rawOk || Worst<=rawWorst);
+            TrainingOnly=!rawOk && !Correcting && TrainingImproves(RawMean,rawWorst,Mean,Worst);
+            Correcting|=TrainingOnly;
             Failed=!Correcting && !rawOk;
             if(Failed) Failure="validation";
+            if((TrainingOnly || Failed) && !precise) RetryIndex=worstId;
             if(!Correcting)
             {
                 Mean=RawMean; Worst=rawWorst;
-                xAxis=Vector2.right; yAxis=Vector2.up; offset=Vector2.zero;
+                if(!Failed) { xAxis=Vector2.right; yAxis=Vector2.up; offset=Vector2.zero; }
             }
         }
     }
