@@ -58,6 +58,7 @@ namespace Neuralife.EyeTracking
         const float VrZoom=1.25f;
         readonly VrMenuHold menuHold=new VrMenuHold();
         VrEyeCheck check;
+        internal VrEyeCheck Alignment => check;
         internal EyeLabBoard Board => ui;
         internal void StartAlignment() { check=new VrEyeCheck(); Switch(task); }
         double readyAt=double.NaN;
@@ -194,6 +195,14 @@ namespace Neuralife.EyeTracking
         void CycleSource()
         {
             if (Running) Finish("source_changed");
+            if (Checking && check.Failed)
+            {
+                check.TryRaw();
+                sensor.source=GazeSource.OpenXREye;
+                Switch(task);
+                Debug.Log("[EyeLab] unverified raw eye preview after "+check.Failure);
+                return;
+            }
             sensor.source=(GazeSource)(((int)sensor.source+1) % (Application.platform == RuntimePlatform.Android ? 2 : 3));
             check=XRSettings.isDeviceActive && sensor.source==GazeSource.OpenXREye ? new VrEyeCheck() : null;
             Switch(task);
@@ -238,12 +247,27 @@ namespace Neuralife.EyeTracking
             {
                 if(check.Index==0) readyAt=double.NaN;
                 foreach(var target in ui.Targets) target.Show(false);
-                if(check.Failed) return;
+                if(check.Failed)
+                {
+                    // Two reference marks for checking the raw signal. No dwell or data collection.
+                    for(int i=0;i<2;i++)
+                    {
+                        var mark=ui.Targets[i];
+                        mark.Show(true);
+                        mark.Move(-34+(i==0?-236:236),0);
+                        ui.Shape(mark,0,74);
+                        mark.Tint(Hex(0x375566));
+                        mark.Label.color=White;
+                        mark.Label.text="+";
+                    }
+                    return;
+                }
                 var dot=ui.Targets[0];
                 dot.Show(true);
                 dot.Move(check.Point.x,check.Point.y);
                 ui.Shape(dot,0,46);
                 dot.Tint(Gold);
+                dot.Label.color=Ink;
                 dot.Label.text="+";
                 return;
             }
@@ -274,7 +298,7 @@ namespace Neuralife.EyeTracking
                         tint= i==index ? Gold : Pale;
                         break;
                 }
-                ui.Shape(item,style,size); item.Tint(tint); item.Label.text=label;
+                ui.Shape(item,style,size); item.Tint(tint); item.Label.color=Ink; item.Label.text=label;
             }
         }
 
@@ -324,6 +348,7 @@ namespace Neuralife.EyeTracking
             stats=new GazeMeasurement(); nine=new GazeMeasurement(); selection.Reset(); processing.Reset(); heat.Clear(); PrepareTargets();
             LastResult=""; notice=""; log=new GazeLog("EyeLab"); LastFile=log.FilePath;
             Running=true; displayNext=0;
+            Debug.Log($"[EyeLab] trial {TaskName} source={frame.Source} valid={frame.Valid}"+check?.Metadata);
             log.Write(frame,TaskName,"begin",expected: Expected,
                 result:$"mode={(task==EyeTask.Selection?method:ConfirmMode.Dwell)};dwell_s={GazeLog.Number(dwellSeconds)};layout={shapeSeed};fast={useFast};path_seed={pathSeed};board_m={GazeLog.Number(Vector3.Distance(sensor.view.transform.position,ui.Root.position))};panel_zoom={GazeLog.Number(panelZoom)};filter={processing.filter.mode};ivt_deg_s={GazeLog.Number(processing.detector.velocityDegS)};idt_deg={GazeLog.Number(processing.detector.dispersionDeg)};min_s={GazeLog.Number(processing.detector.minSeconds)};lock_s={GazeLog.Number(processing.lockSeconds)}"+
                     plan+sensor.TrialMetadata()+(check?.Metadata??";app_calibration=none"));
@@ -353,13 +378,14 @@ namespace Neuralife.EyeTracking
             // Looking away from a trial must never select a menu by accident.
             Item item=head?.Press!=null ? head : null;
             if (Checking && item!=ui.Permission && item!=ui.Calibration && item!=ui.Source) item=null;
+            if (Checking && item==ui.Source && check.Index>0 && !check.Failed && frame.Valid) item=null;
             if (Running && !click && item!=ui.Start) item=null;
             if (!Running && !Checking && item==null && eyes!=null &&
                 (eyes==ui.Start || Array.IndexOf(ui.Tabs,eyes)>=0)) item=eyes;
             bool fire=menuHold.Step(item,item==head,now,click && item==head);
             ui.MenuProgress(item,menuHold.Progress);
             if (!fire) return false;
-            Debug.Log("[EyeLab] menu "+item.Image.name+" via "+(click && item==head?"press":item==head?"head dwell":"eye dwell"));
+            Debug.Log("[EyeLab] menu "+item.Label.text+" via "+(click && item==head?"press":item==head?"head dwell":"eye dwell"));
             item.Press();
             return true;
         }
@@ -418,7 +444,7 @@ namespace Neuralife.EyeTracking
             // A displaced cursor is a distracting second target during collection.
             bool showHead=vr && frame.HeadTracked && (!Checking || check.Failed ||
                 Vector3.Angle(pointer.direction,ui.Targets[0].Transform.position-pointer.origin)>2);
-            ui.Cursor(Checking?null:point,showHead?ui.Intersection(pointer):null,
+            ui.Cursor(Checking?(check.Failed?processing.RawPoint:null):point,showHead?ui.Intersection(pointer):null,
                 menu?.Press!=null ? menu : Checking ? null : hover);
             ui.Finger(!Checking && Near?(LeftTurn?sensor.LeftPoint:sensor.RightPoint):null);
             if (vr)
@@ -436,7 +462,7 @@ namespace Neuralife.EyeTracking
                 else if(check.Index==0 && double.IsNaN(readyAt)) readyAt=frame.Time+2;
                 else if (frame.Time>=readyAt && check.Observe(frame,ui.Targets[0].Transform.position))
                 {
-                    Debug.Log("[EyeLab] calibration "+check.Index+"/17 failed="+check.Failed+
+                    Debug.Log("[EyeLab] calibration "+check.Index+"/17 failed="+check.Failed+" reason="+check.Failure+
                         (check.Measured ? $" raw={check.RawMean:F2} applied={check.Mean:F2} max={check.Worst:F2}" : ""));
                     PrepareTargets();
                     if (!Checking)
@@ -594,14 +620,19 @@ namespace Neuralife.EyeTracking
             var s=frame.Source;
             profileButton.Label.text=CanRetry?T("补测缺失点","Retry missing"):tuned?T("个体阈值 ✓","Personalized"):
                 profile!=null && profile.Ready?T("应用个体阈值","Use profile"):T("默认阈值","Defaults");
-            ui.State.text=frame.Valid?T("追踪有效","VALID"):T("暂无信号","NO SIGNAL");
-            ui.State.color=frame.Valid?Sea:Hex(0xbc5524);
+            bool headOnly=s==GazeSource.HeadDirection;
+            bool raw=s==GazeSource.OpenXREye && check?.RawTrial==true;
+            ui.State.text=!frame.Valid?T("暂无信号","NO SIGNAL"):
+                headOnly?T("仅头部朝向","HEAD ONLY"):raw?T("眼动未校准","RAW EYE"):
+                s==GazeSource.OpenXREye?T("眼动有效","EYE LIVE"):T("鼠标模拟","MOUSE");
+            ui.State.color=frame.Valid && !headOnly && !raw?Sea:Hex(0xbc5524);
             ui.Filter.Label.text=T("滤波  ","Filter  ")+processing.filter.mode;
             ui.Device.text = s==GazeSource.OpenXREye ?
                 $"OpenXR  {(sensor.EyeExtension?"ON":"OFF")}\n{frame.Status}" :
                 s==GazeSource.SimulatedMouse ? T(frame.Valid?"鼠标模拟":"请移入鼠标",frame.Status) : T(sensor.HasHead?"头部朝向":"相机朝向",frame.Status);
             ui.Source.Label.text=s==GazeSource.OpenXREye?T("真实眼动","OpenXR eye"):
                 s==GazeSource.HeadDirection?T("头部朝向","Head direction"):T("鼠标模拟","Mouse simulation");
+            if(stereoLayout && s==GazeSource.OpenXREye) ui.Source.Label.text=T("切换到头向预览","Head preview");
             ui.Start.Label.text=Running?T("结束并保存","Stop & save"):T("开始记录","Start");
             ui.Method.Label.text=task==EyeTask.NinePoints?T("每点 ","Per point ")+secondsPerPoint+" s":
                 task==EyeTask.Pursuit?path.ToString():task==EyeTask.Search?T("更换布局","Change layout"):
@@ -638,11 +669,10 @@ namespace Neuralife.EyeTracking
             ui.Help.text=XRSettings.isDeviceActive?T("黄点对准按钮停留 1.2 秒，或按扳机","Aim yellow dot for 1.2 s or press trigger"):T("空格 开始 / 保存     R 面板回正","Space  Start / stop     R  Recenter");
             if (Checking)
             {
-                ui.Title.text=check.Failed ? T("请重新校准","Please retry") :
+                ui.Title.text=check.Failed ? T("眼动校准未通过","Calibration failed") :
                     check.Validating ? T("独立验证  ","Verify  ")+(check.Index-11)+" / 5" :
                     T("视线校准  ","Calibrate  ")+(check.Index+1)+" / 12";
-                ui.Hint.text=check.Failed ? T("请将黄点停在左下角「重新校准」1.2 秒","Aim yellow dot at Restart for 1.2 s") :
-                    !sensor.CanReadEye ? T("请允许眼动权限，可用黄点选择左侧权限按钮","Allow eye access. Use the yellow dot.") :
+                ui.Hint.text=!sensor.CanReadEye ? T("请允许眼动权限，可用黄点选择左侧权限按钮","Allow eye access. Use the yellow dot.") :
                     !frame.Valid ? T("等待真实眼动信号，请戴稳头显并确认眼动已开启","Waiting for eyes. Check headset fit and eye tracking.") :
                     frame.Time<readyAt ? T("请看第一个十字，准备倒计时  ","Look at the first cross. Starting in  ")+Mathf.CeilToInt((float)(readyAt-frame.Time)) :
                     check.Unstable ? T("视线不稳定，请看亮点中心并保持头部稳定","Keep head still and look at the center of the dot") :
@@ -655,13 +685,32 @@ namespace Neuralife.EyeTracking
                     T("最大误差","Max error")+$"  {check.Worst:F2}°" :
                     T("仅对本次佩戴生效\n不会更改系统设置\n\n请注视橙色十字\n无需追赶黄色指针",
                     "Session only\nNo system changes\n\nFollow the cross,\nnot the pointer");
-                ui.Source.Label.text=T("切换到头向预览","Head preview");
-                ui.Summary.text=check.Failed?"":T("失追时暂停采集","Pauses on tracking loss");
+                if(check.Failed)
+                {
+                    ui.Summary.text=check.Measured ? T("原始平均误差 ","Raw mean ")+check.RawMean.ToString("F2")+"°" : "";
+                    ui.Values.text=T("黄点选择重新校准，\n或试用原始眼动。\n\n原始眼动可能有偏差。\n\n白圈跟随眼睛，\n黄点用于菜单。",
+                        "Retry to calibrate.\n\nRaw eye may be offset.\n\nWhite ring = gaze\nYellow dot = menu");
+                    ui.Hint.text=frame.Valid?T("头部保持不动，左右看两个十字，观察白圈是否移动","Keep still. Look between crosses and check the white ring."):
+                        T("当前无眼动信号，白圈会在恢复后出现","No gaze signal. The ring returns when tracking resumes.");
+                    if(check.Failure=="coverage") ui.Notice.text=T("眼睛相对头部移动范围不足，请保持头部稳定再试","Keep head still. Move your eyes between dots.");
+                    else if(check.Failure.StartsWith("residual_")) ui.Notice.text=T("采样偏差过大，请重新校准。检查点位 ","Large error at point ")+check.Failure.Substring(9);
+                }
+                ui.Source.Label.text=check.Failed?T("试用原始眼动","Try raw eye"):
+                    check.Index>0 && frame.Valid?T("正在采集眼动","Collecting eyes"):T("切换到头向预览","Head preview");
+                if(!check.Failed) ui.Summary.text=T("失追时暂停采集","Pauses on tracking loss");
                 ui.Help.text=T("黄点停留 1.2 秒或按扳机","Yellow dot 1.2 s or trigger");
                 return;
             }
             if (XRSettings.isDeviceActive && !Running && notice.Length==0)
                 ui.Notice.text=T("注视任务或开始按钮 1.2 秒。其他设置请用黄点","Look at task or Start for 1.2 s. Use yellow dot for settings.");
+            if(raw || headOnly && stereoLayout)
+            {
+                ui.Source.Label.text=raw?T("切换到头向预览","Head preview"):T("切回眼动校准","Calibrate eyes");
+                if(!Running) ui.Start.Label.text=raw?T("开始原始眼动","Start raw eye"):T("开始头向预览","Start head only");
+                if(log?.Error==null && notice.Length==0)
+                    ui.Notice.text=raw?T("原始眼动未校准。白圈跟随眼睛，黄点操作菜单。","Unverified gaze. White ring = eyes, yellow dot = menu."):
+                        T("仅用头部方向。选择左侧「切回眼动校准」恢复眼动。","Head only. Choose Calibrate eyes to return to gaze.");
+            }
             ui.Summary.text=sensor.HandsTracked?T("手部追踪有效","Hands tracked"):T("未检测到手部","Hands unavailable");
         }
 

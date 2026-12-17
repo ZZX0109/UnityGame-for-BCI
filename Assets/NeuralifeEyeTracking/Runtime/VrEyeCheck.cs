@@ -26,7 +26,15 @@ namespace Neuralife.EyeTracking
         public bool Validating => Index>=FitCount;
         public bool Failed { get; private set; }
         public bool Measured => Index==Points.Length;
-        public bool Active => Failed || Index<Points.Length;
+        public bool Active => !RawTrial && (Failed || Index<Points.Length);
+        public bool RawTrial { get; private set; }
+        public string Failure { get; private set; }
+
+        // Failed fits stay failed. Raw trials never apply their coefficients.
+        public void TryRaw()
+        {
+            if(Failed && !Correcting) RawTrial=true;
+        }
         public bool Correcting { get; private set; }
         public bool Unstable { get; private set; }
         public Vector2 Point => Points[Index];
@@ -34,7 +42,8 @@ namespace Neuralife.EyeTracking
         public float RawMean { get; private set; }
         public float Mean { get; private set; }
         public float Worst { get; private set; }
-        public string Metadata => Active ? ";app_calibration=none" :
+        public string Metadata => RawTrial ? ";app_calibration=unverified_raw;calibration_failure="+Failure :
+            Active ? ";app_calibration=none" :
             ";app_calibration="+(Correcting?"affine12":"raw_verified")+";validation_n=5;raw_mean_deg="+
             GazeLog.Number(RawMean)+";applied_mean_deg="+GazeLog.Number(Mean)+";max_deg="+GazeLog.Number(Worst)+
             ";affine="+GazeLog.Number(xAxis.x)+"|"+GazeLog.Number(yAxis.x)+"|"+GazeLog.Number(offset.x)+"|"+
@@ -123,14 +132,15 @@ namespace Neuralife.EyeTracking
                 bx+=q*p.x; by+=q*p.y;
             }
             float det=xx*yy-xy*xy;
-            if(det<.005f) return false; // Includes a fixed eye ray while following with the head.
+            if(det<.005f) { Failure="coverage"; return false; } // Includes a fixed eye ray while following with the head.
             xAxis=(yy*bx-xy*by)/det;
             yAxis=(xx*by-xy*bx)/det;
             offset=b-xAxis*a.x-yAxis*a.y;
             if((xAxis-Vector2.right).magnitude>.4f || (yAxis-Vector2.up).magnitude>.4f ||
-                offset.magnitude>.26f) return false;
+                offset.magnitude>.26f) { Failure="transform"; return false; }
             for(int i=0;i<FitCount;i++)
-                if(Vector3.Angle(Direction(Map(observed[i])),Direction(expected[i]))>3) return false;
+                if(Vector3.Angle(Direction(Map(observed[i])),Direction(expected[i]))>3)
+                { Failure="residual_"+(i+1); return false; }
             return true;
         }
 
@@ -150,6 +160,7 @@ namespace Neuralife.EyeTracking
             bool rawOk=RawMean<=1.25f && rawWorst<=1.75f;
             Correcting=Mean<=1.25f && Worst<=1.75f && Mean<RawMean && (!rawOk || Worst<=rawWorst);
             Failed=!Correcting && !rawOk;
+            if(Failed) Failure="validation";
             if(!Correcting)
             {
                 Mean=RawMean; Worst=rawWorst;

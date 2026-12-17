@@ -309,6 +309,52 @@ namespace Neuralife.EyeTracking.Tests
         }
 
         [UnityTest]
+        public IEnumerator FailedFitOffersUnverifiedEyesWithoutHeadSubstitution()
+        {
+            yield return Load(Lab);
+            var lab=Object.FindObjectOfType<NeuralifeEyeTrackingLab>();
+            var ui=lab.Board;
+            lab.sensor.source=GazeSource.OpenXREye;
+            lab.Switch(EyeTask.Selection);
+            lab.StartAlignment();
+            var fit=lab.Alignment;
+            fit.TryRaw();
+            Assert.False(fit.RawTrial);
+            for(int i=0;i<300 && !fit.Failed;i++)
+            {
+                double t=i*.05;
+                var frame=new GazeFrame(t,GazeSource.OpenXREye,new Ray(Vector3.zero,Vector3.forward),
+                    Pose.identity,true,true,"synthetic",t);
+                fit.Observe(frame,Vector3.forward);
+            }
+            Assert.AreEqual("coverage",fit.Failure);
+            lab.Switch(lab.task);
+            yield return null;
+            Assert.AreEqual(2,ui.Targets.Count(t=>t.Image.gameObject.activeSelf));
+            Assert.False(lab.HandleVrMenu(null,ui.Targets[0],false,0));
+            CapturePanel(lab.sensor.view,"eyeRetry");
+            lab.Toggle();
+            Assert.False(lab.Running);
+            for(int i=0;i<=11;i++) Assert.False(lab.HandleVrMenu(ui.Source,null,false,i*.1));
+            Assert.True(lab.HandleVrMenu(ui.Source,null,false,1.21));
+            for(int i=13;i<=30;i++) Assert.False(lab.HandleVrMenu(ui.Source,null,false,i*.1));
+            Assert.AreEqual(GazeSource.OpenXREye,lab.sensor.source);
+            Assert.True(fit.Failed && fit.RawTrial && !fit.Active && !fit.Correcting);
+            StringAssert.Contains("app_calibration=unverified_raw",fit.Metadata);
+            Assert.True(ui.Start.Image.gameObject.activeSelf);
+            yield return null;
+            foreach(var item in ui.Targets)
+                Assert.AreEqual(ui.Targets[2].Label.color,item.Label.color);
+            CapturePanel(lab.sensor.view,"eyeRaw");
+            lab.Toggle();
+            Assert.False(lab.Running,"No eye device in Editor. No fallback or trial allowed.");
+            Assert.IsNull(lab.LastFile);
+            lab.StartAlignment();
+            Assert.AreNotSame(fit,lab.Alignment);
+            Assert.False(lab.Alignment.RawTrial);
+        }
+
+        [UnityTest]
         public IEnumerator VrMenuWithoutControllerAndStartupGate()
         {
             yield return Load(Lab);
