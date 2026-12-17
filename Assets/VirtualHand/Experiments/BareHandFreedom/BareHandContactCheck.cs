@@ -227,6 +227,16 @@ namespace Neuralife.VirtualHand
         Transform original;
         Rigidbody body;
         readonly Vector3[] points=new Vector3[5];
+        readonly Vector3[] phalanges=new Vector3[15];
+        internal static void ReadPhalanges(BareHandJointFrame input,Transform space,Vector3[] chain)
+        {
+            for(int i=0;i<5;i++)
+                for(int k=0;k<3;k++)
+                {
+                    input.TryGetJoint(XRHandJointIDUtility.FromIndex(Tips[i].ToIndex()-1-k),out var joint);
+                    chain[i*3+k]=space.TransformPoint(joint.position);
+                }
+        }
         Vector3 rest;
         [Serializable] sealed class Motion {
             public string schema="cup-motion/1",source="XRHands/inferred",state;
@@ -454,8 +464,9 @@ namespace Neuralife.VirtualHand
             if(training!=null)
             {
                 bool found=input.TryGetJoint(XRHandJointID.Palm,out var palm);
+                if(found && row.valid && training.Mode==0) ReadPhalanges(input,space,phalanges);
                 training.Sample(h,found && row.valid && row.basis=="mapped_pad",points,row.radii,
-                    new Pose(space.TransformPoint(palm.position),space.rotation*palm.rotation),row.t);
+                    new Pose(space.TransformPoint(palm.position),space.rotation*palm.rotation),row.t,training.Mode==0?phalanges:null);
             }
             if(grip!=null && (row.valid || !valid))
                 grip.Sample(h,row.valid && row.basis=="tip_sphere",points,row.gaps,cup,row.t);

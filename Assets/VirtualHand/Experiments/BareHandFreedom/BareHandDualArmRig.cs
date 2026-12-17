@@ -365,6 +365,24 @@ namespace Neuralife.VirtualHand
                 for (int i=0; i<vertices.Length; i++)
                     if (Vector3.Dot(vertices[i]-wrist,axis)<=.012f) rounded[i]=normals[i];
                 mesh.normals = rounded;
+
+                // A bridge triangle spanning separate hand UV islands samples
+                // non-skin texels. Use its authored vertex tone at that seam.
+                var uv=mesh.uv;
+                var colors=mesh.colors;
+                var triangles=mesh.triangles;
+                for(int i=0;i<triangles.Length;i+=3)
+                {
+                    int a=triangles[i],b=triangles[i+1],c=triangles[i+2];
+                    if((uv[a]-uv[b]).sqrMagnitude<.25f && (uv[b]-uv[c]).sqrMagnitude<.25f &&
+                       (uv[c]-uv[a]).sqrMagnitude<.25f) continue;
+                    for(int j=i;j<i+3;j++)
+                    {
+                        int v=triangles[j];
+                        colors[v].a=Mathf.Min(colors[v].a,.919f);
+                    }
+                }
+                mesh.colors=colors;
             }
 
             void SetVisible(bool visible)

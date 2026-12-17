@@ -33,6 +33,9 @@ namespace Neuralife.VirtualHand
         readonly Matrix4x4[] binds;
         readonly Matrix4x4 meshToPalm;
         readonly Matrix4x4 thumbBase;
+        readonly Transform thenar;
+        readonly Pose restThenar;
+        Vector3 saddle,thumbAxis;
         readonly int thumbBaseIndex;
         readonly float sign;
         int samples;
@@ -69,7 +72,9 @@ namespace Neuralife.VirtualHand
             var world = Matrix4x4.TRS(wrist.position, palm, Vector3.one) * reflection;
             meshToPalm = world.inverse * wrist.localToWorldMatrix * binds[boneIndices[0]];
             thumbBaseIndex = Array.FindIndex(bones, t => t && t.name == "thumb_base.R_03");
-            thumbBase = bones[thumbBaseIndex].worldToLocalMatrix * world;
+            thenar=bones[thumbBaseIndex];
+            restThenar=new Pose(thenar.localPosition,thenar.localRotation);
+            thumbBase = thenar.worldToLocalMatrix * world;
             for (int f = 0; f < 5; f++)
             {
                 int j = 2 + f * 5;
@@ -112,7 +117,10 @@ namespace Neuralife.VirtualHand
             // Base weights reach past the MCP pivot into the web. Account for
             // that overlap so the web doesn't fold into the proximal phalanx.
             var scale = Matrix4x4.Scale(new Vector3(width / 0.071f, width / 0.078f, length / 0.116f));
-            binds[thumbBaseIndex] = thumbBase * scale * meshToPalm;
+            var helper=thumbBase*scale;
+            saddle=helper.MultiplyPoint3x4(Landmarks[0]*.001f);
+            thumbAxis=helper.MultiplyVector(Landmarks[1]-Landmarks[0]);
+            binds[thumbBaseIndex] = helper * meshToPalm;
             for (int f = 0; f < 5; f++)
             {
                 int j = 2 + 5*f;
@@ -148,6 +156,14 @@ namespace Neuralife.VirtualHand
         {
             Vector3 wrist = joints[0].position;
             joints[1].position = wrist + space.TransformVector(poses[1].position - poses[0].position);
+            // The helper carries the thenar web, not a fourth thumb joint. Anchor its
+            // bind landmark at the tracked CMC and share only part of the swing.
+            thenar.SetLocalPositionAndRotation(restThenar.position,restThenar.rotation);
+            var axis=space.TransformVector(poses[3].position-poses[2].position);
+            var swing=Quaternion.FromToRotation(thenar.TransformVector(thumbAxis),axis);
+            thenar.rotation=Quaternion.Slerp(Quaternion.identity,swing,.35f)*thenar.rotation;
+            var cmc=wrist+space.TransformVector(poses[2].position-poses[0].position);
+            thenar.position+=cmc-thenar.TransformPoint(saddle);
             for (int j = 6; j <= 21; j += 5)
                 joints[j].position = wrist + space.TransformVector(poses[j].position - poses[0].position);
         }

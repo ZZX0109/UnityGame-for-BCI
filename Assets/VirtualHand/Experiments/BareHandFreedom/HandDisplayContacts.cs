@@ -4,7 +4,7 @@ using UnityEngine;
 namespace Neuralife.VirtualHand
 {
     // Frictionless projections on a disposable display copy, in tracking-space metres.
-    // Translate a chain as a unit to preserve its three measured directions and lengths.
+    // Preserve measured lengths. The thumb saddle stays with the palm during desk contact.
     // No history, so separation, sliding and opening are never latched.
     internal sealed class HandDisplayContacts
     {
@@ -26,6 +26,8 @@ namespace Neuralife.VirtualHand
         readonly Vector3[] delta = new Vector3[6];
         internal readonly Pose[] BeforeDisplay=new Pose[BareHandJointFrame.JointCount];
         internal readonly Pose[] AfterDisplay=new Pose[BareHandJointFrame.JointCount];
+        readonly Quaternion[] bend=new Quaternion[5];
+        bool onDesk;
         internal Vector3 WristOffset => delta[Palm];
         internal float Before { get; private set; }
         internal float After { get; private set; }
@@ -34,6 +36,7 @@ namespace Neuralife.VirtualHand
         {
             Array.Copy(p,BeforeDisplay,Math.Min(p.Length,BeforeDisplay.Length));
             Array.Clear(delta, 0, delta.Length);
+            onDesk=false;
             Before = After = MaxCorrection = 0;
             float scale = Mathf.Clamp(width / .062f, .65f, 1.4f);
             for (int f = 0; f < 5; f++)
@@ -127,12 +130,15 @@ namespace Neuralife.VirtualHand
         // Solve on the display copy only. Sensor history stays untouched for the contact gate.
         internal void Constrain(TrackedTasks.TrackedDesk desk,Transform space)
         {
+            onDesk=true;
             float lift=0;
-            foreach(var s in segments)
+            for(int i=0;i<segments.Length;i++)
             {
-                var offset=delta[s.finger];
+                var s=segments[i];
+                if(s.finger!=Palm && i%3!=0) continue;
+                var offset=s.finger==0?WristOffset:delta[s.finger];
                 lift=Mathf.Max(lift,desk.TablePush(space.TransformPoint(s.a+offset),s.r));
-                lift=Mathf.Max(lift,desk.TablePush(space.TransformPoint(s.b+offset),s.r));
+                if(s.finger==Palm) lift=Mathf.Max(lift,desk.TablePush(space.TransformPoint(s.b+offset),s.r));
             }
             if(lift>0)
             {
@@ -178,17 +184,52 @@ namespace Neuralife.VirtualHand
                     }
                 }
                 push=Vector3.ClampMagnitude(push,MaxPadPush);
-                if(push.y<0)
+                delta[f]+=space.InverseTransformVector(push);
+                // Rotate around the base rather than moving the thumb out of the skin.
+                // Other fingers flex independently when they reach the tabletop.
+                var root=segments[3*f].a;
+                var baseOffset=f==0?WristOffset:delta[f];
+                var dir=segments[3*f+2].b-root;
+                var q=f==0?Quaternion.FromToRotation(dir,dir+delta[f]-baseOffset):Quaternion.identity;
+                var up=space.InverseTransformDirection(Vector3.up);
+                for(int k=0;k<3;k++)
                 {
-                    float correction=0;
+                    var s=segments[3*f+k];
+                    var v=q*(s.b-root);
+                    float rise=desk.TablePush(space.TransformPoint(root+baseOffset+v),s.r);
+                    if(rise<=0 || v.sqrMagnitude<1e-9f) continue;
+                    var flat=Vector3.ProjectOnPlane(v,up).normalized;
+                    if(flat.sqrMagnitude<.5f) flat=Vector3.ProjectOnPlane(dir,up).normalized;
+                    if(flat.sqrMagnitude<.5f) flat=space.InverseTransformDirection(Vector3.forward);
+                    float height=Mathf.Min(v.magnitude,Vector3.Dot(v,up)+rise);
+                    var target=up*height+flat*Mathf.Sqrt(Mathf.Max(0,v.sqrMagnitude-height*height));
+                    q=Quaternion.FromToRotation(v,target)*q;
+                }
+                if(f==0)
+                {
+                    // Enforce the contact normal at each point of the thumb, not just at its tip.
+                    for(int pass=0;pass<3;pass++)
                     for(int k=0;k<3;k++)
                     {
-                        var s=segments[3*f+k];
-                        correction=Mathf.Max(correction,desk.TablePush(space.TransformPoint(s.b+delta[f])+push,s.r));
+                        var s=segments[k];
+                        var v=q*(s.b-root);
+                        foreach(var contact in desk.Objects)
+                        {
+                            var point=space.TransformPoint(root+baseOffset+v);
+                            var gap=contact.Gap(point,s.r,out var normal);
+                            if(gap>=0) continue;
+                            var n=space.InverseTransformDirection(normal);
+                            var tangent=Vector3.ProjectOnPlane(n,v);
+                            if(tangent.sqrMagnitude<.001f) continue;
+                            var correction=tangent*(-gap/tangent.sqrMagnitude);
+                            if(Vector3.Dot(correction,up)<0 && desk.TablePush(point+space.TransformVector(correction),s.r)>0)
+                                correction=Vector3.ProjectOnPlane(correction,up);
+                            q=Quaternion.FromToRotation(v,v+correction)*q;
+                            v=q*(s.b-root);
+                        }
                     }
-                    push.y+=correction;
                 }
-                delta[f]+=space.InverseTransformVector(push);
+                bend[f]=q;
             }
         }
 
@@ -197,8 +238,15 @@ namespace Neuralife.VirtualHand
             for (int f = 0; f < 5; f++)
             {
                 MaxCorrection = Mathf.Max(MaxCorrection, delta[f].magnitude);
-                for (int k = 0; k < 4; k++)
-                    display[2 + f * 5 + k].position += delta[f] - WristOffset;
+                int first=2+f*5;
+                Vector3 root=display[first].position;
+                var rotation=onDesk?bend[f]:Quaternion.identity;
+                var shift=onDesk && f==0?Vector3.zero:delta[f]-WristOffset;
+                for (int k=first;k<first+4;k++)
+                {
+                    display[k].position=root+shift+rotation*(display[k].position-root);
+                    display[k].rotation=rotation*display[k].rotation;
+                }
             }
             Array.Copy(display,AfterDisplay,Math.Min(display.Length,AfterDisplay.Length));
         }

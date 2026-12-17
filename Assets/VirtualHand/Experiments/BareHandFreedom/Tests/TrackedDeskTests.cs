@@ -60,6 +60,46 @@ namespace Neuralife.VirtualHand
         }
 
         [Test]
+        public void WrapOnMeasuredPhalangesLiftsBothVesselsWithLittleFingerBelowTable()
+        {
+            var table=GameObject.CreatePrimitive(PrimitiveType.Cube);
+            var simulation=Physics.simulationMode;
+            try
+            {
+                Physics.simulationMode=SimulationMode.Script;
+                table.transform.localScale=new Vector3(.9f,.05f,.52f);
+                using var desk=new TrackedDesk(table.GetComponent<BoxCollider>(),TextWriter.Null);
+                var tips=new Vector3[5];
+                var chain=new Vector3[15];
+                var radii=new[]{.008f,.008f,.008f,.008f,.008f};
+                for(int step=0;step<=53;step++)
+                {
+                    for(int h=0;h<2;h++)
+                    {
+                        var prop=h==0?desk.Suite.Cup:desk.Suite.Jug;
+                        var centre=prop.Initial+Vector3.up*(Mathf.Clamp(step-5,0,40)*.002f);
+                        for(int j=0;j<5;j++)
+                        {
+                            var side=j==0 || step==1 || step==2?1:-1;
+                            var edge=centre+Vector3.right*side*(prop.Size.x*.5f+(step==0 || step==50?.03f:.004f));
+                            if(j>1) edge=centre+Vector3.down*.12f;
+                            tips[j]=edge+Vector3.right*side*.02f;
+                            for(int k=0;k<3;k++) chain[j*3+k]=edge+Vector3.forward*((k-1)*.02f);
+                        }
+                        if(step>50) chain[0]=centre; // a segment crossing the vessel cannot grab it
+                        desk.Sample(h,true,tips,radii,new Pose(centre,Quaternion.identity),step*.02,chain);
+                    }
+                    desk.Step(step,true);
+                    Physics.Simulate(.02f);
+                    if(step<=2 || step>=50) Assert.False(desk.Suite.Cup.Held || desk.Suite.Jug.Held);
+                    if(step>=5 && step<50) Assert.True(desk.Suite.BothSupported,"step "+step);
+                    if(step==49) foreach(var c in desk.Objects) Assert.Greater(c.Lift,.06f);
+                }
+            }
+            finally { Physics.simulationMode=simulation;Object.DestroyImmediate(table); }
+        }
+
+        [Test]
         public void VesselDeepEntryAndLostTrackingCannotAcquire()
         {
             var table=GameObject.CreatePrimitive(PrimitiveType.Cube);
@@ -118,12 +158,16 @@ namespace Neuralife.VirtualHand
                 solver.Constrain(desk,space.transform);
                 Assert.AreEqual(before,poses[5].position);
                 solver.Apply(poses);
+                Assert.AreEqual(solver.BeforeDisplay[2].position,poses[2].position);
+                for(int k=2;k<5;k++)
+                    Assert.AreEqual(Vector3.Distance(solver.BeforeDisplay[k].position,solver.BeforeDisplay[k+1].position),
+                        Vector3.Distance(poses[k].position,poses[k+1].position),.00001f);
                 for(int f=0;f<5;f++)
                 {
                     float r=HandDisplayContacts.PadRadius(f,.062f);
                     Vector3 centre=poses[5+5*f].position+solver.WristOffset+Vector3.up*(.85f*r);
-                    Assert.Less(desk.TablePush(centre,r),.0001f);
-                    Assert.Greater(desk.NearestGap(centre,r),-.0001f);
+                    Assert.Less(desk.TablePush(centre,r),.0001f,"table digit "+f);
+                    Assert.Greater(desk.NearestGap(centre,r),-.0001f,"cup digit "+f);
                 }
                 Assert.False(cup.Held);
             }

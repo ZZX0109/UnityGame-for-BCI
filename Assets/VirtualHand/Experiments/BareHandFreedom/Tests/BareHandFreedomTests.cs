@@ -456,6 +456,7 @@ namespace Neuralife.VirtualHand.Tests
                 float depth=mesh.vertices.Max(v=>Vector3.Dot(arm.transform.TransformPoint(v)-wrist.position,axis));
                 Debug.Log("Training wrist length "+depth);
                 Assert.That(depth,Is.InRange(.055f,.085f));
+                AssertSkinRimsMeet(arm,rig.VisiblePalm(arm==twist.leftForearmSkin),Vector2.up,true);
                 Object.Destroy(mesh);
             }
             check.ObserveHead(new Pose(Vector3.zero,Quaternion.Euler(0,0,180)),true,3);
