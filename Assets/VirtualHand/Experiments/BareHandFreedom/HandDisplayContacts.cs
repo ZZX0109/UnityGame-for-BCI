@@ -145,22 +145,10 @@ namespace Neuralife.VirtualHand
                 var shift=space.InverseTransformVector(Vector3.up*lift);
                 for(int i=0;i<delta.Length;i++) delta[i]+=shift;
             }
-            // Move the hand as a unit when the palm or a deeply compressed digit hits a vessel.
-            // This display response cannot authorize the grip; only measured pads enter the FSM.
-            foreach(var contact in desk.Objects)
+            if(desk.Mode==0)
             {
-                if(contact.item!=desk.Suite.Cup && contact.item!=desk.Suite.Jug) continue;
-                Vector3 shift=Vector3.zero;
-                foreach(var s in segments)
-                {
-                    var p=space.TransformPoint(s.b+delta[s.finger]);
-                    float gap=contact.Gap(p,s.r,out var normal);
-                    float excess=-gap-(s.finger==Palm?0:MaxPadPush);
-                    if(excess>shift.magnitude) shift=normal*excess;
-                }
-                if(shift.y<0) shift.y=0;
-                var local=space.InverseTransformVector(shift);
-                for(int i=0;i<delta.Length;i++) delta[i]+=local;
+                SolveVessels(desk,space);
+                return;
             }
             for(int f=0;f<5;f++)
             {
@@ -228,6 +216,140 @@ namespace Neuralife.VirtualHand
                             v=q*(s.b-root);
                         }
                     }
+                }
+                bend[f]=q;
+            }
+        }
+
+        // Solve in tracking space. Each base stays attached to the hand while
+        // the entire digit swings around it. Never use these poses for ownership.
+        struct Wall
+        {
+            public Vector3 centre,axis;
+            public float radius,half;
+            public bool held;
+            public float Depth(Vector3 point,float pad,out Vector3 normal)
+            {
+                var v=point-centre;
+                float y=Vector3.Dot(v,axis);
+                var radial=v-y*axis;
+                float distance=radial.magnitude;
+                float side=radius-distance,cap=half-Mathf.Abs(y);
+                if(cap<side) { normal=y<0?-axis:axis;return cap+pad; }
+                normal=distance>.00001f?radial/distance:Vector3.right;
+                return side+pad;
+            }
+        }
+        // Extra Elena skin above the shaft radius at the base of each digit.
+        // Taper this allowance along the first phalanx, not over the pads.
+        static readonly float[] KnuckleMargin = { .002f, .0055f, .007f, .006f, .004f, .002f };
+        readonly Wall[] walls=new Wall[2];
+        void SolveVessels(TrackedTasks.TrackedDesk desk,Transform space)
+        {
+            var up=space.InverseTransformDirection(Vector3.up);
+            int count=0;
+            var palm=BeforeDisplay[1].position;
+            foreach(var entry in desk.Objects)
+            {
+                var p=entry.item;
+                var centre=space.InverseTransformPoint(p.Position);
+                if((palm-centre).sqrMagnitude>.29f*.29f) continue;
+                walls[count++]=new Wall {centre=centre,axis=space.InverseTransformDirection(p.Rotation*Vector3.up),
+                    radius=p.Size.x*.5f+.00025f,half=p.Size.y*.5f,held=p.Held};
+            }
+            var tableTop=desk.Suite.Cup.Initial-Vector3.up*desk.Suite.Cup.Size.y*.5f;
+            var floor=Vector3.Dot(space.InverseTransformPoint(tableTop),up);
+            Vector3 shift=Vector3.zero;
+            for(int pass=0;pass<6 && count>0;pass++)
+            {
+                var previous=shift;
+                for(int c=0;c<count;c++)
+                {
+                    var wall=walls[c];
+                    // A single separating plane for the palm prevents the wrist
+                    // and knuckles escaping through opposite sides of the cup.
+                    var reference=palm+WristOffset+shift;
+                    wall.Depth(reference,0,out var outward);
+                    if(Vector3.Dot(outward,up)<-.65f)
+                    {
+                        outward=Vector3.ProjectOnPlane(reference-wall.centre,up).normalized;
+                        if(outward.sqrMagnitude<.5f) outward=space.InverseTransformDirection(Vector3.back);
+                    }
+                    float move=0;
+                    for(int i=0;i<segments.Length;i++)
+                    {
+                        var s=segments[i];
+                        if(s.finger!=Palm && i%3!=0)continue;
+                        var d=(i==0?WristOffset:delta[s.finger])+shift;
+                        for(int j=0;j<=(s.finger==Palm?3:0);j++)
+                        {
+                            var point=Vector3.Lerp(s.a,s.b,j/3f)+d;
+                            // The dorsal surface above the index and middle MCP is
+                            // wider than the proximal shaft in the calibrated Elena mesh.
+                            float pad=s.r+KnuckleMargin[s.finger];
+                            var depth=wall.Depth(point,pad,out var n);
+                            if(depth<=0) continue;
+                            float along=Vector3.Dot(n,outward);
+                            move=Mathf.Max(move,depth/Mathf.Max(.5f,along));
+                        }
+                    }
+                    // If several proximal joints enter an unheld vessel, stop
+                    // the reach at the palm instead of folding the fingers back.
+                    if(!wall.held)
+                    {
+                        float deepest=0,second=0;
+                        for(int f=1;f<5;f++)
+                        {
+                            var s=segments[3*f];
+                            float depth=wall.Depth(s.b+delta[f]+shift,s.r,out _);
+                            second=Mathf.Max(second,Mathf.Min(deepest,depth));
+                            deepest=Mathf.Max(deepest,depth);
+                        }
+                        move=Mathf.Max(move,second-MaxPadPush);
+                    }
+                    shift+=outward*move;
+                }
+                shift+=up*Mathf.Max(0,-Vector3.Dot(shift,up));
+                if((shift-previous).sqrMagnitude<1e-10f)break;
+            }
+            for(int i=0;i<delta.Length;i++)delta[i]+=shift;
+            for(int f=0;f<5;f++)
+            {
+                var basePoint=segments[f*3].a;
+                var root=basePoint+(f==0?WristOffset:delta[f]);
+                var q=Quaternion.identity;
+                for(int pass=0;pass<6;pass++)
+                {
+                    float max=0;
+                    for(int k=0;k<3;k++)
+                    {
+                        var s=segments[3*f+k];
+                        for(int j=1;j<=4;j++)
+                        {
+                            var v=q*(Vector3.Lerp(s.a,s.b,j*.25f)-basePoint);
+                            // Cover the chord between samples at the joint without
+                            // padding the fingertip beyond its measured end.
+                            float pad=s.r+(k==2?.0007f:.0015f);
+                            if(k==0) pad=Mathf.Lerp(s.r+KnuckleMargin[f],pad,j*.25f);
+                            for(int c=0;c<=count;c++)
+                            {
+                                Vector3 n=up;
+                                float depth=c==count?floor+s.r-Vector3.Dot(root+v,up):
+                                    walls[c].Depth(root+v,pad,out n);
+                                if(depth>0 && c==count && desk.TablePush(space.TransformPoint(root+v),s.r)<=0)continue;
+                                if(depth<=.00001f || v.sqrMagnitude<1e-10f)continue;
+                                max=Mathf.Max(max,depth);
+                                float h=Vector3.Dot(v,n);
+                                var flat=v-n*h;
+                                if(flat.sqrMagnitude<1e-10f)flat=Vector3.Cross(n,Mathf.Abs(n.y)>.9f?Vector3.right:Vector3.up);
+                                h=Mathf.Min(v.magnitude,h+depth);
+                                var target=n*h+flat.normalized*Mathf.Sqrt(Mathf.Max(0,v.sqrMagnitude-h*h));
+                                q=Quaternion.FromToRotation(v,target)*q;
+                                v=target;
+                            }
+                        }
+                    }
+                    if(max<.00005f)break;
                 }
                 bend[f]=q;
             }

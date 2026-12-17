@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using UnityEngine;
+using UnityEngine.UI;
 using Neuralife.VirtualHand.Interaction;
 using Neuralife.VirtualHand.Interaction.Grasp;
 
@@ -34,6 +35,20 @@ namespace Neuralife.VirtualHand.TrackedTasks
             readonly Renderer[] walls;
             readonly MaterialPropertyBlock original,tint;
             int feedback;
+            internal Text caption;
+            internal int expectedHand;
+            internal string SupportText(int side)
+            {
+                if(item.Held)
+                {
+                    string hand=item.Holder==SeatedHandSide.Left?"左手":"右手";
+                    return Lift>.01f?$"{hand}  抬起 {Lift*1000:F0} mm":hand+"  已握持";
+                }
+                if(masks[0]!=0 || masks[1]!=0) return "未握  保持";
+                if(float.IsNaN(clearance[side])) return "未追踪";
+                if(blocked[side] || clearance[side]<-HandDisplayContacts.MaxPadPush) return "未握  请松开";
+                return clearance[side]<=.0008f?"未握  请对准":"未握";
+            }
             public Contact(BilateralProp p,bool vessel=false)
             {
                 item=p;
@@ -59,6 +74,12 @@ namespace Neuralife.VirtualHand.TrackedTasks
             {
                 if(!vessel) return;
                 int state=item.Held?(Lift>.01f?3:2):masks[0]!=0 || masks[1]!=0?1:0;
+                if(caption)
+                {
+                    caption.text=SupportText(expectedHand);
+                    caption.color=state==3?new Color(.38f,1,.62f):state==2?new Color(.46f,.86f,1):
+                        state==1?new Color(1,.8f,.32f):Color.white;
+                }
                 if(state==feedback) return;
                 feedback=state;
                 tint.SetColor("_Color",state==3?new Color(.12f,.83f,.43f):
@@ -297,6 +318,7 @@ namespace Neuralife.VirtualHand.TrackedTasks
         }
         void Clear()
         {
+            foreach(var c in objects) if(c.caption) Remove(c.caption.transform.parent.gameObject);
             objects.Clear();
             Suite?.DestroyAll();
             if(small!=null && small.Root) { small.Root.SetActive(false); Remove(small.Root); }
@@ -311,6 +333,27 @@ namespace Neuralife.VirtualHand.TrackedTasks
             else UnityEngine.Object.DestroyImmediate(o);
         }
         public void Dispose(){ Clear(); if(label) Remove(label.gameObject); }
+        // Keep status above the work area and level even when the jug tilts.
+        Text Caption(BilateralProp item)
+        {
+            var panel=new GameObject("Vessel status",typeof(RectTransform),typeof(Canvas),typeof(Image));
+            panel.GetComponent<Canvas>().renderMode=RenderMode.WorldSpace;
+            var rect=(RectTransform)panel.transform;
+            rect.sizeDelta=new Vector2(420,74);
+            rect.localScale=Vector3.one*.00037f;
+            rect.SetPositionAndRotation(item.Initial+frame*new Vector3(item==Suite.Cup?-.036f:.036f,.14f,.105f),frame*Quaternion.Euler(28,0,0));
+            var bg=panel.GetComponent<Image>();
+            bg.raycastTarget=false;
+            bg.color=new Color(.018f,.046f,.091f,.94f);
+            var text=new GameObject("Grip",typeof(RectTransform),typeof(Text)).GetComponent<Text>();
+            text.rectTransform.SetParent(rect,false);
+            text.rectTransform.sizeDelta=rect.sizeDelta;
+            text.font=Resources.Load<Font>("Fonts/NotoSansCJK_Subset");
+            text.alignment=TextAnchor.MiddleCenter;
+            text.fontSize=46;
+            text.raycastTarget=false;
+            return text;
+        }
         public void Select(int index)
         {
             if(index<0 || index>=names.Length) return;
@@ -321,7 +364,13 @@ namespace Neuralife.VirtualHand.TrackedTasks
             Suite.SelectTask((BilateralTaskId)index);
             if(index<5)
             {
-                foreach(var p in Suite.ActiveProps) objects.Add(new Contact(p,p==Suite.Cup || p==Suite.Jug));
+                foreach(var p in Suite.ActiveProps)
+                {
+                    var contact=new Contact(p,p==Suite.Cup || p==Suite.Jug);
+                    contact.expectedHand=p==Suite.Jug?1:0;
+                    if(index==0 && Application.isPlaying) contact.caption=Caption(p);
+                    objects.Add(contact);
+                }
             }
             else
             {
@@ -470,20 +519,15 @@ namespace Neuralife.VirtualHand.TrackedTasks
             {
                 if(!tracked[h]) return "--";
                 int id=Owner(h);
-                if(id>=0)
-                {
-                    if(Mode==0)
-                        foreach(var c in objects)
-                            if(c.item.Id==id && c.Lift>.01f) return $"LIFT {c.Lift*1000:F0}mm";
-                    return "HOLD "+id;
-                }
+                if(id>=0) return "HOLD "+id;
                 if(claimed[h]>=0) return "CONTACT";
                 float nearest=float.MaxValue;
                 foreach(var o in objects) nearest=Mathf.Min(nearest,o.clearance[h]);
                 return nearest< -HandDisplayContacts.MaxPadPush?"OPEN":nearest<=.0008f?"OPPOSE":$"{nearest*1000:F0}mm";
             }
             if(Mode==0 && !done && Suite.BothSupported) hint=$"{Suite.MilkInCupL*1000:F0} ml   spill {Suite.MilkSpilledL*1000:F0}";
-            label.text=$"< PREV      RESET      NEXT >\n{Mode+1} / 7   {names[Mode]}   {(done?"OK":hint)}\nL {Feedback(0)}   R {Feedback(1)}   {(dwell>0?dwell.ToString("F1"):"")}";
+            string hands=Mode==0?"":$"L {Feedback(0)}   R {Feedback(1)}";
+            label.text=$"< PREV      RESET      NEXT >\n{Mode+1} / 7   {names[Mode]}   {(done?"OK":hint)}\n{hands}   {(dwell>0?dwell.ToString("F1"):"")}";
         }
     }
 }

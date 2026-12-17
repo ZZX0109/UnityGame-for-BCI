@@ -126,12 +126,55 @@ namespace Neuralife.VirtualHand
                 Pair(.065f);
                 Pair(.041f);Pair(.041f);Pair(.041f);
                 Assert.True(cup.Held);
+                StringAssert.Contains("已握持",desk.Objects[0].SupportText(0));
                 Pair(.041f,false);
+                Assert.AreEqual("未追踪",desk.Objects[0].SupportText(0));
                 Assert.False(cup.Held);
                 Pair(.041f);Pair(.041f);Pair(.041f);
                 Assert.False(cup.Held);
             }
             finally { Object.DestroyImmediate(table); }
+        }
+
+        [TestCase(0)]
+        [TestCase(1)]
+        public void ADeepMiddleFingerCannotPassThroughEitherVessel(int hand)
+        {
+            var table=GameObject.CreatePrimitive(PrimitiveType.Cube);
+            var space=new GameObject("Tracking space");
+            try
+            {
+                table.transform.localScale=new Vector3(.9f,.05f,.52f);
+                table.transform.rotation=Quaternion.Euler(0,19,0);
+                space.transform.rotation=Quaternion.Euler(0,-22,0);
+                using var desk=new TrackedDesk(table.GetComponent<BoxCollider>(),TextWriter.Null);
+                var vessel=desk.Objects[hand];
+                var solver=new HandDisplayContacts();
+                var poses=new Pose[BareHandJointFrame.JointCount];
+                Vector3 side=table.transform.right*(hand==0?-1:1);
+                var origin=vessel.item.Position+side*.10f;
+                for(int i=0;i<poses.Length;i++)
+                    poses[i]=new Pose(space.transform.InverseTransformPoint(origin),Quaternion.identity);
+                for(int k=0;k<4;k++)
+                    poses[12+k].position=space.transform.InverseTransformPoint(origin-side*(.035f*k)+table.transform.forward*.009f);
+                var raw=poses[15].position;
+                Assert.Less(vessel.Gap(space.transform.TransformPoint(raw),0,out _),-.02f);
+                solver.Prepare(poses,Vector3.up,.062f);
+                solver.Constrain(desk,space.transform);
+                solver.Apply(poses);
+                Assert.AreEqual(raw,solver.BeforeDisplay[15].position);
+                for(int k=12;k<15;k++)
+                {
+                    Assert.That(Vector3.Distance(poses[k].position,poses[k+1].position),Is.EqualTo(.035f).Within(.00001f));
+                    for(int i=0;i<=4;i++)
+                    {
+                        var centre=Vector3.Lerp(poses[k].position,poses[k+1].position,i*.25f)+solver.WristOffset;
+                        Assert.GreaterOrEqual(vessel.Gap(space.transform.TransformPoint(centre),0,out _),0);
+                    }
+                }
+                Assert.False(vessel.item.Held);
+            }
+            finally { Object.DestroyImmediate(table); Object.DestroyImmediate(space); }
         }
 
         [Test]

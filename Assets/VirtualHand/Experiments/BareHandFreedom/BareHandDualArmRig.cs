@@ -65,8 +65,8 @@ namespace Neuralife.VirtualHand
                 a?.Constrain(Desk,trackingSpace);
                 b?.Constrain(Desk,trackingSpace);
             }
-            if (a != null) _left.Apply();
-            if (b != null) _right.Apply();
+            if (a != null) _left.Apply(wristsOnly);
+            if (b != null) _right.Apply(wristsOnly);
             MappingMs = (float)((Time.realtimeSinceStartupAsDouble - start) * 1000);
         }
 
@@ -287,7 +287,7 @@ namespace Neuralife.VirtualHand
                 return _fingers.Contacts;
             }
 
-            internal void Apply()
+            internal void Apply(bool shortWrist)
             {
                 Quaternion palmWorld = _space.rotation * palm.rotation;
                 Quaternion wristRotation = palmWorld * _wristInPalm;
@@ -323,6 +323,9 @@ namespace Neuralife.VirtualHand
                 }
                 _elbow.rotation = Quaternion.AngleAxis(_roll, lower) * forearm;
                 _wrist.rotation = wristRotation;
+                // In wrist-only mode an invisible upper arm must not pull the
+                // corrected hand back through a wall at the IK reach limit.
+                if(shortWrist) _elbow.position+=wristTarget-_wrist.position;
                 _twist.ApplyDisplayRoll(_side, _roll, _elbow.InverseTransformDirection(lower));
                 _fingers.ApplyPreparedFingers(palmWorld * Vector3.up);
                 SetVisible(true);
