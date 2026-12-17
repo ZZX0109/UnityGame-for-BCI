@@ -27,7 +27,12 @@ namespace Neuralife.Rendering
             }
             QualitySettings.antiAliasing = 4;
             QualitySettings.anisotropicFiltering = AnisotropicFiltering.ForceEnable;
-            Camera.onPreCull += ConfigureView;
+            // The XR splash camera renders before the first scene has any UI.
+            UnityEngine.SceneManagement.SceneManager.sceneLoaded += (scene, mode) =>
+            {
+                Camera.onPreCull -= ConfigureView;
+                Camera.onPreCull += ConfigureView;
+            };
         }
 
         // A single startup pass also catches panels created by Start, including the glove HUD.
