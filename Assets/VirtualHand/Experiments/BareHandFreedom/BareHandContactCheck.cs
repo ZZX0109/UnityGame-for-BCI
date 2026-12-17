@@ -208,14 +208,20 @@ namespace Neuralife.VirtualHand
                 state=grip.Owner<0?"free":lift<.01f?"held":travel<.05f?"lifted":"transported"}));
         }
 
+        internal void StartTraining()
+        {
+            if (training!=null) return;
+            lab.dualArms.ShowShortWrists();
+            training=new TrackedTasks.TrackedDesk(space.Find("Contact check table").GetComponent<BoxCollider>(),writer);
+            cup.gameObject.SetActive(false);
+        }
         void OnEnable()
         {
             writer=new StreamWriter(Path.Combine(Application.persistentDataPath,"contact-check-"+DateTime.UtcNow.Ticks+".ndjson"));
             if(Application.identifier=="com.neuralife.barehandfreedomlab.training" ||
                 Array.IndexOf(Environment.GetCommandLineArgs(),"-nlTraining")>=0)
             {
-                training=new TrackedTasks.TrackedDesk(space.Find("Contact check table").GetComponent<BoxCollider>(),writer);
-                cup.gameObject.SetActive(false);
+                StartTraining();
             }
             else if(Application.identifier=="com.neuralife.barehandfreedomlab.cup" ||
                 Array.IndexOf(Environment.GetCommandLineArgs(),"-nlCup")>=0)

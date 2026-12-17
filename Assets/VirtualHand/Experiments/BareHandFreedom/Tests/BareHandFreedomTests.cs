@@ -405,7 +405,46 @@ namespace Neuralife.VirtualHand.Tests
                 .Select(joint => toLocal * (BareHandSkin.FindBone(bones, joint).position - origin)).ToArray();
         }
 
-        static void CaptureDualArmsPreview()
+        [UnityTest]
+        public IEnumerator TrainingWristPreview()
+        {
+            yield return new EnterPlayMode();
+            EditorSceneManager.LoadSceneInPlayMode("Assets/VirtualHand/Experiments/BareHandFreedom/BareHandContactCheck.unity",new LoadSceneParameters(LoadSceneMode.Single));
+            yield return null;
+            var lab=Object.FindObjectOfType<BareHandFreedomLab>();
+            lab.enabled=false;
+            var check=Object.FindObjectOfType<BareHandContactCheck>();
+            check.StartTraining();
+            var rig=lab.dualArms;
+            var body=rig.GetComponent<FullBodyPoseController>();
+            var twist=rig.GetComponent<UpperLimbForearmSkinTwist>();
+            var left=new BareHandJointFrame();
+            var right=new BareHandJointFrame();
+            var a=DualArmFixtureJoints(body.leftWrist,true,out _);
+            var b=DualArmFixtureJoints(body.rightWrist,false,out _);
+            SetSkinTestPose(left,a,new Pose(new Vector3(-.15f,.9f,.23f),Quaternion.Euler(-12,-22,34)),Quaternion.Euler(32,0,0));
+            SetSkinTestPose(right,b,new Pose(new Vector3(.15f,.91f,.23f),Quaternion.Euler(-8,18,-52)),Quaternion.Euler(35,0,0));
+            rig.Apply(left,right,new Pose(new Vector3(0,1.23f,0),Quaternion.identity));
+            yield return null;
+            foreach(var upper in twist.proximalSkin.GetComponentsInChildren<SkinnedMeshRenderer>())
+                if (upper.name.EndsWith("upper arm skin")) Assert.True(upper.forceRenderingOff);
+            CaptureDualArmsPreview(check.space);
+            foreach (var arm in new[]{twist.leftForearmSkin,twist.rightForearmSkin})
+            {
+                var mesh=new Mesh();
+                arm.BakeMesh(mesh);
+                var wrist=arm==twist.leftForearmSkin?body.leftWrist:body.rightWrist;
+                var elbow=arm==twist.leftForearmSkin?body.leftElbow:body.rightElbow;
+                var axis=(elbow.position-wrist.position).normalized;
+                float depth=mesh.vertices.Max(v=>Vector3.Dot(arm.transform.TransformPoint(v)-wrist.position,axis));
+                Debug.Log("Training wrist length "+depth);
+                Assert.That(depth,Is.InRange(.055f,.085f));
+                Object.Destroy(mesh);
+            }
+            yield return new ExitPlayMode();
+        }
+
+        static void CaptureDualArmsPreview(Transform space=null)
         {
             string path = System.Environment.GetEnvironmentVariable("NEURALIFE_DUAL_ARMS_PREVIEW");
             if (string.IsNullOrWhiteSpace(path)) return;
@@ -418,6 +457,12 @@ namespace Neuralife.VirtualHand.Tests
             Vector3 focus = new Vector3(0f, -0.30f, 0.12f);
             Vector3 viewpoint = new Vector3(0.33f, 0.45f, 0.95f);
             camera.transform.SetPositionAndRotation(focus + viewpoint, Quaternion.LookRotation(-viewpoint));
+            if (space)
+            {
+                camera.orthographic=false;
+                camera.fieldOfView=64;
+                camera.transform.SetPositionAndRotation(space.TransformPoint(0,1.23f,0),space.rotation*Quaternion.Euler(44,0,0));
+            }
             var target = RenderTexture.GetTemporary(1280, 720, 24);
             var image = new Texture2D(target.width, target.height, TextureFormat.RGB24, false);
             var prior = RenderTexture.active;

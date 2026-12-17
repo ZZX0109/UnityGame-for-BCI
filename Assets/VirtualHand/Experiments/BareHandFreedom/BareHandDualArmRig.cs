@@ -15,6 +15,14 @@ namespace Neuralife.VirtualHand
         [SerializeField] FullBodyPoseController body;
         [SerializeField] UpperLimbForearmSkinTwist forearmTwist;
 
+        bool wristsOnly;
+        internal void ShowShortWrists()
+        {
+            if (wristsOnly) return;
+            wristsOnly=true;
+            _left?.Shorten();
+            _right?.Shorten();
+        }
         Arm _left;
         Arm _right;
         Mesh _leftProximal;
@@ -162,6 +170,11 @@ namespace Neuralife.VirtualHand
                             body.leftWrist, AddArmRenderer(proximal, _leftProximal, "Left upper arm skin"), true);
             _right = new Arm(transform, trackingSpace, forearmTwist, body.rightUpperArm, body.rightElbow,
                              body.rightWrist, AddArmRenderer(proximal, _rightProximal, "Right upper arm skin"), false);
+            if (wristsOnly)
+            {
+                _left.Shorten();
+                _right.Shorten();
+            }
             Debug.Log("[Game04 Dual Arms] Released bilateral skin bound to the tracking rig.");
         }
 
@@ -308,6 +321,38 @@ namespace Neuralife.VirtualHand
                     _reported = true;
                     Debug.Log($"[Game04 Dual Arms] {_side} full arm updated from tracked hand.");
                 }
+            }
+
+            // Only the runtime wrist-bend mesh is edited. Keep the entire 34 mm bend zone intact.
+            internal void Shorten()
+            {
+                _upperSkin.forceRenderingOff = true;
+                var mesh = _forearmSkin.sharedMesh;
+                var vertices = mesh.vertices;
+                var tags = mesh.uv3;
+                var fromBone = mesh.bindposes[0].inverse;
+                var wrist = fromBone.MultiplyPoint3x4(_elbow.InverseTransformPoint(_wrist.position));
+                var axis = (fromBone.MultiplyPoint3x4(Vector3.zero) - wrist).normalized;
+                float end = 0;
+                for (int i=0; i<vertices.Length; i++)
+                    end = Mathf.Max(end, Vector3.Dot(vertices[i]-wrist,axis));
+                for (int i=0; i<vertices.Length; i++)
+                {
+                    var delta = vertices[i]-wrist;
+                    float depth = Vector3.Dot(delta,axis);
+                    if (depth<=.04f) continue;
+                    float t = tags[i]==Vector2.right ? 1 : Mathf.InverseLerp(.04f,end,depth);
+                    float round = Mathf.Clamp01((t-.65f)/.35f)*Mathf.PI*.5f;
+                    float length = .04f + .022f*Mathf.Min(1,t/.65f) + .009f*Mathf.Sin(round);
+                    vertices[i] = wrist + axis*length + (delta-axis*depth)*Mathf.Cos(round);
+                }
+                var normals = mesh.normals;
+                mesh.vertices = vertices;
+                mesh.RecalculateNormals();
+                var rounded = mesh.normals;
+                for (int i=0; i<vertices.Length; i++)
+                    if (Vector3.Dot(vertices[i]-wrist,axis)<=.04f) rounded[i]=normals[i];
+                mesh.normals = rounded;
             }
 
             void SetVisible(bool visible)
