@@ -5,7 +5,7 @@ namespace Neuralife.VirtualHand
 {
     // Frictionless projections on a disposable display copy, in tracking-space metres.
     // Preserve measured lengths. The thumb saddle stays with the palm during desk contact.
-    // No history, so separation, sliding and opening are never latched.
+    // Only the visual thumb correction is warm-started. Ownership always uses sensor data.
     internal sealed class HandDisplayContacts
     {
         const int Palm = 5;
@@ -37,6 +37,7 @@ namespace Neuralife.VirtualHand
             Array.Copy(p,BeforeDisplay,Math.Min(p.Length,BeforeDisplay.Length));
             Array.Clear(delta, 0, delta.Length);
             onDesk=false;
+            articulated=false;
             Before = After = MaxCorrection = 0;
             float scale = Mathf.Clamp(width / .062f, .65f, 1.4f);
             for (int f = 0; f < 5; f++)
@@ -128,7 +129,7 @@ namespace Neuralife.VirtualHand
         }
 
         // Solve on the display copy only. Sensor history stays untouched for the contact gate.
-        internal void Constrain(TrackedTasks.TrackedDesk desk,Transform space)
+        internal void Constrain(TrackedTasks.TrackedDesk desk,Transform space,double sampleTime=double.NaN)
         {
             onDesk=true;
             float lift=0;
@@ -147,7 +148,7 @@ namespace Neuralife.VirtualHand
             }
             if(desk.Mode==0)
             {
-                SolveVessels(desk,space);
+                SolveVessels(desk,space,sampleTime);
                 return;
             }
             for(int f=0;f<5;f++)
@@ -228,13 +229,29 @@ namespace Neuralife.VirtualHand
             public Vector3 centre,axis;
             public float radius,half;
             public bool held;
-            public float Depth(Vector3 point,float pad,out Vector3 normal)
+            // A digit wrapping down the side has a single contact branch at the lip.
+            // Switching individual samples to the top plane can flick the thumb up.
+            public bool Wraps(Vector3 tip)
+            {
+                var v=tip-centre;
+                float y=Vector3.Dot(v,axis);
+                return Mathf.Abs(y)<half && (v-y*axis).sqrMagnitude>radius*radius*.25f;
+            }
+            public float Depth(Vector3 point,float pad,out Vector3 normal,bool wrap=false)
             {
                 var v=point-centre;
                 float y=Vector3.Dot(v,axis);
                 var radial=v-y*axis;
                 float distance=radial.magnitude;
                 float side=radius-distance,cap=half-Mathf.Abs(y);
+                if(wrap && distance>.0001f)
+                {
+                    normal=radial/distance;
+                    if(cap<=-pad) return 0;
+                    // Rounded rim of the expanded cylinder, with the same outward normal.
+                    float margin=cap<0?Mathf.Sqrt(Mathf.Max(0,pad*pad-cap*cap)):pad;
+                    return side+margin;
+                }
                 if(cap<side) { normal=y<0?-axis:axis;return cap+pad; }
                 normal=distance>.00001f?radial/distance:Vector3.right;
                 return side+pad;
@@ -242,9 +259,14 @@ namespace Neuralife.VirtualHand
         }
         // Extra Elena skin above the shaft radius at the base of each digit.
         // Taper this allowance along the first phalanx, not over the pads.
-        static readonly float[] KnuckleMargin = { .002f, .0055f, .007f, .006f, .004f, .002f };
+        static readonly float[] KnuckleMargin = { .0065f, .0065f, .007f, .008f, .004f, .004f };
         readonly Wall[] walls=new Wall[2];
-        void SolveVessels(TrackedTasks.TrackedDesk desk,Transform space)
+        readonly bool[] thumbWrap=new bool[2];
+        readonly Quaternion[] thumbTurns=new Quaternion[3];
+        bool articulated;
+        double thumbTime=double.NaN;
+        Vector3 lastBase;
+        void SolveVessels(TrackedTasks.TrackedDesk desk,Transform space,double sampleTime)
         {
             var up=space.InverseTransformDirection(Vector3.up);
             int count=0;
@@ -281,9 +303,11 @@ namespace Neuralife.VirtualHand
                         var s=segments[i];
                         if(s.finger!=Palm && i%3!=0)continue;
                         var d=(i==0?WristOffset:delta[s.finger])+shift;
-                        for(int j=0;j<=(s.finger==Palm?3:0);j++)
+                        // The fleshy web extends along the first half of the thumb.
+                        int samples=s.finger==Palm?3:i==0?2:0;
+                        for(int j=0;j<=samples;j++)
                         {
-                            var point=Vector3.Lerp(s.a,s.b,j/3f)+d;
+                            var point=Vector3.Lerp(s.a,s.b,i==0?j*.25f:j/3f)+d;
                             // The dorsal surface above the index and middle MCP is
                             // wider than the proximal shaft in the calibrated Elena mesh.
                             float pad=s.r+KnuckleMargin[s.finger];
@@ -313,6 +337,18 @@ namespace Neuralife.VirtualHand
                 if((shift-previous).sqrMagnitude<1e-10f)break;
             }
             for(int i=0;i<delta.Length;i++)delta[i]+=shift;
+            articulated=true;
+            for(int c=0;c<count;c++) thumbWrap[c]=walls[c].Wraps(segments[2].b+WristOffset);
+            // Relax the previous correction before projection, never interpolate through
+            // an obstacle afterwards. Ignore stale frames and jumps in tracking origin.
+            double elapsed=sampleTime-thumbTime;
+            var cmc=segments[0].a;
+            thumbTurns[0]=elapsed>=0 && elapsed<.075 && (cmc-lastBase).sqrMagnitude<.0016f
+                ? Quaternion.RotateTowards(thumbTurns[0],Quaternion.identity,360f*(float)elapsed)
+                : Quaternion.identity;
+            thumbTime=sampleTime;
+            lastBase=cmc;
+            thumbTurns[1]=thumbTurns[2]=thumbTurns[0];
             for(int f=0;f<5;f++)
             {
                 var basePoint=segments[f*3].a;
@@ -321,33 +357,67 @@ namespace Neuralife.VirtualHand
                 for(int pass=0;pass<6;pass++)
                 {
                     float max=0;
+                    var pivot=Vector3.zero;
                     for(int k=0;k<3;k++)
                     {
                         var s=segments[3*f+k];
+                        if(f==0 && k>0 && pass==0)
+                        {
+                            // Recover towards the measured axis along the chain. A proximal
+                            // correction shouldn't lever the tip away from the cup.
+                            thumbTurns[k]=Quaternion.RotateTowards(thumbTurns[k-1],Quaternion.identity,12f);
+                        }
                         for(int j=1;j<=4;j++)
                         {
-                            var v=q*(Vector3.Lerp(s.a,s.b,j*.25f)-basePoint);
+                            var v=f==0?pivot+thumbTurns[k]*((s.b-s.a)*(j*.25f)):
+                                q*(Vector3.Lerp(s.a,s.b,j*.25f)-basePoint);
                             // Cover the chord between samples at the joint without
                             // padding the fingertip beyond its measured end.
                             float pad=s.r+(k==2?.0007f:.0015f);
-                            if(k==0) pad=Mathf.Lerp(s.r+KnuckleMargin[f],pad,j*.25f);
+                            if(k==0) pad=Mathf.Lerp(s.r+KnuckleMargin[f],pad,f==0?Mathf.Max(0,j*.5f-1):j*.25f);
                             for(int c=0;c<=count;c++)
                             {
                                 Vector3 n=up;
                                 float depth=c==count?floor+s.r-Vector3.Dot(root+v,up):
-                                    walls[c].Depth(root+v,pad,out n);
+                                    walls[c].Depth(root+v,pad,out n,f==0 && thumbWrap[c]);
                                 if(depth>0 && c==count && desk.TablePush(space.TransformPoint(root+v),s.r)<=0)continue;
                                 if(depth<=.00001f || v.sqrMagnitude<1e-10f)continue;
                                 max=Mathf.Max(max,depth);
+                                // Let MCP/IP absorb distal contact before rotating the whole
+                                // thumb at its saddle. Rotate the child chain about each pivot.
+                                if(f==0 && k>0 && pass==0)
+                                {
+                                    var lever=v-pivot;
+                                    var tangent=Vector3.ProjectOnPlane(n,lever);
+                                    if(tangent.sqrMagnitude>.01f)
+                                    {
+                                        var turn=Quaternion.FromToRotation(lever,lever+tangent*(depth*.45f));
+                                        var relative=Quaternion.Inverse(thumbTurns[k-1])*turn*thumbTurns[k];
+                                        var joint=Quaternion.RotateTowards(Quaternion.identity,relative,12f);
+                                        turn=thumbTurns[k-1]*joint*Quaternion.Inverse(thumbTurns[k]);
+                                        for(int l=k;l<3;l++) thumbTurns[l]=turn*thumbTurns[l];
+                                        var moved=turn*lever-lever;
+                                        v+=moved;
+                                        depth-=Vector3.Dot(moved,n);
+                                        if(depth<=0) continue;
+                                    }
+                                }
                                 float h=Vector3.Dot(v,n);
                                 var flat=v-n*h;
                                 if(flat.sqrMagnitude<1e-10f)flat=Vector3.Cross(n,Mathf.Abs(n.y)>.9f?Vector3.right:Vector3.up);
                                 h=Mathf.Min(v.magnitude,h+depth);
                                 var target=n*h+flat.normalized*Mathf.Sqrt(Mathf.Max(0,v.sqrMagnitude-h*h));
-                                q=Quaternion.FromToRotation(v,target)*q;
+                                var correction=Quaternion.FromToRotation(v,target);
+                                if(f==0)
+                                {
+                                    pivot=correction*pivot;
+                                    for(int l=0;l<3;l++) thumbTurns[l]=correction*thumbTurns[l];
+                                }
+                                else q=correction*q;
                                 v=target;
                             }
                         }
+                        if(f==0) pivot+=thumbTurns[k]*(s.b-s.a);
                     }
                     if(max<.00005f)break;
                 }
@@ -360,6 +430,17 @@ namespace Neuralife.VirtualHand
             for (int f = 0; f < 5; f++)
             {
                 MaxCorrection = Mathf.Max(MaxCorrection, delta[f].magnitude);
+                if(f==0 && articulated)
+                {
+                    for(int j=2;j<=5;j++)
+                    {
+                        var turn=thumbTurns[Mathf.Min(j-2,2)];
+                        display[j].rotation=turn*BeforeDisplay[j].rotation;
+                        if(j<5) display[j+1].position=display[j].position+
+                            turn*(BeforeDisplay[j+1].position-BeforeDisplay[j].position);
+                    }
+                    continue;
+                }
                 int first=2+f*5;
                 Vector3 root=display[first].position;
                 var rotation=onDesk?bend[f]:Quaternion.identity;

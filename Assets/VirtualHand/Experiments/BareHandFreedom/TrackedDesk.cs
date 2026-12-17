@@ -25,6 +25,21 @@ namespace Neuralife.VirtualHand.TrackedTasks
             public readonly int[] masks=new int[2];
             public readonly BilateralProp item;
             int owner=-1,previousMask;
+            // Only the current owner can bridge a short loss of opposition.
+            // An unconfirmed pair cannot create contact events or earn task credit.
+            const double RecoverySeconds=.065;
+            const float DriftLimit=.006f;
+            double weakSince=-1;
+            float supportedSpan;
+            // Span is relative to this user's established grasp on this vessel.
+            const float OpenTravel=.008f;
+            bool pressureSupport;
+            readonly Vector3[,] candidateNormals=new Vector3[2,5];
+            readonly Vector3[] supportNormals=new Vector3[5];
+            readonly float[] spans=new float[2];
+            internal enum GripPhase { Free, Acquiring, Held, Recovering, Opened, Slipped, Lost }
+            internal GripPhase Phase {get;private set;}
+            public bool Reserves(int h) => masks[h]!=0 || (h==owner && weakSince>=0);
             int simultaneous;
             Quaternion orientation;
             Vector3 offset;
@@ -42,6 +57,7 @@ namespace Neuralife.VirtualHand.TrackedTasks
                 if(item.Held)
                 {
                     string hand=item.Holder==SeatedHandSide.Left?"左手":"右手";
+                    if(Phase==GripPhase.Recovering) return hand+"  握持不稳";
                     return Lift>.01f?$"{hand}  抬起 {Lift*1000:F0} mm":hand+"  已握持";
                 }
                 if(masks[0]!=0 || masks[1]!=0) return "未握  保持";
@@ -73,7 +89,7 @@ namespace Neuralife.VirtualHand.TrackedTasks
             internal void ShowSupport()
             {
                 if(!vessel) return;
-                int state=item.Held?(Lift>.01f?3:2):masks[0]!=0 || masks[1]!=0?1:0;
+                int state=Phase==GripPhase.Recovering?1:item.Held?(Lift>.01f?3:2):masks[0]!=0 || masks[1]!=0?1:0;
                 if(caption)
                 {
                     caption.text=SupportText(expectedHand);
@@ -116,24 +132,61 @@ namespace Neuralife.VirtualHand.TrackedTasks
                 }
                 return nearest-radius;
             }
+            // Aperture of the fingers actually backing the grasp. Ignore unused fingers.
+            static float Span(Vector3[] tips,int mask)
+            {
+                float width=float.MaxValue;
+                for(int j=1;j<5;j++) if((mask&(1<<j))!=0)
+                    width=Mathf.Min(width,Vector3.Distance(tips[0],tips[j]));
+                return width;
+            }
+
+            bool TipsWithdrawn(Vector3[] tips,float[] radii)
+            {
+                for(int j=0;j<5;j++)
+                    if((previousMask&(1<<j))!=0 && Gap(tips[j],radii[j],out _)<=DriftLimit) return false;
+                return true;
+            }
+
+            bool Recover(Vector3[] tips,double time,bool opposedNear)
+            {
+                // An explicit opening or real separation beats any remaining debounce time.
+                bool opened=Span(tips,previousMask)>supportedSpan+OpenTravel;
+                if(opened || !opposedNear || (weakSince>=0 && time-weakSince>=RecoverySeconds))
+                {
+                    Phase=opened?GripPhase.Opened:GripPhase.Slipped;
+                    weakSince=-1;
+                    return false;
+                }
+                if(weakSince<0) weakSince=time;
+                Phase=GripPhase.Recovering;
+                return true;
+            }
+
             public void Sample(int h,bool valid,Vector3[] tips,float[] radii,Quaternion palm,double time,bool available,bool tray,TrackedDesk desk,Vector3[] chain,Vector3 palmPosition)
             {
                 var side=(FingerContactHand)h;
+                bool holding=vessel && owner==h;
+                if(holding) { Phase=GripPhase.Held; pressureSupport=false; }
                 masks[h]=0;
                 clearance[h]=float.NaN;
                 if(!valid)
                 {
+                    if(holding) { Phase=GripPhase.Lost; weakSince=-1; }
                     blocked[h]=true;
                     for(int j=0;j<5;j++) for(int k=0;k<Probes;k++) outside[h,j,k]=false;
                     fsm.CancelHand(side,time);
                     return;
                 }
+                bool nearPair=false;
+                var worldToProp=Quaternion.Inverse(item.Rotation);
                 float min=float.MaxValue;
                 int a=-1,b=-1,c=-1;
                 for(int j=0;j<5;j++)
                 {
                     gaps[j]=1;
                     bool crossed=false;
+                    bool supported=holding && (previousMask&(1<<j))!=0;
                     int count=vessel && chain!=null?Probes:1;
                     for(int k=0;k<count;k++)
                     {
@@ -159,8 +212,17 @@ namespace Neuralife.VirtualHand.TrackedTasks
                             if(gap>=0) outside[h,j,k]=true;
                             if(gap < -HandDisplayContacts.MaxPadPush)
                             {
-                                outside[h,j,k]=false;
-                                crossed=true;
+                                // The sensor can close farther than the rigid wall. Project an
+                                // established pad onto the same side of the shell. A new finger,
+                                // cut through the core, or entry from above is never promoted.
+                                bool sameWall=supported && outside[h,j,k] &&
+                                    gap+radius>=-item.Size.x*.25f &&
+                                    Vector3.Dot(worldToProp*normal,supportNormals[j])>.5f;
+                                if(!sameWall)
+                                {
+                                    outside[h,j,k]=false;
+                                    crossed=true;
+                                }
                             }
                             if(gap<-.002f && !outside[h,j,k]) continue;
                             if(Mathf.Abs(Vector3.Dot(normal,item.Rotation*Vector3.up))>.65f) continue;
@@ -171,7 +233,7 @@ namespace Neuralife.VirtualHand.TrackedTasks
                         surface[j]=point-normal*(gap+radius);
                     }
                     // A phalanx passing through the shell is not a valid wrap.
-                    if(vessel) gaps[j]=crossed?1:Mathf.Max(0,gaps[j]);
+                    if(vessel && crossed) gaps[j]=1;
                     if(tray && Mathf.Abs(item.Root.transform.InverseTransformPoint(surface[j]).x-(h==0?-.115f:.115f))>.023f)
                         gaps[j]=1;
                 }
@@ -184,7 +246,27 @@ namespace Neuralife.VirtualHand.TrackedTasks
                     for(int i=0;i<5;i++)
                     for(int j=i+1;j<5;j++)
                     {
-                        if(gaps[i]>limit || gaps[j]>limit || Vector3.Dot(normals[i],normals[j])>-.4f) continue;
+                        float alignment=Vector3.Dot(normals[i],normals[j]);
+                        if(alignment>-.4f) continue;
+                        // A moving hand loads the trailing pad before the rigid body catches
+                        // up. Only a previously confirmed opposing pair can transmit that
+                        // load, and only within one pad radius of its measured contact.
+                        int pair=(1<<i)|(1<<j);
+                        if(holding && chain!=null && (previousMask & pair)==pair)
+                        {
+                            int far=gaps[i]>gaps[j]?i:j;
+                            float squeeze=Mathf.Min(gaps[i],gaps[j])*alignment;
+                            if(gaps[far]>limit && gaps[far]<=radii[far] && squeeze>=gaps[far]-limit)
+                            {
+                                var motion=palmPosition+palm*offset-item.Position;
+                                if(Vector3.Dot(motion,normals[far])>=gaps[far]-limit)
+                                    pressureSupport=nearPair=true;
+                            }
+                        }
+                        if(holding && gaps[i]<=DriftLimit && gaps[j]<=DriftLimit &&
+                            Mathf.Min(gaps[i],gaps[j])<=limit &&
+                            (previousMask & pair)!=0) nearPair=true;
+                        if(gaps[i]>limit || gaps[j]>limit) continue;
                         if(a<0) {a=i;b=j;}
                         masks[h]|=(1<<i)|(1<<j);
                     }
@@ -209,17 +291,67 @@ namespace Neuralife.VirtualHand.TrackedTasks
                         }
                     }
                 }
+                if(holding)
+                {
+                    // An open hand can still brush the sides with proximal phalanges.
+                    // Require both withdrawn pads and a widening grasp, never just a roll.
+                    if(masks[h]!=0 && (previousMask & 1)!=0 &&
+                        Span(tips,previousMask)>supportedSpan+OpenTravel &&
+                        TipsWithdrawn(tips,radii))
+                    {
+                        masks[h]=0;
+                        blocked[h]=true;
+                    }
+                    if(masks[h]==0)
+                    {
+                        if(Recover(tips,time,nearPair))
+                        {
+                            // Let a measured trailing pad push the cup. If neither pad is
+                            // loaded, only the last confirmed spring target can decay.
+                            if(pressureSupport) target=palmPosition+palm*offset;
+                            return;
+                        }
+                    }
+                    else weakSince=-1;
+                }
+                if(vessel && masks[h]!=0)
+                {
+                    spans[h]=Span(tips,masks[h]);
+                    for(int j=0;j<5;j++) if((masks[h]&(1<<j))!=0)
+                        candidateNormals[h,j]=worldToProp*normals[j];
+                }
                 for(int j=0;j<5;j++)
                     fsm.Step(new FingerContactSample{Hand=side,Finger=(FingerContactFinger)j,
                         Valid=true,Time=time,ObjectId=item.Id,Point=surface[j],Normal=normals[j],
-                        SignedDistance=(masks[h]&(1<<j))!=0?gaps[j]:.01f,
+                        SignedDistance=(masks[h]&(1<<j))==0?.01f:
+                            vessel?Mathf.Max(0,gaps[j]):gaps[j],
                         TruthSource=FingerContactTruthSource.InferredContact});
             }
             public void Resolve(bool tray)
             {
                 host.ConsumeAuthorizedFrame(fsm.DrainEvents());
                 int next=host.TryGetOwner(item.Id,out var who)?(int)who:-1;
+                if(next>=0 && next==owner && weakSince>=0)
+                {
+                    item.SupportMask=0;
+                    return;
+                }
                 if(next>=0 && masks[next]==0) next=-1;
+                if(vessel)
+                {
+                    if(next>=0)
+                    {
+                        weakSince=-1;
+                        Phase=GripPhase.Held;
+                        // Follow gradual reshaping while loaded. The minimum over a whole
+                        // lift makes a harmless roll much later look like a deliberate opening.
+                        supportedSpan=next==owner && previousMask==masks[next]?
+                            Mathf.Max(spans[next],Mathf.Lerp(supportedSpan,spans[next],.4f)):spans[next];
+                        for(int j=0;j<5;j++) supportNormals[j]=candidateNormals[next,j];
+                    }
+                    else if(owner<0) Phase=(masks[0]|masks[1])==0?GripPhase.Free:GripPhase.Acquiring;
+                    else if(Phase==GripPhase.Held) Phase=GripPhase.Slipped;
+                }
                 simultaneous=tray && masks[0]!=0 && masks[1]!=0?Math.Min(2,simultaneous+1):0;
                 bool both=next>=0 && simultaneous==2;
                 if(tray && !both) next=-1;
@@ -246,6 +378,14 @@ namespace Neuralife.VirtualHand.TrackedTasks
             }
             Vector3 target;
             Quaternion rotation;
+            public void ExpireRecovery(double now)
+            {
+                if(weakSince<0 || now-weakSince<RecoverySeconds) return;
+                fsm.CancelHand((FingerContactHand)owner,now);
+                weakSince=-1;
+                Phase=GripPhase.Slipped;
+                Resolve(false);
+            }
             public void Drive()
             {
                 if(owner<0) return;
@@ -254,6 +394,7 @@ namespace Neuralife.VirtualHand.TrackedTasks
                 if(delta.sqrMagnitude>.025f*.025f)
                 {
                     host.ResetHand((FingerContactHand)owner);
+                    if(vessel) { Phase=GripPhase.Slipped; weakSince=-1; }
                     blocked[owner]=true;
                     owner=-1;
                     item.ClearOwnership();
@@ -268,7 +409,12 @@ namespace Neuralife.VirtualHand.TrackedTasks
                     spring=omega*omega;
                     damper=2*omega-Time.fixedDeltaTime*spring;
                 }
-                body.AddForce(Vector3.ClampMagnitude(delta*spring-damper*body.velocity,35),ForceMode.Acceleration);
+                // Weaken the residual spring when unloaded. A marginal pair cannot
+                // turn the vessel or count towards the task. Gravity stays active.
+                var acceleration=Vector3.ClampMagnitude(delta*spring-damper*body.velocity,35);
+                if(weakSince>=0 && !pressureSupport) acceleration*=.75f;
+                body.AddForce(acceleration,ForceMode.Acceleration);
+                if(weakSince>=0) return;
                 var q=rotation*Quaternion.Inverse(body.rotation);
                 q.ToAngleAxis(out float angle,out Vector3 axis);
                 if(angle>180) angle-=360;
@@ -417,12 +563,12 @@ namespace Neuralife.VirtualHand.TrackedTasks
                 var p=c.item;
                 bool can=p!=Suite.Board && p!=Suite.CupOnTray && (active<0 || active==p.Id) && claimed[h]<0;
                 c.Sample(h,valid,fingers,radii,palm.rotation,time,can,p==Suite.Tray,this,chain,palm.position);
-                if(c.masks[h]!=0) claimed[h]=p.Id;
+                if(c.Reserves(h)) claimed[h]=p.Id;
             }
         }
         [Serializable] sealed class Entry
         {
-            public string schema="tracked-training/1",source="XRHands/inferred",status;
+            public string schema="tracked-training/1",source="XRHands/inferred",status,grip;
             public int step,mode,id,owner,left,right;
             public float leftGapMm,rightGapMm;
             public Vector3 position;
@@ -470,7 +616,7 @@ namespace Neuralife.VirtualHand.TrackedTasks
             return -1;
         }
         string status;
-        public void Step(int step,bool fresh)
+        public void Step(int step,bool fresh,double now=double.NaN)
         {
             if(fresh)
             {
@@ -479,6 +625,7 @@ namespace Neuralife.VirtualHand.TrackedTasks
             bool blocked=true;
             foreach(var c in objects)
             {
+                if(!fresh && !double.IsNaN(now)) c.ExpireRecovery(now);
                 c.Drive();
                 c.ShowSupport();
                 if(c.item==Suite.Knife) Suite.ObserveToolGap(c.clearance[0]);
@@ -497,7 +644,7 @@ namespace Neuralife.VirtualHand.TrackedTasks
             {
                 var p=c.item;
                 log.WriteLine(JsonUtility.ToJson(new Entry{step=step,mode=Mode,id=p.Id,owner=p.Held?(int)p.Holder.Value:-1,
-                    left=c.masks[0],right=c.masks[1],
+                    grip=Mode==0?c.Phase.ToString():null,left=c.masks[0],right=c.masks[1],
                     leftGapMm=tracked[0]?c.clearance[0]*1000:9999,rightGapMm=tracked[1]?c.clearance[1]*1000:9999,position=p.Position,orientation=p.Rotation,status=status}));
             }
             int button=-1;

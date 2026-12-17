@@ -217,6 +217,145 @@ namespace Neuralife.VirtualHand
             finally { Object.DestroyImmediate(table);Object.DestroyImmediate(space); }
         }
 
+        [TestCase(0)]
+        [TestCase(1)]
+        public void OwnerCanRecoverContactButNotScoreOrHoldAnOpenHand(int h)
+        {
+            var table=GameObject.CreatePrimitive(PrimitiveType.Cube);
+            try
+            {
+                table.transform.localScale=new Vector3(.9f,.05f,.52f);
+                using var desk=new TrackedDesk(table.GetComponent<BoxCollider>(),TextWriter.Null);
+                var contact=desk.Objects[h];
+                var prop=contact.item;
+                var radii=new[]{.008f,.008f,.008f,.008f,.008f};
+                var tips=new[]{Vector3.zero,Vector3.zero,Vector3.one,Vector3.one,Vector3.one};
+                int step=0;
+                void Tick(float thumbMm,float indexMm)
+                {
+                    float radius=prop.Size.x*.5f+.008f;
+                    tips[0]=prop.Position+Vector3.right*(radius+thumbMm*.001f);
+                    tips[1]=prop.Position-Vector3.right*(radius+indexMm*.001f);
+                    desk.Sample(h,true,tips,radii,new Pose(prop.Position,Quaternion.identity),++step*.02);
+                    desk.Step(step,true);
+                }
+                Tick(20,20);
+                Tick(-1,-1);
+                Assert.False(prop.Held);
+                Tick(-1,-1);
+                Assert.True(prop.Held);
+                Tick(-15,-2);
+                Assert.That(prop.SupportMask,Is.EqualTo(3),"same-side pressure");
+                Tick(-1,-1);
+                Tick(1.64f,2.62f);
+                Assert.AreEqual(TrackedDesk.Contact.GripPhase.Recovering,contact.Phase);
+                Assert.True(prop.Held && prop.Body.useGravity);
+                Assert.Zero(prop.SupportMask);
+                Tick(1,1);
+                Assert.AreEqual(TrackedDesk.Contact.GripPhase.Held,contact.Phase);
+                Tick(20,20);
+                Assert.AreEqual(TrackedDesk.Contact.GripPhase.Opened,contact.Phase);
+                Assert.False(prop.Held);
+                Tick(-1,-1);
+                Assert.False(prop.Held);
+                Tick(-1,-1);
+                Assert.True(prop.Held);
+                for(int k=0;k<5;k++) Tick(1,3);
+                Assert.AreEqual(TrackedDesk.Contact.GripPhase.Slipped,contact.Phase);
+                Assert.False(prop.Held);
+                Tick(20,20);
+                Tick(-1,-1); Tick(-1,-1);
+                Assert.True(prop.Held);
+                Tick(-40,-1);
+                Assert.False(prop.Held,"through the core");
+                Tick(20,20);Tick(-1,-1);Tick(-1,-1);
+                Tick(1,3);
+                Assert.AreEqual(TrackedDesk.Contact.GripPhase.Recovering,contact.Phase);
+                desk.Step(step+4,false,step*.02+.08);
+                Assert.False(prop.Held,"stale recovery must expire even without a new frame");
+            }
+            finally { Object.DestroyImmediate(table); }
+        }
+
+        [Test]
+        public void ThumbAcrossLipKeepsSaddleAndDirectionOnSubmillimetreMotion()
+        {
+            var table=GameObject.CreatePrimitive(PrimitiveType.Cube);
+            var space=new GameObject("Tracking space");
+            try
+            {
+                table.transform.localScale=new Vector3(.9f,.05f,.52f);
+                using var desk=new TrackedDesk(table.GetComponent<BoxCollider>(),TextWriter.Null);
+                var solver=new HandDisplayContacts();
+                var jug=desk.Suite.Jug;
+                var poses=new Pose[BareHandJointFrame.JointCount];
+                // Two consecutive recorded XR poses in mm relative to the jug, CMC to tip.
+                Vector3 Axis(double time,Quaternion rotation,params Vector3[] samples)
+                {
+                    jug.Root.transform.rotation=rotation;
+                    for(int i=0;i<poses.Length;i++)
+                        poses[i]=new Pose(jug.Position+Vector3.up*.15f,Quaternion.identity);
+                    for(int i=0;i<4;i++) poses[i+2].position=jug.Position+samples[i]*.001f;
+                    var root=poses[2].position;
+                    solver.Prepare(poses,Vector3.up,.06093f);
+                    solver.Constrain(desk,space.transform,time);
+                    solver.Apply(poses);
+                    Assert.AreEqual(root,poses[2].position);
+                    for(int k=2;k<5;k++)
+                        Assert.That(Vector3.Distance(poses[k].position,poses[k+1].position),
+                            Is.EqualTo(.001f*Vector3.Distance(samples[k-2],samples[k-1])).Within(.00001f));
+                    Assert.Greater(desk.NearestGap(poses[5].position+solver.WristOffset,0),0);
+                    return poses[3].position-root;
+                }
+                var a=Axis(1,new Quaternion(-.002748f,-.293022f,-.00216f,.956099f),
+                    new Vector3(38.884f,84.933f,-50.593f),new Vector3(23.347f,61.123f,-50.711f),
+                    new Vector3(13.242f,35.293f,-45.929f),new Vector3(5.074f,8.566f,-39.338f));
+                var b=Axis(1.02,new Quaternion(-.003059f,-.293026f,-.002284f,.956097f),
+                    new Vector3(38.736f,84.864f,-50.374f),new Vector3(23.256f,61.018f,-50.561f),
+                    new Vector3(13.211f,35.152f,-45.849f),new Vector3(5.103f,8.388f,-39.332f));
+                Assert.Less(Vector3.Angle(a,b),2f);
+            }
+            finally { Object.DestroyImmediate(table); Object.DestroyImmediate(space); }
+        }
+
+        [Test]
+        public void OpeningWhilePhalangesBrushTheWallReleasesAndRequiresNewApproach()
+        {
+            var table=GameObject.CreatePrimitive(PrimitiveType.Cube);
+            try
+            {
+                table.transform.localScale=new Vector3(.9f,.05f,.52f);
+                using var desk=new TrackedDesk(table.GetComponent<BoxCollider>(),TextWriter.Null);
+                var contact=desk.Objects[0];
+                var cup=contact.item;
+                var tips=new[]{Vector3.one,Vector3.one,Vector3.one,Vector3.one,Vector3.one};
+                var chain=new Vector3[15];
+                var radii=new[]{.008f,.008f,.008f,.008f,.008f};
+                void Tick(int step,float tip,float shaft)
+                {
+                    for(int j=0;j<5;j++)
+                    {
+                        var side=j==0?Vector3.left:Vector3.right;
+                        if(j<2) tips[j]=cup.Position+side*tip;
+                        for(int k=0;k<3;k++) chain[3*j+k]=j<2?
+                            cup.Position+side*shaft+Vector3.up*(.01f*k):Vector3.one;
+                    }
+                    desk.Sample(0,true,tips,radii,new Pose(cup.Position,Quaternion.identity),step*.02,chain);
+                    desk.Step(step,true);
+                }
+                Tick(1,.06f,.06f);
+                Tick(2,.044f,.044f);Tick(3,.044f,.044f);
+                Assert.True(cup.Held);
+                Tick(4,.056f,.044f);
+                Assert.AreEqual(TrackedDesk.Contact.GripPhase.Opened,contact.Phase);
+                Tick(5,.056f,.044f);Tick(6,.056f,.044f);
+                Assert.False(cup.Held);
+                Tick(7,.06f,.06f);Tick(8,.044f,.044f);Tick(9,.044f,.044f);
+                Assert.True(cup.Held);
+            }
+            finally { Object.DestroyImmediate(table); }
+        }
+
         [Test] public void EmptyAndLostHandsNeverScoreOrRetain()
         {
             var table=GameObject.CreatePrimitive(PrimitiveType.Cube);

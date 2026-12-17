@@ -379,7 +379,7 @@ namespace Neuralife.VirtualHand
             double now=Time.realtimeSinceStartupAsDouble;
             bool l=Source.LeftFresh && Timely(Source.Left,now);
             bool r=Source.RightFresh && Timely(Source.Right,now);
-            if(!moved && l==leftValid && r==rightValid && last==Source.DynamicSequence) { training?.Step(step,false); Drive(); return; }
+            if(!moved && l==leftValid && r==rightValid && last==Source.DynamicSequence) { training?.Step(step,false,now); Drive(); return; }
             last=Source.DynamicSequence; leftValid=l;rightValid=r;
             Probe(0,Source.Left,Source.Right,l&&!moved,r&&!moved);
             Probe(1,Source.Right,Source.Left,r&&!moved,l&&!moved);

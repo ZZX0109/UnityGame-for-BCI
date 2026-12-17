@@ -498,7 +498,7 @@ namespace Neuralife.VirtualHand.TrackedTasks
             var down=Physics.gravity.normalized;
             var normal=Up(Cup);
             float denominator=Vector3.Dot(down,normal);
-            bool flowing=Jug.Held && Vector3.Angle(-down,Up(Jug))>=PourTiltThresholdDeg;
+            bool flowing=Jug.Held && Jug.SupportMask!=0 && Vector3.Angle(-down,Up(Jug))>=PourTiltThresholdDeg;
             var offset=Top(Jug)-Top(Cup);
             float travel=denominator<-.001f ? -Vector3.Dot(offset,normal)/denominator : -1;
             bool inside=travel>0 && (offset+travel*down).magnitude < Cup.Size.x*.5f-.003f;

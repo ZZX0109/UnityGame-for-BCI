@@ -62,8 +62,8 @@ namespace Neuralife.VirtualHand
             HandDisplayContacts.Solve(a, b);
             if (Desk!=null)
             {
-                a?.Constrain(Desk,trackingSpace);
-                b?.Constrain(Desk,trackingSpace);
+                a?.Constrain(Desk,trackingSpace,left.UpdatedAt);
+                b?.Constrain(Desk,trackingSpace,right.UpdatedAt);
             }
             if (a != null) _left.Apply(wristsOnly);
             if (b != null) _right.Apply(wristsOnly);
