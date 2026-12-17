@@ -19,13 +19,13 @@ namespace Neuralife.VirtualHand.GloveVR
         public Transform Find(string key)=>buttons.Find(b=>b.key==key).image.transform;
         static Sprite SpriteFor(bool circle)
         {
-            var tex=new Texture2D(96,96,TextureFormat.RGBA32,false){wrapMode=TextureWrapMode.Clamp};
+            var tex=new Texture2D(96,96,TextureFormat.RGBA32,true){wrapMode=TextureWrapMode.Clamp,filterMode=FilterMode.Trilinear};
             for(int y=0;y<96;y++)for(int x=0;x<96;x++){
                 var p=new Vector2(Mathf.Abs(x-47.5f),Mathf.Abs(y-47.5f));
                 float d=circle?Mathf.Abs(p.magnitude-40)-6:(Vector2.Max(p-Vector2.one*28,Vector2.zero)).magnitude-19;
                 tex.SetPixel(x,y,new Color(1,1,1,Mathf.Clamp01(.5f-d)));
             }
-            tex.Apply();
+            tex.Apply(true,true);
             return Sprite.Create(tex,new Rect(0,0,96,96),Vector2.one*.5f,100,0,SpriteMeshType.FullRect,new Vector4(22,22,22,22));
         }
         static RectTransform Node(Transform parent,string name,float x,float y,float w,float h)
