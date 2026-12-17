@@ -147,13 +147,14 @@ namespace Neuralife.EyeTracking.Tests
             Assert.AreEqual(1,selected);
         }
 
-        static void CapturePanel(Camera camera,string name)
+        static void CapturePanel(Camera camera,string name,int samples=1)
         {
             string folder=System.Environment.GetEnvironmentVariable("NL_EYE_SCREEN");
             if(!string.IsNullOrEmpty(folder))
             {
 
-                var rt=RenderTexture.GetTemporary(1280,800,24);
+                var rt=RenderTexture.GetTemporary(1280,800,24,RenderTextureFormat.ARGB32,RenderTextureReadWrite.Default,samples);
+                var resolved=RenderTexture.GetTemporary(1280,800,0,RenderTextureFormat.ARGB32);
                 var old=RenderTexture.active;
                 var before=camera.targetTexture;
                 var tex=new Texture2D(1280,800,TextureFormat.RGB24,false);
@@ -161,7 +162,9 @@ namespace Neuralife.EyeTracking.Tests
                 {
                     camera.targetTexture=rt;
                     camera.Render();
-                    RenderTexture.active=rt;
+                    Assert.AreEqual(samples,rt.antiAliasing);
+                    Graphics.Blit(rt,resolved);
+                    RenderTexture.active=resolved;
                     tex.ReadPixels(new Rect(0,0,1280,800),0,0);
                     tex.Apply();
                     File.WriteAllBytes(Path.Combine(folder,name+".png"),tex.EncodeToPNG());
@@ -171,8 +174,39 @@ namespace Neuralife.EyeTracking.Tests
                     camera.targetTexture=before;
                     RenderTexture.active=old;
                     RenderTexture.ReleaseTemporary(rt);
+                    RenderTexture.ReleaseTemporary(resolved);
                     Object.Destroy(tex);
                 }
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator StereoPanelFilteringPreservesTargetGeometry()
+        {
+            yield return Load(Lab);
+            var lab=Object.FindObjectOfType<NeuralifeEyeTrackingLab>();
+            var board=lab.Board;
+            var camera=lab.sensor.view;
+            lab.CaptureAnchor(true);
+            lab.Switch(EyeTask.Selection);
+            yield return null;
+            var sprite=board.Targets[0].Image.sprite.texture;
+            Assert.Greater(sprite.mipmapCount,1);
+            Assert.AreEqual(FilterMode.Trilinear,sprite.filterMode);
+            var canvas=board.Root.GetComponent<Canvas>();
+            var centers=board.Targets.Select(t=>t.Transform.position).ToArray();
+            camera.fieldOfView=72;
+            camera.transform.Rotate(2,4,6);
+            CapturePanel(camera,"panel-1x");
+            canvas.scaleFactor=2;
+            Canvas.ForceUpdateCanvases();
+            CapturePanel(camera,"panel-4x",4);
+            Physics.SyncTransforms();
+            for(int i=0;i<centers.Length;i++)
+            {
+                Assert.AreEqual(centers[i],board.Targets[i].Transform.position);
+                var origin=camera.transform.position;
+                Assert.AreSame(board.Targets[i],board.Hit(new Ray(origin,centers[i]-origin)));
             }
         }
 

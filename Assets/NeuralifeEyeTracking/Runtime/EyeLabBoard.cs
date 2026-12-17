@@ -215,14 +215,14 @@ namespace Neuralife.EyeTracking
         }
         static Sprite Round(bool outline)
         {
-            var tex=new Texture2D(128,128,TextureFormat.RGBA32,false) { wrapMode=TextureWrapMode.Clamp };
+            var tex=new Texture2D(128,128,TextureFormat.RGBA32,true) { wrapMode=TextureWrapMode.Clamp, filterMode=FilterMode.Trilinear };
             for(int y=0;y<128;y++) for(int x=0;x<128;x++)
             {
                 float r=new Vector2(x-63.5f,y-63.5f).magnitude;
                 float a=Mathf.Clamp01(63-r)*(outline?Mathf.Clamp01(r-52):1);
                 tex.SetPixel(x,y,new Color(1,1,1,a));
             }
-            tex.Apply(false,true);
+            tex.Apply(true,true);
             return Sprite.Create(tex,new Rect(0,0,128,128),Vector2.one*.5f);
         }
         public void Dispose()
