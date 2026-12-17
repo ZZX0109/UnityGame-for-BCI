@@ -170,8 +170,8 @@ namespace Neuralife.VirtualHand.TrackedTasks
                     cuts[i].localRotation=Quaternion.Euler(90,0,0);
                     cuts[i].gameObject.SetActive(false);
                 }
-                Mark(task.Knife.Root.transform,PrimitiveType.Cube,"Blade edge",new Vector3(-.035f,-.013f,0),
-                    new Vector3(.089f,.004f,.0125f),new Color(.23f,.31f,.4f));
+                Mark(task.Knife.Root.transform,PrimitiveType.Cube,"Blade edge",new Vector3(-.035f,-.014f,0),
+                    new Vector3(.089f,.0018f,.0021f),new Color(.23f,.31f,.4f));
             }
             else
             {
@@ -225,13 +225,13 @@ namespace Neuralife.VirtualHand.TrackedTasks
             else if(task.ActiveTask==BilateralTaskId.CutPotato)
             {
                 for(int i=0;i<3;i++) cuts[i].gameObject.SetActive(i<task.SliceThicknessesM.Count);
-                prompt.text="切土豆   左手稳住蓝柄，右手握刀柄";
+                prompt.text="切土豆   左手扶土豆，右手握刀柄";
                 metric.text=status;
             }
             else
             {
                 prompt.text=task.LidLiftedOff?"拧瓶盖   已完成":task.Unlocked?"拧瓶盖   向上提起瓶盖":
-                    "拧瓶盖   左手握绿柄，右手逆时针转";
+                    "拧瓶盖   左手握瓶身，右手逆时针转";
                 metric.text=status;
             }
         }

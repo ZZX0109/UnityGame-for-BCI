@@ -55,7 +55,7 @@ namespace Neuralife.VirtualHand.TrackedTasks
             Quaternion orientation;
             Vector3 offset;
             bool paired,wasThreaded;
-            readonly bool vessel,knife;
+            readonly bool vessel,knife,sphere;
             const int Probes=13; // tip centre, then four subdivisions per measured phalanx
             readonly bool[,,] outside=new bool[2,5,Probes];
             readonly Renderer[] walls;
@@ -81,6 +81,7 @@ namespace Neuralife.VirtualHand.TrackedTasks
                 item=p;
                 this.vessel=vessel;
                 this.knife=knife;
+                sphere=p.Collider is SphereCollider;
                 host=new BimanualGraspCoordinator(vessel?ToolPolicies():null);
                 if(!vessel) return;
                 walls=knife?new[]{p.Profile.colliders[1].GetComponent<Renderer>()}:p.Root.GetComponentsInChildren<Renderer>();
@@ -127,6 +128,12 @@ namespace Neuralife.VirtualHand.TrackedTasks
             // Outer grasp envelope for fingers only. The physical vessel and pour opening stay hollow.
             public float Gap(Vector3 point,float radius,out Vector3 normal)
             {
+                if(sphere)
+                {
+                    Vector3 radial=point-item.Position;
+                    normal=radial.normalized;
+                    return radial.magnitude-item.Size.x*.5f-radius;
+                }
                 if(knife)
                 {
                     var inv=Quaternion.Inverse(item.Rotation);
@@ -228,7 +235,9 @@ namespace Neuralife.VirtualHand.TrackedTasks
                 for(int j=0;j<5;j++)
                 {
                     gaps[j]=1;
-                    bool throughCore=false;
+                    bool throughCore=false,wrongSide=false;
+                    float wallGap=1;
+                    Vector3 wallNormal=default,wallPoint=default;
                     bool supported=holding && (previousMask&(1<<j))!=0;
                     int count=vessel && chain!=null?Probes:1;
                     for(int k=0;k<count;k++)
@@ -266,23 +275,47 @@ namespace Neuralife.VirtualHand.TrackedTasks
                                     outside[h,j,k]=false;
                                     // A single occluded sample may not cancel a different,
                                     // measured pad on the same wall. Crossing the core still vetoes it.
-                                    if(!supported || gap+radius < -coreLimit ||
-                                        Vector3.Dot(worldToProp*normal,supportNormals[j])<0) throughCore=true;
+                                    if(!supported || gap+radius < -coreLimit) throughCore=true;
+                                    if(supported)
+                                    {
+                                        // Near the centre the closest feature can switch to an end
+                                        // cap. Reject an actual axis crossing in the grip plane.
+                                        var radial=worldToProp*(point-item.Position);
+                                        var direction=supportNormals[j];
+                                        if(!sphere) { radial.y=0; direction.y=0; }
+                                        if(Vector3.Dot(radial,direction)<=0) wrongSide=true;
+                                    }
                                 }
                             }
                             if(gap<-.002f && !outside[h,j,k]) continue;
                             var localNormal=worldToProp*normal;
                             if(Mathf.Abs(localNormal.y)>.65f) continue;
                             if(knife && (Mathf.Abs(localNormal.z)<.7f ||
-                                (worldToProp*(point-item.Position)).x<-.001f)) continue;
+                                (worldToProp*(point-item.Position)).x<.010f)) continue;
+                            // Keep an independent exterior witness on the same phalanx chain.
+                            // A compressed tip cannot grant contact. The shaft must have
+                            // approached from outside and still straddle the original wall.
+                            if(supported && !knife && k>0 && outside[h,j,k] &&
+                                gap>=-radius && gap<=.0025f && Mathf.Abs(gap)<Mathf.Abs(wallGap) &&
+                                Vector3.Dot(localNormal,supportNormals[j])>.5f)
+                            {
+                                wallGap=gap;
+                                wallNormal=normal;
+                                wallPoint=point-normal*(gap+radius);
+                            }
                         }
                         if(gap>=gaps[j]) continue;
                         gaps[j]=gap;
                         normals[j]=normal;
                         surface[j]=point-normal*(gap+radius);
                     }
-                    // A phalanx passing through the shell is not a valid wrap.
-                    if(vessel && throughCore) gaps[j]=1;
+                    if(wrongSide) gaps[j]=1;
+                    else if(throughCore)
+                    {
+                        gaps[j]=wallGap;
+                        normals[j]=wallNormal;
+                        surface[j]=wallPoint;
+                    }
                     if(tray && Mathf.Abs(item.Root.transform.InverseTransformPoint(surface[j]).x-(h==0?-.115f:.115f))>.023f)
                         gaps[j]=1;
                 }
@@ -623,10 +656,10 @@ namespace Neuralife.VirtualHand.TrackedTasks
                 foreach(var p in Suite.ActiveProps)
                 {
                     bool tool=p==Suite.Knife;
-                    bool grip=p==Suite.Jug || p==Suite.Cup || p==Suite.Holder || p==Suite.JarGrip || p==Suite.Jar || p==Suite.Lid || tool;
+                    bool grip=p==Suite.Jug || p==Suite.Cup || p==Suite.Potato || p==Suite.Jar || p==Suite.Lid || tool;
                     var contact=new Contact(p,grip,tool);
                     contact.expectedHand=p==Suite.Jug || tool || p==Suite.Lid?1:0;
-                    if(grip && p!=Suite.Jar && Application.isPlaying) contact.caption=Caption(contact.expectedHand);
+                    if(grip && Application.isPlaying) contact.caption=Caption(contact.expectedHand);
                     objects.Add(contact);
                 }
             }
@@ -781,7 +814,7 @@ namespace Neuralife.VirtualHand.TrackedTasks
                 status="";
             }
             if(feedback!=null) { feedback.Refresh(hover,dwell); return; }
-            var hint=Mode<5?new[]{"Left cup / right jug","Left blue grip / right tool","Left green grip / right lid","Align openings","Hold both ends"}[Mode]:status;
+            var hint=Mode<5?new[]{"Left cup / right jug","Left potato / right tool","Left jar / right lid","Align openings","Hold both ends"}[Mode]:status;
             string Feedback(int h)
             {
                 if(!tracked[h]) return "--";

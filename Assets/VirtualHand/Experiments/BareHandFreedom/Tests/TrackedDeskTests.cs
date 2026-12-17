@@ -393,7 +393,7 @@ namespace Neuralife.VirtualHand
                 using var desk=new TrackedDesk(table.GetComponent<BoxCollider>(),TextWriter.Null);
                 desk.Select(mode);
                 var s=desk.Suite;
-                var left=new[]{s.Cup,s.Holder,s.JarGrip,s.Cap,s.Tray,null,desk.Objects[0].item}[mode];
+                var left=new[]{s.Cup,s.Potato,s.Jar,s.Cap,s.Tray,null,desk.Objects[0].item}[mode];
                 var right=new[]{s.Jug,s.Knife,s.Lid,s.Pen,s.Tray,null,null}[mode];
                 var radii=new[]{.008f,.008f,.008f,.008f,.008f};
                 for(int k=0;k<5;k++)
@@ -402,6 +402,7 @@ namespace Neuralife.VirtualHand
                     {
                         var p=prop.Position;
                         float radius=prop.Size.z*.5f;
+                        if(prop==s.Knife) p+=Vector3.right*.045f;
                         if(prop==s.Tray) {p+=new Vector3(h==0?-.115f:.115f,.021f,0);radius=.006f;}
                         var offset=Vector3.forward*(radius+.0078f);
                         var tips=new[]{p+offset,p-offset,Vector3.one,Vector3.one,Vector3.one};

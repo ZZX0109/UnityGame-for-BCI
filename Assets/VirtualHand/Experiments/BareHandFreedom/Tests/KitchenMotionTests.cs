@@ -102,10 +102,13 @@ namespace Neuralife.VirtualHand
         [Test] public void ThreeSeparateBladeStrokes()
         {
             desk.Select(1);
+            Assert.AreEqual(3,desk.Objects.Count);
+            Assert.IsNull(s.Potato.Root.GetComponent<FixedJoint>());
+            Assert.That(s.Knife.Collider.bounds.size.z,Is.EqualTo(.002f).Within(.0001f));
             var grip=s.Knife.Initial+Vector3.right*.045f;
             var high=grip+Vector3.up*.112f;
             var centre=s.Potato.Initial+new Vector3(.08f,.0865f,0);
-            void Tick(Vector3 p) => Move(s.Holder,s.Knife,p);
+            void Tick(Vector3 p) => Move(s.Potato,s.Knife,p);
             for(int i=0;i<10;i++) Tick(grip);
             for(int i=1;i<=65;i++) Tick(Vector3.Lerp(grip,high,i/65f));
             for(int i=1;i<=75;i++) Tick(Vector3.Lerp(high,centre,i/75f));
@@ -121,8 +124,10 @@ namespace Neuralife.VirtualHand
         [Test] public void LidRequiresTurnRegripsAndSeparateLift()
         {
             desk.Select(2);
+            Assert.AreEqual(2,desk.Objects.Count);
+            Assert.IsNull(s.Jar.Root.GetComponent<FixedJoint>());
             var p=s.Lid.Initial;
-            void Tick(float yaw,float lift=0) => Move(s.JarGrip,s.Lid,p+Vector3.up*lift,Quaternion.Euler(0,yaw,0));
+            void Tick(float yaw,float lift=0) => Move(s.Jar,s.Lid,p+Vector3.up*lift,Quaternion.Euler(0,yaw,0));
             for(int i=0;i<10;i++) Tick(0);
             for(int i=1;i<=25;i++) Tick(i);
             Assert.False(s.Unlocked || s.LidLiftedOff);
@@ -133,7 +138,7 @@ namespace Neuralife.VirtualHand
                 if(s.Unlocked) break;
                 for(int i=0;i<8;i++)
                 {
-                    Input(0,s.JarGrip.Initial,Quaternion.identity,.04f);
+                    Input(0,s.Jar.Initial,Quaternion.identity,.04f);
                     Input(1,p,Quaternion.identity,i<5?.06f:.021f);
                     Sim();
                     if(i==3) Assert.False(s.Lid.Held);
@@ -144,6 +149,54 @@ namespace Neuralife.VirtualHand
             Assert.True(s.LidLiftedOff,s.StatusLine);
             Debug.Log("cap "+s.StatusLine);
         }
+        [TestCase(1)]
+        [TestCase(2)]
+        public void ToolAloneCannotEarnProgress(int mode)
+        {
+            desk.Select(mode);
+            var p=mode==1?s.Knife.Initial+Vector3.right*.045f:s.Lid.Initial;
+            var from=p;
+            for(int i=0;i<190;i++)
+            {
+                if(mode==1)
+                {
+                    var high=s.Potato.Initial+new Vector3(.08f,.0865f,0);
+                    p=i<65?from+Vector3.up*Mathf.Max(0,i-5)*(.112f/60):
+                        i<140?Vector3.Lerp(from+Vector3.up*.112f,high,(i-65)/75f):
+                        high-Vector3.up*(Mathf.Min(i-140,43)*.001f);
+                }
+                var q=mode==1?Quaternion.identity:Quaternion.Euler(0,-Mathf.Max(0,i-5),0);
+                Input(1,p,q,(mode==1?.014f:.025f)+(i==0?.018f:-.004f));
+                Sim();
+                if(i>5) Assert.True((mode==1?s.Knife:s.Lid).Held);
+            }
+            Assert.Zero(s.SliceThicknessesM.Count);
+            Assert.Zero(s.LidTurnProgress);
+            Assert.False(s.LidLiftedOff);
+        }
+
+        [Test] public void LoadedThumbCanRollOntoItsShaftButNeverThroughTheAxis()
+        {
+            var p=s.Jug.Initial;
+            void Frame(float thumb)
+            {
+                tips[0]=p+Vector3.forward*thumb;
+                tips[1]=p-Vector3.forward*(step==0?.075f:.049f);
+                for(int d=2;d<5;d++) tips[d]=p+Vector3.up*.16f;
+                for(int d=0;d<5;d++)
+                    for(int j=0;j<3;j++)
+                        chain[d*3+j]=tips[d]+Vector3.forward*((d==0?1:-1)*(j+1)*.020f);
+                desk.Sample(1,true,tips,pads,new Pose(p,Quaternion.identity),step*Dt,chain);
+                Sim();
+            }
+            Frame(.075f); Frame(.049f); Frame(.049f);
+            Assert.True(s.Jug.Held);
+            Frame(.022f);
+            Assert.True(s.Jug.Held && s.Jug.SupportMask==3);
+            Frame(-.010f);
+            Assert.False(s.Jug.Held);
+        }
+
         [Test] public void UpturnedHandsCatchWithoutOwningAndWithdrawalDrops()
         {
             var centre=s.Jug.Initial;
