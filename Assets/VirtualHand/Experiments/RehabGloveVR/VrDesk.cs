@@ -14,6 +14,30 @@ namespace Neuralife.VirtualHand.GloveVR
         public readonly Transform[] marks=new Transform[2];
         readonly SkinReader[] readers=new SkinReader[2];
         readonly FoamVisual foam;
+        readonly VrBallGuard[] guard={new(),new()};
+        readonly bool[] ready=new bool[2];
+        readonly Transform halo;
+        readonly Material haloInk;
+        public float VisibleGapMm=>guard[lab.side].VisibleGapMm;
+        public Vector3 Push=>guard[lab.side].Shift;
+        public void ResetSurface(){
+            for(int i=0;i<2;i++){ready[i]=false;guard[i].Reset();}
+        }
+        public Vector3 SurfaceOffset(int i){
+            if(!lab.contact||!ball.gameObject.activeSelf||!lab.wrist[i].gameObject.activeSelf){
+                guard[i].Reset();ready[i]=false;return Vector3.zero;
+            }
+            var away=lab.wrist[i].position-ball.position;
+            if(away.sqrMagnitude>.34f*.34f&&i!=lab.side){guard[i].Reset();ready[i]=false;return Vector3.zero;}
+            var sensor=readers[i];
+            var channels=lab.Driver(i).LastControls;
+            bool current=sensor.Current(target,generation,channels);
+            if(ready[i]&&current)return guard[i].Shift;
+            if(!current)
+                sensor.Read(target,generation,lab.task==Exercise.Opposition?"pinch32":"foam72",GloveVrLab.Hand(i),channels);
+            ready[i]=true;
+            return guard[i].Project(sensor.Vertices,ball.position,target.sphereRadiusM,sensor.MinGap,away);
+        }
         readonly GloveVrLab lab;
         int generation;
         public float Peak=>foam.PeakMm;
@@ -52,6 +76,9 @@ namespace Neuralife.VirtualHand.GloveVR
             for(int j=-6;j<=6;j++)
                 Part(root,"Scale",PrimitiveType.Cube,new Vector3(.047f*j,.003f,.155f),new Vector3(.002f,.0009f,j%3==0?.018f:.008f),0xEBF4FA);
             post=Part(root,"Fixed support",PrimitiveType.Cylinder,Vector3.zero,Vector3.one,0x527292);
+            halo=Part(root,"Contact cue",PrimitiveType.Cylinder,Vector3.zero,new Vector3(.094f,.0015f,.094f),0x1876AD);
+            haloInk=halo.GetComponent<Renderer>().material;
+            Part(halo,"Inset",PrimitiveType.Cylinder,Vector3.up*.7f,new Vector3(.80f,.55f,.80f),0xD4ECF0);
             target=new GameObject("Fixed analytic surface").AddComponent<GraspGeometryTarget>();
             target.transform.SetParent(root,false);
             target.shape=GraspGeometryTarget.SurfaceShape.Sphere;
@@ -70,7 +97,7 @@ namespace Neuralife.VirtualHand.GloveVR
         }
         public void Place()
         {
-            generation++;
+            generation++;ResetSurface();
             for(int j=0;j<2;j++){
                 var p=root.InverseTransformPoint(Mark(j).position);p.y=.004f;marks[j].localPosition=p;
             }
@@ -85,6 +112,7 @@ namespace Neuralife.VirtualHand.GloveVR
             var q=ball.localPosition;float h=isCup?q.y-.048f:q.y-radius;
             post.localPosition=new Vector3(q.x,h*.5f,q.z);
             post.localScale=new Vector3(radius*.65f,h*.5f,radius*.65f);
+            halo.localPosition=new Vector3(q.x,.003f,q.z);halo.gameObject.SetActive(lab.contact&&sphere);
             post.gameObject.SetActive(isCup||lab.contact&&sphere);
             cup.gameObject.SetActive(isCup);ball.gameObject.SetActive(sphere);
             foam.Reset(!lab.contact);
@@ -93,13 +121,14 @@ namespace Neuralife.VirtualHand.GloveVR
         }
         public void Sense(ExerciseSession score,GloveFrame f)
         {
-            var i=lab.side;
-            readers[i].Read(target,generation,score.ObjectId,f.Hand,lab.Driver(i).LastControls);
+            // Update the reader and the stop together, using a single raw bake.
+            SurfaceOffset(lab.side);
             for(int j=0;j<6;j++)Pads[j].priorGap=Pads[j].gap;
             score.Sense(f,Pads,Gap);
         }
         public void Feedback(ExerciseSession score)
         {
+            if(halo.gameObject.activeSelf)haloInk.color=Ink(lab.ContactInk);
             if(ball.gameObject.activeSelf)foam.Draw(score?.Support,Pads,!lab.contact,score?.Stage==Phase.Release);
         }
     }

@@ -142,11 +142,14 @@ namespace Neuralife.VirtualHand.GloveVR
         {
             var s=lab.score;
             title.text=lab.page switch{ScreenMode.Paused=>"已暂停",ScreenMode.Result=>"本次结果",ScreenMode.Align=>"坐姿对齐",
-                ScreenMode.Grip=>"快速握球",ScreenMode.Tasks=>"训练项目",ScreenMode.Settings=>"位置与标定",ScreenMode.Replay=>"记录回放",_=>lab.NameTask};
+                ScreenMode.Live when lab.contact=>lab.ContactTitle,ScreenMode.Grip=>"快速握球",ScreenMode.Tasks=>"训练项目",ScreenMode.Settings=>"位置与标定",ScreenMode.Replay=>"记录回放",_=>lab.NameTask};
             source.text=lab.page==ScreenMode.Replay?"回放   /   "+lab.SourceName:lab.SourceName;
+            bool contact=lab.page==ScreenMode.Live&&lab.contact;
+            title.color=Ink(contact&&lab.ContactInk==0xF38321?0xA64008:0x103957);
+            progress.color=Ink(contact?lab.ContactInk:0x008A9C);
             prompt.text=lab.Prompt;detail.text=lab.Detail;
             count.text=s==null||lab.page==ScreenMode.Replay?"VR":s.Done+" / "+s.Info.goal;
-            progress.fillAmount=lab.page==ScreenMode.Result?1:s?.Fraction??0;
+            progress.fillAmount=lab.page==ScreenMode.Result||contact&&s.Stage==Neuralife.VirtualHand.RehabGlove.Phase.Release?1:s?.Fraction??0;
         }
     }
 }

@@ -185,7 +185,7 @@ namespace Neuralife.VirtualHand.RehabGlove
             }
             foreach(var trial in score.Ledger.Rows){
                 var row=trials.ReadLine();var wanted=trial.Csv();
-                Check(row==wanted||Info.geometry=="vr-fixed-1"&&SameVrTrial(row,wanted),"trials.csv",trial.id+1,wanted);
+                Check(row==wanted||(Info.geometry=="vr-fixed-1"||Info.geometry==SessionInfo.GuardedSphere)&&SameVrTrial(row,wanted),"trials.csv",trial.id+1,wanted);
             }
             Check(trials.ReadLine()==null,"trials.csv",result.attempts+2,"end of trials");
         }

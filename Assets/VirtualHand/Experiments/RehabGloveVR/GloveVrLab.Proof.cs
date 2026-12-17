@@ -185,6 +185,68 @@ namespace Neuralife.VirtualHand.GloveVR
                 Note("V08 "+fault+" "+reason+" "+s.Done);Expect(s.Done==0,fault);
             }
         }
+        void SurfaceTest(int hand){
+            Setup(Exercise.Ball,true,DigitInput.Demo,hand,WristInput.Optical);
+            var ball=desk.ball.position;
+            var mark=desk.Mark(hand);
+            float lowest=100,worst=100,peak=0,jump=0;int deep=0;
+            Vector3 prior=default;
+            var sampler=Driver(hand).GetComponent<Neuralife.VirtualHand.Interaction.Geometry.ElenaSkinContactSampler>();
+            void PoseAt(float penetration,float wave,bool verify=true){
+                optical.DynamicSequence++;Feed(hand,now+.02,false);
+                var w=mark;w.position+=mark.rotation*new Vector3(0,-penetration,0);
+                Optical(hand).SetJoint(XRHandJointID.Wrist,Local(w));
+                DemoTime=wave;Tick(.02);
+                if(!verify)return;
+                Expect(page==ScreenMode.Live&&desk.ball.position==ball,"target moved");
+                Expect((history[hand].Latest.pose.position-Local(w).position).magnitude<.00001f,"wrist evidence");
+                Expect(sampler.TryReadBakedSkin(out var pts,out _),"skin read");
+                float gap=(Mathf.Sqrt(pts.Min(v=>(v-ball).sqrMagnitude))-.036f)*1000;
+                lowest=Mathf.Min(gap,lowest);worst=Mathf.Min(worst,desk.Gap);
+                peak=Mathf.Max(peak,desk.Push.magnitude*1000);
+                Expect(gap>=-.06f,"visible penetration "+gap);
+                if(desk.Gap< -2){
+                    deep++;
+                    Expect(score.Stage==Phase.Approach&&score.Held==0&&score.Done==0&&score.Reason=="contact_depth","overrun counted");
+                    Expect(!Prompt.Contains("分离")&&ContactTitle=="调整手位","misleading hint "+Prompt);
+                }
+            }
+            PoseAt(-.075f,0,false);Expect(Begin(),"begin");
+            PoseAt(.035f,0,false);
+            Expect(score.Stage==Phase.Open&&score.Reason=="contact_depth","pre-contact armed");
+            deep++;
+            PoseAt(-.075f,0);
+            for(int j=-10;j<=49;j++){
+                PoseAt(j*.001f,0);
+                if(j> -10)jump=Mathf.Max(jump,Vector3.Distance(prior,wrist[hand].position)*1000);
+                prior=wrist[hand].position;
+                if(j==46)Photo("guard-"+hand);
+            }
+            for(int j=0;j<62;j++)PoseAt(.049f,0);
+            for(int j=48;j>=0;j--)PoseAt(j*.001f,0);
+            Note($"Surface {hand} measuredMinMm={worst:F3} displayMinMm={lowest:F3} maxStopMm={peak:F2} maxStepMm={jump:F3} rejected={deep}");
+            Expect(deep>50&&worst< -30&&score.Done==0,"no overrun challenge");
+            Expect(jump<5,"wrist jumped during approach");
+            for(int j=0;j<36;j++)PoseAt(0,1);
+            Expect(score.Stage==Phase.Hold&&score.Held>0,"early hold");
+            PoseAt(.034f,1);
+            Expect(score.Held==0&&score.Stage==Phase.Approach&&score.Done==0,"old credit");
+            for(int j=0;j<38;j++)PoseAt(0,1);
+            Expect(score.Stage==Phase.Hold&&score.Held<.8,"new hold");
+            for(int j=0;j<37;j++)PoseAt(0,1);
+            Expect(score.Stage==Phase.Release&&Prompt.Contains("握满"),"cannot regrip "+score.Stage);
+            Photo("success-"+hand);
+            PoseAt(-.075f,0);
+            Expect(score.Done==1&&desk.Push==Vector3.zero,"release");
+            Finish("surface-test");
+            var rows=VrRecord.Review(Last);
+            Expect(rows.Count(r=>r.why=="contact_depth"&&r.visibleGapMm>=-.06f&&
+                (hand==1?r.displayShiftR:r.displayShiftL).magnitude>.0019f)==deep,"recorded guard");
+            Replay(Last);Playback(.8f);
+            var row=rows[timeline.Count-1];
+            Expect(Vector3.Distance(wrist[hand].position,desk.root.TransformPoint(hand==1?row.right+row.displayShiftR:row.left+row.displayShiftL))<1e-5f,"replay shift");
+            Playback(15);Expect(timeline.Verified&&timeline.Session.Done==1,"guard replay");
+        }
         void QueueTest(){
             var d=new VrReadOnly();d.Source.Connect();var h=new WristHistory();
             h.Add(WristSample.At(1,1,1,Pose.identity));h.Add(WristSample.At(2,1,1.04,Pose.identity));
@@ -361,6 +423,7 @@ namespace Neuralife.VirtualHand.GloveVR
                     !ReplayAudit.SameVrTrial(trial.Replace("complete","lost"),trial)&&
                     !ReplayAudit.SameVrTrial(trial.Replace("0.4","0.401"),trial),"trial tolerance");
             });
+            Test("Surface R",()=>SurfaceTest(1));Test("Surface L",()=>SurfaceTest(0));
             Note("finished failures="+failed);
             Application.Quit(failed==0?0:2);
         }

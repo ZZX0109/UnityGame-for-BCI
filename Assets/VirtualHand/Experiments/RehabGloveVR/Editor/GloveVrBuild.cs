@@ -37,8 +37,12 @@ namespace Neuralife.VirtualHand.GloveVR
         public const string PathVR=Folder+"NeuralifeGloveVRLab.unity";
         const string Menu="Neuralife/Rehab Glove/";
         const string Out="BuildOutput/GloveVR/";
-        static bool GripBuild=>System.Environment.GetEnvironmentVariable("NEURALIFE_GRIP_TEST")=="1";
-        static string Id=>GripBuild?"com.neuralife.rehabglove.vr.grip":"com.neuralife.rehabglove.vr";
+        static string Variant=>System.Environment.GetEnvironmentVariable("NEURALIFE_GRIP_TEST");
+        static bool GripBuild=>Variant=="1"||Variant=="2";
+        static string Id=>Variant=="2"?"com.neuralife.rehabglove.vr.grip.surface":
+            GripBuild?"com.neuralife.rehabglove.vr.grip":"com.neuralife.rehabglove.vr";
+        static string Product=>Variant=="2"?"Neuralife Grip VR 2":GripBuild?"Neuralife Grip VR":"Neuralife Glove VR";
+        static string OutputApk=>Variant=="2"?"NeuralifeGripVR2.apk":GripBuild?"NeuralifeGripVR.apk":"NeuralifeGloveVR.apk";
         static InputActionProperty Pose(string path)=>new(new InputAction(type:InputActionType.PassThrough,binding:"<XRHMD>/"+path));
         [MenuItem(Menu+"Generate VR scene")]
         public static void Generate()
@@ -167,7 +171,7 @@ namespace Neuralife.VirtualHand.GloveVR
                              "Assets/XR/XRGeneralSettingsPerBuildTarget.asset"};
             AssetDatabase.SaveAssets();
             var snapshots=shared.Where(File.Exists).ToDictionary(x=>x,File.ReadAllBytes);
-            try{BareHandFreedomLabBuilder.BuildPicoScene(PathVR,Id,GripBuild?"Neuralife Grip VR":"Neuralife Glove VR",GripBuild?"NeuralifeGripVR.apk":"NeuralifeGloveVR.apk");}
+            try{BareHandFreedomLabBuilder.BuildPicoScene(PathVR,Id,Product,OutputApk);}
             finally{
                 AssetDatabase.SaveAssets();
                 foreach(var item in snapshots)if(!File.ReadAllBytes(item.Key).SequenceEqual(item.Value)){

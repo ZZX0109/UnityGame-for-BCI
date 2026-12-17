@@ -161,7 +161,7 @@ namespace Neuralife.VirtualHand.GloveVR
         }
         void Clear()
         {
-            window.Reset();
+            window.Reset();desk.ResetSurface();adjustUntil=closeUntil=nextDirection=0;
             rig.ClearObservations();device.Flush();segment++;
             foreach(var h in history)h.Reset();
             previous=0;lastInput=now;
@@ -287,7 +287,7 @@ namespace Neuralife.VirtualHand.GloveVR
                 note="请让手腕进入视野";return false;}
             var info=new SessionInfo{
                 version=SessionFiles.Schema,task=task,goal=task==Exercise.Finger?5:3,contact=contact,
-                hand=Hand(side),smoothing=.55f,geometry="vr-fixed-1",subject="LOCAL",wear="VR-"+wristMode,
+                hand=Hand(side),smoothing=.55f,geometry=contact?SessionInfo.GuardedSphere:"vr-fixed-1",subject="LOCAL",wear="VR-"+wristMode,
                 primaryFit=rig.Fit[side],secondaryFit=rig.Fit[1-side],calibration=rig.Fit[side]?.version??"factory",
                 id=DateTime.UtcNow.ToString("yyyyMMdd_HHmmss_fff")+"_"+Guid.NewGuid().ToString("N").Substring(0,6),
                 source=digits==DigitInput.Device?device.Source.Name:"vr-"+digits,kind=Follow?InputKind.Mirror:
@@ -310,6 +310,19 @@ namespace Neuralife.VirtualHand.GloveVR
             return f;
         }
         public void Step(double time)
+        {
+            // Capture always restores the observed wrists before measuring the skin.
+            // Apply the visual barrier only after all queued samples have been scored.
+            if(page==ScreenMode.Result||page==ScreenMode.Replay){now=time;return;}
+            Observe(time);
+            if(!contact||!desk.ball.gameObject.activeSelf)return;
+            for(int i=0;i<2;i++){
+                if(!wrist[i].gameObject.activeSelf)continue;
+                var shift=desk.SurfaceOffset(i);
+                if(shift.sqrMagnitude>0)WriteWrist(i,new Pose(wrist[i].position+shift,wrist[i].rotation));
+            }
+        }
+        void Observe(double time)
         {
             now=time;sequence++;
             bool fresh=lastDynamic!=optical.DynamicSequence;
@@ -376,7 +389,7 @@ namespace Neuralife.VirtualHand.GloveVR
             if(contact)desk.Sense(score,primary);
             var reason=score.Ingest(primary,rig.Processed[1-side]);
             lastInput=now;liveWrites++;
-            if(contact)desk.Feedback(score);
+            if(contact){ObserveContact();desk.Feedback(score);}
             log.Write(now-start,reason,rig.Raw,rig.Processed,ws,stamps,reason);
             if(score.Stage==Phase.Complete)Finish("complete");
         }

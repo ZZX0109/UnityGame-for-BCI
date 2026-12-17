@@ -21,6 +21,8 @@ namespace Neuralife.VirtualHand.RehabGlove
         int generation;
         public readonly PadContact[] Pads=new PadContact[6];
         public float MinGap {get;private set;}
+        // Borrow the current Elena bake only until the next read on this sampler.
+        internal System.Collections.Generic.IReadOnlyList<Vector3> Vertices {get;private set;}
         public SkinReader(ElenaSkinContactSampler skin,Transform root)
         {
             this.skin=skin;this.root=root;
@@ -47,7 +49,9 @@ namespace Neuralife.VirtualHand.RehabGlove
             Array.Copy(channels,previous,20);
             Array.Fill(distance,float.MaxValue);Array.Fill(closest,-1);
             Array.Clear(Pads,0,6);
+            Vertices=null;MinGap=float.MaxValue;
             if(!skin.TryReadBakedSkin(out var points,out var digit)){generation=-1;return;}
+            Vertices=points;
             float min=float.MaxValue;
             for(int v=0;v<points.Count;v++)
             {

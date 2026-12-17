@@ -22,6 +22,7 @@ namespace Neuralife.VirtualHand.RehabGlove
         public string subject="DEMO01",role="capture",policy="continuous-v2",mapping="Elena-2",clock="source-intersection-v2";
         public bool allowRecovery,contact;
         public string geometry="fixed-2";
+        public const string GuardedSphere="vr-guard-2";
         public string Signature
         {
             get
@@ -157,6 +158,15 @@ namespace Neuralife.VirtualHand.RehabGlove
             }
             if(Info.contact)
             {
+                // With a tracked wrist the user can overrun the physical surface. Drop all
+                // credit immediately, but an already armed trial can adjust in place.
+                // Only a real separation arms Open. A pause or lost input still disarms.
+                if(Info.geometry==SessionInfo.GuardedSphere && a.TimeS==evidenceTime &&
+                   Support.State==ContactSupport.Evidence.Cancelled && Support.Reason=="deep"){
+                    Ledger.End("contact_depth");Held=lapse=0;previous=a.TimeS;
+                    if(Stage!=Phase.Open)Stage=Phase.Approach;
+                    Reason="contact_depth";Feedback="";return;
+                }
                 if(a.TimeS!=evidenceTime||Support.State==ContactSupport.Evidence.Cancelled)
                 { Break("contact_lost");return; }
                 open=Support.Clear; good=Support.Stable && (Info.task!=Exercise.Opposition || good);

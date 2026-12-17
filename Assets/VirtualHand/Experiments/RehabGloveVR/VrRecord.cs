@@ -21,6 +21,9 @@ namespace Neuralife.VirtualHand.GloveVR
         public double time,wristTimeL,wristTimeR,deviceL,deviceR,errorL,errorR;
         public bool validL,validR,mirrored,geometry;
         public Vector3 left,right;
+        // Desk-space render displacement; left/right always remain the pre-stop wrist observations.
+        public Vector3 displayShiftL,displayShiftR;
+        public float visibleGapMm;
         public Quaternion rotL,rotR;
         public int mask;
         public float minGap,depth;
@@ -98,6 +101,11 @@ namespace Neuralife.VirtualHand.GloveVR
                 rotL=Quaternion.Inverse(root.rotation)*lab.wrist[0].rotation,rotR=Quaternion.Inverse(root.rotation)*lab.wrist[1].rotation,
                 mirrored=lab.digits==DigitInput.Mirror,geometry=geometry,target=geometry?session.ObjectId:"",
                 mask=geometry?session.Support.Mask:0,minGap=geometry?lab.desk.Gap:0,depth=lab.desk.Peak};
+            if(geometry){
+                step.displayShiftL=root.InverseTransformDirection(lab.desk.SurfaceOffset(0));
+                step.displayShiftR=root.InverseTransformDirection(lab.desk.SurfaceOffset(1));
+                step.visibleGapMm=lab.desk.VisibleGapMm;
+            }
             wrists.WriteLine(JsonUtility.ToJson(step));
             if(log.Count%120==0)wrists.Flush();
         }

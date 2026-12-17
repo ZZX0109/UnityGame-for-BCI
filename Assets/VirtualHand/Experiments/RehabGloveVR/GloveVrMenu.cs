@@ -28,6 +28,49 @@ namespace Neuralife.VirtualHand.GloveVR
             }
             return levels;
         }
+        double closeUntil,adjustUntil,nextDirection;
+        string adjustText="";
+        bool Touching=>page==ScreenMode.Live&&contact&&score!=null;
+        bool Adjusting=>Touching&&score.Stage!=Phase.Hold&&score.Stage!=Phase.Release&&
+                        (score.Reason=="contact_depth"||now<adjustUntil&&score.Support.Mask==0);
+        bool Nearby=>Touching&&(score.Support.Mask!=0||now<closeUntil);
+        public int ContactInk=>!Touching?0x137BBE:Adjusting?0xF38321:
+            score.Stage==Phase.Release?0x15B873:score.Stage==Phase.Hold?0x049884:
+            Nearby?0x06B5DB:0x137BBE;
+        public string ContactTitle=>Adjusting?"调整手位":score.Stage==Phase.Release?"握稳了 · 松手":
+            score.Stage==Phase.Hold?"握住不动":score.Stage==Phase.Open?"准备握球":
+            Nearby?"轻轻包住球":"张手找球";
+        void ObserveContact(){
+            if(desk.Gap<12||score.Support.Mask!=0)closeUntil=now+.32;
+            if(score.Reason!="contact_depth"){
+                if(score.Support.Mask!=0||desk.Gap>16)adjustUntil=0;
+                return;
+            }
+            // Use the correction in seated coordinates, not the current head tilt.
+            if(now>=nextDirection||now>=adjustUntil){
+                var d=desk.root.InverseTransformDirection(desk.Push);
+                var x=Mathf.Abs(d.x);var y=Mathf.Abs(d.y);var z=Mathf.Abs(d.z);
+                string move=x>=y&&x>=z?(d.x>0?"往右移":"往左移"):
+                    y>=z?(d.y>0?"往上抬":"往下移"):(d.z>0?"往前移":"往回收");
+                adjustText="碰到球了，手"+move+"一点";
+                nextDirection=now+.38;
+            }
+            adjustUntil=now+.20;
+        }
+        string BallHint(){
+            if(Adjusting)return adjustText;
+            if(score.Stage==Phase.Release)return "已握满 1 秒，张开手并收回";
+            if(score.Stage==Phase.Hold)return "保持不动   "+score.Held.ToString("F1")+" / 1 秒";
+            if(score.Stage==Phase.Open)return "先张开手，放在球旁边";
+            if(score.Support.Reason=="settling")return "已经碰到两侧，稳住";
+            if(task==Exercise.Opposition)return Nearby?"拇指和食指轻捏球的两侧":"张开拇指和食指，对准小球";
+            if(!Nearby)return side==1?"从球的右侧伸手，拇指朝上":"从球的左侧伸手，拇指朝上";
+            int mask=score.Support.Mask;
+            if(mask==0)return "轻轻弯指，包住蓝球的两侧";
+            if((mask&1)==0)return "手指碰到了，拇指贴住另一侧";
+            if((mask&30)==0)return "拇指碰到了，食指中指轻轻合拢";
+            return "让拇指对面至少有两根手指贴球";
+        }
         public string Prompt
         {
             get{
@@ -44,8 +87,9 @@ namespace Neuralife.VirtualHand.GloveVR
                 if(page==ScreenMode.Settings)return "掌心朝下，手腕放在同侧标志上方约 6 厘米";
                 if(page==ScreenMode.Align)return "平视前方，对齐后桌面保持固定";
                 if(page==ScreenMode.Stop)return "保留已完成次数并结束本次训练？";
-                if(page==ScreenMode.Confirm)return "确认手侧和来源后开始";
-                if(page!=ScreenMode.Live)return digits==DigitInput.Device&&!device.Source.IsConnected?"只读设备未连接":contact?"先离开球面，再形成对向支撑":"选择手侧和输入，再对齐座位";
+                if(page==ScreenMode.Confirm)return contact?"张手放在球旁，开始后轻握 1 秒":"确认手侧和来源后开始";
+                if(page!=ScreenMode.Live)return digits==DigitInput.Device&&!device.Source.IsConnected?"只读设备未连接":contact?"张手包住球，握稳 1 秒再松开":"选择手侧和输入，再对齐座位";
+                if(contact)return BallHint();
                 if(score.Stage==Phase.Approach&&task==Exercise.Finger)return FingerHint();
                 if(score.Stage==Phase.Approach&&score.Feedback!="")return score.Feedback;
                 if(score.Stage==Phase.Open&&task==Exercise.Finger){
@@ -53,10 +97,9 @@ namespace Neuralife.VirtualHand.GloveVR
                     for(int j=1;j<5;j++)if(a[j]>a[max])max=j;
                     return a[max]>.25f?"先放松"+Names[max]+"至 25% 以下":"请保持张开";
                 }
-                if(score.Stage==Phase.Open)return contact?"请先与球分离":"请张开手掌";
-                if(score.Stage==Phase.Release||score.Stage==Phase.Confirm)return contact?"请与球分离":"松开并保持";
+                if(score.Stage==Phase.Open)return "请张开手掌";
+                if(score.Stage==Phase.Release||score.Stage==Phase.Confirm)return "松开并保持";
                 if(score.Stage==Phase.Hold)return "保持动作   "+score.Held.ToString("F1")+" / 1 秒";
-                if(contact)return score.Support.Mask==0?"靠近固定球":"请用拇指与其余手指对握";
                 if(task==Exercise.Opposition)return "只弯拇指和食指";
                 if(task==Exercise.Cup)return score.Feedback+"   45% – 85%";
                 return Dual?"请同时握合双手":"五指平均握合至 60%，保持 1 秒";
@@ -72,7 +115,7 @@ namespace Neuralife.VirtualHand.GloveVR
                     return (rig.Fit[side]?.version=="optical-v2"?"预设":"已标定")+FingerLevels();
                 }
                 if(page==ScreenMode.Live&&task==Exercise.Finger)return FingerLevels();
-                if(page==ScreenMode.Live&&contact)return "● 接触"+FingerLevels();
+                if(page==ScreenMode.Live&&contact)return (Adjusting?"橙色 · 调整手位":"● 已碰球")+FingerLevels();
                 if(page==ScreenMode.Live&&task==Exercise.Ball)return "平均 "+Mathf.RoundToInt(ExerciseSession.Mean(bends[side])*100)+"%"+FingerLevels();
                 if(page==ScreenMode.Live&&Dual)return $"共同保持 {score.Held:F1} s    差值 {score.Difference:P0}   时差 {score.Skew*1000:F0} ms";
                 if(page==ScreenMode.Settings&&wristMode==WristInput.Optical&&history[side].Latest.valid){
@@ -108,7 +151,7 @@ namespace Neuralife.VirtualHand.GloveVR
                 var row=replay[timeline.Count-1];
                 for(int i=0;i<2;i++){
                     wrist[i].gameObject.SetActive((i==0?row.validL:row.validR)||row.mirrored&&i!=side);
-                    WriteWrist(i,new Pose(desk.root.TransformPoint(i==0?row.left:row.right),desk.root.rotation*(i==0?row.rotL:row.rotR)));
+                    WriteWrist(i,new Pose(desk.root.TransformPoint(i==0?row.left+row.displayShiftL:row.right+row.displayShiftR),desk.root.rotation*(i==0?row.rotL:row.rotR)));
                     Driver(i).SetControls(i==0?timeline.ChannelsL:timeline.ChannelsR);
                 }
             }
