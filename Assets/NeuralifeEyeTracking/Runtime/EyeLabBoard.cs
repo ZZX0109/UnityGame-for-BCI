@@ -112,7 +112,7 @@ namespace Neuralife.EyeTracking
             Cursor(null,null,null);
         }
 
-        internal void AddGraspButton(Action open) => Button(T("手眼抓握  →","Grasp lab  >"),-27,392,222,60,open);
+        internal void AddGraspButton(Action open) => grasp=Button(T("手眼抓握  →","Grasp lab  >"),-27,392,222,60,open);
         internal Item AddProfile(Action toggle) => Button("",287,259,185,48,toggle);
 
         internal void Shape(Item target, int style, float size)
@@ -139,10 +139,111 @@ namespace Neuralife.EyeTracking
         {
             SetDot(cursor, gaze); SetDot(headDot, head);
             foreach(var item in items)
-                item.Image.color = item == hover ? Color.Lerp(item.Base, Gold, .36f) : item.Base;
+                item.Image.color = item == hover ? Color.Lerp(item.Base, Stage==Phase.Desktop?Gold:Aqua, .24f) : item.Base;
             focus.enabled = hover?.Id != null;
             if (focus.enabled) focus.rectTransform.anchoredPosition = hover.Image.rectTransform.anchoredPosition;
         }
+        internal enum Phase { Desktop, Waiting, Sampling, Retry, Choose, Settings, Playing, Result }
+        internal Phase Stage { get; private set; }
+        internal Item More { get; private set; }
+        Item grasp;
+        static readonly Color Slate=Hex(0x17394b), Aqua=Hex(0x58dfc9);
+
+        internal void EnableFocus(Action options)
+        {
+            if(More!=null) return;
+            // Retire the desktop furniture once. Reuse the same controls and hit colliders.
+            foreach(Transform child in Root) child.gameObject.SetActive(false);
+            ((RectTransform)Root).sizeDelta=new Vector2(900,720);
+            More=Button("",0,0,262,72,options);
+            foreach(var graphic in new Graphic[]{Title,Hint,State,Notice,cursor,headDot,focus,fingerDot,menuFill,Progress})
+                graphic.gameObject.SetActive(true);
+            foreach(var t in new[]{Title,Hint,State,Notice})
+            {
+                t.alignment=TextAnchor.MiddleCenter;
+                t.rectTransform.sizeDelta=new Vector2(850,60);
+                t.color=t==Title?White:Hex(0xacc4ce);
+            }
+            Title.resizeTextMaxSize=34;
+            Hint.resizeTextMaxSize=24;
+            Progress.rectTransform.anchoredPosition=new Vector2(-180,-326);
+            focus.color=Aqua;
+            menuFill.transform.SetAsLastSibling();
+            cursor.transform.SetAsLastSibling();
+            headDot.transform.SetAsLastSibling();
+        }
+
+        internal void Layout(Phase next,Item profile,bool needsPermission)
+        {
+            Stage=next;
+            foreach(var item in items)
+                if(item.Press!=null) item.Show(false);
+            bool play=next==Phase.Playing, sample=next==Phase.Sampling;
+            if(!sample && !play && next!=Phase.Retry)
+                foreach(var target in Targets) target.Show(false);
+            if(sample) Targets[0].Show(true);
+            menuFill.enabled=false;
+            focus.enabled=false;
+            Title.rectTransform.anchoredPosition=new Vector2(0,play?274:sample?272:215);
+            Hint.rectTransform.anchoredPosition=new Vector2(0,play?-259:sample?-273:-280);
+            Notice.rectTransform.anchoredPosition=new Vector2(0,next==Phase.Result?67:next==Phase.Retry?130:-223);
+            State.rectTransform.anchoredPosition=new Vector2(0,play?326:next==Phase.Settings?280:152);
+            State.enabled=!sample && next!=Phase.Retry && next!=Phase.Waiting;
+            Progress.enabled=sample;
+            if(sample) Progress.rectTransform.sizeDelta=new Vector2(0,4);
+            void Place(Item item,float x,float y,bool primary=false)
+            {
+                if(item==null) return;
+                item.Show(true);
+                item.Move(x,y);
+                float h=play?52:70;
+                item.Image.rectTransform.sizeDelta=new Vector2(266,h);
+                item.Collider.size=new Vector3(266,h,4);
+                item.Label.rectTransform.sizeDelta=new Vector2(254,h);
+                item.Tint(primary?Aqua:Slate);
+                item.Label.color=primary?Ink:White;
+            }
+            More.Label.text=next==Phase.Settings?T("返回","Back"):next==Phase.Result?T("选择任务","Tasks"):T("设置","Settings");
+            Calibration.Label.text=T("重新校准","Recalibrate");
+            switch(next)
+            {
+                case Phase.Waiting:
+                    Place(Source,160,-140);
+                    Place(needsPermission?Permission:Calibration,-160,-140,true);
+                    break;
+                case Phase.Retry:
+                    Place(Calibration,-160,-152,true);
+                    Place(Source,160,-152);
+                    break;
+                case Phase.Choose:
+                    for(int i=0;i<Tabs.Length;i++) Place(Tabs[i],i%2==0?-154:154,66-i/2*88);
+                    Place(More,-154,-140);
+                    Place(Start,154,-140,true);
+                    break;
+                case Phase.Settings:
+                    Place(Method,-150,116); Place(Value,150,116);
+                    Place(Filter,-150,32); Place(profile,150,32);
+                    Place(Source,-150,-52); Place(Calibration,150,-52);
+                    Place(grasp,-150,-138); Place(More,150,-138,true);
+                    break;
+                case Phase.Playing:
+                    Place(Start,0,-324);
+                    break;
+                case Phase.Result:
+                    Place(More,-154,-130); Place(Start,154,-130,true);
+                    break;
+            }
+        }
+
+        internal void MarkTask(int selected)
+        {
+            for(int i=0;i<Tabs.Length;i++)
+            {
+                Tabs[i].Tint(i==selected?Sea:Slate);
+                Tabs[i].Label.color=White;
+            }
+        }
+
         internal void AlignmentLayout(bool active)
         {
             foreach(var tab in Tabs) tab.Show(!active);
@@ -175,7 +276,8 @@ namespace Neuralife.EyeTracking
         void SetDot(Image dot, Vector3? point)
         {
             Vector3 p = point.HasValue ? Root.InverseTransformPoint(point.Value) : Vector3.one * 9999;
-            dot.enabled = Mathf.Abs(p.x)<780 && Mathf.Abs(p.y)<450;
+            var area=((RectTransform)Root).rect;
+            dot.enabled = area.Contains(p);
             if (dot.enabled) dot.rectTransform.anchoredPosition = p;
         }
 

@@ -39,6 +39,10 @@ namespace Neuralife.EyeTracking
         public bool Unstable { get; private set; }
         public Vector2 Point => Points[Index];
         public float Progress { get; private set; }
+        public float CandidateMean { get; private set; }
+        public float CandidateWorst { get; private set; }
+        public float Vertical { get; private set; }
+        public string FitDetails { get; private set; }
         public float RawMean { get; private set; }
         public float Mean { get; private set; }
         public float Worst { get; private set; }
@@ -136,6 +140,7 @@ namespace Neuralife.EyeTracking
             xAxis=(yy*bx-xy*by)/det;
             yAxis=(xx*by-xy*bx)/det;
             offset=b-xAxis*a.x-yAxis*a.y;
+            FitDetails=$" xDeviation={(xAxis-Vector2.right).magnitude:F3} yDeviation={(yAxis-Vector2.up).magnitude:F3} offset={offset.magnitude:F3}";
             if((xAxis-Vector2.right).magnitude>.4f || (yAxis-Vector2.up).magnitude>.4f ||
                 offset.magnitude>.26f) { Failure="transform"; return false; }
             for(int i=0;i<FitCount;i++)
@@ -152,11 +157,16 @@ namespace Neuralife.EyeTracking
                 var target=Direction(expected[i]);
                 float raw=Vector3.Angle(Direction(observed[i]),target);
                 float corrected=Vector3.Angle(Direction(Map(observed[i])),target);
+                // Signed head-local elevation in degrees. Down is negative.
+                Vertical+=Mathf.Rad2Deg*(Mathf.Asin(Direction(observed[i]).y)-Mathf.Asin(target.y));
                 RawMean+=raw; Mean+=corrected;
                 rawWorst=Mathf.Max(rawWorst,raw); Worst=Mathf.Max(Worst,corrected);
             }
             RawMean/=Points.Length-FitCount; Mean/=Points.Length-FitCount;
             // Never make a usable raw ray worse. Both options must pass the same bounds.
+            Vertical/=Points.Length-FitCount;
+            CandidateMean=Mean;
+            CandidateWorst=Worst;
             bool rawOk=RawMean<=1.25f && rawWorst<=1.75f;
             Correcting=Mean<=1.25f && Worst<=1.75f && Mean<RawMean && (!rawOk || Worst<=rawWorst);
             Failed=!Correcting && !rawOk;
@@ -174,15 +184,21 @@ namespace Neuralife.EyeTracking
         const double Duration=1.2;
         EyeLabBoard.Item target;
         bool head, fired;
-        double since, last;
+        Vector2 pressedAt;
+        double since, last, lastAction=double.NegativeInfinity;
         public float Progress { get; private set; }
 
-        public void Clear() { target=null; Progress=0; }
+        public void Clear() { target=null; fired=false; Progress=0; }
 
         // Explicit button and dwell share one latch. Leave the control to arm it again.
         public bool Step(EyeLabBoard.Item item, bool byHead, double now, bool pressed)
         {
             if (item==null || item.Press==null) { Clear(); return false; }
+            // Changing pages can put a different control directly under a stationary pointer.
+            // Keep it disarmed until the user looks away or deliberately clicks again.
+            var center=item.Image.rectTransform.anchoredPosition;
+            if (fired && !pressed && (center-pressedAt).sqrMagnitude<55*55) return false;
+            if (pressed && now>=lastAction && now-lastAction<.55) return false;
             if (target!=item)
             {
                 target=item;
@@ -194,6 +210,8 @@ namespace Neuralife.EyeTracking
             last=now;
             Progress=fired ? 0 : Mathf.Clamp01((float)((now-since)/Duration));
             if (!pressed && (fired || now-since<Duration)) return false;
+            pressedAt=center;
+            lastAction=now;
             fired=true;
             Progress=0;
             return true;

@@ -87,6 +87,13 @@ namespace Neuralife.EyeTracking.Tests
                 Assert.AreEqual(i+1,check.Index);
             }
             Assert.AreEqual(corruptValidation,check.Failed);
+            if(corruptValidation)
+            {
+                Assert.Greater(check.CandidateWorst,1.75f);
+                Assert.AreEqual(check.RawMean,check.Mean,.0001f);
+                Assert.AreNotEqual(check.CandidateMean,check.RawMean);
+            }
+            if(bias) Assert.Less(check.Vertical,0);
             Assert.AreEqual(bias && !corruptValidation,check.Correcting);
             Assert.AreEqual(corruptValidation,check.Active);
             var pose=Quaternion.Euler(-8,-28,12);
@@ -189,6 +196,9 @@ namespace Neuralife.EyeTracking.Tests
             var camera=lab.sensor.view;
             lab.CaptureAnchor(true);
             lab.Switch(EyeTask.Selection);
+            lab.sensor.source=GazeSource.HeadDirection;
+            lab.Toggle();
+            Assert.True(lab.Running);
             yield return null;
             var sprite=board.Targets[0].Image.sprite.texture;
             Assert.Greater(sprite.mipmapCount,1);
@@ -255,6 +265,7 @@ namespace Neuralife.EyeTracking.Tests
             head.SetPositionAndRotation(new Vector3(.15f,1.55f,-.2f),Quaternion.Euler(0,17,0));
             var forward=head.rotation;
             var origin=head.position;
+            lab.sensor.source=GazeSource.OpenXREye;
             lab.CaptureAnchor(true);
             lab.StartAlignment();
             yield return null;
@@ -294,9 +305,22 @@ namespace Neuralife.EyeTracking.Tests
             head.rotation=forward;
             yield return null;
             Physics.SyncTransforms();
-            foreach(var button in ui.Targets.Concat(ui.Tabs).Concat(new[]{ui.Start,ui.Calibration,ui.Method,ui.Value}))
+            // All prior controls must still be reachable, now on their respective pages.
+            void CheckHit(EyeLabBoard.Item button)
+            {
+                Assert.True(button.Image.gameObject.activeInHierarchy);
                 Assert.AreSame(button,ui.Hit(new Ray(origin,button.Transform.position-origin)));
+            }
+            foreach(var button in ui.Tabs.Concat(new[]{ui.Start,ui.More})) CheckHit(button);
             CapturePanel(camera,"eyePanelSelection");
+            lab.Toggle();
+            Physics.SyncTransforms();
+            foreach(var button in ui.Targets) CheckHit(button);
+            lab.Toggle();
+            ui.More.Press();
+            ui.More.Press();
+            Physics.SyncTransforms();
+            foreach(var button in new[]{ui.Calibration,ui.Method,ui.Value}) CheckHit(button);
             head.LookAt(ui.Method.Transform);
             ui.Method.Press();
             Assert.AreEqual(center,ui.Root.position);
@@ -306,6 +330,84 @@ namespace Neuralife.EyeTracking.Tests
             Assert.Less(Quaternion.Angle(forward,ui.Root.rotation),.01f);
             camera.fieldOfView=originalFov;
             Debug.Log($"VR mock panel: zoom={scale/.0015f:F2}, both eyes in view, edge hit tests passed");
+        }
+
+        [UnityTest]
+        public IEnumerator FocusedStagesExposeOnlyLiveControls()
+        {
+            yield return Load(Lab);
+            var lab=Object.FindObjectOfType<NeuralifeEyeTrackingLab>();
+            var ui=lab.Board;
+            var cam=lab.sensor.view;
+            cam.fieldOfView=54;
+            ui.Root.GetComponent<Canvas>().scaleFactor=2;
+            lab.CaptureAnchor(true);
+            lab.Switch(EyeTask.Selection);
+            // Valid simulated head input can exercise layout but must never advance calibration.
+            lab.sensor.source=GazeSource.HeadDirection;
+            lab.StartAlignment();
+            yield return null;
+            yield return null;
+            void Shot(EyeLabBoard.Phase phase,string name,int targets)
+            {
+                Assert.AreEqual(phase,ui.Stage);
+                Assert.AreEqual(targets,ui.Targets.Count(t=>t.Image.gameObject.activeInHierarchy));
+                Assert.False(ui.Root.Find("Base").gameObject.activeInHierarchy);
+                Assert.False(ui.Values.gameObject.activeInHierarchy);
+                Physics.SyncTransforms();
+                foreach(var c in ui.Root.GetComponentsInChildren<BoxCollider>())
+                {
+                    var origin=cam.transform.position;
+                    Assert.AreSame(c,ui.Hit(new Ray(origin,c.transform.position-origin))?.Collider);
+                }
+                Canvas.ForceUpdateCanvases();
+                CapturePanel(cam,name,4);
+            }
+            Shot(EyeLabBoard.Phase.Sampling,"01-calibration",1);
+            Assert.Zero(lab.Alignment.Index);
+            Assert.AreEqual(1,ui.Root.GetComponentsInChildren<BoxCollider>().Length);
+            Assert.False(lab.HandleVrMenu(ui.Source,null,true,1));
+            var fit=lab.Alignment;
+            for(int i=0;i<300 && !fit.Failed;i++)
+            {
+                double t=i*.05;
+                fit.Observe(new GazeFrame(t,GazeSource.OpenXREye,new Ray(Vector3.zero,Vector3.forward),
+                    Pose.identity,true,true,"synthetic",t),Vector3.forward);
+            }
+            lab.sensor.source=GazeSource.OpenXREye;
+            lab.Switch(EyeTask.Selection);
+            yield return null;
+            Shot(EyeLabBoard.Phase.Retry,"02-retry",2);
+            Assert.True(lab.HandleVrMenu(ui.Source,null,true,2));
+            Assert.False(lab.HandleVrMenu(ui.Start,null,true,2.03));
+            for(int i=1;i<=15;i++) Assert.False(lab.HandleVrMenu(ui.Start,null,false,2.03+i*.05));
+            lab.HandleVrMenu(null,null,false,2.9);
+            Assert.AreEqual(GazeSource.OpenXREye,lab.sensor.source);
+            yield return null;
+            Shot(EyeLabBoard.Phase.Choose,"03-choose",0);
+            Assert.True(lab.HandleVrMenu(ui.More,null,true,3));
+            yield return null;
+            Shot(EyeLabBoard.Phase.Settings,"04-settings",0);
+            Assert.True(lab.HandleVrMenu(ui.More,null,true,4));
+            lab.sensor.source=GazeSource.HeadDirection;
+            Assert.True(lab.HandleVrMenu(ui.Start,null,true,5));
+            yield return null;
+            Shot(EyeLabBoard.Phase.Playing,"05-running",9);
+            Assert.False(ui.Root.Find("Gaze point").GetComponent<UnityEngine.UI.Image>().enabled);
+            Assert.AreEqual(10,ui.Root.GetComponentsInChildren<BoxCollider>().Length);
+            Assert.False(lab.HandleVrMenu(ui.Calibration,null,true,6));
+            Assert.True(lab.Running);
+            lab.Toggle();
+            yield return null;
+            Shot(EyeLabBoard.Phase.Result,"06-result",0);
+            Assert.AreEqual(2,ui.Root.GetComponentsInChildren<BoxCollider>().Length);
+            ui.More.Press();
+            ui.Tabs[0].Press();
+            lab.Toggle();
+            yield return null;
+            Shot(EyeLabBoard.Phase.Playing,"07-nine",9);
+            StringAssert.DoesNotContain("原始视线",ui.Hint.text);
+            lab.Toggle();
         }
 
         [UnityTest]

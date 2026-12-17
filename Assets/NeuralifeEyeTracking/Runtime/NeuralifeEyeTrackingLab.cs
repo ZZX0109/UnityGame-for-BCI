@@ -100,7 +100,11 @@ namespace Neuralife.EyeTracking
             defaultDispersion=processing.detector.dispersionDeg;
             defaultNoise=processing.filter.noiseDeg;
             profileButton=ui.AddProfile(ToggleProfile);
+#if UNITY_ANDROID && !UNITY_EDITOR
+            CaptureAnchor(true);
+#else
             CaptureAnchor(false);
+#endif
             Switch(task);
         }
 
@@ -135,6 +139,7 @@ namespace Neuralife.EyeTracking
             var head=sensor.view.transform;
             panelAnchor=new Pose(head.position,Quaternion.Euler(0,head.eulerAngles.y,0));
             stereoLayout=stereo;
+            if(stereo) ui.EnableFocus(Options);
         }
 
         // Reserve a small border in both eyes, including asymmetric frusta and eye separation.
@@ -177,7 +182,8 @@ namespace Neuralife.EyeTracking
             LayoutPanel();
             progress=0; stats=new GazeMeasurement(); LastResult=""; notice="";
             selection.Reset(); processing.Reset(); bciTarget=null;
-            for (int i=0;i<4;i++)
+            if(stereoLayout) ui.MarkTask((int)task);
+            else for (int i=0;i<4;i++)
             {
                 bool selected = (int)task==i;
                 ui.Tabs[i].Tint(selected ? Sea : White);
@@ -241,8 +247,17 @@ namespace Neuralife.EyeTracking
 
         void PrepareTargets()
         {
-            ui.AlignmentLayout(Checking);
-            profileButton.Show(!Checking);
+            if(stereoLayout)
+            {
+                if(Checking || Running) options=false;
+                RefreshStage();
+                if(ui.Stage!=Phase.Playing && !Checking) return;
+            }
+            else
+            {
+                ui.AlignmentLayout(Checking);
+                profileButton.Show(!Checking);
+            }
             if(Checking)
             {
                 if(check.Index==0) readyAt=double.NaN;
@@ -254,7 +269,7 @@ namespace Neuralife.EyeTracking
                     {
                         var mark=ui.Targets[i];
                         mark.Show(true);
-                        mark.Move(-34+(i==0?-236:236),0);
+                        mark.Move((stereoLayout?0:-34)+(i==0?-236:236),0);
                         ui.Shape(mark,0,74);
                         mark.Tint(Hex(0x375566));
                         mark.Label.color=White;
@@ -263,7 +278,7 @@ namespace Neuralife.EyeTracking
                     return;
                 }
                 var dot=ui.Targets[0];
-                dot.Show(true);
+                dot.Show(ui.Stage!=Phase.Waiting);
                 dot.Move(check.Point.x,check.Point.y);
                 ui.Shape(dot,0,46);
                 dot.Tint(Gold);
@@ -275,7 +290,7 @@ namespace Neuralife.EyeTracking
             {
                 var item=ui.Targets[i];
                 item.Show(task!=EyeTask.Pursuit || i==0);
-                item.Move(-34+(i%3-1)*298, -12+(1-i/3)*180);
+                item.Move((stereoLayout?0:-34)+(i%3-1)*298, -12+(1-i/3)*180);
                 int style=0;
                 Color tint=Pale;
                 float size=76;
@@ -288,17 +303,20 @@ namespace Neuralife.EyeTracking
                         if(i==index) label="+";
                         break;
                     case EyeTask.Pursuit:
-                        tint=Gold; size=53; item.Move(-34,-12); break;
+                        tint=Gold; size=53; item.Move(stereoLayout?0:-34,-12); break;
                     case EyeTask.Search:
                         int n=(i*5+shapeSeed)%9;
                         tint=Colors[n/3]; style=n%3; size=style==2?57:72;
                         break;
                     case EyeTask.Selection:
                         label=(i+1).ToString();
-                        tint= i==index ? Gold : Pale;
+                        tint= i==index ? Gold : stereoLayout ? Hex(0x27495c) : Pale;
                         break;
                 }
-                ui.Shape(item,style,size); item.Tint(tint); item.Label.color=Ink; item.Label.text=label;
+                ui.Shape(item,style,size);
+                item.Tint(tint);
+                item.Label.color=stereoLayout && task==EyeTask.Selection && i!=index?White:Ink;
+                item.Label.text=label;
             }
         }
 
@@ -345,9 +363,9 @@ namespace Neuralife.EyeTracking
             }
             if (task==EyeTask.Search) { shapeSeed=UnityEngine.Random.Range(0,9); index=UnityEngine.Random.Range(0,9); }
             if (task==EyeTask.Pursuit) pathSeed=UnityEngine.Random.Range(0,10000);
-            stats=new GazeMeasurement(); nine=new GazeMeasurement(); selection.Reset(); processing.Reset(); heat.Clear(); PrepareTargets();
+            stats=new GazeMeasurement(); nine=new GazeMeasurement(); selection.Reset(); processing.Reset(); heat.Clear();
             LastResult=""; notice=""; log=new GazeLog("EyeLab"); LastFile=log.FilePath;
-            Running=true; displayNext=0;
+            Running=true; displayNext=0; PrepareTargets();
             Debug.Log($"[EyeLab] trial {TaskName} source={frame.Source} valid={frame.Valid}"+check?.Metadata);
             log.Write(frame,TaskName,"begin",expected: Expected,
                 result:$"mode={(task==EyeTask.Selection?method:ConfirmMode.Dwell)};dwell_s={GazeLog.Number(dwellSeconds)};layout={shapeSeed};fast={useFast};path_seed={pathSeed};board_m={GazeLog.Number(Vector3.Distance(sensor.view.transform.position,ui.Root.position))};panel_zoom={GazeLog.Number(panelZoom)};filter={processing.filter.mode};ivt_deg_s={GazeLog.Number(processing.detector.velocityDegS)};idt_deg={GazeLog.Number(processing.detector.dispersionDeg)};min_s={GazeLog.Number(processing.detector.minSeconds)};lock_s={GazeLog.Number(processing.lockSeconds)}"+
@@ -380,8 +398,9 @@ namespace Neuralife.EyeTracking
             if (Checking && item!=ui.Permission && item!=ui.Calibration && item!=ui.Source) item=null;
             if (Checking && item==ui.Source && check.Index>0 && !check.Failed && frame.Valid) item=null;
             if (Running && !click && item!=ui.Start) item=null;
-            if (!Running && !Checking && item==null && eyes!=null &&
+            if (!Running && !Checking && check?.RawTrial!=true && item==null && eyes!=null &&
                 (eyes==ui.Start || Array.IndexOf(ui.Tabs,eyes)>=0)) item=eyes;
+            if(stereoLayout && item!=null && !item.Image.gameObject.activeSelf) item=null;
             bool fire=menuHold.Step(item,item==head,now,click && item==head);
             ui.MenuProgress(item,menuHold.Progress);
             if (!fire) return false;
@@ -396,6 +415,8 @@ namespace Neuralife.EyeTracking
             if (Running && next.Source!=frame.Source) Finish("source_changed");
             if(profile!=null && next.Source!=frame.Source) { Tune(false); profile=null; missing.Clear(); }
             frame=next;
+            if(frame.Valid) noSignalSince=double.NaN;
+            else if(double.IsNaN(noSignalSince)) noSignalSince=frame.Time;
             bool vr=XRSettings.isDeviceActive;
             if (frame.Status!=deviceStatus)
             {
@@ -432,6 +453,7 @@ namespace Neuralife.EyeTracking
             var pointer=vr?new Ray(frame.Head.position,frame.Head.rotation*Vector3.forward):
                 sensor.view.ScreenPointToRay(Input.mousePosition);
             if (Running && task==EyeTask.Pursuit) MoveBall((float)(frame.Time-started));
+            RefreshStage();
             Physics.SyncTransforms();
             var menu=vr && !frame.HeadTracked ? null : ui.Hit(pointer);
             processing.Process(frame,check);
@@ -442,11 +464,14 @@ namespace Neuralife.EyeTracking
             processing.RawPoint=frame.Valid?ui.Intersection(frame.Ray):null;
             processing.Resolve(frame,hoverId);
             // A displaced cursor is a distracting second target during collection.
-            bool showHead=vr && frame.HeadTracked && (!Checking || check.Failed ||
-                Vector3.Angle(pointer.direction,ui.Targets[0].Transform.position-pointer.origin)>2);
-            ui.Cursor(Checking?(check.Failed?processing.RawPoint:null):point,showHead?ui.Intersection(pointer):null,
-                menu?.Press!=null ? menu : Checking ? null : hover);
-            ui.Finger(!Checking && Near?(LeftTurn?sensor.LeftPoint:sensor.RightPoint):null);
+            bool headOnly=stereoLayout && frame.Source==GazeSource.HeadDirection;
+            bool showHead=vr && frame.HeadTracked && ui.Stage!=Phase.Sampling &&
+                (!Running || menu==ui.Start || headOnly);
+            bool showGaze=!stereoLayout || Running && task!=EyeTask.NinePoints;
+            ui.Cursor(Checking?(check.Failed?processing.RawPoint:null):showGaze && !headOnly?point:null,
+                showHead?ui.Intersection(pointer):null,
+                menu?.Press!=null ? menu : Checking || !showGaze ? null : hover);
+            ui.Finger(!Checking && Near && (!stereoLayout || Running)?(LeftTurn?sensor.LeftPoint:sensor.RightPoint):null);
             if (vr)
             {
                 if (HandleVrMenu(menu,hover,click,frame.Time)) return;
@@ -454,7 +479,7 @@ namespace Neuralife.EyeTracking
             else if (click && menu?.Press!=null) { menu.Press(); return; }
             if (Checking)
             {
-                if(!frame.Valid || menu?.Press!=null)
+                if(!frame.Valid || menu?.Press!=null || ui.Stage==Phase.Waiting)
                 {
                     check.Interrupt();
                     if(check.Index==0) readyAt=double.NaN;
@@ -463,7 +488,7 @@ namespace Neuralife.EyeTracking
                 else if (frame.Time>=readyAt && check.Observe(frame,ui.Targets[0].Transform.position))
                 {
                     Debug.Log("[EyeLab] calibration "+check.Index+"/17 failed="+check.Failed+" reason="+check.Failure+
-                        (check.Measured ? $" raw={check.RawMean:F2} applied={check.Mean:F2} max={check.Worst:F2}" : ""));
+                        (check.Measured ? $" raw={check.RawMean:F2} candidate={check.CandidateMean:F2} candidateMax={check.CandidateWorst:F2} applied={check.Mean:F2} max={check.Worst:F2} rawVertical={check.Vertical:F2}" : check.FitDetails));
                     PrepareTargets();
                     if (!Checking)
                     {
@@ -489,7 +514,7 @@ namespace Neuralife.EyeTracking
                 Mathf.Sin(f*(path==PursuitPath.FigureEight?2:1)));
             if(path==PursuitPath.Circle) x=161*Mathf.Sin(f);
             if(path==PursuitPath.VariableSpeed) y=160*Mathf.Sin(.77f*t+Mathf.PerlinNoise(pathSeed+2,.68f*t));
-            ui.Targets[0].Move(x-34,y-12);
+            ui.Targets[0].Move(stereoLayout?x:x-34,y-12);
         }
 
         void Tick(string hit,Vector3? point,bool pinch)
@@ -612,7 +637,95 @@ namespace Neuralife.EyeTracking
                         T("    眼相对头 ","    Eye in head ")+nine.EyeInHeadMotion.ToString("0.0")+"°";
             }
             if(reason=="complete") progress=1;
-            log=null; displayNext=0; selection.Reset();
+            log=null; displayNext=0; selection.Reset(); RefreshStage();
+        }
+
+        bool options, permissionLayout;
+        double noSignalSince=double.NaN;
+        void Options()
+        {
+            options=ui.Stage==Phase.Choose;
+            LastResult="";
+            notice="";
+            RefreshStage();
+        }
+
+        void RefreshStage()
+        {
+            if(!stereoLayout) return;
+            bool missing=!sensor.CanReadEye;
+            bool waiting=missing || !frame.Valid && (ui.Stage!=Phase.Sampling || frame.Time-noSignalSince>.7);
+            Phase next=Checking ? check.Failed?Phase.Retry:waiting?Phase.Waiting:Phase.Sampling :
+                Running?Phase.Playing:options?Phase.Settings:LastResult.Length>0?Phase.Result:Phase.Choose;
+            if(next!=ui.Stage || next==Phase.Waiting && permissionLayout!=missing)
+            {
+                permissionLayout=missing;
+                ui.Layout(next,profileButton,missing);
+                if(next==Phase.Choose) ui.MarkTask((int)task);
+                displayNext=0;
+            }
+        }
+
+        void DisplayFocus(bool raw,bool headOnly)
+        {
+            ui.State.color=raw || headOnly || !frame.Valid ? Gold : Hex(0x69ddcc);
+            ui.Notice.text="";
+            string menu=T("黄点对准按钮停留 1.2 秒，或按扳机","Hold the yellow dot for 1.2 s or press trigger");
+            string start=raw?T("开始原始眼动","Start raw gaze"):headOnly?T("开始头向预览","Start head only"):T("开始记录","Start");
+            ui.Source.Label.text=headOnly?T("切回眼动校准","Calibrate eyes"):T("头向预览","Head only");
+            switch(ui.Stage)
+            {
+                case Phase.Waiting:
+                    ui.Title.text=sensor.CanReadEye?T("等待眼动信号","Waiting for eyes"):T("需要眼动权限","Eye access needed");
+                    ui.Hint.text=menu;
+                    ui.Notice.text=sensor.CanReadEye?T("信号恢复后自动继续","Resumes automatically"):"";
+                    break;
+                case Phase.Sampling:
+                    ui.Title.text=(check.Validating?T("验证   ","Verify   "):T("校准   ","Calibrate   "))+
+                        (check.Validating?(check.Index-11)+" / 5":(check.Index+1)+" / 12");
+                    ui.Hint.text=!frame.Valid && frame.Time-noSignalSince>.4?T("等待眼动信号","Waiting for eyes"):
+                        check.Unstable?T("请保持头部稳定，注视十字中心","Hold still and look at the cross"):
+                        T("只用眼睛跟随十字","Follow the cross with your eyes");
+                    ui.Progress.rectTransform.sizeDelta=new Vector2(360*check.Progress,4);
+                    break;
+                case Phase.Retry:
+                    ui.Title.text=T("校准未通过","Please recalibrate");
+                    ui.Notice.text=check.Measured?
+                        T("验证平均误差   原始 ","Mean error   Raw ")+check.RawMean.ToString("F2")+"°   "+T("校正后 ","Corrected ")+check.CandidateMean.ToString("F2")+"°":
+                        check.Failure=="coverage"?T("视线移动范围不足","Insufficient eye movement"):
+                        check.Failure=="transform"?T("所需校正幅度过大","Correction outside limits"):
+                        T("采样点偏差过大   ","Large error at point   ")+check.Failure.Substring(9);
+                    ui.Source.Label.text=T("试用原始眼动","Try raw gaze");
+                    ui.Hint.text=frame.Valid?T("白圈为原始视线，黄点停留 1.2 秒选择","White ring = raw gaze. Hold yellow dot for 1.2 s."):T("等待眼动信号","Waiting for eyes");
+                    break;
+                case Phase.Choose:
+                    ui.Title.text=T("选择训练","Choose a task");
+                    ui.Start.Label.text=start;
+                    ui.Hint.text=menu;
+                    ui.Notice.text=notice.Length>0?notice:raw?T("原始眼动未校准，可能有偏差","Raw gaze may be offset"):ui.Method.Label.text;
+                    break;
+                case Phase.Settings:
+                    ui.Title.text=T("任务设置","Task settings");
+                    ui.Hint.text=menu;
+                    ui.Notice.text=notice;
+                    break;
+                case Phase.Playing:
+                    if(headOnly) ui.Hint.text=task==EyeTask.NinePoints || task==EyeTask.Pursuit?
+                        T("转头对准亮点，当前只记录头部朝向","Follow the dot with your head. Head only."):
+                        method==ConfirmMode.Dwell || task==EyeTask.Search?T("转头对准目标后保持不动","Aim with your head and hold"):ui.Hint.text;
+                    if(!frame.Valid) ui.Hint.text=T("追踪中断，请保持头部稳定","Tracking lost");
+                    ui.Notice.text=log?.Error??"";
+                    if(notice.Length>0 && frame.Valid && (task==EyeTask.Selection || task==EyeTask.Search)) ui.Hint.text=notice;
+                    break;
+                case Phase.Result:
+                    ui.Title.text=LastResult.StartsWith("complete")?T("训练完成","Complete"):T("训练结束","Session ended");
+                    ui.Start.Label.text=T("再来一次","Repeat");
+                    ui.Hint.text=notice;
+                    ui.Notice.text=task==EyeTask.Search || task==EyeTask.Selection?
+                        T("正确  ","Correct  ")+correct+T("     错误  ","     Errors  ")+wrong:
+                        stats.Valid>0?T("平均角误差  ","Mean error  ")+stats.MeanAngle.ToString("F2")+"°":T("无有效样本","No valid samples");
+                    break;
+            }
         }
 
         void Display()
@@ -632,7 +745,6 @@ namespace Neuralife.EyeTracking
                 s==GazeSource.SimulatedMouse ? T(frame.Valid?"鼠标模拟":"请移入鼠标",frame.Status) : T(sensor.HasHead?"头部朝向":"相机朝向",frame.Status);
             ui.Source.Label.text=s==GazeSource.OpenXREye?T("真实眼动","OpenXR eye"):
                 s==GazeSource.HeadDirection?T("头部朝向","Head direction"):T("鼠标模拟","Mouse simulation");
-            if(stereoLayout && s==GazeSource.OpenXREye) ui.Source.Label.text=T("切换到头向预览","Head preview");
             ui.Start.Label.text=Running?T("结束并保存","Stop & save"):T("开始记录","Start");
             ui.Method.Label.text=task==EyeTask.NinePoints?T("每点 ","Per point ")+secondsPerPoint+" s":
                 task==EyeTask.Pursuit?path.ToString():task==EyeTask.Search?T("更换布局","Change layout"):
@@ -654,6 +766,7 @@ namespace Neuralife.EyeTracking
                     (LeftTurn?T("左手靠近亮点捏合","left pinch at dot"):T("右手靠近亮点捏合","right pinch at dot"))):
                 method==ConfirmMode.BCI?T("等待外部 BCI 确认信号","Waiting for external BCI confirmation"):
                 s==GazeSource.SimulatedMouse?T("鼠标单击模拟捏合","Click to simulate pinch"):T("张开拇指与食指，再捏合确认","Open thumb and index, then pinch");
+            if(stereoLayout) { DisplayFocus(raw,headOnly); return; }
             string N(double d,string suffix) => double.IsNaN(d)?"—":d.ToString("0.0")+suffix;
             string lines=T("当前注视   ","Looking at   ")+(hoverId??"—")+"\n"+T("有效率   ","Valid   ")+(stats.Total==0?"—":N(stats.ValidFraction*100,"%"));
             if(task==EyeTask.Selection || task==EyeTask.Search)
