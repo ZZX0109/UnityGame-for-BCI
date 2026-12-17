@@ -79,10 +79,23 @@ namespace Neuralife.EyeTracking
         public float RawMean { get; private set; }
         public float Mean { get; private set; }
         public float Worst { get; private set; }
+        // Session trim is applied after fitting. The raw observations and validation metrics stay immutable.
+        internal Vector2 Trim { get; private set; }
+        internal bool Trimmed => Trim!=Vector2.zero;
+        internal void Nudge(Vector2 step)
+        {
+            if(!Measured || Failed || RawTrial) return;
+            var value=step==Vector2.zero?Vector2.zero:Trim+.25f*step;
+            Trim=new Vector2(Mathf.Clamp(value.x,-6,6),Mathf.Clamp(value.y,-6,6));
+        }
+        internal static Vector2 Angles(Vector3 v) =>
+            new Vector2(Mathf.Atan2(v.x,v.z)*Mathf.Rad2Deg,Elevation(v));
+
         public string Metadata => RawTrial ? ";app_calibration=unverified_raw;calibration_failure="+Failure :
             Active ? ";app_calibration=none" :
-            ";app_calibration="+(TrainingOnly?"affine12_training":Correcting?"affine12":"raw_verified")+
-            ";strict_pass="+(Strict?"1":"0")+";retakes="+Retakes+";partial_validation="+(SinglePoint?"1":"0")+
+            ";app_calibration="+(Trimmed?"manual_training":TrainingOnly?"affine12_training":Correcting?"affine12":"raw_verified")+
+            ";trim_x_deg="+GazeLog.Number(Trim.x)+";trim_y_deg="+GazeLog.Number(Trim.y)+
+            ";metrics_before_trim="+(Trimmed?"1":"0")+";strict_pass="+(Strict && !Trimmed?"1":"0")+";retakes="+Retakes+";partial_validation="+(SinglePoint?"1":"0")+
             ";vertical_raw_deg="+GazeLog.Number(Vertical)+";vertical_candidate_deg="+GazeLog.Number(CorrectedVertical)+
             ";validation_n=5;raw_mean_deg="+
             GazeLog.Number(RawMean)+";applied_mean_deg="+GazeLog.Number(Mean)+";max_deg="+GazeLog.Number(Worst)+
@@ -102,12 +115,18 @@ namespace Neuralife.EyeTracking
 
         public Ray Apply(GazeFrame frame,Ray filtered)
         {
-            if(!Correcting || !frame.Valid || !frame.HeadTracked || frame.Source!=GazeSource.OpenXREye)
+            if((!Correcting && !Trimmed) || !frame.Valid || !frame.HeadTracked || frame.Source!=GazeSource.OpenXREye)
                 return filtered;
             var head=frame.Head.rotation;
             var local=Quaternion.Inverse(head)*filtered.direction;
             if(local.z<.6f) return filtered;
-            return new Ray(filtered.origin,head*Direction(Map(Slope(local))));
+            if(Correcting) local=Direction(Map(Slope(local)));
+            if(Trimmed)
+            {
+                var a=Angles(local)+Trim;
+                local=Quaternion.Euler(-a.y,a.x,0)*Vector3.forward;
+            }
+            return new Ray(filtered.origin,head*local);
         }
 
         static float Elevation(Vector3 v) => Mathf.Atan2(v.y,Mathf.Sqrt(v.x*v.x+v.z*v.z))*Mathf.Rad2Deg;
@@ -157,11 +176,11 @@ namespace Neuralife.EyeTracking
             var raw=Direction(observed[Index]);
             var aim=Direction(expected[Index]);
             PointDetails=$"id={Index+1} n={count} pitch={Median(pitch):F2} eyeYmm={Median(originHeight):F1} "+
-                $"originEffect={Median(originEffect):F2} targetY={Elevation(aim):F2} rawYerr={Elevation(raw)-Elevation(aim):F2}";
+                $"originEffect={Median(originEffect):F2} targetY={Elevation(aim):F2} rawXerr={Angles(raw).x-Angles(aim).x:F2} rawYerr={Elevation(raw)-Elevation(aim):F2}";
             if(Validating)
             {
                 var mapped=Direction(Map(observed[Index]));
-                PointDetails+=$" correctedYerr={Elevation(mapped)-Elevation(aim):F2} error={Vector3.Angle(mapped,aim):F2}";
+                PointDetails+=$" correctedXerr={Angles(mapped).x-Angles(aim).x:F2} correctedYerr={Elevation(mapped)-Elevation(aim):F2} error={Vector3.Angle(mapped,aim):F2}";
             }
             Interrupt();
             Unstable=false;

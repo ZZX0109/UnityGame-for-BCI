@@ -281,6 +281,15 @@ namespace Neuralife.EyeTracking.Tests
             lab.Switch(lab.task);
             yield return null;
             Assert.AreEqual(EyeLabBoard.Phase.Retry,ui.Stage);
+            Assert.AreSame(c,lab.ActiveMapping,"Replacement failure must restore the old mapping without a click");
+            var probe=new Ray(cam.transform.position,cam.transform.rotation*new Vector3(.14f,-.10f,1).normalized);
+            var sample=new GazeFrame(1,GazeSource.OpenXREye,probe,new Pose(cam.transform.position,cam.transform.rotation),
+                true,true,"synthetic",1);
+            lab.processing.Process(sample,lab.ActiveMapping);
+            var center=ui.Intersection(lab.processing.Interaction);
+            Assert.Less(Vector3.Distance(center.Value,ui.Root.position),.002f);
+            lab.DrawComparison(sample,center,ui.Intersection(probe),null,null);
+            Assert.Less(ui.Root.Find("Gaze point").GetComponent<RectTransform>().anchoredPosition.magnitude,1);
             CapturePanel(cam,"keep-previous",4);
             Physics.SyncTransforms();
             foreach(var item in new[]{ui.Calibration,ui.More,ui.Source})
@@ -298,6 +307,109 @@ namespace Neuralife.EyeTracking.Tests
             CapturePanel(cam,"verify",4);
             Assert.True(lab.HandleVrMenu(ui.Calibration,null,true,4));
             Assert.True(lab.Alignment.Rechecking && lab.Alignment.Index==12);
+        }
+
+        [UnityTest]
+        public IEnumerator ManualTrimAndRetakeRequireTrigger()
+        {
+            yield return Load(Lab);
+            var lab=Object.FindObjectOfType<NeuralifeEyeTrackingLab>();
+            var ui=lab.Board;
+            var cam=lab.sensor.view;
+            cam.fieldOfView=54;
+            lab.CaptureAnchor(true);
+            lab.sensor.source=GazeSource.OpenXREye;
+            lab.StartAlignment();
+            var c=lab.Alignment;
+            WithBias(c,.82f,2.18f);
+            lab.AcceptCalibration();
+            lab.Switch(EyeTask.Selection);
+            yield return null;
+            double now=5;
+            void BlockHold(EyeLabBoard.Item item)
+            {
+                for(int i=0;i<36;i++,now+=.1)
+                    Assert.False(lab.HandleVrMenu(item,item,false,now));
+                Assert.False(lab.HandleVrMenu(item,null,true,now,true),"Pinch cannot start a retake");
+                now+=1;
+            }
+            void Click(EyeLabBoard.Item item)
+            {
+                Physics.SyncTransforms();
+                var origin=cam.transform.position;
+                Assert.AreSame(item,ui.Hit(new Ray(origin,item.Transform.position-origin)));
+                Assert.True(lab.HandleVrMenu(item,null,true,now));
+                now+=1;
+            }
+            BlockHold(ui.Calibration);
+            Assert.AreSame(c,lab.Alignment);
+            Click(ui.More);
+            yield return null;
+            Click(ui.Diagnostics);
+            yield return null;
+            Assert.AreEqual(EyeLabBoard.Phase.Diagnostics,ui.Stage);
+            BlockHold(ui.Nudges[0]);
+            Assert.AreEqual(Vector2.zero,c.Trim);
+            Click(ui.Nudges[1]);
+            Click(ui.Nudges[2]);
+            Assert.AreEqual(new Vector2(.25f,.25f),c.Trim);
+            var head=new Pose(cam.transform.position,cam.transform.rotation);
+            var ray=new Ray(head.position,head.rotation*new Vector3(.14f,-.10f,1).normalized);
+            var sample=new GazeFrame(6,GazeSource.OpenXREye,ray,head,true,true,"synthetic",6);
+            lab.processing.Process(sample,lab.ActiveMapping);
+            var mapped=lab.processing.Interaction;
+            Assert.Less(Vector2.Distance(c.Trim,VrEyeCheck.Angles(Quaternion.Inverse(head.rotation)*mapped.direction)),.005f);
+            lab.DisplayDiagnostics(sample,mapped);
+            lab.DrawComparison(sample,ui.Intersection(mapped),ui.Intersection(ray),ui.Reference,null);
+            Assert.False(ui.Root.Find("Head pointer").GetComponent<UnityEngine.UI.Image>().enabled);
+            var raw=ui.Root.Find("Raw eye").GetComponent<UnityEngine.UI.Image>();
+            var adjusted=ui.Root.Find("Gaze point").GetComponent<UnityEngine.UI.Image>();
+            Assert.True(raw.enabled && adjusted.enabled);
+            Assert.Greater(Vector2.Distance(raw.rectTransform.anchoredPosition,adjusted.rectTransform.anchoredPosition),50);
+            CapturePanel(cam,"diagnostics",4);
+            lab.DrawComparison(default,null,null,null,null);
+            Assert.False(raw.enabled || adjusted.enabled);
+            var target=ui.Reference;
+            Click(ui.NextMark);
+            Assert.AreNotEqual(target,ui.Reference);
+            Click(ui.Nudges[4]);
+            Assert.AreEqual(Vector2.zero,c.Trim);
+            Click(ui.Nudges[0]);
+            Click(ui.Nudges[3]);
+            Click(ui.More);
+            Click(ui.More);
+            Click(ui.Calibration);
+            PointSample(lab.Alignment,5);
+            lab.Switch(lab.task);
+            yield return null;
+            BlockHold(ui.Calibration);
+            BlockHold(ui.More);
+            Assert.AreSame(c,lab.ActiveMapping);
+            Assert.AreEqual(new Vector2(-.25f,-.25f),lab.ActiveMapping.Trim);
+            Click(ui.Source);
+            Assert.AreSame(c,lab.Alignment);
+        }
+
+        [Test]
+        public void TrimDoesNotAlterRawOrCertifyUnvalidatedOffsets()
+        {
+            var c=new VrEyeCheck();
+            WithBias(c,0,0);
+            Assert.True(c.Strict);
+            var head=new Pose(Vector3.zero,Quaternion.Euler(12,36,-8));
+            var ray=new Ray(head.position,head.rotation*new Vector3(.14f,-.10f,1).normalized);
+            var sample=new GazeFrame(4,GazeSource.OpenXREye,ray,head,true,true,"synthetic",4);
+            for(int i=0;i<40;i++) c.Nudge(Vector2.up);
+            Assert.AreEqual(6,c.Trim.y);
+            Assert.Less(Vector2.Distance(new Vector2(0,6),
+                VrEyeCheck.Angles(Quaternion.Inverse(head.rotation)*c.Apply(sample,ray).direction)),.01f);
+            Assert.AreEqual(ray.direction,sample.Ray.direction);
+            StringAssert.Contains("app_calibration=manual_training",c.Metadata);
+            StringAssert.Contains("strict_pass=0",c.Metadata);
+            var headOnly=new GazeFrame(4,GazeSource.HeadDirection,ray,head,true,true,"synthetic",4);
+            Assert.AreEqual(ray.direction,c.Apply(headOnly,ray).direction);
+            c.Nudge(Vector2.zero);
+            StringAssert.Contains("strict_pass=1",c.Metadata);
         }
 
         static void CapturePanel(Camera camera,string name,int samples=1)

@@ -143,19 +143,37 @@ namespace Neuralife.EyeTracking
             focus.enabled = hover?.Id != null;
             if (focus.enabled) focus.rectTransform.anchoredPosition = hover.Image.rectTransform.anchoredPosition;
         }
-        internal enum Phase { Desktop, Waiting, Sampling, Retry, Choose, Settings, Playing, Result }
+        internal enum Phase { Desktop, Waiting, Sampling, Retry, Choose, Settings, Diagnostics, Playing, Result }
         internal Phase Stage { get; private set; }
         internal Item More { get; private set; }
         Item grasp;
         static readonly Color Slate=Hex(0x17394b), Aqua=Hex(0x58dfc9);
 
-        internal void EnableFocus(Action options)
+        internal Item Diagnostics, NextMark;
+        internal Item[] Nudges;
+        Image rawDot, reference;
+        internal void EnableFocus(Action options,Action diagnostics,Action nextMark,Action<Vector2> nudge)
         {
             if(More!=null) return;
             // Retire the desktop furniture once. Reuse the same controls and hit colliders.
             foreach(Transform child in Root) child.gameObject.SetActive(false);
             ((RectTransform)Root).sizeDelta=new Vector2(900,720);
             More=Button("",0,0,262,72,options);
+            Diagnostics=Button(T("眼动诊断与微调","Gaze & trim"),0,0,262,72,diagnostics);
+            NextMark=Button(T("换目标","Next mark"),0,0,262,72,nextMark);
+            var steps=new[]{Vector2.left,Vector2.right,Vector2.up,Vector2.down,Vector2.zero};
+            var labels=new[]{T("向左","Left"),T("向右","Right"),T("向上","Up"),T("向下","Down"),T("归零","Reset")};
+            Nudges=new Item[steps.Length];
+            for(int i=0;i<steps.Length;i++)
+            {
+                var step=steps[i];
+                Nudges[i]=Button(labels[i],0,0,130,62,()=>nudge(step));
+            }
+            reference=Panel("Reference",0,0,36,36,Sea,disc);
+            Label("+",0,0,34,34,28,White,true,TextAnchor.MiddleCenter,reference.transform);
+            rawDot=Panel("Raw eye",0,0,14,14,Aqua,disc);
+            rawDot.enabled=false;
+            reference.gameObject.SetActive(false);
             foreach(var graphic in new Graphic[]{Title,Hint,State,Notice,cursor,headDot,focus,fingerDot,menuFill,Progress})
                 graphic.gameObject.SetActive(true);
             foreach(var t in new[]{Title,Hint,State,Notice})
@@ -173,9 +191,15 @@ namespace Neuralife.EyeTracking
             headDot.transform.SetAsLastSibling();
         }
 
-        internal void Layout(Phase next,Item profile,bool needsPermission,bool canRepeat)
+        internal void SetReference(Vector2 position) => reference.rectTransform.anchoredPosition=position;
+        internal Vector3 Reference => reference.transform.position;
+        internal void RawEye(Vector3? point) => SetDot(rawDot,point);
+        internal void Layout(Phase next,Item profile,bool needsPermission,bool canRepeat,bool calibrated=false)
         {
             Stage=next;
+            bool diagnostic=next==Phase.Diagnostics;
+            reference.gameObject.SetActive(diagnostic);
+            rawDot.enabled=false;
             foreach(var item in items)
                 if(item.Press!=null) item.Show(false);
             bool play=next==Phase.Playing, sample=next==Phase.Sampling;
@@ -184,22 +208,22 @@ namespace Neuralife.EyeTracking
             if(sample) Targets[0].Show(true);
             menuFill.enabled=false;
             focus.enabled=false;
-            Title.rectTransform.anchoredPosition=new Vector2(0,play?274:sample?272:215);
-            Hint.rectTransform.anchoredPosition=new Vector2(0,play?-259:sample?-273:-280);
-            Notice.rectTransform.anchoredPosition=new Vector2(0,next==Phase.Result?67:next==Phase.Retry?130:-223);
-            State.rectTransform.anchoredPosition=new Vector2(0,play?326:next==Phase.Settings?280:152);
+            Title.rectTransform.anchoredPosition=new Vector2(0,diagnostic?295:play?274:sample?272:215);
+            Hint.rectTransform.anchoredPosition=new Vector2(0,diagnostic?-310:play?-259:sample?-273:-280);
+            Notice.rectTransform.anchoredPosition=new Vector2(0,diagnostic?190:next==Phase.Result?67:next==Phase.Retry?130:-223);
+            State.rectTransform.anchoredPosition=new Vector2(0,diagnostic?242:play?326:next==Phase.Settings?280:152);
             State.enabled=!sample && next!=Phase.Retry && next!=Phase.Waiting;
             Progress.enabled=sample;
             if(sample) Progress.rectTransform.sizeDelta=new Vector2(0,4);
-            void Place(Item item,float x,float y,bool primary=false)
+            void Place(Item item,float x,float y,bool primary=false,float width=266)
             {
                 if(item==null) return;
                 item.Show(true);
                 item.Move(x,y);
-                float h=play?52:70;
-                item.Image.rectTransform.sizeDelta=new Vector2(266,h);
-                item.Collider.size=new Vector3(266,h,4);
-                item.Label.rectTransform.sizeDelta=new Vector2(254,h);
+                float h=play?52:diagnostic?58:70;
+                item.Image.rectTransform.sizeDelta=new Vector2(width,h);
+                item.Collider.size=new Vector3(width,h,4);
+                item.Label.rectTransform.sizeDelta=new Vector2(width-12,h);
                 item.Tint(primary?Aqua:Slate);
                 item.Label.color=primary?Ink:White;
             }
@@ -212,8 +236,8 @@ namespace Neuralife.EyeTracking
                     Place(needsPermission?Permission:Calibration,-160,-140,true);
                     break;
                 case Phase.Retry:
-                    Place(Calibration,canRepeat?-288:-160,-152,true);
-                    Place(Source,canRepeat?0:160,-152);
+                    Place(Calibration,canRepeat?-288:-160,-152,!calibrated);
+                    Place(Source,canRepeat?0:160,-152,calibrated);
                     if(canRepeat)
                     {
                         More.Label.text=T("全部重采","Restart all");
@@ -230,7 +254,15 @@ namespace Neuralife.EyeTracking
                     Place(Method,-150,116); Place(Value,150,116);
                     Place(Filter,-150,32); Place(profile,150,32);
                     Place(Source,-150,-52); Place(Calibration,150,-52);
-                    Place(grasp,-150,-138); Place(More,150,-138,true);
+                    if(calibrated) Place(Diagnostics,grasp==null?-150:0,-138);
+                    Place(grasp,calibrated?-288:-150,-138);
+                    Place(More,calibrated && grasp!=null?288:150,-138,true);
+                    break;
+                case Phase.Diagnostics:
+                    for(int i=0;i<Nudges.Length;i++) Place(Nudges[i],(i-2)*154,-156,false,140);
+                    Place(NextMark,-148,-234);
+                    More.Label.text=T("完成","Done");
+                    Place(More,148,-234,true);
                     break;
                 case Phase.Playing:
                     Place(Start,0,-324);

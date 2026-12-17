@@ -59,6 +59,34 @@ namespace Neuralife.EyeTracking
         readonly VrMenuHold menuHold=new VrMenuHold();
         VrEyeCheck check, best;
         internal VrEyeCheck Alignment => check;
+        // The failed attempt owns retry samples only. Its coefficients never drive an interaction.
+        internal VrEyeCheck ActiveMapping => check?.Failed==true && !check.RawTrial ? best : check;
+        bool diagnostic;
+        int mark;
+        double nextDiagnostic;
+        static readonly Vector2[] Marks={Vector2.zero,new Vector2(-240,0),new Vector2(240,0),
+            new Vector2(0,112),new Vector2(0,-94)};
+        void OpenDiagnostics()
+        {
+            if(Checking || Running || check==null || check.RawTrial || sensor.source!=GazeSource.OpenXREye) return;
+            diagnostic=true;
+            mark=0;
+            ui.SetReference(Marks[mark]);
+            RefreshStage();
+        }
+        void MoveReference()
+        {
+            mark=(mark+1)%Marks.Length;
+            ui.SetReference(Marks[mark]);
+            displayNext=0;
+        }
+        void Nudge(Vector2 step)
+        {
+            if(!diagnostic || check==null) return;
+            check.Nudge(step);
+            processing.Reset();
+            displayNext=0;
+        }
         internal EyeLabBoard Board => ui;
         internal void StartAlignment()
         {
@@ -160,7 +188,7 @@ namespace Neuralife.EyeTracking
             var head=sensor.view.transform;
             panelAnchor=new Pose(head.position,Quaternion.Euler(0,head.eulerAngles.y,0));
             stereoLayout=stereo;
-            if(stereo) ui.EnableFocus(Options);
+            if(stereo) ui.EnableFocus(Options,OpenDiagnostics,MoveReference,Nudge);
         }
 
         // Reserve a small border in both eyes, including asymmetric frusta and eye separation.
@@ -198,6 +226,7 @@ namespace Neuralife.EyeTracking
         public void Switch(EyeTask next)
         {
             if (Running) Finish("interrupted");
+            diagnostic=false;
             task=next; index=0; wrong=correct=SelectionCount=0;
             missing.Clear();
             LayoutPanel();
@@ -376,7 +405,7 @@ namespace Neuralife.EyeTracking
 
         void Begin(bool retry)
         {
-            if(Checking) return;
+            if(Checking || diagnostic) return;
             if (frame.Source!=sensor.source)
             {
                 Tune(false); profile=null; missing.Clear();
@@ -427,7 +456,7 @@ namespace Neuralife.EyeTracking
                 (controller.TryGetFeatureValue(CommonUsages.trigger,out float amount) && amount>.75f);
         }
 
-        internal bool HandleVrMenu(Item head, Item eyes, bool click, double now)
+        internal bool HandleVrMenu(Item head, Item eyes, bool click, double now, bool pinchOnly=false)
         {
             // Looking away from a trial must never select a menu by accident.
             Item item=head?.Press!=null ? head : null;
@@ -437,6 +466,10 @@ namespace Neuralife.EyeTracking
             if (!Running && !Checking && check?.RawTrial!=true && item==null && eyes!=null &&
                 (eyes==ui.Start || Array.IndexOf(ui.Tabs,eyes)>=0)) item=eyes;
             if(stereoLayout && item!=null && !item.Image.gameObject.activeSelf) item=null;
+            // Calibration and trim require a fresh controller press; dwell and hand noise cannot write them.
+            if(stereoLayout && item!=null && (!click || pinchOnly) &&
+                (item==ui.Calibration || ui.Stage==Phase.Retry && item==ui.More ||
+                 ui.Stage==Phase.Diagnostics && item!=ui.More || item==profileButton && CanRetry)) item=null;
             bool fire=menuHold.Step(item,item==head,now,click && item==head);
             ui.MenuProgress(item,menuHold.Progress);
             if (!fire) return false;
@@ -484,7 +517,8 @@ namespace Neuralife.EyeTracking
             if(Input.GetKeyDown(KeyCode.Space)) Toggle();
             bool pinch=sensor.ReadPinch();
             bool trigger=Trigger(XRNode.LeftHand) || Trigger(XRNode.RightHand);
-            bool click=vr?(trigger && !triggerDown) || pinch:Input.GetMouseButtonDown(0);
+            bool triggerPress=trigger && !triggerDown;
+            bool click=vr?triggerPress || pinch:Input.GetMouseButtonDown(0);
             triggerDown=trigger;
             var pointer=vr?new Ray(frame.Head.position,frame.Head.rotation*Vector3.forward):
                 sensor.view.ScreenPointToRay(Input.mousePosition);
@@ -492,7 +526,7 @@ namespace Neuralife.EyeTracking
             RefreshStage();
             Physics.SyncTransforms();
             var menu=vr && !frame.HeadTracked ? null : ui.Hit(pointer);
-            processing.Process(frame,check);
+            processing.Process(frame,ActiveMapping);
             var hover=frame.Valid?ui.Hit(processing.Interaction):null;
             hoverId=hover?.Id;
             var point=frame.Valid?ui.Intersection(processing.Interaction):null;
@@ -503,14 +537,21 @@ namespace Neuralife.EyeTracking
             bool headOnly=stereoLayout && frame.Source==GazeSource.HeadDirection;
             bool showHead=vr && frame.HeadTracked && ui.Stage!=Phase.Sampling &&
                 (!Running || menu==ui.Start || headOnly);
-            bool showGaze=!stereoLayout || Running && task!=EyeTask.NinePoints;
-            ui.Cursor(Checking?(check.Failed?processing.RawPoint:null):showGaze && !headOnly?point:null,
+            bool showGaze=diagnostic || !stereoLayout || Running && task!=EyeTask.NinePoints;
+            if(stereoLayout && Running && check?.RawTrial==true)
+            {
+                ui.RawEye(showGaze?processing.RawPoint:null);
+                ui.Cursor(null,showHead?ui.Intersection(pointer):null,menu??hover);
+            }
+            else if(stereoLayout && (diagnostic || ui.Stage==Phase.Retry))
+                DrawComparison(frame,point,processing.RawPoint,showHead?ui.Intersection(pointer):null,menu);
+            else ui.Cursor(Checking?(check.Failed?point:null):showGaze && !headOnly?point:null,
                 showHead?ui.Intersection(pointer):null,
                 menu?.Press!=null ? menu : Checking || !showGaze ? null : hover);
             ui.Finger(!Checking && Near && (!stereoLayout || Running)?(LeftTurn?sensor.LeftPoint:sensor.RightPoint):null);
             if (vr)
             {
-                if (HandleVrMenu(menu,hover,click,frame.Time)) return;
+                if (HandleVrMenu(menu,hover,click,frame.Time,pinch && !triggerPress)) return;
             }
             else if (click && menu?.Press!=null) { menu.Press(); return; }
             if (Checking)
@@ -533,6 +574,15 @@ namespace Neuralife.EyeTracking
             }
             if (Running) Tick(hover?.Id,point,pinch);
             if (frame.Time>=displayNext) { Display(); displayNext=frame.Time+.1; }
+        }
+
+        internal void DrawComparison(GazeFrame sample,Vector3? adjusted,Vector3? raw,Vector3? head,Item menu)
+        {
+            bool live=sample.Valid && sample.HeadTracked && sample.Source==GazeSource.OpenXREye;
+            ui.RawEye(live && (diagnostic || best==null)?raw:null);
+            if(diagnostic && head.HasValue &&
+                (head.Value-ui.Reference).sqrMagnitude<Mathf.Pow(30*ui.Root.lossyScale.x,2)) head=null;
+            ui.Cursor(live && ActiveMapping!=null?adjusted:null,head,menu);
         }
 
         void MoveBall(float elapsed)
@@ -675,6 +725,7 @@ namespace Neuralife.EyeTracking
         double noSignalSince=double.NaN;
         void Options()
         {
+            if(diagnostic) { diagnostic=false; RefreshStage(); return; }
             if(ui.Stage==Phase.Retry) { StartAlignment(); return; }
             options=ui.Stage==Phase.Choose;
             LastResult="";
@@ -688,19 +739,46 @@ namespace Neuralife.EyeTracking
             bool missing=!sensor.CanReadEye;
             bool waiting=missing || !frame.Valid && (ui.Stage!=Phase.Sampling || frame.Time-noSignalSince>.7);
             Phase next=Checking ? check.Failed?Phase.Retry:waiting?Phase.Waiting:Phase.Sampling :
-                Running?Phase.Playing:options?Phase.Settings:LastResult.Length>0?Phase.Result:Phase.Choose;
+                Running?Phase.Playing:diagnostic?Phase.Diagnostics:options?Phase.Settings:LastResult.Length>0?Phase.Result:Phase.Choose;
             if(next!=ui.Stage || next==Phase.Waiting && permissionLayout!=missing)
             {
                 permissionLayout=missing;
-                ui.Layout(next,profileButton,missing,check?.CanRepeat==true);
+                ui.Layout(next,profileButton,missing,check?.CanRepeat==true,
+                    next==Phase.Retry?best!=null:check!=null && !check.RawTrial && sensor.source==GazeSource.OpenXREye);
                 if(next==Phase.Choose) ui.MarkTask((int)task);
                 displayNext=0;
             }
         }
 
+        internal void DisplayDiagnostics(GazeFrame sample,Ray interaction)
+        {
+            ui.Title.text=T("青点  原始视线     白圈  当前视线     十字  目标","Aqua: raw     White: adjusted     Cross: target");
+            var trim=check.Trim;
+            ui.State.text=T("水平  ","Horizontal  ")+$"{trim.x:+0.00;-0.00;0.00}°     "+
+                T("垂直  ","Vertical  ")+$"{trim.y:+0.00;-0.00;0.00}°     "+T("每次 0.25°","0.25° per press");
+            ui.Hint.text=T("黄点对准按钮按扳机    右、上为正    本次佩戴有效","Aim yellow dot and press trigger. Right/up positive. Session only.");
+            if(!sample.Valid || !sample.HeadTracked || sample.Source!=GazeSource.OpenXREye)
+            {
+                ui.Notice.text=T("等待真实眼动信号","Waiting for eye tracking");
+                return;
+            }
+            var inverse=Quaternion.Inverse(sample.Head.rotation);
+            var goal=VrEyeCheck.Angles(inverse*(ui.Reference-sample.Ray.origin));
+            var before=VrEyeCheck.Angles(inverse*sample.Ray.direction)-goal;
+            var after=VrEyeCheck.Angles(inverse*interaction.direction)-goal;
+            string Pair(Vector2 a)=>$"{a.x:+0.0;-0.0;0.0}° / {a.y:+0.0;-0.0;0.0}°";
+            ui.Notice.text=T("相对十字（水平 / 垂直）   原始 ","X / Y vs cross    Raw ")+Pair(before)+
+                T("     当前 ","     Now ")+Pair(after);
+            if(sample.Time>=nextDiagnostic)
+            {
+                nextDiagnostic=sample.Time+1;
+                Debug.Log($"[EyeLab] live OpenXR mark={mark} rawXY={before:F2} adjustedXY={after:F2} trim={trim:F2}");
+            }
+        }
+
         void DisplayFocus(bool raw,bool headOnly)
         {
-            bool training=check?.TrainingOnly==true;
+            bool training=check?.TrainingOnly==true || check?.Trimmed==true;
             if(training && frame.Valid) ui.State.text=T("眼动 · 仅训练","GAZE · TRAINING ONLY");
             ui.State.color=raw || headOnly || training || !frame.Valid ? Gold : Hex(0x69ddcc);
             if((ui.Stage==Phase.Retry || ui.Stage==Phase.Choose) && check?.CanRepeat==true)
@@ -714,7 +792,7 @@ namespace Neuralife.EyeTracking
             {
                 case Phase.Waiting:
                     ui.Title.text=sensor.CanReadEye?T("等待眼动信号","Waiting for eyes"):T("需要眼动权限","Eye access needed");
-                    ui.Hint.text=menu;
+                    ui.Hint.text=sensor.CanReadEye?T("重新校准请按扳机","Press trigger to restart"):menu;
                     ui.Notice.text=sensor.CanReadEye?T("信号恢复后自动继续","Resumes automatically"):"";
                     break;
                 case Phase.Sampling:
@@ -726,29 +804,34 @@ namespace Neuralife.EyeTracking
                     ui.Progress.rectTransform.sizeDelta=new Vector2(360*check.Progress,4);
                     break;
                 case Phase.Retry:
-                    ui.Title.text=T("校准未通过","Please recalibrate");
+                    ui.Title.text=best!=null?T("本次未通过，已沿用上次校正","Previous result remains active"):T("校准未通过","Please recalibrate");
                     ui.Notice.text=check.Measured?
-                        T("校正后平均 ","Mean ")+check.CandidateMean.ToString("F2")+"°     "+
+                        T("未采用的结果   平均 ","Rejected result   Mean ")+check.CandidateMean.ToString("F2")+"°     "+
                         T("最大 ","Max ")+check.CandidateWorst.ToString("F2")+"°":
                         check.Failure=="coverage"?T("视线移动范围不足","Insufficient eye movement"):
                         check.Failure=="transform"?T("所需校正幅度过大","Correction outside limits"):
                         T("采样点偏差过大   ","Large error at point   ")+check.Failure.Substring(9);
-                    ui.Source.Label.text=best!=null?T("沿用上次校正","Use last result"):T("试用原始眼动","Try raw gaze");
-                    ui.Hint.text=frame.Valid?T("白圈为原始视线，黄点停留 1.2 秒选择","White ring = raw gaze. Hold yellow dot for 1.2 s."):T("等待眼动信号","Waiting for eyes");
+                    ui.Source.Label.text=best!=null?T("继续训练","Continue"):T("试用原始眼动","Try raw gaze");
+                    ui.Hint.text=best!=null?T("白圈沿用上次校正，重采请对准按钮按扳机","White ring uses prior result. Press trigger to retry."):
+                        T("青点为原始视线，重采请对准按钮按扳机","Aqua is raw gaze. Press trigger to retry.");
                     break;
                 case Phase.Choose:
                     ui.Title.text=T("选择训练","Choose a task");
                     ui.Start.Label.text=start;
-                    ui.Hint.text=menu;
-                    ui.Notice.text=notice.Length>0?notice:raw?T("原始眼动未校准，可能有偏差","Raw gaze may be offset"):
+                    ui.Hint.text=check?.CanRepeat==true?T("黄点停留可选择任务，补采和复验仅按扳机触发","Dwell to select. Retakes require the trigger."):menu;
+                    ui.Notice.text=check?.Trimmed==true?T("手动微调已生效 · 仅训练，未重新验证","Manual trim active. Training only."):
+                        notice.Length>0?notice:raw?T("眼动未校准，青点仅显示原始视线","Uncalibrated. Aqua indicates raw gaze."):
                         training?T("仅训练   平均 ","Training   Mean ")+check.Mean.ToString("F2")+"°   "+T("最大 ","Max ")+check.Worst.ToString("F2")+"°":
                         ui.Method.Label.text;
                     break;
+                case Phase.Diagnostics:
+                    DisplayDiagnostics(frame,processing.Interaction);
+                    break;
                 case Phase.Settings:
                     ui.Title.text=T("任务设置","Task settings");
-                    ui.Hint.text=menu;
+                    ui.Hint.text=T("黄点停留选择，重新校准请按扳机","Dwell to select. Recalibration requires trigger.");
                     ui.Notice.text=notice.Length>0?notice:check?.Correcting==true?
-                        T("垂直偏差（下偏为负）   ","Vertical error (negative = down)   ")+
+                        T("微调前验证 · 垂直偏差（下偏为负）   ","Before trim · vertical error (negative = down)   ")+
                         $"{check.Vertical:F2}° → {check.CorrectedVertical:F2}°":"";
                     break;
                 case Phase.Playing:
