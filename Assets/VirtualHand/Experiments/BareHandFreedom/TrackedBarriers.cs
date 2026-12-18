@@ -36,6 +36,34 @@ namespace Neuralife.VirtualHand.TrackedTasks
             return centre-PalmExtent(hand.rotation,axis);
         }
 
+        // Raw tracked hand, before passive bodies are pushed out of props.
+        // The stream ends at the cup opening. Nothing below it can occlude it.
+        internal bool BlocksStream(Vector3 lip,Vector3 impact,float radius)
+        {
+            if(!valid) return false;
+            var inverse=Quaternion.Inverse(palm.rotation);
+            var delta=impact-lip;
+            var box=new Bounds(Vector3.zero,palmSize+Vector3.one*(2*radius));
+            var start=inverse*(lip-palm.position);
+            if(box.Contains(start) || (box.IntersectRay(new Ray(start,inverse*delta),out float t) &&
+                t*t<=delta.sqrMagnitude)) return true;
+            for(int f=0;f<5;f++)
+            {
+                var a=tips[f];
+                if(HandRigDriver.SegmentDistance(lip,impact,a,a)<=radius+radii[f]) return true;
+                for(int k=0;k<3;k++)
+                {
+                    var b=chain[f*3+k];
+                    float length2=(b-a).sqrMagnitude;
+                    if(length2>1e-8f && length2<.09f*.09f &&
+                        HandRigDriver.SegmentDistance(lip,impact,a,b)<=radius+HandDisplayContacts.SegmentRadius(radii[f],k))
+                        return true;
+                    a=b;
+                }
+            }
+            return false;
+        }
+
         public TrackedBarriers(int hand) { side=hand; }
 
         public void Hide()

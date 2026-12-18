@@ -92,7 +92,32 @@ namespace Neuralife.VirtualHand
 
         [Test] public void OppositeHandInterruptsFlow() => PourMotion(true,false,true);
 
-        void PourMotion(bool aligned,bool freeze,bool obstruct=false)
+        [Test] public void FingerAcrossStreamPausesThenResumes() => PourMotion(true,false,false,true);
+
+        [Test] public void FullStreamMustClearWallEvenAtAnObliqueAngle()
+        {
+            Assert.True(BilateralTaskSuite.FitsOpening(.021f,1,.030f));
+            Assert.False(BilateralTaskSuite.FitsOpening(.023f,1,.030f));
+            Assert.False(BilateralTaskSuite.FitsOpening(.021f,.5f,.030f));
+            Assert.False(BilateralTaskSuite.FitsOpening(0,0,.030f));
+        }
+
+        [Test] public void StreamChecksPhalangesPalmAndFiniteLength()
+        {
+            var hand=new TrackedBarriers(0);
+            for(int i=0;i<5;i++) tips[i]=Vector3.left*.03f;
+            for(int i=0;i<15;i++) chain[i]=Vector3.right*.03f;
+            hand.Sample(new Pose(Vector3.left,Quaternion.identity),tips,pads,chain);
+            bool Across(float end) => hand.BlocksStream(Vector3.up*.10f,Vector3.up*end,.005f);
+            Assert.True(Across(-.02f));
+            Assert.False(Across(.02f));
+            hand.Sample(Pose.identity,tips,pads,chain);
+            Assert.True(hand.BlocksStream(Vector3.up*.1f+Vector3.forward*.035f,Vector3.forward*.035f,.005f));
+            hand.Hide();
+            Assert.False(Across(-.02f));
+        }
+
+        void PourMotion(bool aligned,bool freeze,bool obstruct=false,bool cover=false)
         {
             var from=s.Jug.Initial;
             var above=from+Vector3.up*.155f;
@@ -106,6 +131,25 @@ namespace Neuralife.VirtualHand
             {
                 Tick(destination,64);
                 if(i==24 && aligned) capturePour?.Invoke();
+                if(cover && i==24)
+                {
+                    Assert.True(s.Flowing && s.OnTarget);
+                    float before=s.MilkInCupL,spill=s.MilkSpilledL,seconds=s.ValidPourSeconds;
+                    Vector3 middle=(s.Lip+s.Impact)*.5f;
+                    Input(0,s.Cup.Initial,s.Cup.InitialRotation,s.Cup.Size.z*.5f-.004f,1,
+                        Quaternion.Inverse(s.Cup.InitialRotation)*(middle-s.Cup.Initial));
+                    Input(1,destination,s.Jug.InitialRotation*Quaternion.Euler(0,0,64),s.Jug.Size.z*.5f-.004f,2);
+                    Sim();
+                    Assert.True(desk.ScorePaused && s.StreamBlocked,s.StatusLine);
+                    Assert.False(s.Flowing || s.PourSuccess || s.GuideVisible);
+                    Assert.AreEqual(before,s.MilkInCupL);
+                    Assert.AreEqual(spill,s.MilkSpilledL);
+                    Assert.AreEqual(seconds,s.ValidPourSeconds);
+                    Tick(destination,64);
+                    Assert.True(!desk.ScorePaused && !s.StreamBlocked && s.Flowing,s.StatusLine);
+                    Assert.Greater(s.MilkInCupL,before);
+                    return;
+                }
                 if(obstruct && i==24)
                 {
                     Assert.True(s.Flowing && s.OnTarget);
@@ -132,7 +176,7 @@ namespace Neuralife.VirtualHand
                         Physics.Simulate(Dt);
                         if(j>=3) Assert.AreEqual(before,s.MilkInCupL,"no new pose for >=60 ms");
                     }
-                    Assert.False(s.Flowing || s.PourSuccess);
+                    Assert.False(s.Flowing || s.PourSuccess || s.GuideVisible);
                     return;
                 }
             }

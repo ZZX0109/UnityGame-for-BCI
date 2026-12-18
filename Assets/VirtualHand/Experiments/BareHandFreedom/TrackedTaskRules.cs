@@ -92,6 +92,10 @@ namespace Neuralife.VirtualHand.TrackedTasks
         public bool Unlocked => _lidUnlocked;
         public Vector3 Lip { get; private set; }
         public Vector3 Impact { get; private set; }
+        internal const float StreamRadiusM=.005f;
+        internal Func<Vector3,Vector3,float,bool> StreamObstructed;
+        internal bool StreamBlocked { get; private set; }
+        internal bool GuideVisible { get; private set; }
         public bool OnTarget { get; private set; }
         public bool Flowing { get; private set; }
         public float JugTilt { get; private set; }
@@ -434,7 +438,7 @@ namespace Neuralife.VirtualHand.TrackedTasks
                 thread.enablePreprocessing=false;
                 Lid.Body.solverIterations=Jar.Body.solverIterations=12;
             }
-            Flowing=OnTarget=false;
+            GuideVisible=StreamBlocked=Flowing=OnTarget=false;
             JugTilt=0;
             StatusLine = ActiveTask + " reset";
         }
@@ -473,7 +477,7 @@ namespace Neuralife.VirtualHand.TrackedTasks
         /// per frame, after both hands have followed.</summary>
         public void PauseObservation(bool stale,bool oppositeHandBlocked=false)
         {
-            Flowing=OnTarget=false;
+            GuideVisible=StreamBlocked=Flowing=OnTarget=false;
             _sliceReady=_hasLid=_capApproach=_knifeWasOverPotato=false;
             _stable=0;
             StatusLine=stale?"等待追踪更新":oppositeHandBlocked?"抬高奶壶，避开扶杯手后继续":"握持恢复中，暂停计量";
@@ -507,6 +511,11 @@ namespace Neuralife.VirtualHand.TrackedTasks
             a.Held && b.Held && a.Holder.HasValue && b.Holder.HasValue && a.Holder!=b.Holder &&
             (a.SupportMask & (a.SupportMask-1) & 31)!=0 && (b.SupportMask & (b.SupportMask-1) & 31)!=0;
 
+        // A circular stream projects to an ellipse on a tilted opening.
+        // Reserve its semi-major axis and the 3 mm wall, just as on desktop.
+        internal static bool FitsOpening(float offset,float incidence,float radius) =>
+            incidence>.001f && offset+StreamRadiusM/incidence<radius-.003f;
+
         void TickPourMilk()
         {
             var down=Physics.gravity.normalized;
@@ -515,15 +524,24 @@ namespace Neuralife.VirtualHand.TrackedTasks
             var up=Up(Jug);
             JugTilt=Vector3.Angle(-down,up);
             // Use the same low point on the lip for scoring, the aiming line and the stream.
-            Lip=Top(Jug)+Vector3.ProjectOnPlane(down,up).normalized*(Jug.Size.x*.5f-.003f);
+            Lip=Top(Jug)+Vector3.ProjectOnPlane(down,up).normalized*(Jug.Size.x*.5f);
             var offset=Lip-Top(Cup);
             float travel=denominator<-.001f ? -Vector3.Dot(offset,normal)/denominator : -1;
-            OnTarget=travel>0 && (offset+travel*down).magnitude < Cup.Size.x*.5f-.003f;
+            OnTarget=travel>0 && FitsOpening((offset+travel*down).magnitude,-denominator,Cup.Size.x*.5f);
             Impact=OnTarget?Lip+travel*down: Lip+down*Mathf.Max(0,Lip.y-(Cup.Initial.y-Cup.Size.y*.5f));
             float remaining=Mathf.Max(0,JugCapacityL-MilkInCupL-MilkSpilledL);
             Flowing=!PourSuccess && Jug.Held && Jug.SupportMask!=0 && JugTilt>=PourTiltThresholdDeg && remaining>0;
             if(!Practice && !PourSuccess && (Flowing || MilkInCupL>0) && !BothSupported)
                 PourInterrupted=true;
+            StreamBlocked=Flowing && OnTarget && StreamObstructed!=null &&
+                StreamObstructed(Lip,Impact,StreamRadiusM);
+            GuideVisible=Jug.Held && JugTilt>10 && !StreamBlocked;
+            if(StreamBlocked)
+            {
+                Flowing=false;
+                StatusLine="请移开挡住奶流的手指，露出杯口后继续";
+                return;
+            }
             if(Flowing)
             {
                 float amount=Mathf.Min(PourFlowRateLPerSecond*Delta(),remaining);

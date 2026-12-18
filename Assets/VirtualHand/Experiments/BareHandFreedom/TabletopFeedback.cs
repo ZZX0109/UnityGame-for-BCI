@@ -214,7 +214,7 @@ namespace Neuralife.VirtualHand.TrackedTasks
             {
                 source.Show((BilateralTaskSuite.JugCapacityL-task.MilkInCupL-task.MilkSpilledL)/BilateralTaskSuite.JugCapacityL);
                 received.Show(task.MilkInCupL/BilateralTaskSuite.CupCapacityL);
-                bool guide=task.Jug.Held && task.JugTilt>10 && !task.PourSuccess;
+                bool guide=task.GuideVisible && !task.PourSuccess;
                 aim.gameObject.SetActive(guide && !task.Flowing);
                 stream.gameObject.SetActive(task.Flowing);
                 if(guide || task.Flowing)
@@ -222,7 +222,7 @@ namespace Neuralife.VirtualHand.TrackedTasks
                     var line=task.Flowing?stream:aim;
                     var end=task.Impact;
                     if(task.Flowing && task.OnTarget) end-=Vector3.up*(task.Cup.Size.y*(1-task.MilkInCupL/BilateralTaskSuite.CupCapacityL));
-                    float width=task.Flowing?.011f:.002f;
+                    float width=task.Flowing?2*BilateralTaskSuite.StreamRadiusM:.002f;
                     line.SetPositionAndRotation((task.Lip+end)*.5f,Quaternion.identity);
                     line.localScale=new Vector3(width,(task.Lip-end).magnitude*.5f,width);
                     if(!task.Flowing && task.OnTarget!=aimInside)

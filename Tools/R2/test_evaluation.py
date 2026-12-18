@@ -42,6 +42,19 @@ class Evaluation(unittest.TestCase):
         self.assertEqual(audit(rows)['trials'][0]['violations'],
                          [['spilledMl',2],['opposite_hand_during_pour',2,602]])
 
+    def test_stream_guard_is_distinct_from_opposite_hand(self):
+        from audit_task import audit
+        rows=[frame(i,mode=0,id=obj,anchorDriftMm=0,validFlowSeconds=0,oppositeHandBlocked=False,
+                    streamBlocked=i==2,scorePaused=i==2) for i in (1,2) for obj in (601,602)]
+        t=audit(rows)['trials'][0]
+        self.assertEqual((t['opposite_hand_blocked_steps'],t['stream_blocked_steps'],t['violations']),(0,1,[]))
+        rows[2].update(validFlowSeconds=.02)
+        rows[3].update(flowing=True)
+        self.assertEqual(audit(rows)['trials'][0]['violations'],
+                         [['validFlowSeconds',2],['stream_occluded_during_pour',2,602]])
+        del rows[0]['streamBlocked']
+        self.assertIsNone(audit(rows)['trials'][0]['stream_blocked_steps'])
+
     def test_interval_samples(self):
         from audit_task import audit
         rows=[frame(i,anchorDriftMm=0) for i in range(4)]

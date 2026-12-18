@@ -846,7 +846,7 @@ namespace Neuralife.VirtualHand.TrackedTasks
             status=string.Empty;
             label.GetComponent<MeshRenderer>().enabled=index>4 || !Application.isPlaying;
             if(index<=4 && Application.isPlaying) taskFont=Resources.Load<Font>("Fonts/DeskSC");
-            Suite=new BilateralTaskSuite(desk,null){SimDeltaTime=Time.fixedDeltaTime};
+            Suite=new BilateralTaskSuite(desk,null){SimDeltaTime=Time.fixedDeltaTime,StreamObstructed=BlocksStream};
             Suite.BuildAll();
             Suite.SelectTask((BilateralTaskId)index);
             if(index<5)
@@ -930,7 +930,7 @@ namespace Neuralife.VirtualHand.TrackedTasks
             public double observedAt;
             public float anchorDriftMm,turns,insertMm;
             public bool fresh,scorePaused,trackedLeft,trackedRight,traySpill,trayDrop;
-            public bool flowing,onTarget,success,oppositeHandBlocked;
+            public bool flowing,onTarget,success,oppositeHandBlocked,streamBlocked;
             public float receivedMl,spilledMl,axisErrorMm,riseMm,tiltDeg,validFlowSeconds,physicsDt;
             public bool insertionBlocked,toolClear,sliceReady,unlocked;
             public int steadySteps;
@@ -973,6 +973,10 @@ namespace Neuralife.VirtualHand.TrackedTasks
                 status=$"Slide {slide*1000:F0} mm  gait {progress.Alternated}";
             }
         }
+        bool BlocksStream(Vector3 lip,Vector3 impact,float radius) =>
+            barriers[0]?.BlocksStream(lip,impact,radius)==true ||
+            barriers[1]?.BlocksStream(lip,impact,radius)==true;
+
         int Owner(int h)
         {
             foreach(var c in objects) if(c.item.Held &&
@@ -1015,6 +1019,7 @@ namespace Neuralife.VirtualHand.TrackedTasks
                 Suite.ReadContactPairs(Suite.Tray.Held && Suite.Tray.SecondHolder.HasValue,blocked);
                 if(ScorePaused) Suite.PauseObservation(stale,oppositeHandBlocked);
                 else Suite.TickTask();
+                ScorePaused|=Suite.StreamBlocked;
                 status=Suite.StatusLine;
                 done=Suite.PourSuccess || Suite.LidLiftedOff || Suite.CapSeated || Suite.TrayDelivered || Suite.SliceThicknessesM.Count>=3;
             }
@@ -1024,7 +1029,7 @@ namespace Neuralife.VirtualHand.TrackedTasks
                 var p=c.item;
                 log.WriteLine(JsonUtility.ToJson(new Entry{step=step,mode=Mode,id=p.Id,owner=p.Held?(int)p.Holder.Value:-1,
                     attempt=Attempt,crossLeft=c.crossMask[0],crossRight=c.crossMask[1],fresh=fresh,observedAt=double.IsNaN(now)?-1:now,
-                    scorePaused=ScorePaused,oppositeHandBlocked=oppositeHandBlocked,trackedLeft=tracked[0],trackedRight=tracked[1],anchorDriftMm=c.DriftMm,
+                    scorePaused=ScorePaused,oppositeHandBlocked=oppositeHandBlocked,streamBlocked=Suite.StreamBlocked,trackedLeft=tracked[0],trackedRight=tracked[1],anchorDriftMm=c.DriftMm,
                     axisErrorMm=Suite.AxisErrorMm,riseMm=Suite.RiseMm,physicsDt=Time.fixedDeltaTime,
                     tiltDeg=Mode==4?Vector3.Angle(Suite.Tray.Rotation*Vector3.up,-Physics.gravity):Suite.JugTilt,
                     steadySteps=Suite.SteadySteps,validFlowSeconds=Suite.ValidPourSeconds,unlocked=Suite.Unlocked,
