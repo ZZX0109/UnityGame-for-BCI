@@ -387,7 +387,10 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 target.FingerStopOffsetM=HandRigDriver.DesktopGraspPenetrationToleranceM+.00015f;
                 profile.linearSpring=14000f;
                 profile.linearDamper=2f*Mathf.Sqrt(profile.massKg*profile.linearSpring);
-                profile.angularSpring=2.56f;
+                // Limit static rim travel under the off-centre load. At the
+                // estimated ~8 mNm disturbance allow ~0.03 mm over 37.5 mm.
+                // Keep the existing torque cap for impacts and grip loss.
+                profile.angularSpring=10.24f;
                 float transverseInertia=profile.massKg *
                     (6f*target.cylinderRadiusM*target.cylinderRadiusM + size.y*size.y)/12f;
                 profile.angularDamper=2f*Mathf.Sqrt(profile.angularSpring*transverseInertia);
