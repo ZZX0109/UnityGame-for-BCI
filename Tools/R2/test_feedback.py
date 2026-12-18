@@ -109,6 +109,23 @@ class FeedbackTests(unittest.TestCase):
         self.assertEqual(result['longest_flat_after_change'][0],
                          dict(first_seq=2,last_seq=2,span_ms=0,target_changes=1))
 
+    def test_bounded_jitter_does_not_mask_drift_and_restarts(self):
+        rows=glove()
+        for i,y in enumerate([.50,.51,.52,.53,.52,.51]):
+            if i>=3: rows.append(dict(rows[0],seq=i,rx=.06+.05*i,target_t=.04+.05*i))
+            rows[i].update(measured=[y]*5,target=[.2+.1*i]*5)
+        rows.append(dict(kind='ACK',rx=.35))
+        r=audit(rows,'glove','FIXTURE',resolution=.021)
+        self.assertEqual(r['longest_flat_after_change'],[None]*5)
+        self.assertEqual(r['longest_bounded_after_change'][1],
+            dict(first_seq=2,last_seq=5,span_ms=150,target_changes=4))
+        self.assertTrue(audit(rows,'glove','FIXTURE',resolution=.021,end_rx=.46)['stream_consistent'])
+        self.assertNotIn('longest_bounded_after_change',
+            audit(rows,'glove','FIXTURE',resolution=.021,end_rx=.460001))
+        for bad in (True,-.01,float('nan'),float('inf')):
+            with self.assertRaises(ValueError):
+                audit(rows,'glove','FIXTURE',resolution=bad)
+
     def test_hold_does_not_hide_changed_channel(self):
         rows=glove()
         for row in rows: row['measured']=[.5]*5

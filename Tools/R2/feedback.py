@@ -1,6 +1,7 @@
 """File-only feedback audit adapted from Neuralife_R2/feedback.py.
 No bus access. Timestamps are seconds on one monotonic session clock."""
 import argparse,json,struct,math
+from collections import deque
 from pathlib import Path
 import numpy as np
 
@@ -28,40 +29,45 @@ def vector(a,device):
         raise ValueError('invalid degrees')
     return np.array(a,dtype=float)
 
-def flat_response(samples,changes):
-    """Longest identical feedback run after a reference change, per channel.
+def flat_response(samples,changes,resolution=0.):
+    """Longest bounded readback run after a reference change, per channel.
 
-    Start at the first changed reference with an unchanged readback. A
-    subsequent measured change ends the run. Report evidence, not a fault:
-    quantization and response latency can also explain a plateau.
+    Include the pre-change sample in the peak-to-peak range but not the
+    duration. Sliding extrema retain overlapping candidates when a window
+    expires. A plateau alone is not a fault.
     """
-    channels=len(samples[0][2])
-    active=[None]*channels
-    longest=[None]*channels
-    for previous,(seq,rx,value),changed in zip(samples[:-1],samples[1:],changes,strict=True):
-        for k in range(channels):
-            if value[k]!=previous[2][k]:
-                active[k]=None
-                continue
-            if active[k] is None:
-                if not changed[k]: continue
-                active[k]=(seq,rx,0)
-            start,at,count=active[k]
-            count+=int(changed[k])
-            active[k]=(start,at,count)
+    longest=[]
+    for k in range(len(samples[0][2])):
+        low,high,starts=deque(),deque(),deque()
+        best=None
+        for i,(seq,rx,value) in enumerate(samples):
+            y=value[k]
+            while low and low[-1][1]>=y: low.pop()
+            while high and high[-1][1]<=y: high.pop()
+            low.append((i,y))
+            high.append((i,y))
+            if i and changes[i-1][k]: starts.append(i)
+            while high[0][1]-low[0][1]>resolution:
+                expired=(low if low[0][0]<high[0][0] else high).popleft()[0]
+                while starts and starts[0]<=expired+1: starts.popleft()
+            if not starts: continue
+            start,at,_=samples[starts[0]]
             span=round(1000*(rx-at),6)
-            if longest[k] is None or span>longest[k]['span_ms']:
-                longest[k]=dict(first_seq=start,last_seq=seq,span_ms=span,target_changes=count)
+            if best is None or span>best['span_ms']:
+                best=dict(first_seq=start,last_seq=seq,span_ms=span,target_changes=len(starts))
+        longest.append(best)
     return longest
 
 
-def audit(rows,device,kind,timeout=.15,*,end_rx=None):
+def audit(rows,device,kind,timeout=.15,*,end_rx=None,resolution=None):
     """One run, one device, shared monotonic time in seconds.
     TARGET must be an independent reference. ACKs do not count as samples."""
     if device not in ['glove','rh5'] or kind not in ['FIXTURE','MEASURED','CANDIDATE'] or not number(timeout) or not 0<timeout<=10:
         raise ValueError('invalid mode')
     if end_rx is not None and (not number(end_rx) or end_rx<0):
         raise ValueError('invalid observation end')
+    if resolution is not None and (not number(resolution) or resolution<0):
+        raise ValueError('invalid resolution')
     units='deg' if device=='rh5' else 'bend01'
     ack=0; faults=[]; diff=[]; lag=[]; last=None; seq=None; n=0; missing=0
     target_time=None
@@ -149,6 +155,9 @@ def audit(rows,device,kind,timeout=.15,*,end_rx=None):
     # twelve idle channels must not dilute one finger's transition error.
     if clean and n==len(diff):
         report['longest_flat_after_change']=flat_response(samples,changes)
+        if resolution is not None:
+            report['resolution']=resolution
+            report['longest_bounded_after_change']=flat_response(samples,changes,resolution)
         mask=np.asarray(changes)
         err=np.abs(e[1:])
         report['changed_target_samples']=mask.sum(0).tolist()
@@ -164,8 +173,9 @@ if __name__=='__main__':
     cli.add_argument('--kind',choices=['MEASURED','CANDIDATE','FIXTURE'],required=True)
     cli.add_argument('--timeout',type=float,default=.15)
     cli.add_argument('--end-rx',type=float,help='known end of observation on the same clock as rx, in seconds')
+    cli.add_argument('--resolution',type=float,help='optional peak-to-peak feedback band in deg or bend01')
     args=cli.parse_args()
     with args.path.open(encoding='utf-8-sig') as source:
-        report=audit((json.loads(line) for line in source if line.strip()),args.device,args.kind,args.timeout,end_rx=args.end_rx)
+        report=audit((json.loads(line) for line in source if line.strip()),args.device,args.kind,args.timeout,end_rx=args.end_rx,resolution=args.resolution)
     print(json.dumps(report,indent=2,allow_nan=False))
     if not report['stream_consistent']: raise SystemExit(2)
