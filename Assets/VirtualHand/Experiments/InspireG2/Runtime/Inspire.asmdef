@@ -1,6 +1,7 @@
 {
   "name": "Neuralife.InspireG2",
   "references": [
+    "Neuralife.VirtualHand.Runtime",
     "Neuralife.VirtualHand.BareHandFreedom"
   ],
   "includePlatforms": [],

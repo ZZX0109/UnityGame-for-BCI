@@ -31,6 +31,7 @@ namespace Neuralife.G2
         public Calibration calibration;
         public Target target;
         public Feedback feedback;
+        public R2Response glove;
         public Setup setup;
         public bool optimize;
         public MotionFrame motion;
@@ -43,6 +44,7 @@ namespace Neuralife.G2
         public readonly Retarget map;
         public readonly Bench bench;
         public string external="";
+        readonly R2GloveBench gloveBench=new R2GloveBench();
         readonly List<Annotation> pending=new List<Annotation>();
         int segment;
         bool hadFrame,interrupted;
@@ -61,7 +63,7 @@ namespace Neuralife.G2
             external+=FormattableString.Invariant($"{e.time:R}/{e.kind}/{e.item} ");
         }
         static Sample Copy(Sample s)=>new Sample{source=s.source,side=s.side,time=s.time,frame=s.frame,
-            mirror=s.mirror,fault=s.fault,manual=s.manual?.ToArray(),leftJoints=s.leftJoints?.ToArray(),
+            mirror=s.mirror,fault=s.fault,intentSource=s.intentSource,intentCommand=s.intentCommand,manual=s.manual?.ToArray(),leftJoints=s.leftJoints?.ToArray(),
             points=s.points?.ToArray(),valid=s.valid?.ToArray()};
         public Row Recompute(Row recorded,bool optimize)
         {
@@ -92,7 +94,9 @@ namespace Neuralife.G2
             if(!order){previousTime=s.time;previousSource=s.source;hadFrame=true;}
             interrupted=lost;
             var f=bench.Tick(x,s.time,config);
-            var r=new Row{version=config.arena==Arena.Adaptive?6:FingerWalk.Active(config.arena)?5:config.arena!=Arena.None?4:config.movable?3:2,solid=bench.Solid,motion=bench.Motion,segment=segment,boundary=boundary,input=Copy(s),target=x,feedback=f,
+            bool intent=!string.IsNullOrEmpty(s.intentSource) && s.source=="MANUAL";
+            var glove=intent?gloveBench.Tick(s.time,s.intentCommand,31,!lost&&f.valid):null;
+            var r=new Row{version=config.arena==Arena.Adaptive?6:FingerWalk.Active(config.arena)?5:config.arena!=Arena.None?4:config.movable?3:2,solid=bench.Solid,motion=bench.Motion,segment=segment,boundary=boundary,input=Copy(s),target=x,feedback=f,glove=glove,
                 setup=config.Copy(),calibration=map.cal.Copy(),external=external,annotations=pending.ToArray(),optimize=optimize};
             pending.Clear();external="";return r;
         }

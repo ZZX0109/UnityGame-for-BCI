@@ -67,8 +67,12 @@ namespace Neuralife.G2
             }
             Debug.Log("[G2] ready "+source+" full mesh="+view.detailed+" revision="+revision);
         }
+        readonly R2Replay r2=new R2Replay();
         public void Switch(Feed mode)
         {
+            r2.Clear();
+            if(mode==Feed.Manual && setup.arena==Arena.None && !setup.movable && setup.fixture==Fixture.Air)
+                r2.BeginSimulation();
             StopLog();
             if(mode!=Feed.Manual&&setup.arena!=Arena.None){setup=new Setup();speed=1;ResetView(24,false);}
             if(mode!=Feed.Manual&&setup.movable){setup=new Setup();carryPanel=false;speed=1;}
@@ -99,9 +103,14 @@ namespace Neuralife.G2
             catch(Exception e){paused=true;notice="Cannot open / "+e.Message;}
         }
         public void LoadDB(int n,bool explicitMirror){mirror=explicitMirror;db=n;Switch(Feed.DB8);}
+        void OnApplicationFocus(bool active)
+        {
+            if(!active && r2.Enabled) r2.Stop("lost focus");
+        }
         public void TogglePause()
         {
             paused=!paused;
+            if(paused && r2.Enabled) r2.Stop("paused");
             if(source!=Feed.OpenXR)return;
             if(paused){engine.map.Reset();tracking.enabled=false;shown=null;StopLog();}
             else Switch(source);
@@ -122,7 +131,13 @@ namespace Neuralife.G2
         {
             if(log!=null){var sink=log;log=null;try{sink.Dispose();notice="Saved "+sessionId;}catch(IOException e){notice=e.Message;}}
         }
-        void OnDestroy(){StopLog();view?.Dispose();}
+        void OnDestroy()
+        {
+#if UNITY_EDITOR
+            ReleaseReference();
+#endif
+            StopLog();view?.Dispose();
+        }
         void OnApplicationPause(bool p)
         {
             if(p&&engine!=null){CancelDwell();StopLog();engine.map.Reset();paused=true;shown=null;tracking.enabled=false;}
@@ -150,7 +165,16 @@ namespace Neuralife.G2
             else
             {
                 if(gripper!=null)AdvanceAdaptive();else if(walk!=null)AdvanceSequence();else if(DexterityWorld.HandScene(setup.arena))AdvanceFingers();
-                s=new Sample{time=Due(cursor),frame=cursor,source="MANUAL",manual=(float[])knobs.Clone()};
+                bool replay=source==Feed.Manual && r2.Enabled && setup.arena==Arena.None &&
+                    !setup.movable && gripper==null && walk==null;
+                if(replay)
+                {
+                    bool closed=r2.Advance(Time.realtimeSinceStartupAsDouble);
+                    if(closed) SetPinch(.72f);
+                    else { pinch=0; Array.Clear(knobs,0,knobs.Length); }
+                }
+                s=new Sample{time=Due(cursor),frame=cursor,source="MANUAL",
+                    intentSource=replay?r2.Source:null,intentCommand=replay?r2.Command:null,manual=(float[])knobs.Clone()};
             }
             var watch=System.Diagnostics.Stopwatch.StartNew();
             if(source==Feed.Original)shown=rows[cursor];
@@ -196,6 +220,9 @@ namespace Neuralife.G2
                     for(int n=0;n<24&&!paused&&cursor<Count&&Due(cursor)<=clock;n++)Advance();
                 }
             }
+#if UNITY_EDITOR
+            UpdateReference();
+#endif
             if(headset)
             {
                 var node=UnityEngine.XR.XRNode.CenterEye;

@@ -93,7 +93,10 @@ namespace Neuralife.G2
             if(five){AdaptivePanel();return;}
             if(handling){SequencePanel();return;}
             if(setup.arena!=Arena.None||shown?.version==4){DynamicsPanel();return;}
-            Skeleton();
+#if UNITY_EDITOR
+            if(!DrawReference())
+#endif
+                Skeleton();
             if(Btn(21,250,66,"关节",!carryPanel&&!calib&&!debug))carryPanel=calib=debug=false;
             if(Btn(91,250,66,"标定",calib)){calib=true;carryPanel=debug=false;}
             if(Btn(161,250,66,"几何",debug)){debug=true;calib=carryPanel=false;}
@@ -124,16 +127,23 @@ namespace Neuralife.G2
                 float y=286+31*i;
                 if(Btn(21,y,96,(i+1)+" "+labels[i],i==selected))selected=i;
                 float v=shown?.target.valid==true?shown.target.q[i]:0;
-                GUI.enabled=source==Feed.Manual;
+                GUI.enabled=source==Feed.Manual && shown?.input.intentSource==null;
                 float q=Slider(121,y,117,GUI.enabled?knobs[i]:v,model.lo[i],model.hi[i]);
                 if(GUI.enabled&&q!=knobs[i]){knobs[i]=q;selected=i;setup.request="";}
                 GUI.enabled=true;T(246,y,(v*Rad2Deg).ToString("F1")+"°",13,teal);
             }
-            if(!debug&&!carryPanel)T(22,680,source==Feed.Manual?"拖动滑块调节，点击编号查看反馈":"当前由输入驱动，可点击编号",13,muted);
+            if(!debug&&!carryPanel && shown?.glove!=null)
+            {
+                var y=shown.glove.simulatedBend;
+                T(22,680,y?.Length==5?
+                    $"手套仿真 %   {y[0]*100:F0}   {y[1]*100:F0}   {y[2]*100:F0}   {y[3]*100:F0}   {y[4]*100:F0}":
+                    "手套仿真已停 "+shown.glove.fault,13,teal);
+            }
+            else if(!debug&&!carryPanel)T(22,680,source==Feed.Manual?"拖动滑块调节，点击编号查看反馈":"当前由输入驱动，可点击编号",13,muted);
             var x=shown?.target;var fdb=shown?.feedback;
             Box(322,64,610,debug?53:27,ink);
             if(debug)GeometryHeader();
-            T(330,65,(paused?"Ⅱ  ":"")+(shown?.input.source??source.ToString())+"   /   "+(x?.valid==true?x.algorithm:"失效 "+x?.reason),14,x?.valid==true?teal:amber,400);
+            T(330,65,(paused?"Ⅱ  ":"")+(shown?.input.intentSource!=null?"仿真 "+shown.input.intentSource+" "+shown.input.intentCommand:shown?.input.source??source.ToString())+"   /   "+(x?.valid==true?x.algorithm:"失效 "+x?.reason),14,x?.valid==true?teal:amber,400);
             T(733,65,"帧 "+cursor+"   "+(shown?.input.time??0).ToString("F2")+" s",13,muted);
             Box(324,532,608,33,ink);
             if(Btn(328,535,72,"掌面"))ResetView(0,false);

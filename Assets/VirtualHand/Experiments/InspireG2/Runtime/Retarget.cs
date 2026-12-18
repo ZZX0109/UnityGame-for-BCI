@@ -7,6 +7,7 @@ namespace Neuralife.G2
     [Serializable] public class Sample
     {
         public string source="SYNTHETIC",side="Right",fault;
+        public string intentSource,intentCommand;
         public double time;
         public int frame;
         public Vector3[] points;

@@ -19,6 +19,61 @@ namespace Neuralife.G2.Play
 #endif
             yield return null;
         }
+        [UnityTest] public IEnumerator R2PredictionFollowsManualJointPath()
+        {
+            yield return Open();
+            var lab=Object.FindObjectOfType<InspireLab>();
+            string path=Path.GetTempFileName();
+            string previous=System.Environment.GetEnvironmentVariable("NEURALIFE_R2_REPLAY");
+            try
+            {
+                File.WriteAllText(path,"R2_INTENT,0,PRED\n0,0,REST\n1,20,CLOSE\n2,200,HOLD\n3,400,STOP\n");
+                System.Environment.SetEnvironmentVariable("NEURALIFE_R2_REPLAY",path);
+                lab.Switch(Feed.Manual);
+                lab.paused=true;
+                lab.Advance();
+                Assert.AreEqual("PRED",lab.shown.input.intentSource);
+                Assert.AreEqual("REST",lab.shown.input.intentCommand);
+                Assert.IsTrue(lab.knobs.All(q=>q==0));
+                yield return new WaitForSecondsRealtime(.045f);
+                lab.Advance();
+                Assert.AreEqual("CLOSE",lab.shown.input.intentCommand);
+                Assert.AreEqual(13,lab.shown.input.manual.Length);
+                Assert.IsTrue(lab.shown.target.valid,lab.shown.target.reason);
+                Assert.IsTrue(lab.model.Legal(lab.knobs));
+                Assert.Greater(lab.knobs[4],1f);
+                yield return null;
+                var camera=Resources.FindObjectsOfTypeAll<Camera>().Single(c=>c.name=="Elena | virtual preset");
+                var rt=camera.targetTexture;
+                Assert.True(rt && rt.IsCreated());
+                var directory=System.Environment.GetEnvironmentVariable("NEURALIFE_R2_SCREEN");
+                if(!string.IsNullOrEmpty(directory))
+                {
+                    var previousRT=RenderTexture.active;
+                    var image=new Texture2D(rt.width,rt.height,TextureFormat.RGB24,false);
+                    try
+                    {
+                        RenderTexture.active=rt;
+                        image.ReadPixels(new Rect(0,0,rt.width,rt.height),0,0);image.Apply();
+                        File.WriteAllBytes(Path.Combine(directory,"elena-sync.png"),image.EncodeToPNG());
+                    }
+                    finally {RenderTexture.active=previousRT;Object.Destroy(image);}
+                }
+                yield return new WaitForSecondsRealtime(.27f);
+                lab.Advance();
+                Assert.AreEqual("STOP",lab.shown.input.intentCommand);
+                Assert.IsTrue(lab.knobs.All(q=>q==0));
+                lab.Switch(Feed.Points);
+                lab.Advance();
+                Assert.IsNull(lab.shown.input.intentSource);
+            }
+            finally
+            {
+                System.Environment.SetEnvironmentVariable("NEURALIFE_R2_REPLAY",previous);
+                File.Delete(path);
+                lab.Switch(Feed.Manual);
+            }
+        }
         [UnityTest] public IEnumerator Operate()
         {
             yield return Open();
