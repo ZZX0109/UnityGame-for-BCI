@@ -1,0 +1,90 @@
+"""Audit a single two-hand exchange in a HoiRecorder trace, without inferring success from Attach."""
+import argparse
+import json
+from pathlib import Path
+
+
+def audit(rows):
+    transitions = []
+    samples = {}
+    last_step = -1
+    for r in rows:
+        if r.get("RecordKind") == "grasp_transition":
+            if r["FixedStepIndex"] < last_step:
+                raise ValueError("out-of-order decision")
+            last_step = r["FixedStepIndex"]
+            if r["GraspTransition"] == "GraspMaintained":
+                # A closing hand can progress Pinch -> Tripod -> Power in
+                # one tick. These updates may never change ownership.
+                if not transitions or transitions[-1]["GraspTransition"] == "GraspReleased":
+                    raise ValueError("update outside grip")
+                previous = transitions[-1]
+                if (not r["HasOwner"] or r["PreviewCommand"] != "Update" or
+                        any(r[k] != previous[k] for k in ("ObjectId", "OwnerHand", "Hand"))):
+                    raise ValueError("ownership changed during grip update")
+            else:
+                transitions.append(r)
+        elif r.get("kind") == "skin" and r["digit"] == 0:
+            # held and mask are per-hand fields repeated on every digit.
+            key = (r["id"], r["step"], r["hand"])
+            if key in samples:
+                raise ValueError("duplicate hand sample")
+            samples[key] = (r["held"], r["mask"])
+
+    expected = ["GraspAcquired", "HandoverPending", "HandoverCompleted", "GraspReleased"]
+    if [r["GraspTransition"] for r in transitions] != expected:
+        raise ValueError("expected a single uninterrupted transfer")
+    if [r["PreviewCommand"] for r in transitions] != ["Attach", "", "Transfer", "Release"]:
+        raise ValueError("unexpected command order")
+    start, pending, transfer, release = [r["FixedStepIndex"] for r in transitions]
+    if not start <= pending < transfer < release:
+        raise ValueError("invalid transfer clock")
+    prop = transitions[0]["ObjectId"]
+    giver = transitions[0]["Hand"]
+    if giver not in (0, 1):
+        raise ValueError("unknown giver")
+    receiver = 1 - giver
+    for i, r in enumerate(transitions):
+        side = giver if i < 2 else receiver
+        if (r["ObjectId"] != prop or r["Hand"] != side or r["HasOwner"] != (i < 3)
+                or (r["HasOwner"] and r["OwnerHand"] != ("Left", "Right")[side])):
+            raise ValueError("inconsistent owner or object")
+    missing = mismatches = overlap = unsupported = 0
+    supported_on_transfer = False
+    for step in range(start, release + 1):
+        pair = [samples.get((prop, step, h)) for h in (0, 1)]
+        if None in pair:
+            missing += 1
+            continue
+        owner = giver if step < transfer else receiver if step < release else None
+        mismatches += any(pair[h][0] != (h == owner) for h in (0, 1))
+        supported = [(mask & 31).bit_count() >= 2 for _, mask in pair]
+        if step == transfer:
+            supported_on_transfer = supported[receiver]
+        overlap += pending <= step < transfer and all(supported)
+        unsupported += owner is not None and not supported[owner]
+    return dict(object_id=prop, giver=giver, acquire=start, pending=pending, transfer=transfer,
+                release=release, missing_steps=missing, ownership_mismatches=mismatches,
+                overlap_steps=overlap, held_below_two_digits=unsupported,
+                supported_on_transfer=supported_on_transfer,
+                continuous_exchange=not missing and not mismatches and overlap > 0 and supported_on_transfer)
+
+
+def read_file(path):
+    with path.open(encoding="utf8") as f:
+        return audit(json.loads(line) for line in f if line.strip())
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("traces", type=Path, nargs="+")
+    args = parser.parse_args()
+    results = []
+    for trace in args.traces:
+        try:
+            results.append(dict(trial=trace.parent.name, **read_file(trace)))
+        except (KeyError, TypeError, ValueError) as exc:
+            results.append(dict(trial=trace.parent.name, error=str(exc), continuous_exchange=False))
+    print(json.dumps(results, indent=2))
+    if not all(r["continuous_exchange"] for r in results):
+        raise SystemExit(2)
