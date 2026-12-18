@@ -64,3 +64,6 @@ dGuard4Edit 43/43，dGuard5Play 2/2，test_hoi_recorder 6/6。低位反例在 dG
 ## 16:39 定时复核
 dLip2Edit 45/45、dLip2Play 5/5，0 跳过。正式搬移段仍与对侧壶交叉 77 步。添加逐步断言，dLip3Play 0/2，25 mm 拱高触及腕偏转限位。保持原限位，测试改为从侧面接近再平移，dLip4Play 2/2。九份日志的编译错误和常见异常模式均未命中。五项倒奶用例按最终有效结果为 5 过、0 败、0 未跑，重跑不累加。正式 250.8 mL、洒出 0，遮挡 32 步未记量。
 测试与失败归档见 r2/desktop-tasks 的 R2/DESKTOP.md。Python 7/7。未将累计重跑算成额外覆盖。
+
+## 18:35 分批复核
+桌面最终有效专项 9/9，切三片、托盘、套笔 26.19 mm、开盖 3.00068 圈后上提 48.8 mm、正常倒奶 250.8 mL。中间失败保留在 dCarryPlay、dCarry4–6Play。几何及规则 dCarry5Edit 47/47，瓶身约束修订后 dCarry7Edit 44/44、dCarry7Play 1/1。追踪 pFlowEdit 63/63、pFlowPlay 3/3、pStreamEdit 1/1。Python 桌面 8、追踪 14、MOVING 8 项通过。软件重跑不累计，未发起人工佩戴。
