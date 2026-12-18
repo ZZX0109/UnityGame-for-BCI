@@ -16,3 +16,6 @@
 设置 NEURALIFE_R2_TEST_TRACES 为独立目录，运行 KitchenMotionTests。运行 python Tools/R2/inspect_sim.py 目录。五项正常输入均完成。22 份记录无恢复计分、双手托盘缺持有者或无指对持有告警。python -B -m unittest test_evaluation 在 Tools/R2 下通过 5 项。
 
 图像 pG.desk.png、pG.task1.png 至 pG.task4.png 来自 TrainingWristPreview，手姿为测试样本。pG.milk.png 单独观察液流，不表示真实手部。TrainingG.apk 为 arm64 候选，签名 v2 核验通过，SHA256 7941D677726533D25D20617F6608E82F27FCB6AD17B7FFC235D04F8375881A65。H 只修改测试输入。
+
+## 7ee8e9e8 增量回归
+aPairEdit 20/20。aCompareEdit 旧版 2/5，pIEdit 新版 29/29，pJEdit 5/5。pKEdit 70/70，32 份非空 simK 轨迹审核通过。Tools/R2 下 python -B -m unittest discover 共 8 项通过。首次运行的缺录制跳过项仍待补测。
