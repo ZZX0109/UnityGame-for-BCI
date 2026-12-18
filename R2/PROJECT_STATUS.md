@@ -5,9 +5,9 @@
 |---|---|---|---|
 |XR Hands|repair/rc-tracking|9fe67e65|r2/pico-tasks|
 |桌面|repair/rc-desktop|67ba4f3d|r2/desktop-tasks（r2/desktop-adl 仅作本地首次移植对照）|
-|灵巧手|repair/rc-rh5、codex/rh5-arm-sim|e2d604c1、64d84f03|待回归|
-|手套|feature/glove-visual-desktop-1218、feature/glove-visual-vr-1218|7ea65078、52ce9088|待回归|
-|EEG|codex/eeg-signal-simulator、feat/eeg-hand-replay|883b2378、f5e5c0a0|待五项软件关卡|
+|灵巧手|repair/rc-rh5、codex/rh5-arm-sim|e2d604c1、64d84f03|r2/rh5 d95e2960|
+|手套|feature/glove-visual-desktop-1218、feature/glove-visual-vr-1218|7ea65078、52ce9088|r2/glove d75ab368、r2/glove-vr b2babbf6|
+|EEG|codex/eeg-signal-simulator、feat/eeg-hand-replay|883b2378、f5e5c0a0|r2/eeg-intent ca02bf0e|
 
 Unity 2022.3.62f3c1，Test Framework 1.1.33，XR Hands 追踪分支 1.4.3、桌面 1.4.0。四份补丁均在基线试应用成功。未合并分支。旧工作树的 HOI 证据与 XR 修改保持原样。
-第一阶段软件关卡按功能回归放行。r2/desktop-tasks 460b3db7、r2/pico-tasks d842c167。真机、人标和零穿模仍未验收。第二阶段 r2/eeg-intent 已进入本地试验。
+第一阶段软件关卡按功能回归放行。r2/desktop-tasks 460b3db7、r2/pico-tasks d842c167。真机、人标和零穿模仍未验收。桌面推荐 cc392d6e。第二阶段已完成分组实验与右手回放，第三阶段已完成离线模拟链，均保留失败边界。

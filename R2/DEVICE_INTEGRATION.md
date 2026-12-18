@@ -11,3 +11,5 @@ PICO 使用 BareHandContactCheck.unity 和 BareHandFreedomLabBuilder.BuildTraini
 
 B 计时版 · 2a15b045 · TrainingMeter.apk · SHA256 253B285BB60EEED65B5BDA3F63070B763C6EC80A52EC79219054BDFD07A09EFC。ARM64 与 v2 签名已验证。与 A 同包名，尚未安装。对照实验的同一批次仅选一种 B，记录具体 SHA。基线不含新日志，使用独立录屏和单次剪出的旧会话，attempt 标 -1，不用于新字段延迟统计。
 本轮推荐 B 为 d842c167，TrainingFinal.apk，SHA256 0BB0A1D1CECF7C00326900E49854ABA9C6B78E5FCBABFE6F78D711EFF3943DC2，ARM64 与 v2 签名通过。未安装。
+## 仿真入口
+r2/eeg-intent 的 R2/EEG.md 说明输入生成。NEURALIFE_R2_INPUTS 指向本机 EEG/R2Inputs，NEURALIFE_R2_REPLAY 仅在单独的灵巧手或手套编辑器进程中指定一份 CSV。裸手物理场景要移除此单文件变量。五任务以手动操作为基线，另有 SIM、FAULT、CUE 和 PRED。CUE 属于理想提示，PRED 是离线历史分类。四个入口共享同一 R2Replay.cs，时钟倒退或停更撤销请求，手动重开试次。RH5 13 个目标、模拟反馈与五个从动估计独立。手套模拟没有角度或气压实测。R2 只读手套接口复用 ReadOnlyGlove 队列和 SampleGate。CAN-FD 表长冲突，只有候选解析，没有控制硬件。

@@ -35,3 +35,18 @@ pMeterEdit 70/70，包含同一文件内重定位编号递增。Tools/R2 单元�
 
 simMeter-detailed.json 复算第 272 步开始流动、第 327 步回正。三次抬刀至有效下压为 123–185、222–279、316–373 步，均有两手支撑，左手离工具最近 40.09 mm，土豆最大位移不足 0.001 mm。拧盖 12 次换握，第 1214 步解锁，第 1261 步提起达标。笔帽深度峰值 34.61 mm，峰值时轴偏 0.48 mm。托盘左右各 14.28 s 有效支撑，最长稳定 6.46 s，杯在托盘坐标系最大偏移 0.49 mm。Tools/R2 加入旋转坐标系对照后 11/11。
 d842c167 扩展到笔和托盘挡板。pBarrierEdit 73/74，直推手指触发 25 mm 弹簧漂移释放。pBlockEdit 3/4，掉落分离后挡口状态已解除。分别验证保持到碰阻和原始 72 mm 全程强推，后者要求挡住、超程释放、分离清空、全程不得分。pFinalEdit 75/75，pFinalPlay 3/3，simFinal-detailed.json 中套笔峰值 34.64 mm，轴偏 0.56 mm。其余四项主要数据与上版一致。桌面多轮结果和 18 个 Open3D 截面见 460b3db7 的 R2/DESKTOP.md。
+## 右手意图与仿真适配
+|日志 |通过 |失败 |跳过 |说明 |
+|---|---:|---:|---:|---|
+|dClipPlay|3|1|0|首窗超时|
+|dClip2Play|6|0|1|20 个来源与任务组合，外部预测单列|
+|dLegacyPlay|1|0|0|指定 S02 历史 ME 和 MI 文件后复测|
+|dSharedPlay|2|0|0|抽出公共读取器后|
+|hBaseEdit / hBasePlay|36 / 6|0|0|桌面手套|
+|vBasePlay|1|1|0|VR 计时偏差|
+|vClockPlay / vVisualPlay / vMatPlay|1 / 2 / 1|0|0|计时、模型开关、参考球位置|
+|rBaseEdit / rBasePlay|46 / 3|0|0|RH5 限位、几何、回放|
+|rTwinPlay / rFitPlay / rAnatomyPlay|6 / 1 / 1|0|0|前两轮图片未合格，第三轮重新取景|
+|rSyncEdit / rSyncPlay|16 / 2|0|0|同步、故障、20 份输入与同场景预览|
+附件 test_r2 19/19（仅虚拟总线与夹具），EEG 旧模拟 4、意图 5、频谱 3 通过。EEG/monitor.png 来源为本机 UDP。glove-r2.png 是固定腕屈伸，桌面模拟。elena-sync.png 是 RH5 预览里的虚拟手窗口。
+MOVING test_r2_moving.py 4/4。EEG/MOVING/eval/aligned.png 为训练段第一轮，moving.json 保存时钟估计、输入 SHA256、误差与相关系数。
