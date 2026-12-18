@@ -1,0 +1,12 @@
+# Neuralife R2 · 2026-12-18
+只向 GitHub 独立开发分支发布。统一记录在 r2/pico-tasks 的 R2 目录，逐轮记录在 Reports/Progress。五项任务的软件关卡优先于 EEG 和设备仿真。没有控制硬件。
+
+|领域|来源分支|基线|本轮分支|
+|---|---|---|---|
+|XR Hands|repair/rc-tracking|9fe67e65|r2/pico-tasks|
+|桌面|repair/rc-desktop|67ba4f3d|r2/desktop-adl|
+|灵巧手|repair/rc-rh5、codex/rh5-arm-sim|e2d604c1、64d84f03|待回归|
+|手套|feature/glove-visual-desktop-1218、feature/glove-visual-vr-1218|7ea65078、52ce9088|待回归|
+|EEG|codex/eeg-signal-simulator、feat/eeg-hand-replay|883b2378、f5e5c0a0|待五项软件关卡|
+
+Unity 2022.3.62f3c1，Test Framework 1.1.33，XR Hands 追踪分支 1.4.3、桌面 1.4.0。四份补丁均在基线试应用成功。未合并分支。旧工作树的 HOI 证据与 XR 修改保持原样。
