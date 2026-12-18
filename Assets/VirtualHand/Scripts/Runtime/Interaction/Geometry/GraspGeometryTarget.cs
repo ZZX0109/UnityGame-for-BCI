@@ -272,12 +272,32 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
         }
 
         // Closest segment in a radial half-section, revolved about local Y.
+        // Outside the enclosing disk or height interval the true unsigned
+        // gap cannot beat this limit, even for a hollow or open container.
+        internal bool OutsideCylinderRange(Vector3 p,float limit)
+        {
+            float slack=Mathf.Max(0f,limit)+.000001f;
+            float r=cylinderRadiusM+slack;
+            return Mathf.Abs(p.y)>cylinderHeightM*.5f+slack || p.x*p.x+p.z*p.z>r*r;
+        }
+
         // The symmetry axis is not a wall. Skin samples have zero proxy radius.
         void ProjectVessel(Vector3 p, out Vector3 closest, out Vector3 normal, out float distance)
         {
             float h = cylinderHeightM * .5f, r = cylinderRadiusM, inner = r - wallM;
             float x = new Vector2(p.x, p.z).magnitude;
             Vector3 u = x > Epsilon ? new Vector3(p.x, 0, p.z) / x : Vector3.right;
+            // Outside the radial envelope the nearest feature is always
+            // the side or its rim. Preserve the exact rim normal tie-break.
+            if (x>=r)
+            {
+                float y=Mathf.Clamp(p.y,-h,h);
+                float dx=r-x,dy=y-p.y;
+                distance=Mathf.Sqrt(dx*dx+dy*dy);
+                closest=u*r+Vector3.up*y;
+                normal=distance>1e-6f ? (p-closest)/distance : u;
+                return;
+            }
             float best = float.PositiveInfinity;
             Vector3 q = default, face = default;
             void Edge(float a, float b, Vector3 n)

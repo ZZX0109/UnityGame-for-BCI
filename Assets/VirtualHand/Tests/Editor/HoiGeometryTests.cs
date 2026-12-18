@@ -30,6 +30,43 @@ namespace Neuralife.VirtualHand.Tests
         }
 
         [Test]
+        public void CylinderRangeNeverRejectsANearerWallRimOrSupport()
+        {
+            var go=new GameObject("projection bounds");
+            try
+            {
+                var vessel=go.AddComponent<GraspGeometryTarget>();
+                vessel.shape=GraspGeometryTarget.SurfaceShape.Cylinder;
+                vessel.cylinderRadiusM=.045f;
+                vessel.cylinderHeightM=.075f;
+                var rng=new System.Random(677);
+                foreach(float thickness in new[]{0f,.001f,.003f})
+                {
+                    vessel.wallM=thickness;
+                    var points=new Vector3[2048];
+                    float best=float.PositiveInfinity;
+                    for(int i=0;i<points.Length;i++)
+                    {
+                        var p=points[i]=new Vector3((float)rng.NextDouble()*.14f-.07f,
+                            (float)rng.NextDouble()*.14f-.07f,(float)rng.NextDouble()*.14f-.07f);
+                        Assert.True(vessel.TryProjectLocal(p,out var q,out var normal,out float gap));
+                        if(vessel.OutsideCylinderRange(p,Mathf.Max(best,.004f)))
+                            Assert.Greater(gap,Mathf.Max(best,.004f));
+                        best=Mathf.Min(best,gap);
+                        float radial=new Vector2(p.x,p.z).magnitude-.045f;
+                        if(radial<=0) continue;
+                        float dy=Mathf.Max(Mathf.Abs(p.y)-.0375f,0);
+                        Assert.AreEqual(Mathf.Sqrt(radial*radial+dy*dy),gap,1e-6f);
+                        Assert.Less((q+normal*gap-p).magnitude,1e-6f);
+                    }
+                    Assert.AreEqual(best,ElenaSkinContactSampler.MeasurePropClearance(vessel,
+                        points,Matrix4x4.identity),1e-6f);
+                }
+            }
+            finally { Object.DestroyImmediate(go); }
+        }
+
+        [Test]
         public void CylinderMatchesIndependentDistanceAndRejectsAir()
         {
             var go = new GameObject("test vessel");

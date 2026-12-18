@@ -38,7 +38,8 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
         sealed class DeskProp
         {
             public Matrix4x4 WorldToLocal;
-            public Vector3 Dimensions;
+            public Vector3 Dimensions, GripSize;
+            public float Wall, GripSpacing;
             public GraspGeometryTarget.SurfaceShape Shape;
             public int SamplePoseStamp;
             public float SupportGap;
@@ -324,11 +325,15 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
             Matrix4x4 matrix = target.transform.worldToLocalMatrix;
             Vector3 dimensions = target.DimensionsM;
             if (prop.WorldToLocal.Equals(matrix) && prop.Dimensions.Equals(dimensions) &&
-                prop.Shape == target.shape)
+                prop.Shape == target.shape && prop.Wall==target.wallM &&
+                prop.GripSize.Equals(target.gripSizeM) && prop.GripSpacing==target.gripSpacingM)
                 return;
             prop.WorldToLocal = matrix;
             prop.Dimensions = dimensions;
             prop.Shape = target.shape;
+            prop.Wall=target.wallM;
+            prop.GripSpacing=target.gripSpacingM;
+            prop.GripSize=target.gripSizeM;
             prop.Samples = null;
             _deskSurfaceStamp++;
         }
@@ -422,11 +427,12 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
                 return Mathf.Sqrt(minimum) - target.sphereRadiusM;
             }
 
+            bool cylinder = target.shape == GraspGeometryTarget.SurfaceShape.Cylinder;
             float reachSquared = target.DimensionsM.sqrMagnitude;
             for (int i = 0; i < vertices.Count; i++)
             {
                 Vector3 point = toObject.MultiplyPoint3x4(vertices[i]);
-                if (point.sqrMagnitude <= reachSquared &&
+                if (point.sqrMagnitude <= reachSquared && (!cylinder || !target.OutsideCylinderRange(point,minimum)) &&
                     target.TryProjectLocal(point, out _, out _, out float distance))
                     minimum = Mathf.Min(minimum, distance);
             }
@@ -630,14 +636,24 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
                 float.PositiveInfinity, float.PositiveInfinity };
             minimumHandDistanceM = float.PositiveInfinity;
             minimumOtherSkinDistanceM = float.PositiveInfinity;
+            bool cylinder = target.shape == GraspGeometryTarget.SurfaceShape.Cylinder;
             for (int i = 0; i < _snapshotWorldVertices.Length; i++)
             {
                 Vector3 local = toLocal.MultiplyPoint3x4(_snapshotWorldVertices[i]);
+                int finger = _fingerByVertex[i];
+                if (cylinder)
+                {
+                    // Keep all candidates for support, not just the nearest
+                    // vertex. Other skin includes every non-thumb/index point.
+                    float limit = minimumOtherSkinDistanceM;
+                    if (finger>=0)
+                        limit=Mathf.Max(limit,Mathf.Max(distances[finger],supportGapM));
+                    if (target.OutsideCylinderRange(local,limit)) continue;
+                }
                 if (!target.TryProjectLocal(local, out _, out Vector3 normal, out float distance) ||
                     !IsFinite(distance))
                     continue;
                 minimumHandDistanceM = Mathf.Min(minimumHandDistanceM, distance);
-                int finger = _fingerByVertex[i];
                 if (finger != (int)FingerContactFinger.Thumb && finger != (int)FingerContactFinger.Index)
                     minimumOtherSkinDistanceM = Mathf.Min(minimumOtherSkinDistanceM, distance);
                 if (finger >= 0 && distance < distances[finger])
