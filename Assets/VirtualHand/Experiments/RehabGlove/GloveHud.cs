@@ -277,12 +277,12 @@ namespace Neuralife.VirtualHand.RehabGlove
         int Validity(int i)
         {
             if (info.kind==InputKind.Mirror) i=Side;
-            if (State==Page.Playback) return replay.DisplayValidity[i];
+            if (State==Page.Playback) return replay?.DisplayValidity[i]??0;
             if (lost || State==Page.Paused || State==Page.Result || runtime.Status[i]!=SampleStatus.Fresh) return 0;
             return runtime.Processed[i]?.ValidMask??0;
         }
         int Support(int i)=>i==Side&&info.contact&&Validity(i)!=0&&(State==Page.Live||State==Page.Playback)
-            ?score.Support.Mask:-1;
+            ?score?.Support.Mask??-1:-1;
         void LateUpdate()
         {
             if(stage==null)return;

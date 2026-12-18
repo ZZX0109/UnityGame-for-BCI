@@ -276,6 +276,7 @@ namespace Neuralife.VirtualHand.RehabGlove
         }
         float nextDraw;
         Page lastPage;
+        (bool lost,int left,int right,int support) displayedSignal;
         void Refresh()
         {
             bool ready = State == Page.Ready, playing = State == Page.Playback, paused = State == Page.Paused,
@@ -287,7 +288,10 @@ namespace Neuralife.VirtualHand.RehabGlove
             taskMode.gameObject.SetActive(selectable);nextTask.gameObject.SetActive(!selectable);
             thumbOnly.gameObject.SetActive(info.contact&&info.kind==InputKind.Manual);
             thumbOnly.interactable=!paused&&!lost;
-            if (Time.unscaledTime < nextDraw && lastPage==State) return;
+            // Keep the normal HUD throttle for percentages, never for contact or validity edges.
+            var signal=(lost,Validity(0),Validity(1),Support(Side));
+            if (Time.unscaledTime < nextDraw && lastPage==State && displayedSignal==signal) return;
+            displayedSignal=signal;
             lastPage=State;
             nextDraw = Time.unscaledTime + .045f;
             string hand = Side == 1 ? "右手" : "左手";
