@@ -584,11 +584,19 @@ namespace Neuralife.VirtualHand
                         safe = amount;
                         continue;
                     }
+                    // A blocked grip may be re-evaluated each tick as the
+                    // loaded body settles. If even the smallest step of this
+                    // search hits a surface, never try to pass through it.
+                    const int refinements = 6;
+                    float minimumStep = amount / (1 << refinements);
+                    if (sample == 1 && !TestGraspFinger(first, requested, minimumStep, clearance))
+                        break;
                     float blocked = amount;
-                    for (int iteration = 0; iteration < 6; iteration++)
+                    for (int iteration = 0; iteration < refinements; iteration++)
                     {
                         float middle = (safe + blocked) * 0.5f;
-                        if (TestGraspFinger(first, requested, middle, clearance))
+                        if ((sample == 1 && middle == minimumStep) ||
+                            TestGraspFinger(first, requested, middle, clearance))
                             safe = middle;
                         else
                             blocked = middle;

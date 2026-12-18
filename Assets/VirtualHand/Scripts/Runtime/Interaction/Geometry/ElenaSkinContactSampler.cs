@@ -77,7 +77,7 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
         Transform[] _tipTransforms = new Transform[5];
         string[] _tipPaths = new string[5];
         Vector3[] _snapshotWorldVertices;
-        Vector3[] _snapshotWorldNormals;
+        Matrix4x4 _snapshotNormalMatrix;
         bool _snapshotHasNormals;
         bool _hasAcceptedSnapshot;
         long _snapshotEpoch;
@@ -869,18 +869,13 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
 
             _snapshotHasNormals = _bakedNormals.Count == _bakedVertices.Count;
             if (_snapshotWorldVertices == null || _snapshotWorldVertices.Length != _bakedVertices.Count)
-            {
                 _snapshotWorldVertices = new Vector3[_bakedVertices.Count];
-                _snapshotWorldNormals = new Vector3[_bakedVertices.Count];
-            }
-            Matrix4x4 normalMatrix = skinRenderer.transform.localToWorldMatrix.inverse.transpose;
-            for (int i = 0; i < _bakedVertices.Count; i++)
-            {
-                _snapshotWorldVertices[i] = skinRenderer.transform.TransformPoint(_bakedVertices[i]);
-                _snapshotWorldNormals[i] = _snapshotHasNormals && _bakedNormals[i].sqrMagnitude > 1e-10f
-                    ? normalMatrix.MultiplyVector(_bakedNormals[i]).normalized
-                    : Vector3.zero;
-            }
+            var skin = skinRenderer.transform;
+            _snapshotNormalMatrix = skin.localToWorldMatrix.inverse.transpose;
+            // Match TransformPoint's native arithmetic. Sub-millimetre pad
+            // projections are also inputs to the next grip adjustment.
+            _bakedVertices.CopyTo(_snapshotWorldVertices);
+            skin.TransformPoints(_snapshotWorldVertices);
             return true;
         }
 
@@ -968,7 +963,11 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
             sample.Valid = true;
             sample.TipBonePath = _tipPaths[(int)sample.Finger];
             sample.HandSurfaceWorldM = _snapshotWorldVertices[vertex];
-            sample.HandSurfaceNormalWorld = _snapshotWorldNormals[vertex];
+            // Clearance sweeps use positions alone. Transform only published
+            // contact normals, with the matrix from that exact baked pose.
+            sample.HandSurfaceNormalWorld = _snapshotHasNormals && _bakedNormals[vertex].sqrMagnitude > 1e-10f
+                ? _snapshotNormalMatrix.MultiplyVector(_bakedNormals[vertex]).normalized
+                : Vector3.zero;
             sample.SourceVertexIndex = vertex;
             sample.Surface = projection;
         }
