@@ -8,3 +8,6 @@ PICO 使用 BareHandContactCheck.unity 和 BareHandFreedomLabBuilder.BuildTraini
 - B · 7ee8e9e8 · TrainingK.apk · BF5971C3DDEF23FC71E5A22D4502D8433F5C9210830195CA7C37CB3A276C1BF9
 
 两者同包名，不可并排。均未安装。测试前保存独立的录像与日志。人工表使用副本，观察结果填通过、失败或不确定，两项异常填是、否或不确定。A 缺 attempt 时仅将人工核对后单独裁出的单试次日志标为 -1，不用于时延。python Tools/R2/matrix_check.py 矩阵副本 检查成对证据，仅统计人工填写的结论，不自动判读录像。
+
+B 计时版 · 2a15b045 · TrainingMeter.apk · SHA256 253B285BB60EEED65B5BDA3F63070B763C6EC80A52EC79219054BDFD07A09EFC。ARM64 与 v2 签名已验证。与 A 同包名，尚未安装。对照实验的同一批次仅选一种 B，记录具体 SHA。基线不含新日志，使用独立录屏和单次剪出的旧会话，attempt 标 -1，不用于新字段延迟统计。
+本轮推荐 B 为 d842c167，TrainingFinal.apk，SHA256 0BB0A1D1CECF7C00326900E49854ABA9C6B78E5FCBABFE6F78D711EFF3943DC2，ARM64 与 v2 签名通过。未安装。
