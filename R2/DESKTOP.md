@@ -102,3 +102,13 @@ dSweep4Play 中球左右互递、边界及低位四条均通过，其后只调�
 Tools/hoi_metrics.py 依手臂目标、连续物理步和相同命令出现次序配对，不等同于锁步相同世界状态。paired-0448.json 的 Sweep0→Sweep4 左递球 319 对，手臂 P95 19.06→16.78 ms，活动段 P95 26.74→24.80 ms，超过 20 ms 的步 71→44。Sweep0→Sweep6 右递圆柱 428 对分别为 17.67→11.16 ms、25.35→19.35 ms、34→15。长方体换握姿后仅配对开头 223 步，无超时，无法推断整段。编辑器 CPU 时间不代表渲染帧率或头显 GPU。
 
 代码 aa9678ee。dSweepADLPlay 7/7 含单手长方体 Pinch/Tripod 和五项合成任务，sweep-adl-0448.json 记录入杯 290.4 mL 零洒出、切片三次、开盖三圈后升起 48.9 mm、套笔 26.1 mm、端盘双支撑 291 步，未见重复计分。Python test_hoi*.py 16/16。复看长方体正面和圆柱俯视、正面抓帧，交接可见；仍可见腕背色差、圆柱旁非支撑指伸出及掌下过暗。未改变照明、模型或训练条件。
+
+## 2026-12-19 06:48
+
+r2/desktop-tasks dde68392。同一套 SkinSweep 分块剔除用于手指和腕部。HandRigDriver.cs 移除重复对手检查，ElenaSkinContactSampler.cs 对明确定义正预留的杯壶保留全距离计算，BilateralUpperLimbController.cs 复用类型，HoiGeometryTests.cs 逐顶点对照和提前拒绝等价检查。未改容差。Tools/hoi_metrics.py、test_hoi_recorder.py 分开记录按物权、有效五指、连续步和代次分段的负距。
+
+dGuard1Edit 4/4、dGuard1Play 3/3，Python 17/17。paired-0648.json 与上轮 Sweep4 球、Sweep6 长方体和圆柱对照。同指令对应步 443/337/428 对，活动段 P95 分别为 24.06→10.54、21.46→11.58、19.35→15.29 ms，超 20 ms 步分别 35→3、32→2、15→0。非完全同物态重放，不能推断头显帧率。
+
+cylinder-Guard1 三组物权连续，双支撑 30/14/27 步，零掩码均在分离。guard-depth-0648.json 和 guard-tail-0648.json 显示递出手负距超过 0.35 mm 最长连续 507/234/86 步。长方体左食指第 286 步刚持有约 −0.350 mm，第 370 步 −0.924 mm，第 425–575 步抽样约 −0.782 mm，跟随位置误差约 0.215 mm。持续重叠仍需分离关节变化和求解滞后。正面抓帧可见双手，掌侧偏暗，背景道具有局部遮挡。
+
+dGuardADLPlay 7/7，含两种长方体握姿。guard-adl-0648.json 五项软件输入入杯 290.4 mL、洒出 0，独立切片三次，开盖三圈后提升 48.8 mm，笔帽插入 26.1 mm，托盘双支撑 286 步，未见重复计分。
