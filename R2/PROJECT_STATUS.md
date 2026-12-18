@@ -10,4 +10,4 @@
 |EEG|codex/eeg-signal-simulator、feat/eeg-hand-replay|883b2378、f5e5c0a0|r2/eeg-intent ca02bf0e|
 
 Unity 2022.3.62f3c1，Test Framework 1.1.33，XR Hands 追踪分支 1.4.3、桌面 1.4.0。四份补丁均在基线试应用成功。未合并分支。旧工作树的 HOI 证据与 XR 修改保持原样。
-第一阶段软件关卡按功能回归放行。r2/desktop-tasks 460b3db7、r2/pico-tasks d842c167。真机、人标和零穿模仍未验收。桌面推荐 cc392d6e。第二阶段已完成分组实验与右手回放，第三阶段已完成离线模拟链，均保留失败边界。
+第一阶段软件关卡按功能回归放行。r2/desktop-tasks 460b3db7、r2/pico-tasks d842c167。真机、人标和零穿模仍未验收。目前桌面推荐 9525ff20，追踪推荐 ccdd6a02（TrainingReturn.apk）。第二阶段已完成分组实验与右手回放，第三阶段已完成离线模拟链，均保留失败边界。

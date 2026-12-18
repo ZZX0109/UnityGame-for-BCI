@@ -57,3 +57,6 @@ TrainingGuard.apk 为对侧手检查版 B 候选，com.neuralife.barehandfreedom
 
 ## 回正复测
 pReturnEdit 60/60、pReturnPlay 3/3，Python 13/13。simReturn-detailed.json 有 38 份非空模拟轨迹。正常 PourAndRightJug 第 327 步约 54.1° 停流不计分，第 337 步 44.13° 完成，入杯 242 mL，对侧手阻挡试次维持 140.8 mL。模拟结果不抵扣 200 行人工矩阵。
+
+## 桌面 9525ff20
+dGuard4Edit 43/43，dGuard5Play 2/2，test_hoi_recorder 6/6。低位反例在 dGuardPlay 中通过，其他两项早期失败。详见桌面 R2/DESKTOP.md 与本地 pour-final.json、desk-pour/mesh。正式 264 mL、洒出 0，第 2186 步完成一次。新正式与练习轨迹均无对侧穿入，低位反例阻挡 348 步，入杯 0。真实手控未跑。
