@@ -123,6 +123,20 @@ class ScopeTests(unittest.TestCase):
         self.assertEqual(rows['OPEN']['carry_in'],1)
         self.assertEqual(rows['OPEN']['wrong_entries'],0)
 
+    def test_event_onset_carry_and_miss(self):
+        from gate_compare import event_outcomes
+        labels=np.repeat(['REST','OPEN','CLOSE','OPEN'],6)
+        ends=np.arange(2,25,2)
+        out=np.array(['REST','REST','REST','CLOSE','REJECT','OPEN',
+                      'OPEN','REJECT','REJECT','REJECT','OPEN','OPEN'])
+        a,b,c=event_outcomes(labels,ends,out)
+        self.assertTrue(a['wrong_first'])
+        self.assertEqual((a['latency_ms'],a['correct_entries']),(24.,1))
+        self.assertEqual((b['first'],b['missed'],b['rejected'],b['latency_ms']),(None,True,2,None))
+        self.assertEqual((c['first'],c['latency_ms']),('OPEN',16.))
+        self.assertEqual(event_outcomes(labels,np.array([6,12,18,24]),
+            np.array(['OPEN']*4))[0]['correct_entries'],0)
+
     def test_invalid(self):
         s=Scope()
         s.ingest({'schema':None},0)

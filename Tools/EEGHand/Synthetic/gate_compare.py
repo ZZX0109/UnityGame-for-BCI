@@ -72,6 +72,28 @@ def direction_errors(truth,result):
     return errors
 
 
+def event_outcomes(labels,ends,result):
+    """Attribute decisions to raw sample intervals. Carry-in is not a new selection."""
+    entries=np.isin(result,['OPEN','CLOSE']) & (result!=np.concatenate((['REST'],result[:-1])))
+    boundaries=np.r_[0,np.flatnonzero(labels[1:]!=labels[:-1])+1,len(labels)]
+    events=[]
+    for start,stop in zip(boundaries,boundaries[1:]):
+        target=labels[start]
+        if target not in ('OPEN','CLOSE'):
+            continue
+        active=(ends>start)&(ends<=stop)
+        selected=active & entries
+        hits=ends[selected & (result==target)]
+        first=result[selected]
+        events.append(dict(target=str(target),start=int(start),stop=int(stop),
+                           first=str(first[0]) if len(first) else None,
+                           wrong_first=bool(len(first) and first[0]!=target),
+                           missed=not len(hits),rejected=int((active & (result=='REJECT')).sum()),
+                           correct_entries=len(hits),
+                           latency_ms=(int(hits[0])-int(start))*1000/FS if len(hits) else None))
+    return events
+
+
 def calibration_values(data):
     x,valid,truth=data
     ends=np.arange(FS*2//5,len(x)+1,FS//5)
@@ -136,6 +158,7 @@ def evaluate(model,cal,data,n,h,entry,exit_score,hits,*,diagnostics=None,rest_uv
     if diagnostics is not None:
         diagnostics.update(rest_activity(truth,result,h))
         diagnostics["directions"]=direction_errors(truth,result)
+        diagnostics["events"]=event_outcomes(y,ends,result)
     moving=np.isin(result,['OPEN','CLOSE'])
     starts=moving & (result!=np.concatenate((['REST'],result[:-1])))
     return np.array([(truth=='CLOSE').sum(),((truth=='CLOSE')&(result=='CLOSE')).sum(),
@@ -203,9 +226,11 @@ def run():
     bounds={'CLOSE':[0.,float(np.percentile(values['CLOSE'],95))],
             'OPEN':[float(np.percentile(values['OPEN'],5)),threshold]}
     direction_pairs={}
-    for seed in range(25,31):
+    event_pairs={}
+    for seed in range(25,37):
         data=stream(seed)
-        pair=direction_pairs[seed]={}
+        cohort=direction_pairs if seed<31 else event_pairs
+        pair=cohort[seed]={}
         for label,limits in (('veto',None),('entry',bounds)):
             details={}
             metrics=score(evaluate(model,cal,data,*args,diagnostics=details,rest_uv=threshold,entry_bounds=limits))
@@ -214,7 +239,7 @@ def run():
         metrics=score(evaluate(model,cal,cases[kind],*args,rest_uv=threshold,entry_bounds=bounds))
         if metrics['invalid_active'] or metrics['stop_windows']!=test[kind]['stop_windows']:
             raise AssertionError('entry check changed the fault path')
-    return dict(synthetic_only=True,fs=FS,entry_bounds=bounds,direction_pairs=direction_pairs,development=[c[:3] for c in choices],selected=args,test=test,
+    return dict(synthetic_only=True,fs=FS,entry_bounds=bounds,direction_pairs=direction_pairs,event_pairs=event_pairs,development=[c[:3] for c in choices],selected=args,test=test,
                 veto_calibration_seed=13,veto_uv=threshold,paired=pairs,veto_faults=veto_faults)
 
 
