@@ -53,22 +53,46 @@ def recent_mu(x,ends):
     return (2/length)*np.abs(windows@wave)
 
 
-def calibrate_rest(data):
+def pure_windows(y,ends,n):
+    labels=np.lib.stride_tricks.sliding_window_view(y,n)[ends-n]
+    return (labels==labels[:,-1:]).all(1)
+
+
+def direction_errors(truth,result):
+    """Wrong command occupancy and entries by true direction, on the endpoint grid."""
+    errors={}
+    for action,other in (('OPEN','CLOSE'),('CLOSE','OPEN')):
+        selected=truth==action
+        wrong=selected & (result==other)
+        starts=wrong & np.r_[True,result[:-1]!=other]
+        carried=wrong & np.r_[False,~selected[:-1]] & ~starts
+        errors[action]=dict(windows=int(selected.sum()),correct=int((selected & (result==action)).sum()),
+                            wrong=int(wrong.sum()),wrong_entries=int(starts.sum()),carry_in=int(carried.sum()),
+                            rejected=int((selected & (result=='REJECT')).sum()))
+    return errors
+
+
+def calibration_values(data):
     x,valid,truth=data
     ends=np.arange(FS*2//5,len(x)+1,FS//5)
     pure=np.lib.stride_tricks.sliding_window_view(valid,FS*2//5)[ends-FS*2//5].all(1)
-    pure &= truth[ends-1]==truth[ends-FS*2//5]
+    pure &= pure_windows(truth,ends,FS*2//5)
     amp=recent_mu(x,ends)
-    medians=[]
+    values={}
     for label in ('OPEN','CLOSE','REST'):
         v=amp[pure & np.isfinite(amp) & (truth[ends-1]==label)]
         if not len(v): raise ValueError('missing calibration class')
-        medians.append(float(np.median(v)))
+        values[label]=v
+    return values
+
+
+def calibrate_rest(data):
+    medians=[float(np.median(v)) for v in calibration_values(data).values()]
     if medians[-1]<=max(medians[:2]): raise ValueError('no synthetic rest separation')
     return (medians[-1]+max(medians[:2]))/2
 
 
-def evaluate(model,cal,data,n,h,entry,exit_score,hits,*,diagnostics=None,rest_uv=None):
+def evaluate(model,cal,data,n,h,entry,exit_score,hits,*,diagnostics=None,rest_uv=None,entry_bounds=None):
     x,valid,y=data
     ends,good,features_=features(x,valid,n,h)
     scores=cal.predict_proba(model.decision_function(features_))
@@ -77,15 +101,15 @@ def evaluate(model,cal,data,n,h,entry,exit_score,hits,*,diagnostics=None,rest_uv
     pending=''
     count=0
     next_allowed=0
-    veto=recent_mu(x,ends)>=rest_uv if rest_uv is not None else np.zeros(len(ends),bool)
-    for tick,row,ok,rest in zip(ends,scores,good,veto,strict=True):
+    amp=recent_mu(x,ends) if rest_uv is not None or entry_bounds is not None else np.zeros(len(ends))
+    for tick,row,ok,uv in zip(ends,scores,good,amp,strict=True):
         idx=row.argmax()
         label=cal.classes_[idx]
         if not ok:
             last='STOP'
             count=0
             next_allowed=tick+FS//2
-        elif rest:
+        elif rest_uv is not None and uv>=rest_uv:
             # A veto can end a command but never start one or hide a fault.
             count=0
             last='REJECT'
@@ -94,7 +118,9 @@ def evaluate(model,cal,data,n,h,entry,exit_score,hits,*,diagnostics=None,rest_uv
         elif label=='REST':
             count=0
             last='REST'
-        elif row[idx]<entry or tick<next_allowed:
+        elif (row[idx]<entry or tick<next_allowed or
+              (entry_bounds is not None and label in entry_bounds and
+               not entry_bounds[label][0]<=uv<=entry_bounds[label][1])):
             count=0
             last='REJECT'
         else:
@@ -109,6 +135,7 @@ def evaluate(model,cal,data,n,h,entry,exit_score,hits,*,diagnostics=None,rest_uv
     truth=y[ends-1]
     if diagnostics is not None:
         diagnostics.update(rest_activity(truth,result,h))
+        diagnostics["directions"]=direction_errors(truth,result)
     moving=np.isin(result,['OPEN','CLOSE'])
     starts=moving & (result!=np.concatenate((['REST'],result[:-1])))
     return np.array([(truth=='CLOSE').sum(),((truth=='CLOSE')&(result=='CLOSE')).sum(),
@@ -132,7 +159,7 @@ def run():
             def labeled(data):
                 a,v,y=data
                 ends,good,f=features(a,v,n,h)
-                pure=good & (y[ends-1]==y[ends-n])
+                pure=good & pure_windows(y,ends,n)
                 return f[pure],y[ends[pure]-1]
             x,y=map(np.concatenate,zip(*(labeled(t) for t in train)))
             model=LinearDiscriminantAnalysis(solver='lsqr',shrinkage='auto').fit(x,y)
@@ -170,7 +197,24 @@ def run():
         if metrics['invalid_active'] or metrics['stop_windows']!=test[kind]['stop_windows']:
             raise AssertionError('veto changed the fault path')
         veto_faults[kind]=metrics
-    return dict(synthetic_only=True,fs=FS,development=[c[:3] for c in choices],selected=args,test=test,
+    # One-sided 95% calibration envelope for each direction. Veto new
+    # entries only. Keep the old comparison intact and reserve new seeds.
+    values=calibration_values(calibration)
+    bounds={'CLOSE':[0.,float(np.percentile(values['CLOSE'],95))],
+            'OPEN':[float(np.percentile(values['OPEN'],5)),threshold]}
+    direction_pairs={}
+    for seed in range(25,31):
+        data=stream(seed)
+        pair=direction_pairs[seed]={}
+        for label,limits in (('veto',None),('entry',bounds)):
+            details={}
+            metrics=score(evaluate(model,cal,data,*args,diagnostics=details,rest_uv=threshold,entry_bounds=limits))
+            pair[label]={**metrics,**details}
+    for kind in veto_faults:
+        metrics=score(evaluate(model,cal,cases[kind],*args,rest_uv=threshold,entry_bounds=bounds))
+        if metrics['invalid_active'] or metrics['stop_windows']!=test[kind]['stop_windows']:
+            raise AssertionError('entry check changed the fault path')
+    return dict(synthetic_only=True,fs=FS,entry_bounds=bounds,direction_pairs=direction_pairs,development=[c[:3] for c in choices],selected=args,test=test,
                 veto_calibration_seed=13,veto_uv=threshold,paired=pairs,veto_faults=veto_faults)
 
 

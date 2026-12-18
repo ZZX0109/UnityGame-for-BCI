@@ -109,6 +109,20 @@ class ScopeTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             recent_mu(x,np.array([99]))
 
+    def test_interrupted_labels_are_not_calibration_data(self):
+        from gate_compare import pure_windows
+        labels=np.array(['OPEN','REST','OPEN','OPEN','OPEN'])
+        np.testing.assert_array_equal(pure_windows(labels,np.array([3,4,5]),3),[False,False,True])
+
+    def test_opposite_direction_carried_or_started(self):
+        from gate_compare import direction_errors
+        truth=np.array(['OPEN','CLOSE','CLOSE','CLOSE','CLOSE','OPEN'])
+        result=np.array(['OPEN','OPEN','REJECT','OPEN','CLOSE','CLOSE'])
+        rows=direction_errors(truth,result)
+        self.assertEqual(rows['CLOSE'],dict(windows=4,correct=1,wrong=2,wrong_entries=1,carry_in=1,rejected=1))
+        self.assertEqual(rows['OPEN']['carry_in'],1)
+        self.assertEqual(rows['OPEN']['wrong_entries'],0)
+
     def test_invalid(self):
         s=Scope()
         s.ingest({'schema':None},0)
