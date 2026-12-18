@@ -17,3 +17,11 @@ MatchedVirtualBench 用 NEURALIFE_R2_INPUTS 和 NEURALIFE_R2_SCREEN 指定输入
 |PRED|10680|720|0.180|0.0159|
 
 静息步占比较大。精度不能外推到硬件，CUE 是已知提示。FAULT 在 8.2 秒停止，停止后不把缺测写成零误差。
+
+## 2026-12-18 22:39 · 同一时钟的离线读回
+
+Tools/R2/feedback.py 从套件迁入离线解析与审计，去掉总线访问。RH5 仅支持候选的 13 路表 40 绝对角度，手套仅支持拇到小指 5 路归一化弯曲量。仅在已核对单位和时钟且存在独立反馈时导入。输入文件按行 JSON，每次只放一个设备和一次记录。命令示例 `python Tools/R2/feedback.py <记录文件> --device glove --kind FIXTURE`。来源还可选 CANDIDATE 或 MEASURED，脚本不验证自报来源的真实性。
+
+沿用附件的 seq、rx、target_t、target、measured 和 unit。目标时间必须不倒退，同一时刻保持原目标合法。拒绝同刻异值、仅有目标时间、故障 ACK 和跨手混合。序号和采样率只统计反馈行。默认 150 ms 为离线配对上限，超时不授权任何动作。无目标时只报告流质量。complete_comparison 表示配对完备，hardware_authorized 恒为 false。模拟弧度和同源复制目标不能替代实测。
+
+在 Tools/R2 执行 python -B -m unittest test_feedback，7/7 通过。附件 glove.jsonl 仅为夹具，3 帧、1 条 ACK、20 Hz，绝对误差 P95 0.4，目标年龄 P95 56 ms。无设备访问、无机械延迟结论。证据 R2-evidence/feedback-side-test.log 和 feedback-side.json。

@@ -1,0 +1,91 @@
+"""Synthetic file records and inert CAN-like byte arrays only."""
+import struct
+from types import SimpleNamespace
+import unittest
+
+from feedback import LIMITS, audit, parse_rh5
+
+
+def glove():
+    return [dict(device='glove', kind='FIXTURE', unit='bend01', seq=i, rx=t,
+                 target_t=t-.02, target=[.5]*5, measured=[.45]*5)
+            for i, t in enumerate((.06,.11,.16))]
+
+
+class FeedbackTests(unittest.TestCase):
+    def test_hold_and_ages(self):
+        rows=glove()
+        rows[2]['target_t']=rows[1]['target_t']
+        rows.insert(1,dict(kind='ACK',seq=1))
+        a=audit(rows,'glove','FIXTURE')
+        self.assertTrue(a['complete_comparison'])
+        self.assertFalse(a['hardware_authorized'])
+        self.assertEqual((a['ack_only'],a['paired']),(1,3))
+        self.assertAlmostEqual(a['observed_hz'],20)
+        self.assertAlmostEqual(a['p95_absolute'],.05)
+        self.assertAlmostEqual(a['p95_pair_age_ms'],65)
+
+    def test_disordered_reference(self):
+        for time in (.08,.09,.161,.001):
+            with self.subTest(time=time):
+                rows=glove()
+                rows[-1].update(target_t=time,target=[.8]*5)
+                a=audit(rows,'glove','FIXTURE')
+                self.assertFalse(a['complete_comparison'])
+                self.assertEqual(a['paired'],2)
+                self.assertEqual(a['faults'][0][0],3)
+
+    def test_ack_fault_cannot_be_ignored(self):
+        rows=glove()+[dict(kind='ACK',fault=True)]
+        self.assertFalse(audit(rows,'glove','FIXTURE')['stream_consistent'])
+        self.assertFalse(audit([dict(kind='ACK')],'glove','FIXTURE')['stream_consistent'])
+
+    def test_inclusive_timeout(self):
+        rows=glove()
+        rows[-1].update(target_t=.11,rx=.26)
+        self.assertTrue(audit(rows,'glove','FIXTURE')['stream_consistent'])
+        rows[-1]['rx']+=.000001
+        self.assertFalse(audit(rows,'glove','FIXTURE')['stream_consistent'])
+
+    def test_reject_malformed_feedback(self):
+        for change in (dict(seq=1),dict(seq=5),dict(rx=.11),dict(kind='FAULT'),
+                       dict(measured=[.2]*4),dict(measured=[1.1]*5),
+                       dict(measured=[float('nan')]*5),dict(unit='deg')):
+            rows=glove()
+            rows[-1].update(change)
+            self.assertFalse(audit(rows,'glove','FIXTURE')['stream_consistent'],change)
+        self.assertFalse(audit(glove(),'glove','MEASURED')['stream_consistent'])
+
+    def test_no_fabricated_pairs(self):
+        rows=glove()
+        for r in rows:
+            del r['target'],r['target_t']
+        a=audit(rows,'glove','FIXTURE')
+        self.assertTrue(a['stream_consistent'])
+        self.assertFalse(a['complete_comparison'])
+        self.assertNotIn('p95_absolute',a)
+        rows[0]['target_t']=0
+        self.assertFalse(audit(rows,'glove','FIXTURE')['stream_consistent'])
+
+    def test_rh5_isolation(self):
+        data=struct.pack('<13h',*(lo for lo,_ in LIMITS))
+        m=SimpleNamespace(is_fd=True,is_extended_id=True,is_error_frame=False,is_remote_frame=False,
+                          arbitration_id=(26<<20)|(1136<<8)|1,data=data,dlc=26)
+        vec=parse_rh5(m,1)
+        self.assertEqual((len(vec),vec[3],vec[12]),(13,-15,150))
+        self.assertIsNone(parse_rh5(m,2))
+        m.data+=bytes(6)
+        m.dlc=32
+        self.assertEqual(parse_rh5(m,1),vec)
+        m.data=bytes(32)
+        with self.assertRaises(ValueError):
+            parse_rh5(m,1)
+        rows=[dict(device='rh5',kind='CANDIDATE',unit='deg',hand_id=1,seq=i,rx=i*.05,
+                   measured=vec,target_t=i*.05,target=vec) for i in range(2)]
+        a=audit(rows,'rh5','CANDIDATE')
+        self.assertTrue(a['stream_consistent'])
+        self.assertFalse(a['complete_comparison'])
+        self.assertFalse(a['hardware_authorized'])
+        for hand in (2,0,None,True):
+            rows[-1]['hand_id']=hand
+            self.assertFalse(audit(rows,'rh5','CANDIDATE')['stream_consistent'])

@@ -1,0 +1,110 @@
+"""File-only feedback audit adapted from Neuralife_R2/feedback.py.
+No bus access. Timestamps are seconds on one monotonic session clock."""
+import argparse,json,struct,math
+from pathlib import Path
+import numpy as np
+
+LIMITS=[(900,1650)]*3+[(-150,150),(900,1650),(-150,150)]+[(1050,1900)]*4+[(650,1750),(1250,1600),(1500,2040)]
+def parse_rh5(m,hand):
+    """Candidate layout per Inspire manual V1.4 Table 21 + 40, full read only."""
+    if type(hand)!=int or not 1<=hand<=254: raise ValueError('Hand ID')
+    if (not m.is_fd or not m.is_extended_id or m.is_error_frame or m.is_remote_frame or
+        m.arbitration_id!=((26<<20)|(1136<<8)|hand)):
+        return None
+    if len(m.data) not in (26,32) or m.dlc!=len(m.data):
+        raise ValueError('frame length')
+    data=struct.unpack_from('<13h',m.data)
+    if any(not lo<=v<=hi for v,(lo,hi) in zip(data,LIMITS)):
+        raise ValueError('out of Table 40 range')
+    return [v/10 for v in data]
+
+def number(x):
+    return type(x) in (int,float) and math.isfinite(x)
+def vector(a,device):
+    if not isinstance(a,list) or len(a)!=(13 if device=='rh5' else 5) or not all(map(number,a)):
+        raise ValueError('invalid vector')
+    if device=='glove' and any(not 0<=x<=1 for x in a): raise ValueError('invalid bend')
+    if device=='rh5' and any(not lo<=10*x<=hi for x,(lo,hi) in zip(a,LIMITS)):
+        raise ValueError('invalid degrees')
+    return np.array(a,dtype=float)
+
+def audit(rows,device,kind,timeout=.15):
+    """One run, one device, shared monotonic time in seconds.
+    TARGET must be an independent reference. ACKs do not count as samples."""
+    if device not in ['glove','rh5'] or kind not in ['FIXTURE','MEASURED','CANDIDATE'] or not number(timeout) or not 0<timeout<=10:
+        raise ValueError('invalid mode')
+    units='deg' if device=='rh5' else 'bend01'
+    ack=0; faults=[]; diff=[]; lag=[]; last=None; seq=None; n=0; missing=0
+    target_time=None
+    last_target=None
+    first_rx=None
+    hand=None
+    def expired(age):
+        # Inclusive deadline. Only absorb rounding at the picosecond scale.
+        return age>timeout and not math.isclose(age,timeout,rel_tol=0,abs_tol=1e-12)
+
+    for i,r in enumerate(rows,1):
+        try:
+            if not isinstance(r,dict): raise ValueError('row type')
+            if r.get('fault',False) is not False: raise ValueError('fault flag')
+            if r.get('kind')=='ACK':
+                ack+=1;continue
+            if r.get('kind')=='FAULT': raise ValueError('device fault')
+            if r.get('kind')!=kind or r.get('device')!=device or r.get('unit')!=units:
+                raise ValueError('provenance, device or units')
+            y=vector(r.get('measured'),device)
+            t,s=r.get('rx'),r.get('seq')
+            if not number(t) or t<0 or type(s)!=int or s<0: raise ValueError('clock or seq')
+            if device=='rh5':
+                current=r.get('hand_id')
+                if 'hand_id' in r and (type(current)!=int or not 1<=current<=254):
+                    raise ValueError('invalid hand id')
+                if n and current!=hand: raise ValueError('mixed hand ids')
+                hand=current
+            if seq is not None:
+                if s<=seq or t<=last: raise ValueError('duplicate or disordered')
+                if s!=seq+1: missing+=s-seq-1; faults.append([i,'sequence gap'])
+                if expired(t-last): faults.append([i,'timeout between samples'])
+            if n==0: first_rx=t
+            last=t;seq=s;n+=1
+            if 'target_t' in r and 'target' not in r: raise ValueError('missing target vector')
+            if 'target' in r:
+                target=vector(r['target'],device)
+                t0=r.get('target_t')
+                if not number(t0) or t0<0 or t0>t or expired(t-t0):
+                    raise ValueError('unpaired or stale target')
+                if target_time is not None:
+                    if t0<target_time: raise ValueError('reversed target clock')
+                    if t0==target_time and not np.array_equal(target,last_target):
+                        raise ValueError('conflicting reference at same timestamp')
+                target_time=t0
+                last_target=target
+                lag.append(t-t0)
+                diff.append(y-target)
+        except (ValueError,TypeError,OverflowError) as err:
+            faults.append([i,str(err)])
+    if not n: faults.append([0,'no feedback'])
+    clean=not faults and n>=2
+    report=dict(device=device,source=kind,unit=units,frames=n,ack_only=ack,gaps=missing,
+                hand_id=hand,observed_hz=(n-1)/(last-first_rx) if n>=2 else None,
+                faults=faults,stream_consistent=clean,paired=len(diff),hardware_authorized=False,
+                complete_comparison=clean and n==len(diff) and kind!='CANDIDATE')
+    if diff:
+        e=np.asarray(diff)
+        report.update(mae_per_channel=np.mean(np.abs(e),axis=0).tolist(),
+                      rmse_per_channel=np.sqrt((e**2).mean(axis=0)).tolist(),
+                      p95_absolute=float(np.percentile(np.abs(e),95)),p95_pair_age_ms=float(np.percentile(lag,95)*1000))
+    return report
+
+
+if __name__=='__main__':
+    cli=argparse.ArgumentParser(description=__doc__)
+    cli.add_argument('path',type=Path)
+    cli.add_argument('--device',choices=['rh5','glove'],required=True)
+    cli.add_argument('--kind',choices=['MEASURED','CANDIDATE','FIXTURE'],required=True)
+    cli.add_argument('--timeout',type=float,default=.15)
+    args=cli.parse_args()
+    with args.path.open(encoding='utf-8-sig') as source:
+        report=audit((json.loads(line) for line in source if line.strip()),args.device,args.kind,args.timeout)
+    print(json.dumps(report,indent=2,allow_nan=False))
+    if not report['stream_consistent']: raise SystemExit(2)
