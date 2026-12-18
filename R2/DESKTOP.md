@@ -71,3 +71,10 @@
 - 正式 pour-151817 入杯 290.4 mL、洒出零，遮挡、低位、过量及对侧强穿均未获分。正式和四个阻挡试次的 26 个截面 520 条记录匹配，未见网格交叉，连续帧仍测得约 0.15 mm 负距。native-adl.json 记录三次切片、单独提盖、插笔与托盘完成。
 - 中间版本 dNormGuardPlay 12/14、dNormSwapPlay 4/6。切换原生变换后 dNativePlay 4/4。dNativeFinalEdit 59/59，dNativeFinalPlay 17/18。接收食指妨碍左递球，腕差 1.306 mm。a38444c8 调整窄捏预备手型，双向和原受阻球心复测 dNarrowPlay 2/2、dBorderPlay 1/1。未放宽判定。
 - fa209fc3 新增离线工具，在工程根目录执行 python Tools/hoi_handover.py <单次交接的events.ndjson>，原始日志按试次拆分。accepted-exchange.json 的球、长方体和圆柱双向转交均连续，有效双侧重叠分别 29、24、25 步。球和长方体仍各 2 步持有低于双指支撑，圆柱释放后最大穿入 1.94 mm。Python 13/13。仅合成输入，未计人工验收。
+
+## 2026-12-19 00:35 · 圆柱离手后的接收掌碰撞
+
+- 1602e89a 只对手动桌面圆柱启用 ContinuousSpeculative，将其接触生成距离从 1 调至 2.5 mm，不改模型、重力、固定步长或抓取授权。其余刚体沿用 ContinuousDynamic。保留原 2 mm 上限，圆柱另加 0.5 mm 门槛，要求刚体受重力、非运动学，结束时已放置且无持有者或绑定。
+- 17cc0294 在 Tools/hoi_handover.py 分列交接连续性、支撑不足的步号和释放后的整手表面距离。归档球和长方体在双向转交及松手前各有一帧不足两指，未见物权断点。圆柱最深负距发生在释放后第 8 步的接收掌，并非转交时。两手各 118 个配对采样步，时间按事件算，截图按协程算，二者不可当成同一时间戳。
+- dFree0Play 左递失败，最小间距 -1.70712 mm。dFree1Edit 35/35，单改 CCD 后 dFree1Play 1/2，左递 -0.89189 mm。增大接触生成距离后 dFree2Play 1/1、dFree3Play 3/3，左递 -0.03719 mm、右递 -0.20842 mm，各有 1 步浅负距，不能宣称全程无穿模。提前撤掌 +0.33857 mm。三条均重叠支撑 25 步，无物权错配。左递第 8 拍截面双向边命中数 8/10 → 2/10 → 0/0，右递最终 0/0。证据见 R2-evidence/cylinder-Free*/edge-counts.json、captures 与 release-audit。Python test_hoi*.py 14/14。
+- 五项日常任务复算归档，正式倒奶 290.4 mL、无洒出，三次切片、三圈后拔盖 48.8 mm、套笔 26.1 mm、双手端盘 291 步双支撑。全部为软件仿真，未替代人工和真机验收。
