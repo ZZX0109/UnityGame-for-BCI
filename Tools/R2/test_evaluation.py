@@ -31,6 +31,22 @@ class Evaluation(unittest.TestCase):
         self.assertIsNone(pairs[0]['longest_ms'])
         self.assertEqual(pairs[1]['longest_ms'],20)
 
+    def test_knife_display_and_solve_require_the_same_pose(self):
+        from audit_task import audit
+        row=frame(7,owner=1,id=605,mode=1,epoch=2,anchorDriftMm=1.,rightGapMm=-6.,
+                  rightSequence=9,dynamicSequence=11,support=3)
+        solve=dict(schema='tracked-knife/1',attempt=1,id=605,step=7,
+                   rightSequence=9,epoch=2,beforeMm=-6.,afterMm=-4.)
+        skin=dict(schema='knife-skin/1',attempt=1,id=605,hand=1,epoch=2,frame=15,
+                  dynamicSequence=11,sequence=9,lastPhysicsStep=7,vertices=100,bladeMm=5.,handleMm=-.2)
+        k=audit([row,solve,skin,dict(skin,frame=16,sequence=10)])['trials'][0]['knife']
+        self.assertEqual(k['incoming']['below_minus_4_5_mm'],1)
+        self.assertEqual(k['solved']['below_minus_4_5_mm'],0)
+        self.assertEqual([x['same_sample_step'] for x in k['visible_vertices']],[7,None])
+        for bad in (dict(epoch=1),dict(id=604),dict(rightSequence=12),dict(beforeMm=0),dict(afterMm=float('nan'))):
+            with self.assertRaises(ValueError): audit([row,{**solve,**bad}])
+        with self.assertRaises(ValueError): audit([row,solve,solve])
+
     def test_second_holder(self):
         for missing in (dict(secondHolder=-1),dict(rightPairs=0),dict(secondHolder=0)):
             r=score([frame(1,**missing)],[label(1)])

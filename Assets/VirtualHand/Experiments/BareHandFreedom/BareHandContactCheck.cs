@@ -81,6 +81,56 @@ namespace Neuralife.VirtualHand
         readonly long[] evidenceSequence={0,0};
         int captureCount;
         Mesh baked;
+        readonly System.Collections.Generic.List<Vector3> skinPoints=new System.Collections.Generic.List<Vector3>();
+        double nextKnifeCheck;
+        [Serializable] sealed class KnifeSkin
+        {
+            public string schema="knife-skin/1";
+            public int attempt,frame,lastPhysicsStep,id,hand,vertices;
+            public long sequence,dynamicSequence,epoch;
+            public float bladeMm,handleMm;
+        }
+        // Use Elena's calibrated BakeMesh convention. The display can
+        // already have a different XR sample from the preceding FixedUpdate.
+        internal static float SkinBoxGapMm(System.Collections.Generic.List<Vector3> points,
+            Transform skin,BoxCollider box)
+        {
+            var t=box.transform;
+            Vector3 size=Vector3.Scale(box.size,t.lossyScale);
+            var half=new Vector3(Mathf.Abs(size.x),Mathf.Abs(size.y),Mathf.Abs(size.z))*.5f;
+            var relative=Matrix4x4.TRS(t.TransformPoint(box.center),t.rotation,Vector3.one).inverse*
+                         skin.localToWorldMatrix;
+            float min=float.PositiveInfinity;
+            for(int i=0;i<points.Count;i++)
+                min=Mathf.Min(min,HandDisplayContacts.BoxGap(relative.MultiplyPoint3x4(points[i]),half,out _));
+            return min*1000;
+        }
+
+        void ObserveKnifeSkin()
+        {
+            if(training==null || training.Mode!=1 || !training.Diagnostics || !captureOnApproach) return;
+            double now=Time.realtimeSinceStartupAsDouble;
+            if(now<nextKnifeCheck) return;
+            nextKnifeCheck=now+.25;
+            var tool=training.Suite.Knife;
+            for(int h=0;h<2;h++)
+            {
+                var input=h==0?Source.Left:Source.Right;
+                var skin=lab.dualArms.VisiblePalm(h==0);
+                if(!skin || !Timely(input,now)) continue;
+                if(!baked) baked=new Mesh();
+                skin.BakeMesh(baked,true);
+                baked.GetVertices(skinPoints);
+                if(skinPoints.Count==0) continue;
+                var parts=tool.Profile.colliders;
+                writer.WriteLine(JsonUtility.ToJson(new KnifeSkin{
+                    attempt=training.Attempt,frame=Time.frameCount,lastPhysicsStep=step,id=tool.Id,
+                    hand=h,vertices=skinPoints.Count,sequence=input.Sequence,epoch=originId+Source.Epoch,
+                    dynamicSequence=Source.DynamicSequence,
+                    bladeMm=SkinBoxGapMm(skinPoints,skin.transform,(BoxCollider)parts[0]),
+                    handleMm=SkinBoxGapMm(skinPoints,skin.transform,(BoxCollider)parts[1])}));
+            }
+        }
         [Serializable] class Skin
         {
             public string schema="bare-skin/2",units="tracking metres",side;
@@ -417,7 +467,7 @@ namespace Neuralife.VirtualHand
             lastDisplay=Source.DynamicSequence;
             writer.WriteLine(JsonUtility.ToJson(Stamp("Dynamic")));
             lab.dualArms.WriteContactFrame(writer,Source.Left,Source.Right,Time.realtimeSinceStartupAsDouble);
-            if(trainingTable) return;
+            if(trainingTable) { ObserveKnifeSkin(); return; }
             CaptureSkin(0,Source.Left);
             CaptureSkin(1,Source.Right);
         }
@@ -433,6 +483,7 @@ namespace Neuralife.VirtualHand
         }
         void ContactStep()
         {
+            training?.ObserveKnifeSolve();
             step++;
             bool moved=space.position!=origin || space.rotation!=rotation || (previousEpoch>=0 && previousEpoch!=Source.Epoch);
             previousEpoch=Source.Epoch;

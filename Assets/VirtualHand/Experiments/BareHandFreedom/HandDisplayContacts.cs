@@ -254,7 +254,7 @@ namespace Neuralife.VirtualHand
         {
             public Vector3 centre,axis;
             public float radius,half;
-            public bool held,sphere;
+            public bool held,sphere,handle;
             public Vector3 boxHalf;
             public Quaternion rotation;
             // A digit wrapping down the side has a single contact branch at the lip.
@@ -266,7 +266,7 @@ namespace Neuralife.VirtualHand
                 float y=Vector3.Dot(v,axis);
                 return Mathf.Abs(y)<half && (v-y*axis).sqrMagnitude>radius*radius*.25f;
             }
-            public float Depth(Vector3 point,float pad,out Vector3 normal,bool wrap=false)
+            public float Depth(Vector3 point,float pad,out Vector3 normal,bool wrap=false,float fingerRadius=0)
             {
                 var v=point-centre;
                 if(sphere)
@@ -278,6 +278,11 @@ namespace Neuralife.VirtualHand
                 {
                     float d=BoxGap(Quaternion.Inverse(rotation)*v,boxHalf,out var n);
                     normal=rotation*n;
+                    // Keep the finger's full capsule at a handle face. The
+                    // vessel rim padding otherwise lifts distal fingers over
+                    // the top. The blade, palm and knuckle margins are separate.
+                    if(handle && fingerRadius>0 && n.y>.7f)
+                        return fingerRadius-d;
                     return pad+.00125f-d;
                 }
                 float y=Vector3.Dot(v,axis);
@@ -324,6 +329,7 @@ namespace Neuralife.VirtualHand
                         var t=part.transform;
                         walls[count++]=new Wall{centre=space.InverseTransformPoint(t.position),
                             rotation=Quaternion.Inverse(space.rotation)*t.rotation,
+                            handle=p==desk.Suite.Knife && part==p.Profile.colliders[1],
                             boxHalf=t.lossyScale*.5f,held=p.Held};
                     }
                 }
@@ -442,7 +448,7 @@ namespace Neuralife.VirtualHand
                             {
                                 Vector3 n=up;
                                 float depth=c==count?floor+s.r+.0008f-Vector3.Dot(root+v,up):
-                                    walls[c].Depth(root+v,pad,out n,f==0 && thumbWrap[c]);
+                                    walls[c].Depth(root+v,pad,out n,f==0 && thumbWrap[c],k>0?s.r:0);
                                 if(depth>0 && c==count && desk.TablePush(space.TransformPoint(root+v),s.r+.0008f)<=0)continue;
                                 if(depth<=.00001f || v.sqrMagnitude<1e-10f)continue;
                                 max=Mathf.Max(max,depth);

@@ -103,6 +103,20 @@ namespace Neuralife.VirtualHand.TrackedTasks
             Quaternion orientation;
             Vector3 offset;
             bool paired,wasThreaded;
+            // One immutable sample until the following physics solve. These
+            // probes measure the result; they never feed ownership or scoring.
+            readonly Vector4[] knifePads;
+            int padCount;
+            internal float SolvedKnifeGapMm()
+            {
+                float best=float.PositiveInfinity;
+                for(int i=0;i<padCount;i++)
+                {
+                    var pad=knifePads[i];
+                    best=Mathf.Min(best,Gap(pad,pad.w,out _));
+                }
+                return best*1000;
+            }
             readonly bool vessel,knife,sphere,board;
             // Only cups have an open, thin sidewall that can roll under the fingers.
             readonly bool cup;
@@ -139,6 +153,7 @@ namespace Neuralife.VirtualHand.TrackedTasks
                 item=p;
                 this.vessel=vessel;
                 this.knife=knife;
+                if(knife) knifePads=new Vector4[5*Probes];
                 sphere=p.Collider is SphereCollider;
                 board=p.Collider is BoxCollider && p.Profile.colliders.Length==1;
                 cup=p.Profile.colliders.Length>2 && vessel;
@@ -327,6 +342,7 @@ namespace Neuralife.VirtualHand.TrackedTasks
             public void Sample(int h,bool valid,Vector3[] tips,float[] radii,Quaternion palm,double time,bool available,bool tray,TrackedDesk desk,Vector3[] chain,Vector3 palmPosition)
             {
                 observationTime=time;
+                if(knife && h==1) padCount=0;
                 var side=(FingerContactHand)h;
                 bool holding=vessel && owner==h;
                 if(holding) { Phase=GripPhase.Held; pressureSupport=false; load=default; }
@@ -403,6 +419,7 @@ namespace Neuralife.VirtualHand.TrackedTasks
                             outside[h,j,k]=false;
                             continue;
                         }
+                        if(knife && h==1) knifePads[padCount++]=new Vector4(point.x,point.y,point.z,radius);
                         float gap=Gap(point,radius,out var normal);
                         min=Mathf.Min(min,gap);
                         if(vessel)
@@ -835,6 +852,7 @@ namespace Neuralife.VirtualHand.TrackedTasks
             if(index<0 || index>=names.Length) return;
             Clear();
             Mode=index;
+            pendingKnife=null;
             Attempt++;
             lastFresh=-1;
             lastObservation[0]=lastObservation[1]=-1;
@@ -993,6 +1011,27 @@ namespace Neuralife.VirtualHand.TrackedTasks
         string status;
         internal long DynamicSequence=-1,LeftSequence=-1,RightSequence=-1,Epoch=-1;
         internal bool Diagnostics;
+        Contact pendingKnife;
+        int knifeStep;
+        [Serializable] sealed class KnifeStep
+        {
+            public string schema="tracked-knife/1";
+            public int attempt,step,id;
+            public long rightSequence,epoch;
+            public float beforeMm,afterMm;
+        }
+        // FixedUpdate observes the previous solve before consuming another
+        // pose. Never compare a moving hand with a different sample's prop.
+        internal void ObserveKnifeSolve()
+        {
+            var c=pendingKnife;
+            pendingKnife=null;
+            if(c==null) return;
+            float gap=c.SolvedKnifeGapMm();
+            if(!float.IsInfinity(gap) && !float.IsNaN(gap))
+                log.WriteLine(JsonUtility.ToJson(new KnifeStep{attempt=Attempt,step=knifeStep,id=c.item.Id,
+                    rightSequence=RightSequence,epoch=Epoch,beforeMm=c.clearance[1]*1000,afterMm=gap}));
+        }
         internal static bool Recent(double received,double now) =>
             received>=0 && now>=received && now<received+.045;
 
@@ -1013,6 +1052,11 @@ namespace Neuralife.VirtualHand.TrackedTasks
             foreach(var c in objects)
             {
                 if((!fresh || stale) && !double.IsNaN(now)) c.ExpireRecovery(now);
+                if(fresh && !stale && tracked[1] && Mode==1 && c.item==Suite.Knife && c.item.Held)
+                {
+                    pendingKnife=c;
+                    knifeStep=step;
+                }
                 c.Drive(c.item==Suite.Lid && Suite.Threaded);
                 recovering|=c.item.Held && c.Phase==Contact.GripPhase.Recovering;
                 c.ShowSupport();

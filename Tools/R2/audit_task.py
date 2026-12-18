@@ -63,10 +63,54 @@ def longest_overlap_ms(keys,steps):
     return longest
 
 
+def knife_evidence(training,solves,skins):
+    """Keep incoming, solved and visible distances separate. Never infer a
+    rendered pose from a physics step, including when it is the latest step."""
+    by_step={r['step']:r for r in training if r['id']==605}
+    samples={}
+    for obs in solves:
+        k=obs['step']
+        row=by_step.get(k)
+        if (row is None or k in samples or not row['fresh'] or row.get('stale') or
+            row['owner']<0 or not row.get('trackedRight') or
+            any(obs[key]!=row[key] for key in ('epoch','id','rightSequence')) or
+            not math.isfinite(obs['afterMm']) or
+            not math.isclose(obs['beforeMm'],row['rightGapMm'],rel_tol=0,abs_tol=.0001)):
+            raise ValueError('invalid or unmatched knife solve')
+        samples[k]=obs
+    def summarize(data,field):
+        if not data:return None
+        worst=min(data,key=lambda r:r[field])
+        return dict(min_mm=worst[field],step=worst['step'],below_minus_4_5_mm=sum(r[field]<-4.5 for r in data))
+    visible=[]
+    for r in skins:
+        if (r['hand'] not in (0,1) or r['id']!=605 or r['vertices']<=0 or
+            not all(math.isfinite(r[k]) for k in ('handleMm','bladeMm'))):
+            raise ValueError('invalid knife display sample')
+        row=by_step.get(r['lastPhysicsStep'])
+        side='rightSequence' if r['hand'] else 'leftSequence'
+        matched=bool(row and r['sequence']>=0 and row['fresh'] and not row.get('stale')
+                     and row.get('trackedRight' if r['hand'] else 'trackedLeft')
+                     and r['sequence']==row[side] and r['epoch']==row['epoch']
+                     and r['dynamicSequence']==row['dynamicSequence'])
+        visible.append(dict(frame=r['frame'],hand=r['hand'],handle_mm=r['handleMm'],blade_mm=r['bladeMm'],
+                            same_sample_step=r['lastPhysicsStep'] if matched else None))
+    return dict(paired_steps=len(samples),incoming=summarize(solves,'beforeMm'),
+                solved=summarize(solves,'afterMm'),visible_vertices=visible)
+
+
 def audit(rows):
     timings=[]
+    solves=defaultdict(list)
+    skins=defaultdict(list)
     sessions=defaultdict(list); radius=0
     for r in rows:
+        if r.get('schema')=='tracked-knife/1':
+            solves[r['attempt']].append(r)
+            continue
+        if r.get('schema')=='knife-skin/1':
+            skins[r['attempt']].append(r)
+            continue
         if r.get('schema')=='training-perf/1':
             timings.append(r)
             continue
@@ -77,6 +121,8 @@ def audit(rows):
             raise ValueError('Requires R2 additive fields, do not combine old/new logs')
         sessions[(r['attempt'],r['mode'])].append(r)
     if not sessions: raise ValueError('No R2 trial rows')
+    if any((attempt,1) not in sessions for attempt in set(solves)|set(skins)):
+        raise ValueError('orphaned knife evidence')
     result=[]
     for (attempt,mode),rs in sorted(sessions.items()):
         steps={}; prev={}; seen=set(); reasons=Counter(); drift=[]; gaps=[]; bad=[]; success=False
@@ -197,7 +243,8 @@ def audit(rows):
                               longest_ms=longest_overlap_ms(samples,steps),peak_mm=depth,
                               peak_step=peak,peak_owner=row['owner'],peak_grip=row.get('grip'),
                               peak_support=row['support']))
-        result.append(dict(fresh_step_loss_fraction=loss,overlap_steps=len(overlap_steps),
+        knife=knife_evidence(rs,solves[attempt],skins[attempt]) if mode==1 else None
+        result.append(dict(knife=knife,fresh_step_loss_fraction=loss,overlap_steps=len(overlap_steps),
                proxy_overlaps=pairs,longest_any_proxy_overlap_ms=longest,attempt=attempt,mode=mode,source=rs[0].get('source','unknown'),steps=len(steps),
                stale_steps=stale_steps,dynamic_to_fixed_ms_p95=pct(ages),dynamic_to_fixed_n=len(ages),
                paused_pour_support=paused_pour_support(rs) if tracked_pour else None,

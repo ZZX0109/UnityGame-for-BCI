@@ -58,6 +58,7 @@ namespace Neuralife.VirtualHand
             desk.Step(step,true,step*Dt);
             step++;
             Physics.Simulate(Dt);
+            desk.ObserveKnifeSolve();
         }
         void Move(BilateralProp left,BilateralProp right,Vector3 at,Quaternion q=default,int digit=1)
         {
@@ -730,6 +731,46 @@ namespace Neuralife.VirtualHand
                 Assert.Less(peak,.005f,"Stationary wrist should not pump energy into the handle");
             }
             finally { Time.fixedDeltaTime=saved; }
+        }
+
+        // The pads intentionally squeeze 4 mm. Measure additional one-sided
+        // depth during steady cross-handle motion and at the first stop.
+        [TestCase(.0017f, false), TestCase(.003f, true)]
+        public void KnifeAcrossGripAndStop(float stride,bool reverse)
+        {
+            desk.Select(1);
+            var grip=s.Knife.Initial+Vector3.right*.045f;
+            for(int i=0;i<12;i++) Move(s.Potato,s.Knife,grip);
+            for(int i=1;i<=60;i++) Move(s.Potato,s.Knife,grip+Vector3.up*(i*.0015f));
+            var handle=desk.Objects[1];
+            Assert.AreSame(s.Knife,handle.item);
+            float cruise=0,stop=0,peak=0,rawCruise=0,rawStop=0;
+            for(int i=0;i<48;i++)
+            {
+                int count=i<20?i+1:reverse?Mathf.Max(0,39-i):20;
+                Move(s.Potato,s.Knife,grip+Vector3.up*.09f+Vector3.forward*(stride*count));
+                // clearance is the incoming observation before Physics.Simulate.
+                // Re-query the very same probes against the solved body.
+                float incoming=-handle.clearance[1]*1000;
+                float depth=-handle.SolvedKnifeGapMm();
+                peak=Mathf.Max(peak,incoming);
+                if(i>=4 && i<20 || reverse && i>=24 && i<40)
+                {
+                    rawCruise=Mathf.Max(rawCruise,incoming);
+                    cruise=Mathf.Max(cruise,depth);
+                }
+                if(i>=(reverse?40:20))
+                {
+                    rawStop=Mathf.Max(rawStop,incoming);
+                    stop=Mathf.Max(stop,depth);
+                }
+                Assert.LessOrEqual(depth,4.5f,"post-solve, including the reversal tick");
+            }
+            Debug.Log($"Handle {stride*1000:F1} mm/tick reverse={reverse} peak={peak:F3} incomingCruise={rawCruise:F3} incomingStop={rawStop:F3} cruise={cruise:F3} stop={stop:F3}");
+            Assert.Zero(s.SliceThicknessesM.Count);
+            Assert.Less(peak,8f,"incoming 8 mm pad centre inside handle");
+            Assert.LessOrEqual(cruise,4.5f);
+            Assert.LessOrEqual(stop,4.5f);
         }
 
         [Test] public void ThreeSeparateBladeStrokes()

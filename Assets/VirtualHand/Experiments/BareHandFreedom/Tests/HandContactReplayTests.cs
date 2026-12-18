@@ -108,6 +108,125 @@ namespace Neuralife.VirtualHand.Tests
             yield return new ExitPlayMode();
         }
 
+        [UnityTest]
+        public IEnumerator KnifeDisplayWithSyntheticJoints()
+        {
+            yield return new EnterPlayMode();
+            EditorSceneManager.LoadSceneInPlayMode(
+                "Assets/VirtualHand/Experiments/BareHandFreedom/BareHandContactCheck.unity",
+                new LoadSceneParameters(LoadSceneMode.Single));
+            yield return null;
+            var check=Object.FindObjectOfType<BareHandContactCheck>();
+            var space=check.space;
+            var rig=check.lab.dualArms;
+            var head=rig.TrackingHead;
+            var table=GameObject.CreatePrimitive(PrimitiveType.Cube);
+            table.transform.localScale=new Vector3(.9f,.05f,.52f);
+            table.transform.SetPositionAndRotation(space.TransformPoint(head.position+new Vector3(0,-.405f,.49f)),space.rotation);
+            var desk=new TrackedTasks.TrackedDesk(table.GetComponent<BoxCollider>(),TextWriter.Null,1);
+            var knife=desk.Suite.Knife;
+            var palm=new BareHandJointFrame();
+            var empty=new BareHandJointFrame();
+            var baked=new Mesh();
+            var points=new List<Vector3>();
+            var camera=new GameObject("Knife witness").AddComponent<Camera>();
+            camera.enabled=false;
+            var centre=knife.Profile.colliders[1].transform.position;
+            var output=Environment.GetEnvironmentVariable("NEURALIFE_R2_TEST_TRACES");
+            rig.ShowShortWrists();
+            float minimum=float.PositiveInfinity,worstHover=0;
+            try
+            {
+                // Same right-hand joint stream in both passes. The control pass
+                // provides unconstrained FK for comparison, with no prop writes.
+                for(int jCase=0;jCase<6;jCase++)
+                for(int pass=0;pass<2;pass++)
+                {
+                    bool left=(jCase&1)==1;
+                    float mirror=left?-1:1;
+                    bool bladeCase=jCase>=4;
+                    var focus=knife.Profile.colliders[bladeCase?0:1].transform.position;
+                    rig.Desk=pass==0?null:desk;
+                    float grip=float.PositiveInfinity,blade=float.PositiveInfinity;
+                    for(int t=0;t<=20;t++)
+                    {
+                        palm.BeginFrame(jCase*2+pass+t*.02);
+                        var wrist=space.InverseTransformPoint(focus)+new Vector3(.023f*mirror,.054f-.002f*t,jCase==2 || jCase==3?-.127f:-.145f);
+                        void Joint(int index,float x,float y,float z) =>
+                            palm.SetJoint(XRHandJointIDUtility.FromIndex(index),new Pose(
+                                wrist+new Vector3(mirror*x,y,z)*.001f,Quaternion.identity));
+                        Joint(0,0,0,0); Joint(1,0,0,42);
+                        for(int j=0;j<4;j++) Joint(2+j,-29-j*11,-7-j*3,20+19*j);
+                        for(int f=0;f<4;f++)
+                        for(int j=0;j<5;j++)
+                            Joint(6+5*f+j,-23+22*f,0,j==0?30:82+(j-1)*(f==3?19:24));
+                        rig.Apply(left?palm:empty,left?empty:palm,head);
+                        var skin=rig.VisiblePalm(left);
+                        Assert.True(skin,"Elena hand did not bind");
+                        skin.BakeMesh(baked,true);
+                        baked.GetVertices(points);
+                        Assert.Greater(points.Count,100);
+                        if(t==20)
+                        {
+                            // Cross-check the world-space witness against bind poses
+                            // instead of trusting mesh scale or a camera projection.
+                            var mesh=skin.sharedMesh;
+                            var source=mesh.vertices;
+                            var binds=mesh.bindposes;
+                            var bones=skin.bones;
+                            var weights=mesh.boneWeights;
+                            float worst=0;
+                            for(int i=0;i<points.Count;i+=13)
+                            {
+                                Vector3 Bind(int j)=>bones[j].localToWorldMatrix.MultiplyPoint3x4(
+                                    binds[j].MultiplyPoint3x4(source[i]));
+                                var w=weights[i];
+                                var pos=Bind(w.boneIndex0)*w.weight0+Bind(w.boneIndex1)*w.weight1+
+                                    Bind(w.boneIndex2)*w.weight2+Bind(w.boneIndex3)*w.weight3;
+                                worst=Mathf.Max(worst,(skin.transform.TransformPoint(points[i])-pos).magnitude);
+                            }
+                            Debug.Log($"Knife scale {skin.transform.lossyScale:F3} max bind error {worst*1000:F4} mm");
+                            Assert.Less(worst,.0001f);
+                        }
+                        float Gap(int part)=>BareHandContactCheck.SkinBoxGapMm(points,skin.transform,
+                            (BoxCollider)knife.Profile.colliders[part]);
+                        blade=Mathf.Min(blade,Gap(0));
+                        grip=Mathf.Min(grip,Gap(1));
+                    }
+                    Debug.Log($"Knife skin case={jCase} pass={pass} blade={blade:F3} grip={grip:F3} mm");
+                    if(jCase==0 && !string.IsNullOrEmpty(output))
+                    {
+                        Directory.CreateDirectory(output);
+                        var offset=space.TransformDirection(new Vector3(.45f,.038f,.022f));
+                        camera.transform.SetPositionAndRotation(centre+offset,Quaternion.LookRotation(-offset,space.up));
+                        camera.clearFlags=CameraClearFlags.SolidColor;
+                        camera.backgroundColor=new Color(.09f,.13f,.17f);
+                        camera.orthographic=true;
+                        camera.orthographicSize=.11f;
+                        camera.nearClipPlane=.01f;
+                        SaveFrame(camera,Path.Combine(output,"knife-"+pass+".png"));
+                    }
+                    if(pass==0) Assert.Less(Mathf.Min(grip,blade),0,"counterexample missed the tool");
+                    else
+                    {
+                        minimum=Mathf.Min(minimum,Mathf.Min(grip,blade));
+                        if(!bladeCase) worstHover=Mathf.Max(worstHover,grip);
+                    }
+                }
+            }
+            finally
+            {
+                rig.Desk=null;
+                desk.Dispose();
+                Object.Destroy(baked);
+                Object.Destroy(table);
+                Object.Destroy(camera.gameObject);
+            }
+            yield return new ExitPlayMode();
+            Assert.GreaterOrEqual(minimum,-.5f,"visible vertex inside tool (mm)");
+            Assert.LessOrEqual(worstHover,2f,"visible finger above handle (mm)");
+        }
+
         static void Capture(Camera camera, Transform space, Sample sample, string prefix)
         {
             Vector3 Joint(XRHandJointID id) => space.TransformPoint(sample.tracked[id.ToIndex()].position);
@@ -127,6 +246,11 @@ namespace Neuralife.VirtualHand.Tests
             camera.orthographicSize = 0.116f;
             camera.nearClipPlane = 0.01f;
             camera.farClipPlane = 1f;
+            SaveFrame(camera,prefix+"-"+sample.frame+".png");
+        }
+
+        static void SaveFrame(Camera camera,string path)
+        {
             var target = RenderTexture.GetTemporary(800, 600, 24);
             var image = new Texture2D(800, 600, TextureFormat.RGB24, false);
             var prior = RenderTexture.active;
@@ -137,7 +261,7 @@ namespace Neuralife.VirtualHand.Tests
                 RenderTexture.active = target;
                 image.ReadPixels(new Rect(0, 0, 800, 600), 0, 0);
                 image.Apply();
-                File.WriteAllBytes(prefix + "-" + sample.frame + ".png", image.EncodeToPNG());
+                File.WriteAllBytes(path, image.EncodeToPNG());
             }
             finally
             {
