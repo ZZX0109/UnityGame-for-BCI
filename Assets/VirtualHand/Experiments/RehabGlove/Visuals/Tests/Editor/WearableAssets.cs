@@ -25,6 +25,7 @@ namespace Neuralife.VirtualHand.RehabGlove
                 Assert.IsFalse(r.enabled);
                 Assert.IsTrue(r.bones.SequenceEqual(body.bones));
                 Assert.AreEqual(w,r.rootBone);
+                Assert.AreEqual(body.quality,r.quality);
                 Assert.AreEqual(Vector3.one,bind.transform.localScale);
                 Assert.AreEqual(3,bind.GetComponentsInChildren<Component>(true).Length);
                 var m=r.sharedMesh;

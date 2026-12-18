@@ -37,7 +37,7 @@ public class GloveExperienceTests
                 foreach(int task in new[]{0,2,3}){
                     Click("Task"+task);
                     float gap=float.PositiveInfinity;
-                    int at=0,zone=0;
+                    int at=0,zone=0,vertex=0;
                     var zones=r.sharedMesh.colors32;
                     for(int k=0;k<=20;k++){
                         float x=k*.05f,y=task==2?0:x;
@@ -49,10 +49,10 @@ public class GloveExperienceTests
                         for(int j=0;j<v.Length;j++){
                             if(!target.TryProject(r.transform.TransformPoint(v[j]),out var sample))Assert.Fail("target");
                             if(sample.SignedDistanceM>=gap)continue;
-                            gap=sample.SignedDistanceM;at=k;zone=zones[j].a/32;
+                            gap=sample.SignedDistanceM;at=k;zone=zones[j].a/32;vertex=j;
                         }
                     }
-                    Debug.Log($"WEAR {hand} {(Exercise)task} min_mm={gap*1000:F3} step={at} zone={zone}");
+                    Debug.Log($"WEAR {hand} {(Exercise)task} min_mm={gap*1000:F3} step={at} zone={zone} vertex={vertex} swatch={zones[vertex].r}");
                     worst=Mathf.Min(worst,gap);
                 }
             }
