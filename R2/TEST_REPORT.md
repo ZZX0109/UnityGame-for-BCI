@@ -60,3 +60,7 @@ pReturnEdit 60/60、pReturnPlay 3/3，Python 13/13。simReturn-detailed.json 有
 
 ## 桌面 9525ff20
 dGuard4Edit 43/43，dGuard5Play 2/2，test_hoi_recorder 6/6。低位反例在 dGuardPlay 中通过，其他两项早期失败。详见桌面 R2/DESKTOP.md 与本地 pour-final.json、desk-pour/mesh。正式 264 mL、洒出 0，第 2186 步完成一次。新正式与练习轨迹均无对侧穿入，低位反例阻挡 348 步，入杯 0。真实手控未跑。
+
+## 16:39 定时复核
+dLip2Edit 45/45、dLip2Play 5/5，0 跳过。正式搬移段仍与对侧壶交叉 77 步。添加逐步断言，dLip3Play 0/2，25 mm 拱高触及腕偏转限位。保持原限位，测试改为从侧面接近再平移，dLip4Play 2/2。九份日志的编译错误和常见异常模式均未命中。五项倒奶用例按最终有效结果为 5 过、0 败、0 未跑，重跑不累加。正式 250.8 mL、洒出 0，遮挡 32 步未记量。
+测试与失败归档见 r2/desktop-tasks 的 R2/DESKTOP.md。Python 7/7。未将累计重跑算成额外覆盖。

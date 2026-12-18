@@ -16,3 +16,5 @@ r2/eeg-intent 的 R2/EEG.md 说明输入生成。NEURALIFE_R2_INPUTS 指向本�
 
 ## 当前唯一推荐 B
 本地 R2-evidence/TrainingReturn.apk，SHA256 84F1307892FB78F1ED83EC9BD62201BDDC218F0A62314D16FC7ECDE3E62320EF。包名同 A，arm64-v8a，v2 验签通过。前几版仅供对照。未安装到头显。测试前先备份现场记录，保持配对条件一致。
+
+- 本轮流线和皮肤检查只在 WinEditor 合成腕指输入复测。PICO 候选未换包。RH5、手套和桌面 R2Replay 文件一致，来源仍是模拟或历史数据，未发设备命令。
