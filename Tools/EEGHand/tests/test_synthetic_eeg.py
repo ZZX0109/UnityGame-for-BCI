@@ -1,4 +1,5 @@
 import json
+import sys
 import tempfile
 import unittest
 from argparse import Namespace
@@ -6,6 +7,9 @@ from pathlib import Path
 
 import numpy as np
 
+HERE = Path(__file__).resolve().parent
+SYNTHETIC = HERE.parent / "Synthetic"
+sys.path.insert(0, str(SYNTHETIC if SYNTHETIC.is_dir() else HERE))
 import eeg_simulator as simulator
 
 
