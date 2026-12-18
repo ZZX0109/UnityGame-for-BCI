@@ -119,6 +119,19 @@ class Evaluation(unittest.TestCase):
         self.assertIsNone(audit(rows[:1])['trials'][0]['fresh_interval_p95_ms'])
         self.assertEqual(audit(rows)['trials'][0]['fresh_interval_p95_ms'],20)
 
+    def test_unknown_release_and_subsequent_owner_cannot_receive_credit(self):
+        for mode,obj in ((0,601),(1,605),(2,607)):
+            def sample(k,h,**kw):
+                return frame(k,h,mode=mode,id=obj,secondHolder=-1,**kw)
+            annotation={**label(3,0,visible_release_step='2'),'mode':mode,'id':obj}
+            opened=sample(3,-1,releaseReason='opened')
+            for mid in (sample(2,-1),sample(2,-1,releaseReason='unknown'),sample(2,1,support=3),
+                        sample(2,-1,releaseReason='opened',stale=True)):
+                r=score([sample(1,0),mid,opened],[annotation])
+                self.assertEqual((r['missed_releases'],r['release_n']),(1,0))
+            r=score([sample(1,0),sample(2,0),opened],[annotation])
+            self.assertEqual((r['release_n'],r['release_p95_ms']),(1,20))
+
     def test_lost_then_fresh(self):
         for why in ('tracking_lost','host_unconfirmed','opposition_lost','spring_drift'):
             result=score([frame(1),frame(2,-1,releaseReason=why),frame(3,-1)],

@@ -64,13 +64,17 @@ def score(rows,labels):
                 raise ValueError('active release must follow a held sample')
             # Only the first unbind transition counts. A later fresh frame
             # cannot reclassify a slip or lost tracking as intentional.
-            first_free=next((k for k in range(int(release),s+1)
-                             if index.get((a,m,k,i),{}).get('owner')==-1),None)
+            changed=next((k for k in range(int(release),s+1)
+                          if index.get((a,m,k,i),{}).get('owner')!=before['owner']),None)
+            # Modes 0-2 explicitly classify opening. Pen/tray currently only
+            # provide the independent video label and the unbind transition.
+            accepted_reasons=('opened',) if m in (0,1,2) else (None,'','opened')
             releases.append(latency(index,a,m,i,int(release),s,
-                lambda v:v['step']==first_free and v.get('secondHolder',-1)==-1 and v['fresh'] and
+                lambda v:v['step']==changed and v['owner']==-1 and v.get('secondHolder',-1)==-1 and
+                v['fresh'] and not v.get('stale',False) and
                 v['trackedLeft' if before['owner']==0 else 'trackedRight'] and
                 (before.get('secondHolder',-1)<0 or v['trackedLeft'] and v['trackedRight']) and
-                v.get('releaseReason') not in ('tracking_lost','spring_drift','crossed_solid','support_timeout','host_unconfirmed','opposition_lost') and
+                v.get('releaseReason') in accepted_reasons and
                 not v['scorePaused']))
     if not seen: raise ValueError('no annotations')
     tp,fp,fn=(counts[k] for k in ('tp','fp','fn'))
