@@ -581,7 +581,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         static Vector3 Up(BilateralProp p) => p.Rotation * Vector3.up;
         static Vector3 Top(BilateralProp p) => p.Position + Up(p)*(p.Size.y*.5f);
         static bool Pair(BilateralProp a,BilateralProp b) =>
-            a.Held && b.Held && a.Holder.HasValue && b.Holder.HasValue && a.Holder!=b.Holder;
+            a.Held && b.Held && a.Holder.HasValue && b.Holder.HasValue && a.Holder!=b.Holder &&
+            (a.SupportMask & (a.SupportMask-1) & 31)!=0 && (b.SupportMask & (b.SupportMask-1) & 31)!=0;
 
         void TickPourMilk()
         {
@@ -601,11 +602,16 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 MilkInCupL+=received;
                 MilkSpilledL+=amount-received;
                 if(BothSupported && amount>0) ValidPourSeconds+=amount/PourFlowRateLPerSecond;
-                PourSuccess=(Practice || PourQuality) && Mathf.Abs(MilkInCupL-CupCapacityL*TargetFillFraction)<=SuccessHalfWindowL;
+                PourSuccess=Practice && Mathf.Abs(MilkInCupL-CupCapacityL*TargetFillFraction)<=SuccessHalfWindowL;
             }
+            if(!Practice && !PourSuccess && BothSupported && !flowing && PourQuality &&
+                Mathf.Abs(MilkInCupL-CupCapacityL*TargetFillFraction)<=SuccessHalfWindowL)
+                PourSuccess=true;
             if(!PourSuccess && MilkInCupL>0 && !(inside && flowing)) PourPausedMidway=true;
             string reason=PourSuccess?"完成":!Practice && PourInterrupted?"支撑中断，请重试":
-                !Practice && MilkSpilledL>SpillLimitL?"洒出超限，请重试":!flowing?"暂停":inside?"入杯":"偏离杯口";
+                !Practice && MilkSpilledL>SpillLimitL?"洒出超限，请重试":!Practice && MilkInCupL>CupCapacityL*TargetFillFraction+SuccessHalfWindowL?"过量，请重试":
+                !Practice && flowing && MilkInCupL>=CupCapacityL*TargetFillFraction-SuccessHalfWindowL?"回正奶壶":
+                !flowing?"暂停":inside?"入杯":"偏离杯口";
             StatusLine=$"入杯 {MilkInCupL*1000:F0} / 200–300 mL　洒出 {MilkSpilledL*1000:F0} mL　"+
                 (Practice?"":$"上限 {SpillLimitL*1000:F0} mL　双手 {ValidPourSeconds:F1}s　")+reason;
         }
@@ -628,13 +634,13 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             {
                 var dq=rel*Quaternion.Inverse(_relativeLid);
                 float change=Mathf.DeltaAngle(0,2*Mathf.Atan2(dq.y,dq.w)*Mathf.Rad2Deg);
-                if(Mathf.Abs(change)<120) LidTurnProgress+=change/360f;
+                if(Mathf.Abs(change)<120) LidTurnProgress=Mathf.Max(0,LidTurnProgress-change/360f);
                 _lidUnlocked=LidTurnProgress>=LidRequiredTurns-.00001f;
             }
             _relativeLid=rel;
             _hasLid=seated;
             StatusLine=$"{LidTurnProgress:F2} / 3 圈  {rise*1000:F1} mm  "+
-                (LidLiftedOff?"完成":!stabilised?"左手握侧柄，右手握盖":!coaxial?"保持同轴":_lidUnlocked?"已解锁，请上提":"保持贴合旋转");
+                (LidLiftedOff?"完成":!stabilised?"左手握侧柄，右手握盖":!coaxial?"保持同轴":_lidUnlocked?"已解锁，请上提":"俯视逆时针转，可松手换握");
         }
 
         void TickCapPen()
