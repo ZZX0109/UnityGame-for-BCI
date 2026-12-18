@@ -7,6 +7,16 @@ from r2_moving import alignment, objects, sample_at, motion, tapped_features, mo
 
 
 class MovingTests(unittest.TestCase):
+    def test_actual_observations_survive_dropouts(self):
+        t=np.array([0.,.25,.35,.45,.550001])
+        v=np.arange(len(t),dtype=float)[:,None]
+        np.testing.assert_array_equal(sample_at(t,v,t),v)
+        q=np.array([-.01,.2,.4,.5,.56])
+        np.testing.assert_allclose(sample_at(t,v,q).ravel(),[np.nan,np.nan,2.5,np.nan,np.nan])
+        for bad in (t[::-1],np.array([0.,0.,.1,.15,.2]),t*np.nan):
+            with self.assertRaisesRegex(ValueError,'invalid motion'):
+                sample_at(bad,v,q)
+
     def test_no_future_data_or_negative_indices(self):
         x=np.arange(200.)[None,:]
         q=np.array([1.])

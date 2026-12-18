@@ -112,10 +112,20 @@ def eeg(edf):
 
 def sample_at(t,values,q):
     # Never interpolate across a dropout or extrapolate a target.
+    if (t.ndim!=1 or len(t)<2 or len(values)!=len(t) or
+            not np.isfinite(t).all() or np.any(np.diff(t)<=0)):
+        raise ValueError('invalid motion timestamps')
     j=np.searchsorted(t,q).clip(1,len(t)-1)
     dt=t[j]-t[j-1]
     y=values[j-1]+((q-t[j-1])/dt)[:,None]*(values[j]-values[j-1])
-    y[(q<t[0])|(q>t[-1])|(dt>.1)]=np.nan
+    # At either endpoint an actual sample exists even across a long outage.
+    # Optical stamps are in microseconds. Absorb sub-nanosecond roundoff
+    # at the inclusive 100 ms interpolation limit, never a missing sample.
+    gap=(dt>.1+1e-10) & (q!=t[j]) & (q!=t[j-1])
+    y[(q<t[0])|(q>t[-1])|gap]=np.nan
+    for idx in (j-1,j):
+        exact=q==t[idx]
+        y[exact]=values[idx[exact]]
     return y
 
 
