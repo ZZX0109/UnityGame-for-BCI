@@ -167,6 +167,12 @@ namespace Neuralife.VirtualHand.Tests
         public void RelativeTurnsThenLift(bool whole)
         {
             s.SelectTask(BilateralTaskId.UnscrewLid);
+            var thread=s.Jar.Root.GetComponent<HingeJoint>();
+            Assert.IsNull(s.Lid.Root.GetComponent<Joint>());
+            Assert.AreSame(s.Lid.Body,thread.connectedBody);
+            Assert.True(thread.enableCollision && s.Jar.Body.useGravity && s.Lid.Body.useGravity);
+            Assert.Less(Vector3.Distance(s.Jar.Root.transform.TransformPoint(thread.anchor),
+                s.Lid.Root.transform.TransformPoint(thread.connectedAnchor)),.00001f);
             Pair(s.Jar,s.Lid);
             for(int i=0;i<=72;i++)
             {
@@ -179,6 +185,10 @@ namespace Neuralife.VirtualHand.Tests
             s.Lid.Root.transform.position+=Vector3.up*.041f;
             Tick();
             Assert.AreEqual(!whole,s.LidLiftedOff);
+            Assert.AreEqual(whole,s.Jar.Root.GetComponent<HingeJoint>()!=null);
+            s.ResetTask();
+            Assert.AreEqual(1,s.Jar.Root.GetComponents<HingeJoint>().Length);
+            Assert.Zero(s.LidTurnProgress);
         }
 
         [Test] public void SideGripRequiresConnectedBottleAndUnlockBeforeLift()

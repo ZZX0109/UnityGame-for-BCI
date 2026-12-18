@@ -139,7 +139,21 @@ namespace Neuralife.VirtualHand.PlayTests
                 start=dest;
                 initial=attitude;
             }
-            yield return new WaitForSeconds(.35f);
+            if(id==608)
+            {
+                // A render-time delay can expire before the rate-limited arm
+                // reaches the clearance pose. Closing early catches the shaft
+                // on one side and correctly stops the wrist at the skin limit.
+                int stable=0;
+                for(int k=0;k<80 && stable<3;k++)
+                {
+                    yield return Tick;
+                    stable=Vector3.Distance(w.position,goal)<.001f && Quaternion.Angle(w.rotation,q)<1f
+                        ? stable+1 : 0;
+                }
+                Assert.AreEqual(3,stable,"Pen approach did not settle before closing");
+            }
+            else yield return new WaitForSeconds(.35f);
             if(id==11 || id==12)
             {
                 var shape=id==11?ManualGripPose.Tripod:ManualGripPose.Pinch;
@@ -533,9 +547,13 @@ namespace Neuralife.VirtualHand.PlayTests
             }
             approach=lid.position+Quaternion.AngleAxis(arc,Vector3.up)*reach;
             attitude=Quaternion.AngleAxis(arc,Vector3.up)*attitude;
+            // With a constrained cap, approach the two lateral faces instead
+            // of relying on a loose lid to settle into the index pad.
+            var seatOffset=Quaternion.AngleAxis(startYaw,Vector3.up)*V(-79,-69.15f,107.8f);
+            var seated=lid.position-seatOffset;
             for(int j=1;j<=10;j++)
             {
-                Aim(Side.Right,approach+V(0,-1.59f*j,0),attitude);
+                Aim(Side.Right,Vector3.Lerp(approach,seated,j*.1f),attitude);
                 for(int k=0;k<4;k++) yield return Tick;
             }
             for(int n=0;n<12;n++) yield return Tick;
@@ -578,7 +596,7 @@ namespace Neuralife.VirtualHand.PlayTests
                     for(int n=0;n<(j==10||j==0?21:6);n++) yield return Tick;
                 }
                 lab.contactDriver.ManualIntent[1]=true;
-                var aim=lid.position-Quaternion.AngleAxis(startYaw,Vector3.up)*V(-79,-69.55f,107.4f);
+                var aim=lid.position-seatOffset;
                 for(int k=1;k<=6;k++)
                 {
                     Aim(Side.Right,aim+V(0,(6-k)*2,0),initial);

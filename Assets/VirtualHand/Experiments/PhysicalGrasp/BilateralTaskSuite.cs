@@ -158,6 +158,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         // ---- task 3: unscrew lid ----
         public BilateralProp Jar,JarGrip;
         FixedJoint jarLink;
+        HingeJoint _lidThread;
         public BilateralProp Lid;
         public float LidTurnProgress; // cumulative signed turns
         public bool LidLiftedOff;
@@ -466,6 +467,23 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 prop.Body.position=prop.Initial;
                 prop.Body.rotation=prop.InitialRotation;
             }
+            // Match the tracked task: the seated cap can rotate on its own
+            // axis but cannot skate across the jar between regrips. Neither
+            // body is attached to the desk or to an unauthorised hand.
+            if(ActiveTask==BilateralTaskId.UnscrewLid && !_lidThread)
+            {
+                // Keep the assembly joint on the jar, like the side grip.
+                // The executor rejects pre-existing joints on a grasp target.
+                _lidThread=Jar.Root.AddComponent<HingeJoint>();
+                _lidThread.connectedBody=Lid.Body;
+                _lidThread.axis=Vector3.up;
+                _lidThread.autoConfigureConnectedAnchor=false;
+                _lidThread.anchor=Vector3.up*(Jar.Size.y*.5f);
+                _lidThread.connectedAnchor=Vector3.down*(Lid.Size.y*.5f);
+                _lidThread.enableCollision=true;
+                _lidThread.enablePreprocessing=false;
+                Lid.Body.solverIterations=Jar.Body.solverIterations=12;
+            }
             if(Holder.Root.activeSelf && !holderLink)
             {
                 holderLink=Potato.Root.AddComponent<FixedJoint>();
@@ -694,6 +712,12 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 float change=Mathf.DeltaAngle(0,2*Mathf.Atan2(dq.y,dq.w)*Mathf.Rad2Deg);
                 if(Mathf.Abs(change)<120) LidTurnProgress=Mathf.Max(0,LidTurnProgress-change/360f);
                 _lidUnlocked=LidTurnProgress>=LidRequiredTurns-.00001f;
+                if(_lidUnlocked && _lidThread)
+                {
+                    if(Application.isPlaying) UnityEngine.Object.Destroy(_lidThread);
+                    else UnityEngine.Object.DestroyImmediate(_lidThread);
+                    _lidThread=null;
+                }
             }
             _relativeLid=rel;
             _hasLid=seated;
