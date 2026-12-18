@@ -72,8 +72,21 @@ def render_intervals(rows):
     last=None
     periods=[]
     active=[]
+    single=[]
+    catchup=[]
+    captures=[]
+    mesh=[]
     gaps=0
     for row in rows:
+        if row.get('kind')=='capture_cost':
+            start,end,obj=row['begin'],row['end'],row['meshMs']
+            elapsed=1000*(end-start)
+            if (not all(math.isfinite(v) for v in (start,end,obj)) or
+                    start<0 or elapsed<0 or not 0<=obj<=elapsed+1e-6):
+                raise ValueError('invalid capture timing')
+            captures.append(elapsed)
+            mesh.append(obj)
+            continue
         if row.get('kind')!='render':
             continue
         t,frame,step=row['t'],row['frame'],row['step']
@@ -87,11 +100,17 @@ def render_intervals(rows):
                 periods.append(ms)
                 if step>last[2]:
                     active.append(ms)
+                    (single if step-last[2]==1 else catchup).append(ms)
             else:
                 gaps+=frame-last[1]-1
         last=t,frame,step
     return dict(late_intervals=len(periods),missing_render_frames=gaps if last else 'N/A',
                 late_ms_p95=q(periods,.95),late_ms_max=q(periods,1),
+                single_step_n=len(single),single_step_ms_p95=q(single,.95),
+                catchup_n=len(catchup),catchup_ms_p95=q(catchup,.95),
+                capture_count=len(captures),capture_ms_p95=q(captures,.95),
+                capture_mesh_ms_p95=q(mesh,.95),
+                capture_images_ms_p95=q([max(0,c-m) for c,m in zip(captures,mesh)],.95),
                 late_with_physics_n=len(active),late_with_physics_ms_p95=q(active,.95),
                 late_over_20ms=sum(ms>20+1e-6 for ms in periods) if periods else 'N/A',
                 late_over_20ms_wall_pct=round(100*sum(ms for ms in periods if ms>20+1e-6)
@@ -136,7 +155,7 @@ def run(folder):
                     refusals[event["Hand"],event["ObjectId"],event["FixedStepIndex"]].append(
                         (event["Finger"],reason))
                 continue
-            if not any(token in line for token in ('"kind":"skin"','"kind":"input"','"kind":"render"','"kind":"step_cost"',
+            if not any(token in line for token in ('"kind":"skin"','"kind":"input"','"kind":"render"','"kind":"step_cost"','"kind":"capture_cost"',
                         '"kind":"overlay_draw"','"kind":"ui_repaint"','"RecordKind":"grasp_transition"',
                         '"RecordKind":"surface_observation"')):
                 continue

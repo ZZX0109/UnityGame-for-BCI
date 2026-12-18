@@ -60,12 +60,13 @@ namespace Neuralife.VirtualHand.PlayTests
         // Closed-loop software input, never a device success or an object pose writer.
         [UnityTest] public IEnumerator PourWithWristAndFingerInput()=>Pour(true);
         [UnityTest] public IEnumerator SimultaneousCupAndJug()=>Pour(false);
+        [UnityTest] public IEnumerator FormalPourTraceOnly()=>Pour(false,traceOnly:true);
         [UnityTest] public IEnumerator PourCrossingOtherHand()=>Pour(false,true);
         [UnityTest] public IEnumerator ExcessiveTiltCannotScore()=>Pour(false,excess:true);
         [UnityTest] public IEnumerator HoldingHandOverMouthBlocksPour()=>Pour(false,obstructed:true);
         [UnityTest] public IEnumerator HigherStreamStillHitsHand()=>Pour(false,obstructed:true,mouthHeightMm:12);
         [UnityTest] public IEnumerator JugBottomAgainstKnucklesStopsBeforeFlow()=>Pour(false,obstructed:true,mouthHeightMm:-15);
-        IEnumerator Pour(bool practice,bool crossing=false,bool excess=false,bool obstructed=false,int mouthHeightMm=0)
+        IEnumerator Pour(bool practice,bool crossing=false,bool excess=false,bool obstructed=false,int mouthHeightMm=0,bool traceOnly=false)
         {
             yield return EditorSceneManager.LoadSceneInPlayMode(
                 "Assets/VirtualHand/Experiments/PhysicalGrasp/PhysicalGraspLab.unity",
@@ -77,6 +78,7 @@ namespace Neuralife.VirtualHand.PlayTests
             yield return new WaitForSeconds(1.2f);
             Assert.True(lab.ManualContactReady);
             var rec=lab.GetComponent<HoiRecorder>();
+            rec.TraceOnly=traceOnly;
             rec.Begin(System.IO.Path.GetFullPath("evidence/HOI/pour-"+System.DateTime.UtcNow.ToString("HHmmss")),"SyntheticDesktop");
             const SeatedHandSide side=SeatedHandSide.Right;
             var wrist=lab.ManualWrist(side);

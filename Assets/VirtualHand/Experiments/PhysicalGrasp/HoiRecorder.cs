@@ -456,9 +456,23 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 previousFrameGcBytes=Time.frameCount>firstFrame && frameGc.Valid && frameGc.Count>0 ? frameGc.LastValue : -1}));
         }
 
+#if UNITY_EDITOR
+        public bool TraceOnly { get; set; }
+#endif
+        [Serializable] class CaptureCost
+        {
+            public string kind="capture_cost",key;
+            public int frame,step;
+            public double begin,end,meshMs;
+        }
+
         public void Capture(string label)
         {
             if(output==null || !lab.ManualContactReady) return;
+#if UNITY_EDITOR
+            if(TraceOnly) return;
+#endif
+            var cost=new CaptureCost{step=lab.ManualStep,frame=Time.frameCount,begin=Time.realtimeSinceStartupAsDouble};
             string key=$"{lab.ManualStep:D5}-{Time.frameCount:D5}-{++seq:D2}-{label}";
             var dir=Path.Combine(folder,"captures");
             Directory.CreateDirectory(dir);
@@ -481,6 +495,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 using(var file=new StreamWriter(path+"-"+side+".obj")) Export(file,mesh,skin.transform,ref offset);
                 Destroy(mesh);
             }
+            cost.key=key;
+            cost.meshMs=1000*(Time.realtimeSinceStartupAsDouble-cost.begin);
             var backup=RenderTexture.active;
             var active=Overlay;
             var cam=new GameObject("HOI capture").AddComponent<Camera>();
@@ -541,6 +557,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 Destroy(cam.gameObject);
                 Destroy(pixels);
             }
+            cost.end=Time.realtimeSinceStartupAsDouble;
+            output.WriteLine(JsonUtility.ToJson(cost));
         }
         static void Export(StreamWriter f,Mesh mesh,Transform transform,ref int first)
         {

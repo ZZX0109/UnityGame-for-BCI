@@ -33,6 +33,20 @@ class RecorderTests(unittest.TestCase):
         for invalid in (a,dict(b,t=.1),dict(b,t=float('nan')),dict(b,step=9)):
             with self.assertRaises(ValueError): render_intervals([a,invalid])
 
+    def test_capture_cost_does_not_count_as_an_extra_render(self):
+        a=dict(kind="render",frame=1,t=1,step=3)
+        shot=dict(kind="capture_cost",begin=1.002,end=1.04,meshMs=6)
+        b=dict(a,frame=2,t=1.05,step=4)
+        c=dict(a,frame=3,t=1.09,step=6)
+        stats=render_intervals([a,shot,b,c])
+        self.assertEqual(stats['single_step_ms_p95'],50)
+        self.assertEqual(stats['catchup_ms_p95'],40)
+        self.assertEqual(stats['capture_images_ms_p95'],32)
+        self.assertEqual(stats['capture_count'],1)
+        self.assertEqual(render_intervals([a,b])['capture_ms_p95'],'N/A')
+        for bad in (dict(shot,end=0),dict(shot,meshMs=40),dict(shot,begin=float('nan'))):
+            with self.assertRaises(ValueError): render_intervals([bad])
+
     def test_costs_pair_only_same_physics_step(self):
         dt={7:.020,8:.015,9:.020}
         a=dict(kind="step_cost",step=7,armMs=2,manualMs=15,observerMs=1)
