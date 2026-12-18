@@ -24,3 +24,6 @@ TrainingFlow.apk 构建和签名验证通过，com.neuralife.barehandfreedomlab.
 
 ## 20:40 只读边界
 TrainingClock.apk 源码 03f1394b，arm64-v8a，PICO 手追踪权限和 APK 签名验证通过。没有安装和硬件闭环。tracked-training/1 新增 dynamicAt、stale。dynamicAt 为 Unity 回调时间，缺失为 -1。手套夹具 3 帧排除 1 个 ACK，配对时间差 P95 为 56 ms，不能当作硬件延迟。
+
+## 2026-12-18 22:39
+TrainingSide.apk ARM64 签名验证通过，未安装。r2/rh5 的 Tools/R2/feedback.py 仅从文件读取，拒绝目标时间倒退、同刻冲突、故障 ACK 和混合手号。附件 3 帧 FIXTURE 的目标配对年龄 P95 56 ms，不能作为设备延迟。
