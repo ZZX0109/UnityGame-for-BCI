@@ -55,7 +55,8 @@ namespace Neuralife.VirtualHand
         }
         void Sim()
         {
-            desk.Step(step++,true);
+            desk.Step(step,true,step*Dt);
+            step++;
             Physics.Simulate(Dt);
         }
         void Move(BilateralProp left,BilateralProp right,Vector3 at,Quaternion q=default,int digit=1)
@@ -85,7 +86,11 @@ namespace Neuralife.VirtualHand
 
         [TestCase(true)]
         [TestCase(false)]
-        public void PourAndRightJug(bool aligned)
+        public void PourAndRightJug(bool aligned) => PourMotion(aligned,false);
+
+        [Test] public void FreezeWhileFlowingProtectsVolume() => PourMotion(true,true);
+
+        void PourMotion(bool aligned,bool freeze)
         {
             var from=s.Jug.Initial;
             var above=from+Vector3.up*.155f;
@@ -99,6 +104,20 @@ namespace Neuralife.VirtualHand
             {
                 Tick(destination,64);
                 if(i==24 && aligned) capturePour?.Invoke();
+                if(freeze && i==24)
+                {
+                    Assert.True(s.Flowing && s.OnTarget);
+                    for(int j=1;j<=6;j++)
+                    {
+                        float before=s.MilkInCupL;
+                        desk.Step(step,false,step*Dt);
+                        step++;
+                        Physics.Simulate(Dt);
+                        if(j>=3) Assert.AreEqual(before,s.MilkInCupL,"no new pose for >=60 ms");
+                    }
+                    Assert.False(s.Flowing || s.PourSuccess);
+                    return;
+                }
             }
             Assert.True(s.Flowing && !s.PourSuccess,s.StatusLine);
             Assert.AreEqual(aligned,s.OnTarget,s.StatusLine);
@@ -201,6 +220,103 @@ namespace Neuralife.VirtualHand
             for(int i=1;i<=24;i++) Tick(height,.18f);
             Assert.Greater(s.Tray.Position.z-s.Tray.Initial.z,.10f);
             Assert.AreEqual(lift,s.TrayDelivered,s.StatusLine);
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void LostOrSameEndCannotCarry(bool sameEnd)
+        {
+            desk.Select(4);
+            for(int i=0;i<125;i++)
+            {
+                var mid=s.Tray.Initial+Vector3.up*(.021f+Mathf.Clamp(i-10,0,80)*.0005f);
+                Input(0,mid-Vector3.right*.115f,Quaternion.identity,.0058f);
+                if(!sameEnd && i>=100)
+                    desk.Sample(1,false,tips,pads,Pose.identity,step*Dt);
+                else Input(1,mid+Vector3.right*(sameEnd?-.115f:.115f),Quaternion.identity,.0058f);
+                Sim();
+                if(!sameEnd && i==98) Assert.True(s.TrayCarriedByBothHands);
+                if(sameEnd || i>=100) Assert.False(s.Tray.Held || s.TrayCarriedByBothHands);
+                Assert.False(s.TrayDelivered);
+            }
+            Assert.AreEqual(!sameEnd,s.TrayDropped);
+        }
+
+        [TestCase(0)]
+        [TestCase(1)]
+        public void RapidTipAcrossCupCannotRebind(int hand)
+        {
+            for(int i=0;i<8;i++) Move(s.Cup,s.Jug,s.Jug.Initial);
+            var prop=hand==0?s.Cup:s.Jug;
+            for(int i=0;i<4;i++)
+            {
+                Input(hand,prop.Initial,Quaternion.Euler(0,180,0),prop.Size.z*.5f-.004f);
+                Sim();
+                Assert.False(prop.Held);
+                Assert.Zero(prop.SupportMask);
+            }
+        }
+
+        [Test] public void InteriorProbeHasExitNormalWithoutFillingTheCap()
+        {
+            desk.Select(3);
+            foreach(var c in desk.Objects)
+            {
+                var item=c.item;
+                bool pen=item==s.Pen;
+                var p=item.Position+Vector3.forward*(pen?.005f:.0077f);
+                float d=c.Gap(p,0,out var n);
+                Assert.Less(d,0,item.Name);
+                Assert.Greater(Vector3.Dot(n,Vector3.forward),.99f);
+                Assert.Greater(c.Gap(p+n*(.001f-d),0,out _),0);
+                if(!pen) Assert.Greater(c.Gap(item.Position,0,out _),.006f);
+                Assert.False(item.Held);
+            }
+            desk.Select(4);
+            var tray=desk.Objects[0];
+            var grip=s.Tray.Position+new Vector3(-.115f,.021f,.004f);
+            Assert.That(tray.Gap(grip,0,out var normal),Is.EqualTo(-.002f).Within(.0001f));
+            Assert.Greater(normal.z,.99f);
+        }
+
+        [Test] public void BladeIsNotAHandle()
+        {
+            desk.Select(1);
+            for(int i=0;i<20;i++)
+            {
+                Input(0,s.Potato.Initial,Quaternion.identity,s.Potato.Size.z*.5f-(i==0?-.018f:.004f));
+                Input(1,s.Knife.Initial-Vector3.right*.035f,Quaternion.identity,i==0?.02f:.0008f);
+                Sim();
+                if(i>4) Assert.True(s.Potato.Held);
+                Assert.False(s.Knife.Held);
+                Assert.Zero(s.SliceThicknessesM.Count);
+            }
+        }
+
+        [TestCase(0)]
+        [TestCase(1)]
+        [TestCase(2)]
+        [TestCase(3)]
+        public void OcclusionCannotGrantOrRestoreWithoutWithdrawal(int mode)
+        {
+            desk.Select(mode);
+            var prop=new[]{s.Jug,s.Knife,s.Lid,s.Pen}[mode];
+            var at=prop.Initial+(mode==1?Vector3.right*.045f:Vector3.zero);
+            float edge=mode==1?.014f:prop.Size.z*.5f;
+            for(int i=0;i<19;i++)
+            {
+                if(i==7 || i==8) desk.Sample(1,false,tips,pads,Pose.identity,step*Dt);
+                else Input(1,at,Quaternion.identity,edge+(i==0 || i==13?.018f:mode==3?-.0004f:-.003f));
+                Sim();
+                if(i==6 || i==18) Assert.True(prop.Held,"no verified grip at step "+i);
+                if(i>=7 && i<14)
+                {
+                    Assert.False(prop.Held);
+                    Assert.Zero(prop.SupportMask);
+                }
+                Assert.False(s.PourSuccess || s.CapSeated || s.LidLiftedOff);
+                Assert.Zero(s.SliceThicknessesM.Count);
+            }
         }
 
         [Test] public void ThreeSeparateBladeStrokes()

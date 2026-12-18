@@ -191,7 +191,7 @@ namespace Neuralife.VirtualHand.TrackedTasks
                 if(sphere)
                 {
                     Vector3 radial=point-item.Position;
-                    normal=radial.normalized;
+                    normal=radial.sqrMagnitude>1e-10f?radial.normalized:item.Rotation*Vector3.right;
                     return radial.magnitude-item.Size.x*.5f-radius;
                 }
                 if(knife || board)
@@ -231,6 +231,28 @@ namespace Neuralife.VirtualHand.TrackedTasks
                 {
                     Vector3 diff=point-col.ClosestPoint(point);
                     float distance=diff.magnitude;
+                    // ClosestPoint returns the probe itself inside a collider. Recover the
+                    // signed depth and escape direction for the actual component, not
+                    // for the convex hull of the whole tray or hollow pen cap.
+                    if(distance<1e-6f)
+                    {
+                        var t=col.transform;
+                        var v=Quaternion.Inverse(t.rotation)*(point-t.position);
+                        var size=t.lossyScale;
+                        if(col is BoxCollider box)
+                            distance=HandDisplayContacts.BoxGap(v-Vector3.Scale(box.center,size),
+                                Vector3.Scale(box.size,size)*.5f,out diff);
+                        else if(col is MeshCollider)
+                        {
+                            // The lab only creates unit-cylinder mesh colliders (height 2).
+                            var radial=new Vector3(v.x,0,v.z);
+                            float side=radial.magnitude-size.x*.5f, end=Mathf.Abs(v.y)-size.y;
+                            distance=Mathf.Max(side,end);
+                            diff=end>=side?Vector3.up*Mathf.Sign(v.y):
+                                radial.sqrMagnitude>1e-10f?radial.normalized:Vector3.right;
+                        }
+                        diff=t.rotation*diff;
+                    }
                     if(distance>=nearest) continue;
                     nearest=distance;
                     normal=diff.normalized;
