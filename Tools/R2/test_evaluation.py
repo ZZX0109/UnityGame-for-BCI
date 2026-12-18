@@ -59,6 +59,27 @@ class Evaluation(unittest.TestCase):
             del rows[0][lost]
             self.assertIsNone(audit(rows)['trials'][0]['missing_hand_pour_steps'])
 
+    def test_paused_pour_separates_support_from_scoring(self):
+        from audit_task import audit
+        rows=[frame(i,h,id=601+h,mode=0,secondHolder=-1,anchorDriftMm=0,scorePaused=True,
+                    stale=False,grip='Held',support=3,left=3,right=3,crossLeft=0,crossRight=0)
+              for i in range(1,7) for h in (0,1)]
+        rows[2]['trackedLeft']=rows[3]['trackedLeft']=False
+        rows[5]['rightPairs']=0
+        rows[6]['grip']='Recovering'
+        rows[6]['support']=0
+        rows[7]['crossRight']=1
+        rows[8]['fresh']=False
+        rows[9]['fresh']=False
+        rows.pop()
+        trial=audit(rows)['trials'][0]
+        self.assertEqual(trial['paused_pour_support'],
+                         dict(both=1,jug_only=1,cup_only=1,neither=1,unobserved=2))
+        self.assertFalse(trial['task_success'])
+        self.assertEqual(trial['violations'],[])
+        del rows[0]['leftPairs']
+        self.assertIsNone(audit(rows)['trials'][0]['paused_pour_support'])
+
     def test_stream_guard_is_distinct_from_opposite_hand(self):
         from audit_task import audit
         rows=[frame(i,mode=0,id=obj,anchorDriftMm=0,validFlowSeconds=0,oppositeHandBlocked=False,

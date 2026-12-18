@@ -22,6 +22,34 @@ def performance(frames):
     return out
 
 
+def paused_pour_support(rows):
+    """Count fixed steps by observed cup/jug support, independent of flow credit."""
+    fields=('trackedLeft','trackedRight','stale','grip','crossLeft','crossRight',
+            'leftPairs','rightPairs','left','right')
+    buckets=dict(neither=0,cup_only=0,jug_only=0,both=0,unobserved=0)
+    masks={}
+    for r in rows:
+        if not r['scorePaused'] or r['id'] not in (601,602):
+            continue
+        if any(r.get(k) is None for k in fields):
+            return None
+        pair=masks.setdefault(r['step'],{})
+        hand=0 if r['id']==601 else 1
+        side=('left','right')[hand]
+        if not r['fresh'] or r['stale']:
+            pair[hand]=None
+        else:
+            pair[hand]=(r['owner']==hand and r['tracked'+side.title()] and r['grip']=='Held'
+                        and not r['cross'+side.title()] and r[side+'Pairs']>0
+                        and (r['support'] & r[side] & 31).bit_count()>=2)
+    for pair in masks.values():
+        if len(pair)!=2 or None in pair.values():
+            buckets['unobserved']+=1
+        else:
+            buckets[('neither','cup_only','jug_only','both')[int(pair[0])+2*int(pair[1])]]+=1
+    return buckets
+
+
 def audit(rows):
     timings=[]
     sessions=defaultdict(list); radius=0
@@ -152,6 +180,7 @@ def audit(rows):
         result.append(dict(fresh_step_loss_fraction=loss,overlap_steps=len(overlap_steps),
                longest_any_proxy_overlap_ms=longest,attempt=attempt,mode=mode,source=rs[0].get('source','unknown'),steps=len(steps),
                stale_steps=stale_steps,dynamic_to_fixed_ms_p95=pct(ages),dynamic_to_fixed_n=len(ages),
+               paused_pour_support=paused_pour_support(rs) if tracked_pour else None,
                missing_hand_pour_steps=interrupted_steps if tracked_pour else None,
                stream_blocked_steps=len(stream_steps) if stream_measured==len(rs) else None,
                opposite_hand_blocked_steps=len(blocked_steps) if len(measured_steps)==len(steps) else None,

@@ -322,6 +322,64 @@ namespace Neuralife.VirtualHand
             Debug.Log($"Clock fixture {hz} Hz gap={gapMs} acquire={acquired} pause={paused} release={released} ms");
         }
 
+        [TestCase(30,0)] [TestCase(60,0)] [TestCase(90,0)]
+        [TestCase(30,1)] [TestCase(60,1)] [TestCase(90,1)]
+        public void OpenAndLoseAlternateHands(int hz,int openHand)
+        {
+            // One observed opening with the opposite hand still gripping,
+            // then an invalid callback on that opposite side. Do not debounce
+            // a second time on a physics tick with no new Dynamic callback.
+            int consumed=-1,opened=-1,lost=-1;
+            var held=openHand==0?s.Cup:s.Jug;
+            var other=openHand==0?s.Jug:s.Cup;
+            for(int ms=0;ms<=500;ms+=20)
+            {
+                int index=ms*hz/1000;
+                double receipt=index/(double)hz;
+                bool fresh=index!=consumed;
+                if(fresh)
+                {
+                    for(int h=0;h<2;h++)
+                    {
+                        var prop=h==0?s.Cup:s.Jug;
+                        if(h!=openHand && receipt>=.345 && receipt<.425)
+                            desk.Sample(h,false,tips,pads,Pose.identity,step*Dt);
+                        else
+                            Input(h,prop.Initial,prop.InitialRotation,prop.Size.z*.5f+
+                                (receipt<.06 || (h==openHand && receipt>=.205) ? .020f : -.003f));
+                    }
+                }
+                desk.DynamicSequence=consumed=index;
+                desk.Step(step++,fresh,ms/1000d,receipt);
+                Physics.Simulate(Dt);
+                if(ms<160) continue;
+                if(receipt<.205) Assert.True(held.Held);
+                else
+                {
+                    Assert.False(held.Held);
+                    if(opened<0)
+                    {
+                        Assert.AreEqual("opened",desk.Objects[openHand].ReleaseReason);
+                        opened=ms;
+                    }
+                }
+                if(receipt<.345) Assert.True(other.Held);
+                else
+                {
+                    Assert.False(other.Held,"No new ownership on return inside the vessel wall");
+                    if(lost<0)
+                    {
+                        Assert.AreEqual("tracking_lost",desk.Objects[1-openHand].ReleaseReason);
+                        lost=ms;
+                    }
+                }
+                Assert.False(s.PourSuccess || s.Flowing);
+            }
+            Assert.That(opened,Is.InRange(205,258));
+            Assert.That(lost,Is.InRange(345,398));
+            Debug.Log($"Alternate {hz} Hz hand={openHand} open={opened} loss={lost} ms");
+        }
+
         [Test] public void StaleStepPausesAndNewSampleResumes()
         {
             for(int i=0;i<10;i++) Move(s.Cup,s.Jug,s.Jug.Initial);
