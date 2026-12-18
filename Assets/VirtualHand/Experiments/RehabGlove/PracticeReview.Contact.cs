@@ -43,6 +43,8 @@ namespace Neuralife.VirtualHand.RehabGlove
         }
         IEnumerator Survey(bool left,bool pinch)
         {
+            bool check=Array.IndexOf(Environment.GetCommandLineArgs(),"-wearCheck")>=0;
+            if(check)Click("Model");
             if(left)Click("Side");
             Click(pinch?"Task2":"Task0");Click("Contact");
             yield return Shot("setup");
@@ -59,6 +61,11 @@ namespace Neuralife.VirtualHand.RehabGlove
             yield return BothViews("03-approach");
             yield return new WaitForSecondsRealtime(.47f);
             yield return BothViews("04-support");
+            if(check){
+                int mask=h.Scoring.Support.Mask;
+                Click("Model");yield return Shot("diagnostic");
+                Expect(h.Model==GloveView.Diagnostic&&mask!=0&&h.Scoring.Support.Mask==mask,"wearable support");
+            }
             Click("Pause");yield return Shot("pause");Click("Pause");
             yield return new WaitForSecondsRealtime(.6f);
             Expect(!h.Pressing && h.Count==0 && h.Scoring.Support.Clear,"pause clears hold");
@@ -69,6 +76,7 @@ namespace Neuralife.VirtualHand.RehabGlove
             Click("Link");
             yield return new WaitForSecondsRealtime(.65f);
             Expect(h.Count==0,"disconnect no point");
+            if(check){Click("Model");Click("Model");}
             for(int i=0;i<3;i++)
             {
                 if(i==1)Click("Goal");

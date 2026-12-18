@@ -37,7 +37,7 @@ namespace Neuralife.VirtualHand.RehabGlove
         Text[] fingers = new Text[5];
         Image[] bars = new Image[5];
         GameObject menu, live, results, playback, diagnostics;
-        Button taskMode, thumbOnly, slow;
+        Button taskMode, thumbOnly, slow, modelButton;
         Image rail;
         Text trialView;
         readonly Button[] tasks=new Button[5];
@@ -110,7 +110,7 @@ namespace Neuralife.VirtualHand.RehabGlove
             anchor.anchorMin = anchor.anchorMax = anchor.pivot = Vector2.one * .5f;
             Panel(canvas, 24, 24, 1232, 66, Color.white);
             Label(canvas, "NEURALIFE", 50, 30, 178, 51, 26, Blue);
-            Label(canvas, "手功能训练", 235, 30, 160, 51, 18, Ink);
+            modelButton = ActionButton(canvas, "Model", "模型 · 裸手", 229, 36, 164, 42, ChangeModel);
             badge = Label(canvas, "", 405, 30, 384, 51, 17, Ink, true);
             ActionButton(canvas, "View", "切换视角", 810, 36, 128, 42, stage.View);
             goal = ActionButton(canvas, "Goal", "目标提示", 948, 36, 132, 42, () => stage.Guide = !stage.Guide);
@@ -404,6 +404,10 @@ namespace Neuralife.VirtualHand.RehabGlove
                 details.text=$"共同保持 {result.jointHold:F2} 秒   ·   配对覆盖 {Math.Min(1,result.pairedSeconds/Math.Max(.001,result.seconds)):P0}   ·   "+(Measured?"只读观测":"模拟输入");
             if (done && info.task==Exercise.Finger) details.text = $"有效指对 {result.pairs} / 10    ·    " + (result.pairs == 0 ? "无法评估独立性，" + result.exclusion : "弯曲独立指数 " + result.independence) + "    /    设备助力未知";
             if(done && info.kind==InputKind.Mirror)details.text="镜像示意   ·   无独立对侧观测，不能作为主动运动成绩";
+            if(Model==GloveView.Diagnostic&&!done&&!warning&&!signalFault){
+                string Line(int i)=>GloveVisualBinder.Diagnostics(i,pose[i],Validity(i),Support(i));
+                details.text=both?Line(0)+"    /    "+Line(1):Line(Side)+(info.kind==InputKind.Mirror?"    ·    对侧镜像示范":"");
+            }
             if (debug)
             {
                 float[] raw = playing ? (Side == 0 ? replay.RawL : replay.RawR) : runtime.Processed[Side] != null ? runtime.Raw[Side]?.Bend : null;

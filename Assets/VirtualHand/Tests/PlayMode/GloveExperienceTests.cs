@@ -20,6 +20,74 @@ public class GloveExperienceTests
         Assert.IsTrue(go.GetComponent<Button>().interactable,id);
         ExecuteEvents.Execute(go,new PointerEventData(EventSystem.current),ExecuteEvents.pointerClickHandler);
     }
+    [UnityTest] public IEnumerator WearableSurfaceClearance()
+    {
+        yield return EditorSceneManager.LoadSceneAsyncInPlayMode(Root+"NeuralifeRehabTrainingLab.unity",new LoadSceneParameters(LoadSceneMode.Single));
+        yield return new WaitForSecondsRealtime(.25f);
+        var h=Object.FindObjectOfType<GloveHud>();
+        var target=Object.FindObjectOfType<Neuralife.VirtualHand.Interaction.Geometry.GraspGeometryTarget>();
+        Click("Model");yield return null;
+        var mesh=new Mesh();
+        float worst=float.PositiveInfinity;
+        try{
+            foreach(var hand in new[]{SeatedHandSide.Right,SeatedHandSide.Left}){
+                if(hand==SeatedHandSide.Left)Click("Side");
+                var r=Object.FindObjectOfType<GloveVisualBinder>().GetComponent<SkinnedMeshRenderer>();
+                Assert.IsTrue(r.enabled);
+                foreach(int task in new[]{0,2,3}){
+                    Click("Task"+task);
+                    float gap=float.PositiveInfinity;
+                    int at=0,zone=0;
+                    var zones=r.sharedMesh.colors32;
+                    for(int k=0;k<=20;k++){
+                        float x=k*.05f,y=task==2?0:x;
+                        var bend=new[]{x,x,y,y,y};
+                        h.runtime.Display(new GloveFrame{Hand=hand,Bend=bend});
+                        h.Stage.Draw(bend);
+                        r.BakeMesh(mesh,true);
+                        var v=mesh.vertices;
+                        for(int j=0;j<v.Length;j++){
+                            if(!target.TryProject(r.transform.TransformPoint(v[j]),out var sample))Assert.Fail("target");
+                            if(sample.SignedDistanceM>=gap)continue;
+                            gap=sample.SignedDistanceM;at=k;zone=zones[j].a/32;
+                        }
+                    }
+                    Debug.Log($"WEAR {hand} {(Exercise)task} min_mm={gap*1000:F3} step={at} zone={zone}");
+                    worst=Mathf.Min(worst,gap);
+                }
+            }
+        }finally{Object.Destroy(mesh);}
+        Assert.GreaterOrEqual(worst,-.0005f,"wearable vs prop");
+    }
+    [UnityTest] public IEnumerator WearableEntry()
+    {
+        foreach(string name in new[]{"NeuralifeGloveLab","NeuralifeHandAssessmentLab","NeuralifeRehabTrainingLab"})
+        {
+            yield return EditorSceneManager.LoadSceneAsyncInPlayMode(Root+name+".unity",new LoadSceneParameters(LoadSceneMode.Single));
+            yield return new WaitForSecondsRealtime(.25f);
+            var h=Object.FindObjectOfType<GloveHud>();
+            var layers=Object.FindObjectsOfType<GloveVisualBinder>(true);
+            Assert.AreEqual(2,layers.Length);
+            Assert.AreEqual(GloveView.Bare,h.Model);
+            Click("Model");Click("Side");Click("Task4");yield return null;
+            Assert.AreEqual(GloveView.Worn,h.Model);
+            foreach(var layer in layers){
+                Assert.IsTrue(layer.gameObject.activeInHierarchy);
+                Assert.IsTrue(layer.GetComponent<SkinnedMeshRenderer>().enabled);
+            }
+            Click("Start");yield return new WaitForSecondsRealtime(.28f);
+            Click("Model");yield return null;
+            Assert.AreEqual(GloveView.Diagnostic,h.Model);
+            Assert.AreEqual(GloveHud.Page.Live,h.State);
+            Click("Reset");yield return null;Click("Task0");Click("Start");yield return new WaitForSecondsRealtime(.25f);
+            Click("Link");yield return new WaitForSecondsRealtime(.25f);
+            Assert.AreEqual(0,h.Count);
+            Click("Link");Click("Reset");yield return null;
+            Click("Model");yield return null;
+            Assert.AreEqual(GloveView.Bare,h.Model);
+            foreach(var layer in layers)Assert.IsFalse(layer.GetComponent<SkinnedMeshRenderer>().enabled);
+        }
+    }
     [UnityTest] public IEnumerator Entry()
     {
         foreach(string name in new[]{"NeuralifeGloveLab","NeuralifeHandAssessmentLab","NeuralifeRehabTrainingLab"})

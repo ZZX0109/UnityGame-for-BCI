@@ -167,6 +167,7 @@ namespace Neuralife.VirtualHand.RehabGlove
         public bool Ended => row == null;
         public int Count { get; private set; }
         public float[] Left, Right, ChannelsL, ChannelsR, RawL, RawR;
+        public readonly int[] DisplayValidity = new int[2];
         public string Reason { get; private set; } = "";
         public Timeline(string folder,PracticeStage stage=null)
         {
@@ -249,6 +250,8 @@ namespace Neuralife.VirtualHand.RehabGlove
             while (row != null && next <= seconds)
             {
                 Reason = row[1];
+                for (int side=0; side<2; side++)
+                    DisplayValidity[side] = row[14+side]!="" && int.TryParse(row[7+4*side],out int mask) ? mask : 0;
                 Left = Values(16); Right = Values(17); RawL = Values(12); RawR = Values(13);
                 ChannelsL = Values(22, 20); ChannelsR = Values(23, 20);
                 if (Left == null || Right == null || (ChannelsL == null) != (ChannelsR == null)) throw new InvalidDataException();

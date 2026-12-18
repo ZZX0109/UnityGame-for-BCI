@@ -264,6 +264,32 @@ namespace Neuralife.VirtualHand.RehabGlove
             Refresh();
         }
 
+        public GloveView Model { get; private set; }
+        void ChangeModel()
+        {
+            for(int i=0;i<2;i++) if(!stage.wear[i]){
+                notice=(i==0?"左":"右")+"手模型缺失，保留裸手";return;
+            }
+            Model=(GloveView)(((int)Model+1)%3);
+            Set(modelButton, Model==GloveView.Bare?"模型 · 裸手":Model==GloveView.Worn?"模型 · 示意手套":"示意手套 · 诊断");
+            nextDraw=0;
+        }
+        int Validity(int i)
+        {
+            if (info.kind==InputKind.Mirror) i=Side;
+            if (State==Page.Playback) return replay.DisplayValidity[i];
+            if (lost || State==Page.Paused || State==Page.Result || runtime.Status[i]!=SampleStatus.Fresh) return 0;
+            return runtime.Processed[i]?.ValidMask??0;
+        }
+        int Support(int i)=>i==Side&&info.contact&&Validity(i)!=0&&(State==Page.Live||State==Page.Playback)
+            ?score.Support.Mask:-1;
+        void LateUpdate()
+        {
+            if(stage==null)return;
+            for(int i=0;i<2;i++) if(stage.wear[i])
+                stage.wear[i].Show(Model,pose[i],Validity(i),Support(i),!Measured,info.kind==InputKind.Mirror&&i!=Side);
+        }
+
         void StartFit(bool close)
         {
             if (State != Page.Ready || !Measured && info.kind != InputKind.Manual) { notice = "请先回到准备页并选择手动模拟"; return; }

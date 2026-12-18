@@ -8,6 +8,7 @@ namespace Neuralife.VirtualHand.RehabGlove
     {
         readonly Camera camera;
         readonly HandRigDriver[] hands;
+        internal readonly GloveVisualBinder[] wear = new GloveVisualBinder[2];
         readonly Transform[] wrists = new Transform[2];
         readonly ElenaSkinContactSampler[] skin = new ElenaSkinContactSampler[2];
         readonly Transform ball, cup;
@@ -34,8 +35,10 @@ namespace Neuralife.VirtualHand.RehabGlove
                 while (wrist.parent && !wrist.name.ToLowerInvariant().Contains("wrist")) wrist = wrist.parent;
                 wrists[i] = wrist.parent ? wrist : h.transform;
                 skin[i] = h.gameObject.AddComponent<ElenaSkinContactSampler>();
+                skin[i].skinRenderer = GloveVisualBinder.Body(h);
                 skin[i].handDriver = h; skin[i].hand = (FingerContactHand)i;
                 if(!skin[i].TryResolve(out string reason))throw new System.InvalidOperationException(reason);
+                wear[i] = GloveVisualBinder.Mount(h, wrists[i]);
                 readers[i]=new SkinReader(skin[i],wrists[i]);
                 unconstrained[i]=new SkinReader(skin[i],wrists[i]);
                 Debug.Log($"Rig {h.name} parent {h.transform.parent.name} wrist {wrists[i].name} skin {reason}");
@@ -96,7 +99,7 @@ namespace Neuralife.VirtualHand.RehabGlove
         public void BakeGuide(int finger)
         {
             var driver = hands[side];
-            var renderer = driver.GetComponentInChildren<SkinnedMeshRenderer>();
+            var renderer = skin[side].skinRenderer;
             guide.transform.SetParent(renderer.transform, false);
             var saved = (float[])owner.Channels(side).Clone();
             var goal = new GloveFrame { Hand = side == 1 ? SeatedHandSide.Right : SeatedHandSide.Left };
