@@ -470,12 +470,12 @@ namespace Neuralife.VirtualHand.TrackedTasks
 
         /// <summary>Runs the active task's physics/scoring tick once
         /// per frame, after both hands have followed.</summary>
-        public void PauseObservation(bool stale)
+        public void PauseObservation(bool stale,bool oppositeHandBlocked=false)
         {
             Flowing=OnTarget=false;
             _sliceReady=_hasLid=_capApproach=_knifeWasOverPotato=false;
             _stable=0;
-            StatusLine=stale?"等待追踪更新":"握持恢复中，暂停计量";
+            StatusLine=stale?"等待追踪更新":oppositeHandBlocked?"抬高奶壶，避开扶杯手后继续":"握持恢复中，暂停计量";
         }
 
         public void TickTask()

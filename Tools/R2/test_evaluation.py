@@ -28,6 +28,20 @@ class Evaluation(unittest.TestCase):
             self.assertEqual(r['missed_releases'],1)
             self.assertIsNone(r['release_p95_ms'])
 
+    def test_opposite_hand_counts_steps_not_objects(self):
+        from audit_task import audit
+        rows=[frame(i,mode=0,id=obj,anchorDriftMm=0,spilledMl=0) for i in (1,2) for obj in (601,602)]
+        self.assertIsNone(audit(rows)['trials'][0]['opposite_hand_blocked_steps'])
+        for r in rows:
+            r.update(oppositeHandBlocked=r['step']==2,scorePaused=r['step']==2)
+        trial=audit(rows)['trials'][0]
+        self.assertEqual(trial['opposite_hand_blocked_steps'],1)
+        self.assertEqual(trial['violations'],[])
+        rows[2].update(spilledMl=4.4)
+        rows[3].update(flowing=True)
+        self.assertEqual(audit(rows)['trials'][0]['violations'],
+                         [['spilledMl',2],['opposite_hand_during_pour',2,602]])
+
     def test_interval_samples(self):
         from audit_task import audit
         rows=[frame(i,anchorDriftMm=0) for i in range(4)]

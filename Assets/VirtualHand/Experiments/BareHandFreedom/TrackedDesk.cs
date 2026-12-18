@@ -930,7 +930,7 @@ namespace Neuralife.VirtualHand.TrackedTasks
             public double observedAt;
             public float anchorDriftMm,turns,insertMm;
             public bool fresh,scorePaused,trackedLeft,trackedRight,traySpill,trayDrop;
-            public bool flowing,onTarget,success;
+            public bool flowing,onTarget,success,oppositeHandBlocked;
             public float receivedMl,spilledMl,axisErrorMm,riseMm,tiltDeg,validFlowSeconds,physicsDt;
             public bool insertionBlocked,toolClear,sliceReady,unlocked;
             public int steadySteps;
@@ -991,23 +991,29 @@ namespace Neuralife.VirtualHand.TrackedTasks
             {
                 foreach(var c in objects) c.Resolve(c.item==Suite.Tray);
             }
-            bool blocked=true;
+            bool blocked=true,oppositeHandBlocked=false;
             foreach(var c in objects)
             {
                 if(!fresh && !double.IsNaN(now)) c.ExpireRecovery(now);
                 c.Drive(c.item==Suite.Lid && Suite.Threaded);
                 recovering|=c.item.Held && c.Phase==Contact.GripPhase.Recovering;
                 c.ShowSupport();
+                if(Mode==0 && Suite.Cup.Held && Suite.Jug.Held && (c.item==Suite.Cup || c.item==Suite.Jug))
+                {
+                    int other=c.item==Suite.Jug?0:1;
+                    oppositeHandBlocked|=c.crossMask[other]!=0 || !(c.clearance[other]>=0) ||
+                        !(TrackedBarriers.PalmGap(c,palms[other])>=0);
+                }
                 if(c.item==Suite.Knife) Suite.ObserveToolGap(c.clearance[0]);
                 if(c.item==Suite.Pen && Suite.Cap.Held)
                     blocked=!BilateralTaskSuite.ShaftClear(c.clearance[(int)Suite.Cap.Holder.Value]);
             }
             for(int h=0;h<2;h++) barriers[h]?.Update(this);
-            ScorePaused=stale || (Mode==0 && recovering && Suite.Cup.Held && Suite.Jug.Held);
+            ScorePaused=stale || oppositeHandBlocked || (Mode==0 && recovering && Suite.Cup.Held && Suite.Jug.Held);
             if(Mode<5)
             {
                 Suite.ReadContactPairs(Suite.Tray.Held && Suite.Tray.SecondHolder.HasValue,blocked);
-                if(ScorePaused) Suite.PauseObservation(stale);
+                if(ScorePaused) Suite.PauseObservation(stale,oppositeHandBlocked);
                 else Suite.TickTask();
                 status=Suite.StatusLine;
                 done=Suite.PourSuccess || Suite.LidLiftedOff || Suite.CapSeated || Suite.TrayDelivered || Suite.SliceThicknessesM.Count>=3;
@@ -1018,7 +1024,7 @@ namespace Neuralife.VirtualHand.TrackedTasks
                 var p=c.item;
                 log.WriteLine(JsonUtility.ToJson(new Entry{step=step,mode=Mode,id=p.Id,owner=p.Held?(int)p.Holder.Value:-1,
                     attempt=Attempt,crossLeft=c.crossMask[0],crossRight=c.crossMask[1],fresh=fresh,observedAt=double.IsNaN(now)?-1:now,
-                    scorePaused=ScorePaused,trackedLeft=tracked[0],trackedRight=tracked[1],anchorDriftMm=c.DriftMm,
+                    scorePaused=ScorePaused,oppositeHandBlocked=oppositeHandBlocked,trackedLeft=tracked[0],trackedRight=tracked[1],anchorDriftMm=c.DriftMm,
                     axisErrorMm=Suite.AxisErrorMm,riseMm=Suite.RiseMm,physicsDt=Time.fixedDeltaTime,
                     tiltDeg=Mode==4?Vector3.Angle(Suite.Tray.Rotation*Vector3.up,-Physics.gravity):Suite.JugTilt,
                     steadySteps=Suite.SteadySteps,validFlowSeconds=Suite.ValidPourSeconds,unlocked=Suite.Unlocked,

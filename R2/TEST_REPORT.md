@@ -50,3 +50,7 @@ d842c167 扩展到笔和托盘挡板。pBarrierEdit 73/74，直推手指触发 2
 |rSyncEdit / rSyncPlay|16 / 2|0|0|同步、故障、20 份输入与同场景预览|
 附件 test_r2 19/19（仅虚拟总线与夹具），EEG 旧模拟 4、意图 5、频谱 3 通过。EEG/monitor.png 来源为本机 UDP。glove-r2.png 是固定腕屈伸，桌面模拟。elena-sync.png 是 RH5 预览里的虚拟手窗口。
 MOVING test_r2_moving.py 4/4。EEG/MOVING/eval/aligned.png 为训练段第一轮，moving.json 保存时钟估计、输入 SHA256、误差与相关系数。
+
+## 对侧手侵入 · 16:24
+pGuardEdit 76/76，pGuardPlay 3/3，Tools/R2 Python 12/12，均无失败或跳过。simGuard-detailed.json 中 38 份非空轨迹的离线检查退出 0。稳定倒奶 242 mL、回正后完成。OppositeHandInterruptsFlow 在 140.8 mL 时引入对侧手指，一步暂停，体积不变、无完成，物权与重力仍在。只有碰撞代理，尚未在 PICO 检验手背和指根。
+TrainingGuard.apk 取代 TrainingFinal.apk 作为当前本地 B 候选，com.neuralife.barehandfreedomlab.training、arm64-v8a、v2 签名验证通过，SHA256 09803C8E2EA1F600AECA51BE4EA5489730B5E53494BEF56B271EFA574944E556。与 A 同包名，未连接或安装。

@@ -23,6 +23,19 @@ namespace Neuralife.VirtualHand.TrackedTasks
         }
         const float Skin=.002f;
         static readonly Vector3 palmSize=new Vector3(.074f,.018f,.084f);
+        // Project the same palm box used for passive contact on the surface normal.
+        static float PalmExtent(Quaternion rotation,Vector3 axis)
+        {
+            var local=Quaternion.Inverse(rotation)*axis;
+            return Vector3.Dot(palmSize,new Vector3(Mathf.Abs(local.x),Mathf.Abs(local.y),Mathf.Abs(local.z)))*.5f;
+        }
+
+        internal static float PalmGap(TrackedDesk.Contact prop,Pose hand)
+        {
+            float centre=prop.Gap(hand.position,0,out var axis);
+            return centre-PalmExtent(hand.rotation,axis);
+        }
+
         public TrackedBarriers(int hand) { side=hand; }
 
         public void Hide()
@@ -96,8 +109,7 @@ namespace Neuralife.VirtualHand.TrackedTasks
             float extent=palm?.058f:half+r;
             if(palm)
             {
-                var y=Quaternion.Inverse(q)*Vector3.up;
-                float height=Vector3.Dot(new Vector3(Mathf.Abs(y.x),Mathf.Abs(y.y),Mathf.Abs(y.z)),palmSize)*.5f;
+                float height=PalmExtent(q,Vector3.up);
                 pos.y+=desk.TablePush(pos,height);
             }
             else
@@ -134,9 +146,7 @@ namespace Neuralife.VirtualHand.TrackedTasks
                 {
                     float centreGap=c.Gap(pos,0,out var axis);
                     if(!active && centreGap<0) return;
-                    var local=Quaternion.Inverse(q)*axis;
-                    float support=Vector3.Dot(palmSize,new Vector3(Mathf.Abs(local.x),Mathf.Abs(local.y),Mathf.Abs(local.z)))*.5f;
-                    gap=centreGap-support;
+                    gap=centreGap-PalmExtent(q,axis);
                     normal=axis;
                 }
                 else

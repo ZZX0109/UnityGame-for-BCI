@@ -90,7 +90,9 @@ namespace Neuralife.VirtualHand
 
         [Test] public void FreezeWhileFlowingProtectsVolume() => PourMotion(true,true);
 
-        void PourMotion(bool aligned,bool freeze)
+        [Test] public void OppositeHandInterruptsFlow() => PourMotion(true,false,true);
+
+        void PourMotion(bool aligned,bool freeze,bool obstruct=false)
         {
             var from=s.Jug.Initial;
             var above=from+Vector3.up*.155f;
@@ -104,6 +106,21 @@ namespace Neuralife.VirtualHand
             {
                 Tick(destination,64);
                 if(i==24 && aligned) capturePour?.Invoke();
+                if(obstruct && i==24)
+                {
+                    Assert.True(s.Flowing && s.OnTarget);
+                    float before=s.MilkInCupL;
+                    var near=s.Jug.Position+s.Jug.Rotation*Vector3.forward*(s.Jug.Size.z*.5f+.004f);
+                    Input(0,s.Cup.Initial,s.Cup.InitialRotation,s.Cup.Size.z*.5f-.004f,1,
+                        Quaternion.Inverse(s.Cup.InitialRotation)*(near-s.Cup.Initial));
+                    Input(1,destination,s.Jug.InitialRotation*Quaternion.Euler(0,0,64),s.Jug.Size.z*.5f-.004f,2);
+                    Sim();
+                    Assert.True(s.Cup.Held && s.Jug.Held && desk.ScorePaused,s.StatusLine);
+                    Assert.False(s.Flowing || s.PourSuccess);
+                    Assert.AreEqual(before,s.MilkInCupL);
+                    Assert.Less(TrackedBarriers.PalmGap(desk.Objects[1],new Pose(s.Jug.Position,Quaternion.identity)),0);
+                    return;
+                }
                 if(freeze && i==24)
                 {
                     Assert.True(s.Flowing && s.OnTarget);

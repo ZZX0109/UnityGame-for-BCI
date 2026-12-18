@@ -41,10 +41,18 @@ def audit(rows):
         steps={}; prev={}; seen=set(); reasons=Counter(); drift=[]; gaps=[]; bad=[]; success=False
         cross=recovery=unsupported=0
         overlap_steps=set()
+        blocked_steps=set()
+        measured_steps=set()
         for r in rs:
             k=r['step']; obj=r['id']
             if (k,obj) in seen: raise ValueError('Duplicate step/object, split sessions')
             seen.add((k,obj))
+            if mode==0 and 'oppositeHandBlocked' in r:
+                measured_steps.add(k)
+                if r['oppositeHandBlocked']:
+                    blocked_steps.add(k)
+                    if not r['scorePaused'] or r.get('flowing'):
+                        bad.append(['opposite_hand_during_pour',k,obj])
             if r.get('success') and not success:
                 if r['scorePaused']: bad.append(['score_during_pause',k])
                 success=True
@@ -52,7 +60,7 @@ def audit(rows):
                 if steps and k<=max_step: raise ValueError('nonmonotone step')
                 max_step=k
                 if steps and r['scorePaused']:
-                    for x in ['receivedMl','cuts','turns','insertMm']:
+                    for x in ['receivedMl','spilledMl','cuts','turns','insertMm']:
                         if x in r and r[x]>last.get(x,0)+1e-5: bad.append([x,k])
                 steps[k]=r
                 last=r
@@ -93,6 +101,7 @@ def audit(rows):
             previous=k
         result.append(dict(fresh_step_loss_fraction=loss,overlap_steps=len(overlap_steps),
                longest_any_proxy_overlap_ms=longest,attempt=attempt,mode=mode,source=rs[0].get('source','unknown'),steps=len(steps),
+               opposite_hand_blocked_steps=len(blocked_steps) if len(measured_steps)==len(steps) else None,
                paused_steps=sum(bool(s['scorePaused']) for s in steps.values()),task_success=success,
                fresh_interval_p95_ms=pct(np.diff(times)*1000),cross_object_frames=cross,
                unsupported_object_frames=unsupported,recovery_object_frames=recovery,
