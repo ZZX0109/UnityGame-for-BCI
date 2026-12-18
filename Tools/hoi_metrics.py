@@ -24,6 +24,8 @@ def skin_intervals(rows,dt_by_step=None):
     complete=negative=blind=longest=length=0
     previous=peak=None
     held_depth=[]
+    last_deep=deep_start=worst_run=None
+    deep_count=0
     held_angles=[]
     seconds=0.0
     for key,digits in by_step.items():
@@ -35,8 +37,18 @@ def skin_intervals(rows,dt_by_step=None):
         if any(r["minimumFullSkinM"]!=full for r in digits.values()):
             raise ValueError(f"inconsistent full skin measurement {key}")
         complete+=1
+        if any(r.get('held')!=digits[0].get('held') for r in digits.values()):
+            raise ValueError(f"inconsistent held state {key}")
         if digits[0].get('held'):
             held_depth.append(max(0.0,-full*1000))
+            if held_depth[-1]>.35:
+                if last_deep!=(key[0],key[1]-1):
+                    deep_start=key[1]
+                last_deep=key
+                deep_count+=1
+                size=key[1]-deep_start+1
+                if worst_run is None or size>worst_run['steps']:
+                    worst_run=dict(epoch=key[0],first=deep_start,last=key[1],steps=size)
             angle=digits[0].get('angularErrorDeg')
             if angle is not None and math.isfinite(angle) and 0<=angle<=180:
                 held_angles.append(angle)
@@ -57,7 +69,8 @@ def skin_intervals(rows,dt_by_step=None):
     return dict(complete_skin_steps=complete,incomplete_skin_steps=len(by_step)-complete,
                 held_complete_steps=len(held_depth),
                 held_depth_mm_p95=q(held_depth,.95),held_depth_mm_max=q(held_depth,1),
-                held_over_035mm_steps=sum(x>.35 for x in held_depth) if held_depth else 'N/A',
+                held_over_035mm_steps=deep_count if held_depth else 'N/A',
+                longest_held_over_035mm=worst_run,
                 held_angle_n=len(held_angles),held_angle_deg_p95=q(held_angles,.95),
                 held_angle_deg_max=q(held_angles,1),
                 intersecting_fixed_s=round(seconds,6) if complete and seconds is not None else 'N/A',

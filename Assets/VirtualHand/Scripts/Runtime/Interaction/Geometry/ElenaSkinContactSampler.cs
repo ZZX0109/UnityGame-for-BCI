@@ -381,20 +381,20 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
 
         // The tabletop is a fixed, world-aligned box. Keep the guard separate from
         // the targets that can generate finger contact and grasp ownership.
-        internal float MeasureDeskClearance()
+        readonly SkinSweep _fingerSweep = new SkinSweep();
+        internal float FingerLimit(float rejectBelow=float.NegativeInfinity)
         {
-            if (!TryReadBakedSkin(out var vertices, out _))
-                return float.NegativeInfinity;
-            return Mathf.Min(OppositeClearance(Matrix4x4.identity) - HandRigDriver.DesktopGraspPenetrationToleranceM,
-                Mathf.Min(MeasurePropClearance(_deskTargets, vertices, Matrix4x4.identity, fingerSweep:true),
-                MeasureTableClearance(_deskTable, vertices, Matrix4x4.identity) -
-                HandRigDriver.DesktopGraspPenetrationToleranceM));
+            // Reject the opposite hand before baking, once per trial pose.
+            float other=OppositeClearance(Matrix4x4.identity)-HandRigDriver.DesktopGraspPenetrationToleranceM;
+            if(other<rejectBelow) return other;
+            if(!TryReadBakedSkin(out var vertices,out _)) return float.NegativeInfinity;
+            _fingerSweep.Prepare(vertices);
+            return Mathf.Min(other,_fingerSweep.FingerLimit(_deskTargets,_deskTable,rejectBelow));
         }
 
-        // The arm guard only compares non-positive clearances. Build one set of
-        // world bounds for all rigid sweep probes against the same baked pose.
-        // Finger/contact queries still return full distances, even in free space.
-        internal sealed class WristSweep
+        // Both movement guards compare non-positive limits. Full distances
+        // remain available to all contact, scoring and recording paths.
+        internal sealed class SkinSweep
         {
             const int Block = 32;
             Bounds[] _blocks = Array.Empty<Bounds>();
@@ -418,6 +418,24 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
                     }
                     _blocks[b].SetMinMax(lo, hi);
                 }
+            }
+
+            internal float FingerLimit(IReadOnlyList<GraspGeometryTarget> props,Bounds table,float rejectBelow)
+            {
+                // Table() is capped at zero. Subtracting tolerance also caps
+                // the joint limit at -tolerance, as in the exhaustive guard.
+                float limit=Table(table,Matrix4x4.identity)-HandRigDriver.DesktopGraspPenetrationToleranceM;
+                for(int i=0;i<props.Count && limit>=rejectBelow;i++)
+                {
+                    var prop=props[i];
+                    // Reserved wall margins can stop the finger in positive
+                    // free space. Never truncate those distances to zero.
+                    float distance=prop.FingerStopOffsetM>0
+                        ? MeasurePropClearance(prop,_points,Matrix4x4.identity)-prop.FingerStopOffsetM
+                        : Prop(prop,Matrix4x4.identity);
+                    limit=Mathf.Min(limit,distance);
+                }
+                return limit;
             }
 
             internal float Table(Bounds table, Matrix4x4 delta) =>

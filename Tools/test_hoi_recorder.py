@@ -101,6 +101,16 @@ class RecorderTests(unittest.TestCase):
         for row in rows: del row["angularErrorDeg"]
         self.assertEqual(skin_intervals(rows)["held_angle_deg_max"],"N/A")
 
+    def test_held_depth_episode_splits_on_release_epoch_and_bad_sample(self):
+        rows=[dict(epoch=int(i>=6),step=i,digit=d,gap=0.,valid=i!=3,held=i!=7,
+                   minimumFullSkinM=-.0008 if i!=8 else -.0003)
+              for i in range(12) for d in range(5)]
+        result=skin_intervals(rows)
+        self.assertEqual(result['held_over_035mm_steps'],9)
+        self.assertEqual(result['longest_held_over_035mm'],dict(epoch=0,first=0,last=2,steps=3))
+        rows[1]['held']=False
+        with self.assertRaisesRegex(ValueError,'inconsistent held'): skin_intervals(rows)
+
     def test_palm_can_cross_while_digits_are_clear(self):
         rows=[dict(epoch=epoch,step=step,digit=d,gap=.01,valid=True,minimumFullSkinM=-.0015)
               for epoch,step in [(1,2),(1,3),(1,5),(2,6),(2,7),(2,8)] for d in range(5)]

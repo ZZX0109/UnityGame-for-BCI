@@ -24,7 +24,7 @@ namespace Neuralife.VirtualHand.UpperLimb
         GraspGeometryTarget[] _graspProps;
         PhysicalGraspExecutor _graspExecutor;
         float[] _graspClearanceLimits;
-        readonly ElenaSkinContactSampler.WristSweep _wristSweep = new ElenaSkinContactSampler.WristSweep();
+        readonly ElenaSkinContactSampler.SkinSweep _wristSweep = new ElenaSkinContactSampler.SkinSweep();
         Bounds _graspTable;
         internal bool ProtectCarriedVessels { get; set; }
         readonly bool[] _carryLimited = new bool[2];

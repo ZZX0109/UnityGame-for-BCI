@@ -562,7 +562,7 @@ namespace Neuralife.VirtualHand
 
             // Sweep each digit independently so the first finger touching an
             // object does not stop the other fingers from closing around it.
-            float clearance = Mathf.Min(-DesktopGraspPenetrationToleranceM, GraspDeskSampler.MeasureDeskClearance());
+            float clearance = GraspDeskSampler.FingerLimit();
             if (float.IsNegativeInfinity(clearance) || float.IsNaN(clearance))
                 return;
             Array.Copy(_current, _target, _current.Length);
@@ -625,10 +625,7 @@ namespace Neuralife.VirtualHand
             for (int channel = first; channel < first + 4; channel++)
                 _target[channel] = Mathf.Lerp(_current[channel], requested[channel], amount);
             ApplyPose(_target);
-            // Most blocked close attempts hit the opposite hand before the
-            // prop. Avoid another full BakeMesh when that already fails.
-            return GraspDeskSampler.OppositeClearance(Matrix4x4.identity) - DesktopGraspPenetrationToleranceM >= minimumClearance &&
-                GraspDeskSampler.MeasureDeskClearance() >= minimumClearance;
+            return GraspDeskSampler.FingerLimit(minimumClearance) >= minimumClearance;
         }
 
         internal bool SmoothRoutedControls(HandInputRouter writer, float[] controls, float smooth, float dt)

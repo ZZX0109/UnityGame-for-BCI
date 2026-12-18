@@ -18,7 +18,7 @@ namespace Neuralife.VirtualHand.Tests
                 prop.cylinderHeightM = .1375f;
                 prop.sphereRadiusM = .015f;
                 var table = new Bounds(Vector3.down * .05f, new Vector3(.72f, .1f, .52f));
-                var sweep = new ElenaSkinContactSampler.WristSweep();
+                var sweep = new ElenaSkinContactSampler.SkinSweep();
                 var rng = new System.Random(404);
                 float Next() => (float)rng.NextDouble() * 2f - 1f;
                 var points = new Vector3[129];
@@ -45,6 +45,14 @@ namespace Neuralife.VirtualHand.Tests
                         prop.wallM = j==4 ? .002f : 0;
                         Assert.AreEqual(Mathf.Min(0, ElenaSkinContactSampler.MeasurePropClearance(prop,points,delta)),
                             sweep.Prop(prop,delta), $"sample {n}, geometry {j}");
+                        prop.FingerStopOffsetM=j==4?.0005f:0;
+                        var props=new[]{prop};
+                        const float tolerance=HandRigDriver.DesktopGraspPenetrationToleranceM;
+                        float full=Mathf.Min(-tolerance,
+                            Mathf.Min(ElenaSkinContactSampler.MeasureTableClearance(table,points,Matrix4x4.identity)-tolerance,
+                            ElenaSkinContactSampler.MeasurePropClearance(props,points,Matrix4x4.identity,true)));
+                        Assert.AreEqual(full,sweep.FingerLimit(props,table,float.NegativeInfinity));
+                        Assert.AreEqual(full>=-tolerance,sweep.FingerLimit(props,table,-tolerance)>=-tolerance);
                     }
                 }
             }
