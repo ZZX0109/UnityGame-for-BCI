@@ -1,5 +1,6 @@
+import json
 import unittest
-from r2_intent import historical, synth
+from r2_intent import historical, synth, build, TASKS
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from r2_ofner import fit, summary
@@ -37,6 +38,47 @@ class IntentTests(unittest.TestCase):
             self.assertEqual([next(it) for _ in range(7)],
                 [(t,'REST') for t in range(0,1000,200)]+[(1000,'CLOSE'),(1200,'STOP')])
             with self.assertRaises(ValueError): next(it)
+
+    def test_historical_must_fit_unity_clock(self):
+        for t in ('3.92','600'):
+            with self.assertRaises(ValueError):
+                list(historical([self.row,dict(self.row,available_s='3.91'),dict(self.row,available_s=t)],'PRED'))
+        with self.assertRaises(ValueError):
+            list(historical([self.row],'PRED',threshold=-1))
+
+    def test_validate_all_sources_before_export(self):
+        with TemporaryDirectory() as folder:
+            root=Path(folder)
+            out=root/'clips'
+            report=dict(selected='tangent',subject=3,split=dict(historical=[9]),
+                        results=dict(historical=dict(tangent=dict(by_run={'9':dict(n=1)}))))
+            (root/'summary.json').write_text(json.dumps(report))
+            predictions=root/'predictions.csv'
+            csv='group,run,model,trial,available_s,prediction,actual,score\nhistorical,9,tangent,a,3.9,CLOSE,OPEN,0.9\n'
+            predictions.write_text(csv)
+            for mode in ('normal','fault'):
+                path=root/'runs'/mode
+                path.mkdir(parents=True)
+                for task,name in enumerate(TASKS):
+                    text=f'SYNTHETIC_R2,{task},5\n0,0,0,0\n'
+                    text+=''.join(f'{i},{i*200},{int(mode=="normal" or i!=2)},0\n' for i in range(1,91))
+                    (path/(name+'.csv')).write_text(text)
+            build(root,root,out)
+            manifest=json.loads((out/'provenance.json').read_text())
+            self.assertEqual((manifest['subject'],manifest['trials']),('S03',1))
+            with self.assertRaises(ValueError):
+                build(root,root,out,run='7')
+            predictions.write_text(csv+csv.splitlines()[1]+'\n')
+            with self.assertRaises(ValueError):
+                build(root,root,out)
+            predictions.write_text(csv)
+            sentinel=out/'SIM'/'PourMilk.csv'
+            sentinel.write_text('preserve')
+            fault=path/'CarryTray.csv'
+            fault.write_text((path.parent/'normal'/fault.name).read_text())
+            with self.assertRaisesRegex(ValueError,'no fault'):
+                build(root,root,out)
+            self.assertEqual(sentinel.read_text(),'preserve')
 
     def test_confusion(self):
         samples=[dict(actual=x,prediction='OPEN') for x in ('CLOSE','OPEN','REST')]
