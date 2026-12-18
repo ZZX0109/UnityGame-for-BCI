@@ -60,6 +60,7 @@ namespace Neuralife.VirtualHand.GloveVR
             {
                 var rig=i==0?l.rig.leftDriver:l.rig.rightDriver;
                 var s=rig.gameObject.AddComponent<ElenaSkinContactSampler>();
+                s.skinRenderer=GloveVisualBinder.Body(rig);
                 s.handDriver=rig;s.hand=(FingerContactHand)i;
                 if(!s.TryResolve(out string reason))throw new Exception(reason);
                 readers[i]=new SkinReader(s,l.wrist[i]);

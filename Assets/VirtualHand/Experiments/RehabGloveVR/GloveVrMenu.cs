@@ -153,6 +153,7 @@ namespace Neuralife.VirtualHand.GloveVR
                     wrist[i].gameObject.SetActive((i==0?row.validL:row.validR)||row.mirrored&&i!=side);
                     WriteWrist(i,new Pose(desk.root.TransformPoint(i==0?row.left+row.displayShiftL:row.right+row.displayShiftR),desk.root.rotation*(i==0?row.rotL:row.rotR)));
                     Driver(i).SetControls(i==0?timeline.ChannelsL:timeline.ChannelsR);
+                    Array.Copy(i==0?timeline.Left:timeline.Right,bends[i],5);
                 }
             }
             if(timeline.Ended){freeze=true;note="回放完成   "+timeline.Session.Done+" 次 · 记录重算一致";}
@@ -189,6 +190,11 @@ namespace Neuralife.VirtualHand.GloveVR
         }
         public void Act(string key)
         {
+            if(key=="visual"){
+                View=(GloveView)(((int)View+1)%3);
+                if(!wear[0]||!wear[1]){View=GloveView.Bare;note=(!wear[0]?"左":"右")+"手模型缺失";}
+                return;
+            }
             note="";
             switch(key){
                 case "ball":QuickGrip(true);break;

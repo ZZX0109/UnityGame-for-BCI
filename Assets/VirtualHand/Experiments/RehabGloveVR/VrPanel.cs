@@ -81,7 +81,7 @@ namespace Neuralife.VirtualHand.GloveVR
         public void Refresh()
         {
             foreach(var b in buttons){b.image.gameObject.SetActive(false);UnityEngine.Object.Destroy(b.image.gameObject);}
-            buttons.Clear();
+            buttons.Clear();header=default;
             void Row(int row,params string[] pairs){
                 int n=pairs.Length/2;float w=1044f/n;
                 for(int i=0;i<n;i++){
@@ -95,22 +95,22 @@ namespace Neuralife.VirtualHand.GloveVR
             switch(lab.page){
                 case ScreenMode.Grip:
                     Row(0,"+reach","伸手抓球 · 虚拟接触","stationary","定腕握球 · 只看屈伸");
-                    Row(1,"gripSide","切换手侧 · "+lab.SideName,"settings","五指标定","home","更多训练");break;
+                    Row(1,"gripSide","切换手侧 · "+lab.SideName,"settings","五指标定","visual","模型","home","更多训练");break;
                 case ScreenMode.Tasks:
                     Row(0,"t0","握球训练","t1","单指训练","t2","拇食协同");
                     Row(1,"t3","固定持杯","t4","双手协作","home","返回");break;
                 case ScreenMode.Setup:
-                    Row(0,"task","选择项目","ball","快速握球","side",lab.SideName,"mode",lab.contact?"虚拟接触":"屈伸训练","settings","标定与位置");
+                    Row(0,"task","选择项目","ball","快速握球","side",lab.SideName,"mode",lab.contact?"虚拟接触":"屈伸训练","settings","标定与位置","visual","模型");
                     Row(1,"wrist",lab.WristName,"digits",lab.DigitName,"replay",lab.Last==null?"示例回放":"上次回放","+align","坐姿对齐");break;
                 case ScreenMode.Align:Row(0,"+set","保持面向正前方，确认定位");
                     if(lab.score==null)Row(1,"home","返回");break;
                 case ScreenMode.Confirm:Row(0,"+begin","确认开始");Row(1,"home","取消");break;
-                case ScreenMode.Live:Row(0,"+pause","暂停训练","debug","诊断");break;
+                case ScreenMode.Live:Row(0,"+pause","暂停训练","visual","模型","debug","详情");break;
                 case ScreenMode.Paused:Row(0,"+resume","确认恢复","align","重新定位","end","结束训练");break;
                 case ScreenMode.Stop:Row(0,"cancel","取消","+stop","确认结束");break;
                 case ScreenMode.Result:Row(0,"home","返回","ball","快速握球","replay","回放","export","导出记录","+again","再试一次");break;
-                case ScreenMode.Replay:Row(0,"freeze","暂停或继续","fast","倍速","repeat","从头回放","home","返回");break;
-                case ScreenMode.Settings:Row(0,"higher","升高","lower","降低","near","拉近","far","推远","resetFit","恢复默认");
+                case ScreenMode.Replay:Row(0,"freeze","暂停或继续","fast","倍速","repeat","从头回放","visual","模型","home","返回");break;
+                case ScreenMode.Settings:Row(0,"higher","升高","lower","降低","near","拉近","far","推远","resetFit","恢复默认","visual","模型");
                     Row(1,"fit","标定手腕","open","采集张开","closed","采集握合","example","示例回放","ball","快速握球","+home","返回");break;
             }
             Draw();
@@ -134,20 +134,34 @@ namespace Neuralife.VirtualHand.GloveVR
             }
             
             bool pressed=mouse?click:dwell.Step(key,dt);
-            Hovering=dwell.Selecting;
+            Hovering=dwell.Selecting&&key!="visual";
             hover.fillAmount=key==null?0:dwell.Fill;
             if(pressed&&key!=null)lab.Act(key);
         }
+        (ScreenMode,DigitInput,WristInput,int,bool,bool,int) header;
         public void Draw()
         {
             var s=lab.score;
             title.text=lab.page switch{ScreenMode.Paused=>"已暂停",ScreenMode.Result=>"本次结果",ScreenMode.Align=>"坐姿对齐",
                 ScreenMode.Live when lab.contact=>lab.ContactTitle,ScreenMode.Grip=>"快速握球",ScreenMode.Tasks=>"训练项目",ScreenMode.Settings=>"位置与标定",ScreenMode.Replay=>"记录回放",_=>lab.NameTask};
-            source.text=lab.page==ScreenMode.Replay?"回放   /   "+lab.SourceName:lab.SourceName;
+            var key=(lab.page,lab.digits,lab.wristMode,lab.side,lab.Dual,lab.contact,(int)lab.View+1);
+            if(key!=header){
+                header=key;
+                foreach(var b in buttons)if(b.key=="visual")b.label.text="模型 · "+lab.ModelName;
+                var extra=lab.View==Neuralife.VirtualHand.RehabGlove.GloveView.Bare?"":lab.digits==DigitInput.Device?"   示意 · 只读":"   示意 · 未连接设备";
+                source.text=(lab.page==ScreenMode.Replay?"回放   /   ":"")+lab.SourceName+extra;
+            }
+            bool inspect=lab.View==Neuralife.VirtualHand.RehabGlove.GloveView.Diagnostic&&
+                (lab.page==ScreenMode.Live||lab.page==ScreenMode.Replay);
+            float h=inspect&&lab.Dual?92:50;
+            if(detail.rectTransform.sizeDelta.y!=h){
+                detail.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical,h);
+                detail.rectTransform.anchoredPosition=new Vector2(0,h==92?-200:-223);
+            }
             bool contact=lab.page==ScreenMode.Live&&lab.contact;
             title.color=Ink(contact&&lab.ContactInk==0xF38321?0xA64008:0x103957);
             progress.color=Ink(contact?lab.ContactInk:0x008A9C);
-            prompt.text=lab.Prompt;detail.text=lab.Detail;
+            prompt.text=lab.Prompt;detail.text=inspect?lab.VisualDetail():lab.Detail;
             count.text=s==null||lab.page==ScreenMode.Replay?"VR":s.Done+" / "+s.Info.goal;
             progress.fillAmount=lab.page==ScreenMode.Result||contact&&s.Stage==Neuralife.VirtualHand.RehabGlove.Phase.Release?1:s?.Fraction??0;
         }

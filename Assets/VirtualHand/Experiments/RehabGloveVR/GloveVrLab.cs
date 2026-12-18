@@ -90,10 +90,11 @@ namespace Neuralife.VirtualHand.GloveVR
             rig.enabled=false;rig.personalized=true;
             rig.Bind(device.Source);
             desk=new VrDesk(this);
+            for(int i=0;i<2;i++)wear[i]=GloveVisualBinder.Mount(Driver(i),wrist[i]);
             panel=new VrPanel(this);
             if(simulation)Configure();else {side=1;QuickGrip(true);}
             #if UNITY_STANDALONE_WIN || UNITY_EDITOR
-            if(proof)StartCoroutine(Proof());
+            if(proof)StartCoroutine(Array.IndexOf(Environment.GetCommandLineArgs(),"-wearCheck")>=0?WearCheck():Proof());
             else {
                 var args=Environment.GetCommandLineArgs();int k=Array.IndexOf(args,"-gloveReview");
                 if(k>=0&&k+1<args.Length){try{Replay(args[k+1]);}catch(Exception e){Fail(e);}}
@@ -121,10 +122,40 @@ namespace Neuralife.VirtualHand.GloveVR
         void OnApplicationPause(bool pause){if(pause&&!proof){Interrupt("suspend");poseReady=false;}}
         void OnApplicationQuit(){if(log!=null)Finish("quit");}
         void OnDestroy(){log?.Dispose();timeline?.Dispose();if(blue)Destroy(blue);}
+        readonly GloveVisualBinder[] wear=new GloveVisualBinder[2];
+        public GloveView View { get; private set; }
+        public string ModelName=>View==GloveView.Bare?"裸手":View==GloveView.Worn?"示意手套":"手套诊断";
+        int VisualMask(int i)
+        {
+            if(!wrist[i].gameObject.activeSelf)return 0;
+            if(page==ScreenMode.Replay && timeline!=null && timeline.Count>0){
+                var row=replay[timeline.Count-1];
+                return (row.mirrored?side:i)==0?(row.leftSeq>0?31:0):(row.rightSeq>0?31:0);
+            }
+            if(page!=ScreenMode.Live)return 0;
+            int from=Follow?side:i;
+            return rig.Processed[from]?.ValidMask??0;
+        }
+        int SupportMask(int i)=>i!=side||!contact?-1:
+            page==ScreenMode.Replay?(timeline.Count>0 && replay[timeline.Count-1].geometry?replay[timeline.Count-1].mask:-1):
+            page==ScreenMode.Live&&rig.Processed[i]!=null?score.Support.Mask:-1;
+        void LateUpdate()
+        {
+            for(int i=0;i<2;i++)if(wear[i]){
+                bool mirror=Follow&&i!=side;
+                wear[i].Show(View,bends[i],VisualMask(i),Math.Max(0,SupportMask(i)),
+                    digits==DigitInput.Demo||digits==DigitInput.Mirror,mirror);
+            }
+        }
+        public string VisualDetail(){
+            string Line(int i)=>GloveVisualBinder.Diagnostics(i,bends[i],VisualMask(i),SupportMask(i));
+            return Dual?Line(0)+"\n"+Line(1):Line(side)+(Follow?"   对侧镜像示范":"");
+        }
         void VisualSource()
         {
             if(!blue)blue=new Material(desk.post.GetComponent<Renderer>().sharedMaterial){color=VrDesk.Ink(0x2FB9EA)};
             for(int i=0;i<2;i++)foreach(var skin in wrist[i].GetComponentsInChildren<SkinnedMeshRenderer>(true)){
+                if(skin.TryGetComponent<GloveVisualBinder>(out _))continue;
                 if(!original.ContainsKey(skin))original[skin]=skin.sharedMaterial;
                 skin.sharedMaterial=Follow&&i!=side?blue:original[skin];
             }
