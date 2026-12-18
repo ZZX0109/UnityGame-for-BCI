@@ -3,7 +3,7 @@
 
 |领域|来源分支|基线|本轮分支|
 |---|---|---|---|
-|XR Hands|repair/rc-tracking|9fe67e65|r2/pico-tasks|
+|XR Hands|repair/rc-tracking|9fe67e65|r2/pico-tasks · TrainingReturn.apk|
 |桌面|repair/rc-desktop|67ba4f3d|r2/desktop-tasks（r2/desktop-adl 仅作本地首次移植对照）|
 |灵巧手|repair/rc-rh5、codex/rh5-arm-sim|e2d604c1、64d84f03|r2/rh5 d95e2960|
 |手套|feature/glove-visual-desktop-1218、feature/glove-visual-vr-1218|7ea65078、52ce9088|r2/glove d75ab368、r2/glove-vr b2babbf6|

@@ -138,7 +138,17 @@ namespace Neuralife.VirtualHand
             }
             Assert.True(s.Flowing && !s.PourSuccess,s.StatusLine);
             Assert.AreEqual(aligned,s.OnTarget,s.StatusLine);
-            for(int i=63;i>=0;i--) Tick(destination,i);
+            bool sawReturnBand=false;
+            for(int i=63;i>=0;i--)
+            {
+                Tick(destination,i);
+                if(s.JugTilt>45 && s.JugTilt<55)
+                {
+                    sawReturnBand=true;
+                    Assert.False(s.Flowing || s.PourSuccess,"Flow stopped but the jug was not upright yet.");
+                }
+            }
+            Assert.True(sawReturnBand);
             Debug.Log("pour aligned="+aligned+" "+s.StatusLine);
             Assert.AreEqual(aligned,s.PourSuccess,s.StatusLine);
             if(aligned) Assert.That(s.MilkInCupL,Is.InRange(.20f,.30f));

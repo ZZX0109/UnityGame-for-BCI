@@ -65,6 +65,7 @@ namespace Neuralife.VirtualHand.TrackedTasks
         public const float TargetFillFraction = 0.5f;
         public const float SuccessHalfWindowL = 0.05f; // ±0.05 L of target
         public const float PourTiltThresholdDeg = 55f;
+        public const float PourReturnDeg = 45f;
         public const float SliceMinM = 0.006f;
         public const float SliceMaxM = 0.024f;
         public const float LidRequiredTurns = 3f;
@@ -534,12 +535,12 @@ namespace Neuralife.VirtualHand.TrackedTasks
             float target=CupCapacityL*TargetFillFraction;
             bool inRange=Mathf.Abs(MilkInCupL-target)<=SuccessHalfWindowL;
             // Finish on the user's return stroke, never auto-stop a still tilted jug at 200 mL.
-            if(!Flowing && JugTilt<PourTiltThresholdDeg && inRange && (Practice || (BothSupported && PourQuality)))
+            if(!Flowing && JugTilt<=PourReturnDeg && inRange && (Practice || (BothSupported && PourQuality)))
                 PourSuccess=true;
             if(!PourSuccess && MilkInCupL>0 && !(OnTarget && Flowing)) PourPausedMidway=true;
             string reason=PourSuccess?"完成":!Practice && PourInterrupted?"支撑中断，请重试":
                 !Practice && MilkSpilledL>SpillLimitL?"洒出超限，请重试":MilkInCupL>target+SuccessHalfWindowL?"过量，请重试":
-                !BothSupported?"左手握蓝杯，右手握橙壶":inRange?"立即扶正奶壶":
+                !BothSupported?"左手握蓝杯，右手握橙壶":inRange?$"扶正奶壶至 {PourReturnDeg:F0}° 以内":
                 OnTarget?(Flowing?(MilkInCupL>=.14f?"准备扶正奶壶":"正在入杯"):"已对准，右壶倾至55°"):
                 JugTilt<10?"右壶抬过杯口，向左倾":"移动右壶，让线变绿";
             StatusLine=$"入杯 {MilkInCupL*1000:F0} / 200-300 mL   洒出 {MilkSpilledL*1000:F0} / {SpillLimitL*1000:F0} mL   {JugTilt:F0}°   {reason}";

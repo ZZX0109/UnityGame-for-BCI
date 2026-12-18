@@ -53,4 +53,7 @@ MOVING test_r2_moving.py 4/4。EEG/MOVING/eval/aligned.png 为训练段第一轮
 
 ## 对侧手侵入 · 16:24
 pGuardEdit 76/76，pGuardPlay 3/3，Tools/R2 Python 12/12，均无失败或跳过。simGuard-detailed.json 中 38 份非空轨迹的离线检查退出 0。稳定倒奶 242 mL、回正后完成。OppositeHandInterruptsFlow 在 140.8 mL 时引入对侧手指，一步暂停，体积不变、无完成，物权与重力仍在。只有碰撞代理，尚未在 PICO 检验手背和指根。
-TrainingGuard.apk 取代 TrainingFinal.apk 作为当前本地 B 候选，com.neuralife.barehandfreedomlab.training、arm64-v8a、v2 签名验证通过，SHA256 09803C8E2EA1F600AECA51BE4EA5489730B5E53494BEF56B271EFA574944E556。与 A 同包名，未连接或安装。
+TrainingGuard.apk 为对侧手检查版 B 候选，com.neuralife.barehandfreedomlab.training、arm64-v8a、v2 签名验证通过，SHA256 09803C8E2EA1F600AECA51BE4EA5489730B5E53494BEF56B271EFA574944E556。与 A 同包名，未连接或安装。
+
+## 回正复测
+pReturnEdit 60/60、pReturnPlay 3/3，Python 13/13。simReturn-detailed.json 有 38 份非空模拟轨迹。正常 PourAndRightJug 第 327 步约 54.1° 停流不计分，第 337 步 44.13° 完成，入杯 242 mL，对侧手阻挡试次维持 140.8 mL。模拟结果不抵扣 200 行人工矩阵。

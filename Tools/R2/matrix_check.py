@@ -67,18 +67,35 @@ def evaluate(path):
         except (OSError,ValueError,KeyError,TypeError) as err:
             totals['incomplete']+=1
             issues.append([row['配对号'],row['版本'],str(err)])
+    # AB and BA alternate. Always compare B against A and keep different
+    # operators, builds and environments separate. No inferred ground truth.
     paired=0
+    comparisons=defaultdict(lambda:defaultdict(Counter))
     for pair,group in groups.items():
         if len(group)!=2: continue
-        a,b=group
+        a,b=sorted(group,key=lambda r:r['版本'])
         if any(a[k]!=b[k] for k in ('匿名测试员','硬件及环境')) or a['构建SHA'].lower().startswith(b['构建SHA'].lower()) or b['构建SHA'].lower().startswith(a['构建SHA'].lower()):
             issues.append([pair,'AB','same build or mismatched operator/environment'])
             continue
         paired+=1
+        identity=(a['匿名测试员'],a['硬件及环境'],a['任务'],a['情形'],
+                  a['构建SHA'].lower(),b['构建SHA'].lower())
+        for field,good in [('观察结果','通过'),('是否穿模','否'),('是否意外脱手','否')]:
+            if '不确定' in (a[field],b[field]):
+                change='uncertain'
+            elif a[field]==b[field]:
+                change='both_good' if a[field]==good else 'both_bad'
+            else:
+                change='improved' if b[field]==good else 'regressed'
+            comparisons[identity][field][change]+=1
         for row in group:
             key='/'.join(row[k] for k in ('匿名测试员','版本','任务','情形'))
             results[key][row['观察结果']]+=1
-    return dict(rows=len(rows),paired=paired,counts=totals,manual_verdicts=results,issues=issues)
+    paired_changes=[dict(operator=op,environment=env,task=task,condition=condition,
+                         build_a=sa,build_b=sb,outcomes=outcomes)
+                    for (op,env,task,condition,sa,sb),outcomes in comparisons.items()]
+    return dict(rows=len(rows),paired=paired,counts=totals,manual_verdicts=results,
+                paired_changes=paired_changes,issues=issues)
 
 if __name__=='__main__':
     parser=argparse.ArgumentParser()

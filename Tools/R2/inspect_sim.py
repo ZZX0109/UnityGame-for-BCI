@@ -27,7 +27,9 @@ def details(mode,rows):
     if mode<4:
         info['two_support_steps']=sum(both(f) for f in frames.values())
     if mode==0:
-        info.update(flow_start=first('flowing'),return_steps=[
+        info.update(flow_start=first('flowing'),
+                    first_score_angle_deg=next((r['tiltDeg'] for r in samples if r['success']),None),
+                    return_steps=[
             b['step'] for a,b in zip(samples,samples[1:]) if a['tiltDeg']>=55>b['tiltDeg']])
     elif mode==1:
         strokes=[]

@@ -7,6 +7,32 @@ from matrix_check import evaluate, TEMPLATE, read
 
 
 class Matrix(unittest.TestCase):
+    def test_ab_and_ba_use_version_and_separate_unknown(self):
+        # Temporary schema fixtures only. No actual headset recordings.
+        with tempfile.TemporaryDirectory() as directory:
+            folder=Path(directory)
+            rows=read(TEMPLATE)
+            (folder/'video').write_bytes(b'fixture')
+            with (folder/'log').open('w',encoding='utf8') as log:
+                for i,r in enumerate(rows[:4],1):
+                    b=r['版本']=='B'
+                    r.update(构建SHA='bbbbbbb' if b else 'aaaaaaa',匿名测试员='fixture',
+                             硬件及环境='unittest',attempt=str(i),视频='video',日志='log',
+                             观察结果='通过' if b else '失败',是否穿模='是' if b else '否',
+                             是否意外脱手='不确定' if i==3 else '否')
+                    print(json.dumps(dict(schema='tracked-training/1',source='XRHands/inferred',
+                                          step=1,attempt=i,mode=0)),file=log)
+            with (folder/'input.csv').open('w',newline='',encoding='utf8') as f:
+                writer=csv.DictWriter(f,fieldnames=rows[0])
+                writer.writeheader()
+                writer.writerows(rows)
+            result=evaluate(folder/'input.csv')
+            self.assertEqual(result['paired'],2)
+            changes=result['paired_changes'][0]['outcomes']
+            self.assertEqual(changes['观察结果'],{'improved':2})
+            self.assertEqual(changes['是否穿模'],{'regressed':2})
+            self.assertEqual(changes['是否意外脱手'],{'uncertain':1,'both_good':1})
+
     def test_preserve_unrun(self):
         result=evaluate(TEMPLATE)
         self.assertEqual(result['paired'],0)
