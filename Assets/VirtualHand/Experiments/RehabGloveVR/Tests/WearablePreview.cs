@@ -15,6 +15,78 @@ namespace Neuralife.VirtualHand.GloveVR
     public class WearablePreview
     {
         [UnityTest]
+        public IEnumerator ReplaySimulationUsesRealScene()
+        {
+            yield return EditorSceneManager.LoadSceneAsyncInPlayMode("Assets/VirtualHand/Experiments/RehabGloveVR/NeuralifeGloveVRLab.unity",
+                new LoadSceneParameters(LoadSceneMode.Single));
+            yield return null;
+            var lab=Object.FindObjectOfType<GloveVrLab>();
+            lab.enabled=false;
+            var t=Time.realtimeSinceStartupAsDouble;
+            const string env="NEURALIFE_R2_REPLAY";
+            var previous=System.Environment.GetEnvironmentVariable(env);
+            var path=System.IO.Path.GetTempFileName();
+            try
+            {
+                System.IO.File.WriteAllText(path,"R2_INTENT,0,SIM\n0,0,REST\n1,100,CLOSE\n2,300,HOLD\n3,500,HOLD\n4,700,OPEN\n5,900,STOP\n");
+                System.Environment.SetEnvironmentVariable(env,path);
+                lab.side=1;lab.task=Exercise.Ball;lab.digits=DigitInput.Demo;
+                lab.wristMode=WristInput.Fixed;lab.contact=false;
+                lab.Configure();lab.Position(true);lab.Step(t);
+                lab.Act("visual");
+                Assert.True(lab.Begin());
+                for(int k=1;k<=46;k++)
+                {
+                    lab.Step(t+.02*k);
+                    if(k==24)
+                    {
+                        Assert.AreEqual("HOLD",lab.ReplayCommand);
+                        Assert.AreEqual("R2-SIM",lab.rig.Raw[1].SourceId);
+                        Assert.AreEqual(GloveProvenance.Preset,lab.rig.Raw[1].Origin);
+                        Assert.Greater(lab.bends[1][1],.3f);
+                        lab.desk.Feedback(lab.score);
+                        lab.panel.Draw();
+                        lab.SendMessage("LateUpdate");
+                        var skin=lab.wrist[1].GetComponentInChildren<GloveVisualBinder>(true).GetComponent<SkinnedMeshRenderer>();
+                        Assert.True(skin.enabled);
+                        Assert.Greater(Vector3.Distance(lab.desk.ball.position,lab.wrist[1].position),.18f);
+                        var folder=System.Environment.GetEnvironmentVariable("NEURALIFE_R2_SCREEN");
+                        if(!string.IsNullOrEmpty(folder))
+                        {
+                            var old=RenderTexture.active;
+                            var prev=lab.head.targetTexture;
+                            var rt=RenderTexture.GetTemporary(1440,900,24);
+                            var img=new Texture2D(1440,900,TextureFormat.RGB24,false);
+                            try
+                            {
+                                Canvas.ForceUpdateCanvases();
+                                lab.head.targetTexture=rt;lab.head.Render();RenderTexture.active=rt;
+                                img.ReadPixels(new Rect(0,0,1440,900),0,0);img.Apply();
+                                System.IO.File.WriteAllBytes(System.IO.Path.Combine(folder,"glove-r2.png"),img.EncodeToPNG());
+                            }
+                            finally
+                            {
+                                lab.head.targetTexture=prev;RenderTexture.active=old;
+                                RenderTexture.ReleaseTemporary(rt);Object.Destroy(img);
+                            }
+                        }
+                    }
+                    if(k==40)Assert.AreEqual(0,lab.rig.Raw[1].Bend[1]);
+                }
+                Assert.AreEqual(ScreenMode.Paused,lab.page);
+                Assert.AreEqual(0,lab.score.Done);
+                lab.Resume();
+                Assert.AreEqual(ScreenMode.Paused,lab.page);
+            }
+            finally
+            {
+                System.Environment.SetEnvironmentVariable(env,previous);
+                System.IO.File.Delete(path);
+                lab.Finish("cancelled");
+            }
+        }
+
+        [UnityTest]
         public IEnumerator SharedBonesAndSwitchCost()
         {
             yield return EditorSceneManager.LoadSceneAsyncInPlayMode("Assets/VirtualHand/Experiments/RehabGloveVR/NeuralifeGloveVRLab.unity",

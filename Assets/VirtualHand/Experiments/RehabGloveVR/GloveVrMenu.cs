@@ -89,6 +89,7 @@ namespace Neuralife.VirtualHand.GloveVR
                 if(page==ScreenMode.Stop)return "保留已完成次数并结束本次训练？";
                 if(page==ScreenMode.Confirm)return contact?"张手放在球旁，开始后轻握 1 秒":"确认手侧和来源后开始";
                 if(page!=ScreenMode.Live)return digits==DigitInput.Device&&!device.Source.IsConnected?"只读设备未连接":contact?"张手包住球，握稳 1 秒再松开":"选择手侧和输入，再对齐座位";
+                if(clip.Enabled)return "模拟回放  ·  "+clip.Source+"   "+clip.Command+(contact?"":"   ·   屈伸评估，无物理接触");
                 if(contact)return BallHint();
                 if(score.Stage==Phase.Approach&&task==Exercise.Finger)return FingerHint();
                 if(score.Stage==Phase.Approach&&score.Feedback!="")return score.Feedback;

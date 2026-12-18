@@ -48,13 +48,21 @@ namespace Neuralife.VirtualHand.RehabGlove
         public void ForceDisconnect(SeatedHandSide hand, bool disconnected)
         {
             var i = Index(hand);
+            if(disconnected) CancelReplay();
             _connected[i] = !disconnected;
         }
 
         public bool IsConnected => _connected[0] && _connected[1];
 
+        readonly R2Replay r2=new R2Replay();
+        public bool Replaying => r2.Enabled;
+        public string ReplaySource => r2.Source;
+        public string Command => r2.Command;
+        public void CancelReplay() { if(r2.Enabled) r2.Stop("interrupted"); }
+
         public void Connect()
         {
+            r2.BeginSimulation();
             for (var i = 0; i < _connected.Length; i++)
             {
                 _connected[i] = true;
@@ -63,6 +71,7 @@ namespace Neuralife.VirtualHand.RehabGlove
 
         public void Disconnect()
         {
+            CancelReplay();
             for (var i = 0; i < _connected.Length; i++)
                 _connected[i] = false;
         }
@@ -72,7 +81,11 @@ namespace Neuralife.VirtualHand.RehabGlove
         {
             frame = null;
             var i = Index(hand);
-            if (!_connected[i]) return false;
+            if (!_connected[i] || !double.IsFinite(timeS) || timeS<0)
+            {
+                CancelReplay();
+                return false;
+            }
 
 
             frame = new GloveFrame
@@ -82,6 +95,15 @@ namespace Neuralife.VirtualHand.RehabGlove
                 Provenance = GloveProvenance.Preset,
                 SourceId = SourceName,
             };
+            if(r2.Enabled)
+            {
+                bool closed=r2.Advance(timeS);
+                frame.SourceId="R2-"+r2.Source;
+                if(r2.Command=="STOP") { frame=null; return false; }
+                // A single classified intent requests a preset, never measured bends.
+                if(i==1 && closed) Array.Fill(frame.Bend,.72f);
+                return true;
+            }
             if (_mode == Mode.Continuous)
             {
                 for (var f = 0; f < GloveFingers.Count; f++)

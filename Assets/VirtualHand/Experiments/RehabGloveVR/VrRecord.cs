@@ -71,7 +71,7 @@ namespace Neuralife.VirtualHand.GloveVR
             wrists=File.CreateText(log.Folder+".part/wrist.jsonl");
             firstRender=l.optical.RenderSequence;
             meta=new VrMeta{session=info.id,revision=l.revision,softwareProbe=l.proof,
-                provenance=l.proof?"simulated QA":l.OpticalDigits?"optical estimate":l.digits==DigitInput.Device?"read-only normalized":"simulated",wrist=l.wristMode.ToString(),digits=l.digits.ToString(),
+                provenance=l.score.Info.source.StartsWith("R2-")?"simulated "+l.score.Info.source:l.proof?"simulated QA":l.OpticalDigits?"optical estimate":l.digits==DigitInput.Device?"read-only normalized":"simulated",wrist=l.wristMode.ToString(),digits=l.digits.ToString(),
                 fit=l.fit,anchor=l.desk.root.position,anchorRotation=l.desk.root.rotation,objectCenter=l.desk.ball.localPosition,
                 device=SystemInfo.deviceModel,os=SystemInfo.operatingSystem,refreshSource="unknown"};
             var xr=new List<XRDisplaySubsystem>();SubsystemManager.GetSubsystems(xr);

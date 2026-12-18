@@ -110,11 +110,17 @@ namespace Neuralife.VirtualHand.GloveVR
             target.transform.position=ball.position=cup.position=w.position+w.rotation*local;
             float radius=target.sphereRadiusM=pinch?.016f:.036f;
             ball.localScale=Vector3.one*2*radius;
-            var q=ball.localPosition;float h=isCup?q.y-.048f:q.y-radius;
+            // In flexion-only trials the prop is a reference, not a grasp target.
+            if(lab.IntentPreview)
+            {
+                ball.localPosition=new Vector3(0,radius+.002f,.21f);
+                cup.localPosition=new Vector3(0,.05f,.21f);
+            }
+            var q=isCup?cup.localPosition:ball.localPosition;float h=isCup?q.y-.048f:q.y-radius;
             post.localPosition=new Vector3(q.x,h*.5f,q.z);
             post.localScale=new Vector3(radius*.65f,h*.5f,radius*.65f);
             halo.localPosition=new Vector3(q.x,.003f,q.z);halo.gameObject.SetActive(lab.contact&&sphere);
-            post.gameObject.SetActive(isCup||lab.contact&&sphere);
+            post.gameObject.SetActive(isCup&&!lab.IntentPreview||lab.contact&&sphere);
             cup.gameObject.SetActive(isCup);ball.gameObject.SetActive(sphere);
             foam.Reset(!lab.contact);
             // Keep a visible fixed base under the analytic target.

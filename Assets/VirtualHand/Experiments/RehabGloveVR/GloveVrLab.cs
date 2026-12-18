@@ -308,6 +308,9 @@ namespace Neuralife.VirtualHand.GloveVR
                 if(visible)ApplyLocal(i,history[i].Latest.pose);
             }
         }
+        readonly R2Replay clip=new R2Replay();
+        public string ReplayCommand=>clip.Command;
+        internal bool IntentPreview=>clip.Enabled && !contact;
         public bool Begin()
         {
             if(!Aligned||log!=null||wristMode==WristInput.Fixed&&contact)return false;
@@ -316,16 +319,33 @@ namespace Neuralife.VirtualHand.GloveVR
             if(OpticalDigits&&!PreviewReady){note="先把训练手放到视野中，再确认";return false;}
             if(wristMode==WristInput.Optical&&(!history[side].Latest.valid||Dual&&!history[1-side].Latest.valid)){
                 note="请让手腕进入视野";return false;}
+            clip.Clear();
+            if(digits==DigitInput.Demo)
+            {
+                clip.BeginSimulation();
+                if(clip.Enabled && (side!=1 || Dual || (contact && wristMode==WristInput.Simulated)))
+                {
+                    note="单手意图回放仅使用右手，接触训练需真实腕位";
+                    clip.Clear();
+                    return false;
+                }
+            }
             var info=new SessionInfo{
                 version=SessionFiles.Schema,task=task,goal=task==Exercise.Finger?5:3,contact=contact,
                 hand=Hand(side),smoothing=.55f,geometry=contact?SessionInfo.GuardedSphere:"vr-fixed-1",subject="LOCAL",wear="VR-"+wristMode,
                 primaryFit=rig.Fit[side],secondaryFit=rig.Fit[1-side],calibration=rig.Fit[side]?.version??"factory",
                 id=DateTime.UtcNow.ToString("yyyyMMdd_HHmmss_fff")+"_"+Guid.NewGuid().ToString("N").Substring(0,6),
-                source=digits==DigitInput.Device?device.Source.Name:"vr-"+digits,kind=Follow?InputKind.Mirror:
+                source=clip.Enabled?"R2-"+clip.Source:digits==DigitInput.Device?device.Source.Name:"vr-"+digits,kind=Follow?InputKind.Mirror:
                     digits==DigitInput.Device?InputKind.Sensor:digits==DigitInput.Manual?InputKind.Manual:InputKind.Standard};
             rig.SetSmoothing(info.smoothing);Clear();score=new ExerciseSession(info);
             history[0]=new WristHistory();history[1]=new WristHistory();
-            start=now;omitted=liveWrites=0;DemoTime=0;Reason="";
+            start=now;
+            if(clip.Enabled)
+            {
+                clip.Advance(start);
+                if(!contact) desk.Place();
+            }
+            omitted=liveWrites=0;DemoTime=0;Reason="";
             deviceEpoch=device.Source.Epoch;
             log=new VrRecord(this,Root);Page(ScreenMode.Live);return true;
         }
@@ -334,7 +354,11 @@ namespace Neuralife.VirtualHand.GloveVR
         {
             var f=GloveFrame.Neutral(Hand(i),time,GloveProvenance.Preset,score.Info.source);
             f.ReceivedS=now;f.Role=score.Info.kind.ToString();f.Sequence=sequence;f.Epoch=segment;
-            if(OpticalDigits){if(!VrMath.Optical(Optical(i),f.Bend))return null;}
+            if(clip.Enabled)
+            {
+                if(clip.Closed) Array.Fill(f.Bend,.72f);
+            }
+            else if(OpticalDigits){if(!VrMath.Optical(Optical(i),f.Bend))return null;}
             else if(digits==DigitInput.Manual){
                 for(int j=0;j<5;j++)f.Bend[j]=Input.GetKey(KeyCode.Alpha1+j)?1:ManualAmount();
             }else f.Bend=VrMath.Demo(task,score.Done,VrMath.Wave(DemoTime));
@@ -376,6 +400,11 @@ namespace Neuralife.VirtualHand.GloveVR
             if((OpticalDigits||wristMode==WristInput.Optical)&&!fresh)return;
             double stamp=OpticalDigits||wristMode==WristInput.Optical?Optical(side).UpdatedAt:time;
             if(OpticalDigits&&(!(side==0?optical.LeftFresh:optical.RightFresh)||Dual&&(!optical.LeftFresh||!optical.RightFresh))){Interrupt("joints");return;}
+            if(clip.Enabled)
+            {
+                clip.Advance(time);
+                if(clip.Command=="STOP"){Interrupt("R2 STOP");return;}
+            }
             var a=Synthetic(side,stamp);var b=Dual?Synthetic(1-side,stamp):null;
             Consume(a,b,default,default);
         }
@@ -428,6 +457,7 @@ namespace Neuralife.VirtualHand.GloveVR
         {
             if(page!=ScreenMode.Live||log==null)return;
             double elapsed=Math.Max(0,now-start);
+            if(clip.Enabled) clip.Stop(why);
             Reason=why;
             string key=why switch{"stale" or "order" or "overflow" or "missing" or "invalid" or "epoch" or "pause"=>why,_=>"disconnect"};
             score.Break(key);
@@ -439,6 +469,7 @@ namespace Neuralife.VirtualHand.GloveVR
         public void Resume()
         {
             if(log==null||!Aligned||!simulation&&!poseReady)return;
+            if(clip.Enabled){note="回放已中断，请结束后重新开始";return;}
             if(digits==DigitInput.Device&&!device.Source.IsConnected){note="设备未连接";return;}
             if(wristMode==WristInput.Optical&&(!history[side].Latest.valid||Dual&&!history[1-side].Latest.valid)){note="请让手腕进入视野";return;}
             deviceEpoch=device.Source.Epoch;
@@ -450,7 +481,9 @@ namespace Neuralife.VirtualHand.GloveVR
             var active=log;log=null;device.Flush();
             try{active.Finish(Math.Max(0,now-start),reason);Last=active.Folder;}
             finally{active.Dispose();}
-            Clear();Page(ScreenMode.Result);
+            Clear();
+            if(clip.Enabled && !contact) { clip.Clear(); desk.Place(); }
+            Page(ScreenMode.Result);
         }
         public void Page(ScreenMode next){page=next;note="";panel.Refresh();}
     }

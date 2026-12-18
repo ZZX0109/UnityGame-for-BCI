@@ -28,6 +28,8 @@ namespace Neuralife.VirtualHand.RehabGlove
             info.smoothing = runtime.smoothingAlpha; info.maxRate = runtime.rateLimitPerSec;
             info.primaryFit = CalibrationStore.Copy(runtime.Fit[Side]); info.secondaryFit = CalibrationStore.Copy(runtime.Fit[1-Side]);
             if (Measured && info.task == Exercise.Both) info.calibration = info.primaryFit.version + "/" + info.secondaryFit.version;
+            practice.Connect();
+            info.source=Source.Name;
             training.Begin(info); score = training.Session;
             assessment.assessedHand = info.hand;
             assessment.ResetSession(GloveProvenance.Estimated);
@@ -37,7 +39,7 @@ namespace Neuralife.VirtualHand.RehabGlove
             var profile = (FitProfile[])runtime.Fit.Clone();
             runtime.Bind(Source); Array.Copy(profile, runtime.Fit, 2);
             sessionStart = Time.unscaledTimeAsDouble;
-            elapsed = 0; practice.Connect(); ClearInput(); ResetTrace();
+            elapsed = 0; ClearInput(); ResetTrace();
             State = Page.Live; Refresh();
         }
 
