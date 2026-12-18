@@ -464,7 +464,9 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                     collider = sphere;
                     break;
             }
-            collider.contactOffset = 0.001f;
+            // Generate contacts before the rotating rim crosses a palm
+            // triangle. This does not change the rest offset or grip radius.
+            collider.contactOffset = model.shape == GraspGeometryTarget.SurfaceShape.Cylinder ? .0025f : .001f;
 
             target = workpiece.AddComponent<GraspGeometryTarget>();
             target.objectId = id;
@@ -479,6 +481,9 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             profile.objectId = id;
             profile.body = workpiece.AddComponent<Rigidbody>();
             profile.colliders = new[] { collider };
+            // On release the convex cylinder can rotate into the open palm
+            // even when its centre is moving away. Include angular motion in CCD.
+            profile.UseSpeculativeCcd = model.shape == GraspGeometryTarget.SurfaceShape.Cylinder;
             profile.massKg = 0.035f;
             // Minimize solver lag at the guarded skin surface under gravity.
             profile.linearSpring = 1600f;

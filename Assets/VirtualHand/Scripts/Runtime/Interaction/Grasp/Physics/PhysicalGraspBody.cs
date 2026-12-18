@@ -33,6 +33,8 @@ namespace Neuralife.VirtualHand.Interaction.Grasp.Physics
         [Range(1, 255)] public int solverIterations = 12;
         [Range(1, 255)] public int solverVelocityIterations = 4;
 
+        public bool UseSpeculativeCcd { get; set; }
+
         PhysicMaterial _runtimeMaterial;
         PhysicMaterial[] _originalMaterials;
 
@@ -107,7 +109,9 @@ namespace Neuralife.VirtualHand.Interaction.Grasp.Physics
             body.solverIterations = solverIterations;
             body.solverVelocityIterations = solverVelocityIterations;
             body.interpolation = RigidbodyInterpolation.Interpolate;
-            body.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
+            body.collisionDetectionMode = UseSpeculativeCcd
+                ? CollisionDetectionMode.ContinuousSpeculative
+                : CollisionDetectionMode.ContinuousDynamic;
 
             if (_runtimeMaterial == null)
             {

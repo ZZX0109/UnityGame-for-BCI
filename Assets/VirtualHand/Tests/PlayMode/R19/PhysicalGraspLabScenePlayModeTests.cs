@@ -658,7 +658,10 @@ namespace Neuralife.VirtualHand.PlayTests.R19
         [UnityTest] public IEnumerator DeskExchangeNearIndexLimit() =>
             Exchange(404,SeatedHandSide.Left,new Vector3(-.0152f,.0961f,-.1811f));
 
-        static IEnumerator Exchange(int id,SeatedHandSide giver,Vector3? observedPoint=null)
+        [UnityTest] public IEnumerator CylinderPalmEarlyWithdrawal() =>
+            Exchange(407,SeatedHandSide.Left,withdrawTick:6);
+
+        static IEnumerator Exchange(int id,SeatedHandSide giver,Vector3? observedPoint=null,int withdrawTick=18)
         {
             yield return EditorSceneManager.LoadSceneInPlayMode(ScenePath,new LoadSceneParameters(LoadSceneMode.Single));
             yield return null;
@@ -671,6 +674,7 @@ namespace Neuralife.VirtualHand.PlayTests.R19
             var original=giver==SeatedHandSide.Left?FingerContactHand.Left:FingerContactHand.Right;
             string dir=Environment.GetEnvironmentVariable("NEURALIFE_FINE_PINCH_EVIDENCE_DIR");
             string name="exchange-"+id+"-"+giver+(observedPoint.HasValue?"-boundary":"");
+            if(withdrawTick!=18) name+="-early";
             var item=desk.ManualTargets.Single(x=>x.objectId==id);
             var rec=desk.GetComponent<HoiRecorder>();
             if(!string.IsNullOrEmpty(dir)) rec.Begin(System.IO.Path.Combine(dir,name),"SyntheticDesktop");
@@ -768,15 +772,27 @@ namespace Neuralife.VirtualHand.PlayTests.R19
                 }
                 Assert.True(desk.TrySetManualGripPose(take,id,null));
                 float worst=0;
+                int worstTick=-1;
+                var releasedBody=item.GetComponent<Rigidbody>();
+                Assert.True(releasedBody.useGravity && !releasedBody.isKinematic);
                 for(int k=0;k<120;k++)
                 {
                     yield return new WaitForFixedUpdate();
                     foreach(var side in new[]{original,receiver})
                     {
                         Assert.True(desk.contactDriver.TryGetManualGraspProximity(side,id,out var reading));
-                        worst=Mathf.Min(worst,reading.MinimumSkinDistanceM);
+                        if(reading.MinimumSkinDistanceM<worst)
+                        {
+                            worst=reading.MinimumSkinDistanceM;
+                            worstTick=k;
+                        }
                     }
-                    if(k==18 && id==407)
+                    if(id==407 && k<=18)
+                    {
+                        Debug.Log($"Free cylinder {giver} tick={k} y={releasedBody.position.y*1000:F3} vy={releasedBody.velocity.y:F4} spin={releasedBody.angularVelocity.magnitude:F3} worst={worst*1000:F3} ccd={releasedBody.collisionDetectionMode}");
+                        if(k==8 || (worstTick==k && worst<-.0005f)) rec.Capture("fall-"+k);
+                    }
+                    if(k==withdrawTick && id==407)
                     {
                         rec.Capture("open");
                         var arms=desk.ManualArms;
@@ -787,6 +803,8 @@ namespace Neuralife.VirtualHand.PlayTests.R19
                 rec.Capture("settled");
                 Debug.Log($"Release {id} {giver} minimum {worst*1000:F2} mm");
                 Assert.GreaterOrEqual(worst,-.002f,"Penetration after release");
+                if(id==407)
+                    Assert.GreaterOrEqual(worst,-.0005f,"Cylinder crossed the palm at tick "+worstTick);
                 Assert.False(host.TryGetGraspOwner(id,out _));
                 Assert.AreEqual(0,desk.executor.ActiveBindingCount);
                 Assert.True(desk.TryGetManualGraspFeedback(id,out current) && current.State==ManualGraspState.Placed);
