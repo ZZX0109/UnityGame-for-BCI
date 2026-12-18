@@ -12,7 +12,7 @@ from math import pi, sin, cos, sqrt
 args=sys.argv[sys.argv.index('--')+1:]
 out=Path(args[0]).resolve()
 P=dict(lengthScale=1.,palmWidth=84.,fingerWidth=[16.,17.,18.,16.,14.],railHeight=10.5,
-       tipSetback=3.,openingWidth=88.,openingLength=64.,bandWidth=29.,cuffWidth=51.,
+       distalTaper=.14,tipSetback=3.,openingWidth=88.,openingLength=64.,bandWidth=29.,cuffWidth=51.,
        hoseDiameter=8.,cloth=.075,orangeLength=42.,orangeWidth=8.2)
 if (out/'fit.json').exists(): P.update(json.loads((out/'fit.json').read_text()))
 X,Y,Z=V((1,0,0)),V((0,1,0)),V((0,0,1))
@@ -204,7 +204,9 @@ def hardware():
             x=axis.cross(up).normalized();z=x.cross(axis).normalized()
             b=min(1,min(t,1-t)/cap)
             r=sqrt(max(.002,1-(1-b)**2))
-            return pos,lambda f:pos+r*(x*width*.5*power(cos(f),.86)+z*height*.5*power(sin(f),.84)),anchor(t) if anchor else pos-z*height*.42
+            # Narrow the distal rail towards the nail to clear the lateral pinch surface.
+            span=width*(1-P['distalTaper']*smooth((t-.60)/.25)) if zone else width
+            return pos,lambda f:pos+r*(x*span*.5*power(cos(f),.86)+z*height*.5*power(sin(f),.84)),anchor(t) if anchor else pos-z*height*.42
         loft(name,steps,16,section,color,zone)
     thumb=[(-24,9,22),(-31,23,21),(-43,39,15),(-47,53,8),(-53,64,2)]
     def path(arr):return lambda t:curve([V(p) for p in arr],t)

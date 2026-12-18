@@ -81,13 +81,17 @@ namespace Neuralife.VirtualHand.GloveVR
             public (int,int,int,int,Phase,double,string) events;
         }
         // Visual clearance only. Neither mesh feeds the training state here.
-        static float BallGap(SkinnedMeshRenderer r,Mesh sample,Transform target,float radius,List<Vector3> points)
+        static float BallGap(SkinnedMeshRenderer r,Mesh sample,Transform target,float radius,List<Vector3> points,out int nearest)
         {
             r.BakeMesh(sample,true);
             sample.GetVertices(points);
             Vector3 center=Quaternion.Inverse(r.transform.rotation)*(target.position-r.transform.position);
             float sq=float.PositiveInfinity;
-            foreach(var v in points)sq=Mathf.Min(sq,(v-center).sqrMagnitude);
+            nearest=-1;
+            for(int i=0;i<points.Count;i++){
+                float d=(points[i]-center).sqrMagnitude;
+                if(d<sq){sq=d;nearest=i;}
+            }
             return 1000*(Mathf.Sqrt(sq)-radius);
         }
         IEnumerator Parity(Exercise ex,int hand)
@@ -98,7 +102,7 @@ namespace Neuralife.VirtualHand.GloveVR
                 now=100;
                 Setup(ex,ex==Exercise.Ball||ex==Exercise.Opposition,DigitInput.Demo,hand);
                 SelectModel(view);Expect(Begin(),"begin");
-                int k=0;
+                int k=0,closest=-1;
                 float gap=float.PositiveInfinity,skinGap=float.PositiveInfinity;
                 var sampler=Driver(hand).GetComponent<ElenaSkinContactSampler>();
                 var sample=contact&&view==GloveView.Worn?new Mesh():null;
@@ -117,7 +121,8 @@ namespace Neuralife.VirtualHand.GloveVR
                             float distance=Mathf.Sqrt(pts.Min(v=>(v-center).sqrMagnitude));
                             skinGap=Mathf.Min(skinGap,(distance-desk.target.sphereRadiusM)*1000);
                             var surface=wear[hand].GetComponent<SkinnedMeshRenderer>();
-                            gap=Mathf.Min(gap,BallGap(surface,sample,desk.target.transform,desk.target.sphereRadiusM,verts));
+                            float current=BallGap(surface,sample,desk.target.transform,desk.target.sphereRadiusM,verts,out int index);
+                            if(current<gap){gap=current;closest=index;}
                         }
                         if(k==74){yield return new WaitForEndOfFrame();Photo($"{ex}-{hand}-{view}");}
                         for(int i=0;i<2;i++)
@@ -140,8 +145,8 @@ namespace Neuralife.VirtualHand.GloveVR
                         }
                     }
                     if(sample){
-                        Note($"Shell {ex} side={hand} first 210 ticks min_mm={gap:F3} skin_min_mm={skinGap:F3}");
-                        Expect(float.IsFinite(gap)&&gap>=-.5f,"shell clearance "+gap);
+                        Note($"Shell {ex} side={hand} first 210 ticks min_mm={gap:F3} skin_min_mm={skinGap:F3} vertex={closest}");
+                        Expect(float.IsFinite(gap)&&gap>=0f,"shell clearance "+gap);
                     }
                 }finally{if(sample)Destroy(sample);}
                 Note($"{ex} side={hand} {view} steps={k} done={score.Done}/{score.Info.goal} interrupted={score.Interruptions} contact={contact}");
