@@ -25,6 +25,10 @@ namespace Neuralife.VirtualHand.UpperLimb
         PhysicalGraspExecutor _graspExecutor;
         float[] _graspClearanceLimits;
         Bounds _graspTable;
+        internal bool ProtectCarriedVessels { get; set; }
+        readonly bool[] _carryLimited = new bool[2];
+        public bool CarryLimited => _carryLimited[0] || _carryLimited[1];
+        internal bool IsCarryLimited(SeatedHandSide side) => _carryLimited[side==SeatedHandSide.Left ? 0 : 1];
         readonly bool[] _graspTableLimited = new bool[2];
         readonly GraspArmCheck?[] _graspArmChecks = new GraspArmCheck?[2];
 
@@ -35,7 +39,7 @@ namespace Neuralife.VirtualHand.UpperLimb
             public UpperLimbJointAngles Requested;
             public UpperLimbJointAngles Accepted;
             public int OwnedProps;
-            public bool TableLimited;
+            public bool TableLimited, CarryLimited;
             public bool Stopped;
         }
 
@@ -273,12 +277,20 @@ namespace Neuralife.VirtualHand.UpperLimb
                 AdvanceControl(Time.deltaTime);
         }
 
+        internal double DeskControlTime { get; private set; } = double.NaN;
+        internal double DeskControlMs { get; private set; }
+
         void FixedUpdate()
         {
             // The desk samples contact and moves its Rigidbody anchor in the
             // same physics step. Publish the applied arm and fingers first.
             if (_graspSkin != null)
+            {
+                long begin = System.Diagnostics.Stopwatch.GetTimestamp();
                 AdvanceControl(Time.fixedDeltaTime);
+                DeskControlMs = (System.Diagnostics.Stopwatch.GetTimestamp()-begin)*1000.0/System.Diagnostics.Stopwatch.Frequency;
+                DeskControlTime = Time.fixedTimeAsDouble;
+            }
         }
 
         void AdvanceControl(float dt)
@@ -377,6 +389,7 @@ namespace Neuralife.VirtualHand.UpperLimb
                                          ref UpperLimbJointAngles next, float dt)
         {
             int index = side == SeatedHandSide.Left ? 0 : 1;
+            _carryLimited[index] = false;
             _graspTableLimited[index] = false;
             if (next.ApproximatelyEquals(start, 0.0001f))
                 return;
@@ -384,15 +397,26 @@ namespace Neuralife.VirtualHand.UpperLimb
             ElenaSkinContactSampler sampler = _graspSkin[index];
             var desk = sampler.ReadDeskState();
             int ownedProps = 0;
+            GraspGeometryTarget vessel = null;
+            Matrix4x4 anchorInverse = Matrix4x4.identity;
             for (int i = 0; i < _graspProps.Length; i++)
                 if (_graspExecutor.TryGetBinding(_graspProps[i].objectId, out var binding) &&
                     binding.Valid && binding.OwnerHand == sampler.hand)
+                {
                     ownedProps |= 1 << i;
+                    if (ProtectCarriedVessels && _graspProps[i].wallM > 0)
+                    {
+                        vessel = _graspProps[i];
+                        anchorInverse = Matrix4x4.TRS(binding.DesiredWorldPositionM,
+                            binding.DesiredWorldRotationXyzw, Vector3.one).inverse;
+                    }
+                }
             if (_graspArmChecks[index] is GraspArmCheck previous && previous.Geometry == desk &&
                 previous.OwnedProps == ownedProps && previous.Start.ApproximatelyEquals(start, 0f) &&
                 previous.Requested.ApproximatelyEquals(next, 0f))
             {
                 next = previous.Accepted;
+                _carryLimited[index] = previous.CarryLimited;
                 _graspTableLimited[index] = previous.TableLimited;
                 if (previous.Stopped)
                     _upperLimbRuntime.StopMotionForSide(side, dt);
@@ -438,6 +462,11 @@ namespace Neuralife.VirtualHand.UpperLimb
                 Vector3 position = UpperLimbCoordinateFrames.BodyToWorldPosition(bodySpace, pose.wristPositionBodyM);
                 Quaternion rotation = UpperLimbCoordinateFrames.BodyToWorldRotation(bodySpace, pose.wristRotationBody);
                 var delta = Matrix4x4.TRS(position, rotation, Vector3.one) * fromWorld;
+                if (vessel && !_graspSkin[1-index].ClearsCarriedVessel(vessel, anchorInverse * delta.inverse))
+                {
+                    _carryLimited[index] = true;
+                    return false;
+                }
                 if (sampler.OppositeClearance(delta) < otherLimit) return false;
                 if (ArmTableClearance(pose) < tableArmLimit ||
                     ElenaSkinContactSampler.MeasureTableClearance(_graspTable, vertices, delta) < tableSkinLimit)
@@ -466,6 +495,7 @@ namespace Neuralife.VirtualHand.UpperLimb
                     Requested = requested,
                     Accepted = next,
                     OwnedProps = ownedProps,
+                    CarryLimited = _carryLimited[index],
                     TableLimited = _graspTableLimited[index],
                     Stopped = stopped,
                 };

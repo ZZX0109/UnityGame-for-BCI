@@ -119,7 +119,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         // The stabilising hand can intersect the jug even when its fingertips
         // are clear. Use the full deformed skin in both directions.
         bool _gapBlocked;
-        public bool PourBlocked => _gapBlocked || StreamBlocked;
+        public bool CarryBlocked { get; private set; }
+        public bool PourBlocked => _gapBlocked || StreamBlocked || CarryBlocked;
         public void ObservePourGaps(float leftToJug, float rightToCup)
         {
             _gapBlocked=!(leftToJug>=0 && rightToCup>=0) ||
@@ -449,7 +450,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             MilkStream=null;
             StreamToCupM=null;
             ValidPourSeconds=0;
-            _gapBlocked=StreamBlocked=PourInterrupted=_toolClear=_liveContacts=false;
+            CarryBlocked=_gapBlocked=StreamBlocked=PourInterrupted=_toolClear=_liveContacts=false;
             _hasLid=_lidUnlocked=_capApproach=_transported=_sliceReady=_knifeWasOverPotato=false;
             _lastDepth=_previousSliceHeight=0;
             TrayCarriedByBothHands=TrayDelivered=TrayDropped=TrayTiltedSpill=false;
@@ -512,6 +513,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                     prop.Holder=feedback.Owner.Value==FingerContactHand.Left?SeatedHandSide.Left:SeatedHandSide.Right;
                 }
             }
+            CarryBlocked=ActiveTask==BilateralTaskId.PourMilk && lab.ManualArms.CarryLimited;
             if(ActiveTask==BilateralTaskId.PourMilk)
                 ObservePourGaps(
                     lab.contactDriver.TryGetManualGraspProximity(FingerContactHand.Left,Jug.Id,out var jugGap)
@@ -637,7 +639,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             float travel=denominator<-.001f ? -Vector3.Dot(offset,normal)/denominator : -1;
             bool inside=travel>0 && (offset+travel*down).magnitude + StreamRadiusM/(-denominator) < Cup.Size.x*.5f-.003f;
             var ray=new Ray(outlet,down);
-            StreamBlocked=!_gapBlocked && !PourSuccess && flowing && inside &&
+            StreamBlocked=!CarryBlocked && !_gapBlocked && !PourSuccess && flowing && inside &&
                 StreamClear!=null && !StreamClear(ray,travel);
             if(!Practice && !PourSuccess && (flowing || MilkInCupL>0) && !BothSupported)
                 PourInterrupted=true;
@@ -661,6 +663,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             if(!PourSuccess && MilkInCupL>0 && !(inside && flowing && !PourBlocked)) PourPausedMidway=true;
             string reason=PourSuccess?(Practice?"练习完成（未考核洒出）":"完成"):!Practice && PourInterrupted?"支撑中断，请重试":
                 !Practice && MilkSpilledL>SpillLimitL?"洒出超限，请重试":!Practice && MilkInCupL>CupCapacityL*TargetFillFraction+SuccessHalfWindowL?"过量，请重试":
+                CarryBlocked?"搬移受阻，请先退开再抬高，避开另一只手":
                 StreamBlocked?"请露出杯口，避开手指后继续倾倒":
                 PourBlocked?"双手与对侧道具间距不足或未知，抬高奶壶后再倒":
                 !Practice && tilt>PourReturnDeg && MilkInCupL>=CupCapacityL*TargetFillFraction-SuccessHalfWindowL?"回正奶壶至 45° 以内":

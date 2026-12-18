@@ -433,6 +433,46 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
             return minimum;
         }
 
+        // The usual arm sweep moves the skin against the current prop.
+        // For a carried vessel, also move the prop against the other skin.
+        internal bool ClearsCarriedVessel(GraspGeometryTarget vessel, Matrix4x4 nextToLocal)
+        {
+            if (!_resolved || !ReadCurrentBakedPose(out _)) return false;
+            return VesselSweepClear(vessel, _snapshotWorldVertices, nextToLocal);
+        }
+
+        internal static bool VesselSweepClear(GraspGeometryTarget vessel, Vector3[] skin, Matrix4x4 nextToLocal)
+        {
+            // Allow for sub-step tracking error and the corners of the 32 wall panels.
+            const float margin = .0012f;
+            var current = vessel.transform.worldToLocalMatrix;
+            float radius = vessel.cylinderRadiusM + margin;
+            float half = vessel.cylinderHeightM * .5f + margin;
+            if (skin == null || skin.Length == 0 || vessel.wallM <= 0) return false;
+            foreach (var point in skin)
+            {
+                Vector3 end = nextToLocal.MultiplyPoint3x4(point);
+                Vector3 start = current.MultiplyPoint3x4(point);
+                if ((end.y > half && start.y > half) || (end.y < -half && start.y < -half) ||
+                    (end.x > radius && start.x > radius) || (end.x < -radius && start.x < -radius) ||
+                    (end.z > radius && start.z > radius) || (end.z < -radius && start.z < -radius)) continue;
+                // A large relative step can cross an entire thin wall. Use
+                // the signed shell distance and allow retreat from contact.
+                if (!vessel.TryProjectLocal(start, out _, out _, out float initial)) return false;
+                float length = (end-start).magnitude;
+                if (initial > length+margin) continue;
+                int samples = Mathf.Max(1, Mathf.CeilToInt(length/(.5f*vessel.wallM)));
+                float floor = Mathf.Min(initial,margin);
+                for (int j=1; j<=samples; j++)
+                {
+                    var sample = Vector3.Lerp(start,end,(float)j/samples);
+                    if (!vessel.TryProjectLocal(sample,out _,out _,out float clearance) ||
+                        clearance < floor-.000001f) return false;
+                }
+            }
+            return true;
+        }
+
         public bool TryGetTipTransform(FingerContactFinger finger, out Transform tip, out string path)
         {
             tip = null;

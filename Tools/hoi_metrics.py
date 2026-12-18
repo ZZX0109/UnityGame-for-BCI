@@ -67,6 +67,28 @@ def skin_intervals(rows,dt_by_step=None):
                 deepest_complete_step=peak[1] if peak else 'N/A',
                 closest_digit_at_peak_mm=round(1000*peak[2],5) if peak else 'N/A')
 
+def step_costs(rows,dt_by_step):
+    spans={}
+    for row in rows:
+        if row.get("kind")!="step_cost":
+            continue
+        step=row['step']
+        if step in spans or step not in dt_by_step:
+            raise ValueError(f"unmatched or duplicate timing at step {step}")
+        costs=tuple(row[key] for key in ("armMs","manualMs","observerMs"))
+        if not all(math.isfinite(t) and t>=0 for t in costs):
+            raise ValueError(f"invalid timing at step {step}")
+        spans[step]=costs
+    totals=[sum(t) for t in spans.values()]
+    comparable=[(sum(t),dt_by_step[s]) for s,t in spans.items()
+                if dt_by_step[s] and math.isfinite(dt_by_step[s]) and dt_by_step[s]>0]
+    return dict(timed_steps=len(totals),untimed_steps=len(dt_by_step)-len(totals),
+                arm_ms_p95=q([v[0] for v in spans.values()],.95),
+                observer_ms_p95=q([v[2] for v in spans.values()],.95),
+                active_ms_p50=q(totals,.5),active_ms_p95=q(totals,.95),active_ms_max=q(totals,1),
+                over_dt_steps=sum(t>1000*dt for t,dt in comparable) if comparable else "N/A",
+                comparable_steps=len(comparable))
+
 def run(folder):
     path=folder/'events.ndjson'
     stream=path.open(encoding="utf8") if path.exists() else gzip.open(str(path)+".gz","rt",encoding="utf8")
@@ -83,7 +105,7 @@ def run(folder):
                     refusals[event["Hand"],event["ObjectId"],event["FixedStepIndex"]].append(
                         (event["Finger"],reason))
                 continue
-            if not any(token in line for token in ('"kind":"skin"','"kind":"input"','"kind":"render"',
+            if not any(token in line for token in ('"kind":"skin"','"kind":"input"','"kind":"render"','"kind":"step_cost"',
                         '"kind":"overlay_draw"','"kind":"ui_repaint"','"RecordKind":"grasp_transition"',
                         '"RecordKind":"surface_observation"')):
                 continue
@@ -111,6 +133,7 @@ def run(folder):
     dt_by_step={r["step"]:r.get("dt") for r in inputs}
     if len(dt_by_step)!=len(inputs):
         raise ValueError(f"ambiguous input steps in {folder}")
+    costs=step_costs(rows,dt_by_step)
     for (id,hand),all_rows in signals.items():
         side=("Left","Right")[hand]
         subset=[r for r in checks if id==int(r.get("object_id","601")) and r["hand"]==side]
@@ -152,7 +175,7 @@ def run(folder):
             if ms>250 and event["GraspTransition"]=="GraspCancelled":
                 late_cancels.append(event["FixedStepIndex"])
         yield dict(session=folder.name,platform="WinEditor",source=all_rows[0]["source"],object_id=id,hand=side,
-            **skin_intervals(all_rows,dt_by_step),decision_n=len(ages),decision_ms_p95=q(ages,.95),decision_ms_max=q(ages,1),
+            **skin_intervals(all_rows,dt_by_step),**costs,decision_n=len(ages),decision_ms_p95=q(ages,.95),decision_ms_max=q(ages,1),
             cancellations_and_same_step_refusals=json.dumps(cancelled),
             cancellations_over_250ms=json.dumps(late_cancels) if ages else "N/A",
             frames=len(frames),first_contacts=len(starts),invalid=len(all_rows)-len(good),

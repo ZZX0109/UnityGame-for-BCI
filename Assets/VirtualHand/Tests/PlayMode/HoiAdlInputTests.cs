@@ -180,6 +180,7 @@ namespace Neuralife.VirtualHand.PlayTests
                 }
                 lab.ManualArms.TrySetHandControls(side,command);
             }
+            int blockedSteps=0;
             IEnumerator Move(Vector3 destination,Quaternion target,int steps,int ticks=6,bool checkPath=false)
             {
                 var start=wrist.position+wrist.rotation*local;
@@ -197,7 +198,8 @@ namespace Neuralife.VirtualHand.PlayTests
                     for(int k=0;k<ticks;k++)
                     {
                         yield return new WaitForFixedUpdate();
-                        if(!checkPath) continue;
+                        if(lab.ManualArms.CarryLimited) blockedSteps++;
+                        if(!checkPath && !crossing) continue;
                         Assert.True(lab.contactDriver.TryGetManualGraspProximity(FingerContactHand.Left,602,out var clearance));
                         Assert.GreaterOrEqual(clearance.MinimumSkinDistanceM,0,"Jug swept through the supporting hand");
                     }
@@ -205,6 +207,9 @@ namespace Neuralife.VirtualHand.PlayTests
                         Debug.Log($"HOI pour {i}/{steps} accepted={accepted} tilt={Vector3.Angle(jug.up,Vector3.up):F1} err={1000*Vector3.Distance(jug.position,destination):F1} mm {lab.ManualArms.LastAdmissionError}");
                     if(!accepted){rec.Capture("unreachable");Assert.Fail("Wrist command refused "+lab.ManualArms.LastAdmissionError);}
                     if(!menu.HasAnyBinding){rec.Capture("lost");Assert.Fail("Support lost in transfer at step "+i);}
+                    // A stopped carry must not keep accumulating impossible
+                    // IK commands beyond the obstruction.
+                    if(crossing && blockedSteps>=12) yield break;
                 }
             }
             yield return Move(jug.position+Vector3.up*.106f,Quaternion.identity,22);
@@ -240,7 +245,8 @@ namespace Neuralife.VirtualHand.PlayTests
             }
             else yield return Move(aim,approach,50);
             Assert.False(menu.HasScored);
-            yield return Move(aim,goalRotation,tiltSteps);
+            if(!crossing || blockedSteps==0)
+                yield return Move(aim,goalRotation,tiltSteps);
             for(int k=0;k<20 && menu.ReceivedL==0;k++) yield return new WaitForFixedUpdate();
             if(obstructed)
             {
@@ -259,9 +265,24 @@ namespace Neuralife.VirtualHand.PlayTests
                 rec.Capture("crossing");
                 Assert.False(menu.ShowingMilk);
                 Assert.True(lab.contactDriver.TryGetManualGraspProximity(FingerContactHand.Left,602,out var gap));
-                Assert.Less(gap.MinimumSkinDistanceM,0);
-                Assert.GreaterOrEqual(Vector3.Angle(jug.up,Vector3.up),55);
-                Assert.True(menu.HasAnyBinding);
+                Assert.GreaterOrEqual(gap.MinimumSkinDistanceM,0);
+                Assert.GreaterOrEqual(blockedSteps,12,"The low approach never stopped at the supporting hand");
+                Assert.True(lab.ManualArms.CarryLimited);
+                // The old path reached pouring tilt by crossing the other hand.
+                // Stop before flow, then retreat using the actual desktop control.
+                Assert.Less(Vector3.Angle(jug.up,Vector3.up),55);
+                Assert.Zero(menu.ReceivedL,menu.Status);
+                Assert.False(menu.HasScored);
+                Vector3 before=jug.position;
+                Assert.True(lab.TryNudgeManualWrist(side,Vector3.right*.015f));
+                for(int i=0;i<32;i++) yield return new WaitForFixedUpdate();
+                Assert.False(lab.ManualArms.CarryLimited);
+                Assert.Greater(jug.position.x-before.x,.010f);
+                Assert.True(lab.contactDriver.TryGetManualGraspProximity(FingerContactHand.Left,602,out var after));
+                Assert.Greater(after.MinimumSkinDistanceM,gap.MinimumSkinDistanceM);
+                rec.Capture("retreat");
+                Assert.True(lab.executor.TryGetBinding(601,out var heldCup) && heldCup.Valid);
+                Assert.True(lab.executor.TryGetBinding(602,out var heldJug) && heldJug.Valid);
                 Assert.Zero(menu.ReceivedL,menu.Status);
                 Assert.False(menu.HasScored);
                 rec.End();

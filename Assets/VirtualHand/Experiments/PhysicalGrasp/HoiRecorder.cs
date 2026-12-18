@@ -87,7 +87,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             public int step,render,slices;
             public float receivedL,spillL,turns,depthM,validPourSeconds,spillLimitL;
             public bool practice,bothSupported,pourInterrupted;
-            public bool insertionBlocked,pourBlocked,streamBlocked;
+            public bool insertionBlocked,pourBlocked,streamBlocked,carryBlocked;
             public bool paused,poured,unlockedAndLifted,inserted,twoSupports,delivered;
         }
 
@@ -96,7 +96,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             if(output==null) return;
             output.WriteLine(JsonUtility.ToJson(new TaskFrame {
                 step=lab.ManualStep,render=Time.frameCount,task=s.ActiveTask.ToString(),status=s.StatusLine,
-                insertionBlocked=s.InsertionBlocked,pourBlocked=s.PourBlocked,streamBlocked=s.StreamBlocked,practice=s.Practice,bothSupported=s.BothSupported,
+                insertionBlocked=s.InsertionBlocked,pourBlocked=s.PourBlocked,streamBlocked=s.StreamBlocked,carryBlocked=s.CarryBlocked,practice=s.Practice,bothSupported=s.BothSupported,
                 validPourSeconds=s.ValidPourSeconds,spillLimitL=s.SpillLimitL,pourInterrupted=s.PourInterrupted,
                 receivedL=s.MilkInCupL,spillL=s.MilkSpilledL,paused=s.PourPausedMidway,poured=s.PourSuccess,
                 turns=s.LidTurnProgress,unlockedAndLifted=s.LidLiftedOff,depthM=s.CapInsertDepthM,inserted=s.CapSeated,
@@ -229,6 +229,24 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             public float gap,slipM,errorM,angularErrorDeg,tangentMps;
             public bool valid,velocityValid,held;
             public float minimumFullSkinM;
+        }
+
+        [Serializable] class StepCost
+        {
+            public string kind="step_cost";
+            public int step;
+            public double armMs,manualMs,observerMs;
+        }
+
+        // The arm controller runs at -20. The lab runs at +10. Sum active
+        // spans only, excluding callbacks between them and this record itself.
+        internal void RecordStepCost(int step,double armMs,long start,long beforeObservers)
+        {
+            if(output==null) return;
+            long end=System.Diagnostics.Stopwatch.GetTimestamp();
+            double ms=1000.0/System.Diagnostics.Stopwatch.Frequency;
+            output.WriteLine(JsonUtility.ToJson(new StepCost{step=step,armMs=armMs,
+                manualMs=(beforeObservers-start)*ms,observerMs=(end-beforeObservers)*ms}));
         }
 
         void Observe(PhysicalGraspLabDriver driver)

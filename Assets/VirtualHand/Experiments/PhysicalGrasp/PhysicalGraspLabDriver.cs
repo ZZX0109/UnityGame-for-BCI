@@ -608,7 +608,10 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                     state.State==ManualGraspState.Lifted) TransferCount++;
                 transferOwner=state.Owner;
             }
+            long beforeObservers=System.Diagnostics.Stopwatch.GetTimestamp();
             ManualStepCompleted?.Invoke(this);
+            if(_recorder && ManualArms && ManualArms.DeskControlTime==Time.fixedTimeAsDouble)
+                _recorder.RecordStepCost(ManualStep,ManualArms.DeskControlMs,startTicks,beforeObservers);
         }
 
         public bool TryYawManualWrist(SeatedHandSide side,float degrees) =>

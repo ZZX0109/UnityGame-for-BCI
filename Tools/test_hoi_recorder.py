@@ -3,7 +3,7 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
-from hoi_metrics import run,skin_intervals
+from hoi_metrics import run,skin_intervals,step_costs
 from hoi_task_events import inspect
 
 
@@ -17,6 +17,18 @@ class RecorderTests(unittest.TestCase):
         with (self.path/'events.ndjson').open('w',encoding='utf8') as stream:
             for rec in records:
                 stream.write(json.dumps(rec,separators=(',',':'))+'\n')
+
+    def test_costs_pair_only_same_physics_step(self):
+        dt={7:.020,8:.015,9:.020}
+        a=dict(kind="step_cost",step=7,armMs=2,manualMs=15,observerMs=1)
+        b=dict(a,step=8,armMs=7,manualMs=6,observerMs=3)
+        costs=step_costs([a,b],dt)
+        self.assertEqual(costs["active_ms_p95"],18)
+        self.assertEqual(costs["untimed_steps"],1)
+        self.assertEqual(costs["over_dt_steps"],1)
+        self.assertEqual(step_costs([],dt)["active_ms_p95"],"N/A")
+        for bad in (a,dict(a,step=6),dict(b,armMs=-1),dict(b,observerMs=float("nan"))):
+            with self.assertRaises(ValueError): step_costs([a,bad],dt)
 
     def test_host_age(self):
         skin=dict(kind='skin',id=612,hand=0,source='SyntheticDesktop',valid=False)

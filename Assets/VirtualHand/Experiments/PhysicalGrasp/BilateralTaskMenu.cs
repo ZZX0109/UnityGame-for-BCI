@@ -97,6 +97,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 return false;
             }
             _error="";
+            lab.ManualArms.ProtectCarriedVessels=!freeCup && id==BilateralTaskId.PourMilk;
             applied=null;
             if(!FreeCup) r2.Begin((int)id,source);
             lab.TaskSource=r2.Source;

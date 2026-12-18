@@ -7,6 +7,29 @@ namespace Neuralife.VirtualHand.Tests
     public class HoiGeometryTests
     {
         [Test]
+        public void CarriedVesselCannotPassThroughStationarySkinButCanWithdraw()
+        {
+            var go = new GameObject("held shell");
+            try
+            {
+                var vessel = go.AddComponent<GraspGeometryTarget>();
+                vessel.shape = GraspGeometryTarget.SurfaceShape.Cylinder;
+                vessel.cylinderHeightM=.075f;
+                vessel.cylinderRadiusM=.045f;
+                vessel.wallM=.003f;
+                var finger = new[] { new Vector3(.046f,0,0) };
+                bool Clear(float x) => ElenaSkinContactSampler.VesselSweepClear(
+                    vessel,finger,Matrix4x4.Translate(Vector3.left*x));
+                Assert.False(Clear(.002f));
+                Assert.False(Clear(.012f),"Both endpoints clear but wall crossed");
+                Assert.True(Clear(-.005f));
+                finger[0]=Vector3.up*.050f;
+                Assert.True(Clear(.012f));
+            }
+            finally { Object.DestroyImmediate(go); }
+        }
+
+        [Test]
         public void CylinderMatchesIndependentDistanceAndRejectsAir()
         {
             var go = new GameObject("test vessel");

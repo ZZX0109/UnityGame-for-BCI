@@ -328,7 +328,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         {
             int index = HandIndex(side);
             Transform wrist = Wrists[index];
-            if (!(_lastNudge[index] is WristNudge last) ||
+            if (Arms.IsCarryLimited(side) || !(_lastNudge[index] is WristNudge last) ||
                 !last.JointTarget.ApproximatelyEquals(JointTarget(side), 0.0001f))
                 return new Pose(wrist.position, wrist.rotation);
 
