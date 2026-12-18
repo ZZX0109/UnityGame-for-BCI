@@ -67,6 +67,37 @@ def skin_intervals(rows,dt_by_step=None):
                 deepest_complete_step=peak[1] if peak else 'N/A',
                 closest_digit_at_peak_mm=round(1000*peak[2],5) if peak else 'N/A')
 
+def render_intervals(rows):
+    """LateUpdate wall intervals, not GPU or headset display times."""
+    last=None
+    periods=[]
+    active=[]
+    gaps=0
+    for row in rows:
+        if row.get('kind')!='render':
+            continue
+        t,frame,step=row['t'],row['frame'],row['step']
+        if not math.isfinite(t) or t<0:
+            raise ValueError('invalid LateUpdate time')
+        if last is not None:
+            if t<last[0] or frame<=last[1] or step<last[2]:
+                raise ValueError('nonmonotone render clock')
+            if frame==last[1]+1:
+                ms=(t-last[0])*1000
+                periods.append(ms)
+                if step>last[2]:
+                    active.append(ms)
+            else:
+                gaps+=frame-last[1]-1
+        last=t,frame,step
+    return dict(late_intervals=len(periods),missing_render_frames=gaps if last else 'N/A',
+                late_ms_p95=q(periods,.95),late_ms_max=q(periods,1),
+                late_with_physics_n=len(active),late_with_physics_ms_p95=q(active,.95),
+                late_over_20ms=sum(ms>20+1e-6 for ms in periods) if periods else 'N/A',
+                late_over_20ms_wall_pct=round(100*sum(ms for ms in periods if ms>20+1e-6)
+                    /sum(periods),3) if sum(periods)>0 else 'N/A')
+
+
 def step_costs(rows,dt_by_step):
     spans={}
     for row in rows:
@@ -134,6 +165,7 @@ def run(folder):
     if len(dt_by_step)!=len(inputs):
         raise ValueError(f"ambiguous input steps in {folder}")
     costs=step_costs(rows,dt_by_step)
+    costs.update(render_intervals(rows))
     for (id,hand),all_rows in signals.items():
         side=("Left","Right")[hand]
         subset=[r for r in checks if id==int(r.get("object_id","601")) and r["hand"]==side]

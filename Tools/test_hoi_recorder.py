@@ -3,7 +3,7 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
-from hoi_metrics import run,skin_intervals,step_costs
+from hoi_metrics import run,skin_intervals,step_costs,render_intervals
 from hoi_task_events import inspect
 
 
@@ -17,6 +17,21 @@ class RecorderTests(unittest.TestCase):
         with (self.path/'events.ndjson').open('w',encoding='utf8') as stream:
             for rec in records:
                 stream.write(json.dumps(rec,separators=(',',':'))+'\n')
+
+    def test_render_gaps_are_not_hitches(self):
+        a=dict(kind="render",frame=5,t=1.,step=10)
+        b=dict(a,frame=6,t=1.01)
+        c=dict(a,frame=7,t=1.04,step=12)
+        d=dict(a,frame=9,t=1.30,step=14)
+        out=render_intervals([a,b,c,d])
+        self.assertEqual(out['late_intervals'],2)
+        self.assertEqual(out['missing_render_frames'],1)
+        self.assertEqual(out['late_with_physics_n'],1)
+        self.assertEqual(out['late_with_physics_ms_p95'],30)
+        self.assertEqual(out['late_over_20ms_wall_pct'],75)
+        self.assertEqual(render_intervals([])['late_ms_p95'],'N/A')
+        for invalid in (a,dict(b,t=.1),dict(b,t=float('nan')),dict(b,step=9)):
+            with self.assertRaises(ValueError): render_intervals([a,invalid])
 
     def test_costs_pair_only_same_physics_step(self):
         dt={7:.020,8:.015,9:.020}
