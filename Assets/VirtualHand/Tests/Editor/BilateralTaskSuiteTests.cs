@@ -27,6 +27,7 @@ namespace Neuralife.VirtualHand.Tests
         void Pair(BilateralProp a,BilateralProp b)
         {
             a.Held=b.Held=true;
+            a.SupportMask=b.SupportMask=3;
             a.Holder=SeatedHandSide.Left;
             b.Holder=SeatedHandSide.Right;
         }
@@ -36,6 +37,30 @@ namespace Neuralife.VirtualHand.Tests
             var q=Quaternion.Euler(0,0,angle);
             s.Jug.Root.transform.SetPositionAndRotation(s.Cup.Position+new Vector3(x,y+.05f,0)-q*Vector3.up*.0375f,q);
         }
+        [Test] public void SwappedHandsCannotUnlock()
+        {
+            s.SelectTask(BilateralTaskId.UnscrewLid);
+            Pair(s.Lid,s.Jar);
+            for(int i=0;i<=48;i++)
+            {
+                s.Lid.Root.transform.rotation=Quaternion.Euler(0,-30*i,0);
+                Tick();
+            }
+            Assert.Zero(s.LidTurnProgress);
+        }
+
+        [Test] public void WrongWayAndSingleFingerCannotUnlock()
+        {
+            s.SelectTask(BilateralTaskId.UnscrewLid);
+            Pair(s.Jar,s.Lid);
+            Tick();
+            s.Lid.Root.transform.rotation=Quaternion.AngleAxis(20,Vector3.up); Tick();
+            Assert.Zero(s.LidTurnProgress);
+            s.Lid.SupportMask=1;
+            s.Lid.Root.transform.rotation=Quaternion.AngleAxis(-20,Vector3.up); Tick();
+            Assert.Zero(s.LidTurnProgress);
+        }
+
         [TestCase(0,-.02f,80)]
         [TestCase(.04f,.1f,80)]
         [TestCase(0,.1f,54)]
@@ -57,6 +82,8 @@ namespace Neuralife.VirtualHand.Tests
             Pour(.06f,.1f); Tick(wasted);
             Pour(0,.1f); Tick(46);
             Assert.That(s.MilkInCupL,Is.EqualTo(.2024f).Within(.0001f));
+            Assert.False(s.PourSuccess,"尚未回正");
+            Pour(0,.1f,0); Tick();
             Assert.AreEqual(ok,s.PourSuccess);
         }
         [Test] public void LostCupCannotResumeForCredit()
@@ -90,7 +117,7 @@ namespace Neuralife.VirtualHand.Tests
             Pair(s.Jar,s.Lid);
             for(int i=0;i<=72;i++)
             {
-                s.Lid.Root.transform.rotation=Quaternion.AngleAxis(i*15,Vector3.up);
+                s.Lid.Root.transform.rotation=Quaternion.AngleAxis(-i*15,Vector3.up);
                 if(whole) s.Jar.Root.transform.rotation=s.Lid.Rotation;
                 Tick();
             }

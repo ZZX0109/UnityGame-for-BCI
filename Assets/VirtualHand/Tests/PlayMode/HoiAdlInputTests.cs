@@ -197,11 +197,12 @@ namespace Neuralife.VirtualHand.PlayTests
             Assert.False(menu.HasScored);
             if(!practice)
             {
-                for(int n=0;n<85&&!menu.HasScored;n++) yield return new WaitForFixedUpdate();
+                for(int n=0;n<85&&menu.ReceivedL<.18f;n++) yield return new WaitForFixedUpdate();
                 Debug.Log("Bilateral final "+menu.Status);
                 rec.Capture("both");
-                Assert.True(menu.HasScored,menu.Status);
+                Assert.False(menu.HasScored,menu.Status);
                 yield return Move(aim,Quaternion.Euler(0,-26,-42),29);
+                Assert.True(menu.HasScored,menu.Status);
                 Assert.True(lab.executor.TryGetBinding(601,out var cupGrip) && cupGrip.Valid);
                 Assert.True(lab.executor.TryGetBinding(602,out var jugGrip) && jugGrip.Valid);
                 Assert.Less(Vector3.Angle(jug.up,Vector3.up),55);

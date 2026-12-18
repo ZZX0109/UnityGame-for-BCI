@@ -514,11 +514,25 @@ namespace Neuralife.VirtualHand.PlayTests
         {
             yield return Begin(BilateralTaskId.UnscrewLid);
             var twist=Digits(.77237f,.58646f,.78194f,.07837f,.62072f,.6485f,.63192f,0,.6888f,.4936f,.346f,.187f);
-            yield return Reach(Side.Right,607,V(-79,-85.85f,107.4f),twist,0,-30);
+            // Reverse the same reachable arc (-8 to -30) for a counterclockwise turn.
+            // Reset above the lid. Keep the actual contact, IK and lift gates intact.
+            const float startYaw=-8, arc=22;
+            yield return Reach(Side.Right,607,V(-79,-85.85f,107.4f),twist,0,startYaw-arc);
             var approach=Wrist(Side.Right).position;
             var attitude=Wrist(Side.Right).rotation;
             yield return Stabilise(612);
             var lid=Item(607);
+            // Set the grip heading while still above the rim. An open-hand
+            // diagonal approach from the other side clips the jar.
+            var reach=approach-lid.position;
+            for(int j=1;j<=10;j++)
+            {
+                var heading=Quaternion.AngleAxis(j*arc/10f,Vector3.up);
+                Aim(Side.Right,lid.position+heading*reach,heading*attitude);
+                for(int k=0;k<7;k++) yield return Tick;
+            }
+            approach=lid.position+Quaternion.AngleAxis(arc,Vector3.up)*reach;
+            attitude=Quaternion.AngleAxis(arc,Vector3.up)*attitude;
             for(int j=1;j<=10;j++)
             {
                 Aim(Side.Right,approach+V(0,-1.59f*j,0),attitude);
@@ -531,7 +545,7 @@ namespace Neuralife.VirtualHand.PlayTests
             var w=Wrist(Side.Right);
             var initial=w.rotation;
             var delta=lid.position-w.position;
-            yield return Travel(Side.Right,607,V(0,1.4f,0),2,8);
+            yield return Travel(Side.Right,607,V(0,.8f,0),2,8);
             for(int cycle=0;cycle<65 && menu.Turns<3;cycle++)
             {
                 // Stay in the current grasp frame while steering the centre
@@ -543,7 +557,7 @@ namespace Neuralife.VirtualHand.PlayTests
                 var baseline=menu.Turns;
                 for(int j=1;j<=10;j++)
                 {
-                    var turn=Quaternion.AngleAxis(j*2.2f,Vector3.up);
+                    var turn=Quaternion.AngleAxis(-j*arc/10f,Vector3.up);
                     Aim(Side.Right,center+steer*(j*.1f)-turn*delta,turn*initial);
                     for(int n=0;n<7;n++) yield return Tick;
                     if(!Bound(607)||!Bound(612)) { Sample(Side.Left,612); Sample(Side.Right,607); }
@@ -559,12 +573,12 @@ namespace Neuralife.VirtualHand.PlayTests
                 var raised=lid.position+V(0,12,0);
                 for(int j=10;j>=0;j--)
                 {
-                    var reset=Quaternion.AngleAxis(j*2.2f,Vector3.up);
+                    var reset=Quaternion.AngleAxis(-j*arc/10f,Vector3.up);
                     Aim(Side.Right,raised-reset*delta,reset*initial);
                     for(int n=0;n<(j==10||j==0?21:6);n++) yield return Tick;
                 }
                 lab.contactDriver.ManualIntent[1]=true;
-                var aim=lid.position-Quaternion.AngleAxis(-30,Vector3.up)*V(-79,-69.55f,107.4f);
+                var aim=lid.position-Quaternion.AngleAxis(startYaw,Vector3.up)*V(-79,-69.55f,107.4f);
                 for(int k=1;k<=6;k++)
                 {
                     Aim(Side.Right,aim+V(0,(6-k)*2,0),initial);
@@ -573,15 +587,19 @@ namespace Neuralife.VirtualHand.PlayTests
                 for(int n=0;n<14;n++) yield return Tick;
                 if(!Bound(607)) Sample(Side.Right,607);
                 Assert.True(Bound(607),"failed to regrip "+cycle);
-                yield return Travel(Side.Right,607,V(0,2,0),2,7);
+                // Leave axial headroom for the wobble of the loaded cap.
+                yield return Travel(Side.Right,607,V(0,.8f,0),2,7);
             }
             Assert.GreaterOrEqual(menu.Turns,3);
             Assert.False(menu.HasScored);
             rec.Capture("unlocked");
+            // Lift vertically from the actual unlocked wrist pose. Unwinding
+            // here moves the raised elbow beyond its reachable workspace.
+            var unlockedPosition=w.position;
+            var unlockedRotation=w.rotation;
             for(int j=1;j<=24;j++)
             {
-                var rotation=Quaternion.AngleAxis(22-j*.9f,Vector3.up);
-                Aim(Side.Right,Item(606).position+V(0,64+2*j,0)-rotation*delta,rotation*initial);
+                Aim(Side.Right,unlockedPosition+V(0,2*j,0),unlockedRotation);
                 for(int n=0;n<7;n++) yield return Tick;
                 Assert.True(Bound(612)&&Bound(607));
             }

@@ -3,7 +3,7 @@ import csv, json, sys, hashlib, os, importlib.util
 from pathlib import Path
 from collections import defaultdict
 base=Path(__file__).resolve().parents[1]
-root=base.parent/"offline-qa"
+root=Path(os.environ.get("NEURALIFE_HOI_QA",base.parent/"offline-qa"))
 if root.exists():
     sys.path.insert(0,str(root))
 import numpy as np
@@ -28,12 +28,18 @@ def audit(folder):
     archive=folder/"events.ndjson"
     if not archive.exists():
         import gzip
-        raw=gzip.open(str(archive)+".gz","rt")
-    else: raw=archive.open()
+        raw=gzip.open(str(archive)+".gz","rt",encoding="utf-8-sig")
+    else: raw=archive.open(encoding="utf-8-sig")
     rows=defaultdict(list)
+    # Keep only the captured mesh steps. Multi-turn trials are hundreds of MB.
+    captured={int(path.name.split("-",1)[0]) for path in (folder/"captures").glob("*-Left.obj")}
     with raw:
         for line in raw:
+            if '"kind":"skin"' not in line:
+                continue
             r=json.loads(line)
+            if r['step'] not in captured:
+                continue
             if r.get("kind")=="skin" and r["valid"]:
                 rows[r["step"],r["hand"],r["id"]].append(r)
     dest=folder/"reference.csv"
@@ -67,8 +73,12 @@ def audit(folder):
                     verdict="unmatched" if err>.1 else "uncertain" if gap<0 or abs(value-1)<.2 else ("touch" if value<=1 else "air")
                     out.writerow([step,frame,event,name,row["digit"],round(gap,5),round(value,5),round(float(dist.min()),5),n,verdict,target])
     print(dest)
-    files=[archive,*sorted((folder/"captures").glob("*"))]
-    hashes={str(f.relative_to(folder)):hashlib.sha256(f.read_bytes()).hexdigest() for f in files if f.is_file()}
+    files=[archive if archive.exists() else Path(str(archive)+".gz"),*sorted((folder/"captures").glob("*"))]
+    hashes={}
+    for f in files:
+        if f.is_file():
+            with f.open("rb") as stream:
+                hashes[str(f.relative_to(folder))]=hashlib.file_digest(stream,"sha256").hexdigest()
     (folder/"sha256.json").write_text(json.dumps(hashes,indent=2))
 
 if __name__=='__main__':

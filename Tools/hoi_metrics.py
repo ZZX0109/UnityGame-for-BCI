@@ -63,8 +63,23 @@ def run(folder):
         held=[r for r in frames if r["held"]]
         slide=[r["tangentMps"]*1000 for r in good if r["velocityValid"]]
         gens=[r["generation"] for r in held]
-        acquired=[r for r in rows if r.get("RecordKind")=="grasp_transition" and r.get("ObjectId")==id and r.get("Hand")==hand and r.get("GraspTransition")=="GraspAcquired"]
+        transitions=[r for r in rows if r.get("RecordKind")=="grasp_transition" and r.get("ObjectId")==id and r.get("Hand")==hand]
+        acquired=[r for r in transitions if r.get("GraspTransition")=="GraspAcquired"]
+        # Both stamps are on the realtime clock only on the manual path.
+        ages=[]
+        late_cancels=[]
+        for event in transitions:
+            if event.get("SourceType")!="MANUAL" or not event.get("HasSourceObservation"):
+                continue
+            ms=(event["DecisionTime"]-event["SourceTimestamp"])*1000
+            if not math.isfinite(ms) or ms<0:
+                raise ValueError(f"invalid host clock in {folder}")
+            ages.append(ms)
+            if ms>250 and event["GraspTransition"]=="GraspCancelled":
+                late_cancels.append(event["FixedStepIndex"])
         yield dict(session=folder.name,platform="WinEditor",source=all_rows[0]["source"],object_id=id,hand=side,
+            decision_n=len(ages),decision_ms_p95=q(ages,.95),decision_ms_max=q(ages,1),
+            cancellations_over_250ms=json.dumps(late_cancels) if ages else "N/A",
             frames=len(frames),first_contacts=len(starts),invalid=len(all_rows)-len(good),
             fp=rate(sum(pos(r) for r in air),len(air)),fn=rate(sum(not pos(r) for r in touch),len(touch)),
             uncertain=sum(r["verdict"] in ("uncertain","unmatched") for r in subset),
@@ -80,8 +95,11 @@ def run(folder):
             manual_ms_p50=q([r["contactAndPhysicsMs"] for r in inputs],.5),
             manual_ms_p95=q([r["contactAndPhysicsMs"] for r in inputs],.95),
             step_alloc_bytes_p95=q([r["contactAndPhysicsBytes"] for r in inputs],.95) if any(r["contactAndPhysicsBytes"] for r in inputs) else "N/A")
-data=[item for name in sys.argv[1:] for item in run(Path(name))]
-with Path("evidence/HOI/metrics.csv").open("w",newline="") as fp:
-    w=csv.DictWriter(fp,fieldnames=data[0].keys())
-    w.writeheader()
-    w.writerows(data)
+if __name__=="__main__":
+    data=[item for name in sys.argv[1:] for item in run(Path(name))]
+    if not data:
+        raise SystemExit("No skin evidence")
+    with Path("evidence/HOI/metrics.csv").open("w",newline="") as fp:
+        w=csv.DictWriter(fp,fieldnames=data[0].keys())
+        w.writeheader()
+        w.writerows(data)
