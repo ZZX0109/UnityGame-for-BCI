@@ -12,6 +12,7 @@ namespace Neuralife.VirtualHand
     {
         GameObject table;
         SimulationMode previous;
+        TextWriter trace;
         TrackedDesk desk;
         BilateralTaskSuite s=>desk.Suite;
         int step;
@@ -26,20 +27,28 @@ namespace Neuralife.VirtualHand
             Physics.simulationMode=SimulationMode.Script;
             table=GameObject.CreatePrimitive(PrimitiveType.Cube);
             table.transform.localScale=new Vector3(.9f,.05f,.52f);
-            desk=new TrackedDesk(table.GetComponent<BoxCollider>(),TextWriter.Null);
+            var dir=Environment.GetEnvironmentVariable("NEURALIFE_R2_TEST_TRACES");
+            trace=TextWriter.Null;
+            if(!string.IsNullOrEmpty(dir))
+            {
+                Directory.CreateDirectory(dir);
+                trace=new StreamWriter(Path.Combine(dir,TestContext.CurrentContext.Test.Name+".ndjson"));
+            }
+            desk=new TrackedDesk(table.GetComponent<BoxCollider>(),trace);
         }
         [TearDown] public void TearDown()
         {
             desk?.Dispose();
+            trace?.Dispose();
             Object.DestroyImmediate(table);
             Physics.simulationMode=previous;
         }
-        void Input(int h,Vector3 p,Quaternion q,float half,int digit=1)
+        void Input(int h,Vector3 p,Quaternion q,float half,int digit=1,Vector3? otherTips=null)
         {
             for(int j=0;j<5;j++)
             {
                 float side=j==0?1:-1;
-                tips[j]=p+q*(j==0 || j==digit?Vector3.forward*(side*(half+.008f)):Vector3.up*.19f);
+                tips[j]=p+q*(j==0 || j==digit?Vector3.forward*(side*(half+.008f)):(otherTips??Vector3.up*.19f));
                 for(int k=0;k<3;k++) chain[j*3+k]=tips[j]+q*Vector3.forward*(side*(k+1)*.018f);
             }
             desk.Sample(h,true,tips,pads,new Pose(p+q*Vector3.up*.028f,q),step*Dt,chain);
@@ -99,6 +108,101 @@ namespace Neuralife.VirtualHand
             if(aligned) Assert.That(s.MilkInCupL,Is.InRange(.20f,.30f));
             else Assert.Greater(s.MilkSpilledL,s.SpillLimitL);
         }
+        [Test] public void CrossingCancelsAndCannotLatchOnFarSide()
+        {
+            for(int i=0;i<8;i++) Move(s.Cup,s.Jug,s.Jug.Initial);
+            for(int i=0;i<6;i++)
+            {
+                Input(0,s.Cup.Initial,Quaternion.Euler(0,180,0),s.Cup.Size.z*.5f-.004f);
+                Sim();
+                if(i==0) Assert.AreEqual(3,desk.Objects[0].crossMask[0]&3);
+                Assert.False(s.Cup.Held);
+                Assert.Zero(s.Cup.SupportMask);
+            }
+        }
+
+        [Test] public void RejectThroughCupButAllowPassingAbove()
+        {
+            var cup=desk.Objects[0];
+            Assert.AreSame(s.Cup,cup.item);
+            var edge=Vector3.right*.07f;
+            Assert.True(cup.CrossedSolid(-edge,edge));
+            var high=Vector3.up*.20f;
+            Assert.False(cup.CrossedSolid(high-edge,high+edge));
+        }
+
+        [Test] public void MissingRadiusUsesMappedPad()
+        {
+            for(int i=0;i<5;i++)
+                Assert.AreEqual(BareHandContactCheck.TrainingRadius(i,.081f,.01f),
+                    BareHandContactCheck.TrainingRadius(i,.081f,0f));
+        }
+
+        [Test] public void StaleStepPausesAndNewSampleResumes()
+        {
+            for(int i=0;i<10;i++) Move(s.Cup,s.Jug,s.Jug.Initial);
+            desk.Step(step++,true,1.0);
+            desk.Step(step++,false,1.02);
+            Assert.False(desk.ScorePaused);
+            desk.Step(step++,false,1.06);
+            Assert.True(desk.ScorePaused);
+            Assert.False(s.Flowing);
+            desk.Step(step++,true,1.08);
+            Assert.False(desk.ScorePaused);
+        }
+
+        [TestCase(true,false)]
+        [TestCase(false,false)]
+        [TestCase(true,true)]
+        public void InsertFromOutsideWithTwoHands(bool aligned,bool obstructed)
+        {
+            desk.Select(3);
+            var start=s.Pen.Initial;
+            var high=start+Vector3.up*.09f;
+            var entry=high+Vector3.left*(aligned?.23f:.20f);
+            void Tick(Vector3 at)
+            {
+                // Keep the three unused digits clear of the shaft, or deliberately
+                // block the opening. Feed only joint samples, including the negative.
+                Input(0,s.Cap.Initial-Vector3.up*.009f,Quaternion.identity,.0076f,
+                    otherTips:obstructed?Vector3.up*.055f:Vector3.left*.08f);
+                Input(1,at,Quaternion.identity,.0056f);
+                Sim();
+                if(step>6) Assert.True(s.Pen.Held && s.Cap.Held,$"{step} {s.StatusLine} {s.Pen.Position:F4} {s.Cap.Position:F4}");
+            }
+            for(int i=0;i<10;i++) Tick(start);
+            for(int i=1;i<=90;i++) Tick(Vector3.Lerp(start,high,i/90f));
+            for(int i=1;i<=230;i++) Tick(Vector3.Lerp(high,entry,i/230f));
+            Assert.False(s.CapSeated);
+            for(int i=1;i<=72;i++) Tick(entry-Vector3.up*(.001f*i));
+            Assert.AreEqual(obstructed,s.InsertionBlocked,s.StatusLine);
+            Assert.AreEqual(aligned && !obstructed,s.CapSeated,s.StatusLine);
+        }
+
+        [TestCase(true)]
+        [TestCase(false)]
+        public void CarryBothEndsBeforeSettling(bool lift)
+        {
+            desk.Select(4);
+            void Tick(float y,float z)
+            {
+                for(int h=0;h<2;h++)
+                    Input(h,s.Tray.Initial+new Vector3(h==0?-.115f:.115f,.021f+y,z),
+                        lift?Quaternion.identity:Quaternion.Euler(0,90,0),lift?.0058f:.0148f);
+                Sim();
+                if(!lift) Assert.Less(s.Tray.Position.y-s.Tray.Initial.y,.008f);
+                if(step>5) Assert.True(s.TrayCarriedByBothHands,$"{step} {s.StatusLine} {s.Tray.Position:F4}");
+            }
+            for(int i=0;i<12;i++) Tick(0,0);
+            // Unweight the tray against table friction without clearing 8 mm.
+            float height=lift?.04f:.0078f;
+            for(int i=1;i<=80;i++) Tick(height*i/80f,0);
+            for(int i=1;i<=600;i++) Tick(height,i*.0003f);
+            for(int i=1;i<=24;i++) Tick(height,.18f);
+            Assert.Greater(s.Tray.Position.z-s.Tray.Initial.z,.10f);
+            Assert.AreEqual(lift,s.TrayDelivered,s.StatusLine);
+        }
+
         [Test] public void ThreeSeparateBladeStrokes()
         {
             desk.Select(1);

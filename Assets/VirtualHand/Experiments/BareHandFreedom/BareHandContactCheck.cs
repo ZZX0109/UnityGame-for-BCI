@@ -68,6 +68,7 @@ namespace Neuralife.VirtualHand
             if(training!=null)
             {
                 for(int i=0;i<7;i++) if(Input.GetKeyDown((KeyCode)((int)KeyCode.Alpha1+i))) training.Select(i);
+                if(Input.GetKeyDown(KeyCode.F8)) training.Diagnostics=!training.Diagnostics;
                 if(Input.GetKeyDown(KeyCode.R)) training.Select(training.Mode);
             }
             if(Input.GetKeyDown(KeyCode.F7)) showSkeletons=!showSkeletons;
@@ -106,7 +107,7 @@ namespace Neuralife.VirtualHand
         [Serializable] class Row
         {
             public string schema="bare-check/2",source="XRHands",basis="tip_sphere",phase,side,status;
-            public int step,frame,objectId=601,count;
+            public int step,frame,objectId=601,count,missingRadiusMask;
             public long epoch,dynamicSequence,renderSequence,jointSequence;
             public double sampleTime;
             public double t;
@@ -383,7 +384,13 @@ namespace Neuralife.VirtualHand
             last=Source.DynamicSequence; leftValid=l;rightValid=r;
             Probe(0,Source.Left,Source.Right,l&&!moved,r&&!moved);
             Probe(1,Source.Right,Source.Left,r&&!moved,l&&!moved);
-            training?.Step(step,true);
+            if(training!=null){
+                training.DynamicSequence=Source.DynamicSequence;
+                training.LeftSequence=Source.Left.Sequence;
+                training.RightSequence=Source.Right.Sequence;
+                training.Epoch=originId+Source.Epoch;
+                training.Step(step,true,now);
+            }
             Drive();
             if(step%50==0) writer.Flush();
         }
@@ -391,6 +398,13 @@ namespace Neuralife.VirtualHand
         {
             double age=now-frame.UpdatedAt;
             return frame.IsTracked && age>=0 && age<.15 && frame.ValidJointCount==BareHandJointFrame.JointCount;
+        }
+        // A missing radius is not a missing pose. Use the same width-mapped pads for
+        // display and contact. A missing calibration still fails the desk gate.
+        internal static float TrainingRadius(int finger,float width,float observed)
+        {
+            if (width > .01f && width < .25f) return HandDisplayContacts.PadRadius(finger,width);
+            return observed > 0f && observed < .05f ? observed : .008f;
         }
         internal static Vector3 Center(BareHandJointFrame frame,int digit,Vector3 p,float r)
         {
@@ -429,13 +443,14 @@ namespace Neuralife.VirtualHand
                 {
                     input.TryGetJoint(Tips[i],out var finger);
                     float radius=input.Radius[Tips[i].ToIndex()];
-                    if(radius<=0){radius=.008f;row.basis="tip_sphere_with_8mm_fallback";}
-                    else if(training!=null && width>0)
+                    if(training!=null && width>.01f && width<.25f)
                     {
-                        // PICO may report a uniform 15 mm radius for every digit.
-                        radius=HandDisplayContacts.PadRadius(i,width);
-                        if(row.basis=="tip_sphere") row.basis="mapped_pad";
+                        if(!(radius>0 && radius<.05f)) row.missingRadiusMask |= 1<<i;
+                        radius=TrainingRadius(i,width,radius);
+                        row.basis="mapped_pad";
                     }
+                    else if(!(radius>0 && radius<.05f))
+                    { radius=.008f; row.basis="tip_sphere_with_8mm_fallback"; }
                     row.radii[i]=radius;
                     // XR tip is a skin endpoint. Place the proxy centre towards its distal joint.
                     Vector3 center=Center(input,i,finger.position,radius);

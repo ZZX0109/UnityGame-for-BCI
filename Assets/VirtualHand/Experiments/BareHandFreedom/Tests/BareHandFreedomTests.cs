@@ -454,7 +454,7 @@ namespace Neuralife.VirtualHand.Tests
                 if (upper.name.EndsWith("upper arm skin")) Assert.True(upper.forceRenderingOff);
             rig.Desk.Step(0,false);
             CaptureDualArmsPreview(check.space,eye);
-            for(int task=1;task<=2;task++)
+            for(int task=1;task<=4;task++)
             {
                 rig.Desk.Select(task);
                 rig.Desk.Step(task,false);

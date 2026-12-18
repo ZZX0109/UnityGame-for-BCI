@@ -12,7 +12,7 @@ namespace Neuralife.VirtualHand.TrackedTasks
         readonly Transform stream,aim;
         bool aimInside=true;
         readonly Transform[] cuts=new Transform[3];
-        readonly Text[] menu=new Text[3];
+        readonly Text[] menu=new Text[4];
         readonly Color navy=new Color(.023f,.062f,.12f,.97f);
         readonly Color milk=new Color(1.32f,1.29f,1.22f);
         readonly Color mint=new Color(.39f,1,.78f);
@@ -132,9 +132,13 @@ namespace Neuralife.VirtualHand.TrackedTasks
             menu[0]=Row("上一项",-.074f,.016f,218,86,50);
             menu[1]=Row("重试",0,.016f,210,86,50);
             menu[2]=Row("下一项",.074f,.016f,218,86,50);
+            menu[3]=Row("诊断",.148f,.016f,210,86,50);
             prompt=Row("提示",0,-.018f,1190,108,54);
             metric=Row("进度",0,-.049f,1190,90,44);
             metric.color=mint;
+            metric.resizeTextForBestFit=true;
+            metric.resizeTextMinSize=26;
+            metric.resizeTextMaxSize=44;
 
             if(task.ActiveTask==BilateralTaskId.PourMilk)
             {
@@ -175,12 +179,19 @@ namespace Neuralife.VirtualHand.TrackedTasks
                 Mark(task.Knife.Root.transform,PrimitiveType.Cube,"Blade edge",new Vector3(-.035f,-.014f,0),
                     new Vector3(.089f,.0018f,.0021f),new Color(.23f,.31f,.4f));
             }
-            else
+            else if(task.ActiveTask==BilateralTaskId.UnscrewLid)
             {
                 Mark(task.Lid.Root.transform,PrimitiveType.Cube,"Turn indicator",new Vector3(0,.0144f,.009f),
                     new Vector3(.006f,.001f,.028f),navy);
                 Mark(task.Jar.Root.transform,PrimitiveType.Cube,"Jar index",new Vector3(0,.0553f,.034f),
                     new Vector3(.005f,.001f,.014f),milk);
+            }
+            else if(task.ActiveTask==BilateralTaskId.CarryTray)
+            {
+                float diameter=task.TrayTargetRadiusM*2;
+                var goal=Mark(root,PrimitiveType.Cylinder,"Tray destination",Vector3.zero,
+                    new Vector3(diameter,.0002f,diameter),mint);
+                goal.SetPositionAndRotation(task.TrayTargetCenter+Vector3.up*.0005f,task.Tray.InitialRotation);
             }
         }
         public void Dispose()
@@ -194,9 +205,9 @@ namespace Neuralife.VirtualHand.TrackedTasks
             received?.Dispose();
         }
 
-        public void Refresh(int hover,float dwell)
+        public void Refresh(int hover,float dwell,string debug=null)
         {
-            for(int i=0;i<3;i++)
+            for(int i=0;i<menu.Length;i++)
                 menu[i].transform.parent.GetComponent<Image>().color=i==hover && dwell>=0?new Color(.05f,.5f,.45f):navy;
             var status=task.StatusLine;
             if(source!=null)
@@ -230,12 +241,23 @@ namespace Neuralife.VirtualHand.TrackedTasks
                 prompt.text="切土豆   左手扶土豆，右手握刀柄";
                 metric.text=status;
             }
-            else
+            else if(task.ActiveTask==BilateralTaskId.UnscrewLid)
             {
                 prompt.text=task.LidLiftedOff?"拧瓶盖   已完成":task.Unlocked?"拧瓶盖   向上提起瓶盖":
                     "拧瓶盖   左手握瓶身，右手逆时针转";
                 metric.text=status;
             }
+            else if(task.ActiveTask==BilateralTaskId.CapPen)
+            {
+                prompt.text="盖笔帽   双手分别拿笔与帽，从开口外对准";
+                metric.text=status;
+            }
+            else
+            {
+                prompt.text="端托盘   握住两端，抬离桌面，移到绿圈并停稳";
+                metric.text=status;
+            }
+            if(debug!=null) metric.text=debug;
         }
     }
 }

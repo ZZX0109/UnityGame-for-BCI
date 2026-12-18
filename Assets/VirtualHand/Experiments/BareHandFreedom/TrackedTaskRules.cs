@@ -78,6 +78,11 @@ namespace Neuralife.VirtualHand.TrackedTasks
         int _nextId=600;
         bool _lidUnlocked, _capApproach, _transported, _sliceReady;
         int _stable;
+        internal int SteadySteps => _stable;
+        internal bool SliceReady => _sliceReady;
+        internal bool ToolClear => _toolClear;
+        internal float AxisErrorMm { get; private set; }
+        internal float RiseMm { get; private set; }
         float _lastDepth, _previousSliceHeight;
         Quaternion _relativeLid;
         bool _hasLid;
@@ -463,6 +468,14 @@ namespace Neuralife.VirtualHand.TrackedTasks
 
         /// <summary>Runs the active task's physics/scoring tick once
         /// per frame, after both hands have followed.</summary>
+        public void PauseObservation(bool stale)
+        {
+            Flowing=OnTarget=false;
+            _sliceReady=_hasLid=_capApproach=_knifeWasOverPotato=false;
+            _stable=0;
+            StatusLine=stale?"等待追踪更新":"握持恢复中，暂停计量";
+        }
+
         public void TickTask()
         {
             switch (ActiveTask)
@@ -488,7 +501,8 @@ namespace Neuralife.VirtualHand.TrackedTasks
         static Vector3 Up(BilateralProp p) => p.Rotation * Vector3.up;
         static Vector3 Top(BilateralProp p) => p.Position + Up(p)*(p.Size.y*.5f);
         static bool Pair(BilateralProp a,BilateralProp b) =>
-            a.Held && b.Held && a.Holder.HasValue && b.Holder.HasValue && a.Holder!=b.Holder;
+            a.Held && b.Held && a.Holder.HasValue && b.Holder.HasValue && a.Holder!=b.Holder &&
+            (a.SupportMask & (a.SupportMask-1) & 31)!=0 && (b.SupportMask & (b.SupportMask-1) & 31)!=0;
 
         void TickPourMilk()
         {
@@ -535,6 +549,8 @@ namespace Neuralife.VirtualHand.TrackedTasks
             Quaternion rel=inv*Lid.Rotation;
             Vector3 delta=inv*(Lid.Position-Jar.Position);
             float rise=delta.y-(Lid.Size.y+Jar.Size.y)*.5f;
+            AxisErrorMm=1000f*Mathf.Sqrt(delta.x*delta.x+delta.z*delta.z);
+            RiseMm=1000f*rise;
             bool stabilised=Supported(Lid,SeatedHandSide.Right) && Supported(Jar,SeatedHandSide.Left);
             bool coaxial=stabilised && delta.x*delta.x+delta.z*delta.z<.008f*.008f
                 && Vector3.Dot(Up(Jar),Up(Lid))>.98f;
@@ -571,6 +587,7 @@ namespace Neuralife.VirtualHand.TrackedTasks
             float depth=-tip.y;
             float room=.5f*(Cap.Size.x-Pen.Size.x)-.001f;
             var entry=tip+axis*(Mathf.Max(depth,0)/Mathf.Max(.01f,axis.y));
+            AxisErrorMm=1000f*Mathf.Sqrt(Mathf.Max(tip.x*tip.x+tip.z*tip.z,entry.x*entry.x+entry.z*entry.z));
             bool aligned=!InsertionBlocked && Pair(Cap,Pen) && axis.y>.99f &&
                 tip.x*tip.x+tip.z*tip.z<room*room && entry.x*entry.x+entry.z*entry.z<room*room;
             if(!aligned || depth>Cap.Size.y-.001f || depth-_lastDepth>.015f) _capApproach=false;
