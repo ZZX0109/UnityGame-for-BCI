@@ -120,7 +120,10 @@ namespace Neuralife.VirtualHand
         [TestCase(0)] [TestCase(1)]
         public void OneHandLostMidPour(int hand) => PourMotion(true,false,lostHand:hand);
 
-        void PourMotion(bool aligned,bool freeze,bool obstruct=false,bool cover=false,int lostHand=-1)
+        [TestCase(4)] [TestCase(6)] [TestCase(8)]
+        public void SilenceWhilePouring(int ticks) => PourMotion(true,false,silence:ticks);
+
+        void PourMotion(bool aligned,bool freeze,bool obstruct=false,bool cover=false,int lostHand=-1,int silence=0)
         {
             var from=s.Jug.Initial;
             var above=from+Vector3.up*.155f;
@@ -134,6 +137,48 @@ namespace Neuralife.VirtualHand
             {
                 Tick(destination,64);
                 if(i==24 && aligned) capturePour?.Invoke();
+                if(silence>0 && i==24)
+                {
+                    Assert.True(s.Flowing && s.OnTarget);
+                    double receipt=(step-1)*Dt;
+                    float increment=BilateralTaskSuite.PourFlowRateLPerSecond*Dt;
+                    for(int k=1;k<=silence;k++)
+                    {
+                        float before=s.MilkInCupL,seconds=s.ValidPourSeconds;
+                        double now=step*Dt;
+                        // A quiet Dynamic stream is different from explicit loss.
+                        // Match ContactStep's invalidation at the 150 ms timeout.
+                        bool lost=now-receipt>=.15;
+                        if(lost)
+                            for(int h=0;h<2;h++) desk.Sample(h,false,tips,pads,Pose.identity,now);
+                        desk.Step(step++,lost,now,receipt);
+                        Physics.Simulate(Dt);
+                        Assert.AreEqual(k>=3,desk.ScorePaused);
+                        Assert.AreEqual(!lost,s.Jug.Held);
+                        Assert.AreEqual(!lost,s.Cup.Held);
+                        Assert.False(s.PourSuccess);
+                        Assert.AreEqual(k>=3?before:before+increment,s.MilkInCupL,1e-6f);
+                        Assert.AreEqual(k>=3?seconds:seconds+Dt,s.ValidPourSeconds,1e-6f);
+                    }
+                    float paused=s.MilkInCupL;
+                    if(silence>=8)
+                    {
+                        Assert.True(s.PourInterrupted);
+                        for(int k=0;k<4;k++)
+                        {
+                            Input(0,s.Cup.Initial,s.Cup.InitialRotation,s.Cup.Size.z*.5f-.004f);
+                            Input(1,destination,s.Jug.InitialRotation*Quaternion.Euler(0,0,64),s.Jug.Size.z*.5f-.004f,2);
+                            Sim();
+                            Assert.False(s.Flowing || s.PourSuccess || s.Cup.Held || s.Jug.Held);
+                            Assert.AreEqual(paused,s.MilkInCupL);
+                        }
+                        return;
+                    }
+                    Tick(destination,64);
+                    Assert.True(s.Flowing && !s.PourInterrupted);
+                    Assert.AreEqual(paused+increment,s.MilkInCupL,1e-6f,"No catch-up for missing frames");
+                    return;
+                }
                 if(lostHand>=0 && i==24)
                 {
                     var lost=lostHand==0?s.Cup:s.Jug;
