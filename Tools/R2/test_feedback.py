@@ -47,6 +47,25 @@ class FeedbackTests(unittest.TestCase):
         rows[-1]['rx']+=.000001
         self.assertFalse(audit(rows,'glove','FIXTURE')['stream_consistent'])
 
+    def test_last_feedback_timeout_including_ack_only_tail(self):
+        rows=glove()
+        self.assertTrue(audit(rows,'glove','FIXTURE',end_rx=.31)['stream_consistent'])
+        for events,end in ((rows,.310001),(rows+[dict(kind='ACK',rx=1)],None)):
+            a=audit(events,'glove','FIXTURE',end_rx=end)
+            self.assertEqual((a['frames'],a['paired']),(3,3))
+            self.assertFalse(a['complete_comparison'])
+            self.assertEqual(a['faults'],[[0,'timeout after last feedback']])
+            self.assertGreater(a['observed_tail_ms'],150)
+
+    def test_invalid_capture_clock(self):
+        for t in (-1,False,float('nan')):
+            with self.assertRaises(ValueError):
+                audit(glove(),'glove','FIXTURE',end_rx=t)
+        rows=glove()+[dict(kind='ACK',rx=.18)]
+        self.assertFalse(audit(rows,'glove','FIXTURE',end_rx=.17)['stream_consistent'])
+        rows.insert(1,dict(kind='ACK',rx=.19))
+        self.assertFalse(audit(rows,'glove','FIXTURE')['stream_consistent'])
+
     def test_reject_malformed_feedback(self):
         for change in (dict(seq=1),dict(seq=5),dict(rx=.11),dict(kind='FAULT'),
                        dict(measured=[.2]*4),dict(measured=[1.1]*5),

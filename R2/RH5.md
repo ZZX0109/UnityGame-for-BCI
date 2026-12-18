@@ -25,3 +25,6 @@ Tools/R2/feedback.py 从套件迁入离线解析与审计，去掉总线访问�
 沿用附件的 seq、rx、target_t、target、measured 和 unit。目标时间必须不倒退，同一时刻保持原目标合法。拒绝同刻异值、仅有目标时间、故障 ACK 和跨手混合。序号和采样率只统计反馈行。默认 150 ms 为离线配对上限，超时不授权任何动作。无目标时只报告流质量。complete_comparison 表示配对完备，hardware_authorized 恒为 false。模拟弧度和同源复制目标不能替代实测。
 
 在 Tools/R2 执行 python -B -m unittest test_feedback，7/7 通过。附件 glove.jsonl 仅为夹具，3 帧、1 条 ACK、20 Hz，绝对误差 P95 0.4，目标年龄 P95 56 ms。无设备访问、无机械延迟结论。证据 R2-evidence/feedback-side-test.log 和 feedback-side.json。
+
+## 2026-12-19 00:35 · 最后一帧之后的断流
+Tools/R2/feedback.py 现在把带时间的 ACK 当作录制仍在继续的证据，仅测量帧更新反馈时钟。文件审计可以传入同一时基的 --end-rx 秒数。结束时间未知时只检查到最后一个带时间的事件，不能推断之后设备在线。observed_tail_ms 为可见尾段时长。末尾断流、事件时钟回退、终点早于末条记录均不通过。9 项 Python 测试通过。夹具末帧 0.16 s，合成终点 0.31 s 通过，0.311 s 返回 2。ACK 延续至 1 s 也会拒绝。没有连接总线、触发执行器或取得真实设备性能数据。

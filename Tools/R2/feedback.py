@@ -28,16 +28,19 @@ def vector(a,device):
         raise ValueError('invalid degrees')
     return np.array(a,dtype=float)
 
-def audit(rows,device,kind,timeout=.15):
+def audit(rows,device,kind,timeout=.15,*,end_rx=None):
     """One run, one device, shared monotonic time in seconds.
     TARGET must be an independent reference. ACKs do not count as samples."""
     if device not in ['glove','rh5'] or kind not in ['FIXTURE','MEASURED','CANDIDATE'] or not number(timeout) or not 0<timeout<=10:
         raise ValueError('invalid mode')
+    if end_rx is not None and (not number(end_rx) or end_rx<0):
+        raise ValueError('invalid observation end')
     units='deg' if device=='rh5' else 'bend01'
     ack=0; faults=[]; diff=[]; lag=[]; last=None; seq=None; n=0; missing=0
     target_time=None
     last_target=None
     first_rx=None
+    last_event=None
     hand=None
     def expired(age):
         # Inclusive deadline. Only absorb rounding at the picosecond scale.
@@ -47,6 +50,13 @@ def audit(rows,device,kind,timeout=.15):
         try:
             if not isinstance(r,dict): raise ValueError('row type')
             if r.get('fault',False) is not False: raise ValueError('fault flag')
+            # A timestamped ACK can prove that recording continued, but
+            # cannot refresh the last measured feedback.
+            if 'rx' in r:
+                clock=r['rx']
+                if not number(clock) or clock<0 or (last_event is not None and clock<last_event):
+                    raise ValueError('invalid or reversed event clock')
+                last_event=clock
             if r.get('kind')=='ACK':
                 ack+=1;continue
             if r.get('kind')=='FAULT': raise ValueError('device fault')
@@ -84,11 +94,19 @@ def audit(rows,device,kind,timeout=.15):
         except (ValueError,TypeError,OverflowError) as err:
             faults.append([i,str(err)])
     if not n: faults.append([0,'no feedback'])
+    if end_rx is not None and last_event is not None and end_rx<last_event:
+        faults.append([0,'observation ends before last event'])
+    horizon=end_rx if end_rx is not None else last_event
+    tail=None
+    if last is not None and horizon is not None and horizon>=last:
+        tail=horizon-last
+        if expired(tail): faults.append([0,'timeout after last feedback'])
     clean=not faults and n>=2
     report=dict(device=device,source=kind,unit=units,frames=n,ack_only=ack,gaps=missing,
                 hand_id=hand,observed_hz=(n-1)/(last-first_rx) if n>=2 else None,
                 faults=faults,stream_consistent=clean,paired=len(diff),hardware_authorized=False,
                 complete_comparison=clean and n==len(diff) and kind!='CANDIDATE')
+    report.update(end_rx=end_rx,observed_tail_ms=round(1000*tail,6) if tail is not None else None)
     if diff:
         e=np.asarray(diff)
         report.update(mae_per_channel=np.mean(np.abs(e),axis=0).tolist(),
@@ -103,8 +121,9 @@ if __name__=='__main__':
     cli.add_argument('--device',choices=['rh5','glove'],required=True)
     cli.add_argument('--kind',choices=['MEASURED','CANDIDATE','FIXTURE'],required=True)
     cli.add_argument('--timeout',type=float,default=.15)
+    cli.add_argument('--end-rx',type=float,help='known end of observation on the same clock as rx, in seconds')
     args=cli.parse_args()
     with args.path.open(encoding='utf-8-sig') as source:
-        report=audit((json.loads(line) for line in source if line.strip()),args.device,args.kind,args.timeout)
+        report=audit((json.loads(line) for line in source if line.strip()),args.device,args.kind,args.timeout,end_rx=args.end_rx)
     print(json.dumps(report,indent=2,allow_nan=False))
     if not report['stream_consistent']: raise SystemExit(2)
