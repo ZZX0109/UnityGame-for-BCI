@@ -20,6 +20,89 @@ namespace Neuralife.VirtualHand.PlayTests.R19
         PhysicalGraspLabDriver lab;
         EegHandPlayback eeg;
 
+        [UnityTest]
+        public IEnumerator R2VirtualOnlyIntent()
+        {
+            var menu=lab.GetComponent<BilateralTaskMenu>();
+            Assert.NotNull(menu);
+            string previous=Environment.GetEnvironmentVariable("NEURALIFE_R2_INPUTS");
+            var tmp=Path.Combine(Application.temporaryCachePath,"r2-"+Guid.NewGuid().ToString("N"));
+            try
+            {
+                var folder=Directory.CreateDirectory(Path.Combine(tmp,"SIM")).FullName;
+                Environment.SetEnvironmentVariable("NEURALIFE_R2_INPUTS",tmp);
+                Assert.True(menu.SelectSource(1));
+                foreach(BilateralTaskId task in Enum.GetValues(typeof(BilateralTaskId)))
+                {
+                    // Valid closure in free air. No hand positioning or direct scorer input.
+                    var file=Path.Combine(folder,task+".csv");
+                    File.WriteAllText(file,$"R2_INTENT,{(int)task},SIM\n0,0,REST\n1,200,CLOSE\n2,400,HOLD\n3,600,HOLD\n4,800,HOLD\n5,1000,HOLD\n6,1200,OPEN\n7,1400,STOP\n");
+                    Assert.True(menu.BeginTask(task));
+                    bool moved=false,requested=false;
+                    float before=-1;
+                    double limit=Time.realtimeSinceStartupAsDouble+8;
+                    while(menu.RightCommand!="STOP" && Time.realtimeSinceStartupAsDouble<limit)
+                    {
+                        yield return new WaitForFixedUpdate();
+                        if(!lab.ManualContactReady) continue;
+                        Assert.AreEqual("SIM",menu.RightSource);
+                        Assert.True(lab.EegOwnsRightFingers);
+                        float actual=lab.ManualArms.GetHandControlValue(Right,4);
+                        if(before<0) before=actual;
+                        if(lab.contactDriver.ManualIntent[1])
+                        {
+                            requested=true;
+                            moved|=Mathf.Abs(actual-before)>.01f;
+                        }
+                        Assert.False(menu.HasScored || menu.HasAnyBinding);
+                    }
+                    Assert.AreEqual("STOP",menu.RightCommand);
+                    Assert.True(moved && requested,task.ToString());
+                    Assert.False(lab.contactDriver.ManualIntent[1]);
+                    lab.UsePresetMode();
+                    yield return null;
+                    Assert.False(lab.EegOwnsRightFingers);
+                }
+                File.WriteAllText(Path.Combine(folder,"PourMilk.csv"),"R2_INTENT,2,SIM\n0,0,REST\n1,200,CLOSE\n2,400,STOP\n");
+                Assert.True(menu.BeginTask(BilateralTaskId.PourMilk));
+                Assert.AreEqual("STOP",menu.RightCommand);
+                Assert.False(lab.contactDriver.ManualIntent[1]);
+            }
+            finally
+            {
+                lab.UsePresetMode();
+                Environment.SetEnvironmentVariable("NEURALIFE_R2_INPUTS",previous);
+                foreach(BilateralTaskId task in Enum.GetValues(typeof(BilateralTaskId)))
+                    File.Delete(Path.Combine(tmp,"SIM",task+".csv"));
+                Directory.Delete(Path.Combine(tmp,"SIM"));
+                Directory.Delete(tmp);
+            }
+        }
+
+        [UnityTest, Explicit("Run with the 20 independently generated Python clips")]
+        public IEnumerator R2ClipInterop()
+        {
+            var menu=lab.GetComponent<BilateralTaskMenu>();
+            var names=new[]{"MANUAL","SIM","FAULT","CUE","PRED"};
+            for(int source=1;source<names.Length;source++)
+            {
+                Assert.True(menu.SelectSource(source));
+                foreach(BilateralTaskId task in Enum.GetValues(typeof(BilateralTaskId)))
+                {
+                    Assert.True(menu.BeginTask(task));
+                    Assert.AreEqual(names[source],menu.RightSource);
+                    Assert.AreEqual("REST",menu.RightCommand,task.ToString());
+                    yield return new WaitForFixedUpdate();
+                    Assert.True(lab.EegOwnsRightFingers);
+                    menu.StopIntent();
+                    Assert.AreEqual("STOP",menu.RightCommand);
+                    Assert.False(lab.contactDriver.ManualIntent[1] || menu.HasScored || menu.HasAnyBinding);
+                    lab.UsePresetMode();
+                    yield return null;
+                }
+            }
+        }
+
         [UnitySetUp]
         public IEnumerator Desk()
         {

@@ -313,7 +313,21 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         public bool ManualContactReady => _manualContactReady;
         public BilateralUpperLimbController ManualArms => _manualDesk?.Arms;
         internal EegHandPlayback EegInput { get; set; }
-        public bool EegOwnsRightFingers => EegInput && (EegInput.Waiting || EegInput.HasControl);
+        internal string TaskSource="MANUAL", TaskCommand="";
+        internal bool IntentControlsFingers;
+        public bool EegOwnsRightFingers => IntentControlsFingers || (EegInput && (EegInput.Waiting || EegInput.HasControl));
+        internal bool ApplyIntentPose(BilateralTaskId task,bool close)
+        {
+            if(!ManualContactReady || !IntentControlsFingers || HoiPlayback ||
+                (EegInput && (EegInput.HasControl || EegInput.Waiting))) return false;
+            // Only an existing finger pose is requested. The wrist and
+            // manual contact authority remain on their normal input paths.
+            int id=task==BilateralTaskId.PourMilk?602:task==BilateralTaskId.CutPotato?605:
+                   task==BilateralTaskId.UnscrewLid?607:task==BilateralTaskId.CapPen?608:610;
+            var pose=task==BilateralTaskId.CapPen?ManualGripPose.Pinch:
+                     task==BilateralTaskId.UnscrewLid?ManualGripPose.Tripod:ManualGripPose.Wrap;
+            return _manualDesk.SetFingerShape(SeatedHandSide.Right,id,close?(ManualGripPose?)pose:null);
+        }
         internal bool HoiPlayback => _recorder && _recorder.Replaying;
         internal bool PresetBusy => ActiveTraining || (_recorder && _recorder.Busy) || externalExperimentControl || _manualStepRequested ||
             _stepThroughPhase || (autoRun && !_autoComplete);
@@ -570,7 +584,9 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
 
             long startTicks=System.Diagnostics.Stopwatch.GetTimestamp();
             long allocated=GC.GetAllocatedBytesForCurrentThread();
-            var previous=GetComponent<BilateralTaskMenu>()?.ActiveSuite;
+            var bilateral=GetComponent<BilateralTaskMenu>();
+            if(bilateral) bilateral.DriveRight(this);
+            var previous=bilateral?.ActiveSuite;
             int pair=previous!=null && previous.TrayCarriedByBothHands ? previous.Tray.Id : 0;
             if (!contactDriver.StepManualGrasp(_scenarioFixedStep + 1,pair))
                 return;
@@ -1301,7 +1317,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                     source_type = manual ? "MANUAL" : SourceType,
                     physics_source = PhysicsSource,
                     right_finger_source = !manual ? SourceType : HoiPlayback ? "HOI_REPLAY" :
-                        EegInput && EegInput.HasControl ? EegInput.InputSource : "MANUAL",
+                        EegInput && EegInput.HasControl ? EegInput.InputSource : TaskSource,
                     timestamp_s = manual ? Time.fixedTimeAsDouble : _sourceTimestampS,
                     lifted=manual && TryGetManualGraspFeedback(profile.objectId,out var observation) &&
                         observation.State==ManualGraspState.Lifted,

@@ -31,7 +31,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         ulong _generation;
         Vector3 _center,_baseline;
         Pose _owner;
-        Rect _window=new Rect(0,12,510,184);
+        Rect _window=new Rect(0,12,550,235);
         string _error="";
         void Awake()
         {
@@ -40,6 +40,42 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         }
 
         readonly R2Replay r2=new R2Replay();
+        static readonly string[] SourceNames={"手动","模拟","断连","历史提示","历史预测"};
+        int source;
+        bool? applied;
+        public string RightSource=>r2.Source;
+        public string RightCommand=>r2.Command;
+        internal void DriveRight(PhysicalGraspLabDriver driver)
+        {
+            if(!r2.Enabled || FreeCup) return;
+            bool request=r2.Advance(Time.realtimeSinceStartupAsDouble);
+            if(r2.DrivePose && applied!=request)
+            {
+                if(!driver.ApplyIntentPose(Selected,request))
+                {
+                    r2.Stop("手型输入被拒绝");
+                    request=false;
+                }
+                else applied=request;
+            }
+            driver.contactDriver.ManualIntent[1]=request;
+            driver.TaskCommand=r2.Command;
+        }
+        public void StopIntent()
+        {
+            if(!r2.Enabled) return;
+            r2.Stop("已停止");
+            if(lab && lab.ManualContactReady) DriveRight(lab);
+        }
+        void OnApplicationPause(bool pause) { if(pause) StopIntent(); }
+        void OnApplicationFocus(bool focus) { if(!focus) StopIntent(); }
+        public bool SelectSource(int index)
+        {
+            if(index<0 || index>=SourceNames.Length || HasAnyBinding || (lab && lab.HoiPlayback)) return false;
+            source=index;
+            if(_suite!=null && !FreeCup) RestartTask();
+            return true;
+        }
         public bool BeginTask(BilateralTaskId id,bool freeCup=false,bool practice=false)
         {
             if(!lab || !deskTable || !Enum.IsDefined(typeof(BilateralTaskId),id)) return false;
@@ -57,7 +93,11 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 return false;
             }
             _error="";
-            r2.Begin((int)id);
+            applied=null;
+            if(!FreeCup) r2.Begin((int)id,source);
+            lab.TaskSource=r2.Source;
+            lab.TaskCommand=r2.Command;
+            lab.IntentControlsFingers=r2.DrivePose;
             if(r2.Enabled && !FreeCup) lab.contactDriver.ManualIntent[1]=false;
             lab.ManualStepCompleted+=Observe;
             lab.ManualStopping+=Clear;
@@ -68,6 +108,10 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         void Clear()
         {
             if(r2.Enabled && !FreeCup && lab.contactDriver) lab.contactDriver.ManualIntent[1]=false;
+            lab.TaskSource="MANUAL";
+            lab.TaskCommand="";
+            lab.IntentControlsFingers=false;
+            r2.Clear();
             lab.ManualStepCompleted-=Observe;
             lab.ManualStopping-=Clear;
             _paired=FreeCup=leftGrip=rightGrip=false;
@@ -78,7 +122,6 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
 
         void Observe(PhysicalGraspLabDriver source)
         {
-            if(r2.Enabled && !FreeCup) lab.contactDriver.ManualIntent[1]=r2.Close();
             _suite.ReadBindings(source);
             if(!FreeCup)
             {
@@ -123,6 +166,16 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         void DrawMenu(int id)
         {
             GUILayout.BeginHorizontal();
+            bool enabledBefore=GUI.enabled;
+            GUI.enabled=enabledBefore && !HasAnyBinding && !lab.HoiPlayback;
+            int next=GUILayout.Toolbar(source,SourceNames);
+            if(next!=source) SelectSource(next);
+            GUI.enabled=enabledBefore;
+            if(r2.Enabled && GUILayout.Button("停止右手")) StopIntent();
+            GUILayout.EndHorizontal();
+            if(r2.Enabled) GUILayout.Label($"{RightSource} · {RightCommand} · {r2.Error}   "+
+                (r2.DrivePose?"预设协同，腕部手动":"仅请求，姿态手动"));
+            GUILayout.BeginHorizontal();
             if(GUILayout.Button("Free cup")) BeginTask(BilateralTaskId.PourMilk,true);
             foreach(BilateralTaskId task in Enum.GetValues(typeof(BilateralTaskId)))
                 if(GUILayout.Button(Labels[(int)task])) BeginTask(task);
@@ -138,7 +191,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 GUILayout.BeginHorizontal();
                 var intent=lab.contactDriver.ManualIntent;
                 intent[0]=GUILayout.Toggle(intent[0],"左手抓握");
-                if(r2.Enabled && !FreeCup) GUILayout.Label("模拟脑电 • 右手"+(intent[1]?"请求抓握":"未请求"));
+                if(r2.Enabled && !FreeCup) GUILayout.Label(intent[1]?"右手请求抓握":"右手未请求");
                 else intent[1]=GUILayout.Toggle(intent[1],"右手抓握");
                 if(GUILayout.Button("重试")) RestartTask();
                 if(GUILayout.Button("退出")) lab.UsePresetMode();
@@ -146,62 +199,6 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             }
             else GUILayout.Label(_error);
             GUI.DragWindow();
-        }
-    }
-
-    // Editor-only. This is a synthetic replay input, never an owner or a sensor.
-    internal sealed class R2Replay
-    {
-        readonly System.Collections.Generic.List<int> times=new System.Collections.Generic.List<int>();
-        readonly System.Collections.Generic.List<bool> states=new System.Collections.Generic.List<bool>();
-        double start;
-        int cursor;
-        public bool Enabled { get; private set; }
-        public void Begin(int expected=-1)
-        {
-            times.Clear(); states.Clear(); cursor=0;
-            Enabled=false;
-#if UNITY_EDITOR
-            var path=System.Environment.GetEnvironmentVariable("NEURALIFE_R2_REPLAY");
-            if(string.IsNullOrEmpty(path)) return;
-            Enabled=true;
-            try
-            {
-                if(new System.IO.FileInfo(path).Length>64000) throw new System.FormatException();
-                var lines=System.IO.File.ReadAllLines(path);
-                var header=lines[0].Split(',');
-                if(header.Length!=3 || header[0]!="SYNTHETIC_R2" || header[2]!="5") throw new System.FormatException();
-                int id=int.Parse(header[1]);
-                if(id<0 || id>4 || (expected>=0 && expected!=id) || lines.Length<3) throw new System.FormatException();
-                int prev=-1;
-                for(int i=1;i<lines.Length;i++)
-                {
-                    var v=lines[i].Split(',');
-                    if(v.Length!=4 || int.Parse(v[0])!=i-1) throw new System.FormatException();
-                    int ms=int.Parse(v[1]), good=int.Parse(v[2]), target=int.Parse(v[3]);
-                    if(ms<=prev || ms>18000 || (i==1 && ms!=0) || (i==2 && ms>1000) ||
-                        (i>2 && ms-prev>200) || good<0 || good>1 || target<0 || target>good)
-                        throw new System.FormatException();
-                    times.Add(ms); states.Add(good==1 && target==1); prev=ms;
-                }
-                if(prev!=18000 || states[states.Count-1] || states[0]) throw new System.FormatException();
-                start=UnityEngine.Time.realtimeSinceStartupAsDouble;
-                UnityEngine.Debug.Log("SYNTHETIC_R2 • replay task "+id+" • virtual only");
-            }
-            catch(System.Exception e)
-            {
-                times.Clear(); states.Clear();
-                UnityEngine.Debug.LogError("SYNTHETIC_R2 invalid or mismatched clip, grip inhibited: "+e.Message);
-            }
-#endif
-        }
-        public bool Close()
-        {
-            if(!Enabled || times.Count==0) return false;
-            double t=(UnityEngine.Time.realtimeSinceStartupAsDouble-start)*1000.0;
-            if(t<0 || t>=times[times.Count-1]) return false;
-            while(cursor+1<times.Count && times[cursor+1]<=t) cursor++;
-            return t-times[cursor]<=250 && states[cursor];
         }
     }
 }

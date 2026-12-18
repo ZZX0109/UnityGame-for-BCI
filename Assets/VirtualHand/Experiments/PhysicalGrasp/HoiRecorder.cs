@@ -14,7 +14,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
     {
         [Serializable] public class Frame
         {
-            public string schema="hoi/2",kind="input",source,session,version;
+            public string schema="hoi/2",kind="input",source,session,version,rightSource,rightCommand;
             public int step,render;
             public float dt;
             public double fixedS,receivedS,contactAndPhysicsMs;
@@ -237,7 +237,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             if(output==null) return;
             var route=driver.contactDriver;
             int step=driver.ManualStep;
-            var frame=new Frame{source=source,version=Application.unityVersion,session=Path.GetFileName(folder),step=step,
+            var frame=new Frame{source=source,rightSource=driver.TaskSource,rightCommand=driver.TaskCommand,version=Application.unityVersion,session=Path.GetFileName(folder),step=step,
                 contactAndPhysicsMs=lab.LastManualMs,contactAndPhysicsBytes=lab.LastManualBytes,overlay=Overlay,
                 render=Time.frameCount,dt=Time.fixedDeltaTime,fixedS=Time.fixedTimeAsDouble,
                 receivedS=Time.realtimeSinceStartupAsDouble,input=driver.ManualArms.CapturePoseSnapshot(),
