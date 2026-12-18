@@ -115,6 +115,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         [SerializeField] bool acceptanceEntry;
         [SerializeField] GameObject manualArmsPrefab;
         [SerializeField] Collider practiceTable;
+        [SerializeField] Mesh manualCylinderHull;
         [SerializeField] Material propInspectionMaterial;
 
         const string UpperLimbScenePath =
@@ -521,7 +522,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             if (ManualMode)
                 return true;
             Initialize();
-            if (!manualArmsPrefab || !practiceTable || !contactDriver.DeactivateOwnedReplaySource())
+            if (!manualArmsPrefab || !practiceTable || (taskBodies == null && !manualCylinderHull) ||
+                !contactDriver.DeactivateOwnedReplaySource())
             {
                 _deskNotice = "无法开启手动接触。请检查桌面、双臂模型和输入来源。";
                 return false;
@@ -537,7 +539,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             transferOwner=null;
             TransferCount=0;
             giver=-1;
-            _manualDesk = new ManualGraspDesk(manualArmsPrefab, practiceTable, targets, executor, taskBodies,mirrorLayout,exchangeProp);
+            _manualDesk = new ManualGraspDesk(manualArmsPrefab, practiceTable, targets, executor,
+                manualCylinderHull, taskBodies,mirrorLayout,exchangeProp);
             _propNames = taskBodies == null ? DeskProps : _manualDesk.Labels;
             _manualTargetsByHand[0]=0;
             _manualTargetsByHand[1]=Math.Min(1, _propNames.Length-1);
@@ -592,6 +595,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 return;
             RefreshAuthorizedAnchors();
             ManualAnchorsReady?.Invoke(this);
+            _manualDesk.CheckLoosePropSupport(contactDriver);
             executor.PhysicsStep(++_executorHostStepSequence, Time.fixedDeltaTime);
             // A carrying hand must give the dynamic prop time to follow the
             // user's wrist motion without a transient invalid skin overlap.
@@ -2319,6 +2323,9 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                     break;
                 case ManualGraspState.Holding:
                     status = $"已抓住 · {owner} · {grip}";
+                    break;
+                case ManualGraspState.Separating:
+                    status = "已离开表面 · 等待确认松手或交接";
                     break;
                 case ManualGraspState.Released:
                     status = "已松手 · 待离手并落稳";

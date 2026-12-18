@@ -1052,6 +1052,8 @@ namespace Neuralife.VirtualHand.UpperLimb
     public struct UpperLimbIkOptions
     {
         public int maxIterations;
+        // Reserve the last few iterations for the wrist when elbow placement is secondary.
+        [System.NonSerialized] public int wristRefinementIterations;
         public float damping;
         public float maximumStepDeg;
         public float finiteDifferenceDeg;
@@ -1073,6 +1075,7 @@ namespace Neuralife.VirtualHand.UpperLimb
         };
 
         public bool IsValid => maxIterations > 0 && maxIterations <= 200 &&
+            wristRefinementIterations >= 0 && wristRefinementIterations < maxIterations &&
             IsFinite(damping) && damping > 0f && damping <= 10f &&
             IsFinite(maximumStepDeg) && maximumStepDeg > 0f && maximumStepDeg <= 45f &&
             IsFinite(finiteDifferenceDeg) && finiteDifferenceDeg > 0.001f && finiteDifferenceDeg <= 5f &&
@@ -1365,10 +1368,17 @@ namespace Neuralife.VirtualHand.UpperLimb
                     return invalid;
             }
             float damping = options.damping;
+            float requestedPoleWeight = options.elbowPoleWeight;
+            int refinementStart = options.maxIterations - options.wristRefinementIterations;
             int iterations = 0;
 
             for (; iterations < options.maxIterations; iterations++)
             {
+                if (iterations == refinementStart)
+                {
+                    options.elbowPoleWeight = 0f;
+                    damping = options.damping * 0.5f;
+                }
                 BuildError(geometry, reach, currentPose, solveTarget, requestedWristRotationBody,
                     options.orientationWeightM, options.elbowPoleWeight,
                     out double[] error, out float positionErrorM,
@@ -1456,6 +1466,12 @@ namespace Neuralife.VirtualHand.UpperLimb
                 if (!improved)
                 {
                     damping *= 2f;
+                    if (damping > 2f && options.wristRefinementIterations > 0 && iterations < refinementStart)
+                    {
+                        refinementStart = iterations + 1;
+                        options.maxIterations = refinementStart + options.wristRefinementIterations;
+                        continue;
+                    }
                     if (damping > 2f)
                         break;
                     continue;
@@ -1466,6 +1482,8 @@ namespace Neuralife.VirtualHand.UpperLimb
                 damping = Mathf.Max(options.damping * 0.5f, damping * 0.75f);
             }
 
+            // Report the original objective even if the wrist-only step reached tolerance.
+            options.elbowPoleWeight = requestedPoleWeight;
             BuildError(geometry, reach, currentPose, solveTarget, requestedWristRotationBody,
                 options.orientationWeightM, options.elbowPoleWeight,
                 out _, out float finalPositionError,

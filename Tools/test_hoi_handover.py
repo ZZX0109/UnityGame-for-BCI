@@ -45,6 +45,20 @@ class ExchangeTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             audit(rows)
 
+    def test_debounced_owner_can_be_physically_separated(self):
+        rows = exchange()
+        giver = rows[2]
+        giver.update(mask=0, minimumFullSkinM=.003)
+        self.assertEqual(audit(rows)["zero_mask"]["unknown"], [0])
+        giver["state"] = "Lifted"
+        self.assertEqual(audit(rows)["zero_mask"]["unmarked_air_gap"], [0])
+        giver["state"] = "Separating"
+        info = audit(rows)
+        self.assertEqual(info["zero_mask"], dict(separating=[0], unmarked_air_gap=[], unknown=[]))
+        self.assertEqual(info["weak_steps"], [0])
+        giver.update(minimumFullSkinM=.001, state="Holding")
+        self.assertEqual(audit(rows)["zero_mask"]["unmarked_air_gap"], [])
+
     def test_multidigit_update_requires_the_same_owner(self):
         rows = exchange()
         rows.insert(1,dict(rows[0], GraspTransition="GraspMaintained", PreviewCommand="Update"))

@@ -17,6 +17,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         Lifted,
         Released,
         Placed,
+        Separating,
     }
 
     public enum ManualGripPose
@@ -67,7 +68,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 GripControls(1,.0652f,.1134f,.9705f,.6079f,.5427f,.3198f,.3586f)),
             (404, ManualGripPose.Pinch, new Vector3(0.043878f, 0.162566f, 0.057100f), null),
             (406, ManualGripPose.Pinch, new Vector3(0.041741f, 0.145335f, 0.066699f),
-                GripControls(1f, 0.729f, 0f, 0.568f, 0.54f, 0.428f, 0.082f, 0.311f)),
+                GripControls(1f, 0.729f, 0f, 0.568f, 0.54f, 0.436f, 0.082f, 0.311f)),
             (406, ManualGripPose.Tripod, new Vector3(0.041499f, 0.145395f, 0.066412f),
                 GripControls(1f, 0.684f, 0f, 0.568f, 0.458f, 0.51f, 0.061f, 0.52f,
                     0.55f, 0.55f, 0.386f, 0.721f)),
@@ -100,7 +101,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         readonly WristNudge?[] _lastNudge = new WristNudge?[2];
 
         public ManualGraspDesk(GameObject armsPrefab, Collider table, GraspGeometryTarget[] shapes,
-            PhysicalGraspExecutor executor, PhysicalGraspBody[] taskBodies = null, bool mirrorLayout = false, int exchangeProp = -1)
+            PhysicalGraspExecutor executor, Mesh cylinderHull, PhysicalGraspBody[] taskBodies = null, bool mirrorLayout = false, int exchangeProp = -1)
         {
             Root = new GameObject("Manual grasp at the experiment table");
             UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(Root, table.gameObject.scene);
@@ -139,6 +140,11 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             wristIk.positionToleranceM = 0.0003f;
             wristIk.orientationToleranceDeg = 5f;
             wristIk.elbowPoleWeight = 0.12f;
+            if (taskBodies == null)
+            {
+                wristIk.wristRefinementIterations = 8;
+                wristIk.maxIterations += wristIk.wristRefinementIterations;
+            }
             Arms.ikOptions = wristIk;
             Arms.trunkCollisionLower = space;
             var chest = new GameObject("Chest reference").transform;
@@ -195,7 +201,10 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 }
                 if(mirrorLayout) offset.x=-offset.x;
                 Bodies[i] = PlaceProp(404 + i, front + new Vector3(offset.x, 0f, offset.y),
-                    model, geometry.SizeM, out Targets[i]);
+                    model, geometry.SizeM, cylinderHull, out Targets[i]);
+                if (geometry.Shape == GraspGeometryTarget.SurfaceShape.Cylinder)
+                    Bodies[i].gameObject.AddComponent<DeskCylinderRollingResistance>()
+                        .Configure(table, Bodies[i].body, Targets[i].cylinderRadiusM);
             }
             Arms.ConfigureGraspSurfaces(Samplers, Targets, executor, _table);
             foreach (ElenaSkinContactSampler sampler in Samplers)
@@ -297,8 +306,11 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             command.position += offset;
             if(degrees!=0) command.rotation=Quaternion.AngleAxis(degrees,axis==default?Vector3.up:axis)*command.rotation;
             if (!Arms.TrySetWristTargetWorld(side, command.position, command.rotation,
-                UpperLimbInputProvenance.KinematicInference, "physical_grasp_lab_desktop", out _))
+                UpperLimbInputProvenance.KinematicInference, "physical_grasp_lab_desktop", out var result))
+            {
+                Debug.Log($"Wrist refusal {side} mm={result.positionResidualM*1000:F5} deg={result.orientationResidualDeg:F4} n={result.iterations}");
                 return false;
+            }
             _lastNudge[index] = new WristNudge { JointTarget = JointTarget(side), DesiredPose = command };
             return true;
         }
@@ -362,17 +374,28 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             return controls;
         }
 
-        bool TryGetBoundOwner(int objectId, out FingerContactHand owner, out GraspMode mode) =>
-            Host.TryGetGraspOwner(objectId, out owner, out mode) &&
-            _executor.TryGetBinding(objectId, out var binding) && binding.Valid &&
-            binding.Mode == mode && binding.OwnerHand == owner;
+        public void CheckLoosePropSupport(ContactGraspLabDriver contacts)
+        {
+            if(!_looseProps || _executor.ActiveBindingCount==0) return;
+            foreach(var target in Targets)
+            {
+                int id=target.objectId;
+                if(!_executor.TryGetBinding(id,out var b) || !b.Valid ||
+                   !contacts.TryGetManualGraspProximity(b.OwnerHand,id,out var current)) continue;
+                if(current.SupportMask!=0)
+                    _executor.SetSeparated(id,b.OwnerHand,false);
+                else if(current.MinimumSkinDistanceM>VirtualHandHost.ManualContactEnterM)
+                    _executor.SetSeparated(id,b.OwnerHand,true);
+            }
+        }
 
         public void ObserveGrasps(ContactGraspLabDriver contacts)
         {
             for (int index = 0; index < Targets.Length; index++)
             {
                 _feedback[index] = ReadGrasp(index,contacts);
-                if(_looseProps && _hasHeld[index] && !_feedback[index].Owner.HasValue)
+                if(_looseProps && _hasHeld[index] && (!_feedback[index].Owner.HasValue ||
+                   _feedback[index].State==ManualGraspState.Separating))
                     _passiveSupport=true;
             }
             // Before first release the contact guard already bounds approach.
@@ -397,9 +420,14 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             Bounds prop = Targets[index].sceneCollider.bounds;
             foreach(var part in Bodies[index].colliders) prop.Encapsulate(part.bounds);
             float gap = prop.min.y - _table.max.y;
-            if (TryGetBoundOwner(Targets[index].objectId, out var owner, out var mode))
+            int id=Targets[index].objectId;
+            if (Host.TryGetGraspOwner(id,out var owner,out var mode) &&
+                _executor.TryGetBinding(id,out var binding) && binding.Valid &&
+                binding.Mode==mode && binding.OwnerHand==owner)
             {
                 _hasHeld[index] = true;
+                if(binding.Separated)
+                    return new ManualGraspFeedback(ManualGraspState.Separating,owner,mode,Mathf.Max(0f,gap));
                 return new ManualGraspFeedback(gap >= LiftedClearanceM ?
                     ManualGraspState.Lifted : ManualGraspState.Holding, owner, mode, Mathf.Max(0f, gap));
             }
@@ -422,7 +450,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         }
 
         PhysicalGraspBody PlaceProp(int id, Vector3 floor, GraspGeometryTarget model, Vector3 sizeM,
-            out GraspGeometryTarget target)
+            Mesh cylinderHull, out GraspGeometryTarget target)
         {
             var workpiece = new GameObject("Tabletop " + model.shape + " " + id);
             workpiece.transform.SetParent(Root.transform, false);
@@ -454,7 +482,9 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                     break;
                 case GraspGeometryTarget.SurfaceShape.Cylinder:
                     var cylinder = surface.AddComponent<MeshCollider>();
-                    cylinder.sharedMesh = mesh;
+                    // The stock 20-gon is nearly 0.5 mm inside the analytic surface.
+                    // Reuse the palm lab's unit 120-gon with the same surface transform.
+                    cylinder.sharedMesh = cylinderHull;
                     cylinder.convex = true;
                     collider = cylinder;
                     break;
@@ -466,7 +496,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             }
             // Generate contacts before the rotating rim crosses a palm
             // triangle. This does not change the rest offset or grip radius.
-            collider.contactOffset = model.shape == GraspGeometryTarget.SurfaceShape.Cylinder ? .0025f : .001f;
+            collider.contactOffset = model.shape == GraspGeometryTarget.SurfaceShape.Cylinder ? .0045f : .001f;
 
             target = workpiece.AddComponent<GraspGeometryTarget>();
             target.objectId = id;
@@ -514,6 +544,41 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             {
                 Root.SetActive(false);
                 Object.Destroy(Root);
+            }
+        }
+    }
+
+    // A smooth convex hull has almost no rolling loss under Coulomb friction.
+    // Approximate a compliant desk mat. Only resist roll on the table, never flight.
+    internal sealed class DeskCylinderRollingResistance : MonoBehaviour
+    {
+        Collider _table;
+        Rigidbody _body;
+        float _radius;
+
+        internal void Configure(Collider table, Rigidbody body, float radius)
+        {
+            _table = table;
+            _body = body;
+            _radius = radius;
+        }
+
+        void OnCollisionStay(Collision collision)
+        {
+            if (collision.collider != _table || _body.isKinematic || _body.IsSleeping()) return;
+            Vector3 axis = transform.up;
+            if (Mathf.Abs(axis.y) > 0.1f) return;
+            for (int i = 0; i < collision.contactCount; ++i)
+            {
+                ContactPoint contact = collision.GetContact(i);
+                if (contact.normal.y < .95f || contact.separation > .0001f) continue;
+                // Torque = Crr * m * g * r, axial inertia = m * r² / 2.
+                const float rollingCoefficient = .05f;
+                float limit = 2f * rollingCoefficient * Mathf.Abs(Physics.gravity.y) / _radius;
+                float rate = Vector3.Dot(_body.angularVelocity, axis);
+                float deceleration = Mathf.Clamp(rate / Time.fixedDeltaTime, -limit, limit);
+                _body.AddTorque(-axis * deceleration, ForceMode.Acceleration);
+                break;
             }
         }
     }

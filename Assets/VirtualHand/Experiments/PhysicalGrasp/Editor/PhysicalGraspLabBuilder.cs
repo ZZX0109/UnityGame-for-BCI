@@ -80,6 +80,8 @@ namespace Neuralife.VirtualHand.Editor
             physicalDriver.dropCatcherRenderer = contents.Root.transform.Find("PhysicalEnvironment/DropCatcher")
                 .GetComponent<Renderer>();
             var wiring = new SerializedObject(physicalDriver);
+            wiring.FindProperty("manualCylinderHull").objectReferenceValue = AssetDatabase.LoadAssetAtPath<Mesh>(
+                InHandManipulationLabBuilder.CylinderColliderMeshPath);
             wiring.FindProperty("manualArmsPrefab").objectReferenceValue = AssetDatabase.LoadAssetAtPath<GameObject>(
                 "Assets/VirtualHand/Experiments/UpperLimbCore/UpperLimbBareArmLabRig.prefab");
             wiring.FindProperty("practiceTable").objectReferenceValue = contents.Root.GetComponentsInChildren<Collider>()

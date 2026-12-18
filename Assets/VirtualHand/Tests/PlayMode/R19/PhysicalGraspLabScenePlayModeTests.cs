@@ -661,6 +661,93 @@ namespace Neuralife.VirtualHand.PlayTests.R19
         [UnityTest] public IEnumerator CylinderPalmEarlyWithdrawal() =>
             Exchange(407,SeatedHandSide.Left,withdrawTick:6);
 
+        // A zero Joint.currentForce is also reported on loaded drives.
+        // Check configured authority after the solve, including sleeping bodies.
+        static bool CheckSeparatedDrive(PhysicalGraspLabDriver desk,Rigidbody body,int id)
+        {
+            if(!desk.executor.TryGetBinding(id,out var binding) || !binding.Valid ||
+               !desk.contactDriver.TryGetManualGraspProximity(binding.OwnerHand,id,out var contact) ||
+               contact.SupportMask!=0 || contact.MinimumSkinDistanceM<=.001f) return false;
+            var drive=binding.Joint;
+            Assert.True(desk.TryGetManualGraspFeedback(id,out var state) && state.State==ManualGraspState.Separating);
+            Debug.Log($"Separated drive id={id} step={desk.ManualStep} owner={binding.OwnerHand} gap={1000*contact.MinimumSkinDistanceM:F4} mm sleeping={body.IsSleeping()} vy={body.velocity.y:F5} spring={drive.yDrive.positionSpring}");
+            foreach(var axis in new[]{drive.xDrive,drive.yDrive,drive.zDrive,drive.slerpDrive})
+            {
+                Assert.Zero(axis.positionSpring,"Separated hand still has a spring");
+                Assert.Zero(axis.positionDamper,"Separated hand still has damping");
+            }
+            return true;
+        }
+
+        [UnityTest] public IEnumerator WristLiftNearHandover()
+        {
+            yield return EditorSceneManager.LoadSceneInPlayMode(ScenePath,new LoadSceneParameters(LoadSceneMode.Single));
+            yield return null;
+            var desk=UnityEngine.Object.FindObjectOfType<PhysicalGraspLabDriver>();
+            Assert.True(desk.StartTransferDesk(0,SeatedHandSide.Left));
+            yield return new WaitForSeconds(1.1f);
+            var arms=desk.ManualArms;
+            foreach(var side in new[]{SeatedHandSide.Left,SeatedHandSide.Right})
+            {
+                Assert.True(arms.bodyController.TryGetUpperLimbGeometry(side,out var geo));
+                var joints=side==SeatedHandSide.Left?
+                    new UpperLimbJointAngles{shoulderFlexionDeg=28.026287f,shoulderAbductionDeg=-1.483215f,shoulderRotationDeg=12.379271f,elbowFlexionDeg=89.084129f,forearmPronationDeg=71.44257f,wristFlexionDeg=3.807894f,wristDeviationDeg=14.5776f}:
+                    new UpperLimbJointAngles{shoulderFlexionDeg=27.997524f,shoulderAbductionDeg=-1.39338f,shoulderRotationDeg=12.262518f,elbowFlexionDeg=89.140884f,forearmPronationDeg=71.55289f,wristFlexionDeg=3.92365f,wristDeviationDeg=14.378846f};
+                Assert.True(UpperLimbKinematics.TryForward(geo,joints,arms.romProfile,out var pose,out _));
+                var result=UpperLimbKinematics.SolveInverse(geo,arms.romProfile,joints,
+                    pose.wristPositionBodyM+Vector3.up*.02f,pose.wristRotationBody,arms.ikOptions);
+                Debug.Log($"Wrist edge {side} mm={result.positionResidualM*1000:F5} deg={result.orientationResidualDeg:F4} n={result.iterations}");
+                Assert.True(result.IsValid);
+                Assert.That(result.positionResidualM,Is.LessThanOrEqualTo(.0003f));
+                Assert.That(result.orientationResidualDeg,Is.LessThanOrEqualTo(5f));
+            }
+        }
+
+        [UnityTest] public IEnumerator ReleaseDuringWristLift() => LiftAndOpen(true);
+        [UnityTest] public IEnumerator ReleaseAfterWristLift() => LiftAndOpen(false);
+
+        static IEnumerator LiftAndOpen(bool moving)
+        {
+            yield return EditorSceneManager.LoadSceneInPlayMode(ScenePath,new LoadSceneParameters(LoadSceneMode.Single));
+            yield return null;
+            var desk=UnityEngine.Object.FindObjectOfType<PhysicalGraspLabDriver>();
+            const int id=404;
+            const SeatedHandSide side=SeatedHandSide.Left;
+            Assert.True(desk.StartTransferDesk(0,side));
+            yield return new WaitForSeconds(1.1f);
+            Assert.True(desk.TrySetManualGripPose(side,id,null));
+            yield return AlignDeskHand(desk,side,id,ManualGripPose.Pinch);
+            Assert.True(desk.TrySetManualGripPose(side,id,ManualGripPose.Pinch));
+            yield return new WaitForSeconds(.65f);
+            var body=desk.ManualTargets.Single(x=>x.objectId==id).GetComponent<Rigidbody>();
+            var host=desk.contactDriver.ActiveGraspHost;
+            Assert.True(host.TryGetGraspOwner(id,out var owner) && owner==FingerContactHand.Left);
+            yield return MoveDeskHand(desk,side,Vector3.up);
+            if(moving)
+            {
+                Assert.True(desk.TryNudgeManualWrist(side,Vector3.up*.020f),desk.ManualArms.LastAdmissionError);
+                for(int k=0;k<4;k++) yield return new WaitForFixedUpdate();
+                Assert.Greater(body.velocity.y,.005f);
+            }
+            Assert.True(host.TryGetGraspOwner(id,out owner) && owner==FingerContactHand.Left);
+            Assert.Greater(body.GetComponent<ConfigurableJoint>().yDrive.positionSpring,0);
+            bool separated=false;
+            Assert.True(desk.TrySetManualGripPose(side,id,null));
+            for(int k=0;k<12;k++)
+            {
+                yield return new WaitForFixedUpdate();
+                if(CheckSeparatedDrive(desk,body,id))
+                {
+                    separated=true;
+                    if(!moving) Assert.Less(body.velocity.y,-.1f,"Gravity should act in the first clear step");
+                }
+            }
+            Debug.Log($"Air gap observed moving={moving} separated={separated}");
+            if(!moving) Assert.True(separated,"Expected the stationary debounce edge");
+            Assert.False(host.TryGetGraspOwner(id,out _));
+            Assert.AreEqual(0,desk.executor.ActiveBindingCount);
+        }
+
         static IEnumerator Exchange(int id,SeatedHandSide giver,Vector3? observedPoint=null,int withdrawTick=18)
         {
             yield return EditorSceneManager.LoadSceneInPlayMode(ScenePath,new LoadSceneParameters(LoadSceneMode.Single));
@@ -678,6 +765,19 @@ namespace Neuralife.VirtualHand.PlayTests.R19
             var item=desk.ManualTargets.Single(x=>x.objectId==id);
             var rec=desk.GetComponent<HoiRecorder>();
             if(!string.IsNullOrEmpty(dir)) rec.Begin(System.IO.Path.Combine(dir,name),"SyntheticDesktop");
+            float minimumAtContact=0;
+            void CaptureBeforeSolve(PhysicalGraspLabDriver lab)
+            {
+                if(lab.executor.ActiveBindingCount!=0) return;
+                float gap=0;
+                for(int h=0;h<2;h++)
+                    if(lab.contactDriver.TryGetManualGraspProximity((FingerContactHand)h,id,out var sample))
+                        gap=Mathf.Min(gap,sample.MinimumSkinDistanceM);
+                if(gap>=minimumAtContact) return;
+                minimumAtContact=gap;
+                Debug.Log($"Free minimum step={lab.ManualStep} mm={gap*1000:F5}");
+                rec.Capture("before-solve");
+            }
             try
             {
                 Assert.True(desk.TrySetManualGripPose(giver,id,null));
@@ -757,10 +857,13 @@ namespace Neuralife.VirtualHand.PlayTests.R19
                     Assert.Less(Vector3.Distance(previous,item.transform.position),.01f,"jump");
                     Assert.AreEqual(1,desk.executor.ActiveBindingCount);
                     Assert.True(host.TryGetGraspOwner(id,out hand));
+                    CheckSeparatedDrive(desk,item.GetComponent<Rigidbody>(),id);
                     previous=item.transform.position;
                 }
                 Assert.AreEqual(receiver,hand);
                 Assert.AreEqual(1,desk.TransferCount);
+                Assert.True(desk.executor.TryGetBinding(id,out var received) && received.Valid &&
+                            !received.Separated && received.Joint.yDrive.positionSpring>0);
                 yield return MoveDeskHand(desk,giver,-across);
                 Assert.Less(Vector3.Distance(previous,item.transform.position),.01f,"tether");
                 if(id==404)
@@ -774,10 +877,12 @@ namespace Neuralife.VirtualHand.PlayTests.R19
                 float worst=0;
                 int worstTick=-1;
                 var releasedBody=item.GetComponent<Rigidbody>();
+                if(id==407) desk.ManualStepCompleted+=CaptureBeforeSolve;
                 Assert.True(releasedBody.useGravity && !releasedBody.isKinematic);
                 for(int k=0;k<120;k++)
                 {
                     yield return new WaitForFixedUpdate();
+                    CheckSeparatedDrive(desk,releasedBody,id);
                     foreach(var side in new[]{original,receiver})
                     {
                         Assert.True(desk.contactDriver.TryGetManualGraspProximity(side,id,out var reading));
@@ -807,10 +912,12 @@ namespace Neuralife.VirtualHand.PlayTests.R19
                     Assert.GreaterOrEqual(worst,-.0005f,"Cylinder crossed the palm at tick "+worstTick);
                 Assert.False(host.TryGetGraspOwner(id,out _));
                 Assert.AreEqual(0,desk.executor.ActiveBindingCount);
-                Assert.True(desk.TryGetManualGraspFeedback(id,out current) && current.State==ManualGraspState.Placed);
+                Assert.True(desk.TryGetManualGraspFeedback(id,out current) && current.State==ManualGraspState.Placed,
+                    $"settling {id} at {item.transform.position:F4} velocity {releasedBody.velocity:F4} spin {releasedBody.angularVelocity:F3}");
             }
             finally
             {
+                desk.ManualStepCompleted-=CaptureBeforeSolve;
                 CaptureScene(desk.experimentCamera,dir,name+"-last.png");
                 rec.End();
             }
@@ -1103,6 +1210,7 @@ namespace Neuralife.VirtualHand.PlayTests.R19
         {
             if (string.IsNullOrEmpty(directory))
                 return;
+            Directory.CreateDirectory(directory);
             const int width = 1440, height = 810;
             var target = RenderTexture.GetTemporary(width, height, 24);
             var image = new Texture2D(width, height, TextureFormat.RGB24, false);

@@ -2818,6 +2818,7 @@ MonoBehaviour:
   acceptanceEntry: 1
   manualArmsPrefab: {fileID: 3294260618841039104, guid: 9fca00ec05ef4dfd847be36f2f30edbc, type: 3}
   practiceTable: {fileID: 539006737}
+  manualCylinderHull: {fileID: 4300000, guid: d043526a9450e40418bca30a71164aaf, type: 2}
   propInspectionMaterial: {fileID: 0}
 --- !u!4 &707713677
 Transform:

@@ -117,6 +117,7 @@ namespace Neuralife.VirtualHand.Interaction.Grasp.Physics
         public float MaxObservedSlipM;
         public float AppliedForceLimitN;
         public float AppliedTorqueLimitNm;
+        public bool Separated;
         public bool HasPendingRelativeTarget;
         public ulong LastRelativeTargetCommitStep;
         public ulong RelativeTargetCommitCount;
@@ -253,6 +254,7 @@ namespace Neuralife.VirtualHand.Interaction.Grasp.Physics
             public float MaxObservedSlipM;
             public float AppliedForceLimitN;
             public float AppliedTorqueLimitNm;
+            public bool Separated;
         }
 
         struct ObservationCursor
@@ -1227,6 +1229,7 @@ namespace Neuralife.VirtualHand.Interaction.Grasp.Physics
                 AngularErrorDeg = binding.AngularErrorDeg,
                 SlipM = binding.SlipM,
                 MaxObservedSlipM = binding.MaxObservedSlipM,
+                Separated = binding.Separated,
                 AppliedForceLimitN = binding.AppliedForceLimitN,
                 AppliedTorqueLimitNm = binding.AppliedTorqueLimitNm,
                 HasPendingRelativeTarget = binding.HasPendingRelativeTarget,
@@ -1434,6 +1437,7 @@ namespace Neuralife.VirtualHand.Interaction.Grasp.Physics
             binding.LastTransitionSequence = command.TransitionSequence;
             binding.LastObservation = command.Observation;
             binding.PalmPose = palmPose;
+            binding.Separated = false;
             binding.AnchorTimestampS = double.NaN;
             binding.RelativePosition = Quaternion.Inverse(palmPose.rotation) *
                                        (actualPose.position - palmPose.position);
@@ -1539,8 +1543,25 @@ namespace Neuralife.VirtualHand.Interaction.Grasp.Physics
             binding.Joint = joint;
         }
 
+        // Contact exit is debounced by the Host. A pending exit is not
+        // permission to keep pulling through a measured air gap.
+        internal void SetSeparated(int id, FingerContactHand owner, bool separated)
+        {
+            if (!_bindings.TryGetValue(id, out var binding) || binding.OwnerHand != owner ||
+                !binding.Joint || binding.Separated == separated) return;
+            binding.Separated = separated;
+            ConfigureDrives(binding);
+            if (separated) binding.Profile.body.WakeUp();
+        }
+
         void ConfigureDrives(Binding binding)
         {
+            if (binding.Separated)
+            {
+                binding.AppliedForceLimitN = binding.AppliedTorqueLimitNm = 0;
+                ClearDrives(binding.Joint);
+                return;
+            }
             float modeScale = ModeScale(binding.Mode);
             float frictionScale = Mathf.Clamp(
                 (binding.Profile.staticFriction + binding.Profile.dynamicFriction) * 0.5f,
@@ -1581,6 +1602,12 @@ namespace Neuralife.VirtualHand.Interaction.Grasp.Physics
                 _bindings.Remove(objectId);
         }
 
+        static void ClearDrives(ConfigurableJoint joint)
+        {
+            joint.xDrive = joint.yDrive = joint.zDrive = default;
+            joint.angularXDrive = joint.angularYZDrive = joint.slerpDrive = default;
+        }
+
         void DisableAndDestroyConstraint(Binding binding)
         {
             if (binding == null)
@@ -1588,14 +1615,7 @@ namespace Neuralife.VirtualHand.Interaction.Grasp.Physics
 
             if (binding.Joint != null)
             {
-                JointDrive disabled = default;
-                disabled.maximumForce = 0f;
-                binding.Joint.xDrive = disabled;
-                binding.Joint.yDrive = disabled;
-                binding.Joint.zDrive = disabled;
-                binding.Joint.angularXDrive = disabled;
-                binding.Joint.angularYZDrive = disabled;
-                binding.Joint.slerpDrive = disabled;
+                ClearDrives(binding.Joint);
                 binding.Joint.connectedBody = null;
             }
             DestroyConstraint(binding);

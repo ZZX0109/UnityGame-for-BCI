@@ -9,6 +9,7 @@ def audit(rows):
     transitions = []
     samples = {}
     clearance = {}
+    states = {}
     last_step = -1
     for r in rows:
         if r.get("RecordKind") == "grasp_transition":
@@ -32,6 +33,7 @@ def audit(rows):
             if key in samples:
                 raise ValueError("duplicate hand sample")
             samples[key] = (r["held"], r["mask"])
+            states[key] = r.get("state")
             if "minimumFullSkinM" in r:
                 gap = r["minimumFullSkinM"]
                 if not math.isfinite(gap):
@@ -58,6 +60,11 @@ def audit(rows):
             raise ValueError("inconsistent owner or object")
     missing = mismatches = overlap = 0
     weak = []
+    # The Host may still own the prop while exit confirmation is pending.
+    # A UI state alone does not measure the actual constraint force.
+    separated = []
+    unmarked = []
+    unknown = []
     supported_on_transfer = False
     for step in range(start, release + 1):
         pair = [samples.get((prop, step, h)) for h in (0, 1)]
@@ -72,6 +79,12 @@ def audit(rows):
         overlap += pending <= step < transfer and all(supported)
         if owner is not None and not supported[owner]:
             weak.append(step)
+            if pair[owner][1] == 0:
+                key = (prop, step, owner)
+                if key not in clearance or not states[key]:
+                    unknown.append(step)
+                elif clearance[key] > .001:
+                    (separated if states[key] == "Separating" else unmarked).append(step)
     # A valid ownership transition says nothing about the free body's path.
     # Keep the fixed-step offsets, not screenshot times or per-finger gaps.
     after = [(gap, step-release, hand) for (obj, step, hand), gap in clearance.items()
@@ -88,6 +101,7 @@ def audit(rows):
                 release=release, missing_steps=missing, ownership_mismatches=mismatches,
                 overlap_steps=overlap, held_below_two_digits=len(weak),
                 weak_steps=weak, post_release=post_release,
+                zero_mask=dict(separating=separated, unmarked_air_gap=unmarked, unknown=unknown),
                 supported_on_transfer=supported_on_transfer,
                 continuous_exchange=not missing and not mismatches and overlap > 0 and supported_on_transfer)
 
