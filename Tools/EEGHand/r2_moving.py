@@ -5,10 +5,13 @@ from pathlib import Path
 import hashlib
 import json
 import sys
+import warnings
+from sklearn.exceptions import ConvergenceWarning
 import numpy as np
 import mne
 from scipy.signal import butter, sosfilt
 from sklearn.linear_model import Ridge
+from sklearn.neural_network import MLPRegressor
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 from threadpoolctl import threadpool_limits
@@ -146,11 +149,54 @@ def alignment(t,values,training):
     return dict(shift_seconds=offset,training_log_ratio=score,profile=profile)
 
 
-def metrics(y,p):
-    def corr(a,b):
-        if min(a.std(),b.std())<1e-10: return None
-        return float(np.corrcoef(a,b)[0,1])
-    return dict(mae=np.abs(y-p).mean(0).tolist(),correlation=[corr(a,b) for a,b in zip(y.T,p.T)])
+def movement_metrics(y,p,timestamps):
+    """Descriptive only. Never shift the prediction used for MAE or model selection.
+    A positive lag means that the estimate trails the optical trajectory.
+    """
+    if y.shape!=p.shape or len(y)!=len(timestamps) or np.any(np.diff(timestamps)<=0):
+        raise ValueError('incompatible trajectory clocks')
+    # Restrict every pair to a contiguous piece of a single 20 Hz trial.
+    run=np.r_[0,np.cumsum(~np.isclose(np.diff(timestamps),.05,rtol=0,atol=1e-6))]
+    adjacent=np.diff(run)==0
+    dy=np.diff(y,axis=0)[adjacent]
+    dp=np.diff(p,axis=0)[adjacent]
+    lags=[]
+    for delta in range(-10,11):
+        i=np.arange(max(0,-delta),min(len(y),len(y)-delta))
+        i=i[run[i]==run[i+delta]]
+        if len(i)<20: continue
+        lags.append((delta*50,[correlation(u,v) for u,v in zip(y[i].T,p[i+delta].T)]))
+    peaks=[]
+    for k in range(y.shape[1]):
+        candidates=[(r[k],-abs(ms),ms) for ms,r in lags if r[k] is not None]
+        if not candidates:
+            peaks.append(None)
+            continue
+        score,_,ms=max(candidates)
+        peaks.append(dict(lag_ms=ms,peak_correlation=score,boundary=abs(ms)==500))
+    return dict(lag_scan=peaks,adjacent_pairs=len(dy),
+                step_distortion_mae=np.abs(dy-dp).mean(0).tolist() if len(dy) else None)
+
+
+def correlation(a,b):
+    if min(a.std(),b.std())<1e-10: return None
+    return float(np.corrcoef(a,b)[0,1])
+
+
+def metrics(y,p,timestamps):
+    return dict(mae=np.abs(y-p).mean(0).tolist(),correlation=[correlation(a,b) for a,b in zip(y.T,p.T)],
+                **movement_metrics(y,p,timestamps))
+
+
+def tapped_features(features,q,fs):
+    # 0, 100, 200 and 400 ms taps of causal EEG power only. Never index
+    # from the end of a recording for a sample without sufficient history.
+    index=np.floor(q*fs).astype(int)-1
+    taps=np.rint(np.array([0,.1,.2,.4])*fs).astype(int)
+    pos=index[:,None]-taps
+    if pos.min()<0 or pos.max()>=features.shape[1]:
+        raise ValueError('EEG window outside the recording')
+    return features.T[pos].reshape(len(q),-1)
 
 
 def trial_rows(t,values,onsets,features,fs):
@@ -159,18 +205,22 @@ def trial_rows(t,values,onsets,features,fs):
         target=sample_at(t,values,q)[:,:5]
         before=sample_at(t,values,q-.1)[:,:5]
         # A causal window ending before the motion target. No XYZ, trigger or phase features.
-        x=features[:,np.floor(q*fs).astype(int)-1].T
+        x=tapped_features(features,q,fs)
         ok=np.isfinite(np.column_stack([target,before,x])).all(1)
         if ok.sum()<.7*len(q): raise ValueError('insufficient synchronized observations')
-        yield x[ok],target[ok],before[ok]
+        yield x[ok],target[ok],before[ok],q[ok]
 
 
 def compare(t,values,onsets,features,fs):
     def group(i,j):
         rows=trial_rows(t,values,onsets[i:j],features,fs)
         return tuple(map(np.concatenate,zip(*rows)))
-    x,y,_=group(0,4)
-    val_x,val_y,_=group(4,6)
+    if onsets.shape!=(8,17) or np.any(np.diff(onsets[:,4])<7.5):
+        raise ValueError('overlapping EEG history between cycles')
+    train,y,_,_=group(0,4)
+    valid,val_y,_,_=group(4,6)
+    width=features.shape[0]
+    x,val_x=train[:,:width],valid[:,:width]
     models={}
     errors={}
     for alpha in (1,10,100,1000):
@@ -178,10 +228,33 @@ def compare(t,values,onsets,features,fs):
         errors[alpha]=float(np.abs(val_y-reg.predict(val_x)).mean())
         models[alpha]=reg
     chosen=min(errors,key=errors.get)
-    tx,ty,past=group(6,8)
+    # Fixed small time-delay network. Do not randomly partition adjacent
+    # samples for internal early stopping. Only cycles 5-6 select regularisation.
+    nets={}
+    net_errors={}
+    rejected={}
+    centre=y.mean(0)
+    for alpha in (1,10,100):
+        net=make_pipeline(StandardScaler(),MLPRegressor(hidden_layer_sizes=(8,),activation='tanh',
+            solver='lbfgs',alpha=alpha,max_iter=800,random_state=17))
+        with warnings.catch_warnings():
+            warnings.simplefilter('error',ConvergenceWarning)
+            try:
+                net.fit(train,y-centre)
+            except ConvergenceWarning as warning:
+                rejected[alpha]=str(warning).splitlines()[0]
+                continue
+        nets[alpha]=net
+        net_errors[alpha]=float(np.abs(val_y-(net.predict(valid)+centre)).mean())
+    if not net_errors: raise ValueError('no converged time-delay candidate')
+    best=min(net_errors,key=net_errors.get)
+    test,ty,past,clock=group(6,8)
+    tx=test[:,:width]
     result=dict(selected=chosen,validation=errors,n=[len(y),len(val_y),len(ty)],
-                constant=metrics(ty,np.broadcast_to(y.mean(0),ty.shape)),
-                previous_motion_100ms=metrics(ty,past),ridge=metrics(ty,models[chosen].predict(tx)))
+                constant=metrics(ty,np.broadcast_to(centre,ty.shape),clock),
+                previous_motion_100ms=metrics(ty,past,clock),ridge=metrics(ty,models[chosen].predict(tx),clock),
+                tdnn=metrics(ty,nets[best].predict(test)+centre,clock),
+                tdnn_selected=best,tdnn_validation=net_errors,tdnn_rejected=rejected)
     return result
 
 
@@ -197,7 +270,7 @@ def run(edf,glove,out):
     t=t+calibration['shift_seconds']
     results=compare(t,v,onsets,features,fs)
     audit=dict(digest=hashset,counts=counts,alignment=calibration,results=results,
-               notes='Single-view retrospective estimate. Not goniometry or hardware feedback. Train 1-4, validation 5-6, test 7-8.')
+               notes='Single-view retrospective estimate. Not goniometry or hardware feedback. Train 1-4, validation 5-6, retrospective test 7-8. Lag peaks are descriptive only, not device latency.')
     (out/'moving.json').write_text(json.dumps(audit,indent=2,allow_nan=False))
     print(calibration['shift_seconds'],results)
     import matplotlib
