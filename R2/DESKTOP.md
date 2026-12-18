@@ -36,3 +36,18 @@
 - dLip2Edit 45/45，dLip2Play 5/5。过量 pour-085603 入杯 500、洒出 336 mL，未计分。练习 pour-085821 有意偏离再复位，入杯 202.4、洒出 215.6 mL。低位交叉 pour-085737 348 步被挡，既无入杯也无得分。遮挡 pour-085653 中心线距左手三角面仅 0.0895 mm，挡流 32 步，未记分。Python 7/7，记录区分 streamBlocked 与广义 pourBlocked。
 - 即使五项通过，正式 pour-085909 搬移段仍有 77 步左手与对侧壶相交，第 1661–1737 步。新增逐步检查。dLip3Play 0/2，给搬移轨迹加 25 mm 拱高导致腕偏转遇限，未修改限位。改用先从杯口外侧接近，再平移至倾倒位置。仅修正测试者的动作输入，不能保证任意穿行路径都被物理阻止。
 - dLip4Play 2/2，仅复测修改路径的正式与遮挡两条。pour-090359 入杯 250.8 mL，洒出 0，第 2045 步唯一完成。与对侧道具整段负距 0 步，持有手左杯与右壶负距峰值仍有 0.432 和 0.501 mm。记录的接触和物理代码段 P95 为 14.86 ms，未含后续观察、流线检查和日志，不代表帧时。pour-090315 双手均持有，遮挡 32 步，其他交叉 0 步，入杯和得分均为 0。两条共 10 个截面 200 个指面记录匹配。正式与遮挡截面中心线到左手最小采样距离分别为 12.598 和 0.105 mm。见本机 pour-lip.json、pour-lip-final.json 与 desk-pour/mesh/pour-090359/captures/01970-38263-05-both-front.png。未接入设备。
+
+## 2026-12-18 18:35 检查点
+
+### 桌面倒奶 · 55810ee5 和 c94c9ddb
+
+- BilateralUpperLimbController、ElenaSkinContactSampler 对持有的杯壶估计下个腕姿，反向映射另一只手已烘焙的皮肤采样，按壁厚细分，保留退出方向。BilateralTaskMenu、BilateralTaskSuite、PhysicalGraspLabDriver、ManualGraspDesk、HoiRecorder 增加阻挡提示和计量边界。GraspGeometryTarget、ElenaSkinContactSampler 使用保守的圆柱距离下界排除不可能影响最小距离和支撑的顶点，缓存考虑壁厚和握柄。测试在 HoiAdlInputTests 和 HoiGeometryTests，工具在 Tools/hoi_metrics.py、hoi_task_events.py、test_hoi_recorder.py。
+- 低位反例原有 348 步左手与壶负距。dCarryEdit 46/46、dCarryPlay 1/2，已被阻挡仍强行发 IK 超出可达范围。保留原高倾角规则测试，低位输入在检测到持续阻挡后立即检查向外退回。dCarry2Edit 46/46、Play 2/2，dCarry3Edit 47/47、Play 2/2，Python 8/8。新低位试次 pour-104343 阻挡 36 步、对侧负距 0、无计量无得分、双手保持绑定后能移开。pour-104412 正式试次入杯 250.8 mL，洒出 0，第 1757 步唯一得分。过量 500 mL 未得分，手指遮挡 32 步未得分。练习有 220 mL 洒出仍完成，按原规则单列，不算正式成功。
+- 对比相同输入策略的两个正式试次 pour-104141 / 104412。各取 734 个双侧支撑步，记录代码段总耗时 P95 29.36 → 14.52 ms，超过 20 ms 的步数 693 → 0。实际入杯各 57 步，P95 29.85 → 14.96 ms。低位试次 pour-104105 / 104343 各 349 个双侧支撑步，P95 24.86 → 12.74 ms。未含 Unity 求解、渲染、计时记录自身或回调间隔。全程步数与接触深度不完全相同，只能作为编辑器性能观察。见 carry-timed.json、carry-fast.json、carry-phase.json、carry-adl.json。
+- Open3D 核查 17 个截面，340 条指面记录均匹配。正式试次对侧负距 0，持有侧左杯、右壶负距峰值 0.535、0.507 mm，负距累计 1.44、3.54 模拟秒，最长 10、27 步。desk-pour/mesh/pour-104412/captures/01682-101066-05-both-front.png 对应截面右手 1 个顶点进入壶壁 0.227 mm，未进入内腔，中心线到左手最小采样距离 12.62 mm。仍未满足零交叉。
+
+### 桌面其他四项 · 649970a4
+
+- dCarry4Play 5/7。input-CutPotato-104738 于第 924、1176、1425 步切三片，input-CarryTray-104821 于第 615 步完成。套笔和拧盖失败。input-CapPen-104858 在右腕到达前闭指，食指负距约 0.35 mm 时防穿透生效，拇指还差 20.59 mm。HoiBilateralControlTests.Reach 改为读回腕位置误差小于 1 mm、姿态误差小于 1° 连续 3 个物理步才发闭指，80 步超时失败。这只修测试输入时序，不替用户自动对腕。input-CapPen-105521 峰值插入 26.19 mm，1500 步唯一完成。
+- input-UnscrewLid-104908 自由盖在换握后逐渐偏轴，进度停在 1.93 圈。BilateralTaskSuite.ResetTask 参考追踪版增加动力学铰链，允许相对转动，保留重力和碰撞。初次将铰链挂在盖上会与 PhysicalGraspExecutor 拒绝已有约束的规则冲突，且输入落在盖顶边。dCarry5Edit 47/47、Play 1/2，dCarry6Play 0/1。改挂瓶身，盖子保留物权申请通道，测试手指从两侧接触。三圈解除约束后仍需单独上提 40 mm，铰链只是轴向约束，不模拟真实螺距。
+- BilateralTaskSuiteTests 增加铰链、重置和整体旋转检查。dCarry7Edit 44/44、Play 1/1，input-UnscrewLid-105823 实际累计 3.00068 圈，上提 48.8 mm，第 13155 步唯一完成。按各路径最后有效结果，桌面专项 PlayMode 9 项通过，0 失败，0 跳过。为分批复测，未在最终提交上整套重跑。
