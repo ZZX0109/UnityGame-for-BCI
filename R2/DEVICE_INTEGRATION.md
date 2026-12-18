@@ -27,3 +27,6 @@ TrainingClock.apk 源码 03f1394b，arm64-v8a，PICO 手追踪权限和 APK 签�
 
 ## 2026-12-18 22:39
 TrainingSide.apk ARM64 签名验证通过，未安装。r2/rh5 的 Tools/R2/feedback.py 仅从文件读取，拒绝目标时间倒退、同刻冲突、故障 ACK 和混合手号。附件 3 帧 FIXTURE 的目标配对年龄 P95 56 ms，不能作为设备延迟。
+
+## 2026-12-19 00:35
+r2/rh5 b76d2176 的 feedback.py 可选 --end-rx 使用与 rx 相同的秒时钟。尾段 150 ms 通过，151 ms 拒绝。ACK 只能延长观察窗。未指定终点仅查到最后可见事件。R2Replay.cs 在四个工作树摘要一致。无总线访问，缺 RH5 授权和读回、手套厂家协议及 PICO 人工对照。

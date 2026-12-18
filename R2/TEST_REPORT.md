@@ -73,3 +73,6 @@ dLip2Edit 45/45、dLip2Play 5/5，0 跳过。正式搬移段仍与对侧壶交�
 
 ## 2026-12-18 22:39
 最终分批去重，桌面 EditMode 59/59、PlayMode 23/23，追踪 87/87 和 3/3，Python 桌面 13/13、追踪 21/21、EEG 14/14、离线反馈 7/7。中间失败和修复过程保存在 Reports/Progress/2026-12-18_22-39.md。人工 A/B 0/200 已执行。
+
+## 2026-12-19 00:35
+dFree0Play 0/1、dFree1Edit 35/35、dFree1Play 1/2、dFree2Play 1/1、dFree3Play 3/3。最终 4 项 PlayMode 定向复测均通过。pAltEdit 6/6。Python 桌面 14/14、追踪 23/23、脑电 16/16、反馈 9/9。53 条既有合成训练轨迹和新增 6 条无审计违规。人工矩阵 200 未运行。旧版失败、逐步距离和图像索引见 Reports/Progress/2026-12-19_00-35.md。
