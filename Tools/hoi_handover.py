@@ -1,5 +1,6 @@
 """Audit a single two-hand exchange in a HoiRecorder trace, without inferring success from Attach."""
 import argparse
+import math
 import json
 from pathlib import Path
 
@@ -7,6 +8,7 @@ from pathlib import Path
 def audit(rows):
     transitions = []
     samples = {}
+    clearance = {}
     last_step = -1
     for r in rows:
         if r.get("RecordKind") == "grasp_transition":
@@ -30,6 +32,11 @@ def audit(rows):
             if key in samples:
                 raise ValueError("duplicate hand sample")
             samples[key] = (r["held"], r["mask"])
+            if "minimumFullSkinM" in r:
+                gap = r["minimumFullSkinM"]
+                if not math.isfinite(gap):
+                    raise ValueError("non-finite skin distance")
+                clearance[key] = gap
 
     expected = ["GraspAcquired", "HandoverPending", "HandoverCompleted", "GraspReleased"]
     if [r["GraspTransition"] for r in transitions] != expected:
@@ -49,7 +56,8 @@ def audit(rows):
         if (r["ObjectId"] != prop or r["Hand"] != side or r["HasOwner"] != (i < 3)
                 or (r["HasOwner"] and r["OwnerHand"] != ("Left", "Right")[side])):
             raise ValueError("inconsistent owner or object")
-    missing = mismatches = overlap = unsupported = 0
+    missing = mismatches = overlap = 0
+    weak = []
     supported_on_transfer = False
     for step in range(start, release + 1):
         pair = [samples.get((prop, step, h)) for h in (0, 1)]
@@ -58,14 +66,28 @@ def audit(rows):
             continue
         owner = giver if step < transfer else receiver if step < release else None
         mismatches += any(pair[h][0] != (h == owner) for h in (0, 1))
-        supported = [(mask & 31).bit_count() >= 2 for _, mask in pair]
+        supported = [(sample[1] & 31).bit_count() >= 2 for sample in pair]
         if step == transfer:
             supported_on_transfer = supported[receiver]
         overlap += pending <= step < transfer and all(supported)
-        unsupported += owner is not None and not supported[owner]
+        if owner is not None and not supported[owner]:
+            weak.append(step)
+    # A valid ownership transition says nothing about the free body's path.
+    # Keep the fixed-step offsets, not screenshot times or per-finger gaps.
+    after = [(gap, step-release, hand) for (obj, step, hand), gap in clearance.items()
+             if obj == prop and step >= release]
+    worst = min(after) if after else None
+    paired = {k for _, k, h in after if h == 0} & {k for _, k, h in after if h == 1}
+    last = max((step-release for obj, step, _ in samples if obj == prop), default=-1)
+    post_release = dict(paired_steps=len(paired), missing_steps=last+1-len(paired),
+                        first_negative=min((k for gap,k,_ in after if gap < 0), default=None),
+                        negative_steps=len({k for gap,k,_ in after if gap < 0}),
+                        min_mm=round(1000*worst[0],5), worst_offset=worst[1],
+                        worst_hand=worst[2]) if worst else None
     return dict(object_id=prop, giver=giver, acquire=start, pending=pending, transfer=transfer,
                 release=release, missing_steps=missing, ownership_mismatches=mismatches,
-                overlap_steps=overlap, held_below_two_digits=unsupported,
+                overlap_steps=overlap, held_below_two_digits=len(weak),
+                weak_steps=weak, post_release=post_release,
                 supported_on_transfer=supported_on_transfer,
                 continuous_exchange=not missing and not mismatches and overlap > 0 and supported_on_transfer)
 

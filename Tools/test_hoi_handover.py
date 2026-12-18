@@ -28,6 +28,23 @@ class ExchangeTests(unittest.TestCase):
         rows.pop(5)
         self.assertEqual(audit(rows)["missing_steps"],1)
 
+    def test_free_body_depth_is_separate_from_continuity(self):
+        rows = exchange()
+        self.assertIsNone(audit(rows)["post_release"])
+        rows[2]["mask"] = 1
+        rows[10]["minimumFullSkinM"] = .002
+        rows[11]["minimumFullSkinM"] = .003
+        rows.append(dict(rows[10], step=5, minimumFullSkinM=-.0012))
+        rows.append(dict(rows[11], step=5, minimumFullSkinM=-.0001))
+        result = audit(rows)
+        self.assertTrue(result["continuous_exchange"])
+        self.assertEqual(result["weak_steps"],[0])
+        self.assertEqual(result["post_release"],dict(paired_steps=2,missing_steps=1,
+                         first_negative=2,negative_steps=1,min_mm=-1.2,worst_offset=2,worst_hand=0))
+        rows[-1]["minimumFullSkinM"] = float("nan")
+        with self.assertRaises(ValueError):
+            audit(rows)
+
     def test_multidigit_update_requires_the_same_owner(self):
         rows = exchange()
         rows.insert(1,dict(rows[0], GraspTransition="GraspMaintained", PreviewCommand="Update"))
