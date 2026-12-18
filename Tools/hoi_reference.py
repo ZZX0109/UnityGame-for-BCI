@@ -37,6 +37,42 @@ def edge_hits(source,target):
     hits=target[0].cast_rays(source[1])["t_hit"].numpy()
     return int(np.count_nonzero((hits>=0)&(hits<=1)))
 
+def vessel_vertices(vertices,skin,initial):
+    """Count baked vertices in the 32-panel wall vs inside its open cavity.
+    Snapshot only: entering via the rim is possible. Ignore the bottom disk.
+    """
+    wall=initial["wall"]
+    radius=initial["dimensions"]["x"]/2
+    half_height=(initial["dimensions"]["y"]-wall)/2
+    # HoiRecorder exports the base first, then 32 Unity cube meshes.
+    panels=vertices[-32*24:].astype(np.float64).reshape(32,24,3)
+    centres=panels.mean(axis=1)
+    centre=centres.mean(axis=0)
+    normals=(centres-centre)/(radius-wall/2)
+    axis=np.cross(normals[0],normals[8])
+    axis/=np.linalg.norm(axis)
+    if axis@(centre-vertices[:-32*24].mean(axis=0))<0:
+        axis=-axis
+    # Reject stale dimensions, changed topology or a reordered export.
+    offsets=panels-centres[:,None,:]
+    if not (np.allclose(np.linalg.norm(normals,axis=1),1,atol=1e-5)
+            and np.allclose(np.roll(normals,-1,axis=0),np.cos(np.pi/16)*normals+
+                            np.sin(np.pi/16)*np.cross(axis,normals),atol=1e-5)
+            and np.allclose(abs(offsets@axis),half_height,atol=1e-6)
+            and np.allclose(abs(np.einsum("ijk,ik->ij",offsets,normals)),wall/2,atol=1e-6)
+            and np.allclose(abs(np.einsum("ijk,ik->ij",offsets,np.cross(axis,normals))),
+                            radius*np.tan(np.pi/32),atol=1e-6)):
+        raise ValueError("Unexpected vessel panel geometry")
+    points=skin-centre
+    heights=points@axis
+    inward=radius-(points@normals.T).max(axis=1)
+    inside=(abs(heights)<half_height)&(inward>0)
+    shell=inside&(inward<wall)
+    cavity=inside&~shell
+    return dict(wall_vertices=int(shell.sum()),cavity_vertices=int(cavity.sum()),
+                max_inward_from_outer_face_mm=round(float(inward[inside].max(initial=0)*1000),5),
+                max_cavity_below_rim_mm=round(float((half_height-heights[cavity]).max(initial=0)*1000),5))
+
 def audit(folder):
     archive=folder/"events.ndjson"
     if not archive.exists():
@@ -44,10 +80,16 @@ def audit(folder):
         raw=gzip.open(str(archive)+".gz","rt",encoding="utf-8-sig")
     else: raw=archive.open(encoding="utf-8-sig")
     rows=defaultdict(list)
+    vessels={}
     # Keep only the captured mesh steps. Multi-turn trials are hundreds of MB.
     captured={int(path.name.split("-",1)[0]) for path in (folder/"captures").glob("*-Left.obj")}
     with raw:
         for line in raw:
+            if '"kind":"initial"' in line:
+                initial=json.loads(line)
+                if initial.get("wall",0)>0:
+                    vessels[initial["id"]]=initial
+                continue
             if '"kind":"skin"' not in line:
                 continue
             r=json.loads(line)
@@ -58,6 +100,7 @@ def audit(folder):
     dest=folder/"reference.csv"
     previous=None
     crossings={}
+    profiles={}
     with dest.open("w",newline="") as fp:
         out=csv.writer(fp)
         out.writerow("step frame event hand digit online_mm vertex_mm nearest_triangle_sample_mm ray_intersections verdict object_id".split())
@@ -75,6 +118,8 @@ def audit(folder):
                                    "Right-Left":edge_hits(models[1],models[0])}
             for h,name in enumerate(("Left","Right")):
                 a,b=hands[h]
+                if int(target) in vessels:
+                    profiles.setdefault(prefix,{})[name+"-"+target]=vessel_vertices(v,a,vessels[int(target)])
                 tri=a[b]
                 ends=np.roll(tri,-1,axis=1)
                 n=edge_hits(models[h],prop)
@@ -91,6 +136,7 @@ def audit(folder):
                     verdict="unmatched" if err>.1 else "uncertain" if gap<0 or abs(value-1)<.2 else ("touch" if value<=1 else "air")
                     out.writerow([step,frame,event,name,row["digit"],round(gap,5),round(value,5),round(float(dist.min()),5),n,verdict,target])
     (folder/"crossings.json").write_text(json.dumps(crossings,indent=2))
+    (folder/"vessels.json").write_text(json.dumps(profiles,indent=2))
     print(dest)
     files=[archive if archive.exists() else Path(str(archive)+".gz"),*sorted((folder/"captures").glob("*"))]
     hashes={}

@@ -369,6 +369,16 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 profile.angularDamper=.08f;
                 profile.maxTorqueNm=.35f;
             }
+            else if (name=="Bilateral Cup" || name=="Bilateral MilkJug")
+            {
+                // The hollow base shifts the centre of mass below the drive.
+                // Limit angular sag at the rim while keeping the existing
+                // force/torque caps and a compliant, gravity-loaded joint.
+                profile.angularSpring=.32f;
+                float transverseInertia=profile.massKg *
+                    (6f*target.cylinderRadiusM*target.cylinderRadiusM + size.y*size.y)/12f;
+                profile.angularDamper=2f*Mathf.Sqrt(profile.angularSpring*transverseInertia);
+            }
             else if(name=="Bilateral Holder" || name=="Bilateral JarGrip" || name=="Bilateral Jar" || name=="Bilateral JarLid" || name=="Bilateral Pen" || name=="Bilateral PenCap" || name=="Bilateral Knife")
             {
                 profile.angularSpring=.8f;

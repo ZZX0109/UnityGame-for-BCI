@@ -33,6 +33,18 @@ class RecorderTests(unittest.TestCase):
         self.emit(skin,dict(event,DecisionTime=9.0))
         with self.assertRaises(ValueError): next(run(self.path))
 
+    def test_held_metrics_exclude_unowned_partial_and_missing_angles(self):
+        rows=[dict(epoch=1,step=i,digit=d,gap=0,valid=True,minimumFullSkinM=-i*.00025,
+                   held=i!=3,angularErrorDeg=i*.5)
+              for i in (1,2,3,4) for d in range(5)]
+        metrics=skin_intervals(rows[:-1])
+        self.assertEqual(metrics["held_complete_steps"],2)
+        self.assertEqual(metrics["held_depth_mm_max"],.5)
+        self.assertEqual(metrics["held_over_035mm_steps"],1)
+        self.assertEqual(metrics["held_angle_deg_p95"],1)
+        for row in rows: del row["angularErrorDeg"]
+        self.assertEqual(skin_intervals(rows)["held_angle_deg_max"],"N/A")
+
     def test_palm_can_cross_while_digits_are_clear(self):
         rows=[dict(epoch=epoch,step=step,digit=d,gap=.01,valid=True,minimumFullSkinM=-.0015)
               for epoch,step in [(1,2),(1,3),(1,5),(2,6),(2,7),(2,8)] for d in range(5)]

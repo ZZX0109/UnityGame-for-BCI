@@ -226,7 +226,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             public ulong generation;
             public double stamp;
             public Vector3 finger,surface,normal;
-            public float gap,slipM,errorM,tangentMps;
+            public float gap,slipM,errorM,angularErrorDeg,tangentMps;
             public bool valid,velocityValid,held;
             public float minimumFullSkinM;
         }
@@ -279,7 +279,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                             held=held,generation=held?b.BindingGeneration:0,state=feedback.State.ToString(),
                             gap=projection.SignedDistanceM,normal=projection.SurfaceNormalWorld,
                             finger=sample.HandSurfaceWorldM,surface=projection.SurfaceWorldM,
-                            slipM=b.SlipM,errorM=b.PositionErrorM};
+                            slipM=b.SlipM,errorM=b.PositionErrorM,angularErrorDeg=b.AngularErrorDeg};
                         if(held && r.valid && (r.mask&(1<<d))!=0 && r.gap>=-.002f && r.gap<=.004f)
                         {
                             if(history.TryGetValue(key,out var last) && last.generation==r.generation &&

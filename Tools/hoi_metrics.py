@@ -23,6 +23,8 @@ def skin_intervals(rows,dt_by_step=None):
         digits[row["digit"]]=row
     complete=negative=blind=longest=length=0
     previous=peak=None
+    held_depth=[]
+    held_angles=[]
     seconds=0.0
     for key,digits in by_step.items():
         if digits.keys()!=set(range(5)) or not all(r["valid"] and math.isfinite(r["gap"])
@@ -33,6 +35,11 @@ def skin_intervals(rows,dt_by_step=None):
         if any(r["minimumFullSkinM"]!=full for r in digits.values()):
             raise ValueError(f"inconsistent full skin measurement {key}")
         complete+=1
+        if digits[0].get('held'):
+            held_depth.append(max(0.0,-full*1000))
+            angle=digits[0].get('angularErrorDeg')
+            if angle is not None and math.isfinite(angle) and 0<=angle<=180:
+                held_angles.append(angle)
         if full>=0:
             previous=None
             continue
@@ -48,6 +55,11 @@ def skin_intervals(rows,dt_by_step=None):
         longest=max(longest,length)
         previous=key
     return dict(complete_skin_steps=complete,incomplete_skin_steps=len(by_step)-complete,
+                held_complete_steps=len(held_depth),
+                held_depth_mm_p95=q(held_depth,.95),held_depth_mm_max=q(held_depth,1),
+                held_over_035mm_steps=sum(x>.35 for x in held_depth) if held_depth else 'N/A',
+                held_angle_n=len(held_angles),held_angle_deg_p95=q(held_angles,.95),
+                held_angle_deg_max=q(held_angles,1),
                 intersecting_fixed_s=round(seconds,6) if complete and seconds is not None else 'N/A',
                 intersecting_steps=negative if complete else 'N/A',
                 without_digit_proximity_steps=blind if complete else 'N/A',

@@ -61,7 +61,8 @@ namespace Neuralife.VirtualHand.PlayTests
         [UnityTest] public IEnumerator PourWithWristAndFingerInput()=>Pour(true);
         [UnityTest] public IEnumerator SimultaneousCupAndJug()=>Pour(false);
         [UnityTest] public IEnumerator PourCrossingOtherHand()=>Pour(false,true);
-        IEnumerator Pour(bool practice,bool crossing=false)
+        [UnityTest] public IEnumerator ExcessiveTiltCannotScore()=>Pour(false,excess:true);
+        IEnumerator Pour(bool practice,bool crossing=false,bool excess=false)
         {
             yield return EditorSceneManager.LoadSceneInPlayMode(
                 "Assets/VirtualHand/Experiments/PhysicalGrasp/PhysicalGraspLab.unity",
@@ -108,6 +109,8 @@ namespace Neuralife.VirtualHand.PlayTests
             }
             yield return new WaitForSeconds(.45f);
             rec.Capture("cup-arrived");
+            Assert.True(lab.contactDriver.TryGetManualGraspProximity(FingerContactHand.Left,601,out var arrival));
+            Assert.GreaterOrEqual(arrival.MinimumSkinDistanceM,-.00035f,"Sustained rim intrusion after settling");
             if(practice)
             {
                 for(int k=0;k<20;k++) controls[k]=k%4==3?.5f:0;
@@ -204,12 +207,16 @@ namespace Neuralife.VirtualHand.PlayTests
             // Keep the original low trajectory for the negative control.
             bool high=!practice && !crossing;
             var roll=Quaternion.Euler(0,high ? -12 : 0,0);
-            var goalRotation=Quaternion.Euler(0,-26,-74f)*roll;
+            // The vessels now track the applied wrist tilt more closely.
+            // Keep the former 74-degree input as a distinct overpour control.
+            bool steep=crossing || excess;
+            int tiltSteps=steep ? 29 : 16;
+            var goalRotation=Quaternion.Euler(0,-26,steep ? -74f : -59f)*roll;
             var approach=Quaternion.Euler(0,-26,-42)*roll;
             Vector3 aim=cup.position+Vector3.right*.011f+Vector3.up*(high ? .197f : .137f)-goalRotation*Vector3.up*.0375f;
             yield return Move(aim,approach,50);
             Assert.False(menu.HasScored);
-            yield return Move(aim,goalRotation,29);
+            yield return Move(aim,goalRotation,tiltSteps);
             for(int k=0;k<20 && menu.ReceivedL==0;k++) yield return new WaitForFixedUpdate();
             if(crossing)
             {
@@ -232,11 +239,21 @@ namespace Neuralife.VirtualHand.PlayTests
                 Debug.Log("Bilateral final "+menu.Status);
                 rec.Capture("both");
                 Assert.False(menu.HasScored,menu.Status);
-                yield return Move(aim,approach,29);
+                yield return Move(aim,approach,tiltSteps);
+                if(excess)
+                {
+                    Assert.Greater(menu.ReceivedL,.300f,menu.Status);
+                    Assert.False(menu.HasScored,menu.Status);
+                    Assert.LessOrEqual(Vector3.Angle(jug.up,Vector3.up),45);
+                    rec.End();
+                    yield break;
+                }
                 Assert.True(menu.HasScored,menu.Status);
                 Assert.True(lab.executor.TryGetBinding(601,out var cupGrip) && cupGrip.Valid);
                 Assert.True(lab.executor.TryGetBinding(602,out var jugGrip) && jugGrip.Valid);
-                Assert.Less(Vector3.Angle(jug.up,Vector3.up),55);
+                Assert.LessOrEqual(Vector3.Angle(jug.up,Vector3.up),45);
+                Assert.True(lab.contactDriver.TryGetManualGraspProximity(FingerContactHand.Left,601,out var steady));
+                Assert.GreaterOrEqual(steady.MinimumSkinDistanceM,-.00035f,"Cup wall clipped the supporting hand");
                 rec.End();
                 yield break;
             }
