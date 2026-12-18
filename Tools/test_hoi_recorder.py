@@ -3,7 +3,7 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
-from hoi_metrics import run
+from hoi_metrics import run,skin_intervals
 from hoi_task_events import inspect
 
 
@@ -32,6 +32,48 @@ class RecorderTests(unittest.TestCase):
         self.assertEqual(row['manual_ms_p95'],'N/A')
         self.emit(skin,dict(event,DecisionTime=9.0))
         with self.assertRaises(ValueError): next(run(self.path))
+
+    def test_palm_can_cross_while_digits_are_clear(self):
+        rows=[dict(epoch=epoch,step=step,digit=d,gap=.01,valid=True,minimumFullSkinM=-.0015)
+              for epoch,step in [(1,2),(1,3),(1,5),(2,6),(2,7),(2,8)] for d in range(5)]
+        rows[1]["gap"]=-.0005
+        rows[20]["valid"]=False
+        result=skin_intervals(rows)
+        self.assertEqual(result["intersecting_steps"],5)
+        self.assertEqual(result["intersecting_fixed_s"],"N/A")
+        self.assertEqual(skin_intervals(rows,{2:.02,3:.01,5:.01,6:.02,8:.02})["intersecting_fixed_s"],.08)
+        self.assertEqual(result["without_digit_proximity_steps"],4)
+        self.assertEqual(result["longest_intersection_steps"],2)
+        self.assertEqual(result["incomplete_skin_steps"],1)
+        self.assertEqual(result["closest_digit_at_peak_mm"],-.5)
+        self.assertEqual(skin_intervals(rows[:4])["intersecting_steps"],"N/A")
+        with self.assertRaisesRegex(ValueError,"duplicate"): skin_intervals(rows+rows[:1])
+        rows[2]["minimumFullSkinM"]=0
+        with self.assertRaisesRegex(ValueError,"inconsistent"): skin_intervals(rows)
+
+    def test_measure_blocked_volume_and_score_without_backfilling_history(self):
+        row=dict(kind="task",task="PourMilk",step=20,poured=False,receivedL=0,spillL=0,
+                 twoSupports=False,turns=0,depthM=0,status="empty")
+        self.emit(row)
+        self.assertEqual(inspect(self.path)["pour_blocked_steps"],"N/A")
+        first=dict(row,pourBlocked=False)
+        self.emit(first,dict(first,step=21,pourBlocked=True,receivedL=.01),
+                  dict(first,step=22,pourBlocked=True,receivedL=.01,poured=True),
+                  dict(first,step=23,pourBlocked=True,receivedL=.01,poured=True))
+        self.assertEqual(inspect(self.path)["pour_blocked_steps"],3)
+        self.assertEqual(inspect(self.path)["flow_or_credit_when_blocked"],2)
+
+    def test_cancellation_witness_matches_hand_object_and_step(self):
+        skin=dict(kind='skin',id=602,hand=1,source='SyntheticDesktop',valid=False)
+        loss=dict(RecordKind='grasp_transition',Hand=1,ObjectId=602,
+                  GraspTransition='GraspCancelled',FixedStepIndex=2011)
+        refusal=dict(loss,RecordKind='geometry',SubmissionAccepted=False,Finger=1,
+                     InvalidReason='finger_without_opposing_support')
+        self.emit(skin,loss,refusal,dict(refusal,Hand=0),dict(refusal,ObjectId=601),
+                  dict(refusal,FixedStepIndex=2010))
+        row=next(run(self.path))
+        self.assertEqual(json.loads(row['cancellations_and_same_step_refusals']),
+                         [[2011,[[1,'finger_without_opposing_support']]]])
 
     def test_discontinuous_task(self):
         self.emit(dict(kind='task',step=42),dict(kind='task',step=44))

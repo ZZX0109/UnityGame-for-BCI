@@ -87,7 +87,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             public int step,render,slices;
             public float receivedL,spillL,turns,depthM,validPourSeconds,spillLimitL;
             public bool practice,bothSupported,pourInterrupted;
-            public bool insertionBlocked;
+            public bool insertionBlocked,pourBlocked;
             public bool paused,poured,unlockedAndLifted,inserted,twoSupports,delivered;
         }
 
@@ -96,7 +96,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             if(output==null) return;
             output.WriteLine(JsonUtility.ToJson(new TaskFrame {
                 step=lab.ManualStep,render=Time.frameCount,task=s.ActiveTask.ToString(),status=s.StatusLine,
-                insertionBlocked=s.InsertionBlocked,practice=s.Practice,bothSupported=s.BothSupported,
+                insertionBlocked=s.InsertionBlocked,pourBlocked=s.PourBlocked,practice=s.Practice,bothSupported=s.BothSupported,
                 validPourSeconds=s.ValidPourSeconds,spillLimitL=s.SpillLimitL,pourInterrupted=s.PourInterrupted,
                 receivedL=s.MilkInCupL,spillL=s.MilkSpilledL,paused=s.PourPausedMidway,poured=s.PourSuccess,
                 turns=s.LidTurnProgress,unlockedAndLifted=s.LidLiftedOff,depthM=s.CapInsertDepthM,inserted=s.CapSeated,
@@ -492,11 +492,20 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 foreach(var target in lab.ManualTargets)
                     if(lab.executor.TryGetBinding(target.objectId,out var bound) && bound.Valid)
                     { p=target.transform.position; break; }
-                cam.transform.position=p+new Vector3(.35f,.21f,-.21f);
+                // The original desk shot keeps the player's exact camera. On
+                // diagnostic views frame both vessels, including the raised hand.
+                bool pouring=TryGetComponent<BilateralTaskMenu>(out var menu) &&
+                    menu.ActiveSuite!=null && menu.Selected==BilateralTaskId.PourMilk;
+                if(pouring)
+                {
+                    var suite=menu.ActiveSuite;
+                    p=(suite.Cup.Position+suite.Jug.Position)*.5f+Vector3.up*.025f;
+                }
+                cam.transform.position=p+(pouring?new Vector3(-.51f,.24f,.34f):new Vector3(.35f,.21f,-.21f));
                 cam.transform.LookAt(p);
                 cam.nearClipPlane=.005f;
                 Shot("side");
-                cam.transform.position=p+new Vector3(0,.12f,.45f);
+                cam.transform.position=p+new Vector3(0,.12f,pouring ? .65f : .45f);
                 cam.transform.LookAt(p);
                 Shot("front");
                 cam.transform.position=p+Vector3.up*.52f;

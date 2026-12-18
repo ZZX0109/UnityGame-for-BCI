@@ -60,7 +60,8 @@ namespace Neuralife.VirtualHand.PlayTests
         // Closed-loop software input, never a device success or an object pose writer.
         [UnityTest] public IEnumerator PourWithWristAndFingerInput()=>Pour(true);
         [UnityTest] public IEnumerator SimultaneousCupAndJug()=>Pour(false);
-        IEnumerator Pour(bool practice)
+        [UnityTest] public IEnumerator PourCrossingOtherHand()=>Pour(false,true);
+        IEnumerator Pour(bool practice,bool crossing=false)
         {
             yield return EditorSceneManager.LoadSceneInPlayMode(
                 "Assets/VirtualHand/Experiments/PhysicalGrasp/PhysicalGraspLab.unity",
@@ -109,13 +110,25 @@ namespace Neuralife.VirtualHand.PlayTests
             rec.Capture("cup-arrived");
             if(practice)
             {
-            for(int k=0;k<20;k++) controls[k]=k%4==3?.5f:0;
-            lab.ManualArms.TrySetHandControls(helper,controls);
-            yield return new WaitForSeconds(.4f);
-            lab.contactDriver.ManualIntent[0]=false;
-            Assert.False(menu.HasAnyBinding);
-            Assert.True(lab.ManualArms.TrySetJointAngles(helper,rest,out _,out _));
-            yield return new WaitForSeconds(.75f);
+                for(int k=0;k<20;k++) controls[k]=k%4==3?.5f:0;
+                lab.ManualArms.TrySetHandControls(helper,controls);
+                yield return new WaitForSeconds(.4f);
+                lab.contactDriver.ManualIntent[0]=false;
+                Assert.False(menu.HasAnyBinding);
+                // Clear the rim before returning. The straight path to rest can
+                // stop with the left hand still inside the jug's approach.
+                var away=lab.ManualArms.leftTarget;
+                away.shoulderAbductionDeg+=20;
+                away.wristFlexionDeg-=12;
+                Assert.True(lab.ManualArms.TrySetJointAngles(helper,away,out _,out _));
+                yield return new WaitForSeconds(.75f);
+                // Park laterally as well. In the neutral pose the extended
+                // digits can reach the jug during the final practice hold.
+                rest.shoulderAbductionDeg=20;
+                Assert.True(lab.ManualArms.TrySetJointAngles(helper,rest,out _,out _));
+                yield return new WaitForSeconds(1.2f);
+                Assert.True(lab.contactDriver.TryGetManualGraspProximity(FingerContactHand.Left,601,out var release));
+                Assert.Greater(release.MinimumSkinDistanceM,0,"Left hand did not clear the cup");
             }
             Debug.Log("HOI cup moved "+((cup.position-cupStart)*1000).ToString("F1")+" mm, tilt "+Vector3.Angle(cup.up,Vector3.up));
             var offset=new Vector3(.076106f,.104639f,.093561f);
@@ -157,7 +170,7 @@ namespace Neuralife.VirtualHand.PlayTests
                 for(int j=0;j<3;j++)
                 {
                     float gap=contact.DistanceM((FingerContactFinger)j)*1000;
-                    float adjustment=gap>1.25f?.003f:gap<-.3f?-.0025f:0;
+                    float adjustment=gap>1.25f ? .003f : gap<-.3f ? -.0025f : 0;
                     for(int n=0;n<3;n++)
                         command[4*j+n]=Mathf.Clamp01(command[4*j+n]+adjustment);
                 }
@@ -186,12 +199,30 @@ namespace Neuralife.VirtualHand.PlayTests
             }
             yield return Move(jug.position+Vector3.up*.106f,Quaternion.identity,22);
             rec.Capture("lift");
-            var goalRotation=Quaternion.Euler(0,-26,-74f);
-            Vector3 aim=cup.position+Vector3.right*.011f+Vector3.up*.137f-goalRotation*Vector3.up*.0375f;
-            yield return Move(aim,Quaternion.Euler(0,-26,-42),50);
+            // With the left hand stabilising the cup, lift above its knuckles.
+            // Roll around the jug's own axis to remain inside the wrist limits.
+            // Keep the original low trajectory for the negative control.
+            bool high=!practice && !crossing;
+            var roll=Quaternion.Euler(0,high ? -12 : 0,0);
+            var goalRotation=Quaternion.Euler(0,-26,-74f)*roll;
+            var approach=Quaternion.Euler(0,-26,-42)*roll;
+            Vector3 aim=cup.position+Vector3.right*.011f+Vector3.up*(high ? .197f : .137f)-goalRotation*Vector3.up*.0375f;
+            yield return Move(aim,approach,50);
             Assert.False(menu.HasScored);
             yield return Move(aim,goalRotation,29);
             for(int k=0;k<20 && menu.ReceivedL==0;k++) yield return new WaitForFixedUpdate();
+            if(crossing)
+            {
+                rec.Capture("crossing");
+                Assert.True(lab.contactDriver.TryGetManualGraspProximity(FingerContactHand.Left,602,out var gap));
+                Assert.Less(gap.MinimumSkinDistanceM,0);
+                Assert.GreaterOrEqual(Vector3.Angle(jug.up,Vector3.up),55);
+                Assert.True(menu.HasAnyBinding);
+                Assert.Zero(menu.ReceivedL,menu.Status);
+                Assert.False(menu.HasScored);
+                rec.End();
+                yield break;
+            }
             Debug.Log("HOI start "+menu.Status+" tilt "+Vector3.Angle(jug.up,Vector3.up));
             Assert.Greater(menu.ReceivedL,0);
             Assert.False(menu.HasScored);
@@ -201,7 +232,7 @@ namespace Neuralife.VirtualHand.PlayTests
                 Debug.Log("Bilateral final "+menu.Status);
                 rec.Capture("both");
                 Assert.False(menu.HasScored,menu.Status);
-                yield return Move(aim,Quaternion.Euler(0,-26,-42),29);
+                yield return Move(aim,approach,29);
                 Assert.True(menu.HasScored,menu.Status);
                 Assert.True(lab.executor.TryGetBinding(601,out var cupGrip) && cupGrip.Valid);
                 Assert.True(lab.executor.TryGetBinding(602,out var jugGrip) && jugGrip.Valid);
@@ -225,6 +256,8 @@ namespace Neuralife.VirtualHand.PlayTests
             // A replay must not have to finish on the very last input step.
             for(int j=0;j<48;j++) yield return new WaitForFixedUpdate();
             Assert.True(lab.executor.TryGetBinding(602,out var last) && last.Valid);
+            Assert.True(lab.contactDriver.TryGetManualGraspProximity(FingerContactHand.Left,602,out var clear));
+            Assert.Greater(clear.MinimumSkinDistanceM,0,"Resting hand overlaps the jug");
             rec.Capture("settled");
             rec.End();
             Assert.True(menu.HasScored,"No forward hit or insufficient volume");

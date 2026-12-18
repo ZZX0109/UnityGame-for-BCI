@@ -38,7 +38,17 @@ def inspect(folder):
     previous=0
     scores=[]
     supported=0
+    blocked=invalid_flow=0
+    last_volume=None
+    check_flow=stage=="PourMilk" and all('pourBlocked' in r for r in rows.values())
     for step,row in rows.items():
+        if check_flow:
+            volume=row['receivedL']+row['spillL']
+            if row["pourBlocked"]:
+                blocked+=1
+                if (last_volume is not None and volume>last_volume) or row[key]>previous:
+                    invalid_flow+=1
+            last_volume=volume
         if row[key]>previous:
             scores.append((step,int(row[key])))
         if row['twoSupports']:
@@ -53,6 +63,8 @@ def inspect(folder):
         spill_ml=round(1000*rows[last]['spillL'],3),
         first_step=min(rows),last_step=max(rows),success_edges=json.dumps(scores),
         repeated_scores=max(0,len(scores)-(3 if stage=="CutPotato" else 1)),
+        pour_blocked_steps=blocked if check_flow else 'N/A',
+        flow_or_credit_when_blocked=invalid_flow if check_flow else 'N/A',
         shaft_blocked_steps=sum(bool(r.get("insertionBlocked")) for r in rows.values()) if stage=="CapPen" and 'insertionBlocked' in rows[last] else "N/A",
         first_two_supports=first(lambda r:r["twoSupports"]),two_support_steps=supported,
         first_unlock_turns=first(lambda r:r['turns']>=3),

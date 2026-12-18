@@ -86,6 +86,37 @@ namespace Neuralife.VirtualHand.Tests
             Pour(0,.1f,0); Tick();
             Assert.AreEqual(ok,s.PourSuccess);
         }
+        [TestCase(-.0015f,.04f)]
+        [TestCase(.04f,-.0001f)]
+        [TestCase(float.NaN,.04f)]
+        [TestCase(.04f,float.PositiveInfinity)]
+        public void OppositeHandMustClearBeforeFlowAndCompletion(float left,float right)
+        {
+            s.SelectTask(BilateralTaskId.PourMilk);
+            s.Cup.Held=true; s.Cup.Holder=SeatedHandSide.Left; s.Cup.SupportMask=3;
+            s.Jug.Holder=SeatedHandSide.Right; s.Jug.SupportMask=3;
+            Pour(0,.1f);
+            s.ObservePourGaps(left,right); Tick(46);
+            Assert.Zero(s.MilkInCupL); Assert.Zero(s.ValidPourSeconds);
+            s.ObservePourGaps(.01f,.01f); Tick(46);
+            Assert.That(s.MilkInCupL,Is.EqualTo(.2024f).Within(.0001f));
+            Pour(0,.1f,0); s.ObservePourGaps(left,right); Tick();
+            Assert.False(s.PourSuccess);
+            s.ObservePourGaps(.01f,.01f); Tick();
+            Assert.True(s.PourSuccess);
+        }
+        [Test] public void BriefStopJustBelowFlowAngleIsNotAReturn()
+        {
+            s.SelectTask(BilateralTaskId.PourMilk);
+            s.Cup.Held=true; s.Cup.Holder=SeatedHandSide.Left; s.Cup.SupportMask=3;
+            s.Jug.Holder=SeatedHandSide.Right; s.Jug.SupportMask=3;
+            Pour(0,.1f); Tick(59);
+            Pour(0,.1f,54); Tick();
+            Assert.False(s.PourSuccess);
+            s.Jug.ClearOwnership(); Tick();
+            Assert.True(s.PourInterrupted);
+            Assert.False(s.PourSuccess);
+        }
         [Test] public void LostCupCannotResumeForCredit()
         {
             s.SelectTask(BilateralTaskId.PourMilk);

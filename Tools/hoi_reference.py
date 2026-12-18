@@ -24,6 +24,19 @@ def mesh(file):
         if l.startswith("f "): f.append(l.split()[1:])
     return np.asarray(v,np.float32),np.asarray(f,np.uint32)-1
 
+def surface(vertices,faces):
+    scene=o.t.geometry.RaycastingScene()
+    scene.add_triangles(o.core.Tensor(vertices),o.core.Tensor(faces))
+    tri=vertices[faces]
+    ends=np.roll(tri,-1,axis=1)
+    rays=np.concatenate([tri,ends-tri],axis=-1).reshape(-1,6)
+    return scene,o.core.Tensor(rays)
+
+def edge_hits(source,target):
+    # Open triangle soups. Directed counts are neither depths nor contact events.
+    hits=target[0].cast_rays(source[1])["t_hit"].numpy()
+    return int(np.count_nonzero((hits>=0)&(hits<=1)))
+
 def audit(folder):
     archive=folder/"events.ndjson"
     if not archive.exists():
@@ -43,6 +56,8 @@ def audit(folder):
             if r.get("kind")=="skin" and r["valid"]:
                 rows[r["step"],r["hand"],r["id"]].append(r)
     dest=folder/"reference.csv"
+    previous=None
+    crossings={}
     with dest.open("w",newline="") as fp:
         out=csv.writer(fp)
         out.writerow("step frame event hand digit online_mm vertex_mm nearest_triangle_sample_mm ray_intersections verdict object_id".split())
@@ -51,19 +66,22 @@ def audit(folder):
             if not target.isdigit(): continue
             step,frame,seq,event=prefix.split("-",3)
             v,f=mesh(item)
-            scene=o.t.geometry.RaycastingScene()
-            scene.add_triangles(o.core.Tensor(v),o.core.Tensor(f))
+            prop=surface(v,f)
+            if prefix!=previous:
+                previous=prefix
+                hands=[mesh(item.with_name(prefix+"-"+side+".obj")) for side in ("Left","Right")]
+                models=[surface(*hand) for hand in hands]
+                crossings[prefix]={"Left-Right":edge_hits(models[0],models[1]),
+                                   "Right-Left":edge_hits(models[1],models[0])}
             for h,name in enumerate(("Left","Right")):
-                path=item.with_name(item.name.removesuffix("-"+target+".obj")+"-"+name+".obj")
-                a,b=mesh(path)
+                a,b=hands[h]
                 tri=a[b]
-                # Open triangle soup. No inside/outside classification. Test all edges against the wall.
                 ends=np.roll(tri,-1,axis=1)
-                rays=np.concatenate([tri,ends-tri],axis=-1).reshape(-1,6)
-                hits=scene.cast_rays(o.core.Tensor(rays))["t_hit"].numpy()
-                n=int(np.count_nonzero((hits>=0)&(hits<=1)))
+                n=edge_hits(models[h],prop)
+                crossings[prefix][name+"-"+target]=n
+                crossings[prefix][target+"-"+name]=edge_hits(prop,models[h])
                 samples=np.concatenate([a,((tri+ends)*.5).reshape(-1,3),tri.mean(axis=1)])
-                dist=scene.compute_distance(o.core.Tensor(samples)).numpy()*1000
+                dist=prop[0].compute_distance(o.core.Tensor(samples)).numpy()*1000
                 for row in rows[int(step),h,int(target)]:
                     idx=row["vertex"]
                     point=np.array([row["finger"][k] for k in "xyz"])
@@ -72,6 +90,7 @@ def audit(folder):
                     gap=row["gap"]*1000
                     verdict="unmatched" if err>.1 else "uncertain" if gap<0 or abs(value-1)<.2 else ("touch" if value<=1 else "air")
                     out.writerow([step,frame,event,name,row["digit"],round(gap,5),round(value,5),round(float(dist.min()),5),n,verdict,target])
+    (folder/"crossings.json").write_text(json.dumps(crossings,indent=2))
     print(dest)
     files=[archive if archive.exists() else Path(str(archive)+".gz"),*sorted((folder/"captures").glob("*"))]
     hashes={}

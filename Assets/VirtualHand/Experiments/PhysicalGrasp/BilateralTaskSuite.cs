@@ -70,6 +70,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         public const float TargetFillFraction = 0.5f;
         public const float SuccessHalfWindowL = 0.05f; // ±0.05 L of target
         public const float PourTiltThresholdDeg = 55f;
+        // A single step just below the flow threshold can precede a dropped jug.
+        const float PourReturnDeg = 45f;
         public const float SliceMinM = 0.006f;
         public const float SliceMaxM = 0.024f;
         public const float LidRequiredTurns = 3f;
@@ -107,6 +109,14 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         public float SpillLimitL { get; set; } = .03f;
         public float ValidPourSeconds { get; private set; }
         public bool PourInterrupted { get; private set; }
+        // The stabilising hand can intersect the jug even when its fingertips
+        // are clear. Use the full deformed skin in both directions.
+        public bool PourBlocked { get; private set; }
+        public void ObservePourGaps(float leftToJug, float rightToCup)
+        {
+            PourBlocked=!(leftToJug>=0 && rightToCup>=0) ||
+                float.IsInfinity(leftToJug) || float.IsInfinity(rightToCup);
+        }
         bool _toolClear,_liveContacts;
         public void ObserveToolGap(float meters)
         {
@@ -419,7 +429,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         {
             _stable=0;
             ValidPourSeconds=0;
-            PourInterrupted=_toolClear=_liveContacts=false;
+            PourBlocked=PourInterrupted=_toolClear=_liveContacts=false;
             _hasLid=_lidUnlocked=_capApproach=_transported=_sliceReady=_knifeWasOverPotato=false;
             _lastDepth=_previousSliceHeight=0;
             TrayCarriedByBothHands=TrayDelivered=TrayDropped=TrayTiltedSpill=false;
@@ -482,6 +492,12 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                     prop.Holder=feedback.Owner.Value==FingerContactHand.Left?SeatedHandSide.Left:SeatedHandSide.Right;
                 }
             }
+            if(ActiveTask==BilateralTaskId.PourMilk)
+                ObservePourGaps(
+                    lab.contactDriver.TryGetManualGraspProximity(FingerContactHand.Left,Jug.Id,out var jugGap)
+                        ? jugGap.MinimumSkinDistanceM : float.NaN,
+                    lab.contactDriver.TryGetManualGraspProximity(FingerContactHand.Right,Cup.Id,out var cupGap)
+                        ? cupGap.MinimumSkinDistanceM : float.NaN);
             if(ActiveTask==BilateralTaskId.CutPotato)
                 ObserveToolGap(lab.contactDriver.TryGetManualGraspProximity(FingerContactHand.Left,Knife.Id,out var tool)
                     ? tool.MinimumSkinDistanceM : float.NaN);
@@ -589,13 +605,14 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             var down=Physics.gravity.normalized;
             var normal=Up(Cup);
             float denominator=Vector3.Dot(down,normal);
-            bool flowing=Jug.Held && Vector3.Angle(-down,Up(Jug))>=PourTiltThresholdDeg;
+            float tilt=Vector3.Angle(-down,Up(Jug));
+            bool flowing=Jug.Held && tilt>=PourTiltThresholdDeg;
             var offset=Top(Jug)-Top(Cup);
             float travel=denominator<-.001f ? -Vector3.Dot(offset,normal)/denominator : -1;
             bool inside=travel>0 && (offset+travel*down).magnitude < Cup.Size.x*.5f-.003f;
             if(!Practice && !PourSuccess && (flowing || MilkInCupL>0) && !BothSupported)
                 PourInterrupted=true;
-            if(!PourSuccess && flowing)
+            if(!PourSuccess && !PourBlocked && flowing)
             {
                 float amount=Mathf.Clamp(PourFlowRateLPerSecond*Delta(),0,JugCapacityL-MilkInCupL-MilkSpilledL);
                 float received=inside?Mathf.Min(amount,CupCapacityL-MilkInCupL):0;
@@ -604,13 +621,14 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 if(BothSupported && amount>0) ValidPourSeconds+=amount/PourFlowRateLPerSecond;
                 PourSuccess=Practice && Mathf.Abs(MilkInCupL-CupCapacityL*TargetFillFraction)<=SuccessHalfWindowL;
             }
-            if(!Practice && !PourSuccess && BothSupported && !flowing && PourQuality &&
+            if(!Practice && !PourSuccess && !PourBlocked && BothSupported && tilt<=PourReturnDeg && PourQuality &&
                 Mathf.Abs(MilkInCupL-CupCapacityL*TargetFillFraction)<=SuccessHalfWindowL)
                 PourSuccess=true;
-            if(!PourSuccess && MilkInCupL>0 && !(inside && flowing)) PourPausedMidway=true;
+            if(!PourSuccess && MilkInCupL>0 && !(inside && flowing && !PourBlocked)) PourPausedMidway=true;
             string reason=PourSuccess?(Practice?"练习完成（未考核洒出）":"完成"):!Practice && PourInterrupted?"支撑中断，请重试":
                 !Practice && MilkSpilledL>SpillLimitL?"洒出超限，请重试":!Practice && MilkInCupL>CupCapacityL*TargetFillFraction+SuccessHalfWindowL?"过量，请重试":
-                !Practice && flowing && MilkInCupL>=CupCapacityL*TargetFillFraction-SuccessHalfWindowL?"回正奶壶":
+                PourBlocked?"双手与对侧道具间距不足或未知，抬高奶壶后再倒":
+                !Practice && tilt>PourReturnDeg && MilkInCupL>=CupCapacityL*TargetFillFraction-SuccessHalfWindowL?"回正奶壶至 45° 以内":
                 !flowing?"暂停":inside?"入杯":"偏离杯口";
             StatusLine=$"入杯 {MilkInCupL*1000:F0} / 200–300 mL　洒出 {MilkSpilledL*1000:F0} mL　"+
                 (Practice?"":$"上限 {SpillLimitL*1000:F0} mL　双手 {ValidPourSeconds:F1}s　")+reason;

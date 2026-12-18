@@ -8,14 +8,69 @@ def q(xs,p):
 def rate(n,total):
     return f"{n}/{total}" if total else "N/A"
 
+def skin_intervals(rows,dt_by_step=None):
+    """One observation per hand/object/step, regardless of how many digits touched.
+    Report simulation steps only. Source timestamps are not physics durations.
+    """
+    by_step=defaultdict(dict)
+    for row in rows:
+        if "step" not in row or "digit" not in row:
+            continue
+        key=(row.get("epoch"),row["step"])
+        digits=by_step[key]
+        if row["digit"] in digits:
+            raise ValueError(f"duplicate skin sample {key} digit {row['digit']}")
+        digits[row["digit"]]=row
+    complete=negative=blind=longest=length=0
+    previous=peak=None
+    seconds=0.0
+    for key,digits in by_step.items():
+        if digits.keys()!=set(range(5)) or not all(r["valid"] and math.isfinite(r["gap"])
+                and math.isfinite(r.get("minimumFullSkinM",math.nan)) for r in digits.values()):
+            previous=None
+            continue
+        full=digits[0]["minimumFullSkinM"]
+        if any(r["minimumFullSkinM"]!=full for r in digits.values()):
+            raise ValueError(f"inconsistent full skin measurement {key}")
+        complete+=1
+        if full>=0:
+            previous=None
+            continue
+        negative+=1
+        dt=(dt_by_step or {}).get(key[1])
+        if seconds is not None:
+            seconds=seconds+dt if dt and dt>0 and math.isfinite(dt) else None
+        closest=min(r["gap"] for r in digits.values())
+        blind+=closest>0.001
+        if peak is None or full<peak[0]:
+            peak=(full,key[1],closest)
+        length=length+1 if previous==(key[0],key[1]-1) else 1
+        longest=max(longest,length)
+        previous=key
+    return dict(complete_skin_steps=complete,incomplete_skin_steps=len(by_step)-complete,
+                intersecting_fixed_s=round(seconds,6) if complete and seconds is not None else 'N/A',
+                intersecting_steps=negative if complete else 'N/A',
+                without_digit_proximity_steps=blind if complete else 'N/A',
+                longest_intersection_steps=longest if complete else 'N/A',
+                deepest_complete_step=peak[1] if peak else 'N/A',
+                closest_digit_at_peak_mm=round(1000*peak[2],5) if peak else 'N/A')
+
 def run(folder):
     path=folder/'events.ndjson'
     stream=path.open(encoding="utf8") if path.exists() else gzip.open(str(path)+".gz","rt",encoding="utf8")
     rows=[]
+    refusals=defaultdict(list)
     # A complete three-turn trial spans thousands of fixed steps. Keep only
     # the scalar measurements used below, never the full mesh/input snapshots.
     with stream:
         for line in stream:
+            if '"RecordKind":"geometry"' in line and '"SubmissionAccepted":false' in line:
+                event=json.loads(line)
+                reason=event.get("InvalidReason")
+                if reason:
+                    refusals[event["Hand"],event["ObjectId"],event["FixedStepIndex"]].append(
+                        (event["Finger"],reason))
+                continue
             if not any(token in line for token in ('"kind":"skin"','"kind":"input"','"kind":"render"',
                         '"kind":"overlay_draw"','"kind":"ui_repaint"','"RecordKind":"grasp_transition"',
                         '"RecordKind":"surface_observation"')):
@@ -41,6 +96,9 @@ def run(folder):
             signals[(r["id"],r["hand"])].append(r)
     paints=[r for r in rows if r.get("kind")=="ui_repaint"]
     inputs=[r for r in rows if r.get("kind")=="input"]
+    dt_by_step={r["step"]:r.get("dt") for r in inputs}
+    if len(dt_by_step)!=len(inputs):
+        raise ValueError(f"ambiguous input steps in {folder}")
     for (id,hand),all_rows in signals.items():
         side=("Left","Right")[hand]
         subset=[r for r in checks if id==int(r.get("object_id","601")) and r["hand"]==side]
@@ -66,6 +124,10 @@ def run(folder):
         transitions=[r for r in rows if r.get("RecordKind")=="grasp_transition" and r.get("ObjectId")==id and r.get("Hand")==hand]
         acquired=[r for r in transitions if r.get("GraspTransition")=="GraspAcquired"]
         # Both stamps are on the realtime clock only on the manual path.
+        # A rejected sample on the cancellation step is a witness, not proof
+        # that the rejection alone caused ownership loss.
+        cancelled=[(r["FixedStepIndex"],refusals.get((hand,id,r["FixedStepIndex"]),[]))
+                   for r in transitions if r["GraspTransition"]=="GraspCancelled"]
         ages=[]
         late_cancels=[]
         for event in transitions:
@@ -78,7 +140,8 @@ def run(folder):
             if ms>250 and event["GraspTransition"]=="GraspCancelled":
                 late_cancels.append(event["FixedStepIndex"])
         yield dict(session=folder.name,platform="WinEditor",source=all_rows[0]["source"],object_id=id,hand=side,
-            decision_n=len(ages),decision_ms_p95=q(ages,.95),decision_ms_max=q(ages,1),
+            **skin_intervals(all_rows,dt_by_step),decision_n=len(ages),decision_ms_p95=q(ages,.95),decision_ms_max=q(ages,1),
+            cancellations_and_same_step_refusals=json.dumps(cancelled),
             cancellations_over_250ms=json.dumps(late_cancels) if ages else "N/A",
             frames=len(frames),first_contacts=len(starts),invalid=len(all_rows)-len(good),
             fp=rate(sum(pos(r) for r in air),len(air)),fn=rate(sum(not pos(r) for r in touch),len(touch)),
