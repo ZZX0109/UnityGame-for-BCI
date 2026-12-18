@@ -34,6 +34,26 @@ class Evaluation(unittest.TestCase):
         self.assertIsNone(audit(rows[:1])['trials'][0]['fresh_interval_p95_ms'])
         self.assertEqual(audit(rows)['trials'][0]['fresh_interval_p95_ms'],20)
 
+    def test_lost_then_fresh(self):
+        for why in ('tracking_lost','host_unconfirmed','opposition_lost','spring_drift'):
+            result=score([frame(1),frame(2,-1,releaseReason=why),frame(3,-1)],
+                         [label(3,0,visible_release_step='2')])
+            self.assertEqual(result['missed_releases'],1)
+
+    def test_perf_no_gpu(self):
+        from audit_task import audit
+        rows=[frame(i,anchorDriftMm=0,physicsDt=.02,leftGapMm=-1 if i!=3 else 1,
+                    trackedRight=i!=3) for i in range(1,5)]
+        rows.append(dict(schema='training-perf/1',frame=10,wallMs=10,cpuMs=5,
+                         gpuMs=-1,contactMs=1,contactTicks=2,gcCollections=0))
+        report=audit(rows)
+        self.assertIsNone(report['performance']['gpuMs']['p95'])
+        self.assertEqual(report['performance']['observed_fps'],100)
+        self.assertEqual(report['trials'][0]['longest_any_proxy_overlap_ms'],40)
+        self.assertEqual(report['trials'][0]['fresh_step_loss_fraction']['Right'],.25)
+        with self.assertRaises(ValueError):
+            audit(rows+[rows[-1]])
+
     def test_clock(self):
         with self.assertRaises(ValueError):
             score([frame(1),frame(2,observedAt=0.)],[label(2,visible_contact_step='1')])

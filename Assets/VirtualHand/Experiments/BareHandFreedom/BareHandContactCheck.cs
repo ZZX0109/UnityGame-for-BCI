@@ -22,7 +22,7 @@ namespace Neuralife.VirtualHand
         Transform measurements;
         bool pendingPlacement;
 
-        int resumeMode;
+        int resumeMode,priorAttempt;
         Pose candidate;
         double stableSince=-1;
         void OnApplicationPause(bool paused)
@@ -35,6 +35,9 @@ namespace Neuralife.VirtualHand
             stableSince=-1;
             if (training==null) return;
             resumeMode=training.Mode;
+            priorAttempt=training.Attempt;
+            writer.Flush();
+            stats.Reset();
             lab.dualArms.Desk=null;
             training.Dispose();
             training=null;
@@ -293,7 +296,7 @@ namespace Neuralife.VirtualHand
             trainingTable.gameObject.SetActive(true);
             pendingPlacement=false;
             Physics.SyncTransforms();
-            training=new TrackedTasks.TrackedDesk(trainingTable,writer,resumeMode,lab.trackingStatus.font);
+            training=new TrackedTasks.TrackedDesk(trainingTable,writer,resumeMode,lab.trackingStatus.font,priorAttempt);
             lab.dualArms.Desk=training;
             Debug.Log($"[Training] anchored head={head.position:F3} desk={trainingTable.transform.localPosition:F3} yaw={yaw.eulerAngles.y:F1}");
         }
@@ -335,6 +338,7 @@ namespace Neuralife.VirtualHand
             pendingPlacement=false;
             if(lab && lab.dualArms) lab.dualArms.Desk=null;
             if(training!=null) { training.Dispose(); training=null; if(cup) cup.gameObject.SetActive(true); }
+            stats.Reset();
             writer?.Dispose();
             writer=null;
             if(baked) Destroy(baked);
@@ -348,9 +352,57 @@ namespace Neuralife.VirtualHand
             if(writer!=null && display!=Source.RenderSequence)
             { display=Source.RenderSequence; writer.WriteLine(JsonUtility.ToJson(Stamp("BeforeRender"))); }
         }
+        // FrameTimingManager reports delayed samples. Keep these session-wide
+        // and never use their timestamp as a hand arrival or interaction time.
+        [Serializable] sealed class FrameStats
+        {
+            public string schema="training-perf/1";
+            public int frame,step,contactTicks,gcCollections;
+            public double wallMs,contactMs,cpuMs,gpuMs;
+            readonly FrameTiming[] sample=new FrameTiming[1];
+            ulong lastStamp;
+            double previous;
+            int gc;
+            public void Reset()
+            {
+                previous=0;
+                lastStamp=0;
+                contactTicks=0;
+                contactMs=0;
+            }
+
+            public void Record(TextWriter log,int currentStep)
+            {
+                double now=Time.realtimeSinceStartupAsDouble;
+                int count=GC.CollectionCount(0);
+                if(previous>0)
+                {
+                    frame=Time.frameCount;
+                    step=currentStep;
+                    wallMs=(now-previous)*1000;
+                    gcCollections=count-gc;
+                    cpuMs=gpuMs=-1;
+                    if(FrameTimingManager.GetLatestTimings(1,sample)>0 && sample[0].frameStartTimestamp>lastStamp)
+                    {
+                        lastStamp=sample[0].frameStartTimestamp;
+                        cpuMs=Positive(sample[0].cpuFrameTime);
+                        gpuMs=Positive(sample[0].gpuFrameTime);
+                    }
+                    log.WriteLine(JsonUtility.ToJson(this));
+                }
+                FrameTimingManager.CaptureFrameTimings();
+                previous=now;
+                gc=count;
+                contactTicks=0;
+                contactMs=0;
+            }
+            static double Positive(double t)=>t>0 && !double.IsInfinity(t)?t:-1;
+        }
+        readonly FrameStats stats=new FrameStats();
         void LateUpdate()
         {
             if(!lab.dualArms) return;
+            if(training!=null) stats.Record(writer,step);
             if (trainingTable && UnityEngine.XR.XRSettings.isDeviceActive)
             {
                 var device=UnityEngine.XR.InputDevices.GetDeviceAtXRNode(UnityEngine.XR.XRNode.Head);
@@ -373,6 +425,14 @@ namespace Neuralife.VirtualHand
         void FixedUpdate()
         {
             if(pendingPlacement) return;
+            if(training==null) { ContactStep(); return; }
+            double begin=Time.realtimeSinceStartupAsDouble;
+            ContactStep();
+            stats.contactTicks++;
+            stats.contactMs+=(Time.realtimeSinceStartupAsDouble-begin)*1000;
+        }
+        void ContactStep()
+        {
             step++;
             bool moved=space.position!=origin || space.rotation!=rotation || (previousEpoch>=0 && previousEpoch!=Source.Epoch);
             previousEpoch=Source.Epoch;

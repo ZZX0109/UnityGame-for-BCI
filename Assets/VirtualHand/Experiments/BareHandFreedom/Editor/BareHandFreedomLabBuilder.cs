@@ -325,12 +325,17 @@ namespace Neuralife.VirtualHand.Editor
             GraphicsDeviceType[] previousApis = PlayerSettings.GetGraphicsAPIs(target);
             bool previousBundle = EditorUserBuildSettings.buildAppBundle;
             bool previousStrip = PlayerSettings.stripEngineCode;
+            bool previousTiming = PlayerSettings.enableFrameTimingStats;
             bool previousExport = EditorUserBuildSettings.exportAsGoogleAndroidProject;
             BuildReport report;
             try
             {
                 // Runtime primitives in Training require native Sphere/CapsuleCollider classes absent from the saved scene.
-                if (packageName=="com.neuralife.barehandfreedomlab.training") PlayerSettings.stripEngineCode=false;
+                if (packageName=="com.neuralife.barehandfreedomlab.training")
+                {
+                    PlayerSettings.stripEngineCode=false;
+                    PlayerSettings.enableFrameTimingStats=true;
+                }
                 PlayerSettings.productName = productName;
                 PlayerSettings.SetApplicationIdentifier(android, packageName);
                 PlayerSettings.SetScriptingBackend(android, ScriptingImplementation.IL2CPP);
@@ -363,7 +368,8 @@ namespace Neuralife.VirtualHand.Editor
                 PlayerSettings.SetGraphicsAPIs(target, previousApis);
                 PlayerSettings.SetUseDefaultGraphicsAPIs(target, previousUseDefaultApis);
                 EditorUserBuildSettings.buildAppBundle = previousBundle;
-                PlayerSettings.stripEngineCode=previousStrip;
+                PlayerSettings.stripEngineCode = previousStrip;
+                PlayerSettings.enableFrameTimingStats = previousTiming;
                 EditorUserBuildSettings.exportAsGoogleAndroidProject = previousExport;
             }
 

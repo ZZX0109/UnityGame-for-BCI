@@ -474,11 +474,13 @@ namespace Neuralife.VirtualHand.Tests
                 AssertSkinRimsMeet(arm,rig.VisiblePalm(arm==twist.leftForearmSkin),Vector2.up,true);
                 Object.Destroy(mesh);
             }
+            int beforeResume=rig.Desk.Attempt;
             check.ObserveHead(new Pose(Vector3.zero,Quaternion.Euler(0,0,180)),true,3);
             Assert.False(table.gameObject.activeSelf);
             var seated=new Pose(new Vector3(-.58f,.48f,.09f),Quaternion.Euler(38,6,0));
             check.ObserveHead(seated,true,4);
             check.ObserveHead(seated,true,4.8);
+            Assert.AreEqual(beforeResume+1,rig.Desk.Attempt,"Resume must never reuse trial IDs in the same log");
             Assert.That(table.localPosition.y,Is.EqualTo(.035f).Within(.001f));
             Assert.That(Quaternion.Angle(table.localRotation,Quaternion.Euler(0,6,0)),Is.LessThan(.01f));
             yield return new ExitPlayMode();

@@ -4,9 +4,31 @@ from pathlib import Path
 import json,math,argparse
 import numpy as np
 
+def performance(frames):
+    if not frames:
+        return None
+    if any(b['frame'] <= a['frame'] for a,b in zip(frames,frames[1:])):
+        raise ValueError('duplicate or reversed performance frame')
+    if any(not math.isfinite(r['wallMs']) or r['wallMs'] <= 0 or
+           r['contactTicks'] < 0 or r['gcCollections'] < 0 for r in frames):
+        raise ValueError('invalid performance counters')
+    out=dict(frames=len(frames),observed_fps=1000*len(frames)/sum(r['wallMs'] for r in frames),
+             gc_gen0=sum(r['gcCollections'] for r in frames),
+             contact_ticks=sum(r['contactTicks'] for r in frames))
+    for field in ('wallMs','cpuMs','gpuMs','contactMs'):
+        values=[r[field] for r in frames if math.isfinite(r[field]) and r[field]>0
+                and (field!='contactMs' or r['contactTicks']>0)]
+        out[field]={'n':len(values),'p95':float(np.percentile(values,95)) if values else None}
+    return out
+
+
 def audit(rows):
+    timings=[]
     sessions=defaultdict(list); radius=0
     for r in rows:
+        if r.get('schema')=='training-perf/1':
+            timings.append(r)
+            continue
         if r.get('schema')=='bare-check/2':
             radius+=int(bool(r.get('missingRadiusMask')))
         if r.get('schema')!='tracked-training/1': continue
@@ -18,6 +40,7 @@ def audit(rows):
     for (attempt,mode),rs in sorted(sessions.items()):
         steps={}; prev={}; seen=set(); reasons=Counter(); drift=[]; gaps=[]; bad=[]; success=False
         cross=recovery=unsupported=0
+        overlap_steps=set()
         for r in rs:
             k=r['step']; obj=r['id']
             if (k,obj) in seen: raise ValueError('Duplicate step/object, split sessions')
@@ -50,17 +73,33 @@ def audit(rows):
                     g=r.get(side+'GapMm',9999)
                     if g<999 and math.isfinite(g) and not r.get('cross'+side.title()):
                         gaps.append(max(0,-g))
+                        if g<0: overlap_steps.add(k)
         def pct(x): return round(float(np.percentile(x,95)),3) if len(x) else None
         times=[x['observedAt'] for x in steps.values() if x['fresh'] and x['observedAt']>=0]
         if any(t2<t1 for t1,t2 in zip(times,times[1:])): bad.append(['clock_reversal',-1])
-        result.append(dict(attempt=attempt,mode=mode,source=rs[0].get('source','unknown'),steps=len(steps),
+        fresh=[s for s in steps.values() if s['fresh']]
+        loss={side:sum(not r['tracked'+side] for r in fresh) / len(fresh)
+              if fresh and all('tracked'+side in r for r in fresh) else None for side in ('Left','Right')}
+        duration=0.
+        longest=0.
+        previous=None
+        for k in sorted(overlap_steps):
+            dt=steps[k].get('physicsDt')
+            if dt is None or not math.isfinite(dt) or dt<=0:
+                longest=None
+                break
+            duration=(duration if k-1==previous else 0)+dt*1000
+            longest=max(duration,longest)
+            previous=k
+        result.append(dict(fresh_step_loss_fraction=loss,overlap_steps=len(overlap_steps),
+               longest_any_proxy_overlap_ms=longest,attempt=attempt,mode=mode,source=rs[0].get('source','unknown'),steps=len(steps),
                paused_steps=sum(bool(s['scorePaused']) for s in steps.values()),task_success=success,
                fresh_interval_p95_ms=pct(np.diff(times)*1000),cross_object_frames=cross,
                unsupported_object_frames=unsupported,recovery_object_frames=recovery,
                p95_held_anchor_mm=pct(drift),max_proxy_overlap_mm=max(gaps,default=None),
                owner_losses=dict(reasons),violations=bad,final={k:last.get(k) for k in
                ('receivedMl','spilledMl','cuts','turns','insertMm','traySpill','trayDrop')}))
-    return dict(radius_fallback_hand_rows=radius,trials=result)
+    return dict(radius_fallback_hand_rows=radius,trials=result,performance=performance(timings))
 
 if __name__=='__main__':
     p=argparse.ArgumentParser()

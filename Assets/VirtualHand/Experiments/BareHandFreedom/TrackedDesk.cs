@@ -761,15 +761,16 @@ namespace Neuralife.VirtualHand.TrackedTasks
         Vector3 start;
         int side=-1;
         float dwell;
-        int attempt;
+        internal int Attempt { get; private set; }
         double lastFresh=-1;
         internal bool ScorePaused { get; private set; }
         int hover=-1;
         bool done;
         readonly Vector3 front;
         readonly Quaternion frame;
-        public TrackedDesk(BoxCollider table,TextWriter output,int mode=0,Font font=null)
+        public TrackedDesk(BoxCollider table,TextWriter output,int mode=0,Font font=null,int priorAttempt=0)
         {
+            Attempt=priorAttempt;
             desk=table;
             log=output;
             frame=desk.transform.rotation;
@@ -836,7 +837,7 @@ namespace Neuralife.VirtualHand.TrackedTasks
             if(index<0 || index>=names.Length) return;
             Clear();
             Mode=index;
-            attempt++;
+            Attempt++;
             lastFresh=-1;
             ScorePaused=false;
             hover=-1;
@@ -1016,7 +1017,7 @@ namespace Neuralife.VirtualHand.TrackedTasks
             {
                 var p=c.item;
                 log.WriteLine(JsonUtility.ToJson(new Entry{step=step,mode=Mode,id=p.Id,owner=p.Held?(int)p.Holder.Value:-1,
-                    attempt=this.attempt,crossLeft=c.crossMask[0],crossRight=c.crossMask[1],fresh=fresh,observedAt=double.IsNaN(now)?-1:now,
+                    attempt=Attempt,crossLeft=c.crossMask[0],crossRight=c.crossMask[1],fresh=fresh,observedAt=double.IsNaN(now)?-1:now,
                     scorePaused=ScorePaused,trackedLeft=tracked[0],trackedRight=tracked[1],anchorDriftMm=c.DriftMm,
                     axisErrorMm=Suite.AxisErrorMm,riseMm=Suite.RiseMm,physicsDt=Time.fixedDeltaTime,
                     tiltDeg=Mode==4?Vector3.Angle(Suite.Tray.Rotation*Vector3.up,-Physics.gravity):Suite.JugTilt,

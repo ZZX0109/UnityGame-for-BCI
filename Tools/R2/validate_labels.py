@@ -62,11 +62,15 @@ def score(rows,labels):
             before=index.get((a,m,int(release)-1,i))
             if not before or before['owner'] not in (0,1):
                 raise ValueError('active release must follow a held sample')
+            # Only the first unbind transition counts. A later fresh frame
+            # cannot reclassify a slip or lost tracking as intentional.
+            first_free=next((k for k in range(int(release),s+1)
+                             if index.get((a,m,k,i),{}).get('owner')==-1),None)
             releases.append(latency(index,a,m,i,int(release),s,
-                lambda v:v['owner']==-1 and v.get('secondHolder',-1)==-1 and v['fresh'] and
+                lambda v:v['step']==first_free and v.get('secondHolder',-1)==-1 and v['fresh'] and
                 v['trackedLeft' if before['owner']==0 else 'trackedRight'] and
                 (before.get('secondHolder',-1)<0 or v['trackedLeft'] and v['trackedRight']) and
-                v.get('releaseReason') not in ('tracking_lost','spring_drift','crossed_solid','support_timeout') and
+                v.get('releaseReason') not in ('tracking_lost','spring_drift','crossed_solid','support_timeout','host_unconfirmed','opposition_lost') and
                 not v['scorePaused']))
     if not seen: raise ValueError('no annotations')
     tp,fp,fn=(counts[k] for k in ('tp','fp','fn'))
