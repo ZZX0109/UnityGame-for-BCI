@@ -43,7 +43,7 @@ namespace Neuralife.VirtualHand.RehabGlove
             instance.properties=new MaterialPropertyBlock();
             var r=instance.garment=instance.GetComponent<SkinnedMeshRenderer>();
             // The bindposes and bounds are in wrist space. Elena's internal left root reflects X.
-            r.bones=bones;r.rootBone=wrist;r.enabled=false;
+            r.bones=bones;r.rootBone=wrist;r.quality=skin.quality;r.enabled=false;
             return instance;
         }
         // Sensor state only changes shader constants. No drivers, contacts or private material copies.

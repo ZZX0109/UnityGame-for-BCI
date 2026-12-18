@@ -32,14 +32,19 @@ namespace Neuralife.VirtualHand.GloveVR
         void Inspect(string name,int hand)
         {
             var camera=head.transform;var p=camera.position;var rot=camera.rotation;
-            var w=wrist[hand];var focus=w.TransformPoint(new Vector3(0,.005f,.081f));
+            var w=wrist[hand];var focus=w.TransformPoint(new Vector3(0,.005f,.044f));
+            // Keep the resting hand from occluding the close-up. The main camera
+            // and all measurements retain both hands, including the wrist poses.
+            var others=wrist[1-hand].GetComponentsInChildren<Renderer>(true)
+                .Where(r=>!r.forceRenderingOff).ToArray();
             try{
+                foreach(var r in others)r.forceRenderingOff=true;
                 foreach(var dir in new[]{Vector3.up,Vector3.down,new Vector3(hand==1?-1:1,.38f,.08f)}){
-                    camera.position=focus+(name.EndsWith("-roll")?dir:w.TransformDirection(dir))*.33f;
+                    camera.position=focus+(name.EndsWith("-roll")?dir:w.TransformDirection(dir))*.415f;
                     camera.LookAt(focus,w.forward);
                     Photo(name+(dir.y==1?"-back":dir.y==-1?"-palm":"-side"));
                 }
-            }finally{camera.SetPositionAndRotation(p,rot);}
+            }finally{camera.SetPositionAndRotation(p,rot);foreach(var r in others)r.forceRenderingOff=false;}
         }
         IEnumerator GeometryViews(){
             Setup(Exercise.Both);
@@ -48,7 +53,7 @@ namespace Neuralife.VirtualHand.GloveVR
                 var w=wrist[i];
                 var other=wrist[1-i];
                 other.position=Vector3.right*3;
-                w.position=new Vector3(3,2,3);
+                w.position=new Vector3(30,20,30);
                 w.rotation=Quaternion.identity;
                 foreach(string key in new[]{"open","half","fist","single","pinch","roll"}){
                     var frame=GloveFrame.Neutral(Hand(i),0,GloveProvenance.Preset,"visual-check");
@@ -57,7 +62,13 @@ namespace Neuralife.VirtualHand.GloveVR
                     Display(i,frame);
                     if(key=="roll")w.rotation=Quaternion.Euler(0,0,160);
                     yield return new WaitForEndOfFrame();
-                    Inspect((i==0?"L-":"R-")+key,i);
+                    string id=(i==0?"L-":"R-")+key;
+                    Inspect(id,i);
+                    if(i==1){
+                        var shell=wear[i].GetComponent<SkinnedMeshRenderer>();
+                        shell.enabled=false;
+                        try{Inspect("bare-"+id,i);}finally{shell.enabled=true;}
+                    }
                 }
             }
             Setup();
@@ -69,6 +80,16 @@ namespace Neuralife.VirtualHand.GloveVR
             public Pose a,b;
             public (int,int,int,int,Phase,double,string) events;
         }
+        // Visual clearance only. Neither mesh feeds the training state here.
+        static float BallGap(SkinnedMeshRenderer r,Mesh sample,Transform target,float radius,List<Vector3> points)
+        {
+            r.BakeMesh(sample,true);
+            sample.GetVertices(points);
+            Vector3 center=Quaternion.Inverse(r.transform.rotation)*(target.position-r.transform.position);
+            float sq=float.PositiveInfinity;
+            foreach(var v in points)sq=Mathf.Min(sq,(v-center).sqrMagnitude);
+            return 1000*(Mathf.Sqrt(sq)-radius);
+        }
         IEnumerator Parity(Exercise ex,int hand)
         {
             var baseline=new List<Measured>();
@@ -78,33 +99,51 @@ namespace Neuralife.VirtualHand.GloveVR
                 Setup(ex,ex==Exercise.Ball||ex==Exercise.Opposition,DigitInput.Demo,hand);
                 SelectModel(view);Expect(Begin(),"begin");
                 int k=0;
-                for(;k<1250&&page==ScreenMode.Live;k++){
-                    if(k==74 && hand==0){
-                        Interrupt("wrist");LateUpdate();
-                        Expect(VisualMask(hand)==0&&score.Held==0&&score.Interruptions==1,"lost input");
-                        now+=.25;Resume();
+                float gap=float.PositiveInfinity,skinGap=float.PositiveInfinity;
+                var sampler=Driver(hand).GetComponent<ElenaSkinContactSampler>();
+                var sample=contact&&view==GloveView.Worn?new Mesh():null;
+                var verts=new List<Vector3>();
+                try{
+                    for(;k<1250&&page==ScreenMode.Live;k++){
+                        if(k==74 && hand==0){
+                            Interrupt("wrist");LateUpdate();
+                            Expect(VisualMask(hand)==0&&score.Held==0&&score.Interruptions==1,"lost input");
+                            now+=.25;Resume();
+                        }
+                        Tick();LateUpdate();
+                        if(sample && wear[hand].gameObject.activeInHierarchy && k<210){
+                            Expect(sampler.TryReadBakedSkin(out var pts,out _),"screen skin");
+                            var center=desk.target.transform.position;
+                            float distance=Mathf.Sqrt(pts.Min(v=>(v-center).sqrMagnitude));
+                            skinGap=Mathf.Min(skinGap,(distance-desk.target.sphereRadiusM)*1000);
+                            var surface=wear[hand].GetComponent<SkinnedMeshRenderer>();
+                            gap=Mathf.Min(gap,BallGap(surface,sample,desk.target.transform,desk.target.sphereRadiusM,verts));
+                        }
+                        if(k==74){yield return new WaitForEndOfFrame();Photo($"{ex}-{hand}-{view}");}
+                        for(int i=0;i<2;i++)
+                            Expect(Driver(i).GetComponent<ElenaSkinContactSampler>().skinRenderer==skins[i],"wrong body");
+                        var events=(liveWrites,score.Done,score.Interruptions,score.Support.Mask,score.Stage,score.Held,Reason);
+                        Pose At(int i)=>new Pose(wrist[i].position,wrist[i].rotation);
+                        if(view==GloveView.Bare){
+                            baseline.Add(new Measured{left=Driver(0).LastControls.ToArray(),right=Driver(1).LastControls.ToArray(),
+                                a=At(0),b=At(1),pads=contact?desk.Pads.ToArray():null,events=events});
+                            continue;
+                        }
+                        var prev=baseline[k];
+                        Expect(prev.events.Equals(events),"events "+k);
+                        Expect(prev.left.SequenceEqual(Driver(0).LastControls)&&prev.right.SequenceEqual(Driver(1).LastControls),"channels "+k);
+                        Expect(prev.a==At(0)&&prev.b==At(1),"wrist "+k);
+                        if(contact)for(int d=0;d<desk.Pads.Length;d++){
+                            var p=prev.pads[d];var q=desk.Pads[d];
+                            Expect(p.valid==q.valid&&p.digit==q.digit&&p.side==q.side&&p.target==q.target&&
+                                (!p.valid||Mathf.Abs(p.gap-q.gap)<1e-5f&&p.point==q.point&&p.normal==q.normal),"pad "+d+" step "+k);
+                        }
                     }
-                    Tick();LateUpdate();
-                    if(k==74){yield return new WaitForEndOfFrame();Photo($"{ex}-{hand}-{view}");}
-                    for(int i=0;i<2;i++)
-                        Expect(Driver(i).GetComponent<ElenaSkinContactSampler>().skinRenderer==skins[i],"wrong body");
-                    var events=(liveWrites,score.Done,score.Interruptions,score.Support.Mask,score.Stage,score.Held,Reason);
-                    Pose At(int i)=>new Pose(wrist[i].position,wrist[i].rotation);
-                    if(view==GloveView.Bare){
-                        baseline.Add(new Measured{left=Driver(0).LastControls.ToArray(),right=Driver(1).LastControls.ToArray(),
-                            a=At(0),b=At(1),pads=contact?desk.Pads.ToArray():null,events=events});
-                        continue;
+                    if(sample){
+                        Note($"Shell {ex} side={hand} first 210 ticks min_mm={gap:F3} skin_min_mm={skinGap:F3}");
+                        Expect(float.IsFinite(gap)&&gap>=-.5f,"shell clearance "+gap);
                     }
-                    var prev=baseline[k];
-                    Expect(prev.events.Equals(events),"events "+k);
-                    Expect(prev.left.SequenceEqual(Driver(0).LastControls)&&prev.right.SequenceEqual(Driver(1).LastControls),"channels "+k);
-                    Expect(prev.a==At(0)&&prev.b==At(1),"wrist "+k);
-                    if(contact)for(int d=0;d<desk.Pads.Length;d++){
-                        var p=prev.pads[d];var q=desk.Pads[d];
-                        Expect(p.valid==q.valid&&p.digit==q.digit&&p.side==q.side&&p.target==q.target&&
-                            (!p.valid||Mathf.Abs(p.gap-q.gap)<1e-5f&&p.point==q.point&&p.normal==q.normal),"pad "+d+" step "+k);
-                    }
-                }
+                }finally{if(sample)Destroy(sample);}
                 Note($"{ex} side={hand} {view} steps={k} done={score.Done}/{score.Info.goal} interrupted={score.Interruptions} contact={contact}");
                 Expect(k==baseline.Count&&score.Done==score.Info.goal&&page==ScreenMode.Result,"incomplete");
                 VrRecord.Review(Last);
@@ -161,7 +200,7 @@ namespace Neuralife.VirtualHand.GloveVR
             }
             for(int j=0;j<210&&page==ScreenMode.Live;j++){
                 Tick();
-                if(j==0||j==74){
+                if(j==0||j==74||j==155){
                     SelectModel(GloveView.Bare);Photo("bare-"+j);Inspect("bare-"+j,1);
                     SelectModel(GloveView.Worn);Photo("worn-"+j);Inspect("worn-"+j,1);
                 }

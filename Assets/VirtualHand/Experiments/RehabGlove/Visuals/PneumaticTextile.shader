@@ -36,8 +36,12 @@ Shader "Neuralife/Pneumatic textile" {
     float rim=pow(1-saturate(dot(n,v)),3);
     float sheen=pow(saturate(dot(n,normalize(v+l))),24);
     float2 weave=sin(i.uv*float2(4,5.5));
-    float fabric=1+.055*weave.x*weave.y*saturate(1-length(fwidth(i.uv)));
-    return half4(i.color.rgb*diffuse*fabric+.07*rim+sheen*.08,1);
+    float fabric=1+.12*weave.x*weave.y*saturate(1-length(fwidth(i.uv)))*step(i.color.a,.2);
+    float2 q=i.uv/2.4;
+    float aa=max(.015,length(fwidth(q))*.32);
+    q.x+=floor(q.y)*.5;
+    float bead=(1-smoothstep(.26-aa,.26+aa,length(frac(q)-.5)))*saturate(1-aa)*step(abs(i.color.a*255-32),.5);
+    return half4(i.color.rgb*diffuse*fabric+.045*rim+sheen*.055+bead*(.098+.14*sheen),1);
    }
    ENDCG
   }
