@@ -86,6 +86,28 @@ class FeedbackTests(unittest.TestCase):
         rows[0]['target_t']=0
         self.assertFalse(audit(rows,'glove','FIXTURE')['stream_consistent'])
 
+    def test_hold_does_not_hide_changed_channel(self):
+        rows=glove()
+        for row in rows: row['measured']=[.5]*5
+        for row in rows[1:]: row['target'][3]=.9
+        rows[2]['measured'][3]=.9
+        r=audit(rows,'glove','FIXTURE')
+        self.assertEqual(r['changed_target_samples'],[0,0,0,1,0])
+        self.assertEqual(r['changed_target_mae'],[None,None,None,.4,None])
+        self.assertAlmostEqual(r['mae_per_channel'][3],.4/3)
+        del rows[1]['target'],rows[1]['target_t']
+        self.assertNotIn('changed_target_mae',audit(rows,'glove','FIXTURE'))
+
+    def test_unidentified_measurements_are_not_a_hand_comparison(self):
+        v=[lo/10 for lo,_ in LIMITS]
+        # Malformed fixture deliberately self-declares MEASURED.
+        rows=[dict(kind='MEASURED',device='rh5',seq=i,rx=i*.05,
+                   target_t=i*.05,target=v,measured=v,unit='deg') for i in range(2)]
+        a=audit(rows,'rh5','MEASURED')
+        self.assertFalse(a['complete_comparison'])
+        self.assertIn([1,'unidentified RH5 measurement'],a['faults'])
+        self.assertNotIn('changed_target_samples',a)
+
     def test_rh5_isolation(self):
         data=struct.pack('<13h',*(lo for lo,_ in LIMITS))
         m=SimpleNamespace(is_fd=True,is_extended_id=True,is_error_frame=False,is_remote_frame=False,

@@ -39,6 +39,7 @@ def audit(rows,device,kind,timeout=.15,*,end_rx=None):
     ack=0; faults=[]; diff=[]; lag=[]; last=None; seq=None; n=0; missing=0
     target_time=None
     last_target=None
+    changes=[]
     first_rx=None
     last_event=None
     hand=None
@@ -67,6 +68,8 @@ def audit(rows,device,kind,timeout=.15,*,end_rx=None):
             if not number(t) or t<0 or type(s)!=int or s<0: raise ValueError('clock or seq')
             if device=='rh5':
                 current=r.get('hand_id')
+                if kind=='MEASURED' and current is None:
+                    raise ValueError('unidentified RH5 measurement')
                 if 'hand_id' in r and (type(current)!=int or not 1<=current<=254):
                     raise ValueError('invalid hand id')
                 if n and current!=hand: raise ValueError('mixed hand ids')
@@ -87,6 +90,7 @@ def audit(rows,device,kind,timeout=.15,*,end_rx=None):
                     if t0<target_time: raise ValueError('reversed target clock')
                     if t0==target_time and not np.array_equal(target,last_target):
                         raise ValueError('conflicting reference at same timestamp')
+                if last_target is not None: changes.append(target!=last_target)
                 target_time=t0
                 last_target=target
                 lag.append(t-t0)
@@ -112,6 +116,14 @@ def audit(rows,device,kind,timeout=.15,*,end_rx=None):
         report.update(mae_per_channel=np.mean(np.abs(e),axis=0).tolist(),
                       rmse_per_channel=np.sqrt((e**2).mean(axis=0)).tolist(),
                       p95_absolute=float(np.percentile(np.abs(e),95)),p95_pair_age_ms=float(np.percentile(lag,95)*1000))
+    # Only compare adjacent, fully paired observations. A long hold or
+    # twelve idle channels must not dilute one finger's transition error.
+    if clean and n==len(diff):
+        mask=np.asarray(changes)
+        err=np.abs(e[1:])
+        report['changed_target_samples']=mask.sum(0).tolist()
+        report['changed_target_mae']=[float(col[m].mean()) if m.any() else None
+                                      for col,m in zip(err.T,mask.T,strict=True)]
     return report
 
 
