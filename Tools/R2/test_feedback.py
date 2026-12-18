@@ -86,6 +86,29 @@ class FeedbackTests(unittest.TestCase):
         rows[0]['target_t']=0
         self.assertFalse(audit(rows,'glove','FIXTURE')['stream_consistent'])
 
+    def test_plateau_is_channel_local_and_ack_cannot_extend_it(self):
+        rows=glove()
+        for i in (1,2):
+            rows[i]['target'][1]=.5+i*.1
+            rows[i]['target'][3]=.9
+            rows[i]['measured'][3]=.9
+        rows.append(dict(kind='ACK',rx=.22))
+        r=audit(rows,'glove','FIXTURE')
+        self.assertTrue(r['stream_consistent'])
+        self.assertEqual(r['longest_flat_after_change'],
+            [None,dict(first_seq=1,last_seq=2,span_ms=50,target_changes=2),None,None,None])
+        rows[2]['measured'][1]=.7
+        self.assertEqual(audit(rows,'glove','FIXTURE')['longest_flat_after_change'][1]['span_ms'],0)
+        rows[2]['seq']=3
+        self.assertNotIn('longest_flat_after_change',audit(rows,'glove','FIXTURE'))
+
+    def test_plateau_starts_at_target_change_not_start_of_hold(self):
+        rows=glove()
+        rows[2]['target'][0]=.8
+        result=audit(rows,'glove','FIXTURE')
+        self.assertEqual(result['longest_flat_after_change'][0],
+                         dict(first_seq=2,last_seq=2,span_ms=0,target_changes=1))
+
     def test_hold_does_not_hide_changed_channel(self):
         rows=glove()
         for row in rows: row['measured']=[.5]*5

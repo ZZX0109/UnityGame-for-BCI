@@ -28,6 +28,33 @@ def vector(a,device):
         raise ValueError('invalid degrees')
     return np.array(a,dtype=float)
 
+def flat_response(samples,changes):
+    """Longest identical feedback run after a reference change, per channel.
+
+    Start at the first changed reference with an unchanged readback. A
+    subsequent measured change ends the run. Report evidence, not a fault:
+    quantization and response latency can also explain a plateau.
+    """
+    channels=len(samples[0][2])
+    active=[None]*channels
+    longest=[None]*channels
+    for previous,(seq,rx,value),changed in zip(samples[:-1],samples[1:],changes,strict=True):
+        for k in range(channels):
+            if value[k]!=previous[2][k]:
+                active[k]=None
+                continue
+            if active[k] is None:
+                if not changed[k]: continue
+                active[k]=(seq,rx,0)
+            start,at,count=active[k]
+            count+=int(changed[k])
+            active[k]=(start,at,count)
+            span=round(1000*(rx-at),6)
+            if longest[k] is None or span>longest[k]['span_ms']:
+                longest[k]=dict(first_seq=start,last_seq=seq,span_ms=span,target_changes=count)
+    return longest
+
+
 def audit(rows,device,kind,timeout=.15,*,end_rx=None):
     """One run, one device, shared monotonic time in seconds.
     TARGET must be an independent reference. ACKs do not count as samples."""
@@ -40,6 +67,7 @@ def audit(rows,device,kind,timeout=.15,*,end_rx=None):
     target_time=None
     last_target=None
     changes=[]
+    samples=[]
     first_rx=None
     last_event=None
     hand=None
@@ -95,6 +123,7 @@ def audit(rows,device,kind,timeout=.15,*,end_rx=None):
                 last_target=target
                 lag.append(t-t0)
                 diff.append(y-target)
+                samples.append((s,t,y))
         except (ValueError,TypeError,OverflowError) as err:
             faults.append([i,str(err)])
     if not n: faults.append([0,'no feedback'])
@@ -119,6 +148,7 @@ def audit(rows,device,kind,timeout=.15,*,end_rx=None):
     # Only compare adjacent, fully paired observations. A long hold or
     # twelve idle channels must not dilute one finger's transition error.
     if clean and n==len(diff):
+        report['longest_flat_after_change']=flat_response(samples,changes)
         mask=np.asarray(changes)
         err=np.abs(e[1:])
         report['changed_target_samples']=mask.sum(0).tolist()
