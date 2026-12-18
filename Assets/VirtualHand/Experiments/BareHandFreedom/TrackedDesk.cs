@@ -899,7 +899,7 @@ namespace Neuralife.VirtualHand.TrackedTasks
         public void Sample(int h,bool valid,Vector3[] fingers,float[] radii,Pose palm,double time,Vector3[] chain=null)
         {
             palms[h]=palm;
-            if(Mode<=2 && valid && chain!=null)
+            if(Mode<5 && valid && chain!=null)
             {
                 if(barriers[h]==null) barriers[h]=new TrackedBarriers(h);
                 barriers[h].Sample(palm,fingers,radii,chain);

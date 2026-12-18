@@ -123,7 +123,7 @@ namespace Neuralife.VirtualHand.TrackedTasks
                 if((p.Position-pos).sqrMagnitude>range*range) continue;
                 // A stationary hand must not back away as a free object falls or rolls
                 // against it. The PhysX contact, not the tracking stream, bears its load.
-                bool carried=p.Held && p.Holder==(SeatedHandSide)side;
+                bool carried=p.Held && (p.Holder==(SeatedHandSide)side || p.SecondHolder==(SeatedHandSide)side);
                 if(!carried && active && (pos-previous).sqrMagnitude<1e-10f && Quaternion.Angle(q,part.rotation)<.1f)
                     continue;
                 // Stop the sensor proxy at the near wall. Do not materialise inside

@@ -173,8 +173,17 @@ namespace Neuralife.VirtualHand
         [TestCase(true,false)]
         [TestCase(false,false)]
         [TestCase(true,true)]
-        public void InsertFromOutsideWithTwoHands(bool aligned,bool obstructed)
+        public void InsertFromOutsideWithTwoHands(bool aligned,bool obstructed) =>
+            ApproachCap(aligned,obstructed,false);
+
+        // The same full 72 mm stroke used to go through the blocking fingers.
+        [Test] public void OverdrivingBlockedPenStopsAtFingerAndLosesSupport() =>
+            ApproachCap(true,true,true);
+
+        void ApproachCap(bool aligned,bool obstructed,bool forcePastBlock)
         {
+            int firstBlock=-1;
+            bool slipped=false;
             desk.Select(3);
             var start=s.Pen.Initial;
             var high=start+Vector3.up*.09f;
@@ -187,14 +196,44 @@ namespace Neuralife.VirtualHand
                     otherTips:obstructed?Vector3.up*.055f:Vector3.left*.08f);
                 Input(1,at,Quaternion.identity,.0056f);
                 Sim();
-                if(step>6) Assert.True(s.Pen.Held && s.Cap.Held,$"{step} {s.StatusLine} {s.Pen.Position:F4} {s.Cap.Position:F4}");
+                if(obstructed)
+                {
+                    Assert.False(s.CapSeated);
+                    Assert.Less(s.CapInsertDepthM,.001f);
+                    if(s.InsertionBlocked && step>330 && firstBlock<0) firstBlock=step;
+                }
+                if(forcePastBlock && step>6 && !s.Pen.Held)
+                {
+                    Assert.True(s.Cap.Held && firstBlock>=0);
+                    if(!slipped)
+                    {
+                        Assert.True(s.InsertionBlocked);
+                        Assert.That(desk.Objects[0].ReleaseReason,Is.EqualTo("spring_drift"));
+                        Assert.Greater(desk.Objects[0].DriftMm,25);
+                    }
+                    slipped=true;
+                }
+                else if(step>6) Assert.True(s.Pen.Held && s.Cap.Held,$"{step} {s.StatusLine} {s.Pen.Position:F4} {s.Cap.Position:F4}");
             }
             for(int i=0;i<10;i++) Tick(start);
             for(int i=1;i<=90;i++) Tick(Vector3.Lerp(start,high,i/90f));
             for(int i=1;i<=230;i++) Tick(Vector3.Lerp(high,entry,i/230f));
             Assert.False(s.CapSeated);
-            for(int i=1;i<=72;i++) Tick(entry-Vector3.up*(.001f*i));
-            Assert.AreEqual(obstructed,s.InsertionBlocked,s.StatusLine);
+            for(int i=1;i<=72;i++)
+            {
+                // Stop the wrist after contact in the supported case. The
+                // independent overdrive case continues the original trajectory.
+                var y=firstBlock>=0 && !forcePastBlock ? firstBlock-330 : i;
+                Tick(entry-Vector3.up*(.001f*y));
+            }
+            if(obstructed) Assert.Greater(firstBlock,330);
+            if(forcePastBlock)
+            {
+                Assert.True(slipped && !s.Pen.Held);
+                Assert.Greater(desk.Objects[0].clearance[0],.0005f,"fallen pen must separate");
+                Assert.False(s.InsertionBlocked,"do not retain an obstruction after separation");
+            }
+            else Assert.AreEqual(obstructed,s.InsertionBlocked,s.StatusLine);
             Assert.AreEqual(aligned && !obstructed,s.CapSeated,s.StatusLine);
         }
 
@@ -341,6 +380,60 @@ namespace Neuralife.VirtualHand
                 for(int i=42;i>=0;i--) Tick(centre-Vector3.up*(i*.001f));
             }
         }
+        [TestCase(3)]
+        [TestCase(4)]
+        public void PassiveContactFollowsTrackingWithoutGrant(int mode)
+        {
+            desk.Select(mode);
+            var point=table.transform.position+Vector3.up*.30f;
+            Input(1,point,Quaternion.identity,.04f);
+            Sim();
+            var palm=GameObject.Find("Tracked palm 1");
+            var segment=GameObject.Find("Tracked digit 1/3");
+            Assert.True(palm && segment);
+            Assert.True(palm.GetComponent<BoxCollider>().enabled);
+            Assert.True(segment.GetComponent<CapsuleCollider>().enabled);
+            foreach(var item in s.ActiveProps) Assert.False(item.Held);
+            desk.Sample(1,false,tips,pads,Pose.identity,step*Dt);
+            Sim();
+            Assert.False(palm.activeSelf || segment.activeSelf);
+        }
+
+        [Test] public void TiltedCarryFailsEvenAfterLevelling()
+        {
+            desk.Select(4);
+            float maxTilt=0;
+            for(int i=0;i<355;i++)
+            {
+                float tilt=Mathf.Clamp(Mathf.Min(i-140,340-i)*.32f,0,32);
+                var q=Quaternion.AngleAxis(tilt,Vector3.forward);
+                var centre=s.Tray.Initial+Vector3.up*(.021f+Mathf.Clamp(i-10,0,120)*.0008f);
+                for(int h=0;h<2;h++)
+                    Input(h,centre+q*Vector3.right*(h==0?-.115f:.115f),q,.0058f);
+                Sim();
+                if(i==135) Assert.True(s.TrayCarriedByBothHands && s.Tray.Position.y>s.Tray.Initial.y+.07f);
+                maxTilt=Mathf.Max(maxTilt,Vector3.Angle(s.Tray.Rotation*Vector3.up,Vector3.up));
+                Assert.False(s.TrayDelivered);
+            }
+            Assert.Greater(maxTilt,BilateralTaskSuite.TraySpillTiltDeg);
+            Assert.True(s.TrayTiltedSpill);
+        }
+
+        [Test] public void LockedLidCannotBeLiftedOff()
+        {
+            desk.Select(2);
+            for(int i=0;i<80;i++)
+            {
+                Input(0,s.Jar.Initial,Quaternion.identity,.04f);
+                Input(1,s.Lid.Initial+Vector3.up*Mathf.Max(0,i-10)*.0008f,Quaternion.identity,.021f);
+                Sim();
+                if(i==9) Assert.True(s.Lid.Held && s.Jar.Held);
+                Assert.True(s.Threaded);
+                Assert.False(s.Unlocked || s.LidLiftedOff);
+                Assert.Less(s.RiseMm,40);
+            }
+        }
+
         [Test] public void LidRequiresTurnRegripsAndSeparateLift()
         {
             desk.Select(2);

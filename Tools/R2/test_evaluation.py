@@ -54,6 +54,17 @@ class Evaluation(unittest.TestCase):
         with self.assertRaises(ValueError):
             audit(rows+[rows[-1]])
 
+    def test_rotating_tray_local_displacement(self):
+        from inspect_sim import details
+        rows=[]
+        for step,(z,w,x,y) in enumerate([(0,1,1,2),(2**-.5,2**-.5,2,2)]):
+            rows.append(frame(step,physicsDt=.02,success=False,steadySteps=0,trayDrop=False,
+                              traySpill=False,position=dict(x=x,y=y,z=0),orientation=dict(x=0,y=0,z=z,w=w)))
+            rows.append(dict(step=step,id=611,position=dict(x=x-z*z*.1,y=y+.05-z*z*.1,z=0)))
+        result=details(4,rows)
+        self.assertAlmostEqual(result['cup_relative_travel_mm'],0)
+        self.assertEqual(result['support_s'],[.04,.04])
+
     def test_clock(self):
         with self.assertRaises(ValueError):
             score([frame(1),frame(2,observedAt=0.)],[label(2,visible_contact_step='1')])

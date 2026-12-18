@@ -154,7 +154,9 @@ namespace Neuralife.VirtualHand.TrackedTasks
         public bool CapSeated;
         public bool InsertionBlocked {get; private set;}
         public static bool ShaftClear(float minGapM) =>
-            !float.IsInfinity(minGapM) && minGapM>=-.0005f;
+            // The passive finger collider can stop the shaft at zero gap.
+            // A blocked entrance does not require visible penetration.
+            !float.IsInfinity(minGapM) && minGapM>.0005f;
 
         // ---- task 5: carry tray ----
         public BilateralProp Tray;
