@@ -13,6 +13,8 @@ namespace Neuralife.VirtualHand
         bool _paused;
         internal long DynamicSequence, RenderSequence, Epoch;
         internal bool LeftFresh,RightFresh;
+        // Unity callback receipt time, never the device capture time.
+        internal double DynamicAt { get; private set; } = -1;
         bool _reportedLeft;
         bool _reportedRight;
 
@@ -52,6 +54,7 @@ namespace Neuralife.VirtualHand
                 _subsystem.updatedHands -= ReadHands;
             Epoch++;
             LeftFresh=RightFresh=false;
+            DynamicAt=-1;
             Left.Clear();
             Right.Clear();
             _reportedLeft = _reportedRight = false;
@@ -73,7 +76,7 @@ namespace Neuralife.VirtualHand
             LeftFresh=subsystem.leftHand.isTracked && (flags & XRHandSubsystem.UpdateSuccessFlags.LeftHandJoints)!=0;
             RightFresh=subsystem.rightHand.isTracked && (flags & XRHandSubsystem.UpdateSuccessFlags.RightHandJoints)!=0;
 
-            double now = Time.realtimeSinceStartupAsDouble;
+            double now = DynamicAt = Time.realtimeSinceStartupAsDouble;
             ReadHand(subsystem.leftHand, Left, flags, XRHandSubsystem.UpdateSuccessFlags.LeftHandJoints, now);
             ReadHand(subsystem.rightHand, Right, flags, XRHandSubsystem.UpdateSuccessFlags.RightHandJoints, now);
             if (!_reportedLeft && Left.IsTracked)

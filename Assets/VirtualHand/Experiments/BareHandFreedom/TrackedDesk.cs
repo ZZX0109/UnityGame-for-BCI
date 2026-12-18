@@ -927,7 +927,8 @@ namespace Neuralife.VirtualHand.TrackedTasks
             public long deviceSequence=-1;
             public string releaseReason;
             public int attempt,cuts,crossLeft,crossRight;
-            public double observedAt;
+            public double observedAt,dynamicAt;
+            public bool stale;
             public float anchorDriftMm,turns,insertMm;
             public bool fresh,scorePaused,trackedLeft,trackedRight,traySpill,trayDrop;
             public bool flowing,onTarget,success,oppositeHandBlocked,streamBlocked;
@@ -986,10 +987,17 @@ namespace Neuralife.VirtualHand.TrackedTasks
         string status;
         internal long DynamicSequence=-1,LeftSequence=-1,RightSequence=-1,Epoch=-1;
         internal bool Diagnostics;
-        public void Step(int step,bool fresh,double now=double.NaN)
+        internal static bool Recent(double received,double now) =>
+            received>=0 && now>=received && now<received+.045;
+
+        public void Step(int step,bool fresh,double now=double.NaN,double dynamicAt=double.NaN)
         {
-            if(fresh && !double.IsNaN(now)) lastFresh=now;
-            bool stale=!fresh && (lastFresh<0 || double.IsNaN(now) || now<lastFresh || now-lastFresh>=.045);
+            // Synthetic calls without a Dynamic timestamp use the fixture
+            // clock. Live FixedUpdate always supplies the XR callback time.
+            bool stamped=!double.IsNaN(dynamicAt);
+            if(stamped) lastFresh=dynamicAt;
+            else if(fresh) lastFresh=now;
+            bool stale=(stamped || !fresh) && !Recent(lastFresh,now);
             bool recovering=false;
             if(fresh)
             {
@@ -998,7 +1006,7 @@ namespace Neuralife.VirtualHand.TrackedTasks
             bool blocked=true,oppositeHandBlocked=false;
             foreach(var c in objects)
             {
-                if(!fresh && !double.IsNaN(now)) c.ExpireRecovery(now);
+                if((!fresh || stale) && !double.IsNaN(now)) c.ExpireRecovery(now);
                 c.Drive(c.item==Suite.Lid && Suite.Threaded);
                 recovering|=c.item.Held && c.Phase==Contact.GripPhase.Recovering;
                 c.ShowSupport();
@@ -1029,6 +1037,7 @@ namespace Neuralife.VirtualHand.TrackedTasks
                 var p=c.item;
                 log.WriteLine(JsonUtility.ToJson(new Entry{step=step,mode=Mode,id=p.Id,owner=p.Held?(int)p.Holder.Value:-1,
                     attempt=Attempt,crossLeft=c.crossMask[0],crossRight=c.crossMask[1],fresh=fresh,observedAt=double.IsNaN(now)?-1:now,
+                    dynamicAt=stamped?dynamicAt:-1,stale=stale,
                     scorePaused=ScorePaused,oppositeHandBlocked=oppositeHandBlocked,streamBlocked=Suite.StreamBlocked,trackedLeft=tracked[0],trackedRight=tracked[1],anchorDriftMm=c.DriftMm,
                     axisErrorMm=Suite.AxisErrorMm,riseMm=Suite.RiseMm,physicsDt=Time.fixedDeltaTime,
                     tiltDeg=Mode==4?Vector3.Angle(Suite.Tray.Rotation*Vector3.up,-Physics.gravity):Suite.JugTilt,

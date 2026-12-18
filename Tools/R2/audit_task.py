@@ -72,6 +72,9 @@ def audit(rows):
                         if x in r and r[x]>last.get(x,0)+1e-5: bad.append([x,k])
                 steps[k]=r
                 last=r
+            elif any(steps[k].get(field)!=r.get(field) for field in
+                     ('observedAt','dynamicAt','dynamicSequence','fresh','stale','scorePaused')):
+                bad.append(['inconsistent_step_clock',k,obj])
             if r['owner']>=0:
                 if r.get('grip')=='Recovering':
                     recovery+=1
@@ -93,6 +96,28 @@ def audit(rows):
         def pct(x): return round(float(np.percentile(x,95)),3) if len(x) else None
         times=[x['observedAt'] for x in steps.values() if x['fresh'] and x['observedAt']>=0]
         if any(t2<t1 for t1,t2 in zip(times,times[1:])): bad.append(['clock_reversal',-1])
+        # Dynamic is the Unity XR callback, not a headset capture clock.
+        # Count a repeated observation as older, never as a new sensor frame.
+        ages=[]
+        previous_stamp=None
+        stale_steps=0 if all('stale' in s for s in steps.values()) else None
+        for s in steps.values():
+            if s.get('stale'):
+                if stale_steps is not None: stale_steps+=1
+                if not s['scorePaused'] or s.get('flowing'):
+                    bad.append(['activity_on_stale_tracking',s['step']])
+            stamp=s.get('dynamicAt',-1)
+            if stamp==-1: continue
+            age=s['observedAt']-stamp
+            if not math.isfinite(age) or age<0 or stamp<0:
+                bad.append(['invalid_dynamic_clock',s['step']])
+            elif previous_stamp is not None and stamp<previous_stamp:
+                bad.append(['dynamic_clock_reversed',s['step']])
+            elif s['observedAt']>=stamp+.045 and not s.get('stale'):
+                bad.append(['unmarked_old_tracking',s['step']])
+            elif stamp!=previous_stamp and s['fresh'] and not s.get('stale'):
+                ages.append(age*1000)
+            previous_stamp=stamp
         fresh=[s for s in steps.values() if s['fresh']]
         loss={side:sum(not r['tracked'+side] for r in fresh) / len(fresh)
               if fresh and all('tracked'+side in r for r in fresh) else None for side in ('Left','Right')}
@@ -109,6 +134,7 @@ def audit(rows):
             previous=k
         result.append(dict(fresh_step_loss_fraction=loss,overlap_steps=len(overlap_steps),
                longest_any_proxy_overlap_ms=longest,attempt=attempt,mode=mode,source=rs[0].get('source','unknown'),steps=len(steps),
+               stale_steps=stale_steps,dynamic_to_fixed_ms_p95=pct(ages),dynamic_to_fixed_n=len(ages),
                stream_blocked_steps=len(stream_steps) if stream_measured==len(rs) else None,
                opposite_hand_blocked_steps=len(blocked_steps) if len(measured_steps)==len(steps) else None,
                paused_steps=sum(bool(s['scorePaused']) for s in steps.values()),task_success=success,

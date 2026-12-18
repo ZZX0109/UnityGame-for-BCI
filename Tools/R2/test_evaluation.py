@@ -55,6 +55,25 @@ class Evaluation(unittest.TestCase):
         del rows[0]['streamBlocked']
         self.assertIsNone(audit(rows)['trials'][0]['stream_blocked_steps'])
 
+    def test_dynamic_clock_does_not_count_reused_samples_as_new(self):
+        from audit_task import audit
+        rows=[frame(i,anchorDriftMm=0,dynamicAt=.01,fresh=i==1,
+                    stale=i==3,scorePaused=i==3) for i in (1,2,3)]
+        t=audit(rows)['trials'][0]
+        self.assertEqual((t['stale_steps'],t['dynamic_to_fixed_n'],t['dynamic_to_fixed_ms_p95']),(1,1,10.))
+        self.assertEqual(t['violations'],[])
+        rows[1].update(fresh=True)
+        self.assertEqual(audit(rows)['trials'][0]['dynamic_to_fixed_n'],1)
+        rows[1].update(dynamicAt=.005)
+        self.assertIn(['dynamic_clock_reversed',2],audit(rows)['trials'][0]['violations'])
+        rows[1].update(dynamicAt=.01)
+        rows[2].update(scorePaused=False)
+        self.assertIn(['activity_on_stale_tracking',3],audit(rows)['trials'][0]['violations'])
+        rows[2].update(stale=False)
+        self.assertIn(['unmarked_old_tracking',3],audit(rows)['trials'][0]['violations'])
+        rows[2].update(dynamicAt=.10)
+        self.assertIn(['invalid_dynamic_clock',3],audit(rows)['trials'][0]['violations'])
+
     def test_interval_samples(self):
         from audit_task import audit
         rows=[frame(i,anchorDriftMm=0) for i in range(4)]

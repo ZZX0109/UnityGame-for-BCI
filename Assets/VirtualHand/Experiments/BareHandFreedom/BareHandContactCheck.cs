@@ -440,16 +440,32 @@ namespace Neuralife.VirtualHand
             double now=Time.realtimeSinceStartupAsDouble;
             bool l=Source.LeftFresh && Timely(Source.Left,now);
             bool r=Source.RightFresh && Timely(Source.Right,now);
-            if(!moved && l==leftValid && r==rightValid && last==Source.DynamicSequence) { training?.Step(step,false,now); Drive(); return; }
+            // A stalled physics loop can receive an old Dynamic sample for
+            // the first time. Never renew its age at the point of consumption.
+            bool expired=training!=null && !TrackedTasks.TrackedDesk.Recent(Source.DynamicAt,now);
+            if(expired && !moved)
+            {
+                // Process losses immediately, never acquire from an old pose
+                // or drop the opposite hand just because one side timed out.
+                l &= leftValid;
+                r &= rightValid;
+                training.DynamicSequence=Source.DynamicSequence;
+            }
+            if(!moved && l==leftValid && r==rightValid && (last==Source.DynamicSequence || expired))
+            {
+                training?.Step(step,false,now,Source.DynamicAt);
+                Drive();
+                return;
+            }
             last=Source.DynamicSequence; leftValid=l;rightValid=r;
-            Probe(0,Source.Left,Source.Right,l&&!moved,r&&!moved);
-            Probe(1,Source.Right,Source.Left,r&&!moved,l&&!moved);
+            if(!expired || moved || !l) Probe(0,Source.Left,Source.Right,l&&!moved,r&&!moved);
+            if(!expired || moved || !r) Probe(1,Source.Right,Source.Left,r&&!moved,l&&!moved);
             if(training!=null){
                 training.DynamicSequence=Source.DynamicSequence;
                 training.LeftSequence=Source.Left.Sequence;
                 training.RightSequence=Source.Right.Sequence;
                 training.Epoch=originId+Source.Epoch;
-                training.Step(step,true,now);
+                training.Step(step,true,now,Source.DynamicAt);
             }
             Drive();
             if(step%50==0) writer.Flush();

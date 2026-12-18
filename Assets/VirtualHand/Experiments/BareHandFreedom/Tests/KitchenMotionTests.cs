@@ -228,6 +228,73 @@ namespace Neuralife.VirtualHand
                     BareHandContactCheck.TrainingRadius(i,.081f,0f));
         }
 
+        [Test]
+        public void PhysicsDelayDoesNotRenewDynamicReceipt()
+        {
+            Assert.False(TrackedDesk.Recent(1.02,1));
+            Assert.False(TrackedDesk.Recent(double.NaN,1));
+            Assert.False(TrackedDesk.Recent(1,1.045));
+            desk.Step(step++,true,1.040,1);
+            Assert.False(desk.ScorePaused);
+            desk.Step(step++,false,1.060,1);
+            Assert.True(desk.ScorePaused,"age is 60 ms since Dynamic, not 20 since FixedUpdate");
+            desk.Step(step++,true,1.080,1.030);
+            Assert.True(desk.ScorePaused,"late first consumption");
+            desk.Step(step++,true,1.100,1.089);
+            Assert.False(desk.ScorePaused);
+        }
+
+        [TestCase(30,40)] [TestCase(60,40)] [TestCase(90,40)]
+        [TestCase(30,80)] [TestCase(60,80)] [TestCase(90,80)]
+        [TestCase(30,160)] [TestCase(60,160)] [TestCase(90,160)]
+        public void GripClockAtFixedCadence(int hz,int gapMs)
+        {
+            // The latest Dynamic callback is consumed once per 20 ms tick.
+            // Simulate silence after t=200 ms through the end of the gap.
+            int last=-1,acquired=-1,released=-1,paused=-1;
+            var frame=new BareHandJointFrame();
+            var c=s.Cup;
+            bool valid=false;
+            for(int ms=0;ms<=520;ms+=20)
+            {
+                int index=ms*hz/1000;
+                // Do not replay a frame that would have fallen inside the outage.
+                if(index*1000<=(200+gapMs)*hz) index=Math.Min(index,200*hz/1000);
+                double now=ms/1000d,receipt=index/(double)hz;
+                if(last!=index)
+                {
+                    frame.BeginFrame(receipt);
+                    for(int j=0;j<BareHandJointFrame.JointCount;j++)
+                        frame.SetJoint(UnityEngine.XR.Hands.XRHandJointIDUtility.FromIndex(j),Pose.identity);
+                }
+                bool timely=BareHandContactCheck.Timely(frame,now);
+                bool fresh=last!=index || timely!=valid;
+                if(fresh)
+                {
+                    if(!timely) desk.Sample(0,false,tips,pads,Pose.identity,now);
+                    else Input(0,c.Initial,c.InitialRotation,c.Size.z*.5f+
+                        (receipt<.080 || receipt>=.420 ? .020f : -.003f));
+                }
+                desk.DynamicSequence=index;
+                desk.Step(step++,fresh,now,receipt);
+                Physics.Simulate(Dt);
+                if(c.Held && acquired<0) acquired=ms;
+                if(!c.Held && acquired>=0 && released<0) released=ms;
+                if(desk.ScorePaused && paused<0) paused=ms;
+                if(released>=0) Assert.False(c.Held,"no re-grip until withdrawal");
+                Assert.False(s.Flowing || s.PourSuccess);
+                last=index;
+                valid=timely;
+            }
+            Assert.That(acquired,Is.InRange(100,160));
+            // At 30 Hz a 40 ms gap drops the 233 ms update. The next
+            // eligible one is 267 ms and FixedUpdate sees it at 280 ms.
+            Assert.AreEqual(gapMs>45 || hz==30 ? 260 : -1,paused);
+            if(gapMs>=150) Assert.AreEqual(360,released);
+            else Assert.That(released,Is.InRange(420,480));
+            Debug.Log($"Clock fixture {hz} Hz gap={gapMs} acquire={acquired} pause={paused} release={released} ms");
+        }
+
         [Test] public void StaleStepPausesAndNewSampleResumes()
         {
             for(int i=0;i<10;i++) Move(s.Cup,s.Jug,s.Jug.Initial);
