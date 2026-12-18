@@ -28,6 +28,57 @@ class ScopeTests(unittest.TestCase):
         scope.expire(2.)
         self.assertEqual(scope.state,'DISCONNECTED')
 
+    def test_duplicate_cannot_refill_entire_window_or_rewind(self):
+        from eeg_simulator import CHANNELS_32
+        x,v,*_=self.source()
+        p=_packet('s',0,0,250,list(CHANNELS_32),x[:250],v[:250])
+        scope=Scope()
+        scope.ingest(p,1.)
+        self.assertIsNotNone(scope.view)
+        for change in ({},{'first_sample':250},{'sequence':1}):
+            scope.ingest({**p,**change},1.1)
+            self.assertEqual(scope.state,'REPLAY')
+            self.assertIsNone(scope.view)
+            self.assertEqual(scope.next,(1,250))
+        scope.ingest({**p,'playback_id':'second'},2.)
+        self.assertIsNotNone(scope.view)
+        scope.ingest(p,2.1)
+        self.assertEqual(scope.last,2.)
+        scope.expire(2.55)
+        self.assertEqual(scope.state,'DISCONNECTED')
+        scope.ingest({**p,'playback_id':'second'},2.6)
+        self.assertIsNone(scope.view)
+
+    def test_restarting_same_file_creates_separate_playbacks(self):
+        import json
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        from eeg_simulator import stream_dataset, CHANNELS_32
+        x,v,*_=self.source()
+        with TemporaryDirectory() as tmp, patch('eeg_simulator.socket.socket') as factory:
+            path=Path(tmp)/'signal.npz'
+            np.savez(path,signal_uv=x[:50],valid=v[:50],sample_rate_hz=250,
+                     channels=CHANNELS_32,session_id='same')
+            args=SimpleNamespace(input=path,host='127.0.0.1',port=9100,chunk_samples=25,speed=0)
+            stream_dataset(args)
+            stream_dataset(args)
+            packets=[json.loads(c.args[0]) for c in factory.return_value.sendto.call_args_list]
+            self.assertEqual([p['sequence'] for p in packets],[0,1,0,1])
+            self.assertEqual({p['session_id'] for p in packets},{'same'})
+            ids=[p['playback_id'] for p in packets]
+            self.assertEqual(ids[::2],ids[1::2])
+            self.assertNotEqual(ids[0],ids[2])
+
+    def test_time_reversal(self):
+        scope=Scope()
+        data=self.source()
+        self.feed(scope,data,2)
+        self.feed(scope,data,1)
+        self.assertEqual(scope.state,'INVALID')
+        self.assertEqual(scope.next,(3,75))
+
     def test_faults(self):
         for kind in ('flat','disconnect','clench','motion','cable'):
             scope=Scope()
@@ -37,6 +88,26 @@ class ScopeTests(unittest.TestCase):
                 self.feed(scope,data,i)
                 observed.add(scope.state)
             self.assertTrue({'INVALID','FLAT'}&observed,kind)
+
+    def test_rest_carry_is_distinct_from_a_new_activation(self):
+        from gate_compare import rest_activity
+        truth=np.array(['CLOSE','REST','REST','REST','REST','OPEN','REST'])
+        pred=np.array(['CLOSE','CLOSE','CLOSE','REST','OPEN','OPEN','CLOSE'])
+        self.assertEqual(rest_activity(truth,pred,50),
+                         dict(rest_windows=5,active_in_rest=4,carry_in_events=1,
+                              active_in_rest_s=.8,active_rest_fraction=.8))
+        self.assertIsNone(rest_activity(truth[:1],pred[:1],50)['active_rest_fraction'])
+
+    def test_rest_veto_never_reads_future_samples(self):
+        from gate_compare import recent_mu, MOTOR
+        x=np.zeros((250,32))
+        x[:,MOTOR[0]]=8*np.sin(2*np.pi*10*np.arange(250)/250)
+        ends=np.array([100,125,150])
+        self.assertTrue(np.allclose(recent_mu(x,ends),8))
+        x[150:]=np.nan
+        self.assertTrue(np.allclose(recent_mu(x,ends),8))
+        with self.assertRaises(ValueError):
+            recent_mu(x,np.array([99]))
 
     def test_invalid(self):
         s=Scope()

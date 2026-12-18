@@ -300,11 +300,14 @@ def stream_dataset(args: argparse.Namespace) -> None:
     destination = (args.host, args.port)
     sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     started = time.perf_counter()
+    playback_id = uuid.uuid4().hex
     sequence = 0
     try:
         for begin in range(0, len(signal), chunk):
             end = min(len(signal), begin + chunk)
-            payload = json.dumps(_packet(session_id, sequence, begin, sample_rate, channels, signal[begin:end], valid[begin:end]), separators=(",", ":")).encode("utf-8")
+            packet = _packet(session_id, sequence, begin, sample_rate, channels, signal[begin:end], valid[begin:end])
+            packet["playback_id"] = playback_id
+            payload = json.dumps(packet, separators=(",", ":")).encode("utf-8")
             if len(payload) > 60_000:
                 raise ValueError("UDP packet exceeds safe size; reduce --chunk-samples")
             sock.sendto(payload, destination)

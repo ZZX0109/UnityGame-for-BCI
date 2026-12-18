@@ -31,7 +31,44 @@ def features(x,valid,window,hop):
     return ends,clean,y
 
 
-def evaluate(model,cal,data,n,h,entry,exit_score,hits):
+def rest_activity(truth,result,hop):
+    """Endpoint windows on the decision grid, not wall time or event labels."""
+    rest=truth=='REST'
+    moving=np.isin(result,['OPEN','CLOSE'])
+    active=rest & moving
+    prior=np.r_[False,moving[:-1]]
+    carried=active & prior & np.r_[False,~rest[:-1]] & (result==np.roll(result,1))
+    return dict(rest_windows=int(rest.sum()),active_in_rest=int(active.sum()),
+                carry_in_events=int(carried.sum()),active_in_rest_s=float(active.sum()*hop/FS),
+                active_rest_fraction=float(active.sum()/rest.sum()) if rest.any() else None)
+
+
+def recent_mu(x,ends):
+    """Causal 400 ms C3 amplitude at the synthetic generator's 10 Hz."""
+    length=FS*2//5
+    if np.any(ends<length) or np.any(ends>len(x)):
+        raise ValueError('incomplete trailing window')
+    windows=np.lib.stride_tricks.sliding_window_view(x[:,MOTOR[0]],length)[ends-length]
+    wave=np.exp(-2j*np.pi*10*np.arange(length)/FS)
+    return (2/length)*np.abs(windows@wave)
+
+
+def calibrate_rest(data):
+    x,valid,truth=data
+    ends=np.arange(FS*2//5,len(x)+1,FS//5)
+    pure=np.lib.stride_tricks.sliding_window_view(valid,FS*2//5)[ends-FS*2//5].all(1)
+    pure &= truth[ends-1]==truth[ends-FS*2//5]
+    amp=recent_mu(x,ends)
+    medians=[]
+    for label in ('OPEN','CLOSE','REST'):
+        v=amp[pure & np.isfinite(amp) & (truth[ends-1]==label)]
+        if not len(v): raise ValueError('missing calibration class')
+        medians.append(float(np.median(v)))
+    if medians[-1]<=max(medians[:2]): raise ValueError('no synthetic rest separation')
+    return (medians[-1]+max(medians[:2]))/2
+
+
+def evaluate(model,cal,data,n,h,entry,exit_score,hits,*,diagnostics=None,rest_uv=None):
     x,valid,y=data
     ends,good,features_=features(x,valid,n,h)
     scores=cal.predict_proba(model.decision_function(features_))
@@ -40,13 +77,18 @@ def evaluate(model,cal,data,n,h,entry,exit_score,hits):
     pending=''
     count=0
     next_allowed=0
-    for tick,row,ok in zip(ends,scores,good,strict=True):
+    veto=recent_mu(x,ends)>=rest_uv if rest_uv is not None else np.zeros(len(ends),bool)
+    for tick,row,ok,rest in zip(ends,scores,good,veto,strict=True):
         idx=row.argmax()
         label=cal.classes_[idx]
         if not ok:
             last='STOP'
             count=0
             next_allowed=tick+FS//2
+        elif rest:
+            # A veto can end a command but never start one or hide a fault.
+            count=0
+            last='REJECT'
         elif label==last and row[idx]>=exit_score:
             count=0
         elif label=='REST':
@@ -65,6 +107,8 @@ def evaluate(model,cal,data,n,h,entry,exit_score,hits):
         out.append(last)
     result=np.array(out)
     truth=y[ends-1]
+    if diagnostics is not None:
+        diagnostics.update(rest_activity(truth,result,h))
     moving=np.isin(result,['OPEN','CLOSE'])
     starts=moving & (result!=np.concatenate((['REST'],result[:-1])))
     return np.array([(truth=='CLOSE').sum(),((truth=='CLOSE')&(result=='CLOSE')).sum(),
@@ -102,10 +146,32 @@ def run():
     _,args,_,model,cal=max(choices,key=lambda x:x[0])
     cases={'normal':stream(16),'long_rest':stream(17,rest=55)}
     cases.update({kind:stream(18,kind) for kind in ('clench','cable','motion','flat','disconnect')})
-    test={k:score(evaluate(model,cal,d,*args)) for k,d in cases.items()}
+    test={}
+    for name,data in cases.items():
+        details={}
+        test[name]={**score(evaluate(model,cal,data,*args,diagnostics=details)),**details}
     if any(r['invalid_active'] for r in test.values()):
         raise AssertionError('invalid command')
-    return dict(synthetic_only=True,fs=FS,development=[c[:3] for c in choices],selected=args,test=test)
+    # Compare a frozen, generator-specific veto on disjoint seeds. No
+    # optimization on the historical regression or on these paired outputs.
+    threshold=calibrate_rest(calibration)
+    pairs={}
+    for seed in range(19,25):
+        data=stream(seed)
+        pair=pairs[seed]={}
+        for label,limit in (('baseline',None),('veto',threshold)):
+            details={}
+            metrics=score(evaluate(model,cal,data,*args,diagnostics=details,rest_uv=limit))
+            pair[label]={**metrics,**details}
+    veto_faults={}
+    for kind,data in cases.items():
+        if kind in ('normal','long_rest'): continue
+        metrics=score(evaluate(model,cal,data,*args,rest_uv=threshold))
+        if metrics['invalid_active'] or metrics['stop_windows']!=test[kind]['stop_windows']:
+            raise AssertionError('veto changed the fault path')
+        veto_faults[kind]=metrics
+    return dict(synthetic_only=True,fs=FS,development=[c[:3] for c in choices],selected=args,test=test,
+                veto_calibration_seed=13,veto_uv=threshold,paired=pairs,veto_faults=veto_faults)
 
 
 if __name__=='__main__':

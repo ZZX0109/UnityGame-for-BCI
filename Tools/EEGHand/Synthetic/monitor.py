@@ -27,6 +27,8 @@ class Scope:
     def __init__(self, seconds=1):
         self.seconds=seconds
         self.session=None
+        self.retired=set()
+        self.clock=None
         self.reject('WAITING')
 
     def reject(self, state):
@@ -37,6 +39,12 @@ class Scope:
 
     def ingest(self, p, now):
         try:
+            if (not isinstance(now,(float,int)) or not np.isfinite(now) or now<0 or
+                    self.clock is not None and now<self.clock):
+                raise ValueError()
+            play=p.get('playback_id',p['session_id'])
+            if not isinstance(play,str) or not play:
+                raise ValueError()
             names=p['channel_names']
             fs,seq,first=p['sample_rate_hz'],p['sequence'],p['first_sample']
             if (p['schema']!=SCHEMA or p['synthetic'] is not True or
@@ -51,7 +59,18 @@ class Scope:
                 not 0<len(x)<=fs or not np.isfinite(x).all() or
                 abs(x).max()>=150 or any(type(v)!=int or v!=1 for v in valid)):
                 raise ValueError()
-            identity=(p['session_id'],fs,tuple(names))
+            identity=(p['session_id'],fs,tuple(names),play)
+            # Never restart from a delayed packet. Keep this watermark even
+            # after invalid frames or disconnect have cleared the FFT window.
+            if play in self.retired:
+                return
+            if self.session is not None and play==self.session[3]:
+                if self.session!=identity or seq<self.next[0] or first<self.next[1]:
+                    self.reject('REPLAY')
+                    return
+            elif self.session is not None:
+                self.retired.add(self.session[3])
+            self.clock=now
             if self.session is not None and (self.session!=identity or self.next!=(seq,first)
                     or self.last is None or not 0<=now-self.last<=.5):
                 self.reject('GAP')
