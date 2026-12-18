@@ -45,6 +45,8 @@ def audit(rows):
         measured_steps=set()
         stream_steps=set()
         stream_measured=0
+        interrupted_steps=0
+        tracked_pour=mode==0 and all('trackedLeft' in r and 'trackedRight' in r for r in rs)
         for r in rs:
             k=r['step']; obj=r['id']
             if (k,obj) in seen: raise ValueError('Duplicate step/object, split sessions')
@@ -61,7 +63,19 @@ def audit(rows):
                     stream_steps.add(k)
                     if not r['scorePaused'] or r.get('flowing'):
                         bad.append(['stream_occluded_during_pour',k,obj])
+            if tracked_pour and not success and k not in steps:
+                # One Dynamic hand can remain fresh after the other one is lost.
+                # Ignore pre-grasp setup and completed trials.
+                missing=not (r['trackedLeft'] and r['trackedRight'])
+                started=(r.get('flowing') or r.get('receivedMl',0)>0 or r.get('spilledMl',0)>0 or
+                         (steps and last.get('flowing')))
+                if missing and started:
+                    interrupted_steps+=1
+                    if r.get('flowing') or not r['scorePaused']:
+                        bad.append(['activity_on_missing_hand',k])
             if r.get('success') and not success:
+                if interrupted_steps:
+                    bad.append(['score_after_hand_loss',k])
                 if r['scorePaused']: bad.append(['score_during_pause',k])
                 success=True
             if k not in steps:
@@ -75,6 +89,9 @@ def audit(rows):
             elif any(steps[k].get(field)!=r.get(field) for field in
                      ('observedAt','dynamicAt','dynamicSequence','fresh','stale','scorePaused')):
                 bad.append(['inconsistent_step_clock',k,obj])
+            if tracked_pour and steps[k] is not r and any(steps[k].get(field)!=r.get(field) for field in
+                    ('trackedLeft','trackedRight','flowing','receivedMl','spilledMl','success')):
+                bad.append(['inconsistent_pour_state',k,obj])
             if r['owner']>=0:
                 if r.get('grip')=='Recovering':
                     recovery+=1
@@ -135,6 +152,7 @@ def audit(rows):
         result.append(dict(fresh_step_loss_fraction=loss,overlap_steps=len(overlap_steps),
                longest_any_proxy_overlap_ms=longest,attempt=attempt,mode=mode,source=rs[0].get('source','unknown'),steps=len(steps),
                stale_steps=stale_steps,dynamic_to_fixed_ms_p95=pct(ages),dynamic_to_fixed_n=len(ages),
+               missing_hand_pour_steps=interrupted_steps if tracked_pour else None,
                stream_blocked_steps=len(stream_steps) if stream_measured==len(rs) else None,
                opposite_hand_blocked_steps=len(blocked_steps) if len(measured_steps)==len(steps) else None,
                paused_steps=sum(bool(s['scorePaused']) for s in steps.values()),task_success=success,

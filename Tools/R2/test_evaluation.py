@@ -40,7 +40,24 @@ class Evaluation(unittest.TestCase):
         rows[2].update(spilledMl=4.4)
         rows[3].update(flowing=True)
         self.assertEqual(audit(rows)['trials'][0]['violations'],
-                         [['spilledMl',2],['opposite_hand_during_pour',2,602]])
+                         [['spilledMl',2],['opposite_hand_during_pour',2,602],
+                          ['inconsistent_pour_state',2,602]])
+
+    def test_one_fresh_hand_cannot_sustain_or_validate_pour(self):
+        from audit_task import audit
+        for lost in ('trackedLeft','trackedRight'):
+            rows=[frame(i,mode=0,id=obj,anchorDriftMm=0,receivedMl=140.8,flowing=i==1,
+                        scorePaused=i==2,**{lost:i!=2}) for i in (1,2,3) for obj in (601,602)]
+            trial=audit(rows)['trials'][0]
+            self.assertEqual((trial['missing_hand_pour_steps'],trial['violations']),(1,[]))
+            for r in rows[2:4]:
+                r.update(flowing=True,scorePaused=False)
+            for r in rows[4:]:
+                r.update(success=True)
+            self.assertEqual(audit(rows)['trials'][0]['violations'],
+                             [['activity_on_missing_hand',2],['score_after_hand_loss',3]])
+            del rows[0][lost]
+            self.assertIsNone(audit(rows)['trials'][0]['missing_hand_pour_steps'])
 
     def test_stream_guard_is_distinct_from_opposite_hand(self):
         from audit_task import audit
@@ -51,7 +68,8 @@ class Evaluation(unittest.TestCase):
         rows[2].update(validFlowSeconds=.02)
         rows[3].update(flowing=True)
         self.assertEqual(audit(rows)['trials'][0]['violations'],
-                         [['validFlowSeconds',2],['stream_occluded_during_pour',2,602]])
+                         [['validFlowSeconds',2],['stream_occluded_during_pour',2,602],
+                          ['inconsistent_pour_state',2,602]])
         del rows[0]['streamBlocked']
         self.assertIsNone(audit(rows)['trials'][0]['stream_blocked_steps'])
 

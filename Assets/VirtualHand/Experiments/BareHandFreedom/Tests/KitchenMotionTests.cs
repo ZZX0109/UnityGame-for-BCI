@@ -117,7 +117,10 @@ namespace Neuralife.VirtualHand
             Assert.False(Across(-.02f));
         }
 
-        void PourMotion(bool aligned,bool freeze,bool obstruct=false,bool cover=false)
+        [TestCase(0)] [TestCase(1)]
+        public void OneHandLostMidPour(int hand) => PourMotion(true,false,lostHand:hand);
+
+        void PourMotion(bool aligned,bool freeze,bool obstruct=false,bool cover=false,int lostHand=-1)
         {
             var from=s.Jug.Initial;
             var above=from+Vector3.up*.155f;
@@ -131,6 +134,30 @@ namespace Neuralife.VirtualHand
             {
                 Tick(destination,64);
                 if(i==24 && aligned) capturePour?.Invoke();
+                if(lostHand>=0 && i==24)
+                {
+                    var lost=lostHand==0?s.Cup:s.Jug;
+                    var other=lostHand==0?s.Jug:s.Cup;
+                    Assert.True(s.Flowing && s.OnTarget && lost.Held && other.Held);
+                    float volume=s.MilkInCupL;
+                    for(int k=0;k<6;k++)
+                    {
+                        for(int h=0;h<2;h++)
+                        {
+                            if(h==lostHand) desk.Sample(h,false,tips,pads,Pose.identity,step*Dt);
+                            else if(h==0) Input(0,s.Cup.Initial,s.Cup.InitialRotation,s.Cup.Size.z*.5f-.004f);
+                            else Input(1,destination,s.Jug.InitialRotation*Quaternion.Euler(0,0,64),
+                                s.Jug.Size.z*.5f-.004f,2);
+                        }
+                        Sim();
+                        Assert.False(lost.Held || s.PourSuccess || s.Flowing || s.GuideVisible);
+                        Assert.True(desk.ScorePaused && s.PourInterrupted,s.StatusLine);
+                        Assert.Zero(lost.SupportMask);
+                        Assert.True(other.Held,"lost the tracked side on the same callback");
+                        Assert.AreEqual(volume,s.MilkInCupL);
+                    }
+                    return;
+                }
                 if(cover && i==24)
                 {
                     Assert.True(s.Flowing && s.OnTarget);
@@ -417,6 +444,33 @@ namespace Neuralife.VirtualHand
                 Assert.False(s.TrayDelivered);
             }
             Assert.AreEqual(!sameEnd,s.TrayDropped);
+        }
+
+        [TestCase(0)] [TestCase(1)]
+        public void FastCloseRequiresSupportAndWithdrawalAfterLoss(int hand)
+        {
+            var p=hand==0?s.Cup:s.Jug;
+            void Close(float clearance)
+            {
+                Input(hand,p.Initial,p.InitialRotation,p.Size.z*.5f+clearance);
+                Sim();
+            }
+            Close(.025f);
+            Close(-.003f);
+            Assert.False(p.Held,"A single 28 mm approach cannot grant ownership");
+            for(int k=0;k<4;k++) Close(-.003f);
+            Assert.True(p.Held);
+            desk.Sample(hand,false,tips,pads,Pose.identity,step*Dt);
+            Sim();
+            Assert.False(p.Held);
+            for(int k=0;k<5;k++)
+            {
+                Close(-.003f);
+                Assert.False(p.Held,"Recovery inside the wall is not a new grasp");
+            }
+            Close(.025f);
+            for(int k=0;k<5;k++) Close(-.003f);
+            Assert.True(p.Held,"Clean withdrawal permits a new contact");
         }
 
         [TestCase(0)]

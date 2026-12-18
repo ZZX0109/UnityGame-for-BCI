@@ -477,10 +477,13 @@ namespace Neuralife.VirtualHand.TrackedTasks
         /// per frame, after both hands have followed.</summary>
         public void PauseObservation(bool stale,bool oppositeHandBlocked=false)
         {
+            if(stale && ActiveTask==BilateralTaskId.PourMilk && !Practice && !PourSuccess &&
+                (Flowing || MilkInCupL>0 || MilkSpilledL>0) && (!Cup.Held || !Jug.Held))
+                PourInterrupted=true;
             GuideVisible=StreamBlocked=Flowing=OnTarget=false;
             _sliceReady=_hasLid=_capApproach=_knifeWasOverPotato=false;
             _stable=0;
-            StatusLine=stale?"等待追踪更新":oppositeHandBlocked?"抬高奶壶，避开扶杯手后继续":"握持恢复中，暂停计量";
+            StatusLine=stale && PourInterrupted?"支撑中断，请重试":stale?"等待追踪更新":oppositeHandBlocked?"抬高奶壶，避开扶杯手后继续":"握持恢复中，暂停计量";
         }
 
         public void TickTask()

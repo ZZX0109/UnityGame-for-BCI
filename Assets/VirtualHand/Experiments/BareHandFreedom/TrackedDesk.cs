@@ -1021,11 +1021,16 @@ namespace Neuralife.VirtualHand.TrackedTasks
                     blocked=!BilateralTaskSuite.ShaftClear(c.clearance[(int)Suite.Cap.Holder.Value]);
             }
             for(int h=0;h<2;h++) barriers[h]?.Update(this);
-            ScorePaused=stale || oppositeHandBlocked || (Mode==0 && recovering && Suite.Cup.Held && Suite.Jug.Held);
+            // A Dynamic callback from the other hand can still be fresh.
+            // Never integrate a formal pour against an unobserved support.
+            bool missingSupport=Mode==0 && !Suite.Practice && !Suite.PourSuccess &&
+                (!tracked[0] || !tracked[1]) && (Suite.Jug.Held || Suite.Flowing ||
+                    Suite.MilkInCupL>0 || Suite.MilkSpilledL>0);
+            ScorePaused=stale || missingSupport || oppositeHandBlocked || (Mode==0 && recovering && Suite.Cup.Held && Suite.Jug.Held);
             if(Mode<5)
             {
                 Suite.ReadContactPairs(Suite.Tray.Held && Suite.Tray.SecondHolder.HasValue,blocked);
-                if(ScorePaused) Suite.PauseObservation(stale,oppositeHandBlocked);
+                if(ScorePaused) Suite.PauseObservation(stale || missingSupport,oppositeHandBlocked);
                 else Suite.TickTask();
                 ScorePaused|=Suite.StreamBlocked;
                 status=Suite.StatusLine;
