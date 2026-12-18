@@ -41,6 +41,7 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
         [Min(0.0001f)] public float cylinderHeightM = 0.08f;
         [Tooltip("Metres. Zero is solid. A positive thickness leaves a cavity open at local +Y.")]
         public float wallM;
+        internal float FingerStopOffsetM;
         public Vector2 planeSizeM = new Vector2(0.10f, 0.10f);
 
         [Tooltip("Optional scene collider. Geometry remains analytic and does not create contact authority.")]

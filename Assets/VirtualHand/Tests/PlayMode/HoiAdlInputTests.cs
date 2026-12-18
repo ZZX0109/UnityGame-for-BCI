@@ -63,7 +63,9 @@ namespace Neuralife.VirtualHand.PlayTests
         [UnityTest] public IEnumerator PourCrossingOtherHand()=>Pour(false,true);
         [UnityTest] public IEnumerator ExcessiveTiltCannotScore()=>Pour(false,excess:true);
         [UnityTest] public IEnumerator HoldingHandOverMouthBlocksPour()=>Pour(false,obstructed:true);
-        IEnumerator Pour(bool practice,bool crossing=false,bool excess=false,bool obstructed=false)
+        [UnityTest] public IEnumerator HigherStreamStillHitsHand()=>Pour(false,obstructed:true,mouthHeightMm:12);
+        [UnityTest] public IEnumerator JugBottomAgainstKnucklesStopsBeforeFlow()=>Pour(false,obstructed:true,mouthHeightMm:-15);
+        IEnumerator Pour(bool practice,bool crossing=false,bool excess=false,bool obstructed=false,int mouthHeightMm=0)
         {
             yield return EditorSceneManager.LoadSceneInPlayMode(
                 "Assets/VirtualHand/Experiments/PhysicalGrasp/PhysicalGraspLab.unity",
@@ -199,6 +201,14 @@ namespace Neuralife.VirtualHand.PlayTests
                     {
                         yield return new WaitForFixedUpdate();
                         if(lab.ManualArms.CarryLimited) blockedSteps++;
+                        if(!practice && !crossing && !excess && !obstructed)
+                        {
+                            // 0.15 mm carry budget plus 10 microns for sampling precision.
+                            Assert.True(lab.contactDriver.TryGetManualGraspProximity(FingerContactHand.Right,602,out var own));
+                            Assert.GreaterOrEqual(own.MinimumSkinDistanceM,-.00016f,"Grip entered the jug wall");
+                            Assert.True(lab.contactDriver.TryGetManualGraspProximity(FingerContactHand.Left,601,out var cupGap));
+                            Assert.GreaterOrEqual(cupGap.MinimumSkinDistanceM,-.00016f,"Support entered the cup wall");
+                        }
                         if(!checkPath && !crossing) continue;
                         Assert.True(lab.contactDriver.TryGetManualGraspProximity(FingerContactHand.Left,602,out var clearance));
                         Assert.GreaterOrEqual(clearance.MinimumSkinDistanceM,0,"Jug swept through the supporting hand");
@@ -237,7 +247,9 @@ namespace Neuralife.VirtualHand.PlayTests
             var aim=Aim(goalRotation);
             // Approach from the open side first, then move over the cup.
             // Preserve the low crossing and the obscured mouth controls.
-            if(obstructed) aim+=Vector3.left*.020f+Vector3.forward*.015f;
+            // Use the same horizontal offset to distinguish a blocked stream
+            // from the jug bottom itself meeting the supporting knuckles.
+            if(obstructed) aim+=Vector3.left*.020f+Vector3.forward*.015f+Vector3.up*(mouthHeightMm*.001f);
             if(high && !excess)
             {
                 yield return Move(Aim(Quaternion.Euler(0,-26,-74f)*roll),approach,50,checkPath:true);
@@ -250,8 +262,15 @@ namespace Neuralife.VirtualHand.PlayTests
             for(int k=0;k<20 && menu.ReceivedL==0;k++) yield return new WaitForFixedUpdate();
             if(obstructed)
             {
-                rec.Capture("occluded");
-                Assert.True(menu.StreamBlocked,menu.Status);
+                bool lowMouth=mouthHeightMm<0;
+                rec.Capture(lowMouth?"knuckles":"occluded");
+                if(lowMouth)
+                {
+                    Assert.True(lab.ManualArms.CarryLimited,menu.Status);
+                    Assert.Less(Vector3.Angle(jug.up,Vector3.up),55);
+                    Assert.False(menu.StreamBlocked);
+                }
+                else Assert.True(menu.StreamBlocked,menu.Status);
                 Assert.True(lab.executor.TryGetBinding(601,out var left) && left.Valid);
                 Assert.True(lab.executor.TryGetBinding(602,out var right) && right.Valid);
                 Assert.False(menu.ShowingMilk);

@@ -437,7 +437,11 @@ namespace Neuralife.VirtualHand.UpperLimb
                 GraspGeometryTarget prop = _graspProps[i];
                 bool held = (ownedProps & (1 << i)) != 0;
                 // A live soft joint follows the next wrist pose over a physics step.
-                float tolerance = held ? HeldPropTrackingToleranceM : HandRigDriver.DesktopGraspPenetrationToleranceM;
+                // A loaded thin wall sweeps across the gripping skin before
+                // PhysX advances the vessel. Bound that lag to 0.15 mm
+                // while permitting retreat from any existing penetration.
+                float tolerance = !held ? HandRigDriver.DesktopGraspPenetrationToleranceM :
+                    prop == vessel ? .00015f : HeldPropTrackingToleranceM;
                 float initialClearance = ElenaSkinContactSampler.MeasurePropClearance(
                     prop, vertices, Matrix4x4.identity);
                 _graspClearanceLimits[i] = Mathf.Min(initialClearance, -tolerance);

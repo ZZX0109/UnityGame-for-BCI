@@ -386,7 +386,7 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
             if (!TryReadBakedSkin(out var vertices, out _))
                 return float.NegativeInfinity;
             return Mathf.Min(OppositeClearance(Matrix4x4.identity) - HandRigDriver.DesktopGraspPenetrationToleranceM,
-                Mathf.Min(MeasurePropClearance(_deskTargets, vertices, Matrix4x4.identity),
+                Mathf.Min(MeasurePropClearance(_deskTargets, vertices, Matrix4x4.identity, fingerSweep:true),
                 MeasureTableClearance(_deskTable, vertices, Matrix4x4.identity) -
                 HandRigDriver.DesktopGraspPenetrationToleranceM));
         }
@@ -407,11 +407,14 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
                 Mathf.Max(Mathf.Abs(fromCenter.y) - extents.y, Mathf.Abs(fromCenter.z) - extents.z));
 
         internal static float MeasurePropClearance(IReadOnlyList<GraspGeometryTarget> targets,
-            IReadOnlyList<Vector3> vertices, Matrix4x4 wristDelta)
+            IReadOnlyList<Vector3> vertices, Matrix4x4 wristDelta, bool fingerSweep=false)
         {
             float minimum = float.PositiveInfinity;
+            // Only reserve wall clearance when closing a finger. Report
+            // unmodified signed distances to the physics and recording paths.
             foreach (GraspGeometryTarget target in targets)
-                minimum = Mathf.Min(minimum, MeasurePropClearance(target, vertices, wristDelta));
+                minimum = Mathf.Min(minimum, MeasurePropClearance(target, vertices, wristDelta)
+                    - (fingerSweep ? target.FingerStopOffsetM : 0f));
             return minimum;
         }
 

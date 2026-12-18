@@ -382,9 +382,12 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             else if (name=="Bilateral Cup" || name=="Bilateral MilkJug")
             {
                 // The hollow base shifts the centre of mass below the drive.
-                // Limit angular sag at the rim while keeping the existing
-                // force/torque caps and a compliant, gravity-loaded joint.
-                profile.angularSpring=.32f;
+                // Target 0.025 mm static deflection at 35 g. Keep the drive
+                // compliant with the original force/torque caps and gravity.
+                target.FingerStopOffsetM=HandRigDriver.DesktopGraspPenetrationToleranceM+.00015f;
+                profile.linearSpring=14000f;
+                profile.linearDamper=2f*Mathf.Sqrt(profile.massKg*profile.linearSpring);
+                profile.angularSpring=2.56f;
                 float transverseInertia=profile.massKg *
                     (6f*target.cylinderRadiusM*target.cylinderRadiusM + size.y*size.y)/12f;
                 profile.angularDamper=2f*Mathf.Sqrt(profile.angularSpring*transverseInertia);

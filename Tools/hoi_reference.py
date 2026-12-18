@@ -32,10 +32,37 @@ def surface(vertices,faces):
     rays=np.concatenate([tri,ends-tri],axis=-1).reshape(-1,6)
     return scene,o.core.Tensor(rays)
 
-def edge_hits(source,target):
+def edge_inset(frame,rays):
+    """Maximum inset of crossing skin segments in the outer polygonal prism.
+    Includes the open cavity, so this is not wall thickness or contact force.
+    """
+    if not len(rays):
+        return 0.
+    centre,axis,normals,radius,half_height,_=frame
+    # At a point the minimum signed distance to all outer planes is
+    # concave along a segment. Its maximum need not be at either vertex.
+    planes=np.vstack((normals,axis,-axis))
+    limits=np.r_[np.full(len(normals),radius),half_height,half_height]
+    base=limits-(rays[:,:3]-centre)@planes.T
+    change=rays[:,3:]@planes.T
+    def depth(t):
+        return (base-change*t[:,None]).min(axis=1)
+    lo=np.zeros(len(rays))
+    hi=np.ones(len(rays))
+    for _ in range(40):
+        a,b=(2*lo+hi)/3,(lo+2*hi)/3
+        rising=depth(a)<depth(b)
+        lo,hi=np.where(rising,a,lo),np.where(rising,hi,b)
+    return round(float(depth((lo+hi)*.5).max(initial=0)*1000),5)
+
+
+def edge_hits(source,target,frame=None,profile=None):
     # Open triangle soups. Directed counts are neither depths nor contact events.
     hits=target[0].cast_rays(source[1])["t_hit"].numpy()
-    return int(np.count_nonzero((hits>=0)&(hits<=1)))
+    mask=(hits>=0)&(hits<=1)
+    if frame is not None:
+        profile['crossing_edge_outer_inset_mm']=edge_inset(frame,source[1].numpy()[mask])
+    return int(np.count_nonzero(mask))
 
 def vessel_frame(vertices,initial):
     wall=initial["wall"]
@@ -155,7 +182,7 @@ def audit(folder):
                     profiles.setdefault(prefix,{})[name+"-"+target]=vessel_vertices(frames[int(target)],a)
                 tri=a[b]
                 ends=np.roll(tri,-1,axis=1)
-                n=edge_hits(models[h],prop)
+                n=edge_hits(models[h],prop,frames.get(int(target)),profiles.get(prefix,{}).get(name+"-"+target))
                 crossings[prefix][name+"-"+target]=n
                 crossings[prefix][target+"-"+name]=edge_hits(prop,models[h])
                 samples=np.concatenate([a,((tri+ends)*.5).reshape(-1,3),tri.mean(axis=1)])
