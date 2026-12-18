@@ -101,7 +101,15 @@ def synthesize(
     dropout_probability: float,
     rest_s: float,
     action_s: float,
+    *, mu_hz=10., mu_uv=9., snr_db=None, fault=None,
 ) -> tuple[np.ndarray, np.ndarray, list[Event], dict]:
+    if not np.isfinite([duration_s,mu_hz,mu_uv,line_hz,noise_uv,blink_rate_per_min,rest_s,action_s]).all():
+        raise ValueError("nonfinite configuration")
+    if (min(rest_s,action_s,duration_s,mu_hz,mu_uv)<=0 or min(noise_uv,line_hz,blink_rate_per_min)<0
+            or max(mu_hz,line_hz)>=sample_rate_hz/2 or fault not in (None,"motion","flat","disconnect","clench","cable")):
+        raise ValueError("invalid amplitude, frequency, timing or fault")
+    if snr_db is not None and not -60<=snr_db<=60:
+        raise ValueError("invalid SNR")
     if sample_rate_hz < 100:
         raise ValueError("sample rate must be at least 100 Hz")
     if not 0 <= dropout_probability <= 1:
@@ -112,7 +120,8 @@ def synthesize(
     state = _state_vector(events, sample_rate_hz, samples)
     t = np.arange(samples, dtype=np.float64) / sample_rate_hz
 
-    signal = _ar_noise(rng, samples, len(CHANNELS_32)) * noise_uv
+    noise = _ar_noise(rng, samples, len(CHANNELS_32))
+    signal = np.zeros_like(noise)
     c3 = _topography(CHANNELS_32, "C3", {"FC1": 0.68, "CP1": 0.72, "Cz": 0.45, "FC5": 0.25, "CP5": 0.28})
     c4 = _topography(CHANNELS_32, "C4", {"FC2": 0.68, "CP2": 0.72, "Cz": 0.45, "FC6": 0.25, "CP6": 0.28})
     occipital = _topography(CHANNELS_32, "Oz", {"O1": 0.85, "O2": 0.85, "Pz": 0.35, "P3": 0.25, "P4": 0.25})
@@ -124,11 +133,15 @@ def synthesize(
     open_ = (state == STATES.index("OPEN")).astype(np.float64)
     mu_gain = 1.0 - 0.58 * active - 0.12 * close
     beta_gain = 1.0 - 0.38 * active - 0.10 * open_
-    signal += (9.0 * mu_gain * np.sin(2 * np.pi * 10.0 * t))[:, None] * c3[None, :]
+    signal += (mu_uv * mu_gain * np.sin(2 * np.pi * mu_hz * t))[:, None] * c3[None, :]
     signal += (4.5 * beta_gain * np.sin(2 * np.pi * 20.0 * t + 0.3))[:, None] * c3[None, :]
     signal += (4.0 * np.sin(2 * np.pi * 11.0 * t + 1.1))[:, None] * c4[None, :]
     signal += (7.0 * np.sin(2 * np.pi * 10.5 * t + 0.5))[:, None] * occipital[None, :]
     signal += ((-4.0 * close + 2.5 * open_) * np.sin(2 * np.pi * 0.8 * t))[:, None] * c3[None, :]
+    # Specify SNR against the clean neural component before line and artifact injection.
+    if snr_db is not None:
+        noise_uv = np.linalg.norm(signal) / max(np.linalg.norm(noise),1e-12) * 10**(-snr_db/20)
+    signal += noise * noise_uv
     line_phase = rng.uniform(0, 2 * np.pi, len(CHANNELS_32))
     signal += 1.2 * np.sin(2 * np.pi * line_hz * t[:, None] + line_phase[None, :])
     signal += (0.35 * np.sin(2 * np.pi * 0.08 * t))[:, None]
@@ -154,7 +167,21 @@ def synthesize(
             signal[begin:end] = np.nan
             dropout_count += 1
 
+    window = (t>=duration_s*.5) & (t<duration_s*.5+1)
+    if fault=="flat":
+        signal[window,CHANNELS_32.index("C3")] = 0.
+    elif fault=="motion":
+        signal[window] += (220*np.sin(2*np.pi*2*t[window]))[:,None]*frontal
+    elif fault=="disconnect":
+        valid[t>=duration_s*.5]=False
+        signal[~valid]=np.nan
+    elif fault=="clench":
+        signal[window] += rng.normal(0,70,(window.sum(),1))*temporal
+    elif fault=="cable":
+        signal[window,CHANNELS_32.index("C4")] += 300.
     quality = {
+        "fault":fault, "mu_hz":mu_hz, "mu_uv":mu_uv, "clean_snr_db":snr_db,
+        "applied_noise_scale":float(noise_uv),
         "blink_count": int(blink_count),
         "dropout_chunks": dropout_count,
         "valid_sample_fraction": float(valid.mean()),
@@ -169,7 +196,14 @@ def write_dataset(args: argparse.Namespace) -> Path:
     signal, valid, events, quality = synthesize(
         args.duration, args.sample_rate, args.seed, args.noise_uv, args.line_hz,
         args.blink_rate, args.dropout_probability, args.rest_seconds, args.action_seconds,
+        mu_hz=getattr(args,"mu_hz",10.),mu_uv=getattr(args,"mu_uv",9.),
+        snr_db=getattr(args,"snr_db",None),fault=getattr(args,"fault",None),
     )
+    channels=getattr(args,"channels",None)
+    names=channels.split(",") if channels else list(CHANNELS_32)
+    if len(names)!=len(set(names)) or not set(names)<=set(CHANNELS_32):
+        raise ValueError("invalid or duplicate EEG channel")
+    signal=signal[:,[CHANNELS_32.index(c) for c in names]]
     session_id = args.session or f"synthetic-{uuid.uuid4().hex[:12]}"
     npz_path = output / "signal.npz"
     np.savez_compressed(
@@ -177,7 +211,7 @@ def write_dataset(args: argparse.Namespace) -> Path:
         signal_uv=signal,
         valid=valid,
         sample_rate_hz=np.int32(args.sample_rate),
-        channels=np.asarray(CHANNELS_32),
+        channels=np.asarray(names),
         session_id=np.asarray(session_id),
     )
     with (output / "events.jsonl").open("w", encoding="utf-8", newline="\n") as handle:
@@ -199,7 +233,7 @@ def write_dataset(args: argparse.Namespace) -> Path:
     if args.csv:
         with (output / "signal.csv").open("w", encoding="utf-8", newline="") as handle:
             writer = csv.writer(handle)
-            writer.writerow(("time_s", "valid", *CHANNELS_32))
+            writer.writerow(("time_s", "valid", *names))
             for index, row in enumerate(signal):
                 writer.writerow((f"{index / args.sample_rate:.9f}", int(valid[index]), *["" if not np.isfinite(x) else f"{float(x):.6f}" for x in row]))
     metadata = {
@@ -210,7 +244,7 @@ def write_dataset(args: argparse.Namespace) -> Path:
         "algorithm_evidence": False,
         "description": "Synthetic transport and replay fixture. Not a physiological recording.",
         "sample_rate_hz": args.sample_rate,
-        "channel_names": list(CHANNELS_32),
+        "channel_names": names,
         "sample_count": int(signal.shape[0]),
         "duration_s": args.duration,
         "seed": args.seed,
@@ -260,6 +294,8 @@ def stream_dataset(args: argparse.Namespace) -> None:
         sample_rate = int(data["sample_rate_hz"])
         channels = [str(x) for x in data["channels"]]
         session_id = str(data["session_id"])
+    if args.speed<0 or not np.isfinite(args.speed) or (args.chunk_samples is not None and args.chunk_samples<=0):
+        raise ValueError("invalid stream speed or packet size")
     chunk = args.chunk_samples or max(1, sample_rate // 10)
     destination = (args.host, args.port)
     sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -291,6 +327,11 @@ def build_parser() -> argparse.ArgumentParser:
     generate.add_argument("--duration", type=float, default=60.0)
     generate.add_argument("--sample-rate", type=int, default=250)
     generate.add_argument("--seed", type=int, default=42)
+    generate.add_argument("--mu-hz",type=float,default=10.)
+    generate.add_argument("--mu-uv",type=float,default=9.)
+    generate.add_argument("--snr-db",type=float,help="Clean full montage SNR, overrides noise scale")
+    generate.add_argument("--channels",help="Ordered subset, e.g. C3,C4,Cz")
+    generate.add_argument("--fault",choices=("motion","flat","disconnect","clench","cable"))
     generate.add_argument("--noise-uv", type=float, default=3.0)
     generate.add_argument("--line-hz", type=float, choices=(50.0, 60.0), default=50.0)
     generate.add_argument("--blink-rate", type=float, default=12.0)
