@@ -686,6 +686,52 @@ namespace Neuralife.VirtualHand
             }
         }
 
+        [TestCase(.020f, 1), TestCase(.025f, 1)]
+        [TestCase(.020f, 3), TestCase(.025f, 3)]
+        [TestCase(.020f, 4), TestCase(.025f, 4)]
+        public void StationaryGripAfterLift(float dt,int mode)
+        {
+            float saved=Time.fixedDeltaTime;
+            try
+            {
+                Time.fixedDeltaTime=dt;
+                desk.Select(mode);
+                bool tray=mode==4;
+                var prop=tray?s.Tray:mode==3?s.Pen:s.Knife;
+                float peak=0;
+                for(int i=0;i<140;i++)
+                {
+                    float height=.112f*Mathf.Clamp01((i-10)*dt/1.3f);
+                    if(tray)
+                    {
+                        for(int h=0;h<2;h++)
+                            Input(h,prop.Initial+new Vector3(h==0?-.115f:.115f,.021f+height,0),
+                                  Quaternion.identity,.0058f,at:i*dt);
+                    }
+                    else if(mode==3)
+                    {
+                        Input(0,s.Cap.Initial-Vector3.up*.009f,Quaternion.identity,.0076f,
+                            otherTips:Vector3.left*.08f,at:i*dt);
+                        Input(1,prop.Initial+Vector3.up*height,Quaternion.identity,.0056f,at:i*dt);
+                    }
+                    else
+                    {
+                        float pressure=i==0?-.018f:.004f;
+                        Input(0,s.Potato.Initial,s.Potato.InitialRotation,s.Potato.Size.z*.5f-pressure,at:i*dt);
+                        Input(1,prop.Initial+Vector3.right*.045f+Vector3.up*height,prop.InitialRotation,.014f-pressure,at:i*dt);
+                    }
+                    desk.Step(i,true,i*dt);
+                    Physics.Simulate(dt);
+                    if(i>=5) Assert.True((tray?s.TrayCarriedByBothHands:prop.Held) && prop.Body.useGravity,"lost grip at step "+i);
+                    if(i>=100) peak=Mathf.Max(peak,prop.Body.velocity.magnitude);
+                }
+                Assert.Greater(prop.Position.y-prop.Initial.y,.09f);
+                Debug.Log($"Settled {prop.Id} peak at {dt:F3} s = {peak*1000:F3} mm/s");
+                Assert.Less(peak,.005f,"Stationary wrist should not pump energy into the handle");
+            }
+            finally { Time.fixedDeltaTime=saved; }
+        }
+
         [Test] public void ThreeSeparateBladeStrokes()
         {
             desk.Select(1);

@@ -711,15 +711,12 @@ namespace Neuralife.VirtualHand.TrackedTasks
                     item.ClearOwnership();
                     return;
                 }
-                // Semi-implicit Euler: use the discrete critical damping for the
-                // vessel drive at the configured physics rate.
-                float spring=2400f,damper=75f;
-                if(vessel)
-                {
-                    float omega=Mathf.Min(Mathf.Sqrt(spring),1f/Time.fixedDeltaTime);
-                    spring=omega*omega;
-                    damper=2*omega-Time.fixedDeltaTime*spring;
-                }
+                // Semi-implicit Euler: place both poles at 1 - omega*dt for
+                // the unloaded grip. Fixed damping can destabilize light props
+                // (especially the pen) when the physics interval increases.
+                float omega=Mathf.Min(Mathf.Sqrt(2400f),1f/Time.fixedDeltaTime);
+                float spring=omega*omega;
+                float damper=2*omega-Time.fixedDeltaTime*spring;
                 // Weaken the residual spring when unloaded. A marginal pair cannot
                 // turn the vessel or count towards the task. Gravity stays active.
                 var acceleration=Vector3.ClampMagnitude((delta+load)*spring-damper*body.velocity,35);

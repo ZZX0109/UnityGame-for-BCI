@@ -50,6 +50,19 @@ def paused_pour_support(rows):
     return buckets
 
 
+def longest_overlap_ms(keys,steps):
+    duration=longest=0.
+    previous=None
+    for k in sorted(keys):
+        dt=steps[k].get('physicsDt')
+        if dt is None or not math.isfinite(dt) or dt<=0:
+            return None
+        duration=(duration if k-1==previous else 0)+dt*1000
+        longest=max(duration,longest)
+        previous=k
+    return longest
+
+
 def audit(rows):
     timings=[]
     sessions=defaultdict(list); radius=0
@@ -69,6 +82,7 @@ def audit(rows):
         steps={}; prev={}; seen=set(); reasons=Counter(); drift=[]; gaps=[]; bad=[]; success=False
         cross=recovery=unsupported=0
         overlap_steps=set()
+        by_pair=defaultdict(dict)
         blocked_steps=set()
         measured_steps=set()
         stream_steps=set()
@@ -137,7 +151,10 @@ def audit(rows):
                     g=r.get(side+'GapMm',9999)
                     if g<999 and math.isfinite(g) and not r.get('cross'+side.title()):
                         gaps.append(max(0,-g))
-                        if g<0: overlap_steps.add(k)
+                        if g<0:
+                            overlap_steps.add(k)
+                            if r.get('tracked'+side.title(),True):
+                                by_pair[obj,side][k]=(-g,r)
         def pct(x): return round(float(np.percentile(x,95)),3) if len(x) else None
         times=[x['observedAt'] for x in steps.values() if x['fresh'] and x['observedAt']>=0]
         if any(t2<t1 for t1,t2 in zip(times,times[1:])): bad.append(['clock_reversal',-1])
@@ -166,19 +183,22 @@ def audit(rows):
         fresh=[s for s in steps.values() if s['fresh']]
         loss={side:sum(not r['tracked'+side] for r in fresh) / len(fresh)
               if fresh and all('tracked'+side in r for r in fresh) else None for side in ('Left','Right')}
-        duration=0.
-        longest=0.
-        previous=None
-        for k in sorted(overlap_steps):
-            dt=steps[k].get('physicsDt')
-            if dt is None or not math.isfinite(dt) or dt<=0:
-                longest=None
-                break
-            duration=(duration if k-1==previous else 0)+dt*1000
-            longest=max(duration,longest)
-            previous=k
+        longest=longest_overlap_ms(overlap_steps,steps)
+        # A grip on one object can hide the other hand's brief excursion.
+        # Record a per-pair peak without treating proxy gaps as mesh crossings.
+        pairs=[]
+        for (obj,side),samples in sorted(by_pair.items()):
+            peak=max(samples,key=lambda k:samples[k][0])
+            depth,row=samples[peak]
+            digits=row.get(side+'DigitMm')
+            per_digit=[round(d,4) if math.isfinite(d) and d<999 else None for d in digits] if digits else None
+            pairs.append(dict(id=obj,side=side,steps=len(samples),first_step=min(samples),
+                              peak_digit_gaps_mm=per_digit,peak_anchor_drift_mm=row['anchorDriftMm'],
+                              longest_ms=longest_overlap_ms(samples,steps),peak_mm=depth,
+                              peak_step=peak,peak_owner=row['owner'],peak_grip=row.get('grip'),
+                              peak_support=row['support']))
         result.append(dict(fresh_step_loss_fraction=loss,overlap_steps=len(overlap_steps),
-               longest_any_proxy_overlap_ms=longest,attempt=attempt,mode=mode,source=rs[0].get('source','unknown'),steps=len(steps),
+               proxy_overlaps=pairs,longest_any_proxy_overlap_ms=longest,attempt=attempt,mode=mode,source=rs[0].get('source','unknown'),steps=len(steps),
                stale_steps=stale_steps,dynamic_to_fixed_ms_p95=pct(ages),dynamic_to_fixed_n=len(ages),
                paused_pour_support=paused_pour_support(rs) if tracked_pour else None,
                missing_hand_pour_steps=interrupted_steps if tracked_pour else None,

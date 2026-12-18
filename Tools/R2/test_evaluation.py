@@ -11,6 +11,26 @@ def label(step, held=1, **changes):
     return dict(attempt=1,mode=4,step=step,id=610,holder=2 if held else -1,held=held,**changes)
 
 class Evaluation(unittest.TestCase):
+    def test_proxy_runs_do_not_join_across_hands_objects_or_lost_tracking(self):
+        from audit_task import audit
+        def sample(k,obj=610,**gaps):
+            return frame(k,id=obj,physicsDt=.02,anchorDriftMm=0,**gaps)
+        rows=[sample(1,leftGapMm=-1),sample(2,rightGapMm=-2),
+              sample(3,611,rightGapMm=-3),sample(4,leftGapMm=-4,leftDigitMm=[-4,-2,9999,9999,9999]),
+              sample(5,leftGapMm=-8,trackedLeft=False),sample(6,leftGapMm=-3)]
+        trial=audit(rows)['trials'][0]
+        self.assertEqual(trial['longest_any_proxy_overlap_ms'],120)
+        pairs=trial['proxy_overlaps']
+        self.assertEqual([(r['id'],r['side'],r['peak_mm'],r['peak_step']) for r in pairs],
+                         [(610,'left',4,4),(610,'right',2,2),(611,'right',3,3)])
+        self.assertTrue(all(r['longest_ms']==20 for r in pairs))
+        self.assertEqual(pairs[0]['peak_digit_gaps_mm'],[-4,-2,None,None,None])
+        self.assertIsNone(pairs[1]['peak_digit_gaps_mm'])
+        del rows[0]['physicsDt']
+        pairs=audit(rows)['trials'][0]['proxy_overlaps']
+        self.assertIsNone(pairs[0]['longest_ms'])
+        self.assertEqual(pairs[1]['longest_ms'],20)
+
     def test_second_holder(self):
         for missing in (dict(secondHolder=-1),dict(rightPairs=0),dict(secondHolder=0)):
             r=score([frame(1,**missing)],[label(1)])
