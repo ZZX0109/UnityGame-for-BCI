@@ -310,7 +310,7 @@ namespace Neuralife.VirtualHand.RehabGlove
                 _ => info.task == Exercise.Ball ? "慢慢握住球" : info.task == Exercise.Cup ? "轻握水杯" : "弯曲" + target
             };
             title.text = ready ? names[(int)info.task] : done ? "训练结果" : paused ? "已暂停" : warning || signalFault ? "输入中断" : prompt;
-            badge.text = Measured ? (playing ? "只读回放   /   设备记录" : sensor.IsConnected ? "设备只读   /   已连接" : "设备只读   /   未连接") : (playing ? "只读回放  /  " : "模拟输入  /  ") + modes[(int)info.kind] + "    ·    未连接设备";
+            badge.text = Measured ? (playing ? "只读回放   /   设备记录" : sensor.IsConnected ? "设备只读   /   已连接" : "设备只读   /   未连接") : (playing ? "只读回放  /  " : "模拟输入  /  ") + (info.source!=null && info.source.StartsWith("R2-")?info.source+(playing?"":" "+practice.Command):modes[(int)info.kind]) + "    ·    未连接设备";
             string room = gameObject.scene.name == "NeuralifeGloveLab" ? "标定工作区" : gameObject.scene.name == "NeuralifeHandAssessmentLab" ? "评估工作区" : "训练准备";
             status.text = (ready ? room : playing ? "记录回放" : names[(int)info.task]) + "    /    " + (both ? "双手" : hand);
             int goalCount = info.task == Exercise.Finger ? 5 : 3;

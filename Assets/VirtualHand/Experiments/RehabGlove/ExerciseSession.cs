@@ -216,18 +216,24 @@ namespace Neuralife.VirtualHand.RehabGlove
         public readonly float[][] values = { new float[5], new float[5] };
         public SessionInfo info;
         public bool offline;
-        public string Name => "desktop";
+        public bool IntentMode => info!=null && info.kind==InputKind.Wave && wave.Replaying;
+        public string Name => IntentMode ? "R2-"+wave.ReplaySource : "desktop";
+        public string Command => wave.Command;
         public bool IsConnected => !offline;
         public GloveProvenance Provenance => GloveProvenance.Preset;
-        public void Connect() => offline = false;
-        public void Disconnect() => offline = true;
+        public void Connect()
+        {
+            offline=false;
+            if(info!=null && info.kind==InputKind.Wave) wave.Connect();
+        }
+        public void Disconnect() { offline=true; wave.CancelReplay(); }
         public bool TryReadFrame(SeatedHandSide side, double t, out GloveFrame frame)
         {
             frame = null;
             if (offline || info.kind == InputKind.Mirror && side != info.hand) return false;
             if (info.kind == InputKind.Wave)
             {
-                if(!wave.TryReadFrame(side,t,out frame))return false;
+                if(!wave.TryReadFrame(side,t,out frame)) { offline=true; return false; }
                 frame.SourceId=Name; frame.Role=info.kind.ToString();return true;
             }
             frame = GloveFrame.Neutral(side, t, Provenance, Name);

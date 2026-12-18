@@ -14,6 +14,48 @@ namespace Neuralife.VirtualHand.Tests
 {
     public class RehabGloveR2Tests
     {
+        [Test] public void IntentClipRetainsProvenanceAndStopsOnMissingData()
+        {
+            string old=Environment.GetEnvironmentVariable("NEURALIFE_R2_REPLAY");
+            string path=Path.GetTempFileName();
+            try
+            {
+                File.WriteAllText(path,"R2_INTENT,2,PRED\n0,0,REST\n1,100,CLOSE\n2,200,HOLD\n3,300,OPEN\n4,400,CLOSE\n5,500,HOLD\n6,600,HOLD\n7,700,STOP\n");
+                Environment.SetEnvironmentVariable("NEURALIFE_R2_REPLAY",path);
+                var input=new PracticeSource { info=new SessionInfo{kind=InputKind.Wave} };
+                input.Connect();
+                Assert.AreEqual("R2-PRED",input.Name);
+                Assert.True(input.TryReadFrame(SeatedHandSide.Right,0,out var f));
+                Assert.AreEqual(0,f.Bend[1]);
+                Assert.True(input.TryReadFrame(SeatedHandSide.Right,.11,out f));
+                Assert.AreEqual(GloveProvenance.Preset,f.Provenance);
+                Assert.AreEqual(input.Name,f.SourceId);
+                CollectionAssert.AreEqual(new[]{.72f,.72f,.72f,.72f,.72f},f.Bend);
+                Assert.True(input.TryReadFrame(SeatedHandSide.Left,.11,out f));
+                CollectionAssert.AreEqual(new float[5],f.Bend);
+                Assert.True(input.TryReadFrame(SeatedHandSide.Right,.21,out f));
+                Assert.AreEqual("HOLD",input.Command);
+                Assert.True(input.TryReadFrame(SeatedHandSide.Right,.31,out f));
+                CollectionAssert.AreEqual(new float[5],f.Bend);
+                Assert.False(input.TryReadFrame(SeatedHandSide.Right,.61,out f));
+                Assert.AreEqual("STOP",input.Command);
+                Assert.False(input.IsConnected);
+                input.Connect();
+                Assert.True(input.TryReadFrame(SeatedHandSide.Right,1,out f));
+                Assert.AreEqual("REST",input.Command);
+                input.info.kind=InputKind.Manual;
+                input.values[1][3]=.4f;
+                Assert.True(input.TryReadFrame(SeatedHandSide.Right,1.1,out f));
+                Assert.AreEqual("desktop",f.SourceId);
+                Assert.AreEqual(.4f,f.Bend[3]);
+            }
+            finally
+            {
+                Environment.SetEnvironmentVariable("NEURALIFE_R2_REPLAY",old);
+                File.Delete(path);
+            }
+        }
+
         static GloveFrame Frame(SeatedHandSide hand,
             params float[] bend)
         {
