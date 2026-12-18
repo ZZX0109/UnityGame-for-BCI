@@ -68,7 +68,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 GripControls(1,.0652f,.1134f,.9705f,.6079f,.5427f,.3198f,.3586f)),
             (404, ManualGripPose.Pinch, new Vector3(0.043878f, 0.162566f, 0.057100f), null),
             (406, ManualGripPose.Pinch, new Vector3(0.041741f, 0.145335f, 0.066699f),
-                GripControls(1f, 0.729f, 0f, 0.568f, 0.54f, 0.436f, 0.082f, 0.311f)),
+                GripControls(1f, 0.729f, 0f, 0.568f, 0.54f, 0.446f, 0.082f, 0.311f)),
             (406, ManualGripPose.Tripod, new Vector3(0.041499f, 0.145395f, 0.066412f),
                 GripControls(1f, 0.684f, 0f, 0.568f, 0.458f, 0.51f, 0.061f, 0.52f,
                     0.55f, 0.55f, 0.386f, 0.721f)),
@@ -295,7 +295,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             // approaching. A splayed fingertip can block the other index
             // while the receiving thumb is still clear of the ball.
             for(int i=0;i<8;i++)
-                if(i%4!=3) shape[i]*=i<4 ? .91f : .94f;
+                if(i%4!=3) shape[i]*=i<4 ? .91f : .96f;
             return Arms.TrySetHandControls(side,shape);
         }
 
@@ -336,7 +336,13 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             // The right palm approaches the long face slightly lower than the left.
             // Calibrate the on-screen aim only. No wrist motion or contact tolerance changes.
             if(side==SeatedHandSide.Right && objectId==406 && pose==ManualGripPose.Pinch)
-                wristOffset += new Vector3(0,.0005f,.0005f);
+            {
+                // Centre the receiver on the flat face, below the top edge.
+                // This is only an aim readout. Leave the wrist and grip to the user.
+                bool receiving = _acrossBox && Host.TryGetGraspOwner(objectId, out var owner) &&
+                    owner == FingerContactHand.Left;
+                wristOffset += receiving ? Vector3.down * .0005f : new Vector3(0,.0005f,.0005f);
+            }
             return true;
         }
 

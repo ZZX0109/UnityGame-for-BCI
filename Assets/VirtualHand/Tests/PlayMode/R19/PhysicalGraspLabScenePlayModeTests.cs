@@ -651,12 +651,21 @@ namespace Neuralife.VirtualHand.PlayTests.R19
             Debug.Log("wanted "+JsonUtility.ToJson(goal));
             Debug.Log($"Table {lab.ManualArms.IsGraspTableLimited(take)} Receiver {id} {take} start {start} target {target} actual {w.position} angle {Quaternion.Angle(final,w.rotation)}");
             if(Vector3.Distance(w.position,target)>=.001f)
+            {
+                Debug.Log($"Receiver blocked opposite={lab.ManualSampler(take).OppositeClearance(Matrix4x4.identity)*1000:F4} mm");
                 lab.GetComponent<HoiRecorder>().Capture("blocked");
+            }
             Assert.Less(Vector3.Distance(w.position,target),.001f,"opposing wrist did not arrive");
         }
 
         [UnityTest] public IEnumerator DeskExchangeNearIndexLimit() =>
             Exchange(404,SeatedHandSide.Left,new Vector3(-.0152f,.0961f,-.1811f));
+
+        [UnityTest] public IEnumerator DeskExchangeLowIndexApproach() =>
+            Exchange(404,SeatedHandSide.Left,new Vector3(-.0151f,.0959f,-.1812f));
+
+        [UnityTest] public IEnumerator DeskExchangeEarlierBoxOpening() =>
+            Exchange(406,SeatedHandSide.Left,openAfter:.40f);
 
         [UnityTest] public IEnumerator CylinderPalmEarlyWithdrawal() =>
             Exchange(407,SeatedHandSide.Left,withdrawTick:6);
@@ -748,7 +757,7 @@ namespace Neuralife.VirtualHand.PlayTests.R19
             Assert.AreEqual(0,desk.executor.ActiveBindingCount);
         }
 
-        static IEnumerator Exchange(int id,SeatedHandSide giver,Vector3? observedPoint=null,int withdrawTick=18)
+        static IEnumerator Exchange(int id,SeatedHandSide giver,Vector3? observedPoint=null,int withdrawTick=18,float openAfter=.6f)
         {
             yield return EditorSceneManager.LoadSceneInPlayMode(ScenePath,new LoadSceneParameters(LoadSceneMode.Single));
             yield return null;
@@ -761,7 +770,8 @@ namespace Neuralife.VirtualHand.PlayTests.R19
             var original=giver==SeatedHandSide.Left?FingerContactHand.Left:FingerContactHand.Right;
             string dir=Environment.GetEnvironmentVariable("NEURALIFE_FINE_PINCH_EVIDENCE_DIR");
             string name="exchange-"+id+"-"+giver+(observedPoint.HasValue?"-boundary":"");
-            if(withdrawTick!=18) name+="-early";
+            if(withdrawTick!=18 || openAfter<.6f) name+="-early";
+            if(observedPoint.HasValue && observedPoint.Value.y<.096f) name+="-low";
             var item=desk.ManualTargets.Single(x=>x.objectId==id);
             var rec=desk.GetComponent<HoiRecorder>();
             if(!string.IsNullOrEmpty(dir)) rec.Begin(System.IO.Path.Combine(dir,name),"SyntheticDesktop");
@@ -841,7 +851,7 @@ namespace Neuralife.VirtualHand.PlayTests.R19
                 if(id!=406) yield return ApproachReceiver(desk,take,item.transform.position,id,grip);
                 else yield return AlignDeskHand(desk,take,id,grip,2);
                 Assert.True(desk.TrySetManualGripPose(take,id,grip));
-                yield return new WaitForSeconds(.6f);
+                yield return new WaitForSeconds(openAfter);
                 Assert.True(host.TryGetGraspOwner(id,out hand) && hand==original,"premature transfer");
                 var receiver=original==FingerContactHand.Left?FingerContactHand.Right:FingerContactHand.Left;
                 Assert.True(desk.contactDriver.TryGetManualGraspProximity(receiver,id,out var observed) &&

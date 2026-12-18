@@ -117,6 +117,53 @@ def render_intervals(rows):
                     /sum(periods),3) if sum(periods)>0 else 'N/A')
 
 
+def paired_command_costs(before,after):
+    """Pair exact joint targets by command occurrence and local tick, never by outcome.
+    Compare only like-for-like scenes. Physics states need not be identical.
+    """
+    def read(rows):
+        keys={}
+        costs={}
+        occurrences=Counter()
+        previous=max_step=None
+        for r in rows:
+            if r.get('kind')=='input':
+                step=r['step']
+                if step in keys or (keys and step!=max_step+1):
+                    raise ValueError('discontinuous input')
+                dt=r['dt']
+                if not math.isfinite(dt) or dt<=0:
+                    raise ValueError('invalid step period')
+                pose=r['input'].copy()
+                pose.pop('savedAtUtc',None)
+                command=json.dumps([r['source'],dt,r['targets'],r['origin'],r['left'],r['right'],pose],
+                                   allow_nan=False,sort_keys=True)
+                if command!=previous:
+                    occurrences[command]+=1
+                    tick=0
+                keys[step]=((command,occurrences[command],tick),dt)
+                previous=command
+                max_step=step
+                tick+=1
+            elif r.get('kind')=='step_cost':
+                if r['step'] in costs: raise ValueError('duplicate timing')
+                costs[r['step']]=r
+        if not keys or keys.keys()!=costs.keys():
+            raise ValueError('incomplete timing coverage')
+        return {key:(costs[i],dt) for i,(key,dt) in keys.items()}
+
+    a,b=read(before),read(after)
+    common=a.keys() & b.keys()
+    if not common: raise ValueError('no common command ticks')
+    def summary(source):
+        paired=[source[k] for k in common]
+        result=step_costs([r for r,_ in paired],{r['step']:dt for r,dt in paired})
+        result.update(manual_ms_p95=q([r['manualMs'] for r,_ in paired],.95),
+                      unmatched_steps=len(source)-len(paired))
+        return result
+    return dict(before=summary(a),after=summary(b))
+
+
 def step_costs(rows,dt_by_step):
     spans={}
     for row in rows:

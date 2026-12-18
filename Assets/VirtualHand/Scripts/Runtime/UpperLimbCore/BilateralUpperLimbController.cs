@@ -24,6 +24,7 @@ namespace Neuralife.VirtualHand.UpperLimb
         GraspGeometryTarget[] _graspProps;
         PhysicalGraspExecutor _graspExecutor;
         float[] _graspClearanceLimits;
+        readonly ElenaSkinContactSampler.WristSweep _wristSweep = new ElenaSkinContactSampler.WristSweep();
         Bounds _graspTable;
         internal bool ProtectCarriedVessels { get; set; }
         readonly bool[] _carryLimited = new bool[2];
@@ -432,6 +433,7 @@ namespace Neuralife.VirtualHand.UpperLimb
                 return;
             }
 
+            _wristSweep.Prepare(vertices);
             for (int i = 0; i < _graspProps.Length; i++)
             {
                 GraspGeometryTarget prop = _graspProps[i];
@@ -442,14 +444,12 @@ namespace Neuralife.VirtualHand.UpperLimb
                 // while permitting retreat from any existing penetration.
                 float tolerance = !held ? HandRigDriver.DesktopGraspPenetrationToleranceM :
                     prop == vessel ? .00015f : HeldPropTrackingToleranceM;
-                float initialClearance = ElenaSkinContactSampler.MeasurePropClearance(
-                    prop, vertices, Matrix4x4.identity);
+                float initialClearance = _wristSweep.Prop(prop, Matrix4x4.identity);
                 _graspClearanceLimits[i] = Mathf.Min(initialClearance, -tolerance);
             }
             Transform wrist = index == 0 ? bodyController.leftWrist : bodyController.rightWrist;
             Matrix4x4 fromWorld = Matrix4x4.TRS(wrist.position, wrist.rotation, Vector3.one).inverse;
-            float tableSkinLimit = Mathf.Min(0f, ElenaSkinContactSampler.MeasureTableClearance(
-                _graspTable, vertices, Matrix4x4.identity));
+            float tableSkinLimit = _wristSweep.Table(_graspTable, Matrix4x4.identity);
             float tableArmLimit = Mathf.Min(0f, ArmTableClearance(startPose));
             float otherLimit = Mathf.Min(0f, sampler.OppositeClearance(Matrix4x4.identity));
             UpperLimbJointAngles requested = next;
@@ -473,14 +473,14 @@ namespace Neuralife.VirtualHand.UpperLimb
                 }
                 if (sampler.OppositeClearance(delta) < otherLimit) return false;
                 if (ArmTableClearance(pose) < tableArmLimit ||
-                    ElenaSkinContactSampler.MeasureTableClearance(_graspTable, vertices, delta) < tableSkinLimit)
+                    _wristSweep.Table(_graspTable, delta) < tableSkinLimit)
                 {
                     _graspTableLimited[index] = true;
                     return false;
                 }
                 for (int i = 0; i < _graspProps.Length; i++)
                 {
-                    if (ElenaSkinContactSampler.MeasurePropClearance(_graspProps[i], vertices, delta) <
+                    if (_wristSweep.Prop(_graspProps[i], delta) <
                         _graspClearanceLimits[i])
                         return false;
                 }

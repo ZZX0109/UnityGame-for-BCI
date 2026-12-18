@@ -3,7 +3,7 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
-from hoi_metrics import run,skin_intervals,step_costs,render_intervals
+from hoi_metrics import paired_command_costs,run,skin_intervals,step_costs,render_intervals
 from hoi_task_events import inspect
 
 
@@ -12,6 +12,21 @@ class RecorderTests(unittest.TestCase):
         tmp=tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.path=Path(tmp.name)
+
+    def test_commands_aligned_with_unequal_dwell(self):
+        def trial(commands):
+            for i,cmd in enumerate(commands):
+                yield dict(kind='input',step=i,source='fixture',targets=[404],origin={},left=True,right=True,
+                           dt=.02,input=dict(target=cmd,savedAtUtc=i))
+                yield dict(kind='step_cost',step=i,armMs=i,manualMs=2,observerMs=0)
+        a=list(trial([1,1,2,1]))
+        b=list(trial([1,2,2,1]))
+        p=paired_command_costs(a,b)
+        self.assertEqual(p['before']['timed_steps'],3)
+        self.assertEqual(p['after']['unmatched_steps'],1)
+        with self.assertRaises(ValueError): paired_command_costs(a,b[:-1])
+        with self.assertRaises(ValueError): paired_command_costs(a,trial([5]))
+        with self.assertRaises(ValueError): paired_command_costs(a,b+[b[-1]])
 
     def emit(self,*records):
         with (self.path/'events.ndjson').open('w',encoding='utf8') as stream:

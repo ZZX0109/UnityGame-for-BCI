@@ -391,6 +391,82 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
                 HandRigDriver.DesktopGraspPenetrationToleranceM));
         }
 
+        // The arm guard only compares non-positive clearances. Build one set of
+        // world bounds for all rigid sweep probes against the same baked pose.
+        // Finger/contact queries still return full distances, even in free space.
+        internal sealed class WristSweep
+        {
+            const int Block = 32;
+            Bounds[] _blocks = Array.Empty<Bounds>();
+            IReadOnlyList<Vector3> _points;
+
+            internal void Prepare(IReadOnlyList<Vector3> points)
+            {
+                _points = points;
+                int count = (points.Count + Block - 1) / Block;
+                if (_blocks.Length != count) _blocks = new Bounds[count];
+                for (int b = 0; b < count; b++)
+                {
+                    int first = b * Block;
+                    int end = Math.Min(first + Block, points.Count);
+                    Vector3 lo = points[first], hi = lo;
+                    for (int i = first + 1; i < end; i++)
+                    {
+                        var point = points[i];
+                        lo = Vector3.Min(lo, point);
+                        hi = Vector3.Max(hi, point);
+                    }
+                    _blocks[b].SetMinMax(lo, hi);
+                }
+            }
+
+            internal float Table(Bounds table, Matrix4x4 delta) =>
+                Minimum(null, delta, table.center, table.extents);
+
+            internal float Prop(GraspGeometryTarget prop, Matrix4x4 delta)
+            {
+                if (prop.shape == GraspGeometryTarget.SurfaceShape.Plane)
+                    return Mathf.Min(0f, MeasurePropClearance(prop, _points, delta));
+                Vector3 half = prop.DimensionsM * .5f;
+                if (prop.shape == GraspGeometryTarget.SurfaceShape.Box && prop.gripSpacingM > 0)
+                    half.y += prop.gripSizeM.y;
+                return Minimum(prop, prop.transform.worldToLocalMatrix * delta, Vector3.zero, half);
+            }
+
+            float Minimum(GraspGeometryTarget prop, Matrix4x4 m, Vector3 center, Vector3 half)
+            {
+                float minimum = 0f;
+                bool table = ReferenceEquals(prop, null);
+                bool sphere = !table && prop.shape == GraspGeometryTarget.SurfaceShape.Sphere;
+                float reachSquared = table ? 0f : prop.DimensionsM.sqrMagnitude;
+                float nearestSquared = float.PositiveInfinity;
+                // abs(M) * halfExtent conservatively encloses any rotated block.
+                // Pad only the broad phase for rounding. Test original vertices.
+                Vector3 x = new Vector3(Mathf.Abs(m.m00), Mathf.Abs(m.m01), Mathf.Abs(m.m02));
+                Vector3 y = new Vector3(Mathf.Abs(m.m10), Mathf.Abs(m.m11), Mathf.Abs(m.m12));
+                Vector3 z = new Vector3(Mathf.Abs(m.m20), Mathf.Abs(m.m21), Mathf.Abs(m.m22));
+                for (int b = 0; b < _blocks.Length; b++)
+                {
+                    var p = m.MultiplyPoint3x4(_blocks[b].center) - center;
+                    var e = _blocks[b].extents;
+                    if (Mathf.Abs(p.x) > half.x + Vector3.Dot(x,e) + .00001f ||
+                        Mathf.Abs(p.y) > half.y + Vector3.Dot(y,e) + .00001f ||
+                        Mathf.Abs(p.z) > half.z + Vector3.Dot(z,e) + .00001f) continue;
+                    int first = b * Block;
+                    int end = Math.Min(first + Block, _points.Count);
+                    for (int i = first; i < end; i++)
+                    {
+                        Vector3 v = m.MultiplyPoint3x4(_points[i]);
+                        if (table) minimum = Mathf.Min(minimum, TableClearance(v - center, half));
+                        else if (sphere) nearestSquared = Mathf.Min(nearestSquared, v.sqrMagnitude);
+                        else if (v.sqrMagnitude <= reachSquared && prop.TryProjectLocal(v, out _, out _, out float d))
+                            minimum = Mathf.Min(minimum, d);
+                    }
+                }
+                return sphere ? Mathf.Min(0f, Mathf.Sqrt(nearestSquared) - prop.sphereRadiusM) : minimum;
+            }
+        }
+
         internal static float MeasureTableClearance(Bounds table, IReadOnlyList<Vector3> vertices,
             Matrix4x4 wristDelta)
         {

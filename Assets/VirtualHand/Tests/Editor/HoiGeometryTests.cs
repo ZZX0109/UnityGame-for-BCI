@@ -7,6 +7,51 @@ namespace Neuralife.VirtualHand.Tests
     public class HoiGeometryTests
     {
         [Test]
+        public void WristBroadPhaseMatchesExhaustiveSignedPenetration()
+        {
+            var go = new GameObject("arm sweep bounds");
+            try
+            {
+                var prop = go.AddComponent<GraspGeometryTarget>();
+                prop.boxSizeM = new Vector3(.225f, .042f, .039f);
+                prop.cylinderRadiusM = .04f;
+                prop.cylinderHeightM = .1375f;
+                prop.sphereRadiusM = .015f;
+                var table = new Bounds(Vector3.down * .05f, new Vector3(.72f, .1f, .52f));
+                var sweep = new ElenaSkinContactSampler.WristSweep();
+                var rng = new System.Random(404);
+                float Next() => (float)rng.NextDouble() * 2f - 1f;
+                var points = new Vector3[129];
+                for (int n = 0; n < 96; ++n)
+                {
+                    go.transform.SetPositionAndRotation(new Vector3(.05f*Next(),0,.05f*Next()),
+                        Quaternion.Euler(90*Next(),90*Next(),90*Next()));
+                    Matrix4x4 delta = Matrix4x4.TRS(new Vector3(.05f*Next(),.06f*Next(),0),
+                        Quaternion.Euler(180*Next(),90*Next(),90*Next()),Vector3.one);
+                    for (int i = 0; i < points.Length; ++i)
+                        points[i] = new Vector3(i/32 * .1f + .02f*Next(),.04f*Next(),.05f*Next());
+                    // Partial final block. Include the tray's raised handle and thin cup rim.
+                    points[128] = delta.inverse.MultiplyPoint3x4(go.transform.TransformPoint(
+                        n%2==0 ? new Vector3(.065f,.035f,0) : new Vector3(.0395f,.068f,0)));
+                    sweep.Prepare(points);
+                    Assert.AreEqual(Mathf.Min(0, ElenaSkinContactSampler.MeasureTableClearance(table,points,delta)),
+                        sweep.Table(table,delta));
+                    for(int j=0;j<5;j++)
+                    {
+                        prop.shape = j==0 ? GraspGeometryTarget.SurfaceShape.Sphere :
+                            j<=2 ? GraspGeometryTarget.SurfaceShape.Box : GraspGeometryTarget.SurfaceShape.Cylinder;
+                        prop.gripSpacingM = j==2 ? .13f : 0;
+                        prop.gripSizeM = new Vector3(.02f,.03f,.03f);
+                        prop.wallM = j==4 ? .002f : 0;
+                        Assert.AreEqual(Mathf.Min(0, ElenaSkinContactSampler.MeasurePropClearance(prop,points,delta)),
+                            sweep.Prop(prop,delta), $"sample {n}, geometry {j}");
+                    }
+                }
+            }
+            finally { Object.DestroyImmediate(go); }
+        }
+
+        [Test]
         public void CarriedVesselCannotPassThroughStationarySkinButCanWithdraw()
         {
             var go = new GameObject("held shell");
