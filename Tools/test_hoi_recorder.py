@@ -74,6 +74,10 @@ class RecorderTests(unittest.TestCase):
                   dict(first,step=23,pourBlocked=True,receivedL=.01,poured=True))
         self.assertEqual(inspect(self.path)["pour_blocked_steps"],3)
         self.assertEqual(inspect(self.path)["flow_or_credit_when_blocked"],2)
+        self.assertEqual(inspect(self.path)["stream_blocked_steps"],"N/A")
+        self.emit(dict(first,streamBlocked=False),dict(first,step=21,pourBlocked=True,streamBlocked=True))
+        self.assertEqual(inspect(self.path)["stream_blocked_steps"],1)
+        self.assertEqual(inspect(self.path)["flow_or_credit_when_blocked"],0)
 
     def test_cancellation_witness_matches_hand_object_and_step(self):
         skin=dict(kind='skin',id=602,hand=1,source='SyntheticDesktop',valid=False)

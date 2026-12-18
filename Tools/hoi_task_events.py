@@ -64,6 +64,8 @@ def inspect(folder):
         first_step=min(rows),last_step=max(rows),success_edges=json.dumps(scores),
         repeated_scores=max(0,len(scores)-(3 if stage=="CutPotato" else 1)),
         pour_blocked_steps=blocked if check_flow else 'N/A',
+        stream_blocked_steps=sum(r["streamBlocked"] for r in rows.values())
+            if check_flow and all("streamBlocked" in r for r in rows.values()) else 'N/A',
         flow_or_credit_when_blocked=invalid_flow if check_flow else 'N/A',
         shaft_blocked_steps=sum(bool(r.get("insertionBlocked")) for r in rows.values()) if stage=="CapPen" and 'insertionBlocked' in rows[last] else "N/A",
         first_two_supports=first(lambda r:r["twoSupports"]),two_support_steps=supported,

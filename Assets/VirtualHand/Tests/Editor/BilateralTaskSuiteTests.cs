@@ -105,6 +105,28 @@ namespace Neuralife.VirtualHand.Tests
             s.ObservePourGaps(.01f,.01f); Tick();
             Assert.True(s.PourSuccess);
         }
+        [Test] public void StreamFollowsMeteredVolumeAndMouthPlane()
+        {
+            s.SelectTask(BilateralTaskId.PourMilk);
+            Pair(s.Cup,s.Jug);
+            Pour(0,.1f); Tick();
+            Assert.True(s.MilkStream.HasValue);
+            Assert.That(s.StreamToCupM,Is.EqualTo(.1f-.045f*Mathf.Sin(75*Mathf.Deg2Rad)).Within(.0001f));
+            var hit=s.MilkStream.Value.GetPoint(s.StreamToCupM.Value);
+            Assert.That(hit.y,Is.EqualTo(s.Cup.Position.y+.05f).Within(.0001f));
+            Assert.That(hit.x,Is.EqualTo(s.Cup.Position.x-.045f*Mathf.Cos(75*Mathf.Deg2Rad)).Within(.0001f));
+            Pour(.06f,.1f); Tick();
+            Assert.True(s.MilkStream.HasValue);
+            Assert.False(s.StreamToCupM.HasValue);
+            s.ObservePourGaps(-.001f,.02f); Tick();
+            Assert.False(s.MilkStream.HasValue);
+            s.ObservePourGaps(.01f,.02f);
+            Pour(0,.1f); Tick(240);
+            Assert.False(s.MilkStream.HasValue,"empty jug");
+            s.ResetTask();
+            Assert.False(s.MilkStream.HasValue);
+            Assert.False(s.StreamToCupM.HasValue);
+        }
         [Test] public void BriefStopJustBelowFlowAngleIsNotAReturn()
         {
             s.SelectTask(BilateralTaskId.PourMilk);

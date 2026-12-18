@@ -714,6 +714,22 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
             return IsFinite(world.x) && IsFinite(world.y) && IsFinite(world.z);
         }
 
+        // Query the accepted pose only. Re-baking here would invalidate the
+        // contact identity used for this physics step.
+        internal bool ClearsSnapshotSegment(long epoch,long revision,Ray ray,float length,float radius)
+        {
+            if(!_hasAcceptedSnapshot || epoch!=_snapshotEpoch || revision!=_snapshotRevision ||
+                _snapshotWorldVertices==null || _snapshotWorldVertices.Length==0) return false;
+            float limit=radius*radius;
+            foreach(var vertex in _snapshotWorldVertices)
+            {
+                var offset=vertex-ray.origin;
+                float axial=Mathf.Clamp(Vector3.Dot(offset,ray.direction),0,length);
+                if(!((offset-axial*ray.direction).sqrMagnitude>limit)) return false;
+            }
+            return true;
+        }
+
         bool EnsureAcceptedSnapshot(long epoch, long revision, out string reason)
         {
             reason = string.Empty;

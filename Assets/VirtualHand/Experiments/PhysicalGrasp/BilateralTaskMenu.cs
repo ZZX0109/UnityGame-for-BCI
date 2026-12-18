@@ -14,6 +14,9 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         [HideInInspector] public Transform leftHandTarget, rightHandTarget;
         [HideInInspector] public bool leftGrip,rightGrip;
         BilateralTaskSuite _suite;
+        LineRenderer _stream;
+        public bool StreamBlocked => _suite!=null && _suite.StreamBlocked;
+        public bool ShowingMilk => _stream && _stream.enabled;
         internal BilateralTaskSuite ActiveSuite => _suite;
         public float Turns=>_suite?.LidTurnProgress ?? 0;
         public bool TwoSupports=>_suite!=null && _suite.TrayCarriedByBothHands;
@@ -82,6 +85,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             if(lab.ManualMode) lab.UsePresetMode();
             FreeCup=freeCup;
             _suite=new BilateralTaskSuite(deskTable,Debug.Log) { SimDeltaTime=Time.fixedDeltaTime, Practice=practice, SpillLimitL=Mathf.Max(0,spillLimitMl)/1000f };
+            _suite.StreamClear=StreamClear;
             _suite.BuildAll();
             _suite.SelectTask(freeCup?BilateralTaskId.PourMilk:id);
             if(freeCup) _suite.Jug.Root.SetActive(false);
@@ -115,6 +119,12 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             lab.ManualStepCompleted-=Observe;
             lab.ManualStopping-=Clear;
             _paired=FreeCup=leftGrip=rightGrip=false;
+            if(_stream)
+            {
+                _stream.enabled=false;
+                Destroy(_stream.gameObject);
+                _stream=null;
+            }
             _suite?.DestroyAll();
             _suite=null;
         }
@@ -126,8 +136,52 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             if(!FreeCup)
             {
                 _suite.TickTask();
+                if(Selected==BilateralTaskId.PourMilk) ShowMilk();
                 TaskObserved?.Invoke(_suite);
             }
+        }
+
+        bool StreamClear(Ray ray,float length)
+        {
+            for(int i=0;i<2;i++)
+            {
+                var sampler=lab.ManualSampler(i==0?SeatedHandSide.Left:SeatedHandSide.Right);
+                if(!sampler || !lab.contactDriver.TryGetLatestAuthorizedPalm((FingerContactHand)i,out var id,out _,out _) ||
+                    !sampler.ClearsSnapshotSegment(id.Epoch,id.Revision,ray,length,BilateralTaskSuite.StreamRadiusM+.002f))
+                    return false;
+            }
+            return true;
+        }
+
+        void ShowMilk()
+        {
+            if(!_suite.MilkStream.HasValue)
+            {
+                if(_stream) _stream.enabled=false;
+                return;
+            }
+            // Keep the feedback out of the recorded prop meshes and physics.
+            if(!_stream)
+            {
+                var go=new GameObject("Milk flow");
+                go.transform.SetParent(transform,false);
+                _stream=go.AddComponent<LineRenderer>();
+                _stream.sharedMaterial=_suite.Jug.Root.GetComponentInChildren<MeshRenderer>().sharedMaterial;
+                var block=new MaterialPropertyBlock();
+                block.SetColor("_Color",new Color(1f,.98f,.90f));
+                _stream.SetPropertyBlock(block);
+                _stream.useWorldSpace=true;
+                _stream.positionCount=2;
+                _stream.startWidth=.012f;
+                _stream.endWidth=.007f;
+                _stream.numCapVertices=4;
+            }
+            var ray=_suite.MilkStream.Value;
+            float length=_suite.StreamToCupM ??
+                (deskTable.Raycast(ray,out var hit,2f) ? hit.distance : 2f);
+            _stream.SetPosition(0,ray.origin);
+            _stream.SetPosition(1,ray.GetPoint(length));
+            _stream.enabled=true;
         }
 
         internal void CombineTraySupport(FingerContactHand hand,ref Pose pose)

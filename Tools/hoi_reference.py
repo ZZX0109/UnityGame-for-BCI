@@ -37,10 +37,7 @@ def edge_hits(source,target):
     hits=target[0].cast_rays(source[1])["t_hit"].numpy()
     return int(np.count_nonzero((hits>=0)&(hits<=1)))
 
-def vessel_vertices(vertices,skin,initial):
-    """Count baked vertices in the 32-panel wall vs inside its open cavity.
-    Snapshot only: entering via the rim is possible. Ignore the bottom disk.
-    """
+def vessel_frame(vertices,initial):
     wall=initial["wall"]
     radius=initial["dimensions"]["x"]/2
     half_height=(initial["dimensions"]["y"]-wall)/2
@@ -63,6 +60,13 @@ def vessel_vertices(vertices,skin,initial):
             and np.allclose(abs(np.einsum("ijk,ik->ij",offsets,np.cross(axis,normals))),
                             radius*np.tan(np.pi/32),atol=1e-6)):
         raise ValueError("Unexpected vessel panel geometry")
+    return centre,axis,normals,radius,half_height,wall
+
+def vessel_vertices(frame,skin):
+    """Count baked vertices in the 32-panel wall vs inside its open cavity.
+    Snapshot only: entering via the rim is possible. Ignore the bottom disk.
+    """
+    centre,axis,normals,radius,half_height,wall=frame
     points=skin-centre
     heights=points@axis
     inward=radius-(points@normals.T).max(axis=1)
@@ -72,6 +76,29 @@ def vessel_vertices(vertices,skin,initial):
     return dict(wall_vertices=int(shell.sum()),cavity_vertices=int(cavity.sum()),
                 max_inward_from_outer_face_mm=round(float(inward[inside].max(initial=0)*1000),5),
                 max_cavity_below_rim_mm=round(float((half_height-heights[cavity]).max(initial=0)*1000),5))
+
+def stream_probe(cup,jug,models):
+    """Candidate gravity path for the desktop lab, including rejected poses.
+    World -Y, distance to triangles at <=0.5 mm intervals. Does not infer flow.
+    """
+    centre,n,_,_,half,_=cup
+    mouth,a,_,radius,h,_=jug
+    down=np.array([0.,-1.,0.])
+    radial=down-a*(down@a)
+    if np.linalg.norm(radial)<1e-6 or down@n>=-.001:
+        return None
+    outlet=mouth+h*a+radius*radial/np.linalg.norm(radial)
+    offset=centre+half*n-outlet
+    length=offset@n/(down@n)
+    if not 0<length<=2:
+        return None
+    points=outlet+np.linspace(0,length,int(np.ceil(length/.0005))+1)[:,None]*down
+    samples=o.core.Tensor(points.astype(np.float32))
+    row=dict(to_plane_mm=round(float(length*1000),4),
+             off_centre_mm=round(float(np.linalg.norm(offset-length*down)*1000),4))
+    for side,model in zip(("Left","Right"),models):
+        row[side+"_axis_to_skin_mm"]=round(1000*float(model[0].compute_distance(samples).numpy().min()),4)
+    return row
 
 def audit(folder):
     archive=folder/"events.ndjson"
@@ -101,6 +128,7 @@ def audit(folder):
     previous=None
     crossings={}
     profiles={}
+    probes={}
     with dest.open("w",newline="") as fp:
         out=csv.writer(fp)
         out.writerow("step frame event hand digit online_mm vertex_mm nearest_triangle_sample_mm ray_intersections verdict object_id".split())
@@ -112,14 +140,19 @@ def audit(folder):
             prop=surface(v,f)
             if prefix!=previous:
                 previous=prefix
+                frames={}
                 hands=[mesh(item.with_name(prefix+"-"+side+".obj")) for side in ("Left","Right")]
                 models=[surface(*hand) for hand in hands]
                 crossings[prefix]={"Left-Right":edge_hits(models[0],models[1]),
                                    "Right-Left":edge_hits(models[1],models[0])}
+            if int(target) in vessels:
+                frames[int(target)]=vessel_frame(v,vessels[int(target)])
+                if int(target)==602 and 601 in frames and event in ("both","pour","outside","occluded"):
+                    probes[prefix]=stream_probe(frames[601],frames[602],models)
             for h,name in enumerate(("Left","Right")):
                 a,b=hands[h]
                 if int(target) in vessels:
-                    profiles.setdefault(prefix,{})[name+"-"+target]=vessel_vertices(v,a,vessels[int(target)])
+                    profiles.setdefault(prefix,{})[name+"-"+target]=vessel_vertices(frames[int(target)],a)
                 tri=a[b]
                 ends=np.roll(tri,-1,axis=1)
                 n=edge_hits(models[h],prop)
@@ -137,6 +170,7 @@ def audit(folder):
                     out.writerow([step,frame,event,name,row["digit"],round(gap,5),round(value,5),round(float(dist.min()),5),n,verdict,target])
     (folder/"crossings.json").write_text(json.dumps(crossings,indent=2))
     (folder/"vessels.json").write_text(json.dumps(profiles,indent=2))
+    (folder/"stream_probes.json").write_text(json.dumps(probes,indent=2))
     print(dest)
     files=[archive if archive.exists() else Path(str(archive)+".gz"),*sorted((folder/"captures").glob("*"))]
     hashes={}
