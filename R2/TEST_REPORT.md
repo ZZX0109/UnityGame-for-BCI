@@ -67,3 +67,6 @@ dLip2Edit 45/45、dLip2Play 5/5，0 跳过。正式搬移段仍与对侧壶交�
 
 ## 18:35 分批复核
 桌面最终有效专项 9/9，切三片、托盘、套笔 26.19 mm、开盖 3.00068 圈后上提 48.8 mm、正常倒奶 250.8 mL。中间失败保留在 dCarryPlay、dCarry4–6Play。几何及规则 dCarry5Edit 47/47，瓶身约束修订后 dCarry7Edit 44/44、dCarry7Play 1/1。追踪 pFlowEdit 63/63、pFlowPlay 3/3、pStreamEdit 1/1。Python 桌面 8、追踪 14、MOVING 8 项通过。软件重跑不累计，未发起人工佩戴。
+
+## 20:40 合成回归
+桌面 dWall11Edit 47/47。dWall10Play 3/3、dWall11Play 2/3、dWall12Play 3/3。区分流束与壶底遮挡后按最新路径倒奶共 7/7，历史失败详见进度文件。追踪 pClock3Edit 83/83、Play 3/3，49 条非空模拟轨迹无审计违规。上述日志未检出所查编译错误和常见运行异常，不含断言，也不保证无警告。Python 桌面 9/9、追踪 20/20、EEG 13/13。人工 200 行均未运行。

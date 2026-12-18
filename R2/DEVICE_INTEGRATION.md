@@ -21,3 +21,6 @@ r2/eeg-intent 的 R2/EEG.md 说明输入生成。NEURALIFE_R2_INPUTS 指向本�
 
 ## 18:35 本地候选
 TrainingFlow.apk 构建和签名验证通过，com.neuralife.barehandfreedomlab.training 含手追踪权限、ARM64。未安装，未采集设备帧。桌面测时不能用于估计头显 FPS。RH5、ZRH300 沿用仿真和只读入口，未发送命令。
+
+## 20:40 只读边界
+TrainingClock.apk 源码 03f1394b，arm64-v8a，PICO 手追踪权限和 APK 签名验证通过。没有安装和硬件闭环。tracked-training/1 新增 dynamicAt、stale。dynamicAt 为 Unity 回调时间，缺失为 -1。手套夹具 3 帧排除 1 个 ACK，配对时间差 P95 为 56 ms，不能当作硬件延迟。
