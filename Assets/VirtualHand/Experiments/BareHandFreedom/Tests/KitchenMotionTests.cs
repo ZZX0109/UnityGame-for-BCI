@@ -43,7 +43,7 @@ namespace Neuralife.VirtualHand
             Object.DestroyImmediate(table);
             Physics.simulationMode=previous;
         }
-        void Input(int h,Vector3 p,Quaternion q,float half,int digit=1,Vector3? otherTips=null)
+        void Input(int h,Vector3 p,Quaternion q,float half,int digit=1,Vector3? otherTips=null,double? at=null)
         {
             for(int j=0;j<5;j++)
             {
@@ -51,7 +51,7 @@ namespace Neuralife.VirtualHand
                 tips[j]=p+q*(j==0 || j==digit?Vector3.forward*(side*(half+.008f)):(otherTips??Vector3.up*.19f));
                 for(int k=0;k<3;k++) chain[j*3+k]=tips[j]+q*Vector3.forward*(side*(k+1)*.018f);
             }
-            desk.Sample(h,true,tips,pads,new Pose(p+q*Vector3.up*.028f,q),step*Dt,chain);
+            desk.Sample(h,true,tips,pads,new Pose(p+q*Vector3.up*.028f,q),at??step*Dt,chain);
         }
         void Sim()
         {
@@ -123,7 +123,11 @@ namespace Neuralife.VirtualHand
         [TestCase(4)] [TestCase(6)] [TestCase(8)]
         public void SilenceWhilePouring(int ticks) => PourMotion(true,false,silence:ticks);
 
-        void PourMotion(bool aligned,bool freeze,bool obstruct=false,bool cover=false,int lostHand=-1,int silence=0)
+        [TestCase(80)]
+        [TestCase(160)]
+        public void FirstSampleAfterStalledPhysics(int gapMs) => PourMotion(true,false,stallMs:gapMs);
+
+        void PourMotion(bool aligned,bool freeze,bool obstruct=false,bool cover=false,int lostHand=-1,int silence=0,int stallMs=0)
         {
             var from=s.Jug.Initial;
             var above=from+Vector3.up*.155f;
@@ -137,6 +141,35 @@ namespace Neuralife.VirtualHand
             {
                 Tick(destination,64);
                 if(i==24 && aligned) capturePour?.Invoke();
+                if(stallMs>0 && i==24)
+                {
+                    // Neither XR nor physics ran during this interval. The first
+                    // sample after the gap is new and still inside the grips.
+                    Assert.True(s.Flowing && s.OnTarget);
+                    float volume=s.MilkInCupL;
+                    double previous=(step-1)*Dt;
+                    for(int k=0;k<4;k++)
+                    {
+                        double at=previous+stallMs*.001+k*Dt;
+                        Input(0,s.Cup.Initial,s.Cup.InitialRotation,s.Cup.Size.z*.5f-.004f,at:at);
+                        Input(1,destination,s.Jug.InitialRotation*Quaternion.Euler(0,0,64),
+                            s.Jug.Size.z*.5f-.004f,2,at:at);
+                        desk.Step(step++,true,at,at);
+                        Physics.Simulate(Dt);
+                        if(stallMs>=150)
+                        {
+                            Assert.False(s.Cup.Held || s.Jug.Held || s.Flowing,"No hold across a tracking timeout");
+                            Assert.True(s.PourInterrupted && !s.PourSuccess);
+                            Assert.AreEqual(volume,s.MilkInCupL);
+                        }
+                        else
+                        {
+                            Assert.True(s.Cup.Held && s.Jug.Held && s.Flowing);
+                            Assert.AreEqual(volume+(k+1)*BilateralTaskSuite.PourFlowRateLPerSecond*Dt,s.MilkInCupL,1e-6f);
+                        }
+                    }
+                    return;
+                }
                 if(silence>0 && i==24)
                 {
                     Assert.True(s.Flowing && s.OnTarget);

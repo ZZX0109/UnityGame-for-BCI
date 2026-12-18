@@ -8,7 +8,7 @@ namespace Neuralife.VirtualHand
     public sealed class BareHandTrackingSource : MonoBehaviour
     {
         const string HandTrackingExtension = "XR_EXT_hand_tracking";
-        const double MaxFrameAgeS = 0.15;
+        internal const double MaxFrameAgeS = 0.15;
         XRHandSubsystem _subsystem;
         bool _paused;
         internal long DynamicSequence, RenderSequence, Epoch;

@@ -763,6 +763,7 @@ namespace Neuralife.VirtualHand.TrackedTasks
         float dwell;
         internal int Attempt { get; private set; }
         double lastFresh=-1;
+        readonly double[] lastObservation={-1,-1};
         internal bool ScorePaused { get; private set; }
         int hover=-1;
         bool done;
@@ -839,6 +840,7 @@ namespace Neuralife.VirtualHand.TrackedTasks
             Mode=index;
             Attempt++;
             lastFresh=-1;
+            lastObservation[0]=lastObservation[1]=-1;
             ScorePaused=false;
             hover=-1;
             dwell=0;
@@ -898,6 +900,13 @@ namespace Neuralife.VirtualHand.TrackedTasks
         }
         public void Sample(int h,bool valid,Vector3[] fingers,float[] radii,Pose palm,double time,Vector3[] chain=null)
         {
+            // A render stall can swallow both the gap and the invalidation tick.
+            // Invalidate the old support first, even when this sample is fresh.
+            double prior=lastObservation[h];
+            if (double.IsNaN(time) || double.IsInfinity(time) || time<0 ||
+                (valid && prior>=0 && (time<prior || time>=prior+BareHandTrackingSource.MaxFrameAgeS)))
+                valid=false;
+            lastObservation[h]=valid ? time : -1;
             palms[h]=palm;
             if(Mode<5 && valid && chain!=null)
             {

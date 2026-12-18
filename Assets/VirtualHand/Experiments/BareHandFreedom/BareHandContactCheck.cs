@@ -473,7 +473,7 @@ namespace Neuralife.VirtualHand
         internal static bool Timely(BareHandJointFrame frame,double now)
         {
             double age=now-frame.UpdatedAt;
-            return frame.IsTracked && age>=0 && age<.15 && frame.ValidJointCount==BareHandJointFrame.JointCount;
+            return frame.IsTracked && age>=0 && age<BareHandTrackingSource.MaxFrameAgeS && frame.ValidJointCount==BareHandJointFrame.JointCount;
         }
         // A missing radius is not a missing pose. Use the same width-mapped pads for
         // display and contact. A missing calibration still fails the desk gate.
