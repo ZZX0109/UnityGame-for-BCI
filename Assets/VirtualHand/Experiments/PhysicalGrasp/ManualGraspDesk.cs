@@ -282,7 +282,11 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         public bool SetNarrowPinch(SeatedHandSide side)
         {
             var shape=PinchControls(Host.GetHand(side));
-            for(int i=0;i<8;i++) if(i%4!=3) shape[i]*=.91f;
+            // Bring the index pad closer to its own pinch axis before
+            // approaching. A splayed fingertip can block the other index
+            // while the receiving thumb is still clear of the ball.
+            for(int i=0;i<8;i++)
+                if(i%4!=3) shape[i]*=i<4 ? .91f : .94f;
             return Arms.TrySetHandControls(side,shape);
         }
 

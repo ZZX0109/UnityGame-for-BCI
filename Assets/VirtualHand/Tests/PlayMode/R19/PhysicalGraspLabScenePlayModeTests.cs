@@ -655,7 +655,10 @@ namespace Neuralife.VirtualHand.PlayTests.R19
             Assert.Less(Vector3.Distance(w.position,target),.001f,"opposing wrist did not arrive");
         }
 
-        static IEnumerator Exchange(int id,SeatedHandSide giver)
+        [UnityTest] public IEnumerator DeskExchangeNearIndexLimit() =>
+            Exchange(404,SeatedHandSide.Left,new Vector3(-.0152f,.0961f,-.1811f));
+
+        static IEnumerator Exchange(int id,SeatedHandSide giver,Vector3? observedPoint=null)
         {
             yield return EditorSceneManager.LoadSceneInPlayMode(ScenePath,new LoadSceneParameters(LoadSceneMode.Single));
             yield return null;
@@ -667,7 +670,7 @@ namespace Neuralife.VirtualHand.PlayTests.R19
             var host=desk.contactDriver.ActiveGraspHost;
             var original=giver==SeatedHandSide.Left?FingerContactHand.Left:FingerContactHand.Right;
             string dir=Environment.GetEnvironmentVariable("NEURALIFE_FINE_PINCH_EVIDENCE_DIR");
-            string name="exchange-"+id+"-"+giver;
+            string name="exchange-"+id+"-"+giver+(observedPoint.HasValue?"-boundary":"");
             var item=desk.ManualTargets.Single(x=>x.objectId==id);
             var rec=desk.GetComponent<HoiRecorder>();
             if(!string.IsNullOrEmpty(dir)) rec.Begin(System.IO.Path.Combine(dir,name),"SyntheticDesktop");
@@ -705,6 +708,21 @@ namespace Neuralife.VirtualHand.PlayTests.R19
                     Assert.True(host.TryGetGraspOwner(id,out hand) && hand==original,"lost in transport");
                 }
                 if(id==404) yield return MoveDeskHand(desk,giver,Vector3.up);
+                if(observedPoint.HasValue)
+                {
+                    // Reproduce the blocked approach at the recorded handover location.
+                    // Only nudge the giving wrist, never reposition the held body.
+                    for(int n=0;n<4;n++)
+                    {
+                        var error=observedPoint.Value-item.transform.position;
+                        if(error.magnitude<.00025f) break;
+                        Assert.True(desk.TryNudgeManualWrist(giver,Vector3.ClampMagnitude(error,.005f)),
+                            desk.ManualArms.LastAdmissionError);
+                        yield return new WaitForSeconds(.45f);
+                        Assert.True(host.TryGetGraspOwner(id,out hand) && hand==original);
+                    }
+                    Assert.Less(Vector3.Distance(item.transform.position,observedPoint.Value),.0005f);
+                }
                 if(id==407)
                 {
                     // Lift around the shoulder within ROM instead of a vertical
