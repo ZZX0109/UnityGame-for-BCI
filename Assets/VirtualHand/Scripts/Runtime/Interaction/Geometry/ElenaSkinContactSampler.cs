@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Neuralife.VirtualHand.Interaction;
+using Neuralife.VirtualHand.Interaction.Grasp.Physics;
 using UnityEngine;
 
 namespace Neuralife.VirtualHand.Interaction.Geometry
@@ -38,6 +39,9 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
         sealed class DeskProp
         {
             public Matrix4x4 WorldToLocal;
+            public bool Owned;
+            public Matrix4x4 AnchorDelta;
+            public float AnchorLimit;
             public Vector3 Dimensions, GripSize;
             public float Wall, GripSpacing;
             public GraspGeometryTarget.SurfaceShape Shape;
@@ -243,8 +247,11 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
             return true;
         }
 
-        internal void ConfigureGraspDesk(GraspGeometryTarget[] targets, Bounds table)
+        PhysicalGraspExecutor _looseExecutor;
+
+        internal void ConfigureGraspDesk(GraspGeometryTarget[] targets, Bounds table, PhysicalGraspExecutor looseExecutor)
         {
+            _looseExecutor = looseExecutor;
             _deskTargets = targets;
             _deskTable = table;
             _deskProps = new Dictionary<GraspGeometryTarget, DeskProp>(targets.Length);
@@ -311,7 +318,26 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
         internal (int Pose, int Surfaces) ReadDeskState()
         {
             foreach (var target in _deskTargets)
-                RefreshDeskProp(target, _deskProps[target]);
+            {
+                var prop = _deskProps[target];
+                RefreshDeskProp(target, prop);
+                if (!_looseExecutor) continue;
+                var delta = Matrix4x4.identity;
+                bool owned = _looseExecutor.TryGetBinding(target.objectId, out var binding) &&
+                    binding.Valid && !binding.Separated && binding.OwnerHand == hand && palmReference;
+                if (owned)
+                {
+                    // Test the same skin against the load's settled pose as well
+                    // as its current pose. Neither the body nor the palm is moved.
+                    var anchor = Matrix4x4.TRS(palmReference.position + palmReference.rotation * binding.PalmRelativePositionM,
+                        palmReference.rotation * binding.PalmRelativeRotationXyzw, Vector3.one);
+                    delta = target.transform.localToWorldMatrix * anchor.inverse;
+                }
+                if (prop.Owned == owned && (!owned || prop.AnchorDelta.Equals(delta))) continue;
+                prop.Owned = owned;
+                prop.AnchorDelta = delta;
+                _deskSurfaceStamp++;
+            }
             if (OppositeDeskHand && OppositeDeskHand._resolved && OppositeDeskHand._skinBones != null)
             {
                 int stamp = OppositeDeskHand.ReadDeskPoseStamp();
@@ -389,7 +415,21 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
             if(other<rejectBelow) return other;
             if(!TryReadBakedSkin(out var vertices,out _)) return float.NegativeInfinity;
             _fingerSweep.Prepare(vertices);
-            return Mathf.Min(other,_fingerSweep.FingerLimit(_deskTargets,_deskTable,rejectBelow));
+            float actual = Mathf.Min(other, _fingerSweep.FingerLimit(_deskTargets, _deskTable, rejectBelow));
+            if (!_looseExecutor || actual < rejectBelow) return actual;
+            // A lagging joint can leave a temporary opening. Keep its own
+            // depth budget independent of the instantaneous skin clearance.
+            foreach (var target in _deskTargets)
+            {
+                var prop = _deskProps[target];
+                if (!prop.Owned) continue;
+                float gap = _fingerSweep.Prop(target, prop.AnchorDelta);
+                if (float.IsNegativeInfinity(rejectBelow))
+                    prop.AnchorLimit = Mathf.Min(gap, -HandRigDriver.DesktopGraspPenetrationToleranceM);
+                else if (gap < prop.AnchorLimit)
+                    return float.NegativeInfinity;
+            }
+            return actual;
         }
 
         // Both movement guards compare non-positive limits. Full distances

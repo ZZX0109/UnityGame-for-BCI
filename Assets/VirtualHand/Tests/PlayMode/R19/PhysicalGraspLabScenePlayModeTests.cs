@@ -776,6 +776,21 @@ namespace Neuralife.VirtualHand.PlayTests.R19
             var rec=desk.GetComponent<HoiRecorder>();
             if(!string.IsNullOrEmpty(dir)) rec.Begin(System.IO.Path.Combine(dir,name),"SyntheticDesktop");
             float minimumAtContact=0;
+            float HeldDepth(string stage)
+            {
+                var sampler=desk.ManualSampler(giver);
+                Assert.True(desk.executor.TryGetBinding(id,out var b) && b.Valid && b.OwnerHand==original);
+                Assert.True(sampler.TryReadBakedSkin(out var points,out _));
+                var palm=sampler.PalmReference;
+                var anchor=Matrix4x4.TRS(palm.position+palm.rotation*b.PalmRelativePositionM,
+                    palm.rotation*b.PalmRelativeRotationXyzw,Vector3.one);
+                float real=ElenaSkinContactSampler.MeasurePropClearance(item,points,Matrix4x4.identity);
+                float projected=ElenaSkinContactSampler.MeasurePropClearance(item,points,
+                    item.transform.localToWorldMatrix*anchor.inverse);
+                var controls=sampler.handDriver.LastControls;
+                Debug.Log($"HeldDepth {stage} {id} {giver} step={desk.ManualStep} real={1000*real:F4} anchor={1000*projected:F4} index={controls[4]:F5}/{controls[5]:F5}/{controls[6]:F5}/{controls[7]:F5}");
+                return -projected;
+            }
             void CaptureBeforeSolve(PhysicalGraspLabDriver lab)
             {
                 if(lab.executor.ActiveBindingCount!=0) return;
@@ -795,7 +810,9 @@ namespace Neuralife.VirtualHand.PlayTests.R19
                 Assert.True(desk.TrySetManualGripPose(giver,id,grip));
                 yield return new WaitForSeconds(.65f);
                 Assert.True(host.TryGetGraspOwner(id,out var hand) && hand==original,"giver acquire");
+                float startDepth=HeldDepth("pickup");
                 yield return MoveDeskHand(desk,giver,Vector3.up);
+                HeldDepth("lift");
                 Assert.True(desk.TryGetManualGraspFeedback(id,out var current) && current.State==ManualGraspState.Lifted,"lift");
                 Vector3 across=giver==SeatedHandSide.Left?Vector3.right:Vector3.left;
                 // First clear the row of resting props and bring the wrists forward.
@@ -850,6 +867,10 @@ namespace Neuralife.VirtualHand.PlayTests.R19
                 Assert.True(desk.TrySetManualGripPose(take,id,null));
                 if(id!=406) yield return ApproachReceiver(desk,take,item.transform.position,id,grip);
                 else yield return AlignDeskHand(desk,take,id,grip,2);
+                float restingDepth=HeldDepth("settled");
+                if(id==406)
+                    Assert.LessOrEqual(restingDepth,Mathf.Max(startDepth,.00035f)+.00001f,
+                        "Finger closure accumulated through the held box while its dynamic body lagged");
                 Assert.True(desk.TrySetManualGripPose(take,id,grip));
                 yield return new WaitForSeconds(openAfter);
                 Assert.True(host.TryGetGraspOwner(id,out hand) && hand==original,"premature transfer");

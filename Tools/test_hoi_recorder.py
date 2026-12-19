@@ -13,6 +13,15 @@ class RecorderTests(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.path=Path(tmp.name)
 
+    def test_overrun_uses_local_budget_and_keeps_ties(self):
+        rows=[dict(kind='step_cost',step=i,armMs=a,manualMs=b,observerMs=c)
+              for i,(a,b,c) in enumerate([(18,2,0),(10,11,1),(8,8,0),(22,7,0)])]
+        m=step_costs(rows,{0:.02,1:.02,2:.01,3:None})
+        self.assertEqual(m['overrun_largest_phase'],{'manual':1,'arm+manual':1})
+        self.assertEqual(m['worst_overrun']['step'],2)
+        self.assertEqual(m['worst_overrun']['over_ms'],6)
+        self.assertEqual(m['over_dt_steps'],2)
+
     def test_commands_aligned_with_unequal_dwell(self):
         def trial(commands):
             for i,cmd in enumerate(commands):

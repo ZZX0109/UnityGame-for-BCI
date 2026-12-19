@@ -190,13 +190,26 @@ def step_costs(rows,dt_by_step):
             raise ValueError(f"invalid timing at step {step}")
         spans[step]=costs
     totals=[sum(t) for t in spans.values()]
-    comparable=[(sum(t),dt_by_step[s]) for s,t in spans.items()
+    comparable=[(s,sum(t),dt_by_step[s]) for s,t in spans.items()
                 if dt_by_step[s] and math.isfinite(dt_by_step[s]) and dt_by_step[s]>0]
+    # Attribute only measured overruns. This is CPU time in the instrumented
+    # phases, not a GPU/frame diagnosis. Preserve ties rather than guessing.
+    slow=[(t-1000*dt,s,t) for s,t,dt in comparable if t>1000*dt]
+    leaders=Counter()
+    for _,s,_ in slow:
+        values=spans[s]
+        leaders['+'.join(k for k,cost in zip(('arm','manual','observer'),values) if cost==max(values))]+=1
+    worst=None
+    if slow:
+        excess,s,total=max(slow)
+        worst=dict(step=s,over_ms=round(excess,5),active_ms=round(total,5),
+                   arm_ms=spans[s][0],manual_ms=spans[s][1],observer_ms=spans[s][2])
     return dict(timed_steps=len(totals),untimed_steps=len(dt_by_step)-len(totals),
+                worst_overrun=worst,overrun_largest_phase=dict(leaders),
                 arm_ms_p95=q([v[0] for v in spans.values()],.95),
                 observer_ms_p95=q([v[2] for v in spans.values()],.95),
                 active_ms_p50=q(totals,.5),active_ms_p95=q(totals,.95),active_ms_max=q(totals,1),
-                over_dt_steps=sum(t>1000*dt for t,dt in comparable) if comparable else "N/A",
+                over_dt_steps=len(slow) if comparable else "N/A",
                 comparable_steps=len(comparable))
 
 def run(folder):

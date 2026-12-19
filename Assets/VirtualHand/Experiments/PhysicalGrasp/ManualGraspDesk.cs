@@ -209,7 +209,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             Arms.ConfigureGraspSurfaces(Samplers, Targets, executor, _table);
             foreach (ElenaSkinContactSampler sampler in Samplers)
             {
-                sampler.ConfigureGraspDesk(Targets, _table);
+                sampler.ConfigureGraspDesk(Targets, _table, _looseProps ? executor : null);
                 sampler.handDriver.GraspDeskSampler = sampler;
             }
 
