@@ -9,6 +9,8 @@ LIMITS=[(900,1650)]*3+[(-150,150),(900,1650),(-150,150)]+[(1050,1900)]*4+[(650,1
 def parse_rh5(m,hand):
     """Candidate layout per Inspire manual V1.4 Table 21 + 40, full read only."""
     if type(hand)!=int or not 1<=hand<=254: raise ValueError('Hand ID')
+    # A local transmit echo can have the same identifier and payload.
+    if getattr(m,'is_rx',True) is not True: return None
     if (not m.is_fd or not m.is_extended_id or m.is_error_frame or m.is_remote_frame or
         m.arbitration_id!=((26<<20)|(1136<<8)|hand)):
         return None
@@ -59,6 +61,42 @@ def flat_response(samples,changes,resolution=0.):
     return longest
 
 
+def observed_changes(samples,references,resolution):
+    """First excursion per target step. Host timestamps, not actuator latency.
+
+    Compare to the last observation before each target. An intervening target
+    closes the interval before its readback can be attributed to the old one.
+    """
+    channels=[[] for _ in samples[0][2]]
+    for k,events in enumerate(channels):
+        pending=None
+        for i in range(1,len(samples)):
+            t,target=references[i]
+            seq,rx,measured=samples[i]
+            change=target[k]-references[i-1][1][k]
+            if change:
+                if pending is not None:
+                    pending['status']='superseded'
+                    pending=None
+                if abs(change)<=resolution: continue
+                _,previous_rx,baseline=samples[i-1]
+                event=dict(first_seq=seq,response_seq=None,elapsed_ms=None,status='end_of_record')
+                events.append(event)
+                if previous_rx>=t:
+                    event['status']='no_prior_sample'
+                    continue
+                pending=event
+                since=t
+                requested=change
+            if pending is None: continue
+            delta=measured[k]-baseline[k]
+            if abs(delta)<=resolution: continue
+            pending.update(status='same_direction' if delta*requested>0 else 'opposite_direction',
+                           response_seq=seq,elapsed_ms=round((rx-since)*1000,6))
+            pending=None
+    return channels
+
+
 def audit(rows,device,kind,timeout=.15,*,end_rx=None,resolution=None):
     """One run, one device, shared monotonic time in seconds.
     TARGET must be an independent reference. ACKs do not count as samples."""
@@ -74,6 +112,7 @@ def audit(rows,device,kind,timeout=.15,*,end_rx=None,resolution=None):
     last_target=None
     changes=[]
     samples=[]
+    references=[]
     first_rx=None
     last_event=None
     hand=None
@@ -130,6 +169,7 @@ def audit(rows,device,kind,timeout=.15,*,end_rx=None,resolution=None):
                 lag.append(t-t0)
                 diff.append(y-target)
                 samples.append((s,t,y))
+                if resolution is not None: references.append((t0,target))
         except (ValueError,TypeError,OverflowError) as err:
             faults.append([i,str(err)])
     if not n: faults.append([0,'no feedback'])
@@ -157,6 +197,7 @@ def audit(rows,device,kind,timeout=.15,*,end_rx=None,resolution=None):
         report['longest_flat_after_change']=flat_response(samples,changes)
         if resolution is not None:
             report['resolution']=resolution
+            report['observed_changes']=observed_changes(samples,references,resolution)
             report['longest_bounded_after_change']=flat_response(samples,changes,resolution)
         mask=np.asarray(changes)
         err=np.abs(e[1:])

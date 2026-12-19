@@ -148,6 +148,43 @@ class FeedbackTests(unittest.TestCase):
         self.assertIn([1,'unidentified RH5 measurement'],a['faults'])
         self.assertNotIn('changed_target_samples',a)
 
+    def test_transmit_echo_is_not_feedback(self):
+        data=struct.pack('<13h',*(lo for lo,_ in LIMITS))
+        m=SimpleNamespace(is_fd=True,is_extended_id=True,is_error_frame=False,is_remote_frame=False,
+                          is_rx=False,arbitration_id=(26<<20)|(1136<<8)|1,data=data,dlc=26)
+        self.assertIsNone(parse_rh5(m,1))
+        m.is_rx=True
+        self.assertEqual(len(parse_rh5(m,1)),13)
+
+    def test_observed_response_preserves_wrong_direction_and_censoring(self):
+        rows=glove()
+        for i,row in enumerate(rows):
+            row['target']=[.5,.5,.5,.5,.5] if i==0 else [.8,.1,.8,.1,.51]
+            row['measured']=[.45,.45,.45,.45,.45] if i==0 else [.45,.48,.45,.45,.45]
+        rows[2]['measured'][:2]=[.55,.12]
+        rows[2]['target'][2]=.3
+        rows.append(dict(kind='ACK',rx=.19))
+        r=audit(rows,'glove','FIXTURE',resolution=.02)
+        obs=r['observed_changes']
+        self.assertEqual(obs[0][0]['status'],'same_direction')
+        self.assertAlmostEqual(obs[0][0]['elapsed_ms'],70)
+        self.assertEqual(obs[1][0]['status'],'opposite_direction')
+        self.assertEqual([x['status'] for x in obs[2]],['superseded','end_of_record'])
+        self.assertEqual(obs[3][0]['status'],'end_of_record')
+        self.assertIsNone(obs[3][0]['elapsed_ms'])
+        self.assertEqual(obs[4],[])
+        self.assertNotIn('observed_changes',audit(rows,'glove','FIXTURE',resolution=.02,end_rx=.4))
+
+    def test_late_reference_cannot_relabel_an_existing_observation(self):
+        rows=glove()
+        rows[1].update(target_t=rows[0]['rx'],target=[.8]*5,measured=[.8]*5)
+        rows[2].update(target_t=rows[0]['rx'],target=[.8]*5,measured=[.8]*5)
+        result=audit(rows,'glove','FIXTURE',resolution=0)
+        self.assertTrue(result['complete_comparison'])
+        self.assertEqual(result['observed_changes'][0],
+            [dict(first_seq=1,response_seq=None,elapsed_ms=None,status='no_prior_sample')])
+        self.assertNotIn('observed_changes',audit(rows,'glove','FIXTURE'))
+
     def test_rh5_isolation(self):
         data=struct.pack('<13h',*(lo for lo,_ in LIMITS))
         m=SimpleNamespace(is_fd=True,is_extended_id=True,is_error_frame=False,is_remote_frame=False,
