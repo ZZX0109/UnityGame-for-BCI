@@ -80,6 +80,19 @@ class IntentTests(unittest.TestCase):
                 build(root,root,out)
             self.assertEqual(sentinel.read_text(),'preserve')
 
+    def test_drift_compensation_is_causal_and_resets_between_runs(self):
+        import numpy as np
+        from r2_ofner import compensate_drift
+        x=np.array([[7.,8.],[4.,9.],[2.,4.]])
+        center=np.array([0.,1.])
+        full=compensate_drift(x,center)
+        np.testing.assert_array_equal(full[0],x[0])
+        np.testing.assert_array_equal(full[1],[3.,8.])
+        np.testing.assert_array_equal(full[:2],compensate_drift(x[:2],center))
+        np.testing.assert_array_equal(compensate_drift(x[1:],center)[0],x[1])
+        x[0,0]=np.nan
+        with self.assertRaises(ValueError):compensate_drift(x,center)
+
     def test_confusion(self):
         samples=[dict(actual=x,prediction='OPEN') for x in ('CLOSE','OPEN','REST')]
         self.assertEqual(summary(samples)['matrix'][0],[0,1,0])

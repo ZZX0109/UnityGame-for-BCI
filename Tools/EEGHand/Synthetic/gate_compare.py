@@ -11,13 +11,13 @@ FS=250
 MOTOR=[CHANNELS_32.index(c) for c in ('C3','C4','Cz')]
 
 
-def stream(seed,fault=None,rest=2):
-    x,valid,events,_=synthesize(60,FS,seed,3.,50.,12.,0.,rest,3.,fault=fault)
+def stream(seed,fault=None,rest=2,*,mu_hz=10.):
+    x,valid,events,_=synthesize(60,FS,seed,3.,50.,12.,0.,rest,3.,fault=fault,mu_hz=mu_hz)
     labels=np.array(STATES)[_state_vector(events,FS,len(x))]
     return x,valid,labels
 
 
-def features(x,valid,window,hop):
+def features(x,valid,window,hop,*,trailing=False):
     ends=np.arange(window,len(x)+1,hop)
     w=np.lib.stride_tricks.sliding_window_view(x,window,axis=0)[::hop]
     clean=np.lib.stride_tricks.sliding_window_view(valid,window)[::hop].all(1)
@@ -28,6 +28,11 @@ def features(x,valid,window,hop):
     ps=np.abs(np.fft.rfft((w-w.mean(2,keepdims=True))*np.hanning(window)))**2
     y=np.column_stack([np.log1p(ps[:,:, (lo<=freq)&(freq<hi)].sum(2))
                        for lo,hi in ((0,4),(8,13),(15,25),(30,45))])
+    if trailing:
+        # Same input and fault mask. Give the classifier the amplitude that
+        # the gate already observes, without consulting events or future data.
+        mu=recent_mu(np.nan_to_num(x),ends)
+        y=np.column_stack((y,mu))
     return ends,clean,y
 
 
@@ -43,13 +48,13 @@ def rest_activity(truth,result,hop):
                 active_rest_fraction=float(active.sum()/rest.sum()) if rest.any() else None)
 
 
-def recent_mu(x,ends):
-    """Causal 400 ms C3 amplitude at the synthetic generator's 10 Hz."""
+def recent_mu(x,ends,frequency=10.):
+    """Causal 400 ms C3 amplitude at a fixed or previously calibrated frequency."""
     length=FS*2//5
     if np.any(ends<length) or np.any(ends>len(x)):
         raise ValueError('incomplete trailing window')
     windows=np.lib.stride_tricks.sliding_window_view(x[:,MOTOR[0]],length)[ends-length]
-    wave=np.exp(-2j*np.pi*10*np.arange(length)/FS)
+    wave=np.exp(-2j*np.pi*frequency*np.arange(length)/FS)
     return (2/length)*np.abs(windows@wave)
 
 
@@ -94,12 +99,26 @@ def event_outcomes(labels,ends,result):
     return events
 
 
-def calibration_values(data):
+def rest_peak(data):
+    """Use only separate calibration rest periods to estimate a C3 peak."""
+    x,valid,y=data
+    n=len(x)//FS
+    blocks=x[:n*FS,MOTOR[0]].reshape(n,FS)
+    usable=(y[:n*FS].reshape(n,FS)=='REST').all(1) & valid[:n*FS].reshape(n,FS).all(1)
+    blocks=blocks[usable & np.isfinite(blocks).all(1) & (np.abs(blocks).max(1)<150)]
+    if not len(blocks): raise ValueError('no clean calibration rest')
+    power=np.abs(np.fft.rfft((blocks-blocks.mean(1,keepdims=True))*np.hanning(FS),axis=1))**2
+    band=np.median(power[:,8:14],axis=0)
+    if band.max()<=0 or np.sum(band==band.max())!=1: raise ValueError('ambiguous calibration peak')
+    return float(8+band.argmax())
+
+
+def calibration_values(data,frequency=10.):
     x,valid,truth=data
     ends=np.arange(FS*2//5,len(x)+1,FS//5)
     pure=np.lib.stride_tricks.sliding_window_view(valid,FS*2//5)[ends-FS*2//5].all(1)
     pure &= pure_windows(truth,ends,FS*2//5)
-    amp=recent_mu(x,ends)
+    amp=recent_mu(x,ends,frequency)
     values={}
     for label in ('OPEN','CLOSE','REST'):
         v=amp[pure & np.isfinite(amp) & (truth[ends-1]==label)]
@@ -108,22 +127,28 @@ def calibration_values(data):
     return values
 
 
-def calibrate_rest(data):
-    medians=[float(np.median(v)) for v in calibration_values(data).values()]
+def rest_limit(values):
+    medians=[float(np.median(v)) for v in values.values()]
     if medians[-1]<=max(medians[:2]): raise ValueError('no synthetic rest separation')
     return (medians[-1]+max(medians[:2]))/2
 
 
-def evaluate(model,cal,data,n,h,entry,exit_score,hits,*,diagnostics=None,rest_uv=None,entry_bounds=None):
+def direction_bounds(values,threshold):
+    return {'CLOSE':[0.,float(np.percentile(values['CLOSE'],95))],
+            'OPEN':[float(np.percentile(values['OPEN'],5)),threshold]}
+
+
+def evaluate(model,cal,data,n,h,entry,exit_score,hits,*,diagnostics=None,rest_uv=None,entry_bounds=None,
+             trailing=False,gate_hz=10.):
     x,valid,y=data
-    ends,good,features_=features(x,valid,n,h)
+    ends,good,features_=features(x,valid,n,h,trailing=trailing)
     scores=cal.predict_proba(model.decision_function(features_))
     out=[]
     last='REST'
     pending=''
     count=0
     next_allowed=0
-    amp=recent_mu(x,ends) if rest_uv is not None or entry_bounds is not None else np.zeros(len(ends))
+    amp=recent_mu(x,ends,gate_hz) if rest_uv is not None or entry_bounds is not None else np.zeros(len(ends))
     for tick,row,ok,uv in zip(ends,scores,good,amp,strict=True):
         idx=row.argmax()
         label=cal.classes_[idx]
@@ -159,6 +184,14 @@ def evaluate(model,cal,data,n,h,entry,exit_score,hits,*,diagnostics=None,rest_uv
         diagnostics.update(rest_activity(truth,result,h))
         diagnostics["directions"]=direction_errors(truth,result)
         diagnostics["events"]=event_outcomes(y,ends,result)
+        # Attach a short decision history only to failed events, after inference.
+        for ev in diagnostics["events"]:
+            if not (ev['missed'] or ev['wrong_first']): continue
+            ix=np.flatnonzero((ends>ev['start']) & (ends<=ev['stop']))
+            ev['decisions']=[dict(end=int(ends[i]),clean=bool(good[i]),
+               predicted=str(cal.classes_[scores[i].argmax()]),prob=float(scores[i].max()),
+               output=str(result[i]),mu_uv=float(amp[i]) if np.isfinite(amp[i]) and rest_uv is not None else None)
+               for i in ix]
     moving=np.isin(result,['OPEN','CLOSE'])
     starts=moving & (result!=np.concatenate((['REST'],result[:-1])))
     return np.array([(truth=='CLOSE').sum(),((truth=='CLOSE')&(result=='CLOSE')).sum(),
@@ -166,6 +199,19 @@ def evaluate(model,cal,data,n,h,entry,exit_score,hits,*,diagnostics=None,rest_uv
                      (truth=='REST').sum()*h/(FS*60),((truth=='REST')&starts).sum(),
                      (moving&(truth!='REST')&(truth!=result)).sum(),(result=='STOP').sum(),
                      ((~good)&moving).sum()],float)
+
+
+def fit_gate(train,calibration,n,h,*,trailing=False):
+    def labeled(data):
+        a,v,y=data
+        ends,good,f=features(a,v,n,h,trailing=trailing)
+        pure=good & pure_windows(y,ends,n)
+        return f[pure],y[ends[pure]-1]
+    x,y=map(np.concatenate,zip(*(labeled(t) for t in train)))
+    model=LinearDiscriminantAnalysis(solver='lsqr',shrinkage='auto').fit(x,y)
+    f,y=labeled(calibration)
+    cal=LogisticRegression(max_iter=1000).fit(model.decision_function(f),y)
+    return model,cal
 
 
 def run():
@@ -179,15 +225,7 @@ def run():
                     wrong_windows=int(wrong),stop_windows=int(stops),invalid_active=int(unsafe))
     for n in (125,250,375):
         for h in (25,50):
-            def labeled(data):
-                a,v,y=data
-                ends,good,f=features(a,v,n,h)
-                pure=good & pure_windows(y,ends,n)
-                return f[pure],y[ends[pure]-1]
-            x,y=map(np.concatenate,zip(*(labeled(t) for t in train)))
-            model=LinearDiscriminantAnalysis(solver='lsqr',shrinkage='auto').fit(x,y)
-            f,y=labeled(calibration)
-            cal=LogisticRegression(max_iter=1000).fit(model.decision_function(f),y)
+            model,cal=fit_gate(train,calibration,n,h)
             for enter,exit_,hits in ((.60,.50,2),(.8,.6,3),(.9,.7,3)):
                 args=(n,h,enter,exit_,hits)
                 row=score(sum(evaluate(model,cal,d,*args) for d in dev))
@@ -196,50 +234,68 @@ def run():
     _,args,_,model,cal=max(choices,key=lambda x:x[0])
     cases={'normal':stream(16),'long_rest':stream(17,rest=55)}
     cases.update({kind:stream(18,kind) for kind in ('clench','cable','motion','flat','disconnect')})
-    test={}
-    for name,data in cases.items():
+    def measure(data,estimators=(model,cal),**gate):
         details={}
-        test[name]={**score(evaluate(model,cal,data,*args,diagnostics=details)),**details}
-    if any(r['invalid_active'] for r in test.values()):
-        raise AssertionError('invalid command')
-    # Compare a frozen, generator-specific veto on disjoint seeds. No
-    # optimization on the historical regression or on these paired outputs.
-    threshold=calibrate_rest(calibration)
+        metrics=score(evaluate(*estimators,data,*args,diagnostics=details,**gate))
+        if metrics['invalid_active']: raise AssertionError('invalid command')
+        return {**metrics,**details}
+
+    test={name:measure(data) for name,data in cases.items()}
+
+    def verify_faults(estimators=(model,cal),**gate):
+        results={}
+        for kind,data in cases.items():
+            if kind in ('normal','long_rest'): continue
+            metrics=score(evaluate(*estimators,data,*args,**gate))
+            if metrics['invalid_active'] or metrics['stop_windows']!=test[kind]['stop_windows']:
+                raise AssertionError(f'changed fault path: {kind}')
+            results[kind]=metrics
+        return results
+
+    # Frozen estimates, disjoint seed cohorts and identical raw input within pairs.
+    values=calibration_values(calibration)
+    threshold=rest_limit(values)
+    bounds=direction_bounds(values,threshold)
+    fixed=dict(rest_uv=threshold,entry_bounds=bounds)
+    veto_faults=verify_faults(rest_uv=threshold)
+    verify_faults(**fixed)
     pairs={}
     for seed in range(19,25):
         data=stream(seed)
-        pair=pairs[seed]={}
-        for label,limit in (('baseline',None),('veto',threshold)):
-            details={}
-            metrics=score(evaluate(model,cal,data,*args,diagnostics=details,rest_uv=limit))
-            pair[label]={**metrics,**details}
-    veto_faults={}
-    for kind,data in cases.items():
-        if kind in ('normal','long_rest'): continue
-        metrics=score(evaluate(model,cal,data,*args,rest_uv=threshold))
-        if metrics['invalid_active'] or metrics['stop_windows']!=test[kind]['stop_windows']:
-            raise AssertionError('veto changed the fault path')
-        veto_faults[kind]=metrics
-    # One-sided 95% calibration envelope for each direction. Veto new
-    # entries only. Keep the old comparison intact and reserve new seeds.
-    values=calibration_values(calibration)
-    bounds={'CLOSE':[0.,float(np.percentile(values['CLOSE'],95))],
-            'OPEN':[float(np.percentile(values['OPEN'],5)),threshold]}
+        pairs[seed]=dict(baseline=measure(data),veto=measure(data,rest_uv=threshold))
     direction_pairs={}
     event_pairs={}
     for seed in range(25,37):
         data=stream(seed)
         cohort=direction_pairs if seed<31 else event_pairs
-        pair=cohort[seed]={}
-        for label,limits in (('veto',None),('entry',bounds)):
-            details={}
-            metrics=score(evaluate(model,cal,data,*args,diagnostics=details,rest_uv=threshold,entry_bounds=limits))
-            pair[label]={**metrics,**details}
-    for kind in veto_faults:
-        metrics=score(evaluate(model,cal,cases[kind],*args,rest_uv=threshold,entry_bounds=bounds))
-        if metrics['invalid_active'] or metrics['stop_windows']!=test[kind]['stop_windows']:
-            raise AssertionError('entry check changed the fault path')
-    return dict(synthetic_only=True,fs=FS,entry_bounds=bounds,direction_pairs=direction_pairs,event_pairs=event_pairs,development=[c[:3] for c in choices],selected=args,test=test,
+        cohort[seed]=dict(veto=measure(data,rest_uv=threshold),entry=measure(data,**fixed))
+
+    # Evaluate the additional causal feature without changing the entry gate.
+    augmented=fit_gate(train,calibration,*args[:2],trailing=True)
+    trailing_faults=verify_faults(augmented,trailing=True,**fixed)
+    trailing_pairs={}
+    for seed in range(37,49):
+        hz=10. if seed<43 else 11.
+        data=stream(seed,mu_hz=hz)
+        trailing_pairs[seed]=dict(mu_hz=hz,entry=measure(data,**fixed),
+                                  trailing=measure(data,augmented,trailing=True,**fixed))
+
+    # New sessions. Compare whole gate calibrations with the original classifier.
+    rhythm_pairs={}
+    for generated_hz,cal_seed,first in [(9.,61,49),(11.,62,55)]:
+        reference=stream(cal_seed,mu_hz=generated_hz)
+        peak=rest_peak(reference)
+        calibrated=calibration_values(reference,peak)
+        limit=rest_limit(calibrated)
+        adjusted=dict(gate_hz=peak,rest_uv=limit,entry_bounds=direction_bounds(calibrated,limit))
+        verify_faults(**adjusted)
+        for seed in range(first,first+6):
+            data=stream(seed,mu_hz=generated_hz)
+            rhythm_pairs[seed]=dict(generated_hz=generated_hz,cal_seed=cal_seed,peak_hz=peak,
+                                    fixed=measure(data,**fixed),calibrated=measure(data,**adjusted))
+    return dict(synthetic_only=True,fs=FS,rhythm_pairs=rhythm_pairs,trailing_pairs=trailing_pairs,
+                trailing_faults=trailing_faults,entry_bounds=bounds,direction_pairs=direction_pairs,
+                event_pairs=event_pairs,development=[c[:3] for c in choices],selected=args,test=test,
                 veto_calibration_seed=13,veto_uv=threshold,paired=pairs,veto_faults=veto_faults)
 
 

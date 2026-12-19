@@ -123,6 +123,32 @@ class ScopeTests(unittest.TestCase):
         self.assertEqual(rows['OPEN']['carry_in'],1)
         self.assertEqual(rows['OPEN']['wrong_entries'],0)
 
+    def test_trailing_feature_is_causal_and_cannot_mask_invalid_samples(self):
+        from gate_compare import features
+        x=np.random.default_rng(6).normal(size=(750,32))*4
+        valid=np.ones(len(x),bool)
+        ends,ok,original=features(x,valid,375,50)
+        _,mask,expanded=features(x,valid,375,50,trailing=True)
+        np.testing.assert_array_equal(mask,ok)
+        np.testing.assert_array_equal(expanded[:,:-1],original)
+        x[ends[1]:]=np.nan
+        _,mask,changed=features(x,valid,375,50,trailing=True)
+        np.testing.assert_allclose(expanded[:2],changed[:2])
+        self.assertFalse(mask[2:].any())
+
+    def test_rest_peak_excludes_movement_and_bad_blocks(self):
+        from gate_compare import rest_peak,FS,MOTOR
+        x=np.zeros((3*FS,32))
+        x[:,MOTOR[0]]=np.concatenate([a*np.sin(2*np.pi*f*np.arange(FS)/FS)
+                                     for a,f in [(50,8),(7,11),(60,12)]])
+        valid=np.ones(len(x),bool)
+        valid[-1]=False
+        y=np.repeat(['CLOSE','REST','REST'],FS)
+        self.assertEqual(rest_peak((x,valid,y)),11)
+        valid[FS]=False
+        with self.assertRaises(ValueError): rest_peak((x,valid,y))
+        with self.assertRaises(ValueError): rest_peak((x*0,np.ones_like(valid),y))
+
     def test_event_onset_carry_and_miss(self):
         from gate_compare import event_outcomes
         labels=np.repeat(['REST','OPEN','CLOSE','OPEN'],6)

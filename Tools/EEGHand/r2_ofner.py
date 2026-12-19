@@ -74,8 +74,30 @@ def fit(records):
     return models
 
 
+def compensate_drift(features,train_mean):
+    """One chronological run. Never update the classifier or use test labels.
+
+    Shrink the past mean towards six training-equivalent trials to avoid
+    recentering the run on a single early action. Reset on every recording.
+    """
+    if features.ndim!=2 or train_mean.shape!=(features.shape[1],) or not np.isfinite(features).all():
+        raise ValueError('invalid drift inputs')
+    corrected=np.empty(features.shape,dtype=float)
+    total=np.zeros_like(train_mean,dtype=float)
+    for i,row in enumerate(features):
+        corrected[i]=row-total/(6+i)
+        total+=row-train_mean
+    return corrected
+
+
 def predict(name,model,x,bands,features):
     # This interface has no trial IDs, filenames, cues or supplied classes.
+    if name=='tangent_drift_control':
+        _,classifier,whitening=model
+        tangent=prior.tangent_features(prior.covariances(x),whitening)
+        corrected=compensate_drift(tangent,classifier[0].mean_)
+        p=classifier.predict_proba(corrected)
+        return [(str(classifier.classes_[i]),float(row[i])) for row,i in zip(p,p.argmax(axis=1),strict=True)]
     if name=='fbcsp':
         return bank.infer_bank(model,bands)
     if name in ('M1','tangent','hierarchy'):
@@ -94,7 +116,7 @@ def summary(rows):
                 recall=dict(zip(LABELS,recalls.tolist())))
 
 
-def run(root,out,subject=2):
+def run(root,out,subject=2,*,drift_control=False):
     out.mkdir(exist_ok=True,parents=True)
     seen=set()
     paths=gdf.discover(root,subject,'MI')
@@ -104,6 +126,9 @@ def run(root,out,subject=2):
         hashes[f'{session}-{idx}']=record[3]
         return record
     models=fit({i:read(paths,'MI',i) for i in bank.TRAIN})
+    if drift_control:
+        # The _control suffix excludes this diagnostic from model selection.
+        models['tangent_drift_control']=models['tangent']
     report=dict(labels=LABELS,subject=subject,split=SPLITS,sha256=hashes,
                 notice='Retrospective cued regression. Scores uncalibrated. No device.',results={})
     with (out/'predictions.csv').open('w',newline='',encoding='utf8') as stream:
@@ -140,6 +165,7 @@ if __name__=='__main__':
     parser=argparse.ArgumentParser()
     parser.add_argument('root',type=Path)
     parser.add_argument('out',type=Path)
+    parser.add_argument('--drift-control',action='store_true',help='also evaluate prior-trial centering per run')
     args=parser.parse_args()
     with threadpool_limits(1),mne.use_log_level('ERROR'):
-        run(args.root,args.out)
+        run(args.root,args.out,drift_control=args.drift_control)
