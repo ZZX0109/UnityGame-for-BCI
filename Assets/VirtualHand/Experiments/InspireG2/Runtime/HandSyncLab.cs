@@ -111,7 +111,7 @@ namespace Neuralife.G2
                 replay=new R2Replay();
                 if(string.IsNullOrEmpty(file))
                 {
-                    file=Path.Combine(Application.temporaryCachePath,"HS03-"+GetInstanceID()+".csv");
+                    file=Path.Combine(Application.persistentDataPath,"HS03-"+GetInstanceID()+".csv");
                     File.WriteAllText(file,intentDemo.text);
                 }
                 replay.Begin(-1,0,file);

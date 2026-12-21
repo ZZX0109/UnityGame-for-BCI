@@ -72,21 +72,58 @@ namespace Neuralife.G2
 #if UNITY_STANDALONE && !UNITY_EDITOR
         System.Collections.IEnumerator Start()
         {
-            if(Array.IndexOf(Environment.GetCommandLineArgs(),"--hs03-preview")<0)yield break;
+            bool views=Array.IndexOf(Environment.GetCommandLineArgs(),"--hs21-views")>=0;
+            if(!views && Array.IndexOf(Environment.GetCommandLineArgs(),"--hs03-preview")<0)yield break;
             Application.runInBackground=true;
             Restart(SyncClip.Cylinder);
             Seek(160);
             yield return new WaitForSecondsRealtime(4);
             RenderViews();
+            if(views){
+                // Offscreen player verification is independent from the IMGUI repaint check.
+                bool ok=Detailed && Row.RH.grip && Row.EL.grip;
+                try{
+                    for(int i=0;i<3;i++)ok &= SaveView(i,"wrap");
+                    foreach(string id in new[]{"R09","R10"}){
+                        Restart(SyncClip.Replay,sdk:SdkHistory.Read(SourcePath(id),id));
+                        while(!Trial.Stopped && Row.EL?.grip!=true && Trial.Index<LastFrame)Advance();
+                        RenderViews();
+                        ok &= Row.source=="history" && Row.EL?.grip==true && SaveView(0,id);
+                        Debug.Log("HS21 "+id+" "+Row.intent+" tick="+Trial.Index+" held="+Row.EL?.grip);
+                        AbortHistory("test_stop");
+                    }
+                }catch(Exception ex){Debug.LogException(ex);ok=false;}
+                Application.Quit(ok?0:4);
+                yield break;
+            }
             previewRequested=true;
-            yield return new WaitForSecondsRealtime(1);
+            float deadline=Time.realtimeSinceStartup+12;
+            while(!shot && Time.realtimeSinceStartup<deadline)yield return null;
             if(!shot){Application.Quit(3);yield break;}
-            string file=Path.Combine(Application.temporaryCachePath,"HS03-"+Guid.NewGuid().ToString("N")+".png");
-            File.WriteAllBytes(file,shot.EncodeToPNG());
+            string file=Path.Combine(Application.persistentDataPath,"HS03-"+Guid.NewGuid().ToString("N")+".png");
+            try{File.WriteAllBytes(file,shot.EncodeToPNG());}
+            catch(Exception ex){Debug.LogException(ex);Application.Quit(5);yield break;}
             bool rendered=Array.Exists(shot.GetPixels32(),v=>v.g>150 && v.b>140);
             Destroy(shot);
             Debug.Log("HS03 PREVIEW "+file+" detailed="+Detailed+" held="+Row.RH.grip);
             Application.Quit(rendered && Detailed && Row.RH.grip?0:2);
+        }
+        bool SaveView(int i,string clip)
+        {
+            var source=targets[i];
+            var tex=new Texture2D(source.width,source.height,TextureFormat.RGB24,false);
+            var prev=RenderTexture.active;
+            try{
+                RenderTexture.active=source;
+                tex.ReadPixels(new Rect(0,0,source.width,source.height),0,0);
+                tex.Apply();
+                var dir=Path.Combine(Application.persistentDataPath,"HS21-"+GetInstanceID());
+                Directory.CreateDirectory(dir);
+                var file=Path.Combine(dir,clip+"-"+i+"-"+Guid.NewGuid().ToString("N")+".png");
+                File.WriteAllBytes(file,tex.EncodeToPNG());
+                Debug.Log("HS21 VIEW "+clip+"-"+i+" "+file);
+                return Array.FindAll(tex.GetPixels32(),c=>c.r>128 && c.g>70).Length>1000;
+            } finally {RenderTexture.active=prev;Destroy(tex);}
         }
 #endif
         bool previewRequested;
@@ -153,7 +190,9 @@ namespace Neuralife.G2
                 if(Key(32+i*145,67,135,labels[i],i==(int)Trial.Clip)){Restart((SyncClip)i);Playing=true;}
             if(!(Trial.History!=null&&Trial.Stopped) && Key(1080,67,164,save?"结束记录":"记录后续帧"))ToggleRecord();
             Lane(0,32,"01   Elena","20 路姿态控制  /  0 – 1",blue,Row.elena,Row.elena_goal,Row.EL);
-            HistoryButton("R09",32);HistoryButton("R10",197);
+            if(Trial.Clip!=SyncClip.Free){
+                HistoryButton("R09",32);HistoryButton("R10",197);
+            }
             if(historyError!=null)Text(365,721,historyError,15,gold,840);
             if(Trial.History!=null)
             {
