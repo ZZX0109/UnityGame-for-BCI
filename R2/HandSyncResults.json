@@ -1,0 +1,1006 @@
+{
+  "revision": "HS03.1",
+  "base": "29f4d3bc00b28e2917f3b5006d2b011c6aa9c3b3",
+  "code": "87b8378951996fece080e02cc7c2217d1ff603af",
+  "build_id": "2efb84a03411493883e97a86efbb5175",
+  "platform": "Windows x64",
+  "source": "synthetic / offline",
+  "device_authorized": false,
+  "core": "34b429d39b949673bb59929b55ee40df2800af8c",
+  "exit_codes": {
+    "before": -1,
+    "finalEdit": -1,
+    "finalPlay": 0,
+    "build": 0,
+    "hidden_preview": 3,
+    "interactive_preview": 0
+  },
+  "tests": {
+    "before": [
+      "Neuralife.G2.Play.LabPlay.R2PredictionFollowsManualJointPath"
+    ],
+    "finalPlay": [
+      "Neuralife.G2.Play.HandSyncPlay.ThreeModels",
+      "Neuralife.G2.Play.HandSyncPlay.Wearable",
+      "Neuralife.G2.Play.LabPlay.R2PredictionFollowsManualJointPath"
+    ],
+    "finalEdit": [
+      "Neuralife.G2.Tests.HandSyncChecks.NamedChannels",
+      "Neuralife.G2.Tests.HandSyncChecks.NoFalseReadback",
+      "Neuralife.G2.Tests.R2IntentBenchTests.FingerFaultAndLossStayLatched"
+    ]
+  },
+  "python": {
+    "feedback": 23,
+    "report": 5,
+    "calibration": 3
+  },
+  "synthetic_feedback": [
+    {
+      "trial": "fault-normal",
+      "test": "PASS",
+      "observed": {}
+    },
+    {
+      "trial": "fault-packet_loss",
+      "test": "PASS",
+      "observed": {
+        "rejected": [
+          "sequence gap"
+        ]
+      }
+    },
+    {
+      "trial": "fault-wrong_hand",
+      "test": "PASS",
+      "observed": {
+        "rejected": [
+          "wrong hand"
+        ]
+      }
+    },
+    {
+      "trial": "fault-reverse",
+      "test": "PASS",
+      "observed": {
+        "4": "reverse"
+      }
+    },
+    {
+      "trial": "fault-overshoot",
+      "test": "PASS",
+      "observed": {
+        "4": "overshoot"
+      }
+    },
+    {
+      "trial": "fault-frozen",
+      "test": "PASS",
+      "observed": {
+        "4": "frozen"
+      }
+    },
+    {
+      "trial": "fault-duplicate",
+      "test": "PASS",
+      "observed": {
+        "rejected": [
+          "duplicate or disordered",
+          "sequence gap"
+        ]
+      }
+    },
+    {
+      "trial": "fault-stale",
+      "test": "PASS",
+      "observed": {
+        "rejected": [
+          "unpaired or stale target"
+        ]
+      }
+    },
+    {
+      "trial": "fault-split_clock",
+      "test": "PASS",
+      "observed": {
+        "rejected": [
+          "missing or different target clock",
+          "missing or different target clock",
+          "missing or different target clock",
+          "missing or different target clock",
+          "missing or different target clock",
+          "missing or different target clock",
+          "missing or different target clock",
+          "missing or different target clock"
+        ]
+      }
+    },
+    {
+      "trial": "fault-echo_only",
+      "test": "PASS",
+      "observed": {
+        "rejected": [
+          "no feedback"
+        ]
+      }
+    },
+    {
+      "trial": "fault-estimate_only",
+      "test": "PASS",
+      "observed": {
+        "rejected": [
+          "no feedback"
+        ]
+      }
+    },
+    {
+      "trial": "fault-ack_only",
+      "test": "PASS",
+      "observed": {
+        "rejected": [
+          "no feedback"
+        ]
+      }
+    },
+    {
+      "trial": "fault-zone_order",
+      "test": "PASS",
+      "observed": {
+        "rejected": [
+          "zone order"
+        ]
+      }
+    },
+    {
+      "trial": "fault-zone_validity",
+      "test": "PASS",
+      "observed": {
+        "rejected": [
+          "invalid zone validity or missing value"
+        ]
+      }
+    },
+    {
+      "trial": "fault-normal",
+      "test": "PASS",
+      "observed": {}
+    },
+    {
+      "trial": "fault-packet_loss",
+      "test": "PASS",
+      "observed": {
+        "rejected": [
+          "sequence gap"
+        ]
+      }
+    },
+    {
+      "trial": "fault-wrong_hand",
+      "test": "PASS",
+      "observed": {
+        "rejected": [
+          "wrong hand"
+        ]
+      }
+    },
+    {
+      "trial": "fault-reverse",
+      "test": "PASS",
+      "observed": {
+        "1": "reverse"
+      }
+    },
+    {
+      "trial": "fault-overshoot",
+      "test": "PASS",
+      "observed": {
+        "1": "overshoot"
+      }
+    },
+    {
+      "trial": "fault-frozen",
+      "test": "PASS",
+      "observed": {
+        "1": "frozen"
+      }
+    },
+    {
+      "trial": "fault-duplicate",
+      "test": "PASS",
+      "observed": {
+        "rejected": [
+          "duplicate or disordered",
+          "sequence gap"
+        ]
+      }
+    },
+    {
+      "trial": "fault-stale",
+      "test": "PASS",
+      "observed": {
+        "rejected": [
+          "unpaired or stale target"
+        ]
+      }
+    },
+    {
+      "trial": "fault-split_clock",
+      "test": "PASS",
+      "observed": {
+        "rejected": [
+          "missing or different target clock",
+          "missing or different target clock",
+          "missing or different target clock",
+          "missing or different target clock",
+          "missing or different target clock",
+          "missing or different target clock",
+          "missing or different target clock",
+          "missing or different target clock"
+        ]
+      }
+    },
+    {
+      "trial": "fault-echo_only",
+      "test": "PASS",
+      "observed": {
+        "rejected": [
+          "no feedback"
+        ]
+      }
+    },
+    {
+      "trial": "fault-estimate_only",
+      "test": "PASS",
+      "observed": {
+        "rejected": [
+          "no feedback"
+        ]
+      }
+    },
+    {
+      "trial": "fault-ack_only",
+      "test": "PASS",
+      "observed": {
+        "rejected": [
+          "no feedback"
+        ]
+      }
+    }
+  ],
+  "hardware_tracking": null,
+  "latency_ms": null,
+  "fit": [
+    {
+      "hand": "right",
+      "mesh": "AirWeave_R",
+      "method": "baked_unsigned_skin_distance_and_edge_sweep",
+      "limits": "near hits include grazing; no signed depth, containment or self-intersection test",
+      "probe_mm": 0.0010000000474974513,
+      "skin_triangles": 27511,
+      "garment_vertices": 30325,
+      "garment_edges": 84113,
+      "edge_hits": 1863,
+      "zones": [
+        {
+          "name": "grip_pads",
+          "vertices": 5451,
+          "edge_hits": 36,
+          "min_mm": 0.0019742741715162992,
+          "median_mm": 0.07497422397136688,
+          "p95_mm": 0.11431434750556946,
+          "max_mm": 0.9158039093017578
+        },
+        {
+          "name": "thumb",
+          "vertices": 624,
+          "edge_hits": 93,
+          "min_mm": 0.010286001488566399,
+          "median_mm": 5.059336185455322,
+          "p95_mm": 11.485052108764648,
+          "max_mm": 12.7006254196167
+        },
+        {
+          "name": "index",
+          "vertices": 624,
+          "edge_hits": 140,
+          "min_mm": 0.003852002089843154,
+          "median_mm": 5.316553115844727,
+          "p95_mm": 10.403021812438965,
+          "max_mm": 11.224549293518066
+        },
+        {
+          "name": "middle",
+          "vertices": 624,
+          "edge_hits": 121,
+          "min_mm": 0.004515354987233877,
+          "median_mm": 6.257546424865723,
+          "p95_mm": 10.632015228271484,
+          "max_mm": 11.5440092086792
+        },
+        {
+          "name": "ring",
+          "vertices": 624,
+          "edge_hits": 76,
+          "min_mm": 0.003351700957864523,
+          "median_mm": 6.456076145172119,
+          "p95_mm": 11.823060035705566,
+          "max_mm": 13.69965934753418
+        },
+        {
+          "name": "little",
+          "vertices": 624,
+          "edge_hits": 89,
+          "min_mm": 0.007564918603748083,
+          "median_mm": 6.394219398498535,
+          "p95_mm": 12.247506141662598,
+          "max_mm": 13.91415786743164
+        }
+      ]
+    },
+    {
+      "hand": "right",
+      "mesh": "AirWeave_R",
+      "method": "baked_unsigned_skin_distance_and_edge_sweep",
+      "limits": "near hits include grazing; no signed depth, containment or self-intersection test",
+      "probe_mm": 0.0010000000474974513,
+      "skin_triangles": 27511,
+      "garment_vertices": 30325,
+      "garment_edges": 84113,
+      "edge_hits": 1909,
+      "zones": [
+        {
+          "name": "grip_pads",
+          "vertices": 5451,
+          "edge_hits": 35,
+          "min_mm": 0.001982091460376978,
+          "median_mm": 0.07479765266180038,
+          "p95_mm": 0.11400865018367767,
+          "max_mm": 0.9147139191627502
+        },
+        {
+          "name": "thumb",
+          "vertices": 624,
+          "edge_hits": 95,
+          "min_mm": 0.010226517915725708,
+          "median_mm": 4.993391036987305,
+          "p95_mm": 11.17304801940918,
+          "max_mm": 12.278840065002441
+        },
+        {
+          "name": "index",
+          "vertices": 624,
+          "edge_hits": 136,
+          "min_mm": 0.0039043030701577663,
+          "median_mm": 5.303011894226074,
+          "p95_mm": 10.232584953308105,
+          "max_mm": 11.087982177734375
+        },
+        {
+          "name": "middle",
+          "vertices": 624,
+          "edge_hits": 123,
+          "min_mm": 0.009884015657007694,
+          "median_mm": 6.278683662414551,
+          "p95_mm": 10.60500431060791,
+          "max_mm": 11.54668140411377
+        },
+        {
+          "name": "ring",
+          "vertices": 624,
+          "edge_hits": 77,
+          "min_mm": 0.00926497858017683,
+          "median_mm": 6.33407735824585,
+          "p95_mm": 11.705070495605469,
+          "max_mm": 13.222972869873047
+        },
+        {
+          "name": "little",
+          "vertices": 624,
+          "edge_hits": 100,
+          "min_mm": 0.029961341992020607,
+          "median_mm": 6.323119640350342,
+          "p95_mm": 12.421188354492188,
+          "max_mm": 13.913006782531738
+        }
+      ]
+    },
+    {
+      "hand": "right",
+      "mesh": "AirWeave_R",
+      "method": "baked_unsigned_skin_distance_and_edge_sweep",
+      "limits": "near hits include grazing; no signed depth, containment or self-intersection test",
+      "probe_mm": 0.0010000000474974513,
+      "skin_triangles": 27511,
+      "garment_vertices": 30325,
+      "garment_edges": 84113,
+      "edge_hits": 2584,
+      "zones": [
+        {
+          "name": "grip_pads",
+          "vertices": 5451,
+          "edge_hits": 541,
+          "min_mm": 2.7880332709173672e-05,
+          "median_mm": 0.07443961501121521,
+          "p95_mm": 0.10955718159675598,
+          "max_mm": 0.9149263501167297
+        },
+        {
+          "name": "thumb",
+          "vertices": 624,
+          "edge_hits": 95,
+          "min_mm": 0.01019842829555273,
+          "median_mm": 4.623054504394531,
+          "p95_mm": 10.557785987854004,
+          "max_mm": 11.214774131774902
+        },
+        {
+          "name": "index",
+          "vertices": 624,
+          "edge_hits": 177,
+          "min_mm": 0.00397541793063283,
+          "median_mm": 4.7471160888671875,
+          "p95_mm": 10.133298873901367,
+          "max_mm": 11.0059175491333
+        },
+        {
+          "name": "middle",
+          "vertices": 624,
+          "edge_hits": 146,
+          "min_mm": 0.010352300480008125,
+          "median_mm": 5.881519317626953,
+          "p95_mm": 10.387928009033203,
+          "max_mm": 11.548020362854004
+        },
+        {
+          "name": "ring",
+          "vertices": 624,
+          "edge_hits": 78,
+          "min_mm": 0.02738570049405098,
+          "median_mm": 5.980308532714844,
+          "p95_mm": 11.335602760314941,
+          "max_mm": 13.031221389770508
+        },
+        {
+          "name": "little",
+          "vertices": 624,
+          "edge_hits": 104,
+          "min_mm": 0.029155105352401733,
+          "median_mm": 6.122531414031982,
+          "p95_mm": 12.127748489379883,
+          "max_mm": 13.911731719970703
+        }
+      ]
+    }
+  ],
+  "trajectory_summary": {
+    "cylinder": {
+      "EL": {
+        "trials": 1,
+        "completed": 0,
+        "rate": 0.0
+      },
+      "G": {
+        "trials": 1,
+        "completed": 0,
+        "rate": 0.0
+      },
+      "RH": {
+        "trials": 1,
+        "completed": 1,
+        "rate": 1.0
+      }
+    },
+    "trials": [
+      {
+        "session": "HS03",
+        "trial": "Cylinder",
+        "build": "HS03.1",
+        "clock": "sim_tick_25ms",
+        "source": "SIM",
+        "hand": "Right",
+        "origin": "synthetic",
+        "assist": "off",
+        "device": "ElenaFF / ZRH300-image / TianGong-01adf773-SI-1",
+        "frames": 300,
+        "first_seq": 0,
+        "last_seq": 299,
+        "duration_ms": 7475,
+        "quality": {
+          "OK": 300
+        },
+        "valid_samples": {
+          "elena_goal": 300,
+          "elena": 300,
+          "glove_goal": 300,
+          "glove": 300,
+          "rh5_goal": 300,
+          "rh5": 300,
+          "followers": 300
+        },
+        "models": {
+          "EL": {
+            "first_ms": {
+              "palm_support": 0,
+              "pre_contact": null,
+              "close": 800,
+              "open": 6000,
+              "contact": 1375,
+              "grip": null,
+              "lifted": null,
+              "released": null,
+              "dropped": null
+            },
+            "initial_palm_support": true,
+            "min_proxy_gap_mm": -0.016580335795879364,
+            "invalid_geometry_frames": 0,
+            "unverified_geometry_frames": 0,
+            "geometry_failure": null,
+            "min_gap_mm": [
+              6.019373416900635,
+              -0.0003045424818992615,
+              0.013255514204502106,
+              2.8870999813079834e-05,
+              9.610257148742676
+            ],
+            "max_slip_mm": null,
+            "completed": false,
+            "failure": "no_grip"
+          },
+          "G": {
+            "first_ms": {
+              "palm_support": 0,
+              "pre_contact": null,
+              "close": 800,
+              "open": 6000,
+              "contact": 1775,
+              "grip": null,
+              "lifted": null,
+              "released": null,
+              "dropped": null
+            },
+            "initial_palm_support": true,
+            "min_proxy_gap_mm": -0.02212170511484146,
+            "invalid_geometry_frames": 0,
+            "unverified_geometry_frames": 0,
+            "geometry_failure": null,
+            "min_gap_mm": [
+              5.682816028594971,
+              10.537193298339844,
+              5.26944637298584,
+              12.473814964294434,
+              10.538858413696289
+            ],
+            "max_slip_mm": null,
+            "completed": false,
+            "failure": "no_grip"
+          },
+          "RH": {
+            "first_ms": {
+              "palm_support": 0,
+              "pre_contact": null,
+              "close": 800,
+              "open": 6000,
+              "contact": 1625,
+              "grip": 1700,
+              "lifted": 3175,
+              "released": 6075,
+              "dropped": null
+            },
+            "initial_palm_support": true,
+            "min_proxy_gap_mm": -0.00012014061212539673,
+            "invalid_geometry_frames": 0,
+            "unverified_geometry_frames": 0,
+            "geometry_failure": null,
+            "min_gap_mm": [
+              22.80310821533203,
+              6.0535967350006104e-05,
+              0.00024121254682540894,
+              4.7497451305389404e-05,
+              0.000194646418094635
+            ],
+            "max_slip_mm": 0,
+            "completed": true,
+            "failure": null
+          }
+        }
+      },
+      {
+        "session": "HS03",
+        "trial": "Fault",
+        "build": "HS03.1",
+        "clock": "sim_tick_25ms",
+        "source": "FAULT",
+        "hand": "Right",
+        "origin": "synthetic",
+        "assist": "off",
+        "device": "ElenaFF / ZRH300-image / TianGong-01adf773-SI-1",
+        "frames": 97,
+        "first_seq": 0,
+        "last_seq": 96,
+        "duration_ms": 2400,
+        "quality": {
+          "OK": 72,
+          "channel": 25
+        },
+        "valid_samples": {
+          "elena_goal": 96,
+          "elena": 96,
+          "glove_goal": 72,
+          "glove": 72,
+          "rh5_goal": 96,
+          "rh5": 96,
+          "followers": 96
+        },
+        "models": {
+          "EL": null,
+          "G": null,
+          "RH": null
+        }
+      },
+      {
+        "session": "HS03",
+        "trial": "Fist",
+        "build": "HS03.1",
+        "clock": "sim_tick_25ms",
+        "source": "SIM",
+        "hand": "Right",
+        "origin": "synthetic",
+        "assist": "off",
+        "device": "ElenaFF / ZRH300-image / TianGong-01adf773-SI-1",
+        "frames": 300,
+        "first_seq": 0,
+        "last_seq": 299,
+        "duration_ms": 7475,
+        "quality": {
+          "OK": 300
+        },
+        "valid_samples": {
+          "elena_goal": 300,
+          "elena": 300,
+          "glove_goal": 300,
+          "glove": 300,
+          "rh5_goal": 300,
+          "rh5": 300,
+          "followers": 300
+        },
+        "models": {
+          "EL": null,
+          "G": null,
+          "RH": null
+        }
+      },
+      {
+        "session": "HS03",
+        "trial": "Free",
+        "build": "HS03.1",
+        "clock": "sim_tick_25ms",
+        "source": "MANUAL",
+        "hand": "Right",
+        "origin": "synthetic",
+        "assist": "off",
+        "device": "ElenaFF / ZRH300-image / TianGong-01adf773-SI-1",
+        "frames": 81,
+        "first_seq": 0,
+        "last_seq": 80,
+        "duration_ms": 2000,
+        "quality": {
+          "OK": 81
+        },
+        "valid_samples": {
+          "elena_goal": 81,
+          "elena": 81,
+          "glove_goal": 81,
+          "glove": 81,
+          "rh5_goal": 81,
+          "rh5": 81,
+          "followers": 81
+        },
+        "models": {
+          "EL": null,
+          "G": null,
+          "RH": null
+        }
+      },
+      {
+        "session": "HS03",
+        "trial": "Open",
+        "build": "HS03.1",
+        "clock": "sim_tick_25ms",
+        "source": "SIM",
+        "hand": "Right",
+        "origin": "synthetic",
+        "assist": "off",
+        "device": "ElenaFF / ZRH300-image / TianGong-01adf773-SI-1",
+        "frames": 300,
+        "first_seq": 0,
+        "last_seq": 299,
+        "duration_ms": 7475,
+        "quality": {
+          "OK": 300
+        },
+        "valid_samples": {
+          "elena_goal": 300,
+          "elena": 300,
+          "glove_goal": 300,
+          "glove": 300,
+          "rh5_goal": 300,
+          "rh5": 300,
+          "followers": 300
+        },
+        "models": {
+          "EL": null,
+          "G": null,
+          "RH": null
+        }
+      },
+      {
+        "session": "HS03",
+        "trial": "Pinch",
+        "build": "HS03.1",
+        "clock": "sim_tick_25ms",
+        "source": "SIM",
+        "hand": "Right",
+        "origin": "synthetic",
+        "assist": "off",
+        "device": "ElenaFF / ZRH300-image / TianGong-01adf773-SI-1",
+        "frames": 300,
+        "first_seq": 0,
+        "last_seq": 299,
+        "duration_ms": 7475,
+        "quality": {
+          "pinch_unavailable": 300
+        },
+        "valid_samples": {
+          "elena_goal": 300,
+          "elena": 300,
+          "glove_goal": 0,
+          "glove": 0,
+          "rh5_goal": 300,
+          "rh5": 300,
+          "followers": 300
+        },
+        "models": {
+          "EL": null,
+          "G": null,
+          "RH": null
+        }
+      },
+      {
+        "session": "HS03",
+        "trial": "Replay",
+        "build": "HS03.1",
+        "clock": "sim_tick_25ms",
+        "source": "SIM",
+        "hand": "Right",
+        "origin": "offline_replay",
+        "assist": "off",
+        "device": "ElenaFF / ZRH300-image / TianGong-01adf773-SI-1",
+        "frames": 55,
+        "first_seq": 0,
+        "last_seq": 54,
+        "duration_ms": 1350,
+        "quality": {
+          "OK": 54,
+          "回放结束": 1
+        },
+        "valid_samples": {
+          "elena_goal": 54,
+          "elena": 54,
+          "glove_goal": 54,
+          "glove": 54,
+          "rh5_goal": 54,
+          "rh5": 54,
+          "followers": 54
+        },
+        "models": {
+          "EL": null,
+          "G": null,
+          "RH": null
+        }
+      }
+    ],
+    "tracking_accuracy": null,
+    "hardware_authorized": false
+  },
+  "Negative": {
+    "EL": {
+      "first_ms": {
+        "palm_support": null,
+        "pre_contact": 0,
+        "close": 800,
+        "open": 6000,
+        "contact": 3075,
+        "grip": null,
+        "lifted": null,
+        "released": null,
+        "dropped": null
+      },
+      "initial_palm_support": null,
+      "min_proxy_gap_mm": null,
+      "invalid_geometry_frames": 0,
+      "unverified_geometry_frames": 300,
+      "geometry_failure": "unverified_geometry",
+      "min_gap_mm": [
+        17.742786407470703,
+        14.433427810668945,
+        -0.5515860319137573,
+        11.372297286987305,
+        26.00033187866211
+      ],
+      "max_slip_mm": null,
+      "completed": false,
+      "failure": "no_grip"
+    },
+    "G": {
+      "first_ms": {
+        "palm_support": null,
+        "pre_contact": 0,
+        "close": 800,
+        "open": 6000,
+        "contact": 1425,
+        "grip": null,
+        "lifted": null,
+        "released": null,
+        "dropped": null
+      },
+      "initial_palm_support": null,
+      "min_proxy_gap_mm": null,
+      "invalid_geometry_frames": 0,
+      "unverified_geometry_frames": 300,
+      "geometry_failure": "unverified_geometry",
+      "min_gap_mm": [
+        25.02259635925293,
+        41.049903869628906,
+        35.206912994384766,
+        43.80400466918945,
+        26.508752822875977
+      ],
+      "max_slip_mm": null,
+      "completed": false,
+      "failure": "no_grip"
+    },
+    "RH": {
+      "first_ms": {
+        "palm_support": null,
+        "pre_contact": 0,
+        "close": 800,
+        "open": 6000,
+        "contact": 800,
+        "grip": 1700,
+        "lifted": 3175,
+        "released": null,
+        "dropped": 6100
+      },
+      "initial_palm_support": null,
+      "min_proxy_gap_mm": null,
+      "invalid_geometry_frames": 0,
+      "unverified_geometry_frames": 300,
+      "geometry_failure": "unverified_geometry",
+      "min_gap_mm": [
+        22.80310821533203,
+        6.0535967350006104e-05,
+        0.00024121254682540894,
+        4.7497451305389404e-05,
+        0.000194646418094635
+      ],
+      "max_slip_mm": 0.0,
+      "completed": false,
+      "failure": "dropped"
+    }
+  },
+  "Negative/air_release": {
+    "EL": {
+      "first_ms": {
+        "palm_support": 0,
+        "pre_contact": null,
+        "close": 800,
+        "open": 6000,
+        "contact": 1350,
+        "grip": null,
+        "lifted": null,
+        "released": null,
+        "dropped": null
+      },
+      "initial_palm_support": true,
+      "min_proxy_gap_mm": -13.076986312866211,
+      "invalid_geometry_frames": 79,
+      "unverified_geometry_frames": 0,
+      "geometry_failure": "invalid_geometry",
+      "min_gap_mm": [
+        3.8744258880615234,
+        -0.0040298327803611755,
+        -0.03216508775949478,
+        -1.457349419593811,
+        4.896950721740723
+      ],
+      "max_slip_mm": null,
+      "completed": false,
+      "failure": "no_grip"
+    },
+    "G": {
+      "first_ms": {
+        "palm_support": 0,
+        "pre_contact": null,
+        "close": 800,
+        "open": 6000,
+        "contact": 1825,
+        "grip": null,
+        "lifted": null,
+        "released": null,
+        "dropped": null
+      },
+      "initial_palm_support": true,
+      "min_proxy_gap_mm": -9.229074478149414,
+      "invalid_geometry_frames": 31,
+      "unverified_geometry_frames": 0,
+      "geometry_failure": "invalid_geometry",
+      "min_gap_mm": [
+        1.302782416343689,
+        11.006348609924316,
+        5.832270622253418,
+        12.861092567443848,
+        11.757091522216797
+      ],
+      "max_slip_mm": null,
+      "completed": false,
+      "failure": "no_grip"
+    },
+    "RH": {
+      "first_ms": {
+        "palm_support": 0,
+        "pre_contact": null,
+        "close": 800,
+        "open": 6000,
+        "contact": 1625,
+        "grip": 1700,
+        "lifted": 3175,
+        "released": 6075,
+        "dropped": null
+      },
+      "initial_palm_support": true,
+      "min_proxy_gap_mm": -18.824901580810547,
+      "invalid_geometry_frames": 4,
+      "unverified_geometry_frames": 0,
+      "geometry_failure": "invalid_geometry",
+      "min_gap_mm": [
+        22.80310821533203,
+        6.0535967350006104e-05,
+        0.00024121254682540894,
+        4.7497451305389404e-05,
+        0.000194646418094635
+      ],
+      "max_slip_mm": 0,
+      "completed": false,
+      "failure": "invalid_geometry"
+    }
+  },
+  "sha256": {
+    "feedback/channels.csv": "d3d74c66b81969cdf7b70b7642732ab5184f34bb1b1a5bdd0fcdd490141490af",
+    "feedback/replay.ndjson": "8eef233f08aed310db06463ccd25ba486a3b5881d1069994fcea6263d560bfe7",
+    "feedback/summary.json": "0abfadb3a61de04c55453c52461cd62208f662bbe06f5c613329daa947a8b55b",
+    "Negative/abduction/Cylinder.sync.ndjson": "2e6fa640755aee01d715f3e4434c3a4b686515926953d662bd13412a4fdbeaa5",
+    "Negative/air_release/analysis/index.html": "d74cef41c2e50d8cd61371cbccf80db765d45364c6aaaf6803549567556b8397",
+    "Negative/air_release/analysis/summary.json": "e3e6077fab5498c0ee67bda3f0a6efc2a2c40c0d0d4ee473a843613c8ca58aa3",
+    "Negative/air_release/Cylinder.sync.ndjson": "649bdcd51260f5828cd4be8a5c3b71c3088c785eddee278b3ecaf0a008310445",
+    "Negative/analysis/index.html": "e8ed86d61c4b5bb79a20c27732278817feb6d2cf2ab6dcb38f3d07471e37e63e",
+    "Negative/analysis/summary.json": "8a424eb7caf97ca7ac6fd490f8c2caadfd4f9dde6a45d7662786dc1dbda52010",
+    "Negative/clearance/Cylinder.sync.ndjson": "c752b98b66cafebad9e19b50fcc49e771987f0797bbe9bf3c8f7746321cc4a1f",
+    "Negative/Cylinder.sync.ndjson": "ac60f221aa5b47f356d308250e027654e234225faed346841082d6f17c16de56",
+    "Negative/early_thumb/Cylinder.sync.ndjson": "418e35f4d52c4893ee7238d58762aef3498e9bedea0a802080124ba2b8fb3d30",
+    "Negative/edge_late/Cylinder.sync.ndjson": "0f15212fd92661859ad43ea2bf6aff9c810fd5c121daf8bcb5fb0daac33ad433",
+    "Negative/edge_thumb/Cylinder.sync.ndjson": "75a9874f503da848bc273ac02e1f1c43a78e45aadb5230739376032fade3c1a5",
+    "Negative/opposition/Cylinder.sync.ndjson": "716eadad596ea5de7189cd4737ae744b1be4dd6709459e49ba0e1069c2c8c226",
+    "Negative/whole_thumb/Cylinder.sync.ndjson": "e8db46c7f0da6d1f7b648c9b26f178121935eb7b6c9b94fdeacb4b52758037a6",
+    "Preview.png": "170d51689c535780055d6fc69d2e45b731c37627afc9f24986372ef1ccf5032d",
+    "report/index.html": "4e2d03981a88b5d0df85bb06afd223f2dcf7f1c3012fd528dd3bc5cafd3e0a15",
+    "report/summary.json": "4542b59a21edcc84257ceabda4cdcb5a61c45952eed1cfc8bb5710f0b32a5bab",
+    "Trials/Cylinder.sync.ndjson": "1838332e58a3c82a1c0c558c42017c682685b4987c2f247694c82cc84c79e72b",
+    "Trials/Fault.sync.ndjson": "0f54b3f9367cbfaceabd6049791814c3ed7984cdf03362f2e7e3e5c971168487",
+    "Trials/Fist.sync.ndjson": "a92bc6f1b82999ed98e24ed50d1900996c2011f888a3a2601857f4f05ca2611c",
+    "Trials/Free.sync.ndjson": "c7c0edf3ed6455900fe5befccf0ccede3a927d984a76804c27faf2d68a76ad0a",
+    "Trials/Open.sync.ndjson": "3a2e650e2407a8bd615925a3c48e6dec75cf45b10025d564653f68b343ec60a5",
+    "Trials/Pinch.sync.ndjson": "6ac549f8683223daf11c2804f1aa3d05be0b9e87870b34048724e70d1bf1c654",
+    "Trials/Replay.sync.ndjson": "2d9b411fc2b61ae84ae9bd92b41335baaa6f4d9a14338e8ea6542e4acd4dbeac",
+    "Windows/HandSync.exe": "059c313352892718258a120b87bdc6fc7c23ce67181084abe14f86f204f5dddb"
+  }
+}
