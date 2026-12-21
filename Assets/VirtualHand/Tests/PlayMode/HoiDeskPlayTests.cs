@@ -90,9 +90,8 @@ namespace Neuralife.VirtualHand.PlayTests
             Assert.False(lab.executor.TryGetBinding(601,out _));
         }
 
-        internal static IEnumerator ApproachCup(PhysicalGraspLabDriver lab,HoiRecorder rec,float[] controls)
+        internal static IEnumerator ApproachCup(PhysicalGraspLabDriver lab,HoiRecorder rec,float[] controls,SeatedHandSide side=SeatedHandSide.Left)
         {
-            const SeatedHandSide side=SeatedHandSide.Left;
             var wrist=lab.ManualWrist(side);
             var prop=lab.ManualTargets.Single(x=>x.objectId==601);
             for(int i=3;i<20;i+=4) controls[i]=.5f;
@@ -111,7 +110,7 @@ namespace Neuralife.VirtualHand.PlayTests
                 }
             }
             yield return SettleArm();
-            var offset=new Vector3(-.076106f,.104639f,.093561f);
+            var offset=new Vector3(side==SeatedHandSide.Left?-.076106f:.076106f,.104639f,.093561f);
             foreach(var axis in new[]{Vector3.right,Vector3.up,Vector3.forward,Vector3.up})
                 for(int i=0;i<17;i++)
                 {
@@ -131,7 +130,7 @@ namespace Neuralife.VirtualHand.PlayTests
             }
             void Report()
             {
-                lab.contactDriver.TryGetManualGraspProximity(FingerContactHand.Left,601,out var contact);
+                lab.contactDriver.TryGetManualGraspProximity((side==SeatedHandSide.Left?FingerContactHand.Left:FingerContactHand.Right),601,out var contact);
                 var gaps=string.Join(" ",Enumerable.Range(0,5).Select(d=>(contact.DistanceM((FingerContactFinger)d)*1000).ToString("F2")));
                 Debug.Log($"HOI input err={((prop.transform.position-wrist.position-wrist.rotation*offset)*1000).ToString("F2")} gap={gaps} min={contact.MinimumSkinDistanceM*1000:F2} mask={contact.SupportMask} {contact.RejectionReason}");
             }
@@ -139,7 +138,7 @@ namespace Neuralife.VirtualHand.PlayTests
             Report();
             for(int k=1;k<=9 && !lab.executor.TryGetBinding(601,out _);k++)
             {
-                lab.contactDriver.TryGetManualGraspProximity(FingerContactHand.Left,601,out var gap);
+                lab.contactDriver.TryGetManualGraspProximity((side==SeatedHandSide.Left?FingerContactHand.Left:FingerContactHand.Right),601,out var gap);
                 for(int i=0;i<16;i++)
                     if(i%4!=3)
                     {

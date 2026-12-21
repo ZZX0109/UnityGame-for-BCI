@@ -165,6 +165,94 @@ namespace Neuralife.VirtualHand.PlayTests
         [UnityTest] public IEnumerator AssessmentCupManual()=>Carry(FunctionTask.Cup,TestLane.Unassisted);
         [UnityTest] public IEnumerator AssessmentCupCued()=>Carry(FunctionTask.Cup,TestLane.Highlight);
 
+        [Test]
+        public void RimClearanceAccountsForTiltAndRadius()
+        {
+            Assert.AreEqual(.006f,FunctionalAssessment.RimClearance(.056f,.04f,.1f,1),1e-6f);
+            Assert.AreEqual(.016f,FunctionalAssessment.RimClearance(.056f,.04f,.1f,0),1e-6f);
+            float up=Mathf.Cos(14*Mathf.Deg2Rad);
+            Assert.Less(FunctionalAssessment.RimClearance(.056f,.04f,.1f,up),-.002f);
+            Assert.Greater(FunctionalAssessment.RimClearance(.056f,.02f,.1f,up),.002f);
+        }
+
+        static bool TransferTick(PhysicalGraspLabDriver lab,SeatedHandSide side,Vector3 start,Vector3 travel,
+                                 Quaternion rest,Vector3 grip,int k)
+        {
+            float t=Mathf.Clamp01((k-9)/40f);
+            float lift=Mathf.Min(.032f,Mathf.Min(k*.004f,.006f+(59-k)*.0026f));
+            float sign=side==SeatedHandSide.Left?1:-1;
+            var turn=Quaternion.Euler(0,26*t*sign,14*t*sign)*rest;
+            var pos=start+travel*t+Vector3.up*lift-turn*grip;
+            bool ok=lab.ManualArms.TrySetWristTargetWorld(side,pos,turn,
+                UpperLimbInputProvenance.KinematicInference,"physical_grasp_lab_desktop",out var res);
+            if(!ok)Debug.Log("06 scene IK rejection "+k+" "+JsonUtility.ToJson(res));
+            return ok;
+        }
+
+        // Keep the original arm controller, speed caps, five-finger proximity and
+        // placement classifier. Crossing the end of the scripted input is not a pass.
+        [UnityTest, Timeout(2400000)]
+        public IEnumerator CylinderMatrix()
+        {
+            if(Environment.GetEnvironmentVariable("NL06_MATRIX")!="30" || string.IsNullOrEmpty(Root))
+                Assert.Ignore("Set NL06_MATRIX=30 and NL06_EVIDENCE to a new local results directory.");
+            using var summary=new StreamWriter(new FileStream(Path.Combine(Root,"matrix.csv"),FileMode.CreateNew));
+            summary.WriteLine("hand,diameter,repeat,folder,steps,p95CoreMs,observedLift,ikRejected,result,success,interrupted");
+            int attempted=0;
+            foreach(int slotBase in new[]{10,5,0})
+            for(int h=0;h<2;h++)
+            for(int rep=0;rep<5;rep++){
+                yield return Load();
+                var lab=UnityEngine.Object.FindObjectOfType<PhysicalGraspLabDriver>();
+                var a=lab.GetComponent<FunctionalAssessment>()??lab.gameObject.AddComponent<FunctionalAssessment>();
+                var side=h==0?SeatedHandSide.Left:SeatedHandSide.Right;
+                int slot=slotBase+rep;
+                var key=$"{side}-{AssessmentTrial.DiameterMm(slot)}-{rep+1}";
+                var times=new List<double>();
+                void Record(PhysicalGraspLabDriver driver)=>times.Add(driver.LastManualMs);
+                if(!a.StartAttempt(FunctionTask.Cylinder,TestLane.Unassisted,h,slot)){
+                    summary.WriteLine($"{side},{AssessmentTrial.DiameterMm(slot)},{rep+1},,0,,,,SetupFailed,false,true");
+                    summary.Flush();continue;
+                }
+                attempted++;
+                lab.ManualStepCompleted+=Record;
+                yield return new WaitForSeconds(1.2f);
+                lab.contactDriver.ManualIntent[h]=true;
+                yield return HoiDeskPlayTests.ApproachCup(lab,lab.GetComponent<HoiRecorder>(),new float[20],side);
+                bool lifted=false, rejected=false;
+                if(rep==0)Capture(lab.experimentCamera,key+"-approach");
+                if(!a.Trial.Done && lab.executor.TryGetBinding(601,out var binding)&&binding.Valid)
+                {
+                    var wrist=lab.ManualWrist(side);
+                    var start=lab.ManualTargets[0].transform.position;
+                    var rest=wrist.rotation;
+                    var grip=Quaternion.Inverse(rest)*(start-wrist.position);
+                    var travel=a.Goal-start;travel.y=0;
+                    for(int k=1;k<=59&&!a.Trial.Done;k++){
+                        if(!TransferTick(lab,side,start,travel,rest,grip,k)){
+                            rejected=true;break;
+                        }
+                        yield return new WaitForSeconds(.10f);
+                        if(lab.TryGetManualGraspFeedback(601,out var held)&&held.State==ManualGraspState.Lifted)lifted=true;
+                        if(rep==0 && k==27)Capture(lab.experimentCamera,key+"-mid");
+                    }
+                }
+                lab.contactDriver.ManualIntent[h]=false;
+                lab.TrySetManualGripPose(side,601,null);
+                yield return new WaitForSeconds(1);
+                if(rep==0)Capture(lab.experimentCamera,key+"-after");
+                lab.ManualStepCompleted-=Record;
+                a.StopAttempt();
+                times.Sort();
+                string p95=times.Count==0?"":times[(int)Math.Ceiling(times.Count*.95)-1].ToString("F5",System.Globalization.CultureInfo.InvariantCulture);
+                summary.WriteLine($"{side},{AssessmentTrial.DiameterMm(slot)},{rep+1},{a.Folder},{times.Count},{p95},{lifted},{rejected},{a.Trial.Result},{a.Trial.Success},{a.Trial.Interrupted}");
+                summary.Flush();
+                Debug.Log($"S21 {key} {a.Trial.Result} {a.Folder}");
+                Assert.False(a.Trial.Success && (!lifted || a.Trial.Interrupted));
+            }
+            Assert.AreEqual(30,attempted,"Not all physical inputs could be started");
+        }
+
         static IEnumerator Carry(FunctionTask task,TestLane lane)
         {
             yield return Load();
@@ -192,13 +280,7 @@ namespace Neuralife.VirtualHand.PlayTests
             var travel=a.Goal-start; travel.y=0;
             for(int k=1;k<=59&&!a.Trial.Done;k++)
             {
-                float t=Mathf.Clamp01((k-9)/40f);
-                float lift=Mathf.Min(.032f,Mathf.Min(k*.004f,.006f+(59-k)*.0026f));
-                var turn=Quaternion.Euler(0,26*t,14*t)*rest;
-                var pos=start+travel*t+Vector3.up*lift-turn*grip;
-                bool ok=lab.ManualArms.TrySetWristTargetWorld(SeatedHandSide.Left,pos,turn,
-                    UpperLimbInputProvenance.KinematicInference,"physical_grasp_lab_desktop",out var res);
-                if(!ok) Debug.Log("06 scene IK rejection "+k+" "+JsonUtility.ToJson(res));
+                bool ok=TransferTick(lab,SeatedHandSide.Left,start,travel,rest,grip,k);
                 yield return new WaitForSeconds(.10f);
                 if(k==9)
                 {

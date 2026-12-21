@@ -46,6 +46,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             if(kind==FunctionTask.Blocks&&mode!=TestLane.Practice&&!practiced[side]) return false;
             if(lab.ManualMode) lab.UsePresetMode();
             if(!menu.SelectSource(0)) return false;
+            cylinderOwned=false;
             Open=true; task=(int)kind; lane=(int)mode; hand=side; slot=index; retry=repeat; range=reach;
             if(journal==null) journal=new AssessmentJournal();
             began=lastStep=Now; finalized=false;restoreMonitor=false;
@@ -240,6 +241,10 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 GUILayout.Label(!Trial.Cued?"准备 · 保持起始姿势":Trial.Lost?"失追 · 此次不计有效":
                     $"{Math.Max(0,Trial.Limit-(Now-Trial.CueTime)):F1} s   "+(Trial.Touched?"返回起点":"使用左侧面板移腕"));
                 if(kind==FunctionTask.Pour) GUILayout.Label(menu.Status);
+                if(kind==FunctionTask.Cylinder && Trial.Cued && cylinderOwned){
+                    string hint=cylinderGap<0?"底边抵桌，停止下压":cylinderTilt>20?"先扶正":"检查绿框位置";
+                    GUILayout.Label($"持有中 · 底边离桌 {cylinderGap*1000:F1} mm · 倾角 {cylinderTilt:F1}° · {hint}");
+                }
                 GUILayout.Label(gazeStatus+"   ·   "+Trial.LastEvent);
                 if(kind!=FunctionTask.Touch&&Trial.Cued)
                 {

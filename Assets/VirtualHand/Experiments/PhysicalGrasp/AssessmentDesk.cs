@@ -69,6 +69,15 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             if(lab.TryGetManualGraspFeedback(id,out var f)&&f.Owner.HasValue) return (int)f.Owner.Value;
             return -1;
         }
+        float cylinderGap,cylinderTilt;
+        bool cylinderOwned;
+        // Signed clearance of the actual lower rim. Collider.bounds is a world
+        // AABB and can overestimate the vertical extent of a tilted cylinder.
+        public static float RimClearance(float centerY,float radius,float height,float upY)
+        {
+            float c=Mathf.Clamp01(Mathf.Abs(upY));
+            return centerY-.5f*height*c-radius*Mathf.Sqrt(Mathf.Max(0,1-c*c));
+        }
         void ReadTransport(double now)
         {
             int bindings=0;
@@ -100,6 +109,11 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                     nearEdge=x-bounds.extents.x,farEdge=x+bounds.extents.x,
                     speed=p.Body.velocity.magnitude,tilt=Vector3.Angle(p.Root.transform.up,Vector3.up),
                     inCorridor=corridor,overGoal=over};
+                if(Trial.Task==FunctionTask.Cylinder){
+                    cylinderOwned=owner==hand;
+                    cylinderTilt=s.tilt;
+                    cylinderGap=RimClearance(p.Position.y-deskFront.y,p.Size.x*.5f,p.Size.y,p.Root.transform.up.y);
+                }
                 Trial.Transfer(now,s);
             }
         }

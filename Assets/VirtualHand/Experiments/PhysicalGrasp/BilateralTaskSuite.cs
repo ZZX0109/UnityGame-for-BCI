@@ -85,6 +85,10 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         int _nextId=600;
         bool _lidUnlocked, _capApproach, _transported, _sliceReady;
         int _stable;
+#if UNITY_EDITOR
+        internal int StableSteps=>_stable;
+        internal float? MeasuredToolGap {get;private set;}
+#endif
         float _lastDepth, _previousSliceHeight;
         Quaternion _relativeLid;
         bool _hasLid;
@@ -130,6 +134,9 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         public void ObserveToolGap(float meters)
         {
             _liveContacts=true;
+#if UNITY_EDITOR
+            MeasuredToolGap=float.IsFinite(meters)?meters:(float?)null;
+#endif
             _toolClear=meters>0 && !float.IsInfinity(meters);
         }
         Vector3 _cutStart;

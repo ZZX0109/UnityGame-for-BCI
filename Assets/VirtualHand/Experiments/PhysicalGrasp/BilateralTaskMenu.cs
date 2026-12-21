@@ -121,6 +121,9 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             lab.TaskCommand="";
             lab.IntentControlsFingers=false;
             r2.Clear();
+#if UNITY_EDITOR
+            evidence?.Dispose(); evidence=null;
+#endif
             lab.ManualStepCompleted-=Observe;
             lab.ManualStopping-=Clear;
             _paired=FreeCup=leftGrip=rightGrip=false;
@@ -135,6 +138,45 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         }
         void OnDisable() { if(_suite!=null && lab) lab.UsePresetMode(); }
 
+#if UNITY_EDITOR
+        System.IO.StreamWriter evidence;
+        void RecordObservation()
+        {
+            var dir=Environment.GetEnvironmentVariable("NL21_ADL");
+            if(string.IsNullOrEmpty(dir))return;
+            if(evidence==null){
+                string file=System.IO.Path.Combine(dir,Selected+"-"+Guid.NewGuid().ToString("N")+".csv");
+                evidence=new System.IO.StreamWriter(file,false);
+                evidence.WriteLine("step,coreMs,fixedSeconds,mode,success,details");
+                Debug.Log("ADL21 simulation "+file);
+            }
+            var s=_suite;
+            string Format(FormattableString value)=>FormattableString.Invariant(value);
+            string details;
+            switch(Selected){
+                case BilateralTaskId.PourMilk:
+                    var lip=s.MilkStream?.origin;
+                    details=Format($"{s.Cup.SupportMask},{s.Jug.SupportMask},{s.BothSupported},{s.MilkInCupL*1000},{s.MilkSpilledL*1000},{s.PourBlocked},{lip?.x},{lip?.y},{lip?.z},{Vector3.Angle(s.Jug.Rotation*Vector3.up,Vector3.up)}");
+                    break;
+                case BilateralTaskId.CutPotato:
+                    var local=Quaternion.Inverse(s.Board.Rotation)*(s.Knife.Position-s.Potato.Position);
+                    details=Format($"{s.BothSupported},{s.SliceThicknessesM.Count},{local.x},{local.y},{local.z},{s.MeasuredToolGap*1000}");
+                    break;
+                case BilateralTaskId.UnscrewLid:
+                    details=Format($"{s.Jar.Position.x},{s.Jar.Position.z},{s.Lid.Held},{s.LidTurnProgress},{s.LidLiftedOff},{(Quaternion.Inverse(s.Jar.Rotation)*(s.Lid.Position-s.Jar.Position)).y-.5f*(s.Lid.Size.y+s.Jar.Size.y)}");
+                    break;
+                case BilateralTaskId.CapPen:
+                    details=Format($"{s.Cap.Held},{s.Pen.Held},{Vector3.Angle(s.Cap.Rotation*Vector3.up,s.Pen.Rotation*Vector3.up)},{s.CapInsertDepthM*1000},{s.InsertionBlocked},{s.CapSeated},{Vector3.ProjectOnPlane(s.Pen.Position-s.Pen.Rotation*Vector3.up*(s.Pen.Size.y*.5f)-s.Cap.Position,s.Cap.Rotation*Vector3.up).magnitude*1000}");
+                    break;
+                default:
+                    var delta=Quaternion.Inverse(s.Tray.Rotation)*(s.CupOnTray.Position-s.Tray.Position);
+                    details=Format($"{s.TrayCarriedByBothHands},{s.StableSteps},{delta.x},{delta.y},{delta.z},{s.TrayDropped},{s.TrayTiltedSpill}");
+                    break;
+            }
+            evidence.WriteLine(Format($"{lab.ManualStep},{lab.LastManualMs},{Time.fixedDeltaTime},{(s.Practice?"practice":"standard")},{HasScored},{details}"));
+        }
+#endif
+
         void Observe(PhysicalGraspLabDriver source)
         {
             _suite.ReadBindings(source);
@@ -143,6 +185,9 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 _suite.TickTask();
                 if(Selected==BilateralTaskId.PourMilk) ShowMilk();
                 TaskObserved?.Invoke(_suite);
+#if UNITY_EDITOR
+                RecordObservation();
+#endif
             }
         }
 
