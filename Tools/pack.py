@@ -8,9 +8,9 @@ sample=package/'Samples~/LocalReplay'
 (sample/'intent.txt').write_bytes((root/'Examples/intent.csv').read_bytes())
 ids={'LocalReplayDemo.cs':'c1f28a83c13a47fb89c40b91a70e742a','intent.txt':'c8c6c690aa09479f8893177bfe772351'}
 seen=set()
-for folder in [package/'Runtime',sample]:
-    for file in [folder,*folder.iterdir()]:
-        if file.suffix=='.meta': continue
+for folder in [package,package/'Runtime',sample]:
+    for file in ([sample] if folder==sample else [])+list(folder.iterdir()):
+        if file.suffix=='.meta' or file.name.endswith('~'): continue
         rel=file.relative_to(package).as_posix()
         guid=ids.get(file.name,hashlib.sha256(('neuralife-sdk04/'+rel).encode()).hexdigest()[:32])
         assert guid not in seen

@@ -1,0 +1,12 @@
+test_after_timeout_never_resubmit (test_client.FileClientTests.test_after_timeout_never_resubmit) ... ok
+test_byte_limit (test_client.FileClientTests.test_byte_limit) ... ok
+test_client_collision (test_client.FileClientTests.test_client_collision) ... ok
+test_no_hardware_write_capability (test_client.FileClientTests.test_no_hardware_write_capability) ... ok
+test_no_host (test_client.FileClientTests.test_no_host) ... ok
+test_other_session (test_client.FileClientTests.test_other_session) ... ok
+test_schema (test_client.FileClientTests.test_schema) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 0.080s
+
+OK

@@ -1,0 +1,41 @@
+{
+  "schemaVersion": "neuralife/1",
+  "sessionId": "example-only",
+  "trialId": "trial-1",
+  "seq": 0,
+  "buildVersion": "sdk04-1.0.0",
+  "clockId": "monotonic-example-only",
+  "sampleTime": 0,
+  "source": "simulated",
+  "nature": "preset",
+  "assisted": false,
+  "validity": "valid",
+  "error": "",
+  "device": "glove",
+  "deviceVersion": "fixture-1",
+  "hand": "left",
+  "mode": "readOnly",
+  "layer": "input",
+  "rawClock": "fixture",
+  "rawTime": 0,
+  "rawUnit": "ms",
+  "rawSeq": 0,
+  "epoch": 1,
+  "mirrored": false,
+  "units": "normalized",
+  "space": "anatomical",
+  "channels": [
+    "thumb",
+    "index",
+    "middle",
+    "ring",
+    "little"
+  ],
+  "values": [
+    0,
+    0.1,
+    0.2,
+    0.3,
+    1
+  ]
+}

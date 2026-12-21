@@ -12,7 +12,6 @@ using Neuralife.Samples;
 public static class SceneProbe
 {
     const string Key = "Neuralife.Sdk04.Probe";
-    static LocalExchange exchange;
     static SceneProbe()
     {
         EditorApplication.update += Tick;
@@ -59,13 +58,13 @@ public static class SceneProbe
                 if (!demo.Finished) return;
                 if (demo.EventCount != 5 || demo.LastCommand != "STOP") throw new Exception("Event order/count");
                 File.AppendAllText("scene.txt","PASS imported_scene_in_play_mode events=5 terminal=STOP\n");
-                exchange = new LocalExchange(Path.GetFullPath("Library/SDK04Exchange"));
+                string folder = demo.ReceivePython(Path.GetFullPath("Library/SDK04Exchange"));
                 SessionState.SetInt(Key,2);
-                File.WriteAllText("exchange.txt", exchange.DirectoryPath);
+                File.WriteAllText("exchange.txt", folder);
                 return;
             }
-            if (!exchange.Pump()) return;
-            var result = exchange.Result;
+            var result = demo.Reply;
+            if (result == null) return;
             if (result.error != "" || result.state.running || result.state.intent != null ||
                 !result.events.Select(f => f.command).SequenceEqual(new[] {"REST","CLOSE","HOLD","OPEN","STOP"}) ||
                 !result.simulatedClosed.SequenceEqual(new bool?[] {false,true,true,false,null}))

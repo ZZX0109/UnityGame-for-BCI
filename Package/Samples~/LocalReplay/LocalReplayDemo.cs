@@ -17,7 +17,7 @@ namespace Neuralife.Samples
 
         private void OnEnable()
         {
-            if (Camera.main == null)
+            if (Camera.main == null && GetComponent<Camera>() == null)
             {
                 var camera = gameObject.AddComponent<Camera>();
                 camera.clearFlags = CameraClearFlags.SolidColor;
@@ -53,6 +53,18 @@ namespace Neuralife.Samples
             else if (lab.ReadState().running) Error = lab.Advance();
         }
 
+        public string ReceivePython(string parent)
+        {
+            StopAll();
+            EventCount = 0;
+            LastCommand = null;
+            Error = "";
+            exchange = new LocalExchange(parent);
+            return exchange.DirectoryPath;
+        }
+
+        public ReplayResult Reply => exchange?.Result;
+
         private void StopAll()
         {
             exchange?.Dispose();
@@ -78,11 +90,7 @@ namespace Neuralife.Samples
             if (GUILayout.Button("Replay sample")) PlayFixture();
             if (GUILayout.Button("Receive Python"))
             {
-                StopAll();
-                EventCount = 0;
-                LastCommand = null;
-                Error = "";
-                exchange = new LocalExchange(Path.Combine(Application.temporaryCachePath, "NeuralifeInbox"));
+                ReceivePython(Path.Combine(Application.temporaryCachePath, "NeuralifeInbox"));
             }
             if (GUILayout.Button("Stop")) StopAll();
             GUILayout.EndHorizontal();

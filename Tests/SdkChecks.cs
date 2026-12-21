@@ -217,6 +217,63 @@ public static class SdkChecks
             Eq("",lab.LoadReplay(csv,"right")); time=.21; Eq("",lab.Advance());
             Eq(1,events.Count); Eq(false,lab.ReadState().running);
         });
+        Check("file_bad_json_unknown_version_and_unused_ticket", () => {
+            foreach (var reason in new[] {"bad_json","bad_version","wrong_ticket","bad_seq","bad_size"})
+            {
+                using (var inbox = new LocalExchange(Path.Combine(Path.GetTempPath(),"NeuralifeSdk04Tests")))
+                {
+                    string PathFor(string name) => Path.Combine(inbox.DirectoryPath, name + ".json");
+                    var ticket = Wire.Decode<Ticket>(File.ReadAllText(PathFor("ready")));
+                    var request = new ReplayRequest { header = ticket.header, csv = csv };
+                    if (reason == "bad_version") request.header.schemaVersion = "neuralife/99";
+                    if (reason == "wrong_ticket") request.header.sessionId = "retired";
+                    if (reason == "bad_seq") request.csv = csv.Replace("2,200","1,200");
+                    string json = reason == "bad_json" ? "{}" :
+                        reason == "bad_size" ? new string('x', Wire.MaxBytes+1) : Wire.Encode(request);
+                    File.WriteAllText(PathFor("request"), json);
+                    Eq(true,inbox.Pump());
+                    Eq(reason,inbox.Result.error);
+                    Eq(false,inbox.Result.state.running);
+                    Eq(0,inbox.Result.events.Length);
+                    string response = File.ReadAllText(PathFor("response"));
+                    Eq(true,inbox.Pump());
+                    Eq(response,File.ReadAllText(PathFor("response")));
+                }
+            }
+        });
+        Check("observed_feedback_does_not_drive_intent", () => {
+            var h=Header();
+            h.source="live"; h.nature="measured";
+            var sample=Adapters.Feedback(h,"rh5","deg",degrees,"MEASURED",true,true);
+            Eq("",lab.Observe(sample)); Eq(null,lab.ReadState().simulatedClosed);
+            Eq("simulation_only",lab.Submit(sample));
+            Eq(false,lab.Capabilities().Any(d => d.hardwareWrite));
+        });
+        Check("session_restart_does_not_carry_action", () => {
+            var old=Sim();
+            Eq("",lab.Submit(old));
+            lab.Stop();
+            Eq("",lab.Start("trial"));
+            Eq(null,lab.ReadState().intent);
+            Eq("bad_command",lab.Submit(Sim(1,"HOLD")));
+            Eq("old_session",lab.Submit(old));
+            Eq(1,events.Count);
+        });
+        Check("history_and_preset_not_live_measurements", () => {
+            var g=Adapters.Gaze(Header(0,"none"),"SimulatedMouse",new double[]{0,0,0,0,0,1},true,true);
+            g.nature="measured"; Eq("bad_gaze",lab.Observe(g));
+            var h=Header(); h.nature="measured"; h.source="simulated";
+            Eq("bad_nature", lab.Observe(Adapters.Glove(h,fingers,"normalized",31,1,false,"")));
+        });
+        Check("trial_clock_roundtrip_and_raw_rejection", () => {
+            var h = Header(); h.rawTime = double.NaN;
+            Eq("bad_origin",lab.Observe(Adapters.Eeg(h,1,"MI",1,.6,2)));
+            var f = Sim(); f.trialId = "retired";
+            Eq("old_session",lab.Submit(f));
+            f=Sim();f.decisionTime=0;Eq("",lab.Submit(f));
+            var value=Wire.Decode<Frame>(Wire.Encode(events.Single()));
+            Eq(0d,value.receivedTime);Eq(0d,value.decisionTime);
+        });
         return results.ToArray();
     }
 }

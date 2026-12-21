@@ -19,3 +19,8 @@ PASS R2_normal_equivalence
 PASS R2_atomic_rejection
 PASS replay_dropout_reconnect
 PASS stop_in_callback_aborts_queue
+PASS file_bad_json_unknown_version_and_unused_ticket
+PASS observed_feedback_does_not_drive_intent
+PASS session_restart_does_not_carry_action
+PASS history_and_preset_not_live_measurements
+PASS trial_clock_roundtrip_and_raw_rejection

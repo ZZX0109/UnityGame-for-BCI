@@ -114,6 +114,8 @@ namespace Neuralife.Sdk
 
     public interface ILocalLab
     {
+        Frame NewFrame(long seq, string hand);
+        Frame Simulation(long seq, string hand, string command);
         Capability[] Capabilities();
         Snapshot ReadState();
         string Read(string device, string hand, out Frame latest);

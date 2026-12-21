@@ -1,0 +1,21 @@
+{
+  "schemaVersion": "neuralife/1",
+  "sessionId": "example-only",
+  "trialId": "trial-1",
+  "seq": 0,
+  "buildVersion": "sdk04-1.0.0",
+  "clockId": "monotonic-example-only",
+  "sampleTime": 0,
+  "source": "simulated",
+  "nature": "preset",
+  "assisted": false,
+  "validity": "valid",
+  "error": "",
+  "device": "virtualHand",
+  "deviceVersion": "1.0.0",
+  "hand": "right",
+  "mode": "simulation",
+  "layer": "intent",
+  "units": "command",
+  "command": "CLOSE"
+}

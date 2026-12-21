@@ -5,5 +5,8 @@
     <LangVersion>9</LangVersion>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
   </PropertyGroup>
-  <ItemGroup><Compile Include="../Package/Runtime/*.cs" /></ItemGroup>
+  <ItemGroup>
+    <Compile Include="../Package/Runtime/*.cs" />
+    <Compile Include="../Examples/HostBindings.cs" />
+  </ItemGroup>
 </Project>

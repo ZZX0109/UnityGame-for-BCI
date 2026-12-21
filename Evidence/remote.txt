@@ -1,0 +1,7 @@
+da3d22f8905253a3d20503a3c7a47dee1061219b	refs/heads/codex/neuralife-eye-lab-20261214
+12e0ee67cdaf673fb089fc4890c23a0554c49aeb	refs/heads/r2/desktop-tasks
+113958c13cdf008b5745fe67cf3497477cf9975e	refs/heads/r2/eeg-intent
+d75ab368856101cc1589ee74f6ab4e556090281a	refs/heads/r2/glove
+b2babbf684f37a65060b79984e223c1c28750783	refs/heads/r2/glove-vr
+a9814bb930c7aa88d89f58fe5ff11315ec6c12a9	refs/heads/r2/pico-tasks
+29f4d3bc00b28e2917f3b5006d2b011c6aa9c3b3	refs/heads/r2/rh5

@@ -125,7 +125,12 @@ namespace Neuralife.Sdk
 
         internal static string Check(Frame f, Frame prior)
         {
+            if (f.device != "gaze" && f.headTracked.HasValue ||
+                f.device != "eeg" && f.classId.HasValue ||
+                (f.device != "glove" || f.layer != "input") && f.mirrored.HasValue)
+                return "bad_layer";
             if (f.mode != "readOnly" || f.command != null || f.task.HasValue) return "read_only";
+            if (f.profile != null && !Wire.Token(f.profile)) return "bad_profile";
             if (f.source != "history" && f.source != "simulated" && f.source != "live") return "bad_source";
             if ((f.nature != "measured" && f.nature != "estimated" && f.nature != "preset") ||
                 (f.source == "simulated" && f.nature == "measured")) return "bad_nature";
@@ -154,7 +159,7 @@ namespace Neuralife.Sdk
             {
                 if (f.layer != "input" || f.hand != "none" || !f.headTracked.HasValue ||
                     (f.profile != "OpenXREye" && f.profile != "HeadDirection" && f.profile != "SimulatedMouse") ||
-                    (f.profile == "SimulatedMouse" && f.source == "live") ||
+                    (f.profile == "SimulatedMouse" && (f.source == "live" || f.nature != "preset")) ||
                     (f.profile == "HeadDirection" && (!f.headTracked.Value || f.nature == "measured")))
                     return "bad_gaze";
                 var err = CheckVector(f, "m,m,m,1,1,1", "unity-world", Ray);

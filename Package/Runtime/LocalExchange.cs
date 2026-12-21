@@ -87,15 +87,18 @@ namespace Neuralife.Sdk
                 using (var stream = File.OpenRead(request))
                 {
                     if (stream.Length > Wire.MaxBytes || stream.Length == 0) return "bad_size";
-                    buffer = new byte[(int)stream.Length];
+                    int size = (int)stream.Length;
                     using (var reader = new BinaryReader(stream))
-                        buffer = reader.ReadBytes(buffer.Length);
+                        buffer = reader.ReadBytes(size);
+                    if (buffer.Length != size) return "bad_size";
                 }
                 var data = Wire.Decode<ReplayRequest>(new UTF8Encoding(false, true).GetString(buffer));
                 if (data.header == null || data.header.schemaVersion != Wire.Schema) return "bad_version";
                 if (Wire.Encode(data.header) != Wire.Encode(challenge)) return "wrong_ticket";
                 return lab.LoadReplay(data.csv, challenge.hand);
             }
+            catch (IOException) { return "file_unavailable"; }
+            catch (UnauthorizedAccessException) { return "file_unavailable"; }
             catch (Exception e) when (e is SerializationException || e is ArgumentException ||
                 e is FormatException || e is System.Xml.XmlException || e is OverflowException)
             { return "bad_json"; }

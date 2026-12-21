@@ -59,7 +59,9 @@ if ($Process.ExitCode -ne 0) {
 if ($Phase -eq 'Install') {
     Get-Content "$Project/installed.txt"
     Copy-Item "$Project/installed.txt" -Destination "$Receipt/$Tag-install.txt"
-    Get-FileHash -LiteralPath $Tar |Select-Object -ExpandProperty Hash
+    $Hash=(Get-FileHash -LiteralPath $Tar -Algorithm SHA256).Hash.ToLowerInvariant()
+    [IO.File]::WriteAllText("$Receipt/$Tag.sha256","$Hash  Dist/com.neuralife.sdk-1.0.0.tgz" + [Environment]::NewLine)
+    $Hash
 }
 if ($Phase -eq 'Test') {
     Get-Content "$Project/scene.txt"
