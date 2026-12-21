@@ -175,6 +175,24 @@ class FeedbackTests(unittest.TestCase):
         self.assertEqual(obs[4],[])
         self.assertNotIn('observed_changes',audit(rows,'glove','FIXTURE',resolution=.02,end_rx=.4))
 
+    def test_first_direction_is_not_tracking_quality(self):
+        rows=glove()
+        # At a reversal the readback may still lag both targets.
+        rows[0].update(target=[.8]*5,measured=[.1]*5)
+        rows[1].update(target=[.6]*5,measured=[.3,.95,.4,.9,.6])
+        rows[2].update(target=[.6]*5)
+        rows[0]['measured'][1]=.5
+        rows[0]['measured'][2]=.8
+        observations=audit(rows,'glove','FIXTURE',resolution=.01)['observed_changes']
+        self.assertEqual(observations[0][0]['status'],'opposite_direction')
+        self.assertEqual(observations[0][0]['distance_change'],'closer')
+        self.assertEqual(observations[1][0]['distance_change'],'farther')
+        self.assertTrue(observations[1][0]['crossed_target'])
+        self.assertEqual(observations[2][0]['distance_change'],'within_resolution')
+        self.assertTrue(observations[2][0]['crossed_target'])
+        self.assertFalse(observations[4][0]['crossed_target'])
+        self.assertAlmostEqual(observations[4][0]['remaining_error'],0)
+
     def test_late_reference_cannot_relabel_an_existing_observation(self):
         rows=glove()
         rows[1].update(target_t=rows[0]['rx'],target=[.8]*5,measured=[.8]*5)

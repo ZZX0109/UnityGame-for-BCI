@@ -91,8 +91,17 @@ def observed_changes(samples,references,resolution):
             if pending is None: continue
             delta=measured[k]-baseline[k]
             if abs(delta)<=resolution: continue
+            # A lagging channel can still approach a reversed target while
+            # travelling opposite to the target step. Report both comparisons.
+            old_error=target[k]-baseline[k]
+            new_error=target[k]-measured[k]
+            approach=abs(old_error)-abs(new_error)
             pending.update(status='same_direction' if delta*requested>0 else 'opposite_direction',
-                           response_seq=seq,elapsed_ms=round((rx-since)*1000,6))
+                           response_seq=seq,elapsed_ms=round((rx-since)*1000,6),
+                           distance_change=('closer' if approach>resolution else
+                                            'farther' if approach < -resolution else 'within_resolution'),
+                           crossed_target=bool(old_error*new_error<0),
+                           remaining_error=float(abs(new_error)))
             pending=None
     return channels
 
