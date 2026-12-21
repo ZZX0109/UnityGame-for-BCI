@@ -2,7 +2,6 @@
 import socket
 import math
 import time
-import uuid
 import numpy as np
 from .contract import obj,write_json,dump
 from .streams import layout,descriptor,choose,Guard,percentiles
@@ -17,16 +16,18 @@ class ReadOnly:
         self.hz=header.nominal_srate()
         self.clock=config["clock"]
         self.channels,self.units=descriptor(header)
+        if header.type()!=self.kind or header.source_id()!=config["source_id"]:
+            raise ValueError("source_changed")
         self.mapping=config["mapping_verified"]
         if self.channels!=config["channels"] or self.units!=config["units"] or self.hz!=config["hz"]:
             raise ValueError("hardware_configuration_mismatch")
         self.issue=layout(self.channels,self.units,self.hz) if self.kind=="EEG" else "not_raw_eeg"
-        if not self.mapping:
+        if self.kind=="EEG" and not self.issue and not self.mapping:
             self.issue="electrodes_not_verified"
         if self.kind=="Intent":
             if len(self.channels)!=1:
                 raise ValueError("expected_class_only")
-        elif self.hz<=0:
+        elif self.hz<=0 or not math.isfinite(self.hz):
             raise ValueError("missing_sample_rate")
         self.timestamps=[]
         self.lag=[]
@@ -51,17 +52,27 @@ class ReadOnly:
             previous=self.guard.time
             spacing=np.diff([previous,*ts] if previous is not None else ts)
             backlog=self.inlet.samples_available()
-            status=self.guard.observe(self.inlet.info(timeout=1.).uid(),self.first,ts,array,backlog,
+            header=self.inlet.info(timeout=1.)
+            if header.uid()!=self.uid:
+                raise ValueError(self.guard.fail("source_changed"))
+            names,units=descriptor(header)
+            if names!=self.channels or array.ndim!=2 or array.shape[0]!=len(names):
+                raise ValueError(self.guard.fail("channel_order"))
+            if units!=self.units or header.nominal_srate()!=self.hz:
+                raise ValueError(self.guard.fail("units_or_rate_changed"))
+            status=self.guard.observe(header.uid(),self.first,ts,array,backlog,
                                       max(1,int(self.hz*8)))
             if status=="ok" and np.any(spacing>1.5/self.hz):
                 status=self.guard.fail("timestamp_gap")
                 self.guard.good-=len(ts)
-            if status in ("source_changed","overflow","clock_backwards"):
+            if status in ("source_changed","overflow","clock_backwards","invalid_timestamp",
+                          "duplicate_timestamp","shape_mismatch"):
                 raise ValueError(status)
             self.seq+=1
             self.timestamps.append(dict(session=self.guard.session,seq=self.seq,first=self.first,
                 raw_time=list(ts),raw_unit="s",raw_clock=self.clock,n=len(ts),arrived_ns=received,
-                read_started_ns=before,device_ns=None,quality=status,queued=backlog))
+                read_started_ns=before,device_ns=None,quality=status,queued=backlog,
+                window_ready=bool(self.guard.valid_run>=2*self.hz)))
             self.lag.append((time.perf_counter_ns()-received)/1e6)
             yield SignalBlock(array,self.first,self.seq,self.hz,tuple(self.channels),tuple(self.units),
                               self.clock,"live","measured",status,status!="ok",None)
@@ -69,7 +80,8 @@ class ReadOnly:
 
 
 def allowed(cfg):
-    if (cfg.get("approved_read_only") is not True or not cfg.get("source_id") or
+    if (cfg.get("approved_read_only") is not True or not cfg.get("source_id")
+        or not cfg.get("operator_approval") or not cfg.get("channels") or not cfg.get("units") or
         not cfg.get("clock") or cfg.get("kind") not in ("EEG","EMG","Intent")
         or type(cfg.get("mapping_verified"))!=bool or type(cfg.get("seconds")) not in (int,float)
         or not 0<cfg["seconds"]<=60):
@@ -98,15 +110,22 @@ def inspect(lsl,args):
                 row,ts=inlet.pull_sample(timeout=1.)
                 if row is None:
                     raise TimeoutError(adapter.guard.fail("disconnect"))
+                if inlet.info(timeout=1.).uid()!=adapter.uid:
+                    raise ValueError(adapter.guard.fail("source_changed"))
                 if (row[0] not in ("CLOSE","OPEN","REST","REJECT","STOP","HOLD") or
                         not math.isfinite(ts) or (logs and ts<=logs[-1]["raw_time"])):
-                    raise ValueError("invalid_intent")
+                    raise ValueError(adapter.guard.fail("invalid_intent"))
+                adapter.guard.good+=1
+                adapter.guard.next+=1
                 logs.append(dict(v="r3/1",session=adapter.guard.session,trial="probe",stream="intent",
                     kind="intent",source="live",nature="estimated",assist="none",hand="none",valid=True,
                     ref=None,command=row[0],model="external",score=None,t_us=round(ts*1e6),seq=len(logs),
                     clock=adapter.clock,raw_time=ts,raw_unit="s",raw_clock=adapter.clock,
                     arrived_ns=time.perf_counter_ns(),alignment="unsynced"))
             dump(args.out/"intent.ndjson",logs)
+            if logs:
+                from .fusion import run
+                dump(args.out/"decisions.ndjson",run(logs,"E"))
         else:
             for block in adapter.blocks(32):
                 # Only quality counters leave the adapter. No live model without site validation.

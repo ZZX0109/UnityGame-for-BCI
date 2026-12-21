@@ -89,6 +89,8 @@ def check(r):
             raise ValueError("unknown_intent")
         if r.get("score") is not None and not finite(r["score"]):
             raise ValueError("invalid_score")
+    elif r["kind"]=="gaze" and r.get("target_id") is not None and not isinstance(r["target_id"],str):
+        raise ValueError("invalid_target")
     elif r["kind"] not in ("gaze","motion"):
         raise ValueError("unknown_kind")
 
@@ -97,6 +99,7 @@ def audit(rows):
     if not rows:
         raise ValueError("empty_input")
     seen, prev, flags = set(), {}, defaultdict(list)
+    last_point = {}
     for row in rows:
         check(row)
         k = key(row)
@@ -106,6 +109,11 @@ def audit(rows):
         seq,t = prev.get(k[:3],(-1,-1))
         if row["seq"] != seq+1:
             flags[k].append("sequence_gap" if row["seq"] > seq else "sequence_reversal")
+        if row["kind"]=="motion":
+            track=(*k[:3],row["hand"],row.get("point"))
+            if row["t_us"]==last_point.get(track):
+                flags[k].append("nonincreasing_motion_time")
+            last_point[track]=row["t_us"]
         if row["t_us"] < t:
             flags[k].append("clock_backwards")
         if not row["valid"]:
@@ -121,7 +129,9 @@ def aligned(rows):
             len({r["source"] for r in rows}) == 1 and
             all(r["clock"].lower() not in ("unknown","unmapped","unsynced") and
                 r.get("aligned",True) is not False and
-                r.get("alignment") not in ("unknown","none_unaligned","unsynced") for r in rows))
+                r.get("alignment") not in ("unknown","none_unaligned","unsynced","unmapped","unaligned") and
+                (r.get("alignment")!="single_stream" or len({p["stream"] for p in rows})==1)
+                for r in rows))
 
 
 def detail(rows,flags):

@@ -80,9 +80,15 @@ class Guard:
         n=len(stamps)
         if not n:
             return self.fail("disconnect")
+        if data.ndim!=2 or data.shape[1]!=n:
+            return self.fail("shape_mismatch")
         if index<self.next:
             return self.fail("duplicate" if index+n==self.next else "out_of_order")
-        if not np.isfinite(stamps).all() or (self.time is not None and stamps[0]<=self.time) or np.any(np.diff(stamps)<=0):
+        if not np.isfinite(stamps).all():
+            return self.fail("invalid_timestamp")
+        if (self.time is not None and stamps[0]==self.time) or np.any(np.diff(stamps)==0):
+            return self.fail("duplicate_timestamp")
+        if (self.time is not None and stamps[0]<self.time) or np.any(np.diff(stamps)<0):
             return self.fail("clock_backwards")
         gap=index-self.next
         self.lost+=gap

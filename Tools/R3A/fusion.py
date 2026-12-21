@@ -55,7 +55,10 @@ def run(rows,mode="EG"):
                     if f in ("sequence_reversal","clock_backwards")),None)
     if len({(r["session"],r["trial"]) for r in relevant})!=1:
         illegal="session_changed"
-    if not aligned(relevant):
+    # Unsynchronised sources may still be inspected in isolation on their own clock.
+    local_only=(mode in ("E","G") and len({(r["stream"],r["clock"],r["source"]) for r in relevant})==1
+                and relevant[0]["clock"].lower() not in ("unknown","unmapped","unsynced"))
+    if not aligned(relevant) and not local_only:
         illegal="clock_unmapped"
     if illegal:
         emit(relevant[0],relevant[0]["t_us"],"REJECT",illegal)
@@ -63,10 +66,10 @@ def run(rows,mode="EG"):
     target = last = entered = pending = None
     held = consumed = False
     history=[]
-    def cancel(t,reason):
+    def cancel(t,reason,trigger=None):
         nonlocal pending
         if pending is not None:
-            emit(pending,t,"REJECT",reason,target)
+            emit(pending,t,"REJECT",reason,target,trigger)
             pending=None
     for r in sorted(relevant,key=lambda r:r["t_us"]):
         t=r["t_us"]
@@ -79,7 +82,7 @@ def run(rows,mode="EG"):
             consumed=False
         if key(r) in flags or kind=="event":
             why=flags.get(key(r),[r.get("name")])[0]
-            cancel(t,why)
+            cancel(t,why,r)
             if kind=="intent":
                 emit(r,t,"REJECT",why)
             last=entered=target=None
@@ -92,7 +95,7 @@ def run(rows,mode="EG"):
         if kind=="gaze":
             hit=r.get("target_id")
             if not hit or target!=hit:
-                cancel(t,"target_changed" if hit else "no_target")
+                cancel(t,"target_changed" if hit else "no_target",r)
                 target=hit or None
                 entered=t
                 consumed=False
@@ -117,7 +120,7 @@ def run(rows,mode="EG"):
             if cmd=="HOLD":
                 emit(r,t,"HOLD","no_new_edge",target,state="held")
             else:
-                cancel(t,cmd.lower())
+                cancel(t,cmd.lower(),r)
                 held=consumed=False
                 emit(r,t,cmd,cmd.lower(),state="cancelled" if cmd in ("REJECT","STOP") else "idle")
                 if cmd=="STOP":

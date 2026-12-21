@@ -13,7 +13,7 @@ def trajectory(samples):
     if not dt or min(dt)<=0:
         return {}
     speed = [l/d for l,d in zip(lengths,dt)]
-    plateau = [v for v,_ in groupby(speed)]
+    plateau = [v for v,_ in groupby(round(x,10) for x in speed)]
     peaks = sum(a<b>c for a,b,c in zip(plateau,plateau[1:],plateau[2:]))
     straight = math.dist(samples[0]["p_m"],samples[-1]["p_m"])
     length = sum(lengths)
@@ -129,7 +129,7 @@ def analyse(rows):
         add(name,number if events else None,"events","no_events",method="observed_events")
     add("grasp_success",1 if grip and end and not interval(end,grip) else None,
         "flag","no_stable_evidence")
-    lateral=None if flags or event(*INTERRUPT) else support(rows)
+    lateral=None if event(*INTERRUPT) or any(key(r) in flags for r in events) else support(rows)
     for name,unit in (("intersection_s","s"),("union_s","s"),("iou","ratio"),("left_minus_right_s","s")):
         add(name,lateral[name] if lateral else None,unit,"support_unavailable_or_unaligned")
     tracks=[]
@@ -174,14 +174,23 @@ def analyse(rows):
     # Only hand-relative object positions can support slip measurements.
     samples=[r for r in order if r["kind"]=="motion" and grip and stop and
              grip["t_us"]<=r["t_us"]<=stop["t_us"] and r.get("object_in_hand_m") is not None]
-    relative=(len(samples)>1 and not flags and not interval(grip,stop) and aligned([grip,*samples,stop])
+    def continuous(points):
+        if not points or any(key(r) in flags for r in points) or not aligned(points):
+            return False
+        if len({(r["stream"],r.get("object_id"),r["hand"],r.get("frame")) for r in points})!=1:
+            return False
+        rate=points[0].get("hz")
+        return all(b["seq"]==a["seq"]+1 and 0<b["t_us"]-a["t_us"]
+                   and (not finite(rate) or rate<=0 or b["t_us"]-a["t_us"]<=1.5e6/rate)
+                   for a,b in zip(points,points[1:]))
+    relative=(len(samples)>1 and continuous(samples) and not interval(grip,stop) and aligned([grip,*samples,stop])
               and samples[0]["t_us"]==grip["t_us"] and samples[-1]["t_us"]==stop["t_us"]
               and all(point(r["object_in_hand_m"]) and r.get("object_id")==grip.get("object_id")
                       and r["hand"]==grip["hand"] for r in samples))
     add("slip_mm",max(math.dist(s["object_in_hand_m"],samples[0]["object_in_hand_m"])
                        for s in samples)*1000 if relative else None,"mm","missing_relative_pose")
     depths=[r for r in order if finite(r.get("depth_mm"))]
-    depth_ok=bool(depths) and not flags and aligned(depths) and not event(*INTERRUPT)
+    depth_ok=continuous(depths) and not event(*INTERRUPT)
     add("depth_mm",max(0,max(r["depth_mm"] for r in depths)) if depth_ok else None,
         "mm","no_valid_depth")
     longest=current=0
