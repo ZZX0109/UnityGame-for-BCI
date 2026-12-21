@@ -156,19 +156,20 @@ namespace Neuralife.G2
             }
         }
         string historyError;
+        bool checkedPack;
         static string SourcePath(string run)=>Path.GetFullPath(Path.Combine(Application.dataPath,"..","Replays",run+".csv"));
-        void HistoryButton(string run,int x)
+        void LoadPack(string run=null)
         {
-            string path=SourcePath(run);
-            if(!File.Exists(path))return;
-            if(!Key(x,721,156,"历史 EEG · "+run,Trial.History?.Run==run))return;
+            checkedPack=true;
             try{
-                if(new FileInfo(path).Length>128000)throw new InvalidDataException("bad_size");
-                var history=SdkHistory.Read(path,run);
+                var path=SourcePath(run??"R09");
+                var history=SdkHistory.Read(path,run??"R09");
                 historyError=null;
-                Restart(SyncClip.Replay,path,false,history);Playing=true;
+                if(run==null)history.Dispose();
+                else{Restart(SyncClip.Replay,path,false,history);Playing=true;}
             }catch(Exception ex) when(ex is IOException || ex is InvalidDataException || ex is UnauthorizedAccessException){
-                AbortHistory("invalid_file");historyError="历史输入拒绝 / "+ex.Message;
+                AbortHistory("invalid_file");
+                historyError=ex is InvalidDataException?ex.Message:"文件被占用或不可读";
             }
         }
         void DrawPanel()
@@ -185,15 +186,19 @@ namespace Neuralife.G2
             GUI.matrix=Matrix4x4.TRS(new Vector2((Screen.width-1280*scale)*.5f,(Screen.height-800*scale)*.5f),
                 Quaternion.identity,Vector3.one*scale);
             Text(32,16,"NEURALIFE    /    三模型同步实验台",25,Color.white,650);
-            Text(757,16,"HS03    ·    右手    /    40 Hz    ·    离线仿真    ·    实体控制关闭",17,cyan,515);
+            Text(757,16,"R3 B    ·    右手    /    40 Hz    ·    离线仿真    ·    实体控制关闭",17,cyan,515);
             for(int i=0;i<labels.Length;i++)
                 if(Key(32+i*145,67,135,labels[i],i==(int)Trial.Clip)){Restart((SyncClip)i);Playing=true;}
             if(!(Trial.History!=null&&Trial.Stopped) && Key(1080,67,164,save?"结束记录":"记录后续帧"))ToggleRecord();
             Lane(0,32,"01   Elena","20 路姿态控制  /  0 – 1",blue,Row.elena,Row.elena_goal,Row.EL);
             if(Trial.Clip!=SyncClip.Free){
-                HistoryButton("R09",32);HistoryButton("R10",197);
+                if(!checkedPack)LoadPack();
+                if(Key(32,721,156,"历史 EEG · R09",Trial.History?.Run=="R09"))LoadPack("R09");
+                if(Key(197,721,156,"历史 EEG · R10",Trial.History?.Run=="R10"))LoadPack("R10");
+                Text(367,722,historyError==null?"两轮校验通过  ·  S02  /  各 18 条":"两轮停用  ·  "+historyError,15,historyError==null?cyan:gold,692);
+                if(Key(1080,721,164,"重新校验"))LoadPack();
             }
-            if(historyError!=null)Text(365,721,historyError,15,gold,840);
+
             if(Trial.History!=null)
             {
                 var h=Trial.History;
@@ -211,7 +216,7 @@ namespace Neuralife.G2
                 Text(32,755,saved,15,cyan,1100);
                 GUI.matrix=matrix;return;
             }
-            Lane(1,444,"02   ZRH300","5 路模拟弯曲  /  白线为目标",gold,Row.glove,Row.glove_goal,Row.G);
+            Lane(1,444,"02   ZRH300",Trial.Clip==SyncClip.Pinch?"五路模拟 · 无独立对掌，不能验证捏合":WrapMode==3&&Trial.Clip==SyncClip.Cylinder?"辅助预摆位 · 无实测压力及弯曲":"五路模拟 · 无实测压力及弯曲",gold,Row.glove,Row.glove_goal,Row.G);
             Lane(2,856,"03   RH5 DG2","13 主动  +  5 从动推算  /  按关节范围显示",cyan,Row.rh5,Row.rh5_goal,Row.RH);
             if(Key(32,628,106,Playing?"暂停":"播放",Playing))
             {

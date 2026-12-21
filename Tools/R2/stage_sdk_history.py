@@ -1,29 +1,106 @@
-"""Copy verified historical display assets only. No raw data or Unity project merge."""
+"""Verify both S02 source clocks before publishing a single immutable replay directory."""
+import csv
 import hashlib
 import json
 from pathlib import Path
 import sys
+import tempfile
+
+VERSION = "hs-replay/1"
+
+
+def sha(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def check(ok, reason):
+    if not ok:
+        raise ValueError(reason)
+
+
+def prepare(base, n):
+    proof = json.loads((base / 'reconcile.json').read_bytes())
+    check(proof['status'] == 'PASS' and proof['speed'] == '1x'
+          and proof['unity_matches'] == proof['export_matches'] == proof['decisions'] == 18,
+          'Incomplete source-clock reconciliation')
+    data = (base / 'export/PRED/PourMilk.csv').read_bytes()
+    meta = json.loads((base / 'export/provenance.json').read_bytes())
+    required = dict(subject='S02', session='MI', run=str(n), source='PRED', group='historical',
+                    origin='public_historical_replay', value_kind='estimated', virtual_only=True,
+                    side='right', trials=18, heartbeat_ms=100, display_hold_ms=2000,
+                    build='b05-v1', model='tangent', sample_hz=512, reject_below=.60)
+    check(all(meta.get(k) == v for k, v in required.items()), 'Wrong run/version/source')
+    summary = (base / 'experiment/summary.json').read_bytes()
+    predictions = (base / 'experiment/predictions.csv').read_bytes()
+    check(sha(summary) == meta['summary_sha256'] and
+          sha(predictions) == meta['predictions_sha256'] == json.loads(summary)['predictions_sha256']
+          and meta['source_sha256'] == json.loads(summary)['sha256'][f'MI-{n}'], 'Source digest')
+    rows = [r for r in csv.DictReader(predictions.decode('utf-8-sig').splitlines())
+            if r['model'] == meta['model'] and int(r['run']) == n and r['group'] == 'historical']
+    acks = [json.loads(s) for s in (base / 'unity.jsonl').read_bytes().splitlines()]
+    decisions = meta['decisions']
+    check(len(rows) == len(decisions) == len(acks) == len({r['trial'] for r in rows}) == 18, 'Decision count')
+    events = {}
+    for i, (row, d, ack) in enumerate(zip(rows, decisions, acks)):
+        score = float(row['score'])
+        command = 'REJECT' if score < .6 else row['prediction']
+        sec = float(row['available_s'])
+        delta = round(sec*1000) - round(float(rows[0]['available_s'])*1000)
+        t = 1000 + (delta+99)//100*100
+        check(d['seq'] == i and row['trial'] == d['trial'] == ack['trial']
+              and d['available_s'] == sec and sec*512 == ack['sample']
+              and d['playback_ms'] == t and t > max(events, default=0)
+              and d['command'] == ack['command'] == command and 0 <= score <= 1
+              and abs(ack['score']-score) < 1e-6 and ack['session'] == proof['session']
+              and ack['seq'] == i+1 and ack['accepted'] is True and ack['source'] == 'PRED'
+              and ack['side'] == 'right' and ack['origin'] == 'historical', 'Stale receipt or decision')
+        events[t] = command
+    check(proof['rejections'] == list(events.values()).count('REJECT'), 'Rejection count')
+    times = range(0, 1000 + delta + 3001, 100)
+    expected = ['R2_INTENT,0,PRED']
+    action, since = 'REST', 0
+    for i, t in enumerate(times):
+        if t in events:
+            action, since = events[t], t
+        elif t-since >= 2000:
+            action = 'REST'
+        elif action == 'CLOSE':
+            action = 'HOLD'
+        expected.append(f'{i},{t},{action}')
+    expected.append(f'{i+1},{t+100},STOP')
+    check(t+100 <= 600000 and data.decode('ascii').splitlines() == expected, 'Timeline mismatch')
+    meta.update(timeline_sha256=sha(data), schema=VERSION)
+    return data, json.dumps(meta, indent=2, allow_nan=False).encode()
+
+
+def verify(dest):
+    manifest = json.loads((dest / 'manifest.json').read_bytes())
+    check(manifest['schema'] == VERSION and len(manifest['runs']) == 2, 'Manifest')
+    for n, entry in zip((9, 10), manifest['runs']):
+        stem = f'R{n:02d}'
+        data, meta = ((dest / (stem+ext)).read_bytes() for ext in ('.csv', '.json'))
+        check(entry == dict(run=stem, csv=sha(data), metadata=sha(meta),
+                            source=json.loads(meta)['source_sha256']), 'Readback mismatch')
 
 
 def stage(root, dest):
-    dest.mkdir(exist_ok=False)
-    for n in (9, 10):
-        base = root/f'run{n}'
-        proof = json.loads((base/'reconcile.json').read_text())
-        if proof.get('status') != 'PASS' or proof.get('unity_matches') != 18:
-            raise ValueError('Incomplete source-clock reconciliation')
-        folder = base/'export'
-        data = (folder/'PRED/PourMilk.csv').read_bytes()
-        m = json.loads((folder/'provenance.json').read_text())
-        if m['subject'] != 'S02' or int(m['run']) != n or len(m['decisions']) != 18:
-            raise ValueError('Wrong subject or run')
-        valid = {(int(t), c) for _,t,c in (line.split(',') for line in data.decode('ascii').splitlines()[1:])}
-        if any((d['playback_ms'], d['command']) not in valid for d in m['decisions']):
-            raise ValueError('Missing source event')
-        m['timeline_sha256'] = hashlib.sha256(data).hexdigest()
-        (dest/f'R{n:02}.csv').write_bytes(data)
-        (dest/f'R{n:02}.json').write_text(json.dumps(m, indent=2),encoding='utf-8')
+    if dest.exists():
+        raise FileExistsError(dest)
+    prepared = {f'R{n:02d}': prepare(root/f'run{n}', n) for n in (9, 10)}
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=dest.parent, prefix='.stage-') as tmp:
+        path = Path(tmp) / 'bundle'
+        path.mkdir()
+        runs = []
+        for name, (data, meta) in prepared.items():
+            (path / (name+'.csv')).write_bytes(data)
+            (path / (name+'.json')).write_bytes(meta)
+            runs.append(dict(run=name, csv=sha(data), metadata=sha(meta),
+                             source=json.loads(meta)['source_sha256']))
+        (path/'manifest.json').write_bytes(json.dumps(dict(schema=VERSION, runs=runs)).encode())
+        verify(path)
+        path.rename(dest)
 
 
-if __name__=='__main__':
-    stage(*map(Path,sys.argv[1:]))
+if __name__ == '__main__':
+    stage(*map(Path, sys.argv[1:]))

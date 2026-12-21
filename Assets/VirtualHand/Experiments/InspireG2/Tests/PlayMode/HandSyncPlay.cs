@@ -163,6 +163,34 @@ namespace Neuralife.G2.Play
             Assert.AreEqual("STOP",other.Command);
         }
 
+        [Test]
+        public void PackageFailureIsAtomicAndRetryable()
+        {
+            if(!File.Exists("Replays/manifest.json")){
+                if(Environment.GetEnvironmentVariable("NL_REQUIRE_EEG")=="1")Assert.Fail("Missing package");
+                Assert.Ignore("Requires staged SDK history");
+            }
+            string tmp=Path.Combine(Application.temporaryCachePath,Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(tmp);
+            foreach(string name in new[]{"manifest.json","R09.json","R09.csv","R10.csv"})
+                File.Copy(Path.Combine("Replays",name),Path.Combine(tmp,name));
+            string file=Path.Combine(tmp,"R09.csv");
+            Assert.Throws<InvalidDataException>(()=>SdkHistory.Read(file,"R09"));
+            string meta=Path.Combine(tmp,"R10.json");
+            File.Copy("Replays/R09.json",meta);
+            Assert.Throws<InvalidDataException>(()=>SdkHistory.Read(file,"R09"));
+            File.Copy("Replays/R10.json",meta,true);
+            using(var stream=File.Open(meta,FileMode.Open,FileAccess.Read,FileShare.None))
+                Assert.Catch<IOException>(()=>SdkHistory.Read(file,"R09"));
+            using(var valid=SdkHistory.Read(file,"R09")){
+                valid.Pump(0);valid.Cancel("focus");valid.Pump(0.1);
+                Assert.AreEqual("STOP",valid.Command);
+            }
+            File.AppendAllText(file,"x");
+            Assert.Throws<InvalidDataException>(()=>SdkHistory.Read(Path.Combine(tmp,"R10.csv"),"R10"));
+            foreach(var name in Directory.GetFiles(tmp))File.Delete(name);
+            Directory.Delete(tmp);
+        }
         [UnityTest] public IEnumerator SdkElena()
         {
             yield return UnityEditor.SceneManagement.EditorSceneManager.LoadSceneAsyncInPlayMode(Scene,new LoadSceneParameters(LoadSceneMode.Single));
