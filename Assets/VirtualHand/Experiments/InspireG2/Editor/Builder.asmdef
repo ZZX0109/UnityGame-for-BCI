@@ -6,7 +6,9 @@
     "Neuralife.VirtualHand.BareHandFreedom",
     "Neuralife.VirtualHand.Runtime",
     "Neuralife.VirtualHand.RehabGlove",
-    "Neuralife.UpperLimb.Core"
+    "Neuralife.UpperLimb.Core",
+    "Unity.XR.Management",
+    "Unity.XR.Management.Editor"
   ],
   "includePlatforms": [
     "Editor"

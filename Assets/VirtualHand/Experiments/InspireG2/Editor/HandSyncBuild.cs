@@ -1,7 +1,9 @@
 using System;
-using System.IO;
+using System.Collections.Generic;
 using UnityEditor;
 using UnityEditor.SceneManagement;
+using UnityEditor.XR.Management;
+using UnityEngine.XR.Management;
 using UnityEngine;
 
 namespace Neuralife.G2.Editor
@@ -37,10 +39,18 @@ namespace Neuralife.G2.Editor
         }
         public static void Windows()
         {
+            EditorBuildSettings.TryGetConfigObject<XRGeneralSettingsPerBuildTarget>(
+                XRGeneralSettings.k_SettingsKey,out var settings);
+            var xr=settings?settings.SettingsForBuildTarget(BuildTargetGroup.Standalone):null;
+            var manager=xr?xr.AssignedSettings:null;
+            var original=manager?new List<XRLoader>(manager.activeLoaders):null;
             var product=PlayerSettings.productName;
             var mode=PlayerSettings.fullScreenMode;
             try
             {
+                // The offline bench must never start the desktop XR loader.
+                if(manager && !manager.TrySetLoaders(new List<XRLoader>()))
+                    throw new InvalidOperationException("Could not isolate XR providers");
                 PlayerSettings.productName="Neuralife HandSync";
                 PlayerSettings.fullScreenMode=FullScreenMode.Windowed;
                 var build=BuildPipeline.BuildPlayer(new[]{Scene},"BuildOutput/HandSync/Windows/HandSync.exe",
@@ -49,7 +59,12 @@ namespace Neuralife.G2.Editor
                     throw new InvalidOperationException(build.summary.result.ToString());
                 Debug.Log("HS03 windows "+build.summary.guid+" "+build.summary.totalSize);
             }
-            finally {PlayerSettings.productName=product;PlayerSettings.fullScreenMode=mode;}
+            finally
+            {
+                PlayerSettings.productName=product;PlayerSettings.fullScreenMode=mode;
+                if(manager && !manager.TrySetLoaders(original))
+                    throw new InvalidOperationException("Could not restore original XR providers");
+            }
         }
     }
 }

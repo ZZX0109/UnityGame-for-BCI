@@ -73,20 +73,53 @@ namespace Neuralife.G2
         System.Collections.IEnumerator Start()
         {
             if(Array.IndexOf(Environment.GetCommandLineArgs(),"--hs03-preview")<0)yield break;
+            Application.runInBackground=true;
             Restart(SyncClip.Cylinder);
             Seek(160);
-            yield return null;
-            yield return null;
+            yield return new WaitForSecondsRealtime(4);
+            RenderViews();
+            previewRequested=true;
+            yield return new WaitForSecondsRealtime(1);
+            if(!shot){Application.Quit(3);yield break;}
             string file=Path.Combine(Application.temporaryCachePath,"HS03-"+Guid.NewGuid().ToString("N")+".png");
-            ScreenCapture.CaptureScreenshot(file);
+            File.WriteAllBytes(file,shot.EncodeToPNG());
+            bool rendered=Array.Exists(shot.GetPixels32(),v=>v.g>150 && v.b>140);
+            Destroy(shot);
             Debug.Log("HS03 PREVIEW "+file+" detailed="+Detailed+" held="+Row.RH.grip);
-            for(int i=0;i<24;i++)yield return null;
-            Application.Quit(Detailed && Row.RH.grip?0:2);
+            Application.Quit(rendered && Detailed && Row.RH.grip?0:2);
         }
 #endif
+        bool previewRequested;
+        Texture2D shot;
         void OnGUI()
         {
             if(Trial==null||Row==null)return;
+            if(!previewRequested || Event.current.type!=EventType.Repaint){DrawPanel();return;}
+            // Hidden Windows swap chains may be stale. Capture the same IMGUI
+            // repaint in a fresh target, without changing the interactive path.
+            previewRequested=false;
+            var prior=RenderTexture.active;
+            var rt=RenderTexture.GetTemporary(Screen.width,Screen.height,24);
+            GL.PushMatrix();
+            try
+            {
+                RenderTexture.active=rt;
+                GL.Clear(true,true,new Color(.035f,.067f,.103f));
+                GL.LoadPixelMatrix(0,rt.width,rt.height,0);
+                DrawPanel();
+                shot=new Texture2D(rt.width,rt.height,TextureFormat.RGB24,false);
+                shot.ReadPixels(new Rect(0,0,rt.width,rt.height),0,0);
+                shot.Apply();
+            }
+            finally
+            {
+                RenderTexture.active=prior;
+                GL.PopMatrix();
+                RenderTexture.ReleaseTemporary(rt);
+            }
+        }
+        void DrawPanel()
+        {
             if(label==null)
             {
                 font=Font.CreateDynamicFontFromOSFont(new[]{"Microsoft YaHei UI","Microsoft YaHei","Arial"},18);
