@@ -34,3 +34,6 @@ ArtSource/Avatar/generated/*/ITER_*/
 ArtSource/Avatar/generated/*/REJECTED_*/
 ArtSource/Avatar/generated/*/INCIDENT_*/
 
+
+# Local per-run histories with provenance
+/Replays/

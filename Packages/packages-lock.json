@@ -1,5 +1,13 @@
 {
   "dependencies": {
+    "com.neuralife.sdk": {
+      "version": "file:com.neuralife.sdk-1.0.0.tgz",
+      "depth": 0,
+      "source": "local-tarball",
+      "dependencies": {
+        "com.unity.modules.imgui": "1.0.0"
+      }
+    },
     "com.neuralife.upper-limb-core": {
       "version": "file:com.neuralife.upper-limb-core",
       "depth": 0,

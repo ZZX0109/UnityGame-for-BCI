@@ -144,6 +144,95 @@ namespace Neuralife.G2.Play
             }
         }
 
+        [Test]
+        public void SdkHistoryRejectsContamination()
+        {
+            const string start="R2_INTENT,0,PRED\n0,0,REST\n";
+            string end="2,200,STOP\n";
+            foreach(string bad in new[]{"1,100,HOLD","1,0,CLOSE","3,50,CLOSE","1,201,CLOSE","1,100,OTHER"})
+                Assert.Throws<InvalidDataException>(()=>new SdkHistory(start+bad+"\n"+end,"bad"));
+            string good=start+"1,100,CLOSE\n"+end;
+            Assert.Throws<InvalidDataException>(()=>new SdkHistory(good.Replace("PRED","CUE"),"bad"));
+            using var h=new SdkHistory(good,"R09");
+            h.Pump(.1);Assert.AreEqual("CLOSE",h.Command);
+            h.Pump(.36);Assert.AreEqual("STOP",h.Command);
+            Assert.AreEqual("replay_gap",h.Termination);
+            using var other=new SdkHistory(good,"R10");
+            other.Pump(0);Assert.AreEqual("REST",other.Command);
+            other.Cancel("disconnected");other.Pump(.1);
+            Assert.AreEqual("STOP",other.Command);
+        }
+
+        [UnityTest] public IEnumerator SdkElena()
+        {
+            yield return UnityEditor.SceneManagement.EditorSceneManager.LoadSceneAsyncInPlayMode(Scene,new LoadSceneParameters(LoadSceneMode.Single));
+            var lab=UnityEngine.Object.FindObjectOfType<HandSyncLab>();
+            lab.Playing=false;
+            string output=Environment.GetEnvironmentVariable("NL_RUN")??"BuildOutput/HandSync/SDK";
+            Directory.CreateDirectory(output);
+            string synth="R2_INTENT,0,SIM\n0,0,REST\n1,100,CLOSE\n2,300,HOLD\n3,500,HOLD\n4,700,HOLD\n5,900,HOLD\n6,1100,OPEN\n7,1300,STOP\n";
+            foreach(string run in new[]{"SIM","SIM-open","R09","R10"})
+            {
+                bool sim=run.StartsWith("SIM");
+                string file=Path.Combine("Replays",run+".csv");
+                if(!sim && !File.Exists(file)){
+                    if(Environment.GetEnvironmentVariable("NL_REQUIRE_EEG")=="1")Assert.Fail("Missing "+file);
+                    Assert.Ignore("Supply separate Ofner PRED tables for both runs.");
+                }
+                if(!sim)Assert.Throws<InvalidDataException>(()=>SdkHistory.Read(file,run=="R09"?"R10":"R09"));
+                var clip=run=="SIM-open"?synth.Replace("7,1300,STOP","7,1300,OPEN\n8,1500,OPEN\n9,1700,OPEN\n10,1900,STOP"):synth;
+                var hist=sim?new SdkHistory(clip,run,true):SdkHistory.Read(file,run);
+                lab.Restart(SyncClip.Replay,file,false,hist);
+                var tip=lab.Bare.GetComponentsInChildren<Transform>(true).First(v=>v.name.StartsWith("index_03.R_end"));
+                var open=tip.position;
+                float travel=0;bool captured=false;
+                using var sink=File.CreateText(Path.Combine(output,run+".ndjson"));
+                for(int i=0;i<=lab.LastFrame+1;i++){
+                    if(i!=0)lab.Advance();
+                    var row=lab.Row;
+                    sink.WriteLine(row.ToLine());
+                    Assert.False(row.device_authorized);
+                    Assert.AreEqual("history",row.source);
+                    Assert.AreEqual(sim?"preset":"estimated",row.nature);
+                    if(lab.Trial.Stopped)break;
+                    if(i==0)Assert.AreEqual("REST",row.intent);
+                    if(sim && i==43)Assert.Greater(Vector3.Distance(tip.position,open),.02f);
+                    if(sim && i==49){
+                        Assert.AreEqual("OPEN",row.intent);
+                        Assert.Zero(row.elena_goal[4]);
+                        // Six steps at the existing slew limit must retract the index.
+                        Assert.Less(row.elena[4],.6f);
+                        Assert.Greater(row.elena[4],.5f);
+                    }
+                    if(run=="SIM-open" && i==74)Assert.Less(Vector3.Distance(tip.position,open),.0001f);
+                    travel=Mathf.Max(travel,Vector3.Distance(tip.position,open));
+                    if(row.EL.grip&&!captured){
+                        captured=true;lab.RenderViews();
+                        var rt=RenderTexture.active;
+                        RenderTexture.active=(RenderTexture)lab.View(0);
+                        var tx=new Texture2D(600,600,TextureFormat.RGB24,false);
+                        tx.ReadPixels(new Rect(0,0,600,600),0,0);tx.Apply();
+                        File.WriteAllBytes(Path.Combine(output,run+".png"),tx.EncodeToPNG());
+                        RenderTexture.active=rt;UnityEngine.Object.Destroy(tx);
+                    }
+                }
+                Assert.True(lab.Trial.Stopped);
+                Assert.AreEqual("file_stop",hist.Termination);
+                Assert.Less(Vector3.Distance(tip.position,open),.0001f);
+                Assert.Greater(travel,.02f);
+                Debug.Log("SDK21 "+run+" motion_mm="+travel*1000+" events="+(hist.Sequence+1));
+            }
+            var abort=new SdkHistory(synth,"SIM",true);
+            lab.Restart(SyncClip.Replay,null,false,abort);
+            for(int i=0;i<18;i++)lab.Advance();
+            lab.AbortHistory("focus");
+            Assert.AreEqual("focus",lab.Row.termination);
+            Assert.True(lab.Trial.Stopped);
+            lab.Restart(SyncClip.Open);
+            Assert.Null(lab.Trial.History);
+            Assert.AreEqual("OPEN",lab.Row.intent);
+        }
+
         [UnityTest] public IEnumerator WrapEvidence()
         {
             yield return UnityEditor.SceneManagement.EditorSceneManager.LoadSceneAsyncInPlayMode(Scene,new LoadSceneParameters(LoadSceneMode.Single));

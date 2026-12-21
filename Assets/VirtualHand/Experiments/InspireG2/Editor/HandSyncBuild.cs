@@ -53,7 +53,7 @@ namespace Neuralife.G2.Editor
                     throw new InvalidOperationException("Could not isolate XR providers");
                 PlayerSettings.productName="Neuralife HandSync";
                 PlayerSettings.fullScreenMode=FullScreenMode.Windowed;
-                var build=BuildPipeline.BuildPlayer(new[]{Scene},"BuildOutput/HandSync/Windows/HandSync.exe",
+                var build=BuildPipeline.BuildPlayer(new[]{Scene},Environment.GetEnvironmentVariable("NL_HS_EXE")??"BuildOutput/HandSync/Windows/HandSync.exe",
                     BuildTarget.StandaloneWindows64,BuildOptions.None);
                 if(build.summary.result!=UnityEditor.Build.Reporting.BuildResult.Succeeded)
                     throw new InvalidOperationException(build.summary.result.ToString());

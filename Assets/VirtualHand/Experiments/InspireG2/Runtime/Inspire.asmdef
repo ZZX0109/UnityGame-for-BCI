@@ -4,7 +4,8 @@
     "Neuralife.VirtualHand.Runtime",
     "Neuralife.VirtualHand.BareHandFreedom",
     "Neuralife.VirtualHand.RehabGlove",
-    "Neuralife.UpperLimb.Core"
+    "Neuralife.UpperLimb.Core",
+    "Neuralife.Sdk"
   ],
   "includePlatforms": [],
   "optionalUnityReferences": []

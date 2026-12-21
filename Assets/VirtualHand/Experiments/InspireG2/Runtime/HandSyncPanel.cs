@@ -118,6 +118,22 @@ namespace Neuralife.G2
                 RenderTexture.ReleaseTemporary(rt);
             }
         }
+        string historyError;
+        static string SourcePath(string run)=>Path.GetFullPath(Path.Combine(Application.dataPath,"..","Replays",run+".csv"));
+        void HistoryButton(string run,int x)
+        {
+            string path=SourcePath(run);
+            if(!File.Exists(path))return;
+            if(!Key(x,721,156,"历史 EEG · "+run,Trial.History?.Run==run))return;
+            try{
+                if(new FileInfo(path).Length>128000)throw new InvalidDataException("bad_size");
+                var history=SdkHistory.Read(path,run);
+                historyError=null;
+                Restart(SyncClip.Replay,path,false,history);Playing=true;
+            }catch(Exception ex) when(ex is IOException || ex is InvalidDataException || ex is UnauthorizedAccessException){
+                AbortHistory("invalid_file");historyError="历史输入拒绝 / "+ex.Message;
+            }
+        }
         void DrawPanel()
         {
             if(label==null)
@@ -135,8 +151,27 @@ namespace Neuralife.G2
             Text(757,16,"HS03    ·    右手    /    40 Hz    ·    离线仿真    ·    实体控制关闭",17,cyan,515);
             for(int i=0;i<labels.Length;i++)
                 if(Key(32+i*145,67,135,labels[i],i==(int)Trial.Clip)){Restart((SyncClip)i);Playing=true;}
-            if(Key(1080,67,164,save?"结束记录":"记录后续帧"))ToggleRecord();
+            if(!(Trial.History!=null&&Trial.Stopped) && Key(1080,67,164,save?"结束记录":"记录后续帧"))ToggleRecord();
             Lane(0,32,"01   Elena","20 路姿态控制  /  0 – 1",blue,Row.elena,Row.elena_goal,Row.EL);
+            HistoryButton("R09",32);HistoryButton("R10",197);
+            if(historyError!=null)Text(365,721,historyError,15,gold,840);
+            if(Trial.History!=null)
+            {
+                var h=Trial.History;
+                Fill(new Rect(444,125,806,483),bg);
+                Text(480,160,"Ofner 2017    /    S02    /    "+h.Run+"    ·    右手",24,Color.white);
+                Text(480,216,"公开历史运动想象预测    ·    仅驱动虚拟 Elena",19,blue);
+                Text(480,279,"SDK  #"+h.Sequence+"      "+h.SampleMs+" ms      "+h.Command,26,cyan);
+                Text(480,351,"100 ms 心跳，最长 2 秒辅助显示。腕部使用固定测试路径。",17,muted);
+                Text(480,397,"保持需要先合手。松开或拒判会撤销合手请求。",17,muted);
+                Text(480,443,"显示时钟与源采样时间分开。此处不计实时延迟或人员成绩。",17,muted);
+                Text(480,512,h.Termination??"SDK 1.0.0   /   history   ·   estimated",18,gold);
+                if(!Trial.Stopped && Key(32,628,156,"停止并清空"))AbortHistory("manual_stop");
+                Text(205,628,$"演示时钟 {Trial.TimeS:F2} s   /   {h.EndMs*.001:F2} s",18,Color.white);
+                Text(32,681,"点 R09 / R10 重新开始，切换上方模式会结束当前会话。",17,muted);
+                Text(32,755,saved,15,cyan,1100);
+                GUI.matrix=matrix;return;
+            }
             Lane(1,444,"02   ZRH300","5 路模拟弯曲  /  白线为目标",gold,Row.glove,Row.glove_goal,Row.G);
             Lane(2,856,"03   RH5 DG2","13 主动  +  5 从动推算  /  按关节范围显示",cyan,Row.rh5,Row.rh5_goal,Row.RH);
             if(Key(32,628,106,Playing?"暂停":"播放",Playing))

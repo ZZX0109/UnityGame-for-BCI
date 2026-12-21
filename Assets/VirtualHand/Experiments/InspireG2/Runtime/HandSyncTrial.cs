@@ -22,13 +22,14 @@ namespace Neuralife.G2
         readonly R2GloveBench glove=new R2GloveBench();
         readonly R2Replay replay;
         readonly float[] open,fist,pinch,wrap;
+        public readonly SdkHistory History;
         public int WrapMode;
         public int Index {get;private set;}=-1;
         public double TimeS=>Index*Dt;
         public bool Stopped {get;private set;}
         public string Command {get;private set;}
         public string Issue {get;private set;}
-        public string Source=>replay?.Source??(Clip==SyncClip.Free?"MANUAL":Clip==SyncClip.Fault?"FAULT":"SIM");
+        public string Source=>History?.Profile??replay?.Source??(Clip==SyncClip.Free?"MANUAL":Clip==SyncClip.Fault?"FAULT":"SIM");
         public float[] Elena {get;private set;}
         public float[] Worn {get;private set;}
         public Target Target {get;private set;}
@@ -38,16 +39,16 @@ namespace Neuralife.G2
         public GloveFrame Glove {get;private set;}
         public float[] Followers=>Model.nodes.Where(n=>n.follower).Select(n=>n.Read(Actual.q)).ToArray();
 
-        public HandSyncTrial(Mechanism model,HandRigDriver hand,SyncClip clip,R2Replay archive=null)
+        public HandSyncTrial(Mechanism model,HandRigDriver hand,SyncClip clip,R2Replay archive=null,SdkHistory history=null)
         {
-            if(hand.IsMirrored || clip==SyncClip.Replay && (archive==null || !archive.Enabled))
+            if(hand.IsMirrored || clip==SyncClip.Replay && history==null && (archive==null || !archive.Enabled))
                 throw new ArgumentException("Right simulated rig / selected R2 archive required");
-            Model=model; Clip=clip; replay=archive;
+            History=history; Model=model; Clip=clip; replay=archive;
             Robot=new Bench(model); Kinematics=new FK(model); retarget=new Retarget(model);
             open=PoseLibrary.OpenPose(hand); fist=PoseLibrary.FistPose(hand); pinch=PoseLibrary.PinchPose(hand);
-            Config=clip==SyncClip.Cylinder ? new Setup{movable=true,wrap=true,fixture=Fixture.Cylinder,
+            Config=clip==SyncClip.Cylinder || History!=null ? new Setup{movable=true,wrap=true,fixture=Fixture.Cylinder,
                 diameter=.038f,thickness=.100f,mass=.060f,friction=.85f} : new Setup();
-            if(Config.wrap) wrap=GraspPose.Wrap(model,Config);
+            if(Config.wrap && History==null) wrap=GraspPose.Wrap(model,Config);
         }
 
         // Named control space. Legacy thumb roll and two finger spreads are centred at .5.
@@ -100,6 +101,14 @@ namespace Neuralife.G2
             return x;
         }
 
+        void Oppose(float tick)
+        {
+                Elena[3]=.5f-.4f*Mathf.Clamp01((tick-31)/12);
+                Elena[0]=.78f*Mathf.Clamp01((tick-42)/22);
+                Elena[1]=.81f*Mathf.Clamp01((tick-58)/23);
+                Elena[2]=Mathf.Clamp01((tick-77)/26);
+        }
+
         public bool Step(float[] manual=null)
         {
             if(Stopped)return false;
@@ -115,6 +124,21 @@ namespace Neuralife.G2
                 level=replay.Advance(t)?1:0;
                 Command=replay.Command;
                 if(Command=="STOP")Issue=replay.Error;
+            }
+            if(History!=null)
+            {
+                History.Pump(t);
+                Command=History.Command;
+                Issue=History.Termination;
+                // A discrete decision requests the same closing sequence as the wrap test.
+                // The approach is fixed. No EEG-to-wrist or continuous angle inference.
+                int age=History.StartMs<0?-1:Index-History.StartMs/25;
+                level=Mathf.Clamp01((age+1)/32f);
+                Config.request=age>=0?"Wrap":"Release";
+                Config.handGoal=age>=69?Vector3.forward*.08f:Vector3.zero;
+                Elena=Pose(open,fist,Enumerable.Repeat(level,5).ToArray());
+                if(age>=0)Oppose(32+age);
+                if(Command!="STOP")return true;
             }
             if(Clip==SyncClip.Free)Command="POSE";
             if(Command=="STOP")
@@ -175,10 +199,7 @@ namespace Neuralife.G2
             {
                 // Clear the end cap with opposition first. Fold MCP before IP.
                 float tick=Mathf.Min(Index,350-Index);
-                Elena[3]=.5f-.4f*Mathf.Clamp01((tick-31)/12);
-                Elena[0]=.78f*Mathf.Clamp01((tick-42)/22);
-                Elena[1]=.81f*Mathf.Clamp01((tick-58)/23);
-                Elena[2]=Mathf.Clamp01((tick-77)/26);
+                Oppose(tick);
                 if(Worn!=null&&WrapMode>=3) {
                     // Assistance is an explicitly separate virtual pre-shape.
                     float u=frame.Bend[0];

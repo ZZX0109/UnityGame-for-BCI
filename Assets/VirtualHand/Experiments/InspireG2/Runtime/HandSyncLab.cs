@@ -13,7 +13,8 @@ namespace Neuralife.G2
             source="SIM", device="ElenaFF / ZRH300-image / TianGong-01adf773-SI-1",
             origin="synthetic", nature="preset_targets_simulated_responses", assist="off",
             pressure="unavailable", sensor_bend="unavailable", tactile="simulated", units="control01,bend01,rad,mm";
-        public int seq,t_ms;
+        public int seq,t_ms,sdkSeq=-1,sdkMs=-1;
+        public string sdkRun,termination,wristSource;
         public bool device_authorized;
         public float[] elena_goal,elena,glove_goal,glove,rh5_goal,rh5,followers;
         public bool[] zone_valid;
@@ -57,7 +58,7 @@ namespace Neuralife.G2
         const int MaxTake=40*120;
         readonly System.Collections.Generic.List<float[]> take=new System.Collections.Generic.List<float[]>();
         public bool Reviewing {get;private set;}
-        public int LastFrame=>Trial.Clip==SyncClip.Free?(Reviewing?take.Count-1:MaxTake-1):
+        public int LastFrame=>Trial.History!=null?(Trial.History.EndMs+24)/25:Trial.Clip==SyncClip.Free?(Reviewing?take.Count-1:MaxTake-1):
             Trial.Clip==SyncClip.Replay?54:Trial.Clip==SyncClip.Fault?96:HandSyncTrial.Frames-1;
         double elapsed;
         string archivePath;
@@ -90,18 +91,22 @@ namespace Neuralife.G2
         void OnDestroy()
         {
             EndRecord();view?.Dispose();
-            bare?.Dispose();wearer?.Dispose();
+            Trial?.History?.Dispose();bare?.Dispose();wearer?.Dispose();
             foreach(var rt in targets)if(rt)Destroy(rt);
             if(material)Destroy(material);
         }
         public int WrapMode=2;
         public float InitialOffset,InitialYaw;
-        public void Restart(SyncClip clip,string file=null,bool review=false)
+        public void Restart(SyncClip clip,string file=null,bool review=false,SdkHistory sdk=null)
         {
+            if(Trial?.History!=null){
+                if(!Trial.Stopped)AbortHistory("switch");
+                Trial.History.Dispose();
+            }
             EndRecord();
             Reviewing=clip==SyncClip.Free && review && take.Count>0;
             if(!Reviewing)take.Clear();R2Replay replay=null;
-            if(clip==SyncClip.Replay)
+            if(clip==SyncClip.Replay && sdk==null)
             {
                 replay=new R2Replay();
                 if(string.IsNullOrEmpty(file))
@@ -112,7 +117,7 @@ namespace Neuralife.G2
                 replay.Begin(-1,0,file);
             }
             archivePath=file;
-            Trial=new HandSyncTrial(model,bare.driver,clip,replay);
+            Trial=new HandSyncTrial(model,bare.driver,clip,replay,sdk);
             if(clip==SyncClip.Cylinder){
                 Trial.Config.wrapOffset=InitialOffset; Trial.Config.wrapYaw=InitialYaw;
                 Trial.WrapMode=WrapMode;
@@ -124,6 +129,7 @@ namespace Neuralife.G2
         public void Seek(int frame)
         {
             Playing=false;
+            if(Trial.History!=null)return;
             if(Trial.Clip==SyncClip.Free && !Reviewing)return;
             if(Trial.Clip==SyncClip.Free)frame=Mathf.Clamp(frame,0,LastFrame);
             if(frame<Trial.Index)Restart(Trial.Clip,archivePath,Reviewing);
@@ -143,6 +149,21 @@ namespace Neuralife.G2
             Row=new SyncFrame{trial=t.Clip.ToString(),build=revision+"-S21",seq=t.Index,t_ms=t.Index*25,
                 intent=t.Command,quality=t.Issue??"OK",source=t.Source,
                 origin=Reviewing || t.Clip==SyncClip.Replay?"offline_replay":"synthetic"};
+            if(t.History!=null)
+            {
+                var h=t.History;
+                Row.sdkRun=h.Run;Row.sdkSeq=h.Sequence;Row.sdkMs=h.SampleMs;
+                Row.source="history";Row.nature=h.Profile=="PRED"?"estimated":"preset";
+                Row.trial="SDK-"+h.Profile;Row.termination=h.Termination;
+                Row.assist="display_hold";Row.wristSource="fixed_test_lift_after_69_ticks";
+                if(active){
+                    Row.EL=bare.Apply(t.Elena,t.Config);
+                    Row.elena_goal=t.Elena;Row.elena=(float[])Bare.LastControls.Clone();
+                    WriteFrame();redraw=true;return;
+                }
+                // STOP cancels the command, clears the solver and suppresses the stale image.
+                bare.Reset();
+            }
             if(!active){WriteFrame();EndRecord();Playing=false;redraw=true;return;}
             if(t.Config.wrap&&t.WrapMode>=3)Row.assist="glove_preposition_only";
             Row.EL=bare.Apply(t.Elena,t.Config);
@@ -171,9 +192,9 @@ namespace Neuralife.G2
             if(Trial.Stopped)return;
             var t=Trial;
             bare.ResolveSurface();wearer.ResolveSurface();
-            view.Draw(t.Actual.q,null,t.Actual,t.Config,ContactGeometry.Center(t.Config),
+            if(t.History==null)view.Draw(t.Actual.q,null,t.Actual,t.Config,ContactGeometry.Center(t.Config),
                 ContactGeometry.Axis(t.Config),false,t.Robot.Motion);
-            for(int i=0;i<3;i++)
+            for(int i=0;i<(t.History==null?3:1);i++)
             {
                 var h=i==0?bare:wearer;
                 var cam=cameras[i];
@@ -191,6 +212,7 @@ namespace Neuralife.G2
         void Update()
         {
             if(!Playing || Trial.Stopped)return;
+            if(Trial.History!=null && Time.unscaledDeltaTime>.25f){AbortHistory("timeout");return;}
             elapsed+=Math.Min(.15,Time.unscaledDeltaTime);
             while(elapsed>=HandSyncTrial.Dt && !Trial.Stopped)
             {
@@ -201,7 +223,15 @@ namespace Neuralife.G2
             }
         }
         void LateUpdate(){if(redraw)RenderViews();}
-        void OnApplicationFocus(bool focus){if(!focus)Playing=false;}
-        void OnApplicationPause(bool paused){if(paused)Playing=false;}
+        public void AbortHistory(string reason)
+        {
+            Playing=false;
+            if(Trial?.History==null || Trial.Stopped)return;
+            Trial.History.Cancel(reason);
+            Advance();
+        }
+        void OnApplicationFocus(bool focus){if(!focus)AbortHistory("focus");}
+        void OnApplicationPause(bool paused){if(paused)AbortHistory("pause");}
+        void OnDisable(){if(Trial?.History!=null)AbortHistory("disabled");}
     }
 }
