@@ -143,7 +143,12 @@ namespace Neuralife.EyeTracking.Editor
         [MenuItem("Neuralife/Eye Tracking/Build side-by-side PICO calibration test")]
         public static void BuildCalibrationTest() => BuildEyeApk(true);
 
-        static void BuildEyeApk(bool trial)
+        [MenuItem("Neuralife/Eye Tracking/Build Eye 01")]
+        public static void BuildStudy() => BuildEyeApk(false,true);
+        [MenuItem("Neuralife/Eye Tracking/Build Eye 01 HandsOnly")]
+        public static void BuildStudyHands() => BuildEyeApk(false,true,true);
+
+        static void BuildEyeApk(bool trial,bool study=false,bool hands=false)
         {
             if (EditorUserBuildSettings.activeBuildTarget != BuildTarget.Android)
                 throw new BuildFailedException("Switch to Android before building the PICO lab");
@@ -162,11 +167,17 @@ namespace Neuralife.EyeTracking.Editor
             var bundle = EditorUserBuildSettings.buildAppBundle;
             var product = PlayerSettings.productName;
             var originalCode = PlayerSettings.Android.bundleVersionCode;
+            var pico=PICOProjectSetting.GetProjectConfig();
+            var support=pico.handTrackingSupportType;
             try
             {
+                if(study){
+                    pico.handTrackingSupportType=hands?Unity.XR.PXR.HandTrackingSupport.HandsOnly:Unity.XR.PXR.HandTrackingSupport.ControllersAndHands;
+                    EditorUtility.SetDirty(pico);AssetDatabase.SaveAssets();
+                }
                 if (trial) PlayerSettings.Android.bundleVersionCode=Math.Max(originalCode,8);
-                PlayerSettings.productName = trial ? "Neuralife Eye Check" : "Neuralife Eye Lab";
-                PlayerSettings.SetApplicationIdentifier(group, trial ? AppId+".check" : AppId);
+                PlayerSettings.productName = hands ? "Neuralife Eye 01 Hands" : study ? "Neuralife Eye 01" : trial ? "Neuralife Eye Check" : "Neuralife Eye Lab";
+                PlayerSettings.SetApplicationIdentifier(group, hands ? AppId+".study01.hands" : study ? AppId+".study01" : trial ? AppId+".check" : AppId);
                 PlayerSettings.SetScriptingBackend(group, ScriptingImplementation.IL2CPP);
                 PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
                 PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel29;
@@ -177,7 +188,7 @@ namespace Neuralife.EyeTracking.Editor
                 Directory.CreateDirectory("BuildOutput/EyeLab");
                 var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions {
                     scenes = new[] { Scene }, target = BuildTarget.Android,
-                    locationPathName = trial ? "BuildOutput/EyeLab/NeuralifeEyeCheck.apk" :
+                    locationPathName = hands ? "BuildOutput/EyeLab/NeuralifeEye01Hands.apk" : study ? "BuildOutput/EyeLab/NeuralifeEye01.apk" : trial ? "BuildOutput/EyeLab/NeuralifeEyeCheck.apk" :
                         "BuildOutput/EyeLab/NeuralifeEyeTrackingLab.apk"
                 });
                 if (report.summary.result != BuildResult.Succeeded) throw new BuildFailedException(report.summary.result.ToString());
@@ -193,6 +204,12 @@ namespace Neuralife.EyeTracking.Editor
                     settings.ApplyModifiedPropertiesWithoutUndo();
                 }
                 PlayerSettings.SetScriptingBackend(group, backend);
+                if(study){
+                    // The Android build can unload the original ScriptableObject.
+                    var restored = PICOProjectSetting.GetProjectConfig();
+                    restored.handTrackingSupportType = support;
+                    EditorUtility.SetDirty(restored);
+                }
                 PlayerSettings.Android.bundleVersionCode = originalCode;
                 PlayerSettings.Android.targetArchitectures = architectures;
                 PlayerSettings.Android.minSdkVersion = min;

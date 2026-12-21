@@ -38,6 +38,19 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         readonly Dictionary<string,(Vector3 position,double time)> priorWrist=new Dictionary<string,(Vector3,double)>();
         Vector3 approach, wrist;
         double movementTime;
+        readonly Dictionary<string,PrecontactComparison> forecasts=new();
+        GraspGeometryTarget[] visibleTargets;
+        string eyeCandidate;
+        double eyeStart,eyeStamp=double.NaN,eyeSource=double.NaN;
+        IEnumerable<(string id,Vector3 center)> Candidates(){
+            foreach(var o in visibleTargets)
+                if(o&&o.gameObject.activeInHierarchy&&Visible(o.GetComponentInChildren<MeshRenderer>()))
+                    yield return (o.objectId.ToString(),o.transform.position);
+        }
+        PrecontactComparison Forecast(string hand){
+            if(!forecasts.TryGetValue(hand,out var f))forecasts[hand]=f=new PrecontactComparison();
+            return f;
+        }
         readonly GazeIntentPredictor intent=new GazeIntentPredictor();
         GazeLiftTrial trial=new GazeLiftTrial();
         readonly GazeContactEpisodes contactsByHand=new GazeContactEpisodes();
@@ -80,6 +93,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
 
         void StartSegment()
         {
+            forecasts.Clear();eyeCandidate=null;eyeStamp=eyeSource=double.NaN;
+            visibleTargets=FindObjectsOfType<GraspGeometryTarget>();
             scope=Scope; Metrics=new HandEyeMetrics(frame.Time);
             owners.Clear(); held.Clear(); props.Clear(); dwell.Reset();
             previousHit=null; priorWrist.Clear(); movementTime=double.NegativeInfinity;
@@ -192,6 +207,12 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             dwell.Step(frame,Hover,ConfirmMode.Dwell,.8f,false);
             heat.Push(frame.Time,processing.RawPoint);
             string raw=processing.RawTarget;
+            if(!frame.Valid||frame.Source!=GazeSource.OpenXREye||!double.IsFinite(frame.InputTime)){
+                eyeCandidate=null;eyeStamp=double.NaN;
+            }else if(!(frame.InputTime<=eyeSource)){
+                if(raw!=eyeCandidate||double.IsNaN(eyeStamp)||frame.Time-eyeStamp>.15)eyeStart=frame.Time;
+                eyeCandidate=raw;eyeStamp=frame.Time;eyeSource=frame.InputTime;
+            }
             string oldPrediction=Prediction;
             intent.Observe(frame,Hover,point,raw!=null && raw==Hover,
                 frame.Time-movementTime<=.15?wrist:(Vector3?)null,approach);
@@ -221,6 +242,15 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 {
                     var p=row.WristPositionM;
                     ObserveWrist(hand,p,row.SourceType,row.SourceTimestamp);
+                    // No current-frame gaze is used. Score only at a later contact event.
+                    string handGuess=null;
+                    if(priorWrist.TryGetValue(hand,out var lastPose)){
+                        double dt=frame.Time-lastPose.time;
+                        if(dt>0&&dt<=.15)
+                            handGuess=PrecontactComparison.Project(p,(p-lastPose.position)/(float)dt,Candidates());
+                    }
+                    Forecast(hand).Observe(frame.Time,frame.Valid&&frame.Source==GazeSource.OpenXREye&&frame.Time-eyeStamp<=.15&&
+                        eyeStamp-eyeStart>=.1?eyeCandidate:null,handGuess);
                     if(priorWrist.TryGetValue(hand,out var prev) && frame.Time-prev.time<=.15 &&
                         (p-prev.position).sqrMagnitude>1e-6f)
                     {
@@ -240,7 +270,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                         var prediction=episode.Prediction;
                         log.Write(frame,scope,"intent_before_contact",prediction.Target,hand:hand,handSource:row.SourceType,objectId:id,
                             result:"episode_id="+episode.Id+";"+(prediction.Target==null?"abstain":
-                                "lead_s="+GazeLog.Number(frame.Time-prediction.Time)+";score="+GazeLog.Number(prediction.Score)));
+                                "lead_s="+GazeLog.Number(frame.Time-prediction.Time)+";score="+GazeLog.Number(prediction.Score))+
+                                Forecast(hand).Freeze(frame.Time)+";clock=first_down_receipt;build="+Application.buildGUID);
                     }
                     if(row.ContactEvent!="Held")
                         log.Write(frame,scope,"contact_"+row.ContactEvent,point:row.ContactPosition,

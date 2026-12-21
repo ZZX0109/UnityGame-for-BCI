@@ -12,7 +12,7 @@ namespace Neuralife.EyeTracking
     public enum PursuitPath { Horizontal, Vertical, Circle, FigureEight, VariableSpeed }
 
     [RequireComponent(typeof(GazeSensor))]
-    public sealed class NeuralifeEyeTrackingLab : MonoBehaviour
+    public sealed partial class NeuralifeEyeTrackingLab : MonoBehaviour
     {
         public GazeSensor sensor;
         public GazeProcessing processing = new GazeProcessing();
@@ -508,6 +508,7 @@ namespace Neuralife.EyeTracking
             }
 #endif
             if (!vr && (layoutWidth!=Screen.width || layoutHeight!=Screen.height)) LayoutPanel();
+            if(StudyUpdate()) return;
             if(Input.GetKeyDown(KeyCode.R))
             {
                 if(Running) Finish("recenter");
@@ -956,6 +957,7 @@ namespace Neuralife.EyeTracking
         {
             if(!focus)
             {
+                StopStudy("focus_lost");
                 check?.Interrupt();
                 menuHold.Clear();
                 triggerDown=true;
@@ -982,7 +984,7 @@ namespace Neuralife.EyeTracking
 #endif
             }
         }
-        void OnDisable() { Finish("disabled"); }
+        void OnDisable() { StopStudy("disabled"); Finish("disabled"); }
         void OnDestroy() { ui?.Dispose(); }
     }
 }
