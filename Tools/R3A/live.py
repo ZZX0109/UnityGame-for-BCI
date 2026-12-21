@@ -8,8 +8,12 @@ from .streams import layout,descriptor,choose,Guard,percentiles
 from signal_connector import SignalBlock
 
 class ReadOnly:
-    def __init__(self,inlet,header,config):
+    def __init__(self,inlet,header,config,*,simulation=False):
         self.inlet=inlet
+        declared=header.desc().child_value("origin")
+        if (simulation and declared!="sim") or (not simulation and declared in ("sim","historical","replay","synthetic")):
+            raise ValueError("origin_mismatch")
+        self.simulation=simulation
         self.uid=header.uid()
         self.guard=Guard(self.uid)
         self.kind=config["kind"]
@@ -33,10 +37,16 @@ class ReadOnly:
         self.lag=[]
         self.first=0
         self.seq=0
+        self.estimated_missing=0
 
     def close(self):
         self.inlet.close_stream()
         self.guard.pending=False
+
+    def health(self):
+        # With no acquisition counter the exact loss is not observable from LSL timestamps.
+        return dict(self.guard.report(),lost=None,estimated_missing_by_time=self.estimated_missing,
+                    sample_index="receiver_count",device_ns=None)
 
     def blocks(self,size):
         if self.kind=="Intent":
@@ -62,9 +72,11 @@ class ReadOnly:
                 raise ValueError(self.guard.fail("units_or_rate_changed"))
             status=self.guard.observe(header.uid(),self.first,ts,array,backlog,
                                       max(1,int(self.hz*8)))
-            if status=="ok" and np.any(spacing>1.5/self.hz):
-                status=self.guard.fail("timestamp_gap")
-                self.guard.good-=len(ts)
+            if np.any(spacing>1.5/self.hz):
+                self.estimated_missing+=sum(round(g*self.hz)-1 for g in spacing if g>1.5/self.hz and np.isfinite(g))
+                if status=="ok":
+                    status=self.guard.fail("timestamp_gap")
+                    self.guard.good-=len(ts)
             if status in ("source_changed","overflow","clock_backwards","invalid_timestamp",
                           "duplicate_timestamp","shape_mismatch"):
                 raise ValueError(status)
@@ -75,7 +87,8 @@ class ReadOnly:
                 window_ready=bool(self.guard.valid_run>=2*self.hz)))
             self.lag.append((time.perf_counter_ns()-received)/1e6)
             yield SignalBlock(array,self.first,self.seq,self.hz,tuple(self.channels),tuple(self.units),
-                              self.clock,"live","measured",status,status!="ok",None)
+                              self.clock,"sim" if self.simulation else "live",
+                              "preset" if self.simulation else "measured",status,status!="ok",None)
             self.first+=len(ts)
 
 
@@ -132,12 +145,12 @@ def inspect(lsl,args):
                 if time.monotonic()>=deadline:
                     break
         result=dict(kind=adapter.kind,model_enabled=False,compatibility=adapter.issue or "layout_only",
-                    stats=adapter.guard.report(),intent_rows=len(logs),timing_ms=percentiles(adapter.lag),
+                    stats=adapter.health(),intent_rows=len(logs),timing_ms=percentiles(adapter.lag),
                     clock=adapter.clock,alignment="unmapped",origin="live",raw_saved=False)
     finally:
         if "adapter" in locals():
             dump(args.out/"source-times.ndjson",adapter.timestamps)
-            write_json(args.out/"health.json",adapter.guard.report())
+            write_json(args.out/"health.json",adapter.health())
         inlet.close_stream()
     write_json(args.out/"read-only.json",result)
     return result

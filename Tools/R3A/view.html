@@ -25,9 +25,10 @@ const table=(head,rows)=>'<div class="clip"><table><thead><tr>'+head.map(t=>'<th
 const card=(name,val,detail)=>'<article><h3 class="muted">'+esc(name)+'</h3><div class="stat">'+esc(val)+'</div><small>'+esc(detail)+'</small></article>';
 const text={cupA:'杯 A',cupB:'杯 B',bottle:'水瓶',cylinder:'圆柱',pad:'触点',jug:'奶壶',L:'左手',R:'右手',both:'双手',none:'无',CLOSE:'合手',OPEN:'张手',REST:'静息',REJECT:'拒判',HOLD:'保持',STOP:'停止',PENDING:'等待确认',SELECT:'选中',cue:'提示',Cue:'提示',first_contact:'首次接触',stable_grip:'持稳',reach_start:'开始伸手',release:'主动释放',placed:'放置',lift:'提起',drop:'掉落',Return:'返回',End:'试次结束',support_start:'开始支撑',support_end:'结束支撑',same_target:'同一目标的新样本满足注视时长',target_changed:'等待期间目标改变',moving_away:'手腕正在远离目标',no_close:'无合手候选',missing_approach:'缺少动作前的腕点',waiting_new_gaze:'等待下一帧注视',action_only:'仅请求动作，不选目标',dwell:'连续注视达到 800 ms',stream_ended:'没有后续注视',expired:'超过 150 ms',sequence_gap:'序号缺帧',missing_wrist:'无腕点',missing_event:'事件不完整',zero_path:'路径长度为零',no_stable_evidence:'没有持稳证据',clock_unmapped:'时钟未对齐',no_calibrated_joint_angles:'缺关节标定',no_calibrated_trunk_reference:'无躯干标定',missing_relative_pose:'缺手内相对位姿',no_contiguous_depth:'无连续深度',no_valid_depth:'无深度记录',support_unavailable_or_unaligned:'双侧支撑缺失或未同步',sim:'模拟',live:'现场',replay:'历史回放',preset:'预设',estimated:'估算',measured:'测量',Pass:'通过',Fail:'失败'};
 const tr=k=>text[k]??k??'未知';
-const bad=r=>['输入缺失','预测错误','模型拒判','融合拒绝','执行失败','证据不足'].includes(r.diagnosis);
-let selected=0,mode='EG',timer,policy='frozen',cursor=0;
+const bad=r=>['输入缺失','预测错误','模型拒判','融合拒绝','手型不合适','执行失败','证据不足'].includes(r.diagnosis);
+let selected=0,mode='EG',trackIndex=null,timer,policy='frozen',cursor=0;
 function list(reset=false){
+ trackIndex=null;
  let q=$('#query').value.toLowerCase(),f=$('#filter').value;
  let ids=R.map((r,i)=>i).filter(i=>{let r=R[i];return (!f||(f==='异常与缺失'?bad(r):f===r.kind))&&[r.trial,r.title,r.session,r.diagnosis].join(' ').toLowerCase().includes(q)});
  if(reset||!ids.includes(selected))selected=ids[0];
@@ -38,7 +39,7 @@ function list(reset=false){
 }
 function stop(){clearInterval(timer);timer=null;if($('#play'))$('#play').textContent='播放'}
 function title(r){
- return '<div class="line"><div><div class="tag">'+esc(r.session)+'　/　'+esc(r.trial)+'</div><h1>'+esc(r.title)+'　'+tag(r.diagnosis,bad(r)?'warn':'')+'</h1></div>'+(r.model?'': '<div class="tabs">'+['E','G','EG','EGH'].map(m=>'<button data-m="'+m+'" class="'+(m===mode?'on':'')+'">'+m+'</button>').join('')+'</div>')+'</div><div class="muted text">'+[r.kind+' · '+tr(r.source),r.nature.map(tr).join(' / '),tr(r.hand),'辅助 '+tr(r.assist),r.clock,'重试 '+(r.retry??'未知')].map(esc).join('　 |　 ')+'</div>';
+ return '<div class="line"><div><div class="tag">'+esc(r.session)+'　/　'+esc(r.trial)+'</div><h1>'+esc(r.title)+'　'+tag(r.diagnosis,bad(r)?'warn':'')+'</h1></div>'+(r.model?'': '<div class="tabs">'+['E','G','EG','EGH'].map(m=>'<button data-m="'+m+'" class="'+(m===mode?'on':'')+'">'+m+'</button>').join('')+'</div>')+'</div><div class="muted text">'+[r.kind+' · '+tr(r.source),r.nature.map(tr).join(' / '),r.action_hand?'动作 '+tr(r.action_hand):tr(r.hand),'辅助 '+tr(r.assist),r.clock,'重试 '+(r.retry??'未知')].map(esc).join('　 |　 ')+'</div>';
 }
 function history(r){
  let m=r.model,s=r.sdk,a=s?.contact_ms,g=s?.grip_ms;
@@ -77,30 +78,36 @@ function show(){
  if(!r){body.innerHTML='<section>请更改筛选条件。</section>';return}
  if(r.model){body.innerHTML=history(r);return}
  let d=r.decisions.filter(p=>p.mode===mode),last=d.at(-1),chosen=d.find(p=>['confirmed','requested','selected'].includes(p.state)),result=chosen||last;
- let m=Object.fromEntries(r.metrics.map(m=>[m.metric,m.value])),wrist=r.tracks.find(t=>m[t.segment+'length_mm']>0)||r.tracks[0],base=wrist&&wrist.segment!=='reach'?wrist.segment:'',length=m[base+'length_mm'],time=m.duration_s,grip=m.contact_stable_s;
+ let m=Object.fromEntries(r.metrics.map(m=>[m.metric,m.value]));
+ let reach=r.tracks.find(t=>t.hand===r.action_hand&&!t.segment.includes('return'))||r.tracks.find(t=>!t.segment.includes('return')&&m[t.segment+'length_mm']>0)||r.tracks.find(t=>!t.segment.includes('return'));
+ let wrist=r.tracks[trackIndex]||reach||r.tracks[0],base=wrist&&wrist.segment!=='reach'?wrist.segment:'',length=reach?m[(reach.segment==='reach'?'':reach.segment)+'length_mm']:null,time=m.duration_s,grip=m.contact_stable_s;
  let titleLine=title(r), c=r.commands[0],g=r.gaze,contact=r.events.find(e=>e.name==='first_contact'&&e.valid),end=r.events.find(e=>e.name==='End');
- let details=g.length?g.map(e=>tr(e.item)).join(' → '):'未知',status=grip!=null?'接触且持稳':contact?'已接触':'未知';
+ let details=g.length?g.slice(0,3).map(e=>tr(e.item)).join(' → ')+(g.length>3?' …':''):'未知',status=grip!=null?'接触且持稳':contact?'已接触':'未知';
  let desc={E:'脑电动作',G:'注视目标',EG:'脑电与注视',EGH:'脑电、注视与动作前腕轨迹'}[mode];
  let msg=result?(tr(result.command)+'　·　'+tr(result.reason)+(result.target_id?'　·　'+tr(result.target_id):'')):'该条件无可判定的输入';
  let evidence=r.diagnosis==='执行失败'?(m.drop_events?'已记录掉落。':end?.reason==='Timeout'?'已接触，超时前没有返回事件。':'宿主记录了失败。'):r.diagnosis==='输入缺失'?'轨迹有缺失，请查看下方拒算原因。':'';
- let info=titleLine+'<div class="grid">'+card('注视目标',details,g.length?'目标变化按时间排序':'无逐帧眼动记录')+card('脑电指令',c?tr(c.name):'未知',c?'候选 '+c.name+' · 分数 '+num(c.score):'未收到模型指令')+card('虚拟手接触',status,grip!=null?'接触后 '+num(grip*1e3,1)+' ms 持稳':contact?'无持稳证据':'无有效接触事件')+card('伸手路径',length!=null?num(length,1)+' mm':'未知',(wrist?tr(wrist.hand)+' · ':'')+(time!=null?num(time,3)+' s':'缺少完整起止事件'))+'</div>';
+ let info=titleLine+'<div class="grid">'+card('注视目标',details,g.length?'目标变化按时间排序':'无逐帧眼动记录')+card('脑电指令',c?tr(c.name):'未知',c?'候选 '+c.name+' · 分数 '+num(c.score):'未收到模型指令')+card('虚拟手接触',status,grip!=null?'接触后 '+num(grip*1e3,1)+' ms 持稳':contact?'无持稳证据':'无有效接触事件')+card('伸手路径',length!=null?num(length,1)+' mm':'未知',(reach?tr(reach.hand)+' · ':'')+(time!=null?num(time,3)+' s':'缺少完整起止事件'))+'</div>';
  info+='<div class="note '+(bad(r)||result?.state==='cancelled'?'issue':'')+'"><b>'+esc(desc)+'　</b>'+esc(msg)+'　'+esc(evidence)+'</div>';
+ if(r.synced===false)info+='<div class="note issue">时钟未对齐，停用跨流时间轴。按独立来源检查原始记录。</div>';
  let events=[...r.events,...r.commands,...g.map(e=>({...e,name:'注视 '+tr(e.item)})),...d.map(p=>({t:p.t_us,name:tr(p.command)+' · '+mode}))].sort((a,b)=>a.t-b.t);
  let stamp=t=>num((t-r.first)/1000,3)+' ms';
- info+='<section><div class="line"><h2>事件时间轴</h2><small>相对首帧　·　点击事件或拖动回看</small></div><div class="flex"><button id="play">播放</button><input aria-label="试次时刻" id="slider" class="time" type="range" min="'+r.first+'" max="'+r.end+'" step="1"><span class="readout" id="at"></span></div><div class="rail">'+events.map((e,i)=>'<button data-step="'+i+'"><small>'+stamp(e.t)+'</small>'+esc(tr(e.name))+'</button>').join('')+'</div><p class="text muted" id="stage"></p></section>';
+ if(r.synced!==false)info+='<section><div class="line"><h2>事件时间轴</h2><small>相对首帧　·　点击事件或拖动回看</small></div><div class="flex"><button id="play">播放</button><input aria-label="试次时刻" id="slider" class="time" type="range" min="'+r.first+'" max="'+r.end+'" step="1"><span class="readout" id="at"></span></div><div class="rail">'+events.map((e,i)=>'<button data-step="'+i+'"><small>'+stamp(e.t)+'</small>'+esc(tr(e.name))+'</button>').join('')+'</div><p class="text muted" id="stage"></p></section>';
  let pos,vel,points;
  if(wrist){
+   if(r.tracks.length>1)info+='<div class="tools text"><b>轨迹分段</b>'+r.tracks.map((t,i)=>'<button data-track="'+i+'" '+(wrist===t?'style="color:white;background:#006d62"':'')+'>'+esc(tr(t.hand))+(t.segment.includes('return')?'返回':'伸手')+'</button>').join('')+'</div>';
    points=wrist.points;pos=chart(r,wrist,points,false);vel=chart(r,wrist,points,true);
-   info+='<div class="grid two"><article><div class="line"><h2>腕部轨迹</h2>'+tag('效率 '+pct(m[base+'efficiency']))+'</div>'+pos.svg+'<small>'+esc(wrist.frame)+'　·　'+points.length+' 点　·　'+esc(tr(wrist.nature))+'</small></article><article><div class="line"><h2>伸手速度</h2>'+tag('峰值 '+num(m[base+'peak_m_s'],3)+' m/s','sub')+'</div>'+vel.svg+'<small>原始时间差　·　无平滑、无插值　·　'+num(m[base+'speed_peaks'])+' 个局部峰</small></article></div>';
+   info+='<div class="grid two"><article><div class="line"><h2>腕部轨迹</h2>'+tag('效率 '+pct(m[base+'efficiency']))+'</div>'+pos.svg+'<small>'+esc(wrist.frame)+'　·　'+points.length+' 点　·　'+esc(tr(wrist.nature))+'</small></article><article><div class="line"><h2>分段速度</h2>'+tag('峰值 '+num(m[base+'peak_m_s'],3)+' m/s','sub')+'</div>'+vel.svg+'<small>原始时间差　·　无平滑、无插值　·　'+num(m[base+'speed_peaks'])+' 个局部峰</small></article></div>';
  }else info+='<section><h2>腕部轨迹</h2><div class="empty">没有符合条件的完整伸手轨迹。保留事件时间，不补画腕点。</div></section>';
  info+='<section><div class="line"><h2>预览决策与执行记录</h2>'+tag('宿主结果　'+tr(r.outcome),'sub')+'</div>';
  info+=d.length?table(['时刻','输出','目标','原因','分数'],d.map(a=>[stamp(a.t_us),esc(a.command),esc(tr(a.target_id)),esc(tr(a.reason)),num(a.score,4)])):'<p class="muted text">本试次没有该条件的预览决策。'+esc(end?.reason||'')+'</p>';
  let q=r.quality;
- info+='<p class="muted text">有效输入 '+q.n_valid+' / '+q.n_total+'　·　'+esc(Object.keys(q.reasons||{}).join(' / ')||'未检出坏行')+'　·　手型适配未知。预览不改变宿主评分。</p>';
+ info+='<p class="muted text">有效输入 '+q.n_valid+' / '+q.n_total+'　·　'+esc(Object.keys(q.reasons||{}).join(' / ')||'未检出坏行')+'　·　'+(r.diagnosis==='手型不合适'?'有手型不匹配记录。':'手型适配未知。')+'预览不改变宿主评分。</p>';
  if(r.support) info+='<p class="text">先支撑 '+esc(tr(r.support.first))+'　交集 '+num(m.intersection_s)+' s　并集 '+num(m.union_s)+' s　交并比 '+pct(m.iou)+'</p>';
  info+='</section><details><summary>指标明细与拒算原因　·　'+r.metrics.length+' 项</summary>'+table(['指标','值','单位','可用 / 总数','不可用原因'],r.metrics.map(a=>[esc(metricName(a.metric)),num(a.value,5),esc(a.unit),a.n_valid+' / '+a.n_total,esc(tr(a.reason))]))+'</details>';
  body.innerHTML=info;
  body.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{mode=b.dataset.m;show()});
+ body.querySelectorAll('[data-track]').forEach(b=>b.onclick=()=>{trackIndex=+b.dataset.track;show()});
+ if(r.synced===false){body.querySelectorAll('circle[id]').forEach(el=>el.style.display='none');return}
  let buttons=[...body.querySelectorAll('[data-step]')];
  function move(t,force){
    cursor=t;$('#at').textContent=stamp(t);$('#slider').value=t;
@@ -119,7 +126,7 @@ function show(){
  buttons.forEach((b,i)=>b.onclick=()=>{stop();move(events[i].t,i)});
  $('#slider').oninput=e=>{stop();move(+e.target.value)};
  $('#play').onclick=()=>{if(timer){stop();return}if(cursor>=r.end)move(r.first);let start=performance.now(),baseTime=cursor;$('#play').textContent='暂停';timer=setInterval(()=>{move(Math.min(r.end,baseTime+Math.round(1000*(performance.now()-start))));if(cursor>=r.end)stop()},30)};
- move(result?.t_us??contact?.t??r.end)
+ move(trackIndex!=null&&points?points.at(-1)[0]:(result?.t_us??contact?.t??r.end))
 }
 
 function compare(){
@@ -130,6 +137,7 @@ function compare(){
  html+='<section><h2>逐试次分类表现</h2><p class="muted text">R01–06 训练　·　R07–08 验证　·　R09–10 每组 36 个试次。拒判计入总分母，已接受正确率只看通过阈值的试次。</p>'+table(['分组','模型','阈值','正确','总正确率','接受后正确率','拒判','覆盖率','静息判为动作'],rows.map(r=>[esc(groups[r.group]),r.model==='tangent'?'切空间':'FBCSP',num(r.cutoff),esc(r.correct)+' / '+esc(r.n),'<span class="bar"><i class="'+(r.model==='tangent'?'':'alt')+'" style="width:'+pct(r.overall_accuracy)+'"></i></span>'+pct(r.overall_accuracy),pct(r.accepted_accuracy),esc(r.rejected),pct(r.coverage),esc(r.rest_active)]))+'</section>';
  html+='<div class="note">S01 本人重训和 S02 跨人迁移用的是两套训练参数。表中静息误判按有提示的试次统计，连续流每分钟误启动另计。模型分数未经概率校准。</div>';
  }else html+='<div class="empty">未加载历史脑电实验目录</div>';
+ if(S.async_rest&&Object.keys(S.async_rest).length)html+='<section><h2>连续解码中的静息误启动</h2><p class="muted text">切空间固定 0.60，每 250 ms 更新。只计非动作到动作的转换，分母为标注范围内有效的静息时间。每组仅 24 秒。</p>'+table(['分组','R09 进入动作','R10 进入动作','静息秒数','每分钟误启动'],Object.entries(S.async_rest).map(([k,v])=>{let a=v[9],b=v[10],d=a.valid_rest_minutes+b.valid_rest_minutes;return [esc(groups[k]),a.entries,b.entries,num(d*60),num(d?(a.entries+b.entries)/d:null)]}))+'</section>';
  html+='<section><h2>同步融合评估</h2>'+(S.real_fusion?table(['条件','有效 / 总数','覆盖率','联合正确率','首次选中','漏启动','静息误启动 / 分','确认 P95 · ms'],S.real_fusion.map(r=>[esc(r.mode),r.valid+' / '+r.n,pct(r.coverage),pct(r.joint_correct),pct(r.first_selection),num(r.missed),num(r.rest_starts_min),num(r.latency_ms_p95)])):'<p class="text">待同步采集。当前仅能验证规则与单模态历史表现，无法估计融合增益。</p>')+'</section>';
  $('#other').innerHTML=html;
  document.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{policy=b.dataset.p;compare()})

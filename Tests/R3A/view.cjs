@@ -32,6 +32,12 @@ const fs=require('node:fs');
   await find('pour-support');await content(/33.3%/);
   await find('009-006');await content(/预测错误/);await content(/张手/);await shot('prediction');
   await find('T001');await content(/宿主/);await shot('host');
+  await find('T002');
+  if(await page.locator('[data-track]').count()){
+    await page.locator('[data-track]').filter({hasText:'右手返回'}).click();
+    await content(/45 点/);
+    await shot('return');
+  }
   await find('T003');await content(/执行失败/);await content(/超时/);
   await page.locator('summary').click();
   await page.locator('nav button').nth(1).click();

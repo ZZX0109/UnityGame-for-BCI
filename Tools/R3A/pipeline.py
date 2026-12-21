@@ -9,6 +9,9 @@ def compare(eeg,stream,out):
              if r["group"]=="S02_history" and r["model"]=="tangent"]
     checks=[]
     intents=[]
+    weights=obj(eeg/"freeze.json")["models"]["tangent"]
+    if obj(stream/"model.json")["weights_sha256"]!=weights or any(r["weights"]!=weights for r in history):
+        raise ValueError("model_fingerprint_mismatch")
     for k in (9,10):
         expected=[r for r in history if r["run"]==k]
         if len(expected)!=18 or len({r["trial"] for r in expected})!=18:

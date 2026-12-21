@@ -2,7 +2,7 @@
 import csv
 import json
 from pathlib import Path
-from .contract import obj,lines,dump,csv_write,write_json,FIELDS,group,sha
+from .contract import obj,lines,dump,csv_write,write_json,FIELDS,group,sha,aligned
 from .examples import examples,rule_table
 from .exchange import process,read,regression
 from .score import summarize,score
@@ -28,8 +28,11 @@ def trial(rows):
           for r in rows if r["kind"]=="intent"]
     cues=[r for r in decisions if r["mode"]=="EG"]
     reason=next((r["reason"] for r in cues if r["state"]=="cancelled"),None)
+    shape=any(e["valid"] and e["name"]=="verified_grip_mismatch" for e in stage)
     if reason:
         diagnosis="融合拒绝"
+    elif shape:
+        diagnosis="手型不合适"
     elif info["outcome"]=="Fail":
         diagnosis="执行失败"
     elif (quality["n_invalid"] and not info["tracks"]) or (
@@ -47,12 +50,14 @@ def trial(rows):
               outcome=info["outcome"],retry=info["retry"],events=stage,gaze=gaze,commands=cmds,
               action_hand=next((r["hand"] for r in rows if r.get("name")=="reach_start"),meta["hand"]),
               decisions=decisions,metrics=metrics,quality=quality,tracks=tracks,
-              support=info["support"],clock=rows[0]["clock"],object_id=info["object_id"],
+              support=info["support"],clock=rows[0]["clock"],object_id=info["object_id"],synced=aligned(rows),
               targets=next((r["targets_m"] for r in rows if r.get("targets_m") and kind=="夹具"),{}))
     return data
 
 
 def historical(folder,actions):
+    if actions and not folder:
+        raise ValueError("actions_require_eeg")
     if not folder:
         return [],[]
     sdk={}
@@ -105,7 +110,24 @@ def build(a):
     if a.input:
         rows,host=read(a.input)
         report.extend(trial(t) for t in group(rows))
+    cases=[]
+    event_rows=[]
+    for record in report:
+        base={k:record[k] for k in ("session","trial","task","source","hand","action_hand","assist",
+                                  "object_id","retry","clock","synced","outcome","diagnosis")}
+        quality=record["quality"]
+        cases.append(dict(base,n_valid=quality["n_valid"],n_total=quality["n_total"],
+            valid_rate=quality["n_valid"]/quality["n_total"],missing="|".join(quality["missing_modalities"]),
+            frames="|".join(sorted({track["frame"] for track in record["tracks"]})),
+            nature="|".join(record["nature"]),invalid_reasons="|".join(quality["reasons"])))
+        for e in record["events"]:
+            event_rows.append(dict(session=base["session"],trial=base["trial"],**e))
+    csv_write(a.out/"cases.csv",list(cases[0]),cases)
+    csv_write(a.out/"events.csv",list(event_rows[0]),event_rows)
     metrics=[m for d in report for m in d["metrics"]]
+    evidence=[dict(session=m["session"],trial=m["trial"],metric=m["metric"],hand=m["hand"],
+                   available=m["valid"],reason=m["reason"]) for m in metrics]
+    csv_write(a.out/"availability.csv",list(evidence[0]),evidence)
     decisions=[m for d in report for m in d["decisions"]]
     csv_write(a.out/"metrics.csv",FIELDS,metrics)
     agg=list(summarize(metrics))
@@ -131,6 +153,7 @@ def build(a):
         sync=score(group(rows),labels)
         write_json(a.out/"paired.json",sync)
     summary=dict(fixtures=regress,rule_checks=len(rules),trials=len(report),history=len(cards),
+                 async_rest={k:v["async_rest"] for k,v in obj(a.eeg/"scores.json").items()} if a.eeg else {},
                  input_batch=host["batch_id"] if host else None,real_fusion=sync or None,
                  lsl=streams,source_hash=sha(a.input/"manifest.json") if a.input else None)
     write_json(a.out/"summary.json",summary)
