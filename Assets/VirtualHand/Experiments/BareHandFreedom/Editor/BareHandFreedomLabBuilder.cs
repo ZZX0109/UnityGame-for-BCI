@@ -271,6 +271,22 @@ namespace Neuralife.VirtualHand.Editor
             BuildTraining();
         }
 
+        public static void BuildW02()
+        {
+            var oldVersion=PlayerSettings.bundleVersion;
+            var oldCode=PlayerSettings.Android.bundleVersionCode;
+            try
+            {
+                PlayerSettings.bundleVersion="2.1.0";
+                PlayerSettings.Android.bundleVersionCode=261221;
+                BuildPicoScene(ContactScene,"com.neuralife.barehandfreedomlab.training.w02","Neuralife W02","W02.apk");
+            }
+            finally
+            {
+                PlayerSettings.bundleVersion=oldVersion;
+                PlayerSettings.Android.bundleVersionCode=oldCode;
+            }
+        }
         public static void BuildTraining() => BuildPicoScene(ContactScene,
             "com.neuralife.barehandfreedomlab.training","Neuralife Tracked Tasks","Training.apk");
         public static void BuildCup() => BuildPicoScene(ContactScene,
@@ -308,7 +324,7 @@ namespace Neuralife.VirtualHand.Editor
             EditorUtility.SetDirty(settings);
             AssetDatabase.SaveAssets();
 
-            string output = scenePath==ContactScene?null:Environment.GetEnvironmentVariable("NEURALIFE_BARE_HAND_APK_PATH");
+            string output = scenePath==ContactScene && apkName!="W02.apk"?null:Environment.GetEnvironmentVariable("NEURALIFE_BARE_HAND_APK_PATH");
             if (string.IsNullOrWhiteSpace(output))
                 output = Path.GetFullPath("Builds/BareHandFreedom/PICO/" + apkName);
 
@@ -331,7 +347,7 @@ namespace Neuralife.VirtualHand.Editor
             try
             {
                 // Runtime primitives in Training require native Sphere/CapsuleCollider classes absent from the saved scene.
-                if (packageName=="com.neuralife.barehandfreedomlab.training")
+                if (packageName=="com.neuralife.barehandfreedomlab.training" || apkName=="W02.apk")
                 {
                     PlayerSettings.stripEngineCode=false;
                     PlayerSettings.enableFrameTimingStats=true;

@@ -44,6 +44,7 @@ namespace Neuralife.VirtualHand.Editor
             Field("Shoulders",ref profile.shoulderWidth);
             Field("Upper arm",ref s.upperArm);
             Field("Forearm",ref s.forearm);
+            s.confirm40mm=EditorGUILayout.ToggleLeft("Fit skin at 40 mm (both dimensions measured here)",s.confirm40mm);
             Field("Wrist width",ref s.wristWidth);
             Field("Thickness",ref s.wristThickness);
             Field("Palm width",ref s.palmWidth);

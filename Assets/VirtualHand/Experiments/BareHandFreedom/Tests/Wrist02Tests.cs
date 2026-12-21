@@ -51,6 +51,117 @@ namespace Neuralife.VirtualHand.Tests
             return v;
         }
 
+        static void CompareViews(SkinnedMeshRenderer skin,Transform w,Transform e,string mode,int trial,bool left)
+        {
+            var dir=System.Environment.GetEnvironmentVariable("NL_RUN");
+            if(string.IsNullOrEmpty(dir) || (trial>=2 && trial<=5) || trial==9 || trial==10)return;
+            Directory.CreateDirectory(dir);
+            var go=new GameObject("W02 fixed comparison");
+            var cam=go.AddComponent<Camera>();
+            cam.enabled=false;cam.orthographic=true;cam.orthographicSize=.149f;
+            cam.clearFlags=CameraClearFlags.SolidColor;cam.backgroundColor=new Color(.17f,.21f,.25f);
+            var toward=new Vector3(left?-.6f:.6f,-1,.55f).normalized;
+            go.transform.SetPositionAndRotation(w.position-toward*.5f, Quaternion.LookRotation(toward));
+            cam.nearClipPlane=.02f;
+            var prev=RenderTexture.active;
+            var rt=RenderTexture.GetTemporary(480,480,24);
+            var pic=new Texture2D(480,480,TextureFormat.RGB24,false);
+            var mesh=skin.sharedMesh;
+            var save=mesh.vertices;
+            var normals=mesh.normals;
+            var bounds=mesh.bounds;
+            try{
+                cam.targetTexture=rt;
+                void Snap(string kind){
+                    // Bake each variant afresh; the renderer can cache a pose within the same editor frame.
+                    var proxy=new GameObject("W02 frame");
+                    var baked=new Mesh();
+                    try{
+                        proxy.transform.SetParent(skin.transform,false);
+                        skin.BakeMesh(baked,true);
+                        proxy.AddComponent<MeshFilter>().sharedMesh=baked;
+                        proxy.AddComponent<MeshRenderer>().sharedMaterials=skin.sharedMaterials;
+                        skin.forceRenderingOff=true;
+                        cam.Render();
+                    }finally{
+                        skin.forceRenderingOff=false;
+                        proxy.SetActive(false);Object.Destroy(proxy);Object.Destroy(baked);
+                    }
+                    RenderTexture.active=rt;
+                    pic.ReadPixels(new Rect(0,0,480,480),0,0);
+                    pic.Apply();
+                    File.WriteAllBytes(Path.Combine(dir,$"{Cases[trial]}_{(left?"L":"R")}_{kind}.png"),pic.EncodeToPNG());
+                }
+                Snap(mode);
+                if(mode=="full"){
+                    LegacyForComparison(mesh,e,w);
+                    var upper=GameObject.Find(left?"Left upper arm skin":"Right upper arm skin").GetComponent<SkinnedMeshRenderer>();
+                    bool invisible=upper.forceRenderingOff;
+                    try{upper.forceRenderingOff=true;Snap("legacy");}
+                    finally{upper.forceRenderingOff=invisible;}
+                }
+            }finally{
+                mesh.vertices=save;mesh.normals=normals;mesh.bounds=bounds;
+                cam.targetTexture=null;RenderTexture.active=prev;
+                RenderTexture.ReleaseTemporary(rt);
+                Object.Destroy(pic);Object.Destroy(go);
+            }
+        }
+
+        // Frozen a9814bb9 comparison only. Never invoked by runtime code.
+        static void LegacyForComparison(Mesh mesh,Transform _elbow,Transform _wrist)
+        {
+                var vertices = mesh.vertices;
+                var tags = mesh.uv3;
+                var fromBone = mesh.bindposes[0].inverse;
+                var wrist = fromBone.MultiplyPoint3x4(_elbow.InverseTransformPoint(_wrist.position));
+                var axis = (fromBone.MultiplyPoint3x4(Vector3.zero) - wrist).normalized;
+                float end = 0;
+                for (int i=0; i<vertices.Length; i++)
+                    end = Mathf.Max(end, Vector3.Dot(vertices[i]-wrist,axis));
+                for (int i=0; i<vertices.Length; i++)
+                {
+                    var delta = vertices[i]-wrist;
+                    float depth = Vector3.Dot(delta,axis);
+                    if (depth<=.012f) continue;
+                    float t = tags[i]==Vector2.right ? 1 : Mathf.InverseLerp(.04f,end,depth);
+                    float round = Mathf.Clamp01((t-.65f)/.35f)*Mathf.PI*.5f;
+                    float length = Mathf.Min(depth,.04f) + .022f*Mathf.Min(1,t/.65f) + .009f*Mathf.Sin(round);
+                    // Avoid squeezing the thicker mid-forearm silhouette into the short wrist.
+                    float radial=1f-.21f*Mathf.SmoothStep(0,1,Mathf.InverseLerp(.012f,.06f,depth));
+                    vertices[i] = wrist + axis*length + (delta-axis*depth)*(radial*Mathf.Cos(round));
+                }
+                var normals = mesh.normals;
+                mesh.vertices = vertices;
+                mesh.RecalculateNormals();
+                var rounded = mesh.normals;
+                for (int i=0; i<vertices.Length; i++)
+                    if (Vector3.Dot(vertices[i]-wrist,axis)<=.012f) rounded[i]=normals[i];
+                mesh.normals = rounded;
+        }
+        [Test] public void SectionNeedsTwoVerifiedMeasurements()
+        {
+            var s=new WristCalibration.Side();
+            var m=new Mesh();
+            try{
+                m.vertices=new[]{new Vector3(-.025f,-.02f,.038f),new Vector3(.025f,-.02f,.038f),
+                    new Vector3(.025f,.02f,.042f),new Vector3(-.025f,.02f,.042f)};
+                var front=m.vertices;
+                m.vertices=front.Concat(front.Select(p=>new Vector3(p.x,p.y,.08f-p.z))).ToArray();
+                m.triangles=new[]{0,1,5,5,4,0, 2,3,7,7,6,2, 1,2,6,6,5,1, 3,0,4,4,7,3};
+                m.uv3=new Vector2[8];m.RecalculateNormals();
+                bool Apply()=>WristEnd.Fit(m,Vector3.zero,Vector3.forward,Vector3.right,s);
+                s.wristWidth=new WristCalibration.Size{origin=WristCalibration.Origin.Measured,mm=45,quality=1};
+                Assert.False(Apply());s.confirm40mm=true;Assert.False(Apply());
+                s.wristThickness=new WristCalibration.Size{origin=WristCalibration.Origin.Estimated,mm=70,quality=1};
+                Assert.False(Apply());
+                s.wristThickness.origin=WristCalibration.Origin.Measured;
+                Assert.True(Apply());
+                Assert.AreEqual(.045f,m.bounds.size.x,.00001f);
+                Assert.AreEqual(.0448f,m.bounds.size.y,.00001f);
+            }finally{Object.DestroyImmediate(m);}
+        }
+
         static void Measure(TextWriter log,int i,string mode,bool left,BareHandDualArmRig rig)
         {
             var body=rig.GetComponent<FullBodyPoseController>();
@@ -68,6 +179,7 @@ namespace Neuralife.VirtualHand.Tests
             var y=Vector3.Cross(z,across).normalized;
             var x=Vector3.Cross(y,z);
             var mesh=r.sharedMesh;
+            if(mode=="full" || mode=="fixed")CompareViews(r,w,e,mode,i,left);
             var v=Skin(r);
             var all=Skin(palm);
             var hand=palm.sharedMesh.triangles.Distinct().Select(n=>all[n]).ToArray();

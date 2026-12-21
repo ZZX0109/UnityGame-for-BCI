@@ -6,6 +6,52 @@ namespace Neuralife.VirtualHand
 {
     internal static class WristEnd
     {
+        // A measured section across the graft 40 mm proximal to the wrist.
+        // No scaling outside the transition band or on the graft seam.
+        internal static bool Fit(Mesh mesh, Vector3 wrist, Vector3 axis, Vector3 across, WristCalibration.Side side)
+        {
+            if(side==null || !side.confirm40mm || !side.Valid() ||
+               side.wristWidth.origin!=WristCalibration.Origin.Measured ||
+               side.wristThickness.origin!=WristCalibration.Origin.Measured)return false;
+            var y=Vector3.Cross(axis,across).normalized;
+            var x=Vector3.Cross(y,axis);
+            var p=mesh.vertices;
+            var tags=mesh.uv3;
+            var lo=Vector2.positiveInfinity;
+            var hi=Vector2.negativeInfinity;
+            var tri=mesh.triangles;
+            for(int i=0;i<tri.Length;i++){
+                var a=p[tri[i]]-wrist;
+                var b=p[tri[i%3==2?i-2:i+1]]-wrist;
+                float da=Vector3.Dot(a,axis), db=Vector3.Dot(b,axis);
+                if((da<.04f)==(db<.04f))continue;
+                var v=Vector3.Lerp(a,b,Mathf.InverseLerp(da,db,.04f));
+                var q=new Vector2(Vector3.Dot(v,x),Vector3.Dot(v,y));
+                lo=Vector2.Min(lo,q);hi=Vector2.Max(hi,q);
+            }
+            var span=hi-lo;
+            if(span.x<.005f || span.y<.005f)return false;
+            var mid=(lo+hi)*.5f;
+            float sx=Mathf.Clamp(side.wristWidth.Metres(0)/span.x,.88f,1.12f)-1;
+            float sy=Mathf.Clamp(side.wristThickness.Metres(0)/span.y,.88f,1.12f)-1;
+            var old=mesh.normals;
+            for(int i=0;i<p.Length;i++){
+                if(tags[i]==Vector2.up)continue;
+                var v=p[i]-wrist;
+                float d=Vector3.Dot(v,axis);
+                float w=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.012f,.038f,d))*
+                         Mathf.SmoothStep(1,0,Mathf.InverseLerp(.042f,.068f,d));
+                p[i]+=w*(x*(Vector3.Dot(v,x)-mid.x)*sx+y*(Vector3.Dot(v,y)-mid.y)*sy);
+            }
+            mesh.vertices=p;
+            mesh.RecalculateNormals();
+            var n=mesh.normals;
+            for(int i=0;i<p.Length;i++)if(tags[i]==Vector2.up || Vector3.Dot(p[i]-wrist,axis)<=.012f)n[i]=old[i];
+            mesh.normals=n;
+            mesh.RecalculateBounds();
+            return true;
+        }
+
         // The Elena graft has one open proximal boundary. Keep all vertices and all weights.
         internal static void Build(Mesh mesh,Vector3 wrist,Vector3 axis)
         {

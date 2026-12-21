@@ -315,6 +315,8 @@ namespace Neuralife.VirtualHand
                 var middle = BareHandSkin.FindBone(bones, XRHandJointID.MiddleProximal);
                 var index = BareHandSkin.FindBone(bones, XRHandJointID.IndexProximal);
                 var little = BareHandSkin.FindBone(bones, XRHandJointID.LittleProximal);
+                _across=fromBone.MultiplyVector(elbow.InverseTransformVector(little.position-index.position));
+                _profile=profile;
                 if (!BareHandSkin.TryPalmRotation(middle.position - palm.position, little.position - index.position,
                                                   left, out Quaternion palmRotation))
                     throw new InvalidOperationException("The released hand has a degenerate palm.");
@@ -435,6 +437,7 @@ namespace Neuralife.VirtualHand
                 if (_short == null)
                 {
                     WristEnd.Build(mesh, _bindWrist, _bindAxis);
+                    WristEnd.Fit(mesh,_bindWrist,_bindAxis,_across,_profile);
                     _short = new Surface(mesh);
                 }
                 else _short.Restore(mesh);
@@ -449,7 +452,8 @@ namespace Neuralife.VirtualHand
             }
 
             Surface _original, _short;
-            readonly Vector3 _bindWrist, _bindAxis;
+            readonly WristCalibration.Side _profile;
+            readonly Vector3 _bindWrist, _bindAxis, _across;
 
             sealed class Surface
             {

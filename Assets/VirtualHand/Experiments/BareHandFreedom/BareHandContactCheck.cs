@@ -353,7 +353,8 @@ namespace Neuralife.VirtualHand
         void OnEnable()
         {
             writer=new StreamWriter(Path.Combine(Application.persistentDataPath,"contact-check-"+DateTime.UtcNow.Ticks+".ndjson"));
-            if(Application.identifier=="com.neuralife.barehandfreedomlab.training" ||
+            if(Application.identifier=="com.neuralife.barehandfreedomlab.training.w02" ||
+               Application.identifier=="com.neuralife.barehandfreedomlab.training" ||
                 Array.IndexOf(Environment.GetCommandLineArgs(),"-nlTraining")>=0)
             {
                 StartTraining();

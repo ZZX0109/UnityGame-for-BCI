@@ -23,6 +23,7 @@ namespace Neuralife.VirtualHand
         [Serializable]
         public sealed class Side
         {
+            public bool confirm40mm;
             public Size upperArm, forearm, wristWidth, wristThickness, palmWidth;
             public Size[] fingers=new Size[5]; // thumb to little, chain lengths
             internal bool Valid()
