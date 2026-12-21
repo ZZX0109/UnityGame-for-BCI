@@ -20,17 +20,32 @@ for n in (9,10):
     assert int(meta['run'])==n and meta['subject']=='S02'
     decisions=meta['decisions']
     source=list(lines(run/'fast/pred.jsonl'))
-    assert len(source)==len(decisions)==18
+    if (len(source)!=18 or len(decisions)!=18 or
+            len({p['trial'] for p in source})!=18 or
+            any(a['sample']>=b['sample'] for a,b in zip(source,source[1:])) or
+            any(d['seq']!=i for i,d in enumerate(decisions))):
+        raise ValueError(f'{name}: expected 18 distinct ordered decisions')
     with (run/'experiment/predictions.csv').open() as f:
         actual={r['trial']:r['actual'] for r in csv.DictReader(f)
                 if r['model']=='tangent' and r['group']=='historical'}
     with (run/'export/PRED/PourMilk.csv').open() as f:
         expected=list(csv.reader(f))[1:]
     ticks=list(lines(traces/(name+'.ndjson')))
-    assert ticks[-1]['termination']=='file_stop'
-    unique={t['sdkSeq']:(str(t['sdkSeq']),str(t['sdkMs']),t['intent']) for t in ticks}
-    assert list(unique.values())==list(map(tuple,expected))
-    assert all(t['source']=='history' and t['nature']=='estimated' and not t['device_authorized'] for t in ticks)
+    # Every 100 ms SDK heartbeat is displayed on four consecutive
+    # 25 ms ticks, except the single terminal STOP. A dictionary keyed
+    # by sdkSeq would silently hide missing and duplicate intermediate ticks.
+    if not expected or len(ticks)!=4*(len(expected)-1)+1:
+        raise ValueError(f'{name}: incomplete or repeated action ticks')
+    for index,t in enumerate(ticks):
+        j=index//4
+        last=index==len(ticks)-1
+        if (t['seq']!=index or t['t_ms']!=25*index or t['sdkRun']!=name or
+            t['sdkSeq']!=j or t['sdkMs']!=j*100 or
+            [str(j),str(j*100),t['intent']]!=expected[j] or
+            t['termination']!=('file_stop' if last else '') or
+            (t['EL'] is None)!=last or t['hand']!='Right' or
+            t['source']!='history' or t['nature']!='estimated' or t['device_authorized']):
+            raise ValueError(f'{name}: action tick mismatch at {index}')
     for i,(d,p) in enumerate(zip(decisions,source)):
         assert d['trial']==p['trial'] and d['command']==p['command']
         assert round(d['available_s']*512)==p['sample']
@@ -48,7 +63,7 @@ for n in (9,10):
             **{k+'_ms':first(k) for k in ['contact','grip','lifted','released','dropped']},
             geometry_invalid_ticks=sum(not t['EL']['geometry_valid'] for t in chunk),
             peak_height=max(t['EL']['height_mm'] for t in chunk),end=ticks[-1]['termination']))
-    print(name,'received',len(unique),'distinct',len(decisions),'rejected',sum(r['command']=='REJECT' for r in source))
+    print(name,'received',len(expected),'distinct',len(decisions),'rejected',sum(r['command']=='REJECT' for r in source))
 with (traces/'causal.csv').open('w',newline='') as f:
     w=csv.DictWriter(f,fieldnames=rows[0]);w.writeheader();w.writerows(rows)
 for r in rows:
