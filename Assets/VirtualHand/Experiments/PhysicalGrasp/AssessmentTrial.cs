@@ -66,7 +66,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             Limit=task==FunctionTask.Touch?30:task==FunctionTask.Blocks && lane==TestLane.Practice?15:60;
             row=new Row{session=session,trial=trial,slot=slot+1,retry=retry,task=task.ToString(),
                 hand=task==FunctionTask.Pour?"Both":hand==0?"Left":"Right",lane=lane.ToString(),
-                source=source.ToString(),assistance=lane==TestLane.Highlight?"GazeHighlight":"None",
+                source=source.ToString(),assistance=lane==TestLane.Highlight?"GazeHighlight":
+                    task==FunctionTask.Cylinder && lane==TestLane.Practice?"PracticeCurlAvailable":"None",
                 nature="Derived",device=Application.platform+"/"+SystemInfo.deviceModel,
                 build="06.1/"+Application.version+"/"+Application.unityVersion+"/"+Application.buildGUID};
             Event(time,"Ready");

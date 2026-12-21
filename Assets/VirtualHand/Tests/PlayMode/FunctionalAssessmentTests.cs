@@ -176,12 +176,15 @@ namespace Neuralife.VirtualHand.PlayTests
         }
 
         static bool TransferTick(PhysicalGraspLabDriver lab,SeatedHandSide side,Vector3 start,Vector3 travel,
-                                 Quaternion rest,Vector3 grip,int k)
+                                 Quaternion rest,Vector3 grip,int k,float minLift=0)
         {
             float t=Mathf.Clamp01((k-9)/40f);
             float lift=Mathf.Min(.032f,Mathf.Min(k*.004f,.006f+(59-k)*.0026f));
             float sign=side==SeatedHandSide.Left?1:-1;
             var turn=Quaternion.Euler(0,26*t*sign,14*t*sign)*rest;
+            // The optional practice input stops lowering before the tilted rim
+            // crosses the table. This never drives or constrains the rigidbody.
+            if(k>49)lift=Mathf.Max(lift,minLift);
             var pos=start+travel*t+Vector3.up*lift-turn*grip;
             bool ok=lab.ManualArms.TrySetWristTargetWorld(side,pos,turn,
                 UpperLimbInputProvenance.KinematicInference,"physical_grasp_lab_desktop",out var res);
@@ -192,16 +195,38 @@ namespace Neuralife.VirtualHand.PlayTests
         // Keep the original arm controller, speed caps, five-finger proximity and
         // placement classifier. Crossing the end of the scripted input is not a pass.
         [UnityTest, Timeout(2400000)]
-        public IEnumerator CylinderMatrix()
+        public IEnumerator CylinderMatrix()=>Sweep(false);
+
+        [UnityTest, Timeout(600000)]
+        public IEnumerator CylinderPracticeProbe()=>Sweep(true);
+
+        [UnityTest]
+        public IEnumerator PracticeControlDeniedInBaseline()
         {
-            if(Environment.GetEnvironmentVariable("NL06_MATRIX")!="30" || string.IsNullOrEmpty(Root))
-                Assert.Ignore("Set NL06_MATRIX=30 and NL06_EVIDENCE to a new local results directory.");
+            yield return Load();
+            var lab=UnityEngine.Object.FindObjectOfType<PhysicalGraspLabDriver>();
+            var a=lab.GetComponent<FunctionalAssessment>()??lab.gameObject.AddComponent<FunctionalAssessment>();
+            Assert.True(a.StartAttempt(FunctionTask.Cylinder,TestLane.Unassisted,0));
+            yield return new WaitForSeconds(1.2f);
+            lab.contactDriver.ManualIntent[0]=true;
+            yield return HoiDeskPlayTests.ApproachCup(lab,lab.GetComponent<HoiRecorder>(),new float[20]);
+            Assert.True(a.Trial.Cued && !a.Trial.Done);
+            Assert.False(a.TryPracticeCurl());
+            Assert.False(lab.executor.TryGetBinding(601,out _));
+            a.StopAttempt();
+        }
+
+        static IEnumerator Sweep(bool practice)
+        {
+            int reps=practice?1:5;
+            if(Environment.GetEnvironmentVariable("NL06_MATRIX")!=(practice?"probe":"30") || string.IsNullOrEmpty(Root))
+                Assert.Ignore("Set NL06_MATRIX=30 or probe and NL06_EVIDENCE to a new local results directory.");
             using var summary=new StreamWriter(new FileStream(Path.Combine(Root,"matrix.csv"),FileMode.CreateNew));
             summary.WriteLine("hand,diameter,repeat,folder,steps,p95CoreMs,observedLift,ikRejected,result,success,interrupted");
             int attempted=0;
             foreach(int slotBase in new[]{10,5,0})
             for(int h=0;h<2;h++)
-            for(int rep=0;rep<5;rep++){
+            for(int rep=0;rep<reps;rep++){
                 yield return Load();
                 var lab=UnityEngine.Object.FindObjectOfType<PhysicalGraspLabDriver>();
                 var a=lab.GetComponent<FunctionalAssessment>()??lab.gameObject.AddComponent<FunctionalAssessment>();
@@ -210,7 +235,7 @@ namespace Neuralife.VirtualHand.PlayTests
                 var key=$"{side}-{AssessmentTrial.DiameterMm(slot)}-{rep+1}";
                 var times=new List<double>();
                 void Record(PhysicalGraspLabDriver driver)=>times.Add(driver.LastManualMs);
-                if(!a.StartAttempt(FunctionTask.Cylinder,TestLane.Unassisted,h,slot)){
+                if(!a.StartAttempt(FunctionTask.Cylinder,practice?TestLane.Practice:TestLane.Unassisted,h,slot)){
                     summary.WriteLine($"{side},{AssessmentTrial.DiameterMm(slot)},{rep+1},,0,,,,SetupFailed,false,true");
                     summary.Flush();continue;
                 }
@@ -219,6 +244,17 @@ namespace Neuralife.VirtualHand.PlayTests
                 yield return new WaitForSeconds(1.2f);
                 lab.contactDriver.ManualIntent[h]=true;
                 yield return HoiDeskPlayTests.ApproachCup(lab,lab.GetComponent<HoiRecorder>(),new float[20],side);
+                if(practice){
+                    int changes=0;
+                    for(int i=0;i<40 && !lab.executor.TryGetBinding(601,out _) && a.TryPracticeCurl();i++){
+                        changes++;
+                        yield return new WaitForSeconds(.17f);
+                    }
+                    yield return new WaitForSeconds(.3f);
+                    lab.contactDriver.TryGetManualGraspProximity((FingerContactHand)h,601,out var gap);
+                    Debug.Log($"PRACTICE {key} increments={changes} mask={gap.SupportMask} gap="+
+                        string.Join("/",Enumerable.Range(0,5).Select(d=>(gap.DistanceM((FingerContactFinger)d)*1000).ToString("F2"))));
+                }
                 bool lifted=false, rejected=false;
                 if(rep==0)Capture(lab.experimentCamera,key+"-approach");
                 if(!a.Trial.Done && lab.executor.TryGetBinding(601,out var binding)&&binding.Valid)
@@ -228,8 +264,10 @@ namespace Neuralife.VirtualHand.PlayTests
                     var rest=wrist.rotation;
                     var grip=Quaternion.Inverse(rest)*(start-wrist.position);
                     var travel=a.Goal-start;travel.y=0;
+                    float lower=practice?.0005f-FunctionalAssessment.RimClearance(.05f,
+                        .0005f*AssessmentTrial.DiameterMm(slot),.1f,Mathf.Cos(14*Mathf.Deg2Rad)):0;
                     for(int k=1;k<=59&&!a.Trial.Done;k++){
-                        if(!TransferTick(lab,side,start,travel,rest,grip,k)){
+                        if(!TransferTick(lab,side,start,travel,rest,grip,k,lower)){
                             rejected=true;break;
                         }
                         yield return new WaitForSeconds(.10f);
@@ -250,7 +288,7 @@ namespace Neuralife.VirtualHand.PlayTests
                 Debug.Log($"S21 {key} {a.Trial.Result} {a.Folder}");
                 Assert.False(a.Trial.Success && (!lifted || a.Trial.Interrupted));
             }
-            Assert.AreEqual(30,attempted,"Not all physical inputs could be started");
+            Assert.AreEqual(6*reps,attempted,"Not all physical inputs could be started");
         }
 
         static IEnumerator Carry(FunctionTask task,TestLane lane)

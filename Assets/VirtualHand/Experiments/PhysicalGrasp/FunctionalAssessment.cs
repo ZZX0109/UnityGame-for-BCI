@@ -46,7 +46,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             if(kind==FunctionTask.Blocks&&mode!=TestLane.Practice&&!practiced[side]) return false;
             if(lab.ManualMode) lab.UsePresetMode();
             if(!menu.SelectSource(0)) return false;
-            cylinderOwned=false;
+            nextCurl=0; cylinderOwned=false;
             Open=true; task=(int)kind; lane=(int)mode; hand=side; slot=index; retry=repeat; range=reach;
             if(journal==null) journal=new AssessmentJournal();
             began=lastStep=Now; finalized=false;restoreMonitor=false;
@@ -194,6 +194,37 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             lab.ManualStopping-=OnStop;
             ownDesk=false; StopAllCoroutines(); Cleanup();
         }
+        double nextCurl;
+        // Explicit operator input for the practice lane. Never moves the arm,
+        // changes grip intent, writes a binding or supplies a score.
+        public bool TryPracticeCurl()
+        {
+            if(!Running || !Trial.Cued || Trial.Lost || Trial.Task!=FunctionTask.Cylinder ||
+                Trial.Lane!=TestLane.Practice || Now<nextCurl || !lab.ManualContactReady ||
+                lab.HoiPlayback || lab.EegOwnsRightFingers || !lab.contactDriver.ManualIntent[hand] ||
+                props.Count!=1 || Owner(props[0].Id)>=0 ||
+                !lab.contactDriver.TryGetManualGraspProximity((FingerContactHand)hand,props[0].Id,out var gap))
+                return false;
+            var side=Side(hand);
+            float[] q=new float[20];
+            for(int j=0;j<20;j++)q[j]=lab.ManualArms.GetHandControlValue(side,j);
+            int mask=0;
+            // Follow the existing cup input convention. Preserve spread, opposition
+            // and the little finger. The rig still applies its full collision gates.
+            for(int d=0;d<4;d++){
+                float dist=gap.DistanceM((FingerContactFinger)d);
+                if(!(dist>.00065f && dist<.035f))continue;
+                for(int i=4*d;i<4*d+3;i++){
+                    if(q[i]>=1)continue;
+                    q[i]=Mathf.Min(1,q[i]+.005f);
+                    mask|=1<<d;
+                }
+            }
+            if(mask==0 || !lab.ManualArms.TrySetHandControls(side,q))return false;
+            nextCurl=Now+.16;
+            Trial.Event(Now,"PracticeCurl","mask="+mask,props[0].Id,"Assisted");
+            return true;
+        }
         public void StopAttempt()
         {
             if(ownDesk && lab && lab.ManualMode) lab.UsePresetMode();
@@ -241,6 +272,9 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 GUILayout.Label(!Trial.Cued?"准备 · 保持起始姿势":Trial.Lost?"失追 · 此次不计有效":
                     $"{Math.Max(0,Trial.Limit-(Now-Trial.CueTime)):F1} s   "+(Trial.Touched?"返回起点":"使用左侧面板移腕"));
                 if(kind==FunctionTask.Pour) GUILayout.Label(menu.Status);
+                if(kind==FunctionTask.Cylinder && Trial.Cued && Trial.Lane==TestLane.Practice && !cylinderOwned){
+                    if(GUILayout.RepeatButton("练习辅助 · 勾选抓握后按住微合，松开即停")) TryPracticeCurl();
+                }
                 if(kind==FunctionTask.Cylinder && Trial.Cued && cylinderOwned){
                     string hint=cylinderGap<0?"底边抵桌，停止下压":cylinderTilt>20?"先扶正":"检查绿框位置";
                     GUILayout.Label($"持有中 · 底边离桌 {cylinderGap*1000:F1} mm · 倾角 {cylinderTilt:F1}° · {hint}");
