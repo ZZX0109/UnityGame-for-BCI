@@ -1,0 +1,6 @@
+{
+  "name": "Neuralife.Sdk",
+  "rootNamespace": "Neuralife.Sdk",
+  "noEngineReferences": true,
+  "autoReferenced": true
+}

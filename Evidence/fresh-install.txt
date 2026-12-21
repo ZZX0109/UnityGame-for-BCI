@@ -1,0 +1,5 @@
+Unity 2022.3.62f3c1
+com.neuralife.sdk@1.0.0
+LocalTarball
+sample=Local Replay
+dependencies=com.unity.modules.imgui

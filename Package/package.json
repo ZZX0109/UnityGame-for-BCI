@@ -1,0 +1,17 @@
+{
+  "name": "com.neuralife.sdk",
+  "version": "1.0.0",
+  "displayName": "Neuralife Local SDK",
+  "unity": "2022.3",
+  "description": "Read-only observations, offline replay and simulated hand intents.",
+  "dependencies": {
+    "com.unity.modules.imgui": "1.0.0"
+  },
+  "samples": [
+    {
+      "displayName": "Local Replay",
+      "description": "Open LocalReplay.unity and press Play. No hardware or network.",
+      "path": "Samples~/LocalReplay"
+    }
+  ]
+}

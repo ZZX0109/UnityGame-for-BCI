@@ -1,0 +1,91 @@
+{
+  "trees": [
+    {
+      "branch": "codex/neuralife-eye-lab-20261214",
+      "sha": "da3d22f8905253a3d20503a3c7a47dee1061219b",
+      "changes": 3,
+      "onlyUntrackedEvidence": false,
+      "testFiles": 113,
+      "sdkManifests": [
+        "Packages/com.neuralife.upper-limb-core/package.json"
+      ]
+    },
+    {
+      "branch": "r2/pico-tasks",
+      "sha": "a9814bb930c7aa88d89f58fe5ff11315ec6c12a9",
+      "changes": 0,
+      "onlyUntrackedEvidence": false,
+      "testFiles": 131,
+      "sdkManifests": [
+        "Packages/com.neuralife.upper-limb-core/package.json"
+      ]
+    },
+    {
+      "branch": "r2/desktop-tasks",
+      "sha": "12e0ee67cdaf673fb089fc4890c23a0554c49aeb",
+      "changes": 136,
+      "onlyUntrackedEvidence": true,
+      "testFiles": 157,
+      "sdkManifests": [
+        "Packages/com.neuralife.upper-limb-core/package.json"
+      ]
+    },
+    {
+      "branch": "r2/eeg-intent",
+      "sha": "113958c13cdf008b5745fe67cf3497477cf9975e",
+      "changes": 0,
+      "onlyUntrackedEvidence": false,
+      "testFiles": 151,
+      "sdkManifests": [
+        "Packages/com.neuralife.upper-limb-core/package.json"
+      ]
+    },
+    {
+      "branch": "r2/rh5",
+      "sha": "29f4d3bc00b28e2917f3b5006d2b011c6aa9c3b3",
+      "changes": 7,
+      "onlyUntrackedEvidence": false,
+      "testFiles": 155,
+      "sdkManifests": [
+        "Packages/com.neuralife.upper-limb-core/package.json"
+      ]
+    },
+    {
+      "branch": "r2/glove",
+      "sha": "d75ab368856101cc1589ee74f6ab4e556090281a",
+      "changes": 0,
+      "onlyUntrackedEvidence": false,
+      "testFiles": 131,
+      "sdkManifests": [
+        "Packages/com.neuralife.upper-limb-core/package.json"
+      ]
+    },
+    {
+      "branch": "r2/glove-vr",
+      "sha": "b2babbf684f37a65060b79984e223c1c28750783",
+      "changes": 0,
+      "onlyUntrackedEvidence": false,
+      "testFiles": 128,
+      "sdkManifests": [
+        "Packages/com.neuralife.upper-limb-core/package.json"
+      ]
+    }
+  ],
+  "fixtureSha256": "b21a44cbf001303fbafb399f850756fa9f064df086587aba4a453432b9d59409",
+  "legacyValid": [
+    "PRED,REST,False",
+    "PRED,CLOSE,True",
+    "PRED,HOLD,True",
+    "PRED,OPEN,False",
+    "PRED,STOP,False"
+  ],
+  "legacyDuplicate": [
+    "PRED,STOP,False",
+    "PRED,STOP,False",
+    "PRED,STOP,False",
+    "PRED,STOP,False",
+    "PRED,STOP,False"
+  ],
+  "provider": "R2Replay.Begin/Advance",
+  "unityReferencesInReplay": "UnityEngine.Application.streamingAssetsPath"
+}
