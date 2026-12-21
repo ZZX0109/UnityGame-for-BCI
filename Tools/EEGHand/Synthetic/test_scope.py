@@ -149,6 +149,18 @@ class ScopeTests(unittest.TestCase):
         with self.assertRaises(ValueError): rest_peak((x,valid,y))
         with self.assertRaises(ValueError): rest_peak((x*0,np.ones_like(valid),y))
 
+    def test_gate_thresholds_use_calibration_frequency(self):
+        from gate_compare import calibrated_gate,stream,rest_peak
+        reference=stream(81,mu_hz=9.)
+        self.assertEqual(rest_peak(reference),9.)
+        tuned=calibrated_gate(reference,9.)
+        fixed=calibrated_gate(reference,10.)
+        self.assertEqual(fixed['gate_hz'],10.)
+        self.assertNotEqual(tuned['entry_bounds'],fixed['entry_bounds'])
+        self.assertEqual(tuned['rest_uv'],tuned['entry_bounds']['OPEN'][1])
+        with self.assertRaises(ValueError):
+            calibrated_gate((reference[0],np.zeros_like(reference[1]),reference[2]),9.)
+
     def test_event_onset_carry_and_miss(self):
         from gate_compare import event_outcomes
         labels=np.repeat(['REST','OPEN','CLOSE','OPEN'],6)

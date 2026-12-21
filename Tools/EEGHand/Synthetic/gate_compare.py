@@ -138,6 +138,16 @@ def direction_bounds(values,threshold):
             'OPEN':[float(np.percentile(values['OPEN'],5)),threshold]}
 
 
+def calibrated_gate(reference,hz):
+    """Fit both amplitude thresholds on the same oscillator used at inference."""
+    amplitudes=calibration_values(reference,hz)
+    limit=rest_limit(amplitudes)
+    bounds=direction_bounds(amplitudes,limit)
+    if any(not 0<=lo<hi for lo,hi in bounds.values()):
+        raise ValueError('invalid calibrated direction interval')
+    return dict(gate_hz=hz,rest_uv=limit,entry_bounds=bounds)
+
+
 def evaluate(model,cal,data,n,h,entry,exit_score,hits,*,diagnostics=None,rest_uv=None,entry_bounds=None,
              trailing=False,gate_hz=10.):
     x,valid,y=data
@@ -282,18 +292,25 @@ def run():
 
     # New sessions. Compare whole gate calibrations with the original classifier.
     rhythm_pairs={}
+    ablation={}
     for generated_hz,cal_seed,first in [(9.,61,49),(11.,62,55)]:
         reference=stream(cal_seed,mu_hz=generated_hz)
         peak=rest_peak(reference)
-        calibrated=calibration_values(reference,peak)
-        limit=rest_limit(calibrated)
-        adjusted=dict(gate_hz=peak,rest_uv=limit,entry_bounds=direction_bounds(calibrated,limit))
-        verify_faults(**adjusted)
+        adjusted=calibrated_gate(reference,peak)
+        # A 2x2 control on separate seeds. Threshold-only must also calibrate
+        # at 10 Hz. Using peak-derived thresholds here would confound both axes.
+        gates=dict(fixed=fixed,peak_only=dict(fixed,gate_hz=peak),
+                   thresholds_only=calibrated_gate(reference,10.),both=adjusted)
+        for gate in gates.values(): verify_faults(**gate)
+        for seed in range(first+14,first+20):
+            data=stream(seed,mu_hz=generated_hz)
+            ablation[seed]=dict(cal_seed=cal_seed,generated_hz=generated_hz,settings=gates,
+                                results={name:measure(data,**gate) for name,gate in gates.items()})
         for seed in range(first,first+6):
             data=stream(seed,mu_hz=generated_hz)
             rhythm_pairs[seed]=dict(generated_hz=generated_hz,cal_seed=cal_seed,peak_hz=peak,
                                     fixed=measure(data,**fixed),calibrated=measure(data,**adjusted))
-    return dict(synthetic_only=True,fs=FS,rhythm_pairs=rhythm_pairs,trailing_pairs=trailing_pairs,
+    return dict(synthetic_only=True,fs=FS,ablation=ablation,rhythm_pairs=rhythm_pairs,trailing_pairs=trailing_pairs,
                 trailing_faults=trailing_faults,entry_bounds=bounds,direction_pairs=direction_pairs,
                 event_pairs=event_pairs,development=[c[:3] for c in choices],selected=args,test=test,
                 veto_calibration_seed=13,veto_uv=threshold,paired=pairs,veto_faults=veto_faults)
