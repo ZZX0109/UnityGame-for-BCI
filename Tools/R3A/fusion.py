@@ -51,7 +51,7 @@ def run(rows,mode="EG"):
             raw_unit=src.get("raw_unit","us"),raw_clock=src.get("raw_clock",src["clock"]),
             alignment="same_clock" if aligned(relevant) else "unaligned"))
     # Trial boundary is an explicit reset. Never join different sessions by timestamp.
-    illegal = next((f for issues in flags.values() for f in issues
+    illegal = next((f for r in relevant for f in flags.get(key(r),())
                     if f in ("sequence_reversal","clock_backwards")),None)
     if len({(r["session"],r["trial"]) for r in relevant})!=1:
         illegal="session_changed"
@@ -118,7 +118,7 @@ def run(rows,mode="EG"):
                 emit(r,t,"HOLD","no_new_edge",target,state="held")
             else:
                 cancel(t,cmd.lower())
-                held=False
+                held=consumed=False
                 emit(r,t,cmd,cmd.lower(),state="cancelled" if cmd in ("REJECT","STOP") else "idle")
                 if cmd=="STOP":
                     target=last=entered=None

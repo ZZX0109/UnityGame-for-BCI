@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:">
+<title>Neuralife · 意图与运动回看</title>
+<style>
+:root{--ink:#122f38;--dim:#5b727a;--a:#006d62;--l:#dce7e6;--paper:#f3f6f6;--warm:#a03d19;--blue:#345d9d}
+*{box-sizing:border-box}body{margin:0;font:14px/1.55 Inter,"Segoe UI","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--paper);font-variant-numeric:tabular-nums}header,nav,.flex,.tabs,.line,.tools{display:flex;align-items:center;gap:12px}header{background:#102d35;color:white;min-height:68px;justify-content:space-between;padding:0 3.1%}header strong{font-size:19px;letter-spacing:2px}header small{color:#bdd6d6;letter-spacing:.7px}nav{align-self:stretch;gap:18px}button,select,input{font:inherit;color:inherit;cursor:pointer;border:1px solid var(--l);border-radius:8px;padding:8px 11px;background:#fff}input[type=search]{cursor:text;min-width:0}button:hover{color:var(--a);background:#e7f6f0}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #46c5a9;outline-offset:1px}nav button{height:100%;background:none;color:#c4d4d6;border:none;border-radius:0;border-bottom:3px solid transparent}nav button.on,nav button:hover{color:#fff;background:none;border-bottom-color:#58dfb6}main{width:94%;max-width:1650px;margin:26px auto 56px}.page{display:grid;grid-template-columns:255px minmax(0,1fr);gap:24px}aside{position:sticky;top:15px;align-self:start}aside input{width:100%;margin:12px 0 8px}aside select{width:100%;margin-bottom:12px}#list{max-height:calc(100vh - 252px);overflow:auto;padding:2px 6px 5px 2px}#list button{width:100%;display:block;text-align:left;margin-bottom:7px;padding:11px 12px}#list button.sel{background:#ddf4ec;color:#005f50;border-color:#76bea9;box-shadow:inset 3px 0 #00826e}.line{justify-content:space-between}.line,.tools{flex-wrap:wrap}.tools{gap:6px}.pill{border-radius:5px;font-size:12px;padding:3px 7px;display:inline-block;color:var(--a);background:#e1f4ed;white-space:nowrap}.warn{background:#feeee7;color:var(--warm)}.sub{color:var(--dim);background:#e8eff0}h1,h2,h3,p{margin:0}h1{font-size:25px;letter-spacing:.4px;line-height:1.35;margin:4px 0}h2{font-size:17px}h3{font-size:14px;font-weight:600}small,.muted,.mono{color:var(--dim);font-size:12px}.mono{font-family:Consolas,monospace;letter-spacing:.2px}section,article,details{background:white;border:1px solid var(--l);border-radius:13px;box-shadow:0 3px 10px #1c494006;padding:18px 20px;min-width:0}section,details,.grid{margin-top:15px}.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.grid.two{grid-template-columns:1.1fr 1fr}.stat{font-size:23px;line-height:1.3;font-weight:660;margin:8px 0 5px;overflow-wrap:anywhere}.stat small{font-weight:500}.note{border-left:3px solid #2aa389;padding:10px 14px;background:#e6f5f0;border-radius:0 7px 7px 0;margin-top:14px;font-size:13px}.note.issue{border-color:#d18d52;background:#fff1e6;color:#7c421f}.tabs{border-radius:9px;gap:3px;padding:3px;background:#e5edee}.tabs button{background:transparent;border:none;padding:5px 14px;font-weight:600;color:var(--dim)}.tabs button.on{background:#fff;color:var(--a);box-shadow:0 2px 4px #112f3610}svg{width:100%;display:block}svg text{font-size:12px;fill:var(--dim)}.clip{overflow:auto}.rail{overflow-x:auto;display:flex;gap:7px;margin-top:10px;padding-bottom:4px}.rail button{min-width:118px;text-align:left;border-left:3px solid #6283bd;white-space:nowrap;font-size:13px}.rail button.past{border-left-color:var(--a);background:#f3faf8}.rail button small{display:block}.rail button.now{color:white;background:var(--a)}.rail .now small{color:white}.time{height:5px;accent-color:var(--a);flex:1;min-width:80px;margin:18px 4px}.readout{color:var(--a);font-weight:bold;font-family:Consolas,monospace}.empty{padding:35px 18px;text-align:center;color:var(--dim);background:#f4f7f7;border-radius:8px;margin:14px 0;font-size:13px}table{border-collapse:collapse;width:100%;text-align:left;white-space:nowrap;font-size:13px;margin-top:10px}td,th{padding:9px 12px;border-bottom:1px solid #e8eeed}tr:last-child td{border:none}th{color:#58737c;background:#f2f6f6;font-weight:550}tr:hover td{background:#f4faf7}summary{font-weight:600;cursor:pointer}.bar{display:inline-block;height:7px;width:74px;background:#e1edea;border-radius:5px;margin-right:9px;overflow:hidden}.bar i{display:block;background:#109580;height:100%}.bar i.alt{background:#547bb7}footer{margin-top:20px;font-size:12px;color:var(--dim)}.tag{font-size:11px;letter-spacing:1.3px;color:var(--a);font-weight:700}.text{margin-top:8px;overflow-wrap:anywhere}#body{min-width:0}.metric{color:var(--a);font-weight:600}.hide{display:none}
+@media(max-width:1150px){.page{grid-template-columns:210px minmax(0,1fr);gap:14px}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}section,article,details{padding:14px}.grid.two{grid-template-columns:1fr}.grid.two svg{max-height:265px}header small{display:none}}
+@media(max-width:760px){.page{display:block}aside{position:static;margin-bottom:16px}#list{display:flex;overflow:auto;gap:8px}#list button{min-width:190px;margin:0}header{flex-wrap:wrap;gap:3px;padding-top:10px}nav{gap:6px}nav button{font-size:13px}header strong{font-size:16px}h1{font-size:21px}.stat{font-size:18px}.grid{gap:8px}.tabs button{padding:5px 10px}main{margin-top:16px}.flex{gap:6px}.tools{width:100%}.grid.two{grid-template-columns:minmax(0,1fr)}}
+</style></head>
+<body><header><div class="flex"><svg aria-hidden="true" style="width:35px" viewBox="0 0 36 30"><path d="M1 16H8L12 5L17 25L22 10L26 16H35" fill="none" stroke="#5ae6bc" stroke-width="3" stroke-linejoin="round"/></svg><strong>NEURALIFE</strong><small>R3　/　运动分析</small></div>
+<nav><button class="on">试次回看</button><button>算法对照</button><button>信号与验证</button></nav><small>离线预览　·　设备输出关闭</small></header>
+<main><div id="home" class="page"><aside><div class="line"><h2>试次记录</h2><span class="mono" id="count"></span></div><input type="search" id="query" placeholder="搜索编号、任务或失败原因" aria-label="搜索试次"><select id="filter" aria-label="筛选来源"><option value="">全部来源</option><option>夹具</option><option>宿主</option><option>历史</option><option>异常与缺失</option></select><div id="list"></div></aside>
+<div id="body"></div></div><div id="other"></div>
+<footer>R3 / A　·　结果只作工程复核。模拟轨迹与历史回放不能代表当前受试者的自主能力。时间单位以图表标记为准。</footer></main>
+<script>
+'use strict';
+const data=/*PAYLOAD*/;
+const $=s=>document.querySelector(s), S=data.summary, R=data.records;
+const esc=v=>String(v??'—').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num=(n,p=2)=>n==null||n===''?'—':Number(n).toFixed(p).replace(/\.?0+$/,(z)=>z.startsWith('.')?'':z).replace(/(\.\d*?)0+$/,'$1').replace(/\.$/,'');
+const pct=n=>n==null||n===''?'—':num(+n*100,1)+'%';
+const tag=(t,c='')=>'<span class="pill '+c+'">'+esc(t)+'</span>';
+const table=(head,rows)=>'<div class="clip"><table><thead><tr>'+head.map(t=>'<th>'+esc(t)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+row.map(t=>'<td>'+t+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
+const card=(name,val,detail)=>'<article><h3 class="muted">'+esc(name)+'</h3><div class="stat">'+esc(val)+'</div><small>'+esc(detail)+'</small></article>';
+const text={cupA:'杯 A',cupB:'杯 B',bottle:'水瓶',cylinder:'圆柱',pad:'触点',jug:'奶壶',L:'左手',R:'右手',both:'双手',none:'无',CLOSE:'合手',OPEN:'张手',REST:'静息',REJECT:'拒判',HOLD:'保持',STOP:'停止',PENDING:'等待确认',SELECT:'选中',cue:'提示',Cue:'提示',first_contact:'首次接触',stable_grip:'持稳',reach_start:'开始伸手',release:'主动释放',placed:'放置',lift:'提起',drop:'掉落',Return:'返回',End:'试次结束',support_start:'开始支撑',support_end:'结束支撑',same_target:'同一目标的新样本满足注视时长',target_changed:'等待期间目标改变',moving_away:'手腕正在远离目标',no_close:'无合手候选',missing_approach:'缺少动作前的腕点',waiting_new_gaze:'等待下一帧注视',action_only:'仅请求动作，不选目标',dwell:'连续注视达到 800 ms',stream_ended:'没有后续注视',expired:'超过 150 ms',sequence_gap:'序号缺帧',missing_wrist:'无腕点',missing_event:'事件不完整',zero_path:'路径长度为零',no_stable_evidence:'没有持稳证据',clock_unmapped:'时钟未对齐',no_calibrated_joint_angles:'缺关节标定',no_calibrated_trunk_reference:'无躯干标定',missing_relative_pose:'缺手内相对位姿',no_contiguous_depth:'无连续深度',no_valid_depth:'无深度记录',support_unavailable_or_unaligned:'双侧支撑缺失或未同步',sim:'模拟',live:'现场',replay:'历史回放',preset:'预设',estimated:'估算',measured:'测量',Pass:'通过',Fail:'失败'};
+const tr=k=>text[k]??k??'未知';
+const bad=r=>['输入缺失','预测错误','模型拒判','融合拒绝','执行失败','证据不足'].includes(r.diagnosis);
+let selected=0,mode='EG',timer,policy='frozen',cursor=0;
+function list(reset=false){
+ let q=$('#query').value.toLowerCase(),f=$('#filter').value;
+ let ids=R.map((r,i)=>i).filter(i=>{let r=R[i];return (!f||(f==='异常与缺失'?bad(r):f===r.kind))&&[r.trial,r.title,r.session,r.diagnosis].join(' ').toLowerCase().includes(q)});
+ if(reset||!ids.includes(selected))selected=ids[0];
+ $('#count').textContent=ids.length+' / '+R.length;
+ $('#list').innerHTML=ids.map(i=>{let r=R[i];return '<button data-i="'+i+'" class="'+(selected===i?'sel':'')+'"><div class="line"><b>'+esc(r.title)+'</b>'+tag(r.kind,'sub')+'</div><div class="line text"><span class="mono">'+esc(r.trial)+'</span><small style="color:'+(bad(r)?'#a13f1d':'#14665d')+'">'+esc(r.diagnosis)+'</small></div></button>'}).join('')||'<p class="empty">没有匹配的试次</p>';
+ $('#list').querySelectorAll('button').forEach(b=>b.onclick=()=>{selected=+b.dataset.i;list()});
+ show();
+}
+function stop(){clearInterval(timer);timer=null;if($('#play'))$('#play').textContent='播放'}
+function title(r){
+ return '<div class="line"><div><div class="tag">'+esc(r.session)+'　/　'+esc(r.trial)+'</div><h1>'+esc(r.title)+'　'+tag(r.diagnosis,bad(r)?'warn':'')+'</h1></div>'+(r.model?'': '<div class="tabs">'+['E','G','EG','EGH'].map(m=>'<button data-m="'+m+'" class="'+(m===mode?'on':'')+'">'+m+'</button>').join('')+'</div>')+'</div><div class="muted text">'+[r.kind+' · '+tr(r.source),r.nature.map(tr).join(' / '),tr(r.hand),'辅助 '+tr(r.assist),r.clock,'重试 '+(r.retry??'未知')].map(esc).join('　 |　 ')+'</div>';
+}
+function history(r){
+ let m=r.model,s=r.sdk,a=s?.contact_ms,g=s?.grip_ms;
+ return title(r)+'<div class="grid">'+card('参考标签',tr(m.actual),'仅用于事后评分')+card('原始预测',tr(m.prediction),'模型分数 '+num(m.score,4))+card('冻结阈值 0.60',tr(m.command),'切空间 · 未校准分数')+card('虚拟手事件',g?'接触且持稳':a?'有接触':'未知','仅 SDK 固定腕回放')+'</div><div class="note '+(bad(r)?'issue':'')+'">'+(m.command==='REJECT'?'分数低于冻结阈值，反馈被拒绝。':bad(r)?'参考动作与分类结果不同。检查模型预测，持稳事件不能证明意图识别正确。':'参考标签与模型输出一致。')+'　没有同步眼动、人体腕轨迹或手型标注。</div><section><h2>脑电记录与动作回执</h2><p class="muted text">按试次、文件指纹、模型权重、样本与命令核对。两行使用不同时间基准。</p>'+table(['数据源','基准','第一条证据','下一条证据'],[['Ofner S02','GDF · 512 Hz','窗末样本 '+esc(m.sample),esc(tr(m.command))+' · '+num(m.sample/512,3)+' s'],['SDK 回放',s?'重映射时刻 '+esc(s.demo_ms)+' ms':'未接入',a?'接触 +'+esc(a)+' ms':'接触未知',g?'持稳 +'+esc(g)+' ms':'持稳未知']])+'<div class="note">SDK 回放含固定腕路径、100 ms 心跳与 2 s 显示保持。动作时刻只用于核对回放顺序，不能计算生理延迟。</div></section><section><h2>文件与模型指纹</h2><p class="mono text">GDF　'+esc(m.source_sha256)+'</p><p class="mono text">模型　'+esc(m.weights)+'</p><p class="text">手型适配未知　·　几何无效帧 '+esc(s?.geometry_invalid_ticks)+'</p></section>'
+}
+
+const pretty={length_mm:'腕部实际路径',straight_mm:'起终点距离',efficiency:'路径效率',peak_m_s:'峰值速度',speed_peaks:'速度峰数',median_hz:'采样率中位估计',reaction_s:'提示至伸手',duration_s:'伸手至接触',contact_stable_s:'接触至持稳',stable_s:'有效持稳',stable_placed_s:'持稳至放置',return_s:'返回用时',drop_events:'掉落次数',lost_events:'中断次数',ownership_changes:'物权变化',grasp_success:'接触且持稳',intersection_s:'支撑交集',union_s:'支撑并集',iou:'双手支撑交并比',left_minus_right_s:'左减右支撑起始差',slip_mm:'手内相对滑移',depth_mm:'最大穿入深度',penetration_s:'连续穿入',rom_deg:'分轴活动范围',trunk_compensation:'躯干代偿'};
+function metricName(k){let p=''; if(/^[LR]_/.test(k)){p=tr(k[0])+' · ';k=k.slice(2)}if(k.startsWith('return_')&&k!=='return_s'){p+='返回 · ';k=k.slice(7)}return p+(pretty[k]||k)}
+function chart(r,t,points,speed){
+ const unity=t.frame.includes('unity'),z=unity?3:2;
+ const xy=points.map(p=>[p[1]*1000,p[z]*1000]),targets=Object.entries(r.targets||{}).map(([k,p])=>[p[0]*1000,p[z-1]*1000,tr(k)]);
+ let x,y,path,labels='',curve='#008574',dots,unit;
+ if(!speed){
+   let P=xy.concat(targets),xs=P.map(p=>p[0]),ys=P.map(p=>p[1]),l=Math.min(...xs),b=Math.min(...ys),w=Math.max(...xs)-l,h=Math.max(...ys)-b,k=Math.min(334/Math.max(1,w),154/Math.max(1,h));
+   x=v=>202+(v-l-w/2)*k;y=v=>110-(v-b-h/2)*k;path=xy;
+   for(let [a,b,name] of targets)labels+='<circle cx="'+x(a)+'" cy="'+y(b)+'" r="13" fill="#dbefea" stroke="#6aa89e" stroke-dasharray="3 2"/><text x="'+(x(a)+18)+'" y="'+(y(b)+4)+'">'+esc(name)+'</text>';
+   labels+='<text x="'+(x(xy[0][0])+7)+'" y="'+(y(xy[0][1])+19)+'">起点</text>';
+   unit='X / '+(unity?'Z':'Y')+'　等比例投影 · mm';
+ }else{
+   path=points.slice(1).map((p,i)=>[(p[0]-points[0][0])/1e6,Math.hypot(...p.slice(1).map((v,j)=>v-points[i][j+1]))*1e6/(p[0]-points[i][0])]);
+   let peak=Math.max(.001,...path.map(p=>p[1])),dur=path.at(-1)[0];
+   x=v=>53+360*v/dur;y=v=>183-143*v/peak;curve='#406ca8';
+   labels='<text x="8" y="44">'+num(peak,3)+'</text><text x="33" y="186">0</text><text x="52" y="202">0</text><text x="413" y="202" text-anchor="end">'+num(dur,3)+' s</text>';
+   unit='相邻样本 · m/s';
+ }
+ let route=path.map(p=>x(p[0])+','+y(p[1])).join(' ');
+ dots=path.map(p=>[x(p[0]),y(p[1])]);
+ let svg='<svg viewBox="0 0 450 220" role="img" aria-label="'+unit+'"><defs><pattern id="g'+Number(speed)+'" patternUnits="userSpaceOnUse" width="30" height="24"><path d="M30 0H0V24" fill="none" stroke="#deebe9"/></pattern></defs><rect x="51" y="30" width="364" height="154" fill="url(#g'+Number(speed)+')"/><text x="12" y="16">'+unit+'</text>'+labels;
+ if(speed)svg+='<polygon points="53,183 '+route+' 413,183" fill="#426eac13"/>';
+ svg+='<polyline points="'+route+'" fill="none" stroke="'+curve+'" stroke-width="2.7" stroke-linejoin="round"/><circle id="'+(speed?'vel':'pos')+'" r="6" fill="'+curve+'" stroke="white" stroke-width="2"/></svg>';
+ return {svg,dots}
+}
+function show(){
+ stop();
+ let r=R[selected],body=$('#body');
+ if(!r){body.innerHTML='<section>请更改筛选条件。</section>';return}
+ if(r.model){body.innerHTML=history(r);return}
+ let d=r.decisions.filter(p=>p.mode===mode),last=d.at(-1),chosen=d.find(p=>['confirmed','requested','selected'].includes(p.state)),result=chosen||last;
+ let m=Object.fromEntries(r.metrics.map(m=>[m.metric,m.value])),wrist=r.tracks.find(t=>m[t.segment+'length_mm']>0)||r.tracks[0],base=wrist&&wrist.segment!=='reach'?wrist.segment:'',length=m[base+'length_mm'],time=m.duration_s,grip=m.contact_stable_s;
+ let titleLine=title(r), c=r.commands[0],g=r.gaze,contact=r.events.find(e=>e.name==='first_contact'&&e.valid),end=r.events.find(e=>e.name==='End');
+ let details=g.length?g.map(e=>tr(e.item)).join(' → '):'未知',status=grip!=null?'接触且持稳':contact?'已接触':'未知';
+ let desc={E:'脑电动作',G:'注视目标',EG:'脑电与注视',EGH:'脑电、注视与动作前腕轨迹'}[mode];
+ let msg=result?(tr(result.command)+'　·　'+tr(result.reason)+(result.target_id?'　·　'+tr(result.target_id):'')):'该条件无可判定的输入';
+ let evidence=r.diagnosis==='执行失败'?(m.drop_events?'已记录掉落。':end?.reason==='Timeout'?'已接触，超时前没有返回事件。':'宿主记录了失败。'):r.diagnosis==='输入缺失'?'轨迹有缺失，请查看下方拒算原因。':'';
+ let info=titleLine+'<div class="grid">'+card('注视目标',details,g.length?'目标变化按时间排序':'无逐帧眼动记录')+card('脑电指令',c?tr(c.name):'未知',c?'候选 '+c.name+' · 分数 '+num(c.score):'未收到模型指令')+card('虚拟手接触',status,grip!=null?'接触后 '+num(grip*1e3,1)+' ms 持稳':contact?'无持稳证据':'无有效接触事件')+card('伸手路径',length!=null?num(length,1)+' mm':'未知',(wrist?tr(wrist.hand)+' · ':'')+(time!=null?num(time,3)+' s':'缺少完整起止事件'))+'</div>';
+ info+='<div class="note '+(bad(r)||result?.state==='cancelled'?'issue':'')+'"><b>'+esc(desc)+'　</b>'+esc(msg)+'　'+esc(evidence)+'</div>';
+ let events=[...r.events,...r.commands,...g.map(e=>({...e,name:'注视 '+tr(e.item)})),...d.map(p=>({t:p.t_us,name:tr(p.command)+' · '+mode}))].sort((a,b)=>a.t-b.t);
+ let stamp=t=>num((t-r.first)/1000,3)+' ms';
+ info+='<section><div class="line"><h2>事件时间轴</h2><small>相对首帧　·　点击事件或拖动回看</small></div><div class="flex"><button id="play">播放</button><input aria-label="试次时刻" id="slider" class="time" type="range" min="'+r.first+'" max="'+r.end+'" step="1"><span class="readout" id="at"></span></div><div class="rail">'+events.map((e,i)=>'<button data-step="'+i+'"><small>'+stamp(e.t)+'</small>'+esc(tr(e.name))+'</button>').join('')+'</div><p class="text muted" id="stage"></p></section>';
+ let pos,vel,points;
+ if(wrist){
+   points=wrist.points;pos=chart(r,wrist,points,false);vel=chart(r,wrist,points,true);
+   info+='<div class="grid two"><article><div class="line"><h2>腕部轨迹</h2>'+tag('效率 '+pct(m[base+'efficiency']))+'</div>'+pos.svg+'<small>'+esc(wrist.frame)+'　·　'+points.length+' 点　·　'+esc(tr(wrist.nature))+'</small></article><article><div class="line"><h2>伸手速度</h2>'+tag('峰值 '+num(m[base+'peak_m_s'],3)+' m/s','sub')+'</div>'+vel.svg+'<small>原始时间差　·　无平滑、无插值　·　'+num(m[base+'speed_peaks'])+' 个局部峰</small></article></div>';
+ }else info+='<section><h2>腕部轨迹</h2><div class="empty">没有符合条件的完整伸手轨迹。保留事件时间，不补画腕点。</div></section>';
+ info+='<section><div class="line"><h2>预览决策与执行记录</h2>'+tag('宿主结果　'+tr(r.outcome),'sub')+'</div>';
+ info+=d.length?table(['时刻','输出','目标','原因','分数'],d.map(a=>[stamp(a.t_us),esc(a.command),esc(tr(a.target_id)),esc(tr(a.reason)),num(a.score,4)])):'<p class="muted text">本试次没有该条件的预览决策。'+esc(end?.reason||'')+'</p>';
+ let q=r.quality;
+ info+='<p class="muted text">有效输入 '+q.n_valid+' / '+q.n_total+'　·　'+esc(Object.keys(q.reasons||{}).join(' / ')||'未检出坏行')+'　·　手型适配未知。预览不改变宿主评分。</p>';
+ if(r.support) info+='<p class="text">先支撑 '+esc(tr(r.support.first))+'　交集 '+num(m.intersection_s)+' s　并集 '+num(m.union_s)+' s　交并比 '+pct(m.iou)+'</p>';
+ info+='</section><details><summary>指标明细与拒算原因　·　'+r.metrics.length+' 项</summary>'+table(['指标','值','单位','可用 / 总数','不可用原因'],r.metrics.map(a=>[esc(metricName(a.metric)),num(a.value,5),esc(a.unit),a.n_valid+' / '+a.n_total,esc(tr(a.reason))]))+'</details>';
+ body.innerHTML=info;
+ body.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{mode=b.dataset.m;show()});
+ let buttons=[...body.querySelectorAll('[data-step]')];
+ function move(t,force){
+   cursor=t;$('#at').textContent=stamp(t);$('#slider').value=t;
+   let idx=force??events.findLastIndex(e=>e.t<=t),ev=events[idx];
+   buttons.forEach((b,i)=>b.className=i===idx?'now':i<idx?'past':'');
+   if(buttons[idx]&&timer){let el=buttons[idx];el.parentNode.scrollLeft+=el.getBoundingClientRect().left-el.parentNode.getBoundingClientRect().left-20}
+   $('#stage').textContent=ev?[tr(ev.name),ev.item?tr(ev.item):'',ev.reason||'',ev.valid===false?'输入无效':''].filter(Boolean).join('　·　'):'本时刻没有事件';
+   if(points){
+     let k=points.findLastIndex(p=>p[0]<=t);
+     for(let [id,chart,offset] of [['#pos',pos,0],['#vel',vel,1]]){
+       let dot=$(id),p=chart.dots[k-offset];dot.style.display=p?'':'none';
+       if(p){dot.setAttribute('cx',p[0]);dot.setAttribute('cy',p[1])}
+     }
+   }
+ }
+ buttons.forEach((b,i)=>b.onclick=()=>{stop();move(events[i].t,i)});
+ $('#slider').oninput=e=>{stop();move(+e.target.value)};
+ $('#play').onclick=()=>{if(timer){stop();return}if(cursor>=r.end)move(r.first);let start=performance.now(),baseTime=cursor;$('#play').textContent='暂停';timer=setInterval(()=>{move(Math.min(r.end,baseTime+Math.round(1000*(performance.now()-start))));if(cursor>=r.end)stop()},30)};
+ move(result?.t_us??contact?.t??r.end)
+}
+
+function compare(){
+ const groups={S02_history:'S02 · 历史',S01_held_out:'S01 · 跨人',S01_retrained:'S01 · 本人重训',S03_untouched:'S03 · 留出'};
+ const rows=data.comparison.filter(r=>r.policy===policy);
+ let html='<div class="line"><div><div class="tag">OFNER　/　MI</div><h1>算法对照</h1></div><div class="tabs">'+[['raw','不拒判'],['frozen','冻结 0.60'],['val_only','验证集选阈值']].map(([key,name])=>'<button data-p="'+key+'" class="'+(key===policy?'on':'')+'">'+name+'</button>').join('')+'</div></div>';
+ if(rows.length){
+ html+='<section><h2>逐试次分类表现</h2><p class="muted text">R01–06 训练　·　R07–08 验证　·　R09–10 每组 36 个试次。拒判计入总分母，已接受正确率只看通过阈值的试次。</p>'+table(['分组','模型','阈值','正确','总正确率','接受后正确率','拒判','覆盖率','静息判为动作'],rows.map(r=>[esc(groups[r.group]),r.model==='tangent'?'切空间':'FBCSP',num(r.cutoff),esc(r.correct)+' / '+esc(r.n),'<span class="bar"><i class="'+(r.model==='tangent'?'':'alt')+'" style="width:'+pct(r.overall_accuracy)+'"></i></span>'+pct(r.overall_accuracy),pct(r.accepted_accuracy),esc(r.rejected),pct(r.coverage),esc(r.rest_active)]))+'</section>';
+ html+='<div class="note">S01 本人重训和 S02 跨人迁移用的是两套训练参数。表中静息误判按有提示的试次统计，连续流每分钟误启动另计。模型分数未经概率校准。</div>';
+ }else html+='<div class="empty">未加载历史脑电实验目录</div>';
+ html+='<section><h2>同步融合评估</h2>'+(S.real_fusion?table(['条件','有效 / 总数','覆盖率','联合正确率','首次选中','漏启动','静息误启动 / 分','确认 P95 · ms'],S.real_fusion.map(r=>[esc(r.mode),r.valid+' / '+r.n,pct(r.coverage),pct(r.joint_correct),pct(r.first_selection),num(r.missed),num(r.rest_starts_min),num(r.latency_ms_p95)])):'<p class="text">待同步采集。当前仅能验证规则与单模态历史表现，无法估计融合增益。</p>')+'</section>';
+ $('#other').innerHTML=html;
+ document.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{policy=b.dataset.p;compare()})
+}
+function signal(){
+ let html='<div class="tag">LOCAL　/　LSL</div><h1>信号与验证</h1><div class="grid">'+card('本机流测试',S.lsl.length?S.lsl.filter(r=>r.status==='PASS').length+' / '+S.lsl.length:'未运行','脉冲与原速历史回放')+card('规则验证',data.rules.filter(r=>r.passed).length+' / '+S.rule_checks,'同一合成时钟')+card('宿主批次',S.input_batch||'未加载','仅接收校验过的快照')+card('设备接入','待现场验收','独立只读适配')+'</div>';
+ if(S.lsl.length)html+='<section><h2>采样与延迟核对</h2>'+table(['流 / 分块','来源','样本','有效率','丢失','拒判','类别等差异','最大分差','本地 P95 · ms','状态'],S.lsl.map(r=>[esc(r.kind),esc(tr(r.origin)),esc(r.total),pct(r.valid_rate),num(r.lost),num(r.rejected),num(r.mismatches),num(r.score_max_delta,9),num(r.sample_to_analysis_ms?.p95),tag(r.status,r.status==='PASS'?'':'warn')]))+'<p class="muted text">本地 P95 从回放样本计划时刻到分析输出。非有限尾样本单独标记，未计为网络丢包。分差对照同一文件与模型。</p></section>';
+ html+='<section><h2>注视与动作规则</h2><p class="muted text">连续注视 800 ms，样本新鲜度 150 ms，合手之后须收到新样本。仅生成预览。</p>'+table(['用例','预期次数','实际次数','确认时刻 · ms','原因','检查'],data.rules.map(r=>[esc(r.case),esc(r.expected),esc(r.confirmed_count),r.confirmed_us==null?'—':num(r.confirmed_us/1000),esc(r.reason),tag(r.passed?'通过':'失败',r.passed?'':'warn')]))+'</section>';
+ $('#other').innerHTML=html
+}
+document.querySelectorAll('nav button').forEach((b,i)=>b.onclick=()=>{
+ stop();document.querySelectorAll('nav button').forEach(n=>n.classList.toggle('on',b===n));$('#home').classList.toggle('hide',i!==0);$('#other').innerHTML='';if(i===1)compare();if(i===2)signal();
+});
+$('#query').oninput=$('#filter').onchange=()=>list(true);list();
+</script></body></html>

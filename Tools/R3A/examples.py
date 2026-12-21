@@ -45,6 +45,8 @@ def rule_table():
 
 def demo(task="Cup",trial="cup-ok",fault=None):
     rows=[]
+    item={"Cup":"cupA","Touch":"pad","PourMilk":"jug","Cylinder":"cylinder"}[task]
+    targets=TARGETS if task=="Cup" else {item:TARGETS["cupA"]}
     def emit(ms,stream,kind,hand="R",**kw):
         rows.append(dict(v="r3/1",session="fixture-lab",trial=trial,task=task,stream=stream,
             seq=0,t_us=ms*1000,clock="fixture_us",source="sim",nature="preset",assist="none",
@@ -55,7 +57,7 @@ def demo(task="Cup",trial="cup-ok",fault=None):
     event(0,"cue")
     event(200,"reach_start")
     for ms in range(0,1001,50):
-        emit(ms,"eye","gaze","none",target_id="cupB" if fault=="switch" and ms>=800 else "cupA")
+        emit(ms,"eye","gaze","none",target_id="cupB" if fault=="switch" and ms>=800 else item)
     emit(780,"pred","intent",command="CLOSE",score=.83,model="fixture_only")
     if task=="PourMilk":
         for hand,offset in [("L",0),("R",1000)]:
@@ -64,18 +66,18 @@ def demo(task="Cup",trial="cup-ok",fault=None):
     if fault=="switch":
         event(900,"End",outcome="Fail",reason="cancelled")
     else:
-        event(1000,"first_contact",object_id="cupA")
+        event(1000,"first_contact",object_id=item)
         if task=="Touch":
             event(1800,"Return")
         else:
-            event(1200,"stable_grip",object_id="cupA")
-            event(1400,"lift",object_id="cupA")
+            event(1200,"stable_grip",object_id=item)
+            event(1400,"lift",object_id=item)
             if fault=="drop":
-                event(1550,"drop",object_id="cupA")
+                event(1550,"drop",object_id=item)
             else:
-                event(1900,"release",object_id="cupA")
-                event(2050,"placed",object_id="cupA")
-        event(3000,"End",outcome="Fail" if fault else "Pass")
+                event(1900,"release",object_id=item)
+                event(2050,"placed",object_id=item)
+        event(3000,"End",outcome="Fail" if fault=="drop" else "Pass")
     last=900 if fault=="switch" else 1800 if task=="Touch" else 1000
     for ms in range(200,last+1,50):
         if fault=="missing":
@@ -84,11 +86,11 @@ def demo(task="Cup",trial="cup-ok",fault=None):
         if portion>1:
             portion=2-portion
         smooth=portion*portion*(3-2*portion)
-        emit(ms,"wrist","motion",point="wrist",frame="desk_v1",hz=20,targets_m=TARGETS,
+        emit(ms,"wrist","motion",point="wrist",frame="desk_v1",hz=20,targets_m=targets,
              p_m=[.28*smooth,.05*smooth+.035*4*smooth*(1-smooth),.04*smooth])
     if task!="Touch" and fault not in ("switch","missing"):
         for ms in range(1200,1551 if fault=="drop" else 1901,50):
-            emit(ms,"relative","motion",point="object",frame="palm",object_id="cupA",
+            emit(ms,"relative","motion",point="object",frame="palm",object_id=item,hz=20,
                  object_in_hand_m=[(ms-1200)/100000,0.,0.],depth_mm=.8 if 1300<=ms<=1400 else 0.)
     rows.sort(key=lambda r:r["t_us"])
     seq={}
