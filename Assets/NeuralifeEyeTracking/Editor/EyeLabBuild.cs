@@ -185,11 +185,16 @@ namespace Neuralife.EyeTracking.Editor
                 PlayerSettings.SetGraphicsAPIs(BuildTarget.Android, new[] { GraphicsDeviceType.OpenGLES3 });
                 PlayerSettings.colorSpace = ColorSpace.Linear;
                 EditorUserBuildSettings.buildAppBundle = false;
-                Directory.CreateDirectory("BuildOutput/EyeLab");
+                var dir=study?Environment.GetEnvironmentVariable("NL_EYE01_OUTPUT"):null;
+                var candidate=!string.IsNullOrWhiteSpace(dir);
+                dir=candidate?Path.GetFullPath(dir):"BuildOutput/EyeLab";
+                Directory.CreateDirectory(dir);
+                var apk=Path.Combine(dir,hands?"NeuralifeEye01Hands.apk":study?"NeuralifeEye01.apk":
+                    trial?"NeuralifeEyeCheck.apk":"NeuralifeEyeTrackingLab.apk");
+                if(candidate && File.Exists(apk))throw new BuildFailedException("Choose a new candidate folder: "+apk);
                 var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions {
                     scenes = new[] { Scene }, target = BuildTarget.Android,
-                    locationPathName = hands ? "BuildOutput/EyeLab/NeuralifeEye01Hands.apk" : study ? "BuildOutput/EyeLab/NeuralifeEye01.apk" : trial ? "BuildOutput/EyeLab/NeuralifeEyeCheck.apk" :
-                        "BuildOutput/EyeLab/NeuralifeEyeTrackingLab.apk"
+                    locationPathName = apk
                 });
                 if (report.summary.result != BuildResult.Succeeded) throw new BuildFailedException(report.summary.result.ToString());
             }
