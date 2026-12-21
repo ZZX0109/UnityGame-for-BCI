@@ -1,9 +1,9 @@
-"""Resume official S02 archives without changing any existing sequential downloads.
+"""Resume official Ofner archives (default S02) without changing any existing sequential downloads.
 
 Example (from Game04):
     python Tools/EEGHand/fetch_ofner.py --out ../EEG-Data --workers 8
 
-Only the public ME / MI sample of BNCI 001-2017 is requested. After download
+Only the public ME / MI data of BNCI 001-2017 is requested. After download
 use ofner_verify.py with Zenodo record 834976 to check individual recordings.
 """
 import argparse
@@ -35,7 +35,7 @@ def connection(proxy):
     return LOCAL.conn
 
 
-def request(session, proxy, start, end, expected=None):
+def request(session, proxy, start, end, expected=None, subject=2):
     """Fail closed on full-body responses, stale entities or truncated ranges."""
     for attempt in range(6):
         conn = connection(proxy)
@@ -45,7 +45,7 @@ def request(session, proxy, start, end, expected=None):
                        "Connection": "close"}
             if expected:
                 headers["If-Range"] = expected[1]
-            conn.request("GET", f"/~bci/database/001-2017/S02_{session}.zip", headers=headers)
+            conn.request("GET", f"/~bci/database/001-2017/S{subject:02d}_{session}.zip", headers=headers)
             with conn.getresponse() as response:
                 cr = response.getheader("Content-Range", "")
                 match = re.fullmatch(rf"bytes {start}-{end}/(\d+)", cr)
@@ -73,9 +73,9 @@ def request(session, proxy, start, end, expected=None):
             time.sleep(2 ** attempt)
 
 
-def download(session, out, proxy, workers):
-    final = out / f"S02_{session}.chunked.zip"
-    entity, head = request(session, proxy, 0, 63)
+def download(session, out, proxy, workers, subject=2):
+    final = out / f"S{subject:02d}_{session}.chunked.zip"
+    entity, head = request(session, proxy, 0, 63, subject=subject)
     total, etag = entity
     if not head.startswith(b"PK\x03\x04"):
         raise ValueError(f"{session}: expected ZIP header")
@@ -87,7 +87,8 @@ def download(session, out, proxy, workers):
                 raise ValueError(f"{final}: existing ZIP failed CRC validation")
         print(f"{session}: already complete {final}", flush=True)
         return
-    prefix = out / f"Graz_{session}.zip"
+    # Legacy Graz_ME.zip and Graz_MI.zip are partial S02 downloads only.
+    prefix = out / (f"Graz_{session}.zip" if subject == 2 else f"S{subject:02d}_{session}.zip")
     try:
         with prefix.open("rb") as existing:
             use_prefix = existing.read(len(head)) == head
@@ -95,7 +96,7 @@ def download(session, out, proxy, workers):
     except OSError:
         use_prefix = False
     version = hashlib.sha256(f"{total}/{etag}/{CHUNK}".encode()).hexdigest()[:16]
-    parts = out / f"S02_{session}.parts-{version}"
+    parts = out / f"S{subject:02d}_{session}.parts-{version}"
     parts.mkdir(parents=True, exist_ok=True)
     starts = list(range(0, total, CHUNK))
     print(f"{session}: {total} bytes, ETag {etag}, {len(starts)} chunks, "
@@ -119,7 +120,7 @@ def download(session, out, proxy, workers):
         if block is not None and len(block) == length:
             source = "prefix"
         else:
-            _, block = request(session, proxy, start, end, entity)
+            _, block = request(session, proxy, start, end, entity, subject=subject)
             source = "network"
         temp = target.with_suffix(".tmp")
         temp.write_bytes(block)
@@ -161,6 +162,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--proxy", help="Optional HTTP CONNECT proxy, e.g. http://127.0.0.1:7897")
+    parser.add_argument("--subject", type=int, choices=range(1, 16), default=2, help="Ofner subject, default 2")
     parser.add_argument("--session", choices=["ME", "MI", "both"], default="both")
     parser.add_argument("--workers", type=int, choices=range(1, 9), default=6)
     args = parser.parse_args()
@@ -170,7 +172,7 @@ def main():
     args.out.mkdir(parents=True, exist_ok=True)
     sessions = ("ME", "MI") if args.session == "both" else (args.session,)
     for session in sessions:
-        download(session, args.out, proxy, args.workers)
+        download(session, args.out, proxy, args.workers, args.subject)
 
 
 if __name__ == "__main__":

@@ -120,6 +120,11 @@ def run(root,out,subject=2,*,drift_control=False):
     out.mkdir(exist_ok=True,parents=True)
     seen=set()
     paths=gdf.discover(root,subject,'MI')
+    if set(paths) != set(range(1, 11)):
+        raise ValueError("the complete MI split needs R01–R10")
+    from signal_connector import verify_record
+    for idx, path in paths.items():
+        verify_record(path, subject, idx)
     hashes={}
     def read(paths,session,idx):
         record=load(paths[idx],idx,seen)
@@ -156,8 +161,14 @@ def run(root,out,subject=2,*,drift_control=False):
         # Fixed ranking before touching either transfer or historical data.
         report['selected']=max(candidates,key=lambda m:(val[m]['balanced_accuracy'],val[m]['recall']['CLOSE']))
         evaluate('historical',paths,'MI',SPLITS['historical'])
-        me=gdf.discover(root,subject,'ME')
+        me = {}
+        if any((match := gdf.FILENAME.fullmatch(p.name)) and
+               match[1].lower() == 'execution' and int(match[2]) == subject
+               for p in root.rglob('*.[gG][dD][fF]')):
+            me = gdf.discover(root,subject,'ME')
         if me: evaluate('MI_to_ME_domain_transfer',me,'ME',sorted(me))
+    report['session'] = 'MI'
+    report['predictions_sha256'] = hashlib.sha256((out/'predictions.csv').read_bytes()).hexdigest()
     (out/'summary.json').write_text(json.dumps(report,allow_nan=False,indent=2),encoding='utf8')
 
 
@@ -165,7 +176,8 @@ if __name__=='__main__':
     parser=argparse.ArgumentParser()
     parser.add_argument('root',type=Path)
     parser.add_argument('out',type=Path)
+    parser.add_argument('--subject',type=lambda s: int(s.upper().removeprefix('S')),default=2)
     parser.add_argument('--drift-control',action='store_true',help='also evaluate prior-trial centering per run')
     args=parser.parse_args()
     with threadpool_limits(1),mne.use_log_level('ERROR'):
-        run(args.root,args.out,drift_control=args.drift_control)
+        run(args.root,args.out,subject=args.subject,drift_control=args.drift_control)
