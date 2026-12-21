@@ -1,5 +1,8 @@
+import json
+from pathlib import Path
+import tempfile
 import unittest
-from hoi_handover import audit
+from hoi_handover import audit, read_file, solve_depths
 
 
 def exchange():
@@ -18,6 +21,31 @@ def exchange():
 
 
 class ExchangeTests(unittest.TestCase):
+    def test_solve_gap_evidence_is_paired_by_physics_step(self):
+        row=dict(step='9',beforeMm='-.89',afterMm='-.2',anchorMm='-.22')
+        trial=dict(acquire=8,transfer=10)
+        def check(rows): return solve_depths(rows,trial,{8:-.65,9:-.89})
+        report=check([row])
+        self.assertEqual(report['missing_steps'],1)
+        self.assertEqual(report['beforeMm']['below_minus_035'],1)
+        self.assertEqual(report['afterMm']['below_minus_035'],0)
+        for invalid in ([],[row,row],[dict(row,step='10')],[dict(row,beforeMm='-.65')],[dict(row,afterMm='nan')]):
+            with self.assertRaises(ValueError): check(invalid)
+
+    def test_optional_solve_trace_does_not_depend_on_json_spacing(self):
+        rows = exchange()
+        for row in rows:
+            if row.get("kind") == "skin":
+                row.update(valid=True, state="Held", minimumFullSkinM=-0.0008)
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "events.ndjson"
+            path.write_text("\n".join(map(json.dumps, rows)), encoding="utf8")
+            self.assertNotIn("solve", read_file(path))
+            path.with_name("solve.csv").write_text(
+                "step,beforeMm,afterMm,anchorMm\n0,-0.8,-0.25,-0.3\n", encoding="utf8")
+            result = read_file(path)["solve"]
+            self.assertEqual((result["paired_steps"], result["missing_steps"]), (1, 1))
+
     def test_continuity_requires_both_hands(self):
         self.assertTrue(audit(exchange())["continuous_exchange"])
         for index in (7, 8, 10):

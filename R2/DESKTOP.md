@@ -122,3 +122,9 @@ dAnchor53BEdit 4/4，BPlay 4/4，CPlay 11/11。早松手食指 MCP 稳定在 0.5
 Tools/hoi_metrics.py 与 test_hoi_recorder.py 增加超预算步的最耗时阶段、并列阶段及峰值记录，18/18。paired-0846.json 依相同关节命令和局部步数配对 Guard1→Anchor53B。球 280 对、早松长方体 327 对、圆柱 410 对，活动段 P95 从 14.27/11.58/14.01 升为 16.63/14.27/14.78 ms。超 20 ms 各 3→4、2→0、0→0。球剩余四步中手臂三步、手动阶段一步耗时最大。保留穿模改进并记录耗时回退。不同轮次未配对步数和世界状态有差异，不能据此判断头显帧率。
 
 dAnchor53ADLPlay 5/5。anchor-adl-0846.json 入杯 290.4 mL 零洒，三次切片，开盖三圈后提升 48.8 mm，笔帽插入 26.1 mm，端盘双支撑 300 步。未重复计分，均为软件输入。
+
+## 2026-12-21 09:12 北京时间
+
+相对 016777fc，仅增加测试取证和审计。设置 NEURALIFE_FINE_PINCH_EVIDENCE_DIR 与 NEURALIFE_SOLVE_GAPS=1，运行 DeskExchangeBallFromLeft 和 DeskExchangeCylinderFromRight。solve.csv 对照相同交出手网格在求解前、求解后及锚点的距离，Tools/hoi_handover.py 按步校验。缺失单列，拒绝重复和偏差超过 0.01 mm 的配对。
+- dDelta55APlay.xml 2/2，球与圆柱 814 / 1238 步配对无缺失。穿入超过 0.35 mm 的步数分别从 193 降至 0、322 降至 227。圆柱求解后峰值 0.760 mm，锚点 0.323 mm。Python test_hoi*.py 20/20。
+- B 组 Edit 4/4，Play 1/2，C 组 Play 6/7，右递圆柱释放后分别穿入 0.699、0.817 mm，超过 0.5 mm 限值。已撤回几何优化及角频率试改，原运行时不变。证据见本地 R2-evidence/cylinder-Delta55A、B、C 及对应 XML。

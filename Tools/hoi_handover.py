@@ -1,5 +1,6 @@
 """Audit a single two-hand exchange in a HoiRecorder trace, without inferring success from Attach."""
 import argparse
+import csv
 import math
 import json
 from pathlib import Path
@@ -106,9 +107,51 @@ def audit(rows):
                 continuous_exchange=not missing and not mismatches and overlap > 0 and supported_on_transfer)
 
 
+def solve_depths(rows,trial,observed):
+    """Giver skin, measured against the live poses before and after PhysX and the command anchor."""
+    phases=('beforeMm','afterMm','anchorMm')
+    samples={}
+    previous=-1
+    for row in rows:
+        step=int(row['step'])
+        if step<=previous or step not in observed or not trial['acquire']<=step<trial['transfer']:
+            raise ValueError('unpaired or duplicate solve step')
+        previous=step
+        values=[float(row[key]) for key in phases]
+        if not all(map(math.isfinite,values)) or abs(values[0]-observed[step])>.01:
+            raise ValueError('inconsistent solve distances')
+        samples[step]=values
+    if not samples: raise ValueError('empty solve trace')
+    result=dict(paired_steps=len(samples),missing_steps=len(observed.keys()-samples.keys()))
+    for i,phase in enumerate(phases):
+        worst=min(samples,key=lambda k:samples[k][i])
+        result[phase]=dict(minimum=samples[worst][i],step=worst,
+                           below_minus_035=sum(x[i]<-.35 for x in samples.values()))
+    return result
+
+
 def read_file(path):
+    extra = path.with_name("solve.csv")
+    include_solve = extra.is_file()
+    held = {}
+
+    def records(stream):
+        for line in stream:
+            if not line.strip():
+                continue
+            row = json.loads(line)
+            if (include_solve and row.get("kind") == "skin" and row["digit"] == 0
+                    and row["held"] and row["valid"] and row["state"] != "Separating"):
+                held.setdefault((row["id"], row["hand"]), {})[row["step"]] = 1000 * row["minimumFullSkinM"]
+            yield row
+
     with path.open(encoding="utf8") as f:
-        return audit(json.loads(line) for line in f if line.strip())
+        result = audit(records(f))
+    if include_solve:
+        observed = held.get((result["object_id"], result["giver"]), {})
+        with extra.open(encoding="utf-8-sig", newline="") as f:
+            result["solve"] = solve_depths(csv.DictReader(f), result, observed)
+    return result
 
 
 if __name__ == "__main__":

@@ -775,6 +775,42 @@ namespace Neuralife.VirtualHand.PlayTests.R19
             var item=desk.ManualTargets.Single(x=>x.objectId==id);
             var rec=desk.GetComponent<HoiRecorder>();
             if(!string.IsNullOrEmpty(dir)) rec.Begin(System.IO.Path.Combine(dir,name),"SyntheticDesktop");
+            // Test-only witness, outside recorder timings. Sample the applied
+            // hand once per solved step and compare against all three poses.
+            int pendingStep=-1;
+            Matrix4x4 before=default,anchorInverse=default;
+            var witness=new System.Text.StringBuilder();
+            void Before(PhysicalGraspLabDriver lab)
+            {
+                pendingStep=-1;
+                if(!lab.executor.TryGetBinding(id,out var b) || !b.Valid ||
+                   b.Separated || b.OwnerHand!=original) return;
+                before=item.transform.worldToLocalMatrix;
+                anchorInverse=Matrix4x4.TRS(b.DesiredWorldPositionM,b.DesiredWorldRotationXyzw,Vector3.one).inverse;
+                pendingStep=lab.ManualStep;
+            }
+            IEnumerator After()
+            {
+                var wait=new WaitForFixedUpdate();
+                var sampler=desk.ManualSampler(giver);
+                while(true)
+                {
+                    yield return wait;
+                    if(pendingStep<0 || pendingStep!=desk.ManualStep) continue;
+                    var pointsOk=sampler.TryReadBakedSkin(out var points,out _);
+                    if(!pointsOk) throw new InvalidOperationException("Missing held skin sample");
+                    float Gap(Matrix4x4 delta)=>1000f*ElenaSkinContactSampler.MeasurePropClearance(item,points,delta);
+                    var toWorld=item.transform.localToWorldMatrix;
+                    witness.AppendLine(FormattableString.Invariant($"{pendingStep},{Gap(toWorld*before):F6},{Gap(Matrix4x4.identity):F6},{Gap(toWorld*anchorInverse):F6}"));
+                    pendingStep=-1;
+                }
+            }
+            Coroutine audit=null;
+            if(!string.IsNullOrEmpty(dir) && Environment.GetEnvironmentVariable("NEURALIFE_SOLVE_GAPS")=="1")
+            {
+                desk.ManualStepCompleted+=Before;
+                audit=desk.StartCoroutine(After());
+            }
             float minimumAtContact=0;
             float HeldDepth(string stage)
             {
@@ -949,6 +985,12 @@ namespace Neuralife.VirtualHand.PlayTests.R19
             finally
             {
                 desk.ManualStepCompleted-=CaptureBeforeSolve;
+                if(audit!=null)
+                {
+                    desk.ManualStepCompleted-=Before;
+                    desk.StopCoroutine(audit);
+                    File.WriteAllText(Path.Combine(dir,name,"solve.csv"),"step,beforeMm,afterMm,anchorMm\n"+witness);
+                }
                 CaptureScene(desk.experimentCamera,dir,name+"-last.png");
                 rec.End();
             }
