@@ -1,0 +1,19 @@
+rows 504 max seam mm 0.00076
+max legacy delta mm w 0.0
+max full vs short mm w 123.24255427684062
+max legacy delta mm p 0.0
+max full vs short mm p 123.24265364921351
+max legacy delta mm t 0.0
+max full vs short mm t 123.24240714007499
+neutral left full / old / new 0 [('70.9097', '42.6662'), ('70.9096', '42.6662'), ('70.9096', '42.6662')]
+max L/R difference mm across poses 0 [18.3806, 17.102300000000003]
+neutral left full / old / new 10 [('64.4880', '42.3589'), ('64.3553', '42.3110'), ('64.4880', '42.3590')]
+max L/R difference mm across poses 10 [22.097599999999993, 6.585700000000003]
+neutral left full / old / new 20 [('55.8193', '42.8000'), ('54.5696', '42.0001'), ('55.8194', '42.8001')]
+max L/R difference mm across poses 20 [21.494499999999995, 0.7449999999999974]
+neutral left full / old / new 40 [('51.7631', '46.2553'), ('44.1092', '39.8946'), ('51.4224', '46.0963')]
+max L/R difference mm across poses 40 [16.826500000000003, 5.293999999999997]
+neutral left full / old / new 55 [('53.2094', '50.1616'), ('42.5659', '40.6959'), ('47.1134', '45.3468')]
+max L/R difference mm across poses 55 [8.933800000000005, 2.8573999999999984]
+neutral left full / old / new 65 [('54.4794', '52.8673'), ('39.0414', '39.1575'), ('31.5445', '31.7749')]
+max L/R difference mm across poses 65 [4.094000000000001, 1.8254999999999981]

@@ -42,11 +42,13 @@ namespace Neuralife.VirtualHand
         float width, length;
         double previousTime = double.NaN;
         internal int Samples => samples;
-        internal float Width => width;
+        internal float ContactWidth { get; private set; }
 
+        readonly WristCalibration.Side profile;
         internal TrackedPalmBinding(Transform[] hierarchy, SkinnedMeshRenderer renderer,
-                                    SkinnedMeshRenderer forearm, bool left)
+                                    SkinnedMeshRenderer forearm, bool left,WristCalibration.Side profile=null)
         {
+            this.profile=profile;
             sign = left ? 1f : -1f;
             var bones = renderer.bones;
             // Only the temporary mesh created by UpperLimbWristSkinBend may be edited.
@@ -102,15 +104,18 @@ namespace Neuralife.VirtualHand
             if (samples >= SampleCount || previousTime == timestamp) return;
             float w = Vector3.Distance(raw[7].position, raw[22].position);
             float l = Vector3.Distance(raw[12].position, raw[0].position);
-            if (w < 0.035f || w > 0.115f || l < 0.045f || l > 0.14f) return;
+            if (!(w>=.035f && w<=.115f && l>=.045f && l<=.14f)) return;
             for (int i = 0; i < 15; i++)
             {
                 int j = 2 + 5 * (i / 3) + i % 3;
                 float size = Vector3.Distance(raw[j+1].position, raw[j].position);
-                if (size < 0.008f || size > 0.075f) return;
+                if (!(size>=.008f && size<=.075f)) return;
             }
+
             previousTime = timestamp;
             float alpha = 1f / ++samples;
+            ContactWidth += (w-ContactWidth)*alpha;
+            if(profile!=null) w=profile.palmWidth.Metres(w);
             width += (w - width) * alpha;
             length += (l - length) * alpha;
             Quaternion inverse = Quaternion.Inverse(palm);
@@ -131,11 +136,18 @@ namespace Neuralife.VirtualHand
                     offsets[j-1] = Vector3.Lerp(offsets[j-1], origin, alpha);
                     binds[boneIndices[j-1]] = toBone[j-1] * Matrix4x4.Translate(-offsets[j-1]) * scale * meshToPalm;
                 }
+                float ratio=1;
+                if(profile!=null && profile.fingers[f].origin!=WristCalibration.Origin.Missing)
+                {
+                    float chain=0;
+                    for(int k=0;k<3;k++) chain+=Vector3.Distance(raw[j+k+1].position,raw[j+k].position);
+                    ratio=profile.fingers[f].Metres(0)/chain;
+                }
                 for (int k = 0; k < 3; k++, j++)
                 {
                     int i = 3*f + k;
                     float size = Vector3.Distance(raw[j+1].position, raw[j].position);
-                    lengths[i] += (size - lengths[i]) * alpha;
+                    lengths[i] += (size*ratio - lengths[i]) * alpha;
                     float axial = lengths[i] / (0.001f * Vector3.Distance(Landmarks[4*f+k], Landmarks[4*f+k+1]));
                     float radial = width / 0.077f;
                     binds[boneIndices[j]] = toBone[j] * Matrix4x4.Scale(new Vector3(radial, radial, axial))

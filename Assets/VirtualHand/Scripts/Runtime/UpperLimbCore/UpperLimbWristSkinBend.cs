@@ -96,6 +96,18 @@ namespace Neuralife.VirtualHand.UpperLimb
             surface.Attach(bones, binds, weights);
         }
 
+        // Shift the graft's elbow-local origin once when a calibrated forearm is longer/shorter.
+        // The palm and graft must use the same correction for their common bend transforms.
+        public void SetForearmOffset(Vector3 elbowLocalDelta)
+        {
+            if(!IsBound) throw new System.InvalidOperationException("Unbound wrist");
+            forearmBind=Matrix4x4.Translate(elbowLocalDelta)*graft.Binds[0];
+            graft.SetRuntimeBind(0,forearmBind);
+            var toGraft=palmBind.inverse*palm.Binds[palm.PalmIndex];
+            palm.SetRuntimeBind(palm.Bones.Length+bendBones.Length,forearmBind*toGraft);
+            UpdateBendBones();
+        }
+
         void LateUpdate()
         {
             if (IsBound) UpdateBendBones();
@@ -221,6 +233,13 @@ namespace Neuralife.VirtualHand.UpperLimb
                 display.boneWeights = weights;
                 renderer.bones = bones;
                 renderer.sharedMesh = display;
+            }
+
+            public void SetRuntimeBind(int index,Matrix4x4 value)
+            {
+                var matrices=display.bindposes;
+                matrices[index]=value;
+                display.bindposes=matrices;
             }
 
             public void Restore()

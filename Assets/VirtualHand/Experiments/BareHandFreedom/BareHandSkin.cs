@@ -13,7 +13,7 @@ namespace Neuralife.VirtualHand
         readonly Segment[] _segments = new Segment[15];
         readonly Pose[] _poses = new Pose[BareHandJointFrame.JointCount];
         readonly TrackedPalmBinding _fit;
-        internal float Width => _fit?.Width ?? 0;
+        internal float Width => _fit?.ContactWidth ?? 0;
         internal int Samples => _fit?.Samples ?? 0;
         internal readonly HandDisplayContacts Contacts = new HandDisplayContacts();
         bool _reported;
@@ -32,14 +32,14 @@ namespace Neuralife.VirtualHand
         }
 
         internal BareHandSkin(Transform mount, Transform trackingSpace, Vector3 bindUp, bool left,
-                              SkinnedMeshRenderer forearm = null)
+                              SkinnedMeshRenderer forearm = null,WristCalibration.Side profile=null)
         {
             _mount = mount;
             _trackingSpace = trackingSpace;
             _left = left;
             var bones = mount.GetComponentsInChildren<Transform>(true);
             if (forearm)
-                _fit = new TrackedPalmBinding(bones, mount.GetComponentInChildren<SkinnedMeshRenderer>(), forearm, left);
+                _fit = new TrackedPalmBinding(bones, mount.GetComponentInChildren<SkinnedMeshRenderer>(), forearm, left,profile);
             int segment = 0;
             foreach (var finger in BareHandJointFrame.FingerStarts)
             {
@@ -121,7 +121,7 @@ namespace Neuralife.VirtualHand
             if (_fit != null)
             {
                 if (_fit.Samples == 0) return false;
-                Contacts.Prepare(_poses, palm * Vector3.up, _fit.Width);
+                Contacts.Prepare(_poses, palm * Vector3.up, _fit.ContactWidth);
             }
             palmPose = new Pose(wrist, palm);
             return true;

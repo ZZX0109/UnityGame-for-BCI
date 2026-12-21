@@ -15,13 +15,33 @@ namespace Neuralife.VirtualHand
         [SerializeField] FullBodyPoseController body;
         [SerializeField] UpperLimbForearmSkinTwist forearmTwist;
 
-        bool wristsOnly;
+        bool wristsOnly, yawBound;
+        WristCalibration dimensions;
+        readonly SegmentSample[] sensors=new SegmentSample[5];
+        public IWristSegmentSource SegmentSource { get; set; }
+        public void ConfirmDimensions(WristCalibration value,bool save)
+        {
+            if(_left!=null) throw new InvalidOperationException("Dimensions locked until scene reload");
+            var confirmed=value.Snapshot();
+            if(save) confirmed.Save(WristCalibration.LocalPath);
+            dimensions=confirmed;
+        }
+        public WristCalibration Dimensions => dimensions?.Snapshot();
+
+
         internal void ShowShortWrists()
         {
             if (wristsOnly) return;
             wristsOnly=true;
             _left?.Shorten();
             _right?.Shorten();
+        }
+        public void SetShortWrists(bool enabled)
+        {
+            if(enabled) { ShowShortWrists(); return; }
+            _left?.Restore();
+            _right?.Restore();
+            wristsOnly=false;
         }
         Arm _left;
         Arm _right;
@@ -53,7 +73,15 @@ namespace Neuralife.VirtualHand
 
             Vector3 facing = Vector3.ProjectOnPlane(
                 replayHead?.forward ?? trackingSpace.InverseTransformDirection(head.forward), Vector3.up);
-            if (facing.sqrMagnitude > 0.04f) _bodyYaw = Quaternion.LookRotation(facing, Vector3.up);
+            double now=Math.Max(left.UpdatedAt,right.UpdatedAt);
+            for(int i=0;i<sensors.Length;i++) sensors[i].Read(SegmentSource,i,now);
+            if(sensors[0].synchronized)
+                facing=Vector3.ProjectOnPlane(sensors[0].sensor*sensors[0].boneInSensor*Vector3.forward,Vector3.up);
+            if (facing.sqrMagnitude > 0.04f && (!dimensions.lockTorsoYaw || !yawBound || sensors[0].synchronized))
+            {
+                _bodyYaw = Quaternion.LookRotation(facing, Vector3.up);
+                yawBound=true;
+            }
             Vector3 eye = replayHead?.position ?? trackingSpace.InverseTransformPoint(head.position);
             transform.SetLocalPositionAndRotation(eye - _bodyYaw * _eyeOffset, _bodyYaw);
 
@@ -73,6 +101,16 @@ namespace Neuralife.VirtualHand
         [Serializable]
         internal sealed class ContactFrame
         {
+            public string session, trial, build, device, source, clock, quality;
+            public string jointNature="poseEstimate", armNature="IK", correctionNature="displayContact";
+            public string assistance="none", correctionSource="HandDisplayContacts";
+            public bool shortWrist;
+            public string reach;
+            public int profileVersion=1;
+            public string shapeSource;
+            public string sensorClock="trackingSeconds";
+            public SegmentSample[] segments;
+            public Vector3[] ikShoulderElbowWrist;
             public int frame;
             public double time;
             public string side;
@@ -117,14 +155,15 @@ namespace Neuralife.VirtualHand
             _right.Draw(right, overlayMaterial);
         }
 
+        readonly string session=Guid.NewGuid().ToString("N");
         internal void WriteContactFrame(System.IO.TextWriter writer, BareHandJointFrame left,
                                         BareHandJointFrame right, double time, int? replayFrame = null,
                                         Pose? replayHead = null)
         {
             var headPose = new Pose(trackingSpace.InverseTransformPoint(head.position),
                 Quaternion.Inverse(trackingSpace.rotation) * head.rotation);
-            _left.WriteContactFrame(writer, left, replayHead ?? headPose, time, replayFrame ?? Time.frameCount, MappingMs);
-            _right.WriteContactFrame(writer, right, replayHead ?? headPose, time, replayFrame ?? Time.frameCount, MappingMs);
+            _left.WriteContactFrame(writer, left, replayHead ?? headPose, time, replayFrame ?? Time.frameCount, MappingMs,session,replayFrame.HasValue);
+            _right.WriteContactFrame(writer, right, replayHead ?? headPose, time, replayFrame ?? Time.frameCount, MappingMs,session,replayFrame.HasValue);
         }
 
         internal SkinnedMeshRenderer VisiblePalm(bool left) => (left?_left:_right)?.VisiblePalm;
@@ -133,6 +172,7 @@ namespace Neuralife.VirtualHand
             if (!forearmTwist.IsBound)
                 throw new InvalidOperationException("The released forearm twist skin did not bind.");
 
+            if(dimensions==null) dimensions=WristCalibration.Load(WristCalibration.LocalPath);
             Vector3 shoulders = (body.leftUpperArm.position + body.rightUpperArm.position) * 0.5f;
             // The rig's estimated eye is above and ahead of its shoulder midpoint.
             Vector3 eye = shoulders + transform.up * 0.24f + transform.forward * 0.085f;
@@ -176,9 +216,16 @@ namespace Neuralife.VirtualHand
                 throw new InvalidOperationException("The release mesh must contain both arms.");
 
             _left = new Arm(transform, trackingSpace, forearmTwist, body.leftUpperArm, body.leftElbow,
-                            body.leftWrist, AddArmRenderer(proximal, _leftProximal, "Left upper arm skin"), true);
+                            body.leftWrist, AddArmRenderer(proximal, _leftProximal, "Left upper arm skin"), true,dimensions.left,sensors);
             _right = new Arm(transform, trackingSpace, forearmTwist, body.rightUpperArm, body.rightElbow,
-                             body.rightWrist, AddArmRenderer(proximal, _rightProximal, "Right upper arm skin"), false);
+                             body.rightWrist, AddArmRenderer(proximal, _rightProximal, "Right upper arm skin"), false,dimensions.right,sensors);
+            if(dimensions.shoulderWidth.origin!=WristCalibration.Origin.Missing)
+            {
+                Vector3 half=(body.rightUpperArm.position-body.leftUpperArm.position).normalized
+                    *(.5f*dimensions.shoulderWidth.Metres(0));
+                body.leftUpperArm.position=shoulders-half;
+                body.rightUpperArm.position=shoulders+half;
+            }
             if (wristsOnly)
             {
                 _left.Shorten();
@@ -229,8 +276,9 @@ namespace Neuralife.VirtualHand
             bool _reported;
 
             internal Arm(Transform rig, Transform space, UpperLimbForearmSkinTwist twist, Transform shoulder,
-                         Transform elbow, Transform wrist, SkinnedMeshRenderer upperSkin, bool left)
+                         Transform elbow, Transform wrist, SkinnedMeshRenderer upperSkin, bool left,WristCalibration.Side profile,SegmentSample[] sensors)
             {
+                _sensors=sensors;
                 _rig = rig;
                 _space = space;
                 _twist = twist;
@@ -240,10 +288,26 @@ namespace Neuralife.VirtualHand
                 _wrist = wrist;
                 _upperSkin = upperSkin;
                 _forearmSkin = left ? twist.leftForearmSkin : twist.rightForearmSkin;
+                var fromBone=_forearmSkin.sharedMesh.bindposes[0].inverse;
+                _bindWrist=fromBone.MultiplyPoint3x4(elbow.InverseTransformPoint(wrist.position));
+                _bindAxis=(fromBone.MultiplyPoint3x4(Vector3.zero)-_bindWrist).normalized;
                 var wristBend = _forearmSkin.GetComponent<UpperLimbWristSkinBend>();
                 if (!wristBend || !wristBend.IsBound)
                     throw new InvalidOperationException("The published wrist skin did not bind on " + _side + ".");
 
+                if(profile.forearm.origin!=WristCalibration.Origin.Missing)
+                {
+                    var lowerRest=wrist.position-elbow.position;
+                    var delta=lowerRest.normalized*(profile.forearm.Metres(0)-lowerRest.magnitude);
+                    var offset=elbow.InverseTransformVector(delta);
+                    wristBend.SetForearmOffset(offset);
+                    // Extend only the proximal forearm skin toward the shared graft rim.
+                    var matrices=upperSkin.sharedMesh.bindposes;
+                    var skinBones=upperSkin.bones;
+                    for(int i=0;i<skinBones.Length;i++)
+                        if(skinBones[i]==elbow) matrices[i]=Matrix4x4.Translate(offset)*matrices[i];
+                    upperSkin.sharedMesh.bindposes=matrices;
+                }
                 var hand = wrist.GetComponentInChildren<HandRigDriver>();
                 _palmSkin = hand.GetComponentInChildren<SkinnedMeshRenderer>();
                 var bones = hand.GetComponentsInChildren<Transform>(true);
@@ -255,14 +319,16 @@ namespace Neuralife.VirtualHand
                                                   left, out Quaternion palmRotation))
                     throw new InvalidOperationException("The released hand has a degenerate palm.");
                 _fingers = new BareHandSkin(hand.transform, space, palmRotation * Vector3.up, left,
-                    _forearmSkin);
+                    _forearmSkin,profile);
                 _wristInPalm = Quaternion.Inverse(palmRotation) * wrist.rotation;
                 _palmInWrist = Quaternion.Inverse(wrist.rotation) * (palm.position - wrist.position);
 
                 Vector3 upper = elbow.position - shoulder.position;
                 Vector3 lower = wrist.position - elbow.position;
-                _upperLength = upper.magnitude;
-                _forearmLength = lower.magnitude;
+                _upperLength = profile.upperArm.Metres(upper.magnitude);
+                _forearmLength = profile.forearm.Metres(lower.magnitude);
+                _custom=profile.forearm.origin!=WristCalibration.Origin.Missing ||
+                    profile.upperArm.origin!=WristCalibration.Origin.Missing;
                 Vector3 normal = Vector3.Cross(upper, lower).normalized;
                 if (normal.sqrMagnitude < 0.5f) normal = Vector3.Cross(upper, rig.forward).normalized;
                 _bendNormal = rig.InverseTransformDirection(normal);
@@ -272,6 +338,9 @@ namespace Neuralife.VirtualHand
                 _pole = new Vector3(left ? -0.34f : 0.34f, -1f, -0.18f);
             }
 
+            readonly bool _custom;
+            readonly SegmentSample[] _sensors;
+            SeatedArmSolver.Solution _ik;
             Pose palm;
             internal float Width => _fingers.Width;
             internal int Samples => _fingers.Samples;
@@ -335,6 +404,12 @@ namespace Neuralife.VirtualHand
                     _roll = UpperLimbRomProfile.LabDefault.forearmPronation.Clamp(_roll + Mathf.DeltaAngle(_roll, twist));
                 }
                 _elbow.rotation = Quaternion.AngleAxis(_roll, lower) * forearm;
+                _ik=solved;
+                if(_custom)
+                {
+                    _elbow.position=solved.ElbowPositionMeters;
+                    _wrist.position=_elbow.position+lower*_forearmLength;
+                }
                 _wrist.rotation = wristRotation;
                 // In wrist-only mode an invisible upper arm must not pull the
                 // corrected hand back through a wall at the IK reach limit.
@@ -352,53 +427,46 @@ namespace Neuralife.VirtualHand
             // Only the runtime wrist-bend mesh is edited. Preserve the palm seam and original bone weights.
             internal void Shorten()
             {
-                _upperSkin.forceRenderingOff = true;
+                if (_original != null) return;
                 var mesh = _forearmSkin.sharedMesh;
-                var vertices = mesh.vertices;
-                var tags = mesh.uv3;
-                var fromBone = mesh.bindposes[0].inverse;
-                var wrist = fromBone.MultiplyPoint3x4(_elbow.InverseTransformPoint(_wrist.position));
-                var axis = (fromBone.MultiplyPoint3x4(Vector3.zero) - wrist).normalized;
-                float end = 0;
-                for (int i=0; i<vertices.Length; i++)
-                    end = Mathf.Max(end, Vector3.Dot(vertices[i]-wrist,axis));
-                for (int i=0; i<vertices.Length; i++)
+                // Keep the runtime mesh identity: WristSkinBend and TrackedPalmBinding own its binds.
+                _original = new Surface(mesh);
+                _upperSkin.forceRenderingOff = true;
+                if (_short == null)
                 {
-                    var delta = vertices[i]-wrist;
-                    float depth = Vector3.Dot(delta,axis);
-                    if (depth<=.012f) continue;
-                    float t = tags[i]==Vector2.right ? 1 : Mathf.InverseLerp(.04f,end,depth);
-                    float round = Mathf.Clamp01((t-.65f)/.35f)*Mathf.PI*.5f;
-                    float length = Mathf.Min(depth,.04f) + .022f*Mathf.Min(1,t/.65f) + .009f*Mathf.Sin(round);
-                    // Avoid squeezing the thicker mid-forearm silhouette into the short wrist.
-                    float radial=1f-.21f*Mathf.SmoothStep(0,1,Mathf.InverseLerp(.012f,.06f,depth));
-                    vertices[i] = wrist + axis*length + (delta-axis*depth)*(radial*Mathf.Cos(round));
+                    WristEnd.Build(mesh, _bindWrist, _bindAxis);
+                    _short = new Surface(mesh);
                 }
-                var normals = mesh.normals;
-                mesh.vertices = vertices;
-                mesh.RecalculateNormals();
-                var rounded = mesh.normals;
-                for (int i=0; i<vertices.Length; i++)
-                    if (Vector3.Dot(vertices[i]-wrist,axis)<=.012f) rounded[i]=normals[i];
-                mesh.normals = rounded;
+                else _short.Restore(mesh);
+            }
 
-                // A bridge triangle spanning separate hand UV islands samples
-                // non-skin texels. Use its authored vertex tone at that seam.
-                var uv=mesh.uv;
-                var colors=mesh.colors;
-                var triangles=mesh.triangles;
-                for(int i=0;i<triangles.Length;i+=3)
+            internal void Restore()
+            {
+                if (_original == null) return;
+                _original.Restore(_forearmSkin.sharedMesh);
+                _original = null;
+                _upperSkin.forceRenderingOff = false;
+            }
+
+            Surface _original, _short;
+            readonly Vector3 _bindWrist, _bindAxis;
+
+            sealed class Surface
+            {
+                readonly Vector3[] vertices, normals;
+                readonly Color[] colors;
+                readonly int[] triangles;
+                readonly Bounds bounds;
+                internal Surface(Mesh m)
                 {
-                    int a=triangles[i],b=triangles[i+1],c=triangles[i+2];
-                    if((uv[a]-uv[b]).sqrMagnitude<.25f && (uv[b]-uv[c]).sqrMagnitude<.25f &&
-                       (uv[c]-uv[a]).sqrMagnitude<.25f) continue;
-                    for(int j=i;j<i+3;j++)
-                    {
-                        int v=triangles[j];
-                        colors[v].a=Mathf.Min(colors[v].a,.919f);
-                    }
+                    vertices=m.vertices; normals=m.normals; colors=m.colors;
+                    triangles=m.triangles; bounds=m.bounds;
                 }
-                mesh.colors=colors;
+                internal void Restore(Mesh m)
+                {
+                    m.vertices=vertices; m.normals=normals; m.colors=colors;
+                    m.triangles=triangles; m.bounds=bounds;
+                }
             }
 
             void SetVisible(bool visible)
@@ -429,12 +497,20 @@ namespace Neuralife.VirtualHand
             }
 
             internal void WriteContactFrame(System.IO.TextWriter writer, BareHandJointFrame input,
-                                            Pose headPose, double time, int frameNumber, float mappingMs)
+                                            Pose headPose, double time, int frameNumber, float mappingMs,string session,bool replay)
             {
                 EnsureJoints();
                 int count = _contactJoints.Length;
                 var sample = new ContactFrame
                 {
+                    session=session,trial="wrist02",build=Application.version+"-"+Application.buildGUID,
+                    device=SystemInfo.deviceModel,source=replay?"replay":Application.isEditor?"editor":"live",
+                    clock=replay?"traceSeconds":"realtimeSinceStartup",quality=_visible?"visible":"missing",
+                    shortWrist=_original!=null,segments=_sensors,reach=_visible?_ik.ReachStatus.ToString():null,
+                    shapeSource=_custom?"configuredArm":"rigDefaultArm",
+                    ikShoulderElbowWrist=_visible?new[]{_space.InverseTransformPoint(_ik.ShoulderPositionMeters),
+                        _space.InverseTransformPoint(_ik.ElbowPositionMeters),
+                        _space.InverseTransformPoint(_ik.SolvedWristPositionMeters)}:null,
                     frame = frameNumber, time = time, side = _side.ToString(), head = headPose,
                     dynamicSequence=input.Sequence,
                     receivedFrame = input.ReceivedFrame, receivedTime = input.IsTracked ? input.UpdatedAt : -1,
